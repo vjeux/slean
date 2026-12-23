@@ -1027,7 +1027,10 @@ fn read_with(
     // spec 014 DEC-5: a worker parses a chunk only while it is fewer than `AHEAD` rounds of
     // chunks past the thread interning records, which wakes the waiting ones as it goes.
     let ahead = AHEAD * threads.max(1);
-    let gate = (slean_base::sync::Mutex::new(()), std::sync::Condvar::new());
+    let gate = (
+        slean_base::sync::Mutex::new(()),
+        slean_base::sync::Condvar::new(),
+    );
     slean_base::sync::scope(|s| {
         for _ in 0..threads {
             let (next, bail, bulk, gate, to) = (&next, &bail, &bulk, &gate, &to);

@@ -23,3 +23,14 @@ theorem low_eq : (if sum 200000 = 0 then 0 else pick 70000 3) = 70000 := by nati
 #print axioms added_eq
 #print axioms times_eq
 #print axioms low_eq
+
+-- So has one that names a function of the C library's, which the process does have, or one that `Float.sqrt` names,
+-- whose own call runs.
+@[extern "getpid"] opaque pid : UInt32 → UInt32
+@[extern "sqrt"] opaque root : Float → Float
+@[noinline] def callsPid (n : Nat) : UInt32 := pid n.toUInt32
+@[noinline] def callsRoot (n : Nat) : Float := root (n.toFloat + 16)
+@[noinline] def callsSqrt (n : Nat) : Float := Float.sqrt (n.toFloat + 16)
+#eval callsPid 0
+#eval callsRoot 0
+#eval callsSqrt 0

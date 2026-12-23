@@ -186,7 +186,11 @@ pub fn mk_header(
         Some(user) => {
             msg = MessageData::compose(msg, text("private "));
             let opts = options(m)?;
-            if crate::core::rt::options::get_bool(&opts, &name(&["pp", "privateNames"]), false) {
+            if crate::data::data::options::get(
+                &opts,
+                crate::lean_globals::lean::pretty_printer::delaborator::options::PRIVATE_NAMES
+                    .get(),
+            ) {
                 id.clone()
             } else {
                 user.clone()

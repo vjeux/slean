@@ -69,14 +69,21 @@ pub(crate) const TABLE: Table = &[
     // On a release's archive: the cycle's toolchain is of another profile.
     ("errors-alone", In("release_gate.rs")),
     // The cycle's others, by [`run_due`].
+    // Lean's compiled tests as slean compiles them from their IR: `oracle lean-tests` compiles their C.
+    (
+        "aot-bench --lean-src {lean4} --toolchain {toolchain} --pile compile --runs 1",
+        Every(1, 5),
+    ),
     ("alloc-stress --sanitizer address", Every(1, 2)),
     ("compiler-diff --slean {lean} --sample 3000", Every(1, 2)),
+    // (Its sources and Mathlib's cache are GitHub's: a machine without it takes them from another's work directory.)
+    (
+        "corpus run --tier papers --out-of-the-box --jobs 64 --slean {toolchain} --reference {stock}",
+        Every(1, 30),
+    ),
     ("export-diff", Every(1, 3)),
     ("grammar-gen --check", Every(1, 1)),
     ("ir-heartbeats --slean {lean}", Every(1, 1)),
-    ("ir-tests --lean-src {lean4}", Every(1, 1)),
-    ("ir-tests --lean-src {lean4} --jit", Every(1, 1)),
-    ("ir-tests --lean-src {lean4} --aot", Every(1, 1)),
     ("lake-archive-check", Every(1, 1)),
     ("lake-catalog-check", Every(1, 1)),
     ("lake-cdn-check", Every(1, 1)),
@@ -116,6 +123,17 @@ pub(crate) const TABLE: Table = &[
         "oracle ir-fuzz --slean {toolchain} --stock {stock} --seed {seed} --cases 540 --jobs 20",
         Every(1, 5),
     ),
+    // What slean keeps, or answers a quicker way than Lean, is looked at once more, and another answer ends the
+    // process. (In the two left out the kernel says that its second look decided nothing.)
+    (
+        "oracle lean-tests --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck \
+         --exclude kernel_is_def_eq_equiv_manager",
+        Every(1, 4),
+    ),
+    (
+        "oracle slean-tests --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
+        Every(1, 3),
+    ),
     (
         "oracle lean-bench --strict --no-latest --slean {lean}",
         Every(1, 5),
@@ -125,6 +143,31 @@ pub(crate) const TABLE: Table = &[
         Every(1, 3),
     ),
     ("oracle kernel-rules --stock {stock}", Every(1, 8)),
+    // Lean's programs interpreted, and with every function compiled at its first call: a cycle's run of all of
+    // Lean's tests compiles only what runs some thousand times.
+    (
+        "oracle lean-tests --filter tests/compile --strict --no-latest --slean {lean} --slean-env SLEAN_JIT=0",
+        Every(1, 1),
+    ),
+    (
+        "oracle lean-tests --filter tests/compile --strict --no-latest --slean {lean} \
+         --slean-env SLEAN_TUNE=jit-threshold=1",
+        Every(1, 1),
+    ),
+    // (The same with each of the two ways to count references in every batch: a function's size decides otherwise. One
+    // of them has Cranelift's verifier look at the code, the other compiles a function at its third call, together with
+    // those that it has called: at the first it has called none. slean's own programs run once more so in `oracle
+    // soundness-corpus`.)
+    (
+        "oracle lean-tests --filter tests/compile/ --strict --no-latest --slean {lean} \
+         --slean-env SLEAN_TUNE=jit-threshold=1,jit-rc-inline-max=0 --slean-env SLEAN_DEBUG=cranelift-verify",
+        Every(1, 1),
+    ),
+    (
+        "oracle lean-tests --filter tests/compile/ --strict --no-latest --slean {lean} \
+         --slean-env SLEAN_TUNE=jit-threshold=3,jit-rc-inline-max=1000000000",
+        Every(1, 1),
+    ),
     ("oracle library --slean {lean}", Every(1, 1)),
     ("op-bench --toolchain {toolchain}", Every(1, 4)),
     ("proof-check", Every(1, 1)),
@@ -165,7 +208,9 @@ pub(crate) const TABLE: Table = &[
     ),
     (
         "corpus",
-        No("its packages come from GitHub: perf-corpus-lake runs it before a release"),
+        No(
+            "the other tiers' packages come from GitHub: perf-corpus-lake runs them before a release",
+        ),
     ),
     (
         "damage-check",

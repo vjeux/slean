@@ -15,10 +15,6 @@ use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::try_this::{Suggestion, SuggestionText, SuggestionTextView};
 use lean_types::lean::syntax::Range;
 
-names! {
-    O_INPUT_WIDTH = "format.inputWidth";
-}
-
 fn usize_of(n: &Nat) -> usize {
     n.to_u64().unwrap_or(u64::MAX) as usize
 }
@@ -39,7 +35,10 @@ pub fn get_indent_and_column(map: &FileMap, range: &Range) -> (usize, usize) {
 
 /// `getInputWidth o`.
 pub fn get_input_width(o: &lean_types::lean::data::options::Options) -> Nat {
-    crate::core::rt::options::get_nat(o, O_INPUT_WIDTH.get(), 100)
+    crate::data::data::options::get(
+        o,
+        crate::lean_globals::lean::meta::try_this::FORMAT_INPUT_WIDTH.get(),
+    )
 }
 
 /// `SuggestionText.prettyExtra s w indent column`.

@@ -75,11 +75,29 @@ pub fn stem(key: &str) -> String {
     split(key).join("/")
 }
 
-/// The file `part` of the module with key `key` under `dir`: its components as the path's, and the ending.
+/// The file `part` of the module with key `key` under `dir`.
 pub fn path(dir: &Path, key: &str, part: Part) -> PathBuf {
+    file(dir, &split(key), part)
+}
+
+/// The file `part` of the module of the components `parts` under `dir`: its components as the path's, and the ending.
+pub fn file<S: AsRef<str>>(dir: &Path, parts: &[S], part: Part) -> PathBuf {
     let mut stem = dir.to_path_buf();
-    stem.extend(split(key));
+    stem.extend(parts.iter().map(AsRef::as_ref));
     part.at(stem)
+}
+
+/// The directory that the module of the components `parts` was looked for in, when `file` is one of its files there
+/// ([`file`]'s inverse): as many components fewer.
+pub fn dir_of<'a, S>(file: &'a Path, parts: &[S]) -> Option<&'a Path> {
+    file.ancestors().nth(parts.len())
+}
+
+/// `Name.hash` of the name of the components `parts`.
+pub fn hash<S: AsRef<str>>(parts: &[S]) -> u64 {
+    let hash =
+        |h, part: &S| crate::hash::mix_hash(h, crate::hash::string_hash(part.as_ref().as_bytes()));
+    parts.iter().fold(1723, hash)
 }
 
 #[cfg(test)]

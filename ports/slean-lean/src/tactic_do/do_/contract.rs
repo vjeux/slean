@@ -892,10 +892,9 @@ fn warn_intrinsic_experimental<'a, H: crate::core::rt::log::LogM<'a>>(
     kw: &Syntax,
     what: lean_types::lean::message::MessageData,
 ) -> Result<(), Exception> {
-    use lean_types::lean::data::options::OptionApi as _;
     let opts = h.log_options();
     let opt = crate::lean_globals::lean::elab::r#do::basic::INTRINSIC.get();
-    if crate::core::rt::options::get_bool(&opts, opt.name(), opt.def_value().get()) {
+    if crate::data::data::options::get(&opts, opt) {
         return Ok(());
     }
     crate::core::rt::log::log_warning_at(

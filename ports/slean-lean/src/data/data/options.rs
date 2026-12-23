@@ -27,15 +27,7 @@ fn map(o: &Options) -> &Map {
 /// The option names these entries test, built once (spec 002 FR16: the compiled code's closed
 /// terms), not on every call.
 static N_TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("trace"));
-static N_IN_PATTERN: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| lean_name!("_inPattern"));
 static N_BACKWARD: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("backward"));
-static N_FORMAT_WIDTH: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| lean_name!("format.width"));
-static N_FORMAT_INDENT: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| lean_name!("format.indent"));
-static N_FORMAT_UNICODE: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| lean_name!("format.unicode"));
 /// `mkPrivateName` in module `module`: `_private.<module>.0.<decl>`, the name of a declaration a
 /// `module` file declares outside a `public section` (src/Lean/Modifiers.lean, `privateHeader`).
 pub fn private_name(module: NameLit, decl: NameLit) -> Name {
@@ -58,16 +50,19 @@ pub fn find_q(o: &Options, k: &Name) -> LOption<DataValue> {
 pub fn contains(o: &Options, k: &Name) -> bool {
     map(o).contains(quick_cmp, k)
 }
-/// `Options.get? o k` at `Bool`: the Boolean set at `k`, if any (with no `Option` cell built).
+/// `Options.get? o k` at `Bool`: the Boolean set at `k`, if any (with no `Option` cell built). Only for a name that
+/// is known when it runs, or that C++ registers; an option of Lean's is read with [`get`] (`cargo xtask one-answer`
+/// has the callers).
 pub fn get_bool_q(o: &Options, k: &Name) -> Option<bool> {
     match map(o).get(quick_cmp, k).map(|v| v.view()) {
         Some(DataValueView::OfBool { v }) => Some(v),
         _ => None,
     }
 }
-/// `Options.getBool o k defVal`: a set Boolean option, else `defVal`.
+/// `Options.getBool o k defVal`: a set Boolean option, else `defVal`. For compiled code, which calls it by name: a port
+/// reads an option with [`get`].
 #[lean_obj::lean_export("Lean.Options.getBool", boxed)]
-pub fn get_bool(o: &Options, k: &Name, def_val: bool) -> bool {
+fn get_bool(o: &Options, k: &Name, def_val: bool) -> bool {
     match map(o).get(quick_cmp, k).map(|v| v.view()) {
         Some(DataValueView::OfBool { v }) => v,
         _ => def_val,
@@ -111,7 +106,7 @@ pub fn erase(o: Options, k: &Name) -> Options {
 /// `Options.getInPattern o`: the `_inPattern` option, `false` by default.
 #[lean_obj::lean_export("Lean.Options.getInPattern", boxed)]
 pub fn get_in_pattern(o: &Options) -> bool {
-    get_bool(o, N_IN_PATTERN.get(), false)
+    is_on(o, &marks::IN_PATTERN)
 }
 /// `Options.get? o k`, through the `KVMap.Value` instance's `ofDataValue?`.
 #[lean_obj::lean_export("Lean.Options.get?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed)]
@@ -149,7 +144,7 @@ pub fn option_get_obj(inst: Value_, opts: &Options, opt: &LeanOption<Obj>) -> Ob
 /// `Option.get opts opt`, over any view of the value (spec 016: callers hold typed views,
 /// the export glue instantiates `Obj`; the same objects).
 #[lean_obj::lean_export("Lean.Option.get", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed), red_arg_boxed, types(x1 = "lean_types::lean::data::kv_map::Value<lean_obj::Obj>", x3 = "&lean_types::lean::data::options::Option<lean_obj::Obj>"))]
-pub fn option_get<T: Value>(
+fn option_get<T: Value>(
     inst: lean_types::lean::data::kv_map::Value<T>,
     opts: &Options,
     opt: &LeanOption<T>,
@@ -213,36 +208,137 @@ pub fn full_descr(d: OptionDecl) -> LString {
     LString::new(&descr)
 }
 
-/// A natural-number option, else `def` (`Options.get` at `Nat`'s `KVMap.Value`).
-pub fn get_nat(o: &Options, k: &Name, def: u64) -> lean_obj::Nat {
-    match map(o).get(quick_cmp, k).map(|v| v.view()) {
-        Some(DataValueView::OfNat { v }) => v.clone(),
-        _ => lean_obj::Nat::from_u64(def),
+/// The type of an option's value, as [`get`] reads it.
+pub trait OptionValue: Value {
+    /// What [`get`] gives: the value itself, a `Bool` unboxed.
+    type Read;
+    /// The value `v` holds, if it is one of this type (`KVMap.Value.ofDataValue?`).
+    fn set(v: &DataValue) -> Option<Self::Read>;
+    /// The default that `opt` was registered with.
+    fn registered(opt: &LeanOption<Self>) -> Self::Read
+    where
+        Self: Sized;
+}
+impl OptionValue for lean_types::Boxed<bool> {
+    type Read = bool;
+    fn set(v: &DataValue) -> Option<bool> {
+        match v.view() {
+            DataValueView::OfBool { v } => Some(v),
+            _ => None,
+        }
+    }
+    fn registered(opt: &LeanOption<Self>) -> bool {
+        use lean_types::BoxedApi as _;
+        opt.def_value().get()
+    }
+}
+impl OptionValue for LString {
+    type Read = LString;
+    fn set(v: &DataValue) -> Option<LString> {
+        match v.view() {
+            DataValueView::OfString { v } => Some(v.clone()),
+            _ => None,
+        }
+    }
+    fn registered(opt: &LeanOption<Self>) -> LString {
+        opt.def_value().clone()
+    }
+}
+impl OptionValue for lean_obj::Nat {
+    type Read = lean_obj::Nat;
+    fn set(v: &DataValue) -> Option<lean_obj::Nat> {
+        match v.view() {
+            DataValueView::OfNat { v } => Some(v.clone()),
+            _ => None,
+        }
+    }
+    fn registered(opt: &LeanOption<Self>) -> lean_obj::Nat {
+        opt.def_value().clone()
     }
 }
 
-/// `opt.get o` (`Lean.Option.get`) at `Nat`: the value `o` gives the option, a number of any size, else
-/// its default.
-pub fn nat_of(o: &Options, opt: &LeanOption<lean_obj::Nat>) -> lean_obj::Nat {
-    match map(o).get(quick_cmp, opt.name()).map(|v| v.view()) {
-        Some(DataValueView::OfNat { v }) => v.clone(),
-        _ => opt.def_value().clone(),
+/// `Lean.Option.get opts opt`: what `opts` gives the option, else the default it was registered with. slean
+/// reads its options here, so that a default is written where Lean's `register_builtin_option` has it, and nowhere
+/// else (spec 002 FR42).
+pub fn get<T: OptionValue>(opts: &Options, opt: &LeanOption<T>) -> T::Read {
+    get_q(opts, opt).unwrap_or_else(|| T::registered(opt))
+}
+
+/// `Lean.Option.get? opts opt`: what `opts` gives the option, if anything. For the options whose default Lean
+/// takes from another one (`pp.all`, `linter.all`).
+pub fn get_q<T: OptionValue>(opts: &Options, opt: &LeanOption<T>) -> Option<T::Read> {
+    map(opts).get(quick_cmp, opt.name()).and_then(T::set)
+}
+
+/// A name that Lean looks up among the options and that no option object stands for: a trace class, or what one
+/// part of Lean leaves for another. It's off where nothing sets it.
+pub struct Mark(lean_obj::LeanLazy<Name>);
+
+impl Mark {
+    pub fn name(&'static self) -> &'static Name {
+        self.0.get()
     }
+}
+
+/// The marks that slean's ports read.
+pub mod marks {
+    use super::Mark;
+    use lean_obj::LeanLazy;
+
+    macro_rules! marks {
+        ($($(#[$doc:meta])* $mark:ident = $name:literal;)*) => {
+            $($(#[$doc])* pub static $mark: Mark = Mark(LeanLazy::new(|| lean_name!($name)));)*
+        };
+    }
+
+    marks! {
+        IN_PATTERN = "_inPattern";
+        ELABORATING_COMPUTED_FIELDS = "elaboratingComputedFields";
+        PP_PI_PRESERVE_NAMES = "pp.piPreserveNames";
+        PP_ANALYSIS_SKIP = "pp.analysis.skip";
+        PP_ANALYSIS_HOLE = "pp.analysis.hole";
+        PP_ANALYSIS_NAMED_ARG = "pp.analysis.namedArg";
+        PP_ANALYSIS_LET_VAR_TYPE = "pp.analysis.letVarType";
+        PP_ANALYSIS_NEEDS_TYPE = "pp.analysis.needsType";
+        PP_ANALYSIS_BLOCK_IMPLICIT = "pp.analysis.blockImplicit";
+        PP_ANALYSIS_NO_DOT = "pp.analysis.noDot";
+        TRACE_ELAB_REUSE = "trace.Elab.reuse";
+        TRACE_DO_SPEC = "trace.Elab.Tactic.Do.spec";
+        TRACE_EMATCH_INSTANCE = "trace.grind.ematch.instance";
+        TRACE_SPLIT_FAILURE = "trace.split.failure";
+        /// slean's own: a proof isn't taken from the proof cache where a REPL command asks for its info trees, nor
+        /// where a deferred body is elaborated again for the editor.
+        NO_PROOF_CACHE_HITS = "slean.noProofCacheHits";
+    }
+}
+
+/// Whether `o` sets the mark: `Options.getBool o k`, whose default is `false`.
+pub fn is_on(o: &Options, mark: &'static Mark) -> bool {
+    get_bool_q(o, mark.name()) == Some(true)
 }
 /// `Std.Format.getWidth o` (Lean/Data/Format.lean): `format.width`, `defWidth` (120) by default.
 #[lean_obj::lean_export("Lean.Std.Format.getWidth", boxed)]
 pub fn format_get_width(o: &Options) -> lean_obj::Nat {
-    get_nat(o, N_FORMAT_WIDTH.get(), 120)
+    crate::data::data::options::get(
+        o,
+        crate::lean_globals::lean::data::format::FORMAT_WIDTH.get(),
+    )
 }
 /// `Std.Format.getIndent o`: `format.indent`, `defIndent` (2) by default.
 #[lean_obj::lean_export("Lean.Std.Format.getIndent", boxed)]
 pub fn format_get_indent(o: &Options) -> lean_obj::Nat {
-    get_nat(o, N_FORMAT_INDENT.get(), 2)
+    crate::data::data::options::get(
+        o,
+        crate::lean_globals::lean::data::format::FORMAT_INDENT.get(),
+    )
 }
 /// `Std.Format.getUnicode o`: `format.unicode`, `defUnicode` (`true`) by default.
 #[lean_obj::lean_export("Lean.Std.Format.getUnicode", boxed)]
 pub fn format_get_unicode(o: &Options) -> bool {
-    get_bool(o, N_FORMAT_UNICODE.get(), true)
+    crate::data::data::options::get(
+        o,
+        crate::lean_globals::lean::data::format::FORMAT_UNICODE.get(),
+    )
 }
 
 // ----- The option declarations (`optionDeclsRef`) -----
@@ -385,7 +481,7 @@ pub fn option_register(
     symbol = "lean_options_get_bool",
     boxed
 )]
-pub fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
+fn option_get_bool(opts: Options, name: Name, def_value: bool) -> bool {
     get_bool(&opts, &name, def_value)
 }
 /// `Option.updateBool opts name val` (exported to C).
@@ -796,7 +892,7 @@ pub mod generic {
             options_set(
                 Value_::from_obj(inst),
                 Options::from_obj(o),
-                N_IN_PATTERN.get().clone(),
+                marks::IN_PATTERN.name().clone(),
                 Obj::boxed(1),
             )
             .into_obj()

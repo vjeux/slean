@@ -9,7 +9,8 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePath;
-use lean_types::lean::data::json::basic::Json;
+use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+use slean_lean::data::data::json::{compress, jarr};
 
 fn closure(f: fn(u8, Obj) -> LString) -> Closure {
     Closure::from_fn_with(vec![], 2, move |_, mut args| {
@@ -17,20 +18,6 @@ fn closure(f: fn(u8, Obj) -> LString) -> Closure {
         let fmt = args.pop().and_then(|f| f.unbox()).expect("an OutFormat") as u8;
         f(fmt, a).into_obj()
     })
-}
-
-fn compress(j: Obj) -> LString {
-    slean_lean::data::data::json::compress(Json::from_obj(j))
-}
-
-/// `Json.str s`.
-fn jstr(s: LString) -> Obj {
-    Obj::new_ctor(3, [s.into_obj()], 0).finish()
-}
-
-/// `Json.arr xs`.
-fn jarr(xs: Vec<Obj>) -> Obj {
-    Obj::new_ctor(4, [LArray::from_vec(xs).into_obj()], 0).finish()
 }
 
 fn field(o: &Obj, i: usize) -> &Obj {
@@ -62,7 +49,7 @@ pub(crate) fn file_path() -> Closure {
         if fmt == 0 {
             LString::from_obj(a)
         } else {
-            compress(jstr(crate::util::file_path::mk_rel_path_string(
+            compress(Json::str(crate::util::file_path::mk_rel_path_string(
                 FilePath::from_obj(a),
             )))
         }
@@ -73,7 +60,11 @@ pub(crate) fn file_path() -> Closure {
 pub(crate) fn dynlib() -> Closure {
     closure(|fmt, a| {
         let path = LString::cast_ref(field(&a, 0)).clone();
-        if fmt == 0 { path } else { compress(jstr(path)) }
+        if fmt == 0 {
+            path
+        } else {
+            compress(Json::str(path))
+        }
     })
 }
 
@@ -84,7 +75,7 @@ pub(crate) fn bool_q() -> Closure {
         if fmt == 0 {
             LString::new(if b { "true" } else { "false" })
         } else {
-            compress(Obj::new_ctor(1, [], 1).u8(0, u8::from(b)).finish())
+            compress(Json::bool(b))
         }
     })
 }
@@ -95,7 +86,7 @@ pub(crate) fn hash() -> Closure {
         use lean_types::BoxedApi as _;
         let h = lean_types::Boxed::<u64>::from_obj(a).get();
         let s = crate::util::string::lower_hex_uint64(h);
-        if fmt == 0 { s } else { compress(jstr(s)) }
+        if fmt == 0 { s } else { compress(Json::str(s)) }
     })
 }
 
@@ -107,7 +98,7 @@ pub(crate) fn modules() -> Closure {
         } else {
             let xs = LArray::<Obj>::cast_ref(&a)
                 .iter()
-                .map(|m| jstr(name_str(field(m, 1), true)))
+                .map(|m| Json::str(name_str(field(m, 1), true)))
                 .collect();
             compress(jarr(xs))
         }
@@ -122,7 +113,7 @@ pub(crate) fn deps() -> Closure {
         } else {
             let xs = LArray::<Obj>::cast_ref(&a)
                 .iter()
-                .map(|p| jstr(name_str(field(p, 2), true)))
+                .map(|p| Json::str(name_str(field(p, 2), true)))
                 .collect();
             compress(jarr(xs))
         }
@@ -138,7 +129,7 @@ pub(crate) fn input_dir() -> Closure {
             let xs = LArray::<Obj>::cast_ref(&a)
                 .iter()
                 .map(|p| {
-                    jstr(crate::util::file_path::mk_rel_path_string(
+                    Json::str(crate::util::file_path::mk_rel_path_string(
                         FilePath::cast_ref(p).clone(),
                     ))
                 })
@@ -157,8 +148,7 @@ pub(crate) fn header() -> Closure {
             compress(
                 ::lean_types::lean::setup::lean_inst_to_json_module_header_to_json::<
                     ::slean_lean::data::derive_rt::Rt,
-                >(Value::from_obj(a))
-                .into_obj(),
+                >(Value::from_obj(a)),
             )
         }
     })
@@ -173,8 +163,7 @@ pub(crate) fn setup() -> Closure {
             compress(
                 ::lean_types::lean::setup::lean_inst_to_json_module_setup_to_json::<
                     ::slean_lean::data::derive_rt::Rt,
-                >(Value::from_obj(a))
-                .into_obj(),
+                >(Value::from_obj(a)),
             )
         }
     })
@@ -192,7 +181,7 @@ pub(crate) fn import_arts() -> Closure {
                     jarr(
                         LArray::<Obj>::cast_ref(inner)
                             .iter()
-                            .map(|s| jstr(LString::cast_ref(s).clone()))
+                            .map(|s| Json::str(LString::cast_ref(s).clone()))
                             .collect(),
                     )
                 })

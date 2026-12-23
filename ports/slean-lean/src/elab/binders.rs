@@ -535,8 +535,8 @@ pub fn elab_binder_views_loop(
         let core = m.inner().inner();
         let opts = crate::env::core_m_ops::checked_options(core.ctx());
         let decl = crate::lean_globals::lean::elab::binders::CHECK_BINDER_ANNOTATIONS.get();
-        use lean_types::lean::data::options::OptionApi as _;
-        if crate::elab::options::get_bool_option(&opts, decl.name(), decl.def_value().get()) {
+
+        if crate::data::data::options::get(&opts, decl) {
             if crate::meta::basic_misc::exports::is_class_q(m.inner_mut(), r#type.clone())?
                 .get()
                 .is_none()

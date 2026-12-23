@@ -67,7 +67,7 @@ pub fn synth_instance_config(outer: Config) -> Config {
         ctx_approx: true,
         const_approx: false,
         config_univ_approx: false,
-        in_type_class_resolution: true,
+        in_type_class_resolution: true.into(),
         ..outer
     }
 }

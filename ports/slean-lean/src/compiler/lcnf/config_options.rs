@@ -1,31 +1,20 @@
 //! Port of `Lean.Compiler.LCNF.ConfigOptions` (`src/Lean/Compiler/LCNF/ConfigOptions.lean`,
 //! Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: the code generator's options.
 
-use lean_obj::Nat;
 use lean_types::lean::compiler::lcnf::config_options::ConfigOptions;
 use lean_types::lean::data::options::Options;
-
-fn opt_nat(opts: &Options, parts: &[&str], default: u64) -> Nat {
-    let n = crate::core::rt::names::name(parts);
-    crate::core::rt::options::get_nat(opts, &n, default)
-}
-
-fn opt_bool(opts: &Options, parts: &[&str], default: bool) -> bool {
-    let n = crate::core::rt::names::name(parts);
-    crate::core::rt::options::get_bool(opts, &n, default)
-}
 
 /// `toConfigOptions opts`.
 pub fn to_config_options(opts: &Options) -> ConfigOptions {
     use lean_types::lean::compiler::lcnf::config_options::ConfigOptionsApi as _;
     ConfigOptions::mk(
-        opt_nat(opts, &["compiler", "small"], 1),
-        opt_nat(opts, &["compiler", "maxRecInline"], 1),
-        opt_nat(opts, &["compiler", "maxRecInlineIfReduce"], 16),
-        opt_bool(opts, &["compiler", "checkTypes"], false),
-        opt_bool(opts, &["compiler", "extract_closed"], true),
-        opt_nat(opts, &["compiler", "maxRecSpecialize"], 64),
-        opt_bool(opts, &["compiler", "reuse"], true),
+        crate::data::data::options::get(opts, crate::lean_globals::lean::compiler::lcnf::config_options::COMPILER_SMALL.get()),
+        crate::data::data::options::get(opts, crate::lean_globals::lean::compiler::lcnf::config_options::COMPILER_MAX_REC_INLINE.get()),
+        crate::data::data::options::get(opts, crate::lean_globals::lean::compiler::lcnf::config_options::COMPILER_MAX_REC_INLINE_IF_REDUCE.get()),
+        crate::data::data::options::get(opts, crate::lean_globals::lean::compiler::lcnf::config_options::COMPILER_CHECK_TYPES.get()),
+        crate::data::data::options::get(opts, crate::lean_globals::lean::compiler::lcnf::config_options::COMPILER_EXTRACT_CLOSED.get()),
+        crate::data::data::options::get(opts, crate::lean_globals::lean::compiler::lcnf::config_options::COMPILER_MAX_REC_SPECIALIZE.get()),
+        crate::data::data::options::get(opts, crate::lean_globals::lean::compiler::lcnf::config_options::COMPILER_REUSE.get()),
     )
 }
 

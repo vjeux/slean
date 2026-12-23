@@ -2962,13 +2962,12 @@ pub fn warn_intrinsic_experimental(
     ];
     let k = Closure::from_fn_with(caps, 1, |c, mut a| {
         let o = a[0].take();
-        use lean_types::lean::data::options::OptionApi as _;
+
         use lean_types::lean::message::MessageData;
         let opt = crate::lean_globals::lean::elab::r#do::basic::INTRINSIC.get();
-        let on = crate::data::data::options::option_get_bool(
-            lean_types::lean::data::options::Options::from_obj(o),
-            opt.name().clone(),
-            opt.def_value().get(),
+        let on = crate::data::data::options::get(
+            &lean_types::lean::data::options::Options::from_obj(o),
+            opt,
         );
         if on {
             let m = lean_types::init::prelude::Monad::<lean_obj::Obj>::cast_ref(&c[0]);

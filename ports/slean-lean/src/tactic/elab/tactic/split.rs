@@ -65,8 +65,10 @@ pub fn trace_hint() -> lean_types::lean::message::MessageData {
         0,
         |m, _| {
             let opts = crate::core::rt::core_m::CoreOps::options(m.inner());
-            let on =
-                crate::core::rt::options::get_bool(opts, &lean_name!("trace.split.failure"), false);
+            let on = crate::data::data::options::is_on(
+                opts,
+                &crate::data::data::options::marks::TRACE_SPLIT_FAILURE,
+            );
             let r = if !on {
                 crate::data::vocab::message::message_hint_prime(msg(
                     "Use `set_option trace.split.failure true` to display additional diagnostic information",

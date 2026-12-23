@@ -16,8 +16,8 @@
 //! groups; the room of deleted clauses is used again ([`Clauses::push`]); and a proof can be checked as
 //! it is read ([`super::Checker::steps`]). A word here is 8 bytes or more of Lean's objects.
 
-use super::dimacs::Atom;
-use super::limbs;
+use super::numbers::{self, Int, Nat, Numbers};
+use super::parse::{Sink, Step};
 use slean_base::hash::table::FxHashMap;
 
 /// The largest number of an atom. Literals are `2 * atom + polarity`, which keeps the two largest
@@ -47,22 +47,6 @@ pub(super) fn group(groups: &[u32], g: usize) -> (u32, &[u32], usize) {
         SAME => (groups[g], list(groups[g + 2] as usize), g + 3),
         n => (groups[g], list(g + 1), g + 2 + n as usize),
     }
-}
-
-/// A clause's id: by value when it fits a `u64`, otherwise only known to be big, which names no
-/// clause.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Nat {
-    Small(u64),
-    Big,
-}
-
-/// A Lean `Int`, a proof clause's literal: by value when it fits an `i64`, otherwise by its sign and
-/// its magnitude's little-endian limbs (no leading zero limb).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Int {
-    Small(i64),
-    Big { positive: bool, limbs: Box<[u64]> },
 }
 
 /// Why a problem cannot be held: 2^31 atoms, 2^32 clauses, or 2^32 literals and clauses at one time, atoms
@@ -247,10 +231,10 @@ pub struct Signs(u32);
 /// Ids past `u32::MAX` name no clause, as `u32::MAX` itself does not (the number of clauses stays
 /// below it).
 #[inline]
-fn id(n: Nat) -> u32 {
+fn id(n: Nat<'_>) -> u32 {
     match n {
         Nat::Small(v) => v.min(u32::MAX as u64) as u32,
-        Nat::Big => u32::MAX,
+        Nat::Big(_) => u32::MAX,
     }
 }
 
@@ -302,9 +286,9 @@ impl Problem {
     /// The number of `atom`: itself below `own_numbers`, and from there on the next free one, the same
     /// wherever the atom is. The checker, like Lean's, only ever asks whether two atoms are the same.
     #[inline]
-    fn atom(&mut self, atom: Atom<'_>) -> Result<usize, Unsupported> {
+    fn atom(&mut self, atom: Nat<'_>) -> Result<usize, Unsupported> {
         let n = match atom {
-            Atom::Small(a) if a < self.own_numbers as u64 => a as usize,
+            Nat::Small(a) if a < self.own_numbers as u64 => a as usize,
             _ => self.rename(atom)?,
         };
         if n >= self.atoms {
@@ -314,7 +298,7 @@ impl Problem {
     }
 
     #[cold]
-    fn rename(&mut self, atom: Atom<'_>) -> Result<usize, Unsupported> {
+    fn rename(&mut self, atom: Nat<'_>) -> Result<usize, Unsupported> {
         if let Some(n) = self.number(atom) {
             return Ok(n as usize);
         }
@@ -324,37 +308,37 @@ impl Problem {
         }
         // fits: `MAX_ATOM` does
         match atom.normal() {
-            Atom::Small(a) => self.renamed.insert(a, n as u32),
-            Atom::Big(limbs) => self.renamed_big.insert(limbs.into(), n as u32),
+            Nat::Small(a) => self.renamed.insert(a, n as u32),
+            Nat::Big(limbs) => self.renamed_big.insert(limbs.into(), n as u32),
         };
         Ok(n)
     }
 
     /// The number of `atom`, unless it is one that no clause so far has.
-    fn number(&self, atom: Atom<'_>) -> Option<u32> {
+    fn number(&self, atom: Nat<'_>) -> Option<u32> {
         match atom.normal() {
             // fits: `own_numbers` does
-            Atom::Small(a) if a < self.own_numbers as u64 => Some(a as u32),
-            Atom::Small(a) => self.renamed.get(&a).copied(),
-            Atom::Big(limbs) => self.renamed_big.get(limbs).copied(),
+            Nat::Small(a) if a < self.own_numbers as u64 => Some(a as u32),
+            Nat::Small(a) => self.renamed.get(&a).copied(),
+            Nat::Big(limbs) => self.renamed_big.get(limbs).copied(),
         }
     }
 
     /// The literal of `atom` with polarity `pol`.
     #[inline]
-    fn lit(&mut self, atom: Atom<'_>, pol: bool) -> Result<u32, Unsupported> {
+    fn lit(&mut self, atom: Nat<'_>, pol: bool) -> Result<u32, Unsupported> {
         Ok(2 * self.atom(atom)? as u32 + pol as u32)
     }
 
     /// A proof clause's literal as Lean's checker converts it (`check.convertClause`): `i > 0` is
     /// atom `i - 1` positive, `i < 0` atom `-i - 1` negative, and `0` is dropped.
     #[inline]
-    fn int_lit(&mut self, i: Int) -> Result<Option<u32>, Unsupported> {
+    fn int_lit(&mut self, i: Int<'_>) -> Result<Option<u32>, Unsupported> {
         match i {
             Int::Small(0) => Ok(None),
-            Int::Small(v) => self.lit(Atom::Small(v.unsigned_abs() - 1), v > 0).map(Some),
+            Int::Small(v) => self.lit(Nat::Small(v.unsigned_abs() - 1), v > 0).map(Some),
             Int::Big { positive, limbs } => self
-                .lit(Atom::Big(&limbs::pred(&limbs)), positive)
+                .lit(Nat::Big(&numbers::pred(limbs)), positive)
                 .map(Some),
         }
     }
@@ -374,14 +358,14 @@ impl Problem {
     }
 
     /// Pushes `ids` after their count.
-    fn push_ids<I: IntoIterator<Item = Nat>>(&mut self, ids: I) -> Result<(), Unsupported> {
+    fn push_ids<'a, I: IntoIterator<Item = Nat<'a>>>(&mut self, ids: I) -> Result<(), Unsupported> {
         let at = self.open();
         self.proof.extend(ids.into_iter().map(id));
         self.close(at)
     }
 
     /// Pushes a proof clause's record, `[len, lit...]`.
-    fn push_proof_clause<C: IntoIterator<Item = Int>>(
+    fn push_proof_clause<'a, C: IntoIterator<Item = Int<'a>>>(
         &mut self,
         clause: C,
     ) -> Result<(), Unsupported> {
@@ -400,7 +384,7 @@ impl Problem {
     }
 
     /// Adds an input clause, given as Lean's `CNF.Clause Nat` iterates it: `(atom, polarity)`.
-    pub fn push_formula_clause<'a, I: IntoIterator<Item = (Atom<'a>, bool)>>(
+    pub fn push_formula_clause<'a, I: IntoIterator<Item = (Nat<'a>, bool)>>(
         &mut self,
         lits: I,
     ) -> Result<Held, Unsupported> {
@@ -461,7 +445,7 @@ impl Problem {
     }
 
     /// `.addEmpty id rupHints` (the id is ignored).
-    pub fn push_add_empty<H: IntoIterator<Item = Nat>>(
+    pub fn push_add_empty<'a, H: IntoIterator<Item = Nat<'a>>>(
         &mut self,
         rup_hints: H,
     ) -> Result<(), Unsupported> {
@@ -470,7 +454,7 @@ impl Problem {
     }
 
     /// `.addRup id clause rupHints` (the id is ignored).
-    pub fn push_add_rup<C: IntoIterator<Item = Int>, H: IntoIterator<Item = Nat>>(
+    pub fn push_add_rup<'a, C: IntoIterator<Item = Int<'a>>, H: IntoIterator<Item = Nat<'a>>>(
         &mut self,
         clause: C,
         rup_hints: H,
@@ -483,26 +467,26 @@ impl Problem {
     /// `.addRat id clause pivot rupHints ratHints` (the id is ignored). The checker reads the
     /// pivot as Lean's does, `⟨pivot.1 - 1, pivot.2⟩` on natural numbers. A group of `rat_hints` is the id
     /// of a clause, a key that only groups with these same hints have, if others may, and the hints.
-    pub fn push_add_rat<C, H, G, GH>(
+    pub fn push_add_rat<'a, C, H, G, GH>(
         &mut self,
         clause: C,
-        pivot: (Atom<'_>, bool),
+        pivot: (Nat<'_>, bool),
         rup_hints: H,
         rat_hints: G,
     ) -> Result<(), Unsupported>
     where
-        C: IntoIterator<Item = Int>,
-        H: IntoIterator<Item = Nat>,
-        G: IntoIterator<Item = (Nat, Option<usize>, GH)>,
-        GH: IntoIterator<Item = Nat>,
+        C: IntoIterator<Item = Int<'a>>,
+        H: IntoIterator<Item = Nat<'a>>,
+        G: IntoIterator<Item = (Nat<'a>, Option<usize>, GH)>,
+        GH: IntoIterator<Item = Nat<'a>>,
     {
         self.begin_step(TAG_RAT);
         self.push_proof_clause(clause)?;
         // An atom without a number is in no clause so far, and so not in this one: the step fails at
         // `pivot ∉ clause`, as Lean's does.
         let number = match pivot.0.normal() {
-            Atom::Small(p) => self.number(Atom::Small(p.saturating_sub(1))),
-            Atom::Big(limbs) => self.number(Atom::Big(&limbs::pred(limbs))),
+            Nat::Small(p) => self.number(Nat::Small(p.saturating_sub(1))),
+            Nat::Big(limbs) => self.number(Nat::Big(&numbers::pred(limbs))),
         };
         self.proof
             .push(number.map_or(NO_LIT, |n| 2 * n + pivot.1 as u32));
@@ -528,8 +512,38 @@ impl Problem {
     }
 
     /// `.del ids`.
-    pub fn push_del<I: IntoIterator<Item = Nat>>(&mut self, ids: I) -> Result<(), Unsupported> {
+    pub fn push_del<'a, I: IntoIterator<Item = Nat<'a>>>(
+        &mut self,
+        ids: I,
+    ) -> Result<(), Unsupported> {
         self.begin_step(TAG_DEL);
         self.push_ids(ids)
+    }
+}
+
+/// A certificate's steps as [`super::parse`] reads them.
+impl Sink for Problem {
+    fn step(&mut self, step: Step<'_>, numbers: &Numbers) -> Result<(), Unsupported> {
+        let nat = |&n: &u64| numbers.nat(n);
+        let int = |&l: &i64| numbers.int(l);
+        match step {
+            Step::AddEmpty { hints, .. } => self.push_add_empty(hints.iter().map(nat)),
+            Step::AddRup { clause, hints, .. } => {
+                self.push_add_rup(clause.iter().map(int), hints.iter().map(nat))
+            }
+            Step::AddRat {
+                clause,
+                pivot,
+                hints,
+                groups,
+                ..
+            } => self.push_add_rat(
+                clause.iter().map(int),
+                (numbers.nat(pivot.0), pivot.1),
+                hints.iter().map(nat),
+                groups.map(|(id, hints)| (numbers.nat(id), None, hints.iter().map(nat))),
+            ),
+            Step::Del { ids } => self.push_del(ids.iter().map(nat)),
+        }
     }
 }

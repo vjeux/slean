@@ -4,8 +4,9 @@
 //! that overflowed its stack or ran out of memory, spec 044 FR10). What that thread holds it never
 //! releases, so that no other thread sees what it left half done; a thread that needs it waits
 //! forever. The process finds that out here: [`Mutex`], [`RwLock`], [`OnceLock`], [`LazyLock`] and
-//! [`Once`] are std's, with std's guards, except that a thread which has to wait for one notes when
-//! it began ([`waiting`]). Taking a free lock, or reading a value there is, costs what std's does.
+//! [`Once`] are std's, except that a thread which has to wait for one notes when it began
+//! ([`waiting`]), and that each thread counts what it holds of them ([`held`]). Reading a value there
+//! is costs what std's does.
 //! Code that waits for another thread's work in some other way notes it itself: with [`waiting`]
 //! where a condition variable says a file is loaded, with [`Spinning`] in a spin loop. An idle
 //! thread that waits for work does not. `cargo xtask concurrency-check` keeps std's own out of the
@@ -20,8 +21,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// The rest of std's `sync`, so that a file has one path to import from.
 pub use std::sync::{
-    Arc, Barrier, Condvar, LockResult, MutexGuard, PoisonError, RwLockReadGuard, RwLockWriteGuard,
-    TryLockError, Weak, atomic, mpsc,
+    Arc, Barrier, LockResult, PoisonError, TryLockError, TryLockResult, WaitTimeoutResult, Weak,
+    atomic, mpsc,
 };
 
 /// How many threads can note a wait at once (past that, a wait goes unnoted).
@@ -145,7 +146,14 @@ impl Drop for Unseen {
 
 /// Whether the calling thread holds something [`unseen`]. For a signal handler too.
 pub fn holds_unseen() -> bool {
-    UNSEEN.try_with(Cell::get).unwrap_or(0) != 0
+    unseen_held() != 0
+}
+
+/// How many things the calling thread holds [`unseen`]: an evaluation that begins with one already
+/// held (the event loop's thread holds one for its whole life, and a callback there can begin an
+/// evaluation) may be left only where it took no other, which a count says and a bool doesn't.
+pub fn unseen_held() -> u32 {
+    UNSEEN.try_with(Cell::get).unwrap_or(0)
 }
 
 /// How many seconds the thread that has waited longest has waited, by the calls of this function,
@@ -212,6 +220,178 @@ impl Spinning {
     }
 }
 
+thread_local! {
+    /// How many locks of this module this thread holds, and one-time values it is making.
+    static HELD: Cell<u32> = const { Cell::new(0) };
+}
+
+/// spec 015 FR90: how many of the locks of this module the calling thread holds, with the one-time values it
+/// is making and what else it must give back itself ([`holding`]): others would wait for it, or
+/// find it half done, if the thread never came back to it.
+pub fn held() -> u32 {
+    HELD.try_with(Cell::get).unwrap_or(0)
+}
+
+/// The calling thread has something to give back until the returned guard drops ([`held`]).
+#[inline]
+pub fn holding() -> Held {
+    Held::new()
+}
+
+/// One of [`held`], until dropped.
+#[must_use = "it is given back when this drops"]
+pub struct Held(std::marker::PhantomData<*const ()>);
+
+impl Held {
+    #[inline]
+    fn new() -> Held {
+        // (a thread whose thread-locals are gone runs no Lean code any more)
+        let _ = HELD.try_with(|n| n.set(n.get() + 1));
+        Held(std::marker::PhantomData)
+    }
+}
+
+impl Drop for Held {
+    #[inline]
+    fn drop(&mut self) {
+        let _ = HELD.try_with(|n| n.set(n.get() - 1));
+    }
+}
+
+/// `r`, a lock's guard of std's, as this module's.
+fn guarded<G, H>(r: LockResult<G>, new: impl Fn(G) -> H) -> LockResult<H> {
+    match r {
+        Ok(g) => Ok(new(g)),
+        Err(e) => Err(PoisonError::new(new(e.into_inner()))),
+    }
+}
+
+/// [`guarded`], of a lock that was asked for without waiting.
+fn tried<G, H>(r: TryLockResult<G>, new: impl Fn(G) -> H) -> TryLockResult<H> {
+    match r {
+        Ok(g) => Ok(new(g)),
+        Err(TryLockError::Poisoned(e)) => Err(TryLockError::Poisoned(PoisonError::new(new(
+            e.into_inner()
+        )))),
+        Err(TryLockError::WouldBlock) => Err(TryLockError::WouldBlock),
+    }
+}
+
+/// std's guard `$name`, counted ([`held`]).
+macro_rules! guard {
+    ($(#[$doc:meta])* $name:ident) => {
+        $(#[$doc])*
+        #[must_use = "the lock is given back when the guard drops"]
+        pub struct $name<'a, T: ?Sized> {
+            lock: std::sync::$name<'a, T>,
+            _held: Held,
+        }
+
+        impl<'a, T: ?Sized> $name<'a, T> {
+            #[inline]
+            fn new(lock: std::sync::$name<'a, T>) -> Self {
+                $name { lock, _held: Held::new() }
+            }
+        }
+
+        impl<T: ?Sized> Deref for $name<'_, T> {
+            type Target = T;
+            #[inline]
+            fn deref(&self) -> &T {
+                &self.lock
+            }
+        }
+
+        impl<T: ?Sized + std::fmt::Debug> std::fmt::Debug for $name<'_, T> {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                self.lock.fmt(f)
+            }
+        }
+
+        impl<T: ?Sized + std::fmt::Display> std::fmt::Display for $name<'_, T> {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                self.lock.fmt(f)
+            }
+        }
+    };
+}
+
+guard! {
+    /// std's `MutexGuard`.
+    MutexGuard
+}
+guard! {
+    /// std's `RwLockReadGuard`.
+    RwLockReadGuard
+}
+guard! {
+    /// std's `RwLockWriteGuard`.
+    RwLockWriteGuard
+}
+
+impl<T: ?Sized> DerefMut for MutexGuard<'_, T> {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.lock
+    }
+}
+
+impl<T: ?Sized> DerefMut for RwLockWriteGuard<'_, T> {
+    #[inline]
+    fn deref_mut(&mut self) -> &mut T {
+        &mut self.lock
+    }
+}
+
+/// std's `Condvar`, for [`MutexGuard`].
+#[derive(Debug, Default)]
+pub struct Condvar(std::sync::Condvar);
+
+impl Condvar {
+    pub const fn new() -> Condvar {
+        Condvar(std::sync::Condvar::new())
+    }
+
+    pub fn notify_one(&self) {
+        self.0.notify_one();
+    }
+
+    pub fn notify_all(&self) {
+        self.0.notify_all();
+    }
+
+    pub fn wait<'a, T>(&self, g: MutexGuard<'a, T>) -> LockResult<MutexGuard<'a, T>> {
+        guarded(self.0.wait(g.lock), MutexGuard::new)
+    }
+
+    pub fn wait_while<'a, T>(
+        &self,
+        g: MutexGuard<'a, T>,
+        condition: impl FnMut(&mut T) -> bool,
+    ) -> LockResult<MutexGuard<'a, T>> {
+        guarded(self.0.wait_while(g.lock, condition), MutexGuard::new)
+    }
+
+    pub fn wait_timeout<'a, T>(
+        &self,
+        g: MutexGuard<'a, T>,
+        at_most: std::time::Duration,
+    ) -> LockResult<(MutexGuard<'a, T>, WaitTimeoutResult)> {
+        let r = self.0.wait_timeout(g.lock, at_most);
+        guarded(r, |(g, timed_out)| (MutexGuard::new(g), timed_out))
+    }
+
+    pub fn wait_timeout_while<'a, T>(
+        &self,
+        g: MutexGuard<'a, T>,
+        at_most: std::time::Duration,
+        condition: impl FnMut(&mut T) -> bool,
+    ) -> LockResult<(MutexGuard<'a, T>, WaitTimeoutResult)> {
+        let r = self.0.wait_timeout_while(g.lock, at_most, condition);
+        guarded(r, |(g, timed_out)| (MutexGuard::new(g), timed_out))
+    }
+}
+
 /// std's `Mutex`; a thread that has to wait for it notes so.
 #[derive(Debug, Default)]
 pub struct Mutex<T: ?Sized>(std::sync::Mutex<T>);
@@ -229,18 +409,24 @@ impl<T> Mutex<T> {
 impl<T: ?Sized> Mutex<T> {
     #[inline]
     pub fn lock(&self) -> LockResult<MutexGuard<'_, T>> {
-        match self.0.try_lock() {
+        let locked = match self.0.try_lock() {
             Ok(g) => Ok(g),
             Err(TryLockError::Poisoned(e)) => Err(e),
             Err(TryLockError::WouldBlock) => {
                 let _waiting = waiting();
                 self.0.lock()
             }
-        }
+        };
+        guarded(locked, MutexGuard::new)
+    }
+
+    #[inline]
+    pub fn try_lock(&self) -> TryLockResult<MutexGuard<'_, T>> {
+        tried(self.0.try_lock(), MutexGuard::new)
     }
 }
 
-/// What std's `Mutex` has besides (`try_lock`, `get_mut`, `clear_poison`).
+/// What std's `Mutex` has besides (`get_mut`, `clear_poison`).
 impl<T: ?Sized> Deref for Mutex<T> {
     type Target = std::sync::Mutex<T>;
     fn deref(&self) -> &std::sync::Mutex<T> {
@@ -271,30 +457,42 @@ impl<T> RwLock<T> {
 impl<T: ?Sized> RwLock<T> {
     #[inline]
     pub fn read(&self) -> LockResult<RwLockReadGuard<'_, T>> {
-        match self.0.try_read() {
+        let locked = match self.0.try_read() {
             Ok(g) => Ok(g),
             Err(TryLockError::Poisoned(e)) => Err(e),
             Err(TryLockError::WouldBlock) => {
                 let _waiting = waiting();
                 self.0.read()
             }
-        }
+        };
+        guarded(locked, RwLockReadGuard::new)
     }
 
     #[inline]
     pub fn write(&self) -> LockResult<RwLockWriteGuard<'_, T>> {
-        match self.0.try_write() {
+        let locked = match self.0.try_write() {
             Ok(g) => Ok(g),
             Err(TryLockError::Poisoned(e)) => Err(e),
             Err(TryLockError::WouldBlock) => {
                 let _waiting = waiting();
                 self.0.write()
             }
-        }
+        };
+        guarded(locked, RwLockWriteGuard::new)
+    }
+
+    #[inline]
+    pub fn try_read(&self) -> TryLockResult<RwLockReadGuard<'_, T>> {
+        tried(self.0.try_read(), RwLockReadGuard::new)
+    }
+
+    #[inline]
+    pub fn try_write(&self) -> TryLockResult<RwLockWriteGuard<'_, T>> {
+        tried(self.0.try_write(), RwLockWriteGuard::new)
     }
 }
 
-/// What std's `RwLock` has besides (`try_read`, `try_write`, `get_mut`, `clear_poison`).
+/// What std's `RwLock` has besides (`get_mut`, `clear_poison`).
 impl<T: ?Sized> Deref for RwLock<T> {
     type Target = std::sync::RwLock<T>;
     fn deref(&self) -> &std::sync::RwLock<T> {
@@ -331,6 +529,7 @@ impl<T> OnceLock<T> {
                 let waiting = waiting();
                 self.0.get_or_init(|| {
                     drop(waiting);
+                    let _held = Held::new();
                     f()
                 })
             }
@@ -416,6 +615,7 @@ impl Once {
             let waiting = waiting();
             self.0.call_once(|| {
                 drop(waiting);
+                let _held = Held::new();
                 f()
             });
         }

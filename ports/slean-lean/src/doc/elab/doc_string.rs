@@ -1634,9 +1634,8 @@ fn block_empty() -> Blk {
 
 /// `doc.verso.suggestions.get opts`.
 fn suggestions_enabled(opts: &lean_types::lean::data::options::Options) -> bool {
-    use lean_types::lean::data::options::OptionApi as _;
     let o = crate::lean_globals::lean::elab::doc_string::SUGGESTIONS.get();
-    crate::data::data::options::option_get_bool(opts.clone(), o.name().clone(), o.def_value().get())
+    crate::data::data::options::get(opts, o)
 }
 
 /// Runs the expanders of an element in order: the first that does not throw the unsupported-syntax

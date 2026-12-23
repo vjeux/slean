@@ -84,7 +84,7 @@ impl ModuleAt {
             steps: None,
         };
         m.version = m.current()?;
-        let in_pack = |p: &PathBuf| slean_pack::c_text::of(&slean_pack::held::Held::Own(p.clone()));
+        let in_pack = |p: &PathBuf| slean_pack::c_text::of(p);
         let text = match &m.c {
             Some(c) => std::fs::read(c).ok(),
             None => m.pack().and_then(in_pack),

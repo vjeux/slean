@@ -1494,10 +1494,12 @@ pub fn main(
 fn with_in_pattern<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Result<T>) -> Result<T> {
     use crate::core::rt::CoreOps;
     use crate::core::rt::imports as core_lean;
-    static IN_PATTERN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["_inPattern"]));
     let core = m.inner().inner();
     let options = core.options().clone();
-    let options = crate::data::data::options::set_bool(options, IN_PATTERN.get().clone(), true);
+    let options = {
+        let mark = crate::data::data::options::marks::IN_PATTERN.name().clone();
+        crate::data::data::options::set_bool(options, mark, true)
+    };
     let diag = crate::env::core_m::get_diag(&options);
     if core_lean::kernel_is_diagnostics_enabled(&m.inner().inner().env()) != diag {
         m.inner_mut()
@@ -3267,14 +3269,13 @@ pub fn report_matcher_result_errors(
     result: lean_types::lean::meta::r#match::basic::MatcherResult,
 ) -> Result<()> {
     use crate::core::rt::CoreOps;
-    use lean_types::BoxedApi;
-    use lean_types::lean::data::options::OptionApi;
+
     use lean_types::lean::meta::r#match::basic::MatcherResultApi;
     let cexs = result.counter_examples().clone();
     if !cexs.is_empty() {
         let opt = crate::lean_globals::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES.get();
         let max_cex =
-            crate::core::rt::options::nat_of(m.inner().inner().options(), opt).saturating_usize();
+            crate::data::data::options::get(m.inner().inner().options(), opt).saturating_usize();
         let (shown, truncated) = if cexs.len() > max_cex {
             (
                 LArray::from_vec(cexs.iter().take(max_cex).cloned().collect()),
@@ -3312,11 +3313,7 @@ pub fn report_matcher_result_errors(
         return Ok(());
     }
     let opt = crate::lean_globals::lean::elab::r#match::IGNORE_UNUSED_ALTS.get();
-    let ignore = crate::core::rt::options::get_bool(
-        m.inner().inner().options(),
-        opt.name(),
-        opt.def_value().get(),
-    );
+    let ignore = crate::data::data::options::get(m.inner().inner().options(), opt);
     if !(ignore || result.unused_alt_idxs().iter().next().is_none()) {
         for (i, alt) in alt_lhss.iter().enumerate() {
             if result

@@ -2,11 +2,9 @@
 //! derived option reads, and the runtime-exception tests. The `CoreM` actions themselves run on
 //! slean-core's monad runtime (`rt::core_m`).
 
-use crate::data::data::options;
-use lean_obj::{LeanLazy, Nat, Value as _};
+use lean_obj::{Nat, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi};
-use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::exception::{Exception, ExceptionView};
 use lean_types::prelude::*;
@@ -40,38 +38,21 @@ pub fn decl_name_gen_mk_child(g: DeclNameGenerator) -> Prod<DeclNameGenerator, D
 }
 
 names! {
-    pub(crate) MAX_HEARTBEATS = "maxHeartbeats";
-    DIAGNOSTICS = "diagnostics";
     RUNTIME_MAX_HEARTBEATS = "runtime.maxHeartbeats";
-    RESPECT_TRANSPARENCY = "backward.isDefEq.respectTransparency";
-    RESPECT_TRANSPARENCY_TYPES = "backward.isDefEq.respectTransparency.types";
-    RESPECT_TRANSPARENCY_INST = "backward.isDefEq.respectTransparency.instanceSearchTypes";
-    IMPLICIT_BUMP = "backward.isDefEq.implicitBump";
-    REDUCIBLE_CLASS_FIELD = "backward.whnf.reducibleClassField";
-    LAZY_PROJ_DELTA = "backward.isDefEq.lazyProjDelta";
-    LAZY_WHNF_CORE = "backward.isDefEq.lazyWhnfCore";
-    SMART_UNFOLDING = "smartUnfolding";
-    THROW_ON_STUCK = "backward.isDefEq.throwOnStuckAfterApp";
 }
-/// The default of `maxHeartbeats` (`register_builtin_option maxHeartbeats : Nat := 200000`).
-const MAX_HEARTBEATS_DEFAULT: u64 = 200000;
-
 /// `Core.getMaxHeartbeats opts`: `maxHeartbeats` thousands of heartbeats.
 #[lean_obj::lean_export("Lean.Core.getMaxHeartbeats", boxed)]
 pub fn get_max_heartbeats(opts: &Options) -> Nat {
-    let n = match options::find_q(opts, MAX_HEARTBEATS.get())
-        .get()
-        .map(|v| v.view())
-    {
-        Some(DataValueView::OfNat { v }) => v.clone(),
-        _ => Nat::from_u64(MAX_HEARTBEATS_DEFAULT),
-    };
+    let n = crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::core_m::MAX_HEARTBEATS.get(),
+    );
     n.mul(&Nat::small(1000))
 }
 /// `getDiag opts`: the `diagnostics` option.
 #[lean_obj::lean_export("Lean.getDiag", boxed)]
 pub fn get_diag(opts: &Options) -> bool {
-    options::get_bool(opts, DIAGNOSTICS.get(), false)
+    crate::data::data::options::get(opts, crate::lean_globals::lean::core_m::DIAGNOSTICS.get())
 }
 /// `OptionFlags.ofOptions opts`: the definitional-equality flags and `diagnostics`, as bits.
 ///
@@ -98,24 +79,33 @@ pub fn option_flags_of_options(opts: &Options) -> u16 {
     if let Some(flags) = known {
         return flags;
     }
-    // `((opts.find? n).bind KVMap.Value.ofDataValue?).getD d` at `Bool`.
-    let get_b = |n: &'static LeanLazy<Name>, d: bool| match options::find_q(opts, n.get())
-        .get()
-        .map(|v| v.view())
-    {
-        Some(DataValueView::OfBool { v }) => v,
-        _ => d,
-    };
+    use crate::data::data::options::get;
+    use crate::lean_globals::lean::meta::{expr_def_eq as d, whnf as w};
     let flag = |b: bool, mask: u16| if b { mask } else { 0 };
-    let flags = flag(get_b(&RESPECT_TRANSPARENCY, true), 0x001)
-        | flag(get_b(&RESPECT_TRANSPARENCY_TYPES, true), 0x002)
-        | flag(get_b(&RESPECT_TRANSPARENCY_INST, true), 0x004)
-        | flag(get_b(&IMPLICIT_BUMP, true), 0x008)
-        | flag(get_b(&REDUCIBLE_CLASS_FIELD, true), 0x010)
-        | flag(get_b(&LAZY_PROJ_DELTA, true), 0x020)
-        | flag(get_b(&LAZY_WHNF_CORE, true), 0x040)
-        | flag(get_b(&SMART_UNFOLDING, true), 0x080)
-        | flag(get_b(&THROW_ON_STUCK, false), 0x100)
+    let flags = flag(
+        get(opts, d::BACKWARD_IS_DEF_EQ_RESPECT_TRANSPARENCY.get()),
+        0x001,
+    ) | flag(
+        get(opts, d::BACKWARD_IS_DEF_EQ_RESPECT_TRANSPARENCY_TYPES.get()),
+        0x002,
+    ) | flag(
+        get(
+            opts,
+            d::BACKWARD_IS_DEF_EQ_RESPECT_TRANSPARENCY_INSTANCE_SEARCH_TYPES.get(),
+        ),
+        0x004,
+    ) | flag(get(opts, d::BACKWARD_IS_DEF_EQ_IMPLICIT_BUMP.get()), 0x008)
+        | flag(get(opts, w::REDUCIBLE_CLASS_FIELD.get()), 0x010)
+        | flag(
+            get(opts, d::BACKWARD_IS_DEF_EQ_LAZY_PROJ_DELTA.get()),
+            0x020,
+        )
+        | flag(get(opts, d::BACKWARD_IS_DEF_EQ_LAZY_WHNF_CORE.get()), 0x040)
+        | flag(get(opts, w::SMART_UNFOLDING.get()), 0x080)
+        | flag(
+            get(opts, d::BACKWARD_IS_DEF_EQ_THROW_ON_STUCK_AFTER_APP.get()),
+            0x100,
+        )
         | flag(get_diag(opts), 0x200);
     let dropped = LAST.with_fresh(|last| {
         let mut last = last.borrow_mut();

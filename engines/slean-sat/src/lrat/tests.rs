@@ -2,7 +2,7 @@
 //! semantics, then randomized differential runs.
 
 use super::model::{self, Action, Case, Clause};
-use super::random::{over_others_atoms, random_case};
+use super::random::{over_others_atoms, random_case, tiny_steps};
 use super::{Checker, check};
 use slean_base::random::Random;
 
@@ -315,6 +315,16 @@ fn lrat_rat_groups() {
         g,
         vec![rat(&[3, 1], (3, true), &[], &[(1, &[])]), empty(&[2, 3])]
     )));
+    // What a group assigns is gone for the next: [¬p, a], [¬p, ¬a], [a] has a solution, so [p] can't be added. The first
+    // group falsifies a (a conflict with [a]); the second clause's ¬a would then be true, and the group pass without hints.
+    let solvable = cnf(&[&[nx(0), x(1)], &[nx(0), nx(1)], &[x(1)]]);
+    for groups in [&[(1, &[3][..]), (2, &[])][..], &[(2, &[]), (1, &[3])]] {
+        let step = rat(&[1], (1, true), &[], groups);
+        assert!(!valid(&case(
+            solvable.clone(),
+            vec![step, empty(&[4, 1, 2])]
+        )));
+    }
     // Deleted clauses need no group.
     assert!(valid(&case(
         f,
@@ -343,6 +353,15 @@ fn lrat_atoms_of_any_size() {
                 proof: vec![rup(&[lit], &[1, 2]), empty(&[3, 4])],
             };
             assert_eq!(valid(&steps), a == b, "{a} {b}");
+            // the same with the other sign: ¬a follows from [¬b, y], [¬b, ¬y] and not from [b, y], [b, ¬y]
+            for sign in [true, false] {
+                let steps = model::Case {
+                    cnf: cnf(&[&[(b, sign), x(7)], &[(b, sign), nx(7)], &[x(b)]]),
+                    proof: vec![rup(&[-lit], &[1, 2]), empty(&[3, 4])],
+                };
+                let refuted = a == b && !sign;
+                assert_eq!(valid(&steps), refuted, "{a} {b} {sign}");
+            }
             // (added, without a hint for the clause holding its negation: right when there is none)
             let pivot = model::Case {
                 cnf: cnf(&[&[nx(b), x(7)], &[x(9)], &[nx(9)]]),
@@ -369,11 +388,28 @@ fn lrat_random_cases_match_the_model() {
     assert!(yes > 5_000 && no > 5_000, "valid {yes}, invalid {no}");
 }
 
+/// spec 028 FR1: tiny problems, on two or three atoms, whose proofs try every decision the checker makes: RAT steps with
+/// all, some or too many groups, hints that conflict, propagate, are satisfied, have two units or are deleted. The last
+/// clause is empty, and the last step needs only that one: a proof is valid if each of its other steps passes.
+#[test]
+fn lrat_tiny_steps_match_the_model() {
+    let mut rng = Random::new(0x71c1_7e57);
+    let (mut yes, mut no) = (0, 0);
+    for _ in 0..150_000 {
+        match valid(&tiny_steps(&mut rng)) {
+            true => yes += 1,
+            false => no += 1,
+        }
+    }
+    eprintln!("tiny steps: {yes} pass, {no} don't");
+    assert!(yes > 10_000 && no > 10_000, "valid {yes}, invalid {no}");
+}
+
 // ----- The LRAT formats.
 
-use super::format::{Recorder, to_binary, to_text};
+use super::format::{Recorder, each, to_binary, to_text};
 use super::random::{printable, random_proof_bytes};
-use super::{Atom, Int, Nat, Reject, Sink, parse};
+use super::{Nat, Proof, Reject, Text, parse};
 
 fn parsed(input: &[u8]) -> Result<String, Reject> {
     let mut r = Recorder::default();
@@ -405,12 +441,12 @@ fn lrat_text_format_cases() {
     assert_eq!(parsed(b"c x\r\n05 1 0 002 0\r\nc\n"), ok("r 5 ; 1 ; 2\n"));
     // Numbers beyond 64 bits.
     assert_eq!(
-        parsed(b"5 18446744073709551617 0 18446744073709551617 0\n"),
-        ok("r 5 ; B ; B\n")
+        parsed(b"5 18446744073709551617 0 0018446744073709551616 0\n"),
+        ok("r 5 ; 18446744073709551617 ; 18446744073709551616\n")
     );
     assert_eq!(
         parsed(b"5 -9223372036854775808 0 1 0\n"),
-        ok("r 5 ; B ; 1\n")
+        ok("r 5 ; -9223372036854775808 ; 1\n")
     );
     assert_eq!(
         parsed(b"5 -9223372036854775807 0 1 0\n"),
@@ -469,44 +505,36 @@ fn lrat_binary_format_cases() {
     }
 }
 
-/// What Lean's parser reports for `a` printed by `lratProofToString`/`lratProofToBinary`, which
+/// `a` as Lean's parser reports it once printed by `lratProofToString` or `lratProofToBinary`, which
 /// record no action kind: `None` when the printed step does not parse back.
-fn reparsed(a: &Action, r: &mut Recorder) -> Option<()> {
-    let n = |x: u128| u64::try_from(x).map_or(Nat::Big, Nat::Small);
-    let ns = |xs: &[u128]| xs.iter().map(|&x| n(x)).collect::<Vec<_>>();
-    type Fields<'a> = (u128, &'a [i128], &'a [u128], &'a [(u128, Vec<u128>)]);
-    let (id, clause, hints, groups): Fields = match a {
-        Action::AddEmpty { id, hints } => (*id, &[], hints, &[]),
-        Action::AddRup { id, clause, hints } => (*id, clause, hints, &[]),
+fn reparsed(a: &Action) -> Option<Action> {
+    let (id, clause, hints, rat_hints) = match a.clone() {
+        Action::AddEmpty { id, hints } => (id, Vec::new(), hints, Vec::new()),
+        Action::AddRup { id, clause, hints } => (id, clause, hints, Vec::new()),
         Action::AddRat {
             id,
             clause,
             hints,
             rat_hints,
             ..
-        } => (*id, clause, hints, rat_hints),
-        Action::Del { ids } => {
-            r.del(&ns(ids)).unwrap();
-            return Some(());
-        }
+        } => (id, clause, hints, rat_hints),
+        Action::Del { .. } => return Some(a.clone()),
     };
-    let lits: Vec<Int> = clause.iter().map(|&l| model::int(l)).collect();
-    // (the recorder writes a pivot past 64 bits as `B` whatever it is)
-    let pivot = |l: i128| match lits.first() {
-        Some(Int::Big { limbs, .. }) => (Atom::Big(limbs), l > 0),
-        _ => (Atom::Small(l.unsigned_abs() as u64), l > 0),
+    let Some(pivot) = clause.first().map(|l| (l.unsigned_abs(), *l > 0)) else {
+        let empty = rat_hints.is_empty();
+        return empty.then_some(Action::AddEmpty { id, hints });
     };
-    let gs: Vec<(Nat, Vec<Nat>)> = groups.iter().map(|(g, hs)| (n(*g), ns(hs))).collect();
-    match (clause.first(), groups.is_empty()) {
-        (None, true) => r.add_empty(n(id), &ns(hints)).unwrap(),
-        (None, false) => return None,
-        (Some(&f), true) if hints.is_empty() => {
-            r.add_rat(n(id), &lits, pivot(f), &[], &[]).unwrap()
+    Some(if rat_hints.is_empty() && !hints.is_empty() {
+        Action::AddRup { id, clause, hints }
+    } else {
+        Action::AddRat {
+            id,
+            clause,
+            pivot,
+            hints,
+            rat_hints,
         }
-        (Some(_), true) => r.add_rup(n(id), &lits, &ns(hints)).unwrap(),
-        (Some(&f), false) => r.add_rat(n(id), &lits, pivot(f), &ns(hints), &gs).unwrap(),
-    }
-    Some(())
+    })
 }
 
 /// spec 028 FR2: printed proofs parse back to Lean's actions, in both formats.
@@ -515,13 +543,14 @@ fn lrat_formats_round_trip() {
     let mut rng = Random::new(0x0f0e_a7a7);
     for _ in 0..5_000 {
         let proof = printable(&random_case(&mut rng));
-        let mut expected = Recorder::default();
-        let ok = proof.iter().all(|a| reparsed(a, &mut expected).is_some());
         let text = parsed(to_text(&proof).as_bytes());
-        if !ok || proof.is_empty() {
+        let back: Option<Vec<Action>> = proof.iter().map(reparsed).collect();
+        let Some(back) = back.filter(|p| !p.is_empty()) else {
             assert!(text.is_err());
             continue;
-        }
+        };
+        let mut expected = Recorder::default();
+        each(&back, &mut expected);
         assert_eq!(text, Ok(expected.0.clone()), "{proof:?}");
         // Lean's binary reader takes numbers of up to 31 bits (a 32-bit varint with the sign).
         let small = proof.iter().all(|a| {
@@ -555,7 +584,17 @@ fn lrat_random_bytes_parse_or_reject() {
     assert!(accepted > 2_000 && rejected > 2_000);
 }
 
-use super::cert_of_lrat;
+/// What `LratCert.ofFile` computes: the certificate's text, how many steps the proof has before and after trimming, and how
+/// often Lean's code panics.
+fn cert(input: &[u8], trim: bool) -> Result<(String, usize, usize, usize), Reject> {
+    let proof = Proof::parse(input)?;
+    let (mut text, mut panics) = (Text::default(), 0);
+    let after = match trim {
+        true => proof.trim(&mut text, &mut |_| panics += 1)?,
+        false => proof.each(&mut text).map(|()| proof.len())?,
+    };
+    Ok((text.into_string(), proof.len(), after, panics))
+}
 
 /// spec 028 FR4: `LratCert.ofFile`'s text on solver-like proofs, as Lean v4.36.0 prints it
 /// (`lratProofToString`, of `trim proof` when trimming): unused steps dropped, steps renumbered
@@ -576,20 +615,96 @@ fn lrat_trim_cases() {
         ),
     ];
     for (input, plain, trimmed) in cases {
-        let p = cert_of_lrat(input, false).expect("printable");
-        assert_eq!(p.text, plain);
-        assert_eq!((p.before, p.after), (3, 3));
-        let t = cert_of_lrat(input, true).expect("trimmable");
-        assert_eq!(t.text, trimmed);
-        assert_eq!(t.before, 3);
-        assert_eq!(t.after, trimmed.lines().count());
+        assert_eq!(cert(input, false), Ok((plain.to_string(), 3, 3, 0)));
+        let after = trimmed.lines().count();
+        let expected = Ok((trimmed.to_string(), 3, after, 0));
+        assert_eq!(cert(input, true), expected);
         // The binary format gives the same certificate.
-        let binary = to_binary(&dense_actions(input));
-        assert_eq!(
-            cert_of_lrat(&binary, true).expect("trimmable").text,
-            trimmed
-        );
+        assert_eq!(cert(&to_binary(&dense_actions(input)), true), expected);
     }
+}
+
+/// spec 028 FR4: `trim` on proofs that no solver writes, whose ids Lean's tables have no room for: it panics (the last
+/// number, how often) and goes on with a default. The answers are stock Lean 4.36.0's.
+#[test]
+fn lrat_trim_goes_on_after_a_panic_as_lean_does() {
+    let cases = [
+        // a hint of a later step, and of none
+        (
+            "5 1 0 6 0\n6 0 5 7 8 0\n",
+            "5 1 0 0 0\n1 d 0 0\n6 0 5 0 0 0\n",
+            8,
+        ),
+        (
+            "5 1 0 1 0\n6 0 5 40 0\n",
+            "5 1 0 1 0\n1 d 1 0\n6 0 5 0 0\n",
+            4,
+        ),
+        (
+            "5 1 0 1180591620717411303424 0\n6 0 5 1180591620717411303424 1180591620717411303425 0\n",
+            "5 1 0 0 0\n6 0 5 0 0 0\n",
+            13,
+        ),
+        (
+            "3 1 2 0 1 9 -2 1 1 -90 3 0\n4 0 3 0\n",
+            "3 1 2 0 1 0 -2 1 1 -0 3 0\n1 d 1 2 1 1 0\n4 0 3 0\n",
+            12,
+        ),
+        // ids with gaps: those past the number of steps are dropped, the empty clause too
+        (
+            "5 1 0 1 0\n9 2 0 5 0\n11 0 9 0\n",
+            "5 1 0 1 0\n1 d 1 0\n",
+            8,
+        ),
+        (
+            "5 1 0 1 0\n7 2 0 5 0\n8 0 7 5 0\n",
+            "5 1 0 1 0\n1 d 1 0\n6 2 0 5 0\n",
+            2,
+        ),
+        // one that is two steps' is the last one's; ids that go down
+        (
+            "5 1 0 1 0\n5 2 0 2 0\n6 0 5 0\n",
+            "5 2 0 2 0\n1 d 2 0\n6 0 5 0\n",
+            0,
+        ),
+        ("7 1 0 1 0\n6 2 0 2 0\n5 0 6 7 0\n", "", 0),
+        // a step that is its own hint, and empty clauses that aren't the last step
+        ("3 1 0 3 0\n4 0 4 3 0\n", "3 1 0 3 0\n4 0 4 3 0\n", 0),
+        (
+            "3 0 1 0\n4 1 0 3 0\n5 0 4 3 0\n",
+            "3 0 1 0\n4 1 0 3 0\n5 0 4 3 0\n",
+            0,
+        ),
+        (
+            "3 1 0 1 0\n4 0 3 0\n5 1 0 4 3 0\n",
+            "3 1 0 1 0\n1 d 1 0\n4 0 3 0\n",
+            0,
+        ),
+        // literals of any size
+        (
+            "3 1180591620717411303424 -1180591620717411303424 0 1 0\n4 0 3 0\n",
+            "3 1180591620717411303424 -1180591620717411303424 0 1 0\n1 d 1 0\n4 0 3 0\n",
+            0,
+        ),
+    ];
+    for (input, trimmed, panics) in cases {
+        let (text, _, after, told) = cert(input.as_bytes(), true).expect(input);
+        assert_eq!((&text[..], told), (trimmed, panics), "{input}");
+        assert_eq!(after, trimmed.lines().count());
+    }
+    let error = |e: &str| Err(Reject::Lean(e.to_string()));
+    assert_eq!(
+        cert(b"5 1 0 1 2 0\n", true),
+        error("LRAT proof doesn't contain the empty clause.")
+    );
+    assert_eq!(
+        cert(b"5 d 1 0\n", true),
+        error("LRAT proof doesn't contain a proper first proof step.")
+    );
+    assert_eq!(
+        cert(b"5 1 0 1 2\n", true),
+        error("offset 9: expected: '32'")
+    );
 }
 
 /// The actions of a text proof, for re-encoding it in the binary format.
@@ -644,34 +759,6 @@ fn dense_actions(input: &[u8]) -> Vec<Action> {
     out
 }
 
-/// spec 028 FR4: what `cert_of_lrat` leaves to Lean's code when trimming: ids that are not
-/// consecutive (Lean's `trim` panics on its tables and drops steps), a hint naming a later step,
-/// no empty clause or no step (Lean's errors), numbers beyond 32 bits, and unparsable input.
-#[test]
-fn lrat_trim_refuses() {
-    let refused: [&[u8]; 6] = [
-        b"5 1 0 1 2 0\n7 0 5 3 4 0\n",
-        b"5 1 0 6 0\n6 0 5 0\n",
-        b"5 1 0 1 2 0\n",
-        b"5 d 1 0\n",
-        b"5 1 0 4294967296 0\n6 0 5 0\n",
-        b"5 1 0 1 2\n",
-    ];
-    for input in refused {
-        assert_eq!(
-            cert_of_lrat(input, true),
-            None,
-            "{:?}",
-            String::from_utf8_lossy(input)
-        );
-    }
-    // Without trimming, only the parse and the 32-bit numbers matter.
-    assert!(cert_of_lrat(refused[0], false).is_some());
-    assert!(cert_of_lrat(refused[1], false).is_some());
-    assert_eq!(cert_of_lrat(refused[4], false), None);
-    assert_eq!(cert_of_lrat(refused[5], false), None);
-}
-
 /// spec 028 FR7: `CNF.dimacs`'s text, as Lean v4.36.0 writes it: atoms shifted by one, a space
 /// after each literal, the header's variable count one past the largest atom (`1` for no
 /// literal), empty clauses kept.
@@ -709,7 +796,7 @@ fn dimacs_writer_cases() {
 /// every limb included), and the header one past the largest of them, whichever kind it is.
 #[test]
 fn dimacs_writer_atoms_of_any_size() {
-    use super::{Atom, DimacsWriter};
+    use super::DimacsWriter;
     let mut w = DimacsWriter::new();
     assert!(w.clause([(u64::MAX - 1, false)]));
     assert_eq!(
@@ -723,71 +810,45 @@ fn dimacs_writer_atoms_of_any_size() {
         b"p cnf 18446744073709551616 1\n2 18446744073709551616 0\n"
     );
     let mut w = DimacsWriter::new();
-    w.clause_atoms([(Atom::Big(&[u64::MAX, u64::MAX]), false)]);
-    w.clause_atoms([(Atom::Big(&[0, 1]), true), (Atom::Small(3), false)]);
+    w.clause_atoms([(Nat::Big(&[u64::MAX, u64::MAX]), false)]);
+    w.clause_atoms([(Nat::Big(&[0, 1]), true), (Nat::Small(3), false)]);
     assert_eq!(
         w.finish(),
         b"p cnf 340282366920938463463374607431768211456 2\n-340282366920938463463374607431768211456 0\n18446744073709551617 -4 0\n"
     );
     // 10^19 exactly, a digit chunk's boundary: (10^19 - 1) + 1.
     let mut w = DimacsWriter::new();
-    w.clause_atoms([(Atom::Small(9_999_999_999_999_999_999), true)]);
+    w.clause_atoms([(Nat::Small(9_999_999_999_999_999_999), true)]);
     assert_eq!(
         w.finish(),
         b"p cnf 10000000000000000000 1\n10000000000000000000 0\n"
     );
     // 10^19 * 2^64 + 1 - 1, across limbs: its chunks padded to 19 digits.
     let mut w = DimacsWriter::new();
-    w.clause_atoms([(Atom::Big(&[0, 10_000_000_000_000_000_000]), true)]);
+    w.clause_atoms([(Nat::Big(&[0, 10_000_000_000_000_000_000]), true)]);
     assert_eq!(
         w.finish(),
         b"p cnf 184467440737095516160000000000000000001 1\n184467440737095516160000000000000000001 0\n"
     );
 }
 
-/// spec 028 FR4: the certificate printer's numbers, at every digit count and at the bounds.
+/// spec 028 FR4: numbers read and printed, at every digit count and at the bounds.
 #[test]
 fn lrat_print_numbers() {
     let mut rng = Random::new(0x9e37_79b9);
-    let mut values: Vec<u32> = vec![
-        0,
-        1,
-        9,
-        10,
-        99,
-        100,
-        101,
-        999,
-        1000,
-        65535,
-        u32::MAX - 1,
-        u32::MAX,
-    ];
-    for d in 0..10 {
-        let lo = 10u64.pow(d);
-        let hi = (lo * 10).min(u32::MAX as u64 + 1);
-        values.extend((0..200).map(|_| (lo + rng.below(hi - lo)) as u32));
+    let mut values: Vec<u128> = vec![1, 65535, 1 << 62, 1 << 63, 1 << 64, u128::MAX];
+    values.extend_from_within(1..5);
+    values[6..].iter_mut().for_each(|v| *v -= 1);
+    for d in 0..38 {
+        let lo = 10u128.pow(d);
+        values.extend([lo, lo * 10 - 1]);
+        values.extend((0..200).map(|_| lo + u128::from(rng.bits()) % (lo * 9)));
     }
     for v in values {
-        if v == 0 {
-            // Ids and hints are positive (the text format's `0` ends a list).
-            continue;
-        }
-        // As a step id and as a hint.
-        let step = format!("{v} 1 0 0\n");
-        assert_eq!(
-            cert_of_lrat(step.as_bytes(), false)
-                .expect("printable")
-                .text,
-            step
-        );
-        let hint = format!("1 1 0 {v} 0\n");
-        assert_eq!(
-            cert_of_lrat(hint.as_bytes(), false)
-                .expect("printable")
-                .text,
-            hint
-        );
+        // As a step id, a literal and a hint. (Ids and hints are positive: the text format's `0` ends a list.)
+        let step = format!("{v} {v} -{v} 0 {v} 0\n");
+        let (text, ..) = cert(step.as_bytes(), false).expect("printable");
+        assert_eq!(text, step);
     }
 }
 

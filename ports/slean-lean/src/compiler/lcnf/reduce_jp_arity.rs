@@ -1,16 +1,11 @@
-//! Port of `Lean.Compiler.LCNF.ReduceJpArity` (`src/Lean/Compiler/LCNF/ReduceJpArity.lean`): join
-//! points drop the parameters their bodies do not use, and their jumps the matching arguments.
-//! `ReduceM`'s reader map (`FVarIdMap (Array Bool)`, only looked up) is a Rust map, scoped as
-//! `withReader` scopes it.
+//! Port of `Lean.Compiler.LCNF.ReduceJpArity` (`src/Lean/Compiler/LCNF/ReduceJpArity.lean`), on the flat arena
+//! (compiler/lcnf/arena/): join points drop the parameters their bodies do not use, and their jumps the matching
+//! arguments. The pass of that name runs it, and the simplifier after `simpJpCases?`.
 
-use crate::compiler::lcnf::basic::{
-    FKey, UsedSink, alt_code, alt_update_code, code_fvars, code_update_alts, code_update_fun,
-    code_update_let, map_mono_m, type_fvars,
-};
-use lean_obj::LArray;
-use lean_types::lean::compiler::lcnf::basic::{
-    Arg, Code, CodeView, Decl, DeclValue, DeclValueView, LetDecl, Param, Purity,
-};
+use crate::compiler::lcnf::arena::{AltN, Arena, C, CasesN, CodeN, Kind, Span, Sync, V};
+use crate::compiler::lcnf::basic::{UsedSink, code_fvars, type_fvars};
+use crate::compiler::lcnf::code_form::{CodeForm as _, LeanCode, Node};
+use lean_types::lean::compiler::lcnf::basic::{Code, Decl, DeclValue, DeclValueView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CompilerM;
@@ -20,26 +15,15 @@ use slean_rt::containers::key::Key as _;
 
 type Res<T> = Result<T, Exception>;
 
-const PURE: u8 = Purity::Pure as u8;
-
 /// Which of a join point's parameters `collectUsed` meets.
 struct ParamsUsed<'a> {
-    params: &'a [Param],
+    params: Vec<&'a FVarId>,
     used: Vec<bool>,
-}
-
-impl<'a> ParamsUsed<'a> {
-    fn new(params: &'a [Param]) -> Self {
-        ParamsUsed {
-            params,
-            used: vec![false; params.len()],
-        }
-    }
 }
 
 impl UsedSink for ParamsUsed<'_> {
     fn add(&mut self, x: &FVarId) {
-        if let Some(i) = self.params.iter().position(|p| p.fvar_id().key_eq(x)) {
+        if let Some(i) = self.params.iter().position(|p| p.key_eq(x)) {
             self.used[i] = true;
         }
     }
@@ -48,141 +32,140 @@ impl UsedSink for ParamsUsed<'_> {
     }
 }
 
-/// `ReduceJpArity.reduce`: a `let`'s continuation is the rest of the walk.
-fn reduce(m: &mut CompilerM<'_>, masks: &mut FxHashMap<FKey, Vec<bool>>, code: &Code) -> Res<Code> {
-    let mut lets: Vec<(Code, LetDecl)> = Vec::new();
-    let mut c = code.clone();
-    let mut k = loop {
-        match c.view() {
-            CodeView::Let { decl, k } => {
-                lets.push((c.clone(), decl.clone()));
-                let k = k.clone();
-                c = k;
-            }
-            CodeView::Fun { decl, k } => {
-                let value = reduce(m, masks, decl.value())?;
-                let ty = decl.r#type().clone();
-                let decl2 =
-                    crate::compiler::lcnf::compiler_m_ports::entries::fun_decl_update_prime(
-                        m,
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-                        decl.clone(),
-                        ty,
-                        value,
-                    )?;
-                let k2 = reduce(m, masks, k)?;
-                break code_update_fun(&c, decl2, k2);
-            }
-            CodeView::Jp { decl, k } => {
-                let value = reduce(m, masks, decl.value())?;
-                let params: Vec<Param> = decl.params().iter().cloned().collect();
-                // `value.collectUsed {}`, asked only of the parameters (and, as each is kept, its
-                // type's variables added): which of them are used is all the set answers.
-                let mut used = ParamsUsed::new(&params);
-                code_fvars(&value, &mut used);
-                let mut mask = Vec::new();
-                let mut params_new: Vec<Param> = Vec::new();
-                for (i, param) in params.iter().enumerate().rev() {
-                    if used.used[i] {
-                        type_fvars(param.r#type(), &mut used);
-                        mask.push(true);
-                        params_new.push(param.clone());
-                    } else {
-                        crate::compiler::lcnf::compiler_m_ports::entries::erase_param(
-                            m,
-                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-                            param,
-                        )?;
-                        mask.push(false);
-                    }
-                }
-                mask.reverse();
-                params_new.reverse();
-                if params_new.len() != params.len() {
-                    let params_new = LArray::from_vec(params_new);
-                    let value_type = crate::compiler::lcnf::infer_type::entries::code_infer_type(
-                        m,
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-                        value.clone(),
-                    )?;
-                    let ty = crate::compiler::lcnf::reduce_arity::mk_forall_params(
-                        m,
-                        &params_new,
-                        value_type,
-                    )?;
-                    let decl2 =
-                        crate::compiler::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
-                            m,
-                            lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-                            decl.clone(),
-                            ty,
-                            params_new,
-                            value,
-                        )?;
-                    // `withReader (·.insert decl.fvarId mask)`.
-                    let key = FKey(decl2.fvar_id().clone());
-                    let saved = masks.insert(key.clone(), mask);
-                    let k2 = reduce(m, masks, k);
-                    match saved {
-                        Some(v) => masks.insert(key, v),
-                        None => masks.remove(&key),
-                    };
-                    break Code::jp(decl2, k2?);
-                }
-                let ty = decl.r#type().clone();
-                let decl2 =
-                    crate::compiler::lcnf::compiler_m_ports::entries::fun_decl_update_prime(
-                        m,
-                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-                        decl.clone(),
-                        ty,
-                        value,
-                    )?;
-                let k2 = reduce(m, masks, k)?;
-                break code_update_fun(&c, decl2, k2);
-            }
-            CodeView::Cases { cases } => {
-                let alts = map_mono_m(cases.alts(), |alt| {
-                    Ok(alt_update_code(alt, reduce(m, masks, alt_code(alt))?))
-                })?;
-                break code_update_alts(&c, alts);
-            }
-            CodeView::Return { .. } | CodeView::Unreach { .. } => break c.clone(),
-            CodeView::Jmp { fvar_id, args } => match masks.get(&FKey(fvar_id.clone())) {
-                Some(mask) => {
-                    let args_new: Vec<Arg> = mask
-                        .iter()
-                        .zip(args.iter())
-                        .filter(|(keep, _)| **keep)
-                        .map(|(_, a)| a.clone())
-                        .collect();
-                    break Code::jmp(fvar_id.clone(), LArray::from_vec(args_new));
-                }
-                None => break c.clone(),
-            },
-            _ => unreachable!("ReduceJpArity.reduce: impure code"),
-        }
-    };
-    while let Some((node, decl)) = lets.pop() {
-        k = code_update_let(&node, decl, k);
+impl Arena {
+    /// `ReduceJpArity.reduce code`.
+    pub fn reduce_jp_arity(&mut self, m: &mut CompilerM<'_>, code: C) -> Res<C> {
+        self.reduce_jps(m, &mut FxHashMap::default(), code)
     }
-    Ok(k)
+
+    /// `reduce`; `masks` has the parameters that each join point keeps, where it has lost one.
+    fn reduce_jps(
+        &mut self,
+        m: &mut CompilerM<'_>,
+        masks: &mut FxHashMap<V, Vec<bool>>,
+        c: C,
+    ) -> Res<C> {
+        let mut spine = Vec::new();
+        let mut c = c;
+        let tail = loop {
+            match self.code(c).clone() {
+                CodeN::Let(_, k) => {
+                    spine.push(c);
+                    c = k;
+                }
+                CodeN::Fun(v, k) | CodeN::Jp(v, k) => {
+                    let Kind::Fun { mut params, body } = self.var(v).kind else {
+                        unreachable!("a local function's variable")
+                    };
+                    let value = self.reduce_jps(m, masks, body)?;
+                    if matches!(self.code(c), CodeN::Jp(..)) {
+                        let keep = self.params_used(params, value);
+                        let all = self.params_of(params).to_vec();
+                        let (kept, lost): (Vec<_>, Vec<_>) =
+                            all.into_iter().zip(&keep).partition(|(_, keep)| **keep);
+                        if !lost.is_empty() {
+                            for (p, _) in lost {
+                                self.erase_var(p);
+                            }
+                            let kept: Vec<V> = kept.into_iter().map(|(p, _)| p).collect();
+                            let ty = self.infer_param_type(m, &kept, value)?;
+                            self.var_mut(v).ty = ty;
+                            self.touch(v);
+                            params = self.mk_plist(kept);
+                            masks.insert(v, keep);
+                        }
+                    }
+                    self.set_fun(v, params, value);
+                    spine.push(c);
+                    c = k;
+                }
+                CodeN::Cases(i) => {
+                    let cases = self.cases[i as usize].clone();
+                    let old = self.alts_of(cases.alts).to_vec();
+                    let mut alts = Vec::with_capacity(old.len());
+                    let mut same = true;
+                    for alt in old {
+                        let (AltN::Alt(_, _, k) | AltN::Default(k)) = alt;
+                        let new = self.reduce_jps(m, masks, k)?;
+                        same &= new == k;
+                        alts.push(alt.with_code(new));
+                    }
+                    if same {
+                        break c;
+                    }
+                    let alts = self.mk_alts(alts);
+                    break self.mk_cases(CasesN { alts, ..cases });
+                }
+                CodeN::Return(_) | CodeN::Unreach(_) => break c,
+                CodeN::Jmp(j, args) => {
+                    let Some(keep) = masks.get(&j) else {
+                        break c;
+                    };
+                    let args = self.args_of(args).iter().zip(keep);
+                    let args: Vec<_> = args.filter(|(_, k)| **k).map(|(a, _)| a.clone()).collect();
+                    let args = self.mk_args(args);
+                    break self.mk_code(CodeN::Jmp(j, args));
+                }
+            }
+        };
+        Ok(self.rebuild(spine, tail))
+    }
+
+    /// Which of `params` the code `value` uses, or the type of one that is used and comes after it.
+    fn params_used(&self, params: Span, value: C) -> Vec<bool> {
+        let params = self.params_of(params);
+        let mut used = ParamsUsed {
+            params: params.iter().map(|&p| &self.var(p).fvar).collect(),
+            used: vec![false; params.len()],
+        };
+        code_fvars(self, value, &mut used);
+        let mut keep = vec![false; params.len()];
+        for (i, &p) in params.iter().enumerate().rev() {
+            if used.used[i] {
+                keep[i] = true;
+                type_fvars(&self.var(p).ty, &mut used);
+            }
+        }
+        keep
+    }
+}
+
+/// Whether there is a join point in `c`. Most declarations have none.
+fn has_join_point(mut c: &Code) -> bool {
+    loop {
+        c = match LeanCode.node(c) {
+            Node::Let { k, .. } | Node::Do(_, k) => k,
+            Node::Fun { jp, body, .. } if jp || has_join_point(body) => return true,
+            Node::Fun { k, .. } => k,
+            Node::Cases { alts, .. } => {
+                return LeanCode.alts(alts).any(|alt| has_join_point(alt.code()));
+            }
+            Node::Jmp(..) | Node::Return(_) | Node::Unreach(_) => return false,
+        }
+    }
 }
 
 /// `Lean.Compiler.LCNF.Decl.reduceJpArity`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.reduceJpArity", boxed)]
 pub fn decl_reduce_jp_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
-    let value = match decl.value().view() {
-        DeclValueView::Code { code } => {
-            DeclValue::code(reduce(m, &mut FxHashMap::default(), code)?)
-        }
-        DeclValueView::Extern { .. } => decl.value().clone(),
+    let DeclValueView::Code { code } = decl.value().view() else {
+        return Ok(decl);
     };
-    Ok(decl.with_value(value))
+    if !has_join_point(code) {
+        return Ok(decl);
+    }
+    let mut a = Arena::default();
+    a.decode_params(decl.to_signature().params(), Sync::Synced, false);
+    let c = a
+        .decode_code(m, code, Sync::Synced, false)
+        .expect("reduceJpArity: pure code");
+    let c = a.reduce_jp_arity(m, c)?;
+    a.sync_lctx(m);
+    let code = a.encode_code(c);
+    Ok(decl.with_value(DeclValue::code(code)))
 }
 
-/// `ReduceJpArity.lean`'s pass at Lean's ABI (spec 002 FR3); `reduce` waits for `ReduceM`'s
-/// handle.
+/// `ReduceJpArity.lean`'s pass at Lean's ABI (spec 002 FR3).
 pub mod entries {
     use super::*;
     use lean_obj::Value as _;

@@ -37,6 +37,9 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       or cleaned (FR22, spec 017 FR80).
       The dependency edited in its clone, a module of it failing, repaired, built by stock Lake and by
       slean again, is read and run after each build as with stock Lake alone (spec 017 DEC-12).
+      An object of two packages lies in the directory of each: with `lake env`, `lean`, a program and
+      `leanchecker` find the modules where stock Lean does, after one is edited, forged, deleted, updated
+      or cleaned (FR22, spec 017 FR79).
       A server that gives a file of the channel wrong, old, cut off, late or not at all, builds that
       download at once and builds killed meanwhile leave every build right (FR39). Nor does it matter where
       the workspace or the dependency says it keeps its files (spec 031 FR135).

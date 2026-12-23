@@ -1372,9 +1372,9 @@ fn link_order_go(
     Ok(())
 }
 
-/// `mkLinkOrder libs` within a running `JobM` port.
+/// `mkLinkOrder libs`, its error written to `log`.
 fn mk_link_order_in(
-    m: &mut JobM<'_>,
+    log: &mut crate::util::elog::Log,
     libs: &LArray<Obj>,
 ) -> Result<Vec<Obj>, crate::util::elog::Failed> {
     let mut v = std::collections::BTreeSet::new();
@@ -1383,9 +1383,7 @@ fn mk_link_order_in(
         let mut ps = Vec::new();
         if let Err(cycle) = link_order_go(lib, &mut ps, &mut v, &mut o) {
             let lines: Vec<String> = cycle.iter().map(|n| format!("  {n}")).collect();
-            return Err(m
-                .log
-                .error(&format!("library dependency cycle:\n{}", lines.join("\n"))));
+            return Err(log.error(&format!("library dependency cycle:\n{}", lines.join("\n"))));
         }
     }
     Ok(o)
@@ -1404,19 +1402,19 @@ pub fn mk_link_order(
     state: Obj,
 ) -> Obj {
     let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
-    let r = mk_link_order_in(&mut m, libs).map(|o| LArray::from_vec(o).into_obj());
+    let r = mk_link_order_in(&mut m.log, libs).map(|o| LArray::from_vec(o).into_obj());
     m.finish(r)
 }
 
-/// `mkLinkArgs objs libs linkDeps` within a running `JobM` port.
+/// `mkLinkArgs objs libs linkDeps`, its error written to `log`.
 pub(crate) fn mk_link_args_in(
-    m: &mut JobM<'_>,
+    log: &mut crate::util::elog::Log,
     objs: &LArray<lean_types::init::system::file_path::FilePath>,
     libs: &LArray<Obj>,
     link_deps: bool,
 ) -> Result<LArray<LString>, crate::util::elog::Failed> {
     let libs = if link_deps {
-        LArray::from_vec(mk_link_order_in(m, libs)?)
+        LArray::from_vec(mk_link_order_in(log, libs)?)
     } else {
         LArray::new()
     };
@@ -1439,7 +1437,7 @@ pub fn mk_link_args(
     state: Obj,
 ) -> Obj {
     let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
-    let r = mk_link_args_in(&mut m, objs, libs, link_deps).map(|a| a.into_obj());
+    let r = mk_link_args_in(&mut m.log, objs, libs, link_deps).map(|a| a.into_obj());
     m.finish(r)
 }
 
@@ -1469,7 +1467,7 @@ pub fn mk_lean_link_args(
         let env = ws.ctor().expect("a Workspace").field(0);
         env.ctor().expect("an Env").field(1).clone()
     };
-    let r = mk_link_args_in(&mut m, objs, libs, link_deps).map(|base| {
+    let r = mk_link_args_in(&mut m.log, objs, libs, link_deps).map(|base| {
         let mut out: Vec<LString> = base.iter().cloned().collect();
         out.extend(args.iter().cloned());
         out.push(LString::new("-L"));

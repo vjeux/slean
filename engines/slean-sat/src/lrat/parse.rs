@@ -1,15 +1,14 @@
 //! Lean's two LRAT formats (src/Std/Tactic/BVDecide/LRAT/Parser.lean, Copyright (c) 2024 Lean
-//! FRO, LLC, Apache 2.0), parsed straight into a [`Sink`] (usually a [`Problem`]) instead of an
-//! `Array IntAction`.
+//! FRO, LLC, Apache 2.0), parsed straight into a [`Sink`]: the checker's [`super::Problem`], a
+//! [`super::Proof`] to be trimmed, or an `Array IntAction` (slean-init).
 //!
 //! [`parse`] accepts exactly what Lean's `LRAT.parseLRATProof` accepts and reports the same
-//! actions, in the same order, with the same fields; anything else is a [`Reject`]. Callers that
-//! must give Lean's verdict on any input fall back to Lean's parser on a reject (the reject's
-//! reason is not Lean's error message).
+//! actions, in the same order, with the same fields; anything else is a [`Reject`] with Lean's
+//! message. For that it keeps to the semantics of `Std.Internal.Parsec.ByteArray`: a failing step
+//! fails where it stands (after what it consumed), `attempt` rewinds, `many` and `<|>` go on only
+//! after a failure that consumed nothing, and `Parser.run` reports `offset <pos>: <error>`.
 //!
-//! The text grammar, from Lean's `Std.Internal.Parsec` combinators (`many` stops at a failure that
-//! consumed nothing and fails at one that consumed input; `attempt` makes a failure consume
-//! nothing):
+//! The text grammar:
 //! ```text
 //! file    := line+                        (the input ends right after a newline)
 //! line    := 'c' [^\r\n]* NL | action NL
@@ -26,15 +25,14 @@
 //! and `'d' id* 0`, each number a variable-length unsigned integer whose low bit is the sign; an
 //! input starting with `a` or `d` is binary, anything else text.
 
-use super::dimacs::Atom;
-use super::limbs;
-use super::problem::{Int, Nat, Problem, Unsupported};
+use super::numbers::{self, Nat, Numbers, OWN};
+use super::problem::Unsupported;
 
-/// Why [`parse`] gave up.
+/// Why there is no answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reject {
-    /// Lean's parser fails on the input too (with its own message).
-    Syntax(&'static str),
+    /// Lean's function fails too, with this error.
+    Lean(String),
     /// The sink cannot hold a number of the input.
     Unsupported(Unsupported),
 }
@@ -45,294 +43,283 @@ impl From<Unsupported> for Reject {
     }
 }
 
-/// Where parsed actions go: `Std.Tactic.BVDecide.LRAT.IntAction`'s constructors.
+/// `Std.Tactic.BVDecide.LRAT.IntAction`, its numbers as words ([`Numbers`]).
+#[derive(Clone, Copy, Debug)]
+pub enum Step<'a> {
+    AddEmpty {
+        id: u64,
+        hints: &'a [u64],
+    },
+    AddRup {
+        id: u64,
+        clause: &'a [i64],
+        hints: &'a [u64],
+    },
+    AddRat {
+        id: u64,
+        clause: &'a [i64],
+        pivot: (u64, bool),
+        hints: &'a [u64],
+        groups: Groups<'a>,
+    },
+    Del {
+        ids: &'a [u64],
+    },
+}
+
+/// What a step that adds a clause has: its id, the clause, its hints and its groups.
+pub type Added<'a> = (u64, &'a [i64], &'a [u64], Groups<'a>);
+
+impl<'a> Step<'a> {
+    /// The step's fields, unless it's a deletion. (Of a RAT step, all but the pivot.)
+    #[inline]
+    pub fn added(self) -> Option<Added<'a>> {
+        match self {
+            Step::AddEmpty { id, hints } => Some((id, &[], hints, Groups(&[]))),
+            Step::AddRup { id, clause, hints } => Some((id, clause, hints, Groups(&[]))),
+            Step::AddRat {
+                id,
+                clause,
+                hints,
+                groups,
+                ..
+            } => Some((id, clause, hints, groups)),
+            Step::Del { .. } => None,
+        }
+    }
+}
+
+/// The hints of a RAT step's groups: of each, the id of its clause, how many there are, and these.
+#[derive(Clone, Copy, Debug)]
+pub struct Groups<'a>(pub &'a [u64]);
+
+impl<'a> Iterator for Groups<'a> {
+    type Item = (u64, &'a [u64]);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let (&[id, n], rest) = self.0.split_first_chunk()?;
+        let (hints, rest) = rest.split_at(n as usize);
+        self.0 = rest;
+        Some((id, hints))
+    }
+}
+
+/// Where a proof's steps go.
 pub trait Sink {
-    fn add_empty(&mut self, id: Nat, rup_hints: &[Nat]) -> Result<(), Unsupported>;
-    fn add_rup(&mut self, id: Nat, clause: &[Int], rup_hints: &[Nat]) -> Result<(), Unsupported>;
-    fn add_rat(
-        &mut self,
-        id: Nat,
-        clause: &[Int],
-        pivot: (Atom<'_>, bool),
-        rup_hints: &[Nat],
-        rat_hints: &[(Nat, Vec<Nat>)],
-    ) -> Result<(), Unsupported>;
-    fn del(&mut self, ids: &[Nat]) -> Result<(), Unsupported>;
+    fn step(&mut self, step: Step<'_>, numbers: &Numbers) -> Result<(), Unsupported>;
 }
 
-impl Sink for Problem {
-    fn add_empty(&mut self, _id: Nat, rup_hints: &[Nat]) -> Result<(), Unsupported> {
-        self.push_add_empty(rup_hints.iter().copied())
-    }
-
-    fn add_rup(&mut self, _id: Nat, clause: &[Int], rup_hints: &[Nat]) -> Result<(), Unsupported> {
-        self.push_add_rup(clause.iter().cloned(), rup_hints.iter().copied())
-    }
-
-    fn add_rat(
-        &mut self,
-        _id: Nat,
-        clause: &[Int],
-        pivot: (Atom<'_>, bool),
-        rup_hints: &[Nat],
-        rat_hints: &[(Nat, Vec<Nat>)],
-    ) -> Result<(), Unsupported> {
-        self.push_add_rat(
-            clause.iter().cloned(),
-            pivot,
-            rup_hints.iter().copied(),
-            rat_hints
-                .iter()
-                .map(|(id, hints)| (*id, None, hints.iter().copied())),
-        )
-    }
-
-    fn del(&mut self, ids: &[Nat]) -> Result<(), Unsupported> {
-        self.push_del(ids.iter().copied())
-    }
+/// `LRAT.parseLRATProof input` into `sink`: binary if the input starts with `a` or `d`, text
+/// otherwise. With what its big numbers are.
+pub fn parse(input: &[u8], sink: &mut impl Sink) -> Result<Numbers, Reject> {
+    let mut p = Parser {
+        s: input,
+        at: 0,
+        numbers: Numbers::default(),
+    };
+    let parsed = p.peek().and_then(|b| match b {
+        b'a' | b'd' => binary(&mut p, sink),
+        _ => text(&mut p, sink),
+    });
+    let what = match parsed {
+        Ok(()) => return Ok(p.numbers),
+        Err(E::Unsupported(u)) => return Err(u.into()),
+        Err(E::Eof) => "unexpected end of input".to_string(),
+        Err(E::Byte(want)) => format!("expected: '{want}'"),
+        Err(E::Bytes { want, got }) => format!("expected byte {want}, got {got}"),
+        Err(E::Discr(got)) => format!("Expected a or d got: {got}"),
+        Err(E::Other(what)) => what.to_string(),
+    };
+    Err(Reject::Lean(format!("offset {}: {what}", p.at)))
 }
 
-/// `LRAT.parseLRATProof proof` into `sink`: binary if the input starts with `a` or `d`, text
-/// otherwise (an empty input is an error).
-pub fn parse<S: Sink>(input: &[u8], sink: &mut S) -> Result<(), Reject> {
-    match input.first() {
-        None => Err(Reject::Syntax("empty input")),
-        Some(b'a' | b'd') => parse_binary(input, sink),
-        Some(_) => parse_text(input, sink),
-    }
+/// `Std.Internal.Parsec.Error`. (A message is written only for the one that ends the parse.)
+enum E {
+    Eof,
+    Byte(u8),
+    Bytes { want: u8, got: u8 },
+    Discr(u8),
+    Other(&'static str),
+    Unsupported(Unsupported),
 }
 
-/// Reusable buffers for one step's fields.
+type R<T> = Result<T, E>;
+
+/// The fields of a step being read.
 #[derive(Default)]
-struct Step {
-    clause: Vec<Int>,
-    hints: Vec<Nat>,
-    rat: Vec<(Nat, Vec<Nat>)>,
+struct Fields {
+    clause: Vec<i64>,
+    hints: Vec<u64>,
+    /// As [`Groups`] has them.
+    groups: Vec<u64>,
 }
 
-impl Step {
+impl Fields {
     fn clear(&mut self) {
         self.clause.clear();
         self.hints.clear();
-        self.rat.clear();
+        self.groups.clear();
     }
 
-    /// `parseRat`'s (and the binary `parseAdd`'s) choice of action.
-    fn emit<S: Sink>(&self, id: Nat, sink: &mut S) -> Result<(), Reject> {
-        match (self.clause.first(), self.rat.is_empty()) {
-            (None, true) => Ok(sink.add_empty(id, &self.hints)?),
-            (None, false) => Err(Reject::Syntax(
+    /// `parseRat`'s and `parseAdd`'s choice of action.
+    fn add(&self, id: u64) -> R<Step<'_>> {
+        let (clause, hints) = (&self.clause[..], &self.hints[..]);
+        // `getPivot`: the first literal
+        let rat = |l: i64| Step::AddRat {
+            id,
+            clause,
+            pivot: (l.unsigned_abs(), l > 0),
+            hints,
+            groups: Groups(&self.groups),
+        };
+        match (clause.first(), self.groups.is_empty()) {
+            (None, true) => Ok(Step::AddEmpty { id, hints }),
+            (None, false) => Err(E::Other(
                 "There cannot be any ratHints for adding the empty clause",
             )),
-            (Some(first), true) if self.hints.is_empty() => {
-                Ok(sink.add_rat(id, &self.clause, pivot(first), &[], &[])?)
-            }
-            (Some(_), true) => Ok(sink.add_rup(id, &self.clause, &self.hints)?),
-            (Some(first), false) => {
-                Ok(sink.add_rat(id, &self.clause, pivot(first), &self.hints, &self.rat)?)
-            }
+            // An addition without any hints can only be checked as a RAT step without resolution
+            // candidates, e.g. a BVA definition clause on a fresh pivot variable.
+            (Some(&l), true) if hints.is_empty() => Ok(rat(l)),
+            (Some(_), true) => Ok(Step::AddRup { id, clause, hints }),
+            (Some(&l), false) => Ok(rat(l)),
         }
     }
 }
 
-/// `getPivot`: the first literal as `(natAbs, positive)`.
-fn pivot(first: &Int) -> (Atom<'_>, bool) {
-    match first {
-        Int::Small(v) => (Atom::Small(v.unsigned_abs()), *v > 0),
-        Int::Big { positive, limbs } => (Atom::Big(limbs), *positive),
-    }
-}
-
-/// The text parser's cursor.
-struct Text<'a> {
+/// A `ByteArray.Iterator`: after a failure `at` is where Parsec's error stands.
+struct Parser<'a> {
     s: &'a [u8],
-    i: usize,
+    at: usize,
+    numbers: Numbers,
 }
 
-impl Text<'_> {
+impl Parser<'_> {
+    /// `peek!`.
     #[inline]
-    fn peek(&self) -> Option<u8> {
-        self.s.get(self.i).copied()
+    fn peek(&self) -> R<u8> {
+        self.s.get(self.at).copied().ok_or(E::Eof)
     }
 
-    /// `skipByteChar c`.
+    /// `skipByte c`.
     #[inline]
-    fn byte(&mut self, c: u8, what: &'static str) -> Result<(), Reject> {
-        if self.peek() == Some(c) {
-            self.i += 1;
-            Ok(())
-        } else {
-            Err(Reject::Syntax(what))
+    fn byte(&mut self, c: u8) -> R<()> {
+        if self.peek()? != c {
+            return Err(E::Byte(c));
         }
+        self.at += 1;
+        Ok(())
     }
 
-    /// `attempt parsePos` (`digits`, then not `0`): the number, or `None` with nothing consumed.
+    /// `attempt p`, for a caller that goes on without it.
     #[inline]
-    fn pos(&mut self) -> Option<Nat> {
-        let start = self.i;
-        let mut v: u64 = 0;
-        let mut big = false;
-        while let Some(d @ b'0'..=b'9') = self.peek() {
-            self.i += 1;
-            match v
-                .checked_mul(10)
-                .and_then(|x| x.checked_add((d - b'0') as u64))
-            {
-                Some(x) => v = x,
-                None => big = true,
+    fn attempt<T>(&mut self, p: impl FnOnce(&mut Self) -> R<T>) -> Option<T> {
+        let at = self.at;
+        let r = p(self).ok();
+        if r.is_none() {
+            self.at = at;
+        }
+        r
+    }
+
+    fn emit(&mut self, step: Step<'_>, sink: &mut impl Sink) -> R<()> {
+        sink.step(step, &self.numbers).map_err(E::Unsupported)
+    }
+
+    // `Parser.Text`:
+
+    /// `parsePos` (and `parseId`): `digits`, not 0.
+    #[inline]
+    fn pos(&mut self) -> R<u64> {
+        let from = self.at;
+        // (under 2^62, there is room for one more digit)
+        let mut n = 0;
+        while let Some(d @ b'0'..=b'9') = self.s.get(self.at)
+            && n < OWN / 10
+        {
+            n = n * 10 + u64::from(d - b'0');
+            self.at += 1;
+        }
+        if self.at == from {
+            self.peek()?;
+            return Err(E::Other("digit expected"));
+        }
+        if self.s.get(self.at).is_some_and(u8::is_ascii_digit) {
+            while self.s.get(self.at).is_some_and(u8::is_ascii_digit) {
+                self.at += 1;
             }
+            let limbs = numbers::from_decimal(&self.s[from..self.at]);
+            n = self.numbers.word(Nat::Big(&limbs));
         }
-        if self.i == start || (!big && v == 0) {
-            self.i = start;
-            return None;
+        match n {
+            0 => Err(E::Other("id was 0")),
+            n => Ok(n),
         }
-        Some(if big { Nat::Big } else { Nat::Small(v) })
     }
 
-    /// `attempt parseLit`.
+    /// `parseLit`.
     #[inline]
-    fn lit(&mut self) -> Option<Int> {
-        let start = self.i;
-        let neg = self.peek() == Some(b'-');
-        if neg {
-            self.i += 1;
+    fn lit(&mut self) -> R<i64> {
+        if self.peek()? != b'-' {
+            return self.pos().map(|n| n as i64);
         }
-        let digits = self.i;
-        let int = match self.pos() {
-            Some(Nat::Small(v)) if v <= i64::MAX as u64 => {
-                Int::Small(if neg { -(v as i64) } else { v as i64 })
-            }
-            Some(_) => Int::Big {
-                positive: !neg,
-                limbs: limbs::from_decimal(&self.s[digits..self.i]),
-            },
-            None => {
-                self.i = start;
-                return None;
-            }
-        };
-        Some(int)
+        self.at += 1;
+        self.pos().map(|n| -(n as i64))
     }
 
-    /// `parseIdList`: `many (attempt parseId <* ' ')` into `out`.
+    /// `parseIdList`: `many (do let ident ← attempt parseId; skipByteChar ' '; return ident)`.
     #[inline]
-    fn ids(&mut self, out: &mut Vec<Nat>) -> Result<(), Reject> {
-        while let Some(id) = self.pos() {
-            self.byte(b' ', "expected ' ' after an id")?;
+    fn ids(&mut self, out: &mut Vec<u64>) -> R<()> {
+        while let Some(id) = self.attempt(Self::pos) {
+            self.byte(b' ')?;
             out.push(id);
         }
         Ok(())
     }
 
-    /// `skipNewline`: `'\n' <|> "\r\n"`.
-    fn newline(&mut self) -> Result<(), Reject> {
-        match self.peek() {
-            Some(b'\n') => {
-                self.i += 1;
-                Ok(())
-            }
-            Some(b'\r') if self.s.get(self.i + 1) == Some(&b'\n') => {
-                self.i += 2;
-                Ok(())
-            }
-            _ => Err(Reject::Syntax("expected a newline")),
-        }
+    /// `parseRes`, as the last of `groups`.
+    fn group(&mut self, groups: &mut Vec<u64>) -> R<()> {
+        self.byte(b'-')?;
+        let id = self.pos()?;
+        self.byte(b' ')?;
+        let at = groups.len();
+        groups.extend([id, 0]);
+        self.ids(groups)?;
+        groups[at + 1] = (groups.len() - at - 2) as u64;
+        Ok(())
     }
-}
 
-/// `Text.parseActions`.
-fn parse_text<S: Sink>(input: &[u8], sink: &mut S) -> Result<(), Reject> {
-    let mut t = Text { s: input, i: 0 };
-    let mut step = Step::default();
-    loop {
-        match t.peek() {
-            None => return Err(Reject::Syntax("unexpected end of input")),
-            Some(b'c') => {
-                while matches!(t.peek(), Some(b) if b != b'\n' && b != b'\r') {
-                    t.i += 1;
-                }
-            }
-            Some(_) => {
-                // `parseAction`: an id (not under `attempt`: a `0` id fails the parse).
-                let id = t.pos().ok_or(Reject::Syntax("expected a step id"))?;
-                t.byte(b' ', "expected ' ' after the step id")?;
-                step.clear();
-                if t.peek() == Some(b'd') {
-                    t.i += 1;
-                    t.byte(b' ', "expected ' ' after 'd'")?;
-                    t.ids(&mut step.hints)?;
-                    t.byte(b'0', "expected the deletion's 0")?;
-                    sink.del(&step.hints)?;
-                } else {
-                    // `parseRat`.
-                    while let Some(l) = t.lit() {
-                        t.byte(b' ', "expected ' ' after a literal")?;
-                        step.clause.push(l);
-                    }
-                    t.byte(b'0', "expected the clause's 0")?;
-                    t.byte(b' ', "expected ' ' after the clause's 0")?;
-                    t.ids(&mut step.hints)?;
-                    // `many (attempt parseRes)`: a group that fails anywhere is not a group.
-                    loop {
-                        let start = t.i;
-                        if t.peek() != Some(b'-') {
-                            break;
-                        }
-                        t.i += 1;
-                        let Some(rid) = t.pos() else {
-                            t.i = start;
-                            break;
-                        };
-                        let mut hints = Vec::new();
-                        if t.byte(b' ', "").is_err() || t.ids(&mut hints).is_err() {
-                            t.i = start;
-                            break;
-                        }
-                        step.rat.push((rid, hints));
-                    }
-                    t.byte(b'0', "expected the step's 0")?;
-                    step.emit(id, sink)?;
-                }
-            }
-        }
-        t.newline()?;
-        if t.i == input.len() {
+    /// `skipNewline`: `skipByteChar '\n' <|> skipString "\r\n"`.
+    fn newline(&mut self) -> R<()> {
+        if self.peek()? == b'\n' {
+            self.at += 1;
             return Ok(());
         }
-    }
-}
-
-/// The binary parser's cursor.
-struct Binary<'a> {
-    s: &'a [u8],
-    i: usize,
-}
-
-impl Binary<'_> {
-    /// `peek!`.
-    #[inline]
-    fn peek(&self) -> Result<u8, Reject> {
-        self.s
-            .get(self.i)
-            .copied()
-            .ok_or(Reject::Syntax("unexpected end of input"))
+        for want in *b"\r\n" {
+            let got = self.peek()?;
+            if got != want {
+                return Err(E::Bytes { want, got });
+            }
+            self.at += 1;
+        }
+        Ok(())
     }
 
-    /// `Binary.parseLit`: at most five bytes (a 32-bit `uidx`), no zero byte.
+    // `Parser.Binary`:
+
+    /// `parseLit`: at most five bytes (a 32-bit `uidx`), no zero byte.
     #[inline]
-    fn lit(&mut self) -> Result<i64, Reject> {
-        let mut uidx: u64 = 0;
-        let mut shift = 0;
+    fn varint(&mut self) -> R<i64> {
+        let (mut uidx, mut shift) = (0u64, 0);
         loop {
             let uch = self.peek()?;
-            self.i += 1;
+            self.at += 1;
             if shift == 28 && uch & !15 != 0 {
-                return Err(Reject::Syntax("Excessive literal"));
+                return Err(E::Other("Excessive literal"));
             }
             if uch == 0 {
-                return Err(Reject::Syntax("Invalid zero byte in literal"));
+                return Err(E::Other("Invalid zero byte in literal"));
             }
-            uidx |= ((uch & 127) as u64) << shift;
+            uidx |= u64::from(uch & 127) << shift;
             if uch & 128 == 0 {
                 let idx = (uidx >> 1) as i64;
                 return Ok(if uidx & 1 != 0 { -idx } else { idx });
@@ -341,81 +328,115 @@ impl Binary<'_> {
         }
     }
 
-    /// `Binary.parsePos`.
+    /// `parsePos` (and `parseId`).
     #[inline]
-    fn pos(&mut self) -> Result<Nat, Reject> {
-        let l = self.lit()?;
-        if l > 0 {
-            Ok(Nat::Small(l as u64))
-        } else {
-            Err(Reject::Syntax(
+    fn positive(&mut self) -> R<u64> {
+        match self.varint()? {
+            l @ 1.. => Ok(l as u64),
+            _ => Err(E::Other(
                 "parsed non positive lit where positive was expected",
-            ))
+            )),
         }
     }
 
     /// `parseIdList`: `manyTillNegOrZero parseId`.
     #[inline]
-    fn ids(&mut self, out: &mut Vec<Nat>) -> Result<(), Reject> {
+    fn positives(&mut self, out: &mut Vec<u64>) -> R<()> {
         loop {
             let b = self.peek()?;
             if b & 1 != 0 || b == 0 {
                 return Ok(());
             }
-            out.push(self.pos()?);
+            out.push(self.positive()?);
         }
     }
+}
 
-    /// `parseZero`.
-    #[inline]
-    fn zero(&mut self) -> Result<(), Reject> {
-        if self.peek()? == 0 {
-            self.i += 1;
-            Ok(())
+/// `Text.parseActions`.
+fn text(p: &mut Parser<'_>, sink: &mut impl Sink) -> R<()> {
+    let mut f = Fields::default();
+    loop {
+        if p.peek()? == b'c' {
+            // `many (satisfy (· ∉ ['\n', '\r']))`
+            let rest = &p.s[p.at..];
+            let end = rest.iter().position(|b| matches!(b, b'\n' | b'\r'));
+            p.at += end.unwrap_or(rest.len());
         } else {
-            Err(Reject::Syntax("expected a zero byte"))
+            // `parseAction`
+            let id = p.pos()?;
+            p.byte(b' ')?;
+            f.clear();
+            if p.peek()? == b'd' {
+                p.at += 1;
+                p.byte(b' ')?;
+                p.ids(&mut f.hints)?;
+                p.byte(b'0')?;
+                p.emit(Step::Del { ids: &f.hints }, sink)?;
+            } else {
+                // `parseRat`
+                while let Some(l) = p.attempt(Parser::lit) {
+                    p.byte(b' ')?;
+                    f.clause.push(l);
+                }
+                p.byte(b'0')?;
+                p.byte(b' ')?;
+                p.ids(&mut f.hints)?;
+                // `many (attempt parseRes)`: one that fails anywhere is none.
+                loop {
+                    let n = f.groups.len();
+                    if p.attempt(|p| p.group(&mut f.groups)).is_none() {
+                        f.groups.truncate(n);
+                        break;
+                    }
+                }
+                p.byte(b'0')?;
+                p.emit(f.add(id)?, sink)?;
+            }
+        }
+        p.newline()?;
+        if p.at == p.s.len() {
+            return Ok(());
         }
     }
 }
 
 /// `Binary.parseActions`: `many parseAction` then the end of the input.
-fn parse_binary<S: Sink>(input: &[u8], sink: &mut S) -> Result<(), Reject> {
-    let mut b = Binary { s: input, i: 0 };
-    let mut step = Step::default();
-    while b.i < input.len() {
-        let discr = input[b.i];
-        b.i += 1;
-        step.clear();
+fn binary(p: &mut Parser<'_>, sink: &mut impl Sink) -> R<()> {
+    let mut f = Fields::default();
+    while let Some(&discr) = p.s.get(p.at) {
+        p.at += 1;
+        f.clear();
         match discr {
             b'a' => {
-                let id = b.pos()?;
-                // `manyTillZero parseLit`.
-                while b.peek()? != 0 {
-                    step.clause.push(Int::Small(b.lit()?));
+                let id = p.positive()?;
+                // `manyTillZero parseLit`
+                while p.peek()? != 0 {
+                    f.clause.push(p.varint()?);
                 }
-                b.zero()?;
-                b.ids(&mut step.hints)?;
-                // `manyTillZero parseRes`: `parseNeg` then `parseIdList`.
-                while b.peek()? != 0 {
-                    let l = b.lit()?;
+                p.byte(0)?;
+                p.positives(&mut f.hints)?;
+                // `manyTillZero parseRes`: `parseNeg` then `parseIdList`
+                while p.peek()? != 0 {
+                    let l = p.varint()?;
                     if l >= 0 {
-                        return Err(Reject::Syntax(
+                        return Err(E::Other(
                             "parsed non negative lit where negative was expected",
                         ));
                     }
-                    let mut hints = Vec::new();
-                    b.ids(&mut hints)?;
-                    step.rat.push((Nat::Small(l.unsigned_abs()), hints));
+                    let at = f.groups.len();
+                    f.groups.extend([l.unsigned_abs(), 0]);
+                    p.positives(&mut f.groups)?;
+                    f.groups[at + 1] = (f.groups.len() - at - 2) as u64;
                 }
-                b.zero()?;
-                step.emit(id, sink)?;
+                p.byte(0)?;
+                p.emit(f.add(id)?, sink)?;
             }
             b'd' => {
-                b.ids(&mut step.hints)?;
-                b.zero()?;
-                sink.del(&step.hints)?;
+                p.positives(&mut f.hints)?;
+                p.byte(0)?;
+                p.emit(Step::Del { ids: &f.hints }, sink)?;
             }
-            _ => return Err(Reject::Syntax("Expected a or d")),
+            _ => return Err(E::Discr(discr)),
         }
     }
     Ok(())

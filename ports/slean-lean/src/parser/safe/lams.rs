@@ -28,6 +28,11 @@ thread_local! {
     static COLLECTED: std::cell::RefCell<Option<lean_obj::PtrSet<Obj>>> = Default::default();
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { collected: none(COLLECTED) }
+}
+
 /// spec 023 FR90: `collectKinds init`, each collector it composes applied once (a parser reached
 /// again adds what the kind set already holds; Lean's walk repeats every shared one).
 pub fn collect(collector: &Obj, init: Obj) -> Obj {

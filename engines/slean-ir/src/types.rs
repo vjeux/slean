@@ -298,6 +298,26 @@ pub enum ExternEntry {
     Opaque,
 }
 
+/// Whether an extern with these entries stands for a declaration whose definition isn't here (an `[init]` one, or a
+/// function of another module), and isn't C code.
+pub fn is_opaque(ext: &[ExternEntry]) -> bool {
+    ext.iter().all(|e| matches!(e, ExternEntry::Opaque))
+}
+
+/// `ExplicitBoxing.requiresBoxedVersion`: whether Lean's compiler makes a boxed version, `f._boxed`, of a function `f` of
+/// these parameters, this result type and these entries, if it is an extern. It takes and returns objects that it owns.
+/// An extern of C code has one, and a function that takes or returns something else, or more than 16 arguments, which a
+/// closure passes as an array. Any other function is called as it is: a function named `f._boxed` beside it is one that
+/// the program declares.
+pub fn has_boxed_version(params: &[Param], ty: &IrType, ext: Option<&[ExternEntry]>) -> bool {
+    let is_other = |p: &Param| p.borrow || p.ty.is_scalar() || matches!(p.ty, IrType::Void);
+    let as_it_is = || {
+        let few = params.len() <= crate::abi::LEAN_CLOSURE_MAX_ARGS;
+        few && !ty.is_scalar() && !params.iter().any(is_other)
+    };
+    !params.is_empty() && (ext.is_some_and(|ext| !is_opaque(ext)) || !as_it_is())
+}
+
 /// `Decl`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Decl {
@@ -346,10 +366,9 @@ pub trait Callable {
     /// An `extern`'s entries; `None` for a function with a body.
     fn ext(&self) -> Option<&[ExternEntry]>;
 
-    /// The C function that a call of the declaration is, by its symbol; `None` when it isn't declared as
-    /// one. What a callee does is known by this and never by its name: a file that doesn't import
-    /// Lean's `Nat.xor` may declare its own (spec 047 FR1).
-    fn c_symbol(&self) -> Option<&str> {
+    /// The C function that the declaration names, by its symbol; `None` when it isn't declared as one. Whether a call of
+    /// it is that function, [`Signature::c_function`] says.
+    fn names_in_c(&self) -> Option<&str> {
         match crate::jit::c_extern_entry(self.ext()?)? {
             ExternEntry::Standard(_, f) => Some(f),
             _ => None,
@@ -378,26 +397,49 @@ impl Callable for Decl {
 /// A declaration without its body: what [`crate::jit::JitEnv::signature`] gives. No method reaches
 /// the body, which only [`crate::jit::JitEnv::body`] hands out.
 #[derive(Clone)]
-pub struct Signature(Arc<Decl>);
+pub struct Signature {
+    decl: Arc<Decl>,
+    /// Whether a call of it is the C function that it names ([`Signature::c_function`]).
+    is_c: bool,
+}
 
 impl Signature {
-    pub fn new(d: Arc<Decl>) -> Signature {
-        Signature(d)
+    /// Of the declaration `d`, where `linked` says whether stock Lean links the C function that it names, if it does
+    /// ([`crate::interp::Env::stock_links`]).
+    pub fn new(d: Arc<Decl>, linked: impl FnOnce(&Decl) -> bool) -> Signature {
+        let is_c = d.names_in_c().is_some() && linked(&d);
+        Signature { decl: d, is_c }
+    }
+
+    /// An extern whose call is the C function that it names.
+    #[cfg(test)]
+    pub(crate) fn of_c(d: Decl) -> Signature {
+        Signature::new(Arc::new(d), |_| true)
+    }
+
+    /// spec 015 FR93: the C function that a call of this extern is, by its symbol, where its module's C is part of stock
+    /// Lean's process, or slean runs the function in its place ([`crate::interp::Env::stock_links`]). Any other extern is
+    /// the wrapper that a library has of it, whatever C function it names: its definition may say something else than
+    /// that computes, which stock Lean never runs for it. So what computes something in place of a call asks this, and
+    /// never the symbol that a declaration names, nor its own name: a file that doesn't import Lean's `Nat.xor` may
+    /// declare its own (spec 047 FR1).
+    pub fn c_function(&self) -> Option<&str> {
+        self.names_in_c().filter(|_| self.is_c)
     }
 }
 
 impl Callable for Signature {
     fn name(&self) -> &Name {
-        self.0.name()
+        self.decl.name()
     }
     fn params(&self) -> &[Param] {
-        self.0.params()
+        self.decl.params()
     }
     fn result_type(&self) -> &IrType {
-        self.0.result_type()
+        self.decl.result_type()
     }
     fn ext(&self) -> Option<&[ExternEntry]> {
-        self.0.ext()
+        self.decl.ext()
     }
 }
 

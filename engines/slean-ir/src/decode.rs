@@ -176,6 +176,8 @@ pub struct DeclSig {
     pub params: Vec<Param>,
     pub ty: IrType,
     pub is_extern: bool,
+    /// Lean's compiler makes a boxed version of it ([`has_boxed_version`]).
+    pub has_boxed: bool,
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
     pub sorry_dep: Option<Name>,
@@ -605,6 +607,7 @@ impl Decoder {
                 let info = o.field(4)?;
                 Ok(DeclSig {
                     name,
+                    has_boxed: has_boxed_version(&params, &ty, None),
                     params,
                     ty,
                     is_extern: false,
@@ -614,6 +617,7 @@ impl Decoder {
             }
             1 => Ok(DeclSig {
                 name,
+                has_boxed: has_boxed_version(&params, &ty, Some(&self.extern_data(o.field(3)?)?)),
                 params,
                 ty,
                 is_extern: true,

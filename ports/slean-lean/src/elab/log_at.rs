@@ -93,9 +93,8 @@ pub fn log_at_cmd(
         crate::elab::command::get_scope(m)?.opts().clone()
     };
     let severity = if severity == MessageSeverity::Warning && {
-        use lean_types::lean::data::options::OptionApi;
         let o = crate::lean_globals::lean::log::WARNING_AS_ERROR.get();
-        crate::data::data::options::option_get_bool(opts, o.name().clone(), o.def_value().get())
+        crate::data::data::options::get(&opts, o)
     } {
         MessageSeverity::Error
     } else {

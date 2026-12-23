@@ -332,7 +332,7 @@ impl FnRanges {
     }
 }
 
-/// The C function that a callee is, if it is one ([`crate::types::Callable::c_symbol`]): all that is
+/// The C function that a callee is, if it is one ([`crate::types::Signature::c_function`]): all that is
 /// known of what it does.
 pub type Symbols<'a> = dyn Fn(&Name) -> Option<Arc<str>> + 'a;
 

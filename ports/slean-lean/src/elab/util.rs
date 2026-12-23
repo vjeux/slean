@@ -1307,8 +1307,10 @@ pub fn add_macro_stack_msg(
 ) -> lean_types::lean::message::MessageData {
     use lean_types::lean::elab::util::MacroStackElemApi as _;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let pp = crate::elab::options::name_of(&["pp", "macroStack"]);
-    if !crate::core::rt::options::get_bool(opts, &pp, false) {
+    if !crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::elab::util::MACRO_STACK.get(),
+    ) {
         return msg_data;
     }
     let Some(top) = stack.iter().next().cloned() else {

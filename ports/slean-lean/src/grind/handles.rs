@@ -253,10 +253,10 @@ pub fn profileit_goal<T: lean_obj::Value>(
     use lean_obj::closure::Closure;
     use lean_types::monad::GoalFamily;
     let opts = meta(g).inner().ctx().to_cold().options().clone();
-    let (name, default) = crate::core::rt::imports::bool_option(
+    if !crate::data::data::options::get(
+        &opts,
         crate::lean_globals::lean::util::profile::PROFILER.get(),
-    );
-    if !crate::core::rt::options::get_bool(&opts, &name, default) {
+    ) {
         return x(g);
     }
     let depth = PROFILE_BODIES.with(|s| {
@@ -302,6 +302,11 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { bodies: stack(PROFILE_BODIES), grind: stack(PROFILE_BODIES_GRIND) }
+}
+
 type ProfileBodyGrind =
     Box<dyn for<'a> Fn(&mut lean_types::monad::GrindM<'a>) -> Result<lean_obj::Obj, lean_obj::Obj>>;
 
@@ -323,10 +328,10 @@ pub fn profileit_grind<T: lean_obj::Value>(
         .to_cold()
         .options()
         .clone();
-    let (name, default) = crate::core::rt::imports::bool_option(
+    if !crate::data::data::options::get(
+        &opts,
         crate::lean_globals::lean::util::profile::PROFILER.get(),
-    );
-    if !crate::core::rt::options::get_bool(&opts, &name, default) {
+    ) {
         return x(m);
     }
     let depth = PROFILE_BODIES_GRIND.with(|s| {

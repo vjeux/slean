@@ -6,11 +6,17 @@
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::{add_trace, is_tracing_enabled_for};
 use crate::m;
-use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
+use crate::meta::basic::{MetaM, MetaOps};
+use crate::meta::form::MetaObjects;
+use crate::meta::get_unfoldable_const::can_unfold_name_env;
+use crate::meta::heads::{self, CoreStep, DeltaStep, Unfolding};
 use crate::meta::imports::{self as lean, MetaResult};
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, ConstructorVal};
+use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::ExprConfigCacheKey;
+use slean_leanobj::form::{Kept, Term};
+use slean_meta_arena::form::{self, Easy};
 use slean_rt::containers::PersistentHashMapExt;
 
 // `whnfImp`'s (held on v4.37).
@@ -38,62 +44,10 @@ fn trace(
     Ok(())
 }
 
-fn transparency(m: &MetaM<'_>) -> TransparencyMode {
-    m.transparency()
-}
-
-fn tag(e: &Expr) -> u8 {
-    e.as_obj().tag().unwrap_or(u8::MAX)
-}
-
-fn const_name(e: &Expr) -> Option<&Name> {
-    match e.view() {
-        ExprView::Const { decl_name, .. } => Some(decl_name),
-        _ => None,
-    }
-}
-
 /// `(← getEnv).find? n` lent to `f` (slean-env's lending lookup: the constant is not cloned, and
 /// the same read is recorded). `f` reads fields only: no lookups, no `MetaM`.
 fn find_with<R>(m: &MetaM<'_>, n: &Name, f: impl FnOnce(Option<&ConstantInfo>) -> R) -> R {
     m.with_env_ref(|env| crate::env::environment::find_non_thm_with(env, n, false, f))
-}
-
-/// The kind of an application's head constant, as the `whnf` fast door asks it.
-enum HeadConst {
-    Missing,
-    Rec,
-    Quot,
-    Defn,
-    Axiom,
-    Other,
-}
-
-fn head_const(m: &MetaM<'_>, n: &Name) -> HeadConst {
-    use crate::env::environment::{AsyncOrInfo, find_async_either_with};
-    use lean_types::lean::environment::ConstantKind;
-    m.with_env_ref(|env| {
-        find_async_either_with(env, n, false, |found| match found {
-            None => HeadConst::Missing,
-            Some(AsyncOrInfo::Info(c)) => match c.view() {
-                ConstantInfoView::RecInfo { .. } => HeadConst::Rec,
-                ConstantInfoView::QuotInfo { .. } => HeadConst::Quot,
-                ConstantInfoView::DefnInfo { .. } => HeadConst::Defn,
-                ConstantInfoView::AxiomInfo { .. } => HeadConst::Axiom,
-                _ => HeadConst::Other,
-            },
-            Some(AsyncOrInfo::Async(a)) => match a.kind() {
-                ConstantKind::Thm
-                | ConstantKind::Opaque
-                | ConstantKind::Induct
-                | ConstantKind::Ctor => HeadConst::Other,
-                ConstantKind::Defn => HeadConst::Defn,
-                ConstantKind::Axiom => HeadConst::Axiom,
-                ConstantKind::Recursor => HeadConst::Rec,
-                ConstantKind::Quot => HeadConst::Quot,
-            },
-        })
-    })
 }
 
 fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
@@ -254,14 +208,6 @@ const AUX_DEF: crate::session::Field<std::cell::RefCell<AuxDefMemo>> =
 // ---------------------------------------------------------------------------------------------
 // Recursors.
 
-/// `getFirstCtor d`.
-fn get_first_ctor(m: &MetaM<'_>, d: &Name) -> Option<Name> {
-    find_with(m, d, |ci| match ci?.view() {
-        ConstantInfoView::InductInfo { val } => val.ctors().iter().next().cloned(),
-        _ => None,
-    })
-}
-
 fn nat_usize(n: &Nat) -> usize {
     n.to_small().unwrap_or(usize::MAX)
 }
@@ -288,137 +234,32 @@ pub fn mk_proj_fn(
     }
 }
 
-/// `toCtorWhenStructure inductName major`.
-fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) -> MetaResult<Expr> {
-    if !crate::meta::meta_basic::exports::use_eta_struct(m, induct_name)? {
-        return Ok(major);
-    }
-    if !crate::env::structure::is_non_rec_structure(m.env(), induct_name.clone()) {
-        return Ok(major);
-    }
-    if crate::meta::dec_level::exports::is_constructor_app_q(m, major.clone())?
-        .get()
-        .is_some()
-    {
-        return Ok(major);
-    }
-    let major_type = m.infer_type(major.clone())?;
-    let major_type = m.whnf(major_type)?;
-    let major_type = m.instantiate_mvars(major_type);
-    if const_name(major_type.get_app_fn()) != Some(induct_name) {
-        return Ok(major);
-    }
-    let ExprView::Const { decl_name: d, us } = major_type.get_app_fn().view() else {
-        return Ok(major);
-    };
-    let (d, us) = (d.clone(), us.clone());
-    let tt = m.infer_type(major_type.clone())?;
-    let tt = m.whnf_d(tt)?;
-    if tt == Expr::sort(Level::zero()) {
-        return Ok(major);
-    }
-    let Some(ctor_name) = get_first_ctor(m, &d) else {
-        return Ok(major);
-    };
-    let ctor_info = match find_with(m, &ctor_name, |ci| match ci.map(|c| c.view()) {
-        Some(ConstantInfoView::CtorInfo { val }) => Some(val.clone()),
-        _ => None,
-    }) {
-        Some(v) => v,
-        None => {
-            return to_ctor_when_structure(m, induct_name, major);
-        }
-    };
-    let args = major_type.get_app_args();
-    let np = nat_usize(ctor_info.num_params()).min(args.len());
-    let params = &args[..np];
-    let mut result = mk_app_n(Expr::r#const(ctor_name, us.clone()), params);
-    for i in 0..nat_usize(ctor_info.num_fields()) {
-        result = Expr::app(result, mk_proj_fn(m, &ctor_info, &us, params, i, &major));
-    }
-    Ok(result)
-}
-
-// ---------------------------------------------------------------------------------------------
-// Stuck terms.
-
 // ---------------------------------------------------------------------------------------------
 // Easy cases and delta.
 
-/// `whnfEasyCases e k`.
+/// `whnfEasyCases e k` ([`form::easy_cases`]).
 pub fn whnf_easy_cases(
     m: &mut MetaM<'_>,
     e: Expr,
     k: &mut dyn FnMut(&mut MetaM<'_>, Expr) -> MetaResult<Expr>,
 ) -> MetaResult<Expr> {
-    let mut e = e;
-    loop {
-        // The common cases by constructor tag, before building a view.
-        match tag(&e) {
-            3 | 6 | 7 | 9 => return Ok(e),
-            4 | 5 | 8 | 11 => return k(m, e),
-            _ => {}
-        }
-        match e.view() {
-            ExprView::ForallE { .. }
-            | ExprView::Lam { .. }
-            | ExprView::Sort { .. }
-            | ExprView::Lit { .. } => {
-                return Ok(e);
-            }
-            ExprView::Bvar { .. } => {
-                return lean::panic_meta(
-                    m,
-                    "Lean.Meta.whnfEasyCases",
-                    "Lean.Meta.WHNF",
-                    391,
-                    22,
-                    "loose bvar in expression",
-                );
-            }
-            ExprView::LetE { .. }
-            | ExprView::Const { .. }
-            | ExprView::App { .. }
-            | ExprView::Proj { .. } => {
-                return k(m, e);
-            }
-            ExprView::Mdata { expr, .. } => {
-                let b = expr.clone();
-                e = b;
-            }
-            ExprView::Fvar { fvar_id } => {
-                let id = fvar_id.clone();
-                let decl = lean::get_local_decl(m, &id)?;
-                match decl.view() {
-                    lean_types::lean::local_context::LocalDeclView::Ldecl {
-                        value,
-                        nondep: false,
-                        ..
-                    } => {
-                        let v = value.clone();
-                        let cfg = m.config_ref();
-                        if !crate::data::vocab::local_context::is_implementation_detail(&decl)
-                            && !cfg.zeta_delta()
-                            && !lean::fvar_id_set_contains(m.context().zeta_delta_set(), &id)
-                        {
-                            return Ok(e);
-                        }
-                        if m.context().track_zeta_delta() {
-                            crate::meta::basic_misc::exports::add_zeta_delta_fvar_id(m, id)?;
-                        }
-                        e = v;
-                    }
-                    _ => return Ok(e),
-                }
-            }
-            ExprView::Mvar { mvar_id } => match m.get_expr_mvar_assignment(mvar_id) {
-                Some(v) => e = v,
-                None => return Ok(e),
-            },
-            _ => unreachable!("Expr: a constructor"),
-        }
-    }
+    let mut kept = Kept::default();
+    let easy = form::easy_cases(&mut MetaObjects::new(&mut kept, m), Term(&e))?;
+    let (Easy::Done(x) | Easy::Hard(x)) = easy;
+    // (Most terms are what they stand for.)
+    let other = (!x.0.ptr_eq(&e)).then(|| x.0.clone());
+    let hard = matches!(easy, Easy::Hard(_));
+    let e = other.unwrap_or(e);
+    if hard { k(m, e) } else { Ok(e) }
 }
+
+/// `whnfEasyCases`: `| .bvar .. => panic! "loose bvar in expression"`, whose value is `MetaM`'s default.
+pub(crate) fn loose_bvar<T>() -> MetaResult<T> {
+    crate::core::rt::monad_env::panic_throw_default(LString::new(LOOSE_BVAR))
+}
+
+pub(crate) const LOOSE_BVAR: &str =
+    "PANIC at Lean.Meta.whnfEasyCases Lean.Meta.WHNF:391:22: loose bvar in expression";
 
 // ---------------------------------------------------------------------------------------------
 // Matchers.
@@ -508,103 +349,60 @@ pub fn expand_let(e: &Expr, vs: Vec<Expr>, zeta_have: bool) -> Expr {
 // ---------------------------------------------------------------------------------------------
 // `whnfCore`.
 
-/// Fast 5-ns check for expressions already in WHNF after `whnf_easy_cases`:
-/// avoids entering `slean-meta-arena` for heads that can never reduce in `whnf` or `whnfCore`
-/// (`Induct`, `Ctor`, `Thm`, `Missing`, `Opaque` when `transparency != All`, `Sort`, `ForallE`,
-/// `Lit`, `cdecl` `FVar`, and unassigned non-delayed `MVar`), and for `whnfCore` what its own
-/// cases leave as it is (`whnfCore.go`, Lean/Meta/WHNF.lean): a bare constant (`.const .. => pure
-/// e`), and an application of a definition that is neither a matcher (`reduceMatcher?`) nor an
-/// auxiliary recursor (`isAuxDef`: `List.casesOn`, `Eq.ndrec`, `deltaBetaDefinition`). Every other
-/// `Defn` head (and every one for `whnf`: delta, projections, Nat operations) goes through
-/// `whnf_native`. Without the `whnfCore` cases, the evaluation of a `LazyDiscrTree` node
-/// (`pushArgs`: `whnfCore` of each entry's argument) entered the native engine once per argument,
-/// most of them applications of definitions already in `whnfCore` form: 3.2 s of serial work in
-/// `exact?`'s first search over `import Mathlib`.
-#[inline]
-fn is_trivially_whnf_after_easy(m: &MetaM<'_>, e: &Expr, core: bool) -> bool {
-    match e.view() {
-        ExprView::Const { decl_name, .. } => {
-            if core {
-                return true;
-            }
-            if m.context().custom_can_unfold_predicate_q().get().is_some() {
-                return false;
-            }
-            if !core && transparency(m) == TransparencyMode::All {
-                return false;
-            }
-            matches!(
-                head_const(m, decl_name),
-                HeadConst::Other | HeadConst::Missing
-            )
-        }
-        ExprView::App { .. } => {
-            // Walk only raw `App` spine (never stripping `MData` so `App(MData(Lam), x)` reduces).
-            let mut f = e;
-            while let ExprView::App { r#fn, .. } = f.view() {
-                f = r#fn;
-            }
-            match f.view() {
-                ExprView::Sort { .. } | ExprView::ForallE { .. } | ExprView::Lit { .. } => true,
-                ExprView::Fvar { fvar_id } => {
-                    // A `cdecl` free variable head (`m α` in monadic `do` blocks) never reduces.
-                    m.lctx().fvar_id_to_decl().find(fvar_id).is_some_and(|d| {
-                        matches!(
-                            d.view(),
-                            lean_types::lean::local_context::LocalDeclView::Cdecl { .. }
-                        )
-                    })
-                }
-                ExprView::Mvar { mvar_id } => {
-                    // An unassigned, non-delayed metavariable head never reduces.
-                    m.get_expr_mvar_assignment(mvar_id).is_none()
-                        && crate::meta::meta_basic::mctx_delayed_assignment(&m.mctx(), mvar_id)
-                            .is_none()
-                }
-                ExprView::Const { decl_name, .. } => {
-                    if m.context().custom_can_unfold_predicate_q().get().is_some() {
-                        return false;
-                    }
-                    if !core && transparency(m) == TransparencyMode::All {
-                        return false;
-                    }
-                    // `whnfImp`'s `reduceNat?` folds `Nat.succ a` of a numeral (`Nat.succ 0`,
-                    // `Nat.succ Nat.zero`) into a literal, a constructor head notwithstanding.
-                    if !core
-                        && decl_name == N_NAT_SUCC.get()
-                        && matches!(e.view(), ExprView::App { r#fn, .. } if std::ptr::eq(r#fn, f))
-                    {
-                        return false;
-                    }
-                    let matcher =
-                        || m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name).is_some());
-                    match head_const(m, decl_name) {
-                        // `reduceMatcher?` throws at a matcher without a value (spec 027 FR65).
-                        HeadConst::Other => !matcher(),
-                        // `whnf` (`!core`) on an application headed by a missing constant must
-                        // reach `MetaCtx::delta` so `getUnfoldableConst?` throws `Unknown constant`
-                        // when hidden by `is_exporting`.
-                        HeadConst::Missing if core => true,
-                        HeadConst::Defn if core => !matcher() && !is_aux_def(m, decl_name),
-                        _ => false,
-                    }
-                }
-                _ => false,
-            }
-        }
-        _ => false,
+/// Whether `whnfCore` (`core`) or `whnf` leaves `e` as it is for its head alone, whatever its arguments are; `e` is what
+/// the easy cases leave. Then the engine isn't asked, whose question starts with reading all of `e`: the evaluation of a
+/// node of a `LazyDiscrTree` (`exact?`) asks `whnfCore` of each argument of its entries, and nearly all are such terms.
+fn head_stays(m: &mut MetaM<'_>, e: &Expr, core: bool) -> MetaResult<bool> {
+    let head = e.get_app_fn();
+    let alone = head.ptr_eq(e);
+    let ExprView::Const { decl_name, .. } = head.view() else {
+        return Ok(!alone && stands_for_itself(m, head)?);
+    };
+    if core && alone {
+        return Ok(true);
     }
+    let kind = m.with_env_ref(|env| heads::kind_in_view(env, decl_name));
+    let matcher = || m.with_env_ref(|env| lean::get_matcher_info_q(env, decl_name).is_some());
+    let stays =
+        alone || heads::core_step(kind, matcher, || is_aux_def(m, decl_name)) == CoreStep::Stays;
+    if core || !stays {
+        return Ok(stays);
+    }
+    let how = Unfolding {
+        alone,
+        ignoring: false,
+        mode: m.transparency(),
+    };
+    // A definition is the engine's, which unfolds it or computes with it (`reduceNat?`). So is `Nat.succ`.
+    Ok(heads::delta_step(kind, how, || true) == DeltaStep::Stays
+        && kind != Some(ConstantKind::Defn)
+        && (alone || decl_name != N_NAT_SUCC.get()))
 }
 
-/// `whnfCore e` (Stage 5C): runs natively on `slean-meta-arena::Checker::whnf_core` behind the
-/// O(1) `whnf_easy_cases` + non-reducible head fast door; the superseded Obj `whnf_core_hard`
-/// engine is deleted (spec 006 FR11, spec 027 FR20).
+/// Whether an application of `head`, which is no constant, is nothing else: a variable without a value here, a
+/// metavariable without one and without a delayed assignment, a term that is no function.
+fn stands_for_itself(m: &mut MetaM<'_>, head: &Expr) -> MetaResult<bool> {
+    let mut kept = Kept::default();
+    let easy = form::easy_cases(&mut MetaObjects::new(&mut kept, m), Term(head))?;
+    if easy != Easy::Done(Term(head)) {
+        return Ok(false);
+    }
+    Ok(match head.view() {
+        ExprView::Lam { .. } => false,
+        ExprView::Mvar { mvar_id } => {
+            crate::meta::meta_basic::mctx_delayed_assignment(&m.mctx(), mvar_id).is_none()
+        }
+        _ => true,
+    })
+}
+
+/// `whnfCore e`: the easy cases, then the engine's, unless the head says that nothing happens ([`head_stays`]).
 pub fn whnf_core(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     whnf_easy_cases(m, e, &mut |m, e| {
         if is_tracing_enabled_for(m.inner(), C_WHNF.get()) {
             trace(m, C_WHNF.get(), |_| m!(e.clone()))?;
         }
-        if is_trivially_whnf_after_easy(m, &e, true) {
+        if head_stays(m, &e, true)? {
             return Ok(e);
         }
         crate::meta::arena::whnf_native(m, &e, true)
@@ -619,49 +417,35 @@ pub fn unfold_proj_inst_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr
     crate::meta::arena::unfold_proj_inst_native(m, e)
 }
 
-/// `unfoldDefinition? e ignoreTransparency`: `none` where Lean finds it from the head alone
-/// ([`head_stays_folded`]), else on the native engine (spec 027 FR42).
+/// `unfoldDefinition? e ignoreTransparency`, by the engine unless the head says that nothing unfolds
+/// ([`head_stays_folded`]).
 pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaResult<Option<Expr>> {
-    if !ignore && head_stays_folded(m, e) {
+    if head_stays_folded(m, e, ignore) {
         return Ok(None);
     }
     crate::meta::arena::unfold_definition_native(m, e, ignore)
 }
 
-/// Whether `unfoldDefinition? e` is `none` by its first cases (Lean/Meta/WHNF.lean:
-/// `matchConstAux`, `getConstInfoNoEx?`; Lean/Meta/GetUnfoldableConst.lean: `getUnfoldableConst?`):
-/// the head of `e` is no constant, a constant that is no definition, or a definition the
-/// transparency leaves folded. `DiscrTree.reduce` asks it of every node, and nearly every head is
-/// one of these. `false` where Lean does more than say `none`: an unknown constant (it throws), one
-/// whose body this module does not see (`recordUnfoldAxiom` counts it), a custom `canUnfold?`
-/// predicate (a Lean function), and an application of a definition at `instances` or `implicit`
-/// (`unfoldProjInstWhenInstances?` unfolds a class projection to its instance's field).
-fn head_stays_folded(m: &MetaM<'_>, e: &Expr) -> bool {
-    let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
+/// Whether `unfoldDefinition? e` is `none` for the head of `e` alone, and does nothing else. `DiscrTree.reduce` asks it of
+/// every node, and nearly every head is such a one.
+fn head_stays_folded(m: &MetaM<'_>, e: &Expr, ignoring: bool) -> bool {
+    let head = e.get_app_fn();
+    let ExprView::Const { decl_name, .. } = head.view() else {
         return true;
     };
-    if m.context().custom_can_unfold_predicate_q().get().is_some() {
-        return false;
-    }
-    match head_const(m, decl_name) {
-        HeadConst::Other | HeadConst::Rec | HeadConst::Quot => true,
-        HeadConst::Missing | HeadConst::Axiom => false,
-        HeadConst::Defn => {
-            let mode = transparency(m);
-            let tries_the_instance = matches!(e.view(), ExprView::App { .. })
-                && matches!(
-                    mode,
-                    TransparencyMode::Instances | TransparencyMode::Implicit
-                );
-            let at_matcher = m.config_ref().can_unfold_predicate_config();
-            !tries_the_instance
-                && !m.with_env_ref(|env| {
-                    crate::meta::get_unfoldable_const::can_unfold_name_env(
-                        env, mode, at_matcher, decl_name,
-                    )
-                })
-        }
-    }
+    let mode = m.transparency();
+    let how = Unfolding {
+        alone: head.ptr_eq(e),
+        ignoring,
+        mode,
+    };
+    // (A predicate of the caller's is Lean's code: the engine asks it.)
+    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
+    let at_matcher = m.config_ref().can_unfold_predicate_config();
+    m.with_env_ref(|env| {
+        let unfolds = || custom || can_unfold_name_env(env, mode, at_matcher, decl_name);
+        heads::delta_step(heads::kind_in_view(env, decl_name), how, unfolds) == DeltaStep::Stays
+    })
 }
 
 /// `unfoldDefinition e`.
@@ -765,7 +549,7 @@ pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
             }
             let run = |m: &mut MetaM<'_>| -> MetaResult<Expr> {
                 m.check_system("whnf")?;
-                let r = if is_trivially_whnf_after_easy(m, &e, false) {
+                let r = if head_stays(m, &e, false)? {
                     e.clone()
                 } else {
                     crate::meta::arena::whnf_native(m, &e, false)?

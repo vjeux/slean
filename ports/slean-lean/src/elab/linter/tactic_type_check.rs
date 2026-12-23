@@ -285,10 +285,9 @@ pub fn run(m: &mut CommandM<'_>, _cmd_stx: &Syntax) -> R<()> {
         .opts()
         .clone();
     // `linter.tacticCheckInstances.getM` (not `linter.all`: a debugging linter).
-    if !crate::elab::linter::init::get_bool(
+    if !crate::data::data::options::get(
         &opts,
-        &name(&["linter", "tacticCheckInstances"]),
-        false,
+        crate::lean_globals::lean::linter::tactic_type_check::LINTER_TACTIC_CHECK_INSTANCES.get(),
     ) {
         return Ok(());
     }

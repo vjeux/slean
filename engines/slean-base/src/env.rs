@@ -259,6 +259,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function slean-ir compiles, on one line: its final IR, the annotations its lowering follows and its callees' signatures, for the ownership checker (spec 048 FR1); then a line with what slean's own checker says of it (FR4).",
     ),
     e(
+        "code",
+        "Each function slean-ir makes code of, on one line: its name and a hash of the code as the code generator gets it, the addresses of this process numbered as they come (spec 046 FR8, for `cargo xtask lowering-diff`).",
+    ),
+    e(
         "ir-damage",
         "Each function of an executable that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4).",
     ),
@@ -337,10 +341,6 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "server-fast",
         "The language server's fast reports: each version's decision and why (spec 031 FR100).",
-    ),
-    e(
-        "simp-journal",
-        "A native `simp` run whose closures spawned a task before it declined: its rollback could not put back what the task may have written (spec 027 FR27).",
     ),
     e(
         "proof-cache",
@@ -559,7 +559,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "recheck",
-        "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81).",
+        "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81). So is each reduction and type that Meta's engine knows from an earlier question, when it is used (spec 027 FR43).",
     ),
     e(
         "unfold",
@@ -768,6 +768,13 @@ pub fn debug(flag: &str) -> bool {
         "SLEAN_DEBUG flag `{flag}` is not listed"
     );
     items(SLEAN_DEBUG).iter().any(|f| f == flag)
+}
+
+/// Whether what slean knows or answers a quicker way is found again, or looked at once more:
+/// `SLEAN_DEBUG=recheck` (spec 014 FR81, spec 027 FR43 and FR57).
+pub fn rechecking() -> bool {
+    static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
+    *ON.get_or_init(|| debug("recheck"))
 }
 
 #[cfg(test)]

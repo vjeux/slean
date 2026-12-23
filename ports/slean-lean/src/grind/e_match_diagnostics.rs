@@ -155,7 +155,7 @@ pub fn format_cost(cost: f64) -> String {
 }
 
 fn opt_nat(m: &mut MetaM<'_>, o: &lean_types::lean::data::options::Option<Nat>) -> Nat {
-    crate::core::rt::options::nat_of(m.inner().ctx().to_cold().options(), o)
+    crate::data::data::options::get(m.inner().ctx().to_cold().options(), o)
 }
 
 /// `addMessageContext msg` under `withLCtx' lctx`.

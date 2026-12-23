@@ -21,6 +21,7 @@ use crate::library::{Failed, ModuleAt, Steps, Version, closure_object, closure_o
 use crate::name::{IrPhases, Owner};
 use crate::types::{Arg, DeclInfo, Expr, FnBody, Instr, Signature, Terminal};
 use slean_base::name;
+use slean_pack::held::Held;
 
 /// The libraries' environment.
 pub(crate) struct Linked {
@@ -181,14 +182,16 @@ impl Linked {
     /// modules the library's import. Every import is one of them, or in the library.
     fn add_core(&mut self, dirs: &[PathBuf], dec: &mut Decoder) -> Result<(), String> {
         let prelude = Name::from(name!("Init.Prelude"));
-        let held = held_by_pack(dirs, &prelude, &mut |p| PackSrc::open(p).ok());
-        let whole = held.filter(|(src, ..)| src.module_count() > 1);
+        let whole = match find(dirs, &prelude)?.and_then(|place| place.data) {
+            Some(Found::Held(Held::Package(pack, _))) => Some(PackSrc::open(&pack)?),
+            _ => None,
+        };
         let mut seen: FxSet<Name> = self.places.keys().cloned().collect();
         for i in 0..self.own.len() {
             for (import, _) in self.files.mods[i].imports.clone() {
                 match &whole {
                     None => self.files.load_module(&import, dirs, &mut seen, dec)?,
-                    Some((src, ..)) => {
+                    Some(src) => {
                         if seen.insert(import.clone()) && src.module_row(&import).is_none() {
                             let m = &self.files.mods[i].name;
                             return Err(format!(
@@ -199,7 +202,7 @@ impl Linked {
                 }
             }
         }
-        if let Some((src, ..)) = whole {
+        if let Some(src) = whole {
             let rows = 0..src.module_count();
             self.core_attrs = rows.map(|_| OnceLock::new()).collect();
             self.files.mods.push(Module {
@@ -213,6 +216,7 @@ impl Linked {
                 inits: Vec::new(),
                 decls: Vec::new(),
                 attrs: OnceLock::new(),
+                named_as_closed_terms: OnceLock::new(),
             });
         }
         Ok(())
@@ -293,7 +297,8 @@ impl Linked {
         let mut names: Vec<(usize, FxMap<String, Name>)> = Vec::new();
         for file in &files {
             for c in crate::jit::shim::undefined_symbols(file)? {
-                if !c.starts_with("lp_") && !exports.contains(c.as_str()) {
+                if !c.starts_with(slean_base::symbol::OF_A_PACKAGE) && !exports.contains(c.as_str())
+                {
                     continue;
                 }
                 // (most often one of them has it, and it is that one's)
@@ -841,6 +846,15 @@ impl Linked {
         Some(Arc::new(code))
     }
 
+    /// Whether stock Lean links the C function that `d` names: of a function of Lean's library, and of a package's
+    /// extern that slean runs without the package's C.
+    fn links(&self, d: &Decl) -> bool {
+        match d.name().owner() {
+            None => self.find_core(d.name()).is_some(),
+            Some(_) => crate::c_types::links(d),
+        }
+    }
+
     /// The declaration `f`, which is at `p` in module `m`, without its body.
     fn signature_at(&self, m: usize, p: At, f: &Name) -> Result<DeclSig, String> {
         let mut decoder = self.decoders[m].lock().unwrap();
@@ -869,18 +883,7 @@ impl Linked {
             let d = env.decl(&name, true);
             crate::code::compile_body(&d.ok_or("no such function")?, Scope::Library)
         };
-        Code::lazy(
-            signature.name,
-            &signature.params,
-            &signature.ty,
-            signature.sorry_dep,
-            false,
-            signature.body_is_unreachable,
-            0,
-            Scope::Library,
-            Box::new(body),
-        )
-        .map(Some)
+        Code::lazy(signature, 0, Scope::Library, Box::new(body)).map(Some)
     }
 
     /// What the initializers of module `i` do, by its files alone ([`init_order::listed`]): that of its
@@ -901,7 +904,7 @@ impl Linked {
             let decls = sorted_decls(m.decl_names(&mut Decoder::new())?);
             let body = |d: &Name| JitEnv::body(self, d);
             let is_constant = |d: &&Name| {
-                !crate::jit::aot::is_closed_term(d)
+                !m.is_closed_term(d)
                     && !inits.iter().any(|init| init.0 == **d)
                     && (body(&self.owned(i, d))).is_some_and(
                         |d| matches!(&*d, Decl::Fdecl { params, .. } if params.is_empty()),
@@ -973,7 +976,7 @@ impl Linked {
     pub fn c_names(&self, i: usize) -> Result<FxMap<String, Name>, String> {
         let m = &self.files.mods[i];
         let exports = &self.own_attrs(i)?.exports;
-        let prefix = package_symbol_prefix(m.package.as_deref());
+        let prefix = slean_base::symbol::package_prefix(m.package.as_deref());
         let in_c = |d: &Name| {
             let exported = exports.get(d).cloned();
             exported.unwrap_or_else(|| d.mangle(&prefix))
@@ -1015,7 +1018,7 @@ impl Env for Linked {
         &self,
         f: &Name,
         _: Option<crate::code::World>,
-        _: crate::interp::Kind,
+        _: crate::native::Kind,
     ) -> Option<Option<abi::Object>> {
         f.owner()?;
         let clear = |i: &usize| matches!(self.declares_two(*i, &f.plain()), Ok(None));
@@ -1028,10 +1031,15 @@ impl Env for Linked {
     fn symbol_stem(&self, f: &Name) -> String {
         match (f.owner(), self.shared_of(f)) {
             (None, _) => f.mangle("l_"),
-            (_, None) => format!("{}.{}", f.mangle("lp_"), intern(f)),
+            (_, None) => format!(
+                "{}.{}",
+                f.mangle(slean_base::symbol::OF_A_PACKAGE),
+                intern(f)
+            ),
             (_, Some(i)) => {
                 let package = self.files.mods[i].package.as_deref();
-                f.plain().mangle(&package_symbol_prefix(package))
+                f.plain()
+                    .mangle(&slean_base::symbol::package_prefix(package))
             }
         }
     }
@@ -1081,7 +1089,7 @@ impl Env for Linked {
     fn stock_links(&self, f: &Name) -> bool {
         match f.owner() {
             None => self.find_core(f).is_some(),
-            Some(_) => JitEnv::signature(self, f).is_some_and(|d| crate::c_types::links(&d)),
+            Some(_) => JitEnv::signature(self, f).is_some_and(|d| d.c_function().is_some()),
         }
     }
 
@@ -1184,7 +1192,7 @@ impl JitEnv for Linked {
             let (m, p) = self.find(f)?;
             let d = self.signature_at(m, p, f);
             let d = d.unwrap_or_else(|e| crate::interp::throw(e));
-            Some(Signature::new(Arc::new(match d.is_extern {
+            let d = match d.is_extern {
                 true => self.decl(f, false)?,
                 false => Decl::Fdecl {
                     name: d.name,
@@ -1196,7 +1204,8 @@ impl JitEnv for Linked {
                     },
                     info: DeclInfo::default(),
                 },
-            })))
+            };
+            Some(Signature::new(Arc::new(d), |d| self.links(d)))
         };
         let signature = read();
         let mut known = self.signatures.write().unwrap();

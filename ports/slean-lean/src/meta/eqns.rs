@@ -575,10 +575,9 @@ pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> 
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi as _};
     use lean_types::lean::data::options::OptionApi as _;
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    let inst = crate::lean_globals::lean::data::kv_map::INST_VALUE_BOOL.get();
     let mut non_defaults = Vec::new();
     for o in eqn_affecting_options().iter() {
-        let v = crate::data::data::options::option_get(inst.clone(), &opts, o).get();
+        let v = crate::data::data::options::get(&opts, o);
         if v != o.def_value().get() {
             non_defaults.push(lean_types::Prod::new(
                 o.name().clone(),

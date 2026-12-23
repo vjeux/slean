@@ -11,12 +11,12 @@ use lean_types::monad::TermM;
 
 /// `backward.do.legacy.get (← getOptions)`.
 fn legacy(m: &TermM<'_>) -> bool {
-    let (name, default) = crate::core::rt::imports::bool_option(
-        crate::lean_globals::lean::elab::r#do::switch::LEGACY.get(),
-    );
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     let opts = m.inner().inner().ctx().to_cold().options();
-    crate::core::rt::options::get_bool(opts, &name, default)
+    crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::elab::r#do::switch::LEGACY.get(),
+    )
 }
 
 /// `elabDo`: the `do` term elaborator.

@@ -3,7 +3,6 @@
 
 use super::*;
 use crate::core::rt::message::indent_d;
-use crate::core::rt::options::get_bool;
 use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
 use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
 use lean_types::lean::exception::{Exception, ExceptionView};
@@ -130,10 +129,10 @@ pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 }
 
 fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    let (oname, odefault) = crate::core::rt::imports::bool_option(
+    if !crate::data::data::options::get(
+        m.options(),
         crate::lean_globals::lean::meta::constructions::ctor_idx::GEN_CTOR_IDX.get(),
-    );
-    if !get_bool(m.options(), &oname, odefault) {
+    ) {
         return Ok(());
     }
     let decl_name = ctor_idx_name(ind_name);

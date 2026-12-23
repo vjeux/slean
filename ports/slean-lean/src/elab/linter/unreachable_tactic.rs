@@ -124,11 +124,7 @@ pub fn run(m: &mut CommandM<'_>, inst: &Obj, stx: &Syntax) -> Result<(), Excepti
     use slean_rt::containers::phash_map::PersistentHashMapExt;
     let lo = get_linter_options(m)?;
     let enabled = m.with_state(|st| st.info_state().enabled());
-    if !(crate::elab::linter::init::get_linter_value(
-        &name(&["linter", "extra", "unreachableTactic"]),
-        false,
-        &lo,
-    ) && enabled)
+    if !(crate::elab::linter::init::get_linter_value(crate::lean_globals::lean::linter::extra::unreachable_tactic::LINTER_EXTRA_UNREACHABLE_TACTIC.get(), &lo) && enabled)
     {
         return Ok(());
     }

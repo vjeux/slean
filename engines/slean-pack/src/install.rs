@@ -39,6 +39,9 @@ pub enum Error {
     Compact(PathBuf, compact::Error),
     /// It's no pack, or not one that this slean reads.
     Pack(PathBuf, raw::Error),
+    /// spec 017 FR79: what an install brings, in a directory that isn't a package's: whose modules it stands for there,
+    /// nobody can say.
+    Place(PathBuf),
 }
 
 impl Error {
@@ -46,7 +49,14 @@ impl Error {
     pub fn of_pack(&self) -> Option<&raw::Error> {
         match self {
             Error::Pack(_, e) | Error::Compact(_, compact::Error::Pack(e)) => Some(e),
-            Error::Io(..) | Error::Compact(..) => None,
+            Error::Io(..) | Error::Compact(..) | Error::Place(_) => None,
+        }
+    }
+
+    /// The file that can't be read.
+    pub fn path(&self) -> &Path {
+        match self {
+            Error::Io(p, _) | Error::Compact(p, _) | Error::Pack(p, _) | Error::Place(p) => p,
         }
     }
 
@@ -56,14 +66,16 @@ impl Error {
             Error::Io(_, e) => e,
             Error::Compact(_, e) => e,
             Error::Pack(_, e) => e,
+            Error::Place(_) => {
+                &"it holds the modules of packages, and this is no package's directory (`<package>/.lake/build/lib/lean`)"
+            }
         }
     }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (Error::Io(p, _) | Error::Compact(p, _) | Error::Pack(p, _)) = self;
-        write!(f, "{}: {}", p.display(), self.what())
+        write!(f, "{}: {}", self.path().display(), self.what())
     }
 }
 
@@ -264,7 +276,7 @@ fn find(path: &Path, homes: Homes<'_>) -> Result<Result<Raw, (Opened, Claims)>, 
 }
 
 /// The raw copies that this process knows to be right, each by its version, and what they were unpacked from.
-fn found() -> std::sync::MutexGuard<'static, Vec<(Version, Source)>> {
+fn found() -> slean_base::sync::MutexGuard<'static, Vec<(Version, Source)>> {
     static FOUND: slean_base::sync::Mutex<Vec<(Version, Source)>> =
         slean_base::sync::Mutex::new(Vec::new());
     FOUND.lock().unwrap_or_else(|e| e.into_inner())

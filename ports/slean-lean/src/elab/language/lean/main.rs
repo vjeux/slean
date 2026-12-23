@@ -497,14 +497,6 @@ pub(crate) fn parse(
     )
 }
 
-/// `opt.get opts` for a `Bool` option.
-fn bool_option(
-    opts: &Options,
-    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
-) -> bool {
-    crate::data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
-}
-
 /// `IO.FS.withIsolatedStreams x isolateStderr` at `BaseIO`: `x` with stdin an empty buffer and
 /// stdout (and stderr, when isolated) a buffer, whose contents are returned with `x`'s result.
 fn with_isolated_streams<R>(isolate_stderr: bool, x: impl FnOnce() -> R) -> (LString, R) {
@@ -596,7 +588,7 @@ fn do_elab(
         .with_messages(crate::lean_globals::lean::message::EMPTY.get().clone())
         .with_trace_state(empty_traces())
         .with_snapshot_tasks(LArray::new());
-    let snap_q = if bool_option(
+    let snap_q = if crate::data::data::options::get(
         scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     ) || crate::reuse::batch::minimal_snapshots()
@@ -620,7 +612,7 @@ fn do_elab(
         LOption::some(cancel_tk),
         false,
     );
-    let isolate_stderr = bool_option(
+    let isolate_stderr = crate::data::data::options::get(
         scope.opts(),
         crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get(),
     );
@@ -1088,7 +1080,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
     // definitely resolved in `doElab` task
     let to = Reports::new();
     let scope = scope_head(&a.cmd_state);
-    let cmdline_snapshots = bool_option(
+    let cmdline_snapshots = crate::data::data::options::get(
         scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     ) || crate::reuse::batch::minimal_snapshots();
@@ -1228,7 +1220,7 @@ fn elab_and_report(
         ctx,
     );
     let mut reported_cmd_state = cmd_state.clone();
-    let cmdline = (bool_option(
+    let cmdline = (crate::data::data::options::get(
         scope.opts(),
         crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get(),
     ) || crate::reuse::batch::minimal_snapshots())

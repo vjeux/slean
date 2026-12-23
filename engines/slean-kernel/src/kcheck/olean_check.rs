@@ -14,6 +14,7 @@ use crate::Failure;
 use slean_olean::closure::ClosureModule;
 use slean_olean::closure::{mod_name, open_closure};
 use slean_olean::decls::{ClosureInfos, OrderedDecls, closure_infos_lazy, order_decls};
+use slean_pack::held::{Now, module_on};
 use slean_term::Terms;
 use slean_term::decl::ExportDecl;
 use std::path::PathBuf;
@@ -247,7 +248,7 @@ pub fn main(args: &[String]) -> i32 {
             return usage("--roots and at least one search directory, or --pack, are required");
         }
         closure = std::sync::Arc::new(
-            match open_closure(&slean_olean::closure::SearchPath::new(dirs), &roots) {
+            match open_closure(&|m| module_on(&Now, &dirs, m).ok()??.files(), &roots) {
                 Ok(c) => c,
                 Err(e) => {
                     println!("rejected: {e}");

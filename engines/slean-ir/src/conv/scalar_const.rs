@@ -13,8 +13,12 @@ use std::sync::Arc;
 const MAX_SMALL_INT: u64 = i32::MAX as u64;
 
 /// `d` with its reads of scalar constants ([`scalar_of`]) replaced by their literals, if it reads
-/// one; constants are read with `decl`.
-pub fn fold(d: &Decl, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Option<Decl> {
+/// one; constants are read with `decl`, and what they call is what `called` says.
+pub fn fold(
+    d: &Decl,
+    decl: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    called: &dyn Fn(&Name) -> Option<Signature>,
+) -> Option<Decl> {
     let Decl::Fdecl {
         name,
         params,
@@ -26,7 +30,8 @@ pub fn fold(d: &Decl, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Option<Decl>
         return None;
     };
     let mut changed = false;
-    let body = fold_body(body, decl, &mut changed);
+    let scalar = |c: &Name| scalar_of(&*decl(c)?, called);
+    let body = fold_body(body, &scalar, &mut changed);
     changed.then(|| Decl::Fdecl {
         name: name.clone(),
         params: params.clone(),
@@ -36,7 +41,7 @@ pub fn fold(d: &Decl, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Option<Decl>
     })
 }
 
-fn fold_body(b: &FnBody, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>, changed: &mut bool) -> FnBody {
+fn fold_body(b: &FnBody, scalar: &dyn Fn(&Name) -> Option<u64>, changed: &mut bool) -> FnBody {
     let instrs = b
         .instrs
         .iter()
@@ -44,7 +49,7 @@ fn fold_body(b: &FnBody, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>, changed: &mu
             Instr::Vdecl(x, t, Expr::Fap(k, args))
                 if args.is_empty()
                     && !t.is_scalar()
-                    && let Some(n) = decl(k).and_then(|k| scalar_of(&k, decl)) =>
+                    && let Some(n) = scalar(k) =>
             {
                 *changed = true;
                 Instr::Vdecl(
@@ -53,7 +58,7 @@ fn fold_body(b: &FnBody, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>, changed: &mu
                     Expr::Lit(LitVal::Num(Nat::Small(n)), LitObj(0)),
                 )
             }
-            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(*j, ps.clone(), fold_body(jb, decl, changed)),
+            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(*j, ps.clone(), fold_body(jb, scalar, changed)),
             other => other.clone(),
         })
         .collect();
@@ -65,8 +70,8 @@ fn fold_body(b: &FnBody, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>, changed: &mu
             alts: alts
                 .iter()
                 .map(|a| match a {
-                    Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), fold_body(ab, decl, changed)),
-                    Alt::Default(ab) => Alt::Default(fold_body(ab, decl, changed)),
+                    Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), fold_body(ab, scalar, changed)),
+                    Alt::Default(ab) => Alt::Default(fold_body(ab, scalar, changed)),
                 })
                 .collect(),
         },
@@ -78,7 +83,7 @@ fn fold_body(b: &FnBody, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>, changed: &mu
 /// The value of constant `d` when it is a small scalar built from literals: its body binds only
 /// small `Nat` literals and `Int.ofNat` of them (up to `INT_MAX`), counts them, and returns one of
 /// them, boxed; the literal `n` whose box it is.
-fn scalar_of(d: &Decl, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Option<u64> {
+fn scalar_of(d: &Decl, called: &dyn Fn(&Name) -> Option<Signature>) -> Option<u64> {
     let Decl::Fdecl {
         params, ty, body, ..
     } = d
@@ -101,7 +106,7 @@ fn scalar_of(d: &Decl, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Option<u64>
                 if let [Arg::Var(y)] = args.as_slice()
                     && let Some(n) = val(&vals, y)
                     && n <= MAX_SMALL_INT
-                    && decl(f).is_some_and(|f| f.c_symbol() == Some("lean_nat_to_int")) =>
+                    && called(f).is_some_and(|f| f.c_function() == Some("lean_nat_to_int")) =>
             {
                 vals.push((*x, n));
             }

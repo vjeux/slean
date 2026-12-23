@@ -86,19 +86,13 @@ impl PackSrc {
     }
 
     /// The row of module `m` in this pack: a module pack's one module, or a package pack's
-    /// module of that name (found through its INDEX by its name's hash).
+    /// module of that name.
     pub fn module_row(&self, m: &Name) -> Option<u32> {
         let modules = self.pack.modules().ok()?;
         if self.pack.profile == slean_pack::format::Profile::Module as u8 {
             return (modules.len() == 1).then_some(0);
         }
-        let (tt, _) = self.views().ok()?;
-        let index = slean_pack::index::Index::of(&self.pack).ok()?;
-        index.modules(m.lean_hash()).find(|&row| {
-            modules
-                .get(row)
-                .is_ok_and(|r| name_is(tt, r.name, m).unwrap_or(false))
-        })
+        slean_pack::held::row_of(&self.pack, &crate::fileenv::parts_of(m))
     }
 
     /// The name of its module `row`.
@@ -178,6 +172,15 @@ impl PackSrc {
             .iter()
             .filter(|p| p.module == row && p.level < 3)
             .max_by_key(|p| p.level)
+    }
+
+    /// The names of the constants of the data part `part`.
+    pub fn constants(&self, part: &PartInfo) -> std::result::Result<Vec<Name>, String> {
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let (tt, _) = self.views()?;
+        let name = |i| name_at(tt, consts.get(i).map_err(|x| e(&x))?.name).map_err(|x| e(&x));
+        (part.consts.0..part.consts.1).map(name).collect()
     }
 
     /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as
@@ -322,18 +325,7 @@ pub fn pack_decl_code(
             .map_err(|e| e.to_string())?;
         crate::code::compile_body(&decl, scope)
     });
-    crate::code::Code::lazy(
-        sig.name,
-        &sig.params,
-        &sig.ty,
-        sig.sorry_dep,
-        sig.is_extern,
-        sig.body_is_unreachable,
-        crate::code::PACK_ORIGIN,
-        scope,
-        source,
-    )
-    .map(Some)
+    crate::code::Code::lazy(sig, crate::code::PACK_ORIGIN, scope, source).map(Some)
 }
 
 /// An object of a pack: a reference read from its rows ([`Ref`]), viewed as the Lean object it

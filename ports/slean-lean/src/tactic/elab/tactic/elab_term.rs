@@ -42,7 +42,6 @@ static NAME_EXACT: LeanStatic<Name> = LeanStatic::new();
 static NAME_REFINE: LeanStatic<Name> = LeanStatic::new();
 static NAME_REFINE_PRIME: LeanStatic<Name> = LeanStatic::new();
 static NAME_SPECIALIZE: LeanStatic<Name> = LeanStatic::new();
-static OPT_TRACE_ELAB_REUSE: LeanStatic<Name> = LeanStatic::new();
 static MSG_SPECIALIZE: LeanStatic<MessageData> = LeanStatic::new();
 static NAME_H: LeanStatic<Name> = LeanStatic::new();
 
@@ -65,7 +64,6 @@ pub fn init() {
     NAME_REFINE_PRIME.set(names::simple("refine'"));
     NAME_SPECIALIZE.set(names::simple("specialize"));
     NAME_H.set(names::simple("h"));
-    OPT_TRACE_ELAB_REUSE.set(dotted(&["trace", "Elab", "reuse"]));
     MSG_SPECIALIZE.set(calls::string_to_message_data(
         // v4.33-v4.35's wording (spec 036).
 
@@ -106,7 +104,10 @@ pub fn without_tactic_incrementality<R>(
         if let Some(old) = s.old_q().get() {
             use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
             let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
-            if calls::options_get_bool(&opts, OPT_TRACE_ELAB_REUSE.get(), false) {
+            if crate::data::data::options::is_on(
+                &opts,
+                &crate::data::data::options::marks::TRACE_ELAB_REUSE,
+            ) {
                 let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                     old.stx().clone(),
                     lean_types::Option::none(),

@@ -15,9 +15,7 @@ use crate::code::FxMap;
 use std::sync::Arc;
 
 use crate::name::Name;
-use crate::types::{
-    Arg, Callable, Decl, Expr, ExternEntry, FnBody, Instr, Signature, Terminal, VarId,
-};
+use crate::types::{Arg, Callable, Decl, Expr, FnBody, Instr, Signature, Terminal, VarId};
 
 /// Runtime primitives (C names) whose borrowed object arguments never escape: they read them and
 /// build any result anew (spec 015 FR24's audit: each is a `b_lean_obj_arg` in `lean.h` or
@@ -118,17 +116,10 @@ pub(crate) fn arg_escapes(
     let Some(d) = callee(f) else {
         return true;
     };
-    let Some(ext) = d.ext() else {
-        return true;
-    };
     if !d.params().get(j).is_some_and(|p| p.borrow) {
         return true;
     }
-    let c = ext.iter().find_map(|e| match e {
-        ExternEntry::Standard(_, c) | ExternEntry::Inline(_, c) => Some(c.as_str()),
-        _ => None,
-    });
-    !c.is_some_and(|c| PRIMITIVES.contains(&c))
+    !d.c_function().is_some_and(|c| PRIMITIVES.contains(&c))
 }
 
 /// Whether `b` lets the variable `x` escape.
@@ -177,7 +168,7 @@ fn escapes(b: &FnBody, x: VarId, s: &Summary, callee: &dyn Fn(&Name) -> Option<S
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{CtorInfo, DeclInfo, IrType, Param};
+    use crate::types::{CtorInfo, DeclInfo, ExternEntry, IrType, Param};
 
     fn f(name: &str, borrow: bool, instrs: Vec<Instr>, term: Terminal) -> Arc<Decl> {
         Arc::new(Decl::Fdecl {
@@ -324,7 +315,7 @@ mod tests {
     #[test]
     fn array_get_defaults_and_is_shared_reads_escape() {
         let ext = |name: &str, c: &str| {
-            Signature::new(Arc::new(Decl::Extern {
+            Signature::of_c(Decl::Extern {
                 name: Name::from_dotted(name),
                 params: (0..3)
                     .map(|i| Param {
@@ -335,7 +326,7 @@ mod tests {
                     .collect(),
                 ty: IrType::Object,
                 ext: vec![ExternEntry::Standard(Name::from_dotted("all"), c.into())],
-            }))
+            })
         };
         let callee = move |n: &Name| match n.to_string().as_str() {
             "Array.get!Internal" => Some(ext("Array.get!Internal", "lean_array_get")),

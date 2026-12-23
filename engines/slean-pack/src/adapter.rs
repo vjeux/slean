@@ -15,6 +15,7 @@
 //! compacted as Lean's `saveModuleDataParts` does.
 
 use crate::format::*;
+use crate::held::Held;
 use crate::raw::{Error as PackError, Pack};
 use crate::tables::{DeclTables, ListTable, Most, ValueTable};
 use crate::terms::TermTables;
@@ -1300,31 +1301,9 @@ pub fn holds_code(path: &std::path::Path) -> bool {
         .is_ok_and(|()| crate::raw::is_code(&head))
 }
 
-/// Whether module row `row` of `pack` is the module with key `dotted`
-/// ([`slean_base::modname::split`]'s components).
-fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> bool {
-    let Ok(r) = pack.modules().and_then(|m| m.get(row)) else {
-        return false;
-    };
-    let mut id = r.name;
-    for comp in slean_base::modname::split(dotted).iter().rev() {
-        let Ok(n) = tt.name(id) else {
-            return false;
-        };
-        match n.view() {
-            slean_term::NameView::Str(p, s) if tt.str(s.0).is_ok_and(|s| s == comp) => id = p.0,
-            _ => return false,
-        }
-    }
-    tt.name(id)
-        .is_ok_and(|n| matches!(n.view(), slean_term::NameView::Anonymous))
-}
-
 /// spec 017 FR57: the bytes of the module part file at `path` (`X.olean`, `.olean.server`,
 /// `.olean.private`, `.ir.sig` or `.ir`; `X.slean` names its pack's `.olean`) as Lean writes them,
-/// when a pack holds it and the file system does not: the module's own module pack `X.slean`, else
-/// a package pack (a top-level `*.slean` whose header says so) of a directory above it holding the
-/// module by its name there, through the pack's INDEX. Or the file at `path` is a pack itself, of a
+/// when a pack holds it and the file system does not ([`part_at`]). Or the file at `path` is a pack itself, of a
 /// module's code ([`code_pack`]). What a program compiled against slean's
 /// runtime reads with `readModuleDataParts` from a pack-only build (slean's own processes build a
 /// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
@@ -1333,10 +1312,11 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
         let code = crate::install::open(path).ok()?;
         return Some(module_files_of(&code, 0).ok()?.pop()?.1);
     }
-    let Some((pack, row, level)) = part_holder(path) else {
+    let Some((held, pack, level)) = part_at(path) else {
         slean_base::logln!("held-parts", "{}: no pack holds it", path.display());
         return None;
     };
+    let row = held.row();
     let files = match module_files_of(&pack, row) {
         Ok(f) => f,
         Err(e) => {
@@ -1365,29 +1345,6 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
     found.map(|(_, bytes)| bytes)
 }
 
-/// spec 017 FR54: what identifies the module part file at `path` when a pack holds
-/// it and the file system does not (found as [`held_part_file`] finds it, nothing decoded): the
-/// holding pack's content id (its first 16 bytes, in hex), and in a package pack the module's row
-/// after a colon. A pack's modules change only with its content id (the Lean core's `core.slean` has
-/// no Lake `.hash` file beside it).
-pub fn held_part_identity(path: &std::path::Path) -> Option<String> {
-    let (pack, row, _) = part_holder(path)?;
-    Some(identity(&pack, row))
-}
-
-/// [`held_part_identity`] of module row `row` of `pack`.
-fn identity(pack: &Pack, row: u32) -> String {
-    let id: String = pack.content_id[..16]
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    if pack.profile == Profile::Module as u8 {
-        id
-    } else {
-        format!("{id}:{row}")
-    }
-}
-
 /// The path of a module without an ending, and the level in a pack of the part file that `s` names (a module pack
 /// `X.slean` stands for level 0).
 fn part_stem(s: &str) -> Option<(&str, u8)> {
@@ -1404,13 +1361,12 @@ fn part_stem(s: &str) -> Option<(&str, u8)> {
 /// packs are now, found as [`held_part_file`] finds them: a program that builds a package and looks
 /// again sees the build, whatever its own import saw.
 pub fn held_part_pack(path: &std::path::Path) -> Option<std::path::PathBuf> {
-    let (file, pack, row, level) = part_file_held_at(path)?;
-    let has = if pack.profile == Profile::Module as u8 {
-        part_infos(&pack).ok()?.iter().any(|p| p.level == level)
-    } else {
-        package_parts(&pack)?.contains(&(row, level))
+    let (held, pack, level) = part_file_at(path)?;
+    let has = match &held {
+        Held::Own(_) => part_infos(&pack).ok()?.iter().any(|p| p.level == level),
+        Held::Package(_, row) => package_parts(&pack)?.contains(&(*row, level)),
     };
-    has.then_some(file)
+    has.then(|| held.path().to_path_buf())
 }
 
 /// The parts the modules of the package pack `pack` have, each its module's row and its level, by
@@ -1438,110 +1394,30 @@ type PackageParts = slean_base::hash::table::FxHashSet<(u32, u8)>;
 /// has its trace. None for a module `lean -o M.slean` wrote by itself and for Lean's own library:
 /// stock Lean writes no `.hash`, nor does its release have one.
 pub fn held_hash_file(path: &std::path::Path) -> Option<(std::path::PathBuf, u64)> {
-    let (file, pack, _, level) = part_file_held_at(path)?;
+    let (held, pack, level) = part_file_at(path)?;
+    let file = held.path();
     let mut hashes = part_hashes(&pack)?.into_iter();
-    let lakes = crate::lake_traces::read_pack(&file)
+    let lakes = crate::lake_traces::read_pack(file)
         .is_some_and(|records| records.keys().any(|k| k.ends_with(".trace")))
-        || Part::Trace.beside(&file).exists();
+        || Part::Trace.beside(file).exists();
     if !lakes {
         return None;
     }
-    hashes.find_map(|(p, h)| (p.level() == Some(level)).then_some((file.clone(), h)))
+    hashes.find_map(|(p, h)| (p.level() == Some(level)).then(|| (file.to_path_buf(), h)))
 }
 
-/// The pack holding the module part file at `path`, the module's row there and the part's level
-/// ([`held_part_file`]'s lookup, nothing decoded): the module's own module pack `X.slean`, else a
-/// package pack of a directory above it holding the module by its name there.
-fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)> {
-    part_held_at(path).map(|(_, pack, row, level)| (pack, row, level))
-}
-
-/// [`part_held_at`] of a file a build under `SLEAN_PACK=0` has: a module's `.slean` is none.
-fn part_file_held_at(
-    path: &std::path::Path,
-) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
-    (!Part::Slean.is(path)).then(|| part_held_at(path))?
-}
-
-/// [`part_holder`], the pack's file first.
-fn part_held_at(
-    path: &std::path::Path,
-) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
+/// The pack that the module is in whose part file `path` would be, and the part's level ([`crate::held`], nothing
+/// decoded).
+fn part_at(path: &std::path::Path) -> Option<(Held, std::sync::Arc<Pack>, u8)> {
     let (stem, level) = part_stem(path.to_str()?)?;
-    match crate::held::own_of(&Part::Olean.at(stem)) {
-        crate::held::Own::Pack(own) => {
-            let pack = crate::install::open(&own).ok();
-            let pack = pack.filter(|p| p.profile == Profile::Module as u8)?;
-            return Some((own, pack, 0, level));
-        }
-        crate::held::Own::Apart | crate::held::Own::Other(_) => return None,
-        crate::held::Own::Unsaid => {}
-    }
-    let stem = std::path::Path::new(stem);
-    for dir in stem.ancestors().skip(1) {
-        let Ok(rel) = stem.strip_prefix(dir) else {
-            continue;
-        };
-        let Some(dotted) = slean_base::modname::of_path(rel) else {
-            continue;
-        };
-        for (file, pack) in dir_packs(dir) {
-            if let Some(row) = row_there(&file, &pack, &dotted) {
-                return Some((file, pack, row, level));
-            }
-        }
-    }
-    None
+    let held = crate::held::module_at(stem.as_ref())?;
+    let pack = crate::install::open(held.path()).ok()?;
+    Some((held, pack, level))
 }
 
-/// [`module_row_in`] the package pack `pack`, if the module is one of the directory's that `file`, the pack's, lies in.
-fn row_there(file: &std::path::Path, pack: &Pack, dotted: &str) -> Option<u32> {
-    let whose = crate::held::Whose::of(file);
-    module_row_in(pack, dotted).filter(|&row| whose.has(pack, row))
-}
-
-/// The row of the module with key `dotted` in the package pack `pack`, through its INDEX.
-pub fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
-    let hash = slean_base::modname::split(dotted)
-        .iter()
-        .fold(1723u64, |h, c| {
-            slean_base::hash::mix_hash(h, slean_base::hash::string_hash(c.as_bytes()))
-        });
-    let tt = TermTables::of(pack).ok()?;
-    let index = crate::index::Index::of(pack).ok()?;
-    index
-        .modules(hash)
-        .find(|&row| module_named(pack, &tt, row, dotted))
-}
-
-/// The package packs of the directory `dir`, among its top-level `*.slean` files, by path order. The directory is
-/// listed every time: a listing kept for some seconds, as it was, or for as long as the
-/// directory's time says nothing changed, answers for a build or an install made since.
-fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<Pack>)> {
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut files: Vec<std::path::PathBuf> = rd
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| Part::Slean.is(p))
-        .collect();
-    files.sort();
-    let package = |p: std::path::PathBuf| {
-        let pack = crate::install::open(&p).ok()?;
-        (pack.profile == Profile::Package as u8).then_some((p, pack))
-    };
-    files.into_iter().filter_map(package).collect()
-}
-
-/// spec 035 FR22: the package pack of the directory `dir` (a top-level `*.slean` whose header says
-/// package pack) that holds the module named `dotted`, if one does and it's one of the directory's
-/// ([`crate::held::Whose`]): where a CDN install put the modules of a package that Lake then finds built.
-pub fn package_pack_holding(dir: &std::path::Path, dotted: &str) -> Option<std::path::PathBuf> {
-    dir_packs(dir)
-        .into_iter()
-        .find(|(file, pack)| row_there(file, pack, dotted).is_some())
-        .map(|(p, _)| p)
+/// [`part_at`] of a file a build under `SLEAN_PACK=0` has: a module's `.slean` is none.
+fn part_file_at(path: &std::path::Path) -> Option<(Held, std::sync::Arc<Pack>, u8)> {
+    (!Part::Slean.is(path)).then(|| part_at(path))?
 }
 
 #[cfg(test)]

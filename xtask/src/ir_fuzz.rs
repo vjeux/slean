@@ -1986,8 +1986,59 @@ fn gen_arities_case(rng: &mut Random, idx: usize) -> String {
     )
 }
 
+/// Family 22: a function whose last instruction applies a closure it was given, of 2 to 8 parameters and holding from
+/// one to all but one of them: to what it lacks, to less, which gives another closure, and to one more, which goes to
+/// the function that the code gives. The closure ends with the call, or is used again after it.
+fn gen_last_applications_case(rng: &mut Random, idx: usize) -> String {
+    let mut src = format!("{KNOWN_SOURCE}@[noinline] def hold {{α : Type _}} (h : α) : α := h\n");
+    let mut main = String::new();
+    for f in 0..2 {
+        let n = 2 + rng.below(7);
+        let ps = Parameters::new(rng, n - 1);
+        let g = *rng.pick(&KNOWN);
+        src.push_str(&ps.function(&format!("f{f}")));
+        let names: Vec<String> = (0..n - 1).map(|i| format!("x{i}")).collect();
+        let binders: Vec<String> = (ps.kinds.iter().zip(&names))
+            .map(|(k, x)| format!("({x} : {})", k.0))
+            .collect();
+        src.push_str(&format!(
+            "@[noinline] def to{f} (g : G) {} : Nat → String :=\n  let s := f{f} g {}\n  hold fun y => s ++ toString y\n",
+            binders.join(" "),
+            names.join(" ")
+        ));
+        main.push_str(&format!(
+            "    let all := f{f} {g} {}\n    IO.println s!\"last_{idx} of {n}, {{k}}: {{all}}\"\n",
+            ps.args.join(" ")
+        ));
+        for given in 0..n - 1 {
+            let (first, later) = (ps.args[..given].join(" "), ps.args[given..].join(" "));
+            let less = ps.args[given..n - 2].join(" ");
+            let last = ps.rest(n - 2);
+            src.push_str(&format!(
+                "@[noinline] def last{f}_{given} (h : {0}) (k : Nat) : String := h {later}\n\
+                 @[noinline] def less{f}_{given} (h : {0}) (k : Nat) : {last} := h {less}\n\
+                 @[noinline] def more{f}_{given} (h : {1}Nat → String) (k : Nat) : String := h {later} k\n",
+                ps.rest(given),
+                ps.rest(given).trim_end_matches("String"),
+            ));
+            main.push_str(&format!(
+                "    let h := hold (f{f} {g} {first})\n    \
+                 let t := hold (to{f} {g} {first})\n    \
+                 IO.println s!\"  {0} held: {{last{f}_{given} (f{f} {g} {first}) k == all}} {{last{f}_{given} h k == last{f}_{given} h k}}\"\n    \
+                 IO.println s!\"  less: {{less{f}_{given} (f{f} {g} {first}) k {1} == all}} {{less{f}_{given} h k {1} == last{f}_{given} h k}}\"\n    \
+                 IO.println s!\"  more: {{more{f}_{given} (to{f} {g} {first}) k}} {{more{f}_{given} t k == more{f}_{given} t k}}\"\n",
+                given + 1,
+                ps.args[n - 2]
+            ));
+        }
+    }
+    format!(
+        "{src}def main (args : List String) : IO Unit := do\n  for j in [0:3] do\n    let k := j + args.length\n{main}"
+    )
+}
+
 /// The families, by number.
-const FAMILIES: [fn(&mut Random, usize) -> String; 22] = [
+const FAMILIES: [fn(&mut Random, usize) -> String; 23] = [
     gen_nat_facts_case,
     gen_int_uint_float_case,
     gen_array_flat_string_case,
@@ -2010,6 +2061,7 @@ const FAMILIES: [fn(&mut Random, usize) -> String; 22] = [
     gen_bounds_of_types_case,
     gen_many_parameters_case,
     gen_arities_case,
+    gen_last_applications_case,
 ];
 
 /// Program `idx` of a run: of the family `only`, else of each by turns; its shape from `rng`.

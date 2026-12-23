@@ -47,7 +47,7 @@ impl<K: Eq + Hash + Clone, I: Eq + Clone, T, E: Clone> OpenCache<K, I, T, E> {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Inner<K, I, T, E>>> {
+    fn lock(&self) -> crate::sync::MutexGuard<'_, Option<Inner<K, I, T, E>>> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 

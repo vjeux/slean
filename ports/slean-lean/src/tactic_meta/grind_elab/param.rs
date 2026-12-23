@@ -34,7 +34,6 @@ use slean_rt::containers::PersistentArrayExt;
 
 names! {
     GRIND_MOD = "Lean.Parser.Attr.grindMod";
-    pub(crate) INFER_PATTERN = "backward.grind.inferPattern";
 }
 
 /// `Array.modify 0 f` on the extension states.
@@ -325,78 +324,76 @@ pub fn add_e_match_theorem(
     let info = crate::core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     let prios: SymbolPriorities = params.sym_prios().clone();
     match info.kind() {
-        ConstantKind::Thm | ConstantKind::Axiom | ConstantKind::Ctor => match kind.view() {
-            EMatchTheoremKindView::EqBoth { r#gen } => {
-                ensure_no_min_indexable(m, min_indexable)?;
-                let thm1 = crate::grind::emt_eq::mk_ematch_theorem_for_decl(
-                    m,
-                    decl_name.clone(),
-                    EMatchTheoremKind::eq_lhs(r#gen),
-                    prios.clone(),
-                    false,
-                    false,
-                )?;
-                let thm2 = crate::grind::emt_eq::mk_ematch_theorem_for_decl(
-                    m,
-                    decl_name.clone(),
-                    EMatchTheoremKind::eq_rhs(r#gen),
-                    prios,
-                    false,
-                    false,
-                )?;
-                if warn
-                    && contains_with_same_patterns(&params, &thm1)
-                    && contains_with_same_patterns(&params, &thm2)
-                {
-                    crate::tactic_meta::grind_elab::param::warn_redundant_e_match_arg(
-                        m,
-                        params.extensions(),
-                        decl_name,
-                    )?;
-                }
-                Ok(push_extra(push_extra(params, thm1), thm2))
-            }
-            v => {
-                if matches!(
-                    v,
-                    EMatchTheoremKindView::EqLhs { .. } | EMatchTheoremKindView::EqRhs { .. }
-                ) {
+        ConstantKind::Thm | ConstantKind::Axiom | ConstantKind::Ctor => {
+            match kind.view() {
+                EMatchTheoremKindView::EqBoth { r#gen } => {
                     ensure_no_min_indexable(m, min_indexable)?;
-                }
-                let infer_pattern = crate::core::rt::options::get_bool(
-                    m.inner().ctx().to_cold().options(),
-                    INFER_PATTERN.get(),
-                    false,
-                );
-                let thm = if suggest && !infer_pattern {
-                    crate::grind::emt_suggest::mk_ematch_theorem_and_suggest(
-                        m,
-                        Syntax::from_obj(id.into_obj()),
-                        decl_name.clone(),
-                        prios,
-                        min_indexable,
-                        true,
-                    )?
-                } else {
-                    crate::grind::emt_eq::mk_ematch_theorem_for_decl(
+                    let thm1 = crate::grind::emt_eq::mk_ematch_theorem_for_decl(
                         m,
                         decl_name.clone(),
-                        kind.clone(),
+                        EMatchTheoremKind::eq_lhs(r#gen),
+                        prios.clone(),
+                        false,
+                        false,
+                    )?;
+                    let thm2 = crate::grind::emt_eq::mk_ematch_theorem_for_decl(
+                        m,
+                        decl_name.clone(),
+                        EMatchTheoremKind::eq_rhs(r#gen),
                         prios,
                         false,
-                        min_indexable,
-                    )?
-                };
-                if warn && contains_with_same_patterns(&params, &thm) {
-                    crate::tactic_meta::grind_elab::param::warn_redundant_e_match_arg(
-                        m,
-                        params.extensions(),
-                        decl_name,
+                        false,
                     )?;
+                    if warn
+                        && contains_with_same_patterns(&params, &thm1)
+                        && contains_with_same_patterns(&params, &thm2)
+                    {
+                        crate::tactic_meta::grind_elab::param::warn_redundant_e_match_arg(
+                            m,
+                            params.extensions(),
+                            decl_name,
+                        )?;
+                    }
+                    Ok(push_extra(push_extra(params, thm1), thm2))
                 }
-                Ok(push_extra(params, thm))
+                v => {
+                    if matches!(
+                        v,
+                        EMatchTheoremKindView::EqLhs { .. } | EMatchTheoremKindView::EqRhs { .. }
+                    ) {
+                        ensure_no_min_indexable(m, min_indexable)?;
+                    }
+                    let infer_pattern = crate::data::data::options::get(m.inner().ctx().to_cold().options(), crate::lean_globals::lean::meta::tactic::grind::e_match_theorem::INFER_PATTERN.get());
+                    let thm = if suggest && !infer_pattern {
+                        crate::grind::emt_suggest::mk_ematch_theorem_and_suggest(
+                            m,
+                            Syntax::from_obj(id.into_obj()),
+                            decl_name.clone(),
+                            prios,
+                            min_indexable,
+                            true,
+                        )?
+                    } else {
+                        crate::grind::emt_eq::mk_ematch_theorem_for_decl(
+                            m,
+                            decl_name.clone(),
+                            kind.clone(),
+                            prios,
+                            false,
+                            min_indexable,
+                        )?
+                    };
+                    if warn && contains_with_same_patterns(&params, &thm) {
+                        crate::tactic_meta::grind_elab::param::warn_redundant_e_match_arg(
+                            m,
+                            params.extensions(),
+                            decl_name,
+                        )?;
+                    }
+                    Ok(push_extra(params, thm))
+                }
             }
-        },
+        }
         ConstantKind::Defn => {
             let env = m.inner().env();
             if (crate::env::reducibility_attrs::get_reducibility_status_core_ex(

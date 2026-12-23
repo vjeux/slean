@@ -204,7 +204,6 @@ pub fn get_simp_context(
 }
 
 names! {
-    WF_PREPROCESS = "wf.preprocess";
     PARAM_PROJ = "Lean.Elab.WF.paramProj";
     PARAM_MATCHER = "Lean.Elab.WF.paramMatcher";
     PARAM_LET = "Lean.Elab.WF.paramLet";
@@ -300,7 +299,10 @@ pub fn preprocess(
 ) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
     use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi};
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    if !crate::core::rt::options::get_bool(&opts, WF_PREPROCESS.get(), true) {
+    if !crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::pre_definition::wf::preprocess::WF_PREPROCESS.get(),
+    ) {
         return Ok(SimpResult::mk(e, lean_types::Option::none(), true));
     }
     let e = crate::meta::let_to_have::exports::let_to_have(m, e)?;

@@ -3,7 +3,7 @@
 //! takes its arguments borrowed and returns a new value, as Lean's do.
 
 use crate::obj::{Obj, Value, sealed};
-use slean_base::mag::{bit_length, from_decimal, to_decimal};
+use slean_base::mag::{bit_length, from_decimal, to_decimal, word_from_decimal};
 use slean_base::number::{Integer, Natural};
 use slean_rt::lean::*;
 use std::cmp::Ordering;
@@ -46,8 +46,12 @@ impl Nat {
     }
 
     /// The number that `digits` say in decimal: `None` if there is none, or another byte than a digit.
+    #[inline]
     pub fn from_decimal(digits: &[u8]) -> Option<Nat> {
-        Some(Nat::from_limbs(&from_decimal(digits)?))
+        match word_from_decimal(digits) {
+            Some(n) => Some(Nat::from_u64(n)),
+            None => Some(Nat::from_limbs(&from_decimal(digits)?)),
+        }
     }
 
     /// The number modulo `2^64` (`UInt64.ofNat`).

@@ -20,7 +20,6 @@ slean-rt = { path = "../../engines/slean-rt" }
 lean-glue = { path = "../../crates/lean-glue" }
 lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }
-serde_json = { workspace = true }
 slean-base = { path = "../../engines/slean-base" }
 slean-init = { path = "../slean-init" }
 slean-kernel = { path = "../../engines/slean-kernel" }

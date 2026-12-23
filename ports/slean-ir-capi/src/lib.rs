@@ -32,10 +32,11 @@ use slean_ir::code::{
 };
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::interp::{
-    self, Env, Interp, Kind, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
+    self, Env, Interp, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
 };
 use slean_ir::library::Library;
 use slean_ir::name::{Comp, Name};
+use slean_ir::native::Kind;
 use slean_pack::raw::Key as PackKey;
 
 /// A lean-obj object pointer as the interpreter's (`abi::Obj`, the same layout).
@@ -456,17 +457,7 @@ fn lazy_code(d: &LObj, known: Option<FnId>, scope: Scope) -> Result<Code, String
             .map_err(|e| e.to_string())?;
         slean_ir::code::compile_body(&decl, scope)
     });
-    Code::lazy(
-        sig.name,
-        &sig.params,
-        &sig.ty,
-        sig.sorry_dep,
-        sig.is_extern,
-        sig.body_is_unreachable,
-        d.addr(),
-        scope,
-        source,
-    )
+    Code::lazy(sig, d.addr(), scope, source)
 }
 
 /// The code of the (borrowed) `Decl` object `d` in the world `world` of its module ([`HERE`] for
@@ -891,7 +882,9 @@ impl<O: Objects> LeanEnv<O> {
                     }
                     if abi::LIBM_NATIVES.contains(&name) {
                         exports.maths.get_or_insert_with(|| name.to_string());
-                    } else if !exports.all.insert(name.to_string()) || name.starts_with("lp_") {
+                    } else if !exports.all.insert(name.to_string())
+                        || name.starts_with(slean_base::symbol::OF_A_PACKAGE)
+                    {
                         exports.shared.insert(name.to_string());
                     }
                     if exports.anyones.is_none() && abi::is_called_by_any(name) {
@@ -932,7 +925,7 @@ impl<O: Objects> LeanEnv<O> {
                         }
                     };
                 for c in calls {
-                    if !c.starts_with("lp_") && !self.exports().all.contains(&c) {
+                    if !c.starts_with(slean_base::symbol::OF_A_PACKAGE) && !self.exports().all.contains(&c) {
                         continue;
                     }
                     let got = abi::lookup_symbol(&c);
@@ -984,7 +977,7 @@ impl<O: Objects> LeanEnv<O> {
             match &*d {
                 Decl::Fdecl { body, .. } => body.callees(&mut used),
                 // (C code of its own, or a function of a module read without its definitions)
-                Decl::Extern { .. } if d.c_symbol().is_none() => return true,
+                Decl::Extern { .. } if d.names_in_c().is_none() => return true,
                 Decl::Extern { .. } => {}
             }
             // (`g._boxed` is `g`'s boxed version, or a function that has that name of its own)
@@ -1014,10 +1007,10 @@ impl<O: Objects> LeanEnv<O> {
     fn goes_by_a_shared_name(&self, f: &Name) -> bool {
         use slean_ir::types::Callable as _;
         let stem = self.symbol_stem(f);
-        let boxed = slean_ir::name::mangled_boxed_name(&stem);
+        let boxed = slean_base::symbol::boxed(&stem);
         let c = self
             .decoded(f)
-            .and_then(|d| d.c_symbol().map(str::to_string));
+            .and_then(|d| d.names_in_c().map(str::to_string));
         let c = c.or_else(|| self.export_name(f)).unwrap_or(stem);
         let is_shared = |c: &String| {
             self.exports().may_be_anothers(c) || self.misbound().is_none_or(|m| m.contains(c))
@@ -1343,10 +1336,6 @@ impl<O: Objects> Env for LeanEnv<O> {
         self.find(f, true)
     }
 
-    fn names_again(&self) -> bool {
-        slean_lean::compiler_ir::compiler::ir::compiler_m::names_a_function_again()
-    }
-
     fn waits_for(&self, f: FnId) -> bool {
         !self.is_checked() && matches!(self.found(f, false), Found::Local)
     }
@@ -1415,10 +1404,10 @@ impl<O: Objects> Env for LeanEnv<O> {
             ),
             None => mod_pkg_ext::environment_get_module_package_q(self.env().clone()),
         };
-        let stem = f.mangle(&slean_ir::name::package_symbol_prefix(
+        let stem = f.mangle(&slean_base::symbol::package_prefix(
             pkg.get().map(|p| p.as_str()),
         ));
-        let boxed = boxed.then(|| slean_ir::name::mangled_boxed_name(&stem));
+        let boxed = boxed.then(|| slean_base::symbol::boxed(&stem));
         (stem, boxed)
     }
 
@@ -1571,12 +1560,13 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 
     fn start_interpreter(&self) -> bool {
-        // The interpreter's constructor: `opts.get_bool(interpreter.prefer_native, true)`.
+        // The interpreter's constructor: `opts.get_bool(interpreter.prefer_native, …)`.
         static PREFER: OnceLock<FnId> = OnceLock::new();
         let prefer = name_obj(
             *PREFER.get_or_init(|| intern(&Name::from_dotted("interpreter.prefer_native"))),
         );
-        slean_lean::data::data::options::option_get_bool(self.opts().clone(), prefer, true)
+        slean_lean::data::data::options::get_bool_q(self.opts(), &prefer)
+            .unwrap_or(slean_base::INTERPRETER_PREFERS_NATIVE)
     }
 
     fn closure_decl(&self, code: &Code) -> Obj {
@@ -1776,7 +1766,9 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
     }
 
     fn signature(&self, f: &Name) -> Option<slean_ir::types::Signature> {
-        self.compilers_decl(f).map(slean_ir::types::Signature::new)
+        let d = self.compilers_decl(f)?;
+        let linked = |d: &slean_ir::types::Decl| self.stock_links(d.name());
+        Some(slean_ir::types::Signature::new(d, linked))
     }
 
     fn id(&self, f: &Name) -> FnId {
@@ -1861,6 +1853,21 @@ pub fn install() {
     watch_fields(&raw_fields::ALWAYS);
     raw_fields::set_watch_recording(|| watch_fields(&raw_fields::RECORDING));
     slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
+    // spec 015 FR90: evaluations run on a stack of their own, which an error in a user's function that
+    // compiled code called leaves for good; what the calls on it changed for their extent is noted
+    interp::set_evaluations(interp::Evaluations {
+        evaluate: |f| slean_rt::second_stack::evaluate(f).is_some(),
+        leave: slean_rt::second_stack::leave,
+    });
+    for note in [
+        interp::note,
+        lean_obj::states::note,
+        lean_types::derive_via::note,
+        slean_lean::session::note,
+        slean_olean_abi::reader::note,
+    ] {
+        slean_base::scoped::note_with(note);
+    }
     // spec 044 FR19: a base's walk tells a stub closure's context from what its code receives
     slean_lean::env::session_base::set_stub_test(slean_ir::interp::is_stub_fn);
     // spec 015 FR86: a closure over code compiled just in time is saved as the interpreter's own
@@ -2192,7 +2199,7 @@ mod seen_versions_tests {
     use super::*;
     use lean_types::lean::environment::ModuleData;
     use slean_base::sync::{Mutex, mpsc};
-    use slean_lean::env::pack_read::read_package;
+    use slean_pack::held::{Found, Now, module_in};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
@@ -2259,12 +2266,11 @@ mod seen_versions_tests {
             let name = lean_types::names::printed;
             let ext = name("Lean.IR.declMapExt");
             for m in names {
-                let name = name(&m);
-                let parts = |ir| {
-                    read_package(&dir, &name, ir, 3)
-                        .expect("held")
-                        .expect("read")
+                let parts: Vec<&str> = m.split('.').collect();
+                let Ok(Some(Found::Held(held))) = module_in(&Now, &dir, &parts) else {
+                    panic!("{m} isn't in the pack");
                 };
+                let parts = |ir| slean_lean::env::pack_read::read(&held, ir, 3).expect("read");
                 let (data, ir) = (parts(false), parts(true));
                 let data = data.iter().last().expect("its private part").fst().clone();
                 let ir = ir.iter().last().expect("its IR").fst().entries().clone();

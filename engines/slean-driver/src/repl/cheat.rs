@@ -4,7 +4,7 @@
 //! them (spec 033 FR9), and whether one rests on a `sorry` that no message reports (spec 033
 //! FR10).
 
-use super::{jstr, mk_obj};
+use super::{jobj, jstr};
 use lean_obj::LArray;
 use lean_types::lean::data::json::basic::{Json, JsonApi};
 use lean_types::lean::environment::LeanEnvironment;
@@ -32,7 +32,7 @@ pub fn report(
         })
         .collect();
     declarations.sort();
-    mk_obj(vec![
+    jobj(vec![
         ("declarations", strings(declarations)),
         ("axioms", strings(j.axioms)),
         ("kernel", j.kernel.map_or_else(Json::null, |e| jstr(&e))),

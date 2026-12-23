@@ -2,9 +2,8 @@
 //! 2.0): the universe level elaborator, in `LevelElabM := ReaderT Context (EStateM Exception
 //! State)`. Its entries take the context and state and return the `EStateM.Result`.
 
-use crate::core::rt::options::get_nat;
 use crate::data::vocab::level::{mk_level_imax_prime as mk_level_i_max_prime, mk_level_max_prime};
-use crate::elab::options::{get_bool_option, name_of};
+use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use lean_obj::{HashEq, LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
@@ -25,8 +24,6 @@ static HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Leve
 static ADD_LIT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Level", "addLit"]));
 static NUM: LeanLazy<Name> = LeanLazy::new(|| name_of(&["num"]));
 static IDENT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
-static MAX_UNIVERSE_OFFSET: LeanLazy<Name> = LeanLazy::new(|| name_of(&["maxUniverseOffset"]));
-static RELAXED_AUTO_IMPLICIT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["relaxedAutoImplicit"]));
 
 fn name_beq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
@@ -54,7 +51,10 @@ fn mk_fresh_level_mvar_r(st: State) -> (Level, State) {
 
 /// `checkUniverseOffset n`: Lean's error when `n` exceeds `maxUniverseOffset`.
 fn check_universe_offset(ctx: &Context, st: State, n: &Nat) -> LRes<()> {
-    let max = get_nat(ctx.options(), MAX_UNIVERSE_OFFSET.get(), 32);
+    let max = crate::data::data::options::get(
+        ctx.options(),
+        crate::lean_globals::lean::elab::level::MAX_UNIVERSE_OFFSET.get(),
+    );
     if n <= &max {
         return Ok(((), st));
     }
@@ -133,7 +133,10 @@ fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
         let param_name = slean_init::core_data::init::prelude::syntax_get_id(stx);
         let mut st = st;
         if !st.level_names().iter().any(|n| name_beq(n, &param_name)) {
-            let relaxed = get_bool_option(ctx.options(), RELAXED_AUTO_IMPLICIT.get(), true);
+            let relaxed = crate::data::data::options::get(
+                ctx.options(),
+                crate::lean_globals::lean::elab::auto_bound::RELAXED_AUTO_IMPLICIT.get(),
+            );
             if ctx.auto_bound_implicit()
                 && crate::elab::auto_bound::is_valid_auto_bound_level_name(
                     param_name.clone(),

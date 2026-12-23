@@ -48,7 +48,7 @@ pub fn runs(sym: &str) -> bool {
 /// Whether a package's extern `d` is its C function though the package's C is not here: slean runs the
 /// function ([`runs`]), and a C compiler takes `d`'s types for its.
 pub fn links(d: &impl Callable) -> bool {
-    let sym = d.c_symbol();
+    let sym = d.names_in_c();
     sym.is_some_and(|sym| runs(sym) && refused(sym, d).is_none())
 }
 

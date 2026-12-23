@@ -1038,7 +1038,7 @@ fn hold_out(lib: &Path, module: &str, to: &Path) -> Result<(), String> {
         std::fs::write(&file, bytes).map_err(|e| format!("{}: {e}", file.display()))
     };
     if let Some(held) = slean_pack::held::find(lib, &name) {
-        for (part, bytes) in slean_pack::held::module_files(&held, &name)? {
+        for (part, bytes) in slean_pack::held::module_files(&held)? {
             write(part, &bytes)?;
         }
     }

@@ -84,7 +84,10 @@ fn text(s: &str) -> MessageData {
 
 /// `getLinterMissingDocs o`: `linter.missingDocs` (default `false`).
 pub fn get_linter_missing_docs(o: &LinterOptions) -> bool {
-    crate::elab::linter::init::get_linter_value(&name(&["linter", "missingDocs"]), false, o)
+    crate::elab::linter::init::get_linter_value(
+        crate::lean_globals::lean::linter::missing_docs::LINTER_MISSING_DOCS.get(),
+        o,
+    )
 }
 
 /// `SimpleHandler.toHandler h enabled stx`: `h stx` when the linter is enabled.

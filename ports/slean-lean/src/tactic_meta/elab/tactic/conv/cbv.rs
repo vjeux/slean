@@ -7,10 +7,6 @@ use lean_types::init::prelude::Syntax;
 use lean_types::lean::meta::sym::simp::simp_m::ResultView;
 use lean_types::monad::{MetaM, TacticM};
 
-names! {
-    CBV_WARNING = "cbv.warning";
-}
-
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
     t.inner_mut().inner_mut()
 }
@@ -20,7 +16,10 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 pub fn eval_cbv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     crate::tactic::elab::tactic::basic::with_main_context(t, |t| {
         let opts = meta(t).inner().options().clone();
-        if crate::core::rt::options::get_bool(&opts, CBV_WARNING.get(), false) {
+        if crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::meta::tactic::cbv::main::WARNING.get(),
+        ) {
             crate::core::rt::log::log_warning_at(
                 meta(t),
                 stx,

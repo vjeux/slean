@@ -17,7 +17,6 @@
 
 use proc_macro2::TokenStream as Tokens;
 use quote::{format_ident, quote};
-use slean_base::names::{self, Part};
 use syn::parse::{Parse, ParseStream};
 use syn::{ItemFn, LitStr, Token};
 
@@ -206,96 +205,6 @@ impl Parse for Args {
     }
 }
 
-/// `String.Internal.mangle`.
-fn mangle_str(s: &str, out: &mut String) {
-    for c in s.chars() {
-        if c.is_ascii_alphanumeric() {
-            out.push(c);
-        } else if c == '_' {
-            out.push_str("__");
-        } else if (c as u32) < 0x100 {
-            out.push_str(&format!("_x{:02x}", c as u32));
-        } else if (c as u32) < 0x10000 {
-            out.push_str(&format!("_u{:04x}", c as u32));
-        } else {
-            out.push_str(&format!("_U{:08x}", c as u32));
-        }
-    }
-}
-
-/// `Lean.checkDisambiguation`: whether a mangled component could be read as an escape.
-fn check_disambiguation(s: &str) -> bool {
-    let hex = |k: usize, rest: &str| {
-        rest.len() >= k
-            && rest[..k]
-                .chars()
-                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
-    };
-    let mut rest = s;
-    loop {
-        let Some(b) = rest.chars().next() else {
-            return true;
-        };
-        let after = &rest[b.len_utf8()..];
-        match b {
-            '_' => rest = after,
-            'x' => return hex(2, after),
-            'u' => return hex(4, after),
-            'U' => return hex(8, after),
-            _ => return b.is_ascii_digit(),
-        }
-    }
-}
-
-/// `Lean.Name.mangle n "l_"`: the C symbol of the declaration `name`, a constant's global.
-fn symbol(name: &str) -> String {
-    let mut out = String::from("l_");
-    let mut prev: Option<&str> = None;
-    for (i, p) in names::printed(name).enumerate() {
-        match p {
-            Part::Str(s) => {
-                let mut m = String::new();
-                mangle_str(s, &mut m);
-                if i == 0 {
-                    if check_disambiguation(&m) {
-                        out.push_str("00");
-                    }
-                } else {
-                    let prev_underscore = prev.is_some_and(|p| p.ends_with('_'));
-                    out.push_str(if prev_underscore || check_disambiguation(&m) {
-                        "_00"
-                    } else {
-                        "_"
-                    });
-                }
-                out.push_str(&m);
-                prev = Some(s);
-            }
-            Part::Num(_) | Part::Big(_) => {
-                if i == 0 {
-                    out.push_str(&format!("{p}_"));
-                } else {
-                    out.push_str(&format!("_{p}_"));
-                }
-                prev = None;
-            }
-        }
-    }
-    out
-}
-
-/// [`symbol`], then `mkMangledBoxedName`: the C symbol of the declaration's boxed entry, which the
-/// export of its port defines.
-fn boxed_symbol(name: &str) -> String {
-    let mut out = symbol(name);
-    if out.ends_with("__") {
-        out.push_str("_00__boxed");
-    } else {
-        out.push_str("___boxed");
-    }
-    out
-}
-
 /// A position `line:col` or `line:col:utf16col`.
 fn position(s: &str, lit: &LitStr) -> syn::Result<(u64, u64, u64)> {
     let nums: Vec<u64> = s
@@ -421,7 +330,7 @@ fn simproc_entries(
             "builtin_simproc"
         },
     )?;
-    let boxed = boxed_symbol(decl);
+    let boxed = lean_abi::mangle_boxed(decl);
     let arity = SIMPROC_ARITY;
     let mut out = entry(
         "SIMPROC",
@@ -486,7 +395,7 @@ fn cbv_simproc_entries(
             ));
         }
     };
-    let boxed = boxed_symbol(decl);
+    let boxed = lean_abi::mangle_boxed(decl);
     let arity = CBV_SIMPROC_ARITY;
     let mut out = entry(
         "CBV_SIMPROC",
@@ -529,7 +438,7 @@ fn grind_propagator_entries(
             "`#[builtin_grind_propagator(\"<function symbol>\", ..)]` needs the function symbol it propagates for (the key it is registered under)",
         )
     })?;
-    let boxed = boxed_symbol(decl);
+    let boxed = lean_abi::mangle_boxed(decl);
     let arity = GRIND_PROPAGATOR_ARITY;
     let mut out = Tokens::new();
     for (up, wanted, suffix) in [(true, args.up, "UP"), (false, args.down, "DOWN")] {
@@ -695,9 +604,9 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
                     .parse()
                     .map_err(|_| syn::Error::new(a.span(), "`arity` is a number"))?;
                 if n == 0 {
-                    (symbol(&of), 0)
+                    (lean_abi::mangle(&of), 0)
                 } else {
-                    (boxed_symbol(&of), n)
+                    (lean_abi::mangle_boxed(&of), n)
                 }
             }
         };
@@ -705,7 +614,7 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
         let (wrap, wrap_arity) = match (&args.wrap, &args.wrap_arity) {
             (None, None) => (String::new(), 0u32),
             (Some(w), Some(a)) => (
-                boxed_symbol(&w.value()),
+                lean_abi::mangle_boxed(&w.value()),
                 a.value()
                     .parse()
                     .map_err(|_| syn::Error::new(a.span(), "`wrap_arity` is a number"))?,
@@ -744,7 +653,7 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
             None => 1000,
         };
         let leading = !args.trailing;
-        let global = symbol(
+        let global = lean_abi::mangle(
             &args
                 .value
                 .as_ref()
@@ -777,9 +686,9 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
                 .as_ref()
                 .map_or_else(|| decl.clone(), LitStr::value);
             let boxed = if arity == 0 {
-                symbol(&of)
+                lean_abi::mangle(&of)
             } else {
-                boxed_symbol(&of)
+                lean_abi::mangle_boxed(&of)
             };
             out.extend(entry(
                 "DECLARE",
@@ -941,10 +850,13 @@ mod tests {
     #[test]
     fn parser_globals_mangle_like_lean() {
         assert_eq!(
-            symbol("Lean.Parser.Command.register_tactic_tag"),
+            lean_abi::mangle("Lean.Parser.Command.register_tactic_tag"),
             "l_Lean_Parser_Command_register__tactic__tag"
         );
-        assert_eq!(symbol("Lean.Parser.Term.app"), "l_Lean_Parser_Term_app");
+        assert_eq!(
+            lean_abi::mangle("Lean.Parser.Term.app"),
+            "l_Lean_Parser_Term_app"
+        );
     }
 
     /// spec 002 FR19: a registrar's value is the declaration's closure, another declaration's
@@ -1061,15 +973,15 @@ mod tests {
     #[test]
     fn boxed_symbols_mangle_like_lean() {
         assert_eq!(
-            boxed_symbol("Lean.Elab.Tactic.elabAsAuxLemma"),
+            lean_abi::mangle_boxed("Lean.Elab.Tactic.elabAsAuxLemma"),
             "l_Lean_Elab_Tactic_elabAsAuxLemma___boxed"
         );
         assert_eq!(
-            boxed_symbol("_private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.x"),
+            lean_abi::mangle_boxed("_private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.x"),
             "l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_x___boxed"
         );
         assert_eq!(
-            boxed_symbol("Lean.Expr.app!"),
+            lean_abi::mangle_boxed("Lean.Expr.app!"),
             "l_Lean_Expr_app_x21___boxed"
         );
     }

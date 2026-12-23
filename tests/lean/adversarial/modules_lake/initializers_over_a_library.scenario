@@ -1,0 +1,47 @@
+A module's initializer adds to a reference that a precompiled library declares, and the modules above it import that
+one privately, each the one below: every one of them runs the initializer once more, with the library loaded. With every
+function compiled at its first call, the initializer's code was compiled where the first of them imported it, and runs
+in the others' environments; it ended the process with "unknown declaration 'log'" (spec 015 FR75). Then the
+initializer changes.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Base"
+precompileModules = true
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Base.lean
+module
+public initialize log : IO.Ref (Array Nat) ← IO.mkRef #[]
+public def entries : BaseIO (Array Nat) := log.get
+--! file Adv/Hidden.lean
+module
+public import Base
+public section
+initialize log.modify (·.push 6)
+initialize added : Nat ← return (← entries).size * 10
+end
+--! file Adv/Inner.lean
+module
+import all Adv.Hidden
+meta import Base
+public def inner (n : Nat) : Nat := n + 6
+--! file Adv/Outer.lean
+module
+import all Adv.Inner
+meta import Base
+public def outer (n : Nat) : Nat := inner n
+--! file Adv/Last.lean
+module
+import all Adv.Outer
+meta import Base
+public def last (n : Nat) : Nat := outer n
+--! probe
+#eval return (← entries, added, last 1)
+--! step what the initializer adds
+--! edit Adv/Hidden.lean: push 6 ==> push 7

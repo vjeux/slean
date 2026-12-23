@@ -110,7 +110,7 @@ struct CorpusArgs {
     /// `closure`: the largest closure listed.
     #[arg(long, default_value_t = 300)]
     max: usize,
-    /// The tier: smoke, reservoir or mega.
+    /// The tier: smoke, reservoir, mega, law, pl-verif or papers.
     #[arg(long, default_value = "smoke")]
     tier: String,
     /// A manifest instead of the tier's.
@@ -809,6 +809,7 @@ fn reference_key(a: &CorpusArgs, pkg: &Package, reference: &Reference) -> String
     let mut k = slean_oracle::hash::KeyBuilder::new("corpus-reference");
     k.u64(RESULT_VERSION)
         .u64(prepare::PREPARE_VERSION)
+        .str(prepare::MATHLIB_REV)
         .str(&reference.githash)
         .str(&serde_json::to_string(pkg).unwrap_or_default())
         .u64(a.jobs as u64)

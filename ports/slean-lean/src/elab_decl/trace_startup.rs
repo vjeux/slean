@@ -123,11 +123,10 @@ pub fn init_fn_computed_field_attr_lam_0(
     // `getOptions` at `CoreM`: `checkedOptions` (the original's panic inside a computation
     // recording its dependencies).
     let opts = crate::env::core_m_ops::checked_options(m.context());
-    let on = crate::data::data::options::get_bool_q(
+    let on = crate::data::data::options::is_on(
         &opts,
-        &crate::core::rt::names::name(&["elaboratingComputedFields"]),
-    )
-    .unwrap_or(false);
+        &crate::data::data::options::marks::ELABORATING_COMPUTED_FIELDS,
+    );
     if !on {
         return crate::core::rt::monad_env::throw_error(
             m,

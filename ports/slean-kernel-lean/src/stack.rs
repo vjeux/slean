@@ -25,6 +25,11 @@ thread_local! {
     static NO_OTHER: Cell<bool> = const { Cell::new(false) };
 }
 
+slean_base::noted! {
+    /// spec 015 FR90: what a check changes for its extent, noted before an evaluation.
+    pub fn note { no_other: cell(NO_OTHER) }
+}
+
 /// The stack that a check starting here may take: what this thread has left, but the margin that
 /// slean-kernel keeps below its recursion. `None` where that would be less than the margin again, too
 /// little to start on: [`enough_for`] finds the check another. (Here where it can be: a thread for each

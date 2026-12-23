@@ -5,97 +5,19 @@
 //! `apply_n.rs`.
 
 use crate::abi;
+use crate::curry::curry;
 use crate::frame::Owned;
 use crate::lean::*;
 use core::ffi::c_void;
 
 type O = *mut lean_object;
 
-/// The types of a closure's code (arity up to 16: one parameter per argument; above, one array).
-/// spec 010 FR60: in builds that abort on a panic (the release profile: slean's static runtime, and
-/// a release toolchain's shared library), the code is called as a function that does not unwind
-/// (`extern "C"`), as Lean's `apply.cpp` calls it. A call that may unwind (`extern "C-unwind"`)
-/// from code that aborts on a panic gets a landing pad that aborts, which keeps the call out of
-/// tail position: an exact application then stayed on the stack for as long as the closure ran,
-/// and a loop of closures calling each other through `lean_apply_2` (`Async`'s `for`,
-/// continuation-passing code) grew the stack by ~190 bytes an iteration until it overflowed, where
-/// Lean's tail calls run in constant space. Nothing unwinds through Lean code in such a build (a
-/// panic aborts where it happens, spec 010 DEC-3); builds that unwind keep `extern "C-unwind"`,
-/// whose calls have no landing pad there.
-macro_rules! code_types {
-    ($abi:literal) => {
-        type F1 = unsafe extern $abi fn(O) -> O;
-        type F2 = unsafe extern $abi fn(O, O) -> O;
-        type F3 = unsafe extern $abi fn(O, O, O) -> O;
-        type F4 = unsafe extern $abi fn(O, O, O, O) -> O;
-        type F5 = unsafe extern $abi fn(O, O, O, O, O) -> O;
-        type F6 = unsafe extern $abi fn(O, O, O, O, O, O) -> O;
-        type F7 = unsafe extern $abi fn(O, O, O, O, O, O, O) -> O;
-        type F8 = unsafe extern $abi fn(O, O, O, O, O, O, O, O) -> O;
-        type F9 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O) -> O;
-        type F10 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O) -> O;
-        type F11 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O) -> O;
-        type F12 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O, O) -> O;
-        type F13 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
-        type F14 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
-        type F15 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
-        type F16 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
-        type FN = unsafe extern $abi fn(*const O) -> O;
+macro_rules! code_of_objects {
+    ($($f:ident)*) => {
+        $(type $f = crate::curry::$f<O>;)*
     };
 }
-#[cfg(panic = "abort")]
-code_types!("C");
-#[cfg(not(panic = "abort"))]
-code_types!("C-unwind");
-
-/// Calls the code pointer of a closure with `args.len() == arity` arguments.
-#[inline(always)]
-pub unsafe fn curry(f: *mut c_void, args: &[O]) -> O {
-    use core::mem::transmute as t;
-    let a = args;
-    // SAFETY: `f` is a closure's code pointer of arity `args.len()` (the caller's contract): Lean
-    // compiles code of arity up to 16 to take its arguments separately, and above 16 as one array
-    // pointer; each owned argument passes on to it.
-    unsafe {
-        match a.len() {
-            1 => t::<*mut c_void, F1>(f)(a[0]),
-            2 => t::<*mut c_void, F2>(f)(a[0], a[1]),
-            3 => t::<*mut c_void, F3>(f)(a[0], a[1], a[2]),
-            4 => t::<*mut c_void, F4>(f)(a[0], a[1], a[2], a[3]),
-            5 => t::<*mut c_void, F5>(f)(a[0], a[1], a[2], a[3], a[4]),
-            6 => t::<*mut c_void, F6>(f)(a[0], a[1], a[2], a[3], a[4], a[5]),
-            7 => t::<*mut c_void, F7>(f)(a[0], a[1], a[2], a[3], a[4], a[5], a[6]),
-            8 => t::<*mut c_void, F8>(f)(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]),
-            9 => t::<*mut c_void, F9>(f)(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8]),
-            10 => {
-                t::<*mut c_void, F10>(f)(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9])
-            }
-            11 => t::<*mut c_void, F11>(f)(
-                a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10],
-            ),
-            12 => t::<*mut c_void, F12>(f)(
-                a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11],
-            ),
-            13 => t::<*mut c_void, F13>(f)(
-                a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12],
-            ),
-            14 => t::<*mut c_void, F14>(f)(
-                a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12],
-                a[13],
-            ),
-            15 => t::<*mut c_void, F15>(f)(
-                a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12],
-                a[13], a[14],
-            ),
-            16 => t::<*mut c_void, F16>(f)(
-                a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12],
-                a[13], a[14], a[15],
-            ),
-            0 => lean_internal_panic_unreachable(),
-            _ => t::<*mut c_void, FN>(f)(a.as_ptr()),
-        }
-    }
-}
+code_of_objects!(F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15 F16);
 
 /// The fixed arguments of `f` followed by `as_[..arity - fixed]`, owned (moved out of an
 /// exclusive `f`, else shared with `inc`). Returns the code pointer; `f` is released.

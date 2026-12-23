@@ -13,8 +13,8 @@
 //!    stock `lean`.
 
 use crate::soundness_corpus::{
-    Apart, CaseFailure, Kind, RUN_TIMEOUT, ToolchainBins, Way, extract_axiom_lines, judged,
-    run_ended, two_verdicts,
+    Apart, CaseFailure, RUN_TIMEOUT, ToolchainBins, Way, extract_axiom_lines, judged, run_ended,
+    two_verdicts,
 };
 use serde_json::{Value, json};
 use slean_oracle::process::Spec;
@@ -33,14 +33,6 @@ struct Verdict {
     check: String,
     code: i32,
     axioms: Vec<String>,
-}
-
-impl Verdict {
-    /// Whether the run accepted nothing: it failed before it said what anything depends on. (A session's end is told in
-    /// the axioms' place.)
-    fn ended(&self) -> bool {
-        self.code == CRASHED || (self.code != 0 && self.axioms.is_empty())
-    }
 }
 
 /// The packages of the corpus at `corpus_dir`, sorted by name.
@@ -88,7 +80,7 @@ pub(crate) fn verify_package(
                 }
                 Err(e) => Err(e.into()),
             };
-            judged(way, &name, found, slean.unwinds())?;
+            judged(way, &name, found)?;
         }
         Ok(())
     };
@@ -105,10 +97,6 @@ fn differences(want: &[Verdict], got: &[Verdict]) -> Result<(), Apart> {
         return Err("no Check*.lean".to_string().into());
     }
     let apart: Vec<_> = want.iter().zip(got).filter(|(w, g)| w != g).collect();
-    let kind = match apart.iter().all(|(_, g)| g.ended()) && want.len() == got.len() {
-        true => Kind::Ended,
-        false => Kind::Verdict,
-    };
     let differ: Vec<String> = apart
         .into_iter()
         .map(|(w, g)| {
@@ -119,8 +107,7 @@ fn differences(want: &[Verdict], got: &[Verdict]) -> Result<(), Apart> {
         })
         .collect();
     if !differ.is_empty() {
-        let said = differ.join("; ");
-        return Err(Apart { kind, said });
+        return Err(differ.join("; ").into());
     }
     if want.len() != got.len() {
         let (want, got) = (want.len(), got.len());
@@ -516,29 +503,11 @@ mod tests {
             e.said.starts_with("lake build Check: stock exits 1"),
             "{e:?}"
         );
-        assert_eq!(e.kind, Kind::Verdict);
+        assert_eq!(e.kind, crate::soundness_corpus::Kind::Verdict);
         assert!(differences(&[], &[]).is_err());
         assert!(differences(&[rejected()], &[]).is_err());
-        // spec 040 FR111: checks that ended before they accepted anything are told from all others, also beside
-        // one that accepts what stock Lean refuses.
-        let ended = || verdict("lake build Check", 134, &[]);
-        let crashed = || verdict("editor Check.lean", CRASHED, &["the server's end"]);
-        let named = || {
-            verdict(
-                "lake build Check",
-                134,
-                &["'boom' depends on axioms: [propext]"],
-            )
-        };
-        let kind = |got: Vec<Verdict>| {
-            let want: Vec<_> = got.iter().map(|_| rejected()).collect();
-            differences(&want, &got).unwrap_err().kind
-        };
-        assert_eq!(kind(vec![rejected(), ended(), crashed()]), Kind::Ended);
-        assert_eq!(kind(vec![ended(), named()]), Kind::Verdict);
-        assert_eq!(kind(vec![ended(), accepted]), Kind::Verdict);
-        let fewer = differences(&[rejected(), rejected()], &[ended()]);
-        assert_eq!(fewer.unwrap_err().kind, Kind::Verdict);
+        let ended = verdict("lake build Check", 134, &[]);
+        assert!(differences(&[rejected()], &[ended]).is_err());
     }
 
     /// spec 040 FR95: slean's REPL is held to stock `lean`'s verdicts, the numbers of `native_decide`'s

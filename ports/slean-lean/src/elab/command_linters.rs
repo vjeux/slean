@@ -55,9 +55,6 @@ fn name(parts: &[&str]) -> Name {
 }
 
 static ELAB_LINT: LeanLazy<Name> = LeanLazy::new(|| name(&["Elab", "lint"]));
-static TRACE_PROFILER: LeanLazy<Name> = LeanLazy::new(|| name(&["trace", "profiler"]));
-static TRACE_PROFILER_USE_HEARTBEATS: LeanLazy<Name> =
-    LeanLazy::new(|| name(&["trace", "profiler", "useHeartbeats"]));
 
 fn compose(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
@@ -110,12 +107,11 @@ pub(crate) fn is_tracing_enabled_for(opts: &Options, cls: &Name) -> bool {
     crate::data::util::trace::check_trace_option(&Value::from_obj(inherited), opts, cls.clone())
 }
 
-fn get_bool(opts: &Options, n: &Name, default: bool) -> bool {
-    crate::core::rt::options::get_bool(opts, n, default)
-}
-
 fn now(opts: &Options) -> f64 {
-    if get_bool(opts, TRACE_PROFILER_USE_HEARTBEATS.get(), false) {
+    if crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER_USE_HEARTBEATS.get(),
+    ) {
         crate::core::rt::imports::get_num_heartbeats()
             .to_small()
             .unwrap_or(usize::MAX) as f64
@@ -146,7 +142,10 @@ pub fn with_trace_node<T>(
         return k(m);
     }
     let cls_enabled = is_tracing_enabled_for(&opts, cls);
-    let profiler = get_bool(&opts, TRACE_PROFILER.get(), false);
+    let profiler = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER.get(),
+    );
     if !(cls_enabled || profiler) {
         return k(m);
     }
@@ -706,11 +705,12 @@ pub fn prev_linter_states_task(
 
 // ---- the asynchronous runners ----
 
-static ELAB_ASYNC: LeanLazy<Name> = LeanLazy::new(|| name(&["Elab", "async"]));
-
 /// `Elab.async.get (← getOptions)`.
 fn elab_async(m: &mut CommandM<'_>) -> R<bool> {
-    Ok(get_bool(&options(m)?, ELAB_ASYNC.get(), false))
+    Ok(crate::data::data::options::get(
+        &options(m)?,
+        crate::lean_globals::lean::core_m::R_ASYNC.get(),
+    ))
 }
 
 /// `promise.resultD dflt` (`promise.result?.map (sync := true) (·.getD dflt)`).

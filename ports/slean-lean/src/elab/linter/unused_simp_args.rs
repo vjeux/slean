@@ -40,8 +40,10 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     use lean_types::lean::syntax::RangeApi as _;
     let lo = get_linter_options(m)?;
-    if !crate::elab::linter::init::get_linter_value(&name(&["linter", "unusedSimpArgs"]), true, &lo)
-    {
+    if !crate::elab::linter::init::get_linter_value(
+        crate::lean_globals::lean::elab::tactic::simp::UNUSED_SIMP_ARGS.get(),
+        &lo,
+    ) {
         return Ok(());
     }
     if crate::data::vocab::syntax::get_range_q(cmd_stx, false)

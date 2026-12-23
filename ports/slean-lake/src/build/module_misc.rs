@@ -36,11 +36,11 @@ use crate::util::io::on_disk as exists;
 #[lean_obj::lean_export("Lake.Module.checkArtifactsExist", world, boxed)]
 pub fn check_artifacts_exist(m: Obj, is_module: bool) -> bool {
     // spec 017 FR45: a module held natively has its parts in its `.slean` (or a store).
-    if let Some((held, name)) = crate::build::native_slean::held(&m) {
+    if let Some((held, _)) = crate::build::native_slean::held(&m) {
         // spec 017 FR46: `leanir`'s files, of a module whose code generation is postponed
         // (`module_imports::native_artifacts_in`): its `.slean` has no IR.
         let postponed = || {
-            let parts = crate::build::native_slean::part_hashes(&m, &held, &name);
+            let parts = crate::build::native_slean::part_hashes(&m, &held);
             is_module && parts.is_ok_and(|p| !p.contains_key(&Part::IrSig))
         };
         let of_leanir = [md::ir_sig_file, md::ir_file, md::c_file];

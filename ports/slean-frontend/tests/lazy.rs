@@ -49,7 +49,7 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
     .expect("accepted from the .olean files");
     // The package pack of the target's closure, alone in its directory.
     let closure = slean_olean::closure::open_closure(
-        &slean_olean::closure::SearchPath::new(vec![lib.clone()]),
+        &slean_olean::closure::in_library(&lib),
         std::slice::from_ref(&target),
     )
     .expect("the closure");
@@ -99,7 +99,7 @@ fn closure_of(
     target: &[String],
 ) -> Vec<slean_olean::closure::ClosureModule> {
     slean_olean::closure::open_closure(
-        &slean_olean::closure::SearchPath::new(vec![lib.to_path_buf()]),
+        &slean_olean::closure::in_library(lib),
         std::slice::from_ref(&target.to_vec()),
     )
     .expect("the closure")
@@ -120,14 +120,15 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
     let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
     let closure = closure_of(&lib, &target);
     // `Init.Prelude` and the modules after it up to the middle of the closure in `core.slean`, the
-    // others but the target in a second package pack, the target in its own `.slean`.
+    // others but the target in the pack of an install, the target in its own `.slean`.
     let half: std::collections::HashSet<String> = closure[..closure.len() / 2]
         .iter()
         .map(|m| m.name.join("."))
         .collect();
     let first = module_packs(&closure, |n| half.contains(n));
     let second = module_packs(&closure, |n| !half.contains(n) && n != "Init.Core");
-    let dir = std::env::temp_dir().join(format!("slean-lchk-packs-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("slean-lchk-packs-{}", std::process::id()));
+    let dir = slean_base::layout::Layout::by_default("p", &scratch.join("p")).lib;
     std::fs::create_dir_all(dir.join("Init")).expect("the packs' directory");
     std::fs::write(
         dir.join("core.slean"),
@@ -135,8 +136,9 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
     )
     .expect("core.slean");
     std::fs::write(
-        dir.join("Rest.package.slean"),
-        slean_pack::merge::package_of(second.iter()).expect("the second package pack"),
+        dir.join(slean_pack::cdn::install::PACK_FILE),
+        slean_pack::merge::packages_of(second.iter().map(|pack| ("p", pack)))
+            .expect("the second package pack"),
     )
     .expect("the second package pack's file");
     let own_bytes = slean_pack::adapter::module_pack(
@@ -168,7 +170,7 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
         let from_packs = match from_packs {
             Ok(c) => c,
             Err(e) => {
-                let _ = std::fs::remove_dir_all(&dir);
+                let _ = std::fs::remove_dir_all(&scratch);
                 panic!("fresh {fresh}: declined from the packs: {e:?}");
             }
         };
@@ -181,7 +183,7 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
             "fresh {fresh}: {from_packs:?}"
         );
     }
-    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&scratch);
 }
 
 /// spec 010 FR58, spec 017 FR53, DEC-12: a closure whose every module is held in its own `.slean`

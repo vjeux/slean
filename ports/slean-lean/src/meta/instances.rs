@@ -104,7 +104,6 @@ pub fn compute_synth_order(
     inst: &Expr,
     proj_info: Option<&lean_types::lean::proj_fns::ProjectionFunctionInfo>,
 ) -> MetaResult<Vec<usize>> {
-    use lean_types::lean::data::options::OptionApi as _;
     m.with_transparency(TransparencyMode::Reducible, |m| {
         let inst_ty = m.infer_type(inst.clone())?;
         let r = crate::meta::meta_telescope::exports::forall_meta_telescope_reducing(
@@ -130,7 +129,7 @@ pub fn compute_synth_order(
             let check = {
                 let opt = crate::lean_globals::lean::meta::instances::CHECK_SYNTH_ORDER.get();
                 let opts = m.options().clone();
-                crate::data::data::options::get_bool(&opts, opt.name(), opt.def_value().get())
+                crate::data::data::options::get(&opts, opt)
             };
             let mut synthed: Vec<usize> = Vec::new();
             let mut to_synth: Vec<usize> = (0..arg_mvars.len())
@@ -386,10 +385,6 @@ fn instance_ext_add(
     scoped_ext_add(m, ext, entry, attr_kind)
 }
 
-names! {
-    O_WARN_CLASS_DEF_REDUCIBILITY = "warn.classDefReducibility";
-}
-
 /// `addInstance declName attrKind prio`.
 pub fn add_instance(
     m: &mut MetaM<'_>,
@@ -429,10 +424,9 @@ pub fn add_instance(
         if status == 1 {
             // `.semireducible`.
             if matches!(cinfo.view(), ConstantInfoView::DefnInfo { .. }) {
-                if crate::data::data::options::get_bool(
+                if crate::data::data::options::get(
                     m.options(),
-                    O_WARN_CLASS_DEF_REDUCIBILITY.get(),
-                    true,
+                    crate::lean_globals::lean::elab::mutual_def::CLASS_DEF_REDUCIBILITY.get(),
                 ) {
                     let msg = m!(
                         "Definition `",

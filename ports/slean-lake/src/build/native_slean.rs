@@ -48,8 +48,8 @@ fn dotted(lib: &Path, olean: &Path) -> Option<String> {
     slean_base::modname::of_path(&olean.strip_prefix(lib).ok()?.with_extension(""))
 }
 
-/// Where module `m` is held natively, in native mode, and its dotted name: as `lean` reads it from its package's library
-/// directory, and never from another one's, whose modules may have the same names.
+/// The pack that module `m` is in, in native mode (`slean_pack::held`), and its dotted name: as `lean` reads it from its
+/// package's library directory, and never from another one's, whose modules may have the same names.
 pub fn held(m: &Obj) -> Option<(Held, String)> {
     if !enabled() {
         return None;
@@ -57,8 +57,7 @@ pub fn held(m: &Obj) -> Option<(Held, String)> {
     let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
     let olean = path(&md::olean_file(m.clone()));
     let name = dotted(&lib, &olean)?;
-    let held = slean_pack::held::find(&lib, &name)?;
-    Some((held, name))
+    Some((slean_pack::held::find(&lib, &name)?, name))
 }
 
 /// spec 017 DEC-12: module `m`, whose outputs were removed, out of the package pack holding it, if one
@@ -110,11 +109,11 @@ pub fn olean_files(olean: &FilePath) -> Vec<PathBuf> {
 /// records them itself (the trace may be that of the build before: Lake writes the new one after this). For a module of
 /// its package's pack they are in the trace that the install wrote with it. Where neither says them, the parts are made
 /// from the pack, and hashed.
-pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<Part, PartHash>, String> {
+pub fn part_hashes(m: &Obj, held: &Held) -> Result<HashMap<Part, PartHash>, String> {
     let recorded = match held {
         Held::Own(_) => slean_pack::held::part_hashes(held)
             .map(|t| t.into_iter().map(|(p, h)| (p, PartHash::new(h))).collect()),
-        Held::Package(_) => recorded_part_hashes(&path(&md::trace_file(m.clone()))),
+        Held::Package(..) => recorded_part_hashes(&path(&md::trace_file(m.clone()))),
     };
     if let Some(recorded) = recorded {
         return Ok(recorded);
@@ -124,7 +123,7 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<Part, Par
     // waits for this one (a deadlock when the workers were rayon's: Lake's tests/lake/tests/trace,
     // a numeric trace).
     let files = slean_base::sync::scope(|s| {
-        s.spawn(|| slean_pack::held::module_files(held, name))
+        s.spawn(|| slean_pack::held::module_files(held))
             .join()
             .map_err(|_| "decoding panicked".to_string())
     })??;
@@ -137,12 +136,8 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<Part, Par
 /// The hashes of a module's parts as the trace in the file `trace` records them, among its outputs (`o`, `rs`, `r`).
 fn recorded_part_hashes(trace: &Path) -> Option<HashMap<Part, PartHash>> {
     let outputs = crate::build::common::recorded_outputs(trace)?;
-    let others = ["rs", "r"].iter().filter_map(|k| outputs.get(*k));
-    let data = outputs.get("o")?.as_array()?;
-    data.iter()
-        .chain(others)
-        .map(|v| PartHash::of_record(v).map(|(h, part)| (part, h)))
-        .collect()
+    let parts = PartHash::of_outputs(&outputs, &["rs", "r"])?;
+    Some(parts.into_iter().collect())
 }
 
 /// spec 017 FR45: module `m`'s own `.slean`, when it is held in its own file (not in a store,
@@ -150,7 +145,7 @@ fn recorded_part_hashes(trace: &Path) -> Option<HashMap<Part, PartHash>> {
 pub fn own_file(m: &Obj) -> Option<PathBuf> {
     match held(m)?.0 {
         Held::Own(p) => Some(p),
-        Held::Package(_) => None,
+        Held::Package(..) => None,
     }
 }
 
@@ -179,17 +174,12 @@ mod tests {
     fn cached_slean_files_are_named_by_all_their_parts() {
         let dir = Path::new("/c/artifacts");
         let version = |private: u64| {
-            let outputs = serde_json::json!({
-                "m": true,
-                "o": [
-                    "3e6e28f822f4d526.olean",
-                    "0d41fd905f605c9f.olean.server",
-                    format!("{private:016x}.olean.private"),
-                ],
-                "rs": "a3ffc5d8d85b838c.ir.sig",
-                "r": "fca1cdad70b82118.ir",
-                "i": "78d3bc6922cd13a4.ilean",
-            });
+            let outputs = format!(
+                r#"{{"m":true,"o":["3e6e28f822f4d526.olean","0d41fd905f605c9f.olean.server",
+                "{private:016x}.olean.private"],"rs":"a3ffc5d8d85b838c.ir.sig","r":"fca1cdad70b82118.ir",
+                "i":"78d3bc6922cd13a4.ilean"}}"#
+            );
+            let outputs = crate::build::common::json_of(&outputs).unwrap();
             cached_file(dir, &ModuleHash::of_outputs(&outputs).unwrap())
         };
         assert_eq!(
@@ -210,21 +200,17 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("slean-parts-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let f = dir.join("M.trace");
-        let trace = |outputs: serde_json::Value| {
-            serde_json::json!({
-                "schemaVersion": "2025-09-10", "depHash": "0000000000000009", "inputs": [], "outputs": outputs,
-                "log": [], "synthetic": false,
-            })
+        let trace = |outputs: &str| {
+            format!(
+                r#"{{"schemaVersion":"2025-09-10","depHash":"0000000000000009","inputs":[],"outputs":{outputs},
+                "log":[],"synthetic":false}}"#
+            )
         };
-        let outputs = serde_json::json!({
-            "m": true,
-            "o": ["0000000000000001.olean", "0000000000000002.olean.server", "0000000000000003.olean.private"],
-            "rs": "0000000000000004.ir.sig",
-            "r": "0000000000000005.ir",
-            "i": "0000000000000006.ilean",
-        });
         assert!(recorded_part_hashes(&f).is_none(), "no trace");
-        let good = trace(outputs).to_string();
+        let good = trace(
+            r#"{"m":true,"o":["0000000000000001.olean","0000000000000002.olean.server","0000000000000003.olean.private"],
+            "rs":"0000000000000004.ir.sig","r":"0000000000000005.ir","i":"0000000000000006.ilean"}"#,
+        );
         std::fs::write(&f, &good).unwrap();
         let p = recorded_part_hashes(&f).expect("recorded");
         for (part, n) in Part::LEVELS.into_iter().zip(1..) {
@@ -233,8 +219,8 @@ mod tests {
         assert_eq!(p.len(), 5);
         for other in [
             good.replacen('{', &format!("{{\"slean\": \"{}\",\n ", "0".repeat(32)), 1),
-            trace(serde_json::Value::Null).to_string(),
-            trace(serde_json::json!({"o": ["1.olean"]})).to_string(),
+            trace("null"),
+            trace(r#"{"o":["1.olean"]}"#),
             "9".into(),
             "{".into(),
         ] {

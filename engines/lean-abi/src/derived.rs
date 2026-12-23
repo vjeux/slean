@@ -298,11 +298,11 @@ pub fn instantiation(item: &syn::Item) -> syn::Result<Option<TokenStream>> {
                 .iter()
                 .filter(|i| matches!(i, syn::FnArg::Typed(_)))
                 .count();
-            let sym = format!(
-                "{}{}",
-                crate::mangle(method),
-                if m.args.boxed { "___boxed" } else { "" }
-            );
+            let sym = if m.args.boxed {
+                crate::mangle_boxed(method)
+            } else {
+                crate::mangle(method)
+            };
             let n = proc_macro2::Literal::usize_unsuffixed(arity);
             let irust = &e.sig.ident;
             let closure = format_ident!("{}_closure", irust);

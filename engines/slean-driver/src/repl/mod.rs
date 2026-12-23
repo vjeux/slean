@@ -23,9 +23,10 @@ mod tactic;
 
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptView};
-use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
+use lean_types::lean::data::json::basic::{Json, JsonView};
 use lean_types::prelude::*;
 use slean_base::toolchain::Toolchain;
+use slean_lean::data::data::json::{jnat, jobj, jstr};
 use std::io::{BufRead, Write};
 
 /// The command-mode options (`REPL.CommandOptions`).
@@ -329,30 +330,9 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
     ))))
 }
 
-/// A JSON string.
-pub fn jstr(s: &str) -> Json {
-    Json::str(LString::new(s))
-}
-
-/// A JSON natural number.
-pub fn jnat(n: &Nat) -> Json {
-    Json::num(slean_lean::data::data::json::from_nat(n.clone()))
-}
-
-/// `Json.mkObj` of the fields, in order.
-pub fn mk_obj(fields: Vec<(&str, Json)>) -> Json {
-    let list = lean_types::List::from_vec(
-        fields
-            .into_iter()
-            .map(|(k, v)| lean_types::Prod::new(LString::new(k), v))
-            .collect(),
-    );
-    slean_lean::data::data::json::mk_obj(&list)
-}
-
 /// `toString (toJson (⟨msg⟩ : Error))`: `{"message": msg}`, as `Json.pretty` prints it.
 pub fn error_json(msg: &str) -> String {
-    pretty(&mk_obj(vec![("message", jstr(msg))]))
+    pretty(&jobj(vec![("message", jstr(msg))]))
 }
 
 /// `toString j`: `Json.pretty j` (line width 80).
@@ -491,13 +471,13 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             }
             pickle::pickle_command(&state.cmd_states[i_env(&env, state)], &pickle_to)
                 .map_err(io_uncaught)?;
-            Ok(mk_obj(vec![("env", jnat(&env))]))
+            Ok(jobj(vec![("env", jnat(env))]))
         }
         Input::UnpickleEnvironment { unpickle_env_from } => {
             let s = pickle::unpickle_command(&unpickle_env_from).map_err(io_uncaught)?;
             let id = state.cmd_states.len();
             state.cmd_states.push(s);
-            Ok(mk_obj(vec![("env", jnat(&Nat::small(id)))]))
+            Ok(jobj(vec![("env", jnat(Nat::small(id)))]))
         }
         Input::PickleProofState {
             proof_state,
@@ -540,7 +520,7 @@ fn run_command(
 
 /// `{"message": msg}` as a JSON value.
 pub fn error_value(msg: &str) -> Json {
-    mk_obj(vec![("message", jstr(msg))])
+    jobj(vec![("message", jstr(msg))])
 }
 
 /// `slean repl`: Lean's runtime initialized as `lean`'s is, then the reference REPL's `main`.

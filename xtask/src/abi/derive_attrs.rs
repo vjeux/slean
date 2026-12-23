@@ -2444,7 +2444,11 @@ fn ir_decls(search: &[PathBuf], module: &str) -> Option<FxHashMap<String, (Vec<b
                     d.name().to_string(),
                     (
                         ps.iter().map(|p| p.borrow).collect::<Vec<bool>>(),
-                        if boxed { format!("{sym}___boxed") } else { sym },
+                        if boxed {
+                            slean_base::symbol::boxed(&sym)
+                        } else {
+                            sym
+                        },
                     ),
                 )
             })

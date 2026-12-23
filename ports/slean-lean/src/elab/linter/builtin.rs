@@ -22,8 +22,7 @@ lean_obj::global! {
 /// `getLinterSuspiciousUnexpanderPatterns o` (default on).
 pub fn get_linter_suspicious_unexpander_patterns(o: &LinterOptions) -> bool {
     crate::elab::linter::init::get_linter_value(
-        &name(&["linter", "suspiciousUnexpanderPatterns"]),
-        true,
+        crate::lean_globals::lean::linter::builtin::LINTER_SUSPICIOUS_UNEXPANDER_PATTERNS.get(),
         o,
     )
 }

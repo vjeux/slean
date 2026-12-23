@@ -1,0 +1,221 @@
+Every input of every job that slean does itself (spec 031 FR136), changed alone: a workspace with a job of each kind,
+and a step for each input. Step 128 of `cargo xtask lake-slean-check` holds what each step builds again, the traces and
+the commands to stock Lake's. The inputs that Lake leaves out of its traces on purpose have a step too: its title ends
+with "nothing", since that's what it builds.
+
+--! run lake build -v app loud A:static A:static.export A:shared P:shared Post:static Post:shared +A:c +A:dynlib own_o more_o lean_o cee own_so lean_so a_program thin_a whole_so
+
+--! file lakefile.lean
+import Lake
+open Lake DSL System
+
+package inputs where
+  moreLeancArgs := #["-DOF_PACKAGE=1"]
+  weakLeancArgs := #["-DWEAK_OF_PACKAGE=1"]
+  moreLinkArgs := #["-Wl,-z,noexecstack"]
+  weakLinkArgs := #["-Wl,-z,now"]
+
+/-- An object of the package's own, by a C compiler that it names; a header that the C includes is traced by hand. -/
+target own_o pkg : FilePath := do
+  let src ← inputTextFile <| pkg.dir / "own.c"
+  let header ← inputTextFile <| pkg.dir / "own.h"
+  let ofHeader : JobM BuildTrace := do
+    let _ ← header.await
+    return header.getTrace
+  buildO (pkg.buildDir / "c" / "own.o") src #["-I", pkg.dir.toString, "-DWEAK=1"] #["-fPIC", "-DTRACED=1"] "cc" ofHeader
+
+/-- The type of `buildO`. -/
+abbrev BuildO :=
+  FilePath → Job FilePath → Array String → Array String → FilePath → JobM BuildTrace → SpawnM (Job FilePath)
+
+unsafe def buildOOfLakeImpl : LogIO BuildO := do
+  let env ← Lean.importModules #[{ module := `Lake }] {} (leakEnv := true)
+  IO.ofExcept <| env.evalConst BuildO {} ``buildO
+
+/-- `buildO` as Lake has it, asked for by its name. (Lean inlines it wherever it's written, as in `own_o`, so that the
+package's own code does its work.) -/
+@[implemented_by buildOOfLakeImpl] opaque buildOOfLake : LogIO BuildO
+
+target more_o pkg : FilePath := do
+  let src ← inputTextFile <| pkg.dir / "more.c"
+  (← buildOOfLake) (pkg.buildDir / "c" / "more.o") src #["-DWEAK=1"] #["-fPIC", "-DTRACED=1"] "cc" getLeanTrace
+
+lean_lib A where
+  roots := #[`A]
+  leanOptions := #[⟨`pp.all, false⟩]
+  moreLeanArgs := #["-DmaxRecDepth=600"]
+  weakLeanArgs := #["-DmaxHeartbeats=300000"]
+  moreLeancArgs := #["-DOF_LIBRARY=1"]
+  weakLeancArgs := #["-DWEAK_OF_LIBRARY=1"]
+  moreLinkArgs := #["-Wl,-z,relro"]
+  weakLinkArgs := #["-Wl,-z,lazy"]
+  moreLinkObjs := #[own_o]
+
+lean_lib P where
+  precompileModules := true
+
+/-- A shared library, by a linker that the package names. -/
+target own_so pkg : Dynlib := do
+  let ofLinker : JobM BuildTrace := return .ofHash (.ofString "linker 1") "linker"
+  buildSharedLib "own" (pkg.buildDir / "c" / nameToSharedLib "own") #[← own_o.fetch] #[]
+    #["-Wl,-z,now"] #["-Wl,-z,relro"] "cc" ofLinker (macosxDeploymentTarget? := some "13.0")
+
+lean_lib Post where
+  leanOptions := #[⟨`compiler.postponeCompile, true⟩]
+  moreLinkLibs := #[]
+
+lean_lib Prog
+
+lean_exe app where
+  root := `Main
+  moreLinkArgs := #["-Wl,-z,relro"]
+  weakLinkArgs := #["-Wl,-z,lazy"]
+
+lean_exe loud where
+  root := `Loud
+  supportInterpreter := false
+
+/-- One by Lean's C compiler. -/
+target lean_o pkg : FilePath := do
+  let src ← inputTextFile <| pkg.dir / "lean.c"
+  buildLeanO (pkg.buildDir / "c" / "lean.o") src #["-DWEAK=1"] #["-fPIC", "-DTRACED=1"]
+
+extern_lib cee pkg := do
+  buildStaticLib (pkg.staticLibDir / nameToStaticLib "cee") #[← lean_o.fetch]
+
+/-- One by Lean's, and a program. -/
+target lean_so pkg : Dynlib := do
+  buildLeanSharedLib "leanown" (pkg.buildDir / "c" / nameToSharedLib "leanown") #[← lean_o.fetch] #[← own_so.fetch]
+    #["-Wl,-z,now"] #["-Wl,-z,relro"] (linkDeps := true) (macosxDeploymentTarget? := some "13.1")
+
+target a_program pkg : FilePath := do
+  let some main ← findModule? `Prog | error "no `Prog`"
+  buildLeanExe ((pkg.buildDir / "c" / "prog").addExtension FilePath.exeExtension) #[← main.co.fetch] #[]
+    #["-Wl,-z,now"] #["-Wl,-z,relro"] (macosxDeploymentTarget? := some "13.2")
+
+target thin_a pkg : FilePath := do
+  buildStaticLib (pkg.buildDir / "c" / nameToStaticLib "thin") #[← own_o.fetch] (thin := true)
+
+/-- A static library as a shared one. (Not a thin one: the system's `ar` writes into it when its objects were made,
+Lean's doesn't.) -/
+target whole_so pkg : FilePath := do
+  let whole ← buildStaticLib (pkg.buildDir / "c" / nameToStaticLib "whole") #[← own_o.fetch]
+  buildLeanSharedLibOfStatic whole #["-Wl,-z,now"] #["-Wl,-z,relro"]
+--! file own.c
+#include "own.h"
+unsigned own(unsigned n) { return n + OWN + TRACED; }
+--! file own.h
+#define OWN 1
+--! file more.c
+unsigned more(unsigned n) { return n; }
+--! file lean.c
+#include <lean/lean.h>
+unsigned of_lean(unsigned n) { return n + TRACED; }
+--! file A.lean
+import A.B
+@[extern "own"] opaque own (n : UInt32) : UInt32
+@[extern "of_lean"] opaque ofLean (n : UInt32) : UInt32
+def a (n : UInt32) : UInt32 := own n + ofLean n + b n
+--! file A/B.lean
+def b (n : UInt32) : UInt32 := n + 1
+--! file P.lean
+def p (n : Nat) : Nat := n + 1
+--! file Post.lean
+module
+public def post (n : UInt32) : UInt32 := n * 3
+--! file Main.lean
+import A
+import P
+def main : IO Unit := IO.println s!"{a 1} {p 1}"
+--! file Loud.lean
+def main : IO Unit := IO.println "loud"
+--! file Prog.lean
+def main : IO Unit := IO.println "prog"
+
+--! step nothing
+--! step the text of a module
+--! edit A/B.lean: n + 1 ==> n + 2
+--! step a comment of a module, which leaves its C as it was
+--! edit A/B.lean: def b ==> /- b -/ def b
+--! step the C of the package's own object
+--! edit own.c: n + OWN ==> n + n + OWN
+--! step the header that it includes
+--! edit own.h: OWN 1 ==> OWN 2
+--! step the C of Lean's object
+--! edit lean.c: n + TRACED ==> n + n + TRACED
+--! step `buildO`'s arguments
+--! edit lakefile.lean: pkg.dir.toString, "-DWEAK=1"] #["-fPIC", "-DTRACED=1"] ==> pkg.dir.toString, "-DWEAK=1"] #["-fPIC", "-DTRACED=2"]
+--! step `buildO`'s weak arguments, which build nothing
+--! edit lakefile.lean: pkg.dir.toString, "-DWEAK=1"] ==> pkg.dir.toString, "-DWEAK=2"]
+--! step `buildO`'s compiler, which builds nothing
+--! edit lakefile.lean: "-DTRACED=2"] "cc" ==> "-DTRACED=2"] "gcc"
+--! step the arguments of Lake's own `buildO`
+--! edit lakefile.lean: #["-DWEAK=1"] #["-fPIC", "-DTRACED=1"] "cc" getLeanTrace ==> #["-DWEAK=1"] #["-fPIC", "-DTRACED=2"] "cc" getLeanTrace
+--! step the C that it's given
+--! edit more.c: return n; ==> return n + 1;
+--! step its weak arguments, which build nothing
+--! edit lakefile.lean: #["-DWEAK=1"] #["-fPIC", "-DTRACED=2"] "cc" getLeanTrace ==> #["-DWEAK=2"] #["-fPIC", "-DTRACED=2"] "cc" getLeanTrace
+--! step its compiler, which builds nothing
+--! edit lakefile.lean: #["-DWEAK=2"] #["-fPIC", "-DTRACED=2"] "cc" getLeanTrace ==> #["-DWEAK=2"] #["-fPIC", "-DTRACED=2"] "gcc" getLeanTrace
+--! step `buildLeanO`'s arguments
+--! edit lakefile.lean: #["-DWEAK=1"] #["-fPIC", "-DTRACED=1"] ==> #["-DWEAK=1"] #["-fPIC", "-DTRACED=2"]
+--! step `buildLeanO`'s weak arguments, which build nothing
+--! edit lakefile.lean: #["-DWEAK=1"] #["-fPIC", "-DTRACED=2"] ==> #["-DWEAK=2"] #["-fPIC", "-DTRACED=2"]
+--! step the trace that the package gives `buildSharedLib`
+--! edit lakefile.lean: linker 1 ==> linker 2
+--! step `buildSharedLib`'s arguments
+--! edit lakefile.lean: #["-Wl,-z,relro"] "cc" ofLinker ==> #["-Wl,-z,norelro"] "cc" ofLinker
+--! step `buildSharedLib`'s weak arguments, which build nothing
+--! edit lakefile.lean: #["-Wl,-z,now"] #["-Wl,-z,norelro"] "cc" ==> #["-Wl,-z,lazy"] #["-Wl,-z,norelro"] "cc"
+--! step the macOS that `buildSharedLib` is told, on every system
+--! edit lakefile.lean: some "13.0" ==> some "14.0"
+--! step `buildLeanSharedLib`'s arguments
+--! edit lakefile.lean: #["-Wl,-z,relro"] (linkDeps := true) ==> #["-Wl,-z,norelro"] (linkDeps := true)
+--! step whether it's linked with its libraries' own, which builds nothing
+--! edit lakefile.lean: #["-Wl,-z,norelro"] (linkDeps := true) ==> #["-Wl,-z,norelro"] (linkDeps := false)
+--! step the macOS that `buildLeanSharedLib` is told, which builds nothing
+--! edit lakefile.lean: some "13.1" ==> some "14.1"
+--! step the macOS that `buildLeanExe` is told
+--! edit lakefile.lean: some "13.2" ==> some "14.2"
+--! step `buildLeanExe`'s arguments
+--! edit lakefile.lean: #[← main.co.fetch] #[]\n    #["-Wl,-z,now"] #["-Wl,-z,relro"] ==> #[← main.co.fetch] #[]\n    #["-Wl,-z,now"] #["-Wl,-z,norelro"]
+--! step whether a static library is a thin one, which builds nothing
+--! edit lakefile.lean: (thin := true) ==> (thin := false)
+--! step `buildLeanSharedLibOfStatic`'s arguments
+--! edit lakefile.lean: OfStatic whole #["-Wl,-z,now"] #["-Wl,-z,relro"] ==> OfStatic whole #["-Wl,-z,now"] #["-Wl,-z,norelro"]
+--! step its weak ones, which build nothing
+--! edit lakefile.lean: OfStatic whole #["-Wl,-z,now"] ==> OfStatic whole #["-Wl,-z,lazy"]
+--! step a library's options for `lean`
+--! edit lakefile.lean: `pp.all, false ==> `pp.all, true
+--! step its arguments for `lean`
+--! edit lakefile.lean: maxRecDepth=600 ==> maxRecDepth=700
+--! step its weak ones, which build nothing
+--! edit lakefile.lean: maxHeartbeats=300000 ==> maxHeartbeats=400000
+--! step its arguments for `leanc`
+--! edit lakefile.lean: "-DOF_LIBRARY=1" ==> "-DOF_LIBRARY=2"
+--! step its weak ones, which build nothing
+--! edit lakefile.lean: "-DWEAK_OF_LIBRARY=1" ==> "-DWEAK_OF_LIBRARY=2"
+--! step the package's arguments for `leanc`
+--! edit lakefile.lean: "-DOF_PACKAGE=1" ==> "-DOF_PACKAGE=2"
+--! step the package's arguments for the linker, which its `extern_lib`'s shared library is given without a trace
+--! edit lakefile.lean: -Wl,-z,noexecstack ==> -Wl,-z,execstack
+--! step the library's arguments for the linker
+--! edit lakefile.lean: #["-Wl,-z,relro"]\n  weakLinkArgs := #["-Wl,-z,lazy"]\n  moreLinkObjs ==> #["-Wl,-z,norelro"]\n  weakLinkArgs := #["-Wl,-z,lazy"]\n  moreLinkObjs
+--! step its weak ones, which build nothing
+--! edit lakefile.lean: weakLinkArgs := #["-Wl,-z,lazy"]\n  moreLinkObjs ==> weakLinkArgs := #["-Wl,-z,now"]\n  moreLinkObjs
+--! step its objects from elsewhere
+--! edit lakefile.lean: moreLinkObjs := #[own_o] ==> moreLinkObjs := #[own_o, more_o]
+--! step its libraries from elsewhere
+--! edit lakefile.lean: moreLinkLibs := #[] ==> moreLinkLibs := #[own_so]
+--! step its backend, by the name of the one that it had, which builds nothing
+--! edit lakefile.lean: moreLinkLibs := #[own_so] ==> moreLinkLibs := #[own_so]\n  backend := .c
+--! step a program's arguments for the linker
+--! edit lakefile.lean: root := `Main\n  moreLinkArgs := #["-Wl,-z,relro"] ==> root := `Main\n  moreLinkArgs := #["-Wl,-z,norelro"]
+--! step whether a program holds an interpreter
+--! edit lakefile.lean: supportInterpreter := false ==> supportInterpreter := true
+--! step a library precompiled no more
+--! edit lakefile.lean: precompileModules := true ==> precompileModules := false
+--! step a library whose code `leanir` compiles, no more
+--! edit lakefile.lean: compiler.postponeCompile, true ==> compiler.postponeCompile, false
+--! step the build type
+--! edit lakefile.lean: package inputs where ==> package inputs where\n  buildType := .debug

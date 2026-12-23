@@ -53,7 +53,6 @@ static NAME_CASES: LeanStatic<Name> = LeanStatic::new();
 static NAME_X: LeanStatic<Name> = LeanStatic::new();
 static NAME_ELAB_INDUCTION: LeanStatic<Name> = LeanStatic::new();
 static TRACE_INDUCTION: LeanStatic<Name> = LeanStatic::new();
-static OPT_CUSTOM_ELIMINATORS: LeanStatic<Name> = LeanStatic::new();
 
 fn dotted(parts: &[&str]) -> Name {
     parts.iter().fold(names::anonymous(), |n, s| {
@@ -78,7 +77,6 @@ pub fn init() {
     NAME_CASES.set(names::simple("cases"));
     NAME_X.set(names::simple("x"));
     TRACE_INDUCTION.set(dotted(&["Elab", "induction"]));
-    OPT_CUSTOM_ELIMINATORS.set(dotted(&["tactic", "customEliminators"]));
 }
 
 fn small(n: &Nat) -> usize {
@@ -736,7 +734,10 @@ pub fn get_elim_name_info(
     };
     if syntax::is_none(opt_elim_id) {
         let opts = calls::options(meta(t));
-        if calls::options_get_bool(&opts, OPT_CUSTOM_ELIMINATORS.get(), true) {
+        if crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::elab::tactic::induction::TACTIC_CUSTOM_ELIMINATORS.get(),
+        ) {
             let r = crate::tactic::meta::tactic::elim_info::get_custom_eliminator_q(
                 meta(t),
                 targets,
@@ -1507,18 +1508,19 @@ pub fn get_user_generalizing_fvar_ids(
     })
 }
 
-static OPT_FUN_INDUCTION_UNFOLDING: LeanStatic<Name> = LeanStatic::new();
 static TRACE_CASES: LeanStatic<Name> = LeanStatic::new();
 
 /// The closed terms of the induction tactics' entry points.
 pub fn init_entry_points() {
-    OPT_FUN_INDUCTION_UNFOLDING.set(dotted(&["tactic", "fun_induction", "unfolding"]));
     TRACE_CASES.set(dotted(&["Elab", "cases"]));
 }
 
 fn fun_induction_unfolding(t: &mut TacticM<'_>) -> bool {
     let opts = calls::options(meta(t));
-    calls::options_get_bool(&opts, OPT_FUN_INDUCTION_UNFOLDING.get(), true)
+    crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::tactic::induction::TACTIC_FUN_INDUCTION_UNFOLDING.get(),
+    )
 }
 
 /// `match expandInduction? stx with | some stxNew => withMacroExpansion stx stxNew (evalTactic

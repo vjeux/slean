@@ -593,14 +593,6 @@ pub fn run_frontend_unsafe_12(
     )
 }
 
-/// `opt.get opts` for a `Bool` option.
-fn bool_option(
-    opts: &lean_types::lean::data::options::Options,
-    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
-) -> bool {
-    crate::data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
-}
-
 /// spec 043 FR2: the info trees of a run that saves or loads a snapshot (`--incr-save`,
 /// `--incr-load`), for its `.ilean`, as a run without either reports them. Such a run keeps full
 /// snapshots (`internal.cmdlineSnapshots` off, which the commands a loaded snapshot gives keep in
@@ -949,17 +941,13 @@ pub(crate) fn run_frontend_with_c(
     // with a snapshot elaborates, reports and collects its lints as that run would.
     let plain_minimal = {
         use lean_types::lean::setup::ModuleSetupApi as _;
-        let key = crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get();
-        let key = key.name();
-        setup_q
+        let opt = crate::lean_globals::lean::core_m::CMDLINE_SNAPSHOTS.get();
+        let of_setup = setup_q
             .get()
-            .and_then(|s| {
-                crate::data::data::options::get_bool_q(
-                    &crate::data::util::lean_options::to_options(s.options().clone()),
-                    key,
-                )
-            })
-            .or_else(|| crate::data::data::options::get_bool_q(&opts, key))
+            .map(|s| crate::data::util::lean_options::to_options(s.options().clone()));
+        of_setup
+            .and_then(|opts| crate::data::data::options::get_q(&opts, opt))
+            .or_else(|| crate::data::data::options::get_q(&opts, opt))
             .unwrap_or(true)
     };
     // default `cmdlineSnapshots` to true (not done as default value for API back-compat reasons)
@@ -1292,7 +1280,7 @@ pub(crate) fn run_frontend_with_c(
                     env,
                     &command_lints,
                 );
-                let write_ir = !bool_option(
+                let write_ir = !crate::data::data::options::get(
                     lean_types::lean::data::options::Options::cast_ref(&caps[3]),
                     crate::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
                 );
@@ -1317,13 +1305,7 @@ pub(crate) fn run_frontend_with_c(
         slean_init::system::init::system::io::write_file(ilean_file_name, text)?;
     }
     let profiler_output = crate::lean_globals::lean::util::trace::OUTPUT.get();
-    let out = match crate::data::data::options::find_q(&opts, profiler_output.name()).get() {
-        Some(v) => match v.view() {
-            lean_types::lean::data::kv_map::DataValueView::OfString { v } => Some(v.clone()),
-            _ => None,
-        },
-        None => None,
-    };
+    let out = crate::data::data::options::get_q(&opts, profiler_output);
     let export =
         |snaps: &SnapshotTree| -> Result<lean_types::lean::util::profiler::Profile, IoError> {
             let trace_states: Vec<lean_types::lean::util::trace::TraceState> =
@@ -1351,7 +1333,7 @@ pub(crate) fn run_frontend_with_c(
                 >(profile),
             )),
         )?;
-    } else if bool_option(
+    } else if crate::data::data::options::get(
         &final_opts,
         crate::lean_globals::lean::util::trace::SERVE.get(),
     ) {
