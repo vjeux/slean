@@ -3433,9 +3433,11 @@ impl Translator<'_, '_> {
                     match self.facts.ctors.get(x) {
                         // spec 015 FR46: a small number has no reference count.
                         _ if self.facts.small.contains_key(x) => {}
+                        // (Just in time a case has only told the constructor, not that the value
+                        // is an object.)
                         Some(&(objs, _)) if *n == 1 && self.jit.inline_rc => {
                             let o = self.get(*x);
-                            self.dec_ref_known(o, objs);
+                            self.dec_ref_known(o, objs, *check && !self.jit.is_aot());
                         }
                         _ => {
                             for _ in 0..*n {
@@ -3512,11 +3514,13 @@ impl Translator<'_, '_> {
                         f
                     })
                     .collect();
-                // As Lean's C backend emits a case (`EmitC.emitCases`): two alternatives, the first
-                // a constructor's, are one branch on its tag; otherwise a switch whose last
-                // alternative is its default when it has none (`ensureHasDefault`). Its code trusts
-                // the IR's tags as C's does: no check of a tag beyond the alternatives, no table
-                // for two of them.
+                // Just in time as Lean's interpreter runs a case: `lean_obj_tag` compared with each
+                // alternative's constructor, its error when none has it. In an object file as Lean's
+                // C backend emits one (`EmitC.emitCases`): two alternatives, the first a
+                // constructor's, are one branch on its tag; otherwise a switch whose last alternative
+                // is its default when it has none (`ensureHasDefault`). Its code trusts, as C's does,
+                // that the value is of a constructor the case names: no check of a tag beyond the
+                // alternatives, no table for two of them.
                 // spec 046 FR12: alternatives that are the same code up to the names they bind,
                 // and know the same of the discriminant, share one block (clang's tail merging
                 // of C's identical cases), unless the alternatives learn something apart (a
@@ -3548,14 +3552,17 @@ impl Translator<'_, '_> {
                     .iter()
                     .map(|&r| own[r].expect("a representative's block"))
                     .collect();
-                // spec 046 FR14: a case on an object tests whether it is a scalar first (a
-                // constructor without fields is `lean_box(cidx)`, one with fields an object whose
-                // tag is `cidx`), then the scalar's value or the object's tag among that kind's
-                // alternatives only, the others going to the default: a kind with one
+                // spec 046 FR14: in an object file a case on an object tests whether it is a scalar
+                // first (a constructor that holds nothing at run time is `lean_box(cidx)`, any other
+                // an object whose tag is `cidx`), then the scalar's value or the object's tag among
+                // that kind's alternatives only, the others going to the default: a kind with one
                 // alternative and no default reads nothing more, a kind with none goes to the
                 // default, and when there is no default (every constructor named) a kind no
-                // alternative has is not tested for, nor a kind the discriminant's type excludes.
-                if object && version.is_none() && !alts.is_empty() {
+                // alternative has is not tested for. The discriminant's type says nothing of its
+                // kind: with a field of type `Void` a constructor is a scalar, and the type an `obj`
+                // (#45).
+                let object_file = self.jit.is_aot();
+                if object && object_file && version.is_none() && !alts.is_empty() {
                     let v = self.get(*x);
                     let kind = |refs: bool| -> Vec<(u128, ir::Block)> {
                         alts.iter()
@@ -3574,17 +3581,6 @@ impl Translator<'_, '_> {
                         .find_map(|(a, &blk)| matches!(a, Alt::Default(_)).then_some(blk));
                     let (objects, scalars) = (kind(true), kind(false));
                     match default {
-                        // An `obj` is never a scalar, a `tagged` value always one.
-                        _ if matches!(x_ty, IrType::Object)
-                            && (default.is_some() || !objects.is_empty()) =>
-                        {
-                            self.dispatch_kind(v, false, &objects, default)
-                        }
-                        _ if matches!(x_ty, IrType::Tagged)
-                            && (default.is_some() || !scalars.is_empty()) =>
-                        {
-                            self.dispatch_kind(v, true, &scalars, default)
-                        }
                         None if objects.is_empty() => self.dispatch_kind(v, true, &scalars, None),
                         None if scalars.is_empty() => self.dispatch_kind(v, false, &objects, None),
                         _ => {
@@ -3611,8 +3607,9 @@ impl Translator<'_, '_> {
                         self.b.ins().uextend(types::I32, v)
                     };
                     // The last alternative is the default when none is (`ensureHasDefault`).
-                    let last_is_default =
-                        alts.len() >= 2 && !alts.iter().any(|a| matches!(a, Alt::Default(_)));
+                    let last_is_default = object_file
+                        && alts.len() >= 2
+                        && !alts.iter().any(|a| matches!(a, Alt::Default(_)));
                     let mut entries = Vec::new();
                     let mut default = None;
                     for (k, (a, &blk)) in alts.iter().zip(&blocks).enumerate() {
@@ -3697,10 +3694,9 @@ impl Translator<'_, '_> {
     }
 
     /// spec 046 FR12: a branch on `tag` to the blocks of `entries` (each a tag and its block),
-    /// every other tag going to `otherwise`. As Lean's C backend emits a case
-    /// (`EmitC.emitCases`), one entry is one branch on its tag, and its code trusts the IR's tags
-    /// as C's does: no check of a tag beyond the alternatives; few runs of consecutive tags going
-    /// to one block are a chain of range checks, as clang lowers such a switch, not a table.
+    /// every other tag going to `otherwise`. One entry is one branch on its tag; few runs of
+    /// consecutive tags going to one block are a chain of range checks, as clang lowers such a
+    /// switch, not a table.
     fn dispatch(&mut self, tag: ir::Value, entries: &[(u128, ir::Block)], otherwise: ir::Block) {
         if let [(k, blk)] = entries {
             let is = self.b.ins().icmp_imm_u(IntCC::Equal, tag, *k as i64);
@@ -3753,28 +3749,33 @@ impl Translator<'_, '_> {
             self.b.ins().jump(otherwise, &[]);
             return;
         }
-        // 32 bits: a `Switch` on a 64-bit value first tests that it fits a jump table's index.
         let tag = if scalar {
-            let u = self.b.ins().ushr_imm_u(v, 1);
-            self.b.ins().ireduce(types::I32, u)
+            self.scalar_tag(v)
         } else {
             self.b.ins().uload8(types::I32, NOTRAP, v, 7)
         };
         self.dispatch(tag, rest, otherwise);
     }
 
+    /// The constructor that the scalar `v` stands for, 32 bits as `lean_obj_tag` gives it: a `Switch`
+    /// on a 64-bit value first tests that it fits a jump table's index.
+    fn scalar_tag(&mut self, v: ir::Value) -> ir::Value {
+        let u = self.b.ins().ushr_imm_u(v, 1);
+        self.b.ins().ireduce(types::I32, u)
+    }
+
     /// `lean_obj_tag`.
     fn obj_tag(&mut self, o: ir::Value) -> ir::Value {
         let scalar = self.b.ins().band_imm_u(o, 1);
-        let unboxed = self.b.ins().ushr_imm_u(o, 1);
+        let unboxed = self.scalar_tag(o);
         let ptr_blk = self.b.create_block();
         let join = self.b.create_block();
-        let r = self.b.append_block_param(join, types::I64);
+        let r = self.b.append_block_param(join, types::I32);
         self.b
             .ins()
             .brif(scalar, join, &[unboxed.into()], ptr_blk, &[]);
         self.b.switch_to_block(ptr_blk);
-        let t = self.b.ins().uload8(types::I64, NOTRAP, o, 7);
+        let t = self.b.ins().uload8(types::I32, NOTRAP, o, 7);
         self.b.ins().jump(join, &[t.into()]);
         self.b.switch_to_block(join);
         r
@@ -4006,13 +4007,19 @@ impl Translator<'_, '_> {
 
     /// spec 015 FR42: `lean_dec_ref_known(o, objs)`, a heap object whose constructor has `objs`
     /// object fields: exclusive, each field's `lean_dec` and the object freed
-    /// (`lean_free_object`) here; otherwise `lean_dec_ref`.
-    fn dec_ref_known(&mut self, o: ir::Value, objs: u32) {
+    /// (`lean_free_object`) here; otherwise `lean_dec_ref` (`check`: `o` may be a tagged scalar).
+    fn dec_ref_known(&mut self, o: ir::Value, objs: u32, check: bool) {
+        let done = self.b.create_block();
+        if check {
+            let object = self.b.create_block();
+            let scalar = self.b.ins().band_imm_u(o, 1);
+            self.b.ins().brif(scalar, done, &[], object, &[]);
+            self.b.switch_to_block(object);
+        }
         let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);
         let excl = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
         let free = self.b.create_block();
         let shared = self.b.create_block();
-        let done = self.b.create_block();
         self.b.ins().brif(excl, free, &[], shared, &[]);
         self.b.switch_to_block(free);
         for i in 0..objs {
