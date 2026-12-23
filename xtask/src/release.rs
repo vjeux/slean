@@ -33,10 +33,11 @@ pub const USAGE: &str =
       --library-from-source), else from a build run here (`xtask slean --pgo`, or `--lto` for
       --profile release, with --library-from-source) with the build machine's paths remapped out of
       them. --pgo-profile FILE builds the PGO binaries with that merged profile (`xtask slean
-      --pgo-use FILE`), skipping the instrumented build and its training (FR29: another
-      platform's build reuses one profile); --pgo-profile-url URL downloads it first (the release
-      workflow's `pgo_profile_url`). --stock DIR names a stock release the core is compared
-      with byte for byte (the manifest's core_compared_with). Never runs gh.
+      --pgo-use FILE`), skipping the instrumented build and its training (FR29: one that another
+      machine trained on the same sources); --pgo-profile-url URL downloads it first (the release
+      workflow's `pgo_profile_url`). Refused: binaries optimized with a profile of other sources.
+      --stock DIR names a stock release the core is compared with byte for byte (the manifest's
+      core_compared_with). Never runs gh.
   release verify ARCHIVE [--keep] [--no-hide]
       Checks ARCHIVE the way elan 4.5.0 installs it: its .sha256 file, its name against elan's
       asset matcher, zstd windows within elan's decoder limit, one top-level directory, no hard
@@ -891,6 +892,8 @@ fn build(args: &Args) -> Result<(), String> {
         }
     };
     let stamp = check_toolchain(&toolchain)?;
+    let trained = trained_as_released(profile, &stamp);
+    trained.map_err(|why| format!("{}: {why}", toolchain.display()))?;
     let Assembly { bundled_cc } = assembly(&toolchain, platform)?;
     // `--stock` only names a release the core is compared with byte for byte.
     let stock = crate::util::stock_option(&args, &tag.lean)?;
@@ -1068,6 +1071,7 @@ fn build(args: &Args) -> Result<(), String> {
         "profile": profile,
         "commit": commit,
         "source": source,
+        "trained_on": stamp[util::TRAINED_ON],
         "clean": clean,
         // The release takes nothing from `--stock`, which only names the release its core was
         // compared with byte for byte.
@@ -1297,6 +1301,24 @@ fn c_prefix_maps(maps: &[(PathBuf, &str)]) -> String {
 /// A Lean version's minor, `4.37` for `4.37.0-rc2`.
 fn lean_minor(lean: &str) -> String {
     lean.split('.').take(2).collect::<Vec<_>>().join(".")
+}
+
+/// spec 035 FR29: refuses binaries (`stamp`, their toolchain's build stamp) that `profile` doesn't say right: `pgo` ones are
+/// optimized with a profile that was trained on their own sources, `release` ones with none.
+fn trained_as_released(profile: &str, stamp: &serde_json::Value) -> Result<(), String> {
+    let on = &stamp[util::TRAINED_ON];
+    match profile {
+        "pgo" if on.is_string() && *on == stamp["source"] => Ok(()),
+        "pgo" => Err(format!(
+            "its binaries are optimized with a profile of the sources {on}, and are made of {}: train one of these (`xtask \
+             slean --pgo`), which makes them up to 5% faster (spec 035 FR29)",
+            stamp["source"]
+        )),
+        _ if on.is_null() => Ok(()),
+        _ => Err(format!(
+            "its binaries are optimized with a profile, and not of --profile {profile}"
+        )),
+    }
 }
 
 /// A complete `cargo xtask slean` build (its stamp, spec 040 FR19) of the release profile.
@@ -4176,12 +4198,11 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 27] = [
+const FLAGS: [&str; 26] = [
     "tag",
     "profile",
     "pgo-profile",
     "pgo-profile-url",
-    "pgo-profiles-from",
     "toolchain",
     "stock",
     "out",
@@ -4358,6 +4379,21 @@ mod tests {
             }
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    /// spec 035 FR29: what's released is optimized with a profile of its own sources, or says that it has none.
+    #[test]
+    fn a_release_is_trained_on_its_own_sources() {
+        let stamp = |on: serde_json::Value| serde_json::json!({"source": "aa", "trained_on": on});
+        let own = stamp("aa".into());
+        assert_eq!(trained_as_released("pgo", &own), Ok(()));
+        assert_eq!(trained_as_released("release", &stamp(().into())), Ok(()));
+        // of other sources, of ones that it doesn't name, none, and a toolchain from before stamps said so
+        let old = serde_json::json!({"source": "aa"});
+        for other in [stamp("bb".into()), stamp("".into()), stamp(().into()), old] {
+            assert!(trained_as_released("pgo", &other).is_err(), "{other}");
+        }
+        assert!(trained_as_released("release", &own).is_err());
     }
 
     /// spec 035 FR29: a release build with a merged PGO profile at hand builds its binaries with it

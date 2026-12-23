@@ -192,12 +192,21 @@ pub use slean_test_env::{BUILD_STAMP, check_build_stamp, key_without, source_key
 /// The build stamp's field for whether the toolchain's core library is its own compiler's.
 pub(crate) const CORE_IS_ITS_OWN: &str = "core_is_its_own";
 
+/// Its field for the key of the sources that the profile was trained on with which the binaries were optimized: empty where
+/// the profile doesn't say, null without one (spec 004 FR21).
+pub(crate) const TRAINED_ON: &str = "trained_on";
+
 /// Writes the build stamp of a toolchain just built from the tree at `root`, recording how its
 /// binary was linked (`link`, spec 002 FR28): `all-rust` (`hybrid`, with the originals of the
 /// ported Lean modules, or no field, is a toolchain from before `--hybrid` went), for the tools
 /// that need those originals (the selftests' differential runs) to know whether they are there. And
 /// whether the core in it is of this compiler's making (spec 004 FR81), not another's standing in.
-pub fn write_build_stamp(dir: &Path, root: &Path, link: &str) -> Result<(), String> {
+pub fn write_build_stamp(
+    dir: &Path,
+    root: &Path,
+    link: &str,
+    trained_on: Option<String>,
+) -> Result<(), String> {
     let commit = std::process::Command::new("git")
         .args(["rev-parse", "--short=12", "HEAD"])
         .current_dir(root)
@@ -214,6 +223,7 @@ pub fn write_build_stamp(dir: &Path, root: &Path, link: &str) -> Result<(), Stri
         "built_unix": unix,
         "link": link,
         CORE_IS_ITS_OWN: crate::dev_core::stood_in(dir).is_none(),
+        TRAINED_ON: trained_on,
     });
     std::fs::write(dir.join(BUILD_STAMP), stamp.to_string())
         .map_err(|e| format!("{}: {e}", dir.join(BUILD_STAMP).display()))
@@ -443,11 +453,11 @@ mod build_stamp_tests {
                 .unwrap_err()
                 .contains("other sources")
         );
-        write_build_stamp(&tc, &dir, "all-rust").unwrap();
+        write_build_stamp(&tc, &dir, "all-rust", None).unwrap();
         assert!(check_build_stamp(&tc, &k2).is_ok());
         // spec 002 FR28: the stamp names how the binary was linked.
         for link in ["all-rust", "hybrid"] {
-            write_build_stamp(&tc, &dir, link).unwrap();
+            write_build_stamp(&tc, &dir, link, None).unwrap();
             let v: serde_json::Value =
                 serde_json::from_str(&std::fs::read_to_string(tc.join(BUILD_STAMP)).unwrap())
                     .unwrap();

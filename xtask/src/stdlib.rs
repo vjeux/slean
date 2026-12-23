@@ -9,6 +9,7 @@
 
 use crate::util::{self, Args};
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::{Read as _, Seek as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
@@ -120,8 +121,10 @@ pub const USAGE: &str =
       Linux only: Mach-O executables on Apple Silicon are position-independent).
       Profile-guided optimization (thin LTO): --pgo-generate builds target/slean-pgo-gen-toolchain
       instrumented (its lean only; raw profiles where LLVM_PROFILE_FILE says); --pgo-use FILE
-      builds target/slean-pgo-toolchain with a merged profile; --pgo does both, training on every
-      eighth file of lean4's tests/elab and merging with rustup's llvm-profdata (llvm-tools).
+      builds target/slean-pgo-toolchain with a merged profile, one that was trained on these sources
+      (--pgo-of-other-sources: whatever it was trained on, for a comparison); --pgo does both,
+      training on every eighth file of lean4's tests/elab and merging with rustup's llvm-profdata
+      (llvm-tools).
       --pgo builds the release and benchmark toolchain (~10% fewer cycles than
       --lto); --lto is the quick build for A/B loops.
       The thin-LTO builds have no debug info (the `release` profile); --debuginfo (with --lto
@@ -180,6 +183,7 @@ const SLEAN_SWITCHES: &[&str] = &[
     "pgo-generate",
     "pgo",
     "prune-pgo-gen",
+    "pgo-of-other-sources",
     "debuginfo",
     "library-from-source",
     "core-of-any-compiler",
@@ -755,7 +759,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // The profile the toolchain was built with: the startup check judges only a gate build.
     std::fs::write(toolchain.join("slean-profile.txt"), format!("{profile}\n"))
         .map_err(|e| e.to_string())?;
-    util::write_build_stamp(&toolchain, &util::repo_root(), "all-rust")?;
+    let trained_on = match &pgo {
+        Pgo::Use(profile) => Some(trained_on(profile)?.unwrap_or_default()),
+        _ => None,
+    };
+    util::write_build_stamp(&toolchain, &util::repo_root(), "all-rust", trained_on)?;
     Ok(())
 }
 
@@ -775,6 +783,8 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         );
     }
     let root = util::repo_root();
+    // (as they are now: who edits them while it trains gets no build with the profile)
+    let sources = util::source_key(&root)?;
     let profdata_tool = llvm_profdata(&root)?;
     let base: Vec<String> = raw
         .iter()
@@ -857,6 +867,7 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         .output()
         .map_err(|e| format!("{}: {e}", profdata_tool.display()))?;
     let counts = trained_counts(&String::from_utf8_lossy(&shown.stdout), files.len())?;
+    say_sources(&profdata, &sources)?;
     eprintln!("pgo: profile {} ({counts} counts)", profdata.display());
     if args.has("prune-pgo-gen") {
         prune_pgo_gen_dirs(&root, &raw_dir);
@@ -1423,11 +1434,63 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
     match (args.has("pgo-generate"), args.value("pgo-use")) {
         (true, Some(_)) => Err("--pgo-generate and --pgo-use are separate builds".into()),
         (true, None) => Ok(Pgo::Generate),
-        (false, Some(f)) => std::fs::canonicalize(f)
-            .map(Pgo::Use)
-            .map_err(|e| format!("--pgo-use {f}: {e}")),
+        (false, Some(f)) => {
+            let file = std::fs::canonicalize(f).map_err(|e| format!("--pgo-use {f}: {e}"))?;
+            if !args.has("pgo-of-other-sources") {
+                of_these_sources(&file, &util::source_key(&util::repo_root())?)?;
+            }
+            Ok(Pgo::Use(file))
+        }
         (false, None) => Ok(Pgo::Off),
     }
+}
+
+/// What stands behind a merged profile's own bytes, before the key of the sources it was trained on ([`util::source_key`]).
+/// (In the file itself, so that it goes wherever that goes. LLVM reads a profile by the places that its head names, and
+/// nothing behind them.)
+const TRAINED_ON: &[u8] = b"slean trained on ";
+
+/// How long that key is.
+const KEY: usize = 16;
+
+/// Writes behind the profile `file` that it was trained on the sources of the key `sources`.
+fn say_sources(file: &Path, sources: &str) -> Result<(), String> {
+    let profile = std::fs::OpenOptions::new().append(true).open(file);
+    profile
+        .and_then(|mut f| f.write_all(&[TRAINED_ON, sources.as_bytes()].concat()))
+        .map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// The key of the sources that the profile `file` was trained on, if it says so.
+fn trained_on(file: &Path) -> Result<Option<String>, String> {
+    let read = || {
+        let mut profile = std::fs::File::open(file)?;
+        let len = profile.metadata()?.len();
+        let said = (TRAINED_ON.len() + KEY) as u64;
+        profile.seek(std::io::SeekFrom::Start(len.saturating_sub(said)))?;
+        let mut end = Vec::new();
+        profile.read_to_end(&mut end)?;
+        Ok::<_, std::io::Error>(end)
+    };
+    let end = read().map_err(|e| format!("{}: {e}", file.display()))?;
+    let key = end.strip_prefix(TRAINED_ON);
+    Ok(key.map(|key| String::from_utf8_lossy(key).into_owned()))
+}
+
+/// spec 004 FR21: refuses the profile `file` unless it was trained on the sources of the key `sources`.
+fn of_these_sources(file: &Path, sources: &str) -> Result<(), String> {
+    let of = trained_on(file)?;
+    if of.as_deref() == Some(sources) {
+        return Ok(());
+    }
+    let of = of.map_or("sources that it doesn't name".into(), |of| {
+        format!("the sources {of}")
+    });
+    Err(format!(
+        "{} was trained on {of}, and these are {sources}: a build with it is slower than it could be. Train one of these \
+         (--pgo), or say that it's meant (--pgo-of-other-sources)",
+        file.display()
+    ))
 }
 
 /// The Rust codegen flags of the toolchain binaries' build, beyond the profile's: a thin-LTO
@@ -2348,6 +2411,25 @@ mod tests {
             assert!(super::trained_counts(&shown(n), 425).is_err());
         }
         assert!(super::trained_counts("Total functions: 3\n", 1).is_err());
+    }
+
+    /// spec 004 FR21: a profile that says no sources, or others than the tree's, is refused; what one says is behind its
+    /// own bytes, which stay.
+    #[test]
+    fn a_profile_says_which_sources_it_was_trained_on() {
+        let file = std::env::temp_dir().join(format!("slean-trained-{}", std::process::id()));
+        let (ours, others) = ("0123456789abcdef", "fedcba9876543210");
+        for profile in [&b""[..], b"short", &[0xff; 100]] {
+            std::fs::write(&file, profile).unwrap();
+            let why = super::of_these_sources(&file, ours).unwrap_err();
+            assert!(why.contains("sources that it doesn't name"), "{why}");
+            super::say_sources(&file, ours).unwrap();
+            assert_eq!(super::of_these_sources(&file, ours), Ok(()));
+            let why = super::of_these_sources(&file, others).unwrap_err();
+            assert!(why.contains(&format!("the sources {ours}, and these are {others}")));
+            assert!(std::fs::read(&file).unwrap().starts_with(profile));
+        }
+        let _ = std::fs::remove_file(file);
     }
 
     /// spec 004 FR21, FR31: `--pgo`'s optimized build takes the library its instrumented build
