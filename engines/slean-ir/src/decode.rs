@@ -6,6 +6,8 @@
 //! `src/Lean/Compiler/IR/Basic.lean`; `src/library/ir_interpreter.cpp` reads the same layout.
 
 use crate::abi;
+use slean_base::number::Natural;
+
 use crate::name::{Comp, Name};
 use crate::types::*;
 
@@ -227,7 +229,7 @@ impl Decoder {
                 1 => Comp::Str(c.field(1)?.arc_str()?),
                 2 => match self.nat(c.field(1)?)? {
                     Nat::Small(n) => Comp::Num(n),
-                    big => return err(crate::name::too_big_a_number(&name, &big.to_decimal())),
+                    Nat::Big(limbs) => Comp::of(Natural::from_limbs(limbs)),
                 },
                 t => return err(format!("invalid Name tag {t}")),
             };
@@ -789,10 +791,10 @@ mod decl_info_tests {
         }
     }
 
-    /// spec 014 FR78: compiled code can't name what has a number of 2^64 or more in its name yet. It says so, and
-    /// which name it was: another one, with the number cut to 64 bits, may be a function too.
+    /// spec 014 FR78: a number of 2^64 or more in a name is itself: another name, with the number cut to 64 bits, may be
+    /// a function too.
     #[test]
-    fn a_name_with_a_long_number_is_an_error_that_names_it() {
+    fn a_name_with_a_long_number_is_itself() {
         let numbered = |n: Fake| Fake::Ctor {
             tag: 2,
             fields: vec![fake_name("F"), n],
@@ -804,8 +806,12 @@ mod decl_info_tests {
         let name = d.name(FakeRef(&below)).unwrap();
         assert_eq!(name.to_string(), "F.18446744073709551615");
         let long = numbered(Fake::Big(vec![3, 1]));
-        let e = d.name(FakeRef(&long)).unwrap_err().0;
-        assert!(e.contains("'F.18446744073709551619'"), "{e}");
+        let name = d.name(FakeRef(&long)).unwrap();
+        assert_eq!(name.to_string(), "F.18446744073709551619");
+        assert_ne!(
+            name.lean_hash(),
+            d.name(FakeRef(&small)).unwrap().lean_hash()
+        );
     }
 
     /// spec 036 FR3: `DeclInfo` decodes both <= v4.35 unboxed `Option Name` (recomputing

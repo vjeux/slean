@@ -1,8 +1,7 @@
 import Lean
 /-!
 Adversarial test of compiled code (spec 014 FR78): functions whose names have a number from 2^64 on, and differ only
-there. Each runs as itself, or it doesn't run: never as another one whose number is the same in 64 bits. Stock Lean runs
-them all. slean runs those below 2^64 and says of the others that it can't name them yet (DIFFERENCES.md).
+there. Each runs as itself, never as another one whose number is the same in 64 bits.
 -/
 open Lean Meta
 
@@ -11,13 +10,10 @@ def nat : Expr := .const ``Nat []
 def f (n : Nat) : Name := .num `F n
 def nums : List Nat := [0, 17, two64 - 1, two64, two64 + 1, two64 + 17, two64 * two64]
 
-/-- Runs `act`, the function `n` of a number `k`: it gives `want`, or an error where `k` is 2^64 or more. -/
-def runs (n : Name) (k want : Nat) (act : MetaM Nat) : MetaM Unit := do
-  try
-    let v ← act
-    unless v == want do logError m!"{n} ran as another function: {v}, and not {want}"
-  catch e =>
-    if k < two64 then logError m!"{n} doesn't run: {e.toMessageData}"
+/-- Runs `act`, the function `n`: it gives `want`. -/
+def runs (n : Name) (want : Nat) (act : MetaM Nat) : MetaM Unit := do
+  let v ← act
+  unless v == want do logError m!"{n} ran as another function: {v}, and not {want}"
 
 run_meta do
   for (n, i) in nums.zipIdx do
@@ -29,8 +25,8 @@ run_meta do
 
 run_meta do
   for (n, i) in nums.zipIdx do
-    runs (f n) n (1000 * i + 1) (unsafe evalExpr Nat nat (mkApp (.const (f n) []) (mkRawNatLit 1)))
-    runs (f n) n (1000 * i + 7) do return (← unsafe evalConst (Nat → Nat) (f n)) 7
+    runs (f n) (1000 * i + 1) (unsafe evalExpr Nat nat (mkApp (.const (f n) []) (mkRawNatLit 1)))
+    runs (f n) (1000 * i + 7) do return (← unsafe evalConst (Nat → Nat) (f n)) 7
   logInfo "called"
 
 /-! One that calls two others, and constants without a parameter (initializers). -/
@@ -42,6 +38,6 @@ run_meta do
   addAndCompile <| .defnDecl
     { name := .str (.num `G two64) "h", levelParams := [], type := nat,
       value := mkApp2 (.const ``Nat.mul []) (.const (.num `G two64) []) (mkRawNatLit 2), hints := .abbrev, safety := .safe }
-  runs (.num `G two64) two64 7005 (unsafe evalConst Nat (.num `G two64))
-  runs (.str (.num `G two64) "h") two64 14010 (unsafe evalConst Nat (.str (.num `G two64) "h"))
+  runs (.num `G two64) 7005 (unsafe evalConst Nat (.num `G two64))
+  runs (.str (.num `G two64) "h") 14010 (unsafe evalConst Nat (.str (.num `G two64) "h"))
   logInfo "called by others"

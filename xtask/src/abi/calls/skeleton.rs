@@ -72,13 +72,7 @@ pub fn red_args(decls: &[Decl]) -> Vec<RedArg> {
         if !matches!(comps.last(), Some(Comp::Str(s)) if &**s == "_redArg") {
             continue;
         }
-        let mut full = Name::anonymous();
-        for c in &comps[..comps.len() - 1] {
-            full = match c {
-                Comp::Str(s) => full.str(s),
-                Comp::Num(k) => full.num(*k),
-            };
-        }
+        let full = r.name().prefix();
         let Some(Decl::Fdecl { params, body, .. }) = by_name.get(&full).copied() else {
             continue;
         };
@@ -253,7 +247,7 @@ fn strs_before_macro_scopes(n: &Name) -> Vec<String> {
         match c {
             Comp::Str(s) if &**s == "_@" => break,
             Comp::Str(s) => out.push(s.to_string()),
-            Comp::Num(_) => {}
+            Comp::Num(_) | Comp::Long(_) => {}
         }
     }
     out

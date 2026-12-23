@@ -82,6 +82,7 @@ pub fn module_key_of(m: &Name) -> String {
     let comp = |c: &Comp| match c {
         Comp::Str(s) => s.to_string(),
         Comp::Num(k) => k.to_string(),
+        Comp::Long(k) => k.to_string(),
     };
     slean_base::modname::join(&m.comps().iter().map(comp).collect::<Vec<_>>())
 }
@@ -805,6 +806,7 @@ fn name_obj_is<V: View>(mut o: V, n: &Name) -> bool {
             (1, Comp::Str(s)) => v.str_eq(s),
             (2, Comp::Num(k)) if v.is_scalar() => v.unbox() as u64 == *k,
             (2, Comp::Num(k)) => v.mpz_limbs().is_ok_and(|l| l == [*k]),
+            (2, Comp::Long(k)) => !v.is_scalar() && v.mpz_limbs().is_ok_and(|l| l == k.limbs()),
             _ => false,
         };
         if !same {

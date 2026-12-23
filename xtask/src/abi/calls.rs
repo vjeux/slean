@@ -265,13 +265,7 @@ pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry
             let i = comps
                 .iter()
                 .position(|c| matches!(c, slean_ir::name::Comp::Str(s) if &**s == "_regBuiltin"))?;
-            let mut p = Name::anonymous();
-            for c in &comps[..i] {
-                p = match c {
-                    slean_ir::name::Comp::Str(s) => p.str(s),
-                    slean_ir::name::Comp::Num(k) => p.num(*k),
-                };
-            }
+            let p = Name::from_comps(comps[..i].to_vec());
             // The registration is private even when its parent is not: `_private.<M>.0.<parent>`.
             let public = || -> Option<Name> {
                 let cs = p.comps();
@@ -280,14 +274,7 @@ pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry
                 let z = cs
                     .iter()
                     .position(|c| matches!(c, slean_ir::name::Comp::Num(_)))?;
-                let mut q = Name::anonymous();
-                for c in &cs[z + 1..] {
-                    q = match c {
-                        slean_ir::name::Comp::Str(s) => q.str(s),
-                        slean_ir::name::Comp::Num(k) => q.num(*k),
-                    };
-                }
-                Some(q)
+                Some(Name::from_comps(cs[z + 1..].to_vec()))
             };
             pos.get(&p)
                 .copied()
@@ -398,7 +385,7 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
             .iter()
             .filter_map(|c| match c {
                 slean_ir::name::Comp::Str(s) => Some(s.starts_with("_closed")),
-                slean_ir::name::Comp::Num(_) => None,
+                _ => None,
             })
             .next_back()
             .unwrap_or(false)
@@ -423,14 +410,7 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
         let z = cs
             .iter()
             .position(|c| matches!(c, slean_ir::name::Comp::Num(_)))?;
-        let mut q = Name::anonymous();
-        for c in &cs[z + 1..] {
-            q = match c {
-                slean_ir::name::Comp::Str(s) => q.str(s),
-                slean_ir::name::Comp::Num(k) => q.num(*k),
-            };
-        }
-        Some(q)
+        Some(Name::from_comps(cs[z + 1..].to_vec()))
     };
     let at = |n: &Name| -> Option<Position> {
         pos.get(n)
@@ -442,16 +422,9 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
             return Some(p);
         }
         let comps = n.comps();
-        (1..comps.len()).rev().find_map(|k| {
-            let mut p = Name::anonymous();
-            for c in &comps[..k] {
-                p = match c {
-                    slean_ir::name::Comp::Str(s) => p.str(s),
-                    slean_ir::name::Comp::Num(i) => p.num(*i),
-                };
-            }
-            at(&p)
-        })
+        (1..comps.len())
+            .rev()
+            .find_map(|k| at(&Name::from_comps(comps[..k].to_vec())))
     };
     let mut keyed: Vec<(Option<Position>, usize, Step)> = Vec::new();
     for (i, e) in entries.into_iter().enumerate() {
@@ -509,6 +482,7 @@ fn tie(a: &Step, b: &Step, ia: usize, ib: usize) -> std::cmp::Ordering {
                 let s = |c: &slean_ir::name::Comp| match c {
                     slean_ir::name::Comp::Str(s) => s.to_string(),
                     slean_ir::name::Comp::Num(n) => n.to_string(),
+                    slean_ir::name::Comp::Long(n) => n.to_string(),
                 };
                 natural(&s(p), &s(q)).then(ia.cmp(&ib))
             }
