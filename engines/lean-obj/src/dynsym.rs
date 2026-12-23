@@ -16,7 +16,6 @@
 //! ([`dlsym_addr`]). On macOS (Mach-O: no GNU hash table, no `dl_iterate_phdr`) [`lookup`] finds
 //! nothing and every lookup is `dlsym`'s.
 
-#[cfg(any(target_os = "linux", windows))]
 use slean_base::sync::OnceLock;
 #[cfg(target_os = "linux")]
 use std::ffi::c_char;
