@@ -19,8 +19,8 @@ pub const USAGE: &str =
       than each Lean version's latest release, that each branch builds its Lean version (its
       xtask's LEAN_VERSION), that each commit holds main's soundness fixes (FR35: fetches
       origin's main and the branches first), and that `release X.Y.Z` is the last line of its
-      engines/slean-base/rebuilds.txt (spec 017 FR73). It also starts post-merge CI (ci.yml) on each branch
-      (FR37: `release publish --finalize` requires it green at the commit). Then
+      engines/slean-base/rebuilds.txt (spec 017 FR73). It starts nothing else on GitHub
+      (FR37: the release workflows are the only ones that run there). Then
       watches every run's jobs until all have ended and fails if one did not succeed
       (--no-watch: returns once the runs started). --local-platforms leaves those platforms to
       this machine (Linux x86_64's PGO build takes minutes on a large box, over an hour on
@@ -237,22 +237,6 @@ pub fn dispatch_argv(
         argv.push(format!("pgo_profile_url={url}"));
     }
     argv
-}
-
-/// spec 035 FR37: the `gh` arguments starting post-merge CI (ci.yml) on a dispatch's branch.
-pub fn ci_dispatch_argv(d: &Dispatch, repo: &str) -> Vec<String> {
-    [
-        "workflow",
-        "run",
-        crate::release_gate::CI_WORKFLOW,
-        "--repo",
-        repo,
-        "--ref",
-        &d.branch,
-    ]
-    .iter()
-    .map(|s| s.to_string())
-    .collect()
 }
 
 /// The Lean version an xtask's source builds: `LEAN_VERSION` in xtask/src/release.rs, a literal,
@@ -641,7 +625,6 @@ pub fn cut(args: &Args) -> Result<(), String> {
                 "gh {}",
                 dispatch_argv(d, repo, &platforms, profile_url(d).as_deref()).join(" ")
             );
-            println!("gh {}", ci_dispatch_argv(d, repo).join(" "));
         }
         return Ok(());
     }
@@ -650,12 +633,6 @@ pub fn cut(args: &Args) -> Result<(), String> {
         let argv = dispatch_argv(d, repo, &platforms, profile_url(d).as_deref());
         let argv: Vec<&str> = argv.iter().map(String::as_str).collect();
         gh(&argv)?;
-        // spec 035 FR37: post-merge CI at the version's commit, which `release publish
-        // --finalize` requires green.
-        gh(&ci_dispatch_argv(d, repo)
-            .iter()
-            .map(String::as_str)
-            .collect::<Vec<_>>())?;
     }
     // The runs appear in GitHub's list a few seconds after their dispatch.
     let mut matched = vec![None; dispatches.len()];
@@ -1266,28 +1243,41 @@ mod tests {
         }
     }
 
-    /// spec 035 FR37: a cut starts post-merge CI (ci.yml) on each version's branch, whose run at
-    /// the commit `release publish --finalize` then requires green.
+    /// spec 035 FR37: GitHub runs the release workflows and nothing else, so no workflow starts
+    /// on a push and a cut dispatches the release workflow alone.
     #[test]
-    fn a_cut_starts_post_merge_ci_on_each_versions_branch() {
+    fn github_runs_the_release_workflows_and_nothing_else() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../.github/workflows");
+        let mut names: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .collect();
+        names.sort();
+        assert!(!names.is_empty());
+        for path in &names {
+            let yml = std::fs::read_to_string(path).unwrap();
+            let head = yml.split("\njobs:").next().unwrap();
+            let triggers: String = head
+                .lines()
+                .filter(|l| !l.trim_start().starts_with('#'))
+                .collect::<Vec<_>>()
+                .join("\n");
+            assert!(
+                !triggers.lines().any(|l| l.trim() == "push:")
+                    && !triggers.contains("pull_request"),
+                "{}: no workflow starts on a push or a pull request",
+                path.display()
+            );
+        }
         let d = Dispatch {
             lean: "4.34.1".into(),
             branch: "lean-4.34.1".into(),
             commit: sha('a'),
             tag: "v4.34.1-slean.1.10.0".into(),
         };
-        assert_eq!(
-            ci_dispatch_argv(&d, "o/r"),
-            [
-                "workflow",
-                "run",
-                "ci.yml",
-                "--repo",
-                "o/r",
-                "--ref",
-                "lean-4.34.1"
-            ]
-        );
+        let argv = dispatch_argv(&d, "o/r", &[Platform::Linux], None);
+        assert_eq!(argv[..3], ["workflow", "run", WORKFLOW]);
     }
 
     /// spec 035 FR25: each dispatch's run is its branch's first created since the dispatches,

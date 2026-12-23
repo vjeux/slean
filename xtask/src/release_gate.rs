@@ -9,7 +9,9 @@
 //!   gate jobs' verdicts into the one `release publish --finalize` reads.
 //! - FR35: every soundness fix on main is on the release's commit, or marked inapplicable there.
 //! - FR36: the release notes claim only issues the release's commit fixes.
-//! - FR37: post-merge CI (`ci.yml`) is green at the release's commit.
+//!
+//! FR37 is the other half: GitHub runs these release workflows and nothing else, so no general
+//! CI run is asked for here. The sweep and the whole runs are the behaviour evidence.
 
 use crate::release::{Tag, gh, git, parse_archive_name};
 use crate::util::{self, Args};
@@ -65,9 +67,6 @@ const ARCHIVE_CHECKS: [&str; 4] = [
 
 /// The gate workflow, which `release publish --finalize` finds by its runs' names.
 pub const WORKFLOW: &str = "release-gate.yml";
-
-/// Post-merge CI (spec 035 FR37).
-pub const CI_WORKFLOW: &str = "ci.yml";
 
 /// One check's outcome.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -571,35 +570,6 @@ pub fn gated(repo: &str, tag: &str, commit: &str) -> Result<(), String> {
         } else {
             format!(" ({})", why.join("; "))
         }
-    ))
-}
-
-/// spec 035 FR37: refuses to publish at `commit` unless a run of post-merge CI there passed.
-pub fn post_merge_green(repo: &str, commit: &str) -> Result<(), String> {
-    let runs: serde_json::Value = serde_json::from_str(&gh(&[
-        "run",
-        "list",
-        "--repo",
-        repo,
-        "--workflow",
-        CI_WORKFLOW,
-        "--commit",
-        commit,
-        "--json",
-        "conclusion",
-    ])?)
-    .map_err(|e| format!("gh run list: {e}"))?;
-    if runs
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|r| r["conclusion"].as_str() == Some("success"))
-    {
-        return Ok(());
-    }
-    Err(format!(
-        "{CI_WORKFLOW} has not passed at {commit} (spec 035 FR37): `release cut` starts it on each \
-         version's branch; `gh workflow run {CI_WORKFLOW} --ref <branch>` starts it again"
     ))
 }
 
