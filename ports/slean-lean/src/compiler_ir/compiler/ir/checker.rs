@@ -283,8 +283,9 @@ impl Checker<'_> {
                         ),
                     );
                 }
-                // v4.34.1: `c.size > maxCtorFields`
-                if v.size > MAX_CTOR_FIELDS.get() {
+                // spec 003 FR29: an object's header has 8 bits for the number of its fields, so 256 are too many, as Lean's
+                // check says from v4.35 on. (v4.34.1: `c.size > maxCtorFields`, which is 256.)
+                if v.size >= MAX_CTOR_FIELDS.get() {
                     return self.throw_checker_error(
                         m,
                         &format!("constructor '{}' has too many fields", name()),
