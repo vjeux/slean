@@ -849,7 +849,7 @@ pub(crate) struct EngineTerm {
     e: Expr,
     /// The free variables (id, name, type), each after those its type mentions.
     locals: Vec<(u32, Name, Expr)>,
-    mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
+    mvars: Vec<TraceMVar>,
     lmvars: Vec<lean_types::lean::level::LevelMVarId>,
 }
 
@@ -875,7 +875,6 @@ impl EngineTerm {
         memo: &mut FxHashMap<ExprId, Expr>,
         seen: &mut slean_base::hash::table::FxHashSet<ExprId>,
     ) {
-        use lean_types::lean::expr::MVarIdApi as _;
         let x = chk.st.expr(e);
         if !(x.has_fvar() || x.has_mvar()) || !seen.insert(e) {
             return;
@@ -893,11 +892,9 @@ impl EngineTerm {
             }
             TExprView::MVar(n) => {
                 let made = chk.ctx.arena.created_mvar_indices();
-                if let Some(&(_, idx, ty)) = made.iter().find(|(m, ..)| *m == e) {
-                    self.declare(chk, ty, memo, seen);
-                    let ty = encode_trace_expr(chk, ty, memo);
-                    let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
-                    self.mvars.push((id, idx, ty));
+                if let Some(&made) = made.iter().find(|m| m.term == e) {
+                    self.declare(chk, made.ty, memo, seen);
+                    self.mvars.push(TraceMVar::of(chk, made, n, memo));
                 }
             }
             TExprView::Const(_, ls) => {
@@ -944,7 +941,7 @@ impl EngineTerm {
         m: &mut MetaM<'_>,
         k: impl FnOnce(&mut MetaM<'_>, Expr) -> R,
     ) -> R {
-        let mctx = trace_mctx(m, self.mvars, self.lmvars, &[]);
+        let mctx = trace_mctx(m, self.mvars, self.lmvars);
         let mut lctx = m.lctx().clone();
         for (i, name, ty) in self.locals {
             lctx = crate::data::vocab::local_context::mk_local_decl(
@@ -2172,76 +2169,84 @@ fn msg_exprs_list(es: &[Expr]) -> lean_types::lean::message::MessageData {
     crate::core::rt::message::of_list(l)
 }
 
+/// A metavariable the engine made, as a message shows it.
+pub(super) struct TraceMVar {
+    id: lean_types::lean::expr::MVarId,
+    index: u64,
+    ty: Expr,
+    user_name: Name,
+}
+
+impl TraceMVar {
+    /// `made`, named `n`.
+    fn of(
+        chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        made: slean_meta_arena::Made,
+        n: NameId,
+        memo: &mut FxHashMap<ExprId, Expr>,
+    ) -> TraceMVar {
+        use lean_types::lean::expr::MVarIdApi as _;
+        TraceMVar {
+            id: lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
+            index: made.index,
+            ty: encode_trace_expr(chk, made.ty, memo),
+            user_name: chk.ctx.name_obj(&chk.st, made.user_name),
+        }
+    }
+}
+
 /// Encodes every expression metavariable created during a traced arena call along with its
 /// declared type (so Lean's delaborator knows its function arity and does not insert spurious `@`
 /// on `?m a b`; `tests/elab/815b.lean`).
 pub(super) fn encode_trace_mvars(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-) -> Vec<(lean_types::lean::expr::MVarId, u64, Expr)> {
-    use lean_types::lean::expr::MVarIdApi as _;
+) -> Vec<TraceMVar> {
     let mut memo = FxHashMap::default();
-    chk.ctx
-        .arena
-        .created_mvar_indices()
-        .iter()
-        .filter_map(|&(term, idx, ty_id)| match chk.st.expr_view(term) {
-            TExprView::MVar(n) => {
-                let ty = encode_trace_expr(chk, ty_id, &mut memo);
-                Some((
-                    lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
-                    idx,
-                    ty,
-                ))
-            }
-            _ => None,
-        })
-        .collect()
+    let made = chk.ctx.arena.created_mvar_indices().iter();
+    let made = made.filter_map(|&made| match chk.st.expr_view(made.term) {
+        TExprView::MVar(n) => Some(TraceMVar::of(chk, made, n, &mut memo)),
+        _ => None,
+    });
+    made.collect()
 }
 
 pub(super) fn replay_arena_trace_with_mvars(
     m: &mut MetaM<'_>,
     evs: &[EncodedArenaTrace],
-    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
+    trace_mvars: Vec<TraceMVar>,
     trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
-    user_names: &[(lean_types::lean::expr::MVarId, Name)],
 ) -> crate::meta::imports::MetaResult<()> {
     if evs.is_empty() {
         return Ok(());
     }
-    let trace_mctx = trace_mctx(m, trace_mvars, trace_lmvars, user_names);
+    let trace_mctx = trace_mctx(m, trace_mvars, trace_lmvars);
     let mut idx = 0;
     m.with_mctx(trace_mctx, |m| replay_arena_trace(m, evs, &mut idx))
 }
 
 /// Meta's metavariable context with the metavariables a traced native run made declared (at the
-/// current local context, named as `user_names` says), for its messages.
+/// current local context), for its messages.
 pub(super) fn trace_mctx(
     m: &mut MetaM<'_>,
-    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
+    trace_mvars: Vec<TraceMVar>,
     trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
-    user_names: &[(lean_types::lean::expr::MVarId, Name)],
 ) -> lean_types::lean::metavar_context::MetavarContext {
     let mut trace_mctx = m.mctx();
     let lctx_tr = m.lctx().clone();
     let insts_tr = m.local_instances().clone();
-    for (id, idx, ty) in trace_mvars {
-        if crate::data::vocab::metavar_context::find_decl_q(&trace_mctx, &id)
+    for x in trace_mvars {
+        if crate::data::vocab::metavar_context::find_decl_q(&trace_mctx, &x.id)
             .get()
             .is_none()
         {
-            trace_mctx = trace_mctx.with_mvar_counter(lean_obj::Nat::from_u64(idx));
-            // A telescope's metavariable is named by its binder (`forallMetaTelescope`).
-            let user_name = user_names
-                .iter()
-                .find(|(u, _)| *u == id)
-                .map_or_else(Name::anonymous, |(_, n)| n.clone());
+            trace_mctx = trace_mctx.with_mvar_counter(lean_obj::Nat::from_u64(x.index));
             trace_mctx = crate::data::vocab::metavar_context::add_expr_mvar_decl(
                 trace_mctx,
-                id,
-                user_name,
+                x.id,
+                x.user_name,
                 lctx_tr.clone(),
                 insts_tr.clone(),
-                ty,
+                x.ty,
                 lean_types::lean::metavar_context::MetavarKind::Natural,
                 lean_obj::Nat::small(0),
             );

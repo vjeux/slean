@@ -112,8 +112,6 @@ pub(crate) struct SimpSeed {
     /// Under a `trace.Meta.Tactic.simp.*` class, the messages the call traced, in order, each
     /// with where it was traced.
     trace: Option<Vec<(slean_meta_arena::simp::SimpTrace, TraceAt)>>,
-    /// The binder names of the telescope metavariables the messages may print.
-    trace_names: Vec<(ExprId, NameId)>,
     congr_none: Vec<ExprId>,
     /// Whether a trace option is set (`Options.hasTrace`): the type class searches are Lean's, as
     /// outside simp (spec 023 FR83), and trace as Lean's do.
@@ -804,10 +802,6 @@ impl SimpHost for MetaCtx<'_> {
         }
     }
 
-    fn simp_trace_mvar_name(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId, n: NameId) {
-        seed(chk).trace_names.push((m, n));
-    }
-
     fn simp_throw(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         what: slean_meta_arena::simp::SimpThrow,
@@ -1320,13 +1314,11 @@ pub(crate) struct Promoted {
 }
 
 /// The messages a promoted call traced, each with its class, and the context they print in: the
-/// metavariables the run made (named by their binders where a telescope made them), and the
-/// variables of the binders the run was under.
+/// metavariables the run made, and the variables of the binders the run was under.
 struct Traces {
     nodes: Vec<TraceNode>,
     /// The metavariables the run made, in order.
-    mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
-    names: Vec<(lean_types::lean::expr::MVarId, Name)>,
+    mvars: Vec<synth_shadow::TraceMVar>,
     /// The engine's binders' variables the messages' contexts hold, by their numbers.
     locals: FxHashMap<u32, TraceLocal>,
 }
@@ -1798,7 +1790,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         used: Vec::new(),
         diag: diag_on.then(SeedDiag::default),
         trace: traces_on(&traces).then(Vec::new),
-        trace_names: Vec::new(),
         congr_none: Vec::new(),
         has_trace,
         skip_assigned_instances,
@@ -2096,7 +2087,6 @@ fn native_stop(
     Some(Box::new(NativeEffects {
         trace: Vec::new(),
         trace_mvars: Vec::new(),
-        trace_mvar_names: Vec::new(),
         trace_lmvars: Vec::new(),
         diag_counts: Vec::new(),
         diag_instances: Vec::new(),
@@ -2635,22 +2625,9 @@ fn traced_messages(
             (i, local)
         })
         .collect();
-    let names = seed(chk)
-        .trace_names
-        .clone()
-        .into_iter()
-        .filter_map(|(mv, n)| match chk.st.expr_view(mv) {
-            slean_term::ExprView::MVar(id) => Some((
-                lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, id)),
-                chk.ctx.name_obj(&chk.st, n),
-            )),
-            _ => None,
-        })
-        .collect();
     Ok(Traces {
         nodes,
         mvars: synth_shadow::encode_trace_mvars(chk),
-        names,
         locals,
     })
 }
@@ -2779,7 +2756,6 @@ fn replay_traces(m: &mut MetaM<'_>, t: Traces) -> crate::meta::imports::MetaResu
     let Traces {
         nodes,
         mvars,
-        names,
         locals,
     } = t;
     let ctx = std::cell::RefCell::new(ReplayCtx {
@@ -2787,7 +2763,6 @@ fn replay_traces(m: &mut MetaM<'_>, t: Traces) -> crate::meta::imports::MetaResu
         lctx: m.lctx().clone(),
         mvars: mvars.into_iter(),
         made: 0,
-        names,
         locals,
     });
     replay_nodes(m, &ctx, nodes)
@@ -2799,9 +2774,8 @@ struct ReplayCtx {
     mctx: lean_types::lean::metavar_context::MetavarContext,
     /// Meta's local context.
     lctx: lean_types::lean::local_context::LocalContext,
-    mvars: std::vec::IntoIter<(lean_types::lean::expr::MVarId, u64, Expr)>,
+    mvars: std::vec::IntoIter<synth_shadow::TraceMVar>,
     made: usize,
-    names: Vec<(lean_types::lean::expr::MVarId, Name)>,
     locals: FxHashMap<u32, TraceLocal>,
 }
 
@@ -2819,9 +2793,7 @@ impl ReplayCtx {
             let more: Vec<_> = self.mvars.by_ref().take(at.mvars - self.made).collect();
             self.made = at.mvars;
             let base = self.mctx.clone();
-            self.mctx = m.with_mctx(base, |m| {
-                synth_shadow::trace_mctx(m, more, Vec::new(), &self.names)
-            });
+            self.mctx = m.with_mctx(base, |m| synth_shadow::trace_mctx(m, more, Vec::new()));
         }
         let mut lctx = self.lctx.clone();
         for i in &at.locals {

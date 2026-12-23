@@ -278,7 +278,7 @@ impl MCtxScope {
         ctx.mvar_ids.extend(
             since
                 .into_iter()
-                .filter(|(m, _)| !made.iter().any(|(t, _, _)| t == m)),
+                .filter(|(m, _)| !made.iter().any(|x| x.term == *m)),
         );
     }
 }
@@ -1469,6 +1469,7 @@ fn left_binders(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> FxHashM
 struct Export {
     term: ExprId,
     id: lean_types::lean::expr::MVarId,
+    user_name: Name,
     ty: Expr,
     depth: u32,
     kind: lean_types::lean::metavar_context::MetavarKind,
@@ -1540,7 +1541,7 @@ fn exports_of(
         .mctx()
         .created_mvar_indices()
         .iter()
-        .map(|&(t, i, _)| (t, i))
+        .map(|x| (x.term, x.index))
         .collect();
     if found
         .iter()
@@ -1637,6 +1638,7 @@ fn export(
     Some(Export {
         term: m,
         id: lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
+        user_name: chk.ctx.name_obj(&chk.st, d.user_name),
         ty,
         depth: d.depth,
         kind: match d.kind {
@@ -1755,7 +1757,7 @@ fn declare(
                 crate::data::vocab::metavar_context::add_expr_mvar_decl(
                     mctx,
                     x.id.clone(),
-                    Name::anonymous(),
+                    x.user_name.clone(),
                     x.lctx.clone(),
                     x.insts.clone(),
                     x.ty.clone(),

@@ -578,8 +578,6 @@ pub struct Rewritten {
     pub mvars: Vec<Expr>,
     /// Their binders' infos.
     pub binder_infos: Vec<lean_types::lean::expr::BinderInfo>,
-    /// Their binders' names (the metavariables' user names).
-    pub binder_names: Vec<Name>,
 }
 
 /// A native rewrite's outcome as Lean's terms
@@ -618,6 +616,7 @@ enum UnfoldCached {
 struct WriteBack {
     mvars: Vec<(
         lean_types::lean::expr::MVarId,
+        Name,
         Expr,
         lean_types::lean::metavar_context::MetavarKind,
         u32,
@@ -4827,16 +4826,10 @@ fn encode_rewritten(
         .map(|&m| enc(m))
         .collect::<Option<Vec<_>>>()?;
     let binder_infos = r.binder_infos.iter().map(|&b| binder_info_obj(b)).collect();
-    let binder_names = r
-        .binder_names
-        .iter()
-        .map(|&n| <Name as Value>::from_obj(chk.ctx.name_obj(&chk.st, n).into_obj()))
-        .collect();
     Some(Rewritten {
         result,
         mvars,
         binder_infos,
-        binder_names,
     })
 }
 
@@ -5021,21 +5014,6 @@ fn stuck<T>(m: &mut MetaM<'_>, left: Left) -> crate::meta::imports::MetaResult<T
     crate::meta::basic_misc::throw_is_def_eq_stuck()
 }
 
-/// `mkFreshExprMVar d kind n`: each of a native rewrite's telescope metavariables named by its
-/// binder.
-fn name_telescope(m: &mut MetaM<'_>, r: &Rewritten) {
-    for (mv, n) in r.mvars.iter().zip(&r.binder_names) {
-        if let ExprView::Mvar { mvar_id } = mv.view()
-            && !matches!(n.view(), lean_types::init::prelude::NameView::Anonymous)
-        {
-            let (id, n) = (mvar_id.clone(), n.clone());
-            m.modify_mctx(|mctx| {
-                crate::data::vocab::metavar_context::set_mvar_user_name(mctx, id, n)
-            });
-        }
-    }
-}
-
 /// `MVarId.rewrite`'s core (spec 027 FR21): the native engine rewrites `e` by the rule's proof
 /// `heq` in one question, its effects written into Meta's state (the rule's metavariables
 /// declared and named as its binders, their assignments, the traces, diagnostics and zeta-delta
@@ -5051,7 +5029,7 @@ pub fn rewrite(
     let cfg = rewrite_config(config);
     let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
     let want = Want::Rewrite(e, &cfg, symm);
-    let (out, mut left) = asking(|| shadow_at(m, Class::DefEqMVars, heq, want, mctx, ngen));
+    let (out, left) = asking(|| shadow_at(m, Class::DefEqMVars, heq, want, mctx, ngen));
     let r = match out {
         Promotion::Rewritten(r) => r,
         Promotion::Stuck => return stuck(m, left),
@@ -5063,22 +5041,10 @@ pub fn rewrite(
         _ => return Ok(Err("an answer that is not a rewrite".into())),
     };
     let (wb, r) = *r;
-    // The traces, diagnostics and zeta-delta variables of the rewrite's `isDefEq`s and searches
-    // (the telescope's metavariables named as their binders), or the exception that stopped one.
-    if let Some(eff) = left.eff.as_mut() {
-        eff.trace_mvar_names = r
-            .mvars
-            .iter()
-            .zip(&r.binder_names)
-            .filter_map(|(mv, n)| match mv.view() {
-                ExprView::Mvar { mvar_id } => Some((mvar_id.clone(), n.clone())),
-                _ => None,
-            })
-            .collect();
-    }
+    // The traces, diagnostics and zeta-delta variables of the rewrite's `isDefEq`s and searches, or
+    // the exception that stopped one.
     settle(m, left)?;
     apply_write_back(m, None, wb);
-    name_telescope(m, &r);
     Ok(Ok(r))
 }
 
@@ -5100,9 +5066,7 @@ thread_local! {
 /// (Kept behind a pointer: most questions have none.)
 struct NativeEffects {
     trace: Vec<synth_shadow::EncodedArenaTrace>,
-    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
-    /// The user names of metavariables the traces name (a rewrite's telescope).
-    trace_mvar_names: Vec<(lean_types::lean::expr::MVarId, Name)>,
+    trace_mvars: Vec<synth_shadow::TraceMVar>,
     trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
     diag_counts: Vec<(Counted, Name, u64)>,
     diag_instances: Vec<Name>,
@@ -5166,7 +5130,6 @@ fn flush_native_effects(
             &eff.trace,
             eff.trace_mvars,
             eff.trace_lmvars,
-            &eff.trace_mvar_names,
         )?;
     }
     crate::meta::basic_state::record_counts(m, eff.diag_counts);
@@ -5346,7 +5309,6 @@ fn stash_native_effects(
             *e.borrow_mut() = Some(Box::new(NativeEffects {
                 trace,
                 trace_mvars,
-                trace_mvar_names: Vec::new(),
                 trace_lmvars,
                 diag_counts,
                 diag_instances,
@@ -5381,12 +5343,12 @@ fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: 
     use crate::meta::basic::MetaOps as _;
     let lctx = m.lctx().clone();
     let insts = m.local_instances().clone();
-    for (id, ty, kind, nsa, mlctx, minst) in wb.mvars {
+    for (id, user_name, ty, kind, nsa, mlctx, minst) in wb.mvars {
         m.modify_mctx(|mctx| {
             crate::data::vocab::metavar_context::add_expr_mvar_decl(
                 mctx,
                 id,
-                Name::anonymous(),
+                user_name,
                 mlctx,
                 minst,
                 ty,
@@ -5570,7 +5532,8 @@ fn write_back(
             let (fvars, pending) = encode_delayed(chk, da, &mut memo)?;
             delayed_assigns.push((new_id.clone(), fvars, pending));
         }
-        mvars.push((new_id, ty, kind, d.num_scope_args, lctx, insts));
+        let user_name = chk.ctx.name_obj(&chk.st, d.user_name);
+        mvars.push((new_id, user_name, ty, kind, d.num_scope_args, lctx, insts));
     }
     let mut lmvars = Vec::new();
     for d in a.created_lmvars() {

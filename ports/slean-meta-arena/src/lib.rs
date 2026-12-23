@@ -818,6 +818,19 @@ impl Default for MCtxId {
     }
 }
 
+/// A metavariable the engine made, as a message shows it, whatever became of it.
+#[derive(Clone, Copy, Debug)]
+pub struct Made {
+    /// The metavariable.
+    pub term: ExprId,
+    /// `MetavarDecl.index`: its number.
+    pub index: u64,
+    /// Its type.
+    pub ty: ExprId,
+    /// `MetavarDecl.userName`: its telescope's binder's, or none.
+    pub user_name: NameId,
+}
+
 /// `PostponedEntry`: a universe level constraint `lhs =?= rhs` the engine postponed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Postponed {
@@ -899,10 +912,10 @@ pub struct MCtx {
     /// The metavariables the engine made, by index (in order).
     created: Vec<u32>,
     created_levels: Vec<u32>,
-    /// `(term, mvarCounter, ty)` of every expression metavariable created during this session
-    /// (append-only, for `trace.Meta.synthInstance` / `trace.Meta.isDefEq` pretty-printing as
-    /// `?m.<index>` with its declared function arity even after rollback).
-    created_indices: Vec<(ExprId, u64, ExprId)>,
+    /// Every expression metavariable created during this session (append-only, for `trace.Meta.synthInstance` /
+    /// `trace.Meta.isDefEq` pretty-printing as `?m.<index>`, or by its name, with its declared function arity even
+    /// after rollback).
+    created_indices: Vec<Made>,
     /// When true, Meta's base `MetavarContext` may hold undecoded expression/delayed assignments
     /// or universe level assignments, so `nothing_assigned()` / `no_level_assigned()` stay false.
     pub has_lazy_expr_assigns: bool,
@@ -1411,8 +1424,8 @@ impl MCtx {
         self.created.iter().map(|&i| &self.mvars[i as usize])
     }
 
-    /// `(term, mvarCounter, ty)` of every expression metavariable created on this `MCtx` (append-only).
-    pub fn created_mvar_indices(&self) -> &[(ExprId, u64, ExprId)] {
+    /// Every expression metavariable created on this `MCtx` (append-only).
+    pub fn created_mvar_indices(&self) -> &[Made] {
         &self.created_indices
     }
 
@@ -2044,7 +2057,12 @@ impl MCtx {
         let mvar_index = self.mvar_counter;
         self.mvar_counter += 1;
         self.created.push(self.mvars.len() as u32);
-        self.created_indices.push((term, mvar_index, ty));
+        self.created_indices.push(Made {
+            term,
+            index: mvar_index,
+            ty,
+            user_name: NameId::ANONYMOUS,
+        });
         self.by_term.insert(term, self.mvars.len());
         self.mvars.push(MVarDecl {
             term,
@@ -2067,6 +2085,8 @@ impl MCtx {
     /// Names the metavariable just made `n` (`mkFreshExprMVar ty kind n`).
     pub(crate) fn name_last_mvar(&mut self, n: NameId) {
         self.mvars.last_mut().expect("a metavariable").user_name = n;
+        let made = self.created_indices.last_mut();
+        made.expect("a metavariable").user_name = n;
     }
 
     pub(crate) fn mk_fresh_level_mvar_in(&mut self, st: &mut slean_term::Local<'_>) -> LevelId {
