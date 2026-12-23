@@ -67,7 +67,11 @@ moreLinkArgs = ["-lm"]
 
 [[lean_lib]]
 name = "Refused"
-roots = ["Refused", "RefusedToo", "Implemented", "Inlined", "Later"]
+roots = ["Refused", "RefusedToo", "Implemented", "Inlined"]
+
+# By itself: not every Lean builds it.
+[[lean_lib]]
+name = "Later"
 
 [[lean_lib]]
 name = "Fails"
