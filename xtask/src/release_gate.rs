@@ -916,9 +916,9 @@ pub fn gate(args: &Args) -> Result<(), String> {
                             "--full-corpus",
                             "--corpus-only",
                         ])
-                            .arg("--slean")
-                            .arg(&lean)
-                            .current_dir(&root);
+                        .arg("--slean")
+                        .arg(&lean)
+                        .current_dir(&root);
                         if let Some(s) = shard {
                             cmd.args(["--shard", s]);
                         }
