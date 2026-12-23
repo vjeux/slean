@@ -7,6 +7,9 @@
 
 use crate::abi;
 use slean_base::number::Natural;
+use slean_base::serial::Serial;
+use slean_base::sync::OnceLock;
+use slean_olean::Ptr;
 
 use crate::name::{Comp, Name};
 use crate::types::*;
@@ -29,14 +32,40 @@ fn err<T>(msg: impl Into<String>) -> Result<T> {
     Err(DecodeError(msg.into()))
 }
 
+/// What keeps the name that an object is, once it was decoded, as many objects share each: by what it is an object of and
+/// its place there, so that no other object ever has its name (spec 003 FR28).
+pub enum Keeper<'a> {
+    /// The process, by the object's address: a persistent heap object of the running process (`lean_is_persistent`) is
+    /// never freed, so its address names it until its region is released (spec 003 FR17: the caches by address answer
+    /// nothing after that, [`crate::code::ByAddr`]).
+    Process(usize),
+    /// This place, which its source has for this object alone (a pack: [`crate::packobj::PackSrc`]).
+    Place(&'a OnceLock<Name>),
+    /// The decoder.
+    Decoder(Id),
+    /// Nothing: it's decoded each time.
+    Nothing,
+}
+
+/// An object whose name a [`Decoder`] keeps, which may read many files.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Id {
+    /// The object at this address of the process, which the decoder's caller holds.
+    Live(usize),
+    /// The object at this address of the files of this image ([`slean_olean::Image::serial`]).
+    File(Serial, Ptr),
+}
+
 /// Read access to Lean objects laid out as in `lean.h`.
 pub trait View: Copy {
     /// A tagged scalar (`lean_is_scalar`).
     fn is_scalar(self) -> bool;
     /// The value of a tagged scalar (`lean_unbox`).
     fn unbox(self) -> usize;
-    /// An identity for sharing-aware caches: equal for the same object.
-    fn addr(self) -> usize;
+    /// What keeps the name that this is.
+    fn keeper<'k>(self) -> Keeper<'k>
+    where
+        Self: 'k;
     /// `lean_ptr_tag` of a heap object.
     fn tag(self) -> Result<u8>;
     /// `lean_ctor_num_objs`.
@@ -55,12 +84,6 @@ pub trait View: Copy {
     /// nothing where the source allows).
     fn str_eq(self, s: &str) -> bool {
         self.string().is_ok_and(|x| x == s)
-    }
-    /// Whether this is a persistent heap object of the running process (`lean_is_persistent`):
-    /// never freed, so its address names it until its region is released (spec 003 FR17: the
-    /// caches by address answer nothing after that, [`crate::code::ByAddr`]).
-    fn persistent(self) -> bool {
-        false
     }
     /// The limbs of a big `Nat` object (`LeanMPZ`).
     fn mpz_limbs(self) -> Result<Vec<u64>>;
@@ -109,8 +132,15 @@ impl View for LiveObj {
     fn unbox(self) -> usize {
         abi::lean_unbox(self.0)
     }
-    fn addr(self) -> usize {
-        self.0 as usize
+    fn keeper<'k>(self) -> Keeper<'k>
+    where
+        Self: 'k,
+    {
+        let addr = self.0 as usize;
+        match self.header() {
+            Ok((_, true)) => Keeper::Process(addr),
+            _ => Keeper::Decoder(Id::Live(addr)),
+        }
     }
     fn tag(self) -> Result<u8> {
         self.header().map(|(tag, _)| tag)
@@ -147,9 +177,6 @@ impl View for LiveObj {
         self.with_string_bytes(|b| std::str::from_utf8(b).map(std::sync::Arc::from))?
             .map_err(|e| DecodeError(e.to_string()))
     }
-    fn persistent(self) -> bool {
-        self.header().is_ok_and(|(_, persistent)| persistent)
-    }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         if self.tag()? != abi::LEAN_MPZ {
             return err("expected a big number object");
@@ -183,11 +210,10 @@ pub struct DeclSig {
     pub sorry_dep: Option<Name>,
 }
 
-/// Decodes IR values, caching names by object identity (names are heavily shared; FxHash: the
-/// keys are addresses).
+/// Decodes IR values, of one source or of many, keeping the names that nothing else keeps ([`Keeper`]).
 #[derive(Default)]
 pub struct Decoder {
-    names: crate::code::FxMap<usize, Name>,
+    names: crate::code::FxMap<Id, Name>,
 }
 
 impl Decoder {
@@ -202,13 +228,13 @@ impl Decoder {
         let mut cur = o;
         let mut base = Name::anonymous();
         while !cur.is_scalar() {
-            if let Some(n) = self.names.get(&cur.addr()) {
-                base = n.clone();
-                break;
-            }
-            if cur.persistent()
-                && let Some(n) = persistent_name(cur.addr())
-            {
+            let known = match cur.keeper() {
+                Keeper::Process(addr) => persistent_name(addr),
+                Keeper::Place(name) => name.get().cloned(),
+                Keeper::Decoder(id) => self.names.get(&id).cloned(),
+                Keeper::Nothing => None,
+            };
+            if let Some(n) = known {
                 base = n;
                 break;
             }
@@ -242,13 +268,14 @@ impl Decoder {
             } else {
                 comps.clone()
             });
-            // A persistent name is found in the process's cache ([`persistent_name`]) from now
-            // on; only the others are this decoder's (spec 015 FR34: every declaration's decoder
-            // grew its own map of the names the process already held).
-            if c.persistent() {
-                fresh_persistent.push((c.addr(), name.clone()));
-            } else {
-                self.names.insert(c.addr(), name.clone());
+            // (what something else keeps isn't this decoder's too, spec 015 FR34: every declaration's
+            // decoder grew its own map of the names the process already held)
+            match c.keeper() {
+                Keeper::Process(addr) => fresh_persistent.push((addr, name.clone())),
+                // (another thread may have been first)
+                Keeper::Place(kept) => drop(kept.set(name.clone())),
+                Keeper::Decoder(id) => drop(self.names.insert(id, name.clone())),
+                Keeper::Nothing => {}
             }
         }
         if !fresh_persistent.is_empty() {
@@ -746,8 +773,11 @@ mod decl_info_tests {
                 _ => 0,
             }
         }
-        fn addr(self) -> usize {
-            self.0 as *const Fake as usize
+        fn keeper<'k>(self) -> Keeper<'k>
+        where
+            Self: 'k,
+        {
+            Keeper::Decoder(Id::Live(self.0 as *const Fake as usize))
         }
         fn tag(self) -> Result<u8> {
             match self.0 {

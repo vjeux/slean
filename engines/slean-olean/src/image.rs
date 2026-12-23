@@ -15,6 +15,7 @@ use crate::header::{Header, Wrong};
 use memmap2::Mmap;
 use slean_base::names::{self, NameLit};
 use slean_base::number::{Integer, Natural};
+use slean_base::serial::Serial;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -192,6 +193,7 @@ impl Part {
 /// The parts of one chain, mapped as one address space.
 pub struct Image {
     parts: Vec<Part>,
+    serial: Serial,
 }
 
 impl Image {
@@ -225,6 +227,7 @@ impl Image {
     pub fn from_parts(parts: Vec<Part>) -> Result<Image> {
         let mut img = Image {
             parts: Vec::with_capacity(parts.len()),
+            serial: Serial::new(),
         };
         for p in parts {
             img.push(p)?;
@@ -254,6 +257,12 @@ impl Image {
         }
         self.parts.push(part);
         Ok(())
+    }
+
+    /// What tells its objects from those of every other image of the process, beside their addresses in it: two files can ask
+    /// for one address, as Lean takes it from a hash of the module's name (spec 003 FR28).
+    pub fn serial(&self) -> Serial {
+        self.serial
     }
 
     pub fn parts(&self) -> &[Part] {
