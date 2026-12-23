@@ -2247,16 +2247,7 @@ pub fn link_shared(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<(),
     let tag = unique_tag();
     // A response file: a shim can have thousands of modules.
     let rsp = out.with_extension(format!("{tag}.rsp"));
-    let mut args = String::new();
-    for o in objs {
-        // Clang parses `\` in `@response` files as an escape character; normalize to `/` on Windows.
-        let p = if cfg!(windows) {
-            o.display().to_string().replace('\\', "/")
-        } else {
-            o.display().to_string()
-        };
-        args.push_str(&format!("\"{p}\"\n"));
-    }
+    let args = slean_base::response::text(objs.iter().map(|o| o.display().to_string()));
     std::fs::write(&rsp, args).map_err(|e| format!("{}: {e}", rsp.display()))?;
     let mut cc = std::process::Command::new(if cfg!(windows) { "clang" } else { "cc" });
     if cfg!(target_vendor = "apple") {

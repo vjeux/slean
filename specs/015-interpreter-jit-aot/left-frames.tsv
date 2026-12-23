@@ -41,6 +41,7 @@ slean-driver	deferred_init::ensure_frontend	INITIALIZING	thread-local	apart	set 
 slean-init	system::lean_std::sync::channel::atomically	Unlock	drop	as-stock	the channel's own mutex, a value of Lean's, stays taken
 slean-ir	abi::without_heartbeats	Restore	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-ir	code	ByAddr	drop	memory	a cache, or what one keeps
+slean-ir	exe_link	Made	drop	apart	around slean's own work with files
 slean-ir	fileenv::linked	Linked	drop	memory	a loaded library's environment and the references it keeps
 slean-ir	interp	Interp	drop	memory	an interpreter's stack and the objects it keeps
 slean-ir	interp	Restore	drop	noted	the thread-local it puts back is

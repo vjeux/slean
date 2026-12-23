@@ -240,9 +240,6 @@ fn run() -> i32 {
     slean_lean::env::native_slean::install_pack_hooks();
     // a panic's backtrace frames demangled as stock's are (object.cpp's `print_backtrace`)
     slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
-    // spec 035 FR10: leanc's links planned for slean's toolchain (a program importing Lean or Lake
-    // on slean's `libleanshared`, with its shim), before `run_as_tool` starts `leanc`.
-    slean_ir::leanc::set_link_planner(slean_ir::exe_link::plan_leanc);
     // spec 004 FR37: `bv_decide`'s in-process CaDiCaL search (spec 028 FR5), which slean-lean's
     // port calls through this registration rather than depending on CaDiCaL's C++ build.
     slean_lean::sym::bv_decide::external_in_process::set_search(cadical_search::run);

@@ -8,6 +8,7 @@
 //! release's, which runs on the release's Lean library.
 #![forbid(unsafe_code)]
 
+use crate::exe_link::{Planned, Stopped, planned};
 use slean_base::toolchain::Toolchain;
 /// `LEANC_CC` of the official release (`@LEANC_CC@` in `Leanc.lean`): the bundled compiler.
 #[cfg(not(target_os = "windows"))]
@@ -307,21 +308,21 @@ fn root() -> Result<String, String> {
     Ok(toolchain.root().to_string_lossy().into_owned())
 }
 
-/// spec 035 FR10: what a link's arguments become before the C compiler (the first argument) runs
-/// them: slean-ir's `exe_link::plan_leanc`, which the multi-call binary sets, moves a program that
-/// imports Lean or Lake onto slean's `libleanshared`, with its shim. Unset (this package's own
-/// executable), they run as they are.
-pub type LinkPlanner = fn(&str, &[String]) -> Result<Vec<String>, String>;
-
-static PLANNER: slean_base::sync::OnceLock<LinkPlanner> = slean_base::sync::OnceLock::new();
-
-/// Sets the [`LinkPlanner`] (once; later calls are ignored).
-pub fn set_link_planner(planner: LinkPlanner) {
-    let _ = PLANNER.set(planner);
+/// Says that the C compiler `cc` of the toolchain `root` can't be run: the exit code.
+fn not_run(cc: &str, root: &str, e: &std::io::Error) -> u32 {
+    let bundled = std::path::Path::new(&LEANC_CC.replace("ROOT", root)).exists();
+    if !bundled && e.kind() == std::io::ErrorKind::NotFound {
+        // spec 035 DEC-9: slean's Linux and macOS releases bundle no C compiler.
+        eprintln!(
+            "leanc: no C compiler `{cc}` on the path: this toolchain bundles none and uses the host's; install one (clang or gcc, as `cc`) or name it with LEAN_CC"
+        );
+    } else {
+        eprintln!("uncaught exception: could not execute external process '{cc}': {e}");
+    }
+    1
 }
 
-/// `Leanc.main`'s exit code. The multi-call `lean` started as `leanc` runs it (spec 004 FR26), and so does this
-/// package's executable.
+/// `Leanc.main`'s exit code. The multi-call `lean` started as `leanc` runs it (spec 004 FR26).
 pub fn main() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = match root() {
@@ -344,39 +345,35 @@ pub fn main() -> i32 {
             env,
             verbose,
         } => {
-            // spec 035 FR10: a program importing Lean or Lake links against slean's library.
-            let args = match PLANNER.get() {
-                Some(plan) => match plan(&cc, &args) {
-                    Ok(a) => a,
-                    Err(e) => {
-                        eprintln!("leanc: {e}");
-                        return 1;
-                    }
-                },
-                None => args,
+            let run = |args: Vec<String>, quiet: bool| {
+                let mut command = std::process::Command::new(&cc);
+                command.args(args).envs(env.iter().cloned());
+                if quiet {
+                    command.stdout(std::process::Stdio::null());
+                    command.stderr(std::process::Stdio::null());
+                }
+                match command.status() {
+                    // (`IO.Process.Child.wait`)
+                    Ok(s) => match slean_base::exit_code::of(&s) as u32 {
+                        0 => Ok(()),
+                        code => Err(code),
+                    },
+                    Err(_) if quiet => Err(1),
+                    Err(e) => Err(not_run(&cc, &root, &e)),
+                }
             };
-            if verbose {
-                eprintln!("{cc} {}", args.join(" "));
-            }
-            match std::process::Command::new(&cc)
-                .args(&args)
-                .envs(env)
-                .status()
-            {
-                // (`IO.Process.Child.wait`)
-                Ok(s) => slean_base::exit_code::of(&s) as u32,
-                Err(e) => {
-                    let bundled = std::path::Path::new(&LEANC_CC.replace("ROOT", &root)).exists();
-                    if !bundled && e.kind() == std::io::ErrorKind::NotFound {
-                        // spec 035 DEC-9: slean's Linux and macOS releases bundle no C compiler.
-                        eprintln!(
-                            "leanc: no C compiler `{cc}` on the path: this toolchain bundles none and uses the host's; install one (clang or gcc, as `cc`) or name it with LEAN_CC"
-                        );
-                    } else {
-                        eprintln!(
-                            "uncaught exception: could not execute external process '{cc}': {e}"
-                        );
-                    }
+            let run_planned = |planned: Planned| {
+                let args = planned.command_line()?;
+                if verbose {
+                    eprintln!("{cc} {}", args.join(" "));
+                }
+                run(args, false).map_err(Stopped::Compiling)
+            };
+            match planned(&args, &mut { run }).and_then(run_planned) {
+                Ok(()) => 0,
+                Err(Stopped::Compiling(code)) => code,
+                Err(Stopped::Why(why)) => {
+                    eprintln!("leanc: {why}");
                     1
                 }
             }
