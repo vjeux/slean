@@ -333,27 +333,19 @@ impl BEq for SubstringRaw {
             && s1.as_bytes()[b1..b1 + n] == s2.as_bytes()[b2..b2 + n]
     }
 }
-/// `String.Pos.Raw.extract s b e` (Init/Data/String/Basic.lean, C's `lean_string_utf8_extract`):
-/// empty unless `b < e` and `b` starts a character; an `e` that is not a position is the end.
-fn raw_extract(s: &str, b: usize, e: usize) -> &str {
-    if b >= e || b >= s.len() || !s.is_char_boundary(b) {
-        return "";
-    }
-    if e <= s.len() && s.is_char_boundary(e) {
-        &s[b..e]
-    } else {
-        &s[b..]
-    }
-}
 /// `instance : Repr Substring.Raw where reprPrec s _ := Format.text <| String.quote
 /// (Substring.Raw.Internal.toString s) ++ ".toRawSubstring"` (Init/Data/Repr.lean).
 impl Repr for SubstringRaw {
     fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
-        let s = raw_extract(
-            self.str().as_str(),
-            byte_idx(self.start_pos()),
-            byte_idx(self.stop_pos()),
+        // `Substring.Raw.Internal.toString`: the runtime's `String.Pos.Raw.extract`, whose rule for a
+        // position past the end or too big for a machine word is the version's own.
+        use lean_obj::Value as _;
+        let s = lean_obj::lean_h::string_utf8_extract(
+            self.str().as_obj(),
+            self.start_pos().byte_idx().as_obj(),
+            self.stop_pos().byte_idx().as_obj(),
         );
+        let s = LString::cast_ref(&s).as_str();
         text(&format!(
             "{}.toRawSubstring",
             crate::derive::string_quote(s)

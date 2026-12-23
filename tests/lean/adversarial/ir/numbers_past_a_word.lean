@@ -78,6 +78,8 @@ def substrings : IO Unit := do
   edges "backwards" fun e => (sub "abc" (e + 1) e).toName
   edges "repr from past the end" fun e => toString (repr (sub "abcdef" e 3))
   edges "repr to past the end" fun e => toString (repr (sub "abcdef" 2 e))
+  edges "repr of syntax from past the end" fun e =>
+    toString (repr (Lean.Syntax.ident (.original (sub "abcdef" e 3) ⟨1⟩ (sub "abcdef" 2 e) ⟨2⟩) (sub "abcdef" e 9) `x []))
   edges "quote from past the end" fun e => quoted (sub "abcdef" e 3)
   edges "quote to past the end" fun e => quoted (sub "abcdef" 2 e)
   IO.println <| repr <| [sub "a.b.«c d»" 0 10, sub "a.b" 1 3, sub "xa.b" 1 4, sub "a.1.b" 0 5,
