@@ -1281,13 +1281,7 @@ static OPTION_SOME_INT: lean_obj::LeanLazy<lean_types::lean::expr::Expr> =
 
 /// `toExpr (i : Int)` (`instToExprInt`).
 fn int_to_expr(i: &Int) -> lean_types::lean::expr::Expr {
-    super::proof_cache::int_expr(i, || {
-        let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
-        lean_types::lean::expr::Expr::from_obj(
-            Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
-                .into_apply1(i.clone().into_obj()),
-        )
-    })
+    super::proof_cache::int_expr(i, || crate::sym::arith::to_expr::int_to_expr(i))
 }
 
 /// `toExpr (c : List Int)` (`List.toExprAux` with `ToExpr (List Int)`'s `nil` and `cons`).

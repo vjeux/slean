@@ -1769,13 +1769,6 @@ fn grind_simp_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     Ok(Step::Continue(None))
 }
 
-/// The constant `c` without levels, applied to `args`.
-fn applied<F: MetaForm>(f: &mut F, c: NameLit, args: &[F::Expr]) -> F::Expr {
-    let (c, us) = (f.known(c), f.mk_levels(&[]));
-    let c = f.mk(View::Const(c, us));
-    f.mk_apps(c, args)
-}
-
 /// `match_expr e with | c a b => …` in `MetaM`: the two arguments.
 fn two<F: MetaForm>(f: &mut F, e: F::Expr, c: NameLit) -> Option<(F::Expr, F::Expr)> {
     let (_, a) = match_expr(f, e, c, 2, true)?;
@@ -1786,18 +1779,18 @@ fn two<F: MetaForm>(f: &mut F, e: F::Expr, c: NameLit) -> Option<(F::Expr, F::Ex
 pub fn grind_simp_or<F: MetaForm>(f: &mut F, e: F::Expr) -> Option<(F::Expr, F::Expr)> {
     let is = |f: &mut F, e, c| match_expr(f, e, c, 0, true).is_some();
     let or = |f: &mut F, a, b, c| {
-        let rest = applied(f, name!("Or"), &[b, c]);
-        applied(f, name!("Or"), &[a, rest])
+        let rest = f.mk_const_apps(name!("Or"), &[b, c]);
+        f.mk_const_apps(name!("Or"), &[a, rest])
     };
     let (p, q) = two(f, e, name!("Or"))?;
     if is(f, p, name!("True")) {
-        return Some((p, applied(f, name!("true_or"), &[q])));
+        return Some((p, f.mk_const_apps(name!("true_or"), &[q])));
     }
     if is(f, p, name!("False")) {
-        return Some((q, applied(f, name!("false_or"), &[q])));
+        return Some((q, f.mk_const_apps(name!("false_or"), &[q])));
     }
     if let Some((p1, p2)) = two(f, p, name!("Or")) {
-        let h = applied(f, name!("Lean.Grind.or_assoc"), &[p1, p2, q]);
+        let h = f.mk_const_apps(name!("Lean.Grind.or_assoc"), &[p1, p2, q]);
         return Some((or(f, p1, p2, q), h));
     }
     if let Some((q, r)) = two(f, q, name!("Or")) {
@@ -1806,20 +1799,20 @@ pub fn grind_simp_or<F: MetaForm>(f: &mut F, e: F::Expr) -> Option<(F::Expr, F::
             return None;
         }
         if is_forall(f, q) {
-            let h = applied(f, name!("Lean.Grind.or_swap12"), &[p, q, r]);
+            let h = f.mk_const_apps(name!("Lean.Grind.or_swap12"), &[p, q, r]);
             return Some((or(f, q, p, r), h));
         }
         if is_forall(f, r) {
-            let h = applied(f, name!("Lean.Grind.or_swap13"), &[p, q, r]);
+            let h = f.mk_const_apps(name!("Lean.Grind.or_swap13"), &[p, q, r]);
             return Some((or(f, r, q, p), h));
         }
         return None;
     }
     if is(f, q, name!("True")) {
-        return Some((q, applied(f, name!("or_true"), &[p])));
+        return Some((q, f.mk_const_apps(name!("or_true"), &[p])));
     }
     if is(f, q, name!("False")) {
-        return Some((p, applied(f, name!("or_false"), &[p])));
+        return Some((p, f.mk_const_apps(name!("or_false"), &[p])));
     }
     None
 }

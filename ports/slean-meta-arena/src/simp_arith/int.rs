@@ -220,60 +220,25 @@ fn poly_to_iexpr(p: &IPoly) -> IExpr {
 
 /// `ofLinearExpr e`
 fn iexpr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &IExpr) -> ExprId {
-    match e {
-        IExpr::Num(v) => {
-            let f = mk_const(chk, name!("Int.Internal.Linear.Expr.num"), &[]);
-            let a = int_to_expr(chk, v);
-            chk.st.mk_app(f, a)
-        }
-        IExpr::Var(i) => {
-            let f = mk_const(chk, name!("Int.Internal.Linear.Expr.var"), &[]);
-            let a = mk_nat_lit(chk, &Natural::from(*i));
-            chk.st.mk_app(f, a)
-        }
-        IExpr::Neg(a) => {
-            let f = mk_const(chk, name!("Int.Internal.Linear.Expr.neg"), &[]);
-            let a = iexpr_to_expr(chk, a);
-            chk.st.mk_app(f, a)
-        }
-        IExpr::Add(a, b) | IExpr::Sub(a, b) => {
-            let c = if matches!(e, IExpr::Add(..)) {
-                name!("Int.Internal.Linear.Expr.add")
-            } else {
-                name!("Int.Internal.Linear.Expr.sub")
-            };
-            let f = mk_const(chk, c, &[]);
-            let a = iexpr_to_expr(chk, a);
-            let b = iexpr_to_expr(chk, b);
-            chk.st.mk_apps(f, &[a, b])
-        }
-        IExpr::MulL(k, a) => {
-            let f = mk_const(chk, name!("Int.Internal.Linear.Expr.mulL"), &[]);
-            let k = int_to_expr(chk, k);
-            let a = iexpr_to_expr(chk, a);
-            chk.st.mk_apps(f, &[k, a])
-        }
-        IExpr::MulR(a, k) => {
-            let f = mk_const(chk, name!("Int.Internal.Linear.Expr.mulR"), &[]);
-            let a = iexpr_to_expr(chk, a);
-            let k = int_to_expr(chk, k);
-            chk.st.mk_apps(f, &[a, k])
-        }
-    }
+    linear_expr(chk, &INT_LINEAR, e, &|chk, e: &IExpr| match e {
+        IExpr::Num(v) => Linear::Num(int_to_expr(chk, v)),
+        IExpr::Var(i) => Linear::Var(mk_nat_lit(chk, &Natural::from(*i))),
+        IExpr::Neg(a) => Linear::Neg(a),
+        IExpr::Add(a, b) => Linear::Add(a, b),
+        IExpr::Sub(a, b) => Linear::Sub(a, b),
+        IExpr::MulL(k, a) => Linear::MulL(int_to_expr(chk, k), a),
+        IExpr::MulR(a, k) => Linear::MulR(a, int_to_expr(chk, k)),
+    })
 }
 
 /// `ofPoly p`
 fn ipoly_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, p: &IPoly) -> ExprId {
-    let num = mk_const(chk, name!("Int.Internal.Linear.Poly.num"), &[]);
+    let monomials = p.mons.iter();
+    let monomials: Vec<_> = monomials
+        .map(|(k, v)| (int_to_expr(chk, k), mk_nat_lit(chk, &Natural::from(*v))))
+        .collect();
     let c = int_to_expr(chk, &p.c);
-    let mut acc = chk.st.mk_app(num, c);
-    let add = mk_const(chk, name!("Int.Internal.Linear.Poly.add"), &[]);
-    for (k, v) in p.mons.iter().rev() {
-        let k = int_to_expr(chk, k);
-        let v = mk_nat_lit(chk, &Natural::from(*v));
-        acc = chk.st.mk_apps(add, &[k, v, acc]);
-    }
-    acc
+    int_poly(chk, &monomials, c)
 }
 
 /// `mkIntAdd`, `mkIntSub`, `mkIntMul`: `HAdd.hAdd Int Int Int (instHAdd Int Int.instAdd) a b`, …

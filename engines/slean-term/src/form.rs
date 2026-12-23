@@ -9,6 +9,7 @@
 //! - A form never makes the other's terms of its own: one codec does that.
 
 pub mod instantiate_mvars;
+pub mod linear;
 
 use crate::{
     BinderInfo, ExprId, FVarId, LevelId, LevelsId, MDataId, NameId, NatValue, StrId, TermsMut,
@@ -121,6 +122,13 @@ pub trait Form {
     /// `f args…`
     fn mk_apps(&mut self, f: Self::Expr, args: &[Self::Expr]) -> Self::Expr {
         args.iter().fold(f, |f, &a| self.mk(View::App(f, a)))
+    }
+
+    /// `c args…`, of a constant without levels.
+    fn mk_const_apps(&mut self, c: NameLit, args: &[Self::Expr]) -> Self::Expr {
+        let (c, us) = (self.known(c), self.mk_levels(&[]));
+        let c = self.mk(View::Const(c, us));
+        self.mk_apps(c, args)
     }
 }
 

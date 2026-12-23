@@ -19,6 +19,9 @@ use crate::R;
 use crate::offset::mk_nat_lit;
 use crate::terms::{is_raw_nat_lit, mk_const, name};
 use slean_base::hash::table::FxHashMap;
+use slean_term::form::linear::{
+    INT_LINEAR, Linear, NAT_LINEAR, int_poly, linear_expr, nat_linear_cnstr,
+};
 use slean_term::{
     ExprId, ExprView, FVarId, LevelId, LevelView, NameId, NameView, NatValue, Terms as _,
     TermsMut as _,
@@ -1109,53 +1112,19 @@ pub(crate) fn eager_refl_bool_true<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> Exp
 
 /// `LinearExpr.toExpr e`
 fn lexpr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &LExpr) -> ExprId {
-    match e {
-        LExpr::Num(v) => {
-            let f = mk_const(chk, name!("Nat.Internal.Linear.Expr.num"), &[]);
-            let l = mk_nat_lit(chk, v);
-            chk.st.mk_app(f, l)
-        }
-        LExpr::Var(i) => {
-            let f = mk_const(chk, name!("Nat.Internal.Linear.Expr.var"), &[]);
-            let l = mk_nat_lit(chk, &Natural::from(*i));
-            chk.st.mk_app(f, l)
-        }
-        LExpr::Add(a, b) => {
-            let f = mk_const(chk, name!("Nat.Internal.Linear.Expr.add"), &[]);
-            let a = lexpr_to_expr(chk, a);
-            let b = lexpr_to_expr(chk, b);
-            chk.st.mk_apps(f, &[a, b])
-        }
-        LExpr::MulL(k, a) => {
-            let f = mk_const(chk, name!("Nat.Internal.Linear.Expr.mulL"), &[]);
-            let k = mk_nat_lit(chk, k);
-            let a = lexpr_to_expr(chk, a);
-            chk.st.mk_apps(f, &[k, a])
-        }
-        LExpr::MulR(a, k) => {
-            let f = mk_const(chk, name!("Nat.Internal.Linear.Expr.mulR"), &[]);
-            let a = lexpr_to_expr(chk, a);
-            let k = mk_nat_lit(chk, k);
-            chk.st.mk_apps(f, &[a, k])
-        }
-    }
+    linear_expr(chk, &NAT_LINEAR, e, &|chk, e: &LExpr| match e {
+        LExpr::Num(v) => Linear::Num(mk_nat_lit(chk, v)),
+        LExpr::Var(i) => Linear::Var(mk_nat_lit(chk, &Natural::from(*i))),
+        LExpr::Add(a, b) => Linear::Add(a, b),
+        LExpr::MulL(k, a) => Linear::MulL(mk_nat_lit(chk, k), a),
+        LExpr::MulR(a, k) => Linear::MulR(a, mk_nat_lit(chk, k)),
+    })
 }
 
 /// `LinearCnstr.toExpr c`
 fn lcnstr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: &LCnstr) -> ExprId {
-    let f = mk_const(chk, name!("Nat.Internal.Linear.ExprCnstr.mk"), &[]);
-    let eq = mk_const(
-        chk,
-        if c.eq {
-            name!("Bool.true")
-        } else {
-            name!("Bool.false")
-        },
-        &[],
-    );
-    let l = lexpr_to_expr(chk, &c.lhs);
-    let r = lexpr_to_expr(chk, &c.rhs);
-    chk.st.mk_apps(f, &[eq, l, r])
+    let (l, r) = (lexpr_to_expr(chk, &c.lhs), lexpr_to_expr(chk, &c.rhs));
+    nat_linear_cnstr(chk, c.eq, l, r)
 }
 
 /// `LinearExpr.toArith ctx e`
