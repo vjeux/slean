@@ -982,18 +982,18 @@ mod tests {
         };
         let trace = |log: &str| with(log, "");
         let command =
-            r#"{"message": ".> LEAN_PATH=/home/u/ws /home/u/bin/lean A.lean", "level": "trace"}"#;
+            r#"{"message": ".> LEAN_PATH=/h/u/ws /h/u/bin/lean A.lean", "level": "trace"}"#;
         let said = r#"{"message": "said", "level": "info"}"#;
         let same = trace(said);
         let kept = published_trace(at, same.clone().into_bytes(), true).unwrap();
         assert_eq!(kept, same.as_bytes());
-        let input = r#"["/home/u/ws/A.lean", "83fa408337e45c25"]"#;
+        let input = r#"["/h/u/ws/A.lean", "83fa408337e45c25"]"#;
         let both = with(&format!("{command},\n  {said}"), input);
         let cleaned = published_trace(at, both.into_bytes(), true).unwrap();
         let v: serde_json::Value = serde_json::from_slice(&cleaned).unwrap();
         assert_eq!(v["log"].as_array().unwrap().len(), 1);
         assert_eq!(v["depHash"], "1");
-        let ws = Path::new("/home/u/ws");
+        let ws = Path::new("/h/u/ws");
         assert!(names_no_path_of(ws, "p", &cleaned).is_ok());
         assert!(names_no_path_of(ws, "p", command.as_bytes()).is_err());
         let ours = format!("{}{}", slean_base::made::trace_start(), &same[1..]);
@@ -1008,7 +1008,7 @@ mod tests {
         let cleaned = String::from_utf8(cleaned).unwrap();
         assert_eq!(slean_base::made::by(&cleaned), slean_base::made::By::Us);
         assert!(serde_json::from_str::<serde_json::Value>(&cleaned).is_ok());
-        assert!(!cleaned.contains("/home/u"));
+        assert!(!cleaned.contains("/h/u"));
         assert_eq!(cleaned.matches("\"slean\"").count(), 1);
     }
 
