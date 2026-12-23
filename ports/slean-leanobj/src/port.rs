@@ -582,25 +582,6 @@ pub fn set_frontend_hook(hook: fn()) {
     let _ = FRONTEND_HOOK.set(hook);
 }
 
-/// What a program that defers the `Lean` package ([`set_environment_hook`]) runs before it makes an
-/// environment of its own or reads every option's declaration.
-static ENVIRONMENT_HOOK: OnceLock<fn()> = OnceLock::new();
-
-/// spec 035 FR33: registers what initializes the rest of `Lean` before a program makes an empty
-/// environment or reads the options' declarations (which every module's registrations fill); `lake`
-/// registers none: its TOML configuration's empty environment needs none of its frontend.
-pub fn set_environment_hook(hook: fn()) {
-    let _ = ENVIRONMENT_HOOK.set(hook);
-}
-
-/// spec 035 FR33: a program is about to make an environment of its own or to read every option's
-/// declaration: runs the hook a program that deferred the `Lean` package registered, if any.
-pub fn environment_needed() {
-    if let Some(hook) = ENVIRONMENT_HOOK.get() {
-        hook();
-    }
-}
-
 /// spec 031 FR85: whether this program deferred Lean's frontend at startup ([`set_frontend_hook`]):
 /// what it does lazily (the language server's references) waits for its first use.
 pub fn frontend_deferred() -> bool {

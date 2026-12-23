@@ -147,17 +147,6 @@ unsafe fn register_interpreter_prefer_native() {
 
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
 
-/// spec 035 FR33: whether `lean_initialize` leaves the `Lean` package's modules but the core the
-/// runtime calls to the program's initializer and its first use ([`defer_lean_package`]).
-static LEAN_DEFERRED: AtomicBool = AtomicBool::new(false);
-
-/// spec 035 FR33: makes `lean_initialize` initialize, of the `Lean` package, only the core the
-/// runtime calls (a program's library setup, which runs first, asks it: the program's own
-/// initializer runs its imports', and what initializes the rest on first use is the setup's).
-pub fn defer_lean_package() {
-    LEAN_DEFERRED.store(true, Ordering::SeqCst);
-}
-
 /// `initialize_impl`
 unsafe fn initialize_impl(minimal: bool) {
     if INITIALIZED.swap(true, Ordering::SeqCst) {
@@ -197,15 +186,8 @@ unsafe fn initialize_impl(minimal: bool) {
             ]
             .map(|name| crate::os::lookup_process_symbol(name));
             // Initializing `Lean` registers the builtin elaborators and attributes, which live in
-            // leaf modules nothing imports. spec 035 FR33: a program linked against slean's
-            // `libleanshared` initializes the core the runtime calls here and its own imports from
-            // its initializer, the rest of `Lean` when it first needs it. Not one with a shim: the
-            // shim's constants are computed next, before those imports, and read other modules'.
-            if LEAN_DEFERRED.load(Ordering::SeqCst) && shims.iter().all(|s| s.is_null()) {
-                initialize_minimal_core(builtin);
-            } else {
-                consume_io_result(initialize_Lean(builtin));
-            }
+            // leaf modules nothing imports (spec 035 FR33: in every program, before its own modules').
+            consume_io_result(initialize_Lean(builtin));
             for shim in shims.into_iter().filter(|s| !s.is_null()) {
                 let init = std::mem::transmute::<
                     *mut core::ffi::c_void,
