@@ -109,8 +109,8 @@ pub fn entry_reflect_bv(m: &mut ReifyM<'_>, g: MVarId) -> Res<ReflectionResult> 
 
 // ----- `UnsatProver.map` and `closeWithBVReflection`.
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
 }
 
 /// `toString` of a `BVLogicalExpr` (`BVLogicalExpr.toString`), as `closeWithBVReflection` calls

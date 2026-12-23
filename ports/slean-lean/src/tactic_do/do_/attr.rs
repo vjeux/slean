@@ -17,7 +17,6 @@ use crate::tactic_do::do_::conjunctive_pre::{is_conjunctive_in_posts, match_expr
 use crate::tactic_do::util::{
     get_app_args, get_app_fn, is_app_of_arity, is_const_of, mk_app_n, name_eq,
 };
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::declaration::ConstantValApi;
@@ -41,15 +40,15 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption};
 
-tactic_do_name! {
-    TRIPLE = "Std.WP.Triple",
-    TRIPLE_LE_WP = "Std.WP.Triple.le_wp",
-    WP = "Std.WP.WP.wp",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    EQ = "Eq",
-    X = "x",
-    SYM_PRUNE = "_sym_prune",
-    TRACE_SPEC_ATTR = "Elab.Tactic.Do.specAttr",
+names! {
+    TRIPLE = "Std.WP.Triple";
+    TRIPLE_LE_WP = "Std.WP.Triple.le_wp";
+    pub(crate) WP = "Std.WP.WP.wp";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    EQ = "Eq";
+    X = "x";
+    SYM_PRUNE = "_sym_prune";
+    TRACE_SPEC_ATTR = "Elab.Tactic.Do.specAttr";
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -629,9 +628,9 @@ pub fn mk_spec_theorem_from_simp_expr_q(
 // ---------------------------------------------------------------------------------------------
 // `Lean.Elab.Tactic.Do.SpecAttr`: the legacy `mvcgen`'s spec theorems (`open Std.Do`).
 
-crate::tactic_do_name! {
-    DO_TRIPLE = "Std.Do.Triple",
-    DO_POST_SHAPE_ARGS = "Std.Do.PostShape.args",
+names! {
+    DO_TRIPLE = "Std.Do.Triple";
+    DO_POST_SHAPE_ARGS = "Std.Do.PostShape.args";
 }
 
 /// `let_expr c@f a₁ … aₙ := e`: the head constant `c` and the arguments (annotations cleaned
@@ -864,8 +863,8 @@ pub fn get_spec_theorems(
     )
 }
 
-crate::tactic_do_name! {
-    LIST_CONS = "List.cons",
+names! {
+    LIST_CONS = "List.cons";
 }
 
 /// `computeMVarBetaPotentialForSPred xs σs e`: for `e : SPred σs`, the number of state arguments

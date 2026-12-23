@@ -11,7 +11,7 @@
 
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::decl::{ConstantInfo, DefinitionSafety, ExportDecl};
 use slean_term::*;
 

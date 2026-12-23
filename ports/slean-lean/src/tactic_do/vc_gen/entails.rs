@@ -14,7 +14,6 @@ use crate::sym::instantiate_mvars_s::instantiate_mvars_if_mvar_app_s;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_type, throw_error};
 use crate::tactic_do::util::{get_app_args, get_app_fn, is_app_of, mk_app_n, mvar_id_bang};
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -27,26 +26,26 @@ use lean_types::lean::meta::sym::apply::{ApplyResultView, BackwardRule};
 use lean_types::monad::{SymM, VCGenM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    EQ = "Eq",
-    AND = "And",
-    IFF_MPR = "Iff.mpr",
-    AND_IMP = "and_imp",
-    IMP_SUBST = "Lean.Sym.imp_subst",
-    TRACE_VCGEN = "Elab.Tactic.Do.vcgen",
-    UPPER_ADJOINT = "Lean.Order.PreservesSup.upperAdjoint",
-    MEET = "Lean.Order.meet",
-    HIMP = "Lean.Order.himp",
-    TOP = "Lean.Order.top",
-    INST_COMPLETE_LATTICE_PI = "Lean.Order.instCompleteLatticePi",
-    TOP_APPLY = "Lean.Order.top_apply",
-    CONGR_FUN = "congrFun",
-    CONGR_ARG = "congrArg",
-    EQ_TRANS = "Eq.trans",
-    EQ_REFL = "Eq.refl",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    X = "x",
-    P = "p",
+names! {
+    EQ = "Eq";
+    AND = "And";
+    IFF_MPR = "Iff.mpr";
+    AND_IMP = "and_imp";
+    IMP_SUBST = "Lean.Sym.imp_subst";
+    TRACE_VCGEN = "Elab.Tactic.Do.vcgen";
+    UPPER_ADJOINT = "Lean.Order.PreservesSup.upperAdjoint";
+    MEET = "Lean.Order.meet";
+    HIMP = "Lean.Order.himp";
+    TOP = "Lean.Order.top";
+    INST_COMPLETE_LATTICE_PI = "Lean.Order.instCompleteLatticePi";
+    TOP_APPLY = "Lean.Order.top_apply";
+    CONGR_FUN = "congrFun";
+    CONGR_ARG = "congrArg";
+    EQ_TRANS = "Eq.trans";
+    EQ_REFL = "Eq.refl";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    X = "x";
+    P = "p";
 }
 
 /// The single goal of an application result, if it has exactly one.

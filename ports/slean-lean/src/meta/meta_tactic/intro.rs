@@ -143,9 +143,11 @@ fn intro_loop<S>(
                 let t = calls::instantiate_rev_range(&ty, j, fvars.len(), &fvars);
                 // The rest of the loop runs in this context, as Lean's recursive `loop` does, so
                 // the local instances of `fvars[j:]` stay in scope for the new goal.
+                // (Only the new variables are looked at for them: a copy of all, kept for each time the type
+                // is reduced, was `n²` for `n` arrows.)
+                let new = fvars[j..].to_vec();
                 return m.with_lctx(lctx.clone(), |m| {
-                    let scope = fvars.clone();
-                    m.with_new_local_instances(&scope, j, |m| {
+                    m.with_new_local_instances(&new, 0, |m| {
                         // `whnf` alone would expand a `let` behind a metavariable or an
                         // annotation, so instantiate and clean up first.
                         let t = calls::cleanup_annotations(m.instantiate_mvars(t));

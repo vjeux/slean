@@ -7,7 +7,7 @@ use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
 
-crate::static_name! {
+names! {
     N_NAT = "Nat";
     N_NAT_ZERO = "Nat.zero";
     N_NAT_SUCC = "Nat.succ";
@@ -176,7 +176,7 @@ pub fn eval_nat(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
 /// A memoized evaluation: the term (kept alive, so its address stays its own), its value and
 /// the heartbeats its evaluation charged.
 struct EvalNatMemo {
-    map: slean_leanobj::fx::FxHashMap<usize, (Expr, Option<Nat>, u64)>,
+    map: slean_base::hash::table::FxHashMap<usize, (Expr, Option<Nat>, u64)>,
 }
 
 /// At most this many memoized evaluations per thread: the memo is emptied when it is full.
@@ -249,7 +249,7 @@ fn eval_nat_app(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
                     None
                 }
                 _ => {
-                    let mut map = slean_leanobj::fx::FxHashMap::default();
+                    let mut map = slean_base::hash::table::FxHashMap::default();
                     map.insert(addr, entry);
                     Some(kept.replace(EvalNatMemo { map }))
                 }

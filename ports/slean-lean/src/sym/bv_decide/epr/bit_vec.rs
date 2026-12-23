@@ -33,31 +33,31 @@ use super::basic::{bv_type, default_expr, sort_info_card, sort_info_default};
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    BOOL = "Bool",
-    BOOL_TRUE = "Bool.true",
-    BOOL_OF_PROP = "Std.Tactic.BVDecide.Bool.ofProp",
-    BOOL_EQ_OF_PROP_EQ_TRUE = "Std.Tactic.BVDecide.Bool.eq_ofProp_eq_true",
-    EQ = "Eq",
-    EQ_MP = "Eq.mp",
-    EQ_MPR = "Eq.mpr",
-    PROPEXT = "propext",
-    EQ_IFF_IFF = "eq_iff_iff",
-    TO_BV_AUX = "Std.Tactic.BVDecide.EPR.BitVec.toBvAux",
-    TO_SORT_AUX = "Std.Tactic.BVDecide.EPR.BitVec.toSortAux",
-    EQ_EQ_TO_BV_AUX_EQ_OF_MEM = "Std.Tactic.BVDecide.EPR.BitVec.eq_eq_toBvAux_eq_of_mem",
-    MEM_IFF_TO_BV_AUX_MEM_MAP_TO_BV_AUX = "Std.Tactic.BVDecide.EPR.BitVec.mem_iff_toBvAux_mem_map_toBvAux",
-    MEM_MAP_NIL = "Std.Tactic.BVDecide.EPR.BitVec.mem_map_nil",
-    MEM_MAP_CONS_CONS = "Std.Tactic.BVDecide.EPR.BitVec.mem_map_cons_cons",
-    MEM_MAP_SINGLETON = "Std.Tactic.BVDecide.EPR.BitVec.mem_map_singleton",
-    TO_BV_AUX_LT_OF_NAT_LENGTH_OF_MEM = "Std.Tactic.BVDecide.EPR.BitVec.toBvAux_lt_ofNat_length_of_mem",
-    TO_BV_AUX_LE_OF_NAT_OF_GET_ELEM_EQ = "Std.Tactic.BVDecide.EPR.BitVec.toBvAux_le_ofNat_of_getElem_eq",
-    TO_BV_AUX_NE_OF_TO_BV_AUX_LT = "Std.Tactic.BVDecide.EPR.BitVec.toBvAux_ne_of_toBvAux_lt",
-    MEMBERSHIP_MEM = "Membership.mem",
-    LIST_LENGTH = "List.length",
-    LIST_MEM_OF_GET_ELEM = "List.mem_of_getElem",
-    EAGER_REDUCE = "eagerReduce",
-    BITVEC_OF_NAT = "BitVec.ofNat",
+names! {
+    BOOL = "Bool";
+    BOOL_TRUE = "Bool.true";
+    BOOL_OF_PROP = "Std.Tactic.BVDecide.Bool.ofProp";
+    BOOL_EQ_OF_PROP_EQ_TRUE = "Std.Tactic.BVDecide.Bool.eq_ofProp_eq_true";
+    EQ = "Eq";
+    EQ_MP = "Eq.mp";
+    EQ_MPR = "Eq.mpr";
+    PROPEXT = "propext";
+    EQ_IFF_IFF = "eq_iff_iff";
+    TO_BV_AUX = "Std.Tactic.BVDecide.EPR.BitVec.toBvAux";
+    TO_SORT_AUX = "Std.Tactic.BVDecide.EPR.BitVec.toSortAux";
+    EQ_EQ_TO_BV_AUX_EQ_OF_MEM = "Std.Tactic.BVDecide.EPR.BitVec.eq_eq_toBvAux_eq_of_mem";
+    MEM_IFF_TO_BV_AUX_MEM_MAP_TO_BV_AUX = "Std.Tactic.BVDecide.EPR.BitVec.mem_iff_toBvAux_mem_map_toBvAux";
+    MEM_MAP_NIL = "Std.Tactic.BVDecide.EPR.BitVec.mem_map_nil";
+    MEM_MAP_CONS_CONS = "Std.Tactic.BVDecide.EPR.BitVec.mem_map_cons_cons";
+    MEM_MAP_SINGLETON = "Std.Tactic.BVDecide.EPR.BitVec.mem_map_singleton";
+    TO_BV_AUX_LT_OF_NAT_LENGTH_OF_MEM = "Std.Tactic.BVDecide.EPR.BitVec.toBvAux_lt_ofNat_length_of_mem";
+    TO_BV_AUX_LE_OF_NAT_OF_GET_ELEM_EQ = "Std.Tactic.BVDecide.EPR.BitVec.toBvAux_le_ofNat_of_getElem_eq";
+    TO_BV_AUX_NE_OF_TO_BV_AUX_LT = "Std.Tactic.BVDecide.EPR.BitVec.toBvAux_ne_of_toBvAux_lt";
+    MEMBERSHIP_MEM = "Membership.mem";
+    LIST_LENGTH = "List.length";
+    LIST_MEM_OF_GET_ELEM = "List.mem_of_getElem";
+    EAGER_REDUCE = "eagerReduce";
+    BITVEC_OF_NAT = "BitVec.ofNat";
 }
 
 fn c(n: &Name, us: Vec<Level>) -> Expr {

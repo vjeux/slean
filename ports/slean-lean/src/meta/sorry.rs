@@ -11,12 +11,11 @@ use lean_types::lean::data::declaration_range::{DeclarationLocation, Declaration
 use lean_types::lean::data::position::Position;
 use lean_types::lean::meta::sorry::SorryLabelView;
 
-crate::static_name! {
+names! {
     N_LEAN_NAME = "Lean.Name";
     N_UNIT = "Unit";
     N_BOOL_TRUE = "Bool.true";
     N_BOOL_FALSE = "Bool.false";
-    N_SORRY_SUFFIX = "_sorry";
     N_TAG = "tag";
     N_SORRY_AX = "sorryAx";
     N_FUNCTION_CONST = "Function.const";

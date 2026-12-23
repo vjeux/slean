@@ -12,7 +12,7 @@ use lean_types::lean::compiler::lcnf::main::{
 };
 use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
 
-crate::static_name! {
+names! {
     POSTPONED_COMPILE_DECLS_EXT = "Lean.Compiler.LCNF.postponedCompileDeclsExt";
 }
 

@@ -21,7 +21,6 @@ use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_tag, get_type, throw_error};
 use crate::tactic_do::do_::conjunctive_pre::match_expr;
 use crate::tactic_do::util::{get_app_args, get_app_fn, mk_app_n, mvar_id_bang};
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -36,27 +35,27 @@ use lean_types::lean::meta::sym::intro::IntrosResultView;
 use lean_types::monad::{MetaM, SymM, VCGenM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    INST_COMPLETE_LATTICE_PI = "Lean.Order.instCompleteLatticePi",
-    ASSERTION_TO_COMPLETE_LATTICE = "Std.WP.Assertion.toCompleteLattice",
-    ASSERTION_MK = "Std.WP.Assertion.mk",
-    TOP = "Lean.Order.top",
-    DO_JP_SPEC = "__do_jp_spec",
-    H = "h",
-    EXISTS = "Exists",
-    EXISTS_INTRO = "Exists.intro",
-    EQ = "Eq",
-    EQ_REFL = "Eq.refl",
-    AND = "And",
-    AND_INTRO = "And.intro",
-    OR = "Or",
-    OR_INL = "Or.inl",
-    OR_INR = "Or.inr",
-    FALSE = "False",
-    TRUE = "True",
-    TRUE_INTRO = "True.intro",
-    PUNIT = "PUnit",
+names! {
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    INST_COMPLETE_LATTICE_PI = "Lean.Order.instCompleteLatticePi";
+    ASSERTION_TO_COMPLETE_LATTICE = "Std.WP.Assertion.toCompleteLattice";
+    ASSERTION_MK = "Std.WP.Assertion.mk";
+    TOP = "Lean.Order.top";
+    DO_JP_SPEC = "__do_jp_spec";
+    H = "h";
+    EXISTS = "Exists";
+    EXISTS_INTRO = "Exists.intro";
+    EQ = "Eq";
+    EQ_REFL = "Eq.refl";
+    AND = "And";
+    AND_INTRO = "And.intro";
+    OR = "Or";
+    OR_INL = "Or.inl";
+    OR_INR = "Or.inr";
+    FALSE = "False";
+    TRUE = "True";
+    TRUE_INTRO = "True.intro";
+    PUNIT = "PUnit";
 }
 
 /// `Expr.const n []`.

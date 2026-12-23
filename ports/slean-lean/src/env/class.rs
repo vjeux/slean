@@ -106,10 +106,7 @@ fn check_out_param(
             _ => return Ok(out_params),
         };
         let add = |out_fvars: &mut Vec<FVarId>, out_params: &mut Vec<usize>| -> Expr {
-            let n = Name::num(
-                crate::data::data::options::name("_fvar"),
-                Nat::from_u64(out_fvars.len() as u64),
-            );
+            let n = Name::num(lean_name!("_fvar"), Nat::from_u64(out_fvars.len() as u64));
             let fvar_id = FVarId::mk(n);
             let fvar = crate::data::vocab::expr::mk_fvar(fvar_id.clone());
             out_fvars.push(fvar_id);

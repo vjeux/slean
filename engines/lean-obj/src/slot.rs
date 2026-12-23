@@ -18,54 +18,12 @@
 
 use crate::lean_export::ExportEntry;
 use crate::obj::{Obj, Value};
+use slean_base::hash::table::FxHashMap;
 use slean_base::sync::{Mutex, OnceLock};
 use std::any::Any;
-use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hasher};
-
-/// rustc's FxHash, 8 bytes a step: the index's keys are symbol names of 40 to 80 bytes, which std's
-/// SipHash-1-3 hashed slowly (runtime's profile, Dec 12). Only the index's construction and an
-/// import's first call hash.
-#[derive(Default, Clone, Copy)]
-pub(crate) struct FxHasher(u64);
-
-impl FxHasher {
-    #[inline]
-    fn add(&mut self, w: u64) {
-        self.0 = (self.0.rotate_left(5) ^ w).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
-    }
-}
-
-impl Hasher for FxHasher {
-    #[inline]
-    fn write(&mut self, bytes: &[u8]) {
-        let mut words = bytes.chunks_exact(8);
-        for w in &mut words {
-            self.add(u64::from_le_bytes(w.try_into().unwrap()));
-        }
-        let rest = words.remainder();
-        if !rest.is_empty() {
-            let mut w = [0u8; 8];
-            w[..rest.len()].copy_from_slice(rest);
-            self.add(u64::from_le_bytes(w));
-        }
-    }
-    #[inline]
-    fn write_u8(&mut self, i: u8) {
-        self.add(u64::from(i));
-    }
-    #[inline]
-    fn write_usize(&mut self, i: usize) {
-        self.add(i as u64);
-    }
-    #[inline]
-    fn finish(&self) -> u64 {
-        self.0
-    }
-}
 
 /// The binary's entries by symbol (each a `'static` reference into its table or link section).
-type Index = HashMap<&'static str, &'static (dyn Any + Send + Sync), BuildHasherDefault<FxHasher>>;
+type Index = FxHashMap<&'static str, &'static (dyn Any + Send + Sync)>;
 
 /// The linked crates' tables, and the index of the entries (the link section's and the first
 /// `indexed` crates'), made on the first lookup and extended by a later one if a crate linked since.

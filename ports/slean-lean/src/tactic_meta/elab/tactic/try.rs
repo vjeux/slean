@@ -31,67 +31,67 @@ use lean_types::lean::meta::try_this::{
 use lean_types::monad::{CoreM, MetaM, TacticM};
 use lean_types::prelude::*;
 
-crate::name! {
-    TRY_RESULT = "Lean.Parser.Tactic.tryResult",
-    FAIL = "Lean.Parser.Tactic.fail",
-    STR_LIT = "str",
-    IMPOSSIBLE = "Lean.Parser.Tactic.impossible",
-    DECIDE = "Lean.Parser.Tactic.decide",
-    INTROS = "Lean.Parser.Tactic.intros",
-    EXACT_Q = "Lean.Parser.Tactic.exact?",
-    ONLY_USER_SUGGESTIONS = "debug.tactic.try.onlyUserSuggestions",
-    BY_TACTIC = "Lean.Parser.Term.byTactic",
-    TERM = "term",
-    CONFIG_ITEM = "Lean.Parser.Tactic.configItem",
-    GRIND_EQ = "Lean.Parser.Attr.grindEq",
-    GRIND_MOD = "Lean.Parser.Attr.grindMod",
-    GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma",
-    GRIND_PARAM = "Lean.Parser.Tactic.grindParam",
-    SIMP_STAR = "Lean.Parser.Tactic.simpStar",
-    TACTIC_RFL = "Lean.Parser.Tactic.tacticRfl",
-    ASSUMPTION = "Lean.Parser.Tactic.assumption",
-    SOLVE_BY_ELIM = "Lean.Parser.Tactic.solveByElim",
-    FUN_INDUCTION = "Lean.Parser.Tactic.funInduction",
-    INDUCTION = "Lean.Parser.Tactic.induction",
-    ELIM_TARGET = "Lean.Parser.Tactic.elimTarget",
-    EXACT = "Lean.Parser.Tactic.exact",
-    EXPOSE_NAMES = "Lean.Parser.Tactic.exposeNames",
-    GROUP = "group",
-    FIRST = "Lean.Parser.Tactic.first",
-    TACTIC_TRY = "Lean.Parser.Tactic.tacticTry_",
-    ATTEMPT_ALL = "Lean.Parser.Tactic.attemptAll",
-    ATTEMPT_ALL_PAR = "Lean.Parser.Tactic.attemptAllPar",
-    FIRST_PAR = "Lean.Parser.Tactic.firstPar",
-    SIMP_ALL = "Lean.Parser.Tactic.simpAll",
-    SIMP_ALL_TRACE = "Lean.Parser.Tactic.simpAllTrace",
-    SIMP_ALL_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpAllTraceArgsRest",
-    DSIMP_ARGS = "Lean.Parser.Tactic.dsimpArgs",
-    SEQ_FOCUS = "Lean.Parser.Tactic.tactic_<;>_",
-    TRY_DEBUG = "try.debug",
-    TRY_DEBUG_CHAIN = "try.debug.chain",
-    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
-    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
-    TACTIC_SEQ_BRACKETED = "Lean.Parser.Tactic.tacticSeqBracketed",
-    CDOT = "Lean.cdot",
-    CDOT_TK = "Lean.cdotTk",
-    PAREN = "Lean.Parser.Tactic.paren",
-    GRIND_TRACE = "Lean.Parser.Tactic.grindTrace",
-    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace",
-    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest",
-    SIMP_ARGS = "Lean.Parser.Tactic.simpArgs",
-    OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    K_TRY_TRACE = "Lean.Parser.Tactic.tryTrace",
-    K_TRY_TRACE_WITH = "Lean.Parser.Tactic.tryTraceWith",
-    TACTIC_SORRY = "Lean.Parser.Tactic.tacticSorry",
-    TACTIC_DONE = "Lean.Parser.Tactic.done",
-    TACTIC_SKIP = "Lean.Parser.Tactic.skip",
-    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem",
-    SUGGESTIONS = "suggestions",
-    LOCALS = "locals",
-    SIMP = "Lean.Parser.Tactic.simp",
-    GRIND = "Lean.Parser.Tactic.grind",
-    TACTIC = "tactic",
-    TRY_Q = "try?",
+names! {
+    TRY_RESULT = "Lean.Parser.Tactic.tryResult";
+    FAIL = "Lean.Parser.Tactic.fail";
+    STR_LIT = "str";
+    IMPOSSIBLE = "Lean.Parser.Tactic.impossible";
+    DECIDE = "Lean.Parser.Tactic.decide";
+    INTROS = "Lean.Parser.Tactic.intros";
+    EXACT_Q = "Lean.Parser.Tactic.exact?";
+    ONLY_USER_SUGGESTIONS = "debug.tactic.try.onlyUserSuggestions";
+    BY_TACTIC = "Lean.Parser.Term.byTactic";
+    TERM = "term";
+    CONFIG_ITEM = "Lean.Parser.Tactic.configItem";
+    GRIND_EQ = "Lean.Parser.Attr.grindEq";
+    GRIND_MOD = "Lean.Parser.Attr.grindMod";
+    GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma";
+    GRIND_PARAM = "Lean.Parser.Tactic.grindParam";
+    SIMP_STAR = "Lean.Parser.Tactic.simpStar";
+    TACTIC_RFL = "Lean.Parser.Tactic.tacticRfl";
+    ASSUMPTION = "Lean.Parser.Tactic.assumption";
+    SOLVE_BY_ELIM = "Lean.Parser.Tactic.solveByElim";
+    FUN_INDUCTION = "Lean.Parser.Tactic.funInduction";
+    INDUCTION = "Lean.Parser.Tactic.induction";
+    ELIM_TARGET = "Lean.Parser.Tactic.elimTarget";
+    EXACT = "Lean.Parser.Tactic.exact";
+    EXPOSE_NAMES = "Lean.Parser.Tactic.exposeNames";
+    GROUP = "group";
+    FIRST = "Lean.Parser.Tactic.first";
+    TACTIC_TRY = "Lean.Parser.Tactic.tacticTry_";
+    ATTEMPT_ALL = "Lean.Parser.Tactic.attemptAll";
+    ATTEMPT_ALL_PAR = "Lean.Parser.Tactic.attemptAllPar";
+    FIRST_PAR = "Lean.Parser.Tactic.firstPar";
+    SIMP_ALL = "Lean.Parser.Tactic.simpAll";
+    SIMP_ALL_TRACE = "Lean.Parser.Tactic.simpAllTrace";
+    SIMP_ALL_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpAllTraceArgsRest";
+    DSIMP_ARGS = "Lean.Parser.Tactic.dsimpArgs";
+    SEQ_FOCUS = "Lean.Parser.Tactic.«tactic_<;>_»";
+    TRY_DEBUG = "try.debug";
+    TRY_DEBUG_CHAIN = "try.debug.chain";
+    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented";
+    TACTIC_SEQ_BRACKETED = "Lean.Parser.Tactic.tacticSeqBracketed";
+    CDOT = "Lean.cdot";
+    CDOT_TK = "Lean.cdotTk";
+    PAREN = "Lean.Parser.Tactic.paren";
+    GRIND_TRACE = "Lean.Parser.Tactic.grindTrace";
+    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace";
+    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest";
+    SIMP_ARGS = "Lean.Parser.Tactic.simpArgs";
+    OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    K_TRY_TRACE = "Lean.Parser.Tactic.tryTrace";
+    K_TRY_TRACE_WITH = "Lean.Parser.Tactic.tryTraceWith";
+    TACTIC_SORRY = "Lean.Parser.Tactic.tacticSorry";
+    TACTIC_DONE = "Lean.Parser.Tactic.done";
+    TACTIC_SKIP = "Lean.Parser.Tactic.skip";
+    POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem";
+    SUGGESTIONS = "suggestions";
+    LOCALS = "locals";
+    SIMP = "Lean.Parser.Tactic.simp";
+    GRIND = "Lean.Parser.Tactic.grind";
+    TACTIC = "tactic";
+    TRY_Q = "try?";
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -2369,9 +2369,9 @@ fn impossible_by(i: &lean_types::init::prelude::SourceInfo, tac: Syntax) -> Synt
     )
 }
 
-crate::name! {
-    N_TRY_THIS_INFO = "Lean.Meta.Tactic.TryThis.TryThisInfo",
-    N_TACTIC_CAT = "tactic",
+names! {
+    N_TRY_THIS_INFO = "Lean.Meta.Tactic.TryThis.TryThisInfo";
+    N_TACTIC_CAT = "tactic";
 }
 
 /// `expandUserTactic tac goal`: runs a user `try?` tactic on `goal` (in a fresh `TermElabM`, state

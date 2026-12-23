@@ -39,6 +39,33 @@ pub(crate) struct StoredRecursor {
     pub(crate) rhs: Vec<Expr>,
 }
 
+/// A constructor's type as `elim_nested_inductive_fn` rebuilds it (src/kernel/inductive.cpp): its
+/// `nparams` parameters made fresh locals one at a time (`get_params`: `instantiate(binding_body(
+/// type), param)`), no nested occurrence replaced (`replace_all_nested` gives the term itself), then
+/// `lctx.mk_pi(As, type)`; `None` when the type has fewer parameters (the check refuses it).
+pub(crate) fn stored_ctor_type(ty: &Expr, nparams: usize) -> Option<Expr> {
+    let mut lctx = LocalCtx::new();
+    let mut ngen = NameGenerator::new(&Name::str(Name::anonymous(), LString::new("_nested_fresh")));
+    let mut params: Vec<Expr> = Vec::with_capacity(nparams);
+    let mut t = ty.clone();
+    for _ in 0..nparams {
+        let ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } = t.view()
+        else {
+            return None;
+        };
+        let p = lctx.mk_local_decl(&mut ngen, binder_name, binder_type, binder_info);
+        let b = slean_leanobj::instantiate::instantiate1(body, &p);
+        params.push(p);
+        t = b;
+    }
+    Some(lctx.mk_pi(&params, &t, false))
+}
+
 /// `rec_info`.
 struct RecInfo {
     c: Expr,

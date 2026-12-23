@@ -393,12 +393,15 @@ impl Check {
         self.scratch.join(format!("{name}-own-process.log"))
     }
 
-    /// spec 044 FR45: an error that names each module which the build `name` ran in a `lean` of its own:
-    /// none of Mathlib's needs one, nor one of a project over it, and a module they all import that did
-    /// would have every one of them load its imports anew.
+    /// spec 044 FR45: an error that names each module which the build `name` ran in a `lean` of its own, but for `unsafe`
+    /// code of its own (FR50): none of Mathlib's needs one, nor one of a project over it, and a module they all import
+    /// that did would have every one of them load its imports anew.
     fn shared_lakes_process(&self, name: &str) -> Result<(), String> {
         let log = std::fs::read_to_string(self.own_process_log(name)).unwrap_or_default();
-        let lines: Vec<&str> = log.lines().collect();
+        let lines = log
+            .lines()
+            .filter(|l| !l.ends_with(": it names unsafe code"));
+        let lines: Vec<&str> = lines.collect();
         match lines.len() {
             0 => Ok(()),
             n => Err(format!(

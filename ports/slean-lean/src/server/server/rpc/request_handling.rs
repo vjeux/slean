@@ -27,6 +27,7 @@ use lean_types::lean::server::server_task::ServerTask;
 use lean_types::lean::server::snapshots::Snapshot;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
+use slean_init::core_data::init::meta::defs::quote_name;
 use slean_rt::containers::tree_map::TreeMapExt;
 
 fn builtin_rpc_procedures_ref() -> LeanRef<PersistentHashMap<Name, RpcProcedure>> {
@@ -357,33 +358,6 @@ pub fn eval_rpc_procedure_unsafe(
         support::name(&["Lean", "Server", "RpcProcedure"]),
         proc_name,
     ))
-}
-
-/// `quote n` for a name: the name literal when it can be written, else `quoteNameMk n`.
-fn quote_name(n: &Name) -> lean_types::init::prelude::Syntax {
-    use lean_types::init::prelude::{SourceInfo, SourceInfoApi as _, Syntax, SyntaxApi as _};
-    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
-        lean_types::List::nil(),
-        n.clone(),
-    )
-    .get()
-    {
-        Some(parts) => {
-            let s: Vec<String> = parts.iter().map(|p| p.as_str().to_string()).collect();
-            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
-                LString::new(&format!("`{}", s.join("."))),
-                SourceInfo::none(),
-            );
-            Syntax::node(
-                SourceInfo::none(),
-                support::name(&["Lean", "Parser", "Term", "quotedName"]),
-                lean_obj::LArray::from_vec(vec![Syntax::from_obj(lit.into_obj())]),
-            )
-        }
-        None => Syntax::from_obj(
-            slean_init::core_data::init::meta::defs::quote_name_mk(n.clone()).into_obj(),
-        ),
-    }
 }
 
 /// `Lean.Server.registerRpcProcedure method` (CoreM): `method`'s handler wrapped as an

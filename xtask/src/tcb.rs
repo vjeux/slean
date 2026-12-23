@@ -79,7 +79,7 @@ pub(crate) fn missing(root: &Path) -> Option<String> {
 }
 
 /// Lean's own sources at `target/lean4`: there already, or linked to the oracle's checkout.
-fn lean_sources(root: &Path) -> Result<(), String> {
+pub(crate) fn lean_sources(root: &Path) -> Result<(), String> {
     let at = root.join("target/lean4");
     if at.join("tests/elab").is_dir() {
         return Ok(());

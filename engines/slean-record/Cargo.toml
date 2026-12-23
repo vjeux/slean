@@ -13,7 +13,6 @@ slean-base = { path = "../slean-base" }
 slean-rt-core = { path = "../slean-rt-core" }
 xxhash-rust = { workspace = true, features = ["xxh3"] }
 # Frames' and versions' tables, keyed by fingerprints (a fast hash: spec 031 FR88).
-rustc-hash = { workspace = true }
 # `keyed`: keyed recording for ports on the safe API.
 lean-obj = { path = "../lean-obj", optional = true }
 lean-types = { path = "../../ports/lean-types", optional = true }

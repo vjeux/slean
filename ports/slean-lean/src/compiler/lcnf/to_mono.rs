@@ -22,7 +22,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 
 type Res<T> = Result<T, Exception>;
 

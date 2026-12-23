@@ -18,7 +18,6 @@ use crate::tactic_do::util::{
     consume_mdata, get_app_args, get_app_fn, is_app_of, is_app_of_arity, mk_app_n, mvar_id_bang,
     with_local_decl_d,
 };
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorem;
@@ -35,41 +34,41 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-tactic_do_name! {
-    A = "a",
-    S = "s",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    PARTIAL_ORDER_REL_TRANS = "Lean.Order.PartialOrder.rel_trans",
-    PARTIAL_ORDER_REL_REFL = "Lean.Order.PartialOrder.rel_refl",
-    PROD_MK = "Prod.mk",
-    PROD = "Prod",
-    PROD_FST = "Prod.fst",
-    PROD_SND = "Prod.snd",
-    PROD_MK_LE = "Lean.Order.Prod.mk_le",
-    PROD_MK_LE_SND = "Lean.Order.Prod.mk_le_snd",
-    PUNIT = "PUnit",
-    UNIT_UNIT_LE = "Lean.Order.Unit.unit_le",
-    TO_ESTACK = "Std.WP.ToEStack",
-    TO_ESTACK_TO_ESTACK = "Std.WP.ToEStack.toEStack",
-    TO_ESTACK_LE_OF_TO_ESTACK_LE = "Std.WP.ToEStack.le_of_toEStack_le",
-    EPOSTS_IMPL = "epostsImpl",
-    POST = "Post",
-    POST_IMPL = "postImpl",
-    EPOSTS = "EPosts",
-    PRE = "Pre",
-    VC = "vc",
-    BOT = "Lean.Order.bot",
-    WP_MONOTONE_POST_LE = "Std.WP.WP.wp_monotone_post_le",
-    WP_MONOTONE_BOT_LE = "Std.WP.WP.wp_monotone_bot_le",
-    WP_MONOTONE_EPOST_LE = "Std.WP.WP.wp_monotone_epost_le",
-    EQ = "Eq",
-    Q = "Q",
-    E = "E",
-    WP_LE_WP_OF_EQ = "Std.WP.wp_le_wp_of_eq",
-    STD_WP_WP = "Std.WP.WP.wp",
-    MEET = "Lean.Order.meet",
-    LE_MEET = "Lean.Order.le_meet",
-    MEET_OP_WP_UPPER_ADJOINT_LE_WP = "Std.WP.meet_op_wp_upperAdjoint_le_wp",
+names! {
+    A = "a";
+    S = "s";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    PARTIAL_ORDER_REL_TRANS = "Lean.Order.PartialOrder.rel_trans";
+    PARTIAL_ORDER_REL_REFL = "Lean.Order.PartialOrder.rel_refl";
+    PROD_MK = "Prod.mk";
+    PROD = "Prod";
+    PROD_FST = "Prod.fst";
+    PROD_SND = "Prod.snd";
+    PROD_MK_LE = "Lean.Order.Prod.mk_le";
+    PROD_MK_LE_SND = "Lean.Order.Prod.mk_le_snd";
+    PUNIT = "PUnit";
+    UNIT_UNIT_LE = "Lean.Order.Unit.unit_le";
+    TO_ESTACK = "Std.WP.ToEStack";
+    TO_ESTACK_TO_ESTACK = "Std.WP.ToEStack.toEStack";
+    TO_ESTACK_LE_OF_TO_ESTACK_LE = "Std.WP.ToEStack.le_of_toEStack_le";
+    EPOSTS_IMPL = "epostsImpl";
+    POST = "Post";
+    POST_IMPL = "postImpl";
+    EPOSTS = "EPosts";
+    PRE = "Pre";
+    pub(crate) VC = "vc";
+    BOT = "Lean.Order.bot";
+    WP_MONOTONE_POST_LE = "Std.WP.WP.wp_monotone_post_le";
+    WP_MONOTONE_BOT_LE = "Std.WP.WP.wp_monotone_bot_le";
+    WP_MONOTONE_EPOST_LE = "Std.WP.WP.wp_monotone_epost_le";
+    EQ = "Eq";
+    Q = "Q";
+    E = "E";
+    WP_LE_WP_OF_EQ = "Std.WP.wp_le_wp_of_eq";
+    STD_WP_WP = "Std.WP.WP.wp";
+    MEET = "Lean.Order.meet";
+    LE_MEET = "Lean.Order.le_meet";
+    MEET_OP_WP_UPPER_ADJOINT_LE_WP = "Std.WP.meet_op_wp_upperAdjoint_le_wp";
 }
 
 /// `mkFreshExprMVar ty (userName := n)` (natural).
@@ -764,14 +763,14 @@ pub fn mk_frame_backward_rule(
     analyze_frame_rule(m, &rule, fp.op_head(), info.excess_args().len())
 }
 
-tactic_do_name! {
-    S_SPLIT = "s",
-    POST_SPLIT = "Post",
-    EPOSTS_SPLIT = "EPosts",
-    PRE_SPLIT = "Pre",
-    H_SPLIT = "h",
-    X_SPLIT = "x",
-    CONGR_ARG = "congrArg",
+names! {
+    S_SPLIT = "s";
+    POST_SPLIT = "Post";
+    EPOSTS_SPLIT = "EPosts";
+    PRE_SPLIT = "Pre";
+    H_SPLIT = "h";
+    X_SPLIT = "x";
+    CONGR_ARG = "congrArg";
 }
 
 /// `mkBackwardRuleForSplit splitInfo info`: a reusable backward rule splitting an `ite`, `dite`,

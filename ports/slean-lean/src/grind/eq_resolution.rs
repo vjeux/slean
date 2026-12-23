@@ -9,7 +9,6 @@ use crate::grind::handles::Res;
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::grind::meta_calls::{infer_type, is_def_eq};
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::LArray;
 use lean_types::expr_data::ExprDataApi;
@@ -20,10 +19,10 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::{HashSetExt, PersistentHashMapExt};
 
-name! {
-    EQ = "Eq",
-    FALSE = "False",
-    H = "h",
+names! {
+    EQ = "Eq";
+    FALSE = "False";
+    pub(crate) H = "h";
 }
 
 fn mvar_id(e: &Expr) -> &MVarId {

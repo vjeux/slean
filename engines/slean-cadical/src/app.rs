@@ -375,13 +375,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("slean-cadical-diff-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let mut seed: u64 = 0x5eed;
-        let mut next = move || {
-            seed = seed
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            (seed >> 33) as u32
-        };
+        let mut random = slean_base::random::Random::new(0x5eed);
+        let mut next = move || random.bits() as u32;
         let mut verdicts = std::collections::BTreeSet::new();
         for (k, n) in [20u32, 40, 60, 80, 100, 120].into_iter().enumerate() {
             let m = n * 426 / 100;

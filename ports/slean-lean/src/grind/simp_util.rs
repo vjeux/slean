@@ -8,7 +8,6 @@
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_of, spine};
-use crate::name;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
@@ -18,56 +17,56 @@ use lean_types::monad::{MetaM, MetaSimpM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    EQ = "Eq",
-    BOOL = "Bool",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
-    BOOL_AND = "Bool.and",
-    BOOL_OR = "Bool.or",
-    BOOL_NOT = "Bool.not",
-    BEQ_BEQ = "BEq.beq",
-    DECIDE = "Decidable.decide",
-    TRUE = "True",
-    FALSE = "False",
-    NOT = "Not",
-    AND = "And",
-    OR = "Or",
-    EXISTS = "Exists",
-    ITE = "ite",
-    DITE = "dite",
-    LE_LE = "LE.le",
-    INT = "Int",
-    NAT = "Nat",
-    FLIP_BOOL_EQ = "Lean.Grind.flip_bool_eq",
-    BOOL_EQ_TO_PROP = "Lean.Grind.bool_eq_to_prop",
-    EQ_SELF = "eq_self",
-    EQ_TRUE_EQ = "Lean.Grind.eq_true_eq",
-    EQ_FALSE_EQ = "Lean.Grind.eq_false_eq",
-    DITE_EQ_ITE = "dite_eq_ite",
-    NOT_TRUE = "Lean.Grind.not_true",
-    NOT_FALSE = "Lean.Grind.not_false",
-    NOT_AND = "Lean.Grind.not_and",
-    NOT_OR = "Lean.Grind.not_or",
-    NOT_NOT = "Lean.Grind.not_not",
-    NOT_EQ_PROP = "Lean.Grind.not_eq_prop",
-    NOT_EQ_TRUE = "Bool.not_eq_true",
-    NOT_EQ_FALSE = "Bool.not_eq_false",
-    NOT_ITE = "Lean.Grind.not_ite",
-    NOT_EXISTS = "Lean.Grind.not_exists",
-    INT_NOT_LE_EQ = "Int.not_le_eq",
-    NAT_NOT_LE_EQ = "Nat.not_le_eq",
-    NOT_IMPLIES = "Lean.Grind.not_implies",
-    NOT_FORALL = "Lean.Grind.not_forall",
-    TRUE_OR = "true_or",
-    FALSE_OR = "false_or",
-    OR_ASSOC = "Lean.Grind.or_assoc",
-    OR_SWAP12 = "Lean.Grind.or_swap12",
-    OR_SWAP13 = "Lean.Grind.or_swap13",
-    OR_TRUE = "or_true",
-    OR_FALSE = "or_false",
-    A = "a",
-    H = "h",
+names! {
+    EQ = "Eq";
+    BOOL = "Bool";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
+    BOOL_AND = "Bool.and";
+    BOOL_OR = "Bool.or";
+    BOOL_NOT = "Bool.not";
+    BEQ_BEQ = "BEq.beq";
+    DECIDE = "Decidable.decide";
+    TRUE = "True";
+    FALSE = "False";
+    NOT = "Not";
+    AND = "And";
+    OR = "Or";
+    EXISTS = "Exists";
+    ITE = "ite";
+    DITE = "dite";
+    LE_LE = "LE.le";
+    INT = "Int";
+    NAT = "Nat";
+    FLIP_BOOL_EQ = "Lean.Grind.flip_bool_eq";
+    BOOL_EQ_TO_PROP = "Lean.Grind.bool_eq_to_prop";
+    EQ_SELF = "eq_self";
+    EQ_TRUE_EQ = "Lean.Grind.eq_true_eq";
+    EQ_FALSE_EQ = "Lean.Grind.eq_false_eq";
+    DITE_EQ_ITE = "dite_eq_ite";
+    NOT_TRUE = "Lean.Grind.not_true";
+    NOT_FALSE = "Lean.Grind.not_false";
+    NOT_AND = "Lean.Grind.not_and";
+    NOT_OR = "Lean.Grind.not_or";
+    NOT_NOT = "Lean.Grind.not_not";
+    NOT_EQ_PROP = "Lean.Grind.not_eq_prop";
+    NOT_EQ_TRUE = "Bool.not_eq_true";
+    NOT_EQ_FALSE = "Bool.not_eq_false";
+    NOT_ITE = "Lean.Grind.not_ite";
+    NOT_EXISTS = "Lean.Grind.not_exists";
+    INT_NOT_LE_EQ = "Int.not_le_eq";
+    NAT_NOT_LE_EQ = "Nat.not_le_eq";
+    NOT_IMPLIES = "Lean.Grind.not_implies";
+    NOT_FORALL = "Lean.Grind.not_forall";
+    TRUE_OR = "true_or";
+    FALSE_OR = "false_or";
+    OR_ASSOC = "Lean.Grind.or_assoc";
+    OR_SWAP12 = "Lean.Grind.or_swap12";
+    OR_SWAP13 = "Lean.Grind.or_swap13";
+    OR_TRUE = "or_true";
+    OR_FALSE = "or_false";
+    pub(crate) A = "a";
+    pub(crate) H = "h";
 }
 
 fn meta<'b, 'a>(m: &'b mut MetaSimpM<'a>) -> &'b mut MetaM<'a> {
@@ -523,12 +522,12 @@ pub fn unfold_reducible_simproc(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Transform
     crate::sym::sym_m::unfold_reducible_step(meta(m), e)
 }
 
-name! {
-    UNFOLD_GE = "GE.ge",
-    UNFOLD_GT = "GT.gt",
-    UNFOLD_NAT_CAST = "Nat.cast",
-    UNFOLD_BOOL_XOR = "Bool.xor",
-    UNFOLD_NE = "Ne",
+names! {
+    UNFOLD_GE = "GE.ge";
+    UNFOLD_GT = "GT.gt";
+    UNFOLD_NAT_CAST = "Nat.cast";
+    UNFOLD_BOOL_XOR = "Bool.xor";
+    UNFOLD_NE = "Ne";
 }
 
 /// `getNormTheorems`: the `[grind norm]` theorems, with `GE.ge`, `GT.gt`, `Nat.cast`, `Bool.xor`

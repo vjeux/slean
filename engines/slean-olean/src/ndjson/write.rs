@@ -8,7 +8,11 @@
 
 #![forbid(unsafe_code)]
 
-use crate::ndjson::{BinderInfo, DefinitionSafety, QuotKind, ReducibilityHints};
+use slean_term::BinderInfo;
+use slean_term::decl::{
+    ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, ExportDecl, InductiveVal,
+    QuotKind, RecursorVal, ReducibilityHints,
+};
 
 /// A natural number as written: a `u64`, or the decimal digits of a bigger one.
 #[derive(Clone, Copy, Debug)]
@@ -332,278 +336,181 @@ pub fn expr_mdata(out: &mut Vec<u8>, id: u64, data: &[u8], e: u64) {
 
 // ----- Declarations -----
 
-/// A constant's common fields (`ConstantVal`).
-#[derive(Clone, Copy, Debug)]
-pub struct Cval<'a> {
-    /// The name's id.
-    pub name: u64,
-    /// The universe parameters' name ids.
-    pub level_params: &'a [u64],
-    /// The type's id.
-    pub ty: u64,
+/// What a line of the file says of a declaration ([`ExportDecl`]): its names and terms by the numbers they have in the
+/// file. `count` gives a count's digits.
+struct Decl<'o, F> {
+    out: &'o mut Vec<u8>,
+    count: F,
 }
 
-/// `,"levelParams":[…],"name":n`: the two fields that sort between `isUnsafe`/`kind` and
-/// `type`.
-fn level_params_name(out: &mut Vec<u8>, c: &Cval<'_>) {
-    out.extend_from_slice(b",\"levelParams\":");
-    u64_array(out, c.level_params);
-    out.extend_from_slice(b",\"name\":");
-    u64(out, c.name);
-}
-
-/// `{"axiom":{"isUnsafe":u,"levelParams":[…],"name":n,"type":t}}`.
-pub fn axiom(out: &mut Vec<u8>, c: &Cval<'_>, is_unsafe: bool) {
-    out.extend_from_slice(b"{\"axiom\":{\"isUnsafe\":");
-    bool(out, is_unsafe);
-    level_params_name(out, c);
-    out.extend_from_slice(b",\"type\":");
-    u64(out, c.ty);
-    out.extend_from_slice(b"}}");
-}
-
-/// `{"def":{"all":[…],"hints":h,"levelParams":[…],"name":n,"safety":s,"type":t,"value":v}}`.
-pub fn def(
+/// Writes `d`'s record, in the bytes that lean4export has for it.
+pub fn decl<C>(
     out: &mut Vec<u8>,
-    c: &Cval<'_>,
-    value: u64,
-    hints_: ReducibilityHints,
-    safety_: DefinitionSafety,
-    all: &[u64],
+    d: &ExportDecl<u64, u64, C>,
+    count: impl for<'a> Fn(&'a C) -> Num<'a>,
 ) {
-    out.extend_from_slice(b"{\"def\":{\"all\":");
-    u64_array(out, all);
-    out.extend_from_slice(b",\"hints\":");
-    hints(out, hints_);
-    level_params_name(out, c);
-    out.extend_from_slice(b",\"safety\":");
-    safety(out, safety_);
-    out.extend_from_slice(b",\"type\":");
-    u64(out, c.ty);
-    out.extend_from_slice(b",\"value\":");
-    u64(out, value);
-    out.extend_from_slice(b"}}");
-}
-
-/// `{"opaque":{"all":[…],"isUnsafe":u,"levelParams":[…],"name":n,"type":t,"value":v}}`.
-pub fn opaque(out: &mut Vec<u8>, c: &Cval<'_>, value: u64, all: &[u64], is_unsafe: bool) {
-    out.extend_from_slice(b"{\"opaque\":{\"all\":");
-    u64_array(out, all);
-    out.extend_from_slice(b",\"isUnsafe\":");
-    bool(out, is_unsafe);
-    level_params_name(out, c);
-    out.extend_from_slice(b",\"type\":");
-    u64(out, c.ty);
-    out.extend_from_slice(b",\"value\":");
-    u64(out, value);
-    out.extend_from_slice(b"}}");
-}
-
-/// `{"thm":{"all":[…],"levelParams":[…],"name":n,"type":t,"value":v}}`.
-pub fn thm(out: &mut Vec<u8>, c: &Cval<'_>, value: u64, all: &[u64]) {
-    out.extend_from_slice(b"{\"thm\":{\"all\":");
-    u64_array(out, all);
-    level_params_name(out, c);
-    out.extend_from_slice(b",\"type\":");
-    u64(out, c.ty);
-    out.extend_from_slice(b",\"value\":");
-    u64(out, value);
-    out.extend_from_slice(b"}}");
-}
-
-/// `{"quot":{"kind":k,"levelParams":[…],"name":n,"type":t}}`.
-pub fn quot(out: &mut Vec<u8>, c: &Cval<'_>, kind: QuotKind) {
-    out.extend_from_slice(b"{\"quot\":{\"kind\":");
-    quot_kind(out, kind);
-    level_params_name(out, c);
-    out.extend_from_slice(b",\"type\":");
-    u64(out, c.ty);
-    out.extend_from_slice(b"}}");
-}
-
-/// An inductive type of an `inductive` record.
-#[derive(Clone, Copy, Debug)]
-pub struct Inductive<'a> {
-    /// Its constant fields.
-    pub cval: Cval<'a>,
-    /// `numParams`.
-    pub num_params: Num<'a>,
-    /// `numIndices`.
-    pub num_indices: Num<'a>,
-    /// `all`.
-    pub all: &'a [u64],
-    /// `ctors`.
-    pub ctors: &'a [u64],
-    /// `numNested`.
-    pub num_nested: Num<'a>,
-    /// `isRec`.
-    pub is_rec: bool,
-    /// `isReflexive`.
-    pub is_reflexive: bool,
-    /// `isUnsafe`.
-    pub is_unsafe: bool,
-}
-
-/// A constructor of an `inductive` record.
-#[derive(Clone, Copy, Debug)]
-pub struct Ctor<'a> {
-    /// Its constant fields.
-    pub cval: Cval<'a>,
-    /// `induct`: the inductive type's name id.
-    pub induct: u64,
-    /// `cidx`.
-    pub cidx: Num<'a>,
-    /// `numParams`.
-    pub num_params: Num<'a>,
-    /// `numFields`.
-    pub num_fields: Num<'a>,
-    /// `isUnsafe`.
-    pub is_unsafe: bool,
-}
-
-/// A recursor rule.
-#[derive(Clone, Copy, Debug)]
-pub struct Rule<'a> {
-    /// `ctor`: the constructor's name id.
-    pub ctor: u64,
-    /// `nfields`.
-    pub nfields: Num<'a>,
-    /// `rhs`.
-    pub rhs: u64,
-}
-
-/// A recursor of an `inductive` record.
-#[derive(Clone, Copy, Debug)]
-pub struct Recursor<'a> {
-    /// Its constant fields.
-    pub cval: Cval<'a>,
-    /// `all`.
-    pub all: &'a [u64],
-    /// `numParams`.
-    pub num_params: Num<'a>,
-    /// `numIndices`.
-    pub num_indices: Num<'a>,
-    /// `numMotives`.
-    pub num_motives: Num<'a>,
-    /// `numMinors`.
-    pub num_minors: Num<'a>,
-    /// `rules`.
-    pub rules: &'a [Rule<'a>],
-    /// `k`.
-    pub k: bool,
-    /// `isUnsafe`.
-    pub is_unsafe: bool,
-}
-
-/// `{"all":[…],"ctors":[…],"isRec":b,"isReflexive":b,"isUnsafe":b,"levelParams":[…],"name":n,
-/// "numIndices":i,"numNested":i,"numParams":i,"type":t}`.
-fn inductive_type(out: &mut Vec<u8>, t: &Inductive<'_>) {
-    out.extend_from_slice(b"{\"all\":");
-    u64_array(out, t.all);
-    out.extend_from_slice(b",\"ctors\":");
-    u64_array(out, t.ctors);
-    out.extend_from_slice(b",\"isRec\":");
-    bool(out, t.is_rec);
-    out.extend_from_slice(b",\"isReflexive\":");
-    bool(out, t.is_reflexive);
-    out.extend_from_slice(b",\"isUnsafe\":");
-    bool(out, t.is_unsafe);
-    level_params_name(out, &t.cval);
-    out.extend_from_slice(b",\"numIndices\":");
-    num(out, t.num_indices);
-    out.extend_from_slice(b",\"numNested\":");
-    num(out, t.num_nested);
-    out.extend_from_slice(b",\"numParams\":");
-    num(out, t.num_params);
-    out.extend_from_slice(b",\"type\":");
-    u64(out, t.cval.ty);
-    out.push(b'}');
-}
-
-/// `{"cidx":i,"induct":n,"isUnsafe":b,"levelParams":[…],"name":n,"numFields":i,"numParams":i,
-/// "type":t}`.
-fn ctor(out: &mut Vec<u8>, c: &Ctor<'_>) {
-    out.extend_from_slice(b"{\"cidx\":");
-    num(out, c.cidx);
-    out.extend_from_slice(b",\"induct\":");
-    u64(out, c.induct);
-    out.extend_from_slice(b",\"isUnsafe\":");
-    bool(out, c.is_unsafe);
-    level_params_name(out, &c.cval);
-    out.extend_from_slice(b",\"numFields\":");
-    num(out, c.num_fields);
-    out.extend_from_slice(b",\"numParams\":");
-    num(out, c.num_params);
-    out.extend_from_slice(b",\"type\":");
-    u64(out, c.cval.ty);
-    out.push(b'}');
-}
-
-/// `{"all":[…],"isUnsafe":b,"k":b,"levelParams":[…],"name":n,"numIndices":i,"numMinors":i,
-/// "numMotives":i,"numParams":i,"rules":[…],"type":t}`.
-fn recursor(out: &mut Vec<u8>, r: &Recursor<'_>) {
-    out.extend_from_slice(b"{\"all\":");
-    u64_array(out, r.all);
-    out.extend_from_slice(b",\"isUnsafe\":");
-    bool(out, r.is_unsafe);
-    out.extend_from_slice(b",\"k\":");
-    bool(out, r.k);
-    level_params_name(out, &r.cval);
-    out.extend_from_slice(b",\"numIndices\":");
-    num(out, r.num_indices);
-    out.extend_from_slice(b",\"numMinors\":");
-    num(out, r.num_minors);
-    out.extend_from_slice(b",\"numMotives\":");
-    num(out, r.num_motives);
-    out.extend_from_slice(b",\"numParams\":");
-    num(out, r.num_params);
-    out.extend_from_slice(b",\"rules\":[");
-    for (i, rule) in r.rules.iter().enumerate() {
-        if i > 0 {
-            out.push(b',');
+    let mut w = Decl { out, count };
+    match d {
+        ExportDecl::Constant(c) => w.constant(c),
+        ExportDecl::Inductive { types, ctors, recs } => {
+            w.text("{\"inductive\":{\"ctors\":[");
+            w.each(ctors, Decl::ctor);
+            w.text("],\"recs\":[");
+            w.each(recs, Decl::recursor);
+            w.text("],\"types\":[");
+            w.each(types, Decl::inductive);
+            w.text("]}}");
         }
-        out.extend_from_slice(b"{\"ctor\":");
-        u64(out, rule.ctor);
-        out.extend_from_slice(b",\"nfields\":");
-        num(out, rule.nfields);
-        out.extend_from_slice(b",\"rhs\":");
-        u64(out, rule.rhs);
-        out.push(b'}');
     }
-    out.extend_from_slice(b"],\"type\":");
-    u64(out, r.cval.ty);
-    out.push(b'}');
 }
 
-/// `{"inductive":{"ctors":[…],"recs":[…],"types":[…]}}`.
-pub fn inductive(
-    out: &mut Vec<u8>,
-    types: &[Inductive<'_>],
-    ctors: &[Ctor<'_>],
-    recs: &[Recursor<'_>],
-) {
-    out.extend_from_slice(b"{\"inductive\":{\"ctors\":[");
-    for (i, c) in ctors.iter().enumerate() {
-        if i > 0 {
-            out.push(b',');
-        }
-        ctor(out, c);
+impl<F> Decl<'_, F> {
+    fn text(&mut self, s: &str) {
+        self.out.extend_from_slice(s.as_bytes());
     }
-    out.extend_from_slice(b"],\"recs\":[");
-    for (i, r) in recs.iter().enumerate() {
-        if i > 0 {
-            out.push(b',');
-        }
-        recursor(out, r);
+    fn id(&mut self, before: &str, id: u64) {
+        self.text(before);
+        u64(self.out, id);
     }
-    out.extend_from_slice(b"],\"types\":[");
-    for (i, t) in types.iter().enumerate() {
-        if i > 0 {
-            out.push(b',');
-        }
-        inductive_type(out, t);
+    fn ids(&mut self, before: &str, ids: &[u64]) {
+        self.text(before);
+        u64_array(self.out, ids);
     }
-    out.extend_from_slice(b"]}}");
+    fn bool(&mut self, before: &str, b: bool) {
+        self.text(before);
+        bool(self.out, b);
+    }
+    fn number<C>(&mut self, before: &str, c: &C)
+    where
+        F: for<'a> Fn(&'a C) -> Num<'a>,
+    {
+        self.text(before);
+        num(self.out, (self.count)(c));
+    }
+    fn each<T>(&mut self, items: &[T], mut item: impl FnMut(&mut Self, &T)) {
+        for (i, x) in items.iter().enumerate() {
+            if i > 0 {
+                self.text(",");
+            }
+            item(self, x);
+        }
+    }
+
+    /// `,"levelParams":[…],"name":n`: the two fields that sort between `isUnsafe`/`kind` and `type`.
+    fn header(&mut self, c: &ConstantVal<u64, u64>) {
+        self.ids(",\"levelParams\":", &c.level_params);
+        self.id(",\"name\":", c.name);
+    }
+
+    /// `{"axiom":{"isUnsafe":u,"levelParams":[…],"name":n,"type":t}}`,
+    /// `{"def":{"all":[…],"hints":h,"levelParams":[…],"name":n,"safety":s,"type":t,"value":v}}`,
+    /// `{"thm":{"all":[…],"levelParams":[…],"name":n,"type":t,"value":v}}`,
+    /// `{"opaque":{"all":[…],"isUnsafe":u,"levelParams":[…],"name":n,"type":t,"value":v}}`,
+    /// `{"quot":{"kind":k,"levelParams":[…],"name":n,"type":t}}`.
+    fn constant<C>(&mut self, c: &ConstantInfo<u64, u64, C>) {
+        let value = match c {
+            ConstantInfo::Axiom(v) => {
+                self.bool("{\"axiom\":{\"isUnsafe\":", v.is_unsafe);
+                self.header(&v.cval);
+                None
+            }
+            ConstantInfo::Defn(v) => {
+                self.ids("{\"def\":{\"all\":", &v.all);
+                self.text(",\"hints\":");
+                hints(self.out, v.hints);
+                self.header(&v.cval);
+                self.text(",\"safety\":");
+                safety(self.out, v.safety);
+                Some(v.value)
+            }
+            ConstantInfo::Thm(v) => {
+                self.ids("{\"thm\":{\"all\":", &v.all);
+                self.header(&v.cval);
+                Some(v.value)
+            }
+            ConstantInfo::Opaque(v) => {
+                self.ids("{\"opaque\":{\"all\":", &v.all);
+                self.bool(",\"isUnsafe\":", v.is_unsafe);
+                self.header(&v.cval);
+                Some(v.value)
+            }
+            ConstantInfo::Quot(v) => {
+                self.text("{\"quot\":{\"kind\":");
+                quot_kind(self.out, v.kind);
+                self.header(&v.cval);
+                None
+            }
+            // (the format has these in an inductive block alone)
+            ConstantInfo::Induct(_) | ConstantInfo::Ctor(_) | ConstantInfo::Rec(_) => {
+                unreachable!("a {} outside its block", c.kind_str())
+            }
+        };
+        self.id(",\"type\":", c.cval().ty);
+        if let Some(v) = value {
+            self.id(",\"value\":", v);
+        }
+        self.text("}}");
+    }
+
+    /// `{"all":[…],"ctors":[…],"isRec":b,"isReflexive":b,"isUnsafe":b,"levelParams":[…],"name":n,
+    /// "numIndices":i,"numNested":i,"numParams":i,"type":t}`.
+    fn inductive<C>(&mut self, t: &InductiveVal<u64, u64, C>)
+    where
+        F: for<'a> Fn(&'a C) -> Num<'a>,
+    {
+        self.ids("{\"all\":", &t.all);
+        self.ids(",\"ctors\":", &t.ctors);
+        self.bool(",\"isRec\":", t.is_rec);
+        self.bool(",\"isReflexive\":", t.is_reflexive);
+        self.bool(",\"isUnsafe\":", t.is_unsafe);
+        self.header(&t.cval);
+        self.number(",\"numIndices\":", &t.num_indices);
+        self.number(",\"numNested\":", &t.num_nested);
+        self.number(",\"numParams\":", &t.num_params);
+        self.id(",\"type\":", t.cval.ty);
+        self.text("}");
+    }
+
+    /// `{"cidx":i,"induct":n,"isUnsafe":b,"levelParams":[…],"name":n,"numFields":i,"numParams":i,
+    /// "type":t}`.
+    fn ctor<C>(&mut self, c: &ConstructorVal<u64, u64, C>)
+    where
+        F: for<'a> Fn(&'a C) -> Num<'a>,
+    {
+        self.number("{\"cidx\":", &c.cidx);
+        self.id(",\"induct\":", c.induct);
+        self.bool(",\"isUnsafe\":", c.is_unsafe);
+        self.header(&c.cval);
+        self.number(",\"numFields\":", &c.num_fields);
+        self.number(",\"numParams\":", &c.num_params);
+        self.id(",\"type\":", c.cval.ty);
+        self.text("}");
+    }
+
+    /// `{"all":[…],"isUnsafe":b,"k":b,"levelParams":[…],"name":n,"numIndices":i,"numMinors":i,
+    /// "numMotives":i,"numParams":i,"rules":[{"ctor":n,"nfields":i,"rhs":e},…],"type":t}`.
+    fn recursor<C>(&mut self, r: &RecursorVal<u64, u64, C>)
+    where
+        F: for<'a> Fn(&'a C) -> Num<'a>,
+    {
+        self.ids("{\"all\":", &r.all);
+        self.bool(",\"isUnsafe\":", r.is_unsafe);
+        self.bool(",\"k\":", r.k);
+        self.header(&r.cval);
+        self.number(",\"numIndices\":", &r.num_indices);
+        self.number(",\"numMinors\":", &r.num_minors);
+        self.number(",\"numMotives\":", &r.num_motives);
+        self.number(",\"numParams\":", &r.num_params);
+        self.text(",\"rules\":[");
+        self.each(&r.rules, |w, rule| {
+            w.id("{\"ctor\":", rule.ctor);
+            w.number(",\"nfields\":", &rule.nfields);
+            w.id(",\"rhs\":", rule.rhs);
+            w.text("}");
+        });
+        self.id("],\"type\":", r.cval.ty);
+        self.text("}");
+    }
 }
 
 /// The metadata record lean4export writes first: `{"meta":{"exporter":{"name":"lean4export",
@@ -637,11 +544,9 @@ mod tests {
         let l = br#"{"opaque":{"all":[1],"levelParams":[],"name":1,"type":2,"value":3}}"#;
         match crate::ndjson::parse::parse_line(l, &mut a).expect("an opaque record") {
             Rec::Decl(d) => match *d {
-                crate::ndjson::parse::DRec::Opaque {
-                    is_unsafe, value, ..
-                } => {
-                    assert!(!is_unsafe);
-                    assert_eq!(value, 3);
+                ExportDecl::Constant(ConstantInfo::Opaque(o)) => {
+                    assert!(!o.is_unsafe);
+                    assert_eq!(o.value, 3);
                 }
                 other => panic!("{other:?}"),
             },
@@ -664,12 +569,8 @@ mod tests {
             let mut a = Arenas::default();
             match crate::ndjson::parse::parse_line(l.as_bytes(), &mut a).expect("a definition") {
                 Rec::Decl(d) => match *d {
-                    crate::ndjson::parse::DRec::Def { hints, .. } => {
-                        assert_eq!(
-                            hints,
-                            crate::ndjson::ReducibilityHints::Regular(want),
-                            "{digits}"
-                        )
+                    ExportDecl::Constant(ConstantInfo::Defn(d)) => {
+                        assert_eq!(d.hints, ReducibilityHints::Regular(want), "{digits}")
                     }
                     other => panic!("{other:?}"),
                 },

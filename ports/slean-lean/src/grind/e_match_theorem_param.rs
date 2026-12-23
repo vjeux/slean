@@ -6,36 +6,35 @@
 //! compiled code builds them. `getLocalTheoremAnchors` is in `split_anchor`.
 
 use crate::grind::handles::Res;
-use crate::name;
 use lean_obj::{LArray, LString};
 use lean_types::init::prelude::{Name, SourceInfo, Syntax, TSyntax};
 use lean_types::lean::meta::tactic::grind::extension::{EMatchTheoremKind, EMatchTheoremKindView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-name! {
-    K_LEMMA = "Lean.Parser.Tactic.grindLemma",
-    K_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin",
-    K_PARAM = "Lean.Parser.Tactic.grindParam",
-    K_THM = "Lean.Parser.Tactic.Grind.thm",
-    K_NULL = "null",
-    K_MOD = "Lean.Parser.Attr.grindMod",
-    K_EQ = "Lean.Parser.Attr.grindEq",
-    K_GEN = "Lean.Parser.Attr.grindGen",
-    K_EQ_RHS = "Lean.Parser.Attr.grindEqRhs",
-    K_EQ_BOTH = "Lean.Parser.Attr.grindEqBoth",
-    K_EQ_BWD = "Lean.Parser.Attr.grindEqBwd",
-    K_FWD = "Lean.Parser.Attr.grindFwd",
-    K_BWD = "Lean.Parser.Attr.grindBwd",
-    K_LR = "Lean.Parser.Attr.grindLR",
-    K_RL = "Lean.Parser.Attr.grindRL",
-    K_USR = "Lean.Parser.Attr.grindUsr",
-    K_PATTERN_IGNORE = "patternIgnore",
-    K_GROUP = "group",
-    K_TOKEN_FWD = "token.→",
-    K_TOKEN_BWD = "token.←",
-    K_TOKEN_LR = "token.=>",
-    K_TOKEN_RL = "token.<=",
+names! {
+    K_LEMMA = "Lean.Parser.Tactic.grindLemma";
+    K_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin";
+    K_PARAM = "Lean.Parser.Tactic.grindParam";
+    K_THM = "Lean.Parser.Tactic.Grind.thm";
+    K_NULL = "null";
+    K_MOD = "Lean.Parser.Attr.grindMod";
+    K_EQ = "Lean.Parser.Attr.grindEq";
+    K_GEN = "Lean.Parser.Attr.grindGen";
+    K_EQ_RHS = "Lean.Parser.Attr.grindEqRhs";
+    K_EQ_BOTH = "Lean.Parser.Attr.grindEqBoth";
+    K_EQ_BWD = "Lean.Parser.Attr.grindEqBwd";
+    K_FWD = "Lean.Parser.Attr.grindFwd";
+    K_BWD = "Lean.Parser.Attr.grindBwd";
+    K_LR = "Lean.Parser.Attr.grindLR";
+    K_RL = "Lean.Parser.Attr.grindRL";
+    K_USR = "Lean.Parser.Attr.grindUsr";
+    K_PATTERN_IGNORE = "patternIgnore";
+    K_GROUP = "group";
+    K_TOKEN_FWD = "token.«→»";
+    K_TOKEN_BWD = "token.«←»";
+    K_TOKEN_LR = "token.«=>»";
+    K_TOKEN_RL = "token.«<=»";
 }
 
 fn node(i: &SourceInfo, kind: &Name, args: Vec<Syntax>) -> Syntax {

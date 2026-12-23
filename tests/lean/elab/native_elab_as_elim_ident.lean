@@ -1,8 +1,8 @@
--- spec 027 FR28: an `@[elab_as_elim]` constant used as a term of its own, with no arguments
+-- spec 023 FR114: an `@[elab_as_elim]` constant used as a term of its own, with no arguments
 -- (`⟨isEmptyElim', isEmptyElim'⟩`, from Mathlib's `Logic/Equiv/Defs.lean` `equivOfIsEmpty`), is
 -- elaborated by Lean's `elabAppArgs` through `ElabElim`: the motive comes from the expected type
 -- and the missing major premise becomes a binder, `fun a => isEmptyElim' a`, which the compiler
--- lifts to `eqvOfIsEmpty._redArg._lam_0`. The native elaborator declines on it, so the module's
+-- lifts to `eqvOfIsEmpty._redArg._lam_0`. The module's
 -- declarations and IR are stock Lean's.
 module
 

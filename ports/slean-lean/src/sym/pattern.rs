@@ -12,7 +12,6 @@
 use crate::core::rt::views::{ExprExt, LevelExt};
 use crate::data::vocab::expr::mvar_id_bang;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::abstract_s::mk_lambda_fvars_s;
 use crate::sym::alpha_share_builder::mk_fvar_s;
 use crate::sym::eta::eta_reduce;
@@ -42,9 +41,9 @@ use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    EQ = "Eq",
-    HADD = "HAdd.hAdd",
+names! {
+    EQ = "Eq";
+    HADD = "HAdd.hAdd";
 }
 
 /// The `MetaM` layer of a `SymM` handle.

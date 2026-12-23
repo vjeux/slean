@@ -11,6 +11,7 @@
 
 // (for the code the derive generates)
 use lean_obj::{Int, LArray, LString, Nat, Obj, Value};
+use slean_base::names::NameLit;
 #[doc(hidden)]
 pub use slean_base::sync::OnceLock;
 
@@ -37,7 +38,7 @@ pub enum ConfigTy {
 /// An inductive type's derived evaluators: its usable constructors (`useCtor`).
 pub struct ConfigInd {
     /// The type's name.
-    pub name: &'static str,
+    pub name: NameLit,
     pub ctors: &'static [ConfigCtor],
     /// The structure's fields, when the type is a structure.
     pub structure: Option<fn() -> &'static ConfigDesc>,
@@ -47,7 +48,7 @@ pub struct ConfigInd {
 /// values.
 pub struct ConfigCtor {
     /// The full constructor name.
-    pub name: &'static str,
+    pub name: NameLit,
     pub fields: &'static [ConfigTy],
     pub mk: fn(Vec<Obj>) -> Obj,
 }
@@ -56,7 +57,7 @@ pub struct ConfigCtor {
 /// lists them.
 pub struct ConfigDesc {
     /// The structure's name.
-    pub name: &'static str,
+    pub name: NameLit,
     pub fields: &'static [ConfigField],
 }
 
@@ -65,7 +66,7 @@ pub struct ConfigField {
     /// The field name.
     pub name: &'static str,
     /// Its projection function (in the structure that declares the field).
-    pub proj: &'static str,
+    pub proj: NameLit,
     pub ty: ConfigTy,
     /// `config.field` (for a structure-valued field, the structure its own keys update).
     pub get: fn(&Obj) -> Obj,
@@ -199,7 +200,7 @@ pub fn set_named(desc: &ConfigDesc, o: Obj, f: &str, v: Obj) -> Obj {
         .fields
         .iter()
         .find(|x| x.name == f)
-        .unwrap_or_else(|| panic!("{}: no field `{f}`", desc.name));
+        .unwrap_or_else(|| panic!("{}: no field `{f}`", desc.name.text()));
     (field.set)(o, v)
 }
 

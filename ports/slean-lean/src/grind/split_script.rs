@@ -12,12 +12,12 @@ use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, TSyntax};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
-crate::name! {
-    K_NEXT = "Lean.Parser.Tactic.Grind.next",
-    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq",
-    K_DONE = "Lean.Parser.Tactic.Grind.done",
-    K_SORRY = "Lean.Parser.Tactic.Grind.sorry",
-    K_GRIND_NS = "Lean.Parser.Tactic.Grind",
+names! {
+    K_NEXT = "Lean.Parser.Tactic.Grind.next";
+    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq";
+    K_DONE = "Lean.Parser.Tactic.Grind.done";
+    K_SORRY = "Lean.Parser.Tactic.Grind.sorry";
+    K_GRIND_NS = "Lean.Parser.Tactic.Grind";
 }
 
 fn k_dot() -> Name {

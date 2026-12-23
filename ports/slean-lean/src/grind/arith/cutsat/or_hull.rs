@@ -13,7 +13,6 @@ use super::norm::to_linear_expr;
 use super::types::le_cnstr as mk_le_cnstr;
 use super::util::inconsistent;
 use crate::grind::handles::{Res, config, meta};
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, LArray, Nat};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
@@ -26,15 +25,15 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption};
 use slean_init::arith::init::data::int::linear as poly_ops;
 
-name! {
-    OR = "Or",
-    AND = "And",
-    EQ = "Eq",
-    LE = "LE.le",
-    NAT = "Nat",
-    INT = "Int",
-    OF_EQ = "Nat.ToInt.of_eq",
-    OF_LE = "Nat.ToInt.of_le",
+names! {
+    OR = "Or";
+    AND = "And";
+    EQ = "Eq";
+    LE = "LE.le";
+    NAT = "Nat";
+    INT = "Int";
+    OF_EQ = "Nat.ToInt.of_eq";
+    OF_LE = "Nat.ToInt.of_le";
 }
 
 /// `HullEntry` (private): a constraint `lin + k ≤ 0` implied by a disjunct. `alt.k` is set when the

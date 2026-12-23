@@ -8,7 +8,7 @@ use lean_obj::{Obj, Shared, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 
-crate::static_name! {
+names! {
     SYM_DEBUG_CANON = "sym.debug.canon";
     SYM_SIMP_DEBUG_CACHE = "sym.simp.debug.cache";
     SYM_SIMP = "sym_simp";

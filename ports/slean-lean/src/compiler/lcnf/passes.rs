@@ -346,7 +346,7 @@ lean_obj::global! {
 /// ([`installers_applied`]), any other pass may be compiled or interpreted Lean, run under
 /// `lctx_store::suspend` (spec 023 FR73).
 pub fn is_builtin_pass(pass: &Pass) -> bool {
-    static BUILTIN: crate::sync::OnceLock<rustc_hash::FxHashSet<usize>> =
+    static BUILTIN: crate::sync::OnceLock<slean_base::hash::table::FxHashSet<usize>> =
         crate::sync::OnceLock::new();
     BUILTIN
         .get_or_init(|| {

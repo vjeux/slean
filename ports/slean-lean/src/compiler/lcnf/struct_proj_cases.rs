@@ -18,7 +18,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::{CompilerM, StructProjCasesM};
 use lean_types::prelude::*;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 
 type Res<T> = Result<T, Exception>;
 

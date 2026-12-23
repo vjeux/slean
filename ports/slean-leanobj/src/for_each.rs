@@ -2,9 +2,9 @@
 //! Apache 2.0): traversals visiting each subterm, skipping shared subterms already visited,
 //! and `Expr.findImpl?`/`findExtImpl?` (`lean_find_expr`, `lean_find_ext_expr`).
 
-use crate::fx::FxHashSet;
 use crate::obj::*;
 use lean_obj::closure::Closure;
+use slean_base::hash::table::FxHashSet;
 use std::cell::RefCell;
 use std::thread::LocalKey;
 

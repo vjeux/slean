@@ -1,4 +1,4 @@
-/-! spec 027 FR28: `withSynthesize` and `withSynthesizeLight` set aside the instances left pending
+/-! spec 023 FR114: `withSynthesize` and `withSynthesizeLight` set aside the instances left pending
 before them, so the `synthesizeSyntheticMVars` calls inside see only those made inside.
 - `binrel%` runs under `withSynthesizeLight`: the `1` of `Fin (as.size + 1)` (stuck at its own
   operator tree) is not synthesized at `lo.1 ≤ hi.1`'s trees, but at the definition's end.

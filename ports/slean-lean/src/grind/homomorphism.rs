@@ -10,7 +10,6 @@
 
 use crate::data::vocab::expr3::{mk_nat_div, mk_nat_mod};
 use crate::grind::handles::Res;
-use crate::name;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -20,25 +19,25 @@ use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use slean_rt::containers::name::quick_cmp;
 
-name! {
-    EQ = "Eq",
-    HEQ_FORBIDDEN = "HEq",
-    NAT = "Nat",
-    HAND_HAND = "HAnd.hAnd",
-    HMOD_HMOD = "HMod.hMod",
-    HMUL_HMUL = "HMul.hMul",
-    EQ_REFL = "Eq.refl",
-    NOT = "Not",
-    ONES_AND_EQ_MOD = "Lean.Grind.Nat.ones_and_eq_mod",
-    AND_EQ_MOD = "Lean.Grind.Nat.and_eq_mod",
-    ONES_ZEROS_AND_EQ_DIV_MOD_MUL = "Lean.Grind.Nat.ones_zeros_and_eq_div_mod_mul",
-    AND_EQ_DIV_MOD_MUL = "Lean.Grind.Nat.and_eq_div_mod_mul",
-    MUL_MOD_EQ_SUB_MUL_MOD_PRIME = "Lean.Grind.Nat.mul_mod_eq_sub_mul_mod'",
-    MUL_MOD_EQ_SUB_MUL_MOD = "Lean.Grind.Nat.mul_mod_eq_sub_mul_mod",
-    INST_H_AND_OF_AND_OP = "instHAndOfAndOp",
-    NAT_INST_AND_OP = "Nat.instAndOp",
-    INST_H_MOD = "instHMod",
-    NAT_INST_MOD = "Nat.instMod",
+names! {
+    EQ = "Eq";
+    HEQ_FORBIDDEN = "HEq";
+    NAT = "Nat";
+    HAND_HAND = "HAnd.hAnd";
+    HMOD_HMOD = "HMod.hMod";
+    HMUL_HMUL = "HMul.hMul";
+    EQ_REFL = "Eq.refl";
+    NOT = "Not";
+    ONES_AND_EQ_MOD = "Lean.Grind.Nat.ones_and_eq_mod";
+    AND_EQ_MOD = "Lean.Grind.Nat.and_eq_mod";
+    ONES_ZEROS_AND_EQ_DIV_MOD_MUL = "Lean.Grind.Nat.ones_zeros_and_eq_div_mod_mul";
+    AND_EQ_DIV_MOD_MUL = "Lean.Grind.Nat.and_eq_div_mod_mul";
+    MUL_MOD_EQ_SUB_MUL_MOD_PRIME = "Lean.Grind.Nat.mul_mod_eq_sub_mul_mod'";
+    MUL_MOD_EQ_SUB_MUL_MOD = "Lean.Grind.Nat.mul_mod_eq_sub_mul_mod";
+    INST_H_AND_OF_AND_OP = "instHAndOfAndOp";
+    NAT_INST_AND_OP = "Nat.instAndOp";
+    INST_H_MOD = "instHMod";
+    NAT_INST_MOD = "Nat.instMod";
 }
 
 /// `maskOnesZeros? c`: `(n, k)` when `c`'s bits are `n` ones followed by `k` zeros.
@@ -260,9 +259,9 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
 use slean_rt::containers::tree_set::TreeSetExt;
 
-crate::name! {
-    CLS_HOM = "grind.hom",
-    CLS_HOM_PRED = "grind.hom.pred",
+names! {
+    CLS_HOM = "grind.hom";
+    CLS_HOM_PRED = "grind.hom.pred";
 }
 
 pub(crate) fn ext_id() -> usize {
@@ -594,10 +593,10 @@ pub fn mk_homo_pred_instances(
     Ok(result)
 }
 
-crate::name! {
-    VH_EQ = "Eq",
-    VH_IFF = "Iff",
-    VH_NOT = "Not",
+names! {
+    VH_EQ = "Eq";
+    VH_IFF = "Iff";
+    VH_NOT = "Not";
 }
 
 /// `validateHomoTheorem declName` (`Homo.lean`): every non-instance parameter of a `[grind hom]`

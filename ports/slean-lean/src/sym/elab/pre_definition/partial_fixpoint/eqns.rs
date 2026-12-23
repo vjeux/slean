@@ -15,18 +15,18 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    ORDER_FIX = "Lean.Order.fix",
-    ORDER_FIX_EQ = "Lean.Order.fix_eq",
-    LFP_MONO = "Lean.Order.lfp_monotone",
-    LFP_MONO_FIX = "Lean.Order.lfp_monotone_fix",
-    CONGR_FUN = "congrFun",
-    CONGR_ARG = "congrArg",
-    DELTA_LHS_UNTIL_FIX = "deltaLHSUntilFix",
-    ELAB_DEFINITION_PARTIAL_FIXPOINT = "Elab.definition.partialFixpoint",
-    SMART_UNFOLDING = "smartUnfolding",
-    RW_FIX_EQ_WITH = "rwFixEqWith",
-    P = "p",
+names! {
+    ORDER_FIX = "Lean.Order.fix";
+    ORDER_FIX_EQ = "Lean.Order.fix_eq";
+    LFP_MONO = "Lean.Order.lfp_monotone";
+    LFP_MONO_FIX = "Lean.Order.lfp_monotone_fix";
+    CONGR_FUN = "congrFun";
+    CONGR_ARG = "congrArg";
+    DELTA_LHS_UNTIL_FIX = "deltaLHSUntilFix";
+    ELAB_DEFINITION_PARTIAL_FIXPOINT = "Elab.definition.partialFixpoint";
+    SMART_UNFOLDING = "smartUnfolding";
+    RW_FIX_EQ_WITH = "rwFixEqWith";
+    P = "p";
 }
 
 const MODULE: &str = "Lean.Elab.PreDefinition.PartialFixpoint.Eqns";

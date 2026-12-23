@@ -15,10 +15,10 @@ use lean_types::lean::data::options::Option as LeanOption;
 )]
 pub fn init_fn_backward_eqns_nonrecursive() -> Result<LeanOption<Obj>, IoError> {
     crate::data::data::options::register_builtin_bool_option_deprecated(
-        crate::data::data::options::name("backward.eqns.nonrecursive"),
+        lean_name!("backward.eqns.nonrecursive"),
         true,
         "Create fine-grained equational lemmas even for non-recursive definitions.",
-        crate::data::data::options::name("Lean.Meta.backward.eqns.nonrecursive"),
+        lean_name!("Lean.Meta.backward.eqns.nonrecursive"),
         "2026-03-30",
         None,
     )
@@ -33,10 +33,10 @@ pub fn init_fn_backward_eqns_nonrecursive() -> Result<LeanOption<Obj>, IoError> 
 )]
 pub fn init_fn_backward_eqns_deep_recursive_split() -> Result<LeanOption<Obj>, IoError> {
     crate::data::data::options::register_builtin_bool_option_deprecated(
-        crate::data::data::options::name("backward.eqns.deepRecursiveSplit"),
+        lean_name!("backward.eqns.deepRecursiveSplit"),
         true,
         "Create equational lemmas for recursive functions like for non-recursive functions. If disabled, match statements in recursive function definitions that do not contain recursive calls do not cause further splits in the equational lemmas. This was the behavior before Lean 4.12, and the purpose of this option is to help migrating old code.",
-        crate::data::data::options::name("Lean.Meta.backward.eqns.deepRecursiveSplit"),
+        lean_name!("Lean.Meta.backward.eqns.deepRecursiveSplit"),
         "2026-03-30",
         None,
     )
@@ -125,8 +125,7 @@ pub fn init_fn_eqn_options_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     crate::env::typed::mk_map_declaration_extension::<Obj>(
-        lean_obj::Shared::new(crate::data::data::options::name("Lean.Meta.eqnOptionsExt"))
-            .into_inner(),
+        lean_obj::Shared::new(lean_name!("Lean.Meta.eqnOptionsExt")).into_inner(),
         AsyncMode::local(),
         false,
         lean_obj::Shared::new(eqn_options_ext_export().into_obj()).into_inner(),
@@ -167,7 +166,7 @@ pub fn init_fn_eqns_ext() -> Result<Obj, IoError> {
         lean_obj::Shared::new(eqns_ext_mk_initial(empty.into_obj()).into_obj()).into_inner(),
         <lean_types::Option<Obj> as lean_types::OptionApi<Obj>>::none(),
         AsyncMode::local(),
-        lean_obj::Shared::new(crate::data::data::options::name("Lean.Meta.eqnsExt")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Lean.Meta.eqnsExt")).into_inner(),
         false,
         true,
     )

@@ -15,12 +15,12 @@ use lean_types::lean::meta::r#match::matcher_info::MatcherInfo;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    WF_FIX = "WellFounded.fix",
-    WF_FIX_EQ = "WellFounded.fix_eq",
-    NAT_FIX = "WellFounded.Nat.fix",
-    NAT_FIX_EQ = "WellFounded.Nat.fix_eq",
-    RW_FIX_EQ = "rwFixEq",
+names! {
+    WF_FIX = "WellFounded.fix";
+    WF_FIX_EQ = "WellFounded.fix_eq";
+    NAT_FIX = "WellFounded.Nat.fix";
+    NAT_FIX_EQ = "WellFounded.Nat.fix_eq";
+    RW_FIX_EQ = "rwFixEq";
 }
 
 /// `e.eq?`.
@@ -229,9 +229,9 @@ pub fn entry_split_match_or_cases_on(
 
 // ------------------------------------------------------------------ the unfolding theorems
 
-crate::name! {
-    ELAB_DEFINITION_WF = "Elab.definition.wf",
-    TACTIC_HYGIENIC = "tactic.hygienic",
+names! {
+    ELAB_DEFINITION_WF = "Elab.definition.wf";
+    TACTIC_HYGIENIC = "tactic.hygienic";
 }
 
 /// `unfoldThmSuffix`.
@@ -472,17 +472,17 @@ pub fn mk_unfold_eq(
 
 // ------------------------------------------------------------------ the match argument pushers
 
-crate::name! {
-    ARG_PUSHER = "_arg_pusher",
-    U_NAME = "u",
-    V_NAME = "v",
-    ALPHA = "α",
-    BETA = "β",
-    F_NAME = "f",
-    X_NAME = "x",
-    REL = "rel",
-    Y_NAME = "y",
-    H_NAME = "h",
+names! {
+    ARG_PUSHER = "_arg_pusher";
+    U_NAME = "u";
+    V_NAME = "v";
+    ALPHA = "«α»";
+    pub(crate) BETA = "«β»";
+    F_NAME = "f";
+    X_NAME = "x";
+    REL = "rel";
+    Y_NAME = "y";
+    H_NAME = "h";
 }
 
 const MK_MATCH_ARG_PUSHER: &str =

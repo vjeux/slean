@@ -583,13 +583,8 @@ mod tests {
     #[test]
     fn the_terminator_asks_the_closure() {
         // Random 3-SAT at the threshold, 200 variables: well past CaDiCaL's first terminator check.
-        let mut seed: u64 = 7;
-        let mut next = move || {
-            seed = seed
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            (seed >> 33) as u32
-        };
+        let mut random = slean_base::random::Random::new(7);
+        let mut next = move || random.bits() as u32;
         let solve = |f: unsafe extern "C-unwind" fn(Obj) -> Obj, next: &mut dyn FnMut() -> u32| {
             let s = lean_cadical_solver_new();
             for _ in 0..852 {

@@ -21,6 +21,7 @@ use lean_types::lean::meta::sym::simp::simp_m::{Result as R, ResultApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{DSimpM, SimprocM, SymM};
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 use slean_rt::containers::HashMapExt;
 use slean_rt::containers::hash_map::raw as hraw;
 use slean_rt::containers::key::KeyOps;
@@ -29,189 +30,189 @@ type Res<T> = Result<T, Exception>;
 type SM<'a> = SimprocM<'a>;
 type Opt = Option<R>;
 
-crate::name! {
-    BEQ_BEQ = "BEq.beq",
-    BITVEC = "BitVec",
-    BITVEC_ADD_NEG = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg",
-    BITVEC_ADD_NEG_MUL = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul",
-    BITVEC_ADD_NEG_MUL_Q = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul'",
-    BITVEC_ADD_NEG_MUL_Q_Q = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul''",
-    BITVEC_ADD_NEG_MUL_Q_Q_Q = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul'''",
-    BITVEC_ADD_NOT = "Std.Tactic.BVDecide.Normalize.BitVec.add_not",
-    BITVEC_ADD_SAME = "Std.Tactic.BVDecide.Normalize.BitVec.add_same",
-    BITVEC_ADD_SHIFTLEFT_EQ_OR_SHIFTLEFT = "BitVec.add_shiftLeft_eq_or_shiftLeft",
-    BITVEC_AND_CONTRA = "Std.Tactic.BVDecide.Normalize.BitVec.and_contra",
-    BITVEC_AND_CONTRA_Q = "Std.Tactic.BVDecide.Normalize.BitVec.and_contra'",
-    BITVEC_AND_SELF = "BitVec.and_self",
-    BITVEC_APPEND_ZERO_ADD_ZERO_APPEND = "BitVec.append_zero_add_zero_append",
-    BITVEC_APPEND_ZERO_WIDTH = "BitVec.append_zero_width",
-    BITVEC_CAST_EQ = "BitVec.cast_eq",
-    BITVEC_EXTRACTLSB_Q = "BitVec.extractLsb'",
-    BITVEC_EXTRACTLSB_Q_ADD = "BitVec.extractLsb'_add",
-    BITVEC_EXTRACTLSB_Q_AND = "BitVec.extractLsb'_and",
-    BITVEC_EXTRACTLSB_Q_APPEND_EQ_OF_ADD_LE = "BitVec.extractLsb'_append_eq_of_add_le",
-    BITVEC_EXTRACTLSB_Q_APPEND_EQ_OF_LE = "BitVec.extractLsb'_append_eq_of_le",
-    BITVEC_EXTRACTLSB_Q_APPEND_EXTRACTLSB_Q_EQ_EXTRACTLSB_Q = "BitVec.extractLsb'_append_extractLsb'_eq_extractLsb'",
-    BITVEC_EXTRACTLSB_Q_EQ_SELF = "BitVec.extractLsb'_eq_self",
-    BITVEC_EXTRACTLSB_Q_MUL = "BitVec.extractLsb'_mul",
-    BITVEC_EXTRACTLSB_Q_NOT_OF_LT = "BitVec.extractLsb'_not_of_lt",
-    BITVEC_EXTRACTLSB_Q_XOR = "BitVec.extractLsb'_xor",
-    BITVEC_INSTADD = "BitVec.instAdd",
-    BITVEC_INSTANDOP = "BitVec.instAndOp",
-    BITVEC_INSTCOMPLEMENT = "BitVec.instComplement",
-    BITVEC_INSTHAPPENDHADDNAT = "BitVec.instHAppendHAddNat",
-    BITVEC_INSTHSHIFTLEFT = "BitVec.instHShiftLeft",
-    BITVEC_INSTHSHIFTLEFTNAT = "BitVec.instHShiftLeftNat",
-    BITVEC_INSTHSHIFTRIGHT = "BitVec.instHShiftRight",
-    BITVEC_INSTHSHIFTRIGHTNAT = "BitVec.instHShiftRightNat",
-    BITVEC_INSTLINEARORDERPACKAGE = "BitVec.instLinearOrderPackage",
-    BITVEC_INSTMUL = "BitVec.instMul",
-    BITVEC_INSTNEG = "BitVec.instNeg",
-    BITVEC_INSTOROP = "BitVec.instOrOp",
-    BITVEC_INSTSUB = "BitVec.instSub",
-    BITVEC_INSTXOROP = "BitVec.instXorOp",
-    BITVEC_MSB = "BitVec.msb",
-    BITVEC_MUL_ONES = "Std.Tactic.BVDecide.Normalize.BitVec.mul_ones",
-    BITVEC_MUL_TWOPOW_EQ_SHIFTLEFT = "BitVec.mul_twoPow_eq_shiftLeft",
-    BITVEC_NEG_EQ_NOT_ADD = "BitVec.neg_eq_not_add",
-    BITVEC_NOT_ADD = "Std.Tactic.BVDecide.Normalize.BitVec.not_add",
-    BITVEC_NOT_EXTRACTLSB_Q_APPEND_NOT_EXTRACTLSB_Q_EQ_NOT_EXTRACTLSB_Q = "BitVec.not_extractLsb'_append_not_extractLsb'_eq_not_extractLsb'",
-    BITVEC_OFNATCLAMP = "BitVec.ofNatClamp",
-    BITVEC_ONES_MUL = "Std.Tactic.BVDecide.Normalize.BitVec.ones_mul",
-    BITVEC_SETWIDTH = "BitVec.setWidth",
-    BITVEC_SETWIDTH_EQ_APPEND = "BitVec.setWidth_eq_append",
-    BITVEC_SETWIDTH_EQ_EXTRACTLSB_Q = "BitVec.setWidth_eq_extractLsb'",
-    BITVEC_SHIFTLEFT_ADD_EQ_SHIFTLEFT_OR = "BitVec.shiftLeft_add_eq_shiftLeft_or",
-    BITVEC_SHIFTLEFT_EQ_CONCAT_OF_LT = "BitVec.shiftLeft_eq_concat_of_lt",
-    BITVEC_SHIFTLEFT_EQ_SHIFTLEFT_OFNATCLAMP = "BitVec.shiftLeft_eq_shiftLeft_ofNatClamp",
-    BITVEC_SHIFTLEFT_EQ_ZERO = "BitVec.shiftLeft_eq_zero",
-    BITVEC_SHIFTLEFT_OFNAT_EQ = "BitVec.shiftLeft_ofNat_eq",
-    BITVEC_SSHIFTRIGHT = "BitVec.sshiftRight",
-    BITVEC_SSHIFTRIGHT_Q = "BitVec.sshiftRight'",
-    BITVEC_SSHIFTRIGHT_EQ_SSHIFTRIGHT_Q_OFNATCLAMP = "BitVec.sshiftRight_eq_sshiftRight'_ofNatClamp",
-    BITVEC_SSHIFTRIGHT_Q_OFNAT_EQ_SSHIFTRIGHT = "BitVec.sshiftRight'_ofNat_eq_sshiftRight",
-    BITVEC_SUB_EQ_ADD_NEG = "BitVec.sub_eq_add_neg",
-    BITVEC_TONAT = "BitVec.toNat",
-    BITVEC_TWOPOW_MUL_EQ_SHIFTLEFT = "BitVec.twoPow_mul_eq_shiftLeft",
-    BITVEC_USHIFTRIGHT_EQ_EXTRACTLSB_Q_OF_LT = "BitVec.ushiftRight_eq_extractLsb'_of_lt",
-    BITVEC_USHIFTRIGHT_EQ_USHIFTRIGHT_OFNATCLAMP = "BitVec.ushiftRight_eq_ushiftRight_ofNatClamp",
-    BITVEC_USHIFTRIGHT_EQ_ZERO = "BitVec.ushiftRight_eq_zero",
-    BITVEC_USHIFTRIGHT_OFNAT_EQ = "BitVec.ushiftRight_ofNat_eq",
-    BITVEC_ZERO_APPEND_ADD_APPEND_ZERO = "BitVec.zero_append_add_append_zero",
-    BITVEC_ZERO_WIDTH_APPEND = "BitVec.zero_width_append",
-    BOOL = "Bool",
-    BOOL_AND = "Bool.and",
-    BOOL_AND_FALSE = "Bool.and_false",
-    BOOL_AND_NOT_SELF = "Bool.and_not_self",
-    BOOL_AND_SELF = "Bool.and_self",
-    BOOL_AND_SELF_LEFT = "Bool.and_self_left",
-    BOOL_AND_SELF_RIGHT = "Bool.and_self_right",
-    BOOL_AND_TRUE = "Bool.and_true",
-    BOOL_BEQ_NOT_SELF = "Bool.beq_not_self",
-    BOOL_BEQ_SELF_LEFT = "Bool.beq_self_left",
-    BOOL_BEQ_SELF_RIGHT = "Bool.beq_self_right",
-    BOOL_COND_SELF = "Bool.cond_self",
-    BOOL_EQ_TO_BEQ = "Std.Tactic.BVDecide.Normalize.Bool.eq_to_beq",
-    BOOL_FALSE_AND = "Bool.false_and",
-    BOOL_NOT = "Bool.not",
-    BOOL_NOT_AND_SELF = "Bool.not_and_self",
-    BOOL_NOT_BEQ_SELF = "Bool.not_beq_self",
-    BOOL_TRUE = "Bool.true",
-    BOOL_TRUE_AND = "Bool.true_and",
-    COMPLEMENT_COMPLEMENT = "Complement.complement",
-    COND = "cond",
-    DECIDABLE_DECIDE = "Decidable.decide",
-    EQ = "Eq",
-    EQ_REFL = "Eq.refl",
-    HADD_HADD = "HAdd.hAdd",
-    HAND_HAND = "HAnd.hAnd",
-    HAPPEND_HAPPEND = "HAppend.hAppend",
-    HMUL_HMUL = "HMul.hMul",
-    HOR_HOR = "HOr.hOr",
-    HPOW_HPOW = "HPow.hPow",
-    HSHIFTLEFT_HSHIFTLEFT = "HShiftLeft.hShiftLeft",
-    HSHIFTRIGHT_HSHIFTRIGHT = "HShiftRight.hShiftRight",
-    HSUB_HSUB = "HSub.hSub",
-    HXOR_HXOR = "HXor.hXor",
-    INSTADDNAT = "instAddNat",
-    INSTDECIDABLEEQNAT = "instDecidableEqNat",
-    INSTHADD = "instHAdd",
-    INSTHANDOFANDOP = "instHAndOfAndOp",
-    INSTHMUL = "instHMul",
-    INSTHOROFOROP = "instHOrOfOrOp",
-    INSTHPOW = "instHPow",
-    INSTHSUB = "instHSub",
-    INSTHXOROFXOROP = "instHXorOfXorOp",
-    INSTLENAT = "instLENat",
-    INSTLTNAT = "instLTNat",
-    INSTNATPOWNAT = "instNatPowNat",
-    INSTPOWNAT = "instPowNat",
-    LE_LE = "LE.le",
-    LT_LT = "LT.lt",
-    NAT = "Nat",
-    NAT_DECLE = "Nat.decLe",
-    NAT_DECLT = "Nat.decLt",
-    NEG_NEG = "Neg.neg",
-    OF_DECIDE_EQ_TRUE = "of_decide_eq_true",
-    STD_LINEARORDERPACKAGE_TOLINEARPREORDERPACKAGE = "Std.LinearOrderPackage.toLinearPreorderPackage",
-    STD_LINEARPREORDERPACKAGE_TOPREORDERPACKAGE = "Std.LinearPreorderPackage.toPreorderPackage",
-    STD_PREORDERPACKAGE_TOBEQ = "Std.PreorderPackage.toBEq",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_EQ_SELF = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_eq_self",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_INJ = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_inj",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_INJ_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_inj'",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_EQ_SELF = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_eq_self",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_INJ = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_inj",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_INJ_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_inj'",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ALLONES_EQ_AND = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.allOnes_eq_and",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_AND_EQ_ALLONES = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.and_eq_allOnes",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_NOT_EQ_COMM = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.not_eq_comm",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_NOT_EQ_COMM_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.not_eq_comm'",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_SELF_EQ_ADD_LEFT = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.self_eq_add_left",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_SELF_EQ_ADD_RIGHT = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.self_eq_add_right",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ADD_CONST_BEQ_CONST = "Std.Tactic.BVDecide.Normalize.BitVec.add_const_beq_const",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_AND_ONES = "Std.Tactic.BVDecide.Normalize.BitVec.and_ones",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_APPEND_CONST_LEFT = "Std.Tactic.BVDecide.Normalize.BitVec.append_const_left",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_APPEND_CONST_RIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.append_const_right",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_NOT_ITE = "Std.Tactic.BVDecide.Normalize.BitVec.beq_not_ite",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_NOT_ITE_Q = "Std.Tactic.BVDecide.Normalize.BitVec.beq_not_ite'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_SELF_EQ_TRUE = "Std.Tactic.BVDecide.Normalize.BitVec.beq_self_eq_true",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_ADD_BEQ_CONST = "Std.Tactic.BVDecide.Normalize.BitVec.const_add_beq_const",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_BEQ_ADD_CONST_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.const_beq_add_const_beq",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_BEQ_CONST_ADD_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.const_beq_const_add_beq",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_EXTRACTLSB_Q_EQ_SETWIDTH_USHIFTRIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.extractLsb'_eq_setWidth_ushiftRight",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_EXTRACTLSB_Q_ITE = "Std.Tactic.BVDecide.Normalize.BitVec.extractLsb'_ite",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_LT_IRREFL = "Std.Tactic.BVDecide.Normalize.BitVec.lt_irrefl",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_MAX_ULT_Q = "Std.Tactic.BVDecide.Normalize.BitVec.max_ult'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NEG_ADD = "Std.Tactic.BVDecide.Normalize.BitVec.neg_add",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NOT_ITE_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.not_ite_beq",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NOT_ITE_BEQ_Q = "Std.Tactic.BVDecide.Normalize.BitVec.not_ite_beq'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ONES_AND = "Std.Tactic.BVDecide.Normalize.BitVec.ones_and",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_OR_ELIM = "Std.Tactic.BVDecide.Normalize.BitVec.or_elim",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_SIGNEXTEND_ELIM = "Std.Tactic.BVDecide.Normalize.BitVec.signExtend_elim",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_SIGNEXTEND_ELIM_Q = "Std.Tactic.BVDecide.Normalize.BitVec.signExtend_elim'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_UDIV_OFNAT_EQ_OF_LT = "Std.Tactic.BVDecide.Normalize.BitVec.udiv_ofNat_eq_of_lt",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ULT_MAX_Q = "Std.Tactic.BVDecide.Normalize.BitVec.ult_max'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_USHIFTRIGHT_SELF = "Std.Tactic.BVDecide.Normalize.BitVec.ushiftRight_self",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_BEQ_SELF_EQ_TRUE = "Std.Tactic.BVDecide.Normalize.Bool.beq_self_eq_true",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_left",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_left'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT_Q_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_left''",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_right",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_right'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT_Q_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_right''",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_OR_ELIM = "Std.Tactic.BVDecide.Normalize.Bool.or_elim",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    BOOL_TRUE_C = "Bool.true",
-    BOOL_FALSE_C = "Bool.false",
-    BITVEC_OF_NAT_LIT = "BitVec.ofNat",
-    P_BITVEC_OF_NAT = "BitVec.ofNat",
-    P_BOOL_OR = "Bool.or",
-    P_HDIV = "HDiv.hDiv",
-    P_BITVEC_CAST = "BitVec.cast",
-    P_BITVEC_ULT = "BitVec.ult",
-    P_BITVEC_SIGN_EXTEND = "BitVec.signExtend",
-    BOOL_OF_PROP = "Std.Tactic.BVDecide.Bool.ofProp",
-    BOOL_EQ_OF_PROP_EQ_TRUE = "Std.Tactic.BVDecide.Bool.eq_ofProp_eq_true",
+names! {
+    BEQ_BEQ = "BEq.beq";
+    BITVEC = "BitVec";
+    BITVEC_ADD_NEG = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg";
+    BITVEC_ADD_NEG_MUL = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul";
+    BITVEC_ADD_NEG_MUL_Q = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul'";
+    BITVEC_ADD_NEG_MUL_Q_Q = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul''";
+    BITVEC_ADD_NEG_MUL_Q_Q_Q = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul'''";
+    BITVEC_ADD_NOT = "Std.Tactic.BVDecide.Normalize.BitVec.add_not";
+    BITVEC_ADD_SAME = "Std.Tactic.BVDecide.Normalize.BitVec.add_same";
+    BITVEC_ADD_SHIFTLEFT_EQ_OR_SHIFTLEFT = "BitVec.add_shiftLeft_eq_or_shiftLeft";
+    BITVEC_AND_CONTRA = "Std.Tactic.BVDecide.Normalize.BitVec.and_contra";
+    BITVEC_AND_CONTRA_Q = "Std.Tactic.BVDecide.Normalize.BitVec.and_contra'";
+    BITVEC_AND_SELF = "BitVec.and_self";
+    BITVEC_APPEND_ZERO_ADD_ZERO_APPEND = "BitVec.append_zero_add_zero_append";
+    BITVEC_APPEND_ZERO_WIDTH = "BitVec.append_zero_width";
+    BITVEC_CAST_EQ = "BitVec.cast_eq";
+    BITVEC_EXTRACTLSB_Q = "BitVec.extractLsb'";
+    BITVEC_EXTRACTLSB_Q_ADD = "BitVec.extractLsb'_add";
+    BITVEC_EXTRACTLSB_Q_AND = "BitVec.extractLsb'_and";
+    BITVEC_EXTRACTLSB_Q_APPEND_EQ_OF_ADD_LE = "BitVec.extractLsb'_append_eq_of_add_le";
+    BITVEC_EXTRACTLSB_Q_APPEND_EQ_OF_LE = "BitVec.extractLsb'_append_eq_of_le";
+    BITVEC_EXTRACTLSB_Q_APPEND_EXTRACTLSB_Q_EQ_EXTRACTLSB_Q = "BitVec.extractLsb'_append_extractLsb'_eq_extractLsb'";
+    BITVEC_EXTRACTLSB_Q_EQ_SELF = "BitVec.extractLsb'_eq_self";
+    BITVEC_EXTRACTLSB_Q_MUL = "BitVec.extractLsb'_mul";
+    BITVEC_EXTRACTLSB_Q_NOT_OF_LT = "BitVec.extractLsb'_not_of_lt";
+    BITVEC_EXTRACTLSB_Q_XOR = "BitVec.extractLsb'_xor";
+    BITVEC_INSTADD = "BitVec.instAdd";
+    BITVEC_INSTANDOP = "BitVec.instAndOp";
+    BITVEC_INSTCOMPLEMENT = "BitVec.instComplement";
+    BITVEC_INSTHAPPENDHADDNAT = "BitVec.instHAppendHAddNat";
+    BITVEC_INSTHSHIFTLEFT = "BitVec.instHShiftLeft";
+    BITVEC_INSTHSHIFTLEFTNAT = "BitVec.instHShiftLeftNat";
+    BITVEC_INSTHSHIFTRIGHT = "BitVec.instHShiftRight";
+    BITVEC_INSTHSHIFTRIGHTNAT = "BitVec.instHShiftRightNat";
+    BITVEC_INSTLINEARORDERPACKAGE = "BitVec.instLinearOrderPackage";
+    BITVEC_INSTMUL = "BitVec.instMul";
+    BITVEC_INSTNEG = "BitVec.instNeg";
+    BITVEC_INSTOROP = "BitVec.instOrOp";
+    BITVEC_INSTSUB = "BitVec.instSub";
+    BITVEC_INSTXOROP = "BitVec.instXorOp";
+    BITVEC_MSB = "BitVec.msb";
+    BITVEC_MUL_ONES = "Std.Tactic.BVDecide.Normalize.BitVec.mul_ones";
+    BITVEC_MUL_TWOPOW_EQ_SHIFTLEFT = "BitVec.mul_twoPow_eq_shiftLeft";
+    BITVEC_NEG_EQ_NOT_ADD = "BitVec.neg_eq_not_add";
+    BITVEC_NOT_ADD = "Std.Tactic.BVDecide.Normalize.BitVec.not_add";
+    BITVEC_NOT_EXTRACTLSB_Q_APPEND_NOT_EXTRACTLSB_Q_EQ_NOT_EXTRACTLSB_Q = "BitVec.not_extractLsb'_append_not_extractLsb'_eq_not_extractLsb'";
+    BITVEC_OFNATCLAMP = "BitVec.ofNatClamp";
+    BITVEC_ONES_MUL = "Std.Tactic.BVDecide.Normalize.BitVec.ones_mul";
+    BITVEC_SETWIDTH = "BitVec.setWidth";
+    BITVEC_SETWIDTH_EQ_APPEND = "BitVec.setWidth_eq_append";
+    BITVEC_SETWIDTH_EQ_EXTRACTLSB_Q = "BitVec.setWidth_eq_extractLsb'";
+    BITVEC_SHIFTLEFT_ADD_EQ_SHIFTLEFT_OR = "BitVec.shiftLeft_add_eq_shiftLeft_or";
+    BITVEC_SHIFTLEFT_EQ_CONCAT_OF_LT = "BitVec.shiftLeft_eq_concat_of_lt";
+    BITVEC_SHIFTLEFT_EQ_SHIFTLEFT_OFNATCLAMP = "BitVec.shiftLeft_eq_shiftLeft_ofNatClamp";
+    BITVEC_SHIFTLEFT_EQ_ZERO = "BitVec.shiftLeft_eq_zero";
+    BITVEC_SHIFTLEFT_OFNAT_EQ = "BitVec.shiftLeft_ofNat_eq";
+    BITVEC_SSHIFTRIGHT = "BitVec.sshiftRight";
+    BITVEC_SSHIFTRIGHT_Q = "BitVec.sshiftRight'";
+    BITVEC_SSHIFTRIGHT_EQ_SSHIFTRIGHT_Q_OFNATCLAMP = "BitVec.sshiftRight_eq_sshiftRight'_ofNatClamp";
+    BITVEC_SSHIFTRIGHT_Q_OFNAT_EQ_SSHIFTRIGHT = "BitVec.sshiftRight'_ofNat_eq_sshiftRight";
+    BITVEC_SUB_EQ_ADD_NEG = "BitVec.sub_eq_add_neg";
+    BITVEC_TONAT = "BitVec.toNat";
+    BITVEC_TWOPOW_MUL_EQ_SHIFTLEFT = "BitVec.twoPow_mul_eq_shiftLeft";
+    BITVEC_USHIFTRIGHT_EQ_EXTRACTLSB_Q_OF_LT = "BitVec.ushiftRight_eq_extractLsb'_of_lt";
+    BITVEC_USHIFTRIGHT_EQ_USHIFTRIGHT_OFNATCLAMP = "BitVec.ushiftRight_eq_ushiftRight_ofNatClamp";
+    BITVEC_USHIFTRIGHT_EQ_ZERO = "BitVec.ushiftRight_eq_zero";
+    BITVEC_USHIFTRIGHT_OFNAT_EQ = "BitVec.ushiftRight_ofNat_eq";
+    BITVEC_ZERO_APPEND_ADD_APPEND_ZERO = "BitVec.zero_append_add_append_zero";
+    BITVEC_ZERO_WIDTH_APPEND = "BitVec.zero_width_append";
+    BOOL = "Bool";
+    BOOL_AND = "Bool.and";
+    BOOL_AND_FALSE = "Bool.and_false";
+    BOOL_AND_NOT_SELF = "Bool.and_not_self";
+    BOOL_AND_SELF = "Bool.and_self";
+    BOOL_AND_SELF_LEFT = "Bool.and_self_left";
+    BOOL_AND_SELF_RIGHT = "Bool.and_self_right";
+    BOOL_AND_TRUE = "Bool.and_true";
+    BOOL_BEQ_NOT_SELF = "Bool.beq_not_self";
+    BOOL_BEQ_SELF_LEFT = "Bool.beq_self_left";
+    BOOL_BEQ_SELF_RIGHT = "Bool.beq_self_right";
+    BOOL_COND_SELF = "Bool.cond_self";
+    BOOL_EQ_TO_BEQ = "Std.Tactic.BVDecide.Normalize.Bool.eq_to_beq";
+    BOOL_FALSE_AND = "Bool.false_and";
+    BOOL_NOT = "Bool.not";
+    BOOL_NOT_AND_SELF = "Bool.not_and_self";
+    BOOL_NOT_BEQ_SELF = "Bool.not_beq_self";
+    BOOL_TRUE = "Bool.true";
+    BOOL_TRUE_AND = "Bool.true_and";
+    COMPLEMENT_COMPLEMENT = "Complement.complement";
+    COND = "cond";
+    DECIDABLE_DECIDE = "Decidable.decide";
+    EQ = "Eq";
+    EQ_REFL = "Eq.refl";
+    HADD_HADD = "HAdd.hAdd";
+    HAND_HAND = "HAnd.hAnd";
+    HAPPEND_HAPPEND = "HAppend.hAppend";
+    HMUL_HMUL = "HMul.hMul";
+    HOR_HOR = "HOr.hOr";
+    HPOW_HPOW = "HPow.hPow";
+    HSHIFTLEFT_HSHIFTLEFT = "HShiftLeft.hShiftLeft";
+    HSHIFTRIGHT_HSHIFTRIGHT = "HShiftRight.hShiftRight";
+    HSUB_HSUB = "HSub.hSub";
+    HXOR_HXOR = "HXor.hXor";
+    INSTADDNAT = "instAddNat";
+    INSTDECIDABLEEQNAT = "instDecidableEqNat";
+    INSTHADD = "instHAdd";
+    INSTHANDOFANDOP = "instHAndOfAndOp";
+    INSTHMUL = "instHMul";
+    INSTHOROFOROP = "instHOrOfOrOp";
+    INSTHPOW = "instHPow";
+    INSTHSUB = "instHSub";
+    INSTHXOROFXOROP = "instHXorOfXorOp";
+    INSTLENAT = "instLENat";
+    INSTLTNAT = "instLTNat";
+    INSTNATPOWNAT = "instNatPowNat";
+    INSTPOWNAT = "instPowNat";
+    LE_LE = "LE.le";
+    LT_LT = "LT.lt";
+    NAT = "Nat";
+    NAT_DECLE = "Nat.decLe";
+    NAT_DECLT = "Nat.decLt";
+    NEG_NEG = "Neg.neg";
+    OF_DECIDE_EQ_TRUE = "of_decide_eq_true";
+    STD_LINEARORDERPACKAGE_TOLINEARPREORDERPACKAGE = "Std.LinearOrderPackage.toLinearPreorderPackage";
+    STD_LINEARPREORDERPACKAGE_TOPREORDERPACKAGE = "Std.LinearPreorderPackage.toPreorderPackage";
+    STD_PREORDERPACKAGE_TOBEQ = "Std.PreorderPackage.toBEq";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_EQ_SELF = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_eq_self";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_INJ = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_inj";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_INJ_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_inj'";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_EQ_SELF = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_eq_self";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_INJ = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_inj";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_INJ_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_inj'";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ALLONES_EQ_AND = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.allOnes_eq_and";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_AND_EQ_ALLONES = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.and_eq_allOnes";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_NOT_EQ_COMM = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.not_eq_comm";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_NOT_EQ_COMM_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.not_eq_comm'";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_SELF_EQ_ADD_LEFT = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.self_eq_add_left";
+    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_SELF_EQ_ADD_RIGHT = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.self_eq_add_right";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ADD_CONST_BEQ_CONST = "Std.Tactic.BVDecide.Normalize.BitVec.add_const_beq_const";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_AND_ONES = "Std.Tactic.BVDecide.Normalize.BitVec.and_ones";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_APPEND_CONST_LEFT = "Std.Tactic.BVDecide.Normalize.BitVec.append_const_left";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_APPEND_CONST_RIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.append_const_right";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_NOT_ITE = "Std.Tactic.BVDecide.Normalize.BitVec.beq_not_ite";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_NOT_ITE_Q = "Std.Tactic.BVDecide.Normalize.BitVec.beq_not_ite'";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_SELF_EQ_TRUE = "Std.Tactic.BVDecide.Normalize.BitVec.beq_self_eq_true";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_ADD_BEQ_CONST = "Std.Tactic.BVDecide.Normalize.BitVec.const_add_beq_const";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_BEQ_ADD_CONST_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.const_beq_add_const_beq";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_BEQ_CONST_ADD_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.const_beq_const_add_beq";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_EXTRACTLSB_Q_EQ_SETWIDTH_USHIFTRIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.extractLsb'_eq_setWidth_ushiftRight";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_EXTRACTLSB_Q_ITE = "Std.Tactic.BVDecide.Normalize.BitVec.extractLsb'_ite";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_LT_IRREFL = "Std.Tactic.BVDecide.Normalize.BitVec.lt_irrefl";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_MAX_ULT_Q = "Std.Tactic.BVDecide.Normalize.BitVec.max_ult'";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NEG_ADD = "Std.Tactic.BVDecide.Normalize.BitVec.neg_add";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NOT_ITE_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.not_ite_beq";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NOT_ITE_BEQ_Q = "Std.Tactic.BVDecide.Normalize.BitVec.not_ite_beq'";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ONES_AND = "Std.Tactic.BVDecide.Normalize.BitVec.ones_and";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_OR_ELIM = "Std.Tactic.BVDecide.Normalize.BitVec.or_elim";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_SIGNEXTEND_ELIM = "Std.Tactic.BVDecide.Normalize.BitVec.signExtend_elim";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_SIGNEXTEND_ELIM_Q = "Std.Tactic.BVDecide.Normalize.BitVec.signExtend_elim'";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_UDIV_OFNAT_EQ_OF_LT = "Std.Tactic.BVDecide.Normalize.BitVec.udiv_ofNat_eq_of_lt";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ULT_MAX_Q = "Std.Tactic.BVDecide.Normalize.BitVec.ult_max'";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_USHIFTRIGHT_SELF = "Std.Tactic.BVDecide.Normalize.BitVec.ushiftRight_self";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_BEQ_SELF_EQ_TRUE = "Std.Tactic.BVDecide.Normalize.Bool.beq_self_eq_true";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_left";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_left'";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT_Q_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_left''";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_right";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_right'";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT_Q_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_right''";
+    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_OR_ELIM = "Std.Tactic.BVDecide.Normalize.Bool.or_elim";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    BOOL_TRUE_C = "Bool.true";
+    BOOL_FALSE_C = "Bool.false";
+    BITVEC_OF_NAT_LIT = "BitVec.ofNat";
+    P_BITVEC_OF_NAT = "BitVec.ofNat";
+    P_BOOL_OR = "Bool.or";
+    P_HDIV = "HDiv.hDiv";
+    P_BITVEC_CAST = "BitVec.cast";
+    P_BITVEC_ULT = "BitVec.ult";
+    P_BITVEC_SIGN_EXTEND = "BitVec.signExtend";
+    BOOL_OF_PROP = "Std.Tactic.BVDecide.Bool.ofProp";
+    BOOL_EQ_OF_PROP_EQ_TRUE = "Std.Tactic.BVDecide.Bool.eq_ofProp_eq_true";
 }
 
 // ----- Monad plumbing
@@ -390,8 +391,8 @@ impl KeyOps for Ptr3Ops {
 }
 
 /// `countRule rule`: one more firing of `rule`.
-pub fn count_rule(d: &mut SM<'_>, rule: &str) {
-    count_rule_name(d, crate::sym::names::make(rule));
+pub fn count_rule(d: &mut SM<'_>, rule: NameLit) {
+    count_rule_name(d, crate::data::names::of(rule));
 }
 
 /// `countRule rule` for a rule name.
@@ -408,7 +409,7 @@ pub fn count_rule_name(d: &mut SM<'_>, rule: Name) {
 }
 
 /// `tryRule rule x`: `x`'s step, counted.
-fn try_rule(d: &mut SM<'_>, rule: &str, x: impl FnOnce(&mut SM<'_>) -> Res<Opt>) -> Res<Opt> {
+fn try_rule(d: &mut SM<'_>, rule: NameLit, x: impl FnOnce(&mut SM<'_>) -> Res<Opt>) -> Res<Opt> {
     let Some(r) = x(d)? else {
         return Ok(None);
     };
@@ -973,7 +974,7 @@ pub fn bv_and(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     };
     let w_expr = a[0].clone();
     if eqv(lhs, rhs) {
-        count_rule(d, "bvAnd.andSelf");
+        count_rule(d, name!("bvAnd.andSelf"));
         return Ok(step(
             lhs.clone(),
             app(c(BITVEC_AND_SELF.get()), &[&w_expr, lhs]),
@@ -983,7 +984,7 @@ pub fn bv_and(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(rfl());
     };
     // notAnd
-    if let Some(s) = try_rule(d, "bvAnd.notAnd", |d| {
+    if let Some(s) = try_rule(d, name!("bvAnd.notAnd"), |d| {
         let Some(a) = le(lhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
             return Ok(None);
         };
@@ -996,7 +997,7 @@ pub fn bv_and(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // andNot
-    if let Some(s) = try_rule(d, "bvAnd.andNot", |d| {
+    if let Some(s) = try_rule(d, name!("bvAnd.andNot"), |d| {
         let Some(a) = le(rhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
             return Ok(None);
         };
@@ -1009,7 +1010,7 @@ pub fn bv_and(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // onesAnd
-    if let Some(s) = try_rule(d, "bvAnd.onesAnd", |_| {
+    if let Some(s) = try_rule(d, name!("bvAnd.onesAnd"), |_| {
         let Some((w2, v)) = bvv(lhs) else {
             return Ok(None);
         };
@@ -1025,7 +1026,7 @@ pub fn bv_and(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // andOnes
-    if let Some(s) = try_rule(d, "bvAnd.andOnes", |_| {
+    if let Some(s) = try_rule(d, name!("bvAnd.andOnes"), |_| {
         let Some((w2, v)) = bvv(rhs) else {
             return Ok(None);
         };
@@ -1055,12 +1056,12 @@ pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     if eqv(lhs, rhs) {
         let two = lit_bv(d, &w, &Nat::small(2))?;
         let expr = bv_mk_mul(d, lhs, &two, &w_expr)?;
-        count_rule(d, "bvAdd.addSame");
+        count_rule(d, name!("bvAdd.addSame"));
         return Ok(step(expr, app(c(BITVEC_ADD_SAME.get()), &[&w_expr, lhs])));
     }
     let ones = bv_ones(&w);
     // notAdd
-    if let Some(s) = try_rule(d, "bvAdd.notAdd", |d| {
+    if let Some(s) = try_rule(d, name!("bvAdd.notAdd"), |d| {
         let Some(a) = le(lhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
             return Ok(None);
         };
@@ -1073,7 +1074,7 @@ pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // addNot
-    if let Some(s) = try_rule(d, "bvAdd.addNot", |d| {
+    if let Some(s) = try_rule(d, name!("bvAdd.addNot"), |d| {
         let Some(a) = le(rhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
             return Ok(None);
         };
@@ -1086,7 +1087,7 @@ pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // addNeg
-    if let Some(s) = try_rule(d, "bvAdd.addNeg", |d| {
+    if let Some(s) = try_rule(d, name!("bvAdd.addNeg"), |d| {
         let Some(a) = le(rhs, HADD_HADD.get(), 6) else {
             return Ok(None);
         };
@@ -1109,7 +1110,7 @@ pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // negAdd
-    if let Some(s) = try_rule(d, "bvAdd.negAdd", |d| {
+    if let Some(s) = try_rule(d, name!("bvAdd.negAdd"), |d| {
         let Some(a) = le(lhs, HADD_HADD.get(), 6) else {
             return Ok(None);
         };
@@ -1135,7 +1136,7 @@ pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // addNegMul
-    if let Some(s) = try_rule(d, "bvAdd.addNegMul", |d| {
+    if let Some(s) = try_rule(d, name!("bvAdd.addNegMul"), |d| {
         let Some((w2, v)) = bvv(rhs) else {
             return Ok(None);
         };
@@ -1192,7 +1193,7 @@ pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // addShiftLeft
-    if let Some(s) = try_rule(d, "bvAdd.addShiftLeft", |d| {
+    if let Some(s) = try_rule(d, name!("bvAdd.addShiftLeft"), |d| {
         let Some(a) = le(rhs, HSHIFTLEFT_HSHIFTLEFT.get(), 6) else {
             return Ok(None);
         };
@@ -1210,7 +1211,7 @@ pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // shiftLeftAdd
-    if let Some(s) = try_rule(d, "bvAdd.shiftLeftAdd", |d| {
+    if let Some(s) = try_rule(d, name!("bvAdd.shiftLeftAdd"), |d| {
         let Some(a) = le(lhs, HSHIFTLEFT_HSHIFTLEFT.get(), 6) else {
             return Ok(None);
         };
@@ -1228,7 +1229,7 @@ pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // appendZeroAddZeroAppend: (x ++ 0#w) + (0#v ++ y) = x ++ y
-    if let Some(s) = try_rule(d, "bvAdd.appendZeroAddZeroAppend", |d| {
+    if let Some(s) = try_rule(d, name!("bvAdd.appendZeroAddZeroAppend"), |d| {
         let Some(a) = le(lhs, HAPPEND_HAPPEND.get(), 6) else {
             return Ok(None);
         };
@@ -1268,7 +1269,7 @@ pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // zeroAppendAddAppendZero: (0#v ++ y) + (x ++ 0#w) = x ++ y
-    if let Some(s) = try_rule(d, "bvAdd.zeroAppendAddAppendZero", |d| {
+    if let Some(s) = try_rule(d, name!("bvAdd.zeroAppendAddAppendZero"), |d| {
         let Some(a) = le(lhs, HAPPEND_HAPPEND.get(), 6) else {
             return Ok(None);
         };
@@ -1324,7 +1325,7 @@ pub fn bv_shift_right(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> R
             c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_USHIFTRIGHT_SELF.get()),
             &[&w_expr, lhs],
         );
-        count_rule(d, "bvShiftRight.ushiftRightSelf");
+        count_rule(d, name!("bvShiftRight.ushiftRightSelf"));
         return Ok(step(lit_bv(d, &w, &Nat::small(0))?, proof));
     }
     let Some(b) = le(rhs, P_BITVEC_OF_NAT.get(), 2) else {
@@ -1346,7 +1347,7 @@ pub fn bv_shift_right(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> R
         c(BITVEC_USHIFTRIGHT_OFNAT_EQ.get()),
         &[&w_expr, lhs, n_expr, k_expr],
     );
-    count_rule(d, "bvShiftRight.ushiftRightOfNat");
+    count_rule(d, name!("bvShiftRight.ushiftRightOfNat"));
     Ok(step(expr, proof))
 }
 
@@ -1389,7 +1390,7 @@ pub fn extract_lsb_q(
     })();
     if full.is_some() {
         let proof = app(c(BITVEC_EXTRACTLSB_Q_EQ_SELF.get()), &[w_expr, target]);
-        count_rule(d, "bvExtract.full");
+        count_rule(d, name!("bvExtract.full"));
         return Ok(step(target.clone(), proof));
     }
     if !is_nat_value(start_expr) {
@@ -1402,7 +1403,7 @@ pub fn extract_lsb_q(
             c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_EXTRACTLSB_Q_EQ_SETWIDTH_USHIFTRIGHT.get()),
             &[w_expr, target, start_expr, len_expr],
         );
-        count_rule(d, "bvExtract.symbolicStart");
+        count_rule(d, name!("bvExtract.symbolicStart"));
         return Ok(step(expr, proof));
     }
     let t = match_discr(d, target);
@@ -1418,7 +1419,7 @@ pub fn extract_lsb_q(
             c(BITVEC_EXTRACTLSB_Q_AND.get()),
             &[w_expr, lhs, rhs, start_expr, len_expr],
         );
-        count_rule(d, "bvExtract.and");
+        count_rule(d, name!("bvExtract.and"));
         return Ok(step(expr, proof));
     }
     if let Some(a) = le(&t, HXOR_HXOR.get(), 6) {
@@ -1433,7 +1434,7 @@ pub fn extract_lsb_q(
             c(BITVEC_EXTRACTLSB_Q_XOR.get()),
             &[w_expr, lhs, rhs, start_expr, len_expr],
         );
-        count_rule(d, "bvExtract.xor");
+        count_rule(d, name!("bvExtract.xor"));
         return Ok(step(expr, proof));
     }
     let add = le(&t, HADD_HADD.get(), 6);
@@ -1483,9 +1484,9 @@ pub fn extract_lsb_q(
         count_rule(
             d,
             if is_add {
-                "bvExtract.add"
+                name!("bvExtract.add")
             } else {
-                "bvExtract.mul"
+                name!("bvExtract.mul")
             },
         );
         return Ok(step(expr, proof));
@@ -1523,7 +1524,7 @@ pub fn extract_lsb_q(
                     &nat_mk_decide_proof_le(&sl, rhs_w),
                 ],
             );
-            count_rule(d, "bvExtract.append_1");
+            count_rule(d, name!("bvExtract.append_1"));
             return Ok(step(expr, proof));
         } else if rhs_width <= start {
             let s2 = lit_nat(d, &start.sub(&rhs_width))?;
@@ -1540,7 +1541,7 @@ pub fn extract_lsb_q(
                     &nat_mk_decide_proof_le(rhs_w, start_expr),
                 ],
             );
-            count_rule(d, "bvExtract.append_2");
+            count_rule(d, name!("bvExtract.append_2"));
             return Ok(step(expr, proof));
         } else {
             return Ok(rfl());
@@ -1571,7 +1572,7 @@ pub fn extract_lsb_q(
             c(BITVEC_EXTRACTLSB_Q_NOT_OF_LT.get()),
             &[w_expr, inner, start_expr, len_expr, &lt],
         );
-        count_rule(d, "bvExtract.complement");
+        count_rule(d, name!("bvExtract.complement"));
         return Ok(step(expr, proof));
     }
     if let Some(a) = le(&t, COND.get(), 4) {
@@ -1587,7 +1588,7 @@ pub fn extract_lsb_q(
             c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_EXTRACTLSB_Q_ITE.get()),
             &[w_expr, discr, then_e, else_e, start_expr, len_expr],
         );
-        count_rule(d, "bvExtract.if");
+        count_rule(d, name!("bvExtract.if"));
         return Ok(step(share(d, expr)?, proof));
     }
     Ok(rfl())
@@ -1618,7 +1619,7 @@ pub fn bv_shift_left(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Re
         c(BITVEC_SHIFTLEFT_OFNAT_EQ.get()),
         &[&w_expr, lhs, n_expr, k_expr],
     );
-    count_rule(d, "bvShiftLeft");
+    count_rule(d, name!("bvShiftLeft"));
     Ok(step(expr, proof))
 }
 
@@ -1639,14 +1640,14 @@ pub fn bv_sshift_right_q(
         c(BITVEC_SSHIFTRIGHT_Q_OFNAT_EQ_SSHIFTRIGHT.get()),
         &[w_expr, lhs, v_expr, &k_expr],
     );
-    count_rule(d, "bvSshiftRight'");
+    count_rule(d, name!("bvSshiftRight'"));
     Ok(step(expr, proof))
 }
 
 /// `boolAnd lhs rhs`.
 pub fn bool_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     if eqv(lhs, rhs) {
-        count_rule(d, "boolAnd.andSelf");
+        count_rule(d, name!("boolAnd.andSelf"));
         return Ok(step(
             lhs.clone(),
             Expr::app(c(BOOL_AND_SELF.get()), lhs.clone()),
@@ -1654,7 +1655,7 @@ pub fn bool_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     }
     let is_c = |e: &Expr, n: &Name| le(e, n, 0).is_some();
     // falseAnd, andFalse, andTrue, trueAnd (in the order they run)
-    if let Some(s) = try_rule(d, "boolAnd.falseAnd", |d| {
+    if let Some(s) = try_rule(d, name!("boolAnd.falseAnd"), |d| {
         if !is_c(lhs, BOOL_FALSE_C.get()) {
             return Ok(None);
         }
@@ -1663,7 +1664,7 @@ pub fn bool_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "boolAnd.andFalse", |d| {
+    if let Some(s) = try_rule(d, name!("boolAnd.andFalse"), |d| {
         if !is_c(rhs, BOOL_FALSE_C.get()) {
             return Ok(None);
         }
@@ -1672,7 +1673,7 @@ pub fn bool_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "boolAnd.andTrue", |_| {
+    if let Some(s) = try_rule(d, name!("boolAnd.andTrue"), |_| {
         if !is_c(rhs, BOOL_TRUE_C.get()) {
             return Ok(None);
         }
@@ -1683,7 +1684,7 @@ pub fn bool_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "boolAnd.trueAnd", |_| {
+    if let Some(s) = try_rule(d, name!("boolAnd.trueAnd"), |_| {
         if !is_c(lhs, BOOL_TRUE_C.get()) {
             return Ok(None);
         }
@@ -1694,7 +1695,7 @@ pub fn bool_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "boolAnd.andNotSelf", |d| {
+    if let Some(s) = try_rule(d, name!("boolAnd.andNotSelf"), |d| {
         let Some(a) = le(rhs, BOOL_NOT.get(), 1) else {
             return Ok(None);
         };
@@ -1706,7 +1707,7 @@ pub fn bool_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "boolAnd.notAndSelf", |d| {
+    if let Some(s) = try_rule(d, name!("boolAnd.notAndSelf"), |d| {
         let Some(a) = le(lhs, BOOL_NOT.get(), 1) else {
             return Ok(None);
         };
@@ -1718,7 +1719,7 @@ pub fn bool_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "boolAnd.andSelfLeft", |d| {
+    if let Some(s) = try_rule(d, name!("boolAnd.andSelfLeft"), |d| {
         let Some(a) = le(rhs, BOOL_AND.get(), 2) else {
             return Ok(None);
         };
@@ -1734,7 +1735,7 @@ pub fn bool_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "boolAnd.andSelfRight", |d| {
+    if let Some(s) = try_rule(d, name!("boolAnd.andSelfRight"), |d| {
         let Some(a) = le(lhs, BOOL_AND.get(), 2) else {
             return Ok(None);
         };
@@ -1765,14 +1766,14 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
             c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_SELF_EQ_TRUE.get()),
             &[w_expr, lhs],
         );
-        count_rule(d, "bvBeq.beqSelf");
+        count_rule(d, name!("bvBeq.beqSelf"));
         return Ok(step(lit_bool(d, true)?, proof));
     }
     let Some(w) = get_width_q(w_expr) else {
         return Ok(rfl());
     };
     let zero = Nat::small(0);
-    if let Some(s) = try_rule(d, "bvBeq.addInj", |d| {
+    if let Some(s) = try_rule(d, name!("bvBeq.addInj"), |d| {
         let Some(a) = le(lhs, HADD_HADD.get(), 6) else {
             return Ok(None);
         };
@@ -1817,7 +1818,7 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvBeq.notEqComm", |d| {
+    if let Some(s) = try_rule(d, name!("bvBeq.notEqComm"), |d| {
         let Some((w2, rv)) = bvv(rhs) else {
             return Ok(None);
         };
@@ -1837,7 +1838,7 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvBeq.notEqComm'", |d| {
+    if let Some(s) = try_rule(d, name!("bvBeq.notEqComm'"), |d| {
         let Some((w2, lv)) = bvv(lhs) else {
             return Ok(None);
         };
@@ -1857,7 +1858,7 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvBeq.andEqAllOnes", |d| {
+    if let Some(s) = try_rule(d, name!("bvBeq.andEqAllOnes"), |d| {
         let Some((w2, rv)) = bvv(rhs) else {
             return Ok(None);
         };
@@ -1882,7 +1883,7 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvBeq.allOnesEqAnd", |d| {
+    if let Some(s) = try_rule(d, name!("bvBeq.allOnesEqAnd"), |d| {
         let Some((w2, lv)) = bvv(lhs) else {
             return Ok(None);
         };
@@ -1909,10 +1910,10 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     }
     // The four `c + x == k` forms: (rule, sum side is lhs, constant inside the sum is its lhs).
     for (rule, sum_is_lhs, const_first) in [
-        ("bvBeq.addConstBeqConst", true, false),
-        ("bvBeq.constAddBeqConst", true, true),
-        ("bvBeq.constBeqAddConstBeq", false, false),
-        ("bvBeq.constBeqConstAddBeq", false, true),
+        (name!("bvBeq.addConstBeqConst"), true, false),
+        (name!("bvBeq.constAddBeqConst"), true, true),
+        (name!("bvBeq.constBeqAddConstBeq"), false, false),
+        (name!("bvBeq.constBeqConstAddBeq"), false, true),
     ] {
         if let Some(s) = try_rule(d, rule, |d| {
             let (sum, other) = if sum_is_lhs { (lhs, rhs) } else { (rhs, lhs) };
@@ -1968,7 +1969,7 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         }
     }
     // addLeftEqSelf, addRightEqSelf, selfEqAddRight, selfEqAddLeft
-    if let Some(s) = try_rule(d, "bvBeq.addLeftEqSelf", |d| {
+    if let Some(s) = try_rule(d, name!("bvBeq.addLeftEqSelf"), |d| {
         let Some(a) = le(lhs, HADD_HADD.get(), 6) else {
             return Ok(None);
         };
@@ -1987,7 +1988,7 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvBeq.addRightEqSelf", |d| {
+    if let Some(s) = try_rule(d, name!("bvBeq.addRightEqSelf"), |d| {
         let Some(a) = le(lhs, HADD_HADD.get(), 6) else {
             return Ok(None);
         };
@@ -2006,7 +2007,7 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvBeq.selfEqAddRight", |d| {
+    if let Some(s) = try_rule(d, name!("bvBeq.selfEqAddRight"), |d| {
         let Some(a) = le(rhs, HADD_HADD.get(), 6) else {
             return Ok(None);
         };
@@ -2025,7 +2026,7 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvBeq.selfEqAddLeft", |d| {
+    if let Some(s) = try_rule(d, name!("bvBeq.selfEqAddLeft"), |d| {
         let Some(a) = le(rhs, HADD_HADD.get(), 6) else {
             return Ok(None);
         };
@@ -2045,7 +2046,10 @@ pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(s);
     }
     // beqNotIte: x == ~~~(cond c x y) and its mirror notIteBeq.
-    for (rule, ite_on_rhs) in [("bvBeq.beqNotIte", true), ("bvBeq.notIteBeq", false)] {
+    for (rule, ite_on_rhs) in [
+        (name!("bvBeq.beqNotIte"), true),
+        (name!("bvBeq.notIteBeq"), false),
+    ] {
         if let Some(s) = try_rule(d, rule, |d| {
             if w.is_zero() {
                 return Ok(None);
@@ -2100,10 +2104,10 @@ pub fn bool_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
             c(STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_BEQ_SELF_EQ_TRUE.get()),
             lhs.clone(),
         );
-        count_rule(d, "boolBeq.beqSelf");
+        count_rule(d, name!("boolBeq.beqSelf"));
         return Ok(step(lit_bool(d, true)?, proof));
     }
-    if let Some(s) = try_rule(d, "boolBeq.notSelf", |d| {
+    if let Some(s) = try_rule(d, name!("boolBeq.notSelf"), |d| {
         let Some(a) = le(rhs, BOOL_NOT.get(), 1) else {
             return Ok(None);
         };
@@ -2115,7 +2119,7 @@ pub fn bool_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "boolBeq.selfNot", |d| {
+    if let Some(s) = try_rule(d, name!("boolBeq.selfNot"), |d| {
         let Some(a) = le(lhs, BOOL_NOT.get(), 1) else {
             return Ok(None);
         };
@@ -2127,7 +2131,7 @@ pub fn bool_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "boolBeq.selfLeft", |_| {
+    if let Some(s) = try_rule(d, name!("boolBeq.selfLeft"), |_| {
         let Some(a) = le(rhs, BEQ_BEQ.get(), 4) else {
             return Ok(None);
         };
@@ -2142,7 +2146,7 @@ pub fn bool_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "boolBeq.selfRight", |_| {
+    if let Some(s) = try_rule(d, name!("boolBeq.selfRight"), |_| {
         let Some(a) = le(lhs, BEQ_BEQ.get(), 4) else {
             return Ok(None);
         };
@@ -2178,7 +2182,7 @@ pub fn bv_cast(
         return Ok(rfl());
     }
     let proof = app(c(BITVEC_CAST_EQ.get()), &[n_expr, h_expr, target]);
-    count_rule(d, "bvCast");
+    count_rule(d, name!("bvCast"));
     Ok(step(target.clone(), proof))
 }
 
@@ -2192,7 +2196,7 @@ pub fn bool_or(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
         c(STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_OR_ELIM.get()),
         &[lhs, rhs],
     );
-    count_rule(d, "boolOr");
+    count_rule(d, name!("boolOr"));
     Ok(step(expr, proof))
 }
 
@@ -2210,7 +2214,7 @@ pub fn bv_or(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_OR_ELIM.get()),
         &[w_expr, lhs, rhs],
     );
-    count_rule(d, "bvOr");
+    count_rule(d, name!("bvOr"));
     Ok(step(expr, proof))
 }
 
@@ -2223,7 +2227,7 @@ pub fn bv_sub(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     let new_rhs = bv_mk_neg(d, rhs, w_expr)?;
     let expr = bv_mk_add(d, lhs, &new_rhs, w_expr)?;
     let proof = app(c(BITVEC_SUB_EQ_ADD_NEG.get()), &[w_expr, lhs, rhs]);
-    count_rule(d, "bvSub");
+    count_rule(d, name!("bvSub"));
     Ok(step(expr, proof))
 }
 
@@ -2234,10 +2238,10 @@ pub fn ult(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
             c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_LT_IRREFL.get()),
             &[w_expr, lhs],
         );
-        count_rule(d, "ult.ultSelf");
+        count_rule(d, name!("ult.ultSelf"));
         return Ok(step_done(lit_bool(d, false)?, proof));
     }
-    if let Some(s) = try_rule(d, "ult.maxUlt", |d| {
+    if let Some(s) = try_rule(d, name!("ult.maxUlt"), |d| {
         let Some((w, lv)) = bvv(lhs) else {
             return Ok(None);
         };
@@ -2254,7 +2258,7 @@ pub fn ult(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "ult.lt_allOnes", |d| {
+    if let Some(s) = try_rule(d, name!("ult.lt_allOnes"), |d| {
         let Some((w, rv)) = bvv(rhs) else {
             return Ok(None);
         };
@@ -2295,12 +2299,12 @@ pub fn cond_simplify(
     let lvl = lvl.clone();
     if eqv(then_e, else_e) {
         let proof = app(cl(BOOL_COND_SELF.get(), &[lvl]), &[alpha, cc, then_e]);
-        count_rule(d, "condSimplify.condSelf");
+        count_rule(d, name!("condSimplify.condSelf"));
         return Ok(step(then_e.clone(), proof));
     }
     let cond_c = |l: &Level| cl(COND.get(), &[l.clone()]);
     // iteThenIte
-    if let Some(s) = try_rule(d, "condSimplify.iteThenIte", |d| {
+    if let Some(s) = try_rule(d, name!("condSimplify.iteThenIte"), |d| {
         let Some(a) = le(then_e, COND.get(), 4) else {
             return Ok(None);
         };
@@ -2321,7 +2325,7 @@ pub fn cond_simplify(
         return Ok(s);
     }
     // iteElseIte
-    if let Some(s) = try_rule(d, "condSimplify.iteElseIte", |d| {
+    if let Some(s) = try_rule(d, name!("condSimplify.iteElseIte"), |d| {
         let Some(a) = le(else_e, COND.get(), 4) else {
             return Ok(None);
         };
@@ -2342,7 +2346,7 @@ pub fn cond_simplify(
         return Ok(s);
     }
     // iteThenIte'
-    if let Some(s) = try_rule(d, "condSimplify.iteThenIte'", |d| {
+    if let Some(s) = try_rule(d, name!("condSimplify.iteThenIte'"), |d| {
         let Some(a) = le(then_e, COND.get(), 4) else {
             return Ok(None);
         };
@@ -2365,7 +2369,7 @@ pub fn cond_simplify(
         return Ok(s);
     }
     // iteElseIte'
-    if let Some(s) = try_rule(d, "condSimplify.iteElseIte'", |d| {
+    if let Some(s) = try_rule(d, name!("condSimplify.iteElseIte'"), |d| {
         let Some(a) = le(else_e, COND.get(), 4) else {
             return Ok(None);
         };
@@ -2389,7 +2393,7 @@ pub fn cond_simplify(
         return Ok(s);
     }
     // iteThenIte''
-    if let Some(s) = try_rule(d, "condSimplify.iteThenIte''", |d| {
+    if let Some(s) = try_rule(d, name!("condSimplify.iteThenIte''"), |d| {
         let Some(a) = le(then_e, COND.get(), 4) else {
             return Ok(None);
         };
@@ -2411,7 +2415,7 @@ pub fn cond_simplify(
         return Ok(s);
     }
     // iteElseIte''
-    if let Some(s) = try_rule(d, "condSimplify.iteElseIte''", |d| {
+    if let Some(s) = try_rule(d, name!("condSimplify.iteElseIte''"), |d| {
         let Some(a) = le(else_e, COND.get(), 4) else {
             return Ok(None);
         };
@@ -2451,7 +2455,7 @@ pub fn bool_eq_to_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
     let t = lit_bool(d, true)?;
     let expr = app(cl(EQ.get(), &[l1()]), &[&c(BOOL.get()), &beq_app, &t]);
     let proof = app(c(BOOL_EQ_TO_BEQ.get()), &[lhs, rhs]);
-    count_rule(d, "boolEqToBeq");
+    count_rule(d, name!("boolEqToBeq"));
     Ok(step(share(d, expr)?, proof))
 }
 
@@ -2470,7 +2474,7 @@ pub fn prop_atom(d: &mut SM<'_>, e: &Expr) -> Res<R> {
     let tt = lit_bool(d, true)?;
     let expr = app(cl(EQ.get(), &[l1()]), &[&c(BOOL.get()), &of_prop, &tt]);
     let proof = Expr::app(c(BOOL_EQ_OF_PROP_EQ_TRUE.get()), e.clone());
-    count_rule(d, "propAtom");
+    count_rule(d, name!("propAtom"));
     Ok(step(share(d, expr)?, proof))
 }
 
@@ -2491,7 +2495,7 @@ pub fn bv_neg(d: &mut SM<'_>, alpha: &Expr, val: &Expr) -> Res<R> {
     let not = bv_mk_complement(d, val, w_expr)?;
     let one = lit_bv(d, &w, &Nat::small(1))?;
     let expr = bv_mk_add(d, &not, &one, w_expr)?;
-    count_rule(d, "bvNeg");
+    count_rule(d, name!("bvNeg"));
     Ok(step(expr, proof))
 }
 
@@ -2530,7 +2534,7 @@ pub fn bv_udiv(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_UDIV_OFNAT_EQ_OF_LT.get()),
         &[&w_expr, lhs, &n_expr, &k_expr, &hk, &hlt],
     );
-    count_rule(d, "bvUdiv");
+    count_rule(d, name!("bvUdiv"));
     Ok(step(new, proof))
 }
 
@@ -2556,7 +2560,7 @@ pub fn bv_mul(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
         return Ok(rfl());
     };
     let w_expr = &a[0];
-    if let Some(s) = try_rule(d, "bvMul.onesMul", |d| {
+    if let Some(s) = try_rule(d, name!("bvMul.onesMul"), |d| {
         let Some((w2, lv)) = bvv(lhs) else {
             return Ok(None);
         };
@@ -2571,7 +2575,7 @@ pub fn bv_mul(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvMul.mulOnes", |d| {
+    if let Some(s) = try_rule(d, name!("bvMul.mulOnes"), |d| {
         let Some((w2, rv)) = bvv(rhs) else {
             return Ok(None);
         };
@@ -2586,7 +2590,7 @@ pub fn bv_mul(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvMul.twoPowMul", |d| {
+    if let Some(s) = try_rule(d, name!("bvMul.twoPowMul"), |d| {
         let Some((w2, lv)) = bvv(lhs) else {
             return Ok(None);
         };
@@ -2605,7 +2609,7 @@ pub fn bv_mul(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvMul.mulTwoPow", |d| {
+    if let Some(s) = try_rule(d, name!("bvMul.mulTwoPow"), |d| {
         let Some((w2, rv)) = bvv(rhs) else {
             return Ok(None);
         };
@@ -2673,13 +2677,13 @@ pub fn bv_shift_right_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) 
                     c(BITVEC_USHIFTRIGHT_EQ_EXTRACTLSB_Q_OF_LT.get()),
                     &[w_expr, lhs, rhs, &h],
                 );
-                count_rule(d, "bvShiftRightNat.extract");
+                count_rule(d, name!("bvShiftRightNat.extract"));
                 Ok(step(expr, proof))
             } else {
                 let expr = lit_bv(d, &w, &Nat::small(0))?;
                 let h = nat_mk_decide_proof_le(w_expr, rhs);
                 let proof = app(c(BITVEC_USHIFTRIGHT_EQ_ZERO.get()), &[w_expr, lhs, rhs, &h]);
-                count_rule(d, "bvShiftRightNat.zero");
+                count_rule(d, name!("bvShiftRightNat.zero"));
                 Ok(step_done(expr, proof))
             }
         }
@@ -2693,7 +2697,7 @@ pub fn bv_shift_right_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) 
                 c(BITVEC_USHIFTRIGHT_EQ_USHIFTRIGHT_OFNATCLAMP.get()),
                 &[w_expr, rhs, &v_expr, lhs, &h],
             );
-            count_rule(d, "bvShiftRightNat.clamp");
+            count_rule(d, name!("bvShiftRightNat.clamp"));
             Ok(step(expr, proof))
         }
     }
@@ -2725,13 +2729,13 @@ pub fn bv_shift_left_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -
                     c(BITVEC_SHIFTLEFT_EQ_CONCAT_OF_LT.get()),
                     &[w_expr, lhs, rhs, &h],
                 );
-                count_rule(d, "bvShiftLeftNat.concat");
+                count_rule(d, name!("bvShiftLeftNat.concat"));
                 Ok(step(expr, proof))
             } else {
                 let expr = lit_bv(d, &w, &Nat::small(0))?;
                 let h = nat_mk_decide_proof_le(w_expr, rhs);
                 let proof = app(c(BITVEC_SHIFTLEFT_EQ_ZERO.get()), &[w_expr, lhs, rhs, &h]);
-                count_rule(d, "bvShiftLeftNat.zero");
+                count_rule(d, name!("bvShiftLeftNat.zero"));
                 Ok(step_done(expr, proof))
             }
         }
@@ -2745,7 +2749,7 @@ pub fn bv_shift_left_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -
                 c(BITVEC_SHIFTLEFT_EQ_SHIFTLEFT_OFNATCLAMP.get()),
                 &[w_expr, rhs, &v_expr, lhs, &h],
             );
-            count_rule(d, "bvShiftLeftNat.clamp");
+            count_rule(d, name!("bvShiftLeftNat.clamp"));
             Ok(step(expr, proof))
         }
     }
@@ -2765,7 +2769,7 @@ pub fn bv_sshift_right_nat(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr
         c(BITVEC_SSHIFTRIGHT_EQ_SSHIFTRIGHT_Q_OFNATCLAMP.get()),
         &[w_expr, rhs, &v_expr, lhs, &h],
     );
-    count_rule(d, "bvSshiftRightNat.clamp");
+    count_rule(d, name!("bvSshiftRightNat.clamp"));
     Ok(step(expr, proof))
 }
 
@@ -2786,8 +2790,8 @@ pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Ex
     let (wlhs, wrhs) = (&a[0], &b[0]);
     // concatExtract and concatNotExtract: adjacent extracts of one value.
     for (rule, negated) in [
-        ("bvAppend.concatExtract", false),
-        ("bvAppend.concatNotExtract", true),
+        (name!("bvAppend.concatExtract"), false),
+        (name!("bvAppend.concatNotExtract"), true),
     ] {
         if let Some(s) = try_rule(d, rule, |d| {
             let (l, r) = if negated {
@@ -2860,7 +2864,7 @@ pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Ex
             return Ok(s);
         }
     }
-    if let Some(s) = try_rule(d, "bvAppend.appendConstLeft", |d| {
+    if let Some(s) = try_rule(d, name!("bvAppend.appendConstLeft"), |d| {
         let Some(x) = le(lhs, P_BITVEC_OF_NAT.get(), 2) else {
             return Ok(None);
         };
@@ -2902,7 +2906,7 @@ pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Ex
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvAppend.appendConstRight", |d| {
+    if let Some(s) = try_rule(d, name!("bvAppend.appendConstRight"), |d| {
         let Some(x) = le(rhs, P_BITVEC_OF_NAT.get(), 2) else {
             return Ok(None);
         };
@@ -2944,7 +2948,7 @@ pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Ex
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvAppend.appendZeroWidth", |_| {
+    if let Some(s) = try_rule(d, name!("bvAppend.appendZeroWidth"), |_| {
         if get_nat_value(wrhs).is_none_or(|v| !v.is_zero()) {
             return Ok(None);
         }
@@ -2955,7 +2959,7 @@ pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Ex
     })? {
         return Ok(s);
     }
-    if let Some(s) = try_rule(d, "bvAppend.zeroWidthAppend", |d| {
+    if let Some(s) = try_rule(d, name!("bvAppend.zeroWidthAppend"), |d| {
         if get_nat_value(wlhs).is_none_or(|v| !v.is_zero()) {
             return Ok(None);
         }
@@ -2993,7 +2997,7 @@ pub fn set_width(d: &mut SM<'_>, old_expr: &Expr, new_expr: &Expr, target: &Expr
                 &nat_mk_decide_proof_le(new_expr, old_expr),
             ],
         );
-        count_rule(d, "setWidth.extract");
+        count_rule(d, name!("setWidth.extract"));
         Ok(step(expr, proof))
     } else {
         let final_width = new.sub(&old);
@@ -3011,7 +3015,7 @@ pub fn set_width(d: &mut SM<'_>, old_expr: &Expr, new_expr: &Expr, target: &Expr
                 &nat_mk_decide_proof_le(old_expr, new_expr),
             ],
         );
-        count_rule(d, "setWidth.append");
+        count_rule(d, name!("setWidth.append"));
         Ok(step(expr, proof))
     }
 }
@@ -3036,7 +3040,7 @@ pub fn sign_extend(d: &mut SM<'_>, old_expr: &Expr, new_expr: &Expr, target: &Ex
                 &nat_mk_decide_proof_le(new_expr, old_expr),
             ],
         );
-        count_rule(d, "signExtend.extract");
+        count_rule(d, name!("signExtend.extract"));
         Ok(step(expr, proof))
     } else {
         let msb = bv_mk_msb(d, target, old_expr)?;
@@ -3060,7 +3064,7 @@ pub fn sign_extend(d: &mut SM<'_>, old_expr: &Expr, new_expr: &Expr, target: &Ex
                 &nat_mk_decide_proof_le(old_expr, new_expr),
             ],
         );
-        count_rule(d, "signExtend.append");
+        count_rule(d, name!("signExtend.append"));
         Ok(step(expr, proof))
     }
 }

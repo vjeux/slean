@@ -17,11 +17,12 @@ use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
 
 use crate::sym::alpha_share_builder as b;
+use slean_base::names::NameLit;
 
 type Res<T> = Result<T, Exception>;
 
-fn n(s: &str) -> Name {
-    crate::sym::names::make(s)
+fn n(s: NameLit) -> Name {
+    crate::data::names::of(s)
 }
 
 /// `g.withContext k` in `SymM`: `k` under the goal's local context and instances.
@@ -55,7 +56,11 @@ fn add_nonempty(s: &mut SymM<'_>, g: &MVarId) -> Res<()> {
             match ty.view() {
                 ExprView::Sort { u } if matches!(u.view(), LevelView::Succ { .. }) => {
                     let u = u.clone();
-                    let c = b::mk_const_s(s, n("Nonempty"), lean_types::List::from_vec(vec![u]))?;
+                    let c = b::mk_const_s(
+                        s,
+                        n(name!("Nonempty")),
+                        lean_types::List::from_vec(vec![u]),
+                    )?;
                     let x = crate::sym::sym_m::share(s, lc::to_expr(decl.clone()))?;
                     let query = b::mk_app_s(s, c, x)?;
                     if crate::sym::synth_instance::synth_instance_q(s, query)?
@@ -74,13 +79,13 @@ fn add_nonempty(s: &mut SymM<'_>, g: &MVarId) -> Res<()> {
                     let lvl = crate::sym::infer_type::get_level(s, tyx.clone())?;
                     let nonempty = b::mk_const_s(
                         s,
-                        n("Nonempty"),
+                        n(name!("Nonempty")),
                         lean_types::List::from_vec(vec![lvl.clone()]),
                     )?;
                     let inst_type = b::mk_app_s(s, nonempty, tyx.clone())?;
                     let intro = b::mk_const_s(
                         s,
-                        n("Nonempty.intro"),
+                        n(name!("Nonempty.intro")),
                         lean_types::List::from_vec(vec![lvl]),
                     )?;
                     let x = crate::sym::sym_m::share(s, lc::to_expr(decl.clone()))?;
@@ -150,7 +155,8 @@ fn and_flatten(s: &mut SymM<'_>, hyps: Vec<Hyp>) -> Res<Vec<Hyp>> {
             std::collections::VecDeque::from(vec![hyp]);
         while let Some(h) = worklist.pop_front() {
             let m = s.inner_mut();
-            if let Some(a) = crate::meta::expr_match::safe::app_args_m(m, h.r#type(), &n("And"), 2)
+            if let Some(a) =
+                crate::meta::expr_match::safe::app_args_m(m, h.r#type(), &n(name!("And")), 2)
             {
                 let (lhs, rhs) = (a[0].clone(), a[1].clone());
                 let src = HypSource::and_flattened(h.source().clone());
@@ -158,7 +164,7 @@ fn and_flatten(s: &mut SymM<'_>, hyps: Vec<Hyp>) -> Res<Vec<Hyp>> {
                     h.name().clone(),
                     lhs.clone(),
                     crate::data::vocab::expr::mk_app3(
-                        Expr::r#const(n("And.left"), lean_types::List::nil()),
+                        Expr::r#const(n(name!("And.left")), lean_types::List::nil()),
                         lhs.clone(),
                         rhs.clone(),
                         h.value().clone(),
@@ -169,7 +175,7 @@ fn and_flatten(s: &mut SymM<'_>, hyps: Vec<Hyp>) -> Res<Vec<Hyp>> {
                     h.name().clone(),
                     rhs.clone(),
                     crate::data::vocab::expr::mk_app3(
-                        Expr::r#const(n("And.right"), lean_types::List::nil()),
+                        Expr::r#const(n(name!("And.right")), lean_types::List::nil()),
                         lhs,
                         rhs,
                         h.value().clone(),
@@ -217,17 +223,21 @@ fn prenex_without_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res
 fn skolem_step(s: &mut SymM<'_>, g: &MVarId, hyp: &Hyp) -> Res<Option<(MVarId, Hyp)>> {
     with_goal(s, g, |s| {
         let m = s.inner_mut();
-        let Some(a) = crate::meta::expr_match::safe::app_args_m(m, hyp.r#type(), &n("Exists"), 2)
+        let Some(a) =
+            crate::meta::expr_match::safe::app_args_m(m, hyp.r#type(), &n(name!("Exists")), 2)
         else {
             return Ok(None);
         };
         let (alpha, q) = (a[0].clone(), a[1].clone());
         let lvl = crate::sym::infer_type::get_level(s, alpha.clone())?;
         let elim = crate::data::vocab::expr::mk_app4(
-            Expr::r#const(n("Exists.elim"), lean_types::List::from_vec(vec![lvl])),
+            Expr::r#const(
+                n(name!("Exists.elim")),
+                lean_types::List::from_vec(vec![lvl]),
+            ),
             alpha,
             q,
-            Expr::r#const(n("False"), lean_types::List::nil()),
+            Expr::r#const(n(name!("False")), lean_types::List::nil()),
             hyp.value().clone(),
         );
         let rule = crate::sym::apply::mk_backward_rule_from_expr(
@@ -284,7 +294,7 @@ fn skolemize(s: &mut SymM<'_>, g: MVarId, hyp: Hyp) -> Res<(MVarId, Hyp)> {
 /// Whether `e` mentions `Exists` (`e.find? (·.isConstOf ``Exists) |>.isSome`).
 fn mentions_exists(e: &Expr) -> bool {
     let mut found = false;
-    let exists = n("Exists");
+    let exists = n(name!("Exists"));
     let r: Result<(), std::convert::Infallible> =
         crate::data::util::for_each_expr_where::for_each_where(
             e,

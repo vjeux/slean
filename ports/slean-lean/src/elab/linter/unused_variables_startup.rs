@@ -441,7 +441,7 @@ pub fn init_fn_ignore_foreign_def_binder() -> IoResult<()> {
 
 // ----- `unusedVariablesIgnoreFnsExt` -----
 
-crate::static_name! {
+names! {
     IGNORE_FNS_EXT = "Lean.Linter.unusedVariablesIgnoreFnsExt";
 }
 

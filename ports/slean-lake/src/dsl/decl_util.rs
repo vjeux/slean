@@ -9,12 +9,13 @@
 
 #![forbid(unsafe_code)]
 
-use super::quote::{self, Quot, name};
+use super::quote::{self, Quot};
 use lean_obj::{LArray, LString, Obj, Value};
-use lean_types::init::prelude::{Name, Syntax, SyntaxApi, TSyntax};
+use lean_types::init::prelude::{Name, NameApi as _, Syntax, SyntaxApi, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
+use slean_base::names::NameLit;
 use slean_lean::core::rt::monad_env::throw_error_at;
 
 type R<T> = Result<T, Exception>;
@@ -50,7 +51,7 @@ pub(crate) fn msg(s: &str) -> MessageData {
 /// `Lake.DSL.packageDeclName`: `` `_package ``.
 #[lean_obj::lean_export("Lake.DSL.packageDeclName", module = "Lake.DSL.DeclUtil")]
 pub fn package_decl_name() -> Name {
-    name("_package")
+    lean_name!("_package")
 }
 
 /// `TSepArray.getElems`: every other element.
@@ -70,7 +71,7 @@ pub(crate) fn expand_attrs_s(attrs: lean_types::Option<Syntax>) -> LArray<Syntax
     let Some(attrs) = attrs.get() else {
         return LArray::new();
     };
-    if !quote::is_of_kind(attrs, &name("Lean.Parser.Term.attributes")) {
+    if !quote::is_of_kind(attrs, &lean_name!("Lean.Parser.Term.attributes")) {
         return LArray::new();
     }
     LArray::from_vec(sep_elems(&quote::args(&quote::arg(attrs, 1))))
@@ -85,14 +86,14 @@ pub fn expand_ident_or_str_as_ident(stx: TSyntax) -> TSyntax {
 
 /// [`expand_ident_or_str_as_ident`] on untyped syntax.
 pub(crate) fn expand_ident_or_str_as_ident_s(stx: Syntax) -> Syntax {
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.identOrStr")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.identOrStr")) {
         return Syntax::missing();
     }
     let x = quote::arg(&stx, 0);
-    if quote::is_of_kind(&x, &name("ident")) {
+    if quote::is_of_kind(&x, &lean_name!("ident")) {
         return x;
     }
-    if quote::is_of_kind(&x, &name("str")) {
+    if quote::is_of_kind(&x, &lean_name!("str")) {
         use lean_types::init::prelude::NameApi;
         let s = tsyntax_get_string(&x);
         return mk_ident_from(&x, Name::str(Name::anonymous(), s), false);
@@ -109,11 +110,11 @@ pub fn expand_ident_or_str_as_str_lit(stx: TSyntax) -> TSyntax {
 
 /// [`expand_ident_or_str_as_str_lit`] on untyped syntax.
 pub(crate) fn expand_ident_or_str_as_str_lit_s(stx: Syntax) -> Syntax {
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.identOrStr")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.identOrStr")) {
         return Syntax::missing();
     }
     let x = quote::arg(&stx, 0);
-    if quote::is_of_kind(&x, &name("ident")) {
+    if quote::is_of_kind(&x, &lean_name!("ident")) {
         let val = slean_init::core_data::init::data::to_string::name::name_to_string(
             tsyntax_get_id(&x),
             false,
@@ -123,7 +124,7 @@ pub(crate) fn expand_ident_or_str_as_str_lit_s(stx: Syntax) -> Syntax {
             slean_init::core_data::init::meta::defs::syntax_mk_str_lit(val, info).into_obj(),
         );
     }
-    if quote::is_of_kind(&x, &name("str")) {
+    if quote::is_of_kind(&x, &lean_name!("str")) {
         return x;
     }
     Syntax::missing()
@@ -141,17 +142,17 @@ fn macro_quot(ctx: &Obj) -> Quot {
 }
 
 /// The namespaces open where `expandOptSimpleBinder`'s quotations are.
-const OPEN_BINDER: &[&str] = &[
-    "Lake.DSL",
-    "Lean.Parser.Term",
-    "Lean.Parser.Command",
-    "Lean.Parser",
-    "Lean",
+const OPEN_BINDER: &[NameLit] = &[
+    name!("Lake.DSL"),
+    name!("Lean.Parser.Term"),
+    name!("Lean.Parser.Command"),
+    name!("Lean.Parser"),
+    name!("Lean"),
 ];
 
 /// `` `(funBinder| _) ``: a hole.
 fn hole(q: &Quot) -> Syntax {
-    q.node(&name("Lean.Parser.Term.hole"), vec![q.atom("_")])
+    q.node(&lean_name!("Lean.Parser.Term.hole"), vec![q.atom("_")])
 }
 
 /// `Lake.DSL.expandOptSimpleBinder stx?` (`MacroM`): the binder of a script or hook function,
@@ -182,15 +183,15 @@ pub(crate) fn expand_opt_simple_binder_s(
     let Some(stx) = stx.get() else {
         return ok(hole(&q), state);
     };
-    if !quote::is_of_kind(stx, &name("Lake.DSL.simpleBinder")) {
+    if !quote::is_of_kind(stx, &lean_name!("Lake.DSL.simpleBinder")) {
         return ok(hole(&q), state);
     }
     let b = quote::arg(stx, 0);
-    if quote::is_of_kind(&b, &name("ident")) {
+    if quote::is_of_kind(&b, &lean_name!("ident")) {
         // `(funBinder| $id)`
         return ok(b, state);
     }
-    if !quote::is_of_kind(&b, &name("Lake.DSL.bracketedSimpleBinder")) {
+    if !quote::is_of_kind(&b, &lean_name!("Lake.DSL.bracketedSimpleBinder")) {
         return ok(hole(&q), state);
     }
     let id = quote::arg(&b, 1);
@@ -205,11 +206,11 @@ pub(crate) fn expand_opt_simple_binder_s(
     };
     // `(funBinder| ($id : $ty))`
     let lparen = q.node(
-        &name("Lean.Parser.Term.hygienicLParen"),
+        &lean_name!("Lean.Parser.Term.hygienicLParen"),
         vec![q.atom("("), q.hygiene_info(OPEN_BINDER)],
     );
     let stx = q.node(
-        &name("Lean.Parser.Term.typeAscription"),
+        &lean_name!("Lean.Parser.Term.typeAscription"),
         vec![lparen, id, q.atom(":"), q.null(vec![ty]), q.atom(")")],
     );
     ok(stx, state)
@@ -241,7 +242,7 @@ pub(crate) fn mk_config_fields_s(
     let infos = NameMap::from_obj(infos.clone());
     let mut fields = NameMap::empty();
     for x in fs.iter() {
-        if !quote::is_of_kind(x, &name("Lake.DSL.declField")) {
+        if !quote::is_of_kind(x, &lean_name!("Lake.DSL.declField")) {
             throw_error_at::<_, ()>(m, x, msg("ill-formed field declaration syntax"))?;
             continue;
         }
@@ -303,19 +304,22 @@ pub(crate) fn mk_config_fields_s(
         let val = Syntax::cast_ref(c.field(1)).clone();
         // `(Term.structInstField| $id:ident := $val)`
         let lval = q.node(
-            &name("Lean.Parser.Term.structInstLVal"),
+            &lean_name!("Lean.Parser.Term.structInstLVal"),
             vec![id, q.null(vec![])],
         );
         let def = q.node(
-            &name("Lean.Parser.Term.structInstFieldDef"),
+            &lean_name!("Lean.Parser.Term.structInstFieldDef"),
             vec![q.atom(":="), q.null(vec![]), val],
         );
         let rest = q.null(vec![q.null(vec![]), q.null(vec![]), def]);
-        a.push(q.node(&name("Lean.Parser.Term.structInstField"), vec![lval, rest]));
+        a.push(q.node(
+            &lean_name!("Lean.Parser.Term.structInstField"),
+            vec![lval, rest],
+        ));
         a
     });
     Ok(quote::mk_node(
-        &name("Lean.Parser.Term.structInstFields"),
+        &lean_name!("Lean.Parser.Term.structInstFields"),
         vec![quote::mk_sep(&entries, quote::mk_null_node(vec![]))],
     ))
 }
@@ -406,7 +410,7 @@ pub(crate) fn mk_config_def_s(
     let bad = |m: &mut CommandM<'_>, config: &Syntax| -> R<Syntax> {
         throw_error_at(m, config, msg("ill-formed configuration syntax"))
     };
-    if !quote::is_of_kind(&config, &name("Lake.DSL.optConfig")) {
+    if !quote::is_of_kind(&config, &lean_name!("Lake.DSL.optConfig")) {
         return bad(m, &config);
     }
     let opt = quote::arg(&config, 0);
@@ -415,8 +419,8 @@ pub(crate) fn mk_config_def_s(
         (quote::none_info(), Vec::new(), None)
     } else if matches_null(&opt, 1) {
         let v = quote::arg(&opt, 0);
-        let fields_kind = name("Lean.Parser.Term.structInstFields");
-        if quote::is_of_kind(&v, &name("Lake.DSL.declValWhere")) {
+        let fields_kind = lean_name!("Lean.Parser.Term.structInstFields");
+        if quote::is_of_kind(&v, &lean_name!("Lake.DSL.declValWhere")) {
             // `(optConfig| where%$tk $fs;* $[$wds?:whereDecls]?)`
             let fields = quote::arg(&v, 1);
             if !quote::is_of_kind(&fields, &fields_kind) {
@@ -428,10 +432,10 @@ pub(crate) fn mk_config_def_s(
             };
             let fs = sep_elems(&quote::args(&quote::arg(&fields, 0)));
             (get_head_info(&tk), fs, wds)
-        } else if quote::is_of_kind(&v, &name("Lake.DSL.declValStruct")) {
+        } else if quote::is_of_kind(&v, &lean_name!("Lake.DSL.declValStruct")) {
             // `(optConfig| {%$tk $fs;* } $[$wds?:whereDecls]?)`
             let sv = quote::arg(&v, 0);
-            if !quote::is_of_kind(&sv, &name("Lake.DSL.structVal")) {
+            if !quote::is_of_kind(&sv, &lean_name!("Lake.DSL.structVal")) {
                 return bad(m, &config);
             }
             let fields = quote::arg(&sv, 1);
@@ -455,33 +459,36 @@ pub(crate) fn mk_config_def_s(
     let field_map = info.ctor().expect("a ConfigInfo").field(1).clone();
     let fields = mk_config_fields_s(m, ty_name, &field_map, &LArray::from_vec(fs))?;
     let where_stx = quote::mk_node(
-        &name("Lean.Parser.Command.whereStructInst"),
+        &lean_name!("Lean.Parser.Command.whereStructInst"),
         vec![where_tk, fields, quote::mk_optional_node(wds)],
     );
     // `(def $id : $ty $whereStx:whereStructInst)`
     let r = slean_elab_ref(m);
-    let q = Quot::new(&r, name(""), lean_obj::Nat::from_u64(0));
+    let q = Quot::new(&r, Name::anonymous(), lean_obj::Nat::from_u64(0));
     let empty = q.null(vec![]);
     let modifiers = q.node(
-        &name("Lean.Parser.Command.declModifiers"),
+        &lean_name!("Lean.Parser.Command.declModifiers"),
         vec![empty.clone(); 7],
     );
     // `$id` as a `declId` (`Coe Ident (TSyntax ``declId)`: `mkNode ``declId #[id, mkNullNode]`).
     let decl_id = quote::mk_node(
-        &name("Lean.Parser.Command.declId"),
+        &lean_name!("Lean.Parser.Command.declId"),
         vec![id, quote::mk_null_node(vec![])],
     );
-    let type_spec = q.node(&name("Lean.Parser.Term.typeSpec"), vec![q.atom(":"), ty]);
+    let type_spec = q.node(
+        &lean_name!("Lean.Parser.Term.typeSpec"),
+        vec![q.atom(":"), ty],
+    );
     let sig = q.node(
-        &name("Lean.Parser.Command.optDeclSig"),
+        &lean_name!("Lean.Parser.Command.optDeclSig"),
         vec![empty.clone(), q.null(vec![type_spec])],
     );
     let def = q.node(
-        &name("Lean.Parser.Command.definition"),
+        &lean_name!("Lean.Parser.Command.definition"),
         vec![q.atom("def"), decl_id, sig, where_stx, empty],
     );
     let cmd = q.node(
-        &name("Lean.Parser.Command.declaration"),
+        &lean_name!("Lean.Parser.Command.declaration"),
         vec![modifiers, def],
     );
     Ok(cmd)
@@ -494,7 +501,7 @@ lean_obj::import! {
 
 /// `stx.matchesNull n`: a null node with `n` children.
 fn matches_null(stx: &Syntax, n: usize) -> bool {
-    quote::is_of_kind(stx, &name("null")) && quote::args(stx).len() == n
+    quote::is_of_kind(stx, &lean_name!("null")) && quote::args(stx).len() == n
 }
 
 /// `$[$wds?:whereDecls]?` matched: `Some(None)` for none, `Some(Some(wds))` for the where
@@ -507,7 +514,7 @@ fn where_decls(stx: &Syntax) -> Option<Option<Syntax>> {
         return None;
     }
     let w = quote::arg(stx, 0);
-    if quote::is_of_kind(&w, &name("Lean.Parser.Term.whereDecls")) {
+    if quote::is_of_kind(&w, &lean_name!("Lean.Parser.Term.whereDecls")) {
         Some(Some(w))
     } else {
         None
@@ -518,45 +525,45 @@ fn where_decls(stx: &Syntax) -> Option<Option<Syntax>> {
 
 /// Builders of parser descriptions (`Lean.ParserDescr`).
 pub(crate) mod pd {
-    use super::name;
     use lean_obj::{LString, Nat};
     use lean_types::init::prelude::{ParserDescr, ParserDescrApi};
+    use slean_base::names::NameLit;
 
     pub fn and_then(a: ParserDescr, b: ParserDescr) -> ParserDescr {
-        ParserDescr::binary(name("andthen"), a, b)
+        ParserDescr::binary(lean_name!("andthen"), a, b)
     }
     pub fn or_else(a: ParserDescr, b: ParserDescr) -> ParserDescr {
-        ParserDescr::binary(name("orelse"), a, b)
+        ParserDescr::binary(lean_name!("orelse"), a, b)
     }
-    pub fn unary(f: &str, p: ParserDescr) -> ParserDescr {
-        ParserDescr::unary(name(f), p)
+    pub fn unary(f: NameLit, p: ParserDescr) -> ParserDescr {
+        ParserDescr::unary(slean_lean::data::names::of(f), p)
     }
     pub fn optional(p: ParserDescr) -> ParserDescr {
-        unary("optional", p)
+        unary(name!("optional"), p)
     }
-    pub fn constant(n: &str) -> ParserDescr {
-        ParserDescr::r#const(name(n))
+    pub fn constant(n: NameLit) -> ParserDescr {
+        ParserDescr::r#const(slean_lean::data::names::of(n))
     }
     pub fn symbol(s: &str) -> ParserDescr {
         ParserDescr::symbol(LString::new(s))
     }
-    pub fn cat(c: &str, prec: u64) -> ParserDescr {
-        ParserDescr::cat(name(c), Nat::from_u64(prec))
+    pub fn cat(c: NameLit, prec: u64) -> ParserDescr {
+        ParserDescr::cat(slean_lean::data::names::of(c), Nat::from_u64(prec))
     }
-    pub fn parser(decl: &str) -> ParserDescr {
-        ParserDescr::parser(name(decl))
+    pub fn parser(decl: NameLit) -> ParserDescr {
+        ParserDescr::parser(slean_lean::data::names::of(decl))
     }
     /// `syntax:prec p : cat`: a node of kind `kind` at precedence `prec`.
-    pub fn node(kind: &str, prec: u64, p: ParserDescr) -> ParserDescr {
-        ParserDescr::node(name(kind), Nat::from_u64(prec), p)
+    pub fn node(kind: NameLit, prec: u64, p: ParserDescr) -> ParserDescr {
+        ParserDescr::node(slean_lean::data::names::of(kind), Nat::from_u64(prec), p)
     }
     /// `&"s"`: a symbol that is not a reserved token.
     pub fn non_reserved_symbol(s: &str, include_ident: bool) -> ParserDescr {
         ParserDescr::non_reserved_symbol(LString::new(s), include_ident)
     }
     /// `syntax name := p`: the node of kind `kind` with its antiquotation `name`.
-    pub fn node_aq(n: &str, kind: &str, p: ParserDescr) -> ParserDescr {
-        ParserDescr::node_with_antiquot(LString::new(n), name(kind), p)
+    pub fn node_aq(n: &str, kind: NameLit, p: ParserDescr) -> ParserDescr {
+        ParserDescr::node_with_antiquot(LString::new(n), slean_lean::data::names::of(kind), p)
     }
 }
 
@@ -567,8 +574,8 @@ use lean_types::init::prelude::ParserDescr;
 pub fn ident_or_str() -> ParserDescr {
     pd::node_aq(
         "identOrStr",
-        "Lake.DSL.identOrStr",
-        pd::or_else(pd::constant("ident"), pd::constant("str")),
+        name!("Lake.DSL.identOrStr"),
+        pd::or_else(pd::constant(name!("ident")), pd::constant(name!("str"))),
     )
 }
 
@@ -577,10 +584,10 @@ pub fn ident_or_str() -> ParserDescr {
 pub fn decl_field() -> ParserDescr {
     pd::node_aq(
         "declField",
-        "Lake.DSL.declField",
+        name!("Lake.DSL.declField"),
         pd::and_then(
-            pd::and_then(pd::constant("ident"), pd::symbol(" := ")),
-            pd::cat("term", 0),
+            pd::and_then(pd::constant(name!("ident")), pd::symbol(" := ")),
+            pd::cat(name!("term"), 0),
         ),
     )
 }
@@ -588,8 +595,8 @@ pub fn decl_field() -> ParserDescr {
 /// `structInstFields(sepByIndentSemicolon(declField))`.
 fn decl_fields() -> ParserDescr {
     pd::unary(
-        "structInstFields",
-        pd::unary("sepByIndentSemicolon", decl_field()),
+        name!("structInstFields"),
+        pd::unary(name!("sepByIndentSemicolon"), decl_field()),
     )
 }
 
@@ -598,7 +605,7 @@ fn decl_fields() -> ParserDescr {
 pub fn struct_val() -> ParserDescr {
     pd::node_aq(
         "structVal",
-        "Lake.DSL.structVal",
+        name!("Lake.DSL.structVal"),
         pd::and_then(
             pd::and_then(pd::symbol("{"), decl_fields()),
             pd::symbol("}"),
@@ -608,7 +615,7 @@ pub fn struct_val() -> ParserDescr {
 
 /// `(Term.whereDecls)?`.
 fn opt_where_decls() -> ParserDescr {
-    pd::optional(pd::parser("Lean.Parser.Term.whereDecls"))
+    pd::optional(pd::parser(name!("Lean.Parser.Term.whereDecls")))
 }
 
 /// `Lake.DSL.declValDo`: `ppSpace Term.do (Term.whereDecls)?`.
@@ -616,9 +623,12 @@ fn opt_where_decls() -> ParserDescr {
 pub fn decl_val_do() -> ParserDescr {
     pd::node_aq(
         "declValDo",
-        "Lake.DSL.declValDo",
+        name!("Lake.DSL.declValDo"),
         pd::and_then(
-            pd::and_then(pd::constant("ppSpace"), pd::parser("Lean.Parser.Term.do")),
+            pd::and_then(
+                pd::constant(name!("ppSpace")),
+                pd::parser(name!("Lean.Parser.Term.do")),
+            ),
             opt_where_decls(),
         ),
     )
@@ -629,9 +639,9 @@ pub fn decl_val_do() -> ParserDescr {
 pub fn decl_val_struct() -> ParserDescr {
     pd::node_aq(
         "declValStruct",
-        "Lake.DSL.declValStruct",
+        name!("Lake.DSL.declValStruct"),
         pd::and_then(
-            pd::and_then(pd::constant("ppSpace"), struct_val()),
+            pd::and_then(pd::constant(name!("ppSpace")), struct_val()),
             opt_where_decls(),
         ),
     )
@@ -643,7 +653,7 @@ pub fn decl_val_struct() -> ParserDescr {
 pub fn decl_val_where() -> ParserDescr {
     pd::node_aq(
         "declValWhere",
-        "Lake.DSL.declValWhere",
+        name!("Lake.DSL.declValWhere"),
         pd::and_then(
             pd::and_then(pd::symbol(" where "), decl_fields()),
             opt_where_decls(),
@@ -656,13 +666,13 @@ pub fn decl_val_where() -> ParserDescr {
 pub fn simple_decl_sig() -> ParserDescr {
     pd::node_aq(
         "simpleDeclSig",
-        "Lake.DSL.simpleDeclSig",
+        name!("Lake.DSL.simpleDeclSig"),
         pd::and_then(
             pd::and_then(
-                pd::constant("ident"),
-                pd::parser("Lean.Parser.Term.typeSpec"),
+                pd::constant(name!("ident")),
+                pd::parser(name!("Lean.Parser.Term.typeSpec")),
             ),
-            pd::parser("Lean.Parser.Command.declValSimple"),
+            pd::parser(name!("Lean.Parser.Command.declValSimple")),
         ),
     )
 }
@@ -672,7 +682,7 @@ pub fn simple_decl_sig() -> ParserDescr {
 pub fn opt_config() -> ParserDescr {
     pd::node_aq(
         "optConfig",
-        "Lake.DSL.optConfig",
+        name!("Lake.DSL.optConfig"),
         pd::optional(pd::or_else(decl_val_where(), decl_val_struct())),
     )
 }
@@ -682,11 +692,11 @@ pub fn opt_config() -> ParserDescr {
 pub fn bracketed_simple_binder() -> ParserDescr {
     pd::node_aq(
         "bracketedSimpleBinder",
-        "Lake.DSL.bracketedSimpleBinder",
+        name!("Lake.DSL.bracketedSimpleBinder"),
         pd::and_then(
             pd::and_then(
-                pd::and_then(pd::symbol("("), pd::constant("ident")),
-                pd::optional(pd::and_then(pd::symbol(" : "), pd::cat("term", 0))),
+                pd::and_then(pd::symbol("("), pd::constant(name!("ident"))),
+                pd::optional(pd::and_then(pd::symbol(" : "), pd::cat(name!("term"), 0))),
             ),
             pd::symbol(")"),
         ),
@@ -698,8 +708,8 @@ pub fn bracketed_simple_binder() -> ParserDescr {
 pub fn simple_binder() -> ParserDescr {
     pd::node_aq(
         "simpleBinder",
-        "Lake.DSL.simpleBinder",
-        pd::or_else(pd::constant("ident"), bracketed_simple_binder()),
+        name!("Lake.DSL.simpleBinder"),
+        pd::or_else(pd::constant(name!("ident")), bracketed_simple_binder()),
     )
 }
 

@@ -590,7 +590,7 @@ closed_inst!(
 #[lean_obj::lean_export("_private.Lean.Data.Json.Basic.0.Lean.Json.hash'", boxed)]
 pub fn hash_prime(j: &Json) -> u64 {
     use lean_types::derive::Hashable;
-    let mix = slean_leanobj::statics::mix_hash;
+    let mix = slean_base::hash::mix_hash;
     match j.view() {
         JsonView::Null => 11,
         JsonView::Bool { b } => mix(13, b.hash()),

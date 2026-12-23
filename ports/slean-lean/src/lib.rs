@@ -6,10 +6,33 @@
 // are crate-level only.
 #![allow(mixed_script_confusables, confusable_idents, uncommon_codepoints)]
 
+// `name!("Nat.add")` (spec 002 FR44), without an import.
+#[macro_use(name)]
+extern crate slean_base;
 // Generated code names the crate from outside and inside alike.
 extern crate self as slean_lean;
 
 pub(crate) use slean_base::sync;
+
+/// A name of Lean's, `lean_name!("Nat.add")`, checked when slean is compiled and built once per thread.
+#[macro_export]
+macro_rules! lean_name {
+    ($text:expr) => {
+        $crate::data::names::of(::slean_base::name!($text))
+    };
+}
+
+/// Names of Lean's, each made at its first use and kept, as Lean's closed terms are:
+/// `names! { pub ADD = "Nat.add"; }`.
+#[macro_export]
+macro_rules! names {
+    ($($(#[$meta:meta])* $vis:vis $id:ident = $text:expr;)*) => {$(
+        $(#[$meta])*
+        $vis static $id: ::lean_obj::LeanLazy<::lean_types::init::prelude::Name> =
+            ::lean_obj::LeanLazy::new(|| $crate::lean_name!($text));
+    )*};
+}
+
 pub mod compiler;
 pub mod compiler_ir;
 pub mod core;

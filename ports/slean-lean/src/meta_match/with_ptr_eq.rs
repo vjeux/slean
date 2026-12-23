@@ -26,10 +26,10 @@ use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use slean_rt::containers::HashSetExt;
 
-crate::meta_match_name! {
-    QUOT = "Quot",
-    WITH_PTR_EQ = "withPtrEq",
-    WITH_PTR_EQ_UNSAFE = "withPtrEqUnsafe",
+names! {
+    QUOT = "Quot";
+    WITH_PTR_EQ = "withPtrEq";
+    WITH_PTR_EQ_UNSAFE = "withPtrEqUnsafe";
 }
 
 /// `WithPtrEq.Context`: the type `withPtrEq` is used at, and the constructor and field whose

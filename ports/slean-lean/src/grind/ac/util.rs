@@ -11,7 +11,6 @@ use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::{infer_type, is_def_eq, whnf};
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -26,28 +25,28 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
-name! {
-    EQ = "Eq",
-    AND = "And",
-    OR = "Or",
-    IFF = "Iff",
-    GET_ELEM = "getElem",
-    OF_NAT = "OfNat.ofNat",
-    ITE = "ite",
-    DITE = "dite",
-    COND = "cond",
-    LT = "LT.lt",
-    LE = "LE.le",
-    HADD = "HAdd.hAdd",
-    HMUL = "HMul.hMul",
-    HSUB = "HSub.hSub",
-    HDIV = "HDiv.hDiv",
-    HPOW = "HPow.hPow",
-    ASSOCIATIVE = "Std.Associative",
-    COMMUTATIVE = "Std.Commutative",
-    IDEMPOTENT_OP = "Std.IdempotentOp",
-    LAWFUL_IDENTITY = "Std.LawfulIdentity",
-    CLS_OP = "grind.debug.ac.op",
+names! {
+    EQ = "Eq";
+    AND = "And";
+    OR = "Or";
+    IFF = "Iff";
+    GET_ELEM = "getElem";
+    OF_NAT = "OfNat.ofNat";
+    ITE = "ite";
+    DITE = "dite";
+    COND = "cond";
+    LT = "LT.lt";
+    LE = "LE.le";
+    HADD = "HAdd.hAdd";
+    HMUL = "HMul.hMul";
+    HSUB = "HSub.hSub";
+    HDIV = "HDiv.hDiv";
+    HPOW = "HPow.hPow";
+    ASSOCIATIVE = "Std.Associative";
+    COMMUTATIVE = "Std.Commutative";
+    IDEMPOTENT_OP = "Std.IdempotentOp";
+    LAWFUL_IDENTITY = "Std.LawfulIdentity";
+    CLS_OP = "grind.debug.ac.op";
 }
 
 fn ext_id() -> usize {

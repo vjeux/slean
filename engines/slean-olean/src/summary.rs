@@ -14,8 +14,9 @@
 //! change and keep it is not recorded. Tests keep
 //! their own logs through `XDG_CACHE_HOME`; without a cache directory none is kept.
 
-use rustc_hash::FxHashMap;
+use slean_base::Cache;
 use slean_base::file::FileId;
+use slean_base::hash::table::FxHashMap;
 use slean_base::part::Part;
 use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
@@ -26,6 +27,8 @@ use std::path::PathBuf;
 pub enum Component {
     Str(String),
     Num(u64),
+    /// A number from 2^64 on: its 64-bit limbs, the lowest first.
+    BigNum(Vec<u64>),
 }
 
 /// One import of a module file, as its `ModuleData` holds it.
@@ -79,6 +82,8 @@ pub struct RawImport<'a> {
 pub enum ComponentRef<'a> {
     Str(&'a str),
     Num(u64),
+    /// The bytes of the limbs of [`Component::BigNum`].
+    BigNum(&'a [u8]),
 }
 
 impl Summary {
@@ -103,6 +108,11 @@ impl Summary {
                     Component::Num(n) => {
                         out.push(1);
                         out.extend_from_slice(&n.to_le_bytes());
+                    }
+                    Component::BigNum(limbs) => {
+                        out.push(2);
+                        out.extend_from_slice(&(limbs.len() as u32 * 8).to_le_bytes());
+                        out.extend(limbs.iter().flat_map(|l| l.to_le_bytes()));
                     }
                 }
             }
@@ -140,16 +150,18 @@ impl<'a> RawImport<'a> {
         let n = u32::from_le_bytes(b[1..5].try_into().unwrap());
         let mut at = 5;
         (0..n).map(move |_| {
-            if b[at] == 0 {
-                let len = u32::from_le_bytes(b[at + 1..at + 5].try_into().unwrap()) as usize;
-                let s = &b[at + 5..at + 5 + len];
-                at += 5 + len;
-                // UTF-8 as written; a string that is not would name no module.
-                ComponentRef::Str(std::str::from_utf8(s).unwrap_or_default())
-            } else {
+            if b[at] == 1 {
                 let k = u64::from_le_bytes(b[at + 1..at + 9].try_into().unwrap());
                 at += 9;
-                ComponentRef::Num(k)
+                return ComponentRef::Num(k);
+            }
+            let len = u32::from_le_bytes(b[at + 1..at + 5].try_into().unwrap()) as usize;
+            let (kind, s) = (b[at], &b[at + 5..at + 5 + len]);
+            at += 5 + len;
+            match kind {
+                // UTF-8 as written; a string that is not would name no module.
+                0 => ComponentRef::Str(std::str::from_utf8(s).unwrap_or_default()),
+                _ => ComponentRef::BigNum(s),
             }
         })
     }
@@ -171,14 +183,13 @@ fn record_at(b: &[u8], at: usize) -> Option<(usize, &[u8])> {
 /// library's log keeps only each path's last summary when it is compacted ([`shard`]). Version 5:
 /// an IR file's declarations are kept in a log of their own ([`ir_library`]). Version 6: a library is a
 /// package's modules under a `lib/lean` directory ([`library_of`]). Version 7: only a file whose
-/// identity tells all of its later changes ([`crate::file::told`]) is recorded.
-const VERSION: u32 = 7;
+/// identity tells all of its later changes ([`crate::file::told`]) is recorded. Version 8: a number in a
+/// module's name from 2^64 on is kept whole.
+const VERSION: u32 = 8;
 /// The log's first bytes.
 const MAGIC: &[u8; 8] = b"SLMSUM01";
 /// Past this size a log is started afresh (summaries are made again as files are read).
 const LOG_MAX: u64 = 16 << 20;
-/// The purpose of the key that seals the log.
-const KEY_PURPOSE: &str = "slean 2026-12-15 module summaries";
 
 /// A file path's hash, the first word of an entry's payload: the entries of one path in a log are
 /// versions of one file, of which a compacted log keeps the last.
@@ -382,7 +393,7 @@ struct Record {
 
 /// Where the logs are, or `None` when there are none (no cache directory).
 fn logs_dir() -> Option<PathBuf> {
-    slean_base::cache_dir("module-summaries")
+    Cache::ModuleSummaries.dir()
 }
 
 /// The library a module file belongs to, whose log holds its summary: the path up to its last
@@ -482,9 +493,7 @@ fn record() -> &'static Mutex<Record> {
     static R: OnceLock<Mutex<Record>> = OnceLock::new();
     R.get_or_init(|| {
         let dir = logs_dir();
-        let key = dir
-            .as_ref()
-            .and_then(|_| slean_base::secret_key(KEY_PURPOSE).ok());
+        let key = dir.as_ref().and_then(|_| Cache::ModuleSummaries.key().ok());
         Mutex::new(Record {
             dir,
             key,
@@ -565,10 +574,8 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
                         let _ = std::fs::remove_file(e.path());
                     }
                 }
-                // spec 007 FR9: a new library's log brings the directory under its budget, least
-                // recently written logs first (perf-snapshot, at olean/db's crate: a small
-                // interface addition)
-                slean_base::evict_lru(dir, slean_base::lru::module_summaries_budget(), &[]);
+                // (a new library's log)
+                Cache::ModuleSummaries.trim(dir, &[]);
             }
         }
         let mut log = opened.unwrap_or(Log::Read(Vec::new()));
@@ -839,7 +846,11 @@ mod tests {
                     is_meta: false,
                 },
                 Import {
-                    module: vec![Component::Str("Mathlib".into()), Component::Num(7)],
+                    module: vec![
+                        Component::Str("Mathlib".into()),
+                        Component::Num(7),
+                        Component::BigNum(vec![1, 2]),
+                    ],
                     import_all: true,
                     is_exported: false,
                     is_meta: true,
@@ -877,7 +888,11 @@ mod tests {
             names,
             vec![
                 vec![ComponentRef::Str("Init")],
-                vec![ComponentRef::Str("Mathlib"), ComponentRef::Num(7)]
+                vec![
+                    ComponentRef::Str("Mathlib"),
+                    ComponentRef::Num(7),
+                    ComponentRef::BigNum(&[1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]),
+                ]
             ]
         );
         let flags: Vec<(bool, bool, bool)> = s

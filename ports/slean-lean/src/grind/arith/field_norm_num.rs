@@ -9,7 +9,6 @@
 //! Safe code over MetaM and lean-types views; entries from export!.
 
 use crate::grind::handles::Res;
-use crate::name;
 use lean_obj::{Int, LArray, Nat};
 use lean_types::init::data::rat::basic::{Rat, RatApi};
 use lean_types::init::prelude::Name;
@@ -20,53 +19,53 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_init::arith::init::data::rat::basic as rat;
 
-name! {
-    FIELD = "Lean.Grind.Field",
-    FIELD_TO_COMM_RING = "Lean.Grind.Field.toCommRing",
-    COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing",
-    RING_TO_SEMIRING = "Lean.Grind.Ring.toSemiring",
-    IS_CHAR_P = "Lean.Grind.IsCharP",
-    INST_HADD = "instHAdd",
-    SEMIRING_TO_ADD = "Lean.Grind.Semiring.toAdd",
-    INST_HMUL = "instHMul",
-    SEMIRING_TO_MUL = "Lean.Grind.Semiring.toMul",
-    INST_HSUB = "instHSub",
-    RING_TO_SUB = "Lean.Grind.Ring.toSub",
-    INST_HDIV = "instHDiv",
-    FIELD_TO_DIV = "Lean.Grind.Field.toDiv",
-    RING_TO_NEG = "Lean.Grind.Ring.toNeg",
-    FIELD_TO_INV = "Lean.Grind.Field.toInv",
-    SEMIRING_NPOW = "Lean.Grind.Semiring.npow",
-    FIELD_ZPOW = "Lean.Grind.Field.zpow",
-    SEMIRING_OF_NAT = "Lean.Grind.Semiring.ofNat",
-    SEMIRING_NAT_CAST = "Lean.Grind.Semiring.natCast",
-    RING_INT_CAST = "Lean.Grind.Ring.intCast",
-    NAT_CAST_NAT_CAST = "NatCast.natCast",
-    INT_CAST_INT_CAST = "IntCast.intCast",
-    HADD_HADD = "HAdd.hAdd",
-    HMUL_HMUL = "HMul.hMul",
-    HSUB_HSUB = "HSub.hSub",
-    HDIV_HDIV = "HDiv.hDiv",
-    HPOW_HPOW = "HPow.hPow",
-    NEG_NEG = "Neg.neg",
-    INV_INV = "Inv.inv",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    NN_ADD_EQ = "Lean.Grind.Field.NormNum.add_eq",
-    NN_MUL_EQ = "Lean.Grind.Field.NormNum.mul_eq",
-    NN_SUB_EQ = "Lean.Grind.Field.NormNum.sub_eq",
-    NN_DIV_EQ = "Lean.Grind.Field.NormNum.div_eq",
-    NN_NEG_EQ = "Lean.Grind.Field.NormNum.neg_eq",
-    NN_INV_EQ = "Lean.Grind.Field.NormNum.inv_eq",
-    NN_OF_NAT_EQ = "Lean.Grind.Field.NormNum.ofNat_eq",
-    NN_NAT_CAST_EQ = "Lean.Grind.Field.NormNum.natCast_eq",
-    NN_INT_CAST_EQ = "Lean.Grind.Field.NormNum.intCast_eq",
-    NN_NPOW_EQ = "Lean.Grind.Field.NormNum.npow_eq",
-    NN_ZPOW_EQ = "Lean.Grind.Field.NormNum.zpow_eq",
-    NN_EQ_INT = "Lean.Grind.Field.NormNum.eq_int",
-    NN_EQ_INV = "Lean.Grind.Field.NormNum.eq_inv",
-    NN_EQ_MUL_INV = "Lean.Grind.Field.NormNum.eq_mul_inv",
-    RAT = "Rat",
-    RAT_INST_DIV = "Rat.instDiv",
+names! {
+    FIELD = "Lean.Grind.Field";
+    FIELD_TO_COMM_RING = "Lean.Grind.Field.toCommRing";
+    COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing";
+    RING_TO_SEMIRING = "Lean.Grind.Ring.toSemiring";
+    IS_CHAR_P = "Lean.Grind.IsCharP";
+    INST_HADD = "instHAdd";
+    SEMIRING_TO_ADD = "Lean.Grind.Semiring.toAdd";
+    INST_HMUL = "instHMul";
+    SEMIRING_TO_MUL = "Lean.Grind.Semiring.toMul";
+    INST_HSUB = "instHSub";
+    RING_TO_SUB = "Lean.Grind.Ring.toSub";
+    INST_HDIV = "instHDiv";
+    FIELD_TO_DIV = "Lean.Grind.Field.toDiv";
+    RING_TO_NEG = "Lean.Grind.Ring.toNeg";
+    FIELD_TO_INV = "Lean.Grind.Field.toInv";
+    SEMIRING_NPOW = "Lean.Grind.Semiring.npow";
+    FIELD_ZPOW = "Lean.Grind.Field.zpow";
+    SEMIRING_OF_NAT = "Lean.Grind.Semiring.ofNat";
+    SEMIRING_NAT_CAST = "Lean.Grind.Semiring.natCast";
+    RING_INT_CAST = "Lean.Grind.Ring.intCast";
+    NAT_CAST_NAT_CAST = "NatCast.natCast";
+    INT_CAST_INT_CAST = "IntCast.intCast";
+    HADD_HADD = "HAdd.hAdd";
+    HMUL_HMUL = "HMul.hMul";
+    HSUB_HSUB = "HSub.hSub";
+    HDIV_HDIV = "HDiv.hDiv";
+    HPOW_HPOW = "HPow.hPow";
+    NEG_NEG = "Neg.neg";
+    INV_INV = "Inv.inv";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    NN_ADD_EQ = "Lean.Grind.Field.NormNum.add_eq";
+    NN_MUL_EQ = "Lean.Grind.Field.NormNum.mul_eq";
+    NN_SUB_EQ = "Lean.Grind.Field.NormNum.sub_eq";
+    NN_DIV_EQ = "Lean.Grind.Field.NormNum.div_eq";
+    NN_NEG_EQ = "Lean.Grind.Field.NormNum.neg_eq";
+    NN_INV_EQ = "Lean.Grind.Field.NormNum.inv_eq";
+    NN_OF_NAT_EQ = "Lean.Grind.Field.NormNum.ofNat_eq";
+    NN_NAT_CAST_EQ = "Lean.Grind.Field.NormNum.natCast_eq";
+    NN_INT_CAST_EQ = "Lean.Grind.Field.NormNum.intCast_eq";
+    NN_NPOW_EQ = "Lean.Grind.Field.NormNum.npow_eq";
+    NN_ZPOW_EQ = "Lean.Grind.Field.NormNum.zpow_eq";
+    NN_EQ_INT = "Lean.Grind.Field.NormNum.eq_int";
+    NN_EQ_INV = "Lean.Grind.Field.NormNum.eq_inv";
+    NN_EQ_MUL_INV = "Lean.Grind.Field.NormNum.eq_mul_inv";
+    RAT = "Rat";
+    RAT_INST_DIV = "Rat.instDiv";
 }
 
 /// `FieldNormNum.Context`.

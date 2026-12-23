@@ -110,14 +110,14 @@ struct State {
     /// depth first, so the modules it discovered last are the ones it reads next.
     jobs: Vec<Vec<String>>,
     /// The first file of every chain queued in this process.
-    seen: rustc_hash::FxHashSet<String>,
+    seen: slean_base::hash::table::FxHashSet<String>,
     /// Each file of a chain still queued: its chain's first file.
-    queued: rustc_hash::FxHashMap<String, String>,
+    queued: slean_base::hash::table::FxHashMap<String, String>,
     /// The first files of the queued chains the import walk took itself ([`before_walk`]), which
     /// the workers skip.
-    taken: rustc_hash::FxHashSet<String>,
+    taken: slean_base::hash::table::FxHashSet<String>,
     /// The files of the chains the workers are validating.
-    running: rustc_hash::FxHashSet<String>,
+    running: slean_base::hash::table::FxHashSet<String>,
     /// How many walks ended ([`end`]): what a worker found for an earlier one is not queued.
     ended: u64,
     /// The live workers: one started by the first submit, more as the walk comes to chains none

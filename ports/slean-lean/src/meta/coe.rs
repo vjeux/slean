@@ -16,7 +16,7 @@ use lean_types::lean::data::l_option::LOption as LeanLOption;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_COE_COE = "Coe.coe";
     N_COE_T = "CoeT";
     N_COE_T_COE = "CoeT.coe";

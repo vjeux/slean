@@ -40,7 +40,6 @@ use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDecls;
 
 use crate::core::rt::message::indent_expr;
 use crate::m;
-use crate::name;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
@@ -53,24 +52,24 @@ use lean_types::monad::{CutsatProofM, GoalM};
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod};
 
-name! {
-    LINEAR = "Int.Internal.Linear",
-    NORM_INT_K = "Lean.Grind.CommRing.norm_int_k",
-    TO_NAT_NONNEG = "Nat.ToInt.toNat_nonneg",
-    EQ_REFL = "Eq.refl",
-    INT = "Int",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    AND = "And",
-    AND_LEFT = "And.left",
-    AND_RIGHT = "And.right",
-    OR = "Or",
-    OR_ELIM = "Or.elim",
-    POLY_DENOTE_PRIME = "Int.Internal.Linear.Poly.denote'",
-    CLS_PROOF = "grind.debug.lia.proof",
-    H = "h",
+names! {
+    LINEAR = "Int.Internal.Linear";
+    NORM_INT_K = "Lean.Grind.CommRing.norm_int_k";
+    TO_NAT_NONNEG = "Nat.ToInt.toNat_nonneg";
+    EQ_REFL = "Eq.refl";
+    INT = "Int";
+    HMUL = "HMul.hMul";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    HPOW = "HPow.hPow";
+    AND = "And";
+    AND_LEFT = "And.left";
+    AND_RIGHT = "And.right";
+    OR = "Or";
+    OR_ELIM = "Or.elim";
+    POLY_DENOTE_PRIME = "Int.Internal.Linear.Poly.denote'";
+    CLS_PROOF = "grind.debug.lia.proof";
+    H = "h";
 }
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof";
@@ -2314,12 +2313,12 @@ pub fn unsat_proof_collect_dec_vars(h: &UnsatProof) -> Vec<lean_types::lean::exp
 // bound as `let`s; then `UnsatProof.toExprProof` and `setInconsistent`.
 // ---------------------------------------------------------------------------------------------
 
-name! {
-    C_INT = "Int",
-    C_RARRAY = "Lean.RArray",
-    C_INT_LIN_POLY = "Int.Internal.Linear.Poly",
-    N_CTX_CTX = "ctx",
-    N_CTX_RCTX = "rctx",
+names! {
+    C_INT = "Int";
+    C_RARRAY = "Lean.RArray";
+    C_INT_LIN_POLY = "Int.Internal.Linear.Poly";
+    N_CTX_CTX = "ctx";
+    N_CTX_RCTX = "rctx";
 }
 
 fn cnst0(n: &Name) -> Expr {

@@ -13,7 +13,6 @@ use super::linear_m::{
 use super::var::ineq_cnstr_denote_expr;
 use super::var::poly_to_int_module_expr as to_int_module_expr;
 use crate::grind::handles::{Res, config, trace};
-use crate::name;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
 use lean_types::Option as LOption;
@@ -34,11 +33,11 @@ use slean_init::tactics::init::grind::ordered::linarith::expr_norm;
 use slean_init::tactics::init::grind::ring::comm_solver::to_poly;
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    CLS_ASSERT = "grind.linarith.assert",
-    CLS_UNSAT = "grind.linarith.unsat",
-    CLS_TRIVIAL = "grind.linarith.trivial",
-    CLS_STORE = "grind.linarith.assert.store",
+names! {
+    CLS_ASSERT = "grind.linarith.assert";
+    CLS_UNSAT = "grind.linarith.unsat";
+    CLS_TRIVIAL = "grind.linarith.trivial";
+    CLS_STORE = "grind.linarith.assert.store";
 }
 
 /// `isInstOf fn? inst` (private): `fn?`'s instance argument is `inst`.

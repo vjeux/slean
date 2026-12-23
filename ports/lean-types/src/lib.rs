@@ -49,6 +49,7 @@ pub mod lean_std;
 #[cfg(test)]
 mod macro_abi_tests;
 pub mod monad;
+pub mod names;
 pub mod prelude;
 
 pub use containers::{

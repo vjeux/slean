@@ -13,10 +13,10 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::{MetaFamily, MetaM, TacticFamily, TacticM, TermM};
 use lean_types::prelude::*;
 
-crate::name! {
-    CALC_TACTIC = "Lean.calcTactic",
-    CALC = "calc",
-    CALC_STEP = "calc.step",
+names! {
+    CALC_TACTIC = "Lean.calcTactic";
+    CALC = "calc";
+    CALC_STEP = "calc.step";
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {

@@ -16,6 +16,7 @@ use crate::fetch;
 use crate::process::{self, Exit, Spec, Usage};
 use crate::slean;
 use crate::toolchain;
+use slean_base::random::Random;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -56,29 +57,6 @@ pub enum EditsKind {
     Replay { seed: u64, steps: usize },
     /// Two clean builds, with one thread and with the default number, compared.
     Determinism,
-}
-
-/// A small deterministic generator (xorshift64*), so that a sequence is reproduced exactly from
-/// its seed.
-struct Rng(u64);
-
-impl Rng {
-    fn new(seed: u64) -> Rng {
-        Rng(seed.wrapping_mul(0x9E3779B97F4A7C15) | 1)
-    }
-
-    fn next(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.0 = x;
-        x.wrapping_mul(0x2545F4914F6CDD1D)
-    }
-
-    fn below(&mut self, n: usize) -> usize {
-        (self.next() % n.max(1) as u64) as usize
-    }
 }
 
 /// The edit sequence's own declarations, to edit and delete them later.
@@ -139,7 +117,7 @@ fn after_header(lines: &[&str]) -> usize {
 }
 
 /// Applies one random edit to the project in `dir` and describes it.
-fn edit(dir: &Path, t: &EditsTask, rng: &mut Rng, st: &mut State) -> Result<String, String> {
+fn edit(dir: &Path, t: &EditsTask, rng: &mut Random, st: &mut State) -> Result<String, String> {
     let library = t.library.as_str();
     let mods = modules(dir, library)?;
     let names: Vec<&String> = mods
@@ -668,7 +646,7 @@ fn run_sequence(
         }
         EditsKind::Replay { seed, steps } => (seed, steps),
     };
-    let mut rng = Rng::new(seed);
+    let mut rng = Random::new(seed);
     let mut st = State::default();
     let mut done: Vec<String> = vec![];
     // The most files left over from earlier builds seen after any step.
@@ -777,14 +755,5 @@ mod tests {
         assert!(!slean_build_summary(
             "x modules: 1 up to date, 2 built, 0 failed (1 s)"
         ));
-    }
-
-    #[test]
-    fn sequences_are_reproducible() {
-        let (mut a, mut b) = (Rng::new(7), Rng::new(7));
-        for _ in 0..10 {
-            assert_eq!(a.next(), b.next());
-        }
-        assert_ne!(Rng::new(7).next(), Rng::new(8).next());
     }
 }

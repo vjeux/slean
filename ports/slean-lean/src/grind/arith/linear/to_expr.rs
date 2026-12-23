@@ -4,8 +4,6 @@
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use lean_types::List;
 use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, ExprView, Poly, PolyView};
@@ -13,16 +11,16 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 
-name! {
-    POLY_NIL = "Lean.Grind.Linarith.Poly.nil",
-    POLY_ADD = "Lean.Grind.Linarith.Poly.add",
-    EXPR_ZERO = "Lean.Grind.Linarith.Expr.zero",
-    EXPR_VAR = "Lean.Grind.Linarith.Expr.var",
-    EXPR_ADD = "Lean.Grind.Linarith.Expr.add",
-    EXPR_SUB = "Lean.Grind.Linarith.Expr.sub",
-    EXPR_NEG = "Lean.Grind.Linarith.Expr.neg",
-    EXPR_NAT_MUL = "Lean.Grind.Linarith.Expr.natMul",
-    EXPR_INT_MUL = "Lean.Grind.Linarith.Expr.intMul",
+names! {
+    POLY_NIL = "Lean.Grind.Linarith.Poly.nil";
+    POLY_ADD = "Lean.Grind.Linarith.Poly.add";
+    EXPR_ZERO = "Lean.Grind.Linarith.Expr.zero";
+    EXPR_VAR = "Lean.Grind.Linarith.Expr.var";
+    EXPR_ADD = "Lean.Grind.Linarith.Expr.add";
+    EXPR_SUB = "Lean.Grind.Linarith.Expr.sub";
+    EXPR_NEG = "Lean.Grind.Linarith.Expr.neg";
+    EXPR_NAT_MUL = "Lean.Grind.Linarith.Expr.natMul";
+    EXPR_INT_MUL = "Lean.Grind.Linarith.Expr.intMul";
 }
 
 fn konst(n: &Name) -> Expr {

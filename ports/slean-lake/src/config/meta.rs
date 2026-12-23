@@ -15,11 +15,12 @@
 
 #![forbid(unsafe_code)]
 
-use crate::dsl::quote::{self, Quot, decl, decl_namespaces, name};
+use crate::dsl::quote::{self, Quot, decl, decl_namespaces};
 use crate::dsl::script::MacroCtx;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameApi as _, Syntax, TSyntax};
+use slean_base::names::NameLit;
 
 lean_obj::import! {
     /// `Macro.throwError`
@@ -42,12 +43,12 @@ pub fn inst_coe_ident_struct_inst_lval() -> Obj {
 }
 
 /// The namespaces open where the quotations were elaborated (their `hygieneInfo`).
-const OPEN: &[&str] = &[
-    "Lake",
-    "Lean.Parser.Command",
-    "Lean.Parser",
-    "Lean.Syntax",
-    "Lean",
+const OPEN: &[NameLit] = &[
+    name!("Lake"),
+    name!("Lean.Parser.Command"),
+    name!("Lean.Parser"),
+    name!("Lean.Syntax"),
+    name!("Lean"),
 ];
 
 /// A failed `MacroM` computation: its `EStateM.Result.error`.
@@ -209,7 +210,7 @@ pub fn inst_coe_ident_struct_inst_lval_lam_0(stx: Obj) -> Obj {
 
 fn struct_inst_lval_unhygienic(id: Syntax) -> Syntax {
     quote::mk_node(
-        &name("Lean.Parser.Term.structInstLVal"),
+        &lean_name!("Lean.Parser.Term.structInstLVal"),
         vec![id, quote::mk_null_node(vec![])],
     )
 }
@@ -218,7 +219,7 @@ fn struct_inst_lval_unhygienic(id: Syntax) -> Syntax {
 fn decl_modifiers(q: &Quot, vis: &Option<Syntax>) -> Syntax {
     let e = || q.null(vec![]);
     q.node(
-        &name("Lean.Parser.Command.declModifiers"),
+        &lean_name!("Lean.Parser.Command.declModifiers"),
         vec![
             e(),
             e(),
@@ -232,33 +233,39 @@ fn decl_modifiers(q: &Quot, vis: &Option<Syntax>) -> Syntax {
 }
 
 fn declaration(q: &Quot, mods: Syntax, decl: Syntax) -> Syntax {
-    q.node(&name("Lean.Parser.Command.declaration"), vec![mods, decl])
+    q.node(
+        &lean_name!("Lean.Parser.Command.declaration"),
+        vec![mods, decl],
+    )
 }
 
 fn decl_id(q: &Quot, id: Syntax) -> Syntax {
     q.node(
-        &name("Lean.Parser.Command.declId"),
+        &lean_name!("Lean.Parser.Command.declId"),
         vec![id, q.null(vec![])],
     )
 }
 
 fn type_spec(q: &Quot, ty: Syntax) -> Syntax {
-    q.node(&name("Lean.Parser.Term.typeSpec"), vec![q.atom(":"), ty])
+    q.node(
+        &lean_name!("Lean.Parser.Term.typeSpec"),
+        vec![q.atom(":"), ty],
+    )
 }
 
 fn app(q: &Quot, f: Syntax, args: Vec<Syntax>) -> Syntax {
-    q.node(&name("Lean.Parser.Term.app"), vec![f, q.null(args)])
+    q.node(&lean_name!("Lean.Parser.Term.app"), vec![f, q.null(args)])
 }
 
 /// `:= $val` with no termination hints or `where` declarations.
 fn decl_val_simple(q: &Quot, val: Syntax) -> Syntax {
     q.node(
-        &name("Lean.Parser.Command.declValSimple"),
+        &lean_name!("Lean.Parser.Command.declValSimple"),
         vec![
             q.atom(":="),
             val,
             q.node(
-                &name("Lean.Parser.Termination.suffix"),
+                &lean_name!("Lean.Parser.Termination.suffix"),
                 vec![q.null(vec![]), q.null(vec![])],
             ),
             q.null(vec![]),
@@ -269,7 +276,7 @@ fn decl_val_simple(q: &Quot, val: Syntax) -> Syntax {
 /// `⟨$x⟩`.
 fn anonymous_ctor(q: &Quot, x: Syntax) -> Syntax {
     q.node(
-        &name("Lean.Parser.Term.anonymousCtor"),
+        &lean_name!("Lean.Parser.Term.anonymousCtor"),
         vec![q.atom("⟨"), q.null(vec![x]), q.atom("⟩")],
     )
 }
@@ -277,14 +284,17 @@ fn anonymous_ctor(q: &Quot, x: Syntax) -> Syntax {
 /// `$[$vis?:visibility]? instance $instId:ident : $ty := $val`.
 fn instance(q: &Quot, vis: &Option<Syntax>, inst_id: Syntax, ty: Syntax, val: Syntax) -> Syntax {
     let inst = q.node(
-        &name("Lean.Parser.Command.instance"),
+        &lean_name!("Lean.Parser.Command.instance"),
         vec![
-            q.node(&name("Lean.Parser.Term.attrKind"), vec![q.null(vec![])]),
+            q.node(
+                &lean_name!("Lean.Parser.Term.attrKind"),
+                vec![q.null(vec![])],
+            ),
             q.atom("instance"),
             q.null(vec![]),
             q.null(vec![decl_id(q, inst_id)]),
             q.node(
-                &name("Lean.Parser.Command.declSig"),
+                &lean_name!("Lean.Parser.Command.declSig"),
                 vec![q.null(vec![]), type_spec(q, ty)],
             ),
             decl_val_simple(q, val),
@@ -296,11 +306,11 @@ fn instance(q: &Quot, vis: &Option<Syntax>, inst_id: Syntax, ty: Syntax, val: Sy
 /// A field `$lval $binders* := $val` of a structure instance.
 fn struct_inst_field(q: &Quot, lval: Syntax, binders: Vec<Syntax>, val: Syntax) -> Syntax {
     let def = q.node(
-        &name("Lean.Parser.Term.structInstFieldDef"),
+        &lean_name!("Lean.Parser.Term.structInstFieldDef"),
         vec![q.atom(":="), q.null(vec![]), val],
     );
     q.node(
-        &name("Lean.Parser.Term.structInstField"),
+        &lean_name!("Lean.Parser.Term.structInstField"),
         vec![lval, q.null(vec![q.null(binders), q.null(vec![]), def])],
     )
 }
@@ -308,7 +318,7 @@ fn struct_inst_field(q: &Quot, lval: Syntax, binders: Vec<Syntax>, val: Syntax) 
 /// The structure-instance left-hand side of a quotation identifier.
 fn struct_inst_lval(q: &Quot, id: Syntax) -> Syntax {
     q.node(
-        &name("Lean.Parser.Term.structInstLVal"),
+        &lean_name!("Lean.Parser.Term.structInstLVal"),
         vec![id, q.null(vec![])],
     )
 }
@@ -326,7 +336,7 @@ fn struct_inst(
         None => q.null(vec![]),
     };
     let ellipsis = q.node(
-        &name("Lean.Parser.Term.optEllipsis"),
+        &lean_name!("Lean.Parser.Term.optEllipsis"),
         vec![q.null(if ellipsis { vec![q.atom("..")] } else { vec![] })],
     );
     let ty = match ty {
@@ -334,12 +344,12 @@ fn struct_inst(
         None => q.null(vec![]),
     };
     q.node(
-        &name("Lean.Parser.Term.structInst"),
+        &lean_name!("Lean.Parser.Term.structInst"),
         vec![
             q.atom("{"),
             with,
             q.node(
-                &name("Lean.Parser.Term.structInstFields"),
+                &lean_name!("Lean.Parser.Term.structInstFields"),
                 vec![q.null(fields)],
             ),
             ellipsis,
@@ -352,11 +362,11 @@ fn struct_inst(
 /// `fun $binders* => $body`.
 fn fun(q: &Quot, binders: Vec<Syntax>, body: Syntax) -> Syntax {
     q.node(
-        &name("Lean.Parser.Term.fun"),
+        &lean_name!("Lean.Parser.Term.fun"),
         vec![
             q.atom("fun"),
             q.node(
-                &name("Lean.Parser.Term.basicFun"),
+                &lean_name!("Lean.Parser.Term.basicFun"),
                 vec![q.null(binders), q.null(vec![]), q.atom("=>"), body],
             ),
         ],
@@ -365,24 +375,27 @@ fn fun(q: &Quot, binders: Vec<Syntax>, body: Syntax) -> Syntax {
 
 /// `$x.$field` (`Term.proj`).
 fn proj(q: &Quot, x: Syntax, field: Syntax) -> Syntax {
-    q.node(&name("Lean.Parser.Term.proj"), vec![x, q.atom("."), field])
+    q.node(
+        &lean_name!("Lean.Parser.Term.proj"),
+        vec![x, q.atom("."), field],
+    )
 }
 
 /// `$x |>.$field $args*` (`Term.pipeProj`).
 fn pipe_proj(q: &Quot, x: Syntax, field: Syntax, args: Vec<Syntax>) -> Syntax {
     q.node(
-        &name("Lean.Parser.Term.pipeProj"),
+        &lean_name!("Lean.Parser.Term.pipeProj"),
         vec![x, q.atom("|>."), field, q.null(vec![]), q.null(args)],
     )
 }
 
 /// The quotation identifier `raw` (no preresolved names).
-fn qid(q: &Quot, raw: &str) -> Syntax {
-    q.ident(raw, &name(raw), nil())
+fn qid(q: &Quot, raw: NameLit) -> Syntax {
+    q.ident(raw.text(), &slean_lean::data::names::of(raw), nil())
 }
 
 /// A field `lval := val` of a multi-line structure instance (no separator) or of an inline one.
-fn simple_field(q: &Quot, lval: &str, val: Syntax) -> Syntax {
+fn simple_field(q: &Quot, lval: NameLit, val: Syntax) -> Syntax {
     struct_inst_field(q, struct_inst_lval(q, qid(q, lval)), vec![], val)
 }
 
@@ -393,7 +406,7 @@ fn push_field_info(
     fields: Syntax,
     name_lit: Syntax,
     real_name_lit: Syntax,
-    flag: &str,
+    flag: NameLit,
     flag_val: Syntax,
 ) -> Syntax {
     let sep = || q.null(vec![]);
@@ -401,9 +414,9 @@ fn push_field_info(
         q,
         None,
         vec![
-            simple_field(q, "name", name_lit),
+            simple_field(q, name!("name"), name_lit),
             sep(),
-            simple_field(q, "realName", real_name_lit),
+            simple_field(q, name!("realName"), real_name_lit),
             sep(),
             simple_field(q, flag, flag_val),
             sep(),
@@ -411,11 +424,14 @@ fn push_field_info(
         false,
         Some(q.ident(
             "ConfigFieldInfo",
-            &name("ConfigFieldInfo"),
-            decl_namespaces("Lake.ConfigFieldInfo", &["Lake.ConfigFieldInfo"]),
+            &lean_name!("ConfigFieldInfo"),
+            decl_namespaces(
+                name!("Lake.ConfigFieldInfo"),
+                &[name!("Lake.ConfigFieldInfo")],
+            ),
         )),
     );
-    pipe_proj(q, fields, qid(q, "push"), vec![info])
+    pipe_proj(q, fields, qid(q, name!("push")), vec![info])
 }
 
 /// `_private.Lake.Config.Meta.0.Lake.mkConfigAuxDecls vis? structId structArity structTy views`
@@ -458,14 +474,18 @@ fn config_aux_decls(
     let q = MacroCtx(ctx).quot();
     // `FieldMetadata`'s default `fields`: `Unhygienic.run `(Array.empty)`
     let unhygienic = Quot::unhygienic();
-    let mut fields = unhygienic.ident("Array.empty", &name("Array.empty"), decl("Array.empty"));
+    let mut fields = unhygienic.ident(
+        "Array.empty",
+        &lean_name!("Array.empty"),
+        decl(name!("Array.empty")),
+    );
     let mut cmds: Vec<Syntax> = Vec::new();
     // `({$[$(views.map (·.id)):ident],* ..})`
     let pat_fields: Vec<Syntax> = views
         .iter()
         .map(|v| {
             q.node(
-                &name("Lean.Parser.Term.structInstField"),
+                &lean_name!("Lean.Parser.Term.structInstField"),
                 vec![struct_inst_lval(&q, v.id.clone()), q.null(vec![])],
             )
         })
@@ -473,24 +493,30 @@ fn config_aux_decls(
     let struct_pat = struct_inst(&q, None, quote::sep_array(",", &pat_fields), true, None);
     let config_proj = q.ident(
         "ConfigProj",
-        &name("ConfigProj"),
-        decl_namespaces("Lake.ConfigProj", &["Lake.ConfigProj"]),
+        &lean_name!("ConfigProj"),
+        decl_namespaces(name!("Lake.ConfigProj"), &[name!("Lake.ConfigProj")]),
     );
-    let cfg = || qid(&q, "cfg");
+    let cfg = || qid(&q, name!("cfg"));
     for view in views {
         let id = &view.id;
         let proj_id = member_ident(id, struct_id, "_proj");
         // `get cfg := cfg.$id` … `mkDefault := fun $structPat => $defVal`
         let get = struct_inst_field(
             &q,
-            struct_inst_lval(&q, q.ident("get", &name("get"), decl("MonadState.get"))),
+            struct_inst_lval(
+                &q,
+                q.ident("get", &lean_name!("get"), decl(name!("MonadState.get"))),
+            ),
             vec![cfg()],
             proj(&q, cfg(), id.clone()),
         );
         let set = struct_inst_field(
             &q,
-            struct_inst_lval(&q, q.ident("set", &name("set"), decl("MonadStateOf.set"))),
-            vec![qid(&q, "val"), cfg()],
+            struct_inst_lval(
+                &q,
+                q.ident("set", &lean_name!("set"), decl(name!("MonadStateOf.set"))),
+            ),
+            vec![qid(&q, name!("val")), cfg()],
             struct_inst(
                 &q,
                 Some(cfg()),
@@ -498,7 +524,7 @@ fn config_aux_decls(
                     &q,
                     struct_inst_lval_unhygienic(id.clone()),
                     vec![],
-                    qid(&q, "val"),
+                    qid(&q, name!("val")),
                 )],
                 false,
                 None,
@@ -506,8 +532,11 @@ fn config_aux_decls(
         );
         let modify = struct_inst_field(
             &q,
-            struct_inst_lval(&q, q.ident("modify", &name("modify"), decl("modify"))),
-            vec![qid(&q, "f"), cfg()],
+            struct_inst_lval(
+                &q,
+                q.ident("modify", &lean_name!("modify"), decl(name!("modify"))),
+            ),
+            vec![qid(&q, name!("f")), cfg()],
             struct_inst(
                 &q,
                 Some(cfg()),
@@ -515,7 +544,7 @@ fn config_aux_decls(
                     &q,
                     struct_inst_lval_unhygienic(id.clone()),
                     vec![],
-                    app(&q, qid(&q, "f"), vec![proj(&q, cfg(), id.clone())]),
+                    app(&q, qid(&q, name!("f")), vec![proj(&q, cfg(), id.clone())]),
                 )],
                 false,
                 None,
@@ -523,12 +552,12 @@ fn config_aux_decls(
         );
         let mk_default = struct_inst_field(
             &q,
-            struct_inst_lval(&q, qid(&q, "mkDefault")),
+            struct_inst_lval(&q, qid(&q, name!("mkDefault"))),
             vec![],
             fun(&q, vec![struct_pat.clone()], view.def_val.clone()),
         );
         let where_fields = q.node(
-            &name("Lean.Parser.Term.structInstFields"),
+            &lean_name!("Lean.Parser.Term.structInstFields"),
             vec![q.null(vec![
                 get,
                 q.null(vec![]),
@@ -540,12 +569,12 @@ fn config_aux_decls(
             ])],
         );
         let def = q.node(
-            &name("Lean.Parser.Command.definition"),
+            &lean_name!("Lean.Parser.Command.definition"),
             vec![
                 q.atom("def"),
                 decl_id(&q, proj_id.clone()),
                 q.node(
-                    &name("Lean.Parser.Command.optDeclSig"),
+                    &lean_name!("Lean.Parser.Command.optDeclSig"),
                     vec![
                         q.null(vec![]),
                         q.null(vec![type_spec(
@@ -559,7 +588,7 @@ fn config_aux_decls(
                     ],
                 ),
                 q.node(
-                    &name("Lean.Parser.Command.whereStructInst"),
+                    &lean_name!("Lean.Parser.Command.whereStructInst"),
                     vec![q.atom("where"), where_fields, q.null(vec![])],
                 ),
                 q.null(vec![]),
@@ -571,8 +600,8 @@ fn config_aux_decls(
             let inst_id = member_ident(id, struct_id, "instConfigParent");
             let config_parent = q.ident(
                 "ConfigParent",
-                &name("ConfigParent"),
-                decl_namespaces("Lake.ConfigParent", &["Lake.ConfigParent"]),
+                &lean_name!("ConfigParent"),
+                decl_namespaces(name!("Lake.ConfigParent"), &[name!("Lake.ConfigParent")]),
             );
             cmds.push(instance(
                 &q,
@@ -584,40 +613,40 @@ fn config_aux_decls(
             // `withRef fields `($(fields) |>.append (ConfigFields.fields $type))`
             let qf = quot_at(ctx, &fields);
             let paren = qf.node(
-                &name("Lean.Parser.Term.paren"),
+                &lean_name!("Lean.Parser.Term.paren"),
                 vec![
                     qf.node(
-                        &name("Lean.Parser.Term.hygienicLParen"),
+                        &lean_name!("Lean.Parser.Term.hygienicLParen"),
                         vec![qf.atom("("), qf.hygiene_info(OPEN)],
                     ),
                     app(
                         &qf,
                         qf.ident(
                             "ConfigFields.fields",
-                            &name("ConfigFields.fields"),
-                            decl("Lake.ConfigFields.fields"),
+                            &lean_name!("ConfigFields.fields"),
+                            decl(name!("Lake.ConfigFields.fields")),
                         ),
                         vec![view.ty.clone()],
                     ),
                     qf.atom(")"),
                 ],
             );
-            fields = pipe_proj(&qf, fields.clone(), qid(&qf, "append"), vec![paren]);
+            fields = pipe_proj(&qf, fields.clone(), qid(&qf, name!("append")), vec![paren]);
             let qf = quot_at(ctx, &fields);
-            let true_id = qf.ident("true", &name("true"), decl("Bool.true"));
+            let true_id = qf.ident("true", &lean_name!("true"), decl(name!("Bool.true")));
             fields = push_field_info(
                 &qf,
                 fields.clone(),
                 real_name_lit.clone(),
                 real_name_lit,
-                "parent",
+                name!("parent"),
                 true_id,
             );
         } else {
             let config_field = q.ident(
                 "ConfigField",
-                &name("ConfigField"),
-                decl_namespaces("Lake.ConfigField", &["Lake.ConfigField"]),
+                &lean_name!("ConfigField"),
+                decl_namespaces(name!("Lake.ConfigField"), &[name!("Lake.ConfigField")]),
             );
             for (i, alias) in view.ids.iter().enumerate() {
                 let canonical = i == 0;
@@ -638,7 +667,11 @@ fn config_aux_decls(
                 let canonical_lit = Syntax::from_obj(
                     slean_init::core_data::init::meta::defs::mk_c_ident_from(
                         &quote::missing(),
-                        name(if canonical { "Bool.true" } else { "Bool.false" }),
+                        slean_lean::data::names::of(if canonical {
+                            name!("Bool.true")
+                        } else {
+                            name!("Bool.false")
+                        }),
                         false,
                     )
                     .into_obj(),
@@ -649,7 +682,7 @@ fn config_aux_decls(
                     fields.clone(),
                     name_lit,
                     real_name_lit.clone(),
-                    "canonical",
+                    name!("canonical"),
                     canonical_lit,
                 );
             }
@@ -658,12 +691,12 @@ fn config_aux_decls(
     // `def $fieldsId:ident := $(data.fields)`
     let fields_id = struct_ident(struct_id, "_fields");
     let fields_def = q.node(
-        &name("Lean.Parser.Command.definition"),
+        &lean_name!("Lean.Parser.Command.definition"),
         vec![
             q.atom("def"),
             decl_id(&q, fields_id.clone()),
             q.node(
-                &name("Lean.Parser.Command.optDeclSig"),
+                &lean_name!("Lean.Parser.Command.optDeclSig"),
                 vec![q.null(vec![]), q.null(vec![])],
             ),
             decl_val_simple(&q, fields),
@@ -674,8 +707,8 @@ fn config_aux_decls(
     let inst_id = struct_ident(struct_id, "instConfigFields");
     let config_fields = q.ident(
         "ConfigFields",
-        &name("ConfigFields"),
-        decl_namespaces("Lake.ConfigFields", &["Lake.ConfigFields"]),
+        &lean_name!("ConfigFields"),
+        decl_namespaces(name!("Lake.ConfigFields"), &[name!("Lake.ConfigFields")]),
     );
     cmds.push(instance(
         &q,
@@ -687,7 +720,7 @@ fn config_aux_decls(
     // `ConfigInfo `` `structId ``: `{fields := $fieldsId, arity := $(quote structArity)}`
     let inst_id = struct_ident(struct_id, "instConfigInfo");
     let struct_name_lit = quote::mk_node(
-        &name("Lean.Parser.Term.doubleQuotedName"),
+        &lean_name!("Lean.Parser.Term.doubleQuotedName"),
         vec![
             slean_init::core_data::init::prelude::mk_atom(LString::new("`")),
             slean_init::core_data::init::prelude::mk_atom(LString::new("`")),
@@ -705,17 +738,17 @@ fn config_aux_decls(
         &q,
         None,
         vec![
-            simple_field(&q, "fields", fields_id),
+            simple_field(&q, name!("fields"), fields_id),
             q.atom(","),
-            simple_field(&q, "arity", arity),
+            simple_field(&q, name!("arity"), arity),
         ],
         false,
         None,
     );
     let config_info = q.ident(
         "ConfigInfo",
-        &name("ConfigInfo"),
-        decl_namespaces("Lake.ConfigInfo", &["Lake.ConfigInfo"]),
+        &lean_name!("ConfigInfo"),
+        decl_namespaces(name!("Lake.ConfigInfo"), &[name!("Lake.ConfigInfo")]),
     );
     cmds.push(instance(
         &q,
@@ -728,8 +761,8 @@ fn config_aux_decls(
     let inst_id = struct_ident(struct_id, "instEmptyCollection");
     let empty_collection = q.ident(
         "EmptyCollection",
-        &name("EmptyCollection"),
-        decl_namespaces("EmptyCollection", &["EmptyCollection"]),
+        &lean_name!("EmptyCollection"),
+        decl_namespaces(name!("EmptyCollection"), &[name!("EmptyCollection")]),
     );
     let empty = q.node(
         &Name::str(Name::anonymous(), LString::new("choice")),
@@ -770,11 +803,11 @@ pub fn mk_field_view(stx: TSyntax, ctx: &MacroContext, state: MacroState) -> Mac
 fn field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
     const ILL_FORMED: &str = "ill-formed configuration field declaration";
     let ctx = &MacroCtx(ctx).with_ref(&stx);
-    if !quote::is_of_kind(&stx, &name("Lake.configField")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.configField")) {
         return throw(ILL_FORMED, ctx, state);
     }
     let mods = quote::arg(&stx, 0);
-    if !quote::is_of_kind(&mods, &name("Lean.Parser.Command.declModifiers")) {
+    if !quote::is_of_kind(&mods, &lean_name!("Lean.Parser.Command.declModifiers")) {
         return throw(ILL_FORMED, ctx, state);
     }
     let id_q = quote::arg(&stx, 1);
@@ -786,11 +819,11 @@ fn field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
         return throw(ILL_FORMED, ctx, state);
     };
     let sig = quote::arg(&stx, 3);
-    if !quote::is_of_kind(&sig, &name("Lean.Parser.Command.declSig")) {
+    if !quote::is_of_kind(&sig, &lean_name!("Lean.Parser.Command.declSig")) {
         return throw(ILL_FORMED, ctx, state);
     }
     let spec = quote::arg(&sig, 1);
-    if !quote::is_of_kind(&spec, &name("Lean.Parser.Term.typeSpec")) {
+    if !quote::is_of_kind(&spec, &lean_name!("Lean.Parser.Term.typeSpec")) {
         return throw(ILL_FORMED, ctx, state);
     }
     let ids = quote::arg(&stx, 2);
@@ -826,16 +859,16 @@ fn field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
     let def_val = fun(&q, bv_ids, val);
     // `structSimpleBinder|$mods:declModifiers $id : $type := $defVal`
     let decl = q.node(
-        &name("Lean.Parser.Command.structSimpleBinder"),
+        &lean_name!("Lean.Parser.Command.structSimpleBinder"),
         vec![
             mods.clone(),
             id.clone(),
             q.node(
-                &name("Lean.Parser.Command.optDeclSig"),
+                &lean_name!("Lean.Parser.Command.optDeclSig"),
                 vec![q.null(vec![]), q.null(vec![type_spec(&q, ty.clone())])],
             ),
             q.null(vec![q.node(
-                &name("Lean.Parser.Term.binderDefault"),
+                &lean_name!("Lean.Parser.Term.binderDefault"),
                 vec![q.atom(":="), def_val.clone()],
             )]),
         ],
@@ -873,7 +906,7 @@ pub fn mk_parent_field_view(
 
 fn parent_field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
     let ctx = &MacroCtx(ctx).with_ref(&stx);
-    if !quote::is_of_kind(&stx, &name("Lean.Parser.Command.structParent")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lean.Parser.Command.structParent")) {
         return throw("ill-formed parent", ctx, state);
     }
     let id_q = quote::arg(&stx, 0);
@@ -891,7 +924,7 @@ fn parent_field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
             // `($id:ident)` or `($id:ident $(_)*)`
             let type_id = if slean_init::core_data::init::prelude::syntax_is_ident(&ty) {
                 ty.clone()
-            } else if quote::is_of_kind(&ty, &name("Lean.Parser.Term.app"))
+            } else if quote::is_of_kind(&ty, &lean_name!("Lean.Parser.Term.app"))
                 && slean_init::core_data::init::prelude::syntax_is_ident(&quote::arg(&ty, 0))
             {
                 quote::arg(&ty, 0)
@@ -948,11 +981,11 @@ pub fn expand_config_decl(
 
 fn config_decl(stx: Syntax, ctx: &Obj, state: Obj) -> M<Syntax> {
     const ILL_FORMED: &str = "ill-formed configuration declaration";
-    if !quote::is_of_kind(&stx, &name("Lake.configDecl")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.configDecl")) {
         return throw(ILL_FORMED, ctx, state);
     }
     let mods = quote::arg(&stx, 0);
-    if !quote::is_of_kind(&mods, &name("Lean.Parser.Command.declModifiers")) {
+    if !quote::is_of_kind(&mods, &lean_name!("Lean.Parser.Command.declModifiers")) {
         return throw(ILL_FORMED, ctx, state);
     }
     let tk = quote::arg(&stx, 1);
@@ -977,7 +1010,7 @@ fn config_decl(stx: Syntax, ctx: &Obj, state: Obj) -> M<Syntax> {
     let (ps, xty) = match ext {
         None => (None, None),
         Some(e) => {
-            if !quote::is_of_kind(&e, &name("Lean.Parser.Command.extends")) {
+            if !quote::is_of_kind(&e, &lean_name!("Lean.Parser.Command.extends")) {
                 return throw(ILL_FORMED, ctx, state);
             }
             let Ok(xty) = opt(quote::arg(&e, 2)) else {
@@ -1052,19 +1085,19 @@ fn config_decl(stx: Syntax, ctx: &Obj, state: Obj) -> M<Syntax> {
     // `$mods:declModifiers structure $declId $bs* $[$ty?]? extends $ps,* $(xty?.join)? where
     // $(ctor?.join)? $fields* $drv:optDeriving`
     let structure = q.node(
-        &name("Lean.Parser.Command.structure"),
+        &lean_name!("Lean.Parser.Command.structure"),
         vec![
             q.node(
-                &name("Lean.Parser.Command.structureTk"),
+                &lean_name!("Lean.Parser.Command.structureTk"),
                 vec![q.atom("structure")],
             ),
             decl_id,
             q.node(
-                &name("Lean.Parser.Command.optDeclSig"),
+                &lean_name!("Lean.Parser.Command.optDeclSig"),
                 vec![q.null(bs), q.null(ty.into_iter().collect())],
             ),
             q.null(vec![q.node(
-                &name("Lean.Parser.Command.extends"),
+                &lean_name!("Lean.Parser.Command.extends"),
                 vec![
                     q.atom("extends"),
                     q.null(ps.unwrap_or_default()),
@@ -1075,7 +1108,7 @@ fn config_decl(stx: Syntax, ctx: &Obj, state: Obj) -> M<Syntax> {
                 q.atom("where"),
                 q.null(ctor.flatten().into_iter().collect()),
                 q.node(
-                    &name("Lean.Parser.Command.structFields"),
+                    &lean_name!("Lean.Parser.Command.structFields"),
                     vec![q.null(fields)],
                 ),
             ]),

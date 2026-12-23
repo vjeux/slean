@@ -16,7 +16,6 @@ use crate::grind::goal_types::{
     get_parents, get_root_enode, has_same_type_i, is_eq_false, is_eqv, is_inconsistent,
 };
 use crate::grind::handles::Res;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -33,8 +32,8 @@ use lean_types::lean::meta::tactic::grind::types::{
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    EQ = "Eq",
+names! {
+    EQ = "Eq";
 }
 
 /// `solverExtensionsRef.get`.

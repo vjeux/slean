@@ -24,21 +24,15 @@ use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 fn s(x: &str) -> LString {
     LString::new(x)
 }
 
-/// A dotted name.
-fn qn(dotted: &str) -> Name {
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
-}
-
 /// `Lean.Doc.Parser.<x>`.
-fn dn(x: &str) -> Name {
-    qn(&format!("Lean.Doc.Parser.{x}"))
+fn dn(x: NameLit) -> Name {
+    lean_types::names::append(lean_name!("Lean.Doc.Parser"), x)
 }
 
 /// `p.fn c s`.
@@ -160,47 +154,47 @@ lean_obj::import! {
 /// `versoTextKind`.
 #[lean_obj::lean_export("Lean.Doc.versoTextKind", module = "Lean.DocString.Syntax")]
 pub fn verso_text_kind() -> Name {
-    dn("versoText")
+    dn(name!("versoText"))
 }
 /// `versoRefKind`.
 #[lean_obj::lean_export("Lean.Doc.versoRefKind", module = "Lean.DocString.Syntax")]
 pub fn verso_ref_kind() -> Name {
-    dn("versoRef")
+    dn(name!("versoRef"))
 }
 /// `versoLinkUrlKind`.
 #[lean_obj::lean_export("Lean.Doc.versoLinkUrlKind", module = "Lean.DocString.Syntax")]
 pub fn verso_link_url_kind() -> Name {
-    dn("versoLinkUrl")
+    dn(name!("versoLinkUrl"))
 }
 /// `versoLinkRefUrlKind`.
 #[lean_obj::lean_export("Lean.Doc.versoLinkRefUrlKind", module = "Lean.DocString.Syntax")]
 pub fn verso_link_ref_url_kind() -> Name {
-    dn("versoLinkRefUrl")
+    dn(name!("versoLinkRefUrl"))
 }
 /// `versoImageAltKind`.
 #[lean_obj::lean_export("Lean.Doc.versoImageAltKind", module = "Lean.DocString.Syntax")]
 pub fn verso_image_alt_kind() -> Name {
-    dn("versoImageAlt")
+    dn(name!("versoImageAlt"))
 }
 /// `versoCodeKind`.
 #[lean_obj::lean_export("Lean.Doc.versoCodeKind", module = "Lean.DocString.Syntax")]
 pub fn verso_code_kind() -> Name {
-    dn("versoCode")
+    dn(name!("versoCode"))
 }
 /// `versoCodeLineKind`.
 #[lean_obj::lean_export("Lean.Doc.versoCodeLineKind", module = "Lean.DocString.Syntax")]
 pub fn verso_code_line_kind() -> Name {
-    dn("versoCodeLine")
+    dn(name!("versoCodeLine"))
 }
 /// `versoCodeBlockKind`.
 #[lean_obj::lean_export("Lean.Doc.versoCodeBlockKind", module = "Lean.DocString.Syntax")]
 pub fn verso_code_block_kind() -> Name {
-    dn("versoCodeBlock")
+    dn(name!("versoCodeBlock"))
 }
 /// `parseFailureKind`.
 #[lean_obj::lean_export("Lean.Doc.parseFailureKind", module = "Lean.DocString.Syntax")]
 pub fn parse_failure_kind() -> Name {
-    dn("parseFailure")
+    dn(name!("parseFailure"))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -367,7 +361,7 @@ static METADATA_CONTENTS: LeanLazy<Parser> = LeanLazy::new(|| {
     with_antiquot(
         &mk_antiquot(
             &s("metadataContents"),
-            &qn("Lean.Parser.Term.structInstFields"),
+            &lean_name!("Lean.Parser.Term.structInstFields"),
             true,
             false,
         ),
@@ -422,7 +416,7 @@ pub fn metadata_contents_lit() -> Parser {
 static HEADER_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("headerMarker"),
-        &dn("headerMarker"),
+        &dn(name!("headerMarker")),
         &char_run('#' as u32),
         false,
     )
@@ -436,7 +430,7 @@ pub fn header_marker() -> Parser {
 static LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("listMarker"),
-        &dn("listMarker"),
+        &dn(name!("listMarker")),
         &orelse(
             &atomic(
                 crate::lean_globals::lean::doc_string::syntax::BULLET_ATOM
@@ -457,7 +451,7 @@ pub fn list_marker() -> Parser {
 static UNORDERED_LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("listMarker"),
-        &dn("listMarker"),
+        &dn(name!("listMarker")),
         crate::lean_globals::lean::doc_string::syntax::BULLET_ATOM.get(),
         false,
     )
@@ -474,7 +468,7 @@ pub fn unordered_list_marker() -> Parser {
 static ORDERED_LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("listMarker"),
-        &dn("listMarker"),
+        &dn(name!("listMarker")),
         crate::lean_globals::lean::doc_string::syntax::NUMBER_ATOM.get(),
         false,
     )
@@ -505,32 +499,33 @@ pub fn desc_item_marker() -> Parser {
 }
 
 /// `nodeWithAntiquot name decl_name% (charRun ch)`.
-fn run_node(name: &str, ch: char) -> Parser {
-    node_with_antiquot(&s(name), &dn(name), &char_run(ch as u32), false)
+fn run_node(name: NameLit, ch: char) -> Parser {
+    node_with_antiquot(&s(name.text()), &dn(name), &char_run(ch as u32), false)
 }
 
-static EMPH_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node("emphDelimiter", '_'));
+static EMPH_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node(name!("emphDelimiter"), '_'));
 /// `emphDelimiter`.
 #[lean_obj::lean_export("Lean.Doc.Parser.emphDelimiter", module = "Lean.DocString.Syntax")]
 pub fn emph_delimiter() -> Parser {
     on_first_use(&EMPH_DELIMITER)
 }
 
-static BOLD_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node("boldDelimiter", '*'));
+static BOLD_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node(name!("boldDelimiter"), '*'));
 /// `boldDelimiter`.
 #[lean_obj::lean_export("Lean.Doc.Parser.boldDelimiter", module = "Lean.DocString.Syntax")]
 pub fn bold_delimiter() -> Parser {
     on_first_use(&BOLD_DELIMITER)
 }
 
-static CODE_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node("codeDelimiter", '`'));
+static CODE_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node(name!("codeDelimiter"), '`'));
 /// `codeDelimiter`.
 #[lean_obj::lean_export("Lean.Doc.Parser.codeDelimiter", module = "Lean.DocString.Syntax")]
 pub fn code_delimiter() -> Parser {
     on_first_use(&CODE_DELIMITER)
 }
 
-static CODE_BLOCK_FENCE: LeanLazy<Parser> = LeanLazy::new(|| run_node("codeBlockFence", '`'));
+static CODE_BLOCK_FENCE: LeanLazy<Parser> =
+    LeanLazy::new(|| run_node(name!("codeBlockFence"), '`'));
 /// `codeBlockFence`.
 #[lean_obj::lean_export("Lean.Doc.Parser.codeBlockFence", module = "Lean.DocString.Syntax")]
 pub fn code_block_fence() -> Parser {
@@ -540,7 +535,7 @@ pub fn code_block_fence() -> Parser {
 static INLINE_MATH_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("inlineMathMarker"),
-        &dn("inlineMathMarker"),
+        &dn(name!("inlineMathMarker")),
         &atom_of(s("$")),
         false,
     )
@@ -554,7 +549,7 @@ pub fn inline_math_marker() -> Parser {
 static DISPLAY_MATH_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("displayMathMarker"),
-        &dn("displayMathMarker"),
+        &dn(name!("displayMathMarker")),
         &atom_of(s("$$")),
         false,
     )
@@ -566,7 +561,7 @@ pub fn display_math_marker() -> Parser {
 }
 
 static DIRECTIVE_DELIMITER: LeanLazy<Parser> =
-    LeanLazy::new(|| run_node("directiveDelimiter", ':'));
+    LeanLazy::new(|| run_node(name!("directiveDelimiter"), ':'));
 /// `directiveDelimiter`.
 #[lean_obj::lean_export("Lean.Doc.Parser.directiveDelimiter", module = "Lean.DocString.Syntax")]
 pub fn directive_delimiter() -> Parser {
@@ -646,7 +641,7 @@ fn matching(delim: Parser, ch: char, contents: Parser) -> Parser {
 static INLINE_CODE: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("code"),
-        &qn("Lean.Doc.Parser.Inline.code"),
+        &lean_name!("Lean.Doc.Parser.Inline.code"),
         &matching(
             crate::lean_globals::lean::doc_string::syntax::CODE_DELIMITER
                 .get()
@@ -703,7 +698,7 @@ static INLINE_ALTS: LeanLazy<Parser> = LeanLazy::new(|| {
     ])
 });
 static INLINE_ANTIQUOT: LeanLazy<Parser> =
-    LeanLazy::new(|| mk_antiquot(&s("inline"), &dn("inline"), true, true));
+    LeanLazy::new(|| mk_antiquot(&s("inline"), &dn(name!("inline")), true, true));
 
 /// `inlineQuot`: any inline element, an antiquotation accepted without backtracking into the
 /// alternatives.
@@ -720,7 +715,7 @@ pub fn inline_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static TEXT_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("text"),
-        &dn("Inline.text"),
+        &dn(name!("Inline.text")),
         crate::lean_globals::lean::doc_string::syntax::VERSO_TEXT.get(),
         false,
     )
@@ -733,7 +728,7 @@ pub fn text_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static EMPH_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("emph"),
-        &dn("Inline.emph"),
+        &dn(name!("Inline.emph")),
         &matching(
             crate::lean_globals::lean::doc_string::syntax::EMPH_DELIMITER
                 .get()
@@ -752,7 +747,7 @@ pub fn emph_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static BOLD_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("bold"),
-        &dn("Inline.bold"),
+        &dn(name!("Inline.bold")),
         &matching(
             crate::lean_globals::lean::doc_string::syntax::BOLD_DELIMITER
                 .get()
@@ -771,7 +766,7 @@ pub fn bold_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static DISPLAY_MATH_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("display_math"),
-        &dn("Inline.display_math"),
+        &dn(name!("Inline.display_math")),
         &seq(&[
             crate::lean_globals::lean::doc_string::syntax::DISPLAY_MATH_MARKER
                 .get()
@@ -791,7 +786,7 @@ pub fn display_math_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static INLINE_MATH_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("inline_math"),
-        &dn("Inline.inline_math"),
+        &dn(name!("Inline.inline_math")),
         &seq(&[
             crate::lean_globals::lean::doc_string::syntax::INLINE_MATH_MARKER
                 .get()
@@ -822,7 +817,7 @@ pub fn math_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static LINK_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("link"),
-        &dn("Inline.link"),
+        &dn(name!("Inline.link")),
         &seq(&[
             atom_of(s("[")),
             many(atomic_inline()),
@@ -842,7 +837,7 @@ pub fn link_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static IMAGE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("image"),
-        &dn("Inline.image"),
+        &dn(name!("Inline.image")),
         &seq(&[
             atom_of(s("![")),
             crate::lean_globals::lean::doc_string::syntax::VERSO_IMAGE_ALT
@@ -864,7 +859,7 @@ pub fn image_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static FOOTNOTE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("footnote"),
-        &dn("Inline.footnote"),
+        &dn(name!("Inline.footnote")),
         &seq(&[
             atom_of(s("[^")),
             crate::lean_globals::lean::doc_string::syntax::VERSO_REF
@@ -883,7 +878,7 @@ pub fn footnote_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static LINEBREAK_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("linebreak"),
-        &dn("Inline.linebreak"),
+        &dn(name!("Inline.linebreak")),
         &char_run('\n' as u32),
         false,
     )
@@ -907,7 +902,7 @@ static ROLE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     ]);
     node_with_antiquot(
         &s("role"),
-        &dn("Inline.role"),
+        &dn(name!("Inline.role")),
         &seq(&[
             atom_of(s("{")),
             crate::lean_globals::lean::parser::extra::IDENT
@@ -949,7 +944,7 @@ static BLOCK_ALTS: LeanLazy<Parser> = LeanLazy::new(|| {
     ])
 });
 static BLOCK_ANTIQUOT: LeanLazy<Parser> =
-    LeanLazy::new(|| mk_antiquot(&s("block"), &dn("block"), true, true));
+    LeanLazy::new(|| mk_antiquot(&s("block"), &dn(name!("block")), true, true));
 
 /// `blockQuot`: any block element, an antiquotation accepted without backtracking into the
 /// alternatives.
@@ -966,7 +961,7 @@ pub fn block_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static PARA_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("para"),
-        &dn("Block.para"),
+        &dn(name!("Block.para")),
         &many1(atomic_inline()),
         false,
     )
@@ -980,7 +975,7 @@ pub fn para_quot(c: &ParserContext, st: ParserState) -> ParserState {
 pub fn list_item_quot(marker: &Parser, c: &ParserContext, st: ParserState) -> ParserState {
     let p = node_with_antiquot(
         &s("ListItem.item"),
-        &dn("ListItem.item"),
+        &dn(name!("ListItem.item")),
         &andthen(marker, &many(atomic_block())),
         false,
     );
@@ -990,7 +985,7 @@ pub fn list_item_quot(marker: &Parser, c: &ParserContext, st: ParserState) -> Pa
 static DESC_ITEM_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("DescItem.item"),
-        &dn("DescItem.item"),
+        &dn(name!("DescItem.item")),
         &seq(&[
             crate::lean_globals::lean::doc_string::syntax::DESC_ITEM_MARKER
                 .get()
@@ -1012,7 +1007,7 @@ static UL_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
             .get()
             .clone(),
     )));
-    node_with_antiquot(&s("ul"), &dn("Block.ul"), &many1(item), false)
+    node_with_antiquot(&s("ul"), &dn(name!("Block.ul")), &many1(item), false)
 });
 /// `ulQuot`.
 pub fn ul_quot(c: &ParserContext, st: ParserState) -> ParserState {
@@ -1025,7 +1020,7 @@ static OL_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
             .get()
             .clone(),
     )));
-    node_with_antiquot(&s("ol"), &dn("Block.ol"), &many1(item), false)
+    node_with_antiquot(&s("ol"), &dn(name!("Block.ol")), &many1(item), false)
 });
 /// `olQuot`.
 pub fn ol_quot(c: &ParserContext, st: ParserState) -> ParserState {
@@ -1035,7 +1030,7 @@ pub fn ol_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static DL_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("dl"),
-        &dn("Block.dl"),
+        &dn(name!("Block.dl")),
         &many1(atomic(quot_parser(desc_item_quot_pap()))),
         false,
     )
@@ -1048,7 +1043,7 @@ pub fn dl_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static BLOCKQUOTE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("blockquote"),
-        &dn("Block.blockquote"),
+        &dn(name!("Block.blockquote")),
         &andthen(&atom_of(s(">")), &many(atomic_block())),
         false,
     )
@@ -1061,7 +1056,7 @@ pub fn blockquote_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static CODEBLOCK_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("codeblock"),
-        &dn("Block.codeblock"),
+        &dn(name!("Block.codeblock")),
         &seq(&[
             crate::lean_globals::lean::doc_string::syntax::CODE_BLOCK_FENCE
                 .get()
@@ -1092,7 +1087,7 @@ pub fn codeblock_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static DIRECTIVE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("directive"),
-        &dn("Block.directive"),
+        &dn(name!("Block.directive")),
         &seq(&[
             crate::lean_globals::lean::doc_string::syntax::DIRECTIVE_DELIMITER
                 .get()
@@ -1121,7 +1116,7 @@ pub fn directive_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static HEADER_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("header"),
-        &dn("Block.header"),
+        &dn(name!("Block.header")),
         &andthen(
             crate::lean_globals::lean::doc_string::syntax::HEADER_MARKER.get(),
             &many1(atomic_inline()),
@@ -1137,7 +1132,7 @@ pub fn header_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static LINK_REF_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("link_ref"),
-        &dn("Block.link_ref"),
+        &dn(name!("Block.link_ref")),
         &seq(&[
             atom_of(s("[")),
             crate::lean_globals::lean::doc_string::syntax::VERSO_REF
@@ -1159,7 +1154,7 @@ pub fn link_ref_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static FOOTNOTE_REF_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("footnote_ref"),
-        &dn("Block.footnote_ref"),
+        &dn(name!("Block.footnote_ref")),
         &seq(&[
             atom_of(s("[^")),
             crate::lean_globals::lean::doc_string::syntax::VERSO_REF
@@ -1179,7 +1174,7 @@ pub fn footnote_ref_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static METADATA_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("metadata_block"),
-        &dn("Block.metadata_block"),
+        &dn(name!("Block.metadata_block")),
         &seq(&[
             atom_of(s("%%%")),
             crate::lean_globals::lean::doc_string::syntax::METADATA_CONTENTS_LIT
@@ -1198,7 +1193,7 @@ pub fn metadata_quot(c: &ParserContext, st: ParserState) -> ParserState {
 static COMMAND_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("command"),
-        &dn("Block.command"),
+        &dn(name!("Block.command")),
         &seq(&[
             atom_of(s("{")),
             crate::lean_globals::lean::parser::extra::IDENT
@@ -1582,7 +1577,7 @@ pub fn block() -> Parser {
 static DOCUMENT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("document"),
-        &dn("document"),
+        &dn(name!("document")),
         &many(atomic(
             crate::lean_globals::lean::doc_string::syntax::BLOCK
                 .get()

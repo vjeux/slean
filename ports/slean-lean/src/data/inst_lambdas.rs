@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Nat, Obj, Value};
+use slean_base::term_data;
 
 /// `instance : Coe Expr ExprStructEq := ⟨fun e => ⟨e⟩⟩` (src/Lean/Expr.lean): `ExprStructEq` is a
 /// one-field structure, so the coercion is the identity.
@@ -18,19 +19,21 @@ pub fn inst_coe_expr_expr_struct_eq_lam_0(e: &Obj) -> Obj {
 /// <hash>` with the nonzero range and depth and the set flags, under `Repr.addAppParen`.
 #[lean_obj::lean_export("Lean.instReprData_1._lam_0", boxed)]
 pub fn inst_repr_data_1_lam_0(v: u64, prec: &Obj) -> Obj {
-    // Expr.Data's layout: the hash in bits 0-31, approxDepth in 32-39, the flags in 40-42 and
-    // looseBVarRange in 44-63.
-    let mut r = format!("Expr.mkData {}", v as u32);
-    let loose = (v >> 44) as u32;
+    let mut r = format!("Expr.mkData {}", term_data::hash(v));
+    let loose = term_data::expr_range(v);
     if loose != 0 {
         r.push_str(&format!(" (looseBVarRange := {loose})"));
     }
-    let depth = ((v >> 32) & 255) as u8;
+    let depth = term_data::expr_depth(v);
     if depth != 0 {
         r.push_str(&format!(" (approxDepth := {depth})"));
     }
-    for (bit, field) in [(40, "hasFVar"), (41, "hasExprMVar"), (42, "hasLevelMVar")] {
-        if (v >> bit) & 1 == 1 {
+    for (set, field) in [
+        (term_data::expr_has_fvar(v), "hasFVar"),
+        (term_data::expr_has_expr_mvar(v), "hasExprMVar"),
+        (term_data::expr_has_level_mvar(v), "hasLevelMVar"),
+    ] {
+        if set {
             r.push_str(&format!(" ({field} := true)"));
         }
     }

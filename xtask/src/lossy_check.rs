@@ -14,6 +14,13 @@
 //!   words as a negative one, and the number became another. A cast of a length, a count or an
 //!   index to 32 bits or fewer must be a checked conversion (`u32::try_from`), or say why the value
 //!   fits in a `// fits: …` comment, on its line or among the three above it.
+//! - **A second spelling of names** (spec 014 FR20). Lean's names become a store's, and a store's Lean's, in
+//!   one file ([`NAMES`]), for the kernel and for Meta. Each of them had functions of its own, with other
+//!   rules, and an export could pass off an axiom as `propext`. The check finds a call in their two crates
+//!   that makes a store's name of a component, or takes one apart, anywhere else.
+//! - **A second walk over terms** (spec 014 FR95). Lean's terms become a store's, and a store's Lean's, in one
+//!   file too ([`TERMS`]). There were eight such walks, and one read the literal -2^70 as 2^70. A file of the two
+//!   crates that takes apart the binders of one form and makes binders of the other is one more.
 
 use std::path::Path;
 
@@ -36,6 +43,51 @@ const RUNTIME: &[&str] = &[
     "engines/slean-rt-core/src",
     "engines/slean-rt/src",
     "engines/lean-obj/src",
+];
+
+/// The crates between Lean's objects and a store's terms.
+const BRIDGES: &[&str] = &["ports/slean-kernel-lean/src", "ports/slean-lean/src"];
+
+/// The one file of [`BRIDGES`] that makes a store's name of Lean's, and Lean's of a store's.
+const NAMES: &str = "ports/slean-kernel-lean/src/names.rs";
+
+/// The calls that make a store's name of a component, or take one apart.
+const NAME_PARTS: &[&str] = &[
+    ".intern_name(",
+    ".mk_name_str(",
+    ".mk_name_num(",
+    ".mk_name_num_of_digits(",
+    ".mk_name_num_of_limbs(",
+    ".name_view(",
+];
+
+/// The one file of [`BRIDGES`] that makes a store's term of Lean's, and Lean's of a store's.
+const TERMS: &str = "ports/slean-kernel-lean/src/codec.rs";
+
+/// How each form of a term writes a binder: where one is taken apart, and where one is made.
+const BINDERS: [(&str, &[&str], &[&str]); 2] = [
+    (
+        "Lean's",
+        &["ForallE {", "Lam {", "LetE {"],
+        &["Expr::forall_e(", "Expr::lam(", "Expr::let_e("],
+    ),
+    (
+        "a store's",
+        &["View::Pi(", "View::Lam(", "View::Let("],
+        &[".mk_pi(", ".mk_lam(", ".mk_let(", ".intern_expr("],
+    ),
+];
+
+/// Files of [`BRIDGES`] that seem to do both, with the reason why they aren't a walk.
+const NO_WALK: &[(&str, &str)] = &[
+    (
+        "ports/slean-kernel-lean/src/cases_on.rs",
+        "its `mk_pi` is the C++ local context's, over Lean's own terms",
+    ),
+    (
+        "ports/slean-kernel-lean/src/stored_recursor.rs",
+        "its `mk_pi` is the C++ local context's, over Lean's own terms",
+    ),
 ];
 
 /// The reads of a number that can fail.
@@ -84,7 +136,7 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let n = check(&crate::util::repo_root())?;
     eprintln!(
         "lossy-check: {n} files of the trusted core and the runtime: no number read with a default, \
-         no length narrowed without its reason"
+         no length narrowed without its reason, one spelling of names, one walk between two forms of a term"
     );
     for (file, _, why) in TOLD {
         eprintln!("lossy-check: but for one in {file}: {why}");
@@ -96,22 +148,51 @@ pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
 /// length without a reason, as errors (`file:line: …`); `Ok` with the number of files read when
 /// there is none.
 pub fn check(root: &Path) -> Result<usize, String> {
-    let mut files = Vec::new();
-    for dir in TRUSTED {
-        crate::util::walk(&root.join(dir), &mut files);
-    }
-    files.retain(|f| {
-        f.extension().is_some_and(|e| e == "rs")
-            && !f.components().any(|c| c.as_os_str() == "target")
-    });
-    files.sort();
+    let sources = |dirs: &[&str]| {
+        let mut files = Vec::new();
+        for dir in dirs {
+            crate::util::walk(&root.join(dir), &mut files);
+        }
+        files.retain(|f: &std::path::PathBuf| {
+            f.extension().is_some_and(|e| e == "rs")
+                && !f.components().any(|c| c.as_os_str() == "target")
+        });
+        files.sort();
+        files
+    };
+    let rel = |f: &Path| f.strip_prefix(root).unwrap_or(f).display().to_string();
     let mut errors = Vec::new();
+    for f in sources(BRIDGES) {
+        let rel = rel(&f);
+        let Ok(text) = std::fs::read_to_string(&f) else {
+            continue;
+        };
+        if rel != NAMES {
+            errors.extend(name_parts(&text).into_iter().map(|(line, call)| {
+                format!(
+                    "{rel}:{line}: a store's name made or taken apart, `{call}…)` (spec 014 FR20): use `name_id` and `name_obj` of {NAMES}"
+                )
+            }));
+        }
+    }
+    for f in sources(BRIDGES) {
+        let rel = rel(&f);
+        let Ok(text) = std::fs::read_to_string(&f) else {
+            continue;
+        };
+        if rel != TERMS && !NO_WALK.iter().any(|(f, _)| *f == rel) {
+            errors.extend(walks(&text).into_iter().map(|(line, from, to)| {
+                format!("{rel}:{line}: {to} binder is made in a file that takes {from} apart (spec 014 FR95): use {TERMS}")
+            }));
+        }
+    }
+    let files = sources(TRUSTED);
     let mut told = TOLD.to_vec();
     for f in &files {
         let Ok(text) = std::fs::read_to_string(f) else {
             continue;
         };
-        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        let rel = rel(f);
         for (line, read) in lossy_reads(&text) {
             let is = |(file, place, _): &(&str, &str, &str)| {
                 rel == *file && text.lines().nth(line - 1).map(str::trim) == Some(place)
@@ -142,6 +223,42 @@ pub fn check(root: &Path) -> Result<usize, String> {
     } else {
         Err(format!("lossy-check:\n{}", errors.join("\n")))
     }
+}
+
+/// The lines (1-based) of `text`, outside its test modules and comments, with a call of [`NAME_PARTS`].
+fn name_parts(text: &str) -> Vec<(usize, &'static str)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let tests = test_lines(&lines);
+    let mut out = Vec::new();
+    for (i, line) in lines.iter().enumerate().filter(|&(i, _)| !tests[i]) {
+        let code = line.split("//").next().unwrap_or("");
+        let calls = NAME_PARTS.iter().filter(|c| code.contains(**c));
+        out.extend(calls.map(|c| (i + 1, *c)));
+    }
+    out
+}
+
+/// Where `text`, outside its test modules and comments, makes a binder of one form of a term and takes apart one of
+/// the other: the line (1-based) that makes it, and the two forms. (`ForallE { .. }` only asks for the kind.)
+fn walks(text: &str) -> Vec<(usize, &'static str, &'static str)> {
+    let lines: Vec<&str> = text.lines().collect();
+    let tests = test_lines(&lines);
+    let first = |what: &[&str]| {
+        lines.iter().enumerate().find_map(|(i, line)| {
+            let code = line.split("//").next().unwrap_or("");
+            let has = |w: &str| {
+                let mut at = code.match_indices(w);
+                at.any(|(k, _)| !code[k + w.len()..].trim_start().starts_with(".. }"))
+            };
+            (!tests[i] && what.iter().any(|w| has(w))).then_some(i + 1)
+        })
+    };
+    let of = |from: usize, to: usize| {
+        let ((from, parts, _), (to, _, made)) = (BINDERS[from], BINDERS[to]);
+        first(parts)?;
+        Some((first(made)?, from, to))
+    };
+    [of(0, 1), of(1, 0)].into_iter().flatten().collect()
 }
 
 /// The lines (1-based) of `text` where a number read is followed by a default, with the read.
@@ -271,7 +388,49 @@ fn is_length(name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{lossy_reads, narrowed_lengths};
+    use super::{lossy_reads, name_parts, narrowed_lengths, walks};
+
+    /// spec 014 FR95: a file that takes the binders of one form of a term apart and makes those of the other is found,
+    /// either way; one that stays in one form, or only asks what kind a term is, is not.
+    #[test]
+    fn a_second_walk_between_two_forms_of_a_term_is_found() {
+        let read = "match e.view() {\n    ExprView::Lam { binder_type, body, .. } => {\n        ";
+        let there = format!("{read}st.mk_lam(n, t, b, bi)\n");
+        assert_eq!(walks(&there), [(3, "Lean's", "a store's")]);
+        let same = format!("{read}Expr::lam(n, t, b, bi)\n");
+        assert_eq!(walks(&same), []);
+        let back = "match st.expr_view(e) {\n    TExprView::Let(n, t, v, b, nd) => Expr::let_e(n, t, v, b, nd),\n";
+        assert_eq!(walks(back), [(2, "a store's", "Lean's")]);
+        let kind = "matches!(e.view(), ExprView::ForallE { .. });\nst.mk_pi(n, t, b, bi); // ExprView::Lam { body }\n";
+        assert_eq!(walks(kind), []);
+    }
+
+    /// spec 014 FR20: a store's name made of a component, or taken apart, is found; one made of a Lean
+    /// name by the one function, a comment and a test's are not.
+    #[test]
+    fn a_second_spelling_of_names_is_found() {
+        let text = "\
+let id = slean_kernel_lean::names::name_id(st, n, ids);
+let id = st.mk_name_num(p, i.to_u64()?); // a cut number
+let v = match self.t.name_view(n) {
+// .mk_name_str(p, s)
+#[cfg(test)]
+mod tests {
+    fn f() {
+        b.mk_name_str(p, s);
+    }
+}
+let id = b.intern_name(NameView::Str(p, s));
+";
+        assert_eq!(
+            name_parts(text),
+            vec![
+                (2, ".mk_name_num("),
+                (3, ".name_view("),
+                (11, ".intern_name("),
+            ]
+        );
+    }
 
     /// spec 014 FR78: a number read with a default is found, on one line or across lines; a read
     /// whose failure is handled is not.

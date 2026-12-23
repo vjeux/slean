@@ -18,8 +18,92 @@ fn names_hash_like_lean() {
     assert_eq!(b.name_to_string(n), "_private.0.x");
     assert!(matches!(
         b.name_view(b.name_view(n).prefix()),
-        NameView::Num(_, 0)
+        NameView::Num(_, NameNumber::Small(0))
     ));
+}
+
+/// spec 014 FR78: a name's number is any natural number. Numbers from 2^64 on are other names than
+/// the same numbers cut to 64 bits and than the strings of their digits; Lean hashes them all as 17.
+#[test]
+fn a_name_s_number_has_any_size() {
+    let store = Store::new();
+    let mut b = store.builder();
+    let x = b.mk_name_from_dotted("x");
+    let two_64 = "18446744073709551616";
+    let texts = [
+        "0",
+        "17",
+        "18446744073709551615",
+        two_64,
+        "18446744073709551617",
+        "99999999999999999999",
+        "100000000000000000000",
+        "340282366920938463463374607431768211456",
+    ];
+    let ids = texts.map(|t| b.mk_name_num_of_digits(x, t));
+    for (i, &id) in ids.iter().enumerate() {
+        assert_eq!(b.name_to_string(id), format!("x.{}", texts[i]));
+        assert_eq!(b.mk_name_num_of_digits(x, &format!("00{}", texts[i])), id);
+        assert_eq!(b.mk_name_from_dotted(&format!("x.{}", texts[i])), id);
+        let NameView::Num(p, n) = b.name_view(id) else {
+            panic!("a number");
+        };
+        assert_eq!((p, n.small().is_some()), (x, i < 3));
+        let limbs = b.name_number_limbs(n);
+        assert_eq!(b.mk_name_num_of_limbs(x, &limbs), id);
+        assert_eq!(
+            b.mk_name_num_of_limbs(x, &[&limbs[..], &[0, 0]].concat()),
+            id
+        );
+        for (j, &other) in ids.iter().enumerate() {
+            assert_eq!(id == other, i == j);
+            let NameView::Num(_, m) = b.name_view(other) else {
+                panic!("a number");
+            };
+            assert_eq!(b.name_number_cmp(n, m), i.cmp(&j));
+        }
+    }
+    assert_eq!(b.mk_name_num(x, u64::MAX), ids[2]);
+    assert_eq!(b.mk_name_num_of_limbs(x, &[0, 1]), ids[3]);
+    assert_eq!(b.mk_name_num_of_limbs(x, &[1, 1]), ids[4]);
+    assert_eq!(b.mk_name_num_of_limbs(x, &[0, 0, 1]), ids[7]);
+    assert_ne!(b.mk_name_str(x, two_64), ids[3]);
+    assert_eq!(b.name_hash(ids[3]), hash::lean_mix_hash(b.name_hash(x), 17));
+    assert_eq!(b.name_hash(ids[3]), b.name_hash(ids[4]));
+    // What a file has for such a number is one of these texts and no other of the same number.
+    for (i, t) in texts.iter().enumerate() {
+        assert_eq!(crate::is_big_name_number(t), i >= 3, "{t}");
+        assert!(!crate::is_big_name_number(&format!("0{t}")), "0{t}");
+    }
+    for t in [
+        "",
+        "+18446744073709551616",
+        "1844674407370955161x",
+        "１８４４６７４４０７３７０９５５１６１６",
+    ] {
+        assert!(!crate::is_big_name_number(t), "{t:?}");
+    }
+}
+
+/// spec 014 FR78: an overlay that drops its terms keeps its names, those with a number from 2^64 on
+/// too, whatever big numbers it holds afterwards.
+#[test]
+fn an_overlay_s_long_numbers_outlive_its_terms() {
+    let store = Store::new();
+    let held = store
+        .builder()
+        .mk_name_from_dotted("x.18446744073709551616");
+    let frozen = store.freeze();
+    let mut l = frozen.local();
+    assert_eq!(l.mk_name_from_dotted("x.18446744073709551616"), held);
+    l.mk_nat_lit(&Natural::from_limbs(vec![1, 1]));
+    let n = l.mk_name_from_dotted("x.18446744073709551618");
+    assert!(n.is_local());
+    l.clear_terms();
+    l.mk_nat_lit(&Natural::from_limbs(vec![7, 7]));
+    assert_eq!(l.name_to_string(n), "x.18446744073709551618");
+    assert_eq!(l.mk_name_from_dotted("x.18446744073709551618"), n);
+    assert_ne!(l.mk_name_from_dotted("x.18446744073709551619"), n);
 }
 
 trait Prefix {
@@ -358,7 +442,7 @@ fn every_node_rebuilds_from_its_structural_fields() {
         b.mk_name_from_dotted("x.y"),
         b.mk_name_from_dotted("Nat.succ"),
     );
-    let n7 = b.intern_name(NameView::Num(x, 7));
+    let n7 = b.mk_name_num(x, 7);
     let pu = b.mk_param(u);
     let su = b.mk_succ(pu);
     let m = b.mk_max(pu, su);

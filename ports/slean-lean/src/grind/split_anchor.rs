@@ -141,12 +141,12 @@ pub fn entry_get_split_candidate_anchors(
 // The syntax quotations, built as Lean elaborates them (kinds and atoms from the compiled
 // quotations; the atoms' `SourceInfo.fromRef ref (canonical := false)`).
 
-crate::name! {
-    HEXNUM = "hexnum",
-    ANCHOR_KIND = "Lean.Parser.Tactic.anchor",
-    CASES_KIND = "Lean.Parser.Tactic.Grind.cases",
-    REF_ORD_KIND = "Lean.Parser.Tactic.Grind.grind_ref__/__",
-    REF_KIND = "Lean.Parser.Tactic.Grind.grind_ref_",
+names! {
+    HEXNUM = "hexnum";
+    ANCHOR_KIND = "Lean.Parser.Tactic.anchor";
+    CASES_KIND = "Lean.Parser.Tactic.Grind.cases";
+    REF_ORD_KIND = "Lean.Parser.Tactic.Grind.«grind_ref__/__»";
+    REF_KIND = "Lean.Parser.Tactic.Grind.grind_ref_";
 }
 
 use lean_types::init::prelude::{SourceInfo, SourceInfoApi, Syntax, SyntaxApi};
@@ -218,10 +218,10 @@ pub fn entry_mk_anchor_syntax(m: &mut CoreM<'_>, num_digits: &Nat, anchor: u64) 
     Ok(mk_anchor_syntax(m, num_digits, anchor))
 }
 
-crate::name! {
-    FALSE_ELIM = "False.elim",
-    FALSE_CASES_ON = "False.casesOn",
-    ID = "id",
+names! {
+    FALSE_ELIM = "False.elim";
+    FALSE_CASES_ON = "False.casesOn";
+    pub(crate) ID = "id";
 }
 
 /// `Action.getFalseProofEager?.go proof` (private): the proof of `False` under the subgoal's

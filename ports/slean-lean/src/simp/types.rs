@@ -11,8 +11,7 @@ use lean_obj::{LArray, Nat};
 use lean_types::lean::meta::tactic::simp::simp_theorems::Origin;
 use lean_types::lean::meta::tactic::simp::types::UsedSimps;
 
-crate::static_name! {
-    C_CONGR_THM = "congr.thm";
+names! {
     N_CAST = "cast";
     N_EQ_REC = "Eq.rec";
     N_EQ_NDREC = "Eq.ndrec";
@@ -624,7 +623,7 @@ pub fn used_simps_to_array(s: &UsedSimps) -> LArray<Origin> {
     LArray::from_vec(v.into_iter().map(|(o, _)| o).collect())
 }
 
-crate::static_name! {
+names! {
     N_EQ_OF_TO_NORM_POLY_EQ = "Nat.Internal.Linear.ExprCnstr.eq_of_toNormPoly_eq";
 }
 
@@ -752,7 +751,7 @@ pub fn context_set_config(
         .with_index_config(index_config)
 }
 
-crate::static_name! {
+names! {
     C_SIMP_NUM_STEPS = "Meta.Tactic.simp.numSteps";
 }
 

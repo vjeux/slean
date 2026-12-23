@@ -12,45 +12,9 @@
 //! index and an inverter bit, packed as `Fanin`'s `val`, `gate * 2 | invert`). A [`Fanin`] doubles
 //! as Lean's `Ref`: a node with an inverter bit.
 
-use std::collections::HashMap;
-use std::hash::{BuildHasherDefault, Hash, Hasher};
+use slean_base::hash::table::FxHashMap;
+use std::hash::Hash;
 use std::ops::Not;
-
-/// The FxHash of rustc: the caches hash small integer keys, where SipHash's cost dominates.
-#[derive(Default, Clone, Copy)]
-pub struct FxHasher(u64);
-
-impl Hasher for FxHasher {
-    #[inline]
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.write_u64(b as u64);
-        }
-    }
-    #[inline]
-    fn write_u64(&mut self, n: u64) {
-        self.0 = (self.0.rotate_left(5) ^ n).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
-    }
-    #[inline]
-    fn write_u32(&mut self, n: u32) {
-        self.write_u64(n as u64);
-    }
-    #[inline]
-    fn write_u8(&mut self, n: u8) {
-        self.write_u64(n as u64);
-    }
-    #[inline]
-    fn write_usize(&mut self, n: usize) {
-        self.write_u64(n as u64);
-    }
-    #[inline]
-    fn finish(&self) -> u64 {
-        self.0
-    }
-}
-
-/// A `HashMap` with [`FxHasher`].
-pub type FxHashMap<K, V> = HashMap<K, V, BuildHasherDefault<FxHasher>>;
 
 /// `Std.Sat.AIG.Fanin` (and `Ref`): a node index and an inverter bit, as `gate * 2 | invert`.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

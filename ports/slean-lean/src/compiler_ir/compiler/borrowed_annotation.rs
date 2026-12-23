@@ -3,7 +3,7 @@
 use lean_types::OptionApi;
 use lean_types::lean::expr::Expr;
 
-crate::static_name! {
+names! {
     BORROWED = "borrowed";
 }
 

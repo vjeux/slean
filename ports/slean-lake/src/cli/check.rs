@@ -848,13 +848,6 @@ fn names_str(ns: &LArray<Name>) -> String {
     format!("#[{}]", v.join(", "))
 }
 
-/// `"A.b".toName`-style literals: a name from its dotted components.
-fn name_lit(s: &str) -> Name {
-    use lean_types::init::prelude::NameApi;
-    s.split('.')
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
-}
-
 fn string_to_name(s: &LString) -> Name {
     slean_init::core_data::init::meta::defs::string_to_name(s.clone())
 }
@@ -1501,34 +1494,34 @@ pub fn run_kernels(export_path: FilePath, ctx: &Obj, st: &Obj) -> Result<(), IoE
 pub fn primitive_targets(_ctx: &Obj, _st: &Obj) -> Result<LArray<Name>, IoError> {
     Ok(LArray::from_vec(
         [
-            "Nat.add",
-            "Nat.sub",
-            "Nat.mul",
-            "Nat.pow",
-            "Nat.gcd",
-            "Nat.div",
-            "Nat.mod",
-            "Nat.beq",
-            "Nat.ble",
-            "Nat.land",
-            "Nat.lor",
-            "Nat.xor",
-            "Nat.shiftLeft",
-            "Nat.shiftRight",
-            "String.ofList",
-            "Char.ofNat",
-            "List",
-            "eagerReduce",
-            "Nat",
-            "String",
-            "String.mk",
-            "Char",
-            "optParam",
-            "autoParam",
-            "semiOutParam",
-            "outParam",
+            name!("Nat.add"),
+            name!("Nat.sub"),
+            name!("Nat.mul"),
+            name!("Nat.pow"),
+            name!("Nat.gcd"),
+            name!("Nat.div"),
+            name!("Nat.mod"),
+            name!("Nat.beq"),
+            name!("Nat.ble"),
+            name!("Nat.land"),
+            name!("Nat.lor"),
+            name!("Nat.xor"),
+            name!("Nat.shiftLeft"),
+            name!("Nat.shiftRight"),
+            name!("String.ofList"),
+            name!("Char.ofNat"),
+            name!("List"),
+            name!("eagerReduce"),
+            name!("Nat"),
+            name!("String"),
+            name!("String.mk"),
+            name!("Char"),
+            name!("optParam"),
+            name!("autoParam"),
+            name!("semiOutParam"),
+            name!("outParam"),
         ]
-        .map(name_lit)
+        .map(slean_lean::data::names::of)
         .to_vec(),
     ))
 }
@@ -1543,10 +1536,16 @@ pub fn primitive_targets(_ctx: &Obj, _st: &Obj) -> Result<LArray<Name>, IoError>
 )]
 pub fn builtin_targets(ctx: &Obj, _st: &Obj) -> Result<LArray<Name>, IoError> {
     let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
-    let sound = name_lit("Quot.sound");
+    let sound = lean_name!("Quot.sound");
     let mut additional = Vec::new();
     if legal.iter().any(|n| *n == sound) {
-        additional.extend(["Quot", "Quot.mk", "Quot.lift", "Quot.ind"].map(name_lit));
+        let quot = [
+            name!("Quot"),
+            name!("Quot.mk"),
+            name!("Quot.lift"),
+            name!("Quot.ind"),
+        ];
+        additional.extend(quot.map(slean_lean::data::names::of));
     }
     Ok(LArray::from_vec(additional))
 }
@@ -2085,9 +2084,13 @@ pub fn resolve_external_kernels(cfg: Obj) -> Result<Obj, IoError> {
 )]
 pub fn standard_axioms() -> LArray<Name> {
     LArray::from_vec(
-        ["propext", "Classical.choice", "Quot.sound"]
-            .map(name_lit)
-            .to_vec(),
+        [
+            name!("propext"),
+            name!("Classical.choice"),
+            name!("Quot.sound"),
+        ]
+        .map(slean_lean::data::names::of)
+        .to_vec(),
     )
 }
 

@@ -1,4 +1,4 @@
--- spec 027 FR36: native pipe projections (`|>.f`, `|>.i`, `|>.f a b`) and hole binders (`_`) in
+-- spec 023 FR114: pipe projections (`|>.f`, `|>.i`, `|>.f a b`) and hole binders (`_`) in
 -- `fun`, `∀`, `let`, and `have`.
 set_option linter.unusedVariables true
 

@@ -7,14 +7,14 @@
 //! on it, so `leanchecker` replayed every declaration on one thread (lean-bench kernel-check:
 //! 2.7 s with v4.36.0-slean.1.5.0, 41 s with 1.6.0).
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_olean::closure::ModName;
 use slean_pack::adapter::PartInfo;
 use slean_pack::format::Ref;
 use slean_pack::raw::Pack;
 use slean_pack::terms::{TermMap, TermTables};
-use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, ExprView, NameView, NatValue, TermsMut};
+use slean_term::decl::{ConstantInfo, Parts};
+use slean_term::{ExprId, ExprView, NameId, NameView, NatValue, TermsMut};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -222,24 +222,18 @@ impl Package {
                     return Ok(Vec::new());
                 };
                 let (start, end) = self.parts[p].consts;
-                let map = self.map.as_ref();
+                let mut rows = Rows {
+                    tt: &tt,
+                    map: self.map.as_ref(),
+                    b,
+                    memo: &memo,
+                };
                 (start..end)
                     .map(|i| {
                         let r = consts.get(i).map_err(|x| e(&x))?;
                         let ci = slean_pack::adapter::const_info(&r, &lists, &values)
                             .map_err(|x| e(&x))?;
-                        let mut k = slean_olean::decls::to_kernel(&ci).map_err(|x| e(&x))?;
-                        if let Some(m) = map {
-                            map_names(&mut k, &mut |n| mapped(&m.names, n.0).map_err(|x| e(&x)))?;
-                        } else {
-                            map_names(&mut k, &mut |n| {
-                                tt.check_name(n.0).map(|()| n).map_err(|x| e(&x))
-                            })?;
-                        }
-                        map_exprs(&mut k, &mut |x| {
-                            expr(&tt, map, b, &memo, x).map_err(|x| e(&x))
-                        })?;
-                        Ok(k)
+                        ci.map(&mut rows).map_err(|x| e(&x))
                     })
                     .collect()
             },
@@ -266,6 +260,37 @@ fn components(tt: &TermTables<'_>, mut id: u32) -> Result<ModName, String> {
     Ok(out)
 }
 
+/// A constant of a pack into the store: the store's names and terms for the pack's rows, and counts of 32 bits.
+struct Rows<'a, 't, T> {
+    tt: &'a TermTables<'t>,
+    map: Option<&'a TermMap>,
+    b: &'a mut T,
+    memo: &'a [AtomicU32],
+}
+
+impl<T: TermsMut> Parts<NameId, ExprId, u64> for Rows<'_, '_, T> {
+    type Name = NameId;
+    type Expr = ExprId;
+    type Count = u32;
+    type Error = String;
+    fn name(&mut self, n: NameId) -> Result<NameId, String> {
+        match self.map {
+            Some(m) => mapped(&m.names, n.0),
+            None => self
+                .tt
+                .check_name(n.0)
+                .map(|()| n)
+                .map_err(|x| x.to_string()),
+        }
+    }
+    fn expr(&mut self, e: ExprId) -> Result<ExprId, String> {
+        expr(self.tt, self.map, self.b, self.memo, e)
+    }
+    fn count(&mut self, c: u64, what: &'static str) -> Result<u32, String> {
+        u32::try_from(c).map_err(|_| format!("{what} {c} exceeds 32 bits"))
+    }
+}
+
 /// The store's id of row `id` of a pack's table, as [`Package::thaw_mapped`] interned it.
 fn mapped<T: Copy>(table: &[T], id: u32) -> Result<T, String> {
     table
@@ -277,7 +302,7 @@ fn mapped<T: Copy>(table: &[T], id: u32) -> Result<T, String> {
 /// The view `v` of an expression row with the store's ids of what it names (its children are
 /// the store's already), through `m` ([`Package::thaw_mapped`]).
 fn view_mapped(m: &TermMap, v: ExprView) -> Result<ExprView, String> {
-    let n = |x: slean_term::NameId| mapped(&m.names, x.0);
+    let n = |x: NameId| mapped(&m.names, x.0);
     Ok(match v {
         ExprView::Sort(l) => ExprView::Sort(mapped(&m.levels, l.0)?),
         ExprView::Const(c, ls) => ExprView::Const(n(c)?, mapped(&m.lists, ls.0)?),
@@ -367,81 +392,4 @@ fn expr(
         done.push(id);
     }
     done.pop().ok_or_else(|| "an empty expression".to_string())
-}
-
-/// Every name of `c` (its own, its universe parameters', its block's, its constructors', its
-/// inductive type's, its rules' constructors') through `f`.
-fn map_names(
-    c: &mut ConstantInfo,
-    f: &mut dyn FnMut(slean_term::NameId) -> Result<slean_term::NameId, String>,
-) -> Result<(), String> {
-    let cval = match c {
-        ConstantInfo::Axiom(v) => &mut v.cval,
-        ConstantInfo::Defn(v) => &mut v.cval,
-        ConstantInfo::Thm(v) => &mut v.cval,
-        ConstantInfo::Opaque(v) => &mut v.cval,
-        ConstantInfo::Quot(v) => &mut v.cval,
-        ConstantInfo::Induct(v) => &mut v.cval,
-        ConstantInfo::Ctor(v) => &mut v.cval,
-        ConstantInfo::Rec(v) => &mut v.cval,
-    };
-    cval.name = f(cval.name)?;
-    for p in cval.level_params.iter_mut() {
-        *p = f(*p)?;
-    }
-    let lists: Vec<&mut Vec<slean_term::NameId>> = match c {
-        ConstantInfo::Defn(v) => vec![&mut v.all],
-        ConstantInfo::Thm(v) => vec![&mut v.all],
-        ConstantInfo::Opaque(v) => vec![&mut v.all],
-        ConstantInfo::Induct(v) => vec![&mut v.all, &mut v.ctors],
-        ConstantInfo::Rec(v) => {
-            for r in v.rules.iter_mut() {
-                r.ctor = f(r.ctor)?;
-            }
-            vec![&mut v.all]
-        }
-        ConstantInfo::Ctor(v) => {
-            v.induct = f(v.induct)?;
-            vec![]
-        }
-        ConstantInfo::Axiom(_) | ConstantInfo::Quot(_) => vec![],
-    };
-    for l in lists {
-        for n in l.iter_mut() {
-            *n = f(*n)?;
-        }
-    }
-    Ok(())
-}
-
-/// Every expression of `c` (its type, its value, its rules' right-hand sides) through `f`.
-fn map_exprs(
-    c: &mut ConstantInfo,
-    f: &mut dyn FnMut(ExprId) -> Result<ExprId, String>,
-) -> Result<(), String> {
-    match c {
-        ConstantInfo::Axiom(v) => v.cval.ty = f(v.cval.ty)?,
-        ConstantInfo::Defn(v) => {
-            v.cval.ty = f(v.cval.ty)?;
-            v.value = f(v.value)?;
-        }
-        ConstantInfo::Thm(v) => {
-            v.cval.ty = f(v.cval.ty)?;
-            v.value = f(v.value)?;
-        }
-        ConstantInfo::Opaque(v) => {
-            v.cval.ty = f(v.cval.ty)?;
-            v.value = f(v.value)?;
-        }
-        ConstantInfo::Quot(v) => v.cval.ty = f(v.cval.ty)?,
-        ConstantInfo::Induct(v) => v.cval.ty = f(v.cval.ty)?,
-        ConstantInfo::Ctor(v) => v.cval.ty = f(v.cval.ty)?,
-        ConstantInfo::Rec(v) => {
-            v.cval.ty = f(v.cval.ty)?;
-            for r in &mut v.rules {
-                r.rhs = f(r.rhs)?;
-            }
-        }
-    }
-    Ok(())
 }

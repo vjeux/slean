@@ -455,7 +455,7 @@ pub fn check_defaults(m: &mut TermM<'_>, field_infos: &LArray<StructFieldInfo>) 
     Ok(())
 }
 
-static_names! {
+names! {
     ELAB_STRUCTURE_RESOLUTION_ORDER = "Elab.structure.resolutionOrder";
 }
 
@@ -1134,7 +1134,7 @@ pub fn field_normalize_expr(
     Ok(Prod::new(e, s))
 }
 
-static_names! {
+names! {
     AUTO_PARAM = "autoParam";
 }
 
@@ -1360,7 +1360,7 @@ pub fn mk_ctor_l_ctx(
     Ok(Prod::new(lctx, s))
 }
 
-static_names! {
+names! {
     ELAB_STRUCTURE = "Elab.structure";
 }
 
@@ -1428,7 +1428,7 @@ fn mk_ctor_core(
         use lean_types::init::prelude::SyntaxApi;
         let n = <Syntax as SyntaxApi>::node(
             lean_types::init::prelude::SourceInfo::none(),
-            name_of("null"),
+            name_of(name!("null")),
             binders,
         );
         let msg = text("Expecting binders that update binder kinds of type parameters.");
@@ -2126,7 +2126,7 @@ pub fn mk_remaining_projections(
     let s2 = s.clone();
     let infos = term::with_local_decl(
         m,
-        name_of("self"),
+        name_of(name!("self")),
         lean_types::lean::expr::BinderInfo::Default as u8,
         struct_type,
         0,
@@ -2260,7 +2260,7 @@ pub fn mk_remaining_projections(
     Ok(Prod::new(LArray::from_vec(infos), s))
 }
 
-static_names! {
+names! {
     ID_NAME = "id";
 }
 
@@ -2573,7 +2573,7 @@ pub fn mk_delete_private_field_hint(
     )
 }
 
-static_names! {
+names! {
     DEFAULT_CTOR_NAME = "mk";
 }
 
@@ -2868,7 +2868,7 @@ pub fn expand_parents(
     Ok(LArray::from_vec(out))
 }
 
-static_names! {
+names! {
     PARSER_COMMAND_CLASS_TK = "Lean.Parser.Command.classTk";
     PARSER_COMMAND_STRUCT_SIMPLE_BINDER = "Lean.Parser.Command.structSimpleBinder";
     PARSER_COMMAND_STRUCT_EXPLICIT_BINDER = "Lean.Parser.Command.structExplicitBinder";
@@ -3077,7 +3077,7 @@ fn expand_field_binder(
     Ok(views)
 }
 
-static_names! {
+names! {
     CLASS_ATTR = "class";
 }
 
@@ -4577,7 +4577,7 @@ fn with_fields_step(
     }
 }
 
-static_names! {
+names! {
     PARSER_TERM_TYPE_ASCRIPTION = "Lean.Parser.Term.typeAscription";
     PARSER_TERM_HYGIENIC_LPAREN = "Lean.Parser.Term.hygienicLParen";
     HYGIENE_INFO_KIND = "hygieneInfo";
@@ -4625,7 +4625,7 @@ fn quote_type_ascription(m: &TermM<'_>, val_stx: Syntax, field_type: Syntax) -> 
     );
     let ty = slean_init::core_data::init::prelude::syntax_node1(
         info.clone(),
-        name_of("null"),
+        name_of(name!("null")),
         field_type,
     );
     slean_init::core_data::init::prelude::syntax_node5(
@@ -4644,8 +4644,9 @@ fn quote_fun(m: &TermM<'_>, binders: LArray<Syntax>, val_stx: Syntax) -> Syntax 
     use lean_types::init::prelude::SyntaxApi;
     let rf = m.inner().inner().ctx().r#ref().clone();
     let info = slean_init::core_data::init::prelude::source_info_from_ref(&rf, false);
-    let null =
-        |args: LArray<Syntax>| <Syntax as SyntaxApi>::node(info.clone(), name_of("null"), args);
+    let null = |args: LArray<Syntax>| {
+        <Syntax as SyntaxApi>::node(info.clone(), name_of(name!("null")), args)
+    };
     let basic = slean_init::core_data::init::prelude::syntax_node4(
         info.clone(),
         PARSER_TERM_BASIC_FUN.get().clone(),
@@ -5059,7 +5060,7 @@ pub fn elab_structure_command_mk_inductive_view(
     use lean_types::lean::elab::structure::StructViewApi;
     let view = structure_syntax_to_view(m, Modifiers::from_obj(modifiers), Syntax::from_obj(stx))?;
     let level_names = view.to_inductive_view().level_names().clone();
-    trace(m, &name_of("Elab.structure"), || {
+    trace(m, &name_of(name!("Elab.structure")), || {
         let names: Vec<MessageData> = level_names
             .iter()
             .map(|n| crate::data::vocab::message::message_of_name(n.clone()))

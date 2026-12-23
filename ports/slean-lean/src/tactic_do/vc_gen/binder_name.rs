@@ -14,7 +14,6 @@ use crate::sym::instantiate_s::beta_rev_s;
 use crate::tactic::calls;
 use crate::tactic_do::do_::conjunctive_pre::match_expr;
 use crate::tactic_do::util::{get_app_args, get_app_fn, has_macro_scopes, is_const_of};
-use crate::tactic_do_name;
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
@@ -23,11 +22,11 @@ use lean_types::lean::meta::r#match::matcher_app::basic::MatcherAppApi;
 use lean_types::monad::VCGenM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    PROD_MK = "Prod.mk",
-    BINDER_NAME_HINT = "binderNameHint",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    TRACE_VCGEN = "Elab.Tactic.Do.vcgen",
+names! {
+    PROD_MK = "Prod.mk";
+    BINDER_NAME_HINT = "binderNameHint";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    TRACE_VCGEN = "Elab.Tactic.Do.vcgen";
 }
 
 /// `stateMatcherAltNames? f`: the binder names of the matcher a state lambda applies to its own

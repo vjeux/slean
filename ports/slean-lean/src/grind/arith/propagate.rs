@@ -10,7 +10,6 @@ use crate::grind::arith::comm_ring::ring_id::{
 };
 use crate::grind::goal_types::{get_root, push_eq};
 use crate::grind::handles::{Res, core, meta, sym};
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -20,34 +19,34 @@ use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    NAT = "Nat",
-    INT = "Int",
-    RAT = "Rat",
-    BIT_VEC = "BitVec",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    INT64 = "Int64",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    H_AND = "HAnd.hAnd",
-    H_OR = "HOr.hOr",
-    H_XOR = "HXor.hXor",
-    H_SHIFT_LEFT = "HShiftLeft.hShiftLeft",
-    H_SHIFT_RIGHT = "HShiftRight.hShiftRight",
-    H_MUL = "HMul.hMul",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    NAT_AND_CONGR = "Lean.Grind.Nat.and_congr",
-    NAT_OR_CONGR = "Lean.Grind.Nat.or_congr",
-    NAT_XOR_CONGR = "Lean.Grind.Nat.xor_congr",
-    NAT_SHIFT_LEFT_CONGR = "Lean.Grind.Nat.shiftLeft_congr",
-    NAT_SHIFT_RIGHT_CONGR = "Lean.Grind.Nat.shiftRight_congr",
-    ZERO_MUL_CONGR = "Lean.Grind.Semiring.zero_mul_congr",
-    ONE_MUL_CONGR = "Lean.Grind.Semiring.one_mul_congr",
-    MUL_ZERO_CONGR = "Lean.Grind.Semiring.mul_zero_congr",
-    MUL_ONE_CONGR = "Lean.Grind.Semiring.mul_one_congr",
+names! {
+    NAT = "Nat";
+    INT = "Int";
+    RAT = "Rat";
+    BIT_VEC = "BitVec";
+    UINT8 = "UInt8";
+    UINT16 = "UInt16";
+    UINT32 = "UInt32";
+    INT64 = "Int64";
+    INT8 = "Int8";
+    INT16 = "Int16";
+    INT32 = "Int32";
+    H_AND = "HAnd.hAnd";
+    H_OR = "HOr.hOr";
+    H_XOR = "HXor.hXor";
+    H_SHIFT_LEFT = "HShiftLeft.hShiftLeft";
+    H_SHIFT_RIGHT = "HShiftRight.hShiftRight";
+    H_MUL = "HMul.hMul";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    NAT_AND_CONGR = "Lean.Grind.Nat.and_congr";
+    NAT_OR_CONGR = "Lean.Grind.Nat.or_congr";
+    NAT_XOR_CONGR = "Lean.Grind.Nat.xor_congr";
+    NAT_SHIFT_LEFT_CONGR = "Lean.Grind.Nat.shiftLeft_congr";
+    NAT_SHIFT_RIGHT_CONGR = "Lean.Grind.Nat.shiftRight_congr";
+    ZERO_MUL_CONGR = "Lean.Grind.Semiring.zero_mul_congr";
+    ONE_MUL_CONGR = "Lean.Grind.Semiring.one_mul_congr";
+    MUL_ZERO_CONGR = "Lean.Grind.Semiring.mul_zero_congr";
+    MUL_ONE_CONGR = "Lean.Grind.Semiring.mul_one_congr";
 }
 
 fn app_args(e: &Expr) -> Vec<Expr> {

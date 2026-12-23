@@ -1,9 +1,9 @@
 import Lean
 open Lean Elab Command
 
-/-! spec 027 FR28: an operator tree resolves its head (`toTree`'s `resolveId? f`, `resolveName`'s
+/-! spec 023 FR114: an operator tree resolves its head (`toTree`'s `resolveId? f`, `resolveName`'s
 `CompletionInfo.id`) before its operands, first in the tree's node: `Eq✝` for `binrel%`,
-`HAdd.hAdd✝` for `binop%`. The native elaborator's trees made no such node. -/
+`HAdd.hAdd✝` for `binop%`. -/
 
 def foo (n : Nat) : Nat := n + 1
 

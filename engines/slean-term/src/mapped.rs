@@ -90,7 +90,10 @@ impl Frozen {
         if let Some(i) = first_bad(&names, |i| match d.names.get(i).view() {
             NameView::Anonymous => true,
             NameView::Str(p, s) => names.has(p.0) && strs.has(s.0),
-            NameView::Num(p, _) => names.has(p.0),
+            NameView::Num(p, NameNumber::Small(_)) => names.has(p.0),
+            NameView::Num(p, NameNumber::Big(digits)) => {
+                names.has(p.0) && strs.has(digits.0) && is_big_name_number(self.str(digits))
+            }
         }) {
             note("name", i);
         }

@@ -25,9 +25,9 @@ lean_obj::global! {
     pub static INST_INHABITED_EXPR: Obj = "l_Lean_instInhabitedExpr";
 }
 
-crate::name! {
-    N_EQ = "Eq",
-    N_NE = "Ne",
+names! {
+    N_EQ = "Eq";
+    N_NE = "Ne";
 }
 
 /// `s.vars[x]!`.

@@ -6,7 +6,6 @@
 //! Safe code over lean-types handles; its C entries
 //! are generated (by its `#[lean_export]` attributes).
 
-use crate::name;
 use crate::sym::arith::insts::{
     get_char_info, get_no_zero_div_inst_q, get_pow_identity_inst_q, mk_is_linear_preorder_inst_q,
     mk_is_partial_order_inst_q, mk_is_preorder_inst_q, mk_lawful_order_lt_inst_q,
@@ -35,48 +34,48 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    GRIND_RING = "grind.ring",
-    NAT = "Nat",
-    OF_COMM_SEMIRING = "Lean.Grind.CommRing.OfCommSemiring.ofCommSemiring",
-    COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing",
-    RING_TO_SEMIRING = "Lean.Grind.Ring.toSemiring",
-    COMM_RING_TO_COMM_SEMIRING = "Lean.Grind.CommRing.toCommSemiring",
-    COMM_RING = "Lean.Grind.CommRing",
-    RING = "Lean.Grind.Ring",
-    SEMIRING = "Lean.Grind.Semiring",
-    COMM_SEMIRING = "Lean.Grind.CommSemiring",
-    NAT_MODULE = "Lean.Grind.NatModule",
-    SEMIRING_TO_NAT_MODULE = "Lean.Grind.Semiring.toNatModule",
-    HADD = "HAdd",
-    INST_HADD = "instHAdd",
-    SEMIRING_TO_ADD = "Lean.Grind.Semiring.toAdd",
-    HMUL = "HMul",
-    INST_HMUL = "instHMul",
-    SEMIRING_TO_MUL = "Lean.Grind.Semiring.toMul",
-    HSUB = "HSub",
-    INST_HSUB = "instHSub",
-    RING_TO_SUB = "Lean.Grind.Ring.toSub",
-    NEG = "Neg",
-    RING_TO_NEG = "Lean.Grind.Ring.toNeg",
-    HPOW = "HPow",
-    SEMIRING_NPOW = "Lean.Grind.Semiring.npow",
-    NAT_CAST = "NatCast",
-    SEMIRING_NAT_CAST = "Lean.Grind.Semiring.natCast",
-    INT_CAST = "IntCast",
-    RING_INT_CAST = "Lean.Grind.Ring.intCast",
-    ADD = "Add",
-    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel",
-    INST_IS_CHAR_P_Q = "Lean.Grind.Ring.OfSemiring.instIsCharPQOfAddRightCancel",
-    INST_NO_NAT_ZERO_DIVISORS_Q = "Lean.Grind.Ring.OfSemiring.instNoNatZeroDivisorsQOfAddRightCancel",
-    FIELD = "Lean.Grind.Field",
-    OF_SEMIRING_Q = "Lean.Grind.Ring.OfSemiring.Q",
-    COMM_SEMIRING_TO_SEMIRING = "Lean.Grind.CommSemiring.toSemiring",
-    ORDERED_RING = "Lean.Grind.OrderedRing",
-    LE = "LE",
-    LT = "LT",
-    LE_LE = "LE.le",
-    LT_LT = "LT.lt",
+names! {
+    GRIND_RING = "grind.ring";
+    NAT = "Nat";
+    OF_COMM_SEMIRING = "Lean.Grind.CommRing.OfCommSemiring.ofCommSemiring";
+    COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing";
+    RING_TO_SEMIRING = "Lean.Grind.Ring.toSemiring";
+    COMM_RING_TO_COMM_SEMIRING = "Lean.Grind.CommRing.toCommSemiring";
+    COMM_RING = "Lean.Grind.CommRing";
+    RING = "Lean.Grind.Ring";
+    SEMIRING = "Lean.Grind.Semiring";
+    COMM_SEMIRING = "Lean.Grind.CommSemiring";
+    NAT_MODULE = "Lean.Grind.NatModule";
+    SEMIRING_TO_NAT_MODULE = "Lean.Grind.Semiring.toNatModule";
+    HADD = "HAdd";
+    INST_HADD = "instHAdd";
+    SEMIRING_TO_ADD = "Lean.Grind.Semiring.toAdd";
+    HMUL = "HMul";
+    INST_HMUL = "instHMul";
+    SEMIRING_TO_MUL = "Lean.Grind.Semiring.toMul";
+    HSUB = "HSub";
+    INST_HSUB = "instHSub";
+    RING_TO_SUB = "Lean.Grind.Ring.toSub";
+    NEG = "Neg";
+    RING_TO_NEG = "Lean.Grind.Ring.toNeg";
+    HPOW = "HPow";
+    SEMIRING_NPOW = "Lean.Grind.Semiring.npow";
+    NAT_CAST = "NatCast";
+    SEMIRING_NAT_CAST = "Lean.Grind.Semiring.natCast";
+    INT_CAST = "IntCast";
+    RING_INT_CAST = "Lean.Grind.Ring.intCast";
+    ADD = "Add";
+    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel";
+    INST_IS_CHAR_P_Q = "Lean.Grind.Ring.OfSemiring.instIsCharPQOfAddRightCancel";
+    INST_NO_NAT_ZERO_DIVISORS_Q = "Lean.Grind.Ring.OfSemiring.instNoNatZeroDivisorsQOfAddRightCancel";
+    FIELD = "Lean.Grind.Field";
+    OF_SEMIRING_Q = "Lean.Grind.Ring.OfSemiring.Q";
+    COMM_SEMIRING_TO_SEMIRING = "Lean.Grind.CommSemiring.toSemiring";
+    ORDERED_RING = "Lean.Grind.OrderedRing";
+    pub(crate) LE = "LE";
+    pub(crate) LT = "LT";
+    LE_LE = "LE.le";
+    LT_LT = "LT.lt";
 }
 
 /// `mkConst n us`.

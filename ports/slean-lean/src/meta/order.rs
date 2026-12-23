@@ -13,7 +13,7 @@ use lean_obj::LArray;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_CCPO = "Lean.Order.CCPO";
     N_COMPLETE_LATTICE = "Lean.Order.CompleteLattice";
     N_INST_CCPO_PI = "Lean.Order.instCCPOPi";

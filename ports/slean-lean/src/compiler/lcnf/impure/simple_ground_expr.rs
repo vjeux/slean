@@ -778,7 +778,7 @@ pub fn compile_to_simple_ground_expr(
     d.go(code)
 }
 
-crate::static_name! {
+names! {
     COMPILER_SIMPLE_GROUND = "Compiler.simpleGround";
 }
 
@@ -846,7 +846,7 @@ lean_obj::import! {
 )]
 pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Compiler.simpleGround", true)],
+        &[(name!("Compiler.simpleGround"), true)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "SimpleGroundExpr"],
             &["Lean", "Compiler", "LCNF", "initFn"],

@@ -16,5 +16,5 @@ pub mod options_startup;
 pub mod trace_startup;
 pub mod vc_gen;
 
-/// Name and constant helpers (`tactic_do_name!`, `cexpr!`): exported macros.
+/// Name and constant helpers (`tactic_do_name!`, `const_exprs!`): exported macros.
 pub mod util;

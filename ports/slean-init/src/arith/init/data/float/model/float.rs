@@ -141,7 +141,7 @@ mod tests {
     /// ties to even), infinity past the largest finite float.
     #[test]
     fn naturals_round_to_their_nearest_binary64() {
-        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+        let mut random = slean_base::random::Random::new(0);
         for n in (0u64..2000).chain([
             (1 << 53) - 1,
             1 << 53,
@@ -150,10 +150,7 @@ mod tests {
             u64::MAX,
         ]) {
             assert_eq!(of_nat(nat(n)), (n as f64).to_bits(), "{n}");
-            x = x
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let r = x >> (x % 64);
+            let r = random.bits() >> random.below(64);
             assert_eq!(of_nat(nat(r)), (r as f64).to_bits(), "{r}");
         }
         for k in [60u64, 100, 400, 1023] {

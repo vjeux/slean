@@ -13,7 +13,7 @@ use crate::m;
 use lean_obj::Nat;
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
 
-crate::static_name! {
+names! {
     N_NAT_SUCC = "Nat.succ";
     C_LEVEL_STEP = "Meta.isLevelDefEq.step";
 }

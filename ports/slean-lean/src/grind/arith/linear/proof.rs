@@ -15,7 +15,6 @@ use crate::grind::arith::linear::linear_m as lm;
 use crate::grind::handles::Res;
 
 use crate::m;
-use crate::name;
 use lean_obj::{Int, Nat, Value};
 use lean_types::Boxed;
 use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, ExprApi as LinExprApi};
@@ -37,54 +36,54 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::hash_map::HashMapExt;
 
-name! {
-    LT_NORM = "Lean.Grind.Linarith.lt_norm",
-    LE_NORM = "Lean.Grind.Linarith.le_norm",
-    NOT_LE_NORM = "Lean.Grind.Linarith.not_le_norm",
-    NOT_LT_NORM = "Lean.Grind.Linarith.not_lt_norm",
-    CR_LT_INT_MODULE = "Lean.Grind.CommRing.lt_int_module",
-    CR_LE_INT_MODULE = "Lean.Grind.CommRing.le_int_module",
-    OF_LT = "Lean.Grind.IntModule.OfNatModule.of_lt",
-    OF_LE = "Lean.Grind.IntModule.OfNatModule.of_le",
-    OF_NOT_LE = "Lean.Grind.IntModule.OfNatModule.of_not_le",
-    OF_NOT_LT = "Lean.Grind.IntModule.OfNatModule.of_not_lt",
-    OF_EQ = "Lean.Grind.IntModule.OfNatModule.of_eq",
-    OF_DISEQ = "Lean.Grind.IntModule.OfNatModule.of_diseq",
-    LT_LT_COMBINE = "Lean.Grind.Linarith.lt_lt_combine",
-    LE_LT_COMBINE = "Lean.Grind.Linarith.le_lt_combine",
-    LE_LE_COMBINE = "Lean.Grind.Linarith.le_le_combine",
-    ZERO_LT_ONE = "Lean.Grind.Linarith.zero_lt_one",
-    LE_OF_EQ = "Lean.Grind.Linarith.le_of_eq",
-    CR_EQ_INT_MODULE = "Lean.Grind.CommRing.eq_int_module",
-    DISEQ_SPLIT_RESOLVE = "Lean.Grind.Linarith.diseq_split_resolve",
-    DISEQ_NORM = "Lean.Grind.Linarith.diseq_norm",
-    CR_DISEQ_INT_MODULE = "Lean.Grind.CommRing.diseq_int_module",
-    DISEQ_NEG = "Lean.Grind.Linarith.diseq_neg",
-    EQ_DISEQ_SUBST = "Lean.Grind.Linarith.eq_diseq_subst",
-    EQ_DISEQ_SUBST1 = "Lean.Grind.Linarith.eq_diseq_subst1",
-    EQ_NORM = "Lean.Grind.Linarith.eq_norm",
-    EQ_NEG = "Lean.Grind.Linarith.eq_neg",
-    EQ_COEFF = "Lean.Grind.Linarith.eq_coeff",
-    EQ_EQ_SUBST = "Lean.Grind.Linarith.eq_eq_subst",
-    LT_UNSAT = "Lean.Grind.Linarith.lt_unsat",
-    DISEQ_UNSAT = "Lean.Grind.Linarith.diseq_unsat",
-    CR_LT_NORM = "Lean.Grind.CommRing.lt_norm",
-    CR_LE_NORM = "Lean.Grind.CommRing.le_norm",
-    CR_NOT_LE_NORM = "Lean.Grind.CommRing.not_le_norm",
-    CR_NOT_LT_NORM = "Lean.Grind.CommRing.not_lt_norm",
-    CR_LT_MUL = "Lean.Grind.CommRing.lt_mul",
-    CR_LE_MUL = "Lean.Grind.CommRing.le_mul",
-    CR_INV_INT_EQ = "Lean.Grind.CommRing.inv_int_eq'",
-    CR_LT_CANCEL_VAR = "Lean.Grind.CommRing.lt_cancel_var",
-    CR_LE_CANCEL_VAR = "Lean.Grind.CommRing.le_cancel_var",
-    CR_EQ_NORM = "Lean.Grind.CommRing.eq_norm",
-    CR_STEPWISE_INV = "Lean.Grind.CommRing.Stepwise.inv",
-    CR_STEPWISE_EQ_MUL = "Lean.Grind.CommRing.Stepwise.eq_mul",
-    CR_EQ_CANCEL_VAR = "Lean.Grind.CommRing.eq_cancel_var",
-    CR_DISEQ_NORM = "Lean.Grind.CommRing.diseq_norm",
-    CR_STEPWISE_DISEQ_MUL = "Lean.Grind.CommRing.Stepwise.diseq_mul",
-    CR_DISEQ_CANCEL_VAR = "Lean.Grind.CommRing.diseq_cancel_var",
-    H = "h",
+names! {
+    LT_NORM = "Lean.Grind.Linarith.lt_norm";
+    LE_NORM = "Lean.Grind.Linarith.le_norm";
+    NOT_LE_NORM = "Lean.Grind.Linarith.not_le_norm";
+    NOT_LT_NORM = "Lean.Grind.Linarith.not_lt_norm";
+    CR_LT_INT_MODULE = "Lean.Grind.CommRing.lt_int_module";
+    CR_LE_INT_MODULE = "Lean.Grind.CommRing.le_int_module";
+    OF_LT = "Lean.Grind.IntModule.OfNatModule.of_lt";
+    OF_LE = "Lean.Grind.IntModule.OfNatModule.of_le";
+    OF_NOT_LE = "Lean.Grind.IntModule.OfNatModule.of_not_le";
+    OF_NOT_LT = "Lean.Grind.IntModule.OfNatModule.of_not_lt";
+    OF_EQ = "Lean.Grind.IntModule.OfNatModule.of_eq";
+    OF_DISEQ = "Lean.Grind.IntModule.OfNatModule.of_diseq";
+    LT_LT_COMBINE = "Lean.Grind.Linarith.lt_lt_combine";
+    LE_LT_COMBINE = "Lean.Grind.Linarith.le_lt_combine";
+    LE_LE_COMBINE = "Lean.Grind.Linarith.le_le_combine";
+    ZERO_LT_ONE = "Lean.Grind.Linarith.zero_lt_one";
+    LE_OF_EQ = "Lean.Grind.Linarith.le_of_eq";
+    CR_EQ_INT_MODULE = "Lean.Grind.CommRing.eq_int_module";
+    DISEQ_SPLIT_RESOLVE = "Lean.Grind.Linarith.diseq_split_resolve";
+    DISEQ_NORM = "Lean.Grind.Linarith.diseq_norm";
+    CR_DISEQ_INT_MODULE = "Lean.Grind.CommRing.diseq_int_module";
+    DISEQ_NEG = "Lean.Grind.Linarith.diseq_neg";
+    EQ_DISEQ_SUBST = "Lean.Grind.Linarith.eq_diseq_subst";
+    EQ_DISEQ_SUBST1 = "Lean.Grind.Linarith.eq_diseq_subst1";
+    EQ_NORM = "Lean.Grind.Linarith.eq_norm";
+    EQ_NEG = "Lean.Grind.Linarith.eq_neg";
+    EQ_COEFF = "Lean.Grind.Linarith.eq_coeff";
+    EQ_EQ_SUBST = "Lean.Grind.Linarith.eq_eq_subst";
+    LT_UNSAT = "Lean.Grind.Linarith.lt_unsat";
+    DISEQ_UNSAT = "Lean.Grind.Linarith.diseq_unsat";
+    CR_LT_NORM = "Lean.Grind.CommRing.lt_norm";
+    CR_LE_NORM = "Lean.Grind.CommRing.le_norm";
+    CR_NOT_LE_NORM = "Lean.Grind.CommRing.not_le_norm";
+    CR_NOT_LT_NORM = "Lean.Grind.CommRing.not_lt_norm";
+    CR_LT_MUL = "Lean.Grind.CommRing.lt_mul";
+    CR_LE_MUL = "Lean.Grind.CommRing.le_mul";
+    CR_INV_INT_EQ = "Lean.Grind.CommRing.inv_int_eq'";
+    CR_LT_CANCEL_VAR = "Lean.Grind.CommRing.lt_cancel_var";
+    CR_LE_CANCEL_VAR = "Lean.Grind.CommRing.le_cancel_var";
+    CR_EQ_NORM = "Lean.Grind.CommRing.eq_norm";
+    CR_STEPWISE_INV = "Lean.Grind.CommRing.Stepwise.inv";
+    CR_STEPWISE_EQ_MUL = "Lean.Grind.CommRing.Stepwise.eq_mul";
+    CR_EQ_CANCEL_VAR = "Lean.Grind.CommRing.eq_cancel_var";
+    CR_DISEQ_NORM = "Lean.Grind.CommRing.diseq_norm";
+    CR_STEPWISE_DISEQ_MUL = "Lean.Grind.CommRing.Stepwise.diseq_mul";
+    CR_DISEQ_CANCEL_VAR = "Lean.Grind.CommRing.diseq_cancel_var";
+    H = "h";
 }
 
 fn lin<'b, 'a>(m: &'b mut LinearProofM<'a>) -> &'b mut LinearM<'a> {
@@ -1353,19 +1352,19 @@ pub fn entry_ring_diseq_cnstr_to_expr_proof(
 // `setInconsistent`, `propagateImpEq` and the decision-variable collection (`collectDecVars`).
 // ---------------------------------------------------------------------------------------------
 
-name! {
-    RARRAY = "Lean.RArray",
-    LIN_EXPR = "Lean.Grind.Linarith.Expr",
-    LIN_POLY = "Lean.Grind.Linarith.Poly",
-    CR_EXPR = "Lean.Grind.CommRing.Expr",
-    CR_POLY = "Lean.Grind.CommRing.Poly",
-    N_E = "e",
-    N_P = "p",
-    N_RE = "re",
-    N_RP = "rp",
-    N_CTX = "ctx",
-    N_RCTX = "rctx",
-    IMP_EQ = "Lean.Grind.Linarith.imp_eq",
+names! {
+    RARRAY = "Lean.RArray";
+    LIN_EXPR = "Lean.Grind.Linarith.Expr";
+    LIN_POLY = "Lean.Grind.Linarith.Poly";
+    CR_EXPR = "Lean.Grind.CommRing.Expr";
+    CR_POLY = "Lean.Grind.CommRing.Poly";
+    N_E = "e";
+    N_P = "p";
+    N_RE = "re";
+    N_RP = "rp";
+    N_CTX = "ctx";
+    N_RCTX = "rctx";
+    IMP_EQ = "Lean.Grind.Linarith.imp_eq";
 }
 
 type FoundVars = crate::grind::var_rename::FoundVars;

@@ -15,30 +15,30 @@ use crate::meta::basic::MetaOps;
 
 use crate::meta::expr_match::safe::{app_of, spine};
 
-crate::meta_match_name! {
-    ITE = "ite",
-    DITE = "dite",
-    COND = "cond",
-    NOT = "Not",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
-    BOOL_COND_POS = "Bool.cond_pos",
-    BOOL_COND_NEG = "Bool.cond_neg",
+names! {
+    ITE = "ite";
+    DITE = "dite";
+    COND = "cond";
+    NOT = "Not";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
+    BOOL_COND_POS = "Bool.cond_pos";
+    BOOL_COND_NEG = "Bool.cond_neg";
 }
 
-crate::meta_match_name! {
-    PSUM_CASES_ON = "PSum.casesOn",
-    PSIGMA_CASES_ON = "PSigma.casesOn",
-    MATCH_DEBUG = "Meta.Match.debug",
+names! {
+    PSUM_CASES_ON = "PSum.casesOn";
+    PSIGMA_CASES_ON = "PSigma.casesOn";
+    MATCH_DEBUG = "Meta.Match.debug";
 }
 
 // spec 036 FR4: `if_pos`/`if_neg`/`dif_pos`/`dif_neg` were renamed to `ite_eq_left` etc. in v4.34.
 
-crate::meta_match_name! {
-    ITE_EQ_LEFT = "ite_eq_left",
-    ITE_EQ_RIGHT = "ite_eq_right",
-    DITE_EQ_LEFT = "dite_eq_left",
-    DITE_EQ_RIGHT = "dite_eq_right",
+names! {
+    ITE_EQ_LEFT = "ite_eq_left";
+    ITE_EQ_RIGHT = "ite_eq_right";
+    DITE_EQ_LEFT = "dite_eq_left";
+    DITE_EQ_RIGHT = "dite_eq_right";
 }
 
 fn result(expr: Expr, proof: Option<Expr>) -> SimpResult {

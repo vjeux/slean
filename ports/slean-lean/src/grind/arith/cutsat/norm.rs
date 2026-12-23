@@ -6,7 +6,6 @@
 
 use super::var::mk_var;
 use crate::grind::handles::{Res, meta, sym};
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_types::Option as LOption;
@@ -15,12 +14,12 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
 
-name! {
-    OF_NAT = "OfNat.ofNat",
-    NEG = "Neg.neg",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
+names! {
+    OF_NAT = "OfNat.ofNat";
+    NEG = "Neg.neg";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
 }
 
 /// `toLinearExpr e generation`: `e` as a linear expression; other terms become variables

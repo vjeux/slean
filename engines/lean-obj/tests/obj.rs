@@ -703,3 +703,24 @@ fn a_replaced_element_whose_release_unwinds_leaves_the_new_one() {
         "the constructor holds the new field"
     );
 }
+
+/// spec 010 FR2: a number below 0, an `Int` that unsafe code cast to `Nat`, has no `u64`, though its low word is that of a
+/// small number, and it is told apart from the number of the same digits.
+#[test]
+fn a_number_below_zero_is_no_u64() {
+    use lean_obj::{Int, Nat, Value};
+    let below = |digits: &[u64]| Nat::from_obj(Int::from_parts(true, digits).into_obj());
+    let word = below(&[u64::MAX]);
+    assert_eq!((word.low_u64(), word.to_u64()), (1, None));
+    assert_eq!(word.saturating_usize(), usize::MAX);
+    assert!(word.is_below_zero() && word != Nat::from_u64(u64::MAX));
+    let long = below(&[0, 64]);
+    let digits = Nat::from_limbs(&[0, 64]);
+    assert_eq!((long.to_u64(), digits.to_u64()), (None, None));
+    assert!(long.is_below_zero() && !digits.is_below_zero() && !Nat::small(3).is_below_zero());
+    assert!(long < digits && digits > long && long != digits && long == below(&[0, 64]));
+    assert!(below(&[0, 65]) < long && long < word);
+    for n in [0, 1, 1 << 63, u64::MAX] {
+        assert_eq!(Nat::from_u64(n).to_u64(), Some(n));
+    }
+}

@@ -11,7 +11,6 @@
 use super::linear_m::{get_one, get_struct, modify_struct_with, set_term_struct_id};
 use crate::grind::handles::{Res, panic_m, throw_error};
 use crate::m;
-use crate::name;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ordered::linarith::{Poly, PolyView};
 use lean_types::lean::data::persistent_array::PersistentArray;
@@ -29,8 +28,8 @@ use lean_types::{List, Option as LOption};
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
-name! {
-    EQ = "Eq",
+names! {
+    EQ = "Eq";
 }
 
 /// `mkVar e mark`: `e`'s variable in the current structure, created (with empty bound, disequality

@@ -1175,7 +1175,7 @@ pub(crate) fn stale_file(
     if let Some(changed) = changed_file(env, files) {
         return Some(changed);
     }
-    let read: rustc_hash::FxHashSet<_> = files.iter().flatten().collect();
+    let read: slean_base::hash::table::FxHashSet<_> = files.iter().flatten().collect();
     let mut at = ReadNow::default();
     let header = crate::env::environment::header(env);
     header.module_names().iter().find_map(|m| {

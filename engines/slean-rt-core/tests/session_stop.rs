@@ -562,13 +562,8 @@ fn what_stops_after_a_run_is_over_ends_nothing() {
 /// Allocates and frees Lean objects and Rust blocks of many sizes until `stop`, some freed by
 /// another thread, checking that each holds what was written to it when it is freed.
 fn churn(seed: u64, stop: &AtomicBool) -> u64 {
-    let mut x = seed | 1;
-    let mut next = move || {
-        x ^= x << 13;
-        x ^= x >> 7;
-        x ^= x << 17;
-        x
-    };
+    let mut random = slean_base::random::Random::new(seed);
+    let mut next = move || random.bits();
     let mut live: Vec<(Box<[u64]>, u64)> = Vec::new();
     let mut n = 0u64;
     while !stop.load(Ordering::Relaxed) {

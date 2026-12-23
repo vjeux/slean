@@ -48,16 +48,16 @@ use crate::core::rt::message::{MessageData, ToMessageData};
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-    META_TACTIC_BV_EPR = "Meta.Tactic.bv.epr",
-    INST_CONST = "Std.Tactic.BVDecide.EPR.BitVec.instConst",
-    EQ = "Eq",
-    BOOL = "Bool",
-    BOOL_TRUE = "Bool.true",
-    BOOL_NOT = "Bool.not",
-    TRUE = "True",
-    OF_EQ_TRUE = "of_eq_true",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
+    META_TACTIC_BV_EPR = "Meta.Tactic.bv.epr";
+    INST_CONST = "Std.Tactic.BVDecide.EPR.BitVec.instConst";
+    EQ = "Eq";
+    BOOL = "Bool";
+    BOOL_TRUE = "Bool.true";
+    BOOL_NOT = "Bool.not";
+    TRUE = "True";
+    OF_EQ_TRUE = "of_eq_true";
 }
 
 fn idx(n: &Nat) -> usize {

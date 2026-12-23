@@ -9,7 +9,6 @@
 //! store is made again from them where Lean's code made or changed them ([`super::goal_fields`]).
 
 use crate::grind::goal_types::{gs_field, modify_goal_state};
-use crate::name;
 use crate::sym::expr_match::safe::app_args;
 use lean_obj::external::{ManagedClass, ManagedValue};
 use lean_obj::{LArray, Nat, Obj, Value};
@@ -24,7 +23,7 @@ use lean_types::lean::meta::tactic::grind::types::{
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::sync::OnceLock;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{CongrArg, CongrKind, EGraphCore, ENodeData, node_flag};
@@ -104,13 +103,13 @@ pub(super) struct Apps {
     pub(super) filled: u32,
 }
 
-name! {
-    NESTED_PROOF = "Lean.Grind.nestedProof",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
-    EQ = "Eq",
-    OPT_PARAM = "optParam",
-    OUT_PARAM = "outParam",
-    AUTO_PARAM = "autoParam",
+names! {
+    NESTED_PROOF = "Lean.Grind.nestedProof";
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable";
+    EQ = "Eq";
+    OPT_PARAM = "optParam";
+    OUT_PARAM = "outParam";
+    AUTO_PARAM = "autoParam";
 }
 
 fn egraph_class() -> ManagedClass<EGraphSlot> {
@@ -851,8 +850,7 @@ pub(crate) fn goal_contains_expr(goal: &Goal, e: &Expr) -> bool {
 /// The terms in the congruence table.
 pub(crate) fn goal_congr_table_exprs(g: &mut GoalM<'_>) -> Vec<Expr> {
     with_goal_egraph_ref(g, |eg| {
-        let mut ids = Vec::new();
-        eg.core.congr_table_entries(&mut ids);
+        let ids = eg.core.congr_table_entries();
         ids.into_iter()
             .map(|id| eg.exprs[id.0 as usize].clone())
             .collect()

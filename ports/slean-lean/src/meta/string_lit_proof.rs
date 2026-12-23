@@ -14,7 +14,7 @@ use lean_obj::Nat;
 
 use crate::core::rt::views::*;
 
-crate::static_name! {
+names! {
     N_CHAR = "Char";
     N_CHAR_OF_NAT = "Char.ofNat";
     N_LIST_NIL = "List.nil";

@@ -45,7 +45,6 @@ pub mod lift_let;
 pub mod lit_values;
 pub mod loose_bvars_s;
 pub mod max_fvar;
-pub mod names;
 pub mod object_ptr;
 pub mod offset;
 pub mod options_startup;

@@ -178,7 +178,7 @@ pub fn eta_struct_reduce(
     )
 }
 
-crate::static_name! {
+names! {
     N_SELF = "self";
 }
 

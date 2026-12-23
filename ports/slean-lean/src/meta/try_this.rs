@@ -15,7 +15,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::try_this::{Suggestion, SuggestionText, SuggestionTextView};
 use lean_types::lean::syntax::Range;
 
-crate::static_name! {
+names! {
     O_INPUT_WIDTH = "format.inputWidth";
 }
 

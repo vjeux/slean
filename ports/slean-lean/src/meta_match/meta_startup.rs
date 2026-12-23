@@ -49,13 +49,12 @@ pub fn init_fn_meta_ind_pred_below()
         2,
     );
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.IndPredBelow")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.IndPredBelow")).into_inner(),
         false,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.IndPredBelow.match"))
-            .into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.IndPredBelow.match")).into_inner(),
         false,
         r.clone(),
     )
@@ -76,28 +75,27 @@ pub fn init_fn_meta_size_of() -> Result<lean_obj::Obj, lean_types::init::system:
         2,
     );
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.sizeOf")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.sizeOf")).into_inner(),
         false,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.sizeOf.minor")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.sizeOf.minor")).into_inner(),
         false,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.sizeOf.minor.step"))
-            .into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.sizeOf.minor.step")).into_inner(),
         false,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.sizeOf.aux")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.sizeOf.aux")).into_inner(),
         false,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.sizeOf.loop")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.sizeOf.loop")).into_inner(),
         false,
         r.clone(),
     )

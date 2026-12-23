@@ -43,12 +43,8 @@ static INT_ZERO: LeanLazy<Int> = LeanLazy::new(|| Int::from_i64(0));
 /// `Poly.num 0`.
 static POLY_ZERO: LeanLazy<Poly> = LeanLazy::new(|| Poly::num(INT_ZERO.get().clone()));
 /// `(default : Expr)`: `.const `_inhabitedExprDummy []`.
-static DEFAULT_EXPR: LeanLazy<Expr> = LeanLazy::new(|| {
-    Expr::r#const(
-        crate::sym::names::make("_inhabitedExprDummy"),
-        lean_types::List::nil(),
-    )
-});
+static DEFAULT_EXPR: LeanLazy<Expr> =
+    LeanLazy::new(|| Expr::r#const(lean_name!("_inhabitedExprDummy"), lean_types::List::nil()));
 static LE_CNSTR_DEFAULT: LeanLazy<LeCnstr> = LeanLazy::new(|| {
     le_cnstr(
         POLY_ZERO.get().clone(),

@@ -1215,116 +1215,19 @@ fn with_locals(
     if names.is_empty() && left.is_empty() {
         return chk.ctx.dec.expr(&mut chk.st, x.as_obj());
     }
-    let named = |n: NameId| names.get(&n).or_else(|| left.get(&n)).copied();
-    with_variables(chk, &named, x, &mut FxHashMap::default())
-}
-
-/// `x` decoded, a free variable that `named` knows as what it says: the decoder decodes what has no
-/// free variable (and the other free variables); the rest is rebuilt here (memoized by object).
-fn with_variables(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    named: &dyn Fn(NameId) -> Option<ExprId>,
-    x: &Expr,
-    memo: &mut FxHashMap<usize, ExprId>,
-) -> ExprId {
-    use lean_types::expr_data::ExprDataApi as _;
-    use lean_types::lean::expr::{BinderInfo as LBI, ExprView as V, FVarIdApi as _};
-    let decode = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x: &Expr| -> ExprId {
-        chk.ctx.dec.expr(&mut chk.st, x.as_obj())
-    };
-    if !x.has_fvar() {
-        return decode(chk, x);
-    }
-    if let Some(&id) = memo.get(&x.as_obj().addr()) {
-        return id;
-    }
-    let bi = |b: &LBI| match b {
-        LBI::Default => TBinderInfo::Default,
-        LBI::Implicit => TBinderInfo::Implicit,
-        LBI::StrictImplicit => TBinderInfo::StrictImplicit,
-        LBI::InstImplicit => TBinderInfo::InstImplicit,
-    };
-    let id = match x.view() {
-        V::Fvar { fvar_id } => {
-            let n = chk.ctx.name_id(&mut chk.st, fvar_id.name());
-            match named(n) {
-                Some(v) => v,
-                None => decode(chk, x),
-            }
-        }
-        V::App { r#fn, arg } => {
-            let f = with_variables(chk, named, r#fn, memo);
-            let a = with_variables(chk, named, arg, memo);
-            chk.st.mk_app(f, a)
-        }
-        V::Lam {
-            binder_name,
-            binder_type,
-            body,
-            binder_info,
-        } => {
-            let n = chk.ctx.name_id(&mut chk.st, binder_name);
-            let d = with_variables(chk, named, binder_type, memo);
-            let b = with_variables(chk, named, body, memo);
-            chk.st.mk_lam(n, d, b, bi(&binder_info))
-        }
-        V::ForallE {
-            binder_name,
-            binder_type,
-            body,
-            binder_info,
-        } => {
-            let n = chk.ctx.name_id(&mut chk.st, binder_name);
-            let d = with_variables(chk, named, binder_type, memo);
-            let b = with_variables(chk, named, body, memo);
-            chk.st.mk_pi(n, d, b, bi(&binder_info))
-        }
-        V::LetE {
-            decl_name,
-            r#type,
-            value,
-            body,
-            nondep,
-        } => {
-            let n = chk.ctx.name_id(&mut chk.st, decl_name);
-            let t = with_variables(chk, named, r#type, memo);
-            let v = with_variables(chk, named, value, memo);
-            let b = with_variables(chk, named, body, memo);
-            chk.st.mk_let(n, t, v, b, nondep)
-        }
-        V::Mdata { data_0, expr } => {
-            // The map as the decoder numbers it (by its object), over the term rebuilt here.
-            let shell = Expr::mdata(data_0.clone(), Expr::bvar(lean_obj::Nat::small(0)));
-            let s = decode(chk, &shell);
-            let TExprView::MData(m, _) = chk.st.expr_view(s) else {
-                unreachable!("annotated");
-            };
-            let b = with_variables(chk, named, expr, memo);
-            chk.st.mk_mdata(m, b)
-        }
-        V::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } => {
-            let n = chk.ctx.name_id(&mut chk.st, type_name);
-            let s = with_variables(chk, named, r#struct, memo);
-            let i = chk.ctx.dec.proj_idx(idx);
-            chk.st.mk_proj(n, i, s)
-        }
-        _ => decode(chk, x),
-    };
-    memo.insert(x.as_obj().addr(), id);
-    id
+    decode_with(chk, &|n| names.get(&n).or_else(|| left.get(&n)).copied(), x)
 }
 
 /// The variables of binders the engine has left, by name, where a goal that code of Lean's made under one waits for its
 /// value (a delayed assignment names them): that code may give the goal one at a later term. A variable without a name
-/// yet never was Lean's.
+/// yet never was Lean's. (Two variables of one name would be one of Meta's: the later one is taken, not the one that a
+/// table's order gives, spec 010 FR81.)
 fn left_binders(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> FxHashMap<NameId, ExprId> {
     use slean_meta_arena::simp_arith::ArithHost as _;
     let assigns = chk.ctx.arena.delayed_assigns();
-    let vars: Vec<ExprId> = assigns.flat_map(|da| da.fvars.iter().copied()).collect();
+    let mut vars: Vec<ExprId> = assigns.flat_map(|da| da.fvars.iter().copied()).collect();
+    vars.sort_unstable();
+    vars.dedup();
     let mut left = FxHashMap::default();
     for x in vars {
         if let TExprView::FVar(i) = chk.st.expr_view(x)

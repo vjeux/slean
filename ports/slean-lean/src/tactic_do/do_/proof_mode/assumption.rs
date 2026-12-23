@@ -12,7 +12,6 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
     parse_and_q, parse_empty_hyp_q, parse_hyp_q, parse_mgoal_q, with_hyps,
 };
 use crate::tactic_do::util::{app_c1, meta, panic_at};
-use crate::tactic_do_name;
 use lean_types::List;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{HypApi, MGoal, MGoalApi};
@@ -20,13 +19,13 @@ use lean_types::lean::expr::{Expr, ExprApi};
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    SPRED_ENTAILS_REFL = "Std.Do.SPred.entails.refl",
-    ASSUMPTION_RIGHT = "Std.Do.SPred.Tactic.Assumption.right",
-    ASSUMPTION_LEFT = "Std.Do.SPred.Tactic.Assumption.left",
-    TAUTOLOGICAL = "Std.Do.SPred.Tactic.tautological",
-    PROP_AS_SPRED_TAUTOLOGY = "Std.Do.SPred.Tactic.PropAsSPredTautology",
-    EXACT_FROM_TAUTOLOGY = "Std.Do.SPred.Tactic.Exact.from_tautology",
+names! {
+    SPRED_ENTAILS_REFL = "Std.Do.SPred.entails.refl";
+    ASSUMPTION_RIGHT = "Std.Do.SPred.Tactic.Assumption.right";
+    ASSUMPTION_LEFT = "Std.Do.SPred.Tactic.Assumption.left";
+    TAUTOLOGICAL = "Std.Do.SPred.Tactic.tautological";
+    PROP_AS_SPRED_TAUTOLOGY = "Std.Do.SPred.Tactic.PropAsSPredTautology";
+    EXACT_FROM_TAUTOLOGY = "Std.Do.SPred.Tactic.Exact.from_tautology";
 }
 
 /// `MGoal.assumption goal`: a hypothesis definitionally equal to the target, the most recent

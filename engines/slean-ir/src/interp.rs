@@ -16,6 +16,7 @@
 //! One `Interp` runs per thread at a time ([`with_interpreter`]); native code can re-enter it, so
 //! its state sits behind an `UnsafeCell` and is never borrowed across a call that can re-enter.
 
+use slean_base::hash::table::by_key;
 use slean_base::session_cache::Fresh as _;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 #[cfg(test)]
@@ -1298,6 +1299,15 @@ struct StubEnvs {
     by_identity: FxMap<(u64, (usize, usize)), u64>,
 }
 
+impl StubEnvs {
+    /// All of them, the first noted first: of several that give a function the first is asked, whatever the table's order
+    /// is (spec 010 FR81).
+    fn in_order(&self) -> Vec<Arc<SharedEnv>> {
+        let all = by_key(&self.by_number).into_iter();
+        all.map(|(_, (_, e))| e.clone()).collect()
+    }
+}
+
 fn stub_envs() -> &'static RwLock<StubEnvs> {
     static S: OnceLock<RwLock<StubEnvs>> = OnceLock::new();
     S.get_or_init(Default::default)
@@ -1645,9 +1655,13 @@ fn raise_unknown(f: FnId) -> ! {
 /// spec 044 FR27: the environments sessions recorded ([`session_envs`], [`last_session_env`]),
 /// for compiled code's call back for a declaration the environment it would use lacks.
 fn recorded_session_envs() -> Vec<Arc<SharedEnv>> {
-    let mut out: Vec<Arc<SharedEnv>> = session_envs().read().unwrap().values().cloned().collect();
-    out.extend(any_session_env());
-    out
+    // (the lock let go before `last_session_env`'s is taken)
+    let mut all: Vec<_> = {
+        let all = session_envs().read().unwrap();
+        by_key(&all).into_iter().map(|(_, e)| e.clone()).collect()
+    };
+    all.extend(any_session_env());
+    all
 }
 
 /// spec 044 FR33, FR34: the environments of sessions: first the imports the bound session made, which took or
@@ -1667,13 +1681,7 @@ fn sessions_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
 /// declaration` inside compiled code, which nothing unwinds, and the process ended (a cold in-process
 /// Lake build of Mathlib, `Mathlib.Linter.declTypeLinter._lam_0._boxed`).
 pub fn kept_envs() -> impl Iterator<Item = Arc<SharedEnv>> {
-    let stubs: Vec<Arc<SharedEnv>> = stub_envs()
-        .read()
-        .unwrap()
-        .by_number
-        .values()
-        .map(|(_, e)| e.clone())
-        .collect();
+    let stubs = stub_envs().read().unwrap().in_order();
     let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
     sessions_envs().chain(stubs).chain(registered)
 }
@@ -1699,13 +1707,7 @@ pub fn log_no_holder(site: &str, f: FnId) {
         Some(e) => format!("{:?} holds {}", e.identity(), holds(&*e, f)),
         None => "none".to_string(),
     };
-    let stubs: Vec<Arc<SharedEnv>> = stub_envs()
-        .read()
-        .unwrap()
-        .by_number
-        .values()
-        .map(|(_, e)| e.clone())
-        .collect();
+    let stubs = stub_envs().read().unwrap().in_order();
     let registered: Vec<Arc<SharedEnv>> = env_registry().read().unwrap().clone();
     let (i, ih) = count(&session_import_env_list());
     let (r, rh) = count(&recorded_session_envs());

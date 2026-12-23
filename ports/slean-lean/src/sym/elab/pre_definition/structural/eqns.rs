@@ -16,10 +16,10 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    EQNS = "Elab.definition.structural.eqns",
-    X = "x",
-    R = "r",
+names! {
+    EQNS = "Elab.definition.structural.eqns";
+    X = "x";
+    pub(crate) R = "r";
 }
 
 fn cls() -> &'static Name {

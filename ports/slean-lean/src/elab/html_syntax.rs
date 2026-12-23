@@ -1636,7 +1636,8 @@ pub mod formatters {
     use lean_types::monad::FormatterM;
 
     fn html_kind(last: &str) -> lean_types::init::prelude::Name {
-        crate::data::data::options::name(&format!("Lean.Html.Syntax.{last}"))
+        use lean_types::init::prelude::{Name, NameApi as _};
+        Name::str(lean_name!("Lean.Html.Syntax"), lean_obj::LString::new(last))
     }
 
     /// `tagName.formatter`: `Formatter.visitAtom `Lean.Html.Syntax.tagName`.
@@ -1682,7 +1683,8 @@ pub mod combinator_formatters {
     type R = Result<Obj, Exception>;
 
     fn html_kind(last: &str) -> lean_types::init::prelude::Name {
-        crate::data::data::options::name(&format!("Lean.Html.Syntax.{last}"))
+        use lean_types::init::prelude::{Name, NameApi as _};
+        Name::str(lean_name!("Lean.Html.Syntax"), lean_obj::LString::new(last))
     }
 
     fn s(x: &str) -> Obj {

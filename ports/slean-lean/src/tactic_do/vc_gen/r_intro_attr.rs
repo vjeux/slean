@@ -18,8 +18,8 @@ use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::tactic_do_name! {
-    PROD_FORALL_INTRO = "Prod.forall_intro",
+names! {
+    PROD_FORALL_INTRO = "Prod.forall_intro";
 }
 
 /// `eval_prio default`.

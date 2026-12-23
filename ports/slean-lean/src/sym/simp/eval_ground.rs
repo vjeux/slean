@@ -5,8 +5,6 @@
 //! The values, their operations and their `ToExpr` forms are `DSimp/EvalGround.lean`'s port
 //! (`d_simp::eval_ground`); `EvalM`'s `EvalStepConfig` is a plain argument. Safe code over
 //! lean-types handles; its C entry (`evalGround`) is generated (by its `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::d_simp::eval_ground::{
     BinOp, Ty, Val, beq, bin_op, complement, get_val, neg, pow_nat, to_expr, ty_of, type_expr,
 };
@@ -28,23 +26,23 @@ use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 use slean_init::arith::init::data::bit_vec::basic as bv;
 
-name! {
-    EQ_REFL = "Eq.refl",
-    EQ = "Eq",
-    EQ_SELF = "eq_self",
-    EQ_FALSE = "eq_false",
-    STRING = "String",
-    CHAR = "Char",
-    INT = "Int",
-    BITVEC = "BitVec",
-    FIN = "Fin",
-    OF_NAT = "OfNat.ofNat",
-    BITVEC_INST_OF_NAT = "BitVec.instOfNat",
-    CHAR_OF_NAT = "Char.ofNat",
-    NOT_TRUE_EQ = "Lean.Sym.not_true_eq",
-    NOT_FALSE_EQ = "Lean.Sym.not_false_eq",
-    TRUE = "True",
-    FALSE = "False",
+names! {
+    EQ_REFL = "Eq.refl";
+    EQ = "Eq";
+    EQ_SELF = "eq_self";
+    EQ_FALSE = "eq_false";
+    STRING = "String";
+    CHAR = "Char";
+    INT = "Int";
+    BITVEC = "BitVec";
+    FIN = "Fin";
+    OF_NAT = "OfNat.ofNat";
+    BITVEC_INST_OF_NAT = "BitVec.instOfNat";
+    CHAR_OF_NAT = "Char.ofNat";
+    NOT_TRUE_EQ = "Lean.Sym.not_true_eq";
+    NOT_FALSE_EQ = "Lean.Sym.not_false_eq";
+    TRUE = "True";
+    FALSE = "False";
 }
 
 type Cfg = EvalStepConfig;
@@ -485,7 +483,7 @@ fn pred_step(
     b: &Expr,
     r: bool,
 ) -> Res<SResult> {
-    let name = crate::sym::names::make(&format!("{thm}_eq_{}", if r { "true" } else { "false" }));
+    let name = lean_types::names::printed(&format!("{thm}_eq_{r}"));
     let mut h = c0(&name);
     if let Some(n) = extra {
         h = Expr::app(h, n.clone());
@@ -1725,32 +1723,32 @@ fn eval_usize_to_nat(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
     }
     let e = share(sym(d), crate::data::vocab::expr::mk_nat_lit(n))?;
     let bound = crate::data::vocab::expr::mk_nat_lit(size);
-    let nm = |s: &str| crate::sym::names::make(s);
-    let nat = Expr::r#const(nm("Nat"), lvls(&[]));
+    let nm = crate::data::names::of;
+    let nat = Expr::r#const(nm(name!("Nat")), lvls(&[]));
     let lt = crate::data::vocab::expr::mk_app4(
-        Expr::r#const(nm("LT.lt"), lvls(&[Level::zero()])),
+        Expr::r#const(nm(name!("LT.lt")), lvls(&[Level::zero()])),
         nat.clone(),
-        Expr::r#const(nm("instLTNat"), lvls(&[])),
+        Expr::r#const(nm(name!("instLTNat")), lvls(&[])),
         e.clone(),
         bound.clone(),
     );
     let refl_true = crate::data::vocab::expr::mk_app2(
-        Expr::r#const(nm("Eq.refl"), lvls(&[Level::succ(Level::zero())])),
-        Expr::r#const(nm("Bool"), lvls(&[])),
-        Expr::r#const(nm("Bool.true"), lvls(&[])),
+        Expr::r#const(nm(name!("Eq.refl")), lvls(&[Level::succ(Level::zero())])),
+        Expr::r#const(nm(name!("Bool")), lvls(&[])),
+        Expr::r#const(nm(name!("Bool.true")), lvls(&[])),
     );
     let h = crate::data::vocab::expr::mk_app3(
-        Expr::r#const(nm("of_decide_eq_true"), lvls(&[])),
+        Expr::r#const(nm(name!("of_decide_eq_true")), lvls(&[])),
         lt,
         crate::data::vocab::expr::mk_app2(
-            Expr::r#const(nm("Nat.decLt"), lvls(&[])),
+            Expr::r#const(nm(name!("Nat.decLt")), lvls(&[])),
             e.clone(),
             bound,
         ),
         refl_true,
     );
     let proof = crate::data::vocab::expr::mk_app2(
-        Expr::r#const(nm("USize.toNat_ofNat_of_lt_32"), lvls(&[])),
+        Expr::r#const(nm(name!("USize.toNat_ofNat_of_lt_32")), lvls(&[])),
         e.clone(),
         h,
     );

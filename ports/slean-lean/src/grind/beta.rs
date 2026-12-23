@@ -7,15 +7,14 @@
 use crate::grind::handles::{Res, get_enode, grind, meta, trace_goal};
 use crate::grind::meta_calls::mk_eq;
 use crate::m;
-use crate::name;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::grind::types::{EMatchDiagSource, ENode, SplitSource};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    CLS_BETA = "grind.beta",
+names! {
+    CLS_BETA = "grind.beta";
 }
 
 /// `foldEqc e init f`: `f` over `e`'s equivalence class, starting at `e`.

@@ -20,7 +20,7 @@ type Res<T> = Result<T, Exception>;
 /// holds their addresses.
 #[derive(Default)]
 struct Visited {
-    addrs: slean_leanobj::fx::FxHashSet<usize>,
+    addrs: slean_base::hash::table::FxHashSet<usize>,
     keep: Vec<Expr>,
 }
 

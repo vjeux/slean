@@ -10,7 +10,6 @@ use crate::core::rt::message::of_text;
 use crate::grind::arith::util::{is_int_type, is_nat_type, quote_if_arith_term, shrink};
 use crate::grind::handles::{Res, config, meta, throw_error};
 use crate::m;
-use crate::name;
 use crate::sym::arith::to_expr::int_to_expr;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::closure::Closure;
@@ -40,19 +39,19 @@ lean_obj::global! {
     pub static CUTSAT_EXT: SolverExtension<State> = "l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt";
 }
 
-name! {
-    FIN = "Fin",
-    BIT_VEC = "BitVec",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    UINT64 = "UInt64",
-    USIZE = "USize",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    ISIZE = "ISize",
+names! {
+    FIN = "Fin";
+    BIT_VEC = "BitVec";
+    UINT8 = "UInt8";
+    UINT16 = "UInt16";
+    UINT32 = "UInt32";
+    UINT64 = "UInt64";
+    USIZE = "USize";
+    INT8 = "Int8";
+    INT16 = "Int16";
+    INT32 = "Int32";
+    INT64 = "Int64";
+    ISIZE = "ISize";
 }
 
 /// The typed containers of cutsat's state (its fields are generic objects in lean-types).
@@ -793,9 +792,9 @@ pub fn gcd_coeffs_prime(p: &Poly) -> Nat {
 // Cutsat/CommRing.lean: the nonlinear-polynomial probes.
 // ---------------------------------------------------------------------------------------------
 
-crate::name! {
-    NL_HMUL = "HMul.hMul",
-    NL_HPOW = "HPow.hPow",
+names! {
+    NL_HMUL = "HMul.hMul";
+    NL_HPOW = "HPow.hPow";
 }
 
 fn is_app_of_name(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
@@ -852,8 +851,8 @@ pub fn entry_poly_get_generation(g: &mut GoalM<'_>, p: Poly) -> Res<Nat> {
     poly_get_generation_go(g, &p, Nat::small(0))
 }
 
-crate::name! {
-    CLS_LIA_ASSERT_NONLINEAR = "grind.lia.assert.nonlinear",
+names! {
+    CLS_LIA_ASSERT_NONLINEAR = "grind.lia.assert.nonlinear";
 }
 
 /// `Poly.normCommRing? p` (`Cutsat/CommRing.lean`): a nonlinear `p` normalized through `Int`'s

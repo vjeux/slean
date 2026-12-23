@@ -159,10 +159,14 @@ static QUOT_TOP: lean_obj::LeanLazy<List<Name>> =
     lean_obj::LeanLazy::new(|| List::from_vec(vec![super::closed::QUOT.get().clone()]));
 static QUOT_NAMES: lean_obj::LeanLazy<List<Name>> = lean_obj::LeanLazy::new(|| {
     List::from_vec(
-        ["Quot", "Quot.mk", "Quot.lift", "Quot.ind"]
-            .iter()
-            .map(|s| super::closed::mk_name(s))
-            .collect(),
+        [
+            name!("Quot"),
+            name!("Quot.mk"),
+            name!("Quot.lift"),
+            name!("Quot.ind"),
+        ]
+        .map(crate::data::names::of)
+        .to_vec(),
     )
 });
 /// `Declaration.getTopLevelNames d`.

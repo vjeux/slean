@@ -48,28 +48,28 @@ use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::{HashMapExt, TreeSetExt};
 use std::collections::HashSet;
 
-crate::meta_match_name! {
-    MATCH_MATCH = "Meta.Match.match",
-    MATCH_DEBUG = "Meta.Match.debug",
-    FLOAT = "Float",
-    FLOAT32 = "Float32",
-    NAT_ZERO = "Nat.zero",
-    NAT_SUCC = "Nat.succ",
-    INT_OF_NAT = "Int.ofNat",
-    INT_NEG_SUCC = "Int.negSucc",
-    FIN_MK = "Fin.mk",
-    FIN = "Fin",
-    FIN_INST_OF_NAT = "Fin.instOfNat",
-    NAT_INST_NE_ZERO_SUCC = "Nat.instNeZeroSucc",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    BIT_VEC_OF_FIN = "BitVec.ofFin",
-    FALSE = "False",
-    UNIT_UNIT = "Unit.unit",
-    H = "h",
-    MOTIVE = "motive",
-    CTOR_IDX = "ctorIdx",
-    PUNIT = "PUnit",
-    EQ = "Eq",
+names! {
+    MATCH_MATCH = "Meta.Match.match";
+    MATCH_DEBUG = "Meta.Match.debug";
+    FLOAT = "Float";
+    FLOAT32 = "Float32";
+    NAT_ZERO = "Nat.zero";
+    NAT_SUCC = "Nat.succ";
+    INT_OF_NAT = "Int.ofNat";
+    INT_NEG_SUCC = "Int.negSucc";
+    FIN_MK = "Fin.mk";
+    FIN = "Fin";
+    FIN_INST_OF_NAT = "Fin.instOfNat";
+    NAT_INST_NE_ZERO_SUCC = "Nat.instNeZeroSucc";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    BIT_VEC_OF_FIN = "BitVec.ofFin";
+    FALSE = "False";
+    UNIT_UNIT = "Unit.unit";
+    H = "h";
+    MOTIVE = "motive";
+    CTOR_IDX = "ctorIdx";
+    PUNIT = "PUnit";
+    EQ = "Eq";
 }
 
 fn compose(a: MessageData, b: MessageData) -> MessageData {

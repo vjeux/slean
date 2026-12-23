@@ -16,7 +16,7 @@ use lean_types::init::system::io_error::Error as IoError;
 )]
 pub fn init_fn_trace_coinductive_793488904() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.coinductive", false)],
+        &[(name!("Elab.coinductive"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Coinductive"],
             &["Lean", "Elab", "Command", "initFn"],
@@ -35,7 +35,7 @@ pub fn init_fn_trace_coinductive_793488904() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_mutual_inductive_3220189436() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.inductive", false)],
+        &[(name!("Elab.inductive"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "MutualInductive"],
             &["Lean", "Elab", "Command", "initFn"],
@@ -55,8 +55,8 @@ pub fn init_fn_trace_mutual_inductive_3220189436() -> Result<Obj, IoError> {
 pub fn init_fn_trace_structure_771155504() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
-            ("Elab.structure", false),
-            ("Elab.structure.resolutionOrder", false),
+            (name!("Elab.structure"), false),
+            (name!("Elab.structure.resolutionOrder"), false),
         ],
         hygienic_private_name(
             &["Lean", "Elab", "Structure"],
@@ -100,10 +100,10 @@ pub fn init_fn_trace_structure_771155504() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_computed_field_attr() -> Result<Obj, IoError> {
     crate::elab::trace_startup::register_tag_attribute(
-        "computed_field",
+        name!("computed_field"),
         "Marks a function as a computed field of an inductive",
         computed_field_validate(),
-        "Lean.Elab.ComputedFields.computedFieldAttr",
+        name!("Lean.Elab.ComputedFields.computedFieldAttr"),
     )
 }
 

@@ -34,12 +34,6 @@ pub fn init() {
 // track, module handed over by tactics). `throwTermUnsupported` (its hint quotes `split at h`)
 // stays compiled.
 
-fn dotted(s: &str) -> Name {
-    s.split('.').fold(names::anonymous(), |n, p| {
-        Name::str(n, lean_obj::LString::new(p))
-    })
-}
-
 use lean_obj::Value as _;
 
 fn msg(s: &str) -> lean_types::lean::message::MessageData {
@@ -72,7 +66,7 @@ pub fn trace_hint() -> lean_types::lean::message::MessageData {
         |m, _| {
             let opts = crate::core::rt::core_m::CoreOps::options(m.inner());
             let on =
-                crate::core::rt::options::get_bool(opts, &dotted("trace.split.failure"), false);
+                crate::core::rt::options::get_bool(opts, &lean_name!("trace.split.failure"), false);
             let r = if !on {
                 crate::data::vocab::message::message_hint_prime(msg(
                     "Use `set_option trace.split.failure true` to display additional diagnostic information",
@@ -106,9 +100,9 @@ pub fn mk_cases_hint(ty: &lean_types::lean::expr::Expr) -> lean_types::lean::mes
                     false
                 }
             };
-            let kind = if crate::data::vocab::expr::is_app_of(ty, &dotted("And")) {
+            let kind = if crate::data::vocab::expr::is_app_of(ty, &lean_name!("And")) {
                 Some("conjunction")
-            } else if crate::data::vocab::expr::is_app_of(ty, &dotted("Prod")) {
+            } else if crate::data::vocab::expr::is_app_of(ty, &lean_name!("Prod")) {
                 Some("pair")
             } else if is_fn_structure_const(&crate::data::vocab::expr::get_app_fn(ty)) {
                 Some("structure")
@@ -285,11 +279,11 @@ fn throw_term_unsupported(
                             q.atom("split"),
                             q.null(vec![]),
                             q.null(vec![q.node_of(
-                                &dotted("Lean.Parser.Tactic.location"),
+                                &lean_name!("Lean.Parser.Tactic.location"),
                                 vec![
                                     q.atom("at"),
                                     q.node_of(
-                                        &dotted("Lean.Parser.Tactic.locationHyp"),
+                                        &lean_name!("Lean.Parser.Tactic.locationHyp"),
                                         vec![q.null(vec![crate::tactic::quote::mk_ident(&name)])],
                                     ),
                                 ],
@@ -299,7 +293,7 @@ fn throw_term_unsupported(
                     let suggestion = Suggestion::mk(
                         TryThisSuggestion::mk(
                             SuggestionText::tsyntax(
-                                dotted("tactic"),
+                                lean_name!("tactic"),
                                 lean_types::init::prelude::TSyntax::from_obj(
                                     lean_obj::Value::into_obj(stx),
                                 ),

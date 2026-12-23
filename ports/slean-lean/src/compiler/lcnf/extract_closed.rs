@@ -23,7 +23,7 @@ use lean_types::lean::expr::{ExprView, FVarId};
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, List};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::key::Key;
 

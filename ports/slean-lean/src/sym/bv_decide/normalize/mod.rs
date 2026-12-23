@@ -58,11 +58,11 @@ lean_obj::import! {
         "l_Lean_Meta_Grind_BVDecide_setCaches"(caches, g..10);
 }
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-    META_TACTIC_BV_EPR = "Meta.Tactic.bv.epr",
-    EQ_MP = "Eq.mp",
-    EQ_MPR = "Eq.mpr",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
+    META_TACTIC_BV_EPR = "Meta.Tactic.bv.epr";
+    EQ_MP = "Eq.mp";
+    EQ_MPR = "Eq.mpr";
 }
 
 /// `passPipeline`: the fixpoint passes the configuration enables.

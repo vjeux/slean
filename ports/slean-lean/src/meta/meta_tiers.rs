@@ -406,7 +406,6 @@ pub(super) fn lean_fun_info_cached(
 
 /// Meta's `FunInfo` as the engine's.
 fn dec_fun_info(i: &FunInfo) -> Option<slean_meta_arena::funinfo::FunInfo> {
-    use lean_types::lean::expr::BinderInfo as B;
     use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfoApi as _};
     let nats = |a: &lean_obj::LArray<lean_obj::Nat>| {
         a.iter()
@@ -416,12 +415,7 @@ fn dec_fun_info(i: &FunInfo) -> Option<slean_meta_arena::funinfo::FunInfo> {
     let params = i.param_info().iter().map(|p| {
         Some(slean_meta_arena::funinfo::FullParamInfo {
             info: slean_meta_arena::funinfo::ParamInfo {
-                bi: match p.binder_info() {
-                    B::Default => TBinderInfo::Default,
-                    B::Implicit => TBinderInfo::Implicit,
-                    B::StrictImplicit => TBinderInfo::StrictImplicit,
-                    B::InstImplicit => TBinderInfo::InstImplicit,
-                },
+                bi: slean_leanobj::form::binder_info(p.binder_info()),
                 is_prop: p.is_prop(),
                 is_instance: p.is_instance(),
                 ho_out: p.higher_order_out_param(),

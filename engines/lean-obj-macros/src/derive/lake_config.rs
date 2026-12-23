@@ -379,7 +379,7 @@ pub(crate) fn lake_config(input: &DeriveInput) -> syn::Result<Tokens> {
             quote!(#[doc = #doc])
         }
     };
-    let last = config.rsplit('.').next().unwrap_or(&config).to_string();
+    let last = lean_abi::last_part(&config).to_string();
     let base = lean_abi::lake_config::snake(&last);
     let syn::Data::Struct(s) = &input.data else {
         return Err(syn::Error::new_spanned(

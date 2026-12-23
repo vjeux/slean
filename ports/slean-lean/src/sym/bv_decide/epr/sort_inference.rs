@@ -21,8 +21,8 @@ use crate::data::data::union_find as uf;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    EQ = "Eq",
+names! {
+    EQ = "Eq";
 }
 
 /// `InferContext` (the problem is passed alongside).

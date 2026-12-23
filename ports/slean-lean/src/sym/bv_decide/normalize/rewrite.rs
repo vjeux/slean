@@ -30,9 +30,9 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-    BOOL_OF_PROP = "Std.Tactic.BVDecide.Bool.ofProp",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
+    BOOL_OF_PROP = "Std.Tactic.BVDecide.Bool.ofProp";
 }
 
 lean_obj::import! {

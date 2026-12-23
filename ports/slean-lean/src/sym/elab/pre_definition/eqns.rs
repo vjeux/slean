@@ -266,9 +266,9 @@ pub fn entry_unfold_thm_type(m: &mut MetaM<'_>, decl_name: Name) -> Res<Expr> {
     unfold_thm_type(m, &decl_name)
 }
 
-crate::name! {
-    ELAB_DEFINITION = "Elab.definition",
-    NAMED_PATTERN = "namedPattern",
+names! {
+    ELAB_DEFINITION = "Elab.definition";
+    NAMED_PATTERN = "namedPattern";
 }
 
 /// `simpEqnType.collect e`: the equation proofs bound by `namedPattern`s in `e`.
@@ -491,8 +491,8 @@ pub fn entry_save_eqn_collect_deps(
     Ok(lean_types::Prod::new(s, LArray::from_vec(v)))
 }
 
-crate::name! {
-    ELAB_DEFINITION_EQNS = "Elab.definition.eqns",
+names! {
+    ELAB_DEFINITION_EQNS = "Elab.definition.eqns";
 }
 
 /// The declarations of a local context, in order (gaps skipped).
@@ -581,8 +581,8 @@ fn save_eqn(m: &mut MetaM<'_>, g: &MVarId, out: &mut Vec<Expr>) -> Res<()> {
     Ok(())
 }
 
-crate::name! {
-    BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive",
+names! {
+    BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive";
 }
 
 /// `mkThmOrUnsafeDef thm`.
@@ -661,27 +661,27 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
     })
 }
 
-crate::name! {
-    BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT = "backward.eqns.deepRecursiveSplit",
+names! {
+    BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT = "backward.eqns.deepRecursiveSplit";
 }
 
 // ------------------------------------------------------------------ `rwMatcherApp?`
 
-crate::name! {
-    N_OF_NAT_OF_NAT = "OfNat.ofNat",
-    N_NEG_NEG = "Neg.neg",
-    N_CHAR_OF_NAT = "Char.ofNat",
-    N_BIT_VEC_OF_NAT = "BitVec.ofNat",
-    N_NAT = "Nat",
-    N_INT = "Int",
-    N_UINT8 = "UInt8",
-    N_UINT16 = "UInt16",
-    N_UINT32 = "UInt32",
-    N_UINT64 = "UInt64",
-    N_FIN = "Fin",
-    N_BIT_VEC = "BitVec",
-    N_CONGR_ARG = "congrArg",
-    WELL_FOUNDED_FIX = "WellFounded.fix",
+names! {
+    N_OF_NAT_OF_NAT = "OfNat.ofNat";
+    N_NEG_NEG = "Neg.neg";
+    N_CHAR_OF_NAT = "Char.ofNat";
+    N_BIT_VEC_OF_NAT = "BitVec.ofNat";
+    N_NAT = "Nat";
+    N_INT = "Int";
+    N_UINT8 = "UInt8";
+    N_UINT16 = "UInt16";
+    N_UINT32 = "UInt32";
+    N_UINT64 = "UInt64";
+    N_FIN = "Fin";
+    N_BIT_VEC = "BitVec";
+    N_CONGR_ARG = "congrArg";
+    WELL_FOUNDED_FIX = "WellFounded.fix";
 }
 
 /// `Expr.eqv`, `==` on expressions.
@@ -1574,7 +1574,7 @@ fn simp_eqn_telescope(
 /// declarations, body, levels and the dependencies between bindings; a dependent `let` counts as a
 /// dependency of the body's type.
 fn get_eqn_telescope_info(m: &mut MetaM<'_>, e: &Expr) -> Res<HaveTelescopeInfo> {
-    use slean_leanobj::fx::{FxHashMap, FxHashSet};
+    use slean_base::hash::table::{FxHashMap, FxHashSet};
     crate::meta::imports::lambda_telescope_imp(
         m,
         e.clone(),

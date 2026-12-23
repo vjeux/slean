@@ -13,7 +13,7 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::expr::BinderInfo;
-use slean_leanobj::fx::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 
 /// `TransformStep`.
 #[derive(Clone)]

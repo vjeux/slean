@@ -10,7 +10,6 @@
 use crate::grind::goal_types::push_new_fact_core;
 use crate::grind::handles::{Res, core, grind, instantiate_mvars, meta, sym, trace, trace_goal};
 use crate::m;
-use crate::name;
 use lean_obj::Nat;
 use lean_types::List;
 use lean_types::lean::expr::Expr;
@@ -19,10 +18,10 @@ use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultAp
 use lean_types::monad::{CoreM, GoalM, GrindM};
 use lean_types::prelude::*;
 
-name! {
-    CLS_SIMP = "grind.simp",
-    CLS_DEBUG_PUSH_NEW_FACT = "grind.debug.pushNewFact",
-    EQ_MP = "Eq.mp",
+names! {
+    CLS_SIMP = "grind.simp";
+    CLS_DEBUG_PUSH_NEW_FACT = "grind.debug.pushNewFact";
+    EQ_MP = "Eq.mp";
 }
 
 /// `isLegacyNormalizer`: the `backward.grind.normalizer` option (default `true`).
@@ -151,8 +150,8 @@ pub fn norm_legacy(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     Ok(r.with_expr(ex))
 }
 
-crate::name! {
-    OPT_BACKWARD_GRIND_NORMALIZER = "backward.grind.normalizer",
+names! {
+    OPT_BACKWARD_GRIND_NORMALIZER = "backward.grind.normalizer";
 }
 
 /// `{ s with simp := {} }`'s `modifyGet`: the grind state's `Simp.State`, an empty one left in

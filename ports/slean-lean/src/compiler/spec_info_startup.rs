@@ -14,7 +14,7 @@ use slean_rt::containers::phash_map::PersistentHashMapExt as _;
 
 type SpecMap = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, SpecEntry>;
 
-crate::static_name! {
+names! {
     SPEC_EXTENSION = "Lean.Compiler.LCNF.specExtension";
 }
 

@@ -7,7 +7,6 @@
 
 use crate::m;
 use crate::tactic_do::util::{arg, get_args, is_of_kind, null_kind, set_arg};
-use crate::tactic_do_name;
 use lean_obj::LArray;
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax, SyntaxApi, SyntaxView, TSyntaxApi};
@@ -16,12 +15,12 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    EXPLICIT_BINDER = "Lean.Parser.Term.explicitBinder",
-    DECL_VAL_SIMPLE = "Lean.Parser.Command.declValSimple",
-    WHERE_STRUCT_INST = "Lean.Parser.Command.whereStructInst",
-    DECL_VAL_EQNS = "Lean.Parser.Command.declValEqns",
-    CONTRACT_DECL_VAL = "Lean.Parser.Command.contractDeclVal",
+names! {
+    EXPLICIT_BINDER = "Lean.Parser.Term.explicitBinder";
+    DECL_VAL_SIMPLE = "Lean.Parser.Command.declValSimple";
+    WHERE_STRUCT_INST = "Lean.Parser.Command.whereStructInst";
+    DECL_VAL_EQNS = "Lean.Parser.Command.declValEqns";
+    CONTRACT_DECL_VAL = "Lean.Parser.Command.contractDeclVal";
 }
 
 /// `stx.isNone`: a missing node or an empty null node.
@@ -140,11 +139,11 @@ pub fn elab_contract_notice(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Ex
     Ok(())
 }
 
-tactic_do_name! {
-    EPOST_SLOT_SET = "Std.WP.EPostSlot.set",
-    PROD_FST_BOT = "Lean.Order.Prod.fst_bot",
-    PROD_SND_BOT = "Lean.Order.Prod.snd_bot",
-    ESTACK_END_BOT_EQ = "Std.WP.EStackEnd.bot_eq",
+names! {
+    EPOST_SLOT_SET = "Std.WP.EPostSlot.set";
+    PROD_FST_BOT = "Lean.Order.Prod.fst_bot";
+    PROD_SND_BOT = "Lean.Order.Prod.snd_bot";
+    ESTACK_END_BOT_EQ = "Std.WP.EStackEnd.bot_eq";
 }
 
 /// `simpOnlyWith names e`: `Meta.simp` on `e` with exactly the lemmas `names`.
@@ -266,17 +265,17 @@ pub fn elab_contract_e_posts(
     )
 }
 
-crate::tactic_do_name! {
-    KIND_DO_ASSERTION = "Lean.Parser.Term.doAssertion",
-    KIND_BASIC_FUN = "Lean.Parser.Term.basicFun",
-    KIND_FUN = "Lean.Parser.Term.fun",
-    KIND_OPEN = "Lean.Parser.Term.open",
-    KIND_OPEN_SCOPED = "Lean.Parser.Command.openScoped",
-    KIND_APP = "Lean.Parser.Term.app",
-    KIND_NULL_K = "null",
-    NS_STD_WP = "Std.WP",
-    NS_LEAN_ORDER = "Lean.Order",
-    ASSERT_GADGET = "Std.WP.Gadget.assertGadget",
+names! {
+    KIND_DO_ASSERTION = "Lean.Parser.Term.doAssertion";
+    KIND_BASIC_FUN = "Lean.Parser.Term.basicFun";
+    KIND_FUN = "Lean.Parser.Term.fun";
+    KIND_OPEN = "Lean.Parser.Term.open";
+    KIND_OPEN_SCOPED = "Lean.Parser.Command.openScoped";
+    KIND_APP = "Lean.Parser.Term.app";
+    KIND_NULL_K = "null";
+    NS_STD_WP = "Std.WP";
+    NS_LEAN_ORDER = "Lean.Order";
+    ASSERT_GADGET = "Std.WP.Gadget.assertGadget";
 }
 
 /// `elabDoAssertion`: the `assert p` (or `assert fun x => p`) `do` element, elaborated to the
@@ -384,8 +383,8 @@ pub fn elab_do_assertion(
     crate::elab_decl::do_::basic::do_elem_cont_mk_bind_unless_pure(m, dec, e)
 }
 
-crate::tactic_do_name! {
-    NAME_SPEC_SECTION = "spec",
+names! {
+    NAME_SPEC_SECTION = "spec";
 }
 
 /// `extractSpecSection v` (`MacroM`): the tactics of a `where finally | spec => tacs` section of a
@@ -464,66 +463,66 @@ pub fn extract_spec_section(
     ))
 }
 
-crate::tactic_do_name! {
-    KIND_DEFINITION = "Lean.Parser.Command.definition",
-    KIND_CONTRACT_DECL_VAL = "Lean.Parser.Command.contractDeclVal",
-    KIND_REQUIRES_CLAUSE = "Lean.Parser.Command.requiresClause",
-    KIND_ENSURES_CLAUSE = "Lean.Parser.Command.ensuresClause",
-    KIND_THROWS_CLAUSE = "Lean.Parser.Command.throwsClause",
-    KIND_BASIC_FUN_C = "Lean.Parser.Term.basicFun",
-    KIND_FUN_C = "Lean.Parser.Term.fun",
-    KIND_APP_C = "Lean.Parser.Term.app",
-    KIND_PAREN_C = "Lean.Parser.Term.paren",
-    KIND_HYGIENIC_LPAREN = "Lean.Parser.Term.hygienicLParen",
-    KIND_HYGIENE_INFO = "hygieneInfo",
-    KIND_HOLE_C = "Lean.Parser.Term.hole",
-    KIND_TOP = "Lean.Order.term⊤",
-    KIND_BOT = "Lean.Order.term⊥",
-    KIND_CONTRACT_E_POSTS = "Lean.Parser.Term.contractEPosts",
-    KIND_TRIPLE_EXCEPT_POST = "Std.WP.tripleExceptPost",
-    KIND_TACTIC_SKIP = "Lean.Parser.Tactic.skip",
-    KIND_TACTIC_PAREN_C = "Lean.Parser.Tactic.paren",
-    KIND_CMD_IN = "Lean.Parser.Command.in",
-    KIND_CMD_OPEN = "Lean.Parser.Command.open",
-    KIND_CMD_OPEN_SCOPED = "Lean.Parser.Command.openScoped",
-    KIND_CMD_DECLARATION = "Lean.Parser.Command.declaration",
-    KIND_CMD_DECL_MODIFIERS = "Lean.Parser.Command.declModifiers",
-    KIND_ATTRIBUTES = "Lean.Parser.Term.attributes",
-    KIND_ATTR_INSTANCE = "Lean.Parser.Term.attrInstance",
-    KIND_ATTR_KIND = "Lean.Parser.Term.attrKind",
-    KIND_ATTR_SPEC = "Lean.Parser.Attr.spec",
-    KIND_CMD_THEOREM = "Lean.Parser.Command.theorem",
-    KIND_CMD_DECL_ID = "Lean.Parser.Command.declId",
-    KIND_CMD_DECL_SIG = "Lean.Parser.Command.declSig",
-    KIND_TYPE_SPEC = "Lean.Parser.Term.typeSpec",
-    KIND_DECL_VAL_SIMPLE = "Lean.Parser.Command.declValSimple",
-    KIND_BY_TACTIC_C = "Lean.Parser.Term.byTactic",
-    KIND_TACTIC_SEQ_C = "Lean.Parser.Tactic.tacticSeq",
-    KIND_TACTIC_SEQ1_INDENTED_C = "Lean.Parser.Tactic.tacticSeq1Indented",
-    KIND_TACTIC_VCGEN_C = "Lean.Parser.Tactic.vcgen",
-    KIND_OPT_CONFIG_C = "Lean.Parser.Tactic.optConfig",
-    KIND_SIMP_LEMMA = "Lean.Parser.Tactic.simpLemma",
-    KIND_VCGEN_DISCHARGE_GRIND = "Lean.Parser.Tactic.vcgenDischargeGrind",
-    KIND_GRIND_PAREN = "Lean.Parser.Tactic.Grind.paren",
-    KIND_GRIND_SEQ_C = "Lean.Parser.Tactic.Grind.grindSeq",
-    KIND_GRIND_SEQ1_INDENTED = "Lean.Parser.Tactic.Grind.grindSeq1Indented",
-    KIND_GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep",
-    KIND_GRIND_TRY = "Lean.Parser.Tactic.Grind.grindTry_",
-    KIND_GRIND_FINISH = "Lean.Parser.Tactic.Grind.finish",
-    KIND_TACTIC_FIRST = "Lean.Parser.Tactic.first",
-    KIND_GROUP_C = "group",
-    KIND_TACTIC_DONE = "Lean.Parser.Tactic.done",
-    KIND_TACTIC_FAIL = "Lean.Parser.Tactic.fail",
-    KIND_TERMINATION_SUFFIX = "Lean.Parser.Termination.suffix",
-    KIND_NULL_C = "null",
-    NAME_STD_WP_TRIPLE = "Std.WP.Triple",
-    NAME_EPOST_SLOT_SET = "Std.WP.EPostSlot.set",
-    NAME_SPEC_SUFFIX = "spec",
-    NAME_NS_STD_WP = "Std.WP",
-    NAME_NS_LEAN_ORDER = "Lean.Order",
-    NAME_NS_LEAN_ELAB_TACTIC_DO = "Lean.Elab.Tactic.Do",
-    NAME_NS_LEAN_PARSER_COMMAND = "Lean.Parser.Command",
-    NAME_NS_LEAN = "Lean",
+names! {
+    KIND_DEFINITION = "Lean.Parser.Command.definition";
+    KIND_CONTRACT_DECL_VAL = "Lean.Parser.Command.contractDeclVal";
+    KIND_REQUIRES_CLAUSE = "Lean.Parser.Command.requiresClause";
+    KIND_ENSURES_CLAUSE = "Lean.Parser.Command.ensuresClause";
+    KIND_THROWS_CLAUSE = "Lean.Parser.Command.throwsClause";
+    KIND_BASIC_FUN_C = "Lean.Parser.Term.basicFun";
+    KIND_FUN_C = "Lean.Parser.Term.fun";
+    KIND_APP_C = "Lean.Parser.Term.app";
+    KIND_PAREN_C = "Lean.Parser.Term.paren";
+    KIND_HYGIENIC_LPAREN = "Lean.Parser.Term.hygienicLParen";
+    KIND_HYGIENE_INFO = "hygieneInfo";
+    KIND_HOLE_C = "Lean.Parser.Term.hole";
+    KIND_TOP = "Lean.Order.«term⊤»";
+    KIND_BOT = "Lean.Order.«term⊥»";
+    KIND_CONTRACT_E_POSTS = "Lean.Parser.Term.contractEPosts";
+    KIND_TRIPLE_EXCEPT_POST = "Std.WP.tripleExceptPost";
+    KIND_TACTIC_SKIP = "Lean.Parser.Tactic.skip";
+    KIND_TACTIC_PAREN_C = "Lean.Parser.Tactic.paren";
+    KIND_CMD_IN = "Lean.Parser.Command.in";
+    KIND_CMD_OPEN = "Lean.Parser.Command.open";
+    KIND_CMD_OPEN_SCOPED = "Lean.Parser.Command.openScoped";
+    KIND_CMD_DECLARATION = "Lean.Parser.Command.declaration";
+    KIND_CMD_DECL_MODIFIERS = "Lean.Parser.Command.declModifiers";
+    KIND_ATTRIBUTES = "Lean.Parser.Term.attributes";
+    KIND_ATTR_INSTANCE = "Lean.Parser.Term.attrInstance";
+    KIND_ATTR_KIND = "Lean.Parser.Term.attrKind";
+    KIND_ATTR_SPEC = "Lean.Parser.Attr.spec";
+    KIND_CMD_THEOREM = "Lean.Parser.Command.theorem";
+    KIND_CMD_DECL_ID = "Lean.Parser.Command.declId";
+    KIND_CMD_DECL_SIG = "Lean.Parser.Command.declSig";
+    KIND_TYPE_SPEC = "Lean.Parser.Term.typeSpec";
+    KIND_DECL_VAL_SIMPLE = "Lean.Parser.Command.declValSimple";
+    KIND_BY_TACTIC_C = "Lean.Parser.Term.byTactic";
+    KIND_TACTIC_SEQ_C = "Lean.Parser.Tactic.tacticSeq";
+    KIND_TACTIC_SEQ1_INDENTED_C = "Lean.Parser.Tactic.tacticSeq1Indented";
+    KIND_TACTIC_VCGEN_C = "Lean.Parser.Tactic.vcgen";
+    KIND_OPT_CONFIG_C = "Lean.Parser.Tactic.optConfig";
+    KIND_SIMP_LEMMA = "Lean.Parser.Tactic.simpLemma";
+    KIND_VCGEN_DISCHARGE_GRIND = "Lean.Parser.Tactic.vcgenDischargeGrind";
+    KIND_GRIND_PAREN = "Lean.Parser.Tactic.Grind.paren";
+    KIND_GRIND_SEQ_C = "Lean.Parser.Tactic.Grind.grindSeq";
+    KIND_GRIND_SEQ1_INDENTED = "Lean.Parser.Tactic.Grind.grindSeq1Indented";
+    KIND_GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep";
+    KIND_GRIND_TRY = "Lean.Parser.Tactic.Grind.grindTry_";
+    KIND_GRIND_FINISH = "Lean.Parser.Tactic.Grind.finish";
+    KIND_TACTIC_FIRST = "Lean.Parser.Tactic.first";
+    KIND_GROUP_C = "group";
+    KIND_TACTIC_DONE = "Lean.Parser.Tactic.done";
+    KIND_TACTIC_FAIL = "Lean.Parser.Tactic.fail";
+    KIND_TERMINATION_SUFFIX = "Lean.Parser.Termination.suffix";
+    KIND_NULL_C = "null";
+    NAME_STD_WP_TRIPLE = "Std.WP.Triple";
+    NAME_EPOST_SLOT_SET = "Std.WP.EPostSlot.set";
+    NAME_SPEC_SUFFIX = "spec";
+    NAME_NS_STD_WP = "Std.WP";
+    NAME_NS_LEAN_ORDER = "Lean.Order";
+    NAME_NS_LEAN_ELAB_TACTIC_DO = "Lean.Elab.Tactic.Do";
+    NAME_NS_LEAN_PARSER_COMMAND = "Lean.Parser.Command";
+    NAME_NS_LEAN = "Lean";
 }
 
 /// The `MacroM` quotation context: `getRef`'s source info and identifiers with the context's

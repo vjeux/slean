@@ -11,8 +11,8 @@ use lean_types::lean::expr::Expr;
 #[allow(unused_imports)]
 use lean_types::prelude::*;
 
-crate::name! {
-    N_CONFIG = "config",
+names! {
+    N_CONFIG = "config";
 }
 
 type Res<T> = Result<T, lean_types::lean::exception::Exception>;
@@ -149,29 +149,29 @@ pub fn expand_field(
 
 // ----- `elabConfig` and the missing-docs handlers of the legacy `declare_config_elab` macros -----
 
-crate::name! {
-    K_STRUCT_INST = "Lean.Parser.Term.structInst",
-    K_STRUCT_INST_FIELDS = "Lean.Parser.Term.structInstFields",
-    K_OPT_ELLIPSIS = "Lean.Parser.Term.optEllipsis",
-    K_TYPE_ASCRIPTION = "Lean.Parser.Term.typeAscription",
-    K_HYGIENIC_LPAREN = "Lean.Parser.Term.hygienicLParen",
-    K_HYGIENE_INFO = "hygieneInfo",
-    K_STRUCT_INST_FIELD = "Lean.Parser.Term.structInstField",
-    K_STRUCT_INST_LVAL = "Lean.Parser.Term.structInstLVal",
-    K_STRUCT_INST_FIELD_DEF = "Lean.Parser.Term.structInstFieldDef",
-    K_BY_TACTIC = "Lean.Parser.Term.byTactic",
-    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
-    K_APP = "Lean.Parser.Term.app",
-    K_DYNAMIC_QUOT = "Lean.Parser.Term.dynamicQuot",
-    N_UNHYGIENIC_RUN = "Unhygienic.run",
-    N_LEAN_UNHYGIENIC_RUN = "Lean.Unhygienic.run",
-    N_TACTIC_SEQ = "tacticSeq",
-    N_BOOL = "Bool",
-    NS_ELAB_TACTIC = "Lean.Elab.Tactic",
-    NS_META_COMMAND = "Lean.Meta.Command",
-    NS_ELAB_COMMAND = "Lean.Elab.Command",
-    NS_PARSER_TACTIC = "Lean.Parser.Tactic",
-    NS_META = "Lean.Meta",
+names! {
+    K_STRUCT_INST = "Lean.Parser.Term.structInst";
+    K_STRUCT_INST_FIELDS = "Lean.Parser.Term.structInstFields";
+    K_OPT_ELLIPSIS = "Lean.Parser.Term.optEllipsis";
+    K_TYPE_ASCRIPTION = "Lean.Parser.Term.typeAscription";
+    K_HYGIENIC_LPAREN = "Lean.Parser.Term.hygienicLParen";
+    K_HYGIENE_INFO = "hygieneInfo";
+    K_STRUCT_INST_FIELD = "Lean.Parser.Term.structInstField";
+    K_STRUCT_INST_LVAL = "Lean.Parser.Term.structInstLVal";
+    K_STRUCT_INST_FIELD_DEF = "Lean.Parser.Term.structInstFieldDef";
+    K_BY_TACTIC = "Lean.Parser.Term.byTactic";
+    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
+    K_APP = "Lean.Parser.Term.app";
+    K_DYNAMIC_QUOT = "Lean.Parser.Term.dynamicQuot";
+    N_UNHYGIENIC_RUN = "Unhygienic.run";
+    N_LEAN_UNHYGIENIC_RUN = "Lean.Unhygienic.run";
+    N_TACTIC_SEQ = "tacticSeq";
+    N_BOOL = "Bool";
+    NS_ELAB_TACTIC = "Lean.Elab.Tactic";
+    NS_META_COMMAND = "Lean.Meta.Command";
+    NS_ELAB_COMMAND = "Lean.Elab.Command";
+    NS_PARSER_TACTIC = "Lean.Parser.Tactic";
+    NS_META = "Lean.Meta";
 }
 
 lean_obj::import! {

@@ -16,7 +16,6 @@ use crate::tactic_do::util::{
     app3_q, consume_mdata, get_app_args, get_app_fn, is_app_of, is_app_of_arity, mk_app_n,
     mk_const1,
 };
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax, SyntaxApi, TSyntax, TSyntaxApi};
@@ -32,31 +31,31 @@ use lean_types::lean::metavar_context::MetavarDeclApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    MGOAL_ENTAILS = "Std.Tactic.Do.MGoalEntails",
-    SPRED_ENTAILS = "Std.Do.SPred.entails",
-    ULIFT_DOWN = "ULift.down",
-    PROD_FST = "Prod.fst",
-    PROD_SND = "Prod.snd",
-    PROD_MK = "Prod.mk",
-    PROD = "Prod",
-    OPTION = "Option",
-    LIST_CURSOR_MK = "List.Cursor.mk",
-    LIST_NIL = "List.nil",
-    OPTION_NONE = "Option.none",
-    SPRED_AND = "Std.Do.SPred.and",
-    SPRED_OR = "Std.Do.SPred.or",
-    SPRED_PURE = "Std.Do.SPred.pure",
-    SPRED_FORALL = "Std.Do.SPred.forall",
-    AND = "And",
-    SPRED = "Std.Do.SPred",
-    PREFIX = "prefix",
-    SUFFIX = "suffix",
-    EXCEPT_CONDS_ENTAILS = "Std.Do.ExceptConds.entails",
-    EXCEPT_CONDS_FALSE = "Std.Do.ExceptConds.false",
-    EXCEPT_CONDS_TRUE = "Std.Do.ExceptConds.true",
-    PUNIT_UNIT = "PUnit.unit",
-    OR = "Or",
+names! {
+    MGOAL_ENTAILS = "Std.Tactic.Do.MGoalEntails";
+    SPRED_ENTAILS = "Std.Do.SPred.entails";
+    ULIFT_DOWN = "ULift.down";
+    PROD_FST = "Prod.fst";
+    PROD_SND = "Prod.snd";
+    PROD_MK = "Prod.mk";
+    PROD = "Prod";
+    OPTION = "Option";
+    LIST_CURSOR_MK = "List.Cursor.mk";
+    LIST_NIL = "List.nil";
+    OPTION_NONE = "Option.none";
+    SPRED_AND = "Std.Do.SPred.and";
+    SPRED_OR = "Std.Do.SPred.or";
+    SPRED_PURE = "Std.Do.SPred.pure";
+    SPRED_FORALL = "Std.Do.SPred.forall";
+    AND = "And";
+    SPRED = "Std.Do.SPred";
+    PREFIX = "prefix";
+    SUFFIX = "suffix";
+    EXCEPT_CONDS_ENTAILS = "Std.Do.ExceptConds.entails";
+    EXCEPT_CONDS_FALSE = "Std.Do.ExceptConds.false";
+    EXCEPT_CONDS_TRUE = "Std.Do.ExceptConds.true";
+    PUNIT_UNIT = "PUnit.unit";
+    OR = "Or";
 }
 
 /// `getSPredGoalHypsAndTarget.getULiftDownLevel expr`.
@@ -670,18 +669,18 @@ fn try_hoist_pure_go(e: &Expr) -> Option<(Level, Expr)> {
     None
 }
 
-tactic_do_name! {
-    KIND_TERM_POST = "Std.Do.termPost⟨_,,⟩",
-    KIND_NULL_SI = "null",
-    KIND_BY_TACTIC = "Lean.Parser.Term.byTactic",
-    KIND_TACTIC_SEQ_SI = "Lean.Parser.Tactic.tacticSeq",
-    KIND_TACTIC_SEQ1_INDENTED_SI = "Lean.Parser.Tactic.tacticSeq1Indented",
-    KIND_EXACT_SI = "Lean.Parser.Tactic.exact",
-    KIND_ANONYMOUS_CTOR = "Lean.Parser.Term.anonymousCtor",
-    NAME_EXCEPT_CONDS_FALSE = "ExceptConds.false",
-    NAME_EXCEPT_CONDS_TRUE = "ExceptConds.true",
-    NAME_STD_EXCEPT_CONDS_FALSE = "Std.Do.ExceptConds.false",
-    NAME_STD_EXCEPT_CONDS_TRUE = "Std.Do.ExceptConds.true",
+names! {
+    KIND_TERM_POST = "Std.Do.«termPost⟨_,,⟩»";
+    KIND_NULL_SI = "null";
+    KIND_BY_TACTIC = "Lean.Parser.Term.byTactic";
+    KIND_TACTIC_SEQ_SI = "Lean.Parser.Tactic.tacticSeq";
+    KIND_TACTIC_SEQ1_INDENTED_SI = "Lean.Parser.Tactic.tacticSeq1Indented";
+    KIND_EXACT_SI = "Lean.Parser.Tactic.exact";
+    pub(crate) KIND_ANONYMOUS_CTOR = "Lean.Parser.Term.anonymousCtor";
+    NAME_EXCEPT_CONDS_FALSE = "ExceptConds.false";
+    NAME_EXCEPT_CONDS_TRUE = "ExceptConds.true";
+    NAME_STD_EXCEPT_CONDS_FALSE = "Std.Do.ExceptConds.false";
+    NAME_STD_EXCEPT_CONDS_TRUE = "Std.Do.ExceptConds.true";
 }
 
 /// The quotation context of `MetaM`: the source info of `getRef` and an identifier `n` (written
@@ -806,28 +805,28 @@ fn delab(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Syntax> {
     Ok(t.raw().clone())
 }
 
-tactic_do_name! {
-    KIND_MLEAVE = "Lean.Parser.Tactic.mleave",
-    KIND_APP_SI = "Lean.Parser.Term.app",
-    KIND_NAMED_ARGUMENT = "Lean.Parser.Term.namedArgument",
-    KIND_FUN_SI = "Lean.Parser.Term.fun",
-    KIND_BASIC_FUN_SI = "Lean.Parser.Term.basicFun",
-    KIND_HOLE_SI = "Lean.Parser.Term.hole",
-    KIND_GROUP_SI = "group",
-    KIND_DOWN_ARROW_Q = "Std.Do.term_⇓?_=>_",
-    KIND_DOWN_ARROW = "Std.Do.term_⇓_=>_",
-    NAME_STD_DO_INVARIANT = "Std.Do.Invariant",
-    NAME_LIST_CURSOR = "List.Cursor",
-    NAME_PROD_MK_SI = "Prod.mk",
-    NAME_REDUCE_CTOR_EQ = "reduceCtorEq",
-    NAME_INVARIANT_WITH_EARLY_RETURN = "Invariant.withEarlyReturnNewDo",
-    NAME_STD_INVARIANT_WITH_EARLY_RETURN = "Std.Do.Invariant.withEarlyReturnNewDo",
-    NAME_ON_RETURN = "onReturn",
-    NAME_ON_CONTINUE = "onContinue",
-    NAME_ON_EXCEPT = "onExcept",
-    NAME_XS_SI = "xs",
-    NAME_R_SI = "r",
-    NAME_LET_MUTS_SI = "letMuts",
+names! {
+    KIND_MLEAVE = "Lean.Parser.Tactic.mleave";
+    KIND_APP_SI = "Lean.Parser.Term.app";
+    KIND_NAMED_ARGUMENT = "Lean.Parser.Term.namedArgument";
+    KIND_FUN_SI = "Lean.Parser.Term.fun";
+    KIND_BASIC_FUN_SI = "Lean.Parser.Term.basicFun";
+    KIND_HOLE_SI = "Lean.Parser.Term.hole";
+    KIND_GROUP_SI = "group";
+    KIND_DOWN_ARROW_Q = "Std.Do.«term_⇓?_=>_»";
+    KIND_DOWN_ARROW = "Std.Do.«term_⇓_=>_»";
+    NAME_STD_DO_INVARIANT = "Std.Do.Invariant";
+    NAME_LIST_CURSOR = "List.Cursor";
+    NAME_PROD_MK_SI = "Prod.mk";
+    NAME_REDUCE_CTOR_EQ = "reduceCtorEq";
+    NAME_INVARIANT_WITH_EARLY_RETURN = "Invariant.withEarlyReturnNewDo";
+    NAME_STD_INVARIANT_WITH_EARLY_RETURN = "Std.Do.Invariant.withEarlyReturnNewDo";
+    NAME_ON_RETURN = "onReturn";
+    NAME_ON_CONTINUE = "onContinue";
+    NAME_ON_EXCEPT = "onExcept";
+    NAME_XS_SI = "xs";
+    NAME_R_SI = "r";
+    NAME_LET_MUTS_SI = "letMuts";
 }
 
 impl Quot {

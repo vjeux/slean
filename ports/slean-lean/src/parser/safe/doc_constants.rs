@@ -12,17 +12,14 @@ use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 fn s(x: &str) -> LString {
     LString::new(x)
 }
 /// `decl_name%` of `Lean.Doc.Parser.<x>`.
-fn n(x: &str) -> Name {
-    ["Lean", "Doc", "Parser"]
-        .iter()
-        .copied()
-        .chain(x.split('.'))
-        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
+fn n(x: NameLit) -> Name {
+    lean_types::names::append(lean_name!("Lean.Doc.Parser"), x)
 }
 /// A string as a parser (`Coe String Parser`: `symbol`).
 fn sym(x: &str) -> Parser {
@@ -88,7 +85,7 @@ pub(crate) fn default_info() -> ParserInfo {
 }
 
 static VERSO_TEXT: LeanLazy<Parser> =
-    LeanLazy::new(|| mk_antiquot(&s("versoText"), &n("versoText"), true, false));
+    LeanLazy::new(|| mk_antiquot(&s("versoText"), &n(name!("versoText")), true, false));
 /// `versoText`.
 #[lean_obj::lean_export("Lean.Doc.Parser.versoText", module = "Lean.DocString.Syntax")]
 pub fn verso_text() -> Parser {
@@ -96,7 +93,7 @@ pub fn verso_text() -> Parser {
 }
 
 static VERSO_REF: LeanLazy<Parser> =
-    LeanLazy::new(|| mk_antiquot(&s("versoRef"), &n("versoRef"), true, false));
+    LeanLazy::new(|| mk_antiquot(&s("versoRef"), &n(name!("versoRef")), true, false));
 /// `versoRef`.
 #[lean_obj::lean_export("Lean.Doc.Parser.versoRef", module = "Lean.DocString.Syntax")]
 pub fn verso_ref() -> Parser {
@@ -104,15 +101,21 @@ pub fn verso_ref() -> Parser {
 }
 
 static VERSO_LINK_URL: LeanLazy<Parser> =
-    LeanLazy::new(|| mk_antiquot(&s("versoLinkUrl"), &n("versoLinkUrl"), true, false));
+    LeanLazy::new(|| mk_antiquot(&s("versoLinkUrl"), &n(name!("versoLinkUrl")), true, false));
 /// `versoLinkUrl`.
 #[lean_obj::lean_export("Lean.Doc.Parser.versoLinkUrl", module = "Lean.DocString.Syntax")]
 pub fn verso_link_url() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), verso_link_url_lam())
 }
 
-static VERSO_LINK_REF_URL: LeanLazy<Parser> =
-    LeanLazy::new(|| mk_antiquot(&s("versoLinkRefUrl"), &n("versoLinkRefUrl"), true, false));
+static VERSO_LINK_REF_URL: LeanLazy<Parser> = LeanLazy::new(|| {
+    mk_antiquot(
+        &s("versoLinkRefUrl"),
+        &n(name!("versoLinkRefUrl")),
+        true,
+        false,
+    )
+});
 /// `versoLinkRefUrl`.
 #[lean_obj::lean_export("Lean.Doc.Parser.versoLinkRefUrl", module = "Lean.DocString.Syntax")]
 pub fn verso_link_ref_url() -> Parser {
@@ -120,7 +123,7 @@ pub fn verso_link_ref_url() -> Parser {
 }
 
 static VERSO_IMAGE_ALT: LeanLazy<Parser> =
-    LeanLazy::new(|| mk_antiquot(&s("versoImageAlt"), &n("versoImageAlt"), true, false));
+    LeanLazy::new(|| mk_antiquot(&s("versoImageAlt"), &n(name!("versoImageAlt")), true, false));
 /// `versoImageAlt`.
 #[lean_obj::lean_export("Lean.Doc.Parser.versoImageAlt", module = "Lean.DocString.Syntax")]
 pub fn verso_image_alt() -> Parser {
@@ -128,7 +131,7 @@ pub fn verso_image_alt() -> Parser {
 }
 
 static VERSO_CODE: LeanLazy<Parser> =
-    LeanLazy::new(|| mk_antiquot(&s("versoCode"), &n("versoCode"), true, false));
+    LeanLazy::new(|| mk_antiquot(&s("versoCode"), &n(name!("versoCode")), true, false));
 /// `versoCode`.
 #[lean_obj::lean_export("Lean.Doc.Parser.versoCode", module = "Lean.DocString.Syntax")]
 pub fn verso_code() -> Parser {
@@ -136,15 +139,21 @@ pub fn verso_code() -> Parser {
 }
 
 static VERSO_CODE_LINE: LeanLazy<Parser> =
-    LeanLazy::new(|| mk_antiquot(&s("versoCodeLine"), &n("versoCodeLine"), true, false));
+    LeanLazy::new(|| mk_antiquot(&s("versoCodeLine"), &n(name!("versoCodeLine")), true, false));
 /// `versoCodeLine`.
 #[lean_obj::lean_export("Lean.Doc.Parser.versoCodeLine", module = "Lean.DocString.Syntax")]
 pub fn verso_code_line() -> Parser {
     mk_parser(DEFAULT_INFO.get().clone(), verso_code_line_lam())
 }
 
-static VERSO_CODE_BLOCK: LeanLazy<Parser> =
-    LeanLazy::new(|| mk_antiquot(&s("versoCodeBlock"), &n("versoCodeBlock"), true, false));
+static VERSO_CODE_BLOCK: LeanLazy<Parser> = LeanLazy::new(|| {
+    mk_antiquot(
+        &s("versoCodeBlock"),
+        &n(name!("versoCodeBlock")),
+        true,
+        false,
+    )
+});
 /// `versoCodeBlock`.
 #[lean_obj::lean_export("Lean.Doc.Parser.versoCodeBlock", module = "Lean.DocString.Syntax")]
 pub fn verso_code_block() -> Parser {
@@ -154,7 +163,7 @@ pub fn verso_code_block() -> Parser {
 static ARG_VAL_STR: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("ArgVal.str"),
-        &n("ArgVal.str"),
+        &n(name!("ArgVal.str")),
         crate::lean_globals::lean::parser::extra::STR_LIT.get(),
         false,
     )
@@ -168,7 +177,7 @@ pub fn arg_val_str() -> Parser {
 static ARG_VAL_IDENT: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("ArgVal.ident"),
-        &n("ArgVal.ident"),
+        &n(name!("ArgVal.ident")),
         crate::lean_globals::lean::parser::extra::IDENT.get(),
         false,
     )
@@ -182,7 +191,7 @@ pub fn arg_val_ident() -> Parser {
 static ARG_VAL_NUM: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("ArgVal.num"),
-        &n("ArgVal.num"),
+        &n(name!("ArgVal.num")),
         crate::lean_globals::lean::parser::extra::NUM_LIT.get(),
         false,
     )
@@ -195,7 +204,7 @@ pub fn arg_val_num() -> Parser {
 
 static ARG_VAL: LeanLazy<Parser> = LeanLazy::new(|| {
     with_antiquot(
-        &mk_antiquot(&s("argVal"), &n("argVal"), true, true),
+        &mk_antiquot(&s("argVal"), &n(name!("argVal")), true, true),
         &orelse(
             crate::lean_globals::lean::doc_string::syntax::STR.get(),
             &orelse(
@@ -214,7 +223,7 @@ pub fn arg_val() -> Parser {
 static ARG_ANON: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("anon"),
-        &n("Arg.anon"),
+        &n(name!("Arg.anon")),
         crate::lean_globals::lean::doc_string::syntax::ARG_VAL.get(),
         false,
     )
@@ -233,7 +242,7 @@ pub fn arg_anon() -> Parser {
 static ARG_NAMED: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("named"),
-        &n("Arg.named"),
+        &n(name!("Arg.named")),
         &seq(&[
             sym("("),
             crate::lean_globals::lean::parser::extra::IDENT
@@ -262,7 +271,7 @@ pub fn arg_named() -> Parser {
 static ARG_NAMED_NO_PAREN: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("named_no_paren"),
-        &n("Arg.named_no_paren"),
+        &n(name!("Arg.named_no_paren")),
         &seq(&[
             crate::lean_globals::lean::parser::extra::IDENT
                 .get()
@@ -289,7 +298,7 @@ pub fn arg_named_no_paren() -> Parser {
 static ARG_FLAG_ON: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("flag_on"),
-        &n("Arg.flag_on"),
+        &n(name!("Arg.flag_on")),
         &seq(&[
             sym("+"),
             crate::lean_globals::lean::parser::extra::IDENT
@@ -313,7 +322,7 @@ pub fn arg_flag_on() -> Parser {
 static ARG_FLAG_OFF: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("flag_off"),
-        &n("Arg.flag_off"),
+        &n(name!("Arg.flag_off")),
         &seq(&[
             sym("-"),
             crate::lean_globals::lean::parser::extra::IDENT
@@ -336,7 +345,7 @@ pub fn arg_flag_off() -> Parser {
 
 static ARG: LeanLazy<Parser> = LeanLazy::new(|| {
     with_antiquot(
-        &mk_antiquot(&s("arg"), &n("arg"), true, true),
+        &mk_antiquot(&s("arg"), &n(name!("arg")), true, true),
         &alts(&[
             crate::lean_globals::lean::doc_string::syntax::NAMED
                 .get()
@@ -367,7 +376,7 @@ pub fn arg() -> Parser {
 static LINK_TARGET_URL: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("url"),
-        &n("LinkTarget.url"),
+        &n(name!("LinkTarget.url")),
         &seq(&[
             sym("("),
             crate::lean_globals::lean::doc_string::syntax::VERSO_LINK_URL
@@ -392,7 +401,7 @@ pub fn link_target_url() -> Parser {
 static LINK_TARGET_REF: LeanLazy<Parser> = LeanLazy::new(|| {
     node_with_antiquot(
         &s("ref"),
-        &n("LinkTarget.ref"),
+        &n(name!("LinkTarget.ref")),
         &seq(&[
             sym("["),
             crate::lean_globals::lean::doc_string::syntax::VERSO_REF
@@ -537,7 +546,7 @@ pub mod lam_entries {
 
 static LINK_TARGET: LeanLazy<Parser> = LeanLazy::new(|| {
     with_antiquot(
-        &mk_antiquot(&s("linkTarget"), &n("linkTarget"), true, true),
+        &mk_antiquot(&s("linkTarget"), &n(name!("linkTarget")), true, true),
         &orelse(
             crate::lean_globals::lean::doc_string::syntax::URL.get(),
             crate::lean_globals::lean::doc_string::syntax::R_REF.get(),

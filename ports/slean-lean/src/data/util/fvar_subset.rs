@@ -5,7 +5,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::util::collect_f_vars::StateApi;
 use lean_types::prelude::*;
-use slean_leanobj::fx::FxHashSet as HashSet;
+use slean_base::hash::table::FxHashSet as HashSet;
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::name::quick_cmp;
 

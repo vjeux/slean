@@ -3,8 +3,6 @@
 //!
 //! On lean-types' handles (SAFETY.md); the entry points
 //! below still take raw pointers until IR's `export!`.
-
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, is_const_of, spine};
 use crate::sym::lit_values::{get_nat_value, lit_nat};
 use lean_obj::{Nat, Obj};
@@ -14,16 +12,16 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::offset::{Offset, OffsetView};
 use lean_types::prelude::*;
 
-name! {
-    OF_NAT = "OfNat.ofNat",
-    NAT = "Nat",
-    NAT_ZERO = "Nat.zero",
-    NAT_SUCC = "Nat.succ",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
+names! {
+    OF_NAT = "OfNat.ofNat";
+    NAT = "Nat";
+    NAT_ZERO = "Nat.zero";
+    NAT_SUCC = "Nat.succ";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
 }
 
 /// `Offset.inc o k'`.

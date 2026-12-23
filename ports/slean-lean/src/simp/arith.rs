@@ -26,7 +26,7 @@ use slean_init::arith::init::data::nat::internal::linear as nlc;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_NAT = "Nat";
     N_INT = "Int";
     N_OF_NAT = "OfNat.ofNat";
@@ -48,18 +48,11 @@ crate::static_name! {
     N_ADD = "Add.add";
     N_NAT_MUL = "Nat.mul";
     N_MUL = "Mul.mul";
-    N_NAT_LE = "Nat.le";
-    N_NAT_LT = "Nat.lt";
     N_INT_NEG = "Int.neg";
     N_INT_ADD = "Int.add";
     N_INT_SUB = "Int.sub";
     N_SUB = "Sub.sub";
     N_INT_MUL = "Int.mul";
-    N_INT_LE = "Int.le";
-    N_INT_LT = "Int.lt";
-    N_FALSE = "False";
-    N_TRUE = "True";
-    N_EQ_TRANS = "Eq.trans";
     N_BOOL_TRUE = "Bool.true";
     N_BOOL_FALSE = "Bool.false";
     // Nat.Internal.Linear
@@ -69,10 +62,6 @@ crate::static_name! {
     N_NL_MULL = "Nat.Internal.Linear.Expr.mulL";
     N_NL_MULR = "Nat.Internal.Linear.Expr.mulR";
     N_NL_CNSTR_MK = "Nat.Internal.Linear.ExprCnstr.mk";
-    N_NAT_NOT_LE_EQ = "Nat.not_le_eq";
-    N_NAT_NOT_GE_EQ = "Nat.not_ge_eq";
-    N_NAT_NOT_LT_EQ = "Nat.not_lt_eq";
-    N_NAT_NOT_GT_EQ = "Nat.not_gt_eq";
     // Int.Internal.Linear
     N_IL_NUM = "Int.Internal.Linear.Expr.num";
     N_IL_VAR = "Int.Internal.Linear.Expr.var";
@@ -83,38 +72,13 @@ crate::static_name! {
     N_IL_MULR = "Int.Internal.Linear.Expr.mulR";
     N_IP_NUM = "Int.Internal.Linear.Poly.num";
     N_IP_ADD = "Int.Internal.Linear.Poly.add";
-    N_INT_NOT_LE_EQ = "Int.not_le_eq";
-    N_INT_NOT_GE_EQ = "Int.not_ge_eq";
-    N_INT_NOT_LT_EQ = "Int.not_lt_eq";
-    N_INT_NOT_GT_EQ = "Int.not_gt_eq";
 }
 
 // The certificate lemmas: the simprocs prove with their kernel-reduction variants (`_k`,
 // Lean/Meta/Tactic/Simp/Arith/{Nat,Int}/Simp.lean), which keep the kernel from unfolding `Nat.ble`
 // on large literals (tests/elab/grind_kernel_expensive_atoms).
 
-crate::static_name! {
-    N_NL_EQ_FALSE_OF_IS_UNSAT = "Nat.Internal.Linear.ExprCnstr.eq_false_of_isUnsat_k";
-    N_NL_EQ_TRUE_OF_IS_VALID = "Nat.Internal.Linear.ExprCnstr.eq_true_of_isValid_k";
-    N_NL_CNSTR_EQ_OF_TO_NORM_POLY_EQ = "Nat.Internal.Linear.ExprCnstr.eq_of_toNormPoly_eq_k";
-    N_NL_EXPR_EQ_OF_TO_NORM_POLY_EQ = "Nat.Internal.Linear.Expr.eq_of_toNormPoly_eq_k";
-    N_IL_EQ_EQ_FALSE = "Int.Internal.Linear.eq_eq_false_k";
-    N_IL_EQ_EQ_TRUE = "Int.Internal.Linear.eq_eq_true_k";
-    N_IL_NORM_EQ_VAR = "Int.Internal.Linear.norm_eq_var_k";
-    N_IL_NORM_EQ_VAR_CONST = "Int.Internal.Linear.norm_eq_var_const_k";
-    N_IL_NORM_EQ = "Int.Internal.Linear.norm_eq_k";
-    N_IL_NORM_EQ_COEFF = "Int.Internal.Linear.norm_eq_coeff_k";
-    N_IL_EQ_EQ_FALSE_OF_DIV_COEFF = "Int.Internal.Linear.eq_eq_false_of_divCoeff_k";
-    N_IL_LE_EQ_FALSE = "Int.Internal.Linear.le_eq_false_k";
-    N_IL_LE_EQ_TRUE = "Int.Internal.Linear.le_eq_true_k";
-    N_IL_NORM_LE = "Int.Internal.Linear.norm_le_k";
-    N_IL_NORM_LE_COEFF_TIGHT = "Int.Internal.Linear.norm_le_coeff_tight_k";
-    N_IL_NORM_LE_COEFF = "Int.Internal.Linear.norm_le_coeff_k";
-    N_IL_NORM_DVD = "Int.Internal.Linear.norm_dvd_k";
-    N_IL_NORM_DVD_GCD = "Int.Internal.Linear.norm_dvd_gcd_k";
-    N_IL_DVD_EQ_FALSE = "Int.Internal.Linear.dvd_eq_false_k";
-    N_IL_EXPR_EQ_OF_NORM_EQ = "Int.Internal.Linear.Expr.eq_of_norm_eq_k";
-}
+names! {}
 
 fn konst(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())

@@ -8,7 +8,7 @@ These rules apply to every contributor, human or agent. The specs in [specs/](sp
 
 1. **Never land or ship a change that weakens soundness or equivalence with stock Lean.** A faster or smaller slean that answers differently from stock Lean is a regression, not a trade.
 2. **No soundness shortcuts in the trusted core** (`slean-kernel`, `slean-kernel-lean`, `slean-meta-arena`, `slean-term`, `slean-pack`): no cache shared across environments or modes without a seal, no "reference count 0 means imported" heuristics, no lossy casts (`as u32`) or string sentinels at a Lean↔Rust boundary, no heuristics that swallow errors, no bounded-step fallbacks that paper over a bug. Encode invariants in Rust types wherever possible.
-3. **Line-by-line parity with stock Lean.** A rewritten engine follows stock Lean's logic line by line; an intentional difference needs vjeux's explicit approval and an entry in [DIFFERENCES.md](DIFFERENCES.md).
+3. **Line-by-line parity with stock Lean.** A rewritten engine follows stock Lean's logic line by line; an intentional difference needs an approval that the commit names (`Difference-Approved:`, spec 004 FR80) and an entry in [DIFFERENCES.md](DIFFERENCES.md).
 4. **Verified against stock Lean and its official `leanchecker`.** `.olean` outputs pass the official `leanchecker`, a negative test exits as stock Lean does, and every bug fix carries a regression test and a `Sweep:` line.
 5. **No dual-path drift; every Lean version alike.** A native path turns on only after shadow validation shows 0 differences, and the flip deletes the old path so two copies never coexist. Every soundness fix is backported to every version branch (4.33 to 4.37), and release notes are checked against each branch's exact commit before publishing.
 

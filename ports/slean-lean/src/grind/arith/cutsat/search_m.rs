@@ -19,8 +19,8 @@ use lean_types::prelude::*;
 use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
 
-crate::name! {
-    CLS_SEARCH = "grind.debug.lia.search",
+names! {
+    CLS_SEARCH = "grind.debug.lia.search";
 }
 
 /// `Search.Kind.rat` (constructor 0); `int` is 1.

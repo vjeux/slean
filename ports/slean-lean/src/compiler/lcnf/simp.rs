@@ -22,7 +22,7 @@ use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::key::Key;
 
 pub mod fun_decl_info;

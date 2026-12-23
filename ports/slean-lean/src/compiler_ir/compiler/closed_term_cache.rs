@@ -90,7 +90,7 @@ pub fn is_closed_term_name(env: LeanEnvironment, n: &Name) -> bool {
         .contains(quick_cmp, n)
 }
 
-crate::static_name! {
+names! {
     LEAN_CLOSED_TERM_CACHE_EXT = "Lean.closedTermCacheExt";
 }
 

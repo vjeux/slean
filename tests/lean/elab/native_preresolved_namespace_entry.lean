@@ -1,8 +1,7 @@
-/-! spec 027 FR28: a quoted identifier's preresolved names keep only their declarations
+/-! spec 023 FR114: a quoted identifier's preresolved names keep only their declarations
 (`resolveName`'s `preresolved.filterMap`): `Nat`, `List` or `String` in a quotation name a namespace
-too, and that entry is no candidate. With no declaration left, the name resolves as any other. The
-native elaborator declined every term with such an identifier, so most macro-generated terms
-(deriving handlers, `macro_rules`) went to the ported elaborator. -/
+too, and that entry is no candidate. With no declaration left, the name resolves as any other:
+most terms that macros generate (deriving handlers, `macro_rules`) have such an identifier. -/
 
 namespace Foo
 def bar (n : Nat) : Nat := n + 1

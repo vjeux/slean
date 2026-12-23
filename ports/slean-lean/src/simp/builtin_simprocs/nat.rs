@@ -91,7 +91,7 @@ pub(super) fn pow_mod(b: &Nat, e: &Nat, m: &Nat) -> Nat {
     slean_rt::nat::powmod(b, e, m)
 }
 
-crate::static_name! {
+names! {
     N_LOG2 = "Nat.log2";
     N_POW_MOD = "Nat.powMod";
     N_HAND = "HAnd.hAnd";
@@ -113,8 +113,8 @@ crate::static_name! {
     N_INST_LE_NAT = "instLENat";
     N_INST_LT_NAT = "instLTNat";
     N_OF_DECIDE_EQ_TRUE = "of_decide_eq_true";
-    N_EQ_TRUE_OF_DECIDE = "eq_true_of_decide";
-    N_EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
+    pub(crate) N_EQ_TRUE_OF_DECIDE = "eq_true_of_decide";
+    pub(crate) N_EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
     N_DVD = "Dvd.dvd";
     N_NAT_INST_DVD = "Nat.instDvd";
     N_DVD_TRUE = "Nat.dvd_eq_true_of_mod_eq_zero";

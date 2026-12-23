@@ -4,6 +4,7 @@
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
+use slean_base::names::NameLit;
 use std::cmp::Ordering;
 
 fn nat(n: usize) -> Nat {
@@ -281,15 +282,12 @@ pub mod insts {
         pap fn to_string_lam_0_pap() -> Closure = "l_Lean_Position_instToString___lam__0" / 1;
     }
 
-    fn konst(s: &str) -> Expr {
+    fn konst(s: NameLit) -> Expr {
         use lean_types::ListApi;
-        crate::data::vocab::expr::mk_const(
-            crate::data::vocab::closed::mk_name(s),
-            lean_types::List::nil(),
-        )
+        crate::data::vocab::expr::mk_const(crate::data::names::of(s), lean_types::List::nil())
     }
-    static POSITION_MK: LeanLazy<Expr> = LeanLazy::new(|| konst("Lean.Position.mk"));
-    static T_POSITION: LeanLazy<Expr> = LeanLazy::new(|| konst("Lean.Position"));
+    static POSITION_MK: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Lean.Position.mk")));
+    static T_POSITION: LeanLazy<Expr> = LeanLazy::new(|| konst(name!("Lean.Position")));
     static TO_EXPR: LeanLazy<Obj> = LeanLazy::new(|| {
         ToExpr::<Obj>::mk(to_expr_lam_0_pap().into_obj(), T_POSITION.get().clone()).into_obj()
     });

@@ -26,7 +26,7 @@ pub fn eval_config_item(eval_config: Obj) -> Obj {
     let view = View {
         omit: Vec::new(),
         handlers: vec![Handler {
-            key: "config",
+            key: name!("config"),
             wildcard: false,
             body: std::sync::Arc::new(config_handler),
         }],

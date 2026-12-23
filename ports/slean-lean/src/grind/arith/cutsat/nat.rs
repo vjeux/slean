@@ -8,7 +8,6 @@
 
 use super::util::{get, modify};
 use crate::grind::handles::{Res, meta, sym};
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -23,33 +22,33 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    INT = "Int",
-    EQ_REFL = "Eq.refl",
-    HADD = "HAdd.hAdd",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    OF_NAT = "OfNat.ofNat",
-    FIN_VAL = "Fin.val",
-    FIN_IS_LT = "Fin.isLt",
-    NAT_CAST = "NatCast.natCast",
-    INST_NAT_CAST_INT = "instNatCastInt",
-    ADD_CONGR = "Nat.ToInt.add_congr",
-    MUL_CONGR = "Nat.ToInt.mul_congr",
-    DIV_CONGR = "Nat.ToInt.div_congr",
-    MOD_CONGR = "Nat.ToInt.mod_congr",
-    POW_CONGR = "Nat.ToInt.pow_congr",
-    NAT_CAST_OF_NAT = "Nat.ToInt.natCast_ofNat",
-    NONNEG_NUM = "Int.Nonneg.num",
-    NONNEG_ADD = "Int.Nonneg.add",
-    NONNEG_MUL = "Int.Nonneg.mul",
-    NONNEG_DIV = "Int.Nonneg.div",
-    NONNEG_MOD = "Int.Nonneg.mod",
-    NONNEG_POW = "Int.Nonneg.pow",
-    NONNEG_NAT_CAST = "Int.Nonneg.natCast",
-    NONNEG_TO_POLY = "Int.Nonneg.toPoly",
+names! {
+    INT = "Int";
+    EQ_REFL = "Eq.refl";
+    HADD = "HAdd.hAdd";
+    HMUL = "HMul.hMul";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    HPOW = "HPow.hPow";
+    OF_NAT = "OfNat.ofNat";
+    FIN_VAL = "Fin.val";
+    FIN_IS_LT = "Fin.isLt";
+    NAT_CAST = "NatCast.natCast";
+    INST_NAT_CAST_INT = "instNatCastInt";
+    ADD_CONGR = "Nat.ToInt.add_congr";
+    MUL_CONGR = "Nat.ToInt.mul_congr";
+    DIV_CONGR = "Nat.ToInt.div_congr";
+    MOD_CONGR = "Nat.ToInt.mod_congr";
+    POW_CONGR = "Nat.ToInt.pow_congr";
+    NAT_CAST_OF_NAT = "Nat.ToInt.natCast_ofNat";
+    NONNEG_NUM = "Int.Nonneg.num";
+    NONNEG_ADD = "Int.Nonneg.add";
+    NONNEG_MUL = "Int.Nonneg.mul";
+    NONNEG_DIV = "Int.Nonneg.div";
+    NONNEG_MOD = "Int.Nonneg.mod";
+    NONNEG_POW = "Int.Nonneg.pow";
+    NONNEG_NAT_CAST = "Int.Nonneg.natCast";
+    NONNEG_TO_POLY = "Int.Nonneg.toPoly";
 }
 
 type NatToIntMap = PersistentHashMap<ExprPtr, Prod<Expr, Expr>>;

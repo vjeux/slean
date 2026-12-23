@@ -12,7 +12,6 @@
 use crate::core::rt::message::{indent_d, of_name, of_syntax};
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::tactic::syntax::{arg, args, match_optional, matches_null, num_args};
 use crate::tactic_meta::grind_elab::basic::{
     close_using_or_admit, done, eval_grind_tactic, focus, get_goals, get_main_goal,
@@ -40,16 +39,16 @@ use lean_types::lean::meta::tactic::grind::types::{ActionResult, Goal, GoalApi, 
 use lean_types::monad::{GoalM, GrindFamily, GrindM, GrindTacticM, SymM};
 use lean_types::prelude::*;
 
-name! {
-    GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep",
-    NEXT = "Lean.Parser.Tactic.Grind.next",
-    FIRST = "Lean.Parser.Tactic.Grind.first",
-    FAIL = "Lean.Parser.Tactic.Grind.fail",
-    RENAME_I = "Lean.Parser.Tactic.Grind.renameI",
-    LIA = "lia",
-    LINARITH = "linarith",
-    RING = "ring",
-    AC = "ac",
+names! {
+    GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep";
+    NEXT = "Lean.Parser.Tactic.Grind.next";
+    FIRST = "Lean.Parser.Tactic.Grind.first";
+    FAIL = "Lean.Parser.Tactic.Grind.fail";
+    RENAME_I = "Lean.Parser.Tactic.Grind.renameI";
+    LIA = "lia";
+    LINARITH = "linarith";
+    RING = "ring";
+    pub(crate) AC = "ac";
 }
 
 /// `throwUnsupportedSyntax`.
@@ -850,9 +849,9 @@ pub fn elab_mbtc(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     })
 }
 
-name! {
-    K_SET_CONFIG = "Lean.Parser.Tactic.Grind.setConfig",
-    K_CASE = "Lean.Parser.Tactic.Grind.case",
+names! {
+    K_SET_CONFIG = "Lean.Parser.Tactic.Grind.setConfig";
+    K_CASE = "Lean.Parser.Tactic.Grind.case";
 }
 
 /// `logAnchor c`: term info for the split candidate at the current reference (a constant or free
@@ -1107,16 +1106,16 @@ pub fn eval_finish(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-name! {
-    TACTIC_NAME_FINISH = "finish",
-    K_CASES = "Lean.Parser.Tactic.Grind.cases",
-    K_CASES_TRACE = "Lean.Parser.Tactic.Grind.casesTrace",
-    K_GRIND_REF = "Lean.Parser.Tactic.Grind.grind_ref_",
-    K_GRIND_REF_ORD = "Lean.Parser.Tactic.Grind.grind_ref__/__",
-    K_ANCHOR = "Lean.Parser.Tactic.anchor",
-    K_HEXNUM = "hexnum",
-    K_NUM = "num",
-    CAT_GRIND = "grind",
+names! {
+    TACTIC_NAME_FINISH = "finish";
+    K_CASES = "Lean.Parser.Tactic.Grind.cases";
+    K_CASES_TRACE = "Lean.Parser.Tactic.Grind.casesTrace";
+    K_GRIND_REF = "Lean.Parser.Tactic.Grind.grind_ref_";
+    K_GRIND_REF_ORD = "Lean.Parser.Tactic.Grind.«grind_ref__/__»";
+    K_ANCHOR = "Lean.Parser.Tactic.anchor";
+    K_HEXNUM = "hexnum";
+    K_NUM = "num";
+    CAT_GRIND = "grind";
 }
 
 /// `split? c`: the action splitting on the ready candidate `c`, then introducing and asserting
@@ -1420,12 +1419,12 @@ pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-name! {
-    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate",
-    K_THM = "Lean.Parser.Tactic.Grind.thm",
-    K_THM_NS = "Lean.Parser.Tactic.Grind.thmNs",
-    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma",
-    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin",
+names! {
+    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate";
+    K_THM = "Lean.Parser.Tactic.Grind.thm";
+    K_THM_NS = "Lean.Parser.Tactic.Grind.thmNs";
+    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma";
+    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin";
 }
 
 type EMatchTheorem = lean_types::lean::meta::tactic::grind::extension::EMatchTheorem;
@@ -1836,9 +1835,9 @@ pub fn elab_set_option(t: &mut GrindTacticM<'_>, stx: &Syntax) -> Res<()> {
     )
 }
 
-name! {
-    K_NESTED_TACTIC_CORE = "Lean.Parser.Tactic.Grind.nestedTacticCore",
-    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
+names! {
+    K_NESTED_TACTIC_CORE = "Lean.Parser.Tactic.Grind.nestedTacticCore";
+    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
 }
 
 /// `evalNestedTactic`: `tactic => seq`, the main goal closed by an ordinary tactic block (or

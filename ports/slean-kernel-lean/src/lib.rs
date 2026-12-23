@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cases_on;
+pub mod codec;
 pub mod environment;
 pub mod exception;
 /// An export file's constants as Lean's objects (`lake check`'s and `lake comparator`'s).
@@ -19,6 +20,7 @@ pub mod ffi;
 pub mod interrupt;
 pub mod local_ctx;
 pub mod name;
+pub mod names;
 pub mod nbe_bridge;
 mod stack;
 pub(crate) mod stored_recursor;

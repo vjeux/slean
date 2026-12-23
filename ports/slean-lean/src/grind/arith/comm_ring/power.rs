@@ -7,18 +7,17 @@
 
 use crate::grind::handles::get_enode;
 use crate::grind::handles::{Res, meta};
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 
-name! {
-    HPOW = "HPow.hPow",
-    HADD = "HAdd.hAdd",
-    NAT = "Nat",
-    POW_ADD_CONGR = "Lean.Grind.Semiring.pow_add_congr",
+names! {
+    HPOW = "HPow.hPow";
+    HADD = "HAdd.hAdd";
+    NAT = "Nat";
+    POW_ADD_CONGR = "Lean.Grind.Semiring.pow_add_congr";
 }
 
 fn app_fn(e: &Expr) -> Option<&Expr> {

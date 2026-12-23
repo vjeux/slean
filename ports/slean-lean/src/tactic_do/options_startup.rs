@@ -14,10 +14,10 @@ pub fn init_fn_mvcgen_warning() -> Result<
     lean_types::init::system::io_error::Error,
 > {
     crate::data::data::options::register_builtin_bool_option_deprecated(
-        crate::data::data::options::name("mvcgen.warning"),
+        lean_name!("mvcgen.warning"),
         true,
         "this option has no effect; `mvcgen` reports a deprecation warning controlled by `linter.deprecated.syntax`",
-        crate::data::data::options::name("Lean.Elab.Tactic.Do.mvcgen.warning"),
+        lean_name!("Lean.Elab.Tactic.Do.mvcgen.warning"),
         "2026-09-23",
         Some("this option has no effect"),
     )

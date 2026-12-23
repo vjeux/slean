@@ -11,19 +11,19 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic_do::util::{get_app_args, get_app_fn, is_app_of, mk_app_n};
-use crate::tactic_do_name;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
-tactic_do_name! {
-    BOT = "Lean.Order.bot",
-    TOP = "Lean.Order.top",
-    FRAME_OP_PROD = "Lean.Order.FrameOp.prod",
-    UPPER_ADJOINT = "Lean.Order.PreservesSup.upperAdjoint",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    EQ_MP = "Eq.mp",
+names! {
+    BOT = "Lean.Order.bot";
+    TOP = "Lean.Order.top";
+    FRAME_OP_PROD = "Lean.Order.FrameOp.prod";
+    UPPER_ADJOINT = "Lean.Order.PreservesSup.upperAdjoint";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    EQ_MP = "Eq.mp";
 }
 
 /// `projectsRewritableOperand rhs`: whether the `fst`/`snd` rewrites decompose the projected
@@ -373,18 +373,18 @@ static APPLIES_ALWAYS: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(applies_always_pap()));
 
 fn mk_lattice_op(
-    head: &str,
+    head: NameLit,
     num_const: usize,
-    rewrites: &[&str],
-    terminal_q: Option<&str>,
+    rewrites: &[NameLit],
+    terminal_q: Option<NameLit>,
     applies_q: lean_obj::Obj,
 ) -> lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOp {
     use lean_types::lean::elab::tactic::vc_gen::lattice_op::{LatticeOp, LatticeOpApi};
-    let n = |s: &str| crate::tactic_do::util::make_name(s);
+    let n = crate::data::names::of;
     LatticeOp::mk(
         n(head),
         lean_obj::Nat::small(num_const),
-        lean_obj::LArray::from_vec(rewrites.iter().map(|r| n(r)).collect()),
+        lean_obj::LArray::from_vec(rewrites.iter().map(|r| n(*r)).collect()),
         lean_types::Option::from_option(terminal_q.map(n)),
         applies_q,
     )
@@ -416,85 +416,85 @@ type LOp = lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOp;
 
 static LATTICE_OP_MEET: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.meet",
+        name!("Lean.Order.meet"),
         2,
-        &["Lean.Order.meet_apply"],
-        Some("Lean.Order.le_meet"),
+        &[name!("Lean.Order.meet_apply")],
+        Some(name!("Lean.Order.le_meet")),
         APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_HIMP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.himp",
+        name!("Lean.Order.himp"),
         2,
-        &["Lean.Order.himp_apply"],
-        Some("Lean.Order.le_himp_of_meet_le_left"),
+        &[name!("Lean.Order.himp_apply")],
+        Some(name!("Lean.Order.le_himp_of_meet_le_left")),
         APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_OF_PROP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.CompleteLattice.ofProp",
+        name!("Lean.Order.CompleteLattice.ofProp"),
         2,
-        &["Lean.Order.CompleteLattice.ofProp_apply"],
-        Some("Lean.Order.CompleteLattice.top_le_ofProp"),
+        &[name!("Lean.Order.CompleteLattice.ofProp_apply")],
+        Some(name!("Lean.Order.CompleteLattice.top_le_ofProp")),
         APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_TOP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.top",
+        name!("Lean.Order.top"),
         2,
-        &["Lean.Order.top_apply"],
-        Some("Lean.Order.le_top"),
+        &[name!("Lean.Order.top_apply")],
+        Some(name!("Lean.Order.le_top")),
         APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_AND: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "And",
+        name!("And"),
         0,
         &[],
-        Some("Lean.Order.le_and"),
+        Some(name!("Lean.Order.le_and")),
         APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_EXISTS: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Exists",
+        name!("Exists"),
         1,
         &[],
-        Some("Lean.Order.le_exists_prop"),
+        Some(name!("Lean.Order.le_exists_prop")),
         lean_obj::Value::into_obj(exists_applies_pap()),
     )
 });
 static LATTICE_OP_UPPER_ADJOINT: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.PreservesSup.upperAdjoint",
+        name!("Lean.Order.PreservesSup.upperAdjoint"),
         2,
         &[
-            "Lean.Order.FrameOp.upperAdjoint_pointwise_apply",
-            "Lean.Order.FrameOp.upperAdjoint_ignore",
+            name!("Lean.Order.FrameOp.upperAdjoint_pointwise_apply"),
+            name!("Lean.Order.FrameOp.upperAdjoint_ignore"),
         ],
-        Some("Lean.Order.PreservesSup.le_upperAdjoint"),
+        Some(name!("Lean.Order.PreservesSup.le_upperAdjoint")),
         APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_I_INF: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.iInf",
+        name!("Lean.Order.iInf"),
         3,
-        &["Lean.Order.iInf_apply"],
-        Some("Lean.Order.le_iInf"),
+        &[name!("Lean.Order.iInf_apply")],
+        Some(name!("Lean.Order.le_iInf")),
         APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_I_SUP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Lean.Order.iSup",
+        name!("Lean.Order.iSup"),
         3,
-        &["Lean.Order.iSup_apply"],
-        Some("Lean.Order.le_iSup_prop"),
+        &[name!("Lean.Order.iSup_apply")],
+        Some(name!("Lean.Order.le_iSup_prop")),
         lean_obj::Value::into_obj(i_sup_applies_pap()),
     )
 });
@@ -502,17 +502,17 @@ static PROJECTS_REWRITABLE_OPERAND: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(projects_rewritable_operand_pap()));
 static LATTICE_OP_FST: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Prod.fst",
+        name!("Prod.fst"),
         3,
         &[
-            "Lean.Order.Prod.fst_bot",
-            "Lean.Order.Prod.fst_top",
-            "Lean.Order.bot_apply",
-            "Lean.Order.top_apply",
-            "Lean.Order.FrameOp.prod_fst",
-            "Lean.Order.FrameOp.pointwise_apply",
-            "Lean.Order.FrameOp.ignore_apply",
-            "Lean.Order.FrameOp.upperAdjoint_prod_fst",
+            name!("Lean.Order.Prod.fst_bot"),
+            name!("Lean.Order.Prod.fst_top"),
+            name!("Lean.Order.bot_apply"),
+            name!("Lean.Order.top_apply"),
+            name!("Lean.Order.FrameOp.prod_fst"),
+            name!("Lean.Order.FrameOp.pointwise_apply"),
+            name!("Lean.Order.FrameOp.ignore_apply"),
+            name!("Lean.Order.FrameOp.upperAdjoint_prod_fst"),
         ],
         None,
         PROJECTS_REWRITABLE_OPERAND.get().clone(),
@@ -520,17 +520,17 @@ static LATTICE_OP_FST: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
 });
 static LATTICE_OP_SND: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
-        "Prod.snd",
+        name!("Prod.snd"),
         3,
         &[
-            "Lean.Order.Prod.snd_bot",
-            "Lean.Order.Prod.snd_top",
-            "Lean.Order.bot_apply",
-            "Lean.Order.top_apply",
-            "Lean.Order.FrameOp.prod_snd",
-            "Lean.Order.FrameOp.pointwise_apply",
-            "Lean.Order.FrameOp.ignore_apply",
-            "Lean.Order.FrameOp.upperAdjoint_prod_snd",
+            name!("Lean.Order.Prod.snd_bot"),
+            name!("Lean.Order.Prod.snd_top"),
+            name!("Lean.Order.bot_apply"),
+            name!("Lean.Order.top_apply"),
+            name!("Lean.Order.FrameOp.prod_snd"),
+            name!("Lean.Order.FrameOp.pointwise_apply"),
+            name!("Lean.Order.FrameOp.ignore_apply"),
+            name!("Lean.Order.FrameOp.upperAdjoint_prod_snd"),
         ],
         None,
         PROJECTS_REWRITABLE_OPERAND.get().clone(),

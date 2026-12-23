@@ -43,8 +43,8 @@ lean_obj::import! {
         "l_Lean_Meta_Tactic_BVDecide_lratBitblaster"(ctx, g, r, l..12);
 }
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
 }
 
 /// `CegarM.run ctx x goal reflectionResult`: `x` over a fresh CEGAR state (the reflected

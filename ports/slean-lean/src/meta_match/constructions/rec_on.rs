@@ -35,10 +35,9 @@ pub fn mk_rec_on_via_cases_on_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option
 
 /// `mkRecOn n`: declares `n.recOn`.
 pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let rec_name = crate::data::vocab::declaration::mk_rec_name(n.clone());
     let c = crate::core::rt::monad_env::get_const_info(m, (&rec_name).clone())?;
-    let ConstantInfoOwned::Rec(rec_info) = c.view_owned() else {
+    let ConstantInfoView::RecInfo { val: rec_info } = c.view() else {
         return throw_error(m, m!(rec_name, " not a recinfo"));
     };
     // spec 036 FR5: `mkRecOnViaCasesOn?` was added in v4.35; <= v4.34 builds from `rec` directly.

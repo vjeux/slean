@@ -29,15 +29,15 @@ use lean_types::lean_std::tactic::bv_decide::syntax::{
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 
-crate::name! {
-    K_BV_DECIDE = "Lean.Parser.Tactic.Grind.bvDecide",
-    K_BV_NORMALIZE = "Lean.Parser.Tactic.Grind.bvNormalize",
-    K_BV_DECIDE_PUSH = "Lean.Parser.Tactic.Grind.bvDecidePush",
-    K_OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    K_BV_TYPES = "Lean.Parser.Tactic.bvTypes",
-    BV_DECIDE = "bv_decide",
-    BV_NORMALIZE = "bv_normalize",
-    BV_DECIDE_PUSH = "bv_decide_push",
+names! {
+    K_BV_DECIDE = "Lean.Parser.Tactic.Grind.bvDecide";
+    K_BV_NORMALIZE = "Lean.Parser.Tactic.Grind.bvNormalize";
+    K_BV_DECIDE_PUSH = "Lean.Parser.Tactic.Grind.bvDecidePush";
+    K_OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    K_BV_TYPES = "Lean.Parser.Tactic.bvTypes";
+    BV_DECIDE = "bv_decide";
+    BV_NORMALIZE = "bv_normalize";
+    BV_DECIDE_PUSH = "bv_decide_push";
 }
 
 /// `({} : BVDecideConfig)`.
@@ -306,8 +306,8 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-crate::name! {
-    CAT_GRIND = "grind",
+names! {
+    CAT_GRIND = "grind";
 }
 
 /// `(grind| <atom> $cfgStx:optConfig $[$typesStx:bvTypes]? <path>?)`, as the compiled quotation
@@ -412,10 +412,10 @@ fn bv_check_warn(cfg: Syntax, tk: Syntax, types: Option<Syntax>) -> Obj {
     .into_obj()
 }
 
-crate::name! {
-    K_BV_CHECK = "Lean.Parser.Tactic.Grind.bvCheck",
-    K_STR = "str",
-    BV_CHECK = "bv_check",
+names! {
+    K_BV_CHECK = "Lean.Parser.Tactic.Grind.bvCheck";
+    K_STR = "str";
+    BV_CHECK = "bv_check";
 }
 
 /// `evalBvCheck`: `bv_check config types? "file.lrat"`, the main goal closed by checking the LRAT
@@ -478,25 +478,25 @@ pub fn eval_bv_check(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     replace_main_goal(t, List::nil())
 }
 
-crate::name! {
-    K_BV_TRACE = "Lean.Parser.Tactic.Grind.bvTrace",
-    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq",
-    BV_DECIDE_TRACE = "bv_decide?",
+names! {
+    K_BV_TRACE = "Lean.Parser.Tactic.Grind.bvTrace";
+    K_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grindSeq";
+    BV_DECIDE_TRACE = "bv_decide?";
 }
 
-crate::name! {
-    K_HAVE_SILENT = "Lean.Parser.Tactic.Grind.haveSilent",
-    K_GRIND_HAVE = "Lean.Parser.Tactic.Grind.have",
-    K_LET_DECL = "Lean.Parser.Term.letDecl",
-    K_LET_ID_DECL = "Lean.Parser.Term.letIdDecl",
-    K_LET_ID = "Lean.Parser.Term.letId",
-    K_HYGIENE_INFO = "hygieneInfo",
-    K_TYPE_SPEC = "Lean.Parser.Term.typeSpec",
-    K_BY_TACTIC = "Lean.Parser.Term.byTactic",
-    K_GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep",
-    K_GRIND_SEQ1_INDENTED = "Lean.Parser.Tactic.Grind.grindSeq1Indented",
-    NS_ELAB_GRIND = "Lean.Elab.Tactic.Grind",
-    NS_BV_DECIDE = "Lean.Meta.Tactic.BVDecide",
+names! {
+    K_HAVE_SILENT = "Lean.Parser.Tactic.Grind.haveSilent";
+    K_GRIND_HAVE = "Lean.Parser.Tactic.Grind.have";
+    K_LET_DECL = "Lean.Parser.Term.letDecl";
+    K_LET_ID_DECL = "Lean.Parser.Term.letIdDecl";
+    K_LET_ID = "Lean.Parser.Term.letId";
+    K_HYGIENE_INFO = "hygieneInfo";
+    K_TYPE_SPEC = "Lean.Parser.Term.typeSpec";
+    K_BY_TACTIC = "Lean.Parser.Term.byTactic";
+    K_GRIND_STEP = "Lean.Parser.Tactic.Grind.grindStep";
+    K_GRIND_SEQ1_INDENTED = "Lean.Parser.Tactic.Grind.grindSeq1Indented";
+    NS_ELAB_GRIND = "Lean.Elab.Tactic.Grind";
+    NS_BV_DECIDE = "Lean.Meta.Tactic.BVDecide";
 }
 
 fn quote_node(

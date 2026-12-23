@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: `try_synthesize_inst_mvars` MUST still synthesize and unify `oldVal =?= val` for
+spec 023 FR114: `synthesizeAppInstMVars` still synthesizes and unifies `oldVal =?= val` for
 an instance metavariable already assigned by `propagateExpectedType` or argument unification
 (matching `Lean.Elab.Term.synthesizeInstMVarCore`, `TermElabM.lean:1239-1273`), so inner
 metavariables such as `?mγ` in `Mathlib.Probability.Kernel.Disintegration.StandardBorel`

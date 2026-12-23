@@ -8,6 +8,7 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::expr::BinderInfo;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 fn str_json(s: &str) -> Json {
     Json::str(LString::new(s))
@@ -39,37 +40,6 @@ pub fn reducibility_hints_to_json(h: &ReducibilityHints) -> Json {
             slean_lean::data::data::json::mk_obj(&fields)
         }
         ReducibilityHintsView::_Phantom(..) => unreachable!(),
-    }
-}
-
-/// `ReducibilityHints` as `slean_ndjson`'s.
-pub(crate) fn ndjson_hints(h: &ReducibilityHints) -> slean_olean::ndjson::ReducibilityHints {
-    match h.view() {
-        ReducibilityHintsView::Opaque => slean_olean::ndjson::ReducibilityHints::Opaque,
-        ReducibilityHintsView::Abbrev => slean_olean::ndjson::ReducibilityHints::Abbrev,
-        ReducibilityHintsView::Regular { a0 } => {
-            slean_olean::ndjson::ReducibilityHints::Regular(a0)
-        }
-        ReducibilityHintsView::_Phantom(..) => unreachable!(),
-    }
-}
-
-/// `QuotKind` as `slean_ndjson`'s.
-pub(crate) fn ndjson_quot_kind(k: QuotKind) -> slean_olean::ndjson::QuotKind {
-    match k {
-        QuotKind::Type => slean_olean::ndjson::QuotKind::Type,
-        QuotKind::Ctor => slean_olean::ndjson::QuotKind::Ctor,
-        QuotKind::Lift => slean_olean::ndjson::QuotKind::Lift,
-        QuotKind::Ind => slean_olean::ndjson::QuotKind::Ind,
-    }
-}
-
-/// `DefinitionSafety` as `slean_ndjson`'s.
-pub(crate) fn ndjson_safety(s: DefinitionSafety) -> slean_olean::ndjson::DefinitionSafety {
-    match s {
-        DefinitionSafety::Unsafe => slean_olean::ndjson::DefinitionSafety::Unsafe,
-        DefinitionSafety::Safe => slean_olean::ndjson::DefinitionSafety::Safe,
-        DefinitionSafety::Partial => slean_olean::ndjson::DefinitionSafety::Partial,
     }
 }
 
@@ -285,7 +255,7 @@ pub(crate) enum Line {
     /// `.app f a`.
     App(u64, u64),
     /// `.lam` (`true`) or `.forallE`: name, type, body and binder info.
-    Binder(bool, u64, u64, u64, slean_olean::ndjson::BinderInfo),
+    Binder(bool, u64, u64, u64, slean_term::BinderInfo),
     /// `.letE`: name, type, value, body and `nondep`.
     Let(u64, u64, u64, u64, bool),
     /// `.proj s i e`.
@@ -361,16 +331,6 @@ fn print_line(line: Line, namespaced: &str, idx: &Nat) -> Result<(), IoError> {
             let d = slean_lean::data::data::json::compress(d);
             print_with(|o| w::expr_mdata(o, id, d.as_str().as_bytes(), e))
         }
-    }
-}
-
-/// `BinderInfo` as `slean_ndjson`'s.
-pub(crate) fn ndjson_binder_info(bi: BinderInfo) -> slean_olean::ndjson::BinderInfo {
-    match bi {
-        BinderInfo::Default => slean_olean::ndjson::BinderInfo::Default,
-        BinderInfo::Implicit => slean_olean::ndjson::BinderInfo::Implicit,
-        BinderInfo::StrictImplicit => slean_olean::ndjson::BinderInfo::StrictImplicit,
-        BinderInfo::InstImplicit => slean_olean::ndjson::BinderInfo::InstImplicit,
     }
 }
 
@@ -503,10 +463,10 @@ pub fn dump_level(l: lean_types::lean::level::Level, _ctx: &Context, s: State) -
 
 /// `dumpExprAux.dumpNatDeps` / `dumpStrDeps`: `c` dumped first when the environment has it
 /// and it is not exported yet.
-fn dump_const_dep(c: &str, ctx: &Context, s: State) -> Result<State, IoError> {
+fn dump_const_dep(c: NameLit, ctx: &Context, s: State) -> Result<State, IoError> {
     use lean_types::lean_export::basic::ContextApi;
     use slean_rt::containers::HashSetExt;
-    let n = dotted(c);
+    let n = lean_types::names::of(c);
     if s.visited_constants().contains(&n) {
         return Ok(s);
     }
@@ -544,12 +504,12 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
                 use lean_types::lean::expr::LiteralView;
                 match a0.view() {
                     LiteralView::NatVal { val } => {
-                        let s = dump_const_dep("Nat", ctx, s)?;
+                        let s = dump_const_dep(slean_base::name!("Nat"), ctx, s)?;
                         Ok((Line::NatLit(val.clone()), s))
                     }
                     LiteralView::StrVal { val } => {
-                        let s = dump_const_dep("Char.ofNat", ctx, s)?;
-                        let s = dump_const_dep("String.ofList", ctx, s)?;
+                        let s = dump_const_dep(slean_base::name!("Char.ofNat"), ctx, s)?;
+                        let s = dump_const_dep(slean_base::name!("String.ofList"), ctx, s)?;
                         Ok((Line::StrLit(val.clone()), s))
                     }
                     LiteralView::_Phantom(..) => unreachable!(),
@@ -590,7 +550,7 @@ pub(crate) fn dump_expr_aux_go(e: &Expr, ctx: &Context, s: State) -> Result<(Nat
                 let (n, s) = dump_name_go(binder_name, s)?;
                 let (d, s) = dump_expr_aux_go(binder_type, ctx, s)?;
                 let (b, s) = dump_expr_aux_go(body, ctx, s)?;
-                let bi = ndjson_binder_info(binder_info);
+                let bi = slean_leanobj::form::binder_info(binder_info);
                 Ok((
                     Line::Binder(lam, idx_u64(&n), idx_u64(&d), idx_u64(&b), bi),
                     s,
@@ -633,20 +593,13 @@ pub fn dump_expr_aux(e: Expr, ctx: &Context, s: State) -> M<Nat> {
     Ok(lean_types::Prod::new(i, s))
 }
 
-/// The `Name` of a dotted string (`Nat`, `Char.ofNat`).
-pub(crate) fn dotted(s: &str) -> lean_types::init::prelude::Name {
-    use lean_types::init::prelude::{Name, NameApi};
-    s.split('.')
-        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
-}
-
-pub(crate) fn dump_names_go(
-    names: &lean_types::List<lean_types::init::prelude::Name>,
+pub(crate) fn dump_names_go<'n>(
+    names: impl Iterator<Item = &'n lean_types::init::prelude::Name>,
     s: State,
 ) -> Result<(Vec<Nat>, State), IoError> {
     let mut s = s;
     let mut idxs = Vec::new();
-    for n in names.iter() {
+    for n in names {
         let (i, s2) = dump_name_go(n, s)?;
         s = s2;
         idxs.push(i);
@@ -668,7 +621,7 @@ pub fn dump_uparams(
     s: State,
 ) -> M<Json> {
     use lean_types::lean::level::{Level, LevelApi};
-    let (idxs, mut s) = dump_names_go(&uparams, s)?;
+    let (idxs, mut s) = dump_names_go(uparams.iter(), s)?;
     for n in uparams.iter() {
         let (_, s2) = dump_level_go(&Level::param(n.clone()), s)?;
         s = s2;
@@ -683,7 +636,7 @@ pub fn dump_names(
     _ctx: &Context,
     s: State,
 ) -> M<Json> {
-    let (idxs, s) = dump_names_go(&names, s)?;
+    let (idxs, s) = dump_names_go(names.iter(), s)?;
     Ok(lean_types::Prod::new(nats_json(idxs), s))
 }
 
@@ -730,7 +683,7 @@ pub(crate) fn print_json(j: Json) -> Result<(), IoError> {
     boxed
 )]
 pub fn dump_nat_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
-    let s = dump_const_dep("Nat", ctx, s)?;
+    let s = dump_const_dep(slean_base::name!("Nat"), ctx, s)?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
 
@@ -741,8 +694,8 @@ pub fn dump_nat_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
     boxed
 )]
 pub fn dump_str_deps(ctx: &Context, s: State) -> M<lean_obj::Obj> {
-    let s = dump_const_dep("Char.ofNat", ctx, s)?;
-    let s = dump_const_dep("String.ofList", ctx, s)?;
+    let s = dump_const_dep(slean_base::name!("Char.ofNat"), ctx, s)?;
+    let s = dump_const_dep(slean_base::name!("String.ofList"), ctx, s)?;
     Ok(lean_types::Prod::new(lean_obj::Obj::boxed(0), s))
 }
 

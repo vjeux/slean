@@ -45,65 +45,105 @@ pub fn package_decl_name(decl: &Obj) -> Name {
 #[lean_obj::lean_export("Lake.PackageConfig._fields", module = "Lake.Config.PackageConfig")]
 pub fn package_config_fields() -> Obj {
     let own = [
-        ("bootstrap", "bootstrap", true),
-        ("extraDepTargets", "extraDepTargets", true),
-        ("precompileModules", "precompileModules", true),
-        ("moreGlobalServerArgs", "moreGlobalServerArgs", true),
-        ("moreServerArgs", "moreGlobalServerArgs", false),
-        ("srcDir", "srcDir", true),
-        ("buildDir", "buildDir", true),
-        ("leanLibDir", "leanLibDir", true),
-        ("nativeLibDir", "nativeLibDir", true),
-        ("binDir", "binDir", true),
-        ("irDir", "irDir", true),
-        ("releaseRepo", "releaseRepo", true),
-        ("releaseRepo?", "releaseRepo", false),
-        ("buildArchive", "buildArchive", true),
-        ("buildArchive?", "buildArchive", false),
-        ("preferReleaseBuild", "preferReleaseBuild", true),
-        ("downloadCacheService", "downloadCacheService?", true),
-        ("downloadCacheService?", "downloadCacheService?", false),
-        ("testDriver", "testDriver", true),
-        ("testRunner", "testDriver", false),
-        ("testDriverArgs", "testDriverArgs", true),
-        ("lintDriver", "lintDriver", true),
-        ("lintDriverArgs", "lintDriverArgs", true),
-        ("version", "version", true),
-        ("versionTags", "versionTags", true),
-        ("description", "description", true),
-        ("keywords", "keywords", true),
-        ("homepage", "homepage", true),
-        ("license", "license", true),
-        ("licenseFiles", "licenseFiles", true),
-        ("readmeFile", "readmeFile", true),
-        ("reservoir", "reservoir", true),
-        ("enableArtifactCache", "enableArtifactCache?", true),
-        ("enableArtifactCache?", "enableArtifactCache?", false),
-        ("restoreAllArtifacts", "restoreAllArtifacts?", true),
-        ("restoreAllArtifacts?", "restoreAllArtifacts?", false),
-        ("libPrefixOnWindows", "libPrefixOnWindows", true),
-        ("allowImportAll", "allowImportAll", true),
-        ("builtinLint", "builtinLint?", true),
-        ("builtinLint?", "builtinLint?", false),
-        ("checks", "checks", true),
-        ("fixedToolchain", "fixedToolchain", true),
+        (name!("bootstrap"), name!("bootstrap"), true),
+        (name!("extraDepTargets"), name!("extraDepTargets"), true),
+        (name!("precompileModules"), name!("precompileModules"), true),
+        (
+            name!("moreGlobalServerArgs"),
+            name!("moreGlobalServerArgs"),
+            true,
+        ),
+        (
+            name!("moreServerArgs"),
+            name!("moreGlobalServerArgs"),
+            false,
+        ),
+        (name!("srcDir"), name!("srcDir"), true),
+        (name!("buildDir"), name!("buildDir"), true),
+        (name!("leanLibDir"), name!("leanLibDir"), true),
+        (name!("nativeLibDir"), name!("nativeLibDir"), true),
+        (name!("binDir"), name!("binDir"), true),
+        (name!("irDir"), name!("irDir"), true),
+        (name!("releaseRepo"), name!("releaseRepo"), true),
+        (name!("releaseRepo?"), name!("releaseRepo"), false),
+        (name!("buildArchive"), name!("buildArchive"), true),
+        (name!("buildArchive?"), name!("buildArchive"), false),
+        (
+            name!("preferReleaseBuild"),
+            name!("preferReleaseBuild"),
+            true,
+        ),
+        (
+            name!("downloadCacheService"),
+            name!("downloadCacheService?"),
+            true,
+        ),
+        (
+            name!("downloadCacheService?"),
+            name!("downloadCacheService?"),
+            false,
+        ),
+        (name!("testDriver"), name!("testDriver"), true),
+        (name!("testRunner"), name!("testDriver"), false),
+        (name!("testDriverArgs"), name!("testDriverArgs"), true),
+        (name!("lintDriver"), name!("lintDriver"), true),
+        (name!("lintDriverArgs"), name!("lintDriverArgs"), true),
+        (name!("version"), name!("version"), true),
+        (name!("versionTags"), name!("versionTags"), true),
+        (name!("description"), name!("description"), true),
+        (name!("keywords"), name!("keywords"), true),
+        (name!("homepage"), name!("homepage"), true),
+        (name!("license"), name!("license"), true),
+        (name!("licenseFiles"), name!("licenseFiles"), true),
+        (name!("readmeFile"), name!("readmeFile"), true),
+        (name!("reservoir"), name!("reservoir"), true),
+        (
+            name!("enableArtifactCache"),
+            name!("enableArtifactCache?"),
+            true,
+        ),
+        (
+            name!("enableArtifactCache?"),
+            name!("enableArtifactCache?"),
+            false,
+        ),
+        (
+            name!("restoreAllArtifacts"),
+            name!("restoreAllArtifacts?"),
+            true,
+        ),
+        (
+            name!("restoreAllArtifacts?"),
+            name!("restoreAllArtifacts?"),
+            false,
+        ),
+        (
+            name!("libPrefixOnWindows"),
+            name!("libPrefixOnWindows"),
+            true,
+        ),
+        (name!("allowImportAll"), name!("allowImportAll"), true),
+        (name!("builtinLint"), name!("builtinLint?"), true),
+        (name!("builtinLint?"), name!("builtinLint?"), false),
+        (name!("checks"), name!("checks"), true),
+        (name!("fixedToolchain"), name!("fixedToolchain"), true),
     ];
     let mut fields: Vec<Obj> = own
         .iter()
-        .map(|(name, real, canonical)| config_field_info(name, real, *canonical, false))
+        .map(|(name, real, canonical)| config_field_info(*name, *real, *canonical, false))
         .collect();
     // `WorkspaceConfig`'s one field
-    fields.extend(canonical_fields(&["packagesDir"]));
+    fields.extend(canonical_fields(&[name!("packagesDir")]));
     fields.push(config_field_info(
-        "toWorkspaceConfig",
-        "toWorkspaceConfig",
+        name!("toWorkspaceConfig"),
+        name!("toWorkspaceConfig"),
         false,
         true,
     ));
     fields.extend(canonical_fields(&LEAN_CONFIG_FIELDS));
     fields.push(config_field_info(
-        "toLeanConfig",
-        "toLeanConfig",
+        name!("toLeanConfig"),
+        name!("toLeanConfig"),
         false,
         true,
     ));
@@ -127,7 +167,7 @@ pub fn package_config_inst_config_info() -> Obj {
 )]
 #[lean_obj::lean_export("Lake.instTypeNamePackageDecl", module = "Lake.Config.PackageConfig")]
 pub fn inst_type_name_package_decl() -> Obj {
-    crate::util::insts::dotted("Lake.PackageDecl").into_obj()
+    lean_name!("Lake.PackageDecl").into_obj()
 }
 
 // ----- What `configuration` generates for each field: its `ConfigProj` (get, set, modify and

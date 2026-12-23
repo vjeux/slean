@@ -14,6 +14,8 @@
 //! One case is counted as different and isn't: one number boxed twice for one jump, where the sides give the two
 //! equal boxes to the two parameters the other way round (random functions have it, Lean's library doesn't).
 
+use slean_base::name;
+use slean_base::names::NameLit;
 use slean_ir::load::ModuleIr;
 use slean_ir::name::Name;
 use slean_ir::types::{
@@ -70,7 +72,7 @@ pub fn same(a: &Decl, b: &Decl) -> bool {
         return a == b;
     };
     let mut w = Walk {
-        lends: LENDS.map(Name::from_dotted).into(),
+        lends: LENDS.map(Name::from).into(),
         ..Walk::default()
     };
     name == name_b
@@ -191,10 +193,10 @@ struct Walk {
 
 /// The functions whose result lives in an argument (`Context.addDerivedLetDecl` of Lean's `ExplicitRC.lean`): an
 /// element that the array keeps, or the default that `get!` gives in its place.
-const LENDS: [&str; 3] = [
-    "Array.getInternalBorrowed",
-    "Array.get!InternalBorrowed",
-    "Array.ugetBorrowed",
+const LENDS: [NameLit; 3] = [
+    name!("Array.getInternalBorrowed"),
+    name!("Array.get!InternalBorrowed"),
+    name!("Array.ugetBorrowed"),
 ];
 
 /// The value each cast of a run makes, by the cast and how many like it came before: boxing one number twice
@@ -885,7 +887,7 @@ mod tests {
         };
         let read = || Instr::Vdecl(5, IrType::UInt64, Expr::Unbox(3));
         let either = |f| same(&decl(f, [read(), dec(1)]), &decl(f, [dec(1), read()]));
-        for f in LENDS {
+        for f in LENDS.map(NameLit::text) {
             assert!(!either(f), "{f}");
         }
         assert!(either("Array.getInternal"));

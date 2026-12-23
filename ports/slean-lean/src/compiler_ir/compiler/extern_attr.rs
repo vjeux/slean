@@ -12,7 +12,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
-crate::static_name! {
+names! {
     ALL = "all";
 }
 

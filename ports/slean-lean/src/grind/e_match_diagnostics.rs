@@ -22,9 +22,9 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_rt::containers::key::KeyOps;
 
-crate::name! {
-    CLS_THM = "thm",
-    CLS_EMATCH = "ematch",
+names! {
+    CLS_THM = "thm";
+    CLS_EMATCH = "ematch";
 }
 
 pub(crate) struct NodeOps;

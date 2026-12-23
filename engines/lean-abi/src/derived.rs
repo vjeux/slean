@@ -542,10 +542,8 @@ pub fn exports(item: &syn::Item) -> syn::Result<Vec<DerivedExport>> {
         }
     }
     let o = Overrides::read(attrs)?;
-    let (ns, last) = match head.lean.rsplit_once('.') {
-        Some((ns, last)) => (format!("{ns}."), last.to_string()),
-        None => (String::new(), head.lean.clone()),
-    };
+    let last = crate::last_part(&head.lean);
+    let ns = &head.lean[..head.lean.len() - last.len()];
     let mut out = Vec::new();
     for (_, class, method) in derives {
         if !instances || o.skip.iter().any(|c| c == class) {

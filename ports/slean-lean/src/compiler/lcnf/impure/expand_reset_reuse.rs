@@ -23,7 +23,7 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi};
 type Res<T> = Result<T, Exception>;
 const IMPURE: u8 = Purity::Impure as u8;
 
-crate::static_name! {
+names! {
     UINT8_N = "UInt8";
     TOBJ_N = "tobj";
 }
@@ -590,7 +590,7 @@ lean_obj::import! {
 )]
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Compiler.expandResetReuse", true)],
+        &[(name!("Compiler.expandResetReuse"), true)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "Compiler", "LCNF", "ExpandResetReuse"],
             &["Lean", "Compiler", "LCNF", "initFn"],

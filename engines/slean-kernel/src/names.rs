@@ -16,7 +16,7 @@ macro_rules! names {
         impl Names {
             /// Interns the names into `st` (an overlay's: those its base holds are the base's).
             pub fn new(st: &mut impl TermsMut) -> Names {
-                Names { $($field: st.mk_name_from_dotted($s),)* }
+                Names { $($field: st.mk_name_lit(slean_base::name!($s)),)* }
             }
         }
     };
@@ -85,8 +85,8 @@ names! {
     t_ = "t",
     u_ = "u",
     v_ = "v",
-    alpha = "α",
-    beta = "β",
+    alpha = "«α»",
+    beta = "«β»",
     r_ = "r",
     a_ = "a",
     b_ = "b",

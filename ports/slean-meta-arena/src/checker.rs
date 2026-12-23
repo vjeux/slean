@@ -9,7 +9,7 @@
 use std::ops::Deref;
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::number::Natural;
 use slean_term::decl::*;
 use slean_term::*;
@@ -224,7 +224,7 @@ pub fn stack_budget<C: ReduceCtx>() -> usize {
 /// they first did, for a step that fails to take its own back (`SavedState.restore`).
 #[derive(Default)]
 pub struct ZetaDeltaFVars {
-    set: rustc_hash::FxHashSet<u32>,
+    set: slean_base::hash::table::FxHashSet<u32>,
     order: Vec<u32>,
 }
 
@@ -588,7 +588,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             // Held, but perhaps without what its record names.
             Some(e) => {
                 self.ensured.insert(n);
-                for m in slean_kernel::loader::related(&e.info) {
+                for &m in e.info.related() {
                     self.ensure(m)?;
                 }
                 Ok(())
@@ -603,12 +603,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let Some(loader) = self.loader else {
             return Ok(());
         };
-        // The anonymous name never resolves (spec 014 FR20, [`slean_kernel::Env::add`]).
-        if n == NameId::ANONYMOUS {
-            self.loaded_consts.insert(n, None);
-            self.ensured.insert(n);
-            return Ok(());
-        }
         let c = match loader.load_info(n, &mut self.st) {
             Ok(c) => c.map(Rc::new),
             Err(m) => {
@@ -623,20 +617,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let Some(c) = c else {
             return Ok(());
         };
-        let mut terms = vec![c.cval().ty];
-        match &*c {
-            ConstantInfo::Defn(d) => terms.push(d.value),
-            ConstantInfo::Thm(t) => terms.push(t.value),
-            ConstantInfo::Opaque(o) => terms.push(o.value),
-            ConstantInfo::Rec(r) => terms.extend(r.rules.iter().map(|x| x.rhs)),
-            _ => {}
-        }
-        for e in terms {
+        for e in c.exprs() {
             if e != ExprId::NONE && self.st.expr(e).loose_bvar_range() == u32::MAX {
                 return decline(slean_kernel::TOO_DEEP);
             }
         }
-        for m in slean_kernel::loader::related(&c) {
+        for &m in c.related() {
             self.ensure(m)?;
         }
         Ok(())
@@ -937,16 +923,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// `e.lowerLooseBVars s d`.
     pub fn lower_loose_bvars(&mut self, e: ExprId, s: u32, d: u32) -> ExprId {
         lower_loose_bvars(&mut self.st, e, s, d)
-    }
-
-    /// The local declaration of a checker-own (non-foreign) free variable.
-    pub fn own_local_decl(&self, fvar: ExprId) -> Option<LocalDecl> {
-        match self.view(fvar) {
-            ExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR == 0 => {
-                self.lctx.get(i as usize).copied()
-            }
-            _ => None,
-        }
     }
 
     /// The local declaration of a free variable expression: the checker's own, or with

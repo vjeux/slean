@@ -3268,14 +3268,7 @@ mod mimalloc_abi {
 #[cfg(test)]
 mod stress {
     use super::*;
-
-    /// Deterministic xorshift.
-    fn rng(s: &mut u64) -> u64 {
-        *s ^= *s << 13;
-        *s ^= *s >> 7;
-        *s ^= *s << 17;
-        *s
-    }
+    use slean_base::random::Random;
 
     unsafe fn fill(p: *mut u8, sz: usize, tag: u8) {
         // SAFETY: `p` is a fresh block of at least `sz` bytes (the callers' allocation).
@@ -3311,17 +3304,16 @@ mod stress {
     /// spec 010 FR4: the allocator's size classes, cross-thread frees and segment reuse.
     #[test]
     fn churn_single_thread() {
-        let mut s = 0x9e3779b97f4a7c15u64;
+        let mut s = Random::new(0);
         let mut live: Vec<(usize, usize, u8)> = Vec::new();
         for round in 0..200_000 {
-            if live.len() < 5000 || !rng(&mut s).is_multiple_of(3) {
-                let sz = 8
-                    + (rng(&mut s) as usize % (if round % 7 == 0 { MEDIUM_MAX } else { 512 })) / 8
-                        * 8;
-                let tag = (rng(&mut s) & 0xff) as u8;
+            if live.len() < 5000 || !s.chance(1, 3) {
+                let most = if round % 7 == 0 { MEDIUM_MAX } else { 512 };
+                let sz = 8 + s.below(most) / 8 * 8;
+                let tag = s.bits() as u8;
                 live.push((filled(sz, tag) as usize, sz, tag));
             } else {
-                let i = rng(&mut s) as usize % live.len();
+                let i = s.below(live.len());
                 let (p, sz, tag) = live.swap_remove(i);
                 release(p, sz, tag);
             }
@@ -3377,11 +3369,11 @@ mod stress {
                 }
             }
         });
-        let mut s = 12345u64;
+        let mut s = Random::new(12345);
         for _ in 0..200 {
             let mut batch = Vec::new();
             for _ in 0..2000 {
-                let sz = 8 + (rng(&mut s) as usize % 256) / 8 * 8;
+                let sz = 8 + s.below(256) / 8 * 8;
                 batch.push((filled(sz, 0x5a) as usize, sz));
             }
             tx.send(batch).unwrap();

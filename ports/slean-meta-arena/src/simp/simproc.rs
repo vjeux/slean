@@ -14,6 +14,8 @@ use crate::offset::{consume_mdata, mk_nat_add};
 use crate::simp_arith::int::{mk_int_bin, mk_int_le};
 use crate::simp_arith::{from_expr, int_from_expr, int_to_expr, mk_nat_le};
 use crate::terms::head_const;
+use slean_base::name;
+use slean_base::names::NameLit;
 use slean_base::number::{Integer, Natural};
 
 /// A simproc's procedure, by the number its host gave it.
@@ -370,7 +372,7 @@ fn norm_field_inv<C: SimpHost>(
     ctx: super::CallCtx,
 ) -> R<Step> {
     // `let_expr Inv.inv α _ a ← e`
-    let Some(args) = crate::simp_arith::match_app_meta(chk, e, "Inv.inv", 3) else {
+    let Some(args) = crate::simp_arith::match_app_meta(chk, e, name!("Inv.inv"), 3) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, a) = (args[0], args[2]);
@@ -385,8 +387,8 @@ fn norm_field_inv<C: SimpHost>(
         }
     }
     // `match_expr a with | NatCast.natCast _ _ _ | OfNat.ofNat _ _ _ => return .continue`
-    if crate::simp_arith::match_app_pure(chk, a, "NatCast.natCast", 3).is_some()
-        || crate::simp_arith::match_app_pure(chk, a, "OfNat.ofNat", 3).is_some()
+    if crate::simp_arith::match_app_pure(chk, a, name!("NatCast.natCast"), 3).is_some()
+        || crate::simp_arith::match_app_pure(chk, a, name!("OfNat.ofNat"), 3).is_some()
     {
         return Ok(Step::Continue(None));
     }
@@ -408,24 +410,28 @@ fn norm_field_inv<C: SimpHost>(
 fn field_norm_num_applicable<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     let m = crate::simp_arith::match_app_pure;
     for op in [
-        "HAdd.hAdd",
-        "HMul.hMul",
-        "HSub.hSub",
-        "HDiv.hDiv",
-        "HPow.hPow",
+        name!("HAdd.hAdd"),
+        name!("HMul.hMul"),
+        name!("HSub.hSub"),
+        name!("HDiv.hDiv"),
+        name!("HPow.hPow"),
     ] {
         if let Some(a) = m(chk, e, op, 6) {
             return field_norm_num_applicable(chk, a[4]) && field_norm_num_applicable(chk, a[5]);
         }
     }
-    for op in ["Neg.neg", "Inv.inv"] {
+    for op in [name!("Neg.neg"), name!("Inv.inv")] {
         if let Some(a) = m(chk, e, op, 3) {
             return field_norm_num_applicable(chk, a[2]);
         }
     }
-    ["OfNat.ofNat", "NatCast.natCast", "IntCast.intCast"]
-        .into_iter()
-        .any(|leaf| m(chk, e, leaf, 3).is_some())
+    [
+        name!("OfNat.ofNat"),
+        name!("NatCast.natCast"),
+        name!("IntCast.intCast"),
+    ]
+    .into_iter()
+    .any(|leaf| m(chk, e, leaf, 3).is_some())
 }
 
 /// The simproc `c` on `e`: the engine's version of it, or its procedure run by Lean.
@@ -447,44 +453,46 @@ fn run<C: SimpHost>(
         // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
         "dreduceIte" | "dreduceDIte" => Step::Continue(None),
         "reduceCtorEq" => reduce_ctor_eq(chk, e)?,
-        "Nat.reduceSucc" => reduce_unary(chk, e, "Nat.succ", |n| n + Natural::ONE)?,
-        "Nat.reduceLog2" => reduce_unary(chk, e, "Nat.log2", |n| n.log2().into())?,
-        "Nat.reduceAdd" => reduce_bin(chk, e, "HAdd.hAdd", 6, |a, b| Some(a + b))?,
-        "Nat.reduceMul" => reduce_bin(chk, e, "HMul.hMul", 6, |a, b| Some(a * b))?,
-        "Nat.reduceSub" => reduce_bin(chk, e, "HSub.hSub", 6, |a, b| Some(a - b))?,
-        "Nat.reduceDiv" => reduce_bin(chk, e, "HDiv.hDiv", 6, |a, b| Some(a / b))?,
-        "Nat.reduceMod" => reduce_bin(chk, e, "HMod.hMod", 6, |a, b| Some(a % b))?,
-        "Nat.reduceAnd" => reduce_bin(chk, e, "HAnd.hAnd", 6, |a, b| Some(a & b))?,
-        "Nat.reduceOr" => reduce_bin(chk, e, "HOr.hOr", 6, |a, b| Some(a | b))?,
-        "Nat.reduceXor" => reduce_bin(chk, e, "HXor.hXor", 6, |a, b| Some(a ^ b))?,
-        "Nat.reduceGcd" => reduce_bin(chk, e, "Nat.gcd", 2, |a, b| Some(a.gcd(&b)))?,
+        "Nat.reduceSucc" => reduce_unary(chk, e, name!("Nat.succ"), |n| n + Natural::ONE)?,
+        "Nat.reduceLog2" => reduce_unary(chk, e, name!("Nat.log2"), |n| n.log2().into())?,
+        "Nat.reduceAdd" => reduce_bin(chk, e, name!("HAdd.hAdd"), 6, |a, b| Some(a + b))?,
+        "Nat.reduceMul" => reduce_bin(chk, e, name!("HMul.hMul"), 6, |a, b| Some(a * b))?,
+        "Nat.reduceSub" => reduce_bin(chk, e, name!("HSub.hSub"), 6, |a, b| Some(a - b))?,
+        "Nat.reduceDiv" => reduce_bin(chk, e, name!("HDiv.hDiv"), 6, |a, b| Some(a / b))?,
+        "Nat.reduceMod" => reduce_bin(chk, e, name!("HMod.hMod"), 6, |a, b| Some(a % b))?,
+        "Nat.reduceAnd" => reduce_bin(chk, e, name!("HAnd.hAnd"), 6, |a, b| Some(a & b))?,
+        "Nat.reduceOr" => reduce_bin(chk, e, name!("HOr.hOr"), 6, |a, b| Some(a | b))?,
+        "Nat.reduceXor" => reduce_bin(chk, e, name!("HXor.hXor"), 6, |a, b| Some(a ^ b))?,
+        "Nat.reduceGcd" => reduce_bin(chk, e, name!("Nat.gcd"), 2, |a, b| Some(a.gcd(&b)))?,
         "Nat.reducePow" => reduce_pow(chk, e, s.cfg.warn_exponents)?,
-        "Nat.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", from_expr, |a, b| a == b)?,
-        "Nat.reduceBNe" => reduce_bool_pred(chk, e, "bne", from_expr, |a, b| a != b)?,
-        "Nat.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, from_expr, |a, b| a < b)?,
-        "Nat.reduceGT" => reduce_bin_pred(chk, e, "GT.gt", 4, from_expr, |a, b| a > b)?,
-        "Nat.reduceEqDiff" => reduce_eq_diff(chk, e, "Eq", 3)?,
-        "Nat.reduceBeqDiff" => reduce_eq_diff(chk, e, "BEq.beq", 4)?,
-        "Nat.reduceBneDiff" => reduce_eq_diff(chk, e, "bne", 4)?,
+        "Nat.reduceBEq" => reduce_bool_pred(chk, e, name!("BEq.beq"), from_expr, |a, b| a == b)?,
+        "Nat.reduceBNe" => reduce_bool_pred(chk, e, name!("bne"), from_expr, |a, b| a != b)?,
+        "Nat.reduceLT" => reduce_bin_pred(chk, e, name!("LT.lt"), 4, from_expr, |a, b| a < b)?,
+        "Nat.reduceGT" => reduce_bin_pred(chk, e, name!("GT.gt"), 4, from_expr, |a, b| a > b)?,
+        "Nat.reduceEqDiff" => reduce_eq_diff(chk, e, name!("Eq"), 3)?,
+        "Nat.reduceBeqDiff" => reduce_eq_diff(chk, e, name!("BEq.beq"), 4)?,
+        "Nat.reduceBneDiff" => reduce_eq_diff(chk, e, name!("bne"), 4)?,
         "Nat.reduceLeDiff" => reduce_le_diff(chk, e)?,
         "Nat.reduceSubDiff" => reduce_sub_diff(chk, e)?,
         // `isValue`/`isPosValue` (`seval`): a literal is done.
         "Nat.isValue" | "Int.isPosValue" => is_value(chk, e),
         "Int.reduceNeg" => int_reduce_neg(chk, e)?,
-        "Int.reduceAdd" => int_reduce_bin(chk, e, "HAdd.hAdd", |a, b| a + b)?,
-        "Int.reduceMul" => int_reduce_bin(chk, e, "HMul.hMul", |a, b| a * b)?,
-        "Int.reduceSub" => int_reduce_bin(chk, e, "HSub.hSub", |a, b| a - b)?,
-        "Int.reduceDiv" => int_reduce_bin(chk, e, "HDiv.hDiv", |a, b| a.ediv_emod(&b).0)?,
-        "Int.reduceMod" => int_reduce_bin(chk, e, "HMod.hMod", |a, b| a.ediv_emod(&b).1)?,
+        "Int.reduceAdd" => int_reduce_bin(chk, e, name!("HAdd.hAdd"), |a, b| a + b)?,
+        "Int.reduceMul" => int_reduce_bin(chk, e, name!("HMul.hMul"), |a, b| a * b)?,
+        "Int.reduceSub" => int_reduce_bin(chk, e, name!("HSub.hSub"), |a, b| a - b)?,
+        "Int.reduceDiv" => int_reduce_bin(chk, e, name!("HDiv.hDiv"), |a, b| a.ediv_emod(&b).0)?,
+        "Int.reduceMod" => int_reduce_bin(chk, e, name!("HMod.hMod"), |a, b| a.ediv_emod(&b).1)?,
         "Int.reducePow" => int_reduce_pow(chk, e, s.cfg.warn_exponents)?,
-        "Int.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, int_from_expr, |a, b| a < b)?,
-        "Int.reduceLE" => reduce_bin_pred(chk, e, "LE.le", 4, int_from_expr, |a, b| a <= b)?,
-        "Int.reduceGT" => reduce_bin_pred(chk, e, "GT.gt", 4, int_from_expr, |a, b| a > b)?,
-        "Int.reduceGE" => reduce_bin_pred(chk, e, "GE.ge", 4, int_from_expr, |a, b| a >= b)?,
-        "Int.reduceEq" => reduce_bin_pred(chk, e, "Eq", 3, int_from_expr, |a, b| a == b)?,
-        "Int.reduceNe" => reduce_bin_pred(chk, e, "Ne", 3, int_from_expr, |a, b| a != b)?,
-        "Int.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", int_from_expr, |a, b| a == b)?,
-        "Int.reduceBNe" => reduce_bool_pred(chk, e, "bne", int_from_expr, |a, b| a != b)?,
+        "Int.reduceLT" => reduce_bin_pred(chk, e, name!("LT.lt"), 4, int_from_expr, |a, b| a < b)?,
+        "Int.reduceLE" => reduce_bin_pred(chk, e, name!("LE.le"), 4, int_from_expr, |a, b| a <= b)?,
+        "Int.reduceGT" => reduce_bin_pred(chk, e, name!("GT.gt"), 4, int_from_expr, |a, b| a > b)?,
+        "Int.reduceGE" => reduce_bin_pred(chk, e, name!("GE.ge"), 4, int_from_expr, |a, b| a >= b)?,
+        "Int.reduceEq" => reduce_bin_pred(chk, e, name!("Eq"), 3, int_from_expr, |a, b| a == b)?,
+        "Int.reduceNe" => reduce_bin_pred(chk, e, name!("Ne"), 3, int_from_expr, |a, b| a != b)?,
+        "Int.reduceBEq" => {
+            reduce_bool_pred(chk, e, name!("BEq.beq"), int_from_expr, |a, b| a == b)?
+        }
+        "Int.reduceBNe" => reduce_bool_pred(chk, e, name!("bne"), int_from_expr, |a, b| a != b)?,
         "Lean.Meta.Grind.unfoldReducibleSimproc" => grind_unfold_reducible(chk, e)?,
         "Lean.Meta.Grind.Arith.normNatAddInst" => norm_inst(chk, e, 3, NormInst::NatHAdd)?,
         "Lean.Meta.Grind.Arith.normNatMulInst" => norm_inst(chk, e, 3, NormInst::NatHMul)?,
@@ -504,41 +512,41 @@ fn run<C: SimpHost>(
         "Lean.Meta.Grind.Arith.normIntOfNatInst" => norm_of_nat_inst(chk, e, true)?,
         "Nat.reduceDvd" => reduce_dvd(chk, e, false)?,
         "Int.reduceDvd" => reduce_dvd(chk, e, true)?,
-        "Int.reduceNegSucc" => int_of_ctor(chk, e, "Int.negSucc")?,
-        "Int.reduceOfNat" => int_of_ctor(chk, e, "Int.ofNat")?,
-        "Int.reduceNatCast" => int_nat_cast(chk, e, "NatCast.natCast")?,
-        "Int.reduceNatCast'" => int_nat_cast(chk, e, "Nat.cast")?,
-        "Int.reduceAbs" => int_to_nat_op(chk, e, "Int.natAbs", |v| v.magnitude().clone())?,
-        "Int.reduceToNat" => int_to_nat_op(chk, e, "Int.toNat", Integer::to_natural)?,
+        "Int.reduceNegSucc" => int_of_ctor(chk, e, name!("Int.negSucc"))?,
+        "Int.reduceOfNat" => int_of_ctor(chk, e, name!("Int.ofNat"))?,
+        "Int.reduceNatCast" => int_nat_cast(chk, e, name!("NatCast.natCast"))?,
+        "Int.reduceNatCast'" => int_nat_cast(chk, e, name!("Nat.cast"))?,
+        "Int.reduceAbs" => int_to_nat_op(chk, e, name!("Int.natAbs"), |v| v.magnitude().clone())?,
+        "Int.reduceToNat" => int_to_nat_op(chk, e, name!("Int.toNat"), Integer::to_natural)?,
         "List.reduceReplicate" => list_reduce_replicate(chk, e)?,
         "Lean.Meta.Grind.Arith.expandPow01" => expand_pow01(chk, e)?,
         "Lean.Meta.Grind.Arith.expandDiv" => expand_div(chk, e)?,
         "Fin.reduceFinMk" => fin_reduce_mk(chk, e)?,
         "Fin.isValue" => fin_is_value(chk, e)?,
-        "Fin.reduceSucc" => fin_reduce_op(chk, e, "Fin.succ", |n, v| {
+        "Fin.reduceSucc" => fin_reduce_op(chk, e, name!("Fin.succ"), |n, v| {
             (n + Natural::ONE, v + Natural::ONE)
         })?,
-        "Fin.reduceRev" => {
-            fin_reduce_op(chk, e, "Fin.rev", |n, v| (n.clone(), n - Natural::ONE - v))?
-        }
+        "Fin.reduceRev" => fin_reduce_op(chk, e, name!("Fin.rev"), |n, v| {
+            (n.clone(), n - Natural::ONE - v)
+        })?,
         "Fin.reduceLast" => fin_reduce_last(chk, e)?,
-        "Fin.reduceAdd" => fin_reduce_bin(chk, e, "HAdd.hAdd", |n, a, b| (a + b) % n)?,
-        "Fin.reduceMul" => fin_reduce_bin(chk, e, "HMul.hMul", |n, a, b| (a * b) % n)?,
-        "Fin.reduceSub" => fin_reduce_bin(chk, e, "HSub.hSub", |n, a, b| ((n - b) + a) % n)?,
-        "Fin.reduceDiv" => fin_reduce_bin(chk, e, "HDiv.hDiv", |_, a, b| a / b)?,
-        "Fin.reduceMod" => fin_reduce_bin(chk, e, "HMod.hMod", |_, a, b| a % b)?,
-        "Fin.reduceAnd" => fin_reduce_bin(chk, e, "HAnd.hAnd", |n, a, b| (a & b) % n)?,
-        "Fin.reduceOr" => fin_reduce_bin(chk, e, "HOr.hOr", |n, a, b| (a | b) % n)?,
-        "Fin.reduceXor" => fin_reduce_bin(chk, e, "HXor.hXor", |n, a, b| (a ^ b) % n)?,
+        "Fin.reduceAdd" => fin_reduce_bin(chk, e, name!("HAdd.hAdd"), |n, a, b| (a + b) % n)?,
+        "Fin.reduceMul" => fin_reduce_bin(chk, e, name!("HMul.hMul"), |n, a, b| (a * b) % n)?,
+        "Fin.reduceSub" => fin_reduce_bin(chk, e, name!("HSub.hSub"), |n, a, b| ((n - b) + a) % n)?,
+        "Fin.reduceDiv" => fin_reduce_bin(chk, e, name!("HDiv.hDiv"), |_, a, b| a / b)?,
+        "Fin.reduceMod" => fin_reduce_bin(chk, e, name!("HMod.hMod"), |_, a, b| a % b)?,
+        "Fin.reduceAnd" => fin_reduce_bin(chk, e, name!("HAnd.hAnd"), |n, a, b| (a & b) % n)?,
+        "Fin.reduceOr" => fin_reduce_bin(chk, e, name!("HOr.hOr"), |n, a, b| (a | b) % n)?,
+        "Fin.reduceXor" => fin_reduce_bin(chk, e, name!("HXor.hXor"), |n, a, b| (a ^ b) % n)?,
         "Fin.reducePow" => fin_reduce_pow(chk, e)?,
-        "Fin.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, fin_val, |a, b| a < b)?,
-        "Fin.reduceLE" => reduce_bin_pred(chk, e, "LE.le", 4, fin_val, |a, b| a <= b)?,
-        "Fin.reduceGT" => reduce_bin_pred(chk, e, "GT.gt", 4, fin_val, |a, b| a > b)?,
-        "Fin.reduceGE" => reduce_bin_pred(chk, e, "GE.ge", 4, fin_val, |a, b| a >= b)?,
-        "Fin.reduceEq" => reduce_bin_pred(chk, e, "Eq", 3, fin_val, |a, b| a == b)?,
-        "Fin.reduceNe" => reduce_bin_pred(chk, e, "Ne", 3, fin_val, |a, b| a != b)?,
-        "Fin.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", fin_val, |a, b| a == b)?,
-        "Fin.reduceBNe" => reduce_bool_pred(chk, e, "bne", fin_val, |a, b| a != b)?,
+        "Fin.reduceLT" => reduce_bin_pred(chk, e, name!("LT.lt"), 4, fin_val, |a, b| a < b)?,
+        "Fin.reduceLE" => reduce_bin_pred(chk, e, name!("LE.le"), 4, fin_val, |a, b| a <= b)?,
+        "Fin.reduceGT" => reduce_bin_pred(chk, e, name!("GT.gt"), 4, fin_val, |a, b| a > b)?,
+        "Fin.reduceGE" => reduce_bin_pred(chk, e, name!("GE.ge"), 4, fin_val, |a, b| a >= b)?,
+        "Fin.reduceEq" => reduce_bin_pred(chk, e, name!("Eq"), 3, fin_val, |a, b| a == b)?,
+        "Fin.reduceNe" => reduce_bin_pred(chk, e, name!("Ne"), 3, fin_val, |a, b| a != b)?,
+        "Fin.reduceBEq" => reduce_bool_pred(chk, e, name!("BEq.beq"), fin_val, |a, b| a == b)?,
+        "Fin.reduceBNe" => reduce_bool_pred(chk, e, name!("bne"), fin_val, |a, b| a != b)?,
         "Fin.reduceOfNat" => fin_reduce_of_nat(chk, e)?,
         "Fin.reduceCastSucc" => fin_reduce_cast(chk, e, FinCast::CastSucc)?,
         "Fin.reduceCastAdd" => fin_reduce_cast(chk, e, FinCast::CastAdd)?,
@@ -572,7 +580,7 @@ fn run<C: SimpHost>(
 }
 
 /// `Expr.isTrue` / `isFalse`: the constant after `cleanupAnnotations`.
-fn is_const_named<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, dotted: &'static str) -> bool {
+fn is_const_named<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, dotted: NameLit) -> bool {
     let e = chk.cleanup_annotations(e);
     let n = name(chk, dotted);
     matches!(chk.st.expr_view(e), ExprView::Const(c, _) if c == n)
@@ -588,22 +596,22 @@ fn dreduce_ite<C: SimpHost>(
     e: ExprId,
     dep: bool,
 ) -> R<Step> {
-    let head = if dep { "dite" } else { "ite" };
+    let head = if dep { name!("dite") } else { name!("ite") };
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, head, 5) else {
         return Ok(Step::Continue(None));
     };
     let (c, i, tb, eb) = (a[1], a[2], a[3], a[4]);
     let r = super::simp(chk, s, c)?;
     // `Expr.isTrue`, `Expr.isFalse`
-    if !is_const_named(chk, r.expr, "True") && !is_const_named(chk, r.expr, "False") {
+    if !is_const_named(chk, r.expr, name!("True")) && !is_const_named(chk, r.expr, name!("False")) {
         return Ok(Step::Continue(None));
     }
-    let dec_n = name(chk, "Decidable");
+    let dec_n = name(chk, name!("Decidable"));
     let dec = chk.st.mk_proj(dec_n, 0, i);
     let d = crate::funinfo::default_whnf(chk, dec)?;
-    let branch = if is_const(chk, d, "Bool.true") {
+    let branch = if is_const(chk, d, name!("Bool.true")) {
         true
-    } else if is_const(chk, d, "Bool.false") {
+    } else if is_const(chk, d, name!("Bool.false")) {
         false
     } else {
         return Ok(Step::Continue(None));
@@ -616,10 +624,10 @@ fn dreduce_ite<C: SimpHost>(
     let p = if branch {
         c
     } else {
-        let not = mk_const(chk, "Not", &[]);
+        let not = mk_const(chk, name!("Not"), &[]);
         chk.st.mk_app(not, c)
     };
-    let id = mk_const(chk, "id", &[LevelId::ZERO]);
+    let id = mk_const(chk, name!("id"), &[LevelId::ZERO]);
     let hint = chk.st.mk_apps(id, &[p, h]);
     let app = chk.st.mk_app(if branch { tb } else { eb }, hint);
     Ok(Step::Visit(Res::of(crate::assign::head_beta(chk, app))))
@@ -632,7 +640,7 @@ fn reduce_ite<C: SimpHost>(
     e: ExprId,
     dep: bool,
 ) -> R<Step> {
-    let head = if dep { "dite" } else { "ite" };
+    let head = if dep { name!("dite") } else { name!("ite") };
     // `let_expr f@ite α c i tb eb ← e`
     let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, head, 5) else {
         return Ok(Step::Continue(None));
@@ -643,19 +651,19 @@ fn reduce_ite<C: SimpHost>(
     let levels = chk.st.levels(ls).to_vec();
     let (alpha, c, i, tb, eb) = (a[0], a[1], a[2], a[3], a[4]);
     let r = simp(chk, s, c)?;
-    let truth = if is_const_named(chk, r.expr, "True") {
+    let truth = if is_const_named(chk, r.expr, name!("True")) {
         true
-    } else if is_const_named(chk, r.expr, "False") {
+    } else if is_const_named(chk, r.expr, name!("False")) {
         false
     } else {
         return Ok(Step::Continue(None));
     };
     let pr = get_proof(chk, r)?;
     let thm = match (dep, truth) {
-        (false, true) => "ite_eq_left_of_eq_true",
-        (false, false) => "ite_eq_right_of_eq_false",
-        (true, true) => "dite_eq_left_of_eq_true",
-        (true, false) => "dite_eq_right_of_eq_false",
+        (false, true) => name!("ite_eq_left_of_eq_true"),
+        (false, false) => name!("ite_eq_right_of_eq_false"),
+        (true, true) => name!("dite_eq_left_of_eq_true"),
+        (true, false) => name!("dite_eq_right_of_eq_false"),
     };
     let k = mk_const(chk, thm, &levels);
     let p = chk.st.mk_apps(k, &[alpha, c, i, tb, eb, pr]);
@@ -663,7 +671,15 @@ fn reduce_ite<C: SimpHost>(
         if truth { tb } else { eb }
     } else {
         // `mkApp tb (of_eq_true c pr) |>.headBeta`
-        let of = mk_const(chk, if truth { "of_eq_true" } else { "of_eq_false" }, &[]);
+        let of = mk_const(
+            chk,
+            if truth {
+                name!("of_eq_true")
+            } else {
+                name!("of_eq_false")
+            },
+            &[],
+        );
         let h = chk.st.mk_apps(of, &[c, pr]);
         let br = if truth { tb } else { eb };
         let app = chk.st.mk_app(br, h);
@@ -680,7 +696,7 @@ fn reduce_ite<C: SimpHost>(
 /// different constructors is `False` (its `noConfusion` proof: [`ctor_eq_false`]), anything else
 /// continues.
 fn reduce_ctor_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Eq", 3) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("Eq"), 3) else {
         return Ok(Step::Continue(None));
     };
     let mut cfg = chk.ctx.config();
@@ -706,22 +722,22 @@ fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let open = chk.ctx.mctx().open_locals.len();
     let insts = chk.ctx.mctx().open_insts.len();
     let r = (|| {
-        let hn = name(chk, "h");
+        let hn = name(chk, name!("h"));
         let h = super::fresh_local(chk, hn, e, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, h).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
         crate::synth::with_new_local_instances(chk, &[h])?;
-        let f = mk_const(chk, "False", &[]);
+        let f = mk_const(chk, name!("False"), &[]);
         let nc = mk_no_confusion_ctors(chk, f, h)?;
         let lam = super::mk_lambda_fvars(chk, &[h], nc, false)?;
         let mut cfg = chk.ctx.config();
         cfg.transparency = Transparency::Default;
-        with_cfg(chk, cfg, |chk| mk_app_m(chk, "eq_false'", &[lam]))
+        with_cfg(chk, cfg, |chk| mk_app_m(chk, name!("eq_false'"), &[lam]))
     })();
     chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let proof = r?;
-    let f = mk_const(chk, "False", &[]);
+    let f = mk_const(chk, name!("False"), &[]);
     Ok(Step::Done(Res {
         expr: f,
         proof: Some(proof),
@@ -770,16 +786,16 @@ fn mk_no_confusion_ctors<C: SimpHost>(
         return decline("simp: mkNoConfusion of one constructor");
     }
     let idx_name = chk.st.mk_name_str(ind, "ctorIdx");
-    let ncn = name(chk, "noConfusion_of_Nat");
+    let ncn = name(chk, name!("noConfusion_of_Nat"));
     if chk.find_or_load_const(idx_name).is_none() || chk.find_or_load_const(ncn).is_none() {
         return decline("simp: mkNoConfusion without ctorIdx");
     }
     let ci = chk.st.mk_const(idx_name, us);
     let ctor_idx = chk.st.mk_apps(ci, &params);
     let v = get_level(chk, alpha)?;
-    let nc = mk_const(chk, "noConfusion_of_Nat", &[v]);
+    let nc = mk_const(chk, name!("noConfusion_of_Nat"), &[v]);
     let p = chk.st.mk_apps(nc, &[alpha, ctor_idx, x, y, h]);
-    let fe = mk_const(chk, "False.elim", &[u]);
+    let fe = mk_const(chk, name!("False.elim"), &[u]);
     Ok(chk.st.mk_apps(fe, &[target, p]))
 }
 
@@ -788,7 +804,7 @@ fn mk_no_confusion_ctors<C: SimpHost>(
 fn constructor_app_name<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<NameId>> {
     if let Some((_, k)) = crate::offset::is_offset(chk, e)? {
         if k != Natural::ZERO {
-            return Ok(Some(name(chk, "Nat.succ")));
+            return Ok(Some(name(chk, name!("Nat.succ"))));
         }
         if crate::rules::ZERO_OFFSET_IS_NO_CTOR {
             return Ok(None);
@@ -816,7 +832,7 @@ fn nat_lit<C: SimpHost>(chk: &mut Checker<'_, C>, n: &Natural) -> ExprId {
 fn reduce_unary<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    head: &'static str,
+    head: NameLit,
     op: impl Fn(Natural) -> Natural,
 ) -> R<Step> {
     if !is_app_of_arity(chk, e, head, 1) {
@@ -837,7 +853,7 @@ fn reduce_unary<C: SimpHost>(
 fn last_two<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    head: &'static str,
+    head: NameLit,
     arity: usize,
 ) -> Option<(ExprId, ExprId)> {
     if !is_app_of_arity(chk, e, head, arity) {
@@ -856,7 +872,7 @@ fn last_two<C: SimpHost>(
 fn reduce_bin<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    head: &'static str,
+    head: NameLit,
     arity: usize,
     op: impl Fn(Natural, Natural) -> Option<Natural>,
 ) -> R<Step> {
@@ -878,7 +894,7 @@ fn reduce_bin<C: SimpHost>(
 /// `Nat.reducePow`: past `exponentiation.threshold`, `.continue`, and `checkExponent`'s warning
 /// under `warnExponents` (`warn`), which the host logs as Lean does.
 fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "HPow.hPow", 6) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("HPow.hPow"), 6) else {
         return Ok(Step::Continue(None));
     };
     let Some(n) = from_expr(chk, a[4])? else {
@@ -898,7 +914,7 @@ fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R
 fn reduce_bool_pred<C: SimpHost, T>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    head: &'static str,
+    head: NameLit,
     val: impl Fn(&mut Checker<'_, C>, ExprId) -> R<Option<T>>,
     op: impl Fn(&T, &T) -> bool,
 ) -> R<Step> {
@@ -914,9 +930,9 @@ fn reduce_bool_pred<C: SimpHost, T>(
     let b = mk_const(
         chk,
         if op(&n, &m) {
-            "Bool.true"
+            name!("Bool.true")
         } else {
-            "Bool.false"
+            name!("Bool.false")
         },
         &[],
     );
@@ -928,7 +944,7 @@ fn reduce_bool_pred<C: SimpHost, T>(
 fn reduce_bin_pred<C: SimpHost, T>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    head: &'static str,
+    head: NameLit,
     arity: usize,
     val: impl Fn(&mut Checker<'_, C>, ExprId) -> R<Option<T>>,
     op: impl Fn(&T, &T) -> bool,
@@ -960,7 +976,7 @@ fn mk_decide<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
 /// type is not `Prop` (`isDefEq`), or no instance.
 fn mk_decide_q<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<Option<ExprId>> {
     crate::with_new_mctx_depth(chk, |chk| {
-        let f = mk_const(chk, "Decidable.decide", &[]);
+        let f = mk_const(chk, name!("Decidable.decide"), &[]);
         let fty = crate::infer::infer_type(chk, f)?;
         let ExprView::Pi(_, d, b, _) = chk.st.expr_view(fty) else {
             return decline("mkDecide: Decidable.decide's type");
@@ -1013,7 +1029,7 @@ pub(super) fn simp_using_decide<C: SimpHost>(
         return Ok(Step::Continue(None));
     }
     // `e.isTrue || e.isFalse`: after `cleanupAnnotations`.
-    let (tru, fls) = (name(chk, "True"), name(chk, "False"));
+    let (tru, fls) = (name(chk, name!("True")), name(chk, name!("False")));
     let c = chk.cleanup_annotations(e);
     if matches!(chk.st.expr_view(c), ExprView::Const(k, _) if k == tru || k == fls) {
         return Ok(Step::Continue(None));
@@ -1024,7 +1040,10 @@ pub(super) fn simp_using_decide<C: SimpHost>(
     let mut cfg = chk.ctx.config();
     cfg.transparency = crate::Transparency::Default;
     let r = C::with_config(chk, cfg, |chk| chk.whnf(d))?;
-    let (bt, bf) = (name(chk, "Bool.true"), name(chk, "Bool.false"));
+    let (bt, bf) = (
+        name(chk, name!("Bool.true")),
+        name(chk, name!("Bool.false")),
+    );
     let result = match chk.st.expr_view(r) {
         ExprView::Const(k, _) if k == bt => true,
         ExprView::Const(k, _) if k == bf => false,
@@ -1034,15 +1053,23 @@ pub(super) fn simp_using_decide<C: SimpHost>(
         return decline("mkDecide: not an application");
     };
     let (thm, b) = if result {
-        ("eq_true_of_decide", "Bool.true")
+        (name!("eq_true_of_decide"), name!("Bool.true"))
     } else {
-        ("eq_false_of_decide", "Bool.false")
+        (name!("eq_false_of_decide"), name!("Bool.false"))
     };
     let bc = mk_const(chk, b, &[]);
     let refl = mk_eq_refl(chk, bc)?;
     let k = mk_const(chk, thm, &[]);
     let proof = chk.st.mk_apps(k, &[e, i, refl]);
-    let expr = mk_const(chk, if result { "True" } else { "False" }, &[]);
+    let expr = mk_const(
+        chk,
+        if result {
+            name!("True")
+        } else {
+            name!("False")
+        },
+        &[],
+    );
     Ok(Step::Done(Res {
         expr,
         proof: Some(proof),
@@ -1063,9 +1090,9 @@ fn decide_inst<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
 fn decide_proof<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId, result: bool) -> R<ExprId> {
     let i = decide_inst(chk, p)?;
     let (thm, b) = if result {
-        ("eq_true_of_decide", "Bool.true")
+        (name!("eq_true_of_decide"), name!("Bool.true"))
     } else {
-        ("eq_false_of_decide", "Bool.false")
+        (name!("eq_false_of_decide"), name!("Bool.false"))
     };
     let bc = mk_const(chk, b, &[]);
     let refl = mk_eq_refl(chk, bc)?;
@@ -1076,7 +1103,15 @@ fn decide_proof<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId, result: bool) 
 /// `Simp.evalPropStep p result`
 fn eval_prop_step<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId, result: bool) -> R<Step> {
     let proof = decide_proof(chk, p, result)?;
-    let expr = mk_const(chk, if result { "True" } else { "False" }, &[]);
+    let expr = mk_const(
+        chk,
+        if result {
+            name!("True")
+        } else {
+            name!("False")
+        },
+        &[],
+    );
     Ok(Step::Done(Res {
         expr,
         proof: Some(proof),
@@ -1087,9 +1122,9 @@ fn eval_prop_step<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId, result: bool
 /// `mkOfDecideEqTrue p`: `of_decide_eq_true p inst rfl`.
 fn of_decide_eq_true<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
     let i = decide_inst(chk, p)?;
-    let tr = mk_const(chk, "Bool.true", &[]);
+    let tr = mk_const(chk, name!("Bool.true"), &[]);
     let refl = mk_eq_refl(chk, tr)?;
-    let k = mk_const(chk, "of_decide_eq_true", &[]);
+    let k = mk_const(chk, name!("of_decide_eq_true"), &[]);
     Ok(chk.st.mk_apps(k, &[p, i, refl]))
 }
 
@@ -1108,7 +1143,7 @@ fn as_offset<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(Expr
         debug_assert_eq!(a.len(), n);
         a
     };
-    if is_app_of_arity(chk, e, "HAdd.hAdd", 6) {
+    if is_app_of_arity(chk, e, name!("HAdd.hAdd"), 6) {
         let a = args(chk, e, 6);
         let inst = crate::offset::mk_inst_hadd(chk);
         if !crate::offset::matches_instance(chk, a[3], inst)? {
@@ -1119,7 +1154,7 @@ fn as_offset<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(Expr
         };
         return Ok(Some((a[4], n)));
     }
-    if is_app_of_arity(chk, e, "Add.add", 4) {
+    if is_app_of_arity(chk, e, name!("Add.add"), 4) {
         let a = args(chk, e, 4);
         let inst = crate::offset::mk_inst_add(chk);
         if !crate::offset::matches_instance(chk, a[1], inst)? {
@@ -1130,14 +1165,14 @@ fn as_offset<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(Expr
         };
         return Ok(Some((a[2], n)));
     }
-    if is_app_of_arity(chk, e, "Nat.add", 2) {
+    if is_app_of_arity(chk, e, name!("Nat.add"), 2) {
         let a = args(chk, e, 2);
         let Some(n) = from_expr(chk, a[1])? else {
             return Ok(None);
         };
         return Ok(Some((a[0], n)));
     }
-    if is_app_of_arity(chk, e, "Nat.succ", 1) {
+    if is_app_of_arity(chk, e, name!("Nat.succ"), 1) {
         let a = args(chk, e, 1);
         return Ok(Some((a[0], Natural::ONE)));
     }
@@ -1171,40 +1206,35 @@ fn nat_offset<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, inc: u32) -> R<O
 
 fn nat_sub<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> ExprId {
     let z = LevelId::ZERO;
-    let f = mk_const(chk, "HSub.hSub", &[z, z, z]);
-    let nat = mk_const(chk, "Nat", &[]);
-    let h = mk_const(chk, "instHSub", &[z]);
-    let sub = mk_const(chk, "instSubNat", &[]);
+    let f = mk_const(chk, name!("HSub.hSub"), &[z, z, z]);
+    let nat = mk_const(chk, name!("Nat"), &[]);
+    let h = mk_const(chk, name!("instHSub"), &[z]);
+    let sub = mk_const(chk, name!("instSubNat"), &[]);
     let inst = chk.st.mk_apps(h, &[nat, sub]);
     chk.st.mk_apps(f, &[nat, nat, nat, inst, a, b])
 }
 
 fn nat_lt<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> ExprId {
-    let f = mk_const(chk, "LT.lt", &[LevelId::ZERO]);
-    let nat = mk_const(chk, "Nat", &[]);
-    let i = mk_const(chk, "instLTNat", &[]);
+    let f = mk_const(chk, name!("LT.lt"), &[LevelId::ZERO]);
+    let nat = mk_const(chk, name!("Nat"), &[]);
+    let i = mk_const(chk, name!("instLTNat"), &[]);
     chk.st.mk_apps(f, &[nat, i, a, b])
 }
 
 fn nat_eq<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> ExprId {
     let one = chk.st.mk_succ(LevelId::ZERO);
-    let f = mk_const(chk, "Eq", &[one]);
-    let nat = mk_const(chk, "Nat", &[]);
+    let f = mk_const(chk, name!("Eq"), &[one]);
+    let nat = mk_const(chk, name!("Nat"), &[]);
     chk.st.mk_apps(f, &[nat, a, b])
 }
 
 /// `mkBEqNat`/`mkBneNat`: at `instBEqOfDecidableEq Nat instDecidableEqNat`.
-fn nat_beq<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    head: &'static str,
-    a: ExprId,
-    b: ExprId,
-) -> ExprId {
+fn nat_beq<C: SimpHost>(chk: &mut Checker<'_, C>, head: NameLit, a: ExprId, b: ExprId) -> ExprId {
     let z = LevelId::ZERO;
     let f = mk_const(chk, head, &[z]);
-    let nat = mk_const(chk, "Nat", &[]);
-    let k = mk_const(chk, "instBEqOfDecidableEq", &[z]);
-    let d = mk_const(chk, "instDecidableEqNat", &[]);
+    let nat = mk_const(chk, name!("Nat"), &[]);
+    let k = mk_const(chk, name!("instBEqOfDecidableEq"), &[z]);
+    let d = mk_const(chk, name!("instDecidableEqNat"), &[]);
     let inst = chk.st.mk_apps(k, &[nat, d]);
     chk.st.mk_apps(f, &[nat, inst, a, b])
 }
@@ -1219,7 +1249,7 @@ enum EqResult {
 /// `mkAppN (mkConst lemma) args`, when the environment has the lemma (`applyEqLemma`).
 fn lemma_app<C: SimpHost>(
     chk: &mut Checker<'_, C>,
-    lemma: &'static str,
+    lemma: NameLit,
     args: &[ExprId],
 ) -> Option<ExprId> {
     let n = name(chk, lemma);
@@ -1247,12 +1277,13 @@ fn reduce_nat_eq_expr<C: SimpHost>(
                 let p = mk_nat_le(chk, xo, y);
                 let le = of_decide_eq_true(chk, p)?;
                 let k = nat_lit(chk, &(&yn - &xn));
-                lemma_app(chk, "Nat.Simproc.add_eq_le", &[xb, xo, y, le])
+                lemma_app(chk, name!("Nat.Simproc.add_eq_le"), &[xb, xo, y, le])
                     .map(|h| EqResult::Eq(xb, k, h))
             } else {
                 let p = nat_lt(chk, y, xo);
                 let gt = of_decide_eq_true(chk, p)?;
-                lemma_app(chk, "Nat.Simproc.add_eq_gt", &[xb, xo, y, gt]).map(EqResult::False)
+                lemma_app(chk, name!("Nat.Simproc.add_eq_gt"), &[xb, xo, y, gt])
+                    .map(EqResult::False)
             }
         }
         (NatOffset::Const(xn), NatOffset::Offset(yb, yo, yn)) => {
@@ -1260,17 +1291,21 @@ fn reduce_nat_eq_expr<C: SimpHost>(
                 let p = mk_nat_le(chk, yo, x);
                 let le = of_decide_eq_true(chk, p)?;
                 let k = nat_lit(chk, &(&xn - &yn));
-                lemma_app(chk, "Nat.Simproc.eq_add_le", &[x, yb, yo, le])
+                lemma_app(chk, name!("Nat.Simproc.eq_add_le"), &[x, yb, yo, le])
                     .map(|h| EqResult::Eq(yb, k, h))
             } else {
                 let p = nat_lt(chk, x, yo);
                 let gt = of_decide_eq_true(chk, p)?;
-                lemma_app(chk, "Nat.Simproc.eq_add_gt", &[x, yb, yo, gt]).map(EqResult::False)
+                lemma_app(chk, name!("Nat.Simproc.eq_add_gt"), &[x, yb, yo, gt])
+                    .map(EqResult::False)
             }
         }
         (NatOffset::Offset(xb, xo, xn), NatOffset::Offset(yb, yo, yn)) => {
             if xn == yn {
-                let names = ("Nat.Simproc.add_eq_add_cancel", "Nat.Simproc.add_eq_add_le");
+                let names = (
+                    name!("Nat.Simproc.add_eq_add_cancel"),
+                    name!("Nat.Simproc.add_eq_add_le"),
+                );
                 let (lemma, args) = crate::rules::same_offsets(chk, names, &[xb, yb], (xo, yo))?;
                 lemma_app(chk, lemma, &args).map(|h| EqResult::Eq(xb, yb, h))
             } else if xn < yn {
@@ -1278,16 +1313,24 @@ fn reduce_nat_eq_expr<C: SimpHost>(
                 let zb = mk_nat_add(chk, yb, k);
                 let p = mk_nat_le(chk, xo, yo);
                 let le = of_decide_eq_true(chk, p)?;
-                lemma_app(chk, "Nat.Simproc.add_eq_add_le", &[xb, yb, xo, yo, le])
-                    .map(|h| EqResult::Eq(xb, zb, h))
+                lemma_app(
+                    chk,
+                    name!("Nat.Simproc.add_eq_add_le"),
+                    &[xb, yb, xo, yo, le],
+                )
+                .map(|h| EqResult::Eq(xb, zb, h))
             } else {
                 let k = nat_lit(chk, &(&xn - &yn));
                 let zb = mk_nat_add(chk, xb, k);
                 // `mkGENat xo yo` is `mkLENat yo xo`.
                 let p = mk_nat_le(chk, yo, xo);
                 let ge = of_decide_eq_true(chk, p)?;
-                lemma_app(chk, "Nat.Simproc.add_eq_add_ge", &[xb, yb, xo, yo, ge])
-                    .map(|h| EqResult::Eq(zb, yb, h))
+                lemma_app(
+                    chk,
+                    name!("Nat.Simproc.add_eq_add_ge"),
+                    &[xb, yb, xo, yo, ge],
+                )
+                .map(|h| EqResult::Eq(zb, yb, h))
             }
         }
     })
@@ -1297,7 +1340,7 @@ fn reduce_nat_eq_expr<C: SimpHost>(
 fn reduce_eq_diff<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    head: &'static str,
+    head: NameLit,
     arity: usize,
 ) -> R<Step> {
     let Some((x, y)) = last_two(chk, e, head, arity) else {
@@ -1313,14 +1356,14 @@ fn reduce_eq_diff<C: SimpHost>(
             cache: true,
         })
     };
-    Ok(match (head, r) {
+    Ok(match (head.text(), r) {
         ("Eq", EqResult::Decide(b)) => {
             let proof = decide_proof(chk, e, b)?;
-            let c = mk_const(chk, if b { "True" } else { "False" }, &[]);
+            let c = mk_const(chk, if b { name!("True") } else { name!("False") }, &[]);
             done_with(c, Some(proof))
         }
         ("Eq", EqResult::False(p)) => {
-            let c = mk_const(chk, "False", &[]);
+            let c = mk_const(chk, name!("False"), &[]);
             done_with(c, Some(p))
         }
         ("Eq", EqResult::Eq(u, v, p)) => {
@@ -1329,15 +1372,23 @@ fn reduce_eq_diff<C: SimpHost>(
         }
         (_, EqResult::Decide(b)) => {
             // `toExpr b` (`BEq.beq`) or `toExpr (!b)` (`bne`), no proof.
-            let v = if head == "bne" { !b } else { b };
-            let c = mk_const(chk, if v { "Bool.true" } else { "Bool.false" }, &[]);
+            let v = if head == name!("bne") { !b } else { b };
+            let c = mk_const(
+                chk,
+                if v {
+                    name!("Bool.true")
+                } else {
+                    name!("Bool.false")
+                },
+                &[],
+            );
             Step::Done(Res::of(c))
         }
         (_, EqResult::False(p)) => {
-            let (thm, c) = if head == "bne" {
-                ("Nat.Simproc.bneTrueOfEqFalse", "Bool.true")
+            let (thm, c) = if head == name!("bne") {
+                (name!("Nat.Simproc.bneTrueOfEqFalse"), name!("Bool.true"))
             } else {
-                ("Nat.Simproc.beqFalseOfEqFalse", "Bool.false")
+                (name!("Nat.Simproc.beqFalseOfEqFalse"), name!("Bool.false"))
             };
             let k = mk_const(chk, thm, &[]);
             let q = chk.st.mk_apps(k, &[x, y, p]);
@@ -1345,14 +1396,23 @@ fn reduce_eq_diff<C: SimpHost>(
             done_with(c, Some(q))
         }
         (_, EqResult::Eq(u, v, p)) => {
-            let thm = if head == "bne" {
-                "Nat.Simproc.bneEqOfEqEq"
+            let thm = if head == name!("bne") {
+                name!("Nat.Simproc.bneEqOfEqEq")
             } else {
-                "Nat.Simproc.beqEqOfEqEq"
+                name!("Nat.Simproc.beqEqOfEqEq")
             };
             let k = mk_const(chk, thm, &[]);
             let q = chk.st.mk_apps(k, &[x, y, u, v, p]);
-            let expr = nat_beq(chk, if head == "bne" { "bne" } else { "BEq.beq" }, u, v);
+            let expr = nat_beq(
+                chk,
+                if head == name!("bne") {
+                    name!("bne")
+                } else {
+                    name!("BEq.beq")
+                },
+                u,
+                v,
+            );
             visit(expr, q)
         }
     })
@@ -1362,7 +1422,7 @@ fn reduce_eq_diff<C: SimpHost>(
 fn simproc_const<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     expr: ExprId,
-    lemma: &'static str,
+    lemma: NameLit,
     args: &[ExprId],
 ) -> Step {
     match lemma_app(chk, lemma, args) {
@@ -1373,7 +1433,7 @@ fn simproc_const<C: SimpHost>(
 
 /// `reduceLeDiff` (`reduceLTLE LE.le 4 false`)
 fn reduce_le_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some((x, y)) = last_two(chk, e, "LE.le", 4) else {
+    let Some((x, y)) = last_two(chk, e, name!("LE.le"), 4) else {
         return Ok(Step::Continue(None));
     };
     let Some(xno) = nat_offset(chk, x, 0)? else {
@@ -1390,31 +1450,34 @@ fn reduce_le_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
                 let fin = mk_nat_le(chk, xb, k);
                 let p = mk_nat_le(chk, xo, y);
                 let le = of_decide_eq_true(chk, p)?;
-                simproc_const(chk, fin, "Nat.Simproc.add_le_le", &[xb, xo, y, le])
+                simproc_const(chk, fin, name!("Nat.Simproc.add_le_le"), &[xb, xo, y, le])
             } else {
                 let p = nat_lt(chk, y, xo);
                 let gt = of_decide_eq_true(chk, p)?;
-                let fin = mk_const(chk, "False", &[]);
-                simproc_const(chk, fin, "Nat.Simproc.add_le_gt", &[xb, xo, y, gt])
+                let fin = mk_const(chk, name!("False"), &[]);
+                simproc_const(chk, fin, name!("Nat.Simproc.add_le_gt"), &[xb, xo, y, gt])
             }
         }
         (NatOffset::Const(xn), NatOffset::Offset(yb, yo, yn)) => {
             if xn <= yn {
                 let p = mk_nat_le(chk, x, yo);
                 let le = of_decide_eq_true(chk, p)?;
-                let fin = mk_const(chk, "True", &[]);
-                simproc_const(chk, fin, "Nat.Simproc.le_add_le", &[x, yb, yo, le])
+                let fin = mk_const(chk, name!("True"), &[]);
+                simproc_const(chk, fin, name!("Nat.Simproc.le_add_le"), &[x, yb, yo, le])
             } else {
                 let k = nat_lit(chk, &(&xn - &yn));
                 let fin = mk_nat_le(chk, k, yb);
                 let p = mk_nat_le(chk, yo, x);
                 let ge = of_decide_eq_true(chk, p)?;
-                simproc_const(chk, fin, "Nat.Simproc.le_add_ge", &[x, yb, yo, ge])
+                simproc_const(chk, fin, name!("Nat.Simproc.le_add_ge"), &[x, yb, yo, ge])
             }
         }
         (NatOffset::Offset(xb, xo, xn), NatOffset::Offset(yb, yo, yn)) => {
             if xn == yn {
-                let names = ("Nat.Simproc.add_le_add_cancel", "Nat.Simproc.add_le_add_le");
+                let names = (
+                    name!("Nat.Simproc.add_le_add_cancel"),
+                    name!("Nat.Simproc.add_le_add_le"),
+                );
                 let (lemma, args) = crate::rules::same_offsets(chk, names, &[xb, yb], (xo, yo))?;
                 let fin = mk_nat_le(chk, xb, yb);
                 simproc_const(chk, fin, lemma, &args)
@@ -1424,14 +1487,24 @@ fn reduce_le_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
                 let fin = mk_nat_le(chk, xb, rhs);
                 let p = mk_nat_le(chk, xo, yo);
                 let le = of_decide_eq_true(chk, p)?;
-                simproc_const(chk, fin, "Nat.Simproc.add_le_add_le", &[xb, yb, xo, yo, le])
+                simproc_const(
+                    chk,
+                    fin,
+                    name!("Nat.Simproc.add_le_add_le"),
+                    &[xb, yb, xo, yo, le],
+                )
             } else {
                 let k = nat_lit(chk, &(&xn - &yn));
                 let lhs = mk_nat_add(chk, xb, k);
                 let fin = mk_nat_le(chk, lhs, yb);
                 let p = mk_nat_le(chk, yo, xo);
                 let ge = of_decide_eq_true(chk, p)?;
-                simproc_const(chk, fin, "Nat.Simproc.add_le_add_ge", &[xb, yb, xo, yo, ge])
+                simproc_const(
+                    chk,
+                    fin,
+                    name!("Nat.Simproc.add_le_add_ge"),
+                    &[xb, yb, xo, yo, ge],
+                )
             }
         }
     })
@@ -1439,7 +1512,7 @@ fn reduce_le_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 
 /// `reduceSubDiff`
 fn reduce_sub_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some((p, q)) = last_two(chk, e, "HSub.hSub", 6) else {
+    let Some((p, q)) = last_two(chk, e, name!("HSub.hSub"), 6) else {
         return Ok(Step::Continue(None));
     };
     let Some(pno) = nat_offset(chk, p, 0)? else {
@@ -1461,7 +1534,10 @@ fn reduce_sub_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
         }
         (NatOffset::Offset(pb, po, pn), NatOffset::Const(n)) => {
             if pn == n {
-                let names = ("Nat.Simproc.add_sub_cancel", "Nat.Simproc.add_sub_le");
+                let names = (
+                    name!("Nat.Simproc.add_sub_cancel"),
+                    name!("Nat.Simproc.add_sub_le"),
+                );
                 let (lemma, args) = crate::rules::same_offsets(chk, names, &[pb], (po, q))?;
                 simproc_const(chk, pb, lemma, &args)
             } else if pn < n {
@@ -1469,25 +1545,25 @@ fn reduce_sub_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
                 let fin = nat_sub(chk, pb, k);
                 let c = mk_nat_le(chk, po, q);
                 let le = of_decide_eq_true(chk, c)?;
-                simproc_const(chk, fin, "Nat.Simproc.add_sub_le", &[pb, po, q, le])
+                simproc_const(chk, fin, name!("Nat.Simproc.add_sub_le"), &[pb, po, q, le])
             } else {
                 let k = nat_lit(chk, &(&pn - &n));
                 let fin = mk_nat_add(chk, pb, k);
                 let c = mk_nat_le(chk, q, po);
                 let ge = of_decide_eq_true(chk, c)?;
-                simproc_const(chk, fin, "Nat.add_sub_assoc", &[po, q, ge, pb])
+                simproc_const(chk, fin, name!("Nat.add_sub_assoc"), &[po, q, ge, pb])
             }
         }
         (NatOffset::Const(pc), NatOffset::Offset(nb, no, nn)) => {
             let k = nat_lit(chk, &sub(&pc, &nn));
             let fin = nat_sub(chk, k, nb);
-            simproc_const(chk, fin, "Nat.Simproc.sub_add_eq_comm", &[p, nb, no])
+            simproc_const(chk, fin, name!("Nat.Simproc.sub_add_eq_comm"), &[p, nb, no])
         }
         (NatOffset::Offset(pb, po, pn), NatOffset::Offset(nb, no, nn)) => {
             if pn == nn {
                 let names = (
-                    "Nat.Simproc.add_sub_add_cancel",
-                    "Nat.Simproc.add_sub_add_le",
+                    name!("Nat.Simproc.add_sub_add_cancel"),
+                    name!("Nat.Simproc.add_sub_add_le"),
                 );
                 let (lemma, args) = crate::rules::same_offsets(chk, names, &[pb, nb], (po, no))?;
                 let fin = nat_sub(chk, pb, nb);
@@ -1501,7 +1577,7 @@ fn reduce_sub_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
                 simproc_const(
                     chk,
                     fin,
-                    "Nat.Simproc.add_sub_add_le",
+                    name!("Nat.Simproc.add_sub_add_le"),
                     &[pb, nb, po, no, le],
                 )
             } else {
@@ -1513,7 +1589,7 @@ fn reduce_sub_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
                 simproc_const(
                     chk,
                     fin,
-                    "Nat.Simproc.add_sub_add_ge",
+                    name!("Nat.Simproc.add_sub_add_ge"),
                     &[pb, nb, po, no, ge],
                 )
             }
@@ -1535,22 +1611,22 @@ fn visit(expr: ExprId, proof: ExprId) -> Step {
 }
 
 /// `match_expr e with | c => …` (a constant, `MetaM`: an mvar-headed term instantiated).
-fn is_const<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, dotted: &'static str) -> bool {
+fn is_const<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, dotted: NameLit) -> bool {
     crate::simp_arith::match_app_meta(chk, e, dotted, 0).is_some()
 }
 
 /// Whether `e` is the constant `dotted` itself (`e == mkConst dotted`, no annotation dropped).
-fn is_bare_const<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, dotted: &'static str) -> bool {
+fn is_bare_const<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, dotted: NameLit) -> bool {
     let n = name(chk, dotted);
     matches!(chk.st.expr_view(e), ExprView::Const(c, ls) if c == n && chk.st.levels(ls).is_empty())
 }
 
 fn mk_not<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> ExprId {
-    let n = mk_const(chk, "Not", &[]);
+    let n = mk_const(chk, name!("Not"), &[]);
     chk.st.mk_app(n, p)
 }
 
-fn mk_bin<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, a: ExprId, b: ExprId) -> ExprId {
+fn mk_bin<C: SimpHost>(chk: &mut Checker<'_, C>, c: NameLit, a: ExprId, b: ExprId) -> ExprId {
     let f = mk_const(chk, c, &[]);
     chk.st.mk_apps(f, &[a, b])
 }
@@ -1563,12 +1639,12 @@ fn grind_unfold_reducible<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R
     };
     // `isUnfoldReducibleCandidate`
     let gadget = [
-        "Lean.Grind.EqMatch",
-        "Lean.Grind.MatchCond",
-        "Lean.Grind.nestedDecidable",
+        name!("Lean.Grind.EqMatch"),
+        name!("Lean.Grind.MatchCond"),
+        name!("Lean.Grind.nestedDecidable"),
     ]
     .iter()
-    .any(|g| name(chk, g) == c);
+    .any(|g| name(chk, *g) == c);
     if !C::is_reducible(chk, c) || gadget || C::projection_info(chk, c).is_some() {
         return Ok(Step::Continue(None));
     }
@@ -1580,52 +1656,60 @@ fn grind_unfold_reducible<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R
 
 /// `Grind.pushNot`
 fn grind_push_not<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Not", 1) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("Not"), 1) else {
         return Ok(Step::Continue(None));
     };
     let p = a[0];
-    if is_const(chk, p, "True") {
-        let f = mk_const(chk, "False", &[]);
-        let h = mk_const(chk, "Lean.Grind.not_true", &[]);
+    if is_const(chk, p, name!("True")) {
+        let f = mk_const(chk, name!("False"), &[]);
+        let h = mk_const(chk, name!("Lean.Grind.not_true"), &[]);
         return Ok(visit(f, h));
     }
-    if is_const(chk, p, "False") {
-        let t = mk_const(chk, "True", &[]);
-        let h = mk_const(chk, "Lean.Grind.not_false", &[]);
+    if is_const(chk, p, name!("False")) {
+        let t = mk_const(chk, name!("True"), &[]);
+        let h = mk_const(chk, name!("Lean.Grind.not_false"), &[]);
         return Ok(visit(t, h));
     }
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, "And", 2) {
+    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, name!("And"), 2) {
         let (q, r) = (b[0], b[1]);
         let (nq, nr) = (mk_not(chk, q), mk_not(chk, r));
-        let expr = mk_bin(chk, "Or", nq, nr);
-        let h = mk_bin(chk, "Lean.Grind.not_and", q, r);
+        let expr = mk_bin(chk, name!("Or"), nq, nr);
+        let h = mk_bin(chk, name!("Lean.Grind.not_and"), q, r);
         return Ok(visit(expr, h));
     }
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, "Or", 2) {
+    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, name!("Or"), 2) {
         let (q, r) = (b[0], b[1]);
         let (nq, nr) = (mk_not(chk, q), mk_not(chk, r));
-        let expr = mk_bin(chk, "And", nq, nr);
-        let h = mk_bin(chk, "Lean.Grind.not_or", q, r);
+        let expr = mk_bin(chk, name!("And"), nq, nr);
+        let h = mk_bin(chk, name!("Lean.Grind.not_or"), q, r);
         return Ok(visit(expr, h));
     }
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, "Not", 1) {
+    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, name!("Not"), 1) {
         let q = b[0];
-        let k = mk_const(chk, "Lean.Grind.not_not", &[]);
+        let k = mk_const(chk, name!("Lean.Grind.not_not"), &[]);
         let h = chk.st.mk_app(k, q);
         return Ok(visit(q, h));
     }
-    if let Some((f, b)) = crate::simp_arith::match_app_head(chk, p, "Eq", 3) {
+    if let Some((f, b)) = crate::simp_arith::match_app_head(chk, p, name!("Eq"), 3) {
         let (alpha, x, y) = (b[0], b[1], b[2]);
         // `α.isProp`: the sort `Prop` itself.
         if matches!(chk.st.expr_view(alpha), ExprView::Sort(l) if l == LevelId::ZERO) {
             let ny = mk_not(chk, y);
             let expr = chk.st.mk_apps(f, &[alpha, x, ny]);
-            let h = mk_bin(chk, "Lean.Grind.not_eq_prop", x, y);
+            let h = mk_bin(chk, name!("Lean.Grind.not_eq_prop"), x, y);
             return Ok(visit(expr, h));
         }
         for (lit, other, thm) in [
-            ("Bool.true", "Bool.false", "Bool.not_eq_true"),
-            ("Bool.false", "Bool.true", "Bool.not_eq_false"),
+            (
+                name!("Bool.true"),
+                name!("Bool.false"),
+                name!("Bool.not_eq_true"),
+            ),
+            (
+                name!("Bool.false"),
+                name!("Bool.true"),
+                name!("Bool.not_eq_false"),
+            ),
         ] {
             if is_const(chk, y, lit) {
                 let o = mk_const(chk, other, &[]);
@@ -1637,43 +1721,43 @@ fn grind_push_not<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         }
         return Ok(Step::Continue(None));
     }
-    if let Some((f, b)) = crate::simp_arith::match_app_head(chk, p, "ite", 5) {
+    if let Some((f, b)) = crate::simp_arith::match_app_head(chk, p, name!("ite"), 5) {
         let (alpha, c, inst, x, y) = (b[0], b[1], b[2], b[3], b[4]);
         let (nx, ny) = (mk_not(chk, x), mk_not(chk, y));
         let expr = chk.st.mk_apps(f, &[alpha, c, inst, nx, ny]);
-        let k = mk_const(chk, "Lean.Grind.not_ite", &[]);
+        let k = mk_const(chk, name!("Lean.Grind.not_ite"), &[]);
         let h = chk.st.mk_apps(k, &[c, inst, x, y]);
         return Ok(visit(expr, h));
     }
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, "Exists", 2) {
+    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, name!("Exists"), 2) {
         let (alpha, q) = (b[0], b[1]);
         // `mkForall `a .default α (mkNot (mkApp q (mkBVar 0)))`
         let bv = chk.st.mk_bvar(0);
         let qb = chk.st.mk_app(q, bv);
         let body = mk_not(chk, qb);
-        let a_name = name(chk, "a");
+        let a_name = name(chk, name!("a"));
         let expr = chk
             .st
             .mk_pi(a_name, alpha, body, slean_term::BinderInfo::Default);
         let u = get_level(chk, alpha)?;
-        let k = mk_const(chk, "Lean.Grind.not_exists", &[u]);
+        let k = mk_const(chk, name!("Lean.Grind.not_exists"), &[u]);
         let h = chk.st.mk_apps(k, &[alpha, q]);
         return Ok(visit(expr, h));
     }
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, "LE.le", 4) {
+    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, name!("LE.le"), 4) {
         let (alpha, x, y) = (b[0], b[2], b[3]);
-        if is_const(chk, alpha, "Int") {
+        if is_const(chk, alpha, name!("Int")) {
             let one = int_lit_one(chk);
             let s = mk_int_bin(chk, "add", y, one);
             let expr = mk_int_le(chk, s, x);
-            let h = mk_bin(chk, "Int.not_le_eq", x, y);
+            let h = mk_bin(chk, name!("Int.not_le_eq"), x, y);
             return Ok(visit(expr, h));
         }
-        if is_const(chk, alpha, "Nat") {
+        if is_const(chk, alpha, name!("Nat")) {
             let one = crate::offset::mk_nat_lit(chk, &Natural::ONE);
             let s = mk_nat_add(chk, y, one);
             let expr = mk_nat_le(chk, s, x);
-            let h = mk_bin(chk, "Nat.not_le_eq", x, y);
+            let h = mk_bin(chk, name!("Nat.not_le_eq"), x, y);
             return Ok(visit(expr, h));
         }
         return Ok(Step::Continue(None));
@@ -1681,17 +1765,17 @@ fn grind_push_not<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     if let ExprView::Pi(n, alpha, body, bi) = chk.st.expr_view(p) {
         if chk.st.expr(body).loose_bvar_range() == 0 && crate::infer::is_prop(chk, alpha)? {
             let nb = mk_not(chk, body);
-            let expr = mk_bin(chk, "And", alpha, nb);
-            let h = mk_bin(chk, "Lean.Grind.not_implies", alpha, body);
+            let expr = mk_bin(chk, name!("And"), alpha, nb);
+            let h = mk_bin(chk, name!("Lean.Grind.not_implies"), alpha, body);
             return Ok(visit(expr, h));
         }
         let lam = chk.st.mk_lam(n, alpha, body, bi);
         let nb = mk_not(chk, body);
         let not_lam = chk.st.mk_lam(n, alpha, nb, bi);
         let u = get_level(chk, alpha)?;
-        let ex = mk_const(chk, "Exists", &[u]);
+        let ex = mk_const(chk, name!("Exists"), &[u]);
         let expr = chk.st.mk_apps(ex, &[alpha, not_lam]);
-        let k = mk_const(chk, "Lean.Grind.not_forall", &[u]);
+        let k = mk_const(chk, name!("Lean.Grind.not_forall"), &[u]);
         let h = chk.st.mk_apps(k, &[alpha, lam]);
         return Ok(visit(expr, h));
     }
@@ -1701,24 +1785,27 @@ fn grind_push_not<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 fn int_lit_one<C: SimpHost>(chk: &mut Checker<'_, C>) -> ExprId {
     // `mkIntLit 1`: `@OfNat.ofNat Int 1 (instOfNat 1)`.
     let r = chk.st.mk_nat_small(1);
-    let f = mk_const(chk, "OfNat.ofNat", &[LevelId::ZERO]);
-    let int = mk_const(chk, "Int", &[]);
-    let i = mk_const(chk, "instOfNat", &[]);
+    let f = mk_const(chk, name!("OfNat.ofNat"), &[LevelId::ZERO]);
+    let int = mk_const(chk, name!("Int"), &[]);
+    let i = mk_const(chk, name!("instOfNat"), &[]);
     let inst = chk.st.mk_app(i, r);
     chk.st.mk_apps(f, &[int, r, inst])
 }
 
 /// `Grind.simpEq`
 fn grind_simp_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, "Eq", 3) else {
+    let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, name!("Eq"), 3) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, lhs, rhs) = (a[0], a[1], a[2]);
-    if is_const(chk, alpha, "Bool") {
+    if is_const(chk, alpha, name!("Bool")) {
         let Some(rn) = head_const(chk, rhs) else {
             return Ok(Step::Continue(None));
         };
-        let (t, fl) = (name(chk, "Bool.true"), name(chk, "Bool.false"));
+        let (t, fl) = (
+            name(chk, name!("Bool.true")),
+            name(chk, name!("Bool.false")),
+        );
         if rn == t || rn == fl {
             return Ok(Step::Continue(None));
         }
@@ -1727,30 +1814,30 @@ fn grind_simp_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         };
         if ln == t || ln == fl {
             let expr = chk.st.mk_apps(f, &[alpha, rhs, lhs]);
-            let h = mk_bin(chk, "Lean.Grind.flip_bool_eq", lhs, rhs);
+            let h = mk_bin(chk, name!("Lean.Grind.flip_bool_eq"), lhs, rhs);
             return Ok(visit(expr, h));
         }
         let target = |chk: &mut Checker<'_, C>, n: NameId| {
             [
-                "Bool.and",
-                "Bool.or",
-                "Bool.not",
-                "BEq.beq",
-                "Decidable.decide",
+                name!("Bool.and"),
+                name!("Bool.or"),
+                name!("Bool.not"),
+                name!("BEq.beq"),
+                name!("Decidable.decide"),
             ]
             .iter()
-            .any(|c| name(chk, c) == n)
+            .any(|c| name(chk, *c) == n)
         };
         if target(chk, ln) || target(chk, rn) {
-            let tr = mk_const(chk, "Bool.true", &[]);
+            let tr = mk_const(chk, name!("Bool.true"), &[]);
             let a1 = chk.st.mk_apps(f, &[alpha, lhs, tr]);
             let a2 = chk.st.mk_apps(f, &[alpha, rhs, tr]);
             // `mkEq a₁ a₂`: at the level of `a₁`'s type.
             let ty = crate::infer::infer_type(chk, a1)?;
             let u = get_level(chk, ty)?;
-            let eq = mk_const(chk, "Eq", &[u]);
+            let eq = mk_const(chk, name!("Eq"), &[u]);
             let expr = chk.st.mk_apps(eq, &[ty, a1, a2]);
-            let h = mk_bin(chk, "Lean.Grind.bool_eq_to_prop", lhs, rhs);
+            let h = mk_bin(chk, name!("Lean.Grind.bool_eq_to_prop"), lhs, rhs);
             return Ok(visit(expr, h));
         }
         return Ok(Step::Continue(None));
@@ -1761,17 +1848,17 @@ fn grind_simp_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
             return Ok(Step::Continue(None));
         };
         let us = chk.st.levels(ls).to_vec();
-        let k = mk_const(chk, "eq_self", &us);
+        let k = mk_const(chk, name!("eq_self"), &us);
         let h = chk.st.mk_apps(k, &[alpha, lhs]);
-        let t = mk_const(chk, "True", &[]);
+        let t = mk_const(chk, name!("True"), &[]);
         return Ok(Step::Done(Res {
             expr: t,
             proof: Some(h),
             cache: true,
         }));
     }
-    if is_bare_const(chk, rhs, "True") {
-        let k = mk_const(chk, "Lean.Grind.eq_true_eq", &[]);
+    if is_bare_const(chk, rhs, name!("True")) {
+        let k = mk_const(chk, name!("Lean.Grind.eq_true_eq"), &[]);
         let h = chk.st.mk_app(k, lhs);
         return Ok(Step::Done(Res {
             expr: lhs,
@@ -1779,9 +1866,9 @@ fn grind_simp_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
             cache: true,
         }));
     }
-    if is_bare_const(chk, rhs, "False") {
+    if is_bare_const(chk, rhs, name!("False")) {
         let expr = mk_not(chk, lhs);
-        let k = mk_const(chk, "Lean.Grind.eq_false_eq", &[]);
+        let k = mk_const(chk, name!("Lean.Grind.eq_false_eq"), &[]);
         let h = chk.st.mk_app(k, lhs);
         return Ok(visit(expr, h));
     }
@@ -1790,29 +1877,29 @@ fn grind_simp_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 
 /// `Grind.simpOr`
 fn grind_simp_or<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Or", 2) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("Or"), 2) else {
         return Ok(Step::Continue(None));
     };
     let (p, q) = (a[0], a[1]);
-    if is_const(chk, p, "True") {
-        let k = mk_const(chk, "true_or", &[]);
+    if is_const(chk, p, name!("True")) {
+        let k = mk_const(chk, name!("true_or"), &[]);
         let h = chk.st.mk_app(k, q);
         return Ok(visit(p, h));
     }
-    if is_const(chk, p, "False") {
-        let k = mk_const(chk, "false_or", &[]);
+    if is_const(chk, p, name!("False")) {
+        let k = mk_const(chk, name!("false_or"), &[]);
         let h = chk.st.mk_app(k, q);
         return Ok(visit(q, h));
     }
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, "Or", 2) {
+    if let Some(b) = crate::simp_arith::match_app_meta(chk, p, name!("Or"), 2) {
         let (p1, p2) = (b[0], b[1]);
-        let inner = mk_bin(chk, "Or", p2, q);
-        let expr = mk_bin(chk, "Or", p1, inner);
-        let k = mk_const(chk, "Lean.Grind.or_assoc", &[]);
+        let inner = mk_bin(chk, name!("Or"), p2, q);
+        let expr = mk_bin(chk, name!("Or"), p1, inner);
+        let k = mk_const(chk, name!("Lean.Grind.or_assoc"), &[]);
         let h = chk.st.mk_apps(k, &[p1, p2, q]);
         return Ok(visit(expr, h));
     }
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, q, "Or", 2) {
+    if let Some(b) = crate::simp_arith::match_app_meta(chk, q, name!("Or"), 2) {
         let (q1, r) = (b[0], b[1]);
         let is_forall =
             |chk: &Checker<'_, C>, x: ExprId| matches!(chk.st.expr_view(x), ExprView::Pi(..));
@@ -1820,28 +1907,28 @@ fn grind_simp_or<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
             return Ok(Step::Continue(None));
         }
         if is_forall(chk, q1) {
-            let inner = mk_bin(chk, "Or", p, r);
-            let expr = mk_bin(chk, "Or", q1, inner);
-            let k = mk_const(chk, "Lean.Grind.or_swap12", &[]);
+            let inner = mk_bin(chk, name!("Or"), p, r);
+            let expr = mk_bin(chk, name!("Or"), q1, inner);
+            let k = mk_const(chk, name!("Lean.Grind.or_swap12"), &[]);
             let h = chk.st.mk_apps(k, &[p, q1, r]);
             return Ok(visit(expr, h));
         }
         if is_forall(chk, r) {
-            let inner = mk_bin(chk, "Or", q1, p);
-            let expr = mk_bin(chk, "Or", r, inner);
-            let k = mk_const(chk, "Lean.Grind.or_swap13", &[]);
+            let inner = mk_bin(chk, name!("Or"), q1, p);
+            let expr = mk_bin(chk, name!("Or"), r, inner);
+            let k = mk_const(chk, name!("Lean.Grind.or_swap13"), &[]);
             let h = chk.st.mk_apps(k, &[p, q1, r]);
             return Ok(visit(expr, h));
         }
         return Ok(Step::Continue(None));
     }
-    if is_const(chk, q, "True") {
-        let k = mk_const(chk, "or_true", &[]);
+    if is_const(chk, q, name!("True")) {
+        let k = mk_const(chk, name!("or_true"), &[]);
         let h = chk.st.mk_app(k, p);
         return Ok(visit(q, h));
     }
-    if is_const(chk, q, "False") {
-        let k = mk_const(chk, "or_false", &[]);
+    if is_const(chk, q, name!("False")) {
+        let k = mk_const(chk, name!("or_false"), &[]);
         let h = chk.st.mk_app(k, p);
         return Ok(visit(p, h));
     }
@@ -1850,7 +1937,7 @@ fn grind_simp_or<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 
 /// `Grind.simpDIte`: a `dite` whose branches ignore their hypothesis is an `ite`.
 fn grind_simp_dite<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, "dite", 5) else {
+    let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, name!("dite"), 5) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, c, inst, x, y) = (a[0], a[1], a[2], a[3], a[4]);
@@ -1870,9 +1957,9 @@ fn grind_simp_dite<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
         return Ok(Step::Continue(None));
     };
     let us = chk.st.levels(ls).to_vec();
-    let ite = mk_const(chk, "ite", &us);
+    let ite = mk_const(chk, name!("ite"), &us);
     let expr = chk.st.mk_apps(ite, &[alpha, c, inst, xb, yb]);
-    let k = mk_const(chk, "dite_eq_ite", &us);
+    let k = mk_const(chk, name!("dite_eq_ite"), &us);
     let h = chk.st.mk_apps(k, &[c, alpha, xb, yb, inst]);
     Ok(visit(expr, h))
 }
@@ -1880,7 +1967,7 @@ fn grind_simp_dite<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
 /// `Grind.reduceCtorEqCheap`: two different constructors (`isConstructorApp?`, no `whnf`) are
 /// `False` ([`ctor_eq_false`]); anything else continues.
 fn grind_reduce_ctor_eq_cheap<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Eq", 3) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("Eq"), 3) else {
         return Ok(Step::Continue(None));
     };
     let Some(c1) = constructor_app(chk, a[1])? else {
@@ -1901,7 +1988,7 @@ fn grind_reduce_ctor_eq_cheap<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) 
 
 /// `let_expr OfNat.ofNat _ _ _ ← e | return .continue; return .done e`
 fn is_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> Step {
-    if crate::simp_arith::match_app_meta(chk, e, "OfNat.ofNat", 3).is_some() {
+    if crate::simp_arith::match_app_meta(chk, e, name!("OfNat.ofNat"), 3).is_some() {
         done(e)
     } else {
         Step::Continue(None)
@@ -1911,11 +1998,11 @@ fn is_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> Step {
 /// `Int.reduceNeg`: `-0` is `0`, the negation of a literal is done, another value's negation
 /// is computed.
 fn int_reduce_neg<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Neg.neg", 3) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("Neg.neg"), 3) else {
         return Ok(Step::Continue(None));
     };
     let arg = a[2];
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, arg, "OfNat.ofNat", 3) {
+    if let Some(b) = crate::simp_arith::match_app_meta(chk, arg, name!("OfNat.ofNat"), 3) {
         return Ok(match chk.st.expr_view(b[1]) {
             ExprView::Nat(slean_term::NatValue::Small(0)) => done(arg),
             _ => done(e),
@@ -1931,7 +2018,7 @@ fn int_reduce_neg<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 fn int_reduce_bin<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    head: &'static str,
+    head: NameLit,
     op: impl Fn(Integer, Integer) -> Integer,
 ) -> R<Step> {
     let Some((x, y)) = last_two(chk, e, head, 6) else {
@@ -1948,7 +2035,7 @@ fn int_reduce_bin<C: SimpHost>(
 
 /// `Int.reducePow`: past `exponentiation.threshold`, `.continue` (warned as `Nat.reducePow`).
 fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "HPow.hPow", 6) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("HPow.hPow"), 6) else {
         return Ok(Step::Continue(None));
     };
     let Some(v1) = int_from_expr(chk, a[4])? else {
@@ -1993,36 +2080,36 @@ enum NormInst {
 
 fn norm_inst_expr<C: SimpHost>(chk: &mut Checker<'_, C>, which: NormInst) -> ExprId {
     let z = LevelId::ZERO;
-    let h = |chk: &mut Checker<'_, C>, cls: &'static str, ty: &'static str, base: &'static str| {
+    let h = |chk: &mut Checker<'_, C>, cls: NameLit, ty: NameLit, base: NameLit| {
         let k = mk_const(chk, cls, &[z]);
         let t = mk_const(chk, ty, &[]);
         let b = mk_const(chk, base, &[]);
         chk.st.mk_apps(k, &[t, b])
     };
-    let hpow = |chk: &mut Checker<'_, C>, ty: &'static str, natpow: &'static str| {
+    let hpow = |chk: &mut Checker<'_, C>, ty: NameLit, natpow: NameLit| {
         let t = mk_const(chk, ty, &[]);
-        let nat = mk_const(chk, "Nat", &[]);
+        let nat = mk_const(chk, name!("Nat"), &[]);
         let np = mk_const(chk, natpow, &[]);
-        let pn = mk_const(chk, "instPowNat", &[z]);
+        let pn = mk_const(chk, name!("instPowNat"), &[z]);
         let pow = chk.st.mk_apps(pn, &[t, np]);
-        let k = mk_const(chk, "instHPow", &[z, z]);
+        let k = mk_const(chk, name!("instHPow"), &[z, z]);
         chk.st.mk_apps(k, &[t, nat, pow])
     };
     match which {
-        NormInst::NatHAdd => h(chk, "instHAdd", "Nat", "instAddNat"),
-        NormInst::NatHMul => h(chk, "instHMul", "Nat", "instMulNat"),
-        NormInst::NatHSub => h(chk, "instHSub", "Nat", "instSubNat"),
-        NormInst::NatHDiv => h(chk, "instHDiv", "Nat", "Nat.instDiv"),
-        NormInst::NatMod => mk_const(chk, "Nat.instMod", &[]),
-        NormInst::NatHPow => hpow(chk, "Nat", "instNatPowNat"),
-        NormInst::IntNeg => mk_const(chk, "Int.instNegInt", &[]),
-        NormInst::IntHAdd => h(chk, "instHAdd", "Int", "Int.instAdd"),
-        NormInst::IntHMul => h(chk, "instHMul", "Int", "Int.instMul"),
-        NormInst::IntHSub => h(chk, "instHSub", "Int", "Int.instSub"),
-        NormInst::IntHDiv => h(chk, "instHDiv", "Int", "Int.instDiv"),
-        NormInst::IntMod => mk_const(chk, "Int.instMod", &[]),
-        NormInst::IntHPow => hpow(chk, "Int", "Int.instNatPow"),
-        NormInst::IntNatCast => mk_const(chk, "instNatCastInt", &[]),
+        NormInst::NatHAdd => h(chk, name!("instHAdd"), name!("Nat"), name!("instAddNat")),
+        NormInst::NatHMul => h(chk, name!("instHMul"), name!("Nat"), name!("instMulNat")),
+        NormInst::NatHSub => h(chk, name!("instHSub"), name!("Nat"), name!("instSubNat")),
+        NormInst::NatHDiv => h(chk, name!("instHDiv"), name!("Nat"), name!("Nat.instDiv")),
+        NormInst::NatMod => mk_const(chk, name!("Nat.instMod"), &[]),
+        NormInst::NatHPow => hpow(chk, name!("Nat"), name!("instNatPowNat")),
+        NormInst::IntNeg => mk_const(chk, name!("Int.instNegInt"), &[]),
+        NormInst::IntHAdd => h(chk, name!("instHAdd"), name!("Int"), name!("Int.instAdd")),
+        NormInst::IntHMul => h(chk, name!("instHMul"), name!("Int"), name!("Int.instMul")),
+        NormInst::IntHSub => h(chk, name!("instHSub"), name!("Int"), name!("Int.instSub")),
+        NormInst::IntHDiv => h(chk, name!("instHDiv"), name!("Int"), name!("Int.instDiv")),
+        NormInst::IntMod => mk_const(chk, name!("Int.instMod"), &[]),
+        NormInst::IntHPow => hpow(chk, name!("Int"), name!("Int.instNatPow")),
+        NormInst::IntNatCast => mk_const(chk, name!("instNatCastInt"), &[]),
     }
 }
 
@@ -2056,15 +2143,15 @@ fn norm_inst<C: SimpHost>(
 /// one's value made standard (`mkNatLit` / `mkIntLit`).
 fn norm_of_nat_inst<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) -> R<Step> {
     // `let_expr OfNat.ofNat α n inst := e` (pure: annotations cleaned, nothing instantiated).
-    let Some(a) = crate::simp_arith::match_app_pure(chk, e, "OfNat.ofNat", 3) else {
+    let Some(a) = crate::simp_arith::match_app_pure(chk, e, name!("OfNat.ofNat"), 3) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, n, inst) = (a[0], a[1], a[2]);
     // `isNormNatNum`/`isNormIntNum`
     let (ty, inst_name) = if int {
-        ("Int", "instOfNat")
+        (name!("Int"), name!("instOfNat"))
     } else {
-        ("Nat", "instOfNatNat")
+        (name!("Nat"), name!("instOfNatNat"))
     };
     let tyn = name(chk, ty);
     let norm = matches!(chk.st.expr_view(alpha), ExprView::Const(c, _) if c == tyn)
@@ -2103,12 +2190,12 @@ fn is_forall_or_not<C: SimpHost>(
     if let ExprView::Pi(n, d, b, _) = chk.st.expr_view(e) {
         return Some((n, d, b));
     }
-    if is_app_of_arity(chk, e, "Not", 1) {
+    if is_app_of_arity(chk, e, name!("Not"), 1) {
         let ExprView::App(_, p) = chk.st.expr_view(e) else {
             return None;
         };
-        let a = name(chk, "a");
-        let f = mk_const(chk, "False", &[]);
+        let a = name(chk, name!("a"));
+        let f = mk_const(chk, name!("False"), &[]);
         return Some((a, p, f));
     }
     None
@@ -2147,7 +2234,7 @@ fn forall_imp_and_candidate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) ->
         dep |= chk.has_loose_bvar(b, 0);
         body = b;
     }
-    any && dep && is_app_of_arity(chk, body, "And", 2)
+    any && dep && is_app_of_arity(chk, body, name!("And"), 2)
 }
 
 /// `Grind.simpForall` (`forallImpAnd?`'s splitting by Lean's simproc, in the context `ctx`).
@@ -2168,56 +2255,56 @@ fn grind_simp_forall<C: SimpHost>(
         })
     };
     if chk.st.expr(b).loose_bvar_range() == 0 {
-        if is_const(chk, d, "True") {
+        if is_const(chk, d, name!("True")) {
             if crate::infer::is_prop(chk, b)? {
-                let k = mk_const(chk, "Lean.Grind.true_imp_eq", &[]);
+                let k = mk_const(chk, name!("Lean.Grind.true_imp_eq"), &[]);
                 let h = chk.st.mk_app(k, b);
                 return Ok(done_with(b, h));
             }
-        } else if is_const(chk, d, "False") {
+        } else if is_const(chk, d, name!("False")) {
             if crate::infer::is_prop(chk, b)? {
-                let k = mk_const(chk, "Lean.Grind.false_imp_eq", &[]);
+                let k = mk_const(chk, name!("Lean.Grind.false_imp_eq"), &[]);
                 let h = chk.st.mk_app(k, b);
-                let t = mk_const(chk, "True", &[]);
+                let t = mk_const(chk, name!("True"), &[]);
                 return Ok(done_with(t, h));
             }
-        } else if is_const(chk, b, "True") {
+        } else if is_const(chk, b, name!("True")) {
             let u = get_level(chk, d)?;
-            let k = mk_const(chk, "implies_true", &[u]);
+            let k = mk_const(chk, name!("implies_true"), &[u]);
             let h = chk.st.mk_app(k, d);
-            let t = mk_const(chk, "True", &[]);
+            let t = mk_const(chk, name!("True"), &[]);
             return Ok(done_with(t, h));
-        } else if is_const(chk, b, "False") {
+        } else if is_const(chk, b, name!("False")) {
             if crate::infer::is_prop(chk, d)? {
                 let expr = mk_not(chk, d);
-                let k = mk_const(chk, "Lean.Grind.imp_false_eq", &[]);
+                let k = mk_const(chk, name!("Lean.Grind.imp_false_eq"), &[]);
                 let h = chk.st.mk_app(k, d);
                 return Ok(visit(expr, h));
             }
         } else if crate::infer::is_prop(chk, d)? && crate::defeq::is_def_eq(chk, d, b)? {
-            let k = mk_const(chk, "Lean.Grind.imp_self_eq", &[]);
+            let k = mk_const(chk, name!("Lean.Grind.imp_self_eq"), &[]);
             let h = chk.st.mk_app(k, d);
-            let t = mk_const(chk, "True", &[]);
+            let t = mk_const(chk, name!("True"), &[]);
             return Ok(done_with(t, h));
         }
-    } else if is_const(chk, d, "True") {
-        let intro = mk_const(chk, "True.intro", &[]);
+    } else if is_const(chk, d, name!("True")) {
+        let intro = mk_const(chk, name!("True.intro"), &[]);
         let p_true = chk.instantiate_body(b, intro);
         if crate::infer::is_prop(chk, p_true)? {
             let p = chk.st.mk_lam(var, d, b, info);
-            let k = mk_const(chk, "Lean.Grind.forall_true", &[]);
+            let k = mk_const(chk, name!("Lean.Grind.forall_true"), &[]);
             let h = chk.st.mk_app(k, p);
             return Ok(done_with(p_true, h));
         }
-    } else if is_const(chk, d, "False") {
+    } else if is_const(chk, d, name!("False")) {
         let p = chk.st.mk_lam(var, d, b, info);
         let pt = crate::infer::infer_type(chk, p)?;
         let prop = chk.st.mk_sort(LevelId::ZERO);
         let want = chk.st.mk_pi(var, d, prop, info);
         if crate::defeq::is_def_eq(chk, pt, want)? {
-            let k = mk_const(chk, "forall_false", &[]);
+            let k = mk_const(chk, name!("forall_false"), &[]);
             let h = chk.st.mk_app(k, p);
-            let t = mk_const(chk, "True", &[]);
+            let t = mk_const(chk, name!("True"), &[]);
             return Ok(done_with(t, h));
         }
     }
@@ -2227,7 +2314,7 @@ fn grind_simp_forall<C: SimpHost>(
         let ExprView::Const(bn, _) = chk.st.expr_view(bf) else {
             return Ok(Step::Continue(None));
         };
-        if bn == name(chk, "Or") {
+        if bn == name(chk, name!("Or")) {
             let (left, right) = (bargs[0], bargs[1]);
             let alpha = d;
             let found = match is_forall_or_not(chk, left) {
@@ -2245,18 +2332,18 @@ fn grind_simp_forall<C: SimpHost>(
                 let v = level_under(chk, var, alpha, beta_raw)?;
                 let p_lift = slean_kernel::lift_loose_bvars(&mut chk.st, p_raw, 0, 1);
                 let or = if forall_left {
-                    mk_bin(chk, "Or", q_raw, p_lift)
+                    mk_bin(chk, name!("Or"), q_raw, p_lift)
                 } else {
-                    mk_bin(chk, "Or", p_lift, q_raw)
+                    mk_bin(chk, name!("Or"), p_lift, q_raw)
                 };
                 let pi2 = chk
                     .st
                     .mk_pi(bname, beta_raw, or, slean_term::BinderInfo::Default);
                 let expr = chk.st.mk_pi(var, alpha, pi2, info);
                 let thm = if forall_left {
-                    "Lean.Grind.forall_forall_or"
+                    name!("Lean.Grind.forall_forall_or")
                 } else {
-                    "Lean.Grind.forall_or_forall"
+                    name!("Lean.Grind.forall_or_forall")
                 };
                 let k = mk_const(chk, thm, &[u, v]);
                 let h = chk.st.mk_apps(k, &[alpha, beta, p, q]);
@@ -2273,7 +2360,7 @@ fn grind_simp_forall<C: SimpHost>(
 
 /// `Grind.simpExists`
 fn grind_simp_exists<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some((ex, a)) = crate::simp_arith::match_app_head_pure(chk, e, "Exists", 2) else {
+    let Some((ex, a)) = crate::simp_arith::match_app_head_pure(chk, e, name!("Exists"), 2) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, fun) = (a[0], a[1]);
@@ -2291,28 +2378,28 @@ fn grind_simp_exists<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
             return Ok(Step::Continue(None));
         };
         let (p_raw, q_raw) = (bargs[0], bargs[1]);
-        if bn == name(chk, "Or") {
+        if bn == name(chk, name!("Or")) {
             let p = chk.st.mk_lam(x, alpha, p_raw, dflt);
             let q = chk.st.mk_lam(x, alpha, q_raw, dflt);
             let l = chk.st.mk_apps(ex, &[alpha, p]);
             let r = chk.st.mk_apps(ex, &[alpha, q]);
-            let expr = mk_bin(chk, "Or", l, r);
-            let k = mk_const(chk, "Lean.Grind.exists_or", &us);
+            let expr = mk_bin(chk, name!("Or"), l, r);
+            let k = mk_const(chk, name!("Lean.Grind.exists_or"), &us);
             let h = chk.st.mk_apps(k, &[alpha, p, q]);
             return Ok(visit(expr, h));
-        } else if bn == name(chk, "And") {
+        } else if bn == name(chk, name!("And")) {
             if chk.st.expr(p_raw).loose_bvar_range() == 0 {
                 let p = chk.st.mk_lam(x, alpha, q_raw, dflt);
                 let r = chk.st.mk_apps(ex, &[alpha, p]);
-                let expr = mk_bin(chk, "And", p_raw, r);
-                let k = mk_const(chk, "Lean.Grind.exists_and_left", &us);
+                let expr = mk_bin(chk, name!("And"), p_raw, r);
+                let k = mk_const(chk, name!("Lean.Grind.exists_and_left"), &us);
                 let h = chk.st.mk_apps(k, &[alpha, p, p_raw]);
                 return Ok(visit(expr, h));
             } else if chk.st.expr(q_raw).loose_bvar_range() == 0 {
                 let p = chk.st.mk_lam(x, alpha, p_raw, dflt);
                 let l = chk.st.mk_apps(ex, &[alpha, p]);
-                let expr = mk_bin(chk, "And", l, q_raw);
-                let k = mk_const(chk, "Lean.Grind.exists_and_right", &us);
+                let expr = mk_bin(chk, name!("And"), l, q_raw);
+                let k = mk_const(chk, name!("Lean.Grind.exists_and_right"), &us);
                 let h = chk.st.mk_apps(k, &[alpha, p, q_raw]);
                 return Ok(visit(expr, h));
             }
@@ -2320,14 +2407,14 @@ fn grind_simp_exists<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
     }
     if chk.st.expr(b).loose_bvar_range() == 0 {
         if crate::infer::is_prop(chk, alpha)? {
-            let expr = mk_bin(chk, "And", alpha, b);
-            let h = mk_bin(chk, "Lean.Grind.exists_prop", alpha, b);
+            let expr = mk_bin(chk, name!("And"), alpha, b);
+            let h = mk_bin(chk, name!("Lean.Grind.exists_prop"), alpha, b);
             return Ok(visit(expr, h));
         }
-        let ne = mk_const(chk, "Nonempty", &us);
+        let ne = mk_const(chk, name!("Nonempty"), &us);
         let nonempty = chk.st.mk_app(ne, alpha);
         if let Some(inst) = C::simp_synth_instance(chk, nonempty)? {
-            let k = mk_const(chk, "Lean.Grind.exists_const", &us);
+            let k = mk_const(chk, name!("Lean.Grind.exists_const"), &us);
             let h = chk.st.mk_apps(k, &[alpha, inst, b]);
             return Ok(visit(b, h));
         }
@@ -2343,11 +2430,19 @@ fn grind_simp_exists<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
 /// `Nat.reduceDvd` / `Int.reduceDvd`: two literals at the standard instance (`matchesInstance`)
 /// decide by the remainder (`eagerReflBoolTrue` proofs).
 fn reduce_dvd<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Dvd.dvd", 4) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("Dvd.dvd"), 4) else {
         return Ok(Step::Continue(None));
     };
     let (i, x, y) = (a[1], a[2], a[3]);
-    let inst = mk_const(chk, if int { "Int.instDvd" } else { "Nat.instDvd" }, &[]);
+    let inst = mk_const(
+        chk,
+        if int {
+            name!("Int.instDvd")
+        } else {
+            name!("Nat.instDvd")
+        },
+        &[],
+    );
     if !crate::offset::matches_instance(chk, i, inst)? {
         return Ok(Step::Continue(None));
     }
@@ -2369,10 +2464,10 @@ fn reduce_dvd<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) -> R<
         (vb % va).is_zero()
     };
     let (c, thm) = match (int, divides) {
-        (false, true) => ("True", "Nat.dvd_eq_true_of_mod_eq_zero"),
-        (false, false) => ("False", "Nat.dvd_eq_false_of_mod_ne_zero"),
-        (true, true) => ("True", "Int.dvd_eq_true_of_mod_eq_zero"),
-        (true, false) => ("False", "Int.dvd_eq_false_of_mod_ne_zero"),
+        (false, true) => (name!("True"), name!("Nat.dvd_eq_true_of_mod_eq_zero")),
+        (false, false) => (name!("False"), name!("Nat.dvd_eq_false_of_mod_ne_zero")),
+        (true, true) => (name!("True"), name!("Int.dvd_eq_true_of_mod_eq_zero")),
+        (true, false) => (name!("False"), name!("Int.dvd_eq_false_of_mod_ne_zero")),
     };
     let k = mk_const(chk, thm, &[]);
     let refl = crate::simp_arith::eager_refl_bool_true(chk);
@@ -2386,7 +2481,7 @@ fn reduce_dvd<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) -> R<
 }
 
 /// `Int.reduceNegSucc` / `Int.reduceOfNat`: a constructor of a literal is its value.
-fn int_of_ctor<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ctor: &'static str) -> R<Step> {
+fn int_of_ctor<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ctor: NameLit) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, ctor, 1) else {
         return Ok(Step::Continue(None));
     };
@@ -2394,7 +2489,7 @@ fn int_of_ctor<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ctor: &'static 
         return Ok(Step::Continue(None));
     };
     let v = Integer::from(n);
-    let v = if ctor == "Int.negSucc" {
+    let v = if ctor == name!("Int.negSucc") {
         -(v + Integer::ONE)
     } else {
         v
@@ -2404,7 +2499,7 @@ fn int_of_ctor<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ctor: &'static 
 
 /// `Int.reduceNatCast` / `reduceNatCast'` (`reduceNatCastCore`): the cast of a literal at
 /// `instNatCastInt` is its value.
-fn int_nat_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, head: &'static str) -> R<Step> {
+fn int_nat_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, head: NameLit) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, head, 3) else {
         return Ok(Step::Continue(None));
     };
@@ -2412,7 +2507,7 @@ fn int_nat_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, head: &'static
     let Some(n) = from_expr(chk, x)? else {
         return Ok(Step::Continue(None));
     };
-    if !is_const(chk, inst, "instNatCastInt") {
+    if !is_const(chk, inst, name!("instNatCastInt")) {
         return Ok(Step::Continue(None));
     }
     Ok(done(int_to_expr(chk, &Integer::from(n))))
@@ -2422,7 +2517,7 @@ fn int_nat_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, head: &'static
 fn int_to_nat_op<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    head: &'static str,
+    head: NameLit,
     op: impl Fn(&Integer) -> Natural,
 ) -> R<Step> {
     if !is_app_of_arity(chk, e, head, 1) {
@@ -2440,7 +2535,7 @@ fn int_to_nat_op<C: SimpHost>(
 /// `List.reduceReplicate`: `replicate n x` of a literal `n` is the list literal
 /// (`mkListLit`, at `getDecLevel α`).
 fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "List.replicate", 3) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("List.replicate"), 3) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, n, x) = (a[0], a[1], a[2]);
@@ -2456,9 +2551,9 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
         alpha,
         "simp: getDecLevel of a level without a predecessor",
     )?;
-    let nil_c = mk_const(chk, "List.nil", &[u]);
+    let nil_c = mk_const(chk, name!("List.nil"), &[u]);
     let mut list = chk.st.mk_app(nil_c, alpha);
-    let cons_c = mk_const(chk, "List.cons", &[u]);
+    let cons_c = mk_const(chk, name!("List.cons"), &[u]);
     let cons = chk.st.mk_app(cons_c, alpha);
     for _ in 0..count {
         list = chk.st.mk_apps(cons, &[x, list]);
@@ -2484,12 +2579,12 @@ fn synth_instance_meta<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
 fn mk_numeral<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, n: &Natural) -> R<ExprId> {
     let u = dec_level(chk, ty, "simp: mkNumeral's getDecLevel")?;
     let lit = chk.st.mk_nat_lit(n);
-    let ofnat = mk_const(chk, "OfNat", &[u]);
+    let ofnat = mk_const(chk, name!("OfNat"), &[u]);
     let cls = chk.st.mk_apps(ofnat, &[ty, lit]);
     let Some(inst) = C::simp_synth_instance(chk, cls)? else {
         return decline("simp: mkNumeral without an OfNat instance");
     };
-    let k = mk_const(chk, "OfNat.ofNat", &[u]);
+    let k = mk_const(chk, name!("OfNat.ofNat"), &[u]);
     Ok(chk.st.mk_apps(k, &[ty, lit, inst]))
 }
 
@@ -2498,9 +2593,9 @@ fn mk_numeral<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, n: &Natural) ->
 /// / `_of_nonpos` with `Neg.neg` of the absolute value, `eagerReflBoolTrue`).
 fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) -> R<Step> {
     let head = if int {
-        "IntCast.intCast"
+        name!("IntCast.intCast")
     } else {
-        "NatCast.natCast"
+        name!("NatCast.natCast")
     };
     let Some((f, a)) = crate::simp_arith::match_app_head_pure(chk, e, head, 3) else {
         return Ok(Step::Continue(None));
@@ -2514,13 +2609,13 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
         let Some(k) = from_expr(chk, x)? else {
             return Ok(Step::Continue(None));
         };
-        let sr = mk_const(chk, "Lean.Grind.Semiring", &us);
+        let sr = mk_const(chk, name!("Lean.Grind.Semiring"), &us);
         let semiring = chk.st.mk_app(sr, alpha);
         let Some(inst) = synth_instance_meta(chk, semiring)? else {
             return Ok(Step::Continue(None));
         };
         let n = mk_numeral(chk, alpha, &k)?;
-        let thm = mk_const(chk, "Lean.Grind.Semiring.natCast_eq_ofNat", &us);
+        let thm = mk_const(chk, name!("Lean.Grind.Semiring.natCast_eq_ofNat"), &us);
         let h = chk.st.mk_apps(thm, &[alpha, inst, x]);
         return Ok(Step::Done(Res {
             expr: n,
@@ -2531,7 +2626,7 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
     let Some(k) = int_from_expr(chk, x)? else {
         return Ok(Step::Continue(None));
     };
-    let rg = mk_const(chk, "Lean.Grind.Ring", &us);
+    let rg = mk_const(chk, name!("Lean.Grind.Ring"), &us);
     let ring = chk.st.mk_app(rg, alpha);
     let Some(ring_inst) = synth_instance_meta(chk, ring)? else {
         return Ok(Step::Continue(None));
@@ -2539,14 +2634,18 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
     let n = mk_numeral(chk, alpha, k.magnitude())?;
     let refl = crate::simp_arith::eager_refl_bool_true(chk);
     if k.is_below_zero() {
-        let ng = mk_const(chk, "Neg", &us);
+        let ng = mk_const(chk, name!("Neg"), &us);
         let neg_cls = chk.st.mk_app(ng, alpha);
         let Some(neg_inst) = synth_instance_meta(chk, neg_cls)? else {
             return Ok(Step::Continue(None));
         };
-        let nn = mk_const(chk, "Neg.neg", &us);
+        let nn = mk_const(chk, name!("Neg.neg"), &us);
         let n = chk.st.mk_apps(nn, &[alpha, neg_inst, n]);
-        let thm = mk_const(chk, "Lean.Grind.Ring.intCast_eq_ofNat_of_nonpos", &us);
+        let thm = mk_const(
+            chk,
+            name!("Lean.Grind.Ring.intCast_eq_ofNat_of_nonpos"),
+            &us,
+        );
         let h = chk.st.mk_apps(thm, &[alpha, ring_inst, x, refl]);
         return Ok(Step::Done(Res {
             expr: n,
@@ -2554,7 +2653,11 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
             cache: true,
         }));
     }
-    let thm = mk_const(chk, "Lean.Grind.Ring.intCast_eq_ofNat_of_nonneg", &us);
+    let thm = mk_const(
+        chk,
+        name!("Lean.Grind.Ring.intCast_eq_ofNat_of_nonneg"),
+        &us,
+    );
     let h = chk.st.mk_apps(thm, &[alpha, ring_inst, x, refl]);
     Ok(Step::Done(Res {
         expr: n,
@@ -2575,13 +2678,13 @@ fn dec_level<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, why: &'static st
 /// `mkSemiringThm declName α`: the theorem at `α` and its synthesized `Grind.Semiring`.
 fn mk_semiring_thm<C: SimpHost>(
     chk: &mut Checker<'_, C>,
-    decl: &'static str,
+    decl: NameLit,
     alpha: ExprId,
 ) -> R<Option<ExprId>> {
     let Some(u) = crate::level::get_dec_level(chk, alpha)? else {
         return Ok(None);
     };
-    let sr = mk_const(chk, "Lean.Grind.Semiring", &[u]);
+    let sr = mk_const(chk, name!("Lean.Grind.Semiring"), &[u]);
     let semiring = chk.st.mk_app(sr, alpha);
     let Some(inst) = synth_instance_meta(chk, semiring)? else {
         return Ok(None);
@@ -2593,12 +2696,12 @@ fn mk_semiring_thm<C: SimpHost>(
 /// `expandPow01`: `a^0 = 1` and `a^1 = a` at a `Nat` exponent in a `Grind.Semiring`
 /// (`Grind.Semiring.pow_zero`/`pow_one`).
 fn expand_pow01<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_pure(chk, e, "HPow.hPow", 6) else {
+    let Some(a) = crate::simp_arith::match_app_pure(chk, e, name!("HPow.hPow"), 6) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, nat, alpha2, x, k) = (a[0], a[1], a[2], a[4], a[5]);
     // `let_expr Nat ← nat`
-    let Some(_) = crate::simp_arith::match_app_meta(chk, nat, "Nat", 0) else {
+    let Some(_) = crate::simp_arith::match_app_meta(chk, nat, name!("Nat"), 0) else {
         return Ok(Step::Continue(None));
     };
     let Some(k) = from_expr(chk, k)? else {
@@ -2612,9 +2715,9 @@ fn expand_pow01<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         return Ok(Step::Continue(None));
     }
     let thm = if k == Natural::ZERO {
-        "Lean.Grind.Semiring.pow_zero"
+        name!("Lean.Grind.Semiring.pow_zero")
     } else {
-        "Lean.Grind.Semiring.pow_one"
+        name!("Lean.Grind.Semiring.pow_one")
     };
     let Some(h) = mk_semiring_thm(chk, thm, alpha)? else {
         return Ok(Step::Continue(None));
@@ -2635,7 +2738,7 @@ fn expand_pow01<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// `expandDiv`: `a / b` in a `Grind.Field` (not one of `isNotFieldQuick`'s types) is
 /// `a * b⁻¹` (`Grind.Field.div_eq_mul_inv`).
 fn expand_div<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, "HDiv.hDiv", 6) else {
+    let Some((f, a)) = crate::simp_arith::match_app_head(chk, e, name!("HDiv.hDiv"), 6) else {
         return Ok(Step::Continue(None));
     };
     let (alpha, beta, gamma, x, y) = (a[0], a[1], a[2], a[4], a[5]);
@@ -2659,28 +2762,28 @@ fn expand_div<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let [u, _, _] = us[..] else {
         return Ok(Step::Continue(None));
     };
-    let fc = mk_const(chk, "Lean.Grind.Field", &[u]);
+    let fc = mk_const(chk, name!("Lean.Grind.Field"), &[u]);
     let field = chk.st.mk_app(fc, alpha);
     let Some(field_inst) = synth_instance_meta(chk, field)? else {
         return Ok(Step::Continue(None));
     };
-    let hm = mk_const(chk, "HMul", &us);
+    let hm = mk_const(chk, name!("HMul"), &us);
     let hmul = chk.st.mk_apps(hm, &[alpha, alpha, alpha]);
     let Some(mul_inst) = synth_instance_meta(chk, hmul)? else {
         return Ok(Step::Continue(None));
     };
-    let iv = mk_const(chk, "Inv", &[u]);
+    let iv = mk_const(chk, name!("Inv"), &[u]);
     let inv = chk.st.mk_app(iv, alpha);
     let Some(inv_inst) = synth_instance_meta(chk, inv)? else {
         return Ok(Step::Continue(None));
     };
-    let invf = mk_const(chk, "Inv.inv", &[u]);
+    let invf = mk_const(chk, name!("Inv.inv"), &[u]);
     let yinv = chk.st.mk_apps(invf, &[alpha, inv_inst, y]);
-    let mulf = mk_const(chk, "HMul.hMul", &us);
+    let mulf = mk_const(chk, name!("HMul.hMul"), &us);
     let expr = chk
         .st
         .mk_apps(mulf, &[alpha, alpha, alpha, mul_inst, x, yinv]);
-    let thm = mk_const(chk, "Lean.Grind.Field.div_eq_mul_inv", &[u]);
+    let thm = mk_const(chk, name!("Lean.Grind.Field.div_eq_mul_inv"), &[u]);
     let proof = chk.st.mk_apps(thm, &[alpha, field_inst, x, y]);
     Ok(Step::Visit(Res {
         expr,
@@ -2693,7 +2796,7 @@ fn expand_div<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// non-zero, and a literal `v` is `toExpr (Fin.ofNat n v)` (`OfNat.ofNat (Fin n) (v % n)` at
 /// `Fin.instOfNat n (Nat.instNeZeroSucc (n - 1))`).
 fn fin_reduce_mk<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Fin.mk", 3) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("Fin.mk"), 3) else {
         return Ok(Step::Continue(None));
     };
     let Some(n) = crate::offset::eval_nat(chk, a[0]) else {
@@ -2713,21 +2816,21 @@ fn fin_reduce_mk<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 fn fin_to_expr<C: SimpHost>(chk: &mut Checker<'_, C>, n: &Natural, v: &Natural) -> ExprId {
     let r = chk.st.mk_nat_lit(&(v % n));
     let ne = nat_lit(chk, n);
-    let fin = mk_const(chk, "Fin", &[]);
+    let fin = mk_const(chk, name!("Fin"), &[]);
     let fin_n = chk.st.mk_app(fin, ne);
     let pred = nat_lit(chk, &(n - Natural::ONE));
-    let nz = mk_const(chk, "Nat.instNeZeroSucc", &[]);
+    let nz = mk_const(chk, name!("Nat.instNeZeroSucc"), &[]);
     let nz = chk.st.mk_app(nz, pred);
-    let io = mk_const(chk, "Fin.instOfNat", &[]);
+    let io = mk_const(chk, name!("Fin.instOfNat"), &[]);
     let inst = chk.st.mk_apps(io, &[ne, nz, r]);
-    let of_nat = mk_const(chk, "OfNat.ofNat", &[LevelId::ZERO]);
+    let of_nat = mk_const(chk, name!("OfNat.ofNat"), &[LevelId::ZERO]);
     chk.st.mk_apps(of_nat, &[fin_n, r, inst])
 }
 
 /// `Fin.isValue`: a `Fin n` numeral (`getFinValue?`: `whnfD` of the type's bound is a non-zero
 /// literal) below its bound is done as it is, another one normalized (`toExpr`).
 fn fin_is_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "OfNat.ofNat", 3) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("OfNat.ofNat"), 3) else {
         return Ok(Step::Continue(None));
     };
     let m = a[1];
@@ -2753,7 +2856,7 @@ fn fin_val<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Natural
 fn fin_reduce_op<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    head: &'static str,
+    head: NameLit,
     op: impl Fn(&Natural, &Natural) -> (Natural, Natural),
 ) -> R<Step> {
     if !is_app_of_arity(chk, e, head, 2) {
@@ -2771,7 +2874,7 @@ fn fin_reduce_op<C: SimpHost>(
 
 /// `Fin.reduceLast`: `Fin.last m` of a literal, `m : Fin (m + 1)`.
 fn fin_reduce_last<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    if !is_app_of_arity(chk, e, "Fin.last", 1) {
+    if !is_app_of_arity(chk, e, name!("Fin.last"), 1) {
         return Ok(Step::Continue(None));
     }
     let ExprView::App(_, a) = chk.st.expr_view(e) else {
@@ -2788,7 +2891,7 @@ fn fin_reduce_last<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
 fn fin_reduce_bin<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
-    head: &'static str,
+    head: NameLit,
     op: impl Fn(&Natural, &Natural, &Natural) -> Natural,
 ) -> R<Step> {
     let Some((x, y)) = last_two(chk, e, head, 6) else {
@@ -2810,7 +2913,7 @@ fn fin_reduce_bin<C: SimpHost>(
 /// `Fin.reducePow`: `HPow.hPow` of a `Fin n` numeral and a natural literal, `Fin.npow`'s value
 /// (`Nat.powMod`).
 fn fin_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let Some(a) = crate::simp_arith::match_app_meta(chk, e, "HPow.hPow", 6) else {
+    let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("HPow.hPow"), 6) else {
         return Ok(Step::Continue(None));
     };
     let Some((n, v)) = fin_value(chk, a[4])? else {
@@ -2825,7 +2928,7 @@ fn fin_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 
 /// `Fin.reduceOfNat`: `Fin.ofNat (n + 1) k` of literals, `k` modulo `n + 1`.
 fn fin_reduce_of_nat<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    if !is_app_of_arity(chk, e, "Fin.ofNat", 3) {
+    if !is_app_of_arity(chk, e, name!("Fin.ofNat"), 3) {
         return Ok(Step::Continue(None));
     }
     let (_, args) = chk.spine(e);
@@ -2868,14 +2971,14 @@ enum FinCast {
 /// its condition fails.
 fn fin_reduce_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, k: FinCast) -> R<Step> {
     let (head, arity, fin_at, nat_at) = match k {
-        FinCast::CastSucc => ("Fin.castSucc", 2, 1, None),
-        FinCast::CastAdd => ("Fin.castAdd", 3, 2, Some(1)),
-        FinCast::AddNat => ("Fin.addNat", 3, 1, Some(2)),
-        FinCast::NatAdd => ("Fin.natAdd", 3, 2, Some(1)),
-        FinCast::CastLT => ("Fin.castLT", 4, 2, Some(0)),
-        FinCast::CastLE => ("Fin.castLE", 4, 3, Some(1)),
-        FinCast::SubNat => ("Fin.subNat", 4, 2, Some(1)),
-        FinCast::Pred => ("Fin.pred", 3, 1, None),
+        FinCast::CastSucc => (name!("Fin.castSucc"), 2, 1, None),
+        FinCast::CastAdd => (name!("Fin.castAdd"), 3, 2, Some(1)),
+        FinCast::AddNat => (name!("Fin.addNat"), 3, 1, Some(2)),
+        FinCast::NatAdd => (name!("Fin.natAdd"), 3, 2, Some(1)),
+        FinCast::CastLT => (name!("Fin.castLT"), 4, 2, Some(0)),
+        FinCast::CastLE => (name!("Fin.castLE"), 4, 3, Some(1)),
+        FinCast::SubNat => (name!("Fin.subNat"), 4, 2, Some(1)),
+        FinCast::Pred => (name!("Fin.pred"), 3, 1, None),
     };
     if !is_app_of_arity(chk, e, head, arity) {
         return Ok(Step::Continue(None));

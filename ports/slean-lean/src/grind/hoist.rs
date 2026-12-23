@@ -526,8 +526,8 @@ fn proof_info_go(m: &mut GrindM<'_>, st: &mut ProofInfoState, e: &Expr) -> Res<(
     }
 }
 
-crate::name! {
-    SORRY_AX = "sorryAx",
+names! {
+    SORRY_AX = "sorryAx";
 }
 
 /// `mkHoistedDecls decls e type`: `e : type` wrapped in `let` bindings for the hoisted

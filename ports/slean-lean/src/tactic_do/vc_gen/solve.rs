@@ -30,7 +30,6 @@ use crate::tactic_do::util::{
     consume_mdata, get_app_args, get_app_fn, is_app_of, is_app_of_arity, mk_app_n, mk_const0,
     mvar_id_bang,
 };
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::{
@@ -52,21 +51,21 @@ use lean_types::monad::VCGenM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-tactic_do_name! {
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    TRIPLE = "Std.WP.Triple",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    TOP = "Lean.Order.top",
-    OF_TOP_LE_PROP = "Lean.Order.of_top_le_prop",
-    LE_PROP_OF_RIGHT = "Lean.Order.le_prop_of_right",
-    STD_WP_WP = "Std.WP.WP.wp",
-    MEET = "Lean.Order.meet",
-    OF_PROP = "Lean.Order.CompleteLattice.ofProp",
-    I_SUP = "Lean.Order.iSup",
-    TRUE = "True",
-    TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le",
-    TRACE_VCGEN = "Elab.Tactic.Do.vcgen",
-    HAVE_VAL_CONGR_PRIME = "have_val_congr'",
+names! {
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    TRIPLE = "Std.WP.Triple";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    TOP = "Lean.Order.top";
+    OF_TOP_LE_PROP = "Lean.Order.of_top_le_prop";
+    LE_PROP_OF_RIGHT = "Lean.Order.le_prop_of_right";
+    STD_WP_WP = "Std.WP.WP.wp";
+    MEET = "Lean.Order.meet";
+    OF_PROP = "Lean.Order.CompleteLattice.ofProp";
+    I_SUP = "Lean.Order.iSup";
+    TRUE = "True";
+    TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le";
+    TRACE_VCGEN = "Elab.Tactic.Do.vcgen";
+    HAVE_VAL_CONGR_PRIME = "have_val_congr'";
 }
 
 /// `isDuplicable e` (`Solve`'s copy).
@@ -1194,8 +1193,8 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
     })
 }
 
-tactic_do_name! {
-    SOLVE_PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
+names! {
+    SOLVE_PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
 }
 
 /// `commitFrameRule goal info fp`: the frame rule applied to a copy of `goal`, and the weakest
@@ -1470,8 +1469,8 @@ pub fn elab_frame(
     })
 }
 
-crate::tactic_do_name! {
-    TRACE_VCGEN_SOLVE = "Elab.Tactic.Do.vcgen",
+names! {
+    TRACE_VCGEN_SOLVE = "Elab.Tactic.Do.vcgen";
 }
 
 /// `matchFrame? fp info`: the earliest unretired `frames` alternative matching the program, its

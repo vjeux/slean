@@ -495,23 +495,12 @@ impl TermsMut for Local<'_> {
     }
 
     fn intern_name(&mut self, v: NameView) -> NameId {
-        let node = match v {
-            NameView::Anonymous => return NameId::ANONYMOUS,
-            NameView::Str(p, s) => NameNode {
-                kind: crate::node::NAME_STR,
-                prefix: p.0,
-                payload: u64::from(s.0),
-                hash: crate::hash::name_str_hash(self.name(p).hash, self.str_hash(s)),
-            },
-            NameView::Num(p, n) => NameNode {
-                kind: crate::node::NAME_NUM,
-                prefix: p.0,
-                payload: n,
-                hash: crate::hash::name_num_hash(self.name(p).hash, n),
-            },
-        };
-        let base_children = node.prefix & LOCAL_BIT == 0
-            && (node.kind != crate::node::NAME_STR || (node.payload as u32) & LOCAL_BIT == 0);
+        if v == NameView::Anonymous {
+            return NameId::ANONYMOUS;
+        }
+        let node = NameNode::build(v, |p| self.name(p).hash, |s| self.str_hash(s));
+        let base_children =
+            node.prefix & LOCAL_BIT == 0 && node.string().is_none_or(|s| !s.is_local());
         if base_children && let Some(id) = self.base.find_name(&node) {
             return id;
         }

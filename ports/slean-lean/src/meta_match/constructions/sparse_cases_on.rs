@@ -16,10 +16,10 @@ use lean_types::lean::meta::constructions::sparse_cases_on::{
     SparseCasesOnInfo, SparseCasesOnInfoApi, SparseCasesOnKey, SparseCasesOnKeyApi,
 };
 
-crate::meta_match_name! {
-    SPARSE_CASES_ON = "_sparseCasesOn",
-    H = "h",
-    ELSE = "else",
+names! {
+    SPARSE_CASES_ON = "_sparseCasesOn";
+    H = "h";
+    ELSE = "else";
 }
 
 type Cache = PersistentHashMap<SparseCasesOnKey, Name>;

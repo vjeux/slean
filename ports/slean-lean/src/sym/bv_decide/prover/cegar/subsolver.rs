@@ -26,9 +26,9 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    FALSE = "False",
-    TRUE = "True",
+names! {
+    FALSE = "False";
+    TRUE = "True";
 }
 
 /// `Subsolver`: the incremental reification state, the preprocessor's rewrite caches, the

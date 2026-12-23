@@ -8,8 +8,9 @@ use super::message::{self, MessageData};
 use super::options::get_bool;
 use super::views::*;
 use lean_obj::except::LeanException;
+use slean_base::names::NameLit;
 
-crate::static_name! {
+names! {
     TRACE_PROFILER = "trace.profiler";
     TRACE_PROFILER_USE_HEARTBEATS = "trace.profiler.useHeartbeats";
 }
@@ -501,12 +502,11 @@ lifted_layer! {
 /// `initFn`'s own name (`rt::names::hygienic_private_name`). The class names are multi-threaded
 /// (spec 002 FR25), as the originals' closed terms are.
 pub fn register_trace_classes(
-    classes: &[(&str, bool)],
+    classes: &[(NameLit, bool)],
     r: Name,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     for (class, inherited) in classes {
-        let parts: Vec<&str> = class.split('.').collect();
-        let n = lean_obj::Shared::new(super::names::name(&parts)).into_inner();
+        let n = lean_obj::Shared::new(crate::data::names::of(*class)).into_inner();
         crate::data::util::trace::register_trace_class(n, *inherited, r.clone())?;
     }
     Ok(lean_obj::Obj::boxed(0))

@@ -95,16 +95,11 @@ pub fn coe_tsyntax_1_lam_0(stx: &lean_obj::Obj) -> lean_obj::Obj {
 // The `scoped syntax` declarations' descriptions (spec 002 FR16): what `syntax (name := k) … : cat`
 // elaborates to.
 
-fn dotted(n: &str) -> Name {
-    n.split('.')
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-}
-
 /// `Lean.Parser.Term.dropParens` (src/Lean/Parser/Term.lean): `(($stx))` is `stx`, repeatedly (the
 /// quotation pattern: a `Term.paren` node of three arguments).
 pub fn drop_parens(stx: Syntax) -> Syntax {
     use lean_types::init::prelude::SyntaxView;
-    let paren = dotted("Lean.Parser.Term.paren");
+    let paren = lean_name!("Lean.Parser.Term.paren");
     let mut s = stx;
     loop {
         let inner = match s.view() {

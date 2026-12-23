@@ -303,10 +303,10 @@ fn seen_before(a: &Expr, b: &Expr) -> bool {
     .unwrap_or(false)
 }
 
-/// `approxDepth` (bits 32..40 of the data word).
+/// `approxDepth`, of the data word.
 #[inline(always)]
 fn approx_depth(data: u64) -> u64 {
-    (data >> 32) & 255
+    slean_base::term_data::expr_depth(data)
 }
 
 #[cold]

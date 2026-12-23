@@ -17,10 +17,10 @@ use slean_rt::containers::phash_map::PersistentHashMapExt;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    EQ_FALSE_OF_NOT_EQ_TRUE = "Std.Tactic.BVDecide.Normalize.Bool.eq_false_of_not_eq_true",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
+names! {
+    EQ_FALSE_OF_NOT_EQ_TRUE = "Std.Tactic.BVDecide.Normalize.Bool.eq_false_of_not_eq_true";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
 }
 
 fn sym<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut SymM<'a> {
@@ -67,10 +67,10 @@ pub fn entry_embedded_constraint_proc(
     embedded_constraint_proc(d, min_depth, hyp_map, &e)
 }
 
-crate::name! {
-    EQ = "Eq",
-    BOOL_NOT = "Bool.not",
-    META_TACTIC_BV = "Meta.Tactic.bv",
+names! {
+    EQ = "Eq";
+    BOOL_NOT = "Bool.not";
+    META_TACTIC_BV = "Meta.Tactic.bv";
 }
 
 /// `embeddedConstraintPass`'s body under the goal's context (`embeddedConstraintPass._lam_0`):

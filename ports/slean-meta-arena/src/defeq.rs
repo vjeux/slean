@@ -16,6 +16,7 @@ use crate::level::{is_level_def_eq, is_list_level_def_eq};
 use crate::offset::is_def_eq_offset;
 use crate::terms::head_const;
 use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, decline, inst};
+use slean_base::name;
 use slean_kernel::walk::Seen;
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
 use slean_term::{
@@ -985,7 +986,7 @@ fn is_def_eq_proj_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Expr
 /// `isDefEqStringLit t s`
 fn is_def_eq_string_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
     let is_str = |chk: &Checker<'_, C>, e: ExprId| matches!(chk.st.expr_view(e), ExprView::Str(_));
-    let of_list = C::static_name(chk, "String.ofList");
+    let of_list = C::static_name(chk, name!("String.ofList"));
     let is_of_list = |chk: &Checker<'_, C>, e: ExprId| head_const(chk, e) == Some(of_list);
     if is_str(chk, t) && is_of_list(chk, s) {
         let t2 = crate::rules::string_lit_ctor(chk, t)?;
@@ -1414,7 +1415,7 @@ fn decode_unification_hint<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     mut e: ExprId,
 ) -> Option<((ExprId, ExprId), Vec<(ExprId, ExprId)>)> {
-    let eq = C::static_name(chk, "Eq");
+    let eq = C::static_name(chk, name!("Eq"));
     let decode = |chk: &mut Checker<'_, C>, e: ExprId| -> Option<(ExprId, ExprId)> {
         let (f, args) = chk.spine(e);
         match chk.st.expr_view(f) {

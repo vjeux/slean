@@ -9,7 +9,7 @@
 #![forbid(unsafe_code)]
 
 use super::decl_util::expand_ident_or_str_as_ident_s;
-use super::quote::{self, Quot, name};
+use super::quote::{self, Quot};
 use super::script::{
     MacroContext, MacroCtx, MacroResult, MacroState, attributes, decl_id, macro_ok,
     macro_throw_error_at, matches_null, opt_child, simple_attr,
@@ -17,9 +17,15 @@ use super::script::{
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Preresolved, Syntax, TSyntax};
 use lean_types::{List, ListApi};
+use slean_base::names::NameLit;
 
 /// The namespaces a hygienic parenthesis records in `Lake.DSL.Require`.
-const REQUIRE_OPEN: &[&str] = &["Lake.DSL", "Lean.Parser.Command", "Lean.Parser", "Lean"];
+const REQUIRE_OPEN: &[NameLit] = &[
+    name!("Lake.DSL"),
+    name!("Lean.Parser.Command"),
+    name!("Lean.Parser"),
+    name!("Lean"),
+];
 
 fn nil() -> List<Preresolved> {
     List::nil()
@@ -32,15 +38,23 @@ fn quote_opt_term(ctx: &Obj, term: &Option<Syntax>) -> Syntax {
         Some(t) => {
             let c = mctx.with_ref(t);
             let q = MacroCtx(&c).quot();
-            let some = q.ident("some", &name("some"), quote::decl("Option.some"));
+            let some = q.ident(
+                "some",
+                &lean_name!("some"),
+                quote::decl(name!("Option.some")),
+            );
             q.node(
-                &name("Lean.Parser.Term.app"),
+                &lean_name!("Lean.Parser.Term.app"),
                 vec![some, q.null(vec![t.clone()])],
             )
         }
         None => {
             let q = mctx.quot();
-            q.ident("none", &name("none"), quote::decl("Option.none"))
+            q.ident(
+                "none",
+                &lean_name!("none"),
+                quote::decl(name!("Option.none")),
+            )
         }
     }
 }
@@ -49,27 +63,32 @@ fn quote_opt_term(ctx: &Obj, term: &Option<Syntax>) -> Syntax {
 fn input_ver_git(q: &Quot, rev: Syntax) -> Syntax {
     let f = q.ident(
         "InputVer.git",
-        &name("InputVer.git"),
-        quote::decl_namespaces("Lake.InputVer.git", &["Lake.InputVer.git"]),
+        &lean_name!("InputVer.git"),
+        quote::decl_namespaces(name!("Lake.InputVer.git"), &[name!("Lake.InputVer.git")]),
     );
-    q.node(&name("Lean.Parser.Term.app"), vec![f, q.null(vec![rev])])
+    q.node(
+        &lean_name!("Lean.Parser.Term.app"),
+        vec![f, q.null(vec![rev])],
+    )
 }
 
 /// `` ``(InputVer.none) ``.
 fn input_ver_none(q: &Quot) -> Syntax {
     q.ident(
         "InputVer.none",
-        &name("InputVer.none"),
-        quote::decl_namespaces("Lake.InputVer.none", &["Lake.InputVer.none"]),
+        &lean_name!("InputVer.none"),
+        quote::decl_namespaces(name!("Lake.InputVer.none"), &[name!("Lake.InputVer.none")]),
     )
 }
 
 /// An optional clause child: `none`, or the argument `i` of the one clause of kind `kind`;
 /// `Err(())` for anything else.
-fn opt_clause(stx: &Syntax, kind: &str, i: usize) -> Result<Option<Syntax>, ()> {
+fn opt_clause(stx: &Syntax, kind: NameLit, i: usize) -> Result<Option<Syntax>, ()> {
     match opt_child(stx).ok_or(())? {
         None => Ok(None),
-        Some(c) if quote::is_of_kind(&c, &name(kind)) => Ok(Some(quote::arg(&c, i))),
+        Some(c) if quote::is_of_kind(&c, &slean_lean::data::names::of(kind)) => {
+            Ok(Some(quote::arg(&c, i)))
+        }
         Some(_) => Err(()),
     }
 }
@@ -83,11 +102,11 @@ fn fail(r: &Syntax, msg: &str, ctx: &Obj, state: Obj) -> Obj {
 /// error result for ill-formed syntax).
 fn expand_from_source(src: &Syntax, ctx: &Obj, state: Obj) -> Result<Syntax, Obj> {
     let bad = |state: Obj| fail(src, "ill-formed from syntax", ctx, state);
-    if !quote::is_of_kind(src, &name("Lake.DSL.fromSource")) {
+    if !quote::is_of_kind(src, &lean_name!("Lake.DSL.fromSource")) {
         return Err(bad(state));
     }
     let g = quote::arg(src, 0);
-    if quote::is_of_kind(&g, &name("Lake.DSL.fromGit")) {
+    if quote::is_of_kind(&g, &lean_name!("Lake.DSL.fromGit")) {
         // `(fromSource|git%$tk $url $[@ $rev?]? $[/ $subDir?]?)`
         let tk = quote::arg(&g, 0);
         let url = quote::arg(&g, 1);
@@ -113,15 +132,18 @@ fn expand_from_source(src: &Syntax, ctx: &Obj, state: Obj) -> Result<Syntax, Obj
         let q = MacroCtx(&c).quot();
         let f = q.ident(
             "DependencySrc.git",
-            &name("DependencySrc.git"),
-            quote::decl_namespaces("Lake.DependencySrc.git", &["Lake.DependencySrc.git"]),
+            &lean_name!("DependencySrc.git"),
+            quote::decl_namespaces(
+                name!("Lake.DependencySrc.git"),
+                &[name!("Lake.DependencySrc.git")],
+            ),
         );
         return Ok(q.node(
-            &name("Lean.Parser.Term.app"),
+            &lean_name!("Lean.Parser.Term.app"),
             vec![f, q.null(vec![url, rev, sub_dir])],
         ));
     }
-    if quote::is_of_kind(&g, &name("Lake.DSL.fromPath")) {
+    if quote::is_of_kind(&g, &lean_name!("Lake.DSL.fromPath")) {
         // `(fromSource|$[copy%$copyTk?]? $path:term)`
         let Some(copy_tk) = opt_child(&quote::arg(&g, 0)) else {
             return Err(bad(state));
@@ -132,25 +154,28 @@ fn expand_from_source(src: &Syntax, ctx: &Obj, state: Obj) -> Result<Syntax, Obj
         let q = MacroCtx(&c).quot();
         let f = q.ident(
             "DependencySrc.path",
-            &name("DependencySrc.path"),
-            quote::decl_namespaces("Lake.DependencySrc.path", &["Lake.DependencySrc.path"]),
+            &lean_name!("DependencySrc.path"),
+            quote::decl_namespaces(
+                name!("Lake.DependencySrc.path"),
+                &[name!("Lake.DependencySrc.path")],
+            ),
         );
         // `quote copyTk?.isSome`
         let b = if copy_tk.is_some() {
-            "Bool.true"
+            name!("Bool.true")
         } else {
-            "Bool.false"
+            name!("Bool.false")
         };
         let b = Syntax::from_obj(
             slean_init::core_data::init::meta::defs::mk_c_ident_from(
                 &quote::missing(),
-                name(b),
+                slean_lean::data::names::of(b),
                 false,
             )
             .into_obj(),
         );
         return Ok(q.node(
-            &name("Lean.Parser.Term.app"),
+            &lean_name!("Lean.Parser.Term.app"),
             vec![f, q.null(vec![path, b])],
         ));
     }
@@ -180,17 +205,17 @@ pub fn expand_dep_spec(
 fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) -> Obj {
     let bad = |state: Obj| fail(&stx, "ill-formed require syntax", ctx, state);
     // `(depSpec| $fullNameStx $[@ $ver?]? $[from $src?]? $[with $opts?]?)`
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.depSpec")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.depSpec")) {
         return bad(state);
     }
     let full_name = quote::arg(&stx, 0);
-    let Ok(ver) = opt_clause(&quote::arg(&stx, 1), "Lake.DSL.verClause", 1) else {
+    let Ok(ver) = opt_clause(&quote::arg(&stx, 1), name!("Lake.DSL.verClause"), 1) else {
         return bad(state);
     };
-    let Ok(src) = opt_clause(&quote::arg(&stx, 2), "Lake.DSL.fromClause", 1) else {
+    let Ok(src) = opt_clause(&quote::arg(&stx, 2), name!("Lake.DSL.fromClause"), 1) else {
         return bad(state);
     };
-    let Ok(opts) = opt_clause(&quote::arg(&stx, 3), "Lake.DSL.withClause", 1) else {
+    let Ok(opts) = opt_clause(&quote::arg(&stx, 3), name!("Lake.DSL.withClause"), 1) else {
         return bad(state);
     };
     let src_val = match &src {
@@ -201,7 +226,7 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
         None => None,
     };
     // `(depName|$[$scope? /]? $nameStx)`
-    if !quote::is_of_kind(&full_name, &name("Lake.DSL.depName")) {
+    if !quote::is_of_kind(&full_name, &lean_name!("Lake.DSL.depName")) {
         return fail(&full_name, "ill-formed name syntax", ctx, state);
     }
     let scope_part = quote::arg(&full_name, 0);
@@ -226,7 +251,7 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
             // `withRef ver`
             let c = mctx.with_ref(v);
             let bad_ver = |state: Obj| fail(v, "ill-formed version syntax", &c, state);
-            if !quote::is_of_kind(v, &name("Lake.DSL.verSpec")) {
+            if !quote::is_of_kind(v, &lean_name!("Lake.DSL.verSpec")) {
                 return bad_ver(state);
             }
             let git = quote::arg(v, 0);
@@ -237,20 +262,20 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
             } else if matches_null(&git, 0) {
                 // `(verSpec|$ver:term)`: `((eval_ver% $ver : InputVer))`
                 let lparen = q.node(
-                    &name("Lean.Parser.Term.hygienicLParen"),
+                    &lean_name!("Lean.Parser.Term.hygienicLParen"),
                     vec![q.atom("("), q.hygiene_info(REQUIRE_OPEN)],
                 );
                 let eval = q.node(
-                    &name("Lake.DSL.evalVer"),
+                    &lean_name!("Lake.DSL.evalVer"),
                     vec![q.atom("eval_ver%"), quote::arg(v, 1)],
                 );
                 let ty = q.ident(
                     "InputVer",
-                    &name("InputVer"),
-                    quote::decl_namespaces("Lake.InputVer", &["Lake.InputVer"]),
+                    &lean_name!("InputVer"),
+                    quote::decl_namespaces(name!("Lake.InputVer"), &[name!("Lake.InputVer")]),
                 );
                 q.node(
-                    &name("Lean.Parser.Term.typeAscription"),
+                    &lean_name!("Lean.Parser.Term.typeAscription"),
                     vec![lparen, eval, q.atom(":"), q.null(vec![ty]), q.atom(")")],
                 )
             } else {
@@ -261,11 +286,11 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
             // `(fromSource|git $_ @ $rev $[/ $_]?)`, matched (as in the original) against `src?`
             // after `mapM`, the `DependencySrc` term, so it falls through to `InputVer.none`.
             let rev = src_val.as_ref().and_then(|s| {
-                if !quote::is_of_kind(s, &name("Lake.DSL.fromSource")) {
+                if !quote::is_of_kind(s, &lean_name!("Lake.DSL.fromSource")) {
                     return None;
                 }
                 let g = quote::arg(s, 0);
-                if !quote::is_of_kind(&g, &name("Lake.DSL.fromGit")) {
+                if !quote::is_of_kind(&g, &lean_name!("Lake.DSL.fromGit")) {
                     return None;
                 }
                 let at = quote::arg(&g, 2);
@@ -296,15 +321,21 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
     let lbrace = q.atom("{");
     let rbrace = q.atom("}");
     let empty = q.null(vec![]);
-    let ellipsis = q.node(&name("Lean.Parser.Term.optEllipsis"), vec![empty.clone()]);
-    let empty_coll = q.node(&name("term{}"), vec![lbrace.clone(), rbrace.clone()]);
+    let ellipsis = q.node(
+        &lean_name!("Lean.Parser.Term.optEllipsis"),
+        vec![empty.clone()],
+    );
+    let empty_coll = q.node(
+        &lean_name!("«term{}»"),
+        vec![lbrace.clone(), rbrace.clone()],
+    );
     let empty_struct = q.node(
-        &name("Lean.Parser.Term.structInst"),
+        &lean_name!("Lean.Parser.Term.structInst"),
         vec![
             lbrace.clone(),
             empty.clone(),
             q.node(
-                &name("Lean.Parser.Term.structInstFields"),
+                &lean_name!("Lean.Parser.Term.structInstFields"),
                 vec![empty.clone()],
             ),
             ellipsis.clone(),
@@ -312,14 +343,17 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
             rbrace.clone(),
         ],
     );
-    let empty_opts = q.node(&name("choice"), vec![empty_coll, empty_struct]);
+    let empty_opts = q.node(&lean_name!("choice"), vec![empty_coll, empty_struct]);
     let opts = opts.unwrap_or(empty_opts);
     // `$[$doc?:docComment]? @[package_dep] def $name : $(mkCIdent ``Dependency) := { … }`
     let mods = q.node(
-        &name("Lean.Parser.Command.declModifiers"),
+        &lean_name!("Lean.Parser.Command.declModifiers"),
         vec![
             q.null(doc.into_iter().collect()),
-            q.null(vec![attributes(&q, &[simple_attr(&q, "package_dep")])]),
+            q.null(vec![attributes(
+                &q,
+                &[simple_attr(&q, name!("package_dep"))],
+            )]),
             empty.clone(),
             empty.clone(),
             empty.clone(),
@@ -330,63 +364,68 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
     let dep_ty = Syntax::from_obj(
         slean_init::core_data::init::meta::defs::mk_c_ident_from(
             &quote::missing(),
-            name("Lake.Dependency"),
+            lean_name!("Lake.Dependency"),
             false,
         )
         .into_obj(),
     );
     let sig = q.node(
-        &name("Lean.Parser.Command.optDeclSig"),
+        &lean_name!("Lean.Parser.Command.optDeclSig"),
         vec![
             empty.clone(),
             q.null(vec![q.node(
-                &name("Lean.Parser.Term.typeSpec"),
+                &lean_name!("Lean.Parser.Term.typeSpec"),
                 vec![q.atom(":"), dep_ty],
             )]),
         ],
     );
-    let field = |f: &str, pre: List<Preresolved>, v: Syntax| {
+    let field = |f: NameLit, pre: List<Preresolved>, v: Syntax| {
         let lval = q.node(
-            &name("Lean.Parser.Term.structInstLVal"),
-            vec![q.ident(f, &name(f), pre), empty.clone()],
+            &lean_name!("Lean.Parser.Term.structInstLVal"),
+            vec![
+                q.ident(f.text(), &slean_lean::data::names::of(f), pre),
+                empty.clone(),
+            ],
         );
         let def = q.node(
-            &name("Lean.Parser.Term.structInstFieldDef"),
+            &lean_name!("Lean.Parser.Term.structInstFieldDef"),
             vec![q.atom(":="), empty.clone(), v],
         );
         q.node(
-            &name("Lean.Parser.Term.structInstField"),
+            &lean_name!("Lean.Parser.Term.structInstField"),
             vec![lval, q.null(vec![empty.clone(), empty.clone(), def])],
         )
     };
-    let quoted_name = quote_name(super::decl_util::tsyntax_get_id(&name_id));
+    let quoted_name = slean_init::core_data::init::meta::defs::quote_name(
+        &super::decl_util::tsyntax_get_id(&name_id),
+    );
     let comma = q.atom(",");
     let fields = vec![
-        field("name", nil(), quoted_name),
+        field(name!("name"), nil(), quoted_name),
         comma.clone(),
-        field("scope", nil(), scope),
+        field(name!("scope"), nil(), scope),
         comma.clone(),
         field(
-            "version",
+            name!("version"),
             quote::decl_namespaces(
-                "Lean.Parser.Command.version",
-                &["Lean.Parser.Command.version", "Lean.version"],
+                name!("Lean.Parser.Command.version"),
+                &[name!("Lean.Parser.Command.version"), name!("Lean.version")],
             ),
             ver,
         ),
         comma.clone(),
-        field("src?", nil(), src_q),
+        field(name!("src?"), nil(), src_q),
         comma.clone(),
-        field("opts", nil(), opts),
+        field(name!("opts"), nil(), opts),
         comma,
     ];
     let val = q.node(
-        &name("Lean.Parser.Term.structInst"),
+        &lean_name!("Lean.Parser.Term.structInst"),
         vec![
             lbrace,
             empty.clone(),
             q.node(
-                &name("Lean.Parser.Term.structInstFields"),
+                &lean_name!("Lean.Parser.Term.structInstFields"),
                 vec![q.null(fields)],
             ),
             ellipsis,
@@ -395,7 +434,7 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
         ],
     );
     let def = q.node(
-        &name("Lean.Parser.Command.definition"),
+        &lean_name!("Lean.Parser.Command.definition"),
         vec![
             q.atom("def"),
             decl_id(name_id),
@@ -404,14 +443,11 @@ fn expand_dep_spec_s(stx: Syntax, doc: Option<Syntax>, ctx: &Obj, state: Obj) ->
             empty,
         ],
     );
-    let out = q.node(&name("Lean.Parser.Command.declaration"), vec![mods, def]);
+    let out = q.node(
+        &lean_name!("Lean.Parser.Command.declaration"),
+        vec![mods, def],
+    );
     macro_ok(out, state)
-}
-
-/// `quote n` of a name in a `MacroM` quotation: `` `n `` when its parts need no escaping, else
-/// the `Name.mkStr…` term.
-fn quote_name(n: lean_types::init::prelude::Name) -> Syntax {
-    super::config::quote_name(n)
 }
 
 /// `_private.Lake.DSL.Require.0.Lake.DSL.expandRequireDecl` (`@[builtin_macro requireDecl]`):
@@ -427,7 +463,7 @@ pub fn expand_require_decl(stx: Syntax, ctx: &MacroContext, state: MacroState) -
     let c = ctx.as_obj();
     let s = state.into_obj();
     let r = (|| {
-        if !quote::is_of_kind(&stx, &name("Lake.DSL.requireDecl")) {
+        if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.requireDecl")) {
             return fail(&stx, "ill-formed require declaration", c, s);
         }
         let Some(doc) = opt_child(&quote::arg(&stx, 0)) else {

@@ -1,8 +1,8 @@
 import Std.WP.Monad.Lemmas
 
-/-! spec 027 FR28: an application's own instance arguments that its `synthesizeAppInstMVars`
+/-! spec 023 FR114: an application's own instance arguments that its `synthesizeAppInstMVars`
 cannot synthesize stay pending for Lean's next `synthesizeSyntheticMVars`: neither an enclosing
-application's end (which takes only its own) nor the native term's end synthesizes them. -/
+application's end (which takes only its own) nor the term's end synthesizes them. -/
 
 /-! `mkInstanceName` elaborates the instance's type and abstracts it over the binders
 (`mkForallFVars`) before any `synthesizeSyntheticMVars`: the unapplied `compare`'s `Ord ?α`, stuck

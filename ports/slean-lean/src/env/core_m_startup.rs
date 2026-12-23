@@ -44,7 +44,7 @@ fn init_fn_name(ns: &[&str], ctx: u64) -> lean_types::init::prelude::Name {
 )]
 pub fn init_fn_trace_diagnostics() -> Result<Obj, IoError> {
     crate::core::rt::trace::register_trace_classes(
-        &[("diagnostics", false)],
+        &[(name!("diagnostics"), false)],
         init_fn_name(&["Lean", "initFn"], 1205073392),
     )
 }
@@ -58,7 +58,7 @@ pub fn init_fn_trace_diagnostics() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_kernel() -> Result<Obj, IoError> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Kernel", false)],
+        &[(name!("Kernel"), false)],
         init_fn_name(&["Lean", "Core", "initFn"], 3777671385),
     )
 }
@@ -72,7 +72,7 @@ pub fn init_fn_trace_kernel() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_elab_async() -> Result<Obj, IoError> {
     crate::core::rt::trace::register_trace_classes(
-        &[("Elab.async", false), ("Elab.block", false)],
+        &[(name!("Elab.async"), false), (name!("Elab.block"), false)],
         init_fn_name(&["Lean", "initFn"], 660971656),
     )
 }

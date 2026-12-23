@@ -459,31 +459,22 @@ pub(super) fn product(a: &[u64], b: &[u64]) -> Vec<u64> {
 mod tests {
     use super::super::{add_mag, mul::by_school, shl_mag, sub_mag};
     use super::*;
+    use crate::random::Random;
 
-    /// A xorshift generator.
-    struct Rng(u64);
-
-    impl Rng {
-        fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0
+    /// A magnitude of `len` limbs, random or with many limbs of zeros and of ones.
+    fn some_mag(r: &mut Random, len: usize) -> Vec<u64> {
+        let plain = r.bits().is_multiple_of(2);
+        let mut v: Vec<u64> = (0..len)
+            .map(|_| match (plain, r.bits() % 4) {
+                (false, 0) => 0,
+                (false, 1) => u64::MAX,
+                _ => r.bits(),
+            })
+            .collect();
+        if let Some(top) = v.last_mut() {
+            *top |= 1;
         }
-        fn mag(&mut self, len: usize) -> Vec<u64> {
-            let plain = self.next().is_multiple_of(2);
-            let mut v: Vec<u64> = (0..len)
-                .map(|_| match (plain, self.next() % 4) {
-                    (false, 0) => 0,
-                    (false, 1) => u64::MAX,
-                    _ => self.next(),
-                })
-                .collect();
-            if let Some(top) = v.last_mut() {
-                *top |= 1;
-            }
-            v
-        }
+        v
     }
 
     impl<const P: u64, const G: u64> Field<P, G> {
@@ -505,7 +496,7 @@ mod tests {
             Self::least(Self::times(x, 1))
         }
 
-        fn check(rng: &mut Rng, factors: &[u64]) {
+        fn check(rng: &mut Random, factors: &[u64]) {
             // P is a prime, and G a generator: its order is P - 1, whose prime factors these are
             let mut left = P - 1;
             for &f in factors {
@@ -531,7 +522,7 @@ mod tests {
                 edges.iter().for_each(|&y| each(x, y));
             }
             for _ in 0..50_000 {
-                each(rng.next(), rng.next());
+                each(rng.bits(), rng.bits());
             }
             // a block's turn: its fourth power is what the block's remainders are by
             let fourth = |z: u64| Self::plain_power(Self::plain(z), 4);
@@ -575,7 +566,7 @@ mod tests {
                 3 << 15,
             ] {
                 assert_eq!(length(n), n);
-                let v: Vec<u64> = (0..n).map(|_| rng.next() % P).collect();
+                let v: Vec<u64> = (0..n).map(|_| rng.below(P)).collect();
                 let mut u = v.clone();
                 Self::transform(&mut u);
                 assert!(u.iter().all(|&x| x < 12 * P));
@@ -594,7 +585,7 @@ mod tests {
     /// back undoes it.
     #[test]
     fn transforms_modulo_three_primes() {
-        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+        let mut rng = Random::new(0x9e37_79b9_7f4a_7c15);
         One::check(&mut rng, &[2, 3, 613, 3041]);
         Two::check(&mut rng, &[2, 3, 719, 3889]);
         Three::check(&mut rng, &[2, 3, 5, 1657]);
@@ -609,7 +600,7 @@ mod tests {
     /// coefficients), and the check tells a wrong one.
     #[test]
     fn products_are_the_schoolbooks() {
-        let mut rng = Rng(0x4528_21e6_38d0_1377);
+        let mut rng = Random::new(0x4528_21e6_38d0_1377);
         for (n, m) in [
             (1, 1),
             (1, 2),
@@ -626,7 +617,7 @@ mod tests {
             (9000, 9000),
         ] {
             for _ in 0..3 {
-                let (a, b) = (rng.mag(n), rng.mag(m));
+                let (a, b) = (some_mag(&mut rng, n), some_mag(&mut rng, m));
                 let r = transformed(&a, &b);
                 assert!(r == by_school(&a, &b), "{n} and {m} limbs");
                 assert!(agrees(&a, &b, &r));
@@ -634,8 +625,8 @@ mod tests {
                 assert!(product(&a, &a) == by_school(&a, &a));
                 if !r.is_empty() {
                     let mut wrong = r.clone();
-                    let k = rng.next() as usize % wrong.len();
-                    wrong[k] ^= 1 << (rng.next() % 64);
+                    let k = rng.below(wrong.len());
+                    wrong[k] ^= 1 << (rng.below(64));
                     assert!(!agrees(&a, &b, &wrong));
                 }
             }
@@ -651,9 +642,9 @@ mod tests {
     /// spec 014 FR92: the remainder that products are checked by, against division.
     #[test]
     fn remainders_that_check() {
-        let mut rng = Rng(0x3f84_d5b5_b547_0917);
+        let mut rng = Random::new(0x3f84_d5b5_b547_0917);
         for n in 0..200 {
-            let mut a = rng.mag(n % 40);
+            let mut a = some_mag(&mut rng, n % 40);
             if n % 5 == 0 {
                 a.fill(u64::MAX);
             }

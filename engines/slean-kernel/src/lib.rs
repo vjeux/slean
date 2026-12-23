@@ -282,7 +282,7 @@ pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usi
         for part in wanted.iter().rev() {
             let (prefix, is_it) = match store.name_view(rest) {
                 NameView::Str(p, s) => (p, store.str(s) == part.as_str()),
-                NameView::Num(p, k) => (p, k.to_string() == *part),
+                NameView::Num(p, k) => (p, store.name_number_digits(k) == part.as_str()),
                 NameView::Anonymous => return false,
             };
             if !is_it {

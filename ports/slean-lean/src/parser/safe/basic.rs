@@ -1720,8 +1720,9 @@ struct Expected {
 /// One thread's [`Expected`]s, by the symbols' contents (a symbol's string may be freed and its
 /// address reused). Never dropped: its objects are persistent, and a thread's exit must not
 /// release Lean objects.
-type ExpectedMemo =
-    std::mem::ManuallyDrop<rustc_hash::FxHashMap<u64, Vec<(Box<str>, Option<Box<str>>, Expected)>>>;
+type ExpectedMemo = std::mem::ManuallyDrop<
+    slean_base::hash::table::FxHashMap<u64, Vec<(Box<str>, Option<Box<str>>, Expected)>>,
+>;
 
 thread_local! {
     static EXPECTED: std::cell::RefCell<ExpectedMemo> = Default::default();
@@ -1730,7 +1731,7 @@ thread_local! {
 /// The quoted symbol and the expected list of `sym` (with `ascii`, a unicode symbol's).
 fn expected_of(sym: &str, ascii: Option<&str>) -> (LString, List<LString>) {
     use std::hash::{Hash, Hasher};
-    let mut h = rustc_hash::FxHasher::default();
+    let mut h = slean_base::hash::table::FxHasher::default();
     sym.hash(&mut h);
     ascii.hash(&mut h);
     let key = h.finish();

@@ -80,19 +80,17 @@ pub fn init_fn_meta_app_builder() -> Result<lean_obj::Obj, lean_types::init::sys
         2,
     );
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.appBuilder")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.appBuilder")).into_inner(),
         false,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.appBuilder.result"))
-            .into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.appBuilder.result")).into_inner(),
         true,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.appBuilder.error"))
-            .into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.appBuilder.error")).into_inner(),
         true,
         r.clone(),
     )
@@ -114,15 +112,12 @@ pub fn init_fn_meta_is_level_def_eq_postponed()
         2,
     );
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name(
-            "Meta.isLevelDefEq.postponed",
-        ))
-        .into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.isLevelDefEq.postponed")).into_inner(),
         false,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.realizeConst")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.realizeConst")).into_inner(),
         false,
         r.clone(),
     )
@@ -174,12 +169,12 @@ pub fn init_fn_meta() -> Result<lean_obj::Obj, lean_types::init::system::io_erro
         2,
     );
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta")).into_inner(),
         false,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.debug")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.debug")).into_inner(),
         false,
         r.clone(),
     )
@@ -201,13 +196,12 @@ pub fn init_fn_meta_let_to_have() -> Result<lean_obj::Obj, lean_types::init::sys
         2,
     );
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.letToHave")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.letToHave")).into_inner(),
         false,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.letToHave.debug"))
-            .into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.letToHave.debug")).into_inner(),
         false,
         r.clone(),
     )
@@ -229,13 +223,12 @@ pub fn init_fn_meta_is_level_def_eq()
         2,
     );
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.isLevelDefEq")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.isLevelDefEq")).into_inner(),
         false,
         r.clone(),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.isLevelDefEq.stuck"))
-            .into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.isLevelDefEq.stuck")).into_inner(),
         true,
         r.clone(),
     )
@@ -756,8 +749,7 @@ pub fn init_fn_eqns_reserved_name_action()
         2,
     );
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Elab.definition.eqns"))
-            .into_inner(),
+        lean_obj::Shared::new(lean_name!("Elab.definition.eqns")).into_inner(),
         false,
         r,
     )
@@ -1405,7 +1397,7 @@ pub fn init_fn_default_instance_attr()
         )),
     )?;
     crate::data::util::trace::register_trace_class(
-        lean_obj::Shared::new(crate::data::data::options::name("Meta.synthOrder")).into_inner(),
+        lean_obj::Shared::new(lean_name!("Meta.synthOrder")).into_inner(),
         false,
         r,
     )
@@ -1627,7 +1619,7 @@ lean_obj::import! {
     pap fn method_specs_attr_filter_export_pap(skip_realize: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__1_00___x40_Lean_Meta_MethodSpecs_2656789414____hygCtx___hyg_2____boxed" / 4;
 }
 
-crate::static_name! {
+names! {
     C_CONGR_THM_STARTUP = "congr.thm";
 }
 

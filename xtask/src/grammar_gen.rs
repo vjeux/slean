@@ -6,9 +6,10 @@
 //! their values decoded into a small expression tree, and reports the combinators they call (the
 //! inventory a generator needs: the ports it calls).
 
-use slean_olean::decode::{BinderInfo, DataValue, Decoder, TermSink};
+use slean_olean::decode::{DataValue, Decoder, TermSink};
 use slean_olean::image::Image;
 use slean_olean::module::ModuleData;
+use slean_term::BinderInfo;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -106,7 +107,7 @@ impl TermSink for Arena {
         self.names.push((pre, s.to_string()));
         (self.names.len() - 1) as u32
     }
-    fn name_num(&mut self, pre: u32, n: u64) -> u32 {
+    fn name_num(&mut self, pre: u32, n: &slean_base::number::Natural) -> u32 {
         self.names.push((pre, n.to_string()));
         (self.names.len() - 1) as u32
     }
@@ -211,21 +212,21 @@ pub fn read_module(lib: &Path, module: &str) -> Result<Module, String> {
     let mut grammars = Vec::new();
     let mut defined = BTreeSet::new();
     for c in &decoded {
-        let name = arena.name(*c.name());
+        let name = arena.name(c.name());
         defined.insert(name.clone());
-        let Some(&value) = c.value() else {
+        let Some(value) = c.value() else {
             continue;
         };
         if name.starts_with("_private") || name.contains("._regBuiltin") {
             continue;
         }
-        let kind = match result_head(&arena, c.cv().ty).as_deref() {
+        let kind = match result_head(&arena, c.cval().ty).as_deref() {
             Some("Lean.Parser.Parser" | "Lean.Parser.TrailingParser") => GrammarKind::Parser,
             Some("Lean.PrettyPrinter.Formatter") => GrammarKind::Formatter,
             Some("Lean.PrettyPrinter.Parenthesizer") => GrammarKind::Parenthesizer,
             _ => continue,
         };
-        let ty = c.cv().ty;
+        let ty = c.cval().ty;
         grammars.push(Grammar {
             name,
             kind,
@@ -256,11 +257,11 @@ pub fn read_init_fns(lib: &Path, module: &str) -> Result<(Arena, Vec<(String, u3
     }
     let mut out = Vec::new();
     for c in &decoded {
-        let name = arena.name(*c.name());
+        let name = arena.name(c.name());
         if !name.contains(".initFn._@.") {
             continue;
         }
-        if let Some(&value) = c.value() {
+        if let Some(value) = c.value() {
             out.push((name, value));
         }
     }
@@ -793,7 +794,7 @@ impl Index {
             let mut dec = Decoder::new(img, &mut arena);
             dec.constant(md.constants[ci]).ok()?
         };
-        let v = *c.value()?;
+        let v = c.value()?;
         let (h, args) = arena.spine(v);
         let Node::Const(f) = arena.exprs[h as usize] else {
             return None;
@@ -825,7 +826,7 @@ impl Index {
                 .map_err(|e| format!("{name}: {e}"))?
         };
         let mut out = Vec::new();
-        let mut ty = c.cv().ty;
+        let mut ty = c.cval().ty;
         while let Node::Pi(_, bi, _, body) = arena.exprs[ty as usize] {
             out.push(bi);
             ty = body;

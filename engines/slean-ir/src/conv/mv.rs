@@ -51,12 +51,12 @@ enum Ret {
 /// The layouts of the functions among `decls` (a unit's) that return a constructor in registers,
 /// among those `eligible` accepts (whose internal entry the target can compile). A function calling
 /// another in tail position shares its layout (its result is passed on unchanged), so both return
-/// the union of their constructors.
+/// the union of their constructors. In the order of `decls`, which an object file's symbols show.
 pub fn plans(
     decls: &[&Decl],
     eligible: &dyn Fn(&Decl) -> bool,
     constant: &dyn Fn(&Name) -> Option<CtorInfo>,
-) -> FxMap<Name, Layout> {
+) -> Vec<(Name, Layout)> {
     let mut own: FxMap<Name, (Vec<CtorInfo>, Vec<Name>)> = FxMap::default();
     for d in decls.iter().filter(|d| eligible(d)) {
         let Decl::Fdecl { name, ty, body, .. } = d else {
@@ -148,7 +148,8 @@ pub fn plans(
         let before = layouts.len();
         layouts.retain(|n, _| used.contains(n) && !broken.contains(n));
         if layouts.len() == before {
-            return layouts;
+            let names = decls.iter().map(|d| d.name());
+            return names.filter_map(|n| layouts.remove_entry(n)).collect();
         }
     }
 }
@@ -555,7 +556,10 @@ mod tests {
         );
         let decls = [&some, &either, &pass, &via, &user];
         let plans = plans(&decls, &|_| true, &|_| None);
-        let layout = |n: &str| plans.get(&Name::from_dotted(n)).cloned();
+        let layout = |n: &str| {
+            let n = Name::from_dotted(n);
+            plans.iter().find(|(p, _)| *p == n).map(|(_, l)| l.clone())
+        };
         let both = Layout {
             ctors: vec![ctor("Option.none", 0, 0), ctor("Option.some", 1, 1)],
             leaves: 1,
@@ -573,6 +577,53 @@ mod tests {
             &|_| None,
         );
         assert!(plans.is_empty(), "{plans:?}");
+    }
+
+    /// spec 010 FR81: the functions that return in registers come in the unit's order, which is that of their symbols in
+    /// an object file, not in a table's.
+    #[test]
+    fn plans_come_as_the_unit_has_them() {
+        let made = |i: usize| {
+            let c = ctor("Option.some", 1, 1);
+            fdecl(&format!("T.f{i}"), ret_ctor(c, 2, vec![Arg::Var(1)]))
+        };
+        let user = |i: usize| {
+            let call = Expr::Fap(Name::from_dotted(&format!("T.f{i}")), vec![Arg::Var(1)]);
+            fdecl(
+                &format!("T.use{i}"),
+                FnBody {
+                    instrs: vec![
+                        Instr::Vdecl(5, IrType::Object, call),
+                        Instr::Vdecl(6, IrType::Object, Expr::Proj(0, 5)),
+                        Instr::Inc {
+                            x: 6,
+                            n: 1,
+                            check: true,
+                            persistent: false,
+                        },
+                        Instr::Dec {
+                            x: 5,
+                            n: 1,
+                            check: true,
+                            persistent: false,
+                        },
+                    ],
+                    term: Terminal::Ret(Arg::Var(6)),
+                },
+            )
+        };
+        let all: Vec<Decl> = (0..40).flat_map(|i| [made(i), user(i)]).collect();
+        for back in [false, true] {
+            let mut decls: Vec<&Decl> = all.iter().collect();
+            if back {
+                decls.reverse();
+            }
+            let plans = plans(&decls, &|_| true, &|_| None);
+            assert_eq!(plans.len(), 40);
+            let planned = |d: &&&Decl| plans.iter().any(|(n, _)| n == d.name());
+            let names: Vec<&Name> = decls.iter().filter(planned).map(|d| d.name()).collect();
+            assert_eq!(plans.iter().map(|(n, _)| n).collect::<Vec<_>>(), names);
+        }
     }
 
     /// spec 046 FR3: a call's result is held in registers when it is only taken apart (`proj`,

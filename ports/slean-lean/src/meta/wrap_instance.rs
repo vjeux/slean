@@ -20,7 +20,7 @@ use lean_types::lean::declaration::ConstantInfoView;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     C_WRAP = "Meta.wrapInstance";
     O_WRAP_REUSE = "backward.inferInstanceAs.wrap.reuseSubInstances";
     O_WRAP_INSTANCES = "backward.inferInstanceAs.wrap.instances";

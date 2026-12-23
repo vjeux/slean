@@ -8,7 +8,6 @@
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::get_level;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat};
 use lean_types::expr_data::ExprDataApi;
@@ -18,11 +17,11 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 
-name! {
-    AND = "And",
-    FORALL_AND = "Lean.Grind.forall_and",
-    FORALL_CONGR = "forall_congr",
-    IMPLIES_CONGR_RIGHT = "implies_congr_right",
+names! {
+    AND = "And";
+    FORALL_AND = "Lean.Grind.forall_and";
+    FORALL_CONGR = "forall_congr";
+    IMPLIES_CONGR_RIGHT = "implies_congr_right";
 }
 
 fn konst(n: &lean_types::init::prelude::Name, us: Vec<Level>) -> Expr {

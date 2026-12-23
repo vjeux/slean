@@ -14,7 +14,6 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_type, throw_error};
 use crate::tactic_do::util::{get_app_fn, has_macro_scopes, is_app_of, mk_app_n};
-use crate::tactic_do_name;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{
@@ -26,10 +25,10 @@ use lean_types::lean::metavar_context::{MetavarDeclApi, MetavarKind};
 use lean_types::monad::{DoVCGenM, MetaM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    DO_JP = "__do_jp",
-    PROD = "Prod",
+names! {
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    DO_JP = "__do_jp";
+    PROD = "Prod";
 }
 
 /// `burnOne`: one step of fuel spent.
@@ -277,18 +276,18 @@ fn reduce_proj_beta_go(
     }
 }
 
-tactic_do_name! {
-    KIND_SIMP_ERASE = "Lean.Parser.Tactic.simpErase",
-    KIND_SIMP_LEMMA = "Lean.Parser.Tactic.simpLemma",
-    KIND_SIMP_STAR = "Lean.Parser.Tactic.simpStar",
-    KIND_SIMP = "Lean.Parser.Tactic.simp",
-    KIND_OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    KIND_CONFIG_ITEM = "Lean.Parser.Tactic.configItem",
-    KIND_POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem",
-    KIND_NEG_CONFIG_ITEM = "Lean.Parser.Tactic.negConfigItem",
-    KIND_NULL = "null",
-    UNFOLD_PARTIAL_APP = "unfoldPartialApp",
-    ZETA = "zeta",
+names! {
+    KIND_SIMP_ERASE = "Lean.Parser.Tactic.simpErase";
+    KIND_SIMP_LEMMA = "Lean.Parser.Tactic.simpLemma";
+    KIND_SIMP_STAR = "Lean.Parser.Tactic.simpStar";
+    KIND_SIMP = "Lean.Parser.Tactic.simp";
+    KIND_OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    KIND_CONFIG_ITEM = "Lean.Parser.Tactic.configItem";
+    KIND_POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem";
+    KIND_NEG_CONFIG_ITEM = "Lean.Parser.Tactic.negConfigItem";
+    KIND_NULL = "null";
+    UNFOLD_PARTIAL_APP = "unfoldPartialApp";
+    ZETA = "zeta";
 }
 
 /// The `TacticM` sub-handles.

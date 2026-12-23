@@ -18,15 +18,16 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, ProdApi};
+use slean_base::names::NameLit;
 
-static_names! {
+names! {
     ELAB_COINDUCTIVE = "Elab.coinductive";
 }
 
 /// `addFunctorPostfix n`: `n ++ `_functor`.
 #[lean_obj::lean_export("Lean.Elab.Command.addFunctorPostfix")]
 pub fn add_functor_postfix(n: Name) -> Name {
-    slean_init::core_data::init::prelude::name_append(n, name_of("_functor"))
+    slean_init::core_data::init::prelude::name_append(n, name_of(name!("_functor")))
 }
 
 /// `removeFunctorPostfix n`: `n.modifyBase Name.getPrefix` (the base name's last component
@@ -310,7 +311,7 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
             let existential_equiv = crate::data::vocab::expr::mk_const(
                 slean_init::core_data::init::prelude::name_append(
                     info.to_constant_val().name().clone(),
-                    name_of("existential_equiv"),
+                    name_of(name!("existential_equiv")),
                 ),
                 levels.clone(),
             );
@@ -340,7 +341,7 @@ pub fn generate_eq_lemmas(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -> R<(
             m,
             slean_init::core_data::init::prelude::name_append(
                 remove_functor_postfix(info.to_constant_val().name().clone()),
-                name_of("functor_unfold"),
+                name_of(name!("functor_unfold")),
             ),
             info.to_constant_val().level_params().clone(),
             ty,
@@ -440,7 +441,7 @@ pub fn generate_coinductive_constructor(
                 crate::data::vocab::expr::mk_const(
                     slean_init::core_data::init::prelude::name_append(
                         pred_name,
-                        name_of("functor_unfold"),
+                        name_of(name!("functor_unfold")),
                     ),
                     level_params.clone(),
                 ),
@@ -627,7 +628,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
         let eq_proof = crate::data::vocab::expr::mk_const(
             slean_init::core_data::init::prelude::name_append(
                 remove_functor_postfix(info_name.clone()),
-                name_of("functor_unfold"),
+                name_of(name!("functor_unfold")),
             ),
             levels.clone(),
         );
@@ -780,7 +781,7 @@ pub fn mk_cases_on_coinductive(m: &mut MetaM<'_>, infos: LArray<InductiveVal>) -
 /// `Term.TermElabM.run' <| Term.applyAttributes casesOnName #[{name := `cases_eliminator},
 /// {name := `elab_as_elim}]`.
 fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
-    let attr = |n: &str| {
+    let attr = |n: NameLit| {
         lean_types::lean::elab::attributes::Attribute::mk(
             lean_types::lean::attributes::AttributeKind::Global,
             name_of(n),
@@ -788,7 +789,10 @@ fn apply_cases_attributes(m: &mut MetaM<'_>, cases_on_name: Name) -> R<()> {
             lean_types::Option::none(),
         )
     };
-    let attrs = LArray::from_vec(vec![attr("cases_eliminator"), attr("elab_as_elim")]);
+    let attrs = LArray::from_vec(vec![
+        attr(name!("cases_eliminator")),
+        attr(name!("elab_as_elim")),
+    ]);
     let (k, _scope_k) =
         crate::elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
             crate::elab::term::term_elab_m::apply_attributes(
@@ -878,7 +882,7 @@ pub fn elab_coinductive(m: &mut TermM<'_>, data: LArray<CoinductiveElabData>) ->
             let functor = crate::data::vocab::expr::mk_const(
                 slean_init::core_data::init::prelude::name_append(
                     info.to_constant_val().name().clone(),
-                    name_of("existential"),
+                    name_of(name!("existential")),
                 ),
                 level_params.clone(),
             );

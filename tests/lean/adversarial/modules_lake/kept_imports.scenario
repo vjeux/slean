@@ -70,15 +70,19 @@ import Adv.Third
 import Adv.Often
 def Free.used (x : Nat) : Nat := x +≃[4] Adv.third x
 example (x : Nat) : (x +≃[1] x) = Adv.add (Adv.add x 1) x := rfl
+--! file Free/Has.lean
+import Lean
+open Lean
+/-- Whether `m` declares `c`: imported for this alone, and freed. -/
+def Free.has (m c : Name) : IO Bool := do
+  initSearchPath (← findSysroot)
+  unsafe withImportModules #[{ module := m }] {} fun env => return env.contains c
+--! alone Free/Has.lean
 --! file Free/Frees.lean
 import Adv.Third
 import Adv.Often
-import Lean
-open Lean
-def Free.frees : IO Bool := do
-  initSearchPath (← findSysroot)
-  unsafe withImportModules #[{ module := `Adv.Private }] {} fun env => return env.contains `Adv.three
-#eval Free.frees
+import Free.Has
+#eval Free.has `Adv.Private `Adv.three
 --! file Free/After.lean
 import Adv.Third
 import Adv.Often

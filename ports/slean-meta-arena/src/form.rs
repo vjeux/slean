@@ -4,6 +4,7 @@
 
 use crate::defeq::eqv;
 use crate::{ArenaCtx, Checker, Stop, Transparency};
+use slean_base::names::NameLit;
 use slean_term::form::Form;
 use slean_term::{ExprId, FOREIGN_FVAR, FVarId, Local, NameId};
 
@@ -58,8 +59,8 @@ pub trait MetaForm: Form {
 slean_term::forward_form! {
     impl['a, C: ArenaCtx] for Checker<'a, C> => st: Local<'a>;
 
-    fn known(&mut self, dotted: &'static str) -> NameId {
-        C::static_name(self, dotted)
+    fn known(&mut self, name: NameLit) -> NameId {
+        C::static_name(self, name)
     }
 }
 

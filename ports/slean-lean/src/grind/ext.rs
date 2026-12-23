@@ -12,7 +12,6 @@ use crate::grind::handles::{
 use crate::grind::meta_calls::infer_type;
 use crate::m;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{LArray, Nat};
 use lean_types::expr_data::ExprDataApi;
@@ -25,10 +24,10 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{BoxedApi, List};
 
-name! {
-    EQ = "Eq",
-    EQ_MP = "Eq.mp",
-    CLS_EXT = "grind.ext",
+names! {
+    EQ = "Eq";
+    EQ_MP = "Eq.mp";
+    CLS_EXT = "grind.ext";
 }
 
 fn has_mvar(e: &Expr) -> bool {

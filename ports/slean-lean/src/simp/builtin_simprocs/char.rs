@@ -7,7 +7,7 @@ use super::util::eval_prop_step;
 use super::*;
 use lean_obj::closure::Closure;
 
-crate::static_name! {
+names! {
     N_TO_LOWER = "Char.toLower";
     N_TO_UPPER = "Char.toUpper";
     N_TO_NAT = "Char.toNat";
@@ -21,14 +21,14 @@ crate::static_name! {
     N_VAL = "Char.val";
     N_OF_NAT_AUX = "Char.ofNatAux";
     N_DEFAULT = "Inhabited.default";
-    N_LT = "LT.lt";
+    pub(crate) N_LT = "LT.lt";
     N_LE = "LE.le";
-    N_GT = "GT.gt";
+    pub(crate) N_GT = "GT.gt";
     N_GE = "GE.ge";
     N_EQ = "Eq";
     N_NE = "Ne";
-    N_BEQ = "BEq.beq";
-    N_BNE = "bne";
+    pub(crate) N_BEQ = "BEq.beq";
+    pub(crate) N_BNE = "bne";
     N_DIGIT_CHAR = "Nat.digitChar";
     N_DIGIT_CHAR_NE = "Nat.digitChar_ne";
     N_EQ_FALSE = "eq_false";

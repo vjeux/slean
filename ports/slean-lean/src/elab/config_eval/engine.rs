@@ -18,12 +18,13 @@
 
 #![forbid(unsafe_code)]
 
+use slean_base::names::{NameLit, Part};
 use std::sync::Arc;
 
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
 use lean_types::derive_config::{ConfigField, ConfigInd, ConfigTy};
-use lean_types::init::prelude::{Name, NameApi, Syntax};
+use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::config_eval::types::{ConfigItem, ConfigItemApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprApi as _};
@@ -33,16 +34,10 @@ use lean_types::{List, Prod};
 
 type R<T> = Result<T, Exception>;
 
-/// The name `a.b.c`.
-fn dotted(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
-
-fn level_zero_app(c: &str, a: Expr) -> Expr {
+fn level_zero_app(c: NameLit, a: Expr) -> Expr {
     Expr::app(
         Expr::r#const(
-            dotted(c),
+            crate::data::names::of(c),
             List::from_vec(vec![lean_types::lean::level::Level::zero()]),
         ),
         a,
@@ -54,21 +49,21 @@ fn level_zero_app(c: &str, a: Expr) -> Expr {
 
 /// `EvalTerm.typeExpr α`.
 fn type_expr(ty: &ConfigTy) -> Expr {
-    let c = |n: &str| Expr::r#const(dotted(n), List::nil());
+    let c = |n: NameLit| Expr::r#const(crate::data::names::of(n), List::nil());
     match ty {
-        ConfigTy::Bool => c("Bool"),
-        ConfigTy::Nat => c("Nat"),
-        ConfigTy::Int => c("Int"),
-        ConfigTy::String => c("String"),
-        ConfigTy::Name => c("Lean.Name"),
-        ConfigTy::DataValue => c("Lean.DataValue"),
-        ConfigTy::Option(a) => level_zero_app("Option", type_expr(a)),
-        ConfigTy::List(a) => level_zero_app("List", type_expr(a)),
-        ConfigTy::Array(a) => level_zero_app("Array", type_expr(a)),
+        ConfigTy::Bool => c(name!("Bool")),
+        ConfigTy::Nat => c(name!("Nat")),
+        ConfigTy::Int => c(name!("Int")),
+        ConfigTy::String => c(name!("String")),
+        ConfigTy::Name => c(name!("Lean.Name")),
+        ConfigTy::DataValue => c(name!("Lean.DataValue")),
+        ConfigTy::Option(a) => level_zero_app(name!("Option"), type_expr(a)),
+        ConfigTy::List(a) => level_zero_app(name!("List"), type_expr(a)),
+        ConfigTy::Array(a) => level_zero_app(name!("Array"), type_expr(a)),
         ConfigTy::Prod(a, b) => Expr::app(
             Expr::app(
                 Expr::r#const(
-                    dotted("Prod"),
+                    lean_name!("Prod"),
                     List::from_vec(vec![
                         lean_types::lean::level::Level::zero(),
                         lean_types::lean::level::Level::zero(),
@@ -79,7 +74,7 @@ fn type_expr(ty: &ConfigTy) -> Expr {
             type_expr(b),
         ),
         ConfigTy::Ind(f) => c(f().name),
-        ConfigTy::Unsupported => c("Unit"),
+        ConfigTy::Unsupported => c(name!("Unit")),
     }
 }
 
@@ -87,9 +82,9 @@ fn type_expr(ty: &ConfigTy) -> Expr {
 fn expected_type(ty: &ConfigTy) -> Option<Expr> {
     match ty {
         ConfigTy::DataValue | ConfigTy::Prod(..) | ConfigTy::Unsupported => None,
-        ConfigTy::Option(a) => expected_type(a).map(|t| level_zero_app("Option", t)),
-        ConfigTy::List(a) => expected_type(a).map(|t| level_zero_app("List", t)),
-        ConfigTy::Array(a) => expected_type(a).map(|t| level_zero_app("Array", t)),
+        ConfigTy::Option(a) => expected_type(a).map(|t| level_zero_app(name!("Option"), t)),
+        ConfigTy::List(a) => expected_type(a).map(|t| level_zero_app(name!("List"), t)),
+        ConfigTy::Array(a) => expected_type(a).map(|t| level_zero_app(name!("Array"), t)),
         other => Some(type_expr(other)),
     }
 }
@@ -98,7 +93,7 @@ fn expected_type(ty: &ConfigTy) -> Option<Expr> {
 /// base ones, and the derived ones of an inductive type all of whose constructor fields have
 /// one (`withClassInstDeps`; a field of the type itself is the recursion).
 fn has_instance(ty: &ConfigTy, expr: bool) -> bool {
-    fn go(ty: &ConfigTy, expr: bool, seen: &mut Vec<&'static str>) -> bool {
+    fn go(ty: &ConfigTy, expr: bool, seen: &mut Vec<NameLit>) -> bool {
         match ty {
             ConfigTy::Unsupported => false,
             ConfigTy::Prod(a, b) => !expr && go(a, expr, seen) && go(b, expr, seen),
@@ -122,8 +117,12 @@ fn has_instance(ty: &ConfigTy, expr: bool) -> bool {
     go(ty, expr, &mut Vec::new())
 }
 
-fn short_name(full: &str) -> &str {
-    full.rsplit('.').next().unwrap_or(full)
+/// The constructor's own name.
+fn short_name(full: NameLit) -> &'static str {
+    match full.parts().last() {
+        Some(Part::Str(s)) => s,
+        _ => unreachable!("a constructor's name is text"),
+    }
 }
 
 /// `EvalTerm.evalTerm` for `ty`: the syntax's value and its expression.
@@ -165,7 +164,7 @@ fn eval_term_ind(m: &mut TermM<'_>, ind: &'static ConfigInd, stx: &Syntax) -> R<
         else {
             return Err(crate::elab::exception::unsupported_syntax_exception());
         };
-        let cname = dotted(c.name);
+        let cname = crate::data::names::of(c.name);
         super::derive_eval_term::check_expected_number_of_arguments(
             m,
             &cname,
@@ -181,7 +180,12 @@ fn eval_term_ind(m: &mut TermM<'_>, ind: &'static ConfigInd, stx: &Syntax) -> R<
         }
         Ok(((c.mk)(vs), e))
     };
-    super::derive_eval_term::with_simple_eval_stx(m, &dotted(ind.name), &mut imp, stx)
+    super::derive_eval_term::with_simple_eval_stx(
+        m,
+        &crate::data::names::of(ind.name),
+        &mut imp,
+        stx,
+    )
 }
 
 /// The derived `evalTerm` of a type (`ensureEvalTerm`, spec 002 FR17): [`eval_term`] over its
@@ -241,7 +245,7 @@ fn eval_expr_ind(m: &mut MetaM<'_>, ind: &'static ConfigInd, e: &Expr) -> R<Obj>
         }
         Ok((c.mk)(vs))
     };
-    super::derive_eval_expr::with_simple_eval_expr(m, &dotted(ind.name), &imp, e)
+    super::derive_eval_expr::with_simple_eval_expr(m, &crate::data::names::of(ind.name), &imp, e)
 }
 
 /// The `evalTerm` closure of `ty` (for the combinators of `Instances.lean`); it captures only
@@ -299,8 +303,7 @@ fn set_path(path: &[&'static ConfigField], config: Obj, v: Obj) -> Obj {
 /// An explicit handler of a `where` clause (`option key := fun cfg item => …`, or
 /// `option key.* := …` for a wildcard): the configuration's own code, ported with it.
 pub struct Handler {
-    /// The key, dotted.
-    pub key: &'static str,
+    pub key: NameLit,
     pub wildcard: bool,
     pub body: HandlerFn,
 }
@@ -308,11 +311,10 @@ pub struct Handler {
 /// A handler's body: `fun config item => …` (`item` as the generated matcher passes it).
 pub type HandlerFn = Arc<dyn Fn(&mut TermM<'_>, Obj, &ConfigItem) -> R<Obj> + Send + Sync>;
 
-/// What `def_eval_config_item … where …` says besides the structure: the `omit`ted keys (dotted)
-/// and the explicit handlers.
+/// What `def_eval_config_item … where …` says besides the structure: the `omit`ted keys and the explicit handlers.
 #[derive(Default)]
 pub struct View {
-    pub omit: Vec<&'static str>,
+    pub omit: Vec<NameLit>,
     pub handlers: Vec<Handler>,
 }
 
@@ -329,7 +331,7 @@ enum Body {
         expr: bool,
     },
     /// `item.throwCannotSetOption structName`.
-    CannotSet { struct_name: &'static str },
+    CannotSet { struct_name: NameLit },
     /// The `config` key: `evalExprWithElab ⟨item.value⟩` for the whole structure.
     Config { ty: &'static ConfigTy },
     /// The view's handler at this index.
@@ -339,24 +341,16 @@ enum Body {
 #[derive(Default, Clone)]
 struct Trie {
     exact: Option<Body>,
-    children: Vec<(String, Trie)>,
+    children: Vec<(Part<'static>, Trie)>,
     wildcard: Option<Body>,
-    proj_fn: Option<&'static str>,
-    struct_: Option<&'static str>,
-}
-
-fn comps(key: &str) -> Vec<String> {
-    if key.is_empty() {
-        Vec::new()
-    } else {
-        key.split('.').map(str::to_string).collect()
-    }
+    proj_fn: Option<NameLit>,
+    struct_: Option<NameLit>,
 }
 
 impl Trie {
     /// `HandlerTrie.find? key .exact`: whether some handler applies to `key` (an exact one at
     /// it, or the wildcard of the deepest prefix below which the search fails).
-    fn finds_exact(&self, comps: &[String]) -> bool {
+    fn finds_exact(&self, comps: &[Part<'static>]) -> bool {
         match comps.split_first() {
             None => self.exact.is_some(),
             Some((root, rest)) => {
@@ -370,13 +364,13 @@ impl Trie {
         }
     }
 
-    fn node_mut(&mut self, comps: &[String]) -> &mut Trie {
+    fn node_mut(&mut self, comps: &[Part<'static>]) -> &mut Trie {
         let mut t = self;
         for c in comps {
             let idx = match t.children.iter().position(|(s, _)| s == c) {
                 Some(i) => i,
                 None => {
-                    t.children.push((c.clone(), Trie::default()));
+                    t.children.push((*c, Trie::default()));
                     t.children.len() - 1
                 }
             };
@@ -386,7 +380,13 @@ impl Trie {
     }
 
     /// `HandlerTrie.insert` (`projFn?` kept from the first insertion).
-    fn insert(&mut self, comps: &[String], wildcard: bool, body: Body, proj: Option<&'static str>) {
+    fn insert(
+        &mut self,
+        comps: &[Part<'static>],
+        wildcard: bool,
+        body: Body,
+        proj: Option<NameLit>,
+    ) {
         let t = self.node_mut(comps);
         if t.proj_fn.is_none() {
             t.proj_fn = proj;
@@ -399,7 +399,7 @@ impl Trie {
     }
 
     /// `HandlerTrie.insertStruct`.
-    fn insert_struct(&mut self, comps: &[String], s: &'static str) {
+    fn insert_struct(&mut self, comps: &[Part<'static>], s: NameLit) {
         let t = self.node_mut(comps);
         if t.struct_.is_none() {
             t.struct_ = Some(s);
@@ -416,27 +416,29 @@ fn structure_of(ty: &ConfigTy) -> Option<&'static lean_types::derive_config::Con
 }
 
 /// `mkTrie structName false`.
-fn mk_trie(
-    ty: &'static ConfigTy,
-    omit: &[&'static str],
-    handlers: &[(&'static str, bool)],
-) -> Trie {
+fn mk_trie(ty: &'static ConfigTy, omit: &[NameLit], handlers: &[(NameLit, bool)]) -> Trie {
     let desc = structure_of(ty).expect("a configuration structure");
     let mut trie = Trie::default();
     trie.insert_struct(&[], desc.name);
     for (i, (key, wildcard)) in handlers.iter().enumerate() {
-        trie.insert(&comps(key), *wildcard, Body::Explicit(i), None);
+        trie.insert(
+            &key.parts().collect::<Vec<_>>(),
+            *wildcard,
+            Body::Explicit(i),
+            None,
+        );
     }
-    let mut omit: Vec<&'static str> = omit.to_vec();
-    visit_struct(&mut trie, "", &[], desc, &mut omit);
-    let omitted = match omit.iter().position(|k| *k == "config") {
+    let config = name!("config");
+    let mut omit: Vec<NameLit> = omit.to_vec();
+    visit_struct(&mut trie, &[], &[], desc, &mut omit);
+    let omitted = match omit.iter().position(|k| *k == config) {
         Some(i) => {
             omit.remove(i);
             true
         }
         None => false,
     };
-    let config = comps("config");
+    let config: Vec<_> = config.parts().collect();
     if !omitted && !trie.finds_exact(&config) && has_instance(ty, true) {
         trie.insert(&config, false, Body::Config { ty }, None);
     }
@@ -445,22 +447,18 @@ fn mk_trie(
 
 fn visit_struct(
     trie: &mut Trie,
-    prefix: &str,
+    prefix: &[Part<'static>],
     path: &[&'static ConfigField],
     desc: &'static lean_types::derive_config::ConfigDesc,
-    omit: &mut Vec<&'static str>,
+    omit: &mut Vec<NameLit>,
 ) {
     for f in desc.fields {
-        let key = if prefix.is_empty() {
-            f.name.to_string()
-        } else {
-            format!("{prefix}.{}", f.name)
-        };
-        if let Some(i) = omit.iter().position(|k| *k == key) {
+        let mut ks = prefix.to_vec();
+        ks.push(Part::Str(f.name));
+        if let Some(i) = omit.iter().position(|k| k.parts().eq(ks.iter().copied())) {
             omit.remove(i);
             continue;
         }
-        let ks = comps(&key);
         let mut fpath = path.to_vec();
         fpath.push(f);
         if !trie.finds_exact(&ks) {
@@ -490,7 +488,7 @@ fn visit_struct(
             if let ConfigTy::Ind(g) = f.ty {
                 trie.insert_struct(&ks, g().name);
             }
-            visit_struct(trie, &key, &fpath, sub, omit);
+            visit_struct(trie, &ks, &fpath, sub, omit);
         }
     }
 }
@@ -499,7 +497,7 @@ fn visit_struct(
 // The matcher `assemble` generates, run over the trie.
 
 struct Ctx<'t> {
-    struct_name: &'static str,
+    struct_name: NameLit,
     handlers: &'t [HandlerFn],
 }
 
@@ -536,9 +534,11 @@ fn apply_body(
             };
             Ok(set_path(path, config, v))
         }
-        Body::CannotSet { struct_name } => {
-            super::basic::throw_cannot_set_option(m, item, Some(&dotted(struct_name)))
-        }
+        Body::CannotSet { struct_name } => super::basic::throw_cannot_set_option(
+            m,
+            item,
+            Some(&crate::data::names::of(*struct_name)),
+        ),
         Body::Config { ty } => {
             super::basic::eval_expr_with_elab(m, &expr_instance(ty), &item.value().clone())
         }
@@ -565,9 +565,11 @@ fn fail(
     item: &ConfigItem,
 ) -> R<Obj> {
     match on_fail {
-        OnFail::Invalid => {
-            super::basic::throw_invalid_option(m, item, Some(&dotted(cx.struct_name)))
-        }
+        OnFail::Invalid => super::basic::throw_invalid_option(
+            m,
+            item,
+            Some(&crate::data::names::of(cx.struct_name)),
+        ),
         OnFail::Wildcard { body, item_prev } => apply_body(m, cx, body, config, item_prev),
     }
 }
@@ -584,10 +586,10 @@ fn run<'t>(
     on_fail: &OnFail<'t>,
 ) -> R<Obj> {
     if let Some(s) = trie.struct_ {
-        super::basic::add_completion_info(m, &item, &dotted(s))?;
+        super::basic::add_completion_info(m, &item, &crate::data::names::of(s))?;
     }
     if let Some(p) = trie.proj_fn {
-        super::basic::add_const_info(m, &item_prev, &dotted(p))?;
+        super::basic::add_const_info(m, &item_prev, &crate::data::names::of(p))?;
     }
     // `handleExact`: an exact handler for the anonymous rest of the key.
     if super::basic::is_anonymous(&item) {
@@ -616,7 +618,11 @@ fn run<'t>(
     let root = super::basic::get_root_str(&item);
     let item_prev = item.clone();
     let item = super::basic::shift(item);
-    match trie.children.iter().find(|(s, _)| s == root.as_str()) {
+    match trie
+        .children
+        .iter()
+        .find(|(s, _)| *s == Part::Str(root.as_str()))
+    {
         Some((_, child)) => run(m, cx, child, config, item, item_prev, on_fail),
         None => fail(m, cx, on_fail, config, &item),
     }
@@ -632,8 +638,7 @@ pub fn eval_config_item(ty: &'static ConfigTy, view: &View) -> Obj {
     let struct_name = structure_of(ty).expect("a configuration structure").name;
     let handlers: Vec<HandlerFn> = view.handlers.iter().map(|h| h.body.clone()).collect();
     let omit = view.omit.clone();
-    let keys: Vec<(&'static str, bool)> =
-        view.handlers.iter().map(|h| (h.key, h.wildcard)).collect();
+    let keys: Vec<(NameLit, bool)> = view.handlers.iter().map(|h| (h.key, h.wildcard)).collect();
     // Made for the first item: most configurations have none.
     let trie = crate::sync::OnceLock::new();
     let set = Closure::from_monadic_fn::<TermFamily>(2, move |m, args| {
@@ -652,12 +657,12 @@ pub fn eval_config_item(ty: &'static ConfigTy, view: &View) -> Obj {
 }
 
 /// `EvalConfigItem.defaultOnErr (cfgType? := mkConst struct)` as a closure.
-fn on_err(struct_name: &'static str) -> Obj {
+fn on_err(struct_name: NameLit) -> Obj {
     Closure::from_monadic_fn::<TermFamily>(2, move |m, args| {
         let mut it = args.into_iter();
         let cfg = it.next().expect("two arguments");
         let item = Syntax::from_obj(it.next().expect("two arguments"));
-        let ty = Expr::r#const(dotted(struct_name), List::nil());
+        let ty = Expr::r#const(crate::data::names::of(struct_name), List::nil());
         super::basic::default_on_err(m, cfg, &item, Some(&ty)).map_err(|ex| ex.into_obj())
     })
     .into_obj()

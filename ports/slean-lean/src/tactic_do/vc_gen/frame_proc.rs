@@ -7,7 +7,6 @@
 
 use super::wp_app::pred;
 use crate::meta::imports::MetaResult;
-use crate::tactic_do_name;
 use lean_obj::LArray;
 use lean_types::Option as LOption;
 use lean_types::lean::elab::tactic::vc_gen::wp_app::WPApp;
@@ -15,7 +14,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-tactic_do_name! { MEET = "Lean.Order.meet" }
+names! { MEET = "Lean.Order.meet"; }
 
 /// `meetOp info`: the lattice meet operator over the goal's assertion type.
 pub fn meet_op(m: &mut MetaM<'_>, info: &WPApp) -> MetaResult<Expr> {
@@ -148,8 +147,8 @@ pub fn default_frame_inference_proc(
     }
 }
 
-tactic_do_name! {
-    MEET_HEAD = "Lean.Order.meet",
+names! {
+    MEET_HEAD = "Lean.Order.meet";
 }
 
 lean_obj::import! {

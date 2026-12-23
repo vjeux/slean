@@ -47,11 +47,7 @@ impl Options {
 /// spec 040 FR91: the shard (1 to `n`) of the item `id`: an FNV-1a hash of its bytes, the same on
 /// every machine, run and Lean version.
 pub fn shard_of(id: &str, n: usize) -> usize {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in id.bytes() {
-        h ^= u64::from(b);
-        h = h.wrapping_mul(0x0100_0000_01b3);
-    }
+    let h = slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, id.as_bytes());
     (h % n.max(1) as u64) as usize + 1
 }
 

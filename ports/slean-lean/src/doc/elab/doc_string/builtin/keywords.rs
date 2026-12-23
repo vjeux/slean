@@ -1289,5 +1289,5 @@ pub mod lean_consts {
         let v177_x_4 = s("Lean");
         f_l_lean_name_mkstr4(v177_x_4.clone(), v177_x_3.clone(), v177_x_2.clone(), v177_x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10", module = "Lean.Elab.DocString.Builtin.Keywords")] pub c_lean_doc_data_instimpl_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10 "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Doc.Data.Atom")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10", module = "Lean.Elab.DocString.Builtin.Keywords")] pub c_lean_doc_data_instimpl_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10 "Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10" = { lean_obj::Value::into_obj(lean_name!("Lean.Doc.Data.Atom")) } }
 }

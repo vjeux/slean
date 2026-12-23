@@ -14,7 +14,7 @@ use lean_obj::{LArray, Nat};
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_PROD = "Prod";
     N_PROD_MK = "Prod.mk";
     N_PROD_FST = "Prod.fst";

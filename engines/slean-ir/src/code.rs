@@ -6,8 +6,9 @@
 //! are precomputed (objects are made persistent so compiled code can be shared by threads), and
 //! self tail calls are marked as the C++ interpreter detects them.
 
+use slean_base::hash::table::{FxBuildHasher, FxHasher};
+pub use slean_base::hash::table::{FxHashMap as FxMap, FxHashSet as FxSet};
 use slean_base::sync::{OnceLock, RwLock};
-use std::collections::HashMap;
 
 use crate::abi;
 use crate::name::Name;
@@ -15,67 +16,6 @@ use crate::types::*;
 
 /// A process-wide interned function name.
 pub type FnId = u32;
-
-/// FxHash, the multiply-rotate hash of Firefox and rustc: fast for the small keys of the
-/// interpreter's tables (function ids, addresses, names).
-#[derive(Default, Clone, Copy)]
-pub struct FxHasher {
-    hash: u64,
-}
-
-impl FxHasher {
-    #[inline]
-    fn add(&mut self, w: u64) {
-        self.hash = (self.hash.rotate_left(5) ^ w).wrapping_mul(0x517c_c1b7_2722_0a95);
-    }
-}
-
-impl std::hash::Hasher for FxHasher {
-    #[inline]
-    fn write(&mut self, bytes: &[u8]) {
-        let (words, rest) = bytes.as_chunks::<8>();
-        for w in words {
-            self.add(u64::from_le_bytes(*w));
-        }
-        if !rest.is_empty() {
-            // The last bytes assembled in a register: copying them to a buffer called `memcpy`
-            // for every string hashed (spec 015 FR34: a name's components, at each intern).
-            let w = rest
-                .iter()
-                .rev()
-                .fold(0u64, |w, &b| (w << 8) | u64::from(b));
-            self.add(w);
-        }
-    }
-
-    #[inline]
-    fn write_u8(&mut self, i: u8) {
-        self.add(i as u64);
-    }
-
-    #[inline]
-    fn write_u32(&mut self, i: u32) {
-        self.add(i as u64);
-    }
-
-    #[inline]
-    fn write_u64(&mut self, i: u64) {
-        self.add(i);
-    }
-
-    #[inline]
-    fn write_usize(&mut self, i: usize) {
-        self.add(i as u64);
-    }
-
-    #[inline]
-    fn finish(&self) -> u64 {
-        self.hash
-    }
-}
-
-pub type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
-pub type FxSet<K> = std::collections::HashSet<K, std::hash::BuildHasherDefault<FxHasher>>;
 
 /// How many times regions were released in this process (spec 003 FR17): with the C entry points
 /// installed (slean-ir-capi, [`set_regions_generation`]), the unmappings of Lean's imported regions
@@ -315,8 +255,7 @@ fn key_hash(key: &[u64]) -> u64 {
     use std::hash::Hasher as _;
     let mut h = FxHasher::default();
     key.iter().for_each(|&w| h.write_u64(w));
-    // (the table takes a hash's top bits and its lowest)
-    h.finish().rotate_left(26)
+    h.finish()
 }
 
 impl MetWorlds {
@@ -829,7 +768,7 @@ fn interner() -> &'static RwLock<Interner> {
 /// A name's hash in the interner ([`FxHasher`] over its components).
 fn name_hash(n: &Name) -> u64 {
     use std::hash::BuildHasher;
-    std::hash::BuildHasherDefault::<FxHasher>::default().hash_one(n)
+    FxBuildHasher.hash_one(n)
 }
 
 /// What the interner holds, in bytes: its tables, and its names' own allocations (shared with the

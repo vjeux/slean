@@ -4,7 +4,7 @@
 use super::model::{self, Action, Case, Clause};
 use super::random::{over_others_atoms, random_case};
 use super::{Checker, check};
-use crate::rng::Rng;
+use slean_base::random::Random;
 
 /// Both verdicts, asserted equal.
 fn valid(case: &Case) -> bool {
@@ -357,7 +357,7 @@ fn lrat_atoms_of_any_size() {
 /// and malformed proofs.
 #[test]
 fn lrat_random_cases_match_the_model() {
-    let mut rng = Rng::new(0x05ee_d1a7);
+    let mut rng = Random::new(0x05ee_d1a7);
     let (mut yes, mut no) = (0, 0);
     for _ in 0..30_000 {
         match valid(&random_case(&mut rng)) {
@@ -512,7 +512,7 @@ fn reparsed(a: &Action, r: &mut Recorder) -> Option<()> {
 /// spec 028 FR2: printed proofs parse back to Lean's actions, in both formats.
 #[test]
 fn lrat_formats_round_trip() {
-    let mut rng = Rng::new(0x0f0e_a7a7);
+    let mut rng = Random::new(0x0f0e_a7a7);
     for _ in 0..5_000 {
         let proof = printable(&random_case(&mut rng));
         let mut expected = Recorder::default();
@@ -540,7 +540,7 @@ fn lrat_formats_round_trip() {
 /// fills a Problem the same way as the recorder sees it.
 #[test]
 fn lrat_random_bytes_parse_or_reject() {
-    let mut rng = Rng::new(0xb17e_5000);
+    let mut rng = Random::new(0xb17e_5000);
     let (mut accepted, mut rejected) = (0, 0);
     for _ in 0..20_000 {
         let bytes = random_proof_bytes(&mut rng);
@@ -748,7 +748,7 @@ fn dimacs_writer_atoms_of_any_size() {
 /// spec 028 FR4: the certificate printer's numbers, at every digit count and at the bounds.
 #[test]
 fn lrat_print_numbers() {
-    let mut rng = Rng::new(0x9e37_79b9);
+    let mut rng = Random::new(0x9e37_79b9);
     let mut values: Vec<u32> = vec![
         0,
         1,
@@ -795,7 +795,7 @@ fn lrat_print_numbers() {
 /// also when that other one is deleted and records move.
 #[test]
 fn a_clause_with_anothers_atoms_keeps_its_signs() {
-    let mut rng = Rng::new(0x51c5);
+    let mut rng = Random::new(0x51c5);
     let mut yes = 0;
     for _ in 0..10_000 {
         let case = random_case(&mut rng);

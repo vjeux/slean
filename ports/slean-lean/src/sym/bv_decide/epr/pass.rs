@@ -32,28 +32,28 @@ use crate::meta::expr_match::safe::app_args_m;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_BV_EPR = "Meta.Tactic.bv.epr",
-    BOOL = "Bool",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
-    BOOL_NOT = "Bool.not",
-    BOOL_AND = "Bool.and",
-    BOOL_OR = "Bool.or",
-    BOOL_XOR = "Bool.xor",
-    BEQ_BEQ = "BEq.beq",
-    DECIDE = "Decidable.decide",
-    COND = "cond",
-    ITE = "ite",
-    TRUE = "True",
-    FALSE = "False",
-    NOT = "Not",
-    AND = "And",
-    OR = "Or",
-    IFF = "Iff",
-    EQ = "Eq",
-    NONEMPTY = "Nonempty",
-    CLASSICAL_OF_NONEMPTY = "Classical.ofNonempty",
+names! {
+    META_TACTIC_BV_EPR = "Meta.Tactic.bv.epr";
+    BOOL = "Bool";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
+    BOOL_NOT = "Bool.not";
+    BOOL_AND = "Bool.and";
+    BOOL_OR = "Bool.or";
+    BOOL_XOR = "Bool.xor";
+    BEQ_BEQ = "BEq.beq";
+    DECIDE = "Decidable.decide";
+    COND = "cond";
+    ITE = "ite";
+    TRUE = "True";
+    FALSE = "False";
+    NOT = "Not";
+    AND = "And";
+    OR = "Or";
+    IFF = "Iff";
+    EQ = "Eq";
+    NONEMPTY = "Nonempty";
+    CLASSICAL_OF_NONEMPTY = "Classical.ofNonempty";
 }
 
 fn ptr(e: &Expr) -> ExprPtr {

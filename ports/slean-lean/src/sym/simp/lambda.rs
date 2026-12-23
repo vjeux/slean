@@ -7,7 +7,6 @@
 //! are generated (by its `#[lean_export]` attributes).
 
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::simp::simp_m::{
     Res, lambda_telescope, meta, mk_app_n, mk_const, mk_rfl_result_cd, simp, sym,
     with_fresh_transient_cache,
@@ -22,17 +21,17 @@ use lean_types::monad::{MetaM, SimpM};
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    EQ = "Eq",
-    QUOT = "Quot",
-    QUOT_LIFT = "Quot.lift",
-    QUOT_SOUND = "Quot.sound",
-    QUOT_MK = "Quot.mk",
-    CONGR_ARG = "congrArg",
-    N_F = "f",
-    N_G = "g",
-    N_H = "h",
-    N_F2 = "f'",
+names! {
+    EQ = "Eq";
+    QUOT = "Quot";
+    QUOT_LIFT = "Quot.lift";
+    QUOT_SOUND = "Quot.sound";
+    QUOT_MK = "Quot.mk";
+    CONGR_ARG = "congrArg";
+    N_F = "f";
+    N_G = "g";
+    N_H = "h";
+    N_F2 = "f'";
 }
 
 /// `BinderInfo.implicit` (`mkForallFVars`' and `mkLambdaFVars`' default

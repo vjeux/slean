@@ -1074,7 +1074,7 @@ pub fn fn_body_beq(b1: FnBody, b2: FnBody) -> bool {
     fn_body_alpha_eqv_ref(&IndexRenaming::empty(), &b1, &b2)
 }
 
-crate::static_name! {
+names! {
     BOOL = "Bool";
     BOOL_FALSE = "Bool.false";
     BOOL_TRUE = "Bool.true";

@@ -267,17 +267,17 @@ pub fn run(
     ))
 }
 
-crate::tactic_do_name! {
-    INVARIANT_DOT_ALT = "Lean.Parser.Tactic.invariantDotAlt",
-    INVARIANT_CASE_ALT = "Lean.Parser.Tactic.invariantCaseAlt",
-    CASE_ARG = "Lean.Parser.Tactic.caseArg",
-    CDOT_TK = "Lean.cdotTk",
-    TACTIC_PAREN = "Lean.Parser.Tactic.paren",
-    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
-    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
-    NULL_KIND = "null",
-    RENAME_I = "Lean.Parser.Tactic.renameI",
-    TACTIC_EXACT = "Lean.Parser.Tactic.exact",
+names! {
+    INVARIANT_DOT_ALT = "Lean.Parser.Tactic.invariantDotAlt";
+    INVARIANT_CASE_ALT = "Lean.Parser.Tactic.invariantCaseAlt";
+    CASE_ARG = "Lean.Parser.Tactic.caseArg";
+    CDOT_TK = "Lean.cdotTk";
+    TACTIC_PAREN = "Lean.Parser.Tactic.paren";
+    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented";
+    NULL_KIND = "null";
+    RENAME_I = "Lean.Parser.Tactic.renameI";
+    TACTIC_EXACT = "Lean.Parser.Tactic.exact";
 }
 
 /// `elabInvariant invariantAlts n mv`: the user's invariant alternative number `n` elaborated

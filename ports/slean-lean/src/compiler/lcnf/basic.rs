@@ -639,7 +639,7 @@ impl UsedSink for LeanUsed {
 /// The variables `collectUsed` meets, as a Rust set: for a pass that only asks which variables
 /// are used.
 #[derive(Default)]
-pub(crate) struct IdSet(pub rustc_hash::FxHashSet<FKey>);
+pub(crate) struct IdSet(pub slean_base::hash::table::FxHashSet<FKey>);
 
 impl IdSet {
     /// `s.contains x`.

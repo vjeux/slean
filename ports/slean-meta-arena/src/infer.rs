@@ -11,7 +11,7 @@ use crate::Checker;
 use crate::R;
 use crate::ctx::UnkeyedReads;
 use crate::mk_binding::{Binding, Var, mk_binding};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, LevelId, NameId, NatValue, Terms as _, TermsMut as _};

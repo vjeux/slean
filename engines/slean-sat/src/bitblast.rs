@@ -12,7 +12,8 @@
 //! Recursion is replaced by explicit stacks: Lean's compiled code recurses on its own stack, and a
 //! deep expression must not overflow a Rust thread's.
 
-use crate::aig::{Aig, AigOps, Fanin, FxHashMap};
+use crate::aig::{Aig, AigOps, Fanin};
+use slean_base::hash::table::FxHashMap;
 use std::ops::Not;
 
 /// An expression's id in [`Problem`].

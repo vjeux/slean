@@ -17,7 +17,7 @@ use crate::core::rt::trace::{default_trace_result, with_trace_node};
 
 use crate::core::rt::views::*;
 
-crate::static_name! {
+names! {
     N_NAT_ZERO = "Nat.zero";
     N_NAT_SUCC = "Nat.succ";
     N_SUNFOLD_MATCH = "sunfoldMatch";
@@ -213,10 +213,7 @@ pub fn init_fn_structural_rec_arg_pos_ext()
             .into_obj()
     });
     crate::env::typed::mk_map_declaration_extension::<lean_obj::Obj>(
-        lean_obj::Shared::new(crate::data::data::options::name(
-            "Lean.Meta.structuralRecArgPosExt",
-        ))
-        .into_inner(),
+        lean_obj::Shared::new(lean_name!("Lean.Meta.structuralRecArgPosExt")).into_inner(),
         AsyncMode::r#async(AsyncBranch::MainEnv),
         true,
         lean_obj::Shared::new(export.into_obj()).into_inner(),

@@ -12,6 +12,8 @@ use crate::simp::{self, SimpHost};
 use crate::simp_arith::{from_expr, match_app_meta, of_nat_value};
 use crate::synth::SynthHost;
 use crate::{ArenaCtx, Checker, Config, FxHashSet, ReduceCtx, Transparency};
+use slean_base::name;
+use slean_base::names::NameLit;
 use slean_term::decl::RecursorVal;
 use slean_term::{
     BinderInfo, ExprId, ExprView, Integer, LevelId, LevelView, LevelsId, NameId, Natural,
@@ -66,7 +68,9 @@ pub(crate) fn check_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: us
         ExprView::Pi(_, _, b, _) if n > 0 => check_prop(chk, b, n - 1),
         ExprView::MData(_, x) => check_prop(chk, x, n),
         ExprView::App(f, a) => match chk.st.expr_view(f) {
-            ExprView::Const(c, _) if c == C::static_name(chk, "outParam") => check_prop(chk, a, n),
+            ExprView::Const(c, _) if c == C::static_name(chk, name!("outParam")) => {
+                check_prop(chk, a, n)
+            }
             _ => ArrowProp::Unknown,
         },
         _ => ArrowProp::Unknown,
@@ -143,19 +147,19 @@ impl FloatLit {
 
 /// `getFloatLit? e` and `getFloat32Lit? e` (v4.37.0's `src/Lean/Meta/LitValues.lean`).
 fn unsigned_float_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<FloatLit>> {
-    if let Some(a) = match_app_meta(chk, e, "OfScientific.ofScientific", 5) {
+    if let Some(a) = match_app_meta(chk, e, name!("OfScientific.ofScientific"), 5) {
         let ty = crate::funinfo::default_whnf(chk, a[0])?;
-        let of = |chk: &mut Checker<'_, C>, e: ExprId, dotted: &'static str| {
+        let of = |chk: &mut Checker<'_, C>, e: ExprId, dotted: NameLit| {
             let name = C::static_name(chk, dotted);
             matches!(chk.st.expr_view(e), ExprView::Const(c, _) if c == name)
         };
-        let single = of(chk, ty, "Float32");
-        if !single && !of(chk, ty, "Float") {
+        let single = of(chk, ty, name!("Float32"));
+        if !single && !of(chk, ty, name!("Float")) {
             return Ok(None);
         }
         let sign = crate::offset::consume_mdata(chk, a[3]);
-        let negative = of(chk, sign, "Bool.true");
-        if !negative && !of(chk, sign, "Bool.false") {
+        let negative = of(chk, sign, name!("Bool.true"));
+        if !negative && !of(chk, sign, name!("Bool.false")) {
             return Ok(None);
         }
         let Some(m) = from_expr(chk, a[2])? else {
@@ -164,7 +168,7 @@ fn unsigned_float_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
         let e = from_expr(chk, a[4])?;
         return Ok(e.map(|e| FloatLit::of_scientific(&m, negative, &e, single)));
     }
-    for (name, single) in [("Float", false), ("Float32", true)] {
+    for (name, single) in [(name!("Float"), false), (name!("Float32"), true)] {
         if let Some((n, _)) = of_nat_value(chk, e, name)? {
             // `Float.ofNat n`: `OfScientific.ofScientific n false 0`.
             let zero = Natural::ZERO;
@@ -180,7 +184,7 @@ pub fn float_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<F
     if let Some(v) = unsigned_float_lit(chk, e)? {
         return Ok(Some(v));
     }
-    let Some(a) = match_app_meta(chk, e, "Neg.neg", 3) else {
+    let Some(a) = match_app_meta(chk, e, name!("Neg.neg"), 3) else {
         return Ok(None);
     };
     Ok(unsigned_float_lit(chk, a[2])?.map(FloatLit::neg))
@@ -197,11 +201,18 @@ fn is_float_lit_candidate<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> b
     let ExprView::Const(ty, _) = chk.st.expr_view(ty) else {
         return false;
     };
-    let mut any = |n: slean_term::NameId, of: &[&'static str]| {
+    let mut any = |n: slean_term::NameId, of: &[NameLit]| {
         of.iter().any(|&dotted| C::static_name(chk, dotted) == n)
     };
-    any(ty, &["Float", "Float32"])
-        && any(f, &["OfNat.ofNat", "OfScientific.ofScientific", "Neg.neg"])
+    any(ty, &[name!("Float"), name!("Float32")])
+        && any(
+            f,
+            &[
+                name!("OfNat.ofNat"),
+                name!("OfScientific.ofScientific"),
+                name!("Neg.neg"),
+            ],
+        )
 }
 
 /// `isDefEqFloatLit t s` (v4.37.0's `src/Lean/Meta/ExprDefEq.lean`): two float literals compared by their values, where
@@ -422,18 +433,6 @@ impl MatchDiscrs {
 /// since v4.37.0 (`src/Lean/Meta/CtorRecognizer.lean`) they go on to look at the term, and at its `whnf`.
 pub(crate) const ZERO_OFFSET_IS_NO_CTOR: bool = false;
 
-/// `elabNumLit`'s type of a literal (v4.37.0's `src/Lean/Elab/BuiltinTerm.lean`, `mkLitTypeFor`): the expected type
-/// itself, else a synthetic metavariable.
-pub(crate) fn literal_type<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    expected: Option<ExprId>,
-) -> R<ExprId> {
-    Ok(match expected {
-        Some(ty) => ty,
-        None => crate::elab::mk_fresh_type_mvar_kind(chk, crate::MVarKind::Synthetic),
-    })
-}
-
 /// The universe metavariables of a global instance (v4.37.0's `src/Lean/Meta/SynthInstance.lean`, `Instance.getVal`):
 /// made each time the resolution tries the instance, none before.
 #[derive(Clone, Copy, Debug)]
@@ -510,33 +509,39 @@ pub(crate) fn with_all_ctor_args<C: ArenaCtx>(
 /// application `e`: the argument of `ite`, `dite`, `cond`, `Bool.and` or `Bool.or` that its condition selects, so that
 /// a marked `match` in the other one is not asked to reduce.
 pub fn smart_unfolding_cond<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
-    let constant = |chk: &mut Checker<'_, C>, dotted: &'static str| {
+    let constant = |chk: &mut Checker<'_, C>, dotted: NameLit| {
         let (n, ls) = (C::static_name(chk, dotted), chk.st.intern_levels(&[]));
         chk.st.mk_const(n, ls)
     };
     let ExprView::Const(f, _) = chk.st.expr_view(chk.st.app_head(e)) else {
         return Ok(None);
     };
-    let known = ["Bool.and", "Bool.or", "cond", "ite", "dite"];
-    if !known.iter().any(|n| C::static_name(chk, n) == f) {
+    let known = [
+        name!("Bool.and"),
+        name!("Bool.or"),
+        name!("cond"),
+        name!("ite"),
+        name!("dite"),
+    ];
+    if !known.into_iter().any(|n| C::static_name(chk, n) == f) {
         return Ok(None);
     }
     // The condition, and what it selects when it is `true` and when it is `false`.
-    let (c, t, f) = if let Some(a) = match_app_meta(chk, e, "Bool.and", 2) {
-        (a[0], a[1], constant(chk, "Bool.false"))
-    } else if let Some(a) = match_app_meta(chk, e, "Bool.or", 2) {
-        (a[0], constant(chk, "Bool.true"), a[1])
-    } else if let Some(a) = match_app_meta(chk, e, "cond", 4) {
+    let (c, t, f) = if let Some(a) = match_app_meta(chk, e, name!("Bool.and"), 2) {
+        (a[0], a[1], constant(chk, name!("Bool.false")))
+    } else if let Some(a) = match_app_meta(chk, e, name!("Bool.or"), 2) {
+        (a[0], constant(chk, name!("Bool.true")), a[1])
+    } else if let Some(a) = match_app_meta(chk, e, name!("cond"), 4) {
         (a[1], a[2], a[3])
     } else {
-        let (a, dependent) = match match_app_meta(chk, e, "ite", 5) {
+        let (a, dependent) = match match_app_meta(chk, e, name!("ite"), 5) {
             Some(a) => (a, false),
-            None => match match_app_meta(chk, e, "dite", 5) {
+            None => match match_app_meta(chk, e, name!("dite"), 5) {
                 Some(a) => (a, true),
                 None => return Ok(None),
             },
         };
-        let decide = constant(chk, "Decidable.decide");
+        let decide = constant(chk, name!("Decidable.decide"));
         let d = chk.st.mk_apps(decide, &[a[1], a[2]]);
         if !dependent {
             (d, a[3], a[4])
@@ -544,10 +549,13 @@ pub fn smart_unfolding_cond<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
             // `branch.beta #[declName c h (Eq.refl.{1} Bool b)]`
             let of = |chk: &mut Checker<'_, C>, branch, theorem, b| {
                 let one = chk.st.intern_level(LevelView::Succ(LevelId::ZERO));
-                let (n, ls) = (C::static_name(chk, "Eq.refl"), chk.st.intern_levels(&[one]));
+                let (n, ls) = (
+                    C::static_name(chk, name!("Eq.refl")),
+                    chk.st.intern_levels(&[one]),
+                );
                 let refl = chk.st.mk_const(n, ls);
                 let (bool, b, h) = (
-                    constant(chk, "Bool"),
+                    constant(chk, name!("Bool")),
                     constant(chk, b),
                     constant(chk, theorem),
                 );
@@ -555,17 +563,21 @@ pub fn smart_unfolding_cond<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
                 let h = chk.st.mk_apps(h, &[a[1], a[2], refl]);
                 crate::beta_rev(chk, branch, &[h], false)
             };
-            let t = of(chk, a[3], "of_decide_eq_true", "Bool.true");
-            (d, t, of(chk, a[4], "of_decide_eq_false", "Bool.false"))
+            let t = of(chk, a[3], name!("of_decide_eq_true"), name!("Bool.true"));
+            (
+                d,
+                t,
+                of(chk, a[4], name!("of_decide_eq_false"), name!("Bool.false")),
+            )
         }
     };
     let c = chk.whnf(c)?;
     let ExprView::Const(c, _) = chk.st.expr_view(c) else {
         return Ok(None);
     };
-    Ok(if c == C::static_name(chk, "Bool.true") {
+    Ok(if c == C::static_name(chk, name!("Bool.true")) {
         Some(t)
-    } else if c == C::static_name(chk, "Bool.false") {
+    } else if c == C::static_name(chk, name!("Bool.false")) {
         Some(f)
     } else {
         None
@@ -577,10 +589,10 @@ pub fn smart_unfolding_cond<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
 /// `cancel`, not `_le`, whose proof has the kernel compute their difference.
 pub(crate) fn same_offsets<C: SimpHost>(
     _chk: &mut Checker<'_, C>,
-    (cancel, _le): (&'static str, &'static str),
+    (cancel, _le): (NameLit, NameLit),
     bases: &[ExprId],
     (x, _y): (ExprId, ExprId),
-) -> R<(&'static str, Vec<ExprId>)> {
+) -> R<(NameLit, Vec<ExprId>)> {
     Ok((cancel, [bases, &[x]].concat()))
 }
 
@@ -598,7 +610,7 @@ pub(crate) fn domain_proof<C: SimpHost>(
 /// its variant for the kernel's evaluation.
 macro_rules! arith_theorem {
     ($name:literal) => {
-        concat!($name, "_k")
+        slean_base::name!(concat!($name, "_k"))
     };
 }
 pub(crate) use arith_theorem;
@@ -608,7 +620,7 @@ pub(crate) use arith_theorem;
 pub(crate) fn relation_is_of<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
-    of: &'static str,
+    of: NameLit,
 ) -> bool {
     match_app_meta(chk, ty, of, 0).is_some()
 }

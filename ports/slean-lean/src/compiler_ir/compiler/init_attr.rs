@@ -584,7 +584,7 @@ pub fn init_fn_interpreted_mod_inits() -> Result<Obj, IoError> {
         .clone())
 }
 
-crate::static_name! {
+names! {
     INIT = "init";
     BUILTIN_INIT = "builtin_init";
     LEAN_REGULAR_INIT_ATTR = "Lean.regularInitAttr";
@@ -1367,11 +1367,7 @@ lean_obj::global! {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn name(dotted: &str) -> Name {
-        let parts = dotted.split('.');
-        parts.fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-    }
+    use lean_types::names::printed as name;
 
     /// spec 015 FR1: stock Lean's `lean` links Init, Std and Lean natively, and nothing else
     /// (a module named like them included).

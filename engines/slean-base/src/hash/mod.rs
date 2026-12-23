@@ -9,12 +9,15 @@
 //! - [`digest`] and [`digest_of`]: BLAKE3's 256 bits. Whatever stands for contents, so that something is believed of
 //!   them without another look (a file's, a cache entry's name, what a seal says), is this, whole (spec 006 FR18).
 //! - [`fnv1a`] and [`fold`]: 64 bits, quick, for tables that compare what they find, and for keys computed at compile
-//!   time. Somebody who wants to finds two contents with one of them. Other tables in memory take rustc-hash's.
+//!   time. Somebody who wants to finds two contents with one of them.
+//! - [`table`]: what every other table in memory goes by.
 //!
 //! All but the digests are `const`, so tables built at compile time (names' hashes, the builtin
 //! registry's keys) use the same code as the runtime.
 
 #![forbid(unsafe_code)]
+
+pub mod table;
 
 /// The multiplier of MurmurHash64A, and of `mixHash`.
 pub const MURMUR_M: u64 = 0xc6a4_a793_5bd1_e995;
@@ -109,6 +112,12 @@ pub type Digest = [u8; 32];
 /// `digest` in hexadecimal.
 pub fn hex(digest: &Digest) -> String {
     blake3::Hash::from_bytes(*digest).to_hex().to_string()
+}
+
+/// Whether `s` is a number of `digits` digits as [`hex`] writes one.
+pub fn is_hex(s: &str, digits: usize) -> bool {
+    let digit = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+    s.len() == digits && s.bytes().all(digit)
 }
 
 /// The [`Digest`] of `bytes`.

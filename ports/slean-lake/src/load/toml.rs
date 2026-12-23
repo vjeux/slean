@@ -15,6 +15,7 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use slean_base::chars::{is_id_first, is_id_rest};
+use slean_base::names::NameLit;
 
 lean_obj::import! {
     /// `Lean.Syntax.decodeNatLitVal?`
@@ -1982,7 +1983,7 @@ pub fn pattern_decode_toml_red_arg(
             let preset = crate::toml::decode::table_decode_q(
                 decode_name_pap().into_obj(),
                 t,
-                crate::util::insts::dotted("preset"),
+                lean_name!("preset"),
                 LArray::<Obj>::from_obj(es),
             )
             .into_obj();
@@ -2044,14 +2045,14 @@ pub fn pattern_descr_decode_toml_red_arg(is_pattern: Obj, decode: Obj, v: Obj, e
         let arrays = decode_array_pap(Obj::boxed(0), patterns.clone()).into_obj();
         // PatternDescr's constructors: not 0, all 1, any 2, coe 3.
         for (key, dec, tag) in [
-            ("not", patterns, 0u8),
-            ("any", arrays.clone(), 2),
-            ("all", arrays, 1),
+            (name!("not"), patterns, 0u8),
+            (name!("any"), arrays.clone(), 2),
+            (name!("all"), arrays, 1),
         ] {
             let r = crate::toml::decode::table_decode_q(
                 dec,
                 t.clone(),
-                crate::util::insts::dotted(key),
+                slean_lean::data::names::of(key),
                 LArray::<Obj>::from_obj(es),
             )
             .into_obj();

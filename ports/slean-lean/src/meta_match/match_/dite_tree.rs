@@ -21,17 +21,17 @@ use lean_obj::{LArray, Nat};
 use lean_types::Prod;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::prelude::*;
-use slean_leanobj::fx::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 
-crate::meta_match_name! {
-    DITE = "dite",
-    EQ = "Eq",
-    EQ_NDREC_SYMM = "Eq.ndrec_symm",
-    DITE_NDREC_SYMM_EQ = "dite_ndrec_symm_eq",
-    FLOAT = "Float",
-    FLOAT32 = "Float32",
-    X = "x",
-    H = "h",
+names! {
+    DITE = "dite";
+    EQ = "Eq";
+    EQ_NDREC_SYMM = "Eq.ndrec_symm";
+    DITE_NDREC_SYMM_EQ = "dite_ndrec_symm_eq";
+    FLOAT = "Float";
+    FLOAT32 = "Float32";
+    X = "x";
+    H = "h";
 }
 
 /// `Test`: the test `x = v`, `v` in normal form, so that two tests on the same variable denote

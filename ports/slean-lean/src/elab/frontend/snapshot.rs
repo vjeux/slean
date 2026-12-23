@@ -157,7 +157,7 @@ impl Snapshot {
     /// pointers lead into them.
     fn check_modules(&self, regions: &LArray<CompactedRegion>) -> Result<(), IoError> {
         let said = self.said[1 + BESIDE.len()..].iter().map(String::as_str);
-        let said: rustc_hash::FxHashSet<&str> = said.collect();
+        let said: slean_base::hash::table::FxHashSet<&str> = said.collect();
         let files = files_of(regions);
         let same = slean_base::concurrency::par_map(files.len(), |i| {
             let (path, root) = &files[i];
@@ -289,7 +289,7 @@ fn read_modules(text: LString) -> Result<LArray<CompactedRegion>, IoError> {
 /// from, each once, in order, by its path and which the import read (one replaced since
 /// is another: a load of the snapshot is refused, [`read_packs`]).
 fn packs_of(env: &LeanEnvironment) -> Vec<(std::path::PathBuf, slean_pack::raw::Key)> {
-    let mut seen = rustc_hash::FxHashSet::default();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
     let regions = crate::env::environment::header(env).regions().clone();
     let read = crate::elab::import::module_files(env);
     let pack = |(r, read): (&CompactedRegion, _)| match read {

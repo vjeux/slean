@@ -17,9 +17,9 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_rt::containers::HashMapExt;
 
-crate::name! {
-    EQ = "Eq",
-    FALSE = "False",
+names! {
+    EQ = "Eq";
+    FALSE = "False";
 }
 
 type Model = HashMap<Expr, Rat>;
@@ -206,25 +206,25 @@ pub fn entry_finalize_model(
     finalize_model(m, goal, &mut test, model)
 }
 
-crate::name! {
-    IT_HADD = "HAdd.hAdd",
-    IT_HMUL = "HMul.hMul",
-    IT_HSUB = "HSub.hSub",
-    IT_HSMUL = "HSMul.hSMul",
-    IT_NEG = "Neg.neg",
-    IT_HDIV = "HDiv.hDiv",
-    IT_HMOD = "HMod.hMod",
-    IT_ONE = "One.one",
-    IT_ZERO = "Zero.zero",
-    IT_INV = "Inv.inv",
-    IT_NATCAST = "NatCast.natCast",
-    IT_ITE = "ite",
-    IT_DITE = "dite",
-    IT_OFNAT = "OfNat.ofNat",
-    IT_FIN_VAL = "Fin.val",
-    IT_TOQ = "Lean.Grind.IntModule.OfNatModule.toQ",
-    IT_BV_TONAT = "BitVec.toNat",
-    IT_BV_TOINT = "BitVec.toInt",
+names! {
+    IT_HADD = "HAdd.hAdd";
+    IT_HMUL = "HMul.hMul";
+    IT_HSUB = "HSub.hSub";
+    IT_HSMUL = "HSMul.hSMul";
+    IT_NEG = "Neg.neg";
+    IT_HDIV = "HDiv.hDiv";
+    IT_HMOD = "HMod.hMod";
+    IT_ONE = "One.one";
+    IT_ZERO = "Zero.zero";
+    IT_INV = "Inv.inv";
+    IT_NATCAST = "NatCast.natCast";
+    IT_ITE = "ite";
+    IT_DITE = "dite";
+    IT_OFNAT = "OfNat.ofNat";
+    IT_FIN_VAL = "Fin.val";
+    IT_TOQ = "Lean.Grind.IntModule.OfNatModule.toQ";
+    IT_BV_TONAT = "BitVec.toNat";
+    IT_BV_TOINT = "BitVec.toInt";
 }
 
 /// `isInterpretedTerm e`: `e` is a numeral or an application of an arithmetic, cast, `ite`/`dite`

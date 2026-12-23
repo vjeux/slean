@@ -21,7 +21,7 @@ use lean_types::monad::MetaFamily;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     C_MATCH_EQS = "Meta.Match.matchEqs";
 }
 

@@ -82,9 +82,19 @@ service_inst_config_field! {
 #[lean_obj::lean_export("Lake.CacheConfig._fields", module = "Lake.Config.LakeConfig")]
 pub fn cache_config_fields() -> Obj {
     LArray::from_vec(vec![
-        config_field_info("defaultService", "defaultService", true, false),
-        config_field_info("defaultUploadService", "defaultUploadService", true, false),
-        config_field_info("service", "services", true, false),
+        config_field_info(
+            name!("defaultService"),
+            name!("defaultService"),
+            true,
+            false,
+        ),
+        config_field_info(
+            name!("defaultUploadService"),
+            name!("defaultUploadService"),
+            true,
+            false,
+        ),
+        config_field_info(name!("service"), name!("services"), true, false),
     ])
     .into_obj()
 }
@@ -93,9 +103,24 @@ pub fn cache_config_fields() -> Obj {
 #[lean_obj::lean_export("Lake.CacheServiceS3Config._fields", module = "Lake.Config.LakeConfig")]
 pub fn cache_service_s3_config_fields() -> Obj {
     LArray::from_vec(vec![
-        config_field_info("artifactEndpoint", "artifactEndpoint", true, false),
-        config_field_info("revisionEndpoint", "revisionEndpoint", true, false),
-        config_field_info("hasPackageScopes", "hasPackageScopes", true, false),
+        config_field_info(
+            name!("artifactEndpoint"),
+            name!("artifactEndpoint"),
+            true,
+            false,
+        ),
+        config_field_info(
+            name!("revisionEndpoint"),
+            name!("revisionEndpoint"),
+            true,
+            false,
+        ),
+        config_field_info(
+            name!("hasPackageScopes"),
+            name!("hasPackageScopes"),
+            true,
+            false,
+        ),
     ])
     .into_obj()
 }
@@ -118,8 +143,8 @@ pub fn cache_service_s3_config_inst_config_fields(_name: &LString) -> Obj {
 )]
 pub fn cache_service_reservoir_config_fields() -> Obj {
     LArray::from_vec(vec![config_field_info(
-        "apiEndpoint",
-        "apiEndpoint",
+        name!("apiEndpoint"),
+        name!("apiEndpoint"),
         true,
         false,
     )])
@@ -141,7 +166,13 @@ pub fn cache_service_reservoir_config_inst_config_fields(_name: &LString) -> Obj
 #[lean_obj::lean_export("Lake.LakeConfig.instConfigFields", module = "Lake.Config.LakeConfig")]
 #[lean_obj::lean_export("Lake.LakeConfig._fields", module = "Lake.Config.LakeConfig")]
 pub fn lake_config_fields() -> Obj {
-    LArray::from_vec(vec![config_field_info("cache", "cache", true, false)]).into_obj()
+    LArray::from_vec(vec![config_field_info(
+        name!("cache"),
+        name!("cache"),
+        true,
+        false,
+    )])
+    .into_obj()
 }
 
 /// `Lake.CacheConfig.instConfigInfo`.

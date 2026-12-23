@@ -23,7 +23,7 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 
@@ -769,12 +769,12 @@ type ImportedEntries = Prod<Name, LArray<Obj>>;
 /// hashes, then `Name.beq` on a hash match, the last registered of equal names winning as in the
 /// `HashMap` `mkExtNameMap` builds. A lookup in that `HashMap` cost 260 ns per entry even with
 /// its data in cache, 62 to 90 ms over the 239 K entries of `import Mathlib`.
-struct ExtByName(slean_leanobj::fx::FxHashMap<u64, Vec<(Name, usize)>>);
+struct ExtByName(slean_base::hash::table::FxHashMap<u64, Vec<(Name, usize)>>);
 
 impl ExtByName {
     fn new(descrs: &LArray<Ext>, start: usize) -> ExtByName {
         use slean_rt::containers::Key as _;
-        let mut m: slean_leanobj::fx::FxHashMap<u64, Vec<(Name, usize)>> = Default::default();
+        let mut m: slean_base::hash::table::FxHashMap<u64, Vec<(Name, usize)>> = Default::default();
         for (i, d) in descrs.iter().enumerate().skip(start) {
             m.entry(d.name().key_hash())
                 .or_default()
@@ -1095,9 +1095,12 @@ fn name_components(n: &Name) -> Vec<slean_olean::summary::Component> {
                 n = pre.clone();
             }
             NameView::Num { pre, i } => {
-                out.push(slean_olean::summary::Component::Num(
-                    i.to_u64().unwrap_or(u64::MAX),
-                ));
+                out.push(match (i.to_u64(), i.limbs()) {
+                    (None, Some(limbs)) => slean_olean::summary::Component::BigNum(limbs.to_vec()),
+                    (k, _) => slean_olean::summary::Component::Num(
+                        k.expect("a number without limbs is a small one"),
+                    ),
+                });
                 n = pre.clone();
             }
         }
@@ -1113,6 +1116,11 @@ fn name_of_components<'a>(
     components.fold(Name::anonymous(), |p, c| match c {
         slean_olean::summary::ComponentRef::Str(s) => Name::str(p, lean_obj::LString::new(s)),
         slean_olean::summary::ComponentRef::Num(k) => Name::num(p, Nat::from_u64(k)),
+        slean_olean::summary::ComponentRef::BigNum(limbs) => {
+            let limb = |b: &[u8]| u64::from_le_bytes(b.try_into().expect("8 bytes"));
+            let limbs: Vec<u64> = limbs.chunks_exact(8).map(limb).collect();
+            Name::num(p, Nat::from_limbs(&limbs))
+        }
     })
 }
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
@@ -1330,9 +1338,9 @@ struct Core<'a> {
     load_ir_sig: bool,
     st: LeanRef<ImportState>,
     /// spec 017 FR27: the summaries of each loaded module's data parts, by module name.
-    summaries: std::cell::RefCell<slean_leanobj::fx::FxHashMap<NameKey, PartSummaries>>,
+    summaries: std::cell::RefCell<slean_base::hash::table::FxHashMap<NameKey, PartSummaries>>,
     /// The names made from summaries' components, each once.
-    imports: std::cell::RefCell<slean_leanobj::fx::FxHashMap<Box<[u8]>, Import>>,
+    imports: std::cell::RefCell<slean_base::hash::table::FxHashMap<Box<[u8]>, Import>>,
     /// The time spent loading modules' data parts and IR parts, and how many loads
     /// (`SLEAN_LOG=env-loader`).
     loads: std::cell::Cell<[(std::time::Duration, usize); 2]>,
@@ -1342,7 +1350,7 @@ struct Core<'a> {
     /// Whether a module was read from `.olean` files the import found ([`Core::refuse_failed`]).
     oleans: std::cell::Cell<bool>,
     /// The modules the walk has come to ([`slean_olean_abi::reader::going_round`]).
-    entered: std::cell::RefCell<slean_leanobj::fx::FxHashSet<NameKey>>,
+    entered: std::cell::RefCell<slean_base::hash::table::FxHashSet<NameKey>>,
 }
 
 /// A module name as a hash map key: its cached hash and `Name.beq`, without making a string of it.
@@ -3264,7 +3272,7 @@ pub fn ir_decl_hashes(entries: &LArray<Obj>) -> Option<std::sync::Arc<[u64]>> {
     use slean_rt::containers::Key as _;
     // By the array's address and its file's identity (a region released and another file mapped
     // there since has other declarations).
-    type Cache = slean_leanobj::fx::FxHashMap<
+    type Cache = slean_base::hash::table::FxHashMap<
         usize,
         (slean_base::file::FileId, Option<std::sync::Arc<[u64]>>),
     >;

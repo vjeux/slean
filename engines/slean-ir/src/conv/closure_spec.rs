@@ -267,7 +267,7 @@ fn copy_name(g: &Name, i: usize, h: &Name) -> Name {
     let of = of.str(&format!("_slean_spec_{i}"));
     let copy = h.comps().iter().fold(of, |n, c| match c {
         Comp::Str(s) => n.str(s),
-        Comp::Num(k) => n.num(*k),
+        c => n.with(c.clone()),
     });
     match (boxed(g), boxed(h)) {
         (true, _) => copy.str("_boxed"),

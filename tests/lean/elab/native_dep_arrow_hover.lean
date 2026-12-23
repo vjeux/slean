@@ -1,8 +1,8 @@
 import Lean
 
 /-!
-spec 027 FR28: `Lowered::commit` in `arena_elab.rs` MUST record the syntax kind's registered term
-elaborator name and `isDisplayableTerm := false` on `TermInfo` nodes (matching
+spec 023 FR114: a term's `TermInfo` has the syntax kind's registered term
+elaborator name and `isDisplayableTerm := false` (
 `elabUsingElabFnsAux` -> `withTermInfoContext'`), so hover on `(α : Type 0) → List α` displays
 `Type 1` with `Lean.Elab.Term.elabDepArrow`'s docstring (`tests/server_interactive/4078.lean`),
 and `IO.processCommands` inside `#eval` (`FullInfoGuard`) MUST retain `SnapshotLeaf.infoTree?`.

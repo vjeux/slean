@@ -118,7 +118,7 @@ impl<'a> Eval<'a> {
                         a.push(v.clone());
                         V::Array(a)
                     }
-                    (_, []) => self.closed(&Name::parse_escaped(&f))?,
+                    (_, []) => self.closed(&Name::printed(&f))?,
                     _ => return Err(format!("unsupported call {f}")),
                 }
             }
@@ -141,6 +141,7 @@ fn dotted(comps: &[Comp]) -> Result<String, String> {
                 parts.push(s.to_string());
             }
             Comp::Num(n) => parts.push(n.to_string()),
+            Comp::Long(n) => parts.push(n.to_string()),
         }
     }
     Ok(parts.join("."))

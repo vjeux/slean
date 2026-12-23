@@ -5,32 +5,29 @@
 
 use lean_obj::{LString, Nat};
 use lean_types::init::prelude::{Name, NameApi as _, ParserDescr, ParserDescrApi as _};
+use slean_base::names::NameLit;
 
-fn n(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
+fn konst(s: NameLit) -> ParserDescr {
+    ParserDescr::r#const(crate::data::names::of(s))
 }
-fn konst(s: &str) -> ParserDescr {
-    ParserDescr::r#const(n(s))
-}
-fn unary(f: &str, p: ParserDescr) -> ParserDescr {
-    ParserDescr::unary(n(f), p)
+fn unary(f: NameLit, p: ParserDescr) -> ParserDescr {
+    ParserDescr::unary(crate::data::names::of(f), p)
 }
 fn and_then(a: ParserDescr, b: ParserDescr) -> ParserDescr {
-    ParserDescr::binary(n("andthen"), a, b)
+    ParserDescr::binary(lean_name!("andthen"), a, b)
 }
 fn or_else(a: ParserDescr, b: ParserDescr) -> ParserDescr {
-    ParserDescr::binary(n("orelse"), a, b)
+    ParserDescr::binary(lean_name!("orelse"), a, b)
 }
 fn sym(s: &str) -> ParserDescr {
     ParserDescr::symbol(LString::new(s))
 }
 fn term() -> ParserDescr {
-    ParserDescr::cat(n("term"), Nat::small(0))
+    ParserDescr::cat(lean_name!("term"), Nat::small(0))
 }
 fn node(kind: &str, p: ParserDescr) -> ParserDescr {
     ParserDescr::node(
-        n(&format!("Lean.Elab.ConfigEval.{kind}")),
+        Name::str(lean_name!("Lean.Elab.ConfigEval"), LString::new(kind)),
         Nat::small(1022),
         p,
     )
@@ -38,7 +35,7 @@ fn node(kind: &str, p: ParserDescr) -> ParserDescr {
 fn antiquot_node(kind: &str, p: ParserDescr) -> ParserDescr {
     ParserDescr::node_with_antiquot(
         LString::new(kind),
-        n(&format!("Lean.Elab.ConfigEval.{kind}")),
+        Name::str(lean_name!("Lean.Elab.ConfigEval"), LString::new(kind)),
         p,
     )
 }
@@ -49,7 +46,10 @@ fn ensure_command(kind: &str, kw: &str) -> ParserDescr {
         kind,
         and_then(
             and_then(
-                and_then(unary("optional", konst("visibility")), konst("attrKind")),
+                and_then(
+                    unary(name!("optional"), konst(name!("visibility"))),
+                    konst(name!("attrKind")),
+                ),
                 sym(kw),
             ),
             term(),
@@ -68,18 +68,18 @@ fn declare_command(kind: &str, kw: &str) -> ParserDescr {
                     and_then(
                         and_then(
                             and_then(
-                                unary("optional", konst("docComment")),
-                                unary("optional", konst("visibility")),
+                                unary(name!("optional"), konst(name!("docComment"))),
+                                unary(name!("optional"), konst(name!("visibility"))),
                             ),
                             sym(kw),
                         ),
-                        konst("ident"),
+                        konst(name!("ident")),
                     ),
-                    konst("ident"),
+                    konst(name!("ident")),
                 ),
-                unary("many", konst("bracketedBinder")),
+                unary(name!("many"), konst(name!("bracketedBinder"))),
             ),
-            unary("optional", config_entries()),
+            unary(name!("optional"), config_entries()),
         ),
     )
 }
@@ -132,7 +132,7 @@ pub fn config_entry_omit() -> ParserDescr {
         "configEntryOmit",
         and_then(
             ParserDescr::non_reserved_symbol(LString::new("omit "), false),
-            ParserDescr::sep_by1(konst("ident"), LString::new(","), sym(", "), true),
+            ParserDescr::sep_by1(konst(name!("ident")), LString::new(","), sym(", "), true),
         ),
     )
 }
@@ -145,11 +145,14 @@ pub fn config_entry_handler_key_prefix() -> ParserDescr {
     antiquot_node(
         "configEntryHandlerKeyPrefix",
         and_then(
-            konst("ident"),
+            konst(name!("ident")),
             unary(
-                "optional",
+                name!("optional"),
                 and_then(
-                    and_then(and_then(konst("noWs"), sym(".")), konst("noWs")),
+                    and_then(
+                        and_then(konst(name!("noWs")), sym(".")),
+                        konst(name!("noWs")),
+                    ),
                     sym("*"),
                 ),
             ),
@@ -207,7 +210,7 @@ pub fn config_entry() -> ParserDescr {
     antiquot_node(
         "configEntry",
         unary(
-            "ppGroup",
+            name!("ppGroup"),
             or_else(config_entry_omit(), config_entry_handler()),
         ),
     )
@@ -220,7 +223,10 @@ pub fn config_entry() -> ParserDescr {
 pub fn config_entries() -> ParserDescr {
     antiquot_node(
         "configEntries",
-        and_then(sym(" where"), unary("sepByIndentSemicolon", config_entry())),
+        and_then(
+            sym(" where"),
+            unary(name!("sepByIndentSemicolon"), config_entry()),
+        ),
     )
 }
 /// `defEvalConfigItemCmd`: `(docComment)? (visibility)? attrKind "def_eval_config_item " ident
@@ -240,22 +246,22 @@ pub fn def_eval_config_item_cmd() -> ParserDescr {
                             and_then(
                                 and_then(
                                     and_then(
-                                        unary("optional", konst("docComment")),
-                                        unary("optional", konst("visibility")),
+                                        unary(name!("optional"), konst(name!("docComment"))),
+                                        unary(name!("optional"), konst(name!("visibility"))),
                                     ),
-                                    konst("attrKind"),
+                                    konst(name!("attrKind")),
                                 ),
                                 sym("def_eval_config_item "),
                             ),
-                            konst("ident"),
+                            konst(name!("ident")),
                         ),
-                        unary("many", konst("bracketedBinder")),
+                        unary(name!("many"), konst(name!("bracketedBinder"))),
                     ),
                     sym(" for "),
                 ),
-                konst("ident"),
+                konst(name!("ident")),
             ),
-            unary("optional", config_entries()),
+            unary(name!("optional"), config_entries()),
         ),
     )
 }

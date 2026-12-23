@@ -19,6 +19,7 @@ pub mod layout;
 
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
+use slean_base::names::{self, Part};
 use std::fmt::Write as _;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
@@ -394,39 +395,15 @@ fn split_top_level(s: &str) -> Vec<String> {
     out
 }
 
-// ---- Lean's name mangling (a port of Lean's `Name.mangle`, as slean-ir's `Name::mangle`)
-
-enum Comp {
-    Str(String),
-    Num(u64),
-}
-
-/// The name Lean prints as `s` (`Name.toString`): a `«…»` component taken verbatim, any other
-/// all-digit component a numeric one (`_private.M.0.f`).
-fn parse_name(s: &str) -> Vec<Comp> {
-    let mut comps = Vec::new();
-    let mut rest = s;
-    while !rest.is_empty() {
-        let (comp, after) = if let Some(r) = rest.strip_prefix('«') {
-            let end = r.find('»').unwrap_or(r.len());
-            (
-                Comp::Str(r[..end].to_string()),
-                r.get(end + '»'.len_utf8()..).unwrap_or(""),
-            )
-        } else {
-            let end = rest.find('.').unwrap_or(rest.len());
-            let c = &rest[..end];
-            let comp = match c.parse::<u64>() {
-                Ok(i) if c.bytes().all(|b| b.is_ascii_digit()) => Comp::Num(i),
-                _ => Comp::Str(c.to_string()),
-            };
-            (comp, &rest[end..])
-        };
-        comps.push(comp);
-        rest = after.strip_prefix('.').unwrap_or(after);
+/// The last part of the name that Lean prints as `lean`, a type's or a constructor's: a word, no number.
+pub fn last_part(lean: &str) -> &str {
+    match names::printed(lean).last() {
+        Some(Part::Str(last)) => last,
+        _ => lean,
     }
-    comps
 }
+
+// ---- Lean's name mangling (a port of Lean's `Name.mangle`, as slean-ir's `Name::mangle`)
 
 /// `String.Internal.mangle`.
 fn mangle_str(s: &str) -> String {
@@ -471,18 +448,18 @@ fn check_disambiguation(s: &[u8]) -> bool {
     }
 }
 
-fn need_disambiguation(prev: &[Comp], next: &str) -> bool {
-    matches!(prev.last(), Some(Comp::Str(s)) if s.ends_with('_'))
+fn need_disambiguation(prev: &[Part<'_>], next: &str) -> bool {
+    matches!(prev.last(), Some(Part::Str(s)) if s.ends_with('_'))
         || check_disambiguation(next.as_bytes())
 }
 
 /// `Name.mangleAux`.
-fn mangle_aux(n: &[Comp], r: &mut String) {
+fn mangle_aux(n: &[Part<'_>], r: &mut String) {
     let Some((last, init)) = n.split_last() else {
         return;
     };
     match last {
-        Comp::Str(s) => {
+        Part::Str(s) => {
             let m = mangle_str(s);
             if init.is_empty() {
                 if check_disambiguation(m.as_bytes()) {
@@ -499,12 +476,12 @@ fn mangle_aux(n: &[Comp], r: &mut String) {
                 r.push_str(&m);
             }
         }
-        Comp::Num(i) => {
+        Part::Num(_) | Part::Big(_) => {
             if !init.is_empty() {
                 mangle_aux(init, r);
                 r.push('_');
             }
-            let _ = write!(r, "{i}_");
+            let _ = write!(r, "{last}_");
         }
     }
 }
@@ -512,7 +489,7 @@ fn mangle_aux(n: &[Comp], r: &mut String) {
 /// `Name.mangle "l_"`: the C symbol of the declaration Lean prints as `lean`.
 pub fn mangle(lean: &str) -> String {
     let mut r = String::from("l_");
-    mangle_aux(&parse_name(lean), &mut r);
+    mangle_aux(&names::printed(lean).collect::<Vec<_>>(), &mut r);
     r
 }
 
@@ -521,7 +498,7 @@ pub fn mangle(lean: &str) -> String {
 /// `Name.mangle ""` (`mkModuleInitializationFunctionName`).
 pub fn module_initializer(module: &str) -> String {
     let mut r = String::new();
-    mangle_aux(&parse_name(module), &mut r);
+    mangle_aux(&names::printed(module).collect::<Vec<_>>(), &mut r);
     r
 }
 

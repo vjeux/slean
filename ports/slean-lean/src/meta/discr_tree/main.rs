@@ -16,7 +16,7 @@ use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::ParamInfo;
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
 
-crate::static_name! {
+names! {
     N_DISCR_TREE_TMP = "_discr_tree_tmp";
     N_NAT = "Nat";
     N_NAT_SUCC = "Nat.succ";
@@ -25,7 +25,6 @@ crate::static_name! {
     N_OF_NAT_OF_NAT = "OfNat.ofNat";
     N_ADD_ADD = "Add.add";
     N_HADD_HADD = "HAdd.hAdd";
-    N_EQ = "Eq";
 }
 
 /// `Key.arity`.

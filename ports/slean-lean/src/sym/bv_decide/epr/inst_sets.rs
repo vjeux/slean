@@ -29,11 +29,11 @@ use crate::data::data::union_find as uf;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    TO_BV_AUX = "Std.Tactic.BVDecide.EPR.BitVec.toBvAux",
-    BEQ_BEQ = "BEq.beq",
-    EQ = "Eq",
-    META_TACTIC_BV_EPR_INST_SETS = "Meta.Tactic.bv.epr.instSets",
+names! {
+    TO_BV_AUX = "Std.Tactic.BVDecide.EPR.BitVec.toBvAux";
+    BEQ_BEQ = "BEq.beq";
+    EQ = "Eq";
+    META_TACTIC_BV_EPR_INST_SETS = "Meta.Tactic.bv.epr.instSets";
 }
 
 fn nat(n: usize) -> Nat {

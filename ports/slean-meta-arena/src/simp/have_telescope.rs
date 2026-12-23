@@ -8,7 +8,8 @@ use super::{Res, Simp, SimpHost, dsimp, get_proof, mk_const, simp, with_new_lemm
 use crate::Checker;
 use crate::R;
 use crate::defeq::eqv;
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
+use slean_base::name;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
@@ -182,7 +183,7 @@ fn lam<C: SimpHost>(chk: &mut Checker<'_, C>, n: NameId, t: ExprId, b: ExprId) -
 
 /// `mkApp2 (mkConst ``Eq.refl [u]) a b`
 fn eq_refl<C: SimpHost>(chk: &mut Checker<'_, C>, u: LevelId, a: ExprId, b: ExprId) -> ExprId {
-    let k = mk_const(chk, "Eq.refl", &[u]);
+    let k = mk_const(chk, name!("Eq.refl"), &[u]);
     chk.st.mk_apps(k, &[a, b])
 }
 
@@ -207,7 +208,7 @@ fn aux<C: SimpHost>(
     if !tel.used.get(i).copied().unwrap_or(true) {
         // An unused `have`: not entered; the body simplified with a dummy for its variable
         // (`Expr.abstract` passes over a constant).
-        let dummy = mk_const(chk, "_simp_let_unused_dummy", &[]);
+        let dummy = mk_const(chk, name!("_simp_let_unused_dummy"), &[]);
         xs.push(dummy);
         let rb = aux(chk, s, tel, b, i + 1, xs);
         xs.pop();
@@ -218,11 +219,11 @@ fn aux<C: SimpHost>(
         let expr_init = chk.st.mk_app(init_fn, v);
         let expr_result = chk.lower_loose_bvars(rb.expr_result, 1, 1);
         let proof = if rb.modified {
-            let k = mk_const(chk, "have_unused_dep'", &us);
+            let k = mk_const(chk, name!("have_unused_dep'"), &us);
             let h = lam(chk, n, t, rb.proof);
             chk.st.mk_apps(k, &[t, expr_type, v, init_fn, expr, h])
         } else {
-            let k = mk_const(chk, "have_unused'", &us);
+            let k = mk_const(chk, name!("have_unused'"), &us);
             let refl = eq_refl(chk, info.level, expr_type, expr);
             chk.st.mk_apps(k, &[t, expr_type, v, expr, expr, refl])
         };
@@ -259,7 +260,7 @@ fn aux<C: SimpHost>(
         let expr_init = chk.st.mk_app(init_fn, v);
         let expr_result = chk.st.mk_let(n, t, v2, rb.expr_result, true);
         let (proof, modified) = if rb.modified {
-            let k = mk_const(chk, "have_body_congr_dep'", &us);
+            let k = mk_const(chk, name!("have_body_congr_dep'"), &us);
             let h = lam(chk, n, t, rb.proof);
             (chk.st.mk_apps(k, &[t, ty_fn, v2, init_fn, f, h]), true)
         } else {
@@ -302,19 +303,19 @@ fn aux<C: SimpHost>(
     let (proof, modified) = match (val_modified, rb.modified) {
         (false, false) => (eq_refl(chk, info.level, expr_type, expr), false),
         (true, false) => {
-            let k = mk_const(chk, "have_val_congr'", &us);
+            let k = mk_const(chk, name!("have_val_congr'"), &us);
             (
                 chk.st.mk_apps(k, &[t, expr_type, v, v2, init_fn, vproof]),
                 true,
             )
         }
         (false, true) => {
-            let k = mk_const(chk, "have_body_congr'", &us);
+            let k = mk_const(chk, name!("have_body_congr'"), &us);
             let h = lam(chk, n, t, rb.proof);
             (chk.st.mk_apps(k, &[t, expr_type, v, init_fn, f, h]), true)
         }
         (true, true) => {
-            let k = mk_const(chk, "have_congr'", &us);
+            let k = mk_const(chk, name!("have_congr'"), &us);
             let h = lam(chk, n, t, rb.proof);
             (
                 chk.st
@@ -397,15 +398,15 @@ fn detect_simp_have_lemma<C: SimpHost>(
         let ExprView::Const(c, _) = chk.st.expr_view(g) else {
             return None;
         };
-        (c == super::name(chk, "id")).then_some((ty, p))
+        (c == super::name(chk, name!("id"))).then_some((ty, p))
     };
     let (eq, proof1) = id_args(chk, proof)?;
-    if !super::is_app_of_arity(chk, eq, "Eq", 3) {
+    if !super::is_app_of_arity(chk, eq, name!("Eq"), 3) {
         return None;
     }
     let (eq1, proof2) = id_args(chk, proof1)?;
     let eq1 = chk.cleanup_annotations(eq1);
-    if !super::is_app_of_arity(chk, eq1, "Eq", 3) {
+    if !super::is_app_of_arity(chk, eq1, name!("Eq"), 3) {
         return None;
     }
     let (_, args) = chk.spine(eq1);
@@ -415,12 +416,12 @@ fn detect_simp_have_lemma<C: SimpHost>(
         return None;
     };
     let lemma = [
-        "have_unused_dep'",
-        "have_unused'",
-        "have_body_congr_dep'",
-        "have_val_congr'",
-        "have_body_congr'",
-        "have_congr'",
+        name!("have_unused_dep'"),
+        name!("have_unused'"),
+        name!("have_body_congr_dep'"),
+        name!("have_val_congr'"),
+        name!("have_body_congr'"),
+        name!("have_congr'"),
     ]
     .iter()
     .any(|&l| c == super::name(chk, l));
@@ -456,10 +457,10 @@ pub(super) fn simp_have_telescope<C: SimpHost>(
         return Ok(Res::of(e));
     }
     let u = info.level;
-    let eq = mk_const(chk, "Eq", &[u]);
+    let eq = mk_const(chk, name!("Eq"), &[u]);
     let inner_prop = chk.st.mk_apps(eq, &[r.expr_type, r.expr_init, r.expr]);
     let outer_prop = chk.st.mk_apps(eq, &[r.expr_type, e, r.expr_result]);
-    let id = mk_const(chk, "id", &[LevelId::ZERO]);
+    let id = mk_const(chk, name!("id"), &[LevelId::ZERO]);
     let inner = chk.st.mk_apps(id, &[inner_prop, r.proof]);
     let proof = chk.st.mk_apps(id, &[outer_prop, inner]);
     C::simp_check_have(chk, [r.expr_result, proof])?;

@@ -4,7 +4,7 @@
 
 #![forbid(unsafe_code)]
 
-use super::quote::{self, name};
+use super::quote;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 
@@ -13,11 +13,11 @@ use lean_types::init::prelude::{Name, Syntax, TSyntax};
 #[lean_obj::lean_export("_private.Lake.DSL.Meta.0.Lake.DSL.expandCmdDo")]
 pub fn expand_cmd_do(stx: TSyntax) -> LArray<TSyntax> {
     let stx = Syntax::from_obj(stx.into_obj());
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.cmdDo")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.cmdDo")) {
         return LArray::new();
     }
     let c = quote::arg(&stx, 0);
-    let cmds = if quote::is_of_kind(&c, &name("group")) {
+    let cmds = if quote::is_of_kind(&c, &lean_name!("group")) {
         quote::args(&quote::arg(&c, 1))
     } else {
         vec![c]
@@ -53,7 +53,7 @@ pub fn elab_meta_if(
     let ill_formed = |m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax| {
         throw_error_at::<_, ()>(m, stx, msg("ill-formed meta if command"))
     };
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.metaIf")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.metaIf")) {
         return ill_formed(m, &stx);
     }
     let c = quote::arg(&stx, 2);
@@ -61,7 +61,9 @@ pub fn elab_meta_if(
     let else_part = quote::arg(&stx, 5);
     let e = if slean_init::core_data::init::meta::defs::syntax_is_none(&else_part) {
         None
-    } else if quote::is_of_kind(&else_part, &name("null")) && quote::args(&else_part).len() == 2 {
+    } else if quote::is_of_kind(&else_part, &lean_name!("null"))
+        && quote::args(&else_part).len() == 2
+    {
         Some(quote::arg(&else_part, 1))
     } else {
         return ill_formed(m, &stx);
@@ -73,7 +75,7 @@ pub fn elab_meta_if(
     let eval = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::TermFamily>(
         1,
         move |m, _vars| {
-            let bool_ty = slean_lean::data::vocab::expr::mk_const(name("Bool"), {
+            let bool_ty = slean_lean::data::vocab::expr::mk_const(lean_name!("Bool"), {
                 use lean_types::ListApi;
                 lean_types::List::nil()
             });
@@ -136,7 +138,7 @@ pub fn elab_run_io(
     use lean_types::containers::OptionApi;
     use lean_types::lean::core_m::ContextApi;
     use lean_types::lean::expr::Expr;
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.runIO")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.runIO")) {
         return throw_unsupported_syntax(m).map(Expr::from_obj);
     }
     let tk = quote::arg(&stx, 0);
@@ -169,7 +171,7 @@ pub fn elab_run_io(
                     Name::anonymous()
                 },
             )?;
-            let io_const = slean_lean::data::vocab::expr::mk_const(name("IO"), nil());
+            let io_const = slean_lean::data::vocab::expr::mk_const(lean_name!("IO"), nil());
             let ty = expected.get().cloned().unwrap_or(mvar);
             let expected_type = slean_lean::data::vocab::expr::mk_app(io_const.clone(), ty);
             // `(do $t)`
@@ -177,7 +179,7 @@ pub fn elab_run_io(
             use lean_types::init::prelude::SyntaxApi;
             let do_stx = Syntax::node(
                 info.clone(),
-                name("Lean.Parser.Term.do"),
+                lean_name!("Lean.Parser.Term.do"),
                 LArray::from_vec(vec![
                     Syntax::atom(info, lean_obj::LString::new("do")),
                     t.clone(),
@@ -204,12 +206,12 @@ pub fn elab_run_io(
             }
             let v = slean_lean::meta::app_builder::exports::mk_app_m(
                 m.inner_mut(),
-                name("Lake.DSL.toExprIO"),
+                lean_name!("Lake.DSL.toExprIO"),
                 LArray::from_vec(vec![v]),
             )?;
             let io_expr_ty = slean_lean::data::vocab::expr::mk_app(
                 io_const,
-                slean_lean::data::vocab::expr::mk_const(name("Lean.Expr"), nil()),
+                slean_lean::data::vocab::expr::mk_const(lean_name!("Lean.Expr"), nil()),
             );
             // `DefinitionSafety.safe`, `checkMeta := true`
             let io: Obj = slean_lean::meta::eval::exports::eval_expr(

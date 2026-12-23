@@ -3,7 +3,7 @@
 //! decoding the proof, for `order_decls`) are the constants its decoded term refers to
 //! (`collect_consts`).
 
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_olean::closure::{SearchPath, mod_name, open_closure};
 use slean_olean::decls::{closure_infos, closure_infos_lazy, collect_consts};
 use slean_term::{ExprId, Terms};

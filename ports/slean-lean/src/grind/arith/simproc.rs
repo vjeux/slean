@@ -9,7 +9,6 @@
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_of, spine};
-use crate::name;
 use lean_obj::{Int, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, LiteralView};
@@ -20,39 +19,39 @@ use lean_types::monad::{MetaM, MetaSimpM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    NAT = "Nat",
-    INT = "Int",
-    BIT_VEC = "BitVec",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    INT64 = "Int64",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    SEMIRING = "Lean.Grind.Semiring",
-    RING = "Lean.Grind.Ring",
-    FIELD = "Lean.Grind.Field",
-    POW_ZERO = "Lean.Grind.Semiring.pow_zero",
-    POW_ONE = "Lean.Grind.Semiring.pow_one",
-    HPOW = "HPow.hPow",
-    HDIV = "HDiv.hDiv",
-    HMUL = "HMul.hMul",
-    HMUL_CLASS = "HMul",
-    INV = "Inv",
-    INV_INV = "Inv.inv",
-    DIV_EQ_MUL_INV = "Lean.Grind.Field.div_eq_mul_inv",
-    OF_NAT = "OfNat.ofNat",
-    INST_OF_NAT_NAT = "instOfNatNat",
-    INST_OF_NAT = "instOfNat",
-    NAT_CAST = "NatCast.natCast",
-    INT_CAST = "IntCast.intCast",
-    NATCAST_EQ_OFNAT = "Lean.Grind.Semiring.natCast_eq_ofNat",
-    NEG = "Neg",
-    NEG_NEG = "Neg.neg",
-    INTCAST_NONPOS = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonpos",
-    INTCAST_NONNEG = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonneg",
+names! {
+    NAT = "Nat";
+    INT = "Int";
+    BIT_VEC = "BitVec";
+    UINT8 = "UInt8";
+    UINT16 = "UInt16";
+    UINT32 = "UInt32";
+    INT64 = "Int64";
+    INT8 = "Int8";
+    INT16 = "Int16";
+    INT32 = "Int32";
+    SEMIRING = "Lean.Grind.Semiring";
+    RING = "Lean.Grind.Ring";
+    FIELD = "Lean.Grind.Field";
+    POW_ZERO = "Lean.Grind.Semiring.pow_zero";
+    POW_ONE = "Lean.Grind.Semiring.pow_one";
+    HPOW = "HPow.hPow";
+    HDIV = "HDiv.hDiv";
+    HMUL = "HMul.hMul";
+    HMUL_CLASS = "HMul";
+    INV = "Inv";
+    INV_INV = "Inv.inv";
+    DIV_EQ_MUL_INV = "Lean.Grind.Field.div_eq_mul_inv";
+    OF_NAT = "OfNat.ofNat";
+    INST_OF_NAT_NAT = "instOfNatNat";
+    INST_OF_NAT = "instOfNat";
+    NAT_CAST = "NatCast.natCast";
+    INT_CAST = "IntCast.intCast";
+    NATCAST_EQ_OFNAT = "Lean.Grind.Semiring.natCast_eq_ofNat";
+    NEG = "Neg";
+    NEG_NEG = "Neg.neg";
+    INTCAST_NONPOS = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonpos";
+    INTCAST_NONNEG = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonneg";
 }
 
 fn meta<'b, 'a>(m: &'b mut MetaSimpM<'a>) -> &'b mut MetaM<'a> {
@@ -621,10 +620,10 @@ pub fn add_simproc(
     Ok(s)
 }
 
-name! {
-    NFI_INV = "Inv.inv",
-    NFI_NAT_CAST = "NatCast.natCast",
-    NFI_OF_NAT = "OfNat.ofNat",
+names! {
+    NFI_INV = "Inv.inv";
+    NFI_NAT_CAST = "NatCast.natCast";
+    NFI_OF_NAT = "OfNat.ofNat";
 }
 
 /// `normFieldInv` (simproc): an inverse in a field normalized to its numeral value
@@ -665,8 +664,8 @@ pub fn norm_field_inv(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     Ok(step_done(expr, Some(h)))
 }
 
-name! {
-    NPRI_HPOW = "HPow.hPow",
+names! {
+    NPRI_HPOW = "HPow.hPow";
 }
 
 /// `normPowRatInt` (dsimproc): a rational numeral to a nonnegative integer numeral power

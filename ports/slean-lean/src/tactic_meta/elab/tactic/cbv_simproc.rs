@@ -17,15 +17,15 @@ use lean_types::{ListApi as _, OptionApi as _};
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    N_SIMPROC = "Lean.Meta.Sym.Simp.Simproc",
-    K_CBV_SIMPROC_PATTERN = "Lean.Parser.cbvSimprocPattern",
-    K_CBV_SIMPROC_PATTERN_BUILTIN = "Lean.Parser.cbvSimprocPatternBuiltin",
-    N_REGISTER_BUILTIN_CBV_SIMPROC = "Lean.Meta.Tactic.Cbv.registerBuiltinCbvSimproc",
-    N_LIST_TO_ARRAY = "List.toArray",
-    N_LIST_NIL = "List.nil",
-    N_LIST_CONS = "List.cons",
-    N_DISCR_TREE_KEY = "Lean.Meta.DiscrTree.Key",
+names! {
+    N_SIMPROC = "Lean.Meta.Sym.Simp.Simproc";
+    K_CBV_SIMPROC_PATTERN = "Lean.Parser.cbvSimprocPattern";
+    K_CBV_SIMPROC_PATTERN_BUILTIN = "Lean.Parser.cbvSimprocPatternBuiltin";
+    N_REGISTER_BUILTIN_CBV_SIMPROC = "Lean.Meta.Tactic.Cbv.registerBuiltinCbvSimproc";
+    N_LIST_TO_ARRAY = "List.toArray";
+    N_LIST_NIL = "List.nil";
+    N_LIST_CONS = "List.cons";
+    N_DISCR_TREE_KEY = "Lean.Meta.DiscrTree.Key";
 }
 
 /// `elabCbvSimprocPattern stx`: the pattern term, elaborated in a fresh `TermElabM`

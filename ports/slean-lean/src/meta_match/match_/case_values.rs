@@ -10,13 +10,13 @@ use lean_types::lean::expr::{BinderInfo, Expr, FVarId, MVarId};
 use lean_types::lean::meta::r#match::case_values::{CaseValuesSubgoal, CaseValuesSubgoalApi};
 use lean_types::prelude::*;
 
-crate::meta_match_name! {
-    CASE_VALUE = "caseValue",
-    CASE_VALUES = "caseValues",
-    NOT = "Not",
-    DITE = "dite",
-    CASE = "case",
-    H = "h",
+names! {
+    CASE_VALUE = "caseValue";
+    CASE_VALUES = "caseValues";
+    NOT = "Not";
+    DITE = "dite";
+    CASE = "case";
+    H = "h";
 }
 
 /// `caseValue mvarId fvarId value hName`: splits the goal `... |- C x` (`x` is `fvarId`) into

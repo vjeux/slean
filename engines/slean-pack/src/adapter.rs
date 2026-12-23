@@ -19,11 +19,9 @@ use crate::raw::{Error as PackError, Pack};
 use crate::tables::{DeclTables, ListTable, Most, ValueTable};
 use crate::terms::TermTables;
 use crate::write::{self, Section};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::part::Part;
-use slean_olean::decode::{
-    ConstantInfo, ConstantVal, Decoder, DefinitionSafety, QuotKind, RecursorRule, ReducibilityHints,
-};
+use slean_olean::decode::{ConstantInfo, Decoder};
 use slean_olean::encode::{EncNode, Encoder, Hid};
 use slean_olean::image::{
     Image, Ptr, TAG_ARRAY, TAG_MPZ, TAG_REF, TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
@@ -32,6 +30,10 @@ use slean_olean::image::{
 use slean_olean::module::ModuleData;
 use slean_olean::term::TermsSink;
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+use slean_term::decl::{
+    AxiomVal, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal,
+    OpaqueVal, QuotKind, QuotVal, RecursorRule, RecursorVal, ReducibilityHints, TheoremVal,
+};
 use slean_term::{Builder, ExprId, NameId, Store, Terms, TermsMut};
 use std::fmt;
 
@@ -295,11 +297,7 @@ fn verify_exprs(
     b: &Builder<'_>,
     candidates: &[(u64, ExprId)],
 ) -> Result<FxHashMap<u64, ExprId>> {
-    let first = img
-        .parts()
-        .first()
-        .ok_or_else(|| slean_olean::error::Error::Corrupt("no part".into()))?;
-    let mut encd = Encoder::new(b, first.header().version);
+    let mut encd = Encoder::new(b);
     let mut ok = FxHashMap::default();
     for &(addr, e) in candidates {
         // An object that decodes as an expression Lean could not have made (more loose bound
@@ -436,52 +434,39 @@ fn const_row(
     module: u32,
 ) -> Result<ConstRow> {
     use const_kind::*;
-    let cv = ci.cv();
+    let cv = ci.cval();
     let lp: Vec<u32> = cv.level_params.iter().map(|n| n.0).collect();
     let level_params = enc.lists.intern(&lp)?;
     let v = &mut enc.values;
     let ctor = |v: &mut ValueTable, k: u8, refs: &[Ref]| v.intern(value_kind::CTOR, k, refs, &[]);
     let (kind, flags, value, extra) = match ci {
-        ConstantInfo::Axiom { is_unsafe, .. } => (AXIOM, *is_unsafe as u8, NONE, NONE),
-        ConstantInfo::Defn {
+        ConstantInfo::Axiom(AxiomVal { is_unsafe, .. }) => (AXIOM, *is_unsafe as u8, NONE, NONE),
+        ConstantInfo::Defn(DefinitionVal {
             value,
             hints,
             safety,
             all,
             ..
-        } => {
+        }) => {
             let all = name_array(v, all)?;
-            let s = match safety {
-                DefinitionSafety::Unsafe => 0,
-                DefinitionSafety::Safe => 1,
-                DefinitionSafety::Partial => 2,
-            };
             let x = ctor(v, DEFN, &[all, Ref::Scalar(hints_scalar(hints))])?;
-            (DEFN, s, value.0, x)
+            (DEFN, *safety as u8, value.0, x)
         }
-        ConstantInfo::Thm { value, all, .. } => {
+        ConstantInfo::Thm(TheoremVal { value, all, .. }) => {
             let all = name_array(v, all)?;
             (THM, 0, value.0, ctor(v, THM, &[all])?)
         }
-        ConstantInfo::Opaque {
+        ConstantInfo::Opaque(OpaqueVal {
             value,
             is_unsafe,
             all,
             ..
-        } => {
+        }) => {
             let all = name_array(v, all)?;
             (OPAQUE, *is_unsafe as u8, value.0, ctor(v, OPAQUE, &[all])?)
         }
-        ConstantInfo::Quot { kind, .. } => {
-            let k = match kind {
-                QuotKind::Type => 0,
-                QuotKind::Ctor => 1,
-                QuotKind::Lift => 2,
-                QuotKind::Ind => 3,
-            };
-            (QUOT, k, NONE, NONE)
-        }
-        ConstantInfo::Induct {
+        ConstantInfo::Quot(QuotVal { kind, .. }) => (QUOT, *kind as u8, NONE, NONE),
+        ConstantInfo::Induct(InductiveVal {
             num_params,
             num_indices,
             all,
@@ -491,7 +476,7 @@ fn const_row(
             is_unsafe,
             is_reflexive,
             ..
-        } => {
+        }) => {
             let (all, ctors) = (name_array(v, all)?, name_array(v, ctors)?);
             let x = ctor(
                 v,
@@ -507,14 +492,14 @@ fn const_row(
             let fl = (*is_rec as u8) | (*is_unsafe as u8) << 1 | (*is_reflexive as u8) << 2;
             (INDUCT, fl, NONE, x)
         }
-        ConstantInfo::Ctor {
+        ConstantInfo::Ctor(ConstructorVal {
             induct,
             cidx,
             num_params,
             num_fields,
             is_unsafe,
             ..
-        } => {
+        }) => {
             let x = ctor(
                 v,
                 CTOR,
@@ -527,7 +512,7 @@ fn const_row(
             )?;
             (CTOR, *is_unsafe as u8, NONE, x)
         }
-        ConstantInfo::Rec {
+        ConstantInfo::Rec(RecursorVal {
             all,
             num_params,
             num_indices,
@@ -537,7 +522,7 @@ fn const_row(
             k,
             is_unsafe,
             ..
-        } => {
+        }) => {
             let all = name_array(v, all)?;
             let rules: Vec<Ref> = rules
                 .iter()
@@ -936,10 +921,10 @@ pub fn const_info(
         }
     };
     Ok(match row.kind {
-        AXIOM => ConstantInfo::Axiom {
-            cv,
+        AXIOM => ConstantInfo::Axiom(AxiomVal {
+            cval: cv,
             is_unsafe: row.flags != 0,
-        },
+        }),
         DEFN => {
             let x = extra()?;
             let [all, h] = x.as_slice() else {
@@ -952,58 +937,49 @@ pub fn const_info(
                     u32::try_from(n - 2).map_err(|_| bad("a definition height"))?,
                 ),
             };
-            let safety = match row.flags {
-                0 => DefinitionSafety::Unsafe,
-                1 => DefinitionSafety::Safe,
-                _ => DefinitionSafety::Partial,
-            };
-            ConstantInfo::Defn {
-                cv,
+            ConstantInfo::Defn(DefinitionVal {
+                cval: cv,
                 value: value()?,
                 hints,
-                safety,
+                safety: DefinitionSafety::from_u8(row.flags)
+                    .ok_or_else(|| bad("a definition's safety"))?,
                 all: names(*all)?,
-            }
+            })
         }
         THM => {
             let x = extra()?;
             let [all] = x.as_slice() else {
                 return Err(bad("a theorem's fields"));
             };
-            ConstantInfo::Thm {
-                cv,
+            ConstantInfo::Thm(TheoremVal {
+                cval: cv,
                 value: value()?,
                 all: names(*all)?,
-            }
+            })
         }
         OPAQUE => {
             let x = extra()?;
             let [all] = x.as_slice() else {
                 return Err(bad("an opaque's fields"));
             };
-            ConstantInfo::Opaque {
-                cv,
+            ConstantInfo::Opaque(OpaqueVal {
+                cval: cv,
                 value: value()?,
                 is_unsafe: row.flags != 0,
                 all: names(*all)?,
-            }
+            })
         }
-        QUOT => ConstantInfo::Quot {
-            cv,
-            kind: match row.flags {
-                0 => QuotKind::Type,
-                1 => QuotKind::Ctor,
-                2 => QuotKind::Lift,
-                _ => QuotKind::Ind,
-            },
-        },
+        QUOT => ConstantInfo::Quot(QuotVal {
+            cval: cv,
+            kind: QuotKind::from_u8(row.flags).ok_or_else(|| bad("a quotient constant's kind"))?,
+        }),
         INDUCT => {
             let x = extra()?;
             let [all, ctors, np, ni, nn] = x.as_slice() else {
                 return Err(bad("an inductive's fields"));
             };
-            ConstantInfo::Induct {
-                cv,
+            ConstantInfo::Induct(InductiveVal {
+                cval: cv,
                 num_params: scalar(*np)?,
                 num_indices: scalar(*ni)?,
                 all: names(*all)?,
@@ -1012,21 +988,21 @@ pub fn const_info(
                 is_rec: row.flags & 1 != 0,
                 is_unsafe: row.flags & 2 != 0,
                 is_reflexive: row.flags & 4 != 0,
-            }
+            })
         }
         CTOR => {
             let x = extra()?;
             let [Ref::Name(induct), cidx, np, nf] = x.as_slice() else {
                 return Err(bad("a constructor's fields"));
             };
-            ConstantInfo::Ctor {
-                cv,
+            ConstantInfo::Ctor(ConstructorVal {
+                cval: cv,
                 induct: NameId(*induct),
                 cidx: scalar(*cidx)?,
                 num_params: scalar(*np)?,
                 num_fields: scalar(*nf)?,
                 is_unsafe: row.flags != 0,
-            }
+            })
         }
         REC => {
             let x = extra()?;
@@ -1051,8 +1027,8 @@ pub fn const_info(
                     rhs: ExprId(*rhs),
                 });
             }
-            ConstantInfo::Rec {
-                cv,
+            ConstantInfo::Rec(RecursorVal {
+                cval: cv,
                 all: names(*all)?,
                 num_params: scalar(*np)?,
                 num_indices: scalar(*ni)?,
@@ -1061,57 +1037,10 @@ pub fn const_info(
                 rules: rs,
                 k: row.flags & 1 != 0,
                 is_unsafe: row.flags & 2 != 0,
-            }
+            })
         }
         k => return Err(bad(&format!("kind {k}"))),
     })
-}
-
-/// Checks that every `NameId` and `ExprId` carried by `ci` lies within `tt`'s tables.
-fn check_const_info(tt: &TermTables<'_>, ci: &ConstantInfo<NameId, ExprId>) -> Result<()> {
-    let check_cv = |cv: &ConstantVal<NameId, ExprId>| -> Result<()> {
-        tt.check_name(cv.name.0)?;
-        for p in &cv.level_params {
-            tt.check_name(p.0)?;
-        }
-        tt.check_expr(cv.ty.0)?;
-        Ok(())
-    };
-    let check_names = |ns: &[NameId]| -> Result<()> {
-        for n in ns {
-            tt.check_name(n.0)?;
-        }
-        Ok(())
-    };
-    match ci {
-        ConstantInfo::Axiom { cv, .. } | ConstantInfo::Quot { cv, .. } => check_cv(cv),
-        ConstantInfo::Defn { cv, value, all, .. }
-        | ConstantInfo::Thm { cv, value, all }
-        | ConstantInfo::Opaque { cv, value, all, .. } => {
-            check_cv(cv)?;
-            tt.check_expr(value.0)?;
-            check_names(all)
-        }
-        ConstantInfo::Induct { cv, all, ctors, .. } => {
-            check_cv(cv)?;
-            check_names(all)?;
-            check_names(ctors)
-        }
-        ConstantInfo::Ctor { cv, induct, .. } => {
-            check_cv(cv)?;
-            tt.check_name(induct.0)?;
-            Ok(())
-        }
-        ConstantInfo::Rec { cv, all, rules, .. } => {
-            check_cv(cv)?;
-            check_names(all)?;
-            for r in rules {
-                tt.check_name(r.ctor.0)?;
-                tt.check_expr(r.rhs.0)?;
-            }
-            Ok(())
-        }
-    }
 }
 
 /// The part files of every module of `pack`, in order (each module's data parts, then its IR
@@ -1236,19 +1165,11 @@ fn files_of(
     // are written (one encoder of every part's objects held a Mathlib object's: 19 GB).
     for chain in chains {
         let values = pack.values()?;
-        // The parts' format says which release's hashes their expressions hold.
-        let version = chain[0].version;
-        if chain.iter().any(|p| p.version != version) {
-            return Err(slean_olean::error::Error::Corrupt(
-                "parts of several `.olean` formats".into(),
-            )
-            .into());
-        }
-        let mut enc = Encoder::new(&b, version);
+        let mut enc = Encoder::new(&b);
         // Every typed reference the value rows the chain's parts reach hold, encoded ahead: the
         // graph is read-only.
         let mut typed: FxHashMap<u64, Child<Hid>> = FxHashMap::default();
-        let mut seen = rustc_hash::FxHashSet::default();
+        let mut seen = slean_base::hash::table::FxHashSet::default();
         let mut rows: Vec<u32> = chain.iter().flat_map(|p| [p.imports, p.entries]).collect();
         while let Some(v) = rows.pop() {
             if v == NONE || !seen.insert(v) {
@@ -1289,7 +1210,8 @@ fn files_of(
             for id in p.consts.0..p.consts.1 {
                 let row = consts.get(id)?;
                 let ci = const_info(&row, &lists, &values)?;
-                check_const_info(&tt, &ci)?;
+                ci.names().try_for_each(|n| tt.check_name(n.0))?;
+                ci.exprs().try_for_each(|x| tt.check_expr(x.0))?;
                 tt.check_name(row.name)?;
                 let c = lift(enc.constant(&ci)?);
                 consts_named.push((NameId(row.name), c));
@@ -1320,7 +1242,7 @@ fn files_of(
                 &[0; 8]
             };
             let mut fields = vec![imports, names, constants, extra, entries];
-            if version == 4 {
+            if p.version == 4 {
                 // Format 4 (v4.37) adds `constTrie?` and `extraConstTrie?`, which Lean's import takes
                 // to be there (`data.constTrie?.get!`).
                 let unit = Child::Scalar(1);
@@ -1400,7 +1322,7 @@ fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
                 n = p.0;
             }
             slean_term::NameView::Num(p, k) => {
-                comps.push(k.to_string());
+                comps.push(tt.name_number_digits(k)?.into_owned());
                 n = p.0;
             }
         }
@@ -1419,33 +1341,10 @@ fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
 /// content id (the pack's, first 16 bytes).
 pub fn module_identity(pack: &Pack) -> Result<(String, [u8; 16])> {
     let m = pack.modules()?.get(0)?;
-    let tt = TermTables::of(pack)?;
-    let mut comps = Vec::new();
-    let mut n = m.name;
-    let mut steps = 0u32;
-    loop {
-        match tt.name(n)?.view() {
-            slean_term::NameView::Anonymous => break,
-            slean_term::NameView::Str(p, s) => {
-                comps.push(tt.str(s.0)?.to_owned());
-                n = p.0;
-            }
-            slean_term::NameView::Num(p, k) => {
-                comps.push(k.to_string());
-                n = p.0;
-            }
-        }
-        steps += 1;
-        if steps > tt.n_names {
-            return Err(Error::Pack(PackError::Header(
-                "a cyclic module name".into(),
-            )));
-        }
-    }
-    comps.reverse();
+    let name = dotted_name(&TermTables::of(pack)?, m.name)?;
     let mut id = [0u8; 16];
     id.copy_from_slice(&pack.content_id[..16]);
-    Ok((slean_base::modname::join(&comps), id))
+    Ok((name, id))
 }
 
 /// The proof-term cache section of a pack, if it has one (spec 017 FR48 tier 2: entries sorted by
@@ -1620,7 +1519,7 @@ fn package_parts(pack: &Pack) -> Option<std::sync::Arc<PackageParts>> {
     Some(parts)
 }
 
-type PackageParts = rustc_hash::FxHashSet<(u32, u8)>;
+type PackageParts = slean_base::hash::table::FxHashSet<(u32, u8)>;
 
 /// spec 017 FR45: what the `.hash` file beside the module part file at `path` holds in stock Lake's
 /// build of the module, and the pack's file: the hash of a module Lake built, whose pack
@@ -2094,79 +1993,5 @@ mod tests {
             .collect();
         assert_eq!(hashes.len(), 2);
         assert!(hashes[0] < hashes[1], "sorted by hash");
-    }
-
-    /// spec 017 FR50: the files a pack gives back hold the `Expr.data` hashes of the release whose
-    /// `.olean` format its parts name: v4.37's (`mixHash32`) in format 4, the earlier ones' in
-    /// format 2. (A 4.37 module came back with v4.36's hashes.)
-    #[test]
-    fn files_hold_the_expression_hashes_of_their_format() {
-        let files_of_format = |version: u8| -> (Vec<u8>, u64) {
-            let store = Store::new();
-            let (sort, app) = {
-                let mut b = store.builder();
-                b.mk_name_str(NameId::ANONYMOUS, "Ax");
-                let s = b.mk_sort(slean_term::LevelId::ZERO);
-                let a = b.mk_app(s, s);
-                b.give_back();
-                (s, a)
-            };
-            let frozen = store.freeze();
-            let leaf = Encoder::new(&frozen, version).expr(sort).unwrap().1;
-            let mut values = ValueTable::default();
-            let none = values.intern(value_kind::ARRAY, 0, &[], &[]).unwrap();
-            let mut lists = ListTable::new();
-            let empty = lists.intern(&[]).unwrap();
-            let mut decls = DeclTables::default();
-            decls.consts.push(ConstRow {
-                name: 1,
-                kind: const_kind::AXIOM,
-                flags: 0,
-                level: 0,
-                level_params: empty,
-                ty: app.0,
-                value: NONE,
-                extra: NONE,
-                module: 0,
-            });
-            decls.modules.push(ModuleRow::default());
-            let part = PartInfo {
-                level: 0,
-                version,
-                flags: 0,
-                base_addr: 0x1000_0000,
-                lean_version: "4.36.0".into(),
-                githash: String::new(),
-                is_module: false,
-                imports: none,
-                entries: none,
-                extra: empty,
-                consts: (0, 1),
-                module: 0,
-            };
-            let mut sections =
-                crate::terms::sections(&frozen, frozen.counts(), &Most::PACK).unwrap();
-            sections.extend(write::value_sections(&values).unwrap());
-            sections.push(write::list_section(&lists));
-            sections.extend(write::decl_sections(&decls));
-            sections.push(parts_section(&[part]));
-            let bytes = write::to_bytes(Profile::Module, "test", &sections).0;
-            let pack = Pack::open(std::sync::Arc::new(bytes)).unwrap();
-            (module_files(&pack).unwrap().remove(0).1, leaf)
-        };
-        let holds = |f: &[u8], data: u64| f.windows(8).any(|w| w == data.to_le_bytes());
-        let app_data = slean_olean::encode::expr_mk_app_data_with;
-        for (version, v4_37) in [(2, false), (4, true)] {
-            let (file, leaf) = files_of_format(version);
-            assert_ne!(app_data(leaf, leaf, true), app_data(leaf, leaf, false));
-            assert!(
-                holds(&file, app_data(leaf, leaf, v4_37)),
-                "format {version}"
-            );
-            assert!(
-                !holds(&file, app_data(leaf, leaf, !v4_37)),
-                "format {version}"
-            );
-        }
     }
 }

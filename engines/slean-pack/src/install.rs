@@ -4,7 +4,7 @@
 //! program, `leanchecker`, Lake. It is unpacked in place: written to a temporary file beside it, then renamed over it,
 //! so that a reader sees the compact file or the raw one, never a part of either (concurrent first
 //! reads each write the same bytes, the same content id). Where its directory cannot be written
-//! (a read-only toolchain), the raw pack goes to the cache `packs` under its content id instead,
+//! (a read-only toolchain), the raw pack goes to a cache ([`Cache::Packs`]) under its content id instead,
 //! where that cannot be written either, to a directory of the user's own for temporary files, and
 //! with nowhere to write at all, into the process's memory (Linux).
 //! Both the compact pack and the raw one it decodes to are mapped, never read into the process's
@@ -17,6 +17,7 @@
 use crate::compact;
 use crate::format::{DIR_ENTRY_LEN, HEADER_LEN};
 use crate::raw::{self, Backing, Pack};
+use slean_base::Cache;
 use slean_base::file::Place;
 use slean_base::open_cache::OpenCache;
 use slean_base::part::Part;
@@ -151,19 +152,19 @@ struct Home {
 type Homes<'a> = &'a [&'a dyn Fn() -> Option<Home>];
 
 fn cache() -> Option<Home> {
-    let dir = slean_base::cache_dir("packs")?;
+    let dir = Cache::Packs.dir()?;
     Some(Home {
         dir,
-        key: |_| seal::key(),
+        key: |_| Cache::Packs.key(),
     })
 }
 
 fn temporary() -> Option<Home> {
-    let dir = slean_olean::archive::own_temp_dir("slean-packs")?;
+    let dir = slean_olean::archive::own_temp_dir(Cache::Packs)?;
     // (its own secret: there may be no home to have one in)
     Some(Home {
         dir,
-        key: |dir| slean_base::secret_key_in(dir, slean_base::SEAL_KEY),
+        key: |dir| Cache::Packs.key_in(dir),
     })
 }
 
@@ -279,6 +280,7 @@ fn kept(home: &Home, claims: &Claims) -> Option<Opened> {
     if !found().contains(&this) {
         let key = (home.key)(&home.dir).ok()?;
         seal::known(&key, &copy, &file, std::slice::from_ref(&this.1.0)).ok()?;
+        slean_base::cache::mark_used(&copy);
         found().push(this);
     }
     Some(file)
@@ -338,8 +340,10 @@ fn unpack(path: &Path, file: &Opened, claims: &Claims, homes: Homes<'_>) -> Resu
         let copy = home.dir.join(claims.name());
         match unpack_into(&copy, &bytes, true) {
             Ok(made) => {
-                if let Some(copy) = keep(&key, &copy, claims, made) {
-                    return Ok(Raw::copy(file, copy));
+                if let Some(kept) = keep(&key, &copy, claims, made) {
+                    // (a copy that goes is made again when it's asked for)
+                    Cache::Packs.trim(&home.dir, &[&copy]);
+                    return Ok(Raw::copy(file, kept));
                 }
             }
             Err(Unpack::Decode(e)) => return Err(Error::Compact(path.to_path_buf(), e)),
@@ -685,6 +689,36 @@ mod tests {
             assert!(matches!(raw_of(&bad, &[]), Err(Error::Compact(..))));
             assert_eq!(std::fs::read(&bad).unwrap(), b);
         }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 007 FR9: the raw copies of the toolchains used before go once a new one comes to more than all may be, the oldest
+    /// first; the new one stays.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn raw_copies_are_kept_within_what_they_may_be() {
+        use std::os::fd::AsRawFd as _;
+        let d = scratch("kept-within");
+        let cache = d.join("cache");
+        std::fs::create_dir_all(&cache).unwrap();
+        let most = Cache::Packs.most().unwrap();
+        // (a third of it each, with nothing on the disk)
+        for hours in 1..=4 {
+            let old = std::fs::File::create(cache.join(format!("{hours}.slean"))).unwrap();
+            old.set_len(most / 3).unwrap();
+            let used = std::time::Duration::from_secs(hours * 3600);
+            old.set_modified(std::time::SystemTime::now() - used)
+                .unwrap();
+        }
+        // (in a directory where nobody can make a file, so that it's never unpacked in place)
+        std::fs::write(d.join("core.slean"), compact_of(&sample())).unwrap();
+        let file = std::fs::File::open(d.join("core.slean")).unwrap();
+        let path = PathBuf::from(format!("/proc/self/fd/{}", file.as_raw_fd()));
+        assert_eq!(read(&path, &[&|| home::<1>(&cache)]).unwrap(), sample());
+        let left = |hours: u64| cache.join(format!("{hours}.slean")).exists();
+        assert_eq!([1, 2, 3, 4].map(left), [true, true, false, false]);
+        let copy = cache.join(look(&path).unwrap().1.unwrap().name());
+        assert!(copy.exists() && seal::seal_path(&copy).exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 

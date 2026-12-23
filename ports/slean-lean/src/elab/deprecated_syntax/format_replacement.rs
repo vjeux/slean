@@ -15,12 +15,12 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-crate::name! {
-    CAT_TERM = "term",
-    CAT_TACTIC = "tactic",
-    K_TACTIC_PAREN = "Lean.Parser.Tactic.paren",
-    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
-    K_TACTIC_SEQ_1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
+names! {
+    CAT_TERM = "term";
+    CAT_TACTIC = "tactic";
+    K_TACTIC_PAREN = "Lean.Parser.Tactic.paren";
+    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
+    K_TACTIC_SEQ_1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented";
 }
 
 /// `syntaxPrecedences cat stx` (private): the minimum precedence of the parsers producing `stx` in

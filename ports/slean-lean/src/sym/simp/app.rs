@@ -9,7 +9,6 @@
 
 use crate::core::rt::views::ExprExt;
 use crate::data::vocab::expr::app_fn_bang;
-use crate::name;
 use crate::sym::alpha_share_builder::mk_app_s;
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::infer_type::{get_level, infer_type, mk_eq_refl};
@@ -30,12 +29,12 @@ use lean_types::lean::meta::sym::sym_m::CongrInfoView;
 use lean_types::monad::{SimpM, SymM};
 use lean_types::prelude::*;
 
-name! {
-    CONGR_FUN_PRIME = "congrFun'",
-    CONGR_ARG = "congrArg",
-    CONGR = "congr",
-    CONGR_FUN = "congrFun",
-    EQ = "Eq",
+names! {
+    CONGR_FUN_PRIME = "congrFun'";
+    CONGR_ARG = "congrArg";
+    CONGR = "congr";
+    CONGR_FUN = "congrFun";
+    EQ = "Eq";
 }
 
 /// The module and private prefix of this file's panics.

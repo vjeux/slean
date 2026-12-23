@@ -16,19 +16,19 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    ADMISSIBLE_AND = "Lean.Order.admissible_and",
-    INST_CCPO_PPROD = "Lean.Order.instCCPOPProd",
-    ADM_PPROD_FST = "Lean.Order.admissible_pprod_fst",
-    ADM_PPROD_SND = "Lean.Order.admissible_pprod_snd",
-    IS_MEET = "Lean.Order.is_meet",
-    IS_MEET_PI = "Lean.Order.is_meet_pi",
-    IS_MEET_PPROD = "Lean.Order.is_meet_pprod",
-    IS_MEET_OR = "Lean.Order.ReverseImplicationOrder.is_meet_or",
-    IS_MEET_AND = "Lean.Order.ImplicationOrder.is_meet_and",
-    OPT_ADM_EQ_SOME = "Lean.Order.Option.admissible_eq_some",
-    ADM_PI = "Lean.Order.admissible_pi",
-    ADM_PI_APPLY = "Lean.Order.admissible_pi_apply",
+names! {
+    ADMISSIBLE_AND = "Lean.Order.admissible_and";
+    INST_CCPO_PPROD = "Lean.Order.instCCPOPProd";
+    ADM_PPROD_FST = "Lean.Order.admissible_pprod_fst";
+    ADM_PPROD_SND = "Lean.Order.admissible_pprod_snd";
+    IS_MEET = "Lean.Order.is_meet";
+    IS_MEET_PI = "Lean.Order.is_meet_pi";
+    IS_MEET_PPROD = "Lean.Order.is_meet_pprod";
+    IS_MEET_OR = "Lean.Order.ReverseImplicationOrder.is_meet_or";
+    IS_MEET_AND = "Lean.Order.ImplicationOrder.is_meet_and";
+    OPT_ADM_EQ_SOME = "Lean.Order.Option.admissible_eq_some";
+    ADM_PI = "Lean.Order.admissible_pi";
+    ADM_PI_APPLY = "Lean.Order.admissible_pi_apply";
 }
 
 /// `mkAppOptM n args` (`none` as `None`).
@@ -460,15 +460,15 @@ pub fn entry_mk_option_adm(m: &mut MetaM<'_>, motive: Expr) -> Res<Expr> {
     mk_option_adm(m, &motive)
 }
 
-crate::name! {
-    FIXPOINT_INDUCT = "fixpoint_induct",
-    INDUCT = "induct",
-    COINDUCT = "coinduct",
-    STRONG_INDUCT = "strong_induct",
-    STRONG_COINDUCT = "strong_coinduct",
-    MUTUAL_FIXPOINT_INDUCT = "mutual_fixpoint_induct",
-    MUTUAL_INDUCT = "mutual_induct",
-    STRONG_MUTUAL_INDUCT = "strong_mutual_induct",
+names! {
+    FIXPOINT_INDUCT = "fixpoint_induct";
+    INDUCT = "induct";
+    COINDUCT = "coinduct";
+    STRONG_INDUCT = "strong_induct";
+    STRONG_COINDUCT = "strong_coinduct";
+    MUTUAL_FIXPOINT_INDUCT = "mutual_fixpoint_induct";
+    MUTUAL_INDUCT = "mutual_induct";
+    STRONG_MUTUAL_INDUCT = "strong_mutual_induct";
 }
 
 /// `getInductionPrinciplePostfix name isMutual strong`: the suffix of the induction principle.
@@ -625,10 +625,10 @@ pub fn entry_is_induct_name(
     is_induct_name(&env, &name)
 }
 
-crate::name! {
-    LEAN_ORDER_FIX = "Lean.Order.fix",
-    INST_CCPO_PI = "Lean.Order.instCCPOPi",
-    INST_CCPO_OPTION = "Lean.Order.instCCPOOption",
+names! {
+    LEAN_ORDER_FIX = "Lean.Order.fix";
+    INST_CCPO_PI = "Lean.Order.instCCPOPi";
+    INST_CCPO_OPTION = "Lean.Order.instCCPOOption";
 }
 
 const IS_OPTION_FIXPOINT: &str = "_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.isOptionFixpoint";
@@ -751,9 +751,9 @@ pub fn entry_is_partial_correctness_name(
     is_partial_correctness_name(&env, &name)
 }
 
-crate::name! {
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    TRACE_PF_INDUCTION = "Elab.definition.partialFixpoint.induction",
+names! {
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    TRACE_PF_INDUCTION = "Elab.definition.partialFixpoint.induction";
 }
 
 /// `getConstInfoDefn declName` in `MetaM`.
@@ -862,13 +862,13 @@ pub fn entry_unfold_pred_rel_mutual(
 
 // ------------------------------------------------------------------ partial correctness
 
-crate::name! {
-    PARTIAL_CORRECTNESS = "partial_correctness",
-    MUTUAL_PARTIAL_CORRECTNESS = "mutual_partial_correctness",
-    R_NAME = "r",
-    F_NAME = "f",
-    OPTION = "Option",
-    OPTION_SOME = "Option.some",
+names! {
+    PARTIAL_CORRECTNESS = "partial_correctness";
+    MUTUAL_PARTIAL_CORRECTNESS = "mutual_partial_correctness";
+    R_NAME = "r";
+    F_NAME = "f";
+    OPTION = "Option";
+    OPTION_SOME = "Option.some";
 }
 
 /// `maskArray mask xs`: the `xs` whose `mask` entry is `true` (the two zipped to the shorter).
@@ -1188,18 +1188,18 @@ fn with_local_decls_d<T>(
 
 // ------------------------------------------------------------------ the fixpoint induction principles
 
-crate::name! {
-    TRACE_PF = "Elab.definition.partialFixpoint",
-    LFP_MONOTONE = "Lean.Order.lfp_monotone",
-    LFP_LE_OF_LE_MEET_MONOTONE = "Lean.Order.lfp_le_of_le_meet_monotone",
-    LFP_LE_OF_LE_MONOTONE = "Lean.Order.lfp_le_of_le_monotone",
-    FIX_INDUCT_THM = "Lean.Order.fix_induct",
-    ADMISSIBLE = "Lean.Order.admissible",
-    OR_NAME = "Or",
-    AND_NAME = "And",
-    X_NAME = "x",
-    APPROX_NAME = "approx",
-    IH_NAME = "ih",
+names! {
+    TRACE_PF = "Elab.definition.partialFixpoint";
+    LFP_MONOTONE = "Lean.Order.lfp_monotone";
+    LFP_LE_OF_LE_MEET_MONOTONE = "Lean.Order.lfp_le_of_le_meet_monotone";
+    LFP_LE_OF_LE_MONOTONE = "Lean.Order.lfp_le_of_le_monotone";
+    FIX_INDUCT_THM = "Lean.Order.fix_induct";
+    ADMISSIBLE = "Lean.Order.admissible";
+    OR_NAME = "Or";
+    AND_NAME = "And";
+    X_NAME = "x";
+    APPROX_NAME = "approx";
+    IH_NAME = "ih";
 }
 
 /// `lambdaTelescope value fun ys _ => mkLambdaFVars ys (mkAppN f ys)`: `f` eta-expanded over

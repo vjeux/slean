@@ -13,6 +13,7 @@ use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 type CoreResult<T> = Result<T, Exception>;
 
@@ -369,7 +370,7 @@ lean_obj::import! {
 )]
 pub fn init_fn_trace_sine_qua_non() -> Result<Obj, IoError> {
     crate::core::rt::trace::register_trace_classes(
-        &[("sineQuaNon", false)],
+        &[(name!("sineQuaNon"), false)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "LibrarySuggestions", "SineQuaNon"],
             &["Lean", "LibrarySuggestions", "SineQuaNon", "initFn"],
@@ -383,13 +384,10 @@ pub fn init_fn_trace_sine_qua_non() -> Result<Obj, IoError> {
 type NameSetT = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
 
 /// `NameSet.ofList l` (`l.foldl (·.insert ·) {}`).
-fn name_set_of_list(names: &[&str]) -> NameSetT {
+fn name_set_of_list(names: &[NameLit]) -> NameSetT {
     names.iter().fold(
         <NameSetT as slean_rt::containers::TreeSetExt<Name>>::empty(),
-        |s, n| {
-            let parts: Vec<&str> = n.split('.').collect();
-            crate::data::data::name_map::basic::name_set_insert(s, name(&parts))
-        },
+        |s, n| crate::data::data::name_map::basic::name_set_insert(s, crate::data::names::of(*n)),
     )
 }
 
@@ -403,30 +401,30 @@ fn name_set_of_list(names: &[&str]) -> NameSetT {
 )]
 pub fn init_fn_trigger_deny_list_ext() -> Result<Obj, IoError> {
     let init = name_set_of_list(&[
-        "Eq",
-        "BEq",
-        "BEq.beq",
-        "LE.le",
-        "LT.lt",
-        "GE.ge",
-        "GT.gt",
-        "Bool.not",
-        "Bool.and",
-        "Bool.or",
-        "Bool.xor",
-        "Bool.true",
-        "Bool.false",
-        "Not",
-        "And",
-        "Or",
-        "Xor",
-        "ite",
-        "dite",
-        "Exists",
-        "OfNat",
-        "OfNat.ofNat",
-        "SizeOf",
-        "SizeOf.sizeOf",
+        name!("Eq"),
+        name!("BEq"),
+        name!("BEq.beq"),
+        name!("LE.le"),
+        name!("LT.lt"),
+        name!("GE.ge"),
+        name!("GT.gt"),
+        name!("Bool.not"),
+        name!("Bool.and"),
+        name!("Bool.or"),
+        name!("Bool.xor"),
+        name!("Bool.true"),
+        name!("Bool.false"),
+        name!("Not"),
+        name!("And"),
+        name!("Or"),
+        name!("Xor"),
+        name!("ite"),
+        name!("dite"),
+        name!("Exists"),
+        name!("OfNat"),
+        name!("OfNat.ofNat"),
+        name!("SizeOf"),
+        name!("SizeOf.sizeOf"),
     ]);
     register_simple(
         // private in its `module` file: its extension's name keeps the prefix

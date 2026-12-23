@@ -6,6 +6,8 @@
 //! `src/Lean/Compiler/IR/Basic.lean`; `src/library/ir_interpreter.cpp` reads the same layout.
 
 use crate::abi;
+use slean_base::number::Natural;
+
 use crate::name::{Comp, Name};
 use crate::types::*;
 
@@ -227,7 +229,7 @@ impl Decoder {
                 1 => Comp::Str(c.field(1)?.arc_str()?),
                 2 => match self.nat(c.field(1)?)? {
                     Nat::Small(n) => Comp::Num(n),
-                    Nat::Big(_) => return err("numeric name component above 2^64"),
+                    Nat::Big(limbs) => Comp::of(Natural::from_limbs(limbs)),
                 },
                 t => return err(format!("invalid Name tag {t}")),
             };
@@ -720,6 +722,7 @@ mod decl_info_tests {
     #[derive(Clone)]
     enum Fake {
         Scalar(usize),
+        Big(Vec<u64>),
         Str(String),
         Ctor { tag: u8, fields: Vec<Fake> },
     }
@@ -771,7 +774,10 @@ mod decl_info_tests {
             }
         }
         fn mpz_limbs(self) -> Result<Vec<u64>> {
-            err("unused")
+            match self.0 {
+                Fake::Big(limbs) => Ok(limbs.clone()),
+                _ => err("not a number"),
+            }
         }
         fn array(self) -> Result<Vec<Self>> {
             err("unused")
@@ -783,6 +789,29 @@ mod decl_info_tests {
             tag: 1,
             fields: vec![Fake::Scalar(0), Fake::Str(s.to_string())],
         }
+    }
+
+    /// spec 014 FR78: a number of 2^64 or more in a name is itself: another name, with the number cut to 64 bits, may be
+    /// a function too.
+    #[test]
+    fn a_name_with_a_long_number_is_itself() {
+        let numbered = |n: Fake| Fake::Ctor {
+            tag: 2,
+            fields: vec![fake_name("F"), n],
+        };
+        let mut d = Decoder::new();
+        let small = numbered(Fake::Scalar(3));
+        assert_eq!(d.name(FakeRef(&small)).unwrap().to_string(), "F.3");
+        let below = numbered(Fake::Big(vec![u64::MAX]));
+        let name = d.name(FakeRef(&below)).unwrap();
+        assert_eq!(name.to_string(), "F.18446744073709551615");
+        let long = numbered(Fake::Big(vec![3, 1]));
+        let name = d.name(FakeRef(&long)).unwrap();
+        assert_eq!(name.to_string(), "F.18446744073709551619");
+        assert_ne!(
+            name.lean_hash(),
+            d.name(FakeRef(&small)).unwrap().lean_hash()
+        );
     }
 
     /// spec 036 FR3: `DeclInfo` decodes both <= v4.35 unboxed `Option Name` (recomputing

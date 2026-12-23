@@ -1,8 +1,8 @@
 import Lean
 
-/-! spec 027 FR28: `Op.toTree.go` has cases for `binop%`, `unop%`, `binop_lazy%`, `leftact%` and
+/-! spec 023 FR114: `Op.toTree.go` has cases for `binop%`, `unop%`, `binop_lazy%`, `leftact%` and
 `rightact%`, not `binrel%`. A relation inside an operator tree (`(u ≤ v) = (v ≤ u)`) is a leaf,
-elaborated by `elabTerm` with the macro scope that costs. The native lowering took it into the tree
+elaborated by `elabTerm` with the macro scope that costs. An elaborator that took it into the tree
 and charged no scope, so the hygienic names made after the statement (`intro`'s `a✝`, omega's
 `byContradiction` binder in Init/Grind/Offset.lean's `_proof_1_1`) took a smaller macro scope. -/
 

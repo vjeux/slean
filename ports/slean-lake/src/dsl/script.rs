@@ -9,9 +9,10 @@
 use super::decl_util::{
     expand_attrs_s, expand_ident_or_str_as_ident_s, expand_opt_simple_binder_s,
 };
-use super::quote::{self, Quot, name};
+use super::quote::{self, Quot};
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxApi};
+use slean_base::names::NameLit;
 
 lean_obj::import! {
     /// `Macro.throwErrorAt`
@@ -74,14 +75,16 @@ pub(crate) fn opt_child(stx: &Syntax) -> Option<Option<Syntax>> {
 
 /// `stx.matchesNull n`.
 pub(crate) fn matches_null(stx: &Syntax, n: usize) -> bool {
-    quote::is_of_kind(stx, &name("null")) && quote::args(stx).len() == n
+    quote::is_of_kind(stx, &lean_name!("null")) && quote::args(stx).len() == n
 }
 
 /// `$[$wds?:whereDecls]?` matched (see [`opt_child`]), the child a `whereDecls`.
 pub(crate) fn opt_where_decls(stx: &Syntax) -> Option<Option<Syntax>> {
     match opt_child(stx)? {
         None => Some(None),
-        Some(w) if quote::is_of_kind(&w, &name("Lean.Parser.Term.whereDecls")) => Some(Some(w)),
+        Some(w) if quote::is_of_kind(&w, &lean_name!("Lean.Parser.Term.whereDecls")) => {
+            Some(Some(w))
+        }
         Some(_) => None,
     }
 }
@@ -92,21 +95,31 @@ fn opt_node(q: &Quot, x: &Option<Syntax>) -> Syntax {
 }
 
 /// `` `(Term.attrInstance| «$attr») ``: a simple attribute named `attr` (written `«attr»`).
-pub(crate) fn simple_attr(q: &Quot, attr: &str) -> Syntax {
+pub(crate) fn simple_attr(q: &Quot, attr: NameLit) -> Syntax {
     let empty = q.null(vec![]);
-    let kind = q.node(&name("Lean.Parser.Term.attrKind"), vec![empty.clone()]);
-    let id = q.ident(&format!("«{attr}»"), &name(attr), {
-        use lean_types::ListApi;
-        lean_types::List::nil()
-    });
-    let simple = q.node(&name("Lean.Parser.Attr.simple"), vec![id, empty]);
-    q.node(&name("Lean.Parser.Term.attrInstance"), vec![kind, simple])
+    let kind = q.node(
+        &lean_name!("Lean.Parser.Term.attrKind"),
+        vec![empty.clone()],
+    );
+    let id = q.ident(
+        &format!("«{}»", attr.text()),
+        &slean_lean::data::names::of(attr),
+        {
+            use lean_types::ListApi;
+            lean_types::List::nil()
+        },
+    );
+    let simple = q.node(&lean_name!("Lean.Parser.Attr.simple"), vec![id, empty]);
+    q.node(
+        &lean_name!("Lean.Parser.Term.attrInstance"),
+        vec![kind, simple],
+    )
 }
 
 /// `@[$attrs,*]`.
 pub(crate) fn attributes(q: &Quot, attrs: &[Syntax]) -> Syntax {
     q.node(
-        &name("Lean.Parser.Term.attributes"),
+        &lean_name!("Lean.Parser.Term.attributes"),
         vec![
             q.atom("@["),
             q.null(quote::sep_array(",", attrs)),
@@ -118,7 +131,7 @@ pub(crate) fn attributes(q: &Quot, attrs: &[Syntax]) -> Syntax {
 /// `$id` as a `declId` (`mkNode ``declId #[id, mkNullNode]`).
 pub(crate) fn decl_id(id: Syntax) -> Syntax {
     quote::mk_node(
-        &name("Lean.Parser.Command.declId"),
+        &lean_name!("Lean.Parser.Command.declId"),
         vec![id, quote::mk_null_node(vec![])],
     )
 }
@@ -126,7 +139,7 @@ pub(crate) fn decl_id(id: Syntax) -> Syntax {
 /// `Termination.suffix` with no hints.
 pub(crate) fn no_termination(q: &Quot) -> Syntax {
     q.node(
-        &name("Lean.Parser.Termination.suffix"),
+        &lean_name!("Lean.Parser.Termination.suffix"),
         vec![q.null(vec![]), q.null(vec![])],
     )
 }
@@ -134,14 +147,18 @@ pub(crate) fn no_termination(q: &Quot) -> Syntax {
 /// `:= $val $[$wds?:whereDecls]?` (`declValSimple`).
 pub(crate) fn decl_val_simple(q: &Quot, val: Syntax, wds: &Option<Syntax>) -> Syntax {
     q.node(
-        &name("Lean.Parser.Command.declValSimple"),
+        &lean_name!("Lean.Parser.Command.declValSimple"),
         vec![q.atom(":="), val, no_termination(q), opt_node(q, wds)],
     )
 }
 
 /// `` `(ScriptFn) ``: the type, preresolved to `Lake.ScriptFn`.
 fn script_fn_ident(q: &Quot) -> Syntax {
-    q.ident("ScriptFn", &name("ScriptFn"), quote::decl("Lake.ScriptFn"))
+    q.ident(
+        "ScriptFn",
+        &lean_name!("ScriptFn"),
+        quote::decl(name!("Lake.ScriptFn")),
+    )
 }
 
 /// `_private.Lake.DSL.Script.0.Lake.DSL.expandScriptDecl` (`@[builtin_macro scriptDecl]`): a
@@ -167,7 +184,7 @@ fn expand_script_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
             state,
         )
     };
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.scriptDecl")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.scriptDecl")) {
         return fail(state);
     }
     let Some(doc) = opt_child(&quote::arg(&stx, 0)) else {
@@ -177,7 +194,7 @@ fn expand_script_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
         return fail(state);
     };
     let spec = quote::arg(&stx, 3);
-    if !quote::is_of_kind(&spec, &name("Lake.DSL.scriptDeclSpec")) {
+    if !quote::is_of_kind(&spec, &lean_name!("Lake.DSL.scriptDeclSpec")) {
         return fail(state);
     }
     let kw = quote::arg(&stx, 2);
@@ -187,10 +204,10 @@ fn expand_script_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     };
     let v = quote::arg(&spec, 2);
     let mctx = MacroCtx(ctx);
-    if quote::is_of_kind(&v, &name("Lake.DSL.declValDo")) {
+    if quote::is_of_kind(&v, &lean_name!("Lake.DSL.declValDo")) {
         // `($[$doc?]? $[$attrs?]? script%$kw $name $[$args?]? do $seq $[$wds?:whereDecls]?)`
         let d = quote::arg(&v, 0);
-        if !quote::is_of_kind(&d, &name("Lean.Parser.Term.do")) {
+        if !quote::is_of_kind(&d, &lean_name!("Lean.Parser.Term.do")) {
             return fail(state);
         }
         let seq = quote::arg(&d, 1);
@@ -203,9 +220,9 @@ fn expand_script_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
             slean_init::core_data::init::prelude::source_info_from_ref(&kw, true),
             LString::new("script"),
         );
-        let body = q.node(&name("Lean.Parser.Term.do"), vec![q.atom("do"), seq]);
+        let body = q.node(&lean_name!("Lean.Parser.Term.do"), vec![q.atom("do"), seq]);
         let spec = q.node(
-            &name("Lake.DSL.scriptDeclSpec"),
+            &lean_name!("Lake.DSL.scriptDeclSpec"),
             vec![
                 script_name,
                 opt_node(&q, &args),
@@ -213,17 +230,17 @@ fn expand_script_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
             ],
         );
         let out = q.node(
-            &name("Lake.DSL.scriptDecl"),
+            &lean_name!("Lake.DSL.scriptDecl"),
             vec![opt_node(&q, &doc), opt_node(&q, &attrs), script_kw, spec],
         );
         return macro_ok(out, state);
     }
-    if !quote::is_of_kind(&v, &name("Lean.Parser.Command.declValSimple")) {
+    if !quote::is_of_kind(&v, &lean_name!("Lean.Parser.Command.declValSimple")) {
         return fail(state);
     }
     // `($[$doc?]? $[$attrs?]? script%$kw $name $[$args?]? := $defn $[$wds?:whereDecls]?)`
     let suffix = quote::arg(&v, 2);
-    if !quote::is_of_kind(&suffix, &name("Lean.Parser.Termination.suffix"))
+    if !quote::is_of_kind(&suffix, &lean_name!("Lean.Parser.Termination.suffix"))
         || !matches_null(&quote::arg(&suffix, 0), 0)
         || !matches_null(&quote::arg(&suffix, 1), 0)
     {
@@ -244,12 +261,12 @@ fn expand_script_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
     let state = rc.field(1).clone();
     let id = expand_ident_or_str_as_ident_s(script_name);
     let q = MacroCtx(&ctx2).quot();
-    let mut all_attrs = vec![simple_attr(&q, "script")];
+    let mut all_attrs = vec![simple_attr(&q, name!("script"))];
     all_attrs.extend(expand_attrs_s(lean_opt(attrs)).iter().cloned());
     // `($[$doc?]? @[$attrs,*] def $id : ScriptFn := fun $args => $defn $[$wds?:whereDecls]?)`
     let empty = q.null(vec![]);
     let mods = q.node(
-        &name("Lean.Parser.Command.declModifiers"),
+        &lean_name!("Lean.Parser.Command.declModifiers"),
         vec![
             opt_node(&q, &doc),
             q.null(vec![attributes(&q, &all_attrs)]),
@@ -261,23 +278,23 @@ fn expand_script_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
         ],
     );
     let type_spec = q.node(
-        &name("Lean.Parser.Term.typeSpec"),
+        &lean_name!("Lean.Parser.Term.typeSpec"),
         vec![q.atom(":"), script_fn_ident(&q)],
     );
     let sig = q.node(
-        &name("Lean.Parser.Command.optDeclSig"),
+        &lean_name!("Lean.Parser.Command.optDeclSig"),
         vec![empty.clone(), q.null(vec![type_spec])],
     );
     let basic_fun = q.node(
-        &name("Lean.Parser.Term.basicFun"),
+        &lean_name!("Lean.Parser.Term.basicFun"),
         vec![q.null(vec![args]), empty.clone(), q.atom("=>"), defn],
     );
     let fun = q.node(
-        &name("Lean.Parser.Term.fun"),
+        &lean_name!("Lean.Parser.Term.fun"),
         vec![q.atom("fun"), basic_fun],
     );
     let def = q.node(
-        &name("Lean.Parser.Command.definition"),
+        &lean_name!("Lean.Parser.Command.definition"),
         vec![
             q.atom("def"),
             decl_id(id),
@@ -286,7 +303,10 @@ fn expand_script_decl_s(stx: Syntax, ctx: &Obj, state: Obj) -> Obj {
             empty,
         ],
     );
-    let out = q.node(&name("Lean.Parser.Command.declaration"), vec![mods, def]);
+    let out = q.node(
+        &lean_name!("Lean.Parser.Command.declaration"),
+        vec![mods, def],
+    );
     macro_ok(out, state)
 }
 

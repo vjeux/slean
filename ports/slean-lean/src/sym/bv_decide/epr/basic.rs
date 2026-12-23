@@ -42,7 +42,7 @@ pub fn default_expr() -> Expr {
 /// `BvSortInfo.bvType info`: `BitVec info.width`.
 pub fn bv_type(width: &Nat) -> Expr {
     Expr::app(
-        Expr::r#const(crate::sym::names::make("BitVec"), lean_types::List::nil()),
+        Expr::r#const(lean_name!("BitVec"), lean_types::List::nil()),
         crate::data::vocab::expr::mk_nat_lit(width.clone()),
     )
 }

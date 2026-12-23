@@ -54,20 +54,6 @@ pub type Prt = Part<ElabInline, ElabBlock, Obj>;
 type Footnotes = lean_types::lean_std::data::hash_map::basic::HashMap<LString, Ref<Inl>>;
 type Urls = lean_types::lean_std::data::hash_map::basic::HashMap<LString, Ref<LString>>;
 
-/// The name with these string components, built once (spec 002 FR16: closed terms are shared).
-macro_rules! names {
-    ($($id:ident = $s:literal;)*) => {$(
-        static $id: ::lean_obj::LeanLazy<::lean_types::init::prelude::Name> =
-            ::lean_obj::LeanLazy::new(|| {
-                use ::lean_types::init::prelude::NameApi as _;
-                $s.split('.').fold(::lean_types::init::prelude::Name::anonymous(), |p, s| {
-                    ::lean_types::init::prelude::Name::str(p, ::lean_obj::LString::new(s))
-                })
-            });
-    )*};
-}
-pub(crate) use names;
-
 names! {
     ELAB_INLINE = "Lean.Doc.elabInline";
     ELAB_BLOCK = "Lean.Doc.elabBlock";
@@ -1020,8 +1006,8 @@ pub fn name_to_string(n: &Name) -> LString {
 pub fn severity_hint(t: &mut TermM<'_>, r: Syntax) -> R<MessageData> {
     names! {
         INFORMATION = "Lean.MessageSeverity.information";
-        WARNING = "Lean.MessageSeverity.warning";
-        ERROR = "Lean.MessageSeverity.error";
+        pub(crate) WARNING = "Lean.MessageSeverity.warning";
+        pub(crate) ERROR = "Lean.MessageSeverity.error";
     }
     let mut suggestions = Vec::new();
     for n in [INFORMATION.get(), WARNING.get(), ERROR.get()] {
@@ -1068,7 +1054,7 @@ pub fn take_flag_as_flag(stx: TSyntax) -> LOption<Prod<TSyntax, lean_types::Boxe
 static SYNTAX_NODE_KIND: LeanLazy<lean_types::lean::expr::Expr> = LeanLazy::new(|| {
     use lean_types::lean::expr::{Expr, ExprApi};
     names! {
-        N = "Lean.SyntaxNodeKind";
+        pub(crate) N = "Lean.SyntaxNodeKind";
     }
     Expr::r#const(N.get().clone(), List::nil())
 });
@@ -1085,7 +1071,7 @@ pub fn one_kind(kind: Name) -> lean_types::lean::expr::Expr {
     use lean_types::lean::expr::{Expr, ExprApi};
     names! {
         CONS = "List.cons";
-        NIL = "List.nil";
+        pub(crate) NIL = "List.nil";
     }
     let nil = Expr::app(const_level_zero(NIL.get()), SYNTAX_NODE_KIND.get().clone());
     let f = Expr::app(const_level_zero(CONS.get()), SYNTAX_NODE_KIND.get().clone());
@@ -4775,12 +4761,12 @@ fn mk_suggestion_edits(
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_2947527990_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelabfootnote "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_3059754301_hygctx_hyg_10 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelabimage "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_316072650_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelablink "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_2947527990_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelabfootnote "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_3059754301_hygctx_hyg_10 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelabimage "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_instimpl_lean_elab_docstring_316072650_hygctx_hyg_8 "_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink", module = "Lean.Elab.DocString")] pub c_private_lean_elab_docstring_0_lean_doc_insttypenameelablink "_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink")) } }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

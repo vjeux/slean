@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 use crate::code::{FxMap, FxSet};
+use slean_base::name;
 
 use crate::name::Name;
 use crate::types::{
@@ -1985,14 +1986,14 @@ fn emit_scalar_box_reuse_split(
 ) -> FnBody {
     let sh_var = numbers.var();
     let bf = CtorInfo {
-        name: Name::from_dotted("Bool.false"),
+        name: Name::from(name!("Bool.false")),
         cidx: 0,
         size: 0,
         usize: 0,
         ssize: 0,
     };
     let bt = CtorInfo {
-        name: Name::from_dotted("Bool.true"),
+        name: Name::from(name!("Bool.true")),
         cidx: 1,
         size: 0,
         usize: 0,
@@ -2008,7 +2009,7 @@ fn emit_scalar_box_reuse_split(
         return FnBody {
             instrs: out,
             term: Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from(name!("Bool")),
                 x: sh_var,
                 x_ty: IrType::UInt8,
                 alts: vec![
@@ -2055,7 +2056,7 @@ fn emit_scalar_box_reuse_split(
     FnBody {
         instrs: out,
         term: Terminal::Case {
-            tid: Name::from_dotted("Bool"),
+            tid: Name::from(name!("Bool")),
             x: sh_var,
             x_ty: IrType::UInt8,
             alts: vec![

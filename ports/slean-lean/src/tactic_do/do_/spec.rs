@@ -12,7 +12,6 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic_do::do_::conjunctive_pre::match_expr;
-use crate::tactic_do_name;
 use lean_obj::Nat;
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -26,13 +25,13 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    WP_WP = "Std.Do.WP.wp",
-    TRIPLE = "Std.Do.Triple",
-    TRACE_SPEC = "Elab.Tactic.Do.spec",
-    TRACE_SPEC_OPT = "trace.Elab.Tactic.Do.spec",
-    PP_UNIVERSES = "pp.universes",
-    TRACE_META_IS_DEF_EQ = "trace.Meta.isDefEq",
+names! {
+    WP_WP = "Std.Do.WP.wp";
+    TRIPLE = "Std.Do.Triple";
+    TRACE_SPEC = "Elab.Tactic.Do.spec";
+    TRACE_SPEC_OPT = "trace.Elab.Tactic.Do.spec";
+    PP_UNIVERSES = "pp.universes";
+    TRACE_META_IS_DEF_EQ = "trace.Meta.isDefEq";
 }
 
 /// `mkProj' n i Q`: the `i`-th projection of `Q`, reduced when `Q` is a constructor application.
@@ -186,12 +185,12 @@ pub fn find_spec(
     Ok(specs.swap_remove(0))
 }
 
-tactic_do_name! {
-    ASSERTION = "Std.Do.Assertion",
-    POST_COND = "Std.Do.PostCond",
-    MSPEC = "mspec",
-    USER_P = "P",
-    USER_Q = "Q",
+names! {
+    ASSERTION = "Std.Do.Assertion";
+    POST_COND = "Std.Do.PostCond";
+    MSPEC = "mspec";
+    USER_P = "P";
+    USER_Q = "Q";
 }
 
 /// `elabTermIntoSpecTheorem stx expectedTy`: the spec theorem `stx` names (a constant or a local)
@@ -345,8 +344,8 @@ pub fn elab_spec(
     }
 }
 
-tactic_do_name! {
-    KIND_MSPEC_NO_BIND = "Lean.Parser.Tactic.mspecNoBind",
+names! {
+    KIND_MSPEC_NO_BIND = "Lean.Parser.Tactic.mspecNoBind";
 }
 
 /// `elabMSpecNoBind`: `mspec_no_bind spec?` applies the spec (the given term or the registered

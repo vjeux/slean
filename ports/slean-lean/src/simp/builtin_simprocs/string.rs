@@ -7,7 +7,7 @@ use super::util::{eval_eq_prop_step, eval_ne_prop_step, eval_prop_step};
 use super::*;
 use lean_obj::LString;
 
-crate::static_name! {
+names! {
     N_HAPPEND = "HAppend.hAppend";
     N_LIST_NIL = "List.nil";
     N_LIST_CONS = "List.cons";
@@ -15,14 +15,14 @@ crate::static_name! {
     N_TO_LIST = "String.toList";
     N_PUSH = "String.push";
     N_SINGLETON = "String.singleton";
-    N_LT = "LT.lt";
+    pub(crate) N_LT = "LT.lt";
     N_LE = "LE.le";
-    N_GT = "GT.gt";
+    pub(crate) N_GT = "GT.gt";
     N_GE = "GE.ge";
     N_EQ = "Eq";
     N_NE = "Ne";
-    N_BEQ = "BEq.beq";
-    N_BNE = "bne";
+    pub(crate) N_BEQ = "BEq.beq";
+    pub(crate) N_BNE = "bne";
     N_CHAR = "Char";
 }
 

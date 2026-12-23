@@ -18,9 +18,9 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-    TRUE = "True",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
+    TRUE = "True";
 }
 
 /// `Cegar.processNewHyps`: the queued lemmas preprocessed (with the caches of earlier rounds)

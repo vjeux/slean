@@ -4,7 +4,7 @@
 
 use super::*;
 
-crate::static_name! {
+names! {
     N_GET_ELEM = "GetElem.getElem";
     N_GET_ELEM_Q = "GetElem?.getElem?";
     N_GET_ELEM_BANG = "GetElem?.getElem!";

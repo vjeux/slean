@@ -294,51 +294,51 @@ use lean_types::init::grind::ring::comm_solver::{Mon, Poly, PolyView};
 use lean_types::init::prelude::Name;
 use lean_types::lean::level::Level;
 
-crate::name! {
-    NAT = "Nat",
-    INT = "Int",
-    EQ = "Eq",
-    EQ_REFL = "Eq.refl",
-    LIST = "List",
-    NAT_CAST = "NatCast.natCast",
-    INT_CAST = "IntCast.intCast",
-    HMUL = "HMul.hMul",
-    HPOW = "HPow.hPow",
-    NEG = "Neg.neg",
-    INV = "Inv.inv",
-    OF_NAT = "OfNat.ofNat",
-    SMUL_NAT_EQ_MUL = "Lean.Grind.smul_nat_eq_mul",
-    SMUL_INT_EQ_MUL = "Lean.Grind.smul_int_eq_mul",
-    NAT_CAST_EQ_OF_NAT = "Lean.Grind.Semiring.natCast_eq_ofNat",
-    INT_CAST_NONPOS = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonpos",
-    INT_CAST_NONNEG = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonneg",
-    DIV_EQ_MUL_INV = "Lean.Grind.Field.div_eq_mul_inv",
-    INV_MUL = "Lean.Grind.Field.inv_mul",
-    INV_POW = "Lean.Grind.Field.inv_pow",
-    INV_NEG = "Lean.Grind.Field.inv_neg",
-    INV_INV = "Lean.Grind.Field.inv_inv",
-    INV_ZERO = "Lean.Grind.Field.inv_zero",
-    INV_ONE = "Lean.Grind.Field.inv_one",
-    DENOTE_VARS = "Lean.Grind.CommRing.InvVars.denoteVars",
-    IFF_SYMM = "Iff.symm",
-    PROPEXT = "propext",
-    MAX_TERMS = "sym.arith.maxTerms",
-    MAX_DEGREE = "sym.arith.maxDegree",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HDIV = "HDiv.hDiv",
-    INST_NAT_CAST_INT = "instNatCastInt",
-    NAT_CAST_ADD = "Lean.Grind.Semiring.natCast_add",
-    NAT_CAST_MUL = "Lean.Grind.Semiring.natCast_mul",
-    NAT_CAST_POW = "Lean.Grind.Semiring.natCast_pow",
-    INT_CAST_ADD = "Lean.Grind.Ring.intCast_add",
-    INT_CAST_MUL = "Lean.Grind.Ring.intCast_mul",
-    INT_CAST_POW = "Lean.Grind.Ring.intCast_pow",
-    INT_CAST_SUB = "Lean.Grind.Ring.intCast_sub",
-    INT_CAST_NEG = "Lean.Grind.Ring.intCast_neg",
-    INT_CAST_NAT_CAST = "Lean.Grind.Ring.intCast_natCast",
-    ZPOW_NAT_CAST = "Lean.Grind.Field.zpow_natCast",
-    ZPOW_NEG_NAT_CAST = "Lean.Grind.Field.zpow_neg_natCast",
+names! {
+    NAT = "Nat";
+    INT = "Int";
+    EQ = "Eq";
+    EQ_REFL = "Eq.refl";
+    LIST = "List";
+    NAT_CAST = "NatCast.natCast";
+    INT_CAST = "IntCast.intCast";
+    HMUL = "HMul.hMul";
+    HPOW = "HPow.hPow";
+    NEG = "Neg.neg";
+    INV = "Inv.inv";
+    OF_NAT = "OfNat.ofNat";
+    SMUL_NAT_EQ_MUL = "Lean.Grind.smul_nat_eq_mul";
+    SMUL_INT_EQ_MUL = "Lean.Grind.smul_int_eq_mul";
+    NAT_CAST_EQ_OF_NAT = "Lean.Grind.Semiring.natCast_eq_ofNat";
+    INT_CAST_NONPOS = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonpos";
+    INT_CAST_NONNEG = "Lean.Grind.Ring.intCast_eq_ofNat_of_nonneg";
+    DIV_EQ_MUL_INV = "Lean.Grind.Field.div_eq_mul_inv";
+    INV_MUL = "Lean.Grind.Field.inv_mul";
+    INV_POW = "Lean.Grind.Field.inv_pow";
+    INV_NEG = "Lean.Grind.Field.inv_neg";
+    INV_INV = "Lean.Grind.Field.inv_inv";
+    INV_ZERO = "Lean.Grind.Field.inv_zero";
+    INV_ONE = "Lean.Grind.Field.inv_one";
+    DENOTE_VARS = "Lean.Grind.CommRing.InvVars.denoteVars";
+    IFF_SYMM = "Iff.symm";
+    PROPEXT = "propext";
+    MAX_TERMS = "sym.arith.maxTerms";
+    MAX_DEGREE = "sym.arith.maxDegree";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HDIV = "HDiv.hDiv";
+    INST_NAT_CAST_INT = "instNatCastInt";
+    NAT_CAST_ADD = "Lean.Grind.Semiring.natCast_add";
+    NAT_CAST_MUL = "Lean.Grind.Semiring.natCast_mul";
+    NAT_CAST_POW = "Lean.Grind.Semiring.natCast_pow";
+    INT_CAST_ADD = "Lean.Grind.Ring.intCast_add";
+    INT_CAST_MUL = "Lean.Grind.Ring.intCast_mul";
+    INT_CAST_POW = "Lean.Grind.Ring.intCast_pow";
+    INT_CAST_SUB = "Lean.Grind.Ring.intCast_sub";
+    INT_CAST_NEG = "Lean.Grind.Ring.intCast_neg";
+    INT_CAST_NAT_CAST = "Lean.Grind.Ring.intCast_natCast";
+    ZPOW_NAT_CAST = "Lean.Grind.Field.zpow_natCast";
+    ZPOW_NEG_NAT_CAST = "Lean.Grind.Field.zpow_neg_natCast";
 }
 
 fn mk_expected_prop_hint(h: Expr, p: Expr) -> Expr {
@@ -1063,11 +1063,11 @@ pub fn poly_config(
 
 // ----- Helpers of the certificates and the relations
 
-crate::name! {
-    RARRAY_LEAF = "Lean.RArray.leaf",
-    RARRAY_BRANCH = "Lean.RArray.branch",
-    DVD_NORM_UNSAT = "Lean.Grind.CommRing.dvd_norm_unsat_expr",
-    DVD_NORM = "Lean.Grind.CommRing.dvd_norm_expr",
+names! {
+    RARRAY_LEAF = "Lean.RArray.leaf";
+    RARRAY_BRANCH = "Lean.RArray.branch";
+    DVD_NORM_UNSAT = "Lean.Grind.CommRing.dvd_norm_unsat_expr";
+    DVD_NORM = "Lean.Grind.CommRing.dvd_norm_expr";
 }
 
 /// `mkContext type vars` (private): the `RArray` context of the variables `vars`. An empty context
@@ -1360,7 +1360,10 @@ pub fn rel_thm_name(rel: u8, char: bool) -> Name {
         _ => "lt",
     };
     let c = if char { "C" } else { "" };
-    crate::sym::names::make(&format!("Lean.Grind.CommRing.{r}_norm_expr{c}_nc"))
+    Name::str(
+        lean_name!("Lean.Grind.CommRing"),
+        lean_obj::LString::new(&format!("{r}_norm_expr{c}_nc")),
+    )
 }
 
 // ----- C entries (the compiled signatures' argument forms)
@@ -1649,37 +1652,37 @@ pub fn entry_normalize_dvd_core(
 
 // ----- Certificates
 
-crate::name! {
-    TRUE_INTRO = "True.intro",
-    MUL_INV_CANCEL = "Lean.Grind.Field.mul_inv_cancel",
-    INV_ATOMS_OK_CONS = "Lean.Grind.CommRing.InvAtoms.ok_cons",
-    PROD = "Prod",
-    PROD_MK = "Prod.mk",
-    LIST_NIL = "List.nil",
-    LIST_CONS = "List.cons",
-    EQ_OF_TO_POLY_Q = "Lean.Grind.CommRing.Expr.eq_of_toPolyQ_eq",
-    EQ_OF_CANCEL_INVS = "Lean.Grind.CommRing.Expr.eq_of_cancelInvs_eq",
-    EQ_OF_TO_POLY_C = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_eq",
-    EQ_OF_TO_POLY = "Lean.Grind.CommRing.Expr.eq_of_toPoly_eq",
-    EQ_OF_TO_POLY_C_NC = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_nc_eq",
-    EQ_OF_TO_POLY_NC = "Lean.Grind.CommRing.Expr.eq_of_toPoly_nc_eq",
-    EQ_NORM_S = "Lean.Grind.CommRing.eq_normS",
-    EQ_NORM_S_NC = "Lean.Grind.CommRing.eq_normS_nc",
-    COMM_RING_EXPR = "Lean.Grind.CommRing.Expr",
-    EQ_OF_KRON_Q = "Lean.Grind.CommRing.Expr.eq_of_kronQ",
-    EQ_OF_KRON_Q_LIN = "Lean.Grind.CommRing.Expr.eq_of_kronQLin",
-    LIN_EQ_OF_NORM_EXPR_K = "Int.Internal.Linear.Expr.eq_of_norm_expr_k",
-    EQ_OF_KRON_LIN = "Lean.Grind.CommRing.Expr.eq_of_kronLin",
-    EQ_OF_KRON = "Lean.Grind.CommRing.Expr.eq_of_kron",
-    EQ_OF_TO_PPX_EQ = "Lean.Grind.CommRing.Expr.eq_of_toPPX_eq",
-    EQ_OF_DENOTE_EQ_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_denote_eq_toExpr",
-    EQ_OF_TO_POLY_X_EQ_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_toPolyX_eq_toExpr",
-    EQ_OF_TO_POLY_C_EQ_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_eq_toExpr",
-    EQ_OF_KRON_LIN_S = "Lean.Grind.CommRing.Expr.eq_of_kronLinS",
-    EQ_OF_KRON_S = "Lean.Grind.CommRing.Expr.eq_of_kronS",
-    EQ_OF_KRON_SN = "Lean.Grind.CommRing.Expr.eq_of_kronSN",
-    EQ_OF_TO_PPX_EQ_S = "Lean.Grind.CommRing.Expr.eq_of_toPPX_eqS",
-    EQ_OF_TO_POLY_S_EQ_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_toPolyS_eq_toExpr",
+names! {
+    TRUE_INTRO = "True.intro";
+    MUL_INV_CANCEL = "Lean.Grind.Field.mul_inv_cancel";
+    INV_ATOMS_OK_CONS = "Lean.Grind.CommRing.InvAtoms.ok_cons";
+    PROD = "Prod";
+    PROD_MK = "Prod.mk";
+    LIST_NIL = "List.nil";
+    LIST_CONS = "List.cons";
+    EQ_OF_TO_POLY_Q = "Lean.Grind.CommRing.Expr.eq_of_toPolyQ_eq";
+    EQ_OF_CANCEL_INVS = "Lean.Grind.CommRing.Expr.eq_of_cancelInvs_eq";
+    EQ_OF_TO_POLY_C = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_eq";
+    EQ_OF_TO_POLY = "Lean.Grind.CommRing.Expr.eq_of_toPoly_eq";
+    EQ_OF_TO_POLY_C_NC = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_nc_eq";
+    EQ_OF_TO_POLY_NC = "Lean.Grind.CommRing.Expr.eq_of_toPoly_nc_eq";
+    EQ_NORM_S = "Lean.Grind.CommRing.eq_normS";
+    EQ_NORM_S_NC = "Lean.Grind.CommRing.eq_normS_nc";
+    COMM_RING_EXPR = "Lean.Grind.CommRing.Expr";
+    EQ_OF_KRON_Q = "Lean.Grind.CommRing.Expr.eq_of_kronQ";
+    EQ_OF_KRON_Q_LIN = "Lean.Grind.CommRing.Expr.eq_of_kronQLin";
+    LIN_EQ_OF_NORM_EXPR_K = "Int.Internal.Linear.Expr.eq_of_norm_expr_k";
+    EQ_OF_KRON_LIN = "Lean.Grind.CommRing.Expr.eq_of_kronLin";
+    EQ_OF_KRON = "Lean.Grind.CommRing.Expr.eq_of_kron";
+    EQ_OF_TO_PPX_EQ = "Lean.Grind.CommRing.Expr.eq_of_toPPX_eq";
+    EQ_OF_DENOTE_EQ_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_denote_eq_toExpr";
+    EQ_OF_TO_POLY_X_EQ_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_toPolyX_eq_toExpr";
+    EQ_OF_TO_POLY_C_EQ_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_toPolyC_eq_toExpr";
+    EQ_OF_KRON_LIN_S = "Lean.Grind.CommRing.Expr.eq_of_kronLinS";
+    EQ_OF_KRON_S = "Lean.Grind.CommRing.Expr.eq_of_kronS";
+    EQ_OF_KRON_SN = "Lean.Grind.CommRing.Expr.eq_of_kronSN";
+    EQ_OF_TO_PPX_EQ_S = "Lean.Grind.CommRing.Expr.eq_of_toPPX_eqS";
+    EQ_OF_TO_POLY_S_EQ_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_toPolyS_eq_toExpr";
 }
 
 type RingExpr = lean_types::init::grind::ring::comm_solver::Expr;
@@ -1847,28 +1850,28 @@ pub fn compact_vars(
     (f, vs)
 }
 
-crate::name! {
-    STD_IS_LINEAR_ORDER = "Std.IsLinearOrder",
-    EQ_NORM_UNSAT = "Lean.Grind.CommRing.eq_norm_unsat_expr",
-    EQ_NORM_DIV = "Lean.Grind.CommRing.eq_norm_div_expr",
-    LE_NORM_TIGHT = "Lean.Grind.CommRing.le_norm_tight_expr",
-    EQ_NORM_MUL_C = "Lean.Grind.CommRing.eq_norm_mul_exprC",
-    EQ_NORM_A = "Lean.Grind.CommRing.eq_normA_expr",
-    LE_NORM_A = "Lean.Grind.CommRing.le_normA_expr",
-    LT_NORM_A = "Lean.Grind.CommRing.lt_normA_expr",
-    EQ_NORM_Q = "Lean.Grind.CommRing.eq_normQ_expr",
-    LE_NORM_Q = "Lean.Grind.CommRing.le_normQ_expr",
-    LT_NORM_Q = "Lean.Grind.CommRing.lt_normQ_expr",
-    ADD = "Add",
-    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel",
-    ADD_RIGHT_CANCEL_IFF = "Lean.Grind.AddRightCancel.add_right_cancel_iff",
-    INST_HADD = "instHAdd",
-    TO_ADD = "Lean.Grind.Semiring.toAdd",
-    TO_ORDERED_ADD = "Lean.Grind.OrderedRing.toOrderedAdd",
-    ADD_LE_LEFT_IFF = "Lean.Grind.OrderedAdd.add_le_left_iff",
-    ADD_LT_LEFT_IFF = "Lean.Grind.OrderedAdd.add_lt_left_iff",
-    TO_ADD_COMM_MONOID = "Lean.Grind.NatModule.toAddCommMonoid",
-    TO_NAT_MODULE = "Lean.Grind.Semiring.toNatModule",
+names! {
+    STD_IS_LINEAR_ORDER = "Std.IsLinearOrder";
+    EQ_NORM_UNSAT = "Lean.Grind.CommRing.eq_norm_unsat_expr";
+    EQ_NORM_DIV = "Lean.Grind.CommRing.eq_norm_div_expr";
+    LE_NORM_TIGHT = "Lean.Grind.CommRing.le_norm_tight_expr";
+    EQ_NORM_MUL_C = "Lean.Grind.CommRing.eq_norm_mul_exprC";
+    EQ_NORM_A = "Lean.Grind.CommRing.eq_normA_expr";
+    LE_NORM_A = "Lean.Grind.CommRing.le_normA_expr";
+    LT_NORM_A = "Lean.Grind.CommRing.lt_normA_expr";
+    EQ_NORM_Q = "Lean.Grind.CommRing.eq_normQ_expr";
+    LE_NORM_Q = "Lean.Grind.CommRing.le_normQ_expr";
+    LT_NORM_Q = "Lean.Grind.CommRing.lt_normQ_expr";
+    ADD = "Add";
+    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel";
+    ADD_RIGHT_CANCEL_IFF = "Lean.Grind.AddRightCancel.add_right_cancel_iff";
+    INST_HADD = "instHAdd";
+    TO_ADD = "Lean.Grind.Semiring.toAdd";
+    TO_ORDERED_ADD = "Lean.Grind.OrderedRing.toOrderedAdd";
+    ADD_LE_LEFT_IFF = "Lean.Grind.OrderedAdd.add_le_left_iff";
+    ADD_LT_LEFT_IFF = "Lean.Grind.OrderedAdd.add_lt_left_iff";
+    TO_ADD_COMM_MONOID = "Lean.Grind.NatModule.toAddCommMonoid";
+    TO_NAT_MODULE = "Lean.Grind.Semiring.toNatModule";
 }
 
 /// `mkPolyQExpr q vars invs` (private): the reification of a rational polynomial, its
@@ -2423,101 +2426,101 @@ fn oget(o: &LOption<Expr>) -> Expr {
     get_inst(o)
 }
 
-crate::name! {
-    EQ_CANCEL_OF_KRON_LIN_S = "Lean.Grind.CommRing.eq_cancel_of_kronLinS",
-    EQ_CANCEL_OF_KRON_S = "Lean.Grind.CommRing.eq_cancel_of_kronS",
-    EQ_FALSE_OF_POLY = "Lean.Grind.CommRing.eq_false_of_poly",
-    EQ_FALSE_OF_SUB = "Lean.Grind.CommRing.eq_false_of_sub",
-    EQ_NORM_POLY = "Lean.Grind.CommRing.eq_norm_poly",
-    EQ_NORM_POLY0 = "Lean.Grind.CommRing.eq_norm_poly0",
-    EQ_NORM_POLY_C = "Lean.Grind.CommRing.eq_norm_polyC",
-    EQ_OF_DENOTE_S_EQ_ADD_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_denoteS_eq_add_toExpr",
-    EQ_OF_DENOTE_S_EQ_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_denoteS_eq_toExpr",
-    EQ_OF_KRON_LIN_REL = "Lean.Grind.CommRing.eq_of_kronLin_rel",
-    EQ_OF_KRON_Q_LIN_REL = "Lean.Grind.CommRing.eq_of_kronQLin_rel",
-    EQ_OF_KRON_Q_REL = "Lean.Grind.CommRing.eq_of_kronQ_rel",
-    EQ_OF_KRON_REL = "Lean.Grind.CommRing.eq_of_kron_rel",
-    EQ_OF_TO_POLY_S_EQ_ADD_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_toPolyS_eq_add_toExpr",
-    EQ_TRUE_OF_DENOTE_EQ = "Lean.Grind.CommRing.eq_true_of_denote_eq",
-    EQ_TRUE_OF_DENOTE_S_EQ = "Lean.Grind.CommRing.eq_true_of_denoteS_eq",
-    EQ_TRUE_OF_DENOTE_TO_POLY_Q_EQ = "Lean.Grind.CommRing.eq_true_of_denote_toPolyQ_eq",
-    EQ_TRUE_OF_KRON = "Lean.Grind.CommRing.eq_true_of_kron",
-    EQ_TRUE_OF_KRON_LIN = "Lean.Grind.CommRing.eq_true_of_kronLin",
-    EQ_TRUE_OF_KRON_LIN_S = "Lean.Grind.CommRing.eq_true_of_kronLinS",
-    EQ_TRUE_OF_KRON_Q = "Lean.Grind.CommRing.eq_true_of_kronQ",
-    EQ_TRUE_OF_KRON_Q_LIN = "Lean.Grind.CommRing.eq_true_of_kronQLin",
-    EQ_TRUE_OF_KRON_S = "Lean.Grind.CommRing.eq_true_of_kronS",
-    EQ_TRUE_OF_KRON_SN = "Lean.Grind.CommRing.eq_true_of_kronSN",
-    EQ_TRUE_OF_POLY_Q0 = "Lean.Grind.CommRing.eq_true_of_polyQ0",
-    EQ_TRUE_OF_TO_POLY_C_EQ = "Lean.Grind.CommRing.eq_true_of_toPolyC_eq",
-    EQ_TRUE_OF_TO_POLY_EQ = "Lean.Grind.CommRing.eq_true_of_toPoly_eq",
-    EQ_TRUE_OF_TO_POLY_Q_EQ = "Lean.Grind.CommRing.eq_true_of_toPolyQ_eq",
-    EQ_TRUE_OF_TO_POLY_S = "Lean.Grind.CommRing.eq_true_of_toPolyS",
-    EQ_TRUE_OF_TO_PPX_EQ = "Lean.Grind.CommRing.eq_true_of_toPPX_eq",
-    EQ_TRUE_OF_TO_PPX_EQ_S = "Lean.Grind.CommRing.eq_true_of_toPPX_eqS",
-    LE_CANCEL_OF_KRON_LIN_S = "Lean.Grind.CommRing.le_cancel_of_kronLinS",
-    LE_CANCEL_OF_KRON_S = "Lean.Grind.CommRing.le_cancel_of_kronS",
-    LE_FALSE_OF_POLY = "Lean.Grind.CommRing.le_false_of_poly",
-    LE_FALSE_OF_SUB = "Lean.Grind.CommRing.le_false_of_sub",
-    LE_NORM_POLY = "Lean.Grind.CommRing.le_norm_poly",
-    LE_NORM_POLY0 = "Lean.Grind.CommRing.le_norm_poly0",
-    LE_NORM_POLY_C = "Lean.Grind.CommRing.le_norm_polyC",
-    LE_OF_KRON_LIN_REL = "Lean.Grind.CommRing.le_of_kronLin_rel",
-    LE_OF_KRON_Q_LIN_REL = "Lean.Grind.CommRing.le_of_kronQLin_rel",
-    LE_OF_KRON_Q_REL = "Lean.Grind.CommRing.le_of_kronQ_rel",
-    LE_OF_KRON_REL = "Lean.Grind.CommRing.le_of_kron_rel",
-    LE_TRUE_OF_DENOTE_EQ = "Lean.Grind.CommRing.le_true_of_denote_eq",
-    LE_TRUE_OF_DENOTE_S_EQ = "Lean.Grind.CommRing.le_true_of_denoteS_eq",
-    LE_TRUE_OF_KRON = "Lean.Grind.CommRing.le_true_of_kron",
-    LE_TRUE_OF_KRON_LIN = "Lean.Grind.CommRing.le_true_of_kronLin",
-    LE_TRUE_OF_KRON_LIN_S = "Lean.Grind.CommRing.le_true_of_kronLinS",
-    LE_TRUE_OF_KRON_S = "Lean.Grind.CommRing.le_true_of_kronS",
-    LE_TRUE_OF_KRON_SN = "Lean.Grind.CommRing.le_true_of_kronSN",
-    LE_TRUE_OF_POLY = "Lean.Grind.CommRing.le_true_of_poly",
-    LE_TRUE_OF_SUB = "Lean.Grind.CommRing.le_true_of_sub",
-    LE_TRUE_OF_TO_POLY_EQ = "Lean.Grind.CommRing.le_true_of_toPoly_eq",
-    LE_TRUE_OF_TO_POLY_S = "Lean.Grind.CommRing.le_true_of_toPolyS",
-    LE_TRUE_OF_TO_PPX_EQ = "Lean.Grind.CommRing.le_true_of_toPPX_eq",
-    LE_TRUE_OF_TO_PPX_EQ_S = "Lean.Grind.CommRing.le_true_of_toPPX_eqS",
-    LIN_EQ_EQ_FALSE_K = "Int.Internal.Linear.eq_eq_false_k",
-    LIN_EQ_NORM_EXPR_K = "Int.Internal.Linear.eq_norm_expr_k",
-    LIN_EQ_TRUE_OF_NORM_EQ_K = "Int.Internal.Linear.eq_true_of_norm_eq_k",
-    LIN_LE_EQ_FALSE_K = "Int.Internal.Linear.le_eq_false_k",
-    LIN_LE_EQ_TRUE_K = "Int.Internal.Linear.le_eq_true_k",
-    LIN_LE_NORM_EXPR_K = "Int.Internal.Linear.le_norm_expr_k",
-    LIN_LE_TRUE_OF_NORM_EQ_K = "Int.Internal.Linear.le_true_of_norm_eq_k",
-    LIN_LT_FALSE_OF_NORM_EQ_K = "Int.Internal.Linear.lt_false_of_norm_eq_k",
-    LIN_LT_NORM_EXPR_K = "Int.Internal.Linear.lt_norm_expr_k",
-    LT_CANCEL_OF_KRON_LIN_S = "Lean.Grind.CommRing.lt_cancel_of_kronLinS",
-    LT_CANCEL_OF_KRON_S = "Lean.Grind.CommRing.lt_cancel_of_kronS",
-    LT_FALSE_OF_DENOTE_EQ = "Lean.Grind.CommRing.lt_false_of_denote_eq",
-    LT_FALSE_OF_DENOTE_S_EQ = "Lean.Grind.CommRing.lt_false_of_denoteS_eq",
-    LT_FALSE_OF_KRON = "Lean.Grind.CommRing.lt_false_of_kron",
-    LT_FALSE_OF_KRON_LIN = "Lean.Grind.CommRing.lt_false_of_kronLin",
-    LT_FALSE_OF_KRON_LIN_S = "Lean.Grind.CommRing.lt_false_of_kronLinS",
-    LT_FALSE_OF_KRON_S = "Lean.Grind.CommRing.lt_false_of_kronS",
-    LT_FALSE_OF_KRON_SN = "Lean.Grind.CommRing.lt_false_of_kronSN",
-    LT_FALSE_OF_POLY = "Lean.Grind.CommRing.lt_false_of_poly",
-    LT_FALSE_OF_SUB = "Lean.Grind.CommRing.lt_false_of_sub",
-    LT_FALSE_OF_TO_POLY_EQ = "Lean.Grind.CommRing.lt_false_of_toPoly_eq",
-    LT_FALSE_OF_TO_POLY_S = "Lean.Grind.CommRing.lt_false_of_toPolyS",
-    LT_FALSE_OF_TO_PPX_EQ = "Lean.Grind.CommRing.lt_false_of_toPPX_eq",
-    LT_FALSE_OF_TO_PPX_EQ_S = "Lean.Grind.CommRing.lt_false_of_toPPX_eqS",
-    LT_NORM_POLY = "Lean.Grind.CommRing.lt_norm_poly",
-    LT_NORM_POLY0 = "Lean.Grind.CommRing.lt_norm_poly0",
-    LT_NORM_POLY_C = "Lean.Grind.CommRing.lt_norm_polyC",
-    LT_OF_KRON_LIN_REL = "Lean.Grind.CommRing.lt_of_kronLin_rel",
-    LT_OF_KRON_Q_LIN_REL = "Lean.Grind.CommRing.lt_of_kronQLin_rel",
-    LT_OF_KRON_Q_REL = "Lean.Grind.CommRing.lt_of_kronQ_rel",
-    LT_OF_KRON_REL = "Lean.Grind.CommRing.lt_of_kron_rel",
-    LT_TRUE_OF_POLY = "Lean.Grind.CommRing.lt_true_of_poly",
-    LT_TRUE_OF_SUB = "Lean.Grind.CommRing.lt_true_of_sub",
-    POLY_Q = "Lean.Grind.CommRing.PolyQ",
-    POLY_Q_MK = "Lean.Grind.CommRing.PolyQ.mk",
-    PPOLY = "Lean.Grind.CommRing.PPoly",
-    SUB_EQ_OF_KRON = "Lean.Grind.CommRing.Expr.sub_eq_of_kron",
-    SUB_EQ_OF_KRON_LIN = "Lean.Grind.CommRing.Expr.sub_eq_of_kronLin",
-    SUB_EQ_OF_TO_PPX = "Lean.Grind.CommRing.Expr.sub_eq_of_toPPX",
+names! {
+    EQ_CANCEL_OF_KRON_LIN_S = "Lean.Grind.CommRing.eq_cancel_of_kronLinS";
+    EQ_CANCEL_OF_KRON_S = "Lean.Grind.CommRing.eq_cancel_of_kronS";
+    EQ_FALSE_OF_POLY = "Lean.Grind.CommRing.eq_false_of_poly";
+    EQ_FALSE_OF_SUB = "Lean.Grind.CommRing.eq_false_of_sub";
+    EQ_NORM_POLY = "Lean.Grind.CommRing.eq_norm_poly";
+    EQ_NORM_POLY0 = "Lean.Grind.CommRing.eq_norm_poly0";
+    EQ_NORM_POLY_C = "Lean.Grind.CommRing.eq_norm_polyC";
+    EQ_OF_DENOTE_S_EQ_ADD_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_denoteS_eq_add_toExpr";
+    EQ_OF_DENOTE_S_EQ_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_denoteS_eq_toExpr";
+    EQ_OF_KRON_LIN_REL = "Lean.Grind.CommRing.eq_of_kronLin_rel";
+    EQ_OF_KRON_Q_LIN_REL = "Lean.Grind.CommRing.eq_of_kronQLin_rel";
+    EQ_OF_KRON_Q_REL = "Lean.Grind.CommRing.eq_of_kronQ_rel";
+    EQ_OF_KRON_REL = "Lean.Grind.CommRing.eq_of_kron_rel";
+    EQ_OF_TO_POLY_S_EQ_ADD_TO_EXPR = "Lean.Grind.CommRing.Expr.eq_of_toPolyS_eq_add_toExpr";
+    EQ_TRUE_OF_DENOTE_EQ = "Lean.Grind.CommRing.eq_true_of_denote_eq";
+    EQ_TRUE_OF_DENOTE_S_EQ = "Lean.Grind.CommRing.eq_true_of_denoteS_eq";
+    EQ_TRUE_OF_DENOTE_TO_POLY_Q_EQ = "Lean.Grind.CommRing.eq_true_of_denote_toPolyQ_eq";
+    EQ_TRUE_OF_KRON = "Lean.Grind.CommRing.eq_true_of_kron";
+    EQ_TRUE_OF_KRON_LIN = "Lean.Grind.CommRing.eq_true_of_kronLin";
+    EQ_TRUE_OF_KRON_LIN_S = "Lean.Grind.CommRing.eq_true_of_kronLinS";
+    EQ_TRUE_OF_KRON_Q = "Lean.Grind.CommRing.eq_true_of_kronQ";
+    EQ_TRUE_OF_KRON_Q_LIN = "Lean.Grind.CommRing.eq_true_of_kronQLin";
+    EQ_TRUE_OF_KRON_S = "Lean.Grind.CommRing.eq_true_of_kronS";
+    EQ_TRUE_OF_KRON_SN = "Lean.Grind.CommRing.eq_true_of_kronSN";
+    EQ_TRUE_OF_POLY_Q0 = "Lean.Grind.CommRing.eq_true_of_polyQ0";
+    EQ_TRUE_OF_TO_POLY_C_EQ = "Lean.Grind.CommRing.eq_true_of_toPolyC_eq";
+    EQ_TRUE_OF_TO_POLY_EQ = "Lean.Grind.CommRing.eq_true_of_toPoly_eq";
+    EQ_TRUE_OF_TO_POLY_Q_EQ = "Lean.Grind.CommRing.eq_true_of_toPolyQ_eq";
+    EQ_TRUE_OF_TO_POLY_S = "Lean.Grind.CommRing.eq_true_of_toPolyS";
+    EQ_TRUE_OF_TO_PPX_EQ = "Lean.Grind.CommRing.eq_true_of_toPPX_eq";
+    EQ_TRUE_OF_TO_PPX_EQ_S = "Lean.Grind.CommRing.eq_true_of_toPPX_eqS";
+    LE_CANCEL_OF_KRON_LIN_S = "Lean.Grind.CommRing.le_cancel_of_kronLinS";
+    LE_CANCEL_OF_KRON_S = "Lean.Grind.CommRing.le_cancel_of_kronS";
+    LE_FALSE_OF_POLY = "Lean.Grind.CommRing.le_false_of_poly";
+    LE_FALSE_OF_SUB = "Lean.Grind.CommRing.le_false_of_sub";
+    LE_NORM_POLY = "Lean.Grind.CommRing.le_norm_poly";
+    LE_NORM_POLY0 = "Lean.Grind.CommRing.le_norm_poly0";
+    LE_NORM_POLY_C = "Lean.Grind.CommRing.le_norm_polyC";
+    LE_OF_KRON_LIN_REL = "Lean.Grind.CommRing.le_of_kronLin_rel";
+    LE_OF_KRON_Q_LIN_REL = "Lean.Grind.CommRing.le_of_kronQLin_rel";
+    LE_OF_KRON_Q_REL = "Lean.Grind.CommRing.le_of_kronQ_rel";
+    LE_OF_KRON_REL = "Lean.Grind.CommRing.le_of_kron_rel";
+    LE_TRUE_OF_DENOTE_EQ = "Lean.Grind.CommRing.le_true_of_denote_eq";
+    LE_TRUE_OF_DENOTE_S_EQ = "Lean.Grind.CommRing.le_true_of_denoteS_eq";
+    LE_TRUE_OF_KRON = "Lean.Grind.CommRing.le_true_of_kron";
+    LE_TRUE_OF_KRON_LIN = "Lean.Grind.CommRing.le_true_of_kronLin";
+    LE_TRUE_OF_KRON_LIN_S = "Lean.Grind.CommRing.le_true_of_kronLinS";
+    LE_TRUE_OF_KRON_S = "Lean.Grind.CommRing.le_true_of_kronS";
+    LE_TRUE_OF_KRON_SN = "Lean.Grind.CommRing.le_true_of_kronSN";
+    LE_TRUE_OF_POLY = "Lean.Grind.CommRing.le_true_of_poly";
+    LE_TRUE_OF_SUB = "Lean.Grind.CommRing.le_true_of_sub";
+    LE_TRUE_OF_TO_POLY_EQ = "Lean.Grind.CommRing.le_true_of_toPoly_eq";
+    LE_TRUE_OF_TO_POLY_S = "Lean.Grind.CommRing.le_true_of_toPolyS";
+    LE_TRUE_OF_TO_PPX_EQ = "Lean.Grind.CommRing.le_true_of_toPPX_eq";
+    LE_TRUE_OF_TO_PPX_EQ_S = "Lean.Grind.CommRing.le_true_of_toPPX_eqS";
+    LIN_EQ_EQ_FALSE_K = "Int.Internal.Linear.eq_eq_false_k";
+    LIN_EQ_NORM_EXPR_K = "Int.Internal.Linear.eq_norm_expr_k";
+    LIN_EQ_TRUE_OF_NORM_EQ_K = "Int.Internal.Linear.eq_true_of_norm_eq_k";
+    LIN_LE_EQ_FALSE_K = "Int.Internal.Linear.le_eq_false_k";
+    LIN_LE_EQ_TRUE_K = "Int.Internal.Linear.le_eq_true_k";
+    LIN_LE_NORM_EXPR_K = "Int.Internal.Linear.le_norm_expr_k";
+    LIN_LE_TRUE_OF_NORM_EQ_K = "Int.Internal.Linear.le_true_of_norm_eq_k";
+    LIN_LT_FALSE_OF_NORM_EQ_K = "Int.Internal.Linear.lt_false_of_norm_eq_k";
+    LIN_LT_NORM_EXPR_K = "Int.Internal.Linear.lt_norm_expr_k";
+    LT_CANCEL_OF_KRON_LIN_S = "Lean.Grind.CommRing.lt_cancel_of_kronLinS";
+    LT_CANCEL_OF_KRON_S = "Lean.Grind.CommRing.lt_cancel_of_kronS";
+    LT_FALSE_OF_DENOTE_EQ = "Lean.Grind.CommRing.lt_false_of_denote_eq";
+    LT_FALSE_OF_DENOTE_S_EQ = "Lean.Grind.CommRing.lt_false_of_denoteS_eq";
+    LT_FALSE_OF_KRON = "Lean.Grind.CommRing.lt_false_of_kron";
+    LT_FALSE_OF_KRON_LIN = "Lean.Grind.CommRing.lt_false_of_kronLin";
+    LT_FALSE_OF_KRON_LIN_S = "Lean.Grind.CommRing.lt_false_of_kronLinS";
+    LT_FALSE_OF_KRON_S = "Lean.Grind.CommRing.lt_false_of_kronS";
+    LT_FALSE_OF_KRON_SN = "Lean.Grind.CommRing.lt_false_of_kronSN";
+    LT_FALSE_OF_POLY = "Lean.Grind.CommRing.lt_false_of_poly";
+    LT_FALSE_OF_SUB = "Lean.Grind.CommRing.lt_false_of_sub";
+    LT_FALSE_OF_TO_POLY_EQ = "Lean.Grind.CommRing.lt_false_of_toPoly_eq";
+    LT_FALSE_OF_TO_POLY_S = "Lean.Grind.CommRing.lt_false_of_toPolyS";
+    LT_FALSE_OF_TO_PPX_EQ = "Lean.Grind.CommRing.lt_false_of_toPPX_eq";
+    LT_FALSE_OF_TO_PPX_EQ_S = "Lean.Grind.CommRing.lt_false_of_toPPX_eqS";
+    LT_NORM_POLY = "Lean.Grind.CommRing.lt_norm_poly";
+    LT_NORM_POLY0 = "Lean.Grind.CommRing.lt_norm_poly0";
+    LT_NORM_POLY_C = "Lean.Grind.CommRing.lt_norm_polyC";
+    LT_OF_KRON_LIN_REL = "Lean.Grind.CommRing.lt_of_kronLin_rel";
+    LT_OF_KRON_Q_LIN_REL = "Lean.Grind.CommRing.lt_of_kronQLin_rel";
+    LT_OF_KRON_Q_REL = "Lean.Grind.CommRing.lt_of_kronQ_rel";
+    LT_OF_KRON_REL = "Lean.Grind.CommRing.lt_of_kron_rel";
+    LT_TRUE_OF_POLY = "Lean.Grind.CommRing.lt_true_of_poly";
+    LT_TRUE_OF_SUB = "Lean.Grind.CommRing.lt_true_of_sub";
+    POLY_Q = "Lean.Grind.CommRing.PolyQ";
+    POLY_Q_MK = "Lean.Grind.CommRing.PolyQ.mk";
+    PPOLY = "Lean.Grind.CommRing.PPoly";
+    SUB_EQ_OF_KRON = "Lean.Grind.CommRing.Expr.sub_eq_of_kron";
+    SUB_EQ_OF_KRON_LIN = "Lean.Grind.CommRing.Expr.sub_eq_of_kronLin";
+    SUB_EQ_OF_TO_PPX = "Lean.Grind.CommRing.Expr.sub_eq_of_toPPX";
 }
 
 /// `isNumOrAtom p` (private): `p` is a numeral or a single variable, the sides of the equations
@@ -5195,9 +5198,9 @@ pub fn all_inv_vars(inv_vars: &PersistentHashMap<Nat, Nat>, m: &Mon) -> bool {
     }
 }
 
-crate::name! {
-    BIT_VEC_OF_NAT = "BitVec.ofNat",
-    OF_NAT_OF_NAT_N = "OfNat.ofNat",
+names! {
+    BIT_VEC_OF_NAT = "BitVec.ofNat";
+    OF_NAT_OF_NAT_N = "OfNat.ofNat";
 }
 
 /// `isInterpreted e` (private): `visit` interprets the head of `e` (an arithmetic operator, a
@@ -5276,27 +5279,27 @@ use lean_types::lean::meta::sym::arith::safe_poly::PolyConfig;
 use lean_types::lean::meta::sym::arith::types::{ClassifyResultView, Order};
 use lean_types::monad::SimpM;
 
-crate::name! {
-    V_HADD = "HAdd.hAdd",
-    V_HMUL = "HMul.hMul",
-    V_HSUB = "HSub.hSub",
-    V_NEG = "Neg.neg",
-    V_HPOW = "HPow.hPow",
-    V_HSMUL = "HSMul.hSMul",
-    V_HDIV = "HDiv.hDiv",
-    V_INV = "Inv.inv",
-    V_NAT_CAST = "NatCast.natCast",
-    V_INT_CAST = "IntCast.intCast",
-    V_OF_NAT = "OfNat.ofNat",
-    V_NAT = "Nat",
-    V_INT = "Int",
-    V_RAT = "Rat",
-    NAT_ADD_SUB_ADD_RIGHT = "Nat.add_sub_add_right",
-    V_NE = "Ne",
-    V_EQ = "Eq",
-    V_LE = "LE.le",
-    V_LT = "LT.lt",
-    V_DVD = "Dvd.dvd",
+names! {
+    V_HADD = "HAdd.hAdd";
+    V_HMUL = "HMul.hMul";
+    V_HSUB = "HSub.hSub";
+    V_NEG = "Neg.neg";
+    V_HPOW = "HPow.hPow";
+    V_HSMUL = "HSMul.hSMul";
+    V_HDIV = "HDiv.hDiv";
+    V_INV = "Inv.inv";
+    V_NAT_CAST = "NatCast.natCast";
+    V_INT_CAST = "IntCast.intCast";
+    V_OF_NAT = "OfNat.ofNat";
+    V_NAT = "Nat";
+    V_INT = "Int";
+    V_RAT = "Rat";
+    NAT_ADD_SUB_ADD_RIGHT = "Nat.add_sub_add_right";
+    V_NE = "Ne";
+    V_EQ = "Eq";
+    V_LE = "LE.le";
+    V_LT = "LT.lt";
+    V_DVD = "Dvd.dvd";
 }
 
 /// `isGroundOp re` (private): `re` applies an operator to numerals. `visit` folds ground nodes

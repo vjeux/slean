@@ -20,6 +20,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 use slean_rt::containers::{HashMapExt, PersistentHashMapExt};
 
 type Res<T> = Result<T, Exception>;
@@ -40,21 +41,18 @@ pub fn get_builtin_instance_q(ty: &Expr) -> LOption<Expr> {
     LOption::from_option(parametric_builtin_instance(ty))
 }
 
-/// The constant `n` (dot-separated) at the levels `us`.
-fn cnst(n: &str, levels: usize) -> Expr {
+/// The constant `n` at `levels` levels 0.
+fn cnst(n: NameLit, levels: usize) -> Expr {
     use lean_types::lean::level::{Level, LevelApi};
-    let name = n.split('.').fold(Name::anonymous(), |p, s| {
-        Name::str(p, lean_obj::LString::new(s))
-    });
     let us = (0..levels).fold(lean_types::List::nil(), |l, _| {
         lean_types::List::cons(Level::zero(), l)
     });
-    crate::data::vocab::expr::mk_const(name, us)
+    crate::data::vocab::expr::mk_const(crate::data::names::of(n), us)
 }
 
-fn is_const_named(e: &Expr, n: &str) -> bool {
+fn is_const_named(e: &Expr, n: NameLit) -> bool {
     use lean_types::lean::expr::ExprView;
-    matches!(e.view(), ExprView::Const { decl_name, .. } if *decl_name == crate::sym::names::make(n))
+    matches!(e.view(), ExprView::Const { decl_name, .. } if *decl_name == crate::data::names::of(n))
 }
 
 /// `getBuiltinInstance?`'s parametric instances (`match_expr type`): `OfNat Int n`/`OfNat Nat n`
@@ -62,44 +60,61 @@ fn is_const_named(e: &Expr, n: &str) -> bool {
 fn parametric_builtin_instance(ty: &Expr) -> Option<Expr> {
     use crate::data::vocab::expr::{mk_app, mk_app2};
     use crate::meta::expr_match::safe::SpineRef;
-    let n = crate::sym::names::make;
-    if let Some(a) = SpineRef::of(ty).app_of(&n("OfNat"), 2) {
+    let n = crate::data::names::of;
+    if let Some(a) = SpineRef::of(ty).app_of(&n(name!("OfNat")), 2) {
         let (alpha, k) = (a[0], a[1]);
-        return if is_const_named(alpha, "Int") {
-            Some(mk_app(cnst("instOfNat", 0), k.clone()))
-        } else if is_const_named(alpha, "Nat") {
-            Some(mk_app(cnst("instOfNatNat", 0), k.clone()))
+        return if is_const_named(alpha, name!("Int")) {
+            Some(mk_app(cnst(name!("instOfNat"), 0), k.clone()))
+        } else if is_const_named(alpha, name!("Nat")) {
+            Some(mk_app(cnst(name!("instOfNatNat"), 0), k.clone()))
         } else {
             None
         };
     }
-    let p = SpineRef::of(ty).app_of(&n("Decidable"), 1)?[0].clone();
-    let cmp = |a: &[&Expr], int_inst: &str, int_dec: &str, nat_inst: &str, nat_dec: &str| {
-        let (alpha, i, x, y) = (a[0], a[1], a[2], a[3]);
-        if is_const_named(alpha, "Int") && is_const_named(i, int_inst) {
-            Some(mk_app2(cnst(int_dec, 0), x.clone(), y.clone()))
-        } else if is_const_named(alpha, "Nat") && is_const_named(i, nat_inst) {
-            Some(mk_app2(cnst(nat_dec, 0), x.clone(), y.clone()))
-        } else {
-            None
-        }
-    };
-    if let Some(a) = SpineRef::of(&p).app_of(&n("LE.le"), 4) {
-        return cmp(&a, "Int.instLEInt", "Int.decLe", "instLENat", "Nat.decLe");
+    let p = SpineRef::of(ty).app_of(&n(name!("Decidable")), 1)?[0].clone();
+    let cmp =
+        |a: &[&Expr], int_inst: NameLit, int_dec: NameLit, nat_inst: NameLit, nat_dec: NameLit| {
+            let (alpha, i, x, y) = (a[0], a[1], a[2], a[3]);
+            if is_const_named(alpha, name!("Int")) && is_const_named(i, int_inst) {
+                Some(mk_app2(cnst(int_dec, 0), x.clone(), y.clone()))
+            } else if is_const_named(alpha, name!("Nat")) && is_const_named(i, nat_inst) {
+                Some(mk_app2(cnst(nat_dec, 0), x.clone(), y.clone()))
+            } else {
+                None
+            }
+        };
+    if let Some(a) = SpineRef::of(&p).app_of(&n(name!("LE.le")), 4) {
+        return cmp(
+            &a,
+            name!("Int.instLEInt"),
+            name!("Int.decLe"),
+            name!("instLENat"),
+            name!("Nat.decLe"),
+        );
     }
-    if let Some(a) = SpineRef::of(&p).app_of(&n("LT.lt"), 4) {
-        return cmp(&a, "Int.instLTInt", "Int.decLt", "instLTNat", "Nat.decLt");
+    if let Some(a) = SpineRef::of(&p).app_of(&n(name!("LT.lt")), 4) {
+        return cmp(
+            &a,
+            name!("Int.instLTInt"),
+            name!("Int.decLt"),
+            name!("instLTNat"),
+            name!("Nat.decLt"),
+        );
     }
-    if let Some(a) = SpineRef::of(&p).app_of(&n("Eq"), 3) {
+    if let Some(a) = SpineRef::of(&p).app_of(&n(name!("Eq")), 3) {
         let (alpha, x, y) = (a[0], a[1], a[2]);
-        return if is_const_named(alpha, "Int") {
+        return if is_const_named(alpha, name!("Int")) {
             Some(mk_app2(
-                cnst("Int.instDecidableEq", 0),
+                cnst(name!("Int.instDecidableEq"), 0),
                 x.clone(),
                 y.clone(),
             ))
-        } else if is_const_named(alpha, "Nat") {
-            Some(mk_app2(cnst("instDecidableEqNat", 0), x.clone(), y.clone()))
+        } else if is_const_named(alpha, name!("Nat")) {
+            Some(mk_app2(
+                cnst(name!("instDecidableEqNat"), 0),
+                x.clone(),
+                y.clone(),
+            ))
         } else {
             None
         };
@@ -121,168 +136,222 @@ pub fn builtin_algebraic_insts()
     let nat = || crate::lean_globals::lean::expr::NAT_MK_TYPE.get().clone();
     let int = || crate::lean_globals::lean::expr::INT_MK_TYPE.get().clone();
     let prop = || crate::data::vocab::expr::mk_sort(lean_types::lean::level::LevelApi::zero());
-    let app = |n: &str, args: Vec<Expr>| mk_app_n(cnst(n, 1), &lean_obj::LArray::from_vec(args));
-    let c = |n: &str| cnst(n, 0);
+    let app = |n: NameLit, args: Vec<Expr>| mk_app_n(cnst(n, 1), &lean_obj::LArray::from_vec(args));
+    let c = |n: NameLit| cnst(n, 0);
     // `Int`
-    let cr_i = c("Lean.Grind.instCommRingInt");
-    let ring_i = app("Lean.Grind.CommRing.toRing", vec![int(), cr_i.clone()]);
-    let sr_i = app("Lean.Grind.Ring.toSemiring", vec![int(), ring_i.clone()]);
+    let cr_i = c(name!("Lean.Grind.instCommRingInt"));
+    let ring_i = app(
+        name!("Lean.Grind.CommRing.toRing"),
+        vec![int(), cr_i.clone()],
+    );
+    let sr_i = app(
+        name!("Lean.Grind.Ring.toSemiring"),
+        vec![int(), ring_i.clone()],
+    );
     let cs_i = app(
-        "Lean.Grind.CommRing.toCommSemiring",
+        name!("Lean.Grind.CommRing.toCommSemiring"),
         vec![int(), cr_i.clone()],
     );
     let nm_i = app(
-        "Lean.Grind.Semiring.toNatModule",
+        name!("Lean.Grind.Semiring.toNatModule"),
         vec![
             int(),
             app(
-                "Lean.Grind.CommSemiring.toSemiring",
+                name!("Lean.Grind.CommSemiring.toSemiring"),
                 vec![int(), cs_i.clone()],
             ),
         ],
     );
-    let lop_i = c("Int.instLinearOrderPackage");
+    let lop_i = c(name!("Int.instLinearOrderPackage"));
     let lpp_i = app(
-        "Std.LinearOrderPackage.toLinearPreorderPackage",
+        name!("Std.LinearOrderPackage.toLinearPreorderPackage"),
         vec![int(), lop_i.clone()],
     );
     let pre_i = app(
-        "Std.PreorderPackage.toIsPreorder",
+        name!("Std.PreorderPackage.toIsPreorder"),
         vec![
             int(),
             app(
-                "Std.LinearPreorderPackage.toPreorderPackage",
+                name!("Std.LinearPreorderPackage.toPreorderPackage"),
                 vec![int(), lpp_i.clone()],
             ),
         ],
     );
-    let le_i = c("Int.instLEInt");
-    let lt_i = c("Int.instLTInt");
+    let le_i = c(name!("Int.instLEInt"));
+    let lt_i = c(name!("Int.instLTInt"));
     // `Nat`
-    let cs_n = c("Lean.Grind.instCommSemiringNat");
+    let cs_n = c(name!("Lean.Grind.instCommSemiringNat"));
     let sr_n = app(
-        "Lean.Grind.CommSemiring.toSemiring",
+        name!("Lean.Grind.CommSemiring.toSemiring"),
         vec![nat(), cs_n.clone()],
     );
-    let nm_n = app("Lean.Grind.Semiring.toNatModule", vec![nat(), sr_n.clone()]);
-    let le_n = c("instLENat");
-    let lt_n = c("instLTNat");
-    let pre_n = c("Lean.Grind.instIsPreorderNat");
-    let lin_n = c("Nat.instIsLinearOrder");
+    let nm_n = app(
+        name!("Lean.Grind.Semiring.toNatModule"),
+        vec![nat(), sr_n.clone()],
+    );
+    let le_n = c(name!("instLENat"));
+    let lt_n = c(name!("instLTNat"));
+    let pre_n = c(name!("Lean.Grind.instIsPreorderNat"));
+    let lin_n = c(name!("Nat.instIsLinearOrder"));
     let some = |e: Expr| Some(e);
     let entries: Vec<(Expr, Option<Expr>)> = vec![
-        (app("Lean.Grind.CommRing", vec![int()]), some(cr_i.clone())),
-        (app("Lean.Grind.Ring", vec![int()]), some(ring_i)),
         (
-            app("Lean.Grind.CommSemiring", vec![int()]),
+            app(name!("Lean.Grind.CommRing"), vec![int()]),
+            some(cr_i.clone()),
+        ),
+        (app(name!("Lean.Grind.Ring"), vec![int()]), some(ring_i)),
+        (
+            app(name!("Lean.Grind.CommSemiring"), vec![int()]),
             some(cs_i.clone()),
         ),
         (
-            app("Lean.Grind.Semiring", vec![int()]),
-            some(app("Lean.Grind.CommSemiring.toSemiring", vec![int(), cs_i])),
+            app(name!("Lean.Grind.Semiring"), vec![int()]),
+            some(app(
+                name!("Lean.Grind.CommSemiring.toSemiring"),
+                vec![int(), cs_i],
+            )),
         ),
-        (app("Lean.Grind.Field", vec![int()]), None),
-        (app("Lean.Grind.NatModule", vec![int()]), some(nm_i.clone())),
+        (app(name!("Lean.Grind.Field"), vec![int()]), None),
         (
-            app("Lean.Grind.NoNatZeroDivisors", vec![int(), nm_i]),
-            some(c("Lean.Grind.instNoNatZeroDivisorsInt")),
+            app(name!("Lean.Grind.NatModule"), vec![int()]),
+            some(nm_i.clone()),
         ),
         (
-            app("Std.IsPreorder", vec![int(), le_i.clone()]),
+            app(name!("Lean.Grind.NoNatZeroDivisors"), vec![int(), nm_i]),
+            some(c(name!("Lean.Grind.instNoNatZeroDivisorsInt"))),
+        ),
+        (
+            app(name!("Std.IsPreorder"), vec![int(), le_i.clone()]),
             some(pre_i.clone()),
         ),
         (
-            app("Std.IsPartialOrder", vec![int(), le_i.clone()]),
+            app(name!("Std.IsPartialOrder"), vec![int(), le_i.clone()]),
             some(app(
-                "Std.PartialOrderPackage.toIsPartialOrder",
+                name!("Std.PartialOrderPackage.toIsPartialOrder"),
                 vec![
                     int(),
                     app(
-                        "Std.LinearOrderPackage.toPartialOrderPackage",
+                        name!("Std.LinearOrderPackage.toPartialOrderPackage"),
                         vec![int(), lop_i],
                     ),
                 ],
             )),
         ),
         (
-            app("Std.IsLinearPreorder", vec![int(), le_i.clone()]),
+            app(name!("Std.IsLinearPreorder"), vec![int(), le_i.clone()]),
             some(app(
-                "Std.LinearPreorderPackage.toIsLinearPreorder",
+                name!("Std.LinearPreorderPackage.toIsLinearPreorder"),
                 vec![int(), lpp_i],
             )),
         ),
         (
-            app("Std.IsLinearOrder", vec![int(), le_i.clone()]),
-            some(c("Lean.Grind.instIsLinearOrderInt")),
-        ),
-        (
-            app("Std.LawfulOrderLT", vec![int(), lt_i.clone(), le_i.clone()]),
-            some(c("Lean.Grind.instLawfulOrderLTInt")),
+            app(name!("Std.IsLinearOrder"), vec![int(), le_i.clone()]),
+            some(c(name!("Lean.Grind.instIsLinearOrderInt"))),
         ),
         (
             app(
-                "Lean.Grind.OrderedRing",
+                name!("Std.LawfulOrderLT"),
+                vec![int(), lt_i.clone(), le_i.clone()],
+            ),
+            some(c(name!("Lean.Grind.instLawfulOrderLTInt"))),
+        ),
+        (
+            app(
+                name!("Lean.Grind.OrderedRing"),
                 vec![int(), sr_i, le_i, lt_i, pre_i],
             ),
-            some(c("Lean.Grind.instOrderedRingInt")),
-        ),
-        (app("NatCast", vec![int()]), some(c("instNatCastInt"))),
-        (app("Max", vec![int()]), some(c("Int.instMax"))),
-        (app("Dvd", vec![int()]), some(c("Int.instDvd"))),
-        (app("Lean.Grind.CommRing", vec![nat()]), None),
-        (app("Lean.Grind.Ring", vec![nat()]), None),
-        (app("Lean.Grind.Field", vec![nat()]), None),
-        (app("Lean.Grind.CommSemiring", vec![nat()]), some(cs_n)),
-        (app("Lean.Grind.Semiring", vec![nat()]), some(sr_n.clone())),
-        (
-            app("Lean.Grind.AddRightCancel", vec![nat(), c("instAddNat")]),
-            some(c("Lean.Grind.instAddRightCancelNat")),
-        ),
-        (app("Lean.Grind.NatModule", vec![nat()]), some(nm_n.clone())),
-        (
-            app("Lean.Grind.NoNatZeroDivisors", vec![nat(), nm_n]),
-            some(c("Lean.Grind.instNoNatZeroDivisorsNat")),
+            some(c(name!("Lean.Grind.instOrderedRingInt"))),
         ),
         (
-            app("Std.IsPreorder", vec![nat(), le_n.clone()]),
+            app(name!("NatCast"), vec![int()]),
+            some(c(name!("instNatCastInt"))),
+        ),
+        (
+            app(name!("Max"), vec![int()]),
+            some(c(name!("Int.instMax"))),
+        ),
+        (
+            app(name!("Dvd"), vec![int()]),
+            some(c(name!("Int.instDvd"))),
+        ),
+        (app(name!("Lean.Grind.CommRing"), vec![nat()]), None),
+        (app(name!("Lean.Grind.Ring"), vec![nat()]), None),
+        (app(name!("Lean.Grind.Field"), vec![nat()]), None),
+        (
+            app(name!("Lean.Grind.CommSemiring"), vec![nat()]),
+            some(cs_n),
+        ),
+        (
+            app(name!("Lean.Grind.Semiring"), vec![nat()]),
+            some(sr_n.clone()),
+        ),
+        (
+            app(
+                name!("Lean.Grind.AddRightCancel"),
+                vec![nat(), c(name!("instAddNat"))],
+            ),
+            some(c(name!("Lean.Grind.instAddRightCancelNat"))),
+        ),
+        (
+            app(name!("Lean.Grind.NatModule"), vec![nat()]),
+            some(nm_n.clone()),
+        ),
+        (
+            app(name!("Lean.Grind.NoNatZeroDivisors"), vec![nat(), nm_n]),
+            some(c(name!("Lean.Grind.instNoNatZeroDivisorsNat"))),
+        ),
+        (
+            app(name!("Std.IsPreorder"), vec![nat(), le_n.clone()]),
             some(pre_n.clone()),
         ),
         (
-            app("Std.IsPartialOrder", vec![nat(), le_n.clone()]),
+            app(name!("Std.IsPartialOrder"), vec![nat(), le_n.clone()]),
             some(app(
-                "Std.IsLinearOrder.toIsPartialOrder",
+                name!("Std.IsLinearOrder.toIsPartialOrder"),
                 vec![nat(), le_n.clone(), lin_n.clone()],
             )),
         ),
         (
-            app("Std.IsLinearPreorder", vec![nat(), le_n.clone()]),
+            app(name!("Std.IsLinearPreorder"), vec![nat(), le_n.clone()]),
             some(app(
-                "Std.IsLinearOrder.toIsLinearPreorder",
+                name!("Std.IsLinearOrder.toIsLinearPreorder"),
                 vec![nat(), le_n.clone(), lin_n.clone()],
             )),
         ),
         (
-            app("Std.IsLinearOrder", vec![nat(), le_n.clone()]),
+            app(name!("Std.IsLinearOrder"), vec![nat(), le_n.clone()]),
             some(lin_n),
         ),
         (
-            app("Std.LawfulOrderLT", vec![nat(), lt_n.clone(), le_n.clone()]),
-            some(c("Lean.Grind.instLawfulOrderLTNat")),
+            app(
+                name!("Std.LawfulOrderLT"),
+                vec![nat(), lt_n.clone(), le_n.clone()],
+            ),
+            some(c(name!("Lean.Grind.instLawfulOrderLTNat"))),
         ),
         (
             app(
-                "Lean.Grind.OrderedRing",
+                name!("Lean.Grind.OrderedRing"),
                 vec![nat(), sr_n, le_n, lt_n, pre_n],
             ),
-            some(c("Lean.Grind.instOrderedRingNat")),
+            some(c(name!("Lean.Grind.instOrderedRingNat"))),
         ),
-        (app("NatCast", vec![nat()]), some(c("instNatCastNat"))),
-        (app("Max", vec![nat()]), some(c("Nat.instMax"))),
-        (app("Dvd", vec![nat()]), some(c("Nat.instDvd"))),
-        (app("Lean.Grind.CommRing", vec![prop()]), None),
-        (app("Lean.Grind.Ring", vec![prop()]), None),
-        (app("Lean.Grind.CommSemiring", vec![prop()]), None),
-        (app("Lean.Grind.Semiring", vec![prop()]), None),
+        (
+            app(name!("NatCast"), vec![nat()]),
+            some(c(name!("instNatCastNat"))),
+        ),
+        (
+            app(name!("Max"), vec![nat()]),
+            some(c(name!("Nat.instMax"))),
+        ),
+        (
+            app(name!("Dvd"), vec![nat()]),
+            some(c(name!("Nat.instDvd"))),
+        ),
+        (app(name!("Lean.Grind.CommRing"), vec![prop()]), None),
+        (app(name!("Lean.Grind.Ring"), vec![prop()]), None),
+        (app(name!("Lean.Grind.CommSemiring"), vec![prop()]), None),
+        (app(name!("Lean.Grind.Semiring"), vec![prop()]), None),
     ];
     entries.into_iter().fold(
         lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
@@ -300,12 +369,12 @@ pub fn int_semiring() -> Expr {
     use crate::data::vocab::expr::mk_app2;
     let int = || crate::lean_globals::lean::expr::INT_MK_TYPE.get().clone();
     mk_app2(
-        cnst("Lean.Grind.Ring.toSemiring", 1),
+        cnst(name!("Lean.Grind.Ring.toSemiring"), 1),
         int(),
         mk_app2(
-            cnst("Lean.Grind.CommRing.toRing", 1),
+            cnst(name!("Lean.Grind.CommRing.toRing"), 1),
             int(),
-            cnst("Lean.Grind.instCommRingInt", 0),
+            cnst(name!("Lean.Grind.instCommRingInt"), 0),
         ),
     )
 }
@@ -318,9 +387,9 @@ pub fn int_semiring() -> Expr {
 )]
 pub fn nat_semiring() -> Expr {
     crate::data::vocab::expr::mk_app2(
-        cnst("Lean.Grind.CommSemiring.toSemiring", 1),
+        cnst(name!("Lean.Grind.CommSemiring.toSemiring"), 1),
         crate::lean_globals::lean::expr::NAT_MK_TYPE.get().clone(),
-        cnst("Lean.Grind.instCommSemiringNat", 0),
+        cnst(name!("Lean.Grind.instCommSemiringNat"), 0),
     )
 }
 
@@ -353,17 +422,17 @@ pub fn entry_is_declared(env: lean_types::lean::environment::LeanEnvironment, e:
 /// have.
 fn builtin_out_param_inst_q(m: &mut MetaM<'_>, ty: &Expr) -> Res<Option<Option<Expr>>> {
     use crate::meta::expr_match::safe::app_args_m;
-    let n = crate::sym::names::make;
-    if let Some(a) = app_args_m(m, ty, &n("Lean.Grind.IsCharP"), 3) {
+    let n = crate::data::names::of;
+    if let Some(a) = app_args_m(m, ty, &n(name!("Lean.Grind.IsCharP")), 3) {
         let (alpha, s, k) = (&a[0], &a[1], &a[2]);
-        let inst = if is_const_named(alpha, "Int")
+        let inst = if is_const_named(alpha, name!("Int"))
             && slean_leanobj::expr_eq::expr_eqv(s, &int_semiring_value())
         {
-            cnst("Lean.Grind.instIsCharPIntOfNatNat", 0)
-        } else if is_const_named(alpha, "Nat")
+            cnst(name!("Lean.Grind.instIsCharPIntOfNatNat"), 0)
+        } else if is_const_named(alpha, name!("Nat"))
             && slean_leanobj::expr_eq::expr_eqv(s, &nat_semiring_value())
         {
-            cnst("Lean.Grind.instIsCharPNatOfNat", 0)
+            cnst(name!("Lean.Grind.instIsCharPNatOfNat"), 0)
         } else {
             return Ok(None);
         };
@@ -377,9 +446,9 @@ fn builtin_out_param_inst_q(m: &mut MetaM<'_>, ty: &Expr) -> Res<Option<Option<E
         }
         return Ok(None);
     }
-    if let Some(a) = app_args_m(m, ty, &n("Lean.Grind.PowIdentity"), 3) {
+    if let Some(a) = app_args_m(m, ty, &n(name!("Lean.Grind.PowIdentity")), 3) {
         let alpha = &a[0];
-        if is_const_named(alpha, "Int") || is_const_named(alpha, "Nat") {
+        if is_const_named(alpha, name!("Int")) || is_const_named(alpha, name!("Nat")) {
             return Ok(Some(None));
         }
         return Ok(None);
@@ -519,83 +588,80 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
     use lean_types::lean::level::{Level, LevelApi};
     let nat = || crate::lean_globals::lean::expr::NAT_MK_TYPE.get().clone();
     let int = || crate::lean_globals::lean::expr::INT_MK_TYPE.get().clone();
-    let c = |n: &str, levels: usize| {
-        let name = n.split('.').fold(Name::anonymous(), |p, s| {
-            Name::str(p, lean_obj::LString::new(s))
-        });
+    let c = |n: NameLit, levels: usize| {
         let us = (0..levels).fold(lean_types::List::nil(), |l, _| {
             lean_types::List::cons(Level::zero(), l)
         });
-        crate::data::vocab::expr::mk_const(name, us)
+        crate::data::vocab::expr::mk_const(crate::data::names::of(n), us)
     };
-    let h = |cls: &str, a: Expr, b: Expr, r: Expr| {
+    let h = |cls: NameLit, a: Expr, b: Expr, r: Expr| {
         crate::data::vocab::expr::mk_app3(c(cls, 3), a, b, r)
     };
-    let u = |cls: &str, a: Expr| crate::data::vocab::expr::mk_app(c(cls, 1), a);
-    let pow = |a: Expr, b: Expr| crate::data::vocab::expr::mk_app2(c("Pow", 2), a, b);
+    let u = |cls: NameLit, a: Expr| crate::data::vocab::expr::mk_app(c(cls, 1), a);
+    let pow = |a: Expr, b: Expr| crate::data::vocab::expr::mk_app2(c(name!("Pow"), 2), a, b);
     let entries: Vec<(Expr, Expr)> = vec![
         (
-            h("HAdd", nat(), nat(), nat()),
+            h(name!("HAdd"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_ADD
                 .get()
                 .clone(),
         ),
         (
-            h("HSub", nat(), nat(), nat()),
+            h(name!("HSub"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_SUB
                 .get()
                 .clone(),
         ),
         (
-            h("HMul", nat(), nat(), nat()),
+            h(name!("HMul"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_MUL
                 .get()
                 .clone(),
         ),
         (
-            h("HDiv", nat(), nat(), nat()),
+            h(name!("HDiv"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_DIV
                 .get()
                 .clone(),
         ),
         (
-            h("HMod", nat(), nat(), nat()),
+            h(name!("HMod"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_MOD
                 .get()
                 .clone(),
         ),
         (
-            h("HPow", nat(), nat(), nat()),
+            h(name!("HPow"), nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_POW
                 .get()
                 .clone(),
         ),
         (
-            u("Add", nat()),
+            u(name!("Add"), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_ADD
                 .get()
                 .clone(),
         ),
         (
-            u("Sub", nat()),
+            u(name!("Sub"), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_SUB
                 .get()
                 .clone(),
         ),
         (
-            u("Mul", nat()),
+            u(name!("Mul"), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_MUL
                 .get()
                 .clone(),
         ),
         (
-            u("Div", nat()),
+            u(name!("Div"), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_DIV
                 .get()
                 .clone(),
         ),
         (
-            u("Mod", nat()),
+            u(name!("Mod"), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_MOD
                 .get()
                 .clone(),
@@ -607,85 +673,85 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
                 .clone(),
         ),
         (
-            u("NatPow", nat()),
+            u(name!("NatPow"), nat()),
             crate::lean_globals::lean::expr::MK_INST_NAT_POW
                 .get()
                 .clone(),
         ),
         (
-            u("LT", nat()),
+            u(name!("LT"), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_LT
                 .get()
                 .clone(),
         ),
         (
-            u("LE", nat()),
+            u(name!("LE"), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_LE
                 .get()
                 .clone(),
         ),
         (
-            h("HAdd", int(), int(), int()),
+            h(name!("HAdd"), int(), int(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_ADD
                 .get()
                 .clone(),
         ),
         (
-            h("HSub", int(), int(), int()),
+            h(name!("HSub"), int(), int(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_SUB
                 .get()
                 .clone(),
         ),
         (
-            h("HMul", int(), int(), int()),
+            h(name!("HMul"), int(), int(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_MUL
                 .get()
                 .clone(),
         ),
         (
-            h("HDiv", int(), int(), int()),
+            h(name!("HDiv"), int(), int(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_DIV
                 .get()
                 .clone(),
         ),
         (
-            h("HMod", int(), int(), int()),
+            h(name!("HMod"), int(), int(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_MOD
                 .get()
                 .clone(),
         ),
         (
-            h("HPow", int(), nat(), int()),
+            h(name!("HPow"), int(), nat(), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_H_POW
                 .get()
                 .clone(),
         ),
         (
-            u("Add", int()),
+            u(name!("Add"), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_ADD
                 .get()
                 .clone(),
         ),
         (
-            u("Sub", int()),
+            u(name!("Sub"), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_SUB
                 .get()
                 .clone(),
         ),
         (
-            u("Mul", int()),
+            u(name!("Mul"), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_MUL
                 .get()
                 .clone(),
         ),
         (
-            u("Div", int()),
+            u(name!("Div"), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_DIV
                 .get()
                 .clone(),
         ),
         (
-            u("Mod", int()),
+            u(name!("Mod"), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_MOD
                 .get()
                 .clone(),
@@ -697,23 +763,23 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
                 .clone(),
         ),
         (
-            u("NatPow", int()),
+            u(name!("NatPow"), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_POW
                 .get()
                 .clone(),
         ),
         (
-            u("Neg", int()),
+            u(name!("Neg"), int()),
             crate::lean_globals::lean::expr::MK_INST_NEG.get().clone(),
         ),
         (
-            u("LT", int()),
+            u(name!("LT"), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_LT
                 .get()
                 .clone(),
         ),
         (
-            u("LE", int()),
+            u(name!("LE"), int()),
             crate::lean_globals::lean::expr::INT_MK_INST_LE
                 .get()
                 .clone(),

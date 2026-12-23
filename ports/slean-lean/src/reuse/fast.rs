@@ -6,6 +6,7 @@
 //! that need no Lean objects: where the edit is, and whether a later command's recorded reads
 //! (slean-record, collected with the tasks it spawned) touch what the edited command changed.
 
+use slean_base::names;
 use slean_record::{ConstPart, Fp, Read, Recording};
 use std::collections::{HashMap, HashSet};
 
@@ -66,16 +67,13 @@ pub fn edited_commands(spans: &[(usize, usize)], e: &Edit) -> Option<(usize, usi
 /// declaration whose statement changed may read it where recordings do not see (a message that
 /// formats the declaration's signature when it is printed, after its command).
 pub fn mentions(text: &str, name: &str) -> bool {
-    let last = name
-        .rsplit('.')
-        .next()
-        .unwrap_or(name)
-        .trim_matches(|c| c == '\u{ab}' || c == '\u{bb}');
+    let last = names::printed(name).last();
+    let last = last.map_or_else(String::new, |part| part.to_string());
     if last.is_empty() {
         return false;
     }
     let ident = |c: char| c.is_alphanumeric() || matches!(c, '_' | '\'' | '!' | '?');
-    text.match_indices(last).any(|(i, _)| {
+    text.match_indices(&last).any(|(i, _)| {
         !text[..i].chars().next_back().is_some_and(ident)
             && !text[i + last.len()..].chars().next().is_some_and(ident)
     })

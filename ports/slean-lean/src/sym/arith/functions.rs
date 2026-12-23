@@ -8,7 +8,6 @@
 //! its own monads. Safe code over lean-types handles.
 
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::arith::monad::ArithM;
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
@@ -19,51 +18,51 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    INST_HSMUL = "instHSMul",
-    HSMUL = "HSMul",
-    HSMUL_HSMUL = "HSMul.hSMul",
-    HPOW = "HPow",
-    HPOW_HPOW = "HPow.hPow",
-    NAT = "Nat",
-    INT = "Int",
-    NPOW = "Lean.Grind.Semiring.npow",
-    NAT_CAST = "NatCast",
-    NAT_CAST_NAT_CAST = "NatCast.natCast",
-    SEMIRING_NAT_CAST = "Lean.Grind.Semiring.natCast",
-    INT_CAST = "IntCast",
-    INT_CAST_INT_CAST = "IntCast.intCast",
-    INT_CAST_DECL = "Int.cast",
-    RING_INT_CAST = "Lean.Grind.Ring.intCast",
-    NSMUL = "Lean.Grind.Semiring.nsmul",
-    ZSMUL = "Lean.Grind.Ring.zsmul",
-    INST_HADD = "instHAdd",
-    TO_ADD = "Lean.Grind.Semiring.toAdd",
-    HADD = "HAdd",
-    HADD_HADD = "HAdd.hAdd",
-    INST_HMUL = "instHMul",
-    TO_MUL = "Lean.Grind.Semiring.toMul",
-    HMUL = "HMul",
-    HMUL_HMUL = "HMul.hMul",
-    INST_HSUB = "instHSub",
-    TO_SUB = "Lean.Grind.Ring.toSub",
-    HSUB = "HSub",
-    HSUB_HSUB = "HSub.hSub",
-    TO_NEG = "Lean.Grind.Ring.toNeg",
-    NEG = "Neg",
-    NEG_NEG = "Neg.neg",
-    TO_INV = "Lean.Grind.Field.toInv",
-    INV = "Inv",
-    INV_INV = "Inv.inv",
-    INST_HDIV = "instHDiv",
-    TO_DIV = "Lean.Grind.Field.toDiv",
-    HDIV = "HDiv",
-    HDIV_HDIV = "HDiv.hDiv",
-    TO_Q = "Lean.Grind.Ring.OfSemiring.toQ",
-    ADD = "Add",
-    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel",
-    ZPOW = "Lean.Grind.Field.zpow",
-    CHECKED_INSTS_EXT_NAME = "Lean.Meta.Sym.Arith.checkedInstsExt",
+names! {
+    INST_HSMUL = "instHSMul";
+    HSMUL = "HSMul";
+    HSMUL_HSMUL = "HSMul.hSMul";
+    HPOW = "HPow";
+    HPOW_HPOW = "HPow.hPow";
+    NAT = "Nat";
+    INT = "Int";
+    NPOW = "Lean.Grind.Semiring.npow";
+    NAT_CAST = "NatCast";
+    NAT_CAST_NAT_CAST = "NatCast.natCast";
+    SEMIRING_NAT_CAST = "Lean.Grind.Semiring.natCast";
+    INT_CAST = "IntCast";
+    INT_CAST_INT_CAST = "IntCast.intCast";
+    INT_CAST_DECL = "Int.cast";
+    RING_INT_CAST = "Lean.Grind.Ring.intCast";
+    NSMUL = "Lean.Grind.Semiring.nsmul";
+    ZSMUL = "Lean.Grind.Ring.zsmul";
+    INST_HADD = "instHAdd";
+    TO_ADD = "Lean.Grind.Semiring.toAdd";
+    HADD = "HAdd";
+    HADD_HADD = "HAdd.hAdd";
+    INST_HMUL = "instHMul";
+    TO_MUL = "Lean.Grind.Semiring.toMul";
+    HMUL = "HMul";
+    HMUL_HMUL = "HMul.hMul";
+    INST_HSUB = "instHSub";
+    TO_SUB = "Lean.Grind.Ring.toSub";
+    HSUB = "HSub";
+    HSUB_HSUB = "HSub.hSub";
+    TO_NEG = "Lean.Grind.Ring.toNeg";
+    NEG = "Neg";
+    NEG_NEG = "Neg.neg";
+    TO_INV = "Lean.Grind.Field.toInv";
+    INV = "Inv";
+    INV_INV = "Inv.inv";
+    INST_HDIV = "instHDiv";
+    TO_DIV = "Lean.Grind.Field.toDiv";
+    HDIV = "HDiv";
+    HDIV_HDIV = "HDiv.hDiv";
+    TO_Q = "Lean.Grind.Ring.OfSemiring.toQ";
+    ADD = "Add";
+    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel";
+    ZPOW = "Lean.Grind.Field.zpow";
+    CHECKED_INSTS_EXT_NAME = "Lean.Meta.Sym.Arith.checkedInstsExt";
 }
 
 pub(crate) fn cl(n: &Name, us: &[&Level]) -> Expr {

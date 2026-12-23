@@ -6,8 +6,6 @@
 //! `isOpaqueForIndexing`.
 //!
 //! Safe code over lean-types handles; entries from export!.
-
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
@@ -17,17 +15,17 @@ use lean_types::lean::meta::tactic::grind::e_match_theorem::{GenPatternInfo, Gen
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 
-name! {
-    OFFSET = "Lean.Grind.offset",
-    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern",
-    GEN_PATTERN = "Lean.Grind.genPattern",
-    GEN_HEQ_PATTERN = "Lean.Grind.genHEqPattern",
-    GROUND_PAT = "grind.ground_pat",
-    DONT_CARE = "[grind_dontcare]",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    NESTED_PROOF = "Lean.Grind.nestedProof",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
-    ITE = "ite",
+names! {
+    OFFSET = "Lean.Grind.offset";
+    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern";
+    GEN_PATTERN = "Lean.Grind.genPattern";
+    GEN_HEQ_PATTERN = "Lean.Grind.genHEqPattern";
+    GROUND_PAT = "grind.ground_pat";
+    DONT_CARE = "«[grind_dontcare]»";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    NESTED_PROOF = "Lean.Grind.nestedProof";
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable";
+    ITE = "ite";
 }
 
 fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {

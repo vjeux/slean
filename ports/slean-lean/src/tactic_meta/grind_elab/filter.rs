@@ -6,7 +6,6 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::m;
-use crate::name;
 use crate::tactic::syntax::{arg, num_args};
 use crate::tactic_meta::grind_elab::runtime::stx_kind as kind;
 use crate::tactic_meta::grind_elab::runtime::{Res, term, throw_error_at};
@@ -18,20 +17,20 @@ use lean_types::lean::meta::tactic::grind::filter::{Filter, FilterApi};
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 
-name! {
-    K_IDENT = "Lean.Parser.Tactic.Grind.grind_filter_",
-    K_AND = "Lean.Parser.Tactic.Grind.grind_filter_&&_",
-    K_OR = "Lean.Parser.Tactic.Grind.grind_filter_||_",
-    K_NOT = "Lean.Parser.Tactic.Grind.grind_filter!_",
-    K_PAREN = "Lean.Parser.Tactic.Grind.grind_filter(_)",
-    K_GEN_EQ = "Lean.Parser.Tactic.Grind.grind_filterGen=_",
-    K_GEN_GT = "Lean.Parser.Tactic.Grind.grind_filterGen>_",
-    K_GEN_GE_U = "Lean.Parser.Tactic.Grind.grind_filterGen≥_",
-    K_GEN_GE = "Lean.Parser.Tactic.Grind.grind_filterGen>=_",
-    K_GEN_LE_U = "Lean.Parser.Tactic.Grind.grind_filterGen≤_",
-    K_GEN_LE = "Lean.Parser.Tactic.Grind.grind_filterGen<=_",
-    K_GEN_LT = "Lean.Parser.Tactic.Grind.grind_filterGen<_",
-    K_GEN_NE = "Lean.Parser.Tactic.Grind.grind_filterGen!=_",
+names! {
+    K_IDENT = "Lean.Parser.Tactic.Grind.grind_filter_";
+    K_AND = "Lean.Parser.Tactic.Grind.«grind_filter_&&_»";
+    K_OR = "Lean.Parser.Tactic.Grind.«grind_filter_||_»";
+    K_NOT = "Lean.Parser.Tactic.Grind.grind_filter!_";
+    K_PAREN = "Lean.Parser.Tactic.Grind.«grind_filter(_)»";
+    K_GEN_EQ = "Lean.Parser.Tactic.Grind.«grind_filterGen=_»";
+    K_GEN_GT = "Lean.Parser.Tactic.Grind.«grind_filterGen>_»";
+    K_GEN_GE_U = "Lean.Parser.Tactic.Grind.«grind_filterGen≥_»";
+    K_GEN_GE = "Lean.Parser.Tactic.Grind.«grind_filterGen>=_»";
+    K_GEN_LE_U = "Lean.Parser.Tactic.Grind.«grind_filterGen≤_»";
+    K_GEN_LE = "Lean.Parser.Tactic.Grind.«grind_filterGen<=_»";
+    K_GEN_LT = "Lean.Parser.Tactic.Grind.«grind_filterGen<_»";
+    K_GEN_NE = "Lean.Parser.Tactic.Grind.«grind_filterGen!=_»";
 }
 
 /// `elabFilter filter?`: `.true` without a filter.

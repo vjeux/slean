@@ -7,7 +7,6 @@
 //! are generated (by its `#[lean_export]` attributes).
 
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::arith::eval_num::eval_nat_q;
 use crate::sym::sym_m::{report_dbg_issue, with_new_mctx_depth_sym};
 use crate::sym::synth_instance::synth_instance_q;
@@ -23,18 +22,18 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    NAT = "Nat",
-    IS_CHAR_P = "Lean.Grind.IsCharP",
-    COMM_SEMIRING = "Lean.Grind.CommSemiring",
-    POW_IDENTITY = "Lean.Grind.PowIdentity",
-    NAT_MODULE = "Lean.Grind.NatModule",
-    NO_NAT_ZERO_DIVISORS = "Lean.Grind.NoNatZeroDivisors",
-    LAWFUL_ORDER_LT = "Std.LawfulOrderLT",
-    IS_PREORDER = "Std.IsPreorder",
-    IS_PARTIAL_ORDER = "Std.IsPartialOrder",
-    IS_LINEAR_ORDER = "Std.IsLinearOrder",
-    IS_LINEAR_PREORDER = "Std.IsLinearPreorder",
+names! {
+    NAT = "Nat";
+    IS_CHAR_P = "Lean.Grind.IsCharP";
+    COMM_SEMIRING = "Lean.Grind.CommSemiring";
+    POW_IDENTITY = "Lean.Grind.PowIdentity";
+    NAT_MODULE = "Lean.Grind.NatModule";
+    NO_NAT_ZERO_DIVISORS = "Lean.Grind.NoNatZeroDivisors";
+    LAWFUL_ORDER_LT = "Std.LawfulOrderLT";
+    IS_PREORDER = "Std.IsPreorder";
+    IS_PARTIAL_ORDER = "Std.IsPartialOrder";
+    IS_LINEAR_ORDER = "Std.IsLinearOrder";
+    IS_LINEAR_PREORDER = "Std.IsLinearPreorder";
 }
 
 /// `mkConst n [u]`.

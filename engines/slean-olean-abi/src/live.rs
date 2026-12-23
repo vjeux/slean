@@ -53,7 +53,7 @@ pub fn set_pack_ref_hook(hook: fn(usize) -> Option<u64>) {
 /// address: made once per external, and held as long as the compactor that wrote them, whose
 /// table keys objects by address across the parts of a file.
 pub type Replacements =
-    std::cell::RefCell<rustc_hash::FxHashMap<usize, lean_obj::Shared<lean_obj::Obj>>>;
+    std::cell::RefCell<slean_base::hash::table::FxHashMap<usize, lean_obj::Shared<lean_obj::Obj>>>;
 
 /// spec 017 FR59: what gives an empty array about to be written the elements it stands for, in place,
 /// if it stands for any: the entries a pack-held module's import deferred (slean-lean's `pack_read`),

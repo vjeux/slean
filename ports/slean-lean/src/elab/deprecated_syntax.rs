@@ -24,6 +24,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 use slean_rt::containers::TreeMapExt as _;
 
 type R<T> = Result<T, Exception>;
@@ -68,7 +69,7 @@ fn to_array(es: Obj) -> Obj {
 /// {}, addEntryFn := add }` (the defaults: `asyncMode := .mainOnly`, no export or replay functions).
 /// The descriptor's functions are Rust closures; it goes through `lean_obj::Shared`, as everything
 /// an initFn stores in a global table.
-fn register_ext(name: &str, add: fn(Obj, Obj) -> Obj) -> Result<Obj, IoError> {
+fn register_ext(name: NameLit, add: fn(Obj, Obj) -> Obj) -> Result<Obj, IoError> {
     use lean_obj::closure::Closure;
     use lean_types::lean::env_extension::{
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
@@ -85,7 +86,7 @@ fn register_ext(name: &str, add: fn(Obj, Obj) -> Obj) -> Result<Obj, IoError> {
     });
     let to_array_fn = Closure::from_fn(1, |mut args| to_array(args.pop().expect("one argument")));
     let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
-        crate::data::data::options::name(name),
+        crate::data::names::of(name),
         add_entry_fn.into_obj(),
         add_imported_fn.into_obj(),
         to_array_fn.into_obj(),
@@ -111,7 +112,7 @@ fn register_ext(name: &str, add: fn(Obj, Obj) -> Obj) -> Result<Obj, IoError> {
     boxed
 )]
 pub fn init_fn_deprecated_syntax_ext() -> Result<Obj, IoError> {
-    register_ext("Lean.Elab.deprecatedSyntaxExt", |m, e| {
+    register_ext(name!("Lean.Elab.deprecatedSyntaxExt"), |m, e| {
         add_entry(m, SyntaxDeprecationEntry::from_obj(e))
     })
 }
@@ -153,7 +154,7 @@ pub fn entry_insert_replacement(
     boxed
 )]
 pub fn init_fn_deprecated_syntax_replacement_ext() -> Result<Obj, IoError> {
-    register_ext("Lean.Elab.deprecatedSyntaxReplacementExt", |m, e| {
+    register_ext(name!("Lean.Elab.deprecatedSyntaxReplacementExt"), |m, e| {
         insert_replacement(m, lean_types::Prod::from_obj(e))
     })
 }
@@ -255,7 +256,7 @@ pub fn eval_replacement(c: &mut CoreM<'_>, decl_name: Name) -> R<Obj> {
     let r = Except::<lean_obj::LString, Obj>::from_obj(crate::env::environment::eval_const_check(
         env,
         &opts,
-        crate::data::data::options::name("Lean.Macro"),
+        lean_name!("Lean.Macro"),
         decl_name,
     ));
     match r.view() {
@@ -419,21 +420,12 @@ pub fn entry_text_suffix(entry: SyntaxDeprecationEntry) -> MessageData {
 /// `Linter.getLinterValue linter.deprecated.syntax (← Linter.getLinterOptions)`.
 fn syntax_linter_on(c: &mut CoreM<'_>) -> bool {
     let lo = crate::core::rt::log::get_linter_options(c);
-    crate::elab::linter::init::get_linter_value(
-        &crate::data::data::options::name("linter.deprecated.syntax"),
-        true,
-        &lo,
-    )
+    crate::elab::linter::init::get_linter_value(&lean_name!("linter.deprecated.syntax"), true, &lo)
 }
 
 /// `Linter.logLint Linter.linter.deprecated.syntax stx msg`.
 fn log_lint(c: &mut CoreM<'_>, stx: &Syntax, msg: MessageData) -> R<()> {
-    crate::core::rt::log::log_lint(
-        c,
-        &crate::data::data::options::name("linter.deprecated.syntax"),
-        stx,
-        msg,
-    )
+    crate::core::rt::log::log_lint(c, &lean_name!("linter.deprecated.syntax"), stx, msg)
 }
 
 /// `checkDeprecatedSyntax stx macroStack`: a warning when `stx`'s kind is deprecated (unless

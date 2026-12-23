@@ -4,6 +4,8 @@
 //! search-path directory (a release's `lib/lean/core.slean`, the CDN's `cdn.package.slean`) or a
 //! module's own pack (`lean -o M.slean` under the pack writer).
 
+use slean_base::name;
+use slean_base::number::Natural;
 use slean_base::sync::OnceLock;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -12,7 +14,7 @@ use slean_pack::adapter::PartInfo;
 use slean_pack::format::{Ref, value_kind};
 use slean_pack::raw::{Pack, Values};
 use slean_pack::terms::TermTables;
-use slean_term::NameView;
+use slean_term::{NameNumber, NameView};
 
 use crate::abi;
 use crate::decode::{DecodeError, Result, View};
@@ -189,7 +191,7 @@ impl PackSrc {
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         let (tt, _) = self.views()?;
-        let main = Name::from_dotted("main");
+        let main = Name::from(name!("main"));
         for i in part.consts.0..part.consts.1 {
             let c = consts.get(i).map_err(|x| e(&x))?;
             if !name_is(tt, c.name, &main)? {
@@ -202,7 +204,7 @@ impl PackSrc {
             if let ExprView::App(_, arg) = ty
                 && let ExprView::Const(n, _) = tt.expr(arg.0).map_err(|x| e(&x))?
             {
-                return name_is(tt, n.0, &Name::from_dotted("UInt32")).map(Some);
+                return name_is(tt, n.0, &Name::from(name!("UInt32"))).map(Some);
             }
             return Ok(Some(false));
         }
@@ -224,14 +226,24 @@ pub(crate) fn name_at(
                 comps.push(Comp::Str(tt.str(s.0)?.into()));
                 id = p.0;
             }
-            NameView::Num(p, n) => {
+            NameView::Num(p, NameNumber::Small(n)) => {
                 comps.push(Comp::Num(n));
+                id = p.0;
+            }
+            NameView::Num(p, NameNumber::Big(digits)) => {
+                comps.push(Comp::of(long_number(tt.str(digits.0)?)?));
                 id = p.0;
             }
         }
     }
     comps.reverse();
     Ok(Name::from_comps(comps))
+}
+
+/// The number with these digits, one of 2^64 or more of a pack's name.
+fn long_number(digits: &str) -> std::result::Result<Natural, slean_pack::raw::Error> {
+    Natural::from_decimal(digits.as_bytes())
+        .ok_or_else(|| slean_pack::raw::Error::Header(format!("a name's number {digits:?}")))
 }
 
 /// Whether the pack's name `id` is `m`, compared component by component from the last.
@@ -248,9 +260,14 @@ pub(crate) fn name_is(
                 id = p.0;
                 tt.str(s.0).map_err(|e| e.to_string())? == &**want
             }
-            (NameView::Num(p, k), Comp::Num(want)) => {
+            (NameView::Num(p, NameNumber::Small(k)), Comp::Num(want)) => {
                 id = p.0;
                 k == *want
+            }
+            (NameView::Num(p, NameNumber::Big(digits)), Comp::Long(want)) => {
+                id = p.0;
+                let digits = tt.str(digits.0).map_err(|e| e.to_string())?;
+                long_number(digits).map_err(|e| e.to_string())? == **want
             }
             _ => false,
         };
@@ -444,7 +461,7 @@ impl View for PackObj<'_> {
             Ref::Name(id) => match (self.name(id)?, i) {
                 (NameView::Str(p, _) | NameView::Num(p, _), 0) => Ok(self.with(Ref::Name(p.0))),
                 (NameView::Str(_, s), 1) => Ok(self.with(Ref::Str(s.0))),
-                (NameView::Num(_, k), 1) => Ok(self.with(Ref::Scalar(k))),
+                (NameView::Num(_, NameNumber::Small(k)), 1) => Ok(self.with(Ref::Scalar(k))),
                 _ => bad(format!("field {i} of a name")),
             },
             _ => bad("expected a constructor object"),

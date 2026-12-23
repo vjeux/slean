@@ -16,6 +16,7 @@ use lean_types::lean_std::sat::aig::basic::{
 };
 use lean_types::lean_std::sat::aig::cnf::{CacheApi, StateApi};
 use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi, ClauseApi};
+use slean_base::random::Random;
 use slean_init::sat::lean_std::sat::aig::{basic::to_graphviz, cnf};
 
 /// Builds an AIG per input line with Lean's cached builders, from operations on earlier nodes'
@@ -80,24 +81,8 @@ def main (args : List String) : IO Unit := do
       out.putStrLn s!"{showDecls aig}|{r1.gate}:{r1.invert}|{r2.gate}:{r2.invert}|{showClauses (toCNF e1)}|{showClauses (toCNF e2)}|{showClauses s.cnf}|{marks}|{toGraphviz e1}"
 "#;
 
-/// SplitMix64.
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-    fn below(&mut self, n: u64) -> u64 {
-        self.next() % n
-    }
-}
-
 /// A random AIG program: atoms first, then gates of every kind over earlier entries' references.
-fn program(rng: &mut Rng) -> String {
+fn program(rng: &mut Random) -> String {
     let atoms = 1 + rng.below(5);
     let mut ops: Vec<String> = (0..atoms).map(|v| format!("a {v}")).collect();
     // An operand `k:i` is entry `k`'s reference (0: the constant false), inverted when `i` is 1;
@@ -105,7 +90,7 @@ fn program(rng: &mut Rng) -> String {
     let n_ops = rng.below(12);
     let mut entries = atoms + 1;
     for _ in 0..n_ops {
-        let pick = |rng: &mut Rng| format!("{}:{}", rng.below(entries), rng.below(2));
+        let pick = |rng: &mut Random| format!("{}:{}", rng.below(entries), rng.below(2));
         let op = match rng.below(5) {
             0 => format!("g {} {}", pick(rng), pick(rng)),
             1 => format!("x {} {}", pick(rng), pick(rng)),
@@ -209,7 +194,7 @@ fn aig_cnf_and_graphviz_ports_match_lean() {
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(400);
-    let mut rng = Rng(0xa16_c4f);
+    let mut rng = Random::new(0xa16_c4f);
     let programs: Vec<String> = (0..cases).map(|_| program(&mut rng)).collect();
     let dir = std::env::temp_dir().join(format!("slean-init-aig-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

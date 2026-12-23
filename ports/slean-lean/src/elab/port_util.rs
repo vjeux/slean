@@ -404,7 +404,7 @@ pub(crate) fn expr_find(e: &Expr, mut p: impl FnMut(&Expr) -> bool) -> Option<Ex
     fn go(
         e: &Expr,
         p: &mut impl FnMut(&Expr) -> bool,
-        seen: &mut slean_leanobj::fx::FxHashSet<usize>,
+        seen: &mut slean_base::hash::table::FxHashSet<usize>,
     ) -> Option<Expr> {
         let view = e.view();
         if let ExprView::Const { .. } | ExprView::Bvar { .. } | ExprView::Sort { .. } = view {
@@ -438,6 +438,6 @@ pub(crate) fn expr_find(e: &Expr, mut p: impl FnMut(&Expr) -> bool) -> Option<Ex
             _ => None,
         }
     }
-    let mut seen = slean_leanobj::fx::FxHashSet::default();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
     go(e, &mut p, &mut seen)
 }

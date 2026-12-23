@@ -110,11 +110,14 @@ fn bool_config_wrapper_descriptor() {
     use lean_types::derive_config::{ConfigTy, LeanConfig, LeanConfigTy};
     use lean_types::init::tactics::ConstructorConfigCfg;
     let d = <ConstructorConfigCfg as LeanConfig>::config_desc();
-    assert_eq!(d.name, "Lean.Parser.Tactic.ConstructorConfig");
+    assert_eq!(
+        d.name,
+        slean_base::name!("Lean.Parser.Tactic.ConstructorConfig")
+    );
     assert_eq!(d.fields.len(), 1);
     let f = &d.fields[0];
     assert_eq!(
-        (f.name, f.proj),
+        (f.name, f.proj.text()),
         ("first", "Lean.Parser.Tactic.ConstructorConfig.first")
     );
     assert!(matches!(f.ty, ConfigTy::Bool));
@@ -129,7 +132,10 @@ fn bool_config_wrapper_descriptor() {
     };
     let ind = ind();
     assert_eq!(ind.ctors.len(), 1);
-    assert_eq!(ind.ctors[0].name, "Lean.Parser.Tactic.ConstructorConfig.mk");
+    assert_eq!(
+        ind.ctors[0].name,
+        slean_base::name!("Lean.Parser.Tactic.ConstructorConfig.mk")
+    );
     assert_eq!((ind.ctors[0].mk)(vec![Obj::boxed(1)]).unbox(), Some(1));
 }
 

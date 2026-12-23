@@ -13,6 +13,7 @@ use lean_types::lean::compiler::lcnf::l_ctx::LCtx;
 use lean_types::lean::expr::FVarId;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::CompilerM;
+use slean_base::random::Random;
 use slean_lean::compiler::lcnf::lctx_store::*;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::key::Key as _;
@@ -80,14 +81,11 @@ mod tests {
         let keys: Vec<FVarId> = (0..300).map(fvar).collect();
         let mut lean: HashMap<FVarId, Obj> = HashMapExt::empty();
         let mut mirror = MirrorMap::of_lean(lean.obj());
-        // A fixed pseudo-random walk (an LCG): inserts twice as likely as erases.
-        let mut x: u64 = 12345;
+        // Inserts twice as likely as erases.
+        let mut random = Random::new(12345);
         for step in 0..5000u64 {
-            x = x
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let k = &keys[((x >> 33) % keys.len() as u64) as usize];
-            if (x >> 20) % 3 == 0 {
+            let k = random.pick(&keys);
+            if random.chance(1, 3) {
                 lean = lean.erase(k);
                 mirror.erase(k);
             } else {
@@ -141,12 +139,9 @@ mod tests {
         let mut lean: HashMap<FVarId, Obj> = HashMapExt::empty();
         let mut order: Vec<usize> = Vec::new();
         let mut last: Vec<Option<Obj>> = vec![None; keys.len()];
-        let mut x: u64 = 777;
+        let mut random = Random::new(777);
         for step in 0..4000u64 {
-            x = x
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let i = ((x >> 33) % keys.len() as u64) as usize;
+            let i = random.below(keys.len());
             let v = Nat::from_u64(step).into_obj();
             lean = lean.insert(keys[i].clone(), v.clone());
             if last[i].is_none() {

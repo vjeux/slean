@@ -14,7 +14,6 @@ use super::types::{
 use crate::core::rt::message::{indent_expr, of_text};
 use crate::grind::handles::{Res, config, report_issue, sym, throw_error};
 use crate::m;
-use crate::name;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::Poly;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -28,9 +27,9 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::{PersistentHashMapExt, TreeSetExt};
 
-name! {
-    SEMIRING_OF_NAT = "Lean.Grind.Semiring.ofNat",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
+names! {
+    SEMIRING_OF_NAT = "Lean.Grind.Semiring.ofNat";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
 }
 
 fn ext_id() -> usize {

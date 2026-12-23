@@ -3,8 +3,6 @@
 //!
 //! Safe code over lean-types handles; its C entries are
 //! generated (by its `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
@@ -13,14 +11,14 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-name! {
-    NOT = "Not",
-    AND = "And",
-    OR = "Or",
-    LE = "LE.le",
-    LT = "LT.lt",
-    EQ = "Eq",
-    DVD = "Dvd.dvd",
+names! {
+    NOT = "Not";
+    AND = "And";
+    OR = "Or";
+    pub(crate) LE = "LE.le";
+    pub(crate) LT = "LT.lt";
+    EQ = "Eq";
+    DVD = "Dvd.dvd";
 }
 
 /// `isSupportedType α`: a type cutsat handles or a linarith structure.

@@ -16,16 +16,12 @@ use lean_types::lean::exception::Exception;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
-    N_OPTION_NONE = "Option.none";
-    N_OPTION_SOME = "Option.some";
+names! {
     N_NAME_ANONYMOUS = "Lean.Name.anonymous";
     N_NAME_STR = "Lean.Name.str";
     N_NAME_NUM = "Lean.Name.num";
     N_LIST_NIL = "List.nil";
     N_LIST_CONS = "List.cons";
-    N_FIN_MK = "Fin.mk";
-    N_BITVEC_OF_FIN = "BitVec.ofFin";
     N_TRUE = "Bool.true";
     N_FALSE = "Bool.false";
     N_BI_DEFAULT = "Lean.BinderInfo.default";

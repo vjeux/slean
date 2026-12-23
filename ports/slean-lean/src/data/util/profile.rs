@@ -54,10 +54,9 @@ pub fn profileit_io_unsafe(
     }
 }
 
-static N_PROFILER: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| crate::data::data::options::name("profiler"));
+static N_PROFILER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("profiler"));
 static N_PROFILER_THRESHOLD: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| crate::data::data::options::name("profiler.threshold"));
+    lean_obj::LeanLazy::new(|| lean_name!("profiler.threshold"));
 
 /// `get_profiler o` (private, `@[export lean_get_profiler]`): the `profiler` option (default
 /// `false`), which the runtime's timing of `profileit` reads.

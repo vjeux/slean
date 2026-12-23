@@ -2,7 +2,6 @@
 //! frames of a precondition for the excess state arguments of a goal `pre ⊑ X s₁ … sₙ`.
 
 use crate::tactic_do::util::mk_app_n;
-use crate::tactic_do_name;
 use lean_obj::LArray;
 use lean_types::Option as LOption;
 
@@ -17,12 +16,12 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    U = "u",
-    OF_PROP = "Lean.Order.CompleteLattice.ofProp",
-    MEET = "Lean.Order.meet",
-    LE_APPLY_OF_POINT_MEET_LE = "Lean.Order.le_apply_of_point_meet_le",
-    POINT_MEET_LE_OF_LE_APPLY = "Lean.Order.point_meet_le_of_le_apply",
+names! {
+    pub(crate) U = "u";
+    OF_PROP = "Lean.Order.CompleteLattice.ofProp";
+    MEET = "Lean.Order.meet";
+    LE_APPLY_OF_POINT_MEET_LE = "Lean.Order.le_apply_of_point_meet_le";
+    POINT_MEET_LE_OF_LE_APPLY = "Lean.Order.point_meet_le_of_le_apply";
 }
 
 /// `ExcessArgsFrameInfo.new pre ss`: the frames of `pre` for the excess state arguments `ss`.

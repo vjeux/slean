@@ -8,7 +8,6 @@
 use crate::data::vocab::expr::app_arg_bang as app_arg;
 use crate::data::vocab::expr::app_fn_bang as app_fn;
 use crate::grind::handles::{Res, meta};
-use crate::name;
 use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::core::{Sigma, SigmaApi};
@@ -19,43 +18,43 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use slean_init::arith::init::data::bit_vec::basic as bv;
 
-name! {
-    BIT_VEC = "BitVec",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
-    EVAL_CONGR1 = "Lean.Grind.eval_congr₁",
-    EVAL_CONGR2 = "Lean.Grind.eval_congr₂",
-    EQ_REFL = "Eq.refl",
-    COMPLEMENT = "Complement.complement",
-    CLZ = "BitVec.clz",
-    CPOP = "BitVec.cpop",
-    MSB = "BitVec.msb",
-    TO_NAT = "BitVec.toNat",
-    TO_INT = "BitVec.toInt",
-    OF_NAT = "BitVec.ofNat",
-    OF_INT = "BitVec.ofInt",
-    SET_WIDTH = "BitVec.setWidth",
-    SIGN_EXTEND = "BitVec.signExtend",
-    EXTRACT_LSB_PRIME = "BitVec.extractLsb'",
-    EXTRACT_LSB = "BitVec.extractLsb",
-    REPLICATE = "BitVec.replicate",
-    HAND = "HAnd.hAnd",
-    HOR = "HOr.hOr",
-    HXOR = "HXor.hXor",
-    HAPPEND = "HAppend.hAppend",
-    SHIFT_LEFT = "BitVec.shiftLeft",
-    USHIFT_RIGHT = "BitVec.ushiftRight",
-    SSHIFT_RIGHT = "BitVec.sshiftRight",
-    ROTATE_LEFT = "BitVec.rotateLeft",
-    ROTATE_RIGHT = "BitVec.rotateRight",
-    HSHIFT_LEFT = "HShiftLeft.hShiftLeft",
-    HSHIFT_RIGHT = "HShiftRight.hShiftRight",
-    GET_LSB_D = "BitVec.getLsbD",
-    GET_MSB_D = "BitVec.getMsbD",
-    GET_ELEM = "GetElem.getElem",
-    INST_GET_ELEM = "BitVec.instGetElemNatBoolLt",
-    GET_ELEM_CONGR = "Lean.Grind.getElem_congr",
-    W = "w",
+names! {
+    BIT_VEC = "BitVec";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
+    EVAL_CONGR1 = "Lean.Grind.«eval_congr₁»";
+    EVAL_CONGR2 = "Lean.Grind.«eval_congr₂»";
+    EQ_REFL = "Eq.refl";
+    COMPLEMENT = "Complement.complement";
+    CLZ = "BitVec.clz";
+    CPOP = "BitVec.cpop";
+    MSB = "BitVec.msb";
+    TO_NAT = "BitVec.toNat";
+    TO_INT = "BitVec.toInt";
+    OF_NAT = "BitVec.ofNat";
+    OF_INT = "BitVec.ofInt";
+    SET_WIDTH = "BitVec.setWidth";
+    SIGN_EXTEND = "BitVec.signExtend";
+    EXTRACT_LSB_PRIME = "BitVec.extractLsb'";
+    EXTRACT_LSB = "BitVec.extractLsb";
+    REPLICATE = "BitVec.replicate";
+    HAND = "HAnd.hAnd";
+    HOR = "HOr.hOr";
+    HXOR = "HXor.hXor";
+    HAPPEND = "HAppend.hAppend";
+    SHIFT_LEFT = "BitVec.shiftLeft";
+    USHIFT_RIGHT = "BitVec.ushiftRight";
+    SSHIFT_RIGHT = "BitVec.sshiftRight";
+    ROTATE_LEFT = "BitVec.rotateLeft";
+    ROTATE_RIGHT = "BitVec.rotateRight";
+    HSHIFT_LEFT = "HShiftLeft.hShiftLeft";
+    HSHIFT_RIGHT = "HShiftRight.hShiftRight";
+    GET_LSB_D = "BitVec.getLsbD";
+    GET_MSB_D = "BitVec.getMsbD";
+    GET_ELEM = "GetElem.getElem";
+    INST_GET_ELEM = "BitVec.instGetElemNatBoolLt";
+    GET_ELEM_CONGR = "Lean.Grind.getElem_congr";
+    pub(crate) W = "w";
 }
 
 fn one() -> Level {

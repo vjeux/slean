@@ -21,7 +21,7 @@ use crate::abi::types::{Field, Inductive, RustTy, Scalar, TypeDb};
 use crate::abi::views::{
     BUILTIN_REPR, CtorView, Views, field_ident, generic_decl, generic_or_obj, upper_camel,
 };
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 

@@ -8,11 +8,11 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
-use slean_leanobj::fx::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_NAT_SUCC = "Nat.succ";
 }
 

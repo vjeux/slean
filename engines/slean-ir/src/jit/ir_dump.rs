@@ -9,6 +9,8 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
+use slean_base::hash::table::by_key;
+
 use crate::name::Name;
 use crate::opt::reuse::{Reused, Waiting, join_numbers, second_check};
 use crate::types::{
@@ -337,7 +339,7 @@ pub(super) fn damaged(
     let mut out = format!("was {}\n", line(old, Path::Executable, &notes, body_of));
     let mut say = |waiting: &Waiting, body: FnBody| {
         let mut w = Out("waits".into());
-        let sorted: BTreeMap<_, _> = waiting.iter().collect();
+        let sorted = by_key(waiting);
         w.t(sorted.len());
         for (j, xs) in sorted {
             w.t(j);
@@ -361,7 +363,7 @@ pub(super) fn damaged(
     for b in super::damage::ambiguous(body, &join_numbers(body)) {
         say(waiting, b);
     }
-    for (j, xs) in waiting {
+    for (j, xs) in by_key(waiting) {
         // a cell more, one less, none, and one twice
         let more = xs
             .iter()

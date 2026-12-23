@@ -12,7 +12,6 @@ use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, config, meta, report_issue, sym, throw_error};
 use crate::grind::meta_calls::is_def_eq_d;
 use crate::m;
-use crate::name;
 use crate::sym::arith::insts::{
     entry_get_is_char_inst_q as get_is_char_inst_q,
     entry_mk_is_linear_order_inst_q as mk_is_linear_order_inst_q,
@@ -41,67 +40,67 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, PersistentHashSetExt};
 
-name! {
-    COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing",
-    RING = "Lean.Grind.Ring",
-    RING_TO_INT_MODULE = "Lean.Grind.Ring.toIntModule",
-    INT_MODULE = "Lean.Grind.IntModule",
-    RING_TO_SEMIRING = "Lean.Grind.Ring.toSemiring",
-    SEMIRING = "Lean.Grind.Semiring",
-    ONE = "One",
-    ONE_ONE = "One.one",
-    ORDERED_RING = "Lean.Grind.OrderedRing",
-    NAT_MODULE = "Lean.Grind.NatModule",
-    NO_NAT_ZERO_DIVISORS = "Lean.Grind.NoNatZeroDivisors",
-    HSMUL = "HSMul",
-    HSMUL_HSMUL = "HSMul.hSMul",
-    INT = "Int",
-    NAT = "Nat",
-    Q = "Lean.Grind.IntModule.OfNatModule.Q",
-    LE = "LE",
-    LT = "LT",
-    HADD = "HAdd",
-    HSUB = "HSub",
-    HMUL = "HMul",
-    ORDERED_ADD = "Lean.Grind.OrderedAdd",
-    INST_LE_Q = "Lean.Grind.IntModule.OfNatModule.instLEQOfOrderedAdd",
-    INST_LT_Q = "Lean.Grind.IntModule.OfNatModule.instLTQOfOrderedAdd",
-    INST_IS_PREORDER_Q = "Lean.Grind.IntModule.OfNatModule.instIsPreorderQ",
-    INST_ORDERED_ADD_Q = "Lean.Grind.IntModule.OfNatModule.instOrderedAddQ",
-    LAWFUL_ORDER_LT = "Classical.Order.instLawfulOrderLT",
-    INST_IS_LINEAR_ORDER_Q = "Lean.Grind.IntModule.OfNatModule.instIsLinearOrderQ",
-    ADD = "Add",
-    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel",
-    INST_NO_NAT_DIV_Q = "Lean.Grind.IntModule.OfNatModule.instNoNatZeroDivisorsQOfAddRightCancel",
-    OF_NAT_MODULE = "Lean.Grind.IntModule.OfNatModule.ofNatModule",
-    TO_ADD_COMM_GROUP = "Lean.Grind.IntModule.toAddCommGroup",
-    TO_ADD_COMM_MONOID = "Lean.Grind.AddCommGroup.toAddCommMonoid",
-    TO_ZERO = "Lean.Grind.AddCommMonoid.toZero",
-    ZERO_TO_OF_NAT0 = "Zero.toOfNat0",
-    INST_HADD = "instHAdd",
-    TO_ADD = "Lean.Grind.AddCommMonoid.toAdd",
-    INST_HSUB = "instHSub",
-    TO_SUB = "Lean.Grind.AddCommGroup.toSub",
-    TO_NEG = "Lean.Grind.AddCommGroup.toNeg",
-    INST_HSMUL = "instHSMul",
-    ZSMUL = "Lean.Grind.IntModule.zsmul",
-    NSMUL = "Lean.Grind.IntModule.nsmul",
-    ZERO = "Zero",
-    OF_NAT = "OfNat",
-    NEG = "Neg",
-    ZERO_ZERO = "Zero.zero",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    HADD_HADD = "HAdd.hAdd",
-    HSUB_HSUB = "HSub.hSub",
-    HMUL_HMUL = "HMul.hMul",
-    NEG_NEG = "Neg.neg",
-    LE_LE = "LE.le",
-    LT_LT = "LT.lt",
-    PARTIAL_TO_PREORDER = "Std.IsPartialOrder.toIsPreorder",
-    LINEAR_TO_PARTIAL = "Std.IsLinearOrder.toIsPartialOrder",
-    FIELD = "Lean.Grind.Field",
-    EQ_REFL = "Eq.refl",
-    TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ",
+names! {
+    COMM_RING_TO_RING = "Lean.Grind.CommRing.toRing";
+    RING = "Lean.Grind.Ring";
+    RING_TO_INT_MODULE = "Lean.Grind.Ring.toIntModule";
+    INT_MODULE = "Lean.Grind.IntModule";
+    RING_TO_SEMIRING = "Lean.Grind.Ring.toSemiring";
+    SEMIRING = "Lean.Grind.Semiring";
+    ONE = "One";
+    ONE_ONE = "One.one";
+    ORDERED_RING = "Lean.Grind.OrderedRing";
+    NAT_MODULE = "Lean.Grind.NatModule";
+    NO_NAT_ZERO_DIVISORS = "Lean.Grind.NoNatZeroDivisors";
+    HSMUL = "HSMul";
+    HSMUL_HSMUL = "HSMul.hSMul";
+    INT = "Int";
+    NAT = "Nat";
+    Q = "Lean.Grind.IntModule.OfNatModule.Q";
+    pub(crate) LE = "LE";
+    pub(crate) LT = "LT";
+    HADD = "HAdd";
+    HSUB = "HSub";
+    HMUL = "HMul";
+    ORDERED_ADD = "Lean.Grind.OrderedAdd";
+    INST_LE_Q = "Lean.Grind.IntModule.OfNatModule.instLEQOfOrderedAdd";
+    INST_LT_Q = "Lean.Grind.IntModule.OfNatModule.instLTQOfOrderedAdd";
+    INST_IS_PREORDER_Q = "Lean.Grind.IntModule.OfNatModule.instIsPreorderQ";
+    INST_ORDERED_ADD_Q = "Lean.Grind.IntModule.OfNatModule.instOrderedAddQ";
+    LAWFUL_ORDER_LT = "Classical.Order.instLawfulOrderLT";
+    INST_IS_LINEAR_ORDER_Q = "Lean.Grind.IntModule.OfNatModule.instIsLinearOrderQ";
+    ADD = "Add";
+    ADD_RIGHT_CANCEL = "Lean.Grind.AddRightCancel";
+    INST_NO_NAT_DIV_Q = "Lean.Grind.IntModule.OfNatModule.instNoNatZeroDivisorsQOfAddRightCancel";
+    OF_NAT_MODULE = "Lean.Grind.IntModule.OfNatModule.ofNatModule";
+    TO_ADD_COMM_GROUP = "Lean.Grind.IntModule.toAddCommGroup";
+    TO_ADD_COMM_MONOID = "Lean.Grind.AddCommGroup.toAddCommMonoid";
+    TO_ZERO = "Lean.Grind.AddCommMonoid.toZero";
+    ZERO_TO_OF_NAT0 = "Zero.toOfNat0";
+    INST_HADD = "instHAdd";
+    TO_ADD = "Lean.Grind.AddCommMonoid.toAdd";
+    INST_HSUB = "instHSub";
+    TO_SUB = "Lean.Grind.AddCommGroup.toSub";
+    TO_NEG = "Lean.Grind.AddCommGroup.toNeg";
+    INST_HSMUL = "instHSMul";
+    ZSMUL = "Lean.Grind.IntModule.zsmul";
+    NSMUL = "Lean.Grind.IntModule.nsmul";
+    ZERO = "Zero";
+    OF_NAT = "OfNat";
+    NEG = "Neg";
+    ZERO_ZERO = "Zero.zero";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    HADD_HADD = "HAdd.hAdd";
+    HSUB_HSUB = "HSub.hSub";
+    HMUL_HMUL = "HMul.hMul";
+    NEG_NEG = "Neg.neg";
+    LE_LE = "LE.le";
+    LT_LT = "LT.lt";
+    PARTIAL_TO_PREORDER = "Std.IsPartialOrder.toIsPreorder";
+    LINEAR_TO_PARTIAL = "Std.IsLinearOrder.toIsPartialOrder";
+    FIELD = "Lean.Grind.Field";
+    EQ_REFL = "Eq.refl";
+    TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ";
 }
 
 fn c(n: &Name, us: Vec<Level>) -> Expr {

@@ -21,6 +21,7 @@ use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalContext, LocalDecl, LocalDeclView};
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
 type Res<T> = Result<T, Exception>;
@@ -157,7 +158,7 @@ fn throw_not_max_shared<T>(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<T> {
 /// `e.checkMaxShared msg`: an error at the first subterm (in `Expr.forEach`'s order) that is
 /// not its own representative in the table of maximally shared terms.
 pub fn expr_check_max_shared(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<()> {
-    let mut seen = slean_leanobj::fx::FxHashSet::default();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
     let mut todo = vec![e.clone()];
     while let Some(e) = todo.pop() {
         if !seen.insert(e.obj().addr()) {
@@ -215,7 +216,7 @@ pub fn levels_already_normalized(e: &Expr) -> bool {
     // A borrowed walk that records by address only the subterms that may be shared
     // (`is_likely_unshared`: a node with one reference has one parent here, so the walk reaches it
     // once); a clone on the stack would make each node look shared.
-    let mut seen = slean_leanobj::fx::FxHashSet::default();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
     let mut todo: Vec<&Expr> = vec![e];
     while let Some(e) = todo.pop() {
         if !e.obj().is_likely_unshared() && !seen.insert(e.obj().addr()) {
@@ -331,29 +332,29 @@ pub fn entry_normalize_levels(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> 
 
 // ----- v4.37's propositional builders (`mkNotS`, `mkAndS`, `mkOrS`, `mkExistsS`), maximally shared.
 
-fn sym_const(s: &mut SymM<'_>, n: &str, us: Vec<lean_types::lean::level::Level>) -> Res<Expr> {
+fn sym_const(s: &mut SymM<'_>, n: NameLit, us: Vec<lean_types::lean::level::Level>) -> Res<Expr> {
     crate::sym::alpha_share_builder::mk_const_s(
         s,
-        crate::sym::names::make(n),
+        crate::data::names::of(n),
         lean_types::List::from_vec(us),
     )
 }
 
 /// `mkNotS p`: `¬p`.
 pub fn mk_not_s(s: &mut SymM<'_>, p: Expr) -> Res<Expr> {
-    let c = sym_const(s, "Not", vec![])?;
+    let c = sym_const(s, name!("Not"), vec![])?;
     crate::sym::alpha_share_builder::mk_app_s(s, c, p)
 }
 
 /// `mkAndS p q`: `p ∧ q`.
 pub fn mk_and_s(s: &mut SymM<'_>, p: Expr, q: Expr) -> Res<Expr> {
-    let c = sym_const(s, "And", vec![])?;
+    let c = sym_const(s, name!("And"), vec![])?;
     crate::sym::alpha_share_builder::mk_apps_s(s, c, &[p, q])
 }
 
 /// `mkOrS p q`: `p ∨ q`.
 pub fn mk_or_s(s: &mut SymM<'_>, p: Expr, q: Expr) -> Res<Expr> {
-    let c = sym_const(s, "Or", vec![])?;
+    let c = sym_const(s, name!("Or"), vec![])?;
     crate::sym::alpha_share_builder::mk_apps_s(s, c, &[p, q])
 }
 
@@ -364,7 +365,7 @@ pub fn mk_exists_s(
     alpha: Expr,
     p: Expr,
 ) -> Res<Expr> {
-    let c = sym_const(s, "Exists", vec![u])?;
+    let c = sym_const(s, name!("Exists"), vec![u])?;
     crate::sym::alpha_share_builder::mk_apps_s(s, c, &[alpha, p])
 }
 

@@ -56,7 +56,7 @@ pub fn is_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
     Ok(false)
 }
 
-crate::static_name! {
+names! {
     N_FLOAT_OF_BITS = "Float.ofBits";
     N_FLOAT32_OF_BITS = "Float32.ofBits";
 }

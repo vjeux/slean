@@ -468,7 +468,7 @@ pub fn is_extra_rev_mod_use_ext_to_array(es: Obj) -> Obj {
 )]
 pub fn init_fn_trace_extra_mod_uses() -> Result<(), IoError> {
     crate::core::rt::trace::register_trace_classes(
-        &[("extraModUses", false)],
+        &[(name!("extraModUses"), false)],
         crate::core::rt::names::hygienic_private_name(
             &["Lean", "ExtraModUses"],
             &["Lean", "initFn"],
@@ -733,7 +733,7 @@ lean_obj::import! {
     pap fn univ_out_params_add_pap(async_decl: Obj, zero: Obj, attr_name: Obj) -> Closure = "l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_4052238930____hygCtx___hyg_2____boxed" / 9;
 }
 
-crate::static_name! {
+names! {
     CLASS_ATTR = "class";
     UNIV_OUT_PARAMS_ATTR = "univ_out_params";
 }

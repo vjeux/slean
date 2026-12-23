@@ -9,7 +9,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::core::rt::names::name_dotted;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
@@ -243,13 +242,13 @@ fn mk_congr_lemma_for_pattern(m: &mut MetaM<'_>, pattern: &Expr) -> Res<Expr> {
                     .expect("mkCongrLemmaForPattern: index out of bounds");
                 let mut lem = crate::meta::app_builder::mk_app_m(
                     m,
-                    &name_dotted("congrArg"),
+                    &lean_name!("congrArg"),
                     &[pattern.clone(), first],
                 )?;
                 for equality in equalities.iter().skip(1) {
                     lem = crate::meta::app_builder::mk_app_m(
                         m,
-                        &name_dotted("congr"),
+                        &lean_name!("congr"),
                         &[lem, equality.clone()],
                     )?;
                 }
@@ -325,7 +324,7 @@ pub fn add_function_congruence_lemma(
     let congr_statement = crate::sym::infer_type::infer_type(sym(d), congr_lemma.clone())?;
     {
         let stmt = congr_statement.clone();
-        crate::core::rt::trace::trace(d, &name_dotted("Meta.Tactic.bv.uf"), move || {
+        crate::core::rt::trace::trace(d, &lean_name!("Meta.Tactic.bv.uf"), move || {
             MessageData::compose(
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                     "new lemma: ",
@@ -336,7 +335,7 @@ pub fn add_function_congruence_lemma(
     }
     let hyp = CegarHyp::mk(
         Hyp::mk(
-            name_dotted("congr"),
+            lean_name!("congr"),
             congr_statement,
             congr_lemma,
             HypSource::cegar(),
@@ -458,7 +457,7 @@ fn unreachable_cegar<T>(line: usize, col: usize) -> Res<T> {
 /// `checkUf cex`: congruence lemmas for the function applications whose values in the
 /// counterexample conflict; whether one was added.
 pub fn check_uf(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
-    let cls = name_dotted("Meta.Tactic.bv");
+    let cls = lean_name!("Meta.Tactic.bv");
     crate::core::rt::trace::with_trace_node(
         d,
         &cls,
@@ -489,7 +488,7 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
         .with_state(|s| s.theory_state().fun_state().clone());
     let mut fun_model = raw::empty(8);
     let mut added_lemma = false;
-    let uf = name_dotted("Meta.Tactic.bv.uf");
+    let uf = lean_name!("Meta.Tactic.bv.uf");
     for ((fun_atom, mask), fun_pattern) in fun_state
         .atoms()
         .iter()

@@ -473,7 +473,7 @@ fn collect_items(items: &[syn::Item], file: &Path, side: &mut RustSide) {
 
 /// The C symbol of a Lean constant `lean` of a module whose symbols take `prefix`.
 fn symbol(lean: &str, prefix: &str) -> String {
-    slean_ir::name::Name::parse_escaped(lean).mangle(prefix)
+    slean_ir::name::Name::printed(lean).mangle(prefix)
 }
 
 /// Whether the C symbol is a Lean function that builds a name: `Some(true)` for the `mkStrN`
@@ -1346,7 +1346,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let k = &side.consts[ident];
             let at = format!("{}:{}", rel(&k.file), k.line);
             // The IR's declarations go by their unescaped names, as the ports write them.
-            let lean = slean_ir::name::Name::parse_escaped(&k.lean).display_cpp();
+            let lean = slean_ir::name::Name::printed(&k.lean).display_cpp();
             let Some(ir_term) = ir_eval.constant(&lean) else {
                 missing.push(format!(
                     "- {module}: `{}` ({at}): not a closed term of the IR",

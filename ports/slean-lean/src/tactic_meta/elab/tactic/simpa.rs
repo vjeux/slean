@@ -31,26 +31,26 @@ use lean_types::prelude::*;
 
 use crate::tactic_meta::quote::{atom, info, node, null_node, tsyntax};
 
-crate::name! {
-    SIMPA = "Lean.Parser.Tactic.simpa",
-    SIMPA_ARGS_REST = "Lean.Parser.Tactic.simpaArgsRest",
-    SIMPA_USING_BANG = "Lean.Parser.Tactic.simpaUsingBang",
-    SIMPA_USING_BANG_ARGS_REST = "Lean.Parser.Tactic.simpaUsingBangArgsRest",
-    SIMPA_BANG = "Lean.Parser.Tactic.tacticSimpa!_",
-    OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    SIMP_ARGS = "Lean.Parser.Tactic.simpArgs",
-    SIMP = "Lean.Parser.Tactic.simp",
-    SIMP_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAutoUnfold",
-    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace",
-    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest",
-    SIMP_TRACE_BANG = "Lean.Parser.Tactic.tacticSimp?!_",
-    LOCATION = "Lean.Parser.Tactic.location",
-    LOCATION_HYP = "Lean.Parser.Tactic.locationHyp",
-    TACTIC = "tactic",
-    N_H = "h",
-    N_THIS = "this",
-    N_SIMPA = "simpa",
-    TACTIC_SIMP_TRACE = "tactic.simp.trace",
+names! {
+    SIMPA = "Lean.Parser.Tactic.simpa";
+    SIMPA_ARGS_REST = "Lean.Parser.Tactic.simpaArgsRest";
+    SIMPA_USING_BANG = "Lean.Parser.Tactic.simpaUsingBang";
+    SIMPA_USING_BANG_ARGS_REST = "Lean.Parser.Tactic.simpaUsingBangArgsRest";
+    SIMPA_BANG = "Lean.Parser.Tactic.tacticSimpa!_";
+    OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    SIMP_ARGS = "Lean.Parser.Tactic.simpArgs";
+    SIMP = "Lean.Parser.Tactic.simp";
+    SIMP_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAutoUnfold";
+    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace";
+    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest";
+    SIMP_TRACE_BANG = "Lean.Parser.Tactic.tacticSimp?!_";
+    LOCATION = "Lean.Parser.Tactic.location";
+    LOCATION_HYP = "Lean.Parser.Tactic.locationHyp";
+    TACTIC = "tactic";
+    N_H = "h";
+    N_THIS = "this";
+    N_SIMPA = "simpa";
+    TACTIC_SIMP_TRACE = "tactic.simp.trace";
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {

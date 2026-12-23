@@ -46,10 +46,7 @@ pub fn init_fn_reserved_name_predicates_ext()
         lean_obj::Shared::new(reserved_name_predicates_ext_mk_initial(r).into_obj()).into_inner(),
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
         AsyncMode::main_only(),
-        lean_obj::Shared::new(crate::data::data::options::name(
-            "Lean.reservedNamePredicatesExt",
-        ))
-        .into_inner(),
+        lean_obj::Shared::new(lean_name!("Lean.reservedNamePredicatesExt")).into_inner(),
         false,
         true,
     )
@@ -102,8 +99,8 @@ pub fn init_fn_reserved_name_preds_ext()
         <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
         AsyncMode::main_only(),
         lean_obj::Shared::new(crate::data::data::options::private_name(
-            "Lean.ResolveName",
-            "Lean.reservedNamePredsExt",
+            name!("Lean.ResolveName"),
+            name!("Lean.reservedNamePredsExt"),
         ))
         .into_inner(),
         false,

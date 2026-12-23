@@ -59,7 +59,7 @@ use lean_types::monad::MetaFamily;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     C_METHOD_SPECS = "Meta.MethodSpecs";
 }
 

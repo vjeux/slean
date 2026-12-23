@@ -3328,7 +3328,7 @@ pub fn cache_service_kind_inst_to_string() -> Obj {
 )]
 #[lean_obj::lean_export("Lake.instTypeNameCacheService", module = "Lake.Config.Cache")]
 pub fn inst_type_name_cache_service() -> Obj {
-    crate::util::insts::dotted("Lake.CacheService").into_obj()
+    lean_name!("Lake.CacheService").into_obj()
 }
 
 /// `Lake.CacheOutput.instFromJson`: `⟨CacheOutput.fromJson?⟩`.

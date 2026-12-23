@@ -28,6 +28,7 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
+use slean_base::names::NameLit;
 use slean_rt::containers::hash_map::raw as hraw;
 use slean_rt::containers::key::KeyOps;
 use slean_rt::containers::{HashMapExt, HashSetExt, TreeMapExt};
@@ -181,8 +182,14 @@ struct DiagnosisBuilder {
     derived_equations: Vec<(Expr, Expr)>,
 }
 
-fn c0(n: &str) -> Expr {
-    Expr::r#const(crate::sym::names::make(n), lean_types::List::nil())
+fn c0(n: NameLit) -> Expr {
+    Expr::r#const(crate::data::names::of(n), lean_types::List::nil())
+}
+
+/// The constant `ty.last`.
+fn member(ty: NameLit, last: &str) -> Expr {
+    let name = Name::str(crate::data::names::of(ty), lean_obj::LString::new(last));
+    Expr::r#const(name, lean_types::List::nil())
 }
 
 fn app(f: Expr, args: &[&Expr]) -> Expr {
@@ -191,7 +198,7 @@ fn app(f: Expr, args: &[&Expr]) -> Expr {
 
 fn ofnat0() -> Expr {
     Expr::r#const(
-        crate::sym::names::make("OfNat.ofNat"),
+        lean_name!("OfNat.ofNat"),
         lean_types::List::cons(
             lean_types::lean::level::Level::zero(),
             lean_types::List::nil(),
@@ -200,36 +207,28 @@ fn ofnat0() -> Expr {
 }
 
 /// `toExpr (a : UIntN)` (`UInt8` … `USize`): `OfNat.ofNat T (lit n) (T.instOfNat (lit n))`.
-fn uint_to_expr(ty: &str, n: &Nat) -> Expr {
+fn uint_to_expr(ty: NameLit, n: &Nat) -> Expr {
     let r = crate::data::vocab::expr::mk_raw_nat_lit(n.clone());
     app(
         ofnat0(),
-        &[
-            &c0(ty),
-            &r,
-            &Expr::app(c0(&format!("{ty}.instOfNat")), r.clone()),
-        ],
+        &[&c0(ty), &r, &Expr::app(member(ty, "instOfNat"), r.clone())],
     )
 }
 
 /// `toExpr (i : IntN)` (`Int8` … `ISize`): a numeral, negated with `Neg.neg` below zero.
-fn int_to_expr(ty: &str, i: &Int) -> Expr {
+fn int_to_expr(ty: NameLit, i: &Int) -> Expr {
     let mk_nat = |n: Nat| {
         let r = crate::data::vocab::expr::mk_raw_nat_lit(n);
         app(
             ofnat0(),
-            &[
-                &c0(ty),
-                &r,
-                &Expr::app(c0(&format!("{ty}.instOfNat")), r.clone()),
-            ],
+            &[&c0(ty), &r, &Expr::app(member(ty, "instOfNat"), r.clone())],
         )
     };
     if i >= &Int::from_i64(0) {
         mk_nat(i.nat_abs())
     } else {
         let neg = Expr::r#const(
-            crate::sym::names::make("Neg.neg"),
+            lean_name!("Neg.neg"),
             lean_types::List::cons(
                 lean_types::lean::level::Level::zero(),
                 lean_types::List::nil(),
@@ -237,7 +236,7 @@ fn int_to_expr(ty: &str, i: &Int) -> Expr {
         );
         app(
             neg,
-            &[&c0(ty), &c0(&format!("{ty}.instNeg")), &mk_nat(i.nat_abs())],
+            &[&c0(ty), &member(ty, "instNeg"), &mk_nat(i.nat_abs())],
         )
     }
 }
@@ -245,7 +244,7 @@ fn int_to_expr(ty: &str, i: &Int) -> Expr {
 /// `toExpr (bv : BitVec w)`: `BitVec.ofNat w n`.
 fn bitvec_to_expr(w: &Nat, n: &Nat) -> Expr {
     app(
-        c0("BitVec.ofNat"),
+        c0(name!("BitVec.ofNat")),
         &[
             &crate::data::vocab::expr::mk_nat_lit(w.clone()),
             &crate::data::vocab::expr::mk_nat_lit(n.clone()),
@@ -265,10 +264,10 @@ fn to_int(w: &Nat, n: &Nat) -> Int {
 }
 
 /// `throwError m!"Value for {T} was not {k} bits but {w} bits"`.
-fn width_error<T>(m: &mut MetaM<'_>, ty: &str, bits: u32, w: &Nat) -> Res<T> {
+fn width_error<T>(m: &mut MetaM<'_>, ty: NameLit, bits: u32, w: &Nat) -> Res<T> {
     let msg = MessageData::compose(
         MessageData::compose(
-            of_str(&format!("Value for {ty} was not {bits} bits but ")),
+            of_str(&format!("Value for {} was not {bits} bits but ", ty.text())),
             crate::core::rt::message::of_text(&w.to_string()),
         ),
         of_str(" bits"),
@@ -313,7 +312,7 @@ fn transform_epr_equation_q(
 ) -> Res<Option<(Expr, Expr)>> {
     let (f, args) = crate::sym::expr_match::safe::spine(var);
     if let ExprView::Const { decl_name, .. } = f.view()
-        && *decl_name == crate::sym::names::make("BitVec.ofBool")
+        && *decl_name == lean_name!("BitVec.ofBool")
         && args.len() == 1
     {
         let Some((pred_app, prop)) = is_epr_pred_app_q(&args[0]) else {
@@ -321,10 +320,10 @@ fn transform_epr_equation_q(
         };
         let one = is_one(value);
         let value = match (prop, one) {
-            (true, true) => "True",
-            (true, false) => "False",
-            (false, true) => "Bool.true",
-            (false, false) => "Bool.false",
+            (true, true) => name!("True"),
+            (true, false) => name!("False"),
+            (false, true) => name!("Bool.true"),
+            (false, false) => name!("Bool.false"),
         };
         return Ok(Some((pred_app, c0(value))));
     }
@@ -350,7 +349,7 @@ fn is_epr_element_q(e: &Expr) -> Option<(Expr, Expr)> {
     let (f, args) = crate::sym::expr_match::safe::spine(e);
     match f.view() {
         ExprView::Const { decl_name, .. }
-            if *decl_name == crate::sym::names::make("Std.Tactic.BVDecide.EPR.BitVec.toBvAux")
+            if *decl_name == lean_name!("Std.Tactic.BVDecide.EPR.BitVec.toBvAux")
                 && args.len() == 5 =>
         {
             Some((args[0].clone(), args[4].clone()))
@@ -407,9 +406,7 @@ fn transform_bit_vec_equation(
         }
         _ => String::new(),
     };
-    let unsigned = |ty: &str, bits: u32| {
-        (head == format!("{ty}.toBitVec") && args.len() == 1).then_some((ty.to_string(), bits))
-    };
+    let to_bit_vec = |ty: NameLit| head == format!("{}.toBitVec", ty.text()) && args.len() == 1;
     let w_is = |bits: u64| w == Nat::from_u64(bits);
     if head == "BitVec.ofBool" && args.len() == 1 {
         let one = Nat::small(1).modulo(&pow2(&w));
@@ -418,23 +415,33 @@ fn transform_bit_vec_equation(
         // v4.37: a `Bool.ofProp p` atom stands for the proposition `p`.
         if crate::data::vocab::expr::is_app_of_arity(
             x,
-            &crate::sym::names::make("Std.Tactic.BVDecide.Bool.ofProp"),
+            &lean_name!("Std.Tactic.BVDecide.Bool.ofProp"),
             Nat::small(1),
         ) {
             let ExprView::App { arg: p, .. } = x.view() else {
                 unreachable!("an application")
             };
-            return Ok((p.clone(), c0(if b { "True" } else { "False" })));
+            return Ok((
+                p.clone(),
+                c0(if b { name!("True") } else { name!("False") }),
+            ));
         }
-        return Ok((x.clone(), c0(if b { "Bool.true" } else { "Bool.false" })));
+        return Ok((
+            x.clone(),
+            c0(if b {
+                name!("Bool.true")
+            } else {
+                name!("Bool.false")
+            }),
+        ));
     }
     for (ty, bits) in [
-        ("UInt8", 8u32),
-        ("UInt16", 16),
-        ("UInt32", 32),
-        ("UInt64", 64),
+        (name!("UInt8"), 8u32),
+        (name!("UInt16"), 16),
+        (name!("UInt32"), 32),
+        (name!("UInt64"), 64),
     ] {
-        if unsigned(ty, bits).is_some() {
+        if to_bit_vec(ty) {
             if !w_is(bits as u64) {
                 return width_error(m, ty, bits, &w);
             }
@@ -444,13 +451,18 @@ fn transform_bit_vec_equation(
     for (name, bits) in [("USize.toBitVec32", 32u32), ("USize.toBitVec64", 64)] {
         if head == name && args.len() == 2 {
             if !w_is(bits as u64) {
-                return width_error(m, "USize", bits, &w);
+                return width_error(m, name!("USize"), bits, &w);
             }
-            return Ok((args[0].clone(), uint_to_expr("USize", &n)));
+            return Ok((args[0].clone(), uint_to_expr(name!("USize"), &n)));
         }
     }
-    for (ty, bits) in [("Int8", 8u32), ("Int16", 16), ("Int32", 32), ("Int64", 64)] {
-        if head == format!("{ty}.toBitVec") && args.len() == 1 {
+    for (ty, bits) in [
+        (name!("Int8"), 8u32),
+        (name!("Int16"), 16),
+        (name!("Int32"), 32),
+        (name!("Int64"), 64),
+    ] {
+        if to_bit_vec(ty) {
             if !w_is(bits as u64) {
                 return width_error(m, ty, bits, &w);
             }
@@ -460,10 +472,13 @@ fn transform_bit_vec_equation(
     for (name, bits) in [("ISize.toBitVec32", 32u32), ("ISize.toBitVec64", 64)] {
         if head == name && args.len() == 2 {
             if !w_is(bits as u64) {
-                return width_error(m, "ISize", bits, &w);
+                return width_error(m, name!("ISize"), bits, &w);
             }
             // `ISize.ofInt value.bv.toInt`, at 64 bits.
-            return Ok((args[0].clone(), int_to_expr("ISize", &to_int(&w, &n))));
+            return Ok((
+                args[0].clone(),
+                int_to_expr(name!("ISize"), &to_int(&w, &n)),
+            ));
         }
     }
 

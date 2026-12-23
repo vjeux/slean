@@ -7,7 +7,6 @@
 
 use crate::data::vocab::expr::app_arg_bang as app_arg;
 use crate::data::vocab::expr::app_fn_bang as app_fn;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::lit_values::get_nat_value;
 use crate::sym::simp::simp_m::{Res, mk_app_n, mk_const, sym};
@@ -18,15 +17,15 @@ use lean_types::lean::meta::sym::simp::simp_m::Result as SResult;
 use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 
-name! {
-    EQ = "Eq",
-    LE = "LE.le",
-    HADD = "HAdd.hAdd",
-    NAT = "Nat",
-    ADD_SUCC_EQ_ZERO_EQ_FALSE = "Lean.Grind.Nat.add_succ_eq_zero_eq_false",
-    ZERO_EQ_ADD_SUCC_EQ_FALSE = "Lean.Grind.Nat.zero_eq_add_succ_eq_false",
-    ZERO_LE_EQ_TRUE = "Lean.Grind.Nat.zero_le_eq_true",
-    ADD_SUCC_LE_ZERO_EQ_FALSE = "Lean.Grind.Nat.add_succ_le_zero_eq_false",
+names! {
+    EQ = "Eq";
+    pub(crate) LE = "LE.le";
+    HADD = "HAdd.hAdd";
+    NAT = "Nat";
+    ADD_SUCC_EQ_ZERO_EQ_FALSE = "Lean.Grind.Nat.add_succ_eq_zero_eq_false";
+    ZERO_EQ_ADD_SUCC_EQ_FALSE = "Lean.Grind.Nat.zero_eq_add_succ_eq_false";
+    ZERO_LE_EQ_TRUE = "Lean.Grind.Nat.zero_le_eq_true";
+    ADD_SUCC_LE_ZERO_EQ_FALSE = "Lean.Grind.Nat.add_succ_le_zero_eq_false";
 }
 
 /// `isNatAddSucc? e` (private): `(a, k - 1)` for `e = a + k` with a numeral `k > 0`.
@@ -115,9 +114,9 @@ use crate::sym::simp::simp_m::{
 use lean_obj::Value as _;
 use lean_types::lean::meta::sym::simp::simp_m::ResultView;
 
-name! {
-    LT = "LT.lt",
-    DVD = "Dvd.dvd",
+names! {
+    pub(crate) LT = "LT.lt";
+    DVD = "Dvd.dvd";
 }
 
 /// `isRelation e` (private): `=`, `≤`, `<` or `∣`.

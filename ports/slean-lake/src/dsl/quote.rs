@@ -14,15 +14,7 @@ use lean_types::init::prelude::{
     SyntaxApi,
 };
 use lean_types::{List, ListApi};
-
-/// A dotted name literal (`` `A.b.c ``), its components split on `.`.
-pub fn name(s: &str) -> Name {
-    if s.is_empty() {
-        return Name::anonymous();
-    }
-    s.split('.')
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
-}
+use slean_base::names::NameLit;
 
 /// `String.toRawSubstring' s`: the whole string.
 pub fn raw_substring(s: &str) -> SubstringRaw {
@@ -33,13 +25,20 @@ pub fn raw_substring(s: &str) -> SubstringRaw {
 }
 
 /// `Syntax.Preresolved.namespace ns` for each namespace, in order.
-pub fn namespaces(ns: &[&str]) -> List<Preresolved> {
-    List::from_vec(ns.iter().map(|n| Preresolved::namespace(name(n))).collect())
+pub fn namespaces(ns: &[NameLit]) -> List<Preresolved> {
+    List::from_vec(
+        ns.iter()
+            .map(|n| Preresolved::namespace(slean_lean::data::names::of(*n)))
+            .collect(),
+    )
 }
 
 /// `[Syntax.Preresolved.decl n []]`: a quotation's global constant.
-pub fn decl(n: &str) -> List<Preresolved> {
-    List::from_vec(vec![Preresolved::decl(name(n), List::nil())])
+pub fn decl(n: NameLit) -> List<Preresolved> {
+    List::from_vec(vec![Preresolved::decl(
+        slean_lean::data::names::of(n),
+        List::nil(),
+    )])
 }
 
 /// A quotation's context.
@@ -63,7 +62,11 @@ impl Quot {
 
     /// `Unhygienic.run`'s context: no reference, `UnhygienicMain`, `firstFrontendMacroScope`.
     pub fn unhygienic() -> Quot {
-        Quot::new(&Syntax::missing(), name("UnhygienicMain"), Nat::from_u64(1))
+        Quot::new(
+            &Syntax::missing(),
+            lean_name!("UnhygienicMain"),
+            Nat::from_u64(1),
+        )
     }
 
     /// An atom.
@@ -78,7 +81,7 @@ impl Quot {
 
     /// A null node (`` `null ``): an optional or a repetition.
     pub fn null(&self, args: Vec<Syntax>) -> Syntax {
-        self.node(&name("null"), args)
+        self.node(&lean_name!("null"), args)
     }
 
     /// The identifier `raw` of the quotation, denoting `val` under the macro scope, with the
@@ -94,9 +97,9 @@ impl Quot {
 
     /// `hygieneInfo`: the anonymous identifier carrying the macro scope, with the namespaces
     /// open where the quotation was elaborated.
-    pub fn hygiene_info(&self, open: &[&str]) -> Syntax {
+    pub fn hygiene_info(&self, open: &[NameLit]) -> Syntax {
         let id = self.ident("", &Name::anonymous(), namespaces(open));
-        self.node(&name("hygieneInfo"), vec![id])
+        self.node(&lean_name!("hygieneInfo"), vec![id])
     }
 }
 
@@ -110,7 +113,7 @@ pub fn mk_sep(xs: &[Syntax], sep: Syntax) -> Syntax {
         }
         v.push(x.clone());
     }
-    Syntax::node(none_info(), name("null"), LArray::from_vec(v))
+    Syntax::node(none_info(), lean_name!("null"), LArray::from_vec(v))
 }
 
 /// `Syntax.SepArray.ofElems sep elems`: the elements separated by `mkAtom sep` (no info), or by
@@ -144,7 +147,7 @@ pub fn mk_node(kind: &Name, args: Vec<Syntax>) -> Syntax {
 
 /// A null node with no info (`mkNullNode`).
 pub fn mk_null_node(args: Vec<Syntax>) -> Syntax {
-    mk_node(&name("null"), args)
+    mk_node(&lean_name!("null"), args)
 }
 
 /// `mkOptionalNode stx?`: the syntax in a null node, or an empty one.
@@ -173,7 +176,7 @@ pub fn args(stx: &Syntax) -> Vec<Syntax> {
 /// `stx.getOptional?`: the child of a null node with one child.
 pub fn get_optional(stx: &Syntax) -> Option<Syntax> {
     let a = args(stx);
-    if is_of_kind(stx, &name("null")) && a.len() == 1 {
+    if is_of_kind(stx, &lean_name!("null")) && a.len() == 1 {
         a.into_iter().next()
     } else {
         None
@@ -182,9 +185,15 @@ pub fn get_optional(stx: &Syntax) -> Option<Syntax> {
 
 /// `[.decl d [], .namespace n₁, …]`: an identifier the quotation resolved to the declaration
 /// `d` and the namespaces `nss`.
-pub fn decl_namespaces(d: &str, nss: &[&str]) -> List<Preresolved> {
-    let mut v = vec![Preresolved::decl(name(d), List::nil())];
-    v.extend(nss.iter().map(|n| Preresolved::namespace(name(n))));
+pub fn decl_namespaces(d: NameLit, nss: &[NameLit]) -> List<Preresolved> {
+    let mut v = vec![Preresolved::decl(
+        slean_lean::data::names::of(d),
+        List::nil(),
+    )];
+    v.extend(
+        nss.iter()
+            .map(|n| Preresolved::namespace(slean_lean::data::names::of(*n))),
+    );
     List::from_vec(v)
 }
 

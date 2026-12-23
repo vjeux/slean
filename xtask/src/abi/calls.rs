@@ -9,7 +9,7 @@
 //! whole.
 
 use rayon::prelude::*;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_ir::decode::{Decoder, View};
 use slean_ir::fileenv::FileEnv;
 use slean_ir::interp::Env;
@@ -175,7 +175,7 @@ fn init_pairs<V: View>(entries: Vec<V>, builtin: bool) -> Result<Vec<InitEntry>,
 fn olean_entries<'a>(
     img: &'a Image,
     md: &ModuleData,
-    ext: &str,
+    ext: slean_base::names::NameLit,
 ) -> Result<Vec<FileObj<'a>>, String> {
     match ext_entries(img, md, ext).map_err(|e| e.to_string())? {
         Some(arr) => FileObj { img, ptr: arr }.array().map_err(|e| e.to_string()),
@@ -193,7 +193,7 @@ fn decl_positions(img: &Image, md: &ModuleData) -> Result<FxHashMap<Name, (usize
     let err = |e: slean_ir::decode::DecodeError| e.to_string();
     let mut d = Decoder::new();
     let mut out = FxHashMap::default();
-    for e in olean_entries(img, md, "Lean.declRangeExt")? {
+    for e in olean_entries(img, md, slean_base::name!("Lean.declRangeExt"))? {
         let pos = e
             .field(1)
             .map_err(err)?
@@ -240,7 +240,10 @@ pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry
         resolve_olean(search_path, &name).ok_or_else(|| format!("module {module} not found"))?;
     let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
     let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
-    let builtin = init_pairs(olean_entries(&img, &md, "Lean.builtinInitAttr")?, true)?;
+    let builtin = init_pairs(
+        olean_entries(&img, &md, slean_base::name!("Lean.builtinInitAttr"))?,
+        true,
+    )?;
     let regular: Vec<InitEntry> = module_ir(search_path, module)?
         .init_decls
         .into_iter()
@@ -262,13 +265,7 @@ pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry
             let i = comps
                 .iter()
                 .position(|c| matches!(c, slean_ir::name::Comp::Str(s) if &**s == "_regBuiltin"))?;
-            let mut p = Name::anonymous();
-            for c in &comps[..i] {
-                p = match c {
-                    slean_ir::name::Comp::Str(s) => p.str(s),
-                    slean_ir::name::Comp::Num(k) => p.num(*k),
-                };
-            }
+            let p = Name::from_comps(comps[..i].to_vec());
             // The registration is private even when its parent is not: `_private.<M>.0.<parent>`.
             let public = || -> Option<Name> {
                 let cs = p.comps();
@@ -277,14 +274,7 @@ pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry
                 let z = cs
                     .iter()
                     .position(|c| matches!(c, slean_ir::name::Comp::Num(_)))?;
-                let mut q = Name::anonymous();
-                for c in &cs[z + 1..] {
-                    q = match c {
-                        slean_ir::name::Comp::Str(s) => q.str(s),
-                        slean_ir::name::Comp::Num(k) => q.num(*k),
-                    };
-                }
-                Some(q)
+                Some(Name::from_comps(cs[z + 1..].to_vec()))
             };
             pos.get(&p)
                 .copied()
@@ -324,7 +314,7 @@ pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry
     };
     let mut d = Decoder::new();
     let mut metas = FxHashSet::default();
-    for e in olean_entries(&img, &md, "Lean.metaExt")? {
+    for e in olean_entries(&img, &md, slean_base::name!("Lean.metaExt"))? {
         metas.insert(d.name(e).map_err(|e| e.to_string())?);
     }
     for e in &mut out {
@@ -368,7 +358,7 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
     let pos = decl_positions(&img, &md)?;
     let mut d = Decoder::new();
     let mut metas = FxHashSet::default();
-    for e in olean_entries(&img, &md, "Lean.metaExt")? {
+    for e in olean_entries(&img, &md, slean_base::name!("Lean.metaExt"))? {
         metas.insert(d.name(e).map_err(|e| e.to_string())?);
     }
     let globals: FxHashSet<&Name> = entries.iter().map(|e| &e.decl).collect();
@@ -395,7 +385,7 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
             .iter()
             .filter_map(|c| match c {
                 slean_ir::name::Comp::Str(s) => Some(s.starts_with("_closed")),
-                slean_ir::name::Comp::Num(_) => None,
+                _ => None,
             })
             .next_back()
             .unwrap_or(false)
@@ -420,14 +410,7 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
         let z = cs
             .iter()
             .position(|c| matches!(c, slean_ir::name::Comp::Num(_)))?;
-        let mut q = Name::anonymous();
-        for c in &cs[z + 1..] {
-            q = match c {
-                slean_ir::name::Comp::Str(s) => q.str(s),
-                slean_ir::name::Comp::Num(k) => q.num(*k),
-            };
-        }
-        Some(q)
+        Some(Name::from_comps(cs[z + 1..].to_vec()))
     };
     let at = |n: &Name| -> Option<Position> {
         pos.get(n)
@@ -439,16 +422,9 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
             return Some(p);
         }
         let comps = n.comps();
-        (1..comps.len()).rev().find_map(|k| {
-            let mut p = Name::anonymous();
-            for c in &comps[..k] {
-                p = match c {
-                    slean_ir::name::Comp::Str(s) => p.str(s),
-                    slean_ir::name::Comp::Num(i) => p.num(*i),
-                };
-            }
-            at(&p)
-        })
+        (1..comps.len())
+            .rev()
+            .find_map(|k| at(&Name::from_comps(comps[..k].to_vec())))
     };
     let mut keyed: Vec<(Option<Position>, usize, Step)> = Vec::new();
     for (i, e) in entries.into_iter().enumerate() {
@@ -506,6 +482,7 @@ fn tie(a: &Step, b: &Step, ia: usize, ib: usize) -> std::cmp::Ordering {
                 let s = |c: &slean_ir::name::Comp| match c {
                     slean_ir::name::Comp::Str(s) => s.to_string(),
                     slean_ir::name::Comp::Num(n) => n.to_string(),
+                    slean_ir::name::Comp::Long(n) => n.to_string(),
                 };
                 natural(&s(p), &s(q)).then(ia.cmp(&ib))
             }
@@ -1027,7 +1004,7 @@ pub fn decl_ranges(
     let mut out = BTreeMap::new();
     for part in img.parts() {
         let md = ModuleData::read(&img, part.root()).map_err(|e| e.to_string())?;
-        for e in olean_entries(&img, &md, "Lean.declRangeExt")? {
+        for e in olean_entries(&img, &md, slean_base::name!("Lean.declRangeExt"))? {
             let range = e.field(1).map_err(err)?.field(0).map_err(err)?;
             let start = pos(range.field(0).map_err(err)?)?;
             let end = pos(range.field(2).map_err(err)?)?;

@@ -12,7 +12,7 @@ use crate::meta::imports::{MetaResult, collect_fvars_state_default, lambda_teles
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::local_context::LocalDecl;
-use slean_leanobj::fx::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_rt::containers::TreeSetExt as _;
 use slean_rt::containers::name::quick_cmp;
 

@@ -20,7 +20,7 @@ use crate::image::{
     TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
 };
 use hashbrown::HashTable;
-use rustc_hash::{FxBuildHasher, FxHashMap};
+use slean_base::hash::table::{FxBuildHasher, FxHashMap};
 use std::hash::{BuildHasher, Hash};
 
 /// `mmap` alignment of parts within a chain (`ALIGN` in `lean_compacted_region_save`).

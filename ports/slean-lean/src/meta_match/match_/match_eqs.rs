@@ -32,11 +32,11 @@ use lean_types::lean::meta::r#match::matcher_info::{
 use lean_types::lean::meta::tactic::cases::ByCasesSubgoalApi;
 use lean_types::prelude::*;
 
-crate::meta_match_name! {
-    MATCH_EQS = "Meta.Match.matchEqs",
-    NAT_INTERNAL_ELIM_OFFSET = "Nat.Internal.elimOffset",
-    FALSE = "False",
-    HEQ = "heq",
+names! {
+    MATCH_EQS = "Meta.Match.matchEqs";
+    NAT_INTERNAL_ELIM_OFFSET = "Nat.Internal.elimOffset";
+    FALSE = "False";
+    HEQ = "heq";
 }
 
 fn expr_list_msg(es: &[Expr]) -> lean_types::lean::message::MessageData {
@@ -165,32 +165,32 @@ fn unfold_elim_offset(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<MVarId> {
 
 // ----- `String` literals: codes, `dite` rewriting and chains of tests (v4.37) -----
 
-crate::meta_match_name! {
-    STR_LIT_CODES = "strLitCodes",
-    STR_LIT_CHAIN = "strLitChain",
-    STRING_INTERNAL_CODE = "String.Internal.code",
-    STRING_INTERNAL_NE_OF_CODE = "String.Internal.ne_of_code",
-    EQ_NAME = "Eq",
-    EQ_REFL = "Eq.refl",
-    NAT_NAME = "Nat",
-    BOOL_NAME = "Bool",
-    BOOL_FALSE = "Bool.false",
-    AND_NAME = "And",
-    AND_INTRO = "And.intro",
-    STRING_NAME = "String",
-    DITE = "dite",
-    DITE_EQ_LEFT = "dite_eq_left",
-    DITE_EQ_OF_NOT = "dite_eq_of_not",
-    DITE_NDREC_SYMM_CASES = "dite_ndrec_symm_cases",
-    EQ_NDREC_SYMM = "Eq.ndrec_symm",
-    CONGR_FUN = "congrFun",
-    HEQ_NAME = "HEq",
-    HEQ_OF_EQ = "heq_of_eq",
-    UNIT_UNIT = "Unit.unit",
-    NOT_NAME = "Not",
-    H_NAME = "h",
-    R_NAME = "r",
-    CONTRADICTION = "contradiction",
+names! {
+    STR_LIT_CODES = "strLitCodes";
+    STR_LIT_CHAIN = "strLitChain";
+    STRING_INTERNAL_CODE = "String.Internal.code";
+    STRING_INTERNAL_NE_OF_CODE = "String.Internal.ne_of_code";
+    EQ_NAME = "Eq";
+    EQ_REFL = "Eq.refl";
+    NAT_NAME = "Nat";
+    BOOL_NAME = "Bool";
+    BOOL_FALSE = "Bool.false";
+    AND_NAME = "And";
+    AND_INTRO = "And.intro";
+    STRING_NAME = "String";
+    DITE = "dite";
+    DITE_EQ_LEFT = "dite_eq_left";
+    DITE_EQ_OF_NOT = "dite_eq_of_not";
+    DITE_NDREC_SYMM_CASES = "dite_ndrec_symm_cases";
+    EQ_NDREC_SYMM = "Eq.ndrec_symm";
+    CONGR_FUN = "congrFun";
+    HEQ_NAME = "HEq";
+    HEQ_OF_EQ = "heq_of_eq";
+    UNIT_UNIT = "Unit.unit";
+    NOT_NAME = "Not";
+    H_NAME = "h";
+    R_NAME = "r";
+    CONTRADICTION = "contradiction";
 }
 
 /// `StrLitCodes` (private): a `String` literal ↦ the numeral `n` with `String.Internal.code s = n`

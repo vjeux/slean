@@ -26,6 +26,7 @@ use lean_types::lean::setup::Import;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::{List, Task};
+use slean_base::names::NameLit;
 use slean_rt::containers::const_map::ConstMapExt;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{HashMapExt, PersistentHashMapExt, TreeMapExt};
@@ -2015,8 +2016,8 @@ fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
         false,
     );
     let overrides = TreeMap::<Name, Obj>::cast_ref(&overrides);
-    let mut visited: slean_leanobj::fx::FxHashSet<usize> = Default::default();
-    let mut seen: slean_leanobj::fx::FxHashMap<u64, Vec<Name>> = Default::default();
+    let mut visited: slean_base::hash::table::FxHashSet<usize> = Default::default();
+    let mut seen: slean_base::hash::table::FxHashMap<u64, Vec<Name>> = Default::default();
     let mut max = 0u32;
     let mut visit_const = |c: &Name, max: &mut u32| {
         let bucket = seen.entry(c.hash()).or_default();
@@ -2211,10 +2212,10 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
     // records by address only the shared subterms it visits: a node with one reference has one
     // parent in the term (`is_likely_unshared`), so the walk reaches it once. FxHash (SipHash's
     // `RandomState` was 0.4% of lean-bench core/grind in its rehashing alone).
-    let mut seen: slean_leanobj::fx::FxHashSet<usize> = Default::default();
+    let mut seen: slean_base::hash::table::FxHashSet<usize> = Default::default();
     // Each constant's answer by its name object: a constant occurs at many positions, its name
     // shared, and each lookup goes through the environment's maps.
-    let mut safe_names: slean_leanobj::fx::FxHashSet<usize> = Default::default();
+    let mut safe_names: slean_base::hash::table::FxHashSet<usize> = Default::default();
     let mut todo: Vec<&Expr> = vec![e];
     while let Some(x) = todo.pop() {
         if !x.as_obj().is_likely_unshared() && !seen.insert(x.as_obj().addr()) {
@@ -2483,22 +2484,23 @@ pub fn mk_fallback_const_info(const_name: Name, kind: ConstantKind) -> ConstantI
         DefinitionVal, DefinitionValApi, ReducibilityHints, ReducibilityHintsApi, TheoremVal,
         TheoremValApi,
     };
-    let c = |n: &str, lvls: Vec<lean_types::lean::level::Level>| {
-        crate::data::vocab::expr::mk_const(
-            crate::data::data::options::name(n),
-            List::from_vec(lvls),
-        )
+    let c = |n: NameLit, lvls: Vec<lean_types::lean::level::Level>| {
+        crate::data::vocab::expr::mk_const(crate::data::names::of(n), List::from_vec(lvls))
     };
     let lvl = |n: u64| crate::data::vocab::level::of_nat(&Nat::from_u64(n));
     let app2 = |f: Expr, a: Expr, b: Expr| crate::data::vocab::expr::mk_app2(f, a, b);
     let sort0 = crate::data::vocab::expr::mk_sort(lvl(0));
-    let ty = app2(c("sorryAx", vec![lvl(1)]), sort0, c("Bool.true", vec![]));
+    let ty = app2(
+        c(name!("sorryAx"), vec![lvl(1)]),
+        sort0,
+        c(name!("Bool.true"), vec![]),
+    );
     let val = ConstantVal::mk(const_name.clone(), List::nil(), ty.clone());
     let value = || {
         app2(
-            c("sorryAx", vec![lvl(0)]),
+            c(name!("sorryAx"), vec![lvl(0)]),
             ty.clone(),
-            c("Bool.true", vec![]),
+            c(name!("Bool.true"), vec![]),
         )
     };
     match kind {
@@ -2828,7 +2830,7 @@ pub fn name_number(n: &Name) -> u64 {
         Str(Box<str>),
         Num(Box<str>),
     }
-    type Numbered = rustc_hash::FxHashMap<u64, Vec<(Box<[Part]>, u64)>>;
+    type Numbered = slean_base::hash::table::FxHashMap<u64, Vec<(Box<[Part]>, u64)>>;
     static NUMBERED: crate::sync::RwLock<Option<(Numbered, u64)>> = crate::sync::RwLock::new(None);
     let hash = n.as_obj().ctor().map_or(1723, |c| c.u64(0));
     // Its components, the last first.
@@ -2926,11 +2928,13 @@ fn process_scope() -> bool {
 
 /// `env`'s modules by their names' numbers ([`name_number`]), with their indices, kept for the latest
 /// environments' module lists (each held, so that its address names it while kept).
-fn module_ranks(env: &LeanEnvironment) -> std::sync::Arc<rustc_hash::FxHashMap<u64, usize>> {
+fn module_ranks(
+    env: &LeanEnvironment,
+) -> std::sync::Arc<slean_base::hash::table::FxHashMap<u64, usize>> {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     type Kept = Vec<(
         lean_obj::Shared<LArray<Name>>,
-        std::sync::Arc<rustc_hash::FxHashMap<u64, usize>>,
+        std::sync::Arc<slean_base::hash::table::FxHashMap<u64, usize>>,
     )>;
     static KEPT: crate::sync::Mutex<Kept> = crate::sync::Mutex::new(Vec::new());
     let names = header(env).module_names().clone();
@@ -2943,7 +2947,7 @@ fn module_ranks(env: &LeanEnvironment) -> std::sync::Arc<rustc_hash::FxHashMap<u
     {
         return r.clone();
     }
-    let ranks: rustc_hash::FxHashMap<u64, usize> = names
+    let ranks: slean_base::hash::table::FxHashMap<u64, usize> = names
         .iter()
         .enumerate()
         .map(|(i, n)| (name_number(n), i))
@@ -3037,7 +3041,7 @@ impl ListTags {
 /// names' numbers ([`name_number`]).
 pub struct KeyedTags {
     any: std::sync::atomic::AtomicBool,
-    keys: crate::sync::RwLock<Option<rustc_hash::FxHashMap<u64, KeyRegistrations>>>,
+    keys: crate::sync::RwLock<Option<slean_base::hash::table::FxHashMap<u64, KeyRegistrations>>>,
 }
 
 /// Who registered a key of a [`KeyedTags`] registry.
@@ -4539,7 +4543,7 @@ struct OwnMap {
 /// `Hashable` instances of the key types it holds, with which Lean's map is rebuilt.
 #[derive(Default)]
 struct RealizePart {
-    entries: rustc_hash::FxHashMap<u64, Vec<RealizeEntry>>,
+    entries: slean_base::hash::table::FxHashMap<u64, Vec<RealizeEntry>>,
     insts: Vec<RealizeInsts>,
     /// Lean's map holds them instead now, in the reference: no more are added here.
     moved: bool,
@@ -4614,7 +4618,8 @@ impl RealizeParts {
                     });
                 }
             }
-            for es in part.entries.values() {
+            // (by their hashes: a node of Lean's map keeps those that share one in the order in which they came)
+            for (_, es) in slean_base::hash::table::by_key(&part.entries) {
                 for e in es {
                     entries.push((
                         e.type_name.get().clone(),
@@ -6522,12 +6527,12 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instBEqModuleIdx", module = "Lean.Environment")] pub c_l_lean_instbeqmoduleidx "Lean.instBEqModuleIdx" = { obj(p_l_nat_deceq_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableModuleIdx", module = "Lean.Environment")] pub c_l_lean_insthashablemoduleidx "Lean.instHashableModuleIdx" = { obj(p_l_uint64_ofnat_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instToStringModuleIdx", module = "Lean.Environment")] pub c_l_lean_insttostringmoduleidx "Lean.instToStringModuleIdx" = { obj(p_l_nat_reprfast_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_instimpl_lean_environment_1385329916_hygctx_hyg_23 "_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.AsyncConsts")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_insttypenameasyncconsts "_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.AsyncConsts")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.59", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_instimpl_lean_environment_2952203382_hygctx_hyg_59 "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.59" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstKey")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_insttypenamerealizeconstkey "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstKey")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.35", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_instimpl_lean_environment_2375967707_hygctx_hyg_35 "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.35" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstResult")) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_insttypenamerealizeconstresult "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Environment.0.Lean.Environment.RealizeConstResult")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_instimpl_lean_environment_1385329916_hygctx_hyg_23 "_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Environment.0.Lean.AsyncConsts")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_insttypenameasyncconsts "_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Environment.0.Lean.AsyncConsts")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.59", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_instimpl_lean_environment_2952203382_hygctx_hyg_59 "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.59" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Environment.0.Lean.Environment.RealizeConstKey")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_insttypenamerealizeconstkey "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Environment.0.Lean.Environment.RealizeConstKey")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.35", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_instimpl_lean_environment_2375967707_hygctx_hyg_35 "_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.35" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Environment.0.Lean.Environment.RealizeConstResult")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult", module = "Lean.Environment")] pub c_private_lean_environment_0_lean_environment_insttypenamerealizeconstresult "_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult" = { lean_obj::Value::into_obj(lean_name!("_private.Lean.Environment.0.Lean.Environment.RealizeConstResult")) } }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

@@ -1,4 +1,4 @@
-/-! spec 027 FR28: a native `∀` (or `fun`) closes its binders as `mkForallFVars` does, keeping the
+/-! spec 023 FR114: a `∀` (or `fun`) closes its binders as `mkForallFVars` does, keeping the
 body's assigned universe metavariables (`elimMVarDeps` instantiates expression metavariables only).
 Meta's `inferType` then normalizes the definition's universe with them still metavariables, which
 `Level.normalize` orders by number, after `V`'s own (Mathlib's `WideSubquiver`): each type below is

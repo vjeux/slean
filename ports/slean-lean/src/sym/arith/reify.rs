@@ -31,16 +31,16 @@ pub fn is_nat_cast_inst<'a, A: ArithM<'a>>(d: &mut A, inst: &Expr) -> Res<bool> 
     Ok(app_arg(&get_nat_cast_fn(d)?).ptr_eq(inst))
 }
 
-crate::name! {
-    HADD_HADD = "HAdd.hAdd",
-    HMUL_HMUL = "HMul.hMul",
-    HSUB_HSUB = "HSub.hSub",
-    HPOW_HPOW = "HPow.hPow",
-    NEG_NEG = "Neg.neg",
-    INT_CAST_INT_CAST = "IntCast.intCast",
-    NAT_CAST_NAT_CAST = "NatCast.natCast",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    BIT_VEC_OF_NAT = "BitVec.ofNat",
+names! {
+    HADD_HADD = "HAdd.hAdd";
+    HMUL_HMUL = "HMul.hMul";
+    HSUB_HSUB = "HSub.hSub";
+    HPOW_HPOW = "HPow.hPow";
+    NEG_NEG = "Neg.neg";
+    INT_CAST_INT_CAST = "IntCast.intCast";
+    NAT_CAST_NAT_CAST = "NatCast.natCast";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    BIT_VEC_OF_NAT = "BitVec.ofNat";
 }
 
 use crate::sym::arith::functions::{

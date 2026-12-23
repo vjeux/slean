@@ -4,6 +4,7 @@
 
 use crate::simp_arith::{from_expr, match_app_meta, raw_nat};
 use crate::{ArenaCtx, Checker, R};
+use slean_base::name;
 use slean_term::{ExprId, ExprView, Integer, NameId, Natural, StrId, Terms as _};
 
 /// The value of a literal, with its type: two are equal where the normal forms `matchValueKey?` compares are.
@@ -36,7 +37,7 @@ pub(super) fn match_value<C: ArenaCtx>(
     if let ExprView::Str(s) = chk.st.expr_view(e) {
         return Ok(Some(MatchValue::Str(s)));
     }
-    if let Some(a) = match_app_meta(chk, e, "OfNat.ofNat", 3) {
+    if let Some(a) = match_app_meta(chk, e, name!("OfNat.ofNat"), 3) {
         let n = crate::offset::consume_mdata(chk, a[1]);
         let Some(n) = raw_nat(chk, n) else {
             return Ok(None);
@@ -46,14 +47,14 @@ pub(super) fn match_value<C: ArenaCtx>(
         }
     }
     // `getIntValue?` of a negated numeral.
-    if let Some(a) = match_app_meta(chk, e, "Neg.neg", 3)
-        && match_app_meta(chk, a[2], "OfNat.ofNat", 3).is_some()
+    if let Some(a) = match_app_meta(chk, e, name!("Neg.neg"), 3)
+        && match_app_meta(chk, a[2], name!("OfNat.ofNat"), 3).is_some()
         && let Some(MatchValue::Int(i)) = match_value(chk, a[2])?
     {
         return Ok(Some(MatchValue::Int(-i)));
     }
     // `getCharValue?`
-    if let Some(a) = match_app_meta(chk, e, "Char.ofNat", 1) {
+    if let Some(a) = match_app_meta(chk, e, name!("Char.ofNat"), 1) {
         return Ok(from_expr(chk, a[0])?.map(|n| {
             // `Char.ofNat`: `'A'` for a number that is no character's.
             let c = n.to_u32().and_then(char::from_u32);
@@ -61,7 +62,7 @@ pub(super) fn match_value<C: ArenaCtx>(
         }));
     }
     // `getBitVecValue?`
-    for (f, arity) in [("BitVec.ofNat", 2), ("BitVec.ofNatLT", 3)] {
+    for (f, arity) in [(name!("BitVec.ofNat"), 2), (name!("BitVec.ofNatLT"), 3)] {
         if let Some(a) = match_app_meta(chk, e, f, arity) {
             let (w, v) = (from_expr(chk, a[0])?, from_expr(chk, a[1])?);
             return Ok(w.zip(v).and_then(|(w, v)| bit_vec(&w, &v)));
@@ -77,16 +78,21 @@ fn numeral<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId, n: Natural) -> R<O
     let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(ty)) else {
         return Ok(None);
     };
-    if c == C::static_name(chk, "Int") {
+    if c == C::static_name(chk, name!("Int")) {
         return Ok(Some(MatchValue::Int(Integer::from(n))));
     }
-    for (name, bits) in [("UInt8", 8), ("UInt16", 16), ("UInt32", 32), ("UInt64", 64)] {
+    for (name, bits) in [
+        (name!("UInt8"), 8),
+        (name!("UInt16"), 16),
+        (name!("UInt32"), 32),
+        (name!("UInt64"), 64),
+    ] {
         if c == C::static_name(chk, name) {
             return Ok(Some(MatchValue::UInt(c, low_bits(&n, bits))));
         }
     }
-    let fin = c == C::static_name(chk, "Fin");
-    if !fin && c != C::static_name(chk, "BitVec") {
+    let fin = c == C::static_name(chk, name!("Fin"));
+    if !fin && c != C::static_name(chk, name!("BitVec")) {
         return Ok(None);
     }
     let ExprView::App(_, size) = chk.st.expr_view(ty) else {

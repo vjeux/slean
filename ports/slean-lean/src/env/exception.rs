@@ -58,8 +58,7 @@ pub fn is_max_rec_depth(ex: Exception) -> bool {
     match ex.view() {
         ExceptionView::Error { msg, .. } => {
             let m = crate::data::vocab::message::strip_nested_tags(msg.clone());
-            crate::data::vocab::message::kind(&m)
-                == crate::data::data::options::name("runtime.maxRecDepth")
+            crate::data::vocab::message::kind(&m) == lean_name!("runtime.maxRecDepth")
         }
         _ => false,
     }

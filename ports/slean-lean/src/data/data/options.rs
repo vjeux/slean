@@ -12,6 +12,7 @@ use lean_types::lean::data::options::{
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 use slean_rt::containers::TreeMapExt;
 use slean_rt::containers::name::quick_cmp;
 
@@ -25,32 +26,22 @@ fn map(o: &Options) -> &Map {
 
 /// The option names these entries test, built once (spec 002 FR16: the compiled code's closed
 /// terms), not on every call.
-static N_TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("trace"));
-static N_IN_PATTERN: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("_inPattern"));
-static N_BACKWARD: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("backward"));
-static N_FORMAT_WIDTH: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| name("format.width"));
+static N_TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("trace"));
+static N_IN_PATTERN: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| lean_name!("_inPattern"));
+static N_BACKWARD: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("backward"));
+static N_FORMAT_WIDTH: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| lean_name!("format.width"));
 static N_FORMAT_INDENT: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name("format.indent"));
+    lean_obj::LeanLazy::new(|| lean_name!("format.indent"));
 static N_FORMAT_UNICODE: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| name("format.unicode"));
-pub fn name(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
-}
-
+    lean_obj::LeanLazy::new(|| lean_name!("format.unicode"));
 /// `mkPrivateName` in module `module`: `_private.<module>.0.<decl>`, the name of a declaration a
 /// `module` file declares outside a `public section` (src/Lean/Modifiers.lean, `privateHeader`).
-pub fn private_name(module: &str, decl: &str) -> Name {
-    let header = module.split('.').fold(
-        Name::str(Name::anonymous(), LString::new("_private")),
-        |n, p| Name::str(n, LString::new(p)),
-    );
-    // An option in the root namespace (`namespace ""`) has no namespace component.
-    decl.split('.')
-        .filter(|p| !p.is_empty())
-        .fold(Name::num(header, lean_obj::Nat::from_u64(0)), |n, p| {
-            Name::str(n, LString::new(p))
-        })
+pub fn private_name(module: NameLit, decl: NameLit) -> Name {
+    use lean_types::names::append;
+    let header = append(lean_name!("_private"), module);
+    append(Name::num(header, lean_obj::Nat::from_u64(0)), decl)
 }
 
 /// `Options.empty`.
@@ -940,30 +931,40 @@ pub fn register_builtin_string_option(
 macro_rules! builtin_options {
     // `private "<M>";`: options declared outside a `public section` of module `M`, whose
     // declarations (the `ref`) are private: `_private.<M>.0.<ns>.<name>` (spec 002 FR24).
-    (namespace $ns:literal; private $module:literal; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
+    (namespace $ns:tt; private $module:literal; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
         $(#[$doc])*
         #[doc = concat!("`register_builtin_option ", $name, " : ", stringify!($ty), "` (`namespace ", $ns, "`, private to `", $module, "`): its `initFn`.")]
         pub fn $init() -> Result<
             ::lean_types::lean::data::options::Option<::lean_obj::Obj>,
             ::lean_types::init::system::io_error::Error,
         > {
-            let n = $crate::data::data::options::name($name);
-            let r = $crate::data::data::options::private_name($module, concat!($ns, ".", $name));
+            let n = $crate::lean_name!($name);
+            let r = $crate::data::data::options::private_name(
+                ::slean_base::name!($module),
+                $crate::builtin_options!(@decl $ns, $name),
+            );
             $crate::builtin_options!(@register $ty, n, $def, $descr, r)
         }
     )*};
-    (namespace $ns:literal; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
+    (namespace $ns:tt; $($(#[$doc:meta])* $init:ident = $name:literal : $ty:ident = $def:expr, $descr:expr;)*) => {$(
         $(#[$doc])*
         #[doc = concat!("`register_builtin_option ", $name, " : ", stringify!($ty), "` (`namespace ", $ns, "`): its `initFn`.")]
         pub fn $init() -> Result<
             ::lean_types::lean::data::options::Option<::lean_obj::Obj>,
             ::lean_types::init::system::io_error::Error,
         > {
-            let n = $crate::data::data::options::name($name);
-            let r = $crate::data::data::options::name(concat!($ns, ".", $name));
+            let n = $crate::lean_name!($name);
+            let r = $crate::data::names::of($crate::builtin_options!(@decl $ns, $name));
             $crate::builtin_options!(@register $ty, n, $def, $descr, r)
         }
     )*};
+    // an option's constant in its namespace, or in none
+    (@decl "", $name:literal) => {
+        ::slean_base::name!($name)
+    };
+    (@decl $ns:tt, $name:literal) => {
+        ::slean_base::name!(concat!($ns, ".", $name))
+    };
     (@register Bool, $n:expr, $def:expr, $descr:expr, $r:expr) => {
         $crate::data::data::options::register_builtin_bool_option($n, $def, $descr, $r)
     };

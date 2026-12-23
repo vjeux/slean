@@ -16,14 +16,15 @@ use crate::meta::expr_match::safe::app_args_m;
 use crate::sym::alpha_share_builder as b;
 use crate::sym::simp::simp_m::sym;
 use crate::sym::util::{mk_and_s, mk_exists_s, mk_or_s};
+use slean_base::names::NameLit;
 
 type Res<T> = Result<T, Exception>;
 
-fn n(s: &str) -> Name {
-    crate::sym::names::make(s)
+fn n(s: NameLit) -> Name {
+    crate::data::names::of(s)
 }
 
-fn cnst(s: &str, us: Vec<Level>) -> Expr {
+fn cnst(s: NameLit, us: Vec<Level>) -> Expr {
     Expr::r#const(n(s), lean_types::List::from_vec(us))
 }
 
@@ -47,7 +48,7 @@ fn meta_is_prop(d: &mut SimpM<'_>, e: &Expr) -> Res<bool> {
     crate::meta::infer_type::is_prop(crate::core::rt::trace::MetaStack::meta_m_mut(d), e)
 }
 
-fn args(d: &mut SimpM<'_>, e: &Expr, name: &str, k: usize) -> Option<Vec<Expr>> {
+fn args(d: &mut SimpM<'_>, e: &Expr, name: NameLit, k: usize) -> Option<Vec<Expr>> {
     let m = crate::core::rt::trace::MetaStack::meta_m_mut(d);
     app_args_m(m, e, &n(name), k).map(|a| a.iter().map(|x| (*x).clone()).collect())
 }
@@ -55,7 +56,11 @@ fn args(d: &mut SimpM<'_>, e: &Expr, name: &str, k: usize) -> Option<Vec<Expr>> 
 /// `synthNonempty? α`: a `Nonempty α` instance.
 fn synth_nonempty_q(d: &mut SimpM<'_>, alpha: &Expr) -> Res<Option<Expr>> {
     let lvl = level(d, alpha)?;
-    let c = b::mk_const_s(sym(d), n("Nonempty"), lean_types::List::from_vec(vec![lvl]))?;
+    let c = b::mk_const_s(
+        sym(d),
+        n(name!("Nonempty")),
+        lean_types::List::from_vec(vec![lvl]),
+    )?;
     let q = b::mk_app_s(sym(d), c, alpha.clone())?;
     Ok(crate::sym::synth_instance::synth_instance_q(sym(d), q)?
         .get()
@@ -65,7 +70,7 @@ fn synth_nonempty_q(d: &mut SimpM<'_>, alpha: &Expr) -> Res<Option<Expr>> {
 /// `mkPropEqSymm lhs rhs h`: `h.symm` at `Prop`.
 fn mk_prop_eq_symm(lhs: Expr, rhs: Expr, h: Expr) -> Expr {
     mk_app4(
-        cnst("Eq.symm", vec![Level::succ(Level::zero())]),
+        cnst(name!("Eq.symm"), vec![Level::succ(Level::zero())]),
         crate::data::vocab::expr::mk_sort(Level::zero()),
         rhs,
         lhs,
@@ -76,7 +81,7 @@ fn mk_prop_eq_symm(lhs: Expr, rhs: Expr, h: Expr) -> Expr {
 /// `minscope e`: an `∃` (with `∧`/`∨` body) or `∀` (over `∧`/`∨`) pushed into the side that uses
 /// its variable.
 pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
-    if let Some(a) = args(d, e, "Exists", 2) {
+    if let Some(a) = args(d, e, name!("Exists"), 2) {
         let q = a[1].clone();
         let ExprView::Lam {
             binder_name,
@@ -94,13 +99,13 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             let l = b::mk_lambda_s(sym(d), nm.clone(), info, alpha.clone(), p)?;
             mk_exists_s(sym(d), lvl.clone(), alpha.clone(), l)
         };
-        if let Some(a) = args(d, &bd, "And", 2) {
+        if let Some(a) = args(d, &bd, name!("And"), 2) {
             let (p, r) = (a[0].clone(), a[1].clone());
             if !has_loose_bvars(&r) {
                 let p_ex = mk_ex(d, p)?;
                 let expr = mk_and_s(sym(d), p_ex.clone(), r.clone())?;
                 let h = mk_app3(
-                    cnst("Lean.Sym.exists_and_eq", vec![lvl.clone()]),
+                    cnst(name!("Lean.Sym.exists_and_eq"), vec![lvl.clone()]),
                     alpha.clone(),
                     app_arg(&p_ex),
                     r,
@@ -110,7 +115,7 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 let r_ex = mk_ex(d, r)?;
                 let expr = mk_and_s(sym(d), p.clone(), r_ex.clone())?;
                 let h = mk_app3(
-                    cnst("Lean.Sym.and_exists_eq", vec![lvl.clone()]),
+                    cnst(name!("Lean.Sym.and_exists_eq"), vec![lvl.clone()]),
                     alpha.clone(),
                     p,
                     app_arg(&r_ex),
@@ -119,7 +124,7 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             }
             return Ok(rfl());
         }
-        if let Some(a) = args(d, &bd, "Or", 2) {
+        if let Some(a) = args(d, &bd, name!("Or"), 2) {
             let (p, r) = (a[0].clone(), a[1].clone());
             if (!has_loose_bvars(&r) || !has_loose_bvars(&p))
                 && let Some(inst) = synth_nonempty_q(d, &alpha)?
@@ -128,7 +133,7 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                     let p_ex = mk_ex(d, p)?;
                     let expr = mk_or_s(sym(d), p_ex.clone(), r.clone())?;
                     let h = mk_app4(
-                        cnst("Lean.Sym.exists_or_eq", vec![lvl.clone()]),
+                        cnst(name!("Lean.Sym.exists_or_eq"), vec![lvl.clone()]),
                         alpha.clone(),
                         inst,
                         app_arg(&p_ex),
@@ -139,7 +144,7 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 let r_ex = mk_ex(d, r)?;
                 let expr = mk_or_s(sym(d), p.clone(), r_ex.clone())?;
                 let h = mk_app4(
-                    cnst("Lean.Sym.or_exists_eq", vec![lvl.clone()]),
+                    cnst(name!("Lean.Sym.or_exists_eq"), vec![lvl.clone()]),
                     alpha.clone(),
                     inst,
                     p,
@@ -151,7 +156,7 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             let r_ex = mk_ex(d, r)?;
             let expr = mk_or_s(sym(d), p_ex.clone(), r_ex.clone())?;
             let h = mk_app3(
-                cnst("Lean.Sym.exists_or_exists_eq", vec![lvl.clone()]),
+                cnst(name!("Lean.Sym.exists_or_exists_eq"), vec![lvl.clone()]),
                 alpha.clone(),
                 app_arg(&p_ex),
                 app_arg(&r_ex),
@@ -176,7 +181,7 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     }
     let lvl = level(d, &alpha)?;
     let lam = |x: &Expr| Expr::lam(nm.clone(), alpha.clone(), x.clone(), info);
-    if let Some(a) = args(d, &bd, "And", 2) {
+    if let Some(a) = args(d, &bd, name!("And"), 2) {
         let (p, r) = (a[0].clone(), a[1].clone());
         if !has_loose_bvars(&r) || !has_loose_bvars(&p) {
             if let Some(inst) = synth_nonempty_q(d, &alpha)? {
@@ -184,7 +189,7 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                     let fp = b::mk_forall_s(sym(d), nm.clone(), info, alpha.clone(), p.clone())?;
                     let expr = mk_and_s(sym(d), fp, r.clone())?;
                     let h = mk_app4(
-                        cnst("Lean.Sym.forall_and_eq", vec![lvl.clone()]),
+                        cnst(name!("Lean.Sym.forall_and_eq"), vec![lvl.clone()]),
                         alpha.clone(),
                         inst,
                         lam(&p),
@@ -195,7 +200,7 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 let fr = b::mk_forall_s(sym(d), nm.clone(), info, alpha.clone(), r.clone())?;
                 let expr = mk_and_s(sym(d), p.clone(), fr)?;
                 let h = mk_app4(
-                    cnst("Lean.Sym.and_forall_eq", vec![lvl.clone()]),
+                    cnst(name!("Lean.Sym.and_forall_eq"), vec![lvl.clone()]),
                     alpha.clone(),
                     inst,
                     p,
@@ -211,20 +216,20 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         let fr = b::mk_forall_s(sym(d), nm.clone(), info, alpha.clone(), r.clone())?;
         let expr = mk_and_s(sym(d), fp, fr)?;
         let h = mk_app3(
-            cnst("Lean.Sym.forall_and_forall_eq", vec![lvl.clone()]),
+            cnst(name!("Lean.Sym.forall_and_forall_eq"), vec![lvl.clone()]),
             alpha.clone(),
             lam(&p),
             lam(&r),
         );
         return Ok(step(expr.clone(), mk_prop_eq_symm(e.clone(), expr, h)));
     }
-    if let Some(a) = args(d, &bd, "Or", 2) {
+    if let Some(a) = args(d, &bd, name!("Or"), 2) {
         let (p, r) = (a[0].clone(), a[1].clone());
         if !has_loose_bvars(&r) {
             let fp = b::mk_forall_s(sym(d), nm.clone(), info, alpha.clone(), p.clone())?;
             let expr = mk_or_s(sym(d), fp, r.clone())?;
             let h = mk_app3(
-                cnst("Lean.Sym.forall_or_eq", vec![lvl.clone()]),
+                cnst(name!("Lean.Sym.forall_or_eq"), vec![lvl.clone()]),
                 alpha.clone(),
                 lam(&p),
                 r,
@@ -234,7 +239,7 @@ pub fn minscope(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             let fr = b::mk_forall_s(sym(d), nm.clone(), info, alpha.clone(), r.clone())?;
             let expr = mk_or_s(sym(d), p.clone(), fr)?;
             let h = mk_app3(
-                cnst("Lean.Sym.or_forall_eq", vec![lvl.clone()]),
+                cnst(name!("Lean.Sym.or_forall_eq"), vec![lvl.clone()]),
                 alpha.clone(),
                 p,
                 lam(&r),
@@ -254,7 +259,7 @@ fn beta0(d: &mut SimpM<'_>, e: &Expr) -> Res<Expr> {
 
 /// `pullExists.matchExists? e`.
 fn match_exists_q(d: &mut SimpM<'_>, e: &Expr) -> Option<(Expr, Expr)> {
-    args(d, e, "Exists", 2).map(|a| (a[0].clone(), a[1].clone()))
+    args(d, e, name!("Exists"), 2).map(|a| (a[0].clone(), a[1].clone()))
 }
 
 /// `∃ x : α, body` with an anonymous default binder.
@@ -272,7 +277,7 @@ fn exists_anon(d: &mut SimpM<'_>, alpha: &Expr, body: Expr) -> Res<Expr> {
 
 /// `pullExists e`: an `∃` of a conjunct or disjunct pulled out of the `∧`/`∨`.
 pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
-    if let Some(a) = args(d, e, "And", 2) {
+    if let Some(a) = args(d, e, name!("And"), 2) {
         let (q, r) = (a[0].clone(), a[1].clone());
         if let Some((alpha, bq)) = match_exists_q(d, &q) {
             let lvl = level(d, &alpha)?;
@@ -281,7 +286,12 @@ pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             let expr = exists_anon(d, &alpha, body)?;
             return Ok(step(
                 expr,
-                mk_app3(cnst("Lean.Sym.exists_and_eq", vec![lvl]), alpha, bq, r),
+                mk_app3(
+                    cnst(name!("Lean.Sym.exists_and_eq"), vec![lvl]),
+                    alpha,
+                    bq,
+                    r,
+                ),
             ));
         }
         if let Some((alpha, br)) = match_exists_q(d, &r) {
@@ -291,12 +301,17 @@ pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             let expr = exists_anon(d, &alpha, body)?;
             return Ok(step(
                 expr,
-                mk_app3(cnst("Lean.Sym.and_exists_eq", vec![lvl]), alpha, q, br),
+                mk_app3(
+                    cnst(name!("Lean.Sym.and_exists_eq"), vec![lvl]),
+                    alpha,
+                    q,
+                    br,
+                ),
             ));
         }
         return Ok(rfl());
     }
-    if let Some(a) = args(d, e, "Or", 2) {
+    if let Some(a) = args(d, e, name!("Or"), 2) {
         let (q, r) = (a[0].clone(), a[1].clone());
         let try_left = |d: &mut SimpM<'_>, qa: &Expr, qb: &Expr| -> Res<SResult> {
             let Some(ne) = synth_nonempty_q(d, qa)? else {
@@ -309,7 +324,7 @@ pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             Ok(step(
                 expr,
                 mk_app4(
-                    cnst("Lean.Sym.exists_or_eq", vec![lvl]),
+                    cnst(name!("Lean.Sym.exists_or_eq"), vec![lvl]),
                     qa.clone(),
                     ne,
                     qb.clone(),
@@ -328,7 +343,7 @@ pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             Ok(step(
                 expr,
                 mk_app4(
-                    cnst("Lean.Sym.or_exists_eq", vec![lvl]),
+                    cnst(name!("Lean.Sym.or_exists_eq"), vec![lvl]),
                     ra.clone(),
                     ne,
                     q.clone(),
@@ -352,7 +367,12 @@ pub fn pull_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 let expr = exists_anon(d, &qa, body)?;
                 Ok(step(
                     expr,
-                    mk_app3(cnst("Lean.Sym.exists_or_exists_eq", vec![lvl]), qa, qb, rb),
+                    mk_app3(
+                        cnst(name!("Lean.Sym.exists_or_exists_eq"), vec![lvl]),
+                        qa,
+                        qb,
+                        rb,
+                    ),
                 ))
             }
             (Some((qa, qb)), None) => try_left(d, &qa, &qb),
@@ -385,7 +405,7 @@ fn match_forall_q(d: &mut SimpM<'_>, e: &Expr) -> Res<Option<(Name, Expr, Expr, 
 
 /// `pullForall e`: a `∀` of a conjunct or disjunct pulled out of the `∧`/`∨`.
 pub fn pull_forall(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
-    if let Some(a) = args(d, e, "And", 2) {
+    if let Some(a) = args(d, e, name!("And"), 2) {
         let (q, r) = (a[0].clone(), a[1].clone());
         let try_left =
             |d: &mut SimpM<'_>, qn: &Name, qa: &Expr, qb: &Expr, qi: BinderInfo| -> Res<SResult> {
@@ -399,7 +419,7 @@ pub fn pull_forall(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 Ok(step(
                     expr,
                     mk_app4(
-                        cnst("Lean.Sym.forall_and_eq", vec![lvl]),
+                        cnst(name!("Lean.Sym.forall_and_eq"), vec![lvl]),
                         qa.clone(),
                         ne,
                         qlam,
@@ -419,7 +439,7 @@ pub fn pull_forall(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 Ok(step(
                     expr,
                     mk_app4(
-                        cnst("Lean.Sym.and_forall_eq", vec![lvl]),
+                        cnst(name!("Lean.Sym.and_forall_eq"), vec![lvl]),
                         ra.clone(),
                         ne,
                         q.clone(),
@@ -446,7 +466,7 @@ pub fn pull_forall(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 Ok(step(
                     expr,
                     mk_app3(
-                        cnst("Lean.Sym.forall_and_forall_eq", vec![lvl]),
+                        cnst(name!("Lean.Sym.forall_and_forall_eq"), vec![lvl]),
                         qa,
                         qlam,
                         rlam,
@@ -458,7 +478,7 @@ pub fn pull_forall(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             (None, None) => Ok(rfl()),
         };
     }
-    if let Some(a) = args(d, e, "Or", 2) {
+    if let Some(a) = args(d, e, name!("Or"), 2) {
         let (q, r) = (a[0].clone(), a[1].clone());
         if let Some((qn, qa, qb, qi)) = match_forall_q(d, &q)? {
             let lvl = level(d, &qa)?;
@@ -467,7 +487,7 @@ pub fn pull_forall(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             let expr = b::mk_forall_s(sym(d), qn, qi, qa.clone(), body)?;
             return Ok(step(
                 expr,
-                mk_app3(cnst("Lean.Sym.forall_or_eq", vec![lvl]), qa, qlam, r),
+                mk_app3(cnst(name!("Lean.Sym.forall_or_eq"), vec![lvl]), qa, qlam, r),
             ));
         }
         if let Some((rn, ra, rb, ri)) = match_forall_q(d, &r)? {
@@ -477,7 +497,7 @@ pub fn pull_forall(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             let expr = b::mk_forall_s(sym(d), rn, ri, ra.clone(), body)?;
             return Ok(step(
                 expr,
-                mk_app3(cnst("Lean.Sym.or_forall_eq", vec![lvl]), ra, q, rlam),
+                mk_app3(cnst(name!("Lean.Sym.or_forall_eq"), vec![lvl]), ra, q, rlam),
             ));
         }
         return Ok(rfl());

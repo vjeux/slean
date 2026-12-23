@@ -81,7 +81,7 @@ fn float_msg(x: f64) -> crate::core::rt::message::MessageData {
 
 /// The `mepo` trace class.
 fn trace_class() -> Name {
-    crate::data::vocab::closed::mk_name("mepo")
+    lean_name!("mepo")
 }
 
 /// `mepo initialRelevant score accept maxSuggestions p c`: the candidates whose score against

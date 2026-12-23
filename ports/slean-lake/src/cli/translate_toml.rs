@@ -14,6 +14,7 @@
 use crate::toml::dict;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxApi};
+use slean_base::names::NameLit;
 
 type LeanOptionValue = lean_types::lean::util::lean_options::LeanOptionValue;
 type LeanOption = lean_types::lean::util::lean_options::LeanOption;
@@ -48,10 +49,10 @@ fn name_value(n: Name) -> Obj {
 }
 
 /// `Table.insert k v t`.
-fn insert(t: Obj, k: &str, v: Obj) -> Obj {
+fn insert(t: Obj, k: NameLit, v: Obj) -> Obj {
     dict::insert_by(
         &dict::name_order,
-        crate::dsl::quote::name(k).into_obj(),
+        slean_lean::data::names::of(k).into_obj(),
         v,
         t,
     )
@@ -113,19 +114,19 @@ pub fn str_pat_descr_to_toml(p: Obj) -> Obj {
         ),
         1 => table(insert(
             empty(),
-            "startsWith",
+            name!("startsWith"),
             string(LString::cast_ref(c.field(0)).clone()),
         )),
         _ => table(insert(
             empty(),
-            "endsWith",
+            name!("endsWith"),
             string(LString::cast_ref(c.field(0)).clone()),
         )),
     }
 }
 
 /// `encodeSingleton? name a` with `a` already encoded: `{name = a}`.
-fn singleton(n: &str, a: Option<Obj>) -> Option<Obj> {
+fn singleton(n: NameLit, a: Option<Obj>) -> Option<Obj> {
     a.map(|v| table(insert(empty(), n, v)))
 }
 
@@ -140,13 +141,17 @@ fn str_pattern_to_toml(p: &Obj) -> Option<Obj> {
             .get()
             .and_then(str_pattern_descr_to_toml);
     }
-    if *n == crate::dsl::quote::name("default") {
+    if *n == lean_name!("default") {
         return None;
     }
-    if *n == crate::dsl::quote::name("star") {
+    if *n == lean_name!("star") {
         return Some(string(LString::new("*")));
     }
-    Some(table(insert(empty(), "preset", name_value(n.clone()))))
+    Some(table(insert(
+        empty(),
+        name!("preset"),
+        name_value(n.clone()),
+    )))
 }
 
 /// `toToml?` of an array of string patterns (`encodeArray?`).
@@ -162,9 +167,9 @@ fn str_pattern_array_to_toml(xs: &Obj) -> Option<Obj> {
 fn str_pattern_descr_to_toml(p: &Obj) -> Option<Obj> {
     let c = p.ctor().expect("a PatternDescr");
     match c.tag() {
-        0 => singleton("not", str_pattern_to_toml(c.field(0))),
-        1 => singleton("all", str_pattern_array_to_toml(c.field(0))),
-        2 => singleton("any", str_pattern_array_to_toml(c.field(0))),
+        0 => singleton(name!("not"), str_pattern_to_toml(c.field(0))),
+        1 => singleton(name!("all"), str_pattern_array_to_toml(c.field(0))),
+        2 => singleton(name!("any"), str_pattern_array_to_toml(c.field(0))),
         _ => Some(str_pat_descr_to_toml(c.field(0).clone())),
     }
 }
@@ -176,9 +181,9 @@ pub fn path_pat_descr_to_toml_q(p: Obj) -> lean_types::Option<Obj> {
     use lean_types::containers::OptionApi;
     let c = p.ctor().expect("a PathPatDescr");
     let n = match c.tag() {
-        0 => "path",
-        1 => "extension",
-        _ => "fileName",
+        0 => name!("path"),
+        1 => name!("extension"),
+        _ => name!("fileName"),
     };
     lean_types::Option::from_option(singleton(n, str_pattern_to_toml(c.field(0))))
 }
@@ -201,10 +206,14 @@ pub fn dependency_to_toml(dep: Obj, t: Obj) -> Obj {
     let c = dep.ctor().expect("a Dependency");
     let opt = |o: &Obj| lean_types::Option::<Obj>::cast_ref(o).get().cloned();
     let s = |o: &Obj| LString::cast_ref(o).clone();
-    let mut t = insert(t, "name", name_value(Name::cast_ref(c.field(0)).clone()));
+    let mut t = insert(
+        t,
+        name!("name"),
+        name_value(Name::cast_ref(c.field(0)).clone()),
+    );
     let scope = s(c.field(1));
     if !scope.as_str().is_empty() {
-        t = insert(t, "scope", string(scope));
+        t = insert(t, name!("scope"), string(scope));
     }
     let src = opt(c.field(3));
     // `version`
@@ -224,19 +233,19 @@ pub fn dependency_to_toml(dep: Obj, t: Obj) -> Obj {
                     if LString::cast_ref(&g).as_str() != rev.as_str() {
                         t = insert(
                             t,
-                            "version",
+                            name!("version"),
                             string(LString::new(&format!("git#{}", rev.as_str()))),
                         );
                     }
                 }
-                _ => t = insert(t, "rev", string(rev)),
+                _ => t = insert(t, name!("rev"), string(rev)),
             }
         } else {
             // `.ver ver`: the range's string.
             let range = v.field(0);
             t = insert(
                 t,
-                "version",
+                name!("version"),
                 string(s(range.ctor().expect("a VerRange").field(0))),
             );
         }
@@ -247,20 +256,20 @@ pub fn dependency_to_toml(dep: Obj, t: Obj) -> Obj {
             let dir = crate::util::file_path::mk_rel_path_string(
                 lean_types::init::system::file_path::FilePath::cast_ref(sc.field(0)).clone(),
             );
-            t = insert(t, "path", string(dir));
+            t = insert(t, name!("path"), string(dir));
             if sc.u8(0) != 0 {
-                t = insert(t, "copy", boolean(true));
+                t = insert(t, name!("copy"), boolean(true));
             }
         } else {
-            t = insert(t, "git", string(s(sc.field(0))));
+            t = insert(t, name!("git"), string(s(sc.field(0))));
             if let Some(rev) = opt(sc.field(1)) {
-                t = insert(t, "rev", string(s(&rev)));
+                t = insert(t, name!("rev"), string(s(&rev)));
             }
             if let Some(dir) = opt(sc.field(2)) {
                 let dir = crate::util::file_path::mk_rel_path_string(
                     lean_types::init::system::file_path::FilePath::cast_ref(&dir).clone(),
                 );
-                t = insert(t, "subDir", string(dir));
+                t = insert(t, name!("subDir"), string(dir));
             }
         }
     }
@@ -270,7 +279,7 @@ pub fn dependency_to_toml(dep: Obj, t: Obj) -> Obj {
         opts = insert_name(opts, Name::cast_ref(&k).clone(), string(s(&v)));
     }
     if !table_is_empty(&opts) {
-        t = insert(t, "options", table(opts));
+        t = insert(t, name!("options"), table(opts));
     }
     t
 }
@@ -296,9 +305,9 @@ use crate::config::encoding::{
 };
 
 /// The tables `to_toml` makes of the package's targets of `kind`.
-fn toml_targets(pkg: &Obj, kind: &str, to_toml: impl Fn(Name, Obj, Obj) -> Obj) -> Vec<Obj> {
+fn toml_targets(pkg: &Obj, kind: NameLit, to_toml: impl Fn(Name, Obj, Obj) -> Obj) -> Vec<Obj> {
     let decls = LArray::<Obj>::cast_ref(pkg.ctor().expect("a Package").field(15));
-    let kind = crate::dsl::quote::name(kind);
+    let kind = slean_lean::data::names::of(kind);
     decls
         .iter()
         .filter_map(|t| {
@@ -350,7 +359,7 @@ pub fn package_mk_toml_config(pkg: Obj, t: Obj) -> Obj {
             .iter()
             .map(|n| name_value(n.clone()))
             .collect();
-        t = insert(t, "defaultTargets", array(vs));
+        t = insert(t, name!("defaultTargets"), array(vs));
     }
     let deps = LArray::<Obj>::cast_ref(c.field(12));
     if !deps.is_empty() {
@@ -358,7 +367,7 @@ pub fn package_mk_toml_config(pkg: Obj, t: Obj) -> Obj {
             .iter()
             .map(|d| table(dependency_to_toml(d.clone(), empty())))
             .collect();
-        t = insert(t, "require", array(vs));
+        t = insert(t, name!("require"), array(vs));
     }
     // v4.37: `smartInsert `cache_service pkg.cacheServices` (the package's field 18): each
     // service's table (`CacheService.toToml`, under its name's string), unless there are none.
@@ -371,13 +380,13 @@ pub fn package_mk_toml_config(pkg: Obj, t: Obj) -> Obj {
                 table(cache_service_to_toml(name, &s, empty()))
             })
             .collect();
-        t = insert(t, "cache_service", array(vs));
+        t = insert(t, name!("cache_service"), array(vs));
     }
-    let targets: [(&str, fn(Name, Obj, Obj) -> Obj); 4] = [
-        ("lean_lib", lean_lib_config_to_toml),
-        ("lean_exe", lean_exe_config_to_toml),
-        ("input_file", input_file_config_to_toml),
-        ("input_dir", input_dir_config_to_toml),
+    let targets: [(NameLit, fn(Name, Obj, Obj) -> Obj); 4] = [
+        (name!("lean_lib"), lean_lib_config_to_toml),
+        (name!("lean_exe"), lean_exe_config_to_toml),
+        (name!("input_file"), input_file_config_to_toml),
+        (name!("input_dir"), input_dir_config_to_toml),
     ];
     for (kind, to_toml) in targets {
         let ts = toml_targets(&pkg, kind, to_toml);
@@ -400,31 +409,31 @@ fn package_config_to_toml(n: Name, cfg: Obj, t: Obj) -> Obj {
 #[lean_obj::lean_export("Lake.CacheService.toToml", boxed)]
 pub fn cache_service_to_toml(name: LString, service: &Obj, t: Obj) -> Obj {
     use crate::config::cache as cc;
-    let t = insert(t, "name", string(name));
+    let t = insert(t, name!("name"), string(name));
     if cc::cache_service_kind(service) == 0 {
         // `.reservoir`
-        let t = insert(t, "kind", string(LString::new("reservoir")));
+        let t = insert(t, name!("kind"), string(LString::new("reservoir")));
         insert(
             t,
-            "apiEndpoint",
+            name!("apiEndpoint"),
             string(cc::cache_service_api_endpoint(service)),
         )
     } else {
         // `.s3`
-        let t = insert(t, "kind", string(LString::new("s3")));
+        let t = insert(t, name!("kind"), string(LString::new("s3")));
         let t = insert(
             t,
-            "artifactEndpoint",
+            name!("artifactEndpoint"),
             string(cc::cache_service_artifact_endpoint(service)),
         );
         let t = insert(
             t,
-            "revisionEndpoint",
+            name!("revisionEndpoint"),
             string(cc::cache_service_revision_endpoint(service)),
         );
         insert(
             t,
-            "hasPackageScopes",
+            name!("hasPackageScopes"),
             boolean(cc::cache_service_has_package_scopes(service)),
         )
     }
@@ -596,13 +605,17 @@ fn pattern_to_toml(inst: &Obj, p: &Obj) -> Option<Obj> {
             .get()
             .and_then(|d| pattern_descr_to_toml(inst, d));
     }
-    if *n == crate::dsl::quote::name("default") {
+    if *n == lean_name!("default") {
         return None;
     }
-    if *n == crate::dsl::quote::name("star") {
+    if *n == lean_name!("star") {
         return Some(string(LString::new("*")));
     }
-    Some(table(insert(empty(), "preset", name_value(n.clone()))))
+    Some(table(insert(
+        empty(),
+        name!("preset"),
+        name_value(n.clone()),
+    )))
 }
 
 /// `toToml?` of an array of patterns (`encodeArray?`).
@@ -620,9 +633,9 @@ fn pattern_descr_to_toml(inst: &Obj, p: &Obj) -> Option<Obj> {
     use lean_types::containers::OptionApi;
     let c = p.ctor().expect("a PatternDescr");
     match c.tag() {
-        0 => singleton("not", pattern_to_toml(inst, c.field(0))),
-        1 => singleton("all", pattern_array_to_toml(inst, c.field(0))),
-        2 => singleton("any", pattern_array_to_toml(inst, c.field(0))),
+        0 => singleton(name!("not"), pattern_to_toml(inst, c.field(0))),
+        1 => singleton(name!("all"), pattern_array_to_toml(inst, c.field(0))),
+        2 => singleton(name!("any"), pattern_array_to_toml(inst, c.field(0))),
         _ => {
             let leaf =
                 lean_obj::closure::Closure::from_obj(inst.clone()).into_apply1(c.field(0).clone());

@@ -13,7 +13,7 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Part as P, name_parts as name};
+use slean_lean::core::rt::names::{Component as P, name_parts as name};
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3431364690._hygCtx._hyg.2`
 #[lean_obj::lean_export(

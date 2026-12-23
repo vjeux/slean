@@ -22,17 +22,17 @@ use lean_types::prelude::*;
 use slean_rt::containers::name::fvar_cmp;
 use std::collections::HashMap;
 
-crate::meta_match_name! {
-    IND_PRED_BELOW = "Meta.IndPredBelow",
-    IH = "ih",
-    F = "F",
-    REC = "rec",
-    BELOW = "below",
-    BREC_ON = "brecOn",
-    IND_PRED_BELOW_MATCH = "Meta.IndPredBelow.match",
-    H = "h",
-    MATCH = "match",
-    UNIT_UNIT = "Unit.unit",
+names! {
+    IND_PRED_BELOW = "Meta.IndPredBelow";
+    pub(crate) IH = "ih";
+    F = "F";
+    REC = "rec";
+    BELOW = "below";
+    BREC_ON = "brecOn";
+    IND_PRED_BELOW_MATCH = "Meta.IndPredBelow.match";
+    pub(crate) H = "h";
+    MATCH = "match";
+    UNIT_UNIT = "Unit.unit";
 }
 
 /// `IndPredBelow.Context`.

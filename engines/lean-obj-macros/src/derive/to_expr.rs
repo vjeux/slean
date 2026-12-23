@@ -16,7 +16,7 @@ pub(crate) fn to_expr(info: &Info) -> Tokens {
     let cst = |n: &str| {
         let n = lit(n);
         quote! {{
-            static C: lean_obj::LeanLazy<#expr> = lean_obj::LeanLazy::new(|| #rt::mk_const(#n, 0));
+            static C: lean_obj::LeanLazy<#expr> = lean_obj::LeanLazy::new(|| #rt::mk_const(::slean_base::name!(#n), 0));
             C.get().clone()
         }}
     };

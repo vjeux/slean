@@ -11,7 +11,6 @@ use crate::grind::handles::{Res, config, get_goal, meta, sym};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_of, spine};
-use crate::name;
 use lean_obj::Value;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -27,9 +26,9 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    TRUE = "True",
-    FALSE = "False",
+names! {
+    TRUE = "True";
+    FALSE = "False";
 }
 
 /// `isInterpreted e`: `True`, `False`, a string or raw natural literal, or a literal in the normal
@@ -453,24 +452,24 @@ pub fn inst_hashable_congr_theorem_cache_key() -> lean_obj::Obj {
 
 // `isSIntValueInRange`, `LitKind`, `getLitKind` and `isInterpreted` (Types.lean).
 
-name! {
-    LK_NAT = "Nat",
-    LK_INT = "Int",
-    LK_UINT8 = "UInt8",
-    LK_UINT16 = "UInt16",
-    LK_UINT32 = "UInt32",
-    LK_UINT64 = "UInt64",
-    LK_INT8 = "Int8",
-    LK_INT16 = "Int16",
-    LK_INT32 = "Int32",
-    LK_INT64 = "Int64",
-    LK_FIN = "Fin",
-    LK_BITVEC = "BitVec",
-    LK_OF_NAT_OF_NAT = "OfNat.ofNat",
-    LK_NEG_NEG = "Neg.neg",
-    LK_CHAR_OF_NAT = "Char.ofNat",
-    LK_BITVEC_OF_NAT = "BitVec.ofNat",
-    LK_BITVEC_OF_NAT_LT = "BitVec.ofNatLT",
+names! {
+    LK_NAT = "Nat";
+    LK_INT = "Int";
+    LK_UINT8 = "UInt8";
+    LK_UINT16 = "UInt16";
+    LK_UINT32 = "UInt32";
+    LK_UINT64 = "UInt64";
+    LK_INT8 = "Int8";
+    LK_INT16 = "Int16";
+    LK_INT32 = "Int32";
+    LK_INT64 = "Int64";
+    LK_FIN = "Fin";
+    LK_BITVEC = "BitVec";
+    LK_OF_NAT_OF_NAT = "OfNat.ofNat";
+    LK_NEG_NEG = "Neg.neg";
+    LK_CHAR_OF_NAT = "Char.ofNat";
+    LK_BITVEC_OF_NAT = "BitVec.ofNat";
+    LK_BITVEC_OF_NAT_LT = "BitVec.ofNatLT";
 }
 
 /// `instantiateMVarsIfMVarApp e`: what `match_expr e`/`let_expr … ← e` do first.

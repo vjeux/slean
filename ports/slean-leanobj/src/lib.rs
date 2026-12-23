@@ -6,7 +6,7 @@
 //!   `lean_level_mk_*`), so cached data and hashes are Lean's.
 //! - Ports of Lean's C++ expression utilities from `src/kernel` and `src/library`
 //!   ([`instantiate`], [`abstract_`], [`replace`], [`for_each`], [`loose_bvars`], [`expr_eq`],
-//!   [`expr_lt`], [`level`], [`expr`], [`print`], [`instantiate_mvars`]), faithful to the
+//!   [`expr_lt`], [`level`], [`term_data`], [`print`], [`instantiate_mvars`]), faithful to the
 //!   allocation and reference counting behavior of the C++: they allocate the same Lean objects in
 //!   the same order, hold references where the C++ does (reference counts decide what is cached),
 //!   and count the same heartbeats, so `maxHeartbeats` behaves identically. slean-frontend
@@ -20,13 +20,12 @@
 
 pub mod abi;
 pub mod abstract_;
-pub mod expr;
+pub mod decl;
 pub mod expr_eq;
 pub mod expr_eq_budgeted;
 pub mod expr_lt;
 pub mod for_each;
 pub mod form;
-pub mod fx;
 pub mod instantiate;
 pub mod instantiate_mvars;
 pub mod level;
@@ -35,7 +34,7 @@ pub mod obj;
 pub mod port;
 pub mod print;
 pub mod replace;
-pub mod statics;
+pub mod term_data;
 
 #[doc(hidden)]
 pub use slean_rt::lean as __lean;

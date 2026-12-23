@@ -14,7 +14,6 @@ use crate::grind::handles::{Res, instantiate_mvars, meta, report_issue, trace};
 use crate::grind::meta_calls::infer_type;
 use crate::grind::meta_calls::is_def_eq;
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -29,17 +28,17 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
-name! {
-    INT = "Int",
-    OF_NAT = "OfNat.ofNat",
-    NEG = "Neg.neg",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    CLS_INTERNALIZE = "grind.debug.lia.internalize",
+names! {
+    INT = "Int";
+    OF_NAT = "OfNat.ofNat";
+    NEG = "Neg.neg";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    HPOW = "HPow.hPow";
+    CLS_INTERNALIZE = "grind.debug.lia.internalize";
 }
 
 /// `instantiateMVarsIfMVarApp e`: what a `match_expr e with` of a `do` block does first.

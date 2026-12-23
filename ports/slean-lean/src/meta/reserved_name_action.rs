@@ -17,7 +17,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 
-crate::static_name! {
+names! {
     RESERVED_NAME_ACTION = "ReservedNameAction";
 }
 

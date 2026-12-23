@@ -19,7 +19,7 @@ use lean_types::lean::meta::native::NativeEqTrueResult;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_NATIVE = "_native";
     N_DECL = "decl";
     N_AX = "ax";

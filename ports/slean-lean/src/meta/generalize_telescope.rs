@@ -16,7 +16,7 @@ use lean_types::lean::exception::Exception;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     N_X = "x";
 }
 

@@ -13,13 +13,14 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, BVDecideConfigApi};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    K_BV_TYPES = "Lean.Parser.Tactic.bvTypes",
-    SYM_INT_TO_BIT_VEC = "int_toBitVec_sym",
-    META_INT_TO_BIT_VEC = "int_toBitVec_meta",
+names! {
+    K_BV_TYPES = "Lean.Parser.Tactic.bvTypes";
+    SYM_INT_TO_BIT_VEC = "int_toBitVec_sym";
+    META_INT_TO_BIT_VEC = "int_toBitVec_meta";
 }
 
 /// `getConstInfo declName` at `CoreM`.
@@ -213,24 +214,24 @@ lean_obj::import! {
 }
 
 /// The type `n` as an expression (`Expr.const n []`).
-fn type_const(n: &str) -> lean_types::lean::expr::Expr {
+fn type_const(n: NameLit) -> lean_types::lean::expr::Expr {
     use lean_types::lean::expr::ExprApi as _;
-    lean_types::lean::expr::Expr::r#const(crate::sym::names::make(n), lean_types::List::nil())
+    lean_types::lean::expr::Expr::r#const(crate::data::names::of(n), lean_types::List::nil())
 }
 
 /// The derived `EvalExpr`/`EvalTerm` instances of v4.37's `EprConfig` and `EprSymBreak`
 /// (`declare_config_elab elabEprConfig`): constants, built on first use and kept persistent.
 pub mod epr_config_instances {
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprEprConfig", module = "Lean.Meta.Tactic.BVDecide.Attr")] pub c_l_private_bvdecide_attr_instevalexpreprconfig "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprEprConfig" = {
-        let ty = <lean_types::Option<lean_types::lean::expr::Expr> as lean_types::OptionApi<_>>::some(super::type_const("Lean.Elab.Tactic.BVDecide.EprConfig"));
+        let ty = <lean_types::Option<lean_types::lean::expr::Expr> as lean_types::OptionApi<_>>::some(super::type_const(name!("Lean.Elab.Tactic.BVDecide.EprConfig")));
         lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(super::eval_expr_epr_config_pap()), lean_obj::Value::into_obj(ty)], 0).finish()
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprEprSymBreak", module = "Lean.Meta.Tactic.BVDecide.Attr")] pub c_l_private_bvdecide_attr_instevalexpreprsymbreak "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprEprSymBreak" = {
-        let ty = <lean_types::Option<lean_types::lean::expr::Expr> as lean_types::OptionApi<_>>::some(super::type_const("Lean.Elab.Tactic.BVDecide.EprSymBreak"));
+        let ty = <lean_types::Option<lean_types::lean::expr::Expr> as lean_types::OptionApi<_>>::some(super::type_const(name!("Lean.Elab.Tactic.BVDecide.EprSymBreak")));
         lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(super::eval_expr_epr_sym_break_pap()), lean_obj::Value::into_obj(ty)], 0).finish()
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermEprSymBreak", module = "Lean.Meta.Tactic.BVDecide.Attr")] pub c_l_private_bvdecide_attr_instevaltermeprsymbreak "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermEprSymBreak" = {
-        let ty = super::type_const("Lean.Elab.Tactic.BVDecide.EprSymBreak");
+        let ty = super::type_const(name!("Lean.Elab.Tactic.BVDecide.EprSymBreak"));
         lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(super::eval_term_epr_sym_break_pap()), lean_obj::Value::into_obj(ty)], 0).finish()
     } }
 }

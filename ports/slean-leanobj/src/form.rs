@@ -13,10 +13,10 @@ use lean_types::lean::level::{
     LevelApi as _, LevelMVarId, LevelMVarIdApi as _, LevelView as LLevel,
 };
 use lean_types::{List, ListApi as _, expr_data::ExprDataApi as _};
+use slean_base::names::NameLit;
 use slean_base::sync::{OnceLock, RwLock};
-use slean_term::BinderInfo;
 use slean_term::form::{Form, LevelView, NameView, View, ViewOf};
-use slean_term::name_from_dotted;
+use slean_term::{BinderInfo, Natural};
 use std::cell::OnceCell;
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
@@ -90,7 +90,7 @@ impl<'a> Objects<'a> {
     }
 
     /// `v`, kept.
-    fn keep<T: Value>(&mut self, v: T) -> &'a T {
+    pub fn keep<T: Value>(&mut self, v: T) -> &'a T {
         let at = self.free.next().unwrap_or_else(|| {
             let chunk = self.next.get_or_init(Box::default);
             (self.free, self.next) = (chunk.objs.iter(), &chunk.next);
@@ -133,21 +133,19 @@ fn literal<'a>(l: &'a Literal) -> ViewOf<Objects<'a>> {
     }
 }
 
-/// `dotted` as a name, made once for the process.
-fn known_name(dotted: &'static str) -> &'static Name {
-    type Known = &'static LeanLazyWith<&'static str, Name>;
-    static KNOWN: OnceLock<RwLock<crate::fx::FxHashMap<&'static str, Known>>> = OnceLock::new();
+/// The name `lit`, made once for the process.
+fn known_name(lit: NameLit) -> &'static Name {
+    type Known = &'static LeanLazyWith<NameLit, Name>;
+    static KNOWN: OnceLock<RwLock<slean_base::hash::table::FxHashMap<NameLit, Known>>> =
+        OnceLock::new();
     let known = KNOWN.get_or_init(Default::default);
-    let found = known.read().expect("no panic").get(dotted).copied();
-    let name = |dotted: &'static str| {
-        name_from_dotted(&mut Objects::new(&mut Kept::default()), dotted).clone()
-    };
+    let found = known.read().expect("no panic").get(&lit).copied();
     let new = || {
         *known
             .write()
             .expect("no panic")
-            .entry(dotted)
-            .or_insert_with(|| Box::leak(Box::new(LeanLazyWith::new(name, dotted))))
+            .entry(lit)
+            .or_insert_with(|| Box::leak(Box::new(LeanLazyWith::new(lean_types::names::of, lit))))
     };
     found.unwrap_or_else(new).get()
 }
@@ -184,7 +182,7 @@ impl<'a> Form for Objects<'a> {
     type Str = &'a LString;
     type MData = &'a KVMap;
 
-    #[inline]
+    #[inline(always)]
     fn view(&self, e: Term<'a>) -> ViewOf<Self> {
         let e: &'a Expr = e.0;
         match e.view() {
@@ -336,8 +334,8 @@ impl<'a> Form for Objects<'a> {
         })
     }
 
-    fn mk_name_number(&mut self, n: u64) -> &'a Nat {
-        self.mk_nat(n)
+    fn mk_name_number(&mut self, n: &Natural) -> &'a Nat {
+        self.keep(Nat::from_limbs(n.limbs()))
     }
 
     fn mk_index(&mut self, i: u32) -> &'a Nat {
@@ -352,7 +350,7 @@ impl<'a> Form for Objects<'a> {
         self.keep(LString::new(s))
     }
 
-    fn known(&mut self, dotted: &'static str) -> &'a Name {
-        known_name(dotted)
+    fn known(&mut self, name: NameLit) -> &'a Name {
+        known_name(name)
     }
 }

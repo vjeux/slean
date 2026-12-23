@@ -6,7 +6,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::core::rt::names::name_dotted;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptApi, Name};
@@ -216,10 +215,7 @@ pub fn push(b: &mut BvSolverM<'_>, bv_exprs: &[BVLogicalExpr]) -> Res<()> {
 /// `BvSolverM.push.addExpr bvExpr`: the expression bitblasted with the cache, the CNF extended
 /// and its new clauses added to the solver; the root literal (its gate and polarity).
 fn add_expr(b: &mut BvSolverM<'_>, bv_expr: BVLogicalExpr) -> Res<Prod<Nat, Boxed<bool>>> {
-    let (bv, sat) = (
-        name_dotted("Meta.Tactic.bv"),
-        name_dotted("Meta.Tactic.sat"),
-    );
+    let (bv, sat) = (lean_name!("Meta.Tactic.bv"), lean_name!("Meta.Tactic.sat"));
     let state = take_bv_state(b);
     let (aig, bb_cache, cnf_cache) = (
         state.aig().clone(),
@@ -341,7 +337,7 @@ pub fn pop(b: &mut BvSolverM<'_>) {
 /// satisfiable (`.error`), `.ok` when not.
 pub fn solve(b: &mut BvSolverM<'_>) -> Res<Result<(), Assignment>> {
     use lean_types::lean::cadical::basic::Status;
-    let sat = name_dotted("Meta.Tactic.sat");
+    let sat = lean_name!("Meta.Tactic.sat");
     let solver = sat_solver(b);
     let assumptions = b.with_state(|s| s.assumptions().clone());
     for level in assumptions.iter() {
@@ -424,7 +420,7 @@ pub fn lift_bv_solver_m<R>(
 /// counterexample's equations when satisfiable, the LRAT certificate (from the LRAT bitblaster)
 /// when not.
 pub fn check_bit_vec(d: &mut CegarM<'_>) -> Res<Except<CexArray, LString>> {
-    let bv = name_dotted("Meta.Tactic.bv");
+    let bv = lean_name!("Meta.Tactic.bv");
     crate::core::rt::trace::with_trace_node(
         d,
         &bv,

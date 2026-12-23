@@ -11,7 +11,7 @@
 
 use super::decl_util::{expand_attrs_s, mk_config_decl_ident_s, msg};
 use super::package::{command_quot, modifiers};
-use super::quote::{self, name};
+use super::quote;
 use super::script::{
     decl_id, decl_val_simple, lean_opt, matches_null, opt_where_decls, simple_attr,
 };
@@ -20,6 +20,7 @@ use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::command::ContextApi;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
+use slean_base::names::NameLit;
 use slean_lean::core::rt::monad_env::throw_error_at;
 
 lean_obj::import! {
@@ -31,13 +32,13 @@ lean_obj::import! {
 
 /// The namespaces open where the source's `` ``(…) `` quotation is (`Lake.DSL`, then
 /// `open Lean Parser Elab Command`), as its parentheses' `hygieneInfo` records them.
-const CACHE_SERVICE_OPEN: &[&str] = &[
-    "Lake.DSL",
-    "Lean.Parser.Command",
-    "Lean.Elab.Command",
-    "Lean.Elab",
-    "Lean.Parser",
-    "Lean",
+const CACHE_SERVICE_OPEN: &[NameLit] = &[
+    name!("Lake.DSL"),
+    name!("Lean.Parser.Command"),
+    name!("Lean.Elab.Command"),
+    name!("Lean.Elab"),
+    name!("Lean.Parser"),
+    name!("Lean"),
 ];
 
 /// `_private.Lake.DSL.CacheService.0.Lake.DSL.elabCacheServiceCommand` (v4.37,
@@ -60,15 +61,15 @@ pub fn elab_cache_service_command(m: &mut CommandM<'_>, stx: Syntax) -> Result<(
     };
     // `(cacheServiceCommand|$(doc?)? $(attrs?)? cache_service%$kw $(nameStx?)? := $defn
     //   $[$wds?:whereDecls]?)`
-    if !quote::is_of_kind(&stx, &name("Lake.DSL.cacheServiceCommand")) {
+    if !quote::is_of_kind(&stx, &lean_name!("Lake.DSL.cacheServiceCommand")) {
         return bad(m);
     }
     let v = quote::arg(&stx, 4);
-    if !quote::is_of_kind(&v, &name("Lean.Parser.Command.declValSimple")) {
+    if !quote::is_of_kind(&v, &lean_name!("Lean.Parser.Command.declValSimple")) {
         return bad(m);
     }
     let suffix = quote::arg(&v, 2);
-    if !quote::is_of_kind(&suffix, &name("Lean.Parser.Termination.suffix"))
+    if !quote::is_of_kind(&suffix, &lean_name!("Lean.Parser.Termination.suffix"))
         || !matches_null(&quote::arg(&suffix, 0), 0)
         || !matches_null(&quote::arg(&suffix, 1), 0)
     {
@@ -99,24 +100,24 @@ pub fn elab_cache_service_command(m: &mut CommandM<'_>, stx: Syntax) -> Result<(
                 m.with_ctx(&ctx, |m| {
                     let q = command_quot(m);
                     let app = |f: Syntax, args: Vec<Syntax>| {
-                        q.node(&name("Lean.Parser.Term.app"), vec![f, q.null(args)])
+                        q.node(&lean_name!("Lean.Parser.Term.app"), vec![f, q.null(args)])
                     };
                     let with_name = q.ident(
                         "CacheService.withNameD",
-                        &name("CacheService.withNameD"),
-                        quote::decl("Lake.CacheService.withNameD"),
+                        &lean_name!("CacheService.withNameD"),
+                        quote::decl(name!("Lake.CacheService.withNameD")),
                     );
                     let of_string = q.ident(
                         "CacheServiceName.ofString",
-                        &name("CacheServiceName.ofString"),
-                        quote::decl("Lake.CacheServiceName.ofString"),
+                        &lean_name!("CacheServiceName.ofString"),
+                        quote::decl(name!("Lake.CacheServiceName.ofString")),
                     );
                     let lparen = q.node(
-                        &name("Lean.Parser.Term.hygienicLParen"),
+                        &lean_name!("Lean.Parser.Term.hygienicLParen"),
                         vec![q.atom("("), q.hygiene_info(CACHE_SERVICE_OPEN)],
                     );
                     let paren = q.node(
-                        &name("Lean.Parser.Term.paren"),
+                        &lean_name!("Lean.Parser.Term.paren"),
                         vec![lparen, app(of_string, vec![name_lit]), q.atom(")")],
                     );
                     Ok::<_, Exception>(app(with_name, vec![defn, paren]))
@@ -125,23 +126,26 @@ pub fn elab_cache_service_command(m: &mut CommandM<'_>, stx: Syntax) -> Result<(
         };
         // `(Term.attrInstance| «cache_service»)`
         let q = command_quot(m);
-        let mut all_attrs = vec![simple_attr(&q, "cache_service")];
+        let mut all_attrs = vec![simple_attr(&q, name!("cache_service"))];
         all_attrs.extend(expand_attrs_s(lean_opt(attrs.clone())).iter().cloned());
         // `($[$doc?:docComment]? @[$attrs,*] def $id : CacheService := $defn
         //   $[$wds?:whereDecls]?)`
         let q = command_quot(m);
         let ty = q.ident(
             "CacheService",
-            &name("CacheService"),
-            quote::decl_namespaces("Lake.CacheService", &["Lake.CacheService"]),
+            &lean_name!("CacheService"),
+            quote::decl_namespaces(name!("Lake.CacheService"), &[name!("Lake.CacheService")]),
         );
-        let type_spec = q.node(&name("Lean.Parser.Term.typeSpec"), vec![q.atom(":"), ty]);
+        let type_spec = q.node(
+            &lean_name!("Lean.Parser.Term.typeSpec"),
+            vec![q.atom(":"), ty],
+        );
         let sig = q.node(
-            &name("Lean.Parser.Command.optDeclSig"),
+            &lean_name!("Lean.Parser.Command.optDeclSig"),
             vec![q.null(vec![]), q.null(vec![type_spec])],
         );
         let def = q.node(
-            &name("Lean.Parser.Command.definition"),
+            &lean_name!("Lean.Parser.Command.definition"),
             vec![
                 q.atom("def"),
                 decl_id(id),
@@ -151,7 +155,7 @@ pub fn elab_cache_service_command(m: &mut CommandM<'_>, stx: Syntax) -> Result<(
             ],
         );
         let cmd = q.node(
-            &name("Lean.Parser.Command.declaration"),
+            &lean_name!("Lean.Parser.Command.declaration"),
             vec![modifiers(&q, &doc, Some(&all_attrs)), def],
         );
         let elab = elab_command_pap(cmd.clone());

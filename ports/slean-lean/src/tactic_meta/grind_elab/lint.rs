@@ -44,20 +44,20 @@ use lean_types::prelude::*;
 type Res<T> = crate::tactic_meta::grind_elab::runtime::Res<T>;
 type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
 
-crate::name! {
-    K_LINT_SKIP = "Lean.Grind.grindLintSkip",
-    K_LINT_MUTE = "Lean.Grind.grindLintMute",
-    K_LINT_INSPECT = "Lean.Grind.grindLintInspect",
-    K_LINT_CHECK = "Lean.Grind.grindLintCheck",
-    K_SET_OPTION = "Lean.Parser.Command.set_option",
-    K_IN = "Lean.Parser.Command.in",
-    K_NULL = "null",
-    TRACE_EMATCH_INSTANCE = "trace.grind.ematch.instance",
-    CLS_THM = "thm",
-    CAT_COMMAND = "command",
-    H = "h",
-    FALSE = "False",
-    ROOT = "_root_",
+names! {
+    K_LINT_SKIP = "Lean.Grind.grindLintSkip";
+    K_LINT_MUTE = "Lean.Grind.grindLintMute";
+    K_LINT_INSPECT = "Lean.Grind.grindLintInspect";
+    K_LINT_CHECK = "Lean.Grind.grindLintCheck";
+    K_SET_OPTION = "Lean.Parser.Command.set_option";
+    K_IN = "Lean.Parser.Command.in";
+    K_NULL = "null";
+    TRACE_EMATCH_INSTANCE = "trace.grind.ematch.instance";
+    CLS_THM = "thm";
+    CAT_COMMAND = "command";
+    H = "h";
+    FALSE = "False";
+    pub(crate) ROOT = "_root_";
 }
 
 /// The extension object of a `SimplePersistentEnvExtension Name NameSet`.

@@ -27,7 +27,7 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::key::Key;
 

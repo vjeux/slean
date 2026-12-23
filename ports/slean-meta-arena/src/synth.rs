@@ -21,7 +21,7 @@ use crate::R;
 use crate::ctx::FOREIGN_FVAR;
 use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
 use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, eqv_key_of, inst};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_kernel::level::LevelOps as _;
 use slean_kernel::walk;
 use slean_term::TermsMut as _;
@@ -2658,31 +2658,6 @@ pub fn synth_inst_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<b
     synth_mvar(chk, m, false)
 }
 
-/// `synthesizeInstMVarCore`'s `trySynthInstance` on the type of the instance metavariable `m`: an
-/// instance, which the caller unifies with `m`, `.undef` (a stuck search, tried again later) or
-/// `.none` (no instance: Lean's `failed to synthesize` error). No metavariable is made for it (Lean's `mvarCounter` counts each one: Mathlib's `TermCongr` holes record it).
-pub fn synth_inst_value<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<crate::InstSynth> {
-    use crate::InstSynth;
-    if chk.ctx.mctx().decl(m).is_none() {
-        C::decode_mvar(chk, m);
-    }
-    let Some(d) = chk.ctx.mctx().decl(m) else {
-        return crate::error::throw(chk, crate::Throw::UndeclaredMVar(m));
-    };
-    let (ty, lctx) = (d.ty, d.lctx.clone());
-    let ty = inst(chk, ty);
-    with_context(chk, &lctx, |chk| {
-        if is_class(chk, ty)?.is_none() {
-            return Ok(InstSynth::Failed);
-        }
-        Ok(match try_synth_instance(chk, ty, false)? {
-            None => InstSynth::Stuck,
-            Some(None) => InstSynth::Failed,
-            Some(Some(v)) => InstSynth::Found(v),
-        })
-    })
-}
-
 /// `mvarId.withContext k` for a metavariable of the local context `lctx`: its declarations and its
 /// local instances.
 fn with_context<C: SynthHost, T>(
@@ -2924,7 +2899,7 @@ fn norm_add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut NormSt, e: Exp
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::elab::tests::with_test_checker;
+    use crate::test_ctx::with_test_checker;
     use slean_term::LevelsId;
 
     /// spec 001 FR5: an assignment's checks walk an opened answer as Lean shares it. The nodes

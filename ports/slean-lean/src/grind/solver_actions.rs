@@ -11,10 +11,10 @@ use lean_types::init::prelude::{Name, Syntax, SyntaxApi, TSyntax};
 use lean_types::lean::meta::tactic::grind::types::{ActionResult, Goal};
 use lean_types::monad::GrindM;
 
-crate::name! {
-    K_LIA = "Lean.Parser.Tactic.Grind.lia",
-    K_LINARITH = "Lean.Parser.Tactic.Grind.linarith",
-    K_AC = "Lean.Parser.Tactic.Grind.ac",
+names! {
+    K_LIA = "Lean.Parser.Tactic.Grind.lia";
+    K_LINARITH = "Lean.Parser.Tactic.Grind.linarith";
+    K_AC = "Lean.Parser.Tactic.Grind.ac";
 }
 
 lean_obj::import! {

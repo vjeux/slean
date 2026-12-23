@@ -7,8 +7,8 @@ use crate::meta_match::util::*;
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 
-crate::meta_match_name! {
-    NAMED_PATTERN = "namedPattern",
+names! {
+    NAMED_PATTERN = "namedPattern";
 }
 
 /// `mkNamedPattern x h p`.

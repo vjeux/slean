@@ -13,7 +13,7 @@ use lean_types::lean::compiler::lcnf::compiler_m::Phase;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 
-crate::static_name! {
+names! {
     BASE_EXT = "Lean.Compiler.LCNF.baseExt";
     MONO_EXT = "Lean.Compiler.LCNF.monoExt";
     IMPURE_SIG_EXT = "Lean.Compiler.LCNF.impureSigExt";
@@ -111,7 +111,7 @@ pub fn init_fn_impure_sig_ext() -> Result<Obj, IoError> {
     )
 }
 
-crate::static_name! {
+names! {
     IMPURE_EXT = "Lean.Compiler.LCNF.impureExt";
 }
 

@@ -24,13 +24,13 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::PersistentHashMapExt;
 
-crate::name! {
-    CLS_SPLIT = "grind.split",
-    GRIND_EM = "Lean.Grind.em",
-    FALSE = "False",
-    FALSE_ELIM = "False.elim",
-    FALSE_CASES_ON = "False.casesOn",
-    ID = "id",
+names! {
+    CLS_SPLIT = "grind.split";
+    GRIND_EM = "Lean.Grind.em";
+    FALSE = "False";
+    FALSE_ELIM = "False.elim";
+    FALSE_CASES_ON = "False.casesOn";
+    ID = "id";
 }
 
 fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {

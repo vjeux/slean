@@ -5,6 +5,7 @@ use crate::defeq::{is_def_eq, restore_state, save_state};
 use crate::infer::infer_type;
 use crate::synth::SynthHost;
 use crate::{ArenaCtx, Checker, FxHashMap, R, Transparency};
+use slean_base::name;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 /// The subterms visited, each at `_a`'s variable.
@@ -22,7 +23,7 @@ pub(super) fn check_motive<C: SynthHost>(
     let postponed = chk.ctx.mctx().engine_postponed().to_vec();
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::All;
-    let n = C::static_name(chk, "_a");
+    let n = C::static_name(chk, name!("_a"));
     let r = C::with_config(chk, cfg, |chk| {
         with_binder(chk, n, alpha, BinderInfo::Default, None, |chk, a| {
             visit(chk, a, e_abst, &mut Seen::default())

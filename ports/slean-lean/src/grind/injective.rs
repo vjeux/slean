@@ -21,9 +21,9 @@ use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    FUNCTION_INJECTIVE = "Function.Injective",
-    CLS_INJ = "grind.inj",
+names! {
+    FUNCTION_INJECTIVE = "Function.Injective";
+    CLS_INJ = "grind.inj";
 }
 
 fn throw_meta<T>(m: &mut MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Res<T> {
