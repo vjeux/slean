@@ -81,6 +81,7 @@ mod merge_lines;
 mod module_ab;
 mod module_init;
 mod nightly;
+mod one_answer;
 mod op_bench;
 mod oracle;
 mod own_files;
@@ -181,6 +182,7 @@ fn usage() -> String {
         border_check::USAGE,
         damage_check::USAGE,
         byname::USAGE,
+        one_answer::USAGE,
         core_modules::USAGE,
         fast_gate::USAGE,
         post_merge::USAGE,
@@ -415,6 +417,7 @@ fn main() {
         Some("errors-alone") => errors_alone::run(args),
         Some("concurrency-check") => concurrency_check::run(args),
         Some("lossy-check") => lossy_check::run(args),
+        Some("one-answer") => one_answer::run(args),
         Some("global-state") => global_state::run(args),
         Some("sessions-shuffled") => sessions_shuffled::run(args),
         Some("core-modules") => core_modules::run(args),

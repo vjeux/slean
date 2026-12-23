@@ -501,6 +501,22 @@ fn signature(src: &str, toks: &[Token], k: usize) -> String {
 
 /// Scans one Lean file.
 pub fn scan(file: &str, src: &str) -> (Vec<LeanItem>, Vec<String>) {
+    scan_with(file, src, |_| {})
+}
+
+/// The names that one Lean file declares.
+pub fn declared(src: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    scan_with("", src, |name| names.push(name));
+    names
+}
+
+/// [`scan`], with each declaration's name told to `declares`.
+fn scan_with(
+    file: &str,
+    src: &str,
+    mut declares: impl FnMut(String),
+) -> (Vec<LeanItem>, Vec<String>) {
     let toks = tokenize(src);
     let mut items = Vec::new();
     let mut warnings = Vec::new();
@@ -534,6 +550,11 @@ pub fn scan(file: &str, src: &str) -> (Vec<LeanItem>, Vec<String>) {
             }
             col0(toks[j].start)
         };
+        if ident(t).is_some_and(|k| DECL_KINDS.contains(&k))
+            && let Some(name) = toks.get(i + 1).and_then(ident)
+        {
+            declares(qualify(&ns, name));
+        }
         match ident(t) {
             Some("inductive") | Some("structure") => {
                 if let Some(name) = toks.get(i + 1).and_then(ident) {
@@ -688,7 +709,10 @@ pub fn scan(file: &str, src: &str) -> (Vec<LeanItem>, Vec<String>) {
                 k += 1;
             }
             let name = match toks.get(k).and_then(ident) {
-                Some(name) => qualify(&ns, name),
+                Some(name) => {
+                    declares(qualify(&ns, name));
+                    qualify(&ns, name)
+                }
                 None if kind == "instance" => format!("{}(anonymous instance)", qualify(&ns, "")),
                 None => {
                     warnings.push(format!("{file}:{}: declaration without a name", t.line));
@@ -783,6 +807,13 @@ attribute [extern "lean_mk_thunk"] Thunk.mk
         );
         assert_eq!(items[3].signature, "def _root_.Nat.gcd' : Nat → Nat → Nat");
         assert_eq!(items[4].kind, "attribute");
+    }
+
+    #[test]
+    fn every_declaration_s_name() {
+        let src = "namespace A.B\n@[simp] protected theorem c.d (x : N) : x = x := rfl\nprivate def e := `(def $x := 1)\n\
+                   end A.B\ninductive T where | u\n-- def no := 1\n@[extern \"f\"] opaque _root_.g : N\n";
+        assert_eq!(declared(src), ["A.B.c.d", "A.B.e", "T", "g"]);
     }
 
     #[test]

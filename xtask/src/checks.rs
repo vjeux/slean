@@ -60,6 +60,7 @@ pub(crate) const TABLE: Table = &[
     ("env-check", PRE_PUSH),
     ("lake-smoke", PRE_PUSH),
     ("lossy-check", PRE_PUSH),
+    ("one-answer", PRE_PUSH),
     ("spec-check", PRE_PUSH),
     ("stage5-ratchet", PRE_PUSH),
     ("unsafe-report", PRE_PUSH),

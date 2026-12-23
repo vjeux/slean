@@ -12,7 +12,8 @@ pub const USAGE: &str =
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
       untracked Rust files, then `cargo fmt --all --check`, `cargo check --workspace
       --all-targets` (CI and post-merge build and link every target), `cargo xtask spec-check`,
-      `cargo xtask unsafe-report --check` (what CI runs), byname-check, env-check, lossy-check and abi-verify.
+      `cargo xtask unsafe-report --check` (what CI runs), byname-check, env-check, lossy-check,
+      one-answer and abi-verify.
       --tests also runs the tests of every crate the unpushed commits touch. --retry-incoming
       (`cargo xtask push`'s retry after a clean rebase, holding the lock): nothing but
       unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise the
@@ -687,6 +688,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // land's wall time), and the push fails on either.
     let touched: Vec<String> = changed.lines().map(str::to_string).collect();
     let thread_locals = touches_thread_locals(&base_ref, &touched);
+    let since = base_ref.clone();
     let checks = std::thread::spawn(move || -> Result<(), String> {
         // spec 003 FR1 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
         eprintln!("pre-push: unsafe-report --check");
@@ -703,6 +705,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 014 FR78: the trusted core reads no Lean number with a default.
         eprintln!("pre-push: lossy-check");
         crate::lossy_check::check(&crate::util::repo_root())?;
+        // spec 006 FR18: nothing answers a question that has an answer, or does what another function does.
+        eprintln!("pre-push: one-answer");
+        crate::one_answer::pre_push(&crate::util::repo_root(), &since)?;
         // spec 003 FR22: no thread_local! the global-state table leaves unlisted, when the
         // commits change a file that declares one (the whole workspace's scan, about 40 s).
         if thread_locals {
