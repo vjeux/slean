@@ -389,22 +389,22 @@ fn aot(args: &[String]) -> Result<u32, String> {
     Ok(0)
 }
 
-/// `slean-ir lower exe|lib|jit ROOT`: compiles every module of the toolchain's library whose name
-/// starts with ROOT, on one path, and keeps nothing: what `SLEAN_LOG=ir-dump` writes meanwhile is the
-/// IR that path lowers (spec 048 FR1).
+/// `slean-ir lower exe|lib|jit ROOT [DIR]`: compiles every module of the toolchain's library whose name
+/// starts with ROOT, on one path. What `SLEAN_LOG=ir-dump` writes meanwhile is the IR that path lowers
+/// (spec 048 FR1). The objects stay in DIR, if it is given.
 fn lower(args: &[String]) -> Result<(), String> {
-    let [path, root] = args else {
-        return Err("usage: slean-ir lower exe|lib|jit ROOT_MODULE".into());
+    let (path, root, keep) = match args {
+        [path, root] => (path, root, None),
+        [path, root, dir] => (path, root, Some(PathBuf::from(dir))),
+        _ => return Err("usage: slean-ir lower exe|lib|jit ROOT_MODULE [DIR]".into()),
     };
     let dir = abi::toolchain_dir()?;
     abi::load_toolchain(&dir)?;
     // SAFETY: initialization of the loaded runtime.
     unsafe { abi::lean_initialize_runtime_module() };
     let name = slean_ir::name::Name::from_dotted(root);
-    let env = Arc::new(FileEnv::open_modules(
-        std::slice::from_ref(&name),
-        &[dir.join("lib").join("lean")],
-    )?);
+    let lib = dir.join("lib").join("lean");
+    let env = FileEnv::open_modules(std::slice::from_ref(&name), &[lib])?.into_env();
     let mods: Vec<_> = (env.module_infos()?.into_iter())
         .filter(|m| name.is_prefix_of(&m.name))
         .map(Arc::new)
@@ -422,22 +422,26 @@ fn lower(args: &[String]) -> Result<(), String> {
     }
     use slean_ir::jit::aot::{Order, compile_executable_module, compile_modules};
     let tmp = slean_base::env::temp_dir().join(format!("slean-ir-lower-{}", std::process::id()));
-    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    let dir = keep.as_ref().unwrap_or(&tmp);
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let done = match path.as_str() {
         "exe" => {
             let results = slean_base::concurrency::par_map(mods.len(), |i| {
-                let (env, info, out) = (env.clone(), mods[i].clone(), tmp.join(format!("{i}.o")));
+                let out = dir.join(format!("{}.o", mods[i].name));
+                let (env, info) = (env.clone(), mods[i].clone());
                 compile_executable_module(env, info, &out, Order::Files)
                     .map(|s| s.functions)
                     .map_err(|e| format!("{}: {e}", mods[i].name))
             });
             results.into_iter().sum::<Result<usize, String>>()
         }
-        "lib" => compile_modules(env, &mods, &tmp, slean_base::concurrency::budget())
+        "lib" => compile_modules(env, &mods, dir, slean_base::concurrency::budget())
             .map(|(_, stats)| stats.functions),
         _ => Err(format!("unknown path {path}")),
     };
-    let _ = std::fs::remove_dir_all(&tmp);
+    if keep.is_none() {
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
     let done = done?;
     println!("lowered {} modules, {} functions", mods.len(), done);
     Ok(())
@@ -457,7 +461,7 @@ fn main() -> ExitCode {
         Some("shim") => shim(&args[1..]),
         Some("lower") => lower(&args[1..]).map(|()| 0),
         _ => Err(
-            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ... | lower exe|lib|jit ROOT_MODULE"
+            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ... | lower exe|lib|jit ROOT_MODULE [DIR]"
                 .to_string(),
         ),
     };

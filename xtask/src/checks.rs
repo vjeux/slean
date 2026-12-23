@@ -207,6 +207,7 @@ pub(crate) const TABLE: Table = &[
     ("kbench-build", Tool),
     ("lander", Tool),
     ("lean-src", Tool),
+    ("lowering-diff", Tool),
     ("lsp-open", Tool),
     ("merge-lines", Tool),
     ("module-ab", Tool),

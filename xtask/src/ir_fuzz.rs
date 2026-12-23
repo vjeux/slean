@@ -1843,72 +1843,99 @@ fn gen_bounds_of_types_case(rng: &mut Rng, idx: usize) -> String {
     )
 }
 
+/// A parameter's type, an argument of it made of `k` and the position `#`, and what is shown of it.
+const PARAMETERS: [(&str, &str, &str); 9] = [
+    ("Nat", "(k * 3 + #)", "{x#}"),
+    ("@& List Nat", "[k, #]", "{x#}"),
+    (
+        "List Nat",
+        "(List.range (k % 5 + #))",
+        "{x#.foldl (· + ·) 0}",
+    ),
+    ("Bool", "(k % 3 == # % 3)", "{x#}"),
+    ("UInt64", "(k.toUInt64 * 0x100000001 + #)", "{x#}"),
+    ("Float", "(k.toFloat / 2 + #)", "{x#}"),
+    ("UInt8", "(k.toUInt8 * 50 + #)", "{x#}"),
+    ("Type", "(Fin #)", ""),
+    ("G", "@", "{x# [#] [7]}"),
+];
+
+/// Functions for a parameter that is one (`G`).
+const KNOWN: [&str; 4] = ["owned", "borrowed", "(fun a b => a ++ b)", "List.append"];
+
+/// `G`, and those of [`KNOWN`] that are the program's own.
+const KNOWN_SOURCE: &str = "set_option linter.unusedVariables false\n\
+    abbrev G := List Nat → List Nat → List Nat\n\
+    @[noinline] def owned (a b : List Nat) : List Nat := (1 :: a).reverseAux b\n\
+    @[noinline] def borrowed (a : @& List Nat) (b : List Nat) : List Nat := a.length :: b\n";
+
+/// A function's parameters `x0`, `x1`, … after its first, `g : G`, and an argument for each.
+struct Parameters {
+    kinds: Vec<(&'static str, &'static str, &'static str)>,
+    args: Vec<String>,
+}
+
+impl Parameters {
+    fn new(rng: &mut Rng, n: usize) -> Self {
+        let kinds: Vec<_> = (0..n).map(|_| *rng.pick(&PARAMETERS)).collect();
+        let arg = |(i, k): (usize, &(_, &str, _))| match k.1 {
+            "@" => (*rng.pick(&KNOWN)).to_string(),
+            a => a.replace('#', &i.to_string()),
+        };
+        let args = kinds.iter().enumerate().map(arg).collect();
+        Parameters { kinds, args }
+    }
+
+    /// The function `name`, which shows all its arguments.
+    fn function(&self, name: &str) -> String {
+        let all = |of: &dyn Fn(usize) -> String| -> String {
+            let each: Vec<String> = (0..self.kinds.len()).map(of).collect();
+            each.join(" ")
+        };
+        format!(
+            "@[noinline] def {name} (g : G) {} : String :=\n  s!\"{{g [7] [8]}} {}\"\n",
+            all(&|i| format!("(x{i} : {})", self.kinds[i].0)),
+            all(&|i| self.kinds[i].2.replace('#', &i.to_string())),
+        )
+    }
+
+    /// The type of the function given its first `from` arguments.
+    fn rest(&self, from: usize) -> String {
+        let types = self.kinds[from..]
+            .iter()
+            .map(|k| k.0.trim_start_matches("@& "));
+        types.chain(["String"]).collect::<Vec<_>>().join(" → ")
+    }
+}
+
 /// Family 20: functions of 10 to 20 parameters, owned, borrowed, numbers of several sizes, erased or functions,
 /// called by name, as a closure with none, some or all but one of them given, handed on by another function, by a
 /// task and by a list. More than 16 arguments go to a closure as one array.
 fn gen_many_parameters_case(rng: &mut Rng, idx: usize) -> String {
-    /// A parameter's type, an argument of it made of `k` and the position, and what is shown of it.
-    const KINDS: [(&str, &str, &str); 9] = [
-        ("Nat", "(k * 3 + #)", "{x#}"),
-        ("@& List Nat", "[k, #]", "{x#}"),
-        (
-            "List Nat",
-            "(List.range (k % 5 + #))",
-            "{x#.foldl (· + ·) 0}",
-        ),
-        ("Bool", "(k % 3 == # % 3)", "{x#}"),
-        ("UInt64", "(k.toUInt64 * 0x100000001 + #)", "{x#}"),
-        ("Float", "(k.toFloat / 2 + #)", "{x#}"),
-        ("UInt8", "(k.toUInt8 * 50 + #)", "{x#}"),
-        ("Type", "(Fin #)", ""),
-        ("G", "@", "{x# [#] [7]}"),
-    ];
-    const KNOWN: [&str; 4] = ["owned", "borrowed", "(fun a b => a ++ b)", "List.append"];
-    let mut src = String::from(
-        "set_option linter.unusedVariables false\n\
-         abbrev G := List Nat → List Nat → List Nat\n\
-         @[noinline] def owned (a b : List Nat) : List Nat := (1 :: a).reverseAux b\n\
-         @[noinline] def borrowed (a : @& List Nat) (b : List Nat) : List Nat := a.length :: b\n",
-    );
+    let mut src = String::from(KNOWN_SOURCE);
     let mut main = String::new();
     for f in 0..4 {
         let n = 10 + rng.range(11);
-        let kinds: Vec<_> = (0..n).map(|_| *rng.pick(&KINDS)).collect();
-        let of = |text: &str, i: usize| text.replace('#', &i.to_string());
-        let part = |from: usize, sep: &str, text: &dyn Fn(usize) -> String| {
-            (from..n).map(text).collect::<Vec<_>>().join(sep)
-        };
-        let ty = |i: usize| match kinds[i].0.trim_start_matches("@& ") {
-            "G" => "G".to_string(),
-            t => t.to_string(),
-        };
-        let mut args: Vec<String> = Vec::new();
-        for (i, k) in kinds.iter().enumerate() {
-            args.push(match k.1 {
-                "@" => (*rng.pick(&KNOWN)).to_string(),
-                a => of(a, i),
-            });
-        }
+        let ps = Parameters::new(rng, n);
         // How many of them are given where the closure is made.
         let given = [0, 1, rng.range(n - 1), n - 1][f];
-        let later = part(given, " ", &|i| args[i].clone());
-        let types = part(given, " → ", &ty);
+        let (rest, first, later) = (
+            ps.rest(given),
+            ps.args[..given].join(" "),
+            ps.args[given..].join(" "),
+        );
+        src.push_str(&ps.function(&format!("f{f}")));
         src.push_str(&format!(
-            "@[noinline] def f{f} (g : G) {} : String :=\n  s!\"{{g [7] [8]}} {}\"\n\
-             @[noinline] def calls{f} (k : Nat) (l : List ({types} → String)) : List String := l.map fun h => h {later}\n\
+            "@[noinline] def calls{f} (k : Nat) (l : List ({rest})) : List String := l.map fun h => h {later}\n\
              @[noinline] def on{f} (g : G) (k : Nat) : List String :=\n  calls{f} k [f{f} g {first}, f{f} borrowed {first}]\n\
-             @[noinline] def once{f} (h : {types} → String) (k : Nat) : String := h {later}\n",
-            part(0, " ", &|i| format!("(x{i} : {})", kinds[i].0)),
-            part(0, " ", &|i| of(kinds[i].2, i)),
-            first = args[..given].join(" "),
+             @[noinline] def once{f} (h : {rest}) (k : Nat) : String := h {later}\n",
         ));
         let g = *rng.pick(&KNOWN);
-        let first = args[..given].join(" ");
         main.push_str(&format!(
             "    IO.println s!\"many_{idx} f{f} {{k}}: {{f{f} {g} {}}}\"\n    \
              IO.println s!\"  {{on{f} owned k}} {{on{f} {g} (k + 1)}}\"\n    \
              IO.println s!\"  {{once{f} (f{f} {g} {first}) k}} {{(Task.spawn fun _ => once{f} (f{f} owned {first}) k).get}}\"\n",
-            args.join(" ")
+            ps.args.join(" ")
         ));
     }
     format!(
@@ -1916,8 +1943,46 @@ fn gen_many_parameters_case(rng: &mut Rng, idx: usize) -> String {
     )
 }
 
+/// Family 21: a function of 15, 16, 17 or 33 parameters in all: 16 is the most that go to a closure's code one by
+/// one. It is called by name, through a closure made with each number of its arguments, and given them one at a
+/// time, by code that knows nothing of what it calls.
+fn gen_arities_case(rng: &mut Rng, idx: usize) -> String {
+    let n = *rng.pick(&[15, 16, 17, 33]);
+    let ps = Parameters::new(rng, n - 1);
+    let g = *rng.pick(&KNOWN);
+    let mut src = format!(
+        "{KNOWN_SOURCE}{}@[noinline] def hold {{α : Type _}} (h : α) : α := h\n",
+        ps.function("f")
+    );
+    let mut main = format!(
+        "    let all := f {g} {}\n    IO.println s!\"arity_{idx} of {n}, {{k}}: {{all}}\"\n",
+        ps.args.join(" ")
+    );
+    for given in 0..n - 1 {
+        src.push_str(&format!(
+            "@[noinline] def rest{given} (h : {}) (k : Nat) : String := h {}\n",
+            ps.rest(given),
+            ps.args[given..].join(" ")
+        ));
+        main.push_str(&format!(
+            "    IO.println s!\"  {} given: {{rest{given} (f {g} {}) k == all}}\"\n",
+            given + 1,
+            ps.args[..given].join(" ")
+        ));
+    }
+    let one_by_one = (ps.args.iter()).fold(format!("hold (hold f {g})"), |h, a| {
+        format!("hold ({h} {a})")
+    });
+    main.push_str(&format!(
+        "    IO.println s!\"  one by one: {{{one_by_one} == all}}\"\n"
+    ));
+    format!(
+        "{src}def main (args : List String) : IO Unit := do\n  for j in [0:3] do\n    let k := j + args.length\n{main}"
+    )
+}
+
 /// The families, by number.
-const FAMILIES: [fn(&mut Rng, usize) -> String; 21] = [
+const FAMILIES: [fn(&mut Rng, usize) -> String; 22] = [
     gen_nat_facts_case,
     gen_int_uint_float_case,
     gen_array_flat_string_case,
@@ -1939,6 +2004,7 @@ const FAMILIES: [fn(&mut Rng, usize) -> String; 21] = [
     gen_freed_cells_case,
     gen_bounds_of_types_case,
     gen_many_parameters_case,
+    gen_arities_case,
 ];
 
 /// Program `idx` of a run: of the family `only`, else of each by turns; its shape from `rng`.

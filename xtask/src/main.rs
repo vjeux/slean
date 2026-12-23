@@ -75,6 +75,7 @@ mod lean_types_check;
 mod lean_types_derives;
 mod library_src;
 mod lossy_check;
+mod lowering_diff;
 mod lsp_replay;
 mod mathlib_edits;
 mod mbe;
@@ -195,6 +196,7 @@ fn usage() -> String {
         batch_check::USAGE,
         ci_watch::USAGE,
         lake_custom_check::USAGE,
+        lowering_diff::USAGE,
         lsp_replay::USAGE,
         incr_check::USAGE,
         ide_smoke::USAGE,
@@ -420,6 +422,7 @@ fn main() {
         Some("concurrency-check") => concurrency_check::run(args),
         Some("lossy-check") => lossy_check::run(args),
         Some("one-answer") => one_answer::run(args),
+        Some("lowering-diff") => lowering_diff::run(args),
         Some("global-state") => global_state::run(args),
         Some("sessions-shuffled") => sessions_shuffled::run(args),
         Some("core-modules") => core_modules::run(args),

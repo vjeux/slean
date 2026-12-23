@@ -24,6 +24,7 @@ pub mod opt;
 pub mod packobj;
 pub mod precompile;
 pub mod probe;
+mod rename;
 // spec 035 FR10: links of programs compiled by Lean's compiler on slean's toolchain.
 pub mod exe_link;
 pub mod exe_object;
