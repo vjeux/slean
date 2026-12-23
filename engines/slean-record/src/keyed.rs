@@ -1,7 +1,6 @@
 //! Keyed recording for ports on the safe API (SAFETY.md tier 3): the reads and
-//! writes a ported extension accessor records key by key, over lean-types handles, with the same
-//! fingerprints as the raw recording (slean-leanobj's `fingerprint::name_fp` for names, `entry_fp`
-//! for entries, through `lean_obj::graph`).
+//! writes a ported extension accessor records key by key, over lean-types handles: names by the
+//! database's fingerprints, entries by what they are made of (`lean_obj::graph`).
 //!
 //! A ported lookup of a local declaration calls [`read`] with the extension and the name, then
 //! reads the extension's state under [`crate::unrecorded`], so that the whole-extension read
@@ -138,15 +137,14 @@ fn with_walk<R>(budget: usize, f: impl FnOnce(&mut lean_obj::graph::Walk) -> R) 
     })
 }
 
-/// An entry's digest, [`crate::entry_fp`]'s: what an added entry versions its extension by
+/// An entry's digest, by what it is made of: what an added entry versions its extension by
 /// (`None` past [`ENTRY_BUDGET`] or for an object with an identity only).
 pub fn entry_digest(entry: &lean_obj::Obj) -> Option<Fp> {
     with_walk(ENTRY_BUDGET, |w| w.fingerprint(entry))
 }
 
 /// A write of extension `ext` at `key` with `entry`, versioned by the entry's structural
-/// fingerprint ([`crate::entry_fp`]'s); an entry too large to fingerprint writes the whole
-/// extension.
+/// fingerprint ([`entry_digest`]); an entry too large to fingerprint writes the whole extension.
 pub fn write(ext: Fp, key: &Name, entry: &lean_obj::Obj) {
     if crate::recording_enabled() {
         match entry_digest(entry) {
@@ -156,10 +154,10 @@ pub fn write(ext: Fp, key: &Name, entry: &lean_obj::Obj) {
     }
 }
 
-/// The node budget of an entry's fingerprint, [`crate::entry_fp`]'s.
+/// The node budget of an entry's fingerprint.
 const ENTRY_BUDGET: usize = 50_000;
 
-/// The node budget of a state diff, [`crate::diff_fp`]'s.
+/// The node budget of a state diff.
 const STATE_BUDGET: usize = 100_000;
 
 /// spec 031 FR99: the key of an extension keyed by objects other than declaration names
@@ -237,9 +235,8 @@ pub fn write_state(ext: Fp, idx: usize, before: lean_obj::Obj) {
 
 /// The net no-op check of the states kept for the frame at `depth` that just finished:
 /// each kept state is compared with the extension's state in `env`, the command's final
-/// environment (`lean_obj::graph`'s diff, which digests as [`crate::diff_fp`] does). Unchanged
-/// drops the write, a fingerprinted change counts like an added entry. Returns the number of net
-/// no-ops.
+/// environment (`lean_obj::graph`'s diff). Unchanged drops the write, a fingerprinted change counts
+/// like an added entry. Returns the number of net no-ops.
 pub fn drop_noop_states(rec: &mut crate::Recording, depth: usize, env: &lean_obj::Obj) -> usize {
     let kept: Vec<(usize, Fp, usize, lean_obj::Obj)> = STATES_BEFORE.with(|s| {
         let mut s = s.borrow_mut();
