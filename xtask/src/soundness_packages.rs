@@ -13,7 +13,8 @@
 //!    stock `lean`.
 
 use crate::soundness_corpus::{
-    CaseFailure, RUN_TIMEOUT, ToolchainBins, extract_axiom_lines, run_ended, two_verdicts,
+    Apart, CaseFailure, Kind, RUN_TIMEOUT, ToolchainBins, Way, extract_axiom_lines, judged,
+    run_ended, two_verdicts,
 };
 use serde_json::{Value, json};
 use slean_oracle::process::Spec;
@@ -27,11 +28,19 @@ use std::time::Duration;
 const WARM_RUNS: usize = 3;
 
 /// A check's verdict: how it ran, its exit code and its axioms.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct Verdict {
     check: String,
     code: i32,
     axioms: Vec<String>,
+}
+
+impl Verdict {
+    /// Whether the run accepted nothing: it failed before it said what anything depends on. (A session's end is told in
+    /// the axioms' place.)
+    fn ended(&self) -> bool {
+        self.code == CRASHED || (self.code != 0 && self.axioms.is_empty())
+    }
 }
 
 /// The packages of the corpus at `corpus_dir`, sorted by name.
@@ -64,32 +73,44 @@ pub(crate) fn verify_package(
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let run = |side: &str, tc: &ToolchainBins, ours: bool| {
-        run_package(tc, dir, &tmp.join(format!("{name}-{side}")), ours)
-            .map_err(|e| format!("{side}: {e}"))
+    let name = format!("packages/{name}");
+    let run = |side: &str, tc: &ToolchainBins, ours: Option<Way>| {
+        let work = tmp.join(format!("{}-{side}", name.replace('/', "-")));
+        run_package(tc, dir, &work, ours).map_err(|e| format!("{side}: {e}"))
     };
     let compare = || {
-        let want = run("stock", stock, false)?;
-        let got = run("slean", slean, true)?;
-        let (want, got) = with_repl(want, got);
-        differences(&want, &got)
+        let want = run("stock", stock, None)?;
+        for way in Way::ALL {
+            let found = match run(&format!("slean-{way:?}"), slean, Some(way)) {
+                Ok(got) => {
+                    let (want, got) = with_repl(want.clone(), got);
+                    differences(&want, &got)
+                }
+                Err(e) => Err(e.into()),
+            };
+            judged(way, &name, found, slean.unwinds())?;
+        }
+        Ok(())
     };
     compare().map_err(|reason| CaseFailure {
-        name: format!("packages/{name}"),
+        name: name.clone(),
         reason,
     })
 }
 
 /// `Err` with each check on which slean's verdicts differ from stock Lean's, or when there is none
 /// to compare.
-fn differences(want: &[Verdict], got: &[Verdict]) -> Result<(), String> {
+fn differences(want: &[Verdict], got: &[Verdict]) -> Result<(), Apart> {
     if want.is_empty() {
-        return Err("no Check*.lean".into());
+        return Err("no Check*.lean".to_string().into());
     }
-    let differ: Vec<String> = want
-        .iter()
-        .zip(got)
-        .filter(|(w, g)| w != g)
+    let apart: Vec<_> = want.iter().zip(got).filter(|(w, g)| w != g).collect();
+    let kind = match apart.iter().all(|(_, g)| g.ended()) && want.len() == got.len() {
+        true => Kind::Ended,
+        false => Kind::Verdict,
+    };
+    let differ: Vec<String> = apart
+        .into_iter()
         .map(|(w, g)| {
             format!(
                 "{}: stock exits {} with {:?}, slean {} with {:?}",
@@ -98,14 +119,12 @@ fn differences(want: &[Verdict], got: &[Verdict]) -> Result<(), String> {
         })
         .collect();
     if !differ.is_empty() {
-        return Err(differ.join("; "));
+        let said = differ.join("; ");
+        return Err(Apart { kind, said });
     }
     if want.len() != got.len() {
-        return Err(format!(
-            "{} checks with stock, {} with slean",
-            want.len(),
-            got.len()
-        ));
+        let (want, got) = (want.len(), got.len());
+        return Err(format!("{want} checks with stock, {got} with slean").into());
     }
     Ok(())
 }
@@ -122,19 +141,19 @@ fn files(dir: &Path, prefix: &str) -> Result<Vec<String>, String> {
 }
 
 /// The steps of the package `dir` (see the module's documentation) in the new directory `work`;
-/// `ours`: with slean, whose REPL runs the files too.
+/// `ours`: with slean, in this way, whose REPL runs the files too.
 fn run_package(
     tc: &ToolchainBins,
     dir: &Path,
     work: &Path,
-    ours: bool,
+    ours: Option<Way>,
 ) -> Result<Vec<Verdict>, String> {
     let _ = std::fs::remove_dir_all(work);
     crate::util::copy_tree(dir, work)?;
     let after = work.join("after");
     let edits = after.is_dir().then(|| dir.join("after"));
     let _ = std::fs::remove_dir_all(&after);
-    let env = Environment::new(tc, work)?;
+    let env = Environment::new(tc, work, ours.map_or(&[], Way::env))?;
     let lake = |args: &[&str]| env.lake(work, args);
     let build = || match lake(&["build"])? {
         (0, _) => Ok(()),
@@ -142,7 +161,7 @@ fn run_package(
     };
     build()?;
     let mut sessions = vec![Session::editor(tc, work, &env)?];
-    if ours {
+    if ours.is_some() {
         sessions.push(Session::repl(work, &env)?);
     }
     let warm = files(work, "Warm")?;
@@ -253,15 +272,15 @@ fn axioms(out: &str) -> Vec<String> {
         .collect()
 }
 
-/// What a toolchain's programs run with in a package: its programs first in `PATH`, and a cache of the
-/// run's own.
+/// What a toolchain's programs run with in a package: its programs first in `PATH`, a cache of the run's own, and
+/// what the run asks for.
 struct Environment {
     bin: PathBuf,
     vars: Vec<(String, String)>,
 }
 
 impl Environment {
-    fn new(tc: &ToolchainBins, work: &Path) -> Result<Environment, String> {
+    fn new(tc: &ToolchainBins, work: &Path, asked: &[(&str, &str)]) -> Result<Environment, String> {
         let bin = tc
             .lean
             .parent()
@@ -269,12 +288,13 @@ impl Environment {
             .canonicalize()
             .map_err(|e| format!("{}: {e}", tc.lean.display()))?;
         let path = std::env::var("PATH").unwrap_or_default();
-        let vars = [
+        let own = [
             ("PATH", format!("{}:{path}", bin.display())),
             ("XDG_CACHE_HOME", work.join(".xdg").display().to_string()),
-        ]
-        .map(|(k, v)| (k.to_string(), v))
-        .to_vec();
+        ];
+        let asked = asked.iter().map(|(k, v)| (*k, v.to_string()));
+        let vars = own.into_iter().chain(asked);
+        let vars = vars.map(|(k, v)| (k.to_string(), v)).collect();
         Ok(Environment { bin, vars })
     }
 
@@ -470,10 +490,34 @@ mod tests {
             0,
             &["'boom' depends on axioms: [no._native.native_decide.ax_1_1]"],
         );
-        let e = differences(&[rejected()], &[accepted]).unwrap_err();
-        assert!(e.starts_with("lake build Check: stock exits 1"), "{e}");
+        let e = differences(&[rejected()], std::slice::from_ref(&accepted)).unwrap_err();
+        assert!(
+            e.said.starts_with("lake build Check: stock exits 1"),
+            "{e:?}"
+        );
+        assert_eq!(e.kind, Kind::Verdict);
         assert!(differences(&[], &[]).is_err());
         assert!(differences(&[rejected()], &[]).is_err());
+        // spec 040 FR111: checks that ended before they accepted anything are told from all others, also beside
+        // one that accepts what stock Lean refuses.
+        let ended = || verdict("lake build Check", 134, &[]);
+        let crashed = || verdict("editor Check.lean", CRASHED, &["the server's end"]);
+        let named = || {
+            verdict(
+                "lake build Check",
+                134,
+                &["'boom' depends on axioms: [propext]"],
+            )
+        };
+        let kind = |got: Vec<Verdict>| {
+            let want: Vec<_> = got.iter().map(|_| rejected()).collect();
+            differences(&want, &got).unwrap_err().kind
+        };
+        assert_eq!(kind(vec![rejected(), ended(), crashed()]), Kind::Ended);
+        assert_eq!(kind(vec![ended(), named()]), Kind::Verdict);
+        assert_eq!(kind(vec![ended(), accepted]), Kind::Verdict);
+        let fewer = differences(&[rejected(), rejected()], &[ended()]);
+        assert_eq!(fewer.unwrap_err().kind, Kind::Verdict);
     }
 
     /// spec 040 FR95: slean's REPL is held to stock `lean`'s verdicts, the numbers of `native_decide`'s
