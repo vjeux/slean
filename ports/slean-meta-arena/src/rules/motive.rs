@@ -50,13 +50,11 @@ fn with_binder<C: ArenaCtx, T>(
     value: Option<(ExprId, bool)>,
     k: impl FnOnce(&mut Checker<'_, C>, ExprId) -> R<T>,
 ) -> R<T> {
-    if chk.ctx.follows_lean_caches() {
-        chk.ctx.mctx_mut().skip_name();
-    }
     let x = match value {
         Some((v, nondep)) => chk.mk_let_or_have_decl(n, ty, v, nondep),
         None => chk.mk_local_decl(n, ty, bi),
     };
+    crate::take_fvar_name(chk, x);
     crate::synth::scoped(chk, |chk| {
         crate::synth::open_binders(chk, &[x])?;
         k(chk, x)
