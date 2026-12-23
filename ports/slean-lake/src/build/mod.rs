@@ -15,6 +15,7 @@ pub mod fetch;
 pub mod in_memory;
 pub mod infos;
 pub mod init_facets;
+pub(crate) mod inputs;
 pub mod job_basic;
 pub(crate) mod job_m;
 pub mod job_monad;

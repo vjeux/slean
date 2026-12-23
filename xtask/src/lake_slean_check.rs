@@ -15,6 +15,7 @@ mod c_by_symbol;
 mod c_library_names;
 mod cache_of_stock;
 mod directories;
+mod each_input;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
@@ -7458,6 +7459,20 @@ fn step_126(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 128 of [`run`].
+fn step_128(check: &Check) -> Result<(), String> {
+    // 128. Each input of each job that slean does itself, changed alone (spec 031 FR136): see [`each_input`].
+    let dir = check.scratch.join("each-input");
+    let wrong = each_input::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        128,
+        "each input of a job, changed alone, builds what it does in stock Lake (spec 031 FR136)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 129 of [`run`].
 fn step_129(check: &Check) -> Result<(), String> {
     // 129. Packages that say where they keep what they build (spec 031 FR135): see [`own_directories`].
@@ -7962,6 +7977,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (124, step_124),
     (125, step_125),
     (126, step_126),
+    (128, step_128),
     (129, step_129),
     (131, step_131),
     (98, step_98),

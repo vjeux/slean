@@ -367,6 +367,16 @@ lean_obj::import! {
     fn module_setup_to_json(s: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonModuleSetup_toJson";
 }
 
+/// The module setup `setup` written to `file`, as `lean` and `leanir` read it.
+pub(crate) fn write_setup(
+    file: &FilePath,
+    setup: &Obj,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    let json = module_setup_to_json(setup.clone());
+    let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
+    slean_init::system::init::system::io::write_file(file, &text).map(|_| ())
+}
+
 /// `Lean.Option.get opts opt` of a Boolean option: its `DataValue.ofBool` (constructor 1) in the
 /// options' map, else its default.
 fn bool_option(opts: &Obj, opt: &Obj) -> bool {
@@ -458,9 +468,7 @@ pub fn compile_lean_module(
         }
         out_arg(log, &mut args, 8, "-b")?;
         create_parent_dirs(log, &setup_file)?;
-        let json = module_setup_to_json(setup.as_obj().clone());
-        let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
-        log.io(slean_init::system::init::system::io::write_file(&setup_file, &text).map(|_| ()))?;
+        log.io(write_setup(&setup_file, setup.as_obj()))?;
         args.push("--setup".to_string());
         args.push(s(&setup_file));
         args.push("--json".to_string());

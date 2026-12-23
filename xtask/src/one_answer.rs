@@ -366,6 +366,27 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "job",
+        asks: "what is a file of one of Lake's jobs made of?",
+        // The values that say it; what builds a file unless it's up to date, for them and for a lakefile's targets; and
+        // the same for code that Lean's compiler specialized.
+        owner: &[
+            "ports/slean-lake/src/build/inputs.rs",
+            "ports/slean-lake/src/build/common.rs",
+            "ports/slean-lake/src/build/red_args.rs",
+        ],
+        words: &[
+            In("crate::build::common::build_unless_in"),
+            In("crate::build::common::build_file_prime_in"),
+            In("crate::build::common::build_artifact_in"),
+            In("crate::build::common::build_file_artifact_in"),
+            In("crate::build::common::build_unless_up_to_date"),
+            In("crate::build::common::build_unless_up_to_date_q"),
+            In("crate::build::common::build_file_unless_up_to_date_prime"),
+            In("crate::build::common::build_artifact_unless_up_to_date"),
+        ],
+    },
+    Question {
         name: "processor",
         asks: "which processor is this code for?",
         owner: &["engines/slean-ir/src/jit/mod.rs"],
