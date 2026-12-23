@@ -937,10 +937,19 @@ pub fn gate(args: &Args) -> Result<(), String> {
         commit,
         checks,
     };
+    // (named by the checks it holds: the workflow runs them a job each, and the verdict job
+    // gathers every part into one directory, where one name for all of them would keep one)
     let part = match (args.has("tests"), args.value("shard")) {
         (true, _) => "crate-tests".to_string(),
         (false, Some(s)) => format!("archive-{}", s.replace('/', "-of-")),
-        (false, None) => "archive".to_string(),
+        (false, None) => format!(
+            "archive-{}",
+            v.checks
+                .iter()
+                .map(|c| c.name.replace([' ', '/'], "-"))
+                .collect::<Vec<_>>()
+                .join("-")
+        ),
     };
     let path = write_verdict(&out, &format!("{}-{part}", verdict_name(&v.tag)), &v)?;
     println!("release gate: {}", path.display());
