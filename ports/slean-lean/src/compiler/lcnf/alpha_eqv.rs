@@ -1,14 +1,16 @@
-//! Port of `Lean.Compiler.LCNF.AlphaEqv` (`src/Lean/Compiler/LCNF/AlphaEqv.lean`): alpha
-//! equivalence of LCNF code. `EqvM`'s reader map (`FVarIdMap FVarId`, only looked up) is a
-//! Rust map for Rust callers, scoped as `withReader` scopes it, and Lean's own map for the
-//! exported `EqvM` entries, which receive it.
+//! Port of `Lean.Compiler.LCNF.AlphaEqv` (`src/Lean/Compiler/LCNF/AlphaEqv.lean`): alpha equivalence of LCNF code, in
+//! either of its forms ([`CodeForm`]). `EqvM`'s reader map (`FVarIdMap FVarId`, only looked up) is a Rust map, over Lean's
+//! own one for the exported `EqvM` entries, which are called with it.
 
-use crate::compiler::lcnf::basic::FKey;
+use crate::compiler::lcnf::arena::{Arena, C};
+use crate::compiler::lcnf::code_form::{
+    AltNode, ArgNode, CodeForm, LeanCode, Node, Value as ValueNode,
+};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    Alt, AltView, Arg, ArgView, Code, CodeView, LetValue, LetValueView, Param, Purity,
+    Alt, AltView, Arg, Code, CodeView, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -18,31 +20,51 @@ use slean_rt::containers::key::Key;
 use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::tree_map::TreeMapExt;
 
-/// `EqvM`'s context, the second code's binders mapped to the first's: a Rust map, or Lean's
-/// `FVarIdMap FVarId` as an exported entry receives it.
-enum Map {
-    Rust(FxHashMap<FKey, FVarId>),
-    Lean(TreeMap<FVarId, FVarId>),
+fn same_ctor(
+    a: &lean_types::lean::compiler::lcnf::basic::CtorInfo,
+    b: &lean_types::lean::compiler::lcnf::basic::CtorInfo,
+) -> bool {
+    ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_ctor_info_beq::<
+        crate::data::derive_rt::Rt,
+    >(a, b)
 }
 
-/// What `withFVar` restores.
-enum Saved {
-    Rust(Option<FVarId>),
-    Lean(TreeMap<FVarId, FVarId>),
+/// A variable, the same as each other one of its name.
+#[derive(Clone, Copy)]
+struct ById<'a>(&'a FVarId);
+
+impl PartialEq for ById<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.key_eq(other.0)
+    }
 }
 
-struct Eqv {
-    map: Map,
+impl Eq for ById<'_> {}
+
+impl std::hash::Hash for ById<'_> {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        self.0.key_hash().hash(h);
+    }
 }
 
-impl Eqv {
+/// `EqvM`: its context maps the second code's binders to the first's.
+#[derive(Default)]
+struct Eqv<'a> {
+    /// The binders met so far.
+    map: FxHashMap<ById<'a>, &'a FVarId>,
+    /// What `map` had for each of them before, the last one last.
+    before: Vec<(ById<'a>, Option<&'a FVarId>)>,
+    /// The map that Lean code called with.
+    outer: Option<&'a TreeMap<FVarId, FVarId>>,
+}
+
+impl<'a> Eqv<'a> {
     /// `eqvFVar`.
     fn fvar(&self, f1: &FVarId, f2: &FVarId) -> bool {
-        let found = match &self.map {
-            Map::Rust(m) => m.get(&FKey(f2.clone())).cloned(),
-            Map::Lean(m) => m.get(fvar_cmp, f2).cloned(),
-        };
-        f1.key_eq(found.as_ref().unwrap_or(f2))
+        let map: &FxHashMap<ById<'_>, &FVarId> = &self.map;
+        let of = map.get(&ById(f2)).copied();
+        let of = of.or_else(|| self.outer?.get(fvar_cmp, f2));
+        f1.key_eq(of.unwrap_or(f2))
     }
 
     /// `eqvType`.
@@ -69,74 +91,56 @@ impl Eqv {
     }
 
     /// `eqvArg`.
-    fn arg(&self, a1: &Arg, a2: &Arg) -> bool {
-        match (a1.view(), a2.view()) {
-            (ArgView::Type { expr: e1 }, ArgView::Type { expr: e2 }) => self.ty(e1, e2),
-            (ArgView::Fvar { fvar_id: x1 }, ArgView::Fvar { fvar_id: x2 }) => self.fvar(x1, x2),
-            (ArgView::Erased, ArgView::Erased) => true,
+    fn arg(&self, a1: ArgNode<'_>, a2: ArgNode<'_>) -> bool {
+        match (a1, a2) {
+            (ArgNode::Type(e1), ArgNode::Type(e2)) => self.ty(e1, e2),
+            (ArgNode::Var(x1), ArgNode::Var(x2)) => self.fvar(x1, x2),
+            (ArgNode::Erased, ArgNode::Erased) => true,
             _ => false,
         }
     }
 
     /// `eqvArgs`.
-    fn args(&self, as1: &LArray<Arg>, as2: &LArray<Arg>) -> bool {
-        as1.len() == as2.len() && as1.iter().zip(as2.iter()).all(|(a, b)| self.arg(a, b))
+    fn args<F: CodeForm<'a>>(&self, form: F, args1: F::Args, args2: F::Args) -> bool {
+        all_pairs(form.args(args1), form.args(args2), |a, b| self.arg(a, b))
     }
 
     /// `eqvLetValue`.
-    fn let_value(&self, e1: &LetValue, e2: &LetValue) -> bool {
-        use LetValueView as V;
-        match (e1.view(), e2.view()) {
-            (V::Lit { value: v1 }, V::Lit { value: v2 }) => {
+    fn value<F: CodeForm<'a>>(
+        &self,
+        form: F,
+        v1: &ValueNode<'a, F>,
+        v2: &ValueNode<'a, F>,
+    ) -> bool {
+        use ValueNode as V;
+        match (v1, v2) {
+            (V::Lit(v1), V::Lit(v2)) => {
                 ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_lit_value_beq::<
                     crate::data::derive_rt::Rt,
                 >(v1, v2)
             }
             (V::Erased, V::Erased) => true,
-            (
-                V::Proj {
-                    type_name: s1,
-                    idx: i1,
-                    r#struct: x1,
-                },
-                V::Proj {
-                    type_name: s2,
-                    idx: i2,
-                    r#struct: x2,
-                },
-            ) => s1.key_eq(s2) && i1 == i2 && self.fvar(x1, x2),
-            (
-                V::Const {
-                    decl_name: n1,
-                    us: u1,
-                    args: as1,
-                },
-                V::Const {
-                    decl_name: n2,
-                    us: u2,
-                    args: as2,
-                },
-            ) => {
-                n1.key_eq(n2)
-                    && u1.len() == u2.len()
-                    && u1.iter().zip(u2.iter()).all(|(a, b)| a.key_eq(b))
-                    && self.args(as1, as2)
+            (V::Proj(s1, i1, x1), V::Proj(s2, i2, x2)) => {
+                s1.key_eq(s2) && i1 == i2 && self.fvar(x1, x2)
             }
-            (
-                V::Fvar {
-                    fvar_id: f1,
-                    args: as1,
-                },
-                V::Fvar {
-                    fvar_id: f2,
-                    args: as2,
-                },
-            ) => self.fvar(f1, f2) && self.args(as1, as2),
+            (V::Const(n1, us1, as1), V::Const(n2, us2, as2)) => {
+                n1.key_eq(n2)
+                    && all_pairs(us1.iter(), us2.iter(), |a, b| a.key_eq(b))
+                    && self.args(form, *as1, *as2)
+            }
+            (V::Var(f1, as1), V::Var(f2, as2)) => self.fvar(f1, f2) && self.args(form, *as1, *as2),
+            (V::Impure(v1), V::Impure(v2)) => self.impure_value(v1, v2),
+            _ => false,
+        }
+    }
+
+    /// `eqvLetValue` of the values that only impure code has.
+    fn impure_value(&self, v1: &LetValue, v2: &LetValue) -> bool {
+        use LetValueView as V;
+        let args = |as1, as2| self.args(LeanCode, as1, as2);
+        match (v1.view(), v2.view()) {
             (V::Ctor { i: i1, args: as1 }, V::Ctor { i: i2, args: as2 }) => {
-                ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_ctor_info_beq::<
-                    crate::data::derive_rt::Rt,
-                >(i1, i2)
-                    && self.args(as1, as2)
+                same_ctor(i1, i2) && args(as1, as2)
             }
             (V::Oproj { i: i1, var: v1 }, V::Oproj { i: i2, var: v2 })
             | (V::Uproj { i: i1, var: v1 }, V::Uproj { i: i2, var: v2 }) => {
@@ -173,7 +177,7 @@ impl Eqv {
                     r#fn: f2,
                     args: as2,
                 },
-            ) => f1.key_eq(f2) && self.args(as1, as2),
+            ) => f1.key_eq(f2) && args(as1, as2),
             (V::Reset { n: n1, var: v1 }, V::Reset { n: n2, var: v2 }) => {
                 n1 == n2 && self.fvar(v1, v2)
             }
@@ -190,14 +194,7 @@ impl Eqv {
                     update_header: u2,
                     args: as2,
                 },
-            ) => {
-                ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_ctor_info_beq::<
-                    crate::data::derive_rt::Rt,
-                >(i1, i2)
-                    && u1 == u2
-                    && self.fvar(v1, v2)
-                    && self.args(as1, as2)
-            }
+            ) => same_ctor(i1, i2) && u1 == u2 && self.fvar(v1, v2) && args(as1, as2),
             (
                 V::Box {
                     ty: t1,
@@ -214,142 +211,162 @@ impl Eqv {
         }
     }
 
-    /// `withFVar`: `x` with `f2 ↦ f1`, restored afterwards.
-    fn with_fvar(&mut self, f1: &FVarId, f2: &FVarId, x: impl FnOnce(&mut Self) -> bool) -> bool {
-        let saved = match &mut self.map {
-            Map::Rust(m) => Saved::Rust(m.insert(FKey(f2.clone()), f1.clone())),
-            Map::Lean(m) => {
-                let inserted = m.clone().insert(fvar_cmp, f2.clone(), f1.clone());
-                Saved::Lean(std::mem::replace(m, inserted))
-            }
-        };
-        let r = x(self);
-        match (&mut self.map, saved) {
-            (Map::Rust(m), Saved::Rust(prev)) => {
-                let key = FKey(f2.clone());
-                match prev {
-                    Some(v) => m.insert(key, v),
-                    None => m.remove(&key),
-                };
-            }
-            (Map::Lean(m), Saved::Lean(prev)) => *m = prev,
-            _ => unreachable!("an Eqv's map keeps its kind"),
-        }
-        r
+    /// `withFVar f1 f2`, until [`Eqv::back_to`].
+    fn bind(&mut self, f1: &'a FVarId, f2: &'a FVarId) {
+        let old = self.map.insert(ById(f2), f1);
+        self.before.push((ById(f2), old));
     }
 
-    /// `withParams`: the parameters' types pairwise equivalent, then `x` with them identified.
-    fn with_params(
-        &mut self,
-        ps1: &LArray<Param>,
-        ps2: &LArray<Param>,
-        x: impl FnOnce(&mut Self) -> bool,
-    ) -> bool {
-        if ps1.len() != ps2.len() {
-            return false;
+    /// The map as it was when `before` had `n` entries.
+    fn back_to(&mut self, n: usize) {
+        while self.before.len() > n {
+            let Some((key, old)) = self.before.pop() else {
+                return;
+            };
+            match old {
+                Some(f1) => self.map.insert(key, f1),
+                None => self.map.remove(&key),
+            };
         }
-        let pairs: Vec<(Param, Param)> = ps1.iter().cloned().zip(ps2.iter().cloned()).collect();
-        self.with_params_go(&pairs, x)
     }
 
-    fn with_params_go(
+    /// `withParams ps1 ps2 (eqv c1 c2)`: the parameters' types pairwise equivalent, then the code with the
+    /// parameters identified.
+    fn under<F: CodeForm<'a>>(
         &mut self,
-        pairs: &[(Param, Param)],
-        x: impl FnOnce(&mut Self) -> bool,
+        form: F,
+        (ps1, c1): (F::Params, F::Code),
+        (ps2, c2): (F::Params, F::Code),
     ) -> bool {
-        let Some(((p1, p2), rest)) = pairs.split_first() else {
-            return x(self);
-        };
-        if !self.ty(p1.r#type(), p2.r#type()) {
-            return false;
-        }
-        self.with_fvar(p1.fvar_id(), p2.fvar_id(), |s| s.with_params_go(rest, x))
+        let n = self.before.len();
+        let params = all_pairs(form.params(ps1), form.params(ps2), |(x1, t1), (x2, t2)| {
+            let same = self.ty(t1, t2);
+            self.bind(x1, x2);
+            same
+        });
+        let same = params && self.code(form, c1, c2);
+        self.back_to(n);
+        same
     }
 
     /// `eqvAlts`.
-    fn alts(&mut self, alts1: &LArray<Alt>, alts2: &LArray<Alt>) -> bool {
-        if alts1.len() != alts2.len() {
-            return false;
-        }
-        let (a1, a2) = (sort_alts(alts1), sort_alts(alts2));
-        for (alt1, alt2) in a1.iter().zip(a2.iter()) {
-            let ok = match (alt1.view(), alt2.view()) {
-                (
-                    AltView::Alt {
-                        ctor_name: c1,
-                        params: ps1,
-                        code: k1,
-                    },
-                    AltView::Alt {
-                        ctor_name: c2,
-                        params: ps2,
-                        code: k2,
-                    },
-                ) => c1.key_eq(c2) && self.with_params(ps1, ps2, |s| s.code(k1, k2)),
-                (
-                    AltView::CtorAlt { info: i1, code: k1 },
-                    AltView::CtorAlt { info: i2, code: k2 },
-                ) => {
-                    ::lean_types::lean::compiler::lcnf::basic::lean_compiler_lcnf_inst_beq_ctor_info_beq::<crate::data::derive_rt::Rt>(i1, i2)
-                        && self.code(k1, k2)
-                }
-                (AltView::Default { code: k1 }, AltView::Default { code: k2 }) => self.code(k1, k2),
-                _ => false,
-            };
-            if !ok {
-                return false;
+    fn alts<F: CodeForm<'a>>(&mut self, form: F, alts1: F::Alts, alts2: F::Alts) -> bool {
+        let sorted = |alts| {
+            let mut v: Vec<AltNode<'a, F>> = form.alts(alts).collect();
+            sort_alts(&mut v, |a| match a {
+                AltNode::Alt(ctor, ..) => AltKey::Alt(ctor),
+                AltNode::CtorAlt(info, _) => AltKey::CtorAlt(info.name()),
+                AltNode::Default(_) => AltKey::Default,
+            });
+            v.into_iter()
+        };
+        all_pairs(sorted(alts1), sorted(alts2), |a1, a2| match (a1, a2) {
+            (AltNode::Alt(c1, ps1, k1), AltNode::Alt(c2, ps2, k2)) => {
+                c1.key_eq(c2) && self.under(form, (ps1, k1), (ps2, k2))
             }
-        }
-        true
+            (AltNode::CtorAlt(i1, k1), AltNode::CtorAlt(i2, k2)) => {
+                same_ctor(i1, i2) && self.code(form, k1, k2)
+            }
+            (AltNode::Default(k1), AltNode::Default(k2)) => self.code(form, k1, k2),
+            _ => false,
+        })
     }
 
     /// `eqv`.
-    fn code(&mut self, c1: &Code, c2: &Code) -> bool {
+    fn code<F: CodeForm<'a>>(&mut self, form: F, mut c1: F::Code, mut c2: F::Code) -> bool {
+        let n = self.before.len();
+        let same = loop {
+            let (k1, k2, same) = match (form.node(c1), form.node(c2)) {
+                (
+                    Node::Let {
+                        x: x1,
+                        ty: t1,
+                        value: v1,
+                        k: k1,
+                    },
+                    Node::Let {
+                        x: x2,
+                        ty: t2,
+                        value: v2,
+                        k: k2,
+                    },
+                ) => {
+                    let same = self.ty(t1, t2) && self.value(form, &v1, &v2);
+                    self.bind(x1, x2);
+                    (k1, k2, same)
+                }
+                (
+                    Node::Fun {
+                        jp: jp1,
+                        f: f1,
+                        ty: t1,
+                        params: ps1,
+                        body: b1,
+                        k: k1,
+                    },
+                    Node::Fun {
+                        jp: jp2,
+                        f: f2,
+                        ty: t2,
+                        params: ps2,
+                        body: b2,
+                        k: k2,
+                    },
+                ) => {
+                    let same = jp1 == jp2 && self.ty(t1, t2);
+                    let same = same && self.under(form, (ps1, b1), (ps2, b2));
+                    self.bind(f1, f2);
+                    (k1, k2, same)
+                }
+                (Node::Return(x1), Node::Return(x2)) => break self.fvar(x1, x2),
+                (Node::Unreach(t1), Node::Unreach(t2)) => break self.ty(t1, t2),
+                (Node::Jmp(j1, as1), Node::Jmp(j2, as2)) => {
+                    break self.fvar(j1, j2) && self.args(form, as1, as2);
+                }
+                (
+                    Node::Cases {
+                        x: x1,
+                        ty: t1,
+                        alts: alts1,
+                    },
+                    Node::Cases {
+                        x: x2,
+                        ty: t2,
+                        alts: alts2,
+                    },
+                ) => {
+                    break self.fvar(x1, x2) && self.ty(t1, t2) && self.alts(form, alts1, alts2);
+                }
+                (Node::Do(i1, k1), Node::Do(i2, k2)) => (k1, k2, self.instruction(i1, i2)),
+                _ => break false,
+            };
+            if !same {
+                break false;
+            }
+            (c1, c2) = (k1, k2);
+        };
+        self.back_to(n);
+        same
+    }
+
+    /// `eqv` of an instruction that only impure code has, without what follows it.
+    fn instruction(&self, c1: &Code, c2: &Code) -> bool {
         use CodeView as C;
         match (c1.view(), c2.view()) {
-            (C::Let { decl: d1, k: k1 }, C::Let { decl: d2, k: k2 }) => {
-                self.ty(d1.r#type(), d2.r#type())
-                    && self.let_value(d1.value(), d2.value())
-                    && self.with_fvar(d1.fvar_id(), d2.fvar_id(), |s| s.code(k1, k2))
-            }
-            (C::Fun { decl: d1, k: k1 }, C::Fun { decl: d2, k: k2 })
-            | (C::Jp { decl: d1, k: k1 }, C::Jp { decl: d2, k: k2 }) => {
-                self.ty(d1.r#type(), d2.r#type())
-                    && self
-                        .with_params(d1.params(), d2.params(), |s| s.code(d1.value(), d2.value()))
-                    && self.with_fvar(d1.fvar_id(), d2.fvar_id(), |s| s.code(k1, k2))
-            }
-            (C::Return { fvar_id: f1 }, C::Return { fvar_id: f2 }) => self.fvar(f1, f2),
-            (C::Unreach { r#type: t1 }, C::Unreach { r#type: t2 }) => self.ty(t1, t2),
-            (
-                C::Jmp {
-                    fvar_id: f1,
-                    args: as1,
-                },
-                C::Jmp {
-                    fvar_id: f2,
-                    args: as2,
-                },
-            ) => self.fvar(f1, f2) && self.args(as1, as2),
-            (C::Cases { cases: c1 }, C::Cases { cases: c2 }) => {
-                self.fvar(c1.discr(), c2.discr())
-                    && self.ty(c1.result_type(), c2.result_type())
-                    && self.alts(c1.alts(), c2.alts())
-            }
             (
                 C::Oset {
                     fvar_id: f1,
                     i: i1,
                     y: y1,
-                    k: k1,
+                    ..
                 },
                 C::Oset {
                     fvar_id: f2,
                     i: i2,
                     y: y2,
-                    k: k2,
+                    ..
                 },
-            ) => i1 == i2 && self.fvar(f1, f2) && self.arg(y1, y2) && self.code(k1, k2),
+            ) => i1 == i2 && self.fvar(f1, f2) && self.arg(y1.into(), y2.into()),
             (
                 C::Sset {
                     fvar_id: f1,
@@ -357,7 +374,7 @@ impl Eqv {
                     offset: o1,
                     y: y1,
                     ty: t1,
-                    k: k1,
+                    ..
                 },
                 C::Sset {
                     fvar_id: f2,
@@ -365,58 +382,51 @@ impl Eqv {
                     offset: o2,
                     y: y2,
                     ty: t2,
-                    k: k2,
+                    ..
                 },
-            ) => {
-                i1 == i2
-                    && o1 == o2
-                    && self.fvar(f1, f2)
-                    && self.fvar(y1, y2)
-                    && self.ty(t1, t2)
-                    && self.code(k1, k2)
-            }
+            ) => i1 == i2 && o1 == o2 && self.fvar(f1, f2) && self.fvar(y1, y2) && self.ty(t1, t2),
             (
                 C::Uset {
                     fvar_id: f1,
                     i: i1,
                     y: y1,
-                    k: k1,
+                    ..
                 },
                 C::Uset {
                     fvar_id: f2,
                     i: i2,
                     y: y2,
-                    k: k2,
+                    ..
                 },
-            ) => i1 == i2 && self.fvar(f1, f2) && self.fvar(y1, y2) && self.code(k1, k2),
+            ) => i1 == i2 && self.fvar(f1, f2) && self.fvar(y1, y2),
             (
                 C::SetTag {
                     fvar_id: f1,
                     cidx: i1,
-                    k: k1,
+                    ..
                 },
                 C::SetTag {
                     fvar_id: f2,
                     cidx: i2,
-                    k: k2,
+                    ..
                 },
-            ) => i1 == i2 && self.fvar(f1, f2) && self.code(k1, k2),
+            ) => i1 == i2 && self.fvar(f1, f2),
             (
                 C::Inc {
                     fvar_id: f1,
                     n: n1,
                     check: c1,
                     persistent: p1,
-                    k: k1,
+                    ..
                 },
                 C::Inc {
                     fvar_id: f2,
                     n: n2,
                     check: c2,
                     persistent: p2,
-                    k: k2,
+                    ..
                 },
-            ) => n1 == n2 && c1 == c2 && p1 == p2 && self.fvar(f1, f2) && self.code(k1, k2),
+            ) => n1 == n2 && c1 == c2 && p1 == p2 && self.fvar(f1, f2),
             (
                 C::Dec {
                     fvar_id: f1,
@@ -424,7 +434,7 @@ impl Eqv {
                     check: c1,
                     persistent: p1,
                     objs_q: o1,
-                    k: k1,
+                    ..
                 },
                 C::Dec {
                     fvar_id: f2,
@@ -432,55 +442,70 @@ impl Eqv {
                     check: c2,
                     persistent: p2,
                     objs_q: o2,
-                    k: k2,
+                    ..
                 },
-            ) => {
-                n1 == n2
-                    && c1 == c2
-                    && p1 == p2
-                    && o1.get() == o2.get()
-                    && self.fvar(f1, f2)
-                    && self.code(k1, k2)
-            }
-            (C::Del { fvar_id: f1, k: k1 }, C::Del { fvar_id: f2, k: k2 }) => {
-                self.fvar(f1, f2) && self.code(k1, k2)
-            }
+            ) => n1 == n2 && c1 == c2 && p1 == p2 && o1.get() == o2.get() && self.fvar(f1, f2),
+            (C::Del { fvar_id: f1, .. }, C::Del { fvar_id: f2, .. }) => self.fvar(f1, f2),
             _ => false,
         }
     }
 }
 
+/// Whether `a` and `b` have as many items and `same` holds of each two of them, in order, up to the first that it
+/// doesn't hold of.
+fn all_pairs<A, B>(
+    a: impl IntoIterator<Item = A>,
+    b: impl IntoIterator<Item = B>,
+    mut same: impl FnMut(A, B) -> bool,
+) -> bool {
+    let (mut a, mut b) = (a.into_iter(), b.into_iter());
+    loop {
+        match (a.next(), b.next()) {
+            (None, None) => return true,
+            (Some(x), Some(y)) => {
+                if !same(x, y) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+}
+
+/// What `sortAlts` goes by.
+enum AltKey<'a> {
+    Alt(&'a Name),
+    CtorAlt(&'a Name),
+    Default,
+}
+
 /// `sortAlts`: constructor alternatives by name, the default last (with `Array.qsort`, whose order
 /// for alternatives that the comparison doesn't tell apart is its own).
-fn sort_alts(alts: &LArray<Alt>) -> Vec<Alt> {
-    let name_lt = |x: &Name, y: &Name| slean_leanobj::form::name_cmp(x, y).is_lt();
-    let mut v: Vec<Alt> = alts.iter().cloned().collect();
-    slean_base::sort::qsort(&mut v, |a, b| match (a.view(), b.view()) {
-        (AltView::Alt { .. } | AltView::CtorAlt { .. }, AltView::Default { .. }) => true,
-        (AltView::Alt { ctor_name: x, .. }, AltView::Alt { ctor_name: y, .. }) => name_lt(x, y),
-        (AltView::CtorAlt { info: x, .. }, AltView::CtorAlt { info: y, .. }) => {
-            name_lt(x.name(), y.name())
+fn sort_alts<T>(alts: &mut [T], key: impl Fn(&T) -> AltKey<'_>) {
+    slean_base::sort::qsort(alts, |a, b| match (key(a), key(b)) {
+        (AltKey::Alt(_) | AltKey::CtorAlt(_), AltKey::Default) => true,
+        (AltKey::Alt(x), AltKey::Alt(y)) | (AltKey::CtorAlt(x), AltKey::CtorAlt(y)) => {
+            slean_leanobj::form::name_cmp(x, y).is_lt()
         }
         _ => false,
     });
-    v
 }
 
 /// `Code.alphaEqv`.
 pub(crate) fn code_alpha_eqv(c1: &Code, c2: &Code) -> bool {
-    let mut e = Eqv {
-        map: Map::Rust(FxHashMap::default()),
-    };
-    e.code(c1, c2)
+    Eqv::default().code(LeanCode, c1, c2)
+}
+
+impl Arena {
+    /// `Code.alphaEqv c1 c2`.
+    pub fn alpha_eqv(&self, c1: C, c2: C) -> bool {
+        Eqv::default().code(self, c1, c2)
+    }
 }
 
 /// `Lean.Compiler.LCNF.Code.alphaEqv`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.alphaEqv", boxed, repr(x0 = u8))]
-pub fn code_alpha_eqv_entry(
-    _pu: lean_types::lean::compiler::lcnf::basic::Purity,
-    c1: Code,
-    c2: Code,
-) -> bool {
+pub fn code_alpha_eqv_entry(_pu: Purity, c1: Code, c2: Code) -> bool {
     code_alpha_eqv(&c1, &c2)
 }
 
@@ -488,9 +513,10 @@ pub fn code_alpha_eqv_entry(
 pub mod entries {
     use super::*;
 
-    fn lean(ctx: &Obj) -> Eqv {
+    fn lean(ctx: &Obj) -> Eqv<'_> {
         Eqv {
-            map: Map::Lean(TreeMap::from_obj(ctx.clone())),
+            outer: Some(TreeMap::cast_ref(ctx)),
+            ..Eqv::default()
         }
     }
 
@@ -516,19 +542,19 @@ pub mod entries {
     /// `eqvArg`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvArg", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed, repr(x0 = u8))]
     pub fn eqv_arg(_pu: Purity, a1: &Arg, a2: &Arg, ctx: &Obj) -> u8 {
-        lean(ctx).arg(a1, a2) as u8
+        lean(ctx).arg(a1.into(), a2.into()) as u8
     }
 
     /// `eqvArgs`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvArgs", boxed, repr(x0 = u8))]
     pub fn eqv_args(_pu: Purity, as1: &LArray<Arg>, as2: LArray<Arg>, ctx: &Obj) -> u8 {
-        lean(ctx).args(as1, &as2) as u8
+        lean(ctx).args(LeanCode, as1, &as2) as u8
     }
 
     /// `eqvLetValue`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvLetValue", boxed, repr(x0 = u8))]
     pub fn eqv_let_value(_pu: Purity, e1: &LetValue, e2: LetValue, ctx: &Obj) -> u8 {
-        lean(ctx).let_value(e1, &e2) as u8
+        lean(ctx).value(LeanCode, &LeanCode.value(e1), &LeanCode.value(&e2)) as u8
     }
 
     /// `withFVar f1 f2 x`: `x` run on the map with `f2 ↦ f1`.
@@ -571,7 +597,8 @@ pub mod entries {
             .unwrap_or(usize::MAX);
         while let (Some(p1), Some(p2)) = (ps1.get(i), ps2.get(i)) {
             let e = Eqv {
-                map: Map::Lean(m.clone()),
+                outer: Some(&m),
+                ..Eqv::default()
             };
             if !e.ty(p1.r#type(), p2.r#type()) {
                 return 0;
@@ -586,18 +613,24 @@ pub mod entries {
     /// `sortAlts`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.sortAlts", boxed, red_arg(x1), repr(x0 = u8))]
     pub fn sort_alts(_pu: Purity, alts: LArray<Alt>) -> LArray<Alt> {
-        LArray::from_vec(super::sort_alts(&alts))
+        let mut alts: Vec<Alt> = alts.iter().cloned().collect();
+        super::sort_alts(&mut alts, |a| match a.view() {
+            AltView::Alt { ctor_name, .. } => AltKey::Alt(ctor_name),
+            AltView::CtorAlt { info, .. } => AltKey::CtorAlt(info.name()),
+            AltView::Default { .. } => AltKey::Default,
+        });
+        LArray::from_vec(alts)
     }
 
     /// `eqvAlts`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqvAlts", boxed, repr(x0 = u8))]
     pub fn eqv_alts(_pu: Purity, alts1: LArray<Alt>, alts2: LArray<Alt>, ctx: &Obj) -> u8 {
-        lean(ctx).alts(&alts1, &alts2) as u8
+        lean(ctx).alts(LeanCode, &alts1, &alts2) as u8
     }
 
     /// `eqv`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.eqv", boxed, repr(x0 = u8))]
     pub fn eqv(_pu: Purity, c1: Code, c2: Code, ctx: Obj) -> u8 {
-        lean(&ctx).code(&c1, &c2) as u8
+        lean(&ctx).code(LeanCode, &c1, &c2) as u8
     }
 }

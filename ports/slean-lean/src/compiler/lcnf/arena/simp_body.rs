@@ -254,11 +254,7 @@ impl ASimp {
         let Some(ctor_info) = self.find_ctor(m, discr) else {
             return Ok(None);
         };
-        let ctor_name = match &ctor_info {
-            CtorInfo::Ctor { val, .. } => val.to_constant_val().name().clone(),
-            CtorInfo::NatVal(n) if n.to_u64() == Some(0) => nat_name("zero"),
-            CtorInfo::NatVal(_) => nat_name("succ"),
-        };
+        let ctor_name = ctor_info.name();
         let Some(ctor_val) = self.ctor_val(m, &ctor_name) else {
             return Ok(None);
         };
@@ -544,63 +540,6 @@ impl ASimp {
         }
     }
 
-    /// Whether some join point of `c` is a `simpJpCases?` candidate's (`isJpCases?`: parameters,
-    /// and a `cases` on one of them after at most `small` `let`s).
-    fn has_jp_cases(&self, c: C, small: u64) -> bool {
-        let mut c = c;
-        loop {
-            match self.a.code(c) {
-                CodeN::Let(_, k) => c = *k,
-                CodeN::Fun(v, k) | CodeN::Jp(v, k) => {
-                    let Kind::Fun { params, body } = self.a.var(*v).kind else {
-                        unreachable!()
-                    };
-                    if matches!(self.a.code(c), CodeN::Jp(..))
-                        && !params.is_empty()
-                        && self.is_jp_cases(params, body, small)
-                    {
-                        return true;
-                    }
-                    if self.has_jp_cases(body, small) {
-                        return true;
-                    }
-                    c = *k;
-                }
-                CodeN::Cases(i) => {
-                    let alts = self.a.cases[*i as usize].alts;
-                    return self
-                        .a
-                        .alts_of(alts)
-                        .iter()
-                        .any(|a| self.has_jp_cases(alt_code(a), small));
-                }
-                _ => return false,
-            }
-        }
-    }
-
-    /// `isJpCases?`.
-    fn is_jp_cases(&self, params: super::Span, body: C, small: u64) -> bool {
-        let mut c = body;
-        let mut prefix = 0u64;
-        loop {
-            if prefix > small {
-                return false;
-            }
-            match self.a.code(c) {
-                CodeN::Let(_, k) => {
-                    c = *k;
-                    prefix += 1;
-                }
-                CodeN::Cases(i) => {
-                    let d = self.a.cases[*i as usize].discr;
-                    return self.a.params_of(params).contains(&d);
-                }
-                _ => return false,
-            }
-        }
-    }
-
     /// `binderRenaming` applied to `c` (`Code.applyRenaming`): the names of its `let`s, local
     /// functions and alternatives' fields (a local function's own parameters keep theirs).
     fn apply_renaming(&mut self, c: C) {
@@ -663,18 +602,8 @@ impl ASimp {
     }
 }
 
-fn nat_name(s: &str) -> lean_types::init::prelude::Name {
-    use lean_obj::LString;
-    use lean_types::init::prelude::Name;
-    Name::str(
-        Name::str(Name::anonymous(), LString::new("Nat")),
-        LString::new(s),
-    )
-}
-
-/// `Decl.simp.go` on the arena: `Decl.simp?` steps until one changes nothing (each step's state
-/// fresh, the arena kept: decoded once, encoded when the loop ends or `simpJpCases?` needs the
-/// code).
+/// `Decl.simp.go` on the arena: `Decl.simp?` steps until one changes nothing (each step's state fresh, the arena kept:
+/// decoded once, encoded when the loop ends).
 pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> Res<LDecl> {
     let DeclValueView::Code { code } = decl.value().view() else {
         return Ok(decl.clone());
@@ -685,14 +614,9 @@ pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> 
         .decode_code(m, code, Sync::Synced, false)
         .expect("Decl.simp: pure code");
     let mut s = ASimp::new(a, config);
-    let mut decl = decl.clone();
     let mut c = c;
     // Whether `c` differs from `decl`'s code (encoded when the loop ends).
     let mut pending = false;
-    let small = crate::compiler::lcnf::simp::config_options(m)
-        .small_threshold()
-        .to_u64()
-        .unwrap_or(u64::MAX);
     loop {
         s.reset_step();
         let name = decl.to_signature().name().clone();
@@ -719,7 +643,7 @@ pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> 
                 map = map.insert(s.a.var(v).fvar.clone(), lean_types::Boxed::new(info));
             }
             let map = FunDeclInfoMap::mk(map);
-            let fmt = crate::compiler::lcnf::simp::fun_decl_info::entries::format(m, &map)?;
+            let fmt = crate::compiler::lcnf::simp::fun_decl_info::format(m, &map)?;
             let nested = lean_types::init::data::format::basic::Format::nest(
                 lean_obj::Int::from_i64(2),
                 fmt,
@@ -777,27 +701,10 @@ pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> 
                 add_trace(m, &c_stat, msg)?;
             }
         }
-        // `simpJpCases?` and `reduceJpArity` on the object code, when a join point could be a
-        // candidate (`isJpCases?`): otherwise `simpJpCases?` is `none`.
-        if s.has_jp_cases(c2, small) {
-            s.a.sync_lctx(m);
-            let obj = s.a.encode_code(c2);
-            if let Some(code) = crate::compiler::lcnf::simp::jp_cases::simp_jp_cases(m, &obj)? {
-                let d = decl.clone().with_value(DeclValue::code(code));
-                decl = crate::compiler::lcnf::reduce_jp_arity::decl_reduce_jp_arity(m, d)?;
-                pending = false;
-                // Decoded afresh: the local context is the object code's.
-                let DeclValueView::Code { code } = decl.value().view() else {
-                    unreachable!("reduceJpArity keeps the code")
-                };
-                let mut a = Arena::default();
-                a.decode_params(decl.to_signature().params(), Sync::Synced, false);
-                c = a
-                    .decode_code(m, code, Sync::Synced, false)
-                    .expect("pure code");
-                s = ASimp::new(a, config);
-                continue;
-            }
+        if let Some(code) = s.simp_jp_cases(m, c2)? {
+            pending = true;
+            c = s.a.reduce_jp_arity(m, code)?;
+            continue;
         }
         if s.simplified {
             pending = true;
@@ -806,11 +713,10 @@ pub(crate) fn simp_loop(m: &mut CompilerM<'_>, decl: &LDecl, config: Config) -> 
         }
         break;
     }
-    if pending {
-        s.a.sync_lctx(m);
-        decl = decl.clone().with_value(DeclValue::code(s.a.encode_code(c)));
-    } else {
-        s.a.sync_lctx(m);
-    }
-    Ok(decl)
+    s.a.sync_lctx(m);
+    let decl = decl.clone();
+    Ok(match pending {
+        true => decl.with_value(DeclValue::code(s.a.encode_code(c))),
+        false => decl,
+    })
 }

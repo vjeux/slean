@@ -14,8 +14,8 @@
 //! the pass ends; object-level code that only looks declarations up reads the arena's through
 //! [`with_active`].
 
-pub(crate) mod alpha;
 pub(crate) mod infer;
+mod jp_cases;
 pub(crate) mod simp;
 pub(crate) mod simp_body;
 pub(crate) mod simp_main;
@@ -106,6 +106,24 @@ pub(crate) struct CasesN {
 pub(crate) enum AltN {
     Alt(Name, Span, C),
     Default(C),
+}
+
+impl AltN {
+    /// The constructor, none for the default alternative.
+    pub fn ctor(&self) -> Option<&Name> {
+        match self {
+            AltN::Alt(ctor, ..) => Some(ctor),
+            AltN::Default(_) => None,
+        }
+    }
+
+    /// `alt.updateCode k`.
+    pub fn with_code(self, k: C) -> AltN {
+        match self {
+            AltN::Alt(ctor, fields, _) => AltN::Alt(ctor, fields, k),
+            AltN::Default(_) => AltN::Default(k),
+        }
+    }
 }
 
 /// A variable's declaration.
@@ -262,6 +280,24 @@ impl Arena {
         &self.alts[s.range()]
     }
 
+    /// The spine nodes `spine` (outermost first) over `tail`.
+    pub fn rebuild(&mut self, spine: Vec<C>, tail: C) -> C {
+        let mut k = tail;
+        for c in spine.into_iter().rev() {
+            let n = match self.code(c).clone() {
+                CodeN::Let(v, old) => (old != k).then_some(CodeN::Let(v, k)),
+                CodeN::Fun(v, old) => (old != k).then_some(CodeN::Fun(v, k)),
+                CodeN::Jp(v, old) => (old != k).then_some(CodeN::Jp(v, k)),
+                _ => unreachable!("a spine node"),
+            };
+            k = match n {
+                Some(n) => self.mk_code(n),
+                None => c,
+            };
+        }
+        k
+    }
+
     /// A new variable, indexed by its `FVarId`.
     pub fn add_var(&mut self, var: Var) -> V {
         let key = FKey(var.fvar.clone());
@@ -349,6 +385,15 @@ impl Arena {
                 self.pending.push(v);
             }
             Sync::Stale | Sync::Absent => {}
+        }
+    }
+
+    /// The local function `v` with these parameters and this body.
+    pub fn set_fun(&mut self, v: V, params: Span, body: C) {
+        let same = matches!(self.var(v).kind, Kind::Fun { params: p, body: b } if p == params && b == body);
+        if !same {
+            self.var_mut(v).kind = Kind::Fun { params, body };
+            self.touch(v);
         }
     }
 

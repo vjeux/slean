@@ -5,6 +5,7 @@
 use crate::compiler::lcnf::basic::{
     IdSet, UsedSink, alt_code, alt_update_code, attach, code_decl_fvars, code_fvars, map_mono_m,
 };
+use crate::compiler::lcnf::code_form::LeanCode;
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, Arg, Cases, Code, CodeDecl, CodeDeclView, CodeView, Decl, DeclValue, DeclValueView,
@@ -90,7 +91,7 @@ fn push_projs(m: &mut CompilerM<'_>, c: Cases, decls: Vec<CodeDecl>) -> Res<Code
         .iter()
         .map(|alt| {
             let mut used = IdSet::default();
-            code_fvars(alt_code(alt), &mut used);
+            code_fvars(LeanCode, alt_code(alt), &mut used);
             used
         })
         .collect();
