@@ -897,6 +897,9 @@ pub fn process_parse_cmd(
     ctx: &LeanProcessingContext,
 ) {
     let old_q = old_q.get().cloned();
+    // Whether nobody waits for the later commands any more: the language server moved past this version, or the run's
+    // client is gone.
+    let unwanted = || slean_rt::wanted::should_stop(Some(parse_cancel_tk.as_obj()), 0).is_some();
     // fast path, do not even start new task for this snapshot (see [Incremental Parsing])
     if let Some(old) = &old_q
         && let Some(next_com) = old.next_cmd_snap_q().get().and_then(task_get_q)
@@ -909,9 +912,8 @@ pub fn process_parse_cmd(
     let ictx = ctx.to_processing_context().to_input_context().clone();
     // spec 043 FR1: the later commands of a run loading a snapshot, from the snapshot up to the
     // first that reads what the edited commands changed, which is elaborated after them.
-    // A run being cancelled (the language server moved past its version) splices nothing.
-    if old_q.is_none() && !slean_init::system::init::system::cancel_token::is_set(&parse_cancel_tk)
-    {
+    // A run being cancelled splices nothing.
+    if old_q.is_none() && !unwanted() {
         let mut next = None;
         let spliced = crate::reuse::batch::try_splice(
             parser_state.pos().byte_idx().to_u64().unwrap_or(0) as usize,
@@ -964,7 +966,7 @@ pub fn process_parse_cmd(
     }
     // check for cancellation, most likely during elaboration of previous command, before
     // starting processing of next command
-    if slean_init::system::init::system::cancel_token::is_set(&parse_cancel_tk) {
+    if unwanted() {
         if let Some(old) = &old_q {
             // all of `old` is discarded, so cancel all of it
             let tree = SnapshotTree::from_obj(

@@ -41,7 +41,7 @@ pub fn set(tk: &CancelToken) {
 /// `IO.CancelToken.isSet tk` (BaseIO).
 #[lean_obj::lean_export("IO.CancelToken.isSet", world, boxed)]
 pub fn is_set(tk: &CancelToken) -> bool {
-    flag(|| lean_types::externs::init::system::st::r_ref_get_(set_ref(tk))).unbox() == Some(1)
+    slean_rt::wanted::is_set(tk.as_obj())
 }
 
 /// `IO.CancelToken.onSet tk action` (BaseIO): `action` chained synchronously on the promise's

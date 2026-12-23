@@ -828,10 +828,6 @@ fn report(s: &Stats) {
     }
 }
 
-/// How many of the native engines' steps run between two interruption checks
-/// ([`MetaCtx::interrupted`]): one atomic read per 4,096 steps, the first at a question's first step.
-const INTERRUPT_CHECK_STEPS: u32 = 4096;
-
 /// A local context of Lean's, with its local instances ([`MetaCtx::homes`]).
 struct HomeContext {
     lctx: lean_types::lean::local_context::LocalContext,
@@ -882,8 +878,8 @@ struct MetaCtx<'a> {
     /// The elaboration's cancellation token (`Core.Context.cancelTk?`), read with the session's
     /// cancel ([`MetaCtx::interrupted`]).
     cancel_tk: Option<lean_types::init::system::cancel_token::CancelToken>,
-    /// The steps since the last interruption check ([`INTERRUPT_CHECK_STEPS`]).
-    steps_unchecked: std::cell::Cell<u32>,
+    /// The question's steps, some of which ask whether it is to stop.
+    steps: slean_rt::wanted::Steps,
     /// Synthetic alternative variables opened by `reduce_matcher` (indexed by `MATCHER_ALT_FVAR | i`,
     /// kept disjoint from `dec.fvar_decls` so lazy `FVar`/`MVar` decoding can extend `dec` freely).
     matcher_fvars: Vec<LocalDecl>,
@@ -2509,22 +2505,11 @@ impl MetaCtx<'_> {
         ok
     }
 
-    /// spec 044 FR9: whether the elaboration is interrupted (`checkSystem`'s `checkInterrupted`):
-    /// its cancellation token set, or its session canceled (spec 044 FR9), read at a question's first
-    /// step and once every [`INTERRUPT_CHECK_STEPS`] steps after. Lean's `whnf` and `isDefEq` check at
-    /// each of theirs.
+    /// spec 044 FR9: whether the elaboration is interrupted (`checkSystem`'s `checkInterrupted`), at this step of the
+    /// question's ([`slean_rt::wanted::Steps`]).
     pub(crate) fn interrupted(&self) -> bool {
-        let n = self.steps_unchecked.get() + 1;
-        if n < INTERRUPT_CHECK_STEPS {
-            self.steps_unchecked.set(n);
-            return false;
-        }
-        self.steps_unchecked.set(0);
-        slean_rt::session::interrupted()
-            || self
-                .cancel_tk
-                .as_ref()
-                .is_some_and(slean_init::system::init::system::cancel_token::is_set)
+        let token = self.cancel_tk.as_ref().map(lean_obj::Value::as_obj);
+        self.steps.should_stop(token).is_some()
     }
 
     /// `checkMaxHeartbeatsCore`'s test: more than `max` heartbeats (0: no limit) since
@@ -7147,7 +7132,7 @@ fn new_meta_ctx<'a>(
         init_heartbeats,
         max_heartbeats,
         cancel_tk,
-        steps_unchecked: std::cell::Cell::new(INTERRUPT_CHECK_STEPS - 1),
+        steps: slean_rt::wanted::Steps::new(),
         matcher_fvars: Vec::new(),
         zeta: acfg.zeta,
         zeta_delta: acfg.zeta_delta,

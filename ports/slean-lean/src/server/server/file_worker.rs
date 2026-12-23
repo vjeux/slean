@@ -980,9 +980,7 @@ fn report_handle_tasks(
 ) {
     let mut ts = ts;
     loop {
-        if slean_init::system::init::system::cancel_token::is_set(cancel_tk)
-            || slean_rt::session::interrupted()
-        {
+        if slean_rt::wanted::should_stop(Some(cancel_tk.as_obj()), 0).is_some() {
             return;
         }
         let mut next = Vec::new();
@@ -1347,9 +1345,7 @@ pub(crate) fn report_snapshots_fast(
         // spec 044 FR9: a session whose client went away was interrupted, its elaboration with
         // it: its report would publish nothing anyone reads, and would keep for the next version
         // (and check the fast report against) a run that stopped midway.
-        if slean_init::system::init::system::cancel_token::is_set(cancel_tk)
-            || slean_rt::session::interrupted()
-        {
+        if slean_rt::wanted::should_stop(Some(cancel_tk.as_obj()), 0).is_some() {
             return Obj::boxed(0);
         }
         let (n, inst) = if st.has_fatal {

@@ -445,8 +445,7 @@ pub fn check_max_heartbeats(m: &mut CoreM<'_>, module_name: lean_obj::LString) -
 /// `Core.checkSystem moduleName`: cancellation, then heartbeats.
 #[lean_obj::lean_export("Lean.Core.checkSystem", boxed, types(ret = "()"))]
 pub fn check_system(m: &mut CoreM<'_>, module_name: lean_obj::LString) -> CoreResult<Obj> {
-    check_interrupted(m)?;
-    check_max_heartbeats(m, module_name)
+    crate::core::rt::imports::core_check_system(m, module_name.as_str()).map(|()| unit())
 }
 
 /// `isDiagnosticsEnabled`: the `diag` bit of the context's option flags.

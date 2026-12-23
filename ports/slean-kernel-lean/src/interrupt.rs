@@ -49,18 +49,6 @@ fn token_addr(tk: Option<&Obj>) -> usize {
     tk.map_or(0, Obj::addr)
 }
 
-fn cancel_tk_is_set(tk: &Obj) -> bool {
-    // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`: the flag read through the borrowed
-    // reference (no reference count taken on the token's shared ref), as `IO.CancelToken.isSet`'s
-    // port reads it (spec 043 FR19).
-    let flag = tk.ctor().expect("a cancellation token").field(1);
-    slean_rt::task_reads::by_ports(|| lean_st_ref_get(flag)).unbox() != Some(0)
-}
-
-lean_obj::import! {
-    fn lean_st_ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
-}
-
 /// The ticks counted on this thread since the last reset.
 pub(crate) fn ticks() -> usize {
     HEARTBEAT.with(|h| h.get())
@@ -90,11 +78,6 @@ pub(crate) fn heartbeat_budget() -> Option<usize> {
     (max > 0).then_some(max)
 }
 
-/// Whether the cancellation token of the current entry point's scope is set.
-pub(crate) fn cancel_requested() -> bool {
-    CANCEL_TK.with(|c| c.borrow().as_ref().is_some_and(cancel_tk_is_set))
-}
-
 /// The counted steps between two polls of a check in a process with a memory limit: Lean asks for the
 /// memory at one call of `check_system` in 200 (`check_memory`).
 const MEMORY_EVERY: u32 = 200;
@@ -102,13 +85,15 @@ const MEMORY_EVERY: u32 = 200;
 /// What a small declaration makes of those calls, about: its check never polls.
 const SMALL: u32 = 16;
 
-/// Why the check running now stops, if it does (`check_system`), after `calls` more of Lean's calls:
-/// the process past its memory limit, or the check's cancellation token set.
+/// Why the check running now stops, if it does (`check_system`), after `calls` more of Lean's calls.
 fn stop_after(calls: u32) -> Option<&'static str> {
     use slean_kernel::nbe::{CANCELLED, OUT_OF_MEMORY};
-    let stop = |why, now: bool| now.then_some(why);
-    stop(OUT_OF_MEMORY, slean_rt::init::check_memory(calls))
-        .or_else(|| stop(CANCELLED, cancel_requested()))
+    use slean_rt::wanted::{Stop, should_stop};
+    let stop = CANCEL_TK.with(|token| should_stop(token.borrow().as_ref(), calls))?;
+    Some(match stop {
+        Stop::OutOfMemory => OUT_OF_MEMORY,
+        Stop::Cancelled => CANCELLED,
+    })
 }
 
 /// [`stop_after`] as a check starts.
@@ -214,6 +199,21 @@ impl Drop for Scopes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 044 FR9: the kernel stops for a session whose client is gone, as it does for a token.
+    #[test]
+    fn a_check_stops_with_its_session() {
+        let (gone, stays) = (
+            slean_rt::session::Session::new(),
+            slean_rt::session::Session::new(),
+        );
+        gone.interrupt();
+        assert_eq!(
+            gone.run(stop_at_start).ok(),
+            Some(Some(slean_kernel::nbe::CANCELLED))
+        );
+        assert_eq!(stays.run(stop_at_start).ok(), Some(None));
+    }
 
     /// spec 014 FR40: the tick counter restarts at zero whenever Lean's runtime resets its own
     /// (the lean-patches/0060 hook, called where the task manager starts a task), so a check that

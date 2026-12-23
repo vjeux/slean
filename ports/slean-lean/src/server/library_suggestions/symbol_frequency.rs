@@ -22,14 +22,6 @@ fn cache_ref(r: &Obj) -> LeanRef<Obj> {
     LeanRef::new(r.clone()).expect("an IO.Ref")
 }
 
-fn interrupt() -> Exception {
-    use lean_types::lean::exception::ExceptionApi as _;
-    let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-        .get()
-        .clone();
-    Exception::internal(id, Value::from_obj(Obj::boxed(0)))
-}
-
 /// `withUncountedHeartbeats x`: `x` without a heartbeat limit, the heartbeat counter restored
 /// afterwards; cancellation still checked first.
 pub(super) fn with_uncounted_heartbeats<T>(
@@ -96,7 +88,7 @@ fn wait_interruptibly(c: &mut CoreM<'_>, t: lean_types::Task<LOption<Obj>>) -> R
     .and_then(|v| v.get().cloned())
     {
         Some(r) => Ok(r),
-        None => Err(interrupt()),
+        None => Err(crate::core::rt::imports::interrupt_exception()),
     }
 }
 

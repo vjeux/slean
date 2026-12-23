@@ -346,13 +346,7 @@ fn ad_throw_kex(m: &mut CoreM<'_>, ex: Obj) -> core::result::Result<Obj, CoreExc
     use lean_types::lean::exception::ExceptionApi;
     let kex = KernelException::from_obj(ex);
     if matches!(kex.view(), ExceptionView::Interrupted) {
-        return Err(CoreException::internal(
-            crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-                .get()
-                .clone(),
-            // `{}`: no extra data
-            lean_types::lean::data::kv_map::KVMap::from_obj(Obj::boxed(0)),
-        ));
+        return Err(crate::core::rt::imports::interrupt_exception());
     }
     let opts = crate::env::core_m_ops::checked_options(m.ctx());
     let msg = crate::data::vocab::message_format::kernel_exception_to_message_data(kex, opts);

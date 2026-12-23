@@ -149,7 +149,7 @@ pub fn run_sat_solver(
     solver: &lean_types::lean::cadical::basic::Solver,
 ) -> Res<lean_types::lean::cadical::basic::Status> {
     use crate::core::rt::trace::MetaStack;
-    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
     // `.dedicated` is priority 9.
     let solve_task = lean_types::externs::init::system::io::base_io_as_task::<Obj>(
         solve_pap(solver.clone()).into_obj(),
@@ -163,26 +163,10 @@ pub fn run_sat_solver(
             crate::sym::cadical::basic::solver_terminate(solver);
             break;
         }
-        let cancel = d
-            .meta_m_mut()
-            .inner_mut()
-            .ctx()
-            .to_cold()
-            .cancel_tk_q()
-            .get()
-            .cloned();
-        if let Some(tk) = cancel
-            && slean_init::system::init::system::cancel_token::is_set_export(tk)
-        {
+        let cold = d.meta_m_mut().inner_mut().ctx().to_cold();
+        if crate::core::rt::imports::cancelled(cold) {
             crate::sym::cadical::basic::solver_terminate(solver);
-            return Err(Exception::internal(
-                crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-                    .get()
-                    .clone(),
-                lean_types::lean::data::kv_map::KVMap::from_obj(
-                    lean_types::List::<Obj>::nil().into_obj(),
-                ),
-            ));
+            return Err(crate::core::rt::imports::interrupt_exception());
         }
         let _ = slean_init::system::init::system::io::sleep(sleep_ms as u32);
         super::basic::consume_solver_time(d, &Nat::from_u64(sleep_ms));
