@@ -110,6 +110,8 @@ struct Module {
     decls: Vec<At>,
     /// The attributes its `.olean` holds, read once a declaration of the module is asked about.
     attrs: OnceLock<Result<Attrs, String>>,
+    /// [`Module::is_closed_term`]'s, read once it asks.
+    named_as_closed_terms: OnceLock<Result<FxSet<Name>, String>>,
 }
 
 /// Where a module's `.olean` is.
@@ -420,6 +422,19 @@ impl Md<'_> {
         Ok(out)
     }
 
+    /// The names of its constants: what the module's source declares, and Lean's elaborator for it. A function that the
+    /// compiler makes is none of them.
+    fn constants(&self) -> Result<Vec<Name>, String> {
+        match self {
+            Md::File(img, md) => {
+                let mut dec = Decoder::new();
+                let name = |&ptr| dec.name(FileObj { img, ptr }).map_err(|e| e.to_string());
+                md.const_names.iter().map(name).collect()
+            }
+            Md::Pack(o, part) => o.src.constants(part),
+        }
+    }
+
     /// Imports, with their `meta` flag.
     fn imports_with_meta(&self, dec: &mut Decoder) -> Result<Vec<(Name, bool)>, String> {
         let imports = self.imports(dec)?.into_iter();
@@ -539,6 +554,7 @@ impl Module {
             inits,
             decls,
             attrs: OnceLock::new(),
+            named_as_closed_terms: OnceLock::new(),
         };
         Ok((m, hashes))
     }
@@ -562,6 +578,22 @@ impl Module {
                     .map_err(|e| format!("{}: {e}", self.name))
             })
             .collect()
+    }
+
+    /// [`crate::jit::JitEnv::is_closed_term`] of its declaration `f`: one with the name of a closed term, which isn't a
+    /// constant that the module declares under such a name.
+    fn is_closed_term(&self, f: &Name) -> bool {
+        use crate::jit::aot::named_as_closed_term;
+        let declared = || {
+            let names = self.with_olean(true, |md| md.constants())?.into_iter();
+            Ok(names.flatten().filter(named_as_closed_term).collect())
+        };
+        let declared = || self.named_as_closed_terms.get_or_init(declared);
+        named_as_closed_term(f)
+            && match declared() {
+                Ok(names) => !names.contains(f),
+                Err(e) => crate::interp::throw(e.clone()),
+            }
     }
 
     /// [`Attrs`], read at first use.
@@ -1299,6 +1331,14 @@ impl FileEnv {
 }
 
 impl crate::jit::JitEnv for FileEnv {
+    fn is_closed_term(&self, f: &Name) -> bool {
+        let m = self.module_of(f);
+        m.map_or_else(
+            || crate::jit::aot::named_as_closed_term(f),
+            |m| m.is_closed_term(f),
+        )
+    }
+
     fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         if let Some(d) = self.decoded.read().unwrap().get(f) {
             return d.clone();

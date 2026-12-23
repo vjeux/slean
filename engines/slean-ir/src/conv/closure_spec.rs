@@ -12,7 +12,7 @@
 use crate::code::FxMap;
 use std::sync::Arc;
 
-use crate::jit::aot::is_closed_term;
+use crate::jit::aot::named_as_closed_term;
 use crate::name::{Comp, Name};
 use crate::rename::{Given, Numbers, Rename};
 use crate::types::*;
@@ -317,7 +317,7 @@ fn copy_for(
         body.callees(&mut callees);
         if callees
             .iter()
-            .any(|c| decl(c).is_none() || !local.contains(&f) && is_closed_term(c))
+            .any(|c| decl(c).is_none() || !local.contains(&f) && named_as_closed_term(c))
         {
             return None;
         }
@@ -535,7 +535,7 @@ fn inlinable(hd: &Decl, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Option<(Ve
         b.callees(&mut callees);
         callees
             .iter()
-            .all(|c| decl(c).is_some() && !is_closed_term(c))
+            .all(|c| decl(c).is_some() && !named_as_closed_term(c))
     })
 }
 

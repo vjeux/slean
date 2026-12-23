@@ -8645,8 +8645,8 @@ fn a_dot_in_a_module_name(
 /// Step 114 (spec 015 FR81): programs with a module that declares a name another of their modules has
 /// too, a helper the compiler made for a function: beside it or importing it, in one package or two, one
 /// of Lean's own library, a boxed version, a specialization, a closed term (which each object keeps to
-/// itself); or that the module has too itself. `lake build` exits as stock Lake's, and a program it builds prints the
-/// same. What differs.
+/// itself); or that the module has too itself; or that looks like one of the compiler's and isn't. `lake build` exits as
+/// stock Lake's, and a program it builds prints the same. What differs.
 /// Red first: slean built the programs with a name of `Init`, `Std` or `Lean` or of another package, and
 /// one of them, which stock Lake builds too, called the other package's function.
 fn one_name_in_a_program(
@@ -8721,6 +8721,11 @@ def main : IO Unit :=
             "",
         ),
         (
+            "a constant with the name of a closed term, which another module reads",
+            "@[noinline] def B.shown (n : Nat) : List Nat := List.range n\n@[noinline] def B.shown._closed_3 : List Nat := B.shown 3\n",
+            "",
+        ),
+        (
             "exported as a function of Lean's runtime",
             "import Lean\n@[noinline, export lean_string_hash] def B.hash (s : String) : UInt64 := s.length.toUInt64\n",
             "",
@@ -8756,7 +8761,11 @@ def main : IO Unit :=
             }
             lakefile += "[[lean_exe]]\nname = \"twice\"\nroot = \"Main\"\n";
             write(&d.join("lakefile.toml"), &lakefile)?;
-            write(&d.join("Main.lean"), MAIN)?;
+            let main = match b.contains("B.shown") {
+                true => MAIN.replace("}\"\n", "} {B.shown._closed_3}\"\n"),
+                false => MAIN.to_string(),
+            };
+            write(&d.join("Main.lean"), &main)?;
             let built = run_in(&d, lake, &["build"], &[env])?;
             let program = d.join(".lake").join("build").join("bin").join("twice");
             let ran = match built.code {

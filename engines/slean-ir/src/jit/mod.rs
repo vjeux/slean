@@ -79,6 +79,12 @@ pub trait JitEnv: Env + Send + Sync {
         true
     }
 
+    /// spec 015 FR82: whether `f` is a closed term, which Lean's compiler took out of a function: local to its module and
+    /// computed when it is first used, where a constant of the program's is the module's initializer's to compute.
+    fn is_closed_term(&self, f: &Name) -> bool {
+        aot::named_as_closed_term(f)
+    }
+
     /// spec 015 FR82: where the declarations of module `m` start in its source; none for an
     /// environment that reads no modules.
     fn places(&self, m: &Name) -> Result<crate::init_order::Places, String> {

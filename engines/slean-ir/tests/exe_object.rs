@@ -101,6 +101,55 @@ fn a_module_that_declares_a_name_twice_is_compiled_from_its_c() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// spec 015 FR82: a constant that the source declares under a closed term's name is the module's as any other: its
+/// object has the symbol, and another module's object reads it. Red first: `Reads` had no object, and the one from its C
+/// found no symbol to link with. A closed term, which the compiler took out of a function, stays its module's own.
+#[test]
+fn a_constant_with_the_name_of_a_closed_term_is_read_by_other_modules() {
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-closed-name-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
+    let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    let own = "@[noinline] def made (n : Nat) : List Nat := List.range n
+@[noinline] def own._closed_7 : List Nat := [5, 2]
+@[noinline] def own._closed_8 : List Nat := made 3
+@[noinline] def f (xs : List Nat) : List Nat := made 2 ++ xs
+";
+    let reads = "import Own\ndef reads : List Nat := own._closed_7 ++ own._closed_8 ++ f []\n";
+    for (m, text) in [("Own", own), ("Reads", reads)] {
+        std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
+        run(Command::new(sysroot.join("bin").join("lean"))
+            .args(["-o", &format!("{m}.olean"), &format!("{m}.lean")])
+            .current_dir(&dir)
+            .env("LEAN_PATH", &dir));
+        let (name, out) = (
+            slean_ir::name::Name::from_dotted(m),
+            dir.join(format!("{m}.o")),
+        );
+        slean_ir::exe_object::module_object(&name, &search, &out, None).unwrap();
+    }
+    let of = |m: &str, symbol: &str| {
+        use object::{Object, ObjectSymbol};
+        let bytes = std::fs::read(dir.join(format!("{m}.o"))).unwrap();
+        let file = object::File::parse(&*bytes).unwrap();
+        let symbol = file.symbols().find(|s| s.name() == Ok(symbol));
+        symbol.map(|s| (s.is_definition(), s.is_global()))
+    };
+    for own in ["l_own___closed__7", "l_own___closed__8"] {
+        assert_eq!(
+            (of("Own", own), of("Reads", own)),
+            (Some((true, true)), Some((false, true)))
+        );
+    }
+    assert_eq!(
+        (of("Own", "l_f___closed__0"), of("Reads", "l_f___closed__0")),
+        (Some((true, false)), None)
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// spec 015 FR80: a module's object is not written, so that its C file is compiled, where it exports a
 /// function under a name that any code calls, or one symbol means a function of Lean's in it and one of its
 /// own. One exported under another name has it, the C library's (`getpagesize`) or a function's of Lean's

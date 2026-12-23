@@ -173,6 +173,15 @@ impl PackSrc {
             .max_by_key(|p| p.level)
     }
 
+    /// The names of the constants of the data part `part`.
+    pub fn constants(&self, part: &PartInfo) -> std::result::Result<Vec<Name>, String> {
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let (tt, _) = self.views()?;
+        let name = |i| name_at(tt, consts.get(i).map_err(|x| e(&x))?.name).map_err(|x| e(&x));
+        (part.consts.0..part.consts.1).map(name).collect()
+    }
+
     /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as
     /// `interp::type_returns_uint32` reads a `.olean`'s: its type, past one arrow, applied to
     /// `UInt32`; `None` when it has no `main`.

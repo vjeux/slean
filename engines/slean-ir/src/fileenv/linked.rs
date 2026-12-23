@@ -210,6 +210,7 @@ impl Linked {
                 inits: Vec::new(),
                 decls: Vec::new(),
                 attrs: OnceLock::new(),
+                named_as_closed_terms: OnceLock::new(),
             });
         }
         Ok(())
@@ -813,7 +814,7 @@ impl Linked {
             let decls = sorted_decls(m.decl_names(&mut Decoder::new())?);
             let body = |d: &Name| JitEnv::body(self, d);
             let is_constant = |d: &&Name| {
-                !crate::jit::aot::is_closed_term(d)
+                !m.is_closed_term(d)
                     && !inits.iter().any(|init| init.0 == **d)
                     && (body(&self.owned(i, d))).is_some_and(
                         |d| matches!(&*d, Decl::Fdecl { params, .. } if params.is_empty()),

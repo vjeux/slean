@@ -153,7 +153,7 @@ pub fn defined_twice<'a>(
     for (s, f) in own {
         if let Some(d) = JitEnv::signature(&env, &f)
             && d.ext().is_none()
-            && !crate::jit::aot::is_closed_term(&f)
+            && !JitEnv::is_closed_term(&env, &f)
             && symbol(&env, &f) == *s
             && let Some(m) = env.declared_by(&f)
         {

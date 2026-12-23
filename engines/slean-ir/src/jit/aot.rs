@@ -267,11 +267,11 @@ fn emit_ground(
 /// `LeanString`, the tag of string objects.
 const LEAN_STRING_TAG: u8 = 249;
 
-/// Whether `f` is a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`): local to
-/// its module and computed on first use. That of a name with macro scopes, an `initialize`'s, has
-/// them after it (`initFn._closed_0._@.M.1._hygCtx._hyg.2`); that of a function made for one has them
-/// before (`each._at_.initFn._@.M.1._hygCtx._hyg.2._spec_1._closed_0`).
-pub(crate) fn is_closed_term(f: &Name) -> bool {
+/// Whether `f` has the name of a closed term (`_closed_<n>`, see `Lean.Compiler.ClosedTermCache`), as Lean's compiler
+/// names what it takes out of a function; [`JitEnv::is_closed_term`] says whether it is one. That of a name with macro
+/// scopes, an `initialize`'s, has them after it (`initFn._closed_0._@.M.1._hygCtx._hyg.2`); that of a function made for
+/// one has them before (`each._at_.initFn._@.M.1._hygCtx._hyg.2._spec_1._closed_0`).
+pub(crate) fn named_as_closed_term(f: &Name) -> bool {
     use crate::name::Comp;
     let closed = |c: Option<&Comp>| matches!(c, Some(Comp::Str(s)) if s.starts_with("_closed"));
     let comps = f.comps();
@@ -533,7 +533,7 @@ impl Translator<'_, '_> {
                 _ => self.b.ins().iconst(ty, 0),
             });
         };
-        if is_closed_term(f) {
+        if self.jit.env.is_closed_term(f) {
             return Err(format!("closed term {f} of another module"));
         }
         let sym = self.jit.c_name(&decl);
@@ -731,7 +731,7 @@ impl Order<'_> {
         let inits: Vec<&Init> = info.inits.iter().filter(|(d, _, _)| mine(&d)).collect();
         let constant = |d: &&Name| {
             let code = env.body(d);
-            !is_closed_term(d)
+            !env.is_closed_term(d)
                 && !inits.iter().any(|(i, _, _)| i == *d)
                 && matches!(code.as_deref(), Some(Decl::Fdecl { params, .. }) if params.is_empty())
         };
@@ -935,7 +935,7 @@ fn compile_module(
         if d.params().is_empty() {
             let ty = d.result_type().clone();
             let sym = jit.c_name(&*d);
-            let closed = is_closed_term(n);
+            let closed = env.is_closed_term(n);
             let linkage = if closed {
                 Linkage::Local
             } else {
@@ -2402,7 +2402,7 @@ mod tests {
             ("_private.M.0.initFn._@.M.12._hygCtx._hyg.2", false),
             ("M._closed_0.f", false),
         ] {
-            assert_eq!(super::is_closed_term(&Name::printed(n)), closed, "{n}");
+            assert_eq!(super::named_as_closed_term(&Name::printed(n)), closed, "{n}");
         }
     }
 
