@@ -247,13 +247,14 @@ theorem call_same (hc : Changed P Q me cs old new loops) {N} (ih : ∀ K, K < N 
         rw [h1] at hr
         have ha' : argsOk old.sig.params vs = true := by rw [← hc.sig]; exact ha
         have s0 : Sat P H F top W (ownedV old.sig.params vs) (fun _ => .imm 0) (fun _ => .imm 0) {} := by
-          refine ⟨hpre.inv.congr fun a => by simp [held, sumTo], fun a c hc hne => .inl (hpre.full a c hc hne), ?_, ?_,
-            hpre.const, fun a ha => ?_⟩
+          refine ⟨hpre.inv.congr fun a => by simp [held, sumTo],
+            fun a c hc hne => .inl ⟨(hpre.full a c hc hne).1, fun s hs => by simp at hs⟩, ?_, ?_, hpre.const, fun a ha => ?_⟩
           · intro x w hx; simp [lookup] at hx
           · intro s hs; simp at hs
           · obtain ⟨h2, h3, h4, h5, _⟩ := hpre.priv a ha
             exact ⟨h2, h3, h4, h5, fun s hs => by simp at hs⟩
-        obtain ⟨α', s1⟩ := start_ok s0 hl ha' hpre.borrowed fun a ha => (hpre.priv a ha).2.2.2.2
+        obtain ⟨α', s1⟩ := start_ok s0 hl ha' hpre.borrowed (fun a c hc hne => (hpre.full a c hc hne).2)
+          fun a ha => (hpre.priv a ha).2.2.2.2
         have rel : RelX P { p := start {} old.sig.params, names := namesOf old.sig.params (start {} old.sig.params) } H H
             (bindAll (fun _ => .imm 0) old.sig.params vs) (bindAll (fun _ => .imm 0) old.sig.params vs) :=
           ⟨H, F, top, W, α', s1, quiet_sound h2, namesOf_ok (s := { p := start {} old.sig.params }) s1, (raise_zero fun _ _ _ _ => rfl).symm,
@@ -328,7 +329,8 @@ theorem last_ok (hc : Changed P Q me cs old new loops) {N} (ih : ∀ K, K < N �
           have hw := hw.nil
           subst hw
           have hvs := argsAre_ok hr.sat hr.names h3
-          obtain ⟨hl, F1, _, _, _, _, _, hpre⟩ := call_ok hr.sat h6
+          obtain ⟨ws, h7⟩ := call_args h6
+          obtain ⟨hl, F1, _, _, _, _, _, hpre, _⟩ := call_ok hr.sat h6 h7
           have go : ∀ {M r1}, M ≤ N → Run Q M (.call f H' (zs.map e'.arg)) r1 → Old P M (.call f H' (ys.map e.arg)) r1 := fun {M r1} hM h7 => by
             rw [hvs] at h7
             exact call_same hc (fun K hK => ih K (Nat.lt_of_lt_of_le hK hM)) hpre (by simpa [bothFor] using hl) h7

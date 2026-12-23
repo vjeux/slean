@@ -34,8 +34,8 @@ use crate::code::{FnId, Scope, intern, intern_in, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::Name;
 use crate::native::{self, Kind};
-use crate::opt::loops::{self, Unpacked};
-use crate::opt::reuse::{Outcome, Reused};
+use crate::opt::judged::Judged;
+use crate::opt::{loops, reuse};
 use crate::types::*;
 pub(crate) use convention::takes_as_passed;
 use convention::{Convention, Target};
@@ -51,6 +51,7 @@ mod perf_map;
 pub mod plugin;
 pub mod shim;
 mod stack_alloc;
+pub(crate) use stack_alloc::fits_frame;
 
 /// What the compiler needs to know about the declarations it compiles and calls.
 /// spec 003 FR21: `Send + Sync`: compiled batches and their compile threads keep it, so an
@@ -177,7 +178,6 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_uint8_once_cold",
     "lean_usize_once_cold",
     "slean_ir_add_heartbeats",
-    "slean_ir_rt_stack_escape",
 ];
 
 /// The functions that batches of hot code compile now, on any thread: a batch leaves out those
@@ -1208,11 +1208,11 @@ pub struct Jit {
     mv_returns: Option<Arc<crate::conv::mv::Layout>>,
     /// spec 046 FR7: the unit's persistent closures capturing nothing, by function.
     static_closures: FxMap<FuncId, DataId>,
-    /// spec 015 FR25: the constructors of the function being defined that live in its stack frame.
+    /// spec 015 FR25: the constructors of the function being defined that live in its stack frame
+    /// ([`Judged::frame`]).
     stack_ctors: crate::code::FxSet<VarId>,
-    /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: those constructors, allocated as usual and
-    /// checked exclusive where they die.
-    stack_checks: crate::code::FxSet<VarId>,
+    /// spec 015 FR24: which parameters of the functions compiled together leave what they are given untouched.
+    promises: Arc<escape::Promises>,
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
     /// allocation's heartbeat is still charged (as `lean_alloc_small` counts one per object).
     alloc_charges: crate::code::FxSet<VarId>,
@@ -1593,7 +1593,7 @@ impl Jit {
             mv: FxMap::default(),
             mv_returns: None,
             stack_ctors: Default::default(),
-            stack_checks: Default::default(),
+            promises: Default::default(),
             alloc_charges: Default::default(),
             meant: Default::default(),
             two_meanings: None,
@@ -1882,10 +1882,10 @@ impl Jit {
     /// [`Jit::compile_addresses`] skips: [`compile_extern_boxed`]), local to this module and unregistered:
     /// its address.
     fn compile_one_unregistered(&mut self, n: &Name) -> Result<usize, String> {
-        let Some(d) = self.env.body(n) else {
+        let Some(d) = Judged::given(&*self.env, n) else {
             return Err(format!("(interpreter) unknown declaration '{n}'"));
         };
-        self.declare_defined(&d, Linkage::Local)?;
+        self.declare_defined(d.decl(), Linkage::Local)?;
         self.define(&d)?;
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());
@@ -1912,6 +1912,7 @@ impl Jit {
                 .m()
                 .declare_function(&symbol, Linkage::Local, how.sig());
             let id = id.map_err(|e| format!("{symbol}: {e}"))?;
+            let entry = Judged::made(Arc::new(entry), &|g| self.called(g))?;
             self.define_as(&entry, id, how)?;
             entries.push(id);
         }
@@ -1926,40 +1927,43 @@ impl Jit {
     }
 
     /// spec 015 FR23-FR25: each function of `todo` (a batch compiled together) inlined, scalar
-    /// replaced and planned for stack constructors over the batch: the optimized declaration (if
-    /// any), the placeholders whose heartbeats are charged, and the stack constructors.
-    #[allow(clippy::type_complexity)]
-    fn optimize_batch(
-        &self,
-        todo: &[Arc<Decl>],
-    ) -> Vec<(
-        Option<Decl>,
-        crate::code::FxSet<VarId>,
-        crate::code::FxSet<VarId>,
-    )> {
-        let batch: crate::code::FxSet<&Name> = todo.iter().map(|d| d.name()).collect();
-        let lookup = |f: &Name| -> Option<Arc<Decl>> {
-            if batch.contains(f) {
-                self.env.body(f)
-            } else {
-                None
+    /// replaced and planned for stack constructors over the batch, and the placeholders whose
+    /// heartbeats are charged.
+    fn optimize_batch(&self, todo: &[Judged]) -> Vec<(Judged, crate::code::FxSet<VarId>)> {
+        let batch: FxMap<&Name, &Arc<Decl>> =
+            todo.iter().map(|d| (d.decl().name(), d.decl())).collect();
+        let lookup = |f: &Name| batch.get(f).map(|d| (*d).clone());
+        let one = |d: &Judged| {
+            let inlined = inline::inline_calls_charging(d.decl(), &lookup);
+            let cur = inlined.as_ref().map_or(&**d.decl(), |(d, _)| d);
+            let planned = stack_alloc::plan(cur, &self.promises);
+            let (new, charges) = match (planned, inlined) {
+                (None, None) => return (d.clone(), Default::default()),
+                (Some(p), i) => (p, i.map(|(_, c)| c).unwrap_or_default()),
+                (None, Some((d, c))) => ((d, Default::default()), c),
+            };
+            match self.judge(d, Arc::new(new.0), new.1) {
+                Some(new) => (new, charges),
+                None => (d.clone(), Default::default()),
             }
         };
-        let summary = escape::analyze(todo, &|f: &Name| self.env.signature(f));
-        todo.iter()
-            .map(|d| {
-                let (inlined, charges) = match inline::inline_calls_charging(d, &lookup) {
-                    Some((d2, c)) => (Some(d2), c),
-                    None => (None, Default::default()),
-                };
-                let cur: &Decl = inlined.as_ref().unwrap_or(d);
-                let planned = stack_alloc::plan(cur, &summary, &|f: &Name| self.env.signature(f));
-                match planned {
-                    Some((pd, s)) => (Some(pd), charges, s),
-                    None => (inlined, charges, Default::default()),
-                }
-            })
-            .collect()
+        todo.iter().map(one).collect()
+    }
+
+    /// spec 048 FR9: `new` in the place of `was`, with the constructors `frame` in its stack frame, unless the
+    /// check refuses it: then the function is compiled as it was.
+    fn judge(
+        &self,
+        was: &Judged,
+        new: Arc<Decl>,
+        frame: crate::code::FxSet<VarId>,
+    ) -> Option<Judged> {
+        let framed = if frame.is_empty() { "" } else { " (frame)" };
+        let judged = was.changed(new, frame, &|f| self.called(f));
+        if let Err(why) = &judged {
+            slean_base::logln!("jit", "as it was{framed}: {}: {why}", was.decl().name());
+        }
+        judged.ok()
     }
 
     fn compile_inner(
@@ -1969,10 +1973,11 @@ impl Jit {
     ) -> Result<Vec<(Name, usize)>, String> {
         let mut todo = Vec::new();
         for n in names {
-            let Some(d) = self.env.body(n) else {
+            let Some(given) = Judged::given(&*self.env, n) else {
                 return Err(format!("(interpreter) unknown declaration '{n}'"));
             };
-            if !matches!(&*d, Decl::Fdecl { .. }) || d.params().is_empty() {
+            let d = given.decl();
+            if !matches!(&**d, Decl::Fdecl { .. }) || d.params().is_empty() {
                 continue;
             }
             // The boxed wrapper of an `extern` only calls the extern: its native code is the C
@@ -1984,19 +1989,18 @@ impl Jit {
             {
                 continue;
             }
-            self.declare_defined(&d, Linkage::Export)?;
-            todo.push(d);
+            self.declare_defined(d, Linkage::Export)?;
+            todo.push(given);
         }
         // spec 015 FR23-FR25 for a just-in-time batch: the batch is the unit, as a module is for
         // object code (its functions inlined into each other, their escape summary, the stack
         // constructors and the heartbeats of the allocations removed).
-        let plans = self.optimize_batch(&todo);
-        for (d, (opt, charges, stack)) in todo.iter().zip(plans) {
+        let decls: Vec<Arc<Decl>> = todo.iter().map(|d| d.decl().clone()).collect();
+        self.promises = Arc::new(escape::Promises::of(&decls, &|f| self.called(f)));
+        for (d, charges) in self.optimize_batch(&todo) {
             self.alloc_charges = charges;
-            self.stack_ctors = stack;
-            let r = self.define(opt.as_ref().unwrap_or(d));
+            let r = self.define(&d);
             self.alloc_charges.clear();
-            self.stack_ctors.clear();
             r?;
         }
         let Backend::Jit { module, .. } = &mut self.backend else {
@@ -2004,7 +2008,7 @@ impl Jit {
         };
         module.finalize_definitions().map_err(|e| e.to_string())?;
         let mut out = Vec::new();
-        for d in &todo {
+        for d in &decls {
             let (id, sym) = &self.defined[&intern(d.name())];
             let p = module.get_finalized_function(*id);
             if register {
@@ -2162,17 +2166,18 @@ impl Jit {
     /// Defines `d` ([`Jit::define`]); for a function returning a constructor in registers (spec
     /// 046 FR3), its internal entry with its body, and its standard entry building the object from
     /// the internal entry's registers.
-    pub(super) fn define_planned(&mut self, d: &Decl) -> Result<(), String> {
+    pub(super) fn define_planned(&mut self, judged: &Judged) -> Result<(), String> {
+        let d = judged.decl();
         let Some((mvf, layout)) = self.mv.get(&intern(d.name())).cloned() else {
-            return self.define(d);
+            return self.define(judged);
         };
         let (std_func, _) = self.defined[&intern(d.name())].clone();
         self.mv_returns = Some(layout.clone());
-        let how = self.mv_convention(d, layout.leaves);
-        let r = self.define_as(d, mvf, how);
+        let how = self.mv_convention(&**d, layout.leaves);
+        let r = self.define_as(judged, mvf, how);
         self.mv_returns = None;
         r?;
-        let sig = self.convention(d, false).sig().clone();
+        let sig = self.convention(&**d, false).sig().clone();
         aot::define_with(self, std_func, sig, d.name(), |t, params| {
             let fr = t.func_ref(mvf);
             let c = t.b.ins().call(fr, params);
@@ -2210,9 +2215,9 @@ impl Jit {
     }
 
     /// Defines the function `d`, declared with [`Jit::declare_defined`].
-    fn define(&mut self, d: &Decl) -> Result<(), String> {
-        let (func, _) = self.defined[&intern(d.name())].clone();
-        let how = self.convention(d, false);
+    fn define(&mut self, d: &Judged) -> Result<(), String> {
+        let (func, _) = self.defined[&intern(d.decl().name())].clone();
+        let how = self.convention(&**d.decl(), false);
         self.define_as(d, func, how)
     }
 
@@ -2239,78 +2244,88 @@ impl Jit {
         ir_dump::lines(d, path, &notes, &*self.env, &|f| self.called(f))
     }
 
-    /// What the ownership checker knows of `f`, a function called: its signature.
+    /// What the ownership checker knows of `f`: its signature, and what it promises.
     fn called(&self, f: &Name) -> Option<crate::opt::own::Sig> {
-        crate::opt::own::sig(&self.env.signature(f)?)
+        let mut s = crate::opt::own::sig(&self.env.signature(f)?);
+        s.untouched = self.promises.of_function(f);
+        Some(s)
     }
 
-    /// `d` with its loop's state in variables, in an executable, unless it has objects in its frame or returns
-    /// one in registers, which the checks do not cover.
-    fn unpack_loop(&self, d: &Decl) -> Option<Unpacked> {
+    /// `d` with its loop's state in variables, in an executable, unless it has objects in its frame (the check
+    /// of the two codes doesn't know them) or returns one in registers.
+    fn unpack_loop(&self, d: &Judged) -> Option<Judged> {
         if !self.executable()
-            || !self.stack_ctors.is_empty()
+            || !d.frame().is_empty()
             || !self.alloc_charges.is_empty()
             || self.mv_returns.is_some()
         {
             return None;
         }
+        let new = loops::propose(d.decl())?;
         let sigs = |f: &Name| self.called(f);
         let c_alone = |f: &Name| {
             let s = self.env.signature(f);
             s.is_some_and(|s| s.c_function().is_some_and(|c| loops::runs_alone(c, &s)))
         };
-        let logged = |new: &Unpacked| {
-            if let Some(log) = slean_base::log("ir-damage") {
-                log.write(&ir_dump::damaged_loop(d, new, &*self.env, &sigs, &c_alone));
-            }
-        };
-        match loops::unpack(d, &sigs, &c_alone) {
-            loops::Outcome::Nothing => None,
-            loops::Outcome::Unpacked(new) => {
-                slean_base::logln!("jit", "loop: {}: {}", d.name(), new.state().text());
-                logged(&new);
-                Some(new)
-            }
-            loops::Outcome::Refused(new, why) => {
-                slean_base::logln!("jit", "loop: {} refused: {why}", d.name());
-                logged(&new);
-                None
-            }
+        let name = d.decl().name();
+        let judged = d.unpacked(&new, &sigs, &c_alone);
+        match &judged {
+            Ok(_) => slean_base::logln!("jit", "loop: {name}: {}", new.state().text()),
+            Err(why) => slean_base::logln!("jit", "loop: {name} refused: {why}"),
         }
+        if let Some(log) = slean_base::log("ir-damage") {
+            log.write(&ir_dump::damaged_loop(
+                d.decl(),
+                &new,
+                &*self.env,
+                &sigs,
+                &c_alone,
+            ));
+        }
+        judged.ok()
     }
 
     /// `d` with new objects written into the cells it frees, in an executable, unless it has objects
-    /// in its frame or returns one in registers, which the checks do not cover.
-    fn reuse_cells(&mut self, d: &Decl) -> Option<Reused> {
+    /// in its frame or returns one in registers.
+    fn reuse_cells(&mut self, d: &Judged) -> Option<Judged> {
         self.cells.clear();
-        if !self.executable() || !self.stack_ctors.is_empty() || self.mv_returns.is_some() {
+        if !self.executable() || !d.frame().is_empty() || self.mv_returns.is_some() {
             return None;
         }
+        let new = reuse::propose(d.decl())?;
         let sigs = |f: &Name| self.called(f);
-        match crate::opt::reuse::reuse_cells(d, &sigs) {
-            Outcome::Nothing => None,
-            Outcome::Written(new) => {
-                slean_base::logln!("jit", "reuse: {}: {} cells", d.name(), new.cells().len());
+        let name = d.decl().name();
+        match d.reused(&new, &sigs) {
+            Ok(judged) => {
+                slean_base::logln!("jit", "reuse: {name}: {} cells", new.cells().len());
                 if let Some(log) = slean_base::log("ir-damage") {
-                    log.write(&ir_dump::damaged(d, &new, &*self.env, &sigs));
+                    log.write(&ir_dump::damaged(d.decl(), &new, &*self.env, &sigs));
                 }
                 self.cells = new.cells().clone();
-                Some(new)
+                Some(judged)
             }
-            Outcome::Refused(why) => {
-                slean_base::logln!("jit", "reuse: {} refused: {why}", d.name());
+            Err(why) => {
+                slean_base::logln!("jit", "reuse: {name} refused: {why}");
                 None
             }
         }
     }
 
     /// Defines `func`, which is called as `how`, with the body of `d`.
-    fn define_as(&mut self, d: &Decl, func: FuncId, how: Convention) -> Result<(), String> {
+    fn define_as(&mut self, d: &Judged, func: FuncId, how: Convention) -> Result<(), String> {
         // spec 048 FR5, FR7: the last changes to a function's code: what the checks saw is what is lowered.
         let unpacked = self.unpack_loop(d);
-        let d = unpacked.as_ref().map_or(d, Unpacked::decl);
+        let d = unpacked.as_ref().unwrap_or(d);
         let reused = self.reuse_cells(d);
-        let d = reused.as_ref().map_or(d, Reused::decl);
+        let d = reused.as_ref().unwrap_or(d);
+        self.stack_ctors.clone_from(d.frame());
+        let r = self.define_judged(d.decl(), func, how);
+        self.stack_ctors.clear();
+        r
+    }
+
+    /// The code of `d`, which a [`Judged`] has, for `func`, which is called as `how`.
+    fn define_judged(&mut self, d: &Decl, func: FuncId, how: Convention) -> Result<(), String> {
         let Decl::Fdecl {
             name, params, body, ..
         } = d
@@ -3510,6 +3525,8 @@ impl Translator<'_, '_> {
                     }
                 }
                 Instr::Del(x) if self.multi.contains_key(x) => {}
+                // (an object of the frame goes with the frame)
+                Instr::Del(x) if self.jit.stack_ctors.contains(x) => {}
                 Instr::Inc { x, .. } if self.multi.contains_key(x) => {
                     return Err(format!("inc of x_{x} held in registers"));
                 }
@@ -3519,21 +3536,6 @@ impl Translator<'_, '_> {
                     self.inc(o, *n, *check);
                 }
                 Instr::Dec { x, n, check, .. } => {
-                    if self.jit.stack_checks.contains(x) {
-                        // spec 015 FR25 (SLEAN_DEBUG=stack-sentinel): the constructor the
-                        // escape analysis would keep on the stack must be exclusive here.
-                        let o = self.get(*x);
-                        let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);
-                        let bad = self.b.ins().icmp_imm_s(IntCC::NotEqual, rc, 1);
-                        let report = self.b.create_block();
-                        let ok = self.b.create_block();
-                        self.b.set_cold_block(report);
-                        self.b.ins().brif(bad, report, &[], ok, &[]);
-                        self.b.switch_to_block(report);
-                        self.c_call("slean_ir_rt_stack_escape", &[], types::INVALID, &[]);
-                        self.b.ins().jump(ok, &[]);
-                        self.b.switch_to_block(ok);
-                    }
                     match self.facts.ctors.get(x) {
                         // spec 015 FR46: a small number has no reference count.
                         _ if self.facts.small.contains_key(x) => {}

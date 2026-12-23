@@ -39,13 +39,16 @@ theorem takeRef_ok {p q : St} {r k} (h : Sat P H F top W [] α e p) (hq : takeRe
   obtain ⟨p1, h2, hq⟩ := bind_ok hq
   split at hq
   · rename_i hal
+    split at hq
+    · cases hq
+    rename_i hnu
     cases hq
     obtain ⟨s0, f0, o0⟩ := noFlags_ok h
     obtain ⟨F1, s1, a1, m1, ho1⟩ := (close_ok (fuel p)).1 s0 h2
     obtain ⟨s2, m2⟩ := tidy_ok s1
     have hal := alive_sound hal
     have hno : ((tidy p1).get r).opened = false := by rw [tidy_get]; exact ho1
-    obtain ⟨i1, i2, i3⟩ := inc_ok (n := k) s2 (tidy_nodeps _) ((f0.same m1).same m2) hal hno
+    obtain ⟨i1, i2, i3⟩ := inc_ok (n := k) s2 (tidy_nodeps _) ((f0.same m1).same m2) hal hno (by simpa using hnu)
     have hl : (tidy p1).objs.length = p.objs.length := by rw [m2.len, m1.len, o0]
     refine ⟨by simpa using hl, by have := hal.lt; omega, fun m hm => ⟨F1, i1 m hm⟩, fun a ha => ?_⟩
     obtain ⟨c, hc⟩ := s2.live hal ha
@@ -356,9 +359,9 @@ theorem old_known (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {g : Fn} {x 
   simp only [step] at h1
   obtain ⟨⟨q1, w⟩, h3, h1⟩ := bind_ok h1
   cases h1
-  obtain ⟨F1, top1, α1, s1, _, hw, hg⟩ := (eval_ok (tidy_ok hr.sat).1 (tidy_nodeps _) h3 hx).2 _ _ rfl ho
+  obtain ⟨F1, top1, α1, L, s1, _, hw, hg⟩ := (eval_ok (tidy_ok hr.sat).1 (tidy_nodeps _) h3 hx).2 _ _ rfl ho
   have hg : Grows α s.p α1 q1 := ⟨by simpa using hg.1, fun r hr => hg.2 r (by simpa using hr)⟩
-  refine ⟨⟨Hv, F1, top1, W, α1, ?_⟩, .of fun m r hrun => ⟨m, Nat.le_refl _, .bind hx' ho hrun⟩⟩
+  refine ⟨⟨Hv, F1, top1, ⟨fun a => W.rest a + L a, W.priv⟩, α1, ?_⟩, .of fun m r hrun => ⟨m, Nat.le_refl _, .bind hx' ho hrun⟩⟩
   have hdue : dueAt α1 s.due = dueAt α s.due := dueAt_congr fun r n hm => hg.2 r (hr.dueOk r n hm).1
   refine Rel.next (q := q1.bind x w) (bind_env s1 hw) ?_ ho1 (hr.waits.mono fun r i a hm ha => ⟨r, hm, ?_⟩) ?_ fun r n hm => ?_
   · exact (hr.names.grows (q := q1.bind x w) ⟨hg.1, hg.2⟩).old

@@ -116,7 +116,9 @@ end Two
 def takeRef (p : St) (r k : Nat) : R St := do
   let p ← close (fuel p) (noFlags p) r
   let p := tidy p
-  if alive p r then .ok (p.setObj r { p.get r with own := (p.get r).own + k })
+  if alive p r then
+    if (p.get r).untouched then .error "counted, and it is to be left untouched"
+    else .ok (p.setObj r { p.get r with own := (p.get r).own + k })
   else .error "counted after it may have been freed"
 
 /-! ## Steps of one code alone -/
@@ -157,16 +159,25 @@ def newOnly (s : Two) (is : List Instr) : List Instr → Option (R (Two × List 
     | _ => some (.ok (s.bindNew v (.num k), js))
   | _ => none
 
+/-- Whether `d` is known to be a number or persistent. -/
+def neverCounted (p : St) (d : Arg) : Bool :=
+  match p.arg d with
+  | .ok w => fixed p w
+  | .error _ => false
+
 /-- Whether the next instructions of both are one. -/
 def sameExpr (c : Both) (s : Two) : Expr → Expr → Bool
   | .ctor k r ys, .ctor k' r' ys' => k == k' && r == r' && s.argsAre ys ys'
   | .proj i x, .proj i' u => i == i' && s.isIt x u && (match lookup x s.p.env with
     | some (.ref r) => !s.wait.contains (r, i)
     | _ => false)
-  | .elem x, .elem u => s.isIt x u
+  -- (what stands for an element is never counted: what waits for the object could not be told from that)
+  | .elem d x, .elem d' x' => s.argIs d d' && s.isIt x x' && neverCounted s.p d
   | .scalar k x, .scalar k' u => k == k' && s.isIt x u
   | .const f, .const f' => f == f'
-  | .call f ys, .call f' ys' => f == f' && s.argsAre ys ys' && c.cs.contains f && s.noDue
+  | .call f ys, .call f' ys' => f == f' && s.argsAre ys ys' && c.cs.contains f && s.noDue &&
+    -- (an object it left untouched would be opened again, whatever waited for it)
+    (findSig f c.sigs).all fun σ => σ.params.all fun p => !p.untouched
   | .pap f ys, .pap f' ys' => f == f' && s.argsAre ys ys'
   | .leaf a, .leaf b => a == b
   | .boxed x, .boxed u => s.isIt x u
@@ -310,6 +321,7 @@ def fitV (q : St) : Nat → Two → Val → Val → R (Two × Val)
       if uncounted s.p a then
         .ok ({ s with p := s.p.push { o with own := 1, outer := true }, names }, .ref s.p.objs.length)
       else if !o.opened then
+        if o.untouched && decide (0 < o.own) then .error "an object to be left untouched" else
         .ok ({ s with p := (s.p.setObj a { o with own := o.own - min 1 o.own }).push { o with own := min 1 o.own }, names }, .ref s.p.objs.length)
       else if !(q.get t).opened then do .ok ({ s with p := ← close (fuel s.p) s.p a }, w)
       else do

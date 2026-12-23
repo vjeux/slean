@@ -1,24 +1,25 @@
-//! spec 015 FR25: a heap constructor that a function passes only to parameters that never let it
-//! escape (spec 015 FR24), and otherwise only reads and releases, lives in the function's stack
-//! frame: its header says persistent (`m_rc` 0), so `inc`/`dec` skip it, no callee can take it as
-//! exclusive, and nothing frees it; its release releases the fields it owned instead.
+//! spec 015 FR25: a constructor that a function only reads, releases, and gives to parameters that leave it
+//! untouched (spec 015 FR24) lives in the function's stack frame: its header says persistent (`m_rc` 0), so
+//! `inc`/`dec` skip it, no callee can take it as exclusive, and nothing frees it. Where the function released
+//! it, it releases the fields instead, and says that the object is gone (`del`), which compiles to nothing:
+//! from there on the check (spec 048 FR9) lets nobody use it.
 
 use crate::code::FxSet;
 
-use super::escape::{Summary, arg_escapes};
-use crate::name::Name;
-use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, Signature, Terminal, VarId};
+use super::escape::Promises;
+use crate::types::{Alt, Arg, CtorInfo, Decl, Expr, FnBody, Instr, Terminal, VarId};
 
 /// The largest constructor kept on the stack, in object fields.
 const MAX_FIELDS: u32 = 8;
 
+/// Whether an object of constructor `c` may be in the frame: what is made there has room for its object fields alone.
+pub(crate) fn fits_frame(c: &CtorInfo) -> bool {
+    c.is_ref() && c.usize == 0 && c.ssize == 0 && c.size <= MAX_FIELDS
+}
+
 /// `d` with the releases of its stack constructors rewritten, and those constructors' variables;
 /// `None` when it has none.
-pub(super) fn plan(
-    d: &Decl,
-    s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Signature>,
-) -> Option<(Decl, FxSet<VarId>)> {
+pub(super) fn plan(d: &Decl, s: &Promises) -> Option<(Decl, FxSet<VarId>)> {
     let Decl::Fdecl {
         name,
         params,
@@ -30,7 +31,7 @@ pub(super) fn plan(
         return None;
     };
     let mut found = FxSet::default();
-    let body = visit(body.clone(), s, callee, &mut found);
+    let body = visit(body.clone(), s, &mut found);
     if found.is_empty() {
         return None;
     }
@@ -46,31 +47,23 @@ pub(super) fn plan(
     ))
 }
 
-fn visit(
-    b: FnBody,
-    s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Signature>,
-    found: &mut FxSet<VarId>,
-) -> FnBody {
+fn visit(b: FnBody, s: &Promises, found: &mut FxSet<VarId>) -> FnBody {
     let mut instrs: Vec<Instr> = Vec::with_capacity(b.instrs.len());
     let mut it = b.instrs.into_iter();
     while let Some(i) = it.next() {
         if let Instr::Vdecl(p, _, Expr::Ctor(c, fields)) = &i
-            && c.is_ref()
-            && c.usize == 0
-            && c.ssize == 0
-            && c.size <= MAX_FIELDS
+            && fits_frame(c)
         {
             let rest = FnBody {
                 instrs: it.as_slice().to_vec(),
                 term: b.term.clone(),
             };
             let mut passed = false;
-            if uses_ok(&rest, *p, s, callee, &mut passed) && passed {
+            if uses_ok(&rest, *p, s, &mut passed) && passed {
                 found.insert(*p);
                 instrs.push(i.clone());
                 let rest = release_fields(rest, *p, fields);
-                let rest = visit(rest, s, callee, found);
+                let rest = visit(rest, s, found);
                 instrs.extend(rest.instrs);
                 return FnBody {
                     instrs,
@@ -79,7 +72,7 @@ fn visit(
             }
         }
         instrs.push(match i {
-            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(j, ps, visit(jb, s, callee, found)),
+            Instr::Jdecl(j, ps, jb) => Instr::Jdecl(j, ps, visit(jb, s, found)),
             i => i,
         });
     }
@@ -91,8 +84,8 @@ fn visit(
             alts: alts
                 .into_iter()
                 .map(|a| match a {
-                    Alt::Ctor(c, ab) => Alt::Ctor(c, visit(ab, s, callee, found)),
-                    Alt::Default(ab) => Alt::Default(visit(ab, s, callee, found)),
+                    Alt::Ctor(c, ab) => Alt::Ctor(c, visit(ab, s, found)),
+                    Alt::Default(ab) => Alt::Default(visit(ab, s, found)),
                 })
                 .collect(),
         },
@@ -102,14 +95,8 @@ fn visit(
 }
 
 /// Whether every use of `p` in `b` reads it (a projection, a `case`), releases it once, or passes it
-/// to a parameter that never lets it escape; `passed` records whether some call takes it.
-fn uses_ok(
-    b: &FnBody,
-    p: VarId,
-    s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Signature>,
-    passed: &mut bool,
-) -> bool {
+/// to a parameter that leaves it untouched; `passed` records whether some call takes it.
+fn uses_ok(b: &FnBody, p: VarId, s: &Promises, passed: &mut bool) -> bool {
     let is_p = |a: &Arg| *a == Arg::Var(p);
     for i in &b.instrs {
         let ok = match i {
@@ -119,7 +106,7 @@ fn uses_ok(
                         return true;
                     }
                     *passed = true;
-                    !arg_escapes(f, j, s, callee)
+                    s.holds(f, j)
                 }),
                 Expr::Ctor(_, args) | Expr::Pap(_, args) => !args.iter().any(is_p),
                 Expr::Reuse(y, _, _, args) | Expr::Ap(y, args) => *y != p && !args.iter().any(is_p),
@@ -130,7 +117,7 @@ fn uses_ok(
                 | Expr::Unbox(_)
                 | Expr::Lit(..) => true,
             },
-            Instr::Jdecl(_, _, jb) => uses_ok(jb, p, s, callee, passed),
+            Instr::Jdecl(_, _, jb) => uses_ok(jb, p, s, passed),
             Instr::Dec { x, n, .. } if *x == p => *n == 1,
             Instr::Set(x, _, a) => *x != p && !is_p(a),
             Instr::SetTag(x, _)
@@ -145,14 +132,14 @@ fn uses_ok(
         }
     }
     match &b.term {
-        Terminal::Case { alts, .. } => alts.iter().all(|a| uses_ok(a.body(), p, s, callee, passed)),
+        Terminal::Case { alts, .. } => alts.iter().all(|a| uses_ok(a.body(), p, s, passed)),
         Terminal::Ret(a) => !is_p(a),
         Terminal::Jmp(_, args) => !args.iter().any(is_p),
         Terminal::Unreachable => true,
     }
 }
 
-/// `b` with each `dec p` releasing `p`'s fields instead (the stack object is never freed).
+/// `b` with each `dec p` releasing `p`'s fields instead, and `p` gone from there on.
 fn release_fields(b: FnBody, p: VarId, fields: &[Arg]) -> FnBody {
     let mut instrs = Vec::with_capacity(b.instrs.len());
     for i in b.instrs {
@@ -168,6 +155,7 @@ fn release_fields(b: FnBody, p: VarId, fields: &[Arg]) -> FnBody {
                         });
                     }
                 }
+                instrs.push(Instr::Del(p));
             }
             Instr::Jdecl(j, ps, jb) => {
                 instrs.push(Instr::Jdecl(j, ps, release_fields(jb, p, fields)))
@@ -196,14 +184,16 @@ fn release_fields(b: FnBody, p: VarId, fields: &[Arg]) -> FnBody {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::name::Name;
+    use crate::opt::own;
     use crate::types::{CtorInfo, DeclInfo, IrType, Param};
     use std::sync::Arc;
 
-    /// spec 015 FR25: a pair passed only to a parameter that does not escape, then released, is a
-    /// stack object whose release releases its fields; passed to an unknown function it stays on
-    /// the heap.
+    /// spec 015 FR25: a pair given only to a parameter that leaves it untouched, then released, is a
+    /// stack object whose release releases its fields; given to an unknown function it stays on
+    /// the heap. The check says yes to what it is with that, and no to it with the pair not gone.
     #[test]
-    fn a_constructor_passed_only_to_non_escaping_parameters_is_on_the_stack() {
+    fn a_constructor_given_only_to_parameters_that_leave_it_untouched_is_on_the_stack() {
         let pair = CtorInfo {
             name: Name::from_dotted("Prod.mk"),
             cidx: 0,
@@ -241,7 +231,6 @@ mod tests {
             },
             info: DeclInfo::default(),
         });
-        let s = super::super::escape::analyze(&[reader.clone()], &|_: &Name| None);
         // M.main a b := let p := (a, b); let r := g p; dec p; ret r
         let main = |g: &str| Decl::Fdecl {
             name: Name::from_dotted("M.main"),
@@ -265,16 +254,36 @@ mod tests {
             },
             info: DeclInfo::default(),
         };
-        let (d, stack) = plan(&main("M.reader"), &s, &|_: &Name| None).expect("planned");
+        let sig = |untouched| own::Sig {
+            params: vec![obj(1, true)],
+            untouched,
+            c: false,
+            ret: IrType::Object,
+            element: None,
+        };
+        let is_reader = |f: &Name| *f == Name::from_dotted("M.reader");
+        let fns = [reader, Arc::new(main("M.reader"))];
+        let s = Promises::of(&fns, &|f| is_reader(f).then(|| sig(Vec::new())));
+        let (d, stack) = plan(&main("M.reader"), &s).expect("planned");
         assert_eq!(stack, FxSet::from_iter([3]));
-        let Decl::Fdecl { body, .. } = d else {
+        let sigs = |f: &Name| is_reader(f).then(|| sig(vec![true]));
+        let check = |d: &Decl| own::certify(d, &stack, &sigs).map(drop);
+        assert_eq!(check(&d), Ok(()));
+        let mut kept = d.clone();
+        let (Decl::Fdecl { body, .. }, Decl::Fdecl { body: b, .. }) = (d, &mut kept) else {
             unreachable!()
         };
         assert_eq!(
             &body.instrs[2..],
-            &[dec(1), dec(2)],
+            &[dec(1), dec(2), Instr::Del(3)],
             "its release releases the fields"
         );
-        assert!(plan(&main("Other.g"), &s, &|_: &Name| None).is_none());
+        b.instrs.pop();
+        let why = check(&kept).unwrap_err();
+        assert_eq!(
+            why,
+            "an object of the frame is left when the function returns"
+        );
+        assert!(plan(&main("Other.g"), &s).is_none());
     }
 }

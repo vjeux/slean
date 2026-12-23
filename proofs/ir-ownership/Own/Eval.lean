@@ -30,13 +30,13 @@ theorem quiet_ok (h : Sat P H F top W gv α e p) :
 
 /-- An object made of the values `ws` say, at a free address. -/
 theorem make_ok (h : Sat P H F top W [] α e p) {H0 ws vs a} {nums : Nat → Nat} {t : Kind} (hws : VRels H0 α p.objs.length ws vs)
-    (ha : H a = none) :
+    (ha : H a = none) (u : Bool) (z : Option Nat) :
     ∃ F' top' α', Sat P (H.set a (some ⟨1, t, vs, nums⟩)) F' top' W [] α' e
-        (p.push { own := 1, opened := true, masked := List.range ws.length, tag := some t, slots := slotsOf 0 ws }) ∧
+        (p.push { own := 1, opened := true, masked := List.range ws.length, tag := some t, slots := slotsOf 0 ws, untouched := u, place := z }) ∧
       Adv W H F (H.set a (some ⟨1, t, vs, nums⟩)) F' ∧ α' p.objs.length = .ptr a ∧ ∀ s, s < p.objs.length → α' s = α s := by
   have hl : ws.length = vs.length := hws.length
   obtain ⟨s1, a1⟩ := alloc_ok (gv' := []) (t := t) (vs := vs) (Fa := Lent (List.range ws.length) vs)
-    (o := { own := 1, opened := true, masked := List.range ws.length, tag := some t, slots := slotsOf 0 ws })
+    (o := { own := 1, opened := true, masked := List.range ws.length, tag := some t, slots := slotsOf 0 ws, untouched := u, place := z })
     (nums := nums) h ha (Lent.masked _ _) (fun b => by rw [hl, Lent.range]; simp) rfl (fun _ => rfl) (by
       refine ⟨by simp, by simp, by simp, by simp, fun _ => ⟨by simp, a, ⟨1, t, vs, nums⟩, by simp, by simp, rfl, by simp⟩,
         fun _ _ k hk => ?_, fun _ i w hw => ?_⟩
@@ -48,8 +48,139 @@ theorem make_ok (h : Sat P H F top W [] α e p) {H0 ws vs a} {nums : Nat → Nat
         exact h3.push fun _ _ h => h)
   exact ⟨_, _, _, s1, a1, by simp, fun s hs => upd_ne _ _ (by omega)⟩
 
-/-- What evaluating anything but a call does, when the checker says yes. -/
-theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDeps p)
+theorem no_ptr {obj : IsObj} {v} (h : obj = false) (hobj : isPtr v = true → obj = true) : isPtr v = false := by
+  cases h1 : isPtr v with
+  | false => rfl
+  | true => rw [hobj h1] at h; cases h
+
+/-- What the checker says yes to of an array's element read: the array is there, with all its fields; and what stands for an
+element it has not is a number or persistent, or an object that may be counted. -/
+theorem elem_read (h : Sat P H F top W [] α e p) {sigs find obj d x a w} (hx : e x = .ptr a)
+    (hq : expr sigs find p obj (.elem d x) = .ok (q, w)) :
+    ∃ s p2 F1 wd, p.arg d = .ok wd ∧ Sat P H F1 top W [] α e p2 ∧ Adv W H F H F1 ∧ NoDeps p2 ∧ Alive p2 s ∧ α s = .ptr a ∧
+      p2.objs.length = p.objs.length ∧ (p2.get s).opened = false ∧
+      (fixed p wd = true → ∀ b, e.arg d = .ptr b → ∃ c, H b = some c ∧ c.count = 0) ∧
+      (fixed p wd = false → NoFlags p2 ∧ ∀ b, e.arg d = .ptr b →
+        ∃ t, α t = .ptr b ∧ Alive p2 t ∧ (p2.get t).opened = false ∧ (p2.get t).untouched = false) ∧
+      (obj = false ∧ q = p2 ∧ w = .imm none ∨ ∃ o, q = p2.push o ∧ w = .ref p2.objs.length ∧
+        ((p2.get s).persistent = true ∧ (fixed p wd = true ∧ o = { persistent := true } ∨ o = { outer := true }) ∨
+          (p2.get s).opened = false ∧ (p2.get s).outer = true ∧ o = { outer := true } ∨
+          (p2.get s).opened = false ∧ o = { lenders := [s] })) := by
+  simp only [expr] at hq
+  obtain ⟨wd, h0, hq⟩ := bind_ok hq
+  have hwd := arg_ok h h0
+  obtain ⟨w0, h1, hq⟩ := bind_ok hq
+  have hw0 := var_ok h h1
+  rw [hx] at hw0
+  have hdef : fixed p wd = true → ∀ b, e.arg d = .ptr b → ∃ c, H b = some c ∧ c.count = 0 := by
+    intro hfix b hb
+    rw [hb] at hwd
+    cases wd with
+    | gone => simp [fixed] at hfix
+    | imm k => cases k <;> simp [VRel, isPtr] at hwd
+    | flag t => simp [VRel] at hwd
+    | ref t =>
+      have him := not_immediate h hwd.1 hwd.2.symm
+      exact (h.objs t hwd.1).pers (by simpa [fixed, him] using hfix) b hwd.2.symm
+  split at hq
+  · rename_i s
+    split at hq
+    · cases hq
+    -- nothing the default holds is lent any more, and nobody was told that it is held once
+    obtain ⟨p1, h2, hq⟩ := bind_ok hq
+    have h3 : ∃ F1, Sat P H F1 top W [] α e p1 ∧ Adv W H F H F1 ∧ p1.objs.length = p.objs.length ∧
+        (fixed p wd = false → NoFlags p1) := by
+      have close {q0 : St} (s0 : Sat P H F top W [] α e q0) (h2 : closeV q0 wd = .ok p1) :
+          ∃ F1, Sat P H F1 top W [] α e p1 ∧ Adv W H F H F1 ∧ Same q0 p1 := by
+        unfold closeV at h2; split at h2
+        · obtain ⟨F1, s1, a1, m1, _⟩ := (close_ok (fuel q0)).1 s0 h2; exact ⟨F1, s1, a1, m1⟩
+        · cases h2; exact ⟨F, s0, .refl .., .refl _⟩
+      split at h2
+      · rename_i hf
+        obtain ⟨F1, s1, a1, m1⟩ := close h h2
+        exact ⟨F1, s1, a1, m1.len, fun h => by rw [hf] at h; cases h⟩
+      · obtain ⟨s0, f0, o0⟩ := noFlags_ok h
+        obtain ⟨F1, s1, a1, m1⟩ := close s0 h2
+        exact ⟨F1, s1, a1, m1.len.trans (by rw [o0]), fun _ => f0.same m1⟩
+    obtain ⟨F1, s1, a1, l1, f1⟩ := h3
+    obtain ⟨p2, h4, hq⟩ := bind_ok hq
+    obtain ⟨F2, s2, a2, m2, ho⟩ := (close_ok (fuel p1)).1 s1 h4
+    obtain ⟨s3, m3⟩ := tidy_ok s2
+    have hno : ((tidy p2).get s).opened = false := by rw [tidy_get]; exact ho
+    have hd3 := tidy_nodeps p2
+    have hlen : (tidy p2).objs.length = p.objs.length := m3.len.trans (m2.len.trans l1)
+    have f3 : fixed p wd = false → NoFlags (tidy p2) := fun hf => ((f1 hf).same m2).same m3
+    have a3 := h.trans' a1 a2
+    generalize tidy p2 = p3 at *
+    split at hq
+    · cases hq
+    · rename_i hal
+      split at hq
+      · cases hq
+      rename_i hfix
+      refine ⟨s, p3, F2, wd, h0, s3, a3, hd3, alive_sound (by simpa using hal), hw0.2.symm, hlen, hno, hdef, fun hf => ⟨f3 hf, fun b hb => ?_⟩, ?_⟩
+      · rw [hb] at hwd
+        have hc : countable p3 wd = true := by simpa [hf] using hfix
+        cases wd with
+        | gone => simp [countable] at hc
+        | imm k => cases k <;> simp [VRel, isPtr] at hwd
+        | flag t => simp [VRel] at hwd
+        | ref t =>
+          simp only [countable, Bool.and_eq_true, Bool.not_eq_true'] at hc
+          exact ⟨t, hwd.2.symm, alive_sound hc.2, hc.1.1, hc.1.2⟩
+      · split at hq
+        · rename_i hob
+          cases hq; exact .inl ⟨by simpa using hob, rfl, rfl⟩
+        · split at hq
+          · rename_i hp
+            simp only [Bool.and_eq_true] at hp
+            cases hq; exact .inr ⟨_, rfl, rfl, .inl ⟨hp.1, .inl ⟨hp.2, rfl⟩⟩⟩
+          · split at hq
+            · rename_i hou
+              cases hq
+              rcases Bool.or_eq_true _ _ ▸ hou with hou | hou
+              · exact .inr ⟨_, rfl, rfl, .inl ⟨hou, .inr rfl⟩⟩
+              · exact .inr ⟨_, rfl, rfl, .inr (.inl ⟨hno, hou, rfl⟩)⟩
+            · cases hq; exact .inr ⟨_, rfl, rfl, .inr (.inr ⟨hno, rfl⟩)⟩
+  · cases hq
+
+/-- What stands for an element that is not there, `v`, is counted, for nobody: then it is there whatever this function does. -/
+theorem elem_else (s2 : Sat P H F top W [] α e p) (hd : NoDeps p) {f : Bool} {v}
+    (hf : f = true → ∀ b, v = .ptr b → ∃ c, H b = some c ∧ c.count = 0)
+    (hn : f = false → NoFlags p ∧ ∀ b, v = .ptr b →
+      ∃ t, α t = .ptr b ∧ Alive p t ∧ (p.get t).opened = false ∧ (p.get t).untouched = false) :
+    ∃ (H1 : Heap) (L : Nat → Nat), oneMore H v = some H1 ∧
+      Sat P H1 F top ⟨fun b => W.rest b + L b, W.priv⟩ [] α e p ∧ Adv W H F H1 F ∧
+      ∀ b, v = .ptr b → Prot H1 F (fun b => W.rest b + L b) b ∧ ¬ W.priv b := by
+  cases v with
+  | imm n => exact ⟨H, fun _ => 0, rfl, s2, .refl .., fun b hb => by cases hb⟩
+  | ptr b =>
+    have never : ∀ c, H b = some c → c.count = 0 → ∃ (H1 : Heap) (L : Nat → Nat), oneMore H (.ptr b) = some H1 ∧
+        Sat P H1 F top ⟨fun b => W.rest b + L b, W.priv⟩ [] α e p ∧ Adv W H F H1 F ∧
+        ∀ b', V.ptr b = .ptr b' → Prot H1 F (fun b => W.rest b + L b) b' ∧ ¬ W.priv b' := by
+      intro c hc h0
+      refine ⟨H, fun _ => 0, by simp [oneMore, hc, h0], s2, .refl .., fun b' e => ?_⟩
+      cases e
+      refine ⟨⟨b, .inr ⟨c, hc, h0⟩, .refl b⟩, fun hp => ?_⟩
+      obtain ⟨_, _, ⟨d, hd, h1⟩, _⟩ := s2.priv b hp
+      rw [hc] at hd; cases hd; exact h1 h0
+    cases f with
+    | true => obtain ⟨c, hc, h0⟩ := hf rfl b rfl; exact never c hc h0
+    | false =>
+      obtain ⟨hflag, hn⟩ := hn rfl
+      obtain ⟨t, ht, hal, hno, hnu⟩ := hn b rfl
+      obtain ⟨c, hc⟩ := s2.live hal ht
+      by_cases h0 : c.count = 0
+      · exact never c hc h0
+      · obtain ⟨s3, a3⟩ := nobody_ok s2 hd hflag hal hno hnu ht hc h0
+        refine ⟨_, _, by simp [oneMore, hc, h0], s3, a3, fun b' e => ?_⟩
+        cases e
+        refine ⟨⟨b, .inl (by simp), .refl b⟩, fun hp => ?_⟩
+        have := (s2.priv b hp).2.2.2.2 t hal.lt ht
+        rw [hnu] at this; cases this
+
+/-- What evaluating anything but a call or a read of an array's element does, when the checker says yes. -/
+theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDeps p) (hel : ∀ d x, ex ≠ .elem d x)
     (hq : expr sigs find p obj ex = .ok (q, w)) {r} (hr : Eval P H e ex r) :
     r ≠ .bad ∧ ∀ H' v, r = .ok H' v → (isPtr v = true → obj = true) →
       ∃ F' top' α', Sat P H' F' top' W [] α' e q ∧ Adv W H F H' F' ∧ VRel H' α' q.objs.length w v ∧ Grows α p α' q := by
@@ -66,7 +197,17 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     cases hq
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    obtain ⟨F1, top1, α1, s1, a1, h2, g1⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha
+    obtain ⟨F1, top1, α1, s1, a1, h2, g1⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha false none
+    exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h2], by simp, g1⟩
+  | @frame x t ys a nums ha =>
+    simp only [expr] at hq
+    obtain ⟨ws, h1, hq⟩ := bind_ok hq
+    split at hq
+    · cases hq
+    cases hq
+    refine ⟨by simp, fun H' v he _ => ?_⟩
+    cases he
+    obtain ⟨F1, top1, α1, s1, a1, h2, g1⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha true (some x)
     exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h2], by simp, g1⟩
   | @reuseNew x t ys n a nums hx ha =>
     simp only [expr] at hq
@@ -76,7 +217,7 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     rw [hx] at hw0
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    obtain ⟨F1, top1, α1, s1, a1, h3, g1⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha
+    obtain ⟨F1, top1, α1, s1, a1, h3, g1⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha false none
     split at hq
     · split at hq
       · cases hq; exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h3], by simp, g1⟩
@@ -106,11 +247,13 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
           have hop : (p.get s).opened = true := by simpa using hop
           split at hq
           · cases hq
+          split at hq
+          · cases hq
           · cases hq
             obtain ⟨s1, d1, f1, l1, o1⟩ := quiet_ok h
             obtain ⟨F1, s2, a2⟩ := free_ok s1 d1 f1 (s := s) (a := a) (by rw [o1]; exact hop) hw0.2.symm
             obtain ⟨F2, top2, α2, s3, a3, h3, g3⟩ := make_ok s2 (ws := ws) (vs := ys.map e.arg) (H0 := H) (t := t)
-              (a := a) (by rw [St.len_setObj, l1]; exact args_ok h h1) (by simp)
+              (a := a) (by rw [St.len_setObj, l1]; exact args_ok h h1) (by simp) false none
             have e1 : (H.set a none).set a (some ⟨1, t, ys.map e.arg, c.nums⟩) =
                 H.set a (some ⟨1, t, ys.map e.arg, c.nums⟩) := by
               funext b; by_cases e : b = a <;> simp [Heap.set, e]
@@ -142,6 +285,8 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
       · split at hq
         · cases hq
         · rename_i hop
+          split at hq
+          · cases hq
           split at hq
           · cases hq
           · rename_i ht
@@ -256,61 +401,7 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     · cases hq
   | projNone => exact ⟨by simp, fun _ _ he => by cases he⟩
   | projImm => exact ⟨by simp, fun _ _ he => by cases he⟩
-  | @elem x a c v hx hc hv =>
-    refine ⟨by simp, fun H' v' he hobj => ?_⟩
-    cases he
-    simp only [expr] at hq
-    obtain ⟨w0, h1, hq⟩ := bind_ok hq
-    have hw0 := var_ok h h1
-    rw [hx] at hw0
-    split at hq
-    · rename_i s
-      obtain ⟨p1, h2, hq⟩ := bind_ok hq
-      obtain ⟨F1, s1, a1, m1, ho⟩ := (close_ok (fuel p)).1 h h2
-      obtain ⟨s2, m2⟩ := tidy_ok s1
-      have hno : ((tidy p1).get s).opened = false := by rw [tidy_get]; exact ho
-      have hd2 := tidy_nodeps p1
-      generalize tidy p1 = p2 at *
-      split at hq
-      · cases hq
-      · rename_i hal
-        have hal : Alive p2 s := alive_sound (by simpa using hal)
-        split at hq
-        · rename_i hob
-          cases hq
-          have hnp : isPtr v = false := by
-            cases h3 : isPtr v with
-            | false => rfl
-            | true => simp [hobj h3] at hob
-          exact ⟨F1, top, α, s2, a1, hnp, .len (m2.len.trans m1.len)⟩
-        · split at hq
-          · rename_i hp
-            cases hq
-            exact ⟨F1, top, _, elem_ok s2 hd2 hal hw0.2.symm hc hv (.inl ⟨hp, rfl⟩), a1, by simp [VRel], .push (m2.len.trans m1.len)⟩
-          · split at hq
-            · rename_i hou
-              cases hq
-              exact ⟨F1, top, _, elem_ok s2 hd2 hal hw0.2.symm hc hv (.inr (.inl ⟨hno, hou, rfl⟩)), a1, by simp [VRel], .push (m2.len.trans m1.len)⟩
-            · cases hq
-              exact ⟨F1, top, _, elem_ok s2 hd2 hal hw0.2.symm hc hv (.inr (.inr ⟨hno, rfl⟩)), a1, by simp [VRel], .push (m2.len.trans m1.len)⟩
-    · cases hq
-  | @elemDead x a hx hc =>
-    exfalso
-    simp only [expr] at hq
-    obtain ⟨w0, h1, hq⟩ := bind_ok hq
-    have hw0 := var_ok h h1
-    rw [hx] at hw0
-    split at hq
-    · rename_i s
-      obtain ⟨p1, h2, hq⟩ := bind_ok hq
-      obtain ⟨F1, s1, a1, m1, ho⟩ := (close_ok (fuel p)).1 h h2
-      split at hq
-      · cases hq
-      · rename_i hal
-        obtain ⟨c, hc'⟩ := (tidy_ok s1).1.live (alive_sound (by simpa using hal)) hw0.2.symm
-        rw [hc] at hc'; cases hc'
-    · cases hq
-  | elemImm => exact ⟨by simp, fun _ _ he => by cases he⟩
+  | elem | elemElse | elemElseDead | elemDead | elemImm => exact absurd rfl (hel _ _)
   | scalar hx hc =>
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
@@ -350,10 +441,12 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     simp only [expr, result] at hq
     split at hq
     · cases hq
-      refine ⟨F, top, _, push_zero h (v := P.const f) rfl (fun a ha e => ?_) ?_, .refl .., by simp [VRel], .push rfl⟩
+      refine ⟨F, top, _, push_zero h (v := P.const f) rfl (fun a ha e => ?_) (fun a c _ hc hne e => ?_) ?_, .refl ..,
+        by simp [VRel], .push rfl⟩
       · obtain ⟨c, hc, h0⟩ := h.const f a e
         obtain ⟨_, _, ⟨d, hd', h1⟩, _⟩ := h.priv a ha
-        rw [hc] at hd'; cases hd'; exact h1 h0
+        rw [hc] at hd'; cases hd'; exact absurd h0 h1
+      · obtain ⟨d, hd', h0⟩ := h.const f a e; rw [hc] at hd'; cases hd'; exact hne (h.pers_full hc h0)
       · refine ⟨by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp, by simp [lookup]⟩
         simp at ha; exact h.const f a ha
     · rename_i hno
@@ -364,21 +457,21 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
         | true => exact absurd (hobj h2) (by simpa using hno)
       exact same rfl this
   | @pap f ys a ha =>
-    simp only [expr] at hq
-    obtain ⟨ws, h1, hq⟩ := bind_ok hq
-    obtain ⟨p1, h2, hq⟩ := bind_ok hq
-    cases hq
-    have hws := args_ok h h1
-    obtain ⟨s0, f0, o0⟩ := noFlags_ok h
-    obtain ⟨F1, s1, a1, m1⟩ := consumeAll_ok (by rw [o0]; exact hws) s0 h2
-    obtain ⟨s2, m2⟩ := tidy_ok s1
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (nums := P.lit f) (t := (245, 0)) (vs := ys.map e.arg) (Fa := ys.map e.arg)
-      (o := { own := 1 }) s2 ha (.refl _) (fun b => by simp) rfl (fun h => absurd rfl h)
-      (.own _ rfl rfl rfl rfl rfl rfl rfl)
-    have hl : p1.objs.length = p.objs.length := by rw [m1.len, o0]
-    exact ⟨_, _, _, s3, h.trans' a1 a3, by simp [VRel, hl, m2.len], .push' (m2.len.trans hl) (m2.len.trans hl)⟩
+    cases ys with
+    | nil =>
+      simp only [expr] at hq
+      cases hq
+      obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (nums := P.lit f) (t := (245, 0)) (vs := []) (Fa := []) (o := { own := 1 }) h ha
+        (.refl _) (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl)
+      exact ⟨_, _, _, s3, a3, by simp [VRel], .push rfl⟩
+    | cons y ys =>
+      simp only [expr] at hq
+      obtain ⟨ws, h1, hq⟩ := bind_ok hq
+      cases hq
+      obtain ⟨F1, top1, α1, s1, a1, h2, g1⟩ := make_ok (nums := P.lit f) h (args_ok h h1) (t := (245, 0)) ha false none
+      exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h2], by simp, g1⟩
   | @leaf _ a t ha =>
     simp only [expr] at hq
     cases hq
@@ -391,17 +484,11 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     simp only [expr] at hq; cases hq
     exact ⟨by simp, fun H' v he _ => by cases he; exact same rfl rfl⟩
   | @papOnce f =>
-    simp only [expr, args] at hq
-    obtain ⟨ws, h1, hq⟩ := bind_ok hq
-    cases h1
-    obtain ⟨p1, h2, hq⟩ := bind_ok hq
-    simp only [consumeAll] at h2
-    cases h2; cases hq
-    obtain ⟨s0, _, o0⟩ := noFlags_ok h
-    obtain ⟨s2, m2⟩ := tidy_ok s0
+    simp only [expr] at hq
+    cases hq
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    exact ⟨F, top, _, push_const s2 (s2.const ("closure " ++ f)), .refl .., by simp [VRel], .push (by simp [m2.len, o0])⟩
+    exact ⟨F, top, _, push_const h (h.const ("closure " ++ f)), .refl .., by simp [VRel], .push rfl⟩
   | @leafOnce s =>
     simp only [expr] at hq
     cases hq
@@ -435,16 +522,18 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
       · split at hq
         · cases hq
         · split at hq
-          · rename_i hop
-            cases hq
-            obtain ⟨b, d, hb, hd', h2, _⟩ := h.opened_one hop
-            rw [← hw0.2] at hb; cases hb; rw [hc] at hd'; cases hd'
-            exact same rfl (by simp [VRel, h2])
           · cases hq
-            refine same rfl ⟨hw0.1, ?_⟩
-            by_cases h2 : c.count = 1
-            · exact .inr ⟨by simp [h2], a, c, hw0.2.symm, hc, h2⟩
-            · exact .inl (by simp [h2])
+          · split at hq
+            · rename_i hop
+              cases hq
+              obtain ⟨b, d, hb, hd', h2, _⟩ := h.opened_one hop
+              rw [← hw0.2] at hb; cases hb; rw [hc] at hd'; cases hd'
+              exact same rfl (by simp [VRel, h2])
+            · cases hq
+              refine same rfl ⟨hw0.1, ?_⟩
+              by_cases h2 : c.count = 1
+              · exact .inr ⟨by simp [h2], a, c, hw0.2.symm, hc, h2⟩
+              · exact .inl (by simp [h2])
     · cases hq
   | @isSharedDead x a hx hc =>
     exfalso
@@ -457,11 +546,67 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
       · cases hq
       · split at hq
         · cases hq
-        · rename_i hal
-          obtain ⟨c, hc'⟩ := h.live (alive_sound (by simpa using hal)) hw0.2.symm
-          rw [hc] at hc'; cases hc'
+        · split at hq
+          · cases hq
+          · rename_i hal
+            obtain ⟨c, hc'⟩ := h.live (alive_sound (by simpa using hal)) hw0.2.symm
+            rw [hc] at hc'; cases hc'
     · cases hq
   | isSharedImm => exact ⟨by simp, fun _ _ he => by cases he⟩
+
+/-- What evaluating anything but a call does, when the checker says yes. `L`: references that nobody has any more. -/
+theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDeps p)
+    (hq : expr sigs find p obj ex = .ok (q, w)) {r} (hr : Eval P H e ex r) :
+    r ≠ .bad ∧ ∀ H' v, r = .ok H' v → (isPtr v = true → obj = true) →
+      ∃ F' top' α', ∃ L : Nat → Nat, Sat P H' F' top' ⟨fun a => W.rest a + L a, W.priv⟩ [] α' e q ∧ Adv W H F H' F' ∧
+        VRel H' α' q.objs.length w v ∧ Grows α p α' q := by
+  by_cases hel : ∀ d x, ex ≠ .elem d x
+  · obtain ⟨h1, h2⟩ := eval_ok' h hd hel hq hr
+    refine ⟨h1, fun H' v e ho => ?_⟩
+    obtain ⟨F', top', α', h3⟩ := h2 H' v e ho
+    exact ⟨F', top', α', fun _ => 0, h3⟩
+  obtain ⟨d, x, rfl⟩ : ∃ d x, ex = .elem d x := by
+    cases ex with
+    | elem d x => exact ⟨d, x, rfl⟩
+    | _ => exact absurd (by intro _ _ h; cases h) hel
+  cases hr with
+  | @elem _ _ a c v hx hc hv =>
+    refine ⟨by simp, fun H' v' he hobj => ?_⟩
+    cases he
+    obtain ⟨s, p2, F1, wd, _, s2, a1, hd2, hal, hs, hlen, _, _, _, h3⟩ := elem_read h hx hq
+    rcases h3 with ⟨h3, h4, h5⟩ | ⟨o, h4, h5, ho⟩ <;> subst h4 <;> subst h5
+    · exact ⟨F1, top, α, fun _ => 0, s2, a1, no_ptr h3 hobj, .len hlen⟩
+    · exact ⟨F1, top, _, fun _ => 0, elem_ok s2 hd2 hal hs hc hv (ho.imp_left (·.imp_right (·.imp_left (·.2)))), a1,
+        by simp [VRel], .push hlen⟩
+  | @elemElse _ _ a c H1 hx hc hv =>
+    refine ⟨by simp, fun H' v' he hobj => ?_⟩
+    cases he
+    obtain ⟨s, p2, F1, wd, _, s2, a1, hd2, hal, hs, hlen, _, hfix, hnot, h3⟩ := elem_read h hx hq
+    obtain ⟨H2, L, h4, s3, a2, hp⟩ := elem_else s2 hd2 hfix hnot
+    rw [hv] at h4; cases h4
+    have a3 := h.trans' a1 a2
+    rcases h3 with ⟨h3, h4, h5⟩ | ⟨o, h4, h5, ho⟩ <;> subst h4 <;> subst h5
+    · exact ⟨F1, top, α, L, s3, a3, no_ptr h3 hobj, .len hlen⟩
+    · refine ⟨F1, top, _, L, default_ok s3 hal.lt hp ?_, a3, by simp [VRel], .push hlen⟩
+      rcases ho with ⟨_, ⟨h6, h7⟩ | h6⟩ | ⟨_, _, h6⟩ | ⟨_, h6⟩
+      · refine .inl ⟨fun b hb => ?_, h7⟩
+        obtain ⟨k, hk, h0⟩ := hfix h6 b hb
+        rw [hb] at hv; simp only [oneMore, hk, h0, Option.map_some, ite_true, Option.some.injEq] at hv
+        exact ⟨k, hv ▸ hk, h0⟩
+      · exact .inr (.inl h6)
+      · exact .inr (.inl h6)
+      · exact .inr (.inr h6)
+  | @elemElseDead _ _ a c hx hc hv =>
+    exfalso
+    obtain ⟨s, p2, F1, wd, _, s2, _, hd2, _, _, _, _, hfix, hnot, _⟩ := elem_read h hx hq
+    obtain ⟨H2, L, h4, _⟩ := elem_else s2 hd2 hfix hnot
+    rw [hv] at h4; cases h4
+  | @elemDead _ _ a hx hc =>
+    exfalso
+    obtain ⟨s, p2, F1, wd, _, s2, _, _, hal, hs, _⟩ := elem_read h hx hq
+    obtain ⟨c, hc'⟩ := s2.live hal hs
+    rw [hc] at hc'; cases hc'
+  | elemImm => exact ⟨by simp, fun _ _ he => by cases he⟩
 
 end
 

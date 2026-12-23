@@ -1634,7 +1634,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
 /// True iff `ty` is one of the four 64-bit-ABI heap-boxed scalar types whose `Expr::Box` allocates
 /// `Ctor(tag=0, size=0, usize=0, ssize=8|4)` with the scalar payload at byte offset 8 and whose
 /// `Expr::Unbox` loads directly from byte offset 8 (never an immediate tagged scalar!).
-fn is_heap_boxed_scalar_ty(ty: &IrType) -> bool {
+pub(super) fn is_heap_boxed_scalar_ty(ty: &IrType) -> bool {
     matches!(
         ty,
         IrType::UInt64 | IrType::USize | IrType::Float | IrType::Float32

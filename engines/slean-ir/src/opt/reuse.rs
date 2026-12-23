@@ -3,7 +3,7 @@
 //! `ResetReuse.lean`), but where a join point's body can take the cell it does not look at the code
 //! before the jump, and frees it there.
 //!
-//! [`reuse_cells`] proposes; two checks, each proved in Lean, decide. [`moved`]: the new code is the
+//! [`propose`] proposes; two checks, each proved in Lean, decide. [`moved`]: the new code is the
 //! old one with frees moved later, some to a constructor that writes the cell, so it returns what
 //! the old code could return and ends when it does (`proofs/ir-ownership/Own/Same.lean`, for a new
 //! object that starts with whatever its memory held; [`numbers`] is for the numbers in it).
@@ -13,12 +13,9 @@
 #![forbid(unsafe_code)]
 
 use crate::code::{FxMap, FxSet};
-use crate::name::Name;
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, FnBody, Instr, IrType, JoinPointId, Param, Terminal, VarId,
 };
-
-use super::own;
 
 /// The longest function that is looked at, in instructions: the checks take a pass over the state
 /// at each.
@@ -501,9 +498,8 @@ fn frees(b: &FnBody) -> bool {
     }) || matches!(&b.term, Terminal::Case { alts, .. } if alts.iter().any(|a| frees(body_of(a))))
 }
 
-/// A function some of whose new objects are written into cells it had emptied. Only [`reuse_cells`]
-/// makes one, of code both checks said yes to, and nobody can change it: what is compiled is what they
-/// saw.
+/// A function some of whose new objects are written into cells it had emptied, as [`propose`] made it;
+/// [`super::judged::Judged::reused`] decides.
 pub struct Reused {
     decl: Decl,
     waiting: Waiting,
@@ -526,18 +522,8 @@ impl Reused {
     }
 }
 
-/// What came of a function's proposal.
-pub enum Outcome {
-    /// No cell it frees is one it could write.
-    Nothing,
-    /// The function with cells written instead of freed.
-    Written(Reused),
-    /// A check said no, and why.
-    Refused(String),
-}
-
-/// `d` with new objects written into the cells it frees, where both checks say yes to that.
-pub fn reuse_cells(d: &Decl, sigs: &dyn Fn(&Name) -> Option<own::Sig>) -> Outcome {
+/// `d` with new objects written into the cells it frees, if it frees one it could write.
+pub fn propose(d: &Decl) -> Option<Reused> {
     let Decl::Fdecl {
         name,
         params,
@@ -546,10 +532,10 @@ pub fn reuse_cells(d: &Decl, sigs: &dyn Fn(&Name) -> Option<own::Sig>) -> Outcom
         info,
     } = d
     else {
-        return Outcome::Nothing;
+        return None;
     };
     if !frees(body) || size(body) > MAX_INSTRS {
-        return Outcome::Nothing;
+        return None;
     }
     let mut given = Given {
         params: FxMap::default(),
@@ -569,31 +555,26 @@ pub fn reuse_cells(d: &Decl, sigs: &dyn Fn(&Name) -> Option<own::Sig>) -> Outcom
         &mut cells,
     );
     if cells.is_empty() {
-        return Outcome::Nothing;
+        return None;
     }
-    if !second_check(&waiting, body, &new) {
-        return Outcome::Refused("not the same code, or a number kept from the last object".into());
-    }
-    let new = Decl::Fdecl {
-        name: name.clone(),
-        params: params.clone(),
-        ty: ty.clone(),
-        body: new,
-        info: info.clone(),
-    };
-    match own::certify(&new, sigs) {
-        Ok(_) => Outcome::Written(Reused {
-            decl: new,
-            waiting,
-            cells,
-        }),
-        Err(e) => Outcome::Refused(e),
-    }
+    Some(Reused {
+        decl: Decl::Fdecl {
+            name: name.clone(),
+            params: params.clone(),
+            ty: ty.clone(),
+            body: new,
+            info: info.clone(),
+        },
+        waiting,
+        cells,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::name::Name;
+    use crate::opt::own;
     use crate::types::{DeclInfo, LitObj, LitVal, Nat};
     use IrType::{TObject, UInt8};
 
@@ -675,8 +656,9 @@ mod tests {
         at.iter().map(|(j, xs)| (*j, xs.to_vec())).collect()
     }
 
-    /// What the pass makes of `T.f (x_1 x_2 : object)`, whose callees take what they are given.
-    fn pass(b: FnBody) -> Outcome {
+    /// What the pass makes of `T.f (x_1 x_2 : object)`, whose callees take what they are given, or why the
+    /// checks refuse that.
+    fn pass(b: FnBody) -> Option<Result<Reused, String>> {
         let d = Decl::Fdecl {
             name: Name::from_dotted("T.f"),
             params: vec![param(1), param(2)],
@@ -688,13 +670,22 @@ mod tests {
                 max_var: 99,
             },
         };
-        reuse_cells(&d, &|_| {
-            Some(own::Sig {
+        let new = propose(&d)?;
+        let (Decl::Fdecl { body: was, .. }, Decl::Fdecl { body: is, .. }) = (&d, new.decl()) else {
+            unreachable!()
+        };
+        assert!(second_check(new.waiting(), was, is));
+        let sig = |f: &Name| {
+            (*f != Name::from_dotted("T.f")).then(|| own::Sig {
                 params: vec![param(1)],
+                untouched: Vec::new(),
                 c: false,
-                element: false,
+                ret: IrType::Object,
+                element: None,
             })
-        })
+        };
+        let checked = own::certify(new.decl(), &FxSet::default(), &sig);
+        Some(checked.map(|_| new))
     }
 
     /// `x_1`, one cell of the constructor [`pair`] that is the function's alone, emptied into `x_8` and
@@ -864,7 +855,7 @@ mod tests {
 
     fn written(b: FnBody) -> (usize, usize) {
         match pass(b) {
-            Outcome::Written(new) => {
+            Some(Ok(new)) => {
                 let Decl::Fdecl { body, .. } = new.decl() else {
                     unreachable!("a function")
                 };
@@ -872,8 +863,8 @@ mod tests {
                 assert_eq!(n.0, new.cells().len());
                 n
             }
-            Outcome::Nothing => (0, 1),
-            Outcome::Refused(why) => panic!("{why}"),
+            None => (0, 1),
+            Some(Err(why)) => panic!("{why}"),
         }
     }
 
@@ -912,7 +903,7 @@ mod tests {
             vec![Instr::Del(1), new(5, pair()), join(), join()],
             Terminal::Jmp(4, vars(&[5])),
         );
-        let Outcome::Refused(why) = pass(emptied(b)) else {
+        let Some(Err(why)) = pass(emptied(b)) else {
             panic!("not refused");
         };
         assert_eq!(why, "two blocks have one number");

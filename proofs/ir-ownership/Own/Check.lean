@@ -34,6 +34,10 @@ structure Obj where
   tag : Option Kind := none
   /-- The known fields. -/
   slots : List (Nat × Val) := []
+  /-- The function has promised to leave it untouched, or it lies in the function's own frame. -/
+  untouched : Bool := false
+  /-- Its place in that frame, if it is there: the variable it was made for. -/
+  place : Option Nat := none
   deriving DecidableEq, Repr, Inhabited
 
 structure St where
@@ -99,7 +103,8 @@ def giveBack (p : St) (s i : Nat) : R St :=
     if r = s then .error "an object holds itself"
     else if q.immediate || q.persistent then
       .ok (p.setObj s { o with masked := o.masked.filter (· != i) })
-    else if q.opened || q.own = 0 then .error s!"field {i} of an object was given away, and it is used whole"
+    else if q.opened || q.own = 0 || q.untouched then
+      .error s!"field {i} of an object was given away, and it is used whole"
     else .ok ((p.setObj r { q with own := q.own - 1, lenders := s :: q.lenders }).setObj s
       { o with masked := o.masked.filter (· != i) })
   | some (.imm _) => .ok (p.setObj s { o with masked := o.masked.filter (· != i) })
@@ -170,7 +175,7 @@ def consume (p : St) (w : Val) : R St :=
     let p ← close (fuel p) p s
     let o := p.get s
     if o.immediate || o.persistent then .ok p
-    else if o.own = 0 then .error "given away, and it is only borrowed"
+    else if o.own = 0 || o.untouched then .error "given away, and it is only borrowed"
     else .ok (p.setObj s { o with own := o.own - 1 })
 
 /-- A new object, or a number: what a call returns. -/
@@ -198,6 +203,20 @@ def borrowedArgs : List Param → List Val → List Val
   | p :: ps, w :: ws => if p.obj && p.borrow then w :: borrowedArgs ps ws else borrowedArgs ps ws
   | _, _ => []
 
+/-- Of the arguments borrowed, those given to parameters that promise to leave them untouched, and the others. -/
+def untouchedArgs : List Param → List Val → List Val
+  | p :: ps, w :: ws =>
+    if p.obj && p.borrow && p.untouched then w :: untouchedArgs ps ws else untouchedArgs ps ws
+  | _, _ => []
+def looseArgs : List Param → List Val → List Val
+  | p :: ps, w :: ws => if p.obj && p.borrow && !p.untouched then w :: looseArgs ps ws else looseArgs ps ws
+  | _, _ => []
+
+/-- Whether the function has promised to leave the object `w` untouched. -/
+def promised (p : St) : Val → Bool
+  | .ref s => (p.get s).untouched && !(p.get s).immediate
+  | _ => false
+
 def args (p : St) : List Arg → R (List Val)
   | [] => .ok []
   | a :: as => do let w ← p.arg a; let ws ← args p as; .ok (w :: ws)
@@ -206,12 +225,49 @@ def args (p : St) : List Arg → R (List Val)
 def call (p : St) (σ : Sig) (ys : List Arg) : R St := do
   let vs ← args p ys
   if σ.params.length ≠ ys.length then .error "called with another number of arguments"
+  if (looseArgs σ.params vs).any (promised p) then
+    .error "what is to be left untouched is given to one that does not promise it"
   let p := noFlags p
   let p ← closeAll p (borrowedArgs σ.params vs)
   let p ← consumeAll p (ownedArgs σ.params vs)
   let p := tidy p
   if (borrowedArgs σ.params vs).all (aliveV p) then .ok p
   else .error "an argument is borrowed after it may have been freed"
+
+/-- Whether `w` is there for certain, whatever becomes of `s`. -/
+def aliveWithout (p : St) (s : Nat) : Val → Bool
+  | .ref t => alive (p.setObj s { p.get s with own := 0, lenders := [] }) t
+  | _ => true
+
+/-- Each of a list's numbers once. -/
+def once : List Nat → List Nat
+  | [] => []
+  | a :: l => if (once l).contains a then once l else a :: once l
+
+/-- After a call with the arguments `vs`, which was made in `p` and leaves `q`: the objects held once before it
+that it left untouched. They are held once still, for nothing else was given them. -/
+def heldStill (p q : St) (σ : Sig) (vs : List Val) : List Nat :=
+  (once ((untouchedArgs σ.params vs).filterMap fun | .ref s => some s | _ => none)).filter fun s =>
+    (p.get s).opened && !(q.get s).opened && decide (0 < (q.get s).own) &&
+      (looseArgs σ.params vs).all (aliveWithout q s)
+
+/-- Whether `s` is an object in the function's own frame. -/
+def inFrame (p : St) (s : Nat) : Bool := (p.get s).place.isSome
+
+/-- Whether it is a number or a persistent object. -/
+def fixed (p : St) : Val → Bool
+  | .ref t => (p.get t).immediate || (p.get t).persistent
+  | .gone => false
+  | _ => true
+
+/-- Whether the object `w` may be counted once more: it is there, and the function has not promised to leave it untouched. -/
+def countable (p : St) : Val → Bool
+  | .ref t => !(p.get t).opened && !(p.get t).untouched && alive p t
+  | .gone => false
+  | _ => true
+
+/-- Those are opened again. -/
+def reopen (q : St) (ss : List Nat) : St := ss.foldl openObj q
 
 def slotsOf : Nat → List Val → List (Nat × Val)
   | _, [] => []
@@ -225,6 +281,12 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
     let vs ← args p ys
     .ok (p.push { own := 1, opened := true, masked := List.range vs.length, tag := some t, slots := slotsOf 0 vs },
       .ref p.objs.length)
+  -- nothing counts it, it is gone when the function returns, and its place holds one at a time
+  | .frame x t ys => do
+    let vs ← args p ys
+    if p.objs.any (·.place == some x) then .error s!"x_{x} is made in the frame while the last one is still there"
+    .ok (p.push { own := 1, opened := true, masked := List.range vs.length, tag := some t, slots := slotsOf 0 vs, untouched := true,
+                  place := some x }, .ref p.objs.length)
   | .reuse x t ys => do
     let vs ← args p ys
     let new : Obj := { own := 1, opened := true, masked := List.range vs.length, tag := some t, slots := slotsOf 0 vs }
@@ -233,6 +295,7 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
       let o := p.get s
       if o.immediate then .ok (p.push new, .ref p.objs.length)
       else if !o.opened then .error s!"the cell of x_{x} is written, and something else may hold it"
+      else if o.untouched then .error s!"the cell of x_{x} is in the frame, and would be written for an object that is not"
       else if o.tag.all fun k => k.2 ≠ t.2 then .error s!"the cell of x_{x} may be of another size"
       else .ok (((tidy (noFlags p)).setObj s {}).push new, .ref p.objs.length)
     | _ => .ok (p.push new, .ref p.objs.length)
@@ -257,15 +320,21 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
             else if o.outer then .ok ((p.setObj s o').push { outer := true }, .ref n)
             else .ok ((p.setObj s o').push { lenders := [s] }, .ref n)
     | _ => .error s!"field {i} of x_{x}, not an object, is read"
-  | .elem x => do
+  | .elem d x => do
+    let w ← p.arg d
     match ← p.var x with
     | .ref s => do
+      if inFrame p s then .error s!"an element of x_{x}, which is no array, is read"
+      -- (what stands for an element that is not there is counted, for nobody, so it is never freed)
+      let never := fixed p w
+      let p ← closeV (if never then p else noFlags p) w
       let p ← close (fuel p) p s
       let p := tidy p
       if !alive p s then .error s!"an element of x_{x} is read after it may have been freed"
+      else if !never && !countable p w then .error s!"what stands for an element that x_{x} has not is counted, and may not be"
       else if !obj then .ok (p, .imm none)
-      else if (p.get s).persistent then .ok (p.push { persistent := true }, .ref p.objs.length)
-      else if (p.get s).outer then .ok (p.push { outer := true }, .ref p.objs.length)
+      else if (p.get s).persistent && never then .ok (p.push { persistent := true }, .ref p.objs.length)
+      else if (p.get s).persistent || (p.get s).outer then .ok (p.push { outer := true }, .ref p.objs.length)
       else .ok (p.push { lenders := [s] }, .ref p.objs.length)
     | _ => .error s!"an element of x_{x}, not an object, is read"
   | .scalar _ x => do
@@ -274,11 +343,18 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
   | .const _ => .ok (result p obj { persistent := true })
   | .call f ys => match find f sigs with
     | none => .error s!"no signature of {f}"
-    | some σ => do .ok (result (← call p σ ys) obj { own := 1 })
+    | some σ => do
+      let q ← call p σ ys
+      let ks := heldStill p q σ (← args p ys)
+      if (List.range q.objs.length).any fun s => inFrame q s && !(q.get s).opened && !ks.contains s then
+        .error "an object of the frame is given with something of its own to one that may keep that"
+      .ok (result (reopen q ks) obj { own := 1 })
+  -- one that holds nothing may be made once, and never counted
+  | .pap _ [] => .ok (p.push { own := 1 }, .ref p.objs.length)
   | .pap _ ys => do
     let vs ← args p ys
-    let p ← consumeAll (noFlags p) vs
-    .ok ((tidy p).push { own := 1 }, .ref p.objs.length)
+    .ok (p.push { own := 1, opened := true, masked := List.range vs.length, tag := some (245, 0), slots := slotsOf 0 vs },
+      .ref p.objs.length)
   | .ap f ys => do
     let vs ← args p (.var f :: ys)
     let p ← consumeAll (noFlags p) vs
@@ -290,6 +366,7 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
     match ← p.var x with
     | .ref s =>
       if (p.get s).immediate then .error s!"a tagged scalar is asked whether it is shared"
+      else if (p.get s).untouched then .error s!"x_{x} is asked whether it is shared, and it is to be left untouched"
       else if !alive p s then .error s!"x_{x} is read after it may have been freed"
       else if (p.get s).opened then .ok (p, .imm (some 0))
       else .ok (p, .flag s)
@@ -327,6 +404,7 @@ def step (sigs : List (String × Sig)) (find : String → List (String × Sig) �
     match ← p.var x with
     | .ref s =>
       if (p.get s).immediate || (p.get s).persistent then .ok p
+      else if (p.get s).untouched then .error s!"x_{x} is counted, and it is to be left untouched"
       else do
         let p ← close (fuel p) (noFlags p) s
         let p := tidy p

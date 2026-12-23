@@ -2303,6 +2303,42 @@ fn an_object_that_outlives_its_call_is_not_on_the_stack() {
     assert_eq!(got, want);
 }
 
+/// spec 015 FR25: an object made only for another function to read is gone when that has read it, wherever
+/// the code that makes it is copied to: here `step`'s match, whose cell is used again unless `keep` holds
+/// it too. (The copy for a shared cell left its object on the heap for good, 32 bytes a call.)
+#[cfg(target_os = "linux")]
+#[test]
+fn an_object_made_to_be_read_leaves_no_memory_behind() {
+    let src = r#"
+structure P where (a b c : Nat)
+inductive R | ok (n : Nat) (s : String) | err (n : Nat)
+def look (p : P) : Nat → Nat
+  | 0 => (p.a + p.b + p.c) % 1000003
+  | k + 1 => look p k % 1000003 + 1
+@[noinline] def step : R → R
+  | .ok n s => .ok (look ⟨n, n + 1, n + 2⟩ 2) s
+  | .err n => .err n
+def turns (keep : Bool) (k : Nat) (r : R) : R := Id.run do
+  let mut r := r
+  for _ in [0:k] do
+    let q := step r
+    r := if keep then (match r, q with | .err n, _ => .err n | _, q => q) else q
+  return r
+def pages : IO Nat := return ((← IO.FS.readFile "/proc/self/statm").splitOn " ")[1]!.toNat!
+def main : IO Unit := do
+  for keep in [false, true] do
+    let r := turns keep 100000 (.ok 1 "x")
+    let before ← pages
+    if let .ok n s := turns keep 1000000 r then IO.println s!"{keep} {n} {s}"
+    let more := (← pages) - before
+    IO.println (if more < 1000 then "no more memory" else s!"{more} pages more")
+"#;
+    let [want, got] = reference_and_ir_outcomes("read_only", src);
+    assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+    assert_eq!(want.1.matches("no more memory\n").count(), 2, "{want:?}");
+    assert_eq!(got, want);
+}
+
 /// spec 015 FR40: a program ends with an error where a case doesn't name the value it gets. Lean's compiler
 /// leaves out an alternative that a proof rules out, and one that a constant can't be as it's declared,
 /// whatever its initializer sets it to: here an object among scalars, a scalar among objects, and one among

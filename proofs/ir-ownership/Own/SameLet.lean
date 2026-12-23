@@ -26,7 +26,8 @@ theorem Made.waits {Hv Hv1 H' H1' : Heap} {wait} (h : Made Hv Hv1 H' H1') (hw : 
 
 theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {ex ex' r'}
     (h : sameExpr c s ex ex' = true) (hcall : ∀ f ys, ex ≠ .call f ys)
-    (hel : ∀ x a, ex = .elem x → e x = .ptr a → ∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a)
+    (hel : ∀ d x a, ex = .elem d x → e x = .ptr a → (∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a) ∧
+      ∀ b, e.arg d = .ptr b → ∃ k, Hv b = some k ∧ k.count = 0)
     (hpr : ∀ i x a, ex = .proj i x → e x = .ptr a → ∀ r, (r, i) ∈ s.wait → α r ≠ .ptr a)
     (hx : Eval Q H' e' ex' r') :
     (r' = .bad → Eval P Hv e ex .bad) ∧ (r' = .confused → Eval P H e ex .confused) ∧
@@ -62,6 +63,7 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
   cases ex with
   | call f ys => exact absurd rfl (hcall f ys)
   | reuse x k ys => simp [sameExpr] at h
+  | frame x k ys => simp [sameExpr] at h
   | ap f ys => simp [sameExpr] at h
   | ctor k r ys =>
     cases ex' <;> simp only [sameExpr, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h
@@ -90,16 +92,46 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
         rw [List.getElem?_eq_none_iff] at hv ⊢; omega
       exact ⟨(by simp), fun _ => .projNone hx h2 h5, (by simp)⟩
     | projImm hx => rw [hu] at hx; exact ⟨(by simp), fun _ => .projImm hx, (by simp)⟩
-  | elem x =>
-    cases ex' <;> simp only [sameExpr, Bool.false_eq_true] at h
-    have hu := it h
+  | elem d x =>
+    cases ex' <;> simp only [sameExpr, Bool.and_eq_true, Bool.false_eq_true] at h
+    have hu := it h.1.2
+    have hd := argIs_ok hr.sat hr.names h.1.1
     cases hx with
-    | @elem _ a c' v hx hc hv =>
+    | @elem _ _ a c' v hx hc hv =>
       rw [hu] at hx
-      have h1 := hr.waits.same (hel x a rfl hx)
+      have h1 := hr.waits.same (hel d x a rfl hx).1
       rw [hc] at h1
       exact ⟨(by simp), (by simp), same (.elem hx h1.symm hv) (.elem (c := { c' with count := if c'.count = 0 then 0 else c'.count + dueAt α s.due a }) hx
         (by rw [hH]; exact raise_some h1.symm) hv)⟩
+    | @elemElse _ _ a c' H1 hx hc hv =>
+      rw [hu] at hx
+      rw [hd] at hv ⊢
+      obtain ⟨c, h2, h3, _⟩ := hsome hc
+      -- (what stands for an element is never counted)
+      have h4 : H1 = H' ∧ oneMore Hv (e.arg d) = some Hv ∧ oneMore H (e.arg d) = some H := by
+        cases h5 : e.arg d with
+        | imm n => rw [h5] at hv; cases hv; exact ⟨rfl, rfl, rfl⟩
+        | ptr b =>
+          obtain ⟨k, hk, h0⟩ := (hel d x a rfl hx).2 b h5
+          rw [h5] at hv; simp only [oneMore, Option.map_eq_some_iff] at hv
+          obtain ⟨k', hk', hv⟩ := hv
+          obtain ⟨k1, h6, h7, h8, _⟩ := hsome hk'
+          rw [hk] at h6; cases h6
+          have h9 : k'.count = 0 := by rw [h8]; exact h0
+          rw [ite_eq_left h9] at hv
+          exact ⟨hv.symm, by simp [oneMore, hk, h0], by simp [oneMore, h7, h0]⟩
+      obtain ⟨rfl, h5, h6⟩ := h4
+      exact ⟨(by simp), (by simp), same (.elemElse hx h2 h5) (.elemElse hx h3 h6)⟩
+    | @elemElseDead _ _ a c' hx hc hv =>
+      rw [hu] at hx
+      rw [hd] at hv
+      obtain ⟨c, h2, _⟩ := hsome hc
+      refine ⟨fun _ => .elemElseDead hx h2 ?_, (by simp), (by simp)⟩
+      cases h5 : e.arg d with
+      | imm n => rw [h5] at hv; cases hv
+      | ptr b =>
+        rw [h5] at hv; simp only [oneMore, Option.map_eq_none_iff] at hv
+        simp [oneMore, (hnone hv).1]
     | elemDead hx hc => rw [hu] at hx; exact ⟨fun _ => .elemDead hx (hnone hc).1, (by simp), (by simp)⟩
     | elemImm hx => rw [hu] at hx; exact ⟨(by simp), fun _ => .elemImm hx, (by simp)⟩
   | scalar k x =>
@@ -182,8 +214,8 @@ theorem push_number {p : St} (h : Sat P H F top W [] α e p) {v} (hv : isPtr v =
     Sat P H F top W [] (upd α p.objs.length v) e (p.push { own := 1, outer := true }) := by
   have hv' : ∀ a, v ≠ .ptr a := fun a e => by rw [e] at hv; cases hv
   refine (push_ok (gv' := []) h (v := v) (o := { own := 1, outer := true }) (h.inv.congr fun a => by simp [hv' a]) (fun _ _ h => h)
-    (fun _ _ => rfl) (fun a c h1 h2 => by rw [h1] at h2; cases h2) (fun a ha => ?_) ?_).1
-  · obtain ⟨h1, _⟩ := h.priv a ha; exact ⟨by simp, hv' a, h1⟩
+    (fun _ _ => rfl) (fun a c h1 h2 => by rw [h1] at h2; cases h2) (fun a ha => ?_) (fun a _ _ _ _ => hv' a) ?_).1
+  · obtain ⟨h1, _⟩ := h.priv a ha; exact ⟨by simp, fun e => absurd e (hv' a), h1⟩
   · refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, fun _ i w hw => by simp [lookup] at hw⟩
     simp at ha; exact absurd ha (hv' a)
 
@@ -209,6 +241,7 @@ theorem clear_sameExpr {c : Both} {ex ex'} (h : sameExpr c s ex ex' = true) : sa
     first
     | exact h
     | exact ⟨h.1, rfl⟩
+    | exact ⟨⟨h.1.1, rfl⟩, h.2⟩
     | (cases h; done)
     | simp_all
 
@@ -287,62 +320,37 @@ theorem sameStep_let {c : Both} {x o ex u o' ex' s2} (h : sameStep c s (.vdecl x
       exact ⟨q, w, s1, hs.2, hs.1.2, h1, hw, h2, rfl⟩
     · cases h
 
-/-- What an array's element is read of, no store into waits. -/
-theorem elem_apart (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {x o y q s1}
-    (h1 : step c.sigs findSig s.p (.vdecl x o (.elem y)) = .ok q) (h2 : s.settled.after (nameNumber q x) = .ok s1)
-    {a} (ha : e y = .ptr a) : ∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a := by
-  intro r i hm hra
-  obtain ⟨_, ho⟩ := after_ok' h2
-  have hop := ho r i (by simpa using hm)
-  simp only [tidy_get] at hop
-  have hrl := hr.sat.opened_lt (hr.opened r i hm)
+theorem neverCounted_tidy {p : St} {d w} (h : neverCounted p d = true) (hw : (tidy p).arg d = .ok w) : fixed (tidy p) w = true := by
+  have : p.arg d = .ok w := by simpa [St.arg, St.var] using hw
+  simp only [neverCounted, this] at h
+  cases w <;> simp_all [fixed, tidy_get]
+
+/-- What an array's element is read of, no store into waits; and what stands for one it has not is never counted. -/
+theorem elem_apart (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {x o d y q s1} (h0 : neverCounted s.p d = true)
+    (h1 : step c.sigs findSig s.p (.vdecl x o (.elem d y)) = .ok q) (h2 : s.settled.after (nameNumber q x) = .ok s1)
+    {a} (ha : e y = .ptr a) : (∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a) ∧
+      ∀ b, e.arg d = .ptr b → ∃ k, Hv b = some k ∧ k.count = 0 := by
   simp only [step] at h1
   obtain ⟨⟨q1, w⟩, h3, h1⟩ := bind_ok h1
   cases h1
-  simp only [expr] at h3
-  obtain ⟨w0, h4, h3⟩ := bind_ok h3
-  have st := (tidy_ok hr.sat).1
-  have hw0 := var_ok st h4
-  rw [ha] at hw0
-  split at h3
-  · rename_i r0
-    obtain ⟨p1, h5, h3⟩ := bind_ok h3
-    obtain ⟨F1, t1, _, m1, hno⟩ := (close_ok _).1 st h5
-    obtain ⟨t2, m2⟩ := tidy_ok t1
-    split at h3
-    · cases h3
-    · rename_i hal
-      have hal := alive_sound (by simpa using hal)
-      have hlen : (tidy p1).objs.length = s.p.objs.length := by rw [m2.len, m1.len]; simp
-      have hno : ((tidy p1).get r0).opened = false := by rw [tidy_get]; exact hno
-      -- `r` is still opened there
-      have hget : ∀ q2, (q2 = tidy p1 ∨ ∃ o', q2 = (tidy p1).push o') → ((nameNumber (q2.bind x w) x).get r).opened = true →
-          ((tidy p1).get r).opened = true := by
-        intro q2 h6 h7
-        have h8 : (nameNumber (q2.bind x w) x).get r = q2.get r := by
-          have hl2 : r < q2.objs.length := by
-            rcases h6 with h6 | ⟨o', h6⟩
-            · rw [h6]; omega
-            · rw [h6, St.len_push]; omega
-          unfold nameNumber; split
-          · simp [St.get_push, Nat.ne_of_lt hl2]
-          · simp
-        rw [h8] at h7
-        rcases h6 with h6 | ⟨o', h6⟩
-        · rw [← h6]; exact h7
-        · rw [h6, St.get_push] at h7
-          rw [ite_eq_right (by omega)] at h7; exact h7
-      have hopr : ((tidy p1).get r).opened = true := by
-        split at h3
-        · cases h3; exact hget _ (.inl rfl) hop
-        · split at h3
-          · cases h3; exact hget _ (.inr ⟨_, rfl⟩) hop
-          · split at h3
-            · cases h3; exact hget _ (.inr ⟨_, rfl⟩) hop
-            · cases h3; exact hget _ (.inr ⟨_, rfl⟩) hop
-      have hne : r0 ≠ r := fun e => by rw [e, hopr] at hno; cases hno
-      exact (t2.far (tidy_nodeps _) hopr hra hal hne hw0.2.symm).1 rfl
-  · cases h3
+  obtain ⟨r0, p2, F1, wd, hwd, t2, _, hd2, hal, hs, hlen, hno, hdef, _, h4⟩ := elem_read (tidy_ok hr.sat).1 ha h3
+  refine ⟨fun r i hm hra => ?_, hdef (neverCounted_tidy h0 hwd)⟩
+  obtain ⟨_, ho⟩ := after_ok' h2
+  have hop := ho r i (by simpa using hm)
+  simp only [tidy_get] at hop
+  have hrl : r < p2.objs.length := by
+    have := hr.sat.opened_lt (hr.opened r i hm); rw [hlen]; simpa using this
+  -- `r` is still opened there
+  have hopr : (p2.get r).opened = true := by
+    have h8 : p2.objs.length ≤ q1.objs.length ∧ q1.get r = p2.get r := by
+      rcases h4 with ⟨_, h5, _⟩ | ⟨o', h5, _⟩ <;> subst h5
+      · exact ⟨Nat.le_refl _, rfl⟩
+      · exact ⟨by simp, by rw [St.get_push, ite_eq_right (by omega)]⟩
+    rw [← h8.2]
+    unfold nameNumber at hop; split at hop
+    · simpa [St.get_push, Nat.ne_of_lt (Nat.lt_of_lt_of_le hrl h8.1)] using hop
+    · simpa using hop
+  exact (t2.far hd2 hopr hra hal (fun e => by rw [e, hopr] at hno; cases hno) hs).1 rfl
 
 /-- Nor into the field that is read. -/
 theorem proj_apart (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {x o i y u' q}
@@ -389,7 +397,11 @@ theorem sameLet (hw : SameWorld P Q) (hr : RelX P s H H' e e') {c : Both} {x o e
   obtain ⟨q, w, s1, h1, h2, h3, h4, h5, h6⟩ := sameStep_let h
   have hr2 := settled_ok hr
   obtain ⟨k1, k2, k3⟩ := eval_same hw hr2 (settled_expr h1) hcall
-    (fun y a he ha => by subst he; rw [settled_wait]; exact elem_apart hr h3 h5 ha)
+    (fun d y a he ha => by
+      subst he
+      cases ex' <;> simp only [sameExpr, Bool.and_eq_true, Bool.false_eq_true] at h1
+      rw [settled_wait]
+      exact elem_apart hr (by simpa using h1.2) h3 h5 ha)
     (fun i y a he ha => by
       subst he
       cases ex' <;> simp only [sameExpr, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h1
@@ -405,7 +417,7 @@ theorem sameLet (hw : SameWorld P Q) (hr : RelX P s H H' e e') {c : Both} {x o e
   refine ⟨h2, fun he => (ev (k1 he)).1 rfl, k2, fun H1' v he => ?_⟩
   obtain ⟨Hv1, m, e1, e2⟩ := k3 H1' v he
   refine ⟨_, e2, fun ho => ?_⟩
-  obtain ⟨F1, top1, α1, t1, _, hw1, hg⟩ := (ev e1).2 _ _ rfl ho
+  obtain ⟨F1, top1, α1, _, t1, _, hw1, hg⟩ := (ev e1).2 _ _ rfl ho
   have hg : Grows α s.p α1 (q1.bind x w1) := ⟨by simpa using hg.1, fun r hr => hg.2 r (by simpa using hr)⟩
   exact let_next hr (bind_env t1 hw1) hg h5 h4 h6 (m.waits hr.waits) fun r n a hm h8 ha =>
     m.live ((hr2.dueOk r n hm).2 h8 a ha)

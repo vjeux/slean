@@ -59,8 +59,14 @@ pub(in crate::opt) enum Part {
 }
 
 impl State {
-    /// The state where the parameters `params` hold what `parts` say, in the variables `vars` of the copy.
-    pub fn new(params: &[Param], parts: &[Part], vars: &[VarId]) -> Option<State> {
+    /// The state where the parameters `params` of a function that promises `untouched` hold what `parts` say, in
+    /// the variables `vars` of the copy.
+    pub fn new(
+        params: &[Param],
+        untouched: &[bool],
+        parts: &[Part],
+        vars: &[VarId],
+    ) -> Option<State> {
         let mut s = State {
             p: Entry {
                 env: Vec::new(),
@@ -70,13 +76,9 @@ impl State {
             wait: Vec::new(),
         };
         let (mut parts, mut vars) = (parts.iter(), vars.iter().copied());
-        for q in params {
+        for (k, q) in params.iter().enumerate() {
             let w = if is_obj(&q.ty) {
-                let own = Obj {
-                    own: u64::from(!q.borrow),
-                    outer: q.borrow,
-                    ..Obj::default()
-                };
+                let own = given(k, q, untouched);
                 Val::Ref(s.value(own, &mut parts, &mut vars)?)
             } else {
                 let Part::Any = parts.next()? else {
@@ -151,36 +153,6 @@ fn bits(t: &IrType) -> Option<u8> {
         IrType::Erased | IrType::Void => 15,
         IrType::Struct(..) | IrType::Union(..) => return None,
     })
-}
-
-/// The type of each variable of a function; an error where one has another than [`bits`] knows, or two.
-fn types(params: &[Param], b: &FnBody) -> Res<FxMap<VarId, IrType>> {
-    fn add(m: &mut FxMap<VarId, IrType>, x: VarId, t: &IrType) -> Res<()> {
-        if bits(t).is_none() || m.insert(x, t.clone()).is_some_and(|u| u != *t) {
-            return Err(format!("x_{x} has a type outside the proof"));
-        }
-        Ok(())
-    }
-    fn body(m: &mut FxMap<VarId, IrType>, b: &FnBody) -> Res<()> {
-        for i in &b.instrs {
-            match i {
-                Instr::Vdecl(x, t, _) => add(m, *x, t)?,
-                Instr::Jdecl(_, ps, b) => {
-                    ps.iter().try_for_each(|p| add(m, p.x, &p.ty))?;
-                    body(m, b)?;
-                }
-                _ => {}
-            }
-        }
-        if let Terminal::Case { alts, .. } = &b.term {
-            alts.iter().try_for_each(|a| body(m, alt_body(a)))?;
-        }
-        Ok(())
-    }
-    let mut m = FxMap::default();
-    params.iter().try_for_each(|p| add(&mut m, p.x, &p.ty))?;
-    body(&mut m, b)?;
-    Ok(m)
 }
 
 /// A number as the IR writes it where it is one by its type, or a tagged scalar.
@@ -332,16 +304,13 @@ impl Two {
 /// What the check goes by (`Own.Both`).
 struct Both<'a> {
     me: &'a Name,
-    params: &'a [Param],
-    ret: &'a IrType,
-    /// The old code's blocks, and what it calls.
+    /// Which of its parameters it leaves untouched ([`Sig::untouched`]).
+    untouched: Vec<bool>,
     old: Checker<'a>,
-    new: Vec<Block<'a>>,
+    new: Checker<'a>,
     /// Whether a function is one of C's that runs no code of Lean's, and that sees and changes only what
     /// it gets to from its arguments (`Own.Local`).
     c_alone: &'a dyn Fn(&Name) -> bool,
-    old_types: FxMap<VarId, IrType>,
-    new_types: FxMap<VarId, IrType>,
     loops: &'a [(JoinPointId, State)],
 }
 
@@ -349,11 +318,11 @@ type Code<'a> = (&'a [Instr], &'a Terminal);
 
 impl<'a> Both<'a> {
     fn old_bits(&self, x: VarId) -> Option<u8> {
-        self.old_types.get(&x).and_then(bits)
+        self.old.types.get(x).and_then(bits)
     }
 
     fn new_bits(&self, u: VarId) -> Option<u8> {
-        self.new_types.get(&u).and_then(bits)
+        self.new.types.get(u).and_then(bits)
     }
 
     /// Whether the new code's `u` holds what the old one's `x` does.
@@ -406,7 +375,17 @@ impl<'a> Both<'a> {
             (Expr::Fap(f, ys), Expr::Fap(g, zs)) => {
                 f == g
                     && self.args_are(s, ys, zs)
-                    && (self.old.element_of(f, ys).is_some() || (self.c_alone)(f) && s.no_due())
+                    && match self.old.element_of(f, ys) {
+                        // (what stands for an element is never counted: what waits for the object could not be told
+                        // from that)
+                        Some((d, _)) => s.p.arg(&d).is_ok_and(|w| s.p.fixed(w)),
+                        // (an object it left untouched would be opened again, whatever waited for it)
+                        None => {
+                            (self.c_alone)(f)
+                                && s.no_due()
+                                && self.old.sig(f).is_ok_and(|s| !s.untouched.contains(&true))
+                        }
+                    }
             }
             (Expr::Pap(f, ys), Expr::Pap(g, zs)) => f == g && self.args_are(s, ys, zs),
             (Expr::Lit(a, _), Expr::Lit(b, _)) => a == b,
@@ -487,6 +466,9 @@ impl<'a> Both<'a> {
                     s.p.tidy_all();
                     if !s.p.alive(r) {
                         return Err("counted after it may have been freed".into());
+                    }
+                    if s.p.objs[r].untouched {
+                        return Err("counted, and it is to be left untouched".into());
                     }
                     s.p.objs[r].own += k;
                     s.after()?;
@@ -727,6 +709,9 @@ impl<'a> Both<'a> {
         if uncounted(&s.p, a) {
             (o.own, o.outer) = (1, true);
         } else if !o.opened {
+            if o.in_frame() {
+                return Err("an object to be left untouched".into());
+            }
             o.own = o.own.min(1);
             s.p.objs[a].own -= o.own;
         } else if !q.objs[t].opened {
@@ -775,7 +760,7 @@ impl<'a> Both<'a> {
     /// between types of objects).
     fn fits_type(&self, e: &State, k: Key, p: &Param, z: &Arg) -> bool {
         let given = match z {
-            Arg::Var(u) => self.new_types.get(u) == Some(&p.ty),
+            Arg::Var(u) => self.new.types.get(*u) == Some(&p.ty),
             Arg::Erased => matches!(p.ty, IrType::Tagged | IrType::Erased | IrType::Void),
         };
         let cell = matches!(k, Key::Obj(t) if e.p.objs[t].opened);
@@ -787,13 +772,13 @@ impl<'a> Both<'a> {
         given
             || p.ty == IrType::TObject
             || cell && p.ty == IrType::Object
-            || self.params.iter().any(was)
+            || self.old.params.iter().any(was)
     }
 
     /// The function calls itself last, with `ys`; the new code jumps to its copy `l`, with `zs`.
     fn loop_to(&self, s: &Two, l: JoinPointId, ys: &[Arg], zs: &[Arg]) -> Res<()> {
         let e = self.loops.iter().find(|e| e.0 == l).map(|e| &e.1);
-        let b = self.new.iter().find(|b| b.j == l);
+        let b = self.new.blocks.iter().find(|b| b.j == l);
         let (Some(e), Some(b)) = (e, b) else {
             return Err("no such loop".into());
         };
@@ -805,17 +790,17 @@ impl<'a> Both<'a> {
         let vs = s.p.args(ys)?;
         let mut s1 = s.clone();
         let mut ws = Vec::with_capacity(vs.len());
-        for (p, w) in self.params.iter().zip(&vs) {
+        for (p, w) in self.old.params.iter().zip(&vs) {
             let t = e.p.env.iter().find(|k| k.0 == p.x).map(|k| k.1);
             ws.push(self.fit_v(&e.p, 1000, &mut s1, *w, t)?);
         }
         s1.p.env.clear();
         s1.p.flags.clear();
-        for (p, w) in self.params.iter().zip(ws) {
+        for (p, w) in self.old.params.iter().zip(ws) {
             s1.p.bind(p.x, w);
         }
-        let numbers = vs.len() == self.params.len()
-            && (self.params.iter().zip(&vs))
+        let numbers = vs.len() == self.old.params.len()
+            && (self.old.params.iter().zip(&vs))
                 .all(|(p, w)| is_obj(&p.ty) || !matches!(w, Val::Ref(_)));
         let m = guess(&s1.p, &e.p);
         // what each parameter of the copy is given is what it stands for
@@ -828,7 +813,7 @@ impl<'a> Both<'a> {
                 && match k {
                     Key::Obj(t) => (m.get(t)).is_some_and(|r| self.arg_val(&s1, Val::Ref(*r), z)),
                     Key::Old(x) => {
-                        let mut given = self.params.iter().zip(ys);
+                        let mut given = self.old.params.iter().zip(ys);
                         given.find(|g| g.0.x == x).is_some_and(|(_, y)| {
                             self.new_bits(u) == self.old_bits(x) && self.arg_is(s, y, z)
                         })
@@ -860,7 +845,8 @@ impl<'a> Both<'a> {
             ([Instr::Vdecl(x, o, Expr::Fap(f, ys))], Terminal::Ret(Arg::Var(y)))
                 if f == self.me && !ys.is_empty() =>
             {
-                Some((x == y && o == self.ret, ys))
+                // (an inlined one gives a `tobj` where the function returns an `obj`)
+                Some((x == y && is_obj(o) == is_obj(self.old.ret), ys))
             }
             _ => None,
         }
@@ -881,9 +867,11 @@ impl<'a> Both<'a> {
             return Err("another call".into());
         }
         let sig = Sig {
-            params: self.params.to_vec(),
+            params: self.old.params.to_vec(),
+            untouched: self.untouched.clone(),
             c: false,
-            element: false,
+            ret: self.old.ret.clone(),
+            element: None,
         };
         s.p.call(&sig, ys)
     }
@@ -1029,18 +1017,6 @@ impl<'a> Both<'a> {
     }
 }
 
-fn distinct(b: &FnBody) -> Res<(Vec<Block<'_>>, FxMap<JoinPointId, usize>)> {
-    let mut bs = Vec::new();
-    blocks(b, &mut bs);
-    let mut at = FxMap::default();
-    for (k, b) in bs.iter().enumerate() {
-        if at.insert(b.j, k).is_some() {
-            return Err("two blocks have one number".into());
-        }
-    }
-    Ok((bs, at))
-}
-
 /// Whether `new`, `old` with copies of its loop, does what it did, `loops` being the state each copy is for.
 /// `sigs` as for [`certify`]; `c_alone`: the functions of C's that run no code of Lean's and see only what
 /// they get to from their arguments.
@@ -1048,50 +1024,25 @@ pub(in crate::opt) fn same_loops(
     old: &Decl,
     new: &Decl,
     loops: &[(JoinPointId, State)],
-    sigs: &dyn Fn(&Name) -> Option<Sig>,
+    sigs: &Sigs,
     c_alone: &dyn Fn(&Name) -> bool,
 ) -> Result<(), String> {
-    let (
-        Decl::Fdecl {
-            name,
-            params,
-            ty,
-            body,
-            ..
-        },
-        Decl::Fdecl {
-            params: new_params,
-            ty: new_ty,
-            body: new_body,
-            ..
-        },
-    ) = (old, new)
-    else {
-        return Err("no code".into());
-    };
-    if new_params != params || new_ty != ty || !no_repeat(params) {
+    let (params, ty) = (old.params(), old.result_type());
+    if new.params() != params || new.result_type() != ty || !no_repeat(params) {
         return Err("another signature".into());
     }
-    let (old_blocks, at) = distinct(body)?;
-    let (new_blocks, _) = distinct(new_body)?;
+    // (the check says no to an object in the frame)
+    let frame = FxSet::default();
     let c = Both {
-        me: name,
-        params,
-        ret: ty,
-        old: Checker {
-            blocks: old_blocks,
-            at,
-            sigs,
-            known: Default::default(),
-        },
-        new: new_blocks,
+        me: old.name(),
+        untouched: sigs(old.name()).map_or(Vec::new(), |s| s.untouched),
+        old: Checker::new(old, &frame, sigs)?,
+        new: Checker::new(new, &frame, sigs)?,
         c_alone,
-        old_types: types(params, body)?,
-        new_types: types(new_params, new_body)?,
         loops,
     };
-    let code = (&body.instrs[..], &body.term);
-    let p = start(params);
+    let code = (&c.old.body.instrs[..], &c.old.body.term);
+    let p = start(params, &c.untouched);
     let names = params
         .iter()
         .map(|q| match p.env.get(&q.x) {
@@ -1105,9 +1056,10 @@ pub(in crate::opt) fn same_loops(
         wait: Vec::new(),
         due: Vec::new(),
     };
-    c.both(FUEL, s, code, (&new_body.instrs, &new_body.term))?;
+    let new = (&c.new.body.instrs[..], &c.new.body.term);
+    c.both(FUEL, s, code, new)?;
     for (l, e) in loops {
-        let b = (c.new.iter().find(|b| b.j == *l)).ok_or("no such block")?;
+        let b = (c.new.blocks.iter().find(|b| b.j == *l)).ok_or("no such block")?;
         let opened = |s: usize| e.p.objs[s].opened;
         let quiet = (e.p.objs.iter()).all(|o| o.lenders.iter().all(|&l| !opened(l)));
         if !(no_repeat(b.params) && e.wait.iter().all(|w| opened(w.0)) && quiet) {
@@ -1231,8 +1183,13 @@ mod tests {
             let takes = 0..if element { 4 } else { 1 };
             Some(Sig {
                 params: takes.map(|x| param(x, f != "C.take", TObject)).collect(),
+                untouched: Vec::new(),
                 c: false,
-                element,
+                ret: TObject,
+                element: element.then_some(Element {
+                    array: 1,
+                    default: None,
+                }),
             })
         };
         let alone = |f: &Name| f.to_string().starts_with("C.");
@@ -1428,15 +1385,16 @@ mod tests {
     fn a_copy_of_the_loop_is_given_what_its_parameters_say() {
         let params = [param(1, false, TObject), param(2, false, UInt64)];
         // `T.f x_1 x_2`, which goes on with `given`, or ends
-        let old = |given| {
+        let calls_as = |ty: IrType, given| {
             let go = [
                 call(5, UInt64, "C.next", &[2]),
                 text(6, "a"),
-                call(7, TObject, "T.f", &[1, given]),
+                call(7, ty, "T.f", &[1, given]),
             ];
             let odd = call(3, UInt8, "C.odd", &[2]);
             case(&[odd], 3, UInt8, [ret(&[], 1), ret(&go, 7)])
         };
+        let old = |given| calls_as(TObject, given);
         let new = |a: IrType, b: IrType, given: VarId| {
             let part = |x: VarId, n: VarId, k: VarId| {
                 let go = [call(k + 5, UInt64, "C.next", &[n]), text(k + 6, "a")];
@@ -1458,11 +1416,14 @@ mod tests {
             b0
         };
         let of = |old: &FnBody, new: &FnBody| {
-            let state = State::new(&params, &[Part::Any, Part::Any], &[21, 22]).unwrap();
+            let state = State::new(&params, &[], &[Part::Any, Part::Any], &[21, 22]).unwrap();
             check(&params, TObject, old, new, &[(9, state)])
         };
         let not = Err("not in the loop's state".to_string());
         assert_eq!(of(&old(5), &new(TObject, UInt64, 5)), Ok(()));
+        // (its last call was inlined, and says of another object type what the function returns)
+        let as_object = calls_as(Object, 5);
+        assert_eq!(of(&as_object, &new(TObject, UInt64, 5)), Ok(()));
         // (an object where a number belongs)
         assert_eq!(of(&old(6), &new(TObject, UInt64, 6)), not);
         assert_eq!(of(&old(5), &new(Object, UInt64, 5)), not);

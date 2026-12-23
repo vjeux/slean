@@ -145,29 +145,38 @@ fn decl(f: &str, borrow: [bool; 2], body: FnBody) -> (Name, Arc<Decl>) {
     (name(f), Arc::new(d))
 }
 
-/// `Array.getInternalBorrowed α a i h`, `lean.h`'s inline read of an element.
-fn element_read() -> (Name, Arc<Decl>) {
-    let f = name("Array.getInternalBorrowed");
-    let param = |x: u32, ty: IrType| Param {
-        x,
-        borrow: true,
-        ty,
+/// `lean.h`'s inline reads of an element: `Array.getInternalBorrowed α a i h`, and `Array.get!InternalBorrowed α d a i`,
+/// which gives `d` for one that is not there.
+fn element_reads() -> [(Name, Arc<Decl>); 2] {
+    let read = |f: &str, types: [IrType; 4], c: &str| {
+        let params = types.into_iter().zip(1..);
+        let d = Decl::Extern {
+            name: name(f),
+            params: params
+                .map(|(ty, x)| Param {
+                    x,
+                    borrow: true,
+                    ty,
+                })
+                .collect(),
+            ty: TObject,
+            ext: vec![ExternEntry::Standard(name("c"), c.into())],
+        };
+        (name(f), Arc::new(d))
     };
-    let d = Decl::Extern {
-        name: f.clone(),
-        params: vec![
-            param(1, IrType::Erased),
-            param(2, IrType::Object),
-            param(3, TObject),
-            param(4, IrType::Erased),
-        ],
-        ty: TObject,
-        ext: vec![ExternEntry::Standard(
-            name("c"),
-            "lean_array_fget_borrowed".into(),
-        )],
-    };
-    (f, Arc::new(d))
+    let (none, array) = (IrType::Erased, IrType::Object);
+    [
+        read(
+            "Array.getInternalBorrowed",
+            [none.clone(), array.clone(), TObject, none.clone()],
+            "lean_array_fget_borrowed",
+        ),
+        read(
+            "Array.get!InternalBorrowed",
+            [none, TObject, array, TObject],
+            "lean_array_get_borrowed",
+        ),
+    ]
 }
 
 /// Runs `body`, a function of two objects (`borrow`: lent, or given), on `args`; beside it are
@@ -185,8 +194,10 @@ fn compile(borrow: [bool; 2], body: FnBody) -> extern "C" fn(Obj, Obj) -> Obj {
             Expr::Lit(LitVal::Num(Nat::Small(7)), LitObj::default()),
         )
     };
+    let [read, read_or] = element_reads();
     let env = Arc::new(Decls(HashMap::from([
-        element_read(),
+        read,
+        read_or,
         decl(
             "T.eats",
             [false; 2],
@@ -309,8 +320,9 @@ fn a_reuse_writes_the_cell_and_releases_nothing() {
     );
 }
 
-/// `Eval.proj`, `Eval.elem`: a field read, or an array's element, is the object's still: no count
-/// changes (the one reference more is the `inc`'s).
+/// `Eval.proj`, `Eval.elem`, `Eval.elemElse`: a field read, or an array's element, is the object's still: no count
+/// changes (the one reference more is the `inc`'s). What stands for an element that is not there is counted once
+/// more, for nobody, unless it is persistent.
 #[test]
 fn a_field_read_is_not_counted() {
     let (a, b) = (leaf(1), leaf(2));
@@ -332,6 +344,25 @@ fn a_field_read_is_not_counted() {
     let body = vec![set(3, TObject, read), inc(3, 1)];
     let y = run([true; 2], ret(body, v(3)), [xs, lean_box(0)]);
     assert_eq!((y, rc(a), rc(b), rc(xs)), (a, 2, 3, 1));
+    let read = |i: u64, d: Obj| {
+        let read = vec![Arg::Erased, v(2), v(1), v(4)];
+        let at = Expr::Lit(LitVal::Num(Nat::Small(i)), LitObj::default());
+        let body = vec![
+            set(4, IrType::Tagged, at),
+            set(
+                3,
+                TObject,
+                Expr::Fap(name("Array.get!InternalBorrowed"), read),
+            ),
+        ];
+        run([true; 2], ret(body, v(3)), [xs, d])
+    };
+    let (d, forever) = (leaf(1), leaf(1));
+    assert_eq!((read(1, d), rc(b), rc(d)), (b, 3, 1));
+    assert_eq!((read(2, d), rc(b), rc(d)), (d, 3, 2));
+    // SAFETY: an object of this test's own.
+    unsafe { abi::lean_mark_persistent(forever) };
+    assert_eq!((read(2, forever), rc(forever), rc(xs)), (forever, 0, 1));
 }
 
 /// `Eval.scalar`, `Run.sset`, `Eval.boxed`, `Eval.small`: a number is read where it was last written, and

@@ -138,18 +138,6 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
     std::panic::resume_unwind(Box::new(InterpError(msg, kind)))
 }
 
-/// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: object code calls it where a constructor the
-/// escape analysis would keep on the stack dies while something else still holds it, which would
-/// be a use after free with the stack allocation: a bug of spec 015 FR24's analysis. Defined
-/// whatever slean-ir's features (object code imports it by name: spec 015 FR15).
-#[unsafe(no_mangle)]
-pub extern "C" fn slean_ir_rt_stack_escape() {
-    slean_base::eprintln!(
-        "slean: a constructor spec 015 FR25 would keep on the stack is still referenced where it dies (the escape analysis is wrong)"
-    );
-    std::process::abort();
-}
-
 /// spec 015 FR2: `n` heartbeats at once, for just-in-time code charging a straight-line run's
 /// heartbeats together (`slean_ir_add_heartbeats(n)`, n ≥ 2): the runtime's
 /// `lean_add_heartbeats` when it has one (slean's), else `lean_inc_heartbeat` `n` times (Lean's

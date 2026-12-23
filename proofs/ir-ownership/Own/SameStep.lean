@@ -15,7 +15,8 @@ section
 variable {P Q : Prog} {H Hv H' : Heap} {F : Nat → List V} {top : Nat} {W : Outside} {α : Nat → V} {e e' : Env} {s : Two}
 
 /-- What a callee gets to is nothing a store waits for. -/
-theorem From.hidden {vs} {ps : List Param} (hp : Pre P Hv F top W ps vs) (hl : ps.length = vs.length) (ha : argsOk ps vs = true)
+theorem From.hidden {vs} {ps : List Param} (hp : Pre P Hv F top W ps vs) (hno : looseV ps vs = borrowedV ps vs)
+    (hl : ps.length = vs.length) (ha : argsOk ps vs = true)
     {wait} (hw : Waits α wait Hv H') (hpr : ∀ r i a, (r, i) ∈ wait → α r = .ptr a → W.priv a) {a} (h : From H' vs a) :
     ¬ W.priv a ∧ From Hv vs a ∧ H' a = Hv a := by
   have fin : ∀ {a}, ¬ W.priv a → H' a = Hv a := fun {a} hn => hw.same fun r i hm hra => hn (hpr r i a hm hra)
@@ -25,12 +26,12 @@ theorem From.hidden {vs} {ps : List Param} (hp : Pre P Hv F top W ps vs) (hl : p
       obtain ⟨_, _, _, h2, h3⟩ := hp.priv _ h1
       rcases argsOk_mem hl ha h with h4 | h4
       · exact h2 h4
-      · exact h3 h4
+      · exact h3 (by rw [hno]; exact h4)
     exact ⟨hn, .root h, fin hn⟩
   | @step b a c _ hc hm ih =>
     obtain ⟨h1, h2, h3⟩ := ih
     rw [h3] at hc
-    have hF : F b = c.fields := Classical.byContradiction fun h4 => h1 (hp.full b c hc h4)
+    have hF : F b = c.fields := Classical.byContradiction fun h4 => h1 (hp.full b c hc h4).1
     have hb : b < top := by
       rcases Nat.lt_or_ge b top with h | h
       · exact h
@@ -57,7 +58,7 @@ theorem sameCall (hw : SameWorld P Q) (hlocal : Local P.toWorld) (hW : WorldOk P
   obtain ⟨Hv, F, top, W, α, hr⟩ := hr
   obtain ⟨q, w, s1, h1, h2, h3, h4, h5, h6⟩ := sameStep_let h
   simp only [sameExpr, Bool.and_eq_true, beq_iff_eq] at h1
-  obtain ⟨⟨⟨h7, h8⟩, h9⟩, h10⟩ := h1
+  obtain ⟨⟨⟨⟨h7, h8⟩, h9⟩, h10⟩, hun⟩ := h1
   subst h7
   have hvs := argsAre_ok hr.sat hr.names h8
   rw [hvs] at hrun
@@ -73,22 +74,30 @@ theorem sameCall (hw : SameWorld P Q) (hlocal : Local P.toWorld) (hW : WorldOk P
   split at h11
   · cases h11
   · rename_i σ hσ
+    have hun : σ.params.all (fun p => !p.untouched) = true := by rw [hσ] at hun; simpa using hun
     have hσ := hsig f σ hσ
     subst hσ
     obtain ⟨p1, h12, h11⟩ := bind_ok h11
+    obtain ⟨ws, h13, h11⟩ := bind_ok h11
+    rw [heldStill_none hun] at h11
+    simp only [reopen, List.foldl_nil] at h11
+    split at h11
+    · cases h11
     obtain ⟨rfl, rfl⟩ : q1 = (result p1 o { own := 1 }).1 ∧ w1 = (result p1 o { own := 1 }).2 := by
       rw [Except.ok.inj h11]; exact ⟨rfl, rfl⟩
-    obtain ⟨hl, F1, t1, _, f1, d1, hlen, hpre⟩ := call_ok (tidy_ok hr.sat).1 h12
+    obtain ⟨hl, F1, t1, _, f1, d1, hlen, hpre, _⟩ := call_ok (tidy_ok hr.sat).1 h12 h13
+    rw [heldStill_none hun] at hpre
+    have hno := looseV_all (vs := ys.map e.arg) hun
     have hlen : p1.objs.length = s.p.objs.length := by rw [hlen]; simp
     have hl : (P.sig f).params.length = (ys.map e.arg).length := by simpa using hl
     -- stores wait for objects the callee can't know of
-    have hpr : ∀ r i a, (r, i) ∈ s.wait → α r = .ptr a → (inner W α p1).priv a := by
+    have hpr : ∀ r i a, (r, i) ∈ s.wait → α r = .ptr a → (inner W α p1 []).priv a := by
       intro r i a hm ha
       obtain ⟨_, ho⟩ := after_ok' h5
       have hop := ho r i (by simpa using hm)
       have hrl := hr.sat.opened_lt (hr.opened r i hm)
       simp only [tidy_get] at hop
-      refine .inr ⟨r, ?_, ha⟩
+      refine .inr ⟨r, .inl ?_, ha⟩
       unfold result at hop
       split at hop
       · rw [nameNumber_get (by simp; omega), St.get_push, ite_eq_right (by omega)] at hop; exact hop
@@ -100,7 +109,7 @@ theorem sameCall (hw : SameWorld P Q) (hlocal : Local P.toWorld) (hW : WorldOk P
     | dangling ha hl' hfr hn =>
       exfalso
       rw [← hsame] at ha
-      obtain ⟨_, k2, k3⟩ := hfr.hidden hpre hl ha hr.waits hpr
+      obtain ⟨_, k2, k3⟩ := hfr.hidden hpre hno hl ha hr.waits hpr
       obtain ⟨d, hd⟩ := hpre.closed hl ha k2
       rw [← k3, hn] at hd; cases hd
     | misgiven ha =>
@@ -111,12 +120,12 @@ theorem sameCall (hw : SameWorld P Q) (hlocal : Local P.toWorld) (hW : WorldOk P
       have hx : P.extern f H' (ys.map e.arg) H1' v := by
         have : Q.extern = P.extern := by rw [hw]
         rw [← this]; exact hx
-      obtain ⟨Hv1, k1, k2, k3⟩ := hlocal.extern (H2 := H) hx (fun a hfr => (hfr.hidden hpre hl ha hr.waits hpr).2.2.symm)
+      obtain ⟨Hv1, k1, k2, k3⟩ := hlocal.extern (H2 := H) hx (fun a hfr => (hfr.hidden hpre hno hl ha hr.waits hpr).2.2.symm)
         fun a => hr.waits.dead.symm
       refine ⟨h2, rfl, by simp, by simp, fun H2' v' he => ?_⟩
       cases he
       refine ⟨Hv1, .extern hf ha hl k1, fun ho => ?_⟩
-      obtain ⟨F2, top2, L, t2, _⟩ := after_ok t1 f1 d1 (hW.extern hf hl k1 hpre)
+      obtain ⟨F2, top2, L, t2, _⟩ := after_ok t1 f1 d1 (fun _ h => by cases h) (hW.extern hf hl k1 hpre)
       obtain ⟨α', t3, hw1, hg⟩ := result_ok t2 ho
       have hg : Grows α s.p α' ((result p1 o { own := 1 }).1.bind x (result p1 o { own := 1 }).2) :=
         ⟨by have := hg.1; simp only [St.objs_bind]; omega, fun r hr => hg.2 r (by omega)⟩

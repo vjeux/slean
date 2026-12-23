@@ -14,6 +14,5 @@ import Own.Enter
 import Own.Jump
 import Own.Sound
 import Own.Same
-import Own.Explore
 import Own.Loop
 import Own.LoopProg

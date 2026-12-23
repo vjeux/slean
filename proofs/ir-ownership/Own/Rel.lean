@@ -43,6 +43,13 @@ theorem St.get_setObj_same {s o} (h : s < p.objs.length) : (p.setObj s o).get s 
   simp [St.get_setObj, h]
 theorem St.get_setObj_ne {s t o} (h : t ≠ s) : (p.setObj s o).get t = p.get t := by
   simp [St.get_setObj, h]
+
+/-- A change that keeps the promise about `s` keeps every promise. -/
+theorem St.untouched_setObj (p : St) {s} {o : Obj} (h : o.untouched = (p.get s).untouched) (t) :
+    ((p.setObj s o).get t).untouched = (p.get t).untouched := by
+  rw [St.get_setObj]; split
+  · rename_i h1; rw [h1.1]; exact h
+  · rfl
 end
 
 /-! ## What is there -/
@@ -113,14 +120,17 @@ theorem Lent.nil (fs) : Lent [] fs = fs := by
 def held (p : St) (α : Nat → V) (a : Nat) : Nat :=
   sumTo p.objs.length fun s => if α s = .ptr a then (p.get s).own else 0
 
+/-- While the object `l` is there, so is `a`: `l` reaches it, or it is there whatever this function does. -/
+def Kept (H : Heap) (F : Nat → List V) (rest : Nat → Nat) (α : Nat → V) (l a : Nat) : Prop :=
+  (∃ b, α l = .ptr b ∧ Reach F b a) ∨ Prot H F rest a
+
 /-- What the checker knows of object `s`, `o` in state `p`, is so. -/
 structure ObjOk (H : Heap) (F : Nat → List V) (rest : Nat → Nat) (α : Nat → V) (p : St) (s : Nat) (o : Obj) :
     Prop where
   imm : o.immediate = true → ∃ n, α s = .imm n ∧ ∀ t, o.tag = some t → (n, 0) = t
   pers : o.persistent = true → ∀ a, α s = .ptr a → ∃ c, H a = some c ∧ c.count = 0
   outer : o.outer = true → ∀ a, α s = .ptr a → Prot H F rest a
-  lend : ∀ l, l ∈ o.lenders → l < p.objs.length ∧
-    (Alive p l → ∀ a, α s = .ptr a → ∃ b, α l = .ptr b ∧ Reach F b a)
+  lend : ∀ l, l ∈ o.lenders → l < p.objs.length ∧ (Alive p l → ∀ a, α s = .ptr a → Kept H F rest α l a)
   opened : o.opened = true → 0 < o.own ∧
     ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.count = 1 ∧ F a = Lent o.masked c.fields
   tag : Alive p s → o.immediate = false → ∀ t, o.tag = some t → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = t
@@ -129,7 +139,8 @@ structure ObjOk (H : Heap) (F : Nat → List V) (rest : Nat → Nat) (α : Nat �
       ∀ t, w ≠ .flag t
 
 /-- What is outside a function's run: `rest`, the references everything else holds, and `priv`, objects
-that nothing in the heap refers to and that the function was not given: it cannot know of them. -/
+that nothing in the heap refers to. The function does not know of them, but for those it was given and has
+promised to leave untouched. -/
 structure Outside where
   rest : Nat → Nat
   priv : Nat → Prop
@@ -138,13 +149,14 @@ structure Outside where
 structure Sat (P : Prog) (H : Heap) (F : Nat → List V) (top : Nat) (W : Outside) (gv : List V)
     (α : Nat → V) (e : Env) (p : St) : Prop where
   inv : HInv H F top fun a => W.rest a + held p α a + cnt a gv
-  /-- An object with lent fields is an opened one of this function, or one it cannot know of. -/
-  full : ∀ a c, H a = some c → F a ≠ c.fields → W.priv a ∨ ∃ s, (p.get s).opened = true ∧ α s = .ptr a
+  /-- An object with lent fields is an opened one of this function, or one it does not know of. -/
+  full : ∀ a c, H a = some c → F a ≠ c.fields → W.priv a ∧ (∀ s, s < p.objs.length → α s ≠ .ptr a) ∨
+    ∃ s, (p.get s).opened = true ∧ α s = .ptr a
   env : ∀ x w, lookup x p.env = some w → VRel H α p.objs.length w (e x)
   objs : ∀ s, s < p.objs.length → ObjOk H F W.rest α p s (p.get s)
   const : ∀ f a, P.const f = .ptr a → ∃ c, H a = some c ∧ c.count = 0
   priv : ∀ a, W.priv a → refs F top a = 0 ∧ 0 < W.rest a ∧ (∃ c, H a = some c ∧ c.count ≠ 0) ∧
-    V.ptr a ∉ gv ∧ ∀ s, s < p.objs.length → α s ≠ .ptr a
+    V.ptr a ∉ gv ∧ ∀ s, s < p.objs.length → α s = .ptr a → (p.get s).untouched = true
 
 /-- What a stretch of a run leaves as it was. -/
 structure Adv (W : Outside) (H : Heap) (F : Nat → List V) (H' : Heap) (F' : Nat → List V) : Prop where
@@ -214,8 +226,9 @@ theorem prot_of {H F rest α} {p : St} (ok : ∀ s, s < p.objs.length → ObjOk 
   | @lent s l hl hal ih =>
     intro a ha
     have hs := (Alive.lent hl hal).lt
-    obtain ⟨b, hb, hr⟩ := ((ok s hs).lend l hl).2 hal a ha
-    exact (ih b hb).reach hr
+    rcases ((ok s hs).lend l hl).2 hal a ha with ⟨b, hb, hr⟩ | hp
+    · exact (ih b hb).reach hr
+    · exact hp.mono fun b => Nat.le_add_right _ _
 
 namespace Sat
 variable {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outside} {gv : List V} {α : Nat → V}
@@ -284,10 +297,11 @@ theorem alone (h : Sat P H F top W gv α e p) {s a c} (hs : s < p.objs.length) (
       · obtain ⟨n, hn, _⟩ := ok.imm hb'; rw [hn] at hb; cases hb
   | @lent t l hl hal ih =>
     have htl := (Alive.lent hl hal).lt
-    obtain ⟨d, hd', hr'⟩ := ((h.objs t htl).lend l hl).2 hal b hb
-    have := ih hd' (hr'.trans hr)
-    subst this
-    exact absurd hl (hd t)
+    rcases ((h.objs t htl).lend l hl).2 hal b hb with ⟨d, hd', hr'⟩ | hp
+    · have := ih hd' (hr'.trans hr)
+      subst this
+      exact absurd hl (hd t)
+    · exact absurd (hp.reach hr) (not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) h2.2.1 h2.2.2.1)
 
 end Sat
 

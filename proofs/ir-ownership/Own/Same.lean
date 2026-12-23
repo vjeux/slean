@@ -450,6 +450,7 @@ theorem eval_less {P Q : Prog} (hw : Q.toWorld = P.toWorld) {G H e ex r} (h : Le
   cases hr with
   | imm => exact ⟨_, .imm, ok h .refl⟩
   | ctor ha => exact ⟨_, .ctor (h.none ha), ok (h.set _) (still_set (.inr ha))⟩
+  | frame ha => exact ⟨_, .frame (h.none ha), ok (h.set _) (still_set (.inr ha))⟩
   | reuseNew hx ha => exact ⟨_, .reuseNew hx (h.none ha), ok (h.set _) (still_set (.inr ha))⟩
   | @reuse x t ys a c hx hc h0 hz =>
     rcases h a with h1 | h1
@@ -466,10 +467,31 @@ theorem eval_less {P Q : Prog} (hw : Q.toWorld = P.toWorld) {G H e ex r} (h : Le
     · exact ⟨_, .projDead hx h1, .inl rfl⟩
     · exact ⟨_, .projNone hx (h1.trans hc) hv, conf⟩
   | projImm hx => exact ⟨_, .projImm hx, conf⟩
-  | @elem x a c v hx hc hv =>
+  | @elem d x a c v hx hc hv =>
     rcases h a with h1 | h1
     · exact ⟨_, .elemDead hx h1, .inl rfl⟩
     · exact ⟨_, .elem hx (h1.trans hc) hv, ok h .refl⟩
+  | @elemElse d x a c H1 hx hc hv =>
+    rcases h a with h1 | h1
+    · exact ⟨_, .elemDead hx h1, .inl rfl⟩
+    · cases h2 : e.arg d with
+      | imm n =>
+        rw [h2] at hv; cases hv
+        rw [← h2]; exact ⟨_, .elemElse hx (h1.trans hc) (by rw [h2]; rfl), ok h .refl⟩
+      | ptr b =>
+        rw [h2] at hv; simp only [oneMore, Option.map_eq_some_iff] at hv
+        obtain ⟨k, hk, hv⟩ := hv
+        rcases h b with h3 | h3
+        · exact ⟨_, .elemElseDead hx (h1.trans hc) (by rw [h2]; simp [oneMore, h3]), .inl rfl⟩
+        · have h4 : oneMore G (e.arg d) = some (if k.count = 0 then G else G.set b (some { k with count := k.count + 1 })) := by
+            rw [h2]; simp [oneMore, h3.trans hk]
+          rw [← h2]
+          subst hv
+          split at h4 <;> rename_i h5
+          · rw [ite_eq_left h5]; exact ⟨_, .elemElse hx (h1.trans hc) h4, ok h .refl⟩
+          · rw [ite_eq_right h5]
+            exact ⟨_, .elemElse hx (h1.trans hc) h4, ok (h.set _) (still_set (.inl (by rw [h3, hk]; simp)))⟩
+  | elemElseDead => exact absurd rfl hb
   | elemDead => exact absurd rfl hb
   | elemImm hx => exact ⟨_, .elemImm hx, conf⟩
   | @scalar k x a c hx hc =>

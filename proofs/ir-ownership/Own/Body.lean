@@ -29,22 +29,35 @@ def objLe (p : St) (m : List Nat) (s : Nat) (o' : Obj) : Bool :=
   (!o'.persistent || o.persistent) &&
   (!o'.outer || o.outer || o.persistent) &&
   (!o'.immediate || o.immediate) &&
-  o'.opened == o.opened && (!o'.opened || decide (0 < o'.own)) &&
+  o'.opened == o.opened && (!(o'.opened || inFrame p s) || decide (0 < o'.own)) &&
   decide (o'.masked = o.masked) &&
   (o'.tag.isNone || o'.tag == o.tag) &&
   (!o.immediate || o'.immediate || o'.tag.isNone) &&
   (o'.slots.all fun (i, w') => (lookup i o.slots).any fun w => valLe p m w w') &&
-  (o'.lenders.all fun l' => (m[l']?).any fun l => lendsTo p (p.objs.length + 1) l s)
+  (o'.lenders.all fun l' => (m[l']?).any fun l => lendsTo p (p.objs.length + 1) l s) &&
+  o'.untouched == o.untouched && o'.place == o.place
 
 /-- Whether state `p` is one state `q` tells of, whose object `t` is `p`'s object `m[t]`. -/
 def entails (p q : St) (m : List Nat) : Bool :=
   decide (m.length = q.objs.length) && decide m.Nodup && (m.all fun s => decide (s < p.objs.length)) &&
   (q.env.all fun (x, w') => (lookup x p.env).any fun w => valLe p m w w') &&
-  -- an opened object is not forgotten: nothing could put its fields back
-  ((List.range p.objs.length).all fun s => !(p.get s).opened || m.contains s) &&
+  -- an opened object is not forgotten: nothing could put its fields back; nor is one in the frame
+  ((List.range p.objs.length).all fun s => !((p.get s).opened || inFrame p s) || m.contains s) &&
   (List.range q.objs.length).all fun t => objLe p m (m.getD t 0) (q.get t)
 
-/-- A guess at `m`, checked by `entails`. -/
+/-- What keeps `s` alive, the nearest first. -/
+def lendersOf (p : St) : Nat → List Nat → List Nat
+  | 0, _ => []
+  | n + 1, ls => ls ++ lendersOf p n (ls.flatMap fun l => (p.get l).lenders).eraseDups
+
+/-- Whether the first state's object `l` may be what the second says `o'` of, by itself. -/
+def like (p : St) (l : Nat) (o' : Obj) : Bool :=
+  let o := p.get l
+  decide (o'.own ≤ o.own) && (!o'.outer || o.outer || o.persistent) && o'.opened == o.opened && o'.untouched == o.untouched &&
+    o'.place == o.place
+
+/-- A guess at `m`, checked by `entails`: the objects that variables and known fields lead to, then those that only
+lend, which the second state may name by another of the chain. -/
 def guess (p q : St) : List Nat := Id.run do
   let mut m : List (Nat × Nat) := []
   let mut work : List (Val × Val) := q.env.filterMap fun (x, w') => (lookup x p.env).map (·, w')
@@ -52,16 +65,18 @@ def guess (p q : St) : List Nat := Id.run do
   while n > 0 do
     n := n - 1
     match work with
-    | [] => break
     | (.ref s, .ref t) :: rest | (.flag s, .flag t) :: rest =>
       if (lookup t m).isSome then work := rest else
       m := (t, s) :: m
-      let o := p.get s
-      let o' := q.get t
-      work := rest ++ (o'.slots.filterMap fun (i, w') => (lookup i o.slots).map (·, w')) ++
-        (if o'.lenders.length = o.lenders.length then (o.lenders.zip o'.lenders).map fun (a, b) => (.ref a, .ref b) else [])
+      work := rest ++ (q.get t).slots.filterMap fun (i, w') => (lookup i (p.get s).slots).map (·, w')
     | _ :: rest => work := rest
-  -- what is left: the lenders of what was found, in order
+    | [] =>
+      let left := m.reverse.findSome? fun (t, s) => (q.get t).lenders.findSome? fun l' =>
+        if (lookup l' m).isSome then none else
+          ((lendersOf p 20 (p.get s).lenders).find? fun l => like p l (q.get l') && !m.any (·.2 == l)).map (·, l')
+      match left with
+      | some (l, l') => work := [(.ref l, .ref l')]
+      | none => break
   return (List.range q.objs.length).map fun t => (lookup t m).getD (p.objs.length)
 
 /-! ## The walk -/
@@ -153,6 +168,7 @@ def findSig (f : String) (l : List (String × Sig)) : Option Sig := lookupS l wh
 def retOk (_c : Ctx) (p : St) (a : Arg) : R Unit := do
   let w ← p.arg a
   let p ← consume (noFlags p) w
+  if (List.range p.objs.length).any (inFrame p) then .error "an object of the frame is left when the function returns"
   if (List.range p.objs.length).all fun s => !(p.get s).opened then .ok ()
   else .error "an object is left with its fields taken out"
 
@@ -192,7 +208,9 @@ end
 def start (p : St) : List Param → St
   | [] => p
   | q :: qs =>
-    if q.obj then start ((p.push (if q.borrow then { outer := true } else { own := 1 })).bind q.x (.ref p.objs.length)) qs
+    if q.obj then
+      start ((p.push (if q.borrow then { outer := true, untouched := q.untouched } else { own := 1 })).bind q.x
+        (.ref p.objs.length)) qs
     else start (p.bind q.x (.imm none)) qs
 
 /-- Whether a number names one block: the semantics here takes the first of two, a compiler perhaps the

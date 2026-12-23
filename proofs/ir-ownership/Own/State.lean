@@ -18,17 +18,24 @@ structure Param where
   x : Nat
   borrow : Bool
   obj : IsObj
+  /-- Of a borrowed object: the function leaves it untouched. It never counts it, never asks whether it is
+  shared, never puts it anywhere or returns it, and gives it only to parameters that promise the same; so an
+  object its caller holds once is held once after the call, too. -/
+  untouched : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
 inductive Expr where
   /-- A constructor: its kind, whether it has fields of any sort, its object fields. -/
   | ctor (tag : Kind) (isRef : Bool) (ys : List Arg)
+  /-- A constructor with fields in the function's own stack frame, at the place that the variable `x` has there. -/
+  | frame (x : Nat) (tag : Kind) (ys : List Arg)
   /-- A constructor with fields, written into the cell of `x`, which is given up; into a new one if `x`
   is a tagged scalar. -/
   | reuse (x : Nat) (tag : Kind) (ys : List Arg)
   | proj (i x : Nat)
-  /-- Some field of `x`, not said which: an array's element. -/
-  | elem (x : Nat)
+  /-- Some field of `x`, not said which: an array's element; or `d`, which stands for one it has not. Neither is counted
+  for the function. -/
+  | elem (d : Arg) (x : Nat)
   /-- The number at place `k` of `x` (`uproj`, `sproj`); of a boxed number, or of a small one, itself (`unbox`,
   `k = 0`). -/
   | scalar (k x : Nat)
@@ -160,12 +167,19 @@ def pick (t : Nat) : List Alt → Option Alt
   | .ctor k r b :: as => if k.1 = t then some (.ctor k r b) else pick t as
   | .default b :: as => (pick t as).orElse fun _ => some (.default b)
 
+/-- The heap once `v` is counted once more, if it is there: numbers and persistent objects are not. -/
+def oneMore (H : Heap) : V → Option Heap
+  | .imm _ => some H
+  | .ptr a => (H a).map fun c => if c.count = 0 then H else H.set a (some { c with count := c.count + 1 })
+
 /-- What evaluating an expression does, but for calls. -/
 inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
   | imm {H e t ys} : Eval P H e (.ctor t false ys) (.ok H (.imm t.1))
   /-- (What was in memory where the new object is: any numbers.) -/
   | ctor {H e t ys a w} : H a = none →
       Eval P H e (.ctor t true ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
+  | frame {H e x t ys a w} : H a = none →
+      Eval P H e (.frame x t ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
   | reuseNew {H e x t ys n a w} : e x = .imm n → H a = none →
       Eval P H e (.reuse x t ys) (.ok (H.set a (some ⟨1, t, ys.map e.arg, w⟩)) (.ptr a))
   /-- (It keeps the cell's numbers.) -/
@@ -180,9 +194,13 @@ inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
   | projNone {H e i x a c} : e x = .ptr a → H a = some c → c.fields[i]? = none →
       Eval P H e (.proj i x) .confused
   | projImm {H e i x n} : e x = .imm n → Eval P H e (.proj i x) .confused
-  | elem {H e x a c v} : e x = .ptr a → H a = some c → v ∈ c.fields → Eval P H e (.elem x) (.ok H v)
-  | elemDead {H e x a} : e x = .ptr a → H a = none → Eval P H e (.elem x) .bad
-  | elemImm {H e x n} : e x = .imm n → Eval P H e (.elem x) .confused
+  | elem {H e d x a c v} : e x = .ptr a → H a = some c → v ∈ c.fields → Eval P H e (.elem d x) (.ok H v)
+  /-- `lean_array_get_borrowed` counts what it gives instead, for nobody. -/
+  | elemElse {H e d x a c H'} : e x = .ptr a → H a = some c → oneMore H (e.arg d) = some H' →
+      Eval P H e (.elem d x) (.ok H' (e.arg d))
+  | elemElseDead {H e d x a c} : e x = .ptr a → H a = some c → oneMore H (e.arg d) = none → Eval P H e (.elem d x) .bad
+  | elemDead {H e d x a} : e x = .ptr a → H a = none → Eval P H e (.elem d x) .bad
+  | elemImm {H e d x n} : e x = .imm n → Eval P H e (.elem d x) .confused
   | scalar {H e k x a c} : e x = .ptr a → H a = some c → Eval P H e (.scalar k x) (.ok H (.imm (c.nums k)))
   | scalarImm {H e x n} : e x = .imm n → Eval P H e (.scalar 0 x) (.ok H (.imm n))
   | scalarNone {H e k x n} : e x = .imm n → Eval P H e (.scalar (k + 1) x) .confused

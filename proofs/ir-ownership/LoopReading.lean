@@ -21,8 +21,8 @@ def ren (T : List (Nat × String)) (x : Nat) : Nat := 16 * x + (match T.lookup x
 
 def renA (T : List (Nat × String)) : Arg → Arg | .var x => .var (ren T x) | .erased => .erased
 def renE (T : List (Nat × String)) : Expr → Expr
-  | .ctor k r ys => .ctor k r (ys.map (renA T)) | .reuse x k ys => .reuse (ren T x) k (ys.map (renA T))
-  | .proj i x => .proj i (ren T x) | .elem x => .elem (ren T x) | .scalar k x => .scalar k (ren T x) | .const f => .const f
+  | .ctor k r ys => .ctor k r (ys.map (renA T)) | .frame x k ys => .frame (ren T x) k (ys.map (renA T)) | .reuse x k ys => .reuse (ren T x) k (ys.map (renA T))
+  | .proj i x => .proj i (ren T x) | .elem d x => .elem (renA T d) (ren T x) | .scalar k x => .scalar k (ren T x) | .const f => .const f
   | .call f ys => .call f (ys.map (renA T)) | .pap f ys => .pap f (ys.map (renA T)) | .ap f ys => .ap (ren T f) (ys.map (renA T))
   | .leaf s => .leaf s | .boxed x => .boxed (ren T x) | .num n => .num n | .small x => .small (ren T x) | .isShared x => .isShared (ren T x)
 def renP (T : List (Nat × String)) (p : Param) : Param := { p with x := ren T p.x }
@@ -71,7 +71,7 @@ def entry (ps : List Param) (ws : List String) (us : List Nat) : Option Two := d
   let mut ws := ws; let mut us := us
   for q in ps do
     if q.obj then
-      let (t', r, ws', us') ← shape ws t us (if q.borrow then { outer := true } else { own := 1 })
+      let (t', r, ws', us') ← shape ws t us (if q.borrow then { outer := true, untouched := q.untouched } else { own := 1 })
       t := { t' with p := t'.p.bind q.x (.ref r) }; ws := ws'; us := us'
     else
       let "any" :: ws' := ws | none

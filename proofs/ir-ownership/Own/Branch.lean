@@ -15,20 +15,6 @@ theorem tagOf_waits {wait v} (h : Waits α wait Hv H') : tagOf H' v = tagOf Hv v
     · simp only [tagOf, h1, h2]
     · simp only [tagOf, h1, h2, Option.map_some]
 
-theorem lendOne_len {p w} : (lendOne p w).objs.length = p.objs.length := by
-  unfold lendOne; split
-  · simp only; split
-    · rfl
-    · simp
-  · rfl
-
-theorem openObj_len {p s} : (openObj p s).objs.length = p.objs.length := by
-  have : ∀ (ks : List (Nat × Val)) (p : St), (ks.foldl (fun p k => lendOne p k.2) p).objs.length = p.objs.length := by
-    intro ks; induction ks with
-    | nil => intro p; rfl
-    | cons k ks ih => intro p; simp only [List.foldl_cons]; rw [ih, lendOne_len]
-  simp [openObj, this]
-
 theorem enter_len' {p q : St} {x w names k} (h : enter p x w names (some k) = .ok (some q)) : q.objs.length = p.objs.length := by
   obtain ⟨k, r⟩ := k
   have key : ∀ {b : Prop} [Decidable b] {o1 o2 : Option St}, (Except.ok (if b then o1 else o2) : R _) = .ok (some q) →

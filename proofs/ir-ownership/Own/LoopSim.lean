@@ -64,7 +64,7 @@ theorem newOnly_ok (hr : RelX P s H H' e e') {is js s1 js1 u r N} {t : Term} (h 
 
 theorem sameExpr_call {c : Both} {ex f zs} (h : sameExpr c s ex (.call f zs) = true) : ∃ ys, ex = .call f ys := by
   cases ex <;> simp only [sameExpr, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h
-  obtain ⟨⟨⟨h1, _⟩, _⟩, _⟩ := h; subst h1; exact ⟨_, rfl⟩
+  obtain ⟨⟨⟨⟨h1, _⟩, _⟩, _⟩, _⟩ := h; subst h1; exact ⟨_, rfl⟩
 
 /-- One step of both. -/
 theorem same_step (hc : Changed P Q me cs old new loops) (hr : RelX P s H H' e e') {i j is js t u s1 r N}

@@ -51,6 +51,8 @@ structure Param where
   x : Nat
   borrow : Bool
   ty : String
+  /-- Borrowed, and promised to be left untouched. -/
+  untouched : Bool := false
   deriving BEq, Repr, Inhabited
 
 mutual
@@ -157,7 +159,7 @@ def pCtor : P Ctor := return ⟨← tok, ← nat, ← nat, ← nat, ← nat⟩
 def pParam : P Param := do
   let x ← nat
   let b ← tok
-  return ⟨x, b == "b", ← tok⟩
+  return ⟨x, b != "o", ← tok, b == "u"⟩
 
 def pExpr : P Expr := do
   match ← tok with
@@ -259,7 +261,7 @@ def wArg : Arg → List String → List String
   | .erased, acc => "_" :: acc
 def wCtor (c : Ctor) (acc : List String) :=
   toString c.ssize :: toString c.usize :: toString c.size :: toString c.cidx :: c.name :: acc
-def wParam (p : Param) (acc : List String) := p.ty :: (if p.borrow then "b" else "o") :: toString p.x :: acc
+def wParam (p : Param) (acc : List String) := p.ty :: (if p.untouched then "u" else if p.borrow then "b" else "o") :: toString p.x :: acc
 def wExpr (e : Expr) (acc : List String) : List String :=
   match e with
   | .ctor c ys => wList wArg ys (wCtor c ("ctor" :: acc))
@@ -930,7 +932,10 @@ def run (fn : Fn) : Nat → List Join → List Instr → Term → M Unit
     match ← getVar x with
     | .token _ => setVar x .gone
     | .imm _ | .flag _ => pure ()   -- `lean_del_object` checks
-    | .ref _ => let _ ← empty x
+    | .ref s =>
+      let o ← obj s
+      -- (an object of the frame is gone from here on; what its fields hold is the function's, as before)
+      if o.frame then setObj s { o with frame := false, slots := [] } else let _ ← empty x
     | _ => no s!"del of x_{x}, not an object"
     run fn fuel joins rest t
 

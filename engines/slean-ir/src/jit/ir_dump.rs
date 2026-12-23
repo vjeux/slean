@@ -14,6 +14,7 @@ use slean_base::hash::table::by_key;
 
 use crate::name::Name;
 use crate::opt::loops::{Shapes, Unpacked};
+use crate::opt::own::Sigs;
 use crate::opt::reuse::{Reused, Waiting, join_numbers, second_check};
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, ExternEntry, FnBody, Instr, IrType, LitVal, Param, Terminal,
@@ -109,11 +110,16 @@ impl Out {
         ys.iter().for_each(|y| self.arg(y));
     }
 
-    fn params(&mut self, ps: &[Param]) {
+    /// Each parameter: taken (`o`), borrowed (`b`), or left untouched as `untouched` says (`u`).
+    fn params(&mut self, ps: &[Param], untouched: &[bool]) {
         self.t(ps.len());
-        for p in ps {
+        for (k, p) in ps.iter().enumerate() {
             self.t(p.x);
-            self.t(if p.borrow { "b" } else { "o" });
+            self.t(match (p.borrow, untouched.get(k)) {
+                (true, Some(true)) => "u",
+                (true, _) => "b",
+                (false, _) => "o",
+            });
             self.ty(&p.ty);
         }
     }
@@ -217,7 +223,7 @@ impl Out {
                 Instr::Jdecl(j, ps, jb) => {
                     self.t("block");
                     self.t(j);
-                    self.params(ps);
+                    self.params(ps, &[]);
                     self.body(jb);
                 }
                 Instr::Set(x, i, y) => {
@@ -308,20 +314,15 @@ impl Out {
 }
 
 /// What the ownership checker (`opt::own`) says of `d`: `yes` and the certificate, `no` and why, or
-/// `skip` for a function outside its proof, with an object in its frame or a result in registers.
+/// `skip` for a function outside its proof.
 fn verdict(d: &Decl, notes: &Notes, sigs: &Sigs) -> String {
-    if !notes.stack.is_empty() || notes.returned.is_some() {
-        return "skip".into();
-    }
-    match crate::opt::own::certify(d, sigs) {
+    let frame = notes.stack.iter().copied().collect();
+    match crate::opt::own::certify(d, &frame, sigs) {
         Ok(c) => format!("yes {c}"),
         Err(e) if ["reset", "reuse that keeps a tag"].contains(&&*e) => "skip".into(),
         Err(e) => format!("no {e}"),
     }
 }
-
-/// What the ownership checker knows of the functions called.
-type Sigs<'a> = dyn Fn(&Name) -> Option<crate::opt::own::Sig> + 'a;
 
 /// The lines for `d`: the function, and what the ownership checker says of it, given `sigs`; `env` as in [`line`].
 pub(super) fn lines(
@@ -335,7 +336,7 @@ pub(super) fn lines(
         return String::new();
     }
     let own = verdict(d, notes, sigs).replace('\n', " ");
-    format!("{}\nown {own}\n", line(d, path, notes, env))
+    format!("{}\nown {own}\n", line(d, path, notes, env, sigs))
 }
 
 /// `old`, and what both checks say of `new`, made of it, and of copies of that damaged on purpose
@@ -362,7 +363,7 @@ pub(super) fn damaged(old: &Decl, new: &Reused, env: &dyn super::JitEnv, sigs: &
         body,
         info: info.clone(),
     };
-    let mut out = format!("was {}\n", line(old, Path::Executable, &notes, env));
+    let mut out = format!("was {}\n", line(old, Path::Executable, &notes, env, sigs));
     let mut say = |waiting: &Waiting, body: FnBody| {
         let mut w = Out("waits".into());
         let sorted = by_key(waiting);
@@ -429,7 +430,7 @@ pub(super) fn damaged_loop(
         d
     };
     let notes = Notes::default();
-    let written = |d: &Decl| line(d, Path::Executable, &notes, env);
+    let written = |d: &Decl| line(d, Path::Executable, &notes, env, sigs);
     let mut alone = Out("alone".into());
     let mut called = Vec::new();
     was.callees(&mut called);
@@ -449,7 +450,7 @@ pub(super) fn damaged_loop(
     };
     from(&mut out, old, new.state());
     say(&mut out, "nothing", old, new.decl(), new.state());
-    let is_element = |f: &Name| sigs(f).is_some_and(|s| s.element);
+    let is_element = |f: &Name| sigs(f).is_some_and(|s| s.element.is_some());
     // (which of them, so that no more than `some` are left)
     let step = |copies: usize, some: usize| copies.div_ceil(some).max(1);
     // (of a long function some)
@@ -477,8 +478,9 @@ pub(super) fn damaged_loop(
 }
 
 /// The line for `d`, compiled on `path` with `notes`; `env` has its callees (a constant's body says what it holds,
-/// unless an initializer sets it).
-fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv) -> String {
+/// unless an initializer sets it), and `sigs` says what each promises.
+fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sigs) -> String {
+    let untouched = |f: &Name| sigs(f).map_or(Vec::new(), |s| s.untouched);
     let Decl::Fdecl {
         name,
         params,
@@ -496,7 +498,7 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv) -> String 
         Path::Jit => "jit",
     });
     o.word(&name.to_string());
-    o.params(params);
+    o.params(params, &untouched(name));
     o.ty(ty);
     o.t("notes");
     // (whether counts are kept as if the program had one thread: never; the IR of a known bug has 1)
@@ -529,7 +531,7 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv) -> String 
                     Decl::Fdecl { .. } => "code",
                     Decl::Extern { .. } => "extern",
                 });
-                o.params(g.params());
+                o.params(g.params(), &untouched(f));
                 match &*g {
                     Decl::Fdecl { ty, .. } => {
                         o.ty(ty);

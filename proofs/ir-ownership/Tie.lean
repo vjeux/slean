@@ -76,12 +76,13 @@ def main (as : List String) : IO UInt32 := do
         | .error e => IO.println s!"unreadable: {e}"; return 1
         | .ok (g, _) =>
           n := n + 1
-          let v := verdict g
-          last := some g; lastYes := v.startsWith "yes"
-          if v.startsWith "yes" then yes := yes + 1 else if v.startsWith "no" then no := no + 1 else skip := skip + 1
-          if own != "own " ++ v then
+          let own := (own.drop 4).toString
+          let v := verdict g own
+          last := some g; lastYes := v == "yes"
+          if v == "yes" then yes := yes + 1 else if v == "no" then no := no + 1 else skip := skip + 1
+          if own.startsWith "yes" && v != "yes" then
             diff := diff + 1
-            if diff ≤ 8 then IO.println s!"DIFFERENT {g.name}\n  slean: {(own.drop 4).toString.take 400}\n  Lean:  {v.take 400}"
+            if diff ≤ 8 then IO.println s!"DIFFERENT {g.name}\n  slean: {own.take 400}\n  Lean:  {v.take 400}"
   IO.println s!"{n} functions: {yes} yes, {no} no, {skip} not in the proof; {diff} differ"
   if sames > 0 then IO.println s!"second check: {sames} asked, {same1} yes, {both} with a yes of both; {diff2} differ"
   if loops.asked > 0 then

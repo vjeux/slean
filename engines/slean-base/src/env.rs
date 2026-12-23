@@ -592,10 +592,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "compact",
         "A native value an `.olean` cannot hold is named by its class's finalizer (spec 017 FR1).",
     ),
-    e(
-        "stack-sentinel",
-        "The constructors spec 015 FR25 would keep on the stack are heap-allocated and checked exclusive where they die: a retained one aborts (FR24's escape analysis checked).",
-    ),
 ];
 
 fn listed(list: &[Entry], name: &str) -> bool {

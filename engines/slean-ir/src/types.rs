@@ -497,12 +497,6 @@ impl Signature {
         Signature { decl: d, is_c }
     }
 
-    /// An extern whose call is the C function that it names.
-    #[cfg(test)]
-    pub(crate) fn of_c(d: Decl) -> Signature {
-        Signature::new(Arc::new(d), |_| true)
-    }
-
     /// spec 015 FR93: the C function that a call of this extern is, by its symbol, where its module's C is part of stock
     /// Lean's process, or slean runs the function in its place ([`crate::interp::Env::stock_links`]). Any other extern is
     /// the wrapper that a library has of it, whatever C function it names: its definition may say something else than

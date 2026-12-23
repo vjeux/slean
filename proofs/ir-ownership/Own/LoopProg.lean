@@ -18,6 +18,7 @@ theorem eval_world (hw : SameWorld P Q) {H e ex r} (h : Eval Q H e ex r) : Eval 
   | leaf h => rw [h2]; exact .leaf h
   | imm => exact .imm
   | ctor h => exact .ctor h
+  | frame h => exact .frame h
   | reuseNew a b => exact .reuseNew a b
   | reuse a b c d => exact .reuse a b c d
   | reuseBad a b => exact .reuseBad a b
@@ -26,6 +27,8 @@ theorem eval_world (hw : SameWorld P Q) {H e ex r} (h : Eval Q H e ex r) : Eval 
   | projNone a b c => exact .projNone a b c
   | projImm a => exact .projImm a
   | elem a b c => exact .elem a b c
+  | elemElse a b c => exact .elemElse a b c
+  | elemElseDead a b c => exact .elemElseDead a b c
   | elemDead a b => exact .elemDead a b
   | elemImm a => exact .elemImm a
   | scalar a b => exact .scalar a b
@@ -82,13 +85,21 @@ theorem chk_call {x o f ys q} (hg : FnOk P g cert) (h : Sat P H F top W [] α e 
     have hσ := hg.callees f σ (findSig_mem hσ)
     subst hσ
     obtain ⟨p1, h2, h1⟩ := bind_ok h1
-    obtain ⟨rfl, rfl⟩ : q1 = (result p1 o { own := 1 }).1 ∧ w = (result p1 o { own := 1 }).2 := by
+    obtain ⟨ws, h3, h1⟩ := bind_ok h1
+    generalize hks : heldStill (tidy p) p1 (P.sig f) ws = ks at h1
+    split at h1
+    · cases h1
+    obtain ⟨rfl, rfl⟩ : q1 = (result (reopen p1 ks) o { own := 1 }).1 ∧ w = (result (reopen p1 ks) o { own := 1 }).2 := by
       rw [Except.ok.inj h1]; exact ⟨rfl, rfl⟩
-    obtain ⟨hl, F1, s1, _, f1, d1, _, hpre⟩ := call_ok (tidy_ok h).1 h2
+    obtain ⟨hl, F1, s1, _, f1, d1, _, hpre, hk, hn⟩ := call_ok (tidy_ok h).1 h2 h3
+    rw [hks] at hpre hk hn
     refine ⟨F1, _, by simpa using hl, hpre, fun H' v hp hv => ?_⟩
-    obtain ⟨F2, top2, L, s2, _⟩ := after_ok s1 f1 d1 hp
-    obtain ⟨α', s3, hw, _⟩ := result_ok s2 hv
-    exact ⟨F2, top2, _, α', bind_env s3 hw⟩
+    obtain ⟨F2, top2, L, s2, _, hsame⟩ := after_ok s1 f1 d1 (fun t ht => ⟨(hk t ht).1, (hk t ht).2.1⟩) hp
+    obtain ⟨F3, s3, _⟩ := reopen_ok s2 hn fun t ht => by
+      obtain ⟨h4, h5, h6, a, c, h7, h8, h9, _⟩ := hk t ht
+      exact ⟨h4, h5, h6, a, c, h7, by rw [hsame t a ht h7]; exact h8, h9⟩
+    obtain ⟨α', s4, hw, _⟩ := result_ok s3 hv
+    exact ⟨F3, top2, _, α', bind_env s4 hw⟩
 
 /-- A closure applied in checked code. -/
 theorem chk_apply {x o y ys q} (h : Sat P H F top W [] α e p) (hq : step g.callees findSig p (.vdecl x o (.ap y ys)) = .ok q) :
@@ -109,9 +120,10 @@ theorem chk_apply {x o y ys q} (h : Sat P H F top W [] α e p) (hq : step g.call
   obtain ⟨s2, m2⟩ := tidy_ok s1
   have s2 := s2.gv_congr (gv' := ownedV (given ((Arg.var y :: ys).map e.arg)) ((Arg.var y :: ys).map e.arg))
     fun a => by rw [ownedV_given]; simp
-  have hpre := s2.pre (tidy_nodeps p1) fun a ha => by rw [borrowedV_given] at ha; cases ha
+  have hpre := s2.pre (tidy_nodeps p1) (ks := []) (fun a ha => by rw [borrowedV_given] at ha; cases ha)
+    (fun a ha => by have := looseV_sub ha; rw [borrowedV_given] at this; cases this) (fun _ hs => by cases hs)
   refine ⟨F1, _, hpre, fun H' v hp hv => ?_⟩
-  obtain ⟨F2, top2, L, s3, _⟩ := after_ok s2 ((f0.same m1).same m2) (tidy_nodeps p1) hp
+  obtain ⟨F2, top2, L, s3, _⟩ := after_ok s2 ((f0.same m1).same m2) (tidy_nodeps p1) (fun _ hs => by cases hs) hp
   obtain ⟨α', s4, hw, _⟩ := result_ok s3 hv
   exact ⟨F2, top2, _, α', bind_env s4 hw⟩
 
@@ -162,13 +174,14 @@ theorem also (hP : ProgOk P) (hR : Replaced P Q) {n c r} (hr : Run Q n c r) : Al
       obtain ⟨_, _, hc⟩ := bind_ok hc
       obtain ⟨_, h1, _⟩ := bind_ok hc
       have s0 : Sat P H F top W (ownedV g.sig.params vs) (fun _ => .imm 0) (fun _ => .imm 0) {} := by
-        refine ⟨hpre.inv.congr fun a => by simp [held, sumTo], fun a c hc hne => .inl (hpre.full a c hc hne), ?_, ?_,
-          hpre.const, fun a ha => ?_⟩
+        refine ⟨hpre.inv.congr fun a => by simp [held, sumTo],
+          fun a c hc hne => .inl ⟨(hpre.full a c hc hne).1, fun s hs => by simp at hs⟩, ?_, ?_, hpre.const, fun a ha => ?_⟩
         · intro x w hx; simp [lookup] at hx
         · intro s hs; simp at hs
         · obtain ⟨h2, h3, h4, h5, _⟩ := hpre.priv a ha
           exact ⟨h2, h3, h4, h5, fun s hs => by simp at hs⟩
-      obtain ⟨α', s1⟩ := start_ok s0 hl ha hpre.borrowed fun a ha => (hpre.priv a ha).2.2.2.2
+      obtain ⟨α', s1⟩ := start_ok s0 hl ha hpre.borrowed (fun a c hc hne => (hpre.full a c hc hne).2)
+        fun a ha => (hpre.priv a ha).2.2.2.2
       rw [chkB_mk] at h1
       obtain ⟨m, h2, h3⟩ := ih cert F top W α' _ hg s1 h1
       exact ⟨m + 1, Nat.succ_le_succ h2, .fn hf hl ha' h3⟩
@@ -191,8 +204,8 @@ theorem also (hP : ProgOk P) (hR : Replaced P Q) {n c r} (hr : Run Q n c r) : Al
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨q1, w, h2, e1⟩ := chk_let h1
     subst e1
-    obtain ⟨F1, top1, α1, s1, _, hw, _⟩ := (eval_ok (tidy_ok h).1 (tidy_nodeps p) h2 hx).2 _ _ rfl ho
-    obtain ⟨m, h3, h4⟩ := ih cert F1 top1 W α1 _ hg (bind_env s1 hw) hq
+    obtain ⟨F1, top1, α1, _, s1, _, hw, _⟩ := (eval_ok (tidy_ok h).1 (tidy_nodeps p) h2 hx).2 _ _ rfl ho
+    obtain ⟨m, h3, h4⟩ := ih cert F1 top1 _ α1 _ hg (bind_env s1 hw) hq
     exact ⟨m, h3, .bind hx ho h4⟩
   | callBad _ ih =>
     intro cert F top W α p hg h hq

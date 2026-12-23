@@ -4,9 +4,10 @@
 //! lowers for `Init`, as a library, as an executable and just in time, and the IR of known bugs, which
 //! it must refuse. It is not proved: its "yes" is evidence. A "no" is one instruction to look at.
 //!
-//! The other three are proved (`proofs/ir-ownership/Own/`), and slean has them in Rust: here the two
-//! versions must say the same, down to the certificate, of every function of `Init`, and of copies
-//! damaged on purpose of those whose cells it reuses and of those whose loops it unpacks.
+//! The other three are proved (`proofs/ir-ownership/Own/`), and slean has them in Rust. Here every yes of
+//! slean's first check, for each function of `Init` as it's lowered, comes with a certificate that the proved
+//! one must accept; the other two must say the same in both versions. So it is for copies damaged on purpose,
+//! too, of the functions whose cells slean reuses and of those whose loops it unpacks.
 
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -33,8 +34,9 @@ const EXPECTED: [&str; 3] = [
 /// has to write it down on the instruction. `flag` is written by hand: it asks whether an object is
 /// shared, counts it once more and then changes it, which the checker once accepted. The two `cell`s are
 /// what the reuse of cells (spec 048 FR5) must not do: write into a cell of another layout but the same
-/// size, and into one nobody asked whether it is shared.
-const BUGS: [(&str, &str, &str); 8] = [
+/// size, and into one nobody asked whether it is shared. `frame` reads an object of the function's frame that
+/// is gone (spec 015 FR25).
+const BUGS: [(&str, &str, &str); 9] = [
     ("chain", "a04", "is claimed to be unique, returned"),
     (
         "many",
@@ -59,6 +61,21 @@ const BUGS: [(&str, &str, &str); 8] = [
         "f",
         "is changed, and something else may hold it",
     ),
+    (
+        "frame",
+        "String.Pos.get!",
+        "is read after it may have been freed",
+    ),
+];
+
+/// What the proved check refuses of what the passes make of `Init`, on each path: functions with an object in
+/// their frame, other functions, loops with their state in variables, functions that write into a freed cell
+/// (spec 048 FR9). Each is compiled as it was, which is right and slower, and nothing else says so: these
+/// numbers may only fall.
+const REFUSED: [(&str, [usize; 4]); 3] = [
+    ("lib", [0, 0, 0, 0]),
+    ("exe", [0, 0, 10, 0]),
+    ("jit", [0, 0, 0, 0]),
 ];
 
 /// How long each step may take.
@@ -151,7 +168,7 @@ struct Checkers {
 }
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
-const THEOREMS: usize = 5;
+const THEOREMS: usize = 6;
 
 /// Copies the project's sources from `from` to `to`, refusing a proof that is none.
 fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
@@ -368,6 +385,48 @@ fn passes_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, 
     ))
 }
 
+/// What slean's log `jit` tells of functions that the check refused, on `path`; an error unless they are as many
+/// as [`REFUSED`] has.
+fn refused(path: &str, log: &str) -> Result<String, String> {
+    const KINDS: [&str; 4] = [
+        "with an object in the frame",
+        "other functions",
+        "loops",
+        "writes into a freed cell",
+    ];
+    let kind = |l: &str| {
+        let made = |what: &str| l.starts_with(what) && l.contains(" refused: ");
+        let is = [
+            l.starts_with("as it was (frame): "),
+            l.starts_with("as it was: "),
+            made("loop: "),
+            made("reuse: "),
+        ];
+        is.iter().position(|is| *is)
+    };
+    let mut now = [0; 4];
+    for k in log.lines().filter_map(kind) {
+        now[k] += 1;
+    }
+    let (_, most) = (REFUSED.iter().find(|r| r.0 == path)).ok_or("no such path")?;
+    let told = KINDS.iter().zip(now).map(|(k, n)| format!("{n} {k}"));
+    let told = told.collect::<Vec<_>>().join(", ");
+    if now == *most {
+        return Ok(told);
+    }
+    let worse = now.iter().zip(most).any(|(n, m)| n > m);
+    let which = log.lines().filter(|l| kind(l).is_some());
+    Err(format!(
+        "{path}: the check refused {told}, {} {most:?}: {}",
+        if worse {
+            "more than"
+        } else {
+            "fewer than the test says, write the new number down there instead of"
+        },
+        which.collect::<Vec<_>>().join("; ")
+    ))
+}
+
 /// The checker's answer on `dump`.
 fn check(checker: &Path, dump: &Path, dir: &Path) -> Result<Said, String> {
     let mut cmd = Command::new(checker);
@@ -435,7 +494,8 @@ pub fn run(stock: &Path) -> Result<(), String> {
         let dump = dir.join(format!("{name}.dump"));
         let damage = dir.join(format!("{name}.damage"));
         let mut cmd = Command::new(target.join("release").join("slean-ir"));
-        let mut log = format!("ir-dump={}", dump.display());
+        let jit = dir.join(format!("{name}.log"));
+        let mut log = format!("ir-dump={},jit={}", dump.display(), jit.display());
         if path == "exe" {
             log += &format!(",ir-damage={}", damage.display());
         }
@@ -449,6 +509,11 @@ pub fn run(stock: &Path) -> Result<(), String> {
         if !dump.is_file() {
             return Err(format!("{name}: no IR was written (SLEAN_LOG=ir-dump)"));
         }
+        // (no file: nothing to say)
+        match refused(path, &std::fs::read_to_string(&jit).unwrap_or_default()) {
+            Ok(told) => println!("ir-ownership: {name}: compiled as they were: {told}"),
+            Err(e) => red.push(e),
+        }
         let said = check(&checker, &dump, &dir)?;
         println!(
             "ir-ownership: {name}: {} functions read, {} refused as expected",
@@ -460,8 +525,8 @@ pub fn run(stock: &Path) -> Result<(), String> {
         }
         match tie(&checkers, &dump, &dir) {
             Ok(t) => println!(
-                "ir-ownership: {name}: slean's checker says what the proved one does of {} functions, yes to {}",
-                t.functions, t.yes
+                "ir-ownership: {name}: slean's checker says yes to {} functions of {}, and the proved one to each",
+                t.yes, t.functions
             ),
             Err(e) => red.push(e),
         }
@@ -493,6 +558,31 @@ mod tests {
 
     fn said(out: &str) -> Result<Said, String> {
         parse(out)
+    }
+
+    /// spec 048 FR9: a function refused that wasn't fails, and so does one refused no more until the number says
+    /// so; other lines of the log count for nothing.
+    #[test]
+    fn a_refusal_more_or_less_than_the_number_fails() {
+        let (_, [frame, other, loops, cells]) = REFUSED[1];
+        let log = |frame: usize, other: usize, loops: usize, cells: usize| {
+            "as it was (frame): M.f: why\n".repeat(frame)
+                + &"as it was: M.f: why\n".repeat(other)
+                + &"loop: M.f refused: why\nloop: M.g: shapes 1 2 any\n".repeat(loops)
+                + &"reuse: M.f refused: why\nreuse: M.g: 2 cells\n".repeat(cells)
+        };
+        assert!(refused("exe", &log(frame, other, loops, cells)).is_ok());
+        for more in [
+            log(frame + 1, other, loops, cells),
+            log(frame, other + 1, loops, cells),
+            log(frame, other, loops + 1, cells),
+            log(frame, other, loops, cells + 1),
+        ] {
+            assert!(refused("exe", &more).unwrap_err().contains("more than"));
+        }
+        let fewer = refused("exe", &log(frame, other, loops - 1, cells));
+        assert!(fewer.unwrap_err().contains("fewer than"));
+        assert!(refused("other", "").is_err());
     }
 
     /// spec 048 FR3: a run that read nothing, or could not read a line, is an error, not a pass.

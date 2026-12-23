@@ -264,7 +264,7 @@ theorem sameDec (hr : RelX P s H H' e e') {c : Both} {x k v k' s2 r'}
     rcases drop_waits (O := fun a => W.priv a ∨ ∃ t, (p1.get t).opened = true ∧ α t = .ptr a) hd hr.waits
       (fun r i a hm ha => .inr ⟨r, by have := ho r i (by simpa using hm); simpa [tidy_get] using this, ha⟩)
       (fun a ha => (hO a ha).2) (fun b c hb hc a ha hm => by
-        have hF : F1 b = c.fields := Classical.byContradiction fun h8 => hb (t1.full b c hc h8)
+        have hF : F1 b = c.fields := Classical.byContradiction fun h8 => hb ((t1.full b c hc h8).imp_left And.left)
         have hbt : b < top := t1.inv.lt hc
         have := refs_pos (F := F1) (a := a) hbt (by rw [hF]; exact hm)
         have := (hO a ha).1; omega) with ⟨_, h9⟩ | ⟨H1', H1, h8, h9, h10⟩

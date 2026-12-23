@@ -874,7 +874,7 @@ impl<'a> Pass<'a> {
 }
 
 /// `d` with the copy of its loop, and the state that is for, unless there is nothing to gain.
-fn propose(d: &Decl) -> Option<(Decl, JoinPointId, Shapes)> {
+pub fn propose(d: &Decl) -> Option<Unpacked> {
     let Decl::Fdecl {
         name,
         params,
@@ -980,7 +980,11 @@ fn propose(d: &Decl) -> Option<(Decl, JoinPointId, Shapes)> {
             body: b,
             info,
         };
-        return Some((new, l, state));
+        return Some(Unpacked {
+            decl: new,
+            copy: l,
+            state,
+        });
     }
     None
 }
@@ -993,11 +997,11 @@ pub struct Shapes {
 }
 
 impl Shapes {
-    /// For the check, given the function's parameters.
-    fn state(&self, params: &[Param]) -> Option<State> {
+    /// For the check, given the function's parameters and what it promises.
+    fn state(&self, params: &[Param], untouched: &[bool]) -> Option<State> {
         let mut parts = Vec::new();
         self.of.iter().for_each(|h| h.parts(&mut parts));
-        State::new(params, &parts, &self.vars)
+        State::new(params, untouched, &parts, &self.vars)
     }
 
     /// As the comparison with Lean's check reads it.
@@ -1022,8 +1026,7 @@ impl Shapes {
     }
 }
 
-/// A function with a copy of its loop. Only [`unpack`] makes one, and nobody can change it: what is compiled is
-/// what the check saw.
+/// A function with a copy of its loop, as [`propose`] made it; [`super::judged::Judged::unpacked`] decides.
 pub struct Unpacked {
     decl: Decl,
     copy: JoinPointId,
@@ -1046,40 +1049,12 @@ impl Unpacked {
         old: &Decl,
         new: &Decl,
         state: &Shapes,
-        sigs: &dyn Fn(&Name) -> Option<own::Sig>,
+        sigs: &own::Sigs,
         c_alone: &dyn Fn(&Name) -> bool,
     ) -> Result<(), String> {
-        let state = state.state(old.params()).ok_or("other state")?;
+        let untouched = sigs(old.name()).map_or(Vec::new(), |s| s.untouched);
+        let state = (state.state(old.params(), &untouched)).ok_or("other state")?;
         own::same_loops(old, new, &[(self.copy, state)], sigs, c_alone)
-    }
-}
-
-/// What came of a function's proposal.
-pub enum Outcome {
-    /// It has no loop whose state is worth keeping in variables.
-    Nothing,
-    Unpacked(Unpacked),
-    /// A check said no, and why.
-    Refused(Unpacked, String),
-}
-
-/// `d` with its loop's state in variables, where the checks say yes to that: `d` counts its references
-/// right ([`own::certify`]), and the new code does what `d` did. `sigs` as for that; `c_alone`: whether a
-/// function is one of C's that [`runs_alone`].
-pub fn unpack(
-    d: &Decl,
-    sigs: &dyn Fn(&Name) -> Option<own::Sig>,
-    c_alone: &dyn Fn(&Name) -> bool,
-) -> Outcome {
-    let Some((decl, copy, state)) = propose(d) else {
-        return Outcome::Nothing;
-    };
-    let new = Unpacked { decl, copy, state };
-    let checked =
-        own::certify(d, sigs).and_then(|_| new.verdict(d, &new.decl, &new.state, sigs, c_alone));
-    match checked {
-        Ok(()) => Outcome::Unpacked(new),
-        Err(e) => Outcome::Refused(new, e),
     }
 }
 
@@ -1210,6 +1185,14 @@ fn listed(symbol: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whether the pass makes something of `d` that the check says yes to.
+    fn unpacks(d: &Decl) -> bool {
+        propose(d).is_some_and(|new| {
+            let same = new.verdict(d, new.decl(), new.state(), &|_| None, &|_| true);
+            own::certify(d, &FxSet::default(), &|_| None).is_ok() && same.is_ok()
+        })
+    }
     use crate::types::DeclInfo;
 
     /// spec 048 FR7: on a way that no run takes, a cell may be stored into itself: `x_1` is counted once more,
@@ -1273,10 +1256,7 @@ mod tests {
                     max_var: 99,
                 },
             };
-            assert!(!matches!(
-                unpack(&d, &|_| None, &|_| true),
-                Outcome::Unpacked(_)
-            ));
+            assert!(!unpacks(&d));
         }
     }
 
@@ -1323,10 +1303,7 @@ mod tests {
                 max_var: 99,
             },
         };
-        assert!(!matches!(
-            unpack(&d, &|_| None, &|_| true),
-            Outcome::Unpacked(_)
-        ));
+        assert!(!unpacks(&d));
     }
 
     /// spec 048 FR7: a declaration of a user's that names one of the list's functions, with other types than
