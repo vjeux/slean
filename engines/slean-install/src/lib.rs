@@ -364,7 +364,9 @@ fn unpack_core(opts: &Install, dir: &Path) -> Result<bool, String> {
     }
     match install::open(&core) {
         Ok(_) => Ok(true),
-        Err(e) if e.of_pack() == Some(&raw::Error::Made) => Ok(false),
+        Err(e) if matches!(e.of_pack(), Some(raw::Error::Made | raw::Error::Header(_))) => {
+            Ok(false)
+        }
         Err(e) => Err(e.to_string()),
     }
 }
@@ -484,7 +486,8 @@ mod tests {
 
     /// spec 035 FR8, FR19, spec 017 FR52: a release whose Lean core is a compact pack is installed
     /// with the pack raw, byte for byte the pack it encodes, once; with `--no-fill` it is left
-    /// compact, for its first `lean` to unpack, and so is one that another release's slean made.
+    /// compact, for its first `lean` to unpack, and so is one that another release's slean made, in a form that this one
+    /// doesn't know too.
     #[test]
     fn the_bootstrapper_unpacks_a_compact_core() {
         use slean_pack::format::{Profile, Ref, value_kind};
@@ -508,14 +511,17 @@ mod tests {
         let compact = slean_pack::compact::encode(&pack, 3).unwrap();
         let mut of_another = compact.clone();
         of_another[slean_pack::format::MADE_AT] ^= 1;
+        let mut later = compact.clone();
+        later[slean_pack::format::MAGIC.len()] ^= 1;
         let core = format!("lib/lean/{}", slean_pack::install::CORE);
         let tag = "v4.36.0-slean.9.9.8";
         for (name, compact, fill) in [
             ("core", &compact, true),
             ("core-no-fill", &compact, false),
             ("core-of-another", &of_another, true),
+            ("core-of-a-later-form", &later, true),
         ] {
-            let ours = compact != &of_another;
+            let ours = name.starts_with("core-no") || name == "core";
             let d = scratch(name);
             let opts = Install {
                 repo: REPO.into(),
