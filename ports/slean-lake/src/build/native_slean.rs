@@ -113,9 +113,25 @@ pub fn held(m: &Obj) -> Option<(Held, String, Vec<PathBuf>)> {
 /// does (`slean_pack::held::hide`).
 pub fn hide(m: &Obj) -> std::io::Result<()> {
     let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
-    match dotted(&lib, &path(&md::olean_file(m.clone()))) {
+    let hidden = match dotted(&lib, &path(&md::olean_file(m.clone()))) {
         Some(name) => slean_files::hide(&lib, &name),
         None => Ok(()),
+    };
+    let mut into = BUILT_INTO.lock().unwrap_or_else(|e| e.into_inner());
+    into.insert(lib);
+    hidden
+}
+
+/// The packages' directories of modules that this process builds modules into ([`ended_well`]).
+static BUILT_INTO: slean_base::sync::Mutex<std::collections::BTreeSet<PathBuf>> =
+    slean_base::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// spec 017 FR73: the build ended well, so what another slean made of whole packages goes where this one built modules. (Not
+/// before: whoever stops the first build after an upgrade and goes back finds what was there.)
+pub(super) fn ended_well() {
+    let into = std::mem::take(&mut *BUILT_INTO.lock().unwrap_or_else(|e| e.into_inner()));
+    for dir in into {
+        slean_pack::held::remove_others(&dir);
     }
 }
 

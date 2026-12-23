@@ -106,10 +106,15 @@ pub(crate) fn own_observed(olean: &Path) -> Own {
 
 /// What the file at `path` is.
 pub fn is(path: &Path) -> Is {
-    let mut head = [0u8; crate::format::MADE_AT + 16];
-    let read =
-        std::fs::File::open(path).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head));
-    read.map_or(Is::None, |()| Is::of(&head))
+    head(path).map_or(Is::None, |head| Is::of(&head))
+}
+
+/// The first bytes of the file at `path`, which say what kind of pack it is and whose; `None` of one that has fewer.
+fn head(path: &Path) -> Option<[u8; crate::format::MADE_AT + 16]> {
+    let mut head = [0; _];
+    let mut file = std::fs::File::open(path).ok()?;
+    std::io::Read::read_exact(&mut file, &mut head).ok()?;
+    Some(head)
 }
 
 /// The module with key `name` ([`slean_base::modname`]) of the search-path directory `dir`, as `lean`
@@ -160,6 +165,26 @@ pub fn hide(dir: &Path, name: &str) -> std::io::Result<()> {
         Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => Err(e),
         _ => Ok(()),
     }
+}
+
+/// spec 017 FR73: takes the packs of whole packages in `dir` away that have another number, once a build has built
+/// modules there and ended well: nobody reads them. (Until 1.9.0, `lake build` put the modules of a large package into such
+/// a pack, and only `lake clean` took it away: 2.4 GB of a Mathlib built from source.) What an install left stays until
+/// the next install puts its own there ([`crate::cdn::install::PACK_FILE`]).
+pub fn remove_others(dir: &Path) {
+    let installed = Path::new(crate::cdn::install::PACK_FILE);
+    let files = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    for path in files.map(|f| f.path()) {
+        let is_pack = path.extension() == installed.extension() && !path.ends_with(installed);
+        if is_pack && head(&path).is_some_and(|h| is_others_package(&h)) {
+            slean_base::observe::mutate("remove", &path);
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+fn is_others_package(head: &[u8]) -> bool {
+    crate::raw::is_package(head) && !crate::raw::is_ours(head)
 }
 
 /// Whether stock Lake has tried to build the module whose `.olean` path is `olean` since `pack`,

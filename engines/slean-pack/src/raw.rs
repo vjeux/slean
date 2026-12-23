@@ -164,12 +164,12 @@ pub fn is_ours(head: &[u8]) -> bool {
 
 /// Whether the pack that begins with `head` is a package's, by its profile.
 pub fn is_package(head: &[u8]) -> bool {
-    is_pack(head) && head.get(12) == Some(&(Profile::Package as u8))
+    is_pack(head) && head.get(PROFILE_AT) == Some(&(Profile::Package as u8))
 }
 
 /// Whether the pack that begins with `head` holds a module's code alone, by its profile ([`Profile::Code`]).
 pub fn is_code(head: &[u8]) -> bool {
-    is_pack(head) && head.get(12) == Some(&(Profile::Code as u8))
+    is_pack(head) && head.get(PROFILE_AT) == Some(&(Profile::Code as u8))
 }
 
 /// The fixed part of a row of the `PARTS` section, before its two strings: its first byte the part's level, its

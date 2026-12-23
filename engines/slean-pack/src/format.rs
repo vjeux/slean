@@ -15,6 +15,9 @@ pub const REVISION: u32 = 2;
 pub const HEADER_LEN: usize = 128;
 /// Where in the header the number of the slean that made the pack is (spec 017 FR73, 16 bytes).
 pub const MADE_AT: usize = 88;
+
+/// Where a pack's header says what kind it is ([`Profile`]).
+pub const PROFILE_AT: usize = 12;
 /// One directory entry's length.
 pub const DIR_ENTRY_LEN: usize = 64;
 /// Every section starts on this boundary (a cache line: the whole file is mapped once, and rows

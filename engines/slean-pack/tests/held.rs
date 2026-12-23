@@ -246,6 +246,27 @@ fn a_module_of_another_number_is_built_again() {
     let _ = std::fs::remove_dir_all(build);
 }
 
+/// spec 017 FR73: a pack that another slean made of a whole package goes. What an install left, a pack of this slean's
+/// and a module's own of another number stay.
+#[test]
+fn a_package_s_pack_of_another_number_goes() {
+    let lib = tmp_dir("leftover");
+    std::fs::create_dir_all(lib.join("P")).unwrap();
+    std::fs::write(lib.join("P/M.slean"), module_pack("P.M", 1)).unwrap();
+    let installed = gathered(&lib, &["P/M.slean"]);
+    let package = std::fs::read(&installed).unwrap();
+    let [others, ours, own] =
+        ["P.package.slean", "Q.package.slean", "Q.slean"].map(|f| lib.join(f));
+    std::fs::write(&installed, as_another(&package)).unwrap();
+    std::fs::write(&others, as_another(&package)).unwrap();
+    std::fs::write(&ours, &package).unwrap();
+    std::fs::write(&own, as_another(&module_pack("Q", 1))).unwrap();
+    slean_pack::held::remove_others(&lib);
+    assert!(!others.exists());
+    assert!(installed.exists() && ours.exists() && own.exists());
+    let _ = std::fs::remove_dir_all(&lib);
+}
+
 /// spec 017 FR73: a package's build directory is out of date when the pack an install left there is
 /// another slean's, else when the first module is; one that stock Lean built never is.
 #[test]
