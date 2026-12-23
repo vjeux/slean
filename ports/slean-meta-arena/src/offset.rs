@@ -657,8 +657,8 @@ mod tests {
         assert_eq!(table.get(NameId(543_210)), None);
     }
 
-    /// spec 027 FR20: `Nat.shiftLeft` and `Nat.pow` of literals reduce as Lean's do: a shift by 2^25 to
-    /// a literal of 4 MiB, a power only up to `exponentiation.threshold`.
+    /// spec 027 FR20: `Nat.shiftLeft` and `Nat.pow` of literals reduce as Lean v4.37.0's do: a shift only up to
+    /// `shiftLeft.threshold`, a power only up to `exponentiation.threshold`.
     #[test]
     fn reduce_nat_shifts_and_powers() {
         with_test_checker(|chk| {
@@ -666,16 +666,22 @@ mod tests {
             let pow = konst(chk, "Nat.pow");
             let one = chk.st.mk_nat_small(1);
             let two = chk.st.mk_nat_small(2);
-            let mid_exp = chk.st.mk_nat_small(1u64 << 25);
 
-            let e_shl_mid = chk.st.mk_apps(shl, &[one, mid_exp]);
-            let r_mid = reduce_nat(chk, e_shl_mid)
+            // `checkShiftLeft` refuses 65,537 (`shiftLeft.threshold` is 65,536).
+            let most = chk.st.mk_nat_small(1 << 16);
+            let e_shl_most = chk.st.mk_apps(shl, &[one, most]);
+            let r_most = reduce_nat(chk, e_shl_most)
                 .unwrap()
-                .expect("1 <<< (1 << 25) reduces");
+                .expect("1 <<< 65536 reduces");
             assert!(matches!(
-                chk.st.expr_view(r_mid),
+                chk.st.expr_view(r_most),
                 ExprView::Nat(NatValue::Big(_))
             ));
+            for past in [(1 << 16) + 1, 1 << 25] {
+                let past = chk.st.mk_nat_small(past);
+                let e_shl_past = chk.st.mk_apps(shl, &[one, past]);
+                assert_eq!(reduce_nat(chk, e_shl_past).unwrap(), None);
+            }
 
             // `checkExponent` refuses 257 (`exponentiation.threshold` is 256).
             let past = chk.st.mk_nat_small(257);

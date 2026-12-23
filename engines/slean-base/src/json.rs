@@ -936,15 +936,21 @@ mod tests {
         ] {
             assert_eq!(read(bad).as_deref(), Some(why), "{bad}");
         }
-        // as deep as it likes, on any stack
+        // `Json.maxDepth` deep, and no deeper (stock Lean v4.37.0's answers)
+        let nested = |n: usize, closed: bool| {
+            let ends = if closed { "]".repeat(n) } else { String::new() };
+            read(&("[".repeat(n) + &ends))
+        };
+        let too_deep = Some("offset 10000: nesting deeper than 10000 levels");
         assert_eq!(
-            read(&"[".repeat(300_000)).as_deref(),
-            Some("offset 300000: unexpected end of input")
+            nested(10_000, false).as_deref(),
+            Some("offset 10000: unexpected end of input")
         );
-        assert_eq!(
-            read(&format!("{}{}", "[".repeat(300_000), "]".repeat(300_000))),
-            None
-        );
+        assert_eq!(nested(10_000, true), None);
+        for n in [10_001, 300_000] {
+            assert_eq!(nested(n, false).as_deref(), too_deep);
+            assert_eq!(nested(n, true).as_deref(), too_deep);
+        }
     }
 
     /// A reader that knows what it wants says so where it finds something else.
