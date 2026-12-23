@@ -604,17 +604,20 @@ def Counted (H : Heap) (held : Nat → Nat) : Prop :=
 /-- **The ownership theorem.** In a program whose functions the checker says yes to, a call that is given
 what the function's signature asks for never touches an object that is not there, never releases one that
 is not there, and never changes one that something else holds; and it leaves every object that something
-else holds with the fields it had. -/
+else holds with the fields it had. A constant's object is persistent (`hc`), or, in code compiled just in time, one that the
+interpreter holds (`hi`): the function counts what it takes of it. -/
 theorem never_bad {P : Prog} (hP : ProgOk P) {n f H vs r} {rest : Nat → Nat} (hr : Run P n (.call f H vs) r)
     (hl : (P.sig f).params.length = vs.length)
     (hH : Counted H fun a => rest a + cnt a (ownedV (P.sig f).params vs))
     (hb : ∀ a, V.ptr a ∈ borrowedV (P.sig f).params vs → 0 < rest a)
-    (hc : ∀ g a, P.const g = .ptr a → ∃ c, H a = some c ∧ c.count = 0) :
+    (hc : ∀ g a, P.const g = .ptr a → ∃ c, H a = some c ∧ c.count = 0)
+    (hi : ∀ g a, P.interp g = .ptr a → 0 < rest a) :
     r ≠ .bad ∧ ∀ H' v, r = .ok H' v → ∀ a c, 0 < rest a → H a = some c →
       ∃ c', H' a = some c' ∧ c'.tag = c.tag ∧ c'.fields = c.fields := by
   obtain ⟨top, hH⟩ := hH
   have := safe hP hr _ top ⟨rest, fun _ => False⟩ hl
-    ⟨hH, fun a c hc hne => absurd (by simp [hc]) hne, fun a ha => ⟨a, .inl (hb a ha), .refl a⟩, hc, fun _ h => h.elim⟩
+    ⟨hH, fun a c hc hne => absurd (by simp [hc]) hne, fun a ha => ⟨a, .inl (hb a ha), .refl a⟩,
+      ⟨hc, fun g a h => ⟨hi g a h, id⟩⟩, fun _ h => h.elim⟩
   refine ⟨this.1, fun H' v e a c h1 h2 => ?_⟩
   obtain ⟨F', _, _, _, _, h3, _⟩ := this.2 H' v e
   obtain ⟨_, c', h4, h5, h6, _⟩ := h3.keep a ⟨a, .inl h1, .refl a⟩ c h2
@@ -622,13 +625,15 @@ theorem never_bad {P : Prog} (hP : ProgOk P) {n f H vs r} {rest : Nat → Nat} (
 
 /-- **What a promise is worth.** An object that nothing in the heap refers to, and that the call is given only at
 parameters whose function leaves it untouched, is the same after the call: the same count, fields and numbers. Nothing
-refers to it then either, and it is not what the call returns; so who held it once before holds it once. -/
+refers to it then either, and it is not what the call returns; so who held it once before holds it once. (`hg`: it is no
+constant's, which the function may count.) -/
 theorem left_untouched {P : Prog} (hP : ProgOk P) {n f H vs H' v} {rest : Nat → Nat}
     (hr : Run P n (.call f H vs) (.ok H' v)) (hl : (P.sig f).params.length = vs.length)
     (hH : Counted H fun a => rest a + cnt a (ownedV (P.sig f).params vs))
     (hb : ∀ a, V.ptr a ∈ borrowedV (P.sig f).params vs → 0 < rest a)
     (hc : ∀ g a, P.const g = .ptr a → ∃ c, H a = some c ∧ c.count = 0)
-    {a c} (ha : H a = some c) (h0 : c.count ≠ 0) (h1 : 0 < rest a) (hn : ∀ b d, H b = some d → V.ptr a ∉ d.fields)
+    (hi : ∀ g a, P.interp g = .ptr a → 0 < rest a)
+    {a c} (hg : ∀ g, P.interp g ≠ .ptr a) (ha : H a = some c) (h0 : c.count ≠ 0) (h1 : 0 < rest a) (hn : ∀ b d, H b = some d → V.ptr a ∉ d.fields)
     (ho : V.ptr a ∉ ownedV (P.sig f).params vs) (hu : V.ptr a ∉ looseV (P.sig f).params vs) :
     H' a = some c ∧ v ≠ .ptr a ∧ ∀ b d, H' b = some d → V.ptr a ∉ d.fields := by
   obtain ⟨top, hH⟩ := hH
@@ -641,8 +646,8 @@ theorem left_untouched {P : Prog} (hP : ProgOk P) {n f H vs H' v} {rest : Nat �
     · exact hn _ _ (by assumption) h
     · cases h
   obtain ⟨F', top', L, i, full, adv, priv⟩ := (safe hP hr _ top ⟨rest, fun b => b = a⟩ hl
-    ⟨hH, fun a c hc hne => absurd (by simp [hc]) hne, fun a ha => ⟨a, .inl (hb a ha), .refl a⟩, hc,
-      fun b e => by subst e; exact ⟨none, h1, ⟨c, ha, h0⟩, ho, hu⟩⟩).2 H' v rfl
+    ⟨hH, fun a c hc hne => absurd (by simp [hc]) hne, fun a ha => ⟨a, .inl (hb a ha), .refl a⟩,
+      ⟨hc, fun g b h => ⟨hi g b h, fun e => hg g (e ▸ h)⟩⟩, fun b e => by subst e; exact ⟨none, h1, ⟨c, ha, h0⟩, ho, hu⟩⟩).2 H' v rfl
   have same : H' a = some c := (adv.priv a rfl).trans ha
   refine ⟨same, (priv a rfl).2, fun b d hb' hm => ?_⟩
   by_cases e : b = a

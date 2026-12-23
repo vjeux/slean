@@ -175,6 +175,7 @@ def sameExpr (c : Both) (s : Two) : Expr → Expr → Bool
   | .elem d x, .elem d' x' => s.argIs d d' && s.isIt x x' && neverCounted s.p d
   | .scalar k x, .scalar k' u => k == k' && s.isIt x u
   | .const f, .const f' => f == f'
+  | .interp f, .interp f' => f == f'
   | .call f ys, .call f' ys' => f == f' && s.argsAre ys ys' && c.cs.contains f && s.noDue &&
     -- (an object it left untouched would be opened again, whatever waited for it)
     (findSig f c.sigs).all fun σ => σ.params.all fun p => !p.untouched

@@ -180,7 +180,8 @@ fn element_reads() -> [(Name, Arc<Decl>); 2] {
 }
 
 /// Runs `body`, a function of two objects (`borrow`: lent, or given), on `args`; beside it are
-/// `T.eats x y := dec x; dec y; ret 7`, `T.looks (@& x) (@& y) := ret 7`, and `T.keeps x y := (x, y)`.
+/// `T.eats x y := dec x; dec y; ret 7`, `T.looks (@& x) (@& y) := ret 7`, `T.keeps x y := (x, y)`, and the constant
+/// `T.k := (◾, ◾)`.
 fn run(borrow: [bool; 2], body: FnBody, args: [Obj; 2]) -> Obj {
     compile(borrow, body)(args[0], args[1])
 }
@@ -195,9 +196,21 @@ fn compile(borrow: [bool; 2], body: FnBody) -> extern "C" fn(Obj, Obj) -> Obj {
         )
     };
     let [read, read_or] = element_reads();
+    let pair = Expr::Ctor(info(0, 2, 0, 0), vec![Arg::Erased; 2]);
+    let constant = Decl::Fdecl {
+        name: name("T.k"),
+        params: Vec::new(),
+        ty: TObject,
+        body: ret(vec![set(1, TObject, pair)], v(1)),
+        info: DeclInfo {
+            max_var: 1,
+            ..DeclInfo::default()
+        },
+    };
     let env = Arc::new(Decls(HashMap::from([
         read,
         read_or,
+        (name("T.k"), Arc::new(constant)),
         decl(
             "T.eats",
             [false; 2],
@@ -461,6 +474,18 @@ fn a_closure_holds_its_arguments_and_an_application_uses_it_up() {
         (a, 3, 5),
         "the last use gives it away"
     );
+}
+
+/// `Eval.const`: just in time, a constant is one object of the interpreter's, counted like any other, and by any
+/// thread. (In an object file it is persistent.)
+#[test]
+fn a_constant_just_in_time_is_a_counted_object() {
+    let read = set(3, TObject, Expr::Fap(name("T.k"), vec![]));
+    let f = compile([true; 2], ret(vec![read, inc(3, 1)], v(3)));
+    let y = f(lean_box(0), lean_box(0));
+    let held = rc(y);
+    assert!(held < 0, "{held}");
+    assert_eq!((f(lean_box(0), lean_box(0)), rc(y)), (y, held - 1));
 }
 
 /// `Eval.papOnce`: a closure that holds nothing is made once, and nobody counts it.

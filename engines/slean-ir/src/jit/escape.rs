@@ -243,6 +243,7 @@ mod tests {
                 c: false,
                 ret: IrType::Object,
                 element: None,
+                counted: false,
             })
         };
         let made = |d: &Arc<Decl>| {

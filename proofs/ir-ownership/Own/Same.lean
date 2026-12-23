@@ -504,6 +504,9 @@ theorem eval_less {P Q : Prog} (hw : Q.toWorld = P.toWorld) {G H e ex r} (h : Le
   | @const f =>
     have : Q.const f = P.const f := by rw [hw]
     rw [this]; exact ⟨_, .const, ok h .refl⟩
+  | @interp f =>
+    have : Q.interp f = P.interp f := by rw [hw]
+    rw [this]; exact ⟨_, .interp, ok h .refl⟩
   | @pap f _ _ ha =>
     have : Q.lit f = P.lit f := by rw [hw]
     rw [this]; exact ⟨_, .pap (h.none ha), ok (h.set _) (still_set (.inr ha))⟩

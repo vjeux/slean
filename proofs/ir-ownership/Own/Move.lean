@@ -90,7 +90,8 @@ theorem push_ok (h : Sat P H F top W gv α e p) {v o}
       · rw [hαt]; intro h1 i w hw
         obtain ⟨a, c, x, h3, h4, h5, h6, h7⟩ := ok.slot (hal h1) i w hw
         exact ⟨a, c, x, h3, hH a c h4, h5, by rw [St.len_push]; exact h6.push hH, h7⟩
-  · intro f a hf; obtain ⟨c, hc, h0⟩ := h.const f a hf; exact ⟨c, hH a c hc, h0⟩
+  · refine ⟨fun f a hf => ?_, h.const.held⟩
+    obtain ⟨c, hc, h0⟩ := h.const.pers f a hf; exact ⟨c, hH a c hc, h0⟩
   · intro a ha
     obtain ⟨h1, h2, ⟨c, hc, h0⟩, h4, h5⟩ := h.priv a ha
     obtain ⟨h6, h7, h8⟩ := hgv a ha
@@ -203,8 +204,8 @@ theorem move_ok (h : Sat P H F top W gv α e p) (hflag : NoFlags p) {L : Nat →
       | imm k => cases k <;> exact h4
       | ref s => exact h4
       | gone => trivial
-  · intro f a hf
-    obtain ⟨c, hc, h0⟩ := h.const f a hf
+  · refine ⟨fun f a hf => ?_, (h.const.more L).held⟩
+    obtain ⟨c, hc, h0⟩ := h.const.pers f a hf
     obtain ⟨_, d, hd, _, _, h3⟩ := keep a ⟨a, .inr ⟨c, hc, h0⟩, .refl a⟩ c hc
     exact ⟨d, hd, h3.2 h0⟩
   · intro a ha
@@ -245,7 +246,7 @@ theorem others_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s a o' X} {x 
     (NoFlags p → ∀ y w, lookup y p.env = some w → VRel (H.set a x) α p.objs.length w (e y)) ∧
     (∀ t, t ≠ s → t < p.objs.length → ObjOk (H.set a x) (upd F a X) W.rest α (p.setObj s o') t (p.get t)) ∧
     (∀ b, Prot H F W.rest b → b ≠ a ∧ Prot (H.set a x) (upd F a X) W.rest b) ∧
-    (∀ f b, P.const f = .ptr b → ∃ c, (H.set a x) b = some c ∧ c.count = 0) ∧
+    Consts P (H.set a x) W ∧
     (∀ t, Alive (p.setObj s o') t → Alive p t) := by
   obtain ⟨a', c, ha', hc, h1, hF, hown, hz, hr, hheld, _⟩ := h.opened_one hop
   rw [ha] at ha'; cases ha'
@@ -297,8 +298,8 @@ theorem others_ok (h : Sat P H F top W gv α e p) (hd : NoDeps p) {s a o' X} {x 
       obtain ⟨b, d, v, hb, hd', h4, h5, h6⟩ := ok.slot (hal t h2) i w hw
       exact ⟨b, d, v, hb, by rw [Heap.set_ne _ _ (far h2 b hb).1]; exact hd', h4,
         by rw [St.len_setObj]; exact hv w v h6 h5, h6⟩
-  · intro f b hf
-    obtain ⟨y, hy, h0⟩ := h.const f b hf
+  · refine ⟨fun f b hf => ?_, h.const.held⟩
+    obtain ⟨y, hy, h0⟩ := h.const.pers f b hf
     have : b ≠ a := fun e => by subst e; rw [hc] at hy; cases hy; omega
     exact ⟨y, by rw [Heap.set_ne _ _ this]; exact hy, h0⟩
 

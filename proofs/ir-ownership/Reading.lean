@@ -19,8 +19,14 @@ than it is written at). Never 0, a boxed number's. -/
 def place (n o : Nat) (t : String) : Nat :=
   ((n * 2 ^ 16 + o) * 8 + ["usize", "u8", "u16", "u32", "u64", "float", "float32"].idxOf t) + 1
 
-/-- `c`: whether a function is compiled from C. -/
-def expr (c : String → Bool) (t : String) : IrOwnership.Expr → Option Expr
+/-- What the code around an expression says of it: whether a function is compiled from C; and whether this code is compiled
+just in time, which reads a constant as the interpreter's own object, counted as any other. In an object file a constant is
+persistent. -/
+structure Around where
+  c : String → Bool
+  jit : Bool
+
+def expr (r : Around) (t : String) : IrOwnership.Expr → Option Expr
   | .ctor c ys => some (.ctor (kind c) c.isRef (ys.map arg))
   | .reset .. => none
   | .reuse x tag c ys => if tag = 0 then none else some (.reuse x (kind c) (ys.map arg))
@@ -29,10 +35,10 @@ def expr (c : String → Bool) (t : String) : IrOwnership.Expr → Option Expr
   | .sproj n o x => some (.scalar (place n o t) x)
   | .unbox x => some (.scalar 0 x)
   -- (what a constant of C's is, only C knows: no signature is given for it)
-  | .fap f [] => some (if c f then .call f [] else .const f)
+  | .fap f [] => some (if r.c f then .call f [] else if r.jit then .interp f else .const f)
   -- a read of an array's element, which it does not count, or of what stands for one the array has not: Lean's, a C
   -- function, and none of the user's of that name
-  | .fap f ys => match (if c f then f else ""), ys with
+  | .fap f ys => match (if r.c f then f else ""), ys with
     | "Array.getInternalBorrowed", [_, .var x, _, _] | "Array.ugetBorrowed", [_, .var x, _, _] => some (.elem .erased x)
     | "Array.get!InternalBorrowed", [_, d, .var x, _] => some (.elem (arg d) x)
     | _, _ => some (.call f (ys.map arg))
@@ -44,13 +50,13 @@ def expr (c : String → Bool) (t : String) : IrOwnership.Expr → Option Expr
   | .isShared x => some (.isShared x)
 mutual
 /-- `st`: the constructors that are made in the function's frame. -/
-partial def body (c : String → Bool) (st : List Nat) : IrOwnership.Body → Option Body
-  | .mk is t => return .mk (← is.mapM (instr c st)) (← term c st t)
-partial def instr (c : String → Bool) (st : List Nat) : IrOwnership.Instr → Option Instr
+partial def body (r : Around) (st : List Nat) : IrOwnership.Body → Option Body
+  | .mk is t => return .mk (← is.mapM (instr r st)) (← term r st t)
+partial def instr (r : Around) (st : List Nat) : IrOwnership.Instr → Option Instr
   | .vdecl x t (.ctor k ys) => return .vdecl x (isObj t) (← if st.contains x && k.isRef then some (.frame x (kind k) (ys.map arg))
-      else expr c t (.ctor k ys))
-  | .vdecl x t e => return .vdecl x (isObj t) (← expr c t e)
-  | .jdecl j ps b => return .jdecl j (ps.map param) (← body c st b)
+      else expr r t (.ctor k ys))
+  | .vdecl x t e => return .vdecl x (isObj t) (← expr r t e)
+  | .jdecl j ps b => return .jdecl j (ps.map param) (← body r st b)
   | .set x i y => some (.set x i (arg y))
   | .setTag x k => some (.setTag x k)
   | .uset x n y => some (.sset x (place n 0 "usize") y)
@@ -58,22 +64,23 @@ partial def instr (c : String → Bool) (st : List Nat) : IrOwnership.Instr → 
   | .inc x n _ _ => some (.inc x n)
   | .dec x n _ _ => some (.dec x n)
   | .del x => some (.del x)
-partial def term (c : String → Bool) (st : List Nat) : IrOwnership.Term → Option Term
+partial def term (r : Around) (st : List Nat) : IrOwnership.Term → Option Term
   | .case x _ as => return .case x (← as.mapM fun
-      | .ctor k b => return .ctor (kind k) k.isRef (← body c st b)
-      | .default b => return .default (← body c st b))
+      | .ctor k b => return .ctor (kind k) k.isRef (← body r st b)
+      | .default b => return .default (← body r st b))
   | .ret a => some (.ret (arg a))
   | .jmp j ys => some (.jmp j (ys.map arg))
   | .unreachable => some .unreachable
 end
 def fn (f : IrOwnership.Fn) : Option Fn := do
+  let c g := match f.callees.lookup g with | some (.extern _ _ sym) => sym != "" | _ => false
   return {
     sig := ⟨f.params.map param, isObj f.ret⟩
     callees := f.callees.filterMap fun (g, c) => match c with
       | .code ps r _ | .extern ps r _ =>
         if (IrOwnership.borrowedResult g).isSome || c matches .extern [] _ _ then none else some (g, ⟨ps.map param, isObj r⟩)
       | .unknown => none
-    body := ← body (fun g => match f.callees.lookup g with | some (.extern _ _ sym) => sym != "" | _ => false) f.stack f.body }
+    body := ← body ⟨c, f.path == "jit"⟩ f.stack f.body }
 end Dump
 
 namespace Cert

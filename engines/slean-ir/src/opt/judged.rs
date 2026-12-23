@@ -248,6 +248,7 @@ mod tests {
                 c: false,
                 ret,
                 element: (f == "M.element").then_some(own::Element { array, default }),
+                counted: false,
             })
         };
         let was = Judged::test(d.clone());

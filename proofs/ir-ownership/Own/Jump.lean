@@ -163,7 +163,7 @@ theorem entails_ok (h : Sat P H F top W [] α e p) (hq : entails p q m = true) :
     simp only; split
     · exact h1
     · exact Nat.le_refl _
-  refine ⟨fun a => held p α a - held q (fun t => α (m.getD t 0)) a, ?_, ?_, ?_, ?_, h.const, ?_⟩
+  refine ⟨fun a => held p α a - held q (fun t => α (m.getD t 0)) a, ?_, ?_, ?_, ?_, h.const.more _, ?_⟩
   · refine h.inv.congr fun a => ?_
     have := hheld a; dsimp only; omega
   · intro a c hc hne

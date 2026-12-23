@@ -443,16 +443,33 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     · cases hq
       refine ⟨F, top, _, push_zero h (v := P.const f) rfl (fun a ha e => ?_) (fun a c _ hc hne e => ?_) ?_, .refl ..,
         by simp [VRel], .push rfl⟩
-      · obtain ⟨c, hc, h0⟩ := h.const f a e
+      · obtain ⟨c, hc, h0⟩ := h.const.pers f a e
         obtain ⟨_, _, ⟨d, hd', h1⟩, _⟩ := h.priv a ha
         rw [hc] at hd'; cases hd'; exact absurd h0 h1
-      · obtain ⟨d, hd', h0⟩ := h.const f a e; rw [hc] at hd'; cases hd'; exact hne (h.pers_full hc h0)
+      · obtain ⟨d, hd', h0⟩ := h.const.pers f a e; rw [hc] at hd'; cases hd'; exact hne (h.pers_full hc h0)
       · refine ⟨by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp, by simp [lookup]⟩
-        simp at ha; exact h.const f a ha
+        simp at ha; exact h.const.pers f a ha
     · rename_i hno
       cases hq
       have : isPtr (P.const f) = false := by
         cases h2 : isPtr (P.const f) with
+        | false => rfl
+        | true => exact absurd (hobj h2) (by simpa using hno)
+      exact same rfl this
+  | @interp f =>
+    refine ⟨by simp, fun H' v he hobj => ?_⟩
+    cases he
+    simp only [expr, result] at hq
+    split at hq
+    · cases hq
+      refine ⟨F, top, _, push_zero h (v := P.interp f) rfl (fun a ha e => absurd ha (h.const.held f a e).2)
+        (fun a c ha _ _ e => absurd ha (h.const.held f a e).2) ?_, .refl .., by simp [VRel], .push rfl⟩
+      refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp [lookup]⟩
+      simp at ha; exact ⟨a, .inl (h.const.held f a ha).1, .refl a⟩
+    · rename_i hno
+      cases hq
+      have : isPtr (P.interp f) = false := by
+        cases h2 : isPtr (P.interp f) with
         | false => rfl
         | true => exact absurd (hobj h2) (by simpa using hno)
       exact same rfl this
@@ -488,13 +505,13 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     cases hq
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    exact ⟨F, top, _, push_const h (h.const ("closure " ++ f)), .refl .., by simp [VRel], .push rfl⟩
+    exact ⟨F, top, _, push_const h (h.const.pers ("closure " ++ f)), .refl .., by simp [VRel], .push rfl⟩
   | @leafOnce s =>
     simp only [expr] at hq
     cases hq
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    exact ⟨F, top, _, push_const h (h.const ("literal " ++ s)), .refl .., by simp [VRel], .push rfl⟩
+    exact ⟨F, top, _, push_const h (h.const.pers ("literal " ++ s)), .refl .., by simp [VRel], .push rfl⟩
   | @boxed x n a hx ha =>
     simp only [expr] at hq
     cases hq

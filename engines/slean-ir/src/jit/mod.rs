@@ -2248,6 +2248,8 @@ impl Jit {
     fn called(&self, f: &Name) -> Option<crate::opt::own::Sig> {
         let mut s = crate::opt::own::sig(&self.env.signature(f)?);
         s.untouched = self.promises.of_function(f);
+        // ([`rt::load`], [`interp::session_constant`]: held, and not made persistent)
+        s.counted = !self.is_aot();
         Some(s)
     }
 
@@ -6090,6 +6092,76 @@ mod test_env {
         fn body(&self, f: &Name) -> Option<Arc<Decl>> {
             self.decls.get(f).cloned()
         }
+    }
+}
+
+#[cfg(test)]
+mod judge_tests {
+    use super::test_env::Decls;
+    use super::*;
+
+    /// spec 048 FR9: a constant that code compiled just in time reads is an object of the interpreter's, counted like
+    /// any other. So the check says no to a pass that leaves out what counts it, as one may in an executable.
+    #[test]
+    fn a_constants_counts_are_checked_just_in_time() {
+        let decl = |f: &str, params, instrs, ret| {
+            let term = Terminal::Ret(ret);
+            Arc::new(Decl::Fdecl {
+                name: Name::from_dotted(f),
+                params,
+                ty: IrType::Object,
+                body: FnBody { instrs, term },
+                info: Default::default(),
+            })
+        };
+        let set = |x, e| Instr::Vdecl(x, IrType::Object, e);
+        let pair = CtorInfo {
+            name: Name::from_dotted("Prod.mk"),
+            cidx: 0,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        };
+        let made = set(1, Expr::Ctor(pair, vec![Arg::Erased; 2]));
+        let k = decl("T.k", vec![], vec![made], Arg::Var(1));
+        let one = Param {
+            x: 1,
+            borrow: false,
+            ty: IrType::Object,
+        };
+        // T.f (x_1 : Object) := let x_2 := T.k; …
+        let f = |then: Vec<Instr>, ret| {
+            let read = set(2, Expr::Fap(k.name().clone(), vec![]));
+            decl("T.f", vec![one.clone()], [vec![read], then].concat(), ret)
+        };
+        let (x, n, check, persistent) = (2, 1, true, true);
+        let inc = || Instr::Inc {
+            x,
+            n,
+            check,
+            persistent,
+        };
+        let dec = || Instr::Dec {
+            x,
+            n,
+            check,
+            persistent,
+        };
+        let was = f(vec![inc()], Arg::Var(2));
+        let decls = [k.clone(), was.clone()].map(|d| (d.name().clone(), d));
+        let env = Arc::new(Decls::interpreted(decls.into_iter().collect()));
+        let jit = Jit::new_tier(env.clone(), env.clone(), false).unwrap();
+        let given = Judged::given(&*env, was.name()).unwrap();
+        let taken = |then, ret| {
+            let new = f(then, ret);
+            jit.judge(&given, new, Default::default()).is_some()
+        };
+        let field = || set(3, Expr::Proj(0, 2));
+        assert!(taken(vec![inc()], Arg::Var(2)));
+        assert!(taken(vec![inc(), dec()], Arg::Var(1)));
+        assert!(!taken(vec![], Arg::Var(2)), "given away, not counted");
+        assert!(!taken(vec![dec()], Arg::Var(1)), "released, not counted");
+        assert!(!taken(vec![field()], Arg::Var(3)), "its field given away");
     }
 }
 

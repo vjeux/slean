@@ -56,7 +56,7 @@ structure Pre (P : Prog) (H : Heap) (F : Nat → List V) (top : Nat) (W : Outsid
   inv : HInv H F top fun a => W.rest a + cnt a (ownedV ps vs)
   full : ∀ a c, H a = some c → F a ≠ c.fields → W.priv a ∧ V.ptr a ∉ borrowedV ps vs
   borrowed : ∀ a, V.ptr a ∈ borrowedV ps vs → Prot H F W.rest a
-  const : ∀ f a, P.const f = .ptr a → ∃ c, H a = some c ∧ c.count = 0
+  const : Consts P H W
   /-- An object private to its callers may be given it only to be left untouched. -/
   priv : ∀ a, W.priv a → refs F top a = 0 ∧ 0 < W.rest a ∧ (∃ c, H a = some c ∧ c.count ≠ 0) ∧ V.ptr a ∉ ownedV ps vs ∧
     V.ptr a ∉ looseV ps vs
@@ -264,7 +264,19 @@ theorem Sat.pre (h : Sat P H F top W (ownedV ps vs) α e q) (hd : NoDeps q) {ks}
     obtain ⟨s, h6, h7, h8⟩ := hb a hm
     have hst : s ≠ t := fun e => by subst e; rw [ht] at h8; cases h8
     exact (h.far hd ht ha h6 hst h7).1 rfl
-  refine ⟨h.inv, fun a c hc hne => ?_, fun a ha => ?_, h.const, fun a ha => ?_⟩
+  have const : Consts P H (inner W α q ks) := by
+    refine ⟨h.const.pers, fun f a hf => ?_⟩
+    obtain ⟨h1, h2⟩ := h.const.held f a hf
+    refine ⟨by simp only [inner]; omega, fun hp => ?_⟩
+    rcases hp with hp | ⟨t, ht | ht, ha⟩
+    · exact h2 hp
+    · obtain ⟨b, _, hb', _, _, _, _, _, hz, _⟩ := h.opened_one ht
+      rw [ha] at hb'; cases hb'; omega
+    · obtain ⟨h3, h4, _, b, c, h5, h6, h7, _⟩ := hk t ht
+      rw [ha] at h5; cases h5
+      obtain ⟨_, _, hz, _⟩ := h.one h3 ha h6 h7 h4
+      omega
+  refine ⟨h.inv, fun a c hc hne => ?_, fun a ha => ?_, const, fun a ha => ?_⟩
   · rcases h.full a c hc hne with ⟨h1, h2⟩ | ⟨t, h1, h2⟩
     · refine ⟨.inl h1, fun hm => ?_⟩
       obtain ⟨s, h6, h7, _⟩ := hb a hm; exact h2 s h6.lt h7

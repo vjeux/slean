@@ -12,6 +12,7 @@ theorem eval_world (hw : SameWorld P Q) {H e ex r} (h : Eval Q H e ex r) : Eval 
   have h2 : ∀ x, Q.lit x = P.lit x := fun x => by rw [hw]
   cases h with
   | const => rw [h1]; exact .const
+  | interp => rw [show Q.interp = P.interp by rw [hw]]; exact .interp
   | papOnce => rw [h1]; exact .papOnce
   | leafOnce => rw [h1]; exact .leafOnce
   | pap h => rw [h2]; exact .pap h

@@ -155,6 +155,12 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
     cases hx
     have : Q.const f = P.const f := by rw [hw]
     rw [this]; exact ⟨(by simp), (by simp), same .const .const⟩
+  | interp f =>
+    cases ex' <;> simp only [sameExpr, beq_iff_eq, Bool.false_eq_true] at h
+    subst h
+    cases hx
+    have : Q.interp f = P.interp f := by rw [hw]
+    rw [this]; exact ⟨(by simp), (by simp), same .interp .interp⟩
   | pap f ys =>
     cases ex' <;> simp only [sameExpr, Bool.and_eq_true, beq_iff_eq, Bool.false_eq_true] at h
     obtain ⟨rfl, h⟩ := h

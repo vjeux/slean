@@ -35,8 +35,9 @@ const EXPECTED: [&str; 3] = [
 /// shared, counts it once more and then changes it, which the checker once accepted. The two `cell`s are
 /// what the reuse of cells (spec 048 FR5) must not do: write into a cell of another layout but the same
 /// size, and into one nobody asked whether it is shared. `frame` reads an object of the function's frame that
-/// is gone (spec 015 FR25).
-const BUGS: [(&str, &str, &str); 9] = [
+/// is gone (spec 015 FR25). `constant`, by hand too, gives a constant away without counting it, just in time, where that is
+/// an object that the interpreter holds; the same in an object file is right, and stands with the fixed one.
+const BUGS: [(&str, &str, &str); 10] = [
     ("chain", "a04", "is claimed to be unique, returned"),
     (
         "many",
@@ -66,6 +67,7 @@ const BUGS: [(&str, &str, &str); 9] = [
         "String.Pos.get!",
         "is read after it may have been freed",
     ),
+    ("constant", "f", "is returned, but it is only borrowed"),
 ];
 
 /// What the proved check refuses of what the passes make of `Init`, on each path: functions with an object in

@@ -872,6 +872,7 @@ impl<'a> Both<'a> {
             c: false,
             ret: self.old.ret.clone(),
             element: None,
+            counted: false,
         };
         s.p.call(&sig, ys)
     }
@@ -1190,6 +1191,7 @@ mod tests {
                     array: 1,
                     default: None,
                 }),
+                counted: false,
             })
         };
         let alone = |f: &Name| f.to_string().starts_with("C.");

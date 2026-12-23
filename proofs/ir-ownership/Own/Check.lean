@@ -341,6 +341,7 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
     if aliveV p (← p.var x) then .ok (p, .imm none)
     else .error s!"x_{x} is read after it may have been freed"
   | .const _ => .ok (result p obj { persistent := true })
+  | .interp _ => .ok (result p obj { outer := true })
   | .call f ys => match find f sigs with
     | none => .error s!"no signature of {f}"
     | some σ => do

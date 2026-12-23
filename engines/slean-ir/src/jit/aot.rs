@@ -2436,6 +2436,7 @@ mod tests {
                 c: false,
                 ret: IrType::Object,
                 element: None,
+                counted: false,
             })
         };
         let was: Vec<Arc<Decl>> = ["M.f", "M.g", "M.h"]

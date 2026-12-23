@@ -195,7 +195,7 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {a c w} (hnp : ¬ W.priv a) (hc 
       exact ⟨h1, .inr ⟨h2, b, d', h3, h6, h7.trans h5⟩⟩
   refine ⟨⟨⟨fun b hb => non (h.inv.bound b hb), fun b hb => h.inv.dead b (non' hb), fun b d hb => ?_, fun b d hb hne => ?_,
     fun b hb => ?_, fun b d hb h0 x hx => ?_⟩, fun b d hb hne => ?_, fun x w hx => rel (h.env x w hx), fun t ht => ?_,
-    fun f b hb => ?_, fun b hb => ?_⟩, ⟨fun b _ d hb => ?_, priv'⟩⟩
+    ⟨fun f b hb => ?_, h.const.held⟩, fun b hb => ?_⟩, ⟨fun b _ d hb => ?_, priv'⟩⟩
   · obtain ⟨d1, h1, _, h3⟩ := bwd hb; rw [h3]; exact h.inv.mask b d1 h1
   · obtain ⟨d1, h1, h2, h3⟩ := bwd hb; rw [h3] at hne; rw [h2]; exact h.inv.full b d1 h1 hne
   · obtain ⟨d1, h1, h2⟩ := h.inv.acc b hb
@@ -226,7 +226,7 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {a c w} (hnp : ¬ W.priv a) (hc 
     · obtain ⟨b, d, v, h3, h4, h5, h6, h7⟩ := ok.slot h1 i w hi
       obtain ⟨d', h8, _, _, h9⟩ := fwd h4
       exact ⟨b, d', v, h3, h8, by rw [h9]; exact h5, rel h6, h7⟩
-  · obtain ⟨d, h1, h2⟩ := h.const f b hb; obtain ⟨d', h3, h4, _⟩ := fwd h1; exact ⟨d', h3, h4.trans h2⟩
+  · obtain ⟨d, h1, h2⟩ := h.const.pers f b hb; obtain ⟨d', h3, h4, _⟩ := fwd h1; exact ⟨d', h3, h4.trans h2⟩
   · obtain ⟨h1, h2, ⟨d, h3, h4⟩, h5⟩ := h.priv b hb
     obtain ⟨d', h6, h7, _⟩ := fwd h3
     exact ⟨h1, h2, ⟨d', h6, by rw [h7]; exact h4⟩, h5⟩

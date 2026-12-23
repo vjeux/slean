@@ -562,7 +562,9 @@ def call (fn : Fn) (f : String) (args : List Arg) (t : String) (last : Bool) : M
     | .extern ps _ sym => pure (ps, sym, none)
     | .unknown => unsupported s!"no declaration of {f}"
   if args.isEmpty then
-    if isObjTy t then return .ref (← fresh { persistent := true, ctor := value }) else return .imm none
+    -- (code compiled just in time reads the interpreter's own object, which is counted as any other)
+    let jit := fn.path == "jit"
+    if isObjTy t then return .ref (← fresh { persistent := !jit, outer := jit, ctor := value }) else return .imm none
   unless ps.length == args.length do unsupported s!"{f} takes {ps.length} arguments, given {args.length}"
   let vals ← args.mapM argVal
   let own := (vals.zip ps).filter (fun (_, p) => !p.borrow && isObjTy p.ty)

@@ -260,6 +260,7 @@ mod tests {
             c: false,
             ret: IrType::Object,
             element: None,
+            counted: false,
         };
         let is_reader = |f: &Name| *f == Name::from_dotted("M.reader");
         let fns = [reader, Arc::new(main("M.reader"))];

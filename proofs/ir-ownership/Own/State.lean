@@ -40,6 +40,9 @@ inductive Expr where
   `k = 0`). -/
   | scalar (k x : Nat)
   | const (f : String)
+  /-- A constant as code compiled just in time reads it: an object of the interpreter's, which that holds and which is counted
+  as any other. -/
+  | interp (f : String)
   | call (f : String) (ys : List Arg)
   | pap (f : String) (ys : List Arg)
   | ap (f : Nat) (ys : List Arg)
@@ -141,8 +144,10 @@ structure World where
   extern : String → Heap → List V → Heap → V → Prop
   /-- Applying the closure that is the first of `vs` to the others. -/
   apply : Heap → List V → Heap → V → Prop
-  /-- The value of a constant. -/
+  /-- The value of a constant, which is persistent. -/
   const : String → V
+  /-- The value of a constant that the interpreter holds. -/
+  interp : String → V
   /-- What a cell made for a literal, or for a closure of a function, holds besides values. -/
   lit : String → Nat → Nat
   /-- The declared signature of a function. -/
@@ -206,6 +211,7 @@ inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
   | scalarNone {H e k x n} : e x = .imm n → Eval P H e (.scalar (k + 1) x) .confused
   | scalarDead {H e k x a} : e x = .ptr a → H a = none → Eval P H e (.scalar k x) .bad
   | const {H e f} : Eval P H e (.const f) (.ok H (P.const f))
+  | interp {H e f} : Eval P H e (.interp f) (.ok H (P.interp f))
   | pap {H e f ys a} : H a = none →
       Eval P H e (.pap f ys) (.ok (H.set a (some ⟨1, (245, 0), ys.map e.arg, P.lit f⟩)) (.ptr a))
   /-- One that holds nothing may be made once, and never counted. -/

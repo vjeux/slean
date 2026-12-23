@@ -144,6 +144,9 @@ pub struct Sig {
     pub ret: IrType,
     /// A read of an array's element that does not count it, of all four of its arguments.
     pub element: Option<Element>,
+    /// A constant whose object is counted like any other: one of the interpreter's, which code compiled just in
+    /// time reads. The interpreter holds it for as long as the function runs.
+    pub counted: bool,
 }
 
 /// The arguments that such a read is given: the array, and what it returns for an element that is not there, if
@@ -178,6 +181,7 @@ pub fn sig(d: &Signature) -> Sig {
             .is_some_and(|e| crate::jit::c_extern_entry(e).is_some()),
         ret: d.result_type().clone(),
         element,
+        counted: false,
     }
 }
 
@@ -654,11 +658,14 @@ impl<'a> Checker<'a> {
                 Val::Imm(None)
             }
             Expr::Fap(f, ys) if ys.is_empty() => {
-                if self.sig(f).is_ok_and(|s| s.c) {
+                let sig = self.sig(f);
+                if sig.as_ref().is_ok_and(|s| s.c) {
                     return Err(format!("no signature of {f}"));
                 }
+                let counted = sig.is_ok_and(|s| s.counted);
                 let o = Obj {
-                    persistent: true,
+                    persistent: !counted,
+                    outer: counted,
                     ..Obj::default()
                 };
                 p.result(obj, o)
@@ -1562,6 +1569,7 @@ mod tests {
                     c: reads,
                     ret: TObject,
                     element,
+                    counted: false,
                 })
             };
             certify(&d, &FxSet::default(), &sigs).map(drop)

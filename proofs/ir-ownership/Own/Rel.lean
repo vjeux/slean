@@ -145,6 +145,15 @@ structure Outside where
   rest : Nat → Nat
   priv : Nat → Prop
 
+/-- The constants' objects are there: the persistent ones, and those that the interpreter holds, none of which is private to a
+caller. -/
+structure Consts (P : Prog) (H : Heap) (W : Outside) : Prop where
+  pers : ∀ f a, P.const f = .ptr a → ∃ c, H a = some c ∧ c.count = 0
+  held : ∀ f a, P.interp f = .ptr a → 0 < W.rest a ∧ ¬ W.priv a
+
+theorem Consts.more {P H W} (h : Consts P H W) (L : Nat → Nat) : Consts P H ⟨fun a => W.rest a + L a, W.priv⟩ :=
+  ⟨h.pers, fun f a hf => ⟨Nat.lt_of_lt_of_le (h.held f a hf).1 (Nat.le_add_right _ _), (h.held f a hf).2⟩⟩
+
 /-- A run is as state `p` says. `gv`: values taken from the function, their references still counted. -/
 structure Sat (P : Prog) (H : Heap) (F : Nat → List V) (top : Nat) (W : Outside) (gv : List V)
     (α : Nat → V) (e : Env) (p : St) : Prop where
@@ -154,7 +163,7 @@ structure Sat (P : Prog) (H : Heap) (F : Nat → List V) (top : Nat) (W : Outsid
     ∃ s, (p.get s).opened = true ∧ α s = .ptr a
   env : ∀ x w, lookup x p.env = some w → VRel H α p.objs.length w (e x)
   objs : ∀ s, s < p.objs.length → ObjOk H F W.rest α p s (p.get s)
-  const : ∀ f a, P.const f = .ptr a → ∃ c, H a = some c ∧ c.count = 0
+  const : Consts P H W
   priv : ∀ a, W.priv a → refs F top a = 0 ∧ 0 < W.rest a ∧ (∃ c, H a = some c ∧ c.count ≠ 0) ∧
     V.ptr a ∉ gv ∧ ∀ s, s < p.objs.length → α s = .ptr a → (p.get s).untouched = true
 
