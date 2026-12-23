@@ -199,9 +199,10 @@ pub fn lean_io_process_child_pid(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> u32
 pub fn lean_io_process_child_take_stdin(_cfg: Borrowed<'_>, child: Owned) -> Owned {
     crate::observe::outside().known();
     let c = child.borrow();
-    // the same layout: three handles (the first none now), the pid, the `setsid` flag
+    // the same layout: three handles (the first none now), the pid, the `setsid` flag. As in Lean, the new `Child` has
+    // the flag off: `kill` ends the child then, and nothing it started.
     let mut scalars = c.ctor_u32(3 * 8).to_ne_bytes().to_vec();
-    scalars.push(c.ctor_u8(3 * 8 + 4));
+    scalars.push(0);
     let child2 = Owned::ctor(
         0,
         vec![
