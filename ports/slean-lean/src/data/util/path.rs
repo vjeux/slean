@@ -406,123 +406,6 @@ pub fn find_lean(sp: List<FilePath>, m: Name) -> Result<FilePath, IoError> {
         entries.join("\n")
     ))))
 }
-/// spec 042 FR5: what a run of lookups of modules' sources ([`with_source_lookups`]) found once:
-/// the entry each root package's directory or file is in, each directory's real path, and each
-/// module's source (its real path), in the run's source search path.
-struct SourceLookups {
-    sp: List<FilePath>,
-    roots: std::collections::HashMap<String, Option<String>>,
-    real_dirs: std::collections::HashMap<String, Option<String>>,
-    sources: std::collections::HashMap<String, Option<String>>,
-}
-
-thread_local! {
-    static SOURCE_LOOKUPS: std::cell::RefCell<Option<SourceLookups>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// spec 042 FR5: runs `f` with this thread's lookups of modules' sources in the source search path
-/// `sp` ([`source_of`]) each found once for the run: a module's source, the entry of its root
-/// package and its directory's real path (the language server's load of the search path's
-/// `.ilean` files asks for each one's module and direct imports: Mathlib's 9,117 files asked about
-/// 100,000 times, each probing every package's directory for the root and resolving every
-/// component of the path, a million file-system calls).
-pub fn with_source_lookups<T>(sp: List<FilePath>, f: impl FnOnce() -> T) -> T {
-    let run = SourceLookups {
-        sp,
-        roots: Default::default(),
-        real_dirs: Default::default(),
-        sources: Default::default(),
-    };
-    let _run = slean_base::scoped::replace(&SOURCE_LOOKUPS, Some(run));
-    f()
-}
-
-/// spec 042 FR5: the real path of module `m`'s source in the run's source search path (`findLean`'s
-/// file when it exists, symlinks resolved as `IO.FS.realPath` resolves them), as a run of
-/// [`with_source_lookups`] found it; `None` outside one.
-pub fn source_of(m: &Name) -> Option<Result<Option<String>, IoError>> {
-    let key = crate::env::native_slean::dotted(m)?;
-    let cached =
-        SOURCE_LOOKUPS.with(|s| s.borrow().as_ref().map(|l| l.sources.get(&key).cloned()))?;
-    if let Some(found) = cached {
-        return Some(Ok(found));
-    }
-    let found = find_source(m);
-    if let Ok(f) = &found {
-        SOURCE_LOOKUPS.with(|s| {
-            if let Some(l) = s.borrow_mut().as_mut() {
-                l.sources.insert(key, f.clone());
-            }
-        });
-    }
-    Some(found)
-}
-
-/// [`source_of`]'s lookup, through the run's search path, roots and directories.
-fn find_source(m: &Name) -> Result<Option<String>, IoError> {
-    let Some(sp) = SOURCE_LOOKUPS.with(|s| s.borrow().as_ref().map(|l| l.sp.clone())) else {
-        return Ok(None);
-    };
-    let pkg = root_string(m);
-    let entry = match SOURCE_LOOKUPS
-        .with(|s| s.borrow().as_ref().and_then(|l| l.roots.get(&pkg).cloned()))
-    {
-        Some(e) => e,
-        None => {
-            let e = find_root(&sp, "lean", m)?.map(|r| r.to_string().as_str().to_owned());
-            SOURCE_LOOKUPS.with(|s| {
-                if let Some(l) = s.borrow_mut().as_mut() {
-                    l.roots.insert(pkg, e.clone());
-                }
-            });
-            e
-        }
-    };
-    let Some(entry) = entry else {
-        return Ok(None);
-    };
-    let file = add_extension(&mod_path(&entry, m), "lean");
-    let path = std::path::Path::new(&file);
-    let Ok(meta) = std::fs::symlink_metadata(path) else {
-        return Ok(None);
-    };
-    // A symlink of its own, or a file without a directory: `realPath` of the whole path.
-    let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-        return real(&file).map(Some);
-    };
-    if meta.file_type().is_symlink() {
-        return real(&file).map(Some);
-    }
-    let dir = dir.to_string_lossy().into_owned();
-    let real_dir = match SOURCE_LOOKUPS.with(|s| {
-        s.borrow()
-            .as_ref()
-            .and_then(|l| l.real_dirs.get(&dir).cloned())
-    }) {
-        Some(r) => r,
-        None => {
-            let r = real(&dir).ok();
-            SOURCE_LOOKUPS.with(|s| {
-                if let Some(l) = s.borrow_mut().as_mut() {
-                    l.real_dirs.insert(dir.clone(), r.clone());
-                }
-            });
-            r
-        }
-    };
-    match real_dir {
-        Some(d) => Ok(Some(join(&d, &name.to_string_lossy()))),
-        None => real(&file).map(Some),
-    }
-}
-
-/// `IO.FS.realPath p`.
-fn real(p: &str) -> Result<String, IoError> {
-    lean_types::externs::init::system::io::real_path(fp(p))
-        .map(|r| r.to_string().as_str().to_owned())
-}
-
 /// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first, then `sp`.
 #[lean_obj::lean_export("Lean.addSearchPathFromEnv", io, boxed)]
 pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, IoError> {
@@ -813,8 +696,44 @@ pub fn find_all_with_ext(
     crate::env::fs_view::now(|| find_all(sp, &ext))
 }
 
-fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FilePath>, IoError> {
+/// `walkDir p`: all that's under the directory `p`.
+fn files_in(p: &FilePath) -> Result<lean_obj::LArray<FilePath>, IoError> {
     use lean_obj::Value as _;
+    // the default `enter := fun _ => pure true`, an `IO` closure (`EST.Out`)
+    let enter = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, _| {
+        lean_obj::closure::est_out(Ok(lean_obj::Obj::boxed(1)))
+    });
+    slean_init::system::init::system::io::walk_dir(p.clone(), enter.into_obj())
+}
+
+/// `f.extension == some ext`.
+fn has_extension(f: &FilePath, ext: &str) -> bool {
+    let of = slean_init::system::init::system::file_path::extension(f.clone());
+    of.get().is_some_and(|of| of.as_str() == ext)
+}
+
+/// `findAllWithExt sp "ilean"` as it is where stock Lean built what's there: in the place of each pack the `.ilean`
+/// files that it holds, at the paths `lean` would have written them to (spec 031 FR118). For the language server: a
+/// program that looks for `.ilean` files sees those on disk ([`find_all_with_ext`]).
+pub fn find_ileans(sp: &List<FilePath>) -> Result<Vec<FilePath>, IoError> {
+    let mut paths = Vec::new();
+    for p in sp.iter() {
+        if !slean_init::system::init::system::io::is_dir(p) {
+            continue;
+        }
+        for f in files_in(p)?.iter() {
+            if has_extension(f, Part::Ilean.ext()) {
+                paths.push(f.clone());
+            } else if has_extension(f, Part::Slean.ext()) {
+                let held = slean_pack::ilean::held_in(f.to_string().as_str().as_ref());
+                paths.extend(held.iter().map(|i| fp(&i.to_string_lossy())));
+            }
+        }
+    }
+    Ok(paths)
+}
+
+fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FilePath>, IoError> {
     let native = Part::of_ext(ext.as_str()) == Some(Part::Olean);
     let mut paths = Vec::new();
     let mut held: Vec<String> = Vec::new();
@@ -829,14 +748,8 @@ fn find_all(sp: &List<FilePath>, ext: &LString) -> Result<lean_obj::LArray<FileP
                 held.push(Part::Olean.name(&format!("{dir}/{rel}")));
             }
         }
-        // `walkDir`'s default `enter := fun _ => pure true`, an `IO` closure (`EST.Out`)
-        let enter = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, _| {
-            lean_obj::closure::est_out(Ok(lean_obj::Obj::boxed(1)))
-        });
-        let all = slean_init::system::init::system::io::walk_dir(p.clone(), enter.into_obj())?;
-        for f in all.iter() {
-            let e = slean_init::system::init::system::file_path::extension(f.clone());
-            if e.get().is_some_and(|e| e.as_str() == ext.as_str()) {
+        for f in files_in(p)?.iter() {
+            if has_extension(f, ext.as_str()) {
                 paths.push(f.clone());
             } else if native
                 && let s = f.to_string().as_str().to_owned()

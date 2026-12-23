@@ -127,7 +127,7 @@ slean-lean	compiler::lcnf::lctx_store	STORES	thread-local	noted	put back
 slean-lean	compiler::lcnf::main_decls	PROFILE_ACTIONS_COMPILER	thread-local	noted	put back
 slean-lean	data::data::fuzzy_matching	TABLES	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-lean	data::names	AT_THREAD_END	thread-local	thread	a count, a statistic, or what holds for the whole thread
-slean-lean	data::util::path	SOURCE_LOOKUPS	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
+slean-lean	server::server::utils	SOURCE_LOOKUPS	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-lean	data::vocab::mk_binding	EXPR_SET_POOL	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-lean	elab::import	IMPORT_BODY	thread-local	noted	put back
 slean-lean	elab::info_tree::batch	LINTER_EPOCH	thread-local	thread	a count, a statistic, or what holds for the whole thread

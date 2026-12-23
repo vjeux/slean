@@ -487,7 +487,7 @@ fn release_global_name_memo() {
 }
 
 /// A name as a hash-map key: `Name.hash` and `Name.beq`.
-struct NameKey(Name);
+pub(crate) struct NameKey(pub(crate) Name);
 impl std::hash::Hash for NameKey {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         state.write_u64(slean_rt::containers::name::hash_of(self.0.as_obj()));

@@ -6,14 +6,17 @@
 //! `ServerM := ReaderT ServerContext IO` functions take the context last, borrowed.
 
 use crate::server::server::file_worker::utils::atomically;
+use crate::server::server::utils::with_source_lookups;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptView};
+use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io::Stream;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::json::from_to_json::basic::FromJson;
 use lean_types::lean::data::json_rpc::{Request, RequestID};
+use lean_types::lean::data::lsp::workspace::FileChangeType;
 use lean_types::lean::server::watchdog::{FileWorker, RequestData, RequestQueueMap};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::sync::mutex::Mutex;
@@ -2702,8 +2705,6 @@ pub fn handle_did_change_watched_files(
     p: &lean_types::lean::data::lsp::workspace::DidChangeWatchedFilesParams,
     ctx: &ServerContext,
 ) -> Result<Obj, IoError> {
-    use lean_types::init::system::file_path::FilePath;
-    use lean_types::lean::data::lsp::workspace::FileChangeType;
     use slean_rt::containers::tree_set::TreeSetExt;
     let changes: Vec<(lean_types::lean::data::lsp::workspace::FileEvent, FilePath)> = p
         .changes()
@@ -2725,25 +2726,29 @@ pub fn handle_did_change_watched_files(
         .filter(|(_, path)| ext_is(path, "lean"))
         .cloned()
         .collect();
-    // spec 031 FR118: a module's `.slean` changing changes the `.ilean` it holds.
-    let ilean_changes: Vec<_> = changes
-        .iter()
-        .filter_map(|(c, path)| {
-            use lean_types::init::system::file_path::FilePathApi as _;
-            let ilean = match Part::split(path.to_string().as_str())? {
-                (_, Part::Ilean) => return Some((c.clone(), path.clone())),
-                (stem, Part::Slean) => Part::Ilean.at(stem),
-                _ => return None,
-            };
+    // spec 031 FR118: a `.slean` changing changes the `.ilean` files it holds or held: each is loaded again from where it is
+    // by now, or forgotten where it's nowhere.
+    let mut ilean_changes: Vec<(FileChangeType, FilePath)> = Vec::new();
+    for (c, path) in &changes {
+        if ext_is(path, Part::Ilean.ext()) {
             let deleted = c.r#type() == FileChangeType::Deleted;
-            (deleted || slean_pack::ilean::held(&ilean)).then(|| {
-                (
-                    c.clone(),
-                    FilePath::mk(LString::new(&ilean.to_string_lossy())),
-                )
-            })
-        })
-        .collect();
+            let kind = match deleted && holder_of_ilean(path).is_some() {
+                true => FileChangeType::Changed,
+                false => c.r#type(),
+            };
+            ilean_changes.push((kind, path.clone()));
+        } else if ext_is(path, Part::Slean.ext()) {
+            for ilean in ileans_of_pack(path, ctx) {
+                let there = holder_of_ilean(&ilean).is_some()
+                    || slean_init::system::init::system::io::path_exists(&ilean);
+                let kind = match there {
+                    true => FileChangeType::Changed,
+                    false => FileChangeType::Deleted,
+                };
+                ilean_changes.push((kind, ilean));
+            }
+        }
+    }
     if !lean_changes.is_empty() {
         let import_data =
             lean_obj::monad::LeanRef::<lean_types::lean::server::watchdog::ImportData>::new(
@@ -2775,62 +2780,88 @@ pub fn handle_did_change_watched_files(
             .expect("searchPathRef is an IO.Ref")
             .get(),
         );
-        for (c, path) in ilean_changes {
-            if c.r#type() == FileChangeType::Deleted {
-                modify_references_with(ctx, |refs| {
-                    crate::server::server::references::references_remove_ilean(refs, &path)
-                });
-                continue;
+        // spec 042 FR5: each module's source looked up once for all of them.
+        let src = crate::data::util::path::get_src_search_path()?;
+        with_source_lookups(src, || {
+            for (kind, path) in ilean_changes {
+                ilean_changed(kind, path, &olean_search_path, ctx)?;
             }
-            let in_search_path = crate::data::util::path::search_module_name_of_file_name(
-                path.clone(),
-                &olean_search_path,
-            )?
-            .get()
-            .is_some();
-            if !in_search_path {
-                continue;
-            }
-            let r: Result<(), IoError> = (|| {
-                let ilean = crate::server::server::references::ilean_load(&path)?;
-                if c.r#type() == FileChangeType::Changed {
-                    modify_references_io_with(ctx, |refs| {
-                        let refs =
-                            crate::server::server::references::references_remove_ilean(refs, &path);
-                        crate::server::server::references::references_add_ilean(
-                            refs,
-                            path.clone(),
-                            ilean,
-                        )
-                    })
-                } else {
-                    modify_references_io_with(ctx, |refs| {
-                        crate::server::server::references::references_add_ilean(
-                            refs,
-                            path.clone(),
-                            ilean,
-                        )
-                    })
-                }
-            })();
-            match r {
-                Ok(()) => {}
-                // The .ilean vanished.
-                Err(e)
-                    if matches!(
-                        e.view(),
-                        lean_types::init::system::io_error::ErrorView::NoFileOrDirectory { .. }
-                    ) =>
-                {
-                    modify_references_with(ctx, |refs| {
-                        crate::server::server::references::references_remove_ilean(refs, &path)
-                    });
-                }
-                Err(e) => return Err(e),
-            }
-        }
+            Ok(())
+        })?;
     }
     Ok(Obj::boxed(0))
+}
+
+/// The pack that holds the `.ilean` at `path`, when one does (spec 031 FR118).
+fn holder_of_ilean(path: &FilePath) -> Option<FilePath> {
+    let pack = slean_pack::ilean::holder(path.to_string().as_str().as_ref())?;
+    Some(FilePath::mk(LString::new(&pack.to_string_lossy())))
+}
+
+/// spec 031 FR118: the `.ilean` files that the `.slean` file `pack`, which changed, holds or held: its module's own, or a
+/// package's, those that were loaded from its directory with those that it holds now.
+fn ileans_of_pack(pack: &FilePath, ctx: &ServerContext) -> Vec<FilePath> {
+    let pack = std::path::PathBuf::from(pack.to_string().as_str());
+    let mut ileans: std::collections::BTreeSet<_> =
+        slean_pack::ilean::held_in(&pack).into_iter().collect();
+    if !slean_pack::ilean::is_a_package_s(&pack) {
+        ileans.insert(Part::Ilean.beside(&pack));
+    } else if let Some(dir) = pack.parent() {
+        atomically(ctx.reference_data(), |r| {
+            r.get().references().ileans().foldl((), |(), _, loaded| {
+                let at = std::path::PathBuf::from(loaded.ilean_path().to_string().as_str());
+                if at.starts_with(dir) {
+                    ileans.insert(at);
+                }
+            });
+        });
+    }
+    let path = |i: &std::path::PathBuf| FilePath::mk(LString::new(&i.to_string_lossy()));
+    ileans.iter().map(path).collect()
+}
+
+/// The `.ilean` at `path` was made, changed or deleted: its references loaded, loaded again or forgotten.
+fn ilean_changed(
+    kind: FileChangeType,
+    path: FilePath,
+    olean_search_path: &lean_types::List<FilePath>,
+    ctx: &ServerContext,
+) -> Result<(), IoError> {
+    use crate::server::server::references::{
+        ilean_load, references_add_ilean, references_remove_ilean,
+    };
+    let forget = || modify_references_with(ctx, |refs| references_remove_ilean(refs, &path));
+    if kind == FileChangeType::Deleted {
+        forget();
+        return Ok(());
+    }
+    let file = holder_of_ilean(&path).unwrap_or_else(|| path.clone());
+    let in_search_path =
+        crate::data::util::path::search_module_name_of_file_name(file, olean_search_path)?;
+    if in_search_path.get().is_none() {
+        return Ok(());
+    }
+    let loaded = ilean_load(&path).and_then(|ilean| {
+        modify_references_io_with(ctx, |mut refs| {
+            if kind == FileChangeType::Changed {
+                refs = references_remove_ilean(refs, &path);
+            }
+            references_add_ilean(refs, path.clone(), ilean)
+        })
+    });
+    match loaded {
+        // The .ilean vanished.
+        Err(e)
+            if matches!(
+                e.view(),
+                lean_types::init::system::io_error::ErrorView::NoFileOrDirectory { .. }
+            ) =>
+        {
+            forget();
+            Ok(())
+        }
+        loaded => loaded,
+    }
 }
 
 /// `Lean.Server.Watchdog.startLoadingReferences referenceData` (IO): the .ileans of the search
@@ -2859,44 +2890,18 @@ pub fn start_loading_references(
                     .get(),
                 );
             use lean_types::init::system::file_path::FilePathApi as _;
-            let mut visited_paths = std::collections::HashSet::<std::path::PathBuf>::new();
-            let mut paths: Vec<lean_types::init::system::file_path::FilePath> =
-                crate::data::util::path::find_all_with_ext(
-                    &olean_search_path,
-                    LString::new(Part::Ilean.ext()),
-                )?
-                .iter()
-                .cloned()
-                .collect();
-            // spec 031 FR118: and the `.ilean` files the search path's packs hold.
-            // Each once: a search path naming a directory twice (the toolchain's) lists its
-            // `.ilean` files twice, and a second load replaces the first with the same data.
+            // Each once, where it's last: Lean loads one that's listed twice (the toolchain's directory is, by Lake and by
+            // `lean`) twice, and for a module's name what is loaded last stays.
+            let mut paths = crate::data::util::path::find_ileans(&olean_search_path)?;
             let mut seen = std::collections::HashSet::new();
+            paths.reverse();
             paths.retain(|p| seen.insert(p.to_string().as_str().to_owned()));
-            for dir in olean_search_path.iter() {
-                for p in slean_pack::ilean::under(std::path::Path::new(dir.to_string().as_str())) {
-                    let s = p.to_string_lossy().into_owned();
-                    if seen.insert(s.clone()) {
-                        paths.push(lean_types::init::system::file_path::FilePath::mk(
-                            LString::new(&s),
-                        ));
-                    }
-                }
-            }
+            paths.reverse();
             // spec 042 FR5: each module's source looked up once for the whole load.
             let src = crate::data::util::path::get_src_search_path()?;
-            crate::data::util::path::with_source_lookups(src, || {
+            with_source_lookups(src, || {
                 for path in paths.iter() {
                     let loaded: Result<(), IoError> = (|| {
-                        if false {
-                            // `FS.realPath` failing is a load error like any other: skipped.
-                            let Ok(real) = std::fs::canonicalize(path.to_string().as_str()) else {
-                                return Ok(());
-                            };
-                            if !visited_paths.insert(real) {
-                                return Ok(());
-                            }
-                        }
                         let ilean = crate::server::server::references::ilean_load(path)?;
                         atomically(rd_mutex.get(), |r| {
                             let rd = r.get();

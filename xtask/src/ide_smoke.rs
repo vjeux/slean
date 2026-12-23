@@ -7,6 +7,8 @@
 //!   long messages adds to one (spec 042 FR10);
 //! - a selection in the infoview: a goal asked for as widgets ask for it, and places in it, in a
 //!   hypothesis' type and in its value sent back to an RPC method, which reads and returns them;
+//! - what the server knows of modules that aren't open: which of two with one name it has, those behind a link,
+//!   and what a build and a deletion change while it runs (spec 031 FR118, spec 042 FR5);
 //! - the proof-term cache in the language server and the REPL (spec 017 FR48): a file whose proofs
 //!   a batch build stored opens with them served from the cache, and its diagnostics, a goal and a
 //!   hover inside those proofs are the uncached session's; the REPL serves the same theorems, and
@@ -35,7 +37,8 @@ pub const USAGE: &str =
       --server` on a small file (initialize, didOpen, waitForDiagnostics, three proof edits,
       hover, definition, completion, a cancelled request, didClose, shutdown, exit: every answer
       checked, the file worker's peak RSS at most N MiB, default 2048), a selection in the
-      infoview sent back to an RPC method (spec 002 FR17), and, at the same time,
+      infoview sent back to an RPC method (spec 002 FR17), what the server knows of modules that
+      aren't open, before and after a build (spec 031 FR118), and, at the same time,
       Lake's day-1 commands in a new package with the toolchain's `lake` (new, build, exe, test,
       clean, env lean --version), and the proof-term cache: a file whose proofs a batch build
       stored, opened in the server and checked in the REPL with them served, every answer the
@@ -556,6 +559,135 @@ fn handshake_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             return Err(format!("the handshake initialized the frontend:\n{text}"));
         }
         Ok(format!("{deferred} modules deferred, none initialized"))
+    });
+    steps
+}
+
+/// The definitions that a server has of modules that aren't open, by `workspace/symbol`, each module with one. `lean`
+/// writes a module into its `.slean` file, as `lake build` has it, or as files (spec 031 FR118, spec 042 FR5). The names
+/// are worked out by hand from `startLoadingReferences`; stock Lean, which leaves the `.ilean` beside a `.slean`, has
+/// them too.
+#[cfg(unix)]
+fn references_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
+    let mut steps = Vec::new();
+    let [src, first, second, third] = ["src", "first", "second", "third"].map(|d| dir.join(d));
+    // The module `at`, in its `.slean` file or as files, by the file `src` has for it.
+    let build = |at: &Path, ending: &str, text: &str| -> Result<(), String> {
+        let file = src.join(at.file_name().unwrap_or_default());
+        let file = file.with_extension("lean");
+        std::fs::create_dir_all(at.parent().unwrap_or(dir)).map_err(|e| e.to_string())?;
+        std::fs::write(&file, text).map_err(|e| e.to_string())?;
+        let mut cmd = users_command(bin);
+        cmd.arg(format!("--root={}", src.display())).arg(&file);
+        cmd.arg("-o").arg(at.with_extension(ending));
+        cmd.arg("-i").arg(at.with_extension("ilean"));
+        cmd.env("LEAN_PATH", &first);
+        let out = output_within(cmd, timeout)?;
+        let said = || {
+            format!(
+                "{}: {}",
+                file.display(),
+                String::from_utf8_lossy(&out.stdout)
+            )
+        };
+        out.status.success().then_some(()).ok_or_else(said)
+    };
+    let set_up = || -> Result<Lsp, String> {
+        std::fs::create_dir_all(&src).map_err(|e| e.to_string())?;
+        build(&first.join("Two"), "slean", "def smoke_two_1 := 1\n")?;
+        build(&second.join("Two"), "olean", "def smoke_two_2 := 1\n")?;
+        build(&third.join("Again"), "slean", "def smoke_again_3 := 1\n")?;
+        build(&second.join("Again"), "slean", "def smoke_again_2 := 1\n")?;
+        build(&first.join("Gone"), "olean", "")?;
+        build(
+            &first.join("Imports"),
+            "slean",
+            "import Gone\ndef smoke_imports := 1\n",
+        )?;
+        build(&first.join("Built"), "slean", "def smoke_before := 1\n")?;
+        let elsewhere = dir.join("elsewhere");
+        build(
+            &elsewhere.join("Linked"),
+            "slean",
+            "def smoke_linked := 1\n",
+        )?;
+        // (what `Gone`'s source was is a link to nowhere)
+        std::fs::remove_file(src.join("Gone.lean"))
+            .and_then(|()| std::os::unix::fs::symlink("Nowhere.lean", src.join("Gone.lean")))
+            .and_then(|()| std::os::unix::fs::symlink(&elsewhere, first.join("link")))
+            .map_err(|e| e.to_string())?;
+        // Of modules with one name the last that's loaded counts. (From Lean 4.37 on a file is loaded once, where it's
+        // first: `Again` is the second directory's there.)
+        let paths = [&third, &first, &second, &third].map(|p| p.display().to_string());
+        let env = [
+            ("LEAN_PATH".to_string(), paths.join(":")),
+            ("LEAN_SRC_PATH".to_string(), src.display().to_string()),
+        ];
+        let mut lsp = Lsp::start(bin, &[], dir, &env, None)?;
+        let client = json!({"processId": null, "rootUri": null, "capabilities": {}});
+        let id = lsp.request("initialize", client)?;
+        answer(&mut lsp, id, "", Instant::now() + timeout, &mut Vec::new())?;
+        lsp.notify("initialized", json!({}))?;
+        let id = lsp.request("$/lean/waitForILeans", json!({}))?;
+        answer(&mut lsp, id, "", Instant::now() + timeout, &mut Vec::new())?;
+        Ok(lsp)
+    };
+    // Whether the server has `Built`'s definition `built`, none where that's empty, and those of the other modules.
+    let has = |lsp: &mut Lsp, built: &str| -> Result<String, String> {
+        let id = lsp.request("workspace/symbol", json!({"query": "smoke_"}))?;
+        let v = answer(lsp, id, "", Instant::now() + timeout, &mut Vec::new())?;
+        let found = v["result"].as_array().ok_or(format!("no symbols: {v}"))?;
+        let found = found.iter().filter_map(|s| s["name"].as_str());
+        let mut found: Vec<_> = found.filter(|n| n.starts_with("smoke_")).collect();
+        let others = [
+            "smoke_again_3",
+            "smoke_imports",
+            "smoke_linked",
+            "smoke_two_2",
+        ];
+        let mut names: Vec<_> = others.into_iter().chain(Some(built)).collect();
+        names.retain(|n| !n.is_empty());
+        found.sort_unstable();
+        names.sort_unstable();
+        match found == names {
+            true => Ok(found.join(", ")),
+            false => Err(format!("{found:?}, not {names:?}")),
+        }
+    };
+    // Tells the server of a change of `Built`'s files: 2 is a changed one, 3 a deleted one.
+    let tell = |lsp: &mut Lsp, kind: u64| -> Result<(), String> {
+        let changes = ["slean", "ilean"].map(|ending| {
+            let file = first.join("Built").with_extension(ending);
+            json!({"uri": format!("file://{}", file.display()), "type": kind})
+        });
+        let changes = json!({ "changes": changes });
+        lsp.notify("workspace/didChangeWatchedFiles", changes)
+    };
+    let mut server = None;
+    step(&mut steps, "lsp: modules that aren't open", || {
+        has(server.insert(set_up()?), "smoke_before")
+    });
+    let Some(mut lsp) = server else {
+        return steps;
+    };
+    step(&mut steps, "lsp: a module built again", || {
+        build(&first.join("Built"), "slean", "def smoke_after := 1\n")?;
+        tell(&mut lsp, 2)?;
+        has(&mut lsp, "smoke_after")
+    });
+    step(&mut steps, "lsp: a module deleted", || {
+        for ending in ["slean", "ilean"] {
+            let _ = std::fs::remove_file(first.join("Built").with_extension(ending));
+        }
+        tell(&mut lsp, 3)?;
+        has(&mut lsp, "")
+    });
+    step(&mut steps, "lsp: exit after these", || {
+        let status = lsp.shutdown(timeout)?;
+        status
+            .success()
+            .then(|| status.to_string())
+            .ok_or(format!("{status}"))
     });
     steps
 }
@@ -1731,6 +1863,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         steps.extend(selection_session(
             &lsp_bin,
             &lsp_dir.join("selection"),
+            timeout,
+        ));
+        #[cfg(unix)]
+        steps.extend(references_session(
+            &lsp_bin,
+            &lsp_dir.join("references"),
             timeout,
         ));
         steps
