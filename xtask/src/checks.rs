@@ -79,10 +79,9 @@ pub(crate) const TABLE: Table = &[
     ),
     ("alloc-stress --sanitizer address", Every(1, 2)),
     ("compiler-diff --slean {lean} --sample 3000", Every(1, 2)),
-    // (Its sources and Mathlib's cache are GitHub's: a machine without it takes them from another's work directory.)
     (
-        "corpus run --tier papers --out-of-the-box --jobs 64 --slean {toolchain} --reference {stock}",
-        Every(1, 30),
+        "corpus run --tier papers",
+        No("the papers are proofs for Lean v4.36.0: `main` builds them"),
     ),
     ("export-diff", Every(1, 3)),
     ("grammar-gen --check", Every(1, 1)),

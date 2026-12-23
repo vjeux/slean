@@ -111,7 +111,7 @@ struct CorpusArgs {
     /// `closure`: the largest closure listed.
     #[arg(long, default_value_t = 300)]
     max: usize,
-    /// The tier: smoke, reservoir, mega, law, pl-verif or papers.
+    /// The tier: smoke or mathlib-source (`main` has those of Lean v4.36.0's packages).
     #[arg(long, default_value = "smoke")]
     tier: String,
     /// A manifest instead of the tier's.
