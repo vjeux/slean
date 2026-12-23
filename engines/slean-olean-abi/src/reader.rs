@@ -1130,6 +1130,10 @@ pub fn dep_views_built() -> u64 {
 /// kernel-perf's library-search slices 11,000 regions, with the same `header.regions()` (spec 017
 /// FR22). A dependency that was not validated is refused.
 fn dep_views(deps: &[RegionView]) -> Result<std::sync::Arc<Vec<Dep>>, String> {
+    // (a region by itself leaves the list that is kept)
+    if deps.is_empty() {
+        return Ok(Default::default());
+    }
     let cache = dep_cache();
     if let Some((k, v)) = cache.lock().unwrap().as_ref()
         && k.len() == deps.len()
