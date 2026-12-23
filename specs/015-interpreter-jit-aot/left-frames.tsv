@@ -152,7 +152,6 @@ slean-lean	meta::arena	NATIVE_NGEN	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_READS	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_WRITTEN	thread-local	noted	put back
 slean-lean	meta::arena::meta_tiers	KEPT	thread-local	noted	put back
-slean-lean	meta::arena::simp_native	SIMP_CALLS	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-lean	meta::arena::simp_native::foreign	CONGR_REALIZED	thread-local	noted	put back
 slean-lean	meta::arena::simp_native::foreign	EQNS	thread-local	noted	put back
 slean-lean	meta::arena::simp_native::foreign	IN_CLOSURE	thread-local	noted	put back

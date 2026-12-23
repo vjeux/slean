@@ -3,10 +3,8 @@
 //! found it and what it gets with the answer; and the trace a question leaves, as Lean's.
 
 use super::*;
-use lean_types::compat::{CompatTrieView as ObjTrieView, discr_trie_force, discr_trie_view};
 use lean_types::lean::meta::basic::{SynthInstanceCacheEntry, SynthInstanceCacheKey};
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key as ObjKey, KeyView, Trie};
-use slean_meta_arena::discr::{Key, LitKey, TrieSource, TrieView};
+use lean_types::lean::meta::discr_tree::types::DiscrTree;
 use slean_meta_arena::synth::{
     AbstractResult, CachedAnswer, InstanceEntry, PreprocessKind, Query, SynthHost,
 };
@@ -59,7 +57,7 @@ pub(crate) struct SynthState {
     erased: Obj,
     exporting: bool,
     globals: DiscrTree<lean_types::lean::meta::instances::InstanceEntry>,
-    tree: Option<InstTree>,
+    memo: SynthMemo,
     steps: u64,
     /// `synthInstance.maxHeartbeats` (times 1000; 0: no limit).
     max_heartbeats: u64,
@@ -111,28 +109,11 @@ enum Tier {
     Persistent,
 }
 
-/// The instance index's tree, its root decoded once per question, its nodes on request.
-pub(crate) struct InstTree {
-    /// Lean's tree: the root map is searched with the key encoded (Lean's hash map), decoded
-    /// whole only for a star query.
-    d: DiscrTree<lean_types::lean::meta::instances::InstanceEntry>,
-    unknown_fvars: usize,
-    /// What earlier questions on this arena decoded of the same tree.
-    memo: SynthMemo,
-}
-
-/// The instance tree as decoded on the thread's arena, kept across questions while the arena
-/// (its names) and the tree object stay the same: decoded nodes by object, root lookups by key,
-/// and which instances are hidden (erased).
+/// What the questions on one arena have found out about instances.
 #[derive(Default)]
 pub(crate) struct SynthMemo {
-    /// The tree's root map object (kept alive: its address is the memo's identity).
-    tree: Option<Obj>,
-    nodes: FxHashMap<usize, (Obj, std::rc::Rc<TrieView<Obj, InstanceEntry>>)>,
-    /// The children of the nodes with many, by key (by the node's address).
-    child_index: FxHashMap<usize, FxHashMap<Key, usize>>,
-    roots: FxHashMap<Key, Option<Obj>>,
-    root_all: Option<Vec<(Key, Obj)>>,
+    /// The entries of the instances' tree they have met, by the objects (kept alive).
+    entries: FxHashMap<usize, (Obj, InstanceEntry)>,
     /// The erased-instances set object the hidden answers are for.
     erased: Option<Obj>,
     hidden: FxHashMap<NameId, bool>,
@@ -161,57 +142,6 @@ slean_base::session_cache! {
     state static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = std::cell::RefCell::new(None);
 }
 
-pub(super) fn decode_key(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    k: &ObjKey,
-    unknown_fvars: &mut usize,
-) -> Key {
-    match k.view() {
-        KeyView::Const { a0, a1 } => {
-            let n = chk.ctx.name_id(&mut chk.st, a0);
-            Key::Const(n, a1.to_u64().unwrap_or(u64::MAX) as u32)
-        }
-        KeyView::Fvar { a0, a1 } => {
-            let arity = a1.to_u64().unwrap_or(u64::MAX) as u32;
-            let pos = chk
-                .ctx
-                .dec
-                .fvar_objs
-                .iter()
-                .position(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o) == a0);
-            let id = match pos {
-                Some(i) => chk.st.mk_fvar(FVarId(FOREIGN_FVAR | i as u32)),
-                None => {
-                    // A free variable the question does not have: a key no term of it gives.
-                    *unknown_fvars += 1;
-                    chk.st
-                        .mk_fvar(slean_meta_arena::Vars::Unknown.nth(*unknown_fvars))
-                }
-            };
-            Key::FVar(id, arity)
-        }
-        KeyView::Lit { a0 } => match a0.view() {
-            lean_types::lean::expr::LiteralView::NatVal { val } => {
-                Key::Lit(LitKey::Nat(val.into()))
-            }
-            lean_types::lean::expr::LiteralView::StrVal { val } => {
-                Key::Lit(LitKey::Str(chk.st.intern_str(val.as_str())))
-            }
-        },
-        KeyView::Star => Key::Star,
-        KeyView::Other => Key::Other,
-        KeyView::Arrow => Key::Arrow,
-        KeyView::Proj { a0, a1, a2 } => {
-            let n = chk.ctx.name_id(&mut chk.st, a0);
-            Key::Proj(
-                n,
-                a1.to_u64().unwrap_or(u64::MAX) as u32,
-                a2.to_u64().unwrap_or(u64::MAX) as u32,
-            )
-        }
-    }
-}
-
 fn decode_entry(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: &lean_types::lean::meta::instances::InstanceEntry,
@@ -234,157 +164,6 @@ fn decode_entry(
             .map(|n| n.to_u64().unwrap_or(u64::MAX) as u32)
             .collect::<Vec<u32>>()
             .into(),
-    }
-}
-
-impl InstTree {
-    fn new(
-        d: &DiscrTree<lean_types::lean::meta::instances::InstanceEntry>,
-        mut memo: SynthMemo,
-    ) -> InstTree {
-        let root = d.as_obj().clone();
-        if memo.tree.as_ref().map(|t| t.addr()) != Some(root.addr()) {
-            memo.nodes.clear();
-            memo.child_index.clear();
-            memo.roots.clear();
-            memo.root_all = None;
-            memo.tree = Some(root);
-        }
-        InstTree {
-            d: d.clone(),
-            unknown_fvars: 0,
-            memo,
-        }
-    }
-}
-
-/// Lean's key for `k` (`None` for a free variable the question did not decode: no root key
-/// of Lean's tree is it).
-pub(super) fn encode_key(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    k: &Key,
-) -> Option<ObjKey> {
-    use lean_types::lean::expr::{Literal, LiteralApi as _};
-    use lean_types::lean::meta::discr_tree::types::KeyApi as _;
-    let nat = |n: u32| lean_obj::Nat::small(n as usize);
-    Some(match k {
-        Key::Const(n, a) => ObjKey::r#const(chk.ctx.name_obj(&chk.st, *n), nat(*a)),
-        Key::FVar(x, a) => {
-            let TExprView::FVar(FVarId(i)) = chk.st.expr_view(*x) else {
-                return None;
-            };
-            if i & FOREIGN_FVAR == 0 {
-                return None;
-            }
-            let o = chk.ctx.dec.fvar_objs.get((i & !FOREIGN_FVAR) as usize)?;
-            ObjKey::fvar(
-                <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone(),
-                nat(*a),
-            )
-        }
-        Key::Lit(LitKey::Nat(v)) => {
-            ObjKey::lit(Literal::nat_val(lean_obj::Nat::from_limbs(v.limbs())))
-        }
-        Key::Lit(LitKey::Str(s)) => {
-            ObjKey::lit(Literal::str_val(lean_obj::LString::new(chk.st.str(*s))))
-        }
-        Key::Star => ObjKey::star(),
-        Key::Other => ObjKey::other(),
-        Key::Arrow => ObjKey::arrow(),
-        Key::Proj(n, i, a) => ObjKey::proj(chk.ctx.name_obj(&chk.st, *n), nat(*i), nat(*a)),
-    })
-}
-
-impl TrieSource<MetaCtx<'_>> for InstTree {
-    type Node = Obj;
-    type Value = InstanceEntry;
-
-    fn root_find(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        k: &Key,
-    ) -> Option<Obj> {
-        if let Some(r) = self.memo.roots.get(k) {
-            return r.clone();
-        }
-        let r =
-            encode_key(chk, k).and_then(|ok| self.d.root().find(&ok).map(|c| c.as_obj().clone()));
-        self.memo.roots.insert(k.clone(), r.clone());
-        r
-    }
-
-    fn root_all(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    ) -> Vec<(Key, Obj)> {
-        if self.memo.root_all.is_none() {
-            let mut entries: Vec<(ObjKey, Obj)> = Vec::new();
-            self.d
-                .root()
-                .foldl((), |(), k, c| entries.push((k.clone(), c.as_obj().clone())));
-            let mut unknown = self.unknown_fvars;
-            let all = entries
-                .into_iter()
-                .map(|(k, c)| (decode_key(chk, &k, &mut unknown), c))
-                .collect();
-            self.unknown_fvars = unknown;
-            self.memo.root_all = Some(all);
-        }
-        self.memo.root_all.clone().expect("decoded above")
-    }
-
-    fn view(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        n: &Obj,
-    ) -> std::rc::Rc<TrieView<Obj, InstanceEntry>> {
-        type T = Trie<lean_types::lean::meta::instances::InstanceEntry>;
-        if let Some((_, v)) = self.memo.nodes.get(&n.addr()) {
-            return v.clone();
-        }
-        let t = discr_trie_force(<T as Value>::cast_ref(n));
-        let v = match discr_trie_view(&t) {
-            ObjTrieView::Chain { key, child } => {
-                let k = decode_key(chk, key, &mut self.unknown_fvars);
-                TrieView::Chain(k, child.as_obj().clone())
-            }
-            ObjTrieView::Node { vs, children } => {
-                let vs = vs.iter().map(|e| decode_entry(chk, e)).collect();
-                let cs = children
-                    .iter()
-                    .map(|kc| {
-                        let k = decode_key(chk, kc.fst(), &mut self.unknown_fvars);
-                        (k, kc.snd().as_obj().clone())
-                    })
-                    .collect();
-                TrieView::Node(vs, cs)
-            }
-        };
-        let v = std::rc::Rc::new(v);
-        self.memo.nodes.insert(n.addr(), (n.clone(), v.clone()));
-        v
-    }
-
-    fn find_child(
-        &mut self,
-        _chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        n: &Obj,
-        view: &TrieView<Obj, InstanceEntry>,
-        k: &Key,
-    ) -> Option<Obj> {
-        let TrieView::Node(_, cs) = view else {
-            return None;
-        };
-        if cs.len() <= 8 {
-            return cs.iter().find(|(ck, _)| ck == k).map(|(_, c)| c.clone());
-        }
-        let index = self.memo.child_index.entry(n.addr()).or_insert_with(|| {
-            cs.iter()
-                .enumerate()
-                .map(|(i, (ck, _))| (ck.clone(), i))
-                .collect()
-        });
-        index.get(k).map(|&i| cs[i].1.clone())
     }
 }
 
@@ -437,17 +216,18 @@ impl SynthHost for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ty: ExprId,
     ) -> slean_meta_arena::R<Vec<InstanceEntry>> {
-        let Some(mut tree) = state(chk).tree.take() else {
-            // Nested resolution triggered during `get_unify` (e.g. smart unfolding's `synthPending`
-            // on a match inside a type argument): run against a fresh `InstTree` handle over the
-            // same global discrimination tree without aliasing the outer lookup's memo.
-            let globals = state(chk).globals.clone();
-            let mut tmp = InstTree::new(&globals, SynthMemo::default());
-            return slean_meta_arena::discr::get_unify(chk, &mut tmp, ty);
+        let globals = state(chk).globals.clone();
+        let found = lookup::unifiers(chk, &globals, ty)?;
+        let entry = |e: &lean_types::lean::meta::instances::InstanceEntry| {
+            if let Some((_, known)) = state(chk).memo.entries.get(&e.as_obj().addr()) {
+                return known.clone();
+            }
+            let entry = decode_entry(chk, e);
+            let kept = (e.as_obj().clone(), entry.clone());
+            state(chk).memo.entries.insert(kept.0.addr(), kept);
+            entry
         };
-        let r = slean_meta_arena::discr::get_unify(chk, &mut tree, ty);
-        state(chk).tree = Some(tree);
-        r
+        Ok(found.iter().map(entry).collect())
     }
 
     fn instance_hidden(chk: &mut slean_meta_arena::Checker<'_, Self>, name: NameId) -> bool {
@@ -455,34 +235,27 @@ impl SynthHost for MetaCtx<'_> {
         // with the erased set they are for, and exporting with the environment.
         let s = state(chk);
         let env = s.env.as_obj().clone();
-        if let Some(t) = s.tree.as_ref() {
-            let kept = if s.exporting {
-                t.memo
-                    .exported_env
-                    .as_ref()
-                    .filter(|e| e.ptr_eq(&env))
-                    .and_then(|_| t.memo.hidden_exported.get(&name))
-            } else {
-                t.memo.hidden.get(&name)
-            };
-            if let Some(&h) = kept {
-                return h;
-            }
+        let kept = if s.exporting {
+            let same = s.memo.exported_env.as_ref().is_some_and(|e| e.ptr_eq(&env));
+            same.then(|| s.memo.hidden_exported.get(&name)).flatten()
+        } else {
+            s.memo.hidden.get(&name)
+        };
+        if let Some(&h) = kept {
+            return h;
         }
         let n = chk.ctx.name_obj(&chk.st, name);
         let s = state(chk);
         let h = crate::meta::imports::name_set_contains(&s.erased, &n)
             || (s.exporting && !crate::meta::imports::environment_contains(&s.env, &n, true));
-        if let Some(t) = s.tree.as_mut() {
-            if s.exporting {
-                if !t.memo.exported_env.as_ref().is_some_and(|e| e.ptr_eq(&env)) {
-                    t.memo.hidden_exported.clear();
-                    t.memo.exported_env = Some(env);
-                }
-                t.memo.hidden_exported.insert(name, h);
-            } else {
-                t.memo.hidden.insert(name, h);
+        if s.exporting {
+            if !s.memo.exported_env.as_ref().is_some_and(|e| e.ptr_eq(&env)) {
+                s.memo.hidden_exported.clear();
+                s.memo.exported_env = Some(env);
             }
+            s.memo.hidden_exported.insert(name, h);
+        } else {
+            s.memo.hidden.insert(name, h);
         }
         h
     }
@@ -1276,8 +1049,8 @@ pub(super) fn resolution<R>(
         env,
         erased,
         exporting,
-        globals: globals.clone(),
-        tree: Some(InstTree::new(&globals, memo)),
+        globals,
+        memo,
         steps: 0,
         max_heartbeats: seed.opts.max_heartbeats,
         max_size: seed.opts.max_size,
@@ -1291,7 +1064,7 @@ pub(super) fn resolution<R>(
     if let Some(s) = chk.ctx.synth.take() {
         seed.lean = Some(s.lean);
         seed.answers = s.answers;
-        chk.ctx.synth_memo = s.tree.map(|t| t.memo);
+        chk.ctx.synth_memo = Some(s.memo);
     }
     chk.ctx.synth_seed = Some(seed);
     r

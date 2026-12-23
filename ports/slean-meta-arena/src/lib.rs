@@ -485,8 +485,6 @@ pub const LOCAL_FVAR: u32 = 1 << 30;
 pub enum Vars {
     /// The checker's own, by their place in its context.
     Own,
-    /// A variable that a key of Lean's has and no term of the question's.
-    Unknown,
     /// The `_tc.<i>` of a type class query's key.
     Key,
     /// Those that a local context of Lean's declares, by the host's numbers ([`ReduceCtx::FOREIGN_FVARS`]).
@@ -502,7 +500,6 @@ impl Vars {
     pub const fn first(self) -> u32 {
         match self {
             Vars::Own => 0,
-            Vars::Unknown => synth::WILD_FVAR + 1,
             Vars::Key => synth::TC_FVAR,
             Vars::Foreign => ctx::FOREIGN_FVAR,
             Vars::Alternative => ctx::FOREIGN_FVAR | 1 << 28,
@@ -515,7 +512,7 @@ impl Vars {
         match self {
             // (the number after them is `synth::WILD_FVAR`)
             Vars::Own => synth::WILD_FVAR,
-            Vars::Unknown | Vars::Placeholder => 1 << 29,
+            Vars::Placeholder => 1 << 29,
             Vars::Key => 1 << 30,
             Vars::Foreign | Vars::Alternative => 1 << 28,
         }
@@ -2988,7 +2985,7 @@ mod tests {
     fn each_kind_of_variable_has_numbers_of_its_own() {
         use Vars::*;
         let mut last = None;
-        for kind in [Own, Unknown, Key, Foreign, Alternative, Placeholder] {
+        for kind in [Own, Key, Foreign, Alternative, Placeholder] {
             let (first, room) = (kind.first(), kind.room());
             assert!(last.is_none_or(|l| l < first), "{kind:?}");
             assert_eq!(kind.nth(0).0, first);
@@ -3002,7 +2999,8 @@ mod tests {
             }
         }
         let own = Own.nth(Own.room() as usize - 1).0;
-        assert_eq!((own + 1, own + 2), (synth::WILD_FVAR, Unknown.first()));
+        assert_eq!(own + 1, synth::WILD_FVAR);
+        assert!(synth::WILD_FVAR < Key.first());
         assert!(own < LOCAL_FVAR && last.is_some_and(|l| l & !ctx::FOREIGN_FVAR < LOCAL_FVAR));
     }
 

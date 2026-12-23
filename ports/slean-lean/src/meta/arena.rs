@@ -13,6 +13,7 @@
 use crate::core::rt::CoreOps as _;
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
+use crate::meta::discr_tree::lookup;
 use crate::meta::form::MetaObjects;
 use crate::meta::heads::{self, CoreStep, DeltaStep};
 use lean_obj::{LArray, Obj, Value};
@@ -863,10 +864,8 @@ struct MetaCtx<'a> {
     unfolds_asked: Cell<u64>,
     /// The head constants unification hints start with, and whether one starts otherwise;
     /// Meta's `unificationHints` setting.
-    /// The unification hints' tree (Lean's), and its root decoded on the first candidates'
-    /// search ([`HintTree`]).
+    /// The unification hints' tree.
     hints: Option<lean_types::lean::meta::discr_tree::types::DiscrTree<Name>>,
-    hint_tree: Option<HintTree>,
     /// Meta's `beta` and `iota`.
     beta: bool,
     iota: bool,
@@ -1446,18 +1445,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         t: ExprId,
     ) -> slean_meta_arena::R<Vec<NameId>> {
-        let mut tree = match chk.ctx.hint_tree.take() {
-            Some(t) => t,
-            None => {
-                let Some(d) = chk.ctx.hints.clone() else {
-                    return Ok(Vec::new());
-                };
-                HintTree::new(chk, &d)
-            }
+        let Some(d) = chk.ctx.hints.clone() else {
+            return Ok(Vec::new());
         };
-        let r = slean_meta_arena::discr::get_match(chk, &mut tree, t);
-        chk.ctx.hint_tree = Some(tree);
-        r
+        let hints = lookup::matches(chk, &d, t)?;
+        Ok((hints.iter().map(|n| chk.ctx.name_id(&mut chk.st, n))).collect())
     }
 
     fn check_exponent(
@@ -1759,113 +1751,39 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 }
 
-/// The unification hints' tree, its root decoded once (per question), its nodes on request: the
-/// candidates `getMatch` finds ([`slean_meta_arena::discr::get_match`]).
-struct HintTree {
-    root: Vec<(slean_meta_arena::discr::Key, Obj)>,
-    root_by_key: FxHashMap<slean_meta_arena::discr::Key, usize>,
-}
-
-/// A key of the hints' tree. A hint's pattern is closed: a free variable's key never matches.
-fn decode_hint_key(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    k: &lean_types::lean::meta::discr_tree::types::Key,
-) -> slean_meta_arena::discr::Key {
-    use lean_types::lean::meta::discr_tree::types::KeyView;
-    use slean_meta_arena::discr::{Key, LitKey};
-    match k.view() {
-        KeyView::Const { a0, a1 } => {
-            let n = chk.ctx.name_id(&mut chk.st, a0);
-            Key::Const(n, a1.to_u64().unwrap_or(u64::MAX) as u32)
-        }
-        KeyView::Fvar { a1, .. } => {
-            let x = chk.st.mk_fvar(Vars::Unknown.nth(0));
-            Key::FVar(x, a1.to_u64().unwrap_or(u64::MAX) as u32)
-        }
-        KeyView::Lit { a0 } => match a0.view() {
-            lean_types::lean::expr::LiteralView::NatVal { val } => {
-                Key::Lit(LitKey::Nat(val.into()))
-            }
-            lean_types::lean::expr::LiteralView::StrVal { val } => {
-                Key::Lit(LitKey::Str(chk.st.intern_str(val.as_str())))
-            }
-        },
-        KeyView::Star => Key::Star,
-        KeyView::Other => Key::Other,
-        KeyView::Arrow => Key::Arrow,
-        KeyView::Proj { a0, a1, a2 } => {
-            let n = chk.ctx.name_id(&mut chk.st, a0);
-            Key::Proj(
-                n,
-                a1.to_u64().unwrap_or(u64::MAX) as u32,
-                a2.to_u64().unwrap_or(u64::MAX) as u32,
-            )
-        }
-    }
-}
-
-impl HintTree {
-    fn new(
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        d: &lean_types::lean::meta::discr_tree::types::DiscrTree<Name>,
-    ) -> HintTree {
-        use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
-        use slean_rt::containers::PersistentHashMapExt as _;
-        let mut entries: Vec<(lean_types::lean::meta::discr_tree::types::Key, Obj)> = Vec::new();
-        d.root()
-            .foldl((), |(), k, c| entries.push((k.clone(), c.as_obj().clone())));
-        let mut root = Vec::with_capacity(entries.len());
-        let mut root_by_key = FxHashMap::default();
-        for (k, c) in entries {
-            let k = decode_hint_key(chk, &k);
-            root_by_key.entry(k.clone()).or_insert(root.len());
-            root.push((k, c));
-        }
-        HintTree { root, root_by_key }
-    }
-}
-
-impl slean_meta_arena::discr::TrieSource<MetaCtx<'_>> for HintTree {
-    type Node = Obj;
-    type Value = NameId;
-
-    fn root_find(
-        &mut self,
-        _chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        k: &slean_meta_arena::discr::Key,
-    ) -> Option<Obj> {
-        self.root_by_key.get(k).map(|&i| self.root[i].1.clone())
+/// The keys of the engine's terms in Lean's trees (spec 027 FR66).
+impl lookup::KeyObjects for slean_meta_arena::Checker<'_, MetaCtx<'_>> {
+    fn name_obj(&mut self, n: NameId) -> Name {
+        self.ctx.name_obj(&self.st, n)
     }
 
-    fn root_all(
-        &mut self,
-        _chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    ) -> Vec<(slean_meta_arena::discr::Key, Obj)> {
-        self.root.clone()
+    fn fvar_obj(&mut self, FVarId(i): FVarId) -> lean_types::lean::expr::FVarId {
+        use slean_meta_arena::ArenaCtx as _;
+        if i & FOREIGN_FVAR != 0
+            && let Some(x) = self.ctx.dec.fvar_objs.get((i & !FOREIGN_FVAR) as usize)
+        {
+            return Value::from_obj(x.clone());
+        }
+        // One that the engine opened: with the name that `Meta`'s has, if it took one.
+        match self.ctx.mctx().fvar_ngen.get(&i).cloned() {
+            Some(idx) => {
+                let prefix = self.ctx.name_obj(&self.st, self.ctx.arena.ngen.prefix);
+                lean_types::lean::expr::FVarId::mk(Name::num(prefix, (&idx).into()))
+            }
+            None => synth_shadow::trace_fvar_id(i),
+        }
     }
 
-    fn view(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        n: &Obj,
-    ) -> std::rc::Rc<slean_meta_arena::discr::TrieView<Obj, NameId>> {
-        use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
-        use slean_meta_arena::discr::TrieView;
-        type T = lean_types::lean::meta::discr_tree::types::Trie<Name>;
-        let t = discr_trie_force(<T as Value>::cast_ref(n));
-        std::rc::Rc::new(match discr_trie_view(&t) {
-            CompatTrieView::Chain { key, child } => {
-                TrieView::Chain(decode_hint_key(chk, key), child.as_obj().clone())
-            }
-            CompatTrieView::Node { vs, children } => {
-                let vs = vs.iter().map(|v| chk.ctx.name_id(&mut chk.st, v)).collect();
-                let cs = children
-                    .iter()
-                    .map(|kc| (decode_hint_key(chk, kc.fst()), kc.snd().as_obj().clone()))
-                    .collect();
-                TrieView::Node(vs, cs)
-            }
-        })
+    fn index_obj(&mut self, i: u32) -> lean_obj::Nat {
+        proj_index(self, i).expect("an index that Lean gave")
+    }
+
+    fn nat_obj(&mut self, n: NatValue) -> lean_obj::Nat {
+        slean_kernel_lean::codec::nat_obj(&self.st, n)
+    }
+
+    fn str_obj(&mut self, s: slean_term::StrId) -> lean_obj::LString {
+        lean_obj::LString::new(self.st.str(s))
     }
 }
 
@@ -5923,7 +5841,6 @@ fn new_meta_ctx<'a>(
         opts: CountedOptions::new(opts),
         unfolds_asked: Cell::new(0),
         hints: None,
-        hint_tree: None,
         proj: cv.proj,
         beta: acfg.beta,
         iota: acfg.iota,
@@ -6269,9 +6186,6 @@ struct SessionTables {
     /// This file's constants the session loaded, with the objects they were decoded from
     /// ([`continue_session`]).
     session_locals: RefCell<FxHashMap<NameId, Obj>>,
-    /// The simp theorems' discrimination trees the session decoded nodes of, by object (kept
-    /// alive: the address is the key).
-    simp_trees: RefCell<FxHashMap<usize, (Obj, simp_native::TreeMemo)>>,
     /// Whether a constant is a class (`isClass`), for the session.
     classes: RefCell<FxHashMap<NameId, bool>>,
     /// Matchers' types and values at universe levels (`(c, us, unfold_dite)`, [`reduce_matcher`]).
@@ -6291,7 +6205,6 @@ impl SessionTables {
             sunfold_values: self.sunfold_values.take().into(),
             session_locals: self.session_locals.take().into(),
             name_ids: self.name_ids.take().into(),
-            simp_trees: self.simp_trees.take().into(),
         }
     }
 
@@ -6306,7 +6219,6 @@ impl SessionTables {
         self.sunfold_values.swap(&t.sunfold_values);
         self.session_locals.swap(&t.session_locals);
         self.name_ids.swap(&t.name_ids);
-        self.simp_trees.swap(&t.simp_trees);
     }
 }
 
@@ -6526,7 +6438,6 @@ fn in_realization<'c, T>(
         unfolds_asked = Cell::new(0),
         custom_can_unfold = None,
         hints = Some(crate::meta::unification_hint::recorded_hints_tree(&env)),
-        hint_tree = None,
         meta_tiers = None,
         defeq_trace = None,
         synth_tracing = false,
@@ -6614,7 +6525,6 @@ fn enter_env(
         chk.ctx.tables().put(SessionTables {
             names: had.names,
             name_ids: had.name_ids,
-            simp_trees: had.simp_trees,
             ..Default::default()
         });
     }

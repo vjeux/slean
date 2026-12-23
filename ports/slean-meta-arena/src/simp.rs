@@ -385,28 +385,29 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// host still gives an empty one at 0, for the hypotheses a call adds ([`theorem_sets`]).
     fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
 
-    /// `getMatchWithExtra` on tree `i`'s `post` (or `pre`) discrimination tree, at the simp
-    /// index configuration, with `overlay`'s paths inserted into it (the local hypotheses
-    /// `simp +contextual` added): each candidate and its number of extra arguments, in Lean's
-    /// order.
+    /// `getMatchWithExtra` on tree `i`'s `post` (or `pre`) discrimination tree, at the simp index configuration: each
+    /// candidate and its number of extra arguments, in Lean's order.
     fn simp_candidates(
         chk: &mut Checker<'_, Self>,
         i: usize,
         post: bool,
         e: ExprId,
-        overlay: Option<&crate::discr::Overlay>,
     ) -> R<Vec<(SimpCand, u32)>>;
 
-    /// `getMatchLiberal` on tree `i`'s `post` (or `pre`) discrimination tree (`index := false`),
-    /// at the simp index configuration, with `overlay`'s paths: the candidates, in Lean's order,
-    /// and the number of `e`'s arguments.
+    /// `getMatchLiberal` on tree `i`'s `post` (or `pre`) discrimination tree (`index := false`), at the simp index
+    /// configuration: the candidates, in Lean's order, and the number of `e`'s arguments.
     fn simp_candidates_liberal(
         chk: &mut Checker<'_, Self>,
         i: usize,
         post: bool,
         e: ExprId,
-        overlay: Option<&crate::discr::Overlay>,
     ) -> R<(Vec<SimpCand>, u32)>;
+
+    /// `SimpTheorems.addSimpTheorem`: the theorem of a hypothesis that `simp +contextual` adds, with these keys, in the first
+    /// set's `post` tree. It is the candidate [`SimpCand::Local`] with the number of those before it.
+    fn simp_add_hyp(chk: &mut Checker<'_, Self>, keys: &[crate::discr::ArenaKey]);
+    /// Only the first `n` that were added are left.
+    fn simp_keep_hyps(chk: &mut Checker<'_, Self>, n: usize);
 
     /// `recordTheoremWithBadKeys thm` of the host's theorem `t`, under `diagnostics`.
     fn simp_record_bad_keys(chk: &mut Checker<'_, Self>, t: ThmRef);
@@ -722,13 +723,11 @@ pub struct Simp {
     dsimp_cache: FxHashMap<ExprId, ExprId>,
     /// The caches the running `dsimp`s work on (`withInDSimpWithCache`), the innermost last.
     dsimp_work: Vec<FxHashMap<ExprId, ExprId>>,
-    /// The theorems of the local hypotheses `simp +contextual` added (`withNewLemmas`) and their
-    /// keys, in the order they were added; those of the binders the engine is under.
-    local_thms: Vec<(Vec<crate::discr::Key>, SimpThm)>,
+    /// The theorems of the local hypotheses `simp +contextual` added (`withNewLemmas`), in the order they were added; those
+    /// of the binders the engine is under ([`SimpHost::simp_add_hyp`]).
+    local_thms: Vec<SimpThm>,
     /// The proofs whose theorems are among [`Simp::local_thms`] (`withNewLemmas`' `xs`), in order.
     local_hyps: Vec<ExprId>,
-    /// Those theorems' paths in the first tree's `post` side.
-    overlay: crate::discr::Overlay,
     /// The index of each local origin's variable's name in Meta's generator (none for a variable
     /// that takes none), and the variable.
     local_origins: Vec<(Option<Natural>, ExprId)>,
@@ -834,7 +833,6 @@ impl Simp {
             dsimp_work: Vec::new(),
             local_thms: Vec::new(),
             local_hyps: Vec::new(),
-            overlay: crate::discr::Overlay::default(),
             local_origins: Vec::new(),
 
             default_discharge: true,
@@ -1229,13 +1227,8 @@ fn with_new_lemmas<C: SimpHost, T>(
             f(chk, s)
         });
         s.local_hyps.truncate(saved_hyps);
-        if s.local_thms.len() != saved {
-            s.local_thms.truncate(saved);
-            s.overlay = crate::discr::Overlay::default();
-            for (k, (keys, _)) in s.local_thms.iter().enumerate() {
-                s.overlay.insert(keys, k as u32);
-            }
-        }
+        s.local_thms.truncate(saved);
+        C::simp_keep_hyps(chk, saved);
         return r;
     }
     if s.well_behaved_discharge {
@@ -3638,11 +3631,7 @@ fn rewrite<C: SimpHost>(
         return rewrite_no_index(chk, s, e, i, post, rfl_only);
     }
     let index_cfg = s.index_cfg;
-    // `withNewLemmas` added the local hypotheses' theorems to the first tree's `post` side.
-    let overlay = (i == 0 && post && !s.overlay.is_empty()).then(|| s.overlay.clone());
-    let candidates = with_cfg(chk, index_cfg, |chk| {
-        C::simp_candidates(chk, i, post, e, overlay.as_ref())
-    })?;
+    let candidates = with_cfg(chk, index_cfg, |chk| C::simp_candidates(chk, i, post, e))?;
     if candidates.is_empty() {
         return Ok(None);
     }
@@ -3650,7 +3639,7 @@ fn rewrite<C: SimpHost>(
     for (t, k) in candidates {
         let thm = match t {
             SimpCand::Thm(t) => C::simp_thm(chk, t)?,
-            SimpCand::Local(j) => s.local_thms[j as usize].1.clone(),
+            SimpCand::Local(j) => s.local_thms[j as usize].clone(),
         };
         cands.push((thm, k));
     }
@@ -3698,9 +3687,8 @@ fn rewrite_no_index<C: SimpHost>(
     rfl_only: bool,
 ) -> R<Option<Res>> {
     let index_cfg = s.index_cfg;
-    let overlay = (i == 0 && post && !s.overlay.is_empty()).then(|| s.overlay.clone());
     let (candidates, num_args) = with_cfg(chk, index_cfg, |chk| {
-        C::simp_candidates_liberal(chk, i, post, e, overlay.as_ref())
+        C::simp_candidates_liberal(chk, i, post, e)
     })?;
     if candidates.is_empty() {
         return Ok(None);
@@ -3709,7 +3697,7 @@ fn rewrite_no_index<C: SimpHost>(
     for c in candidates {
         let thm = match c {
             SimpCand::Thm(t) => C::simp_thm(chk, t)?,
-            SimpCand::Local(j) => s.local_thms[j as usize].1.clone(),
+            SimpCand::Local(j) => s.local_thms[j as usize].clone(),
         };
         cands.push((thm, c));
     }
@@ -3757,9 +3745,7 @@ fn rewrite_no_index<C: SimpHost>(
         }
         // `diagnoseWhenNoIndex thm`
         if s.diag {
-            let indexed = with_cfg(chk, index_cfg, |chk| {
-                C::simp_candidates(chk, i, post, e, overlay.as_ref())
-            })?;
+            let indexed = with_cfg(chk, index_cfg, |chk| C::simp_candidates(chk, i, post, e))?;
             if !indexed.iter().any(|&(c, _)| c == cand) {
                 match cand {
                     SimpCand::Thm(t) => C::simp_record_bad_keys(chk, t),

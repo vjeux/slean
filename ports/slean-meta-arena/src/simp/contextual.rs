@@ -1,8 +1,7 @@
 //! `simp +contextual`'s local hypotheses as simp theorems: Lean/Meta/Tactic/Simp/Main.lean's
 //! `withNewLemmas`, through SimpTheorems.lean's `SimpTheoremsArray.addTheorem` (`SimpTheorems.add`,
 //! `mkSimpTheoremFromExpr`, `preprocessProof`, `preprocess`, `mkSimpTheoremCore`,
-//! `mkSimpTheoremKeys`, `isPerm`) and DiscrTree/Main.lean's `mkPath` with `noIndexAtArgs`
-//! (Lean v4.36.0, Copyright Microsoft Corporation, Apache 2.0).
+//! `mkSimpTheoremKeys`, `isPerm`; Lean v4.36.0, Copyright Microsoft Corporation, Apache 2.0).
 
 use super::{
     LOCAL_ORIGIN, OriginRef, Simp, SimpHost, SimpThm, ThmRef, eq_q, is_app_of_arity, mk_app_m,
@@ -10,9 +9,9 @@ use super::{
 };
 use crate::Checker;
 use crate::R;
-use crate::discr::{Key, LitKey};
+use crate::discr::ArenaKey;
 use crate::{Transparency, decline};
-use slean_term::{ExprId, ExprView, NameId, NatValue, Natural, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 /// `SimpTheoremsArray.addTheorem (.fvar x) x (config := ctx.indexConfig)`: the theorems of the
 /// proof `x` (`preprocessProof`, then `mkSimpTheoremCore` with `noIndexAtArgs`) inserted into the
@@ -36,21 +35,18 @@ pub(super) fn add_theorems<C: SimpHost>(
         for val in C::simp_without_exporting(chk, |chk| preprocess(chk, x, ty))? {
             let (keys, perm) = keys_and_perm(chk, val)?;
             let k = s.local_thms.len() as u32;
-            s.overlay.insert(&keys, k);
-            s.local_thms.push((
-                keys,
-                SimpThm {
-                    thm: ThmRef(k),
-                    level_params: Vec::new(),
-                    priority: crate::DEFAULT_PRIORITY,
-                    perm,
-                    // `isRflProof`/`isBackwardRflProof`: a proof built from a variable is neither.
-                    rfl: false,
-                    backward_rfl: false,
-                    origin,
-                    proof: Some(val),
-                },
-            ));
+            C::simp_add_hyp(chk, &keys);
+            s.local_thms.push(SimpThm {
+                thm: ThmRef(k),
+                level_params: Vec::new(),
+                priority: crate::DEFAULT_PRIORITY,
+                perm,
+                // `isRflProof`/`isBackwardRflProof`: a proof built from a variable is neither.
+                rfl: false,
+                backward_rfl: false,
+                origin,
+                proof: Some(val),
+            });
         }
         Ok(())
     })
@@ -141,7 +137,7 @@ fn mk_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
 /// `mkSimpTheoremKeys (← instantiateMVars (← inferType val)) (noIndexAtArgs := true)`: under
 /// `withNewMCtxDepth`, the type's `∀`s as metavariables (`forallMetaTelescopeReducing`), its
 /// equation (`whnfR`), and `mkPath lhs` with `isPerm lhs rhs`.
-fn keys_and_perm<C: SimpHost>(chk: &mut Checker<'_, C>, val: ExprId) -> R<(Vec<Key>, bool)> {
+fn keys_and_perm<C: SimpHost>(chk: &mut Checker<'_, C>, val: ExprId) -> R<(Vec<ArenaKey>, bool)> {
     let ty = crate::infer::infer_type(chk, val)?;
     let ty = crate::inst(chk, ty);
     crate::with_new_mctx_depth(chk, |chk| {
@@ -150,83 +146,10 @@ fn keys_and_perm<C: SimpHost>(chk: &mut Checker<'_, C>, val: ExprId) -> R<(Vec<K
         let Some((_, lhs, rhs)) = eq_q(chk, ty) else {
             return decline("simp: a contextual hypothesis that is not an equation");
         };
-        let keys = mk_path(chk, lhs)?;
+        let keys = crate::discr::mk_path(chk, lhs, true)?;
         let perm = is_perm(chk, lhs, rhs)?;
         Ok((keys, perm))
     })
-}
-
-/// `mkPath lhs (noIndexAtArgs := true)` (at reducible transparency, `mkPathAux`): each term of
-/// the work list keyed (`pushArgs`: `reduceDT`, the head's key; the root's with `root := true`),
-/// a star for each of its arguments (`pushWildcards`), for a projection its structure keyed next
-/// (no-indexed, a star, when the structure is a class: an instance), and for an arrow its domain.
-fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
-    // The work list: a term, whether it is the root, whether it is no-indexed.
-    let mut todo = vec![(lhs, true, false)];
-    let mut keys = Vec::new();
-    while let Some((x, root, noindex)) = todo.pop() {
-        if noindex || has_noindex_annotation(chk, x) {
-            keys.push(Key::Star);
-            continue;
-        }
-        let e = crate::discr::reduce_dt(chk, x, root)?;
-        let (f, args) = chk.spine(e);
-        let nargs = args.len() as u32;
-        // Below the root, a constant's application that is a numeral is its literal, and an
-        // offset a star (`toNatLit?`, `shouldAddAsStar`).
-        if !root && let ExprView::Const(c, _) = chk.st.expr_view(f) {
-            if let Some(v) = crate::discr::to_nat_lit(chk, e) {
-                keys.push(Key::Lit(LitKey::Nat(v)));
-                continue;
-            }
-            if crate::discr::should_add_as_star(chk, c, e)? {
-                keys.push(Key::Star);
-                continue;
-            }
-        }
-        let key = match chk.st.expr_view(f) {
-            ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(Natural::from(v))),
-            ExprView::Nat(NatValue::Big(n)) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
-            ExprView::Str(st) => Key::Lit(LitKey::Str(st)),
-            ExprView::Const(c, _) => Key::Const(c, nargs),
-            ExprView::FVar(_) => Key::FVar(f, nargs),
-            // `mvarId.isReadOnlyOrSyntheticOpaque`: `.other`, else `.star`.
-            ExprView::MVar(_) => {
-                if crate::is_assignable(chk, f) {
-                    Key::Star
-                } else {
-                    Key::Other
-                }
-            }
-            ExprView::Proj(s, i, a) => {
-                // `todo.push a`, below the arguments' stars: keyed after them.
-                todo.push((a, false, C::is_class(chk, s)));
-                Key::Proj(s, i, nargs)
-            }
-            // `.arrow`, its domain keyed next.
-            ExprView::Pi(_, d, _, _) => {
-                todo.push((d, false, false));
-                Key::Arrow
-            }
-            _ => Key::Other,
-        };
-        // A literal's key has no arguments; the others' arguments are stars.
-        let stars = match key {
-            Key::Const(..) | Key::FVar(..) | Key::Proj(..) => nargs as usize,
-            _ => 0,
-        };
-        keys.push(key);
-        keys.extend(std::iter::repeat_n(Key::Star, stars));
-    }
-    Ok(keys)
-}
-
-/// `hasNoindexAnnotation e`: metadata holding `noindex := true` alone (`annotation?`).
-fn has_noindex_annotation<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    let ExprView::MData(m, _) = chk.st.expr_view(e) else {
-        return false;
-    };
-    C::is_annotation(chk, m, name!("noindex"))
 }
 
 /// `isPerm lhs rhs`: the same shape, two metavariables `isDefEq` (which may assign them), binders
