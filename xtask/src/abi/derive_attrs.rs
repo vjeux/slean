@@ -2145,18 +2145,18 @@ impl TypeDb {
     /// parameters or indices, nested or reflexive recursion, or a constructor it uses (public,
     /// hygiene-free, of the type itself) with an implicit or dependent field.
     pub fn config_unsupported(&self, ind: &Inductive) -> bool {
-        use slean_olean::decode::ConstantInfo;
+        use slean_term::decl::{ConstantInfo, InductiveVal};
         let Some(i) = self.record(&ind.name) else {
             return true;
         };
-        let Ok(ConstantInfo::Induct {
-            cv,
+        let Ok(ConstantInfo::Induct(InductiveVal {
+            cval: cv,
             num_params,
             num_indices,
             num_nested,
             is_reflexive,
             ..
-        }) = self.db.constant(i)
+        })) = self.db.constant(i)
         else {
             return true;
         };
@@ -2282,8 +2282,8 @@ impl TypeDb {
                         }
                         let i = self.record(&n)?;
                         match self.db.constant(i).ok()? {
-                            slean_olean::decode::ConstantInfo::Defn { value, .. } => {
-                                self.config_default(value, depth + 1)
+                            slean_term::decl::ConstantInfo::Defn(d) => {
+                                self.config_default(d.value, depth + 1)
                             }
                             _ => None,
                         }
@@ -2329,7 +2329,7 @@ impl TypeDb {
     fn field_default(&self, s: &str, f: &str) -> Option<String> {
         let i = self.record(&format!("{s}.{f}._default"))?;
         match self.db.constant(i).ok()? {
-            slean_olean::decode::ConstantInfo::Defn { value, .. } => self.config_default(value, 0),
+            slean_term::decl::ConstantInfo::Defn(d) => self.config_default(d.value, 0),
             _ => None,
         }
     }

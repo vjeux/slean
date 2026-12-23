@@ -588,7 +588,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             // Held, but perhaps without what its record names.
             Some(e) => {
                 self.ensured.insert(n);
-                for m in slean_kernel::loader::related(&e.info) {
+                for &m in e.info.related() {
                     self.ensure(m)?;
                 }
                 Ok(())
@@ -617,20 +617,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let Some(c) = c else {
             return Ok(());
         };
-        let mut terms = vec![c.cval().ty];
-        match &*c {
-            ConstantInfo::Defn(d) => terms.push(d.value),
-            ConstantInfo::Thm(t) => terms.push(t.value),
-            ConstantInfo::Opaque(o) => terms.push(o.value),
-            ConstantInfo::Rec(r) => terms.extend(r.rules.iter().map(|x| x.rhs)),
-            _ => {}
-        }
-        for e in terms {
+        for e in c.exprs() {
             if e != ExprId::NONE && self.st.expr(e).loose_bvar_range() == u32::MAX {
                 return decline(slean_kernel::TOO_DEEP);
             }
         }
-        for m in slean_kernel::loader::related(&c) {
+        for &m in c.related() {
             self.ensure(m)?;
         }
         Ok(())

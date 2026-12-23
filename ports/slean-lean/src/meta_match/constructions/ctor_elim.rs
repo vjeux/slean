@@ -138,9 +138,8 @@ fn raw_nat(i: usize) -> Expr {
 
 /// `mkCtorElimType indName`: declares `indName.ctorElimType`.
 fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkCtorElimType",
@@ -198,9 +197,8 @@ fn mk_ctor_elim_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 
 /// `mkIndCtorElim indName`: declares `indName.ctorElim`.
 fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkIndCtorElim",
@@ -317,12 +315,11 @@ fn mk_ind_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 
 /// `mkCtorElim indName`: `T.ctorElimType`, `T.ctorElim` and the `T.ctor.elim`s.
 pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     if !has_const(m, &ctor_idx_name(ind_name)) {
         return Ok(());
     }
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
         return Ok(());
     };
     if ind_val.ctors().len() <= 1 {
@@ -347,9 +344,8 @@ pub fn mk_ctor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 
 /// `mkConstructorElim indName`: the per-constructor eliminators `T.ctor.elim`.
 fn mk_constructor_elim(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         unreachable!()
     };
     let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(ind_name.clone());

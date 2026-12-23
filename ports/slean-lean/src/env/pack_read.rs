@@ -20,27 +20,19 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::{CompactedRegion, CompactedRegionApi};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, KVMap, KVMapApi};
-use lean_types::lean::declaration::{
-    AxiomVal, AxiomValApi, ConstantInfo, ConstantInfoApi, ConstantVal, ConstantValApi,
-    ConstructorVal, ConstructorValApi, DefinitionSafety, DefinitionVal, DefinitionValApi,
-    InductiveVal, InductiveValApi, OpaqueVal, OpaqueValApi, QuotKind, QuotVal, QuotValApi,
-    RecursorRule, RecursorRuleApi, RecursorVal, RecursorValApi, ReducibilityHints,
-    ReducibilityHintsApi, TheoremVal, TheoremValApi,
-};
+use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::{ModuleData, OLeanLevel};
-use lean_types::lean::expr::{
-    BinderInfo, Expr, FVarId, FVarIdApi, Literal, LiteralApi, MVarId, MVarIdApi,
-};
+use lean_types::lean::expr::{Expr, FVarId, FVarIdApi, Literal, LiteralApi, MVarId, MVarIdApi};
 use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
 use lean_types::{List, ListApi, Prod, ProdApi};
 use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_base::names::NameLit;
 use slean_base::part::Part;
-use slean_olean::decode as od;
 use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::held::Is;
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
+use slean_term::decl;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -1832,12 +1824,7 @@ impl Builder<'_> {
         out: &mut Vec<Expr>,
     ) -> Result<Expr, Error> {
         use slean_term::ExprView as V;
-        let bi = |b: slean_term::BinderInfo| match b {
-            slean_term::BinderInfo::Default => BinderInfo::Default,
-            slean_term::BinderInfo::Implicit => BinderInfo::Implicit,
-            slean_term::BinderInfo::StrictImplicit => BinderInfo::StrictImplicit,
-            slean_term::BinderInfo::InstImplicit => BinderInfo::InstImplicit,
-        };
+        let bi = slean_leanobj::form::binder_info_obj;
         let mut take = || {
             out.pop()
                 .ok_or_else(|| bad(format!("expression {e}: a subterm not built")))
@@ -1989,14 +1976,6 @@ impl Builder<'_> {
             .ok_or_else(|| bad(format!("value {id} not built")))
     }
 
-    fn names_list(&mut self, ns: &[slean_term::NameId]) -> Result<List<Name>, Error> {
-        let mut out = Vec::with_capacity(ns.len());
-        for n in ns {
-            out.push(self.name(n.0)?);
-        }
-        Ok(List::from_vec(out))
-    }
-
     /// Constant row `id`: its name and its `ConstantInfo`.
     fn constant(&mut self, id: u32) -> Result<(Name, ConstantInfo), Error> {
         let row = self.tables.1.get(id)?;
@@ -2006,136 +1985,25 @@ impl Builder<'_> {
         }
         let ci = slean_pack::adapter::const_info(&row, &self.tables.2, &self.tables.0)
             .map_err(|e| bad(e.to_string()))?;
-        let built = self.constant_info(&ci)?;
+        let built = slean_leanobj::decl::constant_obj(ci.map(self)?);
         Ok((name, self.m.consts.set(id as usize, built)))
     }
+}
 
-    fn constant_info(
-        &mut self,
-        ci: &od::ConstantInfo<slean_term::NameId, slean_term::ExprId>,
-    ) -> Result<ConstantInfo, Error> {
-        let cv0 = ci.cv();
-        let lps = self.names_list(&cv0.level_params)?;
-        let cv = ConstantVal::mk(self.name(cv0.name.0)?, lps, self.expr(cv0.ty.0)?);
-        let nat = Nat::from_u64;
-        Ok(match ci {
-            od::ConstantInfo::Axiom { is_unsafe, .. } => {
-                ConstantInfo::axiom_info(AxiomVal::mk(cv, *is_unsafe))
-            }
-            od::ConstantInfo::Defn {
-                value,
-                hints,
-                safety,
-                all,
-                ..
-            } => ConstantInfo::defn_info(DefinitionVal::mk(
-                cv,
-                self.expr(value.0)?,
-                match hints {
-                    od::ReducibilityHints::Opaque => ReducibilityHints::opaque(),
-                    od::ReducibilityHints::Abbrev => ReducibilityHints::abbrev(),
-                    od::ReducibilityHints::Regular(h) => ReducibilityHints::regular(*h),
-                },
-                match safety {
-                    od::DefinitionSafety::Unsafe => DefinitionSafety::Unsafe,
-                    od::DefinitionSafety::Safe => DefinitionSafety::Safe,
-                    od::DefinitionSafety::Partial => DefinitionSafety::Partial,
-                },
-                self.names_list(all)?,
-            )),
-            od::ConstantInfo::Thm { value, all, .. } => ConstantInfo::thm_info(TheoremVal::mk(
-                cv,
-                self.expr(value.0)?,
-                self.names_list(all)?,
-            )),
-            od::ConstantInfo::Opaque {
-                value,
-                is_unsafe,
-                all,
-                ..
-            } => ConstantInfo::opaque_info(OpaqueVal::mk(
-                cv,
-                self.expr(value.0)?,
-                *is_unsafe,
-                self.names_list(all)?,
-            )),
-            od::ConstantInfo::Quot { kind, .. } => ConstantInfo::quot_info(QuotVal::mk(
-                cv,
-                match kind {
-                    od::QuotKind::Type => QuotKind::Type,
-                    od::QuotKind::Ctor => QuotKind::Ctor,
-                    od::QuotKind::Lift => QuotKind::Lift,
-                    od::QuotKind::Ind => QuotKind::Ind,
-                },
-            )),
-            od::ConstantInfo::Induct {
-                num_params,
-                num_indices,
-                all,
-                ctors,
-                num_nested,
-                is_rec,
-                is_unsafe,
-                is_reflexive,
-                ..
-            } => ConstantInfo::induct_info(InductiveVal::mk(
-                cv,
-                nat(*num_params),
-                nat(*num_indices),
-                self.names_list(all)?,
-                self.names_list(ctors)?,
-                nat(*num_nested),
-                *is_rec,
-                *is_unsafe,
-                *is_reflexive,
-            )),
-            od::ConstantInfo::Ctor {
-                induct,
-                cidx,
-                num_params,
-                num_fields,
-                is_unsafe,
-                ..
-            } => ConstantInfo::ctor_info(ConstructorVal::mk(
-                cv,
-                self.name(induct.0)?,
-                nat(*cidx),
-                nat(*num_params),
-                nat(*num_fields),
-                *is_unsafe,
-            )),
-            od::ConstantInfo::Rec {
-                all,
-                num_params,
-                num_indices,
-                num_motives,
-                num_minors,
-                rules,
-                k,
-                is_unsafe,
-                ..
-            } => {
-                let mut rs = Vec::with_capacity(rules.len());
-                for r in rules {
-                    rs.push(RecursorRule::mk(
-                        self.name(r.ctor.0)?,
-                        nat(r.nfields),
-                        self.expr(r.rhs.0)?,
-                    ));
-                }
-                ConstantInfo::rec_info(RecursorVal::mk(
-                    cv,
-                    self.names_list(all)?,
-                    nat(*num_params),
-                    nat(*num_indices),
-                    nat(*num_motives),
-                    nat(*num_minors),
-                    List::from_vec(rs),
-                    *k,
-                    *is_unsafe,
-                ))
-            }
-        })
+/// A constant of the pack as Lean's objects.
+impl decl::Parts<slean_term::NameId, slean_term::ExprId, u64> for Builder<'_> {
+    type Name = Name;
+    type Expr = Expr;
+    type Count = Nat;
+    type Error = Error;
+    fn name(&mut self, n: slean_term::NameId) -> Result<Name, Error> {
+        self.name(n.0)
+    }
+    fn expr(&mut self, e: slean_term::ExprId) -> Result<Expr, Error> {
+        self.expr(e.0)
+    }
+    fn count(&mut self, c: u64, _: &'static str) -> Result<Nat, Error> {
+        Ok(Nat::from_u64(c))
     }
 }
 

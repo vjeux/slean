@@ -12,15 +12,6 @@ use slean_term::{
 /// Decode into a `slean-term` store through `T`.
 pub struct TermsSink<'a, T: TermsMut>(pub &'a mut T);
 
-fn binder_info(bi: decode::BinderInfo) -> BinderInfo {
-    match bi {
-        decode::BinderInfo::Default => BinderInfo::Default,
-        decode::BinderInfo::Implicit => BinderInfo::Implicit,
-        decode::BinderInfo::StrictImplicit => BinderInfo::StrictImplicit,
-        decode::BinderInfo::InstImplicit => BinderInfo::InstImplicit,
-    }
-}
-
 impl<T: TermsMut> TermsSink<'_, T> {
     fn nat_value(&mut self, n: &Natural) -> NatValue {
         match n.to_u64() {
@@ -164,11 +155,11 @@ impl<T: TermsMut> TermSink for TermsSink<'_, T> {
     fn expr_app(&mut self, f: ExprId, a: ExprId) -> ExprId {
         self.0.mk_app(f, a)
     }
-    fn expr_lam(&mut self, n: NameId, bi: decode::BinderInfo, ty: ExprId, b: ExprId) -> ExprId {
-        self.0.mk_lam(n, ty, b, binder_info(bi))
+    fn expr_lam(&mut self, n: NameId, bi: BinderInfo, ty: ExprId, b: ExprId) -> ExprId {
+        self.0.mk_lam(n, ty, b, bi)
     }
-    fn expr_forall(&mut self, n: NameId, bi: decode::BinderInfo, ty: ExprId, b: ExprId) -> ExprId {
-        self.0.mk_pi(n, ty, b, binder_info(bi))
+    fn expr_forall(&mut self, n: NameId, bi: BinderInfo, ty: ExprId, b: ExprId) -> ExprId {
+        self.0.mk_pi(n, ty, b, bi)
     }
     fn expr_let(&mut self, n: NameId, ty: ExprId, v: ExprId, b: ExprId, nd: bool) -> ExprId {
         self.0.mk_let(n, ty, v, b, nd)

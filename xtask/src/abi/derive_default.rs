@@ -932,7 +932,7 @@ impl TypeDb {
             return None;
         }
         match self.db.constant(rec).ok()? {
-            slean_olean::decode::ConstantInfo::Ctor { induct, .. } => Some(self.name(induct)),
+            slean_term::decl::ConstantInfo::Ctor(c) => Some(self.name(c.induct)),
             _ => None,
         }
     }

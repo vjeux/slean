@@ -1901,7 +1901,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     ) -> R<()> {
         self.clear_own();
         for (k, d) in decls.iter().enumerate().skip(1) {
-            for c in crate::loader::constants_of(d) {
+            for c in d.constants() {
                 let n = c.name();
                 let held = self.env.get(n).is_some()
                     || match loading.loader().load(n, &mut self.st) {
@@ -1940,7 +1940,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         if let Some(c) = held {
             self.related_done.insert(n);
-            for m in crate::loader::related(c) {
+            for &m in c.related() {
                 self.ensure_const(m)?;
             }
             return Ok(());
@@ -1971,21 +1971,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some(c) = c else {
             return Ok(());
         };
-        let mut terms: SmallVec<[ExprId; 4]> = SmallVec::new();
-        terms.push(c.cval().ty);
-        match c {
-            ConstantInfo::Defn(d) => terms.push(d.value),
-            ConstantInfo::Thm(t) => terms.push(t.value),
-            ConstantInfo::Opaque(o) => terms.push(o.value),
-            ConstantInfo::Rec(r) => terms.extend(r.rules.iter().map(|x| x.rhs)),
-            _ => {}
-        }
-        for e in terms {
+        for e in c.exprs() {
             if e != ExprId::NONE && self.st.expr(e).loose_bvar_range() == u32::MAX {
                 return decline(crate::TOO_DEEP);
             }
         }
-        for m in crate::loader::related(c) {
+        for &m in c.related() {
             self.ensure_const(m)?;
         }
         Ok(())

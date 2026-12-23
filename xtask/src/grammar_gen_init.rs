@@ -11,7 +11,7 @@
 //! `initFn` left out.
 
 use crate::grammar_gen::{Arena, Callee, Index, Node, callees, read_init_fns};
-use slean_olean::decode::BinderInfo;
+use slean_term::BinderInfo;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 

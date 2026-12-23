@@ -219,10 +219,9 @@ fn cons_level(v: Level, us: &[Level]) -> List<Level> {
 
 /// `mkNoConfusionType indName`: declares `indName.noConfusionType`.
 pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let decl_name = mk_no_confusion_type_name(ind_name);
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkNoConfusionType",
@@ -510,11 +509,10 @@ pub fn mk_eq_nd_rec_telescope(
 
 /// `mkNoConfusionCoreImp indName`: declares `indName.noConfusion`.
 pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let decl_name = Name::str(ind_name.clone(), LString::new("noConfusion"));
     let no_confusion_type_name = mk_no_confusion_type_name(ind_name);
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkNoConfusionCoreImp",
@@ -654,9 +652,8 @@ fn whnf_forall(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
 
 /// `mkNoConfusionCtors declName`: the per-constructor `ctor.noConfusion` lemmas.
 pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
-    let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
         return Ok(());
     };
     if !super::cases_on::is_large_eliminating(m, decl_name)? {
@@ -791,9 +788,8 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 
 /// `mkNoConfusionCore declName`.
 pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
-    let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
         return Ok(());
     };
     if !super::cases_on::is_large_eliminating(m, decl_name)? {
@@ -812,9 +808,8 @@ pub fn mk_no_confusion_core(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
 
 /// `isEnumType declName` (`Lean/MonadEnv.lean`) at `MetaM`.
 pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return Ok(false);
     };
     let ty = info.to_constant_val().r#type().clone();
@@ -828,7 +823,7 @@ pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
     {
         for ctor_name in vec_of(info.ctors()) {
             let c = crate::core::rt::monad_env::get_const_info(m, (&ctor_name).clone())?;
-            let ConstantInfoOwned::Ctor(cinfo) = c.view_owned() else {
+            let ConstantInfoView::CtorInfo { val: cinfo } = c.view() else {
                 return Ok(false);
             };
             if small(cinfo.num_fields()) != 0 {
@@ -843,9 +838,8 @@ pub fn is_enum_type(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 
 /// `mkNoConfusionEnum.mkNoConfusionType enumName`.
 fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (enum_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkNoConfusionEnum.mkNoConfusionType",
@@ -899,9 +893,8 @@ fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
 
 /// `mkNoConfusionEnum.mkNoConfusion enumName`.
 fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (enum_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkNoConfusionEnum.mkNoConfusion",

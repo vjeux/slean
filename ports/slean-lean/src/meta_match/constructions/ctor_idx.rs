@@ -26,16 +26,15 @@ pub fn is_ctor_idx_core_q(
     env: &lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
 ) -> Option<InductiveVal> {
-    use super::ConstantInfoOwnedExt;
     let (ind_name, s) = name_str_parts(decl_name)?;
     if s != "ctorIdx" {
         return None;
     }
     match crate::env::environment::find_q(env.clone(), ind_name.clone(), false)
         .get()?
-        .view_owned()
+        .view()
     {
-        ConstantInfoOwned::Induct(v) => Some(v),
+        ConstantInfoView::InductInfo { val } => Some(val.clone()),
         _ => None,
     }
 }
@@ -179,7 +178,6 @@ pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
 }
 
 fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
-    use super::ConstantInfoOwnedExt;
     let (oname, odefault) = crate::core::rt::imports::bool_option(
         crate::lean_globals::lean::meta::constructions::ctor_idx::GEN_CTOR_IDX.get(),
     );
@@ -191,7 +189,7 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
         return Ok(());
     }
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
-    let ConstantInfoOwned::Induct(info) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
             "Lean.mkCtorIdx",

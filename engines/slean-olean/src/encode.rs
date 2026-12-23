@@ -2,14 +2,17 @@
 //! expressions (with their computed `data` fields), metadata, syntax and declarations, laid
 //! out exactly as Lean v4.36.0 lays them out (see [`crate::decode`] for the layouts).
 
-use crate::decode::{ConstantInfo, DefinitionSafety, QuotKind, ReducibilityHints};
+use crate::decode::ConstantInfo;
 use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr};
 use crate::writer::{Child, Node, ObjGraph};
 use slean_base::hash::table::FxHashMap;
 use slean_base::term_data::{self, Levels};
+use slean_term::decl::{
+    AxiomVal, ConstantVal, ConstructorVal, DefinitionVal, InductiveVal, OpaqueVal, QuotVal,
+    RecursorVal, ReducibilityHints, TheoremVal,
+};
 use slean_term::hash::lean_string_hash;
-
 use slean_term::{
     DataValue, ExprId, ExprView, LevelId, LevelView, MDataId, NameId, NameNumber, NameView,
     NatValue, Preresolved, SourceInfo, StrId, Substring, SyntaxId, SyntaxNode, Terms,
@@ -458,10 +461,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
         c
     }
 
-    fn constant_val(
-        &mut self,
-        cv: &crate::decode::ConstantVal<NameId, ExprId>,
-    ) -> Result<Child<Hid>> {
+    fn constant_val(&mut self, cv: &ConstantVal) -> Result<Child<Hid>> {
         let n = self.name(cv.name);
         let lps = self.names(&cv.level_params);
         let (t, _) = self.expr(cv.ty)?;
@@ -471,17 +471,20 @@ impl<'t, T: Terms> Encoder<'t, T> {
     /// A `ConstantInfo`.
     pub fn constant(&mut self, ci: &ConstantInfo<NameId, ExprId>) -> Result<Child<Hid>> {
         let (tag, val) = match ci {
-            ConstantInfo::Axiom { cv, is_unsafe } => {
+            ConstantInfo::Axiom(AxiomVal {
+                cval: cv,
+                is_unsafe,
+            }) => {
                 let c = self.constant_val(cv)?;
                 (0, self.ctor(0, vec![c], vec![*is_unsafe as u8]))
             }
-            ConstantInfo::Defn {
-                cv,
+            ConstantInfo::Defn(DefinitionVal {
+                cval: cv,
                 value,
                 hints,
                 safety,
                 all,
-            } => {
+            }) => {
                 let c = self.constant_val(cv)?;
                 let (v, _) = self.expr(*value)?;
                 let h = match hints {
@@ -490,42 +493,35 @@ impl<'t, T: Terms> Encoder<'t, T> {
                     ReducibilityHints::Regular(x) => self.ctor(2, vec![], x.to_le_bytes().to_vec()),
                 };
                 let a = self.names(all);
-                let s = match safety {
-                    DefinitionSafety::Unsafe => 0,
-                    DefinitionSafety::Safe => 1,
-                    DefinitionSafety::Partial => 2,
-                };
-                (1, self.ctor(0, vec![c, v, h, a], vec![s]))
+                (1, self.ctor(0, vec![c, v, h, a], vec![*safety as u8]))
             }
-            ConstantInfo::Thm { cv, value, all } => {
+            ConstantInfo::Thm(TheoremVal {
+                cval: cv,
+                value,
+                all,
+            }) => {
                 let c = self.constant_val(cv)?;
                 let (v, _) = self.expr(*value)?;
                 let a = self.names(all);
                 (2, self.ctor(0, vec![c, v, a], vec![]))
             }
-            ConstantInfo::Opaque {
-                cv,
+            ConstantInfo::Opaque(OpaqueVal {
+                cval: cv,
                 value,
                 is_unsafe,
                 all,
-            } => {
+            }) => {
                 let c = self.constant_val(cv)?;
                 let (v, _) = self.expr(*value)?;
                 let a = self.names(all);
                 (3, self.ctor(0, vec![c, v, a], vec![*is_unsafe as u8]))
             }
-            ConstantInfo::Quot { cv, kind } => {
+            ConstantInfo::Quot(QuotVal { cval: cv, kind }) => {
                 let c = self.constant_val(cv)?;
-                let k = match kind {
-                    QuotKind::Type => 0,
-                    QuotKind::Ctor => 1,
-                    QuotKind::Lift => 2,
-                    QuotKind::Ind => 3,
-                };
-                (4, self.ctor(0, vec![c], vec![k]))
+                (4, self.ctor(0, vec![c], vec![*kind as u8]))
             }
-            ConstantInfo::Induct {
-                cv,
+            ConstantInfo::Induct(InductiveVal {
+                cval: cv,
                 num_params,
                 num_indices,
                 all,
@@ -534,7 +530,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 is_rec,
                 is_unsafe,
                 is_reflexive,
-            } => {
+            }) => {
                 let c = self.constant_val(cv)?;
                 let np = self.nat_small(*num_params);
                 let ni = self.nat_small(*num_indices);
@@ -550,14 +546,14 @@ impl<'t, T: Terms> Encoder<'t, T> {
                     ),
                 )
             }
-            ConstantInfo::Ctor {
-                cv,
+            ConstantInfo::Ctor(ConstructorVal {
+                cval: cv,
                 induct,
                 cidx,
                 num_params,
                 num_fields,
                 is_unsafe,
-            } => {
+            }) => {
                 let c = self.constant_val(cv)?;
                 let i = self.name(*induct);
                 let ci = self.nat_small(*cidx);
@@ -568,8 +564,8 @@ impl<'t, T: Terms> Encoder<'t, T> {
                     self.ctor(0, vec![c, i, ci, np, nf], vec![*is_unsafe as u8]),
                 )
             }
-            ConstantInfo::Rec {
-                cv,
+            ConstantInfo::Rec(RecursorVal {
+                cval: cv,
                 all,
                 num_params,
                 num_indices,
@@ -578,7 +574,7 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 rules,
                 k,
                 is_unsafe,
-            } => {
+            }) => {
                 let c = self.constant_val(cv)?;
                 let a = self.names(all);
                 let np = self.nat_small(*num_params);

@@ -40,30 +40,6 @@ pub fn get_const_info_rec(m: &mut MetaM<'_>, n: &Name) -> R<RecursorVal> {
     crate::core::rt::monad_env::get_const_info_rec(m, n.clone())
 }
 
-/// The variants of a `ConstantInfo` these constructions read.
-pub enum ConstantInfoOwned {
-    Induct(InductiveVal),
-    Ctor(ConstructorVal),
-    Rec(RecursorVal),
-    Other,
-}
-
-/// Owned views of a `ConstantInfo`.
-pub trait ConstantInfoOwnedExt {
-    fn view_owned(&self) -> ConstantInfoOwned;
-}
-
-impl ConstantInfoOwnedExt for lean_types::lean::declaration::ConstantInfo {
-    fn view_owned(&self) -> ConstantInfoOwned {
-        match self.view() {
-            ConstantInfoView::InductInfo { val } => ConstantInfoOwned::Induct(val.clone()),
-            ConstantInfoView::CtorInfo { val } => ConstantInfoOwned::Ctor(val.clone()),
-            ConstantInfoView::RecInfo { val } => ConstantInfoOwned::Rec(val.clone()),
-            _ => ConstantInfoOwned::Other,
-        }
-    }
-}
-
 /// `getConstVal constName` at `MetaM`.
 pub fn get_const_val(m: &mut MetaM<'_>, n: &Name) -> R<ConstantVal> {
     let c = crate::core::rt::monad_env::get_const_info(m, (n).clone())?;

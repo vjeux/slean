@@ -129,6 +129,14 @@ pub enum BinderInfo {
 }
 
 impl BinderInfo {
+    /// The one that Lean numbers `b`.
+    pub const fn from_u8(b: u8) -> Option<BinderInfo> {
+        match b {
+            0..4 => Some(BinderInfo::from_bits(b)),
+            _ => None,
+        }
+    }
+
     /// Decodes the two low bits.
     #[inline(always)]
     pub const fn from_bits(b: u8) -> BinderInfo {
