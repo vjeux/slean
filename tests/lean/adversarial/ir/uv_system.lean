@@ -16,7 +16,7 @@ def main : IO Unit := do
     show' s!"set title of {t.length}" unit (setProcessTitle t)
     show' "title" (fun s => s!"{s.isPrefixOf t}") getProcessTitle
   show' "uptime" (fun t => s!"{decide (t > 0)}") uptime
-  show' "pids" (fun (a, b) => s!"{decide (a > b)} {decide (b > 0)}") (do return ((← osGetPid), (← osGetPpid)))
+  show' "pids" (fun (a, b) => s!"{a != b} {decide (a > 0)} {decide (b > 0)}") (do return ((← osGetPid), (← osGetPpid)))
   show' "cpus" (fun a => s!"{a.size} {(a[0]?.map (·.model)).getD ""} {(a.map (·.model)).toList.eraseDups.length} {a.all fun c => c.times.user > 0}") cpuInfo
   show' "cwd" (fun s => s!"{s == toString top}") cwd
   show' "chdir nothing" unit (chdir "nothing")
