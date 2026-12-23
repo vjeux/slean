@@ -3,8 +3,16 @@ engines/slean-olean/src/export.rs	-	83115c6dc8bd	`main` deleted it: the second `
 engines/slean-olean/tests/export.rs	-	9ebd5cea7830	`main` deleted it: the second `leanexport`, which nothing called; the toolchain's is the port of Lean's program (slean-leanexport)
 engines/slean-omega/src/lib.rs	-	22a378ffcdd1	`main` deleted it: `omega`'s elimination is once, in slean-lean
 engines/slean-pack/tests/local_pack.rs	-	00e7c679f92f	its test is in tests/held.rs, beside the packs' others
+ports/slean-frontend/src/cpp/expr.rs	-	52804abd343c	a term's word is made in one place, slean-base's `term_data`, which has v4.37.0's rules here, and exported by slean-leanobj's `term_data`
+ports/slean-frontend/src/cpp/level.rs	-	07d18ea3b17b	a term's word is made in one place, slean-base's `term_data`, which has v4.37.0's rules here, and exported by slean-leanobj's `term_data`
 ports/slean-init/src/arith/init/data/nat/log2.rs	-	a867e1d84bda	`main` deleted it: `Nat.log2` is the number type's own (`Nat::log2`)
+ports/slean-lean/src/elab/arena_elab.rs	-	cc1708f320a4	`main` deleted the second elaborator of terms, the one on the arena
 ports/slean-lean/src/grind/congr.rs	-	2b89830da92c	`main` deleted it: whether two terms are congruent is asked in one place, the engine's, with v4.37.0's rule
+ports/slean-leanobj/src/expr.rs	-	0ca509917dae	a term's word is made in one place, slean-base's `term_data`, which has v4.37.0's rules here, and exported by slean-leanobj's `term_data`
+ports/slean-meta-arena/src/elab.rs	-	36ea4a573203	`main` deleted the second elaborator of terms, the one on the arena; v4.37.0's type of a literal (`mkLitTypeFor`), which was here, is the one elaborator's
+ports/slean-meta-arena/tests/elab_binders.rs	-	5185cb086e44	`main` deleted the second elaborator of terms, the one on the arena
+ports/slean-meta-arena/tests/elab_lval.rs	-	425066ae871b	`main` deleted the second elaborator of terms, the one on the arena
+ports/slean-meta-arena/tests/elab_nat_lit.rs	-	f55372fed7d1	`main` deleted the second elaborator of terms, the one on the arena
 engines/slean-fuzz/src/targets.rs	olean_region	1a4dee20b574	a file's format is what its header says (`Header::parse`), and v4.37.0's is the only one there (`FORMATS`)
 engines/slean-fuzz/src/targets.rs	olean_region	1ccb52c91efc	a file's format is what its header says (`Header::parse`), and v4.37.0's is the only one there (`FORMATS`)
 engines/slean-fuzz/src/targets.rs	olean_region	e0f6c278751d	a file's format is what its header says (`Header::parse`), and v4.37.0's is the only one there (`FORMATS`)
@@ -14,6 +22,10 @@ engines/slean-olean-abi/src/reader.rs	strerror	10afd63a7a59	the system's words c
 engines/slean-olean-abi/src/reader.rs	strerror_of	0b10d2024f35	the system's words come from slean-base's `os_error` alone
 engines/slean-olean-abi/src/reader.rs	known_version	3c9da11770e9	the header says which format is this Lean's, and where its sections are (`FORMATS`, `Header::sections`)
 engines/slean-olean-abi/src/reader.rs	data_section	1ed28a25d3a3	the header says which format is this Lean's, and where its sections are (`FORMATS`, `Header::sections`)
+engines/slean-olean/src/encode.rs	Encoder	0fe9912de918	this branch reads and writes one format of `.olean`, whose hashes are v4.37.0's: nobody has to say which
+engines/slean-olean/src/encode.rs	Encoder	03a1c6f3f178	this branch reads and writes one format of `.olean`, whose hashes are v4.37.0's: nobody has to say which
+engines/slean-olean/src/encode.rs	new	0d31747e80d9	this branch reads and writes one format of `.olean`, whose hashes are v4.37.0's: nobody has to say which
+engines/slean-olean/src/encode.rs	roundtrip_constants	b058bc5d7586	this branch reads and writes one format of `.olean`, whose hashes are v4.37.0's: nobody has to say which
 engines/slean-olean/src/leantar/lgz.rs	mix_hash	be887370a7ec	the hash is once, in slean-base's `hash`
 engines/slean-olean/src/leantar/ltar.rs	-	b949870921bb	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
 engines/slean-olean/src/leantar/ltar.rs	pack	7c2ed1be0e2b	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
@@ -22,34 +34,47 @@ engines/slean-olean/src/leantar/mod.rs	TempFile	5b185ed14fce	`main` writes every
 engines/slean-olean/src/leantar/mod.rs	new	7545ee43e3bb	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
 engines/slean-olean/src/leantar/mod.rs	new	e90c3d78ad54	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
 engines/slean-olean/src/leantar/mod.rs	save	9784f1ae5f64	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-olean/src/leantar/mod.rs	save	e3e043187d78	`main`'s text after `TempFile`, which is gone; the version that `leantar --version` prints is the same constant as before
 engines/slean-olean/src/leantar/mod.rs	save	55313d58bb8a	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-pack/src/adapter.rs	verify_exprs	fdfd59c84bc0	this branch reads and writes one format of `.olean`, whose hashes are v4.37.0's: nobody has to say which
+engines/slean-pack/src/adapter.rs	files_of	a4b4b33bb434	this branch reads and writes one format of `.olean`, whose hashes are v4.37.0's: nobody has to say which
 engines/slean-pack/src/held.rs	find	f45c75bb4432	the parts of a module's file names are named once, in slean-base's `modname`
 engines/slean-pack/src/merge.rs	merge_on_threads	49d302b84745	`main` merges packs in one way, which names the package of each module (`merge_in_order`)
 engines/slean-rt-core/src/object.rs	print_backtrace	1b80e727ba05	the same, the variable read as every other panic reads it, by slean-base's `env`
+ports/lean-types/src/computed.rs	expr_mk_app_data	6940bb3799f1	a term's word is made in one place, slean-base's `term_data`, which has v4.37.0's rules here, and exported by slean-leanobj's `term_data`
+ports/lean-types/src/computed.rs	binder_data	6312ee111666	a term's word is made in one place, slean-base's `term_data`, which has v4.37.0's rules here, and exported by slean-leanobj's `term_data`
+ports/lean-types/src/computed.rs	binder_data	fa8541f353d2	a term's word is made in one place, slean-base's `term_data`, which has v4.37.0's rules here, and exported by slean-leanobj's `term_data`
 ports/slean-init/src/sat/lean_std/tactic/bv_decide/bitblast/efficient_eval.rs	test_bit	efaaa02d1808	a number's bit is asked once, by `arith::num::test_bit`
 ports/slean-lake/src/build/module_imports.rs	module_setup_in	335a7172e366	`main` makes a module's setup in one function (`module_setup`), which has v4.37.0's level of its imports
 ports/slean-lake/src/build/module_imports.rs	mk_module_setup	ae4786f686bd	`main` makes a module's setup in one function (`module_setup`), which has v4.37.0's level of its imports
 ports/slean-lake/src/build/native_slean.rs	own_lean	99d2298bda0e	which toolchain is this slean's is asked once, by slean-base's `toolchain` (`Toolchain::is_own`)
 ports/slean-lake/src/build/native_slean.rs	held	c68f9bfd739f	the same
-ports/slean-lake/src/slean_files.rs	from_env_for	511c4117b524	which toolchain is this slean's is asked once, by slean-base's `toolchain` (`Toolchain::is_own`)
 ports/slean-lean/src/compiler/lcnf/constant_fold.rs	nat_shiftr	404ea4edf627	the ports call one arithmetic for `Nat`, `Nat::shiftl` here; nothing called this import
 ports/slean-lean/src/core/rt/defaults.rs	term_context	4f987e5a3b95	`main` writes the defaults out, v4.37.0's fields among them
 ports/slean-lean/src/core/rt/defaults.rs	term_state	a3cbea540e8a	`main` writes the defaults out, v4.37.0's fields among them
 ports/slean-lean/src/data/util/collect_fvars.rs	fvar_cmp	859400e53e1f	the visited terms are v4.37.0's `ExprPtr`s in `main`'s walk
 ports/slean-lean/src/elab/builtin_eval_command.rs	eval_try	bac9d42b22fe	the same, with the function or its arguments handed on where they were copied
+ports/slean-lean/src/elab/mod.rs	-	f2f81415c74e	nothing is gone: `pub mod deprecated_syntax;` stands before `pub mod do_`
 ports/slean-lean/src/elab/term/term_elab_m.rs	with_push_macro_expansion_stack	6ec4601c8172	the same, with what a closure captured handed on
-ports/slean-lean/src/env/module_data.rs	-	fc592c55642e	`main` makes the constant maps before the environment (`import_const_maps`); v4.37.0's trees are read there
+ports/slean-lean/src/elab/term/term_elab_m.rs	elab_term_aux	c2f78f2725bc	`main` deleted the second elaborator of terms, the one on the arena
+ports/slean-lean/src/elab/term/term_elab_m.rs	elab_term_aux	43e148f26b75	`main` deleted the second elaborator of terms, the one on the arena
+ports/slean-lean/src/elab/term/term_elab_m.rs	elab_term_aux	6a4c4ccb4501	`main` deleted the second elaborator of terms, the one on the arena
+ports/slean-lean/src/elab/term/term_elab_m.rs	elab_term_aux	b3c52c39c1f1	`main` deleted the second elaborator of terms, the one on the arena
 ports/slean-lean/src/env/module_data.rs	finalize_import	be7e310d8072	`main` makes the constant maps before the environment (`import_const_maps`); v4.37.0's trees are read there
 ports/slean-lean/src/env/module_data.rs	finalize_import_core	2e2a26525d8f	`main` makes the constant maps before the environment (`import_const_maps`); v4.37.0's trees are read there
+ports/slean-lean/src/grind/arith/cutsat/search_m.rs	-	962c7200c6d2	the same name, in `main`'s `names!`
 ports/slean-lean/src/grind/split_core.rs	split_core	c1844b849ecc	the same, with the function or its arguments handed on where they were copied
 ports/slean-lean/src/meta/arena.rs	Promotion	edbd992e02e3	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
 ports/slean-lean/src/meta/arena.rs	throw	1627b4e9134b	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
 ports/slean-lean/src/meta/arena.rs	take_thrown	b9bb8d7ecdd7	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
+ports/slean-lean/src/meta/arena.rs	drop	ad59431ace93	`main` deleted `run_arena_term`, the second elaborator's; the other questions note what they rest on as before (`NATIVE_DEPS`)
+ports/slean-lean/src/meta/arena.rs	drop	81568c968f40	the same
+ports/slean-lean/src/meta/arena.rs	drop	26169e115df6	the same
+ports/slean-lean/src/meta/arena.rs	drop	7b7674f4dbbe	the same
 ports/slean-lean/src/meta/arena.rs	take_zeta_delta_fvars	6242b97356cd	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
 ports/slean-lean/src/meta/arena.rs	note_thrown	09235409ff27	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
 ports/slean-lean/src/meta/arena.rs	finish_native	bab92f983fcc	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
 ports/slean-lean/src/meta/args_packer.rs	cases_on	3c3d6e0e15ae	the cases are the same; `main` takes the package's type from the value's
-ports/slean-lean/src/meta/synth_instance.rs	-	627141de5aca	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
 ports/slean-lean/src/meta/synth_instance.rs	Instance	4eef90b56ec5	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
 ports/slean-lean/src/meta/synth_instance.rs	Instance	0c02cbe10269	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
 ports/slean-lean/src/meta/synth_instance.rs	get_val	5f0d4fbd002e	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
@@ -99,6 +124,7 @@ ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_add	a60e98807615	`main` has
 ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_add	8d5f15871a68	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
 ports/slean-lean/src/server/server/file_worker/semantic_highlighting.rs	collect_syntax_based	235ba3ef2d1b	which characters begin a name is said once, in slean-base's `chars`
 ports/slean-lean/src/sym/bv_decide/normalize/rewrite.rs	qsort	df6757642e9c	Lean's `qsort` is once, in slean-base's `sort`
+ports/slean-lean/src/sym/bv_decide/normalize/simproc.rs	bool_eq_to_beq	902cf7a11fa8	nothing is gone: `prop_atom` is there, its rule's name in `main`'s `name!`
 ports/slean-lean/src/sym/bv_decide/prover/cegar/bit_vec.rs	lift_io	e6f13eacc807	the exception is thrown by the one function for it (`cancelled`)
 ports/slean-lean/src/sym/simp/app.rs	mk_non_rfl_result	814cff8cc49e	v4.37.0's rule without the question which version this is
 ports/slean-lean/src/tactic/elab/tactic/basic.rs	eval	8d583c6c4971	the same, with the function or its arguments handed on where they were copied
@@ -109,7 +135,6 @@ ports/slean-lean/src/tactic_meta/grind_elab/basic.rs	eval	ca9e72ee2ffe	the same,
 ports/slean-meta-arena/src/defeq.rs	is_def_eq_eta_struct	a3e2e306d7e8	the same, by the checker's own `spine`
 ports/slean-meta-arena/src/lib.rs	is_stuck	73b429ee7f5c	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
 ports/slean-meta-arena/src/lib.rs	caught	67da7500fc54	`main` tells exceptions by a type; v4.37.0's `stringLitToCtor` is one of its kinds (`Throw::StringLitToCtor`)
-ports/slean-meta-arena/src/rules.rs	-	9c515b0f4e5b	the same rules on `main`'s one type for numbers
 ports/slean-meta-arena/src/simp/have_telescope.rs	aux	f2a261a3e48f	the same comparison, `eqv`, under its own name
 ports/slean-meta-arena/src/simp/have_telescope.rs	aux	92479d71801d	the same comparison, `eqv`, under its own name
 ports/slean-meta-arena/src/simp/have_telescope.rs	body	6e0059d981af	the same comparison, `eqv`, under its own name
