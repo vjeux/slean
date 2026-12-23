@@ -2296,19 +2296,19 @@ pub mod local_name {
                         direct::LocalNameStep::AuxCheck(d, projs) => {
                             let n_projs = projs.len();
                             let e = crate::data::vocab::expr::mk_fvar(ld::fvar_id(&d));
+                            let b = monad.to_bind().bind().clone();
                             let x = global::resolve_global_name_m(
                                 monad.clone(),
-                                Value::from_obj(c[1].clone()),
-                                Value::from_obj(c[2].clone()),
-                                Value::from_obj(c[3].clone()),
-                                Value::from_obj(c[4].clone()),
-                                Value::from_obj(c[5].clone()),
+                                Value::from_obj(c[1].take()),
+                                Value::from_obj(c[2].take()),
+                                Value::from_obj(c[3].take()),
+                                Value::from_obj(c[4].take()),
+                                Value::from_obj(c[5].take()),
                                 slean_init::core_data::init::prelude::macro_scopes_view_review(
                                     view,
                                 ),
                                 false,
                             );
-                            let b = monad.to_bind().bind().clone();
                             let some = found(e, projs).into_obj();
                             // A global prefix is longer than the auxiliary declaration's iff it
                             // leaves fewer projections.
@@ -2320,9 +2320,9 @@ pub mod local_name {
                                 let v = if shadowed {
                                     lean_types::Option::<Obj>::from_option(None).into_obj()
                                 } else {
-                                    c[1].clone()
+                                    c[1].take()
                                 };
-                                Closure::cast_ref(&c[0]).apply2(Obj::boxed(0), v)
+                                Closure::from_obj(c[0].take()).into_apply2(Obj::boxed(0), v)
                             });
                             bind(&b, x, k4.into_obj())
                         }

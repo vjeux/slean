@@ -1271,7 +1271,7 @@ pub fn is_guarded_by_handler(
 /// `p n` for the predicate `p : Name → Bool` an automation attribute's `isGuardedBy` gets.
 fn holds(p: &lean_obj::Obj, n: &Name) -> bool {
     lean_obj::closure::Closure::from_obj(p.clone())
-        .apply1(n.clone().into_obj())
+        .into_apply1(n.clone().into_obj())
         .unbox()
         .is_some_and(|b| b != 0)
 }

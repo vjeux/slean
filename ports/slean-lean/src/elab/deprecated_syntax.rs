@@ -364,7 +364,8 @@ pub fn mk_replacement_hint(c: &mut CoreM<'_>, stx: &Syntax) -> R<MessageData> {
             // replacement
             let unset = slean_init::core_data::init::meta::defs::syntax_unset_trailing(stx.clone());
             let new_stx = c.with_ref(stx.clone(), |c| {
-                let x = lean_obj::closure::Closure::from_obj(replacement).apply1(unset.into_obj());
+                let x =
+                    lean_obj::closure::Closure::from_obj(replacement).into_apply1(unset.into_obj());
                 crate::elab::util::lift_macro_m(c, &x)
             })?;
             let new_stx =

@@ -299,7 +299,7 @@ fn rewrite_rules_body(
 pub fn entry_with_rewrite_rules(m: &mut PreProcessM<'_>, k: Obj) -> Res<Obj> {
     with_rewrite_rules(m, |m, dm, dc, sm, sc| {
         Closure::from_obj(k)
-            .call(
+            .into_call(
                 m,
                 vec![
                     dm.clone().into_obj(),

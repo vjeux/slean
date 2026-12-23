@@ -1,518 +1,100 @@
-before	17cadda8dbb25cc6fe99928b81dd9971b945afef
-engines/slean-driver/src/session_server.rs	-	28bdd108bb02	`main` deleted it: the session server's code went whole (spec 044 FR23)
-engines/slean-ir/src/opt/cross_inline.rs	-	a57751fbabf8	`main` deleted it: no module's function is inlined into another's any more (spec 046 FR8)
-engines/slean-ir/tests/typed_facts.rs	-	584fdb97437f	`main` deleted it: compiled code trusts no type for a number's range any more (spec 047 FR1)
-engines/slean-kernel/src/nbe/closed.rs	-	5fdd20517231	`main` deleted it: no constant's value is kept from one check to another (spec 014 FR85)
-engines/slean-kernel/src/nbe/derive.rs	-	41f5dd965a5c	`main` deleted it: no rule is derived from a definition any more (spec 014 FR83); v4.37.0's rule for a proof as major premise is `major_for_its_rule` of `nbe/rules.rs`, and `kernel_rules` holds it
-engines/slean-kernel/src/nbe/region.rs	-	7eecd8741f9d	`main` deleted it: the kernel has no regions any more (spec 014 FR30)
-engines/slean-kernel/tests/closed_values.rs	-	363886d242d7	`main` deleted it: no constant's value is kept from one check to another (spec 014 FR85)
-engines/slean-rt/tests/golden/strings.txt	-	6784cb5feec3	`main` deleted it: the runtime's functions are compared with stock Lean's in each run (spec 010 FR1)
-engines/slean-rt/tests/string_golden.rs	-	f0fad7e05e78	`main` deleted it: the runtime's functions are compared with stock Lean's in each run (spec 010 FR1)
-ports/slean-kernel-lean/src/spec.rs	-	5266397f94e8	`main` deleted it: no declaration is checked ahead of time (spec 014 FR41)
-ports/slean-lake/src/build/cutoff.rs	-	7ed625de42ba	`main` deleted it: a module whose imports changed is elaborated again (spec 043 FR16), as this branch had turned it off
-ports/slean-lake/src/build/path_free.rs	-	fec5f1dd0c4c	`main` deleted it: a package's checkouts share no module (spec 031 FR105)
-ports/slean-lake/tests/stale_code.rs	-	fb2bc0920d4b	`main` deleted the cut-off across files; `tests/incr-lake/inlined_value.lean` holds this case in plain and `module` files against a clean build, and `proof_by_evaluation.scenario` its `native_decide` theorem against stock Lean
-ports/slean-lean/src/elab/throw.rs	-	a6bac1c2ac9d	`main` deleted it: one `throw_error` serves every monad (`core/rt/monad_env.rs`, spec 023 FR25); the change here was the version in a comment
-ports/slean-lean/src/env/lazy_import.rs	-	957aa44779ef	`main` deleted it: no import is made later (spec 017 FR72); v4.37.0's import context is `import.rs`'s
-ports/slean-lean/src/grind/ematch_theorem_ptr.rs	-	e7ce8046d655	`main` deleted it: exports that no compiled code calls; the change here was the version in a comment
-ports/slean-lean/src/meta/exact_index.rs	-	8be57b7110e9	the file is gone, as on `main`: slean keeps no search tree of its own on disk (spec 017 FR76)
-ports/slean-lean/src/meta/whnf_shadow.rs	-	0c85e5b44266	`main` renamed it `meta/arena.rs`, where this branch's changes are
-ports/slean-lean/src/simp/have_telescope.rs	-	f4f5e99480c7	`main` deleted it: the port of `simp` that the native one replaced; the change here was the version in a comment
-ports/slean-lean/src/simp/simp_reject.rs	-	80c9f63dca1c	`main` deleted it: a quick refusal of the replaced port's, which this branch had turned off
-ports/slean-lean/src/simp/specializations.rs	-	716d4c26cae6	`main` deleted it: exports that no compiled code calls
-ports/slean-lean/src/sym/elab/pre_definition/inhabited_defaults.rs	-	41173962a90b	`main` deleted it: exports that no compiled code calls; the change here was the version in a comment
-tests/lean/elab/kernel_speculation.lean	-	12dff840aa1a	`main` deleted it: no declaration is checked ahead of time (spec 014 FR41)
-xtask/src/stock_exports_allow.txt	-	ad4689481f5b	`stock-exports` asks the toolchain's IR which constants a program's shim computes, and fails on anything else it lacks; the list of 930 allowed gaps is gone
-engines/slean-base/src/env.rs	LOG_AREAS	38ac9952ff20	`main` deleted the log with the search it reported
-engines/slean-base/src/lib.rs	slean_pack_turns_packs_off_with_0_off_or_false	fa1955689e53	`main`'s tests in a process of their own
-engines/slean-fuzz/src/bin/slean-fuzz-seeds.rs	main	a352ad056636	`main`'s words, which name no version
-engines/slean-ir/src/fileenv.rs	FileEnv	b197733bf509	`main`'s, new since: two more caches
-engines/slean-ir/src/fileenv.rs	empty	edfb3f4718d4	`main`'s, new since: two more caches
-engines/slean-ir/src/fileenv.rs	facts	bdcae9e2fa23	`main`'s, new since: two more caches
-engines/slean-ir/src/interp.rs	recorded_session_envs	c92b6406b1b9	`main` searches the bound session's imports first and the stub closures' environments too, which is the kept-import repair whole
-engines/slean-ir/src/jit/aot.rs	compile_module_with	9e81237fca2f	`main`'s, new since: objects on the stack
-engines/slean-ir/src/jit/aot.rs	compile_module_with	e5387e15ea6d	`main`'s, new since: objects on the stack
-engines/slean-ir/src/jit/aot.rs	compile_module_with	f6f0967ccf13	`main`'s, new since: objects on the stack
-engines/slean-ir/src/jit/shim.rs	build_for	de867bac0d7a	`main` renamed the function
-engines/slean-ir/src/opt/mod.rs	subst_vars	5b45662ce735	`main`'s, whose substitution is of variables by variables
-engines/slean-kernel/src/nbe/block.rs	is_prop_expr	ff6904c213f3	`main` checks a block with the one evaluator; the rules are in `nbe/rules.rs`, `kernel_rules` holds them
-engines/slean-kernel/src/nbe/conv.rs	def_eq	f478ee686a8a	`main`'s memo of comparisons, which keeps what is found equal and nothing else (spec 014 FR83)
-engines/slean-kernel/src/nbe/conv.rs	def_eq_core	dff9a917560f	`main`'s memo of comparisons, new since
-engines/slean-kernel/src/nbe/conv.rs	def_eq_core	bbd53c3dfff9	v4.37.0's rule is `def_eq_reduced` of `nbe/rules.rs`: nothing is asked there, and `kernel_rules` holds it
-engines/slean-kernel/src/nbe/conv.rs	lazy_delta_step_in	14df49bf06a6	the same answer, written once more elsewhere in the function
-engines/slean-kernel/src/nbe/conv.rs	eta_struct	2d0f42e1eece	the rule is in `nbe/rules.rs`, `kernel_rules` holds it
-engines/slean-kernel/src/nbe/conv.rs	eta_struct	fca8d357480c	the rule is in `nbe/rules.rs`, `kernel_rules` holds it
-engines/slean-kernel/src/nbe/inductive.rs	check_duplicated_univ_params	3f6c63879864	the rule is in `nbe/rules.rs`, `kernel_rules` holds it
-engines/slean-kernel/src/nbe/inductive.rs	add_inductive	fbbcfecb24fe	the rule is in `nbe/rules.rs`, `kernel_rules` holds it
-engines/slean-kernel/src/nbe/inductive.rs	add_inductive	738caf02812d	the rule is in `nbe/rules.rs`, `kernel_rules` holds it
-engines/slean-kernel/src/nbe/whnf.rs	cases_unfold	40d0d8ff42a4	the rule is in `nbe/rules.rs`, `kernel_rules` holds it
-engines/slean-kernel/src/nbe/whnf.rs	reduce_ind_rec	b08255ab155f	the rule is in `nbe/rules.rs`, `kernel_rules` holds it
-engines/slean-kernel/src/nbe/whnf.rs	structure_ctor	3eca3d2520c9	the rule is in `nbe/rules.rs`, `kernel_rules` holds it
-engines/slean-olean-abi/src/lib.rs	LEAN_SHORT_VERSION	42447bf6415c	the number is in `slean-base/src/lean_release.rs`
-engines/slean-olean/src/equiv.rs	THM_INFO	72d3c7158a82	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	THM_INFO	47dfc364a300	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	MCTX_RENAMED	f88514ccca0e	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	equivalent_with	f3f9d2bd93cb	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	equivalent_with	4133fe731be8	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	equivalent_with	cba9183bdc89	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	equivalent_with	d104c2f1dde3	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	equivalent_with	f4432a8f68c5	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	equivalent_with	9b88bf2b2beb	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	equivalent_with	512b31d1c643	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	same_up_to_renaming	b1bbcf4758b3	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	fewer_axioms	86eb7ea16e6e	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	same_up_to_uniq	1598b2391eec	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	same_up_to_uniq	f22a69dd19b9	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	same_up_to_uniq	71f9a03a26fb	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	same_up_to_uniq	ee46b313078a	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	same_up_to_uniq	86f6dd73f2fb	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	same_up_to_uniq	afeb8b3201df	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	same_up_to_uniq	bd8f23115680	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	Lcnf	97813e9b6584	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	img	b712c48f5cdf	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	decl	d4a9c5dd5866	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code	8ac40e29ac08	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code	3a761d89f207	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code_end	d9a7512b1300	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code_end	eefc6d3786fa	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code_end	656e7d5b74e8	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code_end	c7c88c7405ec	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code_end	2b9cf265054f	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code_end	5f325193a14b	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code_end	f6542e46f1c7	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code_end	ceb8db2fa5c1	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	code_end	36d8adafe87f	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	fun_decl	e692ded0f8eb	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	fun_decl	e692ded0f8eb	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	fun_decl	ef69ab534ac4	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	fun_decl	ef69ab534ac4	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	fun_decl	4a263b28a46f	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	fun_decl	119f322ce2d0	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	fun_decl	ef69ab534ac4	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	fun_decl	ef69ab534ac4	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	fun_decl	fca240a374d1	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	arrow	5b1d4fd2de85	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	Key	693adc6cb0ca	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	key_of	0788aff8362b	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	map_entries	bef79b8099c3	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/equiv.rs	jp_decl	1df4d0b5bbe2	`main`'s newer rules of the comparison, with every one of this branch's own beside them
-engines/slean-olean/src/leantar/cli.rs	-	3f5467526f55	`main`'s, the same text in another order
-engines/slean-olean/src/leantar/cli.rs	run	bf15b54dfc2c	leangz's pool counts the jobs (737ed9b55)
-engines/slean-oracle/src/corpora/arena.rs	build_tools	7eac437f94ad	the number is in `slean-base/src/lean_release.rs`
-engines/slean-oracle/src/corpora/derived.rs	prepare	b93966aef616	the same test at another place, with `main`'s number (spec 040 FR107)
-engines/slean-oracle/src/corpora/grh.rs	description	db06ec52340c	`main`'s words, which name no version
-engines/slean-oracle/src/corpora/lean_bench.rs	REV	65bf94fb04f1	the number is in `slean-base/src/lean_release.rs`
-engines/slean-oracle/src/corpora/lean_bench.rs	prepare_mathlib	16c4f4f883e2	`main`'s, which checks the project's own Lean version
-engines/slean-oracle/src/corpora/lean_tests.rs	description	98f43b82d2c1	`main`'s words, which name no version
-engines/slean-oracle/src/corpora/mathlib.rs	URL	9758341283c3	the number is in `slean-base/src/lean_release.rs`
-engines/slean-oracle/src/corpora/mathlib.rs	description	52c4feeda7bb	`main`'s words, which name no version
-engines/slean-oracle/src/perf.rs	table	89365c6b5b57	the number is in `slean-base/src/lean_release.rs`
-engines/slean-oracle/src/toolchain.rs	-	074ae1cdbce8	the number is in `slean-base/src/lean_release.rs`
-engines/slean-oracle/src/toolchain.rs	GITHASH	29c34832ec0b	the number is in `slean-base/src/lean_release.rs`
-engines/slean-oracle/src/toolchain.rs	locate	3fc46e0d64cd	the number is in `slean-base/src/lean_release.rs`
-engines/slean-pack/src/install.rs	temp_beside	b257523d76d2	`main`'s: `slean_base::replace::beside` names temporary files
-engines/slean-rt-core/src/frame.rs	io_invalid_argument	27a020267109	in the tree, further down
-engines/slean-rt-core/src/init.rs	lean_system_platform_emscripten	cf56309b1908	the number is in `slean-base/src/lean_release.rs`
-engines/slean-rt-core/src/io.rs	crt_to_uv_err	7bddf07c8506	one function decodes both kinds of number, with v4.37.0's arms (`ENOEXEC` among them): `io_frame` holds them to stock Lean's answers
-engines/slean-rt-core/src/io.rs	decode_uv_error_impl	06264982a645	one function decodes both kinds of number, with v4.37.0's arms (`ENOEXEC` among them): `io_frame` holds them to stock Lean's answers
-engines/slean-rt-core/src/io.rs	rename_if_new	1dead0cae322	in the tree, on frames; slean-rt's `rename_if_new_refuses_an_existing_target`
-engines/slean-rt-core/src/lean_data.rs	LEAN_VERSION_MAJOR	f09eec1b805d	the number is in `slean-base/src/lean_release.rs`
-engines/slean-rt-core/src/lean_data.rs	LEAN_MANUAL_ROOT	c4a1687f0ee5	the number is in `slean-base/src/lean_release.rs`
-engines/slean-rt-core/src/process.rs	io_error	c1a67023dc66	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	Proc	0d44a9e7bb5e	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	win_wait_handle	53116cb95449	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	reap	02cc9fb0b7c6	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	reap	91a14eaad101	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	new_proc	5b27eeb1c78c	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	new_proc	1c698f25fa40	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	new_proc	80b6d76e47f1	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	child_environment	2f5b7ec0754a	the same names left out, no empty one and none with `=`
-engines/slean-rt-core/src/process.rs	posix_spawn_child	90f187a199f7	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	spawn	64e54cdaa42e	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	spawn	3d0459344ecf	v4.37.0's child with its watching thread stands in the same file as `Proc`, `Held` and `watch`, in `main`'s safe form
-engines/slean-rt-core/src/process.rs	lean_io_process_spawn	7064b85ead71	the test is back in the same file
-engines/slean-rt-core/src/uv/system.rs	-	264c8ded2857	an import; `main` uses two more numbers
-engines/slean-rt-core/src/uv/system.rs	lean_uv_os_get_group	1abba9eefc61	`main`'s, which notes what a `run_cmd` saw of the outside
-engines/slean-rt-core/src/uv/tcp.rs	lean_uv_tcp_keepalive	49c01cdd5699	`main`'s, which notes what a `run_cmd` saw of the outside
-engines/slean-rt/src/string.rs	utf8_set	e66b69c566a6	`LString::set_char` asks it, and keeps the mark
-ports/lean-types/src/lean/core_m.rs	DeclNameGenerator	676742c86eaa	`main`'s, with the type's `BEq`
-ports/lean-types/src/lean/meta/basic.rs	SynthInstanceCacheKey	d895334274be	`main`'s, with the type's `BEq`
-ports/lean-types/src/lean/server/file_worker/semantic_highlighting.rs	lean_hash	52421cff3b03	`main`'s derived hash, the same function
-ports/slean-frontend/src/leanchecker/fast.rs	check	f459ee524a41	`main`'s, on the threads the budget lends (spec 010 FR58)
-ports/slean-frontend/src/leanchecker/fast.rs	check	f2698be3923a	`main`'s, on the threads the budget lends (spec 010 FR58)
-ports/slean-init/src/core_data/init/meta/defs.rs	syntax_is_name_lit_q	f13eacd4d74f	the number is in `slean-base/src/lean_release.rs`
-ports/slean-init/src/system/lean_std/time/calendar.rs	civil_from_days	9a1246ee68ae	`main`'s numbers of any size (spec 002 FR37), v4.37.0's rules in that form; tests/lean/compat/v4_37/std_time_v4_37_drift.lean
-ports/slean-init/src/system/lean_std/time/calendar.rs	date_plus	01a0e62df813	`main`'s numbers of any size (spec 002 FR37), v4.37.0's rules in that form; tests/lean/compat/v4_37/std_time_v4_37_drift.lean
-ports/slean-init/src/system/lean_std/time/date_time.rs	NANOS	8a2703509491	`main`'s numbers of any size (spec 002 FR37), v4.37.0's rules in that form; tests/lean/compat/v4_37/std_time_v4_37_drift.lean
-ports/slean-init/src/system/lean_std/time/date_time.rs	int_of	0d93b015fafb	`main`'s numbers of any size (spec 002 FR37), v4.37.0's rules in that form; tests/lean/compat/v4_37/std_time_v4_37_drift.lean
-ports/slean-init/src/system/lean_std/time/date_time.rs	is_leap	4f31b3fa94c1	`main`'s numbers of any size (spec 002 FR37), v4.37.0's rules in that form; tests/lean/compat/v4_37/std_time_v4_37_drift.lean
-ports/slean-init/src/system/lean_std/time/format.rs	start_of_week_based_year	9a9a8592243d	`main`'s numbers of any size (spec 002 FR37), v4.37.0's rules in that form; tests/lean/compat/v4_37/std_time_v4_37_drift.lean
-ports/slean-init/src/system/lean_std/time/format.rs	week_year	ccb202b2f5cc	`main`'s numbers of any size (spec 002 FR37), v4.37.0's rules in that form; tests/lean/compat/v4_37/std_time_v4_37_drift.lean
-ports/slean-init/src/system/lean_std/time/format.rs	pad	db2aef96753c	`main`'s numbers of any size (spec 002 FR37), v4.37.0's rules in that form; tests/lean/compat/v4_37/std_time_v4_37_drift.lean
-ports/slean-init/src/system/lean_std/time/parse.rs	Config	43277959319d	`main` leaves the date builder to Lean's own code; 43 dates of week, day and month fields parse as with stock
-ports/slean-init/src/system/lean_std/time/parse.rs	config	6de04b8245ec	`main` leaves the date builder to Lean's own code; 43 dates of week, day and month fields parse as with stock
-ports/slean-init/src/system/lean_std/time/parse.rs	parse_builder	7c561412e2dd	v4.37.0's `GenericFormat.parse` stands in the same file, beside `main`'s reader of one format
-ports/slean-init/src/system/lean_std/time/parse.rs	numbers_parse_with_lean_widths_and_bounds	5f27a8da16a2	`main`'s cases for numbers of any size (spec 002 FR37)
-ports/slean-init/src/system/lean_std/time/parse.rs	number	cc026af0352b	`main`'s cases for numbers of any size (spec 002 FR37)
-ports/slean-init/src/system/lean_std/time/zone_db.rs	recurring_timezone_at	8a222d3beb4d	`main`'s numbers of any size (spec 002 FR37), v4.37.0's rules in that form; tests/lean/compat/v4_37/std_time_v4_37_drift.lean
-ports/slean-lake/src/build/common.rs	build_action	5e0381f7a103	`main`'s, one argument a line
-ports/slean-lake/src/build/module_imports.rs	cut_off_in	084f0e258c6d	`main` deleted the cut-off across files (spec 043 FR16)
-ports/slean-lake/src/build/run.rs	start_build	c343b3f85760	v4.37.0's fresh store is there; `main` deleted the plan that read it
-ports/slean-lake/src/config/cache.rs	download_artifact	c80a8e336495	`main`'s, which asks the disk and not an answer kept
-ports/slean-lean/src/compiler/lcnf/constant_fold.rs	-	fe490b74c402	the import went with its use
-ports/slean-lean/src/compiler/lcnf/constant_fold.rs	run	7937c94dd6c8	the same rule at another place of the file
-ports/slean-lean/src/compiler/lcnf/constant_fold.rs	register_folder_entry	f18f52bc6b32	`main`'s form of the call, which writes the log's default itself
-ports/slean-lean/src/compiler/lcnf/passes.rs	-	3621bcc67f2e	`main`'s, which takes the phase and saves by it (`save_normalized`)
-ports/slean-lean/src/compiler/lcnf/passes.rs	save_all	1367e6c02fee	`main`'s, which takes the phase and saves by it (`save_normalized`)
-ports/slean-lean/src/compiler/lcnf/passes.rs	save_all	2e5b0c408316	`main`'s, which takes the phase and saves by it (`save_normalized`)
-ports/slean-lean/src/compiler/lcnf/passes.rs	save_all	478639135597	`main`'s, which takes the phase and saves by it (`save_normalized`)
-ports/slean-lean/src/compiler/lcnf/passes.rs	pass_save_base_run	038f3c143272	`main`'s, which takes the phase and saves by it (`save_normalized`)
-ports/slean-lean/src/compiler/lcnf/passes.rs	pass_save_mono_run	b19b5c2e18cc	`main`'s, which takes the phase and saves by it (`save_normalized`)
-ports/slean-lean/src/compiler/lcnf/passes.rs	pass_save_impure_run	a76019855e29	`main`'s, which takes the phase and saves by it (`save_normalized`)
-ports/slean-lean/src/compiler_ir/compiler/init_attr.rs	exempt_scoped_registries	c969f5eecf6a	`main`'s: the cells are told to the watch of initializers
-ports/slean-lean/src/compiler_ir/compiler/init_attr.rs	run_init_attr_for_mod_inits	e13f1f0fe4a6	v4.37.0's loop, the package and whether the importer is a `module` asked once before it
-ports/slean-lean/src/compiler_ir/compiler/init_attr.rs	run_init_attr_for_mod_inits	c061ee824c2c	`main`'s: the cells are told to the watch of initializers
-ports/slean-lean/src/compiler_ir/compiler/init_attr.rs	foreign_inits	9f17d9e09ea7	`main` deleted the function with its only use
-ports/slean-lean/src/data/util/path.rs	dir_holds_root	12ffd3deda60	`main` tells a package's packs by their paths and what they were, and a package's pack is no module's file; the branch's own cache of identities went with it
-ports/slean-lean/src/data/util/path.rs	find_root	ce9731fd7764	`main`'s, which keeps an answer for one look at the disk
-ports/slean-lean/src/doc/elab/doc_string.rs	smap_find_const	bcdc6403e2cd	`main`'s, the map's type named once
-ports/slean-lean/src/doc/elab/doc_string/builtin/keywords.rs	eval_const_check_term	41f794edb21b	`main`'s one `eval_const_check`, which reads the options itself
-ports/slean-lean/src/doc/elab/doc_string/builtin/postponed.rs	get_handler_unsafe	bb9f20006d27	`main`'s one `eval_const_check`, which reads the options itself
-ports/slean-lean/src/elab/app.rs	push_found_named_arg	aad8f1352cdd	`main`'s, the field changed in place
-ports/slean-lean/src/elab/app.rs	add_inst_mvar	4f0e9fbec5d9	`main`'s, the field changed in place
-ports/slean-lean/src/elab/app.rs	add_new_arg	86d50edf3539	`main`'s, the field changed in place
-ports/slean-lean/src/elab/app.rs	add_new_arg	e95231e92b4d	`main`'s, the field changed in place
-ports/slean-lean/src/elab/app.rs	add_implicit_arg	b3cd8de9a27a	`main`'s, the field changed in place
-ports/slean-lean/src/elab/app.rs	add_eta_arg	9fe986fbcab7	`main`'s, the field changed in place
-ports/slean-lean/src/elab/app.rs	elab_elim_mk_implicit_arg	e6460052de93	`main`'s, the field changed in place
-ports/slean-lean/src/elab/app.rs	elab_app_fn_resolutions	94fa96515f52	`main`'s, without a closure of Lean's around it
-ports/slean-lean/src/elab/app.rs	get_suggestions	db3a699e3bc7	`main`'s, by `identifier_suggestion::get_suggestions`; Lean's text is the same in both versions
-ports/slean-lean/src/elab/builtin_command.rs	elab_add_decl_doc	561bc1600cbb	`main`'s, the same but for the name of the function that throws
-ports/slean-lean/src/elab/command.rs	elab_command_top_level	89b7b3d55afc	`main`'s command carries what an earlier version of the file left, so only its linters run again; v4.37.0's `elabCommandTopLevel` takes no `cmds`, and the wrapper passes none
-ports/slean-lean/src/elab/command.rs	elab_command_top_level	3b1bb2d5c63d	`main`'s command carries what an earlier version of the file left, so only its linters run again; v4.37.0's `elabCommandTopLevel` takes no `cmds`, and the wrapper passes none
-ports/slean-lean/src/elab/command.rs	elab_command_top_level	2b61faa7c5bd	`main`'s command carries what an earlier version of the file left, so only its linters run again; v4.37.0's `elabCommandTopLevel` takes no `cmds`, and the wrapper passes none
-ports/slean-lean/src/elab/command.rs	elab_command_top_level_profiled	7cf37a310d85	`main`'s command carries what an earlier version of the file left, so only its linters run again; v4.37.0's `elabCommandTopLevel` takes no `cmds`, and the wrapper passes none
-ports/slean-lean/src/elab/command.rs	elab_command_top_level_profiled	33fb0135aa2f	`main`'s command carries what an earlier version of the file left, so only its linters run again; v4.37.0's `elabCommandTopLevel` takes no `cmds`, and the wrapper passes none
-ports/slean-lean/src/elab/command.rs	elab_command_top_level_profiled	418b9ea634e5	`main`'s command carries what an earlier version of the file left, so only its linters run again; v4.37.0's `elabCommandTopLevel` takes no `cmds`, and the wrapper passes none
-ports/slean-lean/src/elab/command.rs	elab_command_top_level_body	ae8c29ba95b5	`main`'s command carries what an earlier version of the file left, so only its linters run again; v4.37.0's `elabCommandTopLevel` takes no `cmds`, and the wrapper passes none
-ports/slean-lean/src/elab/deprecated_syntax.rs	deprecation_entry	e207253a7fb6	`main`'s, new since: an empty map isn't looked at
-ports/slean-lean/src/elab/html_elab.rs	elab_html	09277e27b2e7	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/elab/term/term_elab_m.rs	uncatchable	e65b8dd2794d	`main`'s place for it, the same text
-ports/slean-lean/src/elab/term/term_elab_m.rs	elab_using_elab_fns_aux	f20bb90c1b5e	`main`'s, new since: a built-in elaborator called directly
-ports/slean-lean/src/elab/term/term_elab_m.rs	elab_using_elab_fns_aux	fc387b6ffb4c	`main`'s, new since: a built-in elaborator called directly
-ports/slean-lean/src/elab/term/term_elab_m.rs	elab_using_elab_fns_with_kind	e376302d4c5b	`main` uses the kind
-ports/slean-lean/src/elab/term/term_elab_m.rs	elab_using_elab_fns_with_kind	b902a01be665	`main`'s, which borrows what it cloned
-ports/slean-lean/src/elab/term/term_elab_m.rs	elab_using_elab_fns_with_kind	642e9bcc8d31	`main`'s, which borrows what it cloned
-ports/slean-lean/src/elab/term/term_elab_m.rs	elab_using_elab_fns_with_kind	2b2fafb77c7f	`main`'s, which borrows what it cloned
-ports/slean-lean/src/elab/term/term_elab_m.rs	elab_term_aux	0a7203d1b7a6	`main`'s, which borrows what it cloned
-ports/slean-lean/src/elab/term/term_elab_m.rs	elab_term_aux	e3ae5514c16f	the steps are those of v4.37.0's `elabTermAux`, read against it
-ports/slean-lean/src/elab/term/term_elab_m.rs	elab_term_aux	69f32c224258	`main`'s, which borrows what it cloned
-ports/slean-lean/src/elab/term/term_elab_m.rs	with_macro_expansion	c25d5911ba64	`main`'s, a Rust function of it beside Lean's
-ports/slean-lean/src/elab/term/term_elab_m.rs	with_macro_expansion	de64a9e7190f	`main`'s, a Rust function of it beside Lean's
-ports/slean-lean/src/elab/term/term_elab_m.rs	with_macro_expansion	410783d3ab03	`main`'s, a Rust function of it beside Lean's
-ports/slean-lean/src/elab/term/term_elab_m.rs	p_l_statereft_x27_lift_boxed_3	7b27b2c9ce01	`main`'s place for it, the same text
-ports/slean-lean/src/env/add_decl.rs	kernel_check_started	5978b5e33102	`main` deleted the entry; `add_decl_aux` passes the depth
-ports/slean-lean/src/env/add_decl.rs	kernel_environment_add_decl	f74854099f89	`main` deleted the entry; `add_decl_aux` passes the depth
-ports/slean-lean/src/env/fs_view.rs	IMPORTS	385ff148362d	the same, in `main`'s words
-ports/slean-lean/src/env/fs_view.rs	begin_import_in	67f0933a8911	the same function, `main`'s words
-ports/slean-lean/src/env/module_data.rs	finalize_loop	c9440e177a0a	the import's context goes to the loop and to its workers (`parallel_import::start`)
-ports/slean-lean/src/env/pack_read.rs	package_holds_root	2a450a118fa3	`main` tells a package's packs by their paths and what they were, and a package's pack is no module's file; the branch's own cache of identities went with it
-ports/slean-lean/src/env/pack_read.rs	package_holds_root	f526bb5384c7	`main` tells a package's packs by their paths and what they were, and a package's pack is no module's file; the branch's own cache of identities went with it
-ports/slean-lean/src/env/resolve_name/direct.rs	-	866e948ebe80	`main`'s, which finds the local by its hash; the auxiliary declarations are matched as v4.37.0 matches them
-ports/slean-lean/src/env/resolve_name/direct.rs	-	c5f26c917b6c	`main`'s, which finds the local by its hash; the auxiliary declarations are matched as v4.37.0 matches them
-ports/slean-lean/src/env/resolve_name/direct.rs	local_name_step	d2ea1c3c36b3	`main`'s, which finds the local by its hash; the auxiliary declarations are matched as v4.37.0 matches them
-ports/slean-lean/src/env/resolve_name/direct.rs	local_name_step	65946b37fb7c	`main`'s, which finds the local by its hash; the auxiliary declarations are matched as v4.37.0 matches them
-ports/slean-lean/src/env/scoped_env_extension.rs	add_imported_fn	0bebb1caead4	the import's context is `add_imported_fn`'s own argument
-ports/slean-lean/src/env/scoped_env_extension.rs	add_imported_fn	61276ec207c1	the import's context is `add_imported_fn`'s own argument
-ports/slean-lean/src/grind/action.rs	terminal_action	9a66d83f0b4d	`main`'s, which copies the goal only under a trace
-ports/slean-lean/src/grind/action.rs	solver_action	562670e6c1f3	v4.37.0's rule (`recordIfNeeded` after any progress) in `main`'s form, which copies the goal only when a script is asked for
-ports/slean-lean/src/grind/action.rs	solver_action	1142568fc231	v4.37.0's rule (`recordIfNeeded` after any progress) in `main`'s form, which copies the goal only when a script is asked for
-ports/slean-lean/src/grind/action.rs	solver_action	eff2bea12c31	v4.37.0's rule (`recordIfNeeded` after any progress) in `main`'s form, which copies the goal only when a script is asked for
-ports/slean-lean/src/grind/action.rs	solver_action	0482b29bfbda	v4.37.0's rule (`recordIfNeeded` after any progress) in `main`'s form, which copies the goal only when a script is asked for
-ports/slean-lean/src/grind/action.rs	solver_action	6ffb74319ad9	v4.37.0's rule (`recordIfNeeded` after any progress) in `main`'s form, which copies the goal only when a script is asked for
-ports/slean-lean/src/grind/action.rs	mbtc	6180ed90ded2	v4.37.0's rule (`recordIfNeeded` after any progress) in `main`'s form, which copies the goal only when a script is asked for
-ports/slean-lean/src/grind/action.rs	mbtc	ce03d72d7d29	v4.37.0's rule (`recordIfNeeded` after any progress) in `main`'s form, which copies the goal only when a script is asked for
-ports/slean-lean/src/grind/action.rs	mbtc	7d87f5866364	v4.37.0's rule (`recordIfNeeded` after any progress) in `main`'s form, which copies the goal only when a script is asked for
-ports/slean-lean/src/grind/action.rs	entry_and_also	8f897fe57490	the loop is the same in both versions; `main`'s gives back the goal the innermost step began with
-ports/slean-lean/src/grind/action.rs	action_loop	f460c2921a11	the loop is the same in both versions; `main`'s gives back the goal the innermost step began with
-ports/slean-lean/src/grind/action.rs	action_loop	615dabd58b0d	the loop is the same in both versions; `main`'s gives back the goal the innermost step began with
-ports/slean-lean/src/grind/action.rs	action_loop	8a402358b096	the loop is the same in both versions; `main`'s gives back the goal the innermost step began with
-ports/slean-lean/src/grind/arith/comm_ring/internalize.rs	entry_get_type_q	dd787e2d4929	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/cutsat/eq_cnstr.rs	reactivate_var	d4a845efe4d5	the function is there; its export isn't needed, as nothing of Lean's calls it
-ports/slean-lean/src/grind/arith/cutsat/eq_cnstr.rs	entry_propagate_nat_abs	3f3318f4d358	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/cutsat/eq_cnstr.rs	entry_propagate_to_nat	1ac93b837b08	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/cutsat/model.rs	is_nonlinear_term	1210fb48d676	the function is there; its export isn't needed, as nothing of Lean's calls it
-ports/slean-lean/src/grind/arith/cutsat/model.rs	entry_get_assignment_ext_q	3a2bdfc4f2ae	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/cutsat/proof.rs	entry_unsat_proof_collect_dec_vars	4f7b7e9ee242	the function is there; its export isn't needed, as nothing of Lean's calls it
-ports/slean-lean/src/grind/arith/cutsat/proof.rs	entry_get_ring_context	a4f0557f6954	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/cutsat/search.rs	search_assignment_main	ef5041169548	the function is there; its export isn't needed, as nothing of Lean's calls it
-ports/slean-lean/src/grind/arith/linear/reify.rs	entry_get_type_q	7dda6acc2e80	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/propagate.rs	entry_is_of_nat_q	6fe3353ccbe3	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/util.rs	is_num	187736b6d0bd	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/util.rs	is_inst_add_nat	ea8f0867ac98	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/util.rs	is_inst_le_nat	64e64f55aafa	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/util.rs	is_nat_add_q	53b958b6ebe9	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/util.rs	is_nat_add	323b1cc986b4	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/arith/util.rs	is_nat_add	1e573815f726	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/congr.rs	entry_congr_hash	dee372c3d079	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/e_match.rs	entry_match_eq_bwd_pat	b2ea24e20718	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/e_match_theorem.rs	is_opaque_for_indexing	1ff4dd515b30	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/e_match_theorem.rs	entry_is_offset_pattern_q	b90badf83c89	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/e_match_theorem.rs	entry_is_gen_pattern_q	c4ffb0d0be26	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/goal_limits.rs	check_max_instances_exceeded	5b157ef0a2f6	the function is there; its export isn't needed, as nothing of Lean's calls it
-ports/slean-lean/src/grind/homomorphism.rs	simp_meta	50c016b7d93e	the function is there; its export isn't needed, as nothing of Lean's calls it
-ports/slean-lean/src/grind/homomorphism.rs	and_mask_simproc	9e740a39531e	the function is there; its export isn't needed, as nothing of Lean's calls it
-ports/slean-lean/src/grind/intro.rs	entry_intro1	a25ff2cc4fba	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/match_cond.rs	entry_is_match_cond_false_hyp	fbc68612d93b	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/order/internalize.rs	entry_get_type_q	c912ff292b99	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/order/internalize.rs	entry_to_nat_term_q	83da159fc33d	the function is there; its export isn't needed, as nothing of Lean's calls it
-ports/slean-lean/src/grind/types_misc.rs	-	478b0894c197	the same words, before the entry
-ports/slean-lean/src/grind/types_solvers.rs	active_solvers	6c9dc98b7959	`main`'s, which reads the active solvers from the context
-ports/slean-lean/src/grind/types_solvers.rs	solvers_merge_terms	b155b8455c4e	`main`'s, the field changed in place
-ports/slean-lean/src/grind/types_solvers.rs	entry_solvers_propagate_diseqs	30ef41ce362e	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/types_solvers.rs	entry_solvers_merge_terms	8a00fc63f876	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/types_solvers.rs	entry_solvers_merge_terms	8de2feca4bdc	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/grind/types_solvers.rs	BUILTIN_SOLVER_IDS	2f672611dc2b	`main` asks each solver itself; the bits it kept of the built-in ones are gone
-ports/slean-lean/src/grind/types_solvers.rs	register_builtin_solver_extension	0752db1702fd	`main` asks each solver itself; the bits it kept of the built-in ones are gone
-ports/slean-lean/src/meta/args_packer.rs	mutual_pack_type	3360cf8e1d30	an entry nothing calls, which `main` deleted: Lean's own code runs, with stock's answers
-ports/slean-lean/src/meta/args_packer.rs	mutual_pack	b6a415e6b918	an entry nothing calls, which `main` deleted: Lean's own code runs, with stock's answers
-ports/slean-lean/src/meta/args_packer.rs	mutual_unpack	69487d3c1cb3	an entry nothing calls, which `main` deleted: Lean's own code runs, with stock's answers
-ports/slean-lean/src/meta/basic_state.rs	with_restore_or_save_full	d5b6fe126905	in `env/core_m_ops.rs`, with v4.37.0's line
-ports/slean-lean/src/meta/basic_state.rs	synth_instance_cache_roll_back	e838db916a7e	the function is there and Meta's `restore` asks it; its export isn't needed, as a program's call runs Lean's own code
-ports/slean-lean/src/meta/basic_state.rs	synth_instance_cache_roll_back	673838aac3eb	the function is there and Meta's `restore` asks it; its export isn't needed, as a program's call runs Lean's own code
-ports/slean-lean/src/meta/discr_tree/basic.rs	inst_inhabited_trie	656561af2821	the same empty node, by `main`'s function
-ports/slean-lean/src/meta/discr_tree_util.rs	as_node	c960315ad5c8	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/meta/discr_tree_util.rs	node_children	9074d3a89e09	the argument is borrowed in both versions
-ports/slean-lean/src/meta/generic.rs	with_erased_fvars	d089fab82528	in the tree, in `main`'s form; local instances after an erasure as stock's
-ports/slean-lean/src/meta/generic.rs	instances_erase	8355cf72696d	`instances_erase_core` in `instances.rs` erases, and logs the class's change
-ports/slean-lean/src/meta/generic.rs	fold_m_trie	881717489265	the import is at the top of `discr_tree/main.rs` and `discr_tree/basic.rs`, where `main` moved the function
-ports/slean-lean/src/meta/generic.rs	fold_values_trie	1eec174b8904	the import is at the top of `discr_tree/main.rs` and `discr_tree/basic.rs`, where `main` moved the function
-ports/slean-lean/src/meta/generic.rs	trie_mk_node	f33d5a2a32b5	in `discr_tree/basic.rs`, where `main` moved it
-ports/slean-lean/src/meta/generic.rs	trie_mk_node	9c9cc5c96d10	the same node, by `main`'s function
-ports/slean-lean/src/meta/generic.rs	trie_is_empty_node	56c9be6e485e	the import is at the top of `discr_tree/main.rs` and `discr_tree/basic.rs`, where `main` moved the function
-ports/slean-lean/src/meta/generic.rs	map_arrays_trie	b2ac224c1885	the import is at the top of `discr_tree/main.rs` and `discr_tree/basic.rs`, where `main` moved the function
-ports/slean-lean/src/meta/imports.rs	is_has_not_bit_q	7612e785dce2	`main` calls `small_utils` itself
-ports/slean-lean/src/meta/imports.rs	CACHE_DEF_EQ_PERM	4c296eff0b9c	a number of a cache that nothing reads any more
-ports/slean-lean/src/meta/infer_type.rs	infer_fvar_type	d9404df9be43	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	check_infer_type_cache	68b6baaf313a	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	check_infer_type_cache	d74a1d46ca2f	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	check_infer_type_cache	0a52e9351a68	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	check_infer_type_cache	2634202b18f3	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	instantiate_level_mvars	015390a75f80	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_arrow_prop	7139ded52f5d	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_arrow_prop	ec4bc61dc018	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_arrow_prop	dbb045457271	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_prop_quick_app	eb91dce3633e	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_prop_quick_app	d0f1f2aa773f	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_prop_quick_app	62fd78ea2942	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_prop_quick_app	719e40e2c72c	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_prop_quick_app	2d044843ad52	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_prop_quick_app	596a91f1e602	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_prop_quick_core	72da97ca5581	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_prop_quick_core	15b80e346b55	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	to_lbool	ab6f3ab2e460	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	check_prop	a5c9df6f049d	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	check_prop	e0bfe8c5a40b	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	check_prop	05712906c2bd	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	check_prop	91a68b372dd3	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	process_result	28945a63b7a7	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	process_result	011e577aed0d	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_arrow_proposition_prime	62059ea35784	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_arrow_proposition_prime	3b782aa8ad7c	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_arrow_proposition_prime	4b365b064d27	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_arrow_proposition_prime	4028a7c40a83	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_arrow_proposition_prime	f04f5b4967a2	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_proof_quick_app	b3022ddc9b5d	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_proof_quick_app	4c8b7a5b5a3c	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_proof_quick_app	03590b1c1bfa	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_proof_quick	254a1b20b87e	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_proof_quick	d1a391a4d330	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_type_quick_app	9c57f597bb6b	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_type_quick	39221f6eaf68	`main` deleted the port's shortcuts: the engine infers. `LevelSubst` saves work and changes no answer; the budgeted cache is in `arena.rs` (`infer_type_native`)
-ports/slean-lean/src/meta/infer_type.rs	is_always_zero	76eeef46a9e5	`main`'s, new since: a Rust entry
-ports/slean-lean/src/meta/infer_type.rs	arrow_prop_result_to_lbool	e1dea6aec70b	`main`'s, new since: a Rust entry
-ports/slean-lean/src/meta/instances.rs	add_default_instance_entry	318c38617389	the functions are there; their three exports aren't needed: a program's call runs Lean's own code, with stock's answer
-ports/slean-lean/src/meta/kabstract.rs	-	20fbcd32a900	`main`'s import
-ports/slean-lean/src/meta/kabstract.rs	-	b65051124bf3	the engine's `kabstract` (slean-meta-arena `rewrite.rs`) keeps v4.37.0's set of terms without a match; the traces are stock's
-ports/slean-lean/src/meta/kabstract.rs	kabstract	c91e8efe207d	the engine's `kabstract` (slean-meta-arena `rewrite.rs`) keeps v4.37.0's set of terms without a match; the traces are stock's
-ports/slean-lean/src/meta/lazy_discr_tree.rs	create_imported_environment_seq_slices	3de07f9bb767	gone with `exact_index.rs`
-ports/slean-lean/src/meta/lit_values.rs	get_string_value_q	6dfc6b4a484e	an entry nothing calls, which `main` deleted: Lean's own code runs, with stock's answers
-ports/slean-lean/src/meta/meta_tiers.rs	lean_infer_cached	409d603c390c	v4.37.0's `BudgetedCache` is one of `MetaCache`'s, by which every tier looks up
-ports/slean-lean/src/meta/mk_iff.rs	constr_to_prop	02732700e677	`main`'s parameters; statements and proofs as stock's
-ports/slean-lean/src/meta/mk_iff.rs	constr_to_prop	e5846e28be7c	`main`'s parameters; statements and proofs as stock's
-ports/slean-lean/src/meta/small_utils.rs	mk_has_not_bit_proof	4657c8f5166b	the argument may be owned or borrowed, as v4.37.0 borrows it and v4.36.0 doesn't
-ports/slean-lean/src/meta/specializations.rs	instantiate_mvars_by_state_ref	de2666172f23	an import `main` doesn't need
-ports/slean-lean/src/meta/synth_instance.rs	-	8ddc2d46ffb5	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	-	ccddad46fc2a	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	-	de835d9d8738	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	-	9235f2060184	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	is_assigned	a9c276ca6b76	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	norm_expr	2f23779f4c97	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	get_instances_lazy	d56e53abad07	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	mk_lambda_fvars	74f1c1d89621	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	add_answer	0f366f6b5c53	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	resume	6587d9187bab	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	resume	2cab7c6c1fc8	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	synth_instance_search	532afd117f7f	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_instance.rs	to_lean	4633644fdac4	`main` deleted the port's search; `LeanDeps` in `synth_shadow.rs` files the engine's answers in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_instance.rs	get_instances	956e76008e9c	`main` deleted the port's search; `LeanDeps` in `synth_shadow.rs` files the engine's answers in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_instance.rs	get_instances	aaeade8068a2	`main` deleted the port's search; `LeanDeps` in `synth_shadow.rs` files the engine's answers in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_instance.rs	apply_abstract_result_q	eaefa398ba88	`main`'s, new since: the engine checks first
-ports/slean-lean/src/meta/synth_instance.rs	insert_raw	89c4c3de9833	`main` deleted the port's search; `LeanDeps` in `synth_shadow.rs` files the engine's answers in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_instance.rs	p_l_statet_get_3	9ee5c2e72fe4	`main` has no port of the search beside the engine's; v4.37.0's rules of it are in `rules.rs`
-ports/slean-lean/src/meta/synth_shadow.rs	HEARTBEATS_PER_STEP	2c5ef584efd9	`LeanDeps` in the same file records what a search reads, and files its answer in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_shadow.rs	HEARTBEATS_PER_STEP	ea729f6f9de0	`LeanDeps` in the same file records what a search reads, and files its answer in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_shadow.rs	record_queried_class	a5bec0cca3cc	`LeanDeps` in the same file records what a search reads, and files its answer in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_shadow.rs	global_instances	a4dd3921d776	`LeanDeps` in the same file records what a search reads, and files its answer in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_shadow.rs	instances_memo_get	87251f26278b	`main`'s search, which asks one cache once for each query; the classes a search reads are among its answer's dependencies (`Deps`), as v4.37.0 records them
-ports/slean-lean/src/meta/synth_shadow.rs	native_main	8cfe39557c9d	`main`'s search, which asks one cache once for each query; the classes a search reads are among its answer's dependencies (`Deps`), as v4.37.0 records them
-ports/slean-lean/src/meta/synth_shadow.rs	native_main	ea4d1781e369	`main`'s search, which asks one cache once for each query; the classes a search reads are among its answer's dependencies (`Deps`), as v4.37.0 records them
-ports/slean-lean/src/meta/synth_shadow.rs	native_main	04a33f353406	`LeanDeps` in the same file records what a search reads, and files its answer in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_shadow.rs	native_main	2e46ca2a8d6c	`main`'s search, which asks one cache once for each query; the classes a search reads are among its answer's dependencies (`Deps`), as v4.37.0 records them
-ports/slean-lean/src/meta/synth_shadow.rs	is_lean_stuck	74846f9ccf8b	`LeanDeps` in the same file records what a search reads, and files its answer in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_shadow.rs	keep	60442d2e4407	`LeanDeps` in the same file records what a search reads, and files its answer in v4.37.0's two caches
-ports/slean-lean/src/meta/synth_shadow.rs	with_base_synth	bdd89211cc82	`main`'s search, which asks one cache once for each query; the classes a search reads are among its answer's dependencies (`Deps`), as v4.37.0 records them
-ports/slean-lean/src/meta/synth_shadow.rs	with_base_synth	faf51713783e	`main`'s search, which asks one cache once for each query; the classes a search reads are among its answer's dependencies (`Deps`), as v4.37.0 records them
-ports/slean-lean/src/meta/synth_shadow.rs	with_base_synth	0a59d9d05cf0	`main`'s search, which asks one cache once for each query; the classes a search reads are among its answer's dependencies (`Deps`), as v4.37.0 records them
-ports/slean-lean/src/meta/synth_shadow.rs	resolution_in	e8fd4a45cb00	`main`'s search, which asks one cache once for each query; the classes a search reads are among its answer's dependencies (`Deps`), as v4.37.0 records them
-ports/slean-lean/src/meta/synth_shadow.rs	resolution_in	c33300bb1c41	`main`'s search, which asks one cache once for each query; the classes a search reads are among its answer's dependencies (`Deps`), as v4.37.0 records them
-ports/slean-lean/src/meta/synth_shadow.rs	resolution_in	4353a464fff0	`LeanDeps` in the same file records what a search reads, and files its answer in v4.37.0's two caches
-ports/slean-lean/src/meta/whnf.rs	option_flags	688ad5ab620f	`main` reads the options; `Core.Context.optionFlags_eq` keeps the flags equal to them
-ports/slean-lean/src/meta/whnf.rs	find	37f246e50bfd	`main`'s, which reads the kind without the value
-ports/slean-lean/src/meta/whnf.rs	find_with	eafba66b127f	`main`'s, which reads the kind without the value
-ports/slean-lean/src/meta/whnf.rs	head_const	293d3c382888	`main`'s, which reads the kind without the value
-ports/slean-lean/src/meta/whnf.rs	AUX_DEF	262f55ae86a9	`main` has it no more, and nothing asks for it
-ports/slean-lean/src/meta/whnf.rs	mk_proj_fn	b1ef5cacbc26	v4.37.0's rule is the engine's, in `rules.rs` (`is_major_proof`, `major_for_its_rule`, `expands_major`)
-ports/slean-lean/src/meta/whnf.rs	to_ctor_when_structure	ed1ab39d7ae8	v4.37.0's rule is the engine's, in `rules.rs` (`is_major_proof`, `major_for_its_rule`, `expands_major`)
-ports/slean-lean/src/meta/whnf.rs	to_ctor_when_structure	c7ccbec2bb1a	v4.37.0's rule is the engine's, in `rules.rs` (`is_major_proof`, `major_for_its_rule`, `expands_major`)
-ports/slean-lean/src/meta/whnf.rs	is_wf_rec	9361e349b152	v4.37.0's rule is the engine's, in `rules.rs` (`is_major_proof`, `major_for_its_rule`, `expands_major`)
-ports/slean-lean/src/meta/whnf.rs	reduce_rec	09389af95777	v4.37.0's rule is the engine's, in `rules.rs` (`is_major_proof`, `major_for_its_rule`, `expands_major`)
-ports/slean-lean/src/meta/whnf.rs	reduce_rec	2f843f0186b3	v4.37.0's rule is the engine's, in `rules.rs` (`is_major_proof`, `major_for_its_rule`, `expands_major`)
-ports/slean-lean/src/meta/whnf.rs	reduce_rec	768c8df5ee3f	v4.37.0's rule is the engine's, in `rules.rs` (`is_major_proof`, `major_for_its_rule`, `expands_major`)
-ports/slean-lean/src/meta/whnf.rs	reduce_proj_q	f3efc4b4286b	`main` has no port of `whnfCore` beside the engine's
-ports/slean-lean/src/meta/whnf.rs	whnf_core	a4d0223c6176	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	whnf_core_entry	8600731f80c8	`main` has no port of `whnfCore` beside the engine's
-ports/slean-lean/src/meta/whnf.rs	su_go	7462884980ef	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	su_go	e17ccc44ca12	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	unfold_proj_inst_when_instances_q	3c36cb15f246	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	unfold_default	f0e26cfaa702	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	unfold_default	0ddb53c0ce9f	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	unfold_definition_q	c0fc80d91744	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	reduce_bin_nat_op	2821a08d5137	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	reduce_nat_q	7f946fd607d3	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	whnf_cache_key	7be5fabaf61c	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	whnf_imp	6bf1dcf167c9	`main` deleted the shadow engine and its fallback; `whnf` looks at the limits where Lean does and the native engine answers, with v4.37.0's rules in the arena
-ports/slean-lean/src/meta/whnf.rs	whnf_imp_go	354e4088a92b	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	whnf_imp_go	cd49e7c62801	`main` deleted the shadow engine and its fallback; `whnf` looks at the limits where Lean does and the native engine answers, with v4.37.0's rules in the arena
-ports/slean-lean/src/meta/whnf.rs	whnf_imp_go	b5c132887839	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	unfold_nested_d_ite	3368ece7235f	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	unfold_nested_d_ite	50e3b89e0f1f	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	unfold_nested_d_ite	832aaebd07fe	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	to_ctor_when_structure_e	4bcd4ee5de73	v4.37.0's rule is the engine's, in `rules.rs` (`is_major_proof`, `major_for_its_rule`, `expands_major`)
-ports/slean-lean/src/meta/whnf.rs	to_ctor_when_structure_e	79aece859c8d	a port `main` deleted; v4.37.0's rules are the engine's (slean-meta-arena `rules.rs`, `arena.rs`), and `tests/data/meta_rules` holds them
-ports/slean-lean/src/meta/whnf.rs	whnf_matcher_e	0ca90401de3f	`main` has no port of `whnfCore` beside the engine's
-ports/slean-lean/src/parser/safe/extension.rs	mk_parser_of_constant	4763c9bd265c	v4.37.0's, with its `mkParserOfConstantCore` beside it
-ports/slean-lean/src/parser/safe/module.rs	parse_command	2909712fb897	`main`'s, the same steps with the token table read once; v4.37.0's start of the leading space is there
-ports/slean-lean/src/parser/safe/module.rs	parse_command	0883e16c9f7c	`main`'s, the same steps with the token table read once; v4.37.0's start of the leading space is there
-ports/slean-lean/src/parser/safe/module.rs	parse_command	282a8fb59910	`main`'s, the same steps with the token table read once; v4.37.0's start of the leading space is there
-ports/slean-lean/src/parser/safe/module.rs	parse_command	5393a32828b0	`main`'s, the same steps with the token table read once; v4.37.0's start of the leading space is there
-ports/slean-lean/src/parser/safe/module.rs	parse_command	b13d708ffd81	`main`'s, the same steps with the token table read once; v4.37.0's start of the leading space is there
-ports/slean-lean/src/reuse/lean.rs	changes	65a574e1c078	the same field
-ports/slean-lean/src/server/server/file_worker/semantic_highlighting.rs	dbg_show_tokens	1ebbc0b527a0	the same function, which also notes that it read the file (spec 043 FR23)
-ports/slean-lean/src/simp/arith.rs	is_dvd_cnstr	3a6901419f4e	the argument may be owned or borrowed, as v4.37.0 borrows it and v4.36.0 doesn't
-ports/slean-lean/src/simp/arith.rs	to_linear_cnstr_m	991c9a221036	v4.37.0's rule is the engine's, in `simp_arith.rs` and `simp_arith/int.rs` (`relation_is_of`)
-ports/slean-lean/src/simp/arith.rs	to_linear_cnstr_m	a9a83ad0e390	v4.37.0's rule is the engine's, in `simp_arith.rs` and `simp_arith/int.rs` (`relation_is_of`)
-ports/slean-lean/src/simp/arith.rs	to_linear_cnstr_m	b496b710e542	v4.37.0's rule is the engine's, in `simp_arith.rs` and `simp_arith/int.rs` (`relation_is_of`)
-ports/slean-lean/src/simp/arith.rs	to_linear_cnstr_m	cbdbee5e5c89	v4.37.0's rule is the engine's, in `simp_arith.rs` and `simp_arith/int.rs` (`relation_is_of`)
-ports/slean-lean/src/simp/arith.rs	le_cnstr_m	5eafdf94ef3e	v4.37.0's rule is the engine's, in `simp_arith.rs` and `simp_arith/int.rs` (`relation_is_of`)
-ports/slean-lean/src/simp/arith.rs	le_cnstr_m	b475167b3299	v4.37.0's rule is the engine's, in `simp_arith.rs` and `simp_arith/int.rs` (`relation_is_of`)
-ports/slean-lean/src/simp/arith.rs	le_cnstr_m	27a276341bfe	v4.37.0's rule is the engine's, in `simp_arith.rs` and `simp_arith/int.rs` (`relation_is_of`)
-ports/slean-lean/src/simp/arith.rs	le_cnstr_m	fbe98ea83326	v4.37.0's rule is the engine's, in `simp_arith.rs` and `simp_arith/int.rs` (`relation_is_of`)
-ports/slean-lean/src/simp/arith.rs	dvd_cnstr_m	938a10988cd0	v4.37.0's rule is the engine's, in `simp_arith.rs` and `simp_arith/int.rs` (`relation_is_of`)
-ports/slean-lean/src/simp/arith.rs	simp_eq_q	bf5d9e8482be	v4.37.0's `simpEq?` in `main`'s form; proofs as stock's
-ports/slean-lean/src/simp/arith.rs	ctx_fn	3256cf169a2c	the argument may be owned or borrowed, as v4.37.0 borrows it and v4.36.0 doesn't
-ports/slean-lean/src/simp/arith.rs	is_linear_term_q	88e1b44522f7	the argument may be owned or borrowed, as v4.37.0 borrows it and v4.36.0 doesn't
-ports/slean-lean/src/simp/arith.rs	is_linear_term	9948fa3eb9a6	the argument may be owned or borrowed, as v4.37.0 borrows it and v4.36.0 doesn't
-ports/slean-lean/src/simp/arith.rs	is_linear_cnstr	acb3c24493a0	the argument may be owned or borrowed, as v4.37.0 borrows it and v4.36.0 doesn't
-ports/slean-lean/src/simp/arith.rs	is_linear_pos_cnstr	43ddbd11071d	the argument may be owned or borrowed, as v4.37.0 borrows it and v4.36.0 doesn't
-ports/slean-lean/src/simp/main.rs	simp_proj	6b0418b86b69	a port `main` deleted; the engine simplifies, with `domain_proof` in `rules.rs`
-ports/slean-lean/src/simp/main.rs	simp_proj	da3e3667d1ab	v4.37.0's rule is the engine's, in `rules.rs` (`simp_proj_struct`)
-ports/slean-lean/src/simp/main.rs	simp_forall	6d02e44ffc1f	a port `main` deleted; the engine simplifies, with `domain_proof` in `rules.rs`
-ports/slean-lean/src/simp/rewrite.rs	check_def_eq_attr	e1061db8fb0e	a port `main` deleted; the engine has no warning of `debug.tactic.simp.checkDefEqAttr`, on any version: still to be written
-ports/slean-lean/src/simp/rewrite.rs	eqn_simp_theorem	77a24230d8bb	the engine has `matchValueKey?` and `skipMatchEqn` (slean-meta-arena `rules/match_value.rs`); `simpMatchCore` answers as stock's
-ports/slean-lean/src/simp/rewrite.rs	match_value_key_q	9e25b159feb0	the engine has `matchValueKey?` and `skipMatchEqn` (slean-meta-arena `rules/match_value.rs`); `simpMatchCore` answers as stock's
-ports/slean-lean/src/simp/rewrite.rs	discharge_rfl	7dda73cd7821	the argument may be owned or borrowed, as v4.37.0 borrows it and v4.36.0 doesn't
-ports/slean-lean/src/sym/arith/norm.rs	app_fn	1238f4f72061	`data/vocab/expr.rs` has the one `appFn!`, with v4.37.0's position
-ports/slean-lean/src/sym/arith/to_expr.rs	mk_int_lit_k	2e010c67ffc8	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/sym/bv_decide/reflect/basic.rs	get_hyps	89df65d43f05	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/sym/canon.rs	-	122703dbb690	`main` keeps the cache in `sym_store`; v4.37.0's numerals and their instances are in the same file
-ports/slean-lean/src/sym/canon.rs	mk_const0	c3bb4d199003	`main` names the fields
-ports/slean-lean/src/sym/canon.rs	with_caching	4e86c2627682	`main` keeps the cache in `sym_store`; v4.37.0's numerals and their instances are in the same file
-ports/slean-lean/src/sym/canon.rs	with_caching	49756c01d6d4	`main` keeps the cache in `sym_store`; v4.37.0's numerals and their instances are in the same file
-ports/slean-lean/src/sym/pattern.rs	mvar_id_bang	bcdd956a6057	`data/vocab/expr.rs` has the one `mvarId!`, with v4.37.0's position
-ports/slean-lean/src/sym/simp/app.rs	app_fn_bang	d293a97611e7	`data/vocab/expr.rs` has the one `appFn!`, with v4.37.0's position
-ports/slean-lean/src/sym/sym_m.rs	fvar_id_bang	1d48a29a3b42	`data/vocab/expr.rs` has the one `fvarId!`, with v4.37.0's position
-ports/slean-lean/src/tactic/elab/deriving/basic.rs	apply_deriving_handlers	8903eeed17f9	`main`'s, the same steps
-ports/slean-lean/src/tactic/elab/deriving/beq.rs	mk_beq_instance	2887253348e7	v4.37.0's, one block for all types named, in `main`'s form
-ports/slean-lean/src/tactic/elab/deriving/beq.rs	mk_beq_instance	7db37f782e7c	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic/elab/deriving/beq.rs	mk_beq_instance_cmds	bccc0398a090	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic/elab/deriving/beq.rs	mk_beq_instance_cmds	7e442e989cbc	v4.37.0's, one block for all types named, in `main`'s form
-ports/slean-lean/src/tactic/elab/deriving/beq.rs	mk_beq_instance_cmds	4eb49eb0b3d3	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic/elab/deriving/beq.rs	mk_beq_enum_cmd	193af56aefa1	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic/elab/deriving/beq.rs	mk_beq_enum_cmd	e560e3365fcd	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic/elab/deriving/hashable.rs	mk_hashable_instance_cmds	7e9b0170fab2	v4.37.0's, one block for all types named, in `main`'s form
-ports/slean-lean/src/tactic/elab/deriving/hashable.rs	mk_hashable_instance_cmds	11f4348b1386	v4.37.0's, one block for all types named, in `main`'s form
-ports/slean-lean/src/tactic/elab/deriving/hashable.rs	mk_hashable_instance_cmds	677b57a1a328	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic/elab/deriving/util.rs	mk_instance_cmds	163f0d2fceab	v4.37.0's, one block for all types named, in `main`'s form
-ports/slean-lean/src/tactic/elab/deriving/util.rs	mk_instance_cmds	7908024798a8	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic/elab/tactic/basic.rs	mk_initial_tactic_info	4e985d977d21	`main` deleted the switch, which was always off
-ports/slean-lean/src/tactic/elab/tactic/doc.rs	show_parser_name	eebaae140948	the same constant, from the environment's checked part, as in Lean's `showParserName`
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	-	2cf88e6fdcab	`main` deleted the port's own rewriting; v4.37.0's `checkMotive?` is the engine's (slean-meta-arena `rules/motive.rs`)
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	-	6e1fe8837115	`main` deleted the port's own rewriting; v4.37.0's `checkMotive?` is the engine's (slean-meta-arena `rules/motive.rs`)
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	-	27bb7ae98fa3	the import went with its use
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	NAME_A	239051a300e3	`main` deleted the port's own rewriting; v4.37.0's `checkMotive?` is the engine's (slean-meta-arena `rules/motive.rs`)
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	NAME_PROPEXT	658a025ef262	`main` deleted the port's own rewriting; v4.37.0's `checkMotive?` is the engine's (slean-meta-arena `rules/motive.rs`)
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	init	ba1c83024a82	`main` deleted the port's own rewriting; v4.37.0's `checkMotive?` is the engine's (slean-meta-arena `rules/motive.rs`)
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	init	e4f228b60ab6	`main` deleted the port's own rewriting; v4.37.0's `checkMotive?` is the engine's (slean-meta-arena `rules/motive.rs`)
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	mvar_id_of	3dc57c943a7d	`main` deleted the port's own rewriting; v4.37.0's `checkMotive?` is the engine's (slean-meta-arena `rules/motive.rs`)
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	rewrite	0143ea23c4ad	`main` deleted the port's own rewriting; v4.37.0's `checkMotive?` is the engine's (slean-meta-arena `rules/motive.rs`)
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	rewrite	e2859c58d09d	the engine rewrites, `checkMotive?` in it (slean-meta-arena `rewrite.rs`)
-ports/slean-lean/src/tactic/meta/tactic/rewrite.rs	rewrite	eb3b27d8c025	the engine rewrites, `checkMotive?` in it (slean-meta-arena `rewrite.rs`)
-ports/slean-lean/src/tactic/meta/tactic/rewrites.rs	dropped_keys	d06b692b8c02	`main` reads the constant from Lean's own module
-ports/slean-lean/src/tactic/meta/tactic/split.rs	apply_match_splitter	fa098621d2f6	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_do/do_/attr.rs	do_mk_spec_ext_mk_initial	9cceabb7340a	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_do/do_/attr.rs	has_overlap_hypothesis	ffab473dd6c9	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_do/do_/attr.rs	mk_spec_pattern_from_expr	5c9ae907b6c9	an entry nothing calls, which `main` deleted; the function takes the level parameters
-ports/slean-lean/src/tactic_do/do_/attr.rs	mk_spec_pattern_from_expr	6544c598705f	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_do/do_/attr.rs	mk_spec_theorem_from_simp_expr_q	d4b7b99c6bc0	an entry nothing calls, which `main` deleted; the function takes the level parameters
-ports/slean-lean/src/tactic_do/do_/attr.rs	mk_spec_theorem_from_simp_expr_q	026bdd06455c	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_do/vc_gen/frontend.rs	elab_simp_theorems	06f83a683d9d	`main`'s `throw_error_at`, the same error
-ports/slean-lean/src/tactic_do/vc_gen/frontend.rs	parse_args	b06d36926207	`main`'s, the same steps
-ports/slean-lean/src/tactic_do/vc_gen/frontend.rs	elab_proof_arg	02982de32f33	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_do/vc_gen/frontend.rs	elab_proof_arg	f752b6a24d93	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_meta/meta/tactic/cbv/builtin_cbv_simprocs/array.rs	get_array_lit_elems_q	973f42670640	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_meta/meta/tactic/cbv/builtin_cbv_simprocs/array.rs	get_array_lit_elems_q	911c9b3169a2	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_meta/meta/tactic/cbv/util.rs	mark_as_done_if_failed	447b85d4f39d	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	positions_group_and_sort	d9e0f1de71b5	`structural/basic.rs` has the one `groupAndSort`, with v4.37.0's position
-ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	derive_induction_structural_do_realize	f6b4aceea689	the panic's text as stock Lean v4.37.0's library has it, the comment after the assertion included
-ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	derive_induction_structural_body	12374b2f4540	the panic's text as stock Lean v4.37.0's library has it, the comment after the assertion included
-ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	mk_lambda_fvars_masked	32a20263aaed	v4.37.0's check is `mk_lambda_fvars_masked_with`'s argument; its callers pass it
-ports/slean-lean/src/tactic_meta/meta/tactic/fun_ind.rs	mk_lambda_fvars_masked	19434feb4912	an entry nothing calls, which `main` deleted
-ports/slean-lean/src/tactic_meta/meta/tactic/try/collect.rs	is_e_match_theorem	92800ca17449	v4.37.0's function has the name now, no other version's stands beside it
-ports/slean-lean/src/tactic_meta/meta/tactic/try/collect.rs	check_inductive	f3587eb388bf	the same function, called directly instead of through its compiled name
-ports/slean-lean/src/tactic_meta/meta_startup.rs	add_builtin_cbv_simproc	e6f5904a3d95	the import went with its use
-ports/slean-meta-arena/src/checker.rs	Checker	fe7fb194699d	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/checker.rs	with_ctx_on	951704afe8e2	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/checker.rs	to_cnstr_when_structure	59ed7b464971	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/checker.rs	to_cnstr_when_structure	0503bd57c8cf	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/checker.rs	to_cnstr_when_structure	d1e50393edf0	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/checker.rs	inductive_reduce_rec	fbe88756c913	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/checker.rs	inductive_reduce_rec	22622df47cda	v4.37.0's rule is the engine's, in `rules.rs` (`is_major_proof`, `major_for_its_rule`, `expands_major`)
-ports/slean-meta-arena/src/checker.rs	try_eta_struct_core	692d686eff70	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/checker.rs	try_eta_struct_core	148ba96a1c07	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/checker.rs	try_eta_struct_core	69e2020515b6	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/checker.rs	is_def_eq_core_entered	2eee7c779f09	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/checker.rs	is_def_eq_core_entered	60473a591c91	a rule of the kernel's checker, which `Meta` never asks here (`KERNEL_RECURSORS` is false for it); the kernel's are in `nbe/rules.rs`
-ports/slean-meta-arena/src/defeq.rs	is_def_eq_eta_struct	ac3bc7ad3b4b	`eta_struct_takes` in `rules.rs`
-ports/slean-meta-arena/src/defeq.rs	is_def_eq_eta_struct	4fb0d3aced83	v4.37.0's rule is in `rules.rs` (`eta_struct_takes`, `with_all_ctor_args`)
-ports/slean-meta-arena/src/simp.rs	simp_forall_core	011b25ab1bfc	`domain_proof` in `rules.rs`
+before	4207798cc225b7dc9a8987f184898b07ce2b3fe9
+engines/slean-olean/src/export.rs	-	83115c6dc8bd	`main` deleted it: the second `leanexport`, which nothing called; the toolchain's is the port of Lean's program (slean-leanexport)
+engines/slean-olean/tests/export.rs	-	9ebd5cea7830	`main` deleted it: the second `leanexport`, which nothing called; the toolchain's is the port of Lean's program (slean-leanexport)
+engines/slean-omega/src/lib.rs	-	22a378ffcdd1	`main` deleted it: `omega`'s elimination is once, in slean-lean
+engines/slean-pack/tests/local_pack.rs	-	00e7c679f92f	its test is in tests/held.rs, beside the packs' others
+ports/slean-lean/src/grind/congr.rs	-	2b89830da92c	`main` deleted it: whether two terms are congruent is asked in one place, the engine's, with v4.37.0's rule
+engines/slean-fuzz/src/targets.rs	olean_region	1a4dee20b574	a file's format is what its header says (`Header::parse`), and v4.37.0's is the only one there (`FORMATS`)
+engines/slean-fuzz/src/targets.rs	olean_region	1ccb52c91efc	a file's format is what its header says (`Header::parse`), and v4.37.0's is the only one there (`FORMATS`)
+engines/slean-fuzz/src/targets.rs	olean_region	e0f6c278751d	a file's format is what its header says (`Header::parse`), and v4.37.0's is the only one there (`FORMATS`)
+engines/slean-fuzz/src/targets.rs	olean_region	40b4596c79c7	a file's format is what its header says (`Header::parse`), and v4.37.0's is the only one there (`FORMATS`)
+engines/slean-olean-abi/src/reader.rs	-	f9c670d6dac3	the system's words come from slean-base's `os_error` alone
+engines/slean-olean-abi/src/reader.rs	strerror	10afd63a7a59	the system's words come from slean-base's `os_error` alone
+engines/slean-olean-abi/src/reader.rs	strerror_of	0b10d2024f35	the system's words come from slean-base's `os_error` alone
+engines/slean-olean-abi/src/reader.rs	known_version	3c9da11770e9	the header says which format is this Lean's, and where its sections are (`FORMATS`, `Header::sections`)
+engines/slean-olean-abi/src/reader.rs	data_section	1ed28a25d3a3	the header says which format is this Lean's, and where its sections are (`FORMATS`, `Header::sections`)
+engines/slean-olean/src/leantar/lgz.rs	mix_hash	be887370a7ec	the hash is once, in slean-base's `hash`
+engines/slean-olean/src/leantar/ltar.rs	-	b949870921bb	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-olean/src/leantar/ltar.rs	pack	7c2ed1be0e2b	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-olean/src/leantar/mod.rs	-	1d7648bea140	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-olean/src/leantar/mod.rs	TempFile	5b185ed14fce	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-olean/src/leantar/mod.rs	new	7545ee43e3bb	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-olean/src/leantar/mod.rs	new	e90c3d78ad54	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-olean/src/leantar/mod.rs	save	9784f1ae5f64	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-olean/src/leantar/mod.rs	save	e3e043187d78	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-olean/src/leantar/mod.rs	save	55313d58bb8a	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
+engines/slean-pack/src/merge.rs	merge_on_threads	49d302b84745	`main` merges packs in one way, which names the package of each module (`merge_in_order`)
+ports/slean-lake/src/build/module_imports.rs	module_setup_in	335a7172e366	`main` makes a module's setup in one function (`module_setup`), which has v4.37.0's level of its imports
+ports/slean-lake/src/build/module_imports.rs	mk_module_setup	ae4786f686bd	`main` makes a module's setup in one function (`module_setup`), which has v4.37.0's level of its imports
+ports/slean-lean/src/core/rt/defaults.rs	term_context	4f987e5a3b95	`main` writes the defaults out, v4.37.0's fields among them
+ports/slean-lean/src/core/rt/defaults.rs	term_state	a3cbea540e8a	`main` writes the defaults out, v4.37.0's fields among them
+ports/slean-lean/src/data/util/collect_fvars.rs	fvar_cmp	859400e53e1f	the visited terms are v4.37.0's `ExprPtr`s in `main`'s walk
+ports/slean-lean/src/elab/builtin_eval_command.rs	eval_try	bac9d42b22fe	the same, with the function or its arguments handed on where they were copied
+ports/slean-lean/src/env/module_data.rs	-	fc592c55642e	`main` makes the constant maps before the environment (`import_const_maps`); v4.37.0's trees are read there
+ports/slean-lean/src/env/module_data.rs	finalize_import	be7e310d8072	`main` makes the constant maps before the environment (`import_const_maps`); v4.37.0's trees are read there
+ports/slean-lean/src/env/module_data.rs	finalize_import_core	2e2a26525d8f	`main` makes the constant maps before the environment (`import_const_maps`); v4.37.0's trees are read there
+ports/slean-lean/src/grind/split_core.rs	split_core	c1844b849ecc	the same, with the function or its arguments handed on where they were copied
+ports/slean-lean/src/meta/args_packer.rs	cases_on	3c3d6e0e15ae	the cases are the same; `main` takes the package's type from the value's
+ports/slean-lean/src/meta/synth_instance.rs	-	627141de5aca	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	Instance	4eef90b56ec5	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	Instance	0c02cbe10269	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	get_val	5f0d4fbd002e	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	get_instances_lazy	b05729b1c590	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	get_instances_lazy	0b5ee3a58acf	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	get_instances_lazy	0c6716595b05	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	get_instances_lazy	72ac12f50bc3	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	get_instances_lazy	e3670e20f980	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	get_instances_lazy	abfed9d69e31	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	get_recorded_option_raw	55a62751e8e3	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_instance.rs	opt_expr_message	f9704360ec6f	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_instance.rs	synth_instance_search	0aa8cc407db5	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_instance.rs	synth_instance_search	8beee922ee5d	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_instance.rs	synth_instance_search	e0e21e454205	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_instance.rs	synth_instance_search	0832b22f7274	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_instance.rs	synth_instance_search	ce3a498459a0	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_instance.rs	get_instances	480ca685e0f4	`main` deleted the port of `getInstances`: the engine's answers it, and notes the class whose instances it reads, as v4.37.0 records it
+ports/slean-lean/src/meta/synth_instance.rs	check_may_have_side_effects	2b6556be3a72	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	holds	b9581c0fd0ec	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	find_cached_result_q	d2bfe0559dc6	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	find_cached_result_q	3055a20c3516	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	find_cached_result_q	b73642c60a53	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	find_cached_result_q	57709f193397	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	find_cached_result_q	61c6c3217308	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	apply_cached_abstract_result_q	dfc4df4371af	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	apply_cached_abstract_result_q	fd225036677b	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	default	06fb450c63b4	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	add_fvars	582f54b6274a	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	add_fvars	a57e3fc9bd9a	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	add_fvars	425f7e6c286b	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	add_fvars	2a5880adf268	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	normalize_type_q	f30f6d29aa0d	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	normalize_type_q	06cbbc199daf	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	extend_joint_q	a67f36fa2f6a	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	extend_joint_q	bc39333c9ef8	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	extend_joint_q	7c9964e31f00	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_instance.rs	extend_joint_q	4ef1400b9ab1	what the engine keeps in v4.37.0's two caches is normalized by it (`synth_shadow.rs`); here is what an entry holds and when it does
+ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	6d2dd8c7060f	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_shadow.rs	native_main	6a5807248386	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_shadow.rs	native_main	5050c1a0ce11	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_shadow.rs	native_main	9ea596b76680	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_shadow.rs	native_main	47fe0fbc2cdd	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_shadow.rs	decode_value	4f9dae915074	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_shadow.rs	decode_value	6e526df23b06	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_add	a72275b63cbe	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_add	a60e98807615	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_add	8d5f15871a68	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
+ports/slean-lean/src/server/server/file_worker/semantic_highlighting.rs	collect_syntax_based	235ba3ef2d1b	which characters begin a name is said once, in slean-base's `chars`
+ports/slean-lean/src/sym/bv_decide/normalize/rewrite.rs	qsort	df6757642e9c	Lean's `qsort` is once, in slean-base's `sort`
+ports/slean-lean/src/sym/bv_decide/prover/cegar/bit_vec.rs	lift_io	e6f13eacc807	the exception is thrown by the one function for it (`cancelled`)
+ports/slean-lean/src/sym/simp/app.rs	mk_non_rfl_result	814cff8cc49e	v4.37.0's rule without the question which version this is
+ports/slean-lean/src/tactic/elab/tactic/basic.rs	eval	8d583c6c4971	the same, with the function or its arguments handed on where they were copied
+ports/slean-lean/src/tactic/elab/tactic/basic.rs	expand_eval_impl	059eba8d7e53	the same, with the function or its arguments handed on where they were copied
+ports/slean-lean/src/tactic/elab/tactic/bv_decide.rs	eval_bv_check	cbc87a4cbc04	the same, with the function or its arguments handed on where they were copied
+ports/slean-lean/src/tactic_meta/grind_elab/basic.rs	expand_eval	02612c61e737	the same, with the function or its arguments handed on where they were copied
+ports/slean-lean/src/tactic_meta/grind_elab/basic.rs	eval	ca9e72ee2ffe	the same, with the function or its arguments handed on where they were copied
+ports/slean-meta-arena/src/defeq.rs	is_def_eq_eta_struct	a3e2e306d7e8	the same, by the checker's own `spine`
+ports/slean-meta-arena/src/simp_arith.rs	nat_simp_expr	58954f0e4ddd	the same, by the name `main` has for it
+ports/slean-meta-arena/src/synth.rs	synth_instance_inner	bbd77752f288	`main` has one way for a query (`Query::prepare`, `answer`), and what it rests on goes with it as v4.37.0 records it (`take_deps`, `merge_deps`)
+ports/slean-meta-arena/src/synth.rs	synth_instance_inner	a4dc5dacb4d8	`main` has one way for a query (`Query::prepare`, `answer`), and what it rests on goes with it as v4.37.0 records it (`take_deps`, `merge_deps`)
+ports/slean-meta-arena/src/synth.rs	synth_instance_recorded	97788261a67c	`main` has one way for a query (`Query::prepare`, `answer`), and what it rests on goes with it as v4.37.0 records it (`take_deps`, `merge_deps`)
+ports/slean-meta-arena/src/synth.rs	synth_instance_recorded	a0996bd43385	`main` has one way for a query (`Query::prepare`, `answer`), and what it rests on goes with it as v4.37.0 records it (`take_deps`, `merge_deps`)

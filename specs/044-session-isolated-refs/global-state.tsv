@@ -624,19 +624,10 @@ slean-lake	config::encoding	LAKE_CACHE_CONFIG_DEFAULT_UPLOAD_SERVICE_INST_CONFIG
 slean-lake	config::encoding	LAKE_CACHE_CONFIG_INST_DECODE_TOML	static	immutable	global! reader of l_Lake_CacheConfig_instDecodeToml: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_CACHE_CONFIG_INST_EMPTY_COLLECTION	static	immutable	global! reader of l_Lake_CacheConfig_instEmptyCollection: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_CACHE_CONFIG_SERVICE_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_CacheConfig_service_instConfigField: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	LAKE_CACHE_SERVICE_CONFIG_API_ENDPOINT_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_CacheServiceConfig_apiEndpoint_instConfigField: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	LAKE_CACHE_SERVICE_CONFIG_ARTIFACT_ENDPOINT_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_CacheServiceConfig_artifactEndpoint_instConfigField: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	LAKE_CACHE_SERVICE_CONFIG_INST_DECODE_TOML	static	immutable	global! reader of l_Lake_CacheServiceConfig_instDecodeToml: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	LAKE_CACHE_SERVICE_CONFIG_INST_EMPTY_COLLECTION	static	immutable	global! reader of l_Lake_CacheServiceConfig_instEmptyCollection: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	LAKE_CACHE_SERVICE_CONFIG_KIND_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_CacheServiceConfig_kind_instConfigField: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	LAKE_CACHE_SERVICE_CONFIG_NAME_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_CacheServiceConfig_name_instConfigField: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	LAKE_CACHE_SERVICE_CONFIG_REVISION_ENDPOINT_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_CacheServiceConfig_revisionEndpoint_instConfigField: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	LAKE_CACHE_SERVICE_CONFIG_TYPE_INST_CONFIG_FIELD	static	immutable	global! reader of l_Lake_CacheServiceConfig_type_instConfigField: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_INST_DECODE_TOML_ARRAY_GLOB	static	immutable	global! reader of l_Lake_instDecodeTomlArrayGlob: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_INST_DECODE_TOML_ARRAY_LEAN_OPTION	static	immutable	global! reader of l_Lake_instDecodeTomlArrayLeanOption: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_INST_DECODE_TOML_BACKEND	static	immutable	global! reader of l_Lake_instDecodeTomlBackend: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_INST_DECODE_TOML_BUILD_TYPE	static	immutable	global! reader of l_Lake_instDecodeTomlBuildType: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::encoding	LAKE_INST_DECODE_TOML_CACHE_SERVICE_KIND	static	immutable	global! reader of l_Lake_instDecodeTomlCacheServiceKind: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_INST_DECODE_TOML_PARTIAL_BUILD_KEY	static	immutable	global! reader of l_Lake_instDecodeTomlPartialBuildKey: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_INST_DECODE_TOML_PATH_PAT_DESCR	static	immutable	global! reader of l_Lake_instDecodeTomlPathPatDescr: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::encoding	LAKE_INST_DECODE_TOML_STD_VER	static	immutable	global! reader of l_Lake_instDecodeTomlStdVer: a builtin global its module initializer stores once, in the pristine phase
@@ -783,11 +774,6 @@ slean-lake	load::toml	INST_DECODE_TOML_STRING	static	immutable	global! reader of
 slean-lake	load::toml::lean_consts	G_L_LAKE_CACHECONFIG_DEFAULTSERVICE_PROJ	static	immutable	global! reader of l_Lake_CacheConfig_defaultService___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::toml::lean_consts	G_L_LAKE_CACHECONFIG_DEFAULTUPLOADSERVICE_PROJ	static	immutable	global! reader of l_Lake_CacheConfig_defaultUploadService___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::toml::lean_consts	G_L_LAKE_CACHECONFIG_SERVICES_PROJ	static	immutable	global! reader of l_Lake_CacheConfig_services___proj: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	load::toml::lean_consts	G_L_LAKE_CACHESERVICECONFIG_APIENDPOINT_PROJ	static	immutable	global! reader of l_Lake_CacheServiceConfig_apiEndpoint___proj: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	load::toml::lean_consts	G_L_LAKE_CACHESERVICECONFIG_ARTIFACTENDPOINT_PROJ	static	immutable	global! reader of l_Lake_CacheServiceConfig_artifactEndpoint___proj: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	load::toml::lean_consts	G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ	static	immutable	global! reader of l_Lake_CacheServiceConfig_kind___proj: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	load::toml::lean_consts	G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ	static	immutable	global! reader of l_Lake_CacheServiceConfig_name___proj: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	load::toml::lean_consts	G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ	static	immutable	global! reader of l_Lake_CacheServiceConfig_revisionEndpoint___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::toml::lean_consts	G_L_LAKE_LAKECONFIG_CACHE_PROJ	static	immutable	global! reader of l_Lake_LakeConfig_cache___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_ALLOWNONMODULES_PROJ	static	immutable	global! reader of l_Lake_LeanConfig_allowNonModules___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_BACKEND_PROJ	static	immutable	global! reader of l_Lake_LeanConfig_backend___proj: a builtin global its module initializer stores once, in the pristine phase
@@ -893,7 +879,6 @@ slean-lean	compiler_ir::compiler::lcnf::public_decls_ext	PUBLIC_DECLS_EXT	static
 slean-lean	core::config_elab	ENGINE	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lean	data::data::fuzzy_matching	TABLES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (fuzzyMatchCore's tables)
 slean-lean	data::data::html	NAMED_CHARACTER_REFERENCES	once	immutable	HTML's named character references, parsed once from static data
-slean-lean	data::data::html	NAMED_CHAR_REF_DATA	static	immutable	constant data, no interior mutability
 slean-lean	data::data::name_trie	PART_CMP	thread-local	immutable	spec 003 FR22: NamePart.cmp as a closure over a static function, made once per thread: the same comparator whatever ran before
 slean-lean	data::data::options	OPTION_TAGS	static	immutable	spec 011 FR32: the module whose initializers registered each option; an environment sees only its imports' (a session's registrations are its global cells', FR3)
 slean-lean	data::data::s_set::inst_inhabited	EMPTY	once	immutable	the empty set object, made once
@@ -1001,7 +986,6 @@ slean-lean	elab::proof_cache::log_to	TO	once	immutable	slean's own debug, log or
 slean-lean	elab::proof_cache::max_bytes	MAX	once	immutable	a cache setting, read once from the process environment or configuration, before any session
 slean-lean	elab::proof_cache::min_elab_us	MIN	once	immutable	a cache setting, read once from the process environment or configuration, before any session
 slean-lean	elab::quotation::elab	FIRST_FRONTEND_MACRO_SCOPE	static	immutable	global! reader of l_Lean_firstFrontendMacroScope: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	elab::quotation::precheck	LINTER_DEPRECATED_SYNTAX	static	immutable	global! reader of l_Lean_Linter_linter_deprecated_syntax: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::quotation::precheck	PRECHECK_ATTRIBUTE	static	immutable	global! reader of l_Lean_Elab_Term_Quotation_precheckAttribute: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::scoped	NEXT_GENERATION	atomic	process	a counter making the scoped closures' generations unique
 slean-lean	elab::scoped	NEXT_TAG	atomic	process	a counter giving each thread its scoped closures' tag, which only needs to be unique
@@ -1022,7 +1006,6 @@ slean-lean	env::add_decl	ENV_LINTER_SNAPSHOT_EXT	static	immutable	global! reader
 slean-lean	env::attributes	ATTRIBUTE_TAGS	static	immutable	spec 011 FR32: the module whose initializers registered each attribute; an environment sees only its imports'
 slean-lean	env::attributes::derived	G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedAttributeImpl_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::attributes::derived	G_L_LEAN_INSTINHABITEDMESSAGEDATA_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedMessageData_default: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	env::attributes::derived	G_L_LEAN_INSTINHABITEDSYNTHNORMMEMOSLOT_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedSynthNormMemoSlot_default: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::claims	OPEN	atomic	subprocess-only	how many recordings of declarations are open (spec 033 FR12): only verify-batch's workers and the REPL's processes open one
 slean-lean	env::claims	RECORDS	lock	subprocess-only	the open recordings of declarations (spec 033 FR12): only verify-batch's workers and the REPL's processes open one
 slean-lean	env::claims::Recording::open	NEXT	atomic	process	a counter naming each recording, which only needs to be unique
@@ -1073,7 +1056,6 @@ slean-lean	env::reducibility_attrs::get_reducibility_status_core	STATUS_MEMO	thr
 slean-lean	env::resolve_name	BUILTIN_PREDICATES	lock	immutable	the functions of the builtin reserved-name predicates, registered once at start-up
 slean-lean	env::resolve_name::global	INST_VALUE_BOOL	static	immutable	global! reader of l_Lean_KVMap_instValueBool: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::resolve_name::global	PRIVATE_IN_PUBLIC_WARN	static	immutable	global! reader of l_Lean_ResolveName_backward_privateInPublic_warn: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	env::scoped_env_extension::derived	G_L_INSTINHABITEDERROR	static	immutable	global! reader of l_instInhabitedError: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grammar::manual::lean_consts	G_L_LEAN_PARSER_COMMAND_DECLSIG	static	immutable	global! reader of l_Lean_Parser_Command_declSig: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grammar::manual::lean_consts	G_L_LEAN_PARSER_MAXPREC	static	immutable	global! reader of l_Lean_Parser_maxPrec: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	grind::ac::denote_expr	INST_INHABITED_EXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
@@ -2485,7 +2467,6 @@ slean-olean	valid_cache::key	K	once	immutable	the cache's key, computed once fro
 slean-olean	valid_cache::record	R	lock	process	the validated files' log writers, whose entries are keyed by file identity
 slean-olean-abi	externs	CAPTURED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the regions saved while capture_saves runs)
 slean-olean-abi	externs::state_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
-slean-olean-abi	import::taken_in_maps	T	lock	immutable	spec 015 FR73: the names of an import's modules another module took, by the address of the map the import made, noted anew by every import that makes one there: the same whatever ran before
 slean-olean-abi	live	EMPTY_ARRAY_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	live	PACK_REF_HOOK	once	immutable	registered once, before any snapshot is saved: the same whatever ran before
 slean-olean-abi	live	CLOSURE_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -2632,7 +2613,6 @@ slean-rt-core	os::lookup_process_symbol	SYMTAB	once	immutable	the executable's s
 slean-rt-core	process	environ	static-mut	process	the C library's environment, the process's; a session's environment overrides stand in for it (spec 044 FR8)
 slean-rt-core	process	ENDS	atomic	process	how many children's ends were noted, the process's machinery
 slean-rt-core	process::addchdir_np	F	once	immutable	the C library's posix_spawn_file_actions_addchdir_np, looked up once
-slean-rt-core	process::win_handles	M	lock	process	process handles by pid (Windows), the process's machinery
 slean-rt-core	rc_census	ADDRS	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	CALLERS	lock	process	the reference-count census (SLEAN_LOG=rc-census), statistics read only for a log
 slean-rt-core	rc_census	LOCAL	thread-local	thread	a statistic of this thread's calls, read only for a log (the reference-count census)
@@ -2817,3 +2797,23 @@ slean-lean	meta::arena::def_eq_answers::Answers::keep	LAST	atomic	process	a coun
 slean-lean	simp::simproc::own_simproc	OWN	once	immutable	which functions are Lean's own simprocs, by where their code is: the binary's, the same whatever ran before
 slean-test-env	slean_toolchain	FOUND	once	subprocess-only	the toolchain a test runs, found once, in the test's own process (no session runs there)
 slean-test-env	stock_toolchain	FOUND	once	subprocess-only	the stock Lean a test compares with, found once, in the test's own process (no session runs there)
+slean-lake	build::consts::facets_lib_pkg	PKG_ARTIFACT_CACHE	static	immutable	global! reader of l_Lake_Package_artifactCacheFacet: a builtin global its module initializer stores once, in the pristine phase
+slean-lake	build::consts::facets_lib_pkg	PKG_OPT_ARTIFACT_CACHE	static	immutable	global! reader of l_Lake_Package_optArtifactCacheFacet: a builtin global its module initializer stores once, in the pristine phase
+slean-lake	build::infos	PACKAGE_ARTIFACT_CACHE	static	immutable	global! reader of l_Lake_Package_artifactCacheFacet: a builtin global its module initializer stores once, in the pristine phase
+slean-lake	build::infos	PACKAGE_OPT_ARTIFACT_CACHE	static	immutable	global! reader of l_Lake_Package_optArtifactCacheFacet: a builtin global its module initializer stores once, in the pristine phase
+slean-lake	build::library	DATA_KIND_UNIT_L	static	immutable	global! reader of l_Lake_instDataKindUnit: a builtin global its module initializer stores once, in the pristine phase
+slean-lake	build::package	OPT_ARTIFACT_CACHE_FACET	static	immutable	global! reader of l_Lake_Package_optArtifactCacheFacet: a builtin global its module initializer stores once, in the pristine phase
+slean-lake	config::encoding	LAKE_INST_DECODE_TOML_CACHE_SERVICE_MAP	static	immutable	global! reader of l_Lake_instDecodeTomlCacheServiceMap: a builtin global its module initializer stores once, in the pristine phase
+slean-lake	load::lean::eval	CACHE_SERVICE_ATTR	static	immutable	global! reader of l_Lake_cacheServiceAttr: a builtin global its module initializer stores once, in the pristine phase
+slean-lake	load::lean::eval	INST_TYPE_NAME_CACHE_SERVICE	static	immutable	global! reader of l_Lake_instTypeNameCacheService: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	elab::deprecated_syntax	DEPRECATED_SYNTAX_REPLACEMENT_EXT	static	immutable	global! reader of l_Lean_Elab_deprecatedSyntaxReplacementExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	elab::util::lean_consts	G_L_LEAN_CORE_INSTMONADQUOTATIONCOREM	static	immutable	global! reader of l_Lean_Core_instMonadQuotationCoreM: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::core_m_startup	CHECK_DEPRECATED_AT_REF	static	immutable	global! reader of l_Lean_Core_checkDeprecatedAtRef: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::safe_exponentiation::check_exponent	THRESHOLD	static	immutable	global! reader of l_Lean_exponentiation_threshold: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::safe_exponentiation::check_shift_left	THRESHOLD	static	immutable	global! reader of l_Lean_shiftLeft_threshold: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	meta::arena::shift_left_threshold	THRESHOLD	static	immutable	global! reader of l_Lean_shiftLeft_threshold: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	sym::bv_decide::normalize	EPR_DETECT_PASS	static	immutable	global! reader of l_Lean_Meta_Tactic_BVDecide_EPR_eprDetectPass: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	env::module_data::taken_in_imports	T	lock	immutable	spec 015 FR73: the names of an import's modules another module took, by the address of the map the import made, noted anew by every import that makes one there: the same whatever ran before
+slean-lean	parser::safe::extension::is_unused_parser	RUNS	once	immutable	the address of one function of this program's: the same whatever ran before
+slean-leanobj	port::shim_constants_table	TABLE	once	process	a symbol of the program's own, or none (spec 035 FR10): looked up once, the same whatever ran before
+slean-rt-core	process::Held::class	C	once	immutable	an external class, registered once: the same descriptor whatever ran before

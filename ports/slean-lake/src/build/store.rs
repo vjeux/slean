@@ -196,7 +196,7 @@ pub fn build_store_ref_store_and_return(k: Obj, v: Obj, r: Store) -> Obj {
 /// `BaseIO` actions (closures of the world) of the reference's operations.
 fn new_action(s: BuildStore) -> Obj {
     Closure::from_fn_with([s.into_obj()], 1, |c, _| {
-        build_store_ref_new(BuildStore::from_obj(c[0].clone())).into_obj()
+        build_store_ref_new(BuildStore::from_obj(c[0].take())).into_obj()
     })
     .into_obj()
 }
@@ -214,7 +214,7 @@ fn fetch_action(k: Obj, r: Obj) -> Obj {
 
 fn store_action(k: Obj, v: Obj, r: Obj) -> Obj {
     Closure::from_fn_with([k, v, r], 1, |c, _| {
-        build_store_ref_store(c[0].clone(), c[1].clone(), Store::from_obj(c[2].clone()));
+        build_store_ref_store(c[0].take(), c[1].take(), Store::from_obj(c[2].take()));
         Obj::boxed(0)
     })
     .into_obj()
@@ -222,7 +222,7 @@ fn store_action(k: Obj, v: Obj, r: Obj) -> Obj {
 
 fn store_and_return_action(k: Obj, v: Obj, r: Obj) -> Obj {
     Closure::from_fn_with([k, v, r], 1, |c, _| {
-        store_and_return(c[0].clone(), c[1].clone(), Store::cast_ref(&c[2]))
+        store_and_return(c[0].take(), c[1].take(), Store::cast_ref(&c[2]))
     })
     .into_obj()
 }
@@ -264,14 +264,17 @@ pub fn build_store_ref_fetch_or_create(
     let r = r.into_obj();
     // `fun val => r.storeAndReturn k val`, lifted.
     let store = Closure::from_fn_with([lift_t.clone(), k.clone(), r.clone()], 1, |c, a| {
-        let act = store_and_return_action(c[1].clone(), a[0].clone(), c[2].clone());
+        let act = store_and_return_action(c[1].take(), a[0].clone(), c[2].take());
         lift(&c[0], act)
     })
     .into_obj();
     let cont = Closure::from_fn_with([pure, bnd.clone(), create, store], 1, |c, a| {
         match a[0].ctor() {
             Some(some) => app(&c[0], vec![Obj::boxed(0), some.field(0).clone()]),
-            None => bind(&c[1], c[2].clone(), c[3].clone()),
+            None => {
+                let (create, store) = (c[2].take(), c[3].take());
+                bind(&c[1], create, store)
+            }
         }
     })
     .into_obj();
@@ -284,15 +287,16 @@ pub(crate) fn run_over_new_ref(bnd: &Obj, pure: Obj, lift_t: &Obj, s: BuildStore
     let k_ref = Closure::from_fn_with([pure, lift_t.clone(), bnd.clone(), x], 1, |c, a| {
         let r = a[0].clone();
         let k_a = Closure::from_fn_with(
-            [c[0].clone(), r.clone(), c[1].clone(), c[2].clone()],
+            [c[0].take(), r.clone(), c[1].take(), c[2].clone()],
             1,
             |c, a| {
-                let k_s = Closure::from_fn_with([a[0].clone(), c[0].clone()], 1, |c, a| {
-                    let pair = Obj::new_ctor(0, [c[0].clone(), a[0].clone()], 0).finish();
+                let k_s = Closure::from_fn_with([a[0].clone(), c[0].take()], 1, |c, a| {
+                    let pair = Obj::new_ctor(0, [c[0].take(), a[0].clone()], 0).finish();
                     app(&c[1], vec![Obj::boxed(0), pair])
                 })
                 .into_obj();
-                bind(&c[3], lift(&c[2], get_action(c[1].clone())), k_s)
+                let get = get_action(c[1].take());
+                bind(&c[3], lift(&c[2], get), k_s)
             },
         )
         .into_obj();

@@ -671,8 +671,8 @@ pub fn with_push_macro_expansion_stack_entry(
         |caps, args| {
             use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
             let elem = MacroStackElem::mk(
-                Syntax::from_obj(caps[0].clone()),
-                Syntax::from_obj(caps[1].clone()),
+                Syntax::from_obj(caps[0].take()),
+                Syntax::from_obj(caps[1].take()),
             );
             let ctx = TermContext::from_obj(args.into_iter().next().expect("the context"));
             let stack = List::cons(elem, ctx.macro_stack().clone());
@@ -5208,8 +5208,8 @@ pub fn expand_macro_reporting_deprecated_q(
         |caps, a| {
             use lean_types::init::prelude::{Context, State};
             crate::elab::util::expand_macro_impl_q(
-                Value::from_obj(caps[0].clone()),
-                Syntax::from_obj(caps[1].clone()),
+                Value::from_obj(caps[0].take()),
+                Syntax::from_obj(caps[1].take()),
                 &Context::from_obj(a[0].clone()),
                 State::from_obj(a[1].clone()),
             )

@@ -449,10 +449,8 @@ impl Bracket {
 /// `closeBracket.deactivateFrom brackets i`: the `[` openers below index `i` deactivated, from the
 /// highest down, stopping at the first that is already inactive.
 fn deactivate_from(brackets: &mut [Bracket], i: usize) {
-    let mut i = i.min(brackets.len());
-    while i > 0 {
-        i -= 1;
-        let b = &mut brackets[i];
+    let below = i.min(brackets.len());
+    for b in brackets[..below].iter_mut().rev() {
         if b.bang.is_some() {
             continue;
         }

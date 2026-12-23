@@ -5,7 +5,7 @@
 //!   each run as `lean -o F.olean F.lean` in a fresh copy of its directory
 //!   on both sides; exit status, output and the .olean's bytes compared. A test's modules of its
 //!   own (`import M` where `M.lean` is in the test's directory, `M.N` in `M/N.lean`) are compiled
-//!   first, each after its own such imports, with the copy on `LEAN_PATH` (spec 040 FR110); they
+//!   first, each after its own such imports, with the copy on `LEAN_PATH` (spec 040 FR113); they
 //!   are not items themselves. Each file of `tests/lean/adversarial/ir/` is also built with
 //!   `lake build` as an executable on both sides and run, its exit status and output compared (spec
 //!   040 FR92).
@@ -103,7 +103,7 @@ fn executable_item(id: String, file: &Path, stem: &str, packages: &Path) -> Resu
 
 /// The modules `file` imports that are files of `dir` (`import M.N` with `dir/M/N.lean`), each
 /// after the ones it imports itself, every one once: what a test compiles before it runs
-/// (spec 040 FR110). Paths are relative to `dir`, as the test's copy of it runs them.
+/// (spec 040 FR113). Paths are relative to `dir`, as the test's copy of it runs them.
 pub fn local_imports(dir: &Path, file: &Path) -> Vec<PathBuf> {
     fn visit(dir: &Path, file: &Path, seen: &mut Vec<PathBuf>, out: &mut Vec<PathBuf>) {
         let Ok(text) = std::fs::read_to_string(file) else {
@@ -351,7 +351,7 @@ impl Corpus for TcUnifierTraces {
 mod tests {
     use super::*;
 
-    /// spec 040 FR110: a test's own modules are found through its imports, each after the ones it
+    /// spec 040 FR113: a test's own modules are found through its imports, each after the ones it
     /// imports, once; imports of other modules (the toolchain's) are not.
     #[test]
     fn a_tests_own_modules_are_compiled_first_in_import_order() {

@@ -59,7 +59,6 @@ engines/slean-rt-core/src/io.rs	-	extern "C" fn getc_unlocked	process	a C stream
 engines/slean-rt-core/src/io.rs	-	extern "C" static stderr	session	stderr: the process's, written by a run with no session bound (a session's own is captured, FR7)
 engines/slean-rt-core/src/io.rs	-	extern "C" static stdin	session	stdin: the process's, read by a run with no session bound (a session's own is captured, FR7)
 engines/slean-rt-core/src/io.rs	-	extern "C" static stdout	session	stdout: the process's, written by a run with no session bound (a session's own is captured, FR7)
-engines/slean-rt-core/src/io.rs	c_path	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/io.rs	crt_to_uv_err	libc::*	process	error numbers: constants
 engines/slean-rt-core/src/io.rs	decode	libc::*	process	error numbers: constants
 engines/slean-rt-core/src/io.rs	flush_std_streams	libc::fflush	session	stdout: the process's streams, flushed when no session is bound or it captured none (a session's own otherwise: `session::flush_current`, FR7)
@@ -84,9 +83,6 @@ engines/slean-rt-core/src/io.rs	lean_io_realpath	std::fs::canonicalize	session	c
 engines/slean-rt-core/src/io.rs	lean_io_remove_dir	std::fs::remove_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_remove_file	std::fs::remove_file	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	saw_nothing_at	std::fs::symlink_metadata	process	an absent path told to Lake's plan, which holds nothing once a run of Lake's changed its directory (spec 031 FR106)
-engines/slean-rt-core/src/io.rs	rename_if_new	libc::SYS_renameat2	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	rename_if_new	libc::renameatx_np	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	rename_if_new	libc::syscall	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	stat_common	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	stat_common	std::fs::symlink_metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	steady_now	libc::clock_gettime	process	the monotonic clock, every session's
@@ -115,26 +111,16 @@ engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe2	process	the event loop'
 engines/slean-rt-core/src/os.rs	set_cloexec_nonblock	libc::fcntl	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/process.rs	-	extern "C" fn clearenv	subprocess-only	the child's environment, set between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	-	extern "C" static environ	subprocess-only	the child's environment, set between `fork` and `exec`
-engines/slean-rt-core/src/process.rs	child_fail	libc::fflush	subprocess-only	the child, between `fork` and `exec`
-engines/slean-rt-core/src/process.rs	child_fail	libc::write	subprocess-only	the child, between `fork` and `exec`
-engines/slean-rt-core/src/process.rs	child_fail	libc::dup2	subprocess-only	the child, between `fork` and `exec`
-engines/slean-rt-core/src/process.rs	child_fail	libc::fileno	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	exit_code	libc::WEXITSTATUS	subprocess-only	a child's wait status
 engines/slean-rt-core/src/process.rs	exit_code	libc::WIFEXITED	subprocess-only	a child's wait status
 engines/slean-rt-core/src/process.rs	exit_code	libc::WTERMSIG	subprocess-only	a child's wait status
-engines/slean-rt-core/src/process.rs	redirect	libc::close	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::dup2	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::open	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::fileno	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	spawn	extern "C" fn _fdopen	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	extern "C" fn _open_osfhandle	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
-engines/slean-rt-core/src/process.rs	spawn	libc::chdir	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::close	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
-engines/slean-rt-core/src/process.rs	spawn	libc::execvp	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
-engines/slean-rt-core/src/process.rs	spawn	libc::fdopen	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::fflush	process	every C stream flushed before a child starts, so that none is written twice: every session's, by design
-engines/slean-rt-core/src/process.rs	spawn	libc::fork	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
-engines/slean-rt-core/src/process.rs	spawn	libc::setsid	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	std::process::Command::new	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::inherit	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	std::process::Stdio::null	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
@@ -356,3 +342,29 @@ engines/slean-rt-core/src/ending.rs	after_streams	std::io::stdout	session	exit: 
 engines/slean-rt-core/src/ending.rs	after_streams	std::process::exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/ending.rs	force_exit	libc::_exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/ending.rs	force_exit	std::process::abort	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
+engines/slean-rt-core/src/io.rs	initialize_io	libc::fcntl	process	a standard stream that is closed when the process starts, connected to the null device (Lean v4.37)
+engines/slean-rt-core/src/io.rs	initialize_io	libc::open	process	a standard stream that is closed when the process starts, connected to the null device (Lean v4.37)
+engines/slean-rt-core/src/io.rs	initialize_io	libc::close	process	a standard stream that is closed when the process starts, connected to the null device (Lean v4.37)
+engines/slean-rt-core/src/io.rs	lean_io_rename_if_new	libc::SYS_renameat2	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_rename_if_new	libc::renameatx_np	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/io.rs	lean_io_rename_if_new	libc::syscall	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/process.rs	fork_child	libc::chdir	subprocess-only	the child, between `fork` and `exec`
+engines/slean-rt-core/src/process.rs	fork_child	libc::execvp	subprocess-only	the child, between `fork` and `exec`
+engines/slean-rt-core/src/process.rs	fork_child	libc::setsid	subprocess-only	the child, between `fork` and `exec`
+engines/slean-rt-core/src/process.rs	fork_child	libc::sigemptyset	subprocess-only	the child, between `fork` and `exec`
+engines/slean-rt-core/src/process.rs	fork_child	libc::signal	subprocess-only	the child, between `fork` and `exec`
+engines/slean-rt-core/src/process.rs	fork_child	libc::sigprocmask	subprocess-only	the child, between `fork` and `exec`
+engines/slean-rt-core/src/process.rs	fork_child	libc::write	subprocess-only	the child, between `fork` and `exec`
+engines/slean-rt-core/src/process.rs	fork_child	libc::fork	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	fork_child	libc::close	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	fork_child	libc::read	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	fork_child	libc::waitpid	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::posix_spawnattr_setsigdefault	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::posix_spawnattr_setsigmask	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::sigaddset	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::sigemptyset	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	End::drop	libc::close	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	setup_stdio	libc::close	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	setup_stdio	libc::fdopen	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	spawn_error	std::fs::metadata	session	cwd: a relative directory is resolved in the bound session's own (FR8)
+engines/slean-rt-core/src/process.rs	until_ended	libc::waitid	subprocess-only	a child's wait status

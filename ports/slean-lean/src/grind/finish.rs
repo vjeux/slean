@@ -39,7 +39,7 @@ fn action_args(mut args: Vec<Obj>) -> (Goal, Obj, Obj) {
 fn and_then(x: Obj, y: Obj) -> Obj {
     Closure::from_monadic_fn_with::<GrindFamily>([x, y], 3, |m, caps, args| {
         let (goal, kna, kp) = action_args(args);
-        entry_and_then(m, caps[0].clone(), caps[1].clone(), goal, kna, kp)
+        entry_and_then(m, caps[0].take(), caps[1].take(), goal, kna, kp)
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     })
@@ -50,7 +50,7 @@ fn and_then(x: Obj, y: Obj) -> Obj {
 fn or_else(x: Obj, y: Obj) -> Obj {
     Closure::from_monadic_fn_with::<GrindFamily>([x, y], 3, |m, caps, args| {
         let (goal, kna, kp) = action_args(args);
-        entry_or_else(m, caps[0].clone(), caps[1].clone(), goal, kna, kp)
+        entry_or_else(m, caps[0].take(), caps[1].take(), goal, kna, kp)
             .map(Value::into_obj)
             .map_err(Value::into_obj)
     })
@@ -61,15 +61,9 @@ fn or_else(x: Obj, y: Obj) -> Obj {
 fn loop_(n: Nat, x: Obj) -> Obj {
     Closure::from_monadic_fn_with::<GrindFamily>([n.into_obj(), x], 3, |m, caps, args| {
         let (goal, _, kp) = action_args(args);
-        action_loop(
-            m,
-            Nat::cast_ref(&caps[0]).clone(),
-            caps[1].clone(),
-            goal,
-            kp,
-        )
-        .map(Value::into_obj)
-        .map_err(Value::into_obj)
+        action_loop(m, Nat::cast_ref(&caps[0]).clone(), caps[1].take(), goal, kp)
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
     })
     .into_obj()
 }

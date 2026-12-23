@@ -258,7 +258,7 @@ fn print_backtrace(force_stderr: bool) {
 /// An object marked linear (`markLinear`) used non-linearly under `LEAN_ABORT_ON_NONLINEAR`
 /// (object.cpp): the backtrace on stderr first, then the internal panic `msg`.
 pub fn nonlinear_panic(msg: &[u8]) -> ! {
-    let bt = std::env::var_os("LEAN_BACKTRACE");
+    let bt = slean_base::env::LEAN_BACKTRACE.get();
     if bt.as_deref() != Some(std::ffi::OsStr::new("0")) {
         panic_eprintln(b"backtrace:", true);
         print_backtrace(true);

@@ -801,7 +801,7 @@ pub fn finish_line(_s: &Slice, inst: Obj, z: BlockZipper) -> Obj {
         .expect("a `MonadExcept` instance")
         .field(0)
         .clone();
-    lean_obj::closure::Closure::from_obj(throw).apply2(Obj::boxed(0), z.into_obj())
+    lean_obj::closure::Closure::from_obj(throw).into_apply2(Obj::boxed(0), z.into_obj())
 }
 
 /// `finishLineWith f`: the line finished with `f` of the zipper, which is taken out first.

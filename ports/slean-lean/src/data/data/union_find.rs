@@ -267,7 +267,7 @@ fn iter_step(it: &UnionFindIter) -> lean_obj::Obj {
 pub fn inst_iterator(pure: lean_obj::Obj) -> lean_obj::Obj {
     Closure::from_fn_with(vec![pure], 1, |c, mut args| {
         let it = UnionFindIter::from_obj(args.pop().expect("the iterator"));
-        Closure::cast_ref(&c[0]).apply2(lean_obj::Obj::boxed(0), iter_step(&it))
+        Closure::from_obj(c[0].take()).into_apply2(lean_obj::Obj::boxed(0), iter_step(&it))
     })
     .into_obj()
 }
@@ -324,7 +324,8 @@ fn iterate(
                     if rc.tag() == 0 {
                         return crate::data::monad::Dict::of(&c[0]).pure(a);
                     }
-                    iterate(&c[0], &c[1], &c[2], &c[3], c[4].clone(), a)
+                    let next_it = c[4].take();
+                    iterate(&c[0], &c[1], &c[2], &c[3], next_it, a)
                 },
             )
         },

@@ -850,7 +850,7 @@ pub fn is_automation_attr_guarded_by(
         return Ok(false);
     };
     let r = lean_obj::closure::Closure::from_obj(is_guarded_by)
-        .call(core, vec![p, decl_name.into_obj(), stx.into_obj()])
+        .into_call(core, vec![p, decl_name.into_obj(), stx.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     Ok(r.unbox().is_some_and(|b| b != 0))
 }

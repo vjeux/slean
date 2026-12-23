@@ -533,11 +533,11 @@ pub fn rec_build_t_run(
     );
     // `fun ref => build none stack ref ctx`.
     let x = Closure::from_fn_with([build, stack.into_obj(), ctx.clone()], 1, |c, a| {
-        Closure::cast_ref(&c[0]).apply(vec![
+        Closure::from_obj(c[0].take()).into_apply(vec![
             Obj::boxed(0),
-            c[1].clone(),
+            c[1].take(),
             a[0].clone(),
-            c[2].clone(),
+            c[2].take(),
         ])
     })
     .into_obj();

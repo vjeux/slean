@@ -1840,14 +1840,13 @@ fn with_decl_name_for_aux_naming_k(c: &[Obj], ngen: Obj) -> Obj {
         MonadDeclNameGenerator::<Obj>::cast_ref(&c[2]).set_decl_n_gen(),
     );
     let fresh = DeclNameGenerator::mk(name.clone(), Nat::small(1), List::nil());
-    let then_x = Closure::from_fn_with(vec![c[4].clone()], 1, |c, _| c[0].clone());
+    let then_x = Closure::from_fn_with(vec![c[4].clone()], 1, |c, _| c[0].take());
     let body = madn_bind(
         &monad.to_bind().clone().into_obj(),
         set.apply1(fresh.into_obj()),
         then_x.into_obj(),
     );
-    let finalizer =
-        Closure::from_fn_with(vec![set.apply1(ngen.into_obj())], 1, |c, _| c[0].clone());
+    let finalizer = Closure::from_fn_with(vec![set.apply1(ngen.into_obj())], 1, |c, _| c[0].take());
     let tried = Closure::cast_ref(MonadFinally::<Obj>::cast_ref(&c[1]).try_finally_prime()).apply4(
         Obj::boxed(0),
         Obj::boxed(0),
@@ -2073,7 +2072,7 @@ pub fn check_deprecated_at(
     .expect("checkDeprecatedAtRef: an IO.Ref")
     .get();
     lean_obj::closure::Closure::from_obj(f)
-        .call(m, vec![r.clone().into_obj(), decl_name.clone().into_obj()])
+        .into_call(m, vec![r.clone().into_obj(), decl_name.clone().into_obj()])
         .map(drop)
         .map_err(Exception::from_obj)
 }

@@ -472,7 +472,7 @@ pub fn adapt_rules_expander(
             let k = lean_obj::closure::Closure::from_monadic_fn_with::<
                 lean_types::monad::CommandFamily,
             >(vec![stx2.clone().into_obj()], 0, |m, caps, _| {
-                crate::elab::command::elab_command(m, Syntax::from_obj(caps[0].clone()))
+                crate::elab::command::elab_command(m, Syntax::from_obj(caps[0].take()))
                     .map(|()| lean_obj::Obj::boxed(0))
                     .map_err(|e| e.into_obj())
             });
@@ -555,7 +555,7 @@ pub mod kind_entries {
             |m, stx| {
                 use lean_types::ProdApi as _;
                 let r = lean_obj::closure::Closure::from_obj(exp)
-                    .call(m, vec![stx.clone().into_obj()])
+                    .into_call(m, vec![stx.clone().into_obj()])
                     .map_err(Exception::from_obj)?;
                 let p = lean_types::Prod::<lean_types::Option<Name>, Syntax>::from_obj(r);
                 Ok((p.fst().get().cloned(), p.snd().clone()))
