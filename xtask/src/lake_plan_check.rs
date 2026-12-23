@@ -700,6 +700,8 @@ fn audit(ctx: &Ctx) -> Vec<String> {
         .arg(&ctx.slean_lake)
         .arg("build")
         .current_dir(&ctx.s)
+        // (what `cargo xtask` puts there for xtask itself: the system would look for each of Lake's libraries there first)
+        .env_remove("LD_LIBRARY_PATH")
         .env("SLEAN_LOG", format!("lake-plan={}", ctx.log.display()))
         .env("LAKE_ARTIFACT_CACHE", "false")
         .env("CI", "1")
