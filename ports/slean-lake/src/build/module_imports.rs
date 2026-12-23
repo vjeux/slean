@@ -2683,9 +2683,9 @@ fn write_outputs(
 /// spec 017 FR45, spec 031 FR60 (DIFFERENCES.md: Lake's artifact cache holds `.slean` files):
 /// `cacheOutputArtifacts` for a module held natively. Its artifacts are computed as without the
 /// cache (its parts name its `.slean`); when that file is its own, its `.ilean`, C, bitcode and
-/// archive files are saved as Lake saves them, and the `.slean` in the cache's artifact directory
-/// under the hashes of all it holds, those the module's record lists
-/// ([`crate::build::native_slean::cached_file`]). A module held in a store (a CDN install's) is not
+/// archive files are saved as Lake saves them, and so is the code that `leanir` wrote beside the `.slean`
+/// ([`code_apart`]). The `.slean` goes in the cache's artifact directory under the hashes of all it holds, those the
+/// module's record lists ([`crate::build::native_slean::cached_file`]). A module held in a store (a CDN install's) is not
 /// saved.
 fn cache_native_artifacts_in(
     jm: &mut crate::build::job_m::JobM<'_>,
@@ -2699,7 +2699,8 @@ fn cache_native_artifacts_in(
         return Ok(arts);
     };
     let cache = jm.lake_cache();
-    let save = |jm: &mut crate::build::job_m::JobM<'_>, part: Part| {
+    let apart = is_module && code_apart(&own);
+    let save = |jm: &mut crate::build::job_m::JobM<'_>, part: Part, use_local: bool| {
         jm.log.io(crate::build::common::save_artifact_in(
             cache.clone(),
             &md::file(m, part),
@@ -2709,26 +2710,33 @@ fn cache_native_artifacts_in(
             use_local,
         ))
     };
-    let ilean = save(jm, Part::Ilean)?;
-    let c = if eager_c() {
-        save(jm, Part::C)?
+    let ilean = save(jm, Part::Ilean, use_local)?;
+    let c = if apart || eager_c() {
+        save(jm, Part::C, use_local || apart)?
     } else {
         placeholder_c_artifact(m)
     };
+    // (whoever imports the module is given the files beside its `.slean`, as they are given that)
+    let code = match apart {
+        true => Part::CODE.map(|part| Some(save(jm, part, true))),
+        false => Part::CODE.map(|_| None),
+    };
     let bc = if has_llvm() {
-        Some(save(jm, Part::Bitcode)?)
+        Some(save(jm, Part::Bitcode, use_local)?)
     } else {
         None
     };
     let ltar = if has_file(m, Part::Ltar) {
-        Some(save(jm, Part::Ltar)?)
+        Some(save(jm, Part::Ltar, use_local)?)
     } else {
         None
     };
+    let [ir_sig, ir] = code.map(Option::transpose);
+    let (ir_sig, ir) = (ir_sig?, ir?);
     let mut a = arts.make_mut().expect("a ModuleOutputArtifacts");
     a.set(3, ilean);
     a.set(6, c);
-    for (i, v) in [(7, bc), (8, ltar)] {
+    for (i, v) in [(4, ir_sig), (5, ir), (7, bc), (8, ltar)] {
         if let Some(v) = v {
             a.set(i, LOption::some(v).into_obj());
         }
@@ -2747,6 +2755,16 @@ fn cache_native_artifacts_in(
             })?;
     }
     Ok(arts)
+}
+
+/// spec 017 FR46: whether the code of the `module` in the pack `pack` is not in there: it was generated after the module
+/// (`compiler.postponeCompile`), and `leanir` wrote it beside the pack, with the C.
+fn code_apart(pack: &std::path::Path) -> bool {
+    let held = crate::slean_files::Held::Own(pack.to_path_buf());
+    slean_pack::held::part_hashes(&held).is_some_and(|parts| {
+        let has = |part| parts.iter().any(|(p, _)| *p == part);
+        has(Part::Server) && !has(Part::IrSig)
+    })
 }
 
 /// The artifact directory of the Lake cache `cache`.
@@ -2853,6 +2871,7 @@ fn restore_native_in(
     let olean = md::olean_file(m.clone());
     // The module's own `.slean`, cached under its parts' hashes, none of which is its own.
     let copies_pack = fp(crate::build::native_slean::output_file(&olean));
+    let apart = code_apart(&cached);
     let mut copies = vec![(cached, copies_pack.clone())];
     for (key, val) in v.as_object().into_iter().flatten() {
         if key == "o" || key == "m" {
@@ -2865,7 +2884,9 @@ fn restore_native_in(
             // spec 017 FR63 (DEC-10): native builds record a zero-hash placeholder when no C was emitted.
             Some(Part::C) if name == "0000000000000000.c" => continue,
             Some(part @ (Part::Ilean | Part::C | Part::Bitcode | Part::Ltar)) => md::file(m, part),
-            // The IR and its signature are parts of the `.slean`.
+            // The IR and its signature are parts of the `.slean`, but for code generated later. (Until 1.11.0 an entry
+            // had that `.slean` alone, and what imported the module found no code: one without is none.)
+            Some(part @ (Part::Ir | Part::IrSig)) if apart => md::file(m, part),
             Some(Part::Ir | Part::IrSig) => continue,
             _ => return Ok(None),
         };
