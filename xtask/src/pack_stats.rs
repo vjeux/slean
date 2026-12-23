@@ -163,8 +163,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let path = path.ok_or_else(|| format!("pack-stats: PACK\n{USAGE}"))?;
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
-    let raw = slean_pack::install::open(&path).map_err(|e| e.to_string())?;
-    let pack = raw.pack().map_err(|e| at(&e))?;
+    let pack = slean_pack::install::open(&path).map_err(|e| e.to_string())?;
     let tt = TermTables::of(&pack).map_err(|e| at(&e))?;
     let values = pack.values().map_err(|e| at(&e))?;
     let consts = pack.consts().map_err(|e| at(&e))?;

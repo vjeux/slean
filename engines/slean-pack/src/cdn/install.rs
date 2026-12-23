@@ -952,8 +952,8 @@ pub(crate) fn with_trailing(
     trailing: &[(crate::format::SectionKind, u64, &[u8])],
 ) -> Result<Vec<u8>, String> {
     use crate::format::Codec;
-    let pack = crate::raw::Pack::open(std::sync::Arc::new(raw.to_vec()))
-        .map_err(|e| format!("not a raw pack: {e}"))?;
+    let pack =
+        crate::raw::Pack::of_bytes(raw.to_vec()).map_err(|e| format!("not a raw pack: {e}"))?;
     let bytes = pack.bytes();
     let mut placed: Vec<crate::write::Placed<'_>> = pack
         .sections
@@ -1241,7 +1241,7 @@ mod tests {
             .collect();
         let raw = crate::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
         let id = hex(&raw[48..64]);
-        let pack = crate::raw::Pack::open(std::sync::Arc::new(raw)).unwrap();
+        let pack = crate::raw::Pack::of_bytes(raw).unwrap();
         (crate::compact::encode(&pack, 3).unwrap(), id)
     }
 
@@ -1264,7 +1264,7 @@ mod tests {
             .map(|(k, v)| (k.to_string(), v.to_vec())),
         )
         .unwrap();
-        let pack = crate::raw::Pack::open(std::sync::Arc::new(held)).unwrap();
+        let pack = crate::raw::Pack::of_bytes(held).unwrap();
         let compact = crate::compact::encode(&pack, 3).unwrap();
         let entry = Entry {
             project: "dep".into(),
@@ -1646,7 +1646,7 @@ mod tests {
         assert_eq!(std::fs::read(&kept).unwrap(), right);
         // The same but for a byte of Lake's records: its header, its directory and its content id are the right one's.
         let mut other = right.clone();
-        let pack = crate::raw::Pack::open(std::sync::Arc::new(right.clone())).unwrap();
+        let pack = crate::raw::Pack::of_bytes(right.clone()).unwrap();
         let of_lake =
             |s: &&crate::raw::SectionEntry| s.kind == crate::format::SectionKind::LakeTraces;
         other[pack.sections.iter().find(of_lake).unwrap().range.end - 1] ^= 1;

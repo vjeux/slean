@@ -336,7 +336,6 @@ fn merge_in_order<P: std::borrow::Borrow<Pack>>(
 mod tests {
     use super::*;
     use slean_term::{LevelId, TermsMut};
-    use std::sync::Arc;
 
     /// How many constants a [`module`] has.
     const VALUES: u32 = 300;
@@ -403,7 +402,7 @@ mod tests {
         s.push(write::list_section(&lists));
         s.extend(write::decl_sections(&decls));
         s.push(adapter::parts_section(&[part]));
-        Pack::open(Arc::new(write::to_bytes(Profile::Module, "test", &s).0)).unwrap()
+        Pack::of_bytes(write::to_bytes(Profile::Module, "test", &s).0).unwrap()
     }
 
     /// spec 017 FR71: whatever the largest numbers of a pack are (its rows, its places, the

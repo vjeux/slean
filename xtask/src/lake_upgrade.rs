@@ -98,7 +98,7 @@ fn files(dir: &Path, older: &Path) -> Result<Files, String> {
             if !kind.is_file() || beside || is("trace") || is("lock") || is("log") {
                 continue;
             }
-            let pack = is("slean").then(|| slean_pack::adapter::open_mapped(&file));
+            let pack = is("slean").then(|| slean_pack::install::open(&file).ok());
             if let Some(pack) = pack.flatten() {
                 let parts = slean_pack::adapter::module_files(&pack);
                 for (part, bytes) in parts.map_err(|e| format!("{name}: {e}"))? {

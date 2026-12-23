@@ -719,8 +719,7 @@ fn stock_lean(args: &Args, lean: &str) -> Result<PathBuf, String> {
 /// has.
 pub fn stock_leanchecker(tc: &Path, stock: &Path, work: &Path) -> Result<String, String> {
     let core = tc.join("lib/lean").join(slean_pack::install::CORE);
-    let pack = slean_pack::adapter::open_mapped(&core)
-        .ok_or_else(|| format!("{}: not a readable pack", core.display()))?;
+    let pack = slean_pack::install::open(&core).map_err(|e| e.to_string())?;
     let names = slean_pack::adapter::module_names(&pack).map_err(|e| format!("{e}"))?;
     let root = work.join("stock-checker");
     let _ = std::fs::remove_dir_all(&root);

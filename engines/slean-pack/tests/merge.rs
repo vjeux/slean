@@ -8,7 +8,6 @@ use slean_pack::raw::Pack;
 use slean_pack::terms::TermTables;
 use slean_pack::{adapter, merge};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 fn lib_lean() -> PathBuf {
     let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
@@ -30,7 +29,7 @@ fn module_pack(lib: &Path, name: &str) -> Pack {
         Image::open_chain(&chain).unwrap()
     });
     let bytes = adapter::module_pack(name, &img, ir.as_ref(), Vec::new()).unwrap();
-    Pack::open(Arc::new(bytes)).unwrap()
+    Pack::of_bytes(bytes).unwrap()
 }
 
 /// spec 035 FR13: a pack's files are given one at a time, each once written: the files, in the
@@ -43,7 +42,7 @@ fn a_pack_s_files_are_given_one_at_a_time() {
         .map(|n| module_pack(&lib, n))
         .collect();
     let refs: Vec<&Pack> = packs.iter().collect();
-    let pkg = Pack::open(Arc::new(merge::package(&refs).unwrap())).unwrap();
+    let pkg = Pack::of_bytes(merge::package(&refs).unwrap()).unwrap();
     let want = adapter::module_files(&pkg).unwrap();
     let mut got = Vec::new();
     adapter::for_each_module_file(&pkg, |p, b| {
@@ -89,7 +88,7 @@ fn a_package_pack_gives_back_its_modules_files() {
             want.extend(adapter::module_files(p).unwrap());
         }
         let refs: Vec<&Pack> = packs.iter().collect();
-        let pkg = Pack::open(Arc::new(merge::package(&refs).unwrap())).unwrap();
+        let pkg = Pack::of_bytes(merge::package(&refs).unwrap()).unwrap();
         assert_eq!(pkg.profile, slean_pack::format::Profile::Package as u8);
         let back = adapter::module_files(&pkg).unwrap();
         assert_eq!(back.len(), want.len());

@@ -1,53 +1,53 @@
-//! spec 015 FR55: a process-wide cache of what slean-ir opens from files (a pack, an image of IR
+//! spec 015 FR55: a process-wide cache of what is opened from files (a pack, an image of IR
 //! files), by key and checked by the files' identity: each value is opened once while it is used
 //! (and the last few used are kept), and opened outside the cache's lock, so that a thread opening
 //! one file never waits behind another file being opened, and threads asking for the same file
 //! wait for the one opening it rather than opening it again.
 
-use crate::code::FxMap;
-use slean_base::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
-use std::collections::VecDeque;
+use crate::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
+use std::collections::{HashMap, VecDeque};
 use std::hash::Hash;
 
-/// A cache of values of type `T` by key `K`, each opened from files whose identity is an `I`.
-pub(crate) struct OpenCache<K, I, T> {
-    inner: Mutex<Option<Inner<K, I, T>>>,
+/// A cache of values of type `T` by key `K`, each opened from files whose identity is an `I`; opening one may fail
+/// with an `E`.
+pub struct OpenCache<K, I, T, E = String> {
+    inner: Mutex<Option<Inner<K, I, T, E>>>,
     /// How many of the values used last stay open while nothing else holds them.
     keep: usize,
 }
 
-struct Inner<K, I, T> {
-    entries: FxMap<K, Entry<I, T>>,
+struct Inner<K, I, T, E> {
+    entries: HashMap<K, Entry<I, T, E>>,
     /// The values used last, at most `keep`, the most recent last.
     kept: VecDeque<Arc<T>>,
     /// How many entries the last sweep of closed values left ([`Inner::sweep`]).
     swept: usize,
 }
 
-struct Entry<I, T> {
+struct Entry<I, T, E> {
     id: I,
-    state: State<T>,
+    state: State<T, E>,
 }
 
 /// A slot every thread asking for the value waits on while one opens it.
-type Slot<T> = Arc<OnceLock<Result<Arc<T>, String>>>;
+type Slot<T, E> = Arc<OnceLock<Result<Arc<T>, E>>>;
 
-enum State<T> {
-    Opening(Slot<T>),
+enum State<T, E> {
+    Opening(Slot<T, E>),
     /// Opened: alive while something holds it.
     Open(Weak<T>),
 }
 
-impl<K: Eq + Hash + Clone, I: Eq + Clone, T> OpenCache<K, I, T> {
+impl<K: Eq + Hash + Clone, I: Eq + Clone, T, E: Clone> OpenCache<K, I, T, E> {
     /// A cache that keeps the `keep` values used last open while nothing else holds them.
-    pub(crate) const fn new(keep: usize) -> Self {
+    pub const fn new(keep: usize) -> Self {
         OpenCache {
             inner: Mutex::new(None),
             keep,
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Inner<K, I, T>>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, Option<Inner<K, I, T, E>>> {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -56,19 +56,19 @@ impl<K: Eq + Hash + Clone, I: Eq + Clone, T> OpenCache<K, I, T> {
     /// changed (a file rewritten) opens it again. What the cache lets go of (a value no longer
     /// kept, an entry replaced) is released once the lock is not held: closing a value (a pack's
     /// unmapping) under it made every other thread wait.
-    pub(crate) fn get_or_open(
+    pub fn get_or_open(
         &self,
         key: K,
         id: I,
-        open: impl FnOnce() -> Result<T, String>,
-    ) -> Result<Arc<T>, String> {
+        open: impl FnOnce() -> Result<T, E>,
+    ) -> Result<Arc<T>, E> {
         // Declared before the guards, so released after them.
         let mut released: Vec<Arc<T>> = Vec::new();
-        let mut replaced: Vec<Entry<I, T>> = Vec::new();
+        let mut replaced: Vec<Entry<I, T, E>> = Vec::new();
         let slot = {
             let mut guard = self.lock();
             let inner = guard.get_or_insert_with(|| Inner {
-                entries: FxMap::default(),
+                entries: HashMap::new(),
                 kept: VecDeque::new(),
                 swept: 0,
             });
@@ -86,7 +86,7 @@ impl<K: Eq + Hash + Clone, I: Eq + Clone, T> OpenCache<K, I, T> {
                 }
                 Some(Err(s)) => s,
                 None => {
-                    let s: Slot<T> = Arc::new(OnceLock::new());
+                    let s: Slot<T, E> = Arc::new(OnceLock::new());
                     replaced.extend(inner.entries.insert(
                         key.clone(),
                         Entry {
@@ -119,7 +119,7 @@ impl<K: Eq + Hash + Clone, I: Eq + Clone, T> OpenCache<K, I, T> {
     }
 }
 
-impl<K, I, T> Inner<K, I, T> {
+impl<K, I, T, E> Inner<K, I, T, E> {
     /// Notes `v` used now: among the `keep` values kept open, the most recent; the value no longer
     /// kept goes to `released`.
     fn keep(&mut self, v: &Arc<T>, keep: usize, released: &mut Vec<Arc<T>>) {

@@ -29,6 +29,8 @@ pub mod modname;
 pub mod natives;
 /// spec 031 FR106: what the process observes, for a recorder.
 pub mod observe;
+/// spec 015 FR55: what a process has opened from files, each opened once.
+pub mod open_cache;
 pub mod os_error;
 pub mod panic;
 /// spec 031 FR106: slean-lake's `lake build` plans and their file.

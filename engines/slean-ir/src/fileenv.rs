@@ -693,8 +693,8 @@ fn shared_image(
     open: impl FnOnce() -> Result<Image, String>,
 ) -> Result<Arc<Image>, String> {
     type Id = Vec<Option<slean_olean::file::Version>>;
-    static IMAGES: crate::open_cache::OpenCache<Vec<PathBuf>, Id, Image> =
-        crate::open_cache::OpenCache::new(0);
+    static IMAGES: slean_base::open_cache::OpenCache<Vec<PathBuf>, Id, Image> =
+        slean_base::open_cache::OpenCache::new(0);
     let version = |p: &PathBuf| slean_olean::file::open(p).ok().map(|f| f.number());
     let id: Id = paths.iter().map(version).collect();
     // A part that is no file (read out of an archive) has no identity to check: not shared.
@@ -1505,7 +1505,7 @@ mod tests {
             let img = Image::open_module(&lib.join("Init").join(olean)).unwrap();
             slean_pack::adapter::module_pack("P.M", &img, None, vec![]).unwrap()
         };
-        let first = slean_pack::raw::Pack::open(Arc::new(version("Coe.olean"))).unwrap();
+        let first = slean_pack::raw::Pack::of_bytes(version("Coe.olean")).unwrap();
         let package = slean_pack::merge::package(&[&first]).unwrap();
         std::fs::write(d.join(slean_pack::cdn::install::PACK_FILE), package).unwrap();
         let m = Name::from_dotted("P.M");

@@ -365,14 +365,14 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
 /// `lean`; whether a compact core was unpacked. One that another release's slean made (spec 017 FR73) is
 /// left to its first `lean` too.
 fn unpack_core(opts: &Install, dir: &Path) -> Result<bool, String> {
-    use slean_pack::{compact, install, raw};
+    use slean_pack::{install, raw};
     let core = dir.join("lib/lean").join(install::CORE);
     if !opts.fill || !install::is_compact_file(&core).unwrap_or(false) {
         return Ok(false);
     }
     match install::open(&core) {
         Ok(_) => Ok(true),
-        Err(install::Error::Compact(_, compact::Error::Pack(raw::Error::Made))) => Ok(false),
+        Err(e) if e.of_pack() == Some(&raw::Error::Made) => Ok(false),
         Err(e) => Err(e.to_string()),
     }
 }
@@ -502,7 +502,7 @@ mod tests {
         .unwrap();
         let sections = slean_pack::write::value_sections(&v).unwrap();
         let raw = slean_pack::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
-        let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(raw.clone())).unwrap();
+        let pack = slean_pack::raw::Pack::of_bytes(raw.clone()).unwrap();
         let compact = slean_pack::compact::encode(&pack, 3).unwrap();
         let mut of_another = compact.clone();
         of_another[slean_pack::format::MADE_AT] ^= 1;

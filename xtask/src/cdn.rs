@@ -249,8 +249,7 @@ fn pack_object(
         .into_iter()
         .zip(&oleans)
         .map(|(b, (_, o))| {
-            slean_pack::raw::Pack::open(std::sync::Arc::new(b))
-                .map_err(|e| format!("{}: {e}", o.display()))
+            slean_pack::raw::Pack::of_bytes(b).map_err(|e| format!("{}: {e}", o.display()))
         })
         .collect::<Result<_, _>>()?;
     let refs: Vec<&slean_pack::raw::Pack> = opened.iter().collect();
@@ -259,20 +258,18 @@ fn pack_object(
     drop(opened);
     // FR23: its modules' Lake files in its own sections, so that an install as a package pack
     // fetches it alone.
-    let raw = std::sync::Arc::new(raw);
-    let pack = slean_pack::raw::Pack::open(raw.clone()).map_err(|e| format!("{project}: {e}"))?;
+    let pack = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| format!("{project}: {e}"))?;
     let mut modules =
         slean_pack::adapter::module_names(&pack).map_err(|e| format!("{project}: {e}"))?;
-    drop(pack);
     modules.sort();
     modules.dedup();
     let files = lake_files(ws, &modules, stock_s)?;
-    let raw = slean_pack::cdn::install::with_lake_files(&raw, files.clone())
+    let raw = slean_pack::cdn::install::with_lake_files(pack.bytes(), files.clone())
         .map_err(|e| format!("{project}: {e}"))?;
+    drop(pack);
     names_no_path_of(ws, project, &raw)?;
     let raw_len = raw.len();
-    let raw = slean_pack::raw::Pack::open(std::sync::Arc::new(raw))
-        .map_err(|e| format!("{project}: {e}"))?;
+    let raw = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| format!("{project}: {e}"))?;
     let compact = slean_pack::compact::encode(&raw, slean_pack::compact::RELEASE_LEVEL)
         .map_err(|e| format!("{project}: {e}"))?;
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
@@ -320,7 +317,7 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
     } else {
         bytes
     };
-    let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(raw)).map_err(|e| {
+    let pack = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| {
         at(&format!(
             "not a pack (`cdn build` writes one; spec 035 FR22): {e}"
         ))

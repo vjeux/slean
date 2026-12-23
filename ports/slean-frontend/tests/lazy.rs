@@ -59,7 +59,7 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
             let bytes =
                 slean_pack::adapter::module_pack(&m.name.join("."), &m.image, None, Vec::new())
                     .expect("a module pack");
-            slean_pack::raw::Pack::open(std::sync::Arc::new(bytes)).expect("its pack")
+            slean_pack::raw::Pack::of_bytes(bytes).expect("its pack")
         })
         .collect();
     let package = slean_pack::merge::package_of(packs.iter()).expect("the package pack");
@@ -88,7 +88,7 @@ fn module_packs(
             let bytes =
                 slean_pack::adapter::module_pack(&m.name.join("."), &m.image, None, Vec::new())
                     .expect("a module pack");
-            slean_pack::raw::Pack::open(std::sync::Arc::new(bytes)).expect("its pack")
+            slean_pack::raw::Pack::of_bytes(bytes).expect("its pack")
         })
         .collect()
 }

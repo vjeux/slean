@@ -22,8 +22,8 @@ pub fn read_packs(tree: &Path, outputs: &BTreeMap<String, String>) -> Packs {
         if packs.contains_key(&outputs[f]) {
             continue;
         }
-        let names = slean_pack::adapter::open_mapped(&tree.join(f))
-            .and_then(|p| slean_pack::adapter::module_names(&p).ok());
+        let names = slean_pack::install::open(&tree.join(f)).ok();
+        let names = names.and_then(|p| slean_pack::adapter::module_names(&p).ok());
         match names {
             Some(n) => {
                 packs.insert(outputs[f].clone(), n);

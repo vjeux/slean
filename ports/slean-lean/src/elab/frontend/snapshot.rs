@@ -327,7 +327,7 @@ fn read_packs(text: &str) -> Result<Vec<(std::path::PathBuf, slean_pack::raw::Ke
             return Err(no_snapshot(format!("not a pack line: {line}")));
         };
         let p = std::path::PathBuf::from(p);
-        let now = crate::env::fs_view::pack_header(&p).and_then(|h| h.key);
+        let now = crate::env::pack_read::pack_id(&p);
         let is = |key: &slean_pack::raw::Key| {
             let id = key.content_id();
             id.iter().map(|b| format!("{b:02x}")).collect::<String>() == hex

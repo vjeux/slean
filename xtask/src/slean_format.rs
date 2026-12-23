@@ -99,7 +99,7 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
     let file = dir.join("KN.slean");
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
     let bytes = std::fs::read(&file).map_err(|e| at(&e))?;
-    let module = slean_pack::raw::Pack::open(std::sync::Arc::new(bytes)).map_err(|e| at(&e))?;
+    let module = slean_pack::raw::Pack::of_bytes(bytes).map_err(|e| at(&e))?;
     let pkg = slean_pack::merge::package(&[&module]).map_err(|e| format!("merge: {e}"))?;
     let own = dir.join("kpkg");
     std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
@@ -348,7 +348,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         if !slean_pack::raw::is_pack(&bytes) {
             return Err(at(&"not a module pack"));
         }
-        let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(bytes)).map_err(|e| at(&e))?;
+        let pack = slean_pack::raw::Pack::of_bytes(bytes).map_err(|e| at(&e))?;
         let mut got: Vec<(String, Vec<u8>)> = slean_pack::adapter::module_files(&pack)
             .map_err(|e| at(&e))?
             .into_iter()
@@ -462,7 +462,7 @@ fn a_module_is_its_own_file_s(lean: &Path, dir: &Path) -> Result<(), String> {
         )?;
         compile(lean, &own, m, &format!("{m}.slean"), false)?;
         packs.push(std::fs::read(own.join(format!("{m}.slean"))).map_err(|e| e.to_string())?);
-        let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(packs[packs.len() - 1].clone()));
+        let pack = slean_pack::raw::Pack::of_bytes(packs[packs.len() - 1].clone());
         let pack = pack.map_err(|e| format!("{m}.slean: {e}"))?;
         packs.push(slean_pack::merge::package(&[&pack]).map_err(|e| format!("merge: {e}"))?);
     }
@@ -525,9 +525,7 @@ fn a_pack_of_two_modules_is_none_s_own(lean: &Path, dir: &Path) -> Result<(), St
         compile(lean, &own, m, &format!("{m}.slean"), false)?;
         packs.push(std::fs::read(own.join(format!("{m}.slean"))).map_err(|e| e.to_string())?);
     }
-    let open = |b: &[u8]| {
-        slean_pack::raw::Pack::open(std::sync::Arc::new(b.to_vec())).map_err(|e| e.to_string())
-    };
+    let open = |b: &[u8]| slean_pack::raw::Pack::of_bytes(b.to_vec()).map_err(|e| e.to_string());
     let both = slean_pack::merge::package(&[&open(&packs[0])?, &open(&packs[1])?])
         .map_err(|e| format!("merge: {e}"))?;
     let said = |tool: &str, args: &[&str]| ran(lean, &own, &lib, tool, args);
@@ -1015,8 +1013,7 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     let read = |n: &str| -> Result<slean_pack::raw::Pack, String> {
         let p = dir.join(format!("{n}.slean"));
         let b = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-        slean_pack::raw::Pack::open(std::sync::Arc::new(b))
-            .map_err(|e| format!("{}: {e}", p.display()))
+        slean_pack::raw::Pack::of_bytes(b).map_err(|e| format!("{}: {e}", p.display()))
     };
     let (m, p) = (read("MN")?, read("PN")?);
     let pkg = slean_pack::merge::package(&[&m, &p]).map_err(|e| format!("merge: {e}"))?;

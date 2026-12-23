@@ -3,7 +3,6 @@
 use slean_pack::raw::{Pack, is_pack};
 use slean_pack::{compact, merge};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Instant;
 
 pub const USAGE: &str = "  pack-package FROM OUT [--compact COMPACT]
@@ -41,7 +40,7 @@ pub fn gather(build: &Path, pkg: &str) -> Result<(), String> {
     let (mut packs, mut files) = (Vec::new(), Vec::new());
     for p in &paths {
         let bytes = std::fs::read(p).map_err(|e| at(p, &e))?;
-        packs.push(Pack::open(Arc::new(bytes)).map_err(|e| at(p, &e))?);
+        packs.push(Pack::of_bytes(bytes).map_err(|e| at(p, &e))?);
         let records = slean_pack::lake_traces::read_pack(p).unwrap_or_default();
         files.extend(
             records
@@ -84,7 +83,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     for p in &paths {
         let b = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
         module_bytes += b.len() as u64;
-        packs.push(Pack::open(Arc::new(b)).map_err(|e| format!("{}: {e}", p.display()))?);
+        packs.push(Pack::of_bytes(b).map_err(|e| format!("{}: {e}", p.display()))?);
     }
     let refs: Vec<&Pack> = packs.iter().collect();
     let t = Instant::now();
@@ -102,7 +101,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     if let Some(c) = compact_to {
         let t = Instant::now();
-        let raw = Pack::open(Arc::new(pkg)).map_err(|e| format!("pack-package: {e}"))?;
+        let raw = Pack::of_bytes(pkg).map_err(|e| format!("pack-package: {e}"))?;
         let bytes = compact::encode(&raw, compact::RELEASE_LEVEL)
             .map_err(|e| format!("pack-package: {e}"))?;
         std::fs::write(&c, &bytes).map_err(|e| format!("{}: {e}", c.display()))?;

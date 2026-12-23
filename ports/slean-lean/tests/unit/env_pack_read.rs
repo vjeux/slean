@@ -9,7 +9,6 @@ use lean_types::prelude::*;
 use slean_lean::env::native_slean::deps_file;
 use slean_lean::env::pack_read::{holder_of, is_package_pack, package_modules, part_holder};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 fn fp(p: &Path) -> FilePath {
     FilePath::mk(LString::new(&p.to_string_lossy()))
@@ -50,7 +49,7 @@ fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
                 .expect("its IR parts")
         });
         let p = slean_pack::adapter::module_pack(m, &img, ir.as_ref(), Vec::new()).unwrap();
-        packs.push(slean_pack::raw::Pack::open(Arc::new(p)).unwrap());
+        packs.push(slean_pack::raw::Pack::of_bytes(p).unwrap());
     }
     let refs: Vec<&slean_pack::raw::Pack> = packs.iter().collect();
     let raw = slean_pack::merge::package(&refs).ok()?;
@@ -118,7 +117,7 @@ fn a_module_is_known_by_the_pack_it_was_read_from() {
     use slean_lean::env::pack_read::{packs_read, read_parts};
     let dir = std::env::temp_dir().join(format!("slean-pack-read-from-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let is = |path: &Path| slean_pack::adapter::open_mapped(path).unwrap().key();
+    let is = |path: &Path| slean_pack::install::open(path).unwrap().key();
     // (one path, two modules' packs: another module's is as good as another version's)
     let own = dir.join("Own.slean");
     let mut read = Vec::new();
@@ -182,7 +181,7 @@ fn a_modules_code_reads_back_from_its_packs() {
             let parts = read_code(&path, count).expect("a pack");
             let parts = parts.unwrap_or_else(|_| panic!("{part}'s {count} parts"));
             let data: Vec<_> = parts.iter().map(|p| p.fst().as_obj()).collect();
-            let key = slean_pack::adapter::open_mapped(&path).unwrap().key();
+            let key = slean_pack::install::open(&path).unwrap().key();
             assert_eq!(packs_read(&data), vec![Some(key); count]);
         }
     });
@@ -813,7 +812,7 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     };
     let (at, id, row) = find("Nat.add").expect("Init.Prelude declares Nat.add");
     assert_eq!(&*at, pack.as_path(), "the pack the import read");
-    let is = slean_pack::adapter::open_mapped(&pack).unwrap().key();
+    let is = slean_pack::install::open(&pack).unwrap().key();
     assert!(id == is, "that pack");
     assert_eq!(
         find("Nat.add").map(|(_, _, r)| r),
@@ -1210,7 +1209,7 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
         ])
         .unwrap();
         let raw = slean_pack::adapter::module_pack(dotted, &img, None, vec![]).unwrap();
-        slean_pack::raw::Pack::open(std::sync::Arc::new(raw)).unwrap()
+        slean_pack::raw::Pack::of_bytes(raw).unwrap()
     };
 
     let dir = std::env::temp_dir().join(format!("slean-shared-memo-{}", std::process::id()));

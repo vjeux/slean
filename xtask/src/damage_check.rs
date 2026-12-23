@@ -715,7 +715,7 @@ impl Check {
         let tc = base.join("tc");
         self.toolchain_at(&tc)?;
         let core = tc.join("lib/lean/core.slean");
-        let raw = slean_pack::adapter::open_mapped(&core).ok_or("the core's pack")?;
+        let raw = slean_pack::install::open(&core).map_err(|e| e.to_string())?;
         let small = slean_pack::compact::encode(&raw, 3).map_err(|e| e.to_string())?;
         drop(raw);
         std::fs::remove_file(&core).map_err(|e| e.to_string())?;

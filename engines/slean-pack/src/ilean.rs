@@ -1649,8 +1649,8 @@ mod tests {
         let core = with_ileans(&bare, &ileans).unwrap();
         // The content id is the pack's without its `.ilean` files.
         let (a, b) = (
-            crate::raw::Pack::open(std::sync::Arc::new(bare.clone())).unwrap(),
-            crate::raw::Pack::open(std::sync::Arc::new(core.clone())).unwrap(),
+            crate::raw::Pack::of_bytes(bare.clone()).unwrap(),
+            crate::raw::Pack::of_bytes(core.clone()).unwrap(),
         );
         assert_eq!(a.content_id, b.content_id);
         std::fs::write(lib.join(crate::install::CORE), &core).unwrap();

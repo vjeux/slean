@@ -1393,11 +1393,6 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
     }
 }
 
-/// The pack at `path` (its raw copy when it is compact, [`crate::install::open`]), mapped.
-pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
-    crate::install::open(path).ok()?.pack().ok()
-}
-
 /// Whether the file at `path`, a module's `.ir` or `.ir.sig`, is a pack of its code ([`code_pack`]).
 pub fn holds_code(path: &std::path::Path) -> bool {
     let mut head = [0u8; 16];
@@ -1436,7 +1431,8 @@ fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> boo
 /// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
 pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
     if holds_code(path) {
-        return Some(module_files_of(&open_mapped(path)?, 0).ok()?.pop()?.1);
+        let code = crate::install::open(path).ok()?;
+        return Some(module_files_of(&code, 0).ok()?.pop()?.1);
     }
     let Some((pack, row, level)) = part_holder(path) else {
         slean_base::logln!("held-parts", "{}: no pack holds it", path.display());
@@ -1588,8 +1584,9 @@ fn part_held_at(
     let olean = std::path::PathBuf::from(format!("{stem}.olean"));
     match crate::held::own_of(&olean) {
         crate::held::Own::Pack(own) => {
-            let pack = open_mapped(&own).filter(|p| p.profile == Profile::Module as u8)?;
-            return Some((own, std::sync::Arc::new(pack), 0, level));
+            let pack = crate::install::open(&own).ok();
+            let pack = pack.filter(|p| p.profile == Profile::Module as u8)?;
+            return Some((own, pack, 0, level));
         }
         crate::held::Own::Apart | crate::held::Own::Other(_) => return None,
         crate::held::Own::Unsaid => {}
@@ -1625,14 +1622,7 @@ pub fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
         .find(|&row| module_named(pack, &tt, row, dotted))
 }
 
-/// The files [`package_pack`] opened, by path: each one's version then, and the package pack it is.
-type OpenPacks =
-    FxHashMap<std::path::PathBuf, (slean_olean::file::Version, Option<std::sync::Arc<Pack>>)>;
-
-static OPEN_PACKS: slean_base::sync::Mutex<Option<OpenPacks>> = slean_base::sync::Mutex::new(None);
-
-/// The package packs of the directory `dir` (its top-level `*.slean` files whose header says
-/// package pack; a compact one through its raw copy), mapped, by path order. The directory is
+/// The package packs of the directory `dir`, among its top-level `*.slean` files, by path order. The directory is
 /// listed every time: a listing kept for some seconds, as it was, or for as long as the
 /// directory's time says nothing changed, answers for a build or an install made since.
 fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<Pack>)> {
@@ -1645,39 +1635,11 @@ fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<P
         .filter(|p| p.extension().is_some_and(|x| x == "slean"))
         .collect();
     files.sort();
-    files
-        .into_iter()
-        .filter_map(|p| package_pack(&p).map(|pack| (p, pack)))
-        .collect()
-}
-
-/// The package pack at `path`, mapped, the same one while the file is; `None` for any other file.
-fn package_pack(path: &std::path::Path) -> Option<std::sync::Arc<Pack>> {
-    let version = slean_olean::file::open(path).ok()?.number();
-    if let Some((then, pack)) = OPEN_PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .and_then(|open| open.get(path))
-        && *then == version
-    {
-        return pack.clone();
-    }
-    let mut head = [0u8; 16];
-    let package = std::fs::File::open(path)
-        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-        .is_ok()
-        && crate::raw::is_package(&head);
-    let pack = package
-        .then(|| open_mapped(path))
-        .flatten()
-        .map(std::sync::Arc::new);
-    OPEN_PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get_or_insert_with(FxHashMap::default)
-        .insert(path.to_path_buf(), (version, pack.clone()));
-    pack
+    let package = |p: std::path::PathBuf| {
+        let pack = crate::install::open(&p).ok()?;
+        (pack.profile == Profile::Package as u8).then_some((p, pack))
+    };
+    files.into_iter().filter_map(package).collect()
 }
 
 /// spec 035 FR22: the package pack of the directory `dir` (a top-level `*.slean` whose header says
@@ -1715,7 +1677,7 @@ mod tests {
             };
             let bytes =
                 crate::write::to_bytes(Profile::Module, "test", &[parts_section(&[part])]).0;
-            Pack::open(std::sync::Arc::new(bytes)).unwrap()
+            Pack::of_bytes(bytes).unwrap()
         };
         assert_eq!(part_infos(&pack_of((0, 0))).unwrap().len(), 1);
         assert!(part_infos(&pack_of((1, 0))).is_err(), "backwards");
@@ -1757,7 +1719,7 @@ mod tests {
             let index = crate::index::index_section(&[0; 24], &[], &[]).unwrap();
             let sections = [modules, index, parts_section(&parts)];
             let bytes = crate::write::to_bytes(Profile::Package, "test", &sections).0;
-            Pack::open(std::sync::Arc::new(bytes)).is_ok()
+            Pack::of_bytes(bytes).is_ok()
         };
         let whole = [(0, 0, true), (0, 1, true), (0, 2, true)];
         assert!(read(&[(0, 0, false)]) && read(&whole));
@@ -1813,7 +1775,7 @@ mod tests {
                 parts_section(&levels.iter().map(part).collect::<Vec<_>>()),
             ];
             let bytes = crate::write::to_bytes(profile, "test", &sections).0;
-            Pack::open(std::sync::Arc::new(bytes)).is_ok()
+            Pack::of_bytes(bytes).is_ok()
         };
         let code = Profile::Code;
         assert!(read(code, 1, 0, &[3]) && read(code, 1, 0, &[3, 4]));
@@ -1882,7 +1844,7 @@ mod tests {
             sections.push(parts_section(&[part]));
             let bytes = write::to_bytes(Profile::Module, "test", &sections).0;
             let _ = (n_ax, prop);
-            Pack::open(std::sync::Arc::new(bytes)).unwrap()
+            Pack::of_bytes(bytes).unwrap()
         };
 
         // Valid baseline roundtrips cleanly.

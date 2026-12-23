@@ -18,10 +18,10 @@ use crate::abi;
 use crate::decode::{DecodeError, Result, View};
 use crate::name::Name;
 
-/// A pack mapped for the IR's reads, shared by the modules read from it.
+/// A pack as the IR reads it, shared by the modules read from it.
 pub struct PackSrc {
     pub path: PathBuf,
-    pack: Pack,
+    pack: Arc<Pack>,
     /// Its part rows.
     parts: Vec<PartInfo>,
     /// What tells its objects apart from every other source's in a decoder's caches by address.
@@ -34,31 +34,27 @@ pub struct PackSrc {
 type Views<'a> = (TermTables<'a>, Values<'a>);
 
 impl PackSrc {
-    /// The pack at `path` (its raw copy when it is compact: a release's `core.slean`,
-    /// `slean_pack::install::open`), mapped and its parts read once a process while it is used,
-    /// the 8 packs used last kept (by its path and its file's version: a pack replaced since is
-    /// mapped again), opened outside the lock of the packs (spec 015 FR55: a module loaded from a
+    /// The pack at `path` (`slean_pack::install::open`), its parts read once a process while it is used,
+    /// those of the 8 packs used last kept, read outside the lock of the packs (spec 015 FR55: a module loaded from a
     /// pack opens it, and fifty Lake threads waited fifteen minutes behind its parts read again
     /// under that lock, for every module of a Mathlib build).
     pub fn open(path: &Path) -> std::result::Result<Arc<PackSrc>, String> {
-        type Id = slean_olean::file::Version;
-        static PACKS: crate::open_cache::OpenCache<PathBuf, Id, PackSrc> =
-            crate::open_cache::OpenCache::new(8);
+        static PACKS: slean_base::open_cache::OpenCache<PathBuf, usize, PackSrc> =
+            slean_base::open_cache::OpenCache::new(8);
         static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", path.display());
-        let raw = slean_pack::install::open(path).map_err(|x| e(&x))?;
-        let open = || -> std::result::Result<PackSrc, String> {
-            let pack = raw.pack().map_err(|x| e(&x))?;
-            let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
+        let pack = slean_pack::install::open(path).map_err(|e| e.to_string())?;
+        // (what is kept holds its pack: while it lives, no other pack is at that address)
+        let at = Arc::as_ptr(&pack) as usize;
+        PACKS.get_or_open(path.to_path_buf(), at, || {
+            let parts = slean_pack::adapter::part_infos(&pack);
             Ok(PackSrc {
                 path: path.to_path_buf(),
+                parts: parts.map_err(|e| format!("{}: {e}", path.display()))?,
                 pack,
-                parts,
                 key: KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
                 views: OnceLock::new(),
             })
-        };
-        PACKS.get_or_open(path.to_path_buf(), raw.number(), open)
+        })
     }
 
     /// What tells this pack's objects apart from every other source's (a pack opened again has
@@ -78,7 +74,7 @@ impl PackSrc {
             let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
             // SAFETY: the views are slices of the file's bytes, which `pack` keeps mapped where they are for as long as
             // `self` lives; they are given out for no longer than a borrow of `self`.
-            let pack: &'static Pack = unsafe { &*std::ptr::from_ref(&self.pack) };
+            let pack: &'static Pack = unsafe { &*Arc::as_ptr(&self.pack) };
             Ok((
                 TermTables::of(pack).map_err(|x| e(&x))?,
                 pack.values().map_err(|x| e(&x))?,

@@ -351,7 +351,7 @@ fn each_file(
     wanted: &dyn Fn(&str) -> bool,
     f: &mut dyn FnMut(&str, &'static str, Vec<u8>),
 ) -> Result<(), String> {
-    let pack = Pack::open(std::sync::Arc::new(bytes)).map_err(|e| e.to_string())?;
+    let pack = Pack::of_bytes(bytes).map_err(|e| e.to_string())?;
     let names = adapter::module_names(&pack).map_err(|e| e.to_string())?;
     adapter::for_each_module_file(&pack, |info, b| {
         let module = &names[info.module as usize];

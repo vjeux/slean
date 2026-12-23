@@ -228,10 +228,17 @@ impl Pack {
     /// Checks the header and the directory: the magic, the revision, the number of the slean that made
     /// it, every section inside the file, aligned, raw, and in increasing order without overlap; and that it
     /// holds one thing for each module ([`Pack::modules_are_one_each`]). Reads nothing else.
-    pub fn open(bytes: Backing) -> Result<Pack, Error> {
+    ///
+    /// A pack that is in a file is opened by [`crate::install::open`] alone, which knows it again.
+    pub(crate) fn open(bytes: Backing) -> Result<Pack, Error> {
         let pack = Pack::open_unfinished(bytes)?;
         pack.modules_are_one_each()?;
         Ok(pack)
+    }
+
+    /// [`Pack::open`] of a pack that was just made, and is in no file yet.
+    pub fn of_bytes(bytes: Vec<u8>) -> Result<Pack, Error> {
+        Pack::open(Arc::new(bytes))
     }
 
     /// [`Pack::open`] of a pack that is being decoded, some of its tables not there yet.
@@ -276,7 +283,7 @@ impl Pack {
     /// [`Pack::open`] for a pack in the compact encoding ([`crate::compact`]): its sections are
     /// compact (their stored bytes are streams, `logical` their raw length). No table view reads
     /// such a pack; [`crate::compact::decode`] gives back its raw bytes.
-    pub fn open_compact(bytes: Backing) -> Result<Pack, Error> {
+    pub(crate) fn open_compact(bytes: Backing) -> Result<Pack, Error> {
         Pack::open_with(bytes, Codec::Compact)
     }
 
@@ -852,7 +859,7 @@ mod tests {
     }
 
     fn open(b: Vec<u8>) -> Result<Pack, Error> {
-        Pack::open(Arc::new(b))
+        Pack::of_bytes(b)
     }
 
     /// spec 017 FR74: a pack is the file it was read from, whatever paths lead to it and whatever Lake writes into
@@ -867,8 +874,7 @@ mod tests {
         std::fs::write(&a, small()).unwrap();
         std::fs::write(&copy, small()).unwrap();
         std::fs::hard_link(&a, &link).unwrap();
-        let key =
-            |path: &std::path::Path| crate::install::open(path).unwrap().pack().unwrap().key();
+        let key = |path: &std::path::Path| crate::install::open(path).unwrap().key();
         let was = key(&a);
         assert_eq!(was, key(&link));
         assert_ne!(was, key(&copy));

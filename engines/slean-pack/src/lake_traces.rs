@@ -1121,12 +1121,12 @@ mod tests {
         assert_eq!(read_pack(&p), Some(records.clone()));
         let after = std::fs::read(&p).unwrap();
         assert_eq!(id_of(&after), id_of(&bytes), "the content id unchanged");
-        let pack = crate::raw::Pack::open(std::sync::Arc::new(after)).unwrap();
+        let pack = crate::raw::Pack::of_bytes(after).unwrap();
         assert_eq!(pack.section(SectionKind::Str).unwrap().0, &[7u8; 100][..]);
         records.remove("lib/lean/M.trace");
         fill_pack(&p, &records).unwrap();
         assert_eq!(read_pack(&p), Some(records.clone()));
-        assert!(crate::raw::Pack::open(std::sync::Arc::new(std::fs::read(&p).unwrap())).is_ok());
+        assert!(crate::raw::Pack::of_bytes(std::fs::read(&p).unwrap()).is_ok());
         // A pack without a slot holds no records and cannot be filled; written with one (a CDN
         // install's), it opens with the same content id and sections, and is filled.
         std::fs::write(&p, &without_slot).unwrap();
@@ -1136,7 +1136,7 @@ mod tests {
         write_with_slots(&without_slot, &q).unwrap();
         let with = std::fs::read(&q).unwrap();
         assert_eq!(id_of(&with), id_of(&without_slot));
-        let pack = crate::raw::Pack::open(std::sync::Arc::new(with)).unwrap();
+        let pack = crate::raw::Pack::of_bytes(with).unwrap();
         assert_eq!(pack.section(SectionKind::Str).unwrap().0, &[7u8; 100][..]);
         assert_eq!(read_pack(&q), Some(Records::new()));
         fill_pack(&q, &records).unwrap();
@@ -1157,7 +1157,7 @@ mod tests {
         assert_eq!(read_pack(&q), Some(records));
         let with = std::fs::read(&q).unwrap();
         assert_eq!(id_of(&with), id_of(&without_slot));
-        assert!(crate::raw::Pack::open(std::sync::Arc::new(with)).is_ok());
+        assert!(crate::raw::Pack::of_bytes(with).is_ok());
         let _ = std::fs::remove_dir_all(d);
     }
 

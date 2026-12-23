@@ -6,9 +6,8 @@ use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_pack::cdn::install::PACK_FILE;
 use slean_pack::lake_traces;
 use slean_pack::raw::Pack;
-use slean_pack::{adapter, merge, records};
+use slean_pack::{adapter, install, merge, records};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 fn tmp_dir(tag: &str) -> PathBuf {
@@ -61,7 +60,7 @@ fn module_pack(dotted: &str, version: u8) -> Vec<u8> {
 fn gathered(lib: &Path, own: &[&str]) -> PathBuf {
     let packs: Vec<Pack> = own
         .iter()
-        .map(|f| Pack::open(Arc::new(std::fs::read(lib.join(f)).unwrap())).unwrap())
+        .map(|f| Pack::of_bytes(std::fs::read(lib.join(f)).unwrap()).unwrap())
         .collect();
     let pack = lib.join(PACK_FILE);
     let raw = merge::package(&packs.iter().collect::<Vec<_>>()).unwrap();
@@ -116,7 +115,7 @@ fn modules_with_dots_and_digits_in_their_names_are_found() {
     assert_eq!(files[2], lib.join("Fc/Arxiv/2607.27197.slean"));
     let own: Vec<&str> = files.iter().map(|f| f.to_str().unwrap()).collect();
     let package = gathered(&lib, &own);
-    let pack = adapter::open_mapped(&package).unwrap();
+    let pack = install::open(&package).unwrap();
     assert_eq!(
         adapter::module_names(&pack).unwrap(),
         ["Fc.Base", "Fc.ErdosProblems.103", "Fc.Arxiv.«2607.27197»"]
@@ -147,7 +146,7 @@ fn a_module_s_content_is_its_own_pack_s() {
         dir.join(name)
     };
     let (a_path, b_path) = (write("A.slean", &a), write("B.slean", &b));
-    let key = |path: &Path| adapter::open_mapped(path).unwrap().key();
+    let key = |path: &Path| install::open(path).unwrap().key();
     assert_eq!(key(&a_path).content_id(), key(&b_path).content_id());
     assert_eq!(content(&a_path, key(&b_path)), None);
     let no_pack = write("other.slean", b"not a pack");
@@ -229,7 +228,7 @@ fn a_module_of_another_number_is_built_again() {
     assert_eq!(held::find_unobserved(&lib, "P.M"), there);
     let says = held::own_by(&lib.join("P/M.olean"), |p| p.exists(), held::is);
     assert_eq!(says, Own::Other(own.clone()));
-    assert!(adapter::open_mapped(&own).is_none());
+    assert!(install::open(&own).is_err());
     assert!(!lake_traces::put(&trace, b"{}"));
     assert!(lake_traces::another_s(&trace) && lake_traces::get(&trace).is_none());
     assert!(lake_traces::get_now(&trace).is_none());

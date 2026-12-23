@@ -1,6 +1,7 @@
 //! A pack where it is read (spec 017 FR52, DEC-9's decision 2): a pack shipped in its compact
 //! encoding (a release's core, a CDN's package pack) becomes its raw pack once, the first time it
-//! is read ([`open`]). It is unpacked in place: written to a temporary file beside it, then renamed over it,
+//! is read. [`open`] does that, and is the one way to a pack in a file for all who read one: an import, a compiled
+//! program, `leanchecker`, Lake. It is unpacked in place: written to a temporary file beside it, then renamed over it,
 //! so that a reader sees the compact file or the raw one, never a part of either (concurrent first
 //! reads each write the same bytes, the same content id). Where its directory cannot be written
 //! (a read-only toolchain), the raw pack goes to the cache `packs` under its content id instead,
@@ -15,10 +16,11 @@
 
 use crate::compact;
 use crate::format::{DIR_ENTRY_LEN, HEADER_LEN};
-use crate::raw::{Backing, Pack};
+use crate::raw::{self, Backing, Pack};
 use slean_base::file::Place;
+use slean_base::open_cache::OpenCache;
 use slean_base::replace::New;
-use slean_olean::archive::{ReadOnlyMap, WritableMap};
+use slean_olean::archive::WritableMap;
 use slean_olean::file::{self, Opened, Version};
 use slean_olean::seal::{self, Key};
 use std::fmt;
@@ -26,21 +28,40 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// Why a pack could not be made raw where it is read.
+/// Why a pack can't be read.
 #[derive(Debug)]
 pub enum Error {
     /// The file could not be read, or no raw copy made anywhere.
     Io(PathBuf, io::Error),
     /// Its compact encoding does not decode (corrupt, or not what it says it is).
     Compact(PathBuf, compact::Error),
+    /// It's no pack, or not one that this slean reads.
+    Pack(PathBuf, raw::Error),
+}
+
+impl Error {
+    /// What is wrong with the pack's header or its directory, compact or raw; `None` for anything else.
+    pub fn of_pack(&self) -> Option<&raw::Error> {
+        match self {
+            Error::Pack(_, e) | Error::Compact(_, compact::Error::Pack(e)) => Some(e),
+            Error::Io(..) | Error::Compact(..) => None,
+        }
+    }
+
+    /// What is wrong, without the path.
+    pub fn what(&self) -> &dyn fmt::Display {
+        match self {
+            Error::Io(_, e) => e,
+            Error::Compact(_, e) => e,
+            Error::Pack(_, e) => e,
+        }
+    }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Error::Io(p, e) => write!(f, "{}: {e}", p.display()),
-            Error::Compact(p, e) => write!(f, "{}: {e}", p.display()),
-        }
+        let (Error::Io(p, _) | Error::Compact(p, _) | Error::Pack(p, _)) = self;
+        write!(f, "{}: {}", p.display(), self.what())
     }
 }
 
@@ -50,9 +71,9 @@ impl std::error::Error for Error {}
 /// installed or first read.
 pub const CORE: &str = "core.slean";
 
-/// The pack at a path, raw ([`open`]): the file there, or the raw copy of the compact pack there.
+/// The raw pack for a path: the file there, or the raw copy of the compact pack there.
 #[derive(Clone)]
-pub struct Raw {
+struct Raw {
     /// Which file is at the pack's path: what a process keeps of a pack goes by it ([`crate::raw::Key`]).
     at: Place,
     /// What is read.
@@ -76,32 +97,42 @@ impl Raw {
         }
     }
 
-    /// Which file is at the pack's path.
-    pub fn place(&self) -> Place {
-        self.at
-    }
-
-    /// Which version of the file that is read it is.
-    pub fn number(&self) -> Version {
-        self.raw.number()
-    }
-
-    /// The raw pack's bytes, mapped once a process.
-    pub fn map(&self) -> io::Result<Arc<ReadOnlyMap>> {
-        self.raw.mapped()
-    }
-
-    /// The pack, its header and directory checked.
-    pub fn pack(&self) -> Result<Pack, crate::raw::Error> {
-        let map = self.map();
-        let map = map.map_err(|e| crate::raw::Error::Header(format!("cannot be mapped: {e}")))?;
-        Pack::of_file(map, self.at)
+    /// The pack, its header and directory checked: the one that the process has of this version of the file, while
+    /// somebody has it or it's among the [`KEPT`] asked for last.
+    fn pack(&self, path: &Path) -> Result<Arc<Pack>, Arc<Error>> {
+        static PACKS: OpenCache<(Place, Version), (), Pack, Arc<Error>> = OpenCache::new(KEPT);
+        PACKS.get_or_open((self.at, self.raw.number()), (), || {
+            let map = self.raw.mapped();
+            let map = map.map_err(|e| Error::Io(path.to_path_buf(), e))?;
+            Ok(Pack::of_file(map, self.at).map_err(|e| Error::Pack(path.to_path_buf(), e))?)
+        })
     }
 }
 
-/// The raw pack that the file at `path` is or encodes, unpacked once where it is read ([`self`]).
-pub fn open(path: &Path) -> Result<Raw, Error> {
-    open_in(path, &[&cache, &temporary])
+/// How many packs stay open that nobody has: whoever reads one again soon, the next module's code or its records, finds
+/// it.
+const KEPT: usize = 8;
+
+/// The pack in the file at `path`: **the one way to it.** It's raw, a compact one unpacked where it is read ([`self`]),
+/// and its header and its directory are checked. As long as the file is the same version ([`file::open`]) and somebody
+/// has the pack, whoever opens it gets that one, by this path or by another one that leads there; so what is made of a
+/// pack can be kept by which pack it is ([`Pack::key`]).
+pub fn open(path: &Path) -> Result<Arc<Pack>, Arc<Error>> {
+    open_with(path, &[&cache, &temporary])
+}
+
+/// [`open`] with `homes` in the place of the cache and the temporary files.
+fn open_with(path: &Path, homes: Homes<'_>) -> Result<Arc<Pack>, Arc<Error>> {
+    let mut again = false;
+    loop {
+        let pack = raw_of(path, homes)?.pack(path);
+        // (Lake writes a module's records into its pack in place: a file that has grown since it was mapped)
+        let cut = |e: &Arc<Error>| matches!(&**e, Error::Pack(_, raw::Error::Truncated(_)));
+        if again || !pack.as_ref().is_err_and(cut) {
+            return pack;
+        }
+        again = true;
+    }
 }
 
 /// Whether the file at `path` is a compact pack.
@@ -200,8 +231,8 @@ fn claims(file: &Opened) -> io::Result<Option<Claims>> {
     Ok(Some(Claims(head)))
 }
 
-/// [`open`] with `homes` in the place of the cache and the temporary files.
-fn open_in(path: &Path, homes: Homes<'_>) -> Result<Raw, Error> {
+/// The raw pack for `path`, unpacked if it's not there yet.
+fn raw_of(path: &Path, homes: Homes<'_>) -> Result<Raw, Error> {
     if let Ok(raw) = find(path, homes)? {
         return Ok(raw);
     }
@@ -396,8 +427,7 @@ fn in_memory(file: &Opened, claims: &Claims, bytes: &Backing) -> Result<Raw, Unp
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::format::Profile;
-    use crate::format::{Ref, value_kind};
+    use crate::format::{Profile, Ref, value_kind};
     use crate::tables::ValueTable;
     use crate::write;
 
@@ -424,8 +454,7 @@ mod tests {
     }
 
     fn compact_of(raw: &[u8]) -> Vec<u8> {
-        let p = crate::raw::Pack::open(Arc::new(raw.to_vec())).unwrap();
-        compact::encode(&p, 3).unwrap()
+        compact::encode(&Pack::of_bytes(raw.to_vec()).unwrap(), 3).unwrap()
     }
 
     fn scratch(name: &str) -> PathBuf {
@@ -445,8 +474,8 @@ mod tests {
     }
 
     /// What is read of the pack at `path`.
-    fn read(path: &Path, homes: Homes<'_>) -> Result<Vec<u8>, Error> {
-        open_in(path, homes).map(|raw| raw.map().unwrap().to_vec())
+    fn read(path: &Path, homes: Homes<'_>) -> Result<Vec<u8>, Arc<Error>> {
+        open_with(path, homes).map(|pack| pack.bytes().to_vec())
     }
 
     /// spec 017 FR52: a compact pack read for the first time is unpacked in place, byte for byte
@@ -461,8 +490,8 @@ mod tests {
         assert_eq!(std::fs::read(&file).unwrap(), raw);
         // Raw from then on: read as it is.
         let place = file::open(&file).unwrap().place();
-        let again = open_in(&file, &[]).unwrap();
-        assert_eq!((again.place(), again.raw.place()), (place, place));
+        let again = raw_of(&file, &[]).unwrap();
+        assert_eq!((again.at, again.raw.place()), (place, place));
         assert_eq!(read(&file, &[]).unwrap(), raw);
         // No temporary file left beside it (its lock stays).
         let left: Vec<_> = std::fs::read_dir(&d)
@@ -474,6 +503,55 @@ mod tests {
             left.iter().all(|n| !n.to_string_lossy().ends_with(".part")),
             "{left:?}"
         );
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR54: a pack in a file is opened once for all who read it, by its path or another that leads to the
+    /// file, and is the same one while somebody has it: Lake's records written into it make it another version of the
+    /// same pack. A file put in its place is another pack, though it holds the same.
+    #[test]
+    fn a_pack_in_a_file_is_opened_once() {
+        let d = scratch("once");
+        let raw = sample();
+        let (file, link, next) = (d.join("P.slean"), d.join("link.slean"), d.join("next"));
+        crate::lake_traces::write_with_slots(&raw, &file).unwrap();
+        std::fs::hard_link(&file, &link).unwrap();
+        let before = open(&file).unwrap();
+        // (Lake writes a module's records into its pack in place)
+        let record = crate::lake_traces::Record {
+            data: vec![b'x'; 9000],
+            mtime: (1_700_000_000, 0),
+        };
+        let records = [("M.trace".to_string(), record)].into_iter().collect();
+        crate::lake_traces::fill_pack(&file, &records).unwrap();
+        let one = open(&file).unwrap();
+        assert!(!Arc::ptr_eq(&one, &before));
+        assert_eq!(one.key(), before.key());
+        assert_eq!(one.bytes(), std::fs::read(&file).unwrap());
+        assert!(one.bytes().len() > before.bytes().len() + 9000);
+        // (a file that was just written may still change, and is another version each time then)
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        while !Arc::ptr_eq(&open(&file).unwrap(), &open(&link).unwrap()) {
+            assert!(std::time::Instant::now() < end, "two for one file");
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let two = open(&file).unwrap();
+        assert_eq!(two.key(), one.key());
+        std::fs::write(&next, &raw).unwrap();
+        std::fs::rename(&next, &file).unwrap();
+        let other = open(&file).unwrap();
+        assert!(!Arc::ptr_eq(&other, &two));
+        assert_ne!(other.key(), two.key());
+        assert_eq!(other.content_id, two.content_id);
+        // What it says is no pack, or is cut short, is an error with the path once.
+        std::fs::write(&next, &raw[..raw.len() - 64]).unwrap();
+        let said = open(&next).err().unwrap().to_string();
+        assert_eq!(said, format!("{}: pack truncated: section", next.display()));
+        std::fs::write(&next, b"no pack").unwrap();
+        assert!(matches!(
+            &*open(&next).err().unwrap(),
+            Error::Pack(_, raw::Error::Truncated(_))
+        ));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -546,7 +624,7 @@ mod tests {
         std::fs::rename(d.join("raw"), &path).unwrap();
         // (what it saw is still open, and is unpacked over the raw pack: the same bytes)
         let got = unpack(&path, &seen, &claims.unwrap(), &[]).unwrap();
-        assert_eq!(&got.map().unwrap()[..], raw);
+        assert_eq!(&got.raw.mapped().unwrap()[..], raw);
         assert_eq!(read(&path, &[]).unwrap(), raw);
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&d);
@@ -573,9 +651,9 @@ mod tests {
             let (none, dir) = (|| None, || home::<1>(&tc.join("cache")));
             let writable = || home::<1>(&cache);
             let homes: Homes<'_> = &[&none, &dir, &writable];
-            let got = open_in(&file, homes).unwrap();
-            assert_eq!(&got.map().unwrap()[..], raw);
-            assert_eq!(got.place(), file::open(&file).unwrap().place());
+            let got = raw_of(&file, homes).unwrap();
+            assert_eq!(&got.raw.mapped().unwrap()[..], raw);
+            assert_eq!(got.at, file::open(&file).unwrap().place());
             let copy = cache.join(look(&file).unwrap().1.unwrap().name());
             assert_eq!(got.raw.place(), file::open(&copy).unwrap().place());
             assert_eq!(
@@ -584,13 +662,13 @@ mod tests {
                 "the compact file left as it is"
             );
             // The copy is found again, without a decode.
-            let again = open_in(&file, homes).unwrap();
+            let again = raw_of(&file, homes).unwrap();
             assert_eq!(again.raw.place(), got.raw.place());
             // With nowhere to write, one in memory on Linux, the same for every read.
-            let nowhere = || open_in(&file, &[&none, &dir]);
+            let nowhere = || raw_of(&file, &[&none, &dir]);
             if cfg!(target_os = "linux") {
                 let got = nowhere().unwrap();
-                assert_eq!(&got.map().unwrap()[..], raw);
+                assert_eq!(&got.raw.mapped().unwrap()[..], raw);
                 assert_eq!(nowhere().unwrap().raw.place(), got.raw.place());
             } else {
                 assert!(matches!(nowhere(), Err(Error::Io(p, _)) if p == file));
@@ -603,7 +681,7 @@ mod tests {
         b[n / 2] ^= 0x5a;
         std::fs::write(&bad, &b).unwrap();
         if compact::decode(&b).is_err() {
-            assert!(matches!(open_in(&bad, &[]), Err(Error::Compact(..))));
+            assert!(matches!(raw_of(&bad, &[]), Err(Error::Compact(..))));
             assert_eq!(std::fs::read(&bad).unwrap(), b);
         }
         let _ = std::fs::remove_dir_all(&d);

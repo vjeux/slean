@@ -308,6 +308,15 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "open-pack",
+        asks: "which pack is in this file?",
+        owner: &["engines/slean-pack/src"],
+        words: &[
+            In("slean_pack::raw::Pack::of_bytes"),
+            In("slean_pack::format::MAGIC"),
+        ],
+    },
+    Question {
         name: "processor",
         asks: "which processor is this code for?",
         owner: &["engines/slean-ir/src/jit/mod.rs"],

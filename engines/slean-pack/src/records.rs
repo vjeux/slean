@@ -146,14 +146,14 @@ pub fn proof_cache_keys(record: &[u8]) -> impl Iterator<Item = [u8; 32]> + '_ {
 /// spec 017 FR48 tier 2: the proof-term cache a module pack stores, mapped, its entries looked
 /// up in place (nothing decoded).
 pub struct ProofCache {
-    pack: Pack,
+    pack: std::sync::Arc<Pack>,
 }
 
 impl ProofCache {
     /// The proof-term cache of the module pack at `path`; `None` when it is no pack or stores
     /// none.
     pub fn of_path(path: &std::path::Path) -> Option<ProofCache> {
-        let pack = crate::adapter::open_mapped(path)?;
+        let pack = crate::install::open(path).ok()?;
         pack.section(SectionKind::ProofCache).ok()?;
         Some(ProofCache { pack })
     }

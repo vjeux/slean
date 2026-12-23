@@ -12,8 +12,8 @@
 //! directory listed, each file's identity taken. (A directory's identity once answered for its
 //! listing and for its files' identities, for every later import of the process. A file rewritten in
 //! place changes no directory, and one renamed in within the tick of the clock the listing was made
-//! in leaves its time as it was: a process went on with the modules there before, Dec 21.) What a
-//! file holds, its header and its mapping, is kept while its identity is the same. Under a
+//! in leaves its time as it was: a process went on with the modules there before, Dec 21.) A pack is
+//! kept while its file is the same version ([`pack`]). Under a
 //! search-path directory, a directory its parent lacks is not asked of the file system at all: one
 //! listing of an installed package's `lib/lean`, holding only its package pack, answers for every
 //! module of it. A thread outside any import asks every time.
@@ -25,8 +25,10 @@
 
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_base::file::FileId;
-use slean_base::sync::{Arc, Mutex, RwLock};
+use slean_base::sync::{Arc, Mutex, RwLock, Weak};
 use slean_olean_abi::reader::IMPORT_CLOCK;
+use slean_pack::held::Is;
+use slean_pack::raw::Pack;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -327,72 +329,38 @@ fn known<T: Clone>(
     Some(v)
 }
 
-/// Asks the file system what `path` is and refreshes [`file_id`]'s answer for the current
-/// import: a compact pack unpacked where it is, is another file by then.
-pub fn refresh_file_id(path: &Path) -> Option<FileId> {
+/// The pack in the file at `path`, as the import that the calling thread works for sees it: opened once an import
+/// (`slean_pack::install::open`), and for the imports after it the same one while the file is the same version and
+/// somebody has the pack. A process that runs sessions keeps it for good: the next sessions read the same files, and
+/// each unmapping interrupts every processor that runs another of the process's threads.
+pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
+    type Seen = (u64, Weak<Pack>, Option<Arc<Pack>>);
+    static PACKS: Facts<Seen> = Facts::new();
     let path = resolve_path(path);
     let path = path.as_ref();
-    let at = IMPORT_CLOCK.load(Ordering::Acquire);
-    let id = FileId::at(path, true)?;
-    FILE_IDS.put(path, (at, id));
-    Some(id)
-}
-
-/// What a pack file's header says.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct PackHeader {
-    /// A package pack's profile rather than a module pack's.
-    pub package: bool,
-    /// Which pack it is (its content id is at bytes 48..80), `None` when the file stops before that.
-    pub key: Option<slean_pack::raw::Key>,
-    /// Whether this slean reads it: a slean with its number made it (spec 017 FR73).
-    pub ours: bool,
-}
-
-/// The header of the pack at `path`, or `None` when it is no pack (or cannot be read): read once
-/// while the file is unchanged ([`file_id`]).
-pub fn pack_header(path: &Path) -> Option<PackHeader> {
-    let path = resolve_path(path);
-    let path = path.as_ref();
-    static HEADERS: Facts<(FileId, Option<PackHeader>)> = Facts::new();
-    let identity = file_id(path)?;
-    if let Some((held, h)) = HEADERS.get(path)
-        && held == identity
+    let Some(e) = epoch() else {
+        return slean_pack::install::open(path);
+    };
+    if let Some((at, pack, _)) = PACKS.get(path)
+        && at >= e.since
+        && let Some(pack) = pack.upgrade()
     {
-        return h;
+        return Ok(pack);
     }
-    let h = read_header(path);
-    HEADERS.put(path, (identity, h));
-    h
+    let at = IMPORT_CLOCK.load(Ordering::Acquire);
+    let pack = slean_pack::install::open(path)?;
+    let kept = lean_obj::session::enabled().then(|| pack.clone());
+    PACKS.put(path, (at, Arc::downgrade(&pack), kept));
+    Ok(pack)
 }
 
-fn read_header(path: &Path) -> Option<PackHeader> {
-    use std::io::Read as _;
-    let mut head = [0u8; slean_pack::format::HEADER_LEN];
-    let mut f = std::fs::File::open(path).ok()?;
-    let mut n = 0;
-    while n < head.len() {
-        match f.read(&mut head[n..]) {
-            Ok(0) => break,
-            Ok(k) => n += k,
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-            Err(_) => return None,
-        }
+/// What the file at `path` is (`slean_pack::held::is`), as that import sees it.
+pub fn is(path: &Path) -> Is {
+    match pack(path) {
+        Ok(pack) => Is::of(pack.bytes()),
+        // (no pack, another slean's or a damaged one: its header says which)
+        Err(_) => slean_pack::held::is(&resolve_path(path)),
     }
-    if !slean_pack::raw::is_pack(&head[..n]) {
-        return None;
-    }
-    Some(PackHeader {
-        package: slean_pack::raw::is_package(&head[..n]),
-        key: head[..n]
-            .get(48..80)
-            .and_then(|id| {
-                let place = slean_olean::file::place_of(&f, &f.metadata().ok()?);
-                Some((id.try_into().ok()?, place.ok()?))
-            })
-            .map(|(id, place)| slean_pack::raw::Key::of_file(id, place)),
-        ours: slean_pack::raw::is_ours(&head[..n]),
-    })
 }
 
 /// What `make` computes for `path` from what the calling thread's import sees of the file system

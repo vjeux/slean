@@ -8,7 +8,6 @@ use slean_pack::held::{self, Held};
 use slean_pack::raw::Pack;
 use slean_pack::{adapter, records};
 use std::path::PathBuf;
-use std::sync::Arc;
 
 /// A module file's objects: one `ModuleData` (Lean v4.36: imports, constNames, constants,
 /// extraConstNames, entries, then `isModule`), every array empty.
@@ -62,7 +61,7 @@ fn a_module_packs_part_hashes_are_lakes_of_its_files() {
     std::fs::write(&own, &pack).unwrap();
     let recorded =
         held::part_hashes(&Held::Own(own.clone())).expect("the module pack's part hashes");
-    let p = Pack::open(Arc::new(pack)).unwrap();
+    let p = Pack::of_bytes(pack).unwrap();
     let files = adapter::module_files(&p).unwrap();
     assert_eq!(files.len(), 1);
     assert_eq!(recorded, vec![(".olean", records::lake_hash(&files[0].1))]);

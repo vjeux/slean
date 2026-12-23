@@ -119,13 +119,11 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
     }
     pack_read::release_open();
     let _ = slean_pack::ilean::of_module_pack(&path);
-    let backing: slean_pack::raw::Backing = std::sync::Arc::new(b.clone());
-    for pack in [
-        slean_pack::raw::Pack::open(backing.clone()),
-        slean_pack::raw::Pack::open_compact(backing),
-    ]
-    .into_iter()
-    .flatten()
+    let raw = slean_pack::compact::decode(&b).ok();
+    for pack in [Some(b.clone()), raw]
+        .into_iter()
+        .flatten()
+        .filter_map(|b| slean_pack::raw::Pack::of_bytes(b).ok())
     {
         if let Ok(ms) = pack.modules() {
             for i in 0..ms.len().min(64) {

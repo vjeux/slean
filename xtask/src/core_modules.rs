@@ -67,7 +67,7 @@ pub fn slean_modules(lib: &Path) -> std::collections::BTreeMap<String, PathBuf> 
 /// The modules of the pack `core`, their files written under `to`, by module name: each one's `.olean`.
 fn unpacked(core: &Path, to: &Path) -> Result<std::collections::BTreeMap<String, PathBuf>, String> {
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", core.display());
-    let pack = slean_pack::adapter::open_mapped(core).ok_or_else(|| at(&"no pack"))?;
+    let pack = slean_pack::install::open(core).map_err(|e| e.to_string())?;
     let names = slean_pack::adapter::module_names(&pack).map_err(|e| at(&e))?;
     let mut dirs = std::collections::BTreeSet::new();
     let mut failed: Option<std::io::Error> = None;

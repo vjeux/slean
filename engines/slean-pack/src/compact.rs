@@ -2627,7 +2627,7 @@ mod tests {
         let f = store.freeze();
         let sections = crate::terms::sections(&f, f.counts(), &crate::tables::Most::PACK).unwrap();
         let raw = write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
-        let pack = Pack::open(Arc::new(raw.clone())).unwrap();
+        let pack = Pack::of_bytes(raw.clone()).unwrap();
         let t = TermTables::of(&pack).unwrap();
         assert_eq!(t.n_exprs, 3);
         for e in [s, k, lit] {
@@ -2641,7 +2641,7 @@ mod tests {
     /// byte the raw pack its decoding into memory gives, and the file is exactly that long.
     #[test]
     fn a_compact_pack_decodes_into_a_file_as_into_memory() {
-        let c = encode(&Pack::open(Arc::new(sample())).unwrap(), 3).unwrap();
+        let c = encode(&Pack::of_bytes(sample()).unwrap(), 3).unwrap();
         let in_memory = decode_owned(c.clone()).unwrap();
         let d = std::env::temp_dir().join(format!("slean-pack-decode-file-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -2680,7 +2680,7 @@ mod tests {
     #[test]
     fn a_pack_of_another_number_is_not_read() {
         let raw = sample();
-        let c = encode(&Pack::open(Arc::new(raw.clone())).unwrap(), 3).unwrap();
+        let c = encode(&Pack::of_bytes(raw.clone()).unwrap(), 3).unwrap();
         let as_another = |bytes: &[u8]| {
             let mut b = bytes.to_vec();
             b[crate::format::MADE_AT] ^= 1;
@@ -2697,7 +2697,7 @@ mod tests {
     #[test]
     fn a_compact_pack_decodes_the_same_however_its_rows_are_cut() {
         let raw = sample();
-        let c = encode(&Pack::open(Arc::new(raw.clone())).unwrap(), 3).unwrap();
+        let c = encode(&Pack::of_bytes(raw.clone()).unwrap(), 3).unwrap();
         for rows in [1, 2, 3, 5, 8, 1 << 20] {
             for depth in [1, 2, 4, 1 << 14] {
                 for depth_run in [1, 2, 3, 7, usize::MAX] {
@@ -2719,13 +2719,13 @@ mod tests {
     #[test]
     fn a_compact_pack_decodes_to_its_raw_pack_byte_for_byte() {
         let raw = sample();
-        let pack = Pack::open(Arc::new(raw.clone())).unwrap();
+        let pack = Pack::of_bytes(raw.clone()).unwrap();
         let c = encode(&pack, 3).unwrap();
         assert!(is_compact(&c) && !is_compact(&raw));
         let cp = Pack::open_compact(Arc::new(c.clone())).unwrap();
         assert_eq!(cp.content_id, pack.content_id);
         assert!(
-            Pack::open(Arc::new(c.clone())).is_err(),
+            Pack::of_bytes(c.clone()).is_err(),
             "a raw reader refuses it"
         );
         assert_eq!(decode(&c).unwrap(), raw);
@@ -2754,7 +2754,7 @@ mod tests {
         let sections: Vec<write::Section> =
             write::value_sections(&v).unwrap().into_iter().collect();
         let raw = write::to_bytes(Profile::Module, "test", &sections).0;
-        let c = encode(&Pack::open(Arc::new(raw.clone())).unwrap(), 1).unwrap();
+        let c = encode(&Pack::of_bytes(raw.clone()).unwrap(), 1).unwrap();
         let cp = Pack::open_compact(Arc::new(c.clone())).unwrap();
         let s = cp
             .sections
@@ -2781,7 +2781,7 @@ mod tests {
     #[test]
     fn a_corrupt_compact_pack_is_refused() {
         let raw = sample();
-        let c = encode(&Pack::open(Arc::new(raw.clone())).unwrap(), 3).unwrap();
+        let c = encode(&Pack::of_bytes(raw.clone()).unwrap(), 3).unwrap();
         for at in (0..c.len()).step_by(7) {
             let mut bad = c.clone();
             bad[at] ^= 0x5a;

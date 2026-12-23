@@ -1644,7 +1644,6 @@ pub(crate) fn core_pack_raw(stage: &Path) -> Result<CorePack, String> {
 /// [`core_pack`], its pack compact (a release's) or raw.
 fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result<CorePack, String> {
     use slean_pack::raw::Pack;
-    use std::sync::Arc;
     let lib_dir = stage.join("lib/lean");
     // A library built from source holds its modules in `.slean` files: their parts, written out
     // as Lean's module files, are what the packs are made of (one path for every source).
@@ -1676,7 +1675,7 @@ fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result
     let packs = oleans.iter().map_while(|o| {
         let r = crate::pack::convert_one(&lib, o, false).and_then(|(p, size)| {
             bytes.set(bytes.get() + size);
-            Pack::open(Arc::new(p)).map_err(|e| format!("{}: {e}", o.display()))
+            Pack::of_bytes(p).map_err(|e| format!("{}: {e}", o.display()))
         });
         match r {
             Ok(p) => Some(p),
@@ -1693,7 +1692,7 @@ fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result
     // spec 017 FR62, spec 035 FR8: the modules' `.ilean` files in its `Ilean` section.
     let raw = slean_pack::ilean::with_ileans(&raw?, &ileans)
         .map_err(|e| format!("Lean core pack: {e}"))?;
-    let raw = Pack::open(Arc::new(raw)).map_err(|e| format!("Lean core pack: {e}"))?;
+    let raw = Pack::of_bytes(raw).map_err(|e| format!("Lean core pack: {e}"))?;
     let core = lib_dir.join(slean_pack::install::CORE);
     let written = if compact {
         let compact = slean_pack::compact::encode(&raw, slean_pack::compact::RELEASE_LEVEL)
@@ -2977,8 +2976,7 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         let val = projc_lib
             .join("SmokeMany")
             .join(format!("M{MANY_LEAVES}.slean"));
-        let mapped = slean_pack::adapter::open_mapped(&val)
-            .ok_or_else(|| format!("smoke: could not map {}", val.display()))?;
+        let mapped = slean_pack::install::open(&val).map_err(|e| format!("smoke: {e}"))?;
         run_step(read("lean ReadMany.lean (66 modules)", "65"), &mut out)?;
         let source = projc.join("SmokeMany").join(format!("M{MANY_LEAVES}.lean"));
         std::fs::write(&source, "def SmokeMany.val : Nat := 650\n")

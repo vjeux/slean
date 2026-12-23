@@ -18,7 +18,7 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::environment::ModuleData;
-use slean_pack::held::Own;
+use slean_pack::held::{Is, Own};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -112,9 +112,10 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result
     // The callers asked the file system that no `.olean` is there (`module_data::on_disk`).
     let olean = PathBuf::from(m_file.to_string().as_str());
     let own = olean.with_extension("slean");
-    // (its header read once while it is unchanged, spec 044 FR22)
-    if !crate::env::pack_read::is_module_pack(&own) {
-        return None;
+    match crate::env::fs_view::is(&own) {
+        // (one of another number: its reading says so)
+        Is::Pack | Is::Other => {}
+        Is::Package | Is::None => return None,
     }
     note_held(&own);
     Some(crate::env::pack_read::read_parts(&own, ir, limit))
@@ -153,7 +154,7 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
 /// import artifacts list (a plain import of a `module` reads no private part).
 pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
     let name = dotted(m).unwrap_or_default();
-    // spec 035 FR22, spec 044 FR22: a package pack, its header read once while it is unchanged
+    // spec 035 FR22: a package pack
     if crate::env::pack_read::is_package_pack(slean) {
         let dir = slean.parent().unwrap_or(Path::new(""));
         return crate::env::pack_read::read_package(dir, m, ir, limit).unwrap_or_else(|| {

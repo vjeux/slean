@@ -3,7 +3,7 @@
 //! search-path directory), and what Lake's native builds read of it: its part files, its content id
 //! and Lake's hashes of its parts.
 
-use crate::adapter;
+use crate::{adapter, install};
 use slean_base::file::written;
 use std::path::{Path, PathBuf};
 
@@ -105,9 +105,14 @@ pub(crate) fn own_observed(olean: &Path) -> Own {
     own_by(olean, |p| slean_base::observe::exists(p), is)
 }
 
-/// What the file at `path` is.
+/// What the file at `path` is, by its header.
 pub fn is(path: &Path) -> Is {
     head(path).map_or(Is::None, |head| Is::of(&head))
+}
+
+/// Whether the file at `path` is a package's pack that a slean with another number made.
+pub fn is_another_s_package(path: &Path) -> bool {
+    head(path).is_some_and(|head| is_others_package(&head))
 }
 
 /// The first bytes of the file at `path`, which say what kind of pack it is and whose; `None` of one that has fewer.
@@ -234,8 +239,7 @@ fn setup_file(olean: &Path) -> Option<PathBuf> {
 /// bytes)` per part, in chain order.
 pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
     let fail = |m: String| format!("{}: {m}", held.path().display());
-    let pack = adapter::open_mapped(held.path());
-    let pack = &pack.ok_or_else(|| fail("not a readable pack".into()))?;
+    let pack = &install::open(held.path()).map_err(|e| e.to_string())?;
     let files = match held {
         Held::Own(_) => adapter::module_files(pack),
         Held::Package(_) => {
@@ -260,7 +264,7 @@ pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8
 pub fn module_id(held: &Held) -> Option<[u8; 16]> {
     match held {
         Held::Own(p) => {
-            let pack = adapter::open_mapped(p)?;
+            let pack = install::open(p).ok()?;
             adapter::module_identity(&pack).ok().map(|(_, id)| id)
         }
         Held::Package(_) => None,
@@ -274,14 +278,9 @@ pub fn part_hashes(held: &Held) -> Option<Vec<(&'static str, u64)>> {
     let Held::Own(p) = held else {
         return None;
     };
-    let mut head = [0u8; 16];
-    std::fs::File::open(p)
-        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-        .ok()?;
-    if !crate::raw::is_pack(&head) || head[12] != crate::format::Profile::Module as u8 {
-        return None;
-    }
-    adapter::part_hashes(&adapter::open_mapped(p)?)
+    let pack = install::open(p).ok()?;
+    let own = pack.profile == crate::format::Profile::Module as u8;
+    own.then(|| adapter::part_hashes(&pack))?
 }
 
 /// spec 017 FR48: what a module's own pack records of its content, for its key ([`slean_base::modname`]):
@@ -317,7 +316,7 @@ pub fn content(path: &Path, id: crate::raw::Key) -> Option<Content> {
     if let Some(c) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
         return c.clone();
     }
-    let pack = adapter::open_mapped(path).filter(|pack| pack.key() == id)?;
+    let pack = install::open(path).ok().filter(|pack| pack.key() == id)?;
     let c = content_in(&pack);
     memo.lock()
         .unwrap_or_else(|e| e.into_inner())
