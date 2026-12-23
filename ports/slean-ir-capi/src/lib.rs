@@ -968,8 +968,9 @@ impl<O: Objects> LeanEnv<O> {
         let mut todo = Vec::from_iter((!known(intern(f))).then(|| f.clone()));
         let mut seen: slean_ir::code::FxSet<FnId> = todo.iter().map(intern).collect();
         while let Some(g) = todo.pop() {
+            // (its module first: a name that no import has would be waited for, [`Env::waits_for`])
             let module = self.imported_module(&g);
-            let (Some(module), Some(d)) = (module, self.decoded(&g)) else {
+            let Some((module, d)) = module.and_then(|m| Some((m, self.decoded(&g)?))) else {
                 return true;
             };
             if imports.scopes[module.idx as usize] == Scope::Library || self.has_init_attr(&g) {
@@ -1214,13 +1215,29 @@ impl<O: Objects> LeanEnv<O> {
         })
     }
 
-    /// The code of `f` (or of `f._boxed`): an imported declaration's from what the first lookup
-    /// in an environment of the same imports found ([`Found`], spec 015 FR36), a declaration of
-    /// the current module's from this environment.
+    /// The code of `f` (or of `f._boxed`): an imported declaration's, or a declaration of the current module's
+    /// from this environment.
     fn find(&self, f: FnId, boxed: bool) -> Option<Arc<Code>> {
+        match self.found(f, boxed) {
+            Found::Imported(code) => code,
+            Found::Local => self
+                .find_decl_at(f, boxed, None)
+                .map(|d| found_code(&d, f, boxed, HERE, Scope::Env)),
+        }
+    }
+
+    /// Whether everything that the file declares before this environment is checked: asking for a function of
+    /// the file waits for that.
+    fn is_checked(&self) -> bool {
+        lean_types::externs::init::system::io::get_task_state(&self.env().checked()) == 2
+    }
+
+    /// What the imports have of `f` (or of `f._boxed`): what the first lookup in an environment of the same
+    /// imports found ([`Found`], spec 015 FR36).
+    fn found(&self, f: FnId, boxed: bool) -> Found {
         let header = self.env().base().private().header().as_obj();
         let known = FOUND_BY_IMPORTS.with(|c| c.0.read().unwrap().get(header.addr(), f, boxed));
-        let found = match known {
+        match known {
             Some(found) => found,
             None => {
                 let imports = self.imports();
@@ -1261,12 +1278,6 @@ impl<O: Objects> LeanEnv<O> {
                 });
                 found
             }
-        };
-        match found {
-            Found::Imported(code) => code,
-            Found::Local => self
-                .find_decl_at(f, boxed, None)
-                .map(|d| found_code(&d, f, boxed, HERE, Scope::Env)),
         }
     }
 
@@ -1326,6 +1337,10 @@ impl<O: Objects> Env for LeanEnv<O> {
 
     fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
         self.find(f, true)
+    }
+
+    fn waits_for(&self, f: FnId) -> bool {
+        !self.is_checked() && matches!(self.found(f, false), Found::Local)
     }
 
     fn closed_over(&self, f: FnId) -> Result<FnId, String> {
@@ -1613,8 +1628,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         let d = unsafe { lean_obj::ffi::borrow::<LObj>(&p) };
         // SAFETY: this function's argument.
         if let Some(f) = unsafe { self.scoped_stub(o) } {
-            let code = self.code(f).or_else(|| interp::boxed_via_base(self, f));
-            return match code {
+            return match interp::given(self, f) {
                 // spec 015 FR60: a signature runs its body
                 Some(code) if code.is_extern => self.ir_body(f).unwrap_or(code),
                 Some(code) => code,
@@ -1716,8 +1730,7 @@ impl LeanEnv<SharedObjs> {
         // kernel-checked environment, which the running code may itself be producing (a
         // tactic's code, say): the compiler waits for none of them, leaving such a function to
         // the interpreter until that environment is ready.
-        let ready =
-            || lean_types::externs::init::system::io::get_task_state(&self.env().checked()) == 2;
+        let ready = || self.is_checked();
         let listed = self.imported_module(f).is_some();
         if !listed && !ready() {
             return None;
