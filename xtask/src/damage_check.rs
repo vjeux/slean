@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str = "  damage-check --toolchain DIR --stock DIR [--out DIR] [--seed N] [--jobs N] [--only GROUP]
       Module files (.slean, and .olean with its parts), the core's pack, Lake's own files and snapshots,
       each damaged, cut and swapped; and a toolchain in a directory that can't be written, without a home.
-      Groups: slean, olean, core, lake, snapshot, read-only.
+      Groups: slean, olean, parts (the files of modules in the module system), core, lake, snapshot, read-only.
 ";
 
 /// How long one command may take: more is a hang.
@@ -24,6 +24,32 @@ const LIMIT: Duration = Duration::from_secs(60);
 const A: &str = "/-- A structure. -/\nstructure Point where\n  x : Nat\n  y : Nat := 3\n  deriving Repr\n\n@[simp] theorem Point.eta' (p : Point) : Point.mk p.x p.y = p := rfl\n\ninductive Tree (α : Type) where\n  | leaf : Tree α\n  | node : Tree α → α → Tree α → Tree α\n\ndef Tree.size {α : Type} : Tree α → Nat\n  | .leaf => 0\n  | .node l _ r => l.size + 1 + r.size\n\ninstance : Inhabited Point := ⟨⟨1, 2⟩⟩\n\nmacro \"my_rfl\" : tactic => `(tactic| rfl)\n\ndef big : Nat := 2 ^ 200 + 12345678901234567890123456789\n\ndef greeting : String := \"héllo ∀ x, wörld\"\n\ntheorem size_leaf {α : Type} : (Tree.leaf : Tree α).size = 0 := by my_rfl\n";
 const B: &str = "/-- Another module, that imports nothing. -/\ndef other : Nat := 7\n\ntheorem other_x : other = 7 := rfl\n";
 const USE: &str = "import A\n#eval (default : Point)\n#eval big\n#eval greeting\n#eval (Tree.node .leaf 3 .leaf).size\nexample (p : Point) : Point.mk p.x p.y = p := by simp\nexample : (Tree.leaf : Tree Nat).size = 0 := by my_rfl\n#print axioms size_leaf\n#check @Tree.rec\n";
+
+/// What a group damages: the files of the module `a`, or `b`'s put in their place; and the files that import it.
+struct Modules {
+    a: &'static str,
+    b: &'static str,
+    uses: &'static [&'static str],
+}
+
+const PLAIN: Modules = Modules {
+    a: A,
+    b: B,
+    uses: &[USE],
+};
+
+/// Modules of the module system, which have their data in three files and their code in two, imported in each way: every
+/// one opens all that it loads something of, whatever it reads there (spec 017 FR65).
+const PARTS: Modules = Modules {
+    a: "module\n\n/-- A structure. -/\npublic structure Point where\n  x : Nat\n  y : Nat := 3\n\npublic def Point.sum (p : Point) : Nat := p.x + p.y\n\n@[expose] public def two : Nat := 2\n\ntheorem hidden (p : Point) : p.sum = p.x + p.y := rfl\n\npublic theorem two_eq : two = 2 := rfl\n\npublic meta def atCompile (n : Nat) : Nat := n + 3\n\ndef own : String := \"héllo\"\n",
+    b: "module\n\n/-- Another module. -/\npublic def other : Nat := 7\n\ntheorem other_x : other = 7 := rfl\n",
+    uses: &[
+        "module\nimport A\n#check @Point.sum\nexample : two = 2 := rfl\n#print axioms two_eq\n",
+        "module\nmeta import A\n#eval atCompile 4\n",
+        "module\nimport all A\n#print own\nexample (p : Point) : p.sum = p.x + p.y := hidden p\n",
+        "import A\n#eval Point.sum ⟨1, 2⟩\n#print axioms two_eq\n",
+    ],
+};
 
 /// What a command did.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -299,9 +325,9 @@ impl Check {
     }
 
     /// The modules `A` and `B` compiled into `dir`, as `.slean` files or as `.olean` files: `A`'s files.
-    fn compiled(&self, dir: &Path, olean: bool) -> Result<Vec<PathBuf>, String> {
+    fn compiled(&self, dir: &Path, olean: bool, of: &Modules) -> Result<Vec<PathBuf>, String> {
         let _ = std::fs::remove_dir_all(dir);
-        for (m, text) in [("A", A), ("B", B)] {
+        for (m, text) in [("A", of.a), ("B", of.b)] {
             write(&dir.join(format!("{m}.lean")), text.as_bytes())?;
             let to = format!("{m}.{}", if olean { "olean" } else { "slean" });
             let file = format!("{m}.lean");
@@ -325,23 +351,32 @@ impl Check {
         Ok(files.filter(|p| p.is_file()).collect())
     }
 
-    /// `A`'s files damaged in every way, and `B`'s put in their place.
-    fn module(&self, olean: bool, report: &mut Report) -> Result<(), String> {
-        let group = if olean { "olean" } else { "slean" };
+    /// The files of the module `A` of `of` damaged in every way, and `B`'s put in their place, before each of the files that
+    /// import `A`.
+    fn module(
+        &self,
+        group: &str,
+        olean: bool,
+        of: &Modules,
+        report: &mut Report,
+    ) -> Result<(), String> {
         let base = self.out.join(group);
-        let files = self.compiled(&base, olean)?;
-        write(&base.join("Use.lean"), USE.as_bytes())?;
+        let files = self.compiled(&base, olean, of)?;
         let path = base.display().to_string();
-        let read_by =
-            |lean: &Path, path: &str| run(lean, &["Use.lean"], &base, &[("LEAN_PATH", path)]);
-        let use_it = |path: &str| read_by(&self.lean(), path);
         let stock = self.stock.join("bin/lean");
-        let End::Exit(0, right) = use_it(&path) else {
-            return Err(format!(
-                "{group}: the undamaged module is refused: {:?}",
-                use_it(&path)
-            ));
+        let read_by = |lean: &Path, file: &str, path: &str| {
+            let env = [("LEAN_PATH", path)];
+            run(lean, &[file], &base, &env)
         };
+        let mut uses = Vec::new();
+        for (i, text) in of.uses.iter().enumerate() {
+            let file = format!("Use{i}.lean");
+            write(&base.join(&file), text.as_bytes())?;
+            match read_by(&self.lean(), &file, &path) {
+                End::Exit(0, right) => uses.push((file, right)),
+                r => return Err(format!("{group}: the undamaged module is refused: {r:?}")),
+            }
+        }
         let mut numbers = Random::new(self.seed);
         let mut jobs: Vec<(PathBuf, String, Vec<u8>)> = Vec::new();
         for f in &files {
@@ -352,7 +387,8 @@ impl Check {
                 .unwrap_or_default()
                 .to_string_lossy()
                 .into_owned();
-            for h in harms(bytes.len(), head, 500, &mut numbers) {
+            let some = 500 / of.uses.len();
+            for h in harms(bytes.len(), head, some, &mut numbers) {
                 jobs.push((f.clone(), format!("{name} {h:?}"), h.to(&bytes)));
             }
             let other = f.with_file_name(name.replacen('A', "B", 1));
@@ -376,15 +412,30 @@ impl Check {
                 Ok(())
             });
             let path = dir.display().to_string();
-            let end = match made {
-                Ok(()) => use_it(&path),
-                Err(e) => End::Exit(126, e),
-            };
-            let theirs = olean.then(|| read_by(&stock, &path));
+            let ends: Vec<_> = uses
+                .iter()
+                .map(|(use_it, _)| {
+                    let end = match &made {
+                        Ok(()) => read_by(&self.lean(), use_it, &path),
+                        Err(e) => End::Exit(126, e.clone()),
+                    };
+                    let theirs = olean.then(|| read_by(&stock, use_it, &path));
+                    (what.clone(), end, theirs)
+                })
+                .collect();
             let _ = std::fs::remove_dir_all(&dir);
-            (what.clone(), end, theirs)
+            ends
         });
-        report.beside_stock(group, &right, ends);
+        let mut ends = ends;
+        for (i, (_, right)) in uses.iter().enumerate().rev() {
+            let of_it = ends.iter_mut().filter_map(Vec::pop).collect();
+            let how = of.uses[i].lines().find(|l| l.contains("import"));
+            let what = match uses.len() {
+                1 => group.to_string(),
+                _ => format!("{group}, {}", how.unwrap_or_default()),
+            };
+            report.beside_stock(&what, right, of_it);
+        }
         Ok(())
     }
 
@@ -796,9 +847,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let mut report = Report { wrong: Vec::new() };
     type Group = fn(&Check, &mut Report) -> Result<(), String>;
-    let groups: [(&str, Group); 6] = [
-        ("slean", |c, r| c.module(false, r)),
-        ("olean", |c, r| c.module(true, r)),
+    let groups: [(&str, Group); 7] = [
+        ("slean", |c, r| c.module("slean", false, &PLAIN, r)),
+        ("olean", |c, r| c.module("olean", true, &PLAIN, r)),
+        ("parts", |c, r| c.module("parts", true, &PARTS, r)),
         ("core", Check::core),
         ("lake", Check::lake),
         ("snapshot", Check::snapshot),
