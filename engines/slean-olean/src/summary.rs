@@ -15,6 +15,7 @@
 //! their own logs through `XDG_CACHE_HOME`; without a cache directory none is kept.
 
 use rustc_hash::FxHashMap;
+use slean_base::Cache;
 use slean_base::file::FileId;
 use slean_base::part::Part;
 use slean_base::sync::{Mutex, OnceLock};
@@ -177,8 +178,6 @@ const VERSION: u32 = 7;
 const MAGIC: &[u8; 8] = b"SLMSUM01";
 /// Past this size a log is started afresh (summaries are made again as files are read).
 const LOG_MAX: u64 = 16 << 20;
-/// The purpose of the key that seals the log.
-const KEY_PURPOSE: &str = "slean 2026-12-15 module summaries";
 
 /// A file path's hash, the first word of an entry's payload: the entries of one path in a log are
 /// versions of one file, of which a compacted log keeps the last.
@@ -382,7 +381,7 @@ struct Record {
 
 /// Where the logs are, or `None` when there are none (no cache directory).
 fn logs_dir() -> Option<PathBuf> {
-    slean_base::cache_dir("module-summaries")
+    Cache::ModuleSummaries.dir()
 }
 
 /// The library a module file belongs to, whose log holds its summary: the path up to its last
@@ -482,9 +481,7 @@ fn record() -> &'static Mutex<Record> {
     static R: OnceLock<Mutex<Record>> = OnceLock::new();
     R.get_or_init(|| {
         let dir = logs_dir();
-        let key = dir
-            .as_ref()
-            .and_then(|_| slean_base::secret_key(KEY_PURPOSE).ok());
+        let key = dir.as_ref().and_then(|_| Cache::ModuleSummaries.key().ok());
         Mutex::new(Record {
             dir,
             key,
@@ -565,10 +562,8 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
                         let _ = std::fs::remove_file(e.path());
                     }
                 }
-                // spec 007 FR9: a new library's log brings the directory under its budget, least
-                // recently written logs first (perf-snapshot, at olean/db's crate: a small
-                // interface addition)
-                slean_base::evict_lru(dir, slean_base::lru::module_summaries_budget(), &[]);
+                // (a new library's log)
+                Cache::ModuleSummaries.trim(dir, &[]);
             }
         }
         let mut log = opened.unwrap_or(Log::Read(Vec::new()));

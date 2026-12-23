@@ -490,8 +490,9 @@ fn describe(
 /// in a directory that others can write to: it says what code runs.)
 fn written(list: &LoadList) -> Result<PathBuf, String> {
     let bytes = list.encode();
-    let beside = || Some(list.library.parent()?.join("load-lists"));
-    let dir = slean_base::cache_dir("load-lists").or_else(beside);
+    let lists = slean_base::Cache::LoadLists;
+    let beside = || Some(list.library.parent()?.join(lists.name()));
+    let dir = lists.dir().or_else(beside);
     let dir = dir.ok_or("no directory for the list of its modules")?;
     let file = dir.join(LoadList::file_name(&bytes));
     if std::fs::read(&file).is_ok_and(|b| b == bytes) {
@@ -505,7 +506,7 @@ fn written(list: &LoadList) -> Result<PathBuf, String> {
     crate::plan::obs::mutate("write", &file);
     slean_base::replace::replace_file(&file, &bytes)
         .map_err(|e| format!("{}: {e}", file.display()))?;
-    slean_base::evict_lru(&dir, slean_base::lru::LOAD_LISTS_BUDGET, &[&file]);
+    lists.trim(&dir, &[&file]);
     Ok(file)
 }
 

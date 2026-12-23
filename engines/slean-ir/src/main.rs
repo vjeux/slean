@@ -234,7 +234,9 @@ fn compile_main_module(
 fn shim(args: &[String]) -> Result<u32, String> {
     let mut plugin = None;
     let mut lack = slean_ir::code::FxSet::default();
-    let mut out = slean_ir::jit::shim::cache_dir().ok_or("no cache directory: --out DIR")?;
+    let mut out = slean_base::Cache::PluginShims
+        .dir()
+        .ok_or("no cache directory: --out DIR")?;
     // `--exports FILE`: the symbols the target process defines, one per line, instead of this
     // process's.
     let mut exports: Option<slean_ir::code::FxSet<String>> = None;
@@ -275,7 +277,7 @@ fn shim(args: &[String]) -> Result<u32, String> {
             }
     };
     let t0 = std::time::Instant::now();
-    let key = slean_olean::seal::key()?;
+    let key = slean_base::Cache::PluginShims.key()?;
     match slean_ir::jit::shim::build(&plugin, &search, &out, &has, &key)? {
         Some((lib, name)) => eprintln!(
             "shim: {} ({name}) in {:.2} s",

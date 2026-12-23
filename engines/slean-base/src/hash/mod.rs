@@ -97,6 +97,12 @@ pub fn hex(digest: &Digest) -> String {
     blake3::Hash::from_bytes(*digest).to_hex().to_string()
 }
 
+/// Whether `s` is a number of `digits` digits as [`hex`] writes one.
+pub fn is_hex(s: &str, digits: usize) -> bool {
+    let digit = |b: u8| matches!(b, b'0'..=b'9' | b'a'..=b'f');
+    s.len() == digits && s.bytes().all(digit)
+}
+
 /// The [`Digest`] of `bytes`.
 pub fn digest(bytes: &[u8]) -> Digest {
     cut(bytes, LEAF)

@@ -432,7 +432,7 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
 
 /// spec 031 FR104: the machine's lanes, which this build shares with the slean builds running
 /// beside it ([`machine_lanes`]): [`machine_count`] of them, the builds registered under
-/// `$XDG_CACHE_HOME/slean/lake-lanes`; `None` without a cache directory. Tests register in a
+/// in a cache of their own ([`slean_base::Cache::Lanes`]); `None` for a user without a home. Tests register in a
 /// directory of their own, with memory without end (admitting every lane).
 fn machine() -> Option<&'static machine_lanes::MachineLanes> {
     static MACHINE: slean_base::sync::OnceLock<Option<machine_lanes::MachineLanes>> =
@@ -440,10 +440,8 @@ fn machine() -> Option<&'static machine_lanes::MachineLanes> {
     MACHINE
         .get_or_init(|| {
             #[cfg(not(test))]
-            let (dir, available): (_, fn() -> u64) = (
-                slean_base::cache_dir("lake-lanes")?,
-                slean_base::mem::available,
-            );
+            let (dir, available): (_, fn() -> u64) =
+                (slean_base::Cache::Lanes.dir()?, slean_base::mem::available);
             #[cfg(test)]
             let (dir, available): (_, fn() -> u64) = (
                 std::env::temp_dir().join(format!("slean-lake-lanes-{}", std::process::id())),

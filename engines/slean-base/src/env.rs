@@ -503,7 +503,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 4.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
+        "The caches' total budget in GiB (default 4.25), shared as slean-base's `Cache` says (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",

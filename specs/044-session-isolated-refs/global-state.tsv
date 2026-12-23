@@ -999,7 +999,6 @@ slean-lean	elab::proof_cache::aux_lemmas_ext	AT	once	immutable	an extension's in
 slean-lean	elab::proof_cache::deferred_class	CLASS	lazy	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-lean	elab::proof_cache::dir	DIR	once	immutable	the cache's directory, read once from the process environment or configuration, before any session
 slean-lean	elab::proof_cache::log_to	TO	once	immutable	slean's own debug, log or tuning switch (slean_base::log("proof-cache""): read once from the process environment
-slean-lean	elab::proof_cache::max_bytes	MAX	once	immutable	a cache setting, read once from the process environment or configuration, before any session
 slean-lean	elab::proof_cache::min_elab_us	MIN	once	immutable	a cache setting, read once from the process environment or configuration, before any session
 slean-lean	elab::quotation::elab	FIRST_FRONTEND_MACRO_SCOPE	static	immutable	global! reader of l_Lean_firstFrontendMacroScope: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	elab::quotation::precheck	LINTER_DEPRECATED_SYNTAX	static	immutable	global! reader of l_Lean_Linter_linter_deprecated_syntax: a builtin global its module initializer stores once, in the pristine phase

@@ -245,6 +245,15 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "caches",
+        asks: "what does slean keep for its user, and where?",
+        owner: &["engines/slean-base/src/cache.rs"],
+        words: &[
+            In("slean_base::env::XDG_CACHE_HOME"),
+            In("crate::env::XDG_CACHE_HOME"),
+        ],
+    },
+    Question {
         name: "environment-change",
         asks: "who changes the environment?",
         owner: &["engines/slean-rt-core/src/uv/sys.rs"],

@@ -7,7 +7,8 @@
 //! between.)
 
 use crate::file::{Opened, Told, open};
-use std::path::{Path, PathBuf};
+pub use slean_base::seal_path;
+use std::path::Path;
 
 /// A per-user secret: the key of every seal.
 pub type Key = [u8; 32];
@@ -15,13 +16,6 @@ pub type Key = [u8; 32];
 /// This user's key of seals (spec 007 FR2), made on first use.
 pub fn key() -> Result<Key, String> {
     slean_base::secret_key(slean_base::SEAL_KEY)
-}
-
-/// Where the seal of `file` is.
-pub fn seal_path(file: &Path) -> PathBuf {
-    let mut s = file.as_os_str().to_owned();
-    s.push(".seal");
-    PathBuf::from(s)
 }
 
 /// What a seal says first: that its file's bytes have the digest `of`.
@@ -149,6 +143,7 @@ pub fn verify_with(key: &Key, lib: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     fn dir(tag: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("slean-seal-{tag}-{}", std::process::id()));

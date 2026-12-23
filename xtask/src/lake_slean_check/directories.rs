@@ -16,7 +16,7 @@ pub(super) fn wrong(
     sysroot: (&str, &str),
 ) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(scratch);
-    let lanes = scratch.join("cache").join("slean").join("lake-lanes");
+    let lanes = slean_base::Cache::Lanes.dir_in(&scratch.join("cache"));
     std::fs::create_dir_all(&lanes).map_err(|e| format!("{}: {e}", lanes.display()))?;
     let count = 2 * std::thread::available_parallelism().map_or(1, usize::from);
     let held: Vec<std::fs::File> = (0..count)
