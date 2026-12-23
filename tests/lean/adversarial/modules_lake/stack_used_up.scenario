@@ -1,0 +1,56 @@
+A program whose recursion has no end, in the first thread and in one of its own, with stack frames below and above the
+size of the page that ends a thread's stack: each ends with the report of it, as `abort` ends a process, and nothing
+that the program wrote before is lost or changed. (Spec 015 FR95, #44.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv", "main"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_exe]]
+name = "main"
+root = "Main"
+--! file Adv/Frames.lean
+/-- A function of 34 arguments. -/
+abbrev F := Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat → Nat
+/-- Never made: each such call in a function has a place of its own for the 34 arguments. -/
+@[inline] def k0 (f : F) (x : Nat) : Nat := f x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x
+@[inline] def k1 (f : F) (x : Nat) : Nat := k0 f (k0 f x)
+@[inline] def k2 (f : F) (x : Nat) : Nat := k1 f (k1 f x)
+@[inline] def k3 (f : F) (x : Nat) : Nat := k2 f (k2 f x)
+@[inline] def k4 (f : F) (x : Nat) : Nat := k3 f (k3 f x)
+@[inline] def k5 (f : F) (x : Nat) : Nat := k4 f (k4 f x)
+@[inline] def k6 (f : F) (x : Nat) : Nat := k5 f (k5 f x)
+@[inline] def k7 (f : F) (x : Nat) : Nat := k6 f (k6 f x)
+@[inline] def k8 (f : F) (x : Nat) : Nat := k7 f (k7 f x)
+@[noinline] partial def down1 (f : F) (n k : Nat) : Nat := if k == 77777 then k0 f k else down1 f (n + 1) k + 1
+@[noinline] partial def down32 (f : F) (n k : Nat) : Nat := if k == 77777 then k5 f k else down32 f (n + 1) k + 1
+@[noinline] partial def down256 (f : F) (n k : Nat) : Nat := if k == 77777 then k8 f k else down256 f (n + 1) k + 1
+def f : F := fun a0 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ a33 => a0 + a33
+def down : String → Nat → Nat → Nat
+  | "1" => down1 f
+  | "32" => down32 f
+  | _ => down256 f
+--! file Main.lean
+import Adv.Frames
+def main (args : List String) : IO Unit := do
+  match args with
+  | [n, "here"] =>
+    IO.println s!"before {n}"
+    (← IO.getStdout).flush
+    IO.println s!"{down n 0 args.length}"
+  | [n, "in a thread"] =>
+    IO.println s!"before {n}, in a thread"
+    (← IO.getStdout).flush
+    IO.println s!"{(Task.spawn (prio := .dedicated) fun _ => down n 0 args.length).get}"
+  | _ =>
+    for n in ["1", "32", "256"] do
+      for place in ["here", "in a thread"] do
+        let out ← IO.Process.output {
+          cmd := (← IO.appPath).toString, args := #[n, place], env := #[("LEAN_STACK_SIZE_KB", some "65536")] }
+        IO.println s!"{n} {place}: {out.exitCode} {out.stdout.quote} {out.stderr.trimAscii.copy.quote}"
+--! step a larger frame
+--! edit Adv/Frames.lean: if k == 77777 then k5 f k ==> if k == 77777 then k6 f k
