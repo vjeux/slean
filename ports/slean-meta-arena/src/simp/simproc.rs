@@ -622,20 +622,19 @@ fn dreduce_ite<C: SimpHost>(
     };
     let (c, i, tb, eb) = (a[1], a[2], a[3], a[4]);
     let r = super::simp(chk, s, c)?;
-    let tru = name(chk, "True");
-    let fls = name(chk, "False");
-    if !matches!(chk.st.expr_view(r.expr), ExprView::Const(k, _) if k == tru || k == fls) {
+    // `Expr.isTrue`, `Expr.isFalse`
+    if !is_const_named(chk, r.expr, "True") && !is_const_named(chk, r.expr, "False") {
         return Ok(Step::Continue(None));
     }
     let dec_n = name(chk, "Decidable");
     let dec = chk.st.mk_proj(dec_n, 0, i);
     let d = crate::funinfo::default_whnf(chk, dec)?;
-    let bt = name(chk, "Bool.true");
-    let bf = name(chk, "Bool.false");
-    let branch = match chk.st.expr_view(d) {
-        ExprView::Const(k, _) if k == bt => true,
-        ExprView::Const(k, _) if k == bf => false,
-        _ => return Ok(Step::Continue(None)),
+    let branch = if is_const(chk, d, "Bool.true") {
+        true
+    } else if is_const(chk, d, "Bool.false") {
+        false
+    } else {
+        return Ok(Step::Continue(None));
     };
     if !dep {
         return Ok(Step::Visit(Res::of(if branch { tb } else { eb })));
