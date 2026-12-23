@@ -421,7 +421,11 @@ pub fn compile_lean_module(
         let native = matches!(art(1), Some(_) if crate::build::native_slean::enabled());
         match art(1) {
             Some(o) if native => {
-                for f in crate::build::native_slean::left_of_before(&o, &setup_file) {
+                for f in crate::build::native_slean::left_of_before(
+                    &o,
+                    &setup_file,
+                    &slean_base::part::Part::LEVELS,
+                ) {
                     // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60)
                     // is cleared there.
                     if slean_pack::lake_traces::clear(&f) {

@@ -93,12 +93,13 @@ pub fn output_file(olean: &FilePath) -> FilePath {
 }
 
 /// What an earlier build may have left of the module whose first `.olean` file would be `olean`, and its setup file `setup`,
-/// which a native build removes before it writes the module's `.slean`: the `.olean` files, and what stock Lake wrote of its
-/// builds. While one of these is there, the `.slean` isn't the module (`slean_pack::held::own_by`).
-pub fn left_of_before(olean: &FilePath, setup: &FilePath) -> Vec<PathBuf> {
+/// which a native build removes before it writes the module's `.slean`: the files of the `parts` that this will hold, and
+/// what stock Lake wrote of its builds. While one of these is there, the `.slean` isn't the module
+/// (`slean_pack::held::own_by`).
+pub fn left_of_before(olean: &FilePath, setup: &FilePath, parts: &[Part]) -> Vec<PathBuf> {
     let (olean, setup) = (path(olean), path(setup));
     let mut files = vec![Part::Trace.beside(&olean), setup];
-    for part in Part::LEVELS {
+    for part in parts {
         let file = part.beside(&olean);
         files.push(file.with_added_extension("hash"));
         files.push(file);

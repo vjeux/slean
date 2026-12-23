@@ -3043,6 +3043,8 @@ fn restore_native_in(
     // The module's own `.slean`, cached under its parts' hashes, none of which is its own.
     let copies_pack = fp(crate::build::native_slean::output_file(&olean));
     let mut copies = vec![(cached, copies_pack.clone())];
+    // (without its code where that's generated later: `leanir` writes files, which stay with a module that stays as it was)
+    let mut parts = &Part::DATA[..];
     for (key, val) in slean_lean::data::data::json::entries(&out) {
         if key == "o" || key == "m" {
             continue;
@@ -3053,7 +3055,10 @@ fn restore_native_in(
         let dest = match Part::split(name).map(|(_, part)| part) {
             Some(part @ (Part::Ilean | Part::C | Part::Bitcode | Part::Ltar)) => md::file(m, part),
             // The IR and its signature are parts of the `.slean`.
-            Some(Part::Ir | Part::IrSig) => continue,
+            Some(Part::Ir | Part::IrSig) => {
+                parts = &Part::LEVELS;
+                continue;
+            }
             _ => return Ok(None),
         };
         let src = dir.join(name);
@@ -3068,7 +3073,7 @@ fn restore_native_in(
             .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
     }
     let setup = md::setup_file(m.clone());
-    for f in crate::build::native_slean::left_of_before(&olean, &setup) {
+    for f in crate::build::native_slean::left_of_before(&olean, &setup, parts) {
         // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60) is cleared there.
         if slean_pack::lake_traces::clear(&f) {
             continue;

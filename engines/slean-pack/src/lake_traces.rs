@@ -47,6 +47,21 @@ pub fn is_record_path(rel: &str) -> bool {
     rel.ends_with(".trace") || rel.ends_with(".hash")
 }
 
+/// Whether the record at `rel` is of what a module's own pack holds, and so is in that pack: the trace of the module's build,
+/// and the hashes of its `.olean` files and of its `.ilean`. What else Lake makes of a module are files, its C, its objects and
+/// the code that `leanir` makes, and so are their records, beside them.
+///
+/// (Until Dec 23, 2026 the pack had these too. A pack is replaced as a whole: one that came back out of Lake's artifact cache
+/// said of the object on the disk what had been true of another one, and a program kept the code of an edit that had been
+/// taken back; or it said nothing of it, and each `lake build` compiled every object again.)
+fn is_own(rel: &str) -> bool {
+    match rel.strip_suffix(".hash").map(Part::split) {
+        Some(Some((_, part))) => Part::DATA.contains(&part) || part == Part::Ilean,
+        Some(None) => false,
+        None => rel.starts_with("lib/lean/") && Part::Trace.is(rel.as_ref()),
+    }
+}
+
 /// The section bytes holding `records`.
 pub fn encode(records: &Records) -> Vec<u8> {
     let size: usize = records
@@ -529,7 +544,7 @@ pub(crate) fn packs_of(build: &Path, module: &str) -> [Holder; 2] {
 }
 
 /// The pack holding the record at `path`, and its key there: the module's own `.slean` when the
-/// module is that (with a slot), else the CDN's `cdn.package.slean` (with a slot). None when the module is its `.olean` files (`crate::held::own_by`): the records of
+/// module is that (with a slot) and the record is of what it holds ([`is_own`]), else the CDN's `cdn.package.slean` (with a slot). None when the module is its `.olean` files (`crate::held::own_by`): the records of
 /// the build that wrote those are files too. (Read from the `.slean` an earlier build of slean's had
 /// left, they said that stock Lake's later files were up to date with that build's source, Dec 21.)
 fn holder(path: &Path) -> Option<(Holder, String)> {
@@ -539,7 +554,8 @@ fn holder(path: &Path) -> Option<(Holder, String)> {
         match h {
             Holder::Own(own) => match own_files(&own) {
                 Own::Pack(own) => {
-                    return records_of(&own, Whose::Own).map(|_| (Holder::Own(own), rel));
+                    let has_a_slot = is_own(&rel) && records_of(&own, Whose::Own).is_some();
+                    return has_a_slot.then_some((Holder::Own(own), rel));
                 }
                 Own::Files | Own::Nothing | Own::Other(_) => return None,
                 Own::Unsaid => {}
@@ -697,7 +713,8 @@ pub fn get_now(path: &Path) -> Option<Record> {
     for h in packs_of(&build, module_of(&rel)?) {
         match h {
             Holder::Own(own) => match own_by(&Part::Olean.beside(&own), &Now) {
-                Own::Pack(own) => return read_pack(&own)?.remove(&rel),
+                Own::Pack(own) if is_own(&rel) => return read_pack(&own)?.remove(&rel),
+                Own::Pack(_) => return None,
                 Own::Files | Own::Nothing | Own::Other(_) => return None,
                 Own::Unsaid => {}
             },
@@ -735,7 +752,7 @@ pub fn clear(path: &Path) -> bool {
 }
 
 /// The records are read, changed and written with the pack's one cell locked, and its file against
-/// other processes: a module's jobs write theirs at once (its two objects), each into the pack that
+/// other processes: those of a module may be written at once, by two builds, each into the pack that
 /// holds them all.
 fn write(path: &Path, record: Option<Record>) -> bool {
     // The module's own `.slean` may have been written again since it was read (a build).
@@ -1220,6 +1237,45 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// spec 017 FR60: what Lake knows of a module's files lies beside them, as stock Lake's, whatever the module's own pack
+    /// says of them: that may have been true of others. Of what the pack holds, it has the records itself.
+    #[test]
+    fn a_file_s_record_is_beside_it() {
+        let d = std::env::temp_dir().join(format!("slean-pack-beside-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let build = d.join("ws/.lake/build");
+        std::fs::create_dir_all(build.join("lib/lean/A")).unwrap();
+        let pack = build.join("lib/lean/A/B.slean");
+        std::fs::write(&pack, module_pack_bytes()).unwrap();
+        let of_files = [
+            "ir/A/B.c.hash",
+            "ir/A/B.c.trace",
+            "ir/A/B.c.o.export.hash",
+            "ir/A/B.c.o.export.trace",
+            "ir/A/B.c.o.noexport.trace",
+            "ir/A/B.bc.o.hash",
+            "ir/A/B.ltar.trace",
+            "lib/lean/A/B.ir.hash",
+            "lib/lean/A/B.ir.sig.hash",
+            "lib/lean/A/B.ir.trace",
+        ];
+        let records = of_files.map(|f| (f.to_string(), rec(b"another's", (1, 0))));
+        fill_pack(&pack, &Records::from(records)).unwrap();
+        for f in of_files {
+            let f = build.join(f);
+            assert!(get(&f).is_none() && get_now(&f).is_none(), "{f:?}");
+            assert!(!put(&f, b"its own") && !clear(&f), "{f:?}");
+        }
+        for f in ["trace", "olean.hash", "olean.private.hash", "ilean.hash"] {
+            let f = build.join(format!("lib/lean/A/B.{f}"));
+            assert!(put(&f, b"its own"), "{f:?}");
+            assert_eq!(get_now(&f).map(|r| r.data), Some(b"its own".to_vec()));
+            assert!(clear(&f) && get(&f).is_none(), "{f:?}");
+        }
+        forget(&d);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     /// spec 011 FR33: a process that outlives a build finds a package's records as its pack is now ([`get_now`]):
     /// those of another file at its path, though it has the size and the modification time of the one before, and
     /// those filled in since. Lake goes by what it saw first ([`get`]). Red first: whoever had asked once had
@@ -1268,7 +1324,7 @@ mod tests {
         const ROUNDS: usize = 200;
         let records = [
             ["lib/lean/A.trace", "lib/lean/A.olean.hash"],
-            ["ir/A.c.hash", "ir/A.c.o.export.hash"],
+            ["lib/lean/A.olean.private.hash", "lib/lean/A.ilean.hash"],
         ];
         if let Ok(what) = std::env::var(WRITER) {
             let (process, build) = what.split_once(':').unwrap();

@@ -32,6 +32,7 @@ mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
+mod taken_back;
 mod taken_over;
 mod traces;
 mod unsafe_code;
@@ -7502,6 +7503,20 @@ fn step_132(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 133 of [`run`].
+fn step_133(check: &Check) -> Result<(), String> {
+    // 133. An edit that's taken back, with Lake's artifact cache (spec 017 FR60): see [`taken_back`].
+    let dir = check.scratch.join("taken-back");
+    let wrong = taken_back::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        133,
+        "a program runs what its sources say, whatever comes back from Lake's cache (spec 017 FR60)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7995,6 +8010,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (128, step_128),
     (129, step_129),
     (132, step_132),
+    (133, step_133),
     (131, step_131),
     (98, step_98),
     (101, step_101_too),
