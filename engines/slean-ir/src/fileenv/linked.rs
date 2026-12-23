@@ -70,14 +70,19 @@ struct Own {
 
 /// The module `m`, and the hashes of the names it declares: an error where its files are of another build than `m`
 /// says.
-fn read_module(m: &ModuleAt) -> Result<(Module, Vec<u64>), String> {
+fn read_module(m: &ModuleAt) -> Result<(Module, Vec<u64>, Version), String> {
     let e = |e: String| format!("{}: {e}", m.name);
-    let (img, olean, version) = if let Some(pack) = m.pack() {
+    let (img, olean, version, identity) = if let Some(pack) = m.pack() {
         let src = PackSrc::open(pack).map_err(e)?;
         let row = src.module_row(&m.name);
         let row = row.ok_or_else(|| e(format!("not in {}", pack.display())))?;
-        let version = src.pack_key().content_id();
-        (Src::Pack(src.clone(), row), Olean::Pack(src, row), version)
+        let key = src.pack_key();
+        (
+            Src::Pack(src.clone(), row),
+            Olean::Pack(src, row),
+            key.content_id(),
+            crate::library::pack_version(key),
+        )
     } else {
         let olean = m.files.first().ok_or_else(|| e("it has no file".into()))?;
         let ir = match &m.ir[..] {
@@ -86,7 +91,13 @@ fn read_module(m: &ModuleAt) -> Result<(Module, Vec<u64>), String> {
         };
         let open = || Image::open_chain(ir).map_err(err(&ir[0]));
         let img = shared_image(ir, open).map_err(e)?;
-        (Src::Image(img), Olean::Parts(m.files.clone()), m.current()?)
+        let version = m.current()?;
+        (
+            Src::Image(img),
+            Olean::Parts(m.files.clone()),
+            version,
+            version,
+        )
     };
     if version != m.version {
         return Err(format!(
@@ -94,7 +105,8 @@ fn read_module(m: &ModuleAt) -> Result<(Module, Vec<u64>), String> {
             m.name
         ));
     }
-    Module::read(m.name.clone(), img, olean, &mut Decoder::new())
+    let (module, hashes) = Module::read(m.name.clone(), img, olean, &mut Decoder::new())?;
+    Ok((module, hashes, identity))
 }
 
 /// The attributes of the module `row` of the pack `src`.
@@ -139,9 +151,9 @@ impl Linked {
         let mut read =
             slean_base::concurrency::par_map(modules.len(), |i| read_module(&modules[i]));
         for ((m, shared), read) in modules.iter().zip(shared).zip(read.drain(..)) {
-            let (module, hashes) = read?;
+            let (module, hashes, identity) = read?;
             linked.files.push(module, hashes, None);
-            let owner = Owner::of(&m.name, m.version);
+            let owner = Owner::of(&m.name, identity);
             linked.places.insert(m.name.clone(), linked.own.len());
             linked.owners.insert(owner, linked.own.len());
             linked.own.push(Own {
