@@ -10,7 +10,7 @@ use crate::frame::Owned;
 use crate::lean::*;
 use core::cmp::Ordering as Ord;
 use core::ffi::{c_char, c_int, c_void};
-use slean_base::mag::{add_into, divrem_limb, trim};
+use slean_base::mag::{add_at, divrem_limb, trim};
 
 // The arithmetic on magnitudes (little-endian `u64` limbs without leading zeros), which the kernel
 // computes with too.
@@ -234,7 +234,7 @@ fn parse_decimal_rec(digits: &[u8], pow: &[Vec<u64>]) -> Vec<u64> {
         v.resize(lo.len(), 0);
     }
     v.push(0);
-    add_into(&mut v, &lo, 0);
+    add_at(&mut v, 0, &lo);
     trim(&mut v);
     v
 }

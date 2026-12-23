@@ -18,7 +18,7 @@
 //! shrinks in each. A half-gcd's matrix and numbers are besides checked modulo a prime of 61 bits
 //! ([`Cofactors::take`]), and thrown away if they don't agree.
 
-use super::ntt::{CHECK, mul_check};
+use super::ntt::{CHECK, mul_check, rest};
 use super::{add_mag, cmp_mag, divrem_mag, mul_mag, norm, rem_limb, sub_mag, trim};
 use core::cmp::Ordering as Ord;
 
@@ -33,8 +33,8 @@ struct Limits {
 
 /// The fastest of those measured on random numbers of 6,000 to 40,000 limbs.
 const LIMITS: Limits = Limits {
-    half_gcd: 5000,
-    base: 1500,
+    half_gcd: 1500,
+    base: 600,
 };
 
 /// `gcd a b` of magnitudes.
@@ -372,10 +372,10 @@ impl Cofactors {
     fn take(&self, (x, y): (&[u64], &[u64]), (nx, ny): (&[u64], &[u64])) -> bool {
         let plus = |a: u64, b: u64| (a + b) % CHECK;
         let minus = |a: u64| (CHECK - a) % CHECK;
-        let [x, y, nx, ny] = [x, y, nx, ny].map(|v| rem_limb(v, CHECK));
+        let [x, y, nx, ny] = [x, y, nx, ny].map(rest);
         let [[a, b], [c, d]] = self.0.each_ref().map(|r| {
             r.each_ref().map(|e| {
-                let v = rem_limb(&e.mag, CHECK);
+                let v = rest(&e.mag);
                 if e.neg { minus(v) } else { v }
             })
         });
