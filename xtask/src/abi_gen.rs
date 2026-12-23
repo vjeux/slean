@@ -861,7 +861,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     let rust_named = crate::glue_symbols::rust_referenced_symbols(&crate::util::repo_root());
     let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
-    let lean_h_inline: rustc_hash::FxHashSet<String> = {
+    let lean_h_inline: slean_base::hash::table::FxHashSet<String> = {
         let lean_h = resolve_lean_h(&stock);
         crate::abi::calls::skeleton::lean_h_inline_functions(
             &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
@@ -1848,7 +1848,7 @@ fn verify_lean_types(sysroot: &std::path::Path, keep_going: bool) -> Result<(), 
     }
     // spec 016: the views are only of the types the workspace names and the ones they reach,
     // with the updates it calls.
-    let list = |path: &str| -> rustc_hash::FxHashSet<String> {
+    let list = |path: &str| -> slean_base::hash::table::FxHashSet<String> {
         std::fs::read_to_string(path)
             .unwrap_or_default()
             .lines()
@@ -1982,8 +1982,10 @@ fn derived_hash_eq(
         "Lean.Meta.Origin",
     ];
     let mut glue = String::new();
-    let mut decls_of: std::collections::BTreeMap<String, rustc_hash::FxHashMap<String, Decl>> =
-        Default::default();
+    let mut decls_of: std::collections::BTreeMap<
+        String,
+        slean_base::hash::table::FxHashMap<String, Decl>,
+    > = Default::default();
     let mut names: Vec<String> = tdb.emitted.iter().flatten().cloned().collect();
     names.sort();
     for n in names {

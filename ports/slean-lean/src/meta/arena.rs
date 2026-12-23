@@ -20,10 +20,10 @@ use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::meta::basic::AbstractMVarsResult;
 use lean_types::lean::meta::synth_instance::Instance;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_kernel::error::LocalDecl;
 use slean_kernel::walk::{self, Walk};
 use slean_leanobj::form::binder_info_obj;
-use slean_leanobj::fx::{FxHashMap, FxHashSet};
 use slean_meta_arena::ctx::{FOREIGN_FVAR, ReduceCtx};
 use slean_meta_arena::{Counted, Counts, Throw};
 use slean_rt::containers::PersistentHashMapExt as _;
@@ -8455,7 +8455,7 @@ struct Dec {
     /// Whether every free variable of a term (a simp cache entry's key, result or proof) is in a
     /// call's local context, by term, with that context's key (`simp_native::scope_key`): the
     /// entries a call's cache shares with the previous call's are checked once.
-    pub(crate) scope_verdicts: FxHashMap<ExprId, (u128, bool)>,
+    pub(crate) scope_verdicts: FxHashMap<ExprId, (slean_base::hash::Digest, bool)>,
     /// The local context ([`Dec::lctx_epoch`]) under which each closure was last computed or
     /// checked: the same context object has the same declarations.
     closure_checked: Vec<u32>,
@@ -8510,7 +8510,7 @@ impl Dec {
             + self.roots.capacity() * 8
             + self.rev.capacity() * 17
             + self.rev_local.capacity() * 8
-            + self.scope_verdicts.capacity() * 49
+            + self.scope_verdicts.capacity() * 41
     }
 }
 

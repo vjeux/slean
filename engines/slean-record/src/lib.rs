@@ -10,7 +10,7 @@
 //! Debugging: `SLEAN_DEBUG=record-names` keeps names for fingerprints (shown in the `record` log,
 //! `SLEAN_LOG=record=<file>`), `SLEAN_DEBUG=record-frameless` prints writes made outside frames.
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::sync::{Arc, Mutex};
 use std::cell::RefCell;
 use std::collections::HashMap;

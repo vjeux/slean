@@ -46,7 +46,7 @@ use lean_types::lean::setup::IRPhases;
 use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;
 use lean_types::{OptionApi, ProdApi};
-use rustc_hash::FxHashMap as HashMap;
+use slean_base::hash::table::FxHashMap as HashMap;
 
 type Res<T> = Result<T, Exception>;
 

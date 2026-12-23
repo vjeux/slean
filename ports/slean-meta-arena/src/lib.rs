@@ -50,7 +50,7 @@ pub mod trace;
 pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
 pub use ctx::ReduceCtx;
 pub use error::{R, Stop, Throw};
-pub use rustc_hash::{FxHashMap, FxHashSet};
+pub use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::number::Natural;
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
 

@@ -218,7 +218,7 @@ pub fn port_items(
 ) -> Result<PortItems, String> {
     // Each declaration under its name as Lean prints it (`Lean.Compiler.«term◾»`) and unescaped
     // (`Lean.Compiler.term◾`, the form the constants' lookup takes, spec 016).
-    let by_name: rustc_hash::FxHashMap<String, &Decl> = decls
+    let by_name: slean_base::hash::table::FxHashMap<String, &Decl> = decls
         .iter()
         .flat_map(|d| {
             [

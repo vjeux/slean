@@ -10,7 +10,7 @@ use crate::decode::{ConstantInfo, DefinitionSafety, QuotKind, ReducibilityHints}
 use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr};
 use crate::writer::{Child, Node, ObjGraph};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash, lean_uint32_mix_hash};
 
 /// `mixHash32` of two `Expr.Data` words' (or other 64-bit values') low 32 bits (v4.37).
@@ -983,7 +983,7 @@ pub fn first_mismatch<T: Terms>(
     new: Child<Hid>,
 ) -> Option<String> {
     let g = HybridGraph::new(img, enc);
-    let mut seen = rustc_hash::FxHashSet::default();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
     let mut stack = vec![(Child::Obj(Hid::Src(src)), new, String::new())];
     while let Some((a, b, path)) = stack.pop() {
         let (a, b) = match (a, b) {

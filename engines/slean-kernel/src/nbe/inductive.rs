@@ -8,7 +8,7 @@
 
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
 

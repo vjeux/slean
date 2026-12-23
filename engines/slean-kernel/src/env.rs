@@ -1,6 +1,6 @@
 //! The environment: constants by name, with the order in which they were declared.
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
 

@@ -55,8 +55,8 @@ impl Eq for NameKey {}
 /// in the term, so the walk never reaches it twice): the same constants, in the same order.
 fn compute(e: &Expr) -> Summary {
     struct V {
-        visited: slean_leanobj::fx::FxHashSet<usize>,
-        index: slean_leanobj::fx::FxHashMap<NameKey, usize>,
+        visited: slean_base::hash::table::FxHashSet<usize>,
+        index: slean_base::hash::table::FxHashMap<NameKey, usize>,
         s: Summary,
     }
     impl V {
@@ -124,8 +124,8 @@ fn compute(e: &Expr) -> Summary {
         }
     }
     let mut v = V {
-        visited: slean_leanobj::fx::FxHashSet::default(),
-        index: slean_leanobj::fx::FxHashMap::default(),
+        visited: slean_base::hash::table::FxHashSet::default(),
+        index: slean_base::hash::table::FxHashMap::default(),
         s: Summary {
             used: Vec::new(),
             const_flags: Vec::new(),

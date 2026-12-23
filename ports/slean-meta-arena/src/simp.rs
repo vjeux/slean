@@ -22,7 +22,7 @@ use crate::rewrite::{has_binder_name_hint, mk_eq};
 use crate::synth::SynthHost;
 use crate::terms::{app_args, is_app_of, is_app_of_arity, is_raw_nat_lit, mk_const, name};
 use crate::{ArenaCtx, Config, Throw, Transparency, decline, inst, inst_shown};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
@@ -761,7 +761,7 @@ pub struct Simp {
     auto_congr: FxHashMap<ExprId, Option<std::rc::Rc<congr_core::AutoCongr>>>,
     /// The functions whose constant's `congr_simp` theorem `mkCongrSimp?` has considered, which
     /// it traces once (`congrCache`).
-    congr_consts: rustc_hash::FxHashSet<ExprId>,
+    congr_consts: slean_base::hash::table::FxHashSet<ExprId>,
 }
 
 impl Simp {
@@ -846,7 +846,7 @@ impl Simp {
             parent: None,
             in_dsimp_ctx: false,
             auto_congr: FxHashMap::default(),
-            congr_consts: rustc_hash::FxHashSet::default(),
+            congr_consts: slean_base::hash::table::FxHashSet::default(),
         }
     }
 }

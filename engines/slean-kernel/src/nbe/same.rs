@@ -6,7 +6,7 @@
 //! come from the environment, is another value. [`Vk::key`] gives every value of one term the same
 //! value, and everything the checker remembers is kept under it.
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::*;
 use smallvec::SmallVec;
 

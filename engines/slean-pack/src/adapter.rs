@@ -19,7 +19,7 @@ use crate::raw::{Error as PackError, Pack};
 use crate::tables::{DeclTables, ListTable, Most, ValueTable};
 use crate::terms::TermTables;
 use crate::write::{self, Section};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::part::Part;
 use slean_olean::decode::{
     ConstantInfo, ConstantVal, Decoder, DefinitionSafety, QuotKind, RecursorRule, ReducibilityHints,
@@ -1173,7 +1173,7 @@ fn files_of(
         // Every typed reference the value rows the chain's parts reach hold, encoded ahead: the
         // graph is read-only.
         let mut typed: FxHashMap<u64, Child<Hid>> = FxHashMap::default();
-        let mut seen = rustc_hash::FxHashSet::default();
+        let mut seen = slean_base::hash::table::FxHashSet::default();
         let mut rows: Vec<u32> = chain.iter().flat_map(|p| [p.imports, p.entries]).collect();
         while let Some(v) = rows.pop() {
             if v == NONE || !seen.insert(v) {
@@ -1520,7 +1520,7 @@ fn package_parts(pack: &Pack) -> Option<std::sync::Arc<PackageParts>> {
     Some(parts)
 }
 
-type PackageParts = rustc_hash::FxHashSet<(u32, u8)>;
+type PackageParts = slean_base::hash::table::FxHashSet<(u32, u8)>;
 
 /// spec 017 FR45: what the `.hash` file beside the module part file at `path` holds in stock Lake's
 /// build of the module, and the pack's file: the hash of a module Lake built, whose pack

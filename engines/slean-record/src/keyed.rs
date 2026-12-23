@@ -17,8 +17,8 @@ pub fn name_fp(n: &Name) -> Fp {
     use lean_obj::Value;
     use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
-        static MEMO: std::cell::RefCell<rustc_hash::FxHashMap<u64, Vec<(Name, Fp)>>> =
-            std::cell::RefCell::new(rustc_hash::FxHashMap::default());
+        static MEMO: std::cell::RefCell<slean_base::hash::table::FxHashMap<u64, Vec<(Name, Fp)>>> =
+            std::cell::RefCell::new(slean_base::hash::table::FxHashMap::default());
     }
     if crate::hints_enabled() {
         return name_fp_uncached(n);

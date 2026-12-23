@@ -15,7 +15,7 @@ use crate::meta::transform::ExprStructEq;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::expr::BinderInfo;
 use lean_types::lean::local_context::LocalDeclKind;
-use slean_leanobj::fx::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 
 crate::static_name! {
     N_U = "u";

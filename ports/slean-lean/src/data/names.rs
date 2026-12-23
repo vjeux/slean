@@ -7,9 +7,8 @@
 
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameApi as _, NameView};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::{FxHashMap, FxHasher};
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::mem::ManuallyDrop;
 
 /// The text of the name `n` of a constant of Lean's: its components joined by dots. `None` for a name that
@@ -64,20 +63,20 @@ pub fn name(parts: &[&str]) -> Name {
     n
 }
 
-type ByAddr = HashMap<(usize, usize), (Box<[Box<str>]>, Name), AddrHash>;
+type ByAddr = FxHashMap<(usize, usize), (Box<[Box<str>]>, Name)>;
 type ByContent = FxHashMap<u64, Vec<(Box<[Box<str>]>, Name)>>;
-type DottedByAddr = HashMap<(usize, usize), (Box<str>, Name), AddrHash>;
+type DottedByAddr = FxHashMap<(usize, usize), (Box<str>, Name)>;
 
 thread_local! {
     /// [`name`]'s cache, by the literal's address and length.
     static BY_ADDR: RefCell<ManuallyDrop<ByAddr>> =
-        RefCell::new(ManuallyDrop::new(HashMap::with_hasher(AddrHash)));
+        RefCell::new(ManuallyDrop::new(FxHashMap::default()));
     /// [`name_by_content`]'s cache, by the components' FxHash: each built name with its
     /// components.
     static CACHE: RefCell<ManuallyDrop<ByContent>> = RefCell::new(ManuallyDrop::new(FxHashMap::default()));
     /// [`name_dotted`]'s cache, by the literal's address and length.
     static DOTTED_BY_ADDR: RefCell<ManuallyDrop<DottedByAddr>> =
-        RefCell::new(ManuallyDrop::new(HashMap::with_hasher(AddrHash)));
+        RefCell::new(ManuallyDrop::new(FxHashMap::default()));
     /// Whether this thread registered [`release_at_thread_end`].
     static AT_THREAD_END: Cell<bool> = const { Cell::new(false) };
 }
@@ -105,40 +104,10 @@ extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
 /// time would otherwise grow them without end); past it, names are built at every call.
 const MAX_CACHED: usize = 1 << 16;
 
-/// The address-keyed cache's hasher: the slice's address and length, mixed.
-#[derive(Clone, Copy, Default)]
-struct AddrHash;
-
-impl std::hash::BuildHasher for AddrHash {
-    type Hasher = AddrHasher;
-    fn build_hasher(&self) -> AddrHasher {
-        AddrHasher(0)
-    }
-}
-
-struct AddrHasher(u64);
-
-impl std::hash::Hasher for AddrHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.write_u64(u64::from(b));
-        }
-    }
-    fn write_u64(&mut self, x: u64) {
-        self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x51_7cc1_b727_220a_95);
-    }
-    fn write_usize(&mut self, x: usize) {
-        self.write_u64(x as u64);
-    }
-}
-
 /// [`name`]'s second level: by the components' FxHash.
 fn name_by_content(parts: &[&str]) -> Name {
     use std::hash::Hasher;
-    let mut hasher = rustc_hash::FxHasher::default();
+    let mut hasher = FxHasher::default();
     for p in parts {
         hasher.write(p.as_bytes());
         // a byte no UTF-8 component holds: ["ab", "c"] and ["a", "bc"] differ

@@ -7,7 +7,7 @@
 //! on it, so `leanchecker` replayed every declaration on one thread (lean-bench kernel-check:
 //! 2.7 s with v4.36.0-slean.1.5.0, 41 s with 1.6.0).
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_olean::closure::ModName;
 use slean_pack::adapter::PartInfo;
 use slean_pack::format::Ref;

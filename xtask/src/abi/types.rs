@@ -16,7 +16,7 @@
 
 use crate::abi::decls::Decls;
 use rayon::prelude::*;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_olean::closure::mod_name;
 use slean_olean::decode::ConstantInfo;
 use slean_olean::image::{Image, Ptr};
@@ -327,7 +327,7 @@ pub struct TypeDb {
     pub trivial: FxHashMap<String, Trivial>,
     /// The types that get views (set by [`TypeDb::emit_views`]); a reference to any other type is
     /// an untyped object.
-    pub emitted: Option<rustc_hash::FxHashSet<String>>,
+    pub emitted: Option<slean_base::hash::table::FxHashSet<String>>,
     /// Type name -> the classes whose instance Lean's deriving handler generated (set by
     /// [`TypeDb::find_derived`]; lean-derive implements them, spec 002 FR17).
     pub derived: FxHashMap<String, Vec<(&'static str, Vec<bool>)>>,

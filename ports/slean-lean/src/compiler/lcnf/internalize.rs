@@ -44,7 +44,7 @@ pub(crate) struct Internalize<'m, 'a> {
 pub(crate) struct Renumbering {
     /// The next id's number under `_uniq`.
     next: u64,
-    params: rustc_hash::FxHashSet<crate::compiler::lcnf::basic::FKey>,
+    params: slean_base::hash::table::FxHashSet<crate::compiler::lcnf::basic::FKey>,
     /// Binder names kept (spec 001 DEC-9, [`renumber_fvar_ids`]), not refreshed.
     keep_names: bool,
 }
@@ -652,7 +652,7 @@ fn normalize(
             unique_idents: false,
             renumber: Some(Renumbering {
                 next: 1,
-                params: rustc_hash::FxHashSet::default(),
+                params: slean_base::hash::table::FxHashSet::default(),
                 keep_names,
             }),
         };

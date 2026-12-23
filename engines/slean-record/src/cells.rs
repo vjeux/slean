@@ -11,7 +11,7 @@
 //! Lean would make a new one, without that write.
 
 use crate::{CURRENT, Fp, PerSession, Read, Recording, record_with, wrote};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 
 /// The mark of a cell the frame's command made ([`shared`]).
 pub(crate) const OWN: u8 = 4;

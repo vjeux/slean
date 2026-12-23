@@ -62,6 +62,8 @@ const TWO: &str = "Two-Copies:";
 enum Word {
     /// This path of the library's, or what lies in it, however it's imported.
     Path(&'static str),
+    /// The library's trait of this path, given to a type: `impl Hasher for X`.
+    Impl(&'static str),
     /// A method or a field of this name.
     Dot(&'static str),
     /// A method of this name, called with nothing: a field of it may be anything.
@@ -89,7 +91,7 @@ struct Question {
     words: &'static [Word],
 }
 
-use Word::{AtDot, Call, Dot, Ending, Ends, Is, Number, Path as In, Starts};
+use Word::{AtDot, Call, Dot, Ending, Ends, Impl, Is, Number, Path as In, Starts};
 
 const QUESTIONS: &[Question] = &[
     Question {
@@ -197,6 +199,12 @@ const QUESTIONS: &[Question] = &[
             Number(0xcbf2_9ce4_8422_2325),
             Number(0x100_0000_01b3),
         ],
+    },
+    Question {
+        name: "table-hash",
+        asks: "what does a table in memory go by?",
+        owner: &["engines/slean-base/src/hash"],
+        words: &[Impl("std::hash::Hasher")],
     },
     Question {
         name: "memory",
@@ -943,8 +951,8 @@ fn words_in(text: &str) -> Vec<Found> {
     // what each name here is short for: a `use` may stand below what uses it, and in another module of the file the name
     // may be another's, so all of them count
     let mut names: HashMap<&str, BTreeSet<&str>> = HashMap::new();
-    // each place where a path stands, with all that it may be
-    let mut paths: Vec<(usize, Vec<String>)> = Vec::new();
+    // each place where a path stands, with all that it may be, and whether it's a trait that a type gets there
+    let mut paths: Vec<(usize, Vec<String>, bool)> = Vec::new();
     // the modules that are imported whole: any name may be one of theirs
     let mut whole: BTreeSet<&str> = BTreeSet::new();
     for t in &toks {
@@ -953,7 +961,7 @@ fn words_in(text: &str) -> Vec<Found> {
                 Some(module) => drop(whole.insert(module)),
                 None => {
                     names.entry(name).or_default().insert(path);
-                    paths.push((t.line, vec![path.clone()]));
+                    paths.push((t.line, vec![path.clone()], false));
                 }
             }
         }
@@ -1013,7 +1021,8 @@ fn words_in(text: &str) -> Vec<Found> {
                         of.map(|m| format!("{m}{n}{below}")).collect()
                     }
                 };
-                paths.push((line, may_be));
+                let given = toks.get(i).map(|t| &t.kind) == Some(&Kind::Name("for".into()));
+                paths.push((line, may_be, given));
             }
             Kind::Text(t) => {
                 // (in the same statement, shortly after a name that speaks of a file's ending)
@@ -1042,7 +1051,7 @@ fn words_in(text: &str) -> Vec<Found> {
             _ => i += 1,
         }
     }
-    for (line, mut may_be) in paths {
+    for (line, mut may_be, given) in paths {
         for path in &mut may_be {
             if let Some(p) = path.strip_prefix("core::") {
                 *path = format!("std::{p}");
@@ -1051,6 +1060,7 @@ fn words_in(text: &str) -> Vec<Found> {
         let is = |path: &String, w: &Word| {
             let below = |p: &str| path.strip_prefix(p).is_some_and(|r| r.starts_with("::"));
             matches!(w, In(p) if path == p || below(p))
+                || given && matches!(w, Impl(p) if path == p)
         };
         // (shown as the first that a question goes by)
         let words = || QUESTIONS.iter().flat_map(|q| q.words);
@@ -1738,6 +1748,10 @@ mod tests {
             let text = format!("const A: u64 = {other};");
             assert_eq!(lines("content-hash", &text), [0usize; 0], "{other}");
         }
+        // a hasher of one's own, and not what only takes one
+        let own = "use std::hash::{Hash, Hasher};\nimpl Hash for K { fn hash<H: Hasher>(&self, h: &mut H) {} }\n\
+                   impl Hasher for Mine {}\nimpl std::hash::Hasher for Other {}\nimpl Mine { fn f(h: impl Hasher) {} }";
+        assert_eq!(lines("table-hash", own), [3, 4]);
         let stat = asked("same-file", "fn f() { m.ino(); st.st_ino; ino() }");
         assert_eq!(stat, [(1, ".ino".to_string()), (1, ".st_ino".to_string())]);
         let stat = "fn f() { m.modified(); s.modified; s.modified = true; b.modified(true) }";

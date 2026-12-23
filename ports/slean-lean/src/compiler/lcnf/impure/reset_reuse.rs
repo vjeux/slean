@@ -26,7 +26,7 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, ListApi, OptionApi};
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::name::fvar_cmp;

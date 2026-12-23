@@ -6,11 +6,11 @@
 //! C++ file for the design; this port keeps its traversal order, caches and reference
 //! counts, which decide what is cached and what Lean's allocator counts as heartbeats.
 
-use crate::fx::{FxHashMap, FxHashSet};
 use crate::instantiate::apply_beta;
 use crate::level::{update_max, update_succ};
 use crate::obj::*;
 use lean_obj::{LArray, Nat, Obj, Value};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 

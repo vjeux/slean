@@ -24,7 +24,7 @@ use lean_types::lean::meta::tactic::grind::types::{
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::sync::OnceLock;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{CongrArg, CongrKind, EGraphCore, ENodeData, node_flag};

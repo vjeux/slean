@@ -25,9 +25,9 @@
 //! their own record through `XDG_CACHE_HOME`; without a cache directory none is kept (every
 //! region is walked).
 
-use rustc_hash::FxHashMap;
 use slean_base::Cache;
 use slean_base::file::FileId;
+use slean_base::hash::table::FxHashMap;
 use slean_base::hash::{FNV1A_OFFSET, digest, fold};
 use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;

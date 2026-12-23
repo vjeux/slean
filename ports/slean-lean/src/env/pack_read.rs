@@ -33,7 +33,7 @@ use lean_types::lean::expr::{
 };
 use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
 use lean_types::{List, ListApi, Prod, ProdApi};
-use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_base::part::Part;
 use slean_olean::decode as od;
 use slean_pack::format::{Profile, Ref, value_kind};
@@ -2320,9 +2320,10 @@ pub struct Preload {
 }
 
 /// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
-static PRELOADED: crate::sync::Mutex<rustc_hash::FxHashSet<Digest>> = crate::sync::Mutex::new(
-    rustc_hash::FxHashSet::with_hasher(rustc_hash::FxBuildHasher),
-);
+static PRELOADED: crate::sync::Mutex<slean_base::hash::table::FxHashSet<Digest>> =
+    crate::sync::Mutex::new(slean_base::hash::table::FxHashSet::with_hasher(
+        slean_base::hash::table::FxBuildHasher,
+    ));
 
 /// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
 /// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
@@ -2841,7 +2842,7 @@ fn ref_shard(addr: usize) -> usize {
 /// A snapshot's references ([`slean_olean_abi::live::pack_ref`]) of the objects its packs' memos
 /// hold, by address, in [`REF_SHARDS`] shards.
 struct Refs {
-    shards: Vec<rustc_hash::FxHashMap<usize, u64>>,
+    shards: Vec<slean_base::hash::table::FxHashMap<usize, u64>>,
 }
 
 impl Refs {
@@ -2924,10 +2925,10 @@ fn snapshot_refs(packs: &[Option<Rc<PackMat>>]) -> Refs {
     });
     let parts = parts.into_inner().unwrap_or_else(|e| e.into_inner());
     // Each shard's map from every job's part of it, on threads.
-    let shards: Vec<rustc_hash::FxHashMap<usize, u64>> =
+    let shards: Vec<slean_base::hash::table::FxHashMap<usize, u64>> =
         slean_base::concurrency::par_map(REF_SHARDS, |i| {
             let n: usize = parts.iter().map(|p| p[i].len()).sum();
-            let mut m = rustc_hash::FxHashMap::default();
+            let mut m = slean_base::hash::table::FxHashMap::default();
             m.reserve(n);
             for p in &parts {
                 for &(a, w) in &p[i] {

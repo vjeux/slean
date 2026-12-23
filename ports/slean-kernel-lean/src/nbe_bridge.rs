@@ -45,7 +45,7 @@ use lean_types::prelude::*;
 
 /// A Lean object the stores' threads share: multi-threaded or persistent (lean-obj's `Shared`).
 type SharedObj = lean_obj::Shared<Obj>;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::sync::{Mutex, OnceLock};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl};
 use slean_term::{
@@ -566,7 +566,7 @@ pub fn kvmap_hash(kv: &Obj) -> u64 {
     use lean_types::containers::ProdApi as _;
     use lean_types::lean::data::kv_map::KVMapApi as _;
     use std::hash::Hasher as _;
-    let mut h = rustc_hash::FxHasher::default();
+    let mut h = slean_base::hash::table::FxHasher::default();
     if kv.is_scalar() {
         return h.finish();
     }

@@ -8,7 +8,7 @@ use super::{Res, Simp, SimpHost, dsimp, get_proof, mk_const, simp, with_new_lemm
 use crate::Checker;
 use crate::R;
 use crate::defeq::eqv;
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 

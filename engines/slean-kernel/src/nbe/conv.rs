@@ -973,7 +973,7 @@ mod tests {
         let substituted = w.replace(expanded, &mut b).expect("a value");
         assert_eq!(w.tag(substituted), Tag::Expansion);
         assert!(!w.names_any(substituted, &[a]).expect("no error"));
-        let mut locals = rustc_hash::FxHashMap::default();
+        let mut locals = slean_base::hash::table::FxHashMap::default();
         locals.insert(w.node(a).a, c);
         let term = w
             .term_of(expanded, &mut ReadBack::new(locals))

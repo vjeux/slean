@@ -16,7 +16,7 @@
 //! position); other parameters are not stored and do not appear.
 
 use crate::abi::types::{Field, Inductive, RustTy, Scalar, TypeDb, rust_ident, snake};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::{ExprId, ExprView, Terms};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;

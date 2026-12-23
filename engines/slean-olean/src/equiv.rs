@@ -8,7 +8,7 @@
 use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr};
 use crate::module::ModuleData;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 
 /// `ConstantInfo.thmInfo`'s constructor index (src/Lean/Declaration.lean).
 const DEFN_INFO: u8 = 1;

@@ -21,7 +21,7 @@ use crate::R;
 use crate::ctx::FOREIGN_FVAR;
 use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
 use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, eqv_key_of, inst};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_kernel::level::LevelOps as _;
 use slean_kernel::walk;
 use slean_term::TermsMut as _;

@@ -105,7 +105,7 @@ enum Imported {
 /// from it shares the header object).
 #[derive(Default)]
 struct ImportedCache {
-    map: rustc_hash::FxHashMap<(usize, usize, NKey), Imported>,
+    map: slean_base::hash::table::FxHashMap<(usize, usize, NKey), Imported>,
     /// The headers the keys name, kept alive so that no other header reuses an address.
     headers: Vec<Obj>,
 }
@@ -782,7 +782,8 @@ pub fn get_impure_decl_indices(
     let size =
         lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::cast_ref(st.field(1)).size();
     // `Std.HashSet.ofArray targets`: only its membership is read.
-    let target_set: rustc_hash::FxHashSet<NKey> = targets.iter().map(|n| NKey(n.clone())).collect();
+    let target_set: slean_base::hash::table::FxHashSet<NKey> =
+        targets.iter().map(|n| NKey(n.clone())).collect();
     let mut map = Indices::with_capacity(size);
     let mut i = size;
     for name in names.iter() {

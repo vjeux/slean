@@ -4,7 +4,7 @@
 //! module).
 
 use rayon::prelude::*;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_olean::closure::ClosureModule;
 use slean_olean::decode::{ConstantInfo, Decoder, DefinitionSafety, ReducibilityHints};
 use slean_olean::term::TermsSink;

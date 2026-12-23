@@ -287,7 +287,14 @@ fn mk_cast<C: SimpHost>(
         .map(|c| crate::assign::of_lctx_code(chk, c))
         .collect();
     let open = chk.ctx.mctx().open_locals.len();
-    let r = cast_steps(chk, x, ty, &steps, ctx, rustc_hash::FxHashMap::default());
+    let r = cast_steps(
+        chk,
+        x,
+        ty,
+        &steps,
+        ctx,
+        slean_base::hash::table::FxHashMap::default(),
+    );
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
@@ -300,9 +307,11 @@ fn cast_steps<C: SimpHost>(
     goal: ExprId,
     steps: &[EqInfo],
     ctx: Vec<ExprId>,
-    mut s: rustc_hash::FxHashMap<ExprId, ExprId>,
+    mut s: slean_base::hash::table::FxHashMap<ExprId, ExprId>,
 ) -> R<ExprId> {
-    let get = |s: &rustc_hash::FxHashMap<ExprId, ExprId>, v: ExprId| *s.get(&v).unwrap_or(&v);
+    let get = |s: &slean_base::hash::table::FxHashMap<ExprId, ExprId>, v: ExprId| {
+        *s.get(&v).unwrap_or(&v)
+    };
     let Some((&step, rest)) = steps.split_first() else {
         return Ok(get(&s, x));
     };
@@ -345,7 +354,7 @@ fn subst_step<C: SimpHost>(
     goal: ExprId,
     rest: &[EqInfo],
     ctx: Vec<ExprId>,
-    mut s: rustc_hash::FxHashMap<ExprId, ExprId>,
+    mut s: slean_base::hash::table::FxHashMap<ExprId, ExprId>,
     e: ExprId,
 ) -> R<ExprId> {
     let Some(ed) = chk.local_decl(e) else {

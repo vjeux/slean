@@ -1166,7 +1166,7 @@ fn mark_occurring_fvars(
     e: &Expr,
     ids: &[lean_types::lean::expr::FVarId],
     used: &mut [bool],
-    seen: &mut slean_leanobj::fx::FxHashSet<usize>,
+    seen: &mut slean_base::hash::table::FxHashSet<usize>,
 ) {
     use lean_types::lean::expr::ExprView;
     let mut todo: Vec<Expr> = vec![e.clone()];
@@ -1677,7 +1677,7 @@ fn elab_fun_value_telescope(
             .iter()
             .map(crate::data::vocab::local_context::ty)
             .collect();
-        let mut seen = slean_leanobj::fx::FxHashSet::default();
+        let mut seen = slean_base::hash::table::FxHashSet::default();
         mark_occurring_fvars(data.r#type(), &ids, &mut used, &mut seen);
         for t in &types {
             mark_occurring_fvars(t, &ids, &mut used, &mut seen);

@@ -11,7 +11,6 @@ slean-base = { path = "../slean-base" }
 slean-olean = { path = "../slean-olean" }
 slean-term = { path = "../slean-term" }
 blake3 = { workspace = true }
-rustc-hash = { workspace = true }
 zstd = { workspace = true }
 # slean-cdn (spec 035): the channels' index, and the Lake files of an object.
 serde = { workspace = true, features = ["derive"] }

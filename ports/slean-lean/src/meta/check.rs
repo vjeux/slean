@@ -13,7 +13,7 @@ use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
 use lean_obj::Nat;
 use lean_types::init::meta_types::TransparencyMode;
-use slean_leanobj::fx::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 
 crate::static_name! {
     C_CHECK = "Meta.check";

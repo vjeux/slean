@@ -9,7 +9,7 @@
 //! - [`Walk`] goes from part to part. Whoever looks for something in a term asks it for the next one.
 //! - [`Seen`] and [`Memo`] are for what a walk can't say: two terms side by side, or a term made anew from another.
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::{ExprId, ExprNode, Shape, Terms};
 use smallvec::SmallVec;
 use std::cell::RefCell;

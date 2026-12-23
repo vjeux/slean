@@ -6,7 +6,7 @@
 use super::{SimpHost, with_cfg};
 use crate::R;
 use crate::{Checker, Transparency, decline};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_kernel::level::LevelOps as _;
 use slean_kernel::walk;
 use slean_term::{ExprId, ExprView, LevelId, Terms as _, TermsMut as _};

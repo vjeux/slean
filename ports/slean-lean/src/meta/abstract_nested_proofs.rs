@@ -11,7 +11,7 @@ use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
 use lean_obj::LArray;
 use lean_types::lean::expr::BinderInfo;
-use slean_leanobj::fx::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 
 crate::static_name! {
     N_SORRY_AX = "sorryAx";

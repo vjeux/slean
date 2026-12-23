@@ -23,7 +23,7 @@ use lean_types::lean::expr::FVarId;
 use lean_types::lean_std::data::hash_set::basic::HashSet as LeanHashSet;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_rt::containers::hash_set::HashSetExt;
 
 type Res<T> = Result<T, Exception>;

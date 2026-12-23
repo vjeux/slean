@@ -7,7 +7,7 @@ use lean_types::lean::util::collect_f_vars::State;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use slean_leanobj::fx::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::{HashSetExt, TreeSetExt};
 

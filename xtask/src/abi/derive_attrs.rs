@@ -5,7 +5,7 @@
 use crate::abi::safe_views::fty;
 use crate::abi::types::{Field, Inductive, RustTy, TypeDb};
 use crate::abi::views::CtorView;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::{ExprId, ExprView, NatValue, Terms};
 use std::path::PathBuf;
 
