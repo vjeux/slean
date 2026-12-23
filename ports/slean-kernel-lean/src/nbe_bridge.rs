@@ -38,19 +38,21 @@ use lean_types::lean::declaration::{
     Declaration as LDecl, DeclarationView as LDeclView, DefinitionSafety as LSafety,
     DefinitionVal as LDefn,
 };
-use lean_types::lean::expr::{Expr, ExprView as LExprView, LiteralView};
-use lean_types::lean::level::{Level, LevelView as LLevelView};
+use lean_types::lean::expr::{Expr, ExprView as LExprView};
+use lean_types::lean::level::Level;
 use lean_types::prelude::*;
 
 /// A Lean object the stores' threads share: multi-threaded or persistent (lean-obj's `Shared`).
 type SharedObj = lean_obj::Shared<Obj>;
+use crate::codec::{self, Carry};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::sync::{Mutex, OnceLock};
 use slean_leanobj::decl::{self as lift, Constant};
-use slean_leanobj::form::binder_info_obj;
+use slean_leanobj::form::{Kept, Objects, Term, binder_info_obj};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl, Valued};
+use slean_term::form::{Form as _, View, ViewOf};
 use slean_term::{
-    ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, NameId, NatValue, Natural, Store, TermsMut,
+    ExprId, ExprView, FVarId, KVMap, LevelId, MDataId, NameId, NatValue, Store, StrId, TermsMut,
 };
 use slean_term::{Frozen, Terms};
 use std::time::Instant;
@@ -468,7 +470,7 @@ fn heartbeats_spent() -> bool {
 }
 
 /// Unfolding counts by constant of `st`, with Lean's names, in the order of the names.
-fn named_counts(st: &impl Terms, counts: &[(NameId, u64)]) -> Vec<(Name, u64)> {
+fn named_counts(st: &impl TermsMut, counts: &[(NameId, u64)]) -> Vec<(Name, u64)> {
     let mut counts = counts.to_vec();
     counts.sort_unstable();
     let mut enc = Enc::new(st);
@@ -528,16 +530,11 @@ fn inductive(env: &Environment, d: &LDecl, unfolds: bool) -> R<Environment> {
 // ---------------------------------------------------------------------------------------
 // Decoding live objects into a slean-term store.
 
-/// A small natural number as a `u32`; `None` past it.
-fn nat_u32(o: &lean_obj::Nat) -> Option<u32> {
-    o.as_obj().unbox().and_then(|v| u32::try_from(v).ok())
-}
-
 /// The metadata objects of the store's and the loaded constants' terms (spec 014 FR15, FR29, FR31,
 /// FR84): each object gets a slot, one for all of equal content, and its terms a marker map
 /// `[(anonymous, slot)]`, by which the kernel tells metadata apart as Lean's does, and which [`Enc`]
 /// gives back as the object. What only a check's own terms hold is in a table of the check's
-/// ([`Dec::marker`], [`LOCAL_KV`]).
+/// ([`Reader::marker`], [`LOCAL_KV`]).
 #[derive(Default)]
 struct KvTable {
     objs: Vec<SharedObj>,
@@ -724,7 +721,7 @@ impl Memo {
         self.collected = self.keep.len();
     }
 
-    /// An empty memo for a scratch decode ([`Dec::scratch`]: a constant's load, a value, the
+    /// An empty memo for a scratch decode ([`Reader::scratch`]: a constant's load, a value, the
     /// declaration's own terms), with the room the thread's last one grew ([`SCRATCH_MEMO`]): each
     /// such decode has a memo of its own, its entries gone with it, and a new table regrown entry
     /// by entry for each constant cost more than the decode's own inserts.
@@ -752,17 +749,17 @@ impl Memo {
     }
 }
 
-/// The names a decoding remembers: in its own memo, over the store's ([`Dec::base`]).
+/// The names a decoding remembers: in its own memo, over the store's ([`Reader::base`]).
 struct MemoNames<'a> {
     own: &'a mut Memo,
     base: Option<&'a Memo>,
     /// Whether a name is kept alive with its id: a scratch decoding's objects outlive its memo
-    /// ([`Dec::scratch`]).
+    /// ([`Reader::scratch`]).
     keep: bool,
 }
 
 impl crate::names::NameIds for MemoNames<'_> {
-    #[inline]
+    #[inline(always)]
     fn known(&self, addr: usize) -> Option<NameId> {
         let own = self.own.names.get(&addr);
         own.or_else(|| self.base.and_then(|b| b.names.get(&addr)))
@@ -806,8 +803,28 @@ thread_local! {
 /// The most entries a table of a memo kept for the next scratch decode has room for.
 const SCRATCH_ROOM: usize = 1 << 16;
 
+/// Lean's terms into the store `b` ([`crate::codec`]).
 struct Dec<'s, B: TermsMut> {
     b: &'s mut B,
+    r: Reader<'s>,
+}
+
+impl<'s, B: TermsMut> std::ops::Deref for Dec<'s, B> {
+    type Target = Reader<'s>;
+    fn deref(&self) -> &Reader<'s> {
+        &self.r
+    }
+}
+
+impl<B: TermsMut> std::ops::DerefMut for Dec<'_, B> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.r
+    }
+}
+
+/// What the kernel remembers of Lean's terms as it reads them, and what it makes of their variables, metavariables
+/// and metadata.
+struct Reader<'s> {
     m: Memo,
     /// Decode theorems' values too (otherwise left out).
     theorems: bool,
@@ -851,14 +868,234 @@ struct Dec<'s, B: TermsMut> {
     /// a name or level it holds an id for has that id in the overlay too (the overlay interns
     /// over the store, `slean_term::Local`), so it is not decoded again (spec 014 FR15).
     base: Option<&'s Memo>,
-    /// [`Dec::base`]'s expressions too: for a decoding that marks metadata as the store's does
+    /// [`Reader::base`]'s expressions too: for a decoding that marks metadata as the store's does
     /// (a loaded constant's terms), whose terms the store's ids are then; not for a declaration's own
-    /// terms, whose metadata may be its own ([`Dec::own_kvs`]).
+    /// terms, whose metadata may be its own ([`Reader::own_kvs`]).
     base_exprs: bool,
 }
 
+impl Reader<'_> {
+    /// spec 014 FR84: the number that stands for the metadata object `kv`: one for all of equal content,
+    /// as Lean's kernel compares metadata, whether the check's own terms hold it or a constant's.
+    fn marker(&self, kv: &Obj) -> u64 {
+        let mut held = self.kvt.lock().unwrap_or_else(|e| e.into_inner());
+        let Some((own, mine)) = self.own_kvs else {
+            return held.slot(kv);
+        };
+        let mut own = own.borrow_mut();
+        // A constant's, too, that the check's own terms hold: the store's table lacked it then.
+        if let Some(slot) = own.find(kv) {
+            return LOCAL_KV | slot;
+        }
+        if !mine {
+            return held.slot(kv);
+        }
+        held.find(kv).unwrap_or_else(|| LOCAL_KV | own.slot(kv))
+    }
+
+    /// The id of the level object at `addr`, in this decoding's memo or the store's.
+    #[inline]
+    fn memo_level(&self, addr: usize) -> Option<LevelId> {
+        self.m
+            .levels
+            .get(&addr)
+            .or_else(|| self.base.and_then(|b| b.levels.get(&addr)))
+            .copied()
+    }
+
+    /// The id of the expression object at `addr`, in this decoding's memo or (with
+    /// [`Reader::base_exprs`]) the store's.
+    #[inline]
+    fn memo_expr(&self, addr: usize) -> Option<ExprId> {
+        self.m
+            .exprs
+            .get(&addr)
+            .or_else(|| {
+                self.base
+                    .filter(|_| self.base_exprs)
+                    .and_then(|b| b.exprs.get(&addr))
+            })
+            .copied()
+    }
+
+    /// What is here for something the store can't hold as Lean has it: `why` is noted.
+    fn unfit<T>(&mut self, why: &'static str, stand_in: T) -> T {
+        self.unsupported.get_or_insert(why);
+        stand_in
+    }
+
+    /// A variable's index, or a block's parameter count: past 2^32, not one the store's terms hold.
+    fn index(&mut self, o: &lean_obj::Nat) -> u32 {
+        codec::index(o).unwrap_or_else(|| self.unfit(BIG_INDEX, 0))
+    }
+
+    fn name_id(&mut self, st: &mut impl TermsMut, n: &Name) -> NameId {
+        let ids = &mut MemoNames {
+            own: &mut self.m,
+            base: self.base,
+            keep: !self.scratch,
+        };
+        let id = crate::names::name_id(st, n, ids);
+        id.unwrap_or_else(|why| self.unfit(why.reason(), NameId::ANONYMOUS))
+    }
+
+    /// The number of the next free variable of a declaration, a query or its context, below
+    /// [`OUTSIDE_FVARS`]: past it, the declaration or the query is refused ([`Reader::unsupported`]).
+    fn next_fvar(&mut self, at: usize) -> u32 {
+        slean_term::number(at, OUTSIDE_FVARS).unwrap_or_else(|| self.unfit(BIG_INDEX, 0))
+    }
+
+    /// The checker's variable for `e`, something a query's terms name that has no type.
+    fn stranger(&mut self, e: &Expr, kind: slean_kernel::nbe::Stranger) -> u32 {
+        let id = OUTSIDE_FVARS + self.next_fvar(self.outside.len());
+        self.outside.push((id, e.clone(), kind));
+        id
+    }
+}
+
+/// Nothing stops it: what a store can't hold is noted ([`Reader::unsupported`]) and something else stands in its place.
+///
+/// A node with one reference (Lean's `is_likely_unshared`) has one parent, so it is met once: it's neither looked up
+/// nor remembered.
+impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
+    type Stop = std::convert::Infallible;
+
+    #[inline]
+    fn known(&mut self, _: &Objects<'o>, _: &mut B, e: Term<'o>) -> Option<ExprId> {
+        let o = e.0.obj();
+        (!o.is_likely_unshared()).then(|| self.memo_expr(o.addr()))?
+    }
+
+    #[inline]
+    fn found(&mut self, _: &B, e: Term<'o>, id: ExprId) -> Result<(), Self::Stop> {
+        let o = e.0.obj();
+        // (after something the store can't hold, a term isn't what Lean has: it answers for nothing later)
+        if !o.is_likely_unshared() && self.unsupported.is_none() {
+            self.m.exprs.insert(o.addr(), id);
+            if !self.scratch {
+                self.m.retain(o);
+            }
+        }
+        if let Some(t) = &mut self.by_id {
+            t.entry(id).or_insert_with(|| e.0.clone());
+        }
+        Ok(())
+    }
+
+    fn known_level(&mut self, _: &mut B, l: &'o Level) -> Option<LevelId> {
+        self.memo_level(l.obj().addr())
+    }
+
+    fn found_level(&mut self, l: &'o Level, id: LevelId) {
+        if self.unsupported.is_none() {
+            self.m.levels.insert(l.obj().addr(), id);
+            if !self.scratch {
+                self.m.retain(l.obj());
+            }
+        }
+    }
+
+    fn name(&mut self, _: &Objects<'o>, st: &mut B, n: &'o Name) -> Result<NameId, Self::Stop> {
+        Ok(self.name_id(st, n))
+    }
+
+    fn names(&mut self, n: &'o Name, id: NameId) {
+        if self.queued.insert(id) {
+            self.pending.push(n.clone());
+        }
+    }
+
+    fn bvar(&mut self, _: &mut B, i: &'o lean_obj::Nat) -> Result<u32, Self::Stop> {
+        Ok(self.index(i))
+    }
+
+    /// From 2^32 - 1 on, [`BIG_PROJ`], which no structure reaches (Lean refuses the projection).
+    fn field(&mut self, _: &mut B, i: &'o lean_obj::Nat) -> Result<u32, Self::Stop> {
+        Ok(codec::index(i).unwrap_or(BIG_PROJ))
+    }
+
+    fn nat(
+        &mut self,
+        _: &Objects<'o>,
+        st: &mut B,
+        _: Term<'o>,
+        n: &'o lean_obj::Nat,
+    ) -> Result<ExprView, Self::Stop> {
+        let n = codec::nat_value(st, n);
+        let n = n.unwrap_or_else(|_| self.unfit(NEGATIVE_LITERAL, NatValue::Small(0)));
+        Ok(ExprView::Nat(n))
+    }
+
+    fn text(&mut self, _: &Objects<'o>, st: &mut B, s: &'o LString) -> Result<StrId, Self::Stop> {
+        let id = codec::str_id(st, s);
+        Ok(id.unwrap_or_else(|why| self.unfit(why.reason(), st.intern_str(""))))
+    }
+
+    fn fvar(
+        &mut self,
+        _: &Objects<'o>,
+        st: &mut B,
+        e: Term<'o>,
+        x: &'o Name,
+    ) -> Result<ExprView, Self::Stop> {
+        let n = self.name_id(st, x);
+        if self.query && !self.m.fvars.contains_key(&n) {
+            // A variable the query's context does not declare: one the checker knows nothing of, as Lean's
+            // kernel takes it (reduced around, reported when its type is needed).
+            let id = self.stranger(e.0, slean_kernel::nbe::Stranger::FreeVar);
+            self.m.fvars.insert(n, id);
+        }
+        let next = self.next_fvar(self.m.fvars.len());
+        Ok(ExprView::FVar(FVarId(
+            *self.m.fvars.entry(n).or_insert(next),
+        )))
+    }
+
+    fn mvar(
+        &mut self,
+        _: &Objects<'o>,
+        st: &mut B,
+        e: Term<'o>,
+        m: &'o Name,
+    ) -> Result<ExprView, Self::Stop> {
+        let n = self.name_id(st, m);
+        if !self.query {
+            return Ok(ExprView::MVar(n));
+        }
+        // As a variable of no declaration.
+        let id = match self.mvars.get(&n) {
+            Some(&id) => id,
+            None => {
+                let id = self.stranger(e.0, slean_kernel::nbe::Stranger::MetaVar);
+                self.mvars.insert(n, id);
+                id
+            }
+        };
+        Ok(ExprView::FVar(FVarId(id)))
+    }
+
+    fn level_mvar(
+        &mut self,
+        _: &Objects<'o>,
+        st: &mut B,
+        m: &'o Name,
+    ) -> Result<NameId, Self::Stop> {
+        Ok(self.name_id(st, m))
+    }
+
+    fn mdata(
+        &mut self,
+        _: &Objects<'o>,
+        st: &mut B,
+        _: Term<'o>,
+        m: &'o LKVMap,
+    ) -> Result<Option<MDataId>, Self::Stop> {
+        Ok(Some(st.intern_mdata(kv_marker(self.marker(m.obj())))))
+    }
+}
+
 /// A constant of Lean's into the store ([`Dec::into_store`]). What the store can't hold is noted
-/// ([`Dec::unsupported`]) and something else stands in its place, so nothing fails.
+/// ([`Reader::unsupported`]) and something else stands in its place, so nothing fails.
 struct Lifting<'a, 's, B: TermsMut> {
     dec: &'a mut Dec<'s, B>,
     /// Whether definitions, theorems and opaque constants get their values, or [`ExprId::NONE`].
@@ -889,8 +1126,7 @@ impl<B: TermsMut> td::Parts<&Name, &Expr, &lean_obj::Nat> for Lifting<'_, '_, B>
 
 impl<'s, B: TermsMut> Dec<'s, B> {
     fn new(b: &'s mut B, m: Memo, theorems: bool, kvt: &'s SharedKvTable) -> Self {
-        Dec {
-            b,
+        let r = Reader {
             m,
             theorems,
             nested: 0,
@@ -907,344 +1143,39 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             own_kvs: None,
             base: None,
             base_exprs: false,
-        }
-    }
-
-    /// spec 014 FR84: the number that stands for the metadata object `kv`: one for all of equal content,
-    /// as Lean's kernel compares metadata, whether the check's own terms hold it or a constant's.
-    fn marker(&self, kv: &Obj) -> u64 {
-        let mut held = self.kvt.lock().unwrap_or_else(|e| e.into_inner());
-        let Some((own, mine)) = self.own_kvs else {
-            return held.slot(kv);
         };
-        let mut own = own.borrow_mut();
-        // A constant's, too, that the check's own terms hold: the store's table lacked it then.
-        if let Some(slot) = own.find(kv) {
-            return LOCAL_KV | slot;
-        }
-        if !mine {
-            return held.slot(kv);
-        }
-        held.find(kv).unwrap_or_else(|| LOCAL_KV | own.slot(kv))
+        Dec { b, r }
     }
 
-    /// The id of the level object at `addr`, in this decoding's memo or the store's.
-    #[inline]
-    fn memo_level(&self, addr: usize) -> Option<LevelId> {
-        self.m
-            .levels
-            .get(&addr)
-            .or_else(|| self.base.and_then(|b| b.levels.get(&addr)))
-            .copied()
-    }
-
-    /// The id of the expression object at `addr`, in this decoding's memo or (with
-    /// [`Dec::base_exprs`]) the store's.
-    #[inline]
-    fn memo_expr(&self, addr: usize) -> Option<ExprId> {
-        self.m
-            .exprs
-            .get(&addr)
-            .or_else(|| {
-                self.base
-                    .filter(|_| self.base_exprs)
-                    .and_then(|b| b.exprs.get(&addr))
-            })
-            .copied()
-    }
-
-    /// A variable's or projection's index, or a block's parameter count (a natural number
-    /// object): past 2^32, not one the store's terms hold ([`Dec::unsupported`]).
+    /// A block's parameter count (a natural number object): past 2^32, not one the store's terms hold
+    /// ([`Reader::unsupported`]).
     fn index(&mut self, o: &lean_obj::Nat) -> u32 {
-        nat_u32(o).unwrap_or_else(|| {
-            self.unsupported.get_or_insert(BIG_INDEX);
-            0
-        })
-    }
-
-    /// `s`, of fewer than `most` bytes: a longer one is not one the store holds, whose strings have
-    /// 32-bit lengths ([`Dec::unsupported`]).
-    fn string<'t>(&mut self, s: &'t str, most: u32) -> &'t str {
-        if slean_term::number(s.len(), most).is_none() {
-            self.unsupported.get_or_insert(BIG_STRING);
-            return "";
-        }
-        s
-    }
-
-    /// The number of the next free variable of a declaration, a query or its context, below
-    /// [`OUTSIDE_FVARS`]: past it, the declaration or the query is refused ([`Dec::unsupported`]).
-    fn next_fvar(&mut self, at: usize) -> u32 {
-        slean_term::number(at, OUTSIDE_FVARS).unwrap_or_else(|| {
-            self.unsupported.get_or_insert(BIG_INDEX);
-            0
-        })
-    }
-
-    /// A projection's index; from 2^32 - 1 on, [`BIG_PROJ`], which no structure reaches (Lean
-    /// v4.36's kernel takes 32-bit indices and refuses the others as invalid projections, as it
-    /// refuses one past a structure's fields; [`Enc`] gives such a projection back only as the
-    /// term it was decoded from).
-    fn proj_index(&mut self, o: &lean_obj::Nat) -> u32 {
-        nat_u32(o).filter(|&i| i < BIG_PROJ).unwrap_or(BIG_PROJ)
+        self.r.index(o)
     }
 
     /// A count of a constant's record (parameters, indices, fields, ...): past 2^32, not one
-    /// the store's records hold ([`Dec::unsupported`]).
+    /// the store's records hold ([`Reader::unsupported`]).
     fn count(&mut self, o: &lean_obj::Nat) -> u32 {
-        nat_u32(o).unwrap_or_else(|| {
-            self.unsupported.get_or_insert(BIG_INDEX);
-            0
-        })
+        self.r.index(o)
     }
 
     fn name(&mut self, n: &Name) -> NameId {
-        let ids = &mut MemoNames {
-            own: &mut self.m,
-            base: self.base,
-            keep: !self.scratch,
-        };
-        crate::names::name_id(self.b, n, ids).unwrap_or_else(|why| {
-            self.unsupported.get_or_insert(why.reason());
-            NameId::ANONYMOUS
-        })
+        self.r.name_id(self.b, n)
     }
 
     fn names(&mut self, l: &List<Name>) -> Vec<NameId> {
         l.iter().map(|n| self.name(n)).collect()
     }
 
-    fn level(&mut self, l: &Level) -> LevelId {
-        if let Some(id) = self.memo_level(l.obj().addr()) {
-            return id;
-        }
-        let v = match l.view() {
-            LLevelView::Succ { a0 } => LevelView::Succ(self.level(a0)),
-            LLevelView::Max { a0, a1 } => {
-                let (a, b) = (self.level(a0), self.level(a1));
-                LevelView::Max(a, b)
-            }
-            LLevelView::Imax { a0, a1 } => {
-                let (a, b) = (self.level(a0), self.level(a1));
-                LevelView::IMax(a, b)
-            }
-            LLevelView::Param { a0 } => LevelView::Param(self.name(a0)),
-            LLevelView::Mvar { a0 } => LevelView::MVar(self.name(id_name(a0))),
-            _ => LevelView::Zero,
-        };
-        let id = self.b.intern_level(v);
-        // As a name's ([`Dec::name`]).
-        if self.unsupported.is_none() {
-            self.m.levels.insert(l.obj().addr(), id);
-            if !self.scratch {
-                self.m.retain(l.obj());
-            }
-        }
-        id
-    }
-
-    /// Children first, with an explicit stack; a node's children's ids are the last ones on the
-    /// `done` stack when it is built, a leaf (a variable, sort, constant or literal) built when it
-    /// is first reached. A node with one reference (Lean's `is_likely_unshared`) has one parent,
-    /// so a walk reaches it once: it is neither looked up nor entered in the memo.
+    /// The term `root` in the store.
     fn expr(&mut self, root: &Expr) -> ExprId {
-        self.nested = self.nested.max(root.approx_depth());
-        if let Some(id) = self.memo_expr(root.obj().addr()) {
+        self.r.nested = self.r.nested.max(root.approx_depth());
+        if let Some(id) = self.r.memo_expr(root.obj().addr()) {
             return id;
         }
-        let mut stack: Vec<(&Expr, bool)> = vec![(root, false)];
-        let mut done: Vec<ExprId> = Vec::new();
-        while let Some((e, expanded)) = stack.pop() {
-            let v = if !expanded {
-                if !e.obj().is_likely_unshared()
-                    && let Some(id) = self.memo_expr(e.obj().addr())
-                {
-                    done.push(id);
-                    continue;
-                }
-                let view = e.view();
-                let kids: [Option<&Expr>; 3] = match view {
-                    LExprView::App { r#fn, arg } => [Some(r#fn), Some(arg), None],
-                    LExprView::Lam {
-                        binder_type, body, ..
-                    }
-                    | LExprView::ForallE {
-                        binder_type, body, ..
-                    } => [Some(binder_type), Some(body), None],
-                    LExprView::LetE {
-                        r#type,
-                        value,
-                        body,
-                        ..
-                    } => [Some(r#type), Some(value), Some(body)],
-                    LExprView::Mdata { expr, .. } => [Some(expr), None, None],
-                    LExprView::Proj { r#struct, .. } => [Some(r#struct), None, None],
-                    _ => [None, None, None],
-                };
-                if kids[0].is_none() {
-                    self.leaf(e, view)
-                } else {
-                    stack.push((e, true));
-                    for k in kids.into_iter().flatten().rev() {
-                        stack.push((k, false));
-                    }
-                    continue;
-                }
-            } else {
-                self.interior(e, &mut done)
-            };
-            let id = self.b.intern_expr(v);
-            // As a name's ([`Dec::name`]).
-            if !e.obj().is_likely_unshared() && self.unsupported.is_none() {
-                self.m.exprs.insert(e.obj().addr(), id);
-                if !self.scratch {
-                    self.m.retain(e.obj());
-                }
-            }
-            if let Some(t) = &mut self.by_id {
-                t.entry(id).or_insert_with(|| e.clone());
-            }
-            done.push(id);
-        }
-        done.pop().expect("the root's id")
-    }
-
-    /// The view of an expression with children, whose ids are the last ones on `done`
-    /// ([`Dec::expr`]).
-    fn interior(&mut self, e: &Expr, done: &mut Vec<ExprId>) -> ExprView {
-        let view = e.view();
-        let n = match view {
-            LExprView::App { .. } | LExprView::Lam { .. } | LExprView::ForallE { .. } => 2,
-            LExprView::LetE { .. } => 3,
-            _ => 1,
-        };
-        let base = done.len() - n;
-        let mut k = [ExprId::NONE; 3];
-        k[..n].copy_from_slice(&done[base..]);
-        done.truncate(base);
-        match view {
-            LExprView::App { .. } => ExprView::App(k[0], k[1]),
-            LExprView::Lam {
-                binder_name,
-                binder_info,
-                ..
-            } => {
-                let n = self.name(binder_name);
-                ExprView::Lam(n, k[0], k[1], slean_leanobj::form::binder_info(binder_info))
-            }
-            LExprView::ForallE {
-                binder_name,
-                binder_info,
-                ..
-            } => {
-                let n = self.name(binder_name);
-                ExprView::Pi(n, k[0], k[1], slean_leanobj::form::binder_info(binder_info))
-            }
-            LExprView::LetE {
-                decl_name, nondep, ..
-            } => {
-                let n = self.name(decl_name);
-                ExprView::Let(n, k[0], k[1], k[2], nondep)
-            }
-            LExprView::Mdata { data_0, .. } => {
-                let m = kv_marker(self.marker(data_0.obj()));
-                ExprView::MData(self.b.intern_mdata(m), k[0])
-            }
-            LExprView::Proj { type_name, idx, .. } => {
-                let s = self.name(type_name);
-                if self.queued.insert(s) {
-                    self.pending.push(type_name.clone());
-                }
-                ExprView::Proj(s, self.proj_index(idx), k[0])
-            }
-            _ => unreachable!("an expression with children"),
-        }
-    }
-
-    /// The checker's variable for `e`, something a query's terms name that has no type.
-    fn stranger(&mut self, e: &Expr, kind: slean_kernel::nbe::Stranger) -> u32 {
-        let id = OUTSIDE_FVARS + self.next_fvar(self.outside.len());
-        self.outside.push((id, e.clone(), kind));
+        let mut kept = Kept::default();
+        let Ok(id) = codec::new_expr(&Objects::new(&mut kept), self.b, Term(root), &mut self.r);
         id
-    }
-
-    /// A leaf expression's view: a variable, sort, constant or literal.
-    fn leaf(&mut self, e: &Expr, view: LExprView<'_>) -> ExprView {
-        match view {
-            LExprView::Bvar { de_bruijn_index } => ExprView::BVar(self.index(de_bruijn_index)),
-            LExprView::Fvar { fvar_id } => {
-                let n = self.name(id_name(fvar_id));
-                if self.query && !self.m.fvars.contains_key(&n) {
-                    // A variable the query's context does not declare: one the checker knows
-                    // nothing of, as Lean's kernel takes it (reduced around, reported when its
-                    // type is needed).
-                    let id = self.stranger(e, slean_kernel::nbe::Stranger::FreeVar);
-                    self.m.fvars.insert(n, id);
-                }
-                let next = self.next_fvar(self.m.fvars.len());
-                ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
-            }
-            LExprView::Mvar { mvar_id } => {
-                let n = self.name(id_name(mvar_id));
-                if !self.query {
-                    return ExprView::MVar(n);
-                }
-                // As a variable of no declaration.
-                let id = match self.mvars.get(&n) {
-                    Some(&id) => id,
-                    None => {
-                        let id = self.stranger(e, slean_kernel::nbe::Stranger::MetaVar);
-                        self.mvars.insert(n, id);
-                        id
-                    }
-                };
-                ExprView::FVar(FVarId(id))
-            }
-            LExprView::Sort { u } => ExprView::Sort(self.level(u)),
-            LExprView::Const { decl_name, us } => {
-                let n = self.name(decl_name);
-                if self.queued.insert(n) {
-                    self.pending.push(decl_name.clone());
-                }
-                let ls: smallvec::SmallVec<[LevelId; 4]> =
-                    us.iter().map(|l| self.level(l)).collect();
-                ExprView::Const(n, self.b.intern_levels(&ls))
-            }
-            LExprView::Lit { a0 } => match a0.view() {
-                LiteralView::NatVal { val } => match val.limbs() {
-                    None => ExprView::Nat(NatValue::Small(
-                        val.as_obj()
-                            .unbox()
-                            .expect("a natural number without limbs is a scalar")
-                            as u64,
-                    )),
-                    Some(_)
-                        if lean_obj::Int::cast_ref(val.as_obj())
-                            .parts()
-                            .is_some_and(|(neg, _)| neg) =>
-                    {
-                        self.unsupported.get_or_insert(NEGATIVE_LITERAL);
-                        ExprView::Nat(NatValue::Small(0))
-                    }
-                    // Below 2^64 (a big number object from 2^63 on): the store's literals
-                    // below 2^64 are small ones, as the kernel's arithmetic makes them, so
-                    // that equal literals are one term.
-                    Some(limbs) => {
-                        let n = Natural::from_limbs(limbs.to_vec());
-                        ExprView::Nat(match n.to_u64() {
-                            Some(v) => NatValue::Small(v),
-                            None => NatValue::Big(self.b.intern_big_nat(n)),
-                        })
-                    }
-                },
-                LiteralView::StrVal { val } => {
-                    let s = self.string(val.as_str(), u32::MAX);
-                    ExprView::Str(self.b.intern_str(s))
-                }
-                _ => unreachable!("a literal"),
-            },
-            _ => unreachable!("a leaf expression"),
-        }
     }
 
     fn queue_name(&mut self, n: &Name) {
@@ -1352,9 +1283,9 @@ struct Loader<'e> {
     asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
     /// The metadata objects of the loaded constants' terms ([`Known::kvt`]).
     kvt: &'e SharedKvTable,
-    /// Those the check's own terms hold ([`Dec::own_kvs`]).
+    /// Those the check's own terms hold ([`Reader::own_kvs`]).
     own_kvs: Option<&'e OwnKvTable>,
-    /// The store's memo ([`Known::memo`], [`Dec::base`]).
+    /// The store's memo ([`Known::memo`], [`Reader::base`]).
     memo: &'e Memo,
     /// Where a Meta question's constants are looked up instead of [`Loader::env`]: the environment
     /// it is in now ([`with_persistent_meta_checker`]).
@@ -1784,7 +1715,7 @@ thread_local! {
     /// `SLEAN_LOG=fast-kernel-all`).
     static KEPT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// Why the current check's own terms are not the fast kernel's to check, if they are not
-    /// ([`Dec::unsupported`]).
+    /// ([`Reader::unsupported`]).
     static UNSUPPORTED: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
     /// The current check's rejection as Lean's exception, its terms encoded while the check's own
     /// terms are there (spec 014 FR31): `Some` when the kernel gave its kind.
@@ -2315,19 +2246,16 @@ fn decode_own_into(
 }
 
 /// Why a check whose terms hold a natural number literal with a negative number is refused
-/// ([`Dec::unsupported`], DIFFERENCES.md).
+/// ([`Reader::unsupported`], DIFFERENCES.md).
 const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative number";
 /// The checker's ids of the free variables a query's terms hold and its context does not declare
-/// ([`Dec::outside`]): past any variable the checker makes.
+/// ([`Reader::outside`]): past any variable the checker makes.
 const OUTSIDE_FVARS: u32 = 1 << 30;
-/// The projection index of every index from 2^32 - 1 on ([`Dec::proj_index`]).
+/// The place of every field from 2^32 - 1 on, which no structure has: Lean refuses the projection.
 const BIG_PROJ: u32 = u32::MAX;
 /// Why a check whose terms hold an index or a count past 2^32 is refused
-/// ([`Dec::unsupported`], DIFFERENCES.md).
+/// ([`Reader::unsupported`], DIFFERENCES.md).
 const BIG_INDEX: &str = "an index or a count past 2^32";
-/// Why a check whose terms hold a string of 2^32 - 1 bytes or more is refused
-/// ([`Dec::unsupported`], DIFFERENCES.md).
-const BIG_STRING: &str = crate::names::Unfit::LongString.reason();
 
 /// What `add_mutual` refuses a mutual block for before it looks at any of its definitions, with Lean's
 /// messages (spec 014 FR31; `src/kernel/environment.cpp`, v4.36.0). The rest of its checks are the
@@ -2466,173 +2394,131 @@ fn set_value(c: &mut ConstantInfo, value: ExprId) {
     }
 }
 
-/// Lean objects for slean-term terms: the constants slean-kernel generates for an inductive
-/// declaration, added to the environment by the fast kernel (spec 014 FR15). `None` for a
-/// term Lean's generated constants never hold (free variables, metavariables, metadata, numerals
-/// past 2^64).
-pub(crate) struct Enc<'t, T: Terms> {
+/// Lean's terms for a store's: the constants slean-kernel generates for an inductive declaration, added to the
+/// environment by the fast kernel (spec 014 FR15), and the answers to its queries. `None` for a term that no Lean
+/// object is: a variable of the checker's own, metadata or a field's place whose object it doesn't have.
+pub(crate) struct Enc<'t, T: TermsMut> {
     t: &'t T,
+    w: Writer<'t>,
+}
+
+/// What [`Enc`] remembers of the objects it made.
+#[derive(Default)]
+struct Writer<'t> {
     names: FxHashMap<NameId, Name>,
     levels: FxHashMap<LevelId, Level>,
     exprs: FxHashMap<ExprId, Expr>,
     /// The objects of the free variables a query's answer may hold, by the checker's variable
     /// ([`kernel_query`]).
     fvars: FxHashMap<u32, Expr>,
-    /// The metadata objects its terms may hold: the store's and the check's own ([`Dec::marker`]).
+    /// The metadata objects its terms may hold: the store's and the check's own ([`Reader::marker`]).
     kvs: Option<(&'t SharedKvTable, &'t OwnKvTable)>,
 }
 
-impl<'t, T: Terms> Enc<'t, T> {
+impl<'a, T: TermsMut> Carry<T, Objects<'a>> for Writer<'_> {
+    /// No Lean object is this term.
+    type Stop = ();
+
+    fn known(&mut self, t: &T, g: &mut Objects<'a>, e: ExprId) -> Option<Term<'a>> {
+        let known = self.exprs.get(&e).or_else(|| match t.expr_view(e) {
+            ExprView::FVar(FVarId(i)) => self.fvars.get(&i),
+            _ => None,
+        });
+        known.map(|x| g.term(x.clone()))
+    }
+    fn found(&mut self, _: &Objects<'a>, e: ExprId, x: Term<'a>) -> Result<(), ()> {
+        self.exprs.insert(e, x.0.clone());
+        Ok(())
+    }
+    fn known_level(&mut self, g: &mut Objects<'a>, l: LevelId) -> Option<&'a Level> {
+        self.levels.get(&l).map(|x| g.keep(x.clone()))
+    }
+    fn found_level(&mut self, l: LevelId, x: &'a Level) {
+        self.levels.insert(l, x.clone());
+    }
+    fn name(&mut self, t: &T, g: &mut Objects<'a>, n: NameId) -> Result<&'a Name, ()> {
+        Ok(g.keep(crate::names::name_obj(t, n, &mut self.names)))
+    }
+    fn bvar(&mut self, g: &mut Objects<'a>, i: u32) -> Result<&'a lean_obj::Nat, ()> {
+        Ok(g.mk_index(i))
+    }
+    fn field(&mut self, g: &mut Objects<'a>, i: u32) -> Result<&'a lean_obj::Nat, ()> {
+        (i != BIG_PROJ).then(|| g.mk_index(i)).ok_or(())
+    }
+    fn nat(
+        &mut self,
+        t: &T,
+        g: &mut Objects<'a>,
+        _: ExprId,
+        n: NatValue,
+    ) -> Result<ViewOf<Objects<'a>>, ()> {
+        Ok(View::Nat(g.keep(codec::nat_obj(t, n))))
+    }
+    fn text(&mut self, t: &T, g: &mut Objects<'a>, s: StrId) -> Result<&'a LString, ()> {
+        Ok(g.mk_str(t.str(s)))
+    }
+    fn fvar(
+        &mut self,
+        _: &T,
+        _: &mut Objects<'a>,
+        _: ExprId,
+        _: FVarId,
+    ) -> Result<ViewOf<Objects<'a>>, ()> {
+        Err(())
+    }
+    fn mvar(
+        &mut self,
+        t: &T,
+        g: &mut Objects<'a>,
+        _: ExprId,
+        m: NameId,
+    ) -> Result<ViewOf<Objects<'a>>, ()> {
+        Ok(View::MVar(self.name(t, g, m)?))
+    }
+    fn level_mvar(&mut self, t: &T, g: &mut Objects<'a>, m: NameId) -> Result<&'a Name, ()> {
+        self.name(t, g, m)
+    }
+    fn mdata(
+        &mut self,
+        t: &T,
+        g: &mut Objects<'a>,
+        _: ExprId,
+        m: MDataId,
+    ) -> Result<Option<&'a LKVMap>, ()> {
+        let kv = match t.mdata(m).0.as_slice() {
+            // An export's.
+            [] => LKVMap::mk(List::nil()),
+            [(_, slean_term::DataValue::Kept(slean_term::Keeper::Declarations, k))] => {
+                let (held, own) = self.kvs.ok_or(())?;
+                let kv = if k & LOCAL_KV != 0 {
+                    own.borrow().get(k & !LOCAL_KV)
+                } else {
+                    held.lock().unwrap_or_else(|e| e.into_inner()).get(*k)
+                };
+                lean_obj::Value::from_obj(kv.ok_or(())?)
+            }
+            _ => return Err(()),
+        };
+        Ok(Some(g.keep(kv)))
+    }
+}
+
+impl<'t, T: TermsMut> Enc<'t, T> {
     pub(crate) fn new(t: &'t T) -> Self {
         Enc {
             t,
-            names: FxHashMap::default(),
-            levels: FxHashMap::default(),
-            exprs: FxHashMap::default(),
-            fvars: FxHashMap::default(),
-            kvs: None,
+            w: Writer::default(),
         }
     }
 
     pub(crate) fn name(&mut self, n: NameId) -> Name {
-        crate::names::name_obj(self.t, n, &mut self.names)
+        crate::names::name_obj(self.t, n, &mut self.w.names)
     }
 
-    fn level(&mut self, l: LevelId) -> Option<Level> {
-        if let Some(o) = self.levels.get(&l) {
-            return Some(o.clone());
-        }
-        let o = match self.t.level_view(l) {
-            LevelView::Zero => Level::zero(),
-            LevelView::Succ(a) => Level::succ(self.level(a)?),
-            LevelView::Max(a, b) => {
-                let (a, b) = (self.level(a)?, self.level(b)?);
-                Level::max(a, b)
-            }
-            LevelView::IMax(a, b) => {
-                let (a, b) = (self.level(a)?, self.level(b)?);
-                Level::imax(a, b)
-            }
-            LevelView::Param(n) => Level::param(self.name(n)),
-            LevelView::MVar(n) => Level::mvar(lean_obj::retype(self.name(n))),
-        };
-        self.levels.insert(l, o.clone());
-        Some(o)
-    }
-
-    fn levels(&mut self, ls: slean_term::LevelsId) -> Option<List<Level>> {
-        let ids = self.t.levels(ls).to_vec();
-        let mut v = Vec::with_capacity(ids.len());
-        for l in ids {
-            v.push(self.level(l)?);
-        }
-        Some(List::from_vec(v))
-    }
-
-    /// Children first, with an explicit stack (generated types nest as deep as their inputs).
-    fn expr(&mut self, root: ExprId) -> Option<Expr> {
-        let mut stack = vec![(root, false)];
-        while let Some((e, expanded)) = stack.pop() {
-            if self.exprs.contains_key(&e) {
-                continue;
-            }
-            let v = self.t.expr_view(e);
-            if !expanded {
-                stack.push((e, true));
-                match v {
-                    ExprView::App(f, a) => {
-                        stack.push((a, false));
-                        stack.push((f, false));
-                    }
-                    ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                        stack.push((b, false));
-                        stack.push((t, false));
-                    }
-                    ExprView::Let(_, t, val, b, _) => {
-                        stack.push((b, false));
-                        stack.push((val, false));
-                        stack.push((t, false));
-                    }
-                    ExprView::Proj(_, _, s) => stack.push((s, false)),
-                    ExprView::MData(_, x) => stack.push((x, false)),
-                    _ => {}
-                }
-                continue;
-            }
-            let get = |m: &FxHashMap<ExprId, Expr>, x: ExprId| m.get(&x).cloned();
-            let nat_lit = |n: lean_obj::Nat| Expr::lit(lean_types::lean::expr::Literal::nat_val(n));
-            let o = match v {
-                ExprView::BVar(i) => Expr::bvar(lean_obj::Nat::from_u64(u64::from(i))),
-                ExprView::Sort(l) => Expr::sort(self.level(l)?),
-                ExprView::Const(c, ls) => {
-                    let n = self.name(c);
-                    Expr::r#const(n, self.levels(ls)?)
-                }
-                ExprView::App(f, a) => Expr::app(get(&self.exprs, f)?, get(&self.exprs, a)?),
-                ExprView::Lam(n, t, b, bi) => {
-                    let n = self.name(n);
-                    Expr::lam(
-                        n,
-                        get(&self.exprs, t)?,
-                        get(&self.exprs, b)?,
-                        binder_info_obj(bi),
-                    )
-                }
-                ExprView::Pi(n, t, b, bi) => {
-                    let n = self.name(n);
-                    Expr::forall_e(
-                        n,
-                        get(&self.exprs, t)?,
-                        get(&self.exprs, b)?,
-                        binder_info_obj(bi),
-                    )
-                }
-                ExprView::Let(n, t, val, b, nondep) => {
-                    let n = self.name(n);
-                    Expr::let_e(
-                        n,
-                        get(&self.exprs, t)?,
-                        get(&self.exprs, val)?,
-                        get(&self.exprs, b)?,
-                        nondep,
-                    )
-                }
-                ExprView::Nat(NatValue::Small(k)) => nat_lit(lean_obj::Nat::from_u64(k)),
-                ExprView::Nat(NatValue::Big(n)) => nat_lit(self.t.nat(n).into()),
-                ExprView::Str(s) => Expr::lit(lean_types::lean::expr::Literal::str_val(
-                    LString::new(self.t.str(s)),
-                )),
-                ExprView::Proj(s, i, x) => {
-                    if i == BIG_PROJ {
-                        return None;
-                    }
-                    let s = self.name(s);
-                    Expr::proj(
-                        s,
-                        lean_obj::Nat::from_u64(u64::from(i)),
-                        get(&self.exprs, x)?,
-                    )
-                }
-                ExprView::FVar(FVarId(i)) => self.fvars.get(&i)?.clone(),
-                ExprView::MVar(n) => Expr::mvar(lean_obj::retype(self.name(n))),
-                ExprView::MData(m, x) => match self.t.mdata(m).0.as_slice() {
-                    // An export's.
-                    [] => Expr::mdata(LKVMap::mk(List::nil()), get(&self.exprs, x)?),
-                    [(_, slean_term::DataValue::Kept(slean_term::Keeper::Declarations, k))] => {
-                        let (held, own) = self.kvs?;
-                        let kv = if k & LOCAL_KV != 0 {
-                            own.borrow().get(k & !LOCAL_KV)?
-                        } else {
-                            held.lock().unwrap_or_else(|e| e.into_inner()).get(*k)?
-                        };
-                        Expr::mdata(lean_obj::Value::from_obj(kv), get(&self.exprs, x)?)
-                    }
-                    _ => return None,
-                },
-            };
-            self.exprs.insert(e, o);
-        }
-        self.exprs.get(&root).cloned()
+    fn expr(&mut self, e: ExprId) -> Option<Expr> {
+        let mut kept = Kept::default();
+        let x = codec::expr(self.t, &mut Objects::new(&mut kept), e, &mut self.w);
+        x.ok().map(|x| x.0.clone())
     }
 
     /// A constant as Lean's `ConstantInfo` (a generated one, or an export's: [`crate::exported_env`]);
@@ -2642,7 +2528,41 @@ impl<'t, T: Terms> Enc<'t, T> {
     }
 }
 
-impl<T: Terms> td::Parts<NameId, ExprId, u32> for Enc<'_, T> {
+/// Lean's constants into a store and back into objects, as a check reads them and an answer gives them back: `each` gets
+/// the store and, for each of the constants, what it is there and what came back. For the tests: no check needs the way
+/// back at once.
+#[doc(hidden)]
+pub fn there_and_back<'c>(
+    constants: impl Iterator<Item = &'c LInfo>,
+    mut each: impl FnMut(
+        &'c LInfo,
+        &slean_term::Builder<'_>,
+        Result<(ConstantInfo, Option<LInfo>), &'static str>,
+    ),
+) {
+    let store = Store::new();
+    let mut b = store.builder();
+    let (kvt, own_kvs) = (SharedKvTable::default(), OwnKvTable::default());
+    let mut dec = Dec::new(&mut b, Memo::default(), true, &kvt);
+    let read: Vec<_> = constants
+        .map(|c| {
+            let k = dec.into_store(lift::constant(c), [true; 3]);
+            (c, dec.unsupported.take().map_or(Ok(k), Err))
+        })
+        .collect();
+    let mut enc = Enc::new(&b);
+    enc.w.kvs = Some((&kvt, &own_kvs));
+    for (c, k) in read {
+        let k = k.map(|k| {
+            let back = enc.constant(&k);
+            (k, back)
+        });
+        each(c, &b, k);
+    }
+    b.give_back();
+}
+
+impl<T: TermsMut> td::Parts<NameId, ExprId, u32> for Enc<'_, T> {
     type Name = Name;
     type Expr = Expr;
     type Count = lean_obj::Nat;
@@ -2959,7 +2879,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             let outcome = match r {
                 Ok(generated) => {
                     let mut enc = Enc::new(st);
-                    enc.kvs = Some((&known.kvt, &own_kvs));
+                    enc.w.kvs = Some((&known.kvt, &own_kvs));
                     let mut out = env.clone();
                     let mut all = true;
                     for c in &generated {
@@ -3163,7 +3083,8 @@ pub(crate) fn kernel_query(
                 let held = held.chain(terms.args.iter().copied());
                 let loose = held.map(|e| dec.b.expr(e).loose_bvar_range()).max();
                 for k in 0..loose.unwrap_or(0) as usize {
-                    let i = dec.next_fvar(dec.m.fvars.len() + k);
+                    let at = dec.m.fvars.len() + k;
+                    let i = dec.next_fvar(at);
                     let x = dec.b.mk_fvar(slean_term::FVarId(i));
                     terms.loose.push(x);
                 }
@@ -3176,9 +3097,9 @@ pub(crate) fn kernel_query(
                 match answer {
                     Ok(slean_kernel::nbe::QueryAnswer::Term(e)) => {
                         let mut enc = Enc::new(w.terms());
-                        enc.exprs = by_id;
-                        enc.fvars = fvars;
-                        enc.kvs = Some((kvt, &own_kvs));
+                        enc.w.exprs = by_id;
+                        enc.w.fvars = fvars;
+                        enc.w.kvs = Some((kvt, &own_kvs));
                         enc.expr(e)
                             .map(|e| Ok(e.into_obj()))
                             .ok_or_else(|| "a term not given back".into())
@@ -3341,7 +3262,7 @@ fn stopped_at_limit(
 /// reference names its own (`_kernel_fresh.<n>`), the environment with `d` for a rejection of a
 /// value checked with its declaration visible.
 #[allow(clippy::too_many_arguments)]
-fn encode_rejection<T: Terms>(
+fn encode_rejection<T: TermsMut>(
     env: &Environment,
     d: Option<&LDecl>,
     t: &T,
@@ -3354,13 +3275,13 @@ fn encode_rejection<T: Terms>(
     use crate::exception::KernelError as K;
     use slean_kernel::error::Detail as D;
     let mut enc = Enc::new(t);
-    enc.exprs = by_id;
-    enc.kvs = Some((kvt, own_kvs));
+    enc.w.exprs = by_id;
+    enc.w.kvs = Some((kvt, own_kvs));
     // The declaration's own free variables (`declHasFVars`'s expression holds them: Lean's
     // tests/elab/issue14484.lean), as its decoding numbered them.
     for &(i, n) in decl_fvars {
         let n = enc.name(n);
-        enc.fvars.insert(i, Expr::fvar(lean_obj::retype(n)));
+        enc.w.fvars.insert(i, Expr::fvar(lean_obj::retype(n)));
     }
     let mut ex_env = if rej.in_value {
         env.add_unchecked(d?).ok()?
@@ -3403,7 +3324,7 @@ fn encode_rejection<T: Terms>(
         None => crate::local_ctx::LocalCtx::new(),
     };
     if let Some((_, fvars)) = base {
-        enc.fvars = fvars;
+        enc.w.fvars = fvars;
     }
     let mut ngen = crate::local_ctx::NameGenerator::new(&mk_name(&["_kernel_fresh"]));
     for &(i, ld) in &rej.lctx {
@@ -3419,7 +3340,7 @@ fn encode_rejection<T: Terms>(
                 lctx.mk_local_decl_core(&n, &un, &ty, binder_info_obj(ld.bi));
             }
         }
-        enc.fvars.insert(i, Expr::fvar(lean_obj::retype(n)));
+        enc.w.fvars.insert(i, Expr::fvar(lean_obj::retype(n)));
     }
     let o = |x: Expr| x.into_obj();
     Some(match rej.detail {
@@ -3674,44 +3595,11 @@ mod tests {
         dec.count(&two_64);
         assert_eq!(dec.unsupported, Some(BIG_INDEX));
         dec.unsupported = None;
-        assert_eq!(dec.string("abc", 4), "abc");
         assert_eq!(dec.next_fvar(OUTSIDE_FVARS as usize - 1), OUTSIDE_FVARS - 1);
         assert!(dec.unsupported.is_none());
-        dec.string("abcd", 4);
-        assert_eq!(dec.unsupported.take(), Some(BIG_STRING));
         dec.next_fvar(OUTSIDE_FVARS as usize);
         assert_eq!(dec.unsupported, Some(BIG_INDEX));
         drop(dec);
-        b.give_back();
-    }
-
-    /// spec 014 FR15: a big numeral is decoded from its limbs: the value, whatever the limbs; one below
-    /// 2^64 is a small literal, also where its object has limbs.
-    #[test]
-    fn big_numerals_are_decoded_from_their_limbs() {
-        use lean_types::lean::expr::Literal;
-        let store = slean_term::Store::new();
-        let mut b = store.builder();
-        let kvt = SharedKvTable::default();
-        for limbs in [
-            vec![1 << 63],
-            vec![0, 1],
-            vec![u64::MAX, 3],
-            [12345, 0].repeat(32),
-        ] {
-            let n = lean_obj::Nat::from_limbs(&limbs);
-            let mut dec = Dec::new(&mut b, Memo::default(), false, &kvt);
-            let e = dec.expr(&Expr::lit(Literal::nat_val(n)));
-            assert!(dec.unsupported.is_none());
-            drop(dec);
-            let n = Natural::from_limbs(limbs);
-            assert_eq!(e, b.mk_nat_lit(&n), "{n}");
-            match (n.to_u64(), b.expr_view(e)) {
-                (Some(v), ExprView::Nat(NatValue::Small(w))) => assert_eq!(v, w),
-                (None, ExprView::Nat(NatValue::Big(m))) => assert_eq!(*b.nat(m), n),
-                (_, other) => panic!("{n} is {other:?}"),
-            }
-        }
         b.give_back();
     }
 
