@@ -474,8 +474,7 @@ pub fn check_size(m: &mut MetaM<'_>, e: &Expr, threshold: &Nat) -> Res<bool> {
                     }
                     return Ok(true);
                 }
-                let info =
-                    crate::meta::fun_info::exports::get_fun_info_ported(m, f, LOption::none())?;
+                let info = crate::meta::fun_info::exports::get_fun_info(m, f, LOption::none())?;
                 let pinfos: Vec<_> = info.param_info().iter().cloned().collect();
                 for (i, a) in args.iter().enumerate() {
                     if let Some(p) = pinfos.get(i) {

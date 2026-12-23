@@ -98,7 +98,7 @@ fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
 fn mk_key(g: &mut GoalM<'_>, e: &Expr, i: usize) -> Res<Expr> {
     use lean_types::lean::meta::basic::FunInfoApi;
     let (f, mut args) = spine(e);
-    let info = crate::meta::fun_info::exports::get_fun_info_ported(
+    let info = crate::meta::fun_info::exports::get_fun_info(
         meta(g),
         f.clone(),
         lean_types::Option::none(),

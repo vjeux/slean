@@ -2,7 +2,6 @@
 //! name, a term by its head, and its free variables.
 
 use crate::{ArenaCtx, Checker, SpineArgs};
-use rustc_hash::FxHashSet;
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 /// The name `dotted` ([`ArenaCtx::static_name`]).
@@ -67,14 +66,18 @@ pub(crate) fn is_raw_nat_lit<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bo
 /// them (a binder's type before its body, a function before its argument), each once.
 pub(crate) fn fvars_in_order<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
     let mut out = Vec::new();
-    let mut seen = FxHashSet::default();
+    let mut seen = crate::LazySeen::new();
     let mut stack = vec![e];
     while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+        if !chk.st.expr(x).has_fvar() || !seen.first(x) {
             continue;
         }
         match chk.st.expr_view(x) {
-            ExprView::FVar(_) => out.push(x),
+            ExprView::FVar(_) => {
+                if !out.contains(&x) {
+                    out.push(x);
+                }
+            }
             ExprView::App(f, a) => stack.extend([a, f]),
             ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([b, t]),
             ExprView::Let(_, t, v, b, _) => stack.extend([b, v, t]),

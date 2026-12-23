@@ -386,6 +386,37 @@ fn dec_fun_info(i: &FunInfo) -> Option<slean_meta_arena::funinfo::FunInfo> {
     })
 }
 
+/// The engine's `FunInfo` as Meta's.
+pub(super) fn enc_fun_info(info: &slean_meta_arena::funinfo::FunInfo) -> FunInfo {
+    use lean_types::lean::expr::BinderInfo as B;
+    use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfoApi as _};
+    let nats = |v: &[u32]| {
+        let nats = v.iter().map(|&i| lean_obj::Nat::small(i as usize));
+        lean_obj::LArray::from_vec(nats.collect())
+    };
+    let params = info.params.iter().map(|p| {
+        lean_types::lean::meta::basic::ParamInfo::mk(
+            match p.info.bi {
+                TBinderInfo::Default => B::Default,
+                TBinderInfo::Implicit => B::Implicit,
+                TBinderInfo::StrictImplicit => B::StrictImplicit,
+                TBinderInfo::InstImplicit => B::InstImplicit,
+            },
+            p.has_fwd_deps,
+            nats(&p.back_deps),
+            p.info.is_prop,
+            p.is_dec_inst,
+            p.info.is_instance,
+            p.info.ho_out,
+            p.info.dep_ho_out,
+        )
+    });
+    FunInfo::mk(
+        lean_obj::LArray::from_vec(params.collect()),
+        nats(&info.result_deps),
+    )
+}
+
 /// `checkFunInfoCache`'s insertion of Meta's `FunInfo` for `f` with `n` arguments: filed with the
 /// question's answer.
 pub(super) fn lean_fun_info_insert(
@@ -394,47 +425,15 @@ pub(super) fn lean_fun_info_insert(
     n: usize,
     info: &Rc<slean_meta_arena::funinfo::FunInfo>,
 ) {
-    use lean_types::lean::meta::basic::{FunInfoApi as _, InfoCacheKeyApi as _, ParamInfoApi as _};
+    use lean_types::lean::meta::basic::InfoCacheKeyApi as _;
     let Some(mut t) = chk.ctx.meta_tiers.take() else {
         return;
     };
     if let Some(x) = lean_term(chk, f, &mut t.memo) {
-        let nats = |v: &[u32]| {
-            lean_obj::LArray::from_vec(
-                v.iter()
-                    .map(|&i| lean_obj::Nat::small(i as usize))
-                    .collect(),
-            )
-        };
-        let params = info
-            .params
-            .iter()
-            .map(|p| {
-                lean_types::lean::meta::basic::ParamInfo::mk(
-                    match p.info.bi {
-                        TBinderInfo::Default => lean_types::lean::expr::BinderInfo::Default,
-                        TBinderInfo::Implicit => lean_types::lean::expr::BinderInfo::Implicit,
-                        TBinderInfo::StrictImplicit => {
-                            lean_types::lean::expr::BinderInfo::StrictImplicit
-                        }
-                        TBinderInfo::InstImplicit => {
-                            lean_types::lean::expr::BinderInfo::InstImplicit
-                        }
-                    },
-                    p.has_fwd_deps,
-                    nats(&p.back_deps),
-                    p.info.is_prop,
-                    p.is_dec_inst,
-                    p.info.is_instance,
-                    p.info.ho_out,
-                    p.info.dep_ho_out,
-                )
-            })
-            .collect();
         let cfg = config_key(&chk.ctx);
         t.fun_info.file(
             InfoCacheKey::mk(cfg, x, nargs(n)),
-            FunInfo::mk(lean_obj::LArray::from_vec(params), nats(&info.result_deps)),
+            enc_fun_info(info),
             (cfg, f, n),
             info.clone(),
         );

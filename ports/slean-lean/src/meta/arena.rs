@@ -70,11 +70,12 @@ enum Class {
     ReduceProj = 13,
     UnfoldProjInst = 14,
     CheckedAssign = 15,
+    FunInfo = 16,
 }
 
 impl Class {
-    /// Meta's `inferType` and what is asked of it (`getLevel`, `isProp`, `isProof`, `isType`):
-    /// Meta's inference cache followed (spec 027 FR41).
+    /// Meta's `inferType` and what is asked of it (`getLevel`, `isProp`, `isProof`, `isType`,
+    /// `getFunInfo`): Meta's inference cache followed (spec 027 FR41).
     fn infer_family(self) -> bool {
         matches!(
             self,
@@ -84,6 +85,7 @@ impl Class {
                 | Class::IsProof
                 | Class::IsType
                 | Class::TypeFormerTypeLevel
+                | Class::FunInfo
         )
     }
 }
@@ -115,6 +117,8 @@ enum Want<'a> {
     NativeTerm(&'a Expr, NativeArg<'a>),
     /// The native engine runs `kabstract input other occs` for Meta ([`kabstract`]).
     KAbstract(&'a Expr, &'a slean_meta_arena::rewrite::Occs),
+    /// The native engine works out `getFunInfoAux input n` for Meta ([`fun_info`]); `other` is `input`.
+    FunInfo(&'a Expr, usize),
 }
 
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
@@ -139,6 +143,8 @@ enum Promotion {
     /// A native `kabstract` ([`Want::KAbstract`]): what it writes into Meta's state, and the
     /// abstracted term.
     Abstracted(Box<(WriteBack, Expr)>),
+    /// What Meta keeps of a function's arguments ([`Want::FunInfo`]).
+    FunInfo(Box<(Option<WriteBack>, lean_types::lean::meta::basic::FunInfo)>),
     /// An inference that failed where Meta's `inferType` throws.
     InferFailed(Box<InferFailed>),
     /// A native predicate's answer (`false`, `true`, or `LBool.undef` as 2) and what it writes
@@ -665,7 +671,7 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: crate::sync::Mutex<[Stats; 16]> = crate::sync::Mutex::new([
+static STATS: crate::sync::Mutex<[Stats; 17]> = crate::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
@@ -682,9 +688,10 @@ static STATS: crate::sync::Mutex<[Stats; 16]> = crate::sync::Mutex::new([
     Stats::new("reduceProj?"),
     Stats::new("unfoldProjInst?"),
     Stats::new("checkedAssign"),
+    Stats::new("getFunInfo"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 16]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 17]) -> T) -> T {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
@@ -4923,6 +4930,7 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::ReduceProj => "reduceProj?",
         Class::UnfoldProjInst => "unfoldProjInst?",
         Class::CheckedAssign => "checkedAssign",
+        Class::FunInfo => "getFunInfo",
     };
     let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
         "internal error: the native `{what}` declined: {why} (spec 027 FR20)"
@@ -5221,6 +5229,28 @@ pub fn kabstract(
     let (wb, r) = *r;
     apply_write_back(m, None, wb);
     Ok(Ok(r))
+}
+
+/// `getFunInfoAux f n`'s analysis (Lean/Meta/FunInfo.lean; `n` = `usize::MAX`: all of `f`'s
+/// parameters), which `checkFunInfoCache` runs where nothing holds the answer.
+pub fn fun_info(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+    n: usize,
+) -> crate::meta::imports::MetaResult<lean_types::lean::meta::basic::FunInfo> {
+    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
+    let want = Want::FunInfo(f, n);
+    let (out, left) = asking(|| shadow_at(m, Class::FunInfo, f, want, mctx, ngen));
+    match out {
+        Some(Promotion::FunInfo(r)) => {
+            let (wb, info) = *r;
+            settle_answer(m, left, None, wb)?;
+            Ok(info)
+        }
+        Some(Promotion::Stuck) => stuck(m, left),
+        Some(Promotion::InferFailed(t)) => infer_failed(m, left, *t),
+        out => unanswered(m, Class::FunInfo, left, out),
+    }
 }
 
 /// spec 027 FR21: a native `kabstract` or rewrite whose `isDefEq` met Meta's `isDefEqStuck`
@@ -6307,6 +6337,24 @@ fn leave_written(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Result<(),
     Ok(())
 }
 
+/// [`write_back`] where the question on `chk` has anything to write.
+fn written(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    reach: &[ExprId],
+) -> Result<Option<WriteBack>, &'static str> {
+    let a = &chk.ctx.arena;
+    let nothing = a.engine_assigned().is_empty()
+        && a.engine_assigned_levels().is_empty()
+        && a.num_postponed() == 0
+        && a.created_mvars().next().is_none()
+        && a.created_lmvars().next().is_none()
+        && a.engine_instance_typed().next().is_none();
+    if nothing {
+        return Ok(None);
+    }
+    write_back(chk, Some(reach)).map(Some)
+}
+
 /// What a native `true` writes into Meta's state ([`WriteBack`]), or why it cannot be written:
 /// a metavariable the engine made at another local context (under a binder, or a smaller
 /// context) or marked instance-typed, a term the encoding cannot express.
@@ -7209,6 +7257,7 @@ fn shadow_at(
                 | Promotion::Rewritten(_)
                 | Promotion::Term(_)
                 | Promotion::Abstracted(_)
+                | Promotion::FunInfo(_)
                 | Promotion::InferFailed(_)
                 | Promotion::Truth(..) => 0,
                 Promotion::Stuck => 1,
@@ -7872,7 +7921,8 @@ fn shadow_question(
         | Want::Rewrite(out, ..)
         | Want::Check(out)
         | Want::NativeTerm(out, _)
-        | Want::KAbstract(out, _) => out,
+        | Want::KAbstract(out, _)
+        | Want::FunInfo(out, _) => out,
     };
     let input = input.as_obj();
     let Some(id) = chk.ctx.dec.expr_within(&mut chk.st, input, max) else {
@@ -7904,6 +7954,7 @@ fn shadow_question(
             | Want::NativeTerm(..)
             | Want::Rewrite(..)
             | Want::KAbstract(..)
+            | Want::FunInfo(..)
     );
     let mvar_free_whnf = matches!(want, Want::NativeTerm(..))
         && chk.ctx.custom_can_unfold.is_none()
@@ -8096,6 +8147,29 @@ fn shadow_question(
             promotion,
         };
     }
+    let done = |promotion| Outcome::Native {
+        decode_ns,
+        native_ns: if timed {
+            t1.elapsed().as_nanos() as u64
+        } else {
+            0
+        },
+        promotion,
+    };
+    if let Want::FunInfo(_, n) = want {
+        let prev = begin_native(chk);
+        let res = slean_meta_arena::funinfo::analyze(chk, id, n);
+        finish_native(chk, &res, prev);
+        return done(match res {
+            Ok(info) => match written(chk, &[]) {
+                Ok(wb) => Promotion::FunInfo(Box::new((wb, meta_tiers::enc_fun_info(&info)))),
+                Err(why) => Promotion::Fallback(why.to_string()),
+            },
+            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
+            // not a Lean exception: the native engine's.
+            Err(e) => engine_error(chk, &e),
+        });
+    }
     if let Want::NativeTerm(_, arg) = want {
         let prev = begin_native(chk);
         // A term (a reduction, a type, `getLevel`'s universe as its sort), or a predicate's answer.
@@ -8142,59 +8216,21 @@ fn shadow_question(
         };
         finish_native(chk, &res, prev);
         let promotion = match res {
-            Ok(Err(b)) => {
-                let a = &chk.ctx.arena;
-                let clean = a.engine_assigned().is_empty()
-                    && a.engine_assigned_levels().is_empty()
-                    && a.num_postponed() == 0
-                    && a.created_mvars().next().is_none()
-                    && a.created_lmvars().next().is_none()
-                    && a.engine_instance_typed().next().is_none();
-                if clean {
-                    Promotion::Truth(b, None)
-                } else {
-                    match write_back(chk, Some(&[])) {
-                        Ok(wb) => Promotion::Truth(b, Some(wb)),
-                        Err(why) => Promotion::Fallback(why.to_string()),
-                    }
-                }
-            }
-            Ok(Ok((tag, out_id))) => {
-                let a = &chk.ctx.arena;
-                let clean = a.engine_assigned().is_empty()
-                    && a.engine_assigned_levels().is_empty()
-                    && a.num_postponed() == 0
-                    && a.created_mvars().next().is_none()
-                    && a.created_lmvars().next().is_none()
-                    && a.engine_instance_typed().next().is_none();
+            Ok(Err(b)) => match written(chk, &[]) {
+                Ok(wb) => Promotion::Truth(b, wb),
+                Err(why) => Promotion::Fallback(why.to_string()),
+            },
+            Ok(Ok((tag, out_id))) => match written(chk, &[out_id]) {
                 // A type is never its term's `None` ("unchanged").
-                let unchanged = out_id == id && !class.infer_family();
-                if unchanged && clean {
-                    Promotion::Term(Box::new((None, None, tag)))
-                } else {
-                    let wb = if clean {
-                        Ok(None)
-                    } else {
-                        write_back(chk, Some(&[out_id])).map(Some)
-                    };
-                    match wb {
-                        Ok(wb) => {
-                            if unchanged {
-                                Promotion::Term(Box::new((wb, None, tag)))
-                            } else {
-                                let mut memo = FxHashMap::default();
-                                match encode(chk, out_id, &mut memo) {
-                                    Some(expr) => Promotion::Term(Box::new((wb, Some(expr), tag))),
-                                    None => Promotion::Fallback(
-                                        "whnf: a term the encoding cannot express".into(),
-                                    ),
-                                }
-                            }
-                        }
-                        Err(why) => Promotion::Fallback(why.to_string()),
-                    }
+                Ok(wb) if out_id == id && !class.infer_family() => {
+                    Promotion::Term(Box::new((wb, None, tag)))
                 }
-            }
+                Ok(wb) => match encode(chk, out_id, &mut FxHashMap::default()) {
+                    Some(expr) => Promotion::Term(Box::new((wb, Some(expr), tag))),
+                    None => Promotion::Fallback("whnf: a term the encoding cannot express".into()),
+                },
+                Err(why) => Promotion::Fallback(why.to_string()),
+            },
             // not a Lean exception: the native engine's.
             Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
             Err(e) => engine_error(chk, &e),
