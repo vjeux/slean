@@ -1,6 +1,7 @@
 # For `cargo xtask lake-precompile-check`: precompiled libraries with functions of names that Lean's compiler
 # makes too. A call by such a name, where the module sees two functions of it, is an error that says so, whatever
-# is meant: the files `Refused*.lean` say each.
+# is meant: the files `Refused*.lean` say each. So is one where what is inlined into the module can bring the name of a
+# function that it doesn't see (`Implemented`, `Inlined`, `Later`). `Fails*.lean` do not build, for the reason in their first line.
 name = "unclear_names"
 defaultTargets = ["Refused"]
 
@@ -35,5 +36,39 @@ roots = ["H.Low", "H.Openly", "H.Own"]
 precompileModules = true
 
 [[lean_lib]]
+name = "I"
+roots = ["I.Low", "I.Slow", "I.Same", "I.Fast", "I.ByAttribute", "I.Small", "I.Other", "I.First", "I.Last", "I.Own", "I.Clear", "I.Hides", "I.Apart"]
+precompileModules = true
+
+[[lean_lib]]
+name = "L"
+roots = ["L.Low", "L.Slow", "L.Same", "L.Small", "L.Other", "L.Uses", "L.Hides", "L.Apart"]
+precompileModules = true
+leanOptions = { compiler.postponeCompile = true }
+
+# `moreLinkArgs`: a shared library is made of each.
+[[lean_lib]]
+name = "J"
+roots = ["J.Low", "J.Openly"]
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "JOther"
+roots = ["J.Other"]
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "JUses"
+roots = ["J.Uses"]
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
 name = "Refused"
-roots = ["Refused", "RefusedToo", "Implemented"]
+roots = ["Refused", "RefusedToo", "Implemented", "Inlined", "Later"]
+
+[[lean_lib]]
+name = "Fails"
+roots = ["FailsLinked"]
