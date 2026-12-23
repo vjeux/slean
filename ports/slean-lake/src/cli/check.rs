@@ -20,6 +20,7 @@ use lean_types::init::system::io::{OutputApi, SpawnArgs, SpawnArgsApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 use lean_types::{Option as LOption, Prod};
 use slean_base::chars::trim_ascii;
+use slean_base::layout::LAKE_DIR;
 
 lean_obj::global! {
     pub static INST_TO_STRING_STRING: lean_types::init::data::to_string::basic::ToString<LString> = "l_instToStringString";
@@ -374,7 +375,7 @@ fn join(p: &FilePath, sub: &str) -> FilePath {
 
 /// `.lake` under the project directory, created when missing.
 fn ensure_dot_lake(ctx: &Obj) -> Result<FilePath, IoError> {
-    let dot_lake = join(&project_dir(ctx), ".lake");
+    let dot_lake = join(&project_dir(ctx), LAKE_DIR);
     if !slean_init::system::init::system::io::path_exists(&dot_lake) {
         lean_types::externs::init::system::io::create_dir(&dot_lake)?;
     }
@@ -810,7 +811,7 @@ fn safe_check_export<T>(
             &["PATH", "HOME", "LEAN_ABORT_ON_PANIC"],
             &[("LEAN_ABORT_ON_PANIC", "1"), ("LAKE_CHECK_EXPORT", "1")],
             vec![project_dir.clone(), lean_prefix(ctx), lake_home(ctx)],
-            vec![join(&project_dir, ".lake")],
+            vec![join(&project_dir, LAKE_DIR)],
             forbidden_paths(),
             false,
         );
@@ -848,7 +849,7 @@ fn run_exporter<T>(
             ],
             vec![
                 project_dir.clone(),
-                join(&project_dir, ".lake"),
+                join(&project_dir, LAKE_DIR),
                 lean_prefix(ctx),
                 exporter.clone(),
             ],

@@ -40,9 +40,7 @@ impl Release {
 /// its plan, in Lake's configuration directory (vjeux, Dec 18 2026: "fold `lean --version` caching
 /// into `.lake/config/slean-plan`").
 pub fn version_cache_file(dir: &Path) -> PathBuf {
-    dir.join(".lake")
-        .join("config")
-        .join("slean-plan.toolchain")
+    slean_base::layout::in_lake_dir(dir, "config").join("slean-plan.toolchain")
 }
 
 /// The identity [`lean_version_line`] keeps the binary at `lean`'s line under, so another binary at the same path is

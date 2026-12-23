@@ -96,7 +96,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 /// The packages a published workspace pins (DEC-5): its own package at its checkout's commit,
 /// then its manifest's (`slean_pack::cdn::install::pins`).
 fn publisher_pins(ws: &Path) -> Result<Vec<slean_pack::cdn::PackageRev>, String> {
-    let root = slean_pack::cdn::install::packages(ws)?.remove(0).0;
+    let root = slean_pack::cdn::install::expected(ws)?;
+    let root = root.packages[0].name.clone();
     let rev = crate::release::git(ws, &["rev-parse", "HEAD"])?;
     let mut pins = vec![slean_pack::cdn::PackageRev {
         name: root,
@@ -108,14 +109,9 @@ fn publisher_pins(ws: &Path) -> Result<Vec<slean_pack::cdn::PackageRev>, String>
 
 /// The library directories of a Lake workspace's packages, the workspace's own first.
 fn package_libs(ws: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut libs = vec![ws.join(".lake/build/lib/lean")];
-    let deps = ws.join(".lake/packages");
-    if deps.is_dir() {
-        for e in crate::release::sorted_entries(&deps)? {
-            libs.push(e.path().join(".lake/build/lib/lean"));
-        }
-    }
-    Ok(libs.into_iter().filter(|l| l.is_dir()).collect())
+    let packages = slean_pack::cdn::install::expected(ws)?.packages;
+    let libs = packages.into_iter().map(|p| p.lib);
+    Ok(libs.filter(|l| l.is_dir()).collect())
 }
 
 /// `cdn build` (FR6): a project's object and Lake files, from its workspace built by a slean
@@ -355,7 +351,7 @@ fn get(args: &Args) -> Result<(), String> {
     let ws = ws
         .canonicalize()
         .map_err(|e| format!("{}: {e}", ws.display()))?;
-    let packages = slean_pack::cdn::install::packages(&ws)?;
+    let packages = slean_pack::cdn::install::expected(&ws)?;
     let fetcher = slean_pack::cdn::Fetcher::new(base)?;
     let index = fetcher.fetch_index()?;
     // By name, or (DEC-5) the object for the revisions the workspace's manifest pins.
@@ -423,17 +419,16 @@ fn is_lake_file(name: &str) -> bool {
 /// file), sorted. A module is found in the package whose `lib/lean` holds its `.olean`; one that
 /// no package holds (the toolchain's `Init`, `Lean`, ...) has none.
 fn lake_files(ws: &Path, modules: &[String], stock_s: bool) -> Result<LakeFiles, String> {
-    let packages = slean_pack::cdn::install::packages(ws)?;
+    let packages = slean_pack::cdn::install::expected(ws)?.packages;
     let mut listings: std::collections::HashMap<PathBuf, Vec<String>> = Default::default();
     let mut out = Vec::new();
     for m in modules {
         let rel = slean_base::modname::stem(m);
-        let Some((pkg, build)) = packages
-            .iter()
-            .find(|(_, b)| Part::Olean.at(b.join("lib/lean").join(&rel)).is_file())
-        else {
+        let holds = |p: &&slean_base::layout::Layout| Part::Olean.at(p.lib.join(&rel)).is_file();
+        let Some(package) = packages.iter().find(holds) else {
             continue;
         };
+        let (pkg, build) = (&package.name, &package.build);
         let (dir, last) = rel.rsplit_once('/').unwrap_or(("", &rel));
         for sub in ["lib/lean", "ir"] {
             let d = build.join(sub).join(dir);

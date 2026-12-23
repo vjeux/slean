@@ -21,6 +21,7 @@ pub mod exit_code;
 pub mod file;
 pub mod fsgate;
 pub mod hash;
+pub mod layout;
 pub mod lean_release;
 pub mod lean_text;
 pub mod lru;

@@ -10,12 +10,14 @@
 //! does.
 
 use crate::toolchain::Release;
+use slean_base::layout::{Layout, Workspace, in_lake_dir};
+use slean_pack::cdn::install::expected;
 use std::path::Path;
 
 /// spec 035 FR16, spec 031 FR84: before slean-lake's `lake build`, `exe` and `test` build, once
 /// their workspace is loaded: installs the channel's object when `SLEAN_CDN` names a channel and
-/// some dependency package of the workspace at `root` (as its manifest lists them,
-/// `slean_pack::cdn::install::packages`) was never built here ([`never_built`]: a fresh clone, which
+/// some dependency package of the workspace `ws`, which keeps its files where Lake's configuration says (spec 031 FR135),
+/// was never built here ([`unbuilt`]: a fresh clone, which
 /// Lake would otherwise build, or fetch from Reservoir first), with `toolchain`'s Lean.
 ///
 /// spec 035 FR21: the install (the prefetch joined, the index read, the staged install committed)
@@ -23,23 +25,22 @@ use std::path::Path;
 /// this process reads under a dependency package's build directory waits for it
 /// ([`slean_base::fsgate`]), so that Lake describes the build (its jobs, its modules' headers)
 /// meanwhile and nothing sees the packages half installed. Dropping the [`Filling`] waits for it.
-pub fn fill_root(root: &Path, release: &Release) -> Filling {
-    let Ok(packages) = slean_pack::cdn::install::packages(root) else {
-        return Filling(None);
-    };
-    let unbuilt = packages
-        .iter()
-        .skip(1)
-        .filter(|(_, build)| never_built(build))
-        .count();
-    if unbuilt == 0 || checked_already(root, &toolchain_key(release)) {
-        note_begun(root, &packages, release);
+pub fn fill_root(ws: Workspace, release: &Release) -> Filling {
+    let missing = unbuilt(&ws).count();
+    let checked = checked_already(&ws, &toolchain_key(release));
+    if missing == 0 || checked {
+        note_begun(&ws, release);
+        // What's left has directories of its own. The next build, which starts from the manifest, takes it for never
+        // built, and doesn't ask the channel for it once this is written down.
+        if !checked && !left(&ws).is_empty() && channel_is_on(release) {
+            record_check(&ws, &toolchain_key(release), Check::NotNeeded);
+        }
         return Filling(None);
     }
     // Without a prefetch that found the channel's object for these revisions, the install runs
     // here, before the build.
     let Some(names) = prefetch_installs() else {
-        fill_if(unbuilt, "dependency packages never built", root, release);
+        fill_if(missing, "dependency packages never built", &ws, release);
         return Filling(None);
     };
     // The build directories of the packages the object goes into: the build waits for anything inside
@@ -47,34 +48,44 @@ pub fn fill_root(root: &Path, release: &Release) -> Filling {
     // other modules come now. One that isn't there is made empty: the build sees the package as having
     // one (Lake fetches no other build cache for it). Those still empty afterwards (a failed install)
     // are removed before the gate opens.
-    let canonical = root.canonicalize().unwrap_or_else(|_| root.to_path_buf());
     let (mut made, mut dirs) = (Vec::new(), Vec::new());
-    for (name, build) in packages.iter().skip(1) {
-        if !names.contains(name) {
-            continue;
+    for p in others(&ws).filter(|p| p.is_default() && names.contains(&p.name)) {
+        if never_built(&p.build) && std::fs::create_dir_all(&p.build).is_ok() {
+            made.push(p.build.clone());
         }
-        if never_built(build) && std::fs::create_dir_all(build).is_ok() {
-            made.push(build.clone());
-        }
-        // As `packages` names it (from the canonical workspace directory) and as Lake does.
-        if let Ok(rel) = build.strip_prefix(&canonical) {
-            dirs.push(root.join(rel));
-        }
-        dirs.push(build.clone());
+        // (as Lake names it, and as it really is)
+        dirs.extend(p.build.canonicalize());
+        dirs.push(p.build.clone());
     }
     let gate = slean_base::fsgate::close(dirs);
-    let (root, release) = (root.to_path_buf(), release.clone());
+    let release = release.clone();
     Filling(Some(std::thread::spawn(move || {
         let _gate = gate;
         // The install's own reads never wait for it.
         let installed = slean_base::fsgate::exempt(|| {
-            fill_if(unbuilt, "dependency packages never built", &root, &release)
+            fill_if(missing, "dependency packages never built", &ws, &release)
         });
         for d in &made {
             let _ = std::fs::remove_dir(d);
         }
         installed
     })))
+}
+
+/// Whether this process asks a channel at all.
+fn channel_is_on(release: &Release) -> bool {
+    !DISABLED.load(std::sync::atomic::Ordering::Relaxed)
+        && slean_pack::cdn::install::base_url(&channel_of(release)).is_some()
+}
+
+/// The packages of `ws` but its own.
+fn others(ws: &Workspace) -> impl Iterator<Item = &Layout> {
+    ws.packages.iter().skip(1)
+}
+
+/// The packages of `ws` that the channel could bring and that were never built here.
+fn unbuilt(ws: &Workspace) -> impl Iterator<Item = &Layout> {
+    others(ws).filter(|p| p.is_default() && never_built(&p.build))
 }
 
 /// The packages that an earlier build began to compile without having heard from the channel, so that they
@@ -84,25 +95,25 @@ static BEGUN: slean_base::sync::Mutex<Vec<String>> = slean_base::sync::Mutex::ne
 /// Whether [`BEGUN`] has any.
 static ANY_BEGUN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Notes the packages of [`BEGUN`] in the workspace at `root`.
-fn note_begun(root: &Path, packages: &[(String, std::path::PathBuf)], release: &Release) {
-    if DISABLED.load(std::sync::atomic::Ordering::Relaxed)
-        || slean_pack::cdn::install::base_url(&channel_of(release)).is_none()
-    {
+/// Notes the packages of [`BEGUN`] in the workspace `ws`.
+fn note_begun(ws: &Workspace, release: &Release) {
+    if !channel_is_on(release) {
         return;
     }
-    let (Some(key), Ok(pins)) = (pins_key(root), slean_pack::cdn::install::pins(root)) else {
+    let pins = slean_pack::cdn::install::pins(&ws.dir);
+    let (Some(key), Ok(pins)) = (pins_key(&ws.dir), pins) else {
         return;
     };
     let heard = format!("{}\n{key}", toolchain_key(release));
-    if installed_for(root).is_some_and(|text| text.starts_with(&heard)) {
+    let said = installed_for(&ws.dir);
+    if said.is_some_and(|text| text.starts_with(&heard) && !text.ends_with(UNHEARD)) {
         return;
     }
-    let begun: Vec<String> = packages
-        .iter()
-        .skip(1)
-        .filter(|(name, build)| pins.iter().any(|p| p.name == *name) && !never_built(build))
-        .map(|(name, _)| name.clone())
+    let pinned = |p: &&Layout| pins.iter().any(|pin| pin.name == p.name);
+    let begun: Vec<String> = others(ws)
+        .filter(|p| p.is_default() && !never_built(&p.build))
+        .filter(pinned)
+        .map(|p| p.name.clone())
         .collect();
     ANY_BEGUN.store(!begun.is_empty(), std::sync::atomic::Ordering::Relaxed);
     *BEGUN.lock().unwrap_or_else(|e| e.into_inner()) = begun;
@@ -182,7 +193,7 @@ impl Drop for Filling {
 
 /// Where a workspace records the revisions whose object was installed into it.
 fn marker(ws: &Path) -> std::path::PathBuf {
-    ws.join(".lake").join("slean-db")
+    in_lake_dir(ws, "slean-db")
 }
 
 /// The revisions `lake-manifest.json` pins, one `name@rev` a line.
@@ -202,7 +213,7 @@ fn installed_for(ws: &Path) -> Option<String> {
 /// Where a workspace records that nothing came from the channel, for the revisions it then pinned, and
 /// from when on (unix seconds) a build asks again.
 fn offline_marker(ws: &Path) -> std::path::PathBuf {
-    ws.join(".lake").join("slean-cdn-offline")
+    in_lake_dir(ws, "slean-cdn-offline")
 }
 
 /// How long such a channel is left alone: at once, so that builds one after the other do not each wait
@@ -233,49 +244,40 @@ fn toolchain_key(release: &Release) -> String {
 /// dependency stays unbuilt (one no module imports: Mathlib's `Cli`) otherwise fetched the index
 /// again; and a package built then and unbuilt now (`lake clean` removes every package's build
 /// directory) is checked again, else Mathlib would be built from its sources.
-fn checked_already(ws: &Path, toolchain: &str) -> bool {
+fn checked_already(ws: &Workspace, toolchain: &str) -> bool {
     checked_already_at(ws, toolchain, now_secs())
 }
 
-/// The dependency packages of the workspace at `ws` never built, by name, sorted and
-/// comma-separated (`None` without a manifest).
-fn unbuilt_names(ws: &Path) -> Option<String> {
-    let packages = slean_pack::cdn::install::packages(ws).ok()?;
-    let mut names: Vec<&str> = packages
-        .iter()
-        .skip(1)
-        .filter(|(_, build)| never_built(build))
-        .map(|(n, _)| n.as_str())
-        .collect();
-    names.sort_unstable();
-    Some(names.join(","))
+/// The dependency packages of `ws` that a check of the channel leaves as they are, by name: those never built, and those
+/// with directories of their own, which it can't bring. (To [`expected`], which can't know of these directories, such
+/// a package is one that was never built.)
+fn left(ws: &Workspace) -> std::collections::BTreeSet<&str> {
+    let left = others(ws).filter(|p| !p.is_default() || never_built(&p.build));
+    left.map(|p| p.name.as_str()).collect()
 }
 
 /// [`checked_already`] at `now` (unix seconds).
-fn checked_already_at(ws: &Path, toolchain: &str, now: u64) -> bool {
-    let Some(pins) = pins_key(ws) else {
+fn checked_already_at(ws: &Workspace, toolchain: &str, now: u64) -> bool {
+    let dir = &ws.dir;
+    let Some(pins) = pins_key(dir) else {
         return false;
     };
-    // `{toolchain}\n{pins}unbuilt {names}\n`: the packages left unbuilt by the check; a marker
-    // without them (written before they were recorded) is checked again.
-    let checked = installed_for(ws).is_some_and(|text| {
+    // `{toolchain}\n{pins}unbuilt {names}\n`, with [`UNHEARD`] after it or not: the packages left unbuilt by the check;
+    // a marker without them (written before they were recorded) is checked again.
+    let checked = installed_for(dir).is_some_and(|text| {
+        let text = text.strip_suffix(UNHEARD).unwrap_or(&text);
         text.strip_prefix(format!("{toolchain}\n{pins}").as_str())
             .and_then(|rest| rest.strip_prefix("unbuilt "))
             .and_then(|rest| rest.strip_suffix('\n'))
             .is_some_and(|then| {
-                let then: std::collections::BTreeSet<&str> =
-                    then.split(',').filter(|n| !n.is_empty()).collect();
-                unbuilt_names(ws).is_some_and(|now| {
-                    now.split(',')
-                        .filter(|n| !n.is_empty())
-                        .all(|n| then.contains(n))
-                })
+                let then: std::collections::BTreeSet<&str> = then.split(',').collect();
+                left(ws).is_subset(&then)
             })
     });
     if checked {
         return true;
     }
-    crate::plan::obs::read_to_string(offline_marker(ws)).is_ok_and(|text| {
+    crate::plan::obs::read_to_string(offline_marker(dir)).is_ok_and(|text| {
         text.split_once('\n').is_some_and(|(until, rest)| {
             rest == pins
                 && until.parse::<u64>().is_ok_and(|until| {
@@ -297,29 +299,48 @@ fn checked_already_at(ws: &Path, toolchain: &str, now: u64) -> bool {
 pub fn ended_well() {
     let missed = MISSED.lock().unwrap_or_else(|e| e.into_inner()).take();
     if let Some((ws, toolchain)) = missed {
-        record_check(&ws, &toolchain, Some(UNNEEDED_SECS));
+        record_check(&ws, &toolchain, Check::Missed(UNNEEDED_SECS));
     }
 }
 
 /// The workspace, and its toolchain, for which nothing came from the channel ([`ended_well`]).
-static MISSED: slean_base::sync::Mutex<Option<(std::path::PathBuf, String)>> =
+static MISSED: slean_base::sync::Mutex<Option<(Workspace, String)>> =
     slean_base::sync::Mutex::new(None);
 
-/// Records that the channel was checked for the revisions `ws` pins and for `toolchain`: its index was
-/// read, or (`missed`) nothing came from it, for how many seconds it is then left alone.
-fn record_check(ws: &Path, toolchain: &str, missed: Option<u64>) {
-    let Some(pins) = pins_key(ws) else {
+/// What a build had from the channel.
+enum Check {
+    /// Its index was read.
+    Heard,
+    /// It wasn't asked, since it can't bring what isn't built.
+    NotNeeded,
+    /// Nothing: it's left alone for so many seconds.
+    Missed(u64),
+}
+
+/// The end of a marker that a build wrote without asking ([`Check::NotNeeded`]).
+const UNHEARD: &str = "unheard\n";
+
+/// Records what `check` says for the revisions that `ws` pins and for `toolchain`: the next build asks the channel no
+/// more for them, or not until later.
+fn record_check(ws: &Workspace, toolchain: &str, check: Check) {
+    let dir = &ws.dir;
+    let Some(pins) = pins_key(dir) else {
         return;
     };
-    let (marker, says) = match missed {
-        None => {
-            let unbuilt = unbuilt_names(ws).unwrap_or_default();
-            (
-                marker(ws),
-                format!("{toolchain}\n{pins}unbuilt {unbuilt}\n"),
-            )
-        }
-        Some(secs) => (offline_marker(ws), format!("{}\n{pins}", now_secs() + secs)),
+    let marked = |end: &str| {
+        let left = Vec::from_iter(left(ws)).join(",");
+        (
+            marker(dir),
+            format!("{toolchain}\n{pins}unbuilt {left}\n{end}"),
+        )
+    };
+    let (marker, says) = match check {
+        Check::Heard => marked(""),
+        Check::NotNeeded => marked(UNHEARD),
+        Check::Missed(secs) => (
+            offline_marker(dir),
+            format!("{}\n{pins}", now_secs() + secs),
+        ),
     };
     let _ = slean_base::replace::replace_file(&marker, says.as_bytes());
 }
@@ -349,7 +370,8 @@ type Fetched = (
 /// alone. Only when the build would fetch them: `SLEAN_CDN` on and no `--no-cdn`, a dependency
 /// package the manifest lists with no build directory, and the channel not checked already for
 /// these revisions and this toolchain (FR4: a no-op build stays offline). The prefetch never
-/// installs: [`fill_from`] commits what it staged, or reports its failure.
+/// installs: [`fill_from`] commits what it staged, or reports its failure. It goes by the manifest ([`expected`]), since
+/// Lake has yet to read the configuration; where that says otherwise, what was staged isn't used.
 pub fn prefetch(dir: &Path) -> Prefetching {
     if DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
         return Prefetching;
@@ -357,7 +379,10 @@ pub fn prefetch(dir: &Path) -> Prefetching {
     let Ok(release) = Release::of_workspace(dir) else {
         return Prefetching;
     };
-    if !should_prefetch(dir, &toolchain_key(&release)) {
+    let Ok(ws) = expected(dir) else {
+        return Prefetching;
+    };
+    if !should_prefetch(&ws, &toolchain_key(&release)) {
         return Prefetching;
     }
     let Some(base) = slean_pack::cdn::install::base_url(&channel_of(&release)) else {
@@ -365,7 +390,6 @@ pub fn prefetch(dir: &Path) -> Prefetching {
     };
     // spec 031 FR106: a download is in no plan.
     crate::plan::unrecordable("the CDN prefetch");
-    let ws = dir.to_path_buf();
     decide(Decision::Pending);
     let h = std::thread::spawn(move || {
         // Nothing decided when the prefetch ends (nothing served, or a failure, a panic included,
@@ -381,7 +405,7 @@ pub fn prefetch(dir: &Path) -> Prefetching {
             }
         }
         let _undecided = Undecided;
-        let Ok(pins) = slean_pack::cdn::install::pins(&ws) else {
+        let Ok(pins) = slean_pack::cdn::install::pins(&ws.dir) else {
             return;
         };
         // spec 035 FR21: the install's own work, which the build's readers wait for.
@@ -395,9 +419,9 @@ pub fn prefetch(dir: &Path) -> Prefetching {
         slean_pack::cdn::log(&match &got {
             Ok(_) => format!(
                 "slean-cdn: {}: prefetched: its object and Lake files are in the cache, their install staged in .lake",
-                ws.display()
+                ws.dir.display()
             ),
-            Err(e) => format!("slean-cdn: {}: prefetch: {}", ws.display(), e.message),
+            Err(e) => format!("slean-cdn: {}: prefetch: {}", ws.dir.display(), e.message),
         });
         *FETCHED.lock().unwrap_or_else(|e| e.into_inner()) = Some((pins, got));
     });
@@ -425,13 +449,10 @@ pub fn join_prefetch() {
     }
 }
 
-/// [`prefetch`]'s guards for the workspace at `dir`: some dependency package its manifest lists
-/// has no build directory, and the channel was not checked for its revisions and `toolchain`.
-fn should_prefetch(dir: &Path, toolchain: &str) -> bool {
-    let Ok(packages) = slean_pack::cdn::install::packages(dir) else {
-        return false;
-    };
-    packages.iter().skip(1).any(|(_, build)| never_built(build)) && !checked_already(dir, toolchain)
+/// [`prefetch`]'s guards for the workspace `ws`: some dependency package was never built, and the channel was not checked
+/// for its revisions and `toolchain`.
+fn should_prefetch(ws: &Workspace, toolchain: &str) -> bool {
+    unbuilt(ws).next().is_some() && !checked_already(ws, toolchain)
 }
 
 /// The channel `toolchain` reads (FR2, FR22): its Lean, and this slean's pack revision.
@@ -444,7 +465,7 @@ fn channel_of(release: &Release) -> slean_pack::cdn::Channel {
 /// (`slean_pack::cdn::install::fetch_stage`); `found` is told of the object before it is fetched.
 fn stage_from_channel(
     base: &str,
-    ws: &Path,
+    ws: &Workspace,
     release: &Release,
     pins: &[slean_pack::cdn::PackageRev],
     found: impl FnOnce(&slean_pack::cdn::Entry),
@@ -466,11 +487,10 @@ fn stage_from_channel(
         checked: true,
     })?;
     found(entry);
-    let packages = slean_pack::cdn::install::packages(ws)?;
     let mode = mode_of(release);
     notice_fetch(base, &fetcher, entry, mode);
     Ok(slean_pack::cdn::install::fetch_stage(
-        &fetcher, entry, &packages, mode,
+        &fetcher, entry, ws, mode,
     )?)
 }
 
@@ -527,7 +547,7 @@ pub fn take_no_cdn(args: &mut Vec<String>) -> bool {
     found
 }
 
-fn fill_if(unbuilt: usize, what: &str, ws: &Path, release: &Release) -> bool {
+fn fill_if(unbuilt: usize, what: &str, ws: &Workspace, release: &Release) -> bool {
     if unbuilt == 0 || DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
         return false;
     }
@@ -545,10 +565,10 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, release: &Release) -> bool {
     let key = toolchain_key(release);
     match fill_from(&base, ws, release) {
         Ok(done) => {
-            record_check(ws, &key, None);
+            record_check(ws, &key, Check::Heard);
             slean_pack::cdn::log(&format!(
                 "slean-cdn: {}: {unbuilt} {what}; installed {} modules ({} files written, {} kept)",
-                ws.display(),
+                ws.dir.display(),
                 done.modules,
                 done.written,
                 done.kept
@@ -561,10 +581,10 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, release: &Release) -> bool {
         }) => {
             // FR5: a missing or failing CDN is never an error; Lake's build goes on.
             if checked {
-                record_check(ws, &key, None);
+                record_check(ws, &key, Check::Heard);
             } else {
-                record_check(ws, &key, Some(MISSED_SECS));
-                *MISSED.lock().unwrap_or_else(|e| e.into_inner()) = Some((ws.to_path_buf(), key));
+                record_check(ws, &key, Check::Missed(MISSED_SECS));
+                *MISSED.lock().unwrap_or_else(|e| e.into_inner()) = Some((ws.clone(), key));
             }
             if slean_pack::cdn::unreachable(&e) {
                 slean_pack::cdn::notice(&format!(
@@ -573,7 +593,7 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, release: &Release) -> bool {
             }
             slean_pack::cdn::log(&format!(
                 "slean-cdn: {}: {unbuilt} {what}; not using {base}: {e}",
-                ws.display()
+                ws.dir.display()
             ));
             false
         }
@@ -601,18 +621,13 @@ impl From<String> for FillError {
 /// second time), when it was for the packages as they are now; else fetched here.
 fn fill_from(
     base: &str,
-    ws: &Path,
+    ws: &Workspace,
     release: &Release,
 ) -> Result<slean_pack::cdn::install::Installed, FillError> {
-    let pins = slean_pack::cdn::install::pins(ws)?;
-    let packages = slean_pack::cdn::install::packages(ws)?;
+    let pins = slean_pack::cdn::install::pins(&ws.dir)?;
     let fetched = FETCHED.lock().unwrap_or_else(|e| e.into_inner()).take();
-    let fetched = fetched.filter(|(then, got)| {
-        *then == pins
-            && got.as_ref().map_or(true, |s| {
-                s.builds().eq(packages.iter().map(|(_, b)| b.as_path()))
-            })
-    });
+    let fetched =
+        fetched.filter(|(then, got)| *then == pins && got.as_ref().map_or(true, |s| s.is_for(ws)));
     let staged = match fetched {
         Some((_, got)) => got,
         None => stage_from_channel(base, ws, release, &pins, |_| ()),
@@ -637,14 +652,46 @@ mod tests {
             r#"{"version": "1.1.0", "packagesDir": ".lake/packages", "name": "root", "packages": [{"type": "git", "name": "Cli", "rev": "aaa"}]}"#,
         )
         .unwrap();
-        assert!(should_prefetch(&ws, "t"), "a fresh clone: Cli unbuilt");
-        record_check(&ws, "t", None);
-        assert!(!should_prefetch(&ws, "t"), "checked for these revisions");
-        assert!(should_prefetch(&ws, "u"), "another toolchain checks again");
+        let at = || expected(&ws).unwrap();
+        assert!(should_prefetch(&at(), "t"), "a fresh clone: Cli unbuilt");
+        record_check(&at(), "t", Check::Heard);
+        assert!(!should_prefetch(&at(), "t"), "checked for these revisions");
+        assert!(
+            should_prefetch(&at(), "u"),
+            "another toolchain checks again"
+        );
         std::fs::create_dir_all(ws.join(".lake/packages/Cli/.lake/build")).unwrap();
-        assert!(should_prefetch(&ws, "u"), "nothing in its build directory");
+        assert!(
+            should_prefetch(&at(), "u"),
+            "nothing in its build directory"
+        );
         std::fs::create_dir_all(ws.join(".lake/packages/Cli/.lake/build/lib")).unwrap();
-        assert!(!should_prefetch(&ws, "u"), "every dependency built");
+        assert!(!should_prefetch(&at(), "u"), "every dependency built");
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    /// spec 031 FR135: a package with directories of its own, which the channel can't bring, has it asked once: not again by
+    /// the next build, which starts from the manifest and doesn't know of them.
+    #[test]
+    fn a_package_with_directories_of_its_own_is_asked_for_once() {
+        let ws = std::env::temp_dir().join(format!("slean-cdn-own-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&ws);
+        std::fs::create_dir_all(in_lake_dir(&ws, "packages/dep/out/lib")).unwrap();
+        std::fs::write(
+            ws.join("lake-manifest.json"),
+            r#"{"version": "1.1.0", "name": "root", "packages": [{"type": "git", "name": "dep", "rev": "aaa"}]}"#,
+        )
+        .unwrap();
+        let by_manifest = || expected(&ws).unwrap();
+        let mut by_lake = by_manifest();
+        by_lake.packages[1].build = by_lake.packages[1].dir.join("out");
+        assert_eq!(unbuilt(&by_lake).count(), 0, "nothing to bring");
+        for check in [Check::NotNeeded, Check::Heard] {
+            assert!(should_prefetch(&by_manifest(), "t"));
+            record_check(&by_lake, "t", check);
+            assert!(!should_prefetch(&by_manifest(), "t"));
+            std::fs::remove_file(marker(&ws)).unwrap();
+        }
         let _ = std::fs::remove_dir_all(&ws);
     }
 
@@ -662,39 +709,40 @@ mod tests {
                 "{{\"version\": \"1.1.0\", \"packagesDir\": \".lake/packages\", \"packages\": [{{\"type\": \"git\", \"name\": \"Cli\", \"rev\": \"{rev}\"}}, {{\"type\": \"git\", \"name\": \"mathlib\", \"rev\": \"{rev}\"}}]}}"
             )
         };
+        let at = || expected(&ws).unwrap();
         // Mathlib installed (its build directory), `Cli` never built.
         let mathlib_build = ws.join(".lake/packages/mathlib/.lake/build/lib");
         std::fs::create_dir_all(&mathlib_build).unwrap();
         std::fs::write(ws.join("lake-manifest.json"), manifest("aaa")).unwrap();
         let now = now_secs();
         let tc = "githash pk2";
-        assert!(!checked_already_at(&ws, tc, now));
-        record_check(&ws, tc, None);
-        assert!(checked_already_at(&ws, tc, now));
+        assert!(!checked_already_at(&at(), tc, now));
+        record_check(&at(), tc, Check::Heard);
+        assert!(checked_already_at(&at(), tc, now));
         // `lake clean`: Mathlib built when the channel was checked, unbuilt now: checked again.
         std::fs::remove_dir_all(&mathlib_build).unwrap();
-        assert!(!checked_already_at(&ws, tc, now));
+        assert!(!checked_already_at(&at(), tc, now));
         std::fs::create_dir_all(&mathlib_build).unwrap();
-        assert!(checked_already_at(&ws, tc, now));
+        assert!(checked_already_at(&at(), tc, now));
         // A marker written before the unbuilt packages were recorded: checked again.
         let pins = pins_key(&ws).unwrap();
         std::fs::write(marker(&ws), format!("{tc}\n{pins}")).unwrap();
-        assert!(!checked_already_at(&ws, tc, now));
-        record_check(&ws, tc, None);
+        assert!(!checked_already_at(&at(), tc, now));
+        record_check(&at(), tc, Check::Heard);
         // Another toolchain (another pack revision, say): checked again.
-        assert!(!checked_already_at(&ws, "githash pk3", now));
+        assert!(!checked_already_at(&at(), "githash pk3", now));
         // `lake update`: other revisions, checked again.
         std::fs::write(ws.join("lake-manifest.json"), manifest("bbb")).unwrap();
-        assert!(!checked_already_at(&ws, tc, now));
+        assert!(!checked_already_at(&at(), tc, now));
         // Nothing came: left alone for a while, longer once a build ended well without it, then asked
         // again; also when the clock was far ahead as that was written.
         for secs in [MISSED_SECS, UNNEEDED_SECS] {
-            record_check(&ws, tc, Some(secs));
+            record_check(&at(), tc, Check::Missed(secs));
             let then = now_secs();
-            assert!(checked_already_at(&ws, tc, then));
-            assert!(checked_already_at(&ws, tc, then + secs - 2));
-            assert!(!checked_already_at(&ws, tc, then + secs + 1));
-            assert!(!checked_already_at(&ws, tc, then - UNNEEDED_SECS));
+            assert!(checked_already_at(&at(), tc, then));
+            assert!(checked_already_at(&at(), tc, then + secs - 2));
+            assert!(!checked_already_at(&at(), tc, then + secs + 1));
+            assert!(!checked_already_at(&at(), tc, then - UNNEEDED_SECS));
         }
         let _ = std::fs::remove_dir_all(&ws);
     }

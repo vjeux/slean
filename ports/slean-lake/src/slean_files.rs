@@ -5,7 +5,6 @@
 
 use slean_base::toolchain::Toolchain;
 pub use slean_pack::held::{Held, hide};
-use std::path::{Path, PathBuf};
 
 /// Whether a build keeps modules as `.slean` files (spec 017 FR45, DEC-6: the default): unless
 /// `.olean` files are asked for (`SLEAN_PACK=0`, `--olean`).
@@ -24,13 +23,6 @@ pub fn from_env() -> bool {
 /// stock Lake.
 pub fn from_env_for(toolchain: &Toolchain) -> bool {
     from_env() && toolchain.is_own()
-}
-
-/// Where the module `name` (dotted, unescaped) of the library directory `lib_dir` is held
-/// natively, as `lean` reads it (`slean_pack::held::own_by`'s order), a package pack one of the
-/// directory's, else of `dirs`' (a CDN install), the search path's directories.
-pub fn held(lib_dir: &Path, name: &str, dirs: &[PathBuf]) -> Option<Held> {
-    slean_pack::held::find_among(lib_dir, name, dirs)
 }
 
 #[cfg(test)]

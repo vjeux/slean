@@ -1297,9 +1297,9 @@ fn cdn_fill(opts: &Obj, ws: &Obj) -> Option<crate::cdn::Filling> {
     if byte(opts, lob::NO_BUILD) != 0 {
         return None;
     }
-    let root = std::path::PathBuf::from(crate::config::workspace::dir(ws).to_string().as_str());
-    let release = crate::toolchain::Release::of_workspace(&root).ok()?;
-    Some(crate::cdn::fill_root(&root, &release))
+    let ws = crate::config::workspace::layouts(ws);
+    let release = crate::toolchain::Release::of_workspace(&ws.dir).ok()?;
+    Some(crate::cdn::fill_root(ws, &release))
 }
 
 /// `Lake.lake.build` (private): the targets built, the results on standard output.

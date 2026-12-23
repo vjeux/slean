@@ -42,50 +42,6 @@ pub fn own_lean() -> bool {
     *E.get_or_init(|| toolchain().is_some_and(|t| t.is_own()))
 }
 
-/// The search path's directories, as the workspace's layout gives them: the library directory
-/// `lib` (`<package>/.lake/build/lib/lean`), the workspace root's and each of its packages', and
-/// the toolchain's. Listed once per library directory and process (spec 031 FR85 step 2.1: a
-/// build's packages do not change while it runs, and `held` asks for every module three times).
-fn search_dirs(lib: &Path) -> Vec<PathBuf> {
-    static DIRS: slean_base::sync::Mutex<Option<std::collections::HashMap<PathBuf, Vec<PathBuf>>>> =
-        slean_base::sync::Mutex::new(None);
-    let mut g = DIRS.lock().unwrap_or_else(|e| e.into_inner());
-    g.get_or_insert_with(Default::default)
-        .entry(lib.to_path_buf())
-        .or_insert_with(|| list_search_dirs(lib))
-        .clone()
-}
-
-fn list_search_dirs(lib: &Path) -> Vec<PathBuf> {
-    let mut dirs = vec![lib.to_path_buf()];
-    if let Some(pkg) = lib.ancestors().nth(4) {
-        let in_packages = pkg
-            .parent()
-            .is_some_and(|p| p.ends_with(Path::new(".lake").join("packages")));
-        let root = if in_packages {
-            pkg.ancestors().nth(3)
-        } else {
-            Some(pkg)
-        };
-        if let Some(root) = root {
-            let build = |p: &Path| p.join(".lake").join("build").join("lib").join("lean");
-            dirs.push(build(root));
-            let packages = root.join(".lake").join("packages");
-            // spec 031 FR106: observed (a plan holds the listing).
-            if let Ok(names) = slean_base::observe::read_dir_names(&packages) {
-                let mut pkgs: Vec<PathBuf> =
-                    names.iter().map(|n| build(&packages.join(n))).collect();
-                pkgs.sort();
-                dirs.extend(pkgs);
-            }
-        }
-    }
-    // (where its core store, a delta's base, is)
-    dirs.extend(toolchain().map(|t| t.lib_dir()));
-    dirs.dedup();
-    dirs
-}
-
 /// The module's dotted name, from its `.olean` path under its library directory.
 fn dotted(lib: &Path, olean: &Path) -> Option<String> {
     // (spec 017 FR45: its path's components, `Fc/Arxiv/2607.27197` the key
@@ -93,18 +49,17 @@ fn dotted(lib: &Path, olean: &Path) -> Option<String> {
     slean_base::modname::of_path(&olean.strip_prefix(lib).ok()?.with_extension(""))
 }
 
-/// Where module `m` is held natively, in native mode: the place, its dotted name and the search
-/// path's directories.
-pub fn held(m: &Obj) -> Option<(Held, String, Vec<PathBuf>)> {
+/// Where module `m` is held natively, in native mode, and its dotted name: as `lean` reads it from its package's library
+/// directory, and never from another one's, whose modules may have the same names.
+pub fn held(m: &Obj) -> Option<(Held, String)> {
     if !enabled() {
         return None;
     }
     let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
     let olean = path(&md::olean_file(m.clone()));
     let name = dotted(&lib, &olean)?;
-    let dirs = search_dirs(&lib);
-    let h = slean_files::held(&lib, &name, &dirs)?;
-    Some((h, name, dirs))
+    let held = slean_pack::held::find(&lib, &name)?;
+    Some((held, name))
 }
 
 /// spec 017 DEC-12: module `m`, whose outputs were removed, out of the package pack holding it, if one

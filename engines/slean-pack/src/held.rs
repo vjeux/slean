@@ -127,18 +127,10 @@ fn head(path: &Path) -> Option<[u8; crate::format::MADE_AT + 16]> {
 /// The module with key `name` ([`slean_base::modname`]) of the search-path directory `dir`, as `lean`
 /// reads it ([`own_by`]), when a pack holds it ([`own_observed`]).
 pub fn find(dir: &Path, name: &str) -> Option<Held> {
-    find_among(dir, name, &[])
-}
-
-/// [`find`], a package pack one of `dir`'s, else of `others`' (a CDN install's, in another package of
-/// the workspace).
-pub fn find_among(dir: &Path, name: &str, others: &[PathBuf]) -> Option<Held> {
     match own_observed(&slean_base::modname::path(dir, name, Part::Olean)) {
         Own::Pack(own) => Some(Held::Own(own)),
         Own::Apart | Own::Other(_) => None,
-        Own::Unsaid => std::iter::once(dir)
-            .chain(others.iter().map(PathBuf::as_path))
-            .find_map(|d| adapter::package_pack_holding(d, name).map(Held::Package)),
+        Own::Unsaid => adapter::package_pack_holding(dir, name).map(Held::Package),
     }
 }
 
@@ -226,10 +218,8 @@ pub fn settle(olean: &Path, pack: &Path) -> std::io::Result<()> {
 /// Lake's `.setup.json` of the module whose `.olean` path is `olean`: `<build>/ir/A/B.setup.json`
 /// for `<build>/lib/lean/A/B.olean`.
 fn setup_file(olean: &Path) -> Option<PathBuf> {
-    let lib = olean.ancestors().find(|d| d.ends_with("lib/lean"))?;
-    let build = lib.parent()?.parent()?;
-    let file = build.join("ir").join(olean.strip_prefix(lib).ok()?);
-    Some(Part::Setup.beside(&file))
+    let (ir, module) = slean_base::layout::ir_beside(olean)?;
+    Some(Part::Setup.beside(&ir.join(module)))
 }
 
 /// The part files of the module `name` where it is held, made from the pack's rows, in chain order.

@@ -26,6 +26,7 @@ mod names_of_lake;
 mod native_reads;
 mod one_ends;
 mod one_limit;
+mod own_directories;
 mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
@@ -7442,6 +7443,20 @@ fn step_126(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 129 of [`run`].
+fn step_129(check: &Check) -> Result<(), String> {
+    // 129. Packages that say where they keep what they build (spec 031 FR135): see [`own_directories`].
+    let dir = check.scratch.join("own-directories");
+    let wrong = own_directories::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        129,
+        "a package's files are where its configuration says, whatever it said before (spec 031 FR135)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7932,6 +7947,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (124, step_124),
     (125, step_125),
     (126, step_126),
+    (129, step_129),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

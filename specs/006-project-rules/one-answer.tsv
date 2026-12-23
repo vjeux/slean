@@ -4,16 +4,7 @@
 same-file	engines/slean-pack/src/cdn/install.rs	1
 same-file	ports/slean-lake/src/build/trace.rs	1
 same-file	ports/slean-lean/src/elab/mutual_closure.rs	2
-package-files	engines/slean-pack/src/cdn/install.rs	5
 package-files	ports/lean-types/src/lake/config/workspace_config.rs	1
-package-files	ports/slean-lake/src/build/native_slean.rs	3
-package-files	ports/slean-lake/src/cdn.rs	2
-package-files	ports/slean-lake/src/cli/check.rs	3
-package-files	ports/slean-lake/src/load/config.rs	1
-package-files	ports/slean-lake/src/load/manifest.rs	1
-package-files	ports/slean-lake/src/load/native.rs	1
-package-files	ports/slean-lake/src/plan/mod.rs	1
-package-files	ports/slean-lake/src/toolchain.rs	1
 whole-file	engines/slean-ir/src/jit/shim.rs	1
 memory	engines/slean-rt-core/src/os.rs	1
 memory	ports/slean-lean/src/env/import_census.rs	3

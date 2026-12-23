@@ -124,7 +124,7 @@ fn later(a: SystemTime, b: SystemTime) -> SystemTime {
 fn artifacts_m_time(m: &Obj, is_module: bool, skip_ir: bool) -> Result<SystemTime, IoError> {
     // spec 017 FR45: a module held natively: its `.slean` (or store) and `.ilean`; no C, which
     // only a target that compiles it writes (spec 017 FR63).
-    if let Some((held, _, _)) = crate::build::native_slean::held(m) {
+    if let Some((held, _)) = crate::build::native_slean::held(m) {
         return Ok(later(
             mtime(md::ilean_file(m.clone()))?,
             mtime(crate::build::native_slean::held_file(&held))?,

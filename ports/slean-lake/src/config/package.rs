@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::config::defaults::default_lake_dir;
 use crate::config::module::normalize;
 use crate::util::file_path::join_relative_port;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -98,7 +99,20 @@ pub fn root_dir(pkg: Obj) -> FilePath {
 /// `Lake.Package.lakeDir`: `dir / defaultLakeDir` (`.lake`).
 #[lean_obj::lean_export("Lake.Package.lakeDir")]
 pub fn lake_dir(pkg: Obj) -> FilePath {
-    join_relative_port(fp(field(&pkg, 4)), FilePath::mk(LString::new(".lake")))
+    join_relative_port(fp(field(&pkg, 4)), default_lake_dir())
+}
+
+/// Where the package keeps its files (spec 031 FR135).
+pub fn layout(pkg: &Obj) -> slean_base::layout::Layout {
+    let at = |f: FilePath| std::path::PathBuf::from(f.to_string().as_str());
+    let name = slean_init::core_data::init::data::to_string::name::name_to_string(name(pkg), true);
+    slean_base::layout::Layout {
+        name: name.as_str().to_string(),
+        dir: at(fp(field(pkg, 4))),
+        build: at(build_dir(pkg.clone())),
+        lib: at(lean_lib_dir(pkg.clone())),
+        ir: at(ir_dir(pkg.clone())),
+    }
 }
 
 /// `Lake.Package.manifestFile`: `dir / relManifestFile`.
@@ -387,13 +401,13 @@ pub fn remote_url_q(pkg: &Obj) -> LOption<LString> {
 /// `Lake.Package.relLakeDir`: `.lake`.
 #[lean_obj::lean_export("Lake.Package.relLakeDir", boxed)]
 pub fn rel_lake_dir(_pkg: &Obj) -> FilePath {
-    FilePath::mk(LString::new(".lake"))
+    default_lake_dir()
 }
 
 /// `Lake.Package.relLakeDir._redArg`: `.lake`, whatever the package.
 #[lean_obj::lean_export("Lake.Package.relLakeDir._redArg", world, boxed)]
 pub fn rel_lake_dir_red_arg() -> FilePath {
-    FilePath::mk(LString::new(".lake"))
+    default_lake_dir()
 }
 
 /// `Lake.Package.buildArchiveFile`: the build archive in the Lake directory.
