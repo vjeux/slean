@@ -2416,12 +2416,6 @@ struct Writer<'t> {
     fvars: FxHashMap<u32, Expr>,
     /// The metadata objects its terms may hold: the store's and the check's own ([`Reader::marker`]).
     kvs: Option<(&'t SharedKvTable, &'t OwnKvTable)>,
-    /// The types Lean's kernel stores for an inductive block's types and constructors, by name
-    /// ([`stored_block_types`]): given back instead of the checker's terms.
-    stored: Vec<(Name, Expr)>,
-    /// The recursors Lean's kernel stores for the block ([`crate::stored_recursor`]): their types
-    /// and rules' right-hand sides given back instead of the checker's terms.
-    stored_recs: Vec<crate::stored_recursor::StoredRecursor>,
 }
 
 impl<'a, T: TermsMut> Carry<T, Objects<'a>> for Writer<'_> {

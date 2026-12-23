@@ -74,12 +74,6 @@ names! {
     N_IP_ADD = "Int.Internal.Linear.Poly.add";
 }
 
-// The certificate lemmas: the simprocs prove with their kernel-reduction variants (`_k`,
-// Lean/Meta/Tactic/Simp/Arith/{Nat,Int}/Simp.lean), which keep the kernel from unfolding `Nat.ble`
-// on large literals (tests/elab/grind_kernel_expensive_atoms).
-
-names! {}
-
 fn konst(n: &Name) -> Expr {
     Expr::r#const(n.clone(), List::nil())
 }
