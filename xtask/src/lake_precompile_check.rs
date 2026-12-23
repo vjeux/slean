@@ -474,17 +474,36 @@ const EXPORTED: &[(&str, &str)] = &[
 ];
 const EXPORTED_ARE: &str = "info: U.lean:6:0: (5, [1, 2, 3], 800000)";
 
-/// spec 003 FR25: a library (`dep.c`) with the native code of a declaration of the file, that comes into the process
-/// because the one named by `--load-dynlib` (`top.c`) needs it; and a function of the C library, which none has.
+/// spec 003 FR25: a library (`dep.c`) with the native code of declarations of the file, that comes into the process
+/// because the one named by `--load-dynlib` (`top.c`) needs it; and a function of the C library, which none has. spec 015
+/// FR18: it calls two functions of Lean's own library, one that the loader looks up at the first call and one whose
+/// address it wants at once.
 const NEEDED: &[(&str, &str)] = &[
     (
         "dep.c",
-        "void *l_f(void *x) { return (void *)(((unsigned long)42 << 1) | 1); }\nvoid *in_dep(void *x) { return l_f(x); }\n",
+        "typedef unsigned long word;
+void *nat(word n) { return (void *)((n << 1) | 1); }
+void *l_f(void *x) { return nat(42); }
+void *in_dep(void *x) { return l_f(x); }
+unsigned char l_Std_Http_Internal_Char_isAlphaByte(unsigned char c);
+void *l_letter(void *x) { return nat(l_Std_Http_Internal_Char_isAlphaByte((word)x >> 1)); }
+void *l_instDecidableEqChar___boxed(void *a, void *b);
+void *(*same)(void *, void *) = l_instDecidableEqChar___boxed;
+void *l_likeA(void *x) { return same(x, nat('a')); }
+",
     ),
     ("top.c", "int nobody_calls_this(void) { return 1; }\n"),
     (
         "U.lean",
-        "@[extern \"in_dep\"] def f (n : Nat) : Nat := n + 1\n@[extern \"getenv\"] opaque g (n : Nat) : Nat\n#eval f 1\n#eval g 1\n",
+        "import Std.Http.Internal.Char
+@[extern \"in_dep\"] def f (n : Nat) : Nat := n + 1
+@[extern \"getenv\"] opaque g (n : Nat) : Nat
+@[extern \"in_letter\"] def letter (n : Nat) : Nat := n
+@[extern \"in_likeA\"] def likeA (n : Nat) : Nat := n
+#eval f 1
+#eval [65, 49, 97].map fun n => (letter n, likeA n)
+#eval g 1
+",
     ),
 ];
 

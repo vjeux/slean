@@ -196,9 +196,7 @@ impl Linked {
                 .any(|dir| LEANS.iter().any(|root| has_files(&dir.join(root.text()))))
         };
         let whole = match find(dirs, &prelude)?.and_then(|place| place.data) {
-            Some(Found::Held(Held::Package(pack, _))) if !changed() => {
-                Some(PackSrc::open(&pack)?)
-            }
+            Some(Found::Held(Held::Package(pack, _))) if !changed() => Some(PackSrc::open(&pack)?),
             _ => None,
         };
         let mut seen: FxSet<Name> = self.places.keys().cloned().collect();

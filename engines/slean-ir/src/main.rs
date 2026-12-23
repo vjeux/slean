@@ -147,7 +147,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
         t1.elapsed().as_secs_f64()
     );
     let t2 = std::time::Instant::now();
-    slean_ir::jit::aot::link_shared(&objs, &lib)?;
+    slean_ir::jit::aot::link_shared(&objs, &lib, &[])?;
     eprintln!(
         "aot: linked {} ({:.1} s)",
         lib.display(),

@@ -12,7 +12,7 @@
 
 mod names;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::shim::undefined_symbols;
 use super::{Jit, JitEnv as _};
@@ -22,39 +22,79 @@ use crate::library::Library;
 use crate::name::{Name, initialized_by};
 use crate::types::Callable as _;
 
-/// Before the library `file` is loaded: gives it what it calls of Lean's own library and this process lacks, and says
-/// what that is. Any other symbol stays missing, as it does for Lean. Of Lean's own shared libraries, which it needs by
-/// name, none enters the process: that would be a second Lean.
-pub fn prepare(file: &Path) -> Result<Vec<String>, String> {
+/// Whether a library gets anything on this system. (On Windows it names the DLL that it has each function from, and isn't
+/// linked without. On macOS too it names the library for most of them, so an empty one by that name won't do: nothing is
+/// given there yet.)
+const GIVES: bool = cfg!(target_os = "linux");
+
+/// Loads the library `file` with `open`, which says why where it can't. Before, the library gets what it calls of Lean's
+/// own library and this process lacks, and so does each other library that it brings along. Any other symbol stays missing,
+/// as it does for Lean. Of Lean's own shared libraries, which it needs by name, none enters the process: that would be a
+/// second Lean.
+pub fn load<T>(file: &Path, open: impl Fn() -> Result<T, String>) -> Result<T, String> {
     // spec 003 FR14: the user named this library, so its functions may implement declarations.
     abi::allow_native_object(file);
     // (the functions of the runtime that slean-ir calls: this may run before anything else of slean-ir)
     abi::load_process()?;
-    if !cfg!(target_os = "linux") {
-        // (on Windows a library names the DLL that it has each function from, and isn't linked without. On macOS too it
-        // names the library for most of them, so an empty one by that name won't do: nothing is given there yet)
-        return Ok(Vec::new());
+    if !GIVES {
+        return open();
     }
-    names::load_leans()?;
-    // (what is no library, the load itself refuses, in its own words)
-    let needs = undefined_symbols(file).unwrap_or_default();
-    give(needs)
+    let of = |e: String| format!("{}: {e}", file.display());
+    names::load_leans().map_err(of)?;
+    give(called_by(file)).map_err(of)?;
+    loop {
+        let why = match open() {
+            Ok(loaded) => return Ok(loaded),
+            Err(why) => why,
+        };
+        // (a library that comes along, which only the loader finds, lacks something: it says the first)
+        let lacked = missing(&why).into_iter().collect();
+        if !give(lacked).map_err(of)? {
+            return Err(why);
+        }
+    }
 }
 
-/// Gives the libraries loaded from now on those of the symbols `needs` that are of Lean's own library and that the
-/// dynamic linker finds nowhere, and says which those are.
-fn give(needs: Vec<String>) -> Result<Vec<String>, String> {
+/// The libraries `files` came along with one that was loaded: gives them what they call of Lean's own library, which the
+/// loader looks up at the first call.
+pub fn came_along(files: &[PathBuf]) -> Result<(), String> {
+    for file in files.iter().filter(|_| GIVES) {
+        give(called_by(file)).map_err(|e| format!("{}: {e}", file.display()))?;
+    }
+    Ok(())
+}
+
+/// The symbols that the library `file` calls and doesn't have itself. (None of what is no library, which its load refuses in
+/// its own words.)
+fn called_by(file: &Path) -> Vec<String> {
+    undefined_symbols(file).unwrap_or_default()
+}
+
+/// The symbol that the system's loader found nowhere, if it says so in `why`.
+fn missing(why: &str) -> Option<String> {
+    let (_, symbol) = why.split_once("undefined symbol: ")?;
+    // (`, version …` can follow)
+    let symbol = symbol.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+    symbol.map(str::to_string).next()
+}
+
+/// Gives those of the symbols `needs` that are of Lean's own library and that the dynamic linker finds nowhere an address
+/// for every library that's loaded, and says whether there were any.
+fn give(needs: Vec<String>) -> Result<bool, String> {
     let of_leans = |s: &String| s.starts_with("l_") || s.contains("initialize_");
     let lacks = |s: &String| of_leans(s) && !abi::bindable(s);
     let lacked: Vec<String> = needs.into_iter().filter(lacks).collect();
     if lacked.is_empty() {
-        return Ok(lacked);
+        return Ok(false);
     }
     let given = addresses(&*Library::leans()?, &lacked)?;
-    if !given.is_empty() {
-        names::load("", &given)?;
+    if given.is_empty() {
+        return Ok(false);
     }
-    Ok(given.into_iter().map(|(symbol, _)| symbol).collect())
+    names::load("", &given)?;
+    let names: Vec<&str> = given.iter().map(|(symbol, _)| symbol.as_str()).collect();
+    crate::probe::line(&format!("given\t{}", names.join(" ")));
+    Ok(true)
 }
 
 /// Those of `symbols` that are of Lean's own library, `leans`, each with the address that it has from now on.

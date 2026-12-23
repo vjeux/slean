@@ -1898,21 +1898,17 @@ impl Jit {
         for f in fs {
             let d = self.env.signature(f);
             let d = d.ok_or_else(|| format!("(interpreter) unknown declaration '{f}'"))?;
-            // (a name of its own, as a call of itself would be a loop, but one that says as much of its parameters
-            // ([`takes_array`]))
-            let entry = match is_boxed_name(f) {
-                true => f.prefix().str("_entry").str("_boxed"),
-                false => f.str("_entry"),
-            };
-            let entry = Decl::calling(entry, &d, f.clone());
-            let sig = self.signature(&d, false);
+            let how = self.convention(&d, false);
+            // (a name of its own: a call of itself would be a loop)
+            let entry = Decl::calling(f.str("_entry"), &d, f.clone());
             let symbol = self.c_name(&entry);
-            let id = self.m().declare_function(&symbol, Linkage::Local, &sig);
+            let id = self
+                .m()
+                .declare_function(&symbol, Linkage::Local, how.sig());
             let id = id.map_err(|e| format!("{symbol}: {e}"))?;
-            self.define_as(&entry, id, sig)?;
+            self.define_as(&entry, id, how)?;
             entries.push(id);
         }
-        self.define_tail_helpers()?;
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());
         };

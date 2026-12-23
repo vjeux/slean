@@ -3,11 +3,13 @@
 //! `Symbol.runAsInit` on `dlopen`/`dlsym` (Linux).
 
 use slean_base::sync::OnceLock;
+use slean_ir::jit::plugin;
 use slean_olean_abi::libs::{LibInfo, loaded_libs};
 use slean_rt::lean::*;
 #[cfg(unix)]
 use std::ffi::c_int;
 use std::ffi::{CStr, c_char, c_void};
+use std::path::PathBuf;
 
 #[cfg(unix)]
 unsafe extern "C" {
@@ -73,14 +75,18 @@ fn io_error(msg: &str) -> *mut lean_object {
     }
 }
 
-/// spec 015 FR18: before the library `file` is opened, what it calls of Lean's own library and this program lacks gets an
-/// address ([`slean_ir::jit::plugin`]).
-fn prepare(file: &str) -> Result<(), String> {
-    let given = slean_ir::jit::plugin::prepare(std::path::Path::new(file))?;
-    if !given.is_empty() {
-        slean_ir::probe::line(&format!("plugin\t{file}\t{}", given.join(" ")));
+/// The handle of the library `file`, or why the system's loader has none.
+fn open(file: &CStr) -> Result<*mut c_void, String> {
+    // SAFETY: a library that the user named, whose initializers may do anything.
+    #[cfg(unix)]
+    let handle = unsafe { dlopen(file.as_ptr(), RTLD_LAZY | RTLD_GLOBAL) };
+    // SAFETY: as above.
+    #[cfg(windows)]
+    let handle = unsafe { LoadLibraryA(file.as_ptr()) };
+    match handle.is_null() {
+        true => Err(slean_ir::abi::last_dl_error().unwrap_or_default()),
+        false => Ok(handle),
     }
-    Ok(())
 }
 
 /// spec 035 FR10: the Lean package a stock shared library's name stands for, the one its default
@@ -139,33 +145,25 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             // spec 043 FR20: before the library's own initializers run
             slean_base::natives::note_foreign_code();
             let loaded = slean_rt::session::alone(|| {
-                prepare(&name)?;
                 slean_base::natives::note_library(&name);
                 let before = loaded_libs();
-                #[cfg(unix)]
-                let handle = dlopen(file, RTLD_LAZY | RTLD_GLOBAL);
-                #[cfg(windows)]
-                let handle = LoadLibraryA(file);
-                // (what a declaration of the user's names can be in a library that this one needs)
+                // spec 015 FR18: with what it calls of Lean's own library and this program lacks
+                let path = std::path::Path::new(&name);
+                let handle = plugin::load(path, || open(CStr::from_ptr(file)))?;
                 let is_new = |l: &LibInfo| before.iter().all(|b| b.base_addr != l.base_addr);
                 let new = loaded_libs().into_iter().filter(is_new);
-                slean_ir::abi::allow_needed_objects(new.map(|l| l.id.into()));
-                Ok(handle)
+                let new: Vec<PathBuf> = new.map(|l| l.id.into()).collect();
+                plugin::came_along(&new)?;
+                // (what a declaration of the user's names can be in a library that this one needs)
+                slean_ir::abi::allow_needed_objects(new.into_iter());
+                Ok::<_, String>(handle)
             });
             match loaded {
                 Ok(handle) => handle,
-                Err::<_, String>(why) => {
-                    return io_error(&format!("error loading library, {name}: {why}"));
-                }
+                Err(why) => return io_error(&format!("error loading library, {why}")),
             }
         }
     };
-    if h.is_null() {
-        return {
-            let why = slean_ir::abi::last_dl_error().unwrap_or_default();
-            io_error(&format!("error loading library, {why}"))
-        };
-    }
     // (its module initializers, if any, are the process's now)
     slean_ir::abi::note_initializers_changed();
     // SAFETY: a new external object of the library class owning the handle `h`.
