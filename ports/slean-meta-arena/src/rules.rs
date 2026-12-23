@@ -5,7 +5,7 @@
 
 use crate::R;
 use crate::defeq::{LB, implicit_config_traced, is_expr_def_eq_aux};
-use crate::infer::{ArrowProp, infer_type, is_never_zero};
+use crate::infer::{ArrowProp, infer_type};
 use crate::{ArenaCtx, Checker, Config, Transparency};
 use slean_base::name;
 use slean_term::decl::RecursorVal;
@@ -45,7 +45,7 @@ pub(crate) fn arrow_result_var<C: ArenaCtx>(
 pub(crate) fn check_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, n: usize) -> ArrowProp {
     match chk.st.expr_view(e) {
         ExprView::Sort(u) if n == 0 => {
-            if is_never_zero(chk, u) {
+            if slean_term::form::level_never_zero(chk, u) {
                 ArrowProp::No
             } else if matches!(chk.st.level_view(u), LevelView::Zero) {
                 ArrowProp::Yes

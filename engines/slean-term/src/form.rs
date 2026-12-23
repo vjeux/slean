@@ -8,6 +8,8 @@
 //! - [`View`] is the one node type, its parts of the form's own types.
 //! - A form never makes the other's terms of its own: one codec does that.
 
+pub mod instantiate_mvars;
+
 use crate::{
     BinderInfo, ExprId, FVarId, LevelId, LevelsId, MDataId, NameId, NatValue, StrId, TermsMut,
 };
@@ -49,6 +51,8 @@ pub trait Form {
 
     /// The node `e`.
     fn view(&self, e: Self::Expr) -> ViewOf<Self>;
+    /// The function and the argument of `e`, an application: [`Form::view`]'s answer that is asked for most.
+    fn app(&self, e: Self::Expr) -> Option<(Self::Expr, Self::Expr)>;
     /// The node `l`.
     fn level_view(&self, l: Self::Level) -> LevelView<Self::Level, Self::Name>;
     /// The last part of the name `n`, and what is before it.
@@ -74,6 +78,10 @@ pub trait Form {
     fn has_level_mvar(&self, e: Self::Expr) -> bool;
     /// `e.hasLevelParam`
     fn has_level_param(&self, e: Self::Expr) -> bool;
+    /// `e.hasMVar`
+    fn has_mvar(&self, e: Self::Expr) -> bool;
+    /// `l.hasMVar`
+    fn level_has_mvar(&self, l: Self::Level) -> bool;
 
     /// The term `v`.
     fn mk(&mut self, v: ViewOf<Self>) -> Self::Expr;
@@ -207,6 +215,7 @@ macro_rules! forward_form {
             type MData = <$of as $crate::form::Form>::MData;
             $crate::forward_form!(@ $field, $of;
                 fn view(&self, e: Self::Expr) -> $crate::form::ViewOf<Self>;
+                fn app(&self, e: Self::Expr) -> Option<(Self::Expr, Self::Expr)>;
                 fn level_view(&self, l: Self::Level) -> $crate::form::LevelView<Self::Level, Self::Name>;
                 fn name_view(&self, n: Self::Name) -> $crate::form::NameView<Self::Name, Self::Str, Self::NameNumber>;
                 fn cmp_name_number(&self, a: Self::NameNumber, b: Self::NameNumber) -> std::cmp::Ordering;
@@ -219,6 +228,8 @@ macro_rules! forward_form {
                 fn has_expr_mvar(&self, e: Self::Expr) -> bool;
                 fn has_level_mvar(&self, e: Self::Expr) -> bool;
                 fn has_level_param(&self, e: Self::Expr) -> bool;
+                fn has_mvar(&self, e: Self::Expr) -> bool;
+                fn level_has_mvar(&self, l: Self::Level) -> bool;
             );
             $crate::forward_form!(@mut $field, $of;
                 fn mk(&mut self, v: $crate::form::ViewOf<Self>) -> Self::Expr;
@@ -259,6 +270,13 @@ impl<S: TermsMut> Form for S {
     type NameNumber = crate::NameNumber;
     type Str = StrId;
     type MData = MDataId;
+
+    #[inline(always)]
+    fn app(&self, e: ExprId) -> Option<(ExprId, ExprId)> {
+        let n = self.expr(e);
+        let app = n.kind() == crate::ExprKind::App;
+        app.then(|| (n.app_fn(), n.app_arg()))
+    }
 
     #[inline(always)]
     fn view(&self, e: ExprId) -> ViewOf<Self> {
@@ -326,6 +344,16 @@ impl<S: TermsMut> Form for S {
     #[inline(always)]
     fn has_level_param(&self, e: ExprId) -> bool {
         self.expr(e).has_level_param()
+    }
+
+    #[inline(always)]
+    fn has_mvar(&self, e: ExprId) -> bool {
+        self.expr(e).has_mvar()
+    }
+
+    #[inline(always)]
+    fn level_has_mvar(&self, l: LevelId) -> bool {
+        self.level(l).has_mvar()
     }
 
     #[inline(always)]
@@ -473,4 +501,57 @@ pub fn level_norm_lt_aux<F: Form>(
 /// `Level.normLt l₁ l₂`: the total order that `Level.normalize` sorts by.
 pub fn level_norm_lt<F: Form>(f: &F, l1: F::Level, l2: F::Level) -> bool {
     level_norm_lt_aux(f, l1, l2, |n1, n2| n1 < n2)
+}
+
+/// What is below the `succ`s of `l`, and how many those are (C++ `to_offset`).
+pub fn level_offset<F: Form>(f: &F, mut l: F::Level) -> (F::Level, u64) {
+    let mut n = 0;
+    while let LevelView::Succ(m) = f.level_view(l) {
+        (l, n) = (m, n + 1);
+    }
+    (l, n)
+}
+
+/// C++ `is_not_zero` (`src/kernel/level.cpp`): `l` is more than 0 whatever its parameters are.
+pub fn level_never_zero<F: Form>(f: &F, l: F::Level) -> bool {
+    match f.level_view(l) {
+        LevelView::Succ(_) => true,
+        LevelView::Max(a, b) => level_never_zero(f, a) || level_never_zero(f, b),
+        LevelView::IMax(_, b) => level_never_zero(f, b),
+        _ => false,
+    }
+}
+
+/// C++ `mk_max` (`src/kernel/level.cpp`): `max a b`, or one of the two where that is clear to see.
+pub fn mk_max<F: Form>(f: &mut F, a: F::Level, b: F::Level) -> F::Level {
+    let zero = |l| matches!(f.level_view(l), LevelView::Zero);
+    let has = |l, part| matches!(f.level_view(l), LevelView::Max(x, y) if x == part || y == part);
+    let ((below_a, m), (below_b, n)) = (level_offset(f, a), level_offset(f, b));
+    if zero(below_a) && zero(below_b) {
+        if m >= n { a } else { b }
+    } else if a == b || zero(b) || has(a, b) {
+        a
+    } else if zero(a) || has(b, a) {
+        b
+    } else if below_a == below_b {
+        if m > n { a } else { b }
+    } else {
+        f.mk_level(LevelView::Max(a, b))
+    }
+}
+
+/// C++ `mk_imax` (`src/kernel/level.cpp`): `imax a b`, or what it is where that is clear to see.
+pub fn mk_imax<F: Form>(f: &mut F, a: F::Level, b: F::Level) -> F::Level {
+    if level_never_zero(f, b) {
+        return mk_max(f, a, b);
+    }
+    let zero = |l| matches!(f.level_view(l), LevelView::Zero);
+    let one = |l| matches!(f.level_view(l), LevelView::Succ(m) if zero(m));
+    if zero(b) || zero(a) || one(a) {
+        b
+    } else if a == b {
+        a
+    } else {
+        f.mk_level(LevelView::IMax(a, b))
+    }
 }

@@ -1312,6 +1312,7 @@ dependencies = [
  "slean-base",
  "slean-rt",
  "slean-term",
+ "smallvec",
 ]
 
 [[package]]

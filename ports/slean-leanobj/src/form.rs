@@ -1,7 +1,7 @@
 //! Lean's own terms as a [`Form`] (spec 027 FR66): the object side of an algorithm written once for both of
 //! slean's forms of a term.
 
-use crate::obj::{Expr, Level};
+use crate::obj::{Expr, ExprExt, ExprKind, Level, LevelExt};
 use lean_obj::{LString, LeanLazyWith, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi as _, NameView as LName};
 use lean_types::lean::data::kv_map::KVMap;
@@ -90,6 +90,7 @@ impl<'a> Objects<'a> {
     }
 
     /// `v`, kept.
+    #[inline]
     pub fn keep<T: Value>(&mut self, v: T) -> &'a T {
         let at = self.free.next().unwrap_or_else(|| {
             let chunk = self.next.get_or_init(Box::default);
@@ -188,6 +189,13 @@ impl<'a> Form for Objects<'a> {
     type MData = &'a KVMap;
 
     #[inline(always)]
+    fn app(&self, e: Term<'a>) -> Option<(Term<'a>, Term<'a>)> {
+        let app = ExprExt::kind(e.0) == ExprKind::App;
+        app.then(|| (Term(e.0.app_fn()), Term(e.0.app_arg())))
+    }
+
+    /// (Inlined, so that what matches on it goes by the object's tag.)
+    #[inline(always)]
     fn view(&self, e: Term<'a>) -> ViewOf<Self> {
         let e: &'a Expr = e.0;
         match e.view() {
@@ -226,6 +234,7 @@ impl<'a> Form for Objects<'a> {
         }
     }
 
+    #[inline(always)]
     fn level_view(&self, l: &'a Level) -> LevelView<&'a Level, &'a Name> {
         match l.view() {
             LLevel::Zero => LevelView::Zero,
@@ -267,17 +276,17 @@ impl<'a> Form for Objects<'a> {
 
     #[inline(always)]
     fn loose_bvar_range(&self, e: Term<'a>) -> u32 {
-        e.0.loose_bvar_range()
+        ExprExt::loose_bvar_range(e.0)
     }
 
     #[inline(always)]
     fn has_fvar(&self, e: Term<'a>) -> bool {
-        e.0.has_fvar()
+        ExprExt::has_fvar(e.0)
     }
 
     #[inline(always)]
     fn has_expr_mvar(&self, e: Term<'a>) -> bool {
-        e.0.has_expr_mvar()
+        ExprExt::has_expr_mvar(e.0)
     }
 
     #[inline(always)]
@@ -290,6 +299,18 @@ impl<'a> Form for Objects<'a> {
         e.0.has_level_param()
     }
 
+    #[inline(always)]
+    fn has_mvar(&self, e: Term<'a>) -> bool {
+        ExprExt::has_mvar(e.0)
+    }
+
+    #[inline(always)]
+    fn level_has_mvar(&self, l: &'a Level) -> bool {
+        LevelExt::has_mvar(l)
+    }
+
+    /// (Inlined, as [`Form::view`] is: who calls it knows the kind of the node.)
+    #[inline(always)]
     fn mk(&mut self, v: ViewOf<Self>) -> Term<'a> {
         let e = match v {
             View::BVar(i) => Expr::bvar(i.clone()),
@@ -315,6 +336,7 @@ impl<'a> Form for Objects<'a> {
         self.term(e)
     }
 
+    #[inline(always)]
     fn mk_level(&mut self, v: LevelView<&'a Level, &'a Name>) -> &'a Level {
         let l = match v {
             LevelView::Zero => Level::zero(),

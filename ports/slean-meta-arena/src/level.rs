@@ -9,7 +9,7 @@ use crate::{
     ArenaCtx, Config, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
 };
 use slean_kernel::level::LevelOps as _;
-use slean_term::form::level_norm_lt;
+use slean_term::form::{level_never_zero, level_norm_lt};
 use slean_term::{ExprId, LevelId, LevelView, MDataId, NameId, Terms as _, TermsMut as _};
 
 /// One trace event emitted by `run_level_def_eq` when `trace.Meta.isLevelDefEq*` is enabled
@@ -48,24 +48,6 @@ pub enum LevelTraceEvent {
         /// Right-hand universe level.
         rhs: LevelId,
     },
-}
-
-/// `Level.getLevelOffset`: `l` without its `succ`s.
-fn level_offset<C: ArenaCtx>(chk: &Checker<'_, C>, mut l: LevelId) -> LevelId {
-    while let LevelView::Succ(a) = chk.st.level_view(l) {
-        l = a;
-    }
-    l
-}
-
-/// `Level.getOffset`: the number of `succ`s.
-fn offset<C: ArenaCtx>(chk: &Checker<'_, C>, mut l: LevelId) -> u32 {
-    let mut k = 0;
-    while let LevelView::Succ(a) = chk.st.level_view(l) {
-        l = a;
-        k += 1;
-    }
-    k
 }
 
 /// `Level.occurs u v`: `u` is a subterm of `v`.
@@ -211,87 +193,6 @@ fn dec_level_traced<C: ArenaCtx>(
             Ok(None)
         }
     }
-}
-
-/// `Level.isExplicit`: `succ^n zero`.
-fn is_explicit<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
-    matches!(chk.st.level_view(level_offset(chk, l)), LevelView::Zero)
-}
-
-fn is_zero<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
-    matches!(chk.st.level_view(l), LevelView::Zero)
-}
-
-/// `Level.isNeverZero`
-pub(crate) fn is_never_zero<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
-    match chk.st.level_view(l) {
-        LevelView::Succ(_) => true,
-        LevelView::Max(a, b) => is_never_zero(chk, a) || is_never_zero(chk, b),
-        LevelView::IMax(_, b) => is_never_zero(chk, b),
-        _ => false,
-    }
-}
-
-/// C++ `mk_max` (the kernel's `max` with its simplifications): what `instantiateMVars` and
-/// `instantiateLevelMVars` (`lean_instantiate_*_mvars`) rebuild a changed `max` with.
-pub(crate) fn mk_max_kernel<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    l1: LevelId,
-    l2: LevelId,
-) -> LevelId {
-    if is_explicit(chk, l1) && is_explicit(chk, l2) {
-        return if offset(chk, l1) >= offset(chk, l2) {
-            l1
-        } else {
-            l2
-        };
-    }
-    if l1 == l2 {
-        return l1;
-    }
-    if is_zero(chk, l1) {
-        return l2;
-    }
-    if is_zero(chk, l2) {
-        return l1;
-    }
-    if let LevelView::Max(a, b) = chk.st.level_view(l2)
-        && (a == l1 || b == l1)
-    {
-        return l2;
-    }
-    if let LevelView::Max(a, b) = chk.st.level_view(l1)
-        && (a == l2 || b == l2)
-    {
-        return l1;
-    }
-    if level_offset(chk, l1) == level_offset(chk, l2) {
-        return if offset(chk, l1) > offset(chk, l2) {
-            l1
-        } else {
-            l2
-        };
-    }
-    chk.st.mk_max(l1, l2)
-}
-
-/// C++ `mk_imax` (the kernel's `imax` with its simplifications), for `instantiateMVars`.
-pub(crate) fn mk_imax_kernel<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    l1: LevelId,
-    l2: LevelId,
-) -> LevelId {
-    if is_never_zero(chk, l2) {
-        return mk_max_kernel(chk, l1, l2);
-    }
-    let one = chk.st.mk_succ(LevelId::ZERO);
-    if is_zero(chk, l2) || is_zero(chk, l1) || l1 == one {
-        return l2;
-    }
-    if l1 == l2 {
-        return l1;
-    }
-    chk.st.mk_imax(l1, l2)
 }
 
 /// The `LBool` of `solve`.
@@ -885,7 +786,7 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
             acc_max(chk, result, prev, k + prev_k)
         }
         LevelView::IMax(l1, l2) => {
-            if is_never_zero(chk, l2) {
+            if level_never_zero(chk, l2) {
                 let m = chk.st.mk_max(l1, l2);
                 let n = normalize(chk, m);
                 chk.st.mk_succ_n(n, k)
