@@ -1,0 +1,42 @@
+# For `cargo xtask lake-precompile-check`: externs whose C function is a definition that a precompiled library exports,
+# with no C code anywhere. Those libraries are shared ones, as in stock Lake, and the linker finds each function. No root
+# module has an extern or an export: both are in modules that the root imports.
+name = "export_for_extern"
+defaultTargets = ["Checks"]
+
+[[require]]
+name = "dep"
+path = "dep"
+
+# One module has both, as in Lean's own example (`tests/lake/examples/precompile/foo`).
+[[lean_lib]]
+name = "Same"
+precompileModules = true
+
+# Two modules, of which neither imports the other.
+[[lean_lib]]
+name = "Apart"
+precompileModules = true
+
+# The definition is in another package's library, which this one imports.
+[[lean_lib]]
+name = "Across"
+precompileModules = true
+
+# `Asks` has the extern and `Answers` the definition: neither library imports the other.
+[[lean_lib]]
+name = "Asks"
+precompileModules = true
+
+[[lean_lib]]
+name = "Answers"
+precompileModules = true
+
+# In memory beside them.
+[[lean_lib]]
+name = "Plain"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["OfSame", "OfApart", "OfAcross", "AsksFirst", "AnswersFirst", "OfAll"]

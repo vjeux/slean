@@ -9,7 +9,7 @@
 //!
 //! Some of them are shared libraries, which are built and loaded as stock Lake's ([`roots`]): one that needs C
 //! code (or link arguments), one that the lakefile has `lean` load (`plugins`, `dynlibs`), one that has a function
-//! for the C code of a library that it imports, and all that these import, as they are linked to it. Each module
+//! for the C code of another, and all that these import, as they are linked to it. Each module
 //! is in one place in a run, so where both kinds are loaded the files say what the shared ones have, too.
 
 use crate::build::fetch::{build_info_fetch, fetch_beside};
@@ -519,13 +519,19 @@ pub(crate) fn import_libs(
         }
     }
     let units = &order.units;
+    let mut modules = Vec::with_capacity(n);
+    for unit in units {
+        let (its, l) = unit.modules(cx, log)?;
+        modules.push(its);
+        log = l;
+    }
     let is_archived: Vec<bool> = units.iter().map(Unit::is_archived).collect();
     let roots = roots(
         &order.imports,
         |i| is_archived[i],
         |i| named.contains(&i),
-        |i| native_precompile::needs_c(units[i].lib()),
-        |i| native_precompile::exports_to_c(units[i].lib()),
+        |i| native_precompile::needs_c(units[i].lib(), &modules[i]),
+        |i| native_precompile::exports_to_c(&modules[i]),
     );
     let shared = reach(units.len(), |i| roots[i], &order.imports);
     let mut jobs = Vec::new();
@@ -563,10 +569,10 @@ pub(crate) fn import_libs(
 }
 
 /// Which libraries are shared libraries for a reason of their own, `imports` saying what each imports: one that needs C
-/// code (`needs_c`) or that the lakefile names (`is_named`), and one that has a function for C code (`exports`) and
-/// imports one that needs C code: that code may call it. What they import is shared with them. An archive's
-/// library (`is_archived`) is never linked, nor is what imports it: all of those are in memory (spec 031
-/// FR18).
+/// code (`needs_c`) or that the lakefile names (`is_named`), and one that has a function for C code (`exports`) where
+/// another needs C code: that code may call it, though neither imports the other. What they import is
+/// shared with them. An archive's library (`is_archived`) is never linked, nor is what imports it: all of
+/// those are in memory (spec 031 FR18).
 fn roots(
     imports: &[Vec<usize>],
     is_archived: impl Fn(usize) -> bool,
@@ -575,11 +581,9 @@ fn roots(
     exports: impl Fn(usize) -> bool,
 ) -> Vec<bool> {
     let n = imports.len();
-    let importers = reversed(imports);
-    let above_archive = reach(n, is_archived, &importers);
+    let above_archive = reach(n, is_archived, &reversed(imports));
     let in_c: Vec<bool> = (0..n).map(|i| !above_archive[i] && needs_c(i)).collect();
-    let above_c = reach(n, |i| in_c[i], &importers);
-    let is_root = |i| in_c[i] || is_named(i) || above_c[i] && exports(i);
+    let is_root = |i| in_c[i] || is_named(i) || in_c.contains(&true) && exports(i);
     (0..n).map(|i| !above_archive[i] && is_root(i)).collect()
 }
 
@@ -676,7 +680,7 @@ mod tests {
     use super::*;
 
     /// spec 015 FR77: the shared libraries of a run are those that need C code or are named, those with a function
-    /// for the C code below them, and what these import; none of an archive's, nor what imports one.
+    /// for C code where one needs it, and what these import; none of an archive's, nor what imports one.
     #[test]
     fn a_shared_library_shares_what_it_imports() {
         // `C` imports `base`; `above` imports `C`; `pure` imports `base`; `other` imports nothing.
@@ -684,25 +688,33 @@ mod tests {
         const C: usize = 1;
         const ABOVE: usize = 2;
         const PURE: usize = 3;
+        const OTHER: usize = 4;
         let imports = vec![vec![], vec![BASE], vec![C], vec![BASE], vec![]];
-        let of = |archived: &[usize], named: &[usize], exports: &[usize]| {
+        let of = |archived: &[usize], named: &[usize], c: &[usize], exports: &[usize]| {
             let roots = roots(
                 &imports,
                 |i| archived.contains(&i),
                 |i| named.contains(&i),
-                |i| i == C,
+                |i| c.contains(&i),
                 |i| exports.contains(&i),
             );
             let shared = reach(5, |i| roots[i], &imports);
             let places = |of: Vec<bool>| (0..5).filter(|i| of[*i]).collect::<Vec<_>>();
             (places(roots), places(shared))
         };
-        assert_eq!(of(&[], &[], &[]), (vec![C], vec![BASE, C]));
+        assert_eq!(of(&[], &[], &[C], &[]), (vec![C], vec![BASE, C]));
         assert_eq!(
-            of(&[], &[], &[ABOVE, PURE]),
-            (vec![C, ABOVE], vec![BASE, C, ABOVE])
+            of(&[], &[], &[C], &[ABOVE, OTHER]),
+            (vec![C, ABOVE, OTHER], vec![BASE, C, ABOVE, OTHER])
         );
-        assert_eq!(of(&[], &[PURE], &[]), (vec![C, PURE], vec![BASE, C, PURE]));
-        assert_eq!(of(&[BASE], &[PURE], &[ABOVE]), (vec![], vec![]));
+        assert_eq!(of(&[], &[], &[], &[ABOVE, OTHER]), (vec![], vec![]));
+        assert_eq!(
+            of(&[], &[PURE], &[C], &[]),
+            (vec![C, PURE], vec![BASE, C, PURE])
+        );
+        assert_eq!(
+            of(&[BASE], &[PURE], &[C], &[ABOVE, OTHER]),
+            (vec![], vec![])
+        );
     }
 }
