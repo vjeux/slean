@@ -206,6 +206,7 @@ impl<'a> TimerRef<'a> {
                     } else {
                         ((*timer).timeout, 0)
                     };
+                    g.lp().update_time();
                     g.lp()
                         .timer_start(timer as *mut Timer, handle_timer_event, timeout, repeat);
                     *promise = p;
@@ -264,6 +265,7 @@ impl<'a> TimerRef<'a> {
                 } else {
                     0
                 };
+                g.lp().update_time();
                 g.lp()
                     .timer_start(t, handle_timer_event, (*timer).timeout, repeat);
             }

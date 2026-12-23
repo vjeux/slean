@@ -480,6 +480,12 @@ impl Loop {
     // -----------------------------------------------------------------------------------------
     // Timers
 
+    /// `uv_update_time`: the clock is asked again. Called where a program starts a timer, with the event-loop lock held:
+    /// the loop last asked when something woke it.
+    pub fn update_time(&mut self) {
+        self.time = now_ms();
+    }
+
     /// # Safety
     /// `t` is a live timer handle that stays at its address until it is stopped or closed.
     pub unsafe fn timer_start(
