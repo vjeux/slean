@@ -22,7 +22,7 @@ use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::monad::{GrindM, MetaM};
 use lean_types::prelude::*;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use smallvec::SmallVec;
 
 name! {

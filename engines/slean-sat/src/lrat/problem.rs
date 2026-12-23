@@ -18,7 +18,7 @@
 
 use super::dimacs::Atom;
 use super::limbs;
-use crate::aig::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 
 /// The largest number of an atom. Literals are `2 * atom + polarity`, which keeps the two largest
 /// `u32`s free to stand for no literal at all ([`NO_LIT`] and its negation).

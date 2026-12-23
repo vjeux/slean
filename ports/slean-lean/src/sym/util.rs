@@ -157,7 +157,7 @@ fn throw_not_max_shared<T>(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<T> {
 /// `e.checkMaxShared msg`: an error at the first subterm (in `Expr.forEach`'s order) that is
 /// not its own representative in the table of maximally shared terms.
 pub fn expr_check_max_shared(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<()> {
-    let mut seen = slean_leanobj::fx::FxHashSet::default();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
     let mut todo = vec![e.clone()];
     while let Some(e) = todo.pop() {
         if !seen.insert(e.obj().addr()) {
@@ -215,7 +215,7 @@ pub fn levels_already_normalized(e: &Expr) -> bool {
     // A borrowed walk that records by address only the subterms that may be shared
     // (`is_likely_unshared`: a node with one reference has one parent here, so the walk reaches it
     // once); a clone on the stack would make each node look shared.
-    let mut seen = slean_leanobj::fx::FxHashSet::default();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
     let mut todo: Vec<&Expr> = vec![e];
     while let Some(e) = todo.pop() {
         if !e.obj().is_likely_unshared() && !seen.insert(e.obj().addr()) {

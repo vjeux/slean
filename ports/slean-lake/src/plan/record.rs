@@ -2,7 +2,7 @@
 //! through slean-base's `observe` hook), and the plan made of it when the run ends.
 
 use super::{Command, FileId, Plan};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::observe::{self, Event};
 use slean_base::plan_file::racy;
 use slean_base::sync::{Mutex, OnceLock};
@@ -185,7 +185,7 @@ impl Recorder {
 fn shard_of(path: &[u8]) -> usize {
     use std::hash::Hasher;
     let dir = &path[..path.iter().rposition(|&b| b == b'/').unwrap_or(0)];
-    let mut h = rustc_hash::FxHasher::default();
+    let mut h = slean_base::hash::table::FxHasher::default();
     h.write(dir);
     (h.finish() % SHARDS as u64) as usize
 }

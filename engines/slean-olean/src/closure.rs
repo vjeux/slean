@@ -10,7 +10,7 @@
 use crate::error::{Error, Result};
 use crate::image::Image;
 use crate::module::ModuleData;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 

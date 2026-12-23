@@ -14,8 +14,8 @@
 //!   goal's Lean fields were filled: filling them again costs what changed since.
 
 use crate::grind::NodeId;
-use rustc_hash::FxHashMap;
 use slean_base::hash::mix_hash;
+use slean_base::hash::table::FxHashMap;
 use smallvec::SmallVec;
 
 /// Bit flags packed into [`ENodeData::flags`].

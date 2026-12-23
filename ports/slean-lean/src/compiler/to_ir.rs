@@ -20,7 +20,7 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CoreM;
 use lean_types::{Option as LOption, OptionApi, Prod, ProdApi};
-use rustc_hash::FxHashMap as HashMap;
+use slean_base::hash::table::FxHashMap as HashMap;
 
 type Res<T> = Result<T, Exception>;
 

@@ -1449,15 +1449,16 @@ type TermElabEntry = lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj
 /// Direct Rust entry signature of a built-in `TermElab` registered via `#[builtin_term_elab]`.
 pub(crate) type DirectTermElab = fn(&mut TermM<'_>, Syntax, LOption<Expr>) -> TermResult<Expr>;
 
-static DIRECT_TERM_ELABS: crate::sync::RwLock<rustc_hash::FxHashMap<usize, DirectTermElab>> =
-    crate::sync::RwLock::new(rustc_hash::FxHashMap::with_hasher(
-        rustc_hash::FxBuildHasher,
-    ));
+static DIRECT_TERM_ELABS: crate::sync::RwLock<
+    slean_base::hash::table::FxHashMap<usize, DirectTermElab>,
+> = crate::sync::RwLock::new(slean_base::hash::table::FxHashMap::with_hasher(
+    slean_base::hash::table::FxBuildHasher,
+));
 static DIRECT_TERM_ELABS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 std::thread_local! {
-    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, rustc_hash::FxHashMap<usize, DirectTermElab>)> =
-        std::cell::RefCell::new((0, rustc_hash::FxHashMap::default()));
+    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, slean_base::hash::table::FxHashMap<usize, DirectTermElab>)> =
+        std::cell::RefCell::new((0, slean_base::hash::table::FxHashMap::default()));
 }
 
 /// Records the exact `Shared` closure object address of a built-in Rust `TermElab` so

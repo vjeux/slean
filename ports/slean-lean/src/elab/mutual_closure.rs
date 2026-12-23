@@ -674,7 +674,7 @@ pub fn is_applicable(r: lean_obj::Obj, e: &Expr) -> bool {
 /// shared subterm once: without that cache the walk is exponential in the sharing, 4.5x the
 /// reference on tests/elab/4595_slowdown.lean).
 fn is_applicable_r(r: &Replacement, e: &Expr) -> bool {
-    use slean_leanobj::fx::FxHashSet;
+    use slean_base::hash::table::FxHashSet;
     use slean_rt::containers::tree_map::TreeMapExt;
     fn go(r: &Replacement, e: &Expr, seen: &mut FxHashSet<usize>) -> bool {
         if !lean_types::expr_data::ExprDataApi::has_fvar(e) {

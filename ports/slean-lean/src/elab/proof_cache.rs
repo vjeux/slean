@@ -49,8 +49,8 @@ use lean_types::lean::level::{Level, LevelApi, LevelView};
 use lean_types::{List, ListApi, Prod, ProdApi};
 use slean_base::Cache;
 use slean_base::file;
+use slean_base::hash::table::FxHashMap;
 use slean_base::sync::OnceLock;
-use slean_leanobj::fx::FxHashMap;
 use std::path::{Path, PathBuf};
 
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -274,8 +274,9 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     let header = crate::env::environment::header(env);
     // Each file once (a pack's modules each have regions named after it): its contents, else what
     // tells it from others.
-    let mut seen = rustc_hash::FxHashSet::default();
-    let mut content: rustc_hash::FxHashMap<String, Vec<u8>> = rustc_hash::FxHashMap::default();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
+    let mut content: slean_base::hash::table::FxHashMap<String, Vec<u8>> =
+        slean_base::hash::table::FxHashMap::default();
     let mut files = Vec::new();
     for (path, root, pack) in crate::elab::import::regions_of(env) {
         let file = match pack {

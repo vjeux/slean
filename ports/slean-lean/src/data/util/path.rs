@@ -283,14 +283,15 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
 fn find_root_seen(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
     use slean_base::sync::{Arc, RwLock};
     use std::hash::{Hash as _, Hasher as _};
-    static ROOT_CACHE: RwLock<Option<rustc_hash::FxHashMap<u64, Arc<RootCacheEntry>>>> =
-        RwLock::new(None);
+    static ROOT_CACHE: RwLock<
+        Option<slean_base::hash::table::FxHashMap<u64, Arc<RootCacheEntry>>>,
+    > = RwLock::new(None);
     let pkg = root_string(m);
     let all_abs = sp
         .iter()
         .all(|p| std::path::Path::new(p.to_string().as_str()).is_absolute());
     if all_abs && let Some(e_since) = crate::env::fs_view::current_epoch() {
-        let mut h = rustc_hash::FxHasher::default();
+        let mut h = slean_base::hash::table::FxHasher::default();
         (ext, &pkg).hash(&mut h);
         for p in sp.iter() {
             (p.to_string().as_str(), 0u8).hash(&mut h);

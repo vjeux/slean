@@ -9,7 +9,7 @@
 //! whole.
 
 use rayon::prelude::*;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_ir::decode::{Decoder, View};
 use slean_ir::fileenv::FileEnv;
 use slean_ir::interp::Env;

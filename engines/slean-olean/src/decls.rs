@@ -12,7 +12,7 @@ use crate::decode::{self, ConstantInfo as OCI, Decoder};
 use crate::error::{Result, corrupt};
 use crate::image::Ptr;
 use crate::term::TermsSink;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::decl::{self, ExportDecl};
 use slean_term::{ExprId, ExprView, Frozen, NameId, NameView, Store, Terms};
 

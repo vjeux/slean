@@ -2036,14 +2036,14 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 let parent = parent.as_ref();
                 let parent = parent.map(|p| chk.ctx.dec.expr(&mut chk.st, p.as_obj()));
                 // The local context's variables, decoded.
-                let mut scope_fvars: rustc_hash::FxHashSet<slean_term::ExprId> =
-                    rustc_hash::FxHashSet::default();
+                let mut scope_fvars: slean_base::hash::table::FxHashSet<slean_term::ExprId> =
+                    slean_base::hash::table::FxHashSet::default();
                 for x in &lctx_fvars {
                     scope_fvars.insert(chk.ctx.dec.expr(&mut chk.st, x.as_obj()));
                 }
                 // The cache the call starts with, decoded (its entries answer as in Lean).
                 let mut cache = Vec::with_capacity(before.cache.len());
-                let mut within = rustc_hash::FxHashSet::default();
+                let mut within = slean_base::hash::table::FxHashSet::default();
                 let key = scope_key(&scope_fvars);
                 let mut in_scope = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
                                     e: slean_term::ExprId| {
@@ -2314,7 +2314,7 @@ fn promoted(
     use lean_types::lean::meta::tactic::simp::types::{Step as LStep, StepApi as _};
     use slean_meta_arena::simp::Step;
     // What is written besides the metavariables: the answer, the kept cache and dsimp entries.
-    let mut clean = rustc_hash::FxHashSet::default();
+    let mut clean = slean_base::hash::table::FxHashSet::default();
     let answered: Option<slean_meta_arena::simp::Res> = match &answer {
         Answer::Result(r) | Answer::OptResult(Some(r)) => Some(*r),
         Answer::Step(Step::Done(r) | Step::Visit(r) | Step::Continue(Some(r))) => Some(*r),
@@ -3092,7 +3092,7 @@ fn replay_nodes(
 fn has_fvar_that(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
-    clean: &mut rustc_hash::FxHashSet<ExprId>,
+    clean: &mut slean_base::hash::table::FxHashSet<ExprId>,
     p: impl Fn(ExprId, FVarId) -> bool,
 ) -> bool {
     let mut added = Vec::new();
@@ -3111,27 +3111,19 @@ fn has_fvar_that(
 fn has_local_fvar(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
-    clean: &mut rustc_hash::FxHashSet<ExprId>,
+    clean: &mut slean_base::hash::table::FxHashSet<ExprId>,
 ) -> bool {
     has_fvar_that(chk, e, clean, |_, FVarId(i)| i & FOREIGN_FVAR == 0)
 }
 
-/// A key for the set `scope` of a call's local context's variables: the same for the same set (a
-/// hash of the sorted variables and a sum of their mixed ids, with the set's size).
-fn scope_key(scope: &rustc_hash::FxHashSet<slean_term::ExprId>) -> u128 {
-    use std::hash::{Hash as _, Hasher as _};
+/// What stands for the set `scope` of a call's local context's variables.
+fn scope_key(
+    scope: &slean_base::hash::table::FxHashSet<slean_term::ExprId>,
+) -> slean_base::hash::Digest {
     let mut xs: Vec<u32> = scope.iter().map(|x| x.raw()).collect();
     xs.sort_unstable();
-    let mut h = rustc_hash::FxHasher::default();
-    xs.hash(&mut h);
-    let mixed = xs.iter().fold(xs.len() as u64, |acc, &x| {
-        acc.wrapping_add(
-            u64::from(x)
-                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-                .rotate_left(29),
-        )
-    });
-    (u128::from(h.finish()) << 64) | u128::from(mixed)
+    let bytes: Vec<u8> = xs.into_iter().flat_map(u32::to_le_bytes).collect();
+    slean_base::hash::digest(&bytes)
 }
 
 /// Equation theorems as `simpMatchCore` and `sevalGround` make them simp theorems: `.decl eqn`, the

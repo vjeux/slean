@@ -13,7 +13,6 @@ nbe-stats = []
 
 [dependencies]
 hashbrown = { workspace = true }
-rustc-hash = { workspace = true }
 smallvec = { workspace = true }
 slean-base = { path = "../slean-base" }
 slean-term = { path = "../slean-term" }

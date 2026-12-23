@@ -136,7 +136,8 @@ fn literal<'a>(l: &'a Literal) -> ViewOf<Objects<'a>> {
 /// `dotted` as a name, made once for the process.
 fn known_name(dotted: &'static str) -> &'static Name {
     type Known = &'static LeanLazyWith<&'static str, Name>;
-    static KNOWN: OnceLock<RwLock<crate::fx::FxHashMap<&'static str, Known>>> = OnceLock::new();
+    static KNOWN: OnceLock<RwLock<slean_base::hash::table::FxHashMap<&'static str, Known>>> =
+        OnceLock::new();
     let known = KNOWN.get_or_init(Default::default);
     let found = known.read().expect("no panic").get(dotted).copied();
     let name = |dotted: &'static str| {

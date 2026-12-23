@@ -14,7 +14,7 @@ use crate::defeq::{
 };
 use crate::synth::{open_binders, scoped};
 use crate::{ArenaCtx, beta_rev, decline, inst};
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_kernel::walk::Walk;
 use slean_term::{ExprId, ExprView, FVarId, Terms as _, TermsMut as _};
 

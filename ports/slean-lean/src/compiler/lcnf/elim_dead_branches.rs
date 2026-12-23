@@ -26,7 +26,7 @@ use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::key::Key;
 
@@ -939,12 +939,12 @@ struct EConst {
 #[derive(Default)]
 struct EDecl {
     vars: Vec<FVarId>,
-    var_ids: rustc_hash::FxHashMap<FVarId, EVar>,
+    var_ids: slean_base::hash::table::FxHashMap<FVarId, EVar>,
     var_fun: Vec<Option<u32>>,
     assign: Vec<Option<Value>>,
     order: Vec<EVar>,
     funs: Vec<EFun>,
-    fun_ids: rustc_hash::FxHashMap<usize, u32>,
+    fun_ids: slean_base::hash::table::FxHashMap<usize, u32>,
     /// The functions' declarations (kept alive: they are recorded by address).
     fun_objs: Vec<lean_types::lean::compiler::lcnf::basic::FunDecl>,
     bodies: Vec<(u32, u32)>,

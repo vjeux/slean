@@ -14,9 +14,9 @@
 //! change and keep it is not recorded. Tests keep
 //! their own logs through `XDG_CACHE_HOME`; without a cache directory none is kept.
 
-use rustc_hash::FxHashMap;
 use slean_base::Cache;
 use slean_base::file::FileId;
+use slean_base::hash::table::FxHashMap;
 use slean_base::part::Part;
 use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;

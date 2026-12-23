@@ -8,7 +8,7 @@ use lean_types::List;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::{Level, LevelView};
 use lean_types::prelude::*;
-use slean_leanobj::fx::FxHashMap as HashMap;
+use slean_base::hash::table::FxHashMap as HashMap;
 
 type LOption<T> = lean_types::Option<T>;
 

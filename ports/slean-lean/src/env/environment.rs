@@ -1994,8 +1994,8 @@ fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
         false,
     );
     let overrides = TreeMap::<Name, Obj>::cast_ref(&overrides);
-    let mut visited: slean_leanobj::fx::FxHashSet<usize> = Default::default();
-    let mut seen: slean_leanobj::fx::FxHashMap<u64, Vec<Name>> = Default::default();
+    let mut visited: slean_base::hash::table::FxHashSet<usize> = Default::default();
+    let mut seen: slean_base::hash::table::FxHashMap<u64, Vec<Name>> = Default::default();
     let mut max = 0u32;
     let mut visit_const = |c: &Name, max: &mut u32| {
         let bucket = seen.entry(c.hash()).or_default();
@@ -2190,10 +2190,10 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
     // records by address only the shared subterms it visits: a node with one reference has one
     // parent in the term (`is_likely_unshared`), so the walk reaches it once. FxHash (SipHash's
     // `RandomState` was 0.4% of lean-bench core/grind in its rehashing alone).
-    let mut seen: slean_leanobj::fx::FxHashSet<usize> = Default::default();
+    let mut seen: slean_base::hash::table::FxHashSet<usize> = Default::default();
     // Each constant's answer by its name object: a constant occurs at many positions, its name
     // shared, and each lookup goes through the environment's maps.
-    let mut safe_names: slean_leanobj::fx::FxHashSet<usize> = Default::default();
+    let mut safe_names: slean_base::hash::table::FxHashSet<usize> = Default::default();
     let mut todo: Vec<&Expr> = vec![e];
     while let Some(x) = todo.pop() {
         if !x.as_obj().is_likely_unshared() && !seen.insert(x.as_obj().addr()) {
@@ -2807,7 +2807,7 @@ pub fn name_number(n: &Name) -> u64 {
         Str(Box<str>),
         Num(Box<str>),
     }
-    type Numbered = rustc_hash::FxHashMap<u64, Vec<(Box<[Part]>, u64)>>;
+    type Numbered = slean_base::hash::table::FxHashMap<u64, Vec<(Box<[Part]>, u64)>>;
     static NUMBERED: crate::sync::RwLock<Option<(Numbered, u64)>> = crate::sync::RwLock::new(None);
     let hash = n.as_obj().ctor().map_or(1723, |c| c.u64(0));
     // Its components, the last first.
@@ -2905,11 +2905,13 @@ fn process_scope() -> bool {
 
 /// `env`'s modules by their names' numbers ([`name_number`]), with their indices, kept for the latest
 /// environments' module lists (each held, so that its address names it while kept).
-fn module_ranks(env: &LeanEnvironment) -> std::sync::Arc<rustc_hash::FxHashMap<u64, usize>> {
+fn module_ranks(
+    env: &LeanEnvironment,
+) -> std::sync::Arc<slean_base::hash::table::FxHashMap<u64, usize>> {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     type Kept = Vec<(
         lean_obj::Shared<LArray<Name>>,
-        std::sync::Arc<rustc_hash::FxHashMap<u64, usize>>,
+        std::sync::Arc<slean_base::hash::table::FxHashMap<u64, usize>>,
     )>;
     static KEPT: crate::sync::Mutex<Kept> = crate::sync::Mutex::new(Vec::new());
     let names = header(env).module_names().clone();
@@ -2922,7 +2924,7 @@ fn module_ranks(env: &LeanEnvironment) -> std::sync::Arc<rustc_hash::FxHashMap<u
     {
         return r.clone();
     }
-    let ranks: rustc_hash::FxHashMap<u64, usize> = names
+    let ranks: slean_base::hash::table::FxHashMap<u64, usize> = names
         .iter()
         .enumerate()
         .map(|(i, n)| (name_number(n), i))
@@ -3016,7 +3018,7 @@ impl ListTags {
 /// names' numbers ([`name_number`]).
 pub struct KeyedTags {
     any: std::sync::atomic::AtomicBool,
-    keys: crate::sync::RwLock<Option<rustc_hash::FxHashMap<u64, KeyRegistrations>>>,
+    keys: crate::sync::RwLock<Option<slean_base::hash::table::FxHashMap<u64, KeyRegistrations>>>,
 }
 
 /// Who registered a key of a [`KeyedTags`] registry.
@@ -4518,7 +4520,7 @@ struct OwnMap {
 /// `Hashable` instances of the key types it holds, with which Lean's map is rebuilt.
 #[derive(Default)]
 struct RealizePart {
-    entries: rustc_hash::FxHashMap<u64, Vec<RealizeEntry>>,
+    entries: slean_base::hash::table::FxHashMap<u64, Vec<RealizeEntry>>,
     insts: Vec<RealizeInsts>,
     /// Lean's map holds them instead now, in the reference: no more are added here.
     moved: bool,

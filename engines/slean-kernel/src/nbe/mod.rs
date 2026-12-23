@@ -66,7 +66,7 @@ pub use run::{check_export_nbe, check_nbe_with_env, check_nbe_with_loader};
 pub use terms::{Query, QueryAnswer, QueryTerms, Stranger};
 
 use hashbrown::HashTable;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
 use smallvec::SmallVec;
@@ -473,7 +473,7 @@ pub(crate) struct Vk<
     loading: Option<&'a crate::loader::Loading<L>>,
     loaded_consts: FxHashMap<NameId, Option<&'a ConstantInfo>>,
     /// Constants `env` holds whose related constants this session made sure of.
-    related_done: rustc_hash::FxHashSet<NameId>,
+    related_done: slean_base::hash::table::FxHashSet<NameId>,
     /// The declarations [`Worker::check_decoded`] decoded into this session's overlay, by name,
     /// with their order.
     own_consts: FxHashMap<NameId, (&'a ConstantInfo, u32)>,

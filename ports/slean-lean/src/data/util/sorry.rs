@@ -5,7 +5,7 @@ use lean_obj::{Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 
-use slean_leanobj::fx::FxHashSet as HashSet;
+use slean_base::hash::table::FxHashSet as HashSet;
 
 /// `e.isAppOf ``sorryAx` (`e.getAppFn.isConstOf`), read in place: the searches below test it on
 /// every subterm.

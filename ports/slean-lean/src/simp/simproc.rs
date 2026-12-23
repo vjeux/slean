@@ -428,7 +428,7 @@ pub(crate) fn own_simproc(proc: &Proc) -> Option<slean_meta_arena::simp::simproc
     use lean_obj::builtin::{BuiltinData, decl_closure, entries};
     use lean_obj::graph::{Node, node};
     use slean_meta_arena::simp::simproc::OwnSimproc;
-    static OWN: crate::sync::OnceLock<rustc_hash::FxHashMap<usize, OwnSimproc>> =
+    static OWN: crate::sync::OnceLock<slean_base::hash::table::FxHashMap<usize, OwnSimproc>> =
         crate::sync::OnceLock::new();
     let function = |f: &Obj| match node(f) {
         Node::Closure { fun, fixed: [], .. } => Some(fun),

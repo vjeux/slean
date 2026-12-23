@@ -21,7 +21,7 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::SMapExt;
 
 type LOption<T> = lean_types::Option<T>;

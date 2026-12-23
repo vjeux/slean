@@ -1016,7 +1016,7 @@ impl EngineTerm {
         chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         e: ExprId,
         memo: &mut FxHashMap<ExprId, Expr>,
-        seen: &mut rustc_hash::FxHashSet<ExprId>,
+        seen: &mut slean_base::hash::table::FxHashSet<ExprId>,
     ) {
         use lean_types::lean::expr::MVarIdApi as _;
         let x = chk.st.expr(e);

@@ -831,7 +831,8 @@ pub fn collect_consts_with_level_mvars(
     }
     let mut set =
         <lean_types::lean_std::data::hash_set::basic::HashSet<Expr> as HashSetExt<Expr>>::empty();
-    let mut seen: rustc_hash::FxHashSet<usize> = rustc_hash::FxHashSet::default();
+    let mut seen: slean_base::hash::table::FxHashSet<usize> =
+        slean_base::hash::table::FxHashSet::default();
     let mut stack: Vec<Expr> = vec![e];
     while let Some(e) = stack.pop() {
         if !e.has_level_mvar() || !seen.insert(e.obj().addr()) {

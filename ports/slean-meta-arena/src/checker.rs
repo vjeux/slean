@@ -9,7 +9,7 @@
 use std::ops::Deref;
 use std::rc::Rc;
 
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::number::Natural;
 use slean_term::decl::*;
 use slean_term::*;
@@ -224,7 +224,7 @@ pub fn stack_budget<C: ReduceCtx>() -> usize {
 /// they first did, for a step that fails to take its own back (`SavedState.restore`).
 #[derive(Default)]
 pub struct ZetaDeltaFVars {
-    set: rustc_hash::FxHashSet<u32>,
+    set: slean_base::hash::table::FxHashSet<u32>,
     order: Vec<u32>,
 }
 

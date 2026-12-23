@@ -9,7 +9,7 @@
 use super::value::{EnvId, Sub, Tag, V};
 use super::{R, Vk, reject};
 use crate::walk::{Walk, has_fvar};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::*;
 
 /// A query (spec 014 FR29).

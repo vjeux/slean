@@ -13,7 +13,7 @@
 use lean_obj::Obj;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{FormatterM, ParenthesizerM};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::sync::{OnceLock, RwLock};
 
 /// The body of a persistent formatter closure.

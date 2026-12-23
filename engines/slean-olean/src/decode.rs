@@ -13,7 +13,7 @@
 
 use crate::error::{Result, corrupt};
 use crate::image::{Image, Ptr, TAG_STRING, check_child};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_base::number::{Integer, Natural};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -558,7 +558,7 @@ impl<'a, S: TermSink> Decoder<'a, S> {
     pub fn const_refs(
         &mut self,
         p: Ptr,
-        visited: &mut rustc_hash::FxHashSet<u64>,
+        visited: &mut slean_base::hash::table::FxHashSet<u64>,
         out: &mut Vec<S::Name>,
     ) -> Result<()> {
         let mut todo = vec![p];

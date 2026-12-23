@@ -12,7 +12,7 @@ use crate::elab::{ElabErrInfo, ElabInfoRecord, ElabState, ElabTerm};
 use crate::synth::SynthHost;
 use crate::terms::{app_args, is_app_of, mk_const};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
 

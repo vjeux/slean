@@ -564,18 +564,18 @@ struct LowerCtx {
     /// Each macro expansion by the slot of its `TermInfo` (whose syntax is the syntax before): the
     /// macro's declaration, the syntax after, and the binder of the term in scope there
     /// (`slean_meta_arena::elab::NO_SCOPE`: none).
-    macro_slots: rustc_hash::FxHashMap<u32, (Name, Syntax, u32)>,
+    macro_slots: slean_base::hash::table::FxHashMap<u32, (Name, Syntax, u32)>,
     /// The slots of `binop%`/`binrel%`/`unop%` trees' own nodes, which `Op.toExprCore` records
     /// with no elaborator (`mkTermInfo .anonymous ref`), inside the operator elaborator's node
     /// where `elabTerm` elaborated the tree.
-    op_slots: rustc_hash::FxHashSet<u32>,
+    op_slots: slean_base::hash::table::FxHashSet<u32>,
     /// The slots whose term nodes (not head nodes) Lean does not make, their children belonging
     /// to their parent: the identifier of `f.{u}`, which `elabExplicitUniv` elaborates as an
     /// application's head (`elabAppFnId`'s node alone, no `elabIdent`'s around it).
-    transparent_slots: rustc_hash::FxHashSet<u32>,
+    transparent_slots: slean_base::hash::table::FxHashSet<u32>,
     /// The slots of identifiers resolved with fields (`x.f.g`), and how many: the head's
     /// `CompletionInfo.id` has the whole identifier, its node the first component.
-    ident_fields: rustc_hash::FxHashMap<u32, u64>,
+    ident_fields: slean_base::hash::table::FxHashMap<u32, u64>,
     node_count: u32,
     /// The frames of Meta's recursion at the node, from the term's own: `elabTermAux` takes one
     /// (`withIncRecDepth`) for each term it elaborates and each macro it expands. The most so far,

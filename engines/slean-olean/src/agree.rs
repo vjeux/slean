@@ -8,7 +8,7 @@ use crate::error::{Result, corrupt};
 use crate::image::{Image, NameComponent, Obj, Ptr, check_child};
 use crate::module::ModuleData;
 use crate::term::TermsSink;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::number::Natural;
 use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash};
 

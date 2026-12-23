@@ -3,7 +3,7 @@
 //! 142 and 228). An argument, or the variable of a comparison, is then put in its place, as Lean's
 //! `instantiate` does (spec 014 FR86): the body's type is never inferred again.
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::{BinderInfo, ExprId, LevelId, Shape, Terms};
 use smallvec::SmallVec;
 

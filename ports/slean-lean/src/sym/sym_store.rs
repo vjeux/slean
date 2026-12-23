@@ -20,7 +20,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap as LeanHashMap;
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::key::KeyOps;
 use slean_rt::containers::phash_map::raw;
 use slean_rt::containers::{HashMapExt as _, PersistentHashMapExt as _, PersistentHashSetExt as _};
