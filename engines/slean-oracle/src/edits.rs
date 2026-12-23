@@ -430,9 +430,10 @@ fn slean_build_summary(l: &str) -> bool {
         && rest.contains(" failed (")
 }
 
-/// The messages of a build log: Lake's progress lines, `slean build`'s summary and build times
-/// dropped, sorted.
+/// The messages of a build log: the stacks of panics (spec 040 FR102), Lake's progress lines,
+/// `slean build`'s summary and build times dropped, sorted.
 pub fn build_messages(log: &str) -> Vec<String> {
+    let log = crate::normalize::without_backtraces(log);
     let mut out: Vec<String> = log
         .lines()
         .map(|l| l.trim_end())

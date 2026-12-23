@@ -71,7 +71,7 @@ use std::time::Duration;
 const STEP_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Bump when a run records something else, so that no cached result of the old way is reused.
-const VERSION: u64 = 28;
+const VERSION: u64 = 29;
 
 /// `text` with each of the directories `paths` as its word: under the path given, and under its real
 /// one, which a program that asks where it is gets when a link leads there.
@@ -1027,8 +1027,10 @@ fn hold_out(lib: &Path, module: &str, to: &Path) -> Result<(), String> {
 /// A build's messages: Lake's output without the lines of its jobs (which modules a build runs,
 /// and in which order, is slean's choice: DIFFERENCES.md, "`lake build` keeps an importer that read
 /// nothing an edit changed") and the commands of those that failed (`trace: .> … lean …`: each
-/// side's own files and variables), its lines sorted, as jobs end in any order.
+/// side's own files and variables), its lines sorted, as jobs end in any order, and before that the stacks of
+/// panics left out (spec 040 FR102), which can't be told once their lines are sorted among the others.
 fn build_messages(out: &str) -> String {
+    let out = crate::normalize::without_backtraces(out);
     let mut lines: Vec<&str> = out
         .lines()
         .filter(|l| {
@@ -1800,6 +1802,23 @@ mod tests {
             ),
             build_messages(stock)
         );
+    }
+
+    /// spec 040 FR102: nor the stacks of what panics while it runs, whose lines would be sorted among the others.
+    #[test]
+    fn a_builds_messages_have_no_panics_stacks() {
+        let of = |library: &str, at: &str| {
+            let stack =
+                format!("backtrace:\n{library}(f+0x6e) [{at}]\n/lib/libc.so.6(+0x9a) [{at}]\n");
+            let panic = "PANIC at f M:1:2: no\n";
+            format!(
+                "ℹ [1/2] Built Adv.A (1.2s)\n{panic}{stack}{panic}{stack}info: Adv/A.lean:1:0: x\n"
+            )
+        };
+        let stock = build_messages(&of("/lib/libleanshared.so", "0x7f3e"));
+        assert_eq!(stock, build_messages(&of("/bin/lean", "0x56")));
+        let panics = "PANIC at f M:1:2: no\nPANIC at f M:1:2: no\n";
+        assert_eq!(stock, format!("{panics}info: Adv/A.lean:1:0: x"));
     }
 
     /// spec 040 FR93: an editor's messages do not depend on which jobs a build had, nor on their times.
