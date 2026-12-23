@@ -1,34 +1,105 @@
 before	38098f41c7906f88cc434e1d6e3bd16f04996694
+engines/slean-ir/tests/compile/ctorIdx.lean	-	3e7e86513c89	Lean's test programs run as `oracle lean-tests` has them, in slean's own `lean`; what it left untested is in `errors-alone`
+engines/slean-ir/tests/jit/unknown_decl.lean	-	9ed98e6108dd	Lean's test programs run as `oracle lean-tests` has them, in slean's own `lean`; what it left untested is in `errors-alone`
 engines/slean-olean/tests/export.rs	-	7ea6559c6e8c	main deleted the second exporter with its test (8277994e6c); this version's Lean has no `leanexport`
 engines/slean-pack/tests/local_pack.rs	-	00e7c679f92f	main deleted it with what it tested, the merge of a package's modules on the user's machine; the branch's own test in it, of an installed pack, is in tests/held.rs
 ports/slean-lean/src/compiler/lcnf/simp/default_alt.rs	-	7bde8cf33c66	main deleted it: the first Rust copy of the simplifier's helpers, which Decl.simp never went through
 ports/slean-lean/src/compiler/lcnf/simp/discr_m.rs	-	5a3282795063	main deleted it: the first Rust copy of the simplifier's helpers, which Decl.simp never went through
 ports/slean-lean/src/compiler/lcnf/simp/simp_m.rs	-	1f89e762e02a	main deleted it: the first Rust copy of the simplifier's helpers, which Decl.simp never went through; `instMonadSimpM` is in lean_api.rs, with this version's `instMonadEIO`
 ports/slean-lean/src/grind/arena_bridge.rs	-	ddbd29a2c08d	main deleted it: Sym.synthInstance? has no cache of its own any more
-engines/slean-pack/src/held.rs	find	f45c75bb4432	main's newer form: which build wrote a module's own file is read where a plan sees it; the branch's Whose, whose modules a pack stands for, is asked after it
+ports/slean-lean/tests/unit/env_core_m.rs	-	fa5aea02ca48	2a4b1d7177's: tests/lean/elab/options_of_later_versions.lean asks it beside stock Lean, since a unit test has none of the options' defaults
+engines/slean-ir/src/fileenv.rs	attrs_in	14ec54d2150f	1.11.0's repair of a library's names by inlining, in main's form: a name by `name!`
+engines/slean-ir/src/fileenv/linked.rs	one_of	3c6c87b371f0	1.11.0's repair of a library's names by inlining, in main's form: a name by `name!`
+engines/slean-olean-abi/src/reader.rs	-	a9538a343a00	an import of main's
+engines/slean-pack/src/adapter.rs	part_held_at	5376e9026452	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+engines/slean-pack/src/adapter.rs	part_held_at	542b239dfc30	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+engines/slean-pack/src/adapter.rs	package_pack_holding	e4c5be0d29cb	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+engines/slean-pack/src/held.rs	-	12681c087875	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+engines/slean-pack/src/held.rs	-	b4b1a020e983	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+engines/slean-pack/src/held.rs	find	004798695173	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
 engines/slean-pack/src/merge.rs	merge_on_threads	49d302b84745	main deleted the function; merge_in_order, which stays, has the line
+engines/slean-pack/src/raw.rs	Pack	ae8d50b39fa4	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
 engines/slean-rt/src/string.rs	decode_lossy_utf8	83644563e0d1	main's slean_base::utf8::lossy has the same rule, one U+FFFD for the first wrong byte and the continuation bytes after it
+engines/slean-sat/src/aig.rs	to_cnf	38bd6b155265	v4.34.1's clauses (an atom's number after all nodes', three clauses a gate) are in main's form of it, `Nodes::to_cnf`, once for both stores
+engines/slean-sat/src/aig.rs	to_cnf	6451d5308b0f	v4.34.1's clauses (an atom's number after all nodes', three clauses a gate) are in main's form of it, `Nodes::to_cnf`, once for both stores
+engines/slean-sat/src/lrat/format.rs	-	5317074a7cc3	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/format.rs	int	f8657db62fc9	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/format.rs	add_rup	384e469349db	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/format.rs	add_rat	9ba01f858db7	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/format.rs	add_rat	ed084e20c8b0	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/format.rs	add_rat	9ccffd484dcf	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/model.rs	-	97be228e3564	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/model.rs	int	7846a60a5eaa	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	-	a390c173ed13	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	add_rat	e91dfa2228ab	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	add_rup	4e04947889fb	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	add_rat	391090cd0f14	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	add_rat	2bfe10200dee	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	add_rat	0965c28ea6af	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	emit	e2f3e2393766	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	pivot	f9d34be946e8	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	pivot	50909ab49746	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	lit	ea251513378b	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/parse.rs	lit	e6055cfc7ca6	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/problem.rs	Nat	aed85f00d9e4	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/problem.rs	Int	290927b839cb	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/problem.rs	begin_step	bdf5ed60aa9c	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/problem.rs	push_add_rat	d2840d359919	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/tests.rs	lrat_random_cases_match_the_model	fbe0a1c05698	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/tests.rs	reparsed	3636555dbe80	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/tests.rs	reparsed	1dc8b43aeb08	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/trim.rs	-	34e20e40bedc	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/trim.rs	lit32	75cfecd11b82	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/trim.rs	push_lits	176857f4dfdc	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+engines/slean-sat/src/lrat/trim.rs	add_rat	ac3fe8ee87ff	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+ports/slean-init/src/arith/init/data/float/model/unpacked/operations/of_scientific.rs	-	0d8b2c8d94fb	1.11.0's repair of #43, in main's form
+ports/slean-init/src/sat/lean_std/tactic/bv_decide/lrat/parser.rs	add_action	5cb3a4aa23f0	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
 ports/slean-kernel-lean/src/nbe_bridge.rs	big_of_limbs	d3d22fb2328c	the kernel's numbers are `Natural`s since main's 27b288c288, which a `Nat` becomes by itself
+ports/slean-lake/src/build/common.rs	build_lean_o_with	bdce7a9383c6	main's one way to make a file from its inputs, inputs.rs, with this version's arguments
+ports/slean-lake/src/build/common.rs	build_lean_o_with	50fb392ab4f9	main's one way to make a file from its inputs, inputs.rs, with this version's arguments
+ports/slean-lake/src/build/common.rs	macosx_deployment_target	d7b462fae481	it's in inputs.rs, by the same field of v4.34.1's `BuildConfig` (3)
+ports/slean-lake/src/build/consts/facets_module.rs	fixed_fetch	3f43b63bf8a1	the same ending, asked of slean_base::part; the branch's message stays
 ports/slean-lake/src/build/in_memory.rs	describe	a2fb995f8f62	main's form of the same: the parts of a module's code are said once, in code_of, with the branch's placeholder for its C
-ports/slean-lake/src/build/module_imports.rs	module_setup_in	2b59b537d079	the branch's fields and its placeholder for a module's C are in main's one function for each: module_setup, restore_all_in, compile_c
-ports/slean-lake/src/build/module_imports.rs	module_setup_in	4cec1fba545b	the branch's fields and its placeholder for a module's C are in main's one function for each: module_setup, restore_all_in, compile_c
-ports/slean-lake/src/build/module_imports.rs	module_setup_in	b1cc812c9544	the branch's fields and its placeholder for a module's C are in main's one function for each: module_setup, restore_all_in, compile_c
-ports/slean-lake/src/build/module_imports.rs	module_setup_in	f95d6924b04c	the branch's fields and its placeholder for a module's C are in main's one function for each: module_setup, restore_all_in, compile_c
+ports/slean-lake/src/build/module_imports.rs	module_setup_in	93df3afeb9c0	the branch's fields and its placeholder for a module's C are in `inputs.rs` and in main's `HeldC`
+ports/slean-lake/src/build/module_imports.rs	module_setup_in	781873c15752	the branch's fields and its placeholder for a module's C are in `inputs.rs` and in main's `HeldC`
+ports/slean-lake/src/build/module_imports.rs	module_setup_in	7d44f4b143a6	the branch's fields and its placeholder for a module's C are in `inputs.rs` and in main's `HeldC`
+ports/slean-lake/src/build/module_imports.rs	module_setup_in	c29b4c4ba13b	the branch's fields and its placeholder for a module's C are in `inputs.rs` and in main's `HeldC`
 ports/slean-lake/src/build/module_imports.rs	mk_module_setup	1c8b176ceccc	the branch's fields and its placeholder for a module's C are in main's one function for each: module_setup, restore_all_in, compile_c
 ports/slean-lake/src/build/module_imports.rs	mk_module_setup	8a2bf089482e	the branch's fields and its placeholder for a module's C are in main's one function for each: module_setup, restore_all_in, compile_c
 ports/slean-lake/src/build/module_imports.rs	mk_module_setup	4363237146a8	the branch's fields and its placeholder for a module's C are in main's one function for each: module_setup, restore_all_in, compile_c
 ports/slean-lake/src/build/module_imports.rs	mk_module_setup	d85784d12963	the branch's fields and its placeholder for a module's C are in main's one function for each: module_setup, restore_all_in, compile_c
 ports/slean-lake/src/build/module_imports.rs	restore_all_in	900e81a762d8	the branch's fields and its placeholder for a module's C are in main's one function for each: module_setup, restore_all_in, compile_c
+ports/slean-lake/src/build/module_imports.rs	compile_c	2afa51d9ffcf	main's `HeldC` says the same three ways: the module's own C file, a pack that has its text, or neither
+ports/slean-lake/src/build/module_imports.rs	compile_c	a0bf9ff8e8a5	main's `HeldC` says the same three ways: the module's own C file, a pack that has its text, or neither
+ports/slean-lake/src/build/module_imports.rs	rec_build_ir_to_o	006e9af28f43	the branch's fields and its placeholder for a module's C are in `inputs.rs` and in main's `HeldC`; where `leanir` wrote the C, which names no package before v4.36.0, the object is still made of it
+ports/slean-lake/src/build/module_imports.rs	rec_build_ir_to_o	61e420de93b3	the branch's fields and its placeholder for a module's C are in `inputs.rs` and in main's `HeldC`; where `leanir` wrote the C, which names no package before v4.36.0, the object is still made of it
+ports/slean-lake/src/build/module_imports.rs	rec_build_ir_to_o	7bb92e855cf8	the branch's fields and its placeholder for a module's C are in `inputs.rs` and in main's `HeldC`; where `leanir` wrote the C, which names no package before v4.36.0, the object is still made of it
+ports/slean-lake/src/build/module_imports.rs	rec_build_ir_to_o	c76de502344b	the branch's fields and its placeholder for a module's C are in `inputs.rs` and in main's `HeldC`
 ports/slean-lake/src/build/native_slean.rs	own_lean	99d2298bda0e	main's: whose lean runs, a Toolchain says
-ports/slean-lake/src/build/native_slean.rs	held	c68f9bfd739f	main's: a module is held in its own file or in its package's pack, never in another package's
-ports/slean-lake/src/slean_files.rs	from_env_for	511c4117b524	main's: whose lean runs, a Toolchain says
+ports/slean-lake/src/dsl/syntax.rs	dep_spec	d9afd5ea98ed	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lake/src/dsl/syntax.rs	from_clause	69baf7524e16	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lake/src/dsl/syntax.rs	require_decl	538a929df8e5	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lake/src/dsl/syntax.rs	from_source	7d105739642e	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lake/src/dsl/syntax.rs	from_path	4f4b83836519	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lake/src/util/core_ctx.rs	core_context	f0231df2085f	the branch's own, v4.34.1's flat `Core.Context`, inside main's function
+ports/slean-lean/src/compiler/lcnf/constant_fold_tables.rs	arithmetic_folders	5da7059d2aaf	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/compiler/lcnf/constant_fold_tables.rs	arithmetic_folders	8dc284a679ad	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/compiler/lcnf/simp.rs	find_ctor	35e0b64c2af2	the compiler's simplifier has the arena's `find_ctor` alone, in v4.34.1's order there
 ports/slean-lean/src/core/rt/compat.rs	local_decl_kind_of_binder_name	517cc18b18de	the branch's text is there, a function above where main's was
 ports/slean-lean/src/core/rt/compat.rs	local_decl_kind_of_binder_name	9e64edb8947e	the branch's text is there, a function above where main's was
+ports/slean-lean/src/core/rt/compat.rs	file_uri_to_path_q	5efe16791801	a copy of the unit test in the library, where nothing ran it; it is in tests/unit/core_rt_compat.rs
 ports/slean-lean/src/core/rt/imports.rs	cancel_token_set	333c8a2da294	an import that nothing here needs
+ports/slean-lean/src/data/data/json_parse.rs	exponent	5920a29091d4	v4.34.1's rules, an exponent up to `USize.size` and a key twice, are in slean-base's `json.rs`
+ports/slean-lean/src/data/data/json_parse.rs	object_core_from_d	a4f692c37d4d	v4.34.1's rules, an exponent up to `USize.size` and a key twice, are in slean-base's `json.rs`
+ports/slean-lean/src/data/data/json_parse.rs	object_core_from_d	3a8aecb8d848	v4.34.1's rules, an exponent up to `USize.size` and a key twice, are in slean-base's `json.rs`
+ports/slean-lean/src/data/data/json_parse.rs	key	a26a2232f556	v4.34.1's rules, an exponent up to `USize.size` and a key twice, are in slean-base's `json.rs`
+ports/slean-lean/src/data/data/json_parse.rs	any_core_d	21ca431e5cc0	v4.34.1's rules, an exponent up to `USize.size` and a key twice, are in slean-base's `json.rs`
+ports/slean-lean/src/data/data/json_parse.rs	start	653f630ddd01	v4.34.1's rules, an exponent up to `USize.size` and a key twice, are in slean-base's `json.rs`
 ports/slean-lean/src/doc/elab/doc_string.rs	elab_inline_core	57a9d9383e00	the branch's text with main's into_call, which hands the closure on
 ports/slean-lean/src/doc/elab/doc_string.rs	elab_block_core	a0d6a25bd068	the branch's text with main's into_call, which hands the closure on
 ports/slean-lean/src/elab/command_linters.rs	run_linters_async	3c660d60f79c	the branch's order, the module linters after the others in the same action, is there; main's text is only its shape
 ports/slean-lean/src/elab/command_linters.rs	run_linters_async	7587c683443c	the branch's order, the module linters after the others in the same action, is there; main's text is only its shape
+ports/slean-lean/src/env/add_decl.rs	add_decl_core_body	a4975bd872b4	the same text, moved out of a closure that main no longer has
 ports/slean-lean/src/env/environment.rs	modify_state_core_slow	2f6cacd71196	the branch's panics, their positions and its declaration's name are in main's form, which decides them first and keeps no second environment
 ports/slean-lean/src/env/environment.rs	modify_state_core_slow	ab879821c666	the branch's panics, their positions and its declaration's name are in main's form, which decides them first and keeps no second environment
 ports/slean-lean/src/env/environment.rs	modify_state_core_slow	ac7b1daf6367	the branch's panics, their positions and its declaration's name are in main's form, which decides them first and keeps no second environment
@@ -38,6 +109,26 @@ ports/slean-lean/src/env/environment.rs	modify_state_core_slow	8e763163ad2b	the 
 ports/slean-lean/src/env/environment.rs	modify_state_core_slow	49f872c3ce33	the branch's panics, their positions and its declaration's name are in main's form, which decides them first and keeps no second environment
 ports/slean-lean/src/env/environment.rs	modify_state_core_slow	03bac783d06f	the branch's panics, their positions and its declaration's name are in main's form, which decides them first and keeps no second environment
 ports/slean-lean/src/env/environment.rs	resolves_alike	354af97dd24a	nothing asks it since main deleted grind's cache of instances
+ports/slean-lean/src/env/internal_exception_id.rs	LEANS	97262b6e4baf	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/env/internal_exception_id.rs	LEANS	66da430b541f	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/env/pack_read.rs	-	7899969327ce	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	module_row	17ea0c2f7449	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	cmp_name	a640fdf40863	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	package_packs	1af98b31e86c	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	holder_row	5ec6c2faac48	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	package_modules	b270fb1aa4fd	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	package_modules	63b7550d9a2a	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	package_holds_root	58dbed5024f2	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	package_holds_root	b0a64e05dc6a	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	package_holds_root	8f3e15a57bac	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	module_paths	aec5d452112b	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	module_paths	393f5068de18	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	module_paths	d08559287523	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	roots	f0e07d3f1b9c	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	read_package	a9b1f84bd2ff	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	read_package	b32ddc1e53e8	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	locate	136922922045	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
+ports/slean-lean/src/env/pack_read.rs	locate	9f9ed14b8ec2	1.11.0's repair of an edited module of an installed package, in main's form: `held::Here` and `View` in place of `Whose`
 ports/slean-lean/src/grammar/gen_pp/term.rs	term_let_id_binder_formatter	149ee6986eb9	generated: the numbers of its names moved by one, since the generator leaves out a name that nothing uses; `grammar-gen --check` makes it from the branch's Lean
 ports/slean-lean/src/grammar/gen_pp/term.rs	term_have_i_formatter	ca8de1053b81	generated: the numbers of its names moved by one, since the generator leaves out a name that nothing uses; `grammar-gen --check` makes it from the branch's Lean
 ports/slean-lean/src/grammar/gen_pp/term.rs	term_suffices_formatter	015048ea9d25	generated: the numbers of its names moved by one, since the generator leaves out a name that nothing uses; `grammar-gen --check` makes it from the branch's Lean
@@ -161,9 +252,21 @@ ports/slean-lean/src/grammar/gen_pp/term.rs	term_let_id_decl_parenthesizer	d116a
 ports/slean-lean/src/grammar/gen_pp/term.rs	term_let_id_decl_parenthesizer	f588f681e7d7	generated: the numbers of its names moved by one, since the generator leaves out a name that nothing uses; `grammar-gen --check` makes it from the branch's Lean
 ports/slean-lean/src/grammar/gen_pp/term.rs	term_let_id_decl_parenthesizer	347f7342b2d4	generated: the numbers of its names moved by one, since the generator leaves out a name that nothing uses; `grammar-gen --check` makes it from the branch's Lean
 ports/slean-lean/src/grammar/gen_pp/term.rs	term_let_id_decl_parenthesizer	48316ad5f189	generated: the numbers of its names moved by one, since the generator leaves out a name that nothing uses; `grammar-gen --check` makes it from the branch's Lean
+ports/slean-lean/src/grind/arith/comm_ring/denote_expr.rs	-	9f0de1621bfd	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/arith/comm_ring/non_comm.rs	nc_get_ring	5f8fc3b2d9b2	main's form: the function is given up to its call (spec 002 FR34)
+ports/slean-lean/src/grind/arith/comm_ring/non_comm.rs	nc_get_semiring	c27a04af5cd5	main's form: the function is given up to its call (spec 002 FR34)
+ports/slean-lean/src/grind/arith/comm_ring/ring_id.rs	-	f86479333ddd	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/arith/comm_ring/ring_m.rs	get_comm_ring	b0c0dff42331	main's form: the function is given up to its call (spec 002 FR34)
+ports/slean-lean/src/grind/arith/comm_ring/semiring_m.rs	-	4a885f66a59d	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/arith/comm_ring/semiring_m.rs	get_comm_semiring	a8f51587786a	main's form: the function is given up to its call (spec 002 FR34)
+ports/slean-lean/src/grind/arith/comm_ring/semiring_m.rs	get_comm_ring	c85b325af7dd	main's form: the function is given up to its call (spec 002 FR34)
+ports/slean-lean/src/grind/arith/linear/struct_id.rs	-	ed2d6a9f23c3	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/order/struct_id.rs	-	a83a4524e956	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
 ports/slean-lean/src/meta/arena.rs	Promotion	1325491e5e98	the branch's two exceptions of `reduceNative?` are in main's new `Throw` (slean-meta-arena/src/error.rs): `NoCode` and `Evaluation`
 ports/slean-lean/src/meta/arena.rs	throw	1b8b5ca45fe6	the branch's two exceptions of `reduceNative?` are in main's new `Throw` (slean-meta-arena/src/error.rs): `NoCode` and `Evaluation`
 ports/slean-lean/src/meta/arena.rs	take_thrown	b4faa2a8dd83	the branch's two exceptions of `reduceNative?` are in main's new `Throw` (slean-meta-arena/src/error.rs): `NoCode` and `Evaluation`
+ports/slean-lean/src/meta/check.rs	throw_let_type_mismatch_message	5eb46039f202	it runs from Lean's compiled code, with v4.34.1's own position
+ports/slean-lean/src/meta/discr_tree/basic.rs	trie_format	688a4ce7f553	the closure is given up to the call (spec 002 FR34)
 ports/slean-lean/src/meta/discr_tree/main.rs	get_match_loop	4d7f7d7e0b6a	the branch's text is there; what went is v4.37's matchesSuffix, which nothing called
 ports/slean-lean/src/meta/synth_instance.rs	-	f66c9ecb9687	a query is answered in one place since main's 6d2bc02287, slean-meta-arena's synth: the branch's configuration is in its rules.rs, its cache in synth_shadow.rs
 ports/slean-lean/src/meta/synth_instance.rs	synth_instance_core	f2ff867ee2e0	a query is answered in one place since main's 6d2bc02287, slean-meta-arena's synth: the branch's configuration is in its rules.rs, its cache in synth_shadow.rs
@@ -188,29 +291,18 @@ ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	bdeb3ca36b3d	the branc
 ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	9592c5e2fbd8	the branch's cache of resolutions, one map from a key to an answer, in main's form of the file
 ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	961835d1a195	the branch's cache of resolutions, one map from a key to an answer, in main's form of the file
 ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_find	64790e265556	the branch's cache of resolutions, one map from a key to an answer, in main's form of the file
+ports/slean-lean/src/meta/whnf.rs	whnf_easy_cases	2af0f9435d8d	v4.34.1's position is in `LOOSE_BVAR`
+ports/slean-lean/src/meta/whnf.rs	is_trivially_whnf_after_easy	001998266a9b	main's `head_stays` in its place, with v4.34.1's rules in it: `whnf` runs `reduceNative?`
+ports/slean-lean/src/meta/whnf.rs	is_trivially_whnf_after_easy	be88ffd30289	main's `head_stays` in its place, with v4.34.1's rules in it: `whnf` runs `reduceNative?`
 ports/slean-lean/src/parser/safe/doc.rs	lookahead_ordered_list_indicator	f67cbebc4371	main's: the same number, read by `Nat::from_decimal`
-ports/slean-lake/src/build/consts/facets_module.rs	fixed_fetch	3f43b63bf8a1	the same ending, asked of slean_base::part; the branch's message stays
-ports/slean-lean/src/core/rt/compat.rs	file_uri_to_path_q	5efe16791801	a copy of the unit test in the library, where nothing ran it; it is in tests/unit/core_rt_compat.rs
-engines/slean-olean-abi/src/reader.rs	-	a9538a343a00	an import of main's
-ports/slean-lake/src/dsl/syntax.rs	dep_spec	d9afd5ea98ed	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lake/src/dsl/syntax.rs	from_clause	69baf7524e16	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lake/src/dsl/syntax.rs	require_decl	538a929df8e5	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lake/src/dsl/syntax.rs	from_source	7d105739642e	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lake/src/dsl/syntax.rs	from_path	4f4b83836519	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lean/src/compiler/lcnf/constant_fold_tables.rs	arithmetic_folders	5da7059d2aaf	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lean/src/compiler/lcnf/constant_fold_tables.rs	arithmetic_folders	8dc284a679ad	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lean/src/env/internal_exception_id.rs	LEANS	97262b6e4baf	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lean/src/env/internal_exception_id.rs	LEANS	66da430b541f	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lean/src/grind/arith/comm_ring/denote_expr.rs	-	9f0de1621bfd	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lean/src/grind/arith/comm_ring/ring_id.rs	-	f86479333ddd	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lean/src/grind/arith/comm_ring/semiring_m.rs	-	4a885f66a59d	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lean/src/grind/arith/linear/struct_id.rs	-	ed2d6a9f23c3	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lean/src/grind/order/struct_id.rs	-	a83a4524e956	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
-ports/slean-lean/src/meta/discr_tree/basic.rs	trie_format	688a4ce7f553	the closure is given up to the call (spec 002 FR34)
 ports/slean-lean/src/sym/arith/functions.rs	-	76be91a692f1	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
 ports/slean-lean/src/sym/arith/functions.rs	-	96f51cf0d5fc	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
 ports/slean-lean/src/sym/arith/functions.rs	-	4791ba05fd4d	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
 ports/slean-lean/src/sym/arith/functions.rs	-	79c133ad2760	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/sym/bv_decide/lrat/trim.rs	map_step	029e71aa736d	main's: slean-sat trims the proof, in lrat/trim.rs, to what v4.34.1's Trim.lean gives (main's differs in where it keeps the proof); a deletion never reaches `mapStep`
+ports/slean-lean/src/sym/bv_decide/lrat/trim.rs	mapping	0d1510d44dbb	main's: slean-sat trims the proof, in lrat/trim.rs, to what v4.34.1's Trim.lean gives (main's differs in where it keeps the proof); a deletion never reaches `mapStep`
+ports/slean-lean/src/sym/bv_decide/prover/bitblast.rs	size	ce1d2ddab551	slean-sat's bitblaster alone, with the map that v4.34.1's `relabelNat'` gives
+ports/slean-lean/src/sym/bv_decide/prover/bitblast.rs	cnf	c9d70cefc565	slean-sat's bitblaster alone, with the map that v4.34.1's `relabelNat'` gives
 ports/slean-lean/src/sym/elab/pre_definition/partial_fixpoint/induction.rs	entry_mk_option_adm	6ee51511f191	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
 ports/slean-lean/src/sym/elab/pre_definition/partial_fixpoint/induction.rs	entry_mk_option_adm	84746d1dfe98	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
 ports/slean-lean/src/sym/elab/pre_definition/partial_fixpoint/induction.rs	with_local_decls_d	09c53a4aa36e	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
@@ -221,6 +313,8 @@ ports/slean-lean/src/sym/simp/forall.rs	-	5c7552ff7a2b	the names are written as 
 ports/slean-lean/src/sym/simp/forall.rs	-	3f424d9bc440	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
 ports/slean-lean/src/tactic/elab/tactic/decide.rs	diagnose	0690770e0a18	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
 ports/slean-lean/src/tactic/elab/tactic/decide.rs	diagnose	5772d8331b68	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/tactic_do/do_/vc_gen.rs	run_on_vcs	cebe890efd11	the option is asked itself (`lean_globals`'s `MVCGEN_WARNING`), no longer by its name and a default of the port's own
+ports/slean-lean/src/tactic_do/vc_gen/frontend.rs	elab_frame_db_body	a7f37c0ebe17	the option is asked itself (`lean_globals`'s `MVCGEN_WARNING`), no longer by its name and a default of the port's own
 ports/slean-lean/src/tactic_do/vc_gen/solve.rs	solve	c4b40d07b59b	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
 ports/slean-lean/src/tactic_meta/grind_elab/bv_decide.rs	-	8388f8cb37ed	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
 ports/slean-lean/src/tactic_meta/grind_elab/bv_decide.rs	-	03088d9b279a	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
@@ -228,3 +322,5 @@ ports/slean-lean/src/tactic_meta/meta/tactic/cbv/control_flow.rs	simp_d_ite_cbv	
 ports/slean-meta-arena/src/simp/have_telescope.rs	-	00ad3c894ca5	imports: main's table for maps and its numbers
 ports/slean-meta-arena/src/simp/simproc.rs	-	fcc34e024a31	imports: main's table for maps and its numbers
 ports/slean-meta-arena/src/simp/simproc.rs	dreduce_ite	ea2158ae5e32	the branch's rule stands above, with its names written as main writes them; `undone` pairs its last line with the text before it
+ports/slean-sat-lean/src/lrat.rs	nat	613da572648f	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
+ports/slean-sat-lean/src/lrat.rs	int	e5e4b5bb2bd1	main's newer form: a number of any size is itself (`Nat<'a>`, `Int<'a>`, `Numbers`), where it was only known to be big; a step is read, written and trimmed by one `step`. What this version's checker does otherwise is in check.rs, which the merge left as it was
