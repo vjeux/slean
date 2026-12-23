@@ -909,27 +909,33 @@ fn jit_native(code: &Code) -> Option<Native> {
 
 /// spec 015 FR10: how the interpreter may enter `code`'s native code, given its boxed wrapper's
 /// address (if any) and its own entry's (null if none): through the wrapper, or through its own
-/// entry only when that takes and returns objects only, as [`call_native`] boxes every argument and
-/// unboxes a scalar result. A function with an unboxed parameter or result and no wrapper (code
-/// slean-cc compiled from IR for the stock toolchain's bundled programs, linked into
-/// libleanshared: no `_boxed` wrapper of its own) is run by the interpreter instead.
+/// entry only when that returns an object and takes its arguments as they are passed ([`takes_as_passed`]). Any
+/// other function without a wrapper is run by the interpreter instead.
 fn entry(code: &Code, boxed: Option<*mut c_void>, unboxed: *mut c_void) -> Option<Native> {
     match boxed {
         Some(b) if !b.is_null() => Some(Native {
             addr: b,
             boxed: true,
         }),
-        _ if !unboxed.is_null()
-            && !code.ret.is_scalar()
-            && !code.params.iter().any(|p| p.ty.is_scalar()) =>
-        {
-            Some(Native {
-                addr: unboxed,
-                boxed: false,
-            })
-        }
+        _ if !unboxed.is_null() && !code.ret.is_scalar() && takes_as_passed(code) => Some(Native {
+            addr: unboxed,
+            boxed: false,
+        }),
         _ => None,
     }
+}
+
+/// Whether `code`'s own entry takes its arguments as [`call_native`] passes them, and `lean_apply_<n>` to a closure over
+/// it: an object for each parameter, and more than 16 as one array. Compiled code has no `void` parameters, so that the
+/// arguments behind one would each be taken for the one before; the argument of a last one is one too many, which does
+/// no harm. Of more than 16 parameters only a boxed version has the array ([`crate::jit::takes_array`]).
+fn takes_as_passed(code: &Code) -> bool {
+    let n = code.params.len();
+    let has = code.params.iter().rposition(|p| !p.void);
+    let has = has.map_or(0, |last| last + 1);
+    let object = |p: &ParamInfo| !p.ty.is_scalar() && !p.void;
+    code.params[..has].iter().all(object)
+        && crate::jit::takes_array(&code.name, has) == (n > abi::LEAN_CLOSURE_MAX_ARGS)
 }
 
 #[cfg(test)]
@@ -938,6 +944,10 @@ mod jit_native_tests {
     use crate::types::{Decl, IrType, Param};
 
     fn code(params: &[IrType], ret: IrType, jit: JitCode) -> crate::code::Code {
+        named("jitNativeTest.f", params, ret, jit)
+    }
+
+    fn named(name: &str, params: &[IrType], ret: IrType, jit: JitCode) -> crate::code::Code {
         let params = params
             .iter()
             .enumerate()
@@ -948,7 +958,7 @@ mod jit_native_tests {
             })
             .collect();
         let d = Decl::Extern {
-            name: crate::name::Name::from_dotted("jitNativeTest.f"),
+            name: crate::name::Name::from_dotted(name),
             params,
             ty: ret,
             ext: Vec::new(),
@@ -979,6 +989,28 @@ mod jit_native_tests {
         };
         let n = super::jit_native(&code(&[IrType::UInt8], IrType::UInt8, wrapped)).unwrap();
         assert!(n.boxed && n.addr as usize == 0x2000);
+    }
+
+    /// spec 015 FR10: the interpreter passes more than 16 arguments as one array, and one for each `void` parameter. A
+    /// function without a boxed version is entered through its own code only if that takes them so: one with fewer
+    /// parameters in C is not, unless what it lacks comes last.
+    #[test]
+    fn own_code_is_entered_only_with_the_arguments_it_takes() {
+        let own = JitCode {
+            unboxed: 0x1000,
+            boxed: None,
+        };
+        let entered = |name: &str, params: &[IrType]| {
+            super::jit_native(&named(name, params, IrType::Object, own)).is_some()
+        };
+        let (o, void) = (|| IrType::Object, || IrType::Void);
+        let objects = |n: usize| vec![o(); n];
+        assert!(entered("f", &objects(16)) && !entered("f", &objects(17)));
+        assert!(entered("f._boxed", &objects(16)) && entered("f._boxed", &objects(17)));
+        assert!(entered("f", &[o(), void()]) && !entered("f", &[void(), o()]));
+        let last_void = |n: usize| [objects(n), vec![void()]].concat();
+        assert!(entered("f", &last_void(15)) && !entered("f", &last_void(16)));
+        assert!(!entered("f._boxed", &last_void(16)) && entered("f._boxed", &last_void(17)));
     }
 
     /// spec 015 FR10: a function found by symbol is entered the same way: through its `_boxed`
@@ -3406,7 +3438,8 @@ impl Interp {
             } else if self.is_away(code) {
                 return with_library(code.library, |i| i.call_boxed(code.id, args));
             } else {
-                // Interpreted functions: use the boxed version if there is one.
+                // Interpreted functions: use the boxed version if there is one, by its name, as stock Lean's
+                // `call_boxed` does (`find_ir_decl_boxed`): `evalConst` of a file's `g` gives its own `g._boxed`.
                 let boxed = self.env.code_boxed(f);
                 let c = boxed.as_deref().unwrap_or(code);
                 self.stub_closure(c, &mut [])

@@ -449,7 +449,7 @@ fn hot_batch(
         // safely once it is.
         let b = n.str("_boxed");
         let bid = intern(&b);
-        let with_boxed = !in_batch.contains(&bid) && env.signature(&b).is_some();
+        let with_boxed = !in_batch.contains(&bid) && boxed_version(&**env, &n).is_some();
         // Compiled by another batch now (or its boxed wrapper): left to it (the root too,
         // counted again from zero).
         let ids: &[FnId] = if with_boxed { &[id, bid] } else { &[id] };
@@ -509,17 +509,12 @@ fn hot_batch(
         let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
             continue;
         };
-        // A boxed wrapper's own entry takes and returns objects: the interpreter runs it so
-        // (stub closures run the boxed version of a function).
-        let boxed = if is_boxed_name(n) {
-            if !addr.contains_key(&n.prefix()) {
-                n_compiled += 1;
-            }
-            None
-        } else {
+        if !is_boxed_name(n) || !addr.contains_key(&n.prefix()) {
             n_compiled += 1;
-            addr.get(&n.str("_boxed")).copied()
-        };
+        }
+        // (a boxed wrapper's own entry takes and returns objects: the interpreter runs it so, for
+        // stub closures, which run the boxed version of a function)
+        let boxed = boxed_version(&**env, n).and_then(|b| addr.get(&b).copied());
         let _ = c.jit.set(Some(crate::code::JitCode { unboxed, boxed }));
     }
     if quick {
@@ -580,10 +575,7 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
     if !ops::has_inline(sym) && native.is_null() {
         return None;
     }
-    let b = code.name.str("_boxed");
-    if env.signature(&b).is_none_or(|d| d.ext().is_some()) {
-        return None;
-    }
+    let b = boxed_version(&*env, &code.name)?;
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
         let interp_env = interp::kept_env(&interp_env, code.id, code);
@@ -689,11 +681,7 @@ fn tier_up(slot: usize, f: FnId) -> bool {
                 let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
                     continue;
                 };
-                let boxed = if is_boxed_name(n) {
-                    None
-                } else {
-                    addr.get(&n.str("_boxed")).copied()
-                };
+                let boxed = boxed_version(&**env, n).and_then(|b| addr.get(&b).copied());
                 let _ = c.tier2.set(crate::code::JitCode { unboxed, boxed });
                 publish(&jit, &c, unboxed);
             }
@@ -991,6 +979,109 @@ fn is_boxed_name(n: &Name) -> bool {
     n.last_str() == Some("_boxed")
 }
 
+/// spec 015 FR10: the boxed version of the function `f`, by its name, where `env` has one ([`boxes`]). Only its code
+/// is entered in the place of `f`'s.
+fn boxed_version(env: &dyn JitEnv, f: &Name) -> Option<Name> {
+    let b = f.str("_boxed");
+    let version = env.body(&b)?;
+    boxes(&version, &*env.body(f)?).then_some(b)
+}
+
+/// Whether the function `b` is what `ExplicitBoxing.mkBoxedVersion` makes of the function `g`: it takes objects that it
+/// owns, as the interpreter gives them to it, calls `g` with them, each unboxed where `g` takes a scalar, and returns what
+/// that returns, boxed where it is one. (The counts are its compiler's, and balance.) Its name says
+/// nothing: a program may declare a function `g._boxed`, and Lean makes no boxed version of a `g` that takes and
+/// returns objects it owns.
+fn boxes(b: &Decl, g: &Decl) -> bool {
+    let Decl::Fdecl { params, body, .. } = b else {
+        return false;
+    };
+    let is_object = |t: &IrType| !t.is_scalar();
+    let owned = |p: &Param| is_object(&p.ty) && !p.borrow;
+    let takes = params.len() == g.params().len() && params.iter().all(owned);
+    if !takes || !is_object(b.result_type()) {
+        return false;
+    }
+    // The parameters unboxed, by their variables, with the type; and what `g` returned, once it is an object.
+    let mut unboxed: FxMap<VarId, (VarId, &IrType)> = FxMap::default();
+    let (mut called, mut result) = (None, None);
+    for i in &body.instrs {
+        match i {
+            Instr::Vdecl(x, t, Expr::Unbox(p)) if called.is_none() => {
+                unboxed.insert(*x, (*p, t));
+            }
+            Instr::Vdecl(x, t, Expr::Fap(f, args)) if called.is_none() && f == g.name() => {
+                let mut each = params.iter().zip(g.params()).zip(args);
+                let passes = each.all(|((p, of), a)| match a {
+                    Arg::Var(a) if of.ty.is_scalar() => unboxed.get(a) == Some(&(p.x, &of.ty)),
+                    Arg::Var(a) => *a == p.x,
+                    Arg::Erased => matches!(of.ty, IrType::Erased | IrType::Void),
+                });
+                if !passes || args.len() != params.len() || t != g.result_type() {
+                    return false;
+                }
+                called = Some(*x);
+                result = called.filter(|_| is_object(t));
+            }
+            Instr::Vdecl(x, _, Expr::Box(t, r)) if called == Some(*r) && result.is_none() => {
+                if t != g.result_type() {
+                    return false;
+                }
+                result = Some(*x);
+            }
+            Instr::Inc { .. } | Instr::Dec { .. } => {}
+            _ => return false,
+        }
+    }
+    matches!(body.term, Terminal::Ret(Arg::Var(x)) if result == Some(x))
+}
+
+#[cfg(test)]
+mod boxes_tests {
+    use super::*;
+
+    /// spec 015 FR10: every function `f._boxed` of `Init`, as stock Lean compiled it, is the boxed version of the `f`
+    /// beside it, and of no other function.
+    #[test]
+    fn leans_boxed_versions_are_their_functions() {
+        // (some functions' bodies are deep)
+        let checks = std::thread::Builder::new().stack_size(1 << 30);
+        let checked = checks.spawn(check_the_library).unwrap().join().unwrap();
+        assert!(checked > 5_000, "{checked}");
+    }
+
+    fn check_the_library() -> usize {
+        let library = abi::toolchain_dir().expect("stock Lean's toolchain");
+        let (mut dirs, mut checked) = (vec![library.join("lib/lean/Init")], 0);
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "ir") {
+                    checked += check(&crate::load::read_ir_file(&path).unwrap().decls);
+                }
+            }
+        }
+        checked
+    }
+
+    /// The functions with a boxed version among the declarations `decls` of a module, all checked.
+    fn check(decls: &[Decl]) -> usize {
+        let by_name = decls.iter().map(|d| (d.name().clone(), d));
+        let by_name: FxMap<Name, &Decl> = by_name.collect();
+        let boxed = decls.iter().filter(|d| is_boxed_name(d.name()));
+        let pairs = boxed.filter_map(|b| Some((b, *by_name.get(&b.name().prefix())?)));
+        let pairs: Vec<(&Decl, &Decl)> = pairs.collect();
+        for (i, (b, g)) in pairs.iter().enumerate() {
+            assert!(boxes(b, g), "{}", b.name());
+            let another = pairs[(i + 1) % pairs.len()].1;
+            assert!(pairs.len() < 2 || !boxes(b, another), "{}", b.name());
+        }
+        pairs.len()
+    }
+}
+
 /// The C parameters of a function: its parameters without `void` ones (and, for `extern`
 /// functions, without erased ones).
 fn c_params(ps: &[Param], extern_c: bool) -> Vec<&Param> {
@@ -1001,7 +1092,7 @@ fn c_params(ps: &[Param], extern_c: bool) -> Vec<&Param> {
 }
 
 /// Whether a function of this name and C parameters takes them as one `lean_object**` array.
-fn takes_array(name: &Name, n: usize) -> bool {
+pub(crate) fn takes_array(name: &Name, n: usize) -> bool {
     n > abi::LEAN_CLOSURE_MAX_ARGS && is_boxed_name(name)
 }
 

@@ -1035,6 +1035,8 @@ pub struct ParamInfo {
     pub borrow: bool,
     /// The IR type is `struct` or `union` ([`UNSUPPORTED_TYPE`] when native code is called).
     pub unsupported: bool,
+    /// The IR type is `void`: compiled code hasn't this parameter.
+    pub void: bool,
 }
 
 /// An expression whose value is stored into a slot.
@@ -1345,6 +1347,7 @@ fn param_infos(ps: &[Param]) -> Result<Box<[ParamInfo]>, String> {
                 ty,
                 borrow: p.borrow,
                 unsupported,
+                void: matches!(p.ty, IrType::Void),
             })
         })
         .collect()
