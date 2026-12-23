@@ -73,8 +73,7 @@ fn record(file: &Path, line: &str) -> std::io::Result<()> {
 
 /// Writes the shell script `text` to `path`, ready to run. A child writes it: a file that this process has open
 /// for writing is open in the child that another test starts at that moment too, and until that one runs its
-/// program, running the script fails with "Text file busy".
-#[cfg(unix)]
+/// program, running the script fails with "Text file busy". (Windows has no shell for one: a caller there is told so.)
 pub fn script(path: &Path, text: &str) {
     use std::io::Write as _;
     let mut sh = Command::new("/bin/sh")
