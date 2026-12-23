@@ -23,6 +23,7 @@ mod imports_again;
 mod left_tasks;
 #[cfg(unix)]
 mod long_names;
+mod many_waits;
 mod names_like_files;
 mod names_of_lake;
 mod native_reads;
@@ -7448,6 +7449,20 @@ fn step_131(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 132 of [`run`].
+fn step_139(check: &Check) -> Result<(), String> {
+    // 139. A build of many modules with many theorems (spec 010 FR85): see [`many_waits`].
+    let dir = check.scratch.join("many-waits");
+    let wrong = many_waits::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        139,
+        "many modules with many theorems are built in some five times what stock Lean takes (spec 010 FR85)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 126 of [`run`].
 fn step_126(check: &Check) -> Result<(), String> {
     // 126. What an import that extends a kept one gives an extension (spec 044 FR19): see [`imports_again`].
@@ -8028,6 +8043,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (133, step_133),
     (140, step_140),
     (131, step_131),
+    (139, step_139),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

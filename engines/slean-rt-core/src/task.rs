@@ -88,30 +88,33 @@ struct State {
     /// The queued tasks by priority: for each session that has any there, those of it.
     queues: [Vec<Line>; LEAN_MAX_PRIO as usize + 1],
     queues_size: u32,
+    /// The modules' tasks that have a seat, by since when: the first one has run the longest ([`State::next`]).
+    seated: std::collections::BTreeSet<(Instant, usize)>,
+    /// How many of the modules' tasks run without a seat because they took too long ([`Seat::Long`]).
+    long: u32,
     /// How many tasks were ever queued.
     queued: u64,
     /// spec 010 FR83: the round of the task taken last.
     round: u64,
     /// What the tasks of each session do that has any running or queued, by its number.
     of_sessions: hashbrown::HashMap<u64, OfSession>,
-    /// The idle standard workers waiting on `queue_cv` for what is queued to become runnable, and
-    /// how many of them wake by themselves when the clock allows one more ([`State::next`]).
-    queue_waiters: u32,
-    timed_queue_waiters: u32,
+    /// The idle standard worker that waits on `queue_cv` for what is queued to become runnable, if there is one. The others
+    /// that may take none are on the idle stack.
+    looker: Option<Looker>,
     max_prio: u32,
-    /// The threads blocked in `wait_for`, with the task each waits for (its address): a task's
+    /// The threads blocked in `wait_for`, by the task each waits for (its address): a task's
     /// resolution wakes its own waiters only. Lean's C++ wakes every waiter at every task's end
     /// (`m_task_finished_cv.notify_all()`), and slean's frontend finishes many small tasks: a main
     /// thread waiting for one snapshot woke, took the lock and slept again for each of them.
-    waiters: Vec<(usize, std::thread::Thread)>,
+    waiters: hashbrown::HashMap<usize, Vec<std::sync::Arc<Waiter>>>,
     /// How many threads are blocked in `wait_any` (on `task_finished_cv`, woken at every task's
     /// end).
     any_waiters: u32,
     /// spec 010 FR37: the idle standard workers waiting for a task, the most recently idle last
     /// (by their parks' `rank`).
-    idle_stack: Vec<std::sync::Arc<Park>>,
-    /// spec 010 FR37: the last rank a worker going idle after a task took.
-    idle_tick: u64,
+    idle_stack: VecDeque<std::sync::Arc<Park>>,
+    /// spec 010 FR37: the ranks of the hottest and of the coldest worker that ever went idle ([`Park::rank`]).
+    idle_ranks: (i64, i64),
     /// spec 010 FR47: the tasks that wait in [`blocking`] without a seat, at most `seats`.
     lent: u32,
     /// spec 010 FR77: how many workers stock Lean has for the tasks of no session, when they are a `lean`'s.
@@ -126,6 +129,22 @@ struct State {
     /// thread, and what the process's own code has, by 0; a thread for each does
     /// ([`TaskManager::run_beside_the_loop`]).
     beside_the_loop: Vec<(u64, VecDeque<*mut lean_task_object>)>,
+}
+
+/// How long the standard worker that looks after the queue waits before it looks again by itself.
+struct Looker {
+    /// Whether the clock allows one more task then ([`State::next`]).
+    timed: bool,
+    until: Option<Instant>,
+}
+
+/// A thread that waits for a task ([`TaskManager::wait_for`]).
+struct Waiter {
+    thread: std::thread::Thread,
+    /// The standard worker that it is, if its task gave up its seat for the wait, and how that ran before.
+    before: Option<(usize, Seat)>,
+    /// The task it waited for is done, and its own runs as before: whoever ended that one said so for it ([`State::back`]).
+    over: AtomicBool,
 }
 
 /// A task that a standard worker runs.
@@ -313,20 +332,14 @@ impl State {
             Ok(()) => return Ok(next),
             Err(kept_for) => kept_for,
         };
-        let of = |seat: Seat| {
-            let its = move |r: &&Running| r.seat == seat && r.whose.workers.is_some();
-            let running = self.running.iter().enumerate();
-            running.filter_map(move |(w, r)| Some((r.as_ref().filter(its)?.since, w)))
-        };
-        let longest = of(Seat::Taken).min().map(|(_, w)| w);
+        let longest = self.seated.first().map(|&(_, w)| w);
         // (Lake's own tasks keep their seats, as its process's workers in stock Lean: a module's
         // task runs beside them in the end, where its own process would have run it all along)
         let next = match longest {
             Some(_) => next,
             None => self.first_of(true).ok_or(None)?,
         };
-        // fits: the pool's threads
-        let times = 2u32.saturating_pow(of(Seat::Long).count() as u32);
+        let times = 2u32.saturating_pow(self.long);
         let after = HELD_BACK.saturating_mul(times).min(HELD_BACK_AT_MOST);
         match after.checked_sub(self.held_back_since.elapsed()) {
             Some(left) if !left.is_zero() => Err(Some(kept_for.map_or(left, |k| k.min(left)))),
@@ -361,6 +374,9 @@ impl State {
             since,
         });
         self.count(whose, None, Some(Seat::Taken));
+        if whose.workers.is_some() {
+            self.seated.insert((since, w));
+        }
         queued.task
     }
 
@@ -369,6 +385,8 @@ impl State {
         let change = |n: &mut u32, had: bool, has: bool| *n = *n - u32::from(had) + u32::from(has);
         let takes = |s: Option<Seat>| s == Some(Seat::Taken);
         change(&mut self.seats_taken, takes(from), takes(to));
+        let long = |s: Option<Seat>| s == Some(Seat::Long) && whose.workers.is_some();
+        change(&mut self.long, long(from), long(to));
         let its = self.of_sessions.entry(whose.session).or_default();
         let works = |s: Option<Seat>| s.is_some_and(|s| s != Seat::Gets);
         change(&mut its.workers, works(from), works(to));
@@ -390,6 +408,13 @@ impl State {
     fn sits(&mut self, w: usize, to: Seat) -> Option<Seat> {
         let r = self.running.get_mut(w).and_then(Option::as_mut)?;
         let (whose, from) = (r.whose, core::mem::replace(&mut r.seat, to));
+        if from == Seat::Taken {
+            self.seated.remove(&(r.since, w));
+        }
+        if to == Seat::Taken && whose.workers.is_some() {
+            r.since = Instant::now();
+            self.seated.insert((r.since, w));
+        }
         self.count(whose, Some(from), Some(to));
         Some(from)
     }
@@ -427,15 +452,13 @@ impl State {
     fn back(&mut self, w: usize, before: Seat) {
         if self.seat(w).is_some_and(|s| s != Seat::Over) {
             self.sits(w, before);
-            if let Some(r) = &mut self.running[w] {
-                r.since = Instant::now();
-            }
         }
     }
 
     /// The task of the standard worker `w` ended.
     fn ends(&mut self, w: usize) {
         if let Some(r) = self.running[w].take() {
+            self.seated.remove(&(r.since, w));
             self.count(r.whose, Some(r.seat), None);
         }
         self.idle_std_workers += 1;
@@ -465,9 +488,9 @@ impl State {
 struct Park {
     cv: Condvar,
     woken: AtomicBool,
-    /// Its place on the idle stack (under the manager's lock): higher went idle after a task more
-    /// recently, 0 the coldest.
-    rank: core::sync::atomic::AtomicU64,
+    /// Its place on the idle stack (under the manager's lock), which no other has: above 0 for those that went idle after
+    /// a task, the last one highest, and below for those that came back from giving their memory back, the last one lowest.
+    rank: core::sync::atomic::AtomicI64,
 }
 
 /// spec 010 FR37: where an idle worker waits on the idle stack.
@@ -763,7 +786,7 @@ impl TaskManager {
     /// waiting, a worker held back by the limit (on `queue_cv`) is signalled. `st` is borrowed
     /// under the lock.
     fn wake_one(st: &mut State, queue_cv: &Condvar) {
-        match st.idle_stack.pop() {
+        match st.idle_stack.pop_back() {
             Some(p) => {
                 p.woken.store(true, Ordering::Relaxed);
                 p.cv.notify_one();
@@ -800,9 +823,9 @@ impl TaskManager {
         let rank = |p: &std::sync::Arc<Park>| p.rank.load(Ordering::Relaxed);
         match place {
             Place::Warm => {
-                st.idle_tick += 1;
-                park.rank.store(st.idle_tick, Ordering::Relaxed);
-                st.idle_stack.push(park.clone());
+                st.idle_ranks.0 += 1;
+                park.rank.store(st.idle_ranks.0, Ordering::Relaxed);
+                st.idle_stack.push_back(park.clone());
             }
             Place::Keep => {
                 let r = rank(park);
@@ -810,8 +833,9 @@ impl TaskManager {
                 st.idle_stack.insert(i, park.clone());
             }
             Place::Cold => {
-                park.rank.store(0, Ordering::Relaxed);
-                st.idle_stack.insert(0, park.clone());
+                st.idle_ranks.1 -= 1;
+                park.rank.store(st.idle_ranks.1, Ordering::Relaxed);
+                st.idle_stack.push_front(park.clone());
             }
         }
         let timed_out = match timeout {
@@ -825,7 +849,7 @@ impl TaskManager {
             return false;
         }
         let stack = &mut self.locked(lock).idle_stack;
-        if let Some(i) = stack.iter().rposition(|p| std::sync::Arc::ptr_eq(p, park)) {
+        if let Ok(i) = stack.binary_search_by_key(&rank(park), rank) {
             stack.remove(i);
         }
         timed_out
@@ -882,7 +906,7 @@ impl TaskManager {
     /// one more, so a queued task doesn't wake it (`timed_too` false); what ended a long task or
     /// a session may have brought that time nearer, and does.
     fn wake_looker(&self, st: &State, timed_too: bool) -> bool {
-        let looking = st.queue_waiters > 0 && (timed_too || st.timed_queue_waiters == 0);
+        let looking = st.looker.as_ref().is_some_and(|l| timed_too || !l.timed);
         if looking {
             self.queue_cv.notify_one();
         }
@@ -913,10 +937,13 @@ impl TaskManager {
         WORKER.with(|w| w.set(me));
         let _guard = crate::stack_overflow::StackGuard::new();
         let mut lock = Lock::new(&self.mutex);
+        // (a rank that no other worker has, below all: it has run no task)
+        let ranks = &mut self.locked(&mut lock).idle_ranks;
+        ranks.1 -= 1;
         let park = std::sync::Arc::new(Park {
             cv: Condvar::new(),
             woken: AtomicBool::new(false),
-            rank: core::sync::atomic::AtomicU64::new(0),
+            rank: core::sync::atomic::AtomicI64::new(ranks.1),
         });
         // SAFETY: T1: the state is read and written with `lock` held (`wait` releases and takes
         // it back, and `run_task` returns with it held); each `st()` borrow ends before them.
@@ -974,6 +1001,8 @@ impl TaskManager {
                 let st = self.st();
                 if st.queues_size == 0 {
                     if self.shutting_down.load(Ordering::Relaxed) {
+                        // (one that could take none of those that were queued waits for this)
+                        Self::wake_all(st, &self.queue_cv);
                         break;
                     }
                     if let Some(after) = collect_in {
@@ -1002,6 +1031,29 @@ impl TaskManager {
                 };
                 let next = match next {
                     Ok(next) => next,
+                    // spec 010 FR85: somebody looks after the queue already: this one is as good as idle. That one looks again
+                    // now if it would do so later than this one: a task that ended may have brought the time nearer.
+                    Err(at_most) if let Some(l) = &st.looker => {
+                        let mine = at_most.map(|d| Instant::now() + d);
+                        if mine.is_some_and(|at| l.until.is_none_or(|until| until > at)) {
+                            self.queue_cv.notify_one();
+                        }
+                        let after = collect_in.map(|after| {
+                            after.max(COLLECT_EVERY.saturating_sub(collected.elapsed()))
+                        });
+                        let at = place(&mut ran_task, &mut collected_for_all);
+                        if self.park_idle(&mut lock, &park, after, at)
+                            && !self.shutting_down.load(Ordering::Relaxed)
+                        {
+                            lock.unlock();
+                            run_idle_hooks();
+                            let pending = crate::alloc::collect();
+                            collected = Instant::now();
+                            lock.lock();
+                            collect_in = pending.then_some(purge_after);
+                        }
+                        continue;
+                    }
                     Err(at_most) => {
                         // spec 010 FR16, FR18: a worker held back gives back what its heap no
                         // longer uses, on the same delays as an idle one, and without the lock.
@@ -1021,8 +1073,10 @@ impl TaskManager {
                             (Some(a), Some(c)) => Some(a.min(c)),
                             (a, c) => a.or(c),
                         };
-                        st.queue_waiters += 1;
-                        st.timed_queue_waiters += u32::from(at_most.is_some());
+                        st.looker = Some(Looker {
+                            timed: at_most.is_some(),
+                            until: wait.map(|d| Instant::now() + d),
+                        });
                         let timed_out = match wait {
                             Some(d) => lock.wait_timeout(&self.queue_cv, d),
                             None => {
@@ -1031,8 +1085,7 @@ impl TaskManager {
                             }
                         };
                         let st = self.st();
-                        st.queue_waiters -= 1;
-                        st.timed_queue_waiters -= u32::from(at_most.is_some());
+                        st.looker = None;
                         let due = collect_after.is_some_and(|c| wait == Some(c));
                         if timed_out
                             && due
@@ -1241,20 +1294,21 @@ impl TaskManager {
             let imp = (*t).m_imp.swap(null_mut(), Ordering::Relaxed);
             crate::task_context::finished(t as usize);
             crate::session::task_finished(t as usize);
+            // Before the value: with it the task's last owner may free it, while a dependent runs below without the lock, and
+            // those that wait for a new task at the same address have the same key.
+            let waiters = self.st().waiters.remove(&(t as usize));
             (*t).m_value.store(v, Ordering::Release);
             // After the value: a `sync` dependent runs right here and reads it.
             self.handle_finished(lock, imp);
             free_task_imp(imp);
             let st = self.st();
-            if !st.waiters.is_empty() {
-                st.waiters.retain(|(task, thread)| {
-                    if *task == t as usize {
-                        thread.unpark();
-                        false
-                    } else {
-                        true
-                    }
-                });
+            // (each goes on without the lock, which many come for at once: what it would do there is done here)
+            for waiter in waiters.unwrap_or_default() {
+                if let Some((w, before)) = waiter.before {
+                    st.back(w, before);
+                }
+                waiter.over.store(true, Ordering::Release);
+                waiter.thread.unpark();
             }
             if st.any_waiters != 0 {
                 self.task_finished_cv.notify_all();
@@ -1369,7 +1423,7 @@ impl TaskManager {
             if !(*t).m_value.load(Ordering::Acquire).is_null() {
                 return;
             }
-            let mut lock = Lock::new(&self.mutex);
+            let lock = Lock::new(&self.mutex);
             if !(*t).m_value.load(Ordering::Acquire).is_null() {
                 return;
             }
@@ -1382,27 +1436,23 @@ impl TaskManager {
                 );
             }
             let w = WORKER.with(Cell::get);
-            let before = self.st().gets(w);
-            if before.is_some() {
-                self.one_more_may_run();
-            }
+            let before = self.st().gets(w).map(|before| (w, before));
             // Registered under the lock and parked without it: the resolution (under the lock, after
             // the value is stored) unparks this thread, and an unpark before the park only makes
             // the park return at once.
-            while (*t).m_value.load(Ordering::Acquire).is_null() {
-                let me = std::thread::current();
-                self.st().waiters.push((t as usize, me.clone()));
-                lock.unlock();
-                std::thread::park();
-                lock.lock();
-                // A spurious wake-up leaves the entry behind (the resolution removes it).
-                let id = me.id();
-                self.st()
-                    .waiters
-                    .retain(|(task, thread)| *task != t as usize || thread.id() != id);
+            let me = std::sync::Arc::new(Waiter {
+                thread: std::thread::current(),
+                before,
+                over: AtomicBool::new(false),
+            });
+            let its = self.st().waiters.entry(t as usize).or_default();
+            its.push(me.clone());
+            if before.is_some() {
+                self.one_more_may_run();
             }
-            if let Some(before) = before {
-                self.st().back(w, before);
+            drop(lock);
+            while !me.over.load(Ordering::Acquire) {
+                std::thread::park();
             }
         }
     }
@@ -1538,16 +1588,17 @@ fn start_task_manager(num_workers: u32) {
             num_dedicated_workers: 0,
             queues: Default::default(),
             queues_size: 0,
+            seated: Default::default(),
+            long: 0,
             queued: 0,
             round: 0,
             of_sessions: hashbrown::HashMap::new(),
-            queue_waiters: 0,
-            timed_queue_waiters: 0,
+            looker: None,
             max_prio: 0,
-            waiters: Vec::new(),
+            waiters: hashbrown::HashMap::new(),
             any_waiters: 0,
-            idle_stack: Vec::new(),
-            idle_tick: 0,
+            idle_stack: VecDeque::new(),
+            idle_ranks: (0, 0),
             lent: 0,
             own_workers: None,
             held_back_since: Instant::now(),

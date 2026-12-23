@@ -160,8 +160,10 @@ struct Segment {
     heap_next: *mut Segment,
     /// The segment is on its heap's `segs_with_free` list.
     in_free_list: bool,
-    /// When the segment went to `SEGMENT_POOL` ([`now_ms`]; under the pool's lock).
+    /// When the segment went to [`POOL`] ([`now_ms`]), and the one that went there after it, while both have their memory
+    /// (under the pool's lock).
     pooled_since: u32,
+    pooled_next: *mut Segment,
     free_pages: *mut Page,
     pages: [Page; PAGES_PER_SEG],
 }
@@ -653,14 +655,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
     // this thread's: its header and page headers are set before the segment goes on the heap's
     // list.
     unsafe {
-        let pooled = {
-            let mut head = SEGMENT_POOL.lock();
-            let seg = head.get() as *mut Segment;
-            if !seg.is_null() {
-                head.set((*seg).next_free_seg as usize);
-            }
-            seg
-        };
+        let pooled = POOL.take();
         if !pooled.is_null() {
             huge_pages_for(heap, pooled);
             (*pooled).owner.store((*heap).tid, Ordering::SeqCst);
@@ -1566,8 +1561,118 @@ enum Purge {
 }
 
 /// Empty segments, every page free, that no heap holds (`sweep_heap` puts them here): `new_segment`
-/// takes them before mapping new ones. Linked through `next_free_seg`.
-static SEGMENT_POOL: WordLock = WordLock::new(0);
+/// takes them before mapping new ones.
+///
+/// spec 010 FR85: those that may still have their memory are in one list, in the order in which they came, and those that
+/// gave it back in another, so that a thread that looks for memory to give back finds the oldest at once and looks at none
+/// that has given it. There was one list, and each thread that went idle or ended went through all of it, page by page and
+/// under the lock: a `lake build` whose 8,500 threads ended with as many segments in the pool took 25 s for that.
+static POOL: Pool = Pool {
+    newest: WordLock::new(0),
+    oldest: AtomicUsize::new(0),
+    warm: AtomicUsize::new(0),
+    given_back: AtomicUsize::new(0),
+};
+
+/// [`POOL`]. All of it is read and written under the lock of `newest`.
+struct Pool {
+    /// The segment that came last, of those with their memory: linked by `Segment::next_free_seg` to the one before it,
+    /// and that one back by `Segment::pooled_next`.
+    newest: WordLock,
+    /// The segment that came first, of those.
+    oldest: AtomicUsize,
+    /// How many they are.
+    warm: AtomicUsize,
+    /// A segment that gave its memory back, linked by `Segment::next_free_seg` to the others.
+    given_back: AtomicUsize,
+}
+
+impl Pool {
+    /// The segment that came last, taken out: one with its memory if there is any. Null when the pool is empty.
+    fn take(&self) -> *mut Segment {
+        let mut newest = self.newest.lock();
+        let seg = newest.get() as *mut Segment;
+        // SAFETY: I1: the pool's segments are live, empty and no heap's; their links are touched only under its lock (held).
+        unsafe {
+            if seg.is_null() {
+                let seg = self.given_back.load(Ordering::Relaxed) as *mut Segment;
+                if !seg.is_null() {
+                    let next = (*seg).next_free_seg as usize;
+                    self.given_back.store(next, Ordering::Relaxed);
+                }
+                return seg;
+            }
+            let before = (*seg).next_free_seg;
+            newest.set(before as usize);
+            match before.is_null() {
+                true => self.oldest.store(0, Ordering::Relaxed),
+                false => (*before).pooled_next = null_mut(),
+            }
+            self.warm.fetch_sub(1, Ordering::Relaxed);
+            seg
+        }
+    }
+
+    /// `seg` goes to the pool, at `now`.
+    ///
+    /// # Safety
+    /// `seg` is a live, empty segment (I1) that its caller holds and no list has.
+    unsafe fn put(&self, seg: *mut Segment, now: u32) {
+        // SAFETY: the caller's contract; the pool's own segments' links are touched only under its lock (held).
+        unsafe {
+            let given_back = (0..PAGES_PER_SEG).all(|i| (*seg).pages[i].purged);
+            let mut newest = self.newest.lock();
+            if given_back {
+                (*seg).next_free_seg = self.given_back.load(Ordering::Relaxed) as *mut Segment;
+                self.given_back.store(seg as usize, Ordering::Relaxed);
+                return;
+            }
+            let before = newest.get() as *mut Segment;
+            (*seg).pooled_since = now;
+            (*seg).pooled_next = null_mut();
+            (*seg).next_free_seg = before;
+            match before.is_null() {
+                true => self.oldest.store(seg as usize, Ordering::Relaxed),
+                false => (*before).pooled_next = seg,
+            }
+            newest.set(seg as usize);
+            self.warm.fetch_add(1, Ordering::Relaxed);
+        }
+    }
+
+    /// The memory of all but the `keep` segments that came last back to the system, if they came so long ago that `old`
+    /// says so: the oldest first, each without the lock. Whether any has its memory still.
+    fn give_back(&self, keep: usize, old: impl Fn(u32) -> bool) -> bool {
+        loop {
+            let seg = {
+                let mut newest = self.newest.lock();
+                let seg = self.oldest.load(Ordering::Relaxed) as *mut Segment;
+                if seg.is_null() {
+                    return false;
+                }
+                // SAFETY: as in `take`.
+                unsafe {
+                    if self.warm.load(Ordering::Relaxed) <= keep || !old((*seg).pooled_since) {
+                        return true;
+                    }
+                    let after = (*seg).pooled_next;
+                    self.oldest.store(after as usize, Ordering::Relaxed);
+                    match after.is_null() {
+                        true => newest.set(0),
+                        false => (*after).next_free_seg = null_mut(),
+                    }
+                }
+                self.warm.fetch_sub(1, Ordering::Relaxed);
+                seg
+            };
+            // SAFETY: I1: an empty segment, which no list has any more: this thread's alone until `put`.
+            unsafe {
+                purge_segment(seg);
+                self.put(seg, 0);
+            }
+        }
+    }
+}
 
 /// The memory of `[start, end)` back to the system, from its first whole system page: Linux's
 /// `MADV_DONTNEED` (the pages fault back in, zeroed), macOS's `MADV_FREE` (spec 010 FR31: the
@@ -1596,7 +1701,7 @@ unsafe fn give_back(start: usize, end: usize) {
 /// An empty segment's memory past its header back to the system, every page marked purged.
 ///
 /// # Safety
-/// `seg` is an empty segment (I1) its caller holds: its heap's, or the pool's under its lock.
+/// `seg` is an empty segment (I1) its caller holds: its heap's, or one taken out of the pool.
 unsafe fn purge_segment(seg: *mut Segment) {
     // SAFETY: the caller's contract: past the header (which holds the page headers) the segment
     // holds no block handed out.
@@ -1624,19 +1729,7 @@ pub fn pool_reserve_segments() -> usize {
 /// segments go back as soon as it ends, while steady work keeps reusing the reserve without
 /// faulting it back in.
 fn trim_pool(keep: usize) {
-    let head = SEGMENT_POOL.lock();
-    let mut seg = head.get() as *mut Segment;
-    let mut n = 0;
-    // SAFETY: I1: the pool's segments are empty and no heap's, touched only under its lock (held).
-    unsafe {
-        while !seg.is_null() {
-            n += 1;
-            if n > keep && (0..PAGES_PER_SEG).any(|i| !(*seg).pages[i].purged) {
-                purge_segment(seg);
-            }
-            seg = (*seg).next_free_seg;
-        }
-    }
+    POOL.give_back(keep, |_| true);
 }
 
 /// spec 010 FR31: how much a declaration must grow its thread's heap to count as a burst:
@@ -1765,10 +1858,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
                 if purge == Purge::All {
                     purge_segment(seg);
                 }
-                let mut head = SEGMENT_POOL.lock();
-                (*seg).pooled_since = now;
-                (*seg).next_free_seg = head.get() as *mut Segment;
-                head.set(seg as usize);
+                POOL.put(seg, now);
                 seg = next;
                 continue;
             }
@@ -1832,18 +1922,7 @@ unsafe fn sweep_heap(heap: *mut Heap, purge: Purge) -> bool {
         }
         if purge != Purge::No {
             // the pool's segments empty long enough (or put there by a sweep that purged nothing)
-            let head = SEGMENT_POOL.lock();
-            let mut seg = head.get() as *mut Segment;
-            while !seg.is_null() {
-                if (0..PAGES_PER_SEG).any(|i| !(*seg).pages[i].purged) {
-                    if old((*seg).pooled_since) {
-                        purge_segment(seg);
-                    } else {
-                        pending = true;
-                    }
-                }
-                seg = (*seg).next_free_seg;
-            }
+            pending |= POOL.give_back(0, old);
         }
         pending
     }
@@ -2497,7 +2576,7 @@ pub fn heap_stats() -> HeapStats {
     loop {
         per_seg.reserve(segment_count() + 16);
         let head = SEGMENTS.lock();
-        let _pool = SEGMENT_POOL.lock();
+        let _pool = POOL.newest.lock();
         if segment_count() > per_seg.capacity() {
             continue;
         }
@@ -3373,6 +3452,58 @@ mod stress {
         // The owner can still allocate after the remote frees (pages recycled).
         for _ in 0..100_000 {
             release(filled(64, 0) as usize, 64, 0);
+        }
+    }
+
+    /// spec 010 FR85: the pool's segments give their memory back in the order in which they came, `keep` of them stay
+    /// warm, those go to the next heap first, and one that gave its memory back is looked at no more.
+    #[test]
+    fn the_pool_gives_the_oldest_segment_s_memory_back_and_hands_out_the_newest() {
+        let pool = Pool {
+            newest: WordLock::new(0),
+            oldest: AtomicUsize::new(0),
+            warm: AtomicUsize::new(0),
+            given_back: AtomicUsize::new(0),
+        };
+        assert!(pool.take().is_null() && !pool.give_back(0, |_| true));
+        // SAFETY: fresh segments, which no list and no heap has; each is in this pool or in `seg` alone.
+        unsafe {
+            let seg: Vec<*mut Segment> = (0..5).map(|_| os_alloc_segment()).collect();
+            let gave_back = |s: *mut Segment| (0..PAGES_PER_SEG).all(|i| (*s).pages[i].purged);
+            for (i, &s) in seg.iter().enumerate() {
+                // (one that gave its memory back before it came is no older than those that didn't)
+                if i == 2 {
+                    purge_segment(s);
+                }
+                pool.put(s, 10 * i as u32);
+            }
+            let warm = || pool.warm.load(Ordering::Relaxed);
+            assert_eq!(warm(), 4);
+            // those that came at 0 and 10: 30 and 40 have theirs still
+            assert!(pool.give_back(0, |since| since <= 20));
+            assert_eq!(warm(), 2);
+            assert_eq!(
+                seg.iter().map(|&s| gave_back(s)).collect::<Vec<_>>(),
+                [true, true, true, false, false]
+            );
+            // all but the one that came last
+            assert!(pool.give_back(1, |_| true));
+            assert_eq!(
+                (warm(), gave_back(seg[3]), gave_back(seg[4])),
+                (1, true, false)
+            );
+            // that one goes first, and then the others, each once
+            assert_eq!(pool.take(), seg[4]);
+            assert_eq!((warm(), pool.oldest.load(Ordering::Relaxed)), (0, 0));
+            pool.put(seg[4], 50);
+            assert_eq!(pool.take(), seg[4]);
+            let mut others: Vec<_> =
+                std::iter::from_fn(|| Some(pool.take()).filter(|s| !s.is_null())).collect();
+            others.sort();
+            let mut four = seg[..4].to_vec();
+            four.sort();
+            assert_eq!(others, four);
+            assert!(!pool.give_back(0, |_| true));
         }
     }
 
