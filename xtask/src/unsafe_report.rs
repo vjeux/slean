@@ -225,7 +225,7 @@ pub(crate) const TIER1: &[&str] = &[
     "slean-cadical",
     // The runtime export!'s generated glue calls and static Lean objects in Rust memory.
     "slean-leanobj",
-    // The raw recording readers (entry, diff and command fingerprints).
+    // The raw recording readers (command fingerprints).
     "slean-record",
     // Files' leases and mappings, Windows region mapping, and the NDJSON
     // reader's SSE4.1 number reads (`digits`, spec 014 FR11).
