@@ -799,7 +799,7 @@ impl Library {
                         let _ = interp.catch(|| interp.compute_const(of(c)));
                     }
                     Step::Run { decl, by } => {
-                        let named = || self.env.meant(i, by, false);
+                        let named = || self.env.named(i, by);
                         let by = (!by.is_anonymous()).then(named).transpose()?;
                         let by = by.map(|by| intern(&by));
                         let ran = interp.catch(|| interp.run_initializer(of(decl), by))?;

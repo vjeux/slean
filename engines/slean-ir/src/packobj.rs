@@ -156,6 +156,13 @@ impl PackSrc {
             .or_else(|| mine().filter(|p| p.level < 3).min_by_key(|p| p.level))
     }
 
+    /// The first IR part of module `row`: its `.ir.sig`'s.
+    pub fn sig_part(&self, row: u32) -> Option<&PartInfo> {
+        let level = slean_pack::format::Level::Ir as u8;
+        let mut parts = self.parts.iter();
+        parts.find(|p| p.module == row && p.level == level)
+    }
+
     /// The first data part of module `row`: its `.olean`'s, where its attributes are.
     pub fn olean_part(&self, row: u32) -> Option<&PartInfo> {
         self.parts

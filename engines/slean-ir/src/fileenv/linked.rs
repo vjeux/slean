@@ -34,6 +34,8 @@ pub(crate) struct Linked {
     /// The attributes in the data of Lean's modules in the pack that holds them whole, by their rows, as
     /// a constant of one is asked about ([`Linked::core_attrs`]).
     core_attrs: Vec<OnceLock<Result<Attrs, String>>>,
+    /// What [`Linked::inlined`] gives of each module, once asked for.
+    inlined: RwLock<FxMap<Name, Arc<FxSet<Name>>>>,
     /// What [`Linked::core_implement`] gives, once asked for.
     core_implement: OnceLock<Result<FxSet<Name>, String>>,
     no_attrs: Attrs,
@@ -136,6 +138,7 @@ impl Linked {
             places: FxMap::default(),
             owners: FxMap::default(),
             core_attrs: Vec::new(),
+            inlined: Default::default(),
             core_implement: OnceLock::new(),
             no_attrs: Attrs::default(),
             core_modules: Default::default(),
@@ -317,7 +320,7 @@ impl Linked {
                     };
                     let mut means = false;
                     for &j in shared.iter().filter(has) {
-                        means = means || self.seen_by(j)?.contains(m);
+                        means = means || self.can_mean(j, m, f)?;
                     }
                     if means && self.object(i).is_some_and(|o| o.symbol(&c) != got) {
                         return Ok(Some(format!(
@@ -563,15 +566,33 @@ impl Linked {
     /// of a function `g`), and takes the function that Lean finds first under a name, whichever is meant: no
     /// type and no term tells. A closure over a function `g` runs its boxed version where it has one, by the
     /// `g` that Lean finds first: its name `g._boxed` is as unclear as `g` is. A function that module `i` does
-    /// not see counts where the compiler may have put its name there ([`Linked::implements`]).
+    /// not see counts where the compiler may have put its name there ([`Linked::can_mean`]).
     pub fn meant(&self, i: usize, f: &Name, closed_over: bool) -> Result<Name, String> {
-        let lean = self.own.len();
         let names = match closed_over {
             true => with_unboxed(f),
             false => vec![f.clone()],
         };
+        self.one_of(i, f, &names, &|m, f| self.can_mean(i, m, f))
+    }
+
+    /// The function that module `i` names as `f` in an `[init]` attribute: one that it sees, since its source has the name.
+    pub fn named(&self, i: usize, f: &Name) -> Result<Name, String> {
+        let sees = |m: &Name, _: &Name| Ok(self.seen_by(i)?.contains(m));
+        self.one_of(i, f, std::slice::from_ref(f), &sees)
+    }
+
+    /// The function `f` that module `i` uses, by one of `names`: that of the one module that has it, or of the one where
+    /// several have it which is `i` itself or `may` be meant.
+    fn one_of(
+        &self,
+        i: usize,
+        f: &Name,
+        names: &[Name],
+        may: &dyn Fn(&Name, &Name) -> Result<bool, String>,
+    ) -> Result<Name, String> {
+        let lean = self.own.len();
         let mut by: Vec<(usize, &Name)> = Vec::new();
-        for f in &names {
+        for f in names {
             by.extend(self.having(f).into_iter().map(|m| (m, f)));
         }
         let of = |m: usize| match m == lean {
@@ -585,23 +606,21 @@ impl Linked {
             }
             _ => {}
         }
-        let sees = self.seen_by(i)?;
-        let mut seen: Vec<(usize, Name, &Name)> = Vec::new();
+        let mut left: Vec<(usize, Name, &Name)> = Vec::new();
         for &(m, f) in &by {
             let name = match m == lean {
                 true => self.core_module(f)?,
                 false => Some(self.files.mods[m].name.clone()),
             };
-            // (one that is not found is taken for one that it sees)
-            let is_seen = m == i || name.as_ref().is_none_or(|name| sees.contains(name));
-            if is_seen || (name.as_ref()).map_or(Ok(false), |m| self.implements(sees, m, f))? {
-                seen.push((m, name.unwrap_or_else(|| Name::from(name!("Lean"))), f));
+            // (one that is not found is taken for one that is meant)
+            if m == i || name.as_ref().map_or(Ok(true), |m| may(m, f))? {
+                left.push((m, name.unwrap_or_else(|| Name::from(name!("Lean"))), f));
             }
         }
-        match seen[..] {
+        match left[..] {
             [(first, ..), ref rest @ ..] if rest.iter().all(|(m, ..)| *m == first) => Ok(of(first)),
             _ => {
-                let which = seen.iter().map(|(_, m, f)| format!("`{f}` of `{m}`"));
+                let which = left.iter().map(|(_, m, f)| format!("`{f}` of `{m}`"));
                 let which: Vec<String> = which.collect();
                 let which = match which.is_empty() {
                     // (its code was made with other imports than it has now)
@@ -616,14 +635,22 @@ impl Linked {
         }
     }
 
-    /// Whether code of a module that sees the modules `sees` may mean the function `f` of the module `m` though it
-    /// does not see that one: the compiler writes `h` for a call of `@[implemented_by h] g`, by its name alone,
-    /// and may write one of the functions that it made of `h` (`h._redArg`). It is so where a module that is seen
-    /// says that of `h`, and sees `m`.
-    fn implements(&self, sees: &FxSet<Name>, m: &Name, f: &Name) -> Result<bool, String> {
-        let has = |implement: &FxSet<Name>| {
+    /// Whether the code of module `i` may mean the function `f` of the module `m` by its name: it sees that one, or the
+    /// compiler may have put the name there though it doesn't. It writes one of the functions that it made of `h`
+    /// (`h._redArg`) as well as `h`, and it writes them, by their names alone,
+    ///
+    /// - for a call of `@[implemented_by h] g`, where a module that is seen says that of `h`, and sees `m`;
+    /// - with what it inlines or specializes, where a module that is seen holds a body for that which names `h`
+    ///   ([`Linked::inlined`]), and imports `m`, directly or through others. Another attribute can have brought it there
+    ///   (`@[csimp]`), or a body that was inlined in turn.
+    fn can_mean(&self, i: usize, m: &Name, f: &Name) -> Result<bool, String> {
+        let sees = self.seen_by(i)?;
+        if sees.contains(m) {
+            return Ok(true);
+        }
+        let has = |names: &FxSet<Name>| {
             let mut h = f.clone();
-            while !h.is_anonymous() && !implement.contains(&h) {
+            while !h.is_anonymous() && !names.contains(&h) {
                 h = h.prefix();
             }
             !h.is_anonymous()
@@ -636,7 +663,66 @@ impl Linked {
                 return Ok(true);
             }
         }
-        Ok(self.place(m).is_none() && has(self.core_implement()?))
+        if self.place(m).is_none() && has(self.core_implement()?) {
+            return Ok(true);
+        }
+        for by in sees.iter().filter(|by| self.may_import(by, m)) {
+            if has(&*self.inlined(by)?) && self.imports(by, m)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Whether the module `by` can import `m` at all: one of Lean's own library imports no other one.
+    fn may_import(&self, by: &Name, m: &Name) -> bool {
+        self.place(by).is_some() || self.place(m).is_none()
+    }
+
+    /// Whether the module `by` imports `m`, directly or through others, whatever each of them lets be seen.
+    fn imports(&self, by: &Name, m: &Name) -> Result<bool, String> {
+        let mut met = FxSet::default();
+        let mut todo = vec![by.clone()];
+        while let Some(of) = todo.pop() {
+            for (import, _) in self.imports_of(&of)? {
+                if import == *m {
+                    return Ok(true);
+                }
+                if self.may_import(&import, m) && met.insert(import.clone()) {
+                    todo.push(import);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// The functions named by the compiled bodies that the module `m`, of the libraries or of Lean's own library, holds for
+    /// others to inline and specialize.
+    fn inlined(&self, m: &Name) -> Result<Arc<FxSet<Name>>, String> {
+        if let Some(known) = self.inlined.read().unwrap().get(m) {
+            return Ok(known.clone());
+        }
+        let lean = self.files.mods.get(self.own.len());
+        let names = match (self.place(m), lean.map(|of| &of.olean)) {
+            (None, Some(Olean::Pack(src, WHOLE))) => {
+                let row = src.module_row(m).ok_or("it is not there")?;
+                let part = src.olean_part(row).ok_or("a module without its data")?;
+                let (tt, values) = src.views()?;
+                let r = Ref::Value(part.entries);
+                inlined_in(&Md::Pack(PackObj { src, tt, values, r }, part))
+            }
+            (place, _) => {
+                let of = place.or_else(|| self.files.mods.iter().position(|of| of.name == *m));
+                let of = of.ok_or("it is not there")?;
+                self.files.mods[of].inlined()
+            }
+        };
+        let names = Arc::new(names.map_err(|e| format!("{m}: {e}"))?);
+        self.inlined
+            .write()
+            .unwrap()
+            .insert(m.clone(), names.clone());
+        Ok(names)
     }
 
     /// The functions that calls of others run in Lean's own library.
