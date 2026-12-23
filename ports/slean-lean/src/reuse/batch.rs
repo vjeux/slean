@@ -34,7 +34,7 @@ use lean_types::lean::language::lean::types::{
 };
 use lean_types::prelude::*;
 use slean_base::sync::Mutex;
-use slean_record::{CollectedCommand, ConstPart, Read, Recording};
+use slean_record::{CollectedCommand, Read, Recording};
 use slean_rt::observe::Effect;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -728,8 +728,7 @@ fn splice(
     if changed.const_set {
         return Err("the set of constants changed".into());
     }
-    if let Some((fp, part)) = changed.consts.iter().find(|(_, p)| **p != ConstPart::Body) {
-        let name = changed.names.get(fp).cloned().unwrap_or_default();
+    if let Some((name, part)) = &effects.beyond_proofs {
         return Err(format!("{name}'s {part:?} changed"));
     }
     // The first later command to elaborate again (FR1): one that read what the edited commands

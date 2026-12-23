@@ -465,6 +465,11 @@ fn decide(
         Some(&new_rec),
     )?;
     let changed = &effects.changed;
+    if let Some(name) = &effects.definition {
+        return Err(format!(
+            "the definition {name} changed, and Lean may have kept what follows from it"
+        ));
+    }
     if !effects.quot_diff.is_empty() {
         let taken = rl::quot_contexts(&oc.state_after(last))?;
         let hints: Vec<u64> = oc.cmds[j..last]
