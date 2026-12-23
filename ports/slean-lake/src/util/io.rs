@@ -5,6 +5,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::LString;
+use lean_types::externs::init::system::io as prim;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorView};
 
@@ -54,7 +55,7 @@ pub fn create_parent_dirs(path: FilePath) -> Result<(), IoError> {
 /// `Lake.removeFileIfExists path`: `IO.FS.removeFile`, a missing file being no error.
 #[lean_obj::lean_export("Lake.removeFileIfExists", io, boxed)]
 pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
-    match lean_types::externs::init::system::io::remove_file(path) {
+    match prim::remove_file(path) {
         Ok(_) => Ok(()),
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(()),
         Err(e) => Err(e),
@@ -68,10 +69,16 @@ pub fn on_disk(path: &FilePath) -> bool {
     slean_rt::io::path_exists_on_disk(path.to_string().as_bytes())
 }
 
+/// The size of the file `path`, if the file system has it.
+pub fn size_on_disk(path: &FilePath) -> Option<u64> {
+    let md = slean_base::observe::metadata(path.to_string().as_str());
+    md.ok().map(|md| md.len())
+}
+
 /// `Lake.resolvePath path`: the normalized real path of an existing file, else `""`.
 #[lean_obj::lean_export("Lake.resolvePath", world, boxed)]
 pub fn resolve_path(path: FilePath) -> FilePath {
-    match lean_types::externs::init::system::io::real_path(path) {
+    match prim::real_path(path) {
         Ok(p) if slean_init::system::init::system::io::path_exists(&p) => {
             crate::util::path_ops::normalize(p)
         }
@@ -93,35 +100,90 @@ pub fn resolve_path_q(path: FilePath) -> lean_types::Option<FilePath> {
 
 /// `IO.FS.Mode.writeNew`.
 const WRITE_NEW: u8 = 2;
+/// `IO.FS.Mode.readWrite`.
+const READ_WRITE: u8 = 3;
 
-/// A new file at `path`, or nothing when one already exists.
-fn create_new(path: &FilePath) -> Result<Option<lean_obj::Obj>, IoError> {
-    match lean_types::externs::init::system::io::mk(path, WRITE_NEW) {
-        Ok(h) => Ok(Some(h)),
-        Err(e) if matches!(e.view(), IoErrorView::AlreadyExists { .. }) => Ok(None),
-        Err(e) => Err(e),
+/// spec 017 FR77: a file at `path` that is whole from its first moment there: `write` writes it, and `ready` makes it what
+/// it's to be, under another name. What Lake's cache holds is known by its name alone, and a restored file by being
+/// there: of either a part would be taken for all of it from then on, by every build. By Lean's calls, as Lake does it:
+/// an error has Lean's words, and what is changed is noted (spec 044 FR41).
+fn put_whole(
+    path: &FilePath,
+    write: impl Fn(&lean_obj::Obj) -> Result<lean_obj::Obj, IoError>,
+    ready: impl Fn(&FilePath) -> Result<(), IoError>,
+    put: impl Fn(&FilePath, &FilePath) -> Result<(), IoError>,
+) -> Result<(), IoError> {
+    let part = slean_base::replace::beside(path.to_string().as_str().as_ref());
+    let part = FilePath::mk(LString::new(&part.to_string_lossy()));
+    let Ok(h) = prim::mk(&part, WRITE_NEW) else {
+        // Nothing can be made beside it: Lean says why of the file itself.
+        return prim::mk(path, WRITE_NEW).map(|_| ());
+    };
+    // (what the C library still holds goes out now, where it can fail: when the handle goes, nobody is told)
+    let made = write(&h).and_then(|_| prim::flush(&h)).and_then(|_| {
+        drop(h);
+        ready(&part)?;
+        put(&part, path)
+    });
+    let _ = remove_file_if_exists(&part);
+    made
+}
+
+/// Puts `part` at `path`, where another one stays if it's there by then.
+fn if_new(part: &FilePath, path: &FilePath) -> Result<(), IoError> {
+    match prim::hard_link(part, path) {
+        Err(e) if !matches!(e.view(), IoErrorView::AlreadyExists { .. }) => {
+            // (a file system without links)
+            prim::rename(part, path).map(|_| ())
+        }
+        _ => Ok(()),
     }
 }
 
-/// `Lake.writeFileIfNew path content`: write the file unless it exists.
+/// `Lake.writeFileIfNew path content`: write the file unless it exists; whole ([`put_whole`]).
 #[lean_obj::lean_export("Lake.writeFileIfNew", io, boxed)]
 pub fn write_file_if_new(path: &FilePath, content: &LString) -> Result<(), IoError> {
-    if let Some(h) = create_new(path)? {
-        lean_types::externs::init::system::io::put_str(&h, content)?;
+    if on_disk(path) {
+        return Ok(());
     }
-    Ok(())
+    put_whole(path, |h| prim::put_str(h, content), |_| Ok(()), if_new)
 }
 
-/// `Lake.writeBinFileIfNew path content`: write the file unless it exists.
+/// `Lake.writeBinFileIfNew path content`: write the file unless it exists; whole ([`put_whole`]).
 #[lean_obj::lean_export("Lake.writeBinFileIfNew", io, boxed)]
 pub fn write_bin_file_if_new(
     path: &FilePath,
     content: &lean_types::ByteArray,
 ) -> Result<(), IoError> {
-    if let Some(h) = create_new(path)? {
-        lean_types::externs::init::system::io::write(&h, content)?;
+    if on_disk(path) {
+        return Ok(());
     }
-    Ok(())
+    put_whole(path, |h| prim::write(h, content), |_| Ok(()), if_new)
+}
+
+/// `IO.FS.writeBinFile path contents`, the file being whole once it's there ([`put_whole`]): `ready` makes it what it's to
+/// be before. One that is there and can't be written is an error as with Lean's.
+pub fn write_whole(
+    path: &FilePath,
+    contents: &lean_types::ByteArray,
+    ready: impl Fn(&FilePath) -> Result<(), IoError>,
+) -> Result<(), IoError> {
+    match prim::mk(path, READ_WRITE) {
+        Err(e) if !not_found(&e) => return Err(e),
+        _ => {}
+    }
+    let over = |part: &FilePath, path: &FilePath| prim::rename(part, path).map(|_| ());
+    put_whole(path, |h| prim::write(h, contents), ready, over)
+}
+
+/// The file `src` copied to `dst`, whole once it's there ([`write_whole`]).
+pub fn copy_whole(
+    src: &FilePath,
+    dst: &FilePath,
+    ready: impl Fn(&FilePath) -> Result<(), IoError>,
+) -> Result<(), IoError> {
+    let contents = slean_init::system::init::system::io::read_bin_file(src)?;
+    write_whole(dst, &contents, ready)
 }
 
 fn not_found(e: &IoError) -> bool {
@@ -142,14 +204,14 @@ fn entry_path(e: &lean_types::init::system::io::DirEntry) -> FilePath {
 #[lean_obj::lean_export("Lake.removeDirAllIfExists", io, boxed)]
 pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
     use lean_types::init::system::io::MetadataApi;
-    let ents = match lean_types::externs::init::system::io::read_dir(path) {
+    let ents = match prim::read_dir(path) {
         Ok(es) => es,
         Err(e) if not_found(&e) => return Ok(()),
         Err(e) => return Err(e),
     };
     for ent in ents.iter() {
         let p = entry_path(ent);
-        let md = match lean_types::externs::init::system::io::symlink_metadata(&p) {
+        let md = match prim::symlink_metadata(&p) {
             Ok(md) => md,
             Err(e) if not_found(&e) => continue,
             Err(e) => return Err(e),
@@ -160,7 +222,7 @@ pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
             remove_file_if_exists(&p)?;
         }
     }
-    match lean_types::externs::init::system::io::remove_dir(path) {
+    match prim::remove_dir(path) {
         Ok(_) => Ok(()),
         Err(e) if not_found(&e) => Ok(()),
         Err(e) => Err(e),

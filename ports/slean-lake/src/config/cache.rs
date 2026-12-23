@@ -2173,7 +2173,7 @@ pub fn transfer_artifacts(cfg: Obj, logger: &Obj) -> Result<Obj, Obj> {
 pub fn create_extra_paths(p: &FilePath, extra_paths: &LArray<FilePath>) -> Result<Obj, IoError> {
     let contents = slean_init::system::init::system::io::read_bin_file(p)?;
     for extra in extra_paths.iter() {
-        slean_init::system::init::system::io::write_bin_file(extra, &contents)?;
+        crate::util::io::write_whole(extra, &contents, |_| Ok(()))?;
     }
     Ok(Obj::boxed(0))
 }

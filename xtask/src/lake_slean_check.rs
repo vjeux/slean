@@ -10261,6 +10261,9 @@ fn lakes_entries(
 ///   and builds with the cache it leaves are right: slean's, every file of the cache of one time (a
 ///   cache unpacked from an archive), stock Lake's, and slean's again.
 /// - Both at once in one cache, each in its own copy, edited to and fro and built from nothing.
+/// - A cache whose artifacts lost their second halves, as a build stopped in the middle left them (spec 017 FR77): slean's
+///   modules are built again, not taken from there, and what a build saves takes a part's place. (Stock Lake's build
+///   succeeds with the half program for its output.)
 ///
 /// What is wrong. Red first: slean recorded a module it holds as a `.slean` under Lake's own name
 /// for its outputs, without a C file; stock Lake took that for a module whose code generation is
@@ -10471,6 +10474,38 @@ fn entries_of_their_builds(
             wrong.push(format!(
                 "over outputs of stock Lake's cache, {how}: slean changed the cache's {path}"
             ));
+        }
+    }
+    let half = scratch.join("half");
+    let _ = std::fs::remove_dir_all(&half);
+    let cache = half.join("cache").to_string_lossy().into_owned();
+    build(&half.join("whole"), 1, &cache, "slean", sysroot)?;
+    let artifacts = half.join("cache/artifacts");
+    let whole = tree_bytes(&artifacts);
+    // (first its modules, with what each input gave known; then all, as if no build had ever ended)
+    for (copy, known) in [("known", true), ("unknown", false)] {
+        for (path, bytes) in whole
+            .iter()
+            .filter(|(p, _)| !known || p.ends_with(".slean"))
+        {
+            let f = artifacts.join(path);
+            std::fs::remove_file(&f)
+                .and_then(|()| std::fs::write(&f, &bytes[..bytes.len() / 2]))
+                .map_err(|e| format!("{}: {e}", f.display()))?;
+        }
+        if !known {
+            let outputs = half.join("cache/outputs");
+            std::fs::remove_dir_all(&outputs).map_err(|e| e.to_string())?;
+        }
+        let what = format!("slean, its cache's artifacts cut in half, their inputs {copy}");
+        if let Err(e) = build(&half.join(copy), 1, &cache, &what, sysroot) {
+            wrong.push(e);
+        }
+        let is = tree_bytes(&artifacts);
+        let cut =
+            |(p, b): &(&String, &Vec<u8>)| is.get(*p).is_none_or(|is| is.len() <= b.len() / 2);
+        for (path, _) in whole.iter().filter(cut) {
+            wrong.push(format!("{what}: {path} stays cut"));
         }
     }
     let both = scratch.join("both-at-once");
