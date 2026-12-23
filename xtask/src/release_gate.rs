@@ -511,6 +511,34 @@ pub fn log(root: &Path, rev: &str) -> Result<Vec<Commit>, String> {
     Ok(parse_log(&git(root, &["log", LOG_FORMAT, rev])?))
 }
 
+/// spec 035 FR35: the commit whose soundness fixes a release has to have, in the checkout at `root`: `cut`, where main was
+/// when the release was cut, else main as it is. What main got after the cut can't be in the release.
+pub fn main_at_the_cut(root: &Path, cut: Option<&str>) -> Result<String, String> {
+    let Some(rev) = cut else {
+        return Ok(MAIN.to_string());
+    };
+    let commit = git(
+        root,
+        &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
+    )?;
+    git(root, &["merge-base", "--is-ancestor", &commit, MAIN])
+        .map_err(|_| format!("--main {rev}: main never was at that commit"))?;
+    Ok(commit)
+}
+
+const MAIN: &str = "origin/main";
+
+/// spec 035 FR35: the soundness fixes that main has by now and `commit` (a release) lacks, each with what its commit says it is.
+pub fn fixed_since(root: &Path, commit: &str) -> Result<Vec<String>, String> {
+    let (main, history) = (log(root, MAIN)?, log(root, commit)?);
+    let of = |id: String| {
+        let is_its = |c: &&Commit| trailer_ids(c, TRAILER).any(|i| i == id);
+        let subject = main.iter().find(is_its).map(|c| c.subject.as_str());
+        format!("{id} ({})", subject.unwrap_or("no commit names it"))
+    };
+    Ok(missing_fixes(&main, &history).into_iter().map(of).collect())
+}
+
 /// spec 035 FR35: refuses `commit` (a release of `tag`) when it lacks one of main's soundness
 /// fixes; main is `main_ref` in the checkout at `root`.
 pub fn soundness_covered(
@@ -1109,6 +1137,45 @@ mod tests {
         // A trailer naming another issue, or a mention in the subject, is not a fix.
         let near = vec![commit("mention #30 in passing", "Soundness-Fix: #300\n")];
         assert!(!holds_fix(&near, "#30"));
+    }
+
+    /// spec 035 FR35: what main got after a release was cut doesn't hold the release up; where main never was is no cut.
+    #[test]
+    fn a_release_has_mains_soundness_fixes_as_of_the_cut() {
+        let d = std::env::temp_dir().join(format!("slean-main-at-the-cut-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let commit = |message: &str| {
+            let who = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            let what = ["commit", "-q", "--allow-empty", "-m", message];
+            git(&d, &[&who[..], &what[..]].concat()).unwrap();
+            git(&d, &["rev-parse", "HEAD"]).unwrap()
+        };
+        git(&d, &["init", "-q", "-b", "main", "."]).unwrap();
+        let seeded: Vec<&str> = SEEDED.iter().map(|(_, subject)| *subject).collect();
+        for subject in seeded {
+            commit(subject);
+        }
+        let cut = commit("slean-kernel: fix a thing\n\nSoundness-Fix: #30");
+        let later = commit("slean-ir: fix another\n\nSoundness-Fix: #31");
+        git(&d, &["update-ref", "refs/remotes/origin/main", &later]).unwrap();
+        git(&d, &["checkout", "-q", "-b", "lean-4.34.1", &cut]).unwrap();
+        let release = commit("slean-base: the release's last line");
+        let covered = |main: &str| soundness_covered(&d, main, "v4.34.1-slean.1.12.0", &release);
+
+        let now = main_at_the_cut(&d, None).unwrap();
+        let said = covered(&now).unwrap_err();
+        assert!(said.contains("#31") && !said.contains("#30"), "{said}");
+        assert_eq!(main_at_the_cut(&d, Some(&cut[..10])).unwrap(), cut);
+        assert_eq!(covered(&cut), Ok(()));
+        let since = fixed_since(&d, &release).unwrap();
+        assert_eq!(since, ["#31 (slean-ir: fix another)"]);
+        assert!(fixed_since(&d, &later).unwrap().is_empty());
+        // (the release's own commit isn't one of main's, and nothing is called `nowhere`)
+        let said = main_at_the_cut(&d, Some(&release)).unwrap_err();
+        assert!(said.contains("main never was"), "{said}");
+        assert!(main_at_the_cut(&d, Some("nowhere")).is_err());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 035 FR36: release notes may name an issue only when the release's commit fixes it:

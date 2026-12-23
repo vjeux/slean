@@ -47,7 +47,7 @@ pub const USAGE: &str =
       build of a library and an executable, the executable, leanchecker, leanc) with the build
       machine's home and checkout hidden (a private mount namespace; --no-hide: a clean
       environment only). Writes ARCHIVE.verified.json, which publish --attach requires.
-  release publish --tag TAG [--repo OWNER/NAME] (--draft [--commit REV] [--notes FILE] |
+  release publish --tag TAG [--repo OWNER/NAME] [--main REV] (--draft [--commit REV] [--notes FILE] |
                   --attach ARCHIVE | --finalize [--platforms linux,darwin_aarch64] [--gate FILE] |
                   --attach-late ARCHIVE,BOOTSTRAPPER | --notes FILE) [--dry-run]
       Drives TAG's GitHub release through gh, refusing whatever would change a published release
@@ -62,7 +62,9 @@ pub const USAGE: &str =
       or whose Linux archive has not passed the release gate (a release-gate.yml run, or --gate
       FILE, the verdict of one that ran here, FR34), or whose commit lacks one of main's
       soundness fixes (FR35). --draft and --notes refuse
-      notes naming an issue the release's commit does not fix (FR36). --attach-late gives a published release
+      notes naming an issue the release's commit does not fix (FR36). --main REV: where main was when
+      the release was cut (default: origin/main as it is); the fixes that the release must have are
+      those of REV, and what main got since holds nothing up. --attach-late gives a published release
       a platform it lacks (an archive of its commit, verified and clean, with its bootstrapper):
       it uploads them, adds their lines to the notes' checksums and replaces SHA256SUMS with a
       superset of its lines, then checks GitHub's digests. --dry-run prints the writes instead.
@@ -3984,6 +3986,21 @@ fn publish(args: &Args) -> Result<(), String> {
         return Err("release publish: --notes goes with --draft, or alone".into());
     }
     let remote = read_remote(repo, &tag)?;
+    let main = || crate::release_gate::main_at_the_cut(&util::repo_root(), args.value("main"));
+    // (what main got after the cut holds nothing up, and whoever publishes is told: another commit than the cut's is a mistake that
+    // nothing else shows, and the notes' known problems want these)
+    let say_what_came_since = |commit: &str| -> Result<(), String> {
+        if args.value("main").is_none() {
+            return Ok(());
+        }
+        for fix in crate::release_gate::fixed_since(&util::repo_root(), commit)? {
+            println!(
+                "{} lacks a soundness fix that main has got since: {fix}",
+                tag.name()
+            );
+        }
+        Ok(())
+    };
     let sums_dir = fresh_dir()?;
     // --attach-late: the assets GitHub must then hold, by name and SHA-256.
     let mut expect: Vec<(String, String)> = Vec::new();
@@ -3992,7 +4009,7 @@ fn publish(args: &Args) -> Result<(), String> {
         // spec 035 FR36: the notes name only what the release's commit fixes.
         if let Some(r) = remote.release(&tag) {
             let root = util::repo_root();
-            crate::release_gate::notes_backed(&root, "origin/main", &tag.name(), &r.target, notes)?;
+            crate::release_gate::notes_backed(&root, &main()?, &tag.name(), &r.target, notes)?;
         }
         plan_notes(&remote, &tag, notes)?
     } else if args.has("draft") {
@@ -4019,9 +4036,11 @@ fn publish(args: &Args) -> Result<(), String> {
         }
         // spec 035 FR35, FR36: main's soundness fixes are on the commit, and the notes name only
         // what it fixes.
-        crate::release_gate::soundness_covered(&root, "origin/main", &tag.name(), &commit)?;
+        let main = main()?;
+        crate::release_gate::soundness_covered(&root, &main, &tag.name(), &commit)?;
+        say_what_came_since(&commit)?;
         if let Some(n) = notes.as_deref() {
-            crate::release_gate::notes_backed(&root, "origin/main", &tag.name(), &commit, n)?;
+            crate::release_gate::notes_backed(&root, &main, &tag.name(), &commit, n)?;
         }
         plan_draft(&remote, &tag, repo, &commit, notes.as_deref())?
     } else if args.has("attach") {
@@ -4069,11 +4088,12 @@ fn publish(args: &Args) -> Result<(), String> {
         // soundness fixes (FR35), with notes naming only what it fixes (FR36). GitHub runs the
         // release workflows and nothing else (FR37), so no general CI run is asked for.
         let r = draft(&remote, &tag)?;
-        let root = util::repo_root();
-        crate::release_gate::soundness_covered(&root, "origin/main", &tag.name(), &r.target)?;
+        let (root, main) = (util::repo_root(), main()?);
+        crate::release_gate::soundness_covered(&root, &main, &tag.name(), &r.target)?;
+        say_what_came_since(&r.target)?;
         crate::release_gate::notes_backed(
             &root,
-            "origin/main",
+            &main,
             &tag.name(),
             &r.target,
             release_notes(&r.body).unwrap_or_default(),
@@ -4198,8 +4218,9 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 26] = [
+const FLAGS: [&str; 27] = [
     "tag",
+    "main",
     "profile",
     "pgo-profile",
     "pgo-profile-url",
