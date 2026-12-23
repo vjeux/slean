@@ -243,10 +243,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let known = ["toolchain", "stock"];
     let args = Args::parse(args, &known)?;
     args.check(&known)?;
-    let toolchain = args.value("toolchain").ok_or("--toolchain DIR")?;
-    let toolchain = PathBuf::from(toolchain)
-        .canonicalize()
-        .map_err(|e| format!("{toolchain}: {e}"))?;
+    let toolchain = PathBuf::from(args.value("toolchain").ok_or("--toolchain DIR")?);
     let stock = args
         .value("stock")
         .map_or_else(slean_test_env::stock_toolchain, |d| Ok(PathBuf::from(d)))?;
@@ -257,6 +254,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 /// [`USAGE`]'s check in the directory `dir`: what held, or what did not.
 pub fn check(toolchain: &Path, stock: &Path, dir: &Path) -> Result<String, String> {
+    // (their programs start in directories of their own, where a path relative to here leads nowhere)
+    let whole = |d: &Path| {
+        d.canonicalize()
+            .map_err(|e| format!("{}: {e}", d.display()))
+    };
+    let (toolchain, stock) = (&whole(toolchain)?, &whole(stock)?);
     let profile = std::fs::read_to_string(toolchain.join("slean-profile.txt")).unwrap_or_default();
     if profile.trim() != "release" {
         return Err(format!(
@@ -561,6 +564,21 @@ mod tests {
                 .count(),
             2
         );
+    }
+
+    /// spec 035 FR34: the release gate names the archive it unpacked by a path relative to where the gate
+    /// runs: the toolchain's `lake` is found though it starts in a directory of its own.
+    #[cfg(unix)]
+    #[test]
+    fn a_relative_toolchain_s_lake_is_found() {
+        let d = PathBuf::from(format!("../target/errors-alone-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("bin")).unwrap();
+        std::fs::write(d.join("slean-profile.txt"), "release\n").unwrap();
+        // (a `lake` that builds nothing and succeeds)
+        std::os::unix::fs::symlink("/bin/true", d.join("bin/lake")).unwrap();
+        let why = check(&d, &d, &d.join("work")).unwrap_err();
+        std::fs::remove_dir_all(&d).unwrap();
+        assert!(why.contains("ended with Some(0)"), "{why}");
     }
 
     /// A toolchain that can unwind is refused, not checked.

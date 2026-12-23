@@ -55,13 +55,14 @@ pub(crate) struct CaseFailure {
 }
 
 /// Resolves a toolchain directory OR direct `lean` binary path into its `lean`, `leanchecker`,
-/// and `lib/lean` paths.
+/// and `lib/lean` paths, absolute ones, as each package's `lean` starts in the package.
 fn resolve_toolchain(
     arg: Option<&Path>,
     default_dir: PathBuf,
     label: &str,
 ) -> Result<ToolchainBins, String> {
     let p = arg.map(Path::to_path_buf).unwrap_or(default_dir);
+    let p = std::path::absolute(&p).map_err(|e| format!("{label}: {}: {e}", p.display()))?;
     let (lean, bin_dir, root_dir) = if p.is_dir() {
         let bin = p.join("bin");
         let lean = bin.join("lean");
@@ -1022,6 +1023,23 @@ pub fn run_fuzz(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR34: a toolchain given by a relative path, as the release gate gave the archive that it unpacked,
+    /// is started by an absolute one: a package's `lean` starts in the package.
+    #[test]
+    fn a_relative_toolchain_is_started_by_an_absolute_path() {
+        let dir = PathBuf::from(format!("../target/corpus-toolchain-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("bin")).unwrap();
+        for f in ["lean", "leanchecker"] {
+            std::fs::write(dir.join("bin").join(f), "").unwrap();
+        }
+        for given in [dir.clone(), dir.join("bin/lean")] {
+            let t = resolve_toolchain(Some(&given), dir.clone(), "slean").unwrap();
+            assert!(t.lean.is_absolute() && t.leanchecker.is_absolute());
+            assert!(t.lean.is_file(), "{}", t.lean.display());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// spec 040 FR96: the checks that compare two toolchains take no stock Lean of another commit than the
     /// branch's, given as its directory or as its `lean`, unless told to; the branch's own is taken.

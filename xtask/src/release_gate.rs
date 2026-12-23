@@ -864,7 +864,9 @@ pub fn stock_leanchecker(tc: &Path, stock: &Path, work: &Path) -> Result<String,
 /// `release gate` (spec 035 FR34).
 pub fn gate(args: &Args) -> Result<(), String> {
     let root = util::repo_root();
-    let out = PathBuf::from(args.value("out").unwrap_or("target/slean-gate"));
+    // (absolute, as the checks start the unpacked programs in directories of their own)
+    let absolute = |p: &Path| std::path::absolute(p).map_err(|e| format!("{}: {e}", p.display()));
+    let out = absolute(Path::new(args.value("out").unwrap_or("target/slean-gate")))?;
     if let Some(dir) = args.value("merge") {
         let tag = args.value("tag").ok_or("release gate --merge: --tag TAG")?;
         let commit = args
@@ -962,7 +964,7 @@ pub fn gate(args: &Args) -> Result<(), String> {
             &tag.name(),
             &commit,
         )?;
-        let stock = stock_lean(args, &tag.lean)?;
+        let stock = absolute(&stock_lean(args, &tag.lean)?)?;
         let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
         let lean = dest.join("bin/lean");
         let mut checks = Vec::new();
