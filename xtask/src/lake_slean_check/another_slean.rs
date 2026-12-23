@@ -158,9 +158,10 @@ fn trace_says(file: &Path, by: By) -> Result<(), String> {
         .strip_prefix(ours)
         .ok_or_else(|| format!("{}: without slean's number: {text}", file.display()))?;
     let unnumbered = format!("{{{rest}");
+    let lean = slean_base::lean_release::VERSION;
     let (stock, slean) = (
-        "leanprover--lean4---v4.36.0",
-        "vjeux--slean---v4.36.0-slean.1.5.0",
+        format!("leanprover--lean4---v{lean}"),
+        format!("vjeux--slean---v{lean}-slean.1.5.0"),
     );
     let text = match by {
         By::Us => return Ok(()),
@@ -168,12 +169,12 @@ fn trace_says(file: &Path, by: By) -> Result<(), String> {
             "{}{rest}",
             ours.replace(&slean_base::made::hex(), "0123")
         )),
-        By::Older => ran_by(&unnumbered, stock)
+        By::Older => ran_by(&unnumbered, &stock)
             .filter(|t| t.contains(" LEAN_PATH="))
             .map(|t| t.replacen(" LEAN_PATH=", " SLEAN_INTERNAL_X=1 LEAN_PATH=", 1)),
-        By::First => ran_by(&unnumbered, slean),
+        By::First => ran_by(&unnumbered, &slean),
         // (a configuration's logs no command)
-        By::Stock => ran_by(&unnumbered, stock).or_else(|| Some(unnumbered.clone())),
+        By::Stock => ran_by(&unnumbered, &stock).or_else(|| Some(unnumbered.clone())),
     };
     let text = text.ok_or_else(|| format!("{}: no command: {unnumbered}", file.display()))?;
     std::fs::write(file, text).map_err(failed(file))
