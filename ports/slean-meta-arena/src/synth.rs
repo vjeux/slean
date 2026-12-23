@@ -771,45 +771,134 @@ fn tree_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, walk: TreeWalk) -> u
     go(chk, e, 0, walk, &mut FxHashMap::default())
 }
 
-/// How many nodes an assignment's checks visit in an opened answer. `abstractMVars` rebuilt
-/// every node with a metavariable, so those are a tree; it left a part without one as the object
-/// it was, however often that part occurs, and the checks' pointer set walks such a part once.
+/// How many nodes an assignment's checks visit in an opened answer. Lean rebuilt exactly the
+/// nodes that name one of the fresh metavariables opening introduced, expression or universe,
+/// so those are a tree. Its update functions return the original object where nothing below
+/// changed, which leaves every other part shared however often it occurs — a part holding a
+/// metavariable from a lower depth included — and the checks' pointer set walks it once.
 /// Counting the whole answer as a tree charged tens of millions of heartbeats for a shared
 /// local-context term in ordinary Mathlib searches, and refused six modules stock accepts.
-fn assignment_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> u64 {
+fn assignment_nodes<C: ArenaCtx>(
+    chk: &Checker<'_, C>,
+    e: ExprId,
+    fresh_mvars: &[ExprId],
+    fresh_levels: &[LevelId],
+) -> u64 {
+    fn fresh_level<C: ArenaCtx>(
+        chk: &Checker<'_, C>,
+        l: LevelId,
+        fresh_levels: &[LevelId],
+        memo: &mut FxHashMap<LevelId, bool>,
+    ) -> bool {
+        if fresh_levels.contains(&l) {
+            return true;
+        }
+        if let Some(&r) = memo.get(&l) {
+            return r;
+        }
+        let r = match chk.st.level_view(l) {
+            LevelView::Succ(u) => fresh_level(chk, u, fresh_levels, memo),
+            LevelView::Max(u, v) | LevelView::IMax(u, v) => {
+                fresh_level(chk, u, fresh_levels, memo) || fresh_level(chk, v, fresh_levels, memo)
+            }
+            _ => false,
+        };
+        memo.insert(l, r);
+        r
+    }
     fn rebuilt<C: ArenaCtx>(
         chk: &Checker<'_, C>,
         e: ExprId,
+        fresh_mvars: &[ExprId],
+        fresh_levels: &[LevelId],
+        memo: &mut FxHashMap<ExprId, bool>,
+        levels: &mut FxHashMap<LevelId, bool>,
+    ) -> bool {
+        if !chk.st.expr(e).has_mvar() {
+            return false;
+        }
+        if let Some(&r) = memo.get(&e) {
+            return r;
+        }
+        let mut go = |x, memo: &mut FxHashMap<ExprId, bool>, levels: &mut _| {
+            rebuilt(chk, x, fresh_mvars, fresh_levels, memo, levels)
+        };
+        let r = match chk.st.expr_view(e) {
+            ExprView::MVar(_) => fresh_mvars.contains(&e),
+            ExprView::Sort(l) => fresh_level(chk, l, fresh_levels, levels),
+            ExprView::Const(_, ls) => chk
+                .st
+                .levels(ls)
+                .iter()
+                .any(|&l| fresh_level(chk, l, fresh_levels, levels)),
+            ExprView::App(f, a) => go(f, memo, levels) || go(a, memo, levels),
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                go(t, memo, levels) || go(b, memo, levels)
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                go(t, memo, levels) || go(v, memo, levels) || go(b, memo, levels)
+            }
+            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(x, memo, levels),
+            _ => false,
+        };
+        memo.insert(e, r);
+        r
+    }
+    fn tree<C: ArenaCtx>(
+        chk: &Checker<'_, C>,
+        e: ExprId,
+        fresh_mvars: &[ExprId],
+        fresh_levels: &[LevelId],
+        rebuilt_memo: &mut FxHashMap<ExprId, bool>,
+        levels: &mut FxHashMap<LevelId, bool>,
         memo: &mut FxHashMap<ExprId, u64>,
     ) -> u64 {
-        if !chk.st.expr(e).has_expr_mvar() {
+        let n = chk.st.expr(e);
+        if !(n.has_expr_mvar() || n.has_fvar())
+            || !rebuilt(chk, e, fresh_mvars, fresh_levels, rebuilt_memo, levels)
+        {
             return 0;
         }
         if let Some(&r) = memo.get(&e) {
             return r;
         }
         let mut r = 1u64;
-        let mut add = |x| r = r.saturating_add(rebuilt(chk, x, memo));
+        let mut add = |x,
+                       rebuilt_memo: &mut FxHashMap<ExprId, bool>,
+                       levels: &mut FxHashMap<LevelId, bool>,
+                       memo: &mut FxHashMap<ExprId, u64>| {
+            r = r.saturating_add(tree(
+                chk,
+                x,
+                fresh_mvars,
+                fresh_levels,
+                rebuilt_memo,
+                levels,
+                memo,
+            ));
+        };
         match chk.st.expr_view(e) {
             ExprView::App(f, a) => {
-                add(f);
-                add(a);
+                add(f, rebuilt_memo, levels, memo);
+                add(a, rebuilt_memo, levels, memo);
             }
             ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                add(t);
-                add(b);
+                add(t, rebuilt_memo, levels, memo);
+                add(b, rebuilt_memo, levels, memo);
             }
             ExprView::Let(_, t, v, b, _) => {
-                add(t);
-                add(v);
-                add(b);
+                add(t, rebuilt_memo, levels, memo);
+                add(v, rebuilt_memo, levels, memo);
+                add(b, rebuilt_memo, levels, memo);
             }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => add(x),
+            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => add(x, rebuilt_memo, levels, memo),
             _ => {}
         }
         memo.insert(e, r);
         r
     }
+    let mut rebuilt_memo = FxHashMap::default();
+    let mut levels = FxHashMap::default();
     let mut seen = FxHashSet::default();
     let mut todo = vec![e];
     let mut shared = 0u64;
@@ -818,7 +907,14 @@ fn assignment_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> u64 {
         if !(n.has_expr_mvar() || n.has_fvar()) || !seen.insert(x) {
             continue;
         }
-        if !n.has_expr_mvar() {
+        if !rebuilt(
+            chk,
+            x,
+            fresh_mvars,
+            fresh_levels,
+            &mut rebuilt_memo,
+            &mut levels,
+        ) {
             shared += 1;
         }
         match chk.st.expr_view(x) {
@@ -829,7 +925,16 @@ fn assignment_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> u64 {
             _ => {}
         }
     }
-    rebuilt(chk, e, &mut FxHashMap::default()).saturating_add(shared)
+    tree(
+        chk,
+        e,
+        fresh_mvars,
+        fresh_levels,
+        &mut rebuilt_memo,
+        &mut levels,
+        &mut FxHashMap::default(),
+    )
+    .saturating_add(shared)
 }
 
 /// The heartbeats of a telescope over the first `num` binders of `e` (spec 001 FR5): Lean
@@ -1023,6 +1128,15 @@ pub fn open_abstract_mvars_result<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     a: &AbstractResult,
 ) -> R<ExprId> {
+    Ok(open_abstract_mvars_result_fresh(chk, a)?.0)
+}
+
+/// [`open_abstract_mvars_result`], with the fresh expression and universe metavariables it
+/// introduced: the nodes naming one of them are exactly those Lean rebuilt ([`assignment_nodes`]).
+fn open_abstract_mvars_result_fresh<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    a: &AbstractResult,
+) -> R<(ExprId, Vec<ExprId>, Vec<LevelId>)> {
     let us: Vec<LevelId> = a
         .param_names
         .iter()
@@ -1046,7 +1160,8 @@ pub fn open_abstract_mvars_result<C: SynthHost>(
         mvars.push(m);
         e = b;
     }
-    Ok(chk.instantiate_rev(e, &mvars))
+    let e = chk.instantiate_rev(e, &mvars);
+    Ok((e, mvars, us))
 }
 
 /// `getInstances type`: the candidates, tried last first.
@@ -1595,7 +1710,8 @@ impl Synth {
         answer: &Answer,
     ) -> R<Option<Snap>> {
         with_mctx(chk, mctx, |chk| {
-            let val = open_abstract_mvars_result(chk, &answer.result)?;
+            let (val, fresh_mvars, fresh_levels) =
+                open_abstract_mvars_result_fresh(chk, &answer.result)?;
             // Assigning the answer walks its tree again ([`TreeWalk`]): the quick check and
             // `typeOccursCheck` over the nodes with a metavariable, some four heartbeats a node
             // on stock Lean, and comparing its type over the nodes that name a binder of it.
@@ -1604,7 +1720,7 @@ impl Synth {
             // enormous answer Lean never makes.
             charge_tree(
                 chk,
-                assignment_nodes(chk, val)
+                assignment_nodes(chk, val, &fresh_mvars, &fresh_levels)
                     .saturating_mul(4)
                     .saturating_add(tree_nodes(chk, answer.result_type, TreeWalk::Bound)),
             );
@@ -2758,9 +2874,10 @@ mod tests {
     use crate::elab::tests::with_test_checker;
     use slean_term::LevelsId;
 
-    /// spec 001 FR5: an assignment's checks walk an opened answer as Lean shares it. The spine
-    /// `abstractMVars` rebuilt counts each time it occurs, and a part with free variables but no
-    /// metavariable, which it left as one object, counts once however often it occurs.
+    /// spec 001 FR5: an assignment's checks walk an opened answer as Lean shares it. The nodes
+    /// naming a fresh metavariable count each time they occur, expression or universe, and a
+    /// shared part counts once — one holding a metavariable from a lower depth included, since
+    /// Lean's update functions return it as the object it was.
     #[test]
     fn an_assignment_walks_a_shared_part_once() {
         with_test_checker(|chk| {
@@ -2768,18 +2885,30 @@ mod tests {
             let f = chk.st.mk_const(f_name, LevelsId::EMPTY);
             let m_name = chk.st.mk_name_from_dotted("m");
             let m = chk.st.mk_mvar(m_name);
+            let old_name = chk.st.mk_name_from_dotted("old");
+            let old = chk.st.mk_mvar(old_name);
             let x = chk.st.mk_fvar(FVarId(1));
-            let mut shared = x;
+            let mut shared = chk.st.mk_apps(old, &[x]);
             for _ in 0..20 {
                 shared = chk.st.mk_apps(f, &[shared, shared]);
             }
             let answer = chk.st.mk_apps(m, &[shared, shared]);
-            assert_eq!(assignment_nodes(chk, answer), 44);
+            assert_eq!(assignment_nodes(chk, answer, &[m], &[]), 46);
             let mut rebuilt = m;
             for _ in 0..10 {
                 rebuilt = chk.st.mk_apps(f, &[rebuilt, rebuilt]);
             }
-            assert!(assignment_nodes(chk, rebuilt) > 1_000);
+            assert!(assignment_nodes(chk, rebuilt, &[m], &[]) > 1_000);
+            let u_name = chk.st.mk_name_from_dotted("u");
+            let u = chk.st.mk_level_mvar(u_name);
+            let levels = chk.st.intern_levels(&[u]);
+            let c = chk.st.mk_const(f_name, levels);
+            let mut rebuilt = chk.st.mk_apps(c, &[x]);
+            for _ in 0..10 {
+                rebuilt = chk.st.mk_apps(f, &[rebuilt, rebuilt]);
+            }
+            assert!(assignment_nodes(chk, rebuilt, &[], &[u]) > 1_000);
+            assert!(assignment_nodes(chk, rebuilt, &[], &[]) < 30);
         });
     }
 }
