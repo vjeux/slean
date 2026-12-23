@@ -20,7 +20,7 @@
 
 use crate::format::{Codec, SectionKind};
 use crate::format::{DIR_ENTRY_LEN, HEADER_LEN, MAGIC as PACK_MAGIC, REVISION, SECTION_ALIGN};
-use crate::held::Own;
+use crate::held::{Now, Own, own_by};
 use slean_base::file::{FileId, time_of};
 use slean_base::part::Part;
 use slean_base::sync::{Arc, Mutex};
@@ -541,7 +541,7 @@ fn holder(path: &Path) -> Option<(Holder, String)> {
                 Own::Pack(own) => {
                     return records_of(&own, Whose::Own).map(|_| (Holder::Own(own), rel));
                 }
-                Own::Apart | Own::Other(_) => return None,
+                Own::Files | Own::Nothing | Own::Other(_) => return None,
                 Own::Unsaid => {}
             },
             Holder::Package(pack) => {
@@ -560,7 +560,7 @@ fn own_files(own: &Path) -> Own {
     let packs = || PACKS.lock().unwrap_or_else(|e| e.into_inner());
     let known = packs().as_ref().and_then(|p| p.own.get(own).cloned());
     known.unwrap_or_else(|| {
-        let says = crate::held::own_observed(&Part::Olean.beside(own));
+        let says = own_by(&Part::Olean.beside(own), &crate::held::Observed);
         let mut packs = packs();
         let packs = packs.get_or_insert_with(Packs::default);
         packs.own.insert(own.to_path_buf(), says.clone());
@@ -696,9 +696,9 @@ pub fn get_now(path: &Path) -> Option<Record> {
     let (build, pkg, rel) = split(path)?;
     for h in packs_of(&build, module_of(&rel)?) {
         match h {
-            Holder::Own(own) => match crate::held::own_of(&Part::Olean.beside(&own)) {
+            Holder::Own(own) => match own_by(&Part::Olean.beside(&own), &Now) {
                 Own::Pack(own) => return read_pack(&own)?.remove(&rel),
-                Own::Apart | Own::Other(_) => return None,
+                Own::Files | Own::Nothing | Own::Other(_) => return None,
                 Own::Unsaid => {}
             },
             Holder::Package(pack) => {

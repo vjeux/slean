@@ -49,8 +49,8 @@ fn dotted(lib: &Path, olean: &Path) -> Option<String> {
     slean_base::modname::of_path(&olean.strip_prefix(lib).ok()?.with_extension(""))
 }
 
-/// Where module `m` is held natively, in native mode, and its dotted name: as `lean` reads it from its package's library
-/// directory, and never from another one's, whose modules may have the same names.
+/// The pack that module `m` is in, in native mode (`slean_pack::held`), and its dotted name: as `lean` reads it from its
+/// package's library directory, and never from another one's, whose modules may have the same names.
 pub fn held(m: &Obj) -> Option<(Held, String)> {
     if !enabled() {
         return None;
@@ -58,8 +58,7 @@ pub fn held(m: &Obj) -> Option<(Held, String)> {
     let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
     let olean = path(&md::olean_file(m.clone()));
     let name = dotted(&lib, &olean)?;
-    let held = slean_pack::held::find(&lib, &name)?;
-    Some((held, name))
+    Some((slean_pack::held::find(&lib, &name)?, name))
 }
 
 /// spec 017 DEC-12: module `m`, whose outputs were removed, out of the package pack holding it, if one
@@ -111,11 +110,11 @@ pub fn olean_files(olean: &FilePath) -> Vec<PathBuf> {
 /// records them itself (the trace may be that of the build before: Lake writes the new one after this). For a module of
 /// its package's pack they are in the trace that the install wrote with it. Where neither says them, the parts are made
 /// from the pack, and hashed.
-pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<Part, PartHash>, String> {
+pub fn part_hashes(m: &Obj, held: &Held) -> Result<HashMap<Part, PartHash>, String> {
     let recorded = match held {
         Held::Own(_) => slean_pack::held::part_hashes(held)
             .map(|t| t.into_iter().map(|(p, h)| (p, PartHash::new(h))).collect()),
-        Held::Package(_) => recorded_part_hashes(&path(&md::trace_file(m.clone()))),
+        Held::Package(..) => recorded_part_hashes(&path(&md::trace_file(m.clone()))),
     };
     if let Some(recorded) = recorded {
         return Ok(recorded);
@@ -125,7 +124,7 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<Part, Par
     // waits for this one (a deadlock when the workers were rayon's: Lake's tests/lake/tests/trace,
     // a numeric trace).
     let files = slean_base::sync::scope(|s| {
-        s.spawn(|| slean_pack::held::module_files(held, name))
+        s.spawn(|| slean_pack::held::module_files(held))
             .join()
             .map_err(|_| "decoding panicked".to_string())
     })??;
@@ -147,7 +146,7 @@ fn recorded_part_hashes(trace: &Path) -> Option<HashMap<Part, PartHash>> {
 pub fn own_file(m: &Obj) -> Option<PathBuf> {
     match held(m)?.0 {
         Held::Own(p) => Some(p),
-        Held::Package(_) => None,
+        Held::Package(..) => None,
     }
 }
 

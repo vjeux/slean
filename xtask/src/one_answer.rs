@@ -384,6 +384,18 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "find-module",
+        asks: "where is this module?",
+        owner: &["engines/slean-pack/src/held.rs"],
+        // Which of its files is the module, and which packs a directory has.
+        words: &[
+            In("slean_pack::held::own_by"),
+            In("slean_pack::held::packages"),
+            In("slean_pack::held::PACKAGES"),
+            In("slean_pack::index::Index::modules"),
+        ],
+    },
+    Question {
         name: "open-pack",
         asks: "which pack is in this file?",
         owner: &["engines/slean-pack/src"],

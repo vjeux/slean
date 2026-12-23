@@ -29,6 +29,8 @@ name-of-text	ports/slean-lean/src/data/names.rs	1
 name-of-text	ports/slean-lean/src/elab/app.rs	1
 name-of-text	ports/slean-lean/src/server/server/completion/completion_collectors.rs	1
 symbol	ports/slean-lean/src/env/load_dynlib.rs	1
+find-module	ports/slean-lean/src/data/util/path.rs	2
+find-module	ports/slean-lean/src/env/pack_read.rs	2
 option-default	ports/slean-ir-capi/src/lib.rs	1
 option-default	ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs	3
 option-default	ports/slean-lean/src/core/rt/imports.rs	1

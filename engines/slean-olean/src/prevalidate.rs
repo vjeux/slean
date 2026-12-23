@@ -28,16 +28,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub type Validator = fn(&[&str]) -> Result<(), String>;
 
 static VALIDATOR: OnceLock<Validator> = OnceLock::new();
-/// The import walk's search path, its directories in order ([`set_search_path`]).
-static ROOTS: OnceLock<Vec<std::path::PathBuf>> = OnceLock::new();
+/// Where the import walk finds a module's files ([`set_finder`]).
+static FINDER: OnceLock<
+    Box<dyn Fn(&crate::closure::ModName) -> Option<std::path::PathBuf> + Send + Sync>,
+> = OnceLock::new();
 static WALKS: AtomicU64 = AtomicU64::new(0);
 
-/// spec 017 FR28: the search path the import walk finds module files on, its directories in order
-/// (made once, by the first registration): where the workers find the files of the modules each
-/// module they take imports, so that the whole closure is validated ahead of the walk rather than
-/// the modules of each module the walk has read.
-pub fn set_search_path(roots: impl FnOnce() -> Vec<std::path::PathBuf>) {
-    ROOTS.get_or_init(roots);
+/// spec 017 FR28: how the import walk finds the files of a module (made once, by the first registration): how the workers find
+/// those of the modules that each module they take imports, so that the whole closure is validated ahead of the walk rather
+/// than the modules of each module the walk has read.
+pub fn set_finder<F>(finder: impl FnOnce() -> F)
+where
+    F: Fn(&crate::closure::ModName) -> Option<std::path::PathBuf> + Send + Sync + 'static,
+{
+    FINDER.get_or_init(|| Box::new(finder()));
 }
 
 /// The chains of region files of the modules the module of `olean` imports, as the walk finds
@@ -46,7 +50,7 @@ pub fn set_search_path(roots: impl FnOnce() -> Vec<std::path::PathBuf>) {
 /// checked: one not validated yet gives no imports when malformed, and the walk's own read of it
 /// refuses it (spec 017 FR22).
 pub fn imported_chains(olean: &str) -> Vec<Vec<String>> {
-    let Some(roots) = ROOTS.get() else {
+    let Some(find) = FINDER.get() else {
         return Vec::new();
     };
     let names = (|| {
@@ -56,11 +60,10 @@ pub fn imported_chains(olean: &str) -> Vec<Vec<String>> {
         crate::closure::imports_of(&img, &data).ok()
     })()
     .unwrap_or_default();
-    let search = crate::closure::SearchPath::new(roots.clone());
     let text = |p: &std::path::Path| p.to_string_lossy().into_owned();
     let mut chains = Vec::new();
     for m in names {
-        let Some(o) = search.find_olean(&m) else {
+        let Some(o) = find(&m) else {
             continue;
         };
         let data = Part::DATA.map(|p| p.beside(&o));

@@ -220,7 +220,7 @@ fn pack_object(
     use rayon::prelude::*;
     // spec 017 FR73: the object says that a slean with this one's number built its modules.
     let core = toolchain.join("lib/lean").join(slean_pack::install::CORE);
-    if slean_pack::held::is(&core) == slean_pack::held::Is::Other {
+    if slean_pack::held::is_another_s(&core) {
         return Err(format!(
             "{}: another slean's: build the object with a toolchain of this source",
             toolchain.display()

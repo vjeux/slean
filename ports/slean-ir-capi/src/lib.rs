@@ -2199,7 +2199,7 @@ mod seen_versions_tests {
     use super::*;
     use lean_types::lean::environment::ModuleData;
     use slean_base::sync::{Mutex, mpsc};
-    use slean_lean::env::pack_read::read_package;
+    use slean_pack::held::{Found, Now, module_in};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::time::Duration;
 
@@ -2266,12 +2266,11 @@ mod seen_versions_tests {
             let name = lean_types::names::printed;
             let ext = name("Lean.IR.declMapExt");
             for m in names {
-                let name = name(&m);
-                let parts = |ir| {
-                    read_package(&dir, &name, ir, 3)
-                        .expect("held")
-                        .expect("read")
+                let parts: Vec<&str> = m.split('.').collect();
+                let Ok(Some(Found::Held(held))) = module_in(&Now, &dir, &parts) else {
+                    panic!("{m} isn't in the pack");
                 };
+                let parts = |ir| slean_lean::env::pack_read::read(&held, ir, 3).expect("read");
                 let (data, ir) = (parts(false), parts(true));
                 let data = data.iter().last().expect("its private part").fst().clone();
                 let ir = ir.iter().last().expect("its IR").fst().entries().clone();

@@ -50,6 +50,12 @@ impl Error {
         }
     }
 
+    /// The file that can't be read.
+    pub fn path(&self) -> &Path {
+        let (Error::Io(p, _) | Error::Compact(p, _) | Error::Pack(p, _)) = self;
+        p
+    }
+
     /// What is wrong, without the path.
     pub fn what(&self) -> &dyn fmt::Display {
         match self {
@@ -62,8 +68,7 @@ impl Error {
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (Error::Io(p, _) | Error::Compact(p, _) | Error::Pack(p, _)) = self;
-        write!(f, "{}: {}", p.display(), self.what())
+        write!(f, "{}: {}", self.path().display(), self.what())
     }
 }
 

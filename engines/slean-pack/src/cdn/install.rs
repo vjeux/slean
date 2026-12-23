@@ -1185,12 +1185,12 @@ fn local_builds<'a>(packages: &[&'a Layout]) -> Vec<&'a Layout> {
 /// spec 017 FR73: whether what was built in the build directory `build` is of another number, and will be
 /// built again or come from the channel: the pack an install left, else the first module there.
 pub fn outdated(build: &Path) -> bool {
-    use crate::held::{Is, is};
+    use crate::held::{Is, is, is_another_s};
     use slean_base::observe;
     let mut dir = build.join(LEAN_LIB);
     let installed = dir.join(PACK_FILE);
     if observe::is_file(&installed) {
-        return is(&installed) == Is::Other;
+        return is_another_s(&installed);
     }
     loop {
         let mut names = observe::read_dir_names(&dir).unwrap_or_default();
@@ -1198,8 +1198,8 @@ pub fn outdated(build: &Path) -> bool {
         for path in names.iter().map(|n| dir.join(n)) {
             match path.to_str().and_then(Part::split) {
                 Some((_, Part::Slean)) if observe::is_file(&path) => match is(&path) {
-                    // (one that holds nothing: `crate::held::hide`)
-                    Is::None => {}
+                    // (no module: one that holds nothing, `crate::held::hide`, or a package's)
+                    Is::None | Is::Package => {}
                     other => return other == Is::Other,
                 },
                 Some((stem, Part::Olean)) => {

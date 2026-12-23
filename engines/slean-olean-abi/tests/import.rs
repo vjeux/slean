@@ -4,7 +4,7 @@
 //! The maps are read from the toolchain's own `.olean` files through the compacted-region
 //! externs, on slean-rt's runtime.
 
-use slean_olean::closure::{SearchPath, mod_name, open_closure};
+use slean_olean::closure::{in_library, mod_name, open_closure};
 use slean_olean_abi::externs::lean_compacted_region_read;
 use slean_olean_abi::import::build_maps;
 // Lean's Init ports: what the runtime takes from Init.
@@ -121,7 +121,7 @@ fn stock_leans_order() -> Vec<Vec<String>> {
 #[test]
 fn constant_maps_have_leans_layout() {
     init();
-    let search = SearchPath::new(vec![lib_lean()]);
+    let search = in_library(&lib_lean());
     let roots = [mod_name("Init")];
     let closure = open_closure(&search, &roots).unwrap();
     // SAFETY: the objects come from the regions just read, which stay mapped.
@@ -174,7 +174,7 @@ fn constant_maps_have_leans_layout() {
 #[test]
 fn constant_maps_never_read_persistent_constants() {
     init();
-    let search = SearchPath::new(vec![lib_lean()]);
+    let search = in_library(&lib_lean());
     let closure = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
     // SAFETY: the names come from a region just read, which stays mapped; nothing reads the
     // unreadable pages, which is what the test checks (a read faults).
@@ -229,7 +229,7 @@ fn constant_maps_never_read_persistent_constants() {
 #[test]
 fn constant_maps_count_the_constants_of_counted_module_data() {
     init();
-    let search = SearchPath::new(vec![lib_lean()]);
+    let search = in_library(&lib_lean());
     let closure = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
     // SAFETY: the names come from a region just read, which stays mapped; the rest is built here.
     unsafe {
@@ -282,7 +282,7 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
 #[test]
 fn public_map_of_an_importing_module() {
     init();
-    let search = SearchPath::new(vec![lib_lean()]);
+    let search = in_library(&lib_lean());
     let closure = open_closure(&search, &[mod_name("Init")]).unwrap();
     // SAFETY: the objects come from the regions just read, which stay mapped.
     unsafe {

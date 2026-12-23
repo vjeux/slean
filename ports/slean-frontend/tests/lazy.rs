@@ -49,7 +49,7 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
     .expect("accepted from the .olean files");
     // The package pack of the target's closure, alone in its directory.
     let closure = slean_olean::closure::open_closure(
-        &slean_olean::closure::SearchPath::new(vec![lib.clone()]),
+        &slean_olean::closure::in_library(&lib),
         std::slice::from_ref(&target),
     )
     .expect("the closure");
@@ -99,7 +99,7 @@ fn closure_of(
     target: &[String],
 ) -> Vec<slean_olean::closure::ClosureModule> {
     slean_olean::closure::open_closure(
-        &slean_olean::closure::SearchPath::new(vec![lib.to_path_buf()]),
+        &slean_olean::closure::in_library(lib),
         std::slice::from_ref(&target.to_vec()),
     )
     .expect("the closure")
@@ -120,7 +120,7 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
     let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
     let closure = closure_of(&lib, &target);
     // `Init.Prelude` and the modules after it up to the middle of the closure in `core.slean`, the
-    // others but the target in a second package pack, the target in its own `.slean`.
+    // others but the target in the pack of an install, the target in its own `.slean`.
     let half: std::collections::HashSet<String> = closure[..closure.len() / 2]
         .iter()
         .map(|m| m.name.join("."))
@@ -135,7 +135,7 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
     )
     .expect("core.slean");
     std::fs::write(
-        dir.join("Rest.package.slean"),
+        dir.join(slean_pack::cdn::install::PACK_FILE),
         slean_pack::merge::package_of(second.iter()).expect("the second package pack"),
     )
     .expect("the second package pack's file");

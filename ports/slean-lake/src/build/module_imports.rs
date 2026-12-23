@@ -3617,11 +3617,11 @@ pub fn module_rec_build_elab_arts(
 struct Lent(std::path::PathBuf);
 
 impl Lent {
-    /// The parts, the `.ilean` and the trace of the module `name` that `held` holds, whose record of a build is at
+    /// The parts, the `.ilean` and the trace of the module that is in `held`, whose record of a build is at
     /// `trace`, beside the code generated after it, and whose C is the artifact `c`, in a directory beside its archive
     /// `ltar`; `file` gives a file's name for its extension.
     fn new(
-        (held, name): (&crate::slean_files::Held, &str),
+        held: &crate::slean_files::Held,
         trace: &std::path::Path,
         c: &str,
         ltar: &std::path::Path,
@@ -3636,7 +3636,7 @@ impl Lent {
         std::fs::create_dir_all(&lent.0).map_err(|e| format!("{}: {e}", lent.0.display()))?;
         // (on a thread of its own: [`crate::build::native_slean::part_hashes`])
         let parts = slean_base::sync::scope(|s| {
-            s.spawn(|| slean_pack::held::module_files(held, name))
+            s.spawn(|| slean_pack::held::module_files(held))
                 .join()
                 .map_err(|_| "decoding panicked".to_string())
         })??;
@@ -3734,12 +3734,12 @@ fn pack_ltar_in(
     };
     let std_path = |f| std::path::PathBuf::from(path_s(&f));
     let lent = match held {
-        Some((held, name)) => {
+        Some((held, _)) => {
             let trace = std_path(md::trace_file(m.clone()));
             let c = some_art(ac.field(6)).expect("its C");
             let c = crate::config::artifact::rel_path(field(&c, 0));
             let ltar = std_path(md::module_ltar_file(m.clone()));
-            let lent = Lent::new((&held, &name), &trace, &path_s(&c), &ltar, fname);
+            let lent = Lent::new(&held, &trace, &path_s(&c), &ltar, fname);
             Some(lent.map_err(|e| jm.log.error(&e))?)
         }
         None => None,
@@ -5850,7 +5850,7 @@ fn native_artifacts_in(
     held: &crate::slean_files::Held,
     name: &str,
 ) -> Result<Obj, crate::util::elog::Failed> {
-    let parts = match crate::build::native_slean::part_hashes(m, held, name) {
+    let parts = match crate::build::native_slean::part_hashes(m, held) {
         Ok(p) => p,
         Err(e) => return Err(jm.log.error(&e)),
     };

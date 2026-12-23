@@ -21,6 +21,7 @@ use crate::library::{Failed, ModuleAt, Steps, Version, closure_object, closure_o
 use crate::name::{IrPhases, Owner};
 use crate::types::{Arg, DeclInfo, Expr, FnBody, Instr, Signature, Terminal};
 use slean_base::name;
+use slean_pack::held::Held;
 
 /// The libraries' environment.
 pub(crate) struct Linked {
@@ -181,14 +182,16 @@ impl Linked {
     /// modules the library's import. Every import is one of them, or in the library.
     fn add_core(&mut self, dirs: &[PathBuf], dec: &mut Decoder) -> Result<(), String> {
         let prelude = Name::from(name!("Init.Prelude"));
-        let held = held_by_pack(dirs, &prelude, &mut |p| PackSrc::open(p).ok());
-        let whole = held.filter(|(src, ..)| src.module_count() > 1);
+        let whole = match find(dirs, &prelude)?.and_then(|place| place.data) {
+            Some(Found::Held(Held::Package(pack, _))) => Some(PackSrc::open(&pack)?),
+            _ => None,
+        };
         let mut seen: FxSet<Name> = self.places.keys().cloned().collect();
         for i in 0..self.own.len() {
             for (import, _) in self.files.mods[i].imports.clone() {
                 match &whole {
                     None => self.files.load_module(&import, dirs, &mut seen, dec)?,
-                    Some((src, ..)) => {
+                    Some(src) => {
                         if seen.insert(import.clone()) && src.module_row(&import).is_none() {
                             let m = &self.files.mods[i].name;
                             return Err(format!(
@@ -199,7 +202,7 @@ impl Linked {
                 }
             }
         }
-        if let Some((src, ..)) = whole {
+        if let Some(src) = whole {
             let rows = 0..src.module_count();
             self.core_attrs = rows.map(|_| OnceLock::new()).collect();
             self.files.mods.push(Module {

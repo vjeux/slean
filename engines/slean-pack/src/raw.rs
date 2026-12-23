@@ -5,6 +5,7 @@
 //! read out of bounds.
 
 use crate::format::*;
+use slean_base::hash::table::FxHashSet;
 use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
@@ -216,9 +217,48 @@ pub struct Pack {
     pub content_id: [u8; 32],
     pub toolchain: [u8; 32],
     pub sections: Vec<SectionEntry>,
+    packages: slean_base::sync::OnceLock<Arc<FxHashSet<String>>>,
 }
 
 impl Pack {
+    /// The names that modules of it are below: `Init` of `Init.Data.List`, and nothing of `Init` itself. As files, these
+    /// would be the directories.
+    pub fn packages(&self) -> &FxHashSet<String> {
+        self.packages.get_or_init(|| {
+            let mut below = FxHashSet::default();
+            // (a table that doesn't read has no module that's found)
+            let _ = self.roots(&mut below);
+            Arc::new(below)
+        })
+    }
+
+    fn roots(&self, below: &mut FxHashSet<String>) -> Result<(), Error> {
+        use slean_term::NameView;
+        let (tt, modules) = (crate::terms::TermTables::of(self)?, self.modules()?);
+        for row in 0..modules.len() {
+            let mut name = modules.get(row)?.name;
+            let mut parts = 0;
+            // (by the string's row, made a string once for each package)
+            let root = loop {
+                match tt.name(name)?.view() {
+                    NameView::Str(p, s) if matches!(tt.name(p.0)?.view(), NameView::Anonymous) => {
+                        break Some(s.0);
+                    }
+                    NameView::Str(p, _) | NameView::Num(p, _) => name = p.0,
+                    NameView::Anonymous => break None,
+                }
+                parts += 1;
+            };
+            if let Some(root) = root.filter(|_| parts > 0) {
+                let root = tt.str(root)?;
+                if !below.contains(root) {
+                    below.insert(root.to_owned());
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// The pack's shared backing bytes (`Arc<dyn AsRef<[u8]> + Send + Sync>`).
     #[inline]
     pub fn backing(&self) -> Backing {
@@ -375,6 +415,7 @@ impl Pack {
         static MADE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let of = Of::Memory(MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
         Ok(Pack {
+            packages: Default::default(),
             bytes,
             of,
             profile,

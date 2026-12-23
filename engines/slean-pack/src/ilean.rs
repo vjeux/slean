@@ -1052,9 +1052,9 @@ fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)>
         return None;
     }
     // (Not observed: Lake's own look at the module's files is.)
-    match crate::held::own_of(&Part::Olean.beside(path)) {
+    match crate::held::own_by(&Part::Olean.beside(path), &crate::held::Now) {
         Own::Pack(own) => return Some((own, None)),
-        Own::Apart | Own::Other(_) => return None,
+        Own::Files | Own::Nothing | Own::Other(_) => return None,
         Own::Unsaid => {}
     }
     if let Some((core, key)) = core_place(path) {

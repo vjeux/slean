@@ -84,8 +84,6 @@ slean-lean	env::fs_view	NO_IMPORT	thread-local	thread	whether the thread's quest
 slean-lean	env::native_slean::texts	E	lock	process	the .ilean data and the C of the modules the process writes, by the path of the module's .slean (each run's own module)
 slean-lean	env::pack_read	PRELOADED	lock	process	the headers whose imports the process built ahead, by header (spec 017 FR58)
 slean-lean	env::pack_read::in_flight	F	lock	process	pack parts being built, by part key: concurrent builds of one part wait for each other
-slean-lean	env::pack_read::package_holds_root	ROOTS	static	immutable	the roots the packs hold, by the packs read (path and spec 017 FR74's key): the same answer whatever ran before
-slean-lean	env::pack_read::package_packs	FOUND	static	immutable	the packs of each directory, checked against the directory's identity: the same answer whatever ran before
 slean-lean	env::pack_read::shared_memos	M	lock	immutable	memos by pack (spec 017 FR74's key), held weakly while used: the same memo whatever ran before
 slean-lean	env::pack_read::single_table	T	lock	immutable	IR declarations built alone from a pack's deferred entries, by marker and position (spec 017 FR59), persistent: the same declaration whatever ran before
 slean-lean	env::pack_read::walked	W	lock	immutable	the modules earlier walks found in packs, by name, each with its pack's key (FR74), checked at each use (spec 017 FR58): what is built ahead, never what an import gives
@@ -2464,8 +2462,8 @@ slean-olean	file	OPENED	lock	process	the versions of the files this process open
 slean-olean	file::open	NUMBERS	atomic	process	a counter numbering the versions of files: no two of the process share one
 slean-olean	leantar::lgz	STATS	static	process	debug statistics (feature debug), read only for a log
 slean-olean	leantar::ltar::unpack	WARNED	once	process	warns once per process, for a log
+slean-olean	prevalidate	FINDER	once	immutable	how the import walk finds a module's files, set once before the walk
 slean-olean	prevalidate	QUEUE	once	process	the background prevalidation's queue, the process's machinery (each item a file it checks)
-slean-olean	prevalidate	ROOTS	once	immutable	the import walk's search path, set once before the walk
 slean-olean	prevalidate	VALIDATOR	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean	prevalidate	WALKS	atomic	process	a statistic, read only for a log
 slean-olean	summary::enabled	E	once	immutable	a setting read once from the process environment or configuration, before any session

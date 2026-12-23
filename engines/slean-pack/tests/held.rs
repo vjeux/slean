@@ -71,22 +71,22 @@ fn gathered(lib: &Path, own: &[&str]) -> PathBuf {
     pack
 }
 
-/// spec 015 FR18, spec 017 FR54: what identifies a module's part in its own pack
-/// (`held_part_identity`) is another in the package's pack that holds the module after.
+/// spec 015 FR18, spec 017 FR54: what identifies a module in its own pack (`held::identity`) is another in the package's
+/// pack that holds the module after.
 #[test]
-fn a_held_part_is_another_in_the_package_s_pack() {
+fn a_module_is_another_in_the_package_s_pack() {
+    use slean_pack::held::{find, identity};
     let lib = tmp_dir("held-part");
     std::fs::create_dir_all(lib.join("Pkg")).unwrap();
     for (name, n) in [("A", 1), ("B", 2)] {
         let raw = module_pack(&format!("Pkg.{name}"), n);
         std::fs::write(lib.join(format!("Pkg/{name}.slean")), raw).unwrap();
     }
-    let identities =
-        || ["A", "B"].map(|m| adapter::held_part_identity(&lib.join(format!("Pkg/{m}.olean"))));
+    let identities = || ["Pkg.A", "Pkg.B"].map(|m| identity(&find(&lib, m).unwrap()).unwrap());
     let own = identities();
     gathered(&lib, &["Pkg/A.slean", "Pkg/B.slean"]);
     let package = identities();
-    let all: std::collections::BTreeSet<_> = own.iter().chain(&package).flatten().collect();
+    let all: std::collections::BTreeSet<_> = own.iter().chain(&package).collect();
     assert_eq!(all.len(), 4, "{own:?} {package:?}");
     let _ = std::fs::remove_dir_all(&lib);
 }
@@ -120,14 +120,16 @@ fn modules_with_dots_and_digits_in_their_names_are_found() {
         adapter::module_names(&pack).unwrap(),
         ["Fc.Base", "Fc.ErdosProblems.103", "Fc.Arxiv.«2607.27197»"]
     );
-    for key in [&dotted, &digits, "Fc.ErdosProblems.«103»", "Fc.Base"] {
-        assert_eq!(
-            find(&lib, key),
-            Some(Held::Package(package.clone())),
-            "{key}"
-        );
+    for (key, row) in [
+        (&*dotted, 2),
+        (&digits, 1),
+        ("Fc.ErdosProblems.«103»", 1),
+        ("Fc.Base", 0),
+    ] {
+        let there = Held::Package(package.clone(), row);
+        assert_eq!(find(&lib, key), Some(there), "{key}");
     }
-    assert!(adapter::module_row_in(&pack, "Fc.Arxiv.2607.27197").is_none());
+    assert_eq!(find(&lib, "Fc.Arxiv.2607.27197"), None);
     let _ = std::fs::remove_dir_all(&lib);
 }
 
@@ -169,32 +171,34 @@ fn a_module_s_content_is_its_own_pack_s() {
 /// removed to build it again, none is, its version in the package's pack neither.
 #[test]
 fn the_last_written_of_a_module_s_files_is_the_module() {
-    use slean_pack::held::{self, Held};
+    use slean_pack::held::{self, Found, Held, Now, module_in};
     let lib = tmp_dir("order");
     std::fs::create_dir_all(lib.join("P")).unwrap();
     for (dotted, file) in [("P.M", "P/M.slean"), ("P.N", "P/N.slean")] {
         let raw = module_pack(dotted, 1);
         std::fs::write(lib.join(file), raw).unwrap();
     }
-    let package = Held::Package(gathered(&lib, &["P/M.slean", "P/N.slean"]));
+    let package = gathered(&lib, &["P/M.slean", "P/N.slean"]);
     let (olean, own) = (lib.join("P/M.olean"), lib.join("P/M.slean"));
-    let found = |want: Option<Held>| {
-        assert_eq!(held::find(&lib, "P.M"), want);
-        assert_eq!(held::find_unobserved(&lib, "P.M"), want);
-        assert_eq!(
-            adapter::held_part_identity(&olean).is_some(),
-            want.is_some()
-        );
+    let found = |want: Option<Found>| {
+        assert_eq!(module_in(&Now, &lib, &["P", "M"]).unwrap(), want);
+        let held = match want {
+            Some(Found::Held(held)) => Some(held),
+            _ => None,
+        };
+        let part = adapter::held_part_pack(&olean);
+        assert_eq!(part.as_deref(), held.as_ref().map(|h| h.path()));
+        assert_eq!(held::find(&lib, "P.M"), held);
     };
-    found(Some(package.clone()));
+    found(Some(Found::Held(Held::Package(package.clone(), 0))));
     held::hide(&lib, "P.M").unwrap();
     found(None);
-    assert_eq!(held::find(&lib, "P.N"), Some(package));
+    assert_eq!(held::find(&lib, "P.N"), Some(Held::Package(package, 1)));
     let again = module_pack("P.M", 2);
     std::fs::write(&own, again).unwrap();
-    found(Some(Held::Own(own)));
+    found(Some(Found::Held(Held::Own(own))));
     std::fs::write(&olean, b"stock Lean's").unwrap();
-    found(None);
+    found(Some(Found::Files(olean.clone())));
     // Nothing is left for a module no package pack holds.
     held::hide(&lib, "P.Q").unwrap();
     assert!(!lib.join("P/Q.slean").exists());
@@ -213,7 +217,7 @@ fn as_another(raw: &[u8]) -> Vec<u8> {
 /// holds no module.
 #[test]
 fn a_module_of_another_number_is_built_again() {
-    use slean_pack::held::{self, Held, Own};
+    use slean_pack::held::{self, Found, Held, Now, module_in};
     let build = tmp_dir("another").join(".lake/build");
     let lib = build.join("lib/lean");
     std::fs::create_dir_all(lib.join("P")).unwrap();
@@ -224,10 +228,8 @@ fn a_module_of_another_number_is_built_again() {
     let ours = std::fs::read(&own).unwrap();
     std::fs::write(&own, as_another(&ours)).unwrap();
     assert_eq!(held::find(&lib, "P.M"), None);
-    let there = Some(Held::Own(own.clone()));
-    assert_eq!(held::find_unobserved(&lib, "P.M"), there);
-    let says = held::own_by(&lib.join("P/M.olean"), |p| p.exists(), held::is);
-    assert_eq!(says, Own::Other(own.clone()));
+    let there = module_in(&Now, &lib, &["P", "M"]).unwrap();
+    assert_eq!(there, Some(Found::Other(own.clone())));
     assert!(install::open(&own).is_err());
     assert!(!lake_traces::put(&trace, b"{}"));
     assert!(lake_traces::another_s(&trace) && lake_traces::get(&trace).is_none());
@@ -235,13 +237,16 @@ fn a_module_of_another_number_is_built_again() {
     // Built again.
     std::fs::write(&own, &ours).unwrap();
     assert!(lake_traces::put(&trace, b"{}") && !lake_traces::another_s(&trace));
-    assert_eq!(held::find(&lib, "P.M"), there);
-    // In a package's pack: no module.
+    assert_eq!(held::find(&lib, "P.M"), Some(Held::Own(own)));
+    // In a package's pack: no module, and whoever asks for one is told which file may have it.
     let pack = gathered(&lib, &["P/M.slean"]);
-    assert_eq!(held::find(&lib, "P.M"), Some(Held::Package(pack.clone())));
+    let there = Held::Package(pack.clone(), 0);
+    assert_eq!(held::find(&lib, "P.M"), Some(there));
+    assert_eq!(held::another_s_package(&lib), None);
     let merged = std::fs::read(&pack).unwrap();
     std::fs::write(&pack, as_another(&merged)).unwrap();
     assert_eq!(held::find(&lib, "P.M"), None);
+    assert_eq!(held::another_s_package(&lib), Some(pack));
     let _ = std::fs::remove_dir_all(build);
 }
 

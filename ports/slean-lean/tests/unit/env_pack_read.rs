@@ -7,12 +7,32 @@ use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::names::printed as name;
 use lean_types::prelude::*;
+use slean_lean::env::fs_view::Import;
 use slean_lean::env::native_slean::deps_file;
-use slean_lean::env::pack_read::{holder_of, is_package_pack, package_modules, part_holder};
+use slean_lean::env::pack_read::{
+    Parts, find_module, is_package_pack, open_pack, package_modules, read,
+};
+use slean_pack::adapter::held_part_pack;
+use slean_pack::held::{Found, Held, module_in, row_of};
 use std::path::{Path, PathBuf};
 
 fn fp(p: &Path) -> FilePath {
     FilePath::mk(LString::new(&p.to_string_lossy()))
+}
+
+/// The pack that the module `m` of the directory `dir` is in for an import.
+fn held_in(dir: &Path, m: &str) -> Option<Held> {
+    let parts: Vec<&str> = m.split('.').collect();
+    match module_in(&Import, dir, &parts).expect("packs that are read")? {
+        Found::Held(held) => Some(held),
+        Found::Files(_) | Found::Other(_) => None,
+    }
+}
+
+/// The first `n` parts of the module `m` of the directory `dir`, or with `ir` of its IR, as an import reads them.
+fn read_in(dir: &Path, m: &str, ir: bool, n: usize) -> Parts {
+    let held = held_in(dir, m).expect("a pack has it");
+    read(&held, ir, n).expect("its parts")
 }
 
 /// A package pack of two of stock Lean's core modules (`LEAN_SYSROOT`'s), written as `dir`'s
@@ -81,25 +101,23 @@ fn an_own_pack_overrides_the_package_pack() {
         let Some(core) = core_pack(&dir) else {
             return;
         };
-        let (coe, prelude) = (dir.join("Init/Coe.olean"), dir.join("Init/Prelude.olean"));
+        let coe = dir.join("Init/Coe.olean");
         slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
-        assert_eq!(holder_of(&coe), Some(core.clone()));
+        let package_s = |row| Some(Held::Package(core.clone(), row));
+        assert_eq!(held_in(&dir, "Init.Coe"), package_s(1));
         let own = own_pack(&dir, "Init.Coe", "Init/Coe").expect("Init.Coe's own pack");
         // (the next import sees the pack written since)
         slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
-        assert_eq!(
-            holder_of(&coe),
-            None,
-            "the module's own pack overrides the package's"
-        );
+        let its_own = Some(Held::Own(own.clone()));
+        assert_eq!(held_in(&dir, "Init.Coe"), its_own);
         assert_eq!(
             deps_file(&name("Init.Coe"), &fp(&coe)).to_string().as_str(),
             own.to_string_lossy()
         );
-        assert_eq!(holder_of(&prelude), Some(core.clone()));
-        use slean_pack::held::{Held, find};
-        assert_eq!(find(&dir, "Init.Coe"), Some(Held::Own(own)));
-        assert_eq!(find(&dir, "Init.Prelude"), Some(Held::Package(core)));
+        assert_eq!(held_in(&dir, "Init.Prelude"), package_s(0));
+        use slean_pack::held::find;
+        assert_eq!(find(&dir, "Init.Coe"), its_own);
+        assert_eq!(find(&dir, "Init.Prelude"), package_s(0));
         let _ = std::fs::remove_dir_all(&dir);
     });
 }
@@ -249,15 +267,18 @@ fn a_module_named_with_a_dot_is_read_from_its_package_s_pack() {
             (quoted, "D.e.olean", made_of[0]),
             (name("D.e"), "D/e.olean", made_of[1]),
         ] {
-            let olean = fp(&dir.join(file));
-            let read = slean_lean::env::native_slean::read_package_held(&m, &olean, false, 1);
-            let read = read.unwrap_or_else(|| panic!("{file}: no such module"));
-            let parts = read.unwrap_or_else(|_| panic!("{file}: its parts"));
+            let search_path = List::from_vec(vec![fp(&dir)]);
+            let found = find_module(&search_path, &m).unwrap_or_else(|_| panic!("{file}"));
+            let (olean, Some(Found::Held(held))) = found else {
+                panic!("{file}: no such module")
+            };
+            assert_eq!(olean, dir.join(file));
+            let parts = read(&held, false, 1).unwrap_or_else(|_| panic!("{file}: its parts"));
             let of = fp(&lib.join(format!("{of}.olean")));
             let of = slean_lean::env::module_data::read_module_data(&of).expect("Lean's own");
             let read = constants(parts.get(0).unwrap().fst());
             assert_eq!(read, constants(of.fst()), "{file}");
-            assert_eq!(part_holder(&dir.join(file)), Some(core.clone()), "{file}");
+            assert_eq!(held_part_pack(&olean), Some(core.clone()), "{file}");
         }
         let _ = std::fs::remove_dir_all(&dir);
     });
@@ -277,12 +298,13 @@ fn a_package_pack_s_modules_are_its_directory_s() {
         return;
     };
     assert!(is_package_pack(&core));
-    let mut listed = package_modules(&dir);
+    let mut listed = package_modules(&dir).unwrap_or_default();
     listed.sort();
     assert_eq!(listed, ["Init/Coe", "Init/Prelude"]);
     let prelude = dir.join("Init/Prelude.olean");
-    assert_eq!(holder_of(&prelude), Some(core.clone()));
-    assert_eq!(holder_of(&dir.join("Init/Data.olean")), None);
+    let there = Held::Package(core.clone(), 0);
+    assert_eq!(held_in(&dir, "Init.Prelude"), Some(there));
+    assert_eq!(held_in(&dir, "Init.Data"), None);
     // spec 017 FR45: each part file the module has is served from the pack (`pathExists`,
     // `IO.FS.metadata`), and only those.
     let lib = slean_test_env::stock_toolchain().unwrap().join("lib/lean");
@@ -294,10 +316,10 @@ fn a_package_pack_s_modules_are_its_directory_s() {
         ".ir",
     ] {
         let has = lib.join(format!("Init/Prelude{suffix}")).is_file();
-        let served = part_holder(&dir.join(format!("Init/Prelude{suffix}")));
+        let served = held_part_pack(&dir.join(format!("Init/Prelude{suffix}")));
         assert_eq!(served, has.then(|| core.clone()), "Init/Prelude{suffix}");
     }
-    assert_eq!(part_holder(&dir.join("Init/Data.olean")), None);
+    assert_eq!(held_part_pack(&dir.join("Init/Data.olean")), None);
     let named = deps_file(&name("Init.Prelude"), &fp(&prelude));
     assert_eq!(named.to_string().as_str(), core.to_string_lossy());
     // `findAllWithExt sp "olean"`: the pack's modules at their `.olean` paths, the pack none.
@@ -334,9 +356,7 @@ fn a_by_itself_import_lets_go_of_its_packs() {
     if core_pack(&dir).is_none() {
         return;
     }
-    let parts = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), false, 3)
-        .expect("the pack holds it")
-        .expect("its parts");
+    let parts = read_in(&dir, "Init.Prelude", false, 3);
     assert!(parts.len() > 0);
     assert_eq!(slean_lean::env::pack_read::open_packs(), 1);
     slean_lean::elab::import::release_packs();
@@ -393,11 +413,7 @@ fn a_package_pack_s_parts_are_found_through_any_link() {
         return;
     };
     std::fs::hard_link(&core, dir.join("other").join(slean_pack::install::CORE)).unwrap();
-    let read = |d: &Path| {
-        slean_lean::env::pack_read::read_package(d, &name("Init.Prelude"), false, 3)
-            .expect("the pack holds it")
-            .expect("its parts")
-    };
+    let read = |d: &Path| read_in(d, "Init.Prelude", false, 3);
     let first = read(&dir);
     let again = read(&dir.join("other"));
     assert!(first.len() > 0);
@@ -426,12 +442,7 @@ fn a_module_s_own_pack_is_read_only_up_to_the_part_read() {
         if own_pack(&dir, "Init.Coe", "Init/Coe").is_none() {
             return;
         }
-        let coe = fp(&dir.join("Init/Coe.olean"));
-        let read = |n: usize| {
-            slean_lean::env::native_slean::read_own_pack(&coe, false, n)
-                .expect("its own pack")
-                .expect("its parts")
-        };
+        let read = |n: usize| read_in(&dir, "Init.Coe", false, n);
         let exported = read(1);
         assert_eq!(exported.len(), 1, "the exported part alone");
         let all = read(usize::MAX);
@@ -464,11 +475,7 @@ fn a_module_s_private_part_is_built_only_when_read() {
     if core_pack(&dir).is_none() {
         return;
     }
-    let read = |n: usize| {
-        slean_lean::env::pack_read::read_package(&dir, &name("Init.Coe"), false, n)
-            .expect("the pack holds it")
-            .expect("its parts")
-    };
+    let read = |n: usize| read_in(&dir, "Init.Coe", false, n);
     let exported = read(1);
     assert_eq!(exported.len(), 1, "the exported part alone");
     let all = read(3);
@@ -497,7 +504,7 @@ fn a_module_s_private_part_is_built_only_when_read() {
 fn the_build_ahead_extends_a_chain_kept_in_part() {
     use lean_obj::Value as _;
     use lean_types::lean::environment::OLeanLevel;
-    use slean_lean::env::pack_read::{PackMat, build_ahead, read_package, release_open};
+    use slean_lean::env::pack_read::{build_ahead, release_open};
     let dir = std::env::temp_dir().join(format!("slean-pack-ahead-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -514,16 +521,9 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
     ) else {
         return;
     };
-    let coe = name("Init.Coe");
-    let exported = read_package(&dir, &coe, false, 1)
-        .expect("the pack holds it")
-        .expect("its exported part");
+    let exported = read_in(&dir, "Init.Coe", false, 1);
     assert_eq!(exported.len(), 1, "the exported part alone");
-    let row = PackMat::open(&path)
-        .expect("the pack opens")
-        .module_row(&coe)
-        .expect("its modules")
-        .expect("Init.Coe's row");
+    let row = held_in(&dir, "Init.Coe").expect("a pack has it").row();
     let [data, _] = build_ahead(&path, row, OLeanLevel::Private).expect("the build ahead");
     assert_eq!(data, 2, "the server and private parts built ahead");
     assert_eq!(
@@ -531,9 +531,7 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
         [0, 0],
         "kept that far: nothing built again"
     );
-    let all = read_package(&dir, &coe, false, 3)
-        .expect("the pack holds it")
-        .expect("its parts");
+    let all = read_in(&dir, "Init.Coe", false, 3);
     assert_eq!(
         all.len(),
         3,
@@ -598,9 +596,7 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
     if prelude_pack(&dir, ("Init.SizeOf", "Init/SizeOf")).is_none() {
         return;
     }
-    let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
-        .expect("the pack holds it")
-        .expect("its IR parts");
+    let ir = read_in(&dir, "Init.Prelude", true, 2);
     let last = ir.iter().last().expect("stock Lean's IR parts");
     let markers: Vec<_> = last
         .fst()
@@ -630,10 +626,7 @@ fn a_module_s_deferred_entries_are_read_after_lake_wrote_its_records() {
     let Some(own) = own_pack(&dir, "Init.Coe", "Init/Coe") else {
         return;
     };
-    let olean = fp(&dir.join("Init/Coe.olean"));
-    let parts = slean_lean::env::native_slean::read_own_pack(&olean, false, usize::MAX)
-        .expect("the module's own pack")
-        .expect("its parts");
+    let parts = read_in(&dir, "Init.Coe", false, usize::MAX);
     let markers: Vec<_> = parts
         .iter()
         .flat_map(|p| {
@@ -667,7 +660,7 @@ fn a_module_s_deferred_entries_are_read_after_lake_wrote_its_records() {
 fn every_part_of_a_module_names_the_pack_it_was_read_from() {
     use lean_obj::Value as _;
     use lean_types::lean::environment::ModuleDataApi as _;
-    use slean_lean::env::pack_read::{is_deferred_marker, pack_numbers, read_package};
+    use slean_lean::env::pack_read::{is_deferred_marker, pack_numbers};
     let pack_number = |o: &lean_obj::Obj| pack_numbers(&[o])[0];
     let dir = std::env::temp_dir().join(format!("slean-pack-number-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -679,11 +672,7 @@ fn every_part_of_a_module_names_the_pack_it_was_read_from() {
             std::fs::create_dir_all(&dir).unwrap();
             core_pack_of(&dir, modules)?;
         }
-        let read = |ir| {
-            read_package(&dir, &name("Init.Prelude"), ir, 3)
-                .expect("the pack holds it")
-                .expect("its parts")
-        };
+        let read = |ir| read_in(&dir, "Init.Prelude", ir, 3);
         let mut numbers = std::collections::BTreeSet::new();
         for part in read(false).iter().chain(read(true).iter()) {
             numbers.insert(pack_number(part.fst().as_obj()).expect("a pack's data"));
@@ -739,9 +728,7 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     if prelude_pack(&dir, ("Init.Tactics", "Init/Tactics")).is_none() {
         return;
     }
-    let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
-        .expect("the pack holds it")
-        .expect("its IR parts");
+    let ir = read_in(&dir, "Init.Prelude", true, 2);
     let last = ir.iter().last().expect("stock Lean's IR parts");
     let marker = last
         .fst()
@@ -830,9 +817,7 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let Some(pack) = prelude_pack(&dir, ("Init.Core", "Init/Core")) else {
         return;
     };
-    let ir = slean_lean::env::pack_read::read_package(&dir, &name("Init.Prelude"), true, 2)
-        .expect("the pack holds it")
-        .expect("its IR parts");
+    let ir = read_in(&dir, "Init.Prelude", true, 2);
     let last = ir.iter().last().expect("stock Lean's IR parts");
     let marker = last
         .fst()
@@ -903,9 +888,7 @@ fn a_lookup_in_a_pack_builds_no_name() {
         let at = dir.join(at);
         std::fs::create_dir_all(&at).unwrap();
         prelude_pack(&at, with)?;
-        let ir = slean_lean::env::pack_read::read_package(&at, &name("Init.Prelude"), true, 2)
-            .expect("the pack holds it")
-            .expect("its IR parts");
+        let ir = read_in(&at, "Init.Prelude", true, 2);
         let entries = ir.iter().last()?.fst().entries().clone();
         entries
             .iter()
@@ -982,8 +965,11 @@ fn a_closure_walked_before_is_not_read_again() {
     let walk = || {
         crate::env_fs_view::in_session(|| {
             let find = |m: &Name| {
-                let row = PackMat::open(&path)?.module_row(m).expect("its modules");
-                Ok(row.map(|row| (path.clone(), row)))
+                use slean_init::core_data::init::data::to_string::name::name_to_string;
+                let m = name_to_string(m.clone(), false);
+                let parts: Vec<&str> = m.as_str().split('.').collect();
+                let pack = open_pack(&path)?;
+                Ok(row_of(&pack, &parts).map(|row| (path.clone(), row)))
             };
             let imports = vec![name("Init.Tactics"), name("Init.Coe")];
             let held = held_by_packs(imports, &find).expect("the pack holds them");
@@ -1063,7 +1049,7 @@ fn difference(
 fn look_each_up(
     whole: &Path,
     alone: &Path,
-    m: &Name,
+    m: &str,
     looked_up: &mut std::collections::BTreeMap<String, usize>,
 ) {
     use lean_types::lean::environment::ModuleDataApi as _;
@@ -1071,8 +1057,7 @@ fn look_each_up(
     let lcnf_decls = ["baseExt", "monoExt"].map(|e| name(&format!("Lean.Compiler.LCNF.{e}")));
     for ir in [false, true] {
         let read = |dir: &Path| {
-            let parts = pr::read_package(dir, m, ir, usize::MAX);
-            let parts = parts.expect("the pack holds it").expect("its parts");
+            let parts = read_in(dir, m, ir, usize::MAX);
             let entries = parts.iter().flat_map(|p| {
                 let of_part = p.fst().entries().clone();
                 let of_part: Vec<_> = of_part
@@ -1141,7 +1126,7 @@ fn a_pack_held_module_s_entry_is_built_alone_when_looked_up() {
         dir
     });
     let mut looked_up = std::collections::BTreeMap::new();
-    look_each_up(&whole, &alone, &name("Init.Prelude"), &mut looked_up);
+    look_each_up(&whole, &alone, "Init.Prelude", &mut looked_up);
     assert_eq!(
         looked_up.len(),
         6,
@@ -1253,7 +1238,7 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
     let m1 = make_mod("SharedDemo.A", 11);
     let m2 = make_mod("SharedDemo.B", 22);
     let pkg_bytes = slean_pack::merge::package(&[&m1, &m2]).unwrap();
-    std::fs::write(dir.join("SharedDemo.package.slean"), &pkg_bytes).unwrap();
+    std::fs::write(dir.join(slean_pack::cdn::install::PACK_FILE), &pkg_bytes).unwrap();
 
     slean_lean::env::pack_read::release_open();
     let before_live = slean_lean::env::pack_read::live_shared_memos();
@@ -1272,14 +1257,8 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
             let b_chk = barrier_checked.clone();
             hs.push(s.spawn(move || {
                 slean_rt::init::lean_initialize_thread();
-                let a =
-                    slean_lean::env::pack_read::read_package(&dir, &name("SharedDemo.A"), false, 3)
-                        .expect("A present")
-                        .expect("A built");
-                let b =
-                    slean_lean::env::pack_read::read_package(&dir, &name("SharedDemo.B"), false, 3)
-                        .expect("B present")
-                        .expect("B built");
+                let a = read_in(&dir, "SharedDemo.A", false, 3);
+                let b = read_in(&dir, "SharedDemo.B", false, 3);
                 let a_addr = a.get(0).unwrap().as_obj().addr();
                 let b_addr = b.get(0).unwrap().as_obj().addr();
                 b_open.wait();

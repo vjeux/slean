@@ -7,6 +7,8 @@
 
 use slean_base::name;
 use slean_base::names::NameLit;
+use slean_pack::cdn::install::PACK_FILE;
+use slean_pack::install::CORE;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -94,7 +96,7 @@ fn slean_kcheck() -> Result<PathBuf, String> {
 /// checks every declaration of a self-contained pack
 /// with slean's kernel (here the package pack of one `prelude` module, which imports nothing), and
 /// refuses a pack one of whose modules imports a module it does not hold, naming both
-/// (`pkg/Pkg.slean`, whose `M` and `P` import `Init`).
+/// (`pkg/cdn.package.slean`, whose `M` and `P` import `Init`).
 fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
     std::fs::write(dir.join("K.lean"), PRELUDE_SOURCE).map_err(|e| e.to_string())?;
     compile(lean, dir, "K", "KN.slean", false)?;
@@ -138,7 +140,7 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
             pack.display()
         ));
     }
-    let foreign = dir.join("pkg/Pkg.slean");
+    let foreign = dir.join("pkg").join(PACK_FILE);
     let (ok, out) = run(&foreign)?;
     if ok || !out.contains("not self-contained") || !out.contains("imports Init") {
         return Err(format!(
@@ -147,7 +149,7 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
         ));
     }
     println!(
-        "ok: slean-kcheck --olean --pack accepted the {} declarations of a self-contained package pack, refused pkg/Pkg.slean ({})",
+        "ok: slean-kcheck --olean --pack accepted the {} declarations of a self-contained package pack, refused pkg/cdn.package.slean ({})",
         accepted.unwrap_or(0),
         out.lines()
             .find(|l| l.contains("not self-contained"))
@@ -436,6 +438,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     compiled_read(lean, dir)?;
     a_module_is_its_own_file_s(lean, dir)?;
     a_pack_of_two_modules_is_none_s_own(lean, dir)?;
+    a_package_in_two_directories(lean, dir)?;
     a_file_that_says_two_things_is_refused(lean, dir)?;
     constants_the_kernel_did_not_make_are_refused(lean, dir)?;
     Ok(())
@@ -474,8 +477,8 @@ fn a_module_is_its_own_file_s(lean: &Path, dir: &Path) -> Result<(), String> {
     two_s[48..80].copy_from_slice(&one_s[48..80]);
     put("modules/One.slean", one)?;
     put("modules/Two.slean", two)?;
-    put("packages/One.package.slean", one_s)?;
-    put("packages/Two.package.slean", two_s)?;
+    put(&format!("packages/{CORE}"), one_s)?;
+    put(&format!("packages/{PACK_FILE}"), two_s)?;
     let said = |dir: &Path, tool: &str, args: &[&str]| ran(lean, &own, dir, tool, args);
     for d in ["modules", "packages"] {
         let d = own.join(d);
@@ -506,9 +509,9 @@ fn a_module_is_its_own_file_s(lean: &Path, dir: &Path) -> Result<(), String> {
 }
 
 /// spec 017 FR74: a package's pack is no module's own file, whatever its name: `core` is no module, for stock Lean
-/// neither, and in a directory with a pack `Two.slean` of `One` and `Two` each name is its module's, for `lean`
-/// and `leanchecker` alike. One that says it is a module's own, of two modules or with its module's parts out of
-/// order, is refused by both.
+/// neither; nor is `Two` in a pack `Two.slean` of `One` and `Two`, and with the same pack where an install puts it each
+/// name is its module's, for `lean` and `leanchecker` alike. One that says it is a module's own, of two modules or with its
+/// module's parts out of order, is refused by both.
 fn a_pack_of_two_modules_is_none_s_own(lean: &Path, dir: &Path) -> Result<(), String> {
     let own = dir.join("two-in-one");
     let lib = own.join("lib");
@@ -533,6 +536,11 @@ fn a_pack_of_two_modules_is_none_s_own(lean: &Path, dir: &Path) -> Result<(), St
     write(&own.join("User.lean"), b"import Two\n#eval Two.n\n")?;
     write(&own.join("Core.lean"), b"import core\n")?;
     write(&lib.join("Two.slean"), &both)?;
+    let (code, out) = said("lean", &["User.lean"])?;
+    if code == 0 || !out.contains("unknown module prefix 'Two'") {
+        return Err(format!("a package pack as Two.slean: {code}\n{out}"));
+    }
+    write(&lib.join(PACK_FILE), &both)?;
     let (code, out) = said("lean", &["User.lean"])?;
     if code != 0 || out.trim() != "2" {
         return Err(format!(
@@ -586,6 +594,111 @@ fn a_pack_of_two_modules_is_none_s_own(lean: &Path, dir: &Path) -> Result<(), St
     }
     println!(
         "ok: a package's pack is no module's own, and a module's own holds one, its parts in order"
+    );
+    Ok(())
+}
+
+/// spec 017 FR79: a package that two directories of the search path have, one its root module `Solo` and the other
+/// `Solo.More` and another `Solo`: which of them `lean`, a program that `lean` runs and `leanchecker` take, and what they say of
+/// a module that isn't there, is what stock Lean's say of the same modules in `.olean` files, in either order and however slean
+/// has them.
+fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
+    let own = dir.join("two-directories");
+    let _ = std::fs::remove_dir_all(&own);
+    let write = |path: &str, text: &str| -> Result<(), String> {
+        let path = own.join(path);
+        let parent = path.parent().ok_or("a directory")?;
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    write("First/Solo.lean", "def solo := \"the first\"\n")?;
+    write("Second/Solo.lean", "def solo := \"the second\"\n")?;
+    write("Second/Solo/More.lean", "def more := \"below it\"\n")?;
+    write("UseRoot.lean", "import Solo\n#eval solo\n")?;
+    write("UseMore.lean", "import Solo.More\n#eval more\n")?;
+    write(
+        "Run.lean",
+        "import Solo\ndef main : IO Unit := IO.println solo\n",
+    )?;
+    let stock = slean_test_env::stock_lean()
+        .ok_or("stock Lean: set LEAN_SYSROOT")?
+        .join("bin/lean");
+    // Each directory's modules, as `form` has them, in `<form>/First` and `<form>/Second`.
+    let build = |form: &str, with: &Path, end: &str| -> Result<(), String> {
+        for d in ["First", "Second"] {
+            let to = own.join(form).join(d);
+            std::fs::create_dir_all(to.join("Solo")).map_err(|e| e.to_string())?;
+            let from = own.join(d);
+            let there = |m: &&str| from.join(format!("{m}.lean")).is_file();
+            for m in ["Solo", "Solo/More"].into_iter().filter(there) {
+                let out = to.join(format!("{m}{end}"));
+                compile(with, &from, m, &out.to_string_lossy(), end == ".olean")?;
+            }
+            // (the directory `Solo` is there with a module in it)
+            let _ = std::fs::remove_dir(to.join("Solo"));
+        }
+        Ok(())
+    };
+    build("stock", &stock, ".olean")?;
+    build("olean", lean, ".olean")?;
+    build("slean", lean, ".slean")?;
+    for d in ["First", "Second"] {
+        let packs = ["Solo", "Solo/More"].map(|m| own.join(format!("slean/{d}/{m}.slean")));
+        let packs = packs.iter().filter(|p| p.is_file());
+        let packs: Result<Vec<_>, _> = packs.map(|p| slean_pack::install::open(p)).collect();
+        let packs = packs.map_err(|e| e.to_string())?;
+        let packs: Vec<_> = packs.iter().map(|p| &**p).collect();
+        let pack = slean_pack::merge::package(&packs).map_err(|e| e.to_string())?;
+        let to = own.join("package").join(d);
+        std::fs::create_dir_all(&to).map_err(|e| e.to_string())?;
+        std::fs::write(to.join(PACK_FILE), pack).map_err(|e| e.to_string())?;
+    }
+    let mut asked = 0;
+    let mut differ = Vec::new();
+    for (first, second) in [("First", "Second"), ("Second", "First")] {
+        // what the first form's tool says, with its directories named the same
+        let said = |with: &Path, forms: [&str; 2], tool: &str, args: &[&str]| {
+            let dirs = [
+                own.join(forms[0]).join(first),
+                own.join(forms[1]).join(second),
+            ];
+            let path = std::env::join_paths(&dirs).map_err(|e| e.to_string())?;
+            let (code, mut out) = ran(with, &own, Path::new(&path), tool, args)?;
+            for (d, name) in dirs.iter().zip([first, second]) {
+                out = out.replace(&*d.to_string_lossy(), name);
+            }
+            Ok::<_, String>((code, out))
+        };
+        for (tool, args) in [
+            ("lean", &["UseRoot.lean"][..]),
+            ("lean", &["UseMore.lean"]),
+            ("lean", &["--run", "Run.lean"]),
+            ("leanchecker", &["Solo"]),
+            ("leanchecker", &["Solo.More"]),
+        ] {
+            let stock_s = said(&stock, ["stock", "stock"], tool, args)?;
+            for a in ["olean", "slean", "package"] {
+                for b in ["olean", "slean", "package"] {
+                    let ours = said(lean, [a, b], tool, args)?;
+                    asked += 1;
+                    if ours != stock_s {
+                        differ.push(format!(
+                            "{tool} {args:?}, {first} in {a}, {second} in {b}:\n  stock: {stock_s:?}\n  slean: {ours:?}"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    if !differ.is_empty() {
+        return Err(format!(
+            "a package in two directories: {} of {asked} answers differ:\n{}",
+            differ.len(),
+            differ.join("\n")
+        ));
+    }
+    println!(
+        "ok: a package in two directories of the search path: {asked} answers, each stock Lean's"
     );
     Ok(())
 }
@@ -1009,7 +1122,7 @@ fn compiled_read(lean: &Path, dir: &Path) -> Result<(), String> {
 }
 
 /// spec 017 FR54: the module packs `MN.slean` and `PN.slean` (modules `M` and `P`, the files
-/// they were compiled from) merged into a package pack `pkg/Pkg.slean`, imported from it alone.
+/// they were compiled from) merged into a package pack `pkg/cdn.package.slean`, imported from it alone.
 fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     let read = |n: &str| -> Result<slean_pack::raw::Pack, String> {
         let p = dir.join(format!("{n}.slean"));
@@ -1020,7 +1133,7 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     let pkg = slean_pack::merge::package(&[&m, &p]).map_err(|e| format!("merge: {e}"))?;
     let lib = dir.join("pkg");
     std::fs::create_dir_all(&lib).map_err(|e| e.to_string())?;
-    std::fs::write(lib.join("Pkg.slean"), pkg).map_err(|e| e.to_string())?;
+    std::fs::write(lib.join(PACK_FILE), pkg).map_err(|e| e.to_string())?;
     let user = dir.join("pkg-user");
     std::fs::create_dir_all(&user).map_err(|e| e.to_string())?;
     // spec 017 FR59: P's docstring and declaration ranges, entries the package pack's import
@@ -1066,7 +1179,7 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
         ));
     }
     println!(
-        "ok: a file importing M and P reads them from the package pack pkg/Pkg.slean alone, P's docstring and ranges when asked for"
+        "ok: a file importing M and P reads them from the package pack pkg/cdn.package.slean alone, P's docstring and ranges when asked for"
     );
     // spec 017 FR59: an `--incr-save` snapshot of a file importing P holds P's deferred entries
     // (its compiler declarations), which `--incr-load` then compiles a changed command with.

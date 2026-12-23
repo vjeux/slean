@@ -1,7 +1,7 @@
 //! slean_lean::env::fs_view: what an import knows of the files it reads (spec 044 FR22).
 
 use slean_lean::env::fs_view::{
-    begin_import_in, current_epoch, exists, file_id, is, is_dir, now, pack,
+    Import, begin_import_in, current_epoch, exists, file_id, is, is_dir, now, pack,
 };
 use std::path::{Path, PathBuf};
 
@@ -56,6 +56,11 @@ fn an_import_is_answered_by_nothing_before_it_began() {
     });
 }
 
+/// Waits until the last change of a directory is long enough ago for a listing to be believed.
+fn let_it_settle() {
+    std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(50));
+}
+
 /// spec 044 FR22: an import reads a directory once: a file made in it after the import first asked
 /// is not seen until the next import, which sees it, as it sees a file removed; a thread outside
 /// any import is answered by the file system every time.
@@ -71,6 +76,7 @@ fn an_import_reads_a_directory_once() {
         std::fs::remove_file(d.join("a.olean")).unwrap();
         assert!(!exists(&d.join("a.olean")));
         put(&d.join("a.olean"), b"a");
+        let_it_settle();
         begin_import_in(Vec::new());
         assert!(exists(&d.join("a.olean")));
         assert!(!exists(&d.join("b.olean")));
@@ -91,6 +97,25 @@ fn an_import_reads_a_directory_once() {
     });
 }
 
+/// spec 044 FR22: what isn't in the listing of a directory that was written to a moment ago is asked for by itself. On btrfs
+/// a file that is always there, renamed over the one before while the directory is listed, is missing from the listing (1 of
+/// 100 while a module was built again and again): an import found no such module, or took an older one for it.
+#[test]
+fn a_listing_is_believed_once_its_directory_is_left_alone() {
+    in_session(|| {
+        let d = scratch("written-to");
+        let (a, b) = (d.join("a.olean"), d.join("b.olean"));
+        put(&a, b"a");
+        begin_import_in(Vec::new());
+        assert!(exists(&a) && !exists(&b));
+        // (as if it had been there)
+        put(&b, b"b");
+        assert!(exists(&b));
+        assert!(file_id(&b).is_some());
+        let _ = std::fs::remove_dir_all(&d);
+    });
+}
+
 /// spec 044 FR22: a program's question about the files (`now`) is answered by the file system,
 /// while an import of its session runs too (an initializer asks in it, another thread beside it);
 /// what the import saw answers for its modules' parts alone.
@@ -105,7 +130,7 @@ fn a_programs_question_is_answered_by_the_file_system() {
         put(&b, b"b");
         std::fs::remove_file(&a).unwrap();
         assert!(now(|| exists(&b)) && !now(|| exists(&a)));
-        assert!(exists(&a) && !exists(&b), "a part of the import's");
+        assert!(exists(&a), "a part of the import's");
         let _ = std::fs::remove_dir_all(&d);
     });
 }
@@ -374,7 +399,8 @@ fn concurrent_sessions_share_dir_and_root_lookups_without_epoch_thrash() {
                     assert!(slean_lean::env::fs_view::is_dir(
                         &sp_paths[60].join("TargetPkg")
                     ));
-                    assert!(slean_lean::env::pack_read::package_packs(&sp_paths[0]).is_empty());
+                    let packs = slean_pack::held::packages(&Import, &sp_paths[0]);
+                    assert_eq!(packs.count(), 0);
                     let found =
                         slean_lean::data::util::path::find_with_ext(sp.clone(), &ext, m.clone())
                             .unwrap();

@@ -27,9 +27,8 @@ use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
 use lean_types::{List, ListApi, Prod, ProdApi};
 use slean_base::hash::table::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_base::names::NameLit;
-use slean_base::part::Part;
 use slean_pack::format::{Profile, Ref, value_kind};
-use slean_pack::held::Is;
+use slean_pack::held::{Found, Held, Is, Now, module_in, packages};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
 use slean_term::decl;
@@ -37,7 +36,8 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
+/// The first parts of a module, each with the region it's in.
+pub type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
 
 /// A pack open in this process and what was built of it: its rows' objects, persistent, by id.
 pub struct PackMat {
@@ -863,10 +863,19 @@ thread_local! {
 /// The pack at `path` as an import opens it ([`crate::env::fs_view::pack`]), or why it cannot be read: one of another
 /// number (spec 017 FR73) in the words stock Lean has for an `.olean` that another version wrote.
 pub fn open_pack(path: &Path) -> Result<Arc<Pack>, IoError> {
-    crate::env::fs_view::pack(path).map_err(|e| match e.of_pack() {
+    crate::env::fs_view::pack(path).map_err(|e| unread(path, &e))
+}
+
+fn unread(path: &Path, e: &slean_pack::install::Error) -> IoError {
+    match e.of_pack() {
         Some(Error::Made) => made_by_another(path),
         _ => fail(path, e.what()),
-    })
+    }
+}
+
+/// The error of an import that looks for a module where the pack that may have it can't be read (`slean_pack::held`).
+pub(crate) fn unread_package(e: slean_pack::held::Unread) -> IoError {
+    unread(e.path(), &e)
 }
 
 fn fail(path: &Path, e: &dyn std::fmt::Display) -> IoError {
@@ -874,7 +883,7 @@ fn fail(path: &Path, e: &dyn std::fmt::Display) -> IoError {
 }
 
 /// Stock Lean's error for a module file that another version wrote.
-fn made_by_another(path: &Path) -> IoError {
+pub(crate) fn made_by_another(path: &Path) -> IoError {
     let e = Error::Made;
     crate::env::module_data::user_error(&format!("failed to read file '{}', {e}", path.display()))
 }
@@ -882,15 +891,7 @@ fn made_by_another(path: &Path) -> IoError {
 /// spec 017 FR73: the error for a module of the search-path directory `dir` that no file this slean reads
 /// holds, when a package pack there has another number: the module may be in it.
 pub fn in_another_s(dir: &Path) -> Option<IoError> {
-    let files = std::fs::read_dir(dir).ok()?;
-    let mut others: Vec<PathBuf> = files
-        .flatten()
-        .map(|f| f.path())
-        .filter(|p| Part::Slean.is(p))
-        .filter(|p| slean_pack::held::is_another_s_package(p))
-        .collect();
-    others.sort();
-    others.first().map(|p| made_by_another(p))
+    slean_pack::held::another_s_package(dir).map(|p| made_by_another(&p))
 }
 
 fn bad(m: String) -> Error {
@@ -1077,23 +1078,6 @@ impl PackMat {
     }
 }
 
-impl PackMat {
-    /// The module row of the module named `m` in this pack, if it holds it: its INDEX's rows of
-    /// `m`'s `Name.hash`, the names compared.
-    pub fn module_row(&self, m: &Name) -> Result<Option<u32>, Error> {
-        let hash = m.as_obj().ctor().map_or(1723, |c| c.u64(0));
-        let index = slean_pack::index::Index::of(&self.pack)?;
-        let modules = self.pack.modules()?;
-        let tt = TermTables::of(&self.pack)?;
-        for row in index.modules(hash) {
-            if name_is(&tt, modules.get(row)?.name, m)? {
-                return Ok(Some(row));
-            }
-        }
-        Ok(None)
-    }
-}
-
 /// Whether name row `id` of a pack is the name `m`.
 fn name_is(tt: &TermTables<'_>, id: u32, m: &Name) -> Result<bool, Error> {
     Ok(cmp_name(tt, id, m)?.is_eq())
@@ -1128,55 +1112,31 @@ fn cmp_name(tt: &TermTables<'_>, mut id: u32, m: &Name) -> Result<std::cmp::Orde
     }
 }
 
-/// The package packs of a search-path directory: its `*.slean` files whose profile is a package
-/// pack's (`lib/lean/core.slean`, the CDN's `cdn.package.slean`), found once an import
-/// (spec 044 FR22).
-pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
-    static FOUND: crate::env::fs_view::Facts<(u64, Arc<Vec<PathBuf>>)> =
-        crate::env::fs_view::Facts::new();
-    crate::env::fs_view::once_an_import(&FOUND, dir, || {
-        let mut out = Vec::new();
-        // A directory one of whose packs could not be made raw is listed again next time (a
-        // long-lived process, a session worker or Lake, keeps no listing a passing failure made).
-        let mut failed = false;
-        if let Ok(rd) = std::fs::read_dir(dir) {
-            let mut files: Vec<PathBuf> = rd
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| Part::Slean.is(p) && p.is_file())
-                .collect();
-            files.sort();
-            for f in files {
-                match crate::env::fs_view::pack(&f) {
-                    Ok(pack) if pack.profile == Profile::Package as u8 => out.push(f),
-                    Err(e) if is_package_pack(&f) => {
-                        failed = true;
-                        slean_base::eprintln!("slean: {e}");
-                    }
-                    _ => {}
-                }
-            }
-        }
-        (Arc::new(out), !failed)
-    })
+/// Where an import with the search path `sp` finds the module `m` (`slean_pack::held`), for a reader that has to read what
+/// an import reads (`leanchecker`, spec 017 FR74): the first of its `.olean` files, or where it would be, and where it is.
+pub fn find_module(sp: &List<FilePath>, m: &Name) -> Result<(PathBuf, Option<Found>), IoError> {
+    find_at(crate::data::util::path::find_olean_on(sp, m)?, m)
 }
 
-/// Where an import finds a module (spec 017 FR54, DEC-12).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Found {
-    /// In `.olean` files, the first of this path.
-    Files(PathBuf),
-    /// In the pack at this path, at this module row.
-    Pack(PathBuf, u32),
+/// [`find_module`] on the import's own search path.
+pub(crate) fn find(m: &Name) -> Result<(PathBuf, Option<Found>), IoError> {
+    find_at(crate::data::util::path::find_olean_own(m.clone())?, m)
 }
 
-/// spec 017 FR74: where an import with the search path `sp` finds the module `m`, for a reader that has to
-/// read what an import reads (`leanchecker`).
-pub fn find_module(sp: &List<FilePath>, m: &Name) -> Result<Found, IoError> {
-    let olean = crate::data::util::path::find_olean_on(sp, m)?;
+/// The module `m`, whose first `.olean` file would be `olean`.
+pub(crate) fn find_at(olean: FilePath, m: &Name) -> Result<(PathBuf, Option<Found>), IoError> {
     let olean = PathBuf::from(olean.to_string().as_str());
-    let pack = locate(m, &olean).map(|(pack, row)| Found::Pack(pack, row));
-    Ok(pack.unwrap_or(Found::Files(olean)))
+    let parts = crate::env::native_slean::components(m).unwrap_or_default();
+    let dir = slean_base::modname::dir_of(&olean, &parts);
+    let Some(dir) = dir else {
+        return Ok((olean, None));
+    };
+    let mut found = module_in(&crate::env::fs_view::Import, dir, &parts).map_err(unread_package)?;
+    if found.is_none() {
+        // (it may have been built since the import began: stock Lean, which asks as it comes to the module, finds it)
+        found = module_in(&Now, dir, &parts).map_err(unread_package)?;
+    }
+    Ok((olean, found))
 }
 
 /// Whether the file at `path` is a pack: a module's, a package's, or another slean's.
@@ -1189,108 +1149,17 @@ pub fn is_package_pack(path: &Path) -> bool {
     crate::env::fs_view::is(path) == Is::Package
 }
 
-/// What the files of the module whose `.olean` path is `olean` say of the packs that may hold it
-/// (spec 017 DEC-12, every reader's order), as the import sees the file system.
-pub fn own_files(olean: &Path) -> slean_pack::held::Own {
-    use crate::env::fs_view::{exists, is};
-    slean_pack::held::own_by(olean, exists, is)
-}
-
-/// spec 017 FR54: the package pack that holds the module whose `.olean` path (as `findOLean` gives
-/// it) is `olean`: one of the packs of the nearest directory above it that has package packs, the
-/// module named by the path below that directory; `None` when none holds it.
-pub fn holder_of(olean: &Path) -> Option<PathBuf> {
-    holder_row(olean).map(|(p, _)| p)
-}
-
-/// [`holder_of`] with the module's row in the pack.
-fn holder_row(olean: &Path) -> Option<(PathBuf, u32)> {
-    // spec 017 DEC-12: no package pack holds a module whose own files are there
-    if own_files(olean) != slean_pack::held::Own::Unsaid {
-        return None;
-    }
-    let mut dir = olean.parent();
-    while let Some(d) = dir {
-        let packs = package_packs(d);
-        if !packs.is_empty() {
-            let stem = olean.with_extension("");
-            let rel = stem.strip_prefix(d).ok()?;
-            // Fast negative filter: skip opening/scanning multi-GiB package packs when none of `d`'s packs hold `rel`'s root.
-            if let Some(first) = rel.components().next().and_then(|c| c.as_os_str().to_str())
-                && !package_holds_root(d, first)
-            {
-                return None;
-            }
-            let mut m = c::name_anonymous();
-            for comp in rel.components() {
-                m = c::name_str(m, LString::new(&comp.as_os_str().to_string_lossy()));
-            }
-            return packs.iter().find_map(|p| {
-                let row = PackMat::open(p).ok()?.module_row(&m).ok()??;
-                Some((p.clone(), row))
-            });
-        }
-        dir = d.parent();
-    }
-    None
-}
-
-/// spec 017 FR45, FR54: the package pack that holds the module part file `path` (a module's
-/// `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` or `.ir`, at the path `findOLean` gives
-/// it), when the module has that part: what `IO.FS.realPath`, `IO.FS.metadata` and `pathExists`
-/// answer for it (slean-rt's virtual file hook), as for a part a store holds.
-pub fn part_holder(path: &Path) -> Option<PathBuf> {
-    let (stem, part) = Part::split(path.to_str()?)?;
-    let level = part.level()?;
-    let (pack, row) = holder_row(&Part::Olean.at(stem))?;
-    PackMat::open(&pack)
-        .ok()?
-        .has_part(row, level)
-        .then_some(pack)
-}
-
 /// spec 017 FR54: the modules the package packs of the search-path directory `dir` hold, each as
 /// the path of its `.olean` under `dir` without the extension (what `findAllWithExt` lists them
 /// as).
-pub fn package_modules(dir: &Path) -> Vec<String> {
+pub fn package_modules(dir: &Path) -> Result<Vec<String>, IoError> {
     let mut out = Vec::new();
-    for path in package_packs(dir).iter() {
-        if let Ok(pack) = PackMat::open(path) {
-            out.extend(pack.module_paths().unwrap_or_default());
-        }
+    for pack in packages(&crate::env::fs_view::Import, dir) {
+        let (path, _) = pack.map_err(unread_package)?;
+        let modules = PackMat::open(&path)?.module_paths();
+        out.extend(modules.map_err(|e| fail(&path, &e))?);
     }
-    out
-}
-
-/// Whether a package pack of the search-path directory `dir` holds a module of the root package
-/// `pkg` (`findOLean`'s root, `Init` of `Init.Data.List`), its roots read again only when its
-/// package packs change (spec 044 FR22: shared by a process's threads and sessions).
-pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
-    // (the packs read, each by its path and what it was, and the roots they hold)
-    type Roots = (Vec<(PathBuf, Option<Key>)>, HashSet<String>);
-    static ROOTS: crate::env::fs_view::Facts<Arc<Roots>> = crate::env::fs_view::Facts::new();
-    let packs: Vec<_> = package_packs(dir)
-        .iter()
-        .map(|p| (p.clone(), pack_id(p)))
-        .collect();
-    if packs.is_empty() {
-        return false;
-    }
-    if let Some(held) = ROOTS.get(dir)
-        && held.0 == packs
-    {
-        return held.1.contains(pkg);
-    }
-    let mut roots = HashSet::default();
-    for (path, _) in &packs {
-        let Ok(pack) = PackMat::open(path) else {
-            continue;
-        };
-        let _ = pack.roots(&mut roots);
-    }
-    let holds = roots.contains(pkg);
-    ROOTS.put(dir, Arc::new((packs, roots)));
-    holds
+    Ok(out)
 }
 
 impl PackMat {
@@ -1323,68 +1192,26 @@ impl PackMat {
     }
 }
 
-impl PackMat {
-    /// Adds the root package of each of the pack's modules to `out`.
-    fn roots(&self, out: &mut HashSet<String>) -> Result<(), Error> {
-        let tt = TermTables::of(&self.pack)?;
-        let modules = self.pack.modules()?;
-        for row in 0..modules.len() {
-            let mut n = modules.get(row)?.name;
-            let mut root = None;
-            loop {
-                match tt.name(n)?.view() {
-                    slean_term::NameView::Anonymous => break,
-                    slean_term::NameView::Str(p, s) => {
-                        root = Some(tt.str(s.0)?.to_owned());
-                        n = p.0;
-                    }
-                    slean_term::NameView::Num(p, k) => {
-                        root = Some(tt.name_number_digits(k)?.into_owned());
-                        n = p.0;
-                    }
-                }
-            }
-            if let Some(r) = root {
-                out.insert(r);
-            }
+/// spec 017 FR54: the parts of the module that is in the pack `held` (its data parts, or with `ir` its IR parts), the first
+/// `limit` of them.
+pub fn read(held: &Held, ir: bool, limit: usize) -> Result<Parts, IoError> {
+    let (path, row) = match held {
+        Held::Own(own) => {
+            crate::env::native_slean::note_held(own);
+            return read_parts(own, ir, limit);
         }
-        Ok(())
-    }
-}
-
-/// spec 017 FR54: the parts of module `m` (its data parts, or with `ir` its IR parts) from a
-/// package pack of the search-path directory `dir` that holds it; `None` when none holds it.
-pub fn read_package(
-    dir: &Path,
-    m: &Name,
-    ir: bool,
-    limit: usize,
-) -> Option<Result<Parts, IoError>> {
-    for path in package_packs(dir).iter() {
-        let pack = match PackMat::open(path) {
-            Ok(p) => p,
-            Err(e) => return Some(Err(e)),
-        };
-        match pack.module_row(m) {
-            Ok(Some(row)) => {
-                let id = pack.pack.key();
-                let total = pack.part_count(row, ir);
-                let need = limit.min(total);
-                let _flight = match claim_or_wait_part((id, row, ir), need) {
-                    Ok(p) => return Some(Ok(p)),
-                    Err(g) => g,
-                };
-                let parts = match parts_to(&pack, path, row, ir, need, total) {
-                    Ok(p) => p,
-                    Err(e) => return Some(Err(e)),
-                };
-                return Some(Ok(preloaded_parts(id, row, ir, need).unwrap_or(parts)));
-            }
-            Ok(None) => {}
-            Err(e) => return Some(Err(fail(path, &e))),
-        }
-    }
-    None
+        Held::Package(path, row) => (path, *row),
+    };
+    let pack = PackMat::open(path)?;
+    let id = pack.pack.key();
+    let total = pack.part_count(row, ir);
+    let need = limit.min(total);
+    let _flight = match claim_or_wait_part((id, row, ir), need) {
+        Ok(p) => return Ok(p),
+        Err(g) => g,
+    };
+    let parts = parts_to(&pack, path, row, ir, need, total)?;
+    Ok(preloaded_parts(id, row, ir, need).unwrap_or(parts))
 }
 
 /// The parts of the module's own pack at `path` ([`PackMat::parts_of`] of its one module, [`Pack::open`]).
@@ -2255,8 +2082,12 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
         });
     }
     let find = |m: &Name| {
-        let olean = crate::data::util::path::find_olean_own(m.clone())?;
-        Ok(locate(m, Path::new(olean.to_string().as_str())))
+        Ok(match find(m)?.1 {
+            Some(Found::Held(held)) => Some((held.path().to_path_buf(), held.row())),
+            // (its reading says so)
+            Some(Found::Other(own)) => Some((own, 0)),
+            Some(Found::Files(_)) | None => None,
+        })
     };
     // each module a pack holds, not built yet
     let jobs = held_by_packs(imports, &find)?
@@ -2537,29 +2368,6 @@ fn walked() -> &'static crate::sync::RwLock<HashMap<Arc<str>, Arc<Walked>>> {
     static W: crate::sync::OnceLock<crate::sync::RwLock<HashMap<Arc<str>, Arc<Walked>>>> =
         crate::sync::OnceLock::new();
     W.get_or_init(Default::default)
-}
-
-/// The pack holding module `m` whose `.olean` path is `olean`, and its module row: its own, else a
-/// package pack of the search-path directory its root resolves to (spec 017 FR54, DEC-12's order).
-fn locate(m: &Name, olean: &Path) -> Option<(PathBuf, u32)> {
-    let file = olean.to_string_lossy();
-    let dir = crate::env::native_slean::search_dir(m, &file)?;
-    match own_files(olean) {
-        // (one of another number: its reading says so)
-        slean_pack::held::Own::Pack(own) | slean_pack::held::Own::Other(own) => {
-            return Some((own, 0));
-        }
-        slean_pack::held::Own::Apart => return None,
-        slean_pack::held::Own::Unsaid => {}
-    }
-    for path in package_packs(Path::new(dir)).iter() {
-        if let Ok(p) = PackMat::open(path)
-            && let Ok(Some(row)) = p.module_row(m)
-        {
-            return Some((path.clone(), row));
-        }
-    }
-    None
 }
 
 impl PackMat {

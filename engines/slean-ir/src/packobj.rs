@@ -86,19 +86,13 @@ impl PackSrc {
     }
 
     /// The row of module `m` in this pack: a module pack's one module, or a package pack's
-    /// module of that name (found through its INDEX by its name's hash).
+    /// module of that name.
     pub fn module_row(&self, m: &Name) -> Option<u32> {
         let modules = self.pack.modules().ok()?;
         if self.pack.profile == slean_pack::format::Profile::Module as u8 {
             return (modules.len() == 1).then_some(0);
         }
-        let (tt, _) = self.views().ok()?;
-        let index = slean_pack::index::Index::of(&self.pack).ok()?;
-        index.modules(m.lean_hash()).find(|&row| {
-            modules
-                .get(row)
-                .is_ok_and(|r| name_is(tt, r.name, m).unwrap_or(false))
-        })
+        slean_pack::held::row_of(&self.pack, &crate::fileenv::parts_of(m))
     }
 
     /// The name of its module `row`.

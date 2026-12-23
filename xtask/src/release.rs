@@ -1709,7 +1709,7 @@ fn identical_modules(
             .map_err(|e| e.to_string())?
             .with_extension("");
         let name = stem.to_string_lossy().replace(['/', '\\'], ".");
-        let ours = slean_pack::held::module_files(&slean_pack::held::Held::Own(m.clone()), &name)?;
+        let ours = slean_pack::held::module_files(&slean_pack::held::Held::Own(m.clone()))?;
         let ok = slean_base::part::Part::LEVELS.iter().all(|part| {
             let theirs = std::fs::read(part.at(reference.join(&stem)));
             ours.iter().find(|p| p.0 == *part).map(|p| &p.1) == theirs.ok().as_ref()

@@ -1,18 +1,103 @@
-//! spec 017 FR45, FR54 (DEC-9): where a module is held natively, as `lean` finds it ([`own_by`]'s
-//! order: its `.olean` files, its own `.slean`, a module pack, else a package pack of its
-//! search-path directory), and what Lake's native builds read of it: its part files, its content id
-//! and Lake's hashes of its parts.
+//! spec 017 FR54 (DEC-9, DEC-12): **where a module is**, the one answer to it: for an import and `leanchecker`, for a
+//! program's code, for Lake and for a program that asks for a module's file.
+//!
+//! Of the directories searched, a module is in the first that has its package ([`directory`]), and nowhere else, as in stock
+//! Lean's `findOLean`. There it's the last written of the files that may hold it ([`own_by`]): its `.olean` files, its own
+//! `.slean`, or a package's pack ([`PACKAGES`]). Whoever asks brings their own view of the file system ([`View`]).
+//!
+//! And what Lake's native builds read of a module: its part files, its content id and Lake's hashes of its parts.
 
+use crate::format::Profile;
+use crate::raw::Pack;
+use crate::terms::TermTables;
 use crate::{adapter, install};
 use slean_base::file::written;
+use slean_base::modname;
 use slean_base::part::Part;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-/// Where a module is held natively.
+/// How whoever looks for a module sees the file system.
+pub trait View {
+    /// Whether there's something at `path`.
+    fn exists(&self, path: &Path) -> bool;
+    /// Whether there's a directory at `path`.
+    fn is_dir(&self, path: &Path) -> bool;
+    /// What the file at `path` is.
+    fn is(&self, path: &Path) -> Is;
+    /// The pack in the file at `path`.
+    fn pack(&self, path: &Path) -> Result<Arc<Pack>, Unread>;
+}
+
+/// Why a pack that's there can't be read. It may have the module that's looked for, so whoever looks can't say where that is.
+pub type Unread = Arc<install::Error>;
+
+/// As the file system is now.
+pub struct Now;
+
+impl View for Now {
+    fn exists(&self, path: &Path) -> bool {
+        path.exists()
+    }
+    fn is_dir(&self, path: &Path) -> bool {
+        path.is_dir()
+    }
+    fn is(&self, path: &Path) -> Is {
+        is(path)
+    }
+    fn pack(&self, path: &Path) -> Result<Arc<Pack>, Unread> {
+        install::open(path)
+    }
+}
+
+/// The same, what's asked observed (spec 031 FR106: what a recorded `lake build` looked for, absent files included).
+pub struct Observed;
+
+impl View for Observed {
+    fn exists(&self, path: &Path) -> bool {
+        slean_base::observe::exists(path)
+    }
+    fn is_dir(&self, path: &Path) -> bool {
+        slean_base::observe::is_dir(path)
+    }
+    fn is(&self, path: &Path) -> Is {
+        match slean_base::observe::is_file(path) {
+            true => is(path),
+            false => Is::None,
+        }
+    }
+    fn pack(&self, path: &Path) -> Result<Arc<Pack>, Unread> {
+        install::open(path)
+    }
+}
+
+/// Where a module is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// In its `.olean` files, of which this is the first.
+    Files(PathBuf),
+    /// In a pack.
+    Held(Held),
+    /// In its own `.slean`, which a slean with another number made (spec 017 FR73): a build makes it again, and nothing
+    /// else can read it.
+    Other(PathBuf),
+}
+
+impl Found {
+    /// The first of its `.olean` files, when it's in such files.
+    pub fn files(self) -> Option<PathBuf> {
+        match self {
+            Found::Files(olean) => Some(olean),
+            Found::Held(_) | Found::Other(_) => None,
+        }
+    }
+}
+
+/// The pack that a module is in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Held {
-    /// A package pack of its search-path directory (`lib/lean/core.slean`, a CDN install's).
-    Package(PathBuf),
+    /// Its package's, or Lean's own library (`lib/lean/core.slean`, a CDN install's), at this module row.
+    Package(PathBuf, u32),
     /// Its own `.slean`, a module pack (`lean -o M.slean`).
     Own(PathBuf),
 }
@@ -21,24 +106,181 @@ impl Held {
     /// The pack's file.
     pub fn path(&self) -> &Path {
         match self {
-            Held::Package(p) | Held::Own(p) => p,
+            Held::Package(p, _) | Held::Own(p) => p,
+        }
+    }
+
+    /// The module's row in the pack.
+    pub fn row(&self) -> u32 {
+        match self {
+            Held::Package(_, row) => *row,
+            Held::Own(_) => 0,
         }
     }
 }
 
-/// What the files beside a module's `.olean` path say of the packs that may hold it ([`own_by`]).
+/// What the packs are called that hold the modules of a whole directory, in the order they're asked: Lean's own library,
+/// and what an install of a package brought.
+pub const PACKAGES: [&str; 2] = [install::CORE, crate::cdn::install::PACK_FILE];
+
+/// The package packs of the directory `dir`, each with its path, but for one that a slean with another number made
+/// ([`another_s_package`]).
+pub fn packages(
+    view: &impl View,
+    dir: &Path,
+) -> impl Iterator<Item = Result<(PathBuf, Arc<Pack>), Unread>> {
+    PACKAGES.iter().filter_map(move |name| {
+        let path = dir.join(name);
+        if !view.exists(&path) {
+            return None;
+        }
+        match view.pack(&path) {
+            Ok(pack) => (pack.profile == Profile::Package as u8).then_some(Ok((path, pack))),
+            // (a module may be called `core`, and hidden)
+            Err(e) => {
+                let ours = !matches!(e.of_pack(), Some(crate::raw::Error::Made));
+                (ours && view.is(&path) == Is::Package).then_some(Err(e))
+            }
+        }
+    })
+}
+
+/// A package's pack in `dir` that a slean with another number made: whatever isn't found there may be in it.
+pub fn another_s_package(dir: &Path) -> Option<PathBuf> {
+    let mut packs = PACKAGES.iter().map(|name| dir.join(name));
+    packs.find(|p| is(p) == Is::Package && is_another_s(p))
+}
+
+/// Whether `dir` has the directory `name`, or would have it if the modules of its package packs were files.
+pub fn has_directory(view: &impl View, dir: &Path, name: &str) -> Result<bool, Unread> {
+    Ok(view.is_dir(&dir.join(name)) || packs_have_directory(view, dir, name)?)
+}
+
+fn packs_have_directory(view: &impl View, dir: &Path, name: &str) -> Result<bool, Unread> {
+    for pack in packages(view, dir) {
+        if pack?.1.packages().contains(name) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Whether `dir` has the package `root`: a directory of that name or the module `root`, as files or in a pack. (The packs
+/// are asked last: one that can't be read is no matter where the files say it.)
+pub fn has_package(view: &impl View, dir: &Path, root: &str) -> Result<bool, Unread> {
+    Ok(view.is_dir(&dir.join(root))
+        || module_in(view, dir, &[root])?.is_some()
+        || packs_have_directory(view, dir, root)?)
+}
+
+/// The directory of `dirs` that an import finds the modules of the package `root` in: the first that [`has_package`],
+/// whether or not it has the module that's asked for (stock Lean's `findRoot`).
+pub fn directory<'a, D: AsRef<Path>>(
+    view: &impl View,
+    dirs: &'a [D],
+    root: &str,
+) -> Result<Option<&'a Path>, Unread> {
+    for dir in dirs.iter().map(AsRef::as_ref) {
+        if has_package(view, dir, root)? {
+            return Ok(Some(dir));
+        }
+    }
+    Ok(None)
+}
+
+/// The module of the components `parts` in the directory `dir`.
+pub fn module_in<S: AsRef<str>>(
+    view: &impl View,
+    dir: &Path,
+    parts: &[S],
+) -> Result<Option<Found>, Unread> {
+    let olean = modname::file(dir, parts, Part::Olean);
+    Ok(match own_by(&olean, view) {
+        Own::Files => Some(Found::Files(olean)),
+        Own::Pack(own) => Some(Found::Held(Held::Own(own))),
+        Own::Other(own) => Some(Found::Other(own)),
+        Own::Nothing => None,
+        Own::Unsaid => {
+            for pack in packages(view, dir) {
+                let (path, pack) = pack?;
+                if let Some(row) = row_of(&pack, parts) {
+                    return Ok(Some(Found::Held(Held::Package(path, row))));
+                }
+            }
+            None
+        }
+    })
+}
+
+/// The module of the components `parts` on the search path `dirs`: [`module_in`] its package's [`directory`].
+pub fn module_on<D: AsRef<Path>, S: AsRef<str>>(
+    view: &impl View,
+    dirs: &[D],
+    parts: &[S],
+) -> Result<Option<Found>, Unread> {
+    let Some(root) = parts.first() else {
+        return Ok(None);
+    };
+    match directory(view, dirs, root.as_ref())? {
+        Some(dir) => module_in(view, dir, parts),
+        None => Ok(None),
+    }
+}
+
+/// The module that the file at `path`, one of its parts or its `.ilean`, would be of if it was there, whichever directory it was
+/// looked for in: `stem` is `path` without the extension.
+pub(crate) fn module_at(stem: &Path) -> Option<Held> {
+    match own_by(&Part::Olean.at(stem), &Now) {
+        Own::Pack(own) => return Some(Held::Own(own)),
+        Own::Files | Own::Nothing | Own::Other(_) => return None,
+        Own::Unsaid => {}
+    }
+    stem.ancestors().skip(1).find_map(|dir| {
+        let parts = stem.strip_prefix(dir).ok()?.iter();
+        let parts: Vec<&str> = parts.map(|c| c.to_str()).collect::<Option<_>>()?;
+        packages(&Now, dir)
+            .flatten()
+            .find_map(|(path, pack)| Some(Held::Package(path, row_of(&pack, &parts)?)))
+    })
+}
+
+/// The row of the module of the components `parts` in the package's pack `pack`, by its index.
+pub fn row_of<S: AsRef<str>>(pack: &Pack, parts: &[S]) -> Option<u32> {
+    let modules = pack.modules().ok()?;
+    let tt = TermTables::of(pack).ok()?;
+    let index = crate::index::Index::of(pack).ok()?;
+    let is = |row: &u32| {
+        let name = modules.get(*row).ok().map(|m| m.name);
+        name.is_some_and(|name| is_named(&tt, name, parts) == Some(true))
+    };
+    index.modules(modname::hash(parts)).find(is)
+}
+
+/// Whether the name at row `id` has the components `parts`.
+fn is_named<S: AsRef<str>>(tt: &TermTables<'_>, mut id: u32, parts: &[S]) -> Option<bool> {
+    use slean_term::NameView;
+    for part in parts.iter().rev() {
+        match tt.name(id).ok()?.view() {
+            NameView::Str(p, s) if tt.str(s.0).ok()? == part.as_ref() => id = p.0,
+            _ => return Some(false),
+        }
+    }
+    Some(matches!(tt.name(id).ok()?.view(), NameView::Anonymous))
+}
+
+/// What the files beside a module's `.olean` path say of where it is ([`own_by`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Own {
-    /// The module is its own `.slean`, a module pack.
+    /// The module is its `.olean` files.
+    Files,
+    /// It's its own `.slean`, a module pack.
     Pack(PathBuf),
-    /// No pack is the module: its `.olean` files are there, or a `.slean` holding nothing
-    /// ([`hide`]).
-    Apart,
-    /// Nothing: a package pack of its directory may hold it.
-    Unsaid,
-    /// The module is its own `.slean`, but one that a slean with another number made (spec 017 FR73):
-    /// a build makes it again, and nothing else can read it.
+    /// It's its own `.slean`, but one that a slean with another number made (spec 017 FR73).
     Other(PathBuf),
+    /// It has no outputs: a `.slean` that holds nothing says so ([`hide`]).
+    Nothing,
+    /// Nothing: a package's pack in its directory may hold it.
+    Unsaid,
 }
 
 /// What a `.slean` is ([`own_by`]).
@@ -46,9 +288,9 @@ pub enum Own {
 pub enum Is {
     /// A module's own pack, which this slean reads.
     Pack,
-    /// A pack of another number (spec 017 FR73).
+    /// A module's own pack of another number (spec 017 FR73).
     Other,
-    /// A package's pack, which this slean reads: no module's own file, whatever it is called.
+    /// A package's pack, whoever made it: no module's own file, whatever it is called.
     Package,
     /// No pack, or no file.
     None,
@@ -57,53 +299,37 @@ pub enum Is {
 impl Is {
     /// What the file that begins with `head` (104 bytes, or the whole file) is.
     pub fn of(head: &[u8]) -> Is {
-        match (crate::raw::is_pack(head), crate::raw::is_ours(head)) {
-            (false, _) => Is::None,
-            (true, false) => Is::Other,
-            (true, true) if crate::raw::is_package(head) => Is::Package,
-            (true, true) => Is::Pack,
+        match head {
+            h if !crate::raw::is_pack(h) => Is::None,
+            h if crate::raw::is_package(h) => Is::Package,
+            h if crate::raw::is_ours(h) => Is::Pack,
+            _ => Is::Other,
         }
     }
 }
 
-/// The one place that says which of the files holding a module is the module, which every reader
-/// asks (with its own view of the file system): the last written.
+/// Which of the files that may hold a module is the module: the last written.
 /// - Its `.olean` files, `olean` the first: a build that writes a pack removes them, so they are a
 ///   later build's, stock Lean's or one under `SLEAN_PACK=0`.
 /// - Else its own `.slean`, which its last build wrote, or nothing, while it has no outputs
 ///   ([`hide`]).
-/// - Else ([`Own::Unsaid`]) a package pack, which holds the version its install brought, whatever its name:
+/// - Else ([`Own::Unsaid`]) a package's pack, which holds the version its install brought, whatever its name:
 ///   `core.slean` is no module `core`.
 ///
 /// (Dec 21: slean-ir had the package's first: programs and native code kept the code from before
 /// every edit. All readers had it before the `.olean` files: what stock Lean had built since was
 /// never read.)
-pub fn own_by(olean: &Path, exists: impl Fn(&Path) -> bool, is: impl Fn(&Path) -> Is) -> Own {
+pub fn own_by(olean: &Path, view: &impl View) -> Own {
     let own = Part::Slean.beside(olean);
-    if exists(olean) {
-        return Own::Apart;
+    if view.exists(olean) {
+        return Own::Files;
     }
-    match is(&own) {
+    match view.is(&own) {
         Is::Pack => Own::Pack(own),
         Is::Other => Own::Other(own),
-        Is::None if exists(&own) => Own::Apart,
+        Is::None if view.exists(&own) => Own::Nothing,
         Is::None | Is::Package => Own::Unsaid,
     }
-}
-
-/// [`own_by`] as the file system is, unobserved.
-pub(crate) fn own_of(olean: &Path) -> Own {
-    own_by(olean, Path::exists, is)
-}
-
-/// [`own_by`] as the file system is, what it asks observed (spec 031 FR106: what a recorded `lake
-/// build` looked for, absent files included).
-pub(crate) fn own_observed(olean: &Path) -> Own {
-    let is = |p: &Path| match slean_base::observe::is_file(p) {
-        true => is(p),
-        false => Is::None,
-    };
-    own_by(olean, |p| slean_base::observe::exists(p), is)
 }
 
 /// What the file at `path` is, by its header.
@@ -111,9 +337,9 @@ pub fn is(path: &Path) -> Is {
     head(path).map_or(Is::None, |head| Is::of(&head))
 }
 
-/// Whether the file at `path` is a package's pack that a slean with another number made.
-pub fn is_another_s_package(path: &Path) -> bool {
-    head(path).is_some_and(|head| is_others_package(&head))
+/// Whether the file at `path` is a pack that a slean with another number made (spec 017 FR73).
+pub fn is_another_s(path: &Path) -> bool {
+    head(path).is_some_and(|head| crate::raw::is_pack(&head) && !crate::raw::is_ours(&head))
 }
 
 /// The first bytes of the file at `path`, which say what kind of pack it is and whose; `None` of one that has fewer.
@@ -124,24 +350,12 @@ fn head(path: &Path) -> Option<[u8; crate::format::MADE_AT + 16]> {
     Some(head)
 }
 
-/// The module with key `name` ([`slean_base::modname`]) of the search-path directory `dir`, as `lean`
-/// reads it ([`own_by`]), when a pack holds it ([`own_observed`]).
+/// The pack that the module with the key `name` ([`slean_base::modname`]) of the directory `dir` is in, if it's in one, for
+/// Lake's builds ([`Observed`]). (One in a pack that can't be read is built again.)
 pub fn find(dir: &Path, name: &str) -> Option<Held> {
-    match own_observed(&slean_base::modname::path(dir, name, Part::Olean)) {
-        Own::Pack(own) => Some(Held::Own(own)),
-        Own::Apart | Own::Other(_) => None,
-        Own::Unsaid => adapter::package_pack_holding(dir, name).map(Held::Package),
-    }
-}
-
-/// [`find`] for a reader whose questions are none of a recorded build's (the
-/// compiler of a module's IR, `leanchecker`): it asks the file system unobserved. It is given a pack of
-/// another number too, whose reading says what it is.
-pub fn find_unobserved(dir: &Path, name: &str) -> Option<Held> {
-    match own_of(&slean_base::modname::path(dir, name, Part::Olean)) {
-        Own::Pack(own) | Own::Other(own) => Some(Held::Own(own)),
-        Own::Apart => None,
-        Own::Unsaid => adapter::package_pack_holding(dir, name).map(Held::Package),
+    match module_in(&Observed, dir, &modname::split(name)).ok()?? {
+        Found::Held(held) => Some(held),
+        Found::Files(_) | Found::Other(_) => None,
     }
 }
 
@@ -151,10 +365,12 @@ pub fn find_unobserved(dir: &Path, name: &str) -> Option<Held> {
 /// there. (Its version before stayed there to be imported once the build had failed, beside the new
 /// version of what it imports: `False` followed from the two, with no axiom, Dec 21.)
 pub fn hide(dir: &Path, name: &str) -> std::io::Result<()> {
-    if adapter::package_pack_holding(dir, name).is_none() {
+    let parts = modname::split(name);
+    let mut packs = packages(&Now, dir).flatten();
+    if !packs.any(|(_, pack)| row_of(&pack, &parts).is_some()) {
         return Ok(());
     }
-    let own = slean_base::modname::path(dir, name, Part::Slean);
+    let own = modname::file(dir, &parts, Part::Slean);
     if let Some(parent) = own.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -224,17 +440,13 @@ fn setup_file(olean: &Path) -> Option<PathBuf> {
     Some(Part::Setup.beside(&ir.join(module)))
 }
 
-/// The part files of the module `name` where it is held, made from the pack's rows, in chain order.
-pub fn module_files(held: &Held, name: &str) -> Result<Vec<(Part, Vec<u8>)>, String> {
+/// The part files of the module that is in the pack `held`, made from the pack's rows, in chain order.
+pub fn module_files(held: &Held) -> Result<Vec<(Part, Vec<u8>)>, String> {
     let fail = |m: String| format!("{}: {m}", held.path().display());
     let pack = &install::open(held.path()).map_err(|e| e.to_string())?;
     let files = match held {
         Held::Own(_) => adapter::module_files(pack),
-        Held::Package(_) => {
-            let row = adapter::module_row_in(pack, name)
-                .ok_or_else(|| fail(format!("the pack holds no module {name}")))?;
-            adapter::module_files_of(pack, row)
-        }
+        Held::Package(_, row) => adapter::module_files_of(pack, *row),
     }
     .map_err(|e| fail(e.to_string()))?;
     files
@@ -247,6 +459,19 @@ pub fn module_files(held: &Held, name: &str) -> Result<Vec<(Part, Vec<u8>)>, Str
         .collect()
 }
 
+/// spec 017 FR54: what identifies the module that is in the pack `held` in what is kept for other processes: the pack's
+/// content id (its first 16 bytes, in hex), and in a package's pack the module's row after a colon. A pack's modules change
+/// only with its content id (Lean's `core.slean` has no `.hash` file of Lake's beside it).
+pub fn identity(held: &Held) -> Result<String, String> {
+    let pack = install::open(held.path()).map_err(|e| e.to_string())?;
+    let id = slean_base::hash::hex(&pack.content_id);
+    let id = &id[..32];
+    Ok(match held {
+        Held::Own(_) => id.into(),
+        Held::Package(_, row) => format!("{id}:{row}"),
+    })
+}
+
 /// The content id of the module where it is held: a module pack's own (a package pack's module
 /// has none of its own: `None`).
 pub fn module_id(held: &Held) -> Option<[u8; 16]> {
@@ -255,7 +480,7 @@ pub fn module_id(held: &Held) -> Option<[u8; 16]> {
             let pack = install::open(p).ok()?;
             adapter::module_identity(&pack).ok().map(|(_, id)| id)
         }
-        Held::Package(_) => None,
+        Held::Package(..) => None,
     }
 }
 
@@ -353,8 +578,8 @@ mod tests {
             (Profile::Module, Own::Pack(core.clone())),
         ] {
             std::fs::write(&core, crate::write::to_bytes(profile, "t", &[]).0).unwrap();
-            assert_eq!(own_of(&olean), says);
-            assert_eq!(own_observed(&olean), says);
+            assert_eq!(own_by(&olean, &Now), says);
+            assert_eq!(own_by(&olean, &Observed), says);
         }
         let _ = std::fs::remove_dir_all(&d);
     }
