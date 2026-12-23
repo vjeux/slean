@@ -116,7 +116,7 @@ pub fn decl_sections(d: &DeclTables) -> [Section; 2] {
         for i in r.ir {
             put_u32(&mut m, i);
         }
-        put_u32(&mut m, 0);
+        put_u32(&mut m, r.package);
     }
     [
         Section {
