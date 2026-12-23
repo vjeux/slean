@@ -150,23 +150,10 @@ fn redirect(args: &[String], project: &Path, out: &Path) -> Vec<String> {
     v
 }
 
-/// splitmix64: the shuffle's generator, the same order for the same seed on every machine.
-fn splitmix(state: &mut u64) -> u64 {
-    *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-    let mut z = *state;
-    z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-    z ^ (z >> 31)
-}
-
-/// `0..n` in the order `seed` shuffles (Fisher-Yates).
+/// `0..n` in the order that `seed` makes of it.
 fn shuffled(n: usize, seed: u64) -> Vec<usize> {
     let mut v: Vec<usize> = (0..n).collect();
-    let mut s = seed;
-    for i in (1..n).rev() {
-        let j = (splitmix(&mut s) % (i as u64 + 1)) as usize;
-        v.swap(i, j);
-    }
+    slean_base::random::Random::new(seed).shuffle(&mut v);
     v
 }
 

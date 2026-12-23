@@ -519,34 +519,24 @@ fn sum_of(p: &[u64], pm: u64, q: &[u64], qm: u64) -> Vec<u64> {
 mod tests {
     use super::super::{bit_length, shl_mag, shr_mag};
     use super::*;
+    use crate::random::Random;
 
-    /// A xorshift generator.
-    struct Rng(u64);
-
-    impl Rng {
-        fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0
+    /// A magnitude of exactly `len` limbs, random or with runs of all-ones and zero limbs.
+    fn some_mag(r: &mut Random, len: usize) -> Vec<u64> {
+        let plain = r.bits() % 2 == 0;
+        let mut v: Vec<u64> = (0..len)
+            .map(|_| match (plain, r.bits() % 8) {
+                (true, _) => r.bits(),
+                (_, 0 | 1) => 0,
+                (_, 2 | 3) => u64::MAX,
+                (_, 4) => 1u64 << (r.bits() % 64),
+                _ => r.bits(),
+            })
+            .collect();
+        if len > 0 {
+            v[len - 1] = (r.bits() >> (r.bits() % 64)).max(1);
         }
-        /// A magnitude of exactly `len` limbs, random or with runs of all-ones and zero limbs.
-        fn mag(&mut self, len: usize) -> Vec<u64> {
-            let plain = self.next() % 2 == 0;
-            let mut v: Vec<u64> = (0..len)
-                .map(|_| match (plain, self.next() % 8) {
-                    (true, _) => self.next(),
-                    (_, 0 | 1) => 0,
-                    (_, 2 | 3) => u64::MAX,
-                    (_, 4) => 1u64 << (self.next() % 64),
-                    _ => self.next(),
-                })
-                .collect();
-            if len > 0 {
-                v[len - 1] = (self.next() >> (self.next() % 64)).max(1);
-            }
-            v
-        }
+        v
     }
 
     /// Binary gcd (Stein), which divides nothing: the reference for [`gcd_mag`].
@@ -590,10 +580,10 @@ mod tests {
     /// large common factor (the Lehmer steps' linear combinations included).
     #[test]
     fn gcd_matches_binary_gcd() {
-        let mut rng = Rng(0x2545f4914f6cdd1d);
+        let mut rng = Random::new(0x2545f4914f6cdd1d);
         let mut short = |max: usize| {
-            let len = rng.next() as usize % (max + 1);
-            rng.mag(len)
+            let len = rng.below(max + 1);
+            some_mag(&mut rng, len)
         };
         for i in 0..1500 {
             let (mut a, mut b) = (short(20), short(20));
@@ -627,13 +617,13 @@ mod tests {
     /// and 0 as one of them or both.
     #[test]
     fn gcds_of_words() {
-        let mut rng = Rng(0x1409_1e6c_6a5b_33d2);
+        let mut rng = Random::new(0x1409_1e6c_6a5b_33d2);
         for i in 0..4000 {
             let size = [20, 32, 60, 64][i % 4];
             let (a, b, c) = (
-                rng.next() >> (64 - size),
-                rng.next(),
-                rng.next() >> (64 - size),
+                rng.bits() >> (64 - size),
+                rng.bits(),
+                rng.bits() >> (64 - size),
             );
             let (a, b, c) = [a, b, c].map(u128::from).into();
             let (mut g, mut h) = (a, b);
@@ -658,7 +648,7 @@ mod tests {
     /// a common factor, and on `2^m - 1` and `3^m - 1`.
     #[test]
     fn half_gcds_match_binary_gcd() {
-        let mut rng = Rng(0x452821e638d01377);
+        let mut rng = Random::new(0x452821e638d01377);
         for &(n, m, c, times) in &[
             (39, 39, 0, 40),
             (40, 40, 1, 40),
@@ -672,7 +662,11 @@ mod tests {
             (900, 450, 0, 3),
         ] {
             for _ in 0..times {
-                let (a, b, c) = (rng.mag(n), rng.mag(m), rng.mag(c));
+                let (a, b, c) = (
+                    some_mag(&mut rng, n),
+                    some_mag(&mut rng, m),
+                    some_mag(&mut rng, c),
+                );
                 let (a, b) = if c.is_empty() {
                     (a, b)
                 } else {
@@ -697,7 +691,7 @@ mod tests {
     /// a number and a power of 2 times it plus 1. Their gcd is `g`.
     #[test]
     fn gcds_of_known_factors() {
-        let mut rng = Rng(0xbe5466cf34e90c6c);
+        let mut rng = Random::new(0xbe5466cf34e90c6c);
         let one_more = |a: &[u64], k: usize| add_mag(&shl_mag(a, k), &[1]);
         for &(n, c) in &[
             (500, 3),
@@ -707,7 +701,7 @@ mod tests {
             (5000, 4000),
             (12000, 200),
         ] {
-            let (a, g) = (rng.mag(n), rng.mag(c));
+            let (a, g) = (some_mag(&mut rng, n), some_mag(&mut rng, c));
             for b in [
                 one_more(&a, 0),
                 one_more(&a, 64),
@@ -718,7 +712,7 @@ mod tests {
         }
         // every quotient 1, so that a run of steps goes on as long as it can
         let (f0, f1) = fibonacci(100_000);
-        let g = rng.mag(5000);
+        let g = some_mag(&mut rng, 5000);
         assert!(gcd_mag(&mul_mag(&f0, &g), &mul_mag(&f1, &g)) == g);
         assert_eq!(gcd_by(&f0, &f1, LOW), vec![1]);
     }
@@ -727,7 +721,7 @@ mod tests {
     /// returns, and those are at most half as long and a limb.
     #[test]
     fn a_half_gcd_is_its_matrix() {
-        let mut rng = Rng(0xc0ac29b7c97c50dd);
+        let mut rng = Random::new(0xc0ac29b7c97c50dd);
         let dot = |r: &[Signed; 2], x: &[u64], y: &[u64]| r[0].times(x).add(r[1].times(y));
         for &(n, m) in &[
             (3, 3),
@@ -741,7 +735,7 @@ mod tests {
             (200, 200),
         ] {
             for i in 0..60 {
-                let (mut x, mut y) = (rng.mag(n), rng.mag(m));
+                let (mut x, mut y) = (some_mag(&mut rng, n), some_mag(&mut rng, m));
                 if i % 3 == 0 {
                     // tops that agree to the last limbs, so that the first quotient is long
                     y = x.clone();
@@ -766,7 +760,7 @@ mod tests {
                 assert!(!c.take((&x, &y), (&nx, &one_more)));
                 assert!(!c.take((&x, &y), (&one_more, &ny)));
                 let mut wrong = c.clone();
-                wrong.0[i % 2][i / 2 % 2].mag = vec![rng.next() | 1 << 63, 1];
+                wrong.0[i % 2][i / 2 % 2].mag = vec![rng.bits() | 1 << 63, 1];
                 assert!(!wrong.take((&x, &y), (&nx, &ny)));
             }
         }

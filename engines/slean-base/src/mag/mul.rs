@@ -423,39 +423,29 @@ pub(super) fn by_school(a: &[u64], b: &[u64]) -> Vec<u64> {
 mod tests {
     use super::super::{add_mag, shl_mag, sub_mag};
     use super::*;
+    use crate::random::Random;
 
-    /// A xorshift generator.
-    struct Rng(u64);
-
-    impl Rng {
-        fn next(&mut self) -> u64 {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            self.0
+    /// A magnitude of `n` limbs: random, or with long runs of zeros and of ones.
+    fn some_mag(r: &mut Random, n: usize) -> Vec<u64> {
+        let kind = r.bits() % 3;
+        let run = 1 + r.bits() % 40;
+        let mut limb = 0;
+        let mut v: Vec<u64> = (0..n)
+            .map(|_| {
+                if r.bits().is_multiple_of(run) || kind == 0 {
+                    limb = match r.bits() % 4 {
+                        0 if kind == 1 => 0,
+                        1 if kind != 0 => u64::MAX,
+                        _ => r.bits(),
+                    };
+                }
+                limb
+            })
+            .collect();
+        if let Some(top) = v.last_mut() {
+            *top = (*top).max(1);
         }
-        /// A magnitude of `n` limbs: random, or with long runs of zeros and of ones.
-        fn mag(&mut self, n: usize) -> Vec<u64> {
-            let kind = self.next() % 3;
-            let run = 1 + self.next() % 40;
-            let mut limb = 0;
-            let mut v: Vec<u64> = (0..n)
-                .map(|_| {
-                    if self.next().is_multiple_of(run) || kind == 0 {
-                        limb = match self.next() % 4 {
-                            0 if kind == 1 => 0,
-                            1 if kind != 0 => u64::MAX,
-                            _ => self.next(),
-                        };
-                    }
-                    limb
-                })
-                .collect();
-            if let Some(top) = v.last_mut() {
-                *top = (*top).max(1);
-            }
-            v
-        }
+        v
     }
 
     /// spec 010 FR2: products are the schoolbook's at and around every length where the algorithm
@@ -463,7 +453,7 @@ mod tests {
     /// that Toom's and Karatsuba's steps carry), of which the product is also known.
     #[test]
     fn products_are_the_schoolbooks() {
-        let mut rng = Rng(0x9216_d5d9_8979_fb1b);
+        let mut rng = Random::new(0x9216_d5d9_8979_fb1b);
         let edges = [
             KARATSUBA,
             2 * KARATSUBA,
@@ -484,7 +474,7 @@ mod tests {
                 1,
             ] {
                 for _ in 0..3 {
-                    let (a, b) = (rng.mag(n), rng.mag(m));
+                    let (a, b) = (some_mag(&mut rng, n), some_mag(&mut rng, m));
                     let r = by_school(&a, &b);
                     assert!(
                         short_product(&a, &b) == r && short_product(&b, &a) == r,
@@ -497,7 +487,7 @@ mod tests {
                 let r = short_product(&vec![u64::MAX; n], &vec![u64::MAX; m]);
                 assert!(r == whole, "{n} and {m}");
             }
-            let a = rng.mag(n);
+            let a = some_mag(&mut rng, n);
             assert!(
                 short_product(&a, &a) == by_school(&a, &a.clone()),
                 "{n} squared"
@@ -509,17 +499,17 @@ mod tests {
     /// carries that go up past the short one's limbs, and at the edge of what counts as mostly.
     #[test]
     fn products_of_mostly_zeros() {
-        let mut rng = Rng(0x3c6e_f372_fe94_f82b);
+        let mut rng = Random::new(0x3c6e_f372_fe94_f82b);
         for n in [8, 9, 64, 129, 1000, 9519] {
             for m in [1, 2, 3, 13, SPARSE, SPARSE + 1] {
                 for others in [1, n / 200 + 1, n / 8 - 1, n / 8, n / 8 + 1] {
                     let mut a = vec![0; n];
                     a[n - 1] = 1;
                     for _ in 0..others {
-                        let at = rng.next() as usize % n;
-                        a[at] = [u64::MAX, rng.next()][at % 2];
+                        let at = rng.below(n);
+                        a[at] = [u64::MAX, rng.bits()][at % 2];
                     }
-                    for b in [vec![u64::MAX; m], rng.mag(m)] {
+                    for b in [vec![u64::MAX; m], some_mag(&mut rng, m)] {
                         assert!(short_product(&a, &b) == by_school(&a, &b), "{n} and {m}");
                     }
                 }
@@ -533,10 +523,10 @@ mod tests {
     /// third of one.
     #[test]
     fn halves_and_thirds_of_numbers_below_zero() {
-        let mut rng = Rng(0xd131_0ba6_98df_b5ac);
+        let mut rng = Random::new(0xd131_0ba6_98df_b5ac);
         for _ in 0..2000 {
-            let n = 1 + (rng.next() % 9) as usize;
-            let mut x = rng.mag(n);
+            let n = 1 + rng.below(9);
+            let mut x = some_mag(&mut rng, n);
             // (room for three times it, and for a sign)
             x.extend([0, 0]);
             for below in [false, true] {

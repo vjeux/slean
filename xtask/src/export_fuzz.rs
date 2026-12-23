@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use crate::soundness_corpus::Rng;
+use slean_base::random::Random;
 use slean_oracle::toolchain::users_command;
 
 /// The theorems whose exports are broken: each file holds what one of them needs, 10 to 700 declarations
@@ -284,17 +284,17 @@ struct Case {
 
 /// Breaks the declaration `d` (which it may leave right: only stock Lean knows): `exprs` expressions are
 /// defined before it, and the declarations `earlier`. What it did, or `None` where there is nothing to break.
-fn break_it(d: &mut Value, exprs: u64, earlier: &[&Value], rng: &mut Rng) -> Option<String> {
+fn break_it(d: &mut Value, exprs: u64, earlier: &[&Value], rng: &mut Random) -> Option<String> {
     let (kind, body) = d.as_object_mut()?.iter_mut().next()?;
     if kind == "quot" || body["safety"].as_str().is_some_and(|s| s != "safe") {
         return None;
     }
     // Another declaration's type or value (which is likelier to fit), or any expression.
-    let other = |field: &str, rng: &mut Rng| {
-        let of = (rng.range(4) > 0 && !earlier.is_empty())
+    let other = |field: &str, rng: &mut Random| {
+        let of = (rng.below(4) > 0 && !earlier.is_empty())
             .then(|| rng.pick(earlier))
             .and_then(|e| e.as_object()?.values().next()?[field].as_u64());
-        of.unwrap_or_else(|| rng.next_u64() % exprs)
+        of.unwrap_or_else(|| rng.bits() % exprs)
     };
     let part = if kind == "inductive" {
         let of = *rng.pick(&["types", "ctors", "recs"]);
@@ -302,7 +302,7 @@ fn break_it(d: &mut Value, exprs: u64, earlier: &[&Value], rng: &mut Rng) -> Opt
         if parts.is_empty() {
             return None;
         }
-        let i = rng.range(parts.len());
+        let i = rng.below(parts.len());
         &mut parts[i]
     } else {
         body
@@ -314,21 +314,21 @@ fn break_it(d: &mut Value, exprs: u64, earlier: &[&Value], rng: &mut Rng) -> Opt
         .filter(|(k, v)| k.starts_with("num") && !own(k) && v.is_u64())
         .map(|(k, _)| k.clone())
         .collect();
-    match rng.range(6) {
+    match rng.below(6) {
         0 | 1 if part.get("value").is_some() => {
             part["value"] = json!(other("value", rng));
             Some("another value".into())
         }
         0 if part["rules"].as_array().is_some_and(|r| !r.is_empty()) => {
             let rules = part["rules"].as_array_mut()?;
-            let i = rng.range(rules.len());
-            rules[i]["rhs"] = json!(rng.next_u64() % exprs);
+            let i = rng.below(rules.len());
+            rules[i]["rhs"] = json!(rng.bits() % exprs);
             Some("another rule".into())
         }
         2 if !numbers.is_empty() => {
             let k = rng.pick(&numbers);
             let n = part[k.as_str()].as_u64()?;
-            part[k.as_str()] = json!(if rng.coin() {
+            part[k.as_str()] = json!(if rng.chance(1, 2) {
                 n + 1
             } else {
                 n.saturating_sub(1)
@@ -340,7 +340,7 @@ fn break_it(d: &mut Value, exprs: u64, earlier: &[&Value], rng: &mut Rng) -> Opt
             if params.is_empty() {
                 return None;
             }
-            params.remove(rng.range(params.len()));
+            params.remove(rng.below(params.len()));
             Some("a universe parameter less".into())
         }
         _ => {
@@ -352,35 +352,35 @@ fn break_it(d: &mut Value, exprs: u64, earlier: &[&Value], rng: &mut Rng) -> Opt
 
 /// Case `n`, from its number alone.
 fn case(n: u64, bases: &[(Export, Vec<Vec<String>>)], slow: &Slow) -> Case {
-    let mut rng = Rng(n.wrapping_mul(0x2545_f491_4f6c_dd1d));
+    let mut rng = Random::new(n);
     let (base, names) = rng.pick(bases);
     let mut done = Vec::new();
     let mut broken: HashMap<usize, String> = HashMap::new();
     // Before which of the base's declarations each slow theorem goes.
-    let mut put: Vec<(usize, usize, bool)> = (0..rng.range(7))
+    let mut put: Vec<(usize, usize, bool)> = (0..rng.below(7))
         .map(|_| {
             (
-                rng.range(base.decls.len()),
-                rng.range(slow.right.len()),
+                rng.below(base.decls.len()),
+                rng.below(slow.right.len()),
                 true,
             )
         })
         .collect();
     for _ in 0..*rng.pick(&[0, 1, 1, 1, 2, 2, 3]) {
-        if rng.range(4) == 0 {
+        if rng.below(4) == 0 {
             put.push((
-                rng.range(base.decls.len()),
-                rng.range(slow.wrong.len()),
+                rng.below(base.decls.len()),
+                rng.below(slow.wrong.len()),
                 false,
             ));
             continue;
         }
         for _ in 0..20 {
-            let at = rng.range(base.decls.len());
+            let at = rng.below(base.decls.len());
             let parse = |i: usize| serde_json::from_str::<Value>(&base.lines[base.decls[i].0]);
             let Ok(mut d) = parse(at) else { continue };
             let earlier: Vec<Value> = (0..5.min(at))
-                .filter_map(|_| parse(rng.range(at)).ok())
+                .filter_map(|_| parse(rng.below(at)).ok())
                 .collect();
             let earlier: Vec<&Value> = earlier.iter().collect();
             if let Some(what) = break_it(&mut d, base.decls[at].1, &earlier, &mut rng) {

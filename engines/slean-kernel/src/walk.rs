@@ -439,13 +439,8 @@ mod tests {
         let store = slean_term::Store::new();
         let mut b = store.builder();
         let n = b.mk_name_from_dotted("x");
-        let mut state = 0x9E37_79B9_7F4A_7C15u64;
-        let mut below = |n: usize| {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            (state % n as u64) as usize
-        };
+        let mut random = slean_base::random::Random::new(0);
+        let mut below = |n: usize| random.below(n);
         for round in 0..300 {
             let mut all: Vec<ExprId> = vec![b.mk_sort(LevelId::ZERO)];
             all.extend((0..4).map(|i| b.mk_bvar(i)));

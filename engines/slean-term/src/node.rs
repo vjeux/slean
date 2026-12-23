@@ -1030,13 +1030,8 @@ mod tests {
     /// exactly when the kind has them, for every kind byte, flag bits and cold entry or none.
     #[test]
     fn a_row_s_view_is_its_node_s_view() {
-        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
-        let mut next = move || {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            seed
-        };
+        let mut random = slean_base::random::Random::new(0);
+        let mut next = move || random.bits();
         for kind in 0..=16u8 {
             for bits in [0, 0x5, 0xF, BITS_EXTRA, BITS_EXTRA | 0xA, 0x20, 0x80] {
                 for cold in [None, Some([next() as u32, next() as u32])] {

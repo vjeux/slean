@@ -63,16 +63,9 @@ fn val(n: usize) -> LString {
 
 /// A deterministic stream of operations: (insert?, key, value).
 fn ops(seed: u64, n: usize, keys: usize) -> Vec<(bool, usize, usize)> {
-    let mut x = seed;
-    (0..n)
-        .map(|i| {
-            x = x
-                .wrapping_mul(6364136223846793005)
-                .wrapping_add(1442695040888963407);
-            let k = ((x >> 33) as usize) % keys;
-            ((x >> 20) % 4 != 0, k, i)
-        })
-        .collect()
+    let mut r = slean_base::random::Random::new(seed);
+    let op = |i| (r.chance(3, 4), r.below(keys), i);
+    (0..n).map(op).collect()
 }
 
 fn phash_contents(m: &PersistentHashMap<K, LString>) -> Vec<(usize, String)> {

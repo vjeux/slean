@@ -5,28 +5,8 @@
 //! a theorem deleted or swapped with the next; blank lines; two imports swapped; the original text
 //! back).
 
+use slean_base::random::Random;
 use std::path::Path;
-
-/// splitmix64: the sessions' random draws, reproducible from their seed.
-pub(crate) struct Rng(pub(crate) u64);
-
-impl Rng {
-    pub(crate) fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-
-    pub(crate) fn below(&mut self, n: usize) -> usize {
-        if n == 0 {
-            0
-        } else {
-            (self.next() % n as u64) as usize
-        }
-    }
-}
 
 /// FNV-1a, to give each file its own edits under one seed.
 fn fnv1a(b: &[u8]) -> u64 {
@@ -232,7 +212,7 @@ fn blocks(lines: &[&str]) -> Vec<Block> {
     out
 }
 
-fn pick<'a, T>(v: &'a [T], rng: &mut Rng) -> Option<&'a T> {
+fn pick<'a, T>(v: &'a [T], rng: &mut Random) -> Option<&'a T> {
     (!v.is_empty()).then(|| &v[rng.below(v.len())])
 }
 
@@ -244,7 +224,7 @@ fn apply(
     original: &str,
     k: usize,
     target: Option<&str>,
-    rng: &mut Rng,
+    rng: &mut Random,
 ) -> Option<(String, String)> {
     let lines: Vec<&str> = text.split('\n').collect();
     let bs = blocks(&lines);
@@ -410,11 +390,11 @@ fn edit(
     k: usize,
     kinds: &[(EditKind, &'static str, u64)],
     target: Option<&str>,
-    rng: &mut Rng,
+    rng: &mut Random,
 ) -> (EditKind, String, String) {
     let total: u64 = kinds.iter().map(|(_, _, w)| w).sum();
     for _ in 0..32 {
-        let mut r = rng.next() % total.max(1);
+        let mut r = rng.below(total);
         let kind = kinds
             .iter()
             .find(|(_, _, w)| {
@@ -468,7 +448,7 @@ pub(crate) fn session(
     same_proof: usize,
     kinds: &[(EditKind, &'static str, u64)],
 ) -> Vec<(&'static str, String, String)> {
-    let mut rng = Rng(seed ^ fnv1a(rel.to_string_lossy().as_bytes()));
+    let mut rng = Random::new(seed ^ fnv1a(rel.to_string_lossy().as_bytes()));
     let mut texts: Vec<(&'static str, String, String)> = vec![(
         "original",
         "the original text".to_string(),
@@ -582,7 +562,7 @@ end Foo
     }
 
     fn edited(kind: EditKind, seed: u64) -> Option<String> {
-        let mut rng = Rng(seed);
+        let mut rng = Random::new(seed);
         apply(kind, FILE, FILE, 7, None, &mut rng).map(|(t, _)| t)
     }
 
@@ -652,7 +632,7 @@ end Foo
         assert!(edited(EditKind::Revert, 1).is_none());
         // `--same-proof`: a target keeps the edits in that proof.
         for seed in 0..8 {
-            let mut rng = Rng(seed);
+            let mut rng = Random::new(seed);
             let (t, _) =
                 apply(EditKind::ProofNoop, FILE, FILE, 7, Some("three"), &mut rng).unwrap();
             assert!(t.contains(":= by\n  skip\n  trivial\n"), "{t}");
@@ -663,7 +643,7 @@ end Foo
     #[test]
     fn edit_replay_sessions_are_reproducible() {
         let session = |seed: u64| {
-            let mut rng = Rng(seed);
+            let mut rng = Random::new(seed);
             let mut text = FILE.to_string();
             let mut kinds = Vec::new();
             for k in 1..=200 {

@@ -45,6 +45,8 @@ pub mod part;
 pub mod plan_file;
 /// spec 017 FR48: the proof-term cache's bodies whose elaboration printed.
 pub mod printed;
+/// spec 004 FR85: numbers at random, the same for a seed.
+pub mod random;
 pub mod regions;
 pub mod replace;
 pub mod scoped;
