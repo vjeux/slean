@@ -387,12 +387,39 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ),
     // The recursion without an end that issue_44_frames_past_a_page.lean has its own `lean` run.
     ("oracle soundness-corpus", "/Boom.lean: stack overflow: "),
+    // How the programs end that these tests write and start: by a limit of memory, a number too big for its operation, each way
+    // that process_end_output.lean asks for, a recursion without an end, and an import whose own code ends it.
+    ("oracle slean-tests", " -M 1 memory_limit_child_eval.lean: "),
+    (
+        "oracle slean-tests",
+        " powers_and_shifts_child.lean: INTERNAL PANIC: Nat.",
+    ),
+    ("oracle slean-tests", " process_end_prog.lean "),
+    ("oracle slean-tests", "/Down.lean: stack overflow: "),
+    (
+        "oracle slean-tests",
+        " Unseen.lean: a check of slean's own failed: libc++abi: ",
+    ),
     // The modules that end in the middle (its `one_ends`) and by their own `unsafe` code, and two that evaluate what Lake's own
     // session alone has set (its `names_of_lake`).
     ("lake-slean-check", "/lake-slean-check/one-ends/"),
     ("lake-slean-check", "/lake-slean-check/unsafe-code/"),
     ("lake-slean-check", "cannot evaluate 'Lake.targetAttr'"),
     ("lake-slean-check", ".Lake.importEnvCache'"),
+    // The package with the modules that end in the middle, and the files that call a function nobody wrote.
+    ("errors-alone", "/errors-alone/build-slean: "),
+    (
+        "errors-alone",
+        " native implementation of external declaration 'missing'",
+    ),
+    // A module's file damaged under the mapping that its readers have (its `stored`): an error or a crash will do, a proof won't.
+    ("stale-code-check", " Stored.lean: "),
+    ("stale-code-check", " repl --worker: ended by a signal"),
+    // The file that brings its worker down, which the others don't notice.
+    (
+        "verify-batch test",
+        " verify-batch --worker -: stack overflow: ",
+    ),
 ];
 
 /// What was found of a check.
