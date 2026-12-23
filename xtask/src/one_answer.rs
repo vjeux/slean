@@ -284,7 +284,7 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "utf16-column",
         asks: "which column is this for the editor?",
-        owner: &["ports/slean-lean/src/data/data/lsp_utf16.rs"],
+        owner: &["engines/slean-base/src/utf16.rs"],
         words: &[Dot("encode_utf16"), Dot("len_utf16")],
     },
     Question {

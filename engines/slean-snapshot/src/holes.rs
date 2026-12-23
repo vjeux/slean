@@ -15,7 +15,7 @@ fn advance(c: char, line: &mut u64, col: &mut u64) {
         *line += 1;
         *col = 0;
     } else {
-        *col += c.len_utf16() as u64;
+        *col += slean_base::utf16::columns(c);
     }
 }
 

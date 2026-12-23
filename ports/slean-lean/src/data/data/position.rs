@@ -27,28 +27,9 @@ fn pos(n: usize) -> PosRaw {
     PosRaw::from_obj(nat(n).into_obj())
 }
 
-/// The bytes and the UTF-16 units of the character at byte `i` of `s` (`i < s.len()`), as
-/// `String.Pos.Raw.get` reads it: where none starts, the default character `'A'`, one of each.
-///
-/// ASCII is a branch of its own, which the processor predicts: with a width computed from the byte
-/// each step of a walk waits for the one before, 6 times slower on ASCII text.
-#[inline(always)]
-pub(crate) fn char_widths(s: &[u8], i: usize) -> (usize, u64) {
-    let c = s[i];
-    if c.is_ascii() {
-        return (1, 1);
-    }
-    match c {
-        0xF0.. => (4, 2),
-        0xE0.. => (3, 1),
-        0xC0.. => (2, 1),
-        _ => (1, 1),
-    }
-}
-
 /// `String.Pos.Raw.next s i` before the end.
 fn next(s: &[u8], i: usize) -> usize {
-    i + char_widths(s, i).0
+    i + slean_base::utf16::char_at(s, i).0
 }
 
 /// Whether a character starts at byte `i` of `s`, or `i` is its end.

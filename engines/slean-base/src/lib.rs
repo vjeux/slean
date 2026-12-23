@@ -40,6 +40,7 @@ pub mod replace;
 pub mod scoped;
 pub mod session_cache;
 pub mod sync;
+pub mod utf16;
 /// spec 010 FR11: the bytes of a character.
 pub mod utf8;
 pub use env::{LogTarget, debug, log, off, tune};

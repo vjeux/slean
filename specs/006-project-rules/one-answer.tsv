@@ -255,5 +255,3 @@ numbers	ports/slean-meta-arena/src/offset.rs	37
 numbers	ports/slean-meta-arena/src/simp/simproc.rs	65
 numbers	ports/slean-meta-arena/src/simp_arith.rs	43
 numbers	ports/slean-meta-arena/src/simp_arith/int.rs	6
-utf16-column	engines/slean-snapshot/src/holes.rs	1
-utf16-column	ports/slean-lean/src/server/server/file_worker/fast_report.rs	1

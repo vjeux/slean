@@ -534,7 +534,7 @@ fn decide(
         edited_from: spans[i].0,
         edited_at: (line_of(old_text, spans[i].0), {
             let line_start = old_text[..spans[i].0].rfind('\n').map_or(0, |p| p + 1);
-            old_text[line_start..spans[i].0].encode_utf16().count() as u64
+            slean_base::utf16::columns_of(&old_text[line_start..spans[i].0])
         }),
         old_cut_line: line_of(old_text, spans[j].0),
         shift,
