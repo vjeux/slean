@@ -553,9 +553,9 @@ fn decoded_pack(
     Some(src)
 }
 
-/// The key of a code decoded from a pack: its pack ([`slean_ir::packobj::PackSrc::key`]), its row
+/// The key of a code decoded from a pack: its pack ([`slean_ir::packobj::PackSrc::serial`]), its row
 /// and the world of its module.
-type PackCodeKey = (usize, u32, World);
+type PackCodeKey = (slean_base::serial::Serial, u32, World);
 
 /// spec 015 FR64: the codes decoded from imported declarations' pack rows, never dropped (as a
 /// persistent `Decl` object is not). spec 015 FR73: a pack's key is its content's, the same for a
@@ -578,7 +578,7 @@ fn pack_code_at(
     scope: Scope,
 ) -> Option<Arc<Code>> {
     let src = decoded_pack(path, id)?;
-    let key = (src.key(), d, world);
+    let key = (src.serial(), d, world);
     let known = pack_codes().read().unwrap().get(&key).cloned();
     if known.is_some() {
         return known;
