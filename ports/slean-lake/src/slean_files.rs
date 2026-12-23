@@ -53,13 +53,6 @@ pub fn from_env_for(sysroot: &Path) -> bool {
     from_env() && is_own(sysroot)
 }
 
-/// Where the module `name` (dotted, unescaped) of the library directory `lib_dir` is held
-/// natively, as `lean` reads it (`slean_pack::held::own_by`'s order), a package pack one of the
-/// directory's, else of `dirs`' (a CDN install), the search path's directories.
-pub fn held(lib_dir: &Path, name: &str, dirs: &[PathBuf]) -> Option<Held> {
-    slean_pack::held::find_among(lib_dir, name, dirs)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -105,16 +105,21 @@ fn publisher_pins(ws: &Path) -> Result<Vec<slean_pack::cdn::PackageRev>, String>
     Ok(pins)
 }
 
-/// The library directories of a Lake workspace's packages, the workspace's own first.
-fn package_libs(ws: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut libs = vec![ws.join(".lake/build/lib/lean")];
+/// The library directories of a Lake workspace's packages, the workspace's own first, each with the name of the directory
+/// that a workspace which requires the package has it in (`slean_pack::held::Whose`): its name without quotes.
+fn package_libs(ws: &Path) -> Result<Vec<(String, PathBuf)>, String> {
+    let named = slean_pack::cdn::install::packages(ws)?;
+    let (root, _) = named.first().ok_or("a workspace has a package")?;
+    let root = root.replace(['«', '»'], "");
+    let mut libs = vec![(root, ws.join(".lake/build/lib/lean"))];
     let deps = ws.join(".lake/packages");
     if deps.is_dir() {
         for e in crate::release::sorted_entries(&deps)? {
-            libs.push(e.path().join(".lake/build/lib/lean"));
+            let name = e.file_name().to_string_lossy().into_owned();
+            libs.push((name, e.path().join(".lake/build/lib/lean")));
         }
     }
-    Ok(libs.into_iter().filter(|l| l.is_dir()).collect())
+    Ok(libs.into_iter().filter(|(_, l)| l.is_dir()).collect())
 }
 
 /// `cdn build` (FR6): a project's object and Lake files, from its workspace built by a slean
@@ -217,7 +222,7 @@ fn pack_object(
     toolchain: &Path,
     project: &str,
     out: &Path,
-    libs: &[PathBuf],
+    libs: &[(String, PathBuf)],
     stock_s: bool,
 ) -> Result<(PathBuf, LakeFiles), String> {
     use rayon::prelude::*;
@@ -230,32 +235,32 @@ fn pack_object(
         ));
     }
     let t = std::time::Instant::now();
-    let mut oleans: Vec<(PathBuf, PathBuf)> = Vec::new();
-    for lib in libs {
+    let mut oleans: Vec<(&PathBuf, PathBuf, &str)> = Vec::new();
+    for (package, lib) in libs {
         let mut files = Vec::new();
         crate::util::walk(lib, &mut files);
         for f in files {
             if f.extension().is_some_and(|x| x == "olean") {
-                oleans.push((lib.clone(), f));
+                oleans.push((lib, f, package));
             }
         }
     }
     oleans.sort();
     let packs: Vec<Vec<u8>> = oleans
         .par_iter()
-        .map(|(lib, olean)| crate::pack::convert_one(lib, olean, false).map(|(p, _)| p))
+        .map(|(lib, olean, _)| crate::pack::convert_one(lib, olean, false).map(|(p, _)| p))
         .collect::<Result<_, _>>()?;
     let opened: Vec<slean_pack::raw::Pack> = packs
         .into_iter()
         .zip(&oleans)
-        .map(|(b, (_, o))| {
+        .map(|(b, (_, o, _))| {
             slean_pack::raw::Pack::open(std::sync::Arc::new(b))
                 .map_err(|e| format!("{}: {e}", o.display()))
         })
         .collect::<Result<_, _>>()?;
-    let refs: Vec<&slean_pack::raw::Pack> = opened.iter().collect();
-    let raw = slean_pack::merge::package(&refs).map_err(|e| format!("{project}: {e}"))?;
-    drop(refs);
+    // (each with its package, for whose directory it's installed: FR22)
+    let modules = oleans.iter().map(|(_, _, package)| *package).zip(&opened);
+    let raw = slean_pack::merge::packages_of(modules).map_err(|e| format!("{project}: {e}"))?;
     drop(opened);
     // FR23: its modules' Lake files in its own sections, so that an install as a package pack
     // fetches it alone.
