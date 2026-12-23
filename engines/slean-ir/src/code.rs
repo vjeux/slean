@@ -791,44 +791,44 @@ fn interner_footprint() -> usize {
         + i.names.iter().map(Name::heap_bytes).sum::<usize>()
 }
 
-/// spec 015 FR34: a slot per function id, written by any thread and read without a lock. Function
-/// ids are dense ([`intern`]), so a slot is an index into chunks made as first used: for the
-/// process-wide caches the interpreter reads at every function it resolves, where a `RwLock`'s
-/// read (an atomic update of one word every thread shares) cost more than the lookup it guarded.
-pub struct FnSlots<S> {
+/// spec 015 FR34: a slot per number, written by any thread and read without a lock: an index into
+/// chunks of `CHUNK`, made as first used.
+pub struct Slots<S, const CHUNK: usize> {
     chunks: Box<[OnceLock<Box<[S]>>]>,
 }
 
-/// The slots of one chunk of [`FnSlots`].
-const FN_SLOTS_CHUNK: usize = 4096;
-
-/// The chunks of [`FnSlots`]: room for 2^26 function ids.
-const FN_SLOTS_CHUNKS: usize = 1 << 14;
-
-impl<S: Default> Default for FnSlots<S> {
-    fn default() -> Self {
-        FnSlots {
-            chunks: (0..FN_SLOTS_CHUNKS).map(|_| OnceLock::new()).collect(),
+impl<S: Default, const CHUNK: usize> Slots<S, CHUNK> {
+    /// Slots for the numbers below `n`, and those of the last chunk past them.
+    pub fn below(n: usize) -> Self {
+        let chunks = n.div_ceil(CHUNK);
+        Slots {
+            chunks: std::iter::repeat_with(OnceLock::new).take(chunks).collect(),
         }
+    }
+
+    /// The slot of `k`, its chunk made as first asked for (`None` past the table's numbers).
+    pub fn slot(&self, k: u32) -> Option<&S> {
+        let (c, i) = (k as usize / CHUNK, k as usize % CHUNK);
+        let slots = || std::iter::repeat_with(S::default).take(CHUNK).collect();
+        self.chunks.get(c)?.get_or_init(slots).get(i)
+    }
+
+    /// The slot of `k` if its chunk was made.
+    pub fn get(&self, k: u32) -> Option<&S> {
+        let (c, i) = (k as usize / CHUNK, k as usize % CHUNK);
+        self.chunks.get(c)?.get()?.get(i)
     }
 }
 
-impl<S: Default> FnSlots<S> {
-    /// The slot of `f`, its chunk made as first asked for (`None` past the table's ids).
-    pub fn slot(&self, f: FnId) -> Option<&S> {
-        let (c, i) = (f as usize / FN_SLOTS_CHUNK, f as usize % FN_SLOTS_CHUNK);
-        let chunk = self.chunks.get(c)?.get_or_init(|| {
-            std::iter::repeat_with(S::default)
-                .take(FN_SLOTS_CHUNK)
-                .collect()
-        });
-        chunk.get(i)
-    }
+/// A slot per function id, which are dense ([`intern`]): for the process-wide caches the interpreter
+/// reads at every function it resolves, where a `RwLock`'s read (an atomic update of one word every
+/// thread shares) cost more than the lookup it guarded.
+pub type FnSlots<S> = Slots<S, 4096>;
 
-    /// The slot of `f` if its chunk was made.
-    pub fn get(&self, f: FnId) -> Option<&S> {
-        let (c, i) = (f as usize / FN_SLOTS_CHUNK, f as usize % FN_SLOTS_CHUNK);
-        self.chunks.get(c)?.get()?.get(i)
+/// Room for 2^26 function ids.
+impl<S: Default> Default for FnSlots<S> {
+    fn default() -> Self {
+        Slots::below(1 << 26)
     }
 }
 

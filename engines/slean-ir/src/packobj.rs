@@ -6,6 +6,7 @@
 
 use slean_base::name;
 use slean_base::number::Natural;
+use slean_base::serial::Serial;
 use slean_base::sync::OnceLock;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -17,7 +18,8 @@ use slean_pack::terms::TermTables;
 use slean_term::{NameNumber, NameView};
 
 use crate::abi;
-use crate::decode::{DecodeError, Result, View};
+use crate::code::Slots;
+use crate::decode::{DecodeError, Keeper, Result, View};
 use crate::name::Name;
 
 /// A pack as the IR reads it, shared by the modules read from it.
@@ -26,11 +28,16 @@ pub struct PackSrc {
     pack: Arc<Pack>,
     /// Its part rows.
     parts: Vec<PartInfo>,
-    /// What tells its objects apart from every other source's in a decoder's caches by address.
-    key: usize,
+    serial: Serial,
+    /// The names decoded from it, by their rows: each once for all the declarations read from it (spec 015 FR64), and
+    /// gone with it, as a build may open a pack again and again.
+    names: OnceLock<Slots<SixteenNames, 256>>,
     /// What [`PackSrc::views`] gives, once asked for: slices of the bytes that `pack` holds.
     views: OnceLock<std::result::Result<Views<'static>, String>>,
 }
+
+/// The names of sixteen rows of a pack: Lean's has 2.4 million, of which a run reads a few thousand, here and there.
+type SixteenNames = OnceLock<Box<[OnceLock<Name>; 16]>>;
 
 /// The term tables and the value table of a pack.
 type Views<'a> = (TermTables<'a>, Values<'a>);
@@ -43,7 +50,6 @@ impl PackSrc {
     pub fn open(path: &Path) -> std::result::Result<Arc<PackSrc>, String> {
         static PACKS: slean_base::open_cache::OpenCache<PathBuf, usize, PackSrc> =
             slean_base::open_cache::OpenCache::new(8);
-        static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let pack = slean_pack::install::open(path).map_err(|e| e.to_string())?;
         // (what is kept holds its pack: while it lives, no other pack is at that address)
         let at = Arc::as_ptr(&pack) as usize;
@@ -53,16 +59,16 @@ impl PackSrc {
                 path: path.to_path_buf(),
                 parts: parts.map_err(|e| format!("{}: {e}", path.display()))?,
                 pack,
-                key: KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+                serial: Serial::new(),
+                names: OnceLock::new(),
                 views: OnceLock::new(),
             })
         })
     }
 
-    /// What tells this pack's objects apart from every other source's (a pack opened again has
-    /// another).
-    pub fn key(&self) -> usize {
-        self.key
+    /// What tells this pack from every other of the process (one opened again has another).
+    pub fn serial(&self) -> Serial {
+        self.serial
     }
 
     /// Which pack is mapped (`slean_pack::raw::Pack::key`).
@@ -442,19 +448,19 @@ impl View for PackObj<'_> {
             _ => 0,
         }
     }
-    fn addr(self) -> usize {
-        let (kind, id) = match self.r {
-            Ref::Value(i) => (1, i as usize),
-            Ref::Name(i) => (2, i as usize),
-            Ref::Level(i) => (3, i as usize),
-            Ref::Expr(i) => (4, i as usize),
-            Ref::Str(i) => (5, i as usize),
-            Ref::Nat(i) => (6, i as usize),
-            Ref::Scalar(v) => (7, v as usize & 0xff_ffff_ffff),
+    fn keeper<'k>(self) -> Keeper<'k>
+    where
+        Self: 'k,
+    {
+        let Ref::Name(row) = self.r else {
+            return Keeper::Nothing;
         };
-        // Above any address of the process or of a module file: a pack's objects and kinds
-        // apart.
-        (1 << 63) | (self.src.key << 44) | (kind << 40) | id
+        let rows = self.tt.n_names.div_ceil(16) as usize;
+        let names = self.src.names.get_or_init(|| Slots::below(rows));
+        let Some(sixteen) = names.slot(row / 16) else {
+            return Keeper::Nothing;
+        };
+        Keeper::Place(&sixteen.get_or_init(Default::default)[row as usize % 16])
     }
     fn tag(self) -> Result<u8> {
         match self.r {
@@ -540,12 +546,6 @@ impl View for PackObj<'_> {
     }
     fn str_eq(self, s: &str) -> bool {
         matches!(self.r, Ref::Str(id) if self.tt.str(id).is_ok_and(|x| x == s))
-    }
-    /// spec 015 FR64: a pack's object is named by its address while the process lives (its pack's
-    /// key is never reused), as a persistent object of the process is: its names are decoded once
-    /// for every declaration, not once in each.
-    fn persistent(self) -> bool {
-        true
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         let Ref::Nat(id) = self.r else {

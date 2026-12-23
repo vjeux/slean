@@ -282,10 +282,13 @@ impl View for AnyObj<'_> {
             AnyObj::Pack(o) => o.unbox(),
         }
     }
-    fn addr(self) -> usize {
+    fn keeper<'k>(self) -> crate::decode::Keeper<'k>
+    where
+        Self: 'k,
+    {
         match self {
-            AnyObj::File(o) => o.addr(),
-            AnyObj::Pack(o) => o.addr(),
+            AnyObj::File(o) => o.keeper(),
+            AnyObj::Pack(o) => o.keeper(),
         }
     }
     fn tag(self) -> crate::decode::Result<u8> {

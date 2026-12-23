@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use slean_olean::image::check_child;
 use slean_olean::{Image, ModuleData, Ptr};
 
-use crate::decode::{DecodeError, Decoder, Result, View};
+use crate::decode::{DecodeError, Decoder, Id, Keeper, Result, View};
 use crate::name::Name;
 use crate::types::Decl;
 
@@ -73,8 +73,11 @@ impl View for FileObj<'_> {
     fn unbox(self) -> usize {
         self.ptr.unbox().unwrap_or(0) as usize
     }
-    fn addr(self) -> usize {
-        self.ptr.0 as usize
+    fn keeper<'k>(self) -> Keeper<'k>
+    where
+        Self: 'k,
+    {
+        Keeper::Decoder(Id::File(self.img.serial(), self.ptr))
     }
     fn tag(self) -> Result<u8> {
         Ok(self.obj()?.tag())
