@@ -766,8 +766,9 @@ pub struct DelayedAssign {
 pub struct LMVarDecl {
     /// The metavariable as a level of the checker's overlay.
     pub level: LevelId,
-    /// Its depth (`LMVarId.getLevel`): read-only below [`MCtx::level_assign_depth`].
-    pub depth: u32,
+    /// Its depth (`LMVarId.getLevel`): read-only below [`MCtx::level_assign_depth`]. `None` for one that the
+    /// question's metavariable context doesn't declare: a program made it up, or its context is gone.
+    pub depth: Option<u32>,
 }
 
 /// A metavariable context's number, its own among every context the process makes (each
@@ -2054,7 +2055,10 @@ impl MCtx {
         let level = st.mk_level_mvar(n);
         self.created_levels.push(self.lmvars.len() as u32);
         self.by_level.insert(level, self.lmvars.len());
-        self.lmvars.push(LMVarDecl { level, depth });
+        self.lmvars.push(LMVarDecl {
+            level,
+            depth: Some(depth),
+        });
         level
     }
 
@@ -2181,32 +2185,14 @@ impl MCtx {
         self.lnext.push(v);
     }
 
-    pub fn level_assignable(&self, l: LevelId) -> bool {
-        self.level_value(l).is_none() && !self.level_read_only(l)
-    }
-
-    /// `LMVarId.isReadOnly`: the universe metavariable `l`'s depth is below
-    /// `levelAssignDepth` (an unknown one is read-only).
-    fn level_read_only(&self, l: LevelId) -> bool {
-        self.by_level
-            .get(&l)
-            .is_none_or(|&i| self.lmvars[i].depth < self.level_assign_depth)
-    }
-
-    /// Whether universe metavariable `l` is already declared on this `MCtx`.
+    /// Whether the universe metavariable `l` was looked up already.
     pub fn has_level_decl(&self, l: LevelId) -> bool {
         self.by_level.contains_key(&l)
     }
 
-    /// Whether the engine made the universe metavariable `l`, and nothing took it back.
-    pub fn made_level(&self, l: LevelId) -> bool {
-        let at = self.by_level.get(&l);
-        at.is_some_and(|&i| self.created_levels.binary_search(&(i as u32)).is_ok())
-    }
-
-    /// The depth of universe metavariable `l` (0 when unknown).
-    pub fn level_depth(&self, l: LevelId) -> u32 {
-        self.by_level.get(&l).map_or(0, |&i| self.lmvars[i].depth)
+    /// The depth of the universe metavariable `l`, `None` where the context doesn't declare it.
+    pub fn level_depth(&self, l: LevelId) -> Option<u32> {
+        self.lmvars[*self.by_level.get(&l)?].depth
     }
 }
 
@@ -2344,6 +2330,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// `l` now has a declaration.
     fn decode_level_mvar(_chk: &mut Checker<'_, Self>, _l: LevelId) -> bool {
         false
+    }
+
+    /// `(mctx.getLevelDecl l).depth` of the universe metavariable `l`, which the question's metavariable context doesn't
+    /// declare: Lean's `panic!` is reported, and it goes on with a declaration at depth 0.
+    fn undeclared_level(_chk: &mut Checker<'_, Self>, _l: LevelId) -> u32 {
+        0
     }
 
     /// `getConstVal c` for a theorem: Meta's `findConstVal?` answers an asynchronous theorem's
@@ -3244,8 +3236,8 @@ mod tests {
         // The second candidate level only, made after the names were taken.
         let l = lazy.mk_reserved_level_mvar_in(&mut st, prefix, first + 1, 2);
         assert_eq!(l, made[1]);
-        assert_eq!(lazy.level_depth(l), 2);
-        assert!(lazy.level_assignable(l));
+        assert_eq!(lazy.level_depth(l), Some(2));
+        assert!(lazy.level_value(l).is_none());
         assert_eq!(lazy.created_lmvars().count(), 1);
     }
 

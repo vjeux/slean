@@ -1500,7 +1500,7 @@ fn level_exports_of(
         };
         if lacking.remove(&n).is_some() {
             let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
-            out.push((id, d.depth));
+            out.push((id, d.depth.expect("a depth of the engine's own")));
         }
     }
     let dec = &chk.ctx.dec;
@@ -1704,7 +1704,7 @@ fn import_mvars(
             chk.ctx.arena.add_level_decl(
                 slean_meta_arena::LMVarDecl {
                     level,
-                    depth: depth as u32,
+                    depth: Some(depth as u32),
                 },
                 None,
             );

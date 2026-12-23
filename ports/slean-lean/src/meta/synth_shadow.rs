@@ -655,21 +655,13 @@ impl SynthHost for MetaCtx<'_> {
     }
 
     fn level_mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> bool {
-        use lean_types::lean::metavar_context::MetavarContextApi as _;
-        use slean_rt::containers::PersistentHashMapExt as _;
-        if !chk.ctx.arena.made_level(l) {
-            chk.ctx.decode_level_mvar_self(&mut chk.st, l);
-            let dec = &*chk.ctx.dec;
-            if let TLevelView::MVar(n) = chk.st.level_view(l)
-                && let (Some(mctx), Some(id)) = (&dec.mctx, dec.lmvar_ids.get(&n))
-                && mctx.l_decls().find(id).is_none()
-            {
-                // `MetavarContext.getLevelDepth`, with its panic: the depth is 0.
-                crate::data::vocab::metavar_context::get_level_depth(mctx, id.clone());
-                chk.ctx.undeclared_met += 1;
-            }
-        }
-        chk.ctx.arena.level_depth(l) == chk.ctx.arena.depth
+        chk.ctx.decode_level_mvar_self(&mut chk.st, l);
+        // `mctx.getLevelDepth l`
+        let depth = match chk.ctx.arena.level_depth(l) {
+            Some(depth) => depth,
+            None => <Self as slean_meta_arena::ArenaCtx>::undeclared_level(chk, l),
+        };
+        depth == chk.ctx.arena.depth
     }
 
     fn record_synth_pending_failure(chk: &mut slean_meta_arena::Checker<'_, Self>, ty: ExprId) {

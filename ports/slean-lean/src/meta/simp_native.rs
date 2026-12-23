@@ -1921,7 +1921,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 ));
                 let base_lctx = chk.ctx.question_lctx(&mut chk.st);
                 let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
-                let ldecls = chk.ctx.take_lmvar_decls();
+                let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars);
                 let (depth, level_assign_depth, mvar_counter) = {
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
                     (

@@ -198,7 +198,10 @@ struct Shown {
 /// Meta's `inferType` error for `t` (Lean v4.36.0 `src/Lean/Meta/InferType.lean`:
 /// `throwFunctionExpected`, `throwIncorrectNumberOfLevels`, `inferProjType`'s, `throwTypeExpected`,
 /// `inferTypeImp.infer`'s bound variable, `getConstInfo`'s unknown constant).
-fn throw_meta<T>(m: &mut MetaM<'_>, t: Throw<Expr, Name>) -> crate::meta::imports::MetaResult<T> {
+pub(crate) fn throw_meta<T>(
+    m: &mut MetaM<'_>,
+    t: Throw<Expr, Name>,
+) -> crate::meta::imports::MetaResult<T> {
     use crate::core::rt::message::indent_expr;
     let msg = match t {
         Throw::FunctionExpected(f) => crate::m!("function expected", indent_expr(&f)),
@@ -238,6 +241,7 @@ fn throw_meta<T>(m: &mut MetaM<'_>, t: Throw<Expr, Name>) -> crate::meta::import
             "Not a definition or theorem: ",
             crate::data::vocab::message_format::of_const_name_port(n, false)
         ),
+        Throw::UndeclaredLevel(n) => crate::m!("unknown universe metavariable `?", n, "`"),
         Throw::UnknownFVar(x) => match x.view() {
             ExprView::Fvar { fvar_id } => {
                 return crate::meta::imports::fvar_id_throw_unknown(m, fvar_id.clone());
@@ -1732,6 +1736,18 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk.ctx.decode_level_mvar_self(&mut chk.st, l)
     }
 
+    fn undeclared_level(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> u32 {
+        if let TLevelView::MVar(n) = chk.st.level_view(l)
+            && let Some(mctx) = &chk.ctx.dec.mctx
+        {
+            let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
+            // It reports the panic.
+            crate::data::vocab::metavar_context::get_level_depth(mctx, id);
+        }
+        chk.ctx.undeclared_met += 1;
+        0
+    }
+
     fn theorem_signature(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
@@ -2107,16 +2123,6 @@ impl MetaCtx<'_> {
         decls.unzip()
     }
 
-    /// The universe metavariables [`Dec::collect`] registered, as the engine declares them.
-    fn take_lmvar_decls(&mut self) -> Vec<slean_meta_arena::LMVarDecl> {
-        let infos = std::mem::take(&mut self.dec.lmvars).into_iter();
-        let decl = |i: LMVarInfo| slean_meta_arena::LMVarDecl {
-            level: i.level,
-            depth: i.depth,
-        };
-        infos.map(decl).collect()
-    }
-
     /// Declares to the engine what [`Dec::collect`] registered while it runs.
     fn declare_collected(&mut self, st: &mut Local<'_>) {
         for i in std::mem::take(&mut self.dec.mvars) {
@@ -2125,7 +2131,7 @@ impl MetaCtx<'_> {
                 self.declare_mvar(st, i, value);
             }
         }
-        for d in self.take_lmvar_decls() {
+        for d in std::mem::take(&mut self.dec.lmvars) {
             if !self.arena.has_level_decl(d.level) {
                 let value = self.dec.lassigned.remove(&d.level);
                 self.arena.add_level_decl(d, value);
@@ -2183,51 +2189,12 @@ impl MetaCtx<'_> {
         let TLevelView::MVar(n) = st.level_view(l) else {
             return false;
         };
-        let dec = &mut *self.dec;
-        let mut ok = false;
-        if let (Some(mctx), Some(id)) = (dec.mctx.clone(), dec.lmvar_ids.get(&n).cloned()) {
-            use lean_types::lean::metavar_context::MetavarContextApi as _;
-            use slean_rt::containers::PersistentHashMapExt as _;
-            let decls = mctx.l_decls().as_obj();
-            if !dec.ldepths.0.as_ref().is_some_and(|o| o.ptr_eq(decls)) {
-                dec.ldepths.0 = Some(decls.clone());
-                dec.ldepths.1.clear();
-            }
-            let depth = match dec.ldepths.1.get(&n) {
-                Some(&d) => d,
-                None => {
-                    let d = crate::data::vocab::metavar_context::find_level_depth_q(&mctx, &id)
-                        .get()
-                        .map_or(0, |d| d.to_u64().unwrap_or(0) as u32);
-                    dec.ldepths.1.insert(n, d);
-                    d
-                }
-            };
-            let base_val = if dec.l_assign_empty.1 {
-                None
-            } else {
-                let values = mctx.l_assignment().as_obj();
-                if !dec.lvalues.0.as_ref().is_some_and(|o| o.ptr_eq(values)) {
-                    dec.lvalues.0 = Some(values.clone());
-                    dec.lvalues.1.clear();
-                }
-                match dec.lvalues.1.get(&n) {
-                    Some(&v) => v,
-                    None => {
-                        let v = mctx.l_assignment().find(&id).cloned().map(|v| {
-                            dec.roots.push(v.as_obj().clone());
-                            dec.level(st, &v)
-                        });
-                        dec.lvalues.1.insert(n, v);
-                        v
-                    }
-                }
-            };
-            self.arena
-                .add_level_decl(slean_meta_arena::LMVarDecl { level: l, depth }, base_val);
-            ok = true;
-        }
-        ok
+        let Some((depth, value)) = self.dec.level_mvar_state(st, n) else {
+            return false;
+        };
+        let decl = slean_meta_arena::LMVarDecl { level: l, depth };
+        self.arena.add_level_decl(decl, value);
+        true
     }
 
     /// spec 044 FR9: whether the elaboration is interrupted (`checkSystem`'s `checkInterrupted`), at this step of the
@@ -7098,7 +7065,7 @@ fn shadow_question(
     if continue_session(chk, session) {
         chk.ctx.session_kept = true;
     }
-    let ldecls = chk.ctx.take_lmvar_decls();
+    let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars);
     // The context's depths, the number of its next metavariable (`?m.<i>` in a trace), and what was
     // assigned before the call (the base).
     let (depth, level_assign_depth, mvar_counter) = {
@@ -7530,12 +7497,12 @@ struct Dec {
     /// Universe parameters replaced while decoding (a definition's value at its levels).
     lsubst: Vec<(Name, LevelId)>,
     /// The question's metavariable context: a metavariable is decoded as itself; its
-    /// declaration ([`MVarInfo`], [`LMVarInfo`]) and its value, when assigned, are read by
+    /// declaration ([`MVarInfo`], [`slean_meta_arena::LMVarDecl`]) and its value, when assigned, are read by
     /// [`Dec::collect`] into [`Dec::eassigned`] ([`Dec::lassigned`]): Meta instantiates where
     /// it does, and so does the engine.
     mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     mvars: Vec<MVarInfo>,
-    lmvars: Vec<LMVarInfo>,
+    lmvars: Vec<slean_meta_arena::LMVarDecl>,
     eassigned: FxHashMap<ExprId, ExprId>,
     lassigned: FxHashMap<LevelId, LevelId>,
     /// The object each term was last met as: what an answer hands back for it. Two equal terms can be
@@ -7588,7 +7555,7 @@ struct Dec {
     /// Universe metavariables' depths and values read from the question's metavariable context,
     /// by name, for the `lDecls` and `lAssignment` map objects they were read from: the same
     /// maps answer the same.
-    ldepths: (Option<Obj>, FxHashMap<NameId, u32>),
+    ldepths: (Option<Obj>, FxHashMap<NameId, Option<u32>>),
     lvalues: (Option<Obj>, FxHashMap<NameId, Option<LevelId>>),
     /// Cached emptiness flags for `mctx.{d_assignment, e_assignment, l_assignment, instance_typed_m_vars}`,
     /// checked once per map object pointer (`ptr_eq`) to skip PHM walks on empty maps.
@@ -7807,12 +7774,6 @@ struct MVarInfo {
     depth: u32,
     num_scope_args: u32,
     instance_typed: bool,
-}
-
-/// An unassigned universe metavariable the shadow decoded.
-struct LMVarInfo {
-    level: LevelId,
-    depth: u32,
 }
 
 /// Sealed construction guard so only [`take_persist`] and [`Dec::reset`] can construct a [`Dec`];
@@ -8426,6 +8387,44 @@ impl Dec {
         }
     }
 
+    /// What the question's metavariable context has of the universe metavariable `n`: its depth, `None` where it isn't
+    /// declared there, and its value. `None` for one that no term of the question's has.
+    fn level_mvar_state(
+        &mut self,
+        st: &mut Local<'_>,
+        n: NameId,
+    ) -> Option<(Option<u32>, Option<LevelId>)> {
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
+        use slean_rt::containers::PersistentHashMapExt as _;
+        let (mctx, id) = (self.mctx.clone()?, self.lmvar_ids.get(&n)?.clone());
+        let decls = mctx.l_decls().as_obj();
+        if !self.ldepths.0.as_ref().is_some_and(|o| o.ptr_eq(decls)) {
+            self.ldepths.0 = Some(decls.clone());
+            self.ldepths.1.clear();
+        }
+        let depth = *self.ldepths.1.entry(n).or_insert_with(|| {
+            let depth = crate::data::vocab::metavar_context::find_level_depth_q(&mctx, &id);
+            depth.get().map(|d| d.to_u64().unwrap_or(0) as u32)
+        });
+        if self.l_assign_empty.1 {
+            return Some((depth, None));
+        }
+        let values = mctx.l_assignment().as_obj();
+        if !self.lvalues.0.as_ref().is_some_and(|o| o.ptr_eq(values)) {
+            self.lvalues.0 = Some(values.clone());
+            self.lvalues.1.clear();
+        }
+        if let Some(&value) = self.lvalues.1.get(&n) {
+            return Some((depth, value));
+        }
+        let value = mctx.l_assignment().find(&id).cloned().map(|v| {
+            self.roots.push(v.as_obj().clone());
+            self.level(st, &v)
+        });
+        self.lvalues.1.insert(n, value);
+        Some((depth, value))
+    }
+
     /// The universe metavariables of `l`: their depths and values in the question's context.
     fn collect_level(&mut self, st: &mut Local<'_>, l: LevelId) {
         let mut stack = std::mem::take(&mut self.level_stack);
@@ -8443,44 +8442,11 @@ impl Dec {
                     stack.push(b);
                 }
                 TLevelView::MVar(n) => {
-                    let (Some(mctx), Some(id)) =
-                        (self.mctx.clone(), self.lmvar_ids.get(&n).cloned())
-                    else {
+                    let Some((depth, value)) = self.level_mvar_state(st, n) else {
                         continue;
                     };
-                    use lean_types::lean::metavar_context::MetavarContextApi as _;
-                    use slean_rt::containers::PersistentHashMapExt as _;
-                    let decls = mctx.l_decls().as_obj();
-                    if !self.ldepths.0.as_ref().is_some_and(|o| o.ptr_eq(decls)) {
-                        self.ldepths = (Some(decls.clone()), FxHashMap::default());
-                    }
-                    let depth = match self.ldepths.1.get(&n) {
-                        Some(&d) => d,
-                        None => {
-                            let d =
-                                crate::data::vocab::metavar_context::find_level_depth_q(&mctx, &id)
-                                    .get()
-                                    .map_or(0, |d| d.to_u64().unwrap_or(0) as u32);
-                            self.ldepths.1.insert(n, d);
-                            d
-                        }
-                    };
-                    self.lmvars.push(LMVarInfo { level: l, depth });
-                    let values = mctx.l_assignment().as_obj();
-                    if !self.lvalues.0.as_ref().is_some_and(|o| o.ptr_eq(values)) {
-                        self.lvalues = (Some(values.clone()), FxHashMap::default());
-                    }
-                    let value = match self.lvalues.1.get(&n) {
-                        Some(&v) => v,
-                        None => {
-                            let v = mctx.l_assignment().find(&id).cloned().map(|v| {
-                                self.roots.push(v.as_obj().clone());
-                                self.level(st, &v)
-                            });
-                            self.lvalues.1.insert(n, v);
-                            v
-                        }
-                    };
+                    let decl = slean_meta_arena::LMVarDecl { level: l, depth };
+                    self.lmvars.push(decl);
                     if let Some(vid) = value {
                         self.lassigned.insert(l, vid);
                         stack.push(vid);

@@ -4,7 +4,7 @@
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
 use crate::Checker;
-use crate::R;
+use crate::error::{R, Throw, throw};
 use crate::{
     ArenaCtx, Config, Flags, MCtx, ProjInfo, ProjMode, ReduceCtx, Transparency, inst_level,
 };
@@ -98,6 +98,21 @@ fn is_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
     matches!(chk.st.level_view(l), LevelView::MVar(_))
 }
 
+/// `LMVarId.getLevel l`: its depth. It throws for one that the metavariable context doesn't declare.
+fn depth<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> R<u32> {
+    crate::ensure_level_mvar(chk, l);
+    match (chk.ctx.mctx().level_depth(l), chk.st.level_view(l)) {
+        (Some(depth), _) => Ok(depth),
+        (None, LevelView::MVar(n)) => throw(chk, Throw::UndeclaredLevel(n)),
+        _ => unreachable!("a universe metavariable"),
+    }
+}
+
+/// `LMVarId.isReadOnly l`.
+fn is_read_only<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> R<bool> {
+    Ok(depth(chk, l)? < chk.ctx.mctx().level_assign_depth)
+}
+
 /// `hasAssignableLevelMVar l`
 pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     if !chk.st.level(l).has_mvar() {
@@ -106,7 +121,12 @@ pub(crate) fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) 
     match chk.st.level_view(l) {
         LevelView::MVar(_) => {
             crate::ensure_level_mvar(chk, l);
-            chk.ctx.mctx().level_assignable(l)
+            // `isLevelMVarAssignable`
+            let depth = match chk.ctx.mctx().level_depth(l) {
+                Some(depth) => depth,
+                None => C::undeclared_level(chk, l),
+            };
+            depth >= chk.ctx.mctx().level_assign_depth
         }
         LevelView::Succ(a) => has_assignable(chk, a),
         LevelView::Max(a, b) | LevelView::IMax(a, b) => {
@@ -130,8 +150,7 @@ fn dec_level_aux<C: ArenaCtx>(
         LevelView::Zero | LevelView::Param(_) => Ok(None),
         LevelView::Succ(a) => Ok(Some(a)),
         LevelView::MVar(_) => {
-            crate::ensure_level_mvar(chk, v);
-            if !can_assign_mvars || !chk.ctx.mctx().level_assignable(v) {
+            if is_read_only(chk, v)? || !can_assign_mvars {
                 return Ok(None);
             }
             let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
@@ -405,23 +424,20 @@ fn solve<C: ArenaCtx>(
 ) -> R<LB> {
     match (chk.st.level_view(u), chk.st.level_view(v)) {
         (LevelView::MVar(_), _) => {
-            crate::ensure_level_mvar(chk, u);
-            if chk.ctx.mctx().level_read_only(u) {
+            if is_read_only(chk, u)? {
                 return Ok(LB::Undef);
             }
-            if is_mvar(chk, v) {
-                crate::ensure_level_mvar(chk, v);
-                if chk.ctx.mctx().level_depth(v) > chk.ctx.mctx().level_depth(u) {
-                    if let Some(tr) = trace {
-                        tr.push(LevelTraceEvent::Step {
-                            prefix: "",
-                            lhs: v,
-                            rhs: u,
-                        });
-                    }
-                    chk.ctx.mctx_mut().assign_level(v, u);
-                    return Ok(LB::True);
+            // `isMVarWithGreaterDepth`
+            if is_mvar(chk, v) && depth(chk, v)? > depth(chk, u)? {
+                if let Some(tr) = trace {
+                    tr.push(LevelTraceEvent::Step {
+                        prefix: "",
+                        lhs: v,
+                        rhs: u,
+                    });
                 }
+                chk.ctx.mctx_mut().assign_level(v, u);
+                return Ok(LB::True);
             }
             if !occurs(chk, u, v) {
                 if let Some(tr) = trace {
@@ -581,6 +597,8 @@ pub struct LevelOnlyCtx {
     /// Metavariable context for the standalone level check.
     pub mctx: MCtx,
     cfg: Config,
+    /// The universe metavariables at which Lean's `mctx.getLevelDecl` panics, for the caller to report.
+    pub undeclared: Vec<LevelId>,
 }
 
 impl ReduceCtx for LevelOnlyCtx {
@@ -588,6 +606,10 @@ impl ReduceCtx for LevelOnlyCtx {
 }
 
 impl ArenaCtx for LevelOnlyCtx {
+    fn undeclared_level(chk: &mut Checker<'_, Self>, l: LevelId) -> u32 {
+        chk.ctx.undeclared.push(l);
+        0
+    }
     fn mctx(&self) -> &MCtx {
         &self.mctx
     }
@@ -669,6 +691,7 @@ pub fn new_level_checker<'a>(
         env,
         LevelOnlyCtx {
             mctx: MCtx::default(),
+            undeclared: Vec::new(),
             cfg: Config {
                 transparency: Transparency::Default,
                 beta: true,
@@ -1015,11 +1038,11 @@ mod tests {
             vec![
                 LMVarDecl {
                     level: lu,
-                    depth: 0,
+                    depth: Some(0),
                 },
                 LMVarDecl {
                     level: lv,
-                    depth: 0,
+                    depth: Some(0),
                 },
             ],
             [],
@@ -1066,11 +1089,11 @@ mod tests {
             vec![
                 LMVarDecl {
                     level: lu,
-                    depth: 0,
+                    depth: Some(0),
                 },
                 LMVarDecl {
                     level: lv,
-                    depth: 0,
+                    depth: Some(0),
                 },
             ],
             [],
@@ -1131,11 +1154,11 @@ mod tests {
             vec![
                 LMVarDecl {
                     level: lu,
-                    depth: 0,
+                    depth: Some(0),
                 },
                 LMVarDecl {
                     level: lv,
-                    depth: 0,
+                    depth: Some(0),
                 },
             ],
             std::iter::empty(),
