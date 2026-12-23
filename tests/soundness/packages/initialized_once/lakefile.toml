@@ -1,0 +1,11 @@
+# An `[init]` constant of a module without native code has the value that its module's initializer gave it, whoever runs
+# another initializer for it afterwards (`Lean.runInit`).
+name = "initialized_once"
+defaultTargets = ["Sets"]
+
+[[lean_lib]]
+name = "Sets"
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckChanged", "CheckSame"]
