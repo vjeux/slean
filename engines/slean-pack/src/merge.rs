@@ -14,7 +14,7 @@ use crate::tables::{DeclTables, ListTable, Most, PART_BITS, ValueTable, number, 
 use crate::terms::{O_EXPR, O_LEVEL, O_LIST, O_MDATA, O_NAME, O_NAT, O_STR, O_SYNTAX};
 use crate::terms::{RowOrder, TermMap, TermTables};
 use crate::write;
-use slean_term::{NameId, NameView, Store, Terms};
+use slean_term::{NameId, NameView, Store, Terms, TermsMut as _};
 
 type Result<T> = std::result::Result<T, Error>;
 
@@ -509,6 +509,7 @@ fn merge_on_threads<P: std::borrow::Borrow<Pack>>(
             let mut row = ModuleRow {
                 name: m.name(r.name)?,
                 imports: opt(&m.values, SectionKind::Value, r.imports)?,
+                package: m.name(r.package)?,
                 ..r
             };
             for l in 0..data.min(3) {
@@ -720,12 +721,21 @@ pub fn package(modules: &[&Pack]) -> Result<Vec<u8>> {
 pub fn package_of<P: std::borrow::Borrow<Pack>>(
     modules: impl IntoIterator<Item = P>,
 ) -> Result<Vec<u8>> {
+    merge_in_order(modules.into_iter().map(|p| (None, p)), &Most::PACK)
+}
+
+/// [`package_of`] of the modules of several packages, each with the name of its package's directory: what an install puts
+/// into the directory of each (spec 035 FR22), where the pack stands for that one's modules ([`crate::held::Here`]).
+pub fn packages_of<'a, P: std::borrow::Borrow<Pack>>(
+    modules: impl IntoIterator<Item = (&'a str, P)>,
+) -> Result<Vec<u8>> {
+    let modules = modules.into_iter().map(|(of, p)| (Some(of), p));
     merge_in_order(modules, &Most::PACK)
 }
 
-/// [`package_of`], the package's numbers below `most` (spec 017 FR71).
-fn merge_in_order<P: std::borrow::Borrow<Pack>>(
-    modules: impl IntoIterator<Item = P>,
+/// [`package_of`] and [`packages_of`], the package's numbers below `most` (spec 017 FR71).
+fn merge_in_order<'a, P: std::borrow::Borrow<Pack>>(
+    modules: impl IntoIterator<Item = (Option<&'a str>, P)>,
     most: &Most,
 ) -> Result<Vec<u8>> {
     let store = Store::new();
@@ -736,8 +746,9 @@ fn merge_in_order<P: std::borrow::Borrow<Pack>>(
     let mut parts: Vec<PartInfo> = Vec::new();
     let mut words: Vec<u64> = Vec::new();
     let mut list_buf: Vec<u32> = Vec::new();
-    for p in modules {
+    for (package, p) in modules {
         let p: &Pack = p.borrow();
+        let package = package.map(|of| b.mk_name_str(NameId::ANONYMOUS, of).0);
         let terms = TermTables::of(p)?.thaw_into(&mut b)?;
         let m = thaw_pack_tables(
             p,
@@ -774,6 +785,7 @@ fn merge_in_order<P: std::borrow::Borrow<Pack>>(
             let mut row = ModuleRow {
                 name: m.name(r.name)?,
                 imports: opt(&m.values, SectionKind::Value, r.imports)?,
+                package: package.map_or_else(|| m.name(r.package), Ok)?,
                 ..r
             };
             // A module row's levels past its data parts hold nothing (their defaults stay).
@@ -969,7 +981,7 @@ mod tests {
             let enough = |n: u32| {
                 let merged = [
                     merge_on_threads(&refs, &opts, &most(n)),
-                    merge_in_order(refs.iter().copied(), &most(n)),
+                    merge_in_order(refs.iter().map(|p| (None, *p)), &most(n)),
                 ];
                 let [a, b] = merged.map(|r| match r {
                     Ok(b) => {

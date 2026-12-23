@@ -546,7 +546,6 @@ slean-lake	build::native_precompile	EXPORTS_TO_C	static	process	lake's own orche
 slean-lake	build::native_precompile	NEEDS_C	static	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_slean::enabled	E	once	immutable	a setting read once from the process environment or configuration, before any session
 slean-lake	build::native_slean::slean_s_lean	E	once	immutable	whose `lean` the toolchain has, asked once, before any session
-slean-lake	build::native_slean::search_dirs	DIRS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_slean::toolchain_root	ROOT	once	immutable	the toolchain's root, found once
 slean-lake	build::package	DATA_KIND_BOOL	static	immutable	global! reader of l_Lake_instDataKindBool: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::package	DATA_KIND_UNIT_P	static	immutable	global! reader of l_Lake_instDataKindUnit: a builtin global its module initializer stores once, in the pristine phase

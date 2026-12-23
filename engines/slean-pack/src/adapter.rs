@@ -1749,12 +1749,18 @@ fn part_held_at(
             continue;
         };
         for (file, pack) in dir_packs(dir) {
-            if let Some(row) = module_row_in(&pack, &dotted) {
+            if let Some(row) = row_there(&file, &pack, &dotted) {
                 return Some((file, pack, row, level));
             }
         }
     }
     None
+}
+
+/// [`module_row_in`] the package pack `pack`, if the module is one of the directory's that `file`, the pack's, lies in.
+fn row_there(file: &std::path::Path, pack: &Pack, dotted: &str) -> Option<u32> {
+    let whose = crate::held::Whose::of(file);
+    module_row_in(pack, dotted).filter(|&row| whose.has(pack, row))
 }
 
 /// The row of the module with key `dotted` in the package pack `pack`, through its INDEX.
@@ -1843,12 +1849,12 @@ fn package_pack(path: &std::path::Path) -> Option<std::sync::Arc<Pack>> {
 }
 
 /// spec 035 FR22: the package pack of the directory `dir` (a top-level `*.slean` whose header says
-/// package pack) that holds the module named `dotted`, if one does: where a CDN install put the
-/// modules of a package that Lake then finds built.
+/// package pack) that holds the module named `dotted`, if one does and it's one of the directory's
+/// ([`crate::held::Whose`]): where a CDN install put the modules of a package that Lake then finds built.
 pub fn package_pack_holding(dir: &std::path::Path, dotted: &str) -> Option<std::path::PathBuf> {
     dir_packs(dir)
         .into_iter()
-        .find(|(_, pack)| module_row_in(pack, dotted).is_some())
+        .find(|(file, pack)| row_there(file, pack, dotted).is_some())
         .map(|(p, _)| p)
 }
 

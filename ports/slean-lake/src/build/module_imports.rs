@@ -2787,7 +2787,7 @@ fn compute_artifacts_in(
     skip_ir: bool,
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
-    if let Some((held, name, _)) = crate::build::native_slean::held(m) {
+    if let Some((held, name)) = crate::build::native_slean::held(m) {
         // spec 017 DEC-12: up to date in its pack, whatever build of stock Lake's failed on it since.
         let olean = md::olean_file(m.clone());
         let olean = olean.to_string();
@@ -4100,7 +4100,7 @@ fn pack_ltar_in(
     };
     let std_path = |f| std::path::PathBuf::from(path_s(&f));
     let lent = match held {
-        Some((held, name, _)) => {
+        Some((held, name)) => {
             let trace = std_path(md::trace_file(m.clone()));
             let c = some_art(ac.field(6)).expect("its C");
             let c = crate::config::artifact::rel_path(field(&c, 0));
@@ -4559,7 +4559,7 @@ pub(crate) fn compile_c(
     if let Some(own) = some_art(arts.ctor().expect("a ModuleOutputArtifacts").field(6)) {
         return Ok(own);
     }
-    if let Some((held, _, _)) = crate::build::native_slean::held(m)
+    if let Some((held, _)) = crate::build::native_slean::held(m)
         && let Some(text) = slean_pack::c_text::of(&held)
     {
         return write_held_c(jm, &c_file, &text);
@@ -4900,7 +4900,7 @@ fn rec_build_ir_to_o(
                         std::fs::read(path_s(FilePath::cast_ref(field(&c, 1)))).ok()
                     }
                     None => crate::build::native_slean::held(m)
-                        .and_then(|(held, _, _)| slean_pack::c_text::of(&held))
+                        .and_then(|(held, _)| slean_pack::c_text::of(&held))
                         .or_else(|| std::fs::read(steps_c_file(m)?).ok()),
                 };
                 let c = c.and_then(|c| String::from_utf8(c).ok());

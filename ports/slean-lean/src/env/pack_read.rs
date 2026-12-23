@@ -35,6 +35,7 @@ use lean_types::{List, ListApi, Prod, ProdApi};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_olean::decode as od;
 use slean_pack::format::{Profile, Ref, value_kind};
+use slean_pack::held::Whose;
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
 use std::path::{Path, PathBuf};
@@ -1197,6 +1198,13 @@ impl PackMat {
         }
         Ok(None)
     }
+
+    /// [`PackMat::module_row`], if the module is one of the directory's that the pack lies in.
+    fn row_there(&self, whose: &Whose, m: &Name) -> Result<Option<u32>, Error> {
+        Ok(self
+            .module_row(m)?
+            .filter(|&row| whose.has(&self.pack, row)))
+    }
 }
 
 /// Whether name row `id` of a pack is the name `m`.
@@ -1231,9 +1239,9 @@ fn cmp_name(tt: &TermTables<'_>, mut id: u32, m: &Name) -> Result<std::cmp::Orde
 
 /// The package packs of a search-path directory: its `*.slean` files whose profile is a package
 /// pack's (`lib/lean/core.slean`, a package's `<name>.package.slean`), found once an import
-/// (spec 044 FR22).
-pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
-    static FOUND: crate::env::fs_view::Facts<(u64, Arc<Vec<PathBuf>>)> =
+/// (spec 044 FR22), each with which of its modules are the directory's (spec 017 FR80).
+pub fn package_packs(dir: &Path) -> Arc<Vec<(PathBuf, Whose)>> {
+    static FOUND: crate::env::fs_view::Facts<(u64, Arc<Vec<(PathBuf, Whose)>>)> =
         crate::env::fs_view::Facts::new();
     crate::env::fs_view::once_an_import(&FOUND, dir, || {
         let mut out = Vec::new();
@@ -1252,7 +1260,7 @@ pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
                     // spec 017 FR52: a pack shipped compact (a release's core, a CDN's object) is
                     // made raw once, where it is or in the cache, and read from there.
                     match slean_pack::install::raw_path(&f) {
-                        Ok(raw) => out.push(raw),
+                        Ok(raw) => out.push((raw, Whose::of(&f))),
                         Err(e) => {
                             failed = true;
                             slean_base::eprintln!("slean: {e}");
@@ -1347,8 +1355,8 @@ fn holder_row(olean: &Path) -> Option<(PathBuf, u32)> {
             for comp in rel.components() {
                 m = c::name_str(m, LString::new(&comp.as_os_str().to_string_lossy()));
             }
-            return packs.iter().find_map(|p| {
-                let row = PackMat::open(p).ok()?.module_row(&m).ok()??;
+            return packs.iter().find_map(|(p, whose)| {
+                let row = PackMat::open(p).ok()?.row_there(whose, &m).ok()??;
                 Some((p.clone(), row))
             });
         }
@@ -1389,9 +1397,9 @@ pub fn part_holder(path: &Path) -> Option<PathBuf> {
 /// as).
 pub fn package_modules(dir: &Path) -> Vec<String> {
     let mut out = Vec::new();
-    for path in package_packs(dir).iter() {
+    for (path, whose) in package_packs(dir).iter() {
         if let Ok(pack) = PackMat::open(path) {
-            out.extend(pack.module_paths().unwrap_or_default());
+            out.extend(pack.module_paths(whose).unwrap_or_default());
         }
     }
     out
@@ -1404,10 +1412,8 @@ pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
     // (the packs read, each by its path and what it was, and the roots they hold)
     type Roots = (Vec<(PathBuf, Option<Key>)>, HashSet<String>);
     static ROOTS: crate::env::fs_view::Facts<Arc<Roots>> = crate::env::fs_view::Facts::new();
-    let packs: Vec<_> = package_packs(dir)
-        .iter()
-        .map(|p| (p.clone(), pack_id(p)))
-        .collect();
+    let all = package_packs(dir);
+    let packs: Vec<_> = all.iter().map(|(p, _)| (p.clone(), pack_id(p))).collect();
     if packs.is_empty() {
         return false;
     }
@@ -1417,11 +1423,11 @@ pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
         return held.1.contains(pkg);
     }
     let mut roots = HashSet::default();
-    for (path, _) in &packs {
+    for (path, whose) in all.iter() {
         let Ok(pack) = PackMat::open(path) else {
             continue;
         };
-        let _ = pack.roots(&mut roots);
+        let _ = pack.roots(whose, &mut roots);
     }
     let holds = roots.contains(pkg);
     ROOTS.put(dir, Arc::new((packs, roots)));
@@ -1429,13 +1435,13 @@ pub fn package_holds_root(dir: &Path, pkg: &str) -> bool {
 }
 
 impl PackMat {
-    /// Each of the pack's modules as the path of its `.olean` under its search-path directory,
+    /// Each of the pack's modules that are its directory's as the path of its `.olean` under its search-path directory,
     /// without the extension (`Init/Data/List`).
-    fn module_paths(&self) -> Result<Vec<String>, Error> {
+    fn module_paths(&self, whose: &Whose) -> Result<Vec<String>, Error> {
         let tt = TermTables::of(&self.pack)?;
         let modules = self.pack.modules()?;
         let mut out = Vec::with_capacity(modules.len() as usize);
-        for row in 0..modules.len() {
+        for row in (0..modules.len()).filter(|&row| whose.has(&self.pack, row)) {
             let mut n = modules.get(row)?.name;
             let mut parts = Vec::new();
             loop {
@@ -1459,11 +1465,11 @@ impl PackMat {
 }
 
 impl PackMat {
-    /// Adds the root package of each of the pack's modules to `out`.
-    fn roots(&self, out: &mut HashSet<String>) -> Result<(), Error> {
+    /// Adds the root package of each of the pack's modules that are its directory's to `out`.
+    fn roots(&self, whose: &Whose, out: &mut HashSet<String>) -> Result<(), Error> {
         let tt = TermTables::of(&self.pack)?;
         let modules = self.pack.modules()?;
-        for row in 0..modules.len() {
+        for row in (0..modules.len()).filter(|&row| whose.has(&self.pack, row)) {
             let mut n = modules.get(row)?.name;
             let mut root = None;
             loop {
@@ -1495,12 +1501,12 @@ pub fn read_package(
     ir: bool,
     limit: usize,
 ) -> Option<Result<Parts, IoError>> {
-    for path in package_packs(dir).iter() {
+    for (path, whose) in package_packs(dir).iter() {
         let pack = match PackMat::open(path) {
             Ok(p) => p,
             Err(e) => return Some(Err(e)),
         };
-        match pack.module_row(m) {
+        match pack.row_there(whose, m) {
             Ok(Some(row)) => {
                 let id = pack.pack.key();
                 let total = pack.part_count(row, ir);
@@ -2802,9 +2808,9 @@ fn locate(m: &Name, olean: &Path) -> Option<(PathBuf, u32)> {
         slean_pack::held::Own::Apart => return None,
         slean_pack::held::Own::Unsaid => {}
     }
-    for path in package_packs(Path::new(dir)).iter() {
+    for (path, whose) in package_packs(Path::new(dir)).iter() {
         if let Ok(p) = PackMat::open(path)
-            && let Ok(Some(row)) = p.module_row(m)
+            && let Ok(Some(row)) = p.row_there(whose, m)
         {
             return Some((path.clone(), row));
         }
