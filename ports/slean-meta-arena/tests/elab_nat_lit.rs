@@ -8,7 +8,7 @@ use slean_meta_arena::{
     ArenaCtx, Checker, Config, Flags, MCtx, NameGen, ProjInfo, ProjMode, Transparency,
 };
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, Local, NameId, TermsMut as _};
+use slean_term::{ExprId, Local, NameId, NatValue, TermsMut as _};
 
 /// `OfNat OfNat.ofNat : Type` (only their presence matters), `T.{u, v} : Type (max u v)`,
 /// `U.{u} : Type u`.
@@ -93,10 +93,10 @@ impl ArenaCtx for Host {
     fn config(&self) -> Config {
         self.cfg
     }
-    fn with_config<T>(
-        chk: &mut Checker<'_, Self>,
+    fn with_config<'c, T>(
+        chk: &mut Checker<'c, Self>,
         cfg: Config,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+        f: impl FnOnce(&mut Checker<'c, Self>) -> T,
     ) -> T {
         let old = chk.ctx.cfg;
         chk.ctx.cfg = cfg;
@@ -248,7 +248,10 @@ fn reduce_nat_shifts_and_powers() {
         let r_mid = slean_meta_arena::offset::reduce_nat(chk, e_shl_mid)
             .unwrap()
             .expect("1 <<< (1 << 25) reduces");
-        assert!(matches!(chk.st.expr_view(r_mid), ExprView::NatBig(_)));
+        assert!(matches!(
+            chk.st.expr_view(r_mid),
+            ExprView::Nat(NatValue::Big(_))
+        ));
 
         // `checkExponent` refuses 257 (`exponentiation.threshold` is 256).
         let past = chk.st.mk_nat_small(257);

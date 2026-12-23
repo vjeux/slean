@@ -789,10 +789,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 out.push_str("; ");
                 self.pp_into(b, depth - 1, out);
             }
-            ExprView::NatSmall(v) => {
+            ExprView::Nat(slean_term::NatValue::Small(v)) => {
                 let _ = write!(out, "{v}");
             }
-            ExprView::NatBig(n) => {
+            ExprView::Nat(slean_term::NatValue::Big(n)) => {
                 let _ = write!(out, "{}", self.st.nat(n));
             }
             ExprView::Str(s) => {
@@ -1128,8 +1128,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             | ExprView::Pi(..)
             | ExprView::Const(..)
             | ExprView::Lam(..)
-            | ExprView::NatSmall(_)
-            | ExprView::NatBig(_)
+            | ExprView::Nat(slean_term::NatValue::Small(_))
+            | ExprView::Nat(slean_term::NatValue::Big(_))
             | ExprView::Str(_) => return Ok(e),
             ExprView::MVar(_) => {
                 if C::MVARS {
@@ -1353,8 +1353,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::BVar(_)
             | ExprView::Sort(_)
             | ExprView::Pi(..)
-            | ExprView::NatSmall(_)
-            | ExprView::NatBig(_)
+            | ExprView::Nat(slean_term::NatValue::Small(_))
+            | ExprView::Nat(slean_term::NatValue::Big(_))
             | ExprView::Str(_) => return Ok(e),
             ExprView::MVar(_) => {
                 if C::MVARS {
@@ -1682,8 +1682,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// The value of a natural number literal.
     pub fn nat_value(&self, e: ExprId) -> Option<BigUint> {
         match self.view(e) {
-            ExprView::NatSmall(v) => Some(BigUint::from(v)),
-            ExprView::NatBig(n) => Some(self.st.nat(n).clone()),
+            ExprView::Nat(slean_term::NatValue::Small(v)) => Some(BigUint::from(v)),
+            ExprView::Nat(slean_term::NatValue::Big(n)) => Some(self.st.nat(n).clone()),
             _ => None,
         }
     }

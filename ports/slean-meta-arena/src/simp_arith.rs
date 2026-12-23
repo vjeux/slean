@@ -18,7 +18,8 @@ use crate::terms::{is_raw_nat_lit, mk_const, name};
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
 use slean_term::{
-    ExprId, ExprView, FVarId, LevelId, LevelView, NameId, NameView, Terms as _, TermsMut as _,
+    ExprId, ExprView, FVarId, LevelId, LevelView, NameId, NameView, NatValue, Terms as _,
+    TermsMut as _,
 };
 use std::cmp::Ordering;
 
@@ -504,8 +505,8 @@ fn head_index<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId) -> R<HeadInd
             ExprView::Sort(_) => HeadIndex::Sort,
             ExprView::Lam(..) => HeadIndex::Lam,
             ExprView::Pi(..) => HeadIndex::Pi,
-            ExprView::NatSmall(v) => HeadIndex::NatLit(BigUint::from(v)),
-            ExprView::NatBig(n) => HeadIndex::NatLit(chk.st.nat(n).clone()),
+            ExprView::Nat(NatValue::Small(v)) => HeadIndex::NatLit(BigUint::from(v)),
+            ExprView::Nat(NatValue::Big(n)) => HeadIndex::NatLit(chk.st.nat(n).clone()),
             ExprView::Str(s) => HeadIndex::StrLit(s),
             ExprView::App(f, _) => {
                 e = f;
@@ -602,8 +603,8 @@ pub(crate) fn of_nat_value<C: ArenaCtx>(
 /// A raw natural number literal's value.
 pub(crate) fn raw_nat<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<BigUint> {
     match chk.st.expr_view(e) {
-        ExprView::NatSmall(v) => Some(BigUint::from(v)),
-        ExprView::NatBig(n) => Some(chk.st.nat(n).clone()),
+        ExprView::Nat(NatValue::Small(v)) => Some(BigUint::from(v)),
+        ExprView::Nat(NatValue::Big(n)) => Some(chk.st.nat(n).clone()),
         _ => None,
     }
 }
@@ -687,8 +688,8 @@ fn is_inst_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &'static str, i: Ex
 /// `ToLinear.toLinearExpr e`
 fn to_linear_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: ExprId) -> R<LExpr> {
     match chk.st.expr_view(e) {
-        ExprView::NatSmall(n) => Ok(LExpr::Num(BigUint::from(n))),
-        ExprView::NatBig(n) => Ok(LExpr::Num(chk.st.nat(n).clone())),
+        ExprView::Nat(NatValue::Small(n)) => Ok(LExpr::Num(BigUint::from(n))),
+        ExprView::Nat(NatValue::Big(n)) => Ok(LExpr::Num(chk.st.nat(n).clone())),
         ExprView::MData(_, x) => to_linear_expr(chk, st, x),
         ExprView::Const(c, _) if c == name(chk, "Nat.zero") => Ok(LExpr::Num(BigUint::ZERO)),
         ExprView::App(..) | ExprView::MVar(_) => to_linear_visit(chk, st, e),
@@ -975,7 +976,7 @@ fn expr_kind<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> u8 {
         ExprView::Lam(..) => 6,
         ExprView::Pi(..) => 7,
         ExprView::Let(..) => 8,
-        ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) => 9,
+        ExprView::Nat(NatValue::Small(_)) | ExprView::Nat(NatValue::Big(_)) | ExprView::Str(_) => 9,
         ExprView::MData(..) => 10,
         ExprView::Proj(..) => 11,
     }
@@ -994,13 +995,17 @@ fn expr_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bo
     }
     Ok(match (chk.st.expr_view(a), chk.st.expr_view(b)) {
         (ExprView::BVar(i), ExprView::BVar(j)) => i < j,
-        (ExprView::NatSmall(_) | ExprView::NatBig(_), ExprView::Str(_)) => true,
-        (ExprView::Str(_), ExprView::NatSmall(_) | ExprView::NatBig(_)) => false,
+        (ExprView::Nat(NatValue::Small(_)) | ExprView::Nat(NatValue::Big(_)), ExprView::Str(_)) => {
+            true
+        }
+        (ExprView::Str(_), ExprView::Nat(NatValue::Small(_)) | ExprView::Nat(NatValue::Big(_))) => {
+            false
+        }
         (ExprView::Str(s), ExprView::Str(t)) => chk.st.str(s).as_bytes() < chk.st.str(t).as_bytes(),
-        (x @ (ExprView::NatSmall(_) | ExprView::NatBig(_)), y) => {
+        (x @ (ExprView::Nat(NatValue::Small(_)) | ExprView::Nat(NatValue::Big(_))), y) => {
             let nat = |chk: &Checker<'_, C>, v: ExprView| match v {
-                ExprView::NatSmall(k) => BigUint::from(k),
-                ExprView::NatBig(n) => chk.st.nat(n).clone(),
+                ExprView::Nat(NatValue::Small(k)) => BigUint::from(k),
+                ExprView::Nat(NatValue::Big(n)) => chk.st.nat(n).clone(),
                 _ => BigUint::ZERO,
             };
             nat(chk, x) < nat(chk, y)

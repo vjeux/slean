@@ -28,7 +28,7 @@ pub enum Delta {
 
 /// The free variables a context declares carry this bit ([`ReduceCtx::FOREIGN_FVARS`]); the
 /// checker's own, opened under binders, are `FVarId(i)` for its local context's entry `i`.
-pub const FOREIGN_FVAR: u32 = 1 << 31;
+pub use slean_term::FOREIGN_FVAR;
 
 /// How often the rules read what decides a reduction and Meta's caches are not keyed by, so that
 /// they may hold an answer found under another. A result worked out without a read is the same

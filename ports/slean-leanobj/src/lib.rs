@@ -25,6 +25,7 @@ pub mod expr_eq;
 pub mod expr_eq_budgeted;
 pub mod expr_lt;
 pub mod for_each;
+pub mod form;
 pub mod fx;
 pub mod instantiate;
 pub mod instantiate_mvars;

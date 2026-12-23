@@ -25,7 +25,8 @@ use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
 use slean_term::TermsMut as _;
 use slean_term::{
-    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _,
+    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, NatValue,
+    Terms as _,
 };
 
 /// `AbstractMVarsResult`: an answer with its universe metavariables abstracted as parameters
@@ -444,8 +445,8 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
     };
     Ok(match chk.st.expr_view(e) {
         ExprView::BVar(_)
-        | ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
+        | ExprView::Nat(NatValue::Small(_))
+        | ExprView::Nat(NatValue::Big(_))
         | ExprView::Str(_)
         | ExprView::FVar(_)
         | ExprView::Sort(_)

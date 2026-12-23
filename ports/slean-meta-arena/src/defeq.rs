@@ -17,7 +17,9 @@ use crate::terms::head_const;
 use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, decline, inst};
 use slean_kernel::R;
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
-use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Shape, Terms as _, TermsMut as _};
+use slean_term::{
+    BinderInfo, ExprId, ExprView, LevelId, NameId, NatValue, Shape, Terms as _, TermsMut as _,
+};
 
 /// Meta's `LBool`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -485,8 +487,8 @@ fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
     let s = consume_let_if_zeta(chk, s);
     match (chk.st.expr_view(t), chk.st.expr_view(s)) {
         (
-            ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_),
-            ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_),
+            ExprView::Nat(NatValue::Small(_)) | ExprView::Nat(NatValue::Big(_)) | ExprView::Str(_),
+            ExprView::Nat(NatValue::Small(_)) | ExprView::Nat(NatValue::Big(_)) | ExprView::Str(_),
         ) => Ok(LB::of(t == s)),
         (ExprView::Sort(u), ExprView::Sort(v)) => Ok(LB::of(is_level_def_eq(chk, u, v)?)),
         (ExprView::Lam(..), ExprView::Lam(..)) | (ExprView::Pi(..), ExprView::Pi(..)) => {
@@ -1812,8 +1814,8 @@ fn is_simple<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, allow_app: bool) -> b
     match chk.st.expr_view(e) {
         ExprView::BVar(_)
         | ExprView::Sort(_)
-        | ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
+        | ExprView::Nat(NatValue::Small(_))
+        | ExprView::Nat(NatValue::Big(_))
         | ExprView::Str(_)
         | ExprView::FVar(_)
         | ExprView::MVar(_) => true,

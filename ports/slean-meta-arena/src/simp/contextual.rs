@@ -12,7 +12,7 @@ use crate::Checker;
 use crate::discr::{Key, LitKey};
 use crate::{Transparency, decline};
 use slean_kernel::R;
-use slean_term::{BigUint, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
+use slean_term::{BigUint, ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
 
 /// `SimpTheoremsArray.addTheorem (.fvar x) x (config := ctx.indexConfig)`: the theorems of the
 /// proof `x` (`preprocessProof`, then `mkSimpTheoremCore` with `noIndexAtArgs`) inserted into the
@@ -181,8 +181,8 @@ fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
             }
         }
         let key = match chk.st.expr_view(f) {
-            ExprView::NatSmall(v) => Key::Lit(LitKey::Nat(BigUint::from(v))),
-            ExprView::NatBig(n) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
+            ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(BigUint::from(v))),
+            ExprView::Nat(NatValue::Big(n)) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
             ExprView::Str(st) => Key::Lit(LitKey::Str(st)),
             ExprView::Const(c, _) => Key::Const(c, nargs),
             ExprView::FVar(_) => Key::FVar(f, nargs),

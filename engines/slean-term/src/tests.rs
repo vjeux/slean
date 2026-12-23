@@ -62,9 +62,12 @@ fn hash_consing_and_metadata() {
     let big = b.mk_nat_from_limbs(&[1, 2]);
     let big2 = b.mk_nat_lit(&nat_from_limbs(&[1, 2]));
     assert_eq!(big, big2);
-    assert!(matches!(b.expr_view(big), ExprView::NatBig(_)));
+    assert!(matches!(
+        b.expr_view(big),
+        ExprView::Nat(crate::NatValue::Big(_))
+    ));
     let small = b.mk_nat_from_limbs(&[5, 0, 0]);
-    assert_eq!(b.expr_view(small), ExprView::NatSmall(5));
+    assert_eq!(b.expr_view(small), ExprView::Nat(crate::NatValue::Small(5)));
     let lit = b.mk_str_lit("héllo");
     match b.expr_view(lit) {
         ExprView::Str(s) => assert_eq!(b.str(s), "héllo"),

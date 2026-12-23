@@ -243,7 +243,7 @@ impl Ord for Key {
         } else if self.0 > o.0 {
             Ordering::Greater
         } else {
-            slean_rt::containers::name::cmp(&self.1, &o.1)
+            slean_leanobj::form::name_cmp(&self.1, &o.1)
         }
     }
 }

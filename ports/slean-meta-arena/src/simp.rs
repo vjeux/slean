@@ -14,6 +14,7 @@
 //! `arith` and `ground`.
 
 use crate::Checker;
+use crate::ac_lt::{ReduceMode, ac_lt};
 use crate::infer::{app_type_mismatch, fail, get_level, is_proof};
 use crate::mk_binding::{Binding, Var, mk_binding, mk_forall_fvars, mk_lambda_fvars};
 use crate::rewrite::{has_binder_name_hint, mk_eq};
@@ -368,7 +369,6 @@ pub struct SimpThm {
     pub proof: Option<ExprId>,
 }
 
-mod aclt;
 mod congr_core;
 mod contextual;
 mod have_telescope;
@@ -385,15 +385,6 @@ const STEP_HEARTBEATS: u64 = 90;
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
 /// theorems and simprocs, the state's records.
 pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
-    /// `checkSystem place` (`simp`, `Lean.Meta.acLt`), once the step's `heartbeats` are charged
-    /// (the engine's steps allocate no Lean objects): past the elaboration's heartbeat budget,
-    /// Lean's exception ([`SimpThrow::MaxHeartbeats`]).
-    fn simp_check_system(
-        chk: &mut Checker<'_, Self>,
-        heartbeats: u64,
-        place: &'static str,
-    ) -> R<()>;
-
     /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`). Where it has none, the
     /// host still gives an empty one at 0, for the hypotheses a call adds ([`theorem_sets`]).
     fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
@@ -519,9 +510,6 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// as `simpMatchCore` makes its theorem: `.decl eqn`, the constant as its proof,
     /// `rfl`/`backwardRfl` by `isRflTheorem`/`isBackwardRflTheorem`.
     fn simp_match_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> R<Vec<SimpThm>>;
-
-    /// The question's declaration index (`LocalDecl.index`) of the foreign free variable `x`.
-    fn simp_fvar_index(chk: &mut Checker<'_, Self>, x: slean_term::FVarId) -> Option<u64>;
 
     /// What Lean's code the closures ran wrote into the call's `Simp.State` since the last call
     /// ([`Imported`]), if anything.
@@ -1721,7 +1709,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         return Ok(r);
     }
     let r = chk.with_inc_rec_depth(|chk| {
-        C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
+        C::check_system_at(chk, STEP_HEARTBEATS, "simp")?;
         match dsimp_pre(chk, s, e)? {
             DStep::Done(e2) => Ok(e2),
             DStep::Visit(e2) => dsimp_visit(chk, s, e2),
@@ -1998,7 +1986,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         if s.num_steps > s.cfg.max_steps {
             return Err(C::simp_throw(chk, SimpThrow::MaxSteps));
         }
-        C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
+        C::check_system_at(chk, STEP_HEARTBEATS, "simp")?;
         s.num_steps += 1;
         match pre(chk, s, e)? {
             Step::Done(r) => Ok(cache_result(chk, s, e, r)),
@@ -2071,9 +2059,7 @@ fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             let e2 = reduce(chk, s, e)?;
             Ok(Res::of(e2))
         }
-        ExprView::Sort(_) | ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) => {
-            Ok(Res::of(e))
-        }
+        ExprView::Sort(_) | ExprView::Nat(_) | ExprView::Str(_) => Ok(Res::of(e)),
         ExprView::MVar(_) => Ok(Res::of(inst(chk, e))),
         ExprView::FVar(_) => {
             let e2 = reduce_fvar(chk, s, e)?;
@@ -2902,7 +2888,7 @@ fn visit_app<C: SimpHost>(
     if i == 0 {
         return simp(chk, s, f0);
     }
-    C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
+    C::check_system_at(chk, STEP_HEARTBEATS, "simp")?;
     let i = i - 1;
     let ExprView::App(f, a) = chk.st.expr_view(e) else {
         unreachable!("an application")
@@ -2945,7 +2931,7 @@ fn project<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: ExprId, i: u32) -> R<Option
     let w = chk.whnf(c)?;
     let w = match chk.st.expr_view(w) {
         // `Nat.zero`, which has no field, or `Nat.succ (n - 1)`.
-        ExprView::NatSmall(_) | ExprView::NatBig(_) => {
+        ExprView::Nat(_) => {
             let Some(n) = crate::simp_arith::raw_nat(chk, w) else {
                 return Ok(None);
             };
@@ -3676,7 +3662,7 @@ fn rewrite<C: SimpHost>(
         }
     }
     for (thm, extra) in cands {
-        C::simp_check_system(chk, 0, "simp")?;
+        C::check_system_at(chk, 0, "simp")?;
         // A local hypothesis's origin is a new variable, in no erased set.
         if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
             continue;
@@ -3735,7 +3721,7 @@ fn rewrite_no_index<C: SimpHost>(
     }
     let use_backward = C::simp_use_backward_defeq(chk);
     for (thm, cand) in cands {
-        C::simp_check_system(chk, 0, "simp")?;
+        C::check_system_at(chk, 0, "simp")?;
         if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
             continue;
         }
@@ -4021,7 +4007,7 @@ fn try_theorem_core<C: SimpHost>(
         return Ok(None);
     }
     // `acLt rhs e .reduceSimpleOnly`: a permutation theorem rewrites only to a smaller term.
-    if thm.perm && !aclt::ac_lt(chk, rhs, e)? {
+    if thm.perm && !ac_lt(chk, rhs, e, ReduceMode::ReduceSimpleOnly)? {
         if s.traces.rewrite {
             let thm = TracedThm::of(thm);
             C::simp_trace(

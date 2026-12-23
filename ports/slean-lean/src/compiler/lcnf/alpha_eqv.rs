@@ -458,7 +458,7 @@ impl Eqv {
 /// `sortAlts`: constructor alternatives by name, the default last (with `Array.qsort`, whose order
 /// for alternatives that the comparison doesn't tell apart is its own).
 fn sort_alts(alts: &LArray<Alt>) -> Vec<Alt> {
-    let name_lt = |x: &Name, y: &Name| slean_rt::containers::name::cmp(x, y).is_lt();
+    let name_lt = |x: &Name, y: &Name| slean_leanobj::form::name_cmp(x, y).is_lt();
     let mut v: Vec<Alt> = alts.iter().cloned().collect();
     crate::compiler_ir::qsort(&mut v, &|a, b| match (a.view(), b.view()) {
         (AltView::Alt { .. } | AltView::CtorAlt { .. }, AltView::Default { .. }) => true,

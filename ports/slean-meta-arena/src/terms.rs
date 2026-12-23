@@ -56,10 +56,7 @@ pub(crate) fn app_args<C: ArenaCtx>(
 
 /// `e.isRawNatLit`
 pub(crate) fn is_raw_nat_lit<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
-    matches!(
-        chk.st.expr_view(e),
-        ExprView::NatSmall(_) | ExprView::NatBig(_)
-    )
+    matches!(chk.st.expr_view(e), ExprView::Nat(_))
 }
 
 /// `(collectFVars {} e).fvarIds`: the free variables of `e` in the order `CollectFVars.main` visits

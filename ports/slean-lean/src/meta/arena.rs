@@ -27,7 +27,7 @@ use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::Terms as _;
 use slean_term::{
     BinderInfo as TBinderInfo, DataValue, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
-    LevelView as TLevelView, Local, NameId, NameView as TNameView, TermsMut,
+    LevelView as TLevelView, Local, NameId, NameView as TNameView, NatValue, TermsMut,
 };
 use std::cell::{Cell, RefCell};
 
@@ -1040,7 +1040,7 @@ fn to_arena_transparency(
     }
 }
 
-fn of_arena_transparency(
+pub(super) fn of_arena_transparency(
     t: slean_meta_arena::Transparency,
 ) -> crate::meta::basic::TransparencyMode {
     use crate::meta::basic::TransparencyMode as T;
@@ -1208,10 +1208,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         Ok(info)
     }
 
-    fn with_config<T>(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
+    fn with_config<'c, T>(
+        chk: &mut slean_meta_arena::Checker<'c, Self>,
         cfg: slean_meta_arena::Config,
-        f: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
+        f: impl FnOnce(&mut slean_meta_arena::Checker<'c, Self>) -> T,
     ) -> T {
         let old = <MetaCtx as slean_meta_arena::ArenaCtx>::config(&chk.ctx);
         if old == cfg {
@@ -1547,6 +1547,33 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             return slean_meta_arena::decline("isDefEq: interrupted");
         }
         Ok(())
+    }
+
+    fn check_system_at(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        heartbeats: u64,
+        place: &'static str,
+    ) -> slean_kernel::R<()> {
+        // (DIFFERENCES.md, Heartbeats)
+        lean_obj::charge(heartbeats);
+        if !chk.ctx.past_heartbeat_limit() {
+            return Ok(());
+        }
+        if chk.ctx.simp.is_some() {
+            // (The code of `simp`'s that catches exceptions sees this one.)
+            return Err(simp_native::throw_max_heartbeats(chk, place));
+        }
+        let stop = slean_meta_arena::DefEqStop::MaxHeartbeats(place);
+        chk.ctx.defeq_stop.set(Some(stop));
+        slean_meta_arena::decline("checkSystem: maxHeartbeats")
+    }
+
+    fn decl_index(chk: &mut slean_meta_arena::Checker<'_, Self>, x: FVarId) -> u64 {
+        let k = (x.0 & !slean_meta_arena::ctx::FOREIGN_FVAR) as usize;
+        chk.ctx.fvar_index(k).unwrap_or_else(|| {
+            crate::data::panic::option_get_bang_none(Nat::small(0));
+            0
+        })
     }
 
     fn record_defeq_stop(
@@ -3275,7 +3302,9 @@ fn reduce_rec(
         major = to_ctor_when_k(chk, rv, induct, major)?;
     }
     major = match chk.st.expr_view(major) {
-        TExprView::NatSmall(_) | TExprView::NatBig(_) => chk.nat_lit_to_constructor(major),
+        TExprView::Nat(NatValue::Small(_)) | TExprView::Nat(NatValue::Big(_)) => {
+            chk.nat_lit_to_constructor(major)
+        }
         TExprView::Str(_) => {
             let c = chk.string_lit_to_constructor(major);
             chk.whnf(c)?
@@ -4490,7 +4519,9 @@ fn is_constructor_app(
     let mut args = Vec::new();
     let h = chk.st.app_spine(e, &mut args);
     match chk.st.expr_view(h) {
-        TExprView::NatSmall(_) | TExprView::NatBig(_) => Ok(args.is_empty()),
+        TExprView::Nat(NatValue::Small(_)) | TExprView::Nat(NatValue::Big(_)) => {
+            Ok(args.is_empty())
+        }
         TExprView::Str(_) => slean_meta_arena::decline("isConstructorApp: a string literal"),
         TExprView::Const(c, _) => {
             if let Some(info) = chk.find_or_load_const(c)
@@ -6733,8 +6764,10 @@ fn encode(
             encode(chk, b, memo)?,
             nondep,
         ),
-        TExprView::NatSmall(v) => Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v))),
-        TExprView::NatBig(n) => {
+        TExprView::Nat(NatValue::Small(v)) => {
+            Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v)))
+        }
+        TExprView::Nat(NatValue::Big(n)) => {
             let limbs = chk.st.nat(n).to_u64_digits();
             Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
         }
@@ -9834,7 +9867,7 @@ impl Dec {
             }
             ExprView::Lit { a0 } => match a0.view() {
                 lean_types::lean::expr::LiteralView::NatVal { val } => match val.to_u64() {
-                    Some(v) => TExprView::NatSmall(v),
+                    Some(v) => TExprView::Nat(NatValue::Small(v)),
                     None => {
                         let limbs = val.limbs().expect("a big numeral's limbs");
                         self.fresh += 1;
@@ -9974,7 +10007,7 @@ impl Dec {
                 }
                 ExprView::Lit { a0 } => match a0.view() {
                     lean_types::lean::expr::LiteralView::NatVal { val } => match val.to_u64() {
-                        Some(v) => TExprView::NatSmall(v),
+                        Some(v) => TExprView::Nat(NatValue::Small(v)),
                         None => {
                             let limbs = val.limbs().expect("a big numeral's limbs");
                             self.fresh += 1;

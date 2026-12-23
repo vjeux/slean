@@ -1936,7 +1936,7 @@ fn int_reduce_neg<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let arg = a[2];
     if let Some(b) = crate::simp_arith::match_app_meta(chk, arg, "OfNat.ofNat", 3) {
         return Ok(match chk.st.expr_view(b[1]) {
-            ExprView::NatSmall(0) => done(arg),
+            ExprView::Nat(slean_term::NatValue::Small(0)) => done(arg),
             _ => done(e),
         });
     }
@@ -2089,7 +2089,8 @@ fn norm_of_nat_inst<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool)
     let norm = matches!(chk.st.expr_view(alpha), ExprView::Const(c, _) if c == tyn)
         && matches!(
             chk.st.expr_view(n),
-            ExprView::NatSmall(_) | ExprView::NatBig(_)
+            ExprView::Nat(slean_term::NatValue::Small(_))
+                | ExprView::Nat(slean_term::NatValue::Big(_))
         )
         && is_app_of_arity(chk, inst, inst_name, 1)
         && matches!(chk.st.expr_view(inst), ExprView::App(_, x) if x == n);

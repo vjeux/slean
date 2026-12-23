@@ -8,7 +8,7 @@ use crate::terms::name;
 use crate::{ArenaCtx, Transparency, inst};
 use num_bigint::BigUint;
 use slean_kernel::R;
-use slean_term::{ExprId, ExprView, LevelView, NameId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, LevelView, NameId, NatValue, Terms as _, TermsMut as _};
 
 /// `e.consumeMData` (reads 16-byte `ExprNode` directly, zero cold-table access).
 #[inline]
@@ -169,8 +169,8 @@ pub(crate) fn is_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &str, i: Exp
 pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
     let e = consume_mdata(chk, e);
     match chk.st.expr_view(e) {
-        ExprView::NatSmall(n) => return Some(BigUint::from(n)),
-        ExprView::NatBig(n) => return Some(chk.st.nat(n).clone()),
+        ExprView::Nat(NatValue::Small(n)) => return Some(BigUint::from(n)),
+        ExprView::Nat(NatValue::Big(n)) => return Some(chk.st.nat(n).clone()),
         ExprView::Const(c, _) => {
             return (c == name(chk, "Nat.zero")).then(|| BigUint::from(0u32));
         }
@@ -500,8 +500,8 @@ fn with_nat_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId) -> R<Option<
     let a = chk.whnf(a)?;
     Ok(match chk.st.expr_view(a) {
         ExprView::Const(c, _) if c == name(chk, "Nat.zero") => Some(BigUint::from(0u32)),
-        ExprView::NatSmall(n) => Some(BigUint::from(n)),
-        ExprView::NatBig(n) => Some(chk.st.nat(n).clone()),
+        ExprView::Nat(NatValue::Small(n)) => Some(BigUint::from(n)),
+        ExprView::Nat(NatValue::Big(n)) => Some(chk.st.nat(n).clone()),
         _ => None,
     })
 }

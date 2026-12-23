@@ -79,11 +79,11 @@ fn check_perm(m: &mut MetaM<'_>, perm: bool, e: &Expr, result: &Expr) -> Res<boo
     if !perm {
         return Ok(true);
     }
-    crate::meta::ac_lt::exports::ac_lt(
+    crate::meta::ac_lt::ac_lt(
         m,
         result.clone(),
         e.clone(),
-        lean_types::lean::meta::ac_lt::ReduceMode::from_repr(2),
+        lean_types::lean::meta::ac_lt::ReduceMode::None,
     )
 }
 

@@ -1055,7 +1055,7 @@ pub mod resolution_order {
                     .filter(|o| o.get(1..).unwrap_or(&[]).iter().any(|x| *x == name))
                     .map(|o| o[0].clone())
                     .collect();
-                conflicts.sort_by(|a, b| slean_rt::containers::name::cmp(a, b));
+                conflicts.sort_by(|a, b| slean_leanobj::form::name_cmp(a, b));
                 conflicts.dedup();
                 let conflicts = conflicts
                     .into_iter()

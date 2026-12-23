@@ -9,9 +9,8 @@ use crate::{
 };
 use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
-use slean_term::{
-    ExprId, LevelId, LevelView, MDataId, NameId, NameView, Terms as _, TermsMut as _,
-};
+use slean_term::form::level_norm_lt;
+use slean_term::{ExprId, LevelId, LevelView, MDataId, NameId, Terms as _, TermsMut as _};
 
 /// One trace event emitted by `run_level_def_eq` when `trace.Meta.isLevelDefEq*` is enabled
 /// (spec 023 FR79), replayed into Lean's `TraceState` by `slean-lean::meta::level_def_eq`.
@@ -682,10 +681,10 @@ impl ArenaCtx for LevelOnlyCtx {
     fn config(&self) -> Config {
         self.cfg
     }
-    fn with_config<T>(
-        chk: &mut Checker<'_, Self>,
+    fn with_config<'c, T>(
+        chk: &mut Checker<'c, Self>,
         cfg: Config,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+        f: impl FnOnce(&mut Checker<'c, Self>) -> T,
     ) -> T {
         let prev = chk.ctx.cfg;
         chk.ctx.cfg = cfg;
@@ -850,79 +849,6 @@ pub(crate) fn is_list_level_def_eq<C: ArenaCtx>(
     Ok(true)
 }
 
-/// `Name.cmp a b` (`Name.lt` is `cmp = lt`): anonymous first, numbers before strings, then
-/// prefix-wise.
-fn name_cmp<C: ArenaCtx>(chk: &Checker<'_, C>, a: NameId, b: NameId) -> std::cmp::Ordering {
-    use std::cmp::Ordering;
-    if a == b {
-        return Ordering::Equal;
-    }
-    match (chk.st.name_view(a), chk.st.name_view(b)) {
-        (NameView::Anonymous, NameView::Anonymous) => Ordering::Equal,
-        (NameView::Anonymous, _) => Ordering::Less,
-        (_, NameView::Anonymous) => Ordering::Greater,
-        (NameView::Num(p1, i1), NameView::Num(p2, i2)) => {
-            name_cmp(chk, p1, p2).then_with(|| i1.cmp(&i2))
-        }
-        (NameView::Num(..), NameView::Str(..)) => Ordering::Less,
-        (NameView::Str(..), NameView::Num(..)) => Ordering::Greater,
-        (NameView::Str(p1, s1), NameView::Str(p2, s2)) => {
-            name_cmp(chk, p1, p2).then_with(|| chk.st.str(s1).cmp(chk.st.str(s2)))
-        }
-    }
-}
-
-/// `ctorToNat`
-fn ctor_to_nat<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> u8 {
-    match chk.st.level_view(l) {
-        LevelView::Zero => 0,
-        LevelView::Param(_) => 1,
-        LevelView::MVar(_) => 2,
-        LevelView::Succ(_) => 3,
-        LevelView::Max(..) => 4,
-        LevelView::IMax(..) => 5,
-    }
-}
-
-/// `normLtAux l₁ k₁ l₂ k₂`
-fn norm_lt_aux<C: ArenaCtx>(
-    chk: &Checker<'_, C>,
-    l1: LevelId,
-    k1: u32,
-    l2: LevelId,
-    k2: u32,
-) -> bool {
-    match (chk.st.level_view(l1), chk.st.level_view(l2)) {
-        (LevelView::Succ(a), _) => norm_lt_aux(chk, a, k1 + 1, l2, k2),
-        (_, LevelView::Succ(b)) => norm_lt_aux(chk, l1, k1, b, k2 + 1),
-        (LevelView::Max(a1, b1), LevelView::Max(a2, b2))
-        | (LevelView::IMax(a1, b1), LevelView::IMax(a2, b2)) => {
-            if l1 == l2 {
-                k1 < k2
-            } else if a1 != a2 {
-                norm_lt_aux(chk, a1, 0, a2, 0)
-            } else {
-                norm_lt_aux(chk, b1, 0, b2, 0)
-            }
-        }
-        (LevelView::Param(n1), LevelView::Param(n2))
-        | (LevelView::MVar(n1), LevelView::MVar(n2)) => {
-            if n1 == n2 {
-                k1 < k2
-            } else {
-                name_cmp(chk, n1, n2) == std::cmp::Ordering::Less
-            }
-        }
-        _ => {
-            if l1 == l2 {
-                k1 < k2
-            } else {
-                ctor_to_nat(chk, l1) < ctor_to_nat(chk, l2)
-            }
-        }
-    }
-}
-
 /// `isAlreadyNormalizedCheap`
 fn already_normalized_cheap<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
     match chk.st.level_view(l) {
@@ -980,9 +906,9 @@ pub(crate) fn normalize<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> Le
             get_max_args(chk, l1, false, &mut lvls);
             get_max_args(chk, l2, false, &mut lvls);
             lvls.sort_by(|&a, &b| {
-                if norm_lt_aux(chk, a, 0, b, 0) {
+                if level_norm_lt(chk, a, b) {
                     std::cmp::Ordering::Less
-                } else if norm_lt_aux(chk, b, 0, a, 0) {
+                } else if level_norm_lt(chk, b, a) {
                     std::cmp::Ordering::Greater
                 } else {
                     std::cmp::Ordering::Equal
@@ -1091,10 +1017,10 @@ mod tests {
                 max_synth_pending_depth: 2,
             }
         }
-        fn with_config<T>(
-            chk: &mut Checker<'_, Self>,
+        fn with_config<'c, T>(
+            chk: &mut Checker<'c, Self>,
             _cfg: Config,
-            f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+            f: impl FnOnce(&mut Checker<'c, Self>) -> T,
         ) -> T {
             f(chk)
         }

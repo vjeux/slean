@@ -305,6 +305,14 @@ impl TrieSource<MetaCtx<'_>> for LeanTree<'_> {
     }
 }
 
+/// `checkSystem place`'s exception, past the elaboration's heartbeat limit.
+pub(super) fn throw_max_heartbeats(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    place: &'static str,
+) -> Box<slean_kernel::KernelError> {
+    foreign::throw(chk, slean_meta_arena::simp::SimpThrow::MaxHeartbeats(place))
+}
+
 fn seed<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> &'c mut SimpSeed {
     chk.ctx.simp.as_mut().expect("a simp question's seed")
 }
@@ -562,23 +570,6 @@ impl slean_meta_arena::simp_arith::ArithHost for MetaCtx<'_> {
 }
 
 impl SimpHost for MetaCtx<'_> {
-    fn simp_check_system(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        heartbeats: u64,
-        place: &'static str,
-    ) -> slean_kernel::R<()> {
-        // `checkSystem place` (DIFFERENCES.md, Heartbeats): past the elaboration's limit, Lean's
-        // exception.
-        lean_obj::charge(heartbeats);
-        if chk.ctx.past_heartbeat_limit() {
-            return Err(foreign::throw(
-                chk,
-                slean_meta_arena::simp::SimpThrow::MaxHeartbeats(place),
-            ));
-        }
-        Ok(())
-    }
-
     fn simp_tree_count(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
         seed(chk).own_trees
     }
@@ -912,14 +903,6 @@ impl SimpHost for MetaCtx<'_> {
         let s = seed(chk);
         let i = origin_ref(s, &origin);
         s.record_used(OriginRef(i));
-    }
-
-    fn simp_fvar_index(chk: &mut slean_meta_arena::Checker<'_, Self>, x: FVarId) -> Option<u64> {
-        let FVarId(i) = x;
-        if i & FOREIGN_FVAR == 0 {
-            return None;
-        }
-        chk.ctx.fvar_index((i & !FOREIGN_FVAR) as usize)
     }
 
     fn simp_imported(

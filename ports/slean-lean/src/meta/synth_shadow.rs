@@ -1123,8 +1123,10 @@ fn encode_expr_from(
             encode_expr_from(chk, b, memo)?,
             nondep,
         ),
-        TExprView::NatSmall(v) => Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v))),
-        TExprView::NatBig(n) => {
+        TExprView::Nat(slean_term::NatValue::Small(v)) => {
+            Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v)))
+        }
+        TExprView::Nat(slean_term::NatValue::Big(n)) => {
             let limbs = chk.st.nat(n).to_u64_digits();
             Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
         }
@@ -2332,8 +2334,10 @@ pub(super) fn encode_trace_expr(
             encode_trace_expr(chk, b, memo),
             nondep,
         ),
-        TExprView::NatSmall(v) => Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v))),
-        TExprView::NatBig(n) => {
+        TExprView::Nat(slean_term::NatValue::Small(v)) => {
+            Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v)))
+        }
+        TExprView::Nat(slean_term::NatValue::Big(n)) => {
             let limbs = chk.st.nat(n).to_u64_digits();
             Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
         }

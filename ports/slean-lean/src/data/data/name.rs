@@ -6,6 +6,7 @@ use lean_types::List;
 use lean_types::init::data::ord::basic::Ordering as LOrdering;
 use lean_types::init::prelude::{Inhabited, Name, NameApi, NameView};
 use lean_types::prelude::*;
+use slean_leanobj::form::name_cmp;
 use slean_rt::containers::name;
 use std::cmp::Ordering;
 
@@ -150,12 +151,12 @@ pub fn is_suffix_of(a: &Name, b: &Name) -> bool {
 /// `cmp a b`.
 #[lean_obj::lean_export("Lean.Name.cmp", boxed, ret_repr = u8)]
 pub fn cmp(a: &Name, b: &Name) -> LOrdering {
-    lean_ordering(name::cmp(a, b))
+    lean_ordering(name_cmp(a, b))
 }
 /// `lt x y`.
 #[lean_obj::lean_export("Lean.Name.lt", boxed)]
 pub fn lt(x: &Name, y: &Name) -> bool {
-    name::cmp(x, y) == Ordering::Less
+    name_cmp(x, y) == Ordering::Less
 }
 /// `quickCmpAux a b`.
 #[lean_obj::lean_export("Lean.Name.quickCmpAux", boxed, ret_repr = u8)]

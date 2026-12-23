@@ -31,8 +31,8 @@ use crate::terms::TermTables;
 use crate::write::{self, Placed};
 use slean_term::{
     BinderInfo, ContentHashes, ExprId, ExprNode, ExprView, FVarId, LEVEL_HAS_MVAR, LEVEL_HAS_PARAM,
-    LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId, NameNode, NameView, NatId, NodeEnv,
-    StrId, SyntaxId,
+    LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId, NameNode, NameView, NatId, NatValue,
+    NodeEnv, StrId, SyntaxId,
 };
 use std::fmt;
 use std::sync::Arc;
@@ -739,11 +739,11 @@ fn encode_exprs(b: &[u8], rows: u64) -> Result<Vec<Vec<u8>>> {
                 s(v);
                 s(body);
             }
-            ExprView::NatSmall(v) => {
+            ExprView::Nat(NatValue::Small(v)) => {
                 tags.push(9);
                 put_var(&mut scal, v);
             }
-            ExprView::NatBig(k) => {
+            ExprView::Nat(NatValue::Big(k)) => {
                 tags.push(10);
                 nat.push(k.0);
             }
@@ -1014,7 +1014,7 @@ fn check_expr_refs(v: &ExprView, i: usize, counts: [usize; 6]) -> Result<()> {
     };
     let n = |x: NameId| check(x.0, names, "expr", i);
     match *v {
-        ExprView::BVar(_) | ExprView::NatSmall(_) => Ok(()),
+        ExprView::BVar(_) | ExprView::Nat(NatValue::Small(_)) => Ok(()),
         // A pack's free variables are their `FVarId` names.
         ExprView::FVar(f) => n(NameId(f.0)),
         ExprView::MVar(m) => n(m),
@@ -1038,7 +1038,7 @@ fn check_expr_refs(v: &ExprView, i: usize, counts: [usize; 6]) -> Result<()> {
             e(v)?;
             e(b)
         }
-        ExprView::NatBig(k) => check(k.0, nats, "expr", i),
+        ExprView::Nat(NatValue::Big(k)) => check(k.0, nats, "expr", i),
         ExprView::Str(k) => check(k.0, strs, "expr", i),
         ExprView::MData(m, x) => {
             check(m.0, mdatas, "expr", i)?;
@@ -1535,8 +1535,8 @@ impl<'s> ExprCursor<'s> {
                 let (ty, v) = (kid()?, kid()?);
                 ExprView::Let(x, ty, v, kid()?, hi != 0)
             }
-            9 => ExprView::NatSmall(self.scal.var()?),
-            10 => ExprView::NatBig(NatId(self.nat.next()?)),
+            9 => ExprView::Nat(NatValue::Small(self.scal.var()?)),
+            10 => ExprView::Nat(NatValue::Big(NatId(self.nat.next()?))),
             11 => ExprView::Str(StrId(self.strs.next()?)),
             12 => {
                 let m = MDataId(self.mdata.next()?);

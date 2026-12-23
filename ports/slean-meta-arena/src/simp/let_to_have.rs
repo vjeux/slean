@@ -503,7 +503,7 @@ fn visit<C: SimpHost>(chk: &mut Checker<'_, C>, m: &mut M, e: ExprId) -> R<Res> 
         ExprView::Lam(..) | ExprView::Let(..) => {
             check_cache(chk, m, e, |chk, m| visit_lambda_let(chk, m, e))
         }
-        ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) => {
+        ExprView::Nat(_) | ExprView::Str(_) => {
             let t = crate::infer::infer_type(chk, e)?;
             Ok(Res {
                 expr: e,

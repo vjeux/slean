@@ -16,8 +16,8 @@ use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
 use slean_term::{
-    BinderInfo, ExprId, ExprView, LevelId, LevelView, NameId, NameView, StrId, Terms as _,
-    TermsMut as _,
+    BinderInfo, ExprId, ExprView, LevelId, LevelView, NameId, NameView, NatValue, StrId,
+    Terms as _, TermsMut as _,
 };
 
 #[inline]
@@ -985,8 +985,8 @@ pub(crate) fn whnf_forall<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
         ExprView::Pi(..)
         | ExprView::Sort(_)
         | ExprView::BVar(_)
-        | ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
+        | ExprView::Nat(NatValue::Small(_))
+        | ExprView::Nat(NatValue::Big(_))
         | ExprView::Str(_)
         | ExprView::Lam(..) => return Ok(e),
         _ => {}
@@ -1133,7 +1133,9 @@ fn elab_term_inner<C: ArenaCtx>(
             let c_fn = chk
                 .st
                 .mk_const(es.names.char_of_nat, slean_term::LevelsId::EMPTY);
-            let nat_lit = chk.st.intern_expr(ExprView::NatSmall(*val as u64));
+            let nat_lit = chk
+                .st
+                .intern_expr(ExprView::Nat(NatValue::Small(*val as u64)));
             let e = chk.st.mk_app(c_fn, nat_lit);
             es.record(*info_idx, e, expected_ty);
             Ok(e)
@@ -1953,10 +1955,10 @@ pub(crate) mod tests {
         fn config(&self) -> Config {
             self.cfg
         }
-        fn with_config<T>(
-            chk: &mut Checker<'_, Self>,
+        fn with_config<'c, T>(
+            chk: &mut Checker<'c, Self>,
             cfg: Config,
-            f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+            f: impl FnOnce(&mut Checker<'c, Self>) -> T,
         ) -> T {
             let old = chk.ctx.cfg;
             chk.ctx.cfg = cfg;
@@ -2729,7 +2731,9 @@ pub(crate) mod tests {
         with_test_checker(|chk| {
             let names = ElabNames::intern(&mut chk.st);
             let char_c = chk.st.mk_const(names.char_of_nat, LevelsId::EMPTY);
-            let lit = chk.st.intern_expr(ExprView::NatSmall(b'A' as u64));
+            let lit = chk
+                .st
+                .intern_expr(ExprView::Nat(NatValue::Small(b'A' as u64)));
             let term = ElabTerm::CharLit {
                 val: b'A' as u32,
                 info_idx: NO_INFO,

@@ -14,7 +14,7 @@ use rustc_hash::FxHashMap;
 use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, LevelId, NameId, NatValue, Terms as _, TermsMut as _};
 
 use crate::synth::{enter_binders, scoped};
 use crate::{ArenaCtx, InferFailure, beta_rev, decline};
@@ -88,7 +88,7 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
             let next = chk.st.mk_succ(u);
             Ok(chk.st.mk_sort(next))
         }
-        ExprView::NatSmall(_) | ExprView::NatBig(_) => Ok(chk.lit_type(true)),
+        ExprView::Nat(_) => Ok(chk.lit_type(true)),
         ExprView::Str(_) => Ok(chk.lit_type(false)),
     }
 }
@@ -710,8 +710,8 @@ fn is_prop_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize)
 pub(crate) fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     Ok(match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => LB::Undef,
-        ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
+        ExprView::Nat(NatValue::Small(_))
+        | ExprView::Nat(NatValue::Big(_))
         | ExprView::Str(_)
         | ExprView::Sort(_)
         | ExprView::Lam(..) => LB::False,
@@ -831,8 +831,8 @@ fn is_proof_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize
 pub(crate) fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => Ok(LB::Undef),
-        ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
+        ExprView::Nat(NatValue::Small(_))
+        | ExprView::Nat(NatValue::Big(_))
         | ExprView::Str(_)
         | ExprView::Sort(_)
         | ExprView::Pi(..) => Ok(LB::False),
@@ -895,9 +895,10 @@ fn is_type_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize)
 fn is_type_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => Ok(LB::Undef),
-        ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) | ExprView::Lam(..) => {
-            Ok(LB::False)
-        }
+        ExprView::Nat(NatValue::Small(_))
+        | ExprView::Nat(NatValue::Big(_))
+        | ExprView::Str(_)
+        | ExprView::Lam(..) => Ok(LB::False),
         ExprView::Sort(_) | ExprView::Pi(..) => Ok(LB::True),
         ExprView::Let(_, _, _, b, _) | ExprView::MData(_, b) => is_type_quick(chk, b),
         ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {

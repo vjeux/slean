@@ -490,9 +490,8 @@ pub fn attach_j_ps(jp_decls: &LArray<JPDecl>, k: Code) -> Code {
     decls.iter().rev().fold(k, |k, d| attach_jp(d, k))
 }
 
-fn name_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
-    slean_rt::containers::name::cmp(a, b)
-}
+/// The order of a set of variables (`Name.cmp`).
+use slean_leanobj::form::name_cmp;
 
 /// `insertVars rs xs`.
 #[lean_obj::lean_export("Lean.Elab.Term.Do.insertVars", boxed)]

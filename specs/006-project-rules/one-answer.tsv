@@ -279,7 +279,6 @@ numbers	ports/slean-kernel-lean/src/nbe_bridge.rs	2
 numbers	ports/slean-meta-arena/src/checker.rs	4
 numbers	ports/slean-meta-arena/src/lib.rs	10
 numbers	ports/slean-meta-arena/src/offset.rs	37
-numbers	ports/slean-meta-arena/src/simp/aclt.rs	2
 numbers	ports/slean-meta-arena/src/simp/simproc.rs	65
 numbers	ports/slean-meta-arena/src/simp_arith.rs	43
 numbers	ports/slean-meta-arena/src/simp_arith/int.rs	6

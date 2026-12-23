@@ -30,7 +30,7 @@ use slean_olean::decls::{
 use slean_olean::image::{Image, Part, add_extension};
 use slean_olean::module::ModuleData;
 use slean_term::decl::{ConstantInfo, ExportDecl};
-use slean_term::{ExprId, ExprView, Frozen, NameId, Terms};
+use slean_term::{ExprId, ExprView, Frozen, NameId, NatValue, Terms};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -1322,7 +1322,9 @@ fn term_refs(
                 out.insert(s);
                 stack.push(b);
             }
-            ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) => lit = true,
+            ExprView::Nat(NatValue::Small(_))
+            | ExprView::Nat(NatValue::Big(_))
+            | ExprView::Str(_) => lit = true,
             _ => {}
         }
     }
@@ -1599,7 +1601,7 @@ mod tests {
         let mut bld = store.builder();
         let zero = bld.intern_level(LevelView::Zero);
         let prop = bld.intern_expr(ExprView::Sort(zero));
-        let lit = bld.intern_expr(ExprView::NatSmall(5));
+        let lit = bld.intern_expr(ExprView::Nat(NatValue::Small(5)));
         let t = bld.mk_name_from_dotted("t");
         drop(bld);
         let store = store.freeze();

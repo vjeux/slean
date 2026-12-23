@@ -13,7 +13,7 @@ use crate::terms::{app_args, is_app_of, mk_const};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
 use rustc_hash::FxHashSet;
 use slean_kernel::R;
-use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
+use slean_term::{BinderInfo, ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
 
 /// `Occurrences`: which instances of the pattern `kabstract` abstracts, counted from 1.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -85,8 +85,8 @@ fn head_of<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> Option<(Head, u3
             ExprView::Const(c, _) => Head::Const(c),
             ExprView::FVar(_)
             | ExprView::MVar(_)
-            | ExprView::NatSmall(_)
-            | ExprView::NatBig(_)
+            | ExprView::Nat(NatValue::Small(_))
+            | ExprView::Nat(NatValue::Big(_))
             | ExprView::Str(_) => Head::Atom(e),
             ExprView::Proj(s, i, _) => Head::Proj(s, i),
             ExprView::Sort(_) => Head::Sort,

@@ -14,7 +14,7 @@ use slean_pack::format::Ref;
 use slean_pack::raw::Pack;
 use slean_pack::terms::{TermMap, TermTables};
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, ExprView, NameView, TermsMut};
+use slean_term::{ExprId, ExprView, NameView, NatValue, TermsMut};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -286,7 +286,7 @@ fn view_mapped(m: &TermMap, v: ExprView) -> Result<ExprView, String> {
         ExprView::Let(x, t, v, b, nondep) => ExprView::Let(n(x)?, t, v, b, nondep),
         ExprView::Proj(s, i, x) => ExprView::Proj(n(s)?, i, x),
         ExprView::Str(s) => ExprView::Str(mapped(&m.strs, s.0)?),
-        ExprView::NatBig(k) => ExprView::NatBig(mapped(&m.nats, k.0)?),
+        ExprView::Nat(NatValue::Big(k)) => ExprView::Nat(NatValue::Big(mapped(&m.nats, k.0)?)),
         ExprView::MData(d, x) => ExprView::MData(mapped(&m.mdatas, d.0)?, x),
         other => other,
     })

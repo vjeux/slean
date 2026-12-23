@@ -1547,6 +1547,7 @@ dependencies = [
  "libc",
  "num-bigint",
  "slean-base",
+ "smallvec",
 ]
 
 [[package]]

@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod ac_lt;
 pub mod assign;
 pub use assign::checked_assign;
 pub mod check;
@@ -30,6 +31,7 @@ mod elab_app;
 pub mod elab_binders;
 pub mod elab_lval;
 mod elab_op;
+pub mod form;
 pub mod funinfo;
 pub mod grind;
 pub mod infer;
@@ -2553,10 +2555,10 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// `f` under configuration `cfg` (the checker's caches answer for the configuration they
     /// were filled under: they are cleared when it changes).
-    fn with_config<T>(
-        chk: &mut Checker<'_, Self>,
+    fn with_config<'c, T>(
+        chk: &mut Checker<'c, Self>,
         cfg: Config,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+        f: impl FnOnce(&mut Checker<'c, Self>) -> T,
     ) -> T;
 
     /// The option flags.
@@ -2711,6 +2713,23 @@ pub trait ArenaCtx: ReduceCtx {
     /// the elaboration's `maxHeartbeats` (Meta then answers, and meets the limit with Lean's own
     /// message), so that a runaway comparison stops as Lean's does.
     fn check_heartbeats(chk: &mut Checker<'_, Self>) -> R<()>;
+
+    /// `checkSystem place`, after charging `heartbeats` for what Lean's code does before it asks: past the
+    /// elaboration's limit, Lean's exception, which names `place`.
+    fn check_system_at(
+        chk: &mut Checker<'_, Self>,
+        heartbeats: u64,
+        _place: &'static str,
+    ) -> R<()> {
+        chk.ctx.charge_heartbeats(heartbeats);
+        Self::check_heartbeats(chk)
+    }
+
+    /// The index (`LocalDecl.index`) of the declaration of the question's variable `x`; Lean's panic, and 0,
+    /// for one without a declaration.
+    fn decl_index(_chk: &mut Checker<'_, Self>, _x: slean_term::FVarId) -> u64 {
+        0
+    }
 
     /// A `try … catch _` of Lean's caught the Lean exception ([`lean_exception`]) the host keeps:
     /// forget it.

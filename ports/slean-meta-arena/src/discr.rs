@@ -11,7 +11,7 @@
 use crate::Checker;
 use crate::{ArenaCtx, Transparency, decline};
 use slean_kernel::R;
-use slean_term::{BigUint, ExprId, ExprView, NameId, StrId, Terms as _, TermsMut as _};
+use slean_term::{BigUint, ExprId, ExprView, NameId, NatValue, StrId, Terms as _, TermsMut as _};
 
 /// A literal key (`Key.lit`): a natural number or a string.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -280,8 +280,8 @@ pub(crate) fn to_nat_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Op
     }
     fn go<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
         match chk.st.expr_view(e) {
-            ExprView::NatSmall(v) => return Some(BigUint::from(v)),
-            ExprView::NatBig(n) => return Some(chk.st.nat(n).clone()),
+            ExprView::Nat(NatValue::Small(v)) => return Some(BigUint::from(v)),
+            ExprView::Nat(NatValue::Big(n)) => return Some(chk.st.nat(n).clone()),
             _ => {}
         }
         let (f, args) = chk.spine(e);
@@ -327,8 +327,8 @@ pub(crate) fn should_add_as_star<C: ArenaCtx>(
 fn is_bad_key<C: ArenaCtx>(chk: &Checker<'_, C>, f: ExprId) -> bool {
     !matches!(
         chk.st.expr_view(f),
-        ExprView::NatSmall(_)
-            | ExprView::NatBig(_)
+        ExprView::Nat(NatValue::Small(_))
+            | ExprView::Nat(NatValue::Big(_))
             | ExprView::Str(_)
             | ExprView::Const(..)
             | ExprView::FVar(_)
@@ -416,8 +416,8 @@ fn get_key<C: ArenaCtx>(
     let (f, args) = chk.spine(e);
     let nargs = args.len() as u32;
     let k = match chk.st.expr_view(f) {
-        ExprView::NatSmall(v) => Key::Lit(LitKey::Nat(BigUint::from(v))),
-        ExprView::NatBig(n) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
+        ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(BigUint::from(v))),
+        ExprView::Nat(NatValue::Big(n)) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
         ExprView::Str(s) => Key::Lit(LitKey::Str(s)),
         ExprView::Const(c, _) => {
             if chk.ctx.config().is_def_eq_stuck_ex && chk.st.expr(e).has_expr_mvar() {
@@ -689,8 +689,8 @@ pub fn get_match_liberal<C: ArenaCtx, S: TrieSource<C>>(
         let (f, args) = chk.spine(e);
         let n = args.len() as u32;
         let k = match chk.st.expr_view(f) {
-            ExprView::NatSmall(v) => Key::Lit(LitKey::Nat(BigUint::from(v))),
-            ExprView::NatBig(m) => Key::Lit(LitKey::Nat(chk.st.nat(m).clone())),
+            ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(BigUint::from(v))),
+            ExprView::Nat(NatValue::Big(m)) => Key::Lit(LitKey::Nat(chk.st.nat(m).clone())),
             ExprView::Str(s) => Key::Lit(LitKey::Str(s)),
             ExprView::FVar(_) => Key::FVar(f, n),
             ExprView::Proj(s, i, _) => Key::Proj(s, i, n),

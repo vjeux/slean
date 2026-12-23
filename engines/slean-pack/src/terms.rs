@@ -1012,8 +1012,10 @@ impl<'a> TermTables<'a> {
                 ExprView::Let(x, t, v, body, nd) => {
                     ExprView::Let(n(&m, x)?, e(&m, t)?, e(&m, v)?, e(&m, body)?, nd)
                 }
-                ExprView::NatSmall(k) => ExprView::NatSmall(k),
-                ExprView::NatBig(x) => ExprView::NatBig(at(&m.nats, SectionKind::Nat, x.0)?),
+                ExprView::Nat(NatValue::Small(k)) => ExprView::Nat(NatValue::Small(k)),
+                ExprView::Nat(NatValue::Big(x)) => {
+                    ExprView::Nat(NatValue::Big(at(&m.nats, SectionKind::Nat, x.0)?))
+                }
                 ExprView::Str(x) => ExprView::Str(s(&m, x)?.expect("a string")),
                 ExprView::MData(d, x) => {
                     ExprView::MData(at(&m.mdatas, SectionKind::MData, d.0)?, e(&m, x)?)

@@ -75,10 +75,10 @@ impl ArenaCtx for Host {
     fn config(&self) -> Config {
         self.cfg
     }
-    fn with_config<T>(
-        chk: &mut Checker<'_, Self>,
+    fn with_config<'c, T>(
+        chk: &mut Checker<'c, Self>,
         cfg: Config,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+        f: impl FnOnce(&mut Checker<'c, Self>) -> T,
     ) -> T {
         let old = chk.ctx.cfg;
         chk.ctx.cfg = cfg;

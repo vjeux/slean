@@ -2001,8 +2001,10 @@ impl Builder<'_> {
                 let t = take()?;
                 c::expr_let_e(self.name(n.0)?, t, val, b, nondep)
             }
-            V::NatSmall(n) => c::expr_lit(Literal::nat_val(Nat::from_u64(n))),
-            V::NatBig(n) => {
+            V::Nat(slean_term::NatValue::Small(n)) => {
+                c::expr_lit(Literal::nat_val(Nat::from_u64(n)))
+            }
+            V::Nat(slean_term::NatValue::Big(n)) => {
                 let n = self.big_nat(n.0)?;
                 c::expr_lit(Literal::nat_val(n))
             }
