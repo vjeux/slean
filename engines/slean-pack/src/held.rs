@@ -4,7 +4,43 @@
 //! and Lake's hashes of its parts.
 
 use crate::adapter;
+use crate::raw::Pack;
 use std::path::{Path, PathBuf};
+
+/// spec 017 FR80: which modules of a package's pack are those of the directory that the pack lies in.
+///
+/// What an install left ([`crate::cdn::install::PACK_FILE`]) holds the modules of several packages, and lies in the directory
+/// of each. There it stands for that one's modules, and for no other's. Any other, as Lean's own library, is all of its
+/// directory. (In 1.9.0 and 1.10.0 an install's stood for all of its modules in each directory. So Mathlib was found in the
+/// first directory of the search path, another package's, and what had been built in its own since was never looked at:
+/// `lake env leanchecker` accepted a module of Mathlib's that had been edited, a proof of `False` in it, having checked the
+/// one installed.)
+#[derive(Clone, Debug)]
+pub struct Whose(Option<String>);
+
+impl Whose {
+    /// Those of the pack `file`, by its path in the directory.
+    pub fn of(file: &Path) -> Whose {
+        if file.file_name() != Some(crate::cdn::install::PACK_FILE.as_ref()) {
+            return Whose(None);
+        }
+        let at = |lib: &Path| crate::lake_traces::split_if(lib, |of| of == "lib/lean");
+        let package = file.parent().and_then(|lib| {
+            // (the second: by a link to the directory)
+            at(lib).or_else(|| at(&lib.canonicalize().ok()?))
+        });
+        // (in a directory that's no package's it stands for nobody's: no package's name is empty)
+        Whose(Some(
+            package.map_or(String::new(), |(_, package, _)| package),
+        ))
+    }
+
+    /// Whether the module `row` of `pack`, that file, is one of them.
+    pub fn has(&self, pack: &Pack, row: u32) -> bool {
+        let of = |package: &String| !package.is_empty() && pack.package_of(row) == Ok(package);
+        self.0.as_ref().is_none_or(of)
+    }
+}
 
 /// Where a module is held natively.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,18 +157,10 @@ pub fn is(path: &Path) -> Is {
 /// The module with key `name` ([`slean_base::modname`]) of the search-path directory `dir`, as `lean`
 /// reads it ([`own_by`]), when a pack holds it ([`own_observed`]).
 pub fn find(dir: &Path, name: &str) -> Option<Held> {
-    find_among(dir, name, &[])
-}
-
-/// [`find`], a package pack one of `dir`'s, else of `others`' (a CDN install's, in another package of
-/// the workspace).
-pub fn find_among(dir: &Path, name: &str, others: &[PathBuf]) -> Option<Held> {
     match own_observed(&slean_base::modname::path(dir, name, "olean")) {
         Own::Pack(own) => Some(Held::Own(own)),
         Own::Apart | Own::Other(_) => None,
-        Own::Unsaid => std::iter::once(dir)
-            .chain(others.iter().map(PathBuf::as_path))
-            .find_map(|d| adapter::package_pack_holding(d, name).map(Held::Package)),
+        Own::Unsaid => adapter::package_pack_holding(dir, name).map(Held::Package),
     }
 }
 
