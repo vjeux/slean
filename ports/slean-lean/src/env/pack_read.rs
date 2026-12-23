@@ -1117,8 +1117,12 @@ fn cmp_name(tt: &TermTables<'_>, mut id: u32, m: &Name) -> Result<std::cmp::Orde
             (V::Str(p, s), N::Str { pre, str }) => {
                 (tt.str(s.0)?.as_bytes().cmp(str.as_bytes()), p, pre)
             }
-            // (a row's number is under 2^64)
-            (V::Num(p, k), N::Num { pre, i }) => (i.to_u64().map_or(Less, |i| k.cmp(&i)), p, pre),
+            (V::Num(p, k), N::Num { pre, i }) => match (k.small(), i.to_u64()) {
+                (Some(k), Some(i)) => (k.cmp(&i), p, pre),
+                (Some(_), None) => return Ok(Less),
+                (None, Some(_)) => return Ok(Greater),
+                (None, None) => (Nat::from_limbs(&tt.name_number_limbs(k)?).cmp(i), p, pre),
+            },
         };
         if order != Equal {
             return Ok(order);
@@ -1310,7 +1314,7 @@ impl PackMat {
                         n = p.0;
                     }
                     slean_term::NameView::Num(p, k) => {
-                        parts.push(k.to_string());
+                        parts.push(tt.name_number_digits(k)?.into_owned());
                         n = p.0;
                     }
                 }
@@ -1338,7 +1342,7 @@ impl PackMat {
                         n = p.0;
                     }
                     slean_term::NameView::Num(p, k) => {
-                        root = Some(k.to_string());
+                        root = Some(tt.name_number_digits(k)?.into_owned());
                         n = p.0;
                     }
                 }
@@ -1571,7 +1575,7 @@ impl Builder<'_> {
 
     /// Name `id`, not built yet ([`Builder::name`]).
     fn build_name(&mut self, id: u32) -> Result<Name, Error> {
-        use slean_term::NameView as V;
+        use slean_term::{NameNumber, NameView as V};
         // The unbuilt rows up from `id`, each decoded once, to the first prefix built (or the
         // anonymous name); then each built on the one before it.
         let (mut chain, mut n) = (std::mem::take(&mut self.scratch.1), id);
@@ -1593,7 +1597,10 @@ impl Builder<'_> {
                     let s = self.str(s.0)?;
                     c::name_str(prefix, s)
                 }
-                V::Num(_, k) => c::name_num(prefix, Nat::from_u64(k)),
+                V::Num(_, NameNumber::Small(k)) => c::name_num(prefix, Nat::from_u64(k)),
+                V::Num(_, k) => {
+                    c::name_num(prefix, Nat::from_limbs(&self.tt.name_number_limbs(k)?))
+                }
                 V::Anonymous => unreachable!("a prefix chain holds no anonymous row"),
             };
             prefix = self.m.names.set(n as usize, built);

@@ -13,7 +13,7 @@ use slean_pack::adapter::PartInfo;
 use slean_pack::format::{Ref, value_kind};
 use slean_pack::raw::{Pack, Values};
 use slean_pack::terms::TermTables;
-use slean_term::NameView;
+use slean_term::{NameNumber, NameView};
 
 use crate::abi;
 use crate::decode::{DecodeError, Result, View};
@@ -218,9 +218,13 @@ pub(crate) fn name_at(
                 comps.push(Comp::Str(tt.str(s.0)?.into()));
                 id = p.0;
             }
-            NameView::Num(p, n) => {
+            NameView::Num(p, NameNumber::Small(n)) => {
                 comps.push(Comp::Num(n));
                 id = p.0;
+            }
+            NameView::Num(p, NameNumber::Big(digits)) => {
+                let what = crate::name::too_big_a_number(&name_at(tt, p.0)?, tt.str(digits.0)?);
+                return Err(slean_pack::raw::Error::Header(what));
             }
         }
     }
@@ -244,7 +248,7 @@ pub(crate) fn name_is(
             }
             (NameView::Num(p, k), Comp::Num(want)) => {
                 id = p.0;
-                k == *want
+                k.small() == Some(*want)
             }
             _ => false,
         };
@@ -438,7 +442,7 @@ impl View for PackObj<'_> {
             Ref::Name(id) => match (self.name(id)?, i) {
                 (NameView::Str(p, _) | NameView::Num(p, _), 0) => Ok(self.with(Ref::Name(p.0))),
                 (NameView::Str(_, s), 1) => Ok(self.with(Ref::Str(s.0))),
-                (NameView::Num(_, k), 1) => Ok(self.with(Ref::Scalar(k))),
+                (NameView::Num(_, NameNumber::Small(k)), 1) => Ok(self.with(Ref::Scalar(k))),
                 _ => bad(format!("field {i} of a name")),
             },
             _ => bad("expected a constructor object"),

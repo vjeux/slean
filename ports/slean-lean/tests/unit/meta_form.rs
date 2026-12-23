@@ -12,7 +12,7 @@ use slean_term::form::{
     Form, LevelView, NameView, View, ctor_weight, level_norm_lt, level_norm_lt_aux, literal_lt,
     name_cmp,
 };
-use slean_term::{FVarId, KVMap as Map, Store, TermsMut as _};
+use slean_term::{FVarId, KVMap as Map, Natural, Store, TermsMut as _};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
@@ -23,13 +23,22 @@ struct Made<F: Form> {
     terms: Vec<F::Expr>,
 }
 
+/// 0, 1, and two numbers from 2^64 on whose low 64 bits are these.
+fn name_number(i: usize) -> Natural {
+    let low = Natural::from(i as u64 % 2);
+    match i {
+        0 | 1 => low,
+        _ => Natural::from(u64::MAX) + Natural::from(1u64) + low,
+    }
+}
+
 fn make<F: Form>(f: &mut F, seed: u64, fvars: &[F::FVar], big: F::Nat, mdata: F::MData) -> Made<F> {
     let d = &mut Random::new(seed);
     let mut names = vec![f.mk_name(NameView::Anonymous)];
     for _ in 0..60 {
         let p = *d.pick(&names);
         let v = if d.below(3) == 0 {
-            NameView::Num(p, f.mk_name_number(d.below(3) as u64))
+            NameView::Num(p, f.mk_name_number(&name_number(d.below(4))))
         } else {
             NameView::Str(p, f.mk_str(*d.pick(&["a", "b", "ab", "é", ""])))
         };
@@ -100,10 +109,10 @@ impl Numbers {
             NameView::Str(p, s) => format!("{}.str {:?}", self.name(f, p), f.text(s)),
             NameView::Num(p, i) => {
                 let same = |f: &mut F, k| {
-                    let k = f.mk_name_number(k);
+                    let k = f.mk_name_number(&name_number(k));
                     f.cmp_name_number(i, k).is_eq()
                 };
-                let i = (0..3).find(|&k| same(f, k));
+                let i = (0..4).find(|&k| same(f, k));
                 format!("{}.num {i:?}", self.name(f, p))
             }
         };

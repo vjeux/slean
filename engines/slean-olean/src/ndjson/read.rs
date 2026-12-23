@@ -1544,9 +1544,9 @@ impl RawNames {
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
                 .get(&id)?;
-            NameView::Num(base, v)
+            NameView::Num(base, NameNumber::Small(v))
         } else if c & RAW_NUM != 0 {
-            NameView::Num(base, u64::from(c & !RAW_NUM))
+            NameView::Num(base, NameNumber::Small(u64::from(c & !RAW_NUM)))
         } else {
             NameView::Str(base, StrId(c))
         })
@@ -1597,7 +1597,7 @@ impl Maps {
         };
         let n = match comp {
             Comp::Sid(s) => b.intern_name(NameView::Str(prefix, StrId(s))),
-            Comp::Num(v) => b.intern_name(NameView::Num(prefix, v)),
+            Comp::Num(v) => b.mk_name_num(prefix, v),
             Comp::Str(_) => unreachable!("a string component is interned first"),
         };
         self.names.insert(id, n.0)

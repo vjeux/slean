@@ -18,7 +18,7 @@ use slean_base::names::NameLit;
 use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
 use slean_term::{
-    BinderInfo, ExprId, ExprView, LevelId, LevelView, NameId, NameView, NatValue, StrId,
+    BinderInfo, ExprId, ExprView, LevelId, LevelView, NameId, NameView, NatValue, Natural, StrId,
     Terms as _, TermsMut as _,
 };
 
@@ -1437,7 +1437,8 @@ fn name_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId) -> R<ExprId> {
             }
             NameView::Num(pre, k) => {
                 let p = go(chk, pre, c_anon, c_str, c_num);
-                let k_expr = chk.st.mk_nat_small(k);
+                let k = Natural::from_limbs(chk.st.name_number_limbs(k));
+                let k_expr = chk.st.mk_nat_lit(&k);
                 let f = chk.st.mk_app(c_num, p);
                 chk.st.mk_app(f, k_expr)
             }

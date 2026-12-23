@@ -15,8 +15,8 @@ use lean_types::lean::level::{
 use lean_types::{List, ListApi as _, expr_data::ExprDataApi as _};
 use slean_base::names::NameLit;
 use slean_base::sync::{OnceLock, RwLock};
-use slean_term::BinderInfo;
 use slean_term::form::{Form, LevelView, NameView, View, ViewOf};
+use slean_term::{BinderInfo, Natural};
 use std::cell::OnceCell;
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
@@ -334,8 +334,8 @@ impl<'a> Form for Objects<'a> {
         })
     }
 
-    fn mk_name_number(&mut self, n: u64) -> &'a Nat {
-        self.mk_nat(n)
+    fn mk_name_number(&mut self, n: &Natural) -> &'a Nat {
+        self.keep(Nat::from_limbs(n.limbs()))
     }
 
     fn mk_index(&mut self, i: u32) -> &'a Nat {

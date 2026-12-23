@@ -881,7 +881,7 @@ fn name_cmp_core<C: ArenaCtx>(chk: &Checker<'_, C>, a: NameId, b: NameId) -> Ord
             (NameView::Str(_, s), NameView::Str(_, t)) => {
                 chk.st.str(*s).as_bytes().cmp(chk.st.str(*t).as_bytes())
             }
-            (NameView::Num(_, i), NameView::Num(_, j)) => i.cmp(j),
+            (NameView::Num(_, i), NameView::Num(_, j)) => chk.st.name_number_cmp(*i, *j),
             (NameView::Str(..), _) => Ordering::Greater,
             _ => Ordering::Less,
         };

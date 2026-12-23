@@ -269,17 +269,5 @@ pub fn quot_kind_of(n: &Names, name: NameId) -> Option<QuotKind> {
     }
 }
 
-/// Rejects an inductive type, constructor or recursor of the anonymous name: the checkers'
-/// placeholder for an unused variable or an exploration's local is the constant of that name,
-/// which must never resolve (spec 014 FR20; a placeholder `dontcare` a file could declare made a
-/// proof of `False`), and a block's constants must resolve while it is checked. Another
-/// constant may have the name, which the environment then never resolves ([`crate::Env::add`]).
-pub fn check_not_anonymous(name: NameId) -> crate::error::R<()> {
-    if name == NameId::ANONYMOUS {
-        return crate::error::reject("invalid declaration name: the anonymous name");
-    }
-    Ok(())
-}
-
 /// Why a string literal was not expanded: its expansion's constants are not the built-ins.
 pub const STRING_EXPANSION: &str = "a string literal stands for `String.ofList [Char.ofNat c, …]` only when `String`, `String.ofList`, `Char`, `Char.ofNat` and `List` are the built-ins";

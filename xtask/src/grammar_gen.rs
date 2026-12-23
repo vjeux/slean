@@ -106,7 +106,7 @@ impl TermSink for Arena {
         self.names.push((pre, s.to_string()));
         (self.names.len() - 1) as u32
     }
-    fn name_num(&mut self, pre: u32, n: u64) -> u32 {
+    fn name_num(&mut self, pre: u32, n: &slean_base::number::Natural) -> u32 {
         self.names.push((pre, n.to_string()));
         (self.names.len() - 1) as u32
     }

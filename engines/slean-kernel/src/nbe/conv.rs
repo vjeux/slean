@@ -193,7 +193,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 opened.push(x);
                 x
             } else {
-                self.w.dummy
+                self.w.unread
             };
             let more = self.under_next(&mut t, x, kind)?;
             if !(self.under_next(&mut s, x, kind)? && more) {
@@ -252,7 +252,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !self.holes_off {
             return Ok(false);
         }
-        let x = self.w.dummy;
+        let x = self.w.unread;
         let mut under = u.clone();
         self.under_next(&mut under, x, ExprKind::Lam)?;
         let v = self.under_value(under)?;

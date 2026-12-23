@@ -9,7 +9,9 @@ use super::{
 use crate::Checker;
 use slean_base::name;
 use slean_kernel::walk;
-use slean_term::{BinderInfo, ExprId, ExprView, NameId, NameView, Terms as _, TermsMut as _};
+use slean_term::{
+    BinderInfo, ExprId, ExprView, NameId, NameNumber, NameView, Terms as _, TermsMut as _,
+};
 
 /// A congruence theorem (`CongrTheorem`): its type, its proof, and its arguments' kinds.
 pub(super) struct AutoCongr {
@@ -201,7 +203,7 @@ fn replace_fvars<C: SimpHost>(
 fn append_before<C: SimpHost>(chk: &mut Checker<'_, C>, n: NameId, pre: &str) -> NameId {
     enum Part {
         Str(String),
-        Num(u64),
+        Num(NameNumber),
     }
     // The components from `_@` (the last one, `eraseMacroScopes`) to the end.
     let mut scopes = Vec::new();
@@ -233,14 +235,14 @@ fn append_before<C: SimpHost>(chk: &mut Checker<'_, C>, n: NameId, pre: &str) ->
         }
         NameView::Num(p, k) => {
             let p = chk.st.mk_name_str(p, pre);
-            chk.st.mk_name_num(p, k)
+            chk.st.intern_name(NameView::Num(p, k))
         }
         NameView::Anonymous => chk.st.mk_name_str(NameId::ANONYMOUS, pre),
     };
     for part in scopes.iter().rev() {
         r = match part {
             Part::Str(s) => chk.st.mk_name_str(r, s),
-            Part::Num(k) => chk.st.mk_name_num(r, *k),
+            Part::Num(k) => chk.st.intern_name(NameView::Num(r, *k)),
         };
     }
     r

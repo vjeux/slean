@@ -988,7 +988,8 @@ enum SavedName {
 #[derive(Clone, PartialEq, Eq)]
 enum NameSeg {
     Str(String),
-    Num(u64),
+    /// A number, in decimal.
+    Num(String),
 }
 
 fn save_name<T: Terms>(st: &T, id: NameId) -> SavedName {
@@ -1005,7 +1006,7 @@ fn save_name<T: Terms>(st: &T, id: NameId) -> SavedName {
                 cur = p;
             }
             NameView::Num(p, k) => {
-                segs.push(NameSeg::Num(k));
+                segs.push(NameSeg::Num(st.name_number_digits(k).into_owned()));
                 cur = p;
             }
         }
@@ -1022,7 +1023,7 @@ fn restore_name<T: TermsMut>(st: &mut T, saved: &SavedName) -> NameId {
             for seg in segs {
                 cur = match seg {
                     NameSeg::Str(s) => st.mk_name_str(cur, s),
-                    NameSeg::Num(k) => st.mk_name_num(cur, *k),
+                    NameSeg::Num(k) => st.mk_name_num_of_digits(cur, k),
                 };
             }
             cur

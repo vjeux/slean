@@ -242,6 +242,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         match n.tag {
             Tag::Sort => return Ok(leaf(SORT, na, 0)),
             Tag::Const => return Ok(leaf(CONST, na, nb)),
+            Tag::Unread => return Self::no_term(),
             Tag::Nat => return Ok(leaf(NAT, na | nb << 32, 0)),
             Tag::NatBig => {
                 let h = self.big_hashes.get(n.a as usize).copied().unwrap_or(0);
@@ -754,6 +755,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     }
                     Tag::NatBig => return Ok(View::Leaf(Leaf::NatBig(n.a))),
                     Tag::Str => return Ok(View::Leaf(Leaf::Str(n.a))),
+                    Tag::Unread => return Self::no_term(),
                     Tag::Proj => return Ok(View::Proj(NameId(n.a), n.b, part(n.c))),
                     Tag::MData => return Ok(View::Data(MDataId(n.a), part(n.c))),
                     Tag::PiTyped | Tag::Expansion => {

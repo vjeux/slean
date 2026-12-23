@@ -31,8 +31,8 @@ use crate::terms::TermTables;
 use crate::write::{self, Placed};
 use slean_term::{
     BinderInfo, ContentHashes, ExprId, ExprNode, ExprView, FVarId, LEVEL_HAS_MVAR, LEVEL_HAS_PARAM,
-    LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId, NameNode, NameView, NatId, NatValue,
-    NodeEnv, StrId, SyntaxId,
+    LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId, NameNode, NameNumber, NameView,
+    NatId, NatValue, NodeEnv, StrId, SyntaxId,
 };
 use std::fmt;
 use std::sync::Arc;
@@ -550,10 +550,15 @@ fn encode_names(b: &[u8], rows: u64) -> Result<Vec<Vec<u8>>> {
                 pre.push((i as u32).wrapping_sub(p.0));
                 strs.push(s.0);
             }
-            NameView::Num(p, v) => {
+            NameView::Num(p, NameNumber::Small(v)) => {
                 kinds.push(2);
                 pre.push((i as u32).wrapping_sub(p.0));
                 put_var(&mut nums, v);
+            }
+            NameView::Num(p, NameNumber::Big(digits)) => {
+                kinds.push(4);
+                pre.push((i as u32).wrapping_sub(p.0));
+                strs.push(digits.0);
             }
         }
     }
@@ -577,8 +582,15 @@ fn decode_names(s: &[Vec<u8>], rows: u64) -> Result<Vec<Option<NameView>>> {
         out.push(match s[0][i] {
             0 => Some(NameView::Anonymous),
             1 => Some(NameView::Str(prefix(pre.next()?), StrId(strs.next()?))),
-            2 => Some(NameView::Num(prefix(pre.next()?), nums.var()?)),
+            2 => {
+                let (p, n) = (prefix(pre.next()?), nums.var()?);
+                Some(NameView::Num(p, NameNumber::Small(n)))
+            }
             3 => None,
+            4 => {
+                let (p, digits) = (prefix(pre.next()?), StrId(strs.next()?));
+                Some(NameView::Num(p, NameNumber::Big(digits)))
+            }
             k => return Err(corrupt(format!("name {i}: kind {k}"))),
         });
     }
@@ -2126,9 +2138,12 @@ fn derive(
                 }
                 check(s.0, d.strs.len(), "name", i)?;
             }
-            NameView::Num(p, _) => {
+            NameView::Num(p, k) => {
                 if p.0 as usize >= i {
                     return Err(corrupt(format!("name {i}: a prefix not before it")));
+                }
+                if let NameNumber::Big(digits) = k {
+                    check(digits.0, d.strs.len(), "name", i)?;
                 }
             }
         }
@@ -2509,9 +2524,12 @@ mod tests {
     use crate::tables::{DeclTables, ListTable, ValueTable};
     use slean_term::{Store, Terms, TermsMut};
 
-    /// A pack with every term kind (names of both kinds, levels, level lists, every expression
-    /// view, a big natural, a string literal), values with references in every space, a list, a
-    /// constant and a module.
+    /// The number of a name in [`sample`]: 2^64.
+    const LONG_NAME_NUMBER: &str = "18446744073709551616";
+
+    /// A pack with every term kind (names of both kinds and one with a long number, levels, level
+    /// lists, every expression view, a big natural, a string literal), values with references in
+    /// every space, a list, a constant and a module.
     fn sample() -> Vec<u8> {
         let store = Store::new();
         let mut b = store.builder();
@@ -2520,7 +2538,7 @@ mod tests {
             b.mk_name_from_dotted("x.y"),
             b.mk_name_from_dotted("Nat.succ"),
         );
-        let n7 = b.intern_name(NameView::Num(x, 7));
+        let n7 = b.mk_name_num(x, 7);
         let pu = b.mk_param(u);
         let su = b.mk_succ(pu);
         let m = b.mk_max(pu, su);
@@ -2531,7 +2549,8 @@ mod tests {
         let (v0, v1) = (b.mk_bvar(0), b.mk_bvar(1));
         let app = b.mk_app(k, v0);
         let lam = b.mk_lam(n7, s, app, BinderInfo::InstImplicit);
-        let pi = b.mk_pi(x, s, lam, BinderInfo::Implicit);
+        let long = b.mk_name_num_of_digits(x, LONG_NAME_NUMBER);
+        let pi = b.mk_pi(long, s, lam, BinderInfo::Implicit);
         let body = b.mk_app(pi, v1);
         let big = b.mk_nat_lit(&slean_term::Natural::from_limbs(vec![1, 2]));
         let small = b.mk_nat_small(42);
@@ -2611,6 +2630,51 @@ mod tests {
         sections.push(index);
         let _ = f.expr(proj);
         write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0
+    }
+
+    /// spec 014 FR78: a pack holds a name with a number from 2^64 on by the number's digits, and gives it back, raw
+    /// and compact. Digits that say such a number in another way, or none, are refused where the name is read: a
+    /// second row of a name would be a second name.
+    #[test]
+    fn a_name_with_a_long_number_is_held_by_its_digits() {
+        // The numbers in a pack's names, in decimal and in limbs.
+        type Numbers = Vec<(String, Vec<u64>)>;
+        let read = |raw: &[u8]| -> std::result::Result<Numbers, crate::raw::Error> {
+            let pack = Pack::open(Arc::new(raw.to_vec())).unwrap();
+            let t = TermTables::of(&pack)?;
+            let mut out = Vec::new();
+            for i in 0..t.n_names {
+                if let NameView::Num(_, n) = t.name(i)?.view() {
+                    let digits = t.name_number_digits(n)?.into_owned();
+                    out.push((digits, t.name_number_limbs(n)?));
+                }
+            }
+            Ok(out)
+        };
+        let raw = sample();
+        let long = (LONG_NAME_NUMBER.to_string(), vec![0, 1]);
+        assert_eq!(read(&raw).unwrap(), [("7".to_string(), vec![7]), long]);
+        let pack = Pack::open(Arc::new(raw.clone())).unwrap();
+        assert_eq!(decode(&encode(&pack, 3).unwrap()).unwrap(), raw);
+
+        let at = raw
+            .windows(20)
+            .position(|w| w == LONG_NAME_NUMBER.as_bytes())
+            .unwrap();
+        let with = |digits: &str| {
+            let mut raw = raw.clone();
+            raw[at..at + 20].copy_from_slice(digits.as_bytes());
+            read(&raw)
+        };
+        let next = "18446744073709551617";
+        assert_eq!(with(next).unwrap()[1], (next.to_string(), vec![1, 1]));
+        for other in [
+            "08446744073709551616",
+            "1844674407370955161x",
+            "00000000000000000007",
+        ] {
+            assert!(with(other).is_err(), "{other}");
+        }
     }
 
     /// spec 017 DEC-11: a pack whose expressions are three leaves, none with cold fields, reads its rows,

@@ -419,7 +419,7 @@ impl Image {
             }
             match o.tag() {
                 1 => out.push(NameComponent::Str(self.str(o.field(1)?)?)),
-                2 => out.push(NameComponent::Num(self.small_nat(o.field(1)?)?)),
+                2 => out.push(NameComponent::Num(self.nat(o.field(1)?)?)),
                 t => return Err(corrupt(format!("expected a Name at {p:?}, found tag {t}"))),
             }
             let next = o.field(0)?;
@@ -475,17 +475,18 @@ pub fn check_child(parent: Ptr, child: Ptr) -> Result<()> {
     Ok(())
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NameComponent<'a> {
     Str(&'a str),
-    Num(u64),
+    Num(Natural),
 }
 
 impl NameComponent<'_> {
     pub fn is(&self, part: names::Part<'_>) -> bool {
         match (self, part) {
             (NameComponent::Str(x), names::Part::Str(s)) => *x == s,
-            (NameComponent::Num(n), names::Part::Num(k)) => *n == k,
+            (NameComponent::Num(n), names::Part::Num(k)) => n.to_u64() == Some(k),
+            (NameComponent::Num(n), names::Part::Big(digits)) => n.to_string() == digits,
             _ => false,
         }
     }

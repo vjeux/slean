@@ -122,8 +122,8 @@ impl<T: TermsMut> TermSink for TermsSink<'_, T> {
     fn name_str(&mut self, pre: NameId, s: &str) -> NameId {
         self.0.mk_name_str(pre, s)
     }
-    fn name_num(&mut self, pre: NameId, n: u64) -> NameId {
-        self.0.mk_name_num(pre, n)
+    fn name_num(&mut self, pre: NameId, n: &Natural) -> NameId {
+        self.0.mk_name_num_of_limbs(pre, n.limbs())
     }
     fn level_zero(&mut self) -> LevelId {
         self.0.intern_level(LevelView::Zero)

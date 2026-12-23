@@ -19,6 +19,7 @@ pub mod ffi;
 pub mod interrupt;
 pub mod local_ctx;
 pub mod name;
+pub mod names;
 pub mod nbe_bridge;
 mod stack;
 

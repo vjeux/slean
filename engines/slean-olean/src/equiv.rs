@@ -9,6 +9,7 @@ use crate::error::{Result, corrupt};
 use crate::image::{Image, NameComponent, Ptr};
 use crate::module::ModuleData;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::number::Natural;
 
 /// `ConstantInfo.thmInfo`'s constructor index (src/Lean/Declaration.lean).
 const DEFN_INFO: u8 = 1;
@@ -1258,13 +1259,13 @@ impl<'a> Lcnf<'_, 'a> {
 fn parameter_names<'a>(
     img: &'a Image,
     ps: &[Ptr],
-) -> Result<(Vec<Vec<NameComponent<'a>>>, Vec<u64>)> {
+) -> Result<(Vec<Vec<NameComponent<'a>>>, Vec<Natural>)> {
     let (mut stems, mut numbers) = (vec![], vec![]);
     for &p in ps {
         let mut name = img.name_components(img.obj(p)?.field(1)?)?;
-        if let Some(&NameComponent::Num(k)) = name.last() {
-            numbers.push(k);
-            name.pop();
+        match name.pop() {
+            Some(NameComponent::Num(k)) => numbers.push(k),
+            last => name.extend(last),
         }
         stems.push(name);
     }

@@ -3373,6 +3373,8 @@ fn is_matcher_realization(env: &lean_types::lean::environment::LeanEnvironment, 
 enum Comp {
     Str(String),
     Num(u64),
+    /// A number from 2^64 on: its 64-bit limbs, the lowest first.
+    BigNum(Vec<u64>),
 }
 
 fn comps(n: &Name) -> Vec<Comp> {
@@ -3385,7 +3387,10 @@ fn comps(n: &Name) -> Vec<Comp> {
                 pre.clone()
             }
             NameView::Num { pre, i } => {
-                out.push(Comp::Num(i.to_u64().unwrap_or(u64::MAX)));
+                out.push(match (i.to_u64(), i.limbs()) {
+                    (None, Some(limbs)) => Comp::BigNum(limbs.to_vec()),
+                    (k, _) => Comp::Num(k.expect("a number without limbs is a small one")),
+                });
                 pre.clone()
             }
             _ => break,
@@ -3400,6 +3405,7 @@ fn of_comps(cs: &[Comp]) -> Name {
     cs.iter().fold(Name::anonymous(), |pre, c| match c {
         Comp::Str(s) => Name::str(pre, LString::new(s)),
         Comp::Num(i) => Name::num(pre, Nat::from_u64(*i)),
+        Comp::BigNum(limbs) => Name::num(pre, Nat::from_limbs(limbs)),
     })
 }
 

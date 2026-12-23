@@ -80,8 +80,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// binders' variables `xs`, the placeholder for one its body does not read, and domains `ds`),
     /// whose innermost body has type `t` under them.
     pub(super) fn bind_pi(&mut self, chain: &[(ExprId, V, V)], t: V) -> R<V> {
-        let dummy = self.w.dummy;
-        let first = chain.iter().map(|c| c.1).find(|&x| x != dummy);
+        let unread = self.w.unread;
+        let first = chain.iter().map(|c| c.1).find(|&x| x != unread);
         let mut named = Named::from(first.unwrap_or(V::NONE));
         self.name_vars(t, &mut named)?;
         let mut ty = t;
@@ -160,7 +160,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.name_vars(d.val, named)?;
                 self.name_vars_under(V::of_field(n.b), V::of_field(n.c), named)?;
             }
-            Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str | Tag::Const => {}
+            Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str | Tag::Const | Tag::Unread => {}
         }
         Ok(())
     }
@@ -288,7 +288,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let open = self.open(ty) || self.open(val) || self.names_other(t, x)?;
                 self.intern(Node::new(Tag::LetTyped, open, n.a, x.0, t.0, 0))
             }
-            Tag::FVar | Tag::Sort | Tag::Nat | Tag::NatBig | Tag::Str | Tag::Const => v,
+            Tag::FVar | Tag::Sort | Tag::Nat | Tag::NatBig => v,
+            Tag::Str | Tag::Const | Tag::Unread => v,
         };
         b.done.insert(v, r);
         Ok(r)
@@ -323,7 +324,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 if named {
                     return Ok(v);
                 }
-                let unread: SmallVec<[V; 8]> = SmallVec::from_elem(self.w.dummy, i);
+                let unread: SmallVec<[V; 8]> = SmallVec::from_elem(self.w.unread, i);
                 let env = self.push_all(EnvId::of_field(n.b), &unread)?;
                 Some(self.eval(e, env, Sub(n.c))?)
             }
@@ -372,9 +373,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn lambda_type(&mut self, v: V, infer_only: bool) -> R<V> {
         let mut chain: SmallVec<[(ExprId, V, V); 8]> = SmallVec::new();
         let r = self.lambda_type_in(v, infer_only, &mut chain);
-        let dummy = self.w.dummy;
+        let unread = self.w.unread;
         for &(_, x, _) in chain.iter().rev() {
-            if x != dummy {
+            if x != unread {
                 self.close(x);
             }
         }
@@ -421,9 +422,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let mut vars: SmallVec<[V; 8]> = SmallVec::new();
         let mut sorts: SmallVec<[LevelId; 8]> = SmallVec::new();
         let r = self.pi_type_in(v, infer_only, &mut vars, &mut sorts);
-        let dummy = self.w.dummy;
+        let unread = self.w.unread;
         for &x in vars.iter().rev() {
-            if x != dummy {
+            if x != unread {
                 self.close(x);
             }
         }
