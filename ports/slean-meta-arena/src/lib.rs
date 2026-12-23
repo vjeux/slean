@@ -35,6 +35,7 @@ pub mod grind;
 pub mod infer;
 pub mod inst_testers;
 mod instantiate_mvars;
+pub mod let_to_have;
 pub mod level;
 pub mod mk_binding;
 pub mod offset;
@@ -710,6 +711,15 @@ impl Lctx {
         Lctx {
             insts: None,
             bare: true,
+            ..self.clone()
+        }
+    }
+
+    /// The same variables with the local instances of `other`, which has some of them.
+    pub(crate) fn with_insts_of(&self, other: &Lctx) -> Self {
+        Lctx {
+            insts: other.insts.clone(),
+            bare: other.bare,
             ..self.clone()
         }
     }
@@ -2356,10 +2366,10 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// Runs `k` in the local context `lctx`, with its local instances (`withLCtx`): the one new
     /// metavariables get, whose home declares the foreign variables.
-    fn with_lctx<T>(
-        chk: &mut Checker<'_, Self>,
+    fn with_lctx<'a, T>(
+        chk: &mut Checker<'a, Self>,
         lctx: &Lctx,
-        k: impl FnOnce(&mut Checker<'_, Self>) -> T,
+        k: impl FnOnce(&mut Checker<'a, Self>) -> T,
     ) -> T
     where
         Self: Sized,

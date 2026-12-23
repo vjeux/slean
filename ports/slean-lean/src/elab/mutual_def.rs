@@ -4213,7 +4213,7 @@ fn elab_async_commit_signature(
     let ty = if let_to_have {
         let id = header.to_def_view().decl_id().clone();
         crate::elab::term::term_elab_m::with_ref(m, &id, move |m| {
-            crate::meta::let_to_have::exports::let_to_have(m.inner_mut(), ty)
+            crate::meta::let_to_have::let_to_have(m.inner_mut(), ty)
         })?
     } else {
         ty

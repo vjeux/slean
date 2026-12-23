@@ -324,7 +324,7 @@ pub fn is_type_correct(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
 
 /// `Meta.letToHave e`.
 pub fn let_to_have(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-    crate::meta::let_to_have::exports::let_to_have(m, e)
+    crate::meta::let_to_have::let_to_have(m, e)
 }
 
 /// `localDeclDependsOn localDecl fvarId` (`generalizeNondepLet := true`).

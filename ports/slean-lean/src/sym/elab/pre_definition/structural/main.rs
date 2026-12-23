@@ -263,7 +263,7 @@ pub fn elim_mutual_recursion(
                     lam,
                 )?;
                 let ty = m.infer_type(f_value.clone())?;
-                let f_type = crate::meta::let_to_have::exports::let_to_have(m, ty)?;
+                let f_type = crate::meta::let_to_have::let_to_have(m, ty)?;
                 let env = m.inner().env();
                 let f_height = crate::env::environment::get_max_height(env, f_value.clone());
                 let safety = if {

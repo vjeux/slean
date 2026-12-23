@@ -375,7 +375,6 @@ pub struct SimpThm {
 mod congr_core;
 mod contextual;
 mod have_telescope;
-mod let_to_have;
 pub mod simproc;
 
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
@@ -2138,6 +2137,23 @@ fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
     }
 }
 
+/// `letToHave e` ([`crate::let_to_have`]): `withoutExporting`, at `all`, in `withInferTypeConfig`, what it unfolds
+/// noted afresh (`withTrackingZetaDelta`).
+fn let_to_have<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+    use crate::let_to_have::{has_dep_let, let_to_have};
+    let e = crate::inst(chk, e);
+    if !has_dep_let(chk, e) {
+        return Ok(e);
+    }
+    let mut cfg = chk.ctx.config();
+    cfg.transparency = Transparency::All;
+    let cfg = crate::defeq::infer_type_config(cfg);
+    let around = chk.zeta_track.replace(Default::default());
+    let r = C::simp_without_exporting(chk, |chk| with_cfg(chk, cfg, |chk| let_to_have(chk, e)));
+    chk.zeta_track = around;
+    Ok(r?.0)
+}
+
 /// `simpLet e` (`reduceStep` left the `let`, so `zeta` or `zetaHave` is off): a `have` telescope
 /// simplified at once (`simpHaveTelescope`); a dependent `let` made a `have` where it does not
 /// depend on its value (`letToHave`, under `cfg.letToHave`), else only `dsimp`ed.
@@ -2149,7 +2165,7 @@ fn simp_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
         return have_telescope::simp_have_telescope(chk, s, e);
     }
     let e = if s.cfg.let_to_have {
-        let e2 = C::simp_without_exporting(chk, |chk| let_to_have::let_to_have(chk, e))?;
+        let e2 = let_to_have(chk, e)?;
         if let ExprView::Let(_, _, _, _, true) = chk.st.expr_view(e2) {
             return have_telescope::simp_have_telescope(chk, s, e2);
         }

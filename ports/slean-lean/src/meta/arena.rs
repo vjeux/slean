@@ -233,6 +233,12 @@ pub(crate) fn throw_meta<T>(
         Throw::LetTypeMismatch(v, ty, nondep) => {
             return crate::meta::check::throw_let_type_mismatch(m, v, ty, nondep);
         }
+        Throw::InvalidLet(v, v_ty, ty) => {
+            use crate::meta::check::exports::mk_has_type_but_is_expected_msg;
+            let none = lean_types::Option::none();
+            let why = mk_has_type_but_is_expected_msg(m, v_ty, ty, none, &lean_obj::LArray::new())?;
+            crate::m!("invalid let declaration, term", indent_expr(&v), why)
+        }
         Throw::LooseBVar(b) => crate::m!("unexpected bound variable ", b),
         Throw::UnknownConstant(n) => {
             return crate::core::rt::monad_env::throw_unknown_constant(m, n);
@@ -1069,10 +1075,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         simp_native::leave_mctx_depth(self);
     }
 
-    fn with_lctx<T>(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
+    fn with_lctx<'a, T>(
+        chk: &mut slean_meta_arena::Checker<'a, Self>,
         lctx: &slean_meta_arena::Lctx,
-        k: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
+        k: impl FnOnce(&mut slean_meta_arena::Checker<'a, Self>) -> T,
     ) -> T {
         let (from, to) = (chk.context, chk.ctx.home(lctx.home()).decls);
         let outer = chk.ctx.arena.enter(lctx);

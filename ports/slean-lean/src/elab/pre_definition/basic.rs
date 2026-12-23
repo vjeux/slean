@@ -159,7 +159,7 @@ pub fn let_to_have_value(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Result<Pr
         if crate::meta::infer_type::exports::is_prop(m, pre_def.r#type().clone())? {
             return Ok(pre_def);
         }
-        let value = crate::meta::let_to_have::exports::let_to_have(m, pre_def.value().clone())?;
+        let value = crate::meta::let_to_have::let_to_have(m, pre_def.value().clone())?;
         Ok(pre_def.with_value(value))
     })
 }
@@ -172,7 +172,7 @@ pub fn let_to_have_type(m: &mut MetaM<'_>, pre_def: PreDefinition) -> Result<Pre
         if !let_to_have_enabled(m) || pre_def.kind() == DefKind::Example {
             return Ok(pre_def);
         }
-        let r#type = crate::meta::let_to_have::exports::let_to_have(m, pre_def.r#type().clone())?;
+        let r#type = crate::meta::let_to_have::let_to_have(m, pre_def.r#type().clone())?;
         Ok(pre_def.with_type(r#type))
     })
 }
