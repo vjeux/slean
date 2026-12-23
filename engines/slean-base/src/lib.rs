@@ -22,6 +22,8 @@ pub mod exit_code;
 pub mod file;
 pub mod fsgate;
 pub mod hash;
+/// spec 002 FR41: JSON as Lean reads and writes it.
+pub mod json;
 pub mod layout;
 pub mod lean_release;
 pub mod lean_text;
@@ -47,6 +49,7 @@ pub mod part;
 pub mod plan_file;
 /// spec 017 FR48: the proof-term cache's bodies whose elaboration printed.
 pub mod printed;
+pub mod quote;
 /// spec 004 FR85: numbers at random, the same for a seed.
 pub mod random;
 pub mod regions;

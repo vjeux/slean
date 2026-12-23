@@ -3,7 +3,7 @@
 //! (REPL/JSON.lean). Port of the reference REPL's code (Copyright (c) 2023 Scott Morrison,
 //! Apache 2.0).
 
-use super::{CommandOptions, State, Uncaught, error_value, jnat, jstr, mk_obj};
+use super::{CommandOptions, State, Uncaught, error_value, jnat, jobj, jstr};
 use lean_obj::{LArray, LString, Nat};
 use lean_types::derive::Inhabited as _;
 use lean_types::init::prelude::PosRaw;
@@ -243,7 +243,10 @@ fn process_input_as(
 
 /// `toJson (⟨line, column⟩ : Pos)`.
 fn pos_json(p: &lean_types::lean::data::position::Position) -> Json {
-    mk_obj(vec![("line", jnat(p.line())), ("column", jnat(p.column()))])
+    jobj(vec![
+        ("line", jnat(p.line().clone())),
+        ("column", jnat(p.column().clone())),
+    ])
 }
 
 /// `toJson (← Message.of m)` (REPL/JSON.lean): the derived instance, `endPos` `null` when the
@@ -259,7 +262,7 @@ pub fn message_json(m: &LMessage) -> Json {
         Some(p) => pos_json(p),
         None => Json::null(),
     };
-    mk_obj(vec![
+    jobj(vec![
         ("pos", pos_json(m.pos())),
         ("endPos", end_pos),
         ("severity", jstr(severity)),
@@ -423,12 +426,12 @@ pub fn emit_command(state: &mut State, outcome: CommandOutcome) -> Result<Json, 
         .tactics
         .iter()
         .map(|t| {
-            mk_obj(vec![
+            jobj(vec![
                 ("pos", pos_json(&t.pos)),
                 ("endPos", pos_json(&t.end_pos)),
                 ("goals", jstr(&t.goals)),
                 ("tactic", jstr(&t.tactic)),
-                ("proofState", jnat(&Nat::small(base + t.local))),
+                ("proofState", jnat(Nat::small(base + t.local))),
                 (
                     "usedConstants",
                     Json::arr(LArray::from_vec(t.used.iter().map(|u| jstr(u)).collect())),
@@ -436,7 +439,7 @@ pub fn emit_command(state: &mut State, outcome: CommandOutcome) -> Result<Json, 
             ])
         })
         .collect();
-    let mut fields = vec![("env", jnat(&Nat::small(id)))];
+    let mut fields = vec![("env", jnat(Nat::small(id)))];
     nonempty(&mut fields, "messages", d.messages);
     nonempty(&mut fields, "sorries", sorries);
     nonempty(&mut fields, "tactics", tactics);
@@ -446,7 +449,7 @@ pub fn emit_command(state: &mut State, outcome: CommandOutcome) -> Result<Json, 
     if let Some(c) = d.cheat {
         fields.push(("slean", c));
     }
-    Ok(mk_obj(fields))
+    Ok(jobj(fields))
 }
 
 /// `runCommand` (REPL/Main.lean) once its environment is known to exist.
@@ -488,7 +491,7 @@ pub fn sorry_json(
         (
             "proofState",
             match proof_state {
-                Some(n) => jnat(&Nat::small(n)),
+                Some(n) => jnat(Nat::small(n)),
                 None => Json::null(),
             },
         ),
@@ -499,7 +502,7 @@ pub fn sorry_json(
     if !p_line_is_zero(end_pos) {
         fields.push(("endPos", pos_json(end_pos)));
     }
-    mk_obj(fields)
+    jobj(fields)
 }
 
 fn p_line_is_zero(p: &Position) -> bool {

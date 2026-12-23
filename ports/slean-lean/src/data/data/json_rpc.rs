@@ -4,7 +4,7 @@
 //! The hand-written instances (`ToJson`/`FromJson Message`, ids, error codes, the `Coe`s) are here
 //! too (the stream functions are `stream_io`'s); the derived instances are lean-derive's.
 
-use super::json_parse::{P, R, error_message, fail};
+use super::json_parse::{It, PR, number, run_at};
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Value};
 use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
@@ -15,6 +15,7 @@ use lean_types::lean::data::json_rpc::{
     RequestIDView, Response, ResponseApi, ResponseError, ResponseErrorApi,
 };
 use lean_types::prelude::*;
+use slean_base::json::{JResult, P};
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -144,37 +145,46 @@ pub fn message_kind_of_message(m: &Message) -> MessageKind {
 
 // `parseMessageMetaData`.
 
-impl P<'_> {
-    /// `skip`: one character, if any.
-    fn skip1(&mut self) -> R<()> {
-        self.any().map(|_| ())
+/// `messageMetaDataParser`: the parts of a message as Lean's server writes it, up to its method or its result, with a
+/// character that isn't looked at between two of them.
+struct MetaData<'p, 'a>(&'p mut P<'a>);
+
+impl MetaData<'_, '_> {
+    /// What isn't there, and where.
+    fn wrong<T>(&self, msg: impl Into<std::borrow::Cow<'static, str>>) -> JResult<T> {
+        let text: &P<'_> = self.0;
+        text.err(msg)
+    }
+    /// `skip`: one character.
+    fn skip1(&mut self) -> JResult<()> {
+        self.0.any().map(|_| ())
     }
     /// `messageMetaDataParser.parseStr`: a string literal.
-    fn parse_str(&mut self) -> R<String> {
-        if self.peek()? != '"' {
-            return fail("expected \"");
+    fn parse_str(&mut self) -> JResult<String> {
+        if self.0.next()? != b'"' {
+            return self.wrong("expected \"");
         }
-        self.pos += 1;
-        self.str()
+        self.0.i += 1;
+        self.0.text().map(|s| s.into_owned())
     }
     /// `messageMetaDataParser.parseRequestID`: a number, a string or `null`, each alternative tried
     /// when the previous failed without consuming input.
-    fn parse_request_id(&mut self) -> R<RequestID> {
-        let start = self.pos;
-        match self.num() {
-            Ok(n) => return Ok(RequestID::num(n)),
-            Err(e) if self.pos != start => return Err(e),
+    fn parse_request_id(&mut self) -> JResult<RequestID> {
+        let start = self.0.i;
+        match self.0.num() {
+            Ok(n) => return Ok(RequestID::num(number(n))),
+            Err(e) if self.0.i != start => return Err(e),
             Err(_) => {}
         }
         match self.parse_str() {
             Ok(s) => return Ok(RequestID::str(LString::new(&s))),
-            Err(e) if self.pos != start => return Err(e),
+            Err(e) if self.0.i != start => return Err(e),
             Err(_) => {}
         }
-        self.skip_string("null")?;
+        self.0.word("null")?;
         Ok(RequestID::null())
     }
-    fn meta_data(&mut self, input: &LString) -> R<MessageMetaData> {
+    fn meta_data(&mut self, input: &LString) -> JResult<MessageMetaData> {
         self.skip1()?;
         let k = self.parse_str()?;
         self.skip1()?;
@@ -193,7 +203,7 @@ impl P<'_> {
                         Ok(MessageMetaData::request(id, LString::new(&method)))
                     }
                     "result" => Ok(MessageMetaData::response(id)),
-                    _ => fail("expected `method` or `result` field"),
+                    _ => self.wrong("expected `method` or `result` field"),
                 }
             }
             "jsonrpc" => {
@@ -229,90 +239,46 @@ impl P<'_> {
                                     message.clone(),
                                     data_q.clone(),
                                 )),
-                                _ => fail("expected response error message kind"),
+                                _ => self.wrong("expected response error message kind"),
                             },
-                            ExceptView::Error { a0: e } => fail(e.as_str()),
+                            ExceptView::Error { a0: e } => self.wrong(e.as_str().to_owned()),
                         }
                     }
-                    ExceptView::Error { a0 } => fail(a0.as_str()),
+                    ExceptView::Error { a0 } => self.wrong(a0.as_str().to_owned()),
                 }
             }
-            _ => fail("expected `id`, `jsonrpc` or `error` field"),
-        }
-    }
-}
-
-/// A `Parser` iterator: the string and a byte position (`String.Pos` is its byte index).
-type StrIt =
-    lean_types::init::core::Sigma<LString, lean_types::init::data::string::defs::StringPos>;
-type ParseResult<T> = lean_types::lean_std::internal::parsec::basic::ParseResult<T, StrIt>;
-
-fn it_parts(it: &StrIt) -> (LString, usize) {
-    let v = it.view();
-    let pos = lean_obj::Nat::cast_ref(v.snd.as_obj())
-        .to_u64()
-        .map_or(usize::MAX, |p| p as usize);
-    (v.fst.clone(), pos)
-}
-
-/// The `ParseResult` of a parse of `s` that stopped at `pos`.
-fn parse_result<T: Value>(s: &LString, pos: usize, r: R<T>) -> ParseResult<T> {
-    use lean_types::init::core::SigmaApi as _;
-    use lean_types::lean_std::internal::parsec::basic::{
-        Error, ErrorApi as _, ParseResultApi as _,
-    };
-    let it = StrIt::mk(
-        s.clone(),
-        Value::from_obj(lean_obj::Nat::from_u64(pos as u64).into_obj()),
-    );
-    match r {
-        Ok(v) => ParseResult::success(it, v),
-        Err(super::json_parse::E::Eof) => ParseResult::error(it, Error::eof()),
-        Err(super::json_parse::E::Other(m)) => {
-            ParseResult::error(it, Error::other(LString::new(&m)))
+            _ => self.wrong("expected `id`, `jsonrpc` or `error` field"),
         }
     }
 }
 
 /// `messageMetaDataParser input` (`Parser MessageMetaData`) from `it`.
 #[lean_obj::lean_export("_private.Lean.Data.JsonRpc.0.Lean.JsonRpc.messageMetaDataParser")]
-pub fn message_meta_data_parser(input: LString, it: StrIt) -> ParseResult<MessageMetaData> {
-    let (s, pos) = it_parts(&it);
-    let mut p = P { s: s.as_str(), pos };
-    let r = p.meta_data(&input);
-    parse_result(&s, p.pos, r)
+pub fn message_meta_data_parser(input: LString, it: It) -> PR<MessageMetaData> {
+    run_at(it, |p| MetaData(p).meta_data(&input))
 }
 
 /// `messageMetaDataParser.parseStr` from `it`.
 #[lean_obj::lean_export("_private.Lean.Data.JsonRpc.0.Lean.JsonRpc.messageMetaDataParser.parseStr")]
-pub fn message_meta_data_parser_parse_str(it: StrIt) -> ParseResult<LString> {
-    let (s, pos) = it_parts(&it);
-    let mut p = P { s: s.as_str(), pos };
-    let r = p.parse_str().map(|x| LString::new(&x));
-    parse_result(&s, p.pos, r)
+pub fn message_meta_data_parser_parse_str(it: It) -> PR<LString> {
+    run_at(it, |p| MetaData(p).parse_str().map(|x| LString::new(&x)))
 }
 
 /// `messageMetaDataParser.parseRequestID` from `it`.
 #[lean_obj::lean_export(
     "_private.Lean.Data.JsonRpc.0.Lean.JsonRpc.messageMetaDataParser.parseRequestID"
 )]
-pub fn message_meta_data_parser_parse_request_id(it: StrIt) -> ParseResult<RequestID> {
-    let (s, pos) = it_parts(&it);
-    let mut p = P { s: s.as_str(), pos };
-    let r = p.parse_request_id();
-    parse_result(&s, p.pos, r)
+pub fn message_meta_data_parser_parse_request_id(it: It) -> PR<RequestID> {
+    run_at(it, |p| MetaData(p).parse_request_id())
 }
 
 /// `parseMessageMetaData input`: the metadata of a compressed JSON-RPC message.
 #[lean_obj::lean_export("Lean.JsonRpc.parseMessageMetaData")]
 pub fn parse_message_meta_data(input: LString) -> Except<LString, MessageMetaData> {
-    let mut p = P {
-        s: input.as_str(),
-        pos: 0,
-    };
-    match p.meta_data(&input) {
+    let mut p = P::of_text(input.as_str(), 0);
+    match MetaData(&mut p).meta_data(&input) {
         Ok(m) => Except::ok(m),
-        Err(e) => Except::error(LString::new(&error_message(p.pos, e))),
+        Err(e) => Except::error(LString::new(&e.to_string())),
     }
 }
 

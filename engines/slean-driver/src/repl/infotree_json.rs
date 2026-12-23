@@ -5,7 +5,7 @@
 
 use super::infotree::{info_is_original, is_substantive, tactic_name};
 use super::snapshots::{format_string, run_meta_m_in};
-use super::{Uncaught, jstr, mk_obj};
+use super::{Uncaught, jobj, jstr};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::json::basic::{Json, JsonApi};
@@ -121,9 +121,9 @@ fn elaborator_json(n: &Name) -> Json {
 
 /// `toJson pos` (the derived instance for `Lean.Position`).
 fn position_json(p: &lean_types::lean::data::position::Position) -> Json {
-    mk_obj(vec![
-        ("line", super::jnat(p.line())),
-        ("column", super::jnat(p.column())),
+    jobj(vec![
+        ("line", super::jnat(p.line().clone())),
+        ("column", super::jnat(p.column().clone())),
     ])
 }
 
@@ -134,7 +134,7 @@ fn range_json(stx: &Syntax, ctx: &ContextInfo) -> Json {
         slean_init::core_data::init::prelude::syntax_get_head_info(stx).view(),
         lean_types::init::prelude::SourceInfoView::Original { .. }
     );
-    mk_obj(vec![
+    jobj(vec![
         ("synthetic", Json::bool(synthetic)),
         ("start", position_json(&start)),
         ("finish", position_json(&finish)),
@@ -160,7 +160,7 @@ fn arg_kinds(stx: &Syntax) -> Json {
 
 /// `toJson { pp, range, kind, argKinds : Syntax.Json }`.
 fn syntax_json_of(pp: Option<String>, stx: &Syntax, ctx: &ContextInfo) -> Json {
-    mk_obj(vec![
+    jobj(vec![
         ("pp", pp.map_or_else(Json::null, |s| jstr(&s))),
         ("range", range_json(stx, ctx)),
         ("kind", kind_string(stx)),
@@ -285,11 +285,11 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
                     }
                     fields.push(("expr", jstr(&pp_expr(&ctx, i.lctx(), i.expr())?)));
                     fields.push(("isBinder", Json::bool(i.is_binder())));
-                    mk_obj(fields)
+                    jobj(fields)
                 }
                 InfoView::OfCommandInfo { i } => {
                     let e = i.to_elab_info();
-                    mk_obj(vec![
+                    jobj(vec![
                         ("elaborator", elaborator_json(e.elaborator())),
                         (
                             "stx",
@@ -308,7 +308,7 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
                     let pp = super::snapshots::pp_tactic(&ctx, stx).map_err(super::io_uncaught)?;
                     let before: Vec<MVarId> = i.goals_before().iter().cloned().collect();
                     let after: Vec<MVarId> = i.goals_after().iter().cloned().collect();
-                    mk_obj(vec![
+                    jobj(vec![
                         (
                             "name",
                             tactic_name(stx).map_or_else(Json::null, |n| name_json(&n)),
@@ -330,7 +330,7 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
             for c in slean_lean::data::data::persistent_array::to_list(children).iter() {
                 kids.push(to_json(c, Some(ctx.clone()))?);
             }
-            Ok(mk_obj(vec![
+            Ok(jobj(vec![
                 ("kind", jstr(info_kind(i))),
                 ("node", node),
                 ("children", Json::arr(LArray::from_vec(kids))),
@@ -355,7 +355,7 @@ pub fn to_json(t: &InfoTree, ctx: Option<ContextInfo>) -> Result<Json, Uncaught>
                 },
             )
             .map_err(super::io_uncaught)?;
-            Ok(mk_obj(vec![(
+            Ok(jobj(vec![(
                 "goalState",
                 jstr(&format_string(
                     lean_types::init::data::format::basic::Format::from_obj(r),

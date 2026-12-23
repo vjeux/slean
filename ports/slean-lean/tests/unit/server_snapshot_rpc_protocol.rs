@@ -3,11 +3,16 @@
 
 #![allow(unused_imports)]
 
-use serde_json::{Map, Value, json};
 use slean_lean::server::snapshot_rpc::protocol::*;
 
 mod tests {
     use super::*;
+
+    /// A request's parameters, as Lean's parser reads them.
+    fn lean(text: &str) -> lean_types::lean::data::json::basic::Json {
+        let mut p = slean_base::json::P::of_text(text, 0);
+        slean_lean::data::data::json_parse::value(&mut p).unwrap()
+    }
 
     /// spec 032 FR1: the protocol's four methods, and nothing else, are snapshot methods.
     #[test]
@@ -23,20 +28,20 @@ mod tests {
     #[test]
     fn snapshot_protocol_uri() {
         assert_eq!(
-            uri_of(&json!({"textDocument": {"uri": "file:///a.lean"}})).as_deref(),
+            uri_of(&lean(r#"{"textDocument": {"uri": "file:///a.lean"}}"#)).as_deref(),
             Some("file:///a.lean")
         );
         assert_eq!(
-            uri_of(&json!({"uri": "file:///b.lean"})).as_deref(),
+            uri_of(&lean(r#"{"uri": "file:///b.lean"}"#)).as_deref(),
             Some("file:///b.lean")
         );
-        assert_eq!(uri_of(&json!({"snapshotId": "x"})), None);
+        assert_eq!(uri_of(&lean(r#"{"snapshotId": "x"}"#)), None);
     }
 
     /// spec 032 FR2: capture takes a position flat or nested, and an optional timeout.
     #[test]
     fn snapshot_protocol_capture_params() {
-        let p = parse_capture(&json!({"uri": "u", "line": 3, "character": 4})).unwrap();
+        let p = parse_capture(&lean(r#"{"uri": "u", "line": 3, "character": 4}"#)).unwrap();
         assert_eq!(
             p,
             CaptureParams {
@@ -46,19 +51,21 @@ mod tests {
             }
         );
         let p = parse_capture(
-            &json!({"textDocument": {"uri": "u"}, "position": {"line": 1, "character": 0}, "timeoutMs": 500}),
+            &lean(r#"{"textDocument": {"uri": "u"}, "position": {"line": 1, "character": 0}, "timeoutMs": 500}"#),
         )
         .unwrap();
         assert_eq!((p.line, p.character, p.timeout_ms), (1, 0, Some(500)));
-        assert!(parse_capture(&json!({"line": 1})).is_err());
-        assert!(parse_capture(&json!({"line": -1, "character": 0})).is_err());
+        assert!(parse_capture(&lean(r#"{"line": 1}"#)).is_err());
+        assert!(parse_capture(&lean(r#"{"line": -1, "character": 0}"#)).is_err());
     }
 
     /// spec 032 FR3: branch parameters, their defaults and their errors.
     #[test]
     fn snapshot_protocol_branch_params() {
-        let p =
-            parse_branch(&json!({"snapshotId": "s1", "candidates": ["simp", "omega"]})).unwrap();
+        let p = parse_branch(&lean(
+            r#"{"snapshotId": "s1", "candidates": ["simp", "omega"]}"#,
+        ))
+        .unwrap();
         assert_eq!(p.snapshot_id, "s1");
         assert_eq!(p.candidates, vec!["simp", "omega"]);
         assert!(p.parallel && p.kernel_check && p.keep_children);
@@ -66,30 +73,30 @@ mod tests {
             (p.max_parallel, p.timeout_ms, p.max_heartbeats, p.goal_index),
             (None, None, None, None)
         );
-        let p = parse_branch(&json!({
-            "snapshotId": "s1", "candidates": [], "parallel": false, "maxParallel": 3,
-            "timeoutMs": 1000, "maxHeartbeats": 50, "kernelCheck": false, "keepChildren": false,
-            "goalIndex": 2
-        }))
+        let p = parse_branch(&lean(r#"{ "snapshotId": "s1", "candidates": [], "parallel": false, "maxParallel": 3, "timeoutMs": 1000, "maxHeartbeats": 50, "kernelCheck": false, "keepChildren": false, "goalIndex": 2 }"#))
         .unwrap();
         assert!(!p.parallel && !p.kernel_check && !p.keep_children);
         assert_eq!(
             (p.max_parallel, p.timeout_ms, p.max_heartbeats, p.goal_index),
             (Some(3), Some(1000), Some(50), Some(2))
         );
-        assert!(parse_branch(&json!({"candidates": ["rfl"]})).is_err());
-        assert!(parse_branch(&json!({"snapshotId": "s", "candidates": [1]})).is_err());
+        assert!(parse_branch(&lean(r#"{"candidates": ["rfl"]}"#)).is_err());
+        assert!(parse_branch(&lean(r#"{"snapshotId": "s", "candidates": [1]}"#)).is_err());
         assert!(
-            parse_branch(&json!({"snapshotId": "s", "candidates": ["rfl"], "parallel": 1}))
-                .is_err()
+            parse_branch(&lean(
+                r#"{"snapshotId": "s", "candidates": ["rfl"], "parallel": 1}"#
+            ))
+            .is_err()
         );
     }
 
     /// spec 032 FR3: the thread count of a branch request.
     #[test]
     fn snapshot_protocol_branch_threads() {
-        let mut p =
-            parse_branch(&json!({"snapshotId": "s", "candidates": ["a", "b", "c"]})).unwrap();
+        let mut p = parse_branch(&lean(
+            r#"{"snapshotId": "s", "candidates": ["a", "b", "c"]}"#,
+        ))
+        .unwrap();
         assert_eq!(branch_threads(&p, 30), 3);
         assert_eq!(branch_threads(&p, 2), 2);
         p.max_parallel = Some(1);
@@ -105,15 +112,15 @@ mod tests {
     #[test]
     fn snapshot_protocol_release_params() {
         assert_eq!(
-            parse_release(&json!({"snapshotIds": ["a", "b"]})).unwrap(),
+            parse_release(&lean(r#"{"snapshotIds": ["a", "b"]}"#)).unwrap(),
             ReleaseParams::Ids(vec!["a".into(), "b".into()])
         );
         assert_eq!(
-            parse_release(&json!({"all": true})).unwrap(),
+            parse_release(&lean(r#"{"all": true}"#)).unwrap(),
             ReleaseParams::All
         );
-        assert!(parse_release(&json!({})).is_err());
-        assert!(parse_release(&json!({"snapshotIds": [3]})).is_err());
+        assert!(parse_release(&lean(r#"{}"#)).is_err());
+        assert!(parse_release(&lean(r#"{"snapshotIds": [3]}"#)).is_err());
     }
 
     /// spec 032 FR3: a candidate's result fields, optional ones omitted when absent.
@@ -134,12 +141,22 @@ mod tests {
             error: None,
             kernel_checked: None,
             axioms: None,
-            elapsed_ms: 1.5,
+            elapsed: std::time::Duration::from_micros(1500),
         };
-        let j = c.to_json();
-        assert_eq!(j["childSnapshotId"], "s2");
-        assert_eq!(j["remainingGoals"][0], "⊢ True");
-        assert_eq!(j["messages"][0]["severity"], "warning");
-        assert!(j.get("error").is_none() && j.get("kernelChecked").is_none());
+        let text = |c: &CandidateOut| slean_lean::data::data::json::compress(c.to_json());
+        assert_eq!(
+            text(&c).as_str(),
+            r#"{"candidate":"simp","childSnapshotId":"s2","closed":false,"elapsedMs":1.5,"messages":[{"column":0,"line":1,"severity":"warning","text":"w"}],"ok":true,"remainingGoals":["⊢ True"]}"#
+        );
+        let whole = CandidateOut {
+            error: Some("e".into()),
+            kernel_checked: Some(true),
+            axioms: Some(vec!["a".into()]),
+            ..CandidateOut::default()
+        };
+        assert_eq!(
+            text(&whole).as_str(),
+            r#"{"axioms":["a"],"candidate":"","closed":false,"elapsedMs":0,"error":"e","kernelChecked":true,"messages":[],"ok":false,"remainingGoals":[]}"#
+        );
     }
 }

@@ -339,7 +339,17 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "json",
         asks: "what does this JSON say?",
-        owner: &[],
+        // (`serde_json` where slean alone reads what it writes, and in `leantar`, whose stock is Rust with it)
+        owner: &[
+            "engines/slean-base/src/json.rs",
+            "engines/slean-driver/src/lake_worker.rs",
+            "engines/slean-driver/src/verify_batch.rs",
+            "engines/slean-install",
+            "engines/slean-olean/src/leantar",
+            "engines/slean-pack/src/cdn/mod.rs",
+            "engines/slean-snapshot",
+            "ports/slean-lake/src/build/lake_workers.rs",
+        ],
         words: &[In("serde_json")],
     },
     Question {

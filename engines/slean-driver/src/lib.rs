@@ -439,13 +439,16 @@ fn release_version(crate_version: &str) -> String {
 
 /// [`release_version`] of the toolchain's `slean-release.json` and `slean-build.json` texts.
 fn version_named(release: Option<&str>, build: Option<&str>, crate_version: &str) -> String {
-    let json = |t: Option<&str>| t.and_then(|t| serde_json::from_str::<serde_json::Value>(t).ok());
-    if let Some(tag) = json(release).and_then(|m| m["tag"].as_str().map(str::to_string))
+    let says = |t: Option<&str>, key: &str| {
+        let t = slean_base::json::Tree::of(t?).ok()?;
+        t.get(key)?.as_str().map(str::to_string)
+    };
+    if let Some(tag) = says(release, "tag")
         && let Some((_, v)) = tag.rsplit_once("-slean.")
     {
         return v.to_string();
     }
-    if let Some(commit) = json(build).and_then(|m| m["commit"].as_str().map(str::to_string)) {
+    if let Some(commit) = says(build, "commit") {
         return format!("dev ({commit})");
     }
     crate_version.to_string()

@@ -15,8 +15,10 @@
 //! first), the number of `.ilean` files, then each one: its key's string number, its form (0: its
 //! bytes, 1: its tree) and its payload's length and bytes. Numbers are LEB128.
 
+use slean_base::json::{self, JResult, P, Value};
 use slean_base::part::Part;
 use slean_olean::file::Version;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
 /// The section's first bytes (its layout's version in the last).
@@ -24,179 +26,10 @@ pub const MAGIC: [u8; 8] = *b"SLNILN01";
 
 // ----- JSON as Lean writes it (`Json.compress`) -----
 
-/// A JSON value as a reference's key is read ([`ref_ident`]): its strings and objects (their
-/// fields in their order); any other value only checked.
-enum Json {
-    Str(String),
-    Obj(Vec<(String, Json)>),
-    Other,
-}
-
-struct Parser<'a> {
-    s: &'a str,
-    at: usize,
-}
-
-impl Parser<'_> {
-    fn peek(&self) -> Option<u8> {
-        self.s.as_bytes().get(self.at).copied()
-    }
-
-    fn eat(&mut self, c: u8) -> Option<()> {
-        (self.peek()? == c).then(|| self.at += 1)
-    }
-
-    fn value(&mut self) -> Option<Json> {
-        match self.peek()? {
-            b'n' => self.word("null", Json::Other),
-            b't' => self.word("true", Json::Other),
-            b'f' => self.word("false", Json::Other),
-            b'"' => self.string().map(Json::Str),
-            b'[' => {
-                self.at += 1;
-                if self.eat(b']').is_some() {
-                    return Some(Json::Other);
-                }
-                loop {
-                    self.value()?;
-                    if self.eat(b']').is_some() {
-                        return Some(Json::Other);
-                    }
-                    self.eat(b',')?;
-                }
-            }
-            b'{' => {
-                self.at += 1;
-                let mut entries = Vec::new();
-                if self.eat(b'}').is_some() {
-                    return Some(Json::Obj(entries));
-                }
-                loop {
-                    let k = self.string()?;
-                    self.eat(b':')?;
-                    entries.push((k, self.value()?));
-                    if self.eat(b'}').is_some() {
-                        return Some(Json::Obj(entries));
-                    }
-                    self.eat(b',')?;
-                }
-            }
-            _ => self.number(),
-        }
-    }
-
-    fn word(&mut self, w: &str, v: Json) -> Option<Json> {
-        self.s[self.at..].starts_with(w).then(|| {
-            self.at += w.len();
-            v
-        })
-    }
-
-    fn number(&mut self) -> Option<Json> {
-        self.number_text().map(|_| Json::Other)
-    }
-
-    fn number_text(&mut self) -> Option<&str> {
-        let start = self.at;
-        while self
-            .peek()
-            .is_some_and(|c| c.is_ascii_digit() || b"+-.eE".contains(&c))
-        {
-            self.at += 1;
-        }
-        let text = &self.s[start..self.at];
-        (!text.is_empty()).then_some(text)
-    }
-
-    /// A string, its escapes read.
-    fn string(&mut self) -> Option<String> {
-        self.eat(b'"')?;
-        let mut out = String::new();
-        loop {
-            let rest = &self.s[self.at..];
-            let i = rest.find(['"', '\\'])?;
-            out.push_str(&rest[..i]);
-            self.at += i + 1;
-            if rest.as_bytes()[i] == b'"' {
-                return Some(out);
-            }
-            let c = self.peek()?;
-            self.at += 1;
-            match c {
-                b'"' => out.push('"'),
-                b'\\' => out.push('\\'),
-                b'/' => out.push('/'),
-                b'b' => out.push('\u{8}'),
-                b'f' => out.push('\u{c}'),
-                b'n' => out.push('\n'),
-                b'r' => out.push('\r'),
-                b't' => out.push('\t'),
-                b'u' => {
-                    let hi = self.hex4()?;
-                    let c = if (0xd800..0xdc00).contains(&hi) {
-                        self.eat(b'\\')?;
-                        self.eat(b'u')?;
-                        let lo = self.hex4()?;
-                        char::from_u32(0x10000 + ((hi - 0xd800) << 10) + lo.checked_sub(0xdc00)?)?
-                    } else {
-                        char::from_u32(hi)?
-                    };
-                    out.push(c);
-                }
-                _ => return None,
-            }
-        }
-    }
-
-    fn hex4(&mut self) -> Option<u32> {
-        let h = self.s.get(self.at..self.at + 4)?;
-        self.at += 4;
-        u32::from_str_radix(h, 16).ok()
-    }
-}
-
 /// The natural number `text` writes, when it writes one as Lean writes it.
 fn nat_of(text: &str) -> Option<u64> {
     let n: u64 = text.parse().ok()?;
     (n.to_string() == text).then_some(n)
-}
-
-fn parse(b: &[u8]) -> Option<Json> {
-    let s = std::str::from_utf8(b).ok()?;
-    let mut p = Parser { s, at: 0 };
-    let v = p.value()?;
-    (p.at == s.len()).then_some(v)
-}
-
-/// `s` as Lean's `Json.escape` writes it: `"`, `\`, newline and carriage return escaped by name,
-/// the other characters below 0x20 as `\u00xx`, everything else as it is.
-fn write_string(s: &str, out: &mut Vec<u8>) {
-    out.push(b'"');
-    let b = s.as_bytes();
-    // Runs of bytes written as they are (UTF-8's other bytes are all 0x80 and above), then each
-    // byte to escape.
-    let mut from = 0;
-    for (i, &c) in b.iter().enumerate() {
-        if c >= 0x20 && c != b'"' && c != b'\\' {
-            continue;
-        }
-        out.extend_from_slice(&b[from..i]);
-        match c {
-            b'"' => out.extend_from_slice(b"\\\""),
-            b'\\' => out.extend_from_slice(b"\\\\"),
-            b'\n' => out.extend_from_slice(b"\\n"),
-            b'\r' => out.extend_from_slice(b"\\r"),
-            c => {
-                const HEX: &[u8; 16] = b"0123456789abcdef";
-                out.extend_from_slice(b"\\u00");
-                out.push(HEX[usize::from(c >> 4)]);
-                out.push(HEX[usize::from(c & 15)]);
-            }
-        }
-        from = i + 1;
-    }
-    out.extend_from_slice(&b[from..]);
-    out.push(b'"');
 }
 
 /// `n` in decimal, as `Nat.repr` writes it.
@@ -239,18 +72,14 @@ fn ref_ident(k: &str) -> Option<(u8, String, String)> {
             return Some((tag, a.to_owned(), b.to_owned()));
         }
     }
-    let Json::Obj(top) = parse(k.as_bytes())? else {
-        return None;
-    };
-    let [(tag, Json::Obj(fields))] = &top[..] else {
-        return None;
-    };
-    let (t, a, b) = match (tag.as_str(), &fields[..]) {
-        ("c", [(m, Json::Str(a)), (n, Json::Str(b))]) if m == "m" && n == "n" => (KEY_CONST, a, b),
-        ("f", [(i, Json::Str(a)), (m, Json::Str(b))]) if i == "i" && m == "m" => (KEY_FVAR, a, b),
+    let key = json::Tree::of(k).ok()?;
+    let (tag, a, b) = match (key.get("c"), key.get("f")) {
+        (Some(c), _) => (KEY_CONST, c.get("m")?, c.get("n")?),
+        (_, Some(f)) => (KEY_FVAR, f.get("i")?, f.get("m")?),
         _ => return None,
     };
-    (ref_ident_text(t, a, b) == k).then(|| (t, a.clone(), b.clone()))
+    let (a, b) = (a.as_str()?, b.as_str()?);
+    (ref_ident_text(tag, a, b) == k).then(|| (tag, a.to_owned(), b.to_owned()))
 }
 
 /// The key a reference identifier's tag and two strings write.
@@ -268,9 +97,9 @@ fn write_ref_ident(tag: u8, a: &str, b: &str, out: &mut Vec<u8>) {
         (br#"{"f":{"i":"#, br#","m":"#)
     };
     out.extend_from_slice(open);
-    write_string(a, out);
+    json::string(a, out);
     out.extend_from_slice(mid);
-    write_string(b, out);
+    json::string(b, out);
     out.extend_from_slice(b"}}");
 }
 
@@ -433,12 +262,13 @@ pub fn prepare(json: &[u8]) -> Prepared {
         return Prepared(None);
     };
     let mut p = Direct {
-        p: Parser { s, at: 0 },
+        s,
+        p: P::of_text(s, 0),
         ids: HashMap::new(),
         strings: Vec::new(),
         counts: Vec::new(),
     };
-    let root = p.value().filter(|_| p.p.at == s.len());
+    let root = p.value().ok().filter(|_| p.p.at_end());
     Prepared(root.map(|root| Parsed {
         root,
         strings: p.strings.into_iter().map(|x| x.into_owned()).collect(),
@@ -446,16 +276,17 @@ pub fn prepare(json: &[u8]) -> Prepared {
     }))
 }
 
-/// [`prepare`]'s parser: [`Parser`]'s grammar, building [`Node`]s.
+/// [`prepare`]'s reader: what Lean's parser reads, as [`Node`]s.
 struct Direct<'a> {
-    p: Parser<'a>,
-    ids: HashMap<std::borrow::Cow<'a, str>, u32>,
-    strings: Vec<std::borrow::Cow<'a, str>>,
+    s: &'a str,
+    p: P<'a>,
+    ids: HashMap<Cow<'a, str>, u32>,
+    strings: Vec<Cow<'a, str>>,
     counts: Vec<u64>,
 }
 
 impl<'a> Direct<'a> {
-    fn keep(&mut self, x: std::borrow::Cow<'a, str>) -> u32 {
+    fn keep(&mut self, x: Cow<'a, str>) -> u32 {
         if let Some(&i) = self.ids.get(&x) {
             self.counts[i as usize] += 1;
             return i;
@@ -467,82 +298,42 @@ impl<'a> Direct<'a> {
         i
     }
 
-    /// A string: borrowed when it has no escape.
-    fn string(&mut self) -> Option<std::borrow::Cow<'a, str>> {
-        let s = self.p.s;
-        let rest = s.get(self.p.at..)?.strip_prefix('"')?;
-        let i = rest.find(['"', '\\'])?;
-        if rest.as_bytes()[i] == b'"' {
-            self.p.at += i + 2;
-            return Some(std::borrow::Cow::Borrowed(&rest[..i]));
-        }
-        self.p.string().map(std::borrow::Cow::Owned)
-    }
-
-    fn value(&mut self) -> Option<Node> {
-        match self.p.peek()? {
-            b'n' => self.word("null", Node::Null),
-            b't' => self.word("true", Node::Bool(true)),
-            b'f' => self.word("false", Node::Bool(false)),
-            b'"' => {
-                let x = self.string()?;
-                Some(Node::Str(self.keep(x)))
+    fn value(&mut self) -> JResult<Node> {
+        self.p.ws();
+        let from = self.p.i;
+        Ok(match self.p.value()? {
+            Value::Null => Node::Null,
+            Value::Bool(b) => Node::Bool(b),
+            Value::Text(x) => Node::Str(self.keep(x)),
+            Value::Number(_) => {
+                let text = &self.s[from..self.p.i];
+                match nat_of(text) {
+                    Some(n) => Node::Nat(n),
+                    None => Node::Num(self.keep(Cow::Borrowed(text))),
+                }
             }
-            b'[' => {
-                self.p.at += 1;
+            Value::Array(mut a) => {
                 let mut items = Vec::new();
-                if self.p.eat(b']').is_some() {
-                    return Some(Node::Arr(items));
-                }
-                loop {
+                while a.next(&mut self.p)? {
                     items.push(self.value()?);
-                    if self.p.eat(b']').is_some() {
-                        return Some(Node::Arr(items));
-                    }
-                    self.p.eat(b',')?;
                 }
+                Node::Arr(items)
             }
-            b'{' => {
-                self.p.at += 1;
+            Value::Object(mut o) => {
                 let mut entries = Vec::new();
-                if self.p.eat(b'}').is_some() {
-                    return Some(Node::Obj(entries));
-                }
-                loop {
-                    let k = self.string()?;
+                while let Some(k) = o.next_key(&mut self.p)? {
                     let key = match ref_ident(&k) {
                         Some((tag, a, b)) => {
-                            let a = self.keep(std::borrow::Cow::Owned(a));
-                            let b = self.keep(std::borrow::Cow::Owned(b));
+                            let a = self.keep(Cow::Owned(a));
+                            let b = self.keep(Cow::Owned(b));
                             Key::Ref(tag, a, b)
                         }
                         None => Key::Plain(self.keep(k)),
                     };
-                    self.p.eat(b':')?;
                     entries.push((key, self.value()?));
-                    if self.p.eat(b'}').is_some() {
-                        return Some(Node::Obj(entries));
-                    }
-                    self.p.eat(b',')?;
                 }
+                Node::Obj(entries)
             }
-            _ => {
-                let s = self.p.s;
-                let start = self.p.at;
-                self.p.number_text()?;
-                let text = &s[start..self.p.at];
-                Some(match nat_of(text) {
-                    Some(n) => Node::Nat(n),
-                    None => Node::Num(self.keep(std::borrow::Cow::Borrowed(text))),
-                })
-            }
-        }
-    }
-
-    fn word(&mut self, w: &str, v: Node) -> Option<Node> {
-        self.p.s[self.p.at..].starts_with(w).then(|| {
-            self.p.at += w.len();
-            v
         })
     }
 }
@@ -671,7 +462,7 @@ fn decode_value<S: Strings + ?Sized>(
         TRUE => out.extend_from_slice(b"true"),
         NAT => write_nat(r.varint()?, out),
         NUM => out.extend_from_slice(s(r)?.as_bytes()),
-        STR => write_string(s(r)?, out),
+        STR => json::string(s(r)?, out),
         NATS => {
             out.push(b'[');
             for i in 0..r.varint()? {
@@ -712,7 +503,7 @@ fn decode_value<S: Strings + ?Sized>(
                     }
                     if let Some(p) = p {
                         out.push(b',');
-                        write_string(p, out);
+                        json::string(p, out);
                     }
                     out.push(b']');
                     Some(())
@@ -727,13 +518,13 @@ fn decode_value<S: Strings + ?Sized>(
                     out.push(b',');
                 }
                 match r.byte()? {
-                    KEY => write_string(s(r)?, out),
+                    KEY => json::string(s(r)?, out),
                     tag @ (KEY_CONST | KEY_FVAR) => {
                         let a = s(r)?;
                         let b = s(r)?;
                         let mut key = Vec::with_capacity(a.len() + b.len() + 24);
                         write_ref_ident(tag, a, b, &mut key);
-                        write_string(std::str::from_utf8(&key).ok()?, out);
+                        json::string(std::str::from_utf8(&key).ok()?, out);
                     }
                     _ => return None,
                 }

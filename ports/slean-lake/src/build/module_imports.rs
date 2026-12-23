@@ -5,7 +5,6 @@
 //! A `ModuleInput` holds `[path, trace, header, imports]`; a `ModuleImport` `[toImport,
 //! module?]`. Modules are equal when their names (field 1) are (`ModuleSet`).
 
-use crate::build::common::json_value;
 use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
@@ -2928,9 +2927,8 @@ fn cache_native_artifacts_in(
         }
     }
     let dir = artifact_dir_of(cache);
-    let module = json_value(&descrs_json(&arts))
-        .and_then(|outputs| ModuleHash::of_outputs(&outputs))
-        .expect("a module's outputs name all its parts");
+    let module =
+        ModuleHash::of_outputs(&descrs_json(&arts)).expect("a module's outputs name all its parts");
     let cached = crate::build::native_slean::cached_file(&dir, &module);
     if !crate::plan::obs::is_file(&cached) {
         crate::plan::obs::mutate("write", &cached);
@@ -3018,27 +3016,19 @@ fn restore_native_in(
             let Ok(text) = crate::plan::obs::read_to_string(f.to_string().as_str()) else {
                 return Ok(None);
             };
-            let Some(data) = serde_json::from_str::<serde_json::Value>(&text)
-                .ok()
-                .and_then(|v| v.get("data").cloned())
-            else {
+            use slean_lean::data::data::json::field;
+            let entry = crate::build::common::json_of(&text);
+            let Some(data) = entry.and_then(|e| field(&e, "data")) else {
                 return Ok(None);
             };
-            match slean_lean::data::data::json_parse::parse(LString::new(&data.to_string())).view()
-            {
-                lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
-                lean_types::init::prelude::ExceptView::Error { .. } => return Ok(None),
-            }
+            data
         }
-    };
-    let Some(v) = json_value(&out) else {
-        return Ok(None);
     };
     let dir = artifact_dir_of(cache);
     let fp = |f: lean_types::init::system::file_path::FilePath| {
         std::path::PathBuf::from(f.to_string().as_str())
     };
-    let Some(cached) = ModuleHash::of_outputs(&v)
+    let Some(cached) = ModuleHash::of_outputs(&out)
         .map(|module| crate::build::native_slean::cached_file(&dir, &module))
         .filter(|f| crate::plan::obs::is_file(f))
     else {
@@ -3048,11 +3038,11 @@ fn restore_native_in(
     // The module's own `.slean`, cached under its parts' hashes, none of which is its own.
     let copies_pack = fp(crate::build::native_slean::output_file(&olean));
     let mut copies = vec![(cached, copies_pack.clone())];
-    for (key, val) in v.as_object().into_iter().flatten() {
+    for (key, val) in slean_lean::data::data::json::entries(&out) {
         if key == "o" || key == "m" {
             continue;
         }
-        let Some(name) = val.as_str() else {
+        let Some(name) = slean_lean::data::data::json::as_text(&val) else {
             return Ok(None);
         };
         let dest = match Part::split(name).map(|(_, part)| part) {
@@ -3685,10 +3675,17 @@ impl Lent {
 /// The trace `text` of a module with its C, the artifact `c`, among the outputs, as stock Lake's `lean` writes it
 /// with the others; not where it lists no IR either, which `leanir` made after (`compiler.postponeCompile`).
 fn with_c(text: &str, c: &str) -> String {
-    crate::build::common::with_outputs(text, |o| {
-        if o.get("m") != Some(&true.into()) || o.contains_key("r") {
-            o.entry("c").or_insert_with(|| c.into());
+    use crate::build::common::with_outputs;
+    use lean_types::lean::data::json::basic::{Json, JsonApi as _, JsonView};
+    use slean_lean::data::data::json::{field, set_obj_val_bang};
+    with_outputs(text, |o| {
+        let m = field(&o, "m");
+        let is_module = m.is_some_and(|m| matches!(m.view(), JsonView::Bool { b: true }));
+        if field(&o, "c").is_some() || (is_module && field(&o, "r").is_none()) {
+            return o;
         }
+        let c = Json::str(LString::new(c));
+        set_obj_val_bang(o, LString::new("c"), c)
     })
 }
 
@@ -5664,10 +5661,12 @@ pub(crate) fn steps_c_file(m: &Obj) -> Option<std::path::PathBuf> {
 /// `at`, the file of a module's C, when the module's trace, in the file `trace`, recorded that one.
 fn recorded_c(at: std::path::PathBuf, trace: &std::path::Path) -> Option<std::path::PathBuf> {
     let c = crate::plan::obs::read(&at).ok()?;
+    use slean_lean::data::data::json;
     let outputs = crate::build::common::recorded_outputs(trace)?;
     // (`<hash>.c`, a hash having sixteen digits)
     let hash = crate::build::trace::hex(crate::build::trace::of_bytes(&c));
-    let recorded = outputs.get("c")?.as_str()?;
+    let recorded = json::field(&outputs, "c")?;
+    let recorded = json::as_text(&recorded)?;
     recorded.starts_with(hash.as_str()).then_some(at)
 }
 

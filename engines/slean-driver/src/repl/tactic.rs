@@ -5,7 +5,7 @@
 
 use super::command::{compute_sorries, message_json};
 use super::snapshots::ProofSnapshot;
-use super::{State, Uncaught, jnat, jstr, mk_obj};
+use super::{State, Uncaught, jnat, jobj, jstr};
 use lean_obj::monad::{Layer, MonadHandle as _};
 use lean_obj::{LArray, Nat};
 use lean_types::expr_data::ExprDataApi as _;
@@ -376,7 +376,7 @@ pub fn emit_step(state: &mut State, step: Step) -> Result<Json, Uncaught> {
         .map(|s| super::command::sorry_json(&s.goal, &s.pos, &s.end_pos, Some(base + s.local)))
         .collect();
     let mut fields = vec![
-        ("proofState", jnat(&Nat::small(base + d.main))),
+        ("proofState", jnat(Nat::small(base + d.main))),
         (
             "goals",
             Json::arr(LArray::from_vec(d.goals.iter().map(|g| jstr(g)).collect())),
@@ -395,7 +395,7 @@ pub fn emit_step(state: &mut State, step: Step) -> Result<Json, Uncaught> {
         ));
     }
     fields.push(("proofStatus", jstr(&d.status)));
-    Ok(mk_obj(fields))
+    Ok(jobj(fields))
 }
 
 /// `createProofStepReponse proofState old?` (REPL/Main.lean).

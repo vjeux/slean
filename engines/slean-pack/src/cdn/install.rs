@@ -6,6 +6,7 @@
 use crate::cdn::{Entry, PackageRev};
 use crate::install::Source;
 use slean_base::hash::Digest;
+use slean_base::json::Tree;
 use slean_base::layout::{LEAN_LIB, Layout, Workspace, in_lake_dir};
 use slean_base::part::Part;
 use slean_base::replace::{New, place, replace_with};
@@ -70,12 +71,6 @@ fn lakefile_name(ws: &Path) -> Option<String> {
     })
 }
 
-fn manifest(ws: &Path) -> Option<serde_json::Value> {
-    std::fs::read_to_string(ws.join("lake-manifest.json"))
-        .ok()
-        .and_then(|t| serde_json::from_str(&t).ok())
-}
-
 /// What the packages of the workspace at `ws` are before Lake has read its configuration: those of its manifest, each where
 /// a package lies that sets no directory of its own (spec 031 FR135), by Lake's names (DEC-4). Without a manifest, the
 /// lakefile's name and what is in the packages directory; the workspace's directory name last of all. Lake may
@@ -88,27 +83,29 @@ pub fn expected(ws: &Path) -> Result<Workspace, String> {
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .ok_or("a workspace is a directory")?;
-    let m = manifest(&ws);
+    let text = std::fs::read_to_string(ws.join("lake-manifest.json")).ok();
+    let m = text.as_deref().and_then(|t| Tree::of(t).ok());
     let root = m
         .as_ref()
-        .and_then(|m| m["name"].as_str())
+        .and_then(|m| m.get("name")?.as_str())
         .map(str::to_string)
         .or_else(|| lakefile_name(&ws))
         .unwrap_or(dir_name);
-    let elsewhere = m.as_ref().and_then(|m| m["packagesDir"].as_str());
+    let elsewhere = m.as_ref().and_then(|m| m.get("packagesDir")?.as_str());
     let elsewhere = elsewhere.map_or_else(
         || in_lake_dir(&ws, slean_base::layout::PACKAGES),
         |dir| ws.join(dir),
     );
     let mut packages = vec![Layout::by_default(&root, &ws)];
-    match m.as_ref().and_then(|m| m["packages"].as_array()) {
+    match m.as_ref().and_then(|m| m.get("packages")?.as_array()) {
         Some(deps) => {
             for d in deps {
-                let Some(name) = d["name"].as_str() else {
+                let says = |key: &str| d.get(key)?.as_str();
+                let Some(name) = says("name") else {
                     continue;
                 };
-                let dir = match d["dir"].as_str() {
-                    Some(dir) if d["type"] == "path" => ws.join(dir),
+                let dir = match says("dir") {
+                    Some(dir) if says("type") == Some("path") => ws.join(dir),
                     // (`Lake.PackageEntry.materialize`: the name without its quotes)
                     _ => elsewhere.join(name.replace(['«', '»'], "")),
                 };
@@ -151,17 +148,20 @@ fn placed(key: &str) -> Result<(&str, &str), String> {
 
 /// The packages a workspace pins (DEC-5): each of `lake-manifest.json`'s packages at its `rev`.
 pub fn pins(ws: &Path) -> Result<Vec<PackageRev>, String> {
-    let m = manifest(ws).ok_or_else(|| format!("{}: no lake-manifest.json", ws.display()))?;
-    Ok(m["packages"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|p| {
-            Some(PackageRev {
-                name: p["name"].as_str()?.into(),
-                rev: p["rev"].as_str()?.into(),
-            })
+    let text = std::fs::read_to_string(ws.join("lake-manifest.json")).ok();
+    let m = text.as_deref().and_then(|t| Tree::of(t).ok());
+    let m = m.ok_or_else(|| format!("{}: no lake-manifest.json", ws.display()))?;
+    let packages = m.get("packages").and_then(Tree::as_array);
+    let pin = |p: &Tree<'_>| {
+        Some(PackageRev {
+            name: p.get("name")?.as_str()?.into(),
+            rev: p.get("rev")?.as_str()?.into(),
         })
+    };
+    Ok(packages
+        .unwrap_or_default()
+        .iter()
+        .filter_map(pin)
         .collect())
 }
 

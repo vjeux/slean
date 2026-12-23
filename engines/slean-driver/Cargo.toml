@@ -41,7 +41,7 @@ lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../../ports/lean-types" }
 # `slean verify-batch`'s axiom report (collectAxioms over a file's constants).
 # `slean repl`: the proof status of a proof state (`MetaOps`).
-# Lake's daemon (src/tools/lake/daemon.rs) writes its JSON in key order.
+# `slean verify-batch` writes a result's fields in the order that its help names them in.
 serde_json = { workspace = true, features = ["preserve_order"] }
 # The toolchain's other tools (spec 004 FR26): `bin/lake`, `bin/leanc`, `bin/leanexport`,
 # `bin/leanchecker` and `bin/leanir` are links to the binary, which runs the `main` of the tool its

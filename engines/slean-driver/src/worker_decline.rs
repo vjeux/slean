@@ -1,8 +1,8 @@
 //! spec 031 FR66: which requests `lean --lake-worker` declines, and the package modules a request
 //! imports (lake_worker.rs runs it restarted when they lack one whose initializers ran in the
-//! worker), on std and serde_json only, so its test includes it on its own.
+//! worker), on std and slean-base only, so its test includes it on its own.
 
-use serde_json::Value as Json;
+use slean_base::json::Tree;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -44,11 +44,12 @@ pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
         return Some(format!("{a} changes the process"));
     }
     let path = setup_path(argv, cwd)?;
-    let Some(json) = read_json(&path) else {
+    let text = std::fs::read_to_string(&path).ok();
+    let Some(json) = text.as_deref().and_then(|t| Tree::of(t).ok()) else {
         return Some(format!("its setup file {} cannot be read", path.display()));
     };
     // (spec 015 FR77: those that a run loads in memory are its session's, and end with it)
-    let in_memory = |lib: &Json| {
+    let in_memory = |lib: &Tree<'_>| {
         let path = lib.get("path").unwrap_or(lib).as_str();
         path.is_some_and(slean_base::natives::is_load_list)
     };
@@ -56,7 +57,7 @@ pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
         .into_iter()
         .find(|k| {
             json.get(*k)
-                .and_then(Json::as_array)
+                .and_then(Tree::as_array)
                 .is_some_and(|a| !a.iter().all(in_memory))
         })
         .map(|k| format!("its setup file loads {k}"))
@@ -73,20 +74,12 @@ fn setup_path(argv: &[String], cwd: &Path) -> Option<PathBuf> {
     Some(cwd.join(setup))
 }
 
-fn read_json(path: &Path) -> Option<Json> {
-    serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()
-}
-
 /// The package modules the command line `argv` (run in `cwd`) imports: its setup file's
 /// `importArts`, the artifacts of every module it imports, directly or not, outside the
 /// toolchain's own; `None` when it has no setup file or the file cannot be read.
 pub fn import_closure(argv: &[String], cwd: &Path) -> Option<BTreeSet<String>> {
-    let json = read_json(&setup_path(argv, cwd)?)?;
-    Some(
-        json.get("importArts")?
-            .as_object()?
-            .keys()
-            .cloned()
-            .collect(),
-    )
+    let text = std::fs::read_to_string(setup_path(argv, cwd)?).ok()?;
+    let json = Tree::of(&text).ok()?;
+    let modules = json.get("importArts")?.as_object()?.iter();
+    Some(modules.map(|(m, _)| m.to_string()).collect())
 }

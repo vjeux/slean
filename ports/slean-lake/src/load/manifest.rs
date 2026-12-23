@@ -10,12 +10,13 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::containers::{ListApi, OptionApi, ProdApi};
+use lean_types::Option as LOption;
+use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
-use lean_types::lean::data::json::basic::Json;
-use lean_types::{List, Option as LOption, Prod};
+use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+use slean_lean::data::data::json::{jarr, jobj, jstr};
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -25,96 +26,78 @@ fn byte(o: &Obj) -> bool {
     o.ctor().expect("a structure").u8(0) != 0
 }
 
-fn json_str(s: &str) -> Obj {
-    Obj::new_ctor(3, [LString::new(s).into_obj()], 0).finish()
-}
-
-fn json_bool(b: bool) -> Obj {
-    Obj::new_ctor(1, [], 1).u8(0, b as u8).finish()
-}
-
 /// `toJson` of a `Name`: its escaped string.
-fn json_name(n: &Obj) -> Obj {
+fn json_name(n: &Obj) -> Json {
     let s = slean_init::core_data::init::data::to_string::name::name_to_string(
         Name::cast_ref(n).clone(),
         true,
     );
-    Obj::new_ctor(3, [s.into_obj()], 0).finish()
+    Json::str(s)
 }
 
 /// Lake's `toJson` of a `FilePath`: `mkRelPathString`.
-fn json_path(p: &Obj) -> Obj {
+fn json_path(p: &Obj) -> Json {
     let s = FilePath::cast_ref(p).to_string();
     let s = if cfg!(windows) {
         s.as_str().replace('\\', "/")
     } else {
         s.as_str().to_string()
     };
-    json_str(&s)
+    jstr(&s)
 }
 
 /// `toJson` of an `Option`: `null` or the value's.
-fn json_opt(o: &Obj, f: impl Fn(&Obj) -> Obj) -> Obj {
+fn json_opt(o: &Obj, f: impl Fn(&Obj) -> Json) -> Json {
     match LOption::<Obj>::cast_ref(o).get() {
         Some(v) => f(v),
-        None => Obj::boxed(0),
+        None => Json::null(),
     }
 }
 
-/// `Json.mkObj fields`.
-fn mk_obj(fields: Vec<(&str, Obj)>) -> Obj {
-    let fields: Vec<Prod<LString, Json>> = fields
-        .into_iter()
-        .map(|(k, v)| Prod::new(LString::new(k), Json::from_obj(v)))
-        .collect();
-    slean_lean::data::data::json::mk_obj(&List::from_vec(fields)).into_obj()
-}
-
-fn entry_json(e: &Obj) -> Obj {
+fn entry_json(e: &Obj) -> Json {
     let mut fields = vec![
         ("name", json_name(field(e, 0))),
-        ("scope", json_str(LString::cast_ref(field(e, 1)).as_str())),
+        ("scope", jstr(LString::cast_ref(field(e, 1)).as_str())),
         ("configFile", json_path(field(e, 2))),
         ("manifestFile", json_opt(field(e, 3), json_path)),
-        ("inherited", json_bool(byte(e))),
+        ("inherited", Json::bool(byte(e))),
     ];
     let src = field(e, 4);
     let c = src.ctor().expect("a PackageEntrySrc");
     if c.tag() == 0 {
-        fields.insert(0, ("type", json_str("path")));
+        fields.insert(0, ("type", jstr("path")));
         fields.push(("dir", json_path(c.field(0))));
-        fields.push(("copy", json_bool(c.u8(0) != 0)));
+        fields.push(("copy", Json::bool(c.u8(0) != 0)));
     } else {
-        fields.insert(0, ("type", json_str("git")));
-        fields.push(("url", json_str(LString::cast_ref(c.field(0)).as_str())));
-        fields.push(("rev", json_str(LString::cast_ref(c.field(1)).as_str())));
-        let s = |o: &Obj| json_str(LString::cast_ref(o).as_str());
+        fields.insert(0, ("type", jstr("git")));
+        fields.push(("url", jstr(LString::cast_ref(c.field(0)).as_str())));
+        fields.push(("rev", jstr(LString::cast_ref(c.field(1)).as_str())));
+        let s = |o: &Obj| jstr(LString::cast_ref(o).as_str());
         fields.push(("inputRev", json_opt(c.field(2), s)));
         fields.push(("subDir", json_opt(c.field(3), json_path)));
     }
-    mk_obj(fields)
+    jobj(fields)
 }
 
 /// `Lake.PackageEntry.toJson`.
 #[lean_obj::lean_export("Lake.PackageEntry.toJson")]
 pub fn package_entry_to_json(e: Obj) -> Json {
-    Json::from_obj(entry_json(&e))
+    entry_json(&e)
 }
 
 /// `toJson Manifest.version`: the manifest format `1.3.0`.
-fn version_json() -> Obj {
-    json_str("1.3.0")
+fn version_json() -> Json {
+    jstr("1.3.0")
 }
 
-fn entries_json(entries: &LArray<Obj>) -> Obj {
-    let v: Vec<Obj> = entries.iter().map(entry_json).collect();
-    Obj::new_ctor(4, [LArray::from_vec(v).into_obj()], 0).finish()
+fn entries_json(entries: &LArray<Obj>) -> Json {
+    jarr(entries.iter().map(entry_json).collect())
 }
 
-fn manifest_json(m: &Obj) -> Obj {
-    mk_obj(vec![
+fn manifest_json(m: &Obj) -> Json {
+    jobj(vec![
         ("version", version_json()),
-        ("fixedToolchain", json_bool(byte(m))),
+        ("fixedToolchain", Json::bool(byte(m))),
         ("name", json_name(field(m, 0))),
         ("lakeDir", json_path(field(m, 1))),
         ("packagesDir", json_opt(field(m, 2), json_path)),
@@ -128,12 +111,12 @@ fn manifest_json(m: &Obj) -> Obj {
 /// `Lake.Manifest.toJson`.
 #[lean_obj::lean_export("Lake.Manifest.toJson")]
 pub fn manifest_to_json(m: Obj) -> Json {
-    Json::from_obj(manifest_json(&m))
+    manifest_json(&m)
 }
 
 /// `Json.pretty j` and a final newline, written to `file`.
-fn write_json(file: &FilePath, j: Obj) -> Result<(), IoError> {
-    let s = slean_lean::data::data::json::pretty(Json::from_obj(j), &Nat::from_u64(80));
+fn write_json(file: &FilePath, j: Json) -> Result<(), IoError> {
+    let s = slean_lean::data::data::json::pretty(j, &Nat::from_u64(80));
     let s = LString::new(&format!("{}\n", s.as_str()));
     slean_init::system::init::system::io::write_file(file, &s).map(|_| ())
 }
@@ -147,7 +130,7 @@ pub fn manifest_save(m: Obj, file: &FilePath) -> Result<(), IoError> {
 /// `Lake.Manifest.saveEntries file entries`: the entries under the format's `schemaVersion`.
 #[lean_obj::lean_export("Lake.Manifest.saveEntries", io, boxed)]
 pub fn manifest_save_entries(file: &FilePath, entries: LArray<Obj>) -> Result<(), IoError> {
-    let j = mk_obj(vec![
+    let j = jobj(vec![
         ("schemaVersion", version_json()),
         ("packages", entries_json(&entries)),
     ]);
