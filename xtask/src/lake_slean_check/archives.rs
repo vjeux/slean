@@ -205,8 +205,33 @@ fn of_code_generated_later(lakes: &Lakes<'_>) -> Result<Vec<String>, String> {
                 ));
             }
         }
+        if let Err(e) = from_the_cache(lakes, who, &ws) {
+            wrong.push(format!(
+                "a module from the artifact cache, whose code is generated later: {e}"
+            ));
+        }
     }
     Ok(wrong)
+}
+
+/// Builds `ws` once more with nothing there but the artifact cache, then a module anew that runs the restored one's code.
+/// (The cache had such a module's `.slean` without the code that lies beside it, and Lean found none.)
+fn from_the_cache(lakes: &Lakes<'_>, who: Lake, ws: &Path) -> Result<(), String> {
+    for value in [1, 2] {
+        std::fs::remove_dir_all(ws.join(".lake")).map_err(failed(ws))?;
+        let build = || lakes.run(who, ws, &["build"]);
+        build()?;
+        write(
+            &ws.join("A.lean"),
+            &format!("module\nmeta import A.B\n#eval b + {value}\n"),
+        )?;
+        let said = build()?;
+        let says = format!("A.lean:3:0: {}", 41 + value);
+        if !said.contains(&says) {
+            return Err(format!("{who:?} doesn't say {says}:\n{said}"));
+        }
+    }
+    Ok(())
 }
 
 /// The files but the trace in the archive that Lake made of `module` in `ws`. The module's code, where the build
