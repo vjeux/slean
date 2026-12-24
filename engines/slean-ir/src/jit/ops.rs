@@ -40,9 +40,9 @@ impl Args<'_> {
         self.known.get(i).copied().unwrap_or_default()
     }
 
-    /// Whether both of a function's first two arguments are small numbers.
-    fn both_small(&self) -> bool {
-        self.known(0).small && self.known(1).small
+    /// Which of a function's first two arguments are known to be small numbers.
+    fn small(&self) -> [bool; 2] {
+        [self.known(0).small, self.known(1).small]
     }
 }
 
@@ -60,6 +60,16 @@ pub(crate) fn has_machine_code(f: CFn) -> bool {
     code(f).is_some()
 }
 
+/// The comparison `op` of two natural numbers: of their boxes, where both are small, and the C function for the rest.
+pub(super) fn nat_comparison(op: NatOp) -> (IntCC, &'static str) {
+    match op {
+        NatOp::DecEq => (IntCC::Equal, "lean_nat_big_eq"),
+        NatOp::DecLt => (IntCC::UnsignedLessThan, "lean_nat_big_lt"),
+        NatOp::DecLe => (IntCC::UnsignedLessThanOrEqual, "lean_nat_big_le"),
+        _ => unreachable!("no comparison"),
+    }
+}
+
 /// Which arguments of `f` its machine code tests to be small numbers, for its fast path.
 pub(super) fn tested(f: CFn) -> &'static [usize] {
     match f {
@@ -67,7 +77,8 @@ pub(super) fn tested(f: CFn) -> &'static [usize] {
         CFn::Int(IntOp::Add | IntOp::Sub | IntOp::Mul) => &[0, 1],
         CFn::Int(IntOp::DecEq | IntOp::DecLt | IntOp::DecLe) => &[0, 1],
         CFn::Array(ArrayOp::Get | ArrayOp::GetBorrowed) => &[2],
-        CFn::Array(ArrayOp::Set) => &[1],
+        CFn::Array(ArrayOp::Set) | CFn::Scalars(ScalarsOp::BytesGet) => &[1],
+        CFn::Array(ArrayOp::Swap) => &[1, 2],
         _ => &[],
     }
 }
@@ -82,22 +93,14 @@ pub(super) fn code(f: CFn) -> Option<Code> {
         CFn::Math(_, MathOp::Abs) => |t, a| t.b.ins().fabs(a[0]),
         CFn::Math(_, MathOp::Sqrt) => |t, a| t.square_root(a[0]),
         CFn::Nat(op) => match op {
-            NatOp::Add => |t, a| t.nat_add(a[0], a[1]),
+            NatOp::Add => |t, a| t.nat_add(a[0], a[1], a.small()),
             NatOp::Sub => |t, a| t.nat_sub(a[0], a[1], a.known(0), a.known(1)),
             NatOp::Mul => |t, a| t.nat_mul(a[0], a[1], a.known(0), a.known(1)),
             NatOp::Div => |t, a| t.nat_div_mod(a[0], a[1], true, a.known(0), a.known(1)),
             NatOp::Mod => |t, a| t.nat_div_mod(a[0], a[1], false, a.known(0), a.known(1)),
-            NatOp::DecEq => {
-                |t, a| t.nat_cmp(a[0], a[1], IntCC::Equal, "lean_nat_big_eq", a.both_small())
-            }
-            NatOp::DecLt => |t, a| {
-                let lt = IntCC::UnsignedLessThan;
-                t.nat_cmp(a[0], a[1], lt, "lean_nat_big_lt", a.both_small())
-            },
-            NatOp::DecLe => |t, a| {
-                let le = IntCC::UnsignedLessThanOrEqual;
-                t.nat_cmp(a[0], a[1], le, "lean_nat_big_le", a.both_small())
-            },
+            NatOp::DecEq => |t, a| t.nat_cmp(NatOp::DecEq, a[0], a[1], a.small()),
+            NatOp::DecLt => |t, a| t.nat_cmp(NatOp::DecLt, a[0], a[1], a.small()),
+            NatOp::DecLe => |t, a| t.nat_cmp(NatOp::DecLe, a[0], a[1], a.small()),
             NatOp::Pow
             | NatOp::Gcd
             | NatOp::Land
@@ -534,7 +537,7 @@ impl Translator<'_, '_> {
     }
 
     /// Calls the C function `name` of the running process.
-    fn call_c(
+    pub(super) fn call_c(
         &mut self,
         name: &str,
         args: &[ir::Value],
@@ -555,27 +558,38 @@ impl Translator<'_, '_> {
         slow_name: &str,
         fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
     ) -> ir::Value {
-        self.nat_binop_known(a, b, false, ty, slow_name, fast)
+        self.nat_binop_known(a, b, [false; 2], ty, slow_name, fast)
     }
 
-    /// [`Self::nat_binop`], only `fast` when both operands are known scalars: by what is known of them
-    /// (spec 047 FR3), or boxed by this code from their numbers (spec 047 FR16: `USize.toNat`'s
-    /// result, an array's size).
+    /// Whether `words` are all scalars, by the tags of those that aren't known to be: by what is known of the number
+    /// (spec 047 FR3, the word's `bool`), or since this code boxed it (spec 047 FR16: `USize.toNat`'s result, an
+    /// array's size). `None`: each is known to be one.
+    pub(super) fn scalars(&mut self, words: &[(ir::Value, bool)]) -> Option<ir::Value> {
+        let mut tested: Vec<ir::Value> = Vec::new();
+        for &(v, known) in words {
+            if !known && !self.boxed_here(v) && !tested.contains(&v) {
+                tested.push(v);
+            }
+        }
+        let all = (tested.into_iter()).reduce(|a, b| self.b.ins().band(a, b))?;
+        Some(self.b.ins().band_imm_u(all, 1))
+    }
+
+    /// [`Self::nat_binop`] without the test of an operand that is known to be a scalar (`small`, [`Self::scalars`]),
+    /// and only `fast` where both are.
     fn nat_binop_known(
         &mut self,
         a: ir::Value,
         b: ir::Value,
-        scalars: bool,
+        small: [bool; 2],
         ty: ir::Type,
         slow_name: &str,
         fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
     ) -> ir::Value {
         let counts = std::mem::take(&mut self.slow_counts);
-        if scalars || self.boxed_here(a) && self.boxed_here(b) {
+        let Some(scalar) = self.scalars(&[(a, small[0]), (b, small[1])]) else {
             return fast(self, a, b);
-        }
-        let both = self.b.ins().band(a, b);
-        let scalar = self.b.ins().band_imm_u(both, 1);
+        };
         let fast_blk = self.b.create_block();
         let slow = self.b.create_block();
         let join = self.b.create_block();
@@ -601,21 +615,28 @@ impl Translator<'_, '_> {
     /// `lean_usize_to_nat` makes a big number of it (`lean_big_usize_to_nat`).
     ///
     /// The common case, both small and no carry, is one branch; the rest is cold. (Of a literal and a number
-    /// known small with room for it: [`Translator::small_nat_op`].)
-    fn nat_add(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
+    /// known small with room for it: [`Translator::small_sum`].)
+    fn nat_add(&mut self, a: ir::Value, b: ir::Value, known: [bool; 2]) -> ir::Value {
         // spec 047 FR14: the tag test, then the carry branched on as the `add` sets it (a carry
         // combined with the tag test into one condition is materialized: `setb`, `movzx`, `cmp`).
-        let counts = std::mem::take(&mut self.slow_counts);
-        let both = self.b.ins().band(a, b);
-        let scalar = self.b.ins().band_imm_u(both, 1);
         let add = self.b.create_block();
         let small = self.b.create_block();
-        let big = self.b.create_block();
         let join = self.b.create_block();
         let r = self.b.append_block_param(join, types::I64);
         self.b.set_cold_block(small);
-        self.b.set_cold_block(big);
-        self.b.ins().brif(scalar, add, &[], big, &[]);
+        let counts = std::mem::take(&mut self.slow_counts);
+        if let Some(scalar) = self.scalars(&[(a, known[0]), (b, known[1])]) {
+            let big = self.b.create_block();
+            self.b.set_cold_block(big);
+            self.b.ins().brif(scalar, add, &[], big, &[]);
+            self.b.switch_to_block(big);
+            let two = [types::I64; 2];
+            let v = self.call_c("lean_nat_big_add", &[a, b], &two, types::I64);
+            self.cold_code(|t| t.count_all(&counts));
+            self.b.ins().jump(join, &[v.into()]);
+        } else {
+            self.b.ins().jump(add, &[]);
+        }
         self.b.switch_to_block(add);
         let a1 = self.b.ins().iadd_imm_s(a, -1);
         let (sum, carry) = self.b.ins().uadd_overflow(a1, b);
@@ -626,33 +647,18 @@ impl Translator<'_, '_> {
         let n = self.b.ins().iadd(x, y);
         let v = self.call_c("lean_big_usize_to_nat", &[n], &[types::I64], types::I64);
         self.b.ins().jump(join, &[v.into()]);
-        self.b.switch_to_block(big);
-        let v = self.call_c(
-            "lean_nat_big_add",
-            &[a, b],
-            &[types::I64, types::I64],
-            types::I64,
-        );
-        self.cold_code(|t| t.count_all(&counts));
-        self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
     }
 
     /// `lean_nat_sub`: `x - y`, and 0 where `y` is larger.
     fn nat_sub(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
-        let scalars = ka.small && kb.small;
-        self.nat_binop_known(a, b, scalars, types::I64, "lean_nat_big_sub", |t, a, b| {
+        let small = [ka.small, kb.small];
+        self.nat_binop_known(a, b, small, types::I64, "lean_nat_big_sub", |t, a, b| {
             // Boxing preserves order; `box(x - y) == a - b + 1`.
             let ge = t.b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, a, b);
             let d = t.b.ins().isub(a, b);
             let r = t.b.ins().iadd_imm_s(d, 1);
-            // A scalar whatever the operands are (spec 047 FR4).
-            let r = if scalars {
-                t.b.ins().bor_imm_u(r, 1)
-            } else {
-                r
-            };
             // spec 015 FR66: the boxed 0 the value a `cmov` replaces, an immediate moved into its
             // register (as the alternative read, a constant was read from the constant pool).
             let zero = t.b.ins().iconst(types::I64, 1);
@@ -662,7 +668,6 @@ impl Translator<'_, '_> {
 
     /// `lean_nat_mul`.
     fn nat_mul(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
-        let scalars = ka.small && kb.small;
         // spec 047 FR13: by a literal k of at least 2 the product is small exactly when the other
         // factor is at most `LEAN_MAX_SMALL_NAT / k`: one compare, no high half of the product.
         let lit = |k: &Known| k.literal.filter(|&n| (2..=u32::MAX as u64).contains(&n));
@@ -675,7 +680,7 @@ impl Translator<'_, '_> {
             return self.nat_binop_known(
                 x,
                 lit_box,
-                kx.small,
+                [kx.small, true],
                 types::I64,
                 "lean_nat_big_mul",
                 |t, x, _| {
@@ -709,7 +714,8 @@ impl Translator<'_, '_> {
                 },
             );
         }
-        self.nat_binop_known(a, b, scalars, types::I64, "lean_nat_big_mul", |t, a, b| {
+        let small = [ka.small, kb.small];
+        self.nat_binop_known(a, b, small, types::I64, "lean_nat_big_mul", |t, a, b| {
             let x = t.unbox_small(a);
             let y = t.unbox_small(b);
             let r = t.b.ins().imul(x, y);
@@ -754,9 +760,9 @@ impl Translator<'_, '_> {
         } else {
             "lean_nat_big_mod"
         };
-        let scalars = ka.small && kb.small;
+        let small = [ka.small, kb.small];
         if let Some(d) = kb.literal.filter(|d| *d >= 1) {
-            return self.nat_binop_known(a, b, scalars, types::I64, slow, |t, a, b| {
+            return self.nat_binop_known(a, b, small, types::I64, slow, |t, a, b| {
                 if d.is_power_of_two() {
                     let k = d.trailing_zeros() as i64;
                     return if div {
@@ -780,7 +786,7 @@ impl Translator<'_, '_> {
                 t.box_usize_small(r)
             });
         }
-        self.nat_binop_known(a, b, scalars, types::I64, slow, |t, a, b| {
+        self.nat_binop_known(a, b, small, types::I64, slow, |t, a, b| {
             let x = t.unbox_small(a);
             let y = t.unbox_small(b);
             let zero = t.b.ins().icmp_imm_s(IntCC::Equal, y, 0);
@@ -794,13 +800,8 @@ impl Translator<'_, '_> {
             } else {
                 let r = t.b.ins().urem(x, d);
                 let br = t.box_usize_small(r);
-                let r = t.b.ins().select(zero, a, br);
-                // `x % 0 = x`: a scalar whatever `x` is (spec 047 FR4).
-                if scalars {
-                    t.b.ins().bor_imm_u(r, 1)
-                } else {
-                    r
-                }
+                // `x % 0 = x`
+                t.b.ins().select(zero, a, br)
             }
         })
     }
@@ -916,24 +917,29 @@ impl Translator<'_, '_> {
         })
     }
 
-    /// `scalars`: both operands are known scalars (spec 047 FR3), compared without the tag test.
-    fn nat_cmp(
+    /// `op`, a comparison, of two natural numbers, those of them known small (`small`) not tested.
+    pub(super) fn nat_cmp(
         &mut self,
+        op: NatOp,
         a: ir::Value,
         b: ir::Value,
-        cc: IntCC,
-        slow: &str,
-        scalars: bool,
+        small: [bool; 2],
     ) -> ir::Value {
-        // spec 047 FR16: two numbers this code boxed compare as the numbers themselves (no box made
-        // for the comparison: an array's size was boxed only to be compared).
-        if let (Some(&x), Some(&y)) = (self.facts.unboxed.get(&a), self.facts.unboxed.get(&b)) {
-            return self.b.ins().icmp(cc, x, y);
-        }
-        // Boxed small numbers compare like the numbers.
-        self.nat_binop_known(a, b, scalars, types::I8, slow, |t, a, b| {
-            t.b.ins().icmp(cc, a, b)
+        let (cc, slow) = nat_comparison(op);
+        self.nat_binop_known(a, b, small, types::I8, slow, |t, a, b| {
+            t.cmp_small(cc, a, b)
         })
+    }
+
+    /// `cc` of two boxed small numbers, which compare like the numbers. spec 047 FR16: two that this code boxed compare
+    /// as the numbers themselves (no box made for the comparison: an array's size was boxed only to be compared).
+    pub(super) fn cmp_small(&mut self, cc: IntCC, a: ir::Value, b: ir::Value) -> ir::Value {
+        let unboxed = &self.facts.unboxed;
+        let (a, b) = match (unboxed.get(&a), unboxed.get(&b)) {
+            (Some(&x), Some(&y)) => (x, y),
+            _ => (a, b),
+        };
+        self.b.ins().icmp(cc, a, b)
     }
 
     /// Element `i` of array `a`, with a new reference when `owned`.

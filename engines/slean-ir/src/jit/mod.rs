@@ -30,7 +30,7 @@ use cranelift_module::{
 };
 
 use crate::abi::{self, Obj};
-use crate::c_fn::{ArrayOp, CFn, NatOp, ScalarsOp};
+use crate::c_fn::{ArrayOp, CFn};
 use crate::code::{FnId, intern, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::Name;
@@ -40,6 +40,7 @@ use crate::opt::{loops, reuse};
 use crate::types::*;
 pub(crate) use convention::takes_as_passed;
 use convention::{Convention, Target};
+use small::NatDef;
 
 pub mod aot;
 mod convention;
@@ -2260,6 +2261,8 @@ impl Jit {
             v
         };
         jumps.sort_unstable();
+        // (a body that is there in two versions, spec 015 FR46, has each of its calls twice)
+        jumps.dedup();
         let notes = ir_dump::Notes {
             jumps,
             stack: sorted(&self.stack_ctors),
@@ -2704,8 +2707,7 @@ struct Translator<'a, 'b> {
     /// The block a self tail call jumps to.
     header: Option<ir::Block>,
     callees: FxMap<Name, Callee>,
-    /// The definitions of the function's variables that versioning (spec 015 FR46) and arithmetic with a literal
-    /// (spec 047 FR3) read.
+    /// The definitions of the function's variables that say something of small numbers (spec 015 FR46, spec 047 FR3).
     defs: FxMap<VarId, NatDef>,
     /// What the code being emitted knows of its variables (the block's [`Facts`]).
     facts: Facts,
@@ -2714,12 +2716,11 @@ struct Translator<'a, 'b> {
     hb: i64,
     /// The object to be made next is one of [`Jit::cells`].
     in_cell: bool,
-    /// The instructions versioning duplicated in the function so far (spec 015 FR46), at most
-    /// [`MAX_VERSIONED`].
-    versioned: usize,
     /// spec 047 FR17: the counts behind the operation on numbers that is emitted next, of its operands, for its slow path
     /// to take: in its fast path they are small.
     slow_counts: Vec<Instr>,
+    /// The instructions that versions have duplicated in the function so far (spec 015 FR46).
+    versioned: usize,
     /// spec 046 FR3: the constructors this function returns in registers (an internal entry's),
     /// never allocated.
     virt: crate::code::FxSet<VarId>,
@@ -2751,9 +2752,11 @@ struct Facts {
     /// its constructor's alternative. A `setTag` takes its variable out: the object is another
     /// constructor's then, with another header even where the number of fields is the same.
     ctors: FxMap<VarId, (u32, u32)>,
-    /// spec 015 FR46: the variables known to be small natural numbers, each with its headroom
-    /// `h`: the number plus `h` is still small (at most `LEAN_MAX_SMALL_NAT`).
+    /// spec 015 FR46: the variables known to be small natural numbers, by the test of each one's tag on the way here, with
+    /// their room `h`: the number plus `h` is still small (at most `LEAN_MAX_SMALL_NAT`).
     small: FxMap<VarId, u64>,
+    /// spec 015 FR46: here runs a version for numbers that aren't all small, as they hardly ever are.
+    general: bool,
     /// spec 015 FR48: the variables bound to a constant this object computes once (its once cell
     /// and initializer), read where they are used rather than where they are bound.
     consts: FxMap<VarId, Name>,
@@ -2769,40 +2772,8 @@ struct Facts {
     boxed_vars: FxMap<VarId, ir::Value>,
 }
 
-/// The most instructions versioning duplicates in one function (spec 015 FR46), as many as
-/// inlining may add ([`inline`]'s growth bound): a version of an alternative is its body again,
-/// and versions nest (a parser's bounds checks on one position after another), so a function's
-/// code would otherwise double with each check's depth.
-const MAX_VERSIONED: usize = 400;
-
-/// spec 015 FR46, spec 047 FR3: a variable's definition, as loop versioning and arithmetic with a literal read it.
-#[derive(Clone, Copy)]
-enum NatDef {
-    /// A natural number literal below 2^62.
-    Lit(u64),
-    /// `Nat.add a b`.
-    Add(VarId, VarId),
-    /// `Nat.decLe x y` or `Nat.decLt x y`: whether `x` is at most (below) `y`.
-    Below(VarId),
-}
-
-/// The [`NatDef`] of a variable bound to `e`, if any.
-fn nat_def(jit: &Jit, e: &Expr) -> Option<NatDef> {
-    match e {
-        Expr::Lit(LitVal::Num(n), _) => n.to_u64().filter(|&k| k < 1 << 62).map(NatDef::Lit),
-        Expr::Fap(f, ys) => {
-            let [Arg::Var(x), y] = ys.as_slice() else {
-                return None;
-            };
-            match (c_fn(&*jit.env, f)?, y) {
-                (CFn::Nat(NatOp::Add), Arg::Var(y)) => Some(NatDef::Add(*x, *y)),
-                (CFn::Nat(NatOp::DecLe | NatOp::DecLt), _) => Some(NatDef::Below(*x)),
-                _ => None,
-            }
-        }
-        _ => None,
-    }
-}
+/// The bodies left to translate: each with its block, the join points in its scope and what is known there.
+type Work<'f> = Vec<(ir::Block, &'f FnBody, JpScope, Facts)>;
 
 pub(crate) const NOTRAP: MemFlagsData = MemFlagsData::trusted();
 
@@ -2829,7 +2800,7 @@ impl Translator<'_, '_> {
             match i {
                 Instr::Vdecl(x, t, e) => {
                     self.var(*x, t);
-                    if let Some(d) = nat_def(self.jit, e) {
+                    if let Some(d) = NatDef::of(self.jit, e) {
                         self.defs.insert(*x, d);
                     }
                 }
@@ -3181,11 +3152,14 @@ impl Translator<'_, '_> {
         if let Some(counter) = self.jit.counter {
             self.count_run(counter);
         }
-        let mut work: Vec<(ir::Block, &FnBody, JpScope, Facts)> = Vec::new();
+        let mut work = Work::new();
         self.body(body, JpScope::default(), Facts::default(), &mut work)?;
         while let Some((blk, b, scope, facts)) = work.pop() {
             self.b.switch_to_block(blk);
-            self.body(b, scope, facts, &mut work)?;
+            match facts.general {
+                true => self.cold_code(|t| t.body(b, scope, facts, &mut work))?,
+                false => self.body(b, scope, facts, &mut work)?,
+            }
         }
         Ok(())
     }
@@ -3294,12 +3268,15 @@ impl Translator<'_, '_> {
         b: &'f FnBody,
         mut scope: JpScope,
         facts: Facts,
-        work: &mut Vec<(ir::Block, &'f FnBody, JpScope, Facts)>,
+        work: &mut Work<'f>,
     ) -> Result<(), String> {
         self.facts = facts;
+        // spec 015 FR46: a comparison at the end goes with the `case` on it
+        let compared = self.compared(b);
+        let end = compared.as_ref().map_or(b.instrs.len(), |c| c.at);
         // spec 047 FR17: the counts that an operation before them has emitted
         let mut emitted = 0;
-        for (k, instr) in b.instrs.iter().enumerate() {
+        for (k, instr) in b.instrs[..end].iter().enumerate() {
             if k < emitted {
                 continue;
             }
@@ -3382,7 +3359,7 @@ impl Translator<'_, '_> {
                         self.facts.consts.insert(*x, c.clone());
                         continue;
                     }
-                    if let Some(v) = self.small_nat_op(*x, e) {
+                    if let Some(v) = self.small_sum(*x, e) {
                         self.set(*x, v);
                         self.note_boxed(*x, v);
                         continue;
@@ -3457,6 +3434,9 @@ impl Translator<'_, '_> {
         // jumps, returns or raises
         self.flush_heartbeats();
         match &b.term {
+            Terminal::Case { tid, alts, .. } if let Some(c) = &compared => {
+                self.compared_case(c, (tid, alts), &scope, work);
+            }
             Terminal::Ret(a) if self.jit.mv_returns.is_some() => {
                 // spec 046 FR3: an internal entry returns its constructor's tag and fields.
                 let Arg::Var(x) = a else {
@@ -3514,9 +3494,7 @@ impl Translator<'_, '_> {
                 // 4), and what stock Lean runs as C goes on with the last alternative (`CaseOf::last`).
                 // spec 046 FR12: alternatives that are the same code up to the names they bind,
                 // and know the same of the discriminant, share one block (clang's tail merging
-                // of C's identical cases), unless the alternatives learn something apart (FR46's
-                // versions).
-                let version = self.versioned_sum(*x, x_ty);
+                // of C's identical cases).
                 let knows = |a: &Alt| match a {
                     Alt::Ctor(i, _) if object && i.is_ref() => Some(i.size),
                     _ => None,
@@ -3525,8 +3503,7 @@ impl Translator<'_, '_> {
                     .map(|k| {
                         (0..k)
                             .find(|&j| {
-                                version.is_none()
-                                    && knows(&alts[j]) == knows(&alts[k])
+                                knows(&alts[j]) == knows(&alts[k])
                                     && crate::conv::alpha::alpha_eq(alts[j].body(), alts[k].body())
                             })
                             .unwrap_or(k)
@@ -3561,7 +3538,7 @@ impl Translator<'_, '_> {
                 // that holds nothing at run time is, then compares its constructor, those of its own
                 // kind first. The discriminant's type says nothing of its kind: with a field of type
                 // `Void` a constructor is a scalar, and the type an `obj` (#45).
-                if object && version.is_none() {
+                if object {
                     let v = self.get(*x);
                     let (scalars, objects) = (named(Some(false)), named(Some(true)));
                     if scalars.iter().chain(&objects).all(|e| e.1 == otherwise) {
@@ -3584,9 +3561,6 @@ impl Translator<'_, '_> {
                     let tag = if let Some(t) = held {
                         // spec 046 FR3: a value held in registers carries its tag
                         t
-                    } else if object {
-                        let v = self.get(*x);
-                        self.obj_tag(v)
                     } else if matches!(cl_ty(x_ty), types::I64 | types::I32) {
                         self.get(*x)
                     } else {
@@ -3602,32 +3576,8 @@ impl Translator<'_, '_> {
                     }
                 }
                 for (k, ((a, blk), f)) in alts.iter().zip(blocks).zip(facts_in).enumerate() {
-                    if rep[k] != k {
-                        continue;
-                    }
-                    match version {
-                        // spec 015 FR46: where `a + k` is at most (below) a bound, the
-                        // alternative runs in a version knowing `a` small with headroom `k` when
-                        // that sum is small, in the general one otherwise.
-                        Some((sum, base, k))
-                            if matches!(a, Alt::Ctor(i, _) if i.cidx == 1)
-                                && self.versioned + inline::size(a.body()) <= MAX_VERSIONED =>
-                        {
-                            self.versioned += inline::size(a.body());
-                            self.b.switch_to_block(blk);
-                            let sv = self.get(sum);
-                            let small = self.b.ins().band_imm_u(sv, 1);
-                            let known = self.b.create_block();
-                            let general = self.b.create_block();
-                            self.b.ins().brif(small, known, &[], general, &[]);
-                            let mut kf = f.clone();
-                            kf.small.insert(sum, 0);
-                            let h = kf.small.get(&base).copied().unwrap_or(0).max(k);
-                            kf.small.insert(base, h);
-                            work.push((known, a.body(), scope.clone(), kf));
-                            work.push((general, a.body(), scope.clone(), f));
-                        }
-                        _ => work.push((blk, a.body(), scope.clone(), f)),
+                    if rep[k] == k {
+                        work.push((blk, a.body(), scope.clone(), f));
                     }
                 }
             }
@@ -3798,23 +3748,6 @@ impl Translator<'_, '_> {
         self.b.ins().ireduce(types::I32, u)
     }
 
-    /// `lean_obj_tag`.
-    fn obj_tag(&mut self, o: ir::Value) -> ir::Value {
-        let scalar = self.b.ins().band_imm_u(o, 1);
-        let unboxed = self.scalar_tag(o);
-        let ptr_blk = self.b.create_block();
-        let join = self.b.create_block();
-        let r = self.b.append_block_param(join, types::I32);
-        self.b
-            .ins()
-            .brif(scalar, join, &[unboxed.into()], ptr_blk, &[]);
-        self.b.switch_to_block(ptr_blk);
-        let t = self.b.ins().uload8(types::I32, NOTRAP, o, 7);
-        self.b.ins().jump(join, &[t.into()]);
-        self.b.switch_to_block(join);
-        r
-    }
-
     /// `lean_inc_n` (`check`: `o` may be a tagged scalar) for a constant `n`: inline, or a call of the shared helper in a
     /// large JIT batch ([`Jit::inline_rc`]).
     ///
@@ -3949,101 +3882,6 @@ impl Translator<'_, '_> {
         }
         let cold = self.c_func("lean_dec_ref_cold", &[types::I64], types::INVALID);
         emit_dec(&mut self.b, o, check, cold);
-    }
-
-    /// spec 047 FR3: what is known of a natural number argument where the code runs: its value if the IR
-    /// defines it as a literal, and whether it is small, as a literal is and what spec 015 FR46 knows.
-    fn known(&self, a: &Arg) -> ops::Known {
-        let Arg::Var(x) = a else {
-            return ops::Known::default();
-        };
-        let literal = match self.defs.get(x) {
-            Some(NatDef::Lit(k)) => Some(*k),
-            _ => None,
-        };
-        ops::Known {
-            small: literal.is_some() || self.facts.small.contains_key(x),
-            literal,
-        }
-    }
-
-    /// spec 015 FR46: for a `case` on `c`, a `Bool` saying that `a + k` is at most (below) a
-    /// bound (`k` a literal), the sum, `a` and `k`.
-    fn versioned_sum(&self, c: VarId, ty: &IrType) -> Option<(VarId, VarId, u64)> {
-        if *ty != IrType::UInt8 {
-            return None;
-        }
-        let NatDef::Below(sum) = *self.defs.get(&c)? else {
-            return None;
-        };
-        // A sum already known small has only the known version.
-        if self.facts.small.contains_key(&sum) {
-            return None;
-        }
-        let NatDef::Add(a, b) = *self.defs.get(&sum)? else {
-            return None;
-        };
-        match (self.defs.get(&a), self.defs.get(&b)) {
-            (_, Some(NatDef::Lit(k))) => Some((sum, a, *k)),
-            (Some(NatDef::Lit(k)), _) => Some((sum, b, *k)),
-            _ => None,
-        }
-    }
-
-    /// spec 015 FR46: `x := e` computed from what is known of small numbers, if it can be: a
-    /// sum with a literal within an operand's headroom is one addition of the boxed forms (its
-    /// result small, with the headroom left), a byte read at a small index only checks the
-    /// bounds, and a comparison of two small numbers compares their boxed forms.
-    fn small_nat_op(&mut self, x: VarId, e: &Expr) -> Option<ir::Value> {
-        let Expr::Fap(f, ys) = e else {
-            return None;
-        };
-        if self.facts.small.is_empty() {
-            return None;
-        }
-        let op = c_fn(&*self.jit.env, f)?;
-        let small = |t: &Self, a: &Arg| match a {
-            Arg::Var(v) => t.facts.small.get(v).copied(),
-            Arg::Erased => None,
-        };
-        let lit = |t: &Self, a: &Arg| match a {
-            Arg::Var(v) => match t.defs.get(v) {
-                Some(NatDef::Lit(k)) => Some(*k),
-                _ => None,
-            },
-            Arg::Erased => None,
-        };
-        match (op, ys.as_slice()) {
-            (CFn::Nat(NatOp::Add), [a, b]) => {
-                let (base, k, h) = match (small(self, a), lit(self, b)) {
-                    (Some(h), Some(k)) if k <= h => (a, k, h),
-                    _ => match (lit(self, a), small(self, b)) {
-                        (Some(k), Some(h)) if k <= h => (b, k, h),
-                        _ => return None,
-                    },
-                };
-                let v = self.arg(base);
-                let r = self.b.ins().iadd_imm_s(v, 2 * k as i64);
-                self.facts.small.insert(x, h - k);
-                Some(r)
-            }
-            (CFn::Scalars(ScalarsOp::BytesGet), [arr, i]) if small(self, i).is_some() => {
-                let (a, i) = (self.arg(arr), self.arg(i));
-                Some(self.byte_array_get_small(a, i))
-            }
-            (CFn::Nat(op @ (NatOp::DecLe | NatOp::DecLt | NatOp::DecEq)), [a, b])
-                if small(self, a).is_some() && small(self, b).is_some() =>
-            {
-                let cc = match op {
-                    NatOp::DecLe => IntCC::UnsignedLessThanOrEqual,
-                    NatOp::DecLt => IntCC::UnsignedLessThan,
-                    _ => IntCC::Equal,
-                };
-                let (a, b) = (self.arg(a), self.arg(b));
-                Some(self.b.ins().icmp(cc, a, b))
-            }
-            _ => None,
-        }
     }
 
     /// spec 015 FR42: `lean_dec_ref_known(o, objs)`, a heap object whose constructor has `objs`
