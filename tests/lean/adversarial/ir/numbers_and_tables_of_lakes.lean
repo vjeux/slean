@@ -27,6 +27,12 @@ public def main : IO Unit := do
     IO.println s!"{repr c}: {Lake.Toml.decodeHexDigit c}"
   for (s, b, e) in [("0x1F", 2, 4), ("0x1F", 3, 2^63), ("é1F", 1, 4), ("é1F", 2, 4), ("é1F", 4, 2), ("g:`é∀", 0, 8), ("", 0, 0), ("", 1, 1), ("1F", 2^64, 2^64)] do
     IO.println s!"{repr s} from {b} to {e}: {Lake.Toml.decodeHexDigits ⟨s, ⟨b⟩, ⟨e⟩⟩}"
+  let env ← mkEmptyEnvironment
+  for s in ["é1\\n2", "😀x", "a\\é", "\\u00E9é", "\\ud800", "é\\\n  ∀", ""] do
+    let read (p : Nat) : IO String := do
+      try return (← (Lake.Toml.elabBasicStringCore s ⟨p⟩ "x").toIO { fileName := "", fileMap := default } { env }).1.quote
+      catch e => return e.toString
+    IO.println s!"{repr s}: {← (List.range 9 ++ [2^63, 2^64, 2^64 + 1]).mapM read}"
   IO.println (shape Lake.Module.initFacetConfigs.inner)
   IO.println (shape Lake.Package.initFacetConfigs.inner)
   IO.println (shape Lake.LeanLib.initFacetConfigs.inner)
