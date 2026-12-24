@@ -92,6 +92,20 @@ pub enum Transparency {
     All,
 }
 
+impl Transparency {
+    /// `toString`
+    pub fn text(self) -> &'static str {
+        match self {
+            Transparency::None => "none",
+            Transparency::Reducible => "reducible",
+            Transparency::Instances => "instances",
+            Transparency::Implicit => "implicit",
+            Transparency::Default => "default",
+            Transparency::All => "all",
+        }
+    }
+}
+
 /// Meta's `ProjReductionKind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ProjMode {
@@ -2827,16 +2841,21 @@ pub trait ArenaCtx: ReduceCtx {
         decline("reduceNative?: no compiled code to run")
     }
 
-    /// Whether `trace.Meta.isDefEq*` / `trace.Meta.isLevelDefEq*` event recording is enabled for
-    /// this question (false on normal runs: single predicted branch, zero tracing overhead).
-    fn defeq_tracing(_chk: &Checker<'_, Self>) -> bool {
+    /// Whether the question's options ask for what `isDefEq` traces in `class` (false on normal runs: single predicted
+    /// branch, zero tracing overhead).
+    fn traces(_chk: &Checker<'_, Self>, _class: crate::trace::Class) -> bool {
         false
     }
 
-    /// Appends a [`crate::trace::DefEqTraceEvent`] when [`ArenaCtx::defeq_tracing`] is true.
+    /// Appends a [`crate::trace::DefEqTraceEvent`], where its class is asked for ([`ArenaCtx::traces`]).
     fn defeq_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::DefEqTraceEvent) {}
 
-    /// Appends a [`crate::level::LevelTraceEvent`] when [`ArenaCtx::defeq_tracing`] is true.
+    /// Whether they ask for `trace.Meta.isLevelDefEq*`.
+    fn level_tracing(_chk: &Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Appends a [`crate::level::LevelTraceEvent`] when [`ArenaCtx::level_tracing`] is true.
     fn level_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::level::LevelTraceEvent) {}
 
     /// Writes the report of a `panic!` of Lean's code (`panicCore`).
