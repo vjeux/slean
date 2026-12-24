@@ -630,15 +630,23 @@ impl Goal {
         });
         let with_eq = [&self.vars[..], &[b, eq]].concat();
         let goal = Introduced::new(chk, &with_eq, &[b, eq], ty)?;
-        // `newType`, where `b` is `a` and `eq` is `Eq.refl a`
+        // `newType`, where `b` is `a` and `eq` is `Eq.refl a`, the goal of that type, and the value that it gives this one: with
+        // `b` for the new goal, whose own value comes last.
         let on_eq = walk::has_fvar(&chk.st, ty, eq);
         let mut one = replace_fvars(chk, ty, &[b], &[a]);
-        if on_eq {
+        let value = if on_eq {
             let refl = mk_eq_refl(chk, a)?;
             one = replace_fvars(chk, one, &[eq], &[refl]);
-        }
-        // The new goal, then `clear` of `eq` and of `b`.
-        goals(chk, 3);
+            let motive = mk_lambda_fvars(chk, &[b, eq], ty, false)?;
+            goals(chk, 1);
+            mk_eq_rec(chk, motive, b, eq)?
+        } else {
+            let motive = mk_lambda_fvars(chk, &[b], ty, false)?;
+            goals(chk, 1);
+            mk_eq_nd_rec(chk, motive, b, eq)?
+        };
+        // `clear` of `eq` and of `b`.
+        goals(chk, 2);
         let mut again = Vec::with_capacity(others.len());
         for &y in others {
             let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(one) else {
@@ -659,14 +667,10 @@ impl Goal {
         let rest = Introduced::new(chk, &self.vars, &again, one)?;
         let t = self.close(chk, x, eqs)?;
         let t = rest.closed(chk, t);
-        let one = mk_lambda_fvars(chk, &again, t, false)?;
-        let t = if on_eq {
-            let motive = mk_lambda_fvars(chk, &[b, eq], ty, false)?;
-            mk_eq_rec(chk, motive, one, eq)?
-        } else {
-            let motive = mk_lambda_fvars(chk, &[b], ty, false)?;
-            mk_eq_nd_rec(chk, motive, one, eq)?
-        };
+        let (rec, mut args) = chk.spine(value);
+        const MINOR: usize = 3;
+        args[MINOR] = mk_lambda_fvars(chk, &again, t, false)?;
+        let t = chk.st.mk_apps(rec, &args);
         let t = goal.closed(chk, t);
         Ok(chk.st.mk_apps(t, others))
     }
