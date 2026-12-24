@@ -13,7 +13,8 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Component as P, name_parts as name};
+use lean_types::names;
+use slean_base::name;
 
 lean_obj::import! {
     /// `Lean.Parser.Command.declId.formatter` as a value
@@ -70,372 +71,262 @@ lean_obj::import! {
 )]
 pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("declModifiers")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("declModifiersF"),
-        ]),
+        names::of(name!("declModifiers")),
+        names::of(name!("Lean.Parser.Command.declModifiersF")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::command::DECL_MODIFIERS_F
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("declModifiers"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.declModifiers"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("declModifiers")]),
+        names::of(name!("declModifiers")),
         AliasValue::r#const(lean_parser_command_decl_modifiers_f_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("declModifiers")]),
+        names::of(name!("declModifiers")),
         AliasValue::r#const(
             lean_parser_command_decl_modifiers_f_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("nestedDeclModifiers")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("declModifiersT"),
-        ]),
+        names::of(name!("nestedDeclModifiers")),
+        names::of(name!("Lean.Parser.Command.declModifiersT")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::command::DECL_MODIFIERS_T
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("declModifiers"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.declModifiers"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("nestedDeclModifiers")]),
+        names::of(name!("nestedDeclModifiers")),
         AliasValue::r#const(lean_parser_command_decl_modifiers_t_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("nestedDeclModifiers")]),
+        names::of(name!("nestedDeclModifiers")),
         AliasValue::r#const(
             lean_parser_command_decl_modifiers_t_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("declId")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("declId"),
-        ]),
+        names::of(name!("declId")),
+        names::of(name!("Lean.Parser.Command.declId")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::command::DECL_ID
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("declId"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.declId"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("declId")]),
+        names::of(name!("declId")),
         AliasValue::r#const(lean_parser_command_decl_id_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("declId")]),
+        names::of(name!("declId")),
         AliasValue::r#const(lean_parser_command_decl_id_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("declSig")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("declSig"),
-        ]),
+        names::of(name!("declSig")),
+        names::of(name!("Lean.Parser.Command.declSig")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::command::DECL_SIG
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("declSig"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.declSig"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("declSig")]),
+        names::of(name!("declSig")),
         AliasValue::r#const(lean_parser_command_decl_sig_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("declSig")]),
+        names::of(name!("declSig")),
         AliasValue::r#const(lean_parser_command_decl_sig_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("declVal")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("declVal"),
-        ]),
+        names::of(name!("declVal")),
+        names::of(name!("Lean.Parser.Command.declVal")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::command::DECL_VAL
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("declVal"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.declVal"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("declVal")]),
+        names::of(name!("declVal")),
         AliasValue::r#const(lean_parser_command_decl_val_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("declVal")]),
+        names::of(name!("declVal")),
         AliasValue::r#const(lean_parser_command_decl_val_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("optDeclSig")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("optDeclSig"),
-        ]),
+        names::of(name!("optDeclSig")),
+        names::of(name!("Lean.Parser.Command.optDeclSig")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::command::OPT_DECL_SIG
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("optDeclSig"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.optDeclSig"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("optDeclSig")]),
+        names::of(name!("optDeclSig")),
         AliasValue::r#const(lean_parser_command_opt_decl_sig_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("optDeclSig")]),
+        names::of(name!("optDeclSig")),
         AliasValue::r#const(lean_parser_command_opt_decl_sig_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("openDecl")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("openDecl"),
-        ]),
+        names::of(name!("openDecl")),
+        names::of(name!("Lean.Parser.Command.openDecl")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::command::OPEN_DECL
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("openDecl"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.openDecl"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("openDecl")]),
+        names::of(name!("openDecl")),
         AliasValue::r#const(lean_parser_command_open_decl_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("openDecl")]),
+        names::of(name!("openDecl")),
         AliasValue::r#const(lean_parser_command_open_decl_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("docComment")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("docComment"),
-        ]),
+        names::of(name!("docComment")),
+        names::of(name!("Lean.Parser.Command.docComment")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::term::DOC_COMMENT
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("docComment"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.docComment"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("docComment")]),
+        names::of(name!("docComment")),
         AliasValue::r#const(lean_parser_command_doc_comment_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("docComment")]),
+        names::of(name!("docComment")),
         AliasValue::r#const(lean_parser_command_doc_comment_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("plainDocComment")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("plainDocComment"),
-        ]),
+        names::of(name!("plainDocComment")),
+        names::of(name!("Lean.Parser.Command.plainDocComment")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::term::PLAIN_DOC_COMMENT
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("plainDocComment"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.plainDocComment"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("plainDocComment")]),
+        names::of(name!("plainDocComment")),
         AliasValue::r#const(lean_parser_command_plain_doc_comment_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("plainDocComment")]),
+        names::of(name!("plainDocComment")),
         AliasValue::r#const(
             lean_parser_command_plain_doc_comment_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("visibility")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("visibility"),
-        ]),
+        names::of(name!("visibility")),
+        names::of(name!("Lean.Parser.Command.visibility")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::command::VISIBILITY
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("visibility"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.visibility"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("visibility")]),
+        names::of(name!("visibility")),
         AliasValue::r#const(lean_parser_command_visibility_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("visibility")]),
+        names::of(name!("visibility")),
         AliasValue::r#const(lean_parser_command_visibility_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("optionValue")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("optionValue"),
-        ]),
+        names::of(name!("optionValue")),
+        names::of(name!("Lean.Parser.Command.optionValue")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::command::OPTION_VALUE
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Command"),
-            P::S("optionValue"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Command.optionValue"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("optionValue")]),
+        names::of(name!("optionValue")),
         AliasValue::r#const(lean_parser_command_option_value_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("optionValue")]),
+        names::of(name!("optionValue")),
         AliasValue::r#const(lean_parser_command_option_value_parenthesizer_closure().into_obj()),
     )?;
     Ok(())
@@ -448,11 +339,8 @@ pub fn init_fn_395056849_2() -> Result<(), lean_types::init::system::io_error::E
     boxed
 )]
 pub fn init_fn_1135912363_2() -> Result<(), lean_types::init::system::io_error::Error> {
-    crate::parser::safe::extension::alias_entries::register_builtin_node_kind(name(&[
-        P::S("Lean"),
-        P::S("Parser"),
-        P::S("Command"),
-        P::S("eoi"),
-    ]))?;
+    crate::parser::safe::extension::alias_entries::register_builtin_node_kind(names::of(name!(
+        "Lean.Parser.Command.eoi"
+    )))?;
     Ok(())
 }

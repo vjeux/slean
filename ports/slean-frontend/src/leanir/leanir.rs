@@ -127,11 +127,7 @@ pub fn set_config_option(opts: Options, arg: &str) -> IoResult<Options> {
             name,
             val,
         ),
-        None => Err(user_error(&format!(
-            "unknown option '{}'",
-            slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), true)
-                .as_str()
-        ))),
+        None => Err(user_error(&format!("unknown option '{}'", name))),
     }
 }
 

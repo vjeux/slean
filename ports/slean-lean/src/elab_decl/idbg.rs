@@ -1212,11 +1212,7 @@ fn core_exception_io_error(e: lean_types::lean::exception::Exception) -> IoErr {
         }
         ExceptionView::Internal { id, .. } => {
             match crate::env::internal_exception_id::get_name(id) {
-                Ok(n) => format!(
-                    "internal exception {}",
-                    slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
-                        .as_str()
-                ),
+                Ok(n) => format!("internal exception {}", n),
                 Err(_) => {
                     use lean_types::lean::internal_exception_id::InternalExceptionIdApi as _;
                     format!("internal exception #{} (unknown)", id.idx())

@@ -11,6 +11,8 @@
 //! `SLEAN_LOG=record=<file>`), `SLEAN_DEBUG=record-frameless` prints writes made outside frames.
 
 use slean_base::hash::table::FxHashMap;
+use slean_base::names::{self, Part};
+use slean_base::number::Natural;
 use slean_base::sync::{Arc, Mutex};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -18,64 +20,42 @@ use std::collections::HashMap;
 /// A 128-bit fingerprint (BLAKE3-128 for anything persisted or shared).
 pub type Fp = u128;
 
-/// A component of a `Name`.
-pub enum NamePart<'a> {
-    Str(&'a [u8]),
-    /// A number below 2^64.
-    Num(u64),
-    /// A number from 2^64 on: its 64-bit limbs, the lowest first.
-    BigNum(&'a [u64]),
-}
-
-/// The fingerprint of the `Name` with these components, root first (BLAKE3-128, tag `N`: 0 anonymous; 1 `str`: prefix, string; 2 `num`: prefix,
-/// number as a `u64`; 3 `num` from 2^64 on: prefix, count of limbs, limbs): the key every keyed read and write of a
+/// The fingerprint of the `Name` with these parts, the first one first (BLAKE3-128, tag `N`: 0 anonymous; 1 `str`: prefix, string; 2 `num`:
+/// prefix, number as a `u64`; 3 `num` from 2^64 on: prefix, count of limbs, limbs): the key every keyed read and write of a
 /// declaration uses.
-pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
+pub fn name_parts_fp(parts: &[Part<'_>]) -> Fp {
     // The anonymous name's fingerprint, the root of every name's.
     static ROOT: slean_base::sync::OnceLock<Fp> = slean_base::sync::OnceLock::new();
     let mut fp = *ROOT.get_or_init(|| fp_bytes(b"N\0"));
-    let hints = hints_enabled();
-    let mut text = String::new();
     let mut b = Vec::with_capacity(64);
     for p in parts {
-        if hints && !text.is_empty() {
-            text.push('.');
-        }
         b.clear();
         match p {
-            NamePart::Str(s) => {
-                if hints {
-                    text.push_str(&String::from_utf8_lossy(s));
-                }
+            Part::Str(_) | Part::NoText(_) => {
+                let s = p.as_bytes().unwrap_or_default();
                 b.extend_from_slice(b"N\x01");
                 b.extend_from_slice(&fp.to_le_bytes());
                 b.extend_from_slice(&(s.len() as u64).to_le_bytes());
                 b.extend_from_slice(s);
             }
-            NamePart::Num(v) => {
-                if hints {
-                    text.push_str(&v.to_string());
-                }
+            Part::Num(v) => {
                 b.extend_from_slice(b"N\x02");
                 b.extend_from_slice(&fp.to_le_bytes());
                 b.extend_from_slice(&v.to_le_bytes());
             }
-            NamePart::BigNum(limbs) => {
-                if hints {
-                    text.push_str(&format!("{limbs:?}"));
-                }
+            Part::Big(digits) => {
+                let number = Natural::from_decimal(digits.as_bytes()).unwrap_or_default();
                 b.extend_from_slice(b"N\x03");
                 b.extend_from_slice(&fp.to_le_bytes());
-                b.extend_from_slice(&(limbs.len() as u64).to_le_bytes());
-                limbs
-                    .iter()
-                    .for_each(|l| b.extend_from_slice(&l.to_le_bytes()));
+                b.extend_from_slice(&(number.limbs().len() as u64).to_le_bytes());
+                let limbs = number.limbs().iter();
+                limbs.for_each(|l| b.extend_from_slice(&l.to_le_bytes()));
             }
         }
         fp = fp_bytes(&b);
     }
-    if hints {
-        hint(fp, text);
+    if hints_enabled() {
+        hint(fp, names::text(parts, true));
     }
     fp
 }
@@ -1809,7 +1789,7 @@ pub unsafe fn syntax_fp(stx: *mut std::ffi::c_void) -> Fp {
     }
     unsafe fn name_hash(n: *const u8) -> u64 {
         if (n as usize) & 1 == 1 {
-            1723
+            slean_base::names::ANONYMOUS_HASH
         } else {
             // SAFETY: a `Name.str` or `Name.num` (two object fields), whose cached hash follows its
             // fields.
@@ -2045,11 +2025,11 @@ mod tests {
     #[test]
     fn name_keys_are_the_databases() {
         assert_eq!(name_parts_fp(&[]), 0xe3b634cc051117c85676be6f5488298a);
-        let n = [NamePart::Str(b"Lean"), NamePart::Str(b"Environment")];
+        let n = [Part::Str("Lean"), Part::Str("Environment")];
         assert_eq!(name_parts_fp(&n), 0xf18a98ae961590c7b10c644e497b3569);
-        let u = [NamePart::Str(b"Mathlib"), NamePart::Str("αβ.γ".as_bytes())];
+        let u = [Part::Str("Mathlib"), Part::Str("αβ.γ")];
         assert_eq!(name_parts_fp(&u), 0x97f6f5d91f4cb09f514e1d0e55734b85);
-        let k = [NamePart::Str(b"_private"), NamePart::Num(7)];
+        let k = [Part::Str("_private"), Part::Num(7)];
         assert_eq!(name_parts_fp(&k), 0xd2cda5f19d76d07f9de1ed20621b774b);
     }
 

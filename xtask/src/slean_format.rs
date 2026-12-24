@@ -1014,7 +1014,7 @@ fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(),
         // The same parts in a pack, which keeps no list of names and no hash.
         if says.contains("part") {
             let img = Image::open_module(&lib.join("S.olean")).map_err(bad)?;
-            let pack = slean_pack::adapter::module_pack("S", &img, None, Vec::new());
+            let pack = slean_pack::adapter::module_pack(&name!("S").into(), &img, None, Vec::new());
             let pack = pack.map_err(|e| format!("S.slean: {e}"))?;
             for f in parts {
                 std::fs::remove_file(lib.join(f)).map_err(|e| e.to_string())?;

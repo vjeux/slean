@@ -13,8 +13,9 @@ use std::sync::Arc;
 
 use crate::code::{FxMap, FxSet};
 use crate::decode::{Decoder, View};
-use crate::name::{Comp, Name};
+use crate::name::Name;
 use crate::types::{Decl, Expr, Instr, IrType, Terminal};
+use slean_base::names::Part;
 
 /// Where a declaration starts in its module's source: line and column.
 pub type Place = (usize, usize);
@@ -242,8 +243,8 @@ pub fn impure(
                     }
                     _ => continue,
                 };
-                let unsafe_io = |c: &Comp| matches!(c, Comp::Str(s) if s.starts_with("unsafe"));
-                if g.comps().first().is_some_and(unsafe_io) {
+                let root = g.parts().next();
+                if matches!(root, Some(Part::Str(s)) if s.starts_with("unsafe")) {
                     return true;
                 }
                 let Some(d) = decl(g) else { return true };
@@ -267,31 +268,36 @@ pub fn impure(
 fn placed((decl, by, _): &Init, at: &Places) -> Option<Place> {
     let own = at.get(decl).or_else(|| at.get(by)).copied();
     own.or_else(|| {
-        let cs = decl.comps();
+        let parts: Vec<Part<'_>> = decl.parts().collect();
         let made = registers(decl)?;
-        let public = (cs.iter().position(|c| *c == Comp::Num(0))).map_or(0, |i| i + 1);
-        [&cs[..made], cs.get(public..made)?]
-            .iter()
-            .find_map(|c| at.get(&Name::from_comps(c.to_vec())).copied())
+        let public = parts.iter().position(|part| *part == Part::Num(0));
+        [
+            &parts[..made],
+            parts.get(public.map_or(0, |i| i + 1)..made)?,
+        ]
+        .iter()
+        .find_map(|parts| at.get(&parts.iter().copied().collect()).copied())
     })
 }
 
 /// Where the name of the declaration that `decl` registers ends in `decl`'s, for one an attribute made.
 fn registers(decl: &Name) -> Option<usize> {
-    let is = |c: &Comp| matches!(c, Comp::Str(s) if &**s == "_regBuiltin");
-    decl.comps().iter().position(is)
+    decl.parts()
+        .position(|part| part == Part::Str("_regBuiltin"))
 }
 
 /// Whether one command made both initializers, `a` before `b`: a macro that expands to `initialize`
 /// commands numbers them in turn (`initFn._@.M.<command>._hygCtx._hyg.<number>`), wherever those it was
 /// given are written.
 fn numbered_after(a: &Name, b: &Name) -> bool {
-    let number = |n: &Name| match n.comps() {
-        [.., Comp::Num(c), Comp::Str(h), Comp::Str(g), Comp::Num(n)]
-            if &**h == "_hygCtx" && &**g == "_hyg" =>
-        {
-            Some((*c, *n))
-        }
+    let number = |n: &Name| match n.parts().collect::<Vec<_>>()[..] {
+        [
+            ..,
+            Part::Num(c),
+            Part::Str("_hygCtx"),
+            Part::Str("_hyg"),
+            Part::Num(n),
+        ] => Some((c, n)),
         _ => None,
     };
     matches!((number(a), number(b)), (Some((c, n)), Some((d, m))) if c == d && n < m)

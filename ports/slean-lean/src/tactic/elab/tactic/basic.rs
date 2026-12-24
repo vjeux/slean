@@ -720,7 +720,7 @@ pub fn eval_tactic_impl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     match stx.view() {
         SyntaxView::Node { kind, args, .. } => {
-            if crate::tactic::calls::name_beq(kind, N_NULL_KIND.get()) {
+            if kind == N_NULL_KIND.get() {
                 let args: Vec<Syntax> = args.iter().cloned().collect();
                 return without_tactic_incrementality(t, true, |t| {
                     with_tactic_info_context(t, stx, |t| {

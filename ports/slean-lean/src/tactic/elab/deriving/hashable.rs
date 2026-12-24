@@ -9,14 +9,14 @@ use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::quote::{Q, decl, mk_ident};
-use lean_obj::{LArray, LString, LeanStatic, Nat};
+use lean_obj::{LArray, LString, LeanStatic};
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, SourceInfo, SourceInfoApi};
 use lean_types::init::prelude::{Syntax, SyntaxApi};
 use lean_types::lean::declaration::{
     ConstantInfoView, ConstantValApi, InductiveVal, InductiveValApi,
 };
 use lean_types::lean::elab::deriving::util::{Context, ContextApi, Header, HeaderApi};
-use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::expr::ExprView;
 use lean_types::monad::{CommandM, MetaM, TermM};
 use lean_types::prelude::*;
 
@@ -176,8 +176,8 @@ fn mk_alts(m: &mut MetaM<'_>, ctx: &Context, ind_val: &InductiveVal) -> MetaResu
             }
             for i in 0..num_fields {
                 let x = xs.get(num_params + i).cloned().unwrap_or_else(|| {
-                    crate::tactic::calls::lean_panic("index out of bounds");
-                    Expr::bvar(Nat::small(0))
+                    crate::tactic::calls::lean_panic("Error: index out of bounds");
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 });
                 let a_name =
                     crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut(), N_A.get().clone())?;
@@ -186,15 +186,14 @@ fn mk_alts(m: &mut MetaM<'_>, ctx: &Context, ind_val: &InductiveVal) -> MetaResu
                 let x_ty = m.infer_type(x)?;
                 let x_ty = m.whnf(x_ty)?;
                 let aux = match x_ty.get_app_fn().view() {
-                    ExprView::Const { decl_name, .. } => all_ind_vals
-                        .iter()
-                        .position(|n| crate::tactic::calls::name_beq(n, decl_name))
-                        .map(|k| {
+                    ExprView::Const { decl_name, .. } => {
+                        all_ind_vals.iter().position(|n| n == decl_name).map(|k| {
                             ctx.aux_fun_names().get(k).cloned().unwrap_or_else(|| {
-                                crate::tactic::calls::lean_panic("index out of bounds");
+                                crate::tactic::calls::lean_panic("Error: index out of bounds");
                                 crate::tactic::names::anonymous()
                             })
-                        }),
+                        })
+                    }
                     _ => None,
                 };
                 rhs = mix_hash(m, rhs, aux.as_ref(), &a);
@@ -245,7 +244,7 @@ pub fn mk_match(
 /// `mkAuxFunction ctx i`: the hash function of the `i`th mutual type.
 pub fn mk_aux_function(m: &mut MetaM<'_>, ctx: &Context, i: usize) -> MetaResult<Syntax> {
     let aux_fun_name = ctx.aux_fun_names().get(i).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let ind_val = ctx

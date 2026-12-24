@@ -10,6 +10,7 @@ use crate::level::is_explicit;
 use crate::loose_bvars::{has_loose_bvar, lower_loose_bvars};
 use crate::obj::*;
 use lean_obj::{LString, LeanLazy, Nat, Value};
+use lean_types::init::prelude::Name;
 use slean_base::number::Integer;
 
 lean_obj::import! {
@@ -87,29 +88,10 @@ fn write_nat_succ(out: &mut Vec<u8>, n: &ObjRef) {
 
 /// C++ `display_name` (`operator<<(ostream, name)`).
 fn write_name(out: &mut Vec<u8>, n: &ObjRef) {
-    if is_anonymous(n) {
-        out.extend(b"[anonymous]");
-    } else {
-        write_name_core(out, n);
-    }
-}
-
-fn write_name_core(out: &mut Vec<u8>, n: &ObjRef) {
-    let pre = name_prefix(n);
-    if !is_anonymous(pre) {
-        write_name_core(out, pre);
-        out.push(b'.');
-    }
-    if is_numeral(n) {
-        write_nat(out, n.field(1));
-    } else {
-        let s = string_bytes(n.field(1));
-        if s.is_empty() {
-            out.extend("«»".as_bytes());
-        } else {
-            out.extend(s);
-        }
-    }
+    let text = lean_types::names::parts(Name::cast_ref(n), |parts| {
+        slean_base::names::text_in_cpp(parts.iter().copied())
+    });
+    out.extend(text.bytes());
 }
 
 /// C++ `operator<<(ostream, escaped)` with the default flags: the C string `s` (up to its first

@@ -38,23 +38,14 @@ fn except_of<T: Value>(r: Result<T, String>) -> Except<LString, T> {
     }
 }
 
-fn name_to_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// `throwParserCategoryAlreadyDefined catName`'s message.
 fn category_already_defined(cat_name: &Name) -> String {
-    format!(
-        "parser category `{}` has already been defined",
-        name_to_string(cat_name)
-    )
+    format!("parser category `{}` has already been defined", cat_name)
 }
 
 /// `throwUnknownParserCategory catName`'s message.
 fn unknown_category(cat_name: &Name) -> String {
-    format!("unknown parser category `{}`", name_to_string(cat_name))
+    format!("unknown parser category `{}`", cat_name)
 }
 
 /// `addParserCategoryCore categories catName initial`.
@@ -590,10 +581,7 @@ pub fn category_parser_fn_impl(
         ),
         None => super::types::mk_unexpected_error(
             s,
-            LString::new(&format!(
-                "unknown parser category '{}'",
-                name_to_string(cat_name_ref)
-            )),
+            LString::new(&format!("unknown parser category '{}'", cat_name_ref)),
             List::nil(),
             true,
         ),
@@ -1250,7 +1238,7 @@ pub fn register_alias_core(map_ref: &Obj, alias_name: Name, value: Obj) -> IoRes
     if r.get().contains(name_cmp, &alias_name) {
         return Err(user_error(format!(
             "alias `{}` has already been declared",
-            name_to_string(&alias_name)
+            alias_name
         )));
     }
     r.modify(|m| m.insert(name_cmp, alias_name, value));
@@ -1275,38 +1263,35 @@ fn alias_value(v: &Obj) -> (u8, Obj) {
 /// `AliasTable.getConst aliases aliasName`.
 pub fn alias_table_get_const(aliases: &NameMap<Obj>, alias_name: &Name) -> Result<Obj, String> {
     use slean_rt::containers::TreeMapExt;
-    let s = name_to_string(alias_name);
     match aliases.get(name_cmp, alias_name).map(alias_value) {
         Some((0, p)) => Ok(p),
         Some((1, _)) => Err(format!(
-            "parser `{s}` is not a constant, it takes one argument"
+            "parser `{alias_name}` is not a constant, it takes one argument"
         )),
         Some(_) => Err(format!(
-            "parser `{s}` is not a constant, it takes two arguments"
+            "parser `{alias_name}` is not a constant, it takes two arguments"
         )),
-        None => Err(format!("parser `{s}` was not found")),
+        None => Err(format!("parser `{alias_name}` was not found")),
     }
 }
 
 /// `AliasTable.getUnary aliases aliasName`.
 pub fn alias_table_get_unary(aliases: &NameMap<Obj>, alias_name: &Name) -> Result<Obj, String> {
     use slean_rt::containers::TreeMapExt;
-    let s = name_to_string(alias_name);
     match aliases.get(name_cmp, alias_name).map(alias_value) {
         Some((1, p)) => Ok(p),
-        Some(_) => Err(format!("parser `{s}` does not take one argument")),
-        None => Err(format!("parser `{s}` was not found")),
+        Some(_) => Err(format!("parser `{alias_name}` does not take one argument")),
+        None => Err(format!("parser `{alias_name}` was not found")),
     }
 }
 
 /// `AliasTable.getBinary aliases aliasName`.
 pub fn alias_table_get_binary(aliases: &NameMap<Obj>, alias_name: &Name) -> Result<Obj, String> {
     use slean_rt::containers::TreeMapExt;
-    let s = name_to_string(alias_name);
     match aliases.get(name_cmp, alias_name).map(alias_value) {
         Some((2, p)) => Ok(p),
-        Some(_) => Err(format!("parser `{s}` does not take two arguments")),
-        None => Err(format!("parser `{s}` was not found")),
+        Some(_) => Err(format!("parser `{alias_name}` does not take two arguments")),
+        None => Err(format!("parser `{alias_name}` was not found")),
     }
 }
 
@@ -1596,9 +1581,7 @@ pub fn update_builtin_tokens(info: &ParserInfo, decl_name: &Name) -> IoResult<()
         }
         ExceptView::Error { a0 } => Err(user_error(format!(
             "invalid builtin parser `{}`, {}",
-            name_to_string(&crate::core::private_name::private_to_user_name(
-                decl_name.clone()
-            )),
+            crate::core::private_name::private_to_user_name(decl_name.clone()),
             a0.as_str()
         ))),
     }
@@ -2308,12 +2291,7 @@ pub mod olean_entries {
                 &decl_name,
             )
             .map(|(_, p)| p)
-            .map_err(|e| {
-                format!(
-                    "failed to load parser `{}`: {e}",
-                    super::name_to_string(&decl_name)
-                )
-            }),
+            .map_err(|e| format!("failed to load parser `{decl_name}`: {e}")),
         )
     }
 
@@ -2577,11 +2555,7 @@ pub fn mk_parser_of_constant_unsafe(
     compile: &dyn Fn(&lean_types::init::prelude::ParserDescr) -> Result<Parser, String>,
 ) -> Result<(bool, Parser), String> {
     use lean_types::lean::expr::ExprView;
-    let shown = || {
-        slean_init::core_data::init::data::to_string::name::name_to_string(const_name.clone(), true)
-            .as_str()
-            .to_string()
-    };
+    let shown = || const_name.to_string();
     let Some(info) = crate::env::environment::find_q(env.clone(), const_name.clone(), false)
         .get()
         .cloned()

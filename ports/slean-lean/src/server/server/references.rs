@@ -13,6 +13,7 @@ use lean_types::lean::server::references::{RefInfo, Reference};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 use slean_rt::containers::tree_map::TreeMapExt;
 use std::cmp::Ordering;
 
@@ -36,7 +37,7 @@ pub type Decls = TreeMap<LString, DeclInfo>;
 /// `Lean.Server.ImportInfo.ofImport i`.
 pub fn import_info_of_import(i: lean_types::lean::setup::Import) -> ImportInfo {
     ImportInfo::mk(
-        crate::server::support::name_to_string(i.module()),
+        name_to_string(i.module().clone(), true),
         !i.is_exported(),
         i.import_all(),
         i.is_meta(),
@@ -69,7 +70,7 @@ pub fn ref_info_to_lsp_ref_info(i: RefInfo, decls: Decls) -> Prod<LspRefInfo, De
         let parent_decl_name = ci.parent_decl_q().clone();
         let parent_decl_name_string = parent_decl_name
             .get()
-            .map(crate::server::support::name_to_string);
+            .map(|n| name_to_string(n.clone(), true));
         let parent_decl_info: Option<DeclInfo> = (|| {
             let cmd_env = ci.to_command_context_info().cmd_env_q().get()?.clone();
             let parent = parent_decl_name.get()?.clone();
@@ -328,8 +329,8 @@ fn const_ident(
     match get_module_containing_decl_q(env, n).get() {
         Some(m) => LOption::some(Prod::new(
             RefIdent::r#const(
-                crate::server::support::name_to_string(m),
-                crate::server::support::name_to_string(n),
+                name_to_string(m.clone(), true),
+                name_to_string(n.clone(), true),
             ),
             lean_types::Boxed::new(is_binder),
         )),
@@ -346,10 +347,8 @@ pub fn ident_of(ci: &ContextInfo, i: Info) -> LOption<Prod<RefIdent, lean_types:
             ExprView::Const { decl_name, .. } => const_ident(env, decl_name, ti.is_binder()),
             ExprView::Fvar { fvar_id } => LOption::some(Prod::new(
                 RefIdent::fvar(
-                    crate::server::support::name_to_string(&crate::env::environment::main_module(
-                        env,
-                    )),
-                    crate::server::support::name_to_string(fvar_id.name()),
+                    name_to_string(crate::env::environment::main_module(env), true),
+                    name_to_string(fvar_id.name().clone(), true),
                 ),
                 lean_types::Boxed::new(ti.is_binder()),
             )),
@@ -1100,6 +1099,7 @@ pub mod combine {
     // The HashMap-order functions of References.lean (meta-match's share): `combineIdents` and
     // `dedupReferences`, on Lean's exact `Std.HashMap` (bucket layout and iteration order).
 
+    pub(crate) use slean_init::core_data::init::data::to_string::name::name_to_string;
     pub(crate) use slean_rt::containers::hash_map::raw as hm;
     pub(crate) use slean_rt::containers::key::{Instances, KeyOps};
 
@@ -1218,9 +1218,10 @@ pub mod combine {
                     return;
                 };
                 let env = ci.to_command_context_info().env();
-                let m = name_to_string(crate::env::environment::header(env).main_module());
+                let m = crate::env::environment::header(env).main_module().clone();
+                let m = name_to_string(m, true);
                 let var = |id: &lean_types::lean::expr::FVarId| {
-                    ref_ident_fvar(m.clone(), name_to_string(id.name())).into_obj()
+                    ref_ident_fvar(m.clone(), name_to_string(id.name().clone(), true)).into_obj()
                 };
                 // (taken out, so that nobody else holds it and the entry goes into it, not into a copy)
                 let map = std::mem::replace(&mut id_map, Obj::boxed(0));
@@ -1228,11 +1229,6 @@ pub mod combine {
             });
         }
         id_map
-    }
-
-    /// `Name.toString n` (escaped).
-    pub(crate) fn name_to_string(n: &Name) -> LString {
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
     }
 
     /// `combineIdents.useConstRepresentatives idMap`: every identifier of a class mapped to its

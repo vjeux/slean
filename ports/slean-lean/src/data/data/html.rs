@@ -2722,8 +2722,8 @@ pub fn rewrite_post_m(
 /// instance, `fn` and the node's parts; spec 003 FR13).
 fn rewrite_post_m_go(d: &crate::data::monad::Dict, f: &lean_obj::Obj, h: Html) -> lean_obj::Obj {
     use crate::data::monad::Dict;
+    use lean_obj::Value as _;
     use lean_obj::closure::Closure;
-    use lean_obj::{Obj, Value as _};
     match h.view() {
         HtmlView::Element {
             tag,
@@ -2745,19 +2745,19 @@ fn rewrite_post_m_go(d: &crate::data::monad::Dict, f: &lean_obj::Obj, h: Html) -
             )
         }
         HtmlView::Seq { a0 } => {
-            // `s.mapM (rewritePostM fn)`: left to right.
-            fn go(d: &Dict, f: &Obj, items: LArray<Html>, i: usize, acc: LArray<Html>) -> Obj {
-                let Some(item) = items.get(i).cloned() else {
-                    return Closure::cast_ref(f).apply1(Html::seq(acc).into_obj());
-                };
-                let caps = vec![d.inst(), f.clone(), items.into_obj(), acc.into_obj()];
-                d.bind_with(rewrite_post_m_go(d, f, item), caps, move |c, h2| {
-                    let items = LArray::from_obj(c[2].take());
-                    let acc = LArray::<Html>::from_obj(c[3].take()).push(Html::from_obj(h2));
-                    go(&Dict::of(&c[0]), &c[1], items, i + 1, acc)
-                })
-            }
-            go(d, f, a0.clone(), 0, LArray::new())
+            // `s.mapM (rewritePostM fn)`, then `fn` of the rewritten sequence
+            let each = Closure::from_fn_with(vec![d.inst(), f.clone()], 1, |c, mut args| {
+                rewrite_post_m_go(&Dict::of(&c[0]), &c[1], Html::from_obj(args[0].take()))
+            });
+            let each = slean_init::core_data::init::data::array::basic::array_map_m_unsafe(
+                lean_obj::Value::from_obj(d.inst()),
+                each.into_obj(),
+                LArray::from_obj(a0.clone().into_obj()),
+            );
+            d.bind_with(each, vec![f.clone()], |c, s| {
+                let s = Html::seq(LArray::from_obj(s));
+                Closure::from_obj(c[0].take()).into_apply1(s.into_obj())
+            })
         }
         _ => Closure::cast_ref(f).apply1(h.into_obj()),
     }

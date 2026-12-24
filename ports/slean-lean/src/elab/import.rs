@@ -750,11 +750,7 @@ pub fn check_module_name_portability_go(
                 if let Some(reason) = check_component_portability(str.clone()).get() {
                     let text = format!(
                         "module name '{}' is not portable: {}",
-                        slean_init::core_data::init::data::to_string::name::name_to_string(
-                            main_module.clone(),
-                            true
-                        )
-                        .as_str(),
+                        main_module,
                         reason.as_str()
                     );
                     let msg = message(
@@ -1034,10 +1030,9 @@ pub fn import_key(
 /// what each says, Lean's `==`: not by how its objects are laid out, which an import kept or read from a file may
 /// do otherwise.)
 pub fn same_imports(a: &LArray<Import>, b: &LArray<Import>) -> bool {
-    use lean_types::externs::init::prelude::name_beq;
     use lean_types::lean::setup::ImportApi as _;
     let same = |x: &Import, y: &Import| {
-        name_beq(x.module(), y.module())
+        x.module() == y.module()
             && (x.import_all(), x.is_exported(), x.is_meta())
                 == (y.import_all(), y.is_exported(), y.is_meta())
     };
@@ -1245,7 +1240,7 @@ pub(crate) fn stale_file(
                 at.at(file.as_str(), Part::Slean.is(file.as_str().as_ref()))
             });
         let same = now.is_some_and(|now| read.contains(&now));
-        (!same).then(|| (crate::env::module_data::name_string(m), true))
+        (!same).then(|| (m.to_string(), true))
     })
 }
 
@@ -1347,10 +1342,7 @@ fn in_memory_base(
                 .zip(bregions.iter())
                 .all(|(x, y)| x.root().as_obj().ptr_eq(y.root().as_obj()))
             && changed_file(b, &f.files).is_none()
-            && bnames
-                .iter()
-                .zip(names.iter())
-                .all(|(a, n)| lean_types::externs::init::prelude::name_beq(a, n));
+            && bnames.iter().zip(names.iter()).all(|(a, n)| a == n);
         if same && crate::compiler_ir::compiler::init_attr::same_libraries(b) {
             best = Some((b.clone(), nb));
         }

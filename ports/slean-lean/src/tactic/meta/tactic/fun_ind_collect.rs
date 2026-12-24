@@ -102,9 +102,7 @@ impl Collector<'_> {
                 let f = e.get_app_fn().clone();
                 let args = e.get_app_args();
                 if let ExprView::Const { decl_name, .. } = f.view() {
-                    if calls::name_beq(decl_name, self.needle.fun_name())
-                        && e.loose_bvar_range() == 0
-                    {
+                    if decl_name == self.needle.fun_name() && e.loose_bvar_range() == 0 {
                         let kinds = self.kinds.clone();
                         self.calls.push(e, &kinds, &args);
                     }

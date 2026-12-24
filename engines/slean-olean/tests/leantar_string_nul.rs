@@ -11,7 +11,6 @@
 //! with the hash [`STRING_NUL_HASH`].
 
 use slean_base::hash::{mix_hash, string_hash};
-use slean_olean::leantar::lgz::NAME_ANON_HASH;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
@@ -154,7 +153,7 @@ fn name_str(b: &mut OleanBuilder, s: &str) -> u64 {
     let sp = b.string(s);
     // leangz's test reads `s` through an 8-byte-aligned copy, as its `str_hash` reads `u64` words
     // in place; slean's reads them from any slice.
-    let hash = mix_hash(NAME_ANON_HASH, string_hash(s.as_bytes()));
+    let hash = mix_hash(slean_base::names::ANONYMOUS_HASH, string_hash(s.as_bytes()));
     b.ctor(1, &[1, sp], &[hash])
 }
 

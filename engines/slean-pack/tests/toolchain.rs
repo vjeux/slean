@@ -1,6 +1,9 @@
 //! The stock adapter on the Lean toolchain's own module files (`LEAN_SYSROOT`, else `lean` on
 //! PATH): a module's files become a module pack and come back byte for byte.
 
+use slean_base::modname;
+use slean_base::name;
+use slean_base::names::NameLit;
 use slean_olean::image::Image;
 use slean_pack::adapter;
 use slean_pack::raw::Pack;
@@ -33,7 +36,7 @@ fn module_packs_give_back_the_module_files() {
         let ir = sig
             .exists()
             .then(|| Image::open_chain(&[sig.clone(), olean.with_extension("ir")]).unwrap());
-        let name = m.replace('/', ".");
+        let name = modname::of_path(m.as_ref()).unwrap();
         let pack = adapter::module_pack(&name, &img, ir.as_ref(), Vec::new()).unwrap();
         let mut reference = slean_olean::writer::recompact_with(&img, true).unwrap();
         if let Some(ir) = &ir {
@@ -68,8 +71,8 @@ fn a_modules_code_alone_gives_back_its_files() {
     std::fs::create_dir_all(&dir).unwrap();
     for n in 1..=of_lean.len() {
         let img = Image::open_chain(&of_lean[..n]).unwrap();
-        let pack = adapter::code_pack("Lean.Expr", &img).unwrap();
-        assert!(adapter::code_pack("Lean.Expr", &img).unwrap() == pack);
+        let pack = adapter::code_pack(&name!("Lean.Expr").into(), &img).unwrap();
+        assert!(adapter::code_pack(&name!("Lean.Expr").into(), &img).unwrap() == pack);
         let lean = slean_olean::writer::recompact_with(&img, true).unwrap();
         let back = adapter::module_files(&Pack::of_bytes(pack.clone()).unwrap()).unwrap();
         assert!(back.iter().map(|(_, b)| b).eq(&lean), "{n} parts");
@@ -93,20 +96,24 @@ fn a_module_is_identified_by_its_pack() {
     std::fs::create_dir_all(own.join("Init")).unwrap();
     let pack_of = |m: &str| {
         let img = Image::open_module(&lib.join(format!("{m}.olean"))).unwrap();
-        adapter::module_pack(&m.replace('/', "."), &img, None, Vec::new()).unwrap()
+        let module = modname::of_path(m.as_ref()).unwrap();
+        adapter::module_pack(&module, &img, None, Vec::new()).unwrap()
     };
     let hex = |p: &Pack| -> String {
         let id = p.content_id[..16].iter();
         id.map(|b| format!("{b:02x}")).collect()
     };
-    let of = |dir: &std::path::Path, m| find(dir, m).map(|held| identity(&held).unwrap());
+    let of = |dir: &std::path::Path, m: NameLit| {
+        let held = find(dir, &m.into());
+        held.map(|held| identity(&held).unwrap())
+    };
     let coe = pack_of("Init/Coe");
     let coe_id = hex(&Pack::of_bytes(coe.clone()).unwrap());
     std::fs::write(own.join("Init/Coe.slean"), &coe).unwrap();
-    assert_eq!(of(&own, "Init.Coe"), Some(coe_id.clone()));
+    assert_eq!(of(&own, name!("Init.Coe")), Some(coe_id.clone()));
     let core = pack_of("Init/Core");
     std::fs::write(own.join("Init/Coe.slean"), &core).unwrap();
-    assert_ne!(of(&own, "Init.Coe"), Some(coe_id), "another pack");
+    assert_ne!(of(&own, name!("Init.Coe")), Some(coe_id), "another pack");
     // A package pack of the directory: the module's row in it.
     let pkg = tmp.join("pkg");
     std::fs::create_dir_all(&pkg).unwrap();
@@ -118,8 +125,8 @@ fn a_module_is_identified_by_its_pack() {
     let merged = slean_pack::merge::package(&refs).unwrap();
     let merged_id = hex(&Pack::of_bytes(merged.clone()).unwrap());
     std::fs::write(pkg.join(slean_pack::install::CORE), &merged).unwrap();
-    assert_eq!(of(&pkg, "Init.Core"), Some(format!("{merged_id}:1")));
-    assert_eq!(of(&pkg, "Init.Prelude"), None);
+    assert_eq!(of(&pkg, name!("Init.Core")), Some(format!("{merged_id}:1")));
+    assert_eq!(of(&pkg, name!("Init.Prelude")), None);
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
@@ -129,7 +136,7 @@ fn a_module_is_identified_by_its_pack() {
 fn a_module_packs_rows_check_and_thaw() {
     let lib = lib_lean();
     let img = Image::open_module(&lib.join("Init/Core.olean")).unwrap();
-    let pack = adapter::module_pack("Init.Core", &img, None, Vec::new()).unwrap();
+    let pack = adapter::module_pack(&name!("Init.Core").into(), &img, None, Vec::new()).unwrap();
     let p = Pack::of_bytes(pack).unwrap();
     let v = p.values().unwrap();
     for id in 0..v.len() {
@@ -214,7 +221,9 @@ fn objects_of_no_whole_words_are_stored_as_the_others() {
             "{m}: {}",
             sizes(&cut)
         );
-        let pack = |img: &Image| adapter::module_pack("M", img, None, Vec::new()).unwrap();
+        let pack = |img: &Image| {
+            adapter::module_pack(&slean_base::name!("M").into(), img, None, Vec::new()).unwrap()
+        };
         assert!(pack(&cut) == pack(&img), "{m}");
         files.iter().for_each(|f| std::fs::remove_file(f).unwrap());
     }

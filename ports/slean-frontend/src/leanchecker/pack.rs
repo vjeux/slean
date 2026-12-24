@@ -8,13 +8,13 @@
 //! 2.7 s with v4.36.0-slean.1.5.0, 41 s with 1.6.0).
 
 use slean_base::hash::table::FxHashMap;
-use slean_olean::closure::ModName;
+use slean_base::names;
 use slean_pack::adapter::PartInfo;
 use slean_pack::format::Ref;
 use slean_pack::raw::Pack;
 use slean_pack::terms::{TermMap, TermTables};
 use slean_term::decl::{ConstantInfo, Parts};
-use slean_term::{ExprId, ExprView, NameId, NameView, NatValue, TermsMut};
+use slean_term::{ExprId, ExprView, NameId, NatValue, TermsMut};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -87,7 +87,7 @@ impl Package {
     }
 
     /// The modules module `row` imports, in order (its last data part's `imports`).
-    pub(super) fn imports(&self, row: u32) -> Result<Vec<ModName>, String> {
+    pub(super) fn imports(&self, row: u32) -> Result<Vec<names::Name>, String> {
         match self.last.get(row as usize).copied().flatten() {
             Some(p) => self.part_imports(p),
             None => Err(self.err(&format!("no module row {row}"))),
@@ -95,7 +95,7 @@ impl Package {
     }
 
     /// The modules part `p` imports, in order.
-    fn part_imports(&self, p: usize) -> Result<Vec<ModName>, String> {
+    fn part_imports(&self, p: usize) -> Result<Vec<names::Name>, String> {
         let e = |x: &dyn std::fmt::Display| self.err(x);
         let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
         let values = self.pack.values().map_err(|x| e(&x))?;
@@ -108,7 +108,12 @@ impl Package {
             let Ref::Name(n) = values.get(v).and_then(|i| i.field(0)).map_err(|x| e(&x))? else {
                 return Err(e(&"an import without a module name"));
             };
-            out.push(components(&tt, n).map_err(|x| e(&x))?);
+            let module = tt.kept_name(n).map_err(|x| e(&x))?;
+            // (none names a file)
+            if module.parts().any(names::Part::is_number) {
+                return Err(e(&"a module's name holds a number"));
+            }
+            out.push(module);
         }
         Ok(out)
     }
@@ -149,8 +154,7 @@ impl Package {
                 let whole = held.get(&part.name().0).map(|&i| constant(i)).transpose()?;
                 if !whole.is_some_and(|whole| shown(&part, &whole)) {
                     let tt = TermTables::of(&self.pack).map_err(|x| e(&x))?;
-                    let name = slean_pack::adapter::name_string(&tt, part.name().0);
-                    let name = name.map_err(|x| e(&x))?;
+                    let name = tt.kept_name(part.name().0).map_err(|x| e(&x))?;
                     let what = "is another constant in the module's last part, or none";
                     return Err(e(&format!("{name} {what}")));
                 }
@@ -241,23 +245,6 @@ impl Package {
         .into_iter()
         .collect()
     }
-}
-
-/// The components of the module name `id` of `tt`, outermost first (no number: none names a file).
-fn components(tt: &TermTables<'_>, mut id: u32) -> Result<ModName, String> {
-    let mut out = Vec::new();
-    loop {
-        match tt.name(id).map_err(|e| e.to_string())?.view() {
-            NameView::Anonymous => break,
-            NameView::Str(p, s) => {
-                out.push(tt.str(s.0).map_err(|e| e.to_string())?.to_owned());
-                id = p.0;
-            }
-            NameView::Num(..) => return Err("a module's name holds a number".into()),
-        }
-    }
-    out.reverse();
-    Ok(out)
 }
 
 /// A constant of a pack into the store: the store's names and terms for the pack's rows, and counts of 32 bits.

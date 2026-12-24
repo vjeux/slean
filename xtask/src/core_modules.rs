@@ -7,6 +7,7 @@
 
 use crate::util::{self, Args};
 use rayon::prelude::*;
+use slean_base::names::Name;
 use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 
@@ -33,16 +34,15 @@ pub enum Verdict {
 
 /// The stock release's core modules under `lib` (`lib/lean`): each `.olean`'s module name and
 /// path, sorted (`.olean.server` and `.olean.private` are parts of the module, not modules).
-pub fn stock_modules(lib: &Path) -> Vec<(String, PathBuf)> {
+pub fn stock_modules(lib: &Path) -> Vec<(Name, PathBuf)> {
     let mut files = Vec::new();
     util::walk(lib, &mut files);
-    let mut out: Vec<(String, PathBuf)> = files
+    let mut out: Vec<(Name, PathBuf)> = files
         .into_iter()
         .filter(|f| f.extension().is_some_and(|e| e == "olean"))
         .filter_map(|f| {
             let rel = f.strip_prefix(lib).ok()?.with_extension("");
-            let name = rel.to_string_lossy().replace(['/', '\\'], ".");
-            Some((name, f))
+            Some((slean_base::modname::of_path(&rel)?, f))
         })
         .collect();
     out.sort();
@@ -50,7 +50,7 @@ pub fn stock_modules(lib: &Path) -> Vec<(String, PathBuf)> {
 }
 
 /// The toolchain's own module files under `lib`, by module name.
-pub fn slean_modules(lib: &Path) -> std::collections::BTreeMap<String, PathBuf> {
+pub fn slean_modules(lib: &Path) -> std::collections::BTreeMap<Name, PathBuf> {
     let mut files = Vec::new();
     util::walk(lib, &mut files);
     files
@@ -58,15 +58,16 @@ pub fn slean_modules(lib: &Path) -> std::collections::BTreeMap<String, PathBuf> 
         .filter(|f| f.extension().is_some_and(|e| e == "slean"))
         .filter_map(|f| {
             let rel = f.strip_prefix(lib).ok()?.with_extension("");
-            let name = rel.to_string_lossy().replace(['/', '\\'], ".");
             // A hidden file (an earlier slean's `.store.slean`) is no module.
-            (!name.starts_with('.') && !name.is_empty()).then_some((name, f))
+            let hidden = rel.to_string_lossy().starts_with('.');
+            let module = slean_base::modname::of_path(&rel).filter(|_| !hidden)?;
+            Some((module, f))
         })
         .collect()
 }
 
 /// The modules of the pack `core`, their files written under `to`, by module name: each one's `.olean`.
-fn unpacked(core: &Path, to: &Path) -> Result<std::collections::BTreeMap<String, PathBuf>, String> {
+fn unpacked(core: &Path, to: &Path) -> Result<std::collections::BTreeMap<Name, PathBuf>, String> {
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", core.display());
     let pack = slean_pack::install::open(core).map_err(|e| e.to_string())?;
     let names = slean_pack::adapter::module_names(&pack).map_err(|e| at(&e))?;
@@ -101,11 +102,11 @@ fn unpacked(core: &Path, to: &Path) -> Result<std::collections::BTreeMap<String,
 /// Every stock module's verdict, with `compare` judging a pair (the stock `.olean`, the
 /// toolchain's `.slean`), and the toolchain's modules the release lacks.
 pub fn check_with(
-    stock: &[(String, PathBuf)],
-    slean: &std::collections::BTreeMap<String, PathBuf>,
+    stock: &[(Name, PathBuf)],
+    slean: &std::collections::BTreeMap<Name, PathBuf>,
     compare: &(dyn Fn(&Path, &Path) -> Result<usize, String> + Sync),
-) -> (Vec<(String, Verdict)>, Vec<String>) {
-    let verdicts: Vec<(String, Verdict)> = stock
+) -> (Vec<(Name, Verdict)>, Vec<Name>) {
+    let verdicts: Vec<(Name, Verdict)> = stock
         .par_iter()
         .map(|(name, olean)| {
             let v = match slean.get(name) {
@@ -118,12 +119,9 @@ pub fn check_with(
             (name.clone(), v)
         })
         .collect();
-    let known: std::collections::BTreeSet<&str> = stock.iter().map(|(n, _)| n.as_str()).collect();
-    let extra = slean
-        .keys()
-        .filter(|n| !known.contains(n.as_str()))
-        .cloned()
-        .collect();
+    let known: std::collections::BTreeSet<&Name> = stock.iter().map(|(n, _)| n).collect();
+    let extra = slean.keys().filter(|n| !known.contains(n));
+    let extra = extra.cloned().collect();
     (verdicts, extra)
 }
 
@@ -187,30 +185,23 @@ fn slean_image(path: &Path) -> Result<slean_olean::image::Image, String> {
 }
 
 /// A module's declaration names, in its order.
-fn module_names(img: &slean_olean::image::Image) -> Option<Vec<String>> {
+fn module_names(img: &slean_olean::image::Image) -> Option<Vec<Name>> {
     let m = slean_olean::module::ModuleData::read(img, img.root()).ok()?;
-    m.const_names
-        .iter()
-        .map(|&p| img.name_string(p).ok())
-        .collect()
+    m.const_names.iter().map(|&p| img.name(p).ok()).collect()
 }
 
 /// spec 040 FR63: how two modules' declaration names differ: the names only one side has (a
 /// few of each), or, when both have the same names, the first place their orders part.
-pub fn name_difference(stock: &[String], ours: &[String]) -> String {
-    let (a, b): (
-        std::collections::BTreeSet<&String>,
-        std::collections::BTreeSet<&String>,
-    ) = (stock.iter().collect(), ours.iter().collect());
-    let few = |v: Vec<&&String>| {
-        v.iter()
-            .take(4)
-            .map(|s| s.as_str())
-            .collect::<Vec<_>>()
-            .join(", ")
+pub fn name_difference(stock: &[Name], ours: &[Name]) -> String {
+    use std::collections::BTreeSet;
+    let (a, b): (BTreeSet<&Name>, BTreeSet<&Name>) =
+        (stock.iter().collect(), ours.iter().collect());
+    let few = |v: &[&&Name]| {
+        let few: Vec<String> = v.iter().take(4).map(|n| n.to_string()).collect();
+        few.join(", ")
     };
-    let (only_a, only_b): (Vec<&&String>, Vec<&&String>) =
-        (a.difference(&b).collect(), b.difference(&a).collect());
+    let only_a: Vec<&&Name> = a.difference(&b).collect();
+    let only_b: Vec<&&Name> = b.difference(&a).collect();
     if only_a.is_empty() && only_b.is_empty() {
         return match stock.iter().zip(ours).position(|(p, q)| p != q) {
             Some(i) => format!(
@@ -225,15 +216,18 @@ pub fn name_difference(stock: &[String], ours: &[String]) -> String {
     format!(
         "{} name(s) only in the release ({}), {} only here ({})",
         only_a.len(),
-        few(only_a.clone()),
+        few(&only_a),
         only_b.len(),
-        few(only_b.clone())
+        few(&only_b)
     )
 }
 
 /// The report line of a check, and whether it passed.
-pub fn summary(verdicts: &[(String, Verdict)], extra: &[String]) -> (String, bool) {
-    let few = |v: &[&str]| v.iter().take(8).cloned().collect::<Vec<_>>().join(", ");
+pub fn summary(verdicts: &[(Name, Verdict)], extra: &[Name]) -> (String, bool) {
+    let few = |v: &[&Name]| {
+        let few: Vec<String> = v.iter().take(8).map(|n| n.to_string()).collect();
+        few.join(", ")
+    };
     let equivalent = verdicts
         .iter()
         .filter(|(_, v)| matches!(v, Verdict::Equivalent { .. }))
@@ -245,15 +239,15 @@ pub fn summary(verdicts: &[(String, Verdict)], extra: &[String]) -> (String, boo
             _ => 0,
         })
         .sum();
-    let differ: Vec<&str> = verdicts
+    let differ: Vec<&Name> = verdicts
         .iter()
         .filter(|(_, v)| matches!(v, Verdict::Differs(_)))
-        .map(|(n, _)| n.as_str())
+        .map(|(n, _)| n)
         .collect();
-    let missing: Vec<&str> = verdicts
+    let missing: Vec<&Name> = verdicts
         .iter()
         .filter(|(_, v)| matches!(v, Verdict::Missing))
-        .map(|(n, _)| n.as_str())
+        .map(|(n, _)| n)
         .collect();
     let mut parts = vec![format!(
         "{equivalent}/{} modules the stock release's ({proofs} theorem proofs differ)",
@@ -266,7 +260,7 @@ pub fn summary(verdicts: &[(String, Verdict)], extra: &[String]) -> (String, boo
         parts.push(format!("{} missing ({})", missing.len(), few(&missing)));
     }
     if !extra.is_empty() {
-        let e: Vec<&str> = extra.iter().map(String::as_str).collect();
+        let e: Vec<&Name> = extra.iter().collect();
         parts.push(format!("{} not in the release ({})", extra.len(), few(&e)));
     }
     let ok = differ.is_empty() && missing.is_empty() && extra.is_empty();
@@ -310,8 +304,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if let Some(j) = args.value("json") {
         let v: Vec<serde_json::Value> = verdicts
             .iter()
-            .map(|(n, v)| serde_json::json!({"module": n, "verdict": v}))
+            .map(|(n, v)| serde_json::json!({"module": n.to_string(), "verdict": v}))
             .collect();
+        let extra: Vec<String> = extra.iter().map(Name::to_string).collect();
         let doc = serde_json::json!({"modules": v, "extra": extra, "pass": ok});
         std::fs::write(j, serde_json::to_string_pretty(&doc).unwrap_or_default())
             .map_err(|e| format!("{j}: {e}"))?;
@@ -341,11 +336,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    fn name(printed: &str) -> Name {
+        slean_base::names::printed(printed).collect()
+    }
+
     /// spec 040 FR63: a names difference says which names only one side has, or where the same
     /// names part order (positive control: identical lists).
     #[test]
     fn name_differences_are_named() {
-        let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let v = |s: &[&str]| s.iter().map(|x| name(x)).collect::<Vec<_>>();
         assert_eq!(
             name_difference(&v(&["a", "b", "c"]), &v(&["a", "c", "b"])),
             "the same 3 names in another order (first at #1: the release's b where this has c)"
@@ -389,13 +388,13 @@ mod tests {
             std::fs::write(p, "s").unwrap();
         }
         let stock = stock_modules(&stock_lib);
-        let names: Vec<&str> = stock.iter().map(|(n, _)| n.as_str()).collect();
-        assert_eq!(names, ["Init", "Init.Core", "Lean.Elab"]);
+        let names: Vec<&Name> = stock.iter().map(|(n, _)| n).collect();
+        let [init, core, elab] = ["Init", "Init.Core", "Lean.Elab"].map(name);
+        assert_eq!(names, [&init, &core, &elab]);
         let slean = slean_modules(&slean_lib);
-        assert_eq!(
-            slean.keys().map(String::as_str).collect::<Vec<_>>(),
-            ["Extra", "Init", "Init.Core"]
-        );
+        let mut held: Vec<&Name> = slean.keys().collect();
+        held.sort();
+        assert_eq!(held, [&name("Extra"), &init, &core]);
         let same = |_: &Path, _: &Path| Ok(2);
         let core_differs = |_: &Path, slean: &Path| {
             if slean.ends_with("Init/Core.slean") {
@@ -407,17 +406,17 @@ mod tests {
         let (v, extra) = check_with(&stock, &slean, &core_differs);
         assert_eq!(
             v[1],
-            ("Init.Core".into(), Verdict::Differs("declaration x".into()))
+            (core.clone(), Verdict::Differs("declaration x".into()))
         );
-        assert_eq!(v[2], ("Lean.Elab".into(), Verdict::Missing));
-        assert_eq!(extra, ["Extra"]);
+        assert_eq!(v[2], (elab, Verdict::Missing));
+        assert_eq!(extra, [name("Extra")]);
         let (line, ok) = summary(&v, &extra);
         assert!(!ok);
         assert!(
             line.contains("1 differ (Init.Core)") && line.contains("1 missing (Lean.Elab)"),
             "{line}"
         );
-        let full: std::collections::BTreeMap<String, PathBuf> =
+        let full: std::collections::BTreeMap<Name, PathBuf> =
             stock.iter().map(|(n, p)| (n.clone(), p.clone())).collect();
         let (v, extra) = check_with(&stock, &full, &same);
         let (line, ok) = summary(&v, &extra);

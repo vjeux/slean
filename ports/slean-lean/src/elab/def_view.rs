@@ -4,7 +4,7 @@
 
 use crate::elab::decl_util::{expand_decl_sig, expand_opt_decl_sig};
 use crate::elab::options::name_of;
-use lean_obj::{HashEq, LArray, LeanLazy, Nat, Value};
+use lean_obj::{LArray, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntaxApi};
 use lean_types::lean::attributes::AttributeKind;
 use lean_types::lean::elab::attributes::{Attribute, AttributeApi};
@@ -19,10 +19,6 @@ type CommandResult<T> = Result<T, Exception>;
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
-
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
 
 static INSTANCE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["instance"]));
@@ -71,7 +67,7 @@ pub fn def_view_is_instance(view: &DefView) -> bool {
     view.modifiers()
         .attrs()
         .iter()
-        .any(|a| name_beq(a.name(), INSTANCE.get()))
+        .any(|a| a.name() == INSTANCE.get())
 }
 
 /// `DefView.markDefEq`: the `defeq` attribute first, without other `defeq` attributes.
@@ -81,7 +77,7 @@ pub fn def_view_mark_def_eq(view: DefView) -> DefView {
     let attrs: Vec<Attribute> = modifiers
         .attrs()
         .iter()
-        .filter(|a| !name_beq(a.name(), DEFEQ.get()))
+        .filter(|a| a.name() != DEFEQ.get())
         .cloned()
         .collect();
     let modifiers = modifiers.with_attrs(LArray::from_vec(attrs));
@@ -240,7 +236,7 @@ pub fn is_def_like(stx: Syntax) -> bool {
         &EXAMPLE,
     ]
     .iter()
-    .any(|n| name_beq(&k, n.get()))
+    .any(|n| k == *n.get())
 }
 
 /// `mkDefView modifiers stx`: the view of a definition-like command (in a `meta` section,
@@ -256,24 +252,24 @@ pub fn mk_def_view(
     let is_meta_scope = crate::elab::command::get_scope(m)?.is_meta();
     let modifiers = if modifiers.compute_kind() == ComputeKind::Regular
         && is_meta_scope
-        && !name_beq(&k, THEOREM.get())
-        && !name_beq(&k, EXAMPLE.get())
+        && k != *THEOREM.get()
+        && k != *EXAMPLE.get()
     {
         modifiers.with_compute_kind(ComputeKind::Meta)
     } else {
         modifiers
     };
-    if name_beq(&k, ABBREV.get()) {
+    if k == *ABBREV.get() {
         Ok(mk_def_view_of_abbrev(modifiers, stx))
-    } else if name_beq(&k, DEFINITION.get()) {
+    } else if k == *DEFINITION.get() {
         Ok(mk_def_view_of_def(modifiers, stx))
-    } else if name_beq(&k, THEOREM.get()) {
+    } else if k == *THEOREM.get() {
         Ok(mk_def_view_of_theorem(modifiers, stx))
-    } else if name_beq(&k, OPAQUE.get()) {
+    } else if k == *OPAQUE.get() {
         crate::elab::def_view::mk_def_view_of_opaque(m, modifiers, stx)
-    } else if name_beq(&k, INSTANCE_CMD.get()) {
+    } else if k == *INSTANCE_CMD.get() {
         crate::elab::def_view::mk_def_view_of_instance(m, modifiers, stx)
-    } else if name_beq(&k, EXAMPLE.get()) {
+    } else if k == *EXAMPLE.get() {
         Ok(mk_def_view_of_example(modifiers, stx))
     } else {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(

@@ -13,6 +13,7 @@ use lean_types::init::prelude::{
 };
 use lean_types::prelude::*;
 use slean_base::chars::{is_whitespace, trim_ascii};
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 /// `expandOptPrecedence stx`: the precedence of an optional `:prec`.
 pub fn expand_opt_precedence(m: &mut MacroM, stx: &Syntax) -> MResult<Option<Nat>> {
@@ -2286,14 +2287,6 @@ pub mod cat_entries {
 // ---------------------------------------------------------------------------------------------
 // Syntax abbreviations (Syntax.lean: elabSyntaxAbbrev)
 
-mod sa_imports {
-    lean_obj::import! {
-        /// `toString (n : Name)` (`Name.toString n (escape := true)`), as compiled code specializes it.
-        pub fn name_to_string(n: lean_types::init::prelude::Name, escape: bool) -> lean_obj::LString =
-            "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
-    }
-}
-
 /// `elabSyntaxAbbrev stx`: `syntax n := ps` as a `meta def n : Lean.ParserDescr` with
 /// `ParserDescr.nodeWithAntiquot`.
 #[lean_obj::builtin_command_elab(
@@ -2370,7 +2363,7 @@ pub fn elab_syntax_abbrev(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exce
             &q,
             pd_ident(&q, "nodeWithAntiquot"),
             vec![
-                quote_str(&sa_imports::name_to_string(id, true)),
+                quote_str(&name_to_string(id, true)),
                 crate::elab::quot::quote_name(&kind),
                 val,
             ],

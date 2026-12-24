@@ -264,7 +264,7 @@ pub fn mk_body_for_struct(
         .collect();
     let num_params = nat(ind_val.num_params());
     let target = mk_ident(&header.target_names().get(0).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     }));
     let ty = ctor_val.to_constant_val().r#type().clone();
@@ -396,11 +396,14 @@ fn mk_alts(
             for (i, x) in xs.iter().enumerate() {
                 let a = if i < num_params {
                     mk_ident(&arg_names.get(i).cloned().unwrap_or_else(|| {
-                        crate::tactic::calls::lean_panic("index out of bounds");
+                        crate::tactic::calls::lean_panic("Error: index out of bounds");
                         crate::tactic::names::anonymous()
                     }))
                 } else {
-                    mk_ident(&crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut(), N_A.get().clone())?)
+                    mk_ident(&crate::env::core_m_ops::mk_fresh_user_name(
+                        m.inner_mut(),
+                        N_A.get().clone(),
+                    )?)
                 };
                 if i < num_params {
                     ctor_args.push(hole(m));
@@ -414,10 +417,16 @@ fn mk_alts(
                     let q = mkq(m);
                     let is_rec = matches!(
                         x_ty.get_app_fn().view(),
-                        ExprView::Const { decl_name, .. } if crate::tactic::calls::name_beq(decl_name, &ind_name)
+                        ExprView::Const { decl_name, .. } if *decl_name == ind_name
                     );
                     if is_rec {
-                        let call = q.node(&K_APP, vec![mk_ident(aux_fun_name), q.null(vec![a.clone(), max_prec(&q)])]);
+                        let call = q.node(
+                            &K_APP,
+                            vec![
+                                mk_ident(aux_fun_name),
+                                q.null(vec![a.clone(), max_prec(&q)]),
+                            ],
+                        );
                         rhs = append(&q, append(&q, rhs, format_line(&q)), call);
                     } else if is_type_or_proof(m, x)? {
                         let q = mkq(m);
@@ -426,7 +435,10 @@ fn mk_alts(
                         let q = mkq(m);
                         let arg = q.node(
                             &K_APP,
-                            vec![qid(&q, "reprArg", &N_REPR_ARG, &N_REPR_ARG, false), q.null(vec![a.clone()])],
+                            vec![
+                                qid(&q, "reprArg", &N_REPR_ARG, &N_REPR_ARG, false),
+                                q.null(vec![a.clone()]),
+                            ],
                         );
                         rhs = append(&q, append(&q, rhs, format_line(&q)), arg);
                     }
@@ -435,7 +447,10 @@ fn mk_alts(
             let q = mkq(m);
             patterns.push(q.node(
                 &K_APP,
-                vec![q.node(&K_EXPLICIT, vec![q.atom("@"), mk_ident(ctor_name)]), q.null(ctor_args)],
+                vec![
+                    q.node(&K_EXPLICIT, vec![q.atom("@"), mk_ident(ctor_name)]),
+                    q.null(ctor_args),
+                ],
             ));
             let pats = sep_by(&q, patterns, ",");
             let prec = || q.ident("prec", N_PREC.get(), vec![]);
@@ -460,18 +475,33 @@ fn mk_alts(
             let group = q.node(
                 &K_APP,
                 vec![
-                    qid(&q, "Format.group", &N_FORMAT_GROUP, &N_STD_FORMAT_GROUP, true),
+                    qid(
+                        &q,
+                        "Format.group",
+                        &N_FORMAT_GROUP,
+                        &N_STD_FORMAT_GROUP,
+                        true,
+                    ),
                     q.null(vec![paren(&q, nest)]),
                 ],
             );
             let body = q.node(
                 &K_APP,
                 vec![
-                    qid(&q, "Repr.addAppParen", &N_ADD_APP_PAREN, &N_ADD_APP_PAREN, false),
+                    qid(
+                        &q,
+                        "Repr.addAppParen",
+                        &N_ADD_APP_PAREN,
+                        &N_ADD_APP_PAREN,
+                        false,
+                    ),
                     q.null(vec![paren(&q, group), prec()]),
                 ],
             );
-            Ok(q.node(&K_MATCH_ALT, vec![q.atom("|"), q.null(vec![q.null(pats)]), q.atom("=>"), body]))
+            Ok(q.node(
+                &K_MATCH_ALT,
+                vec![q.atom("|"), q.null(vec![q.null(pats)]), q.atom("=>"), body],
+            ))
         })?;
         alts.push(alt);
     }
@@ -520,7 +550,7 @@ pub fn mk_body(
 /// `mkAuxFunction ctx i`: the `repr` function of the `i`th mutual type.
 pub fn mk_aux_function(m: &mut MetaM<'_>, ctx: &Context, i: usize) -> MetaResult<Syntax> {
     let aux_fun_name = ctx.aux_fun_names().get(i).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let ind_val = ctx

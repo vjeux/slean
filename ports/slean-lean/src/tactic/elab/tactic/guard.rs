@@ -72,14 +72,12 @@ fn to_match_kind(stx: &Syntax, base: &str) -> Option<MatchKind> {
     let alt = syntax::arg(stx, 0);
     let k = syntax::kind(&alt);
     let suffix = match k.view() {
-        lean_types::init::prelude::NameView::Str { pre, str }
-            if calls::name_beq(pre, KINDS_R.get()) =>
-        {
+        lean_types::init::prelude::NameView::Str { pre, str } if pre == KINDS_R.get() => {
             str.as_str().to_string()
         }
         _ => return None,
     };
-    if !calls::name_beq(&syntax::kind(stx), &dotted(&["Lean", "Parser", base])) {
+    if syntax::kind(stx) != dotted(&["Lean", "Parser", base]) {
         return None;
     }
     let rest = suffix.strip_prefix(base)?;

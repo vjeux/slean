@@ -76,10 +76,7 @@ mod linked {
     }
 
     pub fn run() -> i32 {
-        // Keep the Rust ports the Lean library linked here calls in the link (as `lake` does).
-        std::hint::black_box(crate::interpreter_entry_points());
-        std::hint::black_box(crate::lean_entry_points());
-        std::hint::black_box(crate::kernel_entry_points());
+        crate::set_up();
         lean_obj::lean_main::run_lean_main(init, crate::leanir::leanir::main)
     }
 }

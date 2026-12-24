@@ -1016,14 +1016,7 @@ pub fn run(
         use lean_types::lean::meta::try_this::{
             self, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
         };
-        let text = format!(
-            "_{}",
-            slean_init::core_data::init::data::to_string::name::name_to_string(
-                user_name.clone(),
-                true
-            )
-            .as_str()
-        );
+        let text = format!("_{}", user_name);
         let try_this = try_this::Suggestion::mk(
             SuggestionText::string(LString::new(&text)),
             lean_types::Option::none(),

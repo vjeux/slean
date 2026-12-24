@@ -92,6 +92,20 @@ pub enum Transparency {
     All,
 }
 
+impl Transparency {
+    /// `toString`
+    pub fn text(self) -> &'static str {
+        match self {
+            Transparency::None => "none",
+            Transparency::Reducible => "reducible",
+            Transparency::Instances => "instances",
+            Transparency::Implicit => "implicit",
+            Transparency::Default => "default",
+            Transparency::All => "all",
+        }
+    }
+}
+
 /// Meta's `ProjReductionKind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ProjMode {
@@ -355,7 +369,8 @@ pub(crate) fn ensure_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelI
 }
 
 /// A variable of the checker's for a binder Meta opens with `mkFreshFVarId` (a `let` variable
-/// with `value`): the name it takes from Meta's generator skipped ([`MCtx::skip_name`]), and its
+/// with `value`; a `have`'s has none, since `whnfEasyCases` unfolds only a declaration with `nondep := false` and
+/// `LocalDecl.value?` hides it): the name it takes from Meta's generator skipped ([`MCtx::skip_name`]), and its
 /// index noted ([`MCtx::fvar_ngen`]), so that the variable is named as Meta's is wherever a term
 /// names it: a local hypothesis's origin, `Expr.lt`'s order of atoms, a term handed to Lean (the
 /// type of the auxiliary metavariable `isDefEqMVarSelf` declares under `isDefEqBinding`'s
@@ -505,9 +520,7 @@ pub enum Vars {
     Key,
     /// Those that a local context of Lean's declares, by the host's numbers ([`ReduceCtx::FOREIGN_FVARS`]).
     Foreign,
-    /// Those that stand for a matcher's alternatives while it is reduced.
-    Alternative,
-    /// The same, in a matcher's value that is kept with them.
+    /// Those that stand for a matcher's alternatives, in its value that is kept with them.
     Placeholder,
 }
 
@@ -518,7 +531,6 @@ impl Vars {
             Vars::Own => 0,
             Vars::Key => synth::TC_FVAR,
             Vars::Foreign => ctx::FOREIGN_FVAR,
-            Vars::Alternative => ctx::FOREIGN_FVAR | 1 << 28,
             Vars::Placeholder => ctx::FOREIGN_FVAR | 1 << 29,
         }
     }
@@ -528,9 +540,8 @@ impl Vars {
         match self {
             // (the number after them is `synth::WILD_FVAR`)
             Vars::Own => synth::WILD_FVAR,
-            Vars::Placeholder => 1 << 29,
+            Vars::Placeholder | Vars::Foreign => 1 << 29,
             Vars::Key => 1 << 30,
-            Vars::Foreign | Vars::Alternative => 1 << 28,
         }
     }
 
@@ -1070,10 +1081,14 @@ pub struct MCtx {
     /// Inside a computation Meta does not make (what Meta's cache holds, worked out again): its
     /// telescopes take no names ([`MCtx::skip_name`]).
     pub(crate) silent: u32,
-    /// Inside a computation Meta makes on a miss of one of its caches ([`lean_miss`]): the depth,
-    /// and the names the outermost ones took.
-    pub(crate) miss_depth: u32,
-    pub(crate) miss_names: u64,
+    /// How often `isDefEq` emptied its two caches ([`MCtx::empty_def_eq_caches`]).
+    emptied: u64,
+    /// What was done so far, besides answering, for what one of Meta's caches keeps ([`lean_miss`]): who comes there again
+    /// does nothing of it.
+    kept: ctx::Effects,
+    /// How much of it is for terms with variables of the open binders, by the latest of these. Nobody finds that again once its
+    /// binder is closed: Lean's next variable there has another name.
+    kept_open: Vec<(slean_term::FVarId, ctx::Effects)>,
     /// The assignments' generation: it moves whenever an assignment, a rollback, a snapshot put
     /// back or a new base value may change what [`inst`] gives ([`MCtx::compress`], which saves
     /// an instantiation, gives the same and leaves it).
@@ -1133,23 +1148,38 @@ impl NatValues {
     }
 }
 
-/// Runs `f`, a computation Meta makes on a miss of its `inferType` or `funInfo` cache: the
-/// names it takes are counted ([`MCtx::miss_names`]) for answers replayed once its results are
-/// in the cache.
+/// Runs `f`, a computation about `e` that Meta makes on a miss of its `inferType` or `funInfo` cache. Where the cache keeps
+/// what it gives (`keeps`), whoever asks again takes none of the names it took ([`ctx::Effects`]).
 pub(crate) fn lean_miss<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
+    e: ExprId,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+    keeps: impl FnOnce(&Checker<'_, C>, &T) -> bool,
 ) -> R<T> {
-    let depth = chk.ctx.mctx().miss_depth;
-    let (idx, ..) = chk.ctx.mctx().name_counter();
-    chk.ctx.mctx_mut().miss_depth = depth + 1;
-    let r = f(chk);
-    let m = chk.ctx.mctx_mut();
-    m.miss_depth = depth;
-    if depth == 0 {
-        m.miss_names += m.name_counter().0.wrapping_sub(idx);
+    let (start, kept) = chk.ctx.mctx().effects();
+    let inside = chk.ctx.mctx().kept_open.len();
+    let r = f(chk)?;
+    if keeps(chk, &r) {
+        let all = chk.ctx.mctx().effects().0.since(start);
+        if all != ctx::Effects::default() {
+            let latest = latest_own(chk, e);
+            chk.ctx.mctx_mut().keep_miss((kept, inside), all, latest);
+        }
     }
-    r
+    Ok(r)
+}
+
+/// The latest of the checker's own variables in `e`.
+fn latest_own<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<slean_term::FVarId> {
+    let mut latest = None;
+    let own = |_, n: &slean_term::ExprNode| n.has_own_fvar();
+    slean_kernel::walk::find(&chk.st, e, own, |x| {
+        if let ExprView::FVar(x) = chk.st.expr_view(x) {
+            latest = latest.max(Some(x));
+        }
+        false
+    });
+    latest
 }
 
 /// Runs `f` for an answer Meta's caches already hold, or the engine's alone: it takes none of the
@@ -1158,22 +1188,27 @@ pub(crate) fn silently<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
 ) -> R<T> {
-    chk.ctx.mctx_mut().silent += 1;
     let counts = chk.counts.take();
-    let r = f(chk);
+    let r = unnamed(chk, f);
     chk.counts = counts;
-    chk.ctx.mctx_mut().silent -= 1;
     r
 }
 
-/// Runs `f` for nobody ([`ReduceCtx::aside`]): it takes no names, whoever would count them.
+/// Runs `f` for nobody ([`ReduceCtx::aside`]): it takes no names, whoever would count them, and has `isDefEq` caches of its
+/// own.
 pub fn unnamed<'a, C: ArenaCtx, T>(
     chk: &mut Checker<'a, C>,
     f: impl FnOnce(&mut Checker<'a, C>) -> T,
 ) -> T {
-    chk.ctx.mctx_mut().silent += 1;
+    let m = chk.ctx.mctx_mut();
+    m.silent += 1;
+    let caches = m.def_eq_caches().map(std::mem::take);
     let r = f(chk);
-    chk.ctx.mctx_mut().silent -= 1;
+    let m = chk.ctx.mctx_mut();
+    for (cache, before) in m.def_eq_caches().into_iter().zip(caches) {
+        *cache = before;
+    }
+    m.silent -= 1;
     r
 }
 
@@ -1441,8 +1476,9 @@ impl MCtx {
         self.snap_ltrail = 0;
         self.snap_itrail = 0;
         self.silent = 0;
-        self.miss_depth = 0;
-        self.miss_names = 0;
+        self.emptied = 0;
+        self.kept = ctx::Effects::default();
+        clear_vec!(self.kept_open);
         self.assign_gen = 0;
         self.id = MCtxId::default();
         self.side_gen = 0;
@@ -2066,15 +2102,76 @@ impl MCtx {
         st.mk_name_num_of(self.ngen.prefix, &i)
     }
 
-    /// The generator's index modulo `2^64` (how many names were taken since is right by it), the names the outermost
-    /// misses of Meta's caches took so far ([`lean_miss`]), and whether names taken now count for a replay (outside such
-    /// a miss and outside a computation Meta does not make): [`crate::ctx::ReduceCtx::name_counter`].
-    pub fn name_counter(&self) -> (u64, u64, bool) {
-        (
-            self.ngen.idx.low_u64(),
-            self.miss_names,
-            self.miss_depth == 0 && self.silent == 0,
-        )
+    /// What was done so far besides answering, and how much of it for what Meta's caches keep: [`ctx::ReduceCtx::effects`].
+    pub fn effects(&self) -> (ctx::Effects, ctx::Effects) {
+        let done = ctx::Effects {
+            names: self.ngen.idx.low_u64(),
+            emptied: self.emptied,
+        };
+        (done, self.kept)
+    }
+
+    /// What a computation with the effects `all` found is kept, of a term whose latest variable of an open binder is `latest`; `kept`
+    /// and `inside`: how much was kept when it began, and how much of it for terms with such variables. All of it is kept, the
+    /// misses inside it too; and once `latest`'s binder is closed, only what those found that last longer.
+    fn keep_miss(
+        &mut self,
+        (kept, inside): (ctx::Effects, usize),
+        all: ctx::Effects,
+        latest: Option<slean_term::FVarId>,
+    ) {
+        let mut lasting = self.kept.since(kept);
+        self.kept = kept.then(all);
+        let Some(latest) = latest else {
+            self.kept_open.truncate(inside);
+            return;
+        };
+        let mut i = 0;
+        self.kept_open.retain(|&(x, effects)| {
+            i += 1;
+            if i <= inside || x < latest {
+                return true;
+            }
+            lasting = lasting.since(effects);
+            false
+        });
+        self.kept_open.push((latest, all.since(lasting)));
+    }
+
+    /// The variables from `first` on are gone, and what Meta's caches have of terms with them ([`MCtx::kept_open`]).
+    fn forget_kept(&mut self, first: slean_term::FVarId) {
+        let kept = &mut self.kept;
+        self.kept_open.retain(|&(x, effects)| {
+            if x >= first {
+                *kept = kept.since(effects);
+            }
+            x < first
+        });
+    }
+
+    /// [`ctx::ReduceCtx::repeat`]
+    pub fn repeat(&mut self, effects: ctx::Effects) {
+        if effects.names != 0 {
+            self.replay_names(effects.names as u32);
+        }
+        if effects.emptied != 0 {
+            self.empty_def_eq_caches();
+        }
+    }
+
+    /// [`ctx::ReduceCtx::meta_keeps`]
+    pub fn meta_keeps(&mut self, effects: ctx::Effects) {
+        self.kept = self.kept.then(effects);
+    }
+
+    /// `isDefEq` starts: `resetDefEqPermCaches`, and `checkpointDefEq` empties the other.
+    pub(crate) fn empty_def_eq_caches(&mut self) {
+        for cache in self.def_eq_caches() {
+            cache.empty();
+        }
+        if self.silent == 0 {
+            self.emptied += 1;
+        }
     }
 
     /// Takes `n` names again, at once: a cached reduction Meta recomputes. None when names are not taken (`silent`).
@@ -2084,12 +2181,11 @@ impl MCtx {
         }
     }
 
-    /// The `n` names a computation took whose result Meta's own cache keeps, counted as taken on
-    /// a miss of Meta's caches ([`MCtx::miss_names`]) where names count:
-    /// [`crate::ctx::ReduceCtx::lean_cached_names`].
-    pub fn lean_cached_names(&mut self, n: u32) {
-        if self.miss_depth == 0 && self.silent == 0 {
-            self.miss_names += u64::from(n);
+    /// Takes the names and the numbers of `n` metavariables that nobody sees.
+    pub(crate) fn pass_mvars(&mut self, n: u32) {
+        if self.silent == 0 {
+            self.take_names(n);
+            self.counters.mvars += u64::from(n);
         }
     }
 
@@ -2557,32 +2653,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// `unfoldProjInstWhenInstances? e`
     fn unfold_proj_inst(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<ExprId>>;
 
-    /// Whether the engine follows Meta's own caches (`Meta.Cache.inferType`), whose misses take
-    /// the generator's names (a telescope's `mkFreshFVarId`): where it does not, its own caches
-    /// decide and its telescopes take none.
-    fn follows_lean_caches(&self) -> bool {
-        false
-    }
-
-    /// Follows Meta's caches from here, or no longer ([`ArenaCtx::follows_lean_caches`]): whether
-    /// the question has them.
-    fn follow_lean_caches(&mut self, _follow: bool) -> bool {
-        false
-    }
-
-    /// Whether the type of a matcher that the question reduces is inferred for the generator's names alone: in Lean Meta's cache
-    /// has it by then, from an `isDefEq` or a `whnf` before, whose answer the engine kept without it.
-    fn infers_for_names(&self) -> bool {
-        false
-    }
-
-    /// Whether the engine follows Meta's `funInfo` cache, computing a function's information where
-    /// that cache misses: with [`ArenaCtx::follows_lean_caches`], and under `diagnostics`, whose
-    /// counts include the unfoldings that computation does (`outParam` in a binder's type).
-    fn follows_lean_fun_info(&self) -> bool {
-        self.follows_lean_caches()
-    }
-
     /// `Meta.Context.cacheInferType`: whether `checkInferTypeCache` reads and files Meta's
     /// inference cache at all (`Sym`'s inference turns it off).
     fn cache_infer_type(&self) -> bool {
@@ -2729,13 +2799,10 @@ pub trait ArenaCtx: ReduceCtx {
         default_synth_pending(chk, m)
     }
 
-    /// `synthesizeInstMVarCore m`: the elaborator's synthesis of the instance metavariable `m`
-    /// (`mkInstMVar`, `synthesizeAppInstMVars`, `synthesizeSyntheticMVars`), `true` when it
-    /// assigned `m`. Unlike [`ArenaCtx::synth_pending`], at the current `synthPendingDepth`
-    /// ([`crate::synth::synth_inst_mvar`]); a host whose `synth_pending` resolves nothing deeper
-    /// keeps the default, which is it.
-    fn synth_inst_mvar(chk: &mut Checker<'_, Self>, m: ExprId) -> R<bool> {
-        Self::synth_pending(chk, m)
+    /// `trySynthInstance ty` in the middle of an `isDefEq` (a unification hint's instance arguments), at the current position
+    /// and `synthPendingDepth`: none where the search is stuck, too.
+    fn try_synth_instance(_: &mut Checker<'_, Self>, _ty: ExprId) -> R<Option<ExprId>> {
+        decline("trySynthInstance: no instances here")
     }
 
     /// `synthInstance? ty` at the current position; none where the search is stuck, too.
@@ -2832,16 +2899,21 @@ pub trait ArenaCtx: ReduceCtx {
         None
     }
 
-    /// Whether `trace.Meta.isDefEq*` / `trace.Meta.isLevelDefEq*` event recording is enabled for
-    /// this question (false on normal runs: single predicted branch, zero tracing overhead).
-    fn defeq_tracing(_chk: &Checker<'_, Self>) -> bool {
+    /// Whether the question's options ask for what `isDefEq` traces in `class` (false on normal runs: single predicted
+    /// branch, zero tracing overhead).
+    fn traces(_chk: &Checker<'_, Self>, _class: crate::trace::Class) -> bool {
         false
     }
 
-    /// Appends a [`crate::trace::DefEqTraceEvent`] when [`ArenaCtx::defeq_tracing`] is true.
+    /// Appends a [`crate::trace::DefEqTraceEvent`], where its class is asked for ([`ArenaCtx::traces`]).
     fn defeq_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::DefEqTraceEvent) {}
 
-    /// Appends a [`crate::level::LevelTraceEvent`] when [`ArenaCtx::defeq_tracing`] is true.
+    /// Whether they ask for `trace.Meta.isLevelDefEq*`.
+    fn level_tracing(_chk: &Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Appends a [`crate::level::LevelTraceEvent`] when [`ArenaCtx::level_tracing`] is true.
     fn level_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::level::LevelTraceEvent) {}
 
     /// Writes the report of a `panic!` of Lean's code (`panicCore`).
@@ -3114,7 +3186,7 @@ mod tests {
     fn each_kind_of_variable_has_numbers_of_its_own() {
         use Vars::*;
         let mut last = None;
-        for kind in [Own, Key, Foreign, Alternative, Placeholder] {
+        for kind in [Own, Key, Foreign, Placeholder] {
             let (first, room) = (kind.first(), kind.room());
             assert!(last.is_none_or(|l| l < first), "{kind:?}");
             assert_eq!(kind.nth(0).0, first);

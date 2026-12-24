@@ -8,6 +8,7 @@
 //! the numeric fields right after it leave (`reserve`, `reservedDigits` of the rest of the format),
 //! so that patterns such as `uMMdd` split a run of digits.
 
+use super::super::internal::parsec::string;
 use super::exact::{self, Exact};
 use super::format::{days_in_month, is_leap};
 use lean_obj::closure::Closure;
@@ -18,7 +19,7 @@ use lean_types::init::core::{Sigma, SigmaApi as _};
 use lean_types::init::data::string::defs::StringPos;
 use lean_types::init::prelude::{Except, ExceptApi as _};
 use lean_types::lean_std::internal::parsec::basic::{
-    Error, ErrorApi as _, ErrorView, ParseResult, ParseResultApi as _, ParseResultView,
+    Error, ErrorApi as _, ParseResult, ParseResultApi as _, ParseResultView,
 };
 use lean_types::lean_std::time::date::plain_date::{PlainDate, PlainDateApi as _};
 use lean_types::lean_std::time::date_time::DateTime;
@@ -212,29 +213,41 @@ fn parse_fraction_num(s: &str, i: usize, size: usize, pad: usize) -> R<Nat> {
     Ok((j, to_nat(&d)))
 }
 
-/// `parseNatToBounded p` into `lo … hi`.
-fn bounded_nat(r: R<Nat>, lo: &Nat, hi: &Nat) -> R<Obj> {
-    let (j, n) = r?;
-    if *lo <= n && n <= *hi {
-        return Ok((j, n.to_int().into_obj()));
+/// `parseNatToBounded`'s answer for the number `n`: `n` where it's in `lo … hi`, else its message.
+fn bounded_nat(n: &Nat, lo: &Nat, hi: &Nat) -> Result<Obj, String> {
+    if lo <= n && n <= hi {
+        return Ok(n.to_int().into_obj());
     }
-    fail(
-        j,
-        format!("need a natural number in the interval of {lo} to {hi}"),
-    )
+    Err(format!(
+        "need a natural number in the interval of {lo} to {hi}"
+    ))
 }
 
-/// [`bounded_nat`] between the bounds of a date's part.
+/// `parseNatToBounded`, a date's part between its bounds.
 fn bounded(r: R<Nat>, lo: usize, hi: usize) -> R<Obj> {
-    bounded_nat(r, &Nat::small(lo), &Nat::small(hi))
+    let (j, n) = r?;
+    match bounded_nat(&n, &Nat::small(lo), &Nat::small(hi)) {
+        Ok(n) => Ok((j, n)),
+        Err(why) => fail(j, why),
+    }
+}
+
+/// `parseSigned`'s `optional (pstring "-")`.
+fn sign(s: &str, i: usize) -> R<bool> {
+    optional(s, i, |s, i| pstring(s, i, "-")).map(|(j, sign)| (j, sign.is_some()))
+}
+
+/// `parseSigned`'s answer for the number `n`.
+fn signed(minus: bool, n: &Nat) -> Int {
+    let n = n.to_int();
+    if minus { n.neg() } else { n }
 }
 
 /// `parseSigned p`.
 fn parse_signed_r(s: &str, i: usize, p: impl Fn(&str, usize) -> R<Nat>) -> R<Obj> {
-    let (j, sign) = optional(s, i, |s, i| pstring(s, i, "-"))?;
+    let (j, minus) = sign(s, i)?;
     let (k, n) = p(s, j)?;
-    let v = n.to_int();
-    Ok((k, if sign.is_some() { v.neg() } else { v }.into_obj()))
+    Ok((k, signed(minus, &n).into_obj()))
 }
 
 /// `parseIdentifier`: letters, digits, `_`, `-`, `+`, `/` and `:` (`Char.isAlpha` and
@@ -759,14 +772,9 @@ fn parse_with_r(cfg: &Config, reserve: Option<usize>, m: &Obj, s: &str, i: usize
 
 type It = Sigma<LString, StringPos>;
 
-fn position(n: usize) -> StringPos {
-    StringPos::from_obj(Nat::from_u64(n as u64).into_obj())
-}
-
 /// The iterator's position, which its type proves to be one of its string.
 fn offset(it: &It) -> usize {
-    let n = Nat::cast_ref(it.snd().as_obj()).to_u64();
-    n.expect("a position of the string") as usize
+    string::offset(it.snd().as_obj())
 }
 
 /// The input moved to `j`: the same object when it did not move.
@@ -774,7 +782,7 @@ fn moved(it: &It, j: usize) -> It {
     if j == offset(it) {
         it.clone()
     } else {
-        Sigma::mk(it.fst().clone(), position(j))
+        Sigma::mk(it.fst().clone(), string::position(j))
     }
 }
 
@@ -792,18 +800,14 @@ fn result(it: &It, r: R<Obj>) -> ParseResult<Obj, It> {
     }
 }
 
-/// A Lean parser's answer, run on `it`, as a Rust one.
-fn run_lean(p: &Obj, it: &It) -> R<Obj> {
-    let r = ParseResult::<Obj, It>::from_obj(Closure::cast_ref(p).apply1(it.clone().into_obj()));
+/// The first half of Lean's `bind` of a parser that a caller gives, run on `it`: the input that it leaves, and its value; or its
+/// answer whole, which is an error. (spec 002 FR36: a parser is any function. What it leaves may be of another text than `it`, so
+/// that no place in it means anything for `it`'s.)
+fn given(p: &Obj, it: It) -> Result<(It, Obj), ParseResult<Obj, It>> {
+    let r = ParseResult::<Obj, It>::from_obj(Closure::cast_ref(p).apply1(it.into_obj()));
     match r.view() {
-        ParseResultView::Success { pos, res } => Ok((offset(pos), res.clone())),
-        ParseResultView::Error { pos, err } => Err((
-            offset(pos),
-            match err.view() {
-                ErrorView::Eof => PErr::Eof,
-                ErrorView::Other { s } => PErr::Other(s.as_str().to_string()),
-            },
-        )),
+        ParseResultView::Success { pos, res } => Ok((pos.clone(), res.clone())),
+        ParseResultView::Error { .. } => Err(r),
     }
 }
 
@@ -824,18 +828,27 @@ pub fn parse_flexible_num(size: Nat, it: It) -> ParseResult<Nat, It> {
 /// `parseNatToBounded p` into `lo … hi` (private).
 #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNatToBounded")]
 pub fn parse_nat_to_bounded(lo: Nat, hi: Nat, p: Obj, it: It) -> ParseResult<Obj, It> {
-    let r = run_lean(&p, &it).map(|(j, v)| (j, Nat::from_obj(v)));
-    result(&it, bounded_nat(r, &lo, &hi))
+    let (rest, n) = match given(&p, it) {
+        Ok(answer) => answer,
+        Err(e) => return e,
+    };
+    match bounded_nat(Nat::cast_ref(&n), &lo, &hi) {
+        Ok(n) => ParseResult::success(rest, n),
+        Err(why) => ParseResult::error(rest, Error::other(LString::new(&why))),
+    }
 }
 
 /// `parseSigned p` (private).
 #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseSigned")]
 pub fn parse_signed(p: Obj, it: It) -> ParseResult<Int, It> {
-    let s = it.fst().as_str();
-    let r = parse_signed_r(s, offset(&it), |_, i| {
-        run_lean(&p, &moved(&it, i)).map(|(j, v)| (j, Nat::from_obj(v)))
-    });
-    lean_obj::retype(result(&it, r))
+    let (j, minus) = match sign(it.fst().as_str(), offset(&it)) {
+        Ok(sign) => sign,
+        Err(e) => return lean_obj::retype(result(&it, Err(e))),
+    };
+    match given(&p, moved(&it, j)) {
+        Ok((rest, n)) => ParseResult::success(rest, signed(minus, Nat::cast_ref(&n))),
+        Err(e) => lean_obj::retype(e),
+    }
 }
 
 /// `exactlyChars.go p size acc count` (private): `p` until `size` characters are read.
@@ -847,23 +860,21 @@ pub fn exactly_chars_go(
     count: Nat,
     it: It,
 ) -> ParseResult<LString, It> {
-    let mut acc = acc.as_str().to_string();
-    let mut i = offset(&it);
+    let (mut acc, mut it) = (acc, it);
     // `p` may read nothing, so the count goes on whatever the string's length is
     let one = Nat::small(1);
     let mut left = size.sub(&count);
     while !left.is_zero() {
-        match run_lean(&p, &moved(&it, i)) {
-            Ok((j, c)) => {
-                let c = c.unbox().and_then(|c| u32::try_from(c).ok());
-                acc.push(c.and_then(char::from_u32).expect("a Char"));
-                i = j;
-            }
-            Err(e) => return lean_obj::retype(result(&it, Err(e))),
-        }
+        let (rest, c) = match given(&p, it) {
+            Ok(answer) => answer,
+            Err(e) => return lean_obj::retype(e),
+        };
+        // (spec 010 FR84: `unsafe` code can make a number of it that is no character)
+        acc = slean_rt::string::push(acc, c.unbox().expect("a Char") as u32);
+        it = rest;
         left = left.sub(&one);
     }
-    lean_obj::retype(result(&it, Ok((i, LString::new(&acc).into_obj()))))
+    ParseResult::success(it, acc)
 }
 
 /// `reserve` as a Rust option (a digit count past `usize` reserves every digit).
@@ -954,12 +965,12 @@ pub fn parse_builder(
     let f = format.as_obj();
     let cfg = FormatConfig::from_obj(field(f, 0).clone());
     let string = List::from_obj(field(f, 1).clone());
-    let it = Sigma::mk(input, position(0));
+    let it = Sigma::mk(input, string::position(0));
     let r = builder_parser_go(cfg, string, builder, it);
     match r.view() {
         ParseResultView::Success { res, .. } => Except::ok(res.clone()),
         ParseResultView::Error { pos, err } => {
-            let msg = super::super::internal::parsec::string::error_text(err);
+            let msg = string::error_text(err);
             Except::error(LString::new(&format!("offset {}: {}", offset(pos), msg)))
         }
     }

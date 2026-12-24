@@ -21,6 +21,7 @@ use crate::tables::{DeclTables, ListTable, Most, ValueTable};
 use crate::terms::TermTables;
 use crate::write::{self, Section};
 use slean_base::hash::table::FxHashMap;
+use slean_base::names::{self, Name};
 use slean_base::part::Part;
 use slean_olean::decode::{ConstantInfo, Decoder};
 use slean_olean::encode::{EncNode, Encoder, Hid};
@@ -220,18 +221,16 @@ fn try_name(
         match o.tag() {
             1 => {
                 let s = img.str(o.field(1).ok()?).ok()?;
-                let h = slean_term::hash::name_str_hash(ph, slean_term::hash::lean_string_hash(s));
+                let h = slean_base::names::hash(ph, slean_base::names::Part::Str(s));
                 (h == stored).then(|| b.mk_name_str(pre, s))
             }
             2 => {
                 let at = o.field(1).ok()?;
-                if let Some(n) = at.unbox() {
-                    let h = slean_term::hash::name_num_hash(ph, n);
-                    return (h == stored).then(|| b.mk_name_num(pre, n));
-                }
-                // (a number of 2^63 or more is an object of its own)
-                let n = b.mk_name_num_of_limbs(pre, img.nat(at).ok()?.limbs());
-                (b.name_hash(n) == stored).then_some(n)
+                let n = b.mk_name_number_of(&img.nat(at).ok()?);
+                // (Lean has a number below 2^63 in the word itself, and gets it back so)
+                let in_word = matches!(n, slean_term::NameNumber::Small(n) if n < 1 << 63);
+                let named = b.intern_name(slean_term::NameView::Num(pre, n));
+                (at.is_scalar() == in_word && b.name_hash(named) == stored).then_some(named)
             }
             _ => None,
         }
@@ -684,29 +683,28 @@ fn encode_chain(
     Ok(out)
 }
 
-/// The module pack of a module's part chains: its data parts (`img`), then its IR parts
-/// (`ir`, when the module has them), under the module name `name`.
+/// The pack of `module`'s part chains: its data parts (`img`), then its IR parts (`ir`, when the module has them).
 pub fn module_pack(
-    name: &str,
+    module: &Name,
     img: &Image,
     ir: Option<&Image>,
     mut extra: Vec<Section>,
 ) -> Result<Vec<u8>> {
     // spec 017 DEC-10: the slot Lake fills with the module's records, last.
     extra.push(crate::lake_traces::slot_section());
-    pack_of(Profile::Module, name, Some(img), ir, extra)
+    pack_of(Profile::Module, module, Some(img), ir, extra)
 }
 
-/// spec 017 FR46: the pack of the IR parts `ir` of the module `name`, both or the first, which `leanir` writes after the
+/// spec 017 FR46: the pack of the IR parts `ir` of `module`, both or the first, which `leanir` writes after the
 /// module's own pack.
-pub fn code_pack(name: &str, ir: &Image) -> Result<Vec<u8>> {
-    pack_of(Profile::Code, name, None, Some(ir), Vec::new())
+pub fn code_pack(module: &Name, ir: &Image) -> Result<Vec<u8>> {
+    pack_of(Profile::Code, module, None, Some(ir), Vec::new())
 }
 
-/// The pack of `profile` of the module `name`: its data parts `img`, then its IR parts `ir`.
+/// The pack of `profile` of `module`: its data parts `img`, then its IR parts `ir`.
 fn pack_of(
     profile: Profile,
-    name: &str,
+    module: &Name,
     img: Option<&Image>,
     ir: Option<&Image>,
     extra: Vec<Section>,
@@ -719,14 +717,9 @@ fn pack_of(
         decls: DeclTables::default(),
         parts: Vec::new(),
     };
-    // spec 017 FR45: the module's name from its key's components, each a string (a module name
-    // has no number component: `ErdosProblems.«103»` was stored as `ErdosProblems.103`, which no
-    // reader asking for the string `103` found).
-    let mut mname = slean_term::NameId::ANONYMOUS;
-    for c in slean_base::modname::split(name) {
-        mname = b.mk_name_str(mname, &c);
-    }
-    let mname = mname.0;
+    // spec 017 FR45: the module's name, each part of it a string, as a file's path has it.
+    let string = |n, part: names::Part<'_>| b.mk_name_str(n, &part.to_string());
+    let mname = module.parts().fold(slean_term::NameId::ANONYMOUS, string).0;
     let mut chain = |img: Option<&Image>, level: Level| {
         img.map_or(Ok(Vec::new()), |img| {
             encode_chain(img, &mut b, &mut enc, 0, level as u8)
@@ -1307,53 +1300,18 @@ fn files_of(
     Ok(())
 }
 
-/// The keys of every module of `pack` ([`slean_base::modname::join`] of its components), in row
-/// order.
-pub fn module_names(pack: &Pack) -> Result<Vec<String>> {
+/// Every module of `pack`, in row order.
+pub fn module_names(pack: &Pack) -> Result<Vec<Name>> {
     let modules = pack.modules()?;
     let tt = TermTables::of(pack)?;
-    (0..modules.len())
-        .map(|row| dotted_name(&tt, modules.get(row)?.name))
-        .collect()
+    let name = |row| Ok(tt.kept_name(modules.get(row)?.name)?);
+    (0..modules.len()).map(name).collect()
 }
 
-/// Name `id` of `tt` as a module key ([`slean_base::modname::join`] of its components).
-pub fn name_string(tt: &TermTables<'_>, id: u32) -> Result<String> {
-    dotted_name(tt, id)
-}
-
-fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
-    let mut comps = Vec::new();
-    let mut n = id;
-    let mut steps = 0u32;
-    loop {
-        match tt.name(n)?.view() {
-            slean_term::NameView::Anonymous => break,
-            slean_term::NameView::Str(p, s) => {
-                comps.push(tt.str(s.0)?.to_owned());
-                n = p.0;
-            }
-            slean_term::NameView::Num(p, k) => {
-                comps.push(tt.name_number_digits(k)?.into_owned());
-                n = p.0;
-            }
-        }
-        steps += 1;
-        if steps > tt.n_names {
-            return Err(Error::Pack(PackError::Header(
-                "a cyclic module name".into(),
-            )));
-        }
-    }
-    comps.reverse();
-    Ok(slean_base::modname::join(&comps))
-}
-
-/// A module pack's module: its key ([`slean_base::modname::join`] of its components) and its
-/// content id (the pack's, first 16 bytes).
-pub fn module_identity(pack: &Pack) -> Result<(String, [u8; 16])> {
+/// A module pack's module and its content id (the pack's, first 16 bytes).
+pub fn module_identity(pack: &Pack) -> Result<(Name, [u8; 16])> {
     let m = pack.modules()?.get(0)?;
-    let name = dotted_name(&TermTables::of(pack)?, m.name)?;
+    let name = TermTables::of(pack)?.kept_name(m.name)?;
     let mut id = [0u8; 16];
     id.copy_from_slice(&pack.content_id[..16]);
     Ok((name, id))

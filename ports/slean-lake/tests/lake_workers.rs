@@ -42,19 +42,29 @@ fn a_worker_gets_what_the_builds_budget_leaves() {
 #[test]
 fn a_modules_priority_is_its_longest_chain_of_importers() {
     use lake_workers::schedule::{note_imports, priority};
+    use slean_base::name;
     // Names of their own: the schedule is the process's.
-    note_imports("Fr106.A", ["Fr106.B".to_string()]);
-    note_imports("Fr106.B", ["Fr106.C".to_string()]);
-    note_imports("Fr106.D", ["Fr106.C".to_string()]);
-    assert_eq!(priority("Fr106.C"), 3);
-    assert_eq!(priority("Fr106.B"), 2);
-    assert_eq!(priority("Fr106.A"), 1);
-    assert_eq!(priority("Fr106.D"), 1);
+    let [a, b, c, d, e, unknown] = [
+        name!("Fr106.A"),
+        name!("Fr106.B"),
+        name!("Fr106.C"),
+        name!("Fr106.D"),
+        name!("Fr106.E"),
+        name!("Fr106.Unknown"),
+    ]
+    .map(slean_base::names::Name::from);
+    note_imports(&a, [b.clone()]);
+    note_imports(&b, [c.clone()]);
+    note_imports(&d, [c.clone()]);
+    assert_eq!(priority(&c), 3);
+    assert_eq!(priority(&b), 2);
+    assert_eq!(priority(&a), 1);
+    assert_eq!(priority(&d), 1);
     // A module importing A, recorded later, lengthens every chain below it.
-    note_imports("Fr106.E", ["Fr106.A".to_string()]);
-    assert_eq!(priority("Fr106.C"), 4);
-    assert_eq!(priority("Fr106.D"), 1);
-    assert_eq!(priority("Fr106.Unknown"), 1);
+    note_imports(&e, [a]);
+    assert_eq!(priority(&c), 4);
+    assert_eq!(priority(&d), 1);
+    assert_eq!(priority(&unknown), 1);
 }
 
 /// spec 031 FR115: a freed slot goes to the waiting module with the highest priority, whatever

@@ -796,8 +796,7 @@ pub fn get_lrat_file_name(m: &mut TermM<'_>) -> TacticResult<FilePath> {
     let s = format!(
         "{}-{}-{}-{}.lrat",
         base.as_str(),
-        slean_init::core_data::init::data::to_string::name::name_to_string(decl_name, true)
-            .as_str(),
+        decl_name,
         p.line(),
         p.column()
     );

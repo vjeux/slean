@@ -117,7 +117,7 @@ pub fn get_alt_name_q(alt: &Syntax) -> Option<Name> {
 
 /// `isAltWildcard altStx`.
 pub fn is_alt_wildcard(alt: &Syntax) -> bool {
-    get_alt_name_q(alt).is_some_and(|n| calls::name_beq(&n, NAME_UNDERSCORE.get()))
+    get_alt_name_q(alt).is_some_and(|n| n == *NAME_UNDERSCORE.get())
 }
 
 /// `getAltNameStx alt`.
@@ -579,18 +579,17 @@ pub fn expand_induction_alts_q(induction_alts: &Syntax) -> Option<Syntax> {
 /// and `fun_cases`.
 pub fn induction_alts_pos(stx: &Syntax) -> usize {
     let k = syntax::kind(stx);
-    if calls::name_beq(&k, KIND_INDUCTION.get()) {
+    if k == *KIND_INDUCTION.get() {
         4
-    } else if calls::name_beq(&k, KIND_CASES.get()) || calls::name_beq(&k, KIND_FUN_INDUCTION.get())
-    {
+    } else if k == *KIND_CASES.get() || k == *KIND_FUN_INDUCTION.get() {
         3
-    } else if calls::name_beq(&k, KIND_FUN_CASES.get()) {
+    } else if k == *KIND_FUN_CASES.get() {
         2
     } else {
         // Lean: `panic!`, whose default is 0.
         calls::lean_panic(&format!(
             "inductionAltsSyntaxPos: Unexpected syntax kind {}",
-            calls::name_to_string(&k)
+            k
         ));
         0
     }
@@ -633,7 +632,7 @@ pub fn get_inductive_val_from_major(
         } else {
             NAME_CASES.get()
         };
-        let tn = calls::name_to_string(tactic_name);
+        let tn = tactic_name.to_string();
         let mut hint = m!(
             "\n\nExplanation: the `",
             tactic_name.clone(),
@@ -1424,15 +1423,15 @@ pub fn check_alt_names(
         }
         match get_alt_name_q(alt_stx) {
             Some(alt_name) => {
-                if !calls::name_beq(&alt_name, NAME_UNDERSCORE.get()) {
-                    if seen.iter().any(|n| calls::name_beq(n, &alt_name)) {
+                if alt_name != *NAME_UNDERSCORE.get() {
+                    if seen.iter().any(|n| *n == alt_name) {
                         let msg = m!("Duplicate alternative name `", alt_name.clone(), "`");
                         crate::tactic::elab::tactic::basic::exports::throw_or_log_error_at(
                             t, alt_stx, msg,
                         )?;
                     } else {
                         seen.push(alt_name.clone());
-                        if !alts.iter().any(|a| calls::name_beq(a.name(), &alt_name)) {
+                        if !alts.iter().any(|a| *a.name() == alt_name) {
                             invalid.push((alt_stx.clone(), alt_name));
                         }
                     }
@@ -1446,7 +1445,7 @@ pub fn check_alt_names(
     }
     let unhandled: Vec<lean_types::lean::message::MessageData> = alts
         .iter()
-        .filter(|a| !seen.iter().any(|n| calls::name_beq(n, a.name())))
+        .filter(|a| !seen.iter().any(|n| n == a.name()))
         .map(|a| m!("`", a.name().clone(), "`"))
         .collect();
     let msg = if unhandled.is_empty() {
@@ -1458,7 +1457,7 @@ pub fn check_alt_names(
         )
     };
     for (alt_stx, alt_name) in invalid {
-        let m2 = if calls::name_beq(&alt_name, &names::anonymous()) {
+        let m2 = if alt_name == names::anonymous() {
             m!("Missing alternative name: ", msg.clone())
         } else {
             m!("Invalid alternative name `", alt_name, "`: ", msg.clone())
@@ -1475,9 +1474,9 @@ pub fn get_user_generalizing_fvar_ids(
 ) -> TacticResult<Vec<FVarId>> {
     t.with_ref_tactic(stx, |t| {
         let k = syntax::kind(stx);
-        let gen_stx = if calls::name_beq(&k, KIND_INDUCTION.get()) {
+        let gen_stx = if k == *KIND_INDUCTION.get() {
             syntax::arg(stx, 3)
-        } else if calls::name_beq(&k, KIND_FUN_INDUCTION.get()) {
+        } else if k == *KIND_FUN_INDUCTION.get() {
             syntax::arg(stx, 2)
         } else {
             // (`missing`, which is none)
@@ -1820,9 +1819,7 @@ pub fn check_for_induction_with_no_alts(
     use lean_types::init::prelude::SyntaxView as V;
     let node = |s: &Syntax, k: &Name| -> Option<Vec<Syntax>> {
         match s.view() {
-            V::Node { kind, args, .. } if calls::name_beq(kind, k) => {
-                Some(args.iter().cloned().collect())
-            }
+            V::Node { kind, args, .. } if kind == k => Some(args.iter().cloned().collect()),
             _ => None,
         }
     };
@@ -2004,7 +2001,7 @@ pub fn get_alt_num_fields_term(
     alt_name: &Name,
 ) -> TacticResult<usize> {
     for a in elim_info.alts_info().iter() {
-        if calls::name_beq(a.name(), alt_name) {
+        if a.name() == alt_name {
             return Ok(small(a.num_fields()));
         }
     }
@@ -2448,10 +2445,7 @@ fn eval_alts_go_with_incremental(
                 let Some(alt_name) = get_alt_name_q(alt_stx) else {
                     continue;
                 };
-                if let Some(i) = alts
-                    .iter()
-                    .position(|a| calls::name_beq(a.name(), &alt_name))
-                {
+                if let Some(i) = alts.iter().position(|a| *a.name() == alt_name) {
                     let alt = alts[i].clone();
                     eval_alts_apply_alt_stx(
                         t,

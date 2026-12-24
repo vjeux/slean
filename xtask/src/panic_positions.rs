@@ -928,7 +928,8 @@ fn helper_site(h: &Helper, args: &[Vec<Tok>]) -> Option<Site> {
         .iter()
         .map(text)
         .collect::<Option<String>>()
-        .filter(|d| is_decl_name(d))?;
+        // (the helper may put what's before the last part itself)
+        .filter(|d| is_decl_name(&format!("M.{d}")))?;
     let msg = h
         .msg
         .as_ref()

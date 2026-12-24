@@ -265,11 +265,6 @@ pub fn try_catch<T>(
 /// A name from its components (`` `a.b.c ``).
 pub use crate::core::rt::names::name as name_of;
 
-/// `n == m` on names (`Name.beq`).
-pub fn name_eq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
 /// `toMessageData s` of a string: `stringToMessageData`.
 pub use crate::core::rt::message::of_str as text;
 

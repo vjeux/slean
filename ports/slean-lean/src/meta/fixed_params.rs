@@ -965,7 +965,7 @@ pub fn get_fixed_params_info(
                         return Ok(());
                     };
                     let Some(callee_idx) = names.iter().position(|d| {
-                        lean_types::externs::init::prelude::name_beq(d, n)
+                        d == n
                     }) else {
                         return Ok(());
                     };

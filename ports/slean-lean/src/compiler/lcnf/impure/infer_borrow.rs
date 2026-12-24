@@ -250,7 +250,7 @@ fn lit_value_is_possible_ref(v: &lean_types::lean::compiler::lcnf::basic::LitVal
 /// `PP.run (PP.ppFVar fvarId)`: the binder name, else (`try .. catch _`) the variable's name.
 fn pp_fvar(m: &mut CompilerM<'_>, f: &FVarId) -> Res<String> {
     let n = lean_obj::except::try_catch(m, |m| get_binder_name(m, f), |_, _| Ok(f.name().clone()))?;
-    Ok(crate::compiler_ir::compiler::old::name_to_string(&n))
+    Ok(n.to_string())
 }
 
 impl Reason<'_> {
@@ -268,10 +268,7 @@ impl Reason<'_> {
             FunctionCallArg(f) => format!("owned function argument {}", pp_fvar(m, f)?),
             FvarCall(f) => format!("argument to closure call {}", pp_fvar(m, f)?),
             PartialApplication(f) => format!("argument to pap {}", pp_fvar(m, f)?),
-            TailCallPreservation(n) => format!(
-                "tail call preservation of {}",
-                crate::compiler_ir::compiler::old::name_to_string(n)
-            ),
+            TailCallPreservation(n) => format!("tail call preservation of {}", n),
             JpArgPropagation(f) => format!("backward propagation from JP {}", pp_fvar(m, f)?),
             JpTailCallPreservation(f) => format!("JP tail call preservation {}", pp_fvar(m, f)?),
             OwnedAnnotation => "Annotated as owned".to_string(),
@@ -890,20 +887,13 @@ impl Flat {
         }
         if self.tracing {
             let f = &self.vars[v as usize];
-            let msg = if blocked {
-                format!(
-                    "user annotation blocked owning {}: {}",
-                    pp_fvar(m, f)?,
-                    self.reason(r).to_string(m)?
-                )
-            } else {
-                format!("own {}: {}", pp_fvar(m, f)?, self.reason(r).to_string(m)?)
+            let what = match blocked {
+                true => "user annotation blocked owning ",
+                false => "own ",
             };
-            crate::core::rt::trace::add_trace(
-                &mut CompilerTrace(m),
-                COMPILER_INFER_BORROW.get(),
-                crate::core::rt::message::of_str(&msg),
-            )?;
+            let msg = crate::m!(what, pp_fvar(m, f)?, ": ", self.reason(r).to_string(m)?);
+            let class = COMPILER_INFER_BORROW.get();
+            crate::core::rt::trace::add_trace(&mut CompilerTrace(m), class, msg)?;
         }
         if !blocked {
             self.owned[v as usize] = true;

@@ -548,20 +548,20 @@ pub fn elab_simp_theorems(
     )?;
     for arg in args {
         let kind = slean_init::core_data::init::prelude::syntax_get_kind(arg.clone());
-        if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_ERASE_T.get()) {
+        if kind == *KIND_SIMP_ERASE_T.get() {
             return crate::core::rt::monad_env::throw_error_at(
                 m,
                 arg,
                 m!("`vcgen simp [...]` cannot erase a theorem"),
             );
-        } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_STAR_T.get()) {
+        } else if kind == *KIND_SIMP_STAR_T.get() {
             let fvars = crate::tactic::meta::tactic::util::get_prop_hyps(m.inner_mut())?;
             for fvar in fvars.iter() {
                 let e = crate::data::vocab::expr::mk_fvar(fvar.clone());
                 let thm = crate::sym::simp::theorems::mk_theorem_from_expr(m.inner_mut(), &e)?;
                 thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
             }
-        } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_LEMMA_T.get()) {
+        } else if kind == *KIND_SIMP_LEMMA_T.get() {
             if !(slean_init::core_data::init::meta::defs::syntax_is_none(
                 &crate::tactic_do::util::arg(arg, 0),
             ) && slean_init::core_data::init::meta::defs::syntax_is_none(
@@ -826,7 +826,7 @@ pub fn mk_context(
     .iter()
     {
         let kind = slean_init::core_data::init::prelude::syntax_get_kind(a.clone());
-        if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_ERASE_V.get()) {
+        if kind == *KIND_SIMP_ERASE_V.get() {
             let before = spec_thms.clone();
             let r: lean_types::Prod<VCGenSpecAttrSpecTheorems, lean_types::Boxed<bool>> =
                 lean_obj::except::try_catch(
@@ -880,7 +880,7 @@ pub fn mk_context(
             if !r.snd().get() {
                 simp_stuff.push(a.clone());
             }
-        } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_LEMMA_V.get()) {
+        } else if kind == *KIND_SIMP_LEMMA_V.get() {
             if !(slean_init::core_data::init::meta::defs::syntax_is_none(
                 &crate::tactic_do::util::arg(a, 0),
             ) && slean_init::core_data::init::meta::defs::syntax_is_none(
@@ -978,7 +978,7 @@ pub fn mk_context(
                     }
                 }
             }
-        } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_STAR_V.get()) {
+        } else if kind == *KIND_SIMP_STAR_V.get() {
             star_arg = true;
             simp_stuff.push(a.clone());
         } else {
@@ -1495,10 +1495,9 @@ pub fn elab_vcgen_discharge(
     let Some(w) = w_q else {
         return Ok(None);
     };
-    if crate::tactic_do::util::name_eq(
-        &slean_init::core_data::init::prelude::syntax_get_kind(w.clone()),
-        KIND_VCGEN_DISCHARGE_GRIND.get(),
-    ) {
+    if slean_init::core_data::init::prelude::syntax_get_kind(w.clone())
+        == *KIND_VCGEN_DISCHARGE_GRIND.get()
+    {
         return Ok(Some(crate::tactic_do::util::arg(w, 0)));
     }
     let msg = m!(

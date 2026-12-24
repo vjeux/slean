@@ -8,7 +8,7 @@
 //! what they mean there (FR78).
 
 use super::compiler_m::throw_error;
-use super::phase_ext::{NKey, with_here};
+use super::phase_ext::with_here;
 use crate::compiler_ir::compiler::two_of_a_name::places;
 use crate::core::rt::core_m::CoreOps as _;
 use crate::core::rt::message::of_str;
@@ -35,7 +35,7 @@ pub(super) struct Here {
     /// Whether the file is of the module system. One that isn't has all of everything that it reaches.
     hides: bool,
     /// The names that several of the modules have ([`env_of::names_taken`]).
-    of_several: FxHashSet<NKey>,
+    of_several: FxHashSet<Name>,
     /// Whether the module at the first place has the declarations of the one at the second ([`has`]).
     had: FxHashMap<(usize, usize), bool>,
 }
@@ -43,10 +43,10 @@ pub(super) struct Here {
 impl Here {
     pub(super) fn of(env: &LeanEnvironment) -> Here {
         let taken = env_of::names_taken(env);
-        let name = |t: &crate::env::const_trie::Taken| crate::env::module_data::name_with(&t.name);
+        let name = |t: &crate::env::const_trie::Taken| lean_types::names::object(&t.name);
         Here {
             hides: env_of::header(env).is_module(),
-            of_several: taken.iter().map(|t| NKey(name(t))).collect(),
+            of_several: taken.iter().map(name).collect(),
             had: FxHashMap::default(),
         }
     }
@@ -80,7 +80,7 @@ impl Here {
         let Some(of) = place(env, n) else {
             return false;
         };
-        (self.of_several.is_empty() || !self.of_several.contains(&NKey(n.clone())))
+        (self.of_several.is_empty() || !self.of_several.contains(n))
             && (of == from
                 || !self.hides
                 || has_declarations(env, of)
@@ -125,8 +125,7 @@ pub(super) fn implements(m: &mut CompilerM<'_>, f: &Name, new: &Name) -> Result<
         return Ok(());
     }
     let names = env_of::all_imported_module_names(&env);
-    let shown = |n: &Name| crate::compiler_ir::compiler::old::name_to_string(n);
-    let module = |i: usize| names.get(i).map(shown).unwrap_or_default();
+    let module = |i: usize| names.get(i).map(Name::to_string).unwrap_or_default();
     let here = match of {
         None => "this file declares another one".to_owned(),
         Some(of) => format!(
@@ -134,7 +133,7 @@ pub(super) fn implements(m: &mut CompilerM<'_>, f: &Name, new: &Name) -> Result<
             module(of)
         ),
     };
-    let (f, new, from) = (shown(f), shown(new), module(from));
+    let from = module(from);
     throw_error(
         m,
         of_str(&format!(

@@ -433,7 +433,7 @@ pub fn build_norm_proof(
     let ty = m.infer_type(proof.clone())?;
     let args = ty.get_app_args();
     let is_eq = args.len() == 3
-        && matches!(ty.get_app_fn().view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, &names::simple("Eq")));
+        && matches!(ty.get_app_fn().view(), ExprView::Const { decl_name, .. } if *decl_name == names::simple("Eq"));
     if !is_eq {
         panic!("unexpected proof type");
     }
@@ -742,7 +742,7 @@ pub mod inst_exports {
                 b.get() as u8
             }
             None => {
-                crate::tactic::calls::lean_panic("index out of bounds");
+                crate::tactic::calls::lean_panic("Error: index out of bounds");
                 inst
             }
         }

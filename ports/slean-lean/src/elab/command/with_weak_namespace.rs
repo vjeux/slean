@@ -2,7 +2,7 @@
 //! Corporation, Apache 2.0): `resolveNamespaceRelative`, `withWeakNamespace` and its command
 //! elaborator.
 
-use lean_obj::{HashEq, LeanLazy, Value};
+use lean_obj::{LeanLazy, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::prelude::*;
 
@@ -15,8 +15,7 @@ static ROOT: LeanLazy<Name> =
     boxed
 )]
 pub fn resolve_namespace_relative(ns: &Name, n: Name) -> Name {
-    if <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(n.as_obj(), ROOT.get().as_obj())
-    {
+    if n == *ROOT.get() {
         return Name::anonymous();
     }
     match n.view() {

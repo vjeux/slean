@@ -18,7 +18,6 @@
 
 use crate::Checker;
 use crate::R;
-use crate::ctx::FOREIGN_FVAR;
 use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
 use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, eqv_key_of, inst};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
@@ -379,13 +378,6 @@ pub trait SynthHost: ArenaCtx {
     ) {
     }
 
-    /// The answers the engine keeps itself ([`EngineQuery`]): this resolution's to its queries with
-    /// metavariables (`open`), which they can mention, else the question's.
-    fn engine_answers<'c>(
-        chk: &'c mut Checker<'_, Self>,
-        open: bool,
-    ) -> &'c mut FxHashMap<EngineQuery, CachedAnswer<Self::Deps>>;
-
     /// `debug.synthInstance.checkCacheHits`: an answer from a cache is searched for again
     /// ([`SynthHost::uncharged`]) and compared.
     fn checks_hits(chk: &Checker<'_, Self>) -> bool;
@@ -620,6 +612,7 @@ pub(crate) fn scoped<'a, C: ArenaCtx, T>(
     let open = &chk.ctx.mctx().open;
     let (locals, insts) = (open.locals.len(), open.insts.len());
     let contexts = chk.ctx.mctx().traced_contexts;
+    let own = crate::Vars::Own.nth(chk.lctx.len());
     let r = k(chk);
     while chk.ctx.mctx().traced_contexts > contexts {
         chk.ctx.mctx_mut().traced_contexts -= 1;
@@ -627,9 +620,15 @@ pub(crate) fn scoped<'a, C: ArenaCtx, T>(
             C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingExit);
         }
     }
-    let open = &mut chk.ctx.mctx_mut().open;
-    open.locals.truncate(locals);
-    open.insts.truncate(insts);
+    let m = chk.ctx.mctx_mut();
+    m.open.insts.truncate(insts);
+    // (Those made here, and those that were made before and entered here.)
+    let entered = m.open.locals.drain(locals..);
+    let entered = entered.filter(|c| c & crate::LOCAL_FVAR != 0);
+    let first = entered
+        .map(|c| slean_term::FVarId(c & !crate::LOCAL_FVAR))
+        .min();
+    m.forget_kept(first.map_or(own, |x| x.min(own)));
     r
 }
 
@@ -761,6 +760,40 @@ pub(crate) fn telescope<C: ArenaCtx, T>(
     scoped(chk, |chk| {
         let (xs, ty) = open_telescope(chk, ty, how)?;
         k(chk, &xs, ty)
+    })
+}
+
+/// `lambdaTelescope e k`
+pub fn lambda_telescope<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
+) -> R<T> {
+    scoped(chk, |chk| {
+        let mut xs = Vec::new();
+        let mut t = e;
+        while let ExprView::Lam(n, d, b, bi) = chk.st.expr_view(t) {
+            let d = chk.instantiate_rev(d, &xs);
+            xs.push(crate::fresh_local(chk, n, d, bi, None));
+            t = b;
+        }
+        let body = chk.instantiate_rev(t, &xs);
+        open_binders(chk, &xs)?;
+        k(chk, &xs, body)
+    })
+}
+
+/// `withLetDecl n ty v k`: `k` with a `let` variable, or for a `have` with one that has no value.
+pub fn with_let_decl<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    (n, ty, v, have): (NameId, ExprId, ExprId, bool),
+    k: impl FnOnce(&mut Checker<'_, C>, ExprId) -> R<T>,
+) -> R<T> {
+    scoped(chk, |chk| {
+        let value = (!have).then_some(v);
+        let x = crate::fresh_local(chk, n, ty, slean_term::BinderInfo::Default, value);
+        open_binders(chk, &[x])?;
+        k(chk, x)
     })
 }
 
@@ -2533,27 +2566,10 @@ fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId
     Ok(false)
 }
 
-/// Runs `k`, which infers the type of a term with metavariables or checks one: Meta keeps neither, and
-/// takes the names of its telescopes each time.
-fn taking_names<C: SynthHost, T>(
-    chk: &mut Checker<'_, C>,
-    k: impl FnOnce(&mut Checker<'_, C>) -> T,
-) -> T {
-    let turned = !chk.ctx.follows_lean_caches() && chk.ctx.follow_lean_caches(true);
-    let r = k(chk);
-    if turned {
-        chk.ctx.follow_lean_caches(false);
-    }
-    r
-}
-
 /// `assignOutParams type result`: `isDefEq type (inferType result)` at default transparency,
 /// synthetic opaque metavariables assignable.
 fn assign_out_params<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId, r: ExprId) -> R<bool> {
-    let rt = match chk.st.expr(r).has_mvar() {
-        true => taking_names(chk, |chk| crate::infer::infer_type(chk, r))?,
-        false => crate::infer::infer_type(chk, r)?,
-    };
+    let rt = crate::infer::infer_type(chk, r)?;
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Default;
     cfg.assign_synthetic_opaque = true;
@@ -2580,9 +2596,7 @@ fn apply_abstract_result<C: SynthHost>(
     }
     let r = inst(chk, r);
     if check_may_have_side_effects(chk, r)? {
-        taking_names(chk, |chk| {
-            crate::check::check_traced(chk, r, Transparency::All)
-        })?;
+        crate::check::check_traced(chk, r, Transparency::All)?;
     }
     Ok(Some(r))
 }
@@ -2664,23 +2678,8 @@ pub fn synth_instance_core<C: SynthHost>(
 /// A query's instance, from a cache or the search.
 fn answer<C: SynthHost>(chk: &mut Checker<'_, C>, q: &Query) -> R<Option<ExprId>> {
     let tracing = C::tracing(chk);
-    // Meta's cache, as the question found it and with what the question added. It may have no name for
-    // a query with metavariables or with variables of the checker's own: the engine keeps those itself.
-    let open = chk.st.expr(q.key).has_mvar();
-    let own = (open || mentions_checker_fvar(chk, q.key, &q.local_insts)).then(|| EngineQuery {
-        local_insts: q.local_insts.clone(),
-        // The cache's keys compare their types with `Expr.eqv`.
-        ty: eqv_key_of(chk, q.key),
-        synth_pending_depth: q.synth_pending_depth,
-        max_result_size: q.max_result_size,
-    });
-    let kept = own
-        .as_ref()
-        .and_then(|own| C::engine_answers(chk, open).get(own).cloned());
-    let found = match kept {
-        Some(a) => Ok(a),
-        None => C::lean_cache_find(chk, q)?,
-    };
+    // Meta's cache, as the question found it and with what the question added.
+    let found = C::lean_cache_find(chk, q)?;
     if tracing {
         let (ty, cached) = (q.ty, found.is_ok());
         C::trace_push(chk, SynthTraceEvent::Cache { ty, cached });
@@ -2700,9 +2699,6 @@ fn answer<C: SynthHost>(chk: &mut Checker<'_, C>, q: &Query) -> R<Option<ExprId>
                 deps: deps_so_far(chk),
             };
             C::lean_cache_add(chk, q, slot, &a)?;
-            if let Some(own) = own {
-                C::engine_answers(chk, open).insert(own, a);
-            }
             out
         }
     };
@@ -2751,20 +2747,10 @@ fn check_hit<C: SynthHost>(
     r
 }
 
-/// `synthPending m`: resolves the instance a synthetic metavariable `m` stands for, whether it
+/// `synthPending m` (`synthPendingImp`): resolves the instance a synthetic metavariable `m` stands for, whether it
 /// was assigned.
 pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
-    chk.with_inc_rec_depth(|chk| synth_mvar(chk, m, true))
-}
-
-/// `synthesizeInstMVarCore m` (the elaborator's `mkInstMVar`, `synthesizeAppInstMVars` and
-/// `synthesizeSyntheticMVars`): [`synth_pending`] at the current `synthPendingDepth`, without
-/// `withIncSynthPending` or its bound (spec 023 FR34). Its search may still resolve instances
-/// pending in its unifications (`synthPending`, at depth 1): run one level deeper, a search that
-/// needs one (`Algebra.to_smulCommClass`'s `Algebra` instance) failed, and a later instance that
-/// needs none answered instead.
-pub fn synth_inst_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
-    synth_mvar(chk, m, false)
+    chk.with_inc_rec_depth(|chk| synth_mvar(chk, m))
 }
 
 /// `mvarId.withContext k` for a metavariable of the local context `lctx`: its declarations and its
@@ -2780,9 +2766,8 @@ fn with_context<C: SynthHost, T>(
     }
 }
 
-/// [`synth_pending`] (`pending`: `synthPendingImp`, under `withIncSynthPending`) or
-/// [`synth_inst_mvar`].
-fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) -> R<bool> {
+/// [`synth_pending`], but for its frame of recursion.
+fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
     crate::trace(|| format!("synthPending {}", chk.pp(m)));
     let idx = crate::decl_index(chk, m)?;
     let d = &chk.ctx.mctx().decls()[idx];
@@ -2790,45 +2775,38 @@ fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) 
         return Ok(false);
     }
     let (ty, lctx) = (d.ty, d.lctx.clone());
-    with_context(chk, &lctx, |chk| synth_of_type(chk, m, ty, pending))
+    with_context(chk, &lctx, |chk| synth_of_type(chk, m, ty))
 }
 
 /// [`synth_mvar`] in the context of the metavariable `m`, of type `ty`.
-fn synth_of_type<C: SynthHost>(
-    chk: &mut Checker<'_, C>,
-    m: ExprId,
-    ty: ExprId,
-    pending: bool,
-) -> R<bool> {
+fn synth_of_type<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, ty: ExprId) -> R<bool> {
     if is_class(chk, ty)?.is_none() {
         return Ok(false);
     }
-    if pending {
-        // `getRecordedOption maxSynthPendingDepth`
-        chk.ctx
-            .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
-        let outer = chk.ctx.config();
-        let too_deep = outer.synth_pending_depth.read(&*chk.ctx)
-            > outer.max_synth_pending_depth.read(&*chk.ctx);
-        if C::tracing(chk) {
-            C::trace_push(
-                chk,
-                if too_deep {
-                    SynthTraceEvent::SynthPendingTooDeep
-                } else {
-                    SynthTraceEvent::SynthPending(m)
-                },
-            );
-        }
-        if too_deep {
-            C::record_synth_pending_failure(chk, ty);
-            return Ok(false);
-        }
+    // `getRecordedOption maxSynthPendingDepth`
+    chk.ctx
+        .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
+    let outer = chk.ctx.config();
+    let too_deep =
+        outer.synth_pending_depth.read(&*chk.ctx) > outer.max_synth_pending_depth.read(&*chk.ctx);
+    if C::tracing(chk) {
+        C::trace_push(
+            chk,
+            if too_deep {
+                SynthTraceEvent::SynthPendingTooDeep
+            } else {
+                SynthTraceEvent::SynthPending(m)
+            },
+        );
     }
-    // `withIncSynthPending` (`synthPending` only), then `synthInstance?`; a stuck search answers
-    // none (`catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`,
-    // `trySynthInstance`'s `.undef`: tried again later).
-    let Some(Some(v)) = try_synth_instance(chk, ty, pending)? else {
+    if too_deep {
+        C::record_synth_pending_failure(chk, ty);
+        return Ok(false);
+    }
+    // `withIncSynthPending`, then `catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`
+    let mut cfg = outer;
+    cfg.synth_pending_depth = (cfg.synth_pending_depth.read(&*chk.ctx) + 1).into();
+    let Some(v) = C::with_config(chk, cfg, |chk| try_synth_instance(chk, ty))? else {
         return Ok(false);
     };
     crate::trace(|| {
@@ -2846,66 +2824,16 @@ fn synth_of_type<C: SynthHost>(
     Ok(true)
 }
 
-/// `synthInstance? ty` under `synthInstanceConfig` (the whole configuration replaced) and
-/// `withInTypeClassResolution` (after `withIncSynthPending` when `inc_pending`): `Some(answer)`, or
-/// `None` for a stuck search (`.undef`).
-fn try_synth_instance<C: SynthHost>(
-    chk: &mut Checker<'_, C>,
-    ty: ExprId,
-    inc_pending: bool,
-) -> R<Option<Option<ExprId>>> {
-    let mut cfg = crate::rules::synth_instance_config(chk.ctx.config());
-    if inc_pending {
-        cfg.synth_pending_depth = (cfg.synth_pending_depth.read(&*chk.ctx) + 1).into();
-    }
+/// `trySynthInstance ty` at the current position: `synthInstance?` under its own configuration, none where the search is stuck
+/// (`.undef`), too.
+pub fn try_synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
+    let cfg = crate::rules::synth_instance_config(chk.ctx.config());
     match C::with_config(chk, cfg, |chk| synth_instance(chk, ty)) {
-        Ok(r) => Ok(Some(r)),
         // `catchInternalId` puts nothing back: the search's context and each `isDefEq` that throws
         // restore themselves.
         Err(e) if crate::is_stuck(&e) => Ok(None),
-        Err(e) => Err(e),
+        r => r,
     }
-}
-
-/// A nested query whose answer the engine keeps itself ([`SynthHost::engine_answers`]): the parts of
-/// Lean's raw key (`SynthInstanceCacheKey`) that can differ within a question. A variable of the
-/// checker's own is named by its number, no other variable's in the question, as Lean's `FVarId`: a
-/// telescope opened again asks again, and one variable's query gets the answer it got before.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct EngineQuery {
-    /// `localInsts`
-    pub local_insts: Vec<(NameId, ExprId)>,
-    /// `type` (the cache key's: output parameters erased)
-    pub ty: ExprId,
-    /// `synthPendingDepth`
-    pub synth_pending_depth: u32,
-    /// `maxResultSize`
-    pub max_result_size: usize,
-}
-
-/// Whether `trySynthInstance ty` at the current position names a variable of the checker's own, in
-/// `ty` or a local instance ([`mentions_checker_fvar`]).
-pub fn names_checker_fvar<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> bool {
-    let insts = local_instances(chk);
-    mentions_checker_fvar(chk, ty, &insts)
-}
-
-/// Whether `e` or the local instances `insts` mention a variable of the checker's own (a
-/// telescope's), which Lean's code has no name for.
-pub(crate) fn mentions_checker_fvar<C: ArenaCtx>(
-    chk: &Checker<'_, C>,
-    e: ExprId,
-    insts: &[(NameId, ExprId)],
-) -> bool {
-    let checker = |i: u32| i & FOREIGN_FVAR == 0 && i != WILD_FVAR;
-    if insts
-        .iter()
-        .any(|&(_, x)| matches!(chk.st.expr_view(x), ExprView::FVar(FVarId(i)) if checker(i)))
-    {
-        return true;
-    }
-    let own = |x| matches!(chk.st.expr_view(x), ExprView::FVar(FVarId(i)) if checker(i));
-    walk::find(&chk.st, e, |_, n| n.has_own_fvar(), own)
 }
 
 /// `SynthNorm.Context` on the arena: the free-variable normalization of a `.noMVars` query's type and of the local

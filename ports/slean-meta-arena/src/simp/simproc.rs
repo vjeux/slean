@@ -250,15 +250,8 @@ fn norm_field_inv<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         return Ok(Step::Continue(None));
     };
     let (alpha, a) = (args[0], args[2]);
-    // `isNotFieldQuick α`: the head constant in `notField` (as Lean lists it: no `UInt64`).
-    const NOT_FIELD: &[&str] = &[
-        "Nat", "Int", "BitVec", "UInt8", "UInt16", "UInt32", "Int64", "Int8", "Int16", "Int32",
-    ];
-    if let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(alpha)) {
-        let s = chk.st.name_to_string(c);
-        if NOT_FIELD.contains(&s.as_str()) {
-            return Ok(Step::Continue(None));
-        }
+    if is_not_field_quick(chk, alpha) {
+        return Ok(Step::Continue(None));
     }
     // `match_expr a with | NatCast.natCast _ _ _ | OfNat.ofNat _ _ _ => return .continue`
     if crate::simp_arith::match_app_pure(chk, a, name!("NatCast.natCast"), 3).is_some()
@@ -2376,6 +2369,29 @@ fn expand_pow01<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     }))
 }
 
+/// `isNotFieldQuick α`: whether the type's head constant is one of `notField`, as Lean lists them (`Int64` twice, and no
+/// `UInt64`).
+fn is_not_field_quick<C: SimpHost>(chk: &mut Checker<'_, C>, alpha: ExprId) -> bool {
+    const NOT_FIELD: [NameLit; 10] = [
+        name!("Nat"),
+        name!("Int"),
+        name!("BitVec"),
+        name!("UInt8"),
+        name!("UInt16"),
+        name!("UInt32"),
+        name!("Int64"),
+        name!("Int8"),
+        name!("Int16"),
+        name!("Int32"),
+    ];
+    let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(alpha)) else {
+        return false;
+    };
+    NOT_FIELD
+        .into_iter()
+        .any(|lit| crate::terms::name(chk, lit) == c)
+}
+
 /// `expandDiv`: `a / b` in a `Grind.Field` (not one of `isNotFieldQuick`'s types) is
 /// `a * b⁻¹` (`Grind.Field.div_eq_mul_inv`).
 fn expand_div<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
@@ -2383,15 +2399,8 @@ fn expand_div<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         return Ok(Step::Continue(None));
     };
     let (alpha, beta, gamma, x, y) = (a[0], a[1], a[2], a[4], a[5]);
-    // `isNotFieldQuick α` (its list names `Int64` twice and not `UInt64`).
-    const NOT_FIELD: [&str; 10] = [
-        "Nat", "Int", "BitVec", "UInt8", "UInt16", "UInt32", "Int64", "Int8", "Int16", "Int32",
-    ];
-    if let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(alpha)) {
-        let s = chk.st.name_to_string(c);
-        if NOT_FIELD.contains(&s.as_str()) {
-            return Ok(Step::Continue(None));
-        }
+    if is_not_field_quick(chk, alpha) {
+        return Ok(Step::Continue(None));
     }
     if !crate::defeq::is_def_eq(chk, alpha, beta)? || !crate::defeq::is_def_eq(chk, alpha, gamma)? {
         return Ok(Step::Continue(None));

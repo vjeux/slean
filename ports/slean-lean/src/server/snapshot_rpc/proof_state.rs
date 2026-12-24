@@ -727,7 +727,11 @@ fn proof_axioms<'a>(
     parent: &LeanEnvironment,
     consts: impl Iterator<Item = &'a Name>,
 ) -> (Vec<String>, Option<String>) {
-    const STANDARD: [&str; 3] = ["propext", "Classical.choice", "Quot.sound"];
+    let standard = [
+        lean_name!("propext"),
+        lean_name!("Classical.choice"),
+        lean_name!("Quot.sound"),
+    ];
     let kparent = crate::env::environment::to_kernel_env(parent.clone());
     // `pure` for `collectAxioms`' continuation: the axioms themselves.
     let pure = lean_obj::closure::Closure::from_fn(2, |args| args[1].clone());
@@ -742,23 +746,16 @@ fn proof_axioms<'a>(
             env.clone().into_obj(),
         );
         for a in LArray::<Name>::from_obj(r).iter() {
-            let s = crate::server::support::name_to_string(a)
-                .as_str()
-                .to_string();
-            if s == "sorryAx" {
+            if *a == lean_name!("sorryAx") {
                 if added_sorry.is_none()
                     && crate::env::environment::kernel_find_q(kparent.clone(), c.clone())
                         .get()
                         .is_none()
                 {
-                    added_sorry = Some(
-                        crate::server::support::name_to_string(c)
-                            .as_str()
-                            .to_string(),
-                    );
+                    added_sorry = Some(c.to_string());
                 }
-            } else if !STANDARD.contains(&s.as_str()) {
-                out.insert(s);
+            } else if !standard.contains(a) {
+                out.insert(a.to_string());
             }
         }
     }
@@ -828,11 +825,7 @@ fn recursive_reference(
             )
         {
             let n = crate::data::vocab::local_context::user_name(&d);
-            return Ok(Some(
-                crate::server::support::name_to_string(&n)
-                    .as_str()
-                    .to_string(),
-            ));
+            return Ok(Some(n.to_string()));
         }
     }
     Ok(None)
@@ -972,7 +965,7 @@ pub fn run_candidate(
                     {
                         s.not_closed = Some(format!(
                             "circular: the proof uses `{}`, the declaration being proved",
-                            crate::server::support::name_to_string(d.get()).as_str()
+                            d.get()
                         ));
                         break;
                     }

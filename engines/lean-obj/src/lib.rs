@@ -81,7 +81,8 @@ pub mod threads;
 pub use containers::{ArrayMut, LArray, LString, LTask, LThunk, Nat};
 pub use num::Int;
 pub use obj::{
-    Ctor, CtorInit, CtorMut, HashEq, Kind, Lean, Obj, Value, retype, retype_ref, retype_result,
+    Ctor, CtorInit, CtorMut, HashEq, Kind, Lean, Obj, Shown, Value, retype, retype_ref,
+    retype_result,
 };
 pub use ptrmap::{PtrMap, PtrSet};
 pub use sarray::{LByteArray, LFloat32Array, LFloatArray, LScalarArray};

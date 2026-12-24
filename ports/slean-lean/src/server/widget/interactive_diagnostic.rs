@@ -32,6 +32,7 @@ use lean_types::lean::widget::interactive_diagnostic::{
 use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextView};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption, Prod};
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 type InteractiveMessage = TaggedText<MsgEmbed>;
 
@@ -628,7 +629,7 @@ pub fn msg_to_interactive_diagnostic(
     };
     let kind = crate::data::vocab::message_inline::misc::message_kind(&m);
     let code = match crate::data::vocab::message::error_name_of_kind_q(&kind).get() {
-        Some(n) => LOption::some(DiagnosticCode::string(support::name_to_string(n))),
+        Some(n) => LOption::some(DiagnosticCode::string(name_to_string(n.clone(), true))),
         None => LOption::none(),
     };
     DiagnosticWith::mk(

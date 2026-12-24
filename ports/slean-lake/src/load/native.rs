@@ -19,14 +19,16 @@
 
 use super::resolve::{
     add_dep_package_log, array, entry_name, field, git_entry_repos, map_find, map_insert, name_eq,
-    name_str_raw, opt, path_str, pkg_base_name, pkg_dep_configs, set_dep_idxs, str_of,
-    update_dep_pkgs, ws_dir, ws_packages, ws_size,
+    opt, path_str, pkg_base_name, pkg_dep_configs, set_dep_idxs, str_of, update_dep_pkgs, ws_dir,
+    ws_packages, ws_size,
 };
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::containers::OptionApi as _;
+use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::lake::config::dependency::{Dependency, DependencyApi as _, DependencySrcView};
 use lean_types::lake::load::manifest::{PackageEntry, PackageEntryApi as _, PackageEntrySrcView};
+use lean_types::names;
 use std::path::PathBuf;
 
 lean_obj::import! {
@@ -352,7 +354,7 @@ fn materialize_deps(n: &mut Native, ws: Obj, manifest: &Obj) -> Result<Obj, Fall
             if name_eq(pkg_base_name(&pkg), dep_name) {
                 return Err(Fallback::LoadFailed(format!(
                     "{} requires itself",
-                    name_str_raw(dep_name)
+                    names::unquoted(Name::cast_ref(dep_name))
                 )));
             }
             // `field(dep, 4)`: the `[[require]]`'s `options`, the dependency's `lakeOpts`.
@@ -362,7 +364,7 @@ fn materialize_deps(n: &mut Native, ws: Obj, manifest: &Obj) -> Result<Obj, Fall
             let Some(entry) = map_find(&pkg_entries, dep_name) else {
                 return Err(Fallback::StaleManifest(format!(
                     "dependency '{}' not in manifest",
-                    name_str_raw(dep_name)
+                    names::unquoted(Name::cast_ref(dep_name))
                 )));
             };
             let mat = materialize(n, &entry, &ws_dir_s, &rel_pkgs_dir)?;
@@ -375,7 +377,9 @@ fn materialize_deps(n: &mut Native, ws: Obj, manifest: &Obj) -> Result<Obj, Fall
                 false,
                 LArray::<Obj>::new().into_obj(),
             );
-            ws = n.step(r, || format!("package {}", name_str_raw(dep_name)))?;
+            ws = n.step(r, || {
+                format!("package {}", names::unquoted(Name::cast_ref(dep_name)))
+            })?;
             dep_idxs.push(ws_idx);
         }
         ws = set_dep_idxs(ws, &pkg, dep_idxs);
@@ -401,7 +405,7 @@ fn empty_options() -> Obj {
 fn validate_manifest(pkg_entries: &Obj, deps: &LArray<Obj>) -> Result<(), Fallback> {
     for dep in deps.iter() {
         let dep = Dependency::cast_ref(dep);
-        let dep_name = name_str_raw(dep.name().as_obj());
+        let dep_name = names::unquoted(dep.name());
         let stale = |what: &str| Err(Fallback::StaleManifest(format!("{what} of '{dep_name}'")));
         let Some(src) = dep.src_q().get() else {
             continue;
@@ -441,7 +445,10 @@ fn lean_config(entry: &Obj, ws_dir: &str, rel_pkgs_dir: &str) -> Option<String> 
     let rel_pkg_dir = match PackageEntry::cast_ref(entry).src().view() {
         PackageEntrySrcView::Path { dir, .. } => path_str(dir.as_obj()),
         PackageEntrySrcView::Git { sub_dir_q, .. } => {
-            let repo = join_rel(rel_pkgs_dir, &name_str_raw(entry_name(entry)));
+            let repo = join_rel(
+                rel_pkgs_dir,
+                &names::unquoted(Name::cast_ref(entry_name(entry))),
+            );
             match sub_dir_q.get() {
                 Some(sub) => join_rel(&repo, &path_str(sub.as_obj())),
                 None => repo,
@@ -462,7 +469,7 @@ fn materialize(
     rel_pkgs_dir: &str,
 ) -> Result<Obj, Fallback> {
     use crate::load::resolve::join_rel;
-    let pretty = name_str_raw(entry_name(entry));
+    let pretty = names::unquoted(Name::cast_ref(entry_name(entry)));
     // Read through the typed view, whose layout is Lean's (abi-verify): `path`'s `copy` came with
     // Lean v4.35.0, and a read of it by its offset on an older version's object, which has no such
     // byte, stopped every build of a package with a path requirement once it had a manifest.

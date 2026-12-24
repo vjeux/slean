@@ -2,6 +2,7 @@
 //! alternatives, counterexamples and problems, and `toPattern`.
 
 use crate::core::rt::message::{indent_d, indent_expr, of_expr, of_format, of_name, of_str};
+use crate::data::vocab::expr_odb::get_arg;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta_match::match_::named_patterns::{is_named_pattern_q, mk_named_pattern};

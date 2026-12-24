@@ -178,9 +178,9 @@ fn names_print_with_leans_escapes() {
         assert_eq!(got.get().map(|v| v.as_str()), want, "{part:?}");
     }
     // A component that would print as a token is escaped (`toStringWithToken`).
-    let ab = to_string_with_token_fn(&name(&["a", "b"]), true, &mut |t| t.as_str() == "a.b");
+    let ab = to_string_with_token_fn(&name(&["a", "b"]), true, &mut |t| t == b"a.b");
     assert_eq!(ab.as_str(), "a.«b»");
-    let a = to_string_with_token_fn(&name(&["a"]), true, &mut |t| t.as_str() == "a");
+    let a = to_string_with_token_fn(&name(&["a"]), true, &mut |t| t == b"a");
     assert_eq!(a.as_str(), "«a»");
 }
 

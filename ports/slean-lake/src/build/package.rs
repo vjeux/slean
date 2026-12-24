@@ -219,15 +219,6 @@ pub fn package_rec_collect_default_modules(
     })
 }
 
-fn name_s(n: &Obj) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(
-        Name::cast_ref(n).clone(),
-        true,
-    )
-    .as_str()
-    .to_string()
-}
-
 /// The workspace's Lake environment (`BuildContext` field 1, `Workspace` field 0).
 fn lake_env(ctx: &Obj) -> Obj {
     field(field(ctx, 1), 0).clone()
@@ -351,8 +342,8 @@ fn opt_facet_details(this: &Obj, facet: &Name, ctx: &Obj) -> String {
     if is_verbose(ctx) {
         format!(
             " (see '{}:{}' for details)",
-            name_s(field(this, 1)),
-            name_s(crate::util::name::erase_head(facet.clone()).as_obj())
+            Name::cast_ref(field(this, 1)),
+            Name::cast_ref(crate::util::name::erase_head(facet.clone()).as_obj())
         )
     } else {
         " (run with '-v' for details)".to_string()
@@ -451,7 +442,7 @@ pub fn package_rec_build_extra_dep_targets(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    let base = name_s(field(&this, 1));
+    let base = Name::cast_ref(field(&this, 1)).to_string();
     let caption = LString::new(&format!("{base}:extraDep"));
     crate::build::register::with_register_job_rs(
         DATA_KIND_UNIT_P.get().clone(),

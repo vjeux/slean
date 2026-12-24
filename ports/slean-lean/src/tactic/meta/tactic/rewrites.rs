@@ -2,6 +2,7 @@
 //! candidate rewrites from the hypotheses and the lazy discrimination tree, tried in order.
 
 use crate::core::rt::views::ExprExt;
+use crate::data::vocab::expr_odb::get_arg;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
@@ -51,14 +52,7 @@ const BACKWARD_WEIGHT: u64 = 1;
 
 fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
     e.get_app_num_args() == arity
-        && matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
-}
-
-fn get_arg(e: &Expr, i: usize) -> Expr {
-    e.get_app_args()
-        .get(i)
-        .cloned()
-        .unwrap_or_else(calls::default_expr)
+        && matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 /// `rewriteResultLemma r`: the rewrite's lemma, read off its `congrArg` proof.
@@ -96,8 +90,8 @@ pub fn local_hypotheses(
         let fn_args = (ty.get_app_fn(), ty.get_app_num_args());
         let is_rel = match fn_args.0.view() {
             ExprView::Const { decl_name, .. } => {
-                (calls::name_beq(decl_name, NAME_EQ.get()) && fn_args.1 == 3)
-                    || (calls::name_beq(decl_name, NAME_IFF.get()) && fn_args.1 == 2)
+                (decl_name == NAME_EQ.get() && fn_args.1 == 3)
+                    || (decl_name == NAME_IFF.get() && fn_args.1 == 2)
             }
             _ => false,
         };
@@ -829,14 +823,10 @@ fn add_import(
                     .collect();
                 let sides = match f.view() {
                     ExprView::Const { decl_name, .. } => {
-                        if calls::name_beq(decl_name, &crate::core::rt::names::name(&["Eq"]))
-                            && args.len() == 3
-                        {
+                        if *decl_name == crate::core::rt::names::name(&["Eq"]) && args.len() == 3 {
                             Some((args[1].clone(), args[2].clone()))
-                        } else if calls::name_beq(
-                            decl_name,
-                            &crate::core::rt::names::name(&["Iff"]),
-                        ) && args.len() == 2
+                        } else if *decl_name == crate::core::rt::names::name(&["Iff"])
+                            && args.len() == 2
                         {
                             Some((args[0].clone(), args[1].clone()))
                         } else {

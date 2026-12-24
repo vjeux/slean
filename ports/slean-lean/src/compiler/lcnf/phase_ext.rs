@@ -78,25 +78,6 @@ fn decl_name(decl: &Decl) -> &Name {
     decl.to_signature().name()
 }
 
-/// A name as a Rust hash-map key (Lean's `Hashable Name` and `BEq Name`).
-pub(super) struct NKey(pub(super) Name);
-
-impl PartialEq for NKey {
-    fn eq(&self, other: &Self) -> bool {
-        use slean_rt::containers::key::Key as _;
-        self.0.key_eq(&other.0)
-    }
-}
-
-impl Eq for NKey {}
-
-impl std::hash::Hash for NKey {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        use slean_rt::containers::key::Key as _;
-        h.write_u64(self.0.key_hash());
-    }
-}
-
 /// What a name's imported lookup found: not an imported name, or its module's entry (`None`: the
 /// module lacks it).
 #[derive(Clone)]
@@ -110,7 +91,7 @@ enum Imported {
 /// from it shares the header object).
 #[derive(Default)]
 struct ImportedCache {
-    map: slean_base::hash::table::FxHashMap<(usize, usize, NKey), Imported>,
+    map: slean_base::hash::table::FxHashMap<(usize, usize, Name), Imported>,
     /// What was asked of the modules that each header lists.
     here: slean_base::hash::table::FxHashMap<usize, Here>,
     /// The headers the keys name, kept alive so that no other header reuses an address.
@@ -198,7 +179,7 @@ fn find_entry_native<T: Value>(
     let pext = environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
     let inst = empty_state_inst();
     let header = env.base().private().header().as_obj();
-    let key = (header.addr(), ext.addr(), NKey(n.clone()));
+    let key = (header.addr(), ext.addr(), n.clone());
     let cached =
         IMPORTED.with_fresh(|c| c.borrow().current().and_then(|c| c.map.get(&key).cloned()));
     let imported = match cached {
@@ -823,12 +804,11 @@ pub fn get_impure_decl_indices(
     let size =
         lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::cast_ref(st.field(1)).size();
     // `Std.HashSet.ofArray targets`: only its membership is read.
-    let target_set: slean_base::hash::table::FxHashSet<NKey> =
-        targets.iter().map(|n| NKey(n.clone())).collect();
+    let target_set: slean_base::hash::table::FxHashSet<Name> = targets.iter().cloned().collect();
     let mut map = Indices::with_capacity(size);
     let mut i = size;
     for name in names.iter() {
-        if target_set.contains(&NKey(name.clone())) {
+        if target_set.contains(name) {
             map = map.insert(name.clone(), lean_obj::Nat::small(i));
         }
         if i == 0 {

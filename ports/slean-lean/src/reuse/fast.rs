@@ -6,7 +6,7 @@
 //! that need no Lean objects: where the edit is, and whether a later command's recorded reads
 //! (slean-record, collected with the tasks it spawned) touch what the edited command changed.
 
-use slean_base::names;
+use slean_base::names::Name;
 use slean_record::{ConstPart, Fp, Read, Recording};
 use std::collections::{HashMap, HashSet};
 
@@ -66,9 +66,8 @@ pub fn edited_commands(spans: &[(usize, usize)], e: &Edit) -> Option<(usize, usi
 /// (`foo` in `foo.mp`, `List.foo` or `:= foo`, not in `foobar`). A later command that names a
 /// declaration whose statement changed may read it where recordings do not see (a message that
 /// formats the declaration's signature when it is printed, after its command).
-pub fn mentions(text: &str, name: &str) -> bool {
-    let last = names::printed(name).last();
-    let last = last.map_or_else(String::new, |part| part.to_string());
+pub fn mentions(text: &str, name: &Name) -> bool {
+    let last = name.last().map_or_else(String::new, |p| p.to_string());
     if last.is_empty() {
         return false;
     }
@@ -92,7 +91,7 @@ pub struct Changed {
     /// some keys did (`None`: any key may have).
     pub exts: HashMap<Fp, Option<HashSet<Fp>>>,
     /// Names of the changed constants and extensions, for the fast path's reasons.
-    pub names: HashMap<Fp, String>,
+    pub names: HashMap<Fp, Name>,
     /// Extensions keyed by declaration whose whole-state readers only look at the declarations
     /// at or after their own command (Lean's `declRangeExt`: the linters' `getNamesFrom` and
     /// `Position.getDeclsAfter`): a change to the keys of the edited command's declarations,
@@ -130,7 +129,12 @@ impl Changed {
 
 /// A read as a reason: the constant or extension it names (from what the edited commands changed).
 pub fn read_name(r: &Read, changed: &Changed) -> String {
-    let named = |fp: &u128| changed.names.get(fp).cloned().unwrap_or_default();
+    let named = |fp: &u128| {
+        changed
+            .names
+            .get(fp)
+            .map_or_else(String::new, Name::to_string)
+    };
     match r {
         Read::Const { name, part } => format!("{part:?} of {}", named(name)),
         Read::Consts { part } => format!("{part:?} of every constant"),
@@ -212,8 +216,8 @@ pub fn conflict_of_part(rec: &Recording, changed: &Changed) -> Option<String> {
 /// exactly on a context of `diff` (a 32-bit hash collision) is not ruled out here, and the full
 /// run in the background still compares the reports.
 pub fn quot_contexts_kept(
-    diff: &[(String, u64)],
-    taken: &HashSet<(String, u64)>,
+    diff: &[(Name, u64)],
+    taken: &HashSet<(Name, u64)>,
     hints: &[u64],
 ) -> bool {
     diff.iter().all(|(m, idx)| {

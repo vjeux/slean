@@ -1,8 +1,10 @@
-//! Lean's `Name` of a name that stands in slean's source (spec 002 FR44).
+//! Lean's `Name` and the parts of a name, of which each form of a name is made (spec 002 FR44, FR45): Lean's object of a name that
+//! stands in slean's source or that slean keeps, and the parts, the text and the kept form of an object.
 
-use crate::init::prelude::{Name, NameApi as _};
-use lean_obj::{LString, Nat};
+use crate::init::prelude::{Name, NameApi as _, NameView, kinds};
+use lean_obj::{LString, Nat, Obj, Shown, Value as _};
 use slean_base::names::{self, NameLit, Part};
+use std::fmt;
 
 /// The name `lit`, made at this call.
 pub fn of(lit: NameLit) -> Name {
@@ -28,5 +30,82 @@ pub fn with(n: Name, part: Part<'_>) -> Name {
             n,
             Nat::from_decimal(digits.as_bytes()).expect("a part's digits"),
         ),
+        Part::NoText(_) => Name::str(n, LString::from_bytes(part.as_bytes().unwrap_or_default())),
+    }
+}
+
+/// The name that slean keeps as `name`.
+pub fn object(name: &names::Name) -> Name {
+    name.parts().fold(Name::anonymous(), with)
+}
+
+/// The name `n`, for a table of slean's own.
+pub fn kept(n: &Name) -> names::Name {
+    parts(n, |parts| parts.iter().copied().collect())
+}
+
+/// What `f` makes of the parts of `n`, the first one first.
+pub fn parts<R>(n: &Name, f: impl FnOnce(&[Part<'_>]) -> R) -> R {
+    // (a part borrows the digits of a number from 2^64 on)
+    let digits = |n: &Name| match n.view() {
+        NameView::Num { i, .. } if i.to_u64().is_none() => Some(i.to_string()),
+        _ => None,
+    };
+    let digits: Vec<String> = ends(n).filter_map(digits).collect();
+    let mut digits = digits.iter();
+    let mut parts = Vec::new();
+    for n in ends(n) {
+        match n.view() {
+            NameView::Str { str, .. } => parts.push(match str.is_text() {
+                true => Part::Str(str.as_str()),
+                false => Part::of_bytes(str.as_bytes()),
+            }),
+            NameView::Num { i, .. } => match i.to_u64() {
+                Some(i) => parts.push(Part::Num(i)),
+                None => parts.extend(digits.next().map(|digits| Part::Big(digits))),
+            },
+            _ => {}
+        }
+    }
+    parts.reverse();
+    f(&parts)
+}
+
+/// `n`, its prefix, that one's, and so on, to the name of its first part alone.
+fn ends(n: &Name) -> impl Iterator<Item = &Name> {
+    let mut next = Some(n);
+    std::iter::from_fn(move || {
+        let end = next?;
+        next = match end.view() {
+            NameView::Str { pre, .. } | NameView::Num { pre, .. } => Some(pre),
+            _ => None,
+        };
+        next.map(|_| end)
+    })
+}
+
+/// Whether `n` is the name `lit`. No name is made for it.
+pub fn is(n: &Name, lit: NameLit) -> bool {
+    parts(n, |parts| lit.is(parts.iter().copied()))
+}
+
+/// The last part of `n` that is a string, as it reads ([`names::last_text`]).
+pub fn last_text(n: &Name) -> Option<&str> {
+    ends(n).find_map(|n| match n.view() {
+        NameView::Str { str, .. } => Some(str.as_str()),
+        _ => None,
+    })
+}
+
+/// The text of `n` without quotes, `Name.toString (escape := false)`. With them it's what [`Display`](fmt::Display) gives.
+pub fn unquoted(n: &Name) -> String {
+    parts(n, |parts| names::text(parts, false))
+}
+
+/// Lean's `Name.toString`.
+impl Shown for kinds::Name {
+    fn show(n: &Obj, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let text = |parts: &[Part<'_>]| names::text(parts, true);
+        f.pad(&parts(Name::cast_ref(n), text))
     }
 }

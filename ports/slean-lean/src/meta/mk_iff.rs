@@ -153,7 +153,7 @@ pub fn nth_constructor(
             if ctors.len() != e {
                 let s = format!(
                     "{} tactic works for inductive types with exactly {e} constructors",
-                    name_to_string(name)
+                    name
                 );
                 return crate::meta::tactic_util::exports::throw_tactic_ex(
                     m,
@@ -188,12 +188,6 @@ pub fn nth_constructor(
             .map(|_| Vec::new())
         }
     })
-}
-
-fn name_to_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
 }
 
 /// `select m n goal`.

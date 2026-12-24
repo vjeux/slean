@@ -4,8 +4,8 @@
 use lean_obj::{LArray, LString, LThunk, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
 use slean_lean::env::const_trie::{
-    Component, Taken, collect_duplicates, first_entry, merge_module_trees_lazy, of_arrays,
-    of_names, taken_names,
+    Taken, collect_duplicates, first_entry, merge_module_trees_lazy, of_arrays, of_names,
+    taken_names,
 };
 use slean_rt::containers::const_trie as rt;
 
@@ -59,7 +59,10 @@ fn of_arrays_builds_leans_tree() {
     );
     let (tag, key, cs) = node(&t);
     assert_eq!((tag, key.ctor().is_none(), cs.len()), (1, true, 2));
-    let hashes: Vec<u64> = cs.iter().map(|c| rt::name_hash(rt::trie_key(c))).collect();
+    let hashes: Vec<u64> = cs
+        .iter()
+        .map(|c| slean_rt::containers::name::hash_of(rt::trie_key(c)))
+        .collect();
     assert!(hashes.is_sorted(), "children in key hash order: {hashes:?}");
     let find = |n: &str| rt::trie_find(&t, &name(n)).and_then(Obj::unbox);
     assert_eq!(
@@ -184,8 +187,8 @@ fn the_names_another_module_took_are_noted() {
         all
     };
     let name = |module, name: &str, by| {
-        let parts = name.split('.').map(|p| Component::Str(p.to_string()));
-        (module, parts.collect::<Vec<_>>(), by)
+        let name: slean_base::names::Name = slean_base::names::printed(name).collect();
+        (module, name, by)
     };
     assert_eq!(
         taken(&of(&consts, true), &of(&extra, false)),

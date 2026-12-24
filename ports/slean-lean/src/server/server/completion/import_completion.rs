@@ -16,6 +16,7 @@ use lean_types::lean::data::lsp::language_features::{
 };
 use lean_types::lean::data::position::FileMap;
 use lean_types::prelude::*;
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 /// `Lean.Lsp.ImportCompletion.AvailableImports.toImportTrie imports`.
 pub fn available_imports_to_import_trie(imports: &LArray<Name>) -> Obj {
@@ -170,24 +171,19 @@ pub fn find(
                 lean_obj::Value::into_obj(trie),
             ))
             .iter()
-            .map(|n| item(support::name_to_string(n)))
+            .map(|n| item(name_to_string(n.clone(), true)))
             .collect()
         } else if is_import_cmd_completion_request(header_stx.clone(), &completion_pos) {
             lean_obj::retype::<_, lean_obj::LArray<Name>>(crate::data::data::name_trie::to_array(
                 lean_obj::Value::into_obj(trie),
             ))
             .iter()
-            .map(|n| {
-                item(LString::new(&format!(
-                    "import {}",
-                    support::name_to_string(n).as_str()
-                )))
-            })
+            .map(|n| item(LString::new(&format!("import {}", n))))
             .collect()
         } else {
             compute_partial_import_completions(header_stx, &completion_pos, trie)
                 .iter()
-                .map(|n| item(support::name_to_string(n)))
+                .map(|n| item(name_to_string(n.clone(), true)))
                 .collect()
         };
     add_completion_item_data(uri, pos, CompletionList::mk(false, LArray::from_vec(items)))
@@ -372,7 +368,7 @@ pub fn compute_partial_import_completions(
                 )
             })
             .filter(|n| {
-                support::name_to_string(n)
+                name_to_string(n.clone(), true)
                     .as_str()
                     .starts_with(incomplete_suffix.as_str())
             })

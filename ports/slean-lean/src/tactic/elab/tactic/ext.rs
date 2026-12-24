@@ -45,7 +45,7 @@ pub fn apply_ext_theorem_at(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<List
     m.with_mvar_context(goal, |m| {
         let tgt = get_type_prime(m, goal)?;
         let is_eq3 = tgt.get_app_num_args() == 3
-            && matches!(tgt.get_app_fn().view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, NAME_EQ.get()));
+            && matches!(tgt.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == NAME_EQ.get());
         if !is_eq3 {
             let msg = m!(
                 "This extensionality tactic only applies to equalities, not",
@@ -1230,9 +1230,7 @@ fn ext_attr_add_term(
                 .cloned()
                 .collect();
         match f.view() {
-            ExprView::Const { decl_name: c, .. }
-                if calls::name_beq(c, NAME_EQ.get()) && a.len() == 3 =>
-            {
+            ExprView::Const { decl_name: c, .. } if c == NAME_EQ.get() && a.len() == 3 => {
                 Some((a[0].clone(), a[1].clone(), a[2].clone()))
             }
             _ => None,

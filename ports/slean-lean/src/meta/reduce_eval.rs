@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::data::vocab::expr_odb::get_arg;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -69,11 +70,6 @@ fn app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
         && e.get_app_num_args() == arity
 }
 
-/// `e.getArg! i` (in bounds: every caller checked the arity).
-fn arg(e: &Expr, i: usize) -> Expr {
-    e.get_app_args()[i].clone()
-}
-
 /// `instReduceEvalNat`'s body.
 pub fn eval_nat_body(m: &mut MetaM<'_>, e: &Expr) -> R<Nat> {
     let e = m.whnf(e.clone())?;
@@ -106,12 +102,12 @@ pub fn eval_name(m: &mut MetaM<'_>, e: &Expr) -> R<Name> {
     if c == *N_NAME_ANONYMOUS.get() && nargs == 0 {
         Ok(Name::anonymous())
     } else if c == *N_NAME_STR.get() && nargs == 2 {
-        let n = eval_name(m, &arg(&e, 0))?;
-        let s = reduce_eval_with(m, &arg(&e, 1), eval_string_body)?;
+        let n = eval_name(m, &get_arg(&e, 0))?;
+        let s = reduce_eval_with(m, &get_arg(&e, 1), eval_string_body)?;
         Ok(Name::str(n, s))
     } else if c == *N_NAME_NUM.get() && nargs == 2 {
-        let n = eval_name(m, &arg(&e, 0))?;
-        let u = reduce_eval_with(m, &arg(&e, 1), eval_nat_body)?;
+        let n = eval_name(m, &get_arg(&e, 0))?;
+        let u = reduce_eval_with(m, &get_arg(&e, 1), eval_nat_body)?;
         Ok(Name::num(n, u))
     } else {
         throw_failed_to_eval(m, &e)
@@ -129,8 +125,8 @@ pub fn eval_list(m: &mut MetaM<'_>, inst: &Obj, e: &Expr) -> R<List<Obj>> {
     if c == *N_LIST_NIL.get() && nargs == 1 {
         Ok(List::nil())
     } else if c == *N_LIST_CONS.get() && nargs == 3 {
-        let h = reduce_eval_inst(m, inst, &arg(&e, 1))?;
-        let t = eval_list(m, inst, &arg(&e, 2))?;
+        let h = reduce_eval_inst(m, inst, &get_arg(&e, 1))?;
+        let t = eval_list(m, inst, &get_arg(&e, 2))?;
         Ok(List::cons(h, t))
     } else {
         throw_failed_to_eval(m, &e)
@@ -175,13 +171,13 @@ pub fn eval_literal_body(m: &mut MetaM<'_>, e: &Expr) -> R<Literal> {
     if app_of_arity(&e, N_LIT_NAT.get(), 1) {
         Ok(Literal::nat_val(reduce_eval_with(
             m,
-            &arg(&e, 0),
+            &get_arg(&e, 0),
             eval_nat_body,
         )?))
     } else if app_of_arity(&e, N_LIT_STR.get(), 1) {
         Ok(Literal::str_val(reduce_eval_with(
             m,
-            &arg(&e, 0),
+            &get_arg(&e, 0),
             eval_string_body,
         )?))
     } else {
@@ -194,7 +190,7 @@ pub fn eval_literal_body(m: &mut MetaM<'_>, e: &Expr) -> R<Literal> {
 fn eval_id_body(m: &mut MetaM<'_>, mk: &Name, e: &Expr) -> R<Name> {
     let e = m.whnf(e.clone())?;
     if app_of_arity(&e, mk, 1) {
-        reduce_eval_with(m, &arg(&e, 0), eval_name)
+        reduce_eval_with(m, &get_arg(&e, 0), eval_name)
     } else {
         throw_failed_to_eval(m, &e)
     }

@@ -1,0 +1,51 @@
+A precompiled module has functions whose names only a metaprogram makes: with a number that Lean has no room for in a
+word (2^63), with one from 2^64 on, and with the text of that one, which is another name. The modules that import it run
+them, as `#eval` and in a macro, and read which one a name is. Then the two that read alike change places.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Uses", "Again"]
+
+[[lean_lib]]
+name = "Long"
+precompileModules = true
+
+[[lean_lib]]
+name = "Uses"
+
+[[lean_lib]]
+name = "Again"
+--! file Long.lean
+import Lean
+open Lean Meta
+
+def put (name : Name) (body : Expr) : MetaM Unit := do
+  let type ← mkArrow (.const ``Nat []) (.const ``Nat [])
+  let value := .lam `n (.const ``Nat []) body .default
+  let decl := .defnDecl { name, levelParams := [], type, value, hints := .opaque, safety := .safe }
+  addDecl decl
+  setInlineAttribute name .noinline
+  compileDecl decl
+def names : List Name :=
+  [.num `F (2 ^ 64), .str `F (toString (2 ^ 64)), .num `F (2 ^ 63), .num `F (2 ^ 64 + 5), .num `F 5]
+run_meta do
+  for (name, i) in names.zipIdx do
+    put name (mkApp2 (.const ``Nat.add []) (mkApp2 (.const ``Nat.mul []) (.bvar 0) (mkRawNatLit 10)) (mkRawNatLit i))
+  put `uses (names.foldl (fun n f => .app (.const f []) n) (.bvar 0))
+--! file Uses.lean
+import Long
+#eval uses 1
+macro "used" : term => return Lean.quote (uses 2)
+#eval used
+--! file Again.lean
+import Uses
+#eval used + uses 3
+--! probe
+import Again
+#eval uses 4
+#print axioms uses
+--! step the functions
+--! edit Long.lean: [.num `F (2 ^ 64), .str `F (toString (2 ^ 64)), ==> [.str `F (toString (2 ^ 64)), .num `F (2 ^ 64),
+--! step the two that read alike in each other's place
+--! edit Long.lean: .num `F 5] ==> .num `F 5, .anonymous]
+--! step one without a name

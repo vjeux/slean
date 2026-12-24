@@ -12,7 +12,7 @@
 
 use crate::ndjson::{fast, parse};
 
-use crate::ndjson::{Arenas, Comp, DRec, ERec, LRec, Rec};
+use crate::ndjson::{Arenas, Comp, DRec, ERec, LRec, Rec, Text};
 use slean_term::decl::*;
 use slean_term::*;
 use slean_term::{ExprKind, RawExpr};
@@ -468,10 +468,7 @@ fn parse_lines(
         if let Some((b, p)) = names.as_mut()
             && let Some((id, pre, comp, nl)) = fast::name_line(&rb.bytes()[pos..])
         {
-            let comp = match comp {
-                fast::NameComp::Str(s) => Comp::Sid(b.intern_str(s).0),
-                fast::NameComp::Num(v) => Comp::Num(v),
-            };
+            let comp = Comp::of(comp, |s| Text::Id(b.intern_str(s).0));
             name_rec(chunk, b, p, help, id, pre, comp)?;
             chunk.lines += 1;
             pos += nl + 1;
@@ -513,10 +510,7 @@ fn parse_lines(
         match (rec, &mut names) {
             (Rec::Expr { id, e }, Some((_, p))) => place(*p, id, e, chunk)?,
             (Rec::Name { id, pre, comp }, Some((b, p))) => {
-                let comp = match comp {
-                    Comp::Str(s) => Comp::Sid(b.intern_str(chunk.ar.str(s)).0),
-                    c => c,
-                };
+                let comp = comp.interned(&chunk.ar, |s| b.intern_str(s).0);
                 name_rec(chunk, b, p, help, id, pre, comp)?;
             }
             (r, Some(_)) => keep(chunk, chunk.lines, r)?,
@@ -626,7 +620,7 @@ impl Batch {
     }
 }
 
-/// A name record read by a parser, its string interned (`Comp::Sid`) or a number. While the
+/// A name record read by a parser, its text interned. While the
 /// thread interning records in file order is behind (`help`), the parser interns the name too
 /// when its prefix is already interned (by any thread), and leaves the rest to that thread.
 #[inline(always)]
@@ -1478,7 +1472,7 @@ struct RawNames {
     pre: IdMap,
     comp: IdMap,
     /// The number components from [`RAW_BIG`] on (macro scopes'), by id.
-    big: slean_base::sync::Mutex<HashMap<u64, u64>>,
+    big: slean_base::sync::Mutex<HashMap<u64, NameNumber>>,
 }
 
 /// [`RawNames::comp`]: a number component.
@@ -1492,18 +1486,16 @@ impl RawNames {
     /// tagged with [`RAW_NUM`] (below 2^31 - 2, else [`RAW_BIG`] and the number in
     /// [`RawNames::big`]); `None` for a string not interned yet.
     fn comp_of(&self, id: u64, comp: Comp) -> Option<u32> {
-        match comp {
-            Comp::Sid(s) if s & RAW_NUM == 0 => Some(s),
-            Comp::Num(v) if v < u64::from(RAW_BIG & !RAW_NUM) => Some(v as u32 | RAW_NUM),
-            Comp::Num(v) => {
-                self.big
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .insert(id, v);
-                Some(RAW_BIG)
-            }
-            _ => None,
-        }
+        let number = match comp {
+            Comp::Str(Text::Id(s)) => return (s & RAW_NUM == 0).then_some(s),
+            Comp::Num(v) if v < u64::from(RAW_BIG & !RAW_NUM) => return Some(v as u32 | RAW_NUM),
+            Comp::Num(v) => NameNumber::Small(v),
+            Comp::Big(Text::Id(digits)) => NameNumber::Big(StrId(digits)),
+            Comp::Str(Text::At(_)) | Comp::Big(Text::At(_)) => return None,
+        };
+        let mut big = self.big.lock().unwrap_or_else(|p| p.into_inner());
+        big.insert(id, number);
+        Some(RAW_BIG)
     }
 
     /// The component of name `id` as [`RawNames::comp_of`] kept it (`c`).
@@ -1514,7 +1506,7 @@ impl RawNames {
                 .lock()
                 .unwrap_or_else(|p| p.into_inner())
                 .get(&id)?;
-            NameView::Num(base, NameNumber::Small(v))
+            NameView::Num(base, v)
         } else if c & RAW_NUM != 0 {
             NameView::Num(base, NameNumber::Small(u64::from(c & !RAW_NUM)))
         } else {
@@ -1566,11 +1558,14 @@ impl Maps {
             return false;
         };
         let n = match comp {
-            Comp::Sid(s) => b.intern_name(NameView::Str(prefix, StrId(s))),
-            Comp::Num(v) => b.mk_name_num(prefix, v),
-            Comp::Str(_) => unreachable!("a string component is interned first"),
+            Comp::Str(Text::Id(s)) => NameView::Str(prefix, StrId(s)),
+            Comp::Num(v) => NameView::Num(prefix, NameNumber::Small(v)),
+            Comp::Big(Text::Id(digits)) => NameView::Num(prefix, NameNumber::Big(StrId(digits))),
+            Comp::Str(Text::At(_)) | Comp::Big(Text::At(_)) => {
+                unreachable!("a name's text is interned first")
+            }
         };
-        self.names.insert(id, n.0)
+        self.names.insert(id, b.intern_name(n).0)
     }
 
     /// The store's name for the file's name `id`, interning it (prefixes first) when it was
@@ -1656,10 +1651,7 @@ impl<'s, 'm> Load<'s, 'm> {
     fn record(&mut self, r: Rec, ar: &Arenas) -> Result<(), String> {
         match r {
             Rec::Name { id, pre, comp } => {
-                let comp = match comp {
-                    Comp::Str(s) => Comp::Sid(self.b.intern_str(ar.str(s)).0),
-                    c => c,
-                };
+                let comp = comp.interned(ar, |s| self.b.intern_str(s).0);
                 if !self.maps.define_name(&mut self.b, id, pre, comp) {
                     return Err(MISPLACED.into());
                 }

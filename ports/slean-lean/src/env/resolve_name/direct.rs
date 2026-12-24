@@ -28,35 +28,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use std::cell::RefCell;
-use std::hash::{Hash, Hasher};
 use std::rc::Rc;
-
-/// Wrapper hashing `Lean.Name` via its O(1) cached `lean_hash` and `lean_beq`.
-#[derive(Clone)]
-struct NameKey(Name);
-
-impl PartialEq for NameKey {
-    #[inline]
-    fn eq(&self, other: &Self) -> bool {
-        <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(
-            self.0.as_obj(),
-            other.0.as_obj(),
-        )
-    }
-}
-
-impl Eq for NameKey {}
-
-impl Hash for NameKey {
-    #[inline]
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        state.write_u64(
-            <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
-                self.0.as_obj(),
-            ),
-        );
-    }
-}
 
 /// Per-`LocalContext` reverse-priority index for [`resolve_local_name_in`] (spec 006 FR13): built
 /// once in a single reverse scan per distinct `(lctx.decls, lctx.auxDeclToFullName)` pair so
@@ -66,11 +38,11 @@ struct LctxNameIndex {
     decls_obj: Obj,
     aux_obj: Obj,
     /// Latest (smallest `rev_rank`) non-auxiliary declaration by `userName`.
-    non_aux: slean_meta_arena::FxHashMap<NameKey, (u32, LocalDecl)>,
+    non_aux: slean_meta_arena::FxHashMap<Name, (u32, LocalDecl)>,
     /// Latest auxiliary declaration without an entry in `auxDeclToFullName`, by `userName`.
-    aux_no_full: slean_meta_arena::FxHashMap<NameKey, (u32, LocalDecl)>,
+    aux_no_full: slean_meta_arena::FxHashMap<Name, (u32, LocalDecl)>,
     /// Latest auxiliary declaration (with or without `auxDeclToFullName`), by `userName` (Pass 2).
-    aux_exact: slean_meta_arena::FxHashMap<NameKey, (u32, LocalDecl)>,
+    aux_exact: slean_meta_arena::FxHashMap<Name, (u32, LocalDecl)>,
     /// Auxiliary declarations present in `auxDeclToFullName`, in reverse priority order.
     aux_full: Vec<(u32, LocalDecl, Name)>,
 }
@@ -90,7 +62,7 @@ impl LctxNameIndex {
             if let Some(d) = o.get() {
                 let rank = rev_rank;
                 rev_rank = rev_rank.saturating_add(1);
-                let uname = NameKey(ld::user_name(d));
+                let uname = ld::user_name(d);
                 if ld::is_aux_decl(d) {
                     aux_exact
                         .entry(uname.clone())
@@ -130,7 +102,7 @@ impl LctxNameIndex {
         given_name: Name,
         match_aux_rec: &impl Fn(&LocalDecl, Name, &MacroScopesView) -> bool,
     ) -> Option<LocalDecl> {
-        let key = NameKey(given_name);
+        let key = given_name;
         if self.aux_full.is_empty() && self.aux_no_full.is_empty() && self.aux_exact.is_empty() {
             return self.non_aux.get(&key).map(|(_, d)| d.clone());
         }

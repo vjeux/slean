@@ -3,7 +3,7 @@
 //! elaborators and the quotation-built macros stay compiled for now.
 
 use crate::elab::options::name_of;
-use lean_obj::{HashEq, LArray, LeanLazy, Nat, Value};
+use lean_obj::{LArray, LeanLazy, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod};
@@ -11,10 +11,6 @@ use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
-
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
 
 fn kind(stx: &Syntax) -> Name {
@@ -67,7 +63,7 @@ fn is_named_decl_ref(stx: &Syntax) -> bool {
         return false;
     }
     let k = kind(&arg(stx, 1));
-    NAMED_DECL_KINDS.get().iter().any(|n| name_beq(&k, n))
+    NAMED_DECL_KINDS.get().iter().any(|n| k == *n)
 }
 
 /// `isInstanceDecl stx`: an `instance` declaration.
@@ -81,7 +77,7 @@ pub fn is_instance_decl(stx: Syntax) -> bool {
 
 fn is_instance_decl_ref(stx: &Syntax) -> bool {
     slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), DECLARATION.get())
-        && name_beq(&kind(&arg(stx, 1)), INSTANCE.get())
+        && kind(&arg(stx, 1)) == *INSTANCE.get()
 }
 
 /// `getDeclName? stx`: the declared name, if the declaration has one.
@@ -122,7 +118,7 @@ pub fn is_mutual_def_like(stx: &Syntax) -> bool {
 )]
 pub fn is_mutual_preamble_command(stx: Syntax) -> bool {
     let k = kind(&stx);
-    PREAMBLE_KINDS.get().iter().any(|n| name_beq(&k, n))
+    PREAMBLE_KINDS.get().iter().any(|n| k == *n)
 }
 
 /// `splitMutualPreamble elems`: the preamble commands and the rest, when there are both.
@@ -174,7 +170,7 @@ pub fn find_common_prefix_find_common(r#as: List<Name>, bs: &List<Name>) -> Name
 
 fn find_common(a: &[Name], b: &[Name]) -> Name {
     match (a.split_first(), b.split_first()) {
-        (Some((x, xs)), Some((y, ys))) if name_beq(x, y) => {
+        (Some((x, xs)), Some((y, ys))) if x == y => {
             slean_init::core_data::init::prelude::name_append(x.clone(), find_common(xs, ys))
         }
         _ => Name::anonymous(),
@@ -713,11 +709,7 @@ fn ensure_valid_namespace_r(
     ctx: &MacroContext,
 ) -> core::result::Result<(), MacroException> {
     use lean_types::init::prelude::NameView;
-    let show = |n: &Name| {
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-            .as_str()
-            .to_string()
-    };
+    let show = |n: &Name| n.to_string();
     match name.view() {
         NameView::Str { pre, str: s } => {
             if s.as_str() == "_root_" {
@@ -1195,12 +1187,12 @@ fn elab_declaration_body(
     let k = crate::elab::port_util::closure_monadic_fn::<CommandFamily>(0, move |m, _| {
         let (modifiers, decl) = (modifiers.get(), decl.get());
         let decl_kind = kind(decl);
-        let r = if name_beq(&decl_kind, &cmd("axiom")) {
+        let r = if decl_kind == cmd("axiom") {
             elab_axiom(m, modifiers.clone(), decl.clone())
-        } else if name_beq(&decl_kind, &cmd("inductive"))
-            || name_beq(&decl_kind, &cmd("coinductive"))
-            || name_beq(&decl_kind, &cmd("classInductive"))
-            || name_beq(&decl_kind, &cmd("structure"))
+        } else if decl_kind == cmd("inductive")
+            || decl_kind == cmd("coinductive")
+            || decl_kind == cmd("classInductive")
+            || decl_kind == cmd("structure")
         {
             crate::elab_decl::mutual_inductive::elab_inductive(m, modifiers.clone(), decl.clone())
                 .map(drop)
@@ -1244,7 +1236,7 @@ pub fn elab_attr(
     for attr_kind_stx in
         slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(stx, 2)).iter()
     {
-        if name_beq(&kind(attr_kind_stx), &cmd("eraseAttr")) {
+        if kind(attr_kind_stx) == cmd("eraseAttr") {
             let attr_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
                 &slean_init::core_data::init::prelude::syntax_get_id(&arg(attr_kind_stx, 1)),
             );

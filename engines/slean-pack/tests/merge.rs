@@ -16,7 +16,8 @@ fn lib_lean() -> PathBuf {
 
 /// The module pack of `name` from the toolchain's files.
 fn module_pack(lib: &Path, name: &str) -> Pack {
-    let olean = lib.join(name.replace('.', "/")).with_extension("olean");
+    let module = slean_base::names::printed(name).collect();
+    let olean = slean_base::modname::path(lib, &module, slean_base::part::Part::Olean);
     let img = Image::open_module(&olean).unwrap();
     let sig = olean.with_extension("ir.sig");
     let ir = sig.exists().then(|| {
@@ -28,7 +29,7 @@ fn module_pack(lib: &Path, name: &str) -> Pack {
         };
         Image::open_chain(&chain).unwrap()
     });
-    let bytes = adapter::module_pack(name, &img, ir.as_ref(), Vec::new()).unwrap();
+    let bytes = adapter::module_pack(&module, &img, ir.as_ref(), Vec::new()).unwrap();
     Pack::of_bytes(bytes).unwrap()
 }
 

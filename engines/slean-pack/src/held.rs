@@ -14,6 +14,7 @@ use crate::terms::TermTables;
 use crate::{adapter, install};
 use slean_base::hash::table::FxHashMap;
 use slean_base::modname;
+use slean_base::names::{self, Name};
 use slean_base::part::Part;
 use slean_base::sync::Mutex;
 use std::path::{Path, PathBuf};
@@ -190,20 +191,20 @@ impl Here {
         }
     }
 
-    /// The row of the module of the components `parts`, if it's one of the directory's.
-    pub fn row_of<S: AsRef<str>>(&self, parts: &[S]) -> Option<u32> {
-        row_of(&self.pack, parts).filter(|&row| self.has(row))
+    /// The row of `module`, if it's one of the directory's.
+    pub fn row_of(&self, module: &Name) -> Option<u32> {
+        row_of(&self.pack, module).filter(|&row| self.has(row))
     }
 
-    /// The keys ([`slean_base::modname`]) of those of the directory's modules that are what this pack holds of them: no
-    /// file has what somebody has built since ([`own_by`]).
-    pub fn modules(&self, view: &impl View) -> Result<Vec<String>, adapter::Error> {
+    /// Those of the directory's modules that are what this pack holds of them: no file has what somebody has built since
+    /// ([`own_by`]).
+    pub fn modules(&self, view: &impl View) -> Result<Vec<Name>, adapter::Error> {
         let dir = self.path.parent().unwrap_or(Path::new(""));
-        let olean = |key: &str| Part::Olean.at(dir.join(slean_base::modname::stem(key)));
+        let olean = |module: &Name| modname::path(dir, module, Part::Olean);
         let names = (0..).zip(adapter::module_names(&self.pack)?);
-        let ours = names.filter(|(row, _)| self.has(*row)).map(|(_, key)| key);
+        let ours = names.filter(|(row, _)| self.has(*row)).map(|(_, m)| m);
         Ok(ours
-            .filter(|key| own_by(&olean(key), view) == Own::Unsaid)
+            .filter(|m| own_by(&olean(m), view) == Own::Unsaid)
             .collect())
     }
 
@@ -270,8 +271,9 @@ fn packs_have_directory(view: &impl View, dir: &Path, name: &str) -> Result<bool
 /// Whether `dir` has the package `root`: a directory of that name or the module `root`, as files or in a pack. (The packs
 /// are asked last: one that can't be read is no matter where the files say it.)
 pub fn has_package(view: &impl View, dir: &Path, root: &str) -> Result<bool, Unread> {
+    let module: Name = [names::Part::Str(root)].into_iter().collect();
     Ok(view.is_dir(&dir.join(root))
-        || module_in(view, dir, &[root])?.is_some()
+        || module_in(view, dir, &module)?.is_some()
         || packs_have_directory(view, dir, root)?)
 }
 
@@ -290,13 +292,9 @@ pub fn directory<'a, D: AsRef<Path>>(
     Ok(None)
 }
 
-/// The module of the components `parts` in the directory `dir`.
-pub fn module_in<S: AsRef<str>>(
-    view: &impl View,
-    dir: &Path,
-    parts: &[S],
-) -> Result<Option<Found>, Unread> {
-    let olean = modname::file(dir, parts, Part::Olean);
+/// Where `module` is in the directory `dir`.
+pub fn module_in(view: &impl View, dir: &Path, module: &Name) -> Result<Option<Found>, Unread> {
+    let olean = modname::path(dir, module, Part::Olean);
     Ok(match own_by(&olean, view) {
         Own::Files => Some(Found::Files(olean)),
         Own::Pack(own) => Some(Found::Held(Held::Own(own))),
@@ -305,7 +303,7 @@ pub fn module_in<S: AsRef<str>>(
         Own::Unsaid => {
             for here in packages(view, dir) {
                 let here = here?;
-                if let Some(row) = here.row_of(parts) {
+                if let Some(row) = here.row_of(module) {
                     return Ok(Some(Found::Held(Held::Package(here.path, row))));
                 }
             }
@@ -328,23 +326,23 @@ impl<'a, V: View, D: AsRef<Path>> SearchPath<'a, V, D> {
         SearchPath { view, dirs, found }
     }
 
-    /// The module of the components `parts`: [`module_in`] its package's directory.
-    pub fn module<S: AsRef<str>>(&self, parts: &[S]) -> Result<Option<Found>, Unread> {
-        let Some(root) = parts.first().map(AsRef::as_ref) else {
+    /// Where `module` is: [`module_in`] its package's directory.
+    pub fn module(&self, module: &Name) -> Result<Option<Found>, Unread> {
+        let Some(root) = module.parts().next().map(|root| root.to_string()) else {
             return Ok(None);
         };
         let dir = {
             let mut found = self.found.lock().unwrap_or_else(|e| e.into_inner());
-            match found.get(root) {
+            match found.get(&root) {
                 Some(dir) => dir.clone(),
                 None => {
-                    let dir = directory(self.view, &self.dirs, root)?.map(Path::to_path_buf);
-                    found.insert(root.to_owned(), dir.clone());
+                    let dir = directory(self.view, &self.dirs, &root)?.map(Path::to_path_buf);
+                    found.insert(root, dir.clone());
                     dir
                 }
             }
         };
-        dir.map_or(Ok(None), |dir| module_in(self.view, &dir, parts))
+        dir.map_or(Ok(None), |dir| module_in(self.view, &dir, module))
     }
 }
 
@@ -357,38 +355,26 @@ pub(crate) fn module_at(stem: &Path) -> Option<Held> {
         Own::Unsaid => {}
     }
     stem.ancestors().skip(1).find_map(|dir| {
-        let parts = stem.strip_prefix(dir).ok()?.iter();
-        let parts: Vec<&str> = parts.map(|c| c.to_str()).collect::<Option<_>>()?;
+        let module = modname::of_path(stem.strip_prefix(dir).ok()?)?;
         let mut packs = packages(&Now, dir).flatten();
         packs.find_map(|here| {
-            let row = here.row_of(&parts)?;
+            let row = here.row_of(&module)?;
             Some(Held::Package(here.path, row))
         })
     })
 }
 
-/// The row of the module of the components `parts` in the package's pack `pack`, by its index.
-pub fn row_of<S: AsRef<str>>(pack: &Pack, parts: &[S]) -> Option<u32> {
+/// The row of `module` in the package's pack `pack`, by its index.
+pub fn row_of(pack: &Pack, module: &Name) -> Option<u32> {
+    let module = modname::of_files(module);
     let modules = pack.modules().ok()?;
     let tt = TermTables::of(pack).ok()?;
     let index = crate::index::Index::of(pack).ok()?;
     let is = |row: &u32| {
         let name = modules.get(*row).ok().map(|m| m.name);
-        name.is_some_and(|name| is_named(&tt, name, parts) == Some(true))
+        name.is_some_and(|name| matches!(tt.is_name(name, &module), Ok(true)))
     };
-    index.modules(modname::hash(parts)).find(is)
-}
-
-/// Whether the name at row `id` has the components `parts`.
-fn is_named<S: AsRef<str>>(tt: &TermTables<'_>, mut id: u32, parts: &[S]) -> Option<bool> {
-    use slean_term::NameView;
-    for part in parts.iter().rev() {
-        match tt.name(id).ok()?.view() {
-            NameView::Str(p, s) if tt.str(s.0).ok()? == part.as_ref() => id = p.0,
-            _ => return Some(false),
-        }
-    }
-    Some(matches!(tt.name(id).ok()?.view(), NameView::Anonymous))
+    index.modules(module.lean_hash()).find(is)
 }
 
 /// What the files beside a module's `.olean` path say of where it is ([`own_by`]).
@@ -544,27 +530,26 @@ fn head(path: &Path) -> Option<[u8; crate::format::MADE_AT + 16]> {
     Some(head)
 }
 
-/// The pack that the module with the key `name` ([`slean_base::modname`]) of the directory `dir` is in, if it's in one, for
-/// Lake's builds ([`Observed`]). (One in a pack that can't be read is built again.)
-pub fn find(dir: &Path, name: &str) -> Option<Held> {
-    match module_in(&Observed, dir, &modname::split(name)).ok()?? {
+/// The pack that `module` of the directory `dir` is in, if it's in one, for Lake's builds ([`Observed`]). (One in a pack
+/// that can't be read is built again.)
+pub fn find(dir: &Path, module: &Name) -> Option<Held> {
+    match module_in(&Observed, dir, module).ok()?? {
         Found::Held(held) => Some(held),
         Found::Files(_) | Found::Other(_) => None,
     }
 }
 
-/// spec 017 DEC-12: takes the module `name` of `dir` out of the package pack holding it, which
+/// spec 017 DEC-12: takes `module` of `dir` out of the package pack holding it, which
 /// nothing removes a module from: a `.slean` of its own that holds nothing hides it, from the
 /// removal of the module's outputs, before Lake builds it again, until the build writes the module
 /// there. (Its version before stayed there to be imported once the build had failed, beside the new
 /// version of what it imports: `False` followed from the two, with no axiom, Dec 21.)
-pub fn hide(dir: &Path, name: &str) -> std::io::Result<()> {
-    let parts = modname::split(name);
+pub fn hide(dir: &Path, module: &Name) -> std::io::Result<()> {
     let mut packs = packages(&Now, dir).flatten();
-    if !packs.any(|here| here.row_of(&parts).is_some()) {
+    if !packs.any(|here| here.row_of(module).is_some()) {
         return Ok(());
     }
-    let own = modname::file(dir, &parts, Part::Slean);
+    let own = modname::path(dir, module, Part::Slean);
     if let Some(parent) = own.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -683,13 +668,13 @@ pub fn record_part_hashes(path: &Path, hashes: &[(Part, u64)]) -> Result<(), Str
     .map_err(|e| at(&e))
 }
 
-/// spec 017 FR48: what a module's own pack records of its content, for its key ([`slean_base::modname`]):
-/// Lake's hashes of its part files ([`part_hashes_bytes`]), as `lean -o` recorded them. A proof-term
-/// cache entry that names an import by them is still good when the same module is written again.
+/// spec 017 FR48: what a module's own pack records of its content: Lake's hashes of its part files ([`part_hashes_bytes`]), as
+/// `lean -o` recorded them. A proof-term cache entry that names an import by them is still good when the same module is
+/// written again.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Content {
-    /// The module's key.
-    pub name: String,
+    /// The module.
+    pub name: Name,
     /// Its part hashes.
     pub hashes: Vec<u8>,
 }
@@ -734,6 +719,7 @@ fn content_in(pack: &crate::raw::Pack) -> Option<Content> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::name;
 
     /// spec 017 FR45: a module whose `.olean` exists is held by no pack of its own; one without it
     /// is held by its own `.slean` only when that is a pack.
@@ -743,11 +729,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("A")).unwrap();
         std::fs::write(d.join("A/B.slean"), b"SLEANDB1 not a pack").unwrap();
-        assert_eq!(find(&d, "A.B"), None, "a value store is no pack");
+        assert_eq!(
+            find(&d, &name!("A.B").into()),
+            None,
+            "a value store is no pack"
+        );
         std::fs::write(d.join("A/C.olean"), b"").unwrap();
         std::fs::write(d.join("A/C.slean"), b"").unwrap();
-        assert_eq!(find(&d, "A.C"), None, "the .olean is read");
-        assert_eq!(find(&d, "A.D"), None);
+        assert_eq!(find(&d, &name!("A.C").into()), None, "the .olean is read");
+        assert_eq!(find(&d, &name!("A.D").into()), None);
         let _ = std::fs::remove_dir_all(&d);
     }
 

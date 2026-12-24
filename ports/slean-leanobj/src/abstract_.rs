@@ -5,12 +5,8 @@
 use crate::obj::*;
 use crate::replace::replace_keeping;
 use lean_obj::{LArray, Nat, Value};
+use lean_types::init::prelude::{Name, NameApi as _};
 use std::cell::RefCell;
-
-#[inline]
-fn name_hash(n: &ObjRef) -> u64 {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(n)
-}
 
 /// Pooled generation-stamped open-addressed table mapping FVar name hash -> highest index in
 /// `subst[..n]`. Built lazily only once an expression actually visits multiple FVar leaves with
@@ -52,7 +48,7 @@ impl AbstractTable {
                 continue;
             }
             let vn = v.fvar_name();
-            let h = name_hash(vn);
+            let h = Name::cast_ref(vn).hash();
             let mut slot = (h as usize) & mask;
             loop {
                 let (sh, sg, si) = self.slots[slot];
@@ -72,7 +68,7 @@ impl AbstractTable {
     fn find_fvar(&self, slice: &[Expr], m: &Expr, mn: &ObjRef) -> Option<usize> {
         let mask = self.slots.len() - 1;
         let live = self.generation;
-        let h = name_hash(mn);
+        let h = Name::cast_ref(mn).hash();
         let mut slot = (h as usize) & mask;
         loop {
             let (sh, sg, si) = self.slots[slot];

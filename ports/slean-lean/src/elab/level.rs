@@ -5,7 +5,7 @@
 use crate::data::vocab::level::{mk_level_imax_prime as mk_level_i_max_prime, mk_level_max_prime};
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
-use lean_obj::{HashEq, LString, LeanLazy, Nat, Value};
+use lean_obj::{LString, LeanLazy, Nat, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::{Name, Result as EResult, ResultApi, Syntax, TSyntaxApi};
 use lean_types::lean::elab::level::{Context, ContextApi, State, StateApi};
@@ -24,10 +24,6 @@ static HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Leve
 static ADD_LIT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Level", "addLit"]));
 static NUM: LeanLazy<Name> = LeanLazy::new(|| name_of(&["num"]));
 static IDENT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
-
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
 
 /// `throwError msg` in `LevelElabM` (no message context): at the context's reference.
 fn throw<T>(ctx: &Context, st: State, msg: MessageData) -> LRes<T> {
@@ -110,15 +106,15 @@ fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
     let r = slean_init::core_data::init::prelude::replace_ref(stx, ctx.r#ref());
     let ctx = &ctx.clone().with_ref(r);
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    if name_beq(&kind, PAREN.get()) {
+    if kind == *PAREN.get() {
         elab_level_r(&arg(stx, 1), ctx, st)
-    } else if name_beq(&kind, MAX.get()) {
+    } else if kind == *MAX.get() {
         elab_fold(stx, ctx, st, mk_level_max_prime)
-    } else if name_beq(&kind, IMAX.get()) {
+    } else if kind == *IMAX.get() {
         elab_fold(stx, ctx, st, mk_level_i_max_prime)
-    } else if name_beq(&kind, HOLE.get()) {
+    } else if kind == *HOLE.get() {
         Ok(mk_fresh_level_mvar_r(st))
-    } else if name_beq(&kind, NUM.get()) {
+    } else if kind == *NUM.get() {
         match slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(stx)
             .get()
             .cloned()
@@ -129,10 +125,10 @@ fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
             }
             None => throw(ctx, st, text("ill-formed syntax")),
         }
-    } else if name_beq(&kind, IDENT.get()) {
+    } else if kind == *IDENT.get() {
         let param_name = slean_init::core_data::init::prelude::syntax_get_id(stx);
         let mut st = st;
-        if !st.level_names().iter().any(|n| name_beq(n, &param_name)) {
+        if !st.level_names().iter().any(|n| *n == param_name) {
             let relaxed = crate::data::data::options::get(
                 ctx.options(),
                 crate::lean_globals::lean::elab::auto_bound::RELAXED_AUTO_IMPLICIT.get(),
@@ -160,7 +156,7 @@ fn elab_level_r(stx: &Syntax, ctx: &Context, st: State) -> LRes<Level> {
             }
         }
         Ok((crate::data::vocab::level::mk_level_param(param_name), st))
-    } else if name_beq(&kind, ADD_LIT.get()) {
+    } else if kind == *ADD_LIT.get() {
         let (lvl, st) = elab_level_r(&arg(stx, 0), ctx, st)?;
         match slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&arg(stx, 2))
             .get()

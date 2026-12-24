@@ -86,6 +86,34 @@ impl<T> Setting<T> {
     }
 }
 
+/// What a computation does besides answering, and again wherever Lean works it out again: it takes names from the generator,
+/// and each `isDefEq` empties Meta's caches of `isDefEq`'s answers as it starts. What comes after sees both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Effects {
+    /// How many names (modulo `2^64`, where it's the generator's state).
+    pub names: u64,
+    /// How often it emptied the caches.
+    pub emptied: u64,
+}
+
+impl Effects {
+    /// Those from `before` to `self`.
+    pub fn since(self, before: Effects) -> Effects {
+        Effects {
+            names: self.names.wrapping_sub(before.names),
+            emptied: self.emptied.wrapping_sub(before.emptied),
+        }
+    }
+
+    /// These, then `more`.
+    pub fn then(self, more: Effects) -> Effects {
+        Effects {
+            names: self.names.wrapping_add(more.names),
+            emptied: self.emptied.wrapping_add(more.emptied),
+        }
+    }
+}
+
 /// The context of a [`Checker`]'s reductions. By default it has no metavariables and no variables of
 /// its own, every switch is on, and a definition unfolds to its value.
 pub trait ReduceCtx: Sized {
@@ -277,28 +305,23 @@ pub trait ReduceCtx: Sized {
         crate::decline("maximum recursion depth has been reached")
     }
 
-    /// The names a reduction takes as it goes (Meta's name generator; `None`: a context whose
-    /// reductions take none): the generator's index, the names taken so far inside misses of
-    /// Meta's own caches, and whether the names taken now count for a replay (not inside such a
-    /// miss, nor inside a computation Meta does not make). A cached `whnf_core` or `whnf` result
-    /// keeps the names its computation took, for the hits Meta recomputes ([`Self::replay_names`]).
+    /// What was done so far besides answering, and how much of it for what Meta's own caches keep: whoever comes there
+    /// again does nothing. A kept `whnf_core` or `whnf` has the rest with it, for the hits that Meta works out again
+    /// ([`Self::repeat`]). (`None`: a context where nothing of it happens.)
     #[inline(always)]
-    fn name_counter(&self) -> Option<(u64, u64, bool)> {
+    fn effects(&self) -> Option<(Effects, Effects)> {
         None
     }
 
-    /// Takes `n` names from the generator again: a cached reduction whose computation Meta makes
-    /// again (it never caches `whnfCore`, nor `whnf` of a term with free variables).
+    /// Whether a trace shows what `isDefEq` does, also inside a reduction.
     #[inline(always)]
-    fn replay_names(&mut self, _n: u32) {}
-
-    /// Whether every hit of a cached reduction takes its computation's names again
-    /// ([`Self::replay_names`]): a context that does not follow Meta's own caches, whose names
-    /// must not depend on what its caches kept from earlier questions (spec 001 DEC-9).
-    #[inline(always)]
-    fn replays_every_hit(&self) -> bool {
+    fn traces_def_eq(&self) -> bool {
         false
     }
+
+    /// Does `effects` again: a kept reduction is used that Meta works out again.
+    #[inline(always)]
+    fn repeat(&mut self, _effects: Effects) {}
 
     /// Whether a custom `canUnfold?` predicate decides (`customCanUnfoldPredicate?`), under which
     /// Meta keeps no reduction.
@@ -331,11 +354,10 @@ pub trait ReduceCtx: Sized {
         k(chk)
     }
 
-    /// The `n` names a computation took whose result Meta keeps in its own cache (`whnf` of a
-    /// term without free variables): counted as taken on a miss of Meta's caches, so that a
-    /// computation around it does not take them again ([`Self::name_counter`]).
+    /// Meta keeps in its own cache what a computation with `effects` found (`whnf` of a term without free variables): one
+    /// around it doesn't have them again ([`Self::effects`]).
     #[inline(always)]
-    fn lean_cached_names(&mut self, _n: u32) {}
+    fn meta_keeps(&mut self, _effects: Effects) {}
 
     /// How often the rules read what Meta's caches are not keyed by.
     #[inline(always)]

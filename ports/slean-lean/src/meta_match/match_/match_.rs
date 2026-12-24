@@ -1099,7 +1099,7 @@ fn process_constructor(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
                         Some(PatternView::Ctor { ctor_name: n, .. }) => n == ctor_name,
                         Some(PatternView::Inaccessible { .. }) => true,
                         _ => {
-                            unreachable_report("processConstructor", 610, 35);
+                            unreachable_report("processConstructor", 611, 35);
                             false
                         }
                     };
@@ -1339,7 +1339,7 @@ fn process_value(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
                         Some(PatternView::Val { e }) => e == value,
                         Some(PatternView::Inaccessible { .. }) => true,
                         _ => {
-                            unreachable_report("processValue", 693, 34);
+                            unreachable_report("processValue", 718, 34);
                             false
                         }
                     };
@@ -1425,7 +1425,7 @@ fn process_array_lit(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
                     Some(PatternView::ArrayLit { xs: ps, .. }) => ps.len() == *size,
                     Some(PatternView::Inaccessible { .. }) => true,
                     _ => {
-                        unreachable_report("processArrayLit", 730, 34);
+                        unreachable_report("processArrayLit", 755, 34);
                         false
                     }
                 };
@@ -1826,7 +1826,7 @@ fn is_first_var_done_transition(p: &Problem) -> bool {
         return false;
     }
     let Some(x) = p.vars().iter().next() else {
-        unreachable_report("isFirstVarDoneTransition", 946, 25);
+        unreachable_report("isFirstVarDoneTransition", 971, 25);
         return false;
     };
     p.alts()
@@ -1835,7 +1835,7 @@ fn is_first_var_done_transition(p: &Problem) -> bool {
             Some(PatternView::Inaccessible { e }) => e == x,
             Some(_) => false,
             None => {
-                unreachable_report("isFirstVarDoneTransition", 948, 33);
+                unreachable_report("isFirstVarDoneTransition", 973, 33);
                 false
             }
         })

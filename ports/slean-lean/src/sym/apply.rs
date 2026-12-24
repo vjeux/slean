@@ -45,8 +45,9 @@ pub fn mk_result_pos(pattern: &Pattern) -> Vec<usize> {
             && pre == AUX_PREFIX.get()
         {
             let idx = i.to_u64().map_or(usize::MAX, |v| v as usize);
-            if idx < found.len() {
-                found[idx] = true;
+            match found.get_mut(idx) {
+                Some(f) => *f = true,
+                None => crate::compiler_ir::array_get_bang_out_of_bounds(()),
             }
         }
     }
@@ -66,7 +67,7 @@ pub fn mk_result_pos(pattern: &Pattern) -> Vec<usize> {
     let mut deps = Vec::new();
     let mut non_deps = Vec::new();
     for i in 0..num_args {
-        if found.get(i).copied().unwrap_or(false) {
+        if crate::data::panic::elem(&found, i, || false) {
             continue;
         }
         let aux_id = match aux_vars[i].view() {
@@ -75,7 +76,7 @@ pub fn mk_result_pos(pattern: &Pattern) -> Vec<usize> {
         };
         let mut is_dep = false;
         for j in (i + 1)..num_args {
-            if !found.get(j).copied().unwrap_or(false)
+            if !crate::data::panic::elem(&found, j, || false)
                 && crate::data::vocab::expr2::contains_fvar(&arg_types[j], &aux_id)
             {
                 is_dep = true;

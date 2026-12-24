@@ -3,7 +3,8 @@
 //! entries' IR in the original (`fr19_module`) and written as the attribute block the constant's
 //! function carries (`fr19_attribute`), for `grammar-gen`.
 
-use slean_ir::name::{Comp, Name};
+use slean_base::names::Part;
+use slean_ir::name::Name;
 use slean_ir::types::{Arg, Decl, Expr, FnBody, Instr, LitVal, Nat, Terminal};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -13,7 +14,7 @@ use std::path::PathBuf;
 enum V {
     Nat(u64),
     Str(String),
-    Name(Vec<Comp>),
+    Name(Name),
     Ctor(String, Vec<V>),
     Array(Vec<V>),
     Erased,
@@ -81,7 +82,7 @@ impl<'a> Eval<'a> {
             Expr::Ctor(info, xs) => {
                 let c = info.name.to_string();
                 if c == "Lean.Name.anonymous._impl" || c == "Lean.Name.anonymous" {
-                    V::Name(Vec::new())
+                    V::Name(Name::anonymous())
                 } else {
                     V::Ctor(c, args(self, xs)?)
                 }
@@ -92,25 +93,21 @@ impl<'a> Eval<'a> {
                 if let Some(k) = f.strip_prefix("Lean.Name.mkStr")
                     && k.parse::<u32>().is_ok()
                 {
-                    let mut comps = Vec::new();
+                    let mut name = Name::anonymous();
                     for v in vs {
                         match v {
-                            V::Str(s) => comps.push(Comp::Str(s.into())),
-                            other => return Err(format!("{f}: a component {other:?}")),
+                            V::Str(s) => name = name.str(&s),
+                            other => return Err(format!("{f}: a part {other:?}")),
                         }
                     }
-                    return Ok(V::Name(comps));
+                    return Ok(V::Name(name));
                 }
                 match (f.as_str(), vs.as_slice()) {
                     ("Lean.Name.str._override" | "Lean.Name.mkStr", [V::Name(p), V::Str(s)]) => {
-                        let mut p = p.clone();
-                        p.push(Comp::Str(s.as_str().into()));
-                        V::Name(p)
+                        V::Name(p.str(s))
                     }
                     ("Lean.Name.num._override" | "Lean.Name.mkNum", [V::Name(p), V::Nat(n)]) => {
-                        let mut p = p.clone();
-                        p.push(Comp::Num(*n));
-                        V::Name(p)
+                        V::Name(p.num(*n))
                     }
                     ("Array.mkEmpty" | "Array.emptyWithCapacity", _) => V::Array(Vec::new()),
                     ("Array.push", [_, V::Array(a), v]) => {
@@ -127,24 +124,14 @@ impl<'a> Eval<'a> {
     }
 }
 
-/// A name as the registry's attributes write it: components joined by `.` (spec 002 FR19's
-/// runtime parser reads a numeric component as `Name.num`).
-fn dotted(comps: &[Comp]) -> Result<String, String> {
-    let mut parts = Vec::new();
-    for c in comps {
-        match c {
-            Comp::Str(s) => {
-                if s.contains('.') || s.contains(' ') || (!s.is_empty() && s.parse::<u64>().is_ok())
-                {
-                    return Err(format!("name component `{s}` has no dotted form"));
-                }
-                parts.push(s.to_string());
-            }
-            Comp::Num(n) => parts.push(n.to_string()),
-            Comp::Long(n) => parts.push(n.to_string()),
-        }
+/// The name `n` as the registry's attributes write it: its parts joined by `.` (spec 002 FR19's runtime parser reads a
+/// number among them as one).
+fn dotted(n: &Name) -> Result<String, String> {
+    let same = |part| matches!(part, Part::Str(s) if s.contains('.') || s.contains(' ') || (!s.is_empty() && s.parse::<u64>().is_ok()));
+    match n.parts().find(|part| same(*part)) {
+        Some(part) => Err(format!("name part `{part}` has no dotted form")),
+        None => Ok(n.unquoted()),
     }
-    Ok(parts.join("."))
 }
 
 // ----- spec 002 FR19: keyed attributes, doc strings and declaration ranges -----
@@ -454,7 +441,7 @@ pub(crate) fn fr19_module(
             }
         };
         let decl_of = |i: usize| match val(i) {
-            Ok(V::Name(c)) => Some(Name::from_comps(c)),
+            Ok(V::Name(n)) => Some(n),
             _ => None,
         };
         let (decl_arg, kind) = match callee.as_str() {

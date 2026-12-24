@@ -156,10 +156,6 @@ fn mcat(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
 }
 
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
 fn is_node_of_null(stx: &Syntax, n: usize) -> bool {
     is_of_kind(stx, NULL_KIND.get()) && num_args(stx) == n
 }
@@ -179,7 +175,7 @@ fn get_args(stx: &Syntax) -> LArray<Syntax> {
 fn is_none_stx(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
-        SyntaxView::Node { kind, args, .. } => name_beq(kind, NULL_KIND.get()) && args.is_empty(),
+        SyntaxView::Node { kind, args, .. } => kind == NULL_KIND.get() && args.is_empty(),
         SyntaxView::Missing => true,
         _ => false,
     }
@@ -707,10 +703,13 @@ pub fn go_type(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat>
     use lean_types::lean::declaration::InductiveValApi;
     let num_params = info.num_params().to_u64().unwrap_or(u64::MAX) as usize;
     let (t_args, d_args) = (app_args(&t), app_args(&d));
-    let default = || crate::data::vocab::expr::mk_sort(lean_types::lean::level::Level::zero());
+    let elem = |args: &[Expr], i| {
+        let default = crate::data::vocab::expr_consts::inst_inhabited_expr;
+        crate::data::panic::elem(args, i, default)
+    };
     for i in 0..num_params {
-        let t_arg = t_args.get(i).cloned().unwrap_or_else(default);
-        let d_arg = d_args.get(i).cloned().unwrap_or_else(default);
+        let t_arg = elem(&t_args, i);
+        let d_arg = elem(&d_args, i);
         if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
             return Ok(match go_type(m, t_arg, d_arg)?.get() {
                 Some(p) => LOption::some(nat_list_cons(i, p.clone())),
@@ -720,7 +719,7 @@ pub fn go_type(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat>
     }
     for i in num_params..t_args.len() {
         let t_arg = t_args[i].clone();
-        let d_arg = d_args.get(i).cloned().unwrap_or_else(default);
+        let d_arg = elem(&d_args, i);
         if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
             return Ok(match go_index(m, t_arg, d_arg)?.get() {
                 Some(p) => LOption::some(nat_list_cons(i, p.clone())),
@@ -752,17 +751,20 @@ pub fn go_index(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat
     use lean_types::lean::declaration::ConstructorValApi;
     let num_params = info.num_params().to_u64().unwrap_or(u64::MAX) as usize;
     let (t_args, d_args) = (app_args(&t), app_args(&d));
-    let default = || crate::data::vocab::expr::mk_sort(lean_types::lean::level::Level::zero());
+    let elem = |args: &[Expr], i| {
+        let default = crate::data::vocab::expr_consts::inst_inhabited_expr;
+        crate::data::panic::elem(args, i, default)
+    };
     for i in 0..num_params {
-        let t_arg = t_args.get(i).cloned().unwrap_or_else(default);
-        let d_arg = d_args.get(i).cloned().unwrap_or_else(default);
+        let t_arg = elem(&t_args, i);
+        let d_arg = elem(&d_args, i);
         if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg, d_arg)? {
             return Ok(LOption::none());
         }
     }
     for i in num_params..t_args.len() {
-        let t_arg = t_args.get(i).cloned().unwrap_or_else(default);
-        let d_arg = d_args.get(i).cloned().unwrap_or_else(default);
+        let t_arg = elem(&t_args, i);
+        let d_arg = elem(&d_args, i);
         if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
             return Ok(match go_index(m, t_arg, d_arg)?.get() {
                 Some(p) => LOption::some(nat_list_cons(i, p.clone())),
@@ -840,7 +842,7 @@ fn is_mvar(e: &Expr) -> bool {
 }
 
 fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
-    name_beq(a.name(), b.name())
+    a.name() == b.name()
 }
 
 /// `ToDepElimPattern.throwInvalidPattern e`.
@@ -1926,17 +1928,15 @@ pub fn generalize(
                 crate::data::vocab::expr::fvar_id_bang(y),
             )?;
             let mut y_user_name = crate::data::vocab::local_context::user_name(&y_decl);
-            if ys_user_names.iter().any(|n| name_beq(n, &y_user_name)) {
+            if ys_user_names.iter().any(|n| *n == y_user_name) {
                 y_user_name = crate::env::core_m_ops::mk_fresh_user_name(
                     m.inner_mut().inner_mut(),
                     y_user_name,
                 )?;
-            } else if pattern_vars.iter().any(|x| {
-                name_beq(
-                    &slean_init::core_data::init::prelude::syntax_get_id(x),
-                    &y_user_name,
-                )
-            }) {
+            } else if pattern_vars
+                .iter()
+                .any(|x| slean_init::core_data::init::prelude::syntax_get_id(x) == y_user_name)
+            {
                 y_user_name = crate::env::core_m_ops::mk_fresh_user_name(
                     m.inner_mut().inner_mut(),
                     y_user_name,
@@ -3351,7 +3351,7 @@ pub fn is_match_unit_q(
         return Ok(LOption::none());
     };
     match p.view() {
-        PatternView::Ctor { ctor_name, .. } if name_beq(ctor_name, PUNIT_UNIT.get()) => {}
+        PatternView::Ctor { ctor_name, .. } if ctor_name == PUNIT_UNIT.get() => {}
         _ => return Ok(LOption::none()),
     }
     let rhs0 = rhss.get(0).cloned().unwrap_or_else(|| {

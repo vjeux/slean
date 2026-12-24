@@ -21,15 +21,6 @@ fn name(o: &Obj) -> Name {
     Name::cast_ref(o).clone()
 }
 
-fn name_str(n: &Obj) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(
-        Name::cast_ref(n).clone(),
-        true,
-    )
-    .as_str()
-    .to_string()
-}
-
 /// `error msg` in `FetchM`: the message logged at error level, failing at its position.
 fn error(log: Obj, msg: &str) -> Obj {
     let mut log = crate::util::elog::Log::of(log);
@@ -128,8 +119,8 @@ fn target_decl_package(this: &Obj, ctx: &Obj, log: Obj) -> Result<(Obj, Obj), Ob
         None => {
             let msg = format!(
                 "package '{}' of target '{}' does not exist in workspace",
-                name_str(field(this, 0)),
-                name_str(field(this, 1))
+                Name::cast_ref(field(this, 0)),
+                Name::cast_ref(field(this, 1))
             );
             Err(error(log, &msg))
         }
@@ -184,8 +175,8 @@ fn config_decl_get(this: &Obj, ctx: &Obj, log: Obj) -> Result<(Obj, Obj), Obj> {
         None => {
             let msg = format!(
                 "package of target '{}/{}' not found in workspace",
-                name_str(field(this, 0)),
-                name_str(field(this, 1))
+                Name::cast_ref(field(this, 0)),
+                Name::cast_ref(field(this, 1))
             );
             Err(error(log, &msg))
         }
@@ -267,16 +258,8 @@ pub fn kconfig_decl_get(monad: impl Value, err: impl Value, lake: impl Value, th
             None => {
                 let msg = format!(
                     "package of target '{}/{}' not found in workspace",
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        Name::cast_ref(pk.get()).clone(),
-                        true
-                    )
-                    .as_str(),
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        Name::cast_ref(n.get()).clone(),
-                        true
-                    )
-                    .as_str()
+                    Name::cast_ref(pk.get()),
+                    Name::cast_ref(n.get())
                 );
                 Closure::cast_ref(e.get())
                     .apply2(Obj::boxed(0), lean_obj::LString::new(&msg).into_obj())

@@ -144,10 +144,7 @@ pub fn elab_bv_decide_types(
             );
             return throw_error_at(m, id, msg);
         }
-        if !types
-            .iter()
-            .any(|t| lean_types::externs::init::prelude::name_beq(t, &decl_name))
-        {
+        if !types.iter().any(|t| *t == decl_name) {
             types.push(decl_name);
         }
     }

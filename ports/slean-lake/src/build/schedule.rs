@@ -7,6 +7,7 @@
 //! imports each module's header names as Lake fetches it ([`note_imports`]); the waiting module
 //! with the highest goes first, the order asked among equals.
 
+use slean_base::names::Name;
 use slean_base::sync::Mutex;
 use std::collections::HashMap;
 
@@ -14,21 +15,21 @@ use std::collections::HashMap;
 /// from them (cleared whenever an import is added).
 #[derive(Default)]
 struct Graph {
-    importers: HashMap<String, Vec<String>>,
-    depth: HashMap<String, u32>,
+    importers: HashMap<Name, Vec<Name>>,
+    depth: HashMap<Name, u32>,
 }
 
 static GRAPH: Mutex<Option<Graph>> = Mutex::new(None);
 
 /// Records that `module` imports each of `imports` (the build's modules its header names).
-pub fn note_imports(module: &str, imports: impl IntoIterator<Item = String>) {
+pub fn note_imports(module: &Name, imports: impl IntoIterator<Item = Name>) {
     let mut g = GRAPH.lock().unwrap_or_else(|e| e.into_inner());
     let g = g.get_or_insert_with(Graph::default);
     let mut added = false;
     for imp in imports {
         let users = g.importers.entry(imp).or_default();
-        if !users.iter().any(|u| u == module) {
-            users.push(module.to_string());
+        if !users.contains(module) {
+            users.push(module.clone());
             added = true;
         }
     }
@@ -38,21 +39,21 @@ pub fn note_imports(module: &str, imports: impl IntoIterator<Item = String>) {
 }
 
 /// The length of the longest chain of the build's modules importing `module`, itself included.
-pub fn priority(module: &str) -> u32 {
+pub fn priority(module: &Name) -> u32 {
     let mut g = GRAPH.lock().unwrap_or_else(|e| e.into_inner());
     let g = g.get_or_insert_with(Graph::default);
     depth(g, module)
 }
 
 /// [`priority`], memoized, without recursion (Mathlib's chains are hundreds of modules long).
-fn depth(g: &mut Graph, module: &str) -> u32 {
+fn depth(g: &mut Graph, module: &Name) -> u32 {
     if let Some(&d) = g.depth.get(module) {
         return d;
     }
     // Post-order over the importers: a module's depth once all of its importers' are known. An
     // import cycle (which Lake reports) counts the module closing it as 0.
     let mut visiting = std::collections::HashSet::new();
-    let mut stack: Vec<(String, bool)> = vec![(module.to_string(), false)];
+    let mut stack: Vec<(Name, bool)> = vec![(module.clone(), false)];
     while let Some((m, expanded)) = stack.pop() {
         if g.depth.contains_key(&m) {
             continue;

@@ -48,11 +48,7 @@ pub fn sort_decl_level_params(
         .iter()
         .find(|u| !used.iter().any(|x| *x == *u) && !scope.iter().any(|x| *x == *u))
     {
-        let s = format!(
-            "unused universe parameter '{}'",
-            slean_init::core_data::init::data::to_string::name::name_to_string(u.clone(), true)
-                .as_str()
-        );
+        let s = format!("unused universe parameter '{}'", u);
         return Except::error(LString::new(&s));
     }
     let mut result = List::nil();
@@ -164,7 +160,7 @@ pub fn forall_telescope_compatible_aux(
                     lean_types::lean::expr::BinderInfo::from_repr(c1 as u8),
                 ) && slean_init::core_data::init::prelude::name_has_macro_scopes(&n1)
                     && slean_init::core_data::init::prelude::name_has_macro_scopes(&n2);
-            if !(lean_types::externs::init::prelude::name_beq(&n1, &n2) || hygienic_inst) {
+            if !(n1 == n2 || hygienic_inst) {
                 throw(
                     m,
                     vec![

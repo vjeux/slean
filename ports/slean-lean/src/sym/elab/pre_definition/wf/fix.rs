@@ -37,10 +37,6 @@ fn eqv(a: &Expr, b: &Expr) -> bool {
     slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
-fn name_eq(a: &Name, b: &Name) -> bool {
-    lean_types::externs::init::prelude::name_beq(a, b)
-}
-
 /// `mkDecreasingProof decreasingProp`: a synthetic opaque goal for the recursive call, its type
 /// annotated with the current reference (`mkRecAppWithSyntax`), its context cleaned up.
 fn mk_decreasing_proof(m: &mut MetaM<'_>, decreasing_prop: Expr) -> Res<Expr> {
@@ -117,7 +113,7 @@ impl Rec<'_> {
             return *r;
         }
         let r = match e.view() {
-            ExprView::Const { decl_name, .. } => return name_eq(decl_name, self.rec_fn_name),
+            ExprView::Const { decl_name, .. } => return decl_name == self.rec_fn_name,
             ExprView::App { r#fn, arg } => {
                 let (f, a) = (r#fn.clone(), arg.clone());
                 self.contains(&f) || self.contains(&a)
@@ -180,7 +176,7 @@ impl Rec<'_> {
     /// `replaceRecApps.processApp F e`.
     fn process_app(&mut self, m: &mut MetaM<'_>, f: &Expr, e: &Expr) -> Res<Expr> {
         let (head, args) = get_app(e);
-        if matches!(head.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, self.rec_fn_name))
+        if matches!(head.view(), ExprView::Const { decl_name, .. } if decl_name == self.rec_fn_name)
         {
             return self.process_rec(m, f, e);
         }
@@ -336,7 +332,7 @@ impl Rec<'_> {
                 Ok(Expr::proj(n, i, s2))
             }
             ExprView::Const { decl_name, .. } => {
-                if name_eq(decl_name, self.rec_fn_name) {
+                if decl_name == self.rec_fn_name {
                     self.process_rec(m, f, e)
                 } else {
                     Ok(e.clone())

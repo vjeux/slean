@@ -3,9 +3,11 @@
 //! `src/util/kvmap.cpp`: `Expr.quickLt` (hashes first) and `Expr.lt` (structural).
 
 use crate::expr_eq::is_equal;
+use crate::form::{Kept, Objects};
 use crate::level::level_eq;
 use crate::obj::*;
 use lean_obj::{LString, Nat, Value};
+use lean_types::init::prelude::Name;
 use std::cmp::Ordering;
 
 lean_obj::import! {
@@ -18,46 +20,13 @@ fn string_lt(a: &ObjRef, b: &ObjRef) -> bool {
     LString::cast_ref(a).as_bytes() < LString::cast_ref(b).as_bytes()
 }
 
-/// The components of a name from the root (C++ `copy_limbs`).
-fn limbs(n: &ObjRef) -> Vec<&ObjRef> {
-    let mut v = Vec::new();
-    let mut p = n;
-    while !p.is_scalar() {
-        v.push(p);
-        p = p.field(0);
-    }
-    v.reverse();
-    v
-}
-
-/// C++ `name::cmp_core`: component by component; numbers before strings; strings by
-/// `String.lt`, numbers by `Nat.lt`.
+/// C++ `name::cmp_core`
 pub fn name_cmp(a: &ObjRef, b: &ObjRef) -> Ordering {
-    let (la, lb) = (limbs(a), limbs(b));
-    for (x, y) in la.iter().zip(lb.iter()) {
-        let (kx, ky) = (x.ctor_tag(), y.ctor_tag());
-        if kx != ky {
-            // Tag 1 is `Name.str`, 2 is `Name.num`.
-            return if kx == 1 {
-                Ordering::Greater
-            } else {
-                Ordering::Less
-            };
-        }
-        let (vx, vy) = (x.field(1), y.field(1));
-        let (lt, gt) = if kx == 1 {
-            (string_lt(vx, vy), string_lt(vy, vx))
-        } else {
-            (nat_lt(vx, vy), nat_lt(vy, vx))
-        };
-        if lt {
-            return Ordering::Less;
-        }
-        if gt {
-            return Ordering::Greater;
-        }
-    }
-    la.len().cmp(&lb.len())
+    slean_term::form::name_cmp_core(
+        &Objects::new(&mut Kept::default()),
+        Name::cast_ref(a),
+        Name::cast_ref(b),
+    )
 }
 
 fn name_lt(a: &ObjRef, b: &ObjRef) -> bool {

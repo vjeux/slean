@@ -4,6 +4,7 @@
 //! builders here (`Justification.proof`, `Problem.proveFalse`, `addInequality_proof`, ...).
 
 use crate::m;
+use crate::meta::app_builder::mk_decide_proof;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use lean_obj::closure::Closure;
@@ -306,60 +307,6 @@ pub fn combo_proof(
     )
 }
 
-/// `mkDecideProof p`: `of_decide_eq_true (id (Eq.refl true) : decide p = true)` over the instance of
-/// `Decidable p` that instance synthesis finds, Lean's term, built without the application builder's
-/// metavariables (spec 027 FR18: each leaf of an `omega` proof decides that its constraint is
-/// impossible).
-pub(super) fn decide_proof(m: &mut MetaM<'_>, p: Expr) -> MetaResult<Expr> {
-    use lean_types::lean::expr::Expr as E;
-    use lean_types::lean::level::Level;
-    let decidable = closed!(E::r#const(
-        dotted_name(&["Decidable"]),
-        lean_types::List::nil()
-    ));
-    let inst = crate::meta::synth_instance::synth_instance(m, E::app(decidable, p.clone()), None)?;
-    let bool_ty = closed!(E::r#const(dotted_name(&["Bool"]), lean_types::List::nil()));
-    let tt = closed!(E::r#const(
-        dotted_name(&["Bool", "true"]),
-        lean_types::List::nil()
-    ));
-    let decide = app_n(
-        closed!(E::r#const(
-            dotted_name(&["Decidable", "decide"]),
-            lean_types::List::nil()
-        )),
-        vec![p.clone(), inst.clone()],
-    );
-    let ty = app_n(
-        closed!(E::r#const(
-            dotted_name(&["Eq"]),
-            lean_types::List::cons(Level::succ(Level::zero()), lean_types::List::nil())
-        )),
-        vec![bool_ty.clone(), decide, tt.clone()],
-    );
-    let refl = app_n(
-        closed!(E::r#const(
-            dotted_name(&["Eq", "refl"]),
-            lean_types::List::cons(Level::succ(Level::zero()), lean_types::List::nil())
-        )),
-        vec![bool_ty, tt],
-    );
-    let hint = app_n(
-        closed!(E::r#const(
-            dotted_name(&["id"]),
-            lean_types::List::cons(Level::zero(), lean_types::List::nil())
-        )),
-        vec![ty, refl],
-    );
-    Ok(app_n(
-        closed!(E::r#const(
-            dotted_name(&["of_decide_eq_true"]),
-            lean_types::List::nil()
-        )),
-        vec![p, inst, hint],
-    ))
-}
-
 /// `Justification.bmodProof m r i x v w`.
 pub fn bmod_proof(
     mm: &mut MetaM<'_>,
@@ -396,7 +343,7 @@ pub fn bmod_proof(
             i.clone(),
         ],
     );
-    let h = decide_proof(mm, le)?;
+    let h = mk_decide_proof(mm, le)?;
     let lhs = app_n(
         closed!(omega_const(&["Lean", "Omega", "Coeffs", "get"])),
         vec![v.clone(), i.clone()],
@@ -460,8 +407,8 @@ fn justification_proof_uncached(
                 run_proof(m, p)
             }),
             None => {
-                calls::lean_panic("index out of bounds");
-                Ok(lean_types::lean::expr::Expr::bvar(Nat::small(0)))
+                calls::lean_panic("Error: index out of bounds");
+                Ok(crate::data::vocab::expr_consts::inst_inhabited_expr())
             }
         },
         J::Tidy { s, c, j } => {
@@ -525,7 +472,7 @@ pub fn prove_false(
             lean_types::List::nil()
         )),
     )?;
-    let impossible = decide_proof(mm, eq)?;
+    let impossible = mk_decide_proof(mm, eq)?;
     Ok(app_n(
         closed!(omega_const(&[
             "Lean",
@@ -1136,7 +1083,7 @@ fn fourier_motzkin_select(m: &mut MetaM<'_>, p: &Problem) -> MetaResult<FourierM
     })?;
     let Some(mut best) = data.first() else {
         // `data[0]!` of no data
-        calls::lean_panic("index out of bounds");
+        calls::lean_panic("Error: index out of bounds");
         let none = crate::lean_globals::lean::elab::tactic::omega::core::INST_INHABITED_FOURIER_MOTZKIN_DATA
             .get()
             .default()

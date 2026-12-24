@@ -6,6 +6,7 @@
 
 use crate::core::rt::core_m::{CoreM, CoreResult};
 use crate::core::rt::views::*;
+use crate::meta::transform::ExprStructEq;
 use lean_obj::{LArray, Nat};
 
 names! {
@@ -71,7 +72,7 @@ impl Resolver {
     }
 
     fn go(&mut self, m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
-        let key = crate::meta::transform::ExprStructEq(e.clone());
+        let key = ExprStructEq(e.clone());
         if let Some(r) = self.cache.get(&key) {
             return Ok(r.clone());
         }
@@ -176,7 +177,7 @@ impl Resolver {
 /// `e.resolveBinderNameHint`.
 pub fn resolve_binder_name_hint(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
     Resolver {
-        cache: crate::meta::transform::Cache::default(),
+        cache: Default::default(),
         xs: Vec::new(),
     }
     .go(m, e)

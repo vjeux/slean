@@ -1019,7 +1019,7 @@ pub fn intro_step(
 ) -> TacticResult<()> {
     use crate::tactic::elab::tactic::basic::lift_meta_tactic1;
     let mvar_id_orig = get_main_goal(t)?;
-    let subst = calls::name_beq(n, NAME_RFL.get());
+    let subst = n == NAME_RFL.get();
     let n = if subst {
         NAME_UNDERSCORE.get().clone()
     } else {
@@ -1824,7 +1824,7 @@ pub fn find_tag_q(
                 &case_get_user_name(t, g)?,
             );
             let hit = match pass {
-                0 => calls::name_beq(tag, &un),
+                0 => *tag == un,
                 1 => crate::data::data::name::is_suffix_of(tag, &un),
                 _ => crate::data::data::name::is_prefix_of(tag, &un),
             };
@@ -1850,7 +1850,7 @@ pub fn mk_suggestions(names: &[Name]) -> LArray<lean_types::lean::meta::hint::Su
         names
             .iter()
             .map(|n| {
-                let s = calls::name_to_string(n);
+                let s = n.to_string();
                 let pre = if names.len() == 1 {
                     lean_types::Option::none()
                 } else {
@@ -1918,7 +1918,7 @@ pub fn case_not_found<T>(
     }
     let names: Vec<Name> = names
         .into_iter()
-        .filter(|n| !calls::name_beq(n, &names::anonymous()))
+        .filter(|n| *n != names::anonymous())
         .collect();
     let hint: MessageData = match names.len() {
         0 => crate::data::vocab::message::message_note(m!("There are no cases to select.")),
@@ -1988,7 +1988,7 @@ pub fn get_case_goals(t: &mut TacticM<'_>, tag: &Syntax) -> TacticResult<(MVarId
     let mut rest = Vec::new();
     let mut erased = false;
     for x in gs.iter() {
-        if !erased && calls::name_beq(x.name(), g.name()) {
+        if !erased && x.name() == g.name() {
             erased = true;
             continue;
         }
@@ -2021,10 +2021,8 @@ pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     crate::tactic::elab::tactic::basic::with_ref(t, &id, |t| {
         crate::elab::set_option::check_deprecated_option(t, &opt_name, &decl)
     })?;
-    let diagnostics = calls::name_beq(
-        &slean_init::core_data::init::prelude::syntax_get_id(&id),
-        N_DIAGNOSTICS.get(),
-    );
+    let diagnostics =
+        slean_init::core_data::init::prelude::syntax_get_id(&id) == *N_DIAGNOSTICS.get();
     crate::tactic::elab::tactic::basic::with_options(
         t,
         |_| options,

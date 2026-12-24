@@ -57,29 +57,11 @@ lean_obj::global! {
 /// `Name.isMetaprogramming n`: rooted at `Lean`, or with a `Tactic`, `Linter`, `Simproc` or
 /// `Meta` component.
 pub(crate) fn name_is_metaprogramming(n: &Name) -> bool {
-    use lean_types::init::prelude::NameView;
-    let mut comps: Vec<String> = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str, .. } => {
-                comps.push(str.as_str().to_string());
-                pre.clone()
-            }
-            NameView::Num { pre, .. } => {
-                comps.push(String::new());
-                pre.clone()
-            }
-            _ => break,
-        };
-        cur = next;
-    }
-    comps.reverse();
-    comps.first().is_some_and(|c| c == "Lean")
-        || comps
-            .iter()
-            .any(|c| c == "Tactic" || c == "Linter" || c == "Simproc" || c == "Meta")
+    use slean_base::names::Part::Str;
+    lean_types::names::parts(n, |parts| {
+        let is_meta = |p: &_| matches!(p, Str("Tactic" | "Linter" | "Simproc" | "Meta"));
+        parts.first() == Some(&Str("Lean")) || parts.iter().any(is_meta)
+    })
 }
 
 /// `addImport name c` (private): an imported declaration's candidate entries, none for a deprecated
@@ -112,9 +94,7 @@ fn add_import(
     m.forall_telescope(ty, true, |m, _, ty| {
         let e = crate::meta::lazy_discr_tree::init_entry_from_expr(m, &ty, value(DeclMod::None))?;
         let is_iff = match e.key().view() {
-            KeyView::Const { a0, a1 } => {
-                calls::name_beq(a0, NAME_IFF.get()) && *a1 == lean_obj::Nat::small(2)
-            }
+            KeyView::Const { a0, a1 } => a0 == NAME_IFF.get() && *a1 == lean_obj::Nat::small(2),
             _ => false,
         };
         let mut a = vec![e.clone().into_obj()];

@@ -153,17 +153,13 @@ pub(crate) fn add_message_context_partial(m: &CoreM<'_>, msg: MessageData) -> Me
 /// declaration (of the declaration an auxiliary recursor, `noConfusion` or recursor belongs to),
 /// at the exported level then the server level, else the builtin ranges.
 fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRanges> {
-    use lean_types::init::prelude::{NameApi as _, NameView};
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     let env = core_env(m);
     let target = if crate::core::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
         || crate::core::aux_recursor::is_no_confusion(env.clone(), decl.clone())
         || crate::env::monad_env::is_rec_core(env.clone(), decl.clone())
     {
-        match decl.view() {
-            NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
-            _ => Name::anonymous(),
-        }
+        crate::data::data::name::get_prefix(decl)
     } else {
         decl.clone()
     };
@@ -239,19 +235,14 @@ pub fn sort_results<V: lean_obj::Value>(
     };
     use lean_types::lean::data::position::PositionApi as _;
     let mut arr = to_vec(results);
-    let mut key: std::collections::HashMap<String, u64> = std::collections::HashMap::new();
-    let name_key = |n: &Name| {
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), false)
-            .as_str()
-            .to_string()
-    };
+    let mut key: std::collections::HashMap<Name, u64> = std::collections::HashMap::new();
     for (n, _) in &arr {
         if let Some(r) = find_declaration_ranges_q(m, n) {
             let line = r.range().pos().line().to_u64().unwrap_or(u64::MAX);
-            key.insert(name_key(n), line);
+            key.insert(n.clone(), line);
         }
     }
-    let get = |n: &Name| key.get(&name_key(n)).copied().unwrap_or(0);
+    let get = |n: &Name| key.get(n).copied().unwrap_or(0);
     slean_base::sort::qsort(&mut arr, |a: &(Name, V), b: &(Name, V)| {
         get(&a.0) < get(&b.0)
     });

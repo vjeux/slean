@@ -816,13 +816,9 @@ pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedI
 
     if descr.log_writes() && descr.entry_decl_q().get().is_none() {
         use lean_types::init::system::io_error::ErrorApi as _;
-        let n = slean_init::core_data::init::data::to_string::name::name_to_string(
-            descr.name().clone(),
-            true,
-        );
         return Err(ScopedIoError::user_error(lean_obj::LString::new(&format!(
             "scoped environment extension `{}` with `logWrites` must set `entryDecl?`",
-            n.as_str()
+            descr.name()
         ))));
     }
 
@@ -1049,15 +1045,8 @@ pub fn with_summaries_import_globals(
             .expect("persistentEnvExtensionsRef: an IO.Ref")
             .get(),
         );
-    let Some(summary_ext) = exts
-        .iter()
-        .find(|e| lean_types::externs::init::prelude::name_beq(e.name(), &summary_name))
-        .cloned()
-    else {
-        let msg = format!(
-            "summary extension '{}' is not registered",
-            crate::data::panic::name_str(&summary_name)
-        );
+    let Some(summary_ext) = exts.iter().find(|e| *e.name() == summary_name).cloned() else {
+        let msg = format!("summary extension '{summary_name}' is not registered");
         return est_out(Err(ScopedIoError::user_error(LString::new(&msg)).into_obj()));
     };
     let env = ctx.env();

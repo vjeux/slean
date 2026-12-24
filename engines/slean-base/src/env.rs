@@ -376,7 +376,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "lake-worker",
-        "How `lean --lake-worker` took each request (spec 031 FR66): `run <module file>` in place, `restart <module file> <module>` (its imports lack that module, whose initializers an earlier run ran: spec 011 FR32's covering rule; `?` when its imports are unknown), or `decline <module file> <why>`.",
+        "How `lake build`'s process and `lean --lake-worker` took each module (spec 031 FR66): `session <module file>` with a count of the sessions so far and the memory held, or `decline <module file> <why>`.",
     ),
     e(
         "own-process",

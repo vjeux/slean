@@ -634,11 +634,7 @@ pub fn wait_all_unknown_identifier_message_ranges(doc: &EditableDocument) -> Vec
 pub fn mk_import_text(ctx: &ContextInfo, module: &Name) -> String {
     use lean_types::lean::elab::info_tree::types::CommandContextInfoApi as _;
     use lean_types::lean::environment::LeanEnvironmentApi as _;
-    let mut text = format!(
-        "import {}\n",
-        slean_init::core_data::init::data::to_string::name::name_to_string(module.clone(), true)
-            .as_str()
-    );
+    let mut text = format!("import {}\n", module);
     if let Some(parent_decl) = ctx.parent_decl_q().get() {
         let env = ctx.to_command_context_info().env().clone();
         if crate::compiler_ir::compiler::meta_attr::is_marked_meta(env, parent_decl.clone()) {
@@ -783,12 +779,6 @@ fn code_action(
     )
 }
 
-fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 fn env_of(ctx: &ContextInfo) -> lean_types::lean::environment::LeanEnvironment {
     ctx.to_command_context_info().env().clone()
 }
@@ -867,11 +857,7 @@ pub fn handle_unknown_identifier_code_action(
                     lean_obj::LString::new(&mk_import_text(query.ctx(), module)),
                 );
                 actions.push(code_action(
-                    format!(
-                        "Import {} from {}",
-                        name_str(insertion.full_name()),
-                        name_str(module)
-                    ),
+                    format!("Import {} from {}", insertion.full_name(), module),
                     kind,
                     workspace_edit(&doc, vec![import, insertion.edit().clone()]),
                     data(),
@@ -881,7 +867,7 @@ pub fn handle_unknown_identifier_code_action(
                 }
             } else {
                 actions.push(code_action(
-                    format!("Change to {}", name_str(insertion.full_name())),
+                    format!("Change to {}", insertion.full_name()),
                     kind,
                     workspace_edit(&doc, vec![insertion.edit().clone()]),
                     data(),

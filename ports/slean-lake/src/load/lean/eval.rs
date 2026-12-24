@@ -21,6 +21,7 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
+use lean_types::names;
 
 lean_obj::import! {
     /// `Lake.OrderedTagAttribute.getAllEntries`
@@ -29,8 +30,6 @@ lean_obj::import! {
     fn config_decl_config(kind: &Obj, decl: &Obj) -> Obj = "l_Lake_ConfigDecl_config_x3f";
     /// `Lean.findDocString?`
     fn find_doc_string(env: Obj, decl: Obj, include_builtin: u8, opts: Obj, ns: Obj, open_decls: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> = "l_Lean_findDocString_x3f";
-    /// `Lean.Name.toString`
-    fn name_to_string(n: Name, escape: u8) -> LString = "l_Lean_Name_toString";
     /// `Lean.Name.beq`
     fn name_beq(a: &Name, b: &Name) -> u8 = "lean_name_eq";
     /// `Lean.NameMap.insert`
@@ -81,16 +80,6 @@ fn name(o: &Obj) -> &Name {
 
 fn name_eq(a: &Obj, b: &Obj) -> bool {
     name_beq(name(a), name(b)) != 0
-}
-
-/// `toString n` (escaped, as `s!` prints a `Name`).
-fn name_str(n: &Obj) -> String {
-    name_to_string(name(n).clone(), 1).as_str().to_string()
-}
-
-/// `n.toString (escape := false)`.
-fn name_raw(n: &Obj) -> String {
-    name_to_string(name(n).clone(), 0).as_str().to_string()
 }
 
 fn str_of(o: &Obj) -> &str {
@@ -152,7 +141,7 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
         .into_obj(),
     )
     .map_err(|e| log.error(&e))?;
-    let pretty = name_raw(field(&pkg_decl, 0));
+    let pretty = names::unquoted(name(field(&pkg_decl, 0)));
     let key_name = field(&pkg_decl, 1).clone();
     // Targets, in tag order, the first of each name kept (`mkOrdTagMap`, an `RBArray`).
     let mut const_targets: Vec<(Obj, Obj)> = vec![];
@@ -167,9 +156,9 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
         if !name_eq(field(decl, 0), &key_name) {
             return Err(log.error(&format!(
                 "target '{}' was defined in package '{}', but registered under '{}'",
-                name_str(field(decl, 1)),
-                name_str(field(decl, 0)),
-                name_str(&key_name)
+                name(field(decl, 1)),
+                name(field(decl, 0)),
+                name(&key_name)
             )));
         }
         target_decls.push(decl.clone());
@@ -181,9 +170,9 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
         if let Some(orig) = LOption::<Obj>::cast_ref(&found).get() {
             return Err(log.error(&format!(
                 "{pretty}: target '{}' was already defined as a '{}', but then redefined as a '{}'",
-                name_str(n),
-                name_str(field(orig, 2)),
-                name_str(field(decl, 2))
+                name(n),
+                name(field(orig, 2)),
+                name(field(decl, 2))
             )));
         }
         target_decl_map = name_map_insert(
@@ -202,9 +191,9 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
             if let Some((_, orig)) = exe_roots.iter().find(|(r, _)| name_eq(r, root)) {
                 return Err(log.error(&format!(
                     "{pretty}: executable '{}' has the same root module '{}' as executable '{}'",
-                    name_str(field(decl, 1)),
-                    name_str(root),
-                    name_str(orig)
+                    name(field(decl, 1)),
+                    name(root),
+                    name(orig)
                 )));
             }
             exe_roots.push((root.clone(), field(decl, 1).clone()));
@@ -223,7 +212,7 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
             None => {
                 return Err(log.error(&format!(
                     "{pretty}: package is missing target '{}' marked as a default",
-                    name_str(&n)
+                    name(&n)
                 )));
             }
         }
@@ -239,7 +228,7 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
         else {
             return Err(log.error(&format!(
                 "{pretty}: invalid cache service {}: missing name",
-                name_str(&n)
+                name(&n)
             )));
         };
         let key = {
@@ -254,7 +243,7 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
     // Scripts (`mkTagMap`: a `NameMap`, later tags of a name replacing earlier ones).
     let mut scripts = mk_name_map(Obj::boxed(0));
     for n in entries(SCRIPT_ATTR.get(), env) {
-        let script_name = format!("{pretty}/{}", name_raw(&n));
+        let script_name = format!("{pretty}/{}", names::unquoted(name(&n)));
         let f = eval(INST_TYPE_NAME_SCRIPT_FN.get(), &n).map_err(|e| log.error(&e))?;
         let doc = log.io(find_doc_string(
             env.clone(),
@@ -278,7 +267,7 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
             None => {
                 return Err(log.error(&format!(
                     "{pretty}: package is missing script '{}' marked as a default",
-                    name_str(&n)
+                    name(&n)
                 )));
             }
         }
@@ -292,8 +281,8 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
         if !name_eq(field(&decl, 0), &key_name) {
             return Err(log.error(&format!(
                 "post-update hook was defined in '{}', but was registered in '{}'",
-                name_str(field(&decl, 0)),
-                name_str(&key_name)
+                name(field(&decl, 0)),
+                name(&key_name)
             )));
         }
         hooks.push(field(&decl, 1).clone());
@@ -319,7 +308,7 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
             } else {
                 return Err(log.error(&format!(
                     "{pretty}: package is missing script or target '{}' marked as a {what}",
-                    name_str(&n)
+                    name(&n)
                 )));
             }
         }
@@ -327,7 +316,9 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
             return Err(log.error(&format!("{pretty}: only one {tag}")));
         }
         match drivers.first() {
-            Some(d) if str_of(configured).is_empty() => Ok(LString::new(&name_str(d)).into_obj()),
+            Some(d) if str_of(configured).is_empty() => {
+                Ok(LString::new(&name(d).to_string()).into_obj())
+            }
             Some(_) => Err(log.error(&format!("{pretty}: cannot both set {set}"))),
             None => Ok(configured.clone()),
         }
@@ -409,7 +400,7 @@ pub fn unsafe_eval_const_check(
         .get()
         .cloned()
     else {
-        let n = name_to_string(name, 1);
+        let n = LString::new(&name.to_string());
         return lean_types::init::prelude::Except::error(LString::new(&format!(
             "unknown constant '{}'",
             n.as_str()
@@ -423,8 +414,7 @@ pub fn unsafe_eval_const_check(
                 && has_no_text(a0)
             {
                 return lean_types::init::prelude::Except::error(LString::new(&format!(
-                    "'{}' holds a string whose bytes are no UTF-8",
-                    name_to_string(name, 1).as_str()
+                    "'{name}' holds a string whose bytes are no UTF-8"
                 )));
             }
             value
@@ -467,11 +457,7 @@ pub fn throw_unexpected_type(
 ) -> lean_types::init::prelude::Except<LString, Obj> {
     use lean_types::init::prelude::ExceptApi;
     let ty_name = Name::cast_ref(inst.as_obj()).clone();
-    let msg = format!(
-        "unexpected type at '{}', `{}` expected",
-        name_to_string(name, 1).as_str(),
-        name_to_string(ty_name, 1).as_str()
-    );
+    let msg = format!("unexpected type at '{}', `{}` expected", name, ty_name);
     lean_types::init::prelude::Except::error(LString::new(&msg))
 }
 

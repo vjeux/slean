@@ -4,7 +4,6 @@
 
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic_do::util::name_eq;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
@@ -43,7 +42,7 @@ pub fn match_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
         args.push(a);
         e = crate::data::vocab::expr2::cleanup_annotations(f);
     }
-    if !matches!(e.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, c)) {
+    if !matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == c) {
         return None;
     }
     args.reverse();
@@ -106,7 +105,7 @@ pub fn conjunctive_args_opt_env_q(
         (BINDER_NAME_HINT.get(), 6, &[5]),
     ];
     for (n, arity, conj) in table.iter() {
-        if name_eq(n, c) {
+        if *n == c {
             return Some((*arity, conj.to_vec()));
         }
     }

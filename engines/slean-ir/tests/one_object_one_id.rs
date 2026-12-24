@@ -1,6 +1,7 @@
 //! spec 003 FR28: what is kept of an object that was read from a file is that object's, however many files the process
 //! opens and wherever Lean wants each of them to lie.
 
+use slean_base::name;
 use slean_ir::decode::{Decoder, View as _};
 use slean_ir::fileenv::FileEnv;
 use slean_ir::name::Name;
@@ -72,7 +73,8 @@ fn a_pack_has_its_own_names_however_many_were_opened_before() {
     let packed = |(m, _): &(String, String)| {
         let img = slean_olean::Image::open_module(&dir.join(format!("{m}.olean"))).unwrap();
         let at = dir.join(format!("{m}.slean"));
-        let pack = slean_pack::adapter::module_pack(m, &img, None, vec![]).unwrap();
+        let pack =
+            slean_pack::adapter::module_pack(&Name::from_dotted(m), &img, None, vec![]).unwrap();
         std::fs::write(&at, pack).unwrap();
         at
     };
@@ -102,7 +104,7 @@ fn a_name_with_a_long_number_is_read_from_a_pack() {
                 elabCommand (← `(@[noinline] def $f (n : Nat) : Nat := n + 1))\nfour\n";
     let dir = compiled("long-number", &[("Long".into(), text.into())]);
     let img = slean_olean::Image::open_module(&dir.join("Long.olean")).unwrap();
-    let pack = slean_pack::adapter::module_pack("Long", &img, None, vec![]).unwrap();
+    let pack = slean_pack::adapter::module_pack(&name!("Long").into(), &img, None, vec![]).unwrap();
     std::fs::write(dir.join("Long.slean"), pack).unwrap();
     std::fs::remove_file(dir.join("Long.olean")).unwrap();
     let names = [

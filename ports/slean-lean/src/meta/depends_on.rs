@@ -10,6 +10,7 @@
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::imports::MetaResult;
+use crate::meta::transform::ExprStructEq;
 use lean_types::lean::local_context::{LocalContext, LocalDecl};
 use lean_types::lean::metavar_context::MetavarContext;
 use std::collections::HashSet;
@@ -84,22 +85,6 @@ pub fn local_decls(lctx: &LocalContext) -> Vec<LocalDecl> {
     out
 }
 
-/// A node of [`occurs_check`]'s walk, up to `Expr.equal`.
-struct StructEq(Expr);
-
-impl PartialEq for StructEq {
-    fn eq(&self, o: &Self) -> bool {
-        self.0.as_obj().addr() == o.0.as_obj().addr()
-            || slean_leanobj::expr_eq::expr_equal(&self.0, &o.0)
-    }
-}
-impl Eq for StructEq {}
-impl std::hash::Hash for StructEq {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        h.write_u64(lean_types::expr_data::ExprDataApi::hash(&self.0));
-    }
-}
-
 /// `occursCheck mvarId e`: whether `e` does not mention `mvarId`, through assignments and
 /// delayed assignments.
 pub fn occurs_check(m: &MetaM<'_>, id: &MVarId, e: &Expr) -> bool {
@@ -107,7 +92,7 @@ pub fn occurs_check(m: &MetaM<'_>, id: &MVarId, e: &Expr) -> bool {
         return true;
     }
     m.with_mctx_ref(|mctx| {
-        let mut visited: HashSet<StructEq> = HashSet::new();
+        let mut visited: HashSet<ExprStructEq> = HashSet::new();
         let r = occurs_check_walk(mctx, id, e, &mut visited);
         // spec 001 FR5: Lean's walk records each node in its `ExprSet` at the cost of two small
         // objects (the bucket's `AssocList.cons` and the visit's pair), which this walk does not
@@ -122,14 +107,14 @@ fn occurs_check_walk(
     mctx: &MetavarContext,
     id: &MVarId,
     e: &Expr,
-    visited: &mut HashSet<StructEq>,
+    visited: &mut HashSet<ExprStructEq>,
 ) -> bool {
     let mut stack = vec![e.clone()];
     while let Some(e) = stack.pop() {
         if !e.has_expr_mvar() {
             continue;
         }
-        if !visited.insert(StructEq(e.clone())) {
+        if !visited.insert(ExprStructEq(e.clone())) {
             continue;
         }
         match e.view() {

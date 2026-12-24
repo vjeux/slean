@@ -102,11 +102,6 @@ pub fn check_exists(m: Obj, is_module: bool, skip_ir: bool) -> bool {
     exists(&md::module_ltar_file(m.clone())) || check_artifacts_exist(m, is_module, skip_ir)
 }
 
-lean_obj::import! {
-    /// `Lean.Name.toString n escape`.
-    fn name_to_string(n: Name, escape: u8) -> LString = "l_Lean_Name_toString";
-}
-
 fn mtime(p: FilePath) -> Result<SystemTime, IoError> {
     crate::build::trace::get_file_m_time(&p)
 }
@@ -380,7 +375,7 @@ pub fn mk_artifacts(m: Obj, src: FilePath, is_module: bool) -> Obj {
 /// empty traces captioned after the module.
 #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.ModuleImportInfo.nil")]
 pub fn import_info_nil(n: Name) -> Obj {
-    let name = name_to_string(n, 1);
+    let name = LString::new(&n.to_string());
     let name = name.as_str();
     let nil = |s: String| crate::build::trace::build_trace_nil(LString::new(&s));
     let fields = [

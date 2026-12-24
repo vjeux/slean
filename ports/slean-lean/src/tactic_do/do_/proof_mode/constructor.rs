@@ -10,7 +10,7 @@ use crate::tactic::meta::tactic::util::{get_type, throw_error};
 use crate::tactic::runtime::{TacticOps, TacticResult};
 use crate::tactic_do::do_::proof_mode::basic::mvar_id_bang;
 use crate::tactic_do::do_::proof_mode::m_goal::{mgoal_to_expr, parse_mgoal_q, with_target};
-use crate::tactic_do::util::{app_c1, meta, name_eq};
+use crate::tactic_do::util::{app_c1, meta};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoalApi;
@@ -45,7 +45,7 @@ pub fn match_app3_const(
     let ExprView::Const { decl_name, .. } = f0.view() else {
         return None;
     };
-    name_eq(decl_name, c).then(|| (a1.clone(), a2.clone(), a3.clone()))
+    (decl_name == c).then(|| (a1.clone(), a2.clone(), a3.clone()))
 }
 
 /// `mConstructorCore mvar`: the two goals of a target `L ∧ R`.

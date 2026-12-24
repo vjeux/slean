@@ -286,8 +286,8 @@ impl<'a> Form for Objects<'a> {
         ls.iter()
     }
 
-    fn text(&self, s: &'a LString) -> &str {
-        s.as_str()
+    fn bytes(&self, s: &'a LString) -> &[u8] {
+        s.as_bytes()
     }
 
     fn cmp_nat(&self, a: &'a Nat, b: &'a Nat) -> Ordering {

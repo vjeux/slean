@@ -10,8 +10,11 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
+use lean_types::Prod;
+use lean_types::init::core::{ForInStep, ForInStepView, Sum, SumView};
 use lean_types::init::prelude::Monad;
 use lean_types::prelude::*;
+use slean_init::core_data::init::data::array::basic::array_for_in_prime_unsafe;
 
 /// A `Monad m` instance's operations.
 #[derive(Clone)]
@@ -19,6 +22,28 @@ pub struct Dict {
     inst: Obj,
     bind: Closure,
     pure: Closure,
+}
+
+/// A step of [`Dict::for_with`] and [`Dict::rounds`]: from the dictionary, the loop's captures, the item (or the round's number)
+/// and the loop's state, a computation of what comes next: [`done`] or [`go_on`] with a state.
+pub type LoopStep<T> = fn(&Dict, &[Obj], T, Obj) -> Obj;
+
+/// `ForInStep.done b`: the loop ends with `b`.
+pub fn done(b: Obj) -> Obj {
+    ForInStep::done(b).into_obj()
+}
+/// `ForInStep.yield b`: the loop goes on from `b`.
+pub fn go_on(b: Obj) -> Obj {
+    ForInStep::r#yield(b).into_obj()
+}
+/// The state of a loop with a `return` in it: what is returned, once something is, and the loop's own state `b`.
+pub fn state(r: Option<Obj>, b: Obj) -> Obj {
+    Prod::<Obj, Obj>::new(lean_types::Option::from_option(r).into_obj(), b).into_obj()
+}
+/// The two parts of a [`state`].
+pub fn state_parts(s: Obj) -> (Option<Obj>, Obj) {
+    let (r, b) = Prod::<Obj, Obj>::from_obj(s).into_pair();
+    (lean_types::Option::<Obj>::from_obj(r).get().cloned(), b)
 }
 
 /// A step of [`Dict::fold_with`]: the computation of the next accumulator from the dictionary, the
@@ -49,6 +74,27 @@ impl Dict {
         self.pure.apply2(Obj::boxed(0), a)
     }
 
+    /// `f <$> x`, for a function `f` that holds nothing.
+    pub fn map(&self, f: impl Fn(Obj) -> Obj + Send + Sync + 'static, x: Obj) -> Obj {
+        let f = Closure::from_fn_with([], 1, move |_, mut args| f(args.remove(0)));
+        let map = Monad::<Obj>::cast_ref(&self.inst).to_applicative();
+        let map = Closure::cast_ref(map.to_functor().map());
+        map.apply4(Obj::boxed(0), Obj::boxed(0), f.into_obj(), x)
+    }
+
+    /// `x *> y`: `y` gets `caps` when it's asked for.
+    pub fn seq_right(
+        &self,
+        x: Obj,
+        caps: Vec<Obj>,
+        y: impl Fn(&mut [Obj]) -> Obj + Send + Sync + 'static,
+    ) -> Obj {
+        let y = Closure::from_fn_with(caps, 1, move |c, _| y(c));
+        let then = Monad::<Obj>::cast_ref(&self.inst).to_applicative();
+        let then = Closure::cast_ref(then.to_seq_right().seq_right());
+        then.apply4(Obj::boxed(0), Obj::boxed(0), x, y.into_obj())
+    }
+
     /// `x >>= f`: `f` gets `caps` (the continuation's Lean values), to take or to look at, and the
     /// result.
     pub fn bind_with(
@@ -69,6 +115,87 @@ impl Dict {
         };
         self.bind
             .apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+
+    /// `step x; step y; …` for `xs` from the `i`th on (there is one): each bound to the next, the last one as it is.
+    pub fn in_turn(
+        &self,
+        xs: LArray<Obj>,
+        i: usize,
+        caps: Vec<Obj>,
+        step: fn(&[Obj], Obj) -> Obj,
+    ) -> Obj {
+        let first = step(&caps, xs.as_slice()[i].clone());
+        if i + 1 == xs.len() {
+            return first;
+        }
+        let all = [vec![self.inst(), xs.into_obj()], caps].concat();
+        self.bind_with(first, all, move |c, _| {
+            let (d, caps) = (Dict::of(&c[0]), c[2..].to_vec());
+            d.in_turn(LArray::from_obj(c[1].take()), i + 1, caps, step)
+        })
+    }
+
+    /// `for x in items do ..` over an array or a list, from the state `b`: `step d caps x b`, each round bound to the next.
+    /// A program's monad sees the states: they are to be those of Lean's loop.
+    pub fn for_with(&self, items: LArray<Obj>, b: Obj, caps: Vec<Obj>, step: LoopStep<Obj>) -> Obj {
+        let mut all = vec![self.inst()];
+        all.extend(caps);
+        let f = Closure::from_fn_with(all, 3, move |c, mut args| {
+            let (x, b) = (args[0].take(), args[2].take());
+            step(&Dict::of(&c[0]), &c[1..], x, b)
+        });
+        array_for_in_prime_unsafe(Monad::cast_ref(&self.inst).clone(), items, b, f.into_obj())
+    }
+
+    /// `for i in *...n do ..`, from round `i` and the state `b`: `step d caps i b`, what it gives bound to a `pure` (Lean's
+    /// iterators put it there), and that to the next round.
+    pub fn rounds(&self, i: usize, n: usize, b: Obj, caps: Vec<Obj>, step: LoopStep<usize>) -> Obj {
+        if i >= n {
+            return self.pure(b);
+        }
+        let x = step(self, &caps, i, b);
+        let x = self.bind_with(x, vec![self.inst()], |c, next| Dict::of(&c[0]).pure(next));
+        let mut all = vec![self.inst()];
+        all.extend(caps);
+        self.bind_with(x, all, move |c, next| {
+            let next = ForInStep::<Obj>::from_obj(next);
+            let d = Dict::of(&c[0]);
+            match next.view() {
+                ForInStepView::Done { a0: b } => d.pure(b.clone()),
+                ForInStepView::Yield { a0: b } => {
+                    let caps = c[1..].iter_mut().map(Obj::take).collect();
+                    d.rounds(i + 1, n, b.clone(), caps, step)
+                }
+            }
+        })
+    }
+
+    /// `while c do ..` and `repeat ..` from the state `b` (`repeatM`): `step d caps n b` for the `n`th round. What comes next is
+    /// handed on as a `Sum`: `inl b` for another round, `inr b` for the end.
+    pub fn repeat(&self, n: usize, b: Obj, caps: Vec<Obj>, step: LoopStep<usize>) -> Obj {
+        let x = step(self, &caps, n, b);
+        let x = self.bind_with(x, vec![self.inst()], |c, next| {
+            let next = ForInStep::<Obj>::from_obj(next);
+            Dict::of(&c[0]).pure(match next.view() {
+                ForInStepView::Done { a0: b } => Sum::<Obj, Obj>::inr(b.clone()).into_obj(),
+                ForInStepView::Yield { a0: b } => Sum::<Obj, Obj>::inl(b.clone()).into_obj(),
+            })
+        });
+        let mut all = vec![self.inst()];
+        all.extend(caps);
+        self.bind_with(x, all, move |c, next| {
+            let next = Sum::<Obj, Obj>::from_obj(next);
+            let d = Dict::of(&c[0]);
+            match next.view() {
+                SumView::Inl { val } => {
+                    let caps = c[1..].iter_mut().map(Obj::take).collect();
+                    d.repeat(n + 1, val.clone(), caps, step)
+                }
+                SumView::Inr { val } => d.pure(val.clone()),
+                SumView::_Phantom(..) => unreachable!(),
+            }
+        })
     }
 
     /// `items.foldlM step init` (from item `i`): `step d caps acc item` is a computation of the
@@ -123,30 +250,4 @@ pub fn step_kv_unit(_: &Dict, c: &[Obj], _: Obj, kv: &Obj) -> Obj {
 /// The fold step `f acc a` (`foldM` of a set or array; `f` the first capture).
 pub fn step_item(_: &Dict, c: &[Obj], acc: Obj, a: &Obj) -> Obj {
     Closure::cast_ref(&c[0]).apply2(acc, a.clone())
-}
-
-/// The fold step `f a`, its accumulator unit (`forM` of a set or array).
-pub fn step_item_unit(_: &Dict, c: &[Obj], _: Obj, a: &Obj) -> Obj {
-    Closure::cast_ref(&c[0]).apply1(a.clone())
-}
-
-/// The right-fold step `f a acc` (`foldrM`; `f` the first capture).
-pub fn step_item_r(_: &Dict, c: &[Obj], acc: Obj, a: &Obj) -> Obj {
-    Closure::cast_ref(&c[0]).apply2(a.clone(), acc)
-}
-
-/// The right-fold step over an `Option`: `pure acc` for `none`, `f a acc` for `some a`.
-pub fn step_opt_item_r(d: &Dict, c: &[Obj], acc: Obj, o: &Obj) -> Obj {
-    match lean_types::Option::<Obj>::cast_ref(o).get() {
-        None => d.pure(acc),
-        Some(a) => Closure::cast_ref(&c[0]).apply2(a.clone(), acc),
-    }
-}
-
-/// The left-fold step over an `Option`: `pure acc` for `none`, `f acc a` for `some a`.
-pub fn step_opt_item(d: &Dict, c: &[Obj], acc: Obj, o: &Obj) -> Obj {
-    match lean_types::Option::<Obj>::cast_ref(o).get() {
-        None => d.pure(acc),
-        Some(a) => Closure::cast_ref(&c[0]).apply2(acc, a.clone()),
-    }
 }

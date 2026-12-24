@@ -4,6 +4,7 @@
 //! literal machinery (`strLitCodes`, `strLitChain`) and `splitDiteTree` for value patterns.
 
 use crate::core::rt::message::{indent_expr, of_list as msg_of_list};
+use crate::data::vocab::expr_odb::get_arg;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::basic_misc::or_else;

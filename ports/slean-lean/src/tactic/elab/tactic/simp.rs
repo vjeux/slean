@@ -58,8 +58,7 @@ const SIMP_ONLY_POS: usize = 3;
 
 /// `isSimpOnly stx`.
 pub fn is_simp_only(stx: &Syntax) -> bool {
-    calls::name_beq(&syntax::kind(stx), K_SIMP.get())
-        && !syntax::is_none(&syntax::arg(stx, SIMP_ONLY_POS))
+    syntax::kind(stx) == *K_SIMP.get() && !syntax::is_none(&syntax::arg(stx, SIMP_ONLY_POS))
 }
 
 /// `getSimpParams stx`: the `simp` arguments, without their separators.

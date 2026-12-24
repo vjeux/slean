@@ -11,6 +11,7 @@
 //! (v4.34.1-slean.1.7.0) left a later session's own simp set empty, and a module that passed alone
 //! failed ("`simp` made no progress").
 
+use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_oracle::process::{self, Exit, Spec};
 use std::collections::BTreeMap;
@@ -564,7 +565,8 @@ pub(crate) fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, V
     let lib = build.join("lib/lean");
     let mut files = BTreeMap::new();
     for name in names {
-        let parts = module_parts(&lib, name)?;
+        let module: Name = slean_base::names::printed(name).collect();
+        let parts = module_parts(&lib, &module)?;
         let all: Vec<u8> = parts
             .iter()
             .flat_map(|(part, bytes)| {
@@ -576,7 +578,7 @@ pub(crate) fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, V
             })
             .collect();
         files.insert(format!("{name}{PARTS}"), all);
-        let rel = name.replace('.', "/");
+        let rel = slean_base::modname::stem(&module);
         let c = build.join("ir").join(format!("{rel}.c"));
         if c.exists() {
             let bytes = std::fs::read(&c).map_err(|e| format!("{}: {e}", c.display()))?;
@@ -586,14 +588,14 @@ pub(crate) fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, V
     Ok(files)
 }
 
-/// The parts of module `name` of the search-path directory `lib` (see [`outputs`]), in chain order.
-fn module_parts(lib: &Path, name: &str) -> Result<Vec<(Part, Vec<u8>)>, String> {
-    if let Some(held) = slean_pack::held::find(lib, name) {
+/// The parts of `module` of the search-path directory `lib` (see [`outputs`]), in chain order.
+fn module_parts(lib: &Path, module: &Name) -> Result<Vec<(Part, Vec<u8>)>, String> {
+    if let Some(held) = slean_pack::held::find(lib, module) {
         return slean_pack::held::module_files(&held);
     }
     let mut parts = Vec::new();
     for part in Part::LEVELS {
-        let p = slean_base::modname::path(lib, name, part);
+        let p = slean_base::modname::path(lib, module, part);
         if p.exists() {
             let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
             parts.push((part, bytes));
@@ -639,6 +641,7 @@ const PARTS: &str = ": its parts";
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::name;
 
     /// spec 044 FR31: the package's sessions import the attribute modules in different sets and
     /// orders (what makes their registries number the attributes' extensions differently), every
@@ -697,10 +700,11 @@ mod tests {
         let lib = std::env::temp_dir().join(format!("session-stress-parts-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&lib);
         std::fs::create_dir_all(lib.join("Stress")).unwrap();
-        assert!(module_parts(&lib, "Stress.A0").unwrap().is_empty());
+        let module = name!("Stress.A0").into();
+        assert!(module_parts(&lib, &module).unwrap().is_empty());
         std::fs::write(lib.join("Stress/A0.ir"), b"ir").unwrap();
         std::fs::write(lib.join("Stress/A0.olean"), b"olean").unwrap();
-        let parts = module_parts(&lib, "Stress.A0").unwrap();
+        let parts = module_parts(&lib, &module).unwrap();
         assert_eq!(
             parts,
             vec![(Part::Olean, b"olean".to_vec()), (Part::Ir, b"ir".to_vec())]

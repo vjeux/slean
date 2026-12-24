@@ -171,7 +171,7 @@ pub fn of(env: &dyn Env, code: &Code, caller: Option<FnId>, via: &str) -> Native
                 &code.name,
                 &missed,
                 env.native_module(&code.name).as_ref(),
-                caller.map(name_of).as_ref(),
+                caller.map(name_of),
                 via,
             );
         }

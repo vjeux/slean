@@ -56,7 +56,7 @@ fn a_held_ilean_loads_from_its_tree() {
                 rows: 1,
                 bytes: vec![7u8; 10],
             },
-            slean_pack::ilean::module_section("Lib.A", json.as_bytes()),
+            slean_pack::ilean::module_section(&slean_base::name!("Lib.A").into(), json.as_bytes()),
             slean_pack::lake_traces::slot_section(),
         ],
     )

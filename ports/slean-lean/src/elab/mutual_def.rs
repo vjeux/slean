@@ -6,7 +6,7 @@ use crate::elab::def_view::{def_kind_is_example, def_kind_is_theorem};
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
-use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
+use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::decl_modifiers::{Modifiers, ModifiersApi};
 use lean_types::lean::elab::def_view::{DefKind, DefView, DefViewApi, DefViewElabHeaderDataApi};
@@ -22,10 +22,6 @@ type Result<T> = core::result::Result<T, Exception>;
 
 fn throw_error<T>(m: &mut TermM<'_>, msg: &str) -> Result<T> {
     crate::core::rt::monad_env::throw_error(m, text(msg))
-}
-
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
 
 static INFER_DEF_TYPE_FAILED: LeanLazy<Name> =
@@ -64,7 +60,7 @@ pub fn check_kinds(m: &mut TermM<'_>, k1: DefKind, k2: DefKind) -> Result<()> {
 
 fn list_name_beq(a: &List<Name>, b: &List<Name>) -> bool {
     let (va, vb): (Vec<&Name>, Vec<&Name>) = (a.iter().collect(), b.iter().collect());
-    va.len() == vb.len() && va.iter().zip(vb.iter()).all(|(x, y)| name_beq(x, y))
+    va.len() == vb.len() && va.iter().zip(vb.iter()).all(|(x, y)| x == y)
 }
 
 /// `check prevHeaders newHeader`: the new header's modifiers are valid and agree with the first
@@ -419,7 +415,7 @@ pub fn instantiate_mvars_at_let_rec_to_lift(
 
 fn fvar_id_beq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
     use lean_types::lean::expr::FVarIdApi;
-    name_beq(a.name(), b.name())
+    a.name() == b.name()
 }
 
 /// `typeHasRecFun type funFVars letRecsToLift`: a function being defined that occurs in `type`
@@ -731,10 +727,7 @@ pub fn check_all_decl_names_distinct(
     for pre_def in pre_defs.iter() {
         let user_name =
             crate::core::private_name::private_to_user_name(pre_def.decl_name().clone());
-        if let Some((_, dup_stx)) = names
-            .iter()
-            .find(|(n, _)| lean_types::externs::init::prelude::name_beq(n, &user_name))
-        {
+        if let Some((_, dup_stx)) = names.iter().find(|(n, _)| *n == user_name) {
             let msg = MessageData::compose(
                 MessageData::compose(
                     text("`mutual` block contains two declarations of the same name `"),
@@ -747,10 +740,7 @@ pub fn check_all_decl_names_distinct(
             crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, pre_def.r#ref(), msg)?;
             unreachable!("throwErrorAt returns no value");
         }
-        match names
-            .iter_mut()
-            .find(|(n, _)| lean_types::externs::init::prelude::name_beq(n, &user_name))
-        {
+        match names.iter_mut().find(|(n, _)| *n == user_name) {
             Some(entry) => entry.1 = pre_def.r#ref().clone(),
             None => names.push((user_name, pre_def.r#ref().clone())),
         }
@@ -809,7 +799,7 @@ pub fn interpreted_as_parameters(ids: List<Name>) -> MessageData {
     let one = ids.len() == 1;
     crate::m!(
         "The identifier",
-        text(if one { "" } else { "s" }),
+        super::error_utils::plural_in_message(one),
         " ",
         ids_str,
         " ",
@@ -1071,10 +1061,10 @@ pub fn with_header_sec_vars(
     let lookup = |fvar_id: &lean_types::lean::expr::FVarId| -> Option<Name> {
         rev.iter()
             .rev()
-            .find(|(id, _)| name_beq(id, fvar_id.name()))
+            .find(|(id, _)| id == fvar_id.name())
             .map(|(_, uid)| uid.clone())
     };
-    let contains = |l: &List<Name>, n: &Name| l.iter().any(|x| name_beq(x, n));
+    let contains = |l: &List<Name>, n: &Name| l.iter().any(|x| x == n);
     let collect = |m: &mut TermM<'_>, st: CollectState, e: Expr| -> Result<CollectState> {
         let e = ::lean_obj::retype(crate::elab::app::instantiate_mvars_meta_spec(
             m.inner_mut(),
@@ -1127,7 +1117,7 @@ pub fn with_header_sec_vars(
             let all = used
                 .fvar_ids()
                 .iter()
-                .all(|x| st.fvar_ids().iter().any(|y| name_beq(x.name(), y.name())));
+                .all(|x| st.fvar_ids().iter().any(|y| x.name() == y.name()));
             if all {
                 st = crate::data::util::collect_fvars::state_add(
                     st,
@@ -1666,7 +1656,7 @@ fn elab_fun_value_telescope(
             .iter()
             .map(|d| {
                 let user_name = crate::data::vocab::local_context::user_name(d);
-                sc.included_vars().iter().any(|n| name_beq(n, &user_name))
+                sc.included_vars().iter().any(|n| *n == user_name)
             })
             .collect();
         let types: Vec<Expr> = decls
@@ -1875,7 +1865,7 @@ pub fn elab_headers(
     let pred = Closure::from_fn_with(captures, 1, |caps, args| {
         let (short_names, prev) = (LArray::<Name>::cast_ref(&caps[0]), &caps[1]);
         let n = Name::from_obj(args.into_iter().next().expect("a name"));
-        let r = short_names.iter().any(|s| name_beq(s, &n))
+        let r = short_names.iter().any(|s| *s == n)
             || Closure::cast_ref(prev)
                 .apply1(n.into_obj())
                 .unbox()
@@ -2799,7 +2789,7 @@ pub fn log_goals_accomplished_snapshot_task(
                         let tag = has_sorry_tag.clone();
                         let (p, _scope_p) = crate::elab::scoped::scoped_fn(1, move |args| {
                             let n = Name::from_obj(args.into_iter().next().expect("a tag"));
-                            lean_obj::Obj::boxed(name_beq(&n, &tag) as usize)
+                            lean_obj::Obj::boxed((n == tag) as usize)
                         });
                         crate::data::vocab::message::has_tag(p.into_obj(), msg.data().clone())
                     }
@@ -3070,7 +3060,7 @@ fn elab_mutual_def_go_body(
             .modifiers()
             .attrs()
             .iter()
-            .any(|a| reducibility_attrs.iter().any(|n| name_beq(a.name(), n)));
+            .any(|a| reducibility_attrs.iter().any(|n| a.name() == n));
         if !has_attr && view.kind() == DefKind::Instance {
             if !crate::meta::infer_type::exports::is_prop(m.inner_mut(), header_type(header))? {
                 // `ReducibilityStatus.instanceReducible`
@@ -3148,7 +3138,7 @@ fn elab_mutual_def_go_body(
                 name_of(&["Setoid"]),
             ]
             .iter()
-            .any(|x| name_beq(x, n)),
+            .any(|x| x == n),
             None => false,
         };
         if excluded {
@@ -3385,7 +3375,7 @@ fn finish_elab_in_funs(
             .modifiers()
             .attrs()
             .iter()
-            .any(|a| name_beq(a.name(), n))
+            .any(|a| a.name() == n)
     };
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let opt_bool = |o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>| {
@@ -3417,7 +3407,7 @@ fn finish_elab_in_funs(
             ) {
                 continue;
             }
-            if name_beq(attr.name(), &expose) {
+            if *attr.name() == expose {
                 if warn_expose_on_private && is_module && !is_exporting {
                     warn_at(
                         m,
@@ -3440,7 +3430,7 @@ fn finish_elab_in_funs(
                         )?;
                     }
                 }
-            } else if name_beq(attr.name(), &no_expose) && warn_redundant_expose {
+            } else if *attr.name() == no_expose && warn_redundant_expose {
                 if !is_module {
                     warn_at(
                         m,
@@ -3522,7 +3512,7 @@ fn finish_elab_core(
             let attrs: Vec<lean_types::lean::elab::attributes::Attribute> = mods
                 .attrs()
                 .iter()
-                .filter(|a| !(name_beq(a.name(), &expose) || name_beq(a.name(), &no_expose)))
+                .filter(|a| !(*a.name() == expose || *a.name() == no_expose))
                 .cloned()
                 .collect();
             let view = view.with_modifiers(mods.with_attrs(LArray::from_vec(attrs)));
@@ -3592,10 +3582,7 @@ fn finish_elab_core(
     for l in lr.iter() {
         if let Some(parent) = l.parent_name_q().get() {
             let ewh = ExprWithHoles::mk(l.r#ref().clone(), l.val().clone());
-            match exprs_with_holes
-                .iter_mut()
-                .find(|(n, _)| name_beq(n, parent))
-            {
+            match exprs_with_holes.iter_mut().find(|(n, _)| n == parent) {
                 Some(e) => e.1.push(ewh),
                 None => exprs_with_holes.push((parent.clone(), vec![ewh])),
             }
@@ -3607,7 +3594,7 @@ fn finish_elab_core(
         let decl_name = header.to_def_view_elab_header_data().decl_name().clone();
         let mut ewhs = exprs_with_holes
             .iter()
-            .find(|(n, _)| name_beq(n, &decl_name))
+            .find(|(n, _)| *n == decl_name)
             .map(|(_, v)| v.clone())
             .unwrap_or_default();
         ewhs.push(ExprWithHoles::mk(view.r#ref().clone(), value.clone()));
@@ -4052,11 +4039,7 @@ pub fn elab_mutual_def_elab_async(
     });
     // the body's thread, then the kernel's
     let cancel_tk = slean_init::system::init::system::cancel_token::new();
-    let desc = lean_obj::LString::new(&format!(
-        "elaborating proof of {}",
-        slean_init::core_data::init::data::to_string::name::name_to_string(decl_name.clone(), true)
-            .as_str()
-    ));
+    let desc = lean_obj::LString::new(&format!("elaborating proof of {}", decl_name));
     // the body runs on another thread: what it captures is shared
     let (h2, ar2, vars2, sc2, views2, ip) = (
         lean_obj::Shared::new(header.clone()),

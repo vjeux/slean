@@ -30,7 +30,7 @@ static K_MATCH_EXPR_PAT: LeanLazy<Name> =
 
 /// `stx.isOfKind k`.
 pub(crate) fn is_kind<T: Value>(stx: &T, k: &'static LeanLazy<Name>) -> bool {
-    crate::elab_decl::dm::name_eq(&kind(Syntax::cast_ref(stx.as_obj())), k.get())
+    kind(Syntax::cast_ref(stx.as_obj())) == *k.get()
 }
 
 fn t(s: Syntax) -> TSyntax {

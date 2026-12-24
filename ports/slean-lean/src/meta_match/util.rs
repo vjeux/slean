@@ -150,11 +150,6 @@ pub fn get_app_num_args(e: &Expr) -> usize {
     n
 }
 
-/// `e.getArg! i`.
-pub fn get_arg(e: &Expr, i: usize) -> Expr {
-    get_app_args(e).get(i).cloned().unwrap_or_else(default_expr)
-}
-
 /// `e.isAppOfArity n k`.
 pub fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
     is_const_of(get_app_fn(e), n) && get_app_num_args(e) == k
@@ -750,11 +745,4 @@ pub fn lean_panic<T: Value>(
         nat(col),
         &lean_obj::LString::new(msg),
     ))
-}
-
-/// `toString n` for a `Name` (`Name.toString n (escape := true)`).
-pub fn name_to_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
 }

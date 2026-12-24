@@ -13,8 +13,9 @@ use crate::config::defaults::default_lake_dir;
 use crate::config::module::normalize;
 use crate::util::file_path::join_relative_port;
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::prelude::Name;
+use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::names;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -196,13 +197,6 @@ fn lean_byte(pkg: &Obj, i: usize) -> u8 {
     lean_cfg(pkg).ctor().expect("a LeanConfig").u8(i)
 }
 
-fn plain(n: &Obj) -> LString {
-    slean_init::core_data::init::data::to_string::name::name_to_string(
-        Name::cast_ref(n).clone(),
-        false,
-    )
-}
-
 fn under(base: FilePath, sub: &str) -> FilePath {
     join_relative_port(base, FilePath::mk(LString::new(sub)))
 }
@@ -365,26 +359,28 @@ pub fn id_q(pkg: Obj) -> LOption<LString> {
     if bootstrap(&pkg) {
         LOption::none()
     } else {
-        LOption::some(plain(field(&pkg, 3)))
+        LOption::some(LString::new(&names::unquoted(Name::cast_ref(field(
+            &pkg, 3,
+        )))))
     }
 }
 
 /// `Lake.Package.prettyName`: the base name, unescaped.
 #[lean_obj::lean_export("Lake.Package.prettyName")]
 pub fn pretty_name(pkg: Obj) -> LString {
-    plain(field(&pkg, 1))
+    LString::new(&names::unquoted(Name::cast_ref(field(&pkg, 1))))
 }
 
 /// `Lake.Package.cacheScope`: the base name, unescaped.
 #[lean_obj::lean_export("Lake.Package.cacheScope")]
 pub fn cache_scope(pkg: Obj) -> LString {
-    plain(field(&pkg, 1))
+    LString::new(&names::unquoted(Name::cast_ref(field(&pkg, 1))))
 }
 
 /// `Lake.Package.reservoirName`: the original name, unescaped.
 #[lean_obj::lean_export("Lake.Package.reservoirName")]
 pub fn reservoir_name(pkg: Obj) -> LString {
-    plain(field(&pkg, 3))
+    LString::new(&names::unquoted(Name::cast_ref(field(&pkg, 3))))
 }
 
 /// `Lake.PackageSet.empty`: `∅`.
@@ -403,7 +399,10 @@ pub fn ord_package_set_empty() -> Obj {
 #[lean_obj::lean_export("_private.Lake.Config.Package.0.Lake.Package.reservoirScope")]
 pub fn reservoir_scope(pkg: Obj) -> Obj {
     let scope = LString::cast_ref(field(&pkg, 10)).as_str();
-    let s = format!("{scope}/{}", plain(field(&pkg, 3)).as_str());
+    let s = format!(
+        "{scope}/{}",
+        names::unquoted(Name::cast_ref(field(&pkg, 3)))
+    );
     crate::config::cache::scope_of_string(LString::new(&s))
 }
 
@@ -628,28 +627,21 @@ pub fn package_inst_beq_lam_0(p1: &Obj, p2: &Obj) -> u8 {
 /// `Lake.Package.instHashable._lam_0`: `hash pkg.keyName`.
 #[lean_obj::lean_export("Lake.Package.instHashable._lam_0", boxed)]
 pub fn package_inst_hashable_lam_0(p: &Obj) -> u64 {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
-        p.ctor().expect("a Package").field(2),
-    )
+    Name::cast_ref(p.ctor().expect("a Package").field(2)).hash()
 }
 
 /// `Lake.Package.instQueryJson._lam_0`: `toJson pkg.keyName` (its string).
 #[lean_obj::lean_export("Lake.Package.instQueryJson._lam_0")]
 pub fn package_inst_query_json_lam_0(p: Obj) -> Obj {
     let n = Name::cast_ref(p.ctor().expect("a Package").field(2)).clone();
-    Obj::new_ctor(
-        3,
-        [slean_init::core_data::init::data::to_string::name::name_to_string(n, true).into_obj()],
-        0,
-    )
-    .finish()
+    Obj::new_ctor(3, [LString::new(&n.to_string()).into_obj()], 0).finish()
 }
 
 /// `Lake.Package.instQueryText._lam_0`: `pkg.prettyName` (`baseName.toString false`).
 #[lean_obj::lean_export("Lake.Package.instQueryText._lam_0")]
 pub fn package_inst_query_text_lam_0(p: Obj) -> Obj {
     let n = Name::cast_ref(p.ctor().expect("a Package").field(1)).clone();
-    slean_init::core_data::init::data::to_string::name::name_to_string(n, false).into_obj()
+    LString::new(&names::unquoted(&n)).into_obj()
 }
 
 /// `Array.foldl` over `targetDecls[i:stop]` in `Package`'s derived `default` (Package.lean:

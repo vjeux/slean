@@ -13,7 +13,8 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Component as P, name_parts as name};
+use lean_types::names;
+use slean_base::name;
 
 lean_obj::import! {
     /// `Lean.Doc.checkKindExists` as a value
@@ -28,7 +29,7 @@ lean_obj::import! {
 )]
 pub fn init_fn_2987720204_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::doc::elab::doc_string::builtin::postponed::add_builtin_handler(
-        name(&[P::S("Lean"), P::S("Doc"), P::S("PostponedKind")]),
+        names::of(name!("Lean.Doc.PostponedKind")),
         lean_doc_check_kind_exists_closure().into_obj(),
     )?;
     Ok(())

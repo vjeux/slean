@@ -276,25 +276,14 @@ pub(crate) fn keep_slowest(v: &mut Vec<(f64, usize)>, n: usize) {
     v.truncate(n);
 }
 
-/// The index of the declaration (or inductive block member) named `name`, as Lean writes it: a component that
-/// holds a `.` between `«` and `»`, and a number (a private declaration's name has one) in its digits.
-pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usize> {
-    let wanted = slean_base::modname::split(name);
-    let named = |n: NameId| {
-        let mut rest = n;
-        for part in wanted.iter().rev() {
-            let (prefix, is_it) = match store.name_view(rest) {
-                NameView::Str(p, s) => (p, store.str(s) == part.as_str()),
-                NameView::Num(p, k) => (p, store.name_number_digits(k) == part.as_str()),
-                NameView::Anonymous => return false,
-            };
-            if !is_it {
-                return false;
-            }
-            rest = prefix;
-        }
-        matches!(store.name_view(rest), NameView::Anonymous)
-    };
+/// The index of the declaration (or inductive block member) named `name`.
+pub fn find_decl(
+    store: &Frozen,
+    decls: &[ExportDecl],
+    name: &slean_base::names::Name,
+) -> Option<usize> {
+    use slean_base::names::same;
+    let named = |n| store.name_parts(n, |parts| same(parts.iter().copied(), name.parts()));
     decls.iter().position(|d| match d {
         ExportDecl::Constant(c) => named(c.name()),
         ExportDecl::Inductive { types, ctors, recs } => types

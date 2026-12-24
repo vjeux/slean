@@ -8,6 +8,7 @@
 //! export!.
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr_odb::get_arg;
 use crate::grind::anchor::{anchor_ref_matches, split_info_get_anchor};
 use crate::grind::goal_types::{entry_is_eq_false as is_eq_false, entry_is_eq_true as is_eq_true};
 use crate::grind::handles::{Res, config, grind, meta, report_issue, trace_goal};
@@ -151,7 +152,7 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
         };
     }
     if is_ite(e) || is_dite(e) {
-        let c = nth_arg(e, 1);
+        let c = get_arg(e, 1);
         return check_ite_cond_status(g, &c);
     }
     if crate::grind::split_info::is_resolved_case_split(g, e)? {
@@ -235,21 +236,6 @@ fn app_num_args(e: &Expr) -> usize {
         f = r#fn;
     }
     n
-}
-
-/// `e.getArg! i`.
-fn nth_arg(e: &Expr, i: usize) -> Expr {
-    let n = app_num_args(e);
-    let mut f = e;
-    let mut k = n;
-    while let ExprView::App { r#fn, arg } = f.view() {
-        k -= 1;
-        if k == i {
-            return arg.clone();
-        }
-        f = r#fn;
-    }
-    e.clone()
 }
 
 /// `checkSplitInfoArgStatus a b eq`: an argument split between `a` and `b`.
@@ -495,7 +481,7 @@ pub fn mk_cases_major(g: &mut GoalM<'_>, c: Expr) -> Res<Expr> {
         return Ok(mk_grind_em(e.clone()));
     }
     if is_ite(&c) || is_dite(&c) {
-        return Ok(mk_grind_em(nth_arg(&c, 1)));
+        return Ok(mk_grind_em(get_arg(&c, 1)));
     }
     if crate::grind::goal_types::entry_is_eq_true(g, c.clone())? {
         let h = crate::grind::goal_types::mk_eq_true_proof(g, c.clone())?;

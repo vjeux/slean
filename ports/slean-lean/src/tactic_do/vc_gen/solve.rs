@@ -1015,7 +1015,7 @@ pub fn forall_intro_q(
         }
     }
     let goal = super::util::intros_hygienic_n(v, &goal, n)?;
-    if crate::tactic_do::util::name_eq(goal.name(), old_goal.name()) {
+    if goal.name() == old_goal.name() {
         return throw_error(
             meta_v(v),
             m!(

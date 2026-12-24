@@ -1,9 +1,13 @@
 //! The stock adapter on module files built here, object by object (slean-olean's compactor).
 
+use slean_base::name;
+use slean_base::names::{self, Part as NamePart, hash};
 use slean_olean::image::{Image, Part};
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_pack::adapter;
+use slean_pack::format::Ref;
 use slean_pack::raw::Pack;
+use slean_pack::terms::TermTables;
 use std::path::PathBuf;
 
 #[derive(Default)]
@@ -13,6 +17,7 @@ enum GNode {
     Ctor(u8, Vec<Child<usize>>, Vec<u8>),
     Array(Vec<Child<usize>>),
     Str(String),
+    Mpz(bool, Vec<u64>),
 }
 
 impl ObjGraph for Graph {
@@ -26,6 +31,7 @@ impl ObjGraph for Graph {
             },
             GNode::Array(xs) => Node::Array(xs.clone()),
             GNode::Str(s) => Node::String(s.as_bytes(), s.chars().count() as u64),
+            GNode::Mpz(below_0, limbs) => Node::Mpz(*below_0, limbs.clone()),
         })
     }
 }
@@ -93,12 +99,67 @@ fn an_expression_lean_could_not_make_stays_a_value() {
         data.to_le_bytes().into(),
     ));
     let root = g.module(bvar);
-    let img = g.image(root);
-    let pack = adapter::module_pack("M", &img, None, Vec::new()).unwrap();
-    let p = Pack::of_bytes(pack).unwrap();
-    let back = adapter::module_files(&p).unwrap();
-    let want = slean_olean::writer::recompact_with(&img, true).unwrap();
+    let p = pack_of(&g.image(root));
+    assert_eq!(adapter::module_identity(&p).unwrap().0, name!("M").into());
+}
+
+/// The pack of the module `M` in `img`, which gives its file back byte for byte.
+fn pack_of(img: &Image) -> Pack {
+    let pack = adapter::module_pack(&name!("M").into(), img, None, Vec::new()).unwrap();
+    let pack = Pack::of_bytes(pack).unwrap();
+    let back = adapter::module_files(&pack).unwrap();
+    let want = slean_olean::writer::recompact_with(img, true).unwrap();
     assert_eq!(back.len(), 1);
     assert!(back[0].1 == want[0], "the module's file does not come back");
-    assert_eq!(adapter::module_identity(&p).unwrap().0, "M");
+    pack
+}
+
+/// spec 017 FR50: a name among the entries is a name to whoever reads the pack, with a number of any size in it. What Lean
+/// makes no name of stays an object: one with a number below 0, with a small number that isn't in its word, or with the
+/// hash of another.
+#[test]
+fn a_name_s_number_has_any_size_in_the_entries() {
+    let own = |n: u64| hash(names::ANONYMOUS_HASH, NamePart::Num(n));
+    let long = hash(names::ANONYMOUS_HASH, NamePart::Big("18446744073709551621"));
+    let limbs = |limbs: &[u64]| GNode::Mpz(false, limbs.to_vec());
+    let (last, first) = ((1 << 63) - 1, 1 << 63);
+    for (number, stored, name) in [
+        (Err(5), own(5), Some("5")),
+        (Err(last), own(last), Some("9223372036854775807")),
+        (Ok(limbs(&[first])), own(first), Some("9223372036854775808")),
+        (
+            Ok(limbs(&[u64::MAX])),
+            own(u64::MAX),
+            Some("18446744073709551615"),
+        ),
+        (Ok(limbs(&[5, 1])), long, Some("18446744073709551621")),
+        (Ok(limbs(&[5, 1])), own(5), None),
+        (Ok(limbs(&[first])), long, None),
+        (Ok(limbs(&[5])), own(5), None),
+        (Ok(GNode::Mpz(true, vec![5, 1])), long, None),
+    ] {
+        let mut g = Graph::default();
+        let number = match number {
+            Ok(object) => g.add(object),
+            Err(word) => Child::Scalar(word << 1 | 1),
+        };
+        let fields = vec![Child::Scalar(1), number];
+        let entry = g.add(GNode::Ctor(2, fields, stored.to_le_bytes().into()));
+        let root = g.module(entry);
+        let pack = pack_of(&g.image(root));
+        let (values, terms) = (pack.values().unwrap(), TermTables::of(&pack).unwrap());
+        let field = |v, i| values.get(v).unwrap().field(i).unwrap();
+        // (the entries of the part, its one extension's, and the one of these)
+        let Ref::Value(pair) = field(adapter::part_infos(&pack).unwrap()[0].entries, 0) else {
+            panic!("an extension's entries");
+        };
+        let Ref::Value(its) = field(pair, 1) else {
+            panic!("its entries");
+        };
+        let found = match field(its, 0) {
+            Ref::Name(n) => Some(terms.kept_name(n).unwrap().to_string()),
+            _ => None,
+        };
+        assert_eq!(found.as_deref(), name, "{stored}");
+    }
 }

@@ -20,10 +20,10 @@ use crate::tactic::meta::tactic::util::{check_not_assigned, throw_tactic_ex};
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::hash::{Hash, Hasher};
 
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
+use crate::meta::transform::ExprStructEq;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanStatic, Obj, Value};
 use lean_types::containers::ListView;
@@ -84,21 +84,6 @@ impl Tactic {
 
 // ---------------------------------------------------------------------------------------------
 // Names and free variables
-
-/// `a == b` for names (`Name.beq`: structural).
-fn name_eq(a: &Name, b: &Name) -> bool {
-    if a.ptr_eq(b) {
-        return true;
-    }
-    match (a.view(), b.view()) {
-        (NameView::Anonymous, NameView::Anonymous) => true,
-        (NameView::Str { pre: p, str: s }, NameView::Str { pre: q, str: t }) => {
-            s.as_bytes() == t.as_bytes() && name_eq(p, q)
-        }
-        (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => i == j && name_eq(p, q),
-        _ => false,
-    }
-}
 
 /// `a == b` for free variables (their derived `BEq`).
 fn fvar_eq(a: &FVarId, b: &FVarId) -> bool {
@@ -250,24 +235,6 @@ impl Config {
     }
 }
 
-/// `ExprStructEq` as a key: its `Hashable` (`Expr.hash`) and `BEq` (`Expr.equal`) instances.
-#[derive(Clone)]
-struct StructEq(Expr);
-
-impl Hash for StructEq {
-    fn hash<H: Hasher>(&self, h: &mut H) {
-        h.write_u64(ExprDataApi::hash(&self.0));
-    }
-}
-
-impl PartialEq for StructEq {
-    fn eq(&self, o: &StructEq) -> bool {
-        self.0.ptr_eq(&o.0) || calls::expr_equal(&self.0, &o.0)
-    }
-}
-
-impl Eq for StructEq {}
-
 /// `LocalDecl'`: an `ldecl` with `nondep := false`, and whether it was a `let` (else a `have`).
 #[derive(Clone)]
 struct Decl {
@@ -282,13 +249,13 @@ struct State {
     /// The extracted declarations.
     decls: Vec<Decl>,
     /// `let` values to their free variables (`merge`).
-    value_map: HashMap<StructEq, FVarId>,
+    value_map: HashMap<ExprStructEq, FVarId>,
 }
 
 /// `ExtractLets.M`'s reader, cache and state (the `MetaM` handle is passed beside it).
 struct Ctx {
     cfg: Config,
-    cache: RefCell<HashMap<(bool, StructEq), Expr>>,
+    cache: RefCell<HashMap<(bool, ExprStructEq), Expr>>,
     st: RefCell<State>,
 }
 
@@ -350,7 +317,7 @@ fn next_name_for_binder_name(
     let Some(n) = next_name(x) else {
         return Ok(None);
     };
-    if !name_eq(&n, UNDERSCORE.get()) {
+    if n != *UNDERSCORE.get() {
         return Ok(Some(n));
     }
     if is_anonymous(&binder_name) {
@@ -396,7 +363,7 @@ fn add_decl(x: &Ctx, decl: LocalDecl, is_let: bool) {
     let mut st = x.st.borrow_mut();
     if x.cfg.merge {
         st.value_map
-            .insert(StructEq(decl_value(&decl)), decl_fvar_id(&decl).clone());
+            .insert(ExprStructEq(decl_value(&decl)), decl_fvar_id(&decl).clone());
     }
     st.decls.push(Decl { decl, is_let });
 }
@@ -493,7 +460,7 @@ fn initialize_value_map(m: &mut MetaM<'_>, x: &Ctx) {
             let value = m.instantiate_mvars(decl_value(&decl));
             x.st.borrow_mut()
                 .value_map
-                .insert(StructEq(value), decl_fvar_id(&decl).clone());
+                .insert(ExprStructEq(value), decl_fvar_id(&decl).clone());
         }
     }
 }
@@ -512,7 +479,7 @@ fn extract_core(
     if is_atomic(&e) || (!x.cfg.descend && !top_level) {
         return Ok(e);
     }
-    let key = (top_level, StructEq(e.clone()));
+    let key = (top_level, ExprStructEq(e.clone()));
     if let Some(b) = x.cache.borrow().get(&key) {
         return Ok(b.clone());
     }
@@ -648,7 +615,11 @@ fn extract_let_like(
         return extract_core(m, x, fvars, b, top_level);
     }
     if cfg.merge {
-        let merged = x.st.borrow().value_map.get(&StructEq(v.clone())).cloned();
+        let merged =
+            x.st.borrow()
+                .value_map
+                .get(&ExprStructEq(v.clone()))
+                .cloned();
         if let Some(fvar_id) = merged {
             if is_let && cfg.lift {
                 ensure_is_let(x, &fvar_id);

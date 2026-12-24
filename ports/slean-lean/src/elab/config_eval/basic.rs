@@ -654,8 +654,7 @@ pub fn fold_config_m_generic(
     do_fail(init)
 }
 
-/// `foldConfigsM init cfgs k onErr` at a generic monad: `cfgs.foldlM` (`Array.foldlM`'s loop:
-/// each item's action bound to the next, `pure` at the end).
+/// `foldConfigsM init cfgs k onErr` at a generic monad: `cfgs.foldlM (init := init) fun a cfg => foldConfigM a cfg k onErr`.
 pub fn fold_configs_m_generic(
     monad: &lean_types::init::prelude::Monad<lean_obj::Obj>,
     mref: &lean_types::init::prelude::MonadRef<lean_obj::Obj>,
@@ -664,58 +663,20 @@ pub fn fold_configs_m_generic(
     k: &lean_obj::Obj,
     on_err: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    fold_configs_loop(
-        monad,
-        mref,
-        lean_obj::LArray::from_vec(cfgs.to_vec()),
+    let cfgs = cfgs.iter().map(|c| c.clone().into_obj()).collect();
+    let caps = vec![mref.clone().into_obj(), k.clone(), on_err.clone()];
+    let d = crate::data::monad::Dict::new(monad);
+    d.fold_with(
+        lean_obj::LArray::from_vec(cfgs),
         0,
         init,
-        k,
-        on_err,
-    )
-}
-
-fn fold_configs_loop(
-    monad: &lean_types::init::prelude::Monad<lean_obj::Obj>,
-    mref: &lean_types::init::prelude::MonadRef<lean_obj::Obj>,
-    cfgs: lean_obj::LArray<Syntax>,
-    i: usize,
-    acc: lean_obj::Obj,
-    k: &lean_obj::Obj,
-    on_err: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    let Some(cfg) = cfgs.get(i).cloned() else {
-        return crate::meta::generic::monad_pure(monad, acc);
-    };
-    let x = fold_config_m_generic(monad, mref, acc, &cfg, k, on_err);
-    if i + 1 == cfgs.len() {
-        return x;
-    }
-    // The rest runs when `x` produced the next accumulator (its Lean values are captures).
-    let rest = lean_obj::closure::Closure::from_fn_with(
-        vec![
-            monad.clone().into_obj(),
-            mref.clone().into_obj(),
-            cfgs.into_obj(),
-            lean_obj::Obj::boxed(i + 1),
-            k.clone(),
-            on_err.clone(),
-        ],
-        1,
-        |caps, args| {
-            let acc = args.into_iter().next().expect("the accumulator");
-            fold_configs_loop(
-                lean_types::init::prelude::Monad::cast_ref(&caps[0]),
-                lean_types::init::prelude::MonadRef::cast_ref(&caps[1]),
-                lean_obj::LArray::<Syntax>::cast_ref(&caps[2]).clone(),
-                caps[3].unbox().unwrap_or(0),
-                acc,
-                &caps[4],
-                &caps[5],
-            )
+        caps,
+        |d, c, a, cfg| {
+            let monad = lean_types::init::prelude::Monad::from_obj(d.inst());
+            let mref = lean_types::init::prelude::MonadRef::cast_ref(&c[0]);
+            fold_config_m_generic(&monad, mref, a, Syntax::cast_ref(cfg), &c[1], &c[2])
         },
-    );
-    crate::meta::generic::monad_bind(monad, x, rest)
+    )
 }
 
 /// `foldConfigsM init cfgs k onErr` at `TermElabM`.

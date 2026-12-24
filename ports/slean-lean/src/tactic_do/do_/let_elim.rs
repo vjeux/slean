@@ -77,7 +77,7 @@ fn uses_mdata(n: usize) -> KVMap {
 fn get_uses(d: &KVMap) -> Uses {
     for e in d.entries().iter() {
         let (k, v) = e.view();
-        if crate::tactic_do::util::name_eq(k, USES.get()) {
+        if k == USES.get() {
             return match v.view() {
                 DataValueView::OfNat { v } => uses_from_nat(v),
                 _ => Uses::Many,

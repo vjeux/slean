@@ -3,14 +3,10 @@
 //! `expandOptNamedPrio`, `checkSyntaxNodeKindAtCurrentNamespaces` and `syntaxNodeKindOfAttrParam`. The
 //! rest of the module stays compiled.
 
-use lean_obj::{HashEq, Value};
+use lean_obj::Value;
 use lean_types::init::prelude::{MacroScopesView, MacroScopesViewApi, Name, Syntax};
 use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
 use lean_types::{List, ListApi, OptionApi};
-
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
 
 /// `MacroScopesView.equalScope a b`: whether two names come from the same lexical scope (their
 /// scopes, context and imported prefix agree).
@@ -21,8 +17,8 @@ pub fn macro_scopes_view_equal_scope(a: &MacroScopesView, b: &MacroScopesView) -
             .iter()
             .zip(b.scopes().iter())
             .all(|(x, y)| x == y)
-        && name_beq(a.ctx(), b.ctx())
-        && name_beq(a.imported(), b.imported())
+        && a.ctx() == b.ctx()
+        && a.imported() == b.imported()
 }
 
 /// `getBetterRef ref macroStack`: `ref`, or when it has no position the first macro expansion
@@ -95,7 +91,7 @@ pub fn macro_scopes_view_format(view: MacroScopesView, main_module: &Name) -> Fo
         view.name().clone()
     } else {
         let base = append(view.name(), view.imported());
-        let base = if name_beq(view.ctx(), main_module) {
+        let base = if view.ctx() == main_module {
             base
         } else {
             append(&base, view.ctx())
@@ -1846,13 +1842,14 @@ fn lift_macro_m_run(c: &[lean_obj::Obj]) -> lean_obj::Obj {
             caps.push(lean_obj::LArray::from_vec(traces).into_obj());
             caps.push(set_scope);
             caps.push(a.clone());
-            let recorded = d.fold_with(
-                lean_obj::LArray::from_vec(decls),
-                0,
-                lean_obj::Obj::boxed(0),
-                c[..X].to_vec(),
-                lift_macro_m_record,
-            );
+            let unit = lean_obj::Obj::boxed(0);
+            let decls = lean_obj::LArray::from_vec(decls);
+            let recorded = d.for_with(decls, unit, c[..X].to_vec(), |d, c, n, _| {
+                d.bind_with(lift_macro_m_record(c, &n), vec![d.inst()], |c, _| {
+                    let next = crate::data::monad::go_on(lean_obj::Obj::boxed(0));
+                    crate::data::monad::Dict::of(&c[0]).pure(next)
+                })
+            });
             d.bind_with(recorded, caps, |c, _| {
                 let d = crate::data::monad::Dict::of(&c[MONAD]);
                 let set_scope = c[c.len() - 2].clone();
@@ -1878,13 +1875,8 @@ fn lift_macro_m_run(c: &[lean_obj::Obj]) -> lean_obj::Obj {
 }
 
 /// `recordExtraModUseFromDecl (isMeta := true) n` for an expanded macro's declaration `n`
-/// ([`lift_macro_m_run`]'s fold; `c`: the instances).
-fn lift_macro_m_record(
-    _: &crate::data::monad::Dict,
-    c: &[lean_obj::Obj],
-    _: lean_obj::Obj,
-    n: &lean_obj::Obj,
-) -> lean_obj::Obj {
+/// ([`lift_macro_m_run`]'s loop; `c`: the instances).
+fn lift_macro_m_record(c: &[lean_obj::Obj], n: &lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::exception::{MonadError, MonadErrorApi as _};
     use lift_caps::*;
     crate::env::extra_mod_uses::record_extra_mod_use_from_decl_m(

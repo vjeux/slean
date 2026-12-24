@@ -65,7 +65,7 @@ pub fn instantiate_lctx_mvars(m: &mut MetaM<'_>, lctx: &LocalContext) -> LocalCo
                             &format!(
                                 "Invalid auxiliary declaration found in local context: {} does \
                                  not have an associated full name.",
-                                crate::data::panic::name_str(user_name)
+                                user_name
                             ),
                         ),
                     }

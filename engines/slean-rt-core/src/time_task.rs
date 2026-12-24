@@ -7,6 +7,7 @@
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
 use crate::lean::*;
+use slean_base::names::text_in_cpp;
 use slean_base::sync::Mutex;
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -141,34 +142,9 @@ pub fn display_profiling_time(secs: f64) -> String {
     }
 }
 
-/// `operator<<(std::ostream &, name const &)` (`src/util/name.cpp`): components separated by
-/// `.`, an empty string component as `«»`, `[anonymous]` for the anonymous name.
+/// `operator<<(std::ostream &, name const &)` (`src/util/name.cpp`).
 pub(crate) fn display_name(n: Borrowed<'_>) -> String {
-    /// A non-anonymous `Name`: its prefix (field 0), then its component (field 1): a string for
-    /// `str` (tag 1), a `Nat` for `num`.
-    fn core(n: Borrowed<'_>, out: &mut String) {
-        let pre = n.field(0);
-        if pre.ctor_tag().is_some() {
-            core(pre, out);
-            out.push('.');
-        }
-        let c = n.field(1);
-        if n.ctor_tag() == Some(1) {
-            match c.str_bytes().unwrap_or_default() {
-                [] => out.push_str("«»"),
-                s => out.push_str(&String::from_utf8_lossy(s)),
-            }
-        } else {
-            out.push_str(&c.nat_to_string().unwrap_or_default());
-        }
-    }
-    let mut out = String::new();
-    if n.ctor_tag().is_some() {
-        core(n, &mut out);
-    } else {
-        out.push_str("[anonymous]");
-    }
-    out
+    text_in_cpp(n.name().parts())
 }
 
 /// `tout`: a message printed through Lean's `IO.eprint` (so `IO.setStderr` redirects it).

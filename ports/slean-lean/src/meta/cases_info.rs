@@ -97,11 +97,8 @@ fn cases_info_body(
     let mut alt_num_params = Vec::new();
     for idx in lower..arity {
         let ty = xs_tys.get(idx - discr_pos - 1).cloned().unwrap_or_else(|| {
-            lean_types::externs::init::prelude::panic_core(
-                &lean_types::init::prelude::Inhabited::mk(crate::data::vocab::expr::mk_bvar(
-                    Nat::small(0),
-                )),
-                LString::new("Error: index out of bounds"),
+            crate::compiler_ir::array_get_bang_out_of_bounds(
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
             )
         });
         let discr = xs[discr_pos].clone();

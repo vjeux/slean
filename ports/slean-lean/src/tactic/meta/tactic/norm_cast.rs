@@ -6,6 +6,7 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::ExprExt;
+use crate::data::vocab::expr_odb::get_arg;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -39,14 +40,6 @@ pub enum Label {
 
 fn nat(n: &Nat) -> usize {
     calls::nat_to_usize(n)
-}
-
-/// `e.getArg! i` (`n := e.getAppNumArgs`).
-fn get_arg(e: &Expr, i: usize) -> Expr {
-    e.get_app_args()
-        .get(i)
-        .cloned()
-        .unwrap_or_else(calls::default_expr)
 }
 
 fn coe_fn_info(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<CoeFnInfo>> {
@@ -135,7 +128,7 @@ pub fn count_internal_coes(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<usize> {
 
 fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
     e.get_app_num_args() == arity
-        && matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
+        && matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 fn coe_fn_note() -> lean_types::lean::message::MessageData {

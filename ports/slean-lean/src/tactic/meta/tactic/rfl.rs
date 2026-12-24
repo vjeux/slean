@@ -45,8 +45,7 @@ pub fn init() {
 
 fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
     let (f, args) = app_fn_args(e);
-    args.len() == arity
-        && matches!(f.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
+    args.len() == arity && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 /// `approxDefEq x`: `x` with first-order, context and quasi-pattern approximations.

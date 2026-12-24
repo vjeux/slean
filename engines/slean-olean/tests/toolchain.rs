@@ -1,7 +1,9 @@
 //! Integration tests against the reference Lean toolchain's own .olean files
 //! (`$LEAN_SYSROOT`, else `lean --print-prefix`; CI installs Lean v4.36.0).
 
-use slean_olean::closure::{find_oleans, in_library, mod_name, mod_name_string, open_closure};
+use slean_base::name;
+use slean_base::names::Name;
+use slean_olean::closure::{find_oleans, in_library, open_closure};
 use slean_olean::decode::{ConstantInfo, Decoder};
 use slean_olean::image::check_child;
 use slean_olean::term::TermsSink;
@@ -183,9 +185,8 @@ fn a_constructor_keeps_a_size_of_no_whole_words() {
     use slean_base::lean_release::{GITHASH, VERSION};
     use slean_olean::header::{FLAG_GMP, FORMATS};
     use slean_olean::writer::{Child, Compactor, base_address};
-    let name =
-        slean_term::hash::name_str_hash(1723, slean_term::hash::lean_string_hash("Unrounded"));
-    let mut to = Compactor::new(base_address(name));
+    let name: slean_base::names::Name = slean_base::name!("Unrounded").into();
+    let mut to = Compactor::new(base_address(name.lean_hash()));
     let layout = if FORMATS[0] == 2 { 2 } else { 4 };
     let ours = to.write_part(
         &Unrounded,
@@ -351,22 +352,15 @@ fn prelude_contents() {
 #[test]
 fn closure_order() {
     let lib = lib_lean();
-    let closure = open_closure(&in_library(&lib), &[mod_name("Init")]).unwrap();
-    let names: Vec<String> = closure.iter().map(|m| mod_name_string(&m.name)).collect();
-    assert_eq!(names.first().map(String::as_str), Some("Init.Prelude"));
-    assert_eq!(names.last().map(String::as_str), Some("Init"));
-    let pos: std::collections::HashMap<&str, usize> = names
-        .iter()
-        .enumerate()
-        .map(|(i, n)| (n.as_str(), i))
-        .collect();
+    let closure = open_closure(&in_library(&lib), &[name!("Init").into()]).unwrap();
+    let names: Vec<&Name> = closure.iter().map(|m| &m.name).collect();
+    assert_eq!(names.first(), Some(&&name!("Init.Prelude").into()));
+    assert_eq!(names.last(), Some(&&name!("Init").into()));
+    let pos: std::collections::HashMap<&Name, usize> =
+        names.iter().enumerate().map(|(i, n)| (*n, i)).collect();
     for (i, m) in closure.iter().enumerate() {
         for imp in slean_olean::closure::imports_of(&m.image, &m.data).unwrap() {
-            assert!(
-                pos[mod_name_string(&imp).as_str()] < i,
-                "{} imports later module",
-                names[i]
-            );
+            assert!(pos[&imp] < i, "{} imports later module", names[i]);
         }
     }
 }
@@ -419,7 +413,7 @@ fn closure_decls_refer_backwards() {
     use slean_term::{ExprId, ExprView, NameId};
     use std::collections::HashSet;
     let search = in_library(&lib_lean());
-    let closure = open_closure(&search, &[mod_name("Init.Core")]).unwrap();
+    let closure = open_closure(&search, &[name!("Init.Core").into()]).unwrap();
     let infos = slean_olean::decls::closure_infos(&closure).unwrap();
     let t = &infos.store;
     let input = slean_olean::decls::order_decls(t, &infos.infos, &|_, _, _| {}).unwrap();

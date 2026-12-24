@@ -2,6 +2,7 @@
 //! FR50), so that a build's checks read them rather than make the files again from the pack to
 //! hash them, and the proof-term cache entries its elaboration stored (spec 017 FR48).
 
+use slean_base::name;
 use slean_olean::image::{Image, Part};
 use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
 use slean_pack::held::{self, Held};
@@ -68,8 +69,13 @@ fn image() -> (Image, Vec<u8>) {
 fn a_module_packs_part_hashes_are_lakes_of_its_files() {
     let (img, bytes) = image();
     let record = records::part_hashes_record(&[(slean_base::part::Part::Olean, bytes.clone())]);
-    let pack =
-        adapter::module_pack("M", &img, None, vec![adapter::part_hashes_section(record)]).unwrap();
+    let pack = adapter::module_pack(
+        &name!("M").into(),
+        &img,
+        None,
+        vec![adapter::part_hashes_section(record)],
+    )
+    .unwrap();
     let dir = std::env::temp_dir().join(format!("slean-part-hashes-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let own = dir.join("M.slean");
@@ -91,7 +97,7 @@ fn a_module_packs_part_hashes_are_lakes_of_its_files() {
         vec![(slean_base::part::Part::Olean, records::lake_hash(&bytes))]
     );
     // Positive control: without the section, nothing is recorded.
-    let bare = adapter::module_pack("M", &img, None, Vec::new()).unwrap();
+    let bare = adapter::module_pack(&name!("M").into(), &img, None, Vec::new()).unwrap();
     std::fs::write(&own, &bare).unwrap();
     assert!(held::part_hashes(&Held::Own(own)).is_none());
     let _ = std::fs::remove_dir_all(&dir);
@@ -113,8 +119,8 @@ fn a_module_pack_stores_proof_term_cache_entries() {
     std::fs::create_dir_all(&dir).unwrap();
     let (with, without) = (dir.join("with.slean"), dir.join("without.slean"));
     let section = adapter::proof_cache_section(records::proof_cache_record(entries));
-    let packed = adapter::module_pack("M", &img, None, vec![section]).unwrap();
-    let plain = adapter::module_pack("M", &img, None, Vec::new()).unwrap();
+    let packed = adapter::module_pack(&name!("M").into(), &img, None, vec![section]).unwrap();
+    let plain = adapter::module_pack(&name!("M").into(), &img, None, Vec::new()).unwrap();
     std::fs::write(&with, &packed).unwrap();
     std::fs::write(&without, &plain).unwrap();
     let cache = records::ProofCache::of_path(&with).expect("its proof-term cache");

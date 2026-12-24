@@ -73,9 +73,9 @@ pub fn false_or_by_contra(
 ) -> MetaResult<Option<MVarId>> {
     let ty = get_type(m, g)?;
     let ty = m.with_transparency(TransparencyMode::Reducible, |m| m.whnf(ty))?;
-    let is_const = |e: &lean_types::lean::expr::Expr, n: &Name| matches!(e.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n));
+    let is_const = |e: &lean_types::lean::expr::Expr, n: &Name| matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n);
     match ty.view() {
-        ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, NAME_FALSE.get()) => {
+        ExprView::Const { decl_name, .. } if decl_name == NAME_FALSE.get() => {
             return Ok(Some(g.clone()));
         }
         ExprView::ForallE { .. } => {

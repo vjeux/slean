@@ -66,12 +66,6 @@ fn compose(parts: Vec<MessageData>) -> MessageData {
     it.fold(first, MessageData::compose)
 }
 
-fn name_to_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 fn is_nil<T: Value>(l: &List<T>) -> bool {
     l.iter().next().is_none()
 }
@@ -225,7 +219,7 @@ fn resolve_namespace_core<'a, M: OpenDeclM<'a>>(
         id.clone(),
     );
     if is_nil(&nss) {
-        let msg = text(&format!("unknown namespace `{}`", name_to_string(id)));
+        let msg = text(&format!("unknown namespace `{}`", id));
         return throw_error_at(m, r, msg);
     }
     Ok(nss)
@@ -267,10 +261,10 @@ fn resolve_unique_namespace<'a, M: OpenDeclM<'a>>(
     if nss.len() == 1 {
         return Ok(nss[0].clone());
     }
-    let shown: Vec<String> = nss.iter().map(name_to_string).collect();
+    let shown: Vec<String> = nss.iter().map(Name::to_string).collect();
     let msg = text(&format!(
         "ambiguous namespace `{}`, possible interpretations: `[{}]`",
-        name_to_string(&slean_init::core_data::init::prelude::syntax_get_id(stx)),
+        slean_init::core_data::init::prelude::syntax_get_id(stx),
         shown.join(", ")
     ));
     throw_error(m, msg)

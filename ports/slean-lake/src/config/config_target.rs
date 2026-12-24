@@ -808,40 +808,14 @@ pub fn add_package_prime_red_arg(pkg: Obj, ws: Obj) -> Obj {
 // projection built without it (`._redArg`), once (spec 002 FR16: the original's closed terms);
 // `root` and `exeName` close their default over the name.
 
-/// `Name.toStringWithSep sep (escape := false) n` (`src/Init/Data/ToString/Name.lean`): the
-/// components joined by `sep`, numbers in decimal, `[anonymous]` for the anonymous name (with no
-/// escaping, `isToken` is never consulted).
-pub fn name_to_string_with_sep(sep: &str, n: &Name) -> String {
-    use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut cur = n;
-    loop {
-        match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                cur = pre;
-            }
-            NameView::Num { pre, i } => {
-                parts.push(i.to_string());
-                cur = pre;
-            }
-            NameView::_Phantom(..) => unreachable!(),
-        }
-    }
-    parts.reverse();
-    join_name_parts(sep, &parts)
-}
-
-/// A name's components (outermost first) joined by `sep`, `[anonymous]` when there are none: the
-/// value `Name.toStringWithSep` computes with no escaping, where a root component is printed alone
-/// and every other one after its prefix and `sep`.
-fn join_name_parts(sep: &str, parts: &[String]) -> String {
-    if parts.is_empty() {
-        "[anonymous]".to_string()
-    } else {
-        parts.join(sep)
-    }
+/// The name of the program that the target `name` is, where the configuration has none: `name.toStringWithSep "-" (escape := false)`.
+fn exe_name(name: &Name) -> LString {
+    slean_init::core_data::init::data::to_string::name::to_string_with_sep(
+        "-",
+        false,
+        name,
+        &mut |_| false,
+    )
 }
 
 /// The closed terms of `LeanExeConfig`'s defaults, built once (spec 002 FR16).
@@ -884,7 +858,7 @@ mod exe_defaults {
 /// (`<field>._proj._lam_N`, or `<field>._proj._redArg._lam_N` for a default that does not read
 /// the name).
 pub mod lean_exe_config_lams {
-    use lean_obj::{LArray, LString, Obj, Value};
+    use lean_obj::{LArray, Obj, Value};
 
     crate::config::lean_config::obj_field_lams!("LeanExeConfig.toLeanConfig": #[lean_obj::lean_export("Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_0", boxed)] to_lean_config_get, #[lean_obj::lean_export("Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_1")] to_lean_config_set, #[lean_obj::lean_export("Lake.LeanExeConfig.toLeanConfig._proj._redArg._lam_2")] to_lean_config_modify = 0);
     crate::config::lean_config::obj_field_lams!("LeanExeConfig.srcDir": #[lean_obj::lean_export("Lake.LeanExeConfig.srcDir._proj._redArg._lam_0", boxed)] src_dir_get, #[lean_obj::lean_export("Lake.LeanExeConfig.srcDir._proj._redArg._lam_1")] src_dir_set, #[lean_obj::lean_export("Lake.LeanExeConfig.srcDir._proj._redArg._lam_2")] src_dir_modify = 1);
@@ -951,7 +925,7 @@ pub mod lean_exe_config_lams {
     #[lean_obj::lean_export("Lake.LeanExeConfig.exeName._proj._lam_3", boxed)]
     pub fn exe_name_default(name: Obj, _cfg: &Obj) -> Obj {
         let n = lean_types::init::prelude::Name::from_obj(name);
-        LString::new(&super::name_to_string_with_sep("-", &n)).into_obj()
+        super::exe_name(&n).into_obj()
     }
 
     /// `needs`'s default (`#[]`).
@@ -1155,12 +1129,12 @@ pub fn exe_inst_config_fields_red_arg() -> Obj {
 /// `name` (its `root`; its `exeName` the name joined with `-`).
 #[lean_obj::lean_export("Lake.LeanExeConfig.instEmptyCollection")]
 pub fn exe_inst_empty_collection(name: Name) -> Obj {
-    let exe_name = name_to_string_with_sep("-", &name);
+    let exe_name = exe_name(&name).into_obj();
     let fields = [
         exe_defaults::lean_config(),
         exe_defaults::src_dir(),
         name.into_obj(),
-        LString::new(&exe_name).into_obj(),
+        exe_name,
         exe_defaults::empty(),
         exe_defaults::empty(),
         exe_defaults::native_facets(),
@@ -1171,22 +1145,21 @@ pub fn exe_inst_empty_collection(name: Name) -> Obj {
 
 #[cfg(test)]
 mod lean_exe_config_tests {
-    use super::join_name_parts;
-
-    fn parts(p: &[&str]) -> Vec<String> {
-        p.iter().map(|s| s.to_string()).collect()
-    }
+    use super::exe_name;
+    use slean_base::name;
 
     /// spec 002 FR1: `Name.toStringWithSep "-" (escape := false)`, as Lean v4.36.0 writes an
     /// executable's default name (`foo.baz` builds `foo-baz`): the components joined, nothing
     /// escaped, `[anonymous]` alone.
     #[test]
     fn exe_names_join_the_components() {
-        assert_eq!(join_name_parts("-", &parts(&["foo"])), "foo");
-        assert_eq!(join_name_parts("-", &parts(&["foo", "baz"])), "foo-baz");
-        assert_eq!(join_name_parts("-", &parts(&["a", "12", "x"])), "a-12-x");
-        assert_eq!(join_name_parts("-", &parts(&["a b", "c"])), "a b-c");
-        assert_eq!(join_name_parts("-", &[]), "[anonymous]");
+        let joined = |lit| exe_name(&lean_types::names::of(lit)).as_str().to_string();
+        assert_eq!(joined(name!("foo")), "foo");
+        assert_eq!(joined(name!("foo.baz")), "foo-baz");
+        assert_eq!(joined(name!("a.12.x")), "a-12-x");
+        assert_eq!(joined(name!("«a b».c")), "a b-c");
+        let anonymous = lean_types::names::object(&slean_base::names::Name::ANONYMOUS);
+        assert_eq!(exe_name(&anonymous).as_str(), "[anonymous]");
     }
 }
 

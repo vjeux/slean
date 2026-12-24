@@ -336,10 +336,7 @@ pub fn record_option_access(
         }
         let (seen, same) = m.with_state(|s| {
             let d = s.recorded_deps();
-            let seen = d
-                .options()
-                .iter()
-                .any(|n| lean_types::externs::init::prelude::name_beq(n, &name));
+            let seen = d.options().iter().any(|n| *n == name);
             let base = crate::data::data::options::find_q(d.base(), &name);
             let same = match (base.get(), value.get()) {
                 (None, None) => true,
@@ -1511,11 +1508,7 @@ pub fn throw_max_heartbeat(
         crate::lean_globals::lean::core_m::DEBUG_MODULE_NAME_AT_TIMEOUT.get(),
     );
     let at_module = if include {
-        format!(
-            " at `{}`",
-            slean_init::core_data::init::data::to_string::name::name_to_string(module_name, true)
-                .as_str()
-        )
+        format!(" at `{}`", module_name)
     } else {
         String::new()
     };
@@ -1678,13 +1671,7 @@ pub fn import_m_run_core_m(
                 }
                 ExceptionView::Internal { id, .. } => {
                     match crate::env::internal_exception_id::get_name(id) {
-                        Ok(n) => format!(
-                            "internal exception {}",
-                            slean_init::core_data::init::data::to_string::name::name_to_string(
-                                n, true
-                            )
-                            .as_str()
-                        ),
+                        Ok(n) => format!("internal exception {}", n),
                         Err(_) => format!("internal exception #{} (unknown)", id.idx()),
                     }
                 }
@@ -1860,11 +1847,7 @@ fn core_exception_to_io_error(e: Obj) -> lean_types::init::system::io_error::Err
         }
         ExceptionView::Internal { id, .. } => match crate::env::internal_exception_id::get_name(id)
         {
-            Ok(n) => format!(
-                "internal exception {}",
-                slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
-                    .as_str()
-            ),
+            Ok(n) => format!("internal exception {}", n),
             Err(_) => format!("internal exception #{} (unknown)", id.idx()),
         },
     };

@@ -1327,7 +1327,7 @@ pub mod entries_or_else {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.liftCoreM", erased = [0], boxed, red_arg(x1, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn lift_core_m(m: &mut ParenthesizerM<'_>, x: Obj) -> PResult<Obj> {
         Closure::from_obj(x)
-            .into_call(m.inner_mut().inner_mut(), Vec::new())
+            .into_call(m.inner_mut(), Vec::new())
             .map_err(Exception::from_obj)
     }
 }

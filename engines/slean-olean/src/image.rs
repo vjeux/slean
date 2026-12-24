@@ -13,7 +13,7 @@
 use crate::error::{Error, Result, corrupt};
 use crate::header::{Header, Wrong};
 use memmap2::Mmap;
-use slean_base::names::{self, NameLit};
+use slean_base::names::{self, Name, NameLit};
 use slean_base::number::{Integer, Natural};
 use slean_base::serial::Serial;
 use std::fmt;
@@ -411,24 +411,35 @@ impl Image {
         }
     }
 
-    /// The components of a `Name`, outermost (root) first.
-    pub fn name_components(&self, mut p: Ptr) -> Result<Vec<NameComponent<'_>>> {
-        let mut out = Vec::new();
+    /// What `f` makes of the parts of the `Name` at `p`, the first one first.
+    pub fn name_parts<R>(&self, mut p: Ptr, f: impl FnOnce(&[names::Part<'_>]) -> R) -> Result<R> {
+        // (a part borrows the digits of a number from 2^64 on, which are texts of their own)
+        let mut parts: Vec<std::result::Result<names::Part<'_>, String>> = Vec::new();
         loop {
             if let Some(n) = p.unbox() {
                 if n != 0 {
                     return Err(corrupt(format!("expected a Name, found box({n})")));
                 }
-                out.reverse();
-                return Ok(out);
+                let parts = parts.iter().rev().map(|part| match part {
+                    Ok(part) => *part,
+                    Err(digits) => names::Part::Big(digits),
+                });
+                return Ok(f(&parts.collect::<Vec<_>>()));
             }
             let o = self.ctor(p, "a Name")?;
             if o.num_objs() != 2 {
                 return Err(corrupt(format!("expected a Name at {p:?}")));
             }
             match o.tag() {
-                1 => out.push(NameComponent::Str(self.str(o.field(1)?)?)),
-                2 => out.push(NameComponent::Num(self.nat(o.field(1)?)?)),
+                1 => parts.push(Ok(names::Part::Str(self.str(o.field(1)?)?))),
+                2 => {
+                    let n = self.nat(o.field(1)?)?;
+                    parts.push(
+                        n.to_u64()
+                            .map(names::Part::Num)
+                            .ok_or_else(|| n.to_string()),
+                    );
+                }
                 t => return Err(corrupt(format!("expected a Name at {p:?}, found tag {t}"))),
             }
             let next = o.field(0)?;
@@ -437,30 +448,19 @@ impl Image {
         }
     }
 
-    /// A `Name` in dotted form, without Lean's `«»` escaping (for display and lookups).
+    /// The `Name` at `p`.
+    pub fn name(&self, p: Ptr) -> Result<Name> {
+        self.name_parts(p, |parts| parts.iter().copied().collect())
+    }
+
+    /// The text of the `Name` at `p` without quotes, for a message.
     pub fn name_string(&self, p: Ptr) -> Result<String> {
-        let comps = self.name_components(p)?;
-        if comps.is_empty() {
-            return Ok("[anonymous]".into());
-        }
-        let mut s = String::new();
-        for (i, c) in comps.iter().enumerate() {
-            if i > 0 {
-                s.push('.');
-            }
-            match c {
-                NameComponent::Str(x) => s.push_str(x),
-                NameComponent::Num(n) => s.push_str(&n.to_string()),
-            }
-        }
-        Ok(s)
+        self.name_parts(p, |parts| names::text(parts, false))
     }
 
     /// Whether the `Name` at `p` is `want`.
     pub fn name_is(&self, p: Ptr, want: NameLit) -> Result<bool> {
-        let comps = self.name_components(p)?;
-        let same = comps.iter().zip(want.parts()).all(|(c, p)| c.is(p));
-        Ok(same && comps.len() == want.parts().count())
+        self.name_parts(p, |parts| names::same(parts.iter().copied(), want.parts()))
     }
 
     /// `ModuleData.isModule` of the module data at `p`.
@@ -482,23 +482,6 @@ pub fn check_child(parent: Ptr, child: Ptr) -> Result<()> {
         )));
     }
     Ok(())
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum NameComponent<'a> {
-    Str(&'a str),
-    Num(Natural),
-}
-
-impl NameComponent<'_> {
-    pub fn is(&self, part: names::Part<'_>) -> bool {
-        match (self, part) {
-            (NameComponent::Str(x), names::Part::Str(s)) => *x == s,
-            (NameComponent::Num(n), names::Part::Num(k)) => n.to_u64() == Some(k),
-            (NameComponent::Num(n), names::Part::Big(digits)) => n.to_string() == digits,
-            _ => false,
-        }
-    }
 }
 
 #[inline]

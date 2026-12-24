@@ -19,8 +19,8 @@ use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json::basic::{Json, JsonApi, JsonNumber, JsonNumberApi, JsonView};
 use lean_types::{Boxed, Option};
 
-/// `Hash.nil`: 1723, the hash of `Name.anonymous`.
-pub const NIL: u64 = 1723;
+/// `Hash.nil`, "same as `Name.anonymous`".
+pub const NIL: u64 = slean_base::names::ANONYMOUS_HASH;
 
 /// `Hash.mix`: `mixHash`.
 pub fn mix(a: u64, b: u64) -> u64 {

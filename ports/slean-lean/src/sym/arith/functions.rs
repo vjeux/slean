@@ -690,7 +690,12 @@ pub mod dict {
             Closure::from_obj(pure).into_apply2(Obj::boxed(0), a)
         }
         /// `x >>= k`, `k` the continuation over `caps`.
-        pub(crate) fn bind(&self, x: Obj, caps: Vec<Obj>, k: K) -> Obj {
+        pub(crate) fn bind(
+            &self,
+            x: Obj,
+            caps: Vec<Obj>,
+            k: impl Fn(&D, &[Obj], Obj) -> Obj + Send + Sync + 'static,
+        ) -> Obj {
             let mut all = vec![self.0.clone()];
             all.extend(caps);
             let kc = Closure::from_fn_with(all, 1, move |c, mut args| {
@@ -812,13 +817,12 @@ pub mod dict {
         check_inst_meta(m, &decl_name, &inst, &inst2)
     }
 
-    /// `canonExpr (mkAppN head (args ++ [inst]))`.
-    fn canon_app(d: &D, head: &Expr, args: &LArray<Expr>, inst: Expr) -> Obj {
-        let mut e = head.clone();
-        for a in args.iter() {
-            e = Expr::app(e, a.clone());
-        }
-        d.canon_expr(Expr::app(e, inst))
+    /// `canonExpr (mkAppN head (args ++ [inst]))`, `c` the head and the arguments.
+    fn canon_app(d: &D, c: &[Obj], inst: Obj) -> Obj {
+        let head = Expr::cast_ref(&c[0]).clone();
+        let args = LArray::<Expr>::cast_ref(&c[1]).iter();
+        let e = args.fold(head, |e, a| Expr::app(e, a.clone()));
+        d.canon_expr(Expr::app(e, Expr::from_obj(inst)))
     }
 
     /// `let inst ← MonadCanon.synthInstance ty; checkInst decl inst expected;
@@ -831,45 +835,63 @@ pub mod dict {
         head: Expr,
         args: Vec<Expr>,
     ) -> Obj {
-        let x = d.synth_instance_q(ty.clone());
+        // `MonadCanon.synthInstance ty`
+        let found = d.bind(
+            d.synth_instance_q(ty.clone()),
+            vec![ty.into_obj()],
+            |d, c, o| {
+                if let Some(inst) = lean_types::Option::<Expr>::from_obj(o).get() {
+                    return d.pure(inst.clone().into_obj());
+                }
+                let ty = crate::core::rt::message::indent_expr(Expr::cast_ref(&c[0]));
+                d.throw_error(crate::m!("failed to find instance", ty))
+            },
+        );
         d.bind(
-            x,
+            found,
             vec![
-                ty.into_obj(),
                 decl.clone().into_obj(),
                 expected.into_obj(),
                 head.into_obj(),
                 LArray::from_vec(args).into_obj(),
             ],
-            |d, c, o| {
-                let r = lean_types::Option::<Expr>::from_obj(o);
-                let Some(inst) = r.get().cloned() else {
-                    let msg = crate::m!(
-                        "failed to find instance",
-                        crate::core::rt::message::indent_expr(Expr::cast_ref(&c[0]))
-                    );
-                    return d.throw_error(msg);
-                };
-                let chk = check_inst_m(d, Name::cast_ref(&c[1]), &inst, Expr::cast_ref(&c[2]));
+            |d, c, inst| {
+                let checked = check_inst_m(
+                    d,
+                    Name::cast_ref(&c[0]),
+                    Expr::cast_ref(&inst),
+                    Expr::cast_ref(&c[1]),
+                );
                 d.bind(
-                    chk,
-                    vec![c[3].clone(), c[4].clone(), inst.into_obj()],
-                    |d, c, _| {
-                        canon_app(
-                            d,
-                            Expr::cast_ref(&c[0]),
-                            LArray::<Expr>::cast_ref(&c[1]),
-                            Expr::cast_ref(&c[2]).clone(),
-                        )
-                    },
+                    checked,
+                    vec![c[2].clone(), c[3].clone(), inst],
+                    |d, c, _| canon_app(d, &c[..2], c[2].clone()),
                 )
             },
         )
     }
 
     /// `let inst ← match (← synthInstance? ty) with | none => pure fallback | some inst =>
-    /// checkInst decl inst fallback; pure inst; canonExpr (mkAppN head (args ++ [inst]))`
-    /// (`mkNatCastFn`, `mkSMulFn`, `getIntCastFn`).
+    /// checkInst decl inst fallback; pure inst`, then what `next` does with `inst` (its captures `rest`): Lean's `do` binds
+    /// each of the two `pure`s to it.
+    fn opt_inst(d: &D, ty: Expr, decl: &Name, fallback: Expr, rest: Vec<Obj>, next: K) -> Obj {
+        let mut caps = vec![decl.clone().into_obj(), fallback.into_obj()];
+        caps.extend(rest);
+        let asked = d.synth_instance_q(ty);
+        d.bind(asked, caps, move |d, c, o| {
+            let rest = c[2..].to_vec();
+            let Some(inst) = lean_types::Option::<Expr>::from_obj(o).get().cloned() else {
+                return d.bind(d.pure(c[1].clone()), rest, next);
+            };
+            let checked = check_inst_m(d, Name::cast_ref(&c[0]), &inst, Expr::cast_ref(&c[1]));
+            let caps = [vec![inst.into_obj()], rest].concat();
+            d.bind(checked, caps, move |d, c, _| {
+                d.bind(d.pure(c[0].clone()), c[1..].to_vec(), next)
+            })
+        })
+    }
+
+    /// [`opt_inst`], then `canonExpr (mkAppN head (args ++ [inst]))` (`mkNatCastFn`, `mkSMulFn`).
     fn opt_inst_canon(
         d: &D,
         ty: Expr,
@@ -878,43 +900,10 @@ pub mod dict {
         head: Expr,
         args: Vec<Expr>,
     ) -> Obj {
-        let x = d.synth_instance_q(ty);
-        d.bind(
-            x,
-            vec![
-                decl.clone().into_obj(),
-                fallback.into_obj(),
-                head.into_obj(),
-                LArray::from_vec(args).into_obj(),
-            ],
-            |d, c, o| {
-                let r = lean_types::Option::<Expr>::from_obj(o);
-                match r.get().cloned() {
-                    None => canon_app(
-                        d,
-                        Expr::cast_ref(&c[2]),
-                        LArray::<Expr>::cast_ref(&c[3]),
-                        Expr::cast_ref(&c[1]).clone(),
-                    ),
-                    Some(inst) => {
-                        let chk =
-                            check_inst_m(d, Name::cast_ref(&c[0]), &inst, Expr::cast_ref(&c[1]));
-                        d.bind(
-                            chk,
-                            vec![c[2].clone(), c[3].clone(), inst.into_obj()],
-                            |d, c, _| {
-                                canon_app(
-                                    d,
-                                    Expr::cast_ref(&c[0]),
-                                    LArray::<Expr>::cast_ref(&c[1]),
-                                    Expr::cast_ref(&c[2]).clone(),
-                                )
-                            },
-                        )
-                    }
-                }
-            },
-        )
+        let rest = vec![head.into_obj(), LArray::from_vec(args).into_obj()];
+        opt_inst(d, ty, decl, fallback, rest, |d, c, inst| {
+            canon_app(d, c, inst)
+        })
     }
 
     /// The cached functions a getter reads, builds and stores, by number.
@@ -1176,14 +1165,8 @@ pub mod dict {
                 cl(HPOW_HPOW.get(), &[&u, &z, &u]),
                 vec![ty.clone(), nat_ty(), ty.clone()],
             ),
-            F::IntCast => opt_inst_canon(
-                d,
-                app(cl(INT_CAST.get(), &[&u]), &[&ty]),
-                INT_CAST_DECL.get(),
-                app(cl(RING_INT_CAST.get(), &[&u]), &[&ty, &ri()]),
-                cl(INT_CAST_INT_CAST.get(), &[&u]),
-                vec![ty.clone()],
-            ),
+            // (its getter has no function of its own for this: [`int_cast`])
+            F::IntCast => unreachable!("made in the getter"),
             F::NatCast => opt_inst_canon(
                 d,
                 app(cl(NAT_CAST.get(), &[&u]), &[&ty]),
@@ -1256,14 +1239,37 @@ pub mod dict {
                 if let Some(e) = cached(kind, f, &s) {
                     return d.pure(e.into_obj());
                 }
-                let x = build(d, kind, f, &s);
-                d.bind(x, vec![c[0].clone(), c[1].clone()], |d, c, e| {
-                    let (kind, f) = (Kind::of(small(&c[0])), F::of(small(&c[1])));
-                    let upd = d.modify_struct(kind, store(kind, f, Expr::cast_ref(&e).clone()));
-                    d.bind(upd, vec![e], |d, c, _| d.pure(c[0].clone()))
-                })
+                match f {
+                    F::IntCast => int_cast(d, &s),
+                    _ => keep(d, kind, f, build(d, kind, f, &s)),
+                }
             },
         )
+    }
+
+    /// `let fn ← x; modifyStruct fun s => { s with f? := some fn }; return fn`.
+    fn keep(d: &D, kind: Kind, f: F, x: Obj) -> Obj {
+        d.bind(x, Vec::new(), move |d, _, e| {
+            let upd = d.modify_struct(kind, store(kind, f, Expr::cast_ref(&e).clone()));
+            d.bind(upd, vec![e], |d, c, _| d.pure(c[0].clone()))
+        })
+    }
+
+    /// `getIntCastFn` for a ring that has none yet.
+    fn int_cast(d: &D, s: &Obj) -> Obj {
+        let (u, ty, _, ring_inst) = parts(Kind::Ring, s);
+        let fallback = app(
+            cl(RING_INT_CAST.get(), &[&u]),
+            &[&ty, &ring_inst.expect("a ring")],
+        );
+        let rest = vec![
+            cl(INT_CAST_INT_CAST.get(), &[&u]).into_obj(),
+            LArray::from_vec(vec![ty.clone()]).into_obj(),
+        ];
+        let ty = app(cl(INT_CAST.get(), &[&u]), &[&ty]);
+        opt_inst(d, ty, INT_CAST_DECL.get(), fallback, rest, |d, c, inst| {
+            keep(d, Kind::Ring, F::IntCast, canon_app(d, c, inst))
+        })
     }
 
     macro_rules! entries {

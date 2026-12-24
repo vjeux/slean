@@ -642,7 +642,7 @@ fn try_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
             Some(e) => e.clone(),
             None => {
                 lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-                Expr::bvar(Nat::small(0))
+                crate::data::vocab::expr_consts::inst_inhabited_expr()
             }
         }
     };

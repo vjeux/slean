@@ -9,15 +9,17 @@
 
 use crate::Checker;
 use crate::R;
-use crate::ctx::UnkeyedReads;
+use crate::ctx::{Effects, UnkeyedReads};
 use crate::facts::{Answer, Asked, FactKey, Meter, Unkeyed};
 use crate::mk_binding::{Binding, Var, mk_binding};
 use slean_base::hash::table::FxHashMap;
 use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, ExprView, LevelId, NameId, NatValue, Terms as _, TermsMut as _};
+use slean_term::{
+    BinderInfo, ExprId, ExprView, LevelId, NameId, NatValue, Terms as _, TermsMut as _,
+};
 
-use crate::synth::{enter_binders, scoped};
+use crate::synth::{enter_binders, open_binders, scoped};
 use crate::{ArenaCtx, Throw, beta_rev};
 
 /// `inferType e` (`inferTypeImp`: a frame of Meta's recursion, under `withInferTypeConfig`: at least
@@ -300,20 +302,13 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     let mut t = e;
     while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
         let d = chk.instantiate_rev(d, &xs);
-        let x = chk.mk_local_decl(n, d, bi);
-        if chk.ctx.follows_lean_caches() {
-            crate::take_fvar_name(chk, x);
-        }
-        xs.push(x);
+        xs.push(crate::fresh_local(chk, n, d, bi, None));
         t = b;
     }
     let t = chk.instantiate_rev(t, &xs);
     // `withNewLocalInstancesImp xs 0`: the class-typed binders' `isClass?`, which take names.
     scoped(chk, |chk| {
-        enter_binders(chk, &xs);
-        if chk.ctx.follows_lean_caches() {
-            crate::synth::with_new_local_instances(chk, &xs)?;
-        }
+        open_binders(chk, &xs)?;
         let mut lvl = get_level(chk, t)?;
         for &x in xs.iter().rev() {
             let xt = infer_part(chk, x)?;
@@ -338,11 +333,7 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
         match chk.st.expr_view(t) {
             ExprView::Lam(n, d, b, bi) => {
                 let d = chk.instantiate_rev(d, &xs);
-                let x = chk.mk_local_decl(n, d, bi);
-                if chk.ctx.follows_lean_caches() {
-                    crate::take_fvar_name(chk, x);
-                }
-                xs.push(x);
+                xs.push(crate::fresh_local(chk, n, d, bi, None));
                 lets.push(None);
                 t = b;
             }
@@ -350,11 +341,8 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
                 let ty = chk.instantiate_rev(ty, &xs);
                 let v = chk.instantiate_rev(v, &xs);
                 // A `have`'s value is hidden from reduction, kept for `mkForallFVars`.
-                let x = chk.mk_let_or_have_decl(n, ty, v, nd);
-                if chk.ctx.follows_lean_caches() {
-                    crate::take_fvar_name(chk, x);
-                }
-                xs.push(x);
+                let value = (!nd).then_some(v);
+                xs.push(crate::fresh_local(chk, n, ty, BinderInfo::Default, value));
                 lets.push(Some((v, nd)));
                 t = b;
             }
@@ -364,10 +352,7 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     let t = chk.instantiate_rev(t, &xs);
     // `lambdaTelescope`'s `finish`: `withNewLocalInstancesImp xs 0`.
     scoped(chk, |chk| {
-        enter_binders(chk, &xs);
-        if chk.ctx.follows_lean_caches() {
-            crate::synth::with_new_local_instances(chk, &xs)?;
-        }
+        open_binders(chk, &xs)?;
         let body = infer_part(chk, t)?;
         // `mkForallFVars (generalizeNondepLet := false) xs body`: a `let` or `have` the body uses
         // stays one.
@@ -479,39 +464,26 @@ fn check_cache_of<C: ArenaCtx>(
     e: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
 ) -> R<ExprId> {
-    // `cacheInferType := false`: Meta's cache is neither read nor filed, and every inference
-    // takes its telescopes' names again (the engine's own memo replays them).
-    if chk.ctx.follows_lean_caches() && !chk.ctx.cache_infer_type() {
-        return engine_cache(chk, e, k);
+    // `cacheInferType := false`: Meta's cache is neither read nor filed, and every inference takes its names again.
+    if !chk.ctx.cache_infer_type() {
+        let key = FactKey::typing_anew(chk, e);
+        if let Some(k) = chk.facts.find(Asked::Type, key) {
+            chk.take_again(k.took, true, false)?;
+            return Ok(k.value);
+        }
+        let m = chk.meter();
+        let r = chk.noting_depth(k)?;
+        if !chk.st.expr(r).has_mvar() {
+            let answer = chk.answer(&m, r, chk.effects_since(&m).1, 0, Unkeyed::All);
+            chk.facts.keep(Asked::Type, key, answer, false);
+        }
+        return Ok(r);
     }
     // A telescope's inference takes the generator's names (`mkFreshFVarId`), and `diagnostics`
     // counts what an inference unfolds, when Meta computes it, on a miss of Meta's cache
     // (`checkInferTypeCache`): a hit there takes none and counts nothing.
-    if chk.ctx.mctx().silent == 0 {
-        let takes_names = takes_names(chk, e);
-        if chk.ctx.follows_lean_caches() && takes_names
-            || chk.counts.is_some() && chk.ctx.follows_lean_fun_info()
-        {
-            return meta_cache(chk, e, k);
-        }
-        // Another question follows that cache for such a type: a later question, which finds the
-        // type there, takes no names for it.
-        if takes_names && chk.ctx.cache_infer_type() {
-            if let Some(ty) = known_type(chk, e)? {
-                return Ok(ty);
-            }
-            if !crate::synth::mentions_checker_fvar(chk, e, &[]) && chk.ctx.follow_lean_caches(true)
-            {
-                let r = meta_cache(chk, e, k);
-                chk.ctx.follow_lean_caches(false);
-                return r;
-            }
-        }
-    }
-    // A type without free variables the engine keeps from question to question: worked out
-    // without names, which must not depend on what it kept (spec 001 DEC-9).
-    if !chk.ctx.follows_lean_caches() && !chk.st.expr(e).has_fvar() {
-        return crate::silently(chk, |chk| engine_cache(chk, e, k));
+    if chk.ctx.mctx().silent == 0 && (chk.counts.is_some() || takes_names(chk, e)) {
+        return meta_cache(chk, e, k);
     }
     engine_cache(chk, e, k)
 }
@@ -531,10 +503,10 @@ fn meta_cache<C: ArenaCtx>(
         return Ok(ty);
     }
     let m = chk.meter();
-    let r = chk.noting_depth(|chk| crate::lean_miss(chk, k))?;
-    if !chk.st.expr(r).has_mvar() {
-        // (Lean's cache has it from here on also where the term names a variable of the engine's own.)
-        let metas = C::lean_infer_insert(chk, e, r) || chk.st.expr(e).has_own_fvar();
+    let keeps = |chk: &Checker<'_, C>, r: &ExprId| !chk.st.expr(*r).has_mvar();
+    let r = chk.noting_depth(|chk| crate::lean_miss(chk, e, k, keeps))?;
+    if keeps(chk, &r) {
+        let metas = C::lean_infer_insert(chk, e, r);
         keep_type(chk, &m, e, r, metas);
     }
     Ok(r)
@@ -563,7 +535,7 @@ fn known_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Expr
 
 /// Keeps the type `ty` of `e`, found since `m`; `metas`: Meta's cache has it too.
 fn keep_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: &Meter, e: ExprId, ty: ExprId, metas: bool) {
-    let answer = chk.answer(m, ty, 0, 0, Unkeyed::All);
+    let answer = chk.answer(m, ty, Effects::default(), 0, Unkeyed::All);
     let key = FactKey::typing(chk, e);
     chk.facts.keep(Asked::Type, key, answer, metas);
 }
@@ -592,24 +564,6 @@ pub fn matcher_alternatives<C: ArenaCtx>(
     crate::assign::forall_bounded_telescope(chk, ty, num_alts, |_, xs, _| Ok(xs.to_vec()))
 }
 
-/// The generator's names `reduceMatcher?` takes before it reduces `aux` (the matcher's value
-/// applied to its prefix): `inferType auxApp`, then `forallBoundedTelescope auxAppType numAlts`
-/// (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`), where the engine follows Meta's caches. How deep that goes counts towards
-/// `maxRecDepth`, as in Lean, but where it's for the names alone ([`ArenaCtx::infers_for_names`]).
-pub fn matcher_names<C: ArenaCtx>(chk: &mut Checker<'_, C>, aux: ExprId, num_alts: usize) -> R<()> {
-    if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
-        return Ok(());
-    }
-    let names = |chk: &mut Checker<'_, C>| {
-        let ty = infer_type(chk, aux)?;
-        crate::assign::forall_bounded_telescope(chk, ty, num_alts, |_, _, _| Ok(()))
-    };
-    match chk.ctx.infers_for_names() {
-        true => chk.with_own_depth(chk.max_rec_depth, names),
-        false => names(chk),
-    }
-}
-
 /// The engine's own `inferType` cache, in front of Meta's, which is asked before a type is worked out
 /// and gets each that is: a type asked for once stays known there, whatever is declared or set since
 /// (spec 027 FR43) and in whatever local context the term is asked about (Meta's cache isn't tied to
@@ -622,16 +576,15 @@ fn engine_cache<C: ArenaCtx>(
     if let Some(ty) = known_type(chk, e)? {
         return Ok(ty);
     }
-    let open = chk.st.expr(e).has_fvar();
-    let filed = chk.ctx.cache_infer_type()
-        && (!open || chk.lctx.is_empty() || !crate::synth::mentions_checker_fvar(chk, e, &[]));
-    if filed && let Some(ty) = metas_type(chk, e) {
+    if let Some(ty) = metas_type(chk, e) {
         return Ok(ty);
     }
     let m = chk.meter();
-    let r = chk.noting_depth(k)?;
-    if !chk.st.expr(r).has_mvar() {
-        let metas = filed && !takes_names(chk, e) && C::lean_infer_insert(chk, e, r);
+    // (Meta keeps this, too.)
+    let keeps = |chk: &Checker<'_, C>, r: &ExprId| !chk.st.expr(*r).has_mvar();
+    let r = chk.noting_depth(|chk| crate::lean_miss(chk, e, k, keeps))?;
+    if keeps(chk, &r) {
+        let metas = !takes_names(chk, e) && C::lean_infer_insert(chk, e, r);
         keep_type(chk, &m, e, r, metas);
     }
     Ok(r)

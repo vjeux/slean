@@ -104,11 +104,13 @@ pub fn packs(modules: &Path) -> Result<Vec<Vec<u8>>, String> {
             let part = Part::from_vec(format!("{m}.olean").into(), olean)
                 .map_err(|e| format!("{m}.olean: {e}"))?;
             let img = Image::from_parts(vec![part]).map_err(|e| format!("{m}.olean: {e}"))?;
+            let module = [slean_base::names::Part::Str(m)].into_iter().collect();
             let extra = vec![
-                slean_pack::ilean::module_section(m, &ilean),
+                slean_pack::ilean::module_section(&module, &ilean),
                 slean_pack::c_text::section(b"#include <lean/lean.h>\n")?,
             ];
-            slean_pack::adapter::module_pack(m, &img, None, extra).map_err(|e| format!("{m}: {e}"))
+            let pack = slean_pack::adapter::module_pack(&module, &img, None, extra);
+            pack.map_err(|e| format!("{m}: {e}"))
         })
         .collect()
 }

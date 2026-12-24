@@ -19,7 +19,9 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
+use slean_base::names;
 use slean_rt::containers::const_trie::{self as rt, LookupCache};
+use slean_rt::containers::name::hash_of as name_hash;
 use std::collections::{HashMap, HashSet};
 
 lean_obj::import! {
@@ -42,7 +44,7 @@ impl Eq for Key {}
 
 impl std::hash::Hash for Key {
     fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        h.write_u64(rt::name_hash(&self.0));
+        h.write_u64(name_hash(&self.0));
     }
 }
 
@@ -144,7 +146,7 @@ impl Builder {
                 cs.iter().map(|c| self.to_trie(c, fuel - 1)).collect()
             });
         slean_base::sort::qsort(&mut cs, |a: &Obj, b: &Obj| {
-            rt::name_hash(rt::trie_key(a)) < rt::name_hash(rt::trie_key(b))
+            name_hash(rt::trie_key(a)) < name_hash(rt::trie_key(b))
         });
         trie_mk(key.clone(), val, cs)
     }
@@ -200,7 +202,7 @@ fn child_groups(cands: &[Cand]) -> Vec<Group> {
     let mut all: Vec<(u64, &Obj, &Obj)> = Vec::with_capacity(total);
     for (i, t) in cands {
         for c in trie_children(t) {
-            all.push((rt::name_hash(rt::trie_key(c)), i, c));
+            all.push((name_hash(rt::trie_key(c)), i, c));
         }
     }
     slean_base::sort::qsort(&mut all, |a: &(u64, &Obj, &Obj), b: &(u64, &Obj, &Obj)| {
@@ -294,11 +296,9 @@ pub struct Taken {
     pub module: u32,
     /// The index of the module it is found in.
     pub by: u32,
-    /// The name's components, the root first. (A copy: the modules' objects go with their regions.)
-    pub name: Vec<Component>,
+    /// The name. (A copy: the modules' objects go with their regions.)
+    pub name: names::Name,
 }
-
-pub use slean_olean_abi::reader::Component;
 
 /// A module's node for one name prefix in [`taken_names`]' walk: of its constants' tree, or (`ir`)
 /// of its IR's extra names'.
@@ -350,14 +350,14 @@ pub fn taken_names(consts: &[Obj], extra: &[Obj]) -> Vec<Taken> {
                     taken.push(Taken {
                         module: s.module,
                         by: by.module,
-                        name: super::module_data::name_components(name),
+                        name: lean_types::names::kept(name),
                     });
                 }
             }
         }
         let mut below: Vec<(u64, Side<'_>)> = Vec::new();
         for s in &sides {
-            let node = |node| (rt::name_hash(rt::trie_key(node)), Side { node, ..*s });
+            let node = |node| (name_hash(rt::trie_key(node)), Side { node, ..*s });
             below.extend(trie_children(s.node).iter().map(node));
         }
         below.sort_unstable_by_key(|(hash, s)| (*hash, s.module, s.ir));

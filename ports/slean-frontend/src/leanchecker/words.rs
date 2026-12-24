@@ -5,7 +5,7 @@
 //! that one declaration goes through `checkExport` (LeanChecker.lean) over what it rests on, which was checked. So the
 //! exception is Lean's, and Lean's own printer writes its terms.
 
-use super::driver::{IoError, name_str};
+use super::driver::IoError;
 use lean_obj::LString;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::declaration::{
@@ -32,7 +32,7 @@ pub(super) fn refusal(file: &ExportFile, e: &CheckError) -> String {
     let stocks = up_to.as_ref().ok().and_then(|d| as_stock(d).ok().flatten());
     stocks.unwrap_or_else(|| {
         let first = up_to.ok().and_then(|d| d.own.first().map(ci_name));
-        let name = first.map_or_else(|| e.name.clone(), |n| name_str(&n));
+        let name = first.map_or_else(|| e.name.clone(), |n| n.to_string());
         let why = &e.error;
         rejects(&format!(
             "while replaying declaration '{name}':\n(kernel) {why}"
@@ -95,7 +95,7 @@ fn as_stock(UpTo { earlier, own }: &UpTo) -> Result<Option<String>, String> {
         };
         return Ok(Some(format!(
             "Lean default kernel accepts the solution\nQuotient post-check rejects the solution: {why}: {}",
-            name_str(target)
+            target
         )));
     }
     Ok(None)

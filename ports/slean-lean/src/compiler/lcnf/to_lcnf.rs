@@ -1349,15 +1349,6 @@ fn eta_or(
     k(m)
 }
 
-/// `Name.getPrefix`
-fn name_prefix(n: &Name) -> Name {
-    match n.view() {
-        lean_types::init::prelude::NameView::Str { pre, .. }
-        | lean_types::init::prelude::NameView::Num { pre, .. } => pre.clone(),
-        _ => n.clone(),
-    }
-}
-
 /// `toLCNF.visitEqRec`: the minor premise, over-applied to the extra arguments.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNF.visitEqRec",
@@ -1522,7 +1513,7 @@ pub fn visit_proj_fn(
     e: Expr,
 ) -> Res<Arg> {
     use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
-    let type_name = name_prefix(proj_info.view().ctor_name);
+    let type_name = crate::data::data::name::get_prefix(proj_info.view().ctor_name);
     if crate::compiler::lcnf::util::is_runtime_builtin_type(&type_name) {
         let num_args = e.get_app_num_args();
         let arity = idx(proj_info.num_params()) + 1;
@@ -2198,7 +2189,7 @@ fn bind_go(
                         m,
                         f.clone(),
                     )?;
-                if name_prefix(&binder_name)
+                if crate::data::data::name::get_prefix(&binder_name)
                     == crate::compiler::closed!(
                         Name,
                         Name::str(Name::anonymous(), LString::new("_alt"))

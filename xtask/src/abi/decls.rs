@@ -67,10 +67,7 @@ impl Decls {
             )
             .collect::<Result<_, _>>()?;
         let store = store.freeze();
-        let modules: Vec<String> = closure
-            .iter()
-            .map(|m| slean_olean::closure::mod_name_string(&m.name))
-            .collect();
+        let modules: Vec<String> = closure.iter().map(|m| m.name.to_string()).collect();
         let mut infos = Vec::new();
         let mut recs = Vec::new();
         let mut by_name: FxHashMap<NameId, Vec<u32>> = FxHashMap::default();

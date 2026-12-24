@@ -64,6 +64,15 @@ pub fn option_get_bang_none<T: Value>(default: T) -> T {
     panic_with_pos(default, module, decl, 22, 14, "value is none")
 }
 
+/// `o.get!` of an optional expression: the expression, or the report and `Expr`'s default.
+pub fn option_expr(
+    o: &lean_types::Option<lean_types::lean::expr::Expr>,
+) -> lean_types::lean::expr::Expr {
+    use lean_types::OptionApi as _;
+    let none = || option_get_bang_none(crate::data::vocab::expr_consts::inst_inhabited_expr());
+    o.get().cloned().unwrap_or_else(none)
+}
+
 /// `xs[i]!`: the element, or the report compiled Lean makes (`lean_array_get_panic`) and `default`.
 pub fn elem<T: Clone>(xs: &[T], i: usize, default: impl FnOnce() -> T) -> T {
     match xs.get(i) {
@@ -75,11 +84,4 @@ pub fn elem<T: Clone>(xs: &[T], i: usize, default: impl FnOnce() -> T) -> T {
 /// `xs.back!`.
 pub fn back<T: Clone>(xs: &[T], default: impl FnOnce() -> T) -> T {
     elem(xs, xs.len().wrapping_sub(1), default)
-}
-
-/// `toString n` for a `Name` inside an interpolated panic message (`Name.toString n`, escaped).
-pub fn name_str(n: &lean_types::init::prelude::Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
 }

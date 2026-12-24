@@ -539,7 +539,7 @@ fn ordering_def(q: &Q, name: &Name, binders: Vec<Syntax>, body: Syntax, partial:
 /// `mkAuxFunction ctx i`: the comparison function of the `i`th mutual type.
 pub fn mk_aux_function(m: &mut MetaM<'_>, ctx: &Context, i: usize) -> MetaResult<Syntax> {
     let aux_fun_name = ctx.aux_fun_names().get(i).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let ind_val = ctx
@@ -647,7 +647,7 @@ pub fn mk_ord_instance_cmds(t: &mut TermM<'_>, decl_name: &Name) -> MetaResult<V
 /// `mkOrdEnumFun ctx name`: `def aux (x y : T) : Ordering := compare x.ctorIdx y.ctorIdx`.
 pub fn mk_ord_enum_fun(m: &mut MetaM<'_>, ctx: &Context, name: &Name) -> MetaResult<Syntax> {
     let aux_fun_name = ctx.aux_fun_names().get(0).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let q = mkq(m);

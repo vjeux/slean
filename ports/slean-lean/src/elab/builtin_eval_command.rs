@@ -860,10 +860,7 @@ pub fn add_and_compile_expr_for_eval(
     if !allow_sorry {
         let axioms = term_collect_axioms(m, priv_name.clone())?;
         let sorry = name(&["sorryAx"]);
-        if axioms
-            .iter()
-            .any(|a| lean_types::externs::init::prelude::name_beq(a, &sorry))
-        {
+        if axioms.iter().any(|a| *a == sorry) {
             return throw_error(
                 m,
                 msg_text(
@@ -1449,15 +1446,7 @@ fn eval_term_body(
             .collect();
         let fvar_msg =
             crate::data::vocab::message::message_and_list(lean_types::List::from_vec(items));
-        // `fvarIds.size.plural` (`""`, or `m!"s"`).
-        let plural = if fvar_ids.len() == 1 {
-            crate::lean_globals::lean::message::NIL.get().clone()
-        } else {
-            lean_types::lean::message::MessageData::compose(
-                crate::lean_globals::lean::message::NIL.get().clone(),
-                msg_text("s"),
-            )
-        };
+        let plural = super::error_utils::plural_in_message(fvar_ids.len() == 1);
         let msg = lean_types::lean::message::MessageData::compose(
             lean_types::lean::message::MessageData::compose(
                 lean_types::lean::message::MessageData::compose(

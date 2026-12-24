@@ -1248,9 +1248,7 @@ pub fn nary_var_names_freshen(m: &mut MetaM<'_>, ns: &LArray<Name>, n: Name) -> 
     let mut n = n;
     loop {
         let resolved = crate::env::resolve_name::direct::resolve_global_name(m, &n, true)?;
-        let elem = ns
-            .iter()
-            .any(|x| lean_types::externs::init::prelude::name_beq(x, &n));
+        let elem = ns.iter().any(|x| *x == n);
         if !elem && resolved.iter().next().is_none() {
             return Ok(n);
         }
@@ -2472,144 +2470,75 @@ pub fn entry_with_user_names(
 
 // ----- `solve` and its `go`, monad-generic (`[Monad m]`: each call's relation comes from `m`)
 
-/// `x >>= k` through a `Monad m` dictionary, `k` a Rust continuation over `caps`.
-fn solve_bind(
-    inst: &lean_obj::Obj,
-    x: lean_obj::Obj,
-    caps: Vec<lean_obj::Obj>,
-    k: impl Fn(&[lean_obj::Obj], lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
-) -> lean_obj::Obj {
-    use lean_obj::Value as _;
-    use lean_types::init::prelude::{BindApi as _, MonadApi as _};
-    let monad = lean_types::init::prelude::Monad::<lean_obj::Obj>::cast_ref(inst);
-    let k =
-        lean_obj::closure::Closure::from_fn_with(caps, 1, move |c, mut args| k(c, args.remove(0)));
-    lean_obj::closure::Closure::cast_ref(monad.to_bind().bind()).apply4(
-        lean_obj::Obj::boxed(0),
-        lean_obj::Obj::boxed(0),
-        x,
-        k.into_obj(),
-    )
-}
-
-/// `pure a` through a `Monad m` dictionary.
-fn solve_pure(inst: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
-    use lean_obj::Value as _;
-    use lean_types::init::prelude::{ApplicativeApi as _, MonadApi as _, PureApi as _};
-    let monad = lean_types::init::prelude::Monad::<lean_obj::Obj>::cast_ref(inst);
-    lean_obj::closure::Closure::cast_ref(monad.to_applicative().to_pure().pure())
-        .apply2(lean_obj::Obj::boxed(0), a)
-}
-
-fn solve_usize(o: &lean_obj::Obj) -> usize {
-    o.unbox().unwrap_or(usize::MAX)
-}
-
-/// `go`'s body from the measure at `idx` on (the outer `for`; `none` past the last one). The
-/// captures are `[inst, measures, calls, acc]`.
-fn solve_measures(st: [lean_obj::Obj; 4], idx: usize) -> lean_obj::Obj {
-    let measures = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&st[1]);
-    if idx >= measures.len() {
-        return solve_pure(
-            &st[0],
-            lean_obj::Value::into_obj(lean_types::Option::<lean_obj::Obj>::none()),
-        );
-    }
-    solve_calls(st, idx, 0, false, true, lean_obj::LArray::new())
-}
-
-/// The inner `for` over the calls at measure `idx`, from call `j` on.
-fn solve_calls(
-    st: [lean_obj::Obj; 4],
-    idx: usize,
-    j: usize,
-    has_lt: bool,
-    all_le: bool,
-    todo: lean_obj::LArray<lean_obj::Obj>,
-) -> lean_obj::Obj {
-    use lean_obj::Value as _;
-    let calls = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&st[2]);
-    let Some(call) = calls.get(j).cloned() else {
-        return solve_after_calls(st, idx, has_lt, all_le, todo);
-    };
-    let measure = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&st[1])
-        .get(idx)
-        .cloned()
-        .expect("the measure index is in range");
-    let x = lean_obj::closure::Closure::from_obj(call).into_apply1(measure);
-    let inst = st[0].clone();
-    let mut caps: Vec<lean_obj::Obj> = st.to_vec();
-    caps.extend([
-        lean_obj::Obj::boxed(idx),
-        lean_obj::Obj::boxed(j),
-        lean_obj::Obj::boxed(has_lt as usize),
-        lean_obj::Obj::boxed(all_le as usize),
-        todo.into_obj(),
-    ]);
-    solve_bind(&inst, x, caps, |c, entry| {
-        let st = [c[0].clone(), c[1].clone(), c[2].clone(), c[3].clone()];
-        let (idx, j) = (solve_usize(&c[4]), solve_usize(&c[5]));
-        let (has_lt, all_le) = (solve_usize(&c[6]) == 1, solve_usize(&c[7]) == 1);
-        let todo = lean_obj::LArray::<lean_obj::Obj>::from_obj(c[8].clone());
-        // `GuessLexRel`: `lt`, `eq`, `le`, `no_idea`, compiled as its constructor index
-        let entry = entry.unbox().unwrap_or(usize::MAX);
-        if entry == 0 {
-            return solve_calls(st, idx, j + 1, true, all_le, todo);
-        }
-        let call = lean_obj::LArray::<lean_obj::Obj>::cast_ref(&st[2])
-            .get(j)
-            .cloned()
-            .expect("the call index is in range");
-        let todo = todo.push(call);
-        if entry != 2 && entry != 1 {
-            // `break`
-            return solve_after_calls(st, idx, has_lt, false, todo);
-        }
-        solve_calls(st, idx, j + 1, has_lt, all_le, todo)
-    })
-}
-
-/// After the inner `for`: the next measure (`continue`) unless this one decreases one call
-/// strictly and the others not at all, else `go` on without it.
-fn solve_after_calls(
-    st: [lean_obj::Obj; 4],
-    idx: usize,
-    has_lt: bool,
-    all_le: bool,
-    todo: lean_obj::LArray<lean_obj::Obj>,
-) -> lean_obj::Obj {
-    if !(has_lt && all_le) {
-        return solve_measures(st, idx + 1);
-    }
-    let [inst, measures, _, acc] = st;
-    let measures = lean_obj::LArray::<lean_obj::Obj>::from_obj(measures);
-    let measure = measures
-        .get(idx)
-        .cloned()
-        .expect("the measure index is in range");
-    let measures2 = slean_init::core_data::init::data::array::basic::array_erase_idx_if_in_bounds(
-        measures,
-        lean_obj::Nat::from_u64(idx as u64),
-    );
-    let acc = lean_obj::LArray::<lean_obj::Obj>::from_obj(acc).push(measure);
-    solve_go(inst, measures2, todo, acc)
-}
-
-/// `solve.go measures calls acc`.
+/// `solve.go measures calls acc`: the first measure that some call gets smaller by and none larger (`for`, left by a `return`),
+/// then the calls that are left.
 fn solve_go(
     inst: lean_obj::Obj,
     measures: lean_obj::LArray<lean_obj::Obj>,
     calls: lean_obj::LArray<lean_obj::Obj>,
     acc: lean_obj::LArray<lean_obj::Obj>,
 ) -> lean_obj::Obj {
-    use lean_obj::Value as _;
+    use crate::data::monad::{Dict, done, go_on, state, state_parts};
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Obj, Value as _};
+    use lean_types::{Boxed, Prod};
+    let d = Dict::of(&inst);
     if calls.is_empty() {
-        return solve_pure(&inst, lean_types::Option::some(acc.into_obj()).into_obj());
+        return d.pure(lean_types::Option::some(acc.into_obj()).into_obj());
     }
-    solve_measures(
-        [inst, measures.into_obj(), calls.into_obj(), acc.into_obj()],
-        0,
-    )
+    let unit = || Obj::boxed(0);
+    // the inner loop's state: whether a call gets smaller, whether none gets larger, and the calls that are left
+    type Seen = Prod<Boxed<bool>, Prod<Boxed<bool>, LArray<Obj>>>;
+    fn seen(has_lt: bool, all_le: bool, todo: LArray<Obj>) -> Obj {
+        Seen::new(Boxed::new(has_lt), Prod::new(Boxed::new(all_le), todo)).into_obj()
+    }
+    fn parts(s: Obj) -> (bool, bool, LArray<Obj>) {
+        let (has_lt, rest) = Seen::from_obj(s).into_pair();
+        let (all_le, todo) = rest.into_pair();
+        (has_lt.get(), all_le.get(), todo)
+    }
+    let n = measures.len();
+    let caps = vec![measures.into_obj(), calls.into_obj(), acc.into_obj()];
+    let each = d.rounds(0, n, state(None, unit()), caps, |d, c, i, _| {
+        let measure = LArray::<Obj>::cast_ref(&c[0]).as_slice()[i].clone();
+        let calls = LArray::<Obj>::cast_ref(&c[1]).clone();
+        let start = seen(false, true, LArray::new());
+        let compared = d.for_with(calls, start, vec![measure], |d, c, call, s| {
+            let x = Closure::cast_ref(&call).apply1(c[0].clone());
+            d.bind_with(x, vec![d.inst(), call, s], |c, entry| {
+                let (has_lt, all_le, todo) = parts(c[2].take());
+                // `GuessLexRel`: `lt`, `eq`, `le`, `no_idea`, compiled as its constructor index
+                Dict::of(&c[0]).pure(match entry.unbox() {
+                    Some(0) => go_on(seen(true, all_le, todo)),
+                    Some(1 | 2) => go_on(seen(has_lt, all_le, todo.push(c[1].take()))),
+                    _ => done(seen(has_lt, false, todo.push(c[1].take()))),
+                })
+            })
+        });
+        let caps = [vec![d.inst()], c.to_vec()].concat();
+        d.bind_with(compared, caps, move |c, s| {
+            let d = Dict::of(&c[0]);
+            let (has_lt, all_le, todo) = parts(s);
+            if !(has_lt && all_le) {
+                return d.pure(go_on(state(None, Obj::boxed(0))));
+            }
+            let measures = LArray::<Obj>::from_obj(c[1].take());
+            let acc = LArray::<Obj>::from_obj(c[3].take()).push(measures.as_slice()[i].clone());
+            let measures =
+                slean_init::core_data::init::data::array::basic::array_erase_idx_if_in_bounds(
+                    measures,
+                    lean_obj::Nat::small(i),
+                );
+            let rest = solve_go(c[0].clone(), measures, todo, acc);
+            d.bind_with(rest, vec![d.inst()], |c, r| {
+                Dict::of(&c[0]).pure(done(state(Some(r), Obj::boxed(0))))
+            })
+        })
+    });
+    d.bind_with(each, vec![d.inst()], |c, s| {
+        let none = || lean_types::Option::<Obj>::none().into_obj();
+        Dict::of(&c[0]).pure(state_parts(s).0.unwrap_or_else(none))
+    })
 }
 
 /// `solve measures calls` in any `[Monad m]`: the measures, in order, that make every call

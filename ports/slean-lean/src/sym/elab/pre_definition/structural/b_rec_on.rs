@@ -109,10 +109,6 @@ fn eqv(a: &Expr, b: &Expr) -> bool {
     slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
-fn name_eq(a: &Name, b: &Name) -> bool {
-    lean_types::externs::init::prelude::name_beq(a, b)
-}
-
 /// `Level.ofNat n`.
 fn level_of_nat(n: u32) -> Level {
     (0..n).fold(Level::zero(), |l, _| Level::succ(l))
@@ -136,9 +132,9 @@ pub fn search_pprod<T>(m: &mut MetaM<'_>, e: &Expr, f: &Expr, k: &mut BelowK<'_,
         } = f1.view()
         && let ExprView::Const { decl_name, .. } = head.view()
     {
-        let pair = if name_eq(decl_name, PPROD.get()) {
+        let pair = if decl_name == PPROD.get() {
             Some(PPROD.get())
-        } else if name_eq(decl_name, AND.get()) {
+        } else if decl_name == AND.get() {
             Some(AND.get())
         } else {
             None
@@ -159,7 +155,7 @@ pub fn search_pprod<T>(m: &mut MetaM<'_>, e: &Expr, f: &Expr, k: &mut BelowK<'_,
         }
     }
     if let ExprView::Const { decl_name, .. } = w.view()
-        && (name_eq(decl_name, PUNIT.get()) || name_eq(decl_name, TRUE.get()))
+        && (decl_name == PUNIT.get() || decl_name == TRUE.get())
     {
         return throw_to_below_failed(m);
     }
@@ -439,7 +435,7 @@ impl HasConst<'_> {
         }
         let r = match e.view() {
             ExprView::Const { decl_name, .. } => {
-                return self.names.iter().any(|n| name_eq(n, decl_name));
+                return self.names.iter().any(|n| n == decl_name);
             }
             ExprView::App { r#fn, arg } => {
                 let (f, a) = (r#fn.clone(), arg.clone());
@@ -749,7 +745,7 @@ fn process_app(
 ) -> Res<Expr> {
     let (f, args) = get_app(e);
     let fn_idx = ctx.rec_arg_infos.iter().position(|r| match f.view() {
-        ExprView::Const { decl_name, .. } => name_eq(decl_name, r.fn_name()),
+        ExprView::Const { decl_name, .. } => decl_name == r.fn_name(),
         _ => false,
     });
     if let Some(fn_idx) = fn_idx {

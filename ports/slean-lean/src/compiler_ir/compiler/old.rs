@@ -62,25 +62,15 @@ pub fn get_decl_names_for_code_gen(d: Declaration) -> LArray<Name> {
 pub fn check_is_definition(env: LeanEnvironment, n: Name) -> Except<LString, lean_obj::Obj> {
     let info = crate::env::environment::find_async_q(env, n.clone(), false);
     let Some(info) = info.get() else {
-        return Except::error(LString::new(&format!(
-            "Unknown declaration `{}`",
-            name_to_string(&n)
-        )));
+        return Except::error(LString::new(&format!("Unknown declaration `{}`", n)));
     };
     if !matches!(info.kind(), ConstantKind::Defn | ConstantKind::Opaque) {
         return Except::error(LString::new(&format!(
             "Declaration `{}` is not a definition",
-            name_to_string(&n)
+            n
         )));
     }
     Except::ok(lean_obj::Obj::boxed(0))
-}
-
-/// `toString n` for a name (`Name.toString n (escape := true)`).
-pub fn name_to_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
 }
 
 /// `Lean.Compiler.mkUnsafeRecName`: `declName._unsafe_rec`.

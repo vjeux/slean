@@ -25,6 +25,7 @@ pub mod nbe_bridge;
 mod records;
 pub mod stack;
 pub(crate) mod stored_recursor;
+mod unfit;
 
 /// The kernel entry points this crate exports in place of Lean's C++ ones. A reference from code
 /// the binary runs keeps them in the link.

@@ -4,14 +4,11 @@
 //! `src/Init/Meta/Defs.lean`; mangling is a port of `src/Lean/Compiler/NameMangling.lean`
 //! (Lean v4.37.0).
 
-use std::fmt::{self, Write};
-use std::sync::Arc;
+use std::fmt;
 
 use crate::code::{FnId, FxMap};
-use slean_base::chars::{is_id_first, is_id_first_ascii, is_id_rest, is_id_rest_ascii};
 use slean_base::name;
 use slean_base::names::{self, NameLit, Part};
-use slean_base::number::Natural;
 pub use slean_base::symbol::Phases as IrPhases;
 use slean_base::symbol::{self, Symbol};
 use slean_base::sync::{Mutex, OnceLock};
@@ -19,44 +16,18 @@ use slean_base::sync::{Mutex, OnceLock};
 /// The modules that all of Lean's own library lies below.
 pub const LEANS: [NameLit; 4] = [name!("Init"), name!("Std"), name!("Lean"), name!("Lake")];
 
-/// One component of a hierarchical name.
-#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
-pub enum Comp {
-    Str(Arc<str>),
-    Num(u64),
-    /// A number from 2^64 on ([`Comp::of`]).
-    Long(Arc<Natural>),
-}
+/// The name of a function or of a module: a name ([`names::Name`]), which can say whose function it is ([`Name::of`]): two are
+/// one name only when both are the same one's, or nobody's. A name read from Lean's data says nothing of it, whatever its parts
+/// are, and is what the environment that is asked gives.
+#[derive(Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Name(names::Name, Option<Owner>);
 
-impl From<Part<'_>> for Comp {
-    fn from(part: Part<'_>) -> Comp {
-        match part {
-            Part::Str(s) => Comp::Str(s.into()),
-            Part::Num(n) => Comp::Num(n),
-            Part::Big(digits) => {
-                Comp::of(Natural::from_decimal(digits.as_bytes()).expect("its digits"))
-            }
-        }
+impl std::ops::Deref for Name {
+    type Target = names::Name;
+    fn deref(&self) -> &names::Name {
+        &self.0
     }
 }
-
-impl Comp {
-    /// The component of the number `n`.
-    pub fn of(n: Natural) -> Comp {
-        match n.to_u64() {
-            Some(n) => Comp::Num(n),
-            None => Comp::Long(n.into()),
-        }
-    }
-}
-
-/// A hierarchical name, root component first. Cloning is cheap.
-///
-/// It can say whose function it is ([`Name::of`]): two are one name only when both are the same one's, or nobody's. A
-/// name read from Lean's data says nothing of it, whatever its components are, and is what the environment that is
-/// asked gives.
-#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
-pub struct Name(Arc<[Comp]>, Option<Owner>);
 
 /// Whose function a name is ([`Name::of`]). Stock Lean looks up the names in the bodies that it interprets, and runs the
 /// native code of the others, whose calls were bound when it was linked. Nothing reserves a name that the compiler gives
@@ -85,43 +56,27 @@ impl Owner {
     }
 }
 
-impl From<NameLit> for Name {
-    fn from(lit: NameLit) -> Name {
-        Name::of_parts(lit.parts())
+impl From<names::Name> for Name {
+    fn from(name: names::Name) -> Name {
+        Name(name, None)
     }
 }
 
-impl Default for Name {
-    fn default() -> Name {
-        Name::anonymous()
+impl From<NameLit> for Name {
+    fn from(lit: NameLit) -> Name {
+        Name(lit.into(), None)
+    }
+}
+
+impl<'a> FromIterator<Part<'a>> for Name {
+    fn from_iter<I: IntoIterator<Item = Part<'a>>>(parts: I) -> Name {
+        Name(parts.into_iter().collect(), None)
     }
 }
 
 impl Name {
     pub fn anonymous() -> Name {
-        Name(Arc::from(Vec::new()), None)
-    }
-
-    /// The bytes this name's own allocations hold: its components' array and their strings
-    /// (counted whole, though a clone shares them).
-    pub fn heap_bytes(&self) -> usize {
-        // An `Arc`'s two counts before its value.
-        const COUNTS: usize = 2 * std::mem::size_of::<usize>();
-        COUNTS
-            + self.0.len() * std::mem::size_of::<Comp>()
-            + self
-                .0
-                .iter()
-                .map(|c| match c {
-                    Comp::Str(s) => COUNTS + s.len(),
-                    Comp::Num(_) => 0,
-                    Comp::Long(n) => COUNTS + size_of::<Natural>() + 8 * n.limbs().len(),
-                })
-                .sum::<usize>()
-    }
-
-    pub fn from_comps(comps: Vec<Comp>) -> Name {
-        Name(Arc::from(comps), None)
+        Name::default()
     }
 
     /// The function of this name that is `owner`'s.
@@ -157,13 +112,16 @@ impl Name {
             "decLt",
             "decLe",
         ];
-        let [Comp::Str(of), Comp::Str(f)] = &*self.0 else {
+        let mut parts = self.0.parts();
+        let (Some(Part::Str(of)), Some(Part::Str(f)), None) =
+            (parts.next(), parts.next(), parts.next())
+        else {
             return false;
         };
-        match &**of {
-            "USize" => BOTH.contains(&&**f) || matches!(&**f, "ofNat" | "toNat" | "toUInt64"),
-            "UInt64" => BOTH.contains(&&**f) || &**f == "toUSize",
-            "Array" => matches!(&**f, "uget" | "ugetBorrowed" | "uset" | "usize"),
+        match of {
+            "USize" => BOTH.contains(&f) || matches!(f, "ofNat" | "toNat" | "toUInt64"),
+            "UInt64" => BOTH.contains(&f) || f == "toUSize",
+            "Array" => matches!(f, "uget" | "ugetBorrowed" | "uset" | "usize"),
             _ => false,
         }
     }
@@ -181,24 +139,14 @@ impl Name {
     /// The function that Lean's compiler makes a function of this name for, if it makes one of such a name
     /// ([`slean_base::compilers_names::made_for`]).
     pub fn made_for(&self) -> Option<Name> {
-        let texts = self.0.iter().map(|c| match c {
-            Comp::Str(s) => Some(&**s),
-            Comp::Num(_) | Comp::Long(_) => None,
-        });
-        let texts: Vec<Option<&str>> = texts.collect();
-        let of = slean_base::compilers_names::made_for(&texts)?;
-        Some(self.beside(of.into_iter().map(|i| self.0[i].clone()).collect()))
-    }
-
-    /// A name with these components, of the module this one is of: of its boxed version, or of the
-    /// function it is the boxed version of.
-    fn beside(&self, comps: Vec<Comp>) -> Name {
-        Name(Arc::from(comps), self.1)
+        let parts: Vec<Part<'_>> = self.parts().collect();
+        let of = slean_base::compilers_names::made_for(&parts)?;
+        Some(Name(of.into_iter().map(|i| parts[i]).collect(), self.1))
     }
 
     /// The name that Lean reads `text` as, if any ([`names::read`]).
     pub fn read(text: &str) -> Option<Name> {
-        Some(Name::of_parts(names::read(text)?.into_iter()))
+        Some(names::read(text)?.into_iter().collect())
     }
 
     /// [`Name::read`] of a text that has to be a name: one that a tool is given, or a test's. The names in slean's own
@@ -209,226 +157,71 @@ impl Name {
 
     /// The name that [`Display`](fmt::Display) printed as `text` ([`names::printed`]).
     pub fn printed(text: &str) -> Name {
-        Name::of_parts(names::printed(text))
+        names::printed(text).collect()
     }
 
-    /// The name of these parts.
-    fn of_parts<'a>(parts: impl Iterator<Item = Part<'a>>) -> Name {
-        Name::from_comps(parts.map(Comp::from).collect())
+    /// This name with one more part, of the same module: a function's boxed version, say.
+    pub fn with(&self, part: Part<'_>) -> Name {
+        Name(self.0.with(part), self.1)
     }
 
-    pub fn comps(&self) -> &[Comp] {
-        &self.0
-    }
-
-    /// The address of the name's components, the same for every clone of it, and whose it is: an identity for
-    /// caches that keep a clone alive (so the address is not reused).
-    pub fn addr(&self) -> (usize, Option<Owner>) {
-        (Arc::as_ptr(&self.0) as *const Comp as usize, self.1)
-    }
-
-    pub fn is_anonymous(&self) -> bool {
-        self.0.is_empty()
-    }
-
-    /// `Name.isPrefixOf`.
-    pub fn is_prefix_of(&self, other: &Name) -> bool {
-        other.0.starts_with(&self.0)
-    }
-
-    /// `n ++ s`, appending a string component.
     pub fn str(&self, s: &str) -> Name {
-        let mut v = self.0.to_vec();
-        v.push(Comp::Str(s.into()));
-        self.beside(v)
+        self.with(Part::Str(s))
     }
 
-    /// `n ++ i`, appending a numeric component.
     pub fn num(&self, i: u64) -> Name {
-        let mut v = self.0.to_vec();
-        v.push(Comp::Num(i));
-        self.beside(v)
+        self.with(Part::Num(i))
     }
 
-    /// `n` and the component `c`.
-    pub fn with(&self, c: Comp) -> Name {
-        let mut v = self.0.to_vec();
-        v.push(c);
-        self.beside(v)
-    }
-
-    /// The name without its last component.
+    /// The name without its last part, of the same module: the function that this one is the boxed version of.
     pub fn prefix(&self) -> Name {
-        match self.0.split_last() {
-            Some((_, init)) => self.beside(init.to_vec()),
-            None => Name::anonymous(),
-        }
+        Name(self.0.prefix(), self.1)
     }
 
-    pub fn last(&self) -> Option<&Comp> {
-        self.0.last()
-    }
-
-    /// The last component if it is a string.
+    /// The last part if it's a text.
     pub fn last_str(&self) -> Option<&str> {
-        match self.0.last() {
-            Some(Comp::Str(s)) => Some(s),
-            _ => None,
-        }
+        self.last().and_then(Part::as_str)
     }
 
-    /// `Name.isInaccessibleUserName`.
-    fn is_inaccessible_user_name(&self) -> bool {
-        for c in self.0.iter().rev() {
-            match c {
-                Comp::Str(s) => return s.contains('✝') || &**s == "_inaccessible",
-                Comp::Num(_) | Comp::Long(_) => continue,
-            }
-        }
-        false
-    }
-
-    /// `Name.hasMacroScopes`.
-    pub fn has_macro_scopes(&self) -> bool {
-        for c in self.0.iter().rev() {
-            match c {
-                Comp::Str(s) => return &**s == "_hyg",
-                Comp::Num(_) | Comp::Long(_) => continue,
-            }
-        }
-        false
-    }
-
-    /// `Name.toStringWithToken.maybePseudoSyntax`.
-    fn maybe_pseudo_syntax(&self) -> bool {
-        if self.0.len() == 1 && matches!(&self.0[0], Comp::Str(s) if &**s == "_") {
-            return true;
-        }
-        match self.0.first() {
-            Some(Comp::Str(s)) => s.starts_with('#') || s.starts_with('?'),
-            _ => false,
-        }
-    }
-
-    /// The name as Lean's C++ code prints it (`operator<<` on a `name`): its components joined with
-    /// `.`, none escaped (`_@` stays bare where `Name.toString` writes `«_@»`), `[anonymous]` for the
-    /// anonymous name. The interpreter's messages, ported from `ir_interpreter.cpp`, print names so.
+    /// The name as the interpreter's messages have it, ported from `ir_interpreter.cpp` ([`names::text_in_cpp`]).
     pub fn display_cpp(&self) -> String {
-        self.to_string_escaped(false)
-    }
-
-    /// `Name.toString (escape := escape)`.
-    pub fn to_string_escaped(&self, escape: bool) -> String {
-        if self.0.is_empty() {
-            return "[anonymous]".to_string();
-        }
-        let escape = escape
-            && !self.is_inaccessible_user_name()
-            && !self.has_macro_scopes()
-            && !self.maybe_pseudo_syntax();
-        let mut r = String::new();
-        for (i, c) in self.0.iter().enumerate() {
-            if i > 0 {
-                r.push('.');
-            }
-            match c {
-                Comp::Str(s) => {
-                    if escape {
-                        match escape_part(s) {
-                            Some(e) => r.push_str(&e),
-                            None => r.push_str(s),
-                        }
-                    } else {
-                        r.push_str(s)
-                    }
-                }
-                Comp::Num(n) => {
-                    let _ = write!(r, "{n}");
-                }
-                Comp::Long(n) => {
-                    let _ = write!(r, "{n}");
-                }
-            }
-        }
-        r
-    }
-
-    /// `Name.hash`, the hash Lean caches in every name object: `mixHash` of the prefix's hash and
-    /// the last component's (`String.hash`, or the number itself, 17 from 2^64 on), from 1723 for `anonymous`.
-    pub fn lean_hash(&self) -> u64 {
-        self.0.iter().fold(1723, |h, c| {
-            slean_base::hash::mix_hash(
-                h,
-                match c {
-                    Comp::Str(s) => slean_base::hash::string_hash(s.as_bytes()),
-                    Comp::Num(n) => *n,
-                    Comp::Long(_) => 17,
-                },
-            )
-        })
+        names::text_in_cpp(self.parts())
     }
 
     /// `Name.demangle?` (Lean.Compiler.NameMangling): the name whose mangling (`Name.mangle n ""`)
     /// is `s`, if any.
     pub fn demangle(s: &str) -> Option<Name> {
-        let comps = symbol::read_exactly(s, Vec::new(), |mut comps, part| {
-            comps.push(part.into());
-            comps
-        });
-        comps.map(Name::from_comps)
+        symbol::read_exactly(s, Name::anonymous(), |name, part| name.with(part))
     }
 
     /// `Name.mangle pre`: the C symbol of this name with the given prefix (usually `l_`).
     pub fn mangle(&self, pre: &str) -> String {
-        // Room for the usual symbol (a separator per component, few escapes): growing the string
+        // Room for the usual symbol (a separator per part, few escapes): growing the string
         // a character at a time cost as much as mangling it.
-        let len: usize = self
-            .0
-            .iter()
-            .map(|c| match c {
-                Comp::Str(s) => s.len() + 4,
-                Comp::Num(_) => 8,
-                Comp::Long(n) => 20 * n.limbs().len() + 2,
-            })
-            .sum();
-        let mut r = String::with_capacity(pre.len() + len);
+        let len = |part: Part<'_>| match part {
+            Part::Num(_) => 8,
+            Part::Big(digits) => digits.len() + 4,
+            string => string.as_bytes().map_or(0, <[u8]>::len) + 4,
+        };
+        let mut r = String::with_capacity(pre.len() + self.parts().map(len).sum::<usize>());
         r.push_str(pre);
         let mut symbol = Symbol::new(&mut r);
-        for c in &*self.0 {
-            match c {
-                Comp::Str(s) => symbol.text(s),
-                Comp::Num(n) => symbol.number(*n),
-                Comp::Long(n) => symbol.digits(&n.to_string()),
-            }
-        }
+        self.parts().for_each(|part| symbol.part(part));
         r
     }
 }
 
+/// Lean's `Name.toString`; whose function it is isn't in it.
 impl fmt::Display for Name {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.to_string_escaped(true))
+        self.0.fmt(f)
     }
 }
 
-fn needs_no_escape(s: &str) -> bool {
-    let b = s.as_bytes();
-    if is_id_first_ascii(b[0]) && b[1..].iter().all(|&c| is_id_rest_ascii(c)) {
-        return true;
-    }
-    let mut cs = s.chars();
-    let first = cs.next().unwrap();
-    is_id_first(first) && cs.all(is_id_rest)
-}
-
-/// `Name.escapePart s (force := false)`.
-fn escape_part(s: &str) -> Option<String> {
-    if !s.is_empty() && needs_no_escape(s) {
-        Some(s.to_string())
-    } else if s.contains('»') {
-        None
-    } else {
-        Some(format!("«{s}»"))
+impl fmt::Debug for Name {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self.0, f)?;
+        self.1.map_or(Ok(()), |owner| write!(f, " of {owner:?}"))
     }
 }
 
@@ -455,18 +248,11 @@ mod tests {
     /// (perf-corpus-lake: verso-slides' "cannot evaluate code because '…' uses 'sorry'").
     #[test]
     fn names_display_as_cpp_does() {
-        let n = Name::from_comps(vec![
-            Comp::Str("Verso".into()),
-            Comp::Str("_tmp".into()),
-            Comp::Str("_@".into()),
-            Comp::Str("VersoManual".into()),
-            Comp::Str("_hyg".into()),
-            Comp::Num(2278),
-            Comp::Str("spec".into()),
-        ]);
+        let n = Name::printed("Verso._tmp._@.VersoManual._hyg.2278.spec");
         assert_eq!(n.display_cpp(), "Verso._tmp._@.VersoManual._hyg.2278.spec");
         assert!(n.to_string().contains("«_@»"), "{n}");
-        assert_eq!(Name::from_comps(vec![]).display_cpp(), "[anonymous]");
+        assert_eq!(Name::anonymous().display_cpp(), "[anonymous]");
+        assert_eq!(n.str("").display_cpp(), format!("{}.«»", n.display_cpp()));
     }
 
     /// spec 002 FR5: `init!` names a computed constant by its printed name; a private one has a
@@ -527,7 +313,7 @@ mod tests {
     #[test]
     fn a_long_number_is_mangled_and_read_back() {
         let n = Name::printed("F.18446744073709551616.g");
-        assert_eq!(n.comps().len(), 3);
+        assert_eq!(n.parts().count(), 3);
         assert_eq!(n.mangle("l_"), "l_F_18446744073709551616__g");
         assert_eq!(Name::demangle("F_18446744073709551616__g"), Some(n.clone()));
         assert_eq!(n.to_string(), "F.18446744073709551616.g");
@@ -535,7 +321,7 @@ mod tests {
         assert_ne!(n, next);
         assert_eq!(n.lean_hash(), next.lean_hash());
         let last = Name::printed("F.18446744073709551615");
-        assert!(matches!(last.last(), Some(Comp::Num(u64::MAX))));
+        assert_eq!(last.last(), Some(Part::Num(u64::MAX)));
     }
 
     /// spec 015 FR34: `Name.hash` as Lean caches it in name objects (Lean v4.36.0: `` `Nat.hash ``

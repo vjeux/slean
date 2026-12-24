@@ -10,37 +10,24 @@
 use crate::error::{Error, Result};
 use crate::image::Image;
 use crate::module::ModuleData;
-use slean_base::hash::table::FxHashMap;
+use slean_base::hash::table::FxHashSet;
+use slean_base::names::{self, Name};
 use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 
-/// A module name as its components (`Mathlib.Data.Nat.Basic` → `["Mathlib", "Data", ...]`).
-pub type ModName = Vec<String>;
-
-/// The components of the module key `dotted` ([`slean_base::modname::split`]: a component with a
-/// `.` of its own is written `«2607.27197»`).
-pub fn mod_name(dotted: &str) -> ModName {
-    slean_base::modname::split(dotted)
-}
-
-/// The key of the module `m` ([`slean_base::modname::join`]).
-pub fn mod_name_string(m: &ModName) -> String {
-    slean_base::modname::join(m)
-}
-
 /// The first `.olean` file of a module that is in such files, as whoever asks finds it (slean-pack's `held`, which this
 /// crate is below).
-pub type Finder<'a> = &'a (dyn Fn(&ModName) -> Option<PathBuf> + Sync);
+pub type Finder<'a> = &'a (dyn Fn(&Name) -> Option<PathBuf> + Sync);
 
 /// The [`Finder`] of a library whose modules are all in `.olean` files in `lib`, as stock Lean's.
-pub fn in_library(lib: &Path) -> impl Fn(&ModName) -> Option<PathBuf> + Sync + use<> {
+pub fn in_library(lib: &Path) -> impl Fn(&Name) -> Option<PathBuf> + Sync + use<> {
     let lib = lib.to_path_buf();
-    move |m| Some(slean_base::modname::file(&lib, m, Part::Olean)).filter(|p| p.is_file())
+    move |m| Some(slean_base::modname::path(&lib, m, Part::Olean)).filter(|p| p.is_file())
 }
 
 /// One module of a closure, opened.
 pub struct ClosureModule {
-    pub name: ModName,
+    pub name: Name,
     pub path: PathBuf,
     pub image: Image,
     /// The module data of the last part (private data for module-system files).
@@ -49,27 +36,23 @@ pub struct ClosureModule {
 
 /// The imports of `img`'s module as names (no number in them: Lean finds no file for such a name,
 /// `modToFilePath`'s "ill-formed import").
-pub fn imports_of(img: &Image, data: &ModuleData) -> Result<Vec<ModName>> {
-    let component = |c: &crate::image::NameComponent<'_>| match c {
-        crate::image::NameComponent::Str(s) => Ok(s.to_string()),
-        crate::image::NameComponent::Num(_) => {
-            Err(crate::error::corrupt("ill-formed import: a number"))
-        }
-    };
+pub fn imports_of(img: &Image, data: &ModuleData) -> Result<Vec<Name>> {
     let name = |i: &crate::module::Import| {
-        let components = img.name_components(i.module)?;
-        components.iter().map(component).collect()
+        let name = img.name(i.module)?;
+        let numbered = || crate::error::corrupt("ill-formed import: a number");
+        let any = name.parts().any(names::Part::is_number);
+        (!any).then_some(name).ok_or_else(numbered)
     };
     data.imports.iter().map(name).collect()
 }
 
 /// Open the import closure of `roots` with every part of every module (what a non-`module`
 /// file, or `leanexport`, imports), in Lean's module order, each module where `find` says.
-pub fn open_closure(find: Finder<'_>, roots: &[ModName]) -> Result<Vec<ClosureModule>> {
-    let mut seen: FxHashMap<ModName, ()> = FxHashMap::default();
+pub fn open_closure(find: Finder<'_>, roots: &[Name]) -> Result<Vec<ClosureModule>> {
+    let mut seen: FxHashSet<Name> = FxHashSet::default();
     let mut out = Vec::new();
     // Iterative version of `importModulesCore.go`: (module, imports, next import index).
-    let mut stack: Vec<(ClosureModule, Vec<ModName>, usize)> = Vec::new();
+    let mut stack: Vec<(ClosureModule, Vec<Name>, usize)> = Vec::new();
     let mut pending_roots = roots.iter();
     loop {
         // Find the next module to visit: the next unvisited import of the top of the stack, or
@@ -90,13 +73,12 @@ pub fn open_closure(find: Finder<'_>, roots: &[ModName]) -> Result<Vec<ClosureMo
             }
         };
         let Some(name) = next else { continue };
-        if seen.contains_key(&name) {
+        if !seen.insert(name.clone()) {
             continue;
         }
-        seen.insert(name.clone(), ());
         let path = find(&name).ok_or_else(|| {
             Error::Io(
-                PathBuf::from(mod_name_string(&name)),
+                PathBuf::from(name.to_string()),
                 std::io::Error::new(std::io::ErrorKind::NotFound, "module not found"),
             )
         })?;

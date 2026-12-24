@@ -571,10 +571,10 @@ fn get_kinds_solved_all(tacss: &[Vec<TSyntax>]) -> Vec<Name> {
     let mut r = Vec::new();
     for tacs0 in first {
         let k = syntax::kind(raw(tacs0));
-        if tacss[1..].iter().all(|tacs| {
-            tacs.iter()
-                .any(|tac| crate::tactic::calls::name_beq(&syntax::kind(raw(tac)), &k))
-        }) {
+        if tacss[1..]
+            .iter()
+            .all(|tacs| tacs.iter().any(|tac| syntax::kind(raw(tac)) == k))
+        {
             r.push(k);
         }
     }
@@ -608,8 +608,7 @@ fn config_has_suggestions_or_locals(config: &TSyntax) -> bool {
         let id =
             slean_init::core_data::init::prelude::name_erase_macro_scopes(&syntax::get_id(&ident));
         syntax::is_of_kind(&pos_config_item, POS_CONFIG_ITEM.get())
-            && (crate::tactic::calls::name_beq(&id, SUGGESTIONS.get())
-                || crate::tactic::calls::name_beq(&id, LOCALS.get()))
+            && (id == *SUGGESTIONS.get() || id == *LOCALS.get())
     })
 }
 
@@ -685,9 +684,9 @@ fn merge_grind_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
 /// `merge? tac1 tac2`.
 fn merge_q(tac1: &TSyntax, tac2: &TSyntax) -> Option<TSyntax> {
     let k = syntax::kind(raw(tac1));
-    if crate::tactic::calls::name_beq(&k, SIMP.get()) {
+    if k == *SIMP.get() {
         merge_simp_q(tac1, tac2)
-    } else if crate::tactic::calls::name_beq(&k, GRIND.get()) {
+    } else if k == *GRIND.get() {
         merge_grind_q(tac1, tac2)
     } else {
         None
@@ -702,20 +701,17 @@ fn is_only_and_non_only(tacs2: &[TSyntax]) -> bool {
         return false;
     };
     let k = syntax::kind(raw(first));
-    if !tacs2
-        .iter()
-        .all(|t| crate::tactic::calls::name_beq(&syntax::kind(raw(t)), &k))
-    {
+    if !tacs2.iter().all(|t| syntax::kind(raw(t)) == k) {
         return false;
     }
-    if crate::tactic::calls::name_beq(&k, SIMP.get()) {
+    if k == *SIMP.get() {
         tacs2
             .iter()
             .any(|t| crate::tactic::elab::tactic::simp::exports::is_simp_only(t.clone()))
             && tacs2
                 .iter()
                 .any(|t| !crate::tactic::elab::tactic::simp::exports::is_simp_only(t.clone()))
-    } else if crate::tactic::calls::name_beq(&k, GRIND.get()) {
+    } else if k == *GRIND.get() {
         tacs2.iter().any(|t| is_grind_only(t.clone()))
             && tacs2.iter().any(|t| !is_grind_only(t.clone()))
     } else {
@@ -2976,7 +2972,7 @@ pub fn collect_try_core_suggestions(
                         lean_types::lean::meta::try_this::SuggestionTextView::Tsyntax {
                             kind,
                             a1,
-                        } if crate::tactic::calls::name_beq(kind, TACTIC.get()) => Some(a1.clone()),
+                        } if kind == TACTIC.get() => Some(a1.clone()),
                         _ => None,
                     })
                     .collect())
@@ -3511,10 +3507,7 @@ pub fn elab_register_try_tactic(
             Name::str(n, lean_obj::LString::new(s))
         });
     let mods = crate::env::environment::all_imported_module_names(&env);
-    if !mods
-        .iter()
-        .any(|n| crate::tactic::calls::name_beq(n, &try_module))
-    {
+    if !mods.iter().any(|n| *n == try_module) {
         let msg = crate::tactic::calls::string_to_message_data(
             "Add `import Lean.Elab.Tactic.Try` before using the `register_try?_tactic` command.",
         );

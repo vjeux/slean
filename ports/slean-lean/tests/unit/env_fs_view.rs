@@ -300,7 +300,8 @@ pub(crate) fn a_module(name: &str, n: u8) -> Vec<u8> {
     let part = Part::from_vec(PathBuf::from(format!("{name}.olean")), olean).unwrap();
     let img = Image::from_parts(vec![part]).unwrap();
     let slot = slean_pack::lake_traces::slot_section();
-    slean_pack::adapter::module_pack(name, &img, None, vec![slot]).unwrap()
+    let module = slean_base::names::printed(name).collect();
+    slean_pack::adapter::module_pack(&module, &img, None, vec![slot]).unwrap()
 }
 
 /// spec 044 FR22: an import opens a pack once, whoever asks, and the next one gets the same while the file is what it

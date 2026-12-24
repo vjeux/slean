@@ -174,7 +174,7 @@ pub fn equivalent_parts(
         slean_olean::equiv::equivalent_with(&a, &b, &ir_same)
             .map(|e| Same {
                 explained: e.explained(),
-                proofs: e.proofs_differ,
+                proofs: e.proofs_differ.iter().map(ToString::to_string).collect(),
             })
             .map_err(|e| e.to_string())
     });

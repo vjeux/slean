@@ -17,6 +17,7 @@ use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::{SpawnArgs, SpawnArgsApi, StdioConfig, StdioConfigApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::names;
 
 lean_obj::import! {
     /// `Lake.tar` (LogIO)
@@ -35,8 +36,6 @@ lean_obj::import! {
     fn ws_find_package(name: Obj, ws: Obj) -> Obj = "l_Lake_Workspace_findPackageByName_x3f";
     /// `String.toName`
     fn string_to_name(s: LString) -> Obj = "l_String_toName";
-    /// `Lean.Name.toString`
-    fn name_to_string(n: Name, escape: u8) -> LString = "l_Lean_Name_toString";
 }
 
 fn field(o: &Obj, i: usize) -> &Obj {
@@ -49,9 +48,7 @@ fn path_str(p: &FilePath) -> String {
 
 /// `pkg.prettyName`: its base name, unescaped.
 fn pretty_name(pkg: &Obj) -> String {
-    name_to_string(Name::cast_ref(field(pkg, 1)).clone(), 0)
-        .as_str()
-        .to_string()
+    names::unquoted(&Name::cast_ref(field(pkg, 1)))
 }
 
 /// A `LogIO` result's failure (an `EResult.error`).
@@ -241,7 +238,7 @@ pub fn exe(
 ) -> Result<u32, IoError> {
     let found = ws_find_lean_exe_q(&name, ctx);
     let Some(e) = LOption::<Obj>::cast_ref(&found).get() else {
-        let n = name_to_string(name, 1);
+        let n = LString::new(&name.to_string());
         return Err(IoError::user_error(LString::new(&format!(
             "unknown executable `{}`",
             n.as_str()

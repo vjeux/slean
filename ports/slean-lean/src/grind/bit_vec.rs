@@ -7,6 +7,7 @@
 
 use crate::data::vocab::expr::app_arg_bang as app_arg;
 use crate::data::vocab::expr::app_fn_bang as app_fn;
+use crate::data::vocab::expr_odb::get_arg;
 use crate::grind::handles::{Res, meta};
 use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::List;
@@ -83,22 +84,6 @@ fn is_app_of(e: &Expr, n: &Name) -> bool {
         f = r#fn;
     }
     matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
-}
-
-/// `e.getArg! i`.
-fn get_arg(e: &Expr, i: usize) -> Expr {
-    let mut args = Vec::new();
-    let mut f = e;
-    while let ExprView::App { r#fn, arg } = f.view() {
-        args.push(arg.clone());
-        f = r#fn;
-    }
-    let n = args.len();
-    crate::data::vocab::expr_odb::more_entries::get_arg_bang(
-        e,
-        &Nat::from_u64(i as u64),
-        &Nat::from_u64(n as u64),
-    )
 }
 
 fn bv_nat(v: &BitVec) -> Nat {

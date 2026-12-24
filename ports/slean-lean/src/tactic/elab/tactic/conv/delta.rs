@@ -1,7 +1,6 @@
 //! `Lean.Elab.Tactic.Conv.Delta` (`Lean/Elab/Tactic/Conv/Delta.lean`): `delta` in `conv` mode.
 
 use crate::meta::basic::MetaOps;
-use crate::tactic::calls;
 use crate::tactic::elab::tactic::basic::with_main_context;
 use crate::tactic::elab::tactic::conv::basic::{change_lhs, get_lhs};
 use crate::tactic::runtime::TacticResult;
@@ -30,7 +29,7 @@ pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let p = Closure::from_fn_with(vec![names.into_obj()], 1, |c, mut args| {
             let n = Name::from_obj(args.pop().expect("one argument"));
             let names = lean_obj::LArray::<Name>::cast_ref(&c[0]);
-            Obj::boxed(names.iter().any(|x| calls::name_beq(x, &n)) as usize)
+            Obj::boxed(names.iter().any(|x| *x == n) as usize)
         });
         let lhs_new = crate::tactic::meta::tactic::delta::exports::delta_expand(
             t.inner_mut().inner_mut().inner_mut(),

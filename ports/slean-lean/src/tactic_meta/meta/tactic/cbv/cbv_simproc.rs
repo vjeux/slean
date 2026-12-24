@@ -125,7 +125,7 @@ pub fn register_builtin_cbv_simproc(
         let user = crate::core::private_name::private_to_user_name(decl_name.clone());
         return crate::tactic_meta::helpers::io_user_error(&format!(
             "Invalid builtin cbv simproc declaration `{}`: It has already been declared",
-            crate::tactic_meta::helpers::name_to_string(&user)
+            user
         ));
     }
     r.modify(|s| {
@@ -331,9 +331,9 @@ pub fn parse_cbv_simproc_phase(stx: &Syntax) -> CbvSimprocPhase {
     }
     let inner = sx::arg(stx, 0);
     let k = sx::kind(&inner);
-    if crate::tactic::calls::name_beq(&k, SIMP_PRE.get()) {
+    if k == *SIMP_PRE.get() {
         CbvSimprocPhase::Pre
-    } else if crate::tactic::calls::name_beq(&k, CBV_SIMPROC_EVAL.get()) {
+    } else if k == *CBV_SIMPROC_EVAL.get() {
         CbvSimprocPhase::Eval
     } else {
         CbvSimprocPhase::Post
@@ -361,7 +361,7 @@ pub fn add_cbv_simproc_builtin_attr_core(
         let user = crate::core::private_name::private_to_user_name(decl_name.clone());
         return crate::tactic_meta::helpers::io_user_error(&format!(
             "Invalid `[builtin_cbv_simproc]` attribute: `{}` is not a builtin cbv simproc",
-            crate::tactic_meta::helpers::name_to_string(&user)
+            user
         ));
     };
     let n = decl_name.clone();
@@ -495,7 +495,7 @@ fn get_cbv_simproc_from_decl(
     else {
         return crate::tactic_meta::helpers::io_user_error(&format!(
             "Unknown constant `{}`",
-            crate::tactic_meta::helpers::name_to_string(decl_name)
+            decl_name
         ));
     };
     let ty = crate::data::vocab::declaration::ci_type(&info);
@@ -514,9 +514,7 @@ fn get_cbv_simproc_from_decl(
     }
     crate::tactic_meta::helpers::io_user_error(&format!(
         "Cbv simproc `{}` has an unexpected type: Expected `Simproc`, but found `{}`",
-        crate::tactic_meta::helpers::name_to_string(
-            &crate::core::private_name::private_to_user_name(decl_name.clone())
-        ),
+        crate::core::private_name::private_to_user_name(decl_name.clone()),
         slean_leanobj::print::dbg_to_string(&ty).as_str()
     ))
 }

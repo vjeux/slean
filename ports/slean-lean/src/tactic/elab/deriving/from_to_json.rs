@@ -271,7 +271,7 @@ fn ctor_info(
 }
 
 fn is_app_of(e: &Expr, n: &Name) -> bool {
-    matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if crate::tactic::calls::name_beq(decl_name, n))
+    matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 /// `n.eraseMacroScopes.getString!`.
@@ -351,7 +351,7 @@ pub fn mk_to_json_body_for_struct(
     for field in &fields {
         let (is_opt, nm) = mk_json_field(m.inner_mut(), field)?;
         let target = mk_ident(&header.target_names().get(0).cloned().unwrap_or_else(|| {
-            crate::tactic::calls::lean_panic("index out of bounds");
+            crate::tactic::calls::lean_panic("Error: index out of bounds");
             crate::tactic::names::anonymous()
         }));
         let q = mkq(m);
@@ -427,7 +427,7 @@ pub fn mk_to_json_body_for_induct(
     let ind_val = u::get_const_info_induct(m, ind_name.clone())?;
     let ind_val_name = ind_val.to_constant_val().name().clone();
     let to_json_func_id = mk_ident(&ctx.aux_fun_names().get(0).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     }));
     let mk_to_json = |q: &Q, id: &Syntax, ty: &Expr| -> Syntax {
@@ -710,7 +710,7 @@ fn mk_from_json_alts(
         let ty = ci.to_constant_val().r#type().clone();
         let from_json_func_id =
             mk_ident(&ctx.aux_fun_names().get(0).cloned().unwrap_or_else(|| {
-                crate::tactic::calls::lean_panic("index out of bounds");
+                crate::tactic::calls::lean_panic("Error: index out of bounds");
                 crate::tactic::names::anonymous()
             }));
         let alt = m.forall_telescope_reducing(ty, false, false, |m, xs, _| {
@@ -1001,7 +1001,7 @@ fn header_binders(header: &Header) -> Vec<Syntax> {
 /// `mkToJsonAuxFunction ctx i`.
 pub fn mk_to_json_aux_function(t: &mut TermM<'_>, ctx: &Context, i: usize) -> MetaResult<Syntax> {
     let aux_fun_name = ctx.aux_fun_names().get(i).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let ind_val = ctx
@@ -1039,7 +1039,7 @@ pub fn mk_to_json_aux_function(t: &mut TermM<'_>, ctx: &Context, i: usize) -> Me
 /// `mkFromJsonAuxFunction ctx i`.
 pub fn mk_from_json_aux_function(t: &mut TermM<'_>, ctx: &Context, i: usize) -> MetaResult<Syntax> {
     let aux_fun_name = ctx.aux_fun_names().get(i).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let ind_val = ctx

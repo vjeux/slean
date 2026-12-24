@@ -4,6 +4,7 @@
 //! Inductive blocks and quotient constants go to each worker's block checker, an evaluation-based
 //! kernel of its own on the terms of the constants they generate ([`super::block::BlockTc`]).
 
+use slean_base::names::Name;
 use slean_term::decl::*;
 use slean_term::*;
 
@@ -768,11 +769,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // The part checked now of the definitions of a block, or of each declaration.
         let mut now = if mutual { Part::Type } else { Part::Whole };
         // Cumulative missed constant names across retries (spec 014 FR15): preserved across
-        // `reset_session()` so a second retry never forgets constants loaded by an earlier retry,
-        // and overlay-local `NameId`s are captured as owned paths before `reset_session()` drops
-        // the overlay.
-        let mut pinned_vk: Vec<SavedName> = Vec::new();
-        let mut pinned_blk: Vec<SavedName> = Vec::new();
+        // `reset_session()`, which drops the overlay and its `NameId`s, so a second retry never
+        // forgets constants loaded by an earlier retry.
+        let mut pinned_vk: Vec<Name> = Vec::new();
+        let mut pinned_blk: Vec<Name> = Vec::new();
         loop {
             // Decoded terms last until the session ends (a declined declaration ends it).
             if vk_epoch != Some(self.vk.epoch) {
@@ -821,11 +821,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Starts a new session with every constant missed across retries loaded: whether at least one
     /// new constant was loaded.
-    fn load_missed(
-        &mut self,
-        pinned_vk: &mut Vec<SavedName>,
-        pinned_blk: &mut Vec<SavedName>,
-    ) -> R<bool> {
+    fn load_missed(&mut self, pinned_vk: &mut Vec<Name>, pinned_blk: &mut Vec<Name>) -> R<bool> {
         let mut loaded = load_missed_into(&mut self.vk, pinned_vk)?;
         if let Some(b) = self.blk.as_mut() {
             loaded |= load_missed_into(b, pinned_blk)?;
@@ -946,65 +942,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 }
 
-/// A missed constant name captured before `reset_session()` wipes the overlay: store-resident ids
-/// stay valid across resets, while overlay-local ids are saved as their path components and
-/// re-interned into the fresh overlay.
-#[derive(Clone, PartialEq, Eq)]
-enum SavedName {
-    Store(NameId),
-    Local(Vec<NameSeg>),
-}
-
-#[derive(Clone, PartialEq, Eq)]
-enum NameSeg {
-    Str(String),
-    /// A number, in decimal.
-    Num(String),
-}
-
-fn save_name<T: Terms>(st: &T, id: NameId) -> SavedName {
-    if !id.is_local() {
-        return SavedName::Store(id);
-    }
-    let mut segs = Vec::new();
-    let mut cur = id;
-    loop {
-        match st.name(cur).view() {
-            NameView::Anonymous => break,
-            NameView::Str(p, s) => {
-                segs.push(NameSeg::Str(st.str(s).to_owned()));
-                cur = p;
-            }
-            NameView::Num(p, k) => {
-                segs.push(NameSeg::Num(st.name_number_digits(k).into_owned()));
-                cur = p;
-            }
-        }
-    }
-    segs.reverse();
-    SavedName::Local(segs)
-}
-
-fn restore_name<T: TermsMut>(st: &mut T, saved: &SavedName) -> NameId {
-    match saved {
-        SavedName::Store(id) => *id,
-        SavedName::Local(segs) => {
-            let mut cur = NameId::ANONYMOUS;
-            for seg in segs {
-                cur = match seg {
-                    NameSeg::Str(s) => st.mk_name_str(cur, s),
-                    NameSeg::Num(k) => st.mk_name_num_of_digits(cur, k),
-                };
-            }
-            cur
-        }
-    }
-}
-
 /// [`Worker::load_missed`] for one of the worker's checkers.
 fn load_missed_into<const O: bool, const F: bool, L: crate::loader::EnvLoader>(
     vk: &mut Vk<'_, O, F, L>,
-    pinned: &mut Vec<SavedName>,
+    pinned: &mut Vec<Name>,
 ) -> R<bool> {
     let names = std::mem::take(&mut *vk.missed.borrow_mut());
     if names.is_empty() {
@@ -1012,7 +953,7 @@ fn load_missed_into<const O: bool, const F: bool, L: crate::loader::EnvLoader>(
     }
     let mut grew = false;
     for n in names {
-        let saved = save_name(&vk.st, n);
+        let saved = vk.st.kept_name(n);
         if !pinned.contains(&saved) {
             pinned.push(saved);
             grew = true;
@@ -1024,7 +965,7 @@ fn load_missed_into<const O: bool, const F: bool, L: crate::loader::EnvLoader>(
     vk.reset_session();
     let mut loaded = false;
     for saved in pinned.iter() {
-        let id = restore_name(&mut vk.st, saved);
+        let id = vk.st.mk_kept_name(saved);
         vk.ensure_const(id)?;
         loaded |= vk.decl_any(id).is_some();
     }

@@ -274,11 +274,12 @@ fn keyword_core_go_with(
         && k.as_str().is_ascii()
     {
         let rest = k.as_bytes().get(i0..).unwrap_or(&[]);
-        return if input
+        // (nothing is left of `k`: a success wherever `j` is)
+        let goes_on = input
             .as_bytes()
             .get(j0..)
-            .is_some_and(|b| b.starts_with(rest))
-        {
+            .is_some_and(|b| b.starts_with(rest));
+        return if rest.is_empty() || goes_on {
             success(
                 input,
                 whitespace(input, with_pos(s, Nat::small(j0 + rest.len()))),

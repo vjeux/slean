@@ -2,7 +2,7 @@
 //! Apache 2.0): `simpMatch?`, `simpIf?` and `tryContradiction`, helpers for proving equational
 //! theorems, `tryURefl`, `deltaLHS`, `whnfAux` and `whnfReducibleLHS?`.
 
-use lean_obj::{HashEq, Nat, Value};
+use lean_obj::{Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::OptionApi;
 use lean_types::lean::exception::Exception;
@@ -15,10 +15,7 @@ type MetaResult<T> = Result<T, Exception>;
 /// `instBEqMVarId.beq`: the names' equality.
 fn mvar_id_beq(a: &MVarId, b: &MVarId) -> bool {
     use lean_types::lean::expr::MVarIdApi;
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
-        a.name().as_obj(),
-        b.name().as_obj(),
-    )
+    a.name() == b.name()
 }
 
 /// `simpMatch? mvarId`: the goal after `Split.simpMatchTarget`, or none when it did nothing.

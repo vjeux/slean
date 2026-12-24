@@ -3,18 +3,15 @@
 //! where Lean does.
 
 use crate::ProdApi;
-use crate::init::prelude::{Name, NameApi, kinds as prelude_kinds};
+use crate::init::prelude::kinds as prelude_kinds;
 use crate::lean::expr::{ExprApi, kinds as expr_kinds};
 use crate::lean::level::{LevelApi, kinds as level_kinds};
 use lean_obj::{HashEq, LString, Lean, Nat, Obj, Value};
 
 impl HashEq for prelude_kinds::Name {
     fn lean_hash(o: &Obj) -> u64 {
-        // `instance : Hashable Name := ⟨Name.hash⟩`: the cached hash (anonymous hashes to 1723).
-        match o.unbox() {
-            Some(_) => 1723,
-            None => Name::cast_ref(o).hash(),
-        }
+        // `instance : Hashable Name := ⟨Name.hash⟩`: the cached hash.
+        crate::computed::name_hash(o)
     }
     fn lean_beq(a: &Obj, b: &Obj) -> bool {
         // The same object first, then the runtime's `lean_name_eq` (the extern of `Name.beq`):
@@ -31,10 +28,10 @@ impl HashEq for prelude_kinds::Name {
 macro_rules! name_id_hash_eq {
     ($($k:ty),*) => {$(
         impl HashEq for $k {
-            // The name's cached hash read in place (the anonymous name, `box(0)`, hashes to 1723).
+            // The name's cached hash read in place.
             #[inline]
             fn lean_hash(o: &Obj) -> u64 {
-                mix_hash(0, o.ctor().map_or(1723, |c| c.u64(0)))
+                mix_hash(0, crate::computed::name_hash(o))
             }
             // The same object first, then the runtime's `lean_name_eq`, as `Name`'s own `HashEq`.
             #[inline]

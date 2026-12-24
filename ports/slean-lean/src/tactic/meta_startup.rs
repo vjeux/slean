@@ -209,10 +209,8 @@ pub fn init_fn_symm_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_
             let e = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(e);
             let keys = lean_obj::LArray::from_obj(e.snd().clone());
             let eq = |a: &lean_obj::Obj, b: &lean_obj::Obj| {
-                lean_types::externs::init::prelude::name_beq(
-                    lean_types::init::prelude::Name::cast_ref(a),
-                    lean_types::init::prelude::Name::cast_ref(b),
-                )
+                lean_types::init::prelude::Name::cast_ref(a)
+                    == lean_types::init::prelude::Name::cast_ref(b)
             };
             crate::meta::discr_tree::basic::insert_key_value_with(
                 &eq,
@@ -245,10 +243,8 @@ pub fn init_fn_monotone_ext() -> Result<lean_obj::Obj, lean_types::init::system:
             let e = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(e);
             let keys = lean_obj::LArray::from_obj(e.snd().clone());
             let eq = |a: &lean_obj::Obj, b: &lean_obj::Obj| {
-                lean_types::externs::init::prelude::name_beq(
-                    lean_types::init::prelude::Name::cast_ref(a),
-                    lean_types::init::prelude::Name::cast_ref(b),
-                )
+                lean_types::init::prelude::Name::cast_ref(a)
+                    == lean_types::init::prelude::Name::cast_ref(b)
             };
             crate::meta::discr_tree::basic::insert_key_value_with(
                 &eq,

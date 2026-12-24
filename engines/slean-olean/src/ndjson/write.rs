@@ -492,7 +492,7 @@ pub fn meta(out: &mut Vec<u8>, lean_version: &str, lean_githash: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ndjson::{Arenas, ERec, LRec, Rec};
+    use crate::ndjson::{Arenas, ERec, LRec, Rec, Text};
 
     fn line(f: impl FnOnce(&mut Vec<u8>)) -> Vec<u8> {
         let mut v = Vec::new();
@@ -578,7 +578,7 @@ mod tests {
             Rec::Name {
                 id: 3,
                 pre: 1,
-                comp: crate::ndjson::Comp::Str(s),
+                comp: crate::ndjson::Comp::Str(Text::At(s)),
             } => assert_eq!(a.str(s), "a\"b\\c\nd\re\u{1}é"),
             r => panic!("{r:?}"),
         }

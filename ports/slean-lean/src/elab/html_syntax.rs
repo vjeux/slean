@@ -1355,62 +1355,49 @@ pub fn content_view(
     inst_error: lean_types::lean::exception::MonadError<Obj>,
     c: &TSyntax,
 ) -> Obj {
-    use lean_types::init::core::{Sum, SumApi as _};
-    use lean_types::lean::data::html::syntax::{ContentItemViewApi as _, TextCommentsViewApi as _};
-    let m = ViewM::new(inst_monad, inst_error);
-    let items_stx: Vec<Syntax> = args(Syntax::cast_ref(c.as_obj()));
-    type Tcs = Vec<Sum<TSyntax, TSyntax>>;
-    // The loop, threading `items` and `tcs` through the monad at each `viewItem`; a
-    // continuation's Lean values are its captures (the instances, the syntax and the items so
-    // far; spec 003 FR13).
-    fn go(
-        m: &ViewM,
-        stxs: LArray<Syntax>,
-        mut i: usize,
-        mut items: Vec<hs::ContentItemView>,
-        mut tcs: Tcs,
-    ) -> Obj {
-        let tc = |tcs: &Tcs| {
-            hs::ContentItemView::text_comments(hs::TextCommentsView::mk(LArray::from_vec(
-                tcs.clone(),
-            )))
-        };
-        while let Some(stx) = stxs.get(i).cloned() {
-            if kind_is(&stx, &html_kind("text")) {
-                tcs.push(Sum::inl(tsyntax(stx)));
-            } else if kind_is(&stx, &html_kind("comment")) {
-                tcs.push(Sum::inr(tsyntax(stx)));
-            } else {
-                items.push(tc(&tcs));
-                let item = view_item(m, stx);
-                let caps = vec![
-                    m.inst_monad.clone().into_obj(),
-                    m.inst_error.clone().into_obj(),
-                    stxs.into_obj(),
-                    LArray::from_vec(items).into_obj(),
-                ];
-                return m.d.bind_with(item, caps, move |c, item| {
-                    let m = ViewM::new(
-                        lean_obj::Value::from_obj(c[0].take()),
-                        lean_obj::Value::from_obj(c[1].take()),
-                    );
-                    let mut items: Vec<hs::ContentItemView> =
-                        LArray::<hs::ContentItemView>::cast_ref(&c[3])
-                            .iter()
-                            .cloned()
-                            .collect();
-                    items.push(hs::ContentItemView::from_obj(item));
-                    go(&m, LArray::from_obj(c[2].take()), i + 1, items, Vec::new())
-                });
-            }
-            i += 1;
-        }
-        if !tcs.is_empty() {
-            items.push(tc(&tcs));
-        }
-        m.pure(LArray::from_vec(items))
+    use crate::data::monad::go_on;
+    type Items = LArray<hs::ContentItemView>;
+    type Texts = LArray<Sum<TSyntax, TSyntax>>;
+    fn texts(tcs: Texts) -> hs::ContentItemView {
+        hs::ContentItemView::text_comments(hs::TextCommentsView::mk(tcs))
     }
-    go(&m, LArray::from_vec(items_stx), 0, Vec::new(), Vec::new())
+    // the loop's state: the items, and the text since the last one
+    fn state(items: Items, tcs: Texts) -> Obj {
+        lean_types::Prod::<Items, Texts>::new(items, tcs).into_obj()
+    }
+    fn parts(s: Obj) -> (Items, Texts) {
+        lean_types::Prod::<Items, Texts>::from_obj(s).into_pair()
+    }
+    let d = crate::data::monad::Dict::new(&inst_monad);
+    let stxs = args(Syntax::cast_ref(c.as_obj()));
+    let stxs = LArray::from_vec(stxs.into_iter().map(Value::into_obj).collect());
+    let caps = vec![inst_error.into_obj()];
+    let start = state(LArray::new(), LArray::new());
+    let each = d.for_with(stxs, start, caps, |d, c, stx, s| {
+        let (items, tcs) = parts(s);
+        let stx = Syntax::from_obj(stx);
+        if kind_is(&stx, &html_kind("text")) {
+            return d.pure(go_on(state(items, tcs.push(Sum::inl(tsyntax(stx))))));
+        }
+        if kind_is(&stx, &html_kind("comment")) {
+            return d.pure(go_on(state(items, tcs.push(Sum::inr(tsyntax(stx))))));
+        }
+        let m = ViewM::new(Value::from_obj(d.inst()), Value::from_obj(c[0].clone()));
+        let caps = vec![d.inst(), items.push(texts(tcs)).into_obj()];
+        d.bind_with(view_item(&m, stx), caps, move |c, item| {
+            let items = Items::from_obj(c[1].take()).push(hs::ContentItemView::from_obj(item));
+            crate::data::monad::Dict::of(&c[0]).pure(go_on(state(items, LArray::new())))
+        })
+    });
+    d.bind_with(each, vec![d.inst()], move |c, s| {
+        let (items, tcs) = parts(s);
+        let items = if tcs.is_empty() {
+            items
+        } else {
+            items.push(texts(tcs))
+        };
+        crate::data::monad::Dict::of(&c[0]).pure(items.into_obj())
+    })
 }
 
 /// `Content.view.viewItem stx`: an interpolation or an element, under `withRef stx`.

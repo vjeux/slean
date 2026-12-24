@@ -333,7 +333,7 @@ pub fn rec_build_with_index(
             let msg = format!(
                 "invalid target '{}': unknown facet '{}'",
                 info_s().as_str(),
-                name_str(&facet).as_str()
+                facet
             );
             return error(log, &msg);
         };
@@ -342,8 +342,8 @@ pub fn rec_build_with_index(
             let msg = format!(
                 "invalid target '{}': input target is of kind '{}', but facet expects '{}'",
                 info_s().as_str(),
-                name_str(&kind).as_str(),
-                name_str(ck).as_str()
+                kind,
+                ck
             );
             return error(log, &msg);
         }
@@ -467,11 +467,6 @@ fn fetch_acyclic(
     .into_obj();
     let r = build(recurse, &new_stack, log);
     r
-}
-
-/// `toString n` of a name (`Name.toString`, escaped).
-fn name_str(n: &Name) -> LString {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
 }
 
 /// `Job.pure (kind := kind) a`: a finished job of the value in a new state (`{}`), with no

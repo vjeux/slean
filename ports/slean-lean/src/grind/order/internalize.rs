@@ -18,6 +18,7 @@ use super::order_m::{
     cnstr_get_weight, get_dist_q, get_order, get_prime, get_struct, get_struct_id, has_lt,
     modify_struct_with, modify_with, node_map, nodes, run, weight_add, weight_is_neg, weight_le,
 };
+use crate::data::panic::option_expr;
 use crate::grind::handles::{Res, grind, grind_ctx, meta, sym, trace};
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::m;
@@ -73,16 +74,6 @@ fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 
 fn konst(n: &Name, us: Vec<lean_types::lean::level::Level>) -> Expr {
     Expr::r#const(n.clone(), List::from_vec(us))
-}
-
-/// `Option.get!` of an instance the order's classification guarantees (unreachable `none`).
-fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
-    match o.get() {
-        Some(e) => Ok(e.clone()),
-        None => crate::grind::handles::panic_m(
-            "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
-        ),
-    }
 }
 
 /// `getType? e`: the carrier type of an order atom or constraint (equalities only between
@@ -164,7 +155,7 @@ fn split_rec(p: &Poly) -> (Poly, Poly, Int) {
 pub fn mk_rel(s: &Order, kind: CnstrKind, lhs: Expr, rhs: Expr) -> Res<Expr> {
     let rel = match kind {
         CnstrKind::Le => s.le_fn().clone(),
-        CnstrKind::Lt => get_bang(s.lt_fn_q())?,
+        CnstrKind::Lt => option_expr(s.lt_fn_q()),
     };
     Ok(app_n(rel, [lhs, rhs]))
 }
@@ -768,9 +759,9 @@ pub fn mk_comm_ring_cnstr_q(
         CnstrKind::Le => crate::grind::arith::comm_ring::proof::mk_le_iff_proof(
             m,
             s.le_inst().clone(),
-            get_bang(s.lt_inst_q())?,
+            option_expr(s.lt_inst_q()),
             s.is_preorder_inst().clone(),
-            get_bang(s.ordered_ring_inst_q())?,
+            option_expr(s.ordered_ring_inst_q()),
             lhs,
             rhs,
             lhs2,
@@ -779,10 +770,10 @@ pub fn mk_comm_ring_cnstr_q(
         CnstrKind::Lt => crate::grind::arith::comm_ring::proof::mk_lt_iff_proof(
             m,
             s.le_inst().clone(),
-            get_bang(s.lt_inst_q())?,
-            get_bang(s.lawful_order_lt_inst_q())?,
+            option_expr(s.lt_inst_q()),
+            option_expr(s.lawful_order_lt_inst_q()),
             s.is_preorder_inst().clone(),
-            get_bang(s.ordered_ring_inst_q())?,
+            option_expr(s.ordered_ring_inst_q()),
             lhs,
             rhs,
             lhs2,
@@ -848,9 +839,9 @@ pub fn mk_non_comm_ring_cnstr_q(
         CnstrKind::Le => crate::grind::arith::comm_ring::proof::mk_non_comm_le_iff_proof(
             m,
             s.le_inst().clone(),
-            get_bang(s.lt_inst_q())?,
+            option_expr(s.lt_inst_q()),
             s.is_preorder_inst().clone(),
-            get_bang(s.ordered_ring_inst_q())?,
+            option_expr(s.ordered_ring_inst_q()),
             lhs,
             rhs,
             lhs2,
@@ -859,10 +850,10 @@ pub fn mk_non_comm_ring_cnstr_q(
         CnstrKind::Lt => crate::grind::arith::comm_ring::proof::mk_non_comm_lt_iff_proof(
             m,
             s.le_inst().clone(),
-            get_bang(s.lt_inst_q())?,
-            get_bang(s.lawful_order_lt_inst_q())?,
+            option_expr(s.lt_inst_q()),
+            option_expr(s.lawful_order_lt_inst_q()),
             s.is_preorder_inst().clone(),
-            get_bang(s.ordered_ring_inst_q())?,
+            option_expr(s.ordered_ring_inst_q()),
             lhs,
             rhs,
             lhs2,

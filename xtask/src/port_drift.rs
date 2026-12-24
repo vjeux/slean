@@ -267,16 +267,8 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
 /// `name` (an export's, components joined by `.`) as Lean prints it, as the release's declaration
 /// ranges are keyed: a component that is no identifier in `«…»` (`«term-_»`), a numeric one bare.
 fn escaped(name: &str) -> String {
-    use slean_ir::name::{Comp, Name};
-    Name::from_comps(
-        name.split('.')
-            .map(|c| match c.parse::<u64>() {
-                Ok(n) if !c.starts_with('0') || c == "0" => Comp::Num(n),
-                _ => Comp::Str(c.into()),
-            })
-            .collect(),
-    )
-    .to_string()
+    let name: slean_base::names::Name = slean_base::names::printed(name).collect();
+    name.to_string()
 }
 
 /// The user-facing name of a private one (`_private.M.0.f.unsafe_1` → `f.unsafe_1`): a private

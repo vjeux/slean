@@ -8,7 +8,6 @@
 //! callers' monad, `SimpM` (`Sym.Simp`'s `simpArith` and `simpNatSub`). Safe code over
 //! lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
-use crate::data::names::lean_constant_text;
 use crate::data::vocab::expr::app_arg_bang as v_app_arg;
 use crate::data::vocab::expr::app_fn_bang as app_fn;
 use crate::data::vocab::expr::app_fn_bang as v_app_fn;
@@ -359,7 +358,7 @@ fn get_inst(o: &LOption<Expr>) -> Expr {
         Some(e) => e.clone(),
         None => {
             lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-            Expr::bvar(Nat::small(0))
+            crate::data::vocab::expr_consts::inst_inhabited_expr()
         }
     }
 }
@@ -375,15 +374,17 @@ pub fn is_cast_pushable(is_nat: bool, a: &Expr) -> bool {
     let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
         return false;
     };
-    let Some(n) = lean_constant_text(decl_name) else {
-        return false;
-    };
-    match (n.as_str(), args.len()) {
-        ("HAdd.hAdd" | "HMul.hMul", 6) => true,
-        ("HPow.hPow", 6) => crate::sym::lit_values::is_nat_value(&args[5]),
-        ("HSub.hSub", 6) | ("Neg.neg", 3) | ("NatCast.natCast", 3) => !is_nat,
-        _ => false,
-    }
+    lean_types::names::parts(decl_name, |parts| {
+        let texts: Option<Vec<&str>> = parts.iter().map(|part| part.as_str()).collect();
+        match (texts.as_deref(), args.len()) {
+            (Some(["HAdd", "hAdd"] | ["HMul", "hMul"]), 6) => true,
+            (Some(["HPow", "hPow"]), 6) => crate::sym::lit_values::is_nat_value(&args[5]),
+            (Some(["HSub", "hSub"]), 6) | (Some(["Neg", "neg"] | ["NatCast", "natCast"]), 3) => {
+                !is_nat
+            }
+            _ => false,
+        }
+    })
 }
 
 /// `homoType? α β γ`.
@@ -399,37 +400,38 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
     let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
         return None;
     };
-    let n = lean_constant_text(decl_name)?;
-    let k = args.len();
-    match (n.as_str(), k) {
-        ("HAdd.hAdd" | "HSub.hSub" | "HMul.hMul" | "HDiv.hDiv", 6) => {
-            homo(&args[0], &args[1], &args[2])
-        }
-        ("HPow.hPow", 6) => {
-            if is_const_of(&args[1], NAT.get())
-                || (is_const_of(&args[1], INT.get()) && get_int_value(&args[5]).is_some())
-            {
-                homo(&args[0], &args[0], &args[2])
-            } else {
-                None
+    lean_types::names::parts(decl_name, |parts| {
+        let texts: Option<Vec<&str>> = parts.iter().map(|part| part.as_str()).collect();
+        match (&texts?[..], args.len()) {
+            (["HAdd", "hAdd"] | ["HSub", "hSub"] | ["HMul", "hMul"] | ["HDiv", "hDiv"], 6) => {
+                homo(&args[0], &args[1], &args[2])
             }
-        }
-        ("HSMul.hSMul", 6) => {
-            if is_const_of(&args[0], NAT.get()) || is_const_of(&args[0], INT.get()) {
-                homo(&args[1], &args[1], &args[2])
-            } else {
-                None
+            (["HPow", "hPow"], 6) => {
+                if is_const_of(&args[1], NAT.get())
+                    || (is_const_of(&args[1], INT.get()) && get_int_value(&args[5]).is_some())
+                {
+                    homo(&args[0], &args[0], &args[2])
+                } else {
+                    None
+                }
             }
+            (["HSMul", "hSMul"], 6) => {
+                if is_const_of(&args[0], NAT.get()) || is_const_of(&args[0], INT.get()) {
+                    homo(&args[1], &args[1], &args[2])
+                } else {
+                    None
+                }
+            }
+            (["Neg", "neg"] | ["Inv", "inv"], 3) => Some(args[0].clone()),
+            (["NatCast", "natCast"], 3) => (crate::sym::lit_values::is_nat_value(&args[2])
+                || is_cast_pushable(true, &args[2]))
+            .then(|| args[0].clone()),
+            (["IntCast", "intCast"], 3) => (get_int_value(&args[2]).is_some()
+                || is_cast_pushable(false, &args[2]))
+            .then(|| args[0].clone()),
+            _ => None,
         }
-        ("Neg.neg" | "Inv.inv", 3) => Some(args[0].clone()),
-        ("NatCast.natCast", 3) => (crate::sym::lit_values::is_nat_value(&args[2])
-            || is_cast_pushable(true, &args[2]))
-        .then(|| args[0].clone()),
-        ("IntCast.intCast", 3) => (get_int_value(&args[2]).is_some()
-            || is_cast_pushable(false, &args[2]))
-        .then(|| args[0].clone()),
-        _ => None,
-    }
+    })
 }
 
 /// `isFieldKind kind` (private).
@@ -1751,7 +1753,7 @@ pub fn mk_inv_atoms_ok(
         };
         let vx = vars.get(idx(x)).cloned().unwrap_or_else(|| {
             lean_panic("Error: index out of bounds");
-            Expr::bvar(Nat::small(0))
+            crate::data::vocab::expr_consts::inst_inhabited_expr()
         });
         let hxy = app(cl(MUL_INV_CANCEL.get(), &[u]), &[r.r#type(), fi, &vx, h]);
         app(
@@ -2025,7 +2027,10 @@ pub fn mk_certificate(
     let h = if !invs.is_empty() {
         let (field_inst, char_inst) = fc.clone().unwrap_or_else(|| {
             lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-            (Expr::bvar(Nat::small(0)), Expr::bvar(Nat::small(0)))
+            (
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+            )
         });
         let invs_e = nat_pairs_to_expr(&invs);
         if ainvs.is_empty()
@@ -3587,7 +3592,10 @@ fn normalize_rel_core_ring(
         }
         let (field_inst, char_inst) = fc.clone().unwrap_or_else(|| {
             lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-            (Expr::bvar(Nat::small(0)), Expr::bvar(Nat::small(0)))
+            (
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+            )
         });
         let ctx = mk_context(d, &ty, vars)?;
         let hoka = if ainvs.is_empty() {
@@ -3994,7 +4002,10 @@ fn normalize_rel_core_ring(
     } else if let Some((k, k2)) = scale {
         let (ci, c) = char_q.clone().unwrap_or_else(|| {
             lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-            (Expr::bvar(Nat::small(0)), Nat::small(0))
+            (
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                Nat::small(0),
+            )
         });
         let h = app(
             cl(EQ_NORM_MUL_C.get(), &[&u]),
@@ -4150,12 +4161,15 @@ fn normalize_rel_core_ring(
     } else {
         let (fi, ci) = fc.clone().unwrap_or_else(|| {
             lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-            (Expr::bvar(Nat::small(0)), Expr::bvar(Nat::small(0)))
+            (
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+            )
         });
         let lin = || {
             lin_inst.clone().unwrap_or_else(|| {
                 lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-                Expr::bvar(Nat::small(0))
+                crate::data::vocab::expr_consts::inst_inhabited_expr()
             })
         };
         // The field theorems' instances after `type fieldInst charInst`.
@@ -5618,7 +5632,7 @@ impl Visit<'_> {
         let mut asked = false;
         for (y, x) in pairs {
             let nx = get_bang(self.st.vars(), &x, || {
-                lean_types::lean::expr::Expr::bvar(Nat::small(0))
+                crate::data::vocab::expr_consts::inst_inhabited_expr()
             });
             let key = ExprPtr::mk(nx.clone());
             let found =
@@ -6417,7 +6431,7 @@ fn normalize_rel_q(
         } else {
             o.lt_fn_q().get().cloned().unwrap_or_else(|| {
                 lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-                lean_types::lean::expr::Expr::bvar(Nat::small(0))
+                crate::data::vocab::expr_consts::inst_inhabited_expr()
             })
         };
         let pre = v_app_fn(&v_app_fn(e));
@@ -6447,7 +6461,7 @@ fn normalize_rel_q(
             (REL_LE, Some(o)) => o.le_fn().clone(),
             (REL_LT, Some(o)) => o.lt_fn_q().get().cloned().unwrap_or_else(|| {
                 lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-                lean_types::lean::expr::Expr::bvar(Nat::small(0))
+                crate::data::vocab::expr_consts::inst_inhabited_expr()
             }),
             _ => v_app_fn(&fn1),
         };

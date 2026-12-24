@@ -546,8 +546,8 @@ fn mode_panic(
                     if !env_ext_async_may_modify(ext, env.clone(), async_decl.clone(), async_mode) {
                         let msg = format!(
                             "`asyncDecl` `{}` is outside current context {}",
-                            name_to_string(async_decl),
-                            name_to_string(ctx.decl_prefix())
+                            async_decl,
+                            ctx.decl_prefix()
                         );
                         return Some((1681, 17, msg));
                     }
@@ -559,7 +559,7 @@ fn mode_panic(
                         let msg = format!(
                             "environment extension must set `replay?` field to be used in \
                              realization context '{}'",
-                            name_to_string(n)
+                            n
                         );
                         return Some((1685, 15, msg));
                     }
@@ -2151,11 +2151,6 @@ fn max_height(env: &LeanEnvironment, e: &Expr) -> u32 {
 
 // ----- AsyncContext and AsyncConsts (the asynchronous constants of an environment branch) -----
 
-fn name_str_of(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_owned()
-}
 /// `AsyncContext.mayContain ctx n`: the declaration prefix is a prefix of the user name of `n`
 /// without macro scopes.
 pub fn async_context_may_contain(
@@ -2171,8 +2166,8 @@ pub fn async_context_descr(ctx: lean_types::lean::environment::AsyncContext) -> 
     let ctx = &ctx;
     use lean_types::lean::environment::AsyncContextApi;
     let s = match ctx.realizing_stack().iter().next() {
-        Some(n) => format!("realization context '{}'", name_str_of(n)),
-        None => format!("async context '{}'", name_str_of(ctx.decl_prefix())),
+        Some(n) => format!("realization context '{}'", n),
+        None => format!("async context '{}'", ctx.decl_prefix()),
     };
     lean_obj::LString::new(&s)
 }
@@ -2187,8 +2182,8 @@ pub fn async_consts_add(aconsts: AsyncConsts, aconst: AsyncConst) -> AsyncConsts
         let msg = format!(
             "PANIC at _private.Lean.Environment.0.Lean.AsyncConsts.add Lean.Environment:503:4: \
              duplicate normalized declaration name {} vs. {}",
-            name_str_of(&name),
-            name_str_of(prev.const_info().name())
+            name,
+            prev.const_info().name()
         );
         return lean_types::externs::init::prelude::panic_core(
             &Inhabited::mk(aconsts),
@@ -2630,8 +2625,8 @@ pub fn add_decl_core(
         if let Some(n) = names.iter().find(|n| !async_context_may_contain(ctx, n)) {
             let msg = format!(
                 "cannot add declaration {} to environment as it is restricted to the prefix {}",
-                name_str_of(n),
-                name_str_of(ctx.decl_prefix())
+                n,
+                ctx.decl_prefix()
             );
             return Except::error(Exception::other(lean_obj::LString::new(&msg)));
         }
@@ -2655,6 +2650,9 @@ pub fn add_decl_core(
         env = register_const_added(env, n.clone());
         let kenv = env.checked().get();
         let Some(info) = kenv.constants_unrecorded().find_prime(n).cloned() else {
+            // `unreachable!`, whose default is `pure ()`: the loop goes on
+            let (module, decl) = ("Lean.Environment", "Lean.Environment.addDeclCore");
+            crate::data::panic::unreachable_at(Obj::boxed(0), module, decl, 858, 47);
             continue;
         };
         env = add_sync_async_const(env, info);
@@ -2961,56 +2959,19 @@ fn extension_index(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> Option<usize>
 }
 
 /// spec 011 FR32: the number by which the process's registries know the name `n`: the same for equal names, and
-/// no other name's. (Not its hash: a package chooses its modules' names, and two can have one `Name.hash`; the
-/// hash finds a name among those numbered, and Lean's `==` decides.)
+/// no other name's. (Not its hash: a package chooses its modules' names, and two can have one `Name.hash`.)
 pub fn name_number(n: &Name) -> u64 {
-    /// A component of a name, in memory of the table's own (a name's objects can be in a module's file,
-    /// which a program may free).
-    #[derive(PartialEq, Eq)]
-    enum Part {
-        Str(Box<[u8]>),
-        Num(Box<str>),
-    }
-    type Numbered = slean_base::hash::table::FxHashMap<u64, Vec<(Box<[Part]>, u64)>>;
-    static NUMBERED: crate::sync::RwLock<Option<(Numbered, u64)>> = crate::sync::RwLock::new(None);
-    let hash = n.as_obj().ctor().map_or(1723, |c| c.u64(0));
-    // Its components, the last first.
-    let mut parts = Vec::new();
-    let mut rest = n.clone();
-    loop {
-        use lean_types::init::prelude::NameView;
-        rest = match rest.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(Part::Str(str.as_bytes().into()));
-                pre.clone()
-            }
-            NameView::Num { pre, i } => {
-                parts.push(Part::Num(i.to_string().into()));
-                pre.clone()
-            }
-        };
-    }
-    let find = |numbered: &Option<(Numbered, u64)>| {
-        let (by_hash, _) = numbered.as_ref()?;
-        let same = |(m, _): &&(Box<[Part]>, u64)| **m == *parts;
-        by_hash.get(&hash)?.iter().find(same).map(|(_, k)| *k)
-    };
+    type Numbered = slean_base::hash::table::FxHashMap<slean_base::names::Name, u64>;
+    static NUMBERED: crate::sync::RwLock<Option<Numbered>> = crate::sync::RwLock::new(None);
+    let name = lean_types::names::kept(n);
+    let find = |numbered: &Option<Numbered>| numbered.as_ref()?.get(&name).copied();
     if let Some(k) = find(&NUMBERED.read().unwrap_or_else(|e| e.into_inner())) {
         return k;
     }
     let mut numbered = NUMBERED.write().unwrap_or_else(|e| e.into_inner());
-    if let Some(k) = find(&numbered) {
-        return k;
-    }
-    let (by_hash, next) = numbered.get_or_insert_with(Default::default);
-    *next += 1;
-    let number = *next;
-    by_hash
-        .entry(hash)
-        .or_default()
-        .push((parts.into(), number));
-    number
+    let numbered = numbered.get_or_insert_default();
+    let next = numbered.len() as u64 + 1;
+    *numbered.entry(name).or_insert(next)
 }
 
 /// spec 011 FR30: `f`, run as the `[init]` declarations of `env`'s module `module`: the persistent
@@ -3437,11 +3398,8 @@ pub fn only_grown(
 
 /// `invalid environment extension, '…' has already been used`.
 fn name_already_used(name: &Name) -> ExtIoError {
-    let name =
-        slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), true);
     ext_io_user_error(&format!(
-        "invalid environment extension, '{}' has already been used",
-        name.as_str()
+        "invalid environment extension, '{name}' has already been used"
     ))
 }
 
@@ -3475,10 +3433,9 @@ pub fn refuse_names_used_twice(env: &LeanEnvironment) -> Result<(), ExtIoError> 
     ours.retain(|e| !outside(e));
     // (one that an initializer put into the list a second time, by hand, has its index twice)
     let twice = ours.iter().enumerate().find(|(i, e)| {
-        ours[..*i].iter().any(|o| {
-            lean_types::externs::init::prelude::name_beq(o.name(), e.name())
-                && extension_index(o) != extension_index(e)
-        })
+        ours[..*i]
+            .iter()
+            .any(|o| o.name() == e.name() && extension_index(o) != extension_index(e))
     });
     match twice {
         Some((_, e)) => Err(name_already_used(e.name())),
@@ -3503,9 +3460,7 @@ pub fn register_persistent_env_extension_unsafe(
     // FR30)
     let p_exts = persistent_env_extensions_ref();
     give_name(&p_exts.get(), core.name());
-    let same = |ext: &PersistentEnvExtension<Obj, Obj, Obj>| {
-        lean_types::externs::init::prelude::name_beq(ext.name(), core.name())
-    };
+    let same = |ext: &PersistentEnvExtension<Obj, Obj, Obj>| ext.name() == core.name();
     if p_exts
         .get()
         .iter()
@@ -3757,7 +3712,7 @@ pub fn enable_realizations_for_const(
         panic(
             1018,
             4,
-            format!("declaration {} not found in environment", name_str_of(&c)),
+            format!("declaration {} not found in environment", c),
         );
         return env;
     }
@@ -3766,11 +3721,7 @@ pub fn enable_realizations_for_const(
             panic(
                 1022,
                 6,
-                format!(
-                    "{} is outside current context {}",
-                    name_str_of(&c),
-                    name_str_of(ctx.decl_prefix())
-                ),
+                format!("{} is outside current context {}", c, ctx.decl_prefix()),
             );
             return env;
         }
@@ -3815,19 +3766,12 @@ pub fn eval_const(
     lean_types::externs::lean::environment::eval_const_core::<Obj>(env, opts, const_name)
 }
 
-fn name_to_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_owned()
-}
-
 /// `throwUnexpectedType typeName constName` (private): ``"unexpected type at 'c', `T` expected"``.
 pub fn throw_unexpected_type(type_name: Name, const_name: Name) -> Obj {
     use lean_types::init::prelude::ExceptApi;
     let msg = format!(
         "unexpected type at '{}', `{}` expected",
-        name_to_string(&const_name),
-        name_to_string(&type_name)
+        const_name, type_name
     );
     StrExcept::error(lean_obj::LString::new(&msg)).into_obj()
 }
@@ -3845,7 +3789,7 @@ pub fn eval_const_check(
     use lean_types::lean::expr::ExprView;
     let found = find_q(env.clone(), const_name.clone(), false);
     let Some(info) = found.get() else {
-        let msg = format!("Unknown constant `{}`", name_to_string(&const_name));
+        let msg = format!("Unknown constant `{}`", const_name);
         return StrExcept::error(lean_obj::LString::new(&msg)).into_obj();
     };
     let ty = crate::data::vocab::declaration::ci_type(info);
@@ -3935,7 +3879,7 @@ pub fn sdho_lam_0(decl_name: Obj, height: u32, m: Obj) -> Obj {
                 let msg = format!(
                     "PANIC at Lean.setDefHeightOverride Lean.Environment:3419:8: definition height \
                  override for `{}` is already set",
-                    name_str_of(&n)
+                    n
                 );
                 lean_types::externs::init::prelude::panic_core(
                     &Inhabited::mk(dm.into_obj()),
@@ -4215,16 +4159,8 @@ pub fn add_const_async(
                 let msg = format!(
                     "{}{} to environment as it is restricted to the prefix {}",
                     M_CANNOT_ADD_DECL.get().as_str(),
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        const_name.clone(),
-                        true
-                    )
-                    .as_str(),
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        ctx.decl_prefix().clone(),
-                        true
-                    )
-                    .as_str(),
+                    const_name,
+                    ctx.decl_prefix(),
                 );
                 return Err(slean_init::system::init::system::io_error::user_error(
                     lean_obj::LString::new(&msg),
@@ -4346,17 +4282,12 @@ pub fn add_const_async(
 
 // ----- AddConstAsyncResult commits (Lean source: src/Lean/Environment.lean) -----
 
-fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
 fn commit_error(msg: String) -> lean_types::init::system::io_error::Error {
     slean_init::system::init::system::io_error::user_error(lean_obj::LString::new(&msg))
 }
 /// `toString` of a level-parameter list (`List.toString`): `[u, v]`.
 fn names_str(l: &List<Name>) -> String {
-    let parts: Vec<String> = l.iter().map(name_str).collect();
+    let parts: Vec<String> = l.iter().map(Name::to_string).collect();
     format!("[{}]", parts.join(", "))
 }
 /// `repr k` of a constant kind, pretty-printed at the default width.
@@ -4397,8 +4328,8 @@ pub fn commit_signature(
     if sig.name() != res.const_name() {
         return Err(commit_error(format!(
             "AddConstAsyncResult.commitSignature: constant has name {} but expected {}",
-            name_str(sig.name()),
-            name_str(res.const_name())
+            sig.name(),
+            res.const_name()
         )));
     }
     lean_types::externs::init::system::promise::resolve(sig, res.sig_promise());
@@ -4430,7 +4361,7 @@ pub fn commit_const(
             None => {
                 return Err(commit_error(format!(
                     "AddConstAsyncResult.commitConst: constant {} not found in async context",
-                    name_str(res.const_name())
+                    res.const_name()
                 )));
             }
         },
@@ -5341,14 +5272,7 @@ pub fn realize_value(
                 return Err(ext_io_user_error(&format!(
                     "trying to realize `{}` value but `enableRealizationsForConst` must be called \
                      for {q}{}{q} first",
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        type_name, true
-                    )
-                    .as_str(),
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        for_const, true
-                    )
-                    .as_str()
+                    type_name, for_const
                 )));
             }
         }
@@ -5750,10 +5674,7 @@ pub fn realize_const(
     if !are_realizations_enabled_for_const(&env, &for_const) {
         return Err(ext_io_user_error(&format!(
             "trying to realize `{}` but `enableRealizationsForConst` must be called for `{}` first",
-            slean_init::core_data::init::data::to_string::name::name_to_string(const_name, true)
-                .as_str(),
-            slean_init::core_data::init::data::to_string::name::name_to_string(for_const, true)
-                .as_str()
+            const_name, for_const
         )));
     }
 
@@ -5987,8 +5908,7 @@ pub fn replay_kernel_port(
                 let msg = format!(
                     "PANIC at _private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel \
                      Lean.Environment:3088:17: {} must be definition/theorem",
-                    slean_init::core_data::init::data::to_string::name::name_to_string(name, true)
-                        .as_str()
+                    name
                 );
                 let inh_k = lean_types::init::prelude::Inhabited::<KernelEnvironment>::from_obj(
                     kenv.clone().into_obj(),
@@ -6559,9 +6479,7 @@ pub fn without_exporting(
 
 /// `toString n` of an extension's name, for the panic messages below.
 pub(crate) fn ext_name_string<S: Value>(ext: &EnvExtension<S>) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(env_ext_name(ext), true)
-        .as_str()
-        .to_string()
+    env_ext_name(ext).to_string()
 }
 
 /// `panicUnrecordedRead ext` (private): the panic about a read of `ext` that
@@ -6672,10 +6590,7 @@ pub fn list_to_string_names(xs: lean_obj::Obj) -> lean_obj::LString {
         if i > 0 {
             s.push_str(", ");
         }
-        s.push_str(
-            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-                .as_str(),
-        );
+        s.push_str(&n.to_string());
     }
     s.push(']');
     lean_obj::LString::new(&s)
@@ -6721,11 +6636,7 @@ pub fn display_stats(
                 if i.is_exported() { "public " } else { "" },
                 if i.is_meta() { "meta " } else { "" },
                 if i.import_all() { "all " } else { "" },
-                slean_init::core_data::init::data::to_string::name::name_to_string(
-                    i.module().clone(),
-                    true
-                )
-                .as_str()
+                i.module()
             )
         })
         .collect();
@@ -6773,10 +6684,7 @@ pub fn display_stats(
     for descr in descrs.iter() {
         let ext = EnvExtension::<Obj>::from_obj(field(descr, 0));
         let name = Name::from_obj(field(descr, 1));
-        println(format!(
-            "extension '{}'",
-            slean_init::core_data::init::data::to_string::name::name_to_string(name, true).as_str()
-        ))?;
+        println(format!("extension '{}'", name))?;
         // `.async _` read as `.sync`
         let mode = field(ext.as_obj(), 2);
         let mode = if mode.ctor().is_some_and(|c| c.tag() == 3) {
@@ -6929,7 +6837,7 @@ impl ReplacedLists {
                 break now.clone();
             }
             let lean_types::containers::ListView::Cons { head, tail } = rest.view() else {
-                let name = name_str_of(c.const_info().name());
+                let name = c.const_info().name();
                 return Err(format!("{name} is not in the asynchronous constants' list"));
             };
             if head.const_info().name() == c.const_info().name() {
@@ -6990,7 +6898,7 @@ pub(crate) fn replace_local_constants(
                 _ => {
                     return Err(format!(
                         "{} is not an asynchronous constant of both runs",
-                        name_str_of(n)
+                        n
                     ));
                 }
             }
@@ -7018,10 +6926,7 @@ pub(crate) fn replace_local_constants(
                     });
                 }
                 _ => {
-                    return Err(format!(
-                        "{} is not in both runs' base environments",
-                        name_str_of(n)
-                    ));
+                    return Err(format!("{} is not in both runs' base environments", n));
                 }
             }
         }
@@ -7039,10 +6944,7 @@ pub(crate) fn replace_local_constants(
                 env = env.with_checked(Task::pure(k));
             }
             _ => {
-                return Err(format!(
-                    "{} is not in both runs' checked environments",
-                    name_str_of(n)
-                ));
+                return Err(format!("{} is not in both runs' checked environments", n));
             }
         }
     }
@@ -7061,7 +6963,7 @@ pub(crate) fn replace_local_constants(
                 any = true;
             }
             _ => {
-                return Err(format!("{} was realized in one run only", name_str_of(n)));
+                return Err(format!("{n} was realized in one run only"));
             }
         }
     }
@@ -7502,19 +7404,16 @@ pub(crate) fn later_keys(
     out
 }
 
-/// spec 043 FR3: the names of the constants the module itself added to `env`, by their text:
+/// spec 043 FR3: the names of the constants the module itself added to `env`:
 /// the private base environment's, the asynchronous ones' and the checked environment's local
 /// constants (those an asynchronous theorem's task added, its auxiliary lemmas, are in the last
 /// two only).
 pub(crate) fn local_constant_names(
     env: &LeanEnvironment,
-) -> std::collections::BTreeMap<String, Name> {
+) -> std::collections::BTreeMap<slean_base::names::Name, Name> {
     let mut out = std::collections::BTreeMap::new();
     let mut add = |n: &Name| {
-        let k = slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-            .as_str()
-            .to_string();
-        out.entry(k).or_insert_with(|| n.clone());
+        out.insert(lean_types::names::kept(n), n.clone());
     };
     let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(
         env.base().private().constants_unrecorded().map2(),

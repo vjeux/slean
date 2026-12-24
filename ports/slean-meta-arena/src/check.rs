@@ -5,7 +5,7 @@
 
 use crate::error::R;
 use crate::form::{Bound, MetaForm, Telescope};
-use crate::trace::DefEqTraceEvent;
+use crate::trace::{Class, DefEqTraceEvent};
 use crate::{ArenaCtx, Checker, FxHashSet, Throw, Transparency};
 use slean_term::ExprId;
 use slean_term::form::View;
@@ -29,7 +29,7 @@ pub fn check_traced<C: ArenaCtx>(
     e: ExprId,
     transparency: Transparency,
 ) -> R<()> {
-    if !C::defeq_tracing(chk) {
+    if !C::traces(chk, Class::Check) {
         return check(chk, e, transparency);
     }
     C::defeq_trace_push(chk, DefEqTraceEvent::CheckEnter);

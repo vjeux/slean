@@ -742,14 +742,7 @@ pub fn safe_lake_build(
     st: &Obj,
 ) -> Result<(), IoError> {
     run_step(Step::build_module(ModuleKind::from_repr(kind)), st, || {
-        let names: Vec<String> = targets
-            .iter()
-            .map(|n| {
-                slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-                    .as_str()
-                    .to_string()
-            })
-            .collect();
+        let names: Vec<String> = targets.iter().map(|n| n.to_string()).collect();
         progress_str(&format!("Building {}", names.join(" ")), ctx)?;
         let dot_lake = ensure_dot_lake(ctx)?;
         let mut args = vec!["build".to_string()];
@@ -836,15 +829,9 @@ fn names(ctx: &Obj, i: usize) -> LArray<Name> {
     LArray::<Name>::cast_ref(field(ctx, i)).clone()
 }
 
-fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// `toString` of an `Array Name`: `#[a, b]`.
 fn names_str(ns: &LArray<Name>) -> String {
-    let v: Vec<String> = ns.iter().map(name_str).collect();
+    let v: Vec<String> = ns.iter().map(Name::to_string).collect();
     format!("#[{}]", v.join(", "))
 }
 
@@ -956,7 +943,7 @@ fn parse_export(path: &FilePath) -> Result<Obj, IoError> {
         let stocks = lean_types::externs::init::system::io::mk(path, READ).err();
         stocks.unwrap_or_else(|| user_error(&e.to_string()))
     })?;
-    slean_kernel_lean::exported_env::read(&file, name_str)
+    slean_kernel_lean::exported_env::read(&file)
         .map(Value::into_obj)
         .map_err(|e| user_error(&e))
 }
@@ -1230,11 +1217,11 @@ fn safe_export<T>(
     f: impl FnOnce(FilePath) -> Result<T, IoError>,
 ) -> Result<T, IoError> {
     progress_str(
-        &format!("Exporting {} from {}", names_str(decls), name_str(module)),
+        &format!("Exporting {} from {}", names_str(decls), module),
         ctx,
     )?;
-    let mut args = vec![LString::new(&name_str(module)), LString::new("--")];
-    args.extend(decls.iter().map(|d| LString::new(&name_str(d))));
+    let mut args = vec![LString::new(&module.to_string()), LString::new("--")];
+    args.extend(decls.iter().map(|d| LString::new(&d.to_string())));
     run_exporter(kind, &LArray::from_vec(args), ctx, st, f)
 }
 
@@ -1309,7 +1296,7 @@ pub fn run_external_kernel(
     progress_str(&format!("Running {name} kernel on solution"), ctx)?;
     with_temp_file(|config_handle, config_path| {
         let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
-        let axioms: Vec<Json> = legal.iter().map(|n| jstr(&name_str(n))).collect();
+        let axioms: Vec<Json> = legal.iter().map(|n| jstr(&n.to_string())).collect();
         let solution = solution_path.to_string().clone();
         let text = compress(jobj(vec![
             ("use_stdin", Json::bool(false)),
@@ -2098,7 +2085,7 @@ pub fn check_used_axioms(
         let msg = if pairs.is_empty() {
             "Uses no axioms".to_string()
         } else {
-            let v: Vec<String> = pairs.iter().map(|(a, _)| name_str(a)).collect();
+            let v: Vec<String> = pairs.iter().map(|(a, _)| a.to_string()).collect();
             format!("Uses axioms: {}", v.join(", "))
         };
         progress_str(&msg, ctx)?;
@@ -2106,13 +2093,7 @@ pub fn check_used_axioms(
         let illegal: Vec<String> = pairs
             .iter()
             .filter(|(ax, _)| !standard.iter().any(|s| s == ax))
-            .map(|(ax, r)| {
-                format!(
-                    "Axiom '{}' is not permitted; it is used by '{}'",
-                    name_str(ax),
-                    name_str(r)
-                )
-            })
+            .map(|(ax, r)| format!("Axiom '{}' is not permitted; it is used by '{}'", ax, r))
             .collect();
         if !illegal.is_empty() {
             return Err(user_error(&illegal.join("\n")));

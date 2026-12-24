@@ -161,6 +161,7 @@ pub fn compiler() -> Result<PathBuf, String> {
 /// The kit for `platform`, laid out in the tree at `root` unless it's there: its directory, and for a Mac the key of its C
 /// libraries ([`c_libraries_key`]). (Two builds for one platform, side by side, both ask for it: the second waits.)
 fn lay_out(root: &Path, platform: Platform) -> Result<(PathBuf, String), String> {
+    has_linker("clang", platform)?;
     let kit = directory(root, platform);
     let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
     let lock = kit.with_extension("lock");
@@ -215,6 +216,25 @@ fn lay_out(root: &Path, platform: Platform) -> Result<(PathBuf, String), String>
         }
     }
     Ok((kit, c_libraries))
+}
+
+/// Whether `clang` finds what it links with for `platform`: lld, by the name that it goes by there. (Where it doesn't, everything is
+/// compiled first, for a quarter of an hour, and the build ends at the link.)
+fn has_linker(clang: &str, platform: Platform) -> Result<(), String> {
+    let lld = if platform.is_mac() {
+        "ld64.lld"
+    } else {
+        "ld.lld"
+    };
+    let found = first_line(clang, &[&format!("-print-prog-name={lld}")])?;
+    // (a name alone where there's none)
+    match Path::new(&found).is_file() {
+        true => Ok(()),
+        false => Err(format!(
+            "--platform {}: {clang} finds no `{lld}`: that name has to lead to the `lld` beside it (spec 035 FR42)",
+            platform.informal()
+        )),
+    }
 }
 
 /// Whether all that a build for `platform` needs beside the sources is on this machine, or can be had: its kit is laid out.
@@ -789,6 +809,26 @@ mod tests {
             linker_variable(Platform::DarwinAarch64),
             "CARGO_TARGET_AARCH64_APPLE_DARWIN_LINKER"
         );
+    }
+
+    /// spec 035 FR42: a machine whose clang has no linker for macOS is told so before anything is compiled.
+    #[cfg(unix)]
+    #[test]
+    fn a_missing_linker_is_told_first() {
+        let dir = std::env::temp_dir().join(format!("slean-kit-linker-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let clang = dir.join("clang");
+        // (as clang answers: the program's path, or its name alone)
+        let says = "#!/bin/sh\np=\"$(dirname \"$0\")/${1#-print-prog-name=}\"\n[ -f \"$p\" ] && echo \"$p\" || echo \"${1#*=}\"\n";
+        slean_test_env::script(&clang, says);
+        let has = |platform| has_linker(clang.to_str().unwrap(), platform);
+        std::fs::write(dir.join("ld.lld"), "").unwrap();
+        assert_eq!(has(Platform::LinuxAarch64), Ok(()));
+        assert_eq!(has(Platform::Windows), Ok(()));
+        assert!(has(Platform::Darwin).unwrap_err().contains("no `ld64.lld`"));
+        std::fs::write(dir.join("ld64.lld"), "").unwrap();
+        assert_eq!(has(Platform::DarwinAarch64), Ok(()));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 035 FR42: lld finds the listed names, each in its library, those of the other processor not; and the list that is there

@@ -15,8 +15,10 @@
 use crate::release::{gh, git, parse_archive_name};
 use crate::util::{self, Args};
 use serde::{Deserialize, Serialize};
+use slean_base::names::Name;
 use slean_base::part::Part;
 use std::collections::{BTreeMap, BTreeSet};
+use std::ops::Bound;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Instant;
@@ -799,20 +801,15 @@ pub fn stock_leanchecker(tc: &Path, stock: &Path, work: &Path) -> Result<String,
     // once, by itself.
     let alias_dir = root.join("alias");
     std::fs::create_dir_all(&alias_dir).map_err(|e| format!("{}: {e}", alias_dir.display()))?;
-    let set: BTreeSet<&str> = names.iter().map(String::as_str).collect();
+    let set: BTreeSet<&Name> = names.iter().collect();
     let mut targets = Vec::new();
     for (k, name) in names.iter().enumerate() {
-        let parts = slean_base::modname::split(name);
-        let under = set.range::<str, _>((
-            std::ops::Bound::Excluded(name.as_str()),
-            std::ops::Bound::Unbounded,
-        ));
-        let has_children = under.take_while(|n| n.starts_with(name.as_str())).any(|n| {
-            let p = slean_base::modname::split(n);
-            p.len() > parts.len() && p[..parts.len()] == parts[..]
-        });
+        // (a name stands right before those that begin with it)
+        let after = (Bound::Excluded(&name), Bound::Unbounded);
+        let next = set.range::<&Name, _>(after).next();
+        let has_children = next.is_some_and(|n| name.is_prefix_of(n));
         if !has_children {
-            targets.push(name.clone());
+            targets.push(name.to_string());
             continue;
         }
         let alias = format!("SleanGateAlias{k}");

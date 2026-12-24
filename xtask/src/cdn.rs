@@ -3,6 +3,7 @@
 //! Driven from our own machines through `gh`, as `xtask release` is (spec 035 DEC-1).
 
 use crate::util::Args;
+use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_pack::cdn::{Channel, Entry, Index, SCHEMA};
 use std::collections::BTreeSet;
@@ -79,7 +80,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let file = PathBuf::from(args.value("object").ok_or("--object FILE")?);
             let out = PathBuf::from(args.value("out").ok_or("--out FILE")?);
             let (_, entry) = entry_of(&file, "")?;
-            let files = lake_files(&ws, &entry.modules, false)?;
+            let modules: Vec<Name> = entry.modules.iter().map(|m| printed(m)).collect();
+            let files = lake_files(&ws, &modules, false)?;
             write_lake_files(&files, &out)?;
             eprintln!(
                 "cdn: {} Lake files of {} modules -> {}",
@@ -320,7 +322,8 @@ fn entry_of(path: &Path, project: &str) -> Result<(Channel, Entry), String> {
             "not a pack (`cdn build` writes one; spec 035 FR22): {e}"
         ))
     })?;
-    let mut modules = slean_pack::adapter::module_names(&pack).map_err(|e| at(&e))?;
+    let modules = slean_pack::adapter::module_names(&pack).map_err(|e| at(&e))?;
+    let mut modules: Vec<String> = modules.iter().map(Name::to_string).collect();
     modules.sort();
     modules.dedup();
     // FR23: whether it holds its modules' Lake files (`cdn build` puts them in).
@@ -416,10 +419,15 @@ fn is_lake_file(name: &str) -> bool {
         })
 }
 
+/// The module that an index names so.
+fn printed(module: &str) -> Name {
+    slean_base::names::printed(module).collect()
+}
+
 /// The Lake files of `modules` in the built workspace `ws` (spec 035 DEC-13): (path in the archive,
 /// file), sorted. A module is found in the package whose `lib/lean` holds its `.olean`; one that
 /// no package holds (the toolchain's `Init`, `Lean`, ...) has none.
-fn lake_files(ws: &Path, modules: &[String], stock_s: bool) -> Result<LakeFiles, String> {
+fn lake_files(ws: &Path, modules: &[Name], stock_s: bool) -> Result<LakeFiles, String> {
     let packages = slean_pack::cdn::install::expected(ws)?.packages;
     let mut listings: std::collections::HashMap<PathBuf, Vec<String>> = Default::default();
     let mut out = Vec::new();
@@ -949,7 +957,7 @@ mod tests {
         }
         file(".lake/packages/dep/.lake/build/lib/lean/D.olean");
         file(".lake/packages/dep/.lake/build/lib/lean/D.trace");
-        let modules = ["A.B", "A.«B.c»", "D", "Init"].map(String::from);
+        let modules = ["A.B", "A.«B.c»", "D", "Init"].map(printed);
         let names: Vec<String> = lake_files(&ws, &modules, true)
             .unwrap()
             .into_iter()

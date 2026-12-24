@@ -485,7 +485,7 @@ fn throw_level_name_mismatch<T>(
 
 fn names_eq(a: &LList<Name>, b: &LList<Name>) -> bool {
     let (va, vb): (Vec<&Name>, Vec<&Name>) = (a.iter().collect(), b.iter().collect());
-    va.len() == vb.len() && va.iter().zip(vb.iter()).all(|(x, y)| name_eq(x, y))
+    va.len() == vb.len() && va.iter().zip(vb.iter()).all(|(x, y)| x == y)
 }
 
 /// `InductiveElabStep1.checkLevelNames views`.
@@ -1400,9 +1400,9 @@ pub fn level_m_var_to_param_at_inductives(
             let ids = LArray::<LevelMVarId>::cast_ref(&caps[1]);
             let mvar =
                 LevelMVarId::from_obj(args.into_iter().next().expect("a level metavariable"));
-            let is_r = rm.map(|r| name_eq(r.name(), mvar.name())).unwrap_or(false);
+            let is_r = rm.map(|r| r.name() == mvar.name()).unwrap_or(false);
             let r = if also_type_ids {
-                is_r || !ids.iter().any(|x| name_eq(x.name(), mvar.name()))
+                is_r || !ids.iter().any(|x| x.name() == mvar.name())
             } else {
                 is_r
             };
@@ -1512,7 +1512,7 @@ fn with_ctor_ref<T>(
     use lean_types::lean::elab::mutual_inductive::CtorViewApi;
     for view in views.iter() {
         for ctor in view.ctors().iter() {
-            if name_eq(ctor.decl_name(), ctor_name) {
+            if ctor.decl_name() == ctor_name {
                 let rf = ctor.r#ref().clone();
                 return with_ref(m, &rf, k);
             }
@@ -2025,10 +2025,7 @@ fn with_deprecation_context_from_attrs<T>(
     x: impl FnOnce(&mut TermM<'_>) -> R<T>,
 ) -> R<T> {
     use lean_types::lean::elab::attributes::AttributeApi;
-    if attrs
-        .iter()
-        .any(|a| name_eq(a.name(), DEPRECATED_ATTR.get()))
-    {
+    if attrs.iter().any(|a| a.name() == DEPRECATED_ATTR.get()) {
         crate::elab::term::term_elab_m::without_check_deprecated(m, x)
     } else {
         x(m)
@@ -2957,10 +2954,7 @@ pub fn apply_deriving_handlers(
             });
             let class_name: Name =
                 ::lean_obj::retype(crate::elab::command::lift_core_m(m, k.into_obj())?);
-            if !processed
-                .iter()
-                .any(|n| lean_types::externs::init::prelude::name_beq(n, &class_name))
-            {
+            if !processed.iter().any(|n| *n == class_name) {
                 processed.push(class_name);
                 let mut decl_names = Vec::new();
                 for view2 in views.iter() {
@@ -3154,9 +3148,7 @@ pub fn elab_headers_aux(
     let vs = views.clone();
     let (pred, _scope_pred) = crate::elab::scoped::scoped_fn(1, move |args| {
         let n = Name::from_obj(args.into_iter().next().expect("a name"));
-        let r = vs
-            .iter()
-            .any(|v| lean_types::externs::init::prelude::name_beq(v.short_decl_name(), &n));
+        let r = vs.iter().any(|v| *v.short_decl_name() == n);
         Obj::boxed(r as usize)
     });
     let (k, _scope_k) =
@@ -3637,18 +3629,7 @@ pub(crate) fn elab_param_info_updates(
                 .iter()
                 .any(|p| slean_leanobj::expr_eq::expr_eqv(p, &e))
             {
-                use lean_types::init::data::format::basic::{Format, FormatApi};
-                let msg = cat(
-                    text(
-                        "Only parameters appearing in the declaration header may have their binders kinds be overridden",
-                    ),
-                    crate::data::vocab::message::message_hint_prime(
-                        crate::data::vocab::message::message_of_format(Format::text(LString::new(
-                            "If this is not intended to be an override, use a binder with a type: for example, `(x : _)`",
-                        ))),
-                    ),
-                );
-                throw_at(m, id, msg)?;
+                throw_at(m, id, no_header_parameter())?;
             }
             overrides = overrides.insert(e, Prod::new(id.clone(), lean_types::Boxed::new(bi)));
         }
@@ -3662,121 +3643,103 @@ type ParamOverrides = lean_types::lean_std::data::hash_map::basic::HashMap<
     Prod<Syntax, lean_types::Boxed<lean_types::lean::expr::BinderInfo>>,
 >;
 
-/// The dictionaries and arguments of a generic `elabParamInfoUpdates` call, the closures' first
-/// capture: `[Monad m, MonadError m, MonadLCtx m, MonadLiftT TermElabM m, params, binders,
-/// maybeParam]`.
-type EpiuCtx = LArray<Obj>;
+/// What the generic `elabParamInfoUpdates` holds: `MonadError m`, `MonadLCtx m`, `MonadLiftT TermElabM m`, `params`,
+/// `binders` and `maybeParam`.
+const ERROR: usize = 0;
+const LCTX: usize = 1;
+const LIFT: usize = 2;
+const PARAMS: usize = 3;
+const BINDERS: usize = 4;
+const MAYBE_PARAM: usize = 5;
+/// What a round of it holds beside: the monad, the overrides so far, the binder's identifiers and its kind.
+const OVERRIDES: usize = 6;
+const IDS: usize = 7;
+const KIND: usize = 8;
+const MONAD: usize = 9;
 
-fn epiu_monad(ctx: &EpiuCtx) -> lean_types::init::prelude::Monad<Obj> {
-    lean_types::init::prelude::Monad::from_obj(ctx.get(0).cloned().expect("context"))
+/// `return (binders.extract i, overrides)` in round `i`.
+fn rest_of_binders(c: &[Obj], i: usize, overrides: Obj) -> Obj {
+    let binders = LArray::<Syntax>::cast_ref(&c[BINDERS]);
+    let rest = LArray::from_vec(binders.iter().skip(i).cloned().collect());
+    let r = Prod::<LArray<Syntax>, Obj>::new(rest, overrides.clone()).into_obj();
+    crate::data::monad::done(crate::data::monad::state(Some(r), overrides))
 }
 
-fn epiu_binders(ctx: &EpiuCtx) -> LArray<Syntax> {
-    LArray::from_obj(ctx.get(5).cloned().expect("context"))
-}
-
-/// `(binders.extract i, overrides)`, returned.
-fn epiu_return(ctx: &EpiuCtx, i: usize, overrides: ParamOverrides) -> Obj {
-    let rest = LArray::from_vec(epiu_binders(ctx).iter().skip(i).cloned().collect());
-    crate::meta::generic::monad_pure(&epiu_monad(ctx), Prod::new(rest, overrides).into_obj())
-}
-
-/// The loop of the generic `elabParamInfoUpdates` from binder `i` on, as an action of the monad.
-fn epiu_go(ctx: EpiuCtx, i: usize, overrides: ParamOverrides) -> Obj {
-    use lean_types::lean::local_context::MonadLCtxApi as _;
-    let binders = epiu_binders(&ctx);
-    if i >= binders.len() {
-        return crate::meta::generic::monad_pure(
-            &epiu_monad(&ctx),
-            Prod::new(LArray::<Syntax>::new(), overrides).into_obj(),
-        );
-    }
-    let Some((ids, bi)) = typeless_binder(&binders.get(i).cloned().expect("in bounds")) else {
-        return epiu_return(&ctx, i, overrides);
+/// Round `i` of the generic `elabParamInfoUpdates`.
+fn update_from_binder(d: &crate::data::monad::Dict, c: &[Obj], i: usize, s: Obj) -> Obj {
+    use lean_types::lean::local_context::{LocalContext, LocalDecl, MonadLCtx, MonadLCtxApi as _};
+    let overrides = crate::data::monad::state_parts(s).1;
+    let binder = LArray::<Syntax>::cast_ref(&c[BINDERS]).as_slice()[i].clone();
+    let Some((ids, bi)) = typeless_binder(&binder) else {
+        return d.pure(rest_of_binders(c, i, overrides));
     };
-    let monad_lctx = lean_types::lean::local_context::MonadLCtx::<Obj>::from_obj(
-        ctx.get(2).cloned().expect("context"),
-    );
-    let get_lctx = monad_lctx.get_l_ctx().clone();
-    let k = Closure::from_fn_with(
-        vec![
-            ctx.clone().into_obj(),
-            Nat::from_u64(i as u64).into_obj(),
-            overrides.into_obj(),
-            ids.into_obj(),
-            lean_types::Boxed::new(bi).into_obj(),
-        ],
-        1,
-        |caps, mut args| {
-            let ctx = EpiuCtx::from_obj(caps[0].clone());
-            let ids = LArray::<Syntax>::from_obj(caps[3].clone());
-            let lctx =
-                lean_types::lean::local_context::LocalContext::from_obj(args.pop().expect("lctx"));
-            let decls: Vec<lean_types::lean::local_context::LocalDecl> = ids
-                .iter()
-                .filter_map(|id| {
-                    crate::data::vocab::local_context::find_from_user_name_q(&lctx, &get_id(id))
-                        .get()
-                        .cloned()
-                })
-                .collect();
-            let decls = LArray::from_vec(decls);
-            let n = Nat::from_u64(decls.len() as u64);
-            let p = Closure::from_fn_with(
-                vec![ctx.get(6).cloned().expect("context")],
-                1,
-                |caps, mut args| {
-                    let decl = lean_types::lean::local_context::LocalDecl::from_obj(
-                        args.pop().expect("decl"),
-                    );
-                    Closure::from_obj(caps[0].take())
-                        .into_apply1(crate::data::vocab::local_context::fvar_id(&decl).into_obj())
-                },
-            );
-            let filtered = slean_init::core_data::init::data::array::basic::array_filter_m(
-                epiu_monad(&ctx),
-                p.into_obj(),
-                ::lean_obj::retype(decls),
-                &Nat::from_u64(0),
-                &n,
-            );
-            let then = Closure::from_fn_with(caps.to_vec(), 1, |caps, mut args| {
-                let ctx = EpiuCtx::from_obj(caps[0].take());
-                let i = Nat::cast_ref(&caps[1]).to_small().expect("small index");
-                let overrides = ParamOverrides::from_obj(caps[2].take());
-                let ids = LArray::<Syntax>::from_obj(caps[3].take());
-                let decls = LArray::<lean_types::lean::local_context::LocalDecl>::from_obj(
-                    args.pop().expect("decls"),
-                );
-                if decls.len() != ids.len() {
-                    return epiu_return(&ctx, i, overrides);
-                }
-                epiu_inner(ctx, i, 0, decls, ids, caps[4].take(), overrides)
-            });
-            crate::meta::generic::monad_bind(&epiu_monad(&ctx), filtered, then)
-        },
-    );
-    crate::meta::generic::monad_bind(&epiu_monad(&ctx), get_lctx, k)
+    let get_lctx = MonadLCtx::<Obj>::cast_ref(&c[LCTX]).get_l_ctx().clone();
+    let held = vec![
+        overrides,
+        ids.into_obj(),
+        lean_types::Boxed::new(bi).into_obj(),
+        d.inst(),
+    ];
+    d.bind_with(get_lctx, [c.to_vec(), held].concat(), move |c, lctx| {
+        let lctx = LocalContext::from_obj(lctx);
+        let of_id = |id: &Syntax| {
+            crate::data::vocab::local_context::find_from_user_name_q(&lctx, &get_id(id))
+                .get()
+                .map(|d| d.clone().into_obj())
+        };
+        let decls = LArray::<Syntax>::cast_ref(&c[IDS]).iter().filter_map(of_id);
+        let decls: LArray<Obj> = LArray::from_vec(decls.collect());
+        let is_param = Closure::from_fn_with([c[MAYBE_PARAM].clone()], 1, |c, decl| {
+            let decl = LocalDecl::cast_ref(&decl[0]);
+            let id = crate::data::vocab::local_context::fvar_id(decl);
+            Closure::from_obj(c[0].take()).into_apply1(id.into_obj())
+        });
+        let n = Nat::small(decls.len());
+        let filtered = slean_init::core_data::init::data::array::basic::array_filter_m(
+            Value::from_obj(c[MONAD].clone()),
+            is_param.into_obj(),
+            decls,
+            &Nat::small(0),
+            &n,
+        );
+        let d = crate::data::monad::Dict::of(&c[MONAD]);
+        d.bind_with(filtered, c.to_vec(), move |c, decls| {
+            let d = crate::data::monad::Dict::of(&c[MONAD]);
+            let decls = LArray::<Obj>::from_obj(decls);
+            if decls.len() != LArray::<Syntax>::cast_ref(&c[IDS]).len() {
+                return d.pure(rest_of_binders(c, i, c[OVERRIDES].clone()));
+            }
+            // `for decl in decls, id in ids do ..`
+            let start = Prod::<Obj, Obj>::new(c[OVERRIDES].clone(), ids_from(&c[IDS], 0));
+            let each = d.for_with(decls, start.into_obj(), c.to_vec(), override_kind);
+            d.bind_with(each, vec![d.inst()], |c, s| {
+                let overrides = Prod::<Obj, Obj>::from_obj(s).into_pair().0;
+                let next = crate::data::monad::state(None, overrides);
+                crate::data::monad::Dict::of(&c[0]).pure(crate::data::monad::go_on(next))
+            })
+        })
+    })
 }
 
-/// `for decl in decls, id in ids do ...` of the generic `elabParamInfoUpdates`, from pair `j` on,
-/// then the rest of the binders.
-fn epiu_inner(
-    ctx: EpiuCtx,
-    i: usize,
-    j: usize,
-    decls: LArray<lean_types::lean::local_context::LocalDecl>,
-    ids: LArray<Syntax>,
-    bi: Obj,
-    overrides: ParamOverrides,
-) -> Obj {
-    use lean_types::init::prelude::MonadLiftTApi as _;
-    if j >= decls.len().min(ids.len()) {
-        return epiu_go(ctx, i + 1, overrides);
-    }
-    let decl = decls.get(j).cloned().expect("in bounds");
-    let id = ids.get(j).cloned().expect("in bounds");
-    let e = crate::data::vocab::local_context::to_expr(decl);
+/// The identifiers from the `j`th on, as the stream (a `Subarray`) that Lean's loop takes them from.
+fn ids_from(ids: &Obj, j: usize) -> Obj {
+    let n = LArray::<Syntax>::cast_ref(ids).len();
+    let range = [
+        ids.clone(),
+        Nat::small(j).into_obj(),
+        Nat::small(n).into_obj(),
+    ];
+    Obj::new_ctor(0, range, 0).finish()
+}
+
+/// The inner loop's round for `decl` and the next identifier: the identifier's information, then the override.
+fn override_kind(d: &crate::data::monad::Dict, c: &[Obj], decl: Obj, s: Obj) -> Obj {
+    let (overrides, ids) = Prod::<Obj, Obj>::from_obj(s).into_pair();
+    let j = Nat::cast_ref(ids.ctor().expect("a Subarray").field(1));
+    let j = j.to_small().expect("a place in an array");
+    // (as many identifiers as declarations: there's one)
+    let id = LArray::<Syntax>::cast_ref(&c[IDS]).as_slice()[j].clone();
+    let e = crate::data::vocab::local_context::to_expr(Value::from_obj(decl));
     // `Term.addTermInfo' id decl.toExpr`, lifted to the monad
     let info = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
         vec![id.clone().into_obj(), e.clone().into_obj()],
@@ -3796,75 +3759,61 @@ fn epiu_inner(
             .map_err(|e| e.into_obj())
         },
     );
-    let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::from_obj(
-        ctx.get(3).cloned().expect("context"),
+    let lifted = Closure::cast_ref(&c[LIFT]).apply2(Obj::boxed(0), info.into_obj());
+    let of_round = vec![overrides, id.into_obj(), e.into_obj()];
+    let held = [c.to_vec(), of_round].concat();
+    d.bind_with(lifted, held, move |c, _| {
+        let d = crate::data::monad::Dict::of(&c[MONAD]);
+        let e = Expr::cast_ref(&c[E]);
+        let params = LArray::<Expr>::cast_ref(&c[PARAMS]);
+        if params
+            .iter()
+            .any(|p| slean_leanobj::expr_eq::expr_eqv(p, e))
+        {
+            return insert_override(c, j);
+        }
+        let thrown = crate::env::exception::throw_error_at(
+            Value::from_obj(c[MONAD].clone()),
+            Value::from_obj(c[ERROR].clone()),
+            Syntax::cast_ref(&c[ID]).clone(),
+            no_header_parameter(),
+        );
+        d.bind_with(thrown, c.to_vec(), move |c, _| insert_override(c, j))
+    })
+}
+/// Beside [`MONAD`], what a round of the binders holds: the overrides so far, the binder and its parameter.
+const SO_FAR: usize = MONAD + 1;
+const ID: usize = MONAD + 2;
+const E: usize = MONAD + 3;
+
+/// `overrides := overrides.insert decl.toExpr (id, bi)`, and on to the binder after the `j`th.
+fn insert_override(c: &mut [Obj], j: usize) -> Obj {
+    use slean_rt::containers::hash_map::HashMapExt;
+    let d = crate::data::monad::Dict::of(&c[MONAD]);
+    let ids = ids_from(&c[IDS], j + 1);
+    let override_ = Prod::new(
+        Syntax::from_obj(c[ID].take()),
+        Value::from_obj(c[KIND].take()),
     );
-    let lifted = Closure::cast_ref(lift.monad_lift()).apply2(Obj::boxed(0), info.into_obj());
-    let k = Closure::from_fn_with(
-        vec![
-            ctx.clone().into_obj(),
-            Nat::from_u64(i as u64).into_obj(),
-            Nat::from_u64(j as u64).into_obj(),
-            decls.into_obj(),
-            ids.into_obj(),
-            bi,
-            overrides.into_obj(),
-            id.into_obj(),
-            e.into_obj(),
-        ],
-        1,
-        |caps, _| {
-            use slean_rt::containers::hash_map::HashMapExt;
-            let ctx = EpiuCtx::from_obj(caps[0].take());
-            let i = Nat::cast_ref(&caps[1]).to_small().expect("small index");
-            let j = Nat::cast_ref(&caps[2]).to_small().expect("small index");
-            let id = Syntax::from_obj(caps[7].take());
-            let e = Expr::from_obj(caps[8].take());
-            let params = LArray::<Expr>::from_obj(ctx.get(4).cloned().expect("context"));
-            if !params
-                .iter()
-                .any(|p| slean_leanobj::expr_eq::expr_eqv(p, &e))
-            {
-                use lean_types::init::data::format::basic::{Format, FormatApi};
-                let msg = cat(
-                    text(
-                        "Only parameters appearing in the declaration header may have their binders kinds be overridden",
-                    ),
-                    crate::data::vocab::message::message_hint_prime(
-                        crate::data::vocab::message::message_of_format(Format::text(LString::new(
-                            "If this is not intended to be an override, use a binder with a type: for example, `(x : _)`",
-                        ))),
-                    ),
-                );
-                return crate::env::exception::throw_error_at(
-                    epiu_monad(&ctx),
-                    lean_types::lean::exception::MonadError::from_obj(
-                        ctx.get(1).cloned().expect("context"),
-                    ),
-                    id,
-                    msg,
-                );
-            }
-            let bi = caps[5].take();
-            let overrides = ParamOverrides::from_obj(caps[6].take()).insert(
-                e,
-                Prod::new(
-                    id,
-                    lean_types::Boxed::<lean_types::lean::expr::BinderInfo>::from_obj(bi.clone()),
-                ),
-            );
-            epiu_inner(
-                ctx,
-                i,
-                j + 1,
-                LArray::from_obj(caps[3].take()),
-                LArray::from_obj(caps[4].take()),
-                bi,
-                overrides,
-            )
-        },
-    );
-    crate::meta::generic::monad_bind(&epiu_monad(&ctx), lifted, k)
+    let overrides = ParamOverrides::from_obj(c[SO_FAR].take());
+    let overrides = overrides.insert(Expr::from_obj(c[E].take()), override_);
+    let next = Prod::<Obj, Obj>::new(overrides.into_obj(), ids);
+    d.pure(crate::data::monad::go_on(next.into_obj()))
+}
+
+/// The error of an override of a parameter that isn't the header's.
+fn no_header_parameter() -> MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi};
+    cat(
+        text(
+            "Only parameters appearing in the declaration header may have their binders kinds be overridden",
+        ),
+        crate::data::vocab::message::message_hint_prime(
+            crate::data::vocab::message::message_of_format(Format::text(LString::new(
+                "If this is not intended to be an override, use a binder with a type: for example, `(x : _)`",
+            ))),
+        ),
+    )
 }
 
 /// `elabParamInfoUpdates params binders maybeParam` as an entry, generic in the monad (its
@@ -3880,17 +3829,26 @@ pub fn elab_param_info_updates_entry(
     binders: LArray<Syntax>,
     maybe_param: Obj,
 ) -> Obj {
-    let ctx = LArray::from_vec(vec![
-        inst_monad.into_obj(),
+    use crate::data::monad::{Dict, state, state_parts};
+    use slean_rt::containers::hash_map::HashMapExt;
+    let d = Dict::new(&inst_monad);
+    let n = binders.len();
+    let caps = vec![
         inst_monad_error.into_obj(),
         inst_monad_lctx.into_obj(),
         inst_lift.into_obj(),
         params.into_obj(),
         binders.into_obj(),
         maybe_param,
-    ]);
-    use slean_rt::containers::hash_map::HashMapExt;
-    epiu_go(ctx, 0, ParamOverrides::empty())
+    ];
+    let start = state(None, ParamOverrides::empty().into_obj());
+    let each = d.rounds(0, n, start, caps, update_from_binder);
+    d.bind_with(each, vec![d.inst()], |c, s| {
+        let (r, overrides) = state_parts(s);
+        let none =
+            || Prod::<Obj, Obj>::new(LArray::<Syntax>::new().into_obj(), overrides).into_obj();
+        Dict::of(&c[0]).pure(r.unwrap_or_else(none))
+    })
 }
 
 /// `accLevel u r rOffset typeLMVarIds`: the constraints of `u ≤ ?r + rOffset` on the state, or the
@@ -3970,7 +3928,7 @@ fn level_mvar_id_eq(
     b: &lean_types::lean::level::LevelMVarId,
 ) -> bool {
     use lean_types::lean::level::LevelMVarIdApi;
-    lean_types::externs::init::prelude::name_beq(a.name(), b.name())
+    a.name() == b.name()
 }
 
 /// `accLevelAtCtor ctorParam r rOffset typeLMVarIds` (`StateT AccLevelState TermElabM`): the
@@ -4395,14 +4353,11 @@ pub fn check_no_inductive_name_conflicts(
     let find = |unique: &Vec<(Name, bool, Syntax)>, n: &Name| -> Option<(bool, Syntax)> {
         unique
             .iter()
-            .find(|(k, _, _)| lean_types::externs::init::prelude::name_beq(k, n))
+            .find(|(k, _, _)| k == n)
             .map(|(_, b, s)| (*b, s.clone()))
     };
     let insert = |unique: &mut Vec<(Name, bool, Syntax)>, n: Name, b: bool, s: Syntax| {
-        if let Some(e) = unique
-            .iter_mut()
-            .find(|(k, _, _)| lean_types::externs::init::prelude::name_beq(k, &n))
-        {
+        if let Some(e) = unique.iter_mut().find(|(k, _, _)| *k == n) {
             *e = (n, b, s);
         } else {
             unique.push((n, b, s));
@@ -5267,8 +5222,8 @@ fn check_valid_inductive_modifier(
 
 // ------------------------------------------------------------------ the monad-generic helpers
 
-/// The `if c then throwError msg` statements of a `do` block in a generic monad, in order, then
-/// `pure ()`: a throw continues into the rest through `bind`, as the compiled code does.
+/// The `if c then throwError msg` statements of a `do` block in a generic monad, in order: a throw continues into the rest
+/// through `bind`, but for the last statement, which is the block's end.
 fn throw_checks(
     inst_monad: lean_types::init::prelude::Monad<Obj>,
     inst_error: lean_types::lean::exception::MonadError<Obj>,
@@ -5276,25 +5231,20 @@ fn throw_checks(
     i: usize,
 ) -> Obj {
     let d = crate::data::monad::Dict::new(&inst_monad);
-    let mut i = i;
-    while i < checks.len() && !checks[i].0 {
-        i += 1;
-    }
-    if i >= checks.len() {
+    let Some(i) = (i..checks.len()).find(|&i| checks[i].0) else {
         return d.pure(Obj::boxed(0));
-    }
+    };
     let msg =
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(checks[i].1));
     let thrown = crate::env::exception::throw_error(inst_monad.clone(), inst_error.clone(), msg);
+    if i + 1 == checks.len() {
+        return thrown;
+    }
     // the continuation's Lean values are its captures (spec 003 FR13)
     let caps = vec![inst_monad.into_obj(), inst_error.into_obj()];
     d.bind_with(thrown, caps, move |c, _| {
-        throw_checks(
-            lean_types::init::prelude::Monad::<Obj>::cast_ref(&c[0]).clone(),
-            lean_types::lean::exception::MonadError::<Obj>::cast_ref(&c[1]).clone(),
-            checks.clone(),
-            i + 1,
-        )
+        let (monad, error) = (Value::from_obj(c[0].take()), Value::from_obj(c[1].take()));
+        throw_checks(monad, error, checks.clone(), i + 1)
     })
 }
 
@@ -5393,36 +5343,56 @@ pub fn is_mutual_inductive(
     let elems = slean_init::core_data::init::prelude::syntax_get_args(
         &slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::small(1)),
     );
-    all_inductive(inst_monad, inst_env, elems, 0)
+    // `allM p`: `!(← anyM (fun v => return !(← p v)))`
+    let not = |b: Obj| Obj::boxed((b.unbox() != Some(1)) as usize);
+    let caps = vec![inst_monad.as_obj().clone(), inst_env.into_obj()];
+    let other = Closure::from_fn_with(caps, 1, move |c, args| {
+        let kind = slean_init::core_data::init::prelude::syntax_get_arg(
+            Syntax::cast_ref(&args[0]),
+            &Nat::small(1),
+        );
+        let (inst, env) = (Value::from_obj(c[0].clone()), Value::from_obj(c[1].take()));
+        let x = is_inductive_command(inst, env, kind);
+        crate::data::monad::Dict::of(&c[0]).bind_with(x, vec![c[0].clone()], move |c, b| {
+            crate::data::monad::Dict::of(&c[0]).pure(not(b))
+        })
+    });
+    let elems = LArray::from_obj(elems.into_obj());
+    let any = slean_init::core_data::init::data::array::basic::array_any_m(
+        inst_monad.clone(),
+        other.into_obj(),
+        elems,
+    );
+    let d = crate::data::monad::Dict::new(&inst_monad);
+    d.bind_with(any, vec![d.inst()], move |c, b| {
+        crate::data::monad::Dict::of(&c[0]).pure(not(b))
+    })
 }
 
-fn all_inductive(
-    inst_monad: lean_types::init::prelude::Monad<Obj>,
-    inst_env: lean_types::lean::environment::MonadEnv<Obj>,
-    elems: LArray<Syntax>,
-    i: usize,
+/// The first of `items` for which `step` gives an action, done and returned from inside the loop
+/// (`for x in items do if .. then return (← act)`), else `k`.
+fn first_or(
+    inst: &lean_types::init::prelude::Monad<Obj>,
+    items: Vec<Obj>,
+    caps: Vec<Obj>,
+    step: crate::data::monad::LoopStep<Obj>,
+    k: Obj,
 ) -> Obj {
-    let d = crate::data::monad::Dict::new(&inst_monad);
-    let Some(elem) = elems.get(i).cloned() else {
-        return d.pure(Obj::boxed(1));
-    };
-    let x = is_inductive_command(
-        inst_monad.clone(),
-        inst_env.clone(),
-        slean_init::core_data::init::prelude::syntax_get_arg(&elem, &Nat::small(1)),
-    );
-    let caps = vec![inst_monad.into_obj(), inst_env.into_obj(), elems.into_obj()];
-    d.bind_with(x, caps, move |c, b| {
-        let inst_monad = lean_types::init::prelude::Monad::<Obj>::cast_ref(&c[0]).clone();
-        if b.unbox() == Some(0) {
-            return crate::data::monad::Dict::new(&inst_monad).pure(Obj::boxed(0));
-        }
-        all_inductive(
-            inst_monad,
-            lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[1]).clone(),
-            LArray::<Syntax>::cast_ref(&c[2]).clone(),
-            i + 1,
-        )
+    use crate::data::monad::{Dict, state, state_parts};
+    let d = Dict::new(inst);
+    let start = state(None, Obj::boxed(0));
+    let found = d.for_with(LArray::from_vec(items), start, caps, step);
+    d.bind_with(found, vec![d.inst(), k], |c, s| match state_parts(s).0 {
+        Some(r) => Dict::of(&c[0]).pure(r),
+        None => c[1].take(),
+    })
+}
+
+/// `return (← act)` inside a loop.
+fn return_from(d: &crate::data::monad::Dict, act: Obj) -> Obj {
+    use crate::data::monad::{Dict, done, state};
+    d.bind_with(act, vec![d.inst()], |c, r| {
+        Dict::of(&c[0]).pure(done(state(Some(r), Obj::boxed(0))))
     })
 }
 
@@ -5436,20 +5406,44 @@ pub fn with_ctor_ref_generic(
     ctor_name: Name,
     k: Obj,
 ) -> Obj {
-    use lean_types::lean::elab::mutual_inductive::CtorViewApi;
-    for view in views.iter() {
-        for ctor in view.ctors().iter() {
-            if ctor.decl_name() == &ctor_name {
-                return slean_init::core_data::init::prelude::with_ref(
-                    inst_monad,
-                    inst_ref,
-                    ctor.r#ref().clone(),
-                    k,
+    use crate::data::monad::{Dict, done, go_on, state, state_parts};
+    use lean_types::lean::elab::mutual_inductive::{CtorView, CtorViewApi};
+    let views = views.iter().map(|v| v.clone().into_obj()).collect();
+    let monad_ref = inst_ref.into_obj();
+    let caps = vec![monad_ref, ctor_name.into_obj(), k.clone()];
+    first_or(
+        &inst_monad,
+        views,
+        caps,
+        |d, c, view, _| {
+            let ctors = InductiveView::cast_ref(&view).ctors().clone();
+            let start = state(None, Obj::boxed(0));
+            let ctors = LArray::from_obj(ctors.into_obj());
+            let found = d.for_with(ctors, start, c.to_vec(), |d, c, ctor, _| {
+                let ctor = CtorView::cast_ref(&ctor);
+                if ctor.decl_name() != Name::cast_ref(&c[1]) {
+                    return d.pure(go_on(state(None, Obj::boxed(0))));
+                }
+                let (monad, monad_ref) = (Value::from_obj(d.inst()), Value::from_obj(c[0].clone()));
+                let r = ctor.r#ref().clone();
+                let act = slean_init::core_data::init::prelude::with_ref(
+                    monad,
+                    monad_ref,
+                    r,
+                    c[2].clone(),
                 );
-            }
-        }
-    }
-    k
+                return_from(d, act)
+            });
+            d.bind_with(found, vec![d.inst()], |c, s| {
+                let next = match state_parts(s).0 {
+                    Some(r) => done(state(Some(r), Obj::boxed(0))),
+                    None => go_on(state(None, Obj::boxed(0))),
+                };
+                Dict::of(&c[0]).pure(next)
+            })
+        },
+        k,
+    )
 }
 
 /// `InductiveView.withTypeRef view k` (`[Monad m] [MonadRef m]`): `k` with the type as the
@@ -5484,32 +5478,47 @@ pub fn with_view_type_ref_generic(
     views: LArray<InductiveView>,
     k: Obj,
 ) -> Obj {
-    for view in views.iter() {
-        if let Some(ty) = view.type_q().get() {
-            return slean_init::core_data::init::prelude::with_ref(
-                inst_monad,
-                inst_ref,
-                ty.clone(),
-                k,
-            );
-        }
+    use crate::data::monad::{Dict, go_on, state, state_parts};
+    let d = Dict::new(&inst_monad);
+    let items = LArray::from_obj(views.clone().into_obj());
+    let start = state(None, Obj::boxed(0));
+    let caps = vec![inst_ref.as_obj().clone(), k.clone()];
+    let found = d.for_with(items, start, caps, |d, c, view, _| {
+        let Some(ty) = InductiveView::cast_ref(&view).type_q().get().cloned() else {
+            return d.pure(go_on(state(None, Obj::boxed(0))));
+        };
+        let (monad, monad_ref) = (Value::from_obj(d.inst()), Value::from_obj(c[0].clone()));
+        let act =
+            slean_init::core_data::init::prelude::with_ref(monad, monad_ref, ty, c[1].clone());
+        return_from(d, act)
+    });
+    let caps = vec![d.inst(), inst_ref.into_obj(), views.into_obj(), k];
+    d.bind_with(found, caps, |c, s| match state_parts(s).0 {
+        Some(r) => Dict::of(&c[0]).pure(r),
+        None => slean_init::core_data::init::prelude::with_ref(
+            Value::from_obj(c[0].take()),
+            Value::from_obj(c[1].take()),
+            first_ref(LArray::cast_ref(&c[2])),
+            c[3].take(),
+        ),
+    })
+}
+
+/// `views[0]!.ref`.
+fn first_ref(views: &LArray<InductiveView>) -> Syntax {
+    if let Some(v) = views.get(0) {
+        return v.r#ref().clone();
     }
-    let first = match views.get(0) {
-        Some(v) => v.r#ref().clone(),
-        None => {
-            let d = crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
-                .get()
-                .clone();
-            let none = lean_types::init::prelude::Inhabited::mk(d);
-            ::lean_obj::retype::<_, InductiveView>(slean_init::core_data::init::prelude::panic(
-                ::lean_obj::retype_ref(&none),
-                LString::new("Error: index out of bounds"),
-            ))
-            .r#ref()
-            .clone()
-        }
-    };
-    slean_init::core_data::init::prelude::with_ref(inst_monad, inst_ref, first, k)
+    let d =
+        crate::lean_globals::lean::elab::mutual_inductive::INST_INHABITED_INDUCTIVE_VIEW_DEFAULT
+            .get()
+            .clone();
+    let none = lean_types::init::prelude::Inhabited::mk(d);
+    let v = ::lean_obj::retype::<_, InductiveView>(slean_init::core_data::init::prelude::panic(
+        ::lean_obj::retype_ref(&none),
+        LString::new("Error: index out of bounds"),
+    ));
+    v.r#ref().clone()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

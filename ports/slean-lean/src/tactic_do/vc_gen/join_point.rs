@@ -578,10 +578,11 @@ fn mk_trie(
                         &[
                             alpha,
                             xs[j].clone(),
-                            jump.args()
-                                .get(j)
-                                .cloned()
-                                .unwrap_or_else(|| Expr::bvar(Nat::small(0))),
+                            jump.args().get(j).cloned().unwrap_or_else(|| {
+                                crate::compiler_ir::array_get_bang_out_of_bounds(
+                                    crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                                )
+                            }),
                         ],
                     ));
                 }
@@ -707,19 +708,19 @@ fn common_arg_q(
     let Some(jump0) = jumps.first() else {
         return Ok(None);
     };
-    let a = jump0
-        .args()
-        .get(j)
-        .cloned()
-        .unwrap_or_else(|| Expr::bvar(Nat::small(0)));
+    let a = jump0.args().get(j).cloned().unwrap_or_else(|| {
+        crate::compiler_ir::array_get_bang_out_of_bounds(
+            crate::data::vocab::expr_consts::inst_inhabited_expr(),
+        )
+    });
     if !jumps.iter().all(|jump| {
         crate::sym::expr_ptr::is_same_expr(
             &a,
-            &jump
-                .args()
-                .get(j)
-                .cloned()
-                .unwrap_or_else(|| Expr::bvar(Nat::small(0))),
+            &jump.args().get(j).cloned().unwrap_or_else(|| {
+                crate::compiler_ir::array_get_bang_out_of_bounds(
+                    crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                )
+            }),
         )
     }) {
         return Ok(None);

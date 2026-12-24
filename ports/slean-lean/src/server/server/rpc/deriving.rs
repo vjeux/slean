@@ -45,10 +45,6 @@ fn text(s: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
 }
 
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
 fn decl(parts: &[&str]) -> Preresolved {
     Preresolved::decl(name(parts), List::nil())
 }
@@ -193,7 +189,7 @@ pub fn derive_structure_instance(
     let mut enc_inits: Vec<Syntax> = Vec::new();
     let mut dec_inits: Vec<Syntax> = Vec::new();
     for field_name in fields.iter() {
-        if name_beq(field_name, &name(&["__rpcref"])) {
+        if *field_name == name(&["__rpcref"]) {
             return crate::elab::log::throw_error(
                 m,
                 text(
@@ -702,7 +698,7 @@ fn derive_inductive_ctor(
     for arg in arg_vars.iter() {
         let d = crate::meta::meta_basic::exports::get_fvar_local_decl(m.inner_mut(), arg)?;
         let n = crate::data::vocab::local_context::user_name(&d);
-        if name_beq(&n, &name(&["__rpcref"])) {
+        if n == name(&["__rpcref"]) {
             return crate::elab::log::throw_error(
                 m,
                 text(

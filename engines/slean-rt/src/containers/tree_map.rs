@@ -569,6 +569,13 @@ pub mod raw {
     pub fn foldl<A>(t: &Obj, init: A, mut f: impl FnMut(A, &Obj, &Obj) -> A) -> A {
         foldl_obj::<Obj, Obj, A>(t, init, &mut f)
     }
+    /// A node's key, value and subtrees, left and right; `None` for the leaf.
+    pub fn node_ref(t: &Obj) -> Option<(&Obj, &Obj, &Obj, &Obj)> {
+        (!is_leaf(t)).then(|| {
+            let (_, k, v, l, r) = super::node(t);
+            (k, v, l, r)
+        })
+    }
     /// `∅`.
     pub fn empty() -> Obj {
         empty_obj()

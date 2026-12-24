@@ -85,10 +85,10 @@ pub fn rename_inaccessibles(
             &slean_init::core_data::init::prelude::extract_macro_scopes(user_name.clone()),
             &caller_scopes,
         );
-        let shadowed = found.iter().any(|f| calls::name_beq(f, &user_name));
+        let shadowed = found.iter().any(|f| *f == user_name);
         if inaccessible || shadowed {
             let back = hs.last().cloned().unwrap_or_else(|| {
-                calls::lean_panic("index out of bounds");
+                calls::lean_panic("Error: index out of bounds");
                 Syntax::missing()
             });
             if let Some(h) = binder_ident(&back) {

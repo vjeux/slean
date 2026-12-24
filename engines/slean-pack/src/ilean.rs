@@ -16,6 +16,7 @@
 //! bytes, 1: its tree) and its payload's length and bytes. Numbers are LEB128.
 
 use slean_base::json::{self, JResult, P, Value};
+use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_olean::file::Version;
 use std::borrow::Cow;
@@ -938,11 +939,10 @@ pub fn decode_one(b: &[u8], key: &str) -> Option<Vec<u8>> {
     open(b)?.get(key)
 }
 
-/// The `Ilean` section of a module pack holding `json`, its own `.ilean` (under the module's
-/// name).
-pub fn module_section(module: &str, json: &[u8]) -> crate::write::Section {
+/// The `Ilean` section of `module`'s pack holding `json`, its own `.ilean` (under the module's name).
+pub fn module_section(module: &Name, json: &[u8]) -> crate::write::Section {
     let mut one = BTreeMap::new();
-    one.insert(module.to_owned(), json.to_vec());
+    one.insert(module.to_string(), json.to_vec());
     crate::write::Section {
         kind: crate::format::SectionKind::Ilean,
         level: 0,
@@ -1163,6 +1163,7 @@ pub fn is_a_package_s(p: &std::path::Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::name;
 
     /// spec 017 FR62: every `.ilean` comes back from the section byte for byte: as a tree when its
     /// JSON is Lean's (the references' keys split into their two strings, every string kept once
@@ -1255,7 +1256,7 @@ mod tests {
         std::fs::create_dir_all(&lib).unwrap();
         let pack = |json: &[u8]| {
             let sections = [
-                module_section("A", json),
+                module_section(&name!("A").into(), json),
                 crate::lake_traces::slot_section(),
             ];
             crate::write::to_bytes(crate::format::Profile::Module, "t", &sections).0
@@ -1308,7 +1309,7 @@ mod tests {
             "t",
             &[
                 str_section(),
-                module_section("A.B", br#"{"module":"A.B","own":true}"#),
+                module_section(&name!("A.B").into(), br#"{"module":"A.B","own":true}"#),
                 crate::lake_traces::slot_section(),
             ],
         )
@@ -1483,7 +1484,7 @@ mod tests {
             "t",
             &[
                 str_section(),
-                module_section("core", br#"{"module":"core"}"#),
+                module_section(&name!("core").into(), br#"{"module":"core"}"#),
                 crate::lake_traces::slot_section(),
             ],
         )

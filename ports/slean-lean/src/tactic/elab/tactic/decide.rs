@@ -99,7 +99,7 @@ pub fn preprocess_prop_to_decide(t: &mut TermM<'_>, expected: Expr) -> MetaResul
 }
 
 fn is_const_of(e: &Expr, n: &Name) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 /// `evalDecideCore.doElab tacticName expectedType`: `decide p` reduced to `true` by `whnf`.
@@ -340,9 +340,7 @@ fn dname(s: NameLit) -> Name {
 }
 
 fn is_app_of(e: &Expr, n: NameLit) -> bool {
-    e.get_app_fn()
-        .const_name()
-        .is_some_and(|c| calls::name_beq(c, &dname(n)))
+    e.get_app_fn().const_name().is_some_and(|c| *c == dname(n))
 }
 
 fn is_bool_value(e: &Expr) -> bool {
@@ -371,7 +369,7 @@ fn blame_decide_reduction_failure(m: &mut MetaM<'_>, expr: Expr) -> MetaResult<E
             r#struct,
         } = expr.view()
         {
-            if calls::name_beq(type_name, &dname(name!("Decidable"))) && idx.is_zero() {
+            if *type_name == dname(name!("Decidable")) && idx.is_zero() {
                 return blame_decide_reduction_failure(m, r#struct.clone());
             }
         }
@@ -387,7 +385,7 @@ fn blame_decide_reduction_failure(m: &mut MetaM<'_>, expr: Expr) -> MetaResult<E
                         let e1 = match args.get(num_params + 1 + i) {
                             Some(e) => e.clone(),
                             None => {
-                                calls::lean_panic("index out of bounds");
+                                calls::lean_panic("Error: index out of bounds");
                                 calls::default_expr()
                             }
                         };
@@ -483,10 +481,7 @@ fn diagnose(
                     let e = crate::core::rt::monad_env::mk_const_with_level_params(m, &n)?;
                     let ty = m.infer_type(e.clone())?;
                     let class = crate::meta::basic_misc::exports::is_class_q(m, ty)?;
-                    if class
-                        .get()
-                        .is_some_and(|c| calls::name_beq(c, &dname(name!("Decidable"))))
-                    {
+                    if class.get().is_some_and(|c| *c == dname(name!("Decidable"))) {
                         insts.push(m!(
                             "`",
                             crate::pp::pretty_printer::entries5::of_const(e),
@@ -584,7 +579,7 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
     let lemma_levels: Vec<Name> = level_names
         .into_iter()
         .rev()
-        .filter(|l| levels_in_type.iter().any(|p| calls::name_beq(p, l)))
+        .filter(|l| levels_in_type.iter().any(|p| p == l))
         .collect();
     let (levels, ty, value) = (lemma_levels.clone(), expected.clone(), pf.clone());
     let r = t.try_catch_restore(

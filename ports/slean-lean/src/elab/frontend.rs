@@ -891,7 +891,7 @@ pub(crate) fn run_frontend_with_c(
 ) -> Result<LOption<lean_types::lean::environment::LeanEnvironment>, IoError> {
     use slean_rt::containers::TreeMapExt;
     // spec 044 FR26: env-loader's lines about this session's import name its module
-    crate::env::session_base::set_importer(crate::env::module_data::name_string(&main_module_name));
+    crate::env::session_base::set_importer(main_module_name.to_string());
     crate::env::module_data::leave_lakes_process_as(&main_module_name)?;
     // spec 017 FR48: the proof-term cache hands its entries to the module's `.slean` only when the
     // module's file is written.

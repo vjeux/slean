@@ -1077,7 +1077,7 @@ fn derive_partial_correctness_body(
                     crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut(), F_NAME.get().clone())?;
                 let ty_i = types.get(i).cloned().unwrap_or_else(|| {
                     crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                    Expr::sort(lean_types::lean::level::Level::zero())
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 });
                 let mv = m.with_local_decl(f_name, lean_types::lean::expr::BinderInfo::Default, ty_i, |m, f| {
                     let mt = m.infer_type(motive.clone())?;
@@ -1086,7 +1086,7 @@ fn derive_partial_correctness_body(
                             Some((r, ys)) => (ys.to_vec(), r.clone()),
                             None => {
                                 crate::sym::sym_m::lean_panic("PANIC at Array.back! Init.GetElem:0:0: index out of bounds");
-                                (Vec::new(), Expr::sort(lean_types::lean::level::Level::zero()))
+                                (Vec::new(), crate::data::vocab::expr_consts::inst_inhabited_expr())
                             }
                         };
                         let some_r = crate::meta::app_builder::exports::mk_app_m(
@@ -1378,7 +1378,8 @@ fn derive_induction_body(
         Some(i) => (i.ty.clone(), i.value.clone(), i.level_params.clone()),
         None => {
             crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            (sort0(), sort0(), Vec::new())
+            let none = crate::data::vocab::expr_consts::inst_inhabited_expr();
+            (none.clone(), none, Vec::new())
         }
     };
     let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
@@ -1883,7 +1884,9 @@ fn derive_induction_body(
                                 .map_err(|e| e.into_obj())
                         },
                     );
-                    let inh = lean_types::init::prelude::Inhabited::mk(sort0());
+                    let inh = lean_types::init::prelude::Inhabited::mk(
+                        crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                    );
                     let packed_adm: Expr =
                         ::lean_obj::retype(crate::meta::prod_n::exports::gen_mk(
                             m,

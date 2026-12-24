@@ -111,22 +111,20 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
 
 /// spec 035 FR10: what a program linked against slean's `libleanshared` needs of [`main`]'s setup
 /// before Lean runs in it (slean's `lean_initialize` calls it through the binary's export
-/// `slean_library_setup`): the module lookups of a natively held core, the panic hook, and how `grind`'s
-/// goals pass between slean's code and the program's (spec 003 FR27). Once per process.
+/// `slean_library_setup`): the module lookups of a natively held core, the panic hook, and what every process that runs
+/// Lean code sets up (FR33). Once per process, and not in slean's own binary, which exports this too: [`main`] did it all.
 pub fn library_setup() {
     static ONCE: slean_base::sync::Once = slean_base::sync::Once::new();
+    if SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
     ONCE.call_once(|| {
         slean_lean::env::native_slean::install_pack_hooks();
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
-        lean_obj::states::set_stub_test(slean_ir::interp::is_stub_fn);
-        slean_lean::grind::goal_fields::register_states();
-        // Not in slean's own binary, which exports this setup too: its `lean`, `lake` and servers
-        // initialize as before, the watchdog by its own initializer.
-        if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
-            // The program's own code.
-            slean_base::natives::note_foreign_code();
-        }
+        slean_frontend::set_up();
+        // The program's own code.
+        slean_base::natives::note_foreign_code();
     });
 }
 

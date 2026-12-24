@@ -748,8 +748,6 @@ struct LgzWriter<'a, W> {
     backrefs: HashMap<u64, u32>,
 }
 
-pub const NAME_ANON_HASH: u64 = 1723;
-
 pub(crate) const MAGIC0: [u8; 4] = *b"LGZ!";
 pub(crate) const MAGIC1: [u8; 4] = *b"LGZ1";
 pub(crate) const MAGIC2: [u8; 4] = *b"LGZ2";
@@ -966,7 +964,7 @@ fn get_name_hash(buf: &[u8], offset: u64, ptr: u64) -> Option<u64> {
     if ptr & 1 == 1 {
         if (ptr >> 1) == 0 {
             // Name.anonymous
-            return Some(NAME_ANON_HASH);
+            return Some(slean_base::names::ANONYMOUS_HASH);
         }
     } else {
         let (header, pos) = parse_header(buf, (ptr - offset) as usize);
