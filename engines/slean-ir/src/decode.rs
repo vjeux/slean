@@ -87,12 +87,27 @@ pub trait View: Copy {
     }
     /// The limbs of a big `Nat` object (`LeanMPZ`).
     fn mpz_limbs(self) -> Result<Vec<u64>>;
+    /// The last part of the `Name` object that this is.
+    fn last_part(self) -> Result<Comp> {
+        last_part_by_fields(self)
+    }
     /// The elements of an `Array` object.
     fn array(self) -> Result<Vec<Self>>;
     /// The address of a heap object of the running process; `None` for scalars and for objects
     /// read from files.
     fn live(self) -> Option<usize> {
         None
+    }
+}
+
+/// The last part of the `Name` object `o`, `str` or `num`, by its second field.
+pub(crate) fn last_part_by_fields<V: View>(o: V) -> Result<Comp> {
+    let part = o.field(1)?;
+    match o.tag()? {
+        1 => Ok(Comp::Str(part.arc_str()?)),
+        2 if part.is_scalar() => Ok(Comp::Num(part.unbox() as u64)),
+        2 => Ok(Comp::of(Natural::from_limbs(part.mpz_limbs()?))),
+        t => err(format!("invalid Name tag {t}")),
     }
 }
 
@@ -256,15 +271,7 @@ impl Decoder {
         let mut name = base;
         let mut fresh_persistent = Vec::new();
         for (i, &c) in chain.iter().enumerate().rev() {
-            let comp = match c.tag()? {
-                1 => Comp::Str(c.field(1)?.arc_str()?),
-                2 => match self.nat(c.field(1)?)? {
-                    Nat::Small(n) => Comp::Num(n),
-                    Nat::Big(limbs) => Comp::of(Natural::from_limbs(limbs)),
-                },
-                t => return err(format!("invalid Name tag {t}")),
-            };
-            comps.push(comp);
+            comps.push(c.last_part()?);
             // The whole name (the last) takes the components; each prefix copies them.
             name = Name::from_comps(if i == 0 {
                 std::mem::take(&mut comps)

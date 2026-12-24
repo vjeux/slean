@@ -92,6 +92,40 @@ fn a_pack_has_its_own_names_however_many_were_opened_before() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// A name's number can have any size. From 2^63 on it's an object of its own, and such a name went into a pack as any
+/// other value: a function that has it, which only a metaprogram gives, was in the module and wasn't found.
+#[test]
+fn a_name_with_a_long_number_is_read_from_a_pack() {
+    let text = "import Lean\nopen Lean Elab Command\n\
+                elab \"four\" : command => do\n  for n in [2 ^ 63 - 1, 2 ^ 63, 2 ^ 64, 2 ^ 64 + 1] do\n    \
+                let f := mkIdent (.num `A.f n)\n    \
+                elabCommand (← `(@[noinline] def $f (n : Nat) : Nat := n + 1))\nfour\n";
+    let dir = compiled("long-number", &[("Long".into(), text.into())]);
+    let img = slean_olean::Image::open_module(&dir.join("Long.olean")).unwrap();
+    let pack = slean_pack::adapter::module_pack("Long", &img, None, vec![]).unwrap();
+    std::fs::write(dir.join("Long.slean"), pack).unwrap();
+    std::fs::remove_file(dir.join("Long.olean")).unwrap();
+    let names = [
+        "A.f.9223372036854775807",
+        "A.f.9223372036854775808",
+        "A.f.18446744073709551616",
+        "A.f.18446744073709551617",
+    ];
+    let pack = PackSrc::open(&dir.join("Long.slean")).unwrap();
+    let read = functions(&pack);
+    assert!(
+        names.iter().all(|n| read.iter().any(|r| r == n)),
+        "{read:?}"
+    );
+    let lib = slean_test_env::stock_toolchain().unwrap().join("lib/lean");
+    let env = FileEnv::open_modules(&[Name::from_dotted("Long")], &[dir.clone(), lib]).unwrap();
+    for n in names {
+        let d = slean_ir::jit::JitEnv::body(&env, &Name::printed(n));
+        assert_eq!(d.expect(n).name().to_string(), n);
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// Lean takes the address that a module's file is to be mapped at from a hash of the module's name: `M40282` and `M47176`
 /// have one. The files of a program's modules are read one after the other by one decoder, which kept a name by its
 /// address: what the first file has there was read in the second, as the module's import, its functions and what

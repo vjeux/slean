@@ -19,8 +19,8 @@ use slean_term::{NameNumber, NameView};
 
 use crate::abi;
 use crate::code::Slots;
-use crate::decode::{DecodeError, Keeper, Result, View};
-use crate::name::Name;
+use crate::decode::{DecodeError, Keeper, Result, View, last_part_by_fields};
+use crate::name::{Comp, Name};
 use crate::types::Constructor;
 
 /// A pack as the IR reads it, shared by the modules read from it.
@@ -307,27 +307,28 @@ pub(crate) fn name_at(
     tt: &TermTables<'_>,
     mut id: u32,
 ) -> std::result::Result<Name, slean_pack::raw::Error> {
-    use crate::name::Comp;
     let mut comps = Vec::new();
-    loop {
-        match tt.name(id)?.view() {
-            NameView::Anonymous => break,
-            NameView::Str(p, s) => {
-                comps.push(Comp::Str(tt.str(s.0)?.into()));
-                id = p.0;
-            }
-            NameView::Num(p, NameNumber::Small(n)) => {
-                comps.push(Comp::Num(n));
-                id = p.0;
-            }
-            NameView::Num(p, NameNumber::Big(digits)) => {
-                comps.push(Comp::of(long_number(tt.str(digits.0)?)?));
-                id = p.0;
-            }
-        }
+    while let Some((prefix, part)) = last_part(tt, id)? {
+        comps.push(part);
+        id = prefix;
     }
     comps.reverse();
     Ok(Name::from_comps(comps))
+}
+
+/// The last part of the pack's name `id`, and the name before it: none for the empty one.
+fn last_part(
+    tt: &TermTables<'_>,
+    id: u32,
+) -> std::result::Result<Option<(u32, Comp)>, slean_pack::raw::Error> {
+    Ok(match tt.name(id)?.view() {
+        NameView::Anonymous => None,
+        NameView::Str(p, s) => Some((p.0, Comp::Str(tt.str(s.0)?.into()))),
+        NameView::Num(p, NameNumber::Small(n)) => Some((p.0, Comp::Num(n))),
+        NameView::Num(p, NameNumber::Big(digits)) => {
+            Some((p.0, Comp::of(long_number(tt.str(digits.0)?)?)))
+        }
+    })
 }
 
 /// The number with these digits, one of 2^64 or more of a pack's name.
@@ -342,7 +343,6 @@ pub(crate) fn name_is(
     mut id: u32,
     m: &Name,
 ) -> std::result::Result<bool, String> {
-    use crate::name::Comp;
     for c in m.comps().iter().rev() {
         let n = tt.name(id).map_err(|e| e.to_string())?;
         let same = match (n.view(), c) {
@@ -600,6 +600,15 @@ impl View for PackObj<'_> {
                 u64::from_le_bytes(b)
             })
             .collect())
+    }
+    /// (In the table of the pack's names a number of 2^64 or more is its digits, which are no object.)
+    fn last_part(self) -> Result<Comp> {
+        let Ref::Name(id) = self.r else {
+            return last_part_by_fields(self);
+        };
+        let part = last_part(self.tt, id).map_err(|e| DecodeError(e.to_string()))?;
+        let part = part.map(|(_, part)| part);
+        part.ok_or_else(|| DecodeError("the empty name has no part".into()))
     }
     fn array(self) -> Result<Vec<Self>> {
         let Ref::Value(id) = self.r else {
