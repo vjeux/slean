@@ -125,7 +125,7 @@ fn closure_calls_use_lean_apply_n_direct() {
         .find(|m| m.name == name)
         .expect("Ap");
     let (objs, _) =
-        aot::compile_modules(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1).unwrap();
+        aot::compile_modules(Arc::new(env), &[Arc::new(info)], &dir.join("o"), 1, None).unwrap();
     let (_, imported) = object_symbols(&objs[0]);
     assert!(imported.contains("lean_apply_1"), "{imported:?}");
     assert!(!imported.contains("lean_apply_n"), "{imported:?}");
@@ -145,8 +145,17 @@ fn a_shim_takes_only_the_toolchains_modules() {
     let users = lacks(&["initialize_A", "l_limit"]);
     let has = |s: &str| s != "l_List_reverse___redArg" && !users.iter().any(|u| u == s);
     let name = slean_ir::Name::from_dotted("T");
-    let compile =
-        |undefined: &[String]| shim::compile_objects(undefined, "t", &search, &has, &name, &dir);
+    let compile = |undefined: &[String]| {
+        shim::compile_objects(
+            undefined,
+            "t",
+            &search,
+            &has,
+            &name,
+            &dir,
+            shim::Place::InTheLibrary,
+        )
+    };
     let why = compile(&users).unwrap_err();
     assert!(why.contains("none of them the toolchain's"), "{why}");
     let objs = compile(&[users.clone(), lacks(&["l_List_reverse___redArg"])].concat());
@@ -195,4 +204,51 @@ fn a_shims_name_changes_with_the_ir_it_is_compiled_from() {
     assert_ne!(one, name(copy("code", "ir")));
     assert_ne!(one, name(copy("signatures", "ir.sig")));
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 035 FR10: the shim of a program that has it within it is one of its objects, which has the function that tells slean's library of
+/// it called as the program starts, before any other of the program's, and says which of its constants a program needs that initializes
+/// `Init` and `Std` alone. Each link makes the same bytes.
+#[test]
+fn a_shim_within_a_program_says_so_as_it_starts() {
+    use cranelift_object::object::read::{Object, ObjectSection};
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let toolchain = slean_base::toolchain::Toolchain::at(&sysroot);
+    slean_ir::abi::load_toolchain(&toolchain).expect("load libleanshared");
+    let search = [sysroot.join("lib/lean")];
+    let dir = std::env::temp_dir().join(format!("slean-shim-within-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let make = |at: &str, lacks: &str| {
+        // (no library has a closed term under its name)
+        let has = |s: &str| s != lacks && !s.contains("___closed__");
+        let undefined = [lacks.to_string()];
+        let shim = shim::within_a_program(&undefined, "a program", &search, &has, &dir.join(at));
+        let [object] = &shim.unwrap()[..] else {
+            panic!("one object")
+        };
+        (object_symbols(object), std::fs::read(object).unwrap())
+    };
+    let ((defined, imported), bytes) = make("one", "l_Lean_Grind_instCommRingUInt8");
+    assert!(defined.contains("l_Lean_Grind_instCommRingUInt8"));
+    assert!(imported.contains("slean_note_shim"), "{imported:?}");
+    let file = cranelift_object::object::File::parse(&*bytes).unwrap();
+    let starts = file.section_by_name(".preinit_array").expect("a start");
+    assert_eq!((starts.size(), starts.relocations().count()), (8, 1));
+    assert!(bytes == make("two", "l_Lean_Grind_instCommRingUInt8").1);
+    let names = |bytes: &[u8]| {
+        use cranelift_object::object::read::ObjectSymbol;
+        let file = cranelift_object::object::File::parse(bytes).unwrap();
+        let names = file
+            .symbols()
+            .filter_map(|s| s.name().ok().map(str::to_string));
+        names.collect::<HashSet<_>>()
+    };
+    assert!(names(&bytes).contains("_slean_early_constants"));
+    // (a function, and a constant of `Lean`'s, which `lean_initialize` initializes with the rest)
+    for lacks in ["l_List_reverse___redArg", "l_Lean_Json_json_x7b___x7d"] {
+        let ((defined, _), bytes) = make("other", lacks);
+        assert!(defined.contains(lacks));
+        assert!(!names(&bytes).contains("_slean_early_constants"), "{lacks}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

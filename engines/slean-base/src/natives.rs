@@ -7,7 +7,7 @@ use crate::file::FileId;
 use crate::hash::table::FxHashSet;
 use crate::sync::{Mutex, Once, OnceLock, RwLock};
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
@@ -47,6 +47,49 @@ pub fn is_no_part_of_the_program(module: impl FnOnce() -> Option<String>) -> boo
         let initialized = initialized.read().unwrap_or_else(|e| e.into_inner());
         module().is_some_and(|m| !initialized.contains(m.as_str()))
     })
+}
+
+/// What runs once an initializer of slean's modules has returned that no other one called ([`after_initializers`]), until it has.
+static AFTER: Mutex<Option<fn()>> = Mutex::new(None);
+
+/// Whether there is some; and since then, how many initializers run, one within another.
+static WAITS: AtomicBool = AtomicBool::new(false);
+static RUNNING: AtomicUsize = AtomicUsize::new(0);
+
+/// spec 035 FR10: runs `f` as soon as an initializer of slean's modules has returned that no other one called. (They run on one
+/// thread, as Lean's do, and none runs now.)
+pub fn after_initializers(f: fn()) {
+    *AFTER.lock().unwrap_or_else(|e| e.into_inner()) = Some(f);
+    WAITS.store(true, Ordering::Relaxed);
+}
+
+/// An initializer of one of slean's modules runs, until this is dropped.
+pub struct Initializing {
+    is_counted: bool,
+}
+
+impl Initializing {
+    #[inline]
+    pub fn begin() -> Initializing {
+        let is_counted = WAITS.load(Ordering::Relaxed);
+        if is_counted {
+            RUNNING.fetch_add(1, Ordering::Relaxed);
+        }
+        Initializing { is_counted }
+    }
+}
+
+impl Drop for Initializing {
+    #[inline]
+    fn drop(&mut self) {
+        if self.is_counted && RUNNING.fetch_sub(1, Ordering::Relaxed) == 1 {
+            WAITS.store(false, Ordering::Relaxed);
+            let after = AFTER.lock().unwrap_or_else(|e| e.into_inner()).take();
+            if let Some(f) = after {
+                f();
+            }
+        }
+    }
 }
 
 static FOREIGN: AtomicBool = AtomicBool::new(false);
@@ -139,7 +182,34 @@ impl<K: std::hash::Hash + Eq> Generational<K> {
 
 #[cfg(test)]
 mod tests {
-    use super::Generational;
+    use super::{Generational, Initializing, after_initializers};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// spec 035 FR10: what waits for slean's initializers runs once, when the one has returned that no other one called: not at the
+    /// end of one of its imports', nor after a later one.
+    #[test]
+    fn what_waits_for_initializers_runs_after_the_first_whole_one() {
+        static RAN: AtomicUsize = AtomicUsize::new(0);
+        let ran = || RAN.load(Ordering::SeqCst);
+        drop(Initializing::begin());
+        after_initializers(|| {
+            // (it initializes modules itself)
+            drop(Initializing::begin());
+            RAN.fetch_add(1, Ordering::SeqCst);
+        });
+        assert_eq!(ran(), 0);
+        let whole = Initializing::begin();
+        for _ in 0..2 {
+            let import = Initializing::begin();
+            drop(Initializing::begin());
+            drop(import);
+            assert_eq!(ran(), 0);
+        }
+        drop(whole);
+        assert_eq!(ran(), 1);
+        drop(Initializing::begin());
+        assert_eq!(ran(), 1);
+    }
 
     /// spec 044 FR18: what is known of a module's initializers is forgotten once a library was
     /// loaded or regions unmapped since (another module's data can then be at the same address).
