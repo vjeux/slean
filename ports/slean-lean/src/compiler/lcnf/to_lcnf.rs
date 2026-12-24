@@ -145,7 +145,7 @@ pub fn eta_if_under_applied(m: &mut ToLcnfM<'_>, e: Expr, arity: &Nat, k: Obj) -
 pub fn visit_app_default_const(m: &mut ToLcnfM<'_>, f: Expr, args: LArray<Expr>) -> Res<Arg> {
     let env = m.inner().inner().env();
     let ExprView::Const { decl_name, us } = f.view() else {
-        return Ok(unreachable("visitAppDefaultConst", 658, 34));
+        return Ok(unreachable("visitAppDefaultConst", 656, 34));
     };
     let (decl_name, us) = (decl_name.clone(), us.clone());
     // `args.mapM`: the same (empty) array object when empty, else the visited arguments in place.
@@ -1197,7 +1197,7 @@ pub fn visit_cases(
     let info = crate::core::rt::monad_env::get_const_info(core, type_name.clone())?;
     let lean_types::lean::declaration::ConstantInfoView::InductInfo { val: ind_val } = info.view()
     else {
-        return Ok(unreachable("visitCases", 739, 55));
+        return Ok(unreachable("visitCases", 737, 55));
     };
     let ind_val = ind_val.clone();
     if cases_info.alt_num_params().is_empty() {
@@ -1218,14 +1218,14 @@ pub fn visit_cases(
         let lean_types::lean::declaration::ConstantInfoView::CtorInfo { val: ctor_val } =
             ctor_info.view()
         else {
-            return Ok(unreachable("visitCases", 747, 64));
+            return Ok(unreachable("visitCases", 745, 64));
         };
         let ctor_type = ctor_val.to_constant_val().r#type().clone();
         // (one alternative at least: checked above)
         let Some(CasesAltInfoView::Ctor { num_fields, .. }) =
             cases_info.alt_num_params().get(0).map(|a| a.view())
         else {
-            return Ok(unreachable("visitCases", 748, 66));
+            return Ok(unreachable("visitCases", 746, 66));
         };
         let num_ctor_fields = idx(num_fields);
         let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
@@ -1523,7 +1523,7 @@ pub fn visit_proj_fn(
         );
     }
     let ExprView::Const { decl_name, us } = e.get_app_fn().view() else {
-        return Ok(unreachable("visitProjFn", 933, 45));
+        return Ok(unreachable("visitProjFn", 922, 45));
     };
     let (decl_name, us) = (decl_name.clone(), us.clone());
     let env = m.inner().inner().env();
@@ -1558,7 +1558,7 @@ pub fn visit_ctor(m: &mut ToLcnfM<'_>, arity: &Nat, e: Expr) -> Res<Arg> {
             let args = LArray::from_vec(e.get_app_args());
             let env = m.inner().inner().env();
             let ExprView::Const { decl_name, us } = f.view() else {
-                return Ok(unreachable("visitCtor", 797, 36));
+                return Ok(unreachable("visitCtor", 795, 36));
             };
             let (decl_name, us) = (decl_name.clone(), us.clone());
             let found = crate::env::environment::find_q(env.clone(), decl_name.clone(), false);
@@ -1716,7 +1716,7 @@ pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                 }
             }
             // A binder type, a metavariable, a bound variable or a sort.
-            _ => unreachable("visitCore", 615, 57),
+            _ => unreachable("visitCore", 613, 57),
         };
         let value = r.clone();
         m.state().update(|s| {
@@ -2733,7 +2733,7 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     use lean_types::lean::aux_recursor::NoConfusionInfoView;
     use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
     let ExprView::Const { decl_name, .. } = e.get_app_fn().view() else {
-        return Ok(unreachable("visitNoConfusion", 869, 42));
+        return Ok(unreachable("visitNoConfusion", 867, 42));
     };
     let decl_name = decl_name.clone();
     let env = m.inner().inner().env();
