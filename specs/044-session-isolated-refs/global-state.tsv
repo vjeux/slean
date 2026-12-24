@@ -36,6 +36,7 @@ slean-base	sync	TAKEN	atomic	process	which places among the waits a thread has (
 slean-base	sync	UNSEEN	thread-local	thread	how many locks this thread holds whose waits nobody sees (spec 044 FR10): a number, no Lean object
 slean-base	sync	WAITS	atomic	process	since when each waiting thread waits (spec 044 FR38), the process's machinery
 slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
+slean-ir	initialized::ran	R	lock	session-scoped	the initializers that ran for [init] constants without native code, each with what it gave, by session, module and constant (spec 015 FR101, spec 044 FR5): a session reads its own, else those outside any
 slean-ir	interp	JIT	once	immutable	whether the JIT runs, read once from the process environment or configuration, before any session
 slean-ir-capi	name_obj	C	once	immutable	each function id's Lean name, made once from its interned name: the same name whatever ran before
 slean-kernel-lean	nbe_bridge::Known::new	NEXT	atomic	process	a counter making stores' ids unique
@@ -290,7 +291,6 @@ slean-ir	interp	LEAN_ENV_FACTORY_INIT	once	immutable	a property of the binary or
 slean-ir	interp::cxx::abi	ABI	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	interp::env_registry	R	lock	process	environments loaded from files, registered for the process's life: stub closures name them by index
 slean-ir	interp::eval_constant_for_init	INTERPS	thread-local	immutable	spec 003 FR22: interpreters over the toolchain's own .ir files for init!'s constants, made while the initializers run (the pristine phase): the same values whatever ran before
-slean-ir	interp::init_globals	C	lock	session-scoped	[init] values by the session that ran the initializer and declaration (spec 044 FR5), a session reading its own
 slean-ir	interp::jit_threshold	T	once	immutable	a tuning value read once from the process environment or configuration, before any session
 slean-ir	interp::session_consts	C	lock	session-scoped	compiled code's constants by session (spec 044 FR27), each held by its session and forgotten when it ends
 slean-ir	interp::last_session_env	C	lock	immutable	a cache whose results are the same whatever ran before: the environment a session recorded last, which compiled code a session that recorded none runs looks up its own callees and constants in (declarations the same in every environment holding them; `[init]` values stay keyed by the running session; spec 044 FR27)
@@ -892,7 +892,7 @@ slean-lean	compiler::main_startup	COMPILE_DECLS_REF	static	session-scoped	a Lean
 slean-lean	compiler::phase_ext_startup	NAME_BEQ	static	immutable	global! reader of l_Lean_Name_instBEq: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::phase_ext_startup	NAME_HASHABLE	static	immutable	global! reader of l_Lean_instHashableName: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler_ir::compiler::init_attr	INITIALIZED	lock	session-scoped	a SessionLocal: the modules whose initializers each session ran (spec 044 FR5)
-slean-lean	compiler_ir::compiler::init_attr	INITS_RUN	lock	session-scoped	a SessionLocal: the [init] declarations each session ran (spec 044 FR5)
+slean-lean	compiler_ir::compiler::init_attr	INITS_RUN	lock	session-scoped	a SessionLocal: the [init] declarations each session ran, by their module (spec 044 FR5, spec 015 FR101)
 slean-lean	compiler_ir::compiler::init_attr	INTERPRETED_MOD_INITS	static	session-scoped	a Lean global cell (l_Lean_interpretedModInits, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	compiler_ir::compiler::init_attr	RUNTIME_ONLY	lock	session-scoped	a SessionLocal: the modules each session's imports took for their runtime only (spec 044 FR5)
 slean-lean	compiler_ir::compiler::init_attr::exempt_scoped_registries	ONCE	once	immutable	exempts the scoped registries once, at start-up
@@ -2585,7 +2585,9 @@ slean-rt-core	init	THREAD_FINALIZERS	thread-local	thread	this thread's finalizer
 slean-rt-core	init	THREAD_STACK_SIZE	atomic	immutable	the threads' default stack size, read from the environment at initialization (`--tstack` is declined by a lake worker: FR12)
 slean-rt-core	init	slean_kernel_reset_heartbeat_hook	static	immutable	a constant marker symbol (lean-patches/0060's contract)
 slean-rt-core	init::check_memory	CALLS	thread-local	thread	this thread's calls of `check_memory` since it last asked for the process's memory, as Lean's C++ keeps them thread_local (g_counter in memory.cpp)
+slean-rt-core	init_watch	CELLS	lock	session-scoped	a SessionLocal: the reference cells that initializers made, by address, each with the number of the one that made it, and which had another one write into theirs (spec 015 FR101)
 slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 011 FR32: the registries' cells no watch counts, registered by the pristine phase
+slean-rt-core	init_watch::one_initializer	GIVEN	atomic	process	a counter making those numbers unique
 slean-rt-core	init_watch	WATCHING	atomic	process	how many threads watch their writes now, the machinery's count
 slean-rt-core	io	APP_NAME	once	immutable	the tool the multi-call binary runs as, set once at start-up
 slean-rt-core	io	CUR_STREAMS	thread-local	thread	the streams this thread set (IO.setStdout and friends), as Lean's C++ keeps them thread_local, with the session whose code set them: no other session's code finds them (spec 044 FR7)
@@ -2765,6 +2767,7 @@ slean-base	natives::note_foreign_code	ONCE	once	process	a library loaded is the 
 slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's bookkeeping: the reset functions of the session caches this thread used (function pointers, no value of any session)
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
 slean-base	regions	FREED	atomic	process	how many times the process freed regions: a cache holding objects from before it moved forgets them, which is right for every session
+slean-base	regions	READING	lock	process	held while someone reads what an environment had that the program may free meanwhile, for which the free waits (spec 003 FR17): no program's code runs under it
 slean-base	toolchain::Toolchain::own_kept	OWN	once	immutable	where the file of this program lies: a process stays the program it was started from
 slean-base	concurrency::start_pool	POOL	once	process	whether rayon's own pool has its size (spec 044 FR28), which a process has once
 slean-base	mem	INTERPRETER_CHECK	once	immutable	the function that asks how much memory the process holds, registered with a limit (`lean -M`), which a process of sessions declines: the same whatever ran before

@@ -30,7 +30,7 @@ type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
 type Res<T> = Result<T, Exception>;
 
 /// `declMapExt` as a persistent extension.
-fn decl_map_ext() -> &'static Ext {
+pub(crate) fn decl_map_ext() -> &'static Ext {
     Ext::cast_ref(crate::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT.get())
 }
 
@@ -199,19 +199,26 @@ pub fn find_by_hashes<'a>(
 /// built alone where they are a pack's deferred ones (spec 017 FR59: a lookup of one declaration
 /// built the module's every declaration), else found in them as `findAtSorted?` finds it.
 fn module_decl(env: &LeanEnvironment, mod_idx: &Nat, decl_name: &Name) -> Option<Decl> {
-    type Find = for<'a> fn(&'a LArray<Decl>, &Name) -> Option<&'a Decl>;
     use crate::env::environment::{imported_module_entries, imported_module_ir_entries};
+    let (inst, ext) = (crate::compiler_ir::unused_inhabited, decl_map_ext());
+    let ir = imported_module_ir_entries(inst(), ext, env, mod_idx);
+    let olean = || imported_module_entries(inst(), ext, env, mod_idx, OLeanLevel::Exported);
+    decl_of_entries(ir, olean, decl_name)
+}
+
+/// The declaration `decl_name` of a module with these `.ir` entries and `.olean` ones, as imported ([`module_decl`]).
+pub(crate) fn decl_of_entries(
+    ir: LArray<Obj>,
+    olean: impl FnOnce() -> LArray<Obj>,
+    decl_name: &Name,
+) -> Option<Decl> {
+    type Find = for<'a> fn(&'a LArray<Decl>, &Name) -> Option<&'a Decl>;
     let one = |entries, find: Find| {
         crate::env::pack_read::module_entry(entries, decl_name, |es| {
             find(LArray::cast_ref(es.as_obj()), decl_name).map(|d| d.clone().into_obj())
         })
     };
-    let (inst, ext) = (crate::compiler_ir::unused_inhabited, decl_map_ext());
-    let ir = imported_module_ir_entries(inst(), ext, env, mod_idx);
-    let found = one(ir, find_ir_entry).or_else(|| {
-        let olean = imported_module_entries(inst(), ext, env, mod_idx, OLeanLevel::Exported);
-        one(olean, find_at_sorted_q_ref)
-    });
+    let found = one(ir, find_ir_entry).or_else(|| one(olean(), find_at_sorted_q_ref));
     found.map(Decl::from_obj)
 }
 

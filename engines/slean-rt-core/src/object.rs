@@ -1433,6 +1433,7 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
     // ref is shared); the old value of a thread-local ref is released.
     // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
+        crate::init_watch::note_write(r);
         let r = crate::session::cell_of(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
@@ -1467,7 +1468,6 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
                     }
                 }
             };
-            crate::init_watch::note_write(r);
             if !old.is_null() {
                 lean_dec(old);
             }
@@ -1475,7 +1475,6 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
             // spec 010 FR59: the ref holds `a` before its old value is released, as the shared
             // ref's swap above has it.
             let old = (*lean_to_ref(r)).m_value;
-            crate::init_watch::note_write(r);
             (*lean_to_ref(r)).m_value = a;
             if !old.is_null() {
                 lean_dec(old);
@@ -1959,16 +1958,15 @@ impl Borrowed<'_> {
         // session uses for `r`, alive while the session lives.
         unsafe {
             Owned::from_raw({
+                crate::init_watch::note_write(r);
                 let r = crate::session::cell_of(r);
                 if ref_maybe_mt(r) {
                     let v = mt_take(mt_ref_val(r));
                     // spec 010 FR61: this thread fills the slot again (`modify`'s put)
                     TAKEN.with(|t| t.borrow_mut().push(r as usize));
-                    crate::init_watch::note_write(r);
                     v
                 } else {
                     let v = (*lean_to_ref(r)).m_value;
-                    crate::init_watch::note_write(r);
                     (*lean_to_ref(r)).m_value = core::ptr::null_mut();
                     v
                 }
@@ -1996,6 +1994,7 @@ impl Borrowed<'_> {
         // lives.
         unsafe {
             Owned::from_raw('raw: {
+                crate::init_watch::note_write(r);
                 let r = crate::session::cell_of(r);
                 if ref_maybe_mt(r) {
                     lean_mark_mt(a);
@@ -2008,7 +2007,6 @@ impl Borrowed<'_> {
                             .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
                             .is_ok()
                         {
-                            crate::init_watch::note_write(r);
                             break 'raw old;
                         }
                     }
@@ -2017,7 +2015,6 @@ impl Borrowed<'_> {
                     if old.is_null() {
                         internal_panic(b"null reference read");
                     }
-                    crate::init_watch::note_write(r);
                     (*lean_to_ref(r)).m_value = a;
                     old
                 }

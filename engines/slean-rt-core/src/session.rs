@@ -1277,8 +1277,13 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
             Some(v) => v
                 .downcast::<T>()
                 .unwrap_or_else(|_| unreachable!("a SessionLocal's value has its type")),
-            None => self.process.get_or_init(|| Arc::new(T::default())).clone(),
+            None => self.of_process().clone(),
         }
+    }
+
+    /// The process's value, whether a session is bound or not.
+    pub fn of_process(&self) -> &Arc<T> {
+        self.process.get_or_init(|| Arc::new(T::default()))
     }
 
     /// `f` on the bound session's value, or on the process's: as [`SessionLocal::get`], without
@@ -1286,7 +1291,7 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
     pub fn with<R>(&'static self, f: impl FnOnce(&T) -> R) -> R {
         let key = self as *const Self as usize;
         let Some(sid) = bound_id() else {
-            return f(self.process.get_or_init(|| Arc::new(T::default())));
+            return f(self.of_process());
         };
         let hit = LOCALS.with(|l| {
             l.borrow()
@@ -1298,7 +1303,7 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
             Some(v) => v,
             None => match self.session_value() {
                 Some(v) => v,
-                None => return f(self.process.get_or_init(|| Arc::new(T::default()))),
+                None => return f(self.of_process()),
             },
         };
         f(v.downcast_ref::<T>()

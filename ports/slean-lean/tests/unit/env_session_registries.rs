@@ -68,12 +68,17 @@ fn sessions_neither_tag_nor_read_the_registries_tags() {
     let write = at(note, "REGISTRANTS.lock()", "note_registrant");
     assert!(guard < write, "a registration is noted in a session");
     let read = body(src, "fn registrants() -> impl Fn(");
-    let guard = at(read, "if process_scope() {", "registrants");
+    let guard = at(read, "if lean_obj::session::bound() {", "registrants");
     let lock = at(read, "REGISTRANTS.lock()", "registrants");
-    assert!(guard < lock, "registrants reads in process scope");
+    assert!(guard < lock, "registrants reads in a session");
+    at(read, "process_scope()", "registrants");
+    let gives = body(src, "fn give_name(");
+    let guard = at(gives, "if lean_obj::session::bound() {", "give_name");
+    let write = at(gives, "REGISTRANTS.lock()", "give_name");
+    assert!(guard < write, "a name is given in a session");
     assert_eq!(
         src.matches("REGISTRANTS.lock()").count(),
-        2,
+        3,
         "nothing else writes or reads REGISTRANTS"
     );
 }

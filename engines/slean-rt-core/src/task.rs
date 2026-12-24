@@ -2049,7 +2049,7 @@ unsafe fn io_promise_new_raw() -> lean_obj_res {
         lean_set_st_header(p, LeanPromise as u32, 0);
         // the promise owns one task token
         (*lean_to_promise(p)).m_result = t;
-        crate::cell_reads::shared(o);
+        crate::cell_reads::made(<Borrowed<'_> as crate::frame::FromC>::from_c(o));
         p
     }
 }

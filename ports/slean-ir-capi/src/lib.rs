@@ -32,6 +32,7 @@ use slean_ir::code::{
 };
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::fileenv::OnDisk;
+use slean_ir::initialized;
 use slean_ir::interp::{
     self, Env, Interp, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
 };
@@ -246,6 +247,45 @@ struct Imports {
     packages: OnceLock<Vec<String>>,
     /// spec 003 FR25: what the process's libraries call by its name in C, as last asked for ([`LeanEnv::bindings`]).
     bindings: slean_base::sync::Mutex<Arc<Bindings>>,
+    /// spec 015 FR101: what is kept of them with what their initializers gave, once one ran.
+    kept: slean_base::sync::Mutex<Option<Arc<Users>>>,
+}
+
+/// spec 015 FR101: the modules of an import but for those of Lean's own library, as [`initialized`] keeps them.
+struct Users {
+    /// The place of each among the imports, and its world.
+    modules: FxMap<FnId, (u32, World)>,
+    /// The functions' names that several modules have ([`Imports::shared`]).
+    shared: slean_ir::code::FxSet<FnId>,
+    /// Their files' (spec 003 FR17: nobody reads it any more once the program has freed regions).
+    code: slean_rt::containers::regions::Kept<
+        slean_lean::compiler_ir::compiler::init_attr::ImportedCode,
+    >,
+}
+
+impl initialized::Builds for Users {
+    fn world(&self, m: FnId) -> Option<World> {
+        self.modules.get(&m).map(|(_, world)| *world)
+    }
+
+    fn is_shared(&self, f: &Name) -> bool {
+        let is = |f: &Name| self.shared.contains(&intern(&f.plain()));
+        is(f) || f.last_str() == Some("_boxed") && is(&f.prefix())
+    }
+
+    fn declared(&self, m: FnId, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
+        let (at, _) = self.modules.get(&m)?;
+        let code = self.code.current()?;
+        let d = code.declaration(*at as usize, &name_obj(intern(f)))?;
+        decoded_decl(d.as_obj(), false)
+    }
+
+    fn initializer(&self, m: FnId, c: &Name) -> Option<Name> {
+        let (at, _) = self.modules.get(&m)?;
+        let code = self.code.current()?;
+        let by = code.initializer(*at as usize, &name_obj(intern(c)))?;
+        Some(decode_name(by.as_obj()))
+    }
 }
 
 /// A module that an environment doesn't import, and one of its modules does ([`Imports::hidden`]).
@@ -1346,6 +1386,7 @@ impl<O: Objects> LeanEnv<O> {
                     exports: Default::default(),
                     packages: Default::default(),
                     bindings: Default::default(),
+                    kept: Default::default(),
                 })
             })
         })
@@ -1942,6 +1983,26 @@ impl<O: Objects> Env for LeanEnv<O> {
         )
     }
 
+    fn builds(&self) -> Option<Arc<dyn initialized::Builds>> {
+        use slean_lean::compiler_ir::compiler::init_attr::ImportedCode;
+        use slean_rt::containers::regions;
+        let imports = self.imports();
+        let mut kept = imports.kept.lock().unwrap();
+        if let Some(its) = kept.as_ref().filter(|its| its.code.current().is_some()) {
+            return Some(its.clone());
+        }
+        let users = (imports.worlds.iter().zip(&imports.leans).zip(0..))
+            .filter(|((_, leans), _)| !**leans)
+            .map(|((world, _), m)| (self.name_at(m), (m, *world)));
+        let its = Arc::new(Users {
+            modules: users.collect(),
+            shared: imports.shared.keys().copied().collect(),
+            code: regions::Kept::new(ImportedCode::of(self.env())),
+        });
+        *kept = Some(its.clone());
+        Some(its)
+    }
+
     fn sorry_dep(&self, f: &Name) -> Option<Name> {
         self.name_query(
             slean_lean::compiler_ir::compiler::ir::compiler_m::get_sorry_dep,
@@ -2512,9 +2573,9 @@ macro_rules! lean_run_init {
                 );
                 let mean = |n| asked_for(env, opts, name_id(n));
                 match catch(|| Ok((mean(d), mean(i)))) {
-                    Ok((decl, init_decl)) => {
-                        with_lean_env(env, opts, decl, |i| interp::run_init(i, decl, init_decl))
-                    }
+                    Ok((decl, init_decl)) => with_lean_env(env, opts, decl, |i| {
+                        interp::run_init(i, decl, init_decl, &HOOKS)
+                    }),
                     Err(msg) => abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(
                         abi::mk_string(&msg),
                     )),
@@ -2556,13 +2617,65 @@ pub unsafe extern "C-unwind" fn slean_run_init_of(
     };
     match catch(mean) {
         Ok((decl, init)) => with_lean_env(env, opts, decl, |i| match init {
-            Some(init) => interp::run_init(i, decl, init),
+            Some(init) => interp::run_init(i, decl, init, &HOOKS),
             None => interp::run_action(i, decl),
         }),
         // SAFETY: building an IO error.
         Err(msg) => unsafe {
             abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&msg)))
         },
+    }
+}
+
+/// What [`interp::run_init`] asks.
+const HOOKS: interp::InitHooks<'static> = interp::InitHooks {
+    did: &slean_rt::init_watch::did,
+    said: &io_error_text,
+};
+
+/// What the `IO.Error` `e` (borrowed) says.
+fn io_error_text(e: Obj) -> String {
+    let e = e as RawLean;
+    // SAFETY: an error that the caller holds.
+    let e = unsafe { lean_obj::ffi::borrow::<LObj>(&e) }.clone();
+    slean_init::system::init::system::io_error::to_string(Value::from_obj(e))
+        .as_str()
+        .to_string()
+}
+
+/// spec 015 FR101: whether the initializer that the imported module `module` has for its `[init]` constant `decl` (`Name`),
+/// or one that does the same, ran where this session's do: 1; 0 where it is to run. Else it can't, after what the one of an
+/// earlier build did, and a new process has to import the module. 2: others changed what it made (wrote into a reference,
+/// say), which a new one would lack. 3: it changed what they made, which would have it twice. 4: that one did the same as
+/// this, and what it registered was replaced since.
+///
+/// # Safety
+/// Called with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn slean_init_ran(env: Obj, opts: Obj, module: u32, decl: Obj) -> u8 {
+    use initialized::InitRan;
+    let n = decl as RawLean;
+    // SAFETY: a valid borrowed `Name`, and objects that outlive it (the caller's contract).
+    let (decl, env_of) = unsafe {
+        let decl = name_of(name_id(lean_obj::ffi::borrow::<LObj>(&n)));
+        (decl, LeanEnv::new(env, opts))
+    };
+    let decl = intern(&env_of.function_of(module, &decl));
+    // (asked for each constant of a later import, where it nearly always ran: no interpreter for that)
+    let ran = catch(|| {
+        let code = env_of.code(decl);
+        Ok(code.map(|code| initialized::has_run(&env_of, &code)))
+    });
+    let ran = match ran {
+        Ok(Some(InitRan::Its)) => InitRan::Its,
+        _ => with_lean_env(env, opts, decl, |i| interp::init_ran(i, decl)),
+    };
+    match ran {
+        InitRan::Its => 1,
+        InitRan::Replaced => 4,
+        InitRan::Not(did) if slean_rt::init_watch::written_by_others(did.number) => 2,
+        InitRan::Not(did) if did.wrote => 3,
+        InitRan::Not(_) => 0,
     }
 }
 
@@ -2675,7 +2788,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 10] {
+pub fn entry_points() -> [*const (); 11] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
@@ -2685,6 +2798,7 @@ pub fn entry_points() -> [*const (); 10] {
         slean_library_init as *const (),
         slean_run_init_of as *const (),
         slean_library_has as *const (),
+        slean_init_ran as *const (),
         // Called by object code only.
         slean_ir::interp::slean_ir_throw as *const (),
         slean_ir::interp::slean_ir_add_heartbeats as *const (),

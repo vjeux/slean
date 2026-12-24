@@ -273,6 +273,9 @@ lean_obj::import! {
     /// spec 015 FR78: runs the `[init]` declaration `decl` of the imported module `module`: `init_decl`, whose
     /// result is its value, or `decl` itself where that is anonymous (slean's `Lean.runInit`).
     fn slean_run_init_of(env: &LeanEnvironment, opts: &lean_types::lean::data::options::Options, module: u32, decl: &Name, init_decl: &Name) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "slean_run_init_of";
+    /// spec 015 FR101: whether the initializer that the imported module `module` has for its `[init]` constant `decl`, or one
+    /// that does the same, ran where this session's do: 1; 0: it is to run; above 1: it is to, and can't (slean's).
+    fn slean_init_ran(env: &LeanEnvironment, opts: &lean_types::lean::data::options::Options, module: u32, decl: &Name) -> u8 = "slean_init_ran";
     /// spec 015 FR77: loads the libraries the files `lists` say, for the bound session (slean's).
     fn slean_library_load(lists: &LArray<LString>, dirs: &LArray<LString>, plugin: u32) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "slean_library_load";
     /// spec 015 FR77: runs the initializer of `module` for `phase` (0 the runtime's, 1 the `meta` one's, 2
@@ -973,16 +976,15 @@ fn run_init_attr_for_mod_inits(
     } else if run_mod_init(module.clone(), &pkg, IRPhases::All)? {
         return Ok(Ran::Something);
     }
-    if !note_module_inits(&module, init_runtime) {
-        // (its initializers ran before: whether it has any was found then)
-        return Ok(Ran::Something);
-    }
-    fn lock<T>(m: &crate::sync::Mutex<T>) -> slean_base::sync::MutexGuard<'_, T> {
-        m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-    let inits_run = INITS_RUN.get();
+    let first = note_module_inits(&module, init_runtime);
+    let runs_first = |decl: &Name| {
+        let inits_run = INITS_RUN.get();
+        let mut run = inits_run.lock().unwrap_or_else(|e| e.into_inner());
+        first && run.insert((dotted(&module), dotted(decl)))
+    };
     let attr = crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get();
     let all = module_entries(&env, mod_idx, attr);
+    let at = mod_idx.to_u64().expect("an imported module's place") as u32;
     for e in &all {
         let (decl, init_decl) = (e.fst(), e.snd());
         if !init_runtime
@@ -991,12 +993,24 @@ fn run_init_attr_for_mod_inits(
         {
             continue;
         }
-        let first = lock(&inits_run).insert((dotted(&module), dotted(decl)));
-        if first && let Some(at) = mod_idx.to_u64() {
-            slean_run_init_of(&env, opts, at as u32, decl, init_decl)?;
+        let run = || {
+            lean_obj::init_watch::one_initializer(|| {
+                slean_run_init_of(&env, opts, at, decl, init_decl)
+            })
+        };
+        if runs_first(decl) {
+            run()?;
+        } else if !matches!(init_decl.view(), NameView::Anonymous) {
+            // spec 015 FR101: the module may have been built again since, with another initializer
+            match slean_init_ran(&env, opts, at, decl) {
+                0 => drop(crate::env::environment::running_an_init_again(run)?),
+                1 => {}
+                why => return Err(cannot_run_again(&module, decl, why)),
+            }
         }
     }
-    Ok(if all.is_empty() {
+    // (else whether it has any was found the first time)
+    Ok(if first && all.is_empty() {
         Ran::Nothing
     } else {
         Ran::Something
@@ -1082,6 +1096,76 @@ static RUNTIME_ONLY: lean_obj::session::SessionLocal<
 static INITS_RUN: lean_obj::session::SessionLocal<
     crate::sync::Mutex<std::collections::BTreeSet<(String, String)>>,
 > = lean_obj::session::SessionLocal::new();
+
+/// spec 015 FR101: the error of an import that has the module `module` in another build than the one before, and can't run
+/// its initializer of the constant `decl`: `why`, as `slean_init_ran` says it.
+fn cannot_run_again(module: &Name, decl: &Name, why: u8) -> IoError {
+    use lean_types::init::system::io_error::ErrorApi as _;
+    let (it, why) = match why {
+        2 => ("another", "others have changed what the one before made"),
+        3 => (
+            "another",
+            "the one before has changed what another one made",
+        ),
+        _ => ("its first", "what that one registered was replaced since"),
+    };
+    IoError::user_error(LString::new(&format!(
+        "module '{}' was built again since this process imported it, with {it} initializer for '{}', and {why}: \
+         a new process can import it",
+        dotted(module),
+        dotted(decl)
+    )))
+}
+
+/// spec 015 FR101: what the modules of an import say of their code: their IR declarations, and what initializes their
+/// constants, as imported and by the modules' places. It holds nothing else of the environment.
+pub struct ImportedCode {
+    /// The entries of the `.ir` files, then those of the `.olean` files.
+    decls: [lean_obj::Shared<LArray<LArray<Obj>>>; 2],
+    inits: [lean_obj::Shared<LArray<LArray<Obj>>>; 2],
+}
+
+impl ImportedCode {
+    pub fn of(env: &LeanEnvironment) -> ImportedCode {
+        use crate::env::environment::{imported_ir_entries, imported_olean_entries};
+        let of = |ext: &PersistentEnvExtension<Obj, Obj, Obj>| {
+            let both = [
+                imported_ir_entries(ext, env),
+                imported_olean_entries(ext, env),
+            ];
+            both.map(lean_obj::Shared::new)
+        };
+        let inits = crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get();
+        ImportedCode {
+            decls: of(super::ir::compiler_m::decl_map_ext()),
+            inits: of(PersistentEnvExtension::cast_ref(inits.ext().as_obj())),
+        }
+    }
+
+    /// The IR declaration of the function `f` that the module at `m` has.
+    pub fn declaration(
+        &self,
+        m: usize,
+        f: &Name,
+    ) -> Option<lean_types::lean::compiler::ir::basic::Decl> {
+        let of = |entries: &lean_obj::Shared<LArray<LArray<Obj>>>| {
+            let its = entries.get().get(m).cloned();
+            its.unwrap_or_else(|| LArray::from_vec(Vec::new()))
+        };
+        let [ir, olean] = &self.decls;
+        super::ir::compiler_m::decl_of_entries(of(ir), || of(olean), f)
+    }
+
+    /// The function that the module at `m` has as the initializer of its constant `c`.
+    pub fn initializer(&self, m: usize, c: &Name) -> Option<Name> {
+        self.inits.iter().find_map(|entries| {
+            let its = crate::env::pack_read::built(entries.get().get(m)?.clone());
+            let mut its = its.iter().map(lean_types::Prod::<Name, Name>::cast_ref);
+            let e = its.find(|e| lean_types::externs::init::prelude::name_beq(e.fst(), c))?;
+            (!matches!(e.snd().view(), NameView::Anonymous)).then(|| e.snd().clone())
+        })
+    }
+}
 
 /// `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
 fn module_entries(
