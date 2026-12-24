@@ -908,12 +908,12 @@ pub(crate) fn run_frontend_with_c(
     if incr_save_file_name_q.get().is_some() || incr_header_save_file_name_q.get().is_some() {
         crate::env::pack_read::keep_memos(true);
     }
-    // spec 023 FR8: a command's info trees are dropped once it is done (not when a snapshot, which
-    // keeps them, is saved).
-    let _batch_info_guard = crate::elab::info_tree::batch::enter_batch(
-        ilean_file_name_q.get().is_some(),
-        incr_save_file_name_q.get().is_none(),
-    );
+    // spec 017 FR48: a theorem's body may come from the proof-term cache (not where a snapshot is saved, which holds its info
+    // trees).
+    let _batch = incr_save_file_name_q
+        .get()
+        .is_none()
+        .then(crate::elab::info_tree::batch::enter_batch);
     // spec 043 FR4: a run saving or loading a snapshot records every command's reads.
     // spec 043 FR1: a cut-off of this run's own (a Lake worker runs several modules' `lean`).
     crate::reuse::batch::reset(

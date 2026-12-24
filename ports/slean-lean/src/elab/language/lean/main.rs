@@ -1314,19 +1314,9 @@ fn elab_and_report(
                             msg_log,
                         );
                     }
-                    // spec 023 FR8: in `run_frontend` without an editor and without `-i`, nobody
-                    // reads `SnapshotLeaf.info_tree_q` after the linters and `trace.Elab.info`:
-                    // each command's tree is dropped now, not at the end of the file. The `.ilean`
-                    // of `-i` is made of all of them (`combine_idents` resolves an alias one command
-                    // makes of another's constant, as `@[to_additive]` does).
-                    if crate::elab::info_tree::batch::is_batch()
-                        && !crate::elab::info_tree::batch::writes_ilean()
-                        && !crate::elab::info_tree::batch::in_full_info()
-                    {
-                        LOption::none()
-                    } else {
-                        LOption::some(info_tree)
-                    }
+                    // (spec 023 FR8: kept to the end of the file, whoever reads it: what a package has put into it lives as
+                    // long as it does)
+                    LOption::some(info_tree)
                 };
                 resolve(
                     &lean_types::init::system::promise::Promise::<
