@@ -207,6 +207,7 @@ slean-rt	containers::id_memo	FILLED	thread-local	thread	a count, a statistic, or
 slean-rt-core	alloc	WordGuard	drop	refused	the thread holds it (`slean_base::sync::held`, `holds_unseen`, the allocator's own count)
 slean-rt-core	alloc::persistent	Back	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-rt-core	frame	Owned	drop	memory	a reference of an object, or an object's memory
+slean-rt-core	io::windows_zones	Calendar	drop	apart	around questions to the ICU that Windows brings, which runs nothing of a user's
 slean-rt-core	init_watch::watching_writes	Restore	drop	undone	it says itself what is to be done (`if_left`)
 slean-rt-core	object::force_thunk	PutBack	drop	as-stock	a thunk whose function ended with an error has neither value nor function, in stock Lean too; the constants that hold one are computed again (`forget_session_consts`)
 slean-rt-core	observe	Outside	drop	apart	what a function of the runtime's says it saw, before it returns
