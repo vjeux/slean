@@ -10,12 +10,12 @@ use lean_types::lean_std::internal::parsec::basic::{
     Error, ErrorApi as _, ErrorView, ParseResult, ParseResultApi as _, ParseResultView,
 };
 
-/// A position's byte offset.
-fn offset(p: &Obj) -> usize {
+/// A position's byte offset: past every text for one that no text has, which only `unsafe` code makes.
+pub(crate) fn offset(p: &Obj) -> usize {
     Nat::cast_ref(p).to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
-fn position(n: usize) -> StringPos {
+pub(crate) fn position(n: usize) -> StringPos {
     StringPos::from_obj(Nat::from_u64(n as u64).into_obj())
 }
 
@@ -52,8 +52,8 @@ pub fn parser_run(p: Obj, s: LString) -> Except<LString, Obj> {
     match r.view() {
         ParseResultView::Success { res, .. } => Except::ok(res.clone()),
         ParseResultView::Error { pos, err } => {
-            let at = Sigma::<LString, StringPos>::cast_ref(pos);
-            let msg = format!("offset {}: {}", offset(at.snd().as_obj()), error_text(err));
+            let at = Sigma::<LString, StringPos>::cast_ref(pos).snd();
+            let msg = format!("offset {}: {}", Nat::cast_ref(at.as_obj()), error_text(err));
             Except::error(LString::new(&msg))
         }
     }
