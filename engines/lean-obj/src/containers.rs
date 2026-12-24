@@ -3,12 +3,12 @@
 use crate::Persistent;
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
-    lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_pop,
-    lean_array_push, lean_array_size, lean_box, lean_dec, lean_ensure_exclusive_array, lean_inc,
-    lean_is_exclusive, lean_is_marked_linear_core, lean_is_persistent, lean_mark_linear_core,
-    lean_object, lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear,
-    lean_string_len, lean_string_mark_linear_core, lean_string_size, lean_string_wcstr,
-    lean_to_array, lean_to_string, string_is_text, string_mark_no_text, string_may_be_no_text,
+    lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_push,
+    lean_array_size, lean_box, lean_dec, lean_ensure_exclusive_array, lean_inc, lean_is_exclusive,
+    lean_is_marked_linear_core, lean_is_persistent, lean_mark_linear_core, lean_object,
+    lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear, lean_string_len,
+    lean_string_mark_linear_core, lean_string_size, lean_string_wcstr, lean_to_array,
+    lean_to_string, string_is_text, string_mark_no_text, string_may_be_no_text,
 };
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -170,6 +170,21 @@ impl<T: Value> LArray<T> {
             let slots = lean_array_cptr(a);
             for (i, x) in v.into_iter().enumerate() {
                 *slots.add(i) = x.into_obj().into_raw();
+            }
+            Obj::from_raw(a)
+        })
+    }
+
+    /// The array of `s`'s elements, each retained, allocated once at its exact size (`Array.extract`'s).
+    pub fn from_slice(s: &[T]) -> Self {
+        let n = s.len();
+        // SAFETY: a fresh array object of size and capacity `n`, each of whose slots takes one reference of its own to
+        // `s`'s element there.
+        Self::from_obj(unsafe {
+            let a = lean_alloc_array(n, n);
+            let slots = lean_array_cptr(a);
+            for (i, x) in s.iter().enumerate() {
+                *slots.add(i) = x.clone().into_obj().into_raw();
             }
             Obj::from_raw(a)
         })
@@ -357,18 +372,18 @@ impl<T: Value> ArrayMut<'_, T> {
         *self.arr = std::mem::take(&mut *self.arr).push(v);
     }
 
-    /// Removes and returns the last element, `None` when empty.
+    /// Removes and returns the last element, `None` when empty (`lean_array_pop` of an array that is held once).
+    #[inline]
     pub fn pop(&mut self) -> Option<T> {
-        let n = self.len();
-        if n == 0 {
-            return None;
-        }
-        let last = self.take(n - 1);
-        let a = std::mem::replace(&mut self.arr.obj, Obj::boxed(0));
-        // SAFETY: lean_array_pop consumes the exclusive array, releases its last slot (box(0)
-        // after `take`) and shrinks it in place.
-        self.arr.obj = unsafe { Obj::from_raw(lean_array_pop(a.into_raw())) };
-        Some(last)
+        let last = self.len().checked_sub(1)?;
+        let a = self.arr.obj.as_raw();
+        // SAFETY: an array object with an element `last` (`len` checks both), exclusive (make_mut): the element's
+        // reference moves out of its slot, which the size says is none from here on, before anyone reads either.
+        Some(T::from_obj(unsafe {
+            let v = *lean_array_cptr(a).add(last);
+            (*lean_to_array(a)).m_size = last;
+            Obj::from_raw(v)
+        }))
     }
 }
 

@@ -226,6 +226,7 @@ pub fn stack_get(st: &SyntaxStack, i: usize) -> Syntax {
 }
 
 /// `panic! "SyntaxStack.{what}: element is inaccessible"`.
+#[cold]
 fn inaccessible(what: &str, line: u64) -> Syntax {
     crate::data::panic::panic_with_pos(
         Syntax::missing(),
@@ -244,12 +245,7 @@ pub fn stack_extract(st: &SyntaxStack, start: usize, stop: usize) -> LArray<Synt
         d.saturating_add(start).min(st.raw().len()),
         d.saturating_add(stop).min(st.raw().len()),
     );
-    // `Array.extract`: one allocation at the exact size
-    let mut a = LArray::with_capacity(e.max(b) - b);
-    for i in b..e.max(b) {
-        a = a.push(st.raw().get(i).cloned().expect("in bounds"));
-    }
-    a
+    LArray::from_slice(&st.raw().as_slice()[b..e.max(b)])
 }
 
 // ---------------------------------------------------------------------------------------------

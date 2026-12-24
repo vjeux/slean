@@ -38,8 +38,7 @@ impl lean_obj::Kind for kinds::Context {
     type View<'a> = ContextView<'a>;
     fn view(o: &lean_obj::Obj) -> ContextView<'_> {
         let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .ctor_of(0, 3, 4)
             .unwrap_or_else(|| panic!("Context: not a Context: {o:?}"));
         ContextView {
             to_cold: <crate::lean::core_m::Cold as lean_obj::Value>::cast_ref(c.field(0)),
@@ -52,7 +51,7 @@ impl lean_obj::Kind for kinds::Context {
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 4))
+        o.ctor_of(0, 3, 4).is_some()
     }
 }
 
@@ -124,8 +123,7 @@ impl ContextApi for Context {
     fn to_cold(&self) -> &crate::lean::core_m::Cold {
         let c = self
             .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .ctor_of(0, 3, 4)
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::core_m::Cold as lean_obj::Value>::cast_ref(c.field(0))
     }
@@ -140,8 +138,7 @@ impl ContextApi for Context {
     fn curr_rec_depth(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .ctor_of(0, 3, 4)
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
@@ -156,8 +153,7 @@ impl ContextApi for Context {
     fn r#ref(&self) -> &crate::init::prelude::Syntax {
         let c = self
             .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .ctor_of(0, 3, 4)
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(2))
     }
@@ -172,8 +168,7 @@ impl ContextApi for Context {
     fn option_flags(&self) -> u16 {
         let c = self
             .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .ctor_of(0, 3, 4)
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u16(0)
     }
@@ -188,8 +183,7 @@ impl ContextApi for Context {
     fn suppress_elab_errors(&self) -> bool {
         let c = self
             .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .ctor_of(0, 3, 4)
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(2) != 0
     }
@@ -204,8 +198,7 @@ impl ContextApi for Context {
     fn is_recording_deps(&self) -> bool {
         let c = self
             .obj()
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .ctor_of(0, 3, 4)
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(3) != 0
     }

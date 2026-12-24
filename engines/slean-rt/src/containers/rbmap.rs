@@ -28,8 +28,7 @@ fn is_leaf(t: &Obj) -> bool {
 /// A node's color and fields, borrowed.
 fn node_ref(t: &Obj) -> (u8, &Obj, &Obj, &Obj, &Obj) {
     let c = t
-        .ctor()
-        .filter(|c| c.tag() == 1 && c.has_shape(4, 1))
+        .ctor_of(1, 4, 1)
         .unwrap_or_else(|| panic!("RBMap: not a node: {t:?}"));
     (c.u8(0), c.field(0), c.field(1), c.field(2), c.field(3))
 }

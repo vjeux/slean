@@ -30,6 +30,72 @@ fn ctor_fields_and_scalars_are_checked() {
     assert!(Obj::boxed(1).ctor().is_none());
 }
 
+/// spec 016 FR17: `ctor_of` gives the constructor that is asked for and nothing else, as the constructor's tag, its number of
+/// fields and its size say one after the other.
+#[test]
+fn one_comparison_tells_a_constructor_from_all_others() {
+    let made = |tag, fields, scalars| {
+        Obj::new_ctor_from(tag, vec![Obj::boxed(1); fields], &vec![7; scalars])
+    };
+    let mut all: Vec<Obj> = vec![
+        Obj::boxed(0),
+        LString::new("abcdefgh").into_obj(),
+        LArray::<Obj>::replicate(2, Obj::boxed(3)).into_obj(),
+        Nat::from_u64(u64::MAX).into_obj(),
+    ];
+    // (the tags above the last constructor's are the other objects')
+    const LAST: u8 = slean_rt::lean::LeanMaxCtorTag;
+    for tag in [0, 1, 2, LAST] {
+        for fields in [0, 1, 2, 255] {
+            all.extend([0, 1, 8, 20].map(|scalars| made(tag, fields, scalars)));
+        }
+    }
+    let mut found = 0;
+    for o in &all {
+        for (tag, fields) in [
+            (0, 0),
+            (0, 2),
+            (1, 2),
+            (2, 1),
+            (LAST, 255),
+            (LAST + 1, 0),
+            (u8::MAX, 0),
+        ] {
+            for scalars in [0, 1, 8, 9, 24, 25] {
+                let want = o
+                    .ctor()
+                    .filter(|c| c.tag() == tag && c.has_shape(fields as usize, scalars));
+                let got = o.ctor_of(tag, fields, scalars);
+                let seen = |c: &lean_obj::obj::Ctor<'_>| (c.tag(), c.num_objs(), c.scalar_size());
+                assert_eq!(got.as_ref().map(seen), want.as_ref().map(seen), "{o:?}");
+                found += got.is_some() as usize;
+            }
+        }
+    }
+    assert!(found > 20, "{found}");
+}
+
+/// spec 016 FR17: an array's last element comes out in place, and a part of an array is one of its own.
+#[test]
+fn arrays_give_their_last_element_and_a_part() {
+    let word = |i: usize| LString::new(&format!("word {i}"));
+    let mut a: LArray<LString> = (0..5).map(word).collect();
+    let part = LArray::from_slice(&a.as_slice()[1..4]);
+    let none = LArray::<LString>::from_slice(&[]);
+    let at = a.as_objs().as_obj().addr();
+    for i in (0..5).rev() {
+        let last = a.make_mut().pop().expect("an element");
+        assert_eq!(last.as_str(), format!("word {i}"));
+        // (nobody else has it: the array let go of it)
+        assert_eq!(last.as_obj().is_exclusive(), !(1..4).contains(&i));
+        assert_eq!((a.len(), a.as_objs().as_obj().addr()), (i, at));
+    }
+    assert!(a.make_mut().pop().is_none() && none.is_empty());
+    let words: Vec<&str> = part.iter().map(|x| x.as_str()).collect();
+    assert_eq!(words, ["word 1", "word 2", "word 3"]);
+    assert!(part.iter().all(|x| x.as_obj().is_exclusive()));
+}
+
 #[test]
 #[should_panic(expected = "field 2 of a constructor with 2 fields")]
 fn out_of_range_fields_panic() {

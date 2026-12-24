@@ -48,8 +48,7 @@ pub(crate) fn is_leaf(t: &Obj) -> bool {
 /// An inner node's fields, borrowed.
 fn node(t: &Obj) -> (&Nat, &Obj, &Obj, &Obj, &Obj) {
     let c = t
-        .ctor()
-        .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
+        .ctor_of(0, 5, 0)
         .unwrap_or_else(|| panic!("Std.TreeMap: not a tree node: {t:?}"));
     let size = Nat::cast_ref(c.field(0));
     (size, c.field(1), c.field(2), c.field(3), c.field(4))

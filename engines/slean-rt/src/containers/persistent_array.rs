@@ -32,8 +32,7 @@ fn node_ref(n: &Obj) -> (bool, &LArray<Obj>) {
 /// are any numbers (spec 002 FR36).
 fn fields(t: &Obj) -> (&Obj, &LArray<Obj>, &Nat, &Nat, usize) {
     let c = t
-        .ctor()
-        .filter(|c| c.tag() == 0 && c.has_shape(4, 8))
+        .ctor_of(0, 4, 8)
         .unwrap_or_else(|| panic!("PersistentArray: not an array: {t:?}"));
     (
         c.field(0),
