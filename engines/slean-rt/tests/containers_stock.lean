@@ -45,6 +45,38 @@ def treeMap : Out Unit := do
         m := m.erase ks[i]
         put (shape m)
 
+open Std.DTreeMap.Internal (Impl)
+open Std.DTreeMap.Internal.Impl in
+partial def anyShape : Impl Nat (fun _ => Nat) → String
+  | .leaf => "."
+  | .inner sz k v l r => s!"({sz} {k}={v} {anyShape l} {anyShape r})"
+
+/-- A tree in no order, its sizes any numbers: small ones, right ones, large ones and ones past a machine word. -/
+def anyTree : Nat → StateM Nat (Impl Nat (fun _ => Nat))
+  | 0 => return .leaf
+  | d + 1 => do
+    let x ← modifyGet fun x => (lcg x, lcg x)
+    if x / 16 % 5 == 0 then return .leaf
+    let l ← anyTree d
+    let r ← anyTree d
+    let y ← modifyGet fun x => (lcg x, lcg x)
+    let sz := match y / 16 % 6 with
+      | 0 => y / 64 % 9
+      | 1 => 2 ^ 63 + y / 64 % 3 - 1
+      | 2 => 2 ^ 64 + y / 64 % 5
+      | 3 => (2 ^ 63 - 1) / 3 + y / 64 % 3
+      | _ => 1 + l.size + r.size
+    return .inner sz (y / 256 % 12) d l r
+
+/-- Lean's own operations, those with the `!`, on trees that aren't maps: what `native_decide` can ask. -/
+def anyTrees : Out Unit := do
+  for seed in [0:3000] do
+    let (t, x) := (anyTree 5).run seed
+    let k := x / 16 % 12
+    put (anyShape (t.insert! k 77))
+    put (anyShape (t.erase! k))
+    put (anyShape (t.filter! fun k' v => (k' + v + x / 1024) % 3 != 0))
+
 partial def rbShape : RBNode Name (fun _ => Nat) → String
   | .leaf => "."
   | .node c l k v r => s!"({if c matches .red then "R" else "B"} {k}={v} {rbShape l} {rbShape r})"
@@ -148,6 +180,7 @@ def persistentArray : Out Unit := do
 def main (args : List String) : IO Unit := do
   let test := match args[0]! with
     | "tree map" => treeMap
+    | "trees of any size" => anyTrees
     | "red-black map" => rbMap
     | "hash map" => hashMap
     | "persistent hash map" => persistentHashMap
