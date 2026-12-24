@@ -185,40 +185,31 @@ pub fn decode_fr_exp(s: LString) -> Prod<Nat, lean_obj::Int> {
 /// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeHexDigit c`.
 #[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeHexDigit", boxed)]
 pub fn decode_hex_digit(c: char) -> Nat {
-    Nat::from_u64(u64::from(hex_digit(c as u32)))
+    Nat::from_u64(hex_digit(c))
 }
 
-fn hex_digit(c: u32) -> u32 {
-    if c <= '9' as u32 {
-        c.wrapping_sub('0' as u32)
-    } else if c <= 'F' as u32 {
-        10u32.wrapping_add(c.wrapping_sub('A' as u32))
-    } else {
-        10u32.wrapping_add(c.wrapping_sub('a' as u32))
+/// `decodeHexDigit c`: of any character. (The difference is a `UInt32`'s, which wraps; the ten is added to a `Nat`.)
+fn hex_digit(c: char) -> u64 {
+    let after = |first: char| u64::from((c as u32).wrapping_sub(first as u32));
+    match c {
+        ..='9' => after('0'),
+        ..='F' => 10 + after('A'),
+        _ => 10 + after('a'),
     }
 }
 
 fn hex_digits(s: &str) -> Nat {
     let sixteen = Nat::from_u64(16);
     s.chars().fold(Nat::from_u64(0), |n, c| {
-        n.mul(&sixteen)
-            .add(&Nat::from_u64(u64::from(hex_digit(c as u32))))
+        n.mul(&sixteen).add(&Nat::from_u64(hex_digit(c)))
     })
 }
 
-/// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeHexDigits s`.
+/// `_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeHexDigits s`: of no text, with Lean's panic, where `s` isn't between two
+/// characters of its string.
 #[lean_obj::lean_export("_private.Lake.Toml.Elab.Value.0.Lake.Toml.decodeHexDigits")]
 pub fn decode_hex_digits(s: lean_types::init::prelude::SubstringRaw) -> Nat {
-    hex_digits(&substring_str(&s))
-}
-
-/// A `Substring.Raw`'s text: its string between the start and stop byte positions.
-fn substring_str(s: &lean_types::init::prelude::SubstringRaw) -> String {
-    let c = s.as_obj().ctor().expect("a Substring.Raw");
-    let text = LString::cast_ref(c.field(0)).as_str();
-    let pos = |i: usize| Nat::cast_ref(c.field(i)).saturating_usize();
-    let (start, stop) = (pos(1).min(text.len()), pos(2).min(text.len()));
-    text.get(start..stop.max(start)).unwrap_or("").to_string()
+    hex_digits(slean_init::core_data::init::data::string::substring::slice_text(&s))
 }
 
 /// `dropInitialNewline`.
@@ -274,12 +265,11 @@ pub(crate) fn decode_radix(spelling: &str, base: u64) -> Nat {
         if c == '_' {
             n
         } else {
-            let d = if base == 16 {
-                hex_digit(c as u32)
-            } else {
-                (c as u32).wrapping_sub('0' as u32)
+            let d = match base {
+                16 => hex_digit(c),
+                _ => u64::from((c as u32).wrapping_sub('0' as u32)),
             };
-            n.mul(&b).add(&Nat::from_u64(u64::from(d)))
+            n.mul(&b).add(&Nat::from_u64(d))
         }
     })
 }
