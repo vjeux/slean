@@ -6,7 +6,9 @@ comes by very often. Until Dec 24, 2026, each of these counted more, and a proof
 - an answer of a type class search was charged as if Lean made all of it anew, also what names only metavariables of the
   question, which are of a lower depth;
 - a term that goes to a `post` of the caller's in `simp` was made for that call, and counted: Lean has it;
-- under a trace option each question asked for every trace class, and that counted.
+- under a trace option each question asked for every trace class, and that counted;
+- `simp` with a rule that permutes compares two terms (`acLt`), and a step on two terms with bound variables, which Lean
+  doesn't reduce first, was charged like one on two that it does.
 
 The number after a name is its count in stock Lean v4.36.0; v4.33 and v4.34 take up to 7% more. -/
 open Lean Meta Elab Command
@@ -91,6 +93,20 @@ run_meta do
   let ctx : Simp.Context ← Simp.mkContext {} (simpTheorems := #[]) (congrTheorems := ← getSimpCongrTheorems)
   cost "a post that changes a term" 21771 <| discard <| Simp.main ty ctx (methods := { post := step })
   cost "a post that changes none" 3078 <| discard <| Simp.main ty ctx (methods := { post := fun _ => return .continue })
+
+/-! A rule that permutes, under binders -/
+opaque K : ((Nat → Nat → Nat) → Nat → Nat → Nat) → Nat
+def bound (n i : Nat) : Expr := match n with
+  | 0 => mkBVar (i % 2)
+  | n + 1 => mkApp2 (mkBVar 2) (bound n (2 * i)) (bound n (i + 1))
+run_meta do
+  let nat := mkConst ``Nat
+  let thms ← ({} : SimpTheorems).addConst ``Nat.mul_left_comm
+  let ctx : Simp.Context ← Simp.mkContext {} (simpTheorems := #[thms]) (congrTheorems := {})
+  let two ← mkArrow nat (← mkArrow nat nat)
+  let lams (e : Expr) := mkLambda `f .default two (mkLambda `a .default nat (mkLambda `b .default nat e))
+  let k (i : Nat) := mkApp (mkConst ``K) (lams (bound 3 i))
+  withLocalDeclD `x nat fun x => cost "a rule that permutes" 319043 <| discard <| simp (mkNatMul (k 0) (mkNatMul (k 1) x)) ctx
 
 /-! A trace option -/
 set_option trace.Meta.Match.debug true in
