@@ -104,6 +104,10 @@ Under `set_option diagnostics true`, Meta's counters of what reductions unfold (
 
 `bv_decide`'s bitblasting and its proof check (`Std.Tactic.BVDecide.Reflect.verifyBVExpr`, `verifyCert` and `LRAT.check`) end the process, as running out of memory does (`INTERNAL PANIC: out of memory`), for an input that slean-sat's flat buffers cannot hold: a bit vector of more than 2^32 bits, or an LRAT problem with 2^31 different atoms, 2^32 clauses, or 2^32 literals and clauses at one time (atoms and signs that clauses share count once). Stock Lean needs many gigabytes of memory for the smallest of these. Every other input gets stock Lean's verdict (spec 028 FR3).
 
+## `bv_decide` certificates on Linux
+
+On Linux, the LRAT certificate that `bv_decide` stores (its `_cert_def` declaration) can differ from stock Lean's for some problems. CaDiCaL sorts with comparators that can tie (`std::sort`, which isn't stable) and goes through an `unordered_set`; the C++ standard library decides the order there. Stock Lean builds CaDiCaL against libc++, while slean's Linux build uses the system's libstdc++, so on such a problem the solver can take another way to another proof. Both proofs are valid, and each is checked when its module is built; the theorem and its statement are the same. macOS and Windows builds use libc++ and write stock Lean's certificates (spec 028 FR5, DEC-9).
+
 ## Errors in interpreted code called from compiled code, on Windows and under `ulimit -v`
 
 An interpreter error (a function without an implementation, an unknown declaration, an incomplete `case`) reaches its handler as in stock Lean, whatever code called the function that fails: `#eval` and `native_decide` report it, and the file goes on. On Windows, under a limit on the address space (`ulimit -v`) and where Linux counts reserved memory in full (`vm.overcommit_memory = 2`) two cases differ. Stock Lean's C++ exception unwinds to the handler there, while a release build of slean, which cannot unwind (`panic = "abort"`), reports the error and ends the file; in a `lake build`, that module alone fails.
