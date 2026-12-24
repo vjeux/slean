@@ -1509,6 +1509,13 @@ fn a_chain_of_successors_without_an_end_ends() {
     output_is_lean_s("endless_successors.lean");
 }
 
+/// spec 014 FR88: a part that two terms share is one without a look into it, as in Lean's kernel, which finds it by its
+/// address: a constant that isn't there is the same twice, 30,000 terms deep as well, and another number is another one.
+#[test]
+fn a_part_that_terms_share_is_not_looked_into() {
+    output_is_lean_s("shared_tails.lean");
+}
+
 /// spec 014 FR84, FR29: metadata is part of a term, as in Lean's kernel, which looks through it at the
 /// head of a term it reduces: 14 declarations whose verdict depends on it, and what `Kernel.whnf`,
 /// `Kernel.check` and `Kernel.isDefEq` answer, their metadata included.

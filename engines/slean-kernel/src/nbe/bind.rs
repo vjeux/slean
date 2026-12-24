@@ -86,7 +86,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.name_vars(t, &mut named)?;
         let mut ty = t;
         for &(e, x, d) in chain.iter().rev() {
-            let used = named.vars.iter().position(|&y| y == x);
+            // (the last ones first: a chain's variables are named from inside out, nearly always)
+            let used = named.vars.iter().rposition(|&y| y == x);
             let x = match used {
                 Some(i) => {
                     named.vars.swap_remove(i);
@@ -122,7 +123,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 if named.bound.contains(&v) {
                 } else if v.0 < named.first.0 {
                     named.older = true;
-                } else if !named.vars.contains(&v) {
+                } else {
                     named.vars.push(v);
                 }
             }
@@ -318,9 +319,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let f = match self.ex(e).shape() {
             Shape::BVar(k) if (k as usize) < i => args.get(i - 1 - k as usize).copied(),
             _ => {
-                let en = self.ex(e);
-                let read = self.vars_read(e, &en);
-                if (0..i as u32).any(|j| self.is_read(&read, j)) {
+                if self.names_first(e, self.number(i)?) {
                     return Ok(v);
                 }
                 let unread: SmallVec<[V; 8]> = SmallVec::from_elem(self.w.unread, i);
@@ -571,7 +570,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// `let x₁ := v₁; … t` with the `let`s the type `t` names, itself or through another, as Lean's
     /// `mk_pi(fvars, r, remove_dead_let)` binds them (local_ctx.cpp, `mk_binding`).
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    fn bind_lets(&mut self, lets: &[(ExprId, V)], t: V) -> R<V> {
+    pub(super) fn bind_lets(&mut self, lets: &[(ExprId, V)], t: V) -> R<V> {
         let Some(&(_, first)) = lets.first() else {
             return Ok(t);
         };
