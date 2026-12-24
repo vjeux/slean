@@ -91,8 +91,8 @@ impl Slean {
         if let Some(l) = &lake {
             parts.push(("lake", hash::file(l)?));
         }
-        // Its library too: the same `lean` without one fails every test (Dec 22, a toolchain built with
-        // `--no-core`), and with it those failures were given back.
+        // Its library too: the same `lean` without one fails every test (Dec 22, a toolchain that had none), and with it
+        // those failures were given back.
         let library = bin.ancestors().nth(2).map(|tc| tc.join(CORE_PACK));
         if let Some(l) = library.filter(|p| p.is_file()) {
             parts.push(("library", hash::file(&l)?));
