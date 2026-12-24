@@ -3399,13 +3399,13 @@ pub fn only_grown(
     before: &LArray<PersistentEnvExtension<Obj, Obj, Obj>>,
     now: &LArray<PersistentEnvExtension<Obj, Obj, Obj>>,
 ) -> bool {
-    let known = before.iter().map(extension_index).max().unwrap_or_default();
     let since = now.iter().skip(before.len()).map(extension_index);
-    before.len() <= now.len()
-        && before.iter().zip(now.iter()).all(|(b, n)| b.ptr_eq(n))
-        && std::iter::once(known)
-            .chain(since)
-            .is_sorted_by(|a, b| a < b)
+    let grown = |known: Option<_>| known.into_iter().chain(since).is_sorted_by(|a, b| a < b);
+    // (most modules register nothing, and whoever holds `before` keeps it from being changed in place)
+    before.as_obj().ptr_eq(now.as_obj())
+        || before.len() <= now.len()
+            && before.iter().zip(now.iter()).all(|(b, n)| b.ptr_eq(n))
+            && grown(before.iter().map(extension_index).max())
 }
 
 /// `invalid environment extension, '…' has already been used`.
