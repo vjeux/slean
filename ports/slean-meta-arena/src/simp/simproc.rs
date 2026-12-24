@@ -709,11 +709,11 @@ fn constructor_app_name<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<O
     if let Some(c) = constructor_app(chk, e)? {
         return Ok(Some(c));
     }
-    // `try … catch _ => return none`: which errors Lean catches here is Meta's answer.
-    let Ok(w) = chk.whnf(e) else {
-        return decline("simp: constructorApp'?: whnf failed");
-    };
-    constructor_app(chk, w)
+    // `try constructorApp? (← whnf e) catch _ => return none`
+    match chk.whnf(e).and_then(|w| constructor_app(chk, w)) {
+        Err(e) if crate::caught(chk, &e) => Ok(None),
+        r => r,
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
