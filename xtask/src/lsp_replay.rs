@@ -58,7 +58,7 @@ const FATAL: u64 = 2;
 
 /// What `--hovers` asks at each place, and the request. (The last two look for the command by its range with the white space
 /// behind it, the first two in every command's information.)
-const ASKED: [(&str, &str); 4] = [
+pub(crate) const ASKED: [(&str, &str); 4] = [
     ("hover", "textDocument/hover"),
     ("definition", "textDocument/definition"),
     ("goal", "$/lean/plainGoal"),
@@ -233,6 +233,27 @@ impl Lsp {
         }
     }
 
+    /// What the server answers to one request, or the error that it answers with.
+    pub(crate) fn ask(
+        &mut self,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+    ) -> Result<Value, String> {
+        let id = self.request(method, params)?;
+        let deadline = Instant::now() + timeout;
+        loop {
+            let v = self.next(deadline)?;
+            if v["id"] == id {
+                return Ok(v
+                    .get("result")
+                    .or(v.get("error"))
+                    .cloned()
+                    .unwrap_or_default());
+            }
+        }
+    }
+
     pub(crate) fn initialize(&mut self, root: &Path, timeout: Duration) -> Result<(), String> {
         let id = self.request(
             "initialize",
@@ -253,7 +274,7 @@ impl Lsp {
     }
 
     /// What the server says at `positions` (LSP line and character) of `uri`, in order: at each what [`ASKED`] names.
-    fn hovers(
+    pub(crate) fn hovers(
         &mut self,
         uri: &str,
         positions: &[(u64, u64)],
@@ -277,7 +298,8 @@ impl Lsp {
         while !ids.is_empty() {
             let v = self.next(deadline)?;
             if let Some(k) = v["id"].as_u64().and_then(|id| ids.remove(&id)) {
-                out[k] = v.get("result").cloned().unwrap_or(Value::Null);
+                let said = v.get("result").or(v.get("error"));
+                out[k] = said.cloned().unwrap_or(Value::Null);
             }
         }
         Ok(out)
@@ -285,7 +307,7 @@ impl Lsp {
 
     /// Drains server messages (answering any server requests) for `gap` without waiting for
     /// `$/lean/fileProgress` done; fails only if the server exits unexpectedly (`--rapid`).
-    fn drain_for(&mut self, gap: Duration) -> Result<(), String> {
+    pub(crate) fn drain_for(&mut self, gap: Duration) -> Result<(), String> {
         let deadline = Instant::now() + gap;
         loop {
             match self.next(deadline) {
@@ -480,7 +502,7 @@ fn reported(
 /// Whether two answers to a hover or a definition request are the same. A definition's `targetRange` is the
 /// whole declaration, or its name alone once the server has read the module's `.ilean`, which it does while
 /// it answers already (Lean's too): a link differs by it only when neither side's is the name.
-fn same_answer(a: &Value, b: &Value) -> bool {
+pub(crate) fn same_answer(a: &Value, b: &Value) -> bool {
     let named = |l: &Value| l["targetRange"] == l["targetSelectionRange"];
     let same_link = |(a, b): (&Value, &Value)| {
         let but_the_range = |l: &Value| {

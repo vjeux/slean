@@ -240,6 +240,10 @@ pub(crate) const TABLE: Table = &[
         "lsp-replay --versions --root tests/lsp-edits --reference {stock}/bin/lean .",
         Full(Lake, 4, Of(&[Editor])),
     ),
+    (
+        "edit-plans --toolchain {toolchain} --stock {stock} --seed {seed}",
+        Full(Lake, 4, Of(&[Editor])),
+    ),
     // The edits below `#print axioms`, with the caches that could keep an earlier answer off.
     (
         "lsp-replay --versions --root tests/lsp-edits --compare --env SLEAN_PROOF_CACHE=0 \
@@ -1090,7 +1094,7 @@ pub(crate) fn no_cores() {
 
 /// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
 /// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
-const HOLD: [(&str, u64); 29] = [
+const HOLD: [(&str, u64); 30] = [
     (
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
         64,
@@ -1120,6 +1124,7 @@ const HOLD: [(&str, u64); 29] = [
     ("other-systems", 16),
     ("rt-tests", 16),
     ("import-plans", 100),
+    ("edit-plans", 37),
     ("kernel-exports", 16),
     ("canary", 24),
     ("lake-cdn-check", 10),

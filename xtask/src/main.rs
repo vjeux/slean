@@ -29,6 +29,7 @@ mod damage_check;
 mod dead_code;
 mod determinism;
 mod dev_core;
+mod edit_plans;
 mod edit_replay;
 mod elab_prof;
 mod elab_smoke;
@@ -214,6 +215,7 @@ fn usage() -> String {
         lake_custom_check::USAGE,
         lowering_diff::USAGE,
         lsp_replay::USAGE,
+        edit_plans::USAGE,
         incr_check::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
@@ -446,6 +448,7 @@ fn main() {
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
+        Some("edit-plans") => edit_plans::run_cmd(args),
         Some("incr-check") => incr_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
