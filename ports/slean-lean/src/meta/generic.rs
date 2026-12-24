@@ -14,6 +14,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::data::monad::Dict;
 use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
@@ -817,92 +818,19 @@ pub fn declaration_for_each_sorry_m(
             )
         },
     );
-    declaration_for_expr_m(&monad, &decl, &g.into_obj())
+    declaration_for_expr_m(monad, decl, g.into_obj())
 }
 
-/// `decl.forExprM f` (Declaration.lean:226, `decl.foldExprM (fun _ a => f a) ()`): `f` on each
-/// type and value in `foldExprM`'s order, chained with `bind`. An axiom is `f type` alone. A
-/// definition, theorem or opaque is `f type` then `f value`. `quotDecl`, `mutualDefnDecl` and
-/// `inductDecl` fold with `foldlM`, so they end in `pure ()`.
-pub fn declaration_for_expr_m(
-    monad: &Monad<Obj>,
-    decl: &lean_types::lean::declaration::Declaration,
-    f: &Obj,
-) -> Obj {
-    use lean_types::lean::declaration::{
-        AxiomValApi as _, ConstantValApi as _, ConstructorApi as _, DeclarationView,
-        DefinitionValApi as _, InductiveTypeApi as _, OpaqueValApi as _, TheoremValApi as _,
-    };
-    let (exprs, trailing_pure): (Vec<Expr>, bool) = match decl.view() {
-        DeclarationView::QuotDecl => (Vec::new(), true),
-        DeclarationView::AxiomDecl { val } => (vec![val.to_constant_val().r#type().clone()], false),
-        DeclarationView::DefnDecl { val } => (
-            vec![val.to_constant_val().r#type().clone(), val.value().clone()],
-            false,
-        ),
-        DeclarationView::ThmDecl { val } => (
-            vec![val.to_constant_val().r#type().clone(), val.value().clone()],
-            false,
-        ),
-        DeclarationView::OpaqueDecl { val } => (
-            vec![val.to_constant_val().r#type().clone(), val.value().clone()],
-            false,
-        ),
-        DeclarationView::MutualDefnDecl { defns } => (
-            defns
-                .iter()
-                .flat_map(|v| [v.to_constant_val().r#type().clone(), v.value().clone()])
-                .collect(),
-            true,
-        ),
-        DeclarationView::InductDecl { types, .. } => (
-            types
-                .iter()
-                .flat_map(|t| {
-                    std::iter::once(t.r#type().clone())
-                        .chain(t.ctors().iter().map(|c| c.r#type().clone()))
-                        .collect::<Vec<_>>()
-                })
-                .collect(),
-            true,
-        ),
-    };
-    let f = Closure::cast_ref(f);
-    let mut acc: Option<Obj> = trailing_pure.then(|| monad_pure(monad, Obj::boxed(0)));
-    for e in exprs.into_iter().rev() {
-        let act = f.apply1(e.into_obj());
-        acc = Some(match acc {
-            None => act,
-            Some(rest) => monad_bind(
-                monad,
-                act,
-                Closure::from_fn_with(vec![rest], 1, |caps, _| caps[0].take()),
-            ),
-        });
-    }
-    acc.unwrap_or_else(|| monad_pure(monad, Obj::boxed(0)))
-}
-
-/// `forEachExpr e f` (Meta/ForEachExpr.lean:76): `forEachExpr' e fun e => do f e; return true`,
-/// generic over the monad's dictionaries.
-pub fn for_each_expr(
+/// `decl.forExprM f`: `decl.foldExprM (fun _ a => f a) ()`.
+fn declaration_for_expr_m(
     monad: Monad<Obj>,
-    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
-    ctl: MonadControlT<Obj, Obj>,
-    e: Expr,
+    decl: lean_types::lean::declaration::Declaration,
     f: Obj,
 ) -> Obj {
-    let visit = Closure::from_fn_with(vec![monad.clone().into_obj(), f], 1, |caps, args| {
-        let f = caps[1].take();
-        let e = args.into_iter().next().expect("the subterm");
-        let monad = Monad::cast_ref(&caps[0]);
-        let fe = Closure::from_obj(f).into_apply1(e);
-        let cont = Closure::from_fn_with(vec![caps[0].clone()], 1, |caps, _| {
-            monad_pure(Monad::cast_ref(&caps[0]), Obj::boxed(1))
-        });
-        monad_bind(monad, fe, cont)
+    let f = Closure::from_fn_with(vec![f], 2, |caps, mut args| {
+        Closure::from_obj(caps[0].take()).into_apply1(args.remove(1))
     });
-    for_each_expr_prime(monad, lift, ctl, e, visit.into_obj())
+    crate::data::util::sorry::declaration_fold_expr_m(monad, decl, f.into_obj(), Obj::boxed(0))
 }
 
 /// A Lean `MetaM` action running the Rust `act` on its captures.
@@ -929,16 +857,38 @@ pub fn default_value_levels_differ() -> lean_types::Option<Expr> {
     )
 }
 
-/// `instantiateStructDefaultValueFn?.go? usedFields e`: each leading lambda's field value from
-/// the Lean `fieldVal?` (in `n`), kept only when its type is defeq to the binder's (lifted);
-/// the body, without an outer `id _ a`, with the fields used.
+/// The action `inferType e`, lifted by the `MonadLiftT MetaM n` dictionary `lift`.
+fn infer_type_in(lift: &Obj, e: Obj) -> Obj {
+    let act = meta_action(vec![e], |m, caps| {
+        m.infer_type(Expr::cast_ref(&caps[0]).clone())
+            .map(Value::into_obj)
+    });
+    lift_meta(Value::cast_ref(lift), act)
+}
+
+/// The action `isDefEq t s`, lifted.
+fn is_def_eq_in(lift: &Obj, t: Obj, s: Obj) -> Obj {
+    let act = meta_action(vec![t, s], |m, caps| {
+        let (t, s) = (Expr::cast_ref(&caps[0]), Expr::cast_ref(&caps[1]));
+        m.is_def_eq(t.clone(), s.clone())
+            .map(|same| Obj::boxed(same as usize))
+    });
+    lift_meta(Value::cast_ref(lift), act)
+}
+
+fn no_value() -> Obj {
+    lean_types::Option::<Obj>::none().into_obj()
+}
+
+/// `instantiateStructDefaultValueFn?.go? usedFields e`, over captures that begin with `[inst, lift, fieldVal?]`: each leading lambda's
+/// field value from the Lean `fieldVal?` (in `n`), kept only when its type is defeq to the binder's; the body, without an outer
+/// `id _ a`, with the fields used.
 fn struct_default_go(
-    monad: &Monad<Obj>,
-    lift: &lean_types::init::prelude::MonadLiftT<Obj, Obj>,
-    field_val: &Obj,
+    c: &[Obj],
     used: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
     e: Expr,
 ) -> Obj {
+    let d = Dict::of(&c[0]);
     let ExprView::Lam {
         binder_name,
         binder_type,
@@ -951,94 +901,50 @@ fn struct_default_go(
             Some(args) => args[1].clone(),
             None => e.clone(),
         };
-        let some = lean_types::Option::some(lean_types::Prod::new(used, r));
-        return monad_pure(monad, some.into_obj());
+        return d.pure(lean_types::Option::some(lean_types::Prod::new(used, r)).into_obj());
     };
-    let fv = Closure::cast_ref(field_val).apply1(binder_name.clone().into_obj());
-    let cont = Closure::from_fn_with(
-        vec![
-            monad.clone().into_obj(),
-            lift.clone().into_obj(),
-            field_val.clone(),
-            used.into_obj(),
-            binder_name.clone().into_obj(),
-            binder_type.clone().into_obj(),
-            body.clone().into_obj(),
-        ],
-        1,
-        |caps, args| {
-            let (binder_type, field_val, cap3, binder_name, body) = (
-                caps[5].take(),
-                caps[2].take(),
-                caps[3].take(),
-                caps[4].take(),
-                caps[6].take(),
-            );
-            let monad = Monad::cast_ref(&caps[0]);
-            let ov =
-                lean_types::Option::<Expr>::from_obj(args.into_iter().next().expect("the value"));
-            let Some(v) = ov.get().cloned() else {
-                return monad_pure(monad, lean_types::Option::<Obj>::none().into_obj());
-            };
-            let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::cast_ref(&caps[1]);
-            let check = meta_action(vec![v.clone().into_obj(), binder_type], |m, caps| {
-                let t = m.infer_type(Expr::cast_ref(&caps[0]).clone())?;
-                let ok = m.is_def_eq(t, Expr::cast_ref(&caps[1]).clone())?;
-                Ok(Obj::boxed(ok as usize))
-            });
-            let cont2 = Closure::from_fn_with(
-                vec![
-                    caps[0].clone(),
-                    caps[1].clone(),
-                    field_val,
-                    cap3,
-                    binder_name,
-                    body,
-                    v.into_obj(),
-                ],
-                1,
-                |caps, args| {
-                    use slean_rt::containers::TreeSetExt as _;
-                    let monad = Monad::cast_ref(&caps[0]);
-                    if args.into_iter().next().and_then(|b| b.unbox()) != Some(1) {
-                        return monad_pure(monad, lean_types::Option::<Obj>::none().into_obj());
-                    }
-                    let used =
-                        lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::cast_ref(
-                            &caps[3],
-                        )
-                        .clone()
-                        .insert(
-                            slean_rt::containers::name::quick_cmp,
-                            Name::cast_ref(&caps[4]).clone(),
-                        );
-                    let b = slean_leanobj::instantiate::instantiate1(
-                        Expr::cast_ref(&caps[5]),
-                        Expr::cast_ref(&caps[6]),
-                    );
-                    struct_default_go(
-                        monad,
-                        lean_types::init::prelude::MonadLiftT::cast_ref(&caps[1]),
-                        &caps[2],
-                        used,
-                        b,
-                    )
-                },
-            );
-            monad_bind(monad, lift_meta(lift, check), cont2)
-        },
-    );
-    monad_bind(monad, fv, cont)
+    let val = Closure::cast_ref(&c[2]).apply1(binder_name.clone().into_obj());
+    let mut caps = c[..3].to_vec();
+    caps.extend([
+        used.into_obj(),
+        binder_name.clone().into_obj(),
+        binder_type.clone().into_obj(),
+        body.clone().into_obj(),
+    ]);
+    d.bind_with(val, caps, |c, val| {
+        let d = Dict::of(&c[0]);
+        let Some(val) = lean_types::Option::<Obj>::cast_ref(&val).get().cloned() else {
+            return d.pure(no_value());
+        };
+        let ty = infer_type_in(&c[1], val.clone());
+        let mut caps = c.to_vec();
+        caps.push(val);
+        d.bind_with(ty, caps, |c, ty| {
+            let same = is_def_eq_in(&c[1], ty, c[5].clone());
+            Dict::of(&c[0]).bind_with(same, c.to_vec(), |c, same| {
+                use slean_rt::containers::TreeSetExt as _;
+                if same.unbox() != Some(1) {
+                    return Dict::of(&c[0]).pure(no_value());
+                }
+                let (name, val) = (Name::cast_ref(&c[4]).clone(), Expr::cast_ref(&c[7]));
+                let b = slean_leanobj::instantiate::instantiate1(Expr::cast_ref(&c[6]), val);
+                let fixed = c[..3].to_vec();
+                let used: lean_types::lean_std::data::tree_set::basic::TreeSet<Name> =
+                    Value::from_obj(c[3].take());
+                let used = used.insert(slean_rt::containers::name::quick_cmp, name);
+                struct_default_go(&fixed, used, b)
+            })
+        })
+    })
 }
 
 names! {
     N_ID = "id";
 }
 
-/// `instantiateStructDefaultValueFn? defaultFn levels? params fieldVal?`, through the caller's
-/// dictionaries: Lean's getConstInfo, the levels (fresh universe metavariables unless given),
-/// the value instantiated and applied to `params` (each checked by defeq when the levels were
-/// not given; `none` at a non-lambda), then `go?` over the field lambdas.
+/// `instantiateStructDefaultValueFn? defaultFn levels? params fieldVal?`, through the caller's dictionaries, each step of Lean's a step
+/// of the caller's monad: `getConstInfo`, the levels (fresh universe metavariables unless given), the value instantiated and applied to
+/// `params` (each checked by defeq when the levels were not given; `none` at a non-lambda), then `go?` over the field lambdas.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Meta.instantiateStructDefaultValueFn?", erased = [0], boxed, red_arg(x1, x2, x3, x4, x6, x7, x8, x9))]
 pub fn instantiate_struct_default_value_fn_q(
@@ -1052,88 +958,108 @@ pub fn instantiate_struct_default_value_fn_q(
     params: lean_obj::LArray<Expr>,
     field_val: Obj,
 ) -> Obj {
-    let get_info = crate::env::monad_env::get_const_info(monad.clone(), env_inst, err, default_fn);
-    let cont = Closure::from_fn_with(
-        vec![
-            monad.clone().into_obj(),
-            lift.into_obj(),
-            levels.into_obj(),
-            params.into_obj(),
-            field_val,
-        ],
-        1,
-        |caps, args| {
-            let (levels, params, field_val) = (caps[2].take(), caps[3].take(), caps[4].take());
-            let monad = Monad::cast_ref(&caps[0]);
-            let lift = lean_types::init::prelude::MonadLiftT::<Obj, Obj>::cast_ref(&caps[1]);
-            let cinfo = args.into_iter().next().expect("the constant");
-            // `levels?.getDM (mkFreshLevelMVarsFor cinfo)` and the value: one lifted action.
-            let prep = meta_action(vec![cinfo, levels, params], |m, caps| {
-                let cinfo = lean_types::lean::declaration::ConstantInfo::cast_ref(&caps[0]);
-                let levels = lean_types::Option::<lean_types::List<Level>>::cast_ref(&caps[1]);
-                let given = levels.get().is_some();
-                let us = match levels.get() {
-                    Some(us) => us.clone(),
-                    None => crate::meta::meta_basic::mk_fresh_level_mvars_for(m, cinfo),
-                };
-                let n_params = crate::data::vocab::declaration::level_params(cinfo)
-                    .iter()
-                    .count();
-                if us.iter().count() != n_params {
-                    return Ok(default_value_levels_differ().into_obj());
-                }
-                let mut val = crate::env::core_m_ops::instantiate_value_level_params(
+    use crate::data::monad::{done, go_on, state, state_parts};
+    use lean_types::lean::declaration::ConstantInfo;
+    type Levels = lean_types::List<Level>;
+    let d = Dict::new(&monad);
+    let info = crate::env::monad_env::get_const_info(monad.clone(), env_inst, err, default_fn);
+    let caps = vec![
+        monad.into_obj(),
+        lift.into_obj(),
+        field_val,
+        levels.into_obj(),
+        params.into_obj(),
+    ];
+    d.bind_with(info, caps, |c, info| {
+        let d = Dict::of(&c[0]);
+        // `levels?.getDM (mkFreshLevelMVarsFor cinfo)`
+        let us = match lean_types::Option::<Obj>::cast_ref(&c[3]).get() {
+            Some(us) => d.pure(us.clone()),
+            None => {
+                let act = meta_action(vec![info.clone()], |m, caps| {
+                    let info = ConstantInfo::cast_ref(&caps[0]);
+                    Ok(crate::meta::meta_basic::mk_fresh_level_mvars_for(m, info).into_obj())
+                });
+                lift_meta(Value::cast_ref(&c[1]), act)
+            }
+        };
+        let mut caps = c.to_vec();
+        caps.push(info);
+        d.bind_with(us, caps, |c, us| {
+            let d = Dict::of(&c[0]);
+            let of = crate::data::vocab::declaration::level_params(ConstantInfo::cast_ref(&c[5]));
+            if Levels::cast_ref(&us).iter().count() != of.iter().count() {
+                // (the report, and the default in every monad: `pure none`)
+                return d.pure(default_value_levels_differ().into_obj());
+            }
+            let act = meta_action(vec![c[5].clone(), us], |m, caps| {
+                let info = ConstantInfo::cast_ref(&caps[0]);
+                let us = Levels::cast_ref(&caps[1]).clone();
+                crate::env::core_m_ops::instantiate_value_level_params(
                     m.core_mut(),
-                    cinfo,
+                    info,
                     us,
                     false,
-                )?;
-                for param in lean_obj::LArray::<Expr>::cast_ref(&caps[2]).iter() {
+                )
+                .map(Value::into_obj)
+            });
+            let val = lift_meta(Value::cast_ref(&c[1]), act);
+            d.bind_with(val, c[..5].to_vec(), |c, val| {
+                let d = Dict::of(&c[0]);
+                let params = lean_obj::LArray::<Obj>::from_obj(c[4].clone());
+                let caps = vec![c[1].clone(), c[3].clone()];
+                let all = d.for_with(params, state(None, val), caps, |d, c, param, s| {
+                    let (_, val) = state_parts(s);
                     let ExprView::Lam {
                         binder_type, body, ..
-                    } = val.view()
+                    } = Expr::cast_ref(&val).view()
                     else {
-                        return Ok(lean_types::Option::<Expr>::none().into_obj());
+                        return d.pure(done(state(Some(no_value()), val)));
                     };
-                    let (t, b) = (binder_type.clone(), body.clone());
-                    if !given {
-                        let pt = m.infer_type(param.clone())?;
-                        if !m.is_def_eq(pt, t)? {
-                            return Ok(lean_types::Option::<Expr>::none().into_obj());
+                    let applied = |body: &Expr, param: &Obj| {
+                        let val =
+                            slean_leanobj::instantiate::instantiate1(body, Expr::cast_ref(param));
+                        go_on(state(None, val.into_obj()))
+                    };
+                    if lean_types::Option::<Obj>::cast_ref(&c[1]).get().is_some() {
+                        return d.pure(applied(body, &param));
+                    }
+                    let ty = infer_type_in(&c[0], param.clone());
+                    let caps = vec![
+                        d.inst(),
+                        c[0].clone(),
+                        binder_type.clone().into_obj(),
+                        body.clone().into_obj(),
+                        param,
+                        val.clone(),
+                    ];
+                    d.bind_with(ty, caps, move |c, ty| {
+                        let same = is_def_eq_in(&c[1], ty, c[2].clone());
+                        Dict::of(&c[0]).bind_with(same, c.to_vec(), move |c, same| {
+                            Dict::of(&c[0]).pure(match same.unbox() {
+                                Some(1) => applied(Expr::cast_ref(&c[3]), &c[4]),
+                                _ => done(state(Some(no_value()), c[5].take())),
+                            })
+                        })
+                    })
+                });
+                d.bind_with(all, c[..3].to_vec(), |c, s| {
+                    let (r, val) = state_parts(s);
+                    match r {
+                        Some(r) => Dict::of(&c[0]).pure(r),
+                        None => {
+                            let used = slean_rt::containers::TreeSetExt::empty();
+                            struct_default_go(c, used, Expr::from_obj(val))
                         }
                     }
-                    val = slean_leanobj::instantiate::instantiate1(&b, param);
-                }
-                Ok(lean_types::Option::some(val).into_obj())
-            });
-            let cont2 = Closure::from_fn_with(
-                vec![caps[0].clone(), caps[1].clone(), field_val],
-                1,
-                |caps, args| {
-                    let monad = Monad::cast_ref(&caps[0]);
-                    let ov = lean_types::Option::<Expr>::from_obj(
-                        args.into_iter().next().expect("the value"),
-                    );
-                    let Some(val) = ov.get().cloned() else {
-                        return monad_pure(monad, lean_types::Option::<Obj>::none().into_obj());
-                    };
-                    struct_default_go(
-                        monad,
-                        lean_types::init::prelude::MonadLiftT::cast_ref(&caps[1]),
-                        &caps[2],
-                        slean_rt::containers::TreeSetExt::empty(),
-                        val,
-                    )
-                },
-            );
-            monad_bind(monad, lift_meta(lift, prep), cont2)
-        },
-    );
-    monad_bind(&monad, get_info, cont)
+                })
+            })
+        })
+    })
 }
 
-/// forEachExpr' context shared by its closures: the caller's `Monad`, `MonadLiftT MetaM` and
-/// `MonadControlT MetaM` dictionaries, `fn`, and the cache reference (`MonadCacheT Expr Unit`).
+/// forEachExpr' context shared by its closures: the caller's `Monad`, the `MonadLiftT (ST IO.RealWorld)` that `forEachExpr'` makes
+/// ([`lift_st_by_meta`]), the caller's `MonadControlT MetaM`, `fn`, and the cache reference (`MonadCacheT Expr Unit`).
 type FeCtx = lean_obj::LArray<Obj>;
 
 fn fe_monad(ctx: &FeCtx) -> &Monad<Obj> {
@@ -1148,15 +1074,28 @@ fn fe_ctl(ctx: &FeCtx) -> &MonadControlT<Obj, Obj> {
 fn fe_fn(ctx: &FeCtx) -> &Obj {
     ctx.get(3).unwrap_or_else(|| unreachable!())
 }
-fn fe_cache(ctx: &FeCtx) -> &Obj {
-    ctx.get(4).unwrap_or_else(|| unreachable!())
+fn fe_cache(ctx: &FeCtx) -> &FeRef {
+    FeRef::cast_ref(ctx.get(4).unwrap_or_else(|| unreachable!()))
 }
 
-type FeCache = lean_types::lean_std::data::hash_set::basic::HashSet<Expr>;
-type FeRef = lean_types::init::system::st::Ref<Obj, FeCache>;
+type FeCache = lean_types::lean_std::data::hash_map::basic::HashMap<Expr, Obj>;
+type FeRef = lean_types::init::system::st::Ref<Obj, Obj>;
 
-/// `forEachExpr' input fn` (Lean.Meta.ForEachExpr), through the caller's dictionaries: a fresh
-/// expression cache, then `visit input`.
+/// `MonadLiftT (ST IO.RealWorld) m` as `forEachExpr'` makes it of the caller's `MonadLiftT MetaM m`: `fun x => liftM (m := MetaM) (liftM x)`.
+fn lift_st_by_meta(
+    lift: &lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+) -> lean_types::init::prelude::MonadLiftT<Obj, Obj> {
+    let by = Closure::from_fn_with(vec![lift.clone().into_obj()], 2, |caps, mut args| {
+        let act = meta_action(vec![args.remove(1)], |_, caps| {
+            Ok(Closure::cast_ref(&caps[0]).apply1(Obj::boxed(0)))
+        });
+        lift_meta(Value::cast_ref(&caps[0]), act)
+    });
+    Value::from_obj(by.into_obj())
+}
+
+/// `forEachExpr' input fn` (Lean.Meta.ForEachExpr), through the caller's dictionaries: `visit input |>.run`, a fresh expression cache
+/// in a reference around the walk (`StateRefT'.run'`).
 pub fn for_each_expr_prime(
     monad: Monad<Obj>,
     lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
@@ -1164,94 +1103,76 @@ pub fn for_each_expr_prime(
     input: Expr,
     f: Obj,
 ) -> Obj {
-    // `MonadCacheT.run`: the cache is created when the action runs.
-    let mk = meta_action(vec![], |_, _| {
-        use slean_rt::containers::HashSetExt as _;
-        Ok(slean_init::system::init::system::io::mk_ref(
-            ::lean_obj::retype(FeCache::empty()),
-        ))
+    use slean_rt::containers::HashMapExt as _;
+    let lift = lift_st_by_meta(&lift);
+    let caps = vec![
+        monad.clone().into_obj(),
+        lift.clone().into_obj(),
+        ctl.into_obj(),
+        f,
+        input.into_obj(),
+    ];
+    let walk = Closure::from_fn_with(caps, 1, |caps, mut args| {
+        let mut ctx: Vec<Obj> = take_all(&mut caps[..4]).collect();
+        ctx.push(args.remove(0));
+        fe_visit(
+            &lean_obj::LArray::from_vec(ctx),
+            Expr::cast_ref(&caps[4]).clone(),
+        )
     });
-    let k = Closure::from_fn_with(
-        vec![
-            monad.clone().into_obj(),
-            lift.clone().into_obj(),
-            ctl.into_obj(),
-            f,
-            input.into_obj(),
-        ],
-        1,
-        |caps, args| {
-            let r = args.into_iter().next().expect("the cache");
-            let ctx = lean_obj::LArray::from_vec(vec![
-                caps[0].take(),
-                caps[1].take(),
-                caps[2].take(),
-                caps[3].take(),
-                r,
-            ]);
-            fe_visit(&ctx, Expr::cast_ref(&caps[4]).clone())
-        },
-    );
-    monad_bind(&monad, lift_meta(&lift, mk), k)
+    let cache = FeCache::empty().into_obj();
+    slean_init::core_data::init::control::state_ref::run_prime(monad, lift, walk.into_obj(), cache)
 }
 
 /// `forEachExpr'.visit e`: `checkCache e` around `fn e` and, when it says so, the children
 /// (binders through visitForall/visitLambda/visitLet, which create the free variables).
 fn fe_visit(ctx: &FeCtx, e: Expr) -> Obj {
-    let check = meta_action(
-        vec![fe_cache(ctx).clone(), e.clone().into_obj()],
-        |_, caps| {
-            use slean_rt::containers::HashSetExt as _;
-            let set: FeCache =
-                lean_types::externs::init::system::st::r_ref_get_(FeRef::cast_ref(&caps[0]));
-            Ok(Obj::boxed(set.contains(Expr::cast_ref(&caps[1])) as usize))
-        },
-    );
-    let k = Closure::from_fn_with(
+    use slean_init::system::init::control::state_ref;
+    use slean_rt::containers::HashMapExt as _;
+    let d = Dict::new(fe_monad(ctx));
+    // `MonadCache.findCached? e`: `do let c ← getCache; pure (c.get? e)`
+    let cache = state_ref::get(fe_lift(ctx).clone(), fe_cache(ctx));
+    let found = d.bind_with(cache, vec![d.inst(), e.clone().into_obj()], |c, cache| {
+        let b = FeCache::cast_ref(&cache)
+            .get(Expr::cast_ref(&c[1]))
+            .cloned();
+        Dict::of(&c[0]).pure(lean_types::Option::from_option(b).into_obj())
+    });
+    d.bind_with(
+        found,
         vec![ctx.clone().into_obj(), e.into_obj()],
-        1,
-        |caps, args| {
-            let ctx = FeCtx::cast_ref(&caps[0]);
-            let monad = fe_monad(ctx);
-            if args.into_iter().next().and_then(|b| b.unbox()) == Some(1) {
-                return monad_pure(monad, Obj::boxed(0));
+        |c, found| {
+            let ctx = FeCtx::cast_ref(&c[0]);
+            let d = Dict::new(fe_monad(ctx));
+            if let Some(b) = lean_types::Option::<Obj>::cast_ref(&found).get() {
+                return d.pure(b.clone());
             }
-            let run = Closure::cast_ref(fe_fn(ctx)).apply1(caps[1].clone());
-            let k2 =
-                Closure::from_fn_with(vec![caps[0].clone(), caps[1].clone()], 1, |caps, args| {
-                    let ctx = FeCtx::cast_ref(&caps[0]);
-                    let monad = fe_monad(ctx);
-                    let e = Expr::cast_ref(&caps[1]).clone();
-                    let body = if args.into_iter().next().and_then(|b| b.unbox()) == Some(1) {
-                        fe_children(ctx, &e)
-                    } else {
-                        monad_pure(monad, Obj::boxed(0))
-                    };
-                    let k3 = Closure::from_fn_with(
-                        vec![caps[0].clone(), caps[1].clone()],
-                        1,
-                        |caps, _| {
-                            let e = caps[1].take();
-                            let ctx = FeCtx::cast_ref(&caps[0]);
-                            // `MonadCache.cache e ()`.
-                            let ins = meta_action(vec![fe_cache(ctx).clone(), e], |_, caps| {
-                                use slean_rt::containers::HashSetExt as _;
-                                let r = FeRef::cast_ref(&caps[0]);
-                                let set: FeCache =
-                                    lean_types::externs::init::system::st::r_ref_take(r);
-                                let set = set.insert(Expr::cast_ref(&caps[1]).clone());
-                                let _ = lean_types::externs::init::system::st::r_ref_put_(r, set);
-                                Ok(Obj::boxed(0))
-                            });
-                            lift_meta(fe_lift(ctx), ins)
-                        },
-                    );
-                    monad_bind(monad, body, k3)
+            let run = Closure::cast_ref(fe_fn(ctx)).apply1(c[1].clone());
+            let body = d.bind_with(run, c.to_vec(), |c, below| {
+                let ctx = FeCtx::cast_ref(&c[0]);
+                match below.unbox() {
+                    Some(1) => fe_children(ctx, Expr::cast_ref(&c[1])),
+                    _ => monad_pure(fe_monad(ctx), Obj::boxed(0)),
+                }
+            });
+            d.bind_with(body, c.to_vec(), |c, b| {
+                let e = c[1].take();
+                let ctx = FeCtx::cast_ref(&c[0]);
+                // `MonadCache.cache e b`: `modify fun s => s.insert e b`
+                let put = Closure::from_fn_with(vec![e, b.clone()], 1, |c, mut args| {
+                    let (e, b) = (Expr::from_obj(c[0].take()), c[1].take());
+                    let cache = FeCache::from_obj(args.remove(0)).insert(e, b);
+                    lean_types::Prod::<Obj, Obj>::new(Obj::boxed(0), cache.into_obj()).into_obj()
                 });
-            monad_bind(monad, run, k2)
+                let put =
+                    state_ref::modify_get(fe_lift(ctx).clone(), put.into_obj(), fe_cache(ctx));
+                let d = Dict::new(fe_monad(ctx));
+                d.bind_with(put, vec![d.inst(), b], |c, _| {
+                    Dict::of(&c[0]).pure(c[1].take())
+                })
+            })
         },
-    );
-    monad_bind(fe_monad(ctx), lift_meta(fe_lift(ctx), check), k)
+    )
 }
 
 fn fe_children(ctx: &FeCtx, e: &Expr) -> Obj {
