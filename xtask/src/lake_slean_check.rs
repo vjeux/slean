@@ -25,6 +25,7 @@ mod imports_again;
 #[cfg(unix)]
 mod leanc_commands;
 mod left_tasks;
+mod links;
 mod loaded_later;
 #[cfg(unix)]
 mod long_names;
@@ -7703,6 +7704,20 @@ fn step_143(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 145 of [`run`].
+fn step_145(check: &Check) -> Result<(), String> {
+    // 145. Directories that Lake removes, and that are links (spec 031 FR137): see [`links`].
+    let dir = check.scratch.join("links");
+    let wrong = links::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        145,
+        "where Lake removes a directory that's a link, the link goes and nothing that it leads to (FR137)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8219,6 +8234,7 @@ const STEPS: &[Step] = &[
     (142, step_142),
     #[cfg(unix)]
     (143, step_143),
+    (145, step_145),
     (131, step_131),
     (139, step_139),
     (98, step_98),
