@@ -132,7 +132,8 @@ pub fn elab_do_let_or_reassign_with(
             m,
             hint,
             elab_cont,
-            move |m, body| dm::run(m, elab_body.clone(), vec![body.into_obj()]),
+            // (`elabBody` is a `TermElabM` function, unlike `k`.)
+            move |m, body| dm::run_term(m, elab_body.clone(), vec![body.into_obj()]),
             &Syntax::missing(),
         )?,
     ))

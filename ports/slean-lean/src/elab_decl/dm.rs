@@ -229,6 +229,13 @@ pub fn run(m: &mut DoElabM<'_>, x: Obj, args: Vec<Obj>) -> R<Obj> {
         .map_err(Exception::from_obj)
 }
 
+/// `x args` for a `TermElabM` action, from `DoElabM` (`liftM`).
+pub fn run_term(m: &mut DoElabM<'_>, x: Obj, args: Vec<Obj>) -> R<Obj> {
+    Closure::from_obj(x)
+        .into_call(term(m), args)
+        .map_err(Exception::from_obj)
+}
+
 /// `x args` for a `MetaM` action, from `DoElabM` (`liftM`).
 pub fn run_meta(m: &mut DoElabM<'_>, x: Obj, args: Vec<Obj>) -> R<Obj> {
     Closure::from_obj(x)
