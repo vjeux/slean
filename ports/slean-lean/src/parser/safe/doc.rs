@@ -1337,10 +1337,10 @@ impl Emph {
         }
     }
     /// The most delimiters that an opener may have here: more than a text has are as good as `usize::MAX`.
-    fn get(self, ctxt: &InlineCtxt) -> Option<usize> {
+    fn get(self, ctxt: &InlineCtxt) -> Option<&Nat> {
         match self {
-            Emph::Emph => ctxt.emph_depth().get().map(Nat::saturating_usize),
-            Emph::Bold => ctxt.bold_depth().get().map(Nat::saturating_usize),
+            Emph::Emph => ctxt.emph_depth().get(),
+            Emph::Bold => ctxt.bold_depth().get(),
         }
     }
     fn set(self, ctxt: &InlineCtxt, depth: usize) -> InlineCtxt {
@@ -1361,9 +1361,9 @@ fn emph_opener(e: Emph, ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) ->
             c,
             s,
         ),
-        Some(0 | 1) => mk_error(s, &format!("Can't {} here", e.what())),
+        Some(d) if *d <= Nat::small(1) => mk_error(s, &format!("Can't {} here", e.what())),
         Some(d) => at_most_fn(
-            d - 1,
+            d.sub(&Nat::small(1)).saturating_usize(),
             move |c, s| satisfy(|y| y == x as u32, &x.to_string(), c, s),
             &format!("at most {d} {}", e.plural()),
             c,

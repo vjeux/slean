@@ -731,16 +731,19 @@ pub fn is_sub_prefix_of_aux(
     a1: &Decls,
     a2: &Decls,
     except: &lean_obj::LArray<Expr>,
-    i: u64,
-    j: u64,
+    i: Nat,
+    j: Nat,
 ) -> bool {
     // Both arrays are read in order from `i` and `j`: borrowed in one walk each, where `decls[i]`
     // descended the tree and cloned the declaration at every step.
-    let (e1, e2) = (parr::elem_refs(as_parr(a1)), parr::elem_refs(as_parr(a2)));
+    let elems = |a| parr::elems_by_index(as_parr(a));
+    let (Some(e1), Some(e2)) = (elems(a1), elems(a2)) else {
+        return is_sub_prefix_by_index(a1, a2, except, i, j);
+    };
     fn decl(o: &Obj) -> Option<&LocalDecl> {
         LOption::<LocalDecl>::cast_ref(o).get()
     }
-    let (mut i, mut j) = (i as usize, j as usize);
+    let (mut i, mut j) = (i.saturating_usize(), j.saturating_usize());
     loop {
         let Some(o1) = e1.get(i) else {
             return true;
@@ -769,13 +772,49 @@ pub fn is_sub_prefix_of_aux(
     }
 }
 
+/// [`is_sub_prefix_of_aux`] step by step as Lean has it, for arrays that a program has put together by hand.
+#[cold]
+fn is_sub_prefix_by_index(
+    a1: &Decls,
+    a2: &Decls,
+    except: &lean_obj::LArray<Expr>,
+    mut i: Nat,
+    mut j: Nat,
+) -> bool {
+    let one = Nat::small(1);
+    while &i < a1.size() {
+        let d1 = at(a1, &i);
+        let left_out = |d: &LocalDecl| {
+            let f = fvar_id_ref(d);
+            except
+                .iter()
+                .any(|x| crate::data::vocab::expr::fvar_id_bang(x) == *f)
+        };
+        let Some(d1) = d1.get().filter(|d| !left_out(d)) else {
+            i = i.add(&one);
+            continue;
+        };
+        if &j >= a2.size() {
+            return false;
+        }
+        if at(a2, &j)
+            .get()
+            .is_some_and(|d2| fvar_id_ref(d2) == fvar_id_ref(d1))
+        {
+            i = i.add(&one);
+        }
+        j = j.add(&one);
+    }
+    true
+}
+
 /// `LocalContext.isSubPrefixOf l₁ l₂ exceptFVars`.
 pub fn is_sub_prefix_of(
     l1: &LocalContext,
     l2: &LocalContext,
     except: &lean_obj::LArray<Expr>,
 ) -> bool {
-    is_sub_prefix_of_aux(decls(l1), decls(l2), except, 0, 0)
+    is_sub_prefix_of_aux(decls(l1), decls(l2), except, Nat::small(0), Nat::small(0))
 }
 
 /// `LocalDecl.replaceFVarId fvarId e d`: `fvarId` replaced by `e` in the type and value, unless
@@ -834,13 +873,7 @@ pub mod odb_entries {
         j: Nat,
     ) -> bool {
         let (a1, a2) = (Decls::from_obj(a1.clone()), Decls::from_obj(a2.clone()));
-        super::is_sub_prefix_of_aux(
-            &a1,
-            &a2,
-            except,
-            i.to_u64().unwrap_or(u64::MAX),
-            j.to_u64().unwrap_or(u64::MAX),
-        )
+        super::is_sub_prefix_of_aux(&a1, &a2, except, i, j)
     }
     /// `Lean.LocalContext.isSubPrefixOf`.
     #[lean_obj::lean_export("Lean.LocalContext.isSubPrefixOf", boxed)]

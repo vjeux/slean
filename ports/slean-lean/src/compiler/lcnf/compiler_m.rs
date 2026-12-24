@@ -551,7 +551,7 @@ pub(crate) fn rec_depth(m: &CompilerM<'_>) -> (usize, usize) {
 
 /// `Nat` + 1, for counters that stay small (`nextIdx`, a name generator's index).
 fn succ(n: &Nat) -> Nat {
-    Nat::from_u64(n.to_u64().expect("a counter beyond 64 bits") + 1)
+    n.add(&Nat::small(1))
 }
 
 /// `findParam?`.

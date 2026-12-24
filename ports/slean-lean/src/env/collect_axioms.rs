@@ -232,19 +232,9 @@ pub fn exported_find_q(
     let Some(entries) = s.imported_module_entries().get(idx) else {
         return LOption::none();
     };
-    // `binSearch (c, #[]) (Name.quickLt ·.1 ·.1)`.
     let entries: &LArray<Prod<Name, LArray<Name>>> = LArray::cast_ref(entries.as_obj());
-    let (mut lo, mut hi) = (0usize, entries.len());
-    while lo < hi {
-        let mid = (lo + hi) / 2;
-        let e = entries.get(mid).expect("in bounds");
-        match quick_cmp(e.fst(), c) {
-            std::cmp::Ordering::Less => lo = mid + 1,
-            std::cmp::Ordering::Greater => hi = mid,
-            std::cmp::Ordering::Equal => return LOption::some(e.snd().clone()),
-        }
-    }
-    LOption::none()
+    let entry = crate::compiler_ir::bin_search_named(entries, c);
+    LOption::from_option(entry.map(|e| e.snd().clone()))
 }
 
 /// `runM env x` (private): `x` run with the environment and an empty state, its value.

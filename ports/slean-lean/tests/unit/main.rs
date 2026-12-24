@@ -31,6 +31,7 @@ mod elab_linter_info_summary;
 mod elab_linter_registries;
 mod elab_parse_imports_fast;
 mod elab_proof_cache;
+mod elab_quotation_elab;
 mod elab_scoped;
 mod env_digest_of;
 mod env_fs_view;
