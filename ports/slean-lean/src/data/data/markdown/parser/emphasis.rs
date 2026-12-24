@@ -25,15 +25,15 @@ use lean_types::prelude::*;
 
 type LOption<T> = lean_types::Option<T>;
 
-/// A small Lean `Nat` as a `usize` (a larger one saturates: no index or length reaches it).
-fn small(n: &Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
+/// `n % 3`.
+fn mod3(n: &Nat) -> usize {
+    n.modulo(&Nat::small(3)).saturating_usize()
 }
 
 /// `p.nextn n`: `n` characters after `p`, stopping at the end of `s`.
-pub fn nextn(b: &[u8], p: usize, n: usize) -> usize {
+fn nextn(b: &[u8], p: usize, n: &Nat) -> usize {
     let mut p = p;
-    for _ in 0..n {
+    for _ in 0..n.saturating_usize() {
         if p >= b.len() {
             break;
         }
@@ -43,17 +43,18 @@ pub fn nextn(b: &[u8], p: usize, n: usize) -> usize {
 }
 
 /// `delimiterSubslice p n`'s bounds: the `n` delimiter characters at `p`.
-fn delimiter_bounds(b: &[u8], p: usize, n: usize) -> (usize, usize) {
+fn delimiter_bounds(b: &[u8], p: usize, n: &Nat) -> (usize, usize) {
     (p, nextn(b, p, n))
 }
 
 /// A `DelimSequence`: a run of `*`, `_` (or `$`) delimiter characters, classified by the
-/// flanking rules.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// flanking rules. Its length is a number of any size, as are a frame's numbers and a state's: only a sequence that the
+/// tokenizer made has as many characters.
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Seq {
     pub start: usize,
     pub ch: char,
-    pub orig_len: usize,
+    pub orig_len: Nat,
     pub can_open: bool,
     pub can_close: bool,
 }
@@ -64,18 +65,18 @@ impl Seq {
         Seq {
             start: pos_offset(d.start_pos()),
             ch: char::from_u32(d.ch()).unwrap_or('A'),
-            orig_len: small(d.orig_len()),
+            orig_len: d.orig_len().clone(),
             can_open: d.can_open(),
             can_close: d.can_close(),
         }
     }
 
     /// The Lean sequence of these fields.
-    pub fn to_lean(self) -> DelimSequence {
+    pub fn to_lean(&self) -> DelimSequence {
         DelimSequence::mk(
             pos_at(self.start),
             self.ch as u32,
-            Nat::small(self.orig_len),
+            self.orig_len.clone(),
             self.can_open,
             self.can_close,
         )
@@ -127,14 +128,14 @@ pub fn push_tok_text(out: &mut Vec<Tok>, text_start: usize, pos: usize) {
 
 /// An `OpenerFrame`: an opening delimiter sequence on the stack whose characters have not all
 /// been matched; its still-unmatched characters are a text inline of the output at `out_idx`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 struct Frame {
     ch: char,
     start: usize,
-    orig_len: usize,
-    remaining: usize,
+    orig_len: Nat,
+    remaining: Nat,
     can_close: bool,
-    out_idx: usize,
+    out_idx: Nat,
 }
 
 impl Frame {
@@ -142,21 +143,21 @@ impl Frame {
         Frame {
             ch: char::from_u32(f.ch()).unwrap_or('A'),
             start: pos_offset(f.start_pos()),
-            orig_len: small(f.orig_len()),
-            remaining: small(f.remaining()),
+            orig_len: f.orig_len().clone(),
+            remaining: f.remaining().clone(),
             can_close: f.can_close(),
-            out_idx: small(f.out_idx()),
+            out_idx: f.out_idx().clone(),
         }
     }
 
-    fn to_lean(self) -> OpenerFrame {
+    fn to_lean(&self) -> OpenerFrame {
         OpenerFrame::mk(
             self.ch as u32,
             pos_at(self.start),
-            Nat::small(self.orig_len),
-            Nat::small(self.remaining),
+            self.orig_len.clone(),
+            self.remaining.clone(),
             self.can_close,
-            Nat::small(self.out_idx),
+            self.out_idx.clone(),
         )
     }
 
@@ -165,10 +166,10 @@ impl Frame {
         Frame {
             ch: 'A',
             start: 0,
-            orig_len: 0,
-            remaining: 0,
+            orig_len: Nat::small(0),
+            remaining: Nat::small(0),
             can_close: false,
-            out_idx: 0,
+            out_idx: Nat::small(0),
         }
     }
 }
@@ -180,8 +181,8 @@ impl Frame {
 struct DState {
     delimiters: Vec<Frame>,
     output: Vec<Inline>,
-    math_openers: Vec<(usize, usize, usize)>,
-    openers_bottom: [usize; 12],
+    math_openers: Vec<(usize, Nat, Nat)>,
+    openers_bottom: [Nat; 12],
 }
 
 impl DState {
@@ -191,18 +192,13 @@ impl DState {
             delimiters: Vec::new(),
             output: Vec::new(),
             math_openers: Vec::new(),
-            openers_bottom: [0; 12],
+            openers_bottom: std::array::from_fn(|_| Nat::small(0)),
         }
     }
 
     fn of(st: &DelimiterMatchState) -> DState {
-        let mut openers_bottom = [0; 12];
-        for (b, n) in openers_bottom
-            .iter_mut()
-            .zip(st.openers_bottom().to_array().iter())
-        {
-            *b = small(n);
-        }
+        // (a `Vector Nat 12`: its size is a proof's)
+        let bottoms = st.openers_bottom().to_array();
         DState {
             delimiters: st.delimiters().iter().map(Frame::of).collect(),
             output: st.output().iter().cloned().collect(),
@@ -211,10 +207,10 @@ impl DState {
                 .iter()
                 .map(|m| {
                     let rest = m.snd();
-                    (pos_offset(m.fst()), small(rest.fst()), small(rest.snd()))
+                    (pos_offset(m.fst()), rest.fst().clone(), rest.snd().clone())
                 })
                 .collect(),
-            openers_bottom,
+            openers_bottom: std::array::from_fn(|k| bottoms.as_slice()[k].clone()),
         }
     }
 
@@ -225,21 +221,17 @@ impl DState {
             LArray::from_vec(
                 self.math_openers
                     .iter()
-                    .map(|&(p, len, idx)| {
-                        Prod::new(pos_at(p), Prod::new(Nat::small(len), Nat::small(idx)))
-                    })
+                    .map(|(p, len, idx)| Prod::new(pos_at(*p), Prod::new(len.clone(), idx.clone())))
                     .collect(),
             ),
-            Vector::mk(LArray::from_vec(
-                self.openers_bottom.iter().map(|&n| Nat::small(n)).collect(),
-            )),
+            Vector::mk(LArray::from_vec(self.openers_bottom.to_vec())),
         )
     }
 
     /// `delimiters.back!`: the top of the stack, or the default frame and `back!`'s panic.
     fn top(&self) -> Frame {
         match self.delimiters.last() {
-            Some(f) => *f,
+            Some(f) => f.clone(),
             None => {
                 lean_obj::lean_h::panic_fn_borrowed(
                     &Frame::default().to_lean().into_obj(),
@@ -287,22 +279,22 @@ fn coalesce_text(s: &Slice, inlines: &[Inline]) -> Vec<Inline> {
 /// `bottomKey seq`: the kind of a closer, from its character, its original length modulo 3 and
 /// whether it can also open.
 fn bottom_key(seq: &Seq) -> usize {
-    (if seq.ch == '*' { 0 } else { 6 }) + (seq.orig_len % 3) * 2 + usize::from(seq.can_open)
+    (if seq.ch == '*' { 0 } else { 6 }) + mod3(&seq.orig_len) * 2 + usize::from(seq.can_open)
 }
 
 /// `findMatchingOpener stack seq bottom`: the index of the topmost opener above `bottom` that
 /// the closer `seq` can match, honoring the rule about lengths that are a multiple of 3.
-fn find_matching_opener(stack: &[Frame], seq: &Seq, bottom: usize) -> Option<usize> {
+fn find_matching_opener(stack: &[Frame], seq: &Seq, bottom: &Nat) -> Option<usize> {
     let mut i = stack.len();
+    let bottom = bottom.saturating_usize();
     while i > bottom {
         i -= 1;
         let opener = &stack[i];
         if opener.ch == seq.ch {
-            let len_sum = opener.orig_len + seq.orig_len;
+            let (opened, closing) = (mod3(&opener.orig_len), mod3(&seq.orig_len));
             let both_can_both = opener.can_close || seq.can_open;
-            let blocked = both_can_both
-                && len_sum % 3 == 0
-                && (opener.orig_len % 3 != 0 || seq.orig_len % 3 != 0);
+            let blocked =
+                both_can_both && (opened + closing) % 3 == 0 && (opened != 0 || closing != 0);
             if !blocked {
                 return Some(i);
             }
@@ -324,14 +316,14 @@ impl DState {
         b: &[u8],
         ch: char,
         start: usize,
-        orig_len: usize,
-        remaining: usize,
+        orig_len: Nat,
+        remaining: Nat,
         can_close: bool,
     ) {
         let size = self.delimiters.len();
-        let out_idx = self.output.len();
+        let out_idx = Nat::small(self.output.len());
         self.output
-            .push(text_inline(delimiter_bounds(b, start, remaining)));
+            .push(text_inline(delimiter_bounds(b, start, &remaining)));
         self.delimiters.push(Frame {
             ch,
             start,
@@ -340,8 +332,16 @@ impl DState {
             can_close,
             out_idx,
         });
-        for b in self.openers_bottom.iter_mut() {
-            *b = (*b).min(size);
+        self.lower_bottoms(size);
+    }
+
+    /// The bounds above `size` lowered to it: `openersBottom.map (min · size)`.
+    fn lower_bottoms(&mut self, size: usize) {
+        let size = Nat::small(size);
+        for b in &mut self.openers_bottom {
+            if *b > size {
+                *b = size.clone();
+            }
         }
     }
 
@@ -361,8 +361,9 @@ impl DState {
         close_delim: Subslice,
     ) {
         let opener = self.top();
-        let new_rem = opener.remaining.saturating_sub(small(match_len));
-        let from = opener.out_idx.saturating_add(1).min(self.output.len());
+        let new_rem = opener.remaining.sub(match_len);
+        let out_idx = opener.out_idx.saturating_usize();
+        let from = out_idx.saturating_add(1).min(self.output.len());
         let content = LArray::from_vec(coalesce_text(s, &self.output[from..]));
         let wrapped = if *match_len == Nat::small(2) {
             Inline::bold(open_delim, content, close_delim)
@@ -370,16 +371,16 @@ impl DState {
             Inline::italic(open_delim, content, close_delim)
         };
         self.math_openers
-            .retain(|&(_, _, out_idx)| out_idx <= opener.out_idx);
+            .retain(|(_, _, out_idx)| *out_idx <= opener.out_idx);
         self.delimiters.pop();
-        if new_rem == 0 {
-            self.output.truncate(opener.out_idx);
+        if new_rem.is_zero() {
+            self.output.truncate(out_idx);
             self.output.push(wrapped);
         } else {
             self.output.truncate(from);
             // `set!` at the opener's index: out of bounds, the output is unchanged.
-            if let Some(slot) = self.output.get_mut(opener.out_idx) {
-                *slot = text_inline(delimiter_bounds(slice_bytes(s), opener.start, new_rem));
+            if let Some(slot) = self.output.get_mut(out_idx) {
+                *slot = text_inline(delimiter_bounds(slice_bytes(s), opener.start, &new_rem));
             } else {
                 lean_obj::lean_h::panic_fn_borrowed(
                     &LArray::from_vec(self.output.clone()).into_obj(),
@@ -405,16 +406,17 @@ impl DState {
     /// when it can open, else text.
     fn process_delim_sequence(&mut self, s: &Slice, seq: Seq) {
         let b = slice_bytes(s);
-        let mut seq_rem = seq.orig_len;
+        let two = Nat::small(2);
+        let mut seq_rem = seq.orig_len.clone();
         let mut seq_start = seq.start;
         if seq.can_close {
             let key = bottom_key(&seq);
-            while seq_rem > 0 {
-                match find_matching_opener(&self.delimiters, &seq, self.openers_bottom[key]) {
+            while !seq_rem.is_zero() {
+                match find_matching_opener(&self.delimiters, &seq, &self.openers_bottom[key]) {
                     None => {
                         // No opener on the stack can match this kind of closer: later searches
                         // for the same kind start above the current stack.
-                        self.openers_bottom[key] = self.delimiters.len();
+                        self.openers_bottom[key] = Nat::small(self.delimiters.len());
                         break;
                     }
                     Some(idx) => {
@@ -422,32 +424,31 @@ impl DState {
                             self.abandon_opener();
                         }
                         let opener = self.top();
-                        let match_len = if opener.remaining >= 2 && seq_rem >= 2 {
-                            2
+                        let match_len = if opener.remaining >= two && seq_rem >= two {
+                            two.clone()
                         } else {
-                            1
+                            Nat::small(1)
                         };
-                        let open_at =
-                            nextn(b, opener.start, opener.remaining.saturating_sub(match_len));
-                        let (oa, ob) = delimiter_bounds(b, open_at, match_len);
-                        let (ca, cb) = delimiter_bounds(b, seq_start, match_len);
+                        let open_at = nextn(b, opener.start, &opener.remaining.sub(&match_len));
+                        let (oa, ob) = delimiter_bounds(b, open_at, &match_len);
+                        let (ca, cb) = delimiter_bounds(b, seq_start, &match_len);
                         self.close_matched(
                             s,
-                            &Nat::small(match_len),
+                            &match_len,
                             Subslice::mk(pos_at(oa), pos_at(ob)),
                             Subslice::mk(pos_at(ca), pos_at(cb)),
                         );
-                        seq_rem -= match_len;
-                        seq_start = nextn(b, seq_start, match_len);
+                        seq_rem = seq_rem.sub(&match_len);
+                        seq_start = nextn(b, seq_start, &match_len);
                     }
                 }
             }
         }
-        if seq_rem > 0 {
+        if !seq_rem.is_zero() {
             if seq.can_open {
                 self.open_delimiter(b, seq.ch, seq_start, seq.orig_len, seq_rem, seq.can_close);
             } else {
-                self.emit(text_inline(delimiter_bounds(b, seq_start, seq_rem)));
+                self.emit(text_inline(delimiter_bounds(b, seq_start, &seq_rem)));
             }
         }
     }
@@ -457,31 +458,28 @@ impl DState {
     /// source), and every pending opener is discarded; one that can open becomes a pending
     /// opener; any other is text.
     fn process_math_sequence(&mut self, src: &Src, seq: Seq) {
-        let dollars = delimiter_bounds(src.b, seq.start, seq.orig_len);
+        let dollars = delimiter_bounds(src.b, seq.start, &seq.orig_len);
         if seq.can_close
-            && let Some(&(open_start, open_len, out_idx)) = self.math_openers.last()
+            && let Some((open_start, open_len, out_idx)) = self.math_openers.last().cloned()
             && open_len == seq.orig_len
         {
-            let open_dollars = delimiter_bounds(src.b, open_start, open_len);
-            let content = src.lines_between(nextn(src.b, open_start, open_len), seq.start);
+            let open_dollars = delimiter_bounds(src.b, open_start, &open_len);
+            let content = src.lines_between(nextn(src.b, open_start, &open_len), seq.start);
             let math = Inline::math(
                 src.subslice(open_dollars.0, open_dollars.1),
                 lean_types::lean::data::markdown::inline::MathContent::mk(content),
                 src.subslice(dollars.0, dollars.1),
-                seq.orig_len == 2,
+                seq.orig_len == Nat::small(2),
             );
             self.delimiters.retain(|f| f.out_idx < out_idx);
-            self.output.truncate(out_idx);
+            self.output.truncate(out_idx.saturating_usize());
             self.output.push(math);
-            let size = self.delimiters.len();
-            for b in self.openers_bottom.iter_mut() {
-                *b = (*b).min(size);
-            }
+            self.lower_bottoms(self.delimiters.len());
             self.math_openers.clear();
             return;
         }
         if seq.can_open {
-            let out_idx = self.output.len();
+            let out_idx = Nat::small(self.output.len());
             self.output.push(text_inline(dollars));
             self.math_openers.push((seq.start, seq.orig_len, out_idx));
         } else {
@@ -498,8 +496,8 @@ pub fn process_emphasis_toks(src: &Src, toks: &[Tok]) -> Vec<Inline> {
     for tok in toks {
         match tok {
             Tok::Inline(inl) => st.emit(inl.clone()),
-            Tok::Delim(seq) if seq.ch == '$' => st.process_math_sequence(src, *seq),
-            Tok::Delim(seq) => st.process_delim_sequence(src.s, *seq),
+            Tok::Delim(seq) if seq.ch == '$' => st.process_math_sequence(src, seq.clone()),
+            Tok::Delim(seq) => st.process_delim_sequence(src.s, seq.clone()),
         }
     }
     st.finalize(src.s)
@@ -540,7 +538,7 @@ pub fn push_tok_text_export(
 )]
 fn delimiter_subslice(s: &Slice, p: SlicePos, n: Nat) -> Subslice {
     let b = slice_bytes(s);
-    let end = nextn(b, pos_offset(&p), small(&n));
+    let end = nextn(b, pos_offset(&p), &n);
     Subslice::mk(p, pos_at(end))
 }
 
@@ -625,8 +623,8 @@ fn open_delimiter_export(
         slice_bytes(s),
         ch,
         pos_offset(&start_pos),
-        small(&orig_len),
-        small(&remaining),
+        orig_len,
+        remaining,
         can_close,
     );
     delim_m(unit(), &d)
@@ -699,7 +697,7 @@ fn find_matching_opener_export(
     bottom: &Nat,
 ) -> LOption<Nat> {
     let stack: Vec<Frame> = stack.iter().map(Frame::of).collect();
-    LOption::from_option(find_matching_opener(&stack, &Seq::of(seq), small(bottom)).map(Nat::small))
+    LOption::from_option(find_matching_opener(&stack, &Seq::of(seq), bottom).map(Nat::small))
 }
 
 /// `processDelimSequence seq`.

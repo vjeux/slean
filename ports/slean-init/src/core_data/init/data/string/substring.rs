@@ -126,17 +126,21 @@ pub fn substring_extract_impl(ss: SubstringRaw, b2: PosRaw, e2: PosRaw) -> Subst
 /// through `toSlice?.get!` (an invalid substring panics, then reads as empty).
 #[lean_obj::lean_export("Substring.Raw.Internal.allImpl", symbol = "lean_substring_all", boxed)]
 pub fn substring_all_impl(ss: SubstringRaw, p: Obj) -> bool {
+    let p = Closure::cast_ref(&p);
+    substring_all(&ss, |c| p.apply1(Obj::boxed(c as usize)).unbox() == Some(1))
+}
+
+/// `ss.all p`; `ss.any p` is `!ss.all (!p ·)`.
+pub fn substring_all(ss: &SubstringRaw, mut p: impl FnMut(u32) -> bool) -> bool {
     let s = ss.str();
     let (b, e) = (ss.start_pos().byte_idx(), ss.stop_pos().byte_idx());
     if !(rt::is_valid_pos(s, b) && rt::is_valid_pos(s, e) && b <= e) {
         panic_message("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
         return true;
     }
-    let p = Closure::cast_ref(&p);
     let mut i = b.clone();
     while &i < e {
-        let c = rt::utf8_get(s, &i);
-        if p.apply1(Obj::boxed(c as usize)).unbox() != Some(1) {
+        if !p(rt::utf8_get(s, &i)) {
             return false;
         }
         i = rt::utf8_next(s, &i);

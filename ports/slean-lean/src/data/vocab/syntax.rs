@@ -10,7 +10,7 @@ use lean_types::init::prelude::{
 use lean_types::lean::syntax::{Range, RangeApi, Traverser, TraverserApi};
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
-use slean_init::core_data::init::data::string::substring;
+use slean_init::core_data::init::data::string::substring::{self, substring_all};
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -1167,7 +1167,8 @@ pub fn erase_quote_macro_scopes(stx: &Syntax) -> Syntax {
             val,
             preresolved,
         } => {
-            if substring_raw_contains(raw_val, '@') {
+            // `rawVal.contains '@'`
+            if !substring_all(raw_val, |c| c != u32::from('@')) {
                 stx.clone()
             } else {
                 Syntax::ident(
@@ -1190,21 +1191,6 @@ pub fn erase_quote_macro_scopes(stx: &Syntax) -> Syntax {
 #[lean_obj::lean_export("Lean.Syntax.eraseQuoteMacroScopes")]
 pub fn entry_erase_quote_macro_scopes(stx: Syntax) -> Syntax {
     erase_quote_macro_scopes(&stx)
-}
-/// `s.contains c` for a raw substring: whether `c` occurs between its two positions.
-pub fn substring_raw_contains(s: &SubstringRaw, c: char) -> bool {
-    let v = s.view();
-    let (b, e) = (
-        v.start_pos.byte_idx().to_u64(),
-        v.stop_pos.byte_idx().to_u64(),
-    );
-    let text = v.str.as_str();
-    match (b, e) {
-        (Some(b), Some(e)) if b < e => text
-            .get(b as usize..(e as usize).min(text.len()))
-            .is_some_and(|t| t.contains(c)),
-        _ => false,
-    }
 }
 /// `Syntax.replaceM updateLeadingAux stx` in `StateM String.Pos.Raw` (`updateLeading`'s
 /// specialization, from the position `s`): the syntax with its tokens' leading text re-split, and

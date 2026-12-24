@@ -86,13 +86,13 @@ fn key_beq(a: &Key, b: &Key) -> bool {
 }
 
 /// `createNodes keys v i`: the chain of `keys[i:]` ending in the node holding `v`.
-fn create_nodes(keys: &LArray<Key>, v: &Obj, i: usize) -> Trie<Obj> {
+fn create_nodes(keys: &LArray<Key>, v: &Obj, i: lean_obj::Nat) -> Trie<Obj> {
     // v4.37: `.suffix keys i v`, one node for the whole tail. `getMatch` takes the subterm at a
     // star key of a suffix without computing the subterm's key (`matchesSuffix`), so the trie's
     // shape decides which keys a lookup computes, as well as what it finds.
     {
         use lean_types::lean::meta::discr_tree::types::TrieApi as _;
-        Trie::suffix(keys.clone(), lean_obj::Nat::small(i), v.clone())
+        Trie::suffix(keys.clone(), i, v.clone())
     }
 }
 
@@ -238,7 +238,10 @@ fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>)
             let (k, c) = (Key::from_obj(k), Trie::<Obj>::from_obj(c));
             if i < keys.len() {
                 let ki = keys.get(i).cloned().unwrap_or_else(|| unreachable!());
-                let x = || Child::new(ki.clone(), create_nodes(keys, v, i + 1));
+                let x = || {
+                    let rest = create_nodes(keys, v, lean_obj::Nat::small(i + 1));
+                    Child::new(ki.clone(), rest)
+                };
                 let arr = bin_insert_m(LArray::from_vec(vec![Child::new(k, c)]), &ki, |_| x(), x);
                 discr_trie_node(LArray::new(), arr)
             } else {
@@ -273,7 +276,10 @@ fn insert_aux(beq: Beq<'_>, keys: &LArray<Key>, v: &Obj, i: usize, t: Trie<Obj>)
                             }
                             Child::from_obj(p)
                         },
-                        || Child::new(k.clone(), create_nodes(keys, v, i + 1)),
+                        || {
+                            let rest = create_nodes(keys, v, lean_obj::Nat::small(i + 1));
+                            Child::new(k.clone(), rest)
+                        },
                     );
                     c.set(1, cs.into_obj());
                 } else {
@@ -325,7 +331,7 @@ pub fn insert_key_value_with(
             d.into_obj(),
         );
     let root = root.alter(k, |o| match o {
-        None => Some(create_nodes(keys, &v, 1)),
+        None => Some(create_nodes(keys, &v, lean_obj::Nat::small(1))),
         Some(c) => Some(insert_aux(beq, keys, &v, 1, c)),
     });
     DiscrTree::mk(root)
@@ -897,7 +903,7 @@ pub mod exports {
     /// `createNodes keys v i`.
     #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.createNodes", erased = [0], red_arg(x1, x2, x3))]
     pub fn create_nodes(keys: LArray<Key>, v: Obj, i: lean_obj::Nat) -> Trie<Obj> {
-        super::create_nodes(&keys, &v, i.to_u64().map_or(usize::MAX, |n| n as usize))
+        super::create_nodes(&keys, &v, i)
     }
     /// `insertAux keys v i t` with `[BEq α]`.
     pub fn insert_aux(

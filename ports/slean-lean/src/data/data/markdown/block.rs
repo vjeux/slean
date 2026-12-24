@@ -13,6 +13,7 @@ use lean_types::lean::data::markdown::block::{
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, Option as LOption, OptionApi};
+use slean_init::core_data::init::data::string::defs::push_n;
 
 use crate::data::data::markdown::{inline, inline_source, lines};
 
@@ -100,9 +101,10 @@ pub fn fence_char_to_char(f: FenceChar) -> char {
 /// `VerbatimLine.text line`: `leadingSpaces` spaces, then the source.
 #[lean_obj::lean_export("Lean.Markdown.VerbatimLine.text", boxed)]
 pub fn verbatim_line_text(s: &Slice, line: VerbatimLine) -> LString {
-    let text = lines::subslice_copy(s, line.source());
-    let spaces = line.leading_spaces().to_u64().unwrap_or(u64::MAX) as usize;
-    LString::new(&" ".repeat(spaces)).append(text.as_str())
+    let mut text = String::new();
+    push_n(&mut text, ' ', line.leading_spaces());
+    text.push_str(lines::subslice_copy(s, line.source()).as_str());
+    LString::new(&text)
 }
 
 /// `ListKind.sameKind a b`: bullets of the same character, or ordered markers of the same

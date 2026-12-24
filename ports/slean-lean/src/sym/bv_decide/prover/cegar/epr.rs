@@ -5,7 +5,7 @@
 //! instance of each quantifier (guided by Z3 style instantiation sets and projections), and the
 //! instances found are queued as new hypotheses.
 
-use std::collections::HashMap as RHashMap;
+use std::collections::{BTreeMap, HashMap as RHashMap};
 
 use crate::core::rt::trace::MetaStack;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -58,10 +58,6 @@ names! {
     BOOL_NOT = "Bool.not";
     TRUE = "True";
     OF_EQ_TRUE = "of_eq_true";
-}
-
-fn idx(n: &Nat) -> usize {
-    n.to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
 fn get_panic() {
@@ -208,14 +204,15 @@ struct RoundClass {
     else_q: Option<PackedBitVec>,
 }
 
-type Round = RHashMap<usize, RoundClass>;
+/// By the class's root, a number of any size where the sets come from outside.
+type Round = BTreeMap<Nat, RoundClass>;
 
 /// `Projection.of? instSets round pred idx`.
 fn projection_of(inst_sets: &InstSets, round: &Round, pred: &Expr, i: usize) -> Option<Projection> {
     let root = inst_sets
         .pos_root()
         .get(&Prod::new(pred.clone(), Nat::from_u64(i as u64)))?;
-    let cls = round.get(&idx(root))?;
+    let cls = round.get(root)?;
     Some(Projection {
         values: cls.values.clone(),
         else_value: cls.else_q.clone()?,
@@ -662,10 +659,7 @@ fn check_quant(
         move |_, _| Ok(crate::m!("MBQI check for ", t)),
         |d| {
             let classes: Vec<Option<RoundClass>> = match run.inst_sets.var_roots().get(quant_idx) {
-                Some(roots) => roots
-                    .iter()
-                    .map(|r| run.round.get(&idx(r)).cloned())
-                    .collect(),
+                Some(roots) => roots.iter().map(|r| run.round.get(r).cloned()).collect(),
                 None => hyp.bound_sorts().iter().map(|_| None).collect(),
             };
             crate::core::rt::trace::with_trace_node(
@@ -810,7 +804,7 @@ fn check_model(d: &mut CegarM<'_>, run: &mut EprRun<'_>, template: &EprTemplate)
 /// possible none of its exceptions' or avoided classes' else values, in the classes' order.
 fn mk_round(inst_sets: &InstSets, cex: &CounterExample, problem: &EprBvProblem) -> Round {
     let eval = |sort: &SortId, e: &Expr| cex_get(cex, &app_to_bv(&bv_sort_info(problem, sort), e));
-    let mut round: Round = RHashMap::new();
+    let mut round = Round::new();
     let classes: Vec<(
         Nat,
         lean_types::lean::meta::tactic::bv_decide::epr::inst_sets::InstClass,
@@ -848,7 +842,7 @@ fn mk_round(inst_sets: &InstSets, cex: &CounterExample, problem: &EprBvProblem) 
             continue;
         }
         round.insert(
-            idx(root),
+            root.clone(),
             RoundClass {
                 values,
                 inv,
@@ -856,8 +850,8 @@ fn mk_round(inst_sets: &InstSets, cex: &CounterExample, problem: &EprBvProblem) 
             },
         );
     }
-    let mut proj_roots: Vec<usize> = inst_sets.pos_root().fold(Vec::new(), |mut v, _, r| {
-        v.push(idx(r));
+    let mut proj_roots: Vec<Nat> = inst_sets.pos_root().fold(Vec::new(), |mut v, _, r| {
+        v.push(r.clone());
         v
     });
     proj_roots.sort_unstable();
@@ -866,7 +860,7 @@ fn mk_round(inst_sets: &InstSets, cex: &CounterExample, problem: &EprBvProblem) 
         let Some(round_cls) = round.get(&root).cloned() else {
             continue;
         };
-        let cls = match inst_sets.classes().get(&Nat::from_u64(root as u64)) {
+        let cls = match inst_sets.classes().get(&root) {
             Some(c) => c.clone(),
             None => {
                 get_panic();
@@ -878,7 +872,7 @@ fn mk_round(inst_sets: &InstSets, cex: &CounterExample, problem: &EprBvProblem) 
             avoid.insert(pbv_key(&eval(cls.sort(), e)));
         });
         cls.avoid().fold((), |_, other| {
-            if let Some(v) = round.get(&idx(other)).and_then(|c| c.else_q.clone()) {
+            if let Some(v) = round.get(other).and_then(|c| c.else_q.clone()) {
                 avoid.insert(pbv_key(&v));
             }
         });

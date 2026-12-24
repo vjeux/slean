@@ -36,14 +36,6 @@ names! {
     META_TACTIC_BV_EPR_INST_SETS = "Meta.Tactic.bv.epr.instSets";
 }
 
-fn nat(n: usize) -> Nat {
-    Nat::from_u64(n as u64)
-}
-
-fn idx(n: &Nat) -> usize {
-    n.to_u64().map_or(usize::MAX, |n| n as usize)
-}
-
 /// `toBvAuxArg? e`: the `x` of `toBvAux elems h x`.
 pub fn to_bv_aux_arg_q(e: &Expr) -> Option<Expr> {
     if crate::data::vocab::expr::is_app_of_arity(e, TO_BV_AUX.get(), Nat::small(5)) {
@@ -67,8 +59,10 @@ pub fn to_bv_pred_app_arity_q(e: &Expr) -> Option<usize> {
         Some(a) => a.clone(),
         None => eb::to_bv_pred_bool_arity().get(decl_name)?.clone(),
     };
-    let arity = idx(&arity);
-    (crate::data::vocab::expr::get_app_num_args(e) == nat(5 * arity + 1)).then_some(arity)
+    // (Lean's table of arities, whose numbers are small)
+    let arity = arity.to_small()?;
+    let full = Nat::small(5 * arity + 1);
+    (crate::data::vocab::expr::get_app_num_args(e) == full).then_some(arity)
 }
 
 /// `toBvPredApp? e`: the original predicate of a full `toBvPredₙ` application and its `BitVec`
@@ -108,12 +102,11 @@ fn insert_term(cls: InstClass, term: &Expr) -> InstClass {
 /// `classes.modify root f` (no change when `root` is missing).
 fn modify_class(
     classes: HashMap<Nat, InstClass>,
-    root: usize,
+    root: Nat,
     f: impl FnOnce(InstClass) -> InstClass,
 ) -> HashMap<Nat, InstClass> {
-    let k = nat(root);
-    match classes.get(&k).cloned() {
-        Some(c) => classes.insert(k, f(c)),
+    match classes.get(&root).cloned() {
+        Some(c) => classes.insert(root, f(c)),
         None => classes,
     }
 }
@@ -124,47 +117,47 @@ struct Builder {
     /// Each class's sort.
     class_sorts: Vec<SortId>,
     /// The instantiation set class `S_x` of each quantified variable.
-    var_classes: Vec<Vec<usize>>,
+    var_classes: Vec<Vec<Nat>>,
     /// The class `A_p_i` of each predicate argument position.
     pos_classes: HashMap<Prod<Expr, Nat>, Nat>,
     /// Ground terms inserted into `S_x`.
-    inserts: Vec<(usize, Expr)>,
+    inserts: Vec<(Nat, Expr)>,
     /// The exception sets.
-    exceptions: Vec<(usize, Expr)>,
+    exceptions: Vec<(Nat, Expr)>,
     /// The avoid relationships.
-    avoids: Vec<(usize, usize)>,
+    avoids: Vec<(Nat, Nat)>,
     /// The classes that stand for their whole sort.
-    full: Vec<usize>,
+    full: Vec<Nat>,
 }
 
 impl Builder {
-    fn fresh_class(&mut self, sort: &SortId) -> usize {
+    fn fresh_class(&mut self, sort: &SortId) -> Nat {
         let (u, cls) = uf::push(std::mem::take(&mut self.uf));
         self.uf = u;
         self.class_sorts.push(sort.clone());
         cls
     }
 
-    fn union(&mut self, lhs: usize, rhs: usize) {
+    fn union(&mut self, lhs: Nat, rhs: Nat) {
         self.uf = uf::union(std::mem::take(&mut self.uf), lhs, rhs);
     }
 
     /// `posClass pred idx sort`.
-    fn pos_class(&mut self, pred: &Expr, i: usize, sort: &SortId) -> usize {
-        let key = Prod::new(pred.clone(), nat(i));
+    fn pos_class(&mut self, pred: &Expr, i: usize, sort: &SortId) -> Nat {
+        let key = Prod::new(pred.clone(), Nat::small(i));
         if let Some(cls) = self.pos_classes.get(&key) {
-            return idx(cls);
+            return cls.clone();
         }
         let cls = self.fresh_class(sort);
         let pc = std::mem::replace(&mut self.pos_classes, HashMap::empty());
-        self.pos_classes = pc.insert(key, nat(cls));
+        self.pos_classes = pc.insert(key, cls.clone());
         cls
     }
 }
 
 /// `InstSets.Term`.
 enum Term {
-    Var(usize),
+    Var(Nat),
     Ground(Expr),
     Other,
 }
@@ -174,7 +167,7 @@ fn classify(problem: &EprBvProblem, var_map: &HashMap<Expr, Nat>, e: &Expr) -> T
     match to_bv_aux_arg_q(e) {
         Some(x) => {
             if let Some(cls) = var_map.get(&x) {
-                Term::Var(idx(cls))
+                Term::Var(cls.clone())
             } else if problem.sort_map().contains(&x) {
                 Term::Ground(x)
             } else {
@@ -200,7 +193,7 @@ fn analyze_atom(
         ) {
             (Term::Var(x), Term::Var(y)) => {
                 if pol {
-                    b.avoids.push((x, y));
+                    b.avoids.push((x.clone(), y.clone()));
                     b.avoids.push((y, x));
                 } else {
                     b.union(x, y);
@@ -208,7 +201,7 @@ fn analyze_atom(
             }
             (Term::Var(x), Term::Ground(t)) | (Term::Ground(t), Term::Var(x)) => {
                 if pol {
-                    b.exceptions.push((x, t));
+                    b.exceptions.push((x.clone(), t));
                     b.full.push(x);
                 } else {
                     b.inserts.push((x, t));
@@ -247,7 +240,7 @@ fn analyze_quantified_fact(
     fact: &QuantifiedFact,
 ) -> Res<()> {
     use crate::meta::basic::MetaOps;
-    let vars: Vec<usize> = fact
+    let vars: Vec<Nat> = fact
         .bound_sorts()
         .iter()
         .map(|s| b.fresh_class(s))
@@ -269,7 +262,7 @@ fn analyze_quantified_fact(
                 let lhs = a[1].clone();
                 let mut var_map: HashMap<Expr, Nat> = HashMap::empty();
                 for (x, cls) in xs.iter().zip(vars.iter()) {
-                    var_map = var_map.insert(x.clone(), nat(*cls));
+                    var_map = var_map.insert(x.clone(), cls.clone());
                 }
                 super::polarity_visitor::visit_bool(m, &lhs, |_m, atom, pol| {
                     analyze_atom(b, problem, &var_map, atom, pol);
@@ -287,61 +280,60 @@ fn freeze(b: &Builder) -> InstSets {
     let n = uf::size(&u);
     let mut roots = Vec::with_capacity(n);
     for cls in 0..n {
-        let (u2, root) = uf::find(u, cls);
+        let (u2, root) = uf::find(u, Nat::small(cls));
         u = u2;
         roots.push(root);
     }
-    let root_of = |cls: usize| -> usize {
-        match roots.get(cls) {
-            Some(r) => *r,
+    let root_of = |cls: &Nat| -> Nat {
+        match roots.get(cls.saturating_usize()) {
+            Some(r) => r.clone(),
             None => {
                 crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                0
+                Nat::small(0)
             }
         }
     };
     let mut classes: HashMap<Nat, InstClass> = HashMap::empty();
-    for &root in &roots {
-        if !classes.contains(&nat(root)) {
-            let sort = b.class_sorts.get(root).cloned().unwrap_or_else(|| {
+    for root in &roots {
+        if !classes.contains(root) {
+            let sort = b.class_sorts.get(root.saturating_usize()).cloned();
+            let sort = sort.unwrap_or_else(|| {
                 crate::sym::sym_m::lean_panic("Error: index out of bounds");
                 SortId::mk(Nat::small(0))
             });
-            classes = classes.insert(nat(root), new_inst_class(sort));
+            classes = classes.insert(root.clone(), new_inst_class(sort));
         }
     }
     for (cls, term) in &b.inserts {
-        classes = modify_class(classes, root_of(*cls), |c| insert_term(c, term));
+        classes = modify_class(classes, root_of(cls), |c| insert_term(c, term));
     }
     for (cls, term) in &b.exceptions {
-        classes = modify_class(classes, root_of(*cls), |c| {
+        classes = modify_class(classes, root_of(cls), |c| {
             let ex = c.exceptions().clone().insert(term.clone());
             c.with_exceptions(ex)
         });
     }
     for (cls, other) in &b.avoids {
-        let (root, other_root) = (root_of(*cls), root_of(*other));
+        let (root, other_root) = (root_of(cls), root_of(other));
         if root == other_root {
             continue;
         }
         classes = modify_class(classes, root, |c| {
-            let av = c.avoid().clone().insert(nat(other_root));
+            let av = c.avoid().clone().insert(other_root);
             c.with_avoid(av)
         });
     }
     for cls in &b.full {
-        classes = modify_class(classes, root_of(*cls), |c| c.with_full(true));
+        classes = modify_class(classes, root_of(cls), |c| c.with_full(true));
     }
     let var_roots: Vec<LArray<Nat>> = b
         .var_classes
         .iter()
-        .map(|vs| LArray::from_vec(vs.iter().map(|c| nat(root_of(*c))).collect()))
+        .map(|vs| LArray::from_vec(vs.iter().map(&root_of).collect()))
         .collect();
     let pos_root = b.pos_classes.fold(
         HashMap::empty(),
-        |acc: HashMap<Prod<Expr, Nat>, Nat>, pos, cls| {
-            acc.insert(pos.clone(), nat(root_of(idx(cls))))
-        },
+        |acc: HashMap<Prod<Expr, Nat>, Nat>, pos, cls| acc.insert(pos.clone(), root_of(cls)),
     );
     InstSets::mk(classes, LArray::from_vec(var_roots), pos_root)
 }
@@ -375,7 +367,7 @@ fn add_ground_app(sets: InstSets, app: &Expr) -> InstSets {
     for (i, arg) in args.iter().enumerate() {
         let Some(root) = sets
             .pos_root()
-            .get(&Prod::new(pred.clone(), nat(i)))
+            .get(&Prod::new(pred.clone(), Nat::small(i)))
             .cloned()
         else {
             continue;
@@ -383,9 +375,7 @@ fn add_ground_app(sets: InstSets, app: &Expr) -> InstSets {
         let Some(elem) = to_bv_aux_arg_q(arg) else {
             continue;
         };
-        let classes = modify_class(sets.classes().clone(), idx(&root), |c| {
-            insert_term(c, &elem)
-        });
+        let classes = modify_class(sets.classes().clone(), root, |c| insert_term(c, &elem));
         sets = sets.with_classes(classes);
     }
     sets
@@ -583,7 +573,7 @@ pub fn entry_to_bv_aux_arg_q(e: &Expr) -> lean_types::Option<Expr> {
 /// `toBvPredAppArity? e`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.toBvPredAppArity?", boxed)]
 pub fn entry_to_bv_pred_app_arity_q(e: &Expr) -> lean_types::Option<Nat> {
-    lean_types::Option::from_option(to_bv_pred_app_arity_q(e).map(nat))
+    lean_types::Option::from_option(to_bv_pred_app_arity_q(e).map(Nat::small))
 }
 
 /// `toBvPredApp? e`.

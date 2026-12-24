@@ -49,11 +49,6 @@ use slean_rt::containers::HashMapExt;
 
 type LOption<T> = lean_types::Option<T>;
 
-/// A small Lean `Nat` as a `usize` (a larger one saturates: no index reaches it).
-fn small(n: &Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
-}
-
 /// The inline parser's context (`InlineContext`): the document's reference definitions, the
 /// source being parsed, and whether the `latexMath` extension is enabled.
 struct Ctx<'a> {
@@ -405,9 +400,9 @@ fn parse_link_suffix(
 
 /// A `BracketOpener`: a `[` or `![` that may begin a link or image; its text token is at
 /// `tok_idx` of the output, the link's text the tokens after it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 struct Bracket {
-    tok_idx: usize,
+    tok_idx: Nat,
     bang: Option<(usize, usize)>,
     open: (usize, usize),
     active: bool,
@@ -429,16 +424,16 @@ fn subslice((a, b): (usize, usize)) -> Subslice {
 impl Bracket {
     fn of(b: &BracketOpener) -> Bracket {
         Bracket {
-            tok_idx: small(b.tok_idx()),
+            tok_idx: b.tok_idx().clone(),
             bang: b.bang_q().get().map(bounds),
             open: bounds(b.open_bracket()),
             active: b.active(),
         }
     }
 
-    fn to_lean(self) -> BracketOpener {
+    fn to_lean(&self) -> BracketOpener {
         BracketOpener::mk(
-            Nat::small(self.tok_idx),
+            self.tok_idx.clone(),
             LOption::from_option(self.bang.map(subslice)),
             subslice(self.open),
             self.active,
@@ -652,7 +647,7 @@ impl TState {
     ) {
         let start = bang.unwrap_or(bracket).0;
         push_tok_text(&mut self.out, self.text_start, start);
-        let tok_idx = self.out.len();
+        let tok_idx = Nat::small(self.out.len());
         self.out
             .push(Tok::Inline(Inline::text(clamped(start, bracket.1))));
         self.brackets.push(Bracket {
@@ -672,7 +667,7 @@ impl TState {
     /// otherwise the `]` is text. The opener is popped in either case.
     fn close_bracket(&mut self, ctx: &Ctx, close: (usize, usize)) {
         let src = &ctx.src;
-        let Some(&opener) = self.brackets.last() else {
+        let Some(opener) = self.brackets.last().cloned() else {
             self.skip_char(src);
             return;
         };
@@ -686,7 +681,8 @@ impl TState {
             Some((target, after)) => {
                 let mut out = std::mem::take(&mut self.out);
                 push_tok_text(&mut out, self.text_start, close.0);
-                let from = opener.tok_idx.saturating_add(1).min(out.len());
+                let tok_idx = opener.tok_idx.saturating_usize();
+                let from = tok_idx.saturating_add(1).min(out.len());
                 let interior = LArray::from_vec(process_emphasis_toks(src, &out[from..]));
                 let inl = match opener.bang {
                     Some(bang) => Inline::image(
@@ -698,7 +694,7 @@ impl TState {
                     ),
                     None => Inline::link(subslice(opener.open), interior, subslice(close), target),
                 };
-                out.truncate(opener.tok_idx);
+                out.truncate(tok_idx);
                 out.push(Tok::Inline(inl));
                 self.out = out;
                 self.brackets.pop();
@@ -834,7 +830,7 @@ impl TState {
                     let seq = Seq {
                         start: cursor,
                         ch: c,
-                        orig_len: n,
+                        orig_len: Nat::small(n),
                         can_open,
                         can_close,
                     };
@@ -850,7 +846,7 @@ impl TState {
                 let seq = Seq {
                     start: cursor,
                     ch: c,
-                    orig_len: n,
+                    orig_len: Nat::small(n),
                     can_open,
                     can_close,
                 };
@@ -1127,7 +1123,7 @@ fn parse_link_suffix_q_interior_label_q(
 pub fn inst_inhabited_bracket_opener_default(s: &Slice) -> BracketOpener {
     let end = slice_bytes(s).len();
     Bracket {
-        tok_idx: 0,
+        tok_idx: Nat::small(0),
         bang: None,
         open: (end, end),
         active: true,
@@ -1363,7 +1359,7 @@ fn close_bracket_deactivate_from(
     brackets: LArray<BracketOpener>,
     i: Nat,
 ) -> LArray<BracketOpener> {
-    deactivate_from_export(brackets, small(&i))
+    deactivate_from_export(brackets, i.saturating_usize())
 }
 
 /// `deactivateFrom brackets i` on Lean openers: only the deactivated openers change.

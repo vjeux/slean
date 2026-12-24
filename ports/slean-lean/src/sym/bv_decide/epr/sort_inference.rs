@@ -58,7 +58,7 @@ impl InferState {
     }
 
     /// `freshClass sort`.
-    fn fresh_class(&mut self, sort: &SortId) -> usize {
+    fn fresh_class(&mut self, sort: &SortId) -> Nat {
         let (u, eqc) = uf::push(std::mem::take(&mut self.uf));
         self.uf = u;
         self.class_sorts.push(sort.clone());
@@ -66,19 +66,19 @@ impl InferState {
     }
 
     /// `getRoot eqc`.
-    fn get_root(&mut self, eqc: usize) -> usize {
+    fn get_root(&mut self, eqc: Nat) -> Nat {
         let (u, root) = uf::find(std::mem::take(&mut self.uf), eqc);
         self.uf = u;
         root
     }
 
     /// `unifySortClass lhs rhs`.
-    fn unify(&mut self, lhs: usize, rhs: usize) {
+    fn unify(&mut self, lhs: Nat, rhs: Nat) {
         self.uf = uf::union(std::mem::take(&mut self.uf), lhs, rhs);
     }
 
     /// `markNonMonotone eqc`.
-    fn mark_non_monotone(&mut self, eqc: usize) {
+    fn mark_non_monotone(&mut self, eqc: &Nat) {
         let sort = class_sort(&self.class_sorts, eqc);
         let s = std::mem::replace(&mut self.non_monotone, HashSet::empty());
         self.non_monotone = s.insert(sort);
@@ -86,22 +86,14 @@ impl InferState {
 }
 
 /// `classSorts[eqc]!`.
-fn class_sort(class_sorts: &[SortId], eqc: usize) -> SortId {
-    match class_sorts.get(eqc) {
+fn class_sort(class_sorts: &[SortId], eqc: &Nat) -> SortId {
+    match class_sorts.get(eqc.saturating_usize()) {
         Some(s) => s.clone(),
         None => {
             crate::sym::sym_m::lean_panic("Error: index out of bounds");
             SortId::mk(Nat::small(0))
         }
     }
-}
-
-fn nat(n: usize) -> Nat {
-    Nat::from_u64(n as u64)
-}
-
-fn idx(n: &Nat) -> usize {
-    n.to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
 /// `m[k]!` on a map that holds `k` (the panic and `default` otherwise).
@@ -122,12 +114,12 @@ fn get_bang<K: slean_rt::containers::Key, V: lean_obj::Value + Clone>(
 }
 
 /// `getSortClass e`: the class of a sort element or of a quantified variable in scope.
-fn get_sort_class(m: &mut MetaM<'_>, ctx: &InferContext, st: &InferState, e: &Expr) -> Res<usize> {
+fn get_sort_class(m: &mut MetaM<'_>, ctx: &InferContext, st: &InferState, e: &Expr) -> Res<Nat> {
     if let Some(eqc) = ctx.elem_map.get(e) {
-        return Ok(idx(eqc));
+        return Ok(eqc.clone());
     }
     if let Some(eqc) = st.quant_map.get(e) {
-        return Ok(idx(eqc));
+        return Ok(eqc.clone());
     }
     crate::meta::imports::throw_error_meta(
         m,
@@ -157,9 +149,9 @@ fn analyze_fact(m: &mut MetaM<'_>, ctx: &InferContext, st: &mut InferState, e: &
             let (lhs, rhs) = (&a[1], &a[2]);
             let lhs_class = get_sort_class(m, ctx, st, lhs)?;
             let rhs_class = get_sort_class(m, ctx, st, rhs)?;
-            st.unify(lhs_class, rhs_class);
+            st.unify(lhs_class.clone(), rhs_class);
             if pol && (st.quant_map.contains(lhs) || st.quant_map.contains(rhs)) {
-                st.mark_non_monotone(lhs_class);
+                st.mark_non_monotone(&lhs_class);
             }
             return Ok(());
         }
@@ -175,7 +167,7 @@ fn analyze_fact(m: &mut MetaM<'_>, ctx: &InferContext, st: &mut InferState, e: &
             }
             for (arg, arg_class) in args.iter().zip(pred_arg_classes.iter()) {
                 let c = get_sort_class(m, ctx, st, arg)?;
-                st.unify(c, idx(arg_class));
+                st.unify(c, arg_class.clone());
             }
         }
         Ok(())
@@ -207,12 +199,12 @@ fn analyze_quantified_fact(
                         SortId::mk(Nat::small(0))
                     }
                 };
-                let eqc = nat(st.fresh_class(&sort));
+                let eqc = st.fresh_class(&sort);
                 let qm = std::mem::replace(&mut st.quant_map, HashMap::empty());
                 st.quant_map = qm.insert(var.clone(), eqc.clone());
                 let bc = std::mem::replace(&mut st.bound_classes, HashMap::empty());
-                st.bound_classes =
-                    bc.insert(lean_types::Prod::new(nat(quant_idx), nat(var_idx)), eqc);
+                let key = lean_types::Prod::new(Nat::small(quant_idx), Nat::small(var_idx));
+                st.bound_classes = bc.insert(key, eqc);
             }
             analyze_fact(m, ctx, st, &body)
         },
@@ -239,7 +231,7 @@ fn partition_sorts(problem: &EprProblem, ctx: &InferContext, st: &mut InferState
     for (sort_id, info) in sorts {
         let default = super::basic::sort_info_default(&info);
         let eqc = get_bang(&ctx.elem_map, &default, || Nat::small(0));
-        let fallback = SortId::mk(nat(st.get_root(idx(&eqc))));
+        let fallback = SortId::mk(st.get_root(eqc));
         partition.relabeling = partition
             .relabeling
             .insert(sort_id.clone(), fallback.clone());
@@ -248,7 +240,7 @@ fn partition_sorts(problem: &EprProblem, ctx: &InferContext, st: &mut InferState
         } else {
             for elem in info.elements().iter() {
                 let eqc = get_bang(&ctx.elem_map, elem, || Nat::small(0));
-                let new_sort = SortId::mk(nat(st.get_root(idx(&eqc))));
+                let new_sort = SortId::mk(st.get_root(eqc));
                 let new_info = match partition.sort_info.get(&new_sort) {
                     None => info
                         .clone()
@@ -267,8 +259,8 @@ fn partition_sorts(problem: &EprProblem, ctx: &InferContext, st: &mut InferState
 
 /// `SortPartition.getSort partition eqc`: the class's root when it is a new sort, else the
 /// relabeled original sort.
-fn get_sort(partition: &SortPartition, st: &mut InferState, eqc: usize) -> SortId {
-    let root = SortId::mk(nat(st.get_root(eqc)));
+fn get_sort(partition: &SortPartition, st: &mut InferState, eqc: &Nat) -> SortId {
+    let root = SortId::mk(st.get_root(eqc.clone()));
     if partition.sort_info.contains(&root) {
         return root;
     }
@@ -296,7 +288,7 @@ fn analyze_problem(
     });
     let mut sort_map: HashMap<Expr, SortId> = HashMap::empty();
     for (elem, eqc) in elems {
-        let s = get_sort(&partition, st, idx(&eqc));
+        let s = get_sort(&partition, st, &eqc);
         sort_map = sort_map.insert(elem, s);
     }
     let preds: Vec<(Expr, PredInfo)> = problem.pred_info().fold(Vec::new(), |mut v, k, x| {
@@ -308,7 +300,7 @@ fn analyze_problem(
         let classes = get_bang(&ctx.pred_map, &pred, LArray::new);
         let argument_sorts: Vec<SortId> = classes
             .iter()
-            .map(|c| get_sort(&partition, st, idx(c)))
+            .map(|c| get_sort(&partition, st, c))
             .collect();
         pred_info = pred_info.insert(
             pred,
@@ -319,9 +311,9 @@ fn analyze_problem(
     for (quant_idx, fact) in problem.quantified_facts().iter().enumerate() {
         let mut bound_sorts = Vec::with_capacity(fact.bound_sorts().len());
         for var_idx in 0..fact.bound_sorts().len() {
-            let key = lean_types::Prod::new(nat(quant_idx), nat(var_idx));
+            let key = lean_types::Prod::new(Nat::small(quant_idx), Nat::small(var_idx));
             let eqc = get_bang(&st.bound_classes, &key, || Nat::small(0));
-            bound_sorts.push(get_sort(&partition, st, idx(&eqc)));
+            bound_sorts.push(get_sort(&partition, st, &eqc));
         }
         facts.push(fact.clone().with_bound_sorts(LArray::from_vec(bound_sorts)));
     }
@@ -343,7 +335,7 @@ pub fn infer_sorts(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<EprProblem> {
     let mut elem_map: HashMap<Expr, Nat> = HashMap::empty();
     for (sort_id, info) in sorts {
         for element in info.elements().iter() {
-            let eqc = nat(st.fresh_class(&sort_id));
+            let eqc = st.fresh_class(&sort_id);
             elem_map = elem_map.insert(element.clone(), eqc);
         }
     }
@@ -356,7 +348,7 @@ pub fn infer_sorts(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<EprProblem> {
         let classes: Vec<Nat> = info
             .argument_sorts()
             .iter()
-            .map(|s| nat(st.fresh_class(s)))
+            .map(|s| st.fresh_class(s))
             .collect();
         pred_map = pred_map.insert(pred, LArray::from_vec(classes));
     }

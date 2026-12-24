@@ -11,11 +11,6 @@ use lean_types::prelude::*;
 /// `UnionFind`: its array of nodes.
 pub type UnionFind = LArray<Node>;
 
-/// A node's index as a machine word (an index past the array reads as the panic default).
-fn idx(n: &Nat) -> usize {
-    n.to_u64().map_or(usize::MAX, |n| n as usize)
-}
-
 /// `UnionFind.emptyWithCapacity n`.
 pub fn empty_with_capacity(n: usize) -> UnionFind {
     LArray::with_capacity(n)
@@ -27,15 +22,15 @@ pub fn size(uf: &UnionFind) -> usize {
 }
 
 /// `UnionFind.push uf`: a new singleton class, and its identifier.
-pub fn push(uf: UnionFind) -> (UnionFind, usize) {
-    let new_node = uf.len();
-    let n = Nat::from_u64(new_node as u64);
-    (uf.push(Node::mk(n.clone(), Nat::small(0), n)), new_node)
+pub fn push(uf: UnionFind) -> (UnionFind, Nat) {
+    let new_node = Nat::small(uf.len());
+    let node = Node::mk(new_node.clone(), Nat::small(0), new_node.clone());
+    (uf.push(node), new_node)
 }
 
 /// `uf.node node` (`uf.arr[node]!`: out of bounds, the panic and `default`).
-fn node(uf: &UnionFind, node: usize) -> Node {
-    match uf.get(node) {
+fn node(uf: &UnionFind, node: &Nat) -> Node {
+    match uf.get(node.saturating_usize()) {
         Some(n) => n.clone(),
         None => {
             crate::sym::sym_m::lean_panic("Error: index out of bounds");
@@ -44,23 +39,24 @@ fn node(uf: &UnionFind, node: usize) -> Node {
     }
 }
 
-/// `uf.parent node`.
-fn parent(uf: &UnionFind, n: usize) -> usize {
-    idx(node(uf, n).parent())
+/// `uf.parent node`: a number of any size, as every field of a node, which nothing holds to the array's length.
+fn parent(uf: &UnionFind, n: &Nat) -> Nat {
+    node(uf, n).parent().clone()
 }
 
 /// `uf.rank node`.
-fn rank(uf: &UnionFind, n: usize) -> Nat {
+fn rank(uf: &UnionFind, n: &Nat) -> Nat {
     node(uf, n).rank().clone()
 }
 
 /// `UnionFind.next uf node`: the next member of `node`'s class.
-pub fn next(uf: &UnionFind, n: usize) -> usize {
-    idx(node(uf, n).next())
+pub fn next(uf: &UnionFind, n: &Nat) -> Nat {
+    node(uf, n).next().clone()
 }
 
 /// `arr.modify i f` (no change out of bounds).
-fn modify(uf: UnionFind, i: usize, f: impl FnOnce(Node) -> Node) -> UnionFind {
+fn modify(uf: UnionFind, i: &Nat, f: impl FnOnce(Node) -> Node) -> UnionFind {
+    let i = i.saturating_usize();
     match uf.get(i) {
         Some(n) => {
             let n = f(n.clone());
@@ -72,39 +68,39 @@ fn modify(uf: UnionFind, i: usize, f: impl FnOnce(Node) -> Node) -> UnionFind {
 
 /// `UnionFind.find! uf eqc`: the root of `eqc`'s class, every node on the way pointed at its
 /// grandparent.
-pub fn find(mut uf: UnionFind, mut eqc: usize) -> (UnionFind, usize) {
+pub fn find(mut uf: UnionFind, mut eqc: Nat) -> (UnionFind, Nat) {
     loop {
-        let p = parent(&uf, eqc);
+        let p = parent(&uf, &eqc);
         if p == eqc {
             return (uf, eqc);
         }
-        let pp = Nat::from_u64(parent(&uf, p) as u64);
-        uf = modify(uf, eqc, |n| n.with_parent(pp));
+        let pp = parent(&uf, &p);
+        uf = modify(uf, &eqc, |n| n.with_parent(pp));
         eqc = p;
     }
 }
 
 /// `UnionFind.union! uf eqc1 eqc2`: the two classes merged (the root of lower rank under the
 /// other, `eqc1`'s root on a tie) and their member lists spliced.
-pub fn union(uf: UnionFind, eqc1: usize, eqc2: usize) -> UnionFind {
+pub fn union(uf: UnionFind, eqc1: Nat, eqc2: Nat) -> UnionFind {
     let (uf, root1) = find(uf, eqc1);
     let (uf, root2) = find(uf, eqc2);
     if root1 == root2 {
         return uf;
     }
-    let root1_rank = rank(&uf, root1);
-    let root1_next = node(&uf, root1).next().clone();
-    let root2_rank = rank(&uf, root2);
-    let root2_next = node(&uf, root2).next().clone();
+    let root1_rank = rank(&uf, &root1);
+    let root1_next = next(&uf, &root1);
+    let root2_rank = rank(&uf, &root2);
+    let root2_next = next(&uf, &root2);
     if root1_rank < root2_rank {
-        let r2 = Nat::from_u64(root2 as u64);
-        let uf = modify(uf, root1, |n| n.with_parent(r2).with_next(root2_next));
-        modify(uf, root2, |n| n.with_next(root1_next))
+        let r2 = root2.clone();
+        let uf = modify(uf, &root1, |n| n.with_parent(r2).with_next(root2_next));
+        modify(uf, &root2, |n| n.with_next(root1_next))
     } else {
         let offset = Nat::small((root1_rank == root2_rank) as usize);
-        let r1 = Nat::from_u64(root1 as u64);
-        let uf = modify(uf, root2, |n| n.with_parent(r1).with_next(root1_next));
-        modify(uf, root1, |n| {
+        let r1 = root1.clone();
+        let uf = modify(uf, &root2, |n| n.with_parent(r1).with_next(root1_next));
+        modify(uf, &root1, |n| {
             let rank = n.rank().add(&offset);
             n.with_rank(rank).with_next(root2_next)
         })
@@ -112,9 +108,9 @@ pub fn union(uf: UnionFind, eqc1: usize, eqc2: usize) -> UnionFind {
 }
 
 /// `UnionFind.root! uf eqc`: the root of `eqc`'s class, without compressing the path.
-pub fn root(uf: &UnionFind, mut eqc: usize) -> usize {
+pub fn root(uf: &UnionFind, mut eqc: Nat) -> Nat {
     loop {
-        let p = parent(uf, eqc);
+        let p = parent(uf, &eqc);
         if eqc == p {
             return eqc;
         }
@@ -123,7 +119,7 @@ pub fn root(uf: &UnionFind, mut eqc: usize) -> usize {
 }
 
 /// `UnionFind.checkEquiv! uf eqc1 eqc2`: whether the two are in the same class.
-pub fn check_equiv(uf: UnionFind, eqc1: usize, eqc2: usize) -> (UnionFind, bool) {
+pub fn check_equiv(uf: UnionFind, eqc1: Nat, eqc2: Nat) -> (UnionFind, bool) {
     let (uf, root1) = find(uf, eqc1);
     let (uf, root2) = find(uf, eqc2);
     (uf, root1 == root2)
@@ -134,7 +130,7 @@ pub fn check_equiv(uf: UnionFind, eqc1: usize, eqc2: usize) -> (UnionFind, bool)
 /// `UnionFind.emptyWithCapacity n`.
 #[lean_obj::lean_export("Lean.UnionFind.emptyWithCapacity", boxed)]
 pub fn entry_empty_with_capacity(n: &Nat) -> UnionFind {
-    empty_with_capacity(idx(n).min(1 << 20))
+    empty_with_capacity(n.saturating_usize().min(1 << 20))
 }
 
 /// `instEmptyCollectionUnionFind`: `emptyWithCapacity 0`.
@@ -158,39 +154,39 @@ pub fn entry_mark_linear(uf: UnionFind) -> UnionFind {
 /// `UnionFind.size uf`.
 #[lean_obj::lean_export("Lean.UnionFind.size", boxed)]
 pub fn entry_size(uf: &UnionFind) -> Nat {
-    Nat::from_u64(size(uf) as u64)
+    Nat::small(size(uf))
 }
 
 /// `UnionFind.push uf`.
 #[lean_obj::lean_export("Lean.UnionFind.push")]
 pub fn entry_push(uf: UnionFind) -> lean_types::Prod<UnionFind, Nat> {
     let (uf, n) = push(uf);
-    lean_types::Prod::new(uf, Nat::from_u64(n as u64))
+    lean_types::Prod::new(uf, n)
 }
 
 /// `UnionFind.next uf node`.
 #[lean_obj::lean_export("Lean.UnionFind.next", boxed)]
 pub fn entry_next(uf: &UnionFind, n: &Nat) -> Nat {
-    Nat::from_u64(next(uf, idx(n)) as u64)
+    next(uf, n)
 }
 
 /// `UnionFind.find! uf eqc`.
 #[lean_obj::lean_export("Lean.UnionFind.find!")]
 pub fn entry_find(uf: UnionFind, eqc: Nat) -> lean_types::Prod<UnionFind, Nat> {
-    let (uf, r) = find(uf, idx(&eqc));
-    lean_types::Prod::new(uf, Nat::from_u64(r as u64))
+    let (uf, r) = find(uf, eqc);
+    lean_types::Prod::new(uf, r)
 }
 
 /// `UnionFind.union! uf eqc1 eqc2`.
 #[lean_obj::lean_export("Lean.UnionFind.union!")]
 pub fn entry_union(uf: UnionFind, eqc1: Nat, eqc2: Nat) -> UnionFind {
-    union(uf, idx(&eqc1), idx(&eqc2))
+    union(uf, eqc1, eqc2)
 }
 
 /// `UnionFind.root! uf eqc`.
 #[lean_obj::lean_export("Lean.UnionFind.root!", boxed)]
 pub fn entry_root(uf: &UnionFind, eqc: &Nat) -> Nat {
-    Nat::from_u64(root(uf, idx(eqc)) as u64)
+    root(uf, eqc.clone())
 }
 
 /// `UnionFind.checkEquiv! uf eqc1 eqc2`.
@@ -200,7 +196,7 @@ pub fn entry_check_equiv(
     eqc1: Nat,
     eqc2: Nat,
 ) -> lean_types::Prod<UnionFind, lean_types::Boxed<bool>> {
-    let (uf, b) = check_equiv(uf, idx(&eqc1), idx(&eqc2));
+    let (uf, b) = check_equiv(uf, eqc1, eqc2);
     lean_types::Prod::new(uf, lean_types::Boxed::new(b))
 }
 
@@ -236,7 +232,7 @@ fn iter_step(it: &UnionFindIter) -> lean_obj::Obj {
     let yield_ = |next: UnionFindIter| -> lean_obj::Obj {
         lean_obj::Obj::new_ctor(0, [next.into_obj(), current.clone().into_obj()], 0).finish()
     };
-    let next = || Nat::from_u64(next(uf, idx(current)) as u64);
+    let next = || next(uf, current);
     if current != start {
         return yield_(UnionFindIter::mk(
             uf_struct(uf.clone()),

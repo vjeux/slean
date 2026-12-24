@@ -672,14 +672,15 @@ struct StrLitChain {
     rest: Expr,
 }
 
-/// `hasLooseBVarLt e n`: `e` has a loose bound variable with index smaller than `n`.
+/// `hasLooseBVarLt e n`: `e` has a loose bound variable with index smaller than `n`. No term has a variable as far out as
+/// the largest `usize`, which `n` and `offset + n` are where they don't fit.
 fn has_loose_bvar_lt(e: &Expr, n: usize) -> bool {
     fn go(e: &Expr, offset: usize, n: usize) -> bool {
         if (e.loose_bvar_range() as usize) <= offset {
             return false;
         }
         match e.view() {
-            ExprView::Bvar { de_bruijn_index } => small(de_bruijn_index) < offset + n,
+            ExprView::Bvar { de_bruijn_index } => small(de_bruijn_index) < offset.saturating_add(n),
             ExprView::App { r#fn, arg } => go(r#fn, offset, n) || go(arg, offset, n),
             ExprView::Lam {
                 binder_type, body, ..

@@ -377,15 +377,15 @@ pub fn wp_jump_q(
         if rel[2] != *jp.top() {
             return Ok(None);
         }
-        let num_states = jp.num_states().to_small().unwrap_or(usize::MAX);
-        if info.excess_args().len() != num_states {
+        let num_states = jp.num_states();
+        if Nat::small(info.excess_args().len()) != *num_states {
             return throw_error(
                 meta_v(v),
                 m!(
                     "vcgen +jp: the jump",
                     crate::core::rt::message::indent_expr(&prog),
                     "\ndoes not have ",
-                    num_states,
+                    num_states.to_string(),
                     " states"
                 ),
             );
