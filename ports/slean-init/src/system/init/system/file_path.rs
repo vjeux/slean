@@ -2,7 +2,7 @@
 //! separators. The functions follow Rust's `std::path::Path` names and Lean's semantics, which they
 //! port on the path's bytes (separators and `.` are ASCII).
 
-use lean_obj::LString;
+use lean_obj::{LString, Nat};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::{Option, OptionApi as _};
 
@@ -70,6 +70,16 @@ pub fn is_relative(p: FilePath) -> bool {
     !is_absolute(p)
 }
 
+/// The part of `s` from byte `b` to byte `e` as `String.extract` gives it (`String.Slice.copy`): the bytes as they are.
+fn copied(s: &LString, b: usize, e: usize) -> LString {
+    slean_rt::string::utf8_extract_fast(s, &Nat::small(b), &Nat::small(e))
+}
+
+/// The same as `String.Pos.Raw.extract` gives it: nothing where no character begins at `b`, and all to the end where none begins at `e`.
+fn extracted(s: &LString, b: usize, e: usize) -> LString {
+    slean_rt::string::utf8_extract(s, &Nat::small(b), &Nat::small(e))
+}
+
 /// `posOfLastSep p` (private): the byte position of the path's last separator.
 fn pos_of_last_sep(s: &str) -> std::option::Option<usize> {
     s.char_indices()
@@ -128,7 +138,7 @@ fn parent_end(s: &str) -> std::option::Option<usize> {
 pub fn parent(p: FilePath) -> Option<FilePath> {
     let s = p.to_string();
     let end = parent_end(s.as_str());
-    Option::from_option(end.map(|e| FilePath::mk(s.part(0, e))))
+    Option::from_option(end.map(|e| FilePath::mk(copied(s, 0, e))))
 }
 
 /// `p` without the separators at its end, but for a root directory's.
@@ -143,46 +153,48 @@ pub fn without_end_separators(p: &FilePath) -> FilePath {
     FilePath::mk(s.part(0, end))
 }
 
-/// Where a path's last component begins, unless it is empty, `.` or `..`.
-fn file_name_start(s: &str) -> std::option::Option<usize> {
-    let start = pos_of_last_sep(s).map_or(0, |i| i + 1);
-    (!matches!(&s[start..], "" | "." | "..")).then_some(start)
+/// The path's last component, unless it is empty, `.` or `..`.
+fn name_of(s: &LString) -> std::option::Option<LString> {
+    let name = match pos_of_last_sep(s.as_str()) {
+        Some(i) => copied(s, i + 1, s.as_bytes().len()),
+        None => s.clone(),
+    };
+    (!matches!(name.as_bytes(), b"" | b"." | b"..")).then_some(name)
 }
 
 /// `System.FilePath.fileName p`: the last component, unless it is empty, `.` or `..`.
 #[lean_obj::lean_export("System.FilePath.fileName")]
 pub fn file_name(p: FilePath) -> Option<LString> {
-    let s = p.to_string();
-    let start = file_name_start(s.as_str());
-    Option::from_option(start.map(|b| s.part(b, s.as_str().len())))
+    Option::from_option(name_of(p.to_string()))
 }
 
-/// Where the last extension of the file name from byte `start` on begins, with its `.` (a leading one is none).
-fn ext_start(s: &str, start: usize) -> std::option::Option<usize> {
-    s[start..].rfind('.').filter(|&i| i > 0).map(|i| start + i)
+/// Where the last extension of the file name `name` begins, with its `.` (a leading one is none).
+fn ext_start(name: &LString) -> std::option::Option<usize> {
+    name.as_str().rfind('.').filter(|&i| i > 0)
 }
 
-/// Where a path's file name begins, and where it ends without its last extension.
-fn file_stem_at(s: &str) -> std::option::Option<(usize, usize)> {
-    let start = file_name_start(s)?;
-    Some((start, ext_start(s, start).unwrap_or(s.len())))
+/// The file name `name` without its last extension.
+fn stem_of(name: &LString) -> LString {
+    match ext_start(name) {
+        Some(i) => extracted(name, 0, i),
+        None => name.clone(),
+    }
 }
 
 /// `System.FilePath.fileStem p`: the file name without its last extension (a leading `.` is no extension).
 #[lean_obj::lean_export("System.FilePath.fileStem")]
 pub fn file_stem(p: FilePath) -> Option<LString> {
-    let s = p.to_string();
-    let stem = file_stem_at(s.as_str());
-    Option::from_option(stem.map(|(b, e)| s.part(b, e)))
+    Option::from_option(name_of(p.to_string()).map(|name| stem_of(&name)))
 }
 
 /// `System.FilePath.extension p`: the file name's last extension (none for a leading `.`).
 #[lean_obj::lean_export("System.FilePath.extension")]
 pub fn extension(p: FilePath) -> Option<LString> {
-    let s = p.to_string();
-    let t = s.as_str();
-    let dot = file_name_start(t).and_then(|start| ext_start(t, start));
-    Option::from_option(dot.map(|i| s.part(i + 1, t.len())))
+    let of = |name: LString| {
+        let end = name.as_bytes().len();
+        ext_start(&name).map(|i| extracted(&name, i + 1, end))
+    };
+    Option::from_option(name_of(p.to_string()).and_then(of))
 }
 
 /// `System.FilePath.withFileName p fname`: `fname` in the path's parent directory, or alone.
@@ -190,7 +202,7 @@ pub fn extension(p: FilePath) -> Option<LString> {
 pub fn with_file_name(p: FilePath, fname: LString) -> FilePath {
     let s = p.to_string();
     FilePath::mk(match parent_end(s.as_str()) {
-        Some(e) if !is_absolute_str(fname.as_str()) => join_str(s.part(0, e), &fname),
+        Some(e) if !is_absolute_str(fname.as_str()) => join_str(copied(s, 0, e), &fname),
         _ => fname,
     })
 }
@@ -208,25 +220,20 @@ fn with_name_and_extension(p: FilePath, name: LString, ext: &LString) -> FilePat
 /// when `ext` is empty), the path unchanged when it has no file name.
 #[lean_obj::lean_export("System.FilePath.addExtension", boxed)]
 pub fn add_extension(p: FilePath, ext: &LString) -> FilePath {
-    let s = p.to_string();
-    let t = s.as_str();
-    let Some(start) = file_name_start(t) else {
-        return p;
-    };
-    let name = s.part(start, t.len());
-    with_name_and_extension(p, name, ext)
+    match name_of(p.to_string()) {
+        Some(name) => with_name_and_extension(p, name, ext),
+        None => p,
+    }
 }
 
 /// `System.FilePath.withExtension p ext`: the file name's last extension replaced by `ext` (or
 /// removed when `ext` is empty), the path unchanged when it has no file name.
 #[lean_obj::lean_export("System.FilePath.withExtension", boxed)]
 pub fn with_extension(p: FilePath, ext: &LString) -> FilePath {
-    let s = p.to_string();
-    let Some((start, end)) = file_stem_at(s.as_str()) else {
-        return p;
-    };
-    let name = s.part(start, end);
-    with_name_and_extension(p, name, ext)
+    match name_of(p.to_string()) {
+        Some(name) => with_name_and_extension(p, stem_of(&name), ext),
+        None => p,
+    }
 }
 
 /// `System.FilePath.normalize p`: on Windows a lowercase drive letter made uppercase and `/` made
