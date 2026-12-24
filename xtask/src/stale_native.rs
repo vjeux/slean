@@ -247,12 +247,13 @@ fn used(path: &'static str, by: u32) -> Step {
     Write(path, format!("def step (n : Nat) : Nat := n * {by}\n"))
 }
 
-/// A module edited alone: its file and name, how `Co.G` imports it, and its text before and after.
-/// It defines `f`.
+/// A module edited alone: its file and name, how `Co.G` imports it and what it makes `g n` of, and its text before and
+/// after. It defines `f`.
 struct Edit {
     file: &'static str,
     module: &'static str,
     import: &'static str,
+    uses: &'static str,
     before: &'static str,
     after: &'static str,
     /// Whether `lean` cannot run it (an `@[extern]`, which the interpreter wants native code of).
@@ -264,6 +265,7 @@ const F: Edit = Edit {
     file: "Co/F.lean",
     module: "Co.F",
     import: "public import",
+    uses: "f n",
     before: "def f (n : Nat) : Nat := n + 10\n",
     after: "def f (n : Nat) : Nat := n + 20\n",
     compiled_only: false,
@@ -304,6 +306,16 @@ const EDITS: &[(&str, Edit)] = &[
         Edit {
             before: "def k : Nat := 10\n@[inline] def f (n : Nat) : Nat := n + k\n",
             after: "def k : Nat := 20\n@[inline] def f (n : Nat) : Nat := n + k\n",
+            ..F
+        },
+    ),
+    // (spec 046 FR11: `Co.G`'s object holds the number itself, and nothing of what `lean` stores of `Co.G` says so)
+    (
+        "a constant's value, taken as it is",
+        Edit {
+            uses: "n + k",
+            before: "def k : Nat := 10\ndef f (n : Nat) : Nat := n + k\n",
+            after: "def k : Nat := 20\ndef f (n : Nat) : Nat := n + k\n",
             ..F
         },
     ),
@@ -379,14 +391,14 @@ const EDITS: &[(&str, Edit)] = &[
     ),
 ];
 
-/// The scenario of an [`Edit`]: `Co.G` uses `f`, `Co.H` what `Co.G` made of it, `Co.E` in an
+/// The scenario of an [`Edit`]: `Co.G` uses `f` ([`Edit::uses`]), `Co.H` what `Co.G` made of it, `Co.E` in an
 /// elaborator, whose value `Co.W` stores. After the edit, and after the text is put back: what the
 /// build stored, `lean` and the package's program.
 fn edited(e: &Edit) -> Vec<Step> {
     let f = |text: &str| Write(e.file, format!("module\n\npublic section\n{text}"));
     let g = format!(
-        "module\n\n{} {}\n\npublic section\ndef g (n : Nat) : Nat := f n + 1\n",
-        e.import, e.module
+        "module\n\n{} {}\n\npublic section\ndef g (n : Nat) : Nat := {} + 1\n",
+        e.import, e.module, e.uses
     );
     // (`List.length`: a function of Lean's that slean lacks natively, spec 015 FR18)
     let h = "module\n\npublic import Co.G\n\npublic section\n\
