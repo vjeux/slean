@@ -122,6 +122,7 @@ mod relay;
 mod release;
 mod release_cut;
 mod release_gate;
+mod release_server;
 mod release_src;
 mod release_user;
 mod repl_diff;

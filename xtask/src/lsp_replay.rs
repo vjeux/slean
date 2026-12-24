@@ -56,6 +56,19 @@ pub const USAGE: &str =
 /// Lean's `LeanFileProgressKind.fatalError`: a range no worker processes any more.
 const FATAL: u64 = 2;
 
+/// The address of `path` as an editor gives it: `file:///tmp/A.lean`, `file:///c%3A/A.lean`.
+pub(crate) fn file_uri(path: &Path) -> String {
+    let path = path.display().to_string();
+    if !cfg!(windows) {
+        return format!("file://{path}");
+    }
+    let path = path.strip_prefix(r"\\?\").unwrap_or(&path);
+    format!(
+        "file:///{}",
+        path.replace('\\', "/").replacen(':', "%3A", 1)
+    )
+}
+
 /// A language server over standard input and output: JSON-RPC messages with `Content-Length`
 /// headers, read on a thread.
 pub(crate) struct Lsp {
@@ -74,24 +87,27 @@ impl Lsp {
         log: Option<&Path>,
     ) -> Result<Lsp, String> {
         let mut cmd = Command::new(bin);
-        cmd.arg("--server")
-            .args(args)
-            .current_dir(dir)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(match log {
-                Some(p) => Stdio::from(
-                    std::fs::File::create(p).map_err(|e| format!("{}: {e}", p.display()))?,
-                ),
-                None => Stdio::null(),
-            });
+        cmd.arg("--server").args(args).current_dir(dir);
         // The watchdog runs `$LEAN_WORKER_PATH`, else `$LEAN_SYSROOT/bin/lean`, as its workers: the
         // binary under test, whatever the caller's environment says.
         cmd.env_remove("LEAN_SYSROOT").env("LEAN_WORKER_PATH", bin);
         for (k, v) in env {
             cmd.env(k, v);
         }
-        let mut child = cmd.spawn().map_err(|e| format!("{}: {e}", bin.display()))?;
+        Lsp::over(cmd, log)
+    }
+
+    /// The server that `cmd` starts, what it writes to its standard error in `log`.
+    pub(crate) fn over(mut cmd: Command, log: Option<&Path>) -> Result<Lsp, String> {
+        let log = match log {
+            Some(p) => std::fs::File::create(p)
+                .map(Stdio::from)
+                .map_err(|e| format!("{}: {e}", p.display()))?,
+            None => Stdio::null(),
+        };
+        cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(log);
+        let started = cmd.spawn();
+        let mut child = started.map_err(|e| format!("{}: {e}", cmd.get_program().display()))?;
         let stdin = child.stdin.take().ok_or("no stdin")?;
         let stdout = child.stdout.take().ok_or("no stdout")?;
         let (tx, rx) = channel();
@@ -201,7 +217,7 @@ impl Lsp {
             "initialize",
             json!({
                 "processId": null,
-                "rootUri": format!("file://{}", root.display()),
+                "rootUri": file_uri(root),
                 "capabilities": {},
             }),
         )?;
