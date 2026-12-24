@@ -4904,6 +4904,7 @@ fn sorts_def_eq(
 /// A native rewrite's write-back ([`write_back`]) and result as Lean's terms.
 fn rewritten(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    asked: &Expr,
     r: slean_meta_arena::rewrite::Rewritten,
 ) -> Result<(WriteBack, Rewritten), &'static str> {
     use slean_meta_arena::rewrite::Outcome as O;
@@ -4922,13 +4923,14 @@ fn rewritten(
     }
     let wb = write_back(chk, Some(&reach))?;
     let mut memo = FxHashMap::default();
-    let r = encode_rewritten(chk, r, &mut memo).ok_or("a term the encoding cannot express")?;
-    Ok((wb, r))
+    let r = encode_rewritten(chk, asked, r, &mut memo);
+    Ok((wb, r.ok_or("a term the encoding cannot express")?))
 }
 
 /// A native rewrite's result as Lean's terms.
 fn encode_rewritten(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    asked: &Expr,
     r: slean_meta_arena::rewrite::Rewritten,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Rewritten> {
@@ -4942,13 +4944,28 @@ fn encode_rewritten(
         }),
         _ => None,
     };
+    let e_new = match r.outcome {
+        O::Done {
+            made_of: Some((e_abst, rhs)),
+            ..
+        } => {
+            let e_abst = encode_made_of(chk, asked, false, e_abst, memo)?;
+            // (The rule's side has the objects that it has in the rule, before those that the goal has.)
+            let was = chk.ctx.dec.asked.borrow_mut().put_first_one_last();
+            let rhs = encode(chk, rhs, memo);
+            chk.ctx.dec.asked.replace(was);
+            Some(slean_leanobj::instantiate::instantiate1(&e_abst, &rhs?))
+        }
+        O::Done { e_new, .. } => encode_made_of(chk, asked, false, e_new, memo),
+        _ => None,
+    };
     let mut enc = |e: ExprId| encode(chk, e, memo);
     let result = match r.outcome {
         O::Done {
-            e_new,
             eq_proof,
             binder_name_hint,
-        } => RewriteOutcome::Done(enc(e_new)?, enc(eq_proof)?, binder_name_hint),
+            ..
+        } => RewriteOutcome::Done(e_new?, enc(eq_proof)?, binder_name_hint),
         O::NoInstance { pattern, target } => {
             RewriteOutcome::NoInstance(enc(pattern)?, enc(target)?)
         }
@@ -5794,7 +5811,8 @@ fn write_back(
         let (Some(v), TExprView::MVar(n)) = (a.value(m), chk.st.expr_view(m)) else {
             return Err("an assignment the trail lost");
         };
-        let v = encode(chk, v, &mut memo).ok_or("a value the encoding cannot express")?;
+        let v = arena_codec::encode_value(chk, m, v, &mut memo)
+            .ok_or("a value the encoding cannot express")?;
         assigned.push((
             lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
             v,
@@ -7087,8 +7105,7 @@ fn shadow_question<'t>(
         | Want::KAbstract(out, _) => out,
         Want::Ask(inputs, _) => inputs[0],
     };
-    let input = input.as_obj();
-    let id = chk.ctx.dec.expr(&mut chk.st, input);
+    let id = chk.ctx.dec.expr(&mut chk.st, input.as_obj());
     let rid = match &want {
         Want::NativeTerm(_, arg) if !matches!(arg, NativeArg::Value(_)) => id,
         Want::Ask(..) => id,
@@ -7102,6 +7119,9 @@ fn shadow_question<'t>(
         }
         _ => Vec::new(),
     };
+    if matches!(want, Want::Native(_) | Want::Aux(_)) {
+        chk.ctx.dec.asked.get_mut().are_two_sides();
+    }
     lap(1, &mut t);
     // Fast path: hash-consing already proved `input` and `other` are structurally identical,
     // so `isDefEq` is unconditionally `true` with no assignments — skip `dec.collect` and
@@ -7178,7 +7198,7 @@ fn shadow_question<'t>(
         // not a Lean exception: the native engine's.
         let promotion = match res {
             Ok(r) => match write_back(chk, Some(&[r])) {
-                Ok(wb) => match encode(chk, r, &mut FxHashMap::default()) {
+                Ok(wb) => match encode_made_of(chk, input, false, r, &mut Default::default()) {
                     Some(x) => Promotion::Abstracted(Box::new((wb, x))),
                     None => Promotion::Fallback("a term the encoding cannot express".into()),
                 },
@@ -7197,13 +7217,13 @@ fn shadow_question<'t>(
             promotion,
         };
     }
-    if let Want::Rewrite(_, cfg, symm) = want {
+    if let Want::Rewrite(asked, cfg, symm) = want {
         let prev = begin_native(chk);
         let res = slean_meta_arena::rewrite::rewrite(chk, id, rid, symm, cfg);
         finish_native(chk, prev);
         // not a Lean exception: the native engine's.
         let promotion = match res {
-            Ok(r) => match rewritten(chk, r) {
+            Ok(r) => match rewritten(chk, asked, r) {
                 Ok(wr) => Promotion::Rewritten(Box::new(wr)),
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
@@ -7429,10 +7449,15 @@ struct Dec {
     lassigned: FxHashMap<LevelId, LevelId>,
     /// The object each term was last met as: what an answer hands back for it. Two equal terms can be
     /// two objects, and Lean hands back the one its question holds, whose address `Sym` and `grind`
-    /// compare. (Only the outermost known object of a term is met again, not the ones inside it.)
+    /// compare. Only the outermost known object of a term is met again, not the ones inside it: for a term that was met as
+    /// two ([`Dec::twice`]) the question's own is looked for ([`Dec::own`]).
     /// Local overlay ids (`LOCAL_BIT`) live in the dense `rev_local` vec to avoid per-node hashing.
     rev: FxHashMap<ExprId, Obj>,
     rev_local: Vec<Option<Obj>>,
+    /// The terms that were met as more than one object.
+    twice: FxHashSet<ExprId>,
+    /// What the question is about.
+    asked: RefCell<arena_codec::Asked>,
     /// The terms [`Dec::collect`] visited for the question ([`Seen`]).
     seen: Seen,
     /// The question's free variables whose declarations' metavariables [`Dec::collect`]
@@ -7511,6 +7536,7 @@ impl Dec {
             + self.roots.capacity() * 8
             + self.rev.capacity() * 17
             + self.rev_local.capacity() * 8
+            + self.twice.capacity() * 5
     }
 }
 
@@ -7748,6 +7774,8 @@ impl Dec {
             lassigned: FxHashMap::default(),
             rev: FxHashMap::default(),
             rev_local: Vec::new(),
+            twice: FxHashSet::default(),
+            asked: Default::default(),
             seen: Seen::default(),
             collected_fvars: CollectedFVars::default(),
             delayed: FxHashSet::default(),
@@ -7862,6 +7890,7 @@ impl Dec {
         mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     ) {
         self.fresh = 0;
+        *self.asked.get_mut() = Default::default();
         if !lctx.as_obj().ptr_eq(self.lctx.as_obj()) {
             self.next_lctx_epoch();
         }
@@ -8257,6 +8286,9 @@ impl Dec {
         let d_addr = d.as_obj().addr();
         let known = self.decoded_mvar_decls.get(&d_addr);
         let known = known.map(|&(_, ty, un, kind, depth, nsa)| (ty, un, kind, depth, nsa));
+        if known.is_some() {
+            self.asked.get_mut().read(d.r#type().as_obj());
+        }
         let (ty, user_name, kind, depth, num_scope_args) = known.unwrap_or_else(|| {
             if !d.lctx().as_obj().ptr_eq(self.lctx.as_obj()) {
                 let _ = self.lctx_list(st, d.lctx());
@@ -8523,10 +8555,16 @@ impl Dec {
             }
             let slot = &mut self.rev_local[idx];
             if !slot.as_ref().is_some_and(|p| p.ptr_eq(o)) {
-                *slot = Some(o.clone());
+                let before = slot.replace(o.clone());
+                if before.is_some() {
+                    self.twice.insert(id);
+                }
             }
         } else {
-            self.rev.insert(id, o.clone());
+            let before = self.rev.insert(id, o.clone());
+            if before.is_some_and(|p| !p.ptr_eq(o)) {
+                self.twice.insert(id);
+            }
         }
     }
 
@@ -8625,6 +8663,7 @@ impl Dec {
         if let (Some(old), Some(o)) = (self.fvar_decls[k], &self.fvar_decl_objs[k])
             && o.ptr_eq(d.as_obj())
         {
+            self.asked.get_mut().read_decl(&d);
             return Some(old);
         }
         self.decl_changes += u64::from(self.fvar_decls[k].is_some());
@@ -8681,7 +8720,7 @@ impl Dec {
 
 #[path = "arena_codec.rs"]
 mod arena_codec;
-use arena_codec::{decode_with, encode, encode_level, encode_trace_expr};
+use arena_codec::{decode_with, encode, encode_level, encode_made_of, encode_trace_expr};
 
 #[path = "synth_shadow.rs"]
 pub(crate) mod synth_shadow;

@@ -1782,7 +1782,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                             Ran::Declined(err.to_string())
                         }
                     }
-                    Ok(res) => match promoted(chk, &mut s, res) {
+                    Ok(res) => match promoted(chk, &mut s, e, res) {
                         Ok(p) => Ran::Answer(p),
                         Err(why) => Ran::Declined(why.to_string()),
                     },
@@ -1879,6 +1879,7 @@ fn native_stop(
 fn promoted(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     s: &mut slean_meta_arena::simp::Simp,
+    asked: &Expr,
     answer: Answer,
 ) -> Result<Box<Promoted>, &'static str> {
     use lean_types::lean::meta::tactic::simp::types::{Step as LStep, StepApi as _};
@@ -1952,16 +1953,23 @@ fn promoted(
         }
         r => r?,
     };
-    let mut enc = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-                   x: ExprId,
-                   what: &'static str|
-     -> Result<Expr, &'static str> { encode(chk, x, &mut memo).ok_or(what) };
+    let enc = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+               x: ExprId,
+               memo: &mut FxHashMap<ExprId, Expr>,
+               what: &'static str|
+     -> Result<Expr, &'static str> { encode(chk, x, memo).ok_or(what) };
+    let whole = matches!(answer, Answer::Result(_));
     let mut result_of = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
                          r: slean_meta_arena::simp::Res|
      -> Result<SimpResult, &'static str> {
-        let expr = enc(chk, r.expr, "promotion: the result")?;
+        // (A step's is what a theorem made of the term, for whoever simplifies what it's in.)
+        let expr = match whole {
+            true => encode_made_of(chk, asked, s.cfg.memoize, r.expr, &mut memo),
+            false => encode(chk, r.expr, &mut memo),
+        };
+        let expr = expr.ok_or("promotion: the result")?;
         let proof = match r.proof {
-            Some(p) => Some(enc(chk, p, "promotion: the proof")?),
+            Some(p) => Some(enc(chk, p, &mut memo, "promotion: the proof")?),
             None => None,
         };
         Ok(crate::simp::types::mk_result(expr, proof, r.cache))
@@ -1986,7 +1994,7 @@ fn promoted(
         }
         Answer::OptExpr(p) => {
             let p = match p {
-                Some(p) => Some(enc(chk, p, "promotion: the proof")?),
+                Some(p) => Some(enc(chk, p, &mut memo, "promotion: the proof")?),
                 None => None,
             };
             lean_types::Option::from_option(p).into_obj()
@@ -1995,11 +2003,15 @@ fn promoted(
             use lean_types::lean::meta::transform::{TransformStep, TransformStepApi as _};
             use slean_meta_arena::simp::DStep;
             match d {
-                DStep::Done(x) => TransformStep::done(enc(chk, x, "promotion: the term")?),
-                DStep::Visit(x) => TransformStep::visit(enc(chk, x, "promotion: the term")?),
+                DStep::Done(x) => {
+                    TransformStep::done(enc(chk, x, &mut memo, "promotion: the term")?)
+                }
+                DStep::Visit(x) => {
+                    TransformStep::visit(enc(chk, x, &mut memo, "promotion: the term")?)
+                }
                 DStep::Continue(x) => {
                     let x = match x {
-                        Some(x) => Some(enc(chk, x, "promotion: the term")?),
+                        Some(x) => Some(enc(chk, x, &mut memo, "promotion: the term")?),
                         None => None,
                     };
                     TransformStep::r#continue(lean_types::Option::from_option(x))
@@ -2018,10 +2030,10 @@ fn promoted(
         let Some(&r) = s.cache.get(&key) else {
             return Err("promotion: a cache entry");
         };
-        let ke = enc(chk, k, "promotion: a cache key")?;
-        let re = enc(chk, r.expr, "promotion: a cached result")?;
+        let ke = enc(chk, k, &mut memo, "promotion: a cache key")?;
+        let re = enc(chk, r.expr, &mut memo, "promotion: a cached result")?;
         let rp = match r.proof {
-            Some(p) => Some(enc(chk, p, "promotion: a cached proof")?),
+            Some(p) => Some(enc(chk, p, &mut memo, "promotion: a cached proof")?),
             None => None,
         };
         cache.push((ke, crate::simp::types::mk_result(re, rp, r.cache)));
@@ -2031,8 +2043,8 @@ fn promoted(
         if own(chk, k) || own(chk, v) {
             continue;
         }
-        let ke = enc(chk, k, "promotion: a dsimp cache entry")?;
-        let ve = enc(chk, v, "promotion: a dsimp cache result")?;
+        let ke = enc(chk, k, &mut memo, "promotion: a dsimp cache entry")?;
+        let ve = enc(chk, v, &mut memo, "promotion: a dsimp cache result")?;
         dsimp.push((ke, ve));
     }
     let mut congr = Vec::new();
@@ -2041,7 +2053,7 @@ fn promoted(
             continue;
         }
         let what = "promotion: a congruence theorem";
-        let f = enc(chk, *f, what)?;
+        let f = enc(chk, *f, &mut memo, what)?;
         let t = match t {
             Some(t) => Some(super::encode_congr(chk, t).ok_or(what)?),
             None => None,
