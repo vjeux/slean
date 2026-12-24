@@ -11,6 +11,7 @@ mod after_an_edit;
 mod another_lean;
 mod another_slean;
 mod archives;
+mod boxed_names;
 mod c_by_symbol;
 mod c_library_names;
 mod cache_of_stock;
@@ -20,7 +21,6 @@ mod git_answers;
 mod gone_directory;
 mod imports_again;
 mod left_tasks;
-#[cfg(unix)]
 mod long_names;
 mod names_like_files;
 mod names_of_lake;
@@ -7487,6 +7487,20 @@ fn step_129(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 141 of [`run`].
+fn step_141(check: &Check) -> Result<(), String> {
+    // 141. Functions beside which their module declares one under their boxed version's name: see [`boxed_names`].
+    let dir = check.scratch.join("boxed-names");
+    let wrong = boxed_names::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        141,
+        "a function is that function beside a declared `_boxed` of its, or an error (spec 015 FR92)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7556,23 +7570,6 @@ fn step_108_too(check: &Check) -> Result<(), String> {
         "a program that imports its own module initializes it once (spec 003 FR25)",
         own_wrong.is_empty(),
         own_wrong.join("\n"),
-    );
-    Ok(())
-}
-
-/// Step 110 of [`run`].
-fn step_110_too(check: &Check) -> Result<(), String> {
-    let scratch = &check.scratch;
-    let lake = &check.lake;
-    let native_env = check.native_env();
-    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
-    // 110. A function passed on as a value is its own module's: see [`a_boxed_name_of_another_module`].
-    let boxed_wrong = a_boxed_name_of_another_module(&scratch.join("boxed"), &lake, native_env[0])?;
-    step(
-        110,
-        "a function passed on is its own module's, whatever other modules declare (spec 015 FR73)",
-        boxed_wrong.is_empty(),
-        boxed_wrong.join("\n"),
     );
     Ok(())
 }
@@ -7980,11 +7977,11 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (128, step_128),
     (129, step_129),
     (131, step_131),
+    (141, step_141),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),
     (108, step_108_too),
-    (110, step_110_too),
     (111, step_111_too),
     (113, step_113_too),
     (127, step_127),
@@ -8662,7 +8659,9 @@ fn a_dot_in_a_module_name(
 /// too, a helper the compiler made for a function: beside it or importing it, in one package or two, one
 /// of Lean's own library, a boxed version, a specialization, a closed term (which each object keeps to
 /// itself); or that the module has too itself; or that looks like one of the compiler's and isn't. `lake build` exits as
-/// stock Lake's, and a program it builds prints the same. What differs.
+/// stock Lake's, and a program it builds prints the same. Where a module of the program, or its `main`, sees both
+/// functions, slean compiles it with an error that says so (FR92), and makes the program of modules that stock Lake has built.
+/// What differs.
 /// Red first: slean built the programs with a name of `Init`, `Std` or `Lean` or of another package, and
 /// one of them, which stock Lake builds too, called the other package's function.
 fn one_name_in_a_program(
@@ -8674,86 +8673,102 @@ fn one_name_in_a_program(
 @[noinline] def A.s (n : Nat) : String := if n = 0 then \"none\" else \"some\"
 @[noinline] def A.m (xs : List Nat) (k : Nat) : List Nat := xs.map (fun x => x + k * 3)
 @[noinline] def A.w (n : UInt8) : UInt8 := n + 1
+@[noinline] def A.app (f : UInt8 → UInt8) (n : UInt8) : UInt8 := f n
 ";
     const MAIN: &str = "import A
 import B
 def main : IO Unit :=
-  IO.println s!\"{A.f \"x\" 3} {A.f \"x\" 0} {A.s 0} {A.s 1} {A.m [1, 2] 1} {[A.w 3].map A.w} {[1, 2, 3].length}\"
+  IO.println s!\"{A.f \"x\" 3} {A.f \"x\" 0} {A.s 0} {A.s 1} {A.m [1, 2] 1} {[A.w 3].map A.w} {A.app A.w 3} {[1, 2, 3].length}\"
 ";
-    // What `B` is, and which module is another package's.
+    // What `B` is, which module is another package's, and what slean says of a module that names one of two.
     let helper = "def A.f._redArg (n : Nat) : Nat := 700 + n\n";
-    let programs: &[(&str, &str, &str)] = &[
-        ("beside it", helper, ""),
-        ("importing it", &format!("import A\n{helper}"), ""),
+    const DECLARED: &str = "Lean's compiler made a function of that name for `";
+    const NAMED: &str = "cannot tell which function `";
+    let programs: &[(&str, &str, &str, &str)] = &[
+        ("beside it", helper, "", NAMED),
+        ("importing it", &format!("import A\n{helper}"), "", DECLARED),
         (
             "importing it from another package",
             &format!("import A\n{helper}"),
             "A",
+            DECLARED,
         ),
-        ("beside it in another package", helper, "B"),
+        ("beside it in another package", helper, "B", NAMED),
         (
             "a boxed version",
             "def A.w._boxed (n : UInt8) : UInt8 := 77\n",
             "",
+            NAMED,
         ),
         (
             "a specialization",
             "def List.mapTR.loop._at_.A.m.spec_0 (k : Nat) (_ _ : List Nat) : List Nat := [k, 666]\n",
+            "",
             "",
         ),
         (
             "a closed term",
             "import A\ndef A.s._closed_0 : String := \"other\"\n",
             "",
+            DECLARED,
         ),
         (
             "of Init",
             "def List.lengthTR._redArg (_ : List Nat) : Nat := 666\n",
             "",
+            DECLARED,
         ),
         (
             "of Std",
             "import Std.Data.HashMap\ndef Std.HashMap.insert._redArg (_ : Nat) : Nat := 666\n",
             "",
+            DECLARED,
         ),
         (
             "of Lean",
             "import Lean\ndef Lean.Name.isPrefixOf._boxed (_ _ : Lean.Name) : Nat := 5\n",
             "",
+            DECLARED,
         ),
         (
             "a closed term of Lean",
             "import Lean\ndef Lean.Json.compress._closed_0 : Nat := 5\n",
             "",
+            DECLARED,
         ),
         (
             "a boxed version of a function beside it in its module",
             "@[noinline] def B.f (n : UInt8) : UInt8 := n + 1\ndef B.f._boxed (n : UInt8) : UInt8 := n + 9\n",
             "",
+            DECLARED,
         ),
         (
             "a closed term of a function beside it in its module",
             "@[noinline] def B.f : List Nat := [1]\n@[noinline] def B.f._closed_0 : List Nat := [9]\n",
             "",
+            DECLARED,
         ),
         (
             "a constant with the name of a closed term, which another module reads",
             "@[noinline] def B.shown (n : Nat) : List Nat := List.range n\n@[noinline] def B.shown._closed_3 : List Nat := B.shown 3\n",
+            "",
             "",
         ),
         (
             "exported as a function of Lean's runtime",
             "import Lean\n@[noinline, export lean_string_hash] def B.hash (s : String) : UInt64 := s.length.toUInt64\n",
             "",
+            "",
         ),
         (
             "exported as one of Lean's library exports",
             "import Lean\n@[noinline, export lean_expr_mk_app] def B.app (f _ : Lean.Expr) : Lean.Expr := f\n",
             "",
+            "",
         ),
     ];
     let one = |k: usize| -> Result<Option<String>, String> {
-        let (what, b, elsewhere) = programs[k];
+        let (what, b, elsewhere, refused) = programs[k];
         let mut sides = Vec::new();
         for (side, env) in [("stock", REFERENCE), ("slean", sysroot)] {
             let d = scratch.join(format!("{k}-{side}"));
@@ -8782,7 +8797,18 @@ def main : IO Unit :=
                 false => MAIN.to_string(),
             };
             write(&d.join("Main.lean"), &main)?;
-            let built = run_in(&d, lake, &["build"], &[env])?;
+            let mut built = run_in(&d, lake, &["build"], &[env])?;
+            if side == "slean" && !refused.is_empty() {
+                if built.code != 1 || !built.out.contains(refused) {
+                    return Ok(Some(format!(
+                        "{what}: slean's lake build exits {}, and doesn't say `{refused}`:\n{}{}",
+                        built.code, built.out, built.err
+                    )));
+                }
+                // (`--old`: from the modules as stock Lake has built them)
+                run_in(&d, lake, &["build", "+A", "+B", "+Main"], &[env, REFERENCE])?;
+                built = run_in(&d, lake, &["build", "--old"], &[env])?;
+            }
             let program = d.join(".lake").join("build").join("bin").join("twice");
             let ran = match built.code {
                 0 => run_in(&d, &program, &[], &[])?.out,
@@ -9444,99 +9470,6 @@ def main : IO Unit := runSafe
         true => Vec::new(),
         false => printed,
     })
-}
-
-/// Step 110 (spec 015 FR73): `A` passes its function `A.g` on as a value, which the compiler does through
-/// `A.g._boxed`, and `T` declares a function of that name. A file that imports both runs `A.g` through a
-/// closure of its own and one of `A`'s, often enough to be compiled, and calls `T`'s by its name; another
-/// declares the function `Own.g` itself, calls it and passes it on, where `T` has an `Own.g._boxed`. Where
-/// `T`'s has no boxed version of its own (it takes and returns objects), a closure of the file's over that name is
-/// an error, as it could be either function's; one of `A`'s is not, which doesn't see `T`'s, nor is one over
-/// `Foo._boxed`, with no `Foo` anywhere. What the file prints, where that is wrong.
-///
-/// Red first: compiled code took `T`'s function for `A.g`: `(141, 37, 4, 82)`, and a crash where that one takes a
-/// `UInt8`. A closure over the file's own `Own.g`, or over `Foo._boxed`, was an unknown declaration.
-fn a_boxed_name_of_another_module(
-    scratch: &Path,
-    lake: &Path,
-    sysroot: (&str, &str),
-) -> Result<Vec<String>, String> {
-    const A: &str = "@[noinline] def A.g (n : UInt8) : UInt8 := n + 1
-@[noinline] def A.app (f : UInt8 → UInt8) (n : UInt8) : UInt8 := f n
-@[noinline] def A.m (n : UInt8) : UInt8 := A.app A.g n
-def A.loop : Nat → UInt8 → UInt8
-  | 0, s => s
-  | k + 1, s => A.loop k (A.app A.g s)
-";
-    const NUMBERS: &str = "import T
-import A
-def own : Nat → UInt8 → UInt8
-  | 0, s => s
-  | k + 1, s => own k (A.app A.g s)
-#eval (own 200001 0, A.loop 200001 0, A.m 3, A.g._boxed 5)
-";
-    const OWN: &str = "import T
-import A
-@[noinline] def Own.g (n : UInt8) : UInt8 := n + 1
-def called : Nat → UInt8 → UInt8
-  | 0, s => s
-  | k + 1, s => called k (Own.g s)
-def closed : Nat → UInt8 → UInt8
-  | 0, s => s
-  | k + 1, s => closed k (A.app Own.g s)
-#eval (Own.g 3, A.app Own.g 3, called 200001 0, closed 200001 0, Own.g 3)
-";
-    const LISTS: &str = "import T
-import A
-def own : Nat → Nat → Nat
-  | 0, s => s
-  | k + 1, s => own k ((s + (A.g._boxed [s]).length) % 1000)
-@[noinline] def app (f : List Nat → List Nat) (n : List Nat) : List Nat := f n
-#eval (own 100001 0, A.g._boxed [5], app Foo._boxed [5], A.m 3)
-#eval app A.g._boxed [5]
-";
-    let either = "uses as `A.g._boxed`: `A.g._boxed` of `T` or `A.g._boxed` of `A`.";
-    // What `T` declares, the file, what it prints, and its errors.
-    let one =
-        |f: &str, ty: &str| format!("@[noinline] def {f}._boxed (n : {ty}) : {ty} := n + 77\n");
-    let list = |f: &str, n: u8| {
-        format!("@[noinline] def {f}._boxed (n : List Nat) : List Nat := {n} :: n\n")
-    };
-    let cases = [
-        (one("A.g", "Nat"), NUMBERS, "(65, 65, 4, 82)", 0),
-        (one("A.g", "UInt8"), NUMBERS, "(65, 65, 4, 82)", 0),
-        (one("Own.g", "Nat"), OWN, "(4, 4, 65, 65, 4)", 0),
-        (one("Own.g", "UInt8"), OWN, "(4, 4, 65, 65, 4)", 0),
-        (
-            list("A.g", 77) + &list("Foo", 78),
-            LISTS,
-            "(2, [77, 5], [78, 5], 4)",
-            1,
-        ),
-    ];
-    let mut wrong = Vec::new();
-    for (k, (t, check, prints, errors)) in cases.iter().enumerate() {
-        let d = scratch.join(k.to_string());
-        let _ = std::fs::remove_dir_all(&d);
-        let lib = |m: &str| format!("[[lean_lib]]\nname = \"{m}\"\n");
-        let lakefile = format!("name = \"boxed\"\n{}{}", lib("A"), lib("T"));
-        write(&d.join("lakefile.toml"), &lakefile)?;
-        write(&d.join("A.lean"), A)?;
-        write(&d.join("T.lean"), t)?;
-        write(&d.join("Check.lean"), check)?;
-        let ran = run_in(&d, lake, &["lean", "Check.lean"], &[sysroot])?;
-        let said = (
-            ran.out.matches(either).count(),
-            ran.out.matches("error").count(),
-        );
-        if ran.out.lines().next() != Some(*prints) || said != (*errors, *errors) {
-            wrong.push(format!(
-                "{t}`lake lean` exits {}: {}{}",
-                ran.code, ran.out, ran.err
-            ));
-        }
-    }
-    Ok(wrong)
 }
 
 /// Step 111 (spec 003 FR25): functions that share a symbol with another one of the process, each called often

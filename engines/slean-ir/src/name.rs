@@ -145,6 +145,18 @@ impl Name {
         Name(self.0.clone(), self.1.or(names))
     }
 
+    /// The function that Lean's compiler makes a function of this name for, if it makes one of such a name
+    /// ([`slean_base::compilers_names::made_for`]).
+    pub fn made_for(&self) -> Option<Name> {
+        let texts = self.0.iter().map(|c| match c {
+            Comp::Str(s) => Some(&**s),
+            Comp::Num(_) | Comp::Long(_) => None,
+        });
+        let texts: Vec<Option<&str>> = texts.collect();
+        let of = slean_base::compilers_names::made_for(&texts)?;
+        Some(self.beside(of.into_iter().map(|i| self.0[i].clone()).collect()))
+    }
+
     /// A name with these components, of the module this one is of: of its boxed version, or of the
     /// function it is the boxed version of.
     fn beside(&self, comps: Vec<Comp>) -> Name {

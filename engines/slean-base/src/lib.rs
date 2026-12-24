@@ -15,6 +15,7 @@ pub mod c_number;
 pub mod cache;
 /// spec 002 FR29: which characters are letters of a name.
 pub mod chars;
+pub mod compilers_names;
 pub mod concurrency;
 pub mod env;
 pub mod exit_code;

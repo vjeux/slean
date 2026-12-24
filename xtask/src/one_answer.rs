@@ -302,7 +302,11 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "closed-term",
         asks: "is this constant a closed term of the compiler's?",
-        owner: &["ports/slean-lean/src/compiler"],
+        // (the first has the names of all that the compiler makes, spec 015 FR92)
+        owner: &[
+            "engines/slean-base/src/compilers_names.rs",
+            "ports/slean-lean/src/compiler",
+        ],
         words: &[Starts("_closed")],
     },
     Question {

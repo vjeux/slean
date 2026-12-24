@@ -2210,8 +2210,12 @@ pub mod entries {
     }
 
     /// `getFunctionSummary? env fid`: `findExtEntry? env functionSummariesExt fid findAtSorted?
-    /// (·.2.find?)`.
+    /// (·.2.find?)`. spec 015 FR92: none of a name that two imported functions have, as of a function that nothing is
+    /// known of: no branch goes for what one of them returns.
     pub fn get_function_summary_q(env: LeanEnvironment, fid: Name) -> LOption<Value> {
+        if crate::compiler_ir::compiler::two_of_a_name::imported(&env, &fid).is_some() {
+            return LOption::none();
+        }
         let ext = summaries_ext();
         // `Inhabited (List (Name × Value) × FunctionSummaries)`: its default, `([], {})`.
         let dflt = Prod::new(List::<Obj>::nil().into_obj(), Summaries::empty().into_obj());

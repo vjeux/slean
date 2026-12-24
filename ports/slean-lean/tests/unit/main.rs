@@ -11,6 +11,7 @@ mod compiler_ir_compiler_init_attr;
 mod compiler_ir_compiler_ir_compiler_m;
 mod compiler_ir_compiler_ir_emit_util;
 mod compiler_ir_compiler_ir_llvm_natives;
+mod compiler_ir_compiler_two_of_a_name;
 mod compiler_lcnf_lctx_store;
 mod core_rt_defaults;
 mod data_big_numbers;
