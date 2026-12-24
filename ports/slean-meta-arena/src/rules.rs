@@ -34,7 +34,7 @@ pub(crate) fn arrow_result_var<C: ArenaCtx>(
     chk: &Checker<'_, C>,
     e: ExprId,
 ) -> Option<(u32, usize)> {
-    let (f, nargs) = crate::app_head_arity(&chk.st, e);
+    let (f, nargs) = slean_term::form::Form::head(&chk.st, e);
     match chk.st.expr_view(f) {
         ExprView::BVar(i) => Some((i, nargs)),
         _ => None,

@@ -839,16 +839,11 @@ struct MetaCtx<'a> {
     /// Synthetic alternative variables opened by `reduce_matcher` (indexed by `MATCHER_ALT_FVAR | i`,
     /// kept disjoint from `dec.fvar_decls` so lazy `FVar`/`MVar` decoding can extend `dec` freely).
     matcher_fvars: Vec<LocalDecl>,
-    zeta: bool,
-    zeta_delta: bool,
     /// What decides delta: Meta's transparency over the environment's reducibility statuses
     /// (`canUnfoldDefault`, or `canUnfoldAtMatcher`).
     env: lean_types::lean::environment::LeanEnvironment,
     /// `env`, where the question's loader finds a constant ([`MetaCtx::constants`]).
     lookup: &'a RefCell<Option<lean_types::lean::environment::LeanEnvironment>>,
-    transparency: TransparencyMode,
-    /// How a projection's structure is reduced (Meta's `proj`).
-    proj: ProjMode,
     /// The native metavariable context: the unassigned metavariables decoded and what the
     /// shadow assigned them (slean-meta-arena), each one's Lean `MVarId` and local context: the
     /// thread's warm slot's, borrowed, so that a context moves no kilobytes (spec 027 FR39).
@@ -859,9 +854,8 @@ struct MetaCtx<'a> {
     homes: Vec<HomeContext>,
     /// Which of them, past the first, are of the local context at an address.
     homes_at: FxHashMap<usize, Vec<u32>>,
-    /// Meta's configuration as the native engine reads it.
+    /// Meta's configuration, and what reductions go by of it ([`MetaCtx::set_config`]).
     acfg: slean_meta_arena::Config,
-    /// [`ArenaCtx::config`], packed ([`MetaCtx::set_config`]).
     rules: slean_meta_arena::Rules,
     /// The options the engine reads.
     opts: CountedOptions,
@@ -872,11 +866,6 @@ struct MetaCtx<'a> {
     /// Meta's `unificationHints` setting.
     /// The unification hints' tree.
     hints: Option<lean_types::lean::meta::discr_tree::types::DiscrTree<Name>>,
-    /// Meta's `beta` and `iota`.
-    beta: bool,
-    iota: bool,
-    /// Meta's `etaStruct` by constructor index: 0 `all`, 1 `notClasses`, 2 `none`.
-    eta_struct: u8,
     /// The local context smart unfolding bodies are decoded under (they are closed).
     lctx: lean_types::lean::local_context::LocalContext,
     /// What the session looked up, the thread's ([`Shared`]): the question's once it's in its session
@@ -1028,18 +1017,11 @@ impl<'a> MetaCtx<'a> {
     fn set_config(&mut self, c: slean_meta_arena::Config) {
         self.acfg = c;
         self.rules = slean_meta_arena::Rules::of(&c);
-        self.transparency = of_arena_transparency(c.transparency);
-        self.zeta = c.zeta;
-        self.zeta_delta = c.zeta_delta;
-        self.beta = c.beta;
-        self.iota = c.iota;
-        self.eta_struct = c.eta_struct;
-        self.proj = match c.proj {
-            slean_meta_arena::ProjMode::No => ProjMode::No,
-            slean_meta_arena::ProjMode::Yes => ProjMode::WhnfCore,
-            slean_meta_arena::ProjMode::YesWithDelta => ProjMode::Whnf,
-            slean_meta_arena::ProjMode::YesWithDeltaI => ProjMode::AtMostInstances,
-        };
+    }
+
+    /// The configuration's transparency.
+    fn transparency(&self) -> TransparencyMode {
+        of_arena_transparency(self.acfg.transparency)
     }
 }
 
@@ -1109,20 +1091,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn config(&self) -> slean_meta_arena::Config {
-        let mut c = self.acfg;
-        c.transparency = to_arena_transparency(self.transparency);
-        c.zeta = self.zeta;
-        c.zeta_delta = self.zeta_delta;
-        c.beta = self.beta;
-        c.iota = self.iota;
-        c.eta_struct = self.eta_struct;
-        c.proj = match self.proj {
-            ProjMode::No => slean_meta_arena::ProjMode::No,
-            ProjMode::WhnfCore => slean_meta_arena::ProjMode::Yes,
-            ProjMode::Whnf => slean_meta_arena::ProjMode::YesWithDelta,
-            ProjMode::AtMostInstances => slean_meta_arena::ProjMode::YesWithDeltaI,
-        };
-        c
+        self.acfg
     }
 
     fn realize_fun_info(
@@ -1156,13 +1125,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         cfg: slean_meta_arena::Config,
         f: impl FnOnce(&mut slean_meta_arena::Checker<'c, Self>) -> T,
     ) -> T {
-        let old = <MetaCtx as slean_meta_arena::ArenaCtx>::config(&chk.ctx);
-        if old == cfg {
+        let old = (chk.ctx.acfg, chk.ctx.rules);
+        if old.0 == cfg {
             return f(chk);
         }
         chk.ctx.set_config(cfg);
         let r = f(chk);
-        chk.ctx.set_config(old);
+        (chk.ctx.acfg, chk.ctx.rules) = old;
         r
     }
 
@@ -1768,6 +1737,10 @@ impl lookup::KeyObjects for slean_meta_arena::Checker<'_, MetaCtx<'_>> {
         self.ctx.name_obj(&self.st, n)
     }
 
+    fn name_hash(&self, n: NameId) -> u64 {
+        self.st.name_hash(n)
+    }
+
     fn fvar_obj(&mut self, FVarId(i): FVarId) -> lean_types::lean::expr::FVarId {
         use slean_meta_arena::ArenaCtx as _;
         if i & FOREIGN_FVAR != 0
@@ -1846,16 +1819,6 @@ fn lctx_decls(
         out.push(v.get().cloned());
     }
     out
-}
-
-/// Meta's `ProjReductionKind`: `no`, `yes` (`whnfCore`), `yesWithDelta` (`whnf`),
-/// `yesWithDeltaI` (`whnfAtMostI`).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ProjMode {
-    No,
-    WhnfCore,
-    Whnf,
-    AtMostInstances,
 }
 
 impl MetaCtx<'_> {
@@ -2270,7 +2233,7 @@ impl ReduceCtx for MetaCtx<'_> {
         // is an implementation detail, with `zetaDelta`, or when `zetaDeltaSet` has it. The
         // checker's own variables follow `zetaDelta`.
         if fv.0 & FOREIGN_FVAR == 0 {
-            return self.zeta_delta;
+            return self.acfg.zeta_delta;
         }
         let k = fv.0 & !FOREIGN_FVAR;
         // What the variable's declaration decides, whatever the configuration (which changes
@@ -2305,9 +2268,9 @@ impl ReduceCtx for MetaCtx<'_> {
             }
         };
         match zeta {
-            ZetaFVar::Let(always) => always || self.zeta_delta,
+            ZetaFVar::Let(always) => always || self.acfg.zeta_delta,
             ZetaFVar::Not => false,
-            ZetaFVar::Unknown => self.zeta_delta,
+            ZetaFVar::Unknown => self.acfg.zeta_delta,
         }
     }
 
@@ -2514,7 +2477,7 @@ impl ReduceCtx for MetaCtx<'_> {
         self.unfolds_asked.set(self.unfolds_asked.get() + 1);
         let n = c.name();
         let key = (
-            (self.transparency as u8) | ((self.env.is_exporting() as u8) << 4),
+            (self.transparency() as u8) | ((self.env.is_exporting() as u8) << 4),
             self.acfg.can_unfold_at_matcher,
             n,
         );
@@ -2543,7 +2506,7 @@ impl ReduceCtx for MetaCtx<'_> {
             let cfg = cu
                 .base_cfg
                 .clone()
-                .with_transparency(self.transparency)
+                .with_transparency(self.transparency())
                 .with_can_unfold_predicate_config(false);
             let ok = match crate::env::environment::find_meta(&self.env, &name, false) {
                 Some(info) => lean_obj::monad::Layer::with_state_ref(
@@ -2570,7 +2533,7 @@ impl ReduceCtx for MetaCtx<'_> {
             }
         } else if crate::meta::get_unfoldable_const::can_unfold_name_env(
             &self.env,
-            self.transparency,
+            self.transparency(),
             self.acfg.can_unfold_at_matcher,
             &name,
         ) {
@@ -2678,7 +2641,7 @@ impl ReduceCtx for MetaCtx<'_> {
         let how = heads::Unfolding {
             alone: !has_args,
             ignoring: ignore,
-            mode: chk.ctx.transparency,
+            mode: chk.ctx.transparency(),
         };
         let unfolds = || info.as_ref().is_some_and(|c| chk.ctx.unfold_ok(&chk.st, c));
         match heads::delta_step(kind, how, unfolds) {
@@ -2788,7 +2751,7 @@ impl ReduceCtx for MetaCtx<'_> {
             return Ok(Delta::Stop);
         };
         use TransparencyMode as T;
-        let t = chk.ctx.transparency;
+        let t = chk.ctx.transparency();
         let at_matcher = chk.ctx.acfg.can_unfold_at_matcher
             || matches!(t, T::Reducible | T::Instances | T::Implicit);
         let w = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(rec_arg))?;
@@ -2850,11 +2813,12 @@ impl ReduceCtx for MetaCtx<'_> {
         x: ExprId,
     ) -> slean_meta_arena::R<Option<ExprId>> {
         use TransparencyMode as T;
-        match chk.ctx.proj {
-            ProjMode::Whnf | ProjMode::No => Ok(None),
-            ProjMode::WhnfCore => chk.whnf_core(x).map(Some),
-            ProjMode::AtMostInstances => {
-                if matches!(chk.ctx.transparency, T::All | T::Default | T::Implicit) {
+        use slean_meta_arena::ProjMode;
+        match chk.ctx.acfg.proj {
+            ProjMode::YesWithDelta | ProjMode::No => Ok(None),
+            ProjMode::Yes => chk.whnf_core(x).map(Some),
+            ProjMode::YesWithDeltaI => {
+                if matches!(chk.ctx.transparency(), T::All | T::Default | T::Implicit) {
                     let m = chk.ctx.acfg.can_unfold_at_matcher;
                     MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.whnf(x)).map(Some)
                 } else {
@@ -2865,19 +2829,19 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn beta(&self) -> bool {
-        self.beta
+        self.acfg.beta
     }
 
     fn iota(&self) -> bool {
-        self.iota
+        self.acfg.iota
     }
 
     fn proj(&self) -> bool {
-        self.proj != ProjMode::No
+        self.acfg.proj != slean_meta_arena::ProjMode::No
     }
 
     fn zeta(&self) -> bool {
-        self.zeta
+        self.acfg.zeta
     }
 
     fn zeta_have(&self) -> bool {
@@ -2889,7 +2853,7 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn zeta_delta(&self) -> bool {
-        self.zeta_delta
+        self.acfg.zeta_delta
     }
 }
 
@@ -2914,7 +2878,7 @@ fn reduce_rec(
     };
     let rname = chk.ctx.name_obj(&chk.st, rec_name);
     let wf = rname == *N_ACC_REC.get() || rname == *N_WF_REC.get();
-    let mut major = if wf && chk.ctx.transparency == T::Default {
+    let mut major = if wf && chk.ctx.transparency() == T::Default {
         let m = chk.ctx.acfg.can_unfold_at_matcher;
         let x = args[major_idx];
         MetaCtx::with_transparency(chk, T::All, m, |chk| chk.whnf(x))?
@@ -3019,7 +2983,7 @@ fn to_ctor_when_k(
     let k = chk.st.mk_const(ctor, us);
     let ctor_app = chk.st.mk_apps(k, &targs[..np]);
     let new_ty = slean_meta_arena::infer::infer_type(chk, ctor_app)?;
-    let t = if matches!(chk.ctx.transparency, T::All) {
+    let t = if matches!(chk.ctx.transparency(), T::All) {
         T::All
     } else {
         T::Default
@@ -3055,7 +3019,7 @@ fn to_ctor_when_structure(
     major: ExprId,
 ) -> slean_meta_arena::R<ExprId> {
     let iname = chk.ctx.name_obj(&chk.st, induct);
-    let eta = match chk.ctx.eta_struct {
+    let eta = match chk.ctx.acfg.eta_struct {
         0 => true,
         1 => !crate::meta::imports::is_class(&chk.ctx.env, &iname),
         _ => false,
@@ -3439,7 +3403,7 @@ fn unfold_default(
     };
     chk.count(Counted::Unfold, c);
     if !has_args
-        || chk.ctx.transparency != T::Reducible
+        || chk.ctx.transparency() != T::Reducible
         || !facts.projection(chk).is_some_and(|p| p.from_class)
         || !chk.ctx.opts.read().flags.reducible_class_field
     {
@@ -3767,7 +3731,7 @@ fn reduce_matcher_core(
     if with_const_facts(chk, c, |f, env| f.kind(env)).is_none() {
         return unknown_constant(chk, c);
     }
-    let t = chk.ctx.transparency;
+    let t = chk.ctx.transparency();
     let at_matcher = chk.ctx.acfg.can_unfold_at_matcher
         || matches!(t, T::Reducible | T::Instances | T::Implicit);
     let need_dite = matches!(t, T::Reducible | T::Instances | T::Implicit);
@@ -5706,23 +5670,13 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
     })
 }
 
-/// What the engine reads of Meta's `Config` (the context's own fields aside), read again only
-/// when the configuration object changes.
-#[derive(Clone, Copy)]
-struct ConfigValues {
-    acfg: slean_meta_arena::Config,
-    transparency: TransparencyMode,
-    proj: ProjMode,
-}
-
-/// [`ConfigValues`] of Meta's current configuration.
-fn config_values(m: &MetaM<'_>) -> ConfigValues {
+/// Meta's current `Config` (the context's own fields aside), read again only when the configuration object changes.
+fn config_values(m: &MetaM<'_>) -> slean_meta_arena::Config {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
-    use lean_types::lean::meta::basic::ProjReductionKind as PK;
     use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
-        static LAST: RefCell<Option<(Obj, ConfigValues)>> = const { RefCell::new(None) };
+        static LAST: RefCell<Option<(Obj, slean_meta_arena::Config)>> = const { RefCell::new(None) };
     }
     let cfg = m.context().keyed_config().config();
     LAST.with_fresh(|l| {
@@ -5731,17 +5685,7 @@ fn config_values(m: &MetaM<'_>) -> ConfigValues {
         {
             return *v;
         }
-        let proj = cfg.proj();
-        let v = ConfigValues {
-            acfg: arena_config_fields(&cfg),
-            transparency: cfg.transparency(),
-            proj: match proj {
-                PK::No => ProjMode::No,
-                PK::Yes => ProjMode::WhnfCore,
-                PK::YesWithDeltaI => ProjMode::AtMostInstances,
-                _ => ProjMode::Whnf,
-            },
-        };
+        let v = arena_config_fields(&cfg);
         *l.borrow_mut() = Some((cfg.as_obj().clone(), v));
         v
     })
@@ -5823,8 +5767,7 @@ fn new_meta_ctx<'a>(
 ) -> Box<MetaCtx<'a>> {
     use lean_types::lean::meta::basic::ContextApi as _;
     let opts = option_values_of(&m.inner().options());
-    let cv = config_values(m);
-    let mut acfg = cv.acfg;
+    let mut acfg = config_values(m);
     acfg.in_type_class_resolution = m.context().in_type_class_resolution().into();
     acfg.univ_approx = m.context().univ_approx().into();
     acfg.synth_pending_depth = limit_u32(m.context().synth_pending_depth()).into();
@@ -5848,11 +5791,8 @@ fn new_meta_ctx<'a>(
         cancel_tk,
         steps: slean_rt::wanted::Steps::new(),
         matcher_fvars: Vec::new(),
-        zeta: acfg.zeta,
-        zeta_delta: acfg.zeta_delta,
         lookup: &shared.lookup,
         env,
-        transparency: cv.transparency,
         arena,
         mvar_ids: Vec::new(),
         homes: vec![HomeContext::new(
@@ -5866,10 +5806,6 @@ fn new_meta_ctx<'a>(
         opts: CountedOptions::new(opts),
         unfolds_asked: Cell::new(0),
         hints: None,
-        proj: cv.proj,
-        beta: acfg.beta,
-        iota: acfg.iota,
-        eta_struct: acfg.eta_struct,
         lctx: m.lctx().clone(),
         native_locals: Default::default(),
         options: m.inner().options().as_obj().clone(),

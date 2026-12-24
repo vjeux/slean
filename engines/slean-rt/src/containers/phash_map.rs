@@ -135,9 +135,18 @@ fn has_slot(n: &Obj, h: u64) -> bool {
 /// `findEntryAux`: the stored key and value of `k` under node `n`.
 fn find_entry_aux<'a>(
     ops: &impl KeyOps,
+    n: &'a Obj,
+    h: u64,
+    k: &Obj,
+) -> Option<(&'a Obj, &'a Obj)> {
+    find_entry_by(n, h, |stored| ops.eq(k, stored))
+}
+
+/// `findEntryAux` for the key with the hash `h` that `is` one of the stored ones.
+fn find_entry_by<'a>(
     mut n: &'a Obj,
     mut h: u64,
-    k: &Obj,
+    mut is: impl FnMut(&Obj) -> bool,
 ) -> Option<(&'a Obj, &'a Obj)> {
     loop {
         match node(n) {
@@ -152,11 +161,11 @@ fn find_entry_aux<'a>(
                         n = child;
                         h >>= SHIFT;
                     }
-                    EntryRef::Entry(k2, v) => return ops.eq(k, k2).then_some((k2, v)),
+                    EntryRef::Entry(k, v) => return is(k).then_some((k, v)),
                 }
             }
             NodeRef::Collision(ks, vs) => {
-                let i = (0..ks.len()).find(|&i| ops.eq(k, at(ks, i)))?;
+                let i = (0..ks.len()).find(|&i| is(at(ks, i)))?;
                 return Some((ks.get(i)?, vs.get(i)?));
             }
         }
@@ -580,6 +589,8 @@ pub trait PersistentHashMapExt<K: Key, V: Value>: Sized {
     fn is_empty(&self) -> bool;
     /// `m.find? k`.
     fn find(&self, k: &K) -> Option<&V>;
+    /// `m.find? k` for a `k` that nobody made: its hash is `h`, and `is` tells it from the others.
+    fn find_by(&self, h: u64, is: impl FnMut(&K) -> bool) -> Option<&V>;
     /// `m.findEntry? k`: the stored key and its value.
     fn find_entry(&self, k: &K) -> Option<(&K, &V)>;
     /// `m.contains k`.
@@ -604,6 +615,10 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     }
     fn find(&self, k: &K) -> Option<&V> {
         find_entry_obj(self.obj(), k).map(|(_, v)| V::cast_ref(v))
+    }
+    fn find_by(&self, h: u64, mut is: impl FnMut(&K) -> bool) -> Option<&V> {
+        let found = find_entry_by(self.obj(), h, |k| is(K::cast_ref(k)));
+        found.map(|(_, v)| V::cast_ref(v))
     }
     fn find_entry(&self, k: &K) -> Option<(&K, &V)> {
         find_entry_obj(self.obj(), k).map(|(k, v)| (K::cast_ref(k), V::cast_ref(v)))

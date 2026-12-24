@@ -1256,8 +1256,10 @@ fn try_unification_hints<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     chk.ctx
         .note_recorded_read(crate::RecordedRead::UnificationHints);
     // `withConfigWithKey { iota := false, proj := .no } <| hints.discrTree.getMatch t`: the whole
-    // configuration is replaced, so `isDefEqStuckEx` is off there (a stuck key does not throw).
+    // configuration is replaced, so `isDefEqStuckEx` is off there (a stuck key does not throw). (`getMatch` goes on at the
+    // reducible transparency: set here with the rest, once.)
     let mut cfg = chk.ctx.config().with_meta_defaults();
+    cfg.transparency = Transparency::Reducible;
     cfg.iota = false;
     cfg.proj = crate::ProjMode::No;
     let candidates = C::with_config(chk, cfg, |chk| C::unification_hint_candidates(chk, t))?;

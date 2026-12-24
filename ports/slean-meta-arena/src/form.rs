@@ -436,6 +436,9 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
 
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T {
         let mut cfg = self.ctx.config();
+        if cfg.transparency == t {
+            return f(self);
+        }
         cfg.transparency = t;
         C::with_config(self, cfg, f)
     }

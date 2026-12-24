@@ -694,7 +694,7 @@ pub(crate) fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
             is_arrow_prop(chk, t, 0)
         }
         ExprView::App(..) => {
-            let (f, nargs) = crate::app_head_arity(&chk.st, e);
+            let (f, nargs) = slean_term::form::Form::head(&chk.st, e);
             return is_prop_quick_app(chk, f, nargs);
         }
     })
@@ -866,7 +866,7 @@ fn is_type_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
             Ok(is_arrow_type(chk, t, 0))
         }
         ExprView::App(..) => {
-            let (f, n) = crate::app_head_arity(&chk.st, e);
+            let (f, n) = slean_term::form::Form::head(&chk.st, e);
             is_type_quick_app(chk, f, n)
         }
     }

@@ -103,6 +103,14 @@ fn persistent_hash_map_matches_a_model() {
                 "key {k}"
             );
             assert_eq!(m.contains(&key(k)), model.contains_key(&k));
+            // By its hash alone, and a question whether a stored key is it.
+            let by = m.find_by(test_hash(k), |stored| stored.obj().unbox() == Some(k));
+            assert_eq!(
+                by.map(|v| v.as_obj().addr()),
+                m.find(&key(k)).map(|v| v.as_obj().addr()),
+                "key {k}"
+            );
+            assert!(m.find_by(test_hash(k), |_| false).is_none());
         }
         let want: Vec<(usize, String)> = model.into_iter().collect();
         assert_eq!(phash_contents(&m), want);

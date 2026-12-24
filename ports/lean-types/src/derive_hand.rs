@@ -1197,15 +1197,19 @@ impl Hashable for crate::lean::expr::Literal {
     }
 }
 
+/// `Key.hash (.const n arity)` (Lean/Meta/DiscrTree/Types.lean), by `n`'s hash.
+pub fn const_key_hash(n: u64, arity: u64) -> u64 {
+    use crate::hash_eq::mix_hash;
+    mix_hash(5237, mix_hash(n, arity))
+}
+
 /// `instance : Hashable Key := ⟨Key.hash⟩` (Lean/Meta/DiscrTree/Types.lean).
 impl Hashable for crate::lean::meta::discr_tree::types::Key {
     fn hash(&self) -> u64 {
         use crate::hash_eq::mix_hash;
         use crate::lean::meta::discr_tree::types::KeyView;
         match self.view() {
-            KeyView::Const { a0, a1 } => {
-                mix_hash(5237, mix_hash(Hashable::hash(a0), Hashable::hash(a1)))
-            }
+            KeyView::Const { a0, a1 } => const_key_hash(Hashable::hash(a0), Hashable::hash(a1)),
             KeyView::Fvar { a0, a1 } => {
                 mix_hash(3541, mix_hash(Hashable::hash(a0), Hashable::hash(a1)))
             }

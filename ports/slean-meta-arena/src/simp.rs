@@ -834,7 +834,8 @@ impl Simp {
     }
 
     /// A call with `cfg`, its metavariable and index configurations, and the state's step count.
-    pub fn new(cfg: SimpConfig, meta_cfg: Config, index_cfg: Config, num_steps: u64) -> Simp {
+    pub fn new(cfg: SimpConfig, meta_cfg: Config, mut index_cfg: Config, num_steps: u64) -> Simp {
+        index_cfg.transparency = Transparency::Reducible;
         Simp {
             cfg,
             meta_cfg,
@@ -2088,7 +2089,7 @@ fn visit_pre_continue<C: SimpHost>(
         Ok(cache_result(chk, s, e, r))
     } else {
         if matches!(chk.st.expr_view(r.expr), ExprView::App(..)) {
-            let args = crate::app_head_arity(&chk.st, r.expr).1 as u64;
+            let args = slean_term::form::Form::head(&chk.st, r.expr).1 as u64;
             chk.ctx
                 .charge_heartbeats(crate::beats::SIMP_APP + crate::beats::SIMP_APP_ARG * args);
         }
@@ -2381,7 +2382,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
         let ExprView::App(_, lhs) = chk.st.expr_view(tf) else {
             return decline("simp: a @[congr] theorem that is not a relation");
         };
-        let num_args = chk.spine(lhs).1.len();
+        let num_args = chk.st.app_num_args(lhs);
         let (ef, eargs) = chk.spine(e);
         let (e1, extra) = if eargs.len() > num_args {
             (
@@ -3763,10 +3764,9 @@ fn rewrite_no_index<C: SimpHost>(
             let Some((_, lhs, _)) = eq_q(chk, ty) else {
                 return decline("simp: a simp theorem that is not an equation");
             };
-            let lhs_args = chk.spine(lhs).1.len() as u32;
-            let extra = num_args.saturating_sub(lhs_args) as usize;
+            let extra = (num_args as usize).saturating_sub(chk.st.app_num_args(lhs));
             // `e.appArg!` past `e`'s arguments (its `reduceDT` form had more): Lean's panic.
-            if extra > chk.spine(e).1.len() {
+            if extra > chk.st.app_num_args(e) {
                 return decline("simp: index := false: extra arguments past the term's");
             }
             try_theorem_core(chk, s, lhs, &xs, &bis, val, ty, e, &thm, extra)
@@ -3905,8 +3905,7 @@ pub fn try_theorem<C: SimpHost>(
         if let Some(r) = try_theorem_core(chk, s, t.lhs, &t.xs, &t.bis, t.val, t.ty, e, thm, 0)? {
             return Ok(Some(r));
         }
-        let lhs_args = chk.spine(t.lhs).1.len();
-        let e_args = chk.spine(e).1.len();
+        let (lhs_args, e_args) = (chk.st.app_num_args(t.lhs), chk.st.app_num_args(e));
         if e_args <= lhs_args {
             return Ok(None);
         }

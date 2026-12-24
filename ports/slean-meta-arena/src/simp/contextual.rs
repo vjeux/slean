@@ -9,8 +9,8 @@ use super::{
 };
 use crate::Checker;
 use crate::R;
+use crate::decline;
 use crate::discr::ArenaKey;
-use crate::{Transparency, decline};
 use slean_term::{ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 /// `SimpTheoremsArray.addTheorem (.fvar x) x (config := ctx.indexConfig)`: the theorems of the
@@ -28,9 +28,8 @@ pub(super) fn add_theorems<C: SimpHost>(
     };
     s.local_origins.push((ngen, x));
     // `withConfigWithKey config <| withReducible`
-    let mut cfg = s.index_cfg;
-    cfg.transparency = Transparency::Reducible;
-    with_cfg(chk, cfg, |chk| {
+    let index_cfg = s.index_cfg;
+    with_cfg(chk, index_cfg, |chk| {
         let ty = crate::infer::infer_type(chk, x)?;
         for val in C::simp_without_exporting(chk, |chk| preprocess(chk, x, ty))? {
             let (keys, perm) = keys_and_perm(chk, val)?;

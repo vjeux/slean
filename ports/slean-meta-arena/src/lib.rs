@@ -648,17 +648,6 @@ pub fn app_spine_small<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (ExprId, 
     (e, args)
 }
 
-/// Returns `(head, arity)` of application `e` with zero allocation.
-#[inline]
-pub(crate) fn app_head_arity<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (ExprId, usize) {
-    let mut n = 0usize;
-    while st.expr(e).kind() == slean_term::ExprKind::App {
-        e = st.expr(e).app_fn();
-        n += 1;
-    }
-    (e, n)
-}
-
 /// Which of Lean's local contexts, with its local instances, declares a local context's foreign
 /// variables: the number its host gave it. Two contexts of one home declare a variable they both
 /// have alike.
