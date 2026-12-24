@@ -9,7 +9,7 @@ use super::types::*;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Value};
 use lean_types::List;
-use lean_types::init::prelude::Name;
+use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 
@@ -34,7 +34,7 @@ fn interpolated_str_lit_kind() -> Name {
 fn parse(
     p: &Closure,
     stack_size: usize,
-    mut start_pos: usize,
+    mut start_pos: PosRaw,
     c: &ParserContext,
     mut s: ParserState,
 ) -> ParserState {
@@ -48,7 +48,7 @@ fn parse(
         let curr = input_get(ic, i);
         s = set_pos(s, input_next(ic, i));
         if curr == b'"' as u32 {
-            let s = b::mk_node_token(&interpolated_str_lit_kind(), start_pos, true, c, s);
+            let s = b::mk_node_token(&interpolated_str_lit_kind(), &start_pos, true, c, s);
             return mk_node(s, interpolated_str_kind(), stack_size);
         } else if curr == b'\\' as u32 {
             // `andthenFn (quotedCharCoreFn isQuotableCharForStrInterpolant true) (parse startPos)`
@@ -62,7 +62,7 @@ fn parse(
                 return s;
             }
         } else if curr == b'{' as u32 {
-            let s1 = b::mk_node_token(&interpolated_str_lit_kind(), start_pos, true, c, s);
+            let s1 = b::mk_node_token(&interpolated_str_lit_kind(), &start_pos, true, c, s);
             let s1 = run(p, c, s1);
             if has_error(&s1) {
                 return s1;
@@ -70,8 +70,8 @@ fn parse(
             let i = state_pos(&s1);
             let curr = input_get(ic, i);
             if curr == b'}' as u32 {
+                start_pos = s1.pos().clone();
                 s = set_pos(s1, input_next(ic, i));
-                start_pos = i;
             } else {
                 let s1 = mk_error(s1, "'}'");
                 return mk_node(s1, interpolated_str_kind(), stack_size);
@@ -84,13 +84,13 @@ fn parse(
 pub fn interpolated_str_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
     let stack_size = state_stack_size(&s);
     let ic = input_of(c);
-    let start_pos = state_pos(&s);
-    if input_at_end(ic, start_pos) {
+    let (at, start_pos) = (state_pos(&s), s.pos().clone());
+    if input_at_end(ic, at) {
         mk_eoi_error(s, List::nil())
-    } else if input_get(ic, start_pos) != b'"' as u32 {
+    } else if input_get(ic, at) != b'"' as u32 {
         mk_error(s, "interpolated string")
     } else {
-        let s = next(s, ic, start_pos);
+        let s = next(s, ic, at);
         parse(p, stack_size, start_pos, c, s)
     }
 }

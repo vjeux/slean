@@ -89,15 +89,20 @@ fn then(s: ParserState, q: impl FnOnce(ParserState) -> ParserState) -> ParserSta
 }
 
 /// `pushLit kind startPos skipFn`: the input from `startPos` as a literal, no trailing input.
-fn push_lit_skip(kind_name: &str, start: usize, c: &ParserContext, s: ParserState) -> ParserState {
-    let stop = t::state_pos(&s);
+fn push_lit_skip(
+    kind_name: &str,
+    start: &PosRaw,
+    c: &ParserContext,
+    s: ParserState,
+) -> ParserState {
+    let stop = s.pos().clone();
     let inp = t::input_of(c);
-    let val = t::input_extract(inp, start, stop);
+    let val = t::input_extract(inp, start, &stop);
     let info = SourceInfo::original(
         t::mk_empty_substring_at(inp, start),
-        t::pos(start),
-        t::input_substring(inp, stop, stop),
-        t::pos(stop),
+        start.clone(),
+        t::mk_empty_substring_at(inp, &stop),
+        stop,
     );
     t::push_syntax(s, mk_lit(kind(kind_name), val, info))
 }
@@ -278,14 +283,14 @@ fn escape_seq(string_gap: bool, c: &ParserContext, s: ParserState) -> ParserStat
 /// `basicStringAuxFn startPos` (private): the rest of a basic string.
 #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.basicStringAuxFn")]
 pub fn basic_string_aux_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
-    basic_string_aux(t::pos_usize(&start_pos), &c, s)
+    basic_string_aux(&start_pos, &c, s)
 }
 
-fn basic_string_aux(start: usize, c: &ParserContext, mut s: ParserState) -> ParserState {
+fn basic_string_aux(start: &PosRaw, c: &ParserContext, mut s: ParserState) -> ParserState {
     loop {
         let i = t::state_pos(&s);
         if at_end(c, i) {
-            return t::mk_unexpected_error_at(s, "unterminated basic string", start);
+            return t::mk_unexpected_error_at(s, "unterminated basic string", start.clone());
         }
         let curr = get(c, i);
         if curr == '"' {
@@ -306,7 +311,7 @@ fn basic_string_aux(start: usize, c: &ParserContext, mut s: ParserState) -> Pars
 /// `Lake.Toml.basicStringFn`: a basic string.
 #[lean_obj::lean_export("Lake.Toml.basicStringFn")]
 pub fn basic_string_fn(c: ParserContext, s: ParserState) -> ParserState {
-    let start = t::state_pos(&s);
+    let start = &s.pos().clone();
     let s = ch_fn('"', strs(&["basic string"]), &c, s);
     then(s, |s| basic_string_aux(start, &c, s))
 }
@@ -314,14 +319,14 @@ pub fn basic_string_fn(c: ParserContext, s: ParserState) -> ParserState {
 /// `literalStringAuxFn startPos` (private): the rest of a literal string.
 #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.literalStringAuxFn", boxed)]
 pub fn literal_string_aux_fn(start_pos: PosRaw, c: &ParserContext, s: ParserState) -> ParserState {
-    literal_string_aux(t::pos_usize(&start_pos), c, s)
+    literal_string_aux(&start_pos, c, s)
 }
 
-fn literal_string_aux(start: usize, c: &ParserContext, mut s: ParserState) -> ParserState {
+fn literal_string_aux(start: &PosRaw, c: &ParserContext, mut s: ParserState) -> ParserState {
     loop {
         let i = t::state_pos(&s);
         if at_end(c, i) {
-            return t::mk_unexpected_error_at(s, "unterminated literal string", start);
+            return t::mk_unexpected_error_at(s, "unterminated literal string", start.clone());
         }
         let curr = get(c, i);
         if curr == '\'' {
@@ -337,7 +342,7 @@ fn literal_string_aux(start: usize, c: &ParserContext, mut s: ParserState) -> Pa
 /// `Lake.Toml.literalStringFn`: a literal string.
 #[lean_obj::lean_export("Lake.Toml.literalStringFn", boxed)]
 pub fn literal_string_fn(c: &ParserContext, s: ParserState) -> ParserState {
-    let start = t::state_pos(&s);
+    let start = &s.pos().clone();
     let s = ch_fn('\'', strs(&["literal string"]), c, s);
     then(s, |s| literal_string_aux(start, c, s))
 }
@@ -346,7 +351,7 @@ pub fn literal_string_fn(c: &ParserContext, s: ParserState) -> ParserState {
 /// `mlBasicStringAuxFn` (`true`).
 fn ml_string_aux(
     basic: bool,
-    start: usize,
+    start: &PosRaw,
     mut quote_depth: u64,
     c: &ParserContext,
     mut s: ParserState,
@@ -362,7 +367,7 @@ fn ml_string_aux(
             return if quote_depth >= 3 {
                 s
             } else {
-                t::mk_unexpected_error_at(s, what, start)
+                t::mk_unexpected_error_at(s, what, start.clone())
             };
         }
         let curr = get(c, i);
@@ -411,17 +416,17 @@ pub fn ml_literal_string_aux_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    ml_string_aux(false, t::pos_usize(&start_pos), depth(&quote_depth), c, s)
+    ml_string_aux(false, &start_pos, depth(&quote_depth), c, s)
 }
 
 /// `atomicFn (repeatFn 3 (chFn quote [what]))`: the opening quotes of a multi-line string.
 fn three_quotes(quote: char, what: &str, c: &ParserContext, s: ParserState) -> ParserState {
-    let ini_pos = t::state_pos(&s);
+    let ini_pos = s.pos().clone();
     let mut s = s;
     for _ in 0..3 {
         s = ch_fn(quote, strs(&[what]), c, s);
         if t::has_error(&s) {
-            return t::set_pos(s, ini_pos);
+            return s.with_pos(ini_pos);
         }
     }
     s
@@ -430,7 +435,7 @@ fn three_quotes(quote: char, what: &str, c: &ParserContext, s: ParserState) -> P
 /// `Lake.Toml.mlLiteralStringFn`: a multi-line literal string.
 #[lean_obj::lean_export("Lake.Toml.mlLiteralStringFn")]
 pub fn ml_literal_string_fn(c: ParserContext, s: ParserState) -> ParserState {
-    let start = t::state_pos(&s);
+    let start = &s.pos().clone();
     let s = three_quotes('\'', "multi-line literal string", &c, s);
     then(s, |s| ml_string_aux(false, start, 0, &c, s))
 }
@@ -443,13 +448,13 @@ pub fn ml_basic_string_aux_fn(
     c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    ml_string_aux(true, t::pos_usize(&start_pos), depth(&quote_depth), &c, s)
+    ml_string_aux(true, &start_pos, depth(&quote_depth), &c, s)
 }
 
 /// `Lake.Toml.mlBasicStringFn`: a multi-line basic string.
 #[lean_obj::lean_export("Lake.Toml.mlBasicStringFn")]
 pub fn ml_basic_string_fn(c: ParserContext, s: ParserState) -> ParserState {
-    let start = t::state_pos(&s);
+    let start = &s.pos().clone();
     let s = three_quotes('"', "multi-line basic string", &c, s);
     then(s, |s| ml_string_aux(true, start, 0, &c, s))
 }
@@ -483,9 +488,9 @@ pub fn time_tail_fn(allow_offset: bool, c: &ParserContext, s: ParserState) -> Pa
         if at_end(c, i) {
             return s;
         }
-        time_offset(allow_offset, get(c, i), next_pos(c, i), c, s)
+        time_offset(allow_offset, get(c, i), t::pos(next_pos(c, i)), c, s)
     } else {
-        time_offset(allow_offset, curr, next_pos(c, i), c, s)
+        time_offset(allow_offset, curr, t::pos(next_pos(c, i)), c, s)
     }
 }
 
@@ -501,25 +506,25 @@ pub fn time_tail_fn_time_offset_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    time_offset(allow_offset, curr, t::pos_usize(&next_pos), c, s)
+    time_offset(allow_offset, curr, next_pos, c, s)
 }
 
 fn time_offset(
     allow_offset: bool,
     curr: char,
-    next_pos: usize,
+    next_pos: PosRaw,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
     if curr == 'Z' || curr == 'z' {
         if allow_offset {
-            t::set_pos(s, next_pos)
+            s.with_pos(next_pos)
         } else {
             unexpected(s, "time offset is forbidden here", List::nil())
         }
     } else if curr == '+' || curr == '-' {
         if allow_offset {
-            hour_min_fn(c, t::set_pos(s, next_pos))
+            hour_min_fn(c, s.with_pos(next_pos))
         } else {
             unexpected(s, "time offset is forbidden here", List::nil())
         }
@@ -556,11 +561,11 @@ pub fn opt_time_fn(c: &ParserContext, s: ParserState) -> ParserState {
     if curr == 'T' || curr == 't' {
         time_fn(true, c, next(s, c, i))
     } else if curr == ' ' {
-        let t_pos = next_pos(c, i);
+        let (space, t_pos) = (s.pos().clone(), next_pos(c, i));
         let s = time_fn(true, c, t::set_pos(s, t_pos));
         if t::has_error(&s) && t::state_pos(&s) == t_pos {
             let size = t::state_stack_size(&s).saturating_sub(1);
-            t::restore(s, size, i)
+            t::restore(s, size, space)
         } else {
             s
         }
@@ -638,24 +643,18 @@ pub fn dec_number_tail_aux_fn(
     c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    dec_number_tail_aux(
-        t::pos_usize(&start_pos),
-        curr,
-        t::pos_usize(&next_pos),
-        &c,
-        s,
-    )
+    dec_number_tail_aux(&start_pos, curr, next_pos, &c, s)
 }
 
 fn dec_number_tail_aux(
-    start: usize,
+    start: &PosRaw,
     curr: char,
-    next_pos: usize,
+    next_pos: PosRaw,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
     if curr == '.' {
-        let s = t::set_pos(s, next_pos);
+        let s = s.with_pos(next_pos);
         let s = sep_by_char1(&is_digit, '_', &strs(&["decimal fraction"]), c, s, true);
         if t::has_error(&s) {
             return s;
@@ -666,7 +665,7 @@ fn dec_number_tail_aux(
         }
         push_lit_skip("float", start, c, s)
     } else if curr == 'e' || curr == 'E' {
-        let s = t::set_pos(s, next_pos);
+        let s = s.with_pos(next_pos);
         let s = dec_exp_fn(c, s);
         if t::has_error(&s) {
             return s;
@@ -680,22 +679,22 @@ fn dec_number_tail_aux(
 /// `decNumberTailFn startPos` (private).
 #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decNumberTailFn")]
 pub fn dec_number_tail_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
-    dec_number_tail(t::pos_usize(&start_pos), &c, s)
+    dec_number_tail(&start_pos, &c, s)
 }
 
-fn dec_number_tail(start: usize, c: &ParserContext, s: ParserState) -> ParserState {
+fn dec_number_tail(start: &PosRaw, c: &ParserContext, s: ParserState) -> ParserState {
     let i = t::state_pos(&s);
     if at_end(c, i) {
         push_lit_skip("decInt", start, c, s)
     } else {
-        dec_number_tail_aux(start, get(c, i), next_pos(c, i), c, s)
+        dec_number_tail_aux(start, get(c, i), t::pos(next_pos(c, i)), c, s)
     }
 }
 
 /// Where the mutual `decNumberSepFn`/`decNumberAuxFn`/`decNumberFn` loop is.
 enum DecNumber {
     /// `decNumberSepFn startPos curr nextPos`.
-    Sep(char, usize),
+    Sep(char, PosRaw),
     /// `decNumberAuxFn startPos`.
     Aux,
     /// `decNumberFn startPos`.
@@ -704,7 +703,7 @@ enum DecNumber {
 
 /// The mutual `decNumberSepFn`, `decNumberAuxFn` and `decNumberFn`, as one loop.
 fn dec_number(
-    start: usize,
+    start: &PosRaw,
     mut at: DecNumber,
     c: &ParserContext,
     mut s: ParserState,
@@ -713,7 +712,7 @@ fn dec_number(
         match at {
             DecNumber::Sep(curr, next_pos) => {
                 if curr == '_' {
-                    s = t::set_pos(s, next_pos);
+                    s = s.with_pos(next_pos);
                     at = DecNumber::Fn;
                 } else {
                     return dec_number_tail_aux(start, curr, next_pos, c, s);
@@ -728,7 +727,7 @@ fn dec_number(
                 if curr.is_ascii_digit() {
                     s = next(s, c, i);
                 } else {
-                    at = DecNumber::Sep(curr, next_pos(c, i));
+                    at = DecNumber::Sep(curr, t::pos(next_pos(c, i)));
                 }
             }
             DecNumber::Fn => {
@@ -758,27 +757,27 @@ pub fn dec_number_sep_fn(
     c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let at = DecNumber::Sep(curr, t::pos_usize(&next_pos));
-    dec_number(t::pos_usize(&start_pos), at, &c, s)
+    let at = DecNumber::Sep(curr, next_pos);
+    dec_number(&start_pos, at, &c, s)
 }
 
 /// `decNumberAuxFn startPos` (private): the digits of a decimal number.
 #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decNumberAuxFn")]
 pub fn dec_number_aux_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
-    dec_number(t::pos_usize(&start_pos), DecNumber::Aux, &c, s)
+    dec_number(&start_pos, DecNumber::Aux, &c, s)
 }
 
 /// `decNumberFn startPos` (private): a digit, then a decimal number.
 #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decNumberFn")]
 pub fn dec_number_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
-    dec_number(t::pos_usize(&start_pos), DecNumber::Fn, &c, s)
+    dec_number(&start_pos, DecNumber::Fn, &c, s)
 }
 
 /// `strFn str [expected] >> pushLit `Lake.Toml.float startPos`.
 fn special_float(
     str: &str,
     expected: &str,
-    start: usize,
+    start: &PosRaw,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
@@ -789,22 +788,22 @@ fn special_float(
 /// `infAuxFn startPos` (private): the rest of `inf`.
 #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.infAuxFn")]
 pub fn inf_aux_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
-    special_float("nf", "'inf'", t::pos_usize(&start_pos), &c, s)
+    special_float("nf", "'inf'", &start_pos, &c, s)
 }
 
 /// `nanAuxFn startPos` (private): the rest of `nan`.
 #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.nanAuxFn")]
 pub fn nan_aux_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
-    special_float("an", "'nan'", t::pos_usize(&start_pos), &c, s)
+    special_float("an", "'nan'", &start_pos, &c, s)
 }
 
 /// `decimalFn startPos` (private): a decimal number or a special float after a sign.
 #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decimalFn")]
 pub fn decimal_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
-    decimal(t::pos_usize(&start_pos), &c, s)
+    decimal(&start_pos, &c, s)
 }
 
-fn decimal(start: usize, c: &ParserContext, s: ParserState) -> ParserState {
+fn decimal(start: &PosRaw, c: &ParserContext, s: ParserState) -> ParserState {
     let expected = || strs(&["decimal integer", "float"]);
     let i = t::state_pos(&s);
     if at_end(c, i) {
@@ -828,10 +827,10 @@ fn decimal(start: usize, c: &ParserContext, s: ParserState) -> ParserState {
 /// time (`HH:`) or a date-time (`YYYY-`).
 #[lean_obj::lean_export("_private.Lake.Toml.Grammar.0.Lake.Toml.decNumeralAuxFn")]
 pub fn dec_numeral_aux_fn(start_pos: PosRaw, c: ParserContext, s: ParserState) -> ParserState {
-    dec_numeral_aux(t::pos_usize(&start_pos), &c, s)
+    dec_numeral_aux(&start_pos, &c, s)
 }
 
-fn dec_numeral_aux(start: usize, c: &ParserContext, s: ParserState) -> ParserState {
+fn dec_numeral_aux(start: &PosRaw, c: &ParserContext, s: ParserState) -> ParserState {
     let i = t::state_pos(&s);
     if at_end(c, i) {
         return t::mk_eoi_error(s, strs(&["decimal integer", "float", "date-time"]));
@@ -840,7 +839,7 @@ fn dec_numeral_aux(start: usize, c: &ParserContext, s: ParserState) -> ParserSta
     let curr = get(c, i);
     let np = next_pos(c, i);
     if !curr.is_ascii_digit() {
-        return dec_number(start, DecNumber::Sep(curr, np), c, s);
+        return dec_number(start, DecNumber::Sep(curr, t::pos(np)), c, s);
     }
     let s = t::set_pos(s, np);
     let i = np;
@@ -856,7 +855,7 @@ fn dec_numeral_aux(start: usize, c: &ParserContext, s: ParserState) -> ParserSta
         return then(s, |s| push_lit_skip("dateTime", start, c, s));
     }
     if !curr.is_ascii_digit() {
-        return dec_number(start, DecNumber::Sep(curr, np), c, s);
+        return dec_number(start, DecNumber::Sep(curr, t::pos(np)), c, s);
     }
     // `NNN`
     let s = t::set_pos(s, np);
@@ -867,7 +866,7 @@ fn dec_numeral_aux(start: usize, c: &ParserContext, s: ParserState) -> ParserSta
     let curr = get(c, i);
     let np = next_pos(c, i);
     if !curr.is_ascii_digit() {
-        return dec_number(start, DecNumber::Sep(curr, np), c, s);
+        return dec_number(start, DecNumber::Sep(curr, t::pos(np)), c, s);
     }
     // `NNNN`
     let s = t::set_pos(s, np);
@@ -886,7 +885,7 @@ fn dec_numeral_aux(start: usize, c: &ParserContext, s: ParserState) -> ParserSta
         let s = t::set_pos(s, np);
         dec_number(start, DecNumber::Aux, c, s)
     } else {
-        dec_number(start, DecNumber::Sep(curr, np), c, s)
+        dec_number(start, DecNumber::Sep(curr, t::pos(np)), c, s)
     }
 }
 
@@ -895,7 +894,7 @@ fn radix_int(
     p: fn(char) -> bool,
     expected: &str,
     kind_name: &str,
-    start: usize,
+    start: &PosRaw,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
@@ -906,14 +905,14 @@ fn radix_int(
 /// The body of `numeralFn`, which `atomicFn` runs.
 fn numeral_body(c: &ParserContext, s: ParserState) -> ParserState {
     use super::parser_util::{is_bin_digit, is_hex_digit, is_oct_digit};
-    let start = t::state_pos(&s);
+    let (at, start) = (t::state_pos(&s), &s.pos().clone());
     let expected = || strs(&["integer", "float", "date-time"]);
-    if at_end(c, start) {
+    if at_end(c, at) {
         return t::mk_eoi_error(s, expected());
     }
-    let curr = get(c, start);
+    let curr = get(c, at);
     if curr == '0' {
-        let s = next(s, c, start);
+        let s = next(s, c, at);
         let i = t::state_pos(&s);
         if at_end(c, i) {
             return push_lit_skip("decInt", start, c, s);
@@ -952,16 +951,16 @@ fn numeral_body(c: &ParserContext, s: ParserState) -> ParserState {
             let s = then(s, |s| time_aux_fn(false, c, s));
             then(s, |s| push_lit_skip("dateTime", start, c, s))
         } else {
-            dec_number_tail_aux(start, curr, next_pos(c, i), c, s)
+            dec_number_tail_aux(start, curr, t::pos(next_pos(c, i)), c, s)
         }
     } else if curr.is_ascii_digit() {
-        dec_numeral_aux(start, c, next(s, c, start))
+        dec_numeral_aux(start, c, next(s, c, at))
     } else if curr == '+' || curr == '-' {
-        decimal(start, c, next(s, c, start))
+        decimal(start, c, next(s, c, at))
     } else if curr == 'i' {
-        special_float("nf", "'inf'", start, c, next(s, c, start))
+        special_float("nf", "'inf'", start, c, next(s, c, at))
     } else if curr == 'n' {
-        special_float("an", "'nan'", start, c, next(s, c, start))
+        special_float("an", "'nan'", start, c, next(s, c, at))
     } else {
         unexpected(s, &format!("unexpected '{curr}'"), expected())
     }
@@ -970,10 +969,10 @@ fn numeral_body(c: &ParserContext, s: ParserState) -> ParserState {
 /// `Lake.Toml.numeralFn`: a numeral (an integer, a float or a date-time), atomically.
 #[lean_obj::lean_export("Lake.Toml.numeralFn")]
 pub fn numeral_fn(c: ParserContext, s: ParserState) -> ParserState {
-    let ini_pos = t::state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = numeral_body(&c, s);
     if t::has_error(&s) {
-        t::set_pos(s, ini_pos)
+        s.with_pos(ini_pos)
     } else {
         s
     }

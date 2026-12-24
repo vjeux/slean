@@ -4,9 +4,7 @@
 
 use crate::tactic::calls;
 use lean_obj::{LArray, LString, LeanStatic};
-use lean_types::init::prelude::{
-    Name, NameApi, SourceInfo, SourceInfoView, Syntax, SyntaxApi, SyntaxView,
-};
+use lean_types::init::prelude::{Name, NameApi, SourceInfo, Syntax, SyntaxApi, SyntaxView};
 use lean_types::prelude::*;
 
 static NULL_KIND: LeanStatic<Name> = LeanStatic::new();
@@ -143,24 +141,9 @@ pub fn get_id(stx: &Syntax) -> Name {
     }
 }
 
-/// `stx.getHeadInfo?`: the first leaf's info, or a node's own when it has one.
-pub fn head_info(stx: &Syntax) -> Option<SourceInfo> {
-    match stx.view() {
-        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => Some(info.clone()),
-        SyntaxView::Node { info, args, .. } => {
-            if matches!(info.view(), SourceInfoView::None) {
-                args.iter().find_map(head_info)
-            } else {
-                Some(info.clone())
-            }
-        }
-        _ => None,
-    }
-}
-
 /// `stx.getPos?` (`canonicalOnly := false`): whether the syntax has a start position.
 pub fn has_pos(stx: &Syntax) -> bool {
-    head_info(stx).is_some_and(|i| !matches!(i.view(), SourceInfoView::None))
+    slean_init::core_data::init::prelude::syntax_pos(stx, false).is_some()
 }
 
 /// `replaceRef ref oldRef`: `ref` when it has a position, `oldRef` otherwise.

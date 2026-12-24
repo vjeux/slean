@@ -156,8 +156,8 @@ pub mod doc_comment_open_entries {
     use super::*;
     use crate::parser::safe::basic::{CharPred, symbol_fn, take_while_fn};
     use crate::parser::safe::types::{
-        has_error, input_substring, mk_empty_substring_at, pop_syntax, push_syntax, set_pos,
-        stack_back, state_pos,
+        has_error, input_substring, mk_empty_substring_at, pop_syntax, pos_add, push_syntax,
+        stack_back,
     };
     use lean_obj::{Obj, Value};
     use lean_types::init::prelude::{SourceInfoView, SyntaxView};
@@ -176,7 +176,7 @@ pub mod doc_comment_open_entries {
         let sym = LString::from_obj(sym);
         let c = ParserContext::from_obj(c);
         let s = ParserState::from_obj(s);
-        let start = state_pos(&s);
+        let start = s.pos().clone();
         let s = symbol_fn(&sym, &c, s);
         if has_error(&s) {
             return s.into_obj();
@@ -195,14 +195,15 @@ pub mod doc_comment_open_entries {
         if all_ws {
             return s.into_obj();
         }
-        let stop = start + sym.as_str().len();
-        let s = take_while_fn(CharPred::Rust(is_whitespace), &c, set_pos(s, stop));
+        let stop = pos_add(&start, sym.as_str().len());
+        let s = s.with_pos(stop.clone());
+        let s = take_while_fn(CharPred::Rust(is_whitespace), &c, s);
         let ic = c.to_parser_context_core().to_input_context();
         let info = SourceInfo::original(
-            mk_empty_substring_at(ic, start),
-            crate::parser::safe::types::pos(start),
-            input_substring(ic, stop, state_pos(&s)),
-            crate::parser::safe::types::pos(stop),
+            mk_empty_substring_at(ic, &start),
+            start,
+            input_substring(ic, &stop, s.pos()),
+            stop,
         );
         push_syntax(pop_syntax(s), Syntax::atom(info, sym)).into_obj()
     }

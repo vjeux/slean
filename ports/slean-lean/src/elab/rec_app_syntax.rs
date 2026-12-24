@@ -67,33 +67,6 @@ fn detach_syntax(stx: &Syntax) -> Syntax {
     }
 }
 
-/// `SourceInfo.getPos? (canonicalOnly := false)`.
-fn source_info_pos(info: &SourceInfo) -> Option<PosRaw> {
-    match info.view() {
-        SourceInfoView::Original { pos, .. } | SourceInfoView::Synthetic { pos, .. } => {
-            Some(pos.clone())
-        }
-        SourceInfoView::None => None,
-    }
-}
-
-/// `Syntax.getHeadInfo?`: the left-most token's info, or a node's own when it has one.
-fn head_info(stx: &Syntax) -> Option<SourceInfo> {
-    match stx.view() {
-        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => Some(info.clone()),
-        SyntaxView::Node { info, args, .. } => match info.view() {
-            SourceInfoView::None => args.iter().find_map(head_info),
-            _ => Some(info.clone()),
-        },
-        SyntaxView::Missing => None,
-    }
-}
-
-/// `Syntax.getPos? (canonicalOnly := false)`: `stx.getHeadInfo.getPos?`.
-fn syntax_pos(stx: &Syntax) -> Option<PosRaw> {
-    head_info(stx).as_ref().and_then(source_info_pos)
-}
-
 /// `KVMap.insertCore`: replaces the value of an existing key in place, else appends.
 fn kv_insert_core(
     m: &List<Prod<Name, DataValue>>,
@@ -133,7 +106,7 @@ fn kv_find<'a>(m: &'a KVMap, k: &Name) -> Option<&'a DataValue> {
 pub fn mk_rec_app_with_syntax(e: Expr, stx: Syntax) -> Expr {
     // version-diff 4.35..4.36 (V4_36): v4.36 stores the syntax detached from the input string.
     let stx = detach_syntax(&stx);
-    let pos = syntax_pos(&stx);
+    let pos = slean_init::core_data::init::prelude::syntax_pos(&stx, false).cloned();
     let m = kv_insert(
         &KVMap::mk(List::nil()),
         REC_APP_KEY.get(),

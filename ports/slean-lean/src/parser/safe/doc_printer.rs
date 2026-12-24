@@ -506,7 +506,7 @@ impl Printer {
         match v.view() {
             BlockViewView::Header { view_ } => {
                 self.start_block(i);
-                let level = view_.level().to_u64().unwrap_or(0) as usize;
+                let level = view_.level().saturating_usize();
                 self.out(&format!("#{} ", "#".repeat(level)));
                 let content = arr(view_.content());
                 if leading_space(&content) {

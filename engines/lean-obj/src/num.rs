@@ -114,6 +114,7 @@ impl Nat {
 }
 
 impl PartialEq for Nat {
+    #[inline]
     fn eq(&self, other: &Nat) -> bool {
         // SAFETY: borrows both numbers.
         unsafe { lean_nat_dec_eq(self.as_obj().as_raw(), other.as_obj().as_raw()) != 0 }
@@ -122,11 +123,13 @@ impl PartialEq for Nat {
 impl Eq for Nat {}
 
 impl PartialOrd for Nat {
+    #[inline]
     fn partial_cmp(&self, other: &Nat) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 impl Ord for Nat {
+    #[inline]
     fn cmp(&self, other: &Nat) -> Ordering {
         // SAFETY: borrows both numbers.
         let (lt, eq) = unsafe {
