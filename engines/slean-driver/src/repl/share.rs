@@ -4,9 +4,14 @@
 //! index.
 
 use super::Uncaught;
-use super::command::{CommandData, CommandOutcome, CommandSnapshot, PendingSorry, PendingTactic};
+use super::command::{
+    CommandData, CommandOutcome, CommandSnapshot, Header, PendingSorry, PendingTactic, Start,
+};
 use super::snapshots::ProofSnapshot;
 use lean_obj::{LArray, Obj, Shared, Value};
+use lean_types::lean::elab::command::{State as CommandState, StateApi as _};
+use lean_types::lean::parser::{module::ModuleParserState, types::InputContext};
+use slean_lean::env::environment::states_since;
 
 /// The Lean values of an outcome, collected for packing.
 #[derive(Default)]
@@ -204,23 +209,67 @@ impl SharedCommand {
     }
 }
 
-/// An environment snapshot marked for other threads.
-pub struct SharedCmdSnapshot {
-    objs: Shared<LArray<Obj>>,
-    idx: CmdSnapIdx,
+/// Where a command begins ([`Start`]), marked for other threads.
+pub enum SharedStart {
+    On(Shared<LArray<Obj>>, CmdSnapIdx),
+    After(
+        Shared<InputContext>,
+        Shared<ModuleParserState>,
+        Shared<CommandState>,
+    ),
 }
 
-impl SharedCmdSnapshot {
-    pub fn new(s: &CommandSnapshot) -> Self {
+/// The same on one of them.
+pub enum OwnStart {
+    On(CommandSnapshot),
+    After(Header),
+}
+
+impl SharedStart {
+    pub fn on(s: &CommandSnapshot) -> Self {
         let mut pk = Pack::default();
         let idx = pack_cmd_snapshot(s, &mut pk);
-        SharedCmdSnapshot {
-            objs: pk.done(),
-            idx,
-        }
+        SharedStart::On(pk.done(), idx)
     }
 
-    pub fn get(&self) -> CommandSnapshot {
-        unpack_cmd_snapshot(&self.idx, &Unpack::new(self.objs.clone()))
+    pub fn after(h: &Header) -> Self {
+        SharedStart::After(
+            Shared::new(h.input_ctx.clone()),
+            Shared::new(h.parser_state.clone()),
+            Shared::new(h.state.clone()),
+        )
+    }
+
+    /// A header's environment with a state for every extension registered since its import (spec 034 FR17).
+    pub fn filled(self) -> Result<Self, String> {
+        let SharedStart::After(input_ctx, parser_state, state) = self else {
+            return Ok(self);
+        };
+        let state = state.get().clone();
+        let env = states_since(state.env().clone()).map_err(|e| super::io_uncaught(e).0)?;
+        let state = Shared::new(state.with_env(env));
+        Ok(SharedStart::After(input_ctx, parser_state, state))
+    }
+
+    pub fn get(&self) -> OwnStart {
+        match self {
+            SharedStart::On(objs, idx) => {
+                OwnStart::On(unpack_cmd_snapshot(idx, &Unpack::new(objs.clone())))
+            }
+            SharedStart::After(input_ctx, parser_state, state) => OwnStart::After(Header {
+                input_ctx: input_ctx.get().clone(),
+                parser_state: parser_state.get().clone(),
+                state: state.get().clone(),
+            }),
+        }
+    }
+}
+
+impl OwnStart {
+    pub fn at(&self) -> Start<'_> {
+        match self {
+            OwnStart::On(snapshot) => Start::On(snapshot),
+            OwnStart::After(header) => Start::After(header),
+        }
     }
 }

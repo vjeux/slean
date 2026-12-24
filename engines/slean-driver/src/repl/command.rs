@@ -27,7 +27,24 @@ pub struct CommandSnapshot {
     pub cmd_context: lean_types::lean::elab::command::Context,
 }
 
-/// Held while a request imports its header (`process_input`).
+/// What a header's import gave (`processHeader`), which the commands after it are processed from.
+#[derive(Clone)]
+pub struct Header {
+    pub input_ctx: lean_types::lean::parser::types::InputContext,
+    pub parser_state: lean_types::lean::parser::module::ModuleParserState,
+    pub state: CommandState,
+}
+
+/// Where a request's commands begin.
+#[derive(Clone, Copy)]
+pub enum Start<'a> {
+    /// At its text's beginning, on an earlier environment.
+    On(&'a CommandSnapshot),
+    /// After its text's header.
+    After(&'a Header),
+}
+
+/// Held while a request imports its header ([`import_header`]).
 static IMPORTS: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
 
 /// A sink for the language processor's first command (`process_input`), which a time limit
@@ -104,141 +121,122 @@ fn with_scope_opts(
     }
 }
 
-/// `Lean.Elab.IO.processInput input cmdState? opts fileName?` (REPL/Frontend.lean), with the
-/// default options and file name `<input>`: a new environment from the input's header when
-/// there is no command state, else the commands on top of it. The proof-term cache's hits are off
-/// when `hits` is false (spec 017 FR48: a command whose answer reads its info trees, `allTactics`,
-/// `rootGoals` or `infotree`, elaborates every proof; the option does not stay in the resulting
-/// environment). With `cheat`, what the commands declare is noted (`Processed::claims`).
-pub fn process_input_with(
-    input: &str,
-    cmd_state: Option<&CommandState>,
-    publish: Option<&Publish<'_>>,
-    hits: bool,
-    cheat: bool,
-) -> Result<Processed, IoError> {
-    let off = slean_lean::data::data::options::marks::NO_PROOF_CACHE_HITS.name();
-    let hits_off = |s: CommandState| {
-        if hits {
-            s
-        } else {
-            with_scope_opts(s, |o| {
-                slean_lean::data::data::options::set_bool(o, off.clone(), true)
-            })
-        }
-    };
-    let restore = |mut p: Processed| {
-        if !hits {
-            p.after = with_scope_opts(p.after, |o| slean_lean::data::data::options::erase(o, off));
-        }
-        p
-    };
-    process_input_as(
-        input,
-        cmd_state.cloned().map(hits_off).as_ref(),
-        publish,
-        &hits_off,
-        cheat,
-    )
-    .map(restore)
-}
-
-/// [`process_input`]: on no environment, the header imported first.
-fn process_input_as(
-    input: &str,
-    cmd_state: Option<&CommandState>,
-    publish: Option<&Publish<'_>>,
-    hits_off: &dyn Fn(CommandState) -> CommandState,
-    cheat: bool,
-) -> Result<Processed, IoError> {
-    // One import at a time in the process (spec 034 FR6, FR8): two imports at once (two
-    // requests on no environment checked in parallel) lose each other's modules. The search path
-    // and the initializer flag are process-wide too.
-    let guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
-    super::init_search_path()?;
-    slean_lean::data::util::importing_flag::enable_initializers_execution();
-    let input_ctx = slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
+/// `mkInputContext input "<input>"`: what a request's text is parsed from.
+fn request_s_text(input: &str) -> lean_types::lean::parser::types::InputContext {
+    slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
         LString::new(input),
         LString::new("<input>"),
         true,
         PosRaw::mk(Nat::small(input.len())),
-    );
+    )
+}
+
+/// The search path is set, and initializers may run.
+fn may_import() -> Result<(), IoError> {
+    super::init_search_path()?;
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
+    Ok(())
+}
+
+/// The first half of `Lean.Elab.IO.processInput input none opts fileName?` (REPL/Frontend.lean): the new environment of
+/// the input's header.
+pub fn import_header(input: &str) -> Result<Header, IoError> {
+    // One import at a time in the process (spec 034 FR6, FR8): two imports at once (two
+    // requests on no environment checked in parallel) lose each other's modules. The search path
+    // and the initializer flag are process-wide too.
+    let _guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
+    may_import()?;
+    let input_ctx = request_s_text(input);
     let opts = slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
-    match cmd_state {
-        None => {
-            let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone()).map(
-                lean_obj::retype::<
-                    _,
-                    lean_types::Prod<
-                        lean_types::init::prelude::TSyntax,
-                        lean_types::Prod<
-                            lean_types::lean::parser::module::ModuleParserState,
-                            lean_types::lean::message::MessageLog,
-                        >,
-                    >,
+    let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone()).map(
+        lean_obj::retype::<
+            _,
+            lean_types::Prod<
+                lean_types::init::prelude::TSyntax,
+                lean_types::Prod<
+                    lean_types::lean::parser::module::ModuleParserState,
+                    lean_types::lean::message::MessageLog,
                 >,
-            )?;
-            let (header, parser_state, messages) = (
-                r.fst().clone(),
-                r.snd().fst().clone(),
-                r.snd().snd().clone(),
-            );
-            // spec 011 FR32: the header's import through the process's environment loader (its
-            // imports' environments kept, `leakEnv`: the same imports again reuse one, with a fresh
-            // map of realized constants, and more imports extend one in memory)
-            let (env, messages) = {
-                let r = slean_lean::elab::import::process_header(
-                    header,
-                    opts.clone(),
-                    messages.clone(),
-                    input_ctx.clone(),
-                    0,
-                    LArray::from_vec(vec![]),
-                    true,
-                    lean_types::init::prelude::Name::anonymous(),
-                )?;
-                (r.fst().clone(), r.snd().clone())
-            };
-            drop(guard);
-            let record = Recording::of(&env, cheat);
-            let header_only = slean_lean::elab::command::mk_state(env, messages, opts);
-            let (after, messages, trees) = process_commands_with_info_trees(
+            >,
+        >,
+    )?;
+    let (header, parser_state) = (r.fst().clone(), r.snd().fst().clone());
+    // spec 011 FR32: the header's import through the process's environment loader (its
+    // imports' environments kept, `leakEnv`: the same imports again reuse one, with a fresh
+    // map of realized constants, and more imports extend one in memory)
+    let r = slean_lean::elab::import::process_header(
+        header,
+        opts.clone(),
+        r.snd().snd().clone(),
+        input_ctx.clone(),
+        0,
+        LArray::from_vec(vec![]),
+        true,
+        lean_types::init::prelude::Name::anonymous(),
+    )?;
+    let state = slean_lean::elab::command::mk_state(r.fst().clone(), r.snd().clone(), opts);
+    Ok(Header {
+        input_ctx,
+        parser_state,
+        state,
+    })
+}
+
+/// The second half of `processInput`, or all of it on a command state (`input` is then its text), with the
+/// default options: the commands processed. The proof-term cache's hits are off
+/// when `hits` is false (spec 017 FR48: a command whose answer reads its info trees, `allTactics`,
+/// `rootGoals` or `infotree`, elaborates every proof; the option does not stay in the resulting
+/// environment). With `cheat`, what the commands declare is noted (`Processed::claims`).
+pub fn process_input_from(
+    input: &str,
+    start: Start<'_>,
+    publish: Option<&Publish<'_>>,
+    hits: bool,
+    cheat: bool,
+) -> Result<Processed, IoError> {
+    use slean_lean::data::data::options;
+    let off = options::marks::NO_PROOF_CACHE_HITS.name();
+    let (input_ctx, parser_state, initial, env) = match start {
+        Start::After(header) => {
+            let Header {
                 input_ctx,
                 parser_state,
-                hits_off(header_only.clone()),
-                publish,
-            )?;
-            Ok(Processed {
-                claims: record.finish(),
-                initial: header_only,
-                after,
-                messages,
-                trees,
-            })
+                state,
+            } = header.clone();
+            let env = state.env().clone();
+            (input_ctx, parser_state, state, env)
         }
-        Some(before) => {
-            drop(guard);
+        Start::On(snapshot) => {
+            {
+                let _guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
+                may_import()?;
+            }
+            let state = snapshot.cmd_state.clone();
             // spec 034 FR15: no derived fact another command left on this environment is seen
-            let env = own_realizations(before.env().clone());
-            let record = Recording::of(&env, cheat);
+            let env = own_realizations(state.env().clone());
             let parser_state = lean_types::lean::parser::module::ModuleParserState::default_value();
-            let (after, messages, trees) = process_commands_with_info_trees(
-                input_ctx,
-                parser_state,
-                before.clone().with_env(env),
-                publish,
-            )?;
-            Ok(Processed {
-                claims: record.finish(),
-                initial: before.clone(),
-                after,
-                messages,
-                trees,
-            })
+            (request_s_text(input), parser_state, state, env)
         }
+    };
+    let record = Recording::of(&env, cheat);
+    let mut from = initial.clone().with_env(env);
+    if !hits {
+        from = with_scope_opts(from, |o| options::set_bool(o, off.clone(), true));
     }
+    let (mut after, messages, trees) =
+        process_commands_with_info_trees(input_ctx, parser_state, from, publish)?;
+    if !hits {
+        after = with_scope_opts(after, |o| options::erase(o, off));
+    }
+    Ok(Processed {
+        claims: record.finish(),
+        initial,
+        after,
+        messages,
+        trees,
+    })
 }
 
 /// `toJson (⟨line, column⟩ : Pos)`.
@@ -313,10 +311,10 @@ pub enum CommandOutcome {
     },
 }
 
-/// `runCommand` (REPL/Main.lean) up to the ids, on the given environment's snapshot (a fresh
-/// environment from the input's header when none).
+/// `runCommand` (REPL/Main.lean) up to the ids, on the given environment's snapshot or a fresh environment
+/// from the input's header.
 pub fn compute_command(
-    snapshot: Option<&CommandSnapshot>,
+    start: Start<'_>,
     opts: &CommandOptions,
     cmd: &str,
     publish: Option<&Publish<'_>>,
@@ -325,15 +323,15 @@ pub fn compute_command(
     // spec 017 FR48: an answer that reads the info trees elaborates every proof.
     let hits =
         opts.all_tactics != Some(true) && opts.root_goals != Some(true) && opts.infotree.is_none();
-    let processed =
-        match process_input_with(cmd, snapshot.map(|s| &s.cmd_state), publish, hits, cheat) {
-            Ok(p) => p,
-            Err(e) => {
-                let msg = slean_init::system::init::system::io_error::to_string(e);
-                return CommandOutcome::Answer(error_value(msg.as_str()));
-            }
-        };
+    let processed = match process_input_from(cmd, start, publish, hits, cheat) {
+        Ok(p) => p,
+        Err(e) => return CommandOutcome::Answer(error_value(&io_uncaught(e).0)),
+    };
     let mut rec = vec![];
+    let snapshot = match start {
+        Start::On(snapshot) => Some(snapshot),
+        Start::After(_) => None,
+    };
     let data = command_data(&mut rec, snapshot, opts, processed, cheat);
     CommandOutcome::Data { rec, data }
 }
@@ -473,12 +471,15 @@ pub fn run_command_with(
     let i = env
         .as_ref()
         .and_then(|e| super::index(e, state.cmd_states.len()));
-    let snapshot = match i.map(|i| state.cmd_state(i).cloned()).transpose() {
-        Ok(s) => s,
-        Err(why) => return Ok(error_value(&why)),
+    let on = |start: Start<'_>| compute_command(start, opts, cmd, None, cheat);
+    let outcome = match i {
+        Some(i) => (state.cmd_state(i).cloned()).map(|s| on(Start::On(&s))),
+        None => (import_header(cmd).map_err(|e| io_uncaught(e).0)).map(|h| on(Start::After(&h))),
     };
-    let outcome = compute_command(snapshot.as_ref(), opts, cmd, None, cheat);
-    emit_command(state, outcome)
+    match outcome {
+        Ok(outcome) => emit_command(state, outcome),
+        Err(why) => Ok(error_value(&why)),
+    }
 }
 
 /// `toJson (Sorry.of goal pos endPos proofState)` (REPL/JSON.lean's instance): the goal, the

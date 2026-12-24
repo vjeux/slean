@@ -582,6 +582,52 @@ fn an_earlier_environment_without_a_state_runs_nothing() {
     assert_eq!(r.end(), (Some(0), String::new()));
 }
 
+/// spec 034 FR8, FR17: the commands of a batch on earlier environments have the states of extensions that an import of the
+/// same batch registers, too.
+#[test]
+fn a_batch_imports_before_its_commands_run() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("batch-imports");
+    build_module(&toolchain, &dir.0, "Later", LATER);
+    let mut r = Repl::on_path(&toolchain, &dir.0);
+    assert_eq!(r.ask(json!({"cmd": "import Lean"}))["env"], 0);
+    let own = "def own : Nat → Nat | 0 => 1 | n+1 => own n + 1";
+    assert_eq!(r.ask(json!({"cmd": own, "env": 0}))["env"], 1);
+    // facts about constants from before the import, a command of each
+    let fact = |i: usize| {
+        let of = [
+            "Lean.Name.isPrefixOf",
+            "Lean.Name.replacePrefix",
+            "Nat.gcd",
+            "own",
+        ][i % 4];
+        format!(
+            "run_meta discard <| Lean.Meta.getEqnsFor? ``{of}\nexample : own {i} = {i} + 1 := by simp [own]"
+        )
+    };
+    let mut commands = vec![json!({"cmd": "import Later"})];
+    commands.extend((0..24).map(|i| json!({"cmd": fact(i), "env": 1})));
+    commands.push(json!({"cmd": ASKS_LATER, "env": 0}));
+    commands.push(json!({"cmd": "import Lean\nexample := laterExt"}));
+    let a = r.ask(json!({"slean": {"commands": commands}}));
+    let results = a["slean"]["results"].as_array().unwrap();
+    assert_eq!(results.len(), 27, "{a}");
+    for (i, a) in results[1..25].iter().enumerate() {
+        assert!(a.get("messages").is_none(), "{}: {a}", fact(i));
+        assert_eq!(a["env"], 3 + i, "{a}");
+    }
+    let entries = ["laterExt true [0, 0, 0]", "laterMap true [0, 0, 0]"];
+    assert_eq!(
+        said(&results[25]),
+        [entries[0], entries[1], "5 some (1)", "1"]
+    );
+    // (a session is one process, as the reference REPL's: but a module's own names are its importers')
+    assert_eq!(said(&results[26]), ["Unknown identifier `laterExt`"]);
+    assert_eq!(r.end(), (Some(0), String::new()));
+}
+
 /// spec 011 FR30: two packages whose configurations are Lean files, the first of which imports a module that registers
 /// extensions: the second one's environment, which Lake keeps for all with the same imports, has their states. (Stock Lake
 /// panics there, and ends.)
