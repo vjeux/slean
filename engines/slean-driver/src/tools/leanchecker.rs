@@ -58,6 +58,9 @@ mod linked {
 
     pub fn run() -> i32 {
         slean_frontend::set_up();
+        // spec 002 FR36: what a proof's constants run of Lake's (`Lean.reduceBool`, which the kernel has before v4.35.0) is its
+        // definition, as in `lean` once Lake's library is loaded. It's initialized here (`Lake.Load.Manifest`, above).
+        slean_ir::abi::reveal_package("Lake");
         std::hint::black_box(slean_lake::entry_points());
         std::hint::black_box(slean_leanexport::entry_points());
         lean_obj::lean_main::run_lean_main(initialize, main)

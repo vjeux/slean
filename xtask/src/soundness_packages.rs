@@ -12,6 +12,8 @@
 //!    language server and the REPL of step 2. The server is the one that `lake serve` starts, as for an editor. Stock Lean comes without a
 //!    REPL: slean's must agree with stock `lean`. `lake env lean` loads no library: a `CheckLoaded*.lean`, whose imports have several functions of
 //!    one name, is held there to what stock Lean says with the library loaded (spec 015 FR78).
+//! 5. `leanchecker` of the module of each `Replay*.lean`, once `lake build` has made it, which must succeed: what the kernel says of a file
+//!    whose declarations nothing has checked before.
 
 use crate::soundness_corpus::{
     Apart, CaseFailure, RUN_TIMEOUT, ToolchainBins, Way, extract_axiom_lines, judged, run_ended,
@@ -167,7 +169,14 @@ fn run_package(
     let after = work.join("after");
     let edits = after.is_dir().then(|| dir.join("after"));
     let _ = std::fs::remove_dir_all(&after);
-    let env = Environment::new(tc, work, ours.map_or(&[], Way::env))?;
+    let mut asked = ours.map_or(Vec::new(), |way| way.env().to_vec());
+    // (On v4.33.1 stock's Lake doesn't have `lean` load Lake's library before one that was linked with it, as v4.34.1's does, and the
+    // system's loader doesn't find it by itself: `lake build` ends there. `lake env` says where it is, by this variable.)
+    let libraries = tc.lib_dir.as_ref().map(|dir| dir.display().to_string());
+    if let Some(dir) = libraries.as_deref().filter(|_| ours.is_none()) {
+        asked.push(("LD_LIBRARY_PATH", dir));
+    }
+    let env = Environment::new(tc, work, &asked)?;
     let lake = |args: &[&str]| env.lake(work, args);
     let build = || match lake(&["build"])? {
         (0, _) => Ok(()),
@@ -217,6 +226,20 @@ fn run_package(
             format!("lake build {module}"),
             lake(&["build", module])?,
         ));
+    }
+    for f in files(work, "Replay")? {
+        let module = f.trim_end_matches(".lean");
+        let (code, out) = lake(&["build", module])?;
+        if code != 0 {
+            return Err(format!("{f} exits {code}:\n{out}"));
+        }
+        let checker = env.bin.join("leanchecker");
+        let (code, _) = lake(&["env", &checker.to_string_lossy(), module])?;
+        verdicts.push(Verdict {
+            check: format!("leanchecker {module}"),
+            code,
+            axioms: Vec::new(),
+        });
     }
     for mut s in sessions {
         for f in &checks {

@@ -448,11 +448,11 @@ pub fn grep_layouts(tdb: &TypeDb, pat: &str) {
     }
 }
 
-/// Whether `lib` holds root module `r` as a loose `.ir`/`.olean`/`.slean` file (spec 036 FR2).
-fn lib_has_root(lib: &std::path::Path, r: &str) -> bool {
-    lib.join(format!("{r}.ir")).is_file()
-        || lib.join(format!("{r}.olean")).is_file()
-        || lib.join(format!("{r}.slean")).is_file()
+/// Whether `lib` holds the module `m` as a loose `.ir`/`.olean`/`.slean` file (spec 036 FR2).
+fn lib_has_module(lib: &std::path::Path, m: &str) -> bool {
+    let at = m.replace('.', "/");
+    let mut ends = ["ir", "olean", "slean"].iter();
+    ends.any(|end| lib.join(format!("{at}.{end}")).is_file())
 }
 
 /// Path to `lean.h`: prefer the toolchain's `include/lean/lean.h` if present, else slean's own
@@ -837,13 +837,22 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
     stamp("emit_views", t1);
     let t1 = std::time::Instant::now();
-    // LakeMain: Lake.CLI.Main's modules are imported only from there.
-    let env_roots: Vec<slean_ir::name::Name> =
-        ["Init", "Std", "Lean", "Lake", "LakeMain", "LeanExport"]
-            .into_iter()
-            .filter(|r| lib_has_root(&search[0], r))
-            .map(slean_ir::name::Name::from_dotted)
-            .collect();
+    // LakeMain: Lake.CLI.Main's modules are imported only from there. (And nothing imports those that only name others.)
+    let env_roots: Vec<slean_ir::name::Name> = [
+        "Init",
+        "Std",
+        "Lean",
+        "Lake",
+        "Lake.All",
+        "Lake.CLI",
+        "Lake.Load",
+        "LakeMain",
+        "LeanExport",
+    ]
+    .into_iter()
+    .filter(|r| lib_has_module(&search[0], r))
+    .map(slean_ir::name::Name::from_dotted)
+    .collect();
     let env = slean_ir::fileenv::FileEnv::open_modules(&env_roots, &search)?;
     stamp("FileEnv::open_modules", t1);
     let t1 = std::time::Instant::now();
@@ -904,7 +913,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     for dir in crates {
         // Lean <= v4.34 ships no LeanExport package; skip slean-leanexport when absent from IR.
         if dir.file_name().and_then(|n| n.to_str()) == Some("slean-leanexport")
-            && !lib_has_root(&search[0], "LeanExport")
+            && !lib_has_module(&search[0], "LeanExport")
         {
             eprintln!(
                 "abi-verify: skipping {} (LeanExport absent from IR)",
@@ -1051,10 +1060,10 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             }
             let mut skip: BTreeSet<String> = symbols.iter().cloned().collect();
             skip.extend(all_module_symbols.iter().cloned());
-            let import_order = import_orders
-                .get(module.as_str())
-                .cloned()
-                .unwrap_or_default();
+            let import_order = import_orders.get(module.as_str()).cloned();
+            let import_order = import_order.ok_or_else(|| {
+                format!("{}: {module}: nothing says what it imports", dir.display())
+            })?;
             // spec 002 FR29: a module of Init's or Std's keeps its compiled original linked, so its
             // block forwards every required symbol to it, required as the release's own objects
             // say (its member of `lib/lean/libInit.a` or `libStd.a`).

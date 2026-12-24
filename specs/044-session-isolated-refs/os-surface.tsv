@@ -7,6 +7,7 @@ engines/slean-os/src/lib.rs	address_space_left	std::fs::read_to_string	process	t
 engines/slean-os/src/lib.rs	has_room_for	libc::mmap	process	the address space is the process's: a reservation given back at once
 engines/slean-os/src/lib.rs	has_room_for	libc::munmap	process	the address space is the process's: a reservation given back at once
 engines/slean-os/src/lib.rs	read_only	libc::mprotect	process	pages of the runtime's own, read-only from then on: the process's memory, every session's (spec 003 FR33)
+engines/slean-os/src/lib.rs	writable	libc::mprotect	process	pages of a library's data that its loader made read-only, writable while slean says what its names lead to: the process's memory (spec 015 FR18)
 engines/slean-os/src/lib.rs	has_variable	libc::getenv	process	whether the process has a variable set, asked when it has no memory left (`LEAN_ABORT_ON_PANIC`): the process's own, whatever a run was given
 engines/slean-os/src/lib.rs	held	libc::proc_pid_rusage	process	how much memory the machine or a process has: numbers that no module changes
 engines/slean-os/src/lib.rs	held	std::fs::read_to_string	process	how much memory the machine or a process has: numbers that no module changes

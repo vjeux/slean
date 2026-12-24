@@ -3133,7 +3133,15 @@ impl Interp {
         if let Some(n) = native {
             // All native code has been initialized (see `evalConst`). Constants have no boxed
             // wrappers: read the global variable.
-            return Ok(variable(n.addr));
+            let v = variable(n.addr);
+            // (but that of a package that this tool hides and nothing has initialized: spec 015 FR18)
+            if v == 0 && t == Ty::Obj {
+                return Err(fail(format!(
+                    "cannot evaluate '{}' before its module's initializer ran",
+                    code.name.display_cpp()
+                )));
+            }
+            return Ok(v);
         }
         // spec 015 FR77: its variable has no value yet.
         if self.values.is_some() && self.env.has_init_attr(&code.name) {
@@ -4112,6 +4120,7 @@ mod session_stub_tests {
             id: session,
             hold,
             hold_init: hold,
+            own_process: |_, _| Ok(()),
         });
         // SAFETY: two fresh objects standing for an environment and its options, and stub closures
         // of an interpreter over them, applied to an owned argument.
@@ -4261,6 +4270,7 @@ mod session_stub_tests {
             id: session,
             hold,
             hold_init: hold,
+            own_process: |_, _| Ok(()),
         });
         // SAFETY: fresh objects standing for two environments and their options, and stub closures of an
         // interpreter over the first, each applied to an owned argument.
@@ -4327,6 +4337,7 @@ mod session_stub_tests {
             id: session,
             hold,
             hold_init: hold,
+            own_process: |_, _| Ok(()),
         });
         // SAFETY: fresh objects standing for two environments and their options, and a stub
         // closure of an interpreter over the first, applied to an owned argument.
@@ -4383,6 +4394,7 @@ mod session_stub_tests {
             id: session,
             hold,
             hold_init: hold,
+            own_process: |_, _| Ok(()),
         });
         // SAFETY: fresh objects standing for an environment and its options, and a stub closure
         // of an interpreter over them, applied to an owned argument.
