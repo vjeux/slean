@@ -952,7 +952,7 @@ fn splice(
                 before_j.env(),
                 new_state.env(),
                 idx,
-                &rl::same_obj,
+                &rl::same,
             )?;
         }
         Ok(env)
