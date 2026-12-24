@@ -1,0 +1,12 @@
+# A question about a request's token asked in a monad that counts its steps. `CancellableT m` is a `ReaderT` over an `ExceptT`, so
+# `checkCancelled` takes a `bind` for `read` and a `map` for what's lifted, both of them `m`'s own.
+# (specs/002-port-structure/spec.md, FR36)
+name = "steps_of_a_request"
+defaultTargets = ["Token"]
+
+[[lean_lib]]
+name = "Token"
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckSteps"]
