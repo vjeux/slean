@@ -19,32 +19,39 @@ Fixes go into the latest release on [GitHub Releases](https://github.com/vjeux/s
 
 ## What slean treats as untrusted
 
-Files slean loads from disk are data, never code ([spec 003](specs/003-memory-safety/spec.md) FR14):
+Module files, downloads from the CDN and slean's own caches are read as data
+([spec 003](specs/003-memory-safety/spec.md) FR14):
 
-- **No native code from files.** Nothing in a file slean loads is run as machine code, and a file that
-  holds a function is refused, but for a snapshot that this user's own slean saved and sealed
-  (`--incr-save`). Executable code comes only from slean's own compiler and IR
-  engine: a pure-Lean `precompileModules` library runs through slean's Cranelift JIT/AOT compiler
-  instead of a downloaded `.so` being loaded with `dlopen`.
+- **No native code from these files.** Nothing in them is run as machine code, and a file that holds a
+  function is refused, unless this user's own slean saved and sealed it (`--incr-save`,
+  `CompactedRegion.save`). slean's caches hold no machine code
+  ([spec 015](specs/015-interpreter-jit-aot/spec.md) FR18). For a `precompileModules` library of Lean code
+  alone no shared library is built or loaded: the process that elaborates a file which needs it (a `lean`; on
+  Linux mostly `lake` itself, together with other modules) reads the files of the library's modules and runs
+  their code there, interpreted at first and compiled by slean's Cranelift JIT once it's used often. A library
+  with C code, what that one imports, and what the project itself has `lean` load (`plugins`, `dynlibs`) are
+  shared libraries, built and loaded as in Lean.
 - **Validated `.olean` files.** Every `.olean` region is validated structurally before any of its
   bytes are read through (pointer bounds, alignment, object tags and sizes, big numbers, strings and
   arrays); a region that fails is refused with an error
-  ([spec 017](specs/017-storage-and-format/spec.md) FR22). This is a check of the structure, not of the
-  kinds of the objects: a file that was changed on purpose can still make `lean` read an object as another
-  kind and crash. Import only module files that you'd also run code from.
+  ([spec 017](specs/017-storage-and-format/spec.md) FR22). This is a check of the structure, and not that the
+  file is what the build wrote: one that was changed after it was built, be it a single byte, can still crash
+  `lean`, or be read as if it were right. Import only module files that you'd also run code from.
 - **Pointer-free `.slean` stores.** The `.slean` module stores (and the `.slean` files the
   [CDN](https://github.com/vjeux/slean-cdn) serves) hold no pointers, and are validated when opened
-  ([spec 017](specs/017-storage-and-format/spec.md)). That too is a check of the structure: in one that was
-  changed on purpose an extension's entry can be of another kind than its reader expects, and crash `lean`.
-  slean keeps no file with pointers in it for its own
-  later runs (FR76): it writes one only where somebody asks for Lean's own formats (`.olean` files,
-  `--incr-save` snapshots).
-- **Authenticated caches.** The record of validated files, the shared libraries that slean's own
-  compiler built, `--incr-save` snapshots and the unpacked copies of `.slean` packs (Lean's library, where the
-  toolchain's directory can't be written, and a package from the CDN) are authenticated with a keyed MAC under a
-  per-user key kept outside the cache directories (mode 0600): write access to a cache directory is not enough to
-  make slean trust one of them. A library without a valid seal is never loaded, and a pack is unpacked again
-  ([spec 011](specs/011-env-loader/spec.md) FR11, spec 003 FR14, spec 017 FR52).
+  ([spec 017](specs/017-storage-and-format/spec.md)). That too is a check of the structure: one that was
+  changed after it was built can crash `lean`, or be read as if it were right. slean keeps no file with pointers
+  in it for its own later runs (FR76): it writes one only where somebody asks for Lean's own formats (`.olean`
+  files, `--incr-save` snapshots).
+- **Authenticated caches.** The record of validated files, `--incr-save` snapshots and the unpacked copies
+  of `.slean` packs (Lean's library, where the toolchain's directory can't be written, and a package from the
+  CDN) are authenticated with a keyed MAC under a per-user key kept outside the cache directories (mode 0600; on
+  Windows with the rights that `%APPDATA%\slean` gives it, which slean doesn't check): write access to a cache
+  directory is not enough to make slean trust one of them. A copy that isn't what its seal says is unpacked
+  again ([spec 007](specs/007-configuration/spec.md) FR2, spec 003 FR14, spec 017 FR22 and FR52). A package
+  from the CDN is compared with its seal when a project gets it, and not each time `lean` reads it. The projects
+  that lie on the cache's file system share its one file of such a package, so whoever can change that file
+  changes what all of them import.
 - **Verified downloads.** `slean-install` checks each release archive against the release's
   `SHA256SUMS` before installing it.
 
