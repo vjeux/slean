@@ -7,6 +7,7 @@
 
 use super::ConstName;
 use crate::core::rt::views::ExprExt;
+use crate::meta::app_builder::mk_decide_proof;
 use crate::meta::imports::MetaResult;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use crate::tactic::calls;
@@ -481,13 +482,13 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                     .into_iter()
                     .fold(ne_one, Expr::app);
                 let pos = lt(&NAME_INT, &NAME_INT_INST_LT_INT, zero(), k.clone());
-                let p1 = super::core::decide_proof(meta(m), ne_zero)?;
+                let p1 = mk_decide_proof(meta(m), ne_zero)?;
                 let a = app(
                     &NAME_INT_MUL_EDIV_SELF_LE,
                     vec![],
                     vec![x.clone(), k.clone(), p1],
                 );
-                let p2 = super::core::decide_proof(meta(m), pos)?;
+                let p2 = mk_decide_proof(meta(m), pos)?;
                 let b = app(&NAME_INT_LT_MUL_EDIV_SELF_ADD, vec![], vec![x, k, p2]);
                 Ok(vec![a, b])
             }
@@ -505,7 +506,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                 Some(n) if n.is_zero() => Ok(Vec::new()),
                 Some(_) => {
                     let b_pos = lt(&NAME_INT, &NAME_INT_INST_LT_INT, zero(), b.clone());
-                    let p = super::core::decide_proof(meta(m), b_pos)?;
+                    let p = mk_decide_proof(meta(m), b_pos)?;
                     let pow_pos = app(&NAME_OMEGA_INT_POS_POW_OF_POS, vec![], vec![b, exp, p]);
                     Ok(vec![
                         app(
@@ -549,7 +550,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                                 nat_to_expr(&Nat::small(0)),
                                 b.clone(),
                             );
-                            let p = super::core::decide_proof(meta(m), b_pos)?;
+                            let p = mk_decide_proof(meta(m), b_pos)?;
                             let pow_pos = app(&NAME_NAT_POW_POS, vec![], vec![b, exp, p]);
                             let cast_pos =
                                 app(&NAME_INT_OF_NAT_POS_OF_POS, vec![], vec![k2, pow_pos]);

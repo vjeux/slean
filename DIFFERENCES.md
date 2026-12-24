@@ -45,7 +45,7 @@ The `.olean` files slean writes hold the same module as stock Lean's: the same d
 
 ## Generated metavariable and unique IDs
 
-Messages print numbers in names like `?m.N`, `?u.N`, `_uniq.N` and `_fvar.N` (metavariables, universe metavariables, unique names and free variables). Lean's name generator (`Core.ngen`) gives them out, and slean takes as many at each step as stock Lean does (spec 027 FR70). Three kinds of steps are known that don't, the last two by a bug: `omega` builds its proofs' terms itself and takes fewer (spec 027 FR18), some calls of `grind` take one more, and a `simp` that runs simprocs or a discharger from outside Lean's own library, as `norm_num` and `field` do, takes others. What comes after such a step can have other numbers. What goes by the numbers follows: a hash map keyed by terms that mention free variables lists its entries in another order, so code that takes the first of several candidates can take another one, and Lean's compiler can order a join point's parameters, or a run of reference-count instructions, otherwise. The kernel checks every proof either way. Of Mathlib's 8,674 modules 20 have another `.ir` file than stock Lean's for that, and 20 another `.olean`.
+Messages print numbers in names like `?m.N`, `?u.N`, `_uniq.N` and `_fvar.N` (metavariables, universe metavariables, unique names and free variables). Lean's name generator (`Core.ngen`) gives them out, and slean takes as many at each step as stock Lean does (spec 027 FR70). Two kinds of steps are known that don't, which is a bug: some calls of `grind` take one more, and a `simp` that runs simprocs or a discharger from outside Lean's own library, as `norm_num` and `field` do, takes others. What comes after such a step can have other numbers. What goes by the numbers follows: a hash map keyed by terms that mention free variables lists its entries in another order, so code that takes the first of several candidates can take another one, and Lean's compiler can order a join point's parameters, or a run of reference-count instructions, otherwise. The kernel checks every proof either way. Of Mathlib's 8,674 modules one has another `.ir` file than stock Lean's for that, and three another `.olean`.
 
 Two differences are on purpose:
 
@@ -86,7 +86,7 @@ A `simp` call is answered by slean's native engine (spec 027 FR27) under every t
 
 ## A `maxRecDepth` set far below the default
 
-A `maxRecDepth` far below the default of 512 can stop stock Lean at a step slean still finishes. slean counts the frames of Meta's recursion as Lean does (spec 027 FR49), but a few steps need fewer of them: `omega` and `decide`, whose ports ask Meta less, and a type class question such as `HMul ?a ?b ?c` asked again, as slean keeps what it knows of a constant's arguments once for all its universe levels. At the default limit no module of Mathlib and none of Lean's test files differ.
+A `maxRecDepth` far below the default of 512 can stop stock Lean at a step slean still finishes. slean counts the frames of Meta's recursion as Lean does (spec 027 FR49), but its kernel doesn't count the calls that reduce and compare terms ([Kernel](#kernel)), so `decide +kernel` can need a smaller limit. At the default limit no module of Mathlib and none of Lean's test files differ.
 
 ## Diagnostic counters of the native meta engines
 

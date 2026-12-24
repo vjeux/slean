@@ -7,6 +7,7 @@
 
 use super::ConstName;
 use crate::core::rt::views::ExprExt;
+use crate::meta::app_builder::mk_decide_proof;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
@@ -534,9 +535,13 @@ pub fn add_int_inequality(
                 .inner_mut()
                 .inner_mut()
                 .inner_mut();
-            le_of_le_of_eq(meta, Expr::cast_ref(&c[1]).clone(), pr)
-                .map(|e| e.into_obj())
-                .map_err(|e| e.into_obj())
+            calls::mk_app_m(
+                meta,
+                N_LE_OF_LE_OF_EQ.get(),
+                &[Expr::cast_ref(&c[1]).clone(), pr],
+            )
+            .map(|e| e.into_obj())
+            .map_err(|e| e.into_obj())
         });
     let problem = super::core::add_inequality(
         p.problem().clone(),
@@ -1189,67 +1194,6 @@ fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
     Ok((lc, prf2, facts))
 }
 
-/// The sides `(a, b)` of the equation `p` proves, as its type is inferred (`Expr.eq?`, without
-/// reducing it); `None` when the type is not one, or has metavariables.
-fn eq_sides(m: &mut MetaM<'_>, p: &Expr) -> MetaResult<Option<(Expr, Expr)>> {
-    let ty = m.infer_type(p.clone())?;
-    if ty.has_mvar() {
-        return Ok(None);
-    }
-    let (head, args) = app_parts(&ty);
-    Ok((is(&head, &N_EQ) && args.len() == 3).then(|| (args[1].clone(), args[2].clone())))
-}
-
-/// `mkAppM congr prfs` for a congruence lemma `{a b c d : Int} → a = b → c = d → …` (or `{a b}`
-/// with one equation): its implicit arguments are the sides of the equations, which is what the
-/// application builder's unification gives them, so the term is built directly, without
-/// metavariables (spec 027 FR18: each node of a linear combination's proof is one).
-fn congr_app(m: &mut MetaM<'_>, congr: &ConstName, prfs: &[Expr]) -> MetaResult<Expr> {
-    let mut sides = Vec::with_capacity(2 * prfs.len());
-    for p in prfs {
-        let Some((a, b)) = eq_sides(m, p)? else {
-            return calls::mk_app_m(m, congr.get(), prfs);
-        };
-        sides.push(a);
-        sides.push(b);
-    }
-    Ok(sides
-        .into_iter()
-        .chain(prfs.iter().cloned())
-        .fold(cnst(congr, vec![]), Expr::app))
-}
-
-/// `mkAppM ``le_of_le_of_eq #[h, prf]` (`h : a ≤ b`, `prf : b = c`): `@le_of_le_of_eq α a b c inst h
-/// prf`, the type, instance and sides read from the proofs' types as the application builder's
-/// unification assigns them (spec 027 FR18).
-fn le_of_le_of_eq(m: &mut MetaM<'_>, h: Expr, prf: Expr) -> MetaResult<Expr> {
-    let ty = m.infer_type(h.clone())?;
-    let le = ty.get_app_fn();
-    let args = ty.get_app_args();
-    if let ExprView::Const { decl_name, us } = le.view()
-        && calls::name_beq(decl_name, N_LE.get())
-        && args.len() == 4
-        && !ty.has_mvar()
-        && let Some((_, c)) = eq_sides(m, &prf)?
-    {
-        return Ok([
-            args[0].clone(),
-            args[2].clone(),
-            args[3].clone(),
-            c,
-            args[1].clone(),
-            h,
-            prf,
-        ]
-        .into_iter()
-        .fold(
-            Expr::r#const(N_LE_OF_LE_OF_EQ.get().clone(), us.clone()),
-            Expr::app,
-        ));
-    }
-    calls::mk_app_m(m, N_LE_OF_LE_OF_EQ.get(), &[h, prf])
-}
-
 /// `mkEqTrans (← mkAppM congr (← prfs…)) (← mkEqSymm eval)`.
 fn congr_proof(
     m: &mut OmegaM<'_>,
@@ -1265,7 +1209,7 @@ fn congr_proof(
                 .map(Expr::from_obj)?,
         );
     }
-    let c = meta_err(congr_app(meta(m), congr, &args))?;
+    let c = meta_err(calls::mk_app_m(meta(m), congr.get(), &args))?;
     let s = meta_err(crate::meta::app_builder::exports::mk_eq_symm(meta(m), eval))?;
     meta_err(crate::meta::app_builder::exports::mk_eq_trans(
         meta(m),
@@ -1369,10 +1313,7 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
             let prf = proof_fn_with(caps, |m, c| {
                 let (a, b) = (Lc::cast_ref(&c[0]), Lc::cast_ref(&c[1]));
                 let (xp, yp) = (&c[2], &c[3]);
-                let h = meta_err(super::core::decide_proof(
-                    meta(m),
-                    Expr::cast_ref(&c[4]).clone(),
-                ))?;
+                let h = meta_err(mk_decide_proof(meta(m), Expr::cast_ref(&c[4]).clone()))?;
                 let xe = super::core::linear_combo_to_expr_with(
                     a.r#const(),
                     Expr::cast_ref(&c[5]).clone(),

@@ -1,12 +1,12 @@
 import Lean
 
 /-!
-spec 027 FR18: the terms `omega` builds without the application builder (`le_of_le_of_eq` for an
-inequality, the congruence lemmas of a linear combination's sums, differences, products and
-negations, and `of_decide_eq_true` for an impossible constraint, for `bmod`'s bound on the
-coefficients' length, for a product's constant factor and for the facts about a quotient or a
-remainder by a power) are the ones Lean's `mkAppM` and `mkDecideProof` build: the hash of every
-declaration below, the auxiliary theorems `omega` makes included, is the reference's.
+spec 027 FR18: the terms of `omega`'s proofs (`le_of_le_of_eq` for an inequality, the congruence
+lemmas of a linear combination's sums, differences, products and negations, and `of_decide_eq_true`
+for an impossible constraint, for `bmod`'s bound on the coefficients' length, for a product's
+constant factor and for the facts about a quotient or a remainder by a power) are the ones that
+Lean's `omega` builds: the hash of every declaration below, the auxiliary theorems `omega` makes
+included, is the reference's.
 -/
 
 set_option Elab.async false
