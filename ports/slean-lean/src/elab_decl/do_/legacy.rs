@@ -3207,14 +3207,14 @@ impl NestedQ<'_> {
             )],
         )
     }
+    /// `pure`, as the quotation resolves it, also as a constructor's name in a pattern.
+    fn pure(&self) -> Syntax {
+        let decl = crate::elab_decl::quote::pre_decl(name!("Pure.pure"));
+        self.q.ident("pure", name_of(&["pure"]), vec![decl])
+    }
     fn pure_of(&self, e: Syntax) -> Syntax {
         let q = &self.q;
-        let pure = q.ident(
-            "pure",
-            name_of(&["pure"]),
-            vec![crate::elab_decl::quote::pre_decl(name!("Pure.pure"))],
-        );
-        q.node(QK_DO_EXPR.get(), vec![q_app_n(q, pure, vec![e])])
+        q.node(QK_DO_EXPR.get(), vec![q_app_n(q, self.pure(), vec![e])])
     }
     fn ret(&self, e: Syntax) -> Syntax {
         self.q.node(
@@ -3223,9 +3223,9 @@ impl NestedQ<'_> {
         )
     }
     /// `| .ctor x… => $u:term := u; rest`.
-    fn alt(&self, ctor: &str, vars: &[&str], rest: Syntax) -> Syntax {
+    fn alt(&self, ctor: Syntax, vars: &[&str], rest: Syntax) -> Syntax {
         let q = &self.q;
-        let dot = q.node(QK_DOT_IDENT.get(), vec![q.atom("."), self.id(ctor)]);
+        let dot = q.node(QK_DOT_IDENT.get(), vec![q.atom("."), ctor]);
         let pat = q_app_n(q, dot, vars.iter().map(|v| self.id(v)).collect());
         let rhs = self.seq(vec![self.reassign_u(self.id("u")), rest]);
         q.node(
@@ -3315,40 +3315,40 @@ pub fn match_nested_term_result(
             (false, false, true) => n.do_block(vec![
                 n.let_r(&term),
                 n.match_r(vec![
-                    n.alt("break", &["u"], n.brk()),
-                    n.alt("continue", &["u"], n.cont()),
+                    n.alt(n.id("break"), &["u"], n.brk()),
+                    n.alt(n.id("continue"), &["u"], n.cont()),
                 ]),
             ]),
             (true, true, false) => n.do_block(vec![
                 n.let_r(&term),
                 n.match_r(vec![
-                    n.alt("pure", &["a", "u"], n.pure_of(n.id("a"))),
-                    n.alt("return", &["b", "u"], n.ret(n.id("b"))),
+                    n.alt(n.pure(), &["a", "u"], n.pure_of(n.id("a"))),
+                    n.alt(n.id("return"), &["b", "u"], n.ret(n.id("b"))),
                 ]),
             ]),
             (true, false, true) => n.do_block(vec![
                 n.let_r(&term),
                 n.match_r(vec![
-                    n.alt("pureReturn", &["a", "u"], n.pure_of(n.id("a"))),
-                    n.alt("break", &["u"], n.brk()),
-                    n.alt("continue", &["u"], n.cont()),
+                    n.alt(n.id("pureReturn"), &["a", "u"], n.pure_of(n.id("a"))),
+                    n.alt(n.id("break"), &["u"], n.brk()),
+                    n.alt(n.id("continue"), &["u"], n.cont()),
                 ]),
             ]),
             (false, true, true) => n.do_block(vec![
                 n.let_r(&term),
                 n.match_r(vec![
-                    n.alt("pureReturn", &["a", "u"], n.ret(n.id("a"))),
-                    n.alt("break", &["u"], n.brk()),
-                    n.alt("continue", &["u"], n.cont()),
+                    n.alt(n.id("pureReturn"), &["a", "u"], n.ret(n.id("a"))),
+                    n.alt(n.id("break"), &["u"], n.brk()),
+                    n.alt(n.id("continue"), &["u"], n.cont()),
                 ]),
             ]),
             (true, true, true) => n.do_block(vec![
                 n.let_r(&term),
                 n.match_r(vec![
-                    n.alt("pure", &["a", "u"], n.pure_of(n.id("a"))),
-                    n.alt("return", &["a", "u"], n.ret(n.id("a"))),
-                    n.alt("break", &["u"], n.brk()),
-                    n.alt("continue", &["u"], n.cont()),
+                    n.alt(n.pure(), &["a", "u"], n.pure_of(n.id("a"))),
+                    n.alt(n.id("return"), &["a", "u"], n.ret(n.id("a"))),
+                    n.alt(n.id("break"), &["u"], n.brk()),
+                    n.alt(n.id("continue"), &["u"], n.cont()),
                 ]),
             ]),
             (false, false, false) => {
