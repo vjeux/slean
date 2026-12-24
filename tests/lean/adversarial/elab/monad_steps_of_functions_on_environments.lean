@@ -1,6 +1,7 @@
 /-
 spec 002 FR36: what Lean's functions that are generic over a monad ask of it, in order (as in monad_steps_of_single_functions.lean):
-the ones that read an environment, build a ring's operations, run a macro or go over a directory.
+the ones that read an environment, build a ring's operations, run a macro, elaborate an attribute, abstract a proof or go over a
+directory.
 -/
 import Lean
 open Lean Meta Elab Command
@@ -58,9 +59,17 @@ instance : MonadResolveName Log := ⟨step "namespace" `N, step "opened" []⟩
 instance : MonadRecDepth Log := ⟨fun d x => ⟨cat s!"depth {d}" [x.log], x.val⟩, step "depth" 1, step "max depth" 100⟩
 instance : MonadQuotation Log := { getCurrMacroScope := step "scope" 5, getContext := step "context name" `Ctx, withFreshMacroScope := fun x => ⟨cat "fresh" [x.log], x.val⟩ }
 instance : MonadMacroAdapter Log := ⟨step "next scope" 7, fun n => step s!"set next scope {n}" ()⟩
+instance : MonadFinally Log := ⟨fun x f => let y := f x.val; ⟨cat "finally" [x.log, y.log], do return (← x.val, ← y.val)⟩⟩
+instance : MonadLog Log where
+  getRef := getRef
+  getFileName := step "file" "f"
+  hasErrors := step "errors" false
+  logMessage _ := step "message" ()
+  getFileMap := step "map" default
 
 class OnEnvironments (m : Type → Type) [Monad m] [MonadEnv m] [MonadError m] [MonadLCtx m] [MonadMacroAdapter m] [MonadRecDepth m]
-    [MonadResolveName m] [MonadTrace m] [MonadOptions m] [AddMessageContext m] [MonadLiftT IO m] [MonadLiftT TermElabM m] where
+    [MonadResolveName m] [MonadTrace m] [MonadOptions m] [AddMessageContext m] [MonadLiftT IO m] [MonadLiftT TermElabM m]
+    [MonadLiftT MetaM m] [MonadFinally m] [MonadLog m] where
   resolutionOrder : Name → m (Array Name)
   computeOrder : Name → Bool → m StructureResolutionOrderResult
   mergeOrders : Name → Array Name → Bool → m StructureResolutionOrderResult
@@ -68,11 +77,15 @@ class OnEnvironments (m : Type → Type) [Monad m] [MonadEnv m] [MonadError m] [
   isMutualInductive : Syntax → m Bool
   matcherApp : Expr → Bool → m (Option MatcherApp)
   liftMacro : MacroM Nat → m Nat
+  attr : Syntax → m Attribute
+  attrs : Array Syntax → m (Array Attribute)
+  proof : Expr → Bool → m Expr
   overrides : Array Expr → Array Syntax → (FVarId → m Bool) → m (Array Syntax × ExprMap (Syntax × BinderInfo))
   printTraces : m Unit
   modules : System.FilePath → (Name → m PUnit) → m PUnit
 @[noinline, nospecialize] instance onEnvironments {m : Type → Type} [Monad m] [MonadEnv m] [MonadError m] [MonadLCtx m] [MonadMacroAdapter m]
-    [MonadRecDepth m] [MonadResolveName m] [MonadTrace m] [MonadOptions m] [AddMessageContext m] [MonadLiftT IO m] [MonadLiftT TermElabM m] : OnEnvironments m where
+    [MonadRecDepth m] [MonadResolveName m] [MonadTrace m] [MonadOptions m] [AddMessageContext m] [MonadLiftT IO m] [MonadLiftT TermElabM m]
+    [MonadLiftT MetaM m] [MonadFinally m] [MonadLog m] : OnEnvironments m where
   resolutionOrder := getStructureResolutionOrder
   computeOrder := computeStructureResolutionOrder
   mergeOrders := mergeStructureResolutionOrders
@@ -80,6 +93,9 @@ class OnEnvironments (m : Type → Type) [Monad m] [MonadEnv m] [MonadError m] [
   isMutualInductive := Command.isMutualInductive
   matcherApp e casesOn := matchMatcherApp? e casesOn
   liftMacro := liftMacroM
+  attr := elabAttr
+  attrs := elabAttrs
+  proof e cache := abstractProof e cache
   overrides := Command.elabParamInfoUpdates
   printTraces := printTraces
   modules := forEachModuleInDir
@@ -106,11 +122,14 @@ class D extends B, A where e : Nat
 class E extends C, D where f : Nat
 class F extends E, C where g : Nat
 inductive T | one | two (n : Nat)
+notation:max "own_succ " a:max => Nat.succ a
+macro "macro_for_simp" : attr => `(attr| simp)
 def T.isOne (t : T) (n : Nat) : Bool := match t, n with | .one, _ => true | .two k, 0 => k == 0 | _, _ => false
 
 def override : Expr × Syntax × BinderInfo → String | (e, s, b) => s!"{e.fvarId!.name} {s} {repr b}"
 
-@[noinline, nospecialize] def run (env : Environment) (l : let _ := monadEnv env; OnEnvironments Log) (matcher casesOn : Expr) (mutuals : Array Syntax) (binders : Syntax) : IO Unit := do
+@[noinline, nospecialize] def run (env : Environment) (l : let _ := monadEnv env; OnEnvironments Log) (matcher casesOn : Expr) (mutuals : Array Syntax) (binders : Syntax)
+    (attrs : Array Syntax) : IO Unit := do
   let _ := monadEnv env
   for s in [`R0, `A, `B, `C, `D, `E, `F, `Monad, `Nat, `Lean.Meta.Context] do
     say s!"resolutionOrder {s}" (l.resolutionOrder s)
@@ -128,8 +147,20 @@ def override : Expr × Syntax × BinderInfo → String | (e, s, b) => s!"{e.fvar
       say s!"matcherApp {e.getAppFn} {also}" ⟨r.log, r.val.map fun a => a.map fun a => (a.matcherName, a.params, a.motive, a.discrs, a.alts, a.remaining)⟩
   let macros : List (String × MacroM Nat) := [("pure", pure 3), ("scope", return (← getThe Macro.State).macroScope), ("trace", do Macro.trace `x "t"; Macro.trace `y "u"; return 1),
     ("fresh", withFreshMacroScope (return (← MonadQuotation.getCurrMacroScope))), ("error", Macro.throwError "e"), ("unsupported", Macro.throwUnsupported),
-    ("resolve", return (← Macro.resolveGlobalName `Nat.add).length), ("declared", return if ← Macro.hasDecl `Nat then 1 else 0), ("namespace", return (← Macro.getCurrNamespace).components.length)]
+    ("resolve", return (← Macro.resolveGlobalName `Nat.add).length), ("declared", return if ← Macro.hasDecl `Nat then 1 else 0), ("namespace", return (← Macro.getCurrNamespace).components.length),
+    ("expand", return (← expandMacros (← `(¬ a ∧ b ∨ own_succ c))).getNumArgs)]
   for (what, x) in macros do say s!"liftMacro {what}" (l.liftMacro x)
+  let shown (a : Attribute) : String := s!"{a.name} {a.stx.getKind}"
+  for stx in attrs do
+    let r := l.attr stx
+    say s!"attr {stx[1].getKind}" ⟨r.log, r.val.map shown⟩
+  for n in [0, 1, attrs.size] do
+    let r := l.attrs (attrs.extract 0 n)
+    say s!"attrs {n}" ⟨r.log, r.val.map fun all => all.map shown⟩
+  for e in [.const ``True.intro [], mkApp2 (.const ``sorryAx [.zero]) (.const ``True []) (.const ``true [])] do
+    for cache in [true, false] do
+      let r := l.proof e cache
+      say s!"proof {e.getAppFn} {cache}" ⟨r.log, r.val.map fun _ => ()⟩
   let p (i : Nat) : Expr := .fvar (param i)
   for n in [0, 1, 2, 4, 7] do
     for params in [#[], #[p 0, p 1, p 2]] do
@@ -174,5 +205,8 @@ run_cmd do
   let command ← ofExcept (Parser.runParserCategory env `command "def f (x0) {x2} (x0 x2) ⦃x1⦄ (x3) (y : Nat) {x0} := 1")
   let some binders := command.find? (fun s => s.isOfKind nullKind && s.getNumArgs == 7) | throwError "no binders"
   let l := let _ := monadEnv env; (inferInstance : OnEnvironments Log)
-  run env l matcher casesOn #[two, other, none'] binders
+  let attrs := #[← `(attr| simp), ← `(attr| macro_for_simp), ← `(attr| inline), ← `(attr| no_such_attribute), ← `(attr| extern "f"), ← `(attr| app_delab $(mkIdent ``Nat.succ))]
+  let kind : Syntax := .node .none ``Parser.Term.attrKind #[.node .none nullKind #[]]
+  let attrs := attrs.map fun a => .node .none ``Parser.Term.attrInstance #[kind, a]
+  run env l matcher casesOn #[two, other, none'] binders attrs
 #eval runRings fun _ _ _ => ofRings
