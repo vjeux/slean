@@ -29,7 +29,8 @@ pub(super) fn wrong(
 ) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(scratch);
     let mut wrong = Vec::new();
-    // (Before v4.36.0 no Lake makes the code of a module that has it generated later.)
+    // (Before v4.36.0 no program links whose module has its code generated later: `leanir` writes C without the package's
+    // name in it.)
     for (side, own) in [("stock", false), ("slean", true)] {
         let ws = scratch.join(side);
         write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
