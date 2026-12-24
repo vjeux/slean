@@ -83,7 +83,9 @@ const STORE_ALL: &str = "SLEAN_TUNE=proof-cache-min-ms=0";
 /// The verdict on a cold and a warm pass's proof-cache logs (`proof-cache <event> <decl> <µs>us` lines), by a theorem's name
 /// and how often it's there, since names repeat across the tests' projects: every proof that the cold pass stored is hit when
 /// warm. Where a `#guard_msgs` or an `#eval` below the theorem ran by the time that its body was elaborated, on
-/// another thread, the cache isn't asked (`skip-full-info`, spec 017 FR48): that goes by how busy the machine is.
+/// another thread, the cache isn't asked (`skip-full-info`, spec 017 FR48): that goes by how busy the machine is. Nor can a proof
+/// be used in an environment that a program put together, which the kernel refuses whatever is to be checked in it
+/// ([`REFUSED`], spec 014 FR98): Lean's tests/pkg/leanchecker makes one.
 fn verdict(cold: &str, warm: &str) -> Result<String, String> {
     use std::collections::BTreeMap;
     let counts = |log: &str, event: &str| -> BTreeMap<String, usize> {
@@ -99,7 +101,16 @@ fn verdict(cold: &str, warm: &str) -> Result<String, String> {
         }
         m
     };
+    let refused = |log: &str| -> String {
+        let of = |l: &str| {
+            let (_, rest) = l.split_once("proof-cache reject-kernel(")?;
+            let (_, decl) = rest.split_once(REFUSED)?;
+            Some(format!("proof-cache refused{decl}\n"))
+        };
+        log.lines().filter_map(of).collect()
+    };
     let (stored, hit) = (counts(cold, "stored"), counts(warm, "hit"));
+    let in_no_environment = counts(&refused(warm), "refused");
     let not_asked = counts(warm, "skip-full-info");
     let of = |m: &BTreeMap<String, usize>, d: &str| m.get(d).copied().unwrap_or(0);
     let without = |found: &dyn Fn(&str) -> usize| -> Vec<&str> {
@@ -112,7 +123,7 @@ fn verdict(cold: &str, warm: &str) -> Result<String, String> {
             "proof-cache check: the warm pass hit no stored proof ({all} stored cold)"
         ));
     }
-    let missed = without(&|d| of(&hit, d) + of(&not_asked, d));
+    let missed = without(&|d| of(&hit, d) + of(&not_asked, d) + of(&in_no_environment, d));
     if !missed.is_empty() {
         return Err(format!(
             "proof-cache check: {} theorem(s) the cold pass stored missed when warm: {}",
@@ -126,10 +137,15 @@ fn verdict(cold: &str, warm: &str) -> Result<String, String> {
     let beside = without(&|d| of(&hit, d));
     if !beside.is_empty() {
         let these = beside.join(", ");
-        said.push_str(&format!(" but {these}, beside a command below"));
+        said.push_str(&format!(
+            " but {these}, beside a command below or in an environment that the kernel refuses"
+        ));
     }
     Ok(said)
 }
+
+/// The end of what the kernel says of an environment that has a constant it never took in.
+const REFUSED: &str = "is in the environment, but the kernel never took it in)";
 
 #[cfg(test)]
 mod tests {
@@ -163,8 +179,23 @@ mod tests {
         let cold = "noise\nproof-cache stored A 0us\nproof-cache stored B 0us\n";
         let hit = "proof-cache hit A 3us\n";
         let ok = super::verdict(cold, &format!("{hit}proof-cache skip-full-info B 0us\n"));
-        assert!(ok.unwrap().ends_with(" but B, beside a command below"));
+        assert!(ok.unwrap().ends_with(
+            " but B, beside a command below or in an environment that the kernel refuses"
+        ));
         assert!(super::verdict(cold, &format!("{hit}proof-cache miss B 5us\n")).is_err());
         assert!(super::verdict(cold, "proof-cache skip-full-info A 0us\n").is_err());
+    }
+
+    /// spec 004 FR6: a proof that can't be used since the kernel refuses its whole environment is no miss; one that the kernel
+    /// refuses for itself is.
+    #[test]
+    fn a_theorem_in_an_environment_that_is_refused_is_no_miss() {
+        let cold = "proof-cache stored A 0us\nproof-cache stored B 0us\n";
+        let warm =
+            |why: &str| format!("proof-cache hit A 3us\nproof-cache reject-kernel({why}) B 5us\n");
+        let never = "other: 'c' is in the environment, but the kernel never took it in";
+        assert!(super::verdict(cold, &warm(never)).is_ok());
+        assert!(super::verdict(cold, &warm("other: declaration type mismatch")).is_err());
+        assert!(super::verdict(cold, &warm(&format!("{never} (deep)"))).is_err());
     }
 }
