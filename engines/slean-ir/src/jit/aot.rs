@@ -870,6 +870,8 @@ fn compile_module(
         .map_err(|e| e.to_string())?;
     // The `.eh_frame` is written by `write_eh_frame`, with PC-relative function addresses.
     builder.unwind_info(false);
+    builder.per_function_section(true);
+    builder.per_data_object_section(true);
     let module = ObjectModule::new(builder);
     let mut jit = Jit {
         ctx: module.make_context(),
