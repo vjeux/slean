@@ -256,7 +256,10 @@ pub(crate) const TABLE: Table = &[
     ("lake-custom-check", Full(Lake, 1, OnMain)),
     ("lake-precompile-check", Full(Lake, 2, Of(&[Compiler]))),
     ("lake-cdn-check", Full(Lake, 2, OnMain)),
-    ("lake-catalog-check", Full(Lake, 1, OnMain)),
+    (
+        "lake-catalog-check --lean-tests {lean4}/tests/lake/tests",
+        Full(Lake, 1, OnMain),
+    ),
     ("lake-ram-check", Full(Lake, 1, OnMain)),
     (
         "lake-plan-check --toolchain {toolchain} --stock {stock} --fuzz 60 --seed {seed} --strace",

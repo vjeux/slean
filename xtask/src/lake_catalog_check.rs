@@ -66,12 +66,16 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let scratch = std::env::temp_dir().join(format!("slean-lake-catalog-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
-    let mut failures = Vec::new();
+    let (mut failures, mut looked_at) = (Vec::new(), Vec::new());
     if wants("toml") {
-        failures.extend(toml_phase(&lake, &scratch.join("toml"))?);
+        let (n, wrong) = toml_phase(&lake, &scratch.join("toml"))?;
+        looked_at.push(format!("{n} TOML files"));
+        failures.extend(wrong);
     }
     if wants("lakefile") {
-        failures.extend(lakefile_phase(&lake, &scratch.join("lakefile"))?);
+        let (n, wrong) = lakefile_phase(&lake, &scratch.join("lakefile"))?;
+        looked_at.push(format!("{n} lakefile.toml files"));
+        failures.extend(wrong);
     }
     if wants("catalog") {
         // Each workspace with the directory copied for it: a test's whole directory (its
@@ -92,6 +96,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .filter(|(k, _)| k == "workspace")
                 .filter_map(|(_, v)| v.as_deref().map(|w| (PathBuf::from(w), PathBuf::from(w)))),
         );
+        if workspaces.is_empty() {
+            return Err("the catalog phase has no workspace: --lean-tests DIR or --workspace DIR names them, --phase leaves it out".into());
+        }
+        looked_at.push(format!("{} workspaces", workspaces.len()));
         let packages_from = args.value("packages-from").map(PathBuf::from);
         failures.extend(catalog_phase(
             &lake,
@@ -102,7 +110,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let _ = std::fs::remove_dir_all(&scratch);
     if failures.is_empty() {
-        println!("lake-catalog-check: OK");
+        println!("lake-catalog-check: OK: {}", looked_at.join(", "));
         Ok(())
     } else {
         Err(format!(
@@ -172,7 +180,7 @@ fn lake_in(
     ))
 }
 
-fn toml_phase(lake: &Path, dir: &Path) -> Result<Vec<String>, String> {
+fn toml_phase(lake: &Path, dir: &Path) -> Result<(usize, Vec<String>), String> {
     let golden = data("toml-golden.tsv")?;
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     std::fs::write(
@@ -193,9 +201,8 @@ fn toml_phase(lake: &Path, dir: &Path) -> Result<Vec<String>, String> {
     args.extend(names.iter().map(String::as_str));
     let (code, out, err) = lake_in(lake, dir, &args, &[])?;
     if code != 0 {
-        return Ok(vec![format!(
-            "toml: `lake script run golden` exited with {code}:\n{err}"
-        )]);
+        let wrong = format!("toml: `lake script run golden` exited with {code}:\n{err}");
+        return Ok((names.len(), vec![wrong]));
     }
     let (want, got): (Vec<&str>, Vec<&str>) = (golden.lines().collect(), out.lines().collect());
     let mut failures = Vec::new();
@@ -215,10 +222,10 @@ fn toml_phase(lake: &Path, dir: &Path) -> Result<Vec<String>, String> {
         want.len() - failures.len().min(want.len()),
         want.len()
     );
-    Ok(failures)
+    Ok((want.len(), failures))
 }
 
-fn lakefile_phase(lake: &Path, dir: &Path) -> Result<Vec<String>, String> {
+fn lakefile_phase(lake: &Path, dir: &Path) -> Result<(usize, Vec<String>), String> {
     let golden = data("lakefile-toml-golden.tsv")?;
     let mut failures = Vec::new();
     let mut n = 0;
@@ -253,7 +260,7 @@ fn lakefile_phase(lake: &Path, dir: &Path) -> Result<Vec<String>, String> {
         "lakefile: {} of {n} lakefile.toml files give stock Lake's exit code and output",
         n - failures.len()
     );
-    Ok(failures)
+    Ok((n, failures))
 }
 
 /// Every directory under `dir` (to depth 3, `.lake` and `.git` aside) with a Lake configuration.

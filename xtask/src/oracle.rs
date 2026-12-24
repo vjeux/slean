@@ -905,7 +905,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             slean_oracle::corpora::heartbeats::aggregate(&report.results)
         );
     }
-    println!("report: {}", latest.display());
+    if !a.no_latest {
+        println!("report: {}", latest.display());
+    }
+    println!("{}", report.in_a_line());
     let growth = match corpus.name() {
         "growth" => growth(&report, |files| {
             let ctx = make_ctx(AtOnce::Asked(1), true, vec![])?;

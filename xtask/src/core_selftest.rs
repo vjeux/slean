@@ -14,17 +14,17 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     if let Some(a) = args.next() {
         return Err(format!("unknown argument {a}\n{USAGE}"));
     }
-    selftests(Path::new("target/slean-toolchain/bin/lean"))?;
-    println!("selftests: ok");
+    let n = selftests(Path::new("target/slean-toolchain/bin/lean"))?;
+    println!("selftests: ok: {n} files");
     Ok(())
 }
 
 /// The directories of the tests that read one of slean's own files (spec 004 FR2), relative to the repository root.
 pub const DIRS: &[&str] = &["ports/slean-lean/tests/elab/lean"];
 
-/// spec 004 FR2: every selftest with the toolchain's `lean`; the failures of
+/// spec 004 FR2: every selftest with the toolchain's `lean`: how many there are, or the failures of
 /// all directories together.
-fn selftests(lean: &Path) -> Result<(), String> {
+fn selftests(lean: &Path) -> Result<usize, String> {
     let root = crate::util::repo_root();
     let lean = if lean.is_absolute() {
         lean.to_path_buf()
@@ -41,9 +41,6 @@ fn selftests(lean: &Path) -> Result<(), String> {
     let mut jobs: Vec<(std::path::PathBuf, std::path::PathBuf)> = vec![];
     for d in DIRS {
         let dir = root.join(d);
-        if !dir.is_dir() {
-            continue;
-        }
         let mut files: Vec<_> = std::fs::read_dir(&dir)
             .map_err(|e| format!("{}: {e}", dir.display()))?
             .filter_map(|e| e.ok().map(|e| e.path()))
@@ -107,12 +104,7 @@ fn selftests(lean: &Path) -> Result<(), String> {
         }
     }
     if failed.is_empty() {
-        println!(
-            "selftests passed ({} runs; {})",
-            jobs.len(),
-            DIRS.join(", ")
-        );
-        Ok(())
+        Ok(jobs.len())
     } else {
         Err(format!("failed: {}", failed.join(", ")))
     }
