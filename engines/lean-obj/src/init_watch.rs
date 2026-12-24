@@ -3,7 +3,7 @@
 
 use crate::Obj;
 
-pub use slean_rt::init_watch::{one_initializer, watching_writes};
+pub use slean_rt::init_watch::{did, one_initializer, watching_writes};
 
 /// The reference cell `cell` is a registry (`slean_rt::init_watch::exempt`).
 pub fn exempt(cell: &Obj) {

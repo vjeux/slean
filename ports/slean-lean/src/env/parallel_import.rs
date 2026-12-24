@@ -70,13 +70,13 @@ fn idle_cores() -> Option<usize> {
 
 /// What the import step (`addImportedFn`) of an extension is, known by construction: by the function that registered
 /// the extension, and never by its name, which an extension of another import may have (spec 011 FR30).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Step {
     /// A pure function of the entries: a thread of its own may run it.
     Pure,
-    /// spec 011 FR31: a keyed declarations attribute's, a fold of `insert`s from the builtin table (`finalizeImport` is
-    /// `id`, `ofOLeanEntry` evaluates its entry's declaration): an extended import continues it from the base's state.
-    Keyed,
+    /// spec 011 FR31: a scoped extension's, a fold of its entries from what these references hold, tables of Lean's own that
+    /// initializers fill (`mkInitial`); `finalizeImport` is `id`, and `ofOLeanEntry` reads only the state and evaluates its
+    /// entry's declaration. An extended import continues it from the base's state while they hold the same ([`Tables`]).
+    Fold(Vec<Shared<Obj>>),
 }
 
 /// The import steps known, each with its function, by the extension's index (`EnvExtension.idx`).
@@ -101,12 +101,62 @@ pub fn note_step(ext: &Ext, step: Step) {
     }
 }
 
-/// Whether the import step of `ext` is known to be `step`: it has to be the function noted, since a program may put an
-/// extension with another one into `persistentEnvExtensionsRef`.
-pub fn is_step(ext: &Ext, step: Step) -> bool {
+/// `f` of the import step of `ext`, if that's known: it has to be the function noted, since a program may put an extension with
+/// another one into `persistentEnvExtensionsRef`.
+fn step_of<R>(ext: &Ext, f: impl FnOnce(&Step) -> R) -> Option<R> {
     use lean_types::lean::environment::PersistentEnvExtensionApi as _;
-    let noted = |(s, f): &(Step, Shared<Obj>)| *s == step && f.get().ptr_eq(ext.add_imported_fn());
-    index_of(ext).is_some_and(|i| with_steps(i, |s| s.get(&i).is_some_and(noted)))
+    let i = index_of(ext)?;
+    with_steps(i, |steps| {
+        let (step, noted) = steps.get(&i)?;
+        noted.get().ptr_eq(ext.add_imported_fn()).then(|| f(step))
+    })
+}
+
+/// What the tables hold now that the import of `ext` begins with; `None` where it isn't known to be a fold from such.
+fn tables_of(ext: &Ext) -> Option<Vec<Shared<Obj>>> {
+    let tables = step_of(ext, |step| match step {
+        Step::Fold(tables) => Some(tables.iter().map(|t| t.get().clone()).collect::<Vec<_>>()),
+        Step::Pure => None,
+    })??;
+    let held = |t: &Obj| {
+        crate::env::keyed_decls_attribute::flush_pending(t);
+        Shared::new(LeanRef::<Obj>::new(t.clone()).expect("an IO.Ref").get())
+    };
+    Some(tables.iter().map(held).collect())
+}
+
+/// spec 011 FR31, FR32: what the tables held that an import's extensions began with ([`Step::Fold`]), each one's when its state
+/// was made, by the extension's index. While they hold the same, a new import would begin with the same. (By content: each
+/// session has tables of its own, into which its imports' initializers write.)
+#[derive(Clone, Default)]
+pub struct Tables(FxHashMap<usize, Vec<Shared<Obj>>>);
+
+impl Tables {
+    /// The state of `ext` is about to be made.
+    pub fn note(&mut self, ext: &Ext) {
+        if let (Some(i), Some(tables)) = (index_of(ext), tables_of(ext)) {
+            self.0.insert(i, tables);
+        }
+    }
+
+    /// Whether `ext`, which this import had, would begin with the same now.
+    pub fn hold_for(&self, ext: &Ext) -> bool {
+        let (Some(i), Some(now)) = (index_of(ext), tables_of(ext)) else {
+            return false;
+        };
+        let same = |then: &Vec<Shared<Obj>>| {
+            let mut both = then.iter().zip(&now);
+            then.len() == now.len() && both.all(|(a, b)| crate::reuse::lean::same(a.get(), b.get()))
+        };
+        self.0.get(&i).is_some_and(same)
+    }
+
+    /// Whether all of them would.
+    pub fn hold(&self) -> bool {
+        let had = |e: &&Ext| index_of(e).is_some_and(|i| self.0.contains_key(&i));
+        let registered = crate::env::module_data::persistent_env_extensions();
+        registered.iter().filter(had).all(|e| self.hold_for(e))
+    }
 }
 
 /// spec 044 FR3: the number of environment extensions when the pristine phase ended
@@ -240,7 +290,7 @@ pub fn start(
     }
     let mut candidates = vec![];
     for (i, d) in descrs.iter().enumerate() {
-        if !is_step(d, Step::Pure) {
+        if step_of(d, |s| matches!(s, Step::Pure)) != Some(true) {
             continue;
         }
         let es = entries(i);

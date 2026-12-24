@@ -286,8 +286,15 @@ pub fn tactic_batch_results(
     limit_ms: Option<u64>,
 ) -> Vec<Json> {
     let n = tactics.len();
+    let parent = match state.proof_state(i) {
+        Ok(p) => SharedSnapshot::new(p),
+        Err(why) => {
+            let error = || error_value(&format!("Lean error:\n{why}"));
+            return tactics.iter().map(|_| error()).collect();
+        }
+    };
     let batch = Arc::new(Batch {
-        parent: SharedSnapshot::new(&state.proof_states[i]),
+        parent,
         tactics: tactics.to_vec(),
         tokens: (0..n)
             .map(|_| {
@@ -507,12 +514,10 @@ pub fn command_batch_results(
         .map(|d| match d {
             Ok((opts, env, cmd)) => match env {
                 None => Some((None, opts.clone(), cmd.clone())),
-                Some(e) => super::index(e, known).map(|i| {
-                    (
-                        Some(super::share::SharedCmdSnapshot::new(&state.cmd_states[i])),
-                        opts.clone(),
-                        cmd.clone(),
-                    )
+                // (one whose environment can't be had says so in its turn, below)
+                Some(e) => super::index(e, known).and_then(|i| {
+                    let s = super::share::SharedCmdSnapshot::new(state.cmd_state(i).ok()?);
+                    Some((Some(s), opts.clone(), cmd.clone()))
                 }),
             },
             Err(_) => None,

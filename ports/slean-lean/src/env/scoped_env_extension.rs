@@ -643,10 +643,8 @@ pub fn add_imported_fn(
 /// spec 011 FR31: the import of the scoped extension over `ext` continued from `base`, the state stack
 /// its import of a base's modules gave ([`add_imported_fn`]'s), over the later modules' entries
 /// `as_`: their entries folded onto its state and scoped entries, as the cold import folds them
-/// after the base's. Only for a keyed declarations attribute's (`parallel_import::Step::Keyed`):
-/// `finalizeImport` is `id` (so the base's state is the fold of its modules' entries), and
-/// `ofOLeanEntry` evaluates its entry's constant, reading only the state and the constants of the
-/// entry's module. `None` for the others, or a base that is not one import's stack.
+/// after the base's: it's known to be a fold (`parallel_import::Step::Fold`: a keyed declarations attribute's). `None` for a
+/// base that is not one import's stack.
 ///
 /// The parser extension's is not continued since v4.37, whose imported parsers are compiled at their
 /// first use and hold the environment of their import until then (`mkLazyImportedParser`): a state
@@ -658,13 +656,9 @@ pub fn add_imported_continued(
     as_: &LArray<LArray<Entry<Obj>>>,
     ctx: &lean_types::lean::environment::Context,
 ) -> Option<Result<Obj, lean_types::init::system::io_error::Error>> {
-    use crate::env::parallel_import::{Step, is_step};
     use lean_obj::closure::decode_est_out;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     type IoError = lean_types::init::system::io_error::Error;
-    if !is_step(ext, Step::Keyed) {
-        return None;
-    }
     let exts = LArray::<Obj>::from_obj(
         lean_obj::monad::LeanRef::new(
             crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF

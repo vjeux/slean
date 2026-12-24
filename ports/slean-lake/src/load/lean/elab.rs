@@ -9,7 +9,8 @@
 //! The cache: the original keeps a `HashMap (Array Import) Environment` in a private `IO.Ref` that
 //! only `importModulesUsingCache` reads; the port keeps an array of (imports, environment) pairs in
 //! the same reference (a process runs either the port or the original), compared with `Import`'s
-//! derived equality (module, importAll, isExported, isMeta).
+//! derived equality (module, importAll, isExported, isMeta). An environment from it gets a state for each extension that
+//! another configuration's imports have registered since (spec 011 FR30), where the original's panics.
 //!
 //! Layouts: `LoadConfig` (see [`crate::load::resolve`]): lakeEnv 0, pkgIdx 3, pkgName 4, pkgDir 6,
 //! configFile 8, lakeOpts 12, leanOpts 13, reconfigure the first scalar byte; `Import`: module, then
@@ -26,7 +27,9 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::containers::OptionApi;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::lean::environment::LeanEnvironment;
 use slean_base::part::Part;
+use slean_lean::env::environment::states_since;
 
 lean_obj::import! {
     /// `ST.Ref.get`
@@ -346,7 +349,8 @@ fn import_modules_using_cache_obj(
         .iter()
         .find(|p| imports_eq(field(p, 0), imports.as_obj()))
     {
-        return Ok(field(p, 1).clone());
+        let env = LeanEnvironment::from_obj(field(p, 1).clone());
+        return states_since(env).map(Value::into_obj);
     }
     // spec 031 FR61: Lean's frontend first (spec 031 FR85's deferred initializers).
     crate::lake_main::ensure_frontend();

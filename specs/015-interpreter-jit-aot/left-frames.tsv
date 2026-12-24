@@ -101,6 +101,7 @@ slean-lake	cdn::prefetch	Undecided	drop	apart	Lake's own work around a build's j
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	apart	set around slean's own work alone
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	apart	set around slean's own work alone
 slean-lake	lake_main	INITIALIZING	thread-local	apart	set around slean's own work alone
+slean-lean	compiler_ir::compiler::init_attr	CHANGING_HERE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-lean	compiler::lcnf::arena::with_active	Back	drop	noted	the thread-local it puts back is
 slean-lean	compiler::lcnf::lctx_store::run	Pop	drop	noted	the thread-local it puts back is
 slean-lean	data::vocab::mk_binding	ExprSet	drop	memory	a scratch table, which goes back to its thread's pool or is freed
