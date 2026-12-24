@@ -79,6 +79,15 @@ pub fn plural_message_data(x: MessageData) -> MessageData {
     MessageData::compose(x, S_MESSAGE.get().clone())
 }
 
+/// `count.plural` in a message, `one` whether `count` is 1: nothing, or an `s`.
+pub fn plural_in_message(one: bool) -> MessageData {
+    let singular = crate::lean_globals::lean::message::NIL.get().clone();
+    match one {
+        true => singular,
+        false => plural_message_data(singular),
+    }
+}
+
 /// `instance : HasOxfordStrings String`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.ErrorUtils.0.Lean.instHasOxfordStringsString",

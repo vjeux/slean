@@ -361,7 +361,8 @@ fn get_rec_arg_infos_body(
                         e,
                     )),
                 );
-                report = MessageData::compose(MessageData::compose(report, line), text("\n"));
+                let end = crate::elab::port_util::coerced_text("\n");
+                report = MessageData::compose(MessageData::compose(report, line), end);
             }
         }
     }

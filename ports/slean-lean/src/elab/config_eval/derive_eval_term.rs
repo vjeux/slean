@@ -172,14 +172,6 @@ pub fn with_simple_eval_stx(
     })
 }
 
-fn plural(count: usize, singular: &str, plural: &str) -> String {
-    if count == 1 {
-        singular.to_string()
-    } else {
-        plural.to_string()
-    }
-}
-
 /// `EvalTerm.checkExpectedNumberOfArguments ctor expected args`.
 pub fn check_expected_number_of_arguments(
     m: &mut TermM<'_>,
@@ -195,18 +187,17 @@ pub fn check_expected_number_of_arguments(
         |t: &str| crate::data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let nat =
         |n: String| crate::data::vocab::message::message_of_format(Format::text(LString::new(&n)));
-    let e = expected.to_small().unwrap_or(usize::MAX);
     let msg = [
         s("unexpected number of arguments, `"),
         crate::data::vocab::message_format::of_const_name_port(ctor.clone(), false),
         s("` expects "),
         nat(expected.to_string()),
         s(" argument"),
-        s(&plural(e, "", "s")),
+        crate::elab::error_utils::plural_in_message(expected.to_small() == Some(1)),
         s(", but "),
         nat(n_args.to_string()),
         s(" "),
-        s(&plural(n_args, "was", "were")),
+        s(if n_args == 1 { "was" } else { "were" }),
         s(" provided"),
     ]
     .into_iter()
