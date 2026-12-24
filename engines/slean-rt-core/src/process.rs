@@ -27,13 +27,8 @@ type Pid = libc::pid_t;
 #[cfg(windows)]
 type Pid = u32;
 
-#[cfg(target_os = "linux")]
-unsafe extern "C" {
-    fn clearenv() -> c_int;
-}
-// Darwin has no `clearenv`: a child with no inherited environment gets a null `environ`, as in
-// Lean's process.cpp.
-#[cfg(target_os = "macos")]
+// (the environment a forked child gets: one made before the fork)
+#[cfg(unix)]
 unsafe extern "C" {
     static mut environ: *mut *mut c_char;
 }
@@ -735,10 +730,16 @@ unsafe fn fork_child(
 ) -> Result<Pid, c_int> {
     // SAFETY: the command, a NUL-terminated string that outlives the call.
     let cmd = unsafe { CStr::from_ptr(argv[0]) }.to_bytes();
-    let files = program_files(
-        cmd,
-        &child_environment(inherit_env, env).unwrap_or_default(),
-    );
+    let child_env = child_environment(inherit_env, env).unwrap_or_default();
+    let files = program_files(cmd, &child_env);
+    // (the child's own, made here: between `fork` and `exec` it may not allocate, as `setenv` does, which
+    // waits for ever there for a lock that another thread held at the fork; it changes `environ` alone, as
+    // libuv's child does, and only where it doesn't inherit this process's as it is)
+    let envp: Option<Vec<*mut c_char>> = (!inherit_env || !env.is_empty()).then(|| {
+        (child_env.iter().map(|e| e.as_ptr() as *mut c_char))
+            .chain([core::ptr::null_mut()])
+            .collect()
+    });
     let mut start = [-1; 2];
     let e = crate::os::pipe_cloexec(&mut start, false);
     if e != 0 {
@@ -760,20 +761,8 @@ unsafe fn fork_child(
             let mut mask: libc::sigset_t = core::mem::zeroed();
             libc::sigemptyset(&mut mask);
             libc::sigprocmask(libc::SIG_SETMASK, &mask, core::ptr::null_mut());
-            if !inherit_env {
-                #[cfg(target_os = "linux")]
-                clearenv();
-                #[cfg(target_os = "macos")]
-                {
-                    environ = core::ptr::null_mut();
-                }
-            }
-            for (k, v) in env {
-                // (both refuse a name that is empty or holds `=`)
-                let _ = match v {
-                    Some(v) => crate::uv::sys::setenv(k, v),
-                    None => crate::uv::sys::unsetenv(k),
-                };
+            if let Some(envp) = &envp {
+                environ = envp.as_ptr() as *mut *mut c_char;
             }
             redirect(modes[0], &ends[0], own, 0);
             redirect(modes[1], &ends[1], own, 1);

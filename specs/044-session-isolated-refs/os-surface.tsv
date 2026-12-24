@@ -160,7 +160,6 @@ engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::close	process	the event loop'
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe2	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/os.rs	set_cloexec_nonblock	libc::fcntl	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
-engines/slean-rt-core/src/process.rs	-	extern "C" fn clearenv	subprocess-only	the child's environment, set between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	-	extern "C" static environ	subprocess-only	the child's environment, set between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	exit_code	libc::WEXITSTATUS	subprocess-only	a child's wait status
 engines/slean-rt-core/src/process.rs	exit_code	libc::WIFEXITED	subprocess-only	a child's wait status
