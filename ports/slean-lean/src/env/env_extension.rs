@@ -52,6 +52,7 @@ fn write_key<A: Value, B: Value, S: Value>(
     entry: &Obj,
 ) {
     if slean_record::recording_enabled() {
+        crate::reuse::kept::look(entry, || None);
         slean_record::keyed::write(ext_fp(ext), decl, entry);
     }
 }

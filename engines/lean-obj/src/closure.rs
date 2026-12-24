@@ -80,6 +80,17 @@ pub fn is_function_box(o: &Obj) -> bool {
     cls == class()
 }
 
+/// Whether `o` is the external object that holds what a Rust closure of either kind is made of ([`is_function_box`] and
+/// [`Closure::from_fn_local`]'s).
+pub fn is_rust_closure_box(o: &Obj) -> bool {
+    if o.tag() != Some(slean_rt::lean::LeanExternal) {
+        return false;
+    }
+    // SAFETY: `o` is a live external object (its tag): its class is the word after its header.
+    let cls = unsafe { (*(o.addr() as *const slean_rt::lean::lean_external_object)).m_class };
+    cls == class() || cls == local_class()
+}
+
 /// The external class of a thread-local closure ([`Closure::from_fn_local`]): its boxed function
 /// may hold Lean values that `lean_mark_mt` and `lean_mark_persistent` cannot reach, so reaching
 /// it (the closure about to cross threads, or to be made persistent) aborts instead of letting

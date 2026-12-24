@@ -149,7 +149,7 @@ impl Commands {
 }
 
 fn fingerprint(o: &Obj) -> Option<u128> {
-    Walk::new(BUDGET).closures().force_thunks().fingerprint(o)
+    Walk::new(BUDGET).closures().thunks().fingerprint(o)
 }
 
 /// [`same`], for the batch cut-off's patches (spec 043).
@@ -162,17 +162,13 @@ fn same(a: &Obj, b: &Obj) -> bool {
     if a.ptr_eq(b) {
         return true;
     }
-    let equal = |x: &Obj, y: &Obj| {
-        matches!(
-            Walk::new(BUDGET).closures().force_thunks().diff(x, y),
-            Some(None)
-        )
-    };
+    let equal =
+        |x: &Obj, y: &Obj| matches!(Walk::new(BUDGET).closures().thunks().diff(x, y), Some(None));
     // Both ways: the diff digests `x` against `y`'s nodes by path, and a node of `x` that `y`
     // holds at another path counts as a move. Two equal states built by the same `Thunk.map` on a
-    // shared state (Batteries' `NameMapExtension`, one run's thunk forced when the snapshot was
-    // saved and the other's by the walk: Mathlib's `ToDual.translations` after a proof edit in
-    // Order/Basic) differ one way and not the other.
+    // shared state (Batteries' `NameMapExtension`, one run's thunk asked by a later command and
+    // the other's by the walk: Mathlib's `ToDual.translations` after a proof edit in Order/Basic)
+    // differ one way and not the other.
     equal(a, b) || equal(b, a)
 }
 

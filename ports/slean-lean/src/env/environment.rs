@@ -147,24 +147,39 @@ fn local_state(ext: &EnvExtension<Obj>, env: &LeanEnvironment) -> Option<(usize,
     state_at(env.as_obj(), idx).map(|s| (idx, s))
 }
 
+/// The state of the extension `ext` in `env`, where it's there already.
+fn state_now(ext: &EnvExtension<Obj>, env: &LeanEnvironment) -> Option<Obj> {
+    let of_checked = matches!(
+        ext.async_mode().view(),
+        AsyncModeView::Sync | AsyncModeView::Async { .. }
+    );
+    let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
+    state_at(env.as_obj(), idx | if of_checked { CHECKED } else { 0 })
+}
+
 thread_local! {
-    /// The extension whose `addEntry` recorded its entry: the state write its original makes next
-    /// (through `modifyStateCore`) is that entry, so it is not recorded again. Any next write on
-    /// the thread clears it.
-    static ENTRY_WRITE: Cell<Option<Fp>> = const { Cell::new(None) };
+    /// The extension whose `addEntry` recorded its entry, and whether the entry has a digest: the state write its
+    /// original makes next (through `modifyStateCore`) is that entry, so it is not recorded again, nor looked through
+    /// ([`crate::reuse::kept`]). Any next write on the thread clears it.
+    static ENTRY_WRITE: Cell<Option<(Fp, bool)>> = const { Cell::new(None) };
 }
 
 static STATE_FN: crate::sync::Once = crate::sync::Once::new();
 
-/// Records a write of `ext`'s state: with the state before the write when the environment keeps
+/// Records a write of `ext`'s state by the function `f`: with the state before the write when the environment keeps
 /// it, so that a command's net no-op writes (a scope pushed and popped) are told at its end.
-fn record_write(ext: &EnvExtension<Obj>, env: &LeanEnvironment) {
+fn record_write(ext: &EnvExtension<Obj>, env: &LeanEnvironment, f: &Obj) {
     if !slean_record::recording_enabled() {
         return;
     }
     let fp = ext_key(ext);
-    if ENTRY_WRITE.with(|e| e.take()) == Some(fp) {
-        return;
+    match ENTRY_WRITE.take() {
+        Some((of, digested)) if of == fp => {
+            if digested {
+                return;
+            }
+        }
+        _ => crate::reuse::kept::look(f, || state_now(ext, env)),
     }
     match local_state(ext, env) {
         Some((idx, before)) => {
@@ -185,8 +200,9 @@ pub(crate) fn record_op_write(ext: &EnvExtension<Obj>, op: &Obj) {
         return;
     }
     let fp = ext_key(ext);
+    crate::reuse::kept::look(op, || None);
     keyed::write_entry(fp, op);
-    ENTRY_WRITE.with(|e| e.set(Some(fp)));
+    ENTRY_WRITE.set(Some((fp, true)));
 }
 
 /// `EnvExtension.getState` (`getStateUnsafe`, its `@[implemented_by]`): records the read.
@@ -366,7 +382,7 @@ pub fn modify_state_core(
     async_decl: Name,
     bump_gen: bool,
 ) -> LeanEnvironment {
-    record_write(&ext, &env);
+    record_write(&ext, &env, &f);
     // `local`, and `mainOnly` outside asynchronous contexts, update `base.private.extensions` in
     // place; the other modes (through `modifyCheckedAsync`'s task) and every panic are the
     // original's.
@@ -593,12 +609,11 @@ pub fn add_entry(
 ) -> LeanEnvironment {
     if slean_record::recording_enabled() {
         let fp = ext_key(ext.to_env_extension());
+        crate::reuse::kept::look(&b, || None);
         // Closures by contents: an attribute's entry holds its handler (`macro_rules`, `syntax`).
         let efp = slean_record::keyed::entry_digest(&b);
         slean_record::write_ext_entry(fp, efp);
-        if efp.is_some() {
-            ENTRY_WRITE.with(|e| e.set(Some(fp)));
-        }
+        ENTRY_WRITE.set(Some((fp, efp.is_some())));
     }
     // `ext.toEnvExtension.modifyState env fun s => { s with state := ext.addEntryFn s.state b }`
     let add = ext.add_entry_fn().clone();

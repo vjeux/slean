@@ -49,7 +49,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// processed, then each command's recording by the byte where the command starts.
 const MAGIC: &[u8; 8] = b"SLINCR02";
 
-fn log(what: &str) {
+pub(super) fn log(what: &str) {
     slean_base::logln!("incr", "slean incr: {what}");
 }
 

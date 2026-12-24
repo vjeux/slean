@@ -10,6 +10,7 @@
 
 pub mod batch;
 pub mod fast;
+pub mod kept;
 pub mod lean;
 pub mod rebase;
 pub mod shift;

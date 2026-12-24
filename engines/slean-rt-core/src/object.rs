@@ -1110,6 +1110,39 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
     }
 }
 
+/// What the thunk `t` will run once somebody asks for its value, a reference of the caller's own; null where somebody
+/// has: it has a value then, or is running. The closure is taken out for a moment, in which whoever asks waits as for
+/// another thread's run, and another caller of this function pauses.
+///
+/// # Safety
+/// `t` is a live thunk, borrowed for the call.
+pub unsafe fn thunk_closure(t: b_lean_obj_arg) -> lean_obj_res {
+    /// More than such a moment takes.
+    const PAUSES: u32 = 128;
+    // SAFETY: the caller's; the closure that this thread swapped out is its own until it's put back, and the thunk's
+    // again after that.
+    unsafe {
+        let th = lean_to_thunk(t);
+        let mut spinning = slean_base::sync::Spinning::new();
+        for _ in 0..PAUSES {
+            // (first, so that one with a value is never written to: it may lie in a module's file)
+            if !(*th).m_value.load(Ordering::SeqCst).is_null() {
+                break;
+            }
+            let c = (*th)
+                .m_closure
+                .swap(core::ptr::null_mut(), Ordering::SeqCst);
+            if !c.is_null() {
+                lean_inc(c);
+                (*th).m_closure.store(c, Ordering::SeqCst);
+                return c;
+            }
+            spinning.pause();
+        }
+        core::ptr::null_mut()
+    }
+}
+
 /// [`lean_thunk_get_core`] on the thread that took the thunk's closure `c` out: runs it and stores
 /// its value.
 ///
