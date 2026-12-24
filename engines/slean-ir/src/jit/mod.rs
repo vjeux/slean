@@ -172,6 +172,7 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_uint64_once_cold",
     "lean_uint8_of_big_nat",
     "lean_uint8_once_cold",
+    "lean_usize_of_big_nat",
     "lean_usize_once_cold",
     "slean_ir_add_heartbeats",
 ];

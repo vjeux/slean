@@ -16,7 +16,7 @@ use crate::c_fn::{ArrayOp, CFn, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, String
 
 /// The machine code that runs in place of a C function, as `lean.h` defines that.
 pub(super) enum Code {
-    Word(ir::Type, WordOp),
+    Word(Word, WordOp),
     Convert(ir::Type, ir::Type),
     Float(FloatOp),
     Other(fn(&mut Translator<'_, '_>, &Args) -> ir::Value),
@@ -87,7 +87,7 @@ pub(super) fn tested(f: CFn) -> &'static [usize] {
 pub(super) fn code(f: CFn) -> Option<Code> {
     Some(Code::Other(match f {
         CFn::Word(_, WordOp::Log2) => return None,
-        CFn::Word(w, op) => return Some(Code::Word(word(w), op)),
+        CFn::Word(w, op) => return Some(Code::Word(w, op)),
         CFn::Convert(from, to) => return Some(Code::Convert(word(from), word(to))),
         CFn::Float(_, op) => return Some(Code::Float(op)),
         CFn::Math(_, MathOp::Abs) => |t, a| t.b.ins().fabs(a[0]),
@@ -263,7 +263,7 @@ impl Translator<'_, '_> {
     /// The value of the C function that `code` stands for, applied to `args`.
     pub(super) fn run(&mut self, code: Code, args: &Args) -> ir::Value {
         match code {
-            Code::Word(ty, op) => self.uint(ty, op, args.values),
+            Code::Word(w, op) => self.uint(w, op, args.values),
             Code::Convert(from, to) => self.convert(from, to, args[0]),
             Code::Float(op) => self.float(op, args.values),
             Code::Other(code) => code(self, args),
@@ -279,7 +279,8 @@ impl Translator<'_, '_> {
         }
     }
 
-    fn uint(&mut self, ty: ir::Type, op: WordOp, a: &[ir::Value]) -> ir::Value {
+    fn uint(&mut self, w: Word, op: WordOp, a: &[ir::Value]) -> ir::Value {
+        let ty = word(w);
         match op {
             WordOp::Add => self.b.ins().iadd(a[0], a[1]),
             WordOp::Sub => self.b.ins().isub(a[0], a[1]),
@@ -326,12 +327,14 @@ impl Translator<'_, '_> {
                 }
             }
             WordOp::OfNat => {
-                // `lean_is_scalar(a) ? (uintN_t)lean_unbox(a) : lean_uintN_of_big_nat(a)`.
-                let slow_name = match ty.bits() {
-                    8 => "lean_uint8_of_big_nat",
-                    16 => "lean_uint16_of_big_nat",
-                    32 => "lean_uint32_of_big_nat",
-                    _ => "lean_uint64_of_big_nat",
+                // `lean_is_scalar(a) ? (uintN_t)lean_unbox(a) : lean_uintN_of_big_nat(a)`. (The last two differ for a
+                // number below zero, which `unsafe` code can make: `USize`'s is the word without the sign.)
+                let slow_name = match w {
+                    Word::U8 => "lean_uint8_of_big_nat",
+                    Word::U16 => "lean_uint16_of_big_nat",
+                    Word::U32 => "lean_uint32_of_big_nat",
+                    Word::U64 => "lean_uint64_of_big_nat",
+                    Word::Usize => "lean_usize_of_big_nat",
                 };
                 let scalar = self.b.ins().band_imm_u(a[0], 1);
                 let fast = self.b.create_block();
