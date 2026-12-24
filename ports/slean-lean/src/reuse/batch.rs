@@ -233,41 +233,22 @@ pub fn encode(text: &str, snap: &HeaderParsedSnapshot) -> Option<Vec<u8>> {
 const ROOT_TAG: &str = "slean-incr-recordings-2";
 
 /// The root a snapshot region is saved with: Lean's `IncrSnapshot` `snapshot` and, when there are
-/// any, the recordings `bytes` ([`encode`]), as `(snapshot, (ROOT_TAG, bytes))`.
+/// any, the recordings `bytes` ([`encode`]), beside it.
 pub fn wrap_root(snapshot: Obj, bytes: Option<Vec<u8>>) -> Obj {
     match bytes {
         None => snapshot,
-        Some(b) => lean_types::Prod::<Obj, Obj>::new(
+        Some(b) => beside_root(
             snapshot,
-            lean_types::Prod::<lean_obj::LString, lean_obj::LByteArray>::new(
-                lean_obj::LString::new(ROOT_TAG),
-                lean_obj::LByteArray::from_slice(&b),
-            )
-            .into_obj(),
-        )
-        .into_obj(),
+            ROOT_TAG,
+            lean_obj::LByteArray::from_slice(&b).into_obj(),
+        ),
     }
 }
 
 /// The `IncrSnapshot` of a snapshot region's root, its recordings kept for [`arm`] when it has
-/// any ([`wrap_root`]). An `IncrSnapshot`'s second field is an array of numbers, never a pair
-/// whose first field is a string.
+/// any ([`wrap_root`]).
 pub fn unwrap_root(root: Obj) -> Obj {
-    let wrapped = root.ctor().and_then(|c| {
-        let [snapshot, tagged] = c.fields() else {
-            return None;
-        };
-        let t = tagged.ctor()?;
-        let [tag, bytes] = t.fields() else {
-            return None;
-        };
-        if !tag.is_string() {
-            return None;
-        }
-        let tag = lean_obj::LString::cast_ref(tag);
-        (tag.as_str() == ROOT_TAG).then(|| (snapshot.clone(), bytes.clone()))
-    });
-    match wrapped {
+    match split_root(&root, ROOT_TAG) {
         Some((snapshot, bytes)) => {
             let b = lean_obj::LByteArray::cast_ref(&bytes).as_slice().to_vec();
             *LOADED.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(b);
@@ -275,6 +256,27 @@ pub fn unwrap_root(root: Obj) -> Obj {
         }
         None => root,
     }
+}
+
+/// The root `(root, (tag, more))`: `more` beside a snapshot region's `root`.
+pub fn beside_root(root: Obj, tag: &str, more: Obj) -> Obj {
+    let more = lean_types::Prod::<lean_obj::LString, Obj>::new(lean_obj::LString::new(tag), more);
+    lean_types::Prod::<Obj, Obj>::new(root, more.into_obj()).into_obj()
+}
+
+/// The root and what [`beside_root`] put beside it under `tag`; `None` where nothing is. An `IncrSnapshot`'s second field
+/// is an array of numbers, never a pair whose first field is a string.
+pub fn split_root(root: &Obj, tag: &str) -> Option<(Obj, Obj)> {
+    let c = root.ctor()?;
+    let [inner, more] = c.fields() else {
+        return None;
+    };
+    let c = more.ctor()?;
+    let [its, more] = c.fields() else {
+        return None;
+    };
+    let is = its.is_string() && lean_obj::LString::cast_ref(its).as_str() == tag;
+    is.then(|| (inner.clone(), more.clone()))
 }
 
 /// spec 043 FR8: whether the commands this run elaborates keep minimal snapshots

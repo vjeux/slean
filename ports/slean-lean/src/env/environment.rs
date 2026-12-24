@@ -1807,9 +1807,18 @@ pub fn constants_up_to(env: &LeanEnvironment, part: ConstPart) -> &ConstMap {
 pub fn names_taken(
     env: &LeanEnvironment,
 ) -> slean_base::sync::Arc<[crate::env::const_trie::Taken]> {
+    crate::env::module_data::taken_in(made_by_import(env)).unwrap_or_default()
+}
+
+/// Notes `taken` as the names that [`names_taken`] gives for `env`, which no import of this process made.
+pub(crate) fn note_names_taken(env: &LeanEnvironment, taken: Vec<crate::env::const_trie::Taken>) {
+    crate::env::module_data::note_taken(made_by_import(env), taken);
+}
+
+/// Where the import that made `env` has its `importedExtraConsts`, by which its [`names_taken`] are noted.
+fn made_by_import(env: &LeanEnvironment) -> usize {
     use lean_types::lean::environment::KernelEnvironmentApi as _;
-    let extra = env.base().private().imported_extra_consts().as_obj().addr();
-    crate::env::module_data::taken_in(extra).unwrap_or_default()
+    env.base().private().imported_extra_consts().as_obj().addr()
 }
 
 /// `Environment.hasExposedBody env n`: a body visible in the public scope.
@@ -1820,14 +1829,10 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
         .get()
         .is_some_and(|c| crate::data::vocab::declaration::has_value(c, false))
 }
-/// `Kernel.Environment.getModuleIdxFor? env n`: the module of `constants.map₁` or of
-/// `importedExtraConsts` (`findConstModIdxCached?`, `findExtraModIdxCached?`) that has `n`, the latter
-/// first for a name the code generator makes. Lean has `g._boxed` among these, and so a call of a
-/// constant of that name is one of the boxed version of `g`, whose parameters are others; here it is the
-/// constant's module, and without one that of `g`, if it has the boxed version of its own (spec 015 FR73,
-/// [`crate::env::const_trie::is_a_helper_s`]).
+
+/// `Environment.getModuleIdxFor?` as an `Option` (`getModuleIdxFor?`'s order: a name that looks like the compiler's
+/// among the extra names first).
 pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
-    use crate::env::const_trie::{boxed_of, is_a_helper_s};
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     let k = base_get(env);
     let within = |tree: &Obj| {
@@ -1836,18 +1841,10 @@ pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
     };
     let declared = || within(k.constants_unrecorded().imported_obj());
     let made = || within(k.imported_extra_consts().as_obj());
-    if is_a_helper_s(n) {
-        return made().or_else(declared);
+    match slean_rt::containers::const_map::looks_like_codegen_name(n) {
+        true => made().or_else(declared),
+        false => declared().or_else(made),
     }
-    declared().or_else(|| {
-        let first = made()?;
-        let its = boxed_of(n).and_then(|g| module_idx_for(env, g));
-        let its = its.filter(|m| {
-            *m != first
-                && crate::compiler_ir::compiler::ir::compiler_m::module_decl(env, m, n).is_some()
-        });
-        Some(its.unwrap_or(first))
-    })
 }
 /// `Environment.getModuleIdxFor? env declName`.
 #[lean_obj::lean_export("Lean.Environment.getModuleIdxFor?", boxed)]

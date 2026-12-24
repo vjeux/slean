@@ -4,8 +4,8 @@
 use lean_obj::{LArray, LString, LThunk, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
 use slean_lean::env::const_trie::{
-    Taken, collect_duplicates, first_entry, merge_module_trees_lazy, of_arrays, of_names,
-    taken_names,
+    Component, Taken, collect_duplicates, first_entry, merge_module_trees_lazy, of_arrays,
+    of_names, taken_names,
 };
 use slean_rt::containers::const_trie as rt;
 
@@ -146,8 +146,7 @@ fn merged_module_trees_find_every_constant() {
 /// spec 015 FR73: an import notes each name of a module that the environment gives to another one
 /// (`Environment.getModuleIdxFor?`): a name of its IR that is another module's constant or IR name, a
 /// constant whose name looks like the compiler's that is another's IR name; not a constant both
-/// define alike, nor a name of its IR that is a constant of its own. The boxed version of a function is
-/// not looked for by name: the name is the constant's.
+/// define alike, nor a name of its IR that is a constant of its own.
 #[test]
 fn the_names_another_module_took_are_noted() {
     const TWICE: &str = "P.thm";
@@ -177,32 +176,31 @@ fn the_names_another_module_took_are_noted() {
             .map(|(i, ns)| module(i, tree(ns)))
             .collect()
     };
-    let at = |m: u32, ir: bool, n: &Name| {
-        let all = if ir { extra } else { consts }[m as usize];
-        let i = all.iter().position(|s| is(n.as_obj(), s));
-        i.expect("a name of the module") as u32
+    // (the module, its name, and the module that has it in the environment)
+    let taken = |consts: &[Obj], extra: &[Obj]| {
+        let of = |t: &Taken| (t.module, t.name.clone(), t.by);
+        let mut all: Vec<_> = taken_names(consts, extra).iter().map(of).collect();
+        all.sort_by_key(|(module, name, _)| (*module, format!("{name:?}")));
+        all
     };
-    let taken = |consts: &[Obj], extra: &[Obj]| taken_names(consts, extra, at);
-    let name = |module, ir, at, by| Taken { module, ir, at, by };
+    let name = |module, name: &str, by| {
+        let parts = name.split('.').map(|p| Component::Str(p.to_string()));
+        (module, parts.collect::<Vec<_>>(), by)
+    };
     assert_eq!(
         taken(&of(&consts, true), &of(&extra, false)),
         [
-            // its helper is module 2's: that name is looked up among the IR's names first
-            name(0, false, 2, 2),
-            // `P.i._lam_0` is module 1's IR's
-            name(0, false, 3, 1),
-            // `P.d` is a constant of module 2
-            name(0, true, 0, 2),
-            // so is `P.h._boxed`
-            name(0, true, 2, 2),
-            // the boxed version of `P.i._lam_0` goes with it
-            name(0, true, 3, 1),
-            // `P.a` is a constant of module 0
-            name(1, true, 1, 0),
-            // `P.e._lam_0` is module 1's IR's
-            name(2, false, 2, 1),
-            // `P.f._closed_1` is module 0's IR's
-            name(2, true, 0, 0),
+            // a constant of module 2
+            name(0, "P.d", 2),
+            // (what looks like the compiler's is looked up among the IR's names first)
+            name(0, "P.f._closed_0", 2),
+            name(0, "P.i._lam_0", 1),
+            // a constant of module 0
+            name(1, "P.a", 0),
+            name(1, "P.i._lam_0._boxed", 0),
+            name(2, "P.e._lam_0", 1),
+            name(2, "P.f._closed_1", 0),
+            name(2, "P.h._boxed", 0),
         ]
     );
     let alone: [&[&str]; 3] = [&[], &["P.b"], &["P.g._lam_1"]];

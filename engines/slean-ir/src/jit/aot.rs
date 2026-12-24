@@ -20,7 +20,7 @@ use cranelift_object::{ObjectBuilder, ObjectModule};
 
 use super::convention::{Convention, Target};
 use super::{Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, cl_ty, ops};
-use crate::code::{Code, FnId, Scope, intern};
+use crate::code::{Code, FnId, intern};
 use crate::fileenv::ModuleInfo;
 use crate::init_order::{self, Init, Step};
 use crate::name::{IrPhases, Name, module_init_fn_name};
@@ -341,7 +341,7 @@ impl Jit {
                             false => Ok(Callee::Missing(missing)),
                         };
                     }
-                    match native::c_function(&decl, Scope::Env) {
+                    match native::c_function(&decl, None) {
                         Some((sym, native::At::Inline)) => {
                             let cname = sym.to_string();
                             return Ok(Callee::Inline { cname, decl });

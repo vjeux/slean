@@ -267,9 +267,24 @@ pub struct FnBody {
     pub term: Terminal,
 }
 
+impl Decl {
+    /// Gives it the name `f`.
+    pub fn rename(&mut self, f: Name) {
+        let (Decl::Fdecl { name, .. } | Decl::Extern { name, .. }) = self;
+        *name = f;
+    }
+
+    /// [`FnBody::map_callees`] of its body, if it has one.
+    pub fn map_callees(&mut self, to: &dyn Fn(&Name, bool) -> Name) {
+        if let Decl::Fdecl { body, .. } = self {
+            body.map_callees(to);
+        }
+    }
+}
+
 impl FnBody {
     /// Gives each function that this body calls or, with `true`, partially applies the name `to` says.
-    pub fn map_callees(&mut self, to: &mut dyn FnMut(&Name, bool) -> Name) {
+    pub fn map_callees(&mut self, to: &dyn Fn(&Name, bool) -> Name) {
         for i in &mut self.instrs {
             match i {
                 Instr::Vdecl(_, _, Expr::Fap(f, _)) => *f = to(f, false),
@@ -283,6 +298,21 @@ impl FnBody {
                 b.map_callees(to);
             }
         }
+    }
+
+    /// Whether `is` holds of each function that this body calls or, with `true`, partially applies.
+    pub fn all_callees(&self, is: &dyn Fn(&Name, bool) -> bool) -> bool {
+        let called = self.instrs.iter().all(|i| match i {
+            Instr::Vdecl(_, _, Expr::Fap(f, _)) => is(f, false),
+            Instr::Vdecl(_, _, Expr::Pap(f, _)) => is(f, true),
+            Instr::Jdecl(_, _, b) => b.all_callees(is),
+            _ => true,
+        });
+        called
+            && match &self.term {
+                Terminal::Case { alts, .. } => alts.iter().all(|a| a.body().all_callees(is)),
+                _ => true,
+            }
     }
 
     /// Adds the functions this body calls or partially applies to `out`.

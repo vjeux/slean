@@ -1054,7 +1054,7 @@ fn summary_of(d: &ModuleData) -> slean_olean::summary::Summary {
 }
 
 /// A name's components from its root.
-fn name_components(n: &Name) -> Vec<slean_olean::summary::Component> {
+pub(crate) fn name_components(n: &Name) -> Vec<slean_olean::summary::Component> {
     use lean_types::init::prelude::NameView;
     let mut out = Vec::new();
     let mut n = n.clone();
@@ -1078,6 +1078,16 @@ fn name_components(n: &Name) -> Vec<slean_olean::summary::Component> {
     }
     out.reverse();
     out
+}
+
+/// The name that has these components ([`name_components`]).
+pub(crate) fn name_with(components: &[slean_olean::summary::Component]) -> Name {
+    use slean_olean::summary::Component;
+    components.iter().fold(Name::anonymous(), |p, c| match c {
+        Component::Str(s) => Name::str(p, lean_obj::LString::new(s)),
+        Component::Num(k) => Name::num(p, Nat::from_u64(*k)),
+        Component::BigNum(limbs) => Name::num(p, Nat::from_limbs(limbs)),
+    })
 }
 
 /// The name of `components` ([`name_components`]'s inverse).
@@ -2292,18 +2302,7 @@ fn import_const_maps(
         &extra_trees,
         &ct::first_entry(),
     ));
-    let place = |module: u32, ir: bool, name: &Name| {
-        use slean_rt::containers::key::Key as _;
-        let (data, ir_data) = (&parts.module_data[module as usize], &parts.ir_data);
-        let names = if ir {
-            ir_data[module as usize].extra_const_names()
-        } else {
-            data.const_names()
-        };
-        let at = names.iter().position(|n| n.key_eq(name));
-        at.expect("a name of the module's tree") as u32
-    };
-    let taken = ct::taken_names(&trees, &extra_trees, place);
+    let taken = ct::taken_names(&trees, &extra_trees);
     note_taken(extra.addr(), taken);
     let mut public_trees = Vec::new();
     if is_module {
@@ -2334,7 +2333,7 @@ fn taken_in_imports() -> &'static RwLock<FxHashMap<usize, Arc<[Taken]>>> {
 
 /// Notes the names `taken` in the import whose `importedExtraConsts` is at `extra`
 /// ([`taken_in`]).
-fn note_taken(extra: usize, taken: Vec<Taken>) {
+pub(super) fn note_taken(extra: usize, taken: Vec<Taken>) {
     let noted = taken_in_imports();
     if taken.is_empty() {
         let stale = noted.read().unwrap().contains_key(&extra);
@@ -2348,8 +2347,8 @@ fn note_taken(extra: usize, taken: Vec<Taken>) {
 }
 
 /// spec 015 FR73: the names other modules took in the environment whose `importedExtraConsts` is at
-/// `extra`, in the order of the modules that have them. None for an environment read from a snapshot
-/// (spec 043), which no import made: its process has no other.
+/// `extra`, in the order of the modules that have them. (A snapshot has its environment's with it, and notes them as
+/// it's read: spec 043 FR25.)
 pub(crate) fn taken_in(extra: usize) -> Option<Arc<[Taken]>> {
     taken_in_imports().read().unwrap().get(&extra).cloned()
 }

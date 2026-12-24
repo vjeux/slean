@@ -1,0 +1,31 @@
+# For `cargo xtask lake-precompile-check`: a name in the code of an imported module is the function that the module means
+# (spec 015 FR78), or an error where nothing says which. Nothing here is precompiled: all of it is interpreted, and
+# compiled once it has run often.
+name = "names_by_module"
+defaultTargets = ["AThenB", "BThenA", "OwnStrings", "Inlined", "OtherTypes", "CompiledLate"]
+
+[[require]]
+name = "dep"
+path = "dep"
+
+[[lean_lib]]
+name = "AThenB"
+
+[[lean_lib]]
+name = "BThenA"
+
+[[lean_lib]]
+name = "Strings"
+roots = ["Word", "Takes", "Counts"]
+
+[[lean_lib]]
+name = "OwnStrings"
+
+[[lean_lib]]
+name = "Inlined"
+
+[[lean_lib]]
+name = "OtherTypes"
+
+[[lean_lib]]
+name = "CompiledLate"

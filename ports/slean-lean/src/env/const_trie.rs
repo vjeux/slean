@@ -284,36 +284,21 @@ fn collect_dups_aux(covered: &[u64], key: Obj, cands: &[Cand], acc: &mut Vec<Obj
     }
 }
 
-/// spec 015 FR73: whether the name `n`, where a module declares a constant and another one's code has a
-/// function under it, is the latter: a name that looks like one the code generator makes
-/// (`looksLikeCodegenName`), but for the boxed version of a function, `g._boxed`. Compiled code names that
-/// in a closure alone, which the interpreter tells from a call (`Env::closed_over`): a call is of the
-/// constant.
-pub(crate) fn is_a_helper_s(n: &Name) -> bool {
-    boxed_of(n).is_none() && slean_rt::containers::const_map::looks_like_codegen_name(n)
-}
-
-/// The `g` of a name `g._boxed`.
-pub(crate) fn boxed_of(n: &Name) -> Option<&Name> {
-    let c = n.as_obj().ctor().filter(|c| c.tag() == 1)?;
-    let boxed = lean_obj::LString::cast_ref(c.field(1)).as_str() == "_boxed";
-    boxed.then(|| Name::cast_ref(c.field(0)))
-}
-
 /// spec 015 FR73: a name of a module that the environment gives to another one
 /// (`Environment.getModuleIdxFor?`), so that the environment finds that module's declaration under
-/// it, or none, where the first one's code means its own: a helper the compiler named, which
-/// nothing reserves (`P.word._closed_0`), when another module declares it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+/// it, or none: a helper the compiler named, which nothing reserves (`P.word._closed_0`), when another
+/// module declares it.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Taken {
     /// The module whose name it is, by its index.
     pub module: u32,
-    /// Its place among the module's constants, or (`ir`) among its IR's `extraConstNames`.
-    pub ir: bool,
-    pub at: u32,
     /// The index of the module it is found in.
     pub by: u32,
+    /// The name's components, the root first. (A copy: the modules' objects go with their regions.)
+    pub name: Vec<Component>,
 }
+
+pub use slean_olean::summary::Component;
 
 /// A module's node for one name prefix in [`taken_names`]' walk: of its constants' tree, or (`ir`)
 /// of its IR's extra names'.
@@ -326,16 +311,12 @@ struct Side<'a> {
 
 /// The names that several modules have and the environment gives to one ([`Taken`]): `consts` are
 /// the modules' trees over their constants and `extra` those over their IR's extra names (`(index,
-/// tree)` pairs, in module order), `at` a name's place in a module's constants or its IR's extra
-/// names. A name is the first module's that has it as a constant, else the first one's that has it
-/// among its extra names, for `g._boxed` the module of `g` before others; the other way round for a helper's
-/// ([`is_a_helper_s`]). A constant two modules declare alike is not taken: a theorem or an axiom (`subsumesInfo`), which has no code. Only the prefixes
-/// that several modules share are walked, where one of them has an extra name below.
-pub fn taken_names(
-    consts: &[Obj],
-    extra: &[Obj],
-    at: impl Fn(u32, bool, &Name) -> u32,
-) -> Vec<Taken> {
+/// tree)` pairs, in module order). A name is the first module's that has it as a constant, else the
+/// first one's that has it among its extra names; the other way round for one that looks like the
+/// compiler's (`looksLikeCodegenName`). A constant two modules declare alike is not taken: a theorem or
+/// an axiom (`subsumesInfo`), which has no code. Only the prefixes that several modules share are
+/// walked, where one of them has an extra name below.
+pub fn taken_names(consts: &[Obj], extra: &[Obj]) -> Vec<Taken> {
     let root = |tree: &'_ Obj, ir: bool| {
         let (i, node) = unpair(tree);
         (i.unbox().expect("a module's index") as u32, ir, node)
@@ -343,23 +324,14 @@ pub fn taken_names(
     let roots: Vec<(u32, bool, Obj)> = (consts.iter().map(|t| root(t, false)))
         .chain(extra.iter().map(|t| root(t, true)))
         .collect();
-    let side = |r: &'_ (u32, bool, Obj)| (r.0, r.1);
-    // (each with the module that the name above it is given to)
-    let mut work: Vec<(Option<u32>, Vec<Side<'_>>)> = vec![(
-        None,
-        (roots.iter())
-            .map(|r| {
-                let (module, ir) = side(r);
-                Side {
-                    module,
-                    ir,
-                    node: &r.2,
-                }
-            })
-            .collect(),
-    )];
+    let mut sides = Vec::with_capacity(roots.len());
+    for (module, ir, node) in &roots {
+        let (module, ir) = (*module, *ir);
+        sides.push(Side { module, ir, node });
+    }
+    let mut work: Vec<Vec<Side<'_>>> = vec![sides];
     let mut taken = Vec::new();
-    while let Some((above, sides)) = work.pop() {
+    while let Some(sides) = work.pop() {
         let named = |s: &&Side<'_>| trie_val(s.node).is_some();
         // (none where nothing is imported)
         let Some(any) = sides.first() else {
@@ -370,23 +342,15 @@ pub fn taken_names(
             let of = sides.iter().filter(named).filter(|s| s.ir == ir);
             of.min_by_key(|s| s.module)
         };
-        let its = || {
-            let of = above.filter(|_| boxed_of(name).is_some())?;
-            (sides.iter().filter(named)).find(|s| s.ir && s.module == of)
-        };
-        let by = if is_a_helper_s(name) {
-            first(true).or(first(false))
-        } else {
-            first(false).or_else(its).or(first(true))
-        };
+        let made = slean_rt::containers::const_map::looks_like_codegen_name(name);
+        let by = first(made).or(first(!made));
         if let Some(by) = by {
             for s in sides.iter().filter(named) {
                 if s.module != by.module && (s.ir || by.ir) {
                     taken.push(Taken {
                         module: s.module,
-                        ir: s.ir,
-                        at: at(s.module, s.ir, name),
                         by: by.module,
+                        name: super::module_data::name_components(name),
                     });
                 }
             }
@@ -406,13 +370,13 @@ pub fn taken_names(
                     run.iter().partition(|s| same(s));
                 let several = group.iter().any(|s| s.module != group[0].module);
                 if several && group.iter().any(|s| s.ir) {
-                    work.push((by.map(|by| by.module), group));
+                    work.push(group);
                 }
                 run = others;
             }
         }
     }
-    taken.sort_unstable();
+    taken.sort_by_key(|t| t.module);
     taken
 }
 

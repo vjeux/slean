@@ -8217,15 +8217,15 @@ fn checkouts_share_nothing(
     Ok(wrong)
 }
 
-/// A REPL of the toolchain kept open while its workspace is built again (steps 97 and 102).
-struct OpenRepl {
+/// A REPL of the toolchain kept open while its workspace is built again (steps 97 and 102), or asked several times.
+pub(crate) struct OpenRepl {
     child: std::process::Child,
     answers: std::io::BufReader<std::process::ChildStdout>,
 }
 
 impl OpenRepl {
     /// The `repl` beside `lake`, reading the modules of the workspace `ws`, with `env`.
-    fn start(lake: &Path, ws: &Path, env: &[(&str, &str)]) -> Result<OpenRepl, String> {
+    pub(crate) fn start(lake: &Path, ws: &Path, env: &[(&str, &str)]) -> Result<OpenRepl, String> {
         let repl = lake.with_file_name("repl");
         let mut child = Command::new(&repl)
             .current_dir(ws)
@@ -8244,7 +8244,7 @@ impl OpenRepl {
     }
 
     /// Its answer to the commands `code`, run in a new environment.
-    fn ask(&mut self, code: &str) -> Result<String, String> {
+    pub(crate) fn ask(&mut self, code: &str) -> Result<String, String> {
         use std::io::{BufRead as _, Write as _};
         let asked = serde_json::json!({ "cmd": code });
         let stdin = self.child.stdin.as_mut().ok_or("no stdin")?;
@@ -9450,9 +9450,9 @@ def main : IO Unit := runSafe
 /// `A.g._boxed`, and `T` declares a function of that name. A file that imports both runs `A.g` through a
 /// closure of its own and one of `A`'s, often enough to be compiled, and calls `T`'s by its name; another
 /// declares the function `Own.g` itself, calls it and passes it on, where `T` has an `Own.g._boxed`. Where
-/// `T`'s has no boxed version of its own (it takes and returns objects), a closure over that name is an
-/// error, as it could be either function's; one over `Foo._boxed`, with no `Foo` anywhere, is not. What
-/// the file prints, where that is wrong.
+/// `T`'s has no boxed version of its own (it takes and returns objects), a closure of the file's over that name is
+/// an error, as it could be either function's; one of `A`'s is not, which doesn't see `T`'s, nor is one over
+/// `Foo._boxed`, with no `Foo` anywhere. What the file prints, where that is wrong.
 ///
 /// Red first: compiled code took `T`'s function for `A.g`: `(141, 37, 4, 82)`, and a crash where that one takes a
 /// `UInt8`. A closure over the file's own `Own.g`, or over `Foo._boxed`, was an unknown declaration.
@@ -9492,11 +9492,10 @@ def own : Nat → Nat → Nat
   | 0, s => s
   | k + 1, s => own k ((s + (A.g._boxed [s]).length) % 1000)
 @[noinline] def app (f : List Nat → List Nat) (n : List Nat) : List Nat := f n
-#eval (own 100001 0, A.g._boxed [5], app Foo._boxed [5])
-#eval A.m 3
+#eval (own 100001 0, A.g._boxed [5], app Foo._boxed [5], A.m 3)
 #eval app A.g._boxed [5]
 ";
-    let either = "error: (interpreter) a closure over 'A.g._boxed', which is a function of T and the boxed version of 'A.g'";
+    let either = "uses as `A.g._boxed`: `A.g._boxed` of `T` or `A.g._boxed` of `A`.";
     // What `T` declares, the file, what it prints, and its errors.
     let one =
         |f: &str, ty: &str| format!("@[noinline] def {f}._boxed (n : {ty}) : {ty} := n + 77\n");
@@ -9511,8 +9510,8 @@ def own : Nat → Nat → Nat
         (
             list("A.g", 77) + &list("Foo", 78),
             LISTS,
-            "(2, [77, 5], [78, 5])",
-            2,
+            "(2, [77, 5], [78, 5], 4)",
+            1,
         ),
     ];
     let mut wrong = Vec::new();

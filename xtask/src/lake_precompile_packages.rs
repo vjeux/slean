@@ -3,17 +3,23 @@
 //! with slean's `lake` where all of it holds.
 
 use crate::lake_precompile_check::{Outcome, copy_tree, run_in};
+use crate::lake_slean_check::OpenRepl;
 use std::path::Path;
 
 /// The packages with a file that is elaborated in steps too ([`in_steps`]), and an edit of it. A file that loads a
 /// shared library goes on from nothing.
-const IN_STEPS: [(&str, &str, [&str; 2]); 2] = [
+const IN_STEPS: [(&str, &str, [&str; 2]); 3] = [
     (
         "saved_state",
         "Snap.lean",
         ["(entries.addEntry · 7)", "(entries.addEntry · 8)"],
     ),
     ("c_among_pure", "OnlyQ.lean", ["now 15", "now 16"]),
+    (
+        "names_by_module",
+        "Inlined.lean",
+        ["often 30000", "often 30001"],
+    ),
 ];
 
 /// The one of them whose library is built again.
@@ -51,6 +57,7 @@ pub fn check(packages: &Path, lake: &Path, sysroot: &Path, scratch: &Path) -> Ve
             fails(&dir, lake, &vars)?;
             match &*name {
                 "c_among_pure" => gone(&dir, lake, &vars),
+                "names_by_module" => imported_in_turn(&dir.join("dep"), lake, &vars),
                 _ => Ok(()),
             }
         };
@@ -64,6 +71,31 @@ pub fn check(packages: &Path, lake: &Path, sysroot: &Path, scratch: &Path) -> Ve
         wrong.extend(r.err().map(|e| format!("tests/precompile/{name}: {e}")));
     }
     wrong
+}
+
+/// spec 015 FR78: what one process computes that imports `A`, then `B`, then both, a REPL's commands: the module that each of
+/// the two hides has an `initialize counter`. Each runs its own initializer, once, and has its own value, whichever of
+/// them was imported first. (Kept by the declaration's name alone, `B`'s never ran, and `B` counted in `A`'s.)
+fn imported_in_turn(dep: &Path, lake: &Path, vars: Vars<'_>) -> Result<(), String> {
+    let vars = vars.iter().map(|(k, v)| Some((*k, v.to_str()?)));
+    let vars: Option<Vec<(&str, &str)>> = vars.collect();
+    let vars = vars.ok_or("a path that is no text")?;
+    let mut repl = OpenRepl::start(lake, dep, &vars)?;
+    for (imports, asked, says) in [
+        ("meta import A", "A.count 1", "12"),
+        ("meta import B", "B.count 1", "22"),
+        (
+            "meta import A\nmeta import B",
+            "show IO _ from do return (← A.count 1, ← B.count 1)",
+            "(13, 23)",
+        ),
+    ] {
+        let answer = repl.ask(&format!("module\n{imports}\n#eval {asked}"))?;
+        if !answer.contains(&format!("\"data\": \"{says}\"")) {
+            return Err(format!("`{asked}` in a REPL is not {says}: {answer}"));
+        }
+    }
+    Ok(())
 }
 
 /// spec 003 FR25: `SharedAlone`'s values where `CallsLow`'s shared library is deleted after the process loads
