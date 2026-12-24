@@ -2356,36 +2356,45 @@ def main : IO Unit := do
 /// spec 015 FR40: a program ends with an error where a case doesn't name the value it gets. Lean's compiler
 /// leaves out an alternative that a proof rules out, and one that a constant can't be as it's declared,
 /// whatever its initializer sets it to: here an object among scalars, a scalar among objects, and one among
-/// more of its own kind, the last alternative a scalar or an object. (Lean's C goes on with the last one,
-/// even where that reads fields that aren't there; ours went on with the last of the value's kind.)
+/// more of its own kind, the last alternative a scalar or an object; and a number of an enumeration. (Lean's C
+/// goes on with the last one, even where that reads fields that aren't there; ours went on with the last of the
+/// value's kind, and in an enumeration until Dec 23 2026.)
 #[test]
 fn a_value_that_no_alternative_names_ends_the_program() {
-    let of = |declared: &str, set: &str, other: &str, more: &str| {
+    let fields = "| a (n : Nat) | b (m n : Nat) | c | d (n : Nat) | e";
+    let arms = "| .a n => n | .b m n => m + n | .c => 100 | .d n => 200 + n | .e => 300";
+    let mixed = [
+        (".e", "(.a 1)", ".c", ".e"),
+        ("(.d 1)", ".c", "(.b 2 3)", "(.d 4)"),
+        ("(.d 1)", "(.b 2 3)", "(.a 4)", "(.d 5)"),
+        (".e", "(.a 1)", "(.b 2 3)", ".e"),
+        ("(.d 1)", ".e", ".c", "(.d 2)"),
+    ];
+    let enumeration = "| a | b | c | d | e";
+    let numbers = "| .a => 1 + n | .b => 2 + n | .c => 100 + n | .d => 200 + n | .e => 300 + n";
+    let numbered = [
+        (".a", ".c", ".b", ".e"),
+        (".a", ".e", ".b", ".b"),
+        (".c", ".a", ".b", ".d"),
+    ];
+    let programs = (mixed.map(|p| (fields, arms, p)).into_iter())
+        .chain(numbered.map(|p| (enumeration, numbers, p)));
+    let of = |ctors: &str, arms: &str, declared: &str, set: &str, other: &str, more: &str| {
         format!(
-            "inductive K where\n  | a (n : Nat) | b (m n : Nat) | c | d (n : Nat) | e\n\
+            "inductive K where\n  {ctors}\n\
              @[noinline] opaque k : K := {declared}\n\
              def given : IO K := return {set}\n\
              attribute [init given] k\n\
              @[noinline] def give (n : Nat) : K := match n with | 0 => k | 1 => {other} | _ => {more}\n\
-             @[noinline] def use (n : Nat) : Nat := match give n with\n  \
-               | .a n => n | .b m n => m + n | .c => 100 | .d n => 200 + n | .e => 300\n\
+             @[noinline] def use (n : Nat) : Nat := match give n with\n  {arms}\n\
              def main (args : List String) : IO Unit := do\n  \
                IO.println s!\"{{use (args.length + 1)}} {{use (args.length + 2)}}\"\n  \
                (← IO.getStdout).flush\n  \
                IO.println s!\"{{use args.length}}\"\n"
         )
     };
-    for (i, (declared, set, other, more)) in [
-        (".e", "(.a 1)", ".c", ".e"),
-        ("(.d 1)", ".c", "(.b 2 3)", "(.d 4)"),
-        ("(.d 1)", "(.b 2 3)", "(.a 4)", "(.d 5)"),
-        (".e", "(.a 1)", "(.b 2 3)", ".e"),
-        ("(.d 1)", ".e", ".c", "(.d 2)"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let src = of(declared, set, other, more);
+    for (i, (ctors, arms, (declared, set, other, more))) in programs.enumerate() {
+        let src = of(ctors, arms, declared, set, other, more);
         let [want, got] = reference_and_ir_outcomes(&format!("left-out-{i}"), &src);
         let first = want.1.lines().next().expect("the values that are named");
         assert_ne!(got.0, Some(0), "{src}");

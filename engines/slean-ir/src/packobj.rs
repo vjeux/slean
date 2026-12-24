@@ -21,6 +21,7 @@ use crate::abi;
 use crate::code::Slots;
 use crate::decode::{DecodeError, Keeper, Result, View};
 use crate::name::Name;
+use crate::types::Constructor;
 
 /// A pack as the IR reads it, shared by the modules read from it.
 pub struct PackSrc {
@@ -189,59 +190,84 @@ impl PackSrc {
         (part.consts.0..part.consts.1).map(name).collect()
     }
 
-    /// spec 015 FR40: the inductive types named `t` that a package pack holds, each by the row of its module and
-    /// how many constructors it has (found through its INDEX by the name's hash); none for a pack without an index.
-    pub fn types_named(&self, t: &Name) -> std::result::Result<Option<Vec<(u32, usize)>>, String> {
+    /// spec 015 FR40: the constructors named `c` that a package pack holds, each by the row of its module and what it is
+    /// (found through its INDEX by the names' hashes); none for a pack without an index.
+    pub fn constructors_named(
+        &self,
+        c: &Name,
+    ) -> std::result::Result<Option<Vec<(u32, Constructor)>>, String> {
         let Ok(index) = slean_pack::index::Index::of(&self.pack) else {
             return Ok(None);
         };
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
         let consts = self.pack.consts().map_err(|x| e(&x))?;
-        let (tt, _) = self.views()?;
-        let mut types = Vec::new();
-        for row in index.consts(t.lean_hash()) {
-            let c = consts.get(row).map_err(|x| e(&x))?;
-            if name_is(tt, c.name, t)?
-                && let Some(n) = self.constructors(&c)?
-            {
-                types.push((c.module, n));
+        let (tt, values) = self.views()?;
+        let mut found = Vec::new();
+        for row in index.consts(c.lean_hash()) {
+            let k = consts.get(row).map_err(|x| e(&x))?;
+            if k.kind != slean_pack::format::const_kind::CTOR || !name_is(tt, k.name, c)? {
+                continue;
+            }
+            // (its `extra` row: its type, which the same module declares, …)
+            let ty = match values.get(k.extra).and_then(|x| x.field(0)) {
+                Ok(Ref::Name(ty)) => name_at(tt, ty).map_err(|x| e(&x))?,
+                Ok(r) => return Err(e(&format!("a constructor's type {r:?}"))),
+                Err(x) => return Err(e(&x)),
+            };
+            for row in index.consts(ty.lean_hash()) {
+                let t = consts.get(row).map_err(|x| e(&x))?;
+                if t.module == k.module && name_is(tt, t.name, &ty)? {
+                    let all = self.constructors_of(&t)?;
+                    let is = |(name, is)| Some((k.module, is)).filter(|_| name == *c);
+                    found.extend(all.into_iter().filter_map(is));
+                }
             }
         }
-        Ok(Some(types))
+        Ok(Some(found))
     }
 
-    /// The inductive types of the data part `part`, each with how many constructors it has.
-    pub fn types(&self, part: &PartInfo) -> std::result::Result<Vec<(Name, usize)>, String> {
-        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
-        let consts = self.pack.consts().map_err(|x| e(&x))?;
-        let (tt, _) = self.views()?;
-        let mut types = Vec::new();
+    /// The constructors of the inductive types of the data part `part`.
+    pub fn constructors(
+        &self,
+        part: &PartInfo,
+    ) -> std::result::Result<Vec<(Name, Constructor)>, String> {
+        let consts = self.pack.consts();
+        let consts = consts.map_err(|e| format!("{}: {e}", self.path.display()))?;
+        let mut all = Vec::new();
         for i in part.consts.0..part.consts.1 {
-            let c = consts.get(i).map_err(|x| e(&x))?;
-            if let Some(n) = self.constructors(&c)? {
-                types.push((name_at(tt, c.name).map_err(|x| e(&x))?, n));
-            }
+            let c = consts.get(i);
+            let c = c.map_err(|e| format!("{}: {e}", self.path.display()))?;
+            all.extend(self.constructors_of(&c)?);
         }
-        Ok(types)
+        Ok(all)
     }
 
-    /// How many constructors the constant `c` has, if it's an inductive type.
-    fn constructors(
+    /// The constructors of the constant `c`; none if it isn't an inductive type.
+    fn constructors_of(
         &self,
         c: &slean_pack::format::ConstRow,
-    ) -> std::result::Result<Option<usize>, String> {
+    ) -> std::result::Result<Vec<(Name, Constructor)>, String> {
         if c.kind != slean_pack::format::const_kind::INDUCT {
-            return Ok(None);
+            return Ok(Vec::new());
         }
-        let (_, values) = self.views()?;
+        let wrong = |what: &dyn std::fmt::Display| format!("{}: {what}", self.path.display());
+        let (tt, values) = self.views()?;
         // (its `extra` row: the types declared with it, its constructors, …)
         let ctors = match values.get(c.extra).and_then(|x| x.field(1)) {
             Ok(Ref::Value(ctors)) => values.get(ctors),
-            Ok(r) => return Err(format!("{}: constructors {r:?}", self.path.display())),
+            Ok(r) => return Err(wrong(&format!("constructors {r:?}"))),
             Err(e) => Err(e),
         };
-        let ctors = ctors.map_err(|e| format!("{}: {e}", self.path.display()))?;
-        Ok(Some(ctors.len()))
+        let ctors = ctors.map_err(|e| wrong(&e))?;
+        let name = |i| match ctors.field(i) {
+            Ok(Ref::Name(c)) => name_at(tt, c).map_err(|e| wrong(&e)),
+            Ok(r) => Err(wrong(&format!("a constructor {r:?}"))),
+            Err(e) => Err(wrong(&e)),
+        };
+        let names = (0..ctors.len()).map(name);
+        Ok(Constructor::number(
+            names.collect::<std::result::Result<_, _>>()?,
+        ))
     }
 
     /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as
@@ -357,7 +383,7 @@ pub fn as_run(d: crate::types::Decl, scope: crate::code::Scope) -> crate::types:
         let core = slean_base::toolchain::Toolchain::loaded().ok()?.lib_dir();
         PackSrc::open(&core.join(slean_pack::install::CORE)).ok()
     });
-    d.as_in_c(&|t| Some(library.as_ref()?.types_named(t).ok()??.first()?.1))
+    d.as_in_c(&|c| Some(library.as_ref()?.constructors_named(c).ok()??.first()?.1))
 }
 
 /// spec 015 FR64: the code of the pack's IR declaration at value row `d`, named `name`: its

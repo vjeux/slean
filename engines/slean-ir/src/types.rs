@@ -201,9 +201,28 @@ pub enum Alt {
     Default(FnBody),
 }
 
-/// The type a `case` is on, and what becomes there of a value that no alternative names.
+/// A constructor of an inductive type by its declaration: its place among those of its type, and how many those are.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Constructor {
+    pub cidx: u32,
+    pub of: u32,
+}
+
+impl Constructor {
+    /// Those of the type whose constructors are named `names`, in the order of its declaration.
+    pub fn number(names: Vec<Name>) -> Vec<(Name, Constructor)> {
+        let of = names.len() as u32;
+        let numbered = (0..).zip(names);
+        numbered
+            .map(|(cidx, name)| (name, Constructor { cidx, of }))
+            .collect()
+    }
+}
+
+/// What the IR says a `case` is on, and what becomes there of a value that no alternative names.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CaseOf {
+    /// How the value is held (`UInt8`, `obj`, `tobj`): not its type, which only its constructors name.
     pub ty: Name,
     /// spec 015 FR40: it takes the last alternative, as in Lean's C ([`Decl::as_in_c`]). It's an error elsewhere, as in
     /// Lean's interpreter.
@@ -223,16 +242,19 @@ impl Alt {
         }
     }
 
-    /// Whether a case's `alts` name every one of its type's `n` constructors, and nothing else.
-    fn name_all(alts: &[Alt], n: usize) -> bool {
-        let mut named = vec![false; n];
-        for a in alts {
-            let Alt::Ctor(c, _) = a else { return false };
-            if let Some(named) = named.get_mut(c.cidx as usize) {
-                *named = true;
-            }
-        }
-        named.into_iter().all(|named| named)
+    /// Whether a case's `alts` name every constructor of its type, and nothing else, by what `declared` says of each.
+    fn name_all(alts: &[Alt], declared: &dyn Fn(&Name) -> Option<Constructor>) -> bool {
+        let named: Option<Vec<&CtorInfo>> = (alts.iter())
+            .map(|a| match a {
+                Alt::Ctor(c, _) => Some(c),
+                Alt::Default(_) => None,
+            })
+            .collect();
+        named.is_some_and(|named| {
+            let of = alts.len() as u32;
+            let is = |c: &&CtorInfo| declared(&c.name) == Some(Constructor { cidx: c.cidx, of });
+            (0..of).all(|k| named.iter().any(|c| c.cidx == k)) && named.iter().all(is)
+        })
     }
 
     /// The alternative among a case's `alts` that a value of constructor `cidx` takes. None where they
@@ -458,23 +480,23 @@ impl Decl {
 
     /// spec 015 FR40: the declaration as Lean's C has it (`EmitC.emitCases`, `ensureHasDefault`): where a `case` names
     /// every constructor of its type, the last alternative takes any other value too, which only C code can give.
-    /// `constructors` says how many a type has, by its declaration; without that the `case` stays as it is.
-    pub fn as_in_c(mut self, constructors: &dyn Fn(&Name) -> Option<usize>) -> Decl {
-        fn mark(b: &mut FnBody, constructors: &dyn Fn(&Name) -> Option<usize>) {
+    /// `declared` says what a constructor is; without that the `case` stays as it is.
+    pub fn as_in_c(mut self, declared: &dyn Fn(&Name) -> Option<Constructor>) -> Decl {
+        fn mark(b: &mut FnBody, declared: &dyn Fn(&Name) -> Option<Constructor>) {
             for i in &mut b.instrs {
                 if let Instr::Jdecl(_, _, b) = i {
-                    mark(b, constructors);
+                    mark(b, declared);
                 }
             }
             if let Terminal::Case { tid, alts, .. } = &mut b.term {
-                tid.last = constructors(&tid.ty).is_some_and(|n| Alt::name_all(alts, n));
+                tid.last = Alt::name_all(alts, declared);
                 for Alt::Ctor(_, b) | Alt::Default(b) in alts {
-                    mark(b, constructors);
+                    mark(b, declared);
                 }
             }
         }
         if let Decl::Fdecl { body, .. } = &mut self {
-            mark(body, constructors);
+            mark(body, declared);
         }
         self
     }
@@ -607,17 +629,16 @@ mod tests {
 
     /// spec 015 FR40: in Lean's C the last alternative takes any other value where a `case` names each constructor, in a
     /// join point's body and in an alternative too; one that leaves a constructor out stays as it is, and so do one
-    /// with a default and one on a type nobody knows.
+    /// with a default and one on a type nobody knows. The IR says of each only that its value is a `UInt8`.
     #[test]
     fn a_case_that_names_all_has_its_last_alternative_for_the_rest() {
-        let ret = |x: u32| FnBody {
+        let ret = || FnBody {
             instrs: Vec::new(),
-            term: Terminal::Ret(Arg::Var(x)),
+            term: Terminal::Ret(Arg::Var(1)),
         };
-        let alt = |cidx: u32, b: FnBody| {
-            let name = Name::from_dotted("T.c");
+        let alt = |ty: &str, cidx: u32, b: FnBody| {
             let info = CtorInfo {
-                name,
+                name: Name::from_dotted(ty).str(["a", "b", "c"][cidx as usize]),
                 cidx,
                 size: 0,
                 usize: 0,
@@ -625,23 +646,30 @@ mod tests {
             };
             Alt::Ctor(info, b)
         };
-        let case = |ty: &str, alts: Vec<Alt>| FnBody {
+        let case = |alts: Vec<Alt>| FnBody {
             instrs: Vec::new(),
             term: Terminal::Case {
-                tid: Name::from_dotted(ty).into(),
+                tid: Name::from_dotted("UInt8").into(),
                 x: 1,
                 x_ty: IrType::UInt8,
                 alts,
             },
         };
-        let named = |ty: &str| case(ty, vec![alt(0, ret(1)), alt(1, ret(1))]);
-        let mut body = case("Two", vec![alt(1, named("Two")), alt(0, named("Three"))]);
-        let with_default = case("Two", vec![alt(0, ret(1)), Alt::Default(ret(1))]);
-        body.instrs = vec![
-            Instr::Jdecl(1, Vec::new(), named("Two")),
-            Instr::Jdecl(2, Vec::new(), named("Unknown")),
-            Instr::Jdecl(3, Vec::new(), with_default),
+        let two = |ty: &str| case(vec![alt(ty, 0, ret()), alt(ty, 1, ret())]);
+        let mut body = case(vec![alt("Two", 1, two("Two")), alt("Two", 0, two("Three"))]);
+        let joins = [
+            two("Two"),
+            two("Unknown"),
+            case(vec![alt("Two", 0, ret()), Alt::Default(ret())]),
+            case(vec![alt("Three", 0, ret()), alt("Three", 2, ret())]),
+            case(vec![
+                alt("Three", 2, ret()),
+                alt("Three", 1, ret()),
+                alt("Three", 0, ret()),
+            ]),
         ];
+        let joins = (1..).zip(joins);
+        body.instrs = joins.map(|(j, b)| Instr::Jdecl(j, Vec::new(), b)).collect();
         let decl = Decl::Fdecl {
             name: Name::from_dotted("f"),
             params: Vec::new(),
@@ -649,20 +677,25 @@ mod tests {
             body,
             info: DeclInfo::default(),
         };
-        let count = |t: &Name| match t.to_string().as_str() {
-            "Two" => Some(2),
-            "Three" => Some(3),
-            _ => None,
+        let declared = |c: &Name| {
+            let of = match c.prefix().to_string().as_str() {
+                "Two" => 2,
+                "Three" => 3,
+                _ => return None,
+            };
+            let cidx = "abc".find(c.last_str()?)? as u32;
+            Some(Constructor { cidx, of })
         };
         let last = |b: &FnBody| matches!(&b.term, Terminal::Case { tid, .. } if tid.last);
-        let Decl::Fdecl { body, .. } = decl.as_in_c(&count) else {
+        let Decl::Fdecl { body, .. } = decl.as_in_c(&declared) else {
             unreachable!()
         };
         let joins = body.instrs.iter().map(|i| match i {
             Instr::Jdecl(_, _, b) => last(b),
             _ => unreachable!(),
         });
-        assert_eq!(joins.collect::<Vec<_>>(), [true, false, false]);
+        let joins: Vec<_> = joins.collect();
+        assert_eq!(joins, [true, false, false, false, true]);
         let Terminal::Case { alts, .. } = &body.term else {
             unreachable!()
         };

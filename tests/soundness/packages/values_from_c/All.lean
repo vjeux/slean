@@ -1,5 +1,4 @@
 import Values
-import Say
 
 /-! By functions of Lean's own library, which stock Lean runs as C wherever they are called from. -/
 
@@ -12,10 +11,11 @@ import Say
 def all : List String :=
   [sayFlag (flag 4), sayFlag (flag 3), sayYes (flag 4), sayYes (flag 3), toString (count [flag 4, flag 3, flag 6])]
     ++ [0, 1, 2, 7].map (sayOrder <| order ·)
+    ++ [2, 7].map (sayPick <| pick ·)
     ++ [sayHalf (half 3), sayHalf (half 8), toString (isOdd (half 3)), toString (isOdd (half 8))]
     ++ [bySet 4, bySet 3].map toString ++ [allSet 4, allSet 3, anySet 4, anySet 3].map toString
     ++ [often 4, often 3].map toString
 
 def expected : List String :=
-  ["set", "clear", "yes", "no", "2", "lt", "eq", "gt", "gt", "odd", "4", "true", "false",
+  ["set", "clear", "yes", "no", "2", "lt", "eq", "gt", "gt", "neither", "neither", "odd", "4", "true", "false",
     "[3, 1, 2]", "[2, 1, 3]", "true", "false", "true", "false", "4999", "0"]

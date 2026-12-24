@@ -802,7 +802,7 @@ impl Linked {
         let d = self.written_at(m, p, f);
         let mut d = d.unwrap_or_else(|e| crate::interp::throw(e));
         if body {
-            d = d.as_in_c(&|t| self.files.constructors(t));
+            d = d.as_in_c(&|c| self.files.constructor(c));
         }
         if !body || f.owner().is_none() {
             return Some(d);

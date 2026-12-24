@@ -26,7 +26,7 @@ use crate::interp::{Env, register_env, type_returns_uint32};
 use crate::load::{FileObj, module_file};
 use crate::name::{Comp, Name};
 use crate::packobj::{PackObj, PackSrc};
-use crate::types::Decl;
+use crate::types::{Constructor, Decl};
 use slean_pack::format::Ref;
 use slean_pack::held::{Found, Now, directory, module_in};
 
@@ -515,30 +515,29 @@ impl Md<'_> {
         }
     }
 
-    /// spec 015 FR40: its inductive types, each with how many constructors it has.
-    fn types(&self) -> Result<Vec<(Name, usize)>, String> {
+    /// spec 015 FR40: the constructors of its inductive types.
+    fn constructors(&self) -> Result<Vec<(Name, Constructor)>, String> {
         let (img, md) = match self {
             Md::File(img, md) => (*img, *md),
-            Md::Pack(o, part) => return o.src.types(part),
+            Md::Pack(o, part) => return o.src.constructors(part),
         };
         let mut dec = Decoder::new();
-        let mut constructors = |name, ptr| -> crate::decode::Result<Option<(Name, usize)>> {
+        let mut constructors = |ptr| -> crate::decode::Result<Vec<(Name, Constructor)>> {
             let info = FileObj { img, ptr };
-            if info.tag()? != slean_pack::format::const_kind::INDUCT {
-                return Ok(None);
+            let mut all = Vec::new();
+            if info.tag()? == slean_pack::format::const_kind::INDUCT {
+                // `InductiveVal`: the constant, its parameters and indices, `all`, `ctors`.
+                let mut ctors = info.field(0)?.field(4)?;
+                while !ctors.is_scalar() {
+                    all.push(dec.name(ctors.field(0)?)?);
+                    ctors = ctors.field(1)?;
+                }
             }
-            // `InductiveVal`: the constant, its parameters and indices, `all`, `ctors`.
-            let (mut n, mut ctors) = (0, info.field(0)?.field(4)?);
-            while !ctors.is_scalar() {
-                (n, ctors) = (n + 1, ctors.field(1)?);
-            }
-            Ok(Some((dec.name(FileObj { img, ptr: name })?, n)))
+            Ok(Constructor::number(all))
         };
-        let named = md.const_names.iter().zip(&md.constants);
-        named
-            .filter_map(|(&name, &c)| constructors(name, c).transpose())
-            .collect::<crate::decode::Result<_>>()
-            .map_err(|e| e.to_string())
+        let all = md.constants.iter().map(|&c| constructors(c));
+        let all = all.collect::<crate::decode::Result<Vec<_>>>();
+        Ok(all.map_err(|e| e.to_string())?.concat())
     }
 
     /// Imports, with their `meta` flag.
@@ -867,10 +866,10 @@ pub struct FileEnv {
     /// spec 015 FR74: the directory of Lean's own library, the one `Init.Prelude` is in: its modules are the
     /// library's, whatever a package calls its own.
     library: Option<PathBuf>,
-    /// spec 015 FR40: how many constructors the inductive types asked for have ([`FileEnv::constructors`]).
-    constructors: RwLock<FxMap<Name, Option<usize>>>,
-    /// Those of every type of the modules that no package pack holds, read when a type isn't in one.
-    types: OnceLock<Result<FxMap<Name, usize>, String>>,
+    /// spec 015 FR40: the constructors asked for ([`FileEnv::constructor`]).
+    constructors: RwLock<FxMap<Name, Option<Constructor>>>,
+    /// Those of the modules that no package pack holds, read when a constructor isn't in one.
+    others: OnceLock<Result<FxMap<Name, Constructor>, String>>,
 }
 
 /// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
@@ -1071,7 +1070,7 @@ impl FileEnv {
             packs: FxMap::default(),
             library: None,
             constructors: RwLock::default(),
-            types: OnceLock::new(),
+            others: OnceLock::new(),
         }
     }
 
@@ -1245,9 +1244,9 @@ impl FileEnv {
         Ok(out)
     }
 
-    /// spec 015 FR40: how many constructors the inductive type `t` of these modules has: found through the index
-    /// of the package pack that holds its module, or else among those of all other modules.
-    fn type_of(&self, t: &Name) -> Result<Option<usize>, String> {
+    /// spec 015 FR40: the constructor `c` of these modules: found through the index of the package pack that holds its
+    /// module, or else among those of all other modules.
+    fn find_constructor(&self, c: &Name) -> Result<Option<Constructor>, String> {
         let held = |src: &Arc<PackSrc>, row: u32| {
             let mut packed = self.mods.iter().filter_map(|m| match &m.olean {
                 Olean::Pack(of, row) => Some((of, *row)),
@@ -1257,25 +1256,26 @@ impl FileEnv {
         };
         let mut indexed = FxSet::default();
         for (path, src) in &self.packs {
-            let Some(types) = src.types_named(t)? else {
+            let Some(named) = src.constructors_named(c)? else {
                 continue;
             };
             indexed.insert(path);
-            if let Some(&(_, n)) = types.iter().find(|(row, _)| held(src, *row)) {
-                return Ok(Some(n));
+            if let Some(&(_, is)) = named.iter().find(|(row, _)| held(src, *row)) {
+                return Ok(Some(is));
             }
         }
         let others = || {
             let mut all = FxMap::default();
             for m in &self.mods {
                 if !matches!(&m.olean, Olean::Pack(src, _) if indexed.contains(&src.path)) {
-                    all.extend(m.with_olean(true, |md| md.types())?.unwrap_or_default());
+                    let of = m.with_olean(true, |md| md.constructors())?;
+                    all.extend(of.unwrap_or_default());
                 }
             }
             Ok(all)
         };
-        let others = self.types.get_or_init(others).as_ref();
-        Ok(others.map_err(Clone::clone)?.get(t).copied())
+        let others = self.others.get_or_init(others).as_ref();
+        Ok(others.map_err(Clone::clone)?.get(c).copied())
     }
 
     /// The module declaring `f`, if `f` is known.
@@ -1449,21 +1449,21 @@ impl FileEnv {
             self.mods[m]
                 .img
                 .with(p, |o| Decoder::new().decl(o, Some(f.clone())))?
-                .map(|d| d.as_in_c(&|t| self.constructors(t)))
+                .map(|d| d.as_in_c(&|c| self.constructor(c)))
                 .map_err(|e| format!("decoding the IR of {f}: {e}"))
         })
     }
 
-    /// spec 015 FR40: how many constructors the inductive type `t` has, by its declaration; none if these modules have
-    /// no type of that name.
-    fn constructors(&self, t: &Name) -> Option<usize> {
-        if let Some(n) = self.constructors.read().unwrap().get(t) {
-            return *n;
+    /// spec 015 FR40: what the constructor `c` is by its declaration; none if these modules have no constructor of that
+    /// name.
+    fn constructor(&self, c: &Name) -> Option<Constructor> {
+        if let Some(is) = self.constructors.read().unwrap().get(c) {
+            return *is;
         }
-        let n = self.type_of(t);
-        let n = n.unwrap_or_else(|e| crate::interp::throw(e));
-        self.constructors.write().unwrap().insert(t.clone(), n);
-        n
+        let is = self.find_constructor(c);
+        let is = is.unwrap_or_else(|e| crate::interp::throw(e));
+        self.constructors.write().unwrap().insert(c.clone(), is);
+        is
     }
 }
 
@@ -1655,9 +1655,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
-    /// spec 015 FR40: how many constructors a type has is what the module that declares it says, read from Lean's files,
-    /// from a module's own pack and through the index of a package's; a type of a module that isn't imported has none
-    /// here, though the package's pack holds it.
+    /// spec 015 FR40: a constructor's place in its type, and how many that has, are what the module that declares it says,
+    /// read from Lean's files, from a module's own pack and through the index of a package's; one of a module that
+    /// isn't imported is none here, though the package's pack holds it, and neither is a type.
     #[test]
     fn a_type_has_the_constructors_it_is_declared_with() {
         let Some(sysroot) = slean_test_env::stock_lean() else {
@@ -1673,18 +1673,19 @@ mod tests {
         let of = |m: &str, dir: &Path| {
             let search = [dir.to_path_buf(), lib.clone()];
             let env = FileEnv::open_modules(&[Name::from_dotted(m)], &search).unwrap();
-            let types = [
-                "Bool",
+            let named = [
+                "Bool.true",
+                "Option.none",
+                "Lean.Syntax.ident",
+                "ForInStep.done",
                 "Option",
-                "Lean.Syntax",
-                "ForInStep",
-                "Option.some",
                 "id",
             ];
-            types.map(|t| env.constructors(&Name::from_dotted(t)))
+            named.map(|c| env.constructor(&Name::from_dotted(c)))
         };
-        let prelude = [Some(2), Some(2), Some(4), None, None, None];
-        let core = [Some(2), Some(2), Some(4), Some(2), None, None];
+        let is = |cidx, of| Some(Constructor { cidx, of });
+        let prelude = [is(1, 2), is(0, 2), is(3, 4), None, None, None];
+        let core = [is(1, 2), is(0, 2), is(3, 4), is(0, 2), None, None];
         assert_eq!(of("Init.Prelude", &tmp), prelude);
         assert_eq!(of("Init.Core", &tmp), core);
         let (own, package) = (tmp.join("own"), tmp.join("p/.lake/build/lib/lean"));
