@@ -86,6 +86,12 @@ pub fn mode_adjust_config(m: &Mode, config: BVDecideConfig) -> BVDecideConfig {
     }
 }
 
+/// `BVDecideConfig.needsIncremental config`: whether the solver is asked again and again, for functions (`uf`) or for quantifiers
+/// (`epr`, new in v4.37).
+pub fn needs_incremental(config: &BVDecideConfig) -> bool {
+    config.uf() || config.epr()
+}
+
 /// `PreProcessContext.new mode config keepCaches`.
 pub fn pre_process_context_new(
     mode: &Mode,
@@ -95,7 +101,7 @@ pub fn pre_process_context_new(
     let adjusted = mode_adjust_config(mode, config.clone());
 
     {
-        let keep = keep_caches.unwrap_or_else(|| config.uf() || mode_is_push(mode));
+        let keep = keep_caches.unwrap_or_else(|| needs_incremental(config) || mode_is_push(mode));
         PreProcessContext::mk(adjusted, mode.clone(), keep)
     }
 }

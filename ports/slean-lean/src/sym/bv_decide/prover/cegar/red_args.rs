@@ -9,7 +9,6 @@ use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::{
     CegarHyp, Context, ContextApi, State, StateApi, TheoryStateApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContextApi;
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 
 lean_obj::import! {
     /// `ST.Prim.Ref.get`.
@@ -103,18 +102,17 @@ pub fn get_tactic_context(ctx: &Obj) -> Obj {
         .into_obj())
 }
 
-/// `hasRefinementProcedures._redArg`: whether uninterpreted functions are handled.
+/// `hasRefinementProcedures._redArg`: the `uf` or `epr` option.
 #[lean_obj::lean_export(
     "Lean.Meta.Tactic.BVDecide.CegarM.hasRefinementProcedures._redArg",
     world,
     boxed
 )]
 pub fn has_refinement_procedures(ctx: &Obj) -> Obj {
+    let ctx = Context::from_obj(ctx.clone());
+    let config = ctx.tactic_context().config();
     ok(Obj::boxed(
-        Context::from_obj(ctx.clone())
-            .tactic_context()
-            .config()
-            .uf() as usize,
+        crate::sym::bv_decide::normalize::basic::needs_incremental(config) as usize,
     ))
 }
 

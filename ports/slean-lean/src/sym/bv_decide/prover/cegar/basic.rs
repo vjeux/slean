@@ -79,8 +79,7 @@ pub fn get_tactic_context(
 /// `CegarM.hasRefinementProcedures`: the `uf` or `epr` option.
 pub fn has_refinement_procedures(d: &mut CegarM<'_>) -> bool {
     let ctx = get_tactic_context(d);
-    let cfg = ctx.config().view();
-    cfg.uf || cfg.epr
+    crate::sym::bv_decide::normalize::basic::needs_incremental(ctx.config())
 }
 
 /// `CegarM.consumeSolverTime ms`.

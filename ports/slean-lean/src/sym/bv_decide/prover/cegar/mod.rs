@@ -269,8 +269,7 @@ pub fn cegar_blaster(
     g: MVarId,
     reflection: ReflectionResult,
 ) -> Res<Except<BvCounterExample, CegarCert>> {
-    // `BVDecideConfig.needsIncremental`: `uf || epr`.
-    if ctx.config().uf() || ctx.config().epr() {
+    if crate::sym::bv_decide::normalize::basic::needs_incremental(ctx.config()) {
         cegar_loop(l, ctx, g, &reflection)
     } else {
         // `(lratBitblaster ctx).map CegarCert.ofLratCert`
