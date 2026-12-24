@@ -391,15 +391,20 @@ pub fn main() -> i32 {
             };
             let run_planned = |planned: Planned| {
                 let args = planned.command_line()?;
-                if by_lld(&planned, &args) {
-                    return Ok(());
+                if !by_lld(&planned, &args) {
+                    if verbose {
+                        eprintln!("{cc} {}", args.join(" "));
+                    }
+                    run(args, false).map_err(|code| {
+                        if let Some(why) = planned.when_it_fails() {
+                            eprintln!("leanc: {why}");
+                        }
+                        Stopped::Compiling(code)
+                    })?;
                 }
-                if verbose {
-                    eprintln!("{cc} {}", args.join(" "));
-                }
-                run(args, false).map_err(Stopped::Compiling)
+                planned.made().map_err(Stopped::Why)
             };
-            match planned(&args, &mut { run }).and_then(run_planned) {
+            match planned(&cc, &args, &mut { run }).and_then(run_planned) {
                 Ok(()) => 0,
                 Err(Stopped::Compiling(code)) => code,
                 Err(Stopped::Why(why)) => {

@@ -184,6 +184,8 @@ fn deployment_env(ver: &LOption<LString>) -> Vec<(&'static str, String)> {
     }
 }
 
+/// The link of `out` by `linker`, whose arguments are `head`, then `link_args` in a response file: planned for slean's toolchain
+/// first (`planned`: spec 035 FR10, FR44), and run by `run`, which is given what comes before the response file and what's in it.
 fn link(
     log: &mut Log,
     out: &FilePath,
@@ -191,12 +193,31 @@ fn link(
     link_args: &LArray<LString>,
     linker: &FilePath,
     ver: &LOption<LString>,
+    run: impl FnOnce(&mut Log, &[String], &[String]) -> Result<(), Failed>,
 ) -> Result<Obj, Failed> {
     create_parent_dirs(log, out)?;
-    let mut args = head;
-    args.extend(mk_args_in(log, out, link_args.iter().map(|a| a.as_str()))?);
-    let args = spawn(&s(linker), args, deployment_env(ver));
-    unit(proc_in(log, &args, false, &LOption::none()))
+    let before = head.len();
+    let mut raw = head;
+    raw.extend(link_args.iter().map(|a| a.as_str().to_string()));
+    let mut compile = |args: Vec<String>, quiet: bool| {
+        let args = spawn(&s(linker), args, deployment_env(ver));
+        proc_in(log, &args, quiet, &LOption::none())
+    };
+    let planned = match planned(&s(linker), &raw, &mut compile) {
+        Ok(planned) => planned,
+        Err(Stopped::Compiling(failed)) => return Err(failed),
+        Err(Stopped::Why(why)) => return Err(log.error(&why)),
+    };
+    let (head, rest) = planned.args.split_at(before);
+    let ran = run(log, head, rest);
+    if let (Err(_), Some(why)) = (&ran, planned.when_it_fails()) {
+        return Err(log.error(why));
+    }
+    ran?;
+    match planned.made() {
+        Ok(()) => Ok(Obj::boxed(0)),
+        Err(why) => Err(log.error(&why)),
+    }
 }
 
 /// `Lake.compileSharedLib libFile linkArgs linker`.
@@ -209,7 +230,20 @@ pub fn compile_shared_lib(
 ) -> Obj {
     run(log, |log| {
         let head = vec!["-shared".to_string(), "-o".to_string(), s(&lib)];
-        link(log, &lib, head, link_args, &linker, &LOption::none())
+        link(
+            log,
+            &lib,
+            head,
+            link_args,
+            &linker,
+            &LOption::none(),
+            |log, head, rest| {
+                let mut args = head.to_vec();
+                args.extend(mk_args_in(log, &lib, rest.iter().map(String::as_str))?);
+                let args = spawn(&s(&linker), args, deployment_env(&LOption::none()));
+                proc_in(log, &args, false, &LOption::none())
+            },
+        )
     })
 }
 
@@ -219,51 +253,50 @@ pub fn compile_shared_lib(
 #[lean_obj::lean_export("Lake.compileExe", world, boxed)]
 pub fn compile_exe(bin: FilePath, link_args: &LArray<LString>, linker: FilePath, log: Obj) -> Obj {
     run(log, |log| {
-        create_parent_dirs(log, &bin)?;
-        let mut raw = vec!["-o".to_string(), s(&bin)];
-        raw.extend(link_args.iter().map(|a| a.as_str().to_string()));
-        let mut compile = |args: Vec<String>, quiet: bool| {
-            let args = spawn(&s(&linker), args, deployment_env(&LOption::none()));
-            proc_in(log, &args, quiet, &LOption::none())
-        };
-        let planned = match planned(&raw, &mut compile) {
-            Ok(planned) => planned,
-            Err(Stopped::Compiling(failed)) => return Err(failed),
-            Err(Stopped::Why(why)) => return Err(log.error(&why)),
-        };
-        // spec 017 DEC-10: on Linux the toolchain's `ld.lld` links it, as its C compiler runs it.
-        if let Some(argv) =
-            slean_ir::exe_link::lld_link(std::path::Path::new(&s(&linker)), &planned.args)
-        {
-            let args = mk_args_in(log, &bin, argv[1..].iter().map(String::as_str))?;
-            let args = spawn(&argv[0], args, deployment_env(&LOption::none()));
-            return unit(proc_in(log, &args, false, &LOption::none()));
-        }
-        let (head, rest) = planned.args.split_at(2);
-        let command = |log: &mut Log, told: &[&'static str]| {
-            let mut args = head.to_vec();
-            let rest = rest.iter().map(String::as_str);
-            args.extend(mk_args_in(log, &bin, told.iter().copied().chain(rest))?);
-            Ok(spawn(&s(&linker), args, deployment_env(&LOption::none())))
-        };
-        // spec 035 FR43: `lld` links it, where the host has one, as it links stock Lean's programs
-        let get_env = &crate::config::install_path::get_env;
-        let told = slean_ir::exe_link::by_lld(&s(&linker), &planned.args, get_env);
-        let mut refused = None;
-        if !told.is_empty() {
-            let args = command(log, told)?;
-            refused = proc_if_it_ends_well(log, &args)?;
-            if refused.is_none() {
-                return Ok(Obj::boxed(0));
-            }
-        }
-        let args = command(log, &[])?;
-        proc_in(log, &args, false, &LOption::none())?;
-        if let Some(said) = refused {
-            let said = said.stderr().as_str();
-            log.push(TRACE, &format!("`lld` didn't link it:\n{said}"));
-        }
-        Ok(Obj::boxed(0))
+        let head = vec!["-o".to_string(), s(&bin)];
+        link(
+            log,
+            &bin,
+            head,
+            link_args,
+            &linker,
+            &LOption::none(),
+            |log, head, rest| {
+                let all = [head, rest].concat();
+                // spec 017 DEC-10: on Linux the toolchain's `ld.lld` links it, as its C compiler runs it.
+                if let Some(argv) =
+                    slean_ir::exe_link::lld_link(std::path::Path::new(&s(&linker)), &all)
+                {
+                    let args = mk_args_in(log, &bin, argv[1..].iter().map(String::as_str))?;
+                    let args = spawn(&argv[0], args, deployment_env(&LOption::none()));
+                    return proc_in(log, &args, false, &LOption::none());
+                }
+                let command = |log: &mut Log, told: &[&'static str]| {
+                    let mut args = head.to_vec();
+                    let rest = rest.iter().map(String::as_str);
+                    args.extend(mk_args_in(log, &bin, told.iter().copied().chain(rest))?);
+                    Ok(spawn(&s(&linker), args, deployment_env(&LOption::none())))
+                };
+                // spec 035 FR43: `lld` links it, where the host has one, as it links stock Lean's programs
+                let get_env = &crate::config::install_path::get_env;
+                let told = slean_ir::exe_link::by_lld(&s(&linker), &all, get_env);
+                let mut refused = None;
+                if !told.is_empty() {
+                    let args = command(log, told)?;
+                    refused = proc_if_it_ends_well(log, &args)?;
+                    if refused.is_none() {
+                        return Ok(());
+                    }
+                }
+                let args = command(log, &[])?;
+                proc_in(log, &args, false, &LOption::none())?;
+                if let Some(said) = refused {
+                    let said = said.stderr().as_str();
+                    log.push(TRACE, &format!("`lld` didn't link it:\n{said}"));
+                }
+                Ok(())
+            },
+        )
     })
 }
 
