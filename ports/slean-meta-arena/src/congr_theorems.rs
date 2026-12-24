@@ -13,7 +13,7 @@ use crate::infer::infer_type;
 use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
 use crate::synth::{Telescope, open_binders, open_telescope, scoped, trace_context};
 use crate::terms::{app_args, is_app_of_arity};
-use crate::trace::SubstEvent;
+use crate::trace::{self, Class, Piece};
 use crate::{ArenaCtx, Checker, R};
 use slean_base::name;
 use slean_kernel::walk;
@@ -539,7 +539,7 @@ impl Goal {
         eq: EqInfo,
         eqs: &[EqInfo],
     ) -> R<ExprId> {
-        if C::records_traces(chk) {
+        if C::asked(chk).any() {
             trace_context(chk, &self.vars);
         }
         match eq {
@@ -576,16 +576,17 @@ impl Goal {
         eq: ExprId,
         eqs: &[EqInfo],
     ) -> R<ExprId> {
-        let traced = C::subst_tracing(chk);
         let eq_ty = local(chk, eq).ty;
         let (_, a, b) = eq_q(chk, eq_ty).expect("an equation that these functions made");
         // (`throwTacticEx`: an equation before this one took `b`'s place. `mkCongrSimpCore?` catches it.)
         let Some(at) = self.vars.iter().position(|&v| v == b) else {
             return throw(chk, Throw::Text("invalid equality proof"));
         };
-        if traced {
-            C::subst_trace_push(chk, SubstEvent::Substituting(b, a));
-        }
+        trace::line(chk, Class::Subst, || {
+            let (what, id) = (Piece::Text("substituting "), Piece::Text(" (id: "));
+            let by = Piece::Text(") with ");
+            [what, Piece::Term(b), id, Piece::Id(b), by, Piece::Term(a)]
+        });
         let code = |chk: &Checker<'_, C>, x| crate::assign::lctx_code(chk, x).expect("a variable");
         let mut on = vec![code(chk, b), code(chk, eq)];
         if depends_on(chk, a, &on[..1]) {
@@ -605,9 +606,7 @@ impl Goal {
         // contexts, where none of the terms below would look for them. The `∀` over all makes them arguments (`elimMVarDeps`).
         let whole = mk_forall_fvars(chk, &reverted, self.ty)?;
         goals(chk, 1);
-        if traced {
-            self.trace(chk, "after revert", &[], whole);
-        }
+        self.trace(chk, "after revert ", None, &[], whole);
         // `introNP 2`, by the same two variables, where Lean makes two others. It reduces the goal it leaves, and the types of
         // its variables, by `headBeta`, and asks whether they are instances (`withNewLocalInstances`).
         chk.ctx.mctx_mut().replay_names(2);
@@ -624,10 +623,11 @@ impl Goal {
         }
         let ty = chk.instantiate_rev(ty, &[b, eq]);
         let ty = crate::assign::head_beta(chk, ty);
-        if traced {
-            self.trace(chk, "after intro2", &[b, eq], ty);
-            C::subst_trace_push(chk, SubstEvent::Reverted(reverted.clone()));
-        }
+        self.trace(chk, "after intro2 ", None, &[b, eq], ty);
+        trace::line(chk, Class::Subst, || {
+            let variables = Piece::Ids(reverted.clone());
+            [Piece::Text("reverted variables "), variables]
+        });
         let with_eq = [&self.vars[..], &[b, eq]].concat();
         let goal = Introduced::new(chk, &with_eq, &[b, eq], ty)?;
         // `newType`, where `b` is `a` and `eq` is `Eq.refl a`
@@ -652,10 +652,7 @@ impl Goal {
         }
         open_binders(chk, &again)?;
         let one = crate::assign::head_beta(chk, one);
-        if traced {
-            let when = format!("after intro rest {}", others.len());
-            self.trace(chk, &when, &again, one);
-        }
+        self.trace(chk, "after intro rest ", Some(others.len()), &again, one);
         self.vars.extend(&again);
         self.rename(b, a);
         self.ty = one;
@@ -678,13 +675,22 @@ impl Goal {
     fn trace<C: ArenaCtx>(
         &self,
         chk: &mut Checker<'_, C>,
-        when: &str,
+        when: &'static str,
+        n: Option<usize>,
         more: &[ExprId],
         ty: ExprId,
     ) {
+        if !C::traces(chk, Class::Subst) {
+            return;
+        }
         let vars = [&self.vars, more].concat();
-        let vars = crate::synth::traced_vars(chk, &vars);
-        C::subst_trace_push(chk, SubstEvent::Goal(when.to_string(), vars, ty));
+        let goal = Piece::Goal(crate::synth::traced_vars(chk, &vars), ty);
+        match n {
+            Some(n) => trace::line(chk, Class::Subst, || {
+                [Piece::Text(when), Piece::Number(n), Piece::Text(" "), goal]
+            }),
+            None => trace::line(chk, Class::Subst, || [Piece::Text(when), goal]),
+        }
     }
 }
 

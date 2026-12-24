@@ -38,6 +38,8 @@ pub enum Throw<E, N> {
     TooManyArgs(&'static str, E, usize),
     /// `throwFailedToSynthesize ty`.
     NoInstance(E),
+    /// `getInstances`' "type class instance expected": what is no class.
+    NotAClass(E),
     /// `decLevel`'s "invalid universe level, … is not greater than 0": the level, as its sort.
     LevelNotPositive(E),
     /// `throwAppTypeMismatch f a`: the function and the argument.
@@ -95,6 +97,7 @@ impl<E, N> Throw<E, N> {
             }
             Throw::TooManyArgs(op, app, n) => Throw::TooManyArgs(op, term(app)?, n),
             Throw::NoInstance(ty) => Throw::NoInstance(term(ty)?),
+            Throw::NotAClass(ty) => Throw::NotAClass(term(ty)?),
             Throw::LevelNotPositive(sort) => Throw::LevelNotPositive(term(sort)?),
             Throw::AppTypeMismatch(f, a) => Throw::AppTypeMismatch(term(f)?, term(a)?),
             Throw::LetTypeMismatch(v, t, have) => Throw::LetTypeMismatch(term(v)?, term(t)?, have),

@@ -1300,6 +1300,11 @@ pub(super) fn forget_thrown() {
     foreign::forget_thrown();
 }
 
+/// `k`, after which the exception a closure of the run threw is the one from before it.
+pub(super) fn keeping_thrown<T>(k: impl FnOnce() -> T) -> T {
+    foreign::keeping_thrown(k)
+}
+
 /// [`promote`] for a `Simp.dsimpMain` call.
 pub(crate) fn promote_dsimp(
     sm: &mut crate::simp::runtime::SimpM<'_>,
@@ -1856,9 +1861,7 @@ fn native_stop(
         return None;
     }
     Some(Box::new(NativeEffects {
-        trace: Vec::new(),
-        trace_mvars: Vec::new(),
-        trace_lmvars: Vec::new(),
+        trace: super::traced::Traced::default(),
         diag_counts: Vec::new(),
         diag_instances: Vec::new(),
         synth_pending_failures: std::mem::take(&mut *chk.ctx.diag_synth_pending.borrow_mut()),

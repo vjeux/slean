@@ -82,6 +82,14 @@ pub(super) fn forget_thrown() {
     THROWN.with(|t| *t.borrow_mut() = None);
 }
 
+/// `k`, after which the exception a closure threw ([`THROWN`]) is the one from before it.
+pub(super) fn keeping_thrown<T>(k: impl FnOnce() -> T) -> T {
+    let thrown = THROWN.with(|t| t.borrow().clone());
+    let r = k();
+    THROWN.with(|t| *t.borrow_mut() = thrown);
+    r
+}
+
 /// The Lean exception `what` Lean's simp throws where the engine is, at the call's syntax
 /// (`getRef`), kept as a closure's is ([`THROWN`]): `slean_meta_arena::lean_exception`'s error.
 pub(super) fn throw(

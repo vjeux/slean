@@ -261,6 +261,7 @@ pub(crate) fn throw_meta<T>(
         Throw::NoInstance(ty) => {
             return crate::meta::synth_instance::throw_failed_to_synthesize(m, &ty);
         }
+        Throw::NotAClass(ty) => crate::m!("type class instance expected", indent_expr(&ty)),
         Throw::LevelNotPositive(sort) => match sort.view() {
             ExprView::Sort { u } => crate::m!(
                 "invalid universe level, ",
@@ -1125,11 +1126,12 @@ pub(super) struct MetaCtx<'a> {
     pub(crate) meta_tiers: Option<Box<meta_tiers::MetaTiers>>,
     /// Definitions whose body is hidden from this module (`recordUnfoldAxiom`).
     pub(crate) unfold_axioms: RefCell<Vec<NameId>>,
-    /// Chronological `trace.Meta.{isDefEq,isLevelDefEq,synthInstance,synthPending}*` buffer when
-    /// tracing is on (spec 023 FR36, FR79). `None` when tracing is off.
-    pub(crate) defeq_trace: Option<Vec<slean_meta_arena::trace::ArenaTraceEvent>>,
-    /// Which events the question records there.
-    pub(crate) traced: synth_shadow::TraceFlags,
+    /// What the question's options ask to be traced ([`traced::asked`]).
+    pub(crate) traced: slean_meta_arena::trace::Asked,
+    /// What was traced in them, each event with how many metavariables the engine had made by then (spec 023 FR36, FR79).
+    pub(crate) trace: Vec<(usize, slean_meta_arena::trace::Event)>,
+    /// The exceptions that these events show, by [`slean_meta_arena::trace::Exception`]'s number.
+    shown_exceptions: Vec<traced::Thrown>,
     /// How often the question panicked at a metavariable that nobody declared.
     pub(crate) undeclared_met: u32,
     /// Whether `diagnostics` is enabled for this question.
@@ -1149,6 +1151,8 @@ pub(super) struct MetaCtx<'a> {
     /// Runtime stop condition (`maxRecDepth` / `maxHeartbeats` / `interrupted`) hit during the
     /// question, outside any type class search.
     defeq_stop: Cell<Option<slean_meta_arena::DefEqStop>>,
+    /// The one that had been hit where the text of a trace's node is made, for the text to say.
+    ended_by: Cell<Option<slean_meta_arena::DefEqStop>>,
     /// The exception a type class search of the question ended with.
     pub(super) search_error: Option<Box<synth_shadow::SearchError>>,
     /// The first exponent past `exponentiation.threshold` that native `reduce_nat` / `eval_nat` met, flushed through
@@ -1649,12 +1653,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         self.defeq_stop.get().is_some()
     }
 
-    fn take_defeq_stop(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-    ) -> Option<slean_meta_arena::DefEqStop> {
-        chk.ctx.defeq_stop.take()
-    }
-
     fn note_recorded_read(&self, read: slean_meta_arena::RecordedRead) {
         self.recorded_reads
             .set(self.recorded_reads.get() | read as u8);
@@ -1968,32 +1966,48 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         Some((ps.collect(), ty))
     }
 
-    fn traces(
-        chk: &slean_meta_arena::Checker<'_, Self>,
-        class: slean_meta_arena::trace::Class,
-    ) -> bool {
-        chk.ctx.traced.defeq & class.bit() != 0
+    fn asked(chk: &slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::trace::Asked {
+        chk.ctx.traced
     }
 
-    fn defeq_trace_push(
+    fn trace_push(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        ev: slean_meta_arena::trace::DefEqTraceEvent,
+        ev: slean_meta_arena::trace::Event,
     ) {
-        if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
-            dt.push(slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
-        }
+        let made = chk.ctx.arena.created_mvar_indices().len();
+        chk.ctx.trace.push((made, ev));
     }
 
-    fn level_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.traced.levels
-    }
-
-    fn level_trace_push(
+    fn keep_exception(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        ev: slean_meta_arena::level::LevelTraceEvent,
-    ) {
-        if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
-            dt.push(slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
+        stop: &slean_meta_arena::Stop,
+    ) -> slean_meta_arena::trace::Exception {
+        let thrown = traced::Thrown::of(chk, stop);
+        let kept = &mut chk.ctx.shown_exceptions;
+        let number = u32::try_from(kept.len()).expect("fewer exceptions than 2^32");
+        kept.push(thrown);
+        slean_meta_arena::trace::Exception(number)
+    }
+
+    fn always_catch<T>(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        k: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<T>,
+    ) -> slean_meta_arena::R<Option<T>> {
+        // (What ended the question before is still what it ends with, and `k` may show it.)
+        let before = chk.ctx.defeq_stop.take();
+        let around = chk.ctx.ended_by.replace(before);
+        let error = chk.ctx.search_error.clone();
+        let r = simp_native::keeping_thrown(|| k(chk));
+        let limit = chk.ctx.defeq_stop.replace(before);
+        chk.ctx.ended_by.set(around);
+        chk.ctx.search_error = error;
+        match r {
+            Ok(r) => Ok(Some(r)),
+            // (Not where the engine has no answer.)
+            Err(stop) => match *stop {
+                slean_meta_arena::Stop::Declined(_) if limit.is_none() => Err(stop),
+                _ => Ok(None),
+            },
         }
     }
 
@@ -2002,48 +2016,12 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         crate::core::rt::monad_env::report_panic(lean_obj::LString::new(report));
     }
 
-    fn app_builder_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.traced.app_builder
-    }
-
-    fn subst_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.traced.subst
-    }
-
-    fn subst_trace_push(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        ev: slean_meta_arena::trace::SubstEvent,
-    ) {
-        if let Some(events) = chk.ctx.defeq_trace.as_mut() {
-            events.push(slean_meta_arena::trace::ArenaTraceEvent::Subst(ev));
-        }
-    }
-
-    fn records_traces(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.defeq_trace.is_some()
-    }
-
     fn take_back_empty_context(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
-        use slean_meta_arena::trace::{ArenaTraceEvent, DefEqTraceEvent};
-        let Some(events) = chk.ctx.defeq_trace.as_mut() else {
-            return false;
-        };
-        let empty = matches!(
-            events.last(),
-            Some(ArenaTraceEvent::DefEq(DefEqTraceEvent::BindingEnter { .. }))
-        );
-        if empty {
-            events.pop();
-        }
-        empty
-    }
-
-    fn app_builder_trace_push(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        ev: slean_meta_arena::trace::AppBuilderEvent,
-    ) {
-        let ev = slean_meta_arena::trace::ArenaTraceEvent::AppBuilder(ev);
-        chk.ctx.defeq_trace.get_or_insert_default().push(ev);
+        use slean_meta_arena::trace::Event;
+        chk.ctx
+            .trace
+            .pop_if(|(_, ev)| matches!(ev, Event::Context(_)))
+            .is_some()
     }
 
     fn synth_instance(
@@ -2440,15 +2418,6 @@ impl MetaCtx<'_> {
         self.heartbeats_past(self.max_heartbeats)
     }
 
-    /// Records the question's trace events of the kinds asked for
-    /// ([`synth_shadow::arena_trace_flags`]).
-    fn trace_events(&mut self, asked: synth_shadow::TraceFlags) {
-        if asked != synth_shadow::TraceFlags::default() {
-            self.defeq_trace = Some(Vec::new());
-            self.traced = asked;
-        }
-    }
-
     /// How the free variable `k` is declared where the engine works (looked up once a local context).
     fn declared_as(&mut self, k: u32) -> Declared {
         if let Some(d) = self.dec.collected_fvars.declared_as(k) {
@@ -2629,8 +2598,8 @@ impl ReduceCtx for MetaCtx<'_> {
         self.arena.repeat(effects);
     }
 
-    fn traces_def_eq(&self) -> bool {
-        self.traced.defeq != 0
+    fn traces_anything(&self) -> bool {
+        self.traced.any()
     }
 
     fn rules(&self) -> slean_meta_arena::Rules {
@@ -4817,8 +4786,7 @@ fn is_def_eq_answer(
     } else {
         Class::DefEq
     };
-    let traced = synth_shadow::arena_trace_flags(m);
-    if !(traced.synth || traced.levels || traced.defeq != 0)
+    if !traced::asked(m).any()
         && let Some(answer) = is_def_eq_quick(m, question, &t, &s)
     {
         return answer;
@@ -5330,9 +5298,7 @@ thread_local! {
 
 /// (Kept behind a pointer: most questions have none.)
 struct NativeEffects {
-    trace: Vec<synth_shadow::EncodedArenaTrace>,
-    trace_mvars: Vec<synth_shadow::TraceMVar>,
-    trace_lmvars: Vec<(lean_types::lean::level::LevelMVarId, u64)>,
+    trace: traced::Traced,
     diag_counts: Vec<(Counted, Name, u64)>,
     diag_instances: Vec<Name>,
     synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
@@ -5378,11 +5344,10 @@ fn throw_stop(
 /// What a question traced, taken out of its effects, written into Meta's state: with the metavariables as that has them.
 fn flush_trace(m: &mut MetaM<'_>, eff: &mut NativeEffects) -> crate::meta::imports::MetaResult<()> {
     let trace = std::mem::take(&mut eff.trace);
-    let (mvars, lmvars) = (
-        std::mem::take(&mut eff.trace_mvars),
-        std::mem::take(&mut eff.trace_lmvars),
-    );
-    synth_shadow::replay_arena_trace_with_mvars(m, &trace, mvars, lmvars)
+    if trace.is_empty() {
+        return Ok(());
+    }
+    trace.into_trace(m)
 }
 
 /// Writes a question's effects into Meta's state, then throws the exception it met, if one: what
@@ -5511,7 +5476,7 @@ fn stash_native_effects(
         .custom_can_unfold
         .as_ref()
         .and_then(|cu| cu.error.borrow_mut().take());
-    let has_trace = chk.ctx.defeq_trace.as_ref().is_some_and(|v| !v.is_empty());
+    let has_trace = !chk.ctx.trace.is_empty();
     let has_diag = chk.ctx.diag_on
         && (counts.as_ref().is_some_and(|m| !m.is_empty())
             || !chk.ctx.diag_instances.borrow().is_empty()
@@ -5529,22 +5494,8 @@ fn stash_native_effects(
         || has_zd
         || exponent_warning.is_some()
     {
-        let trace_evs = chk.ctx.defeq_trace.take().unwrap_or_default();
-        let trace = if trace_evs.is_empty() {
-            Vec::new()
-        } else {
-            synth_shadow::encode_arena_trace(chk, &trace_evs)
-        };
-        let trace_mvars = if trace.is_empty() {
-            Vec::new()
-        } else {
-            synth_shadow::encode_trace_mvars(chk)
-        };
-        let trace_lmvars = if trace.is_empty() {
-            Vec::new()
-        } else {
-            synth_shadow::encode_trace_lmvars(chk)
-        };
+        let trace = std::mem::take(&mut chk.ctx.trace);
+        let trace = traced::Traced::of(chk, trace);
         let diag_counts = counts_of(chk, counts);
         let diag_instances = chk
             .ctx
@@ -5564,8 +5515,6 @@ fn stash_native_effects(
         NATIVE_EFFECTS.with(|e| {
             *e.borrow_mut() = Some(Box::new(NativeEffects {
                 trace,
-                trace_mvars,
-                trace_lmvars,
                 diag_counts,
                 diag_instances,
                 synth_pending_failures,
@@ -6207,8 +6156,9 @@ fn new_meta_ctx<'a>(
         ignore_transparency: false,
         meta_tiers: None,
         unfold_axioms: RefCell::new(Vec::new()),
-        defeq_trace: None,
-        traced: synth_shadow::TraceFlags::default(),
+        traced: Default::default(),
+        trace: Vec::new(),
+        shown_exceptions: Vec::new(),
         undeclared_met: 0,
         diag_on: m.inner().is_diagnostics_enabled(),
         diag_instances: RefCell::new(Vec::new()),
@@ -6228,6 +6178,7 @@ fn new_meta_ctx<'a>(
                 error: RefCell::new(None),
             }),
         defeq_stop: Cell::new(None),
+        ended_by: Cell::new(None),
         search_error: None,
         exponent_warning: None,
         rec_depth: rec_depth(&m.inner().ctx()),
@@ -6310,7 +6261,7 @@ fn shadow_at(
             Want::Native(_) | Want::Aux(_) | Want::Rewrite(..) | Want::KAbstract(..)
         ) || class.traced()
         {
-            ctx.trace_events(synth_shadow::arena_trace_flags(m));
+            ctx.traced = traced::asked(m);
         }
         {
             // The engine's cache keys are Meta's only if its configuration is Meta's.
@@ -6769,8 +6720,8 @@ fn in_realization<'c, T>(
         custom_can_unfold = None,
         hints = Some(crate::meta::unification_hint::recorded_hints_tree(&env)),
         meta_tiers = None,
-        defeq_trace = None,
-        traced = synth_shadow::TraceFlags::default(),
+        traced = Default::default(),
+        trace = Vec::new(),
         diag_on = false,
         track_zeta_delta = false,
         cache_infer_type = true,
@@ -7106,8 +7057,7 @@ fn shadow_question<'t>(
     // Fast path: hash-consing already proved `input` and `other` are structurally identical,
     // so `isDefEq` is unconditionally `true` with no assignments — skip `dec.collect` and
     // context setup entirely.
-    if id == rid && matches!(want, Want::Native(_) | Want::Aux(_)) && chk.ctx.defeq_trace.is_none()
-    {
+    if id == rid && matches!(want, Want::Native(_) | Want::Aux(_)) && !chk.ctx.traced.any() {
         return Outcome {
             decode_ns: t0.map_or(0, |s| s.elapsed().as_nanos() as u64),
             native_ns: 0,
@@ -8685,6 +8635,9 @@ use arena_codec::{decode_with, encode, encode_level, encode_trace_expr};
 
 #[path = "synth_shadow.rs"]
 pub(crate) mod synth_shadow;
+
+#[path = "traced.rs"]
+pub(crate) mod traced;
 
 #[path = "meta_tiers.rs"]
 pub(crate) mod meta_tiers;

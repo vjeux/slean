@@ -16,7 +16,7 @@ use crate::funinfo::{default_whnf, fun_info};
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
 use crate::offset::is_def_eq_offset;
 use crate::terms::head_const;
-use crate::trace::{self, Class, DefEqTraceEvent, Piece};
+use crate::trace::{self, Class, Piece};
 use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, inst};
 use slean_base::name;
 use slean_kernel::walk::Seen;
@@ -230,20 +230,14 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
             return r;
         }
         if C::traces(chk, Class::IsDefEq) {
-            let tr = chk.ctx.config().transparency;
-            let ti = crate::inst_shown(chk, t);
-            let si = crate::inst_shown(chk, s);
-            C::defeq_trace_push(
-                chk,
-                DefEqTraceEvent::Enter {
-                    t: ti,
-                    s: si,
-                    transparency: tr,
-                },
-            );
-            let r = is_expr_def_eq_aux_go(chk, t, s);
-            C::defeq_trace_push(chk, DefEqTraceEvent::End(trace::outcome(&r), vec![]));
-            return r;
+            let transparency = Piece::Transparency(chk.ctx.config().transparency);
+            let says = || {
+                let [t, is, s] = Piece::pair(t, s);
+                [transparency, t, is, s]
+            };
+            return trace::node(chk, Class::IsDefEq, says, |chk| {
+                is_expr_def_eq_aux_go(chk, t, s)
+            });
         }
         is_expr_def_eq_aux_go(chk, t, s)
     })
@@ -319,8 +313,8 @@ fn trace_pair<C: ArenaCtx>(
     s: ExprId,
 ) {
     trace::line(chk, class, || {
-        let [t, s] = [t, s].map(Piece::Term);
-        [Piece::Text(before), t, Piece::Text(" =?= "), s]
+        let [t, is, s] = Piece::pair(t, s);
+        [Piece::Text(before), t, is, s]
     });
 }
 
@@ -1236,7 +1230,7 @@ fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
     trace::node(
         chk,
         Class::OnFailure,
-        || says_pair(t, s),
+        || Piece::pair(t, s),
         |chk| {
             // `unstuckMVar t (fun t => isExprDefEqAux t s) <| unstuckMVar s (fun s => isExprDefEqAux t s)`.
             if let Some(t2) = unstuck_mvar(chk, t)? {
@@ -1252,11 +1246,6 @@ fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Exp
             try_unification_hints(chk, s, t)
         },
     )
-}
-
-/// What a node says of `t =?= s`.
-fn says_pair(t: ExprId, s: ExprId) -> [Piece; 3] {
-    [Piece::Term(t), Piece::Text(" =?= "), Piece::Term(s)]
 }
 
 /// `tryUnificationHints t s`: a hint whose pattern matches `t =?= s` at reducible
@@ -1294,10 +1283,10 @@ fn try_hint_candidate<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<bool> {
-    let says = || {
-        let [t, s] = [t, s].map(Piece::Term);
+    let says = |_: &mut Checker<'_, C>, _: &R<bool>| {
+        let [t, is, s] = Piece::pair(t, s);
         let (hint, at) = (Piece::Text("hint "), Piece::Text(" at "));
-        [hint, Piece::Name(c), at, t, Piece::Text(" =?= "), s]
+        Ok([hint, Piece::Name(c), at, t, is, s])
     };
     trace::node_after(chk, Class::Hint, says, |chk| {
         check_point(chk, |chk| try_hint(chk, c, t, s))
@@ -1833,7 +1822,7 @@ fn try_heuristic<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
     trace::node(
         chk,
         Class::Delta,
-        || says_pair(t, s),
+        || Piece::pair(t, s),
         |chk| {
             chk.count(crate::Counted::DefEqHeuristic, c);
             check_point(chk, |chk| {

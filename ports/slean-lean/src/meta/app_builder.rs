@@ -35,9 +35,6 @@ names! {
     N_EQ_FALSE_PRIME = "eq_false'";
     N_IMPLIES_CONGR = "implies_congr";
     N_MONAD = "Monad";
-    pub(super) C_APP_BUILDER = "Meta.appBuilder";
-    pub(super) C_APP_BUILDER_RESULT = "Meta.appBuilder.result";
-    pub(super) C_APP_BUILDER_ERROR = "Meta.appBuilder.error";
 }
 
 fn levels(us: Vec<Level>) -> List<Level> {
