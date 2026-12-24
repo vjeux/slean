@@ -728,19 +728,12 @@ pub fn toolchain2_dir_go(
     pos: lean_types::init::prelude::PosRaw,
 ) -> FilePath {
     use lean_types::init::prelude::PosRawApi;
-    // (`pos.get'` and `pos.next'`: a position inside a character has the default one, `A`, and the next is a byte on)
-    let at = pos
-        .byte_idx()
-        .saturating_usize()
-        .min(toolchain.as_str().len());
-    let rest = &toolchain.as_bytes()[at..];
-    let inside = rest.iter().take_while(|b| (**b as i8) < -0x40).count();
-    let text = str::from_utf8(&rest[inside..]).expect("a string from the start of a character on");
-    let default = "A".repeat(inside);
+    let text = toolchain.as_str();
+    let (at, inside) = crate::util::string::from_a_place(text, pos.byte_idx().saturating_usize());
     path(&format!(
-        "{}{default}{}",
+        "{}{inside}{}",
         acc.as_str(),
-        toolchain_dir_name(text)
+        toolchain_dir_name(text.get(at..).unwrap_or_default())
     ))
 }
 
