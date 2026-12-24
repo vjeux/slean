@@ -232,58 +232,12 @@ pub fn get_bin_op(e: &Expr) -> LOption<Expr> {
 #[allow(dead_code)]
 fn _uses(_: Nat) {}
 
-/// `(e.find? p).isSome`: whether a subterm of `e` satisfies `p`, shared subterms visited once.
-pub(crate) fn find_any(e: &Expr, p: impl Fn(&Expr) -> bool) -> bool {
-    use lean_types::lean::expr::ExprView;
-    let mut visited = slean_base::hash::table::FxHashSet::default();
-    let mut stack = vec![e.clone()];
-    while let Some(x) = stack.pop() {
-        if !visited.insert(x.obj().addr()) {
-            continue;
-        }
-        if p(&x) {
-            return true;
-        }
-        match x.view() {
-            ExprView::Mdata { expr, .. } => stack.push(expr.clone()),
-            ExprView::App { r#fn, arg } => {
-                stack.push(r#fn.clone());
-                stack.push(arg.clone());
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                stack.push(binder_type.clone());
-                stack.push(body.clone());
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                stack.push(r#type.clone());
-                stack.push(value.clone());
-                stack.push(body.clone());
-            }
-            ExprView::Proj { r#struct, .. } => stack.push(r#struct.clone()),
-            _ => {}
-        }
-    }
-    false
-}
-
 /// `eraseIrrelevantMData e`: the `mdata` nodes erased outside `let` and `λ` (whose bodies keep
 /// theirs), by `Core.transform`.
 pub fn erase_irrelevant_mdata(m: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
     use crate::meta::transform::{Step, core_transform};
     use lean_types::lean::expr::ExprView;
-    if !find_any(&e, |x| {
-        matches!(x.view(), lean_types::lean::expr::ExprView::Mdata { .. })
-    }) {
+    if slean_leanobj::for_each::find(&e, |x| matches!(x.view(), ExprView::Mdata { .. })).is_none() {
         return Ok(e);
     }
     let mut pre = |_: &mut lean_types::monad::CoreM<'_>, e: &Expr| -> Res<Step> {
@@ -325,7 +279,7 @@ pub fn replace_pre_match_cond(
 ) -> Res<lean_types::lean::meta::tactic::simp::types::Result> {
     use crate::meta::transform::{Step, core_transform};
     use lean_types::lean::meta::tactic::simp::types::{Result as SResult, ResultApi};
-    if !find_any(&e, is_pre_match_cond) {
+    if slean_leanobj::for_each::find(&e, is_pre_match_cond).is_none() {
         return Ok(SResult::mk(e, lean_types::Option::none(), true));
     }
     let mut pre = |_: &mut lean_types::monad::CoreM<'_>, x: &Expr| -> Res<Step> {

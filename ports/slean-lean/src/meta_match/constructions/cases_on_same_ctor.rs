@@ -283,42 +283,6 @@ pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: 
     Ok(())
 }
 
-/// `occursOrInType lctx e t` (`Lean/Meta/SameCtorUtils.lean`).
-fn occurs_or_in_type(
-    lctx: &lean_types::lean::local_context::LocalContext,
-    e: &Expr,
-    t: &Expr,
-) -> bool {
-    use lean_obj::Value;
-    // The expression and the local context are the closure's captures (spec 003 FR13).
-    let caps = vec![e.clone().into_obj(), lctx.clone().into_obj()];
-    let p =
-        lean_obj::closure::Closure::from_fn_with(caps, 1, |caps, mut args: Vec<lean_obj::Obj>| {
-            let e2 = Expr::cast_ref(&caps[0]);
-            let lctx = lean_types::lean::local_context::LocalContext::cast_ref(&caps[1]);
-            let s = Expr::from_obj(args.pop().expect("one argument"));
-            let r = match s.view() {
-                ExprView::Fvar { fvar_id } => {
-                    match crate::data::vocab::local_context::find_q(lctx.clone(), fvar_id.clone())
-                        .get()
-                    {
-                        Some(decl) => {
-                            use crate::meta::basic::LocalDeclExt;
-                            s == *e2
-                                || crate::data::util::find_expr::occurs(e2.clone(), decl.type_())
-                        }
-                        None => s == *e2,
-                    }
-                }
-                _ => s == *e2,
-            };
-            lean_obj::Obj::boxed(r as usize)
-        });
-    crate::data::util::find_expr::find_q(&p.into_obj(), t)
-        .get()
-        .is_some()
-}
-
 /// `occursInCtorTypeMask ctorName`.
 fn occurs_in_ctor_type_mask(m: &mut MetaM<'_>, ctor_name: &Name) -> R<Vec<bool>> {
     let ctor_info = get_const_info_ctor(m, ctor_name)?;
@@ -337,7 +301,7 @@ fn occurs_in_ctor_type_mask(m: &mut MetaM<'_>, ctor_name: &Name) -> R<Vec<bool>>
                 let lctx = m.lctx().clone();
                 Ok(ys
                     .iter()
-                    .map(|y| occurs_or_in_type(&lctx, y, &ctor_ret))
+                    .map(|y| crate::meta::small_utils::occurs_or_in_type(&lctx, y, &ctor_ret))
                     .collect())
             })
         },

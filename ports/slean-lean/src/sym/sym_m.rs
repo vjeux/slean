@@ -82,60 +82,17 @@ pub fn unfold_reducible_step(m: &mut MetaM<'_>, e: Expr) -> Res<TransformStep> {
     }
 }
 
-/// `e.find? p` (`Lean/Util/FindExpr.lean`) reduced to whether some subterm satisfies `p`:
-/// every subterm is visited once (by address), in any order.
-pub(crate) fn exists_subterm(e: &Expr, p: &mut impl FnMut(&Expr) -> bool) -> bool {
-    let mut seen = slean_base::hash::table::FxHashSet::default();
-    let mut todo = vec![e.clone()];
-    while let Some(e) = todo.pop() {
-        if !seen.insert(e.obj().addr()) {
-            continue;
-        }
-        if p(&e) {
-            return true;
-        }
-        match e.view() {
-            ExprView::App { r#fn, arg } => {
-                todo.push(arg.clone());
-                todo.push(r#fn.clone());
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                todo.push(body.clone());
-                todo.push(binder_type.clone());
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                todo.push(body.clone());
-                todo.push(value.clone());
-                todo.push(r#type.clone());
-            }
-            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
-            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
-            _ => {}
-        }
-    }
-    false
-}
-
 /// `isUnfoldReducibleTarget e`: `e` mentions an unfold-reducible constant.
 #[lean_obj::lean_export("Lean.Meta.Sym.isUnfoldReducibleTarget", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn is_unfold_reducible_target(c: &mut CoreM<'_>, e: &Expr) -> Res<bool> {
     let env = c.env();
-    Ok(exists_subterm(e, &mut |e| match e.view() {
+    let is_candidate = |e: &Expr| match e.view() {
         ExprView::Const { decl_name, .. } => {
             is_unfold_reducible_candidate(env.clone(), decl_name.clone())
         }
         _ => false,
-    }))
+    };
+    Ok(slean_leanobj::for_each::find(e, is_candidate).is_some())
 }
 
 /// Runs `k` on `share`, a hash-consing state, and returns its value or its error and the new
@@ -840,7 +797,7 @@ pub fn fold_projs(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     use crate::meta::basic::MetaOps;
     use crate::meta::transform::Step;
     use lean_types::lean::structure::StructureInfoApi;
-    if !exists_subterm(&e, &mut |e| matches!(e.view(), ExprView::Proj { .. })) {
+    if slean_leanobj::for_each::find(&e, |e| matches!(e.view(), ExprView::Proj { .. })).is_none() {
         return Ok(e);
     }
     let mut post = |m: &mut MetaM<'_>, e: &Expr| -> Res<Step> {

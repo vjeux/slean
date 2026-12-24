@@ -360,40 +360,6 @@ pub fn root_goals(t: &InfoTree) -> Vec<(ContextInfo, Vec<MVarId>, Position)> {
         .collect()
 }
 
-/// The constants `e` mentions (`Expr.getUsedConstantsAsSet`, as a list).
-fn constants_of(e: &Expr, out: &mut Vec<Name>) {
-    use lean_types::lean::expr::ExprView;
-    match e.view() {
-        ExprView::Const { decl_name, .. } => out.push(decl_name.clone()),
-        ExprView::App { r#fn, arg } => {
-            constants_of(r#fn, out);
-            constants_of(arg, out);
-        }
-        ExprView::Lam {
-            binder_type, body, ..
-        }
-        | ExprView::ForallE {
-            binder_type, body, ..
-        } => {
-            constants_of(binder_type, out);
-            constants_of(body, out);
-        }
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => {
-            constants_of(r#type, out);
-            constants_of(value, out);
-            constants_of(body, out);
-        }
-        ExprView::Mdata { expr, .. } => constants_of(expr, out),
-        ExprView::Proj { r#struct, .. } => constants_of(r#struct, out),
-        _ => {}
-    }
-}
-
 /// `TacticInfo.getUsedConstantsAsSet.toArray`: the constants of the assignments of the goals
 /// before the tactic, and of the metavariables those mention, transitively (in the metavariable
 /// context after it), in `NameSet` order (`Name.quickCmp`).
@@ -414,22 +380,10 @@ pub fn used_constants(i: &lean_types::lean::elab::info_tree::types::TacticInfo) 
             break;
         }
         for a in &assignments {
-            constants_of(a, &mut acc);
+            acc.extend(slean_lean::data::util::fold_consts::constants(a));
         }
-        mvars = assignments
-            .iter()
-            .flat_map(|a| {
-                use lean_types::lean::util::collect_m_vars::StateApi as _;
-                let s = slean_lean::data::util::collect_mvars::collect_mvars(
-                    slean_lean::lean_globals::lean::util::collect_m_vars::INST_INHABITED_STATE
-                        .get()
-                        .default()
-                        .clone(),
-                    a.clone(),
-                );
-                s.result().iter().cloned().collect::<Vec<_>>()
-            })
-            .collect();
+        let mvars_of = slean_lean::data::util::collect_mvars::collect_mvars_of;
+        mvars = assignments.iter().flat_map(mvars_of).collect();
     }
     acc.sort_by(slean_rt::containers::name::quick_cmp);
     acc.dedup_by(|a, b| slean_rt::containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal);

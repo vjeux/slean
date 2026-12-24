@@ -448,13 +448,13 @@ pub fn find_match_to_split_q(
                             .clone()
                     }
                 };
-                let hit = crate::sym::sym_m::exists_subterm(&alt, &mut |s: &Expr| {
+                let hit = slean_leanobj::for_each::find(&alt, |s| {
                     decl_names
                         .iter()
                         .any(|d| crate::data::vocab::expr::is_app_of(s, d))
                         && crate::data::vocab::expr::has_loose_bvars(s)
                 });
-                if hit {
+                if hit.is_some() {
                     return 0;
                 }
             }
@@ -538,7 +538,7 @@ names! {
 /// `simpEqnType.collect e`: the equation proofs bound by `namedPattern`s in `e`.
 fn simp_eqn_type_collect(e: &Expr) -> Vec<FVarId> {
     let mut out: Vec<FVarId> = Vec::new();
-    let _ = crate::sym::sym_m::exists_subterm(e, &mut |s: &Expr| {
+    let _ = slean_leanobj::for_each::find(e, |s| {
         if crate::data::vocab::expr::is_app_of_arity(
             s,
             NAMED_PATTERN.get(),
@@ -658,11 +658,11 @@ type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
 /// equation with a side that is a free variable outside it.
 pub fn save_eqn_is_irrelevant(set: &FVarIdSet, ty: &Expr) -> bool {
     use slean_rt::containers::tree_set::TreeSetExt;
-    let mentions = crate::sym::sym_m::exists_subterm(ty, &mut |e: &Expr| match e.view() {
+    let mentioned = slean_leanobj::for_each::find(ty, |e| match e.view() {
         ExprView::Fvar { fvar_id } => set.contains(fvar_cmp, fvar_id),
         _ => false,
     });
-    if !mentions {
+    if mentioned.is_none() {
         return true;
     }
     match crate::data::util::recognizers::eq_q(ty).get() {

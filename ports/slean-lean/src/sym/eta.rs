@@ -216,7 +216,7 @@ pub fn eta_reduce_with_cache(
 #[lean_obj::lean_export("Lean.Meta.Sym.etaReduceAll", boxed)]
 pub fn eta_reduce_all(c: &mut lean_types::monad::CoreM<'_>, e: Expr) -> Res<Expr> {
     use slean_rt::containers::HashMapExt;
-    if !crate::sym::sym_m::exists_subterm(&e, &mut |e| is_eta_reducible(e)) {
+    if slean_leanobj::for_each::find(&e, is_eta_reducible).is_none() {
         return Ok(e);
     }
     let mut st = Cache::empty();
