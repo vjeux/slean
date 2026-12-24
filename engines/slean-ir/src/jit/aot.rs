@@ -526,26 +526,6 @@ impl Translator<'_, '_> {
         Ok(self.b.ins().load(ty, NOTRAP, addr, 0))
     }
 
-    /// spec 015 FR48: whether `f` is a constant this object computes once (its once cell and
-    /// initializer), whose read [`Translator::get`] defers to the variable's uses.
-    pub(super) fn once_constant(&mut self, f: &Name) -> bool {
-        self.jit.is_aot()
-            && self
-                .jit
-                .unit()
-                .consts
-                .get(&intern(f))
-                .is_some_and(|c| c.once.is_some())
-    }
-
-    /// The value of `f`, a constant this object computes once ([`Self::once_constant`]), read
-    /// here.
-    pub(super) fn once_constant_value(&mut self, f: &Name) -> Option<ir::Value> {
-        let c = self.jit.unit().consts.get(&intern(f)).cloned()?;
-        let once = c.once?;
-        Some(self.once_local(c.value, once, &c.ty))
-    }
-
     /// `lean_*_once(&value, &cell, init)`: the value, computed by `init` the first time.
     fn once(&mut self, value: ir::Value, cell: DataId, init: FuncId, t: &IrType) -> ir::Value {
         let ty = cl_ty(t);
@@ -2173,7 +2153,11 @@ fn module_constants_table(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String
                     return Err(format!("{d} is not a constant it defines"));
                 }
                 // (one built from literals has its value from the start)
-                t.once_constant_value(d);
+                let c = &t.jit.unit().consts[&intern(d)];
+                if let Some(once) = c.once {
+                    let (value, ty) = (c.value, c.ty.clone());
+                    t.once_local(value, once, &ty);
+                }
             }
             t.b.ins().return_(&[]);
             Ok(())

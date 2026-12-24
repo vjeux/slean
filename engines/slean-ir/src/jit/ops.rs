@@ -151,14 +151,8 @@ pub(super) fn code(f: CFn) -> Option<Code> {
                 let i = t.unbox_small(a[1]);
                 t.array_elem(a[0], i, false)
             },
-            ArrayOp::Get => |t, a| {
-                let default = ArrayDefault::Value(a[0]);
-                t.array_get(default, a[1], a[2], true, a.known(2).small)
-            },
-            ArrayOp::GetBorrowed => |t, a| {
-                let default = ArrayDefault::Value(a[0]);
-                t.array_get(default, a[1], a[2], false, a.known(2).small)
-            },
+            ArrayOp::Get => |t, a| t.array_get(a[0], a[1], a[2], true, a.known(2).small),
+            ArrayOp::GetBorrowed => |t, a| t.array_get(a[0], a[1], a[2], false, a.known(2).small),
             ArrayOp::USet => |t, a| t.array_uset(a[0], a[1], a[2]),
             ArrayOp::FSet => |t, a| {
                 let i = t.unbox_small(a[1]);
@@ -241,13 +235,6 @@ enum IntArith {
     Add,
     Sub,
     Mul,
-}
-
-/// `a[i]!`'s default value: a value, or a variable bound to a constant computed once (spec 015
-/// FR48), read only when the index is out of bounds.
-pub(super) enum ArrayDefault {
-    Value(ir::Value),
-    Var(crate::types::VarId),
 }
 
 /// spec 047 FR3: what is known of a natural number argument of an inline primitive.
@@ -957,10 +944,10 @@ impl Translator<'_, '_> {
     }
 
     /// `lean_array_get` / `lean_array_get_borrowed`; `small`: the index is known small (spec 047
-    /// FR3: no tag test). `def` is read in the out-of-bounds path alone (spec 015 FR48).
-    pub(super) fn array_get(
+    /// FR3: no tag test).
+    fn array_get(
         &mut self,
-        def: ArrayDefault,
+        def: ir::Value,
         a: ir::Value,
         i: ir::Value,
         owned: bool,
@@ -989,10 +976,6 @@ impl Translator<'_, '_> {
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(panic);
         let v = self.cold_code(|t| {
-            let def = match def {
-                ArrayDefault::Value(v) => v,
-                ArrayDefault::Var(x) => t.get(x),
-            };
             t.inc(def, 1, true);
             let v = t.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64);
             t.count_all(&counts);
