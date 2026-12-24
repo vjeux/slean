@@ -977,6 +977,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                others: None,
                 pss_anon_kb: None,
             },
             declined: None,

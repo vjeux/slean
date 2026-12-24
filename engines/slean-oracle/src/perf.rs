@@ -14,6 +14,7 @@
 //! Copyright 2026 Christopher Chedeau).
 
 use crate::corpus::{self, Ctx, Item, Mode, Status, Task};
+use crate::machine::busy_beside;
 use crate::process::{self, Exit, Spec, Usage};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -135,12 +136,15 @@ pub const MAJOR_FAULTS_LIMIT: u64 = 100;
 
 impl Best {
     /// The best of the runs that read nothing significant from disk (`None` if every run did,
-    /// or there is none).
+    /// or there is none), and of those beside which the machine did nothing else, if there are any (spec 004 FR7).
     pub fn of(runs: &[Usage]) -> Option<Best> {
-        let runs: Vec<&Usage> = runs
+        let mut runs: Vec<&Usage> = runs
             .iter()
             .filter(|u| u.major_faults <= MAJOR_FAULTS_LIMIT)
             .collect();
+        if runs.iter().any(|u| busy_beside(u.others).is_none()) {
+            runs.retain(|u| busy_beside(u.others).is_none());
+        }
         if runs.is_empty() {
             return None;
         }
@@ -484,6 +488,15 @@ pub fn measure_sides(
                     "{side}: every run read from disk (more than {MAJOR_FAULTS_LIMIT} major page faults), so no time is reported"
                 ));
             }
+            let beside = usages[k][s].iter().map(|u| busy_beside(u.others));
+            if let Some(said) = beside
+                .collect::<Option<Vec<_>>>()
+                .and_then(|all| all.into_iter().next())
+            {
+                item.notes.push(format!(
+                    "{side}: its time is no measurement: beside every run {said}"
+                ));
+            }
         }
     }
     let now = std::time::SystemTime::now()
@@ -732,6 +745,7 @@ mod tests {
             instructions: Some((wall * 1e9) as u64),
             cycles: None,
             load1: None,
+            others: None,
             pss_anon_kb: None,
         }
     }
@@ -756,6 +770,23 @@ mod tests {
         );
         let b = Best::of(&[run(3.0, 0), run(2.5, 0), run(2.7, 1)]).unwrap();
         assert_eq!((b.wall_s, b.instructions), (2.5, 2_500_000_000));
+    }
+
+    /// spec 004 FR7: a run that something else on the machine ran beside is the best only where every run is such a one, however
+    /// fast it was; and a run that doesn't know what ran beside it counts as before.
+    #[test]
+    fn a_run_beside_other_work_isn_t_the_best() {
+        let beside = |wall: f64, busy: Option<f64>| Usage {
+            others: busy.map(|busy| crate::machine::Others { busy, of: 176 }),
+            ..run(wall, 0)
+        };
+        let much = Some(170.0);
+        let best = |runs: &[Usage]| Best::of(runs).unwrap().wall_s;
+        assert_eq!(
+            best(&[beside(1.0, much), beside(3.0, Some(0.2)), beside(2.0, None)]),
+            2.0
+        );
+        assert_eq!(best(&[beside(1.5, much), beside(1.0, much)]), 1.0);
     }
 
     /// spec 004 FR39: a run that read the program from disk is never a program's time; when
