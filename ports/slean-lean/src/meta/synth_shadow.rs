@@ -1062,19 +1062,19 @@ fn lean_cache_find(
         AbstractMVarsResultApi as _, SynthInstanceCacheEntryApi as _, SynthInstanceCacheKeyApi as _,
     };
     use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
-    let mut memo = FxHashMap::default();
+    let mut keys = FxHashMap::default();
     let base_key = state(chk).lean.base_key.clone();
     let base_key = base_key
         .with_synth_pending_depth(lean_obj::Nat::from_u64(q.synth_pending_depth().into()))
         .with_max_result_size(lean_obj::Nat::from_u64(q.max_result_size() as u64));
     // A key of Meta's: the type and the local instances, if they can be written as Lean's terms.
     let key = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-               memo: &mut FxHashMap<ExprId, Expr>,
+               keys: &mut FxHashMap<ExprId, Expr>,
                ty: ExprId,
                insts: &[(NameId, ExprId)]| {
-        let ty = encode(chk, ty, memo)?;
+        let ty = encode_key(chk, ty, keys)?;
         let insts = insts.iter().map(|&(c, f)| {
-            let f = encode(chk, f, memo)?;
+            let f = encode_key(chk, f, keys)?;
             Some(LocalInstance::mk(chk.ctx.name_obj(&chk.st, c), f))
         });
         let insts = lean_obj::LArray::from_vec(insts.collect::<Option<Vec<_>>>()?);
@@ -1083,7 +1083,7 @@ fn lean_cache_find(
     // The local instances are those of where the engine stands: a pending metavariable's are its
     // declaration's, not the question's (`synthPending` resolves under `withLCtx mvarDecl.lctx
     // mvarDecl.localInstances`).
-    let raw = key(chk, &mut memo, q.key(), q.local_insts());
+    let raw = key(chk, &mut keys, q.key(), q.local_insts());
     if let Some(e) = raw.as_ref().and_then(|k| state(chk).lean.find(k)) {
         return Ok(Ok(decode_entry_answer(chk, &e, &[])));
     }
@@ -1095,8 +1095,8 @@ fn lean_cache_find(
         _ => None,
     };
     let norm = norm.and_then(|n| {
-        let k = key(chk, &mut memo, n.norm_type, &n.canon_local_insts)?;
-        let types = n.types.iter().map(|&t| encode(chk, t, &mut memo));
+        let k = key(chk, &mut keys, n.norm_type, &n.canon_local_insts)?;
+        let types = n.types.iter().map(|&t| encode_key(chk, t, &mut keys));
         let types = lean_obj::LArray::from_vec(types.collect::<Option<Vec<Expr>>>()?);
         Some((k.with_norm_f_var_types(types), n.idx2fvar))
     });
@@ -1104,6 +1104,7 @@ fn lean_cache_find(
         && let Some(e) = state(chk).lean.find(k)
     {
         // Re-instantiated with the closure's variables, it also goes under the raw key, and is the answer as it stands there.
+        let mut memo = FxHashMap::default();
         let names = xs.iter().map(|&x| encode(chk, x, &mut memo));
         if let (Some(raw), Some(names)) = (raw, names.collect::<Option<Vec<Expr>>>()) {
             let names = lean_obj::LArray::from_vec(names);
