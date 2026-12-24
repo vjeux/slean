@@ -39,6 +39,7 @@ verdict, but for those that `EXPORTS_APART` in `xtask/src/soundness_corpus.rs` l
 3. `after/` is copied over the package, and `lake build` runs again.
 4. Each `Check*.lean`, by `lake env lean`, by `lake build`, and in the same language server and REPL:
    the exit code and the `#print axioms` lines must be stock Lean's (for the REPL, stock `lean`'s).
+5. `lake build` of each `Replay*.lean`, and `leanchecker` of its module: the exit code must be stock Lean's.
 
 Use one for what a single file cannot reach: a library `lean` loads, or a module that changes between
 two runs. `--filter packages/<name>` runs one alone.

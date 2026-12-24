@@ -203,6 +203,7 @@ fn setup() {
             id: bound_session,
             hold,
             hold_init: hold,
+            own_process: |_, _| Ok(()),
         });
     });
 }

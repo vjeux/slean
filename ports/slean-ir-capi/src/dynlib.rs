@@ -80,17 +80,6 @@ fn own_library_package(file: &str) -> Option<String> {
     (!package.is_empty()).then(|| package.to_string())
 }
 
-/// spec 044 FR43: the error of a run that is about to load the library `name` in a process it shares with
-/// others, which would find its functions: the run leaves, to start over in a process of its own; or
-/// it can't any more, and its next one will have such a process.
-fn not_here(name: &str) -> String {
-    if slean_rt::session::leave("a native library") {
-        return "the run of this file is over".into();
-    }
-    let why = slean_rt::runs::too_late("loads a library");
-    format!("error loading library, {name}: {why}")
-}
-
 /// `Dynlib.load : System.FilePath → IO Dynlib`: `path` borrowed. spec 035 FR10: slean's own
 /// `libleanshared` (the toolchain's `lib/lean/libLake_shared.so` and Lean's other shared libraries
 /// are names of it) is this process: a second slean, with a runtime of its own, is never loaded;
@@ -105,8 +94,9 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
     let h = unsafe {
         let file = lean_string_cstr(path) as *const c_char;
         let name = CStr::from_ptr(file).to_string_lossy().into_owned();
-        if slean_rt::session::shares_process() {
-            return io_error(&not_here(&name));
+        // spec 044 FR43: others in this process would find its functions
+        if let Err(why) = slean_rt::runs::own_process("a native library", "loads a library") {
+            return io_error(&format!("error loading library, {name}: {why}"));
         }
         if slean_ir::abi::is_slean_library(std::path::Path::new(&name)) {
             // The package the name stands for (`libLake_shared` for Lake) is this process's:
@@ -129,7 +119,11 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
                 })?;
                 let mut now = Object::libraries();
                 now.retain(|o| !before.contains(o));
-                plugin::came_along(Path::new(&name), &now)?;
+                if let Err(why) = plugin::came_along(Path::new(&name), &now) {
+                    // (whoever takes the error would find its functions, and the next load of the file would be none)
+                    objects::unload(handle);
+                    return Err(why);
+                }
                 Ok(handle)
             })
         }

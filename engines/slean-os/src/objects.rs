@@ -337,6 +337,16 @@ mod elf {
         gnu_hash: *const u32,
         /// Its two tables of what the loader writes into it: where each is, and its size in bytes.
         relocations: [(*const libc::Elf64_Rela, usize); 2],
+        /// What the loader has made read-only once it had written there: whole pages.
+        read_only: (usize, usize),
+    }
+
+    /// A place of an object's into which the loader writes what a symbol leads to.
+    struct Reference {
+        symbol: u32,
+        kind: u32,
+        place: usize,
+        addend: usize,
     }
 
     const NEEDED: u64 = 1;
@@ -355,8 +365,17 @@ mod elf {
             let part = headers(info)
                 .iter()
                 .find(|p| p.p_type == libc::PT_DYNAMIC)?;
+            let whole = |at: usize| at & !(crate::page_size() - 1);
+            let mut headers = headers(info).iter();
+            let read_only = headers.find(|p| p.p_type == libc::PT_GNU_RELRO);
+            let read_only = read_only.map_or((0, 0), |p| {
+                let at = base + p.p_vaddr as usize;
+                (whole(at), whole(at + p.p_memsz as usize))
+            });
             // SAFETY: the dynamic section of a loaded object, which ends with a pair of tag 0.
-            unsafe { Dynamic::at(base, (base + part.p_vaddr as usize) as *const [u64; 2]) }
+            let dynamic =
+                unsafe { Dynamic::at(base, (base + part.p_vaddr as usize) as *const [u64; 2]) };
+            dynamic.map(|d| Dynamic { read_only, ..d })
         }
 
         /// # Safety
@@ -380,6 +399,7 @@ mod elf {
                 symbols: at(SYMTAB)? as *const libc::Elf64_Sym,
                 gnu_hash: at(GNU_HASH).unwrap_or(0) as *const u32,
                 relocations: [table(at(RELA), RELASZ), table(at(JMPREL), PLTRELSZ)],
+                read_only: (0, 0),
             })
         }
 
@@ -489,12 +509,11 @@ mod elf {
             }
         }
 
-        /// Each name that the loader looks up for the object, `object`, for what its code calls and reads by a name, with where that
-        /// leads ([`Held::bound`]).
+        /// Every place of the object's into which the loader writes what a symbol leads to.
         ///
         /// # Safety
         /// The object is still loaded.
-        pub(super) unsafe fn bound(self, object: &Object) -> Vec<(CString, Leads)> {
+        unsafe fn references(self) -> Vec<Reference> {
             let mut all = Vec::new();
             for (table, size) in self.relocations {
                 for i in 0..size / size_of::<libc::Elf64_Rela>() {
@@ -503,33 +522,46 @@ mod elf {
                     // fits: the halves of 64 bits
                     let (symbol, kind) = ((entry.r_info >> 32) as u32, entry.r_info as u32);
                     // (0 is no symbol: a place that only moves with the object)
-                    if symbol == 0 {
-                        continue;
+                    if symbol != 0 {
+                        all.push(Reference {
+                            symbol,
+                            kind,
+                            place: self.base + entry.r_offset as usize,
+                            addend: entry.r_addend as usize,
+                        });
                     }
-                    if ![A_POINTER, AN_ENTRY, A_FUNCTIONS_ENTRY].contains(&kind) {
-                        all.push((symbol, Leads::Unsaid));
-                        continue;
-                    }
-                    let place = (self.base + entry.r_offset as usize) as *const usize;
-                    // SAFETY: a word of the object's own, which the entry names.
-                    let there = unsafe { place.read_unaligned() };
-                    let at = there.wrapping_sub(entry.r_addend as usize);
-                    // (a function that hasn't been called yet leads into the object's own code that asks the loader)
-                    let own = || {
-                        // SAFETY: the object is loaded (the caller's contract).
-                        unsafe { self.find(self.name(symbol).to_bytes()) }.flatten()
-                    };
-                    let waits = kind == A_FUNCTIONS_ENTRY && object.has(at) && own() != Some(at);
-                    all.push((
-                        symbol,
-                        if waits {
-                            Leads::AtFirstCall
-                        } else {
-                            Leads::To(at)
-                        },
-                    ));
                 }
             }
+            all
+        }
+
+        /// Each name that the loader looks up for the object, `object`, for what its code calls and reads by a name, with where that
+        /// leads ([`Held::bound`]).
+        ///
+        /// # Safety
+        /// The object is still loaded.
+        pub(super) unsafe fn bound(self, object: &Object) -> Vec<(CString, Leads)> {
+            // SAFETY: the object is loaded (the caller's contract).
+            let references = unsafe { self.references() }.into_iter();
+            let leads = |r: Reference| {
+                if !AN_ADDRESS_OF.contains(&r.kind) {
+                    return (r.symbol, Leads::Unsaid);
+                }
+                // SAFETY: a word of the object's own, which the entry names.
+                let there = unsafe { (r.place as *const usize).read_unaligned() };
+                let at = there.wrapping_sub(r.addend);
+                // (a function that hasn't been called yet leads into the object's own code that asks the loader)
+                let own = || {
+                    // SAFETY: the object is loaded (the caller's contract).
+                    unsafe { self.find(self.name(r.symbol).to_bytes()) }.flatten()
+                };
+                let waits = r.kind == A_FUNCTIONS_ENTRY && object.has(at) && own() != Some(at);
+                match waits {
+                    true => (r.symbol, Leads::AtFirstCall),
+                    false => (r.symbol, Leads::To(at)),
+                }
+            };
+            let mut all: Vec<_> = references.map(leads).collect();
             all.sort_unstable();
             all.dedup();
             all.into_iter()
@@ -539,6 +571,50 @@ mod elf {
                 })
                 .filter(|(name, _)| !name.is_empty())
                 .collect()
+        }
+
+        /// Makes each name that `to` gives an address lead there, from every place of the object's ([`Held::lead`]).
+        ///
+        /// # Safety
+        /// As [`Held::lead`]'s.
+        pub(super) unsafe fn lead(self, to: &dyn Fn(&CStr) -> Option<usize>) -> bool {
+            // SAFETY: the object is loaded (the caller's contract).
+            let references = unsafe { self.references() };
+            let mut words = Vec::new();
+            for r in references {
+                // SAFETY: a symbol of the object's table, and its name in the string table.
+                let Some(at) = to(unsafe { self.name(r.symbol) }) else {
+                    continue;
+                };
+                if !AN_ADDRESS_OF.contains(&r.kind) {
+                    return false;
+                }
+                words.push((r.place, at.wrapping_add(r.addend)));
+            }
+            // (where the loader has written into a part that isn't, it had made that writable for a while)
+            let parts = writable_parts(self.base);
+            let is_datas = |at: usize| {
+                parts
+                    .iter()
+                    .any(|p| p.start <= at && at + size_of::<usize>() <= p.end)
+            };
+            if !words.iter().all(|(place, _)| is_datas(*place)) {
+                return false;
+            }
+            let (from, end) = self.read_only;
+            let is_read_only = |place: usize| place < end && from < place + size_of::<usize>();
+            let opens = words.iter().any(|(place, _)| is_read_only(*place));
+            // SAFETY: whole pages of the object's data, which the loader made read-only once it had written there.
+            if opens && !unsafe { crate::writable(from as *mut u8, end - from) } {
+                return false;
+            }
+            for (place, word) in words {
+                // SAFETY: a word of the object's own, which the entry names. Its code reads it at once, and either is right (the caller's
+                // contract).
+                unsafe { (place as *mut usize).write_unaligned(word) };
+            }
+            // SAFETY: as above.
+            !opens || unsafe { crate::read_only(from as *mut u8, end - from) }
         }
 
         /// Each name under which others find something in the object, with where that is.
@@ -598,6 +674,9 @@ mod elf {
     #[cfg(target_arch = "aarch64")]
     const A_FUNCTIONS_ENTRY: u32 = 1026;
 
+    /// The kinds that write a symbol's address.
+    const AN_ADDRESS_OF: [u32; 3] = [A_POINTER, AN_ENTRY, A_FUNCTIONS_ENTRY];
+
     struct Gnu {
         buckets: u32,
         first: u32,
@@ -606,6 +685,17 @@ mod elf {
         filter: *const u64,
         table: *const u32,
         chains: *const u32,
+    }
+
+    /// The parts of the object at `base` into which its own code may write, but for what the loader closes once it has written there.
+    fn writable_parts(base: usize) -> Vec<Range<usize>> {
+        let part = |p: &libc::Elf64_Phdr| {
+            let at = base + p.p_vaddr as usize;
+            at..at + p.p_memsz as usize
+        };
+        let is = |p: &&libc::Elf64_Phdr| p.p_type == libc::PT_LOAD && p.p_flags & libc::PF_W != 0;
+        let of = |info: &libc::dl_phdr_info| headers(info).iter().filter(is).map(part).collect();
+        each(|info| (info.dlpi_addr as usize == base).then(|| of(info))).unwrap_or_default()
     }
 
     /// What the object at `base` says of itself, if it is there.
@@ -720,6 +810,25 @@ impl Held {
         {
             let _ = object;
             None
+        }
+    }
+
+    /// Makes each name that `to` gives an address lead there, from every place in `object`, which this holds, where the loader has
+    /// written what the name leads to, or would at a function's first call ([`Held::bound`]). Says whether that's done, else nothing is:
+    /// where a place holds something else of the name than its address, or isn't in a part that may be written, and on a system where
+    /// the object's image doesn't tell the places.
+    ///
+    /// # Safety
+    /// What is at each address is what the object's code takes the name for, as what the name leads to so far is: code of it that runs
+    /// meanwhile gets the one or the other.
+    pub unsafe fn lead(&self, object: &Object, to: &dyn Fn(&CStr) -> Option<usize>) -> bool {
+        #[cfg(target_os = "linux")]
+        // SAFETY: the object is held; the rest is the caller's contract.
+        return elf::dynamic_of(object.base).is_some_and(|d| unsafe { d.lead(to) });
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = (object, to);
+            false
         }
     }
 
@@ -917,6 +1026,15 @@ pub fn load(path: &CStr, now: bool) -> Result<*mut c_void, String> {
         true => Err(last_error().unwrap_or_default()),
         false => Ok(handle),
     }
+}
+
+/// Lets a library go that [`load`] has loaded.
+///
+/// # Safety
+/// `handle` is what that gave, and nobody uses it or anything of the library's any more.
+pub unsafe fn unload(handle: *mut c_void) {
+    // SAFETY: the caller's.
+    unsafe { close(handle) };
 }
 
 /// The handle of the process: what [`symbol`] finds is what a lookup with it does. [`load`]'s other half for slean's own

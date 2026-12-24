@@ -1,0 +1,12 @@
+# A precompiled library whose initializer reads what Lake's own initializers set: stock Lean has loaded Lake's library before it. It has no C
+# code, so slean's `lean` keeps it in memory, where that library isn't asked for. (packages/lakes_functions_from_c has the same with C code.)
+name = "lakes_initializers"
+defaultTargets = ["InMemory"]
+
+[[lean_lib]]
+name = "InMemory"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckInMemory"]
