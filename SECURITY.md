@@ -61,4 +61,4 @@ project is running untrusted code; the protections above are about files loaded 
 What an import read of module files, the constants of Lean's own library among them, lies in memory that can't be
 written: `unsafe` or foreign code that writes there by mistake ends the process
 ([spec 003](specs/003-memory-safety/spec.md) FR32, FR33). That holds for these objects alone. The environment's own can be
-written, as in Lean.
+written, as in Lean. Tried on Linux (on ARM in an emulator), and for Windows under wine alone; on macOS it hasn't been run.
