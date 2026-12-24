@@ -22,36 +22,14 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-/// `Option.isSome (e.find? fun e => (smartUnfoldingMatch? e).isSome)`.
+/// `Option.isSome (e.find? fun e => (smartUnfoldingMatch? e).isSome)`: a shared subterm is gone through once.
 fn contains_sunfold_match(e: &Expr) -> bool {
-    if crate::meta::whnf::exports::smart_unfolding_match_q(e)
-        .get()
-        .is_some()
-    {
-        return true;
-    }
-    match e.view() {
-        ExprView::App { r#fn, arg } => contains_sunfold_match(r#fn) || contains_sunfold_match(arg),
-        ExprView::Lam {
-            binder_type, body, ..
-        }
-        | ExprView::ForallE {
-            binder_type, body, ..
-        } => contains_sunfold_match(binder_type) || contains_sunfold_match(body),
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => {
-            contains_sunfold_match(r#type)
-                || contains_sunfold_match(value)
-                || contains_sunfold_match(body)
-        }
-        ExprView::Mdata { expr, .. } => contains_sunfold_match(expr),
-        ExprView::Proj { r#struct, .. } => contains_sunfold_match(r#struct),
-        _ => false,
-    }
+    slean_leanobj::for_each::find(e, |e| {
+        crate::meta::whnf::exports::smart_unfolding_match_q(e)
+            .get()
+            .is_some()
+    })
+    .is_some()
 }
 
 /// `addSmartUnfoldingDefAux.visit e`.
