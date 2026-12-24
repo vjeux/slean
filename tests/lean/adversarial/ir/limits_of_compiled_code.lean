@@ -1,3 +1,4 @@
+-- min-lean: 4.34.0 (stock Lean v4.33.1 ends the process with a segmentation fault where a structure has 255 object fields)
 /-!
 Adversarial IR test (spec 006 FR16, spec 015 FR23, spec 046 FR3, FR14, FR17): compiled code and its objects at the most that
 Lean's runtime and compiler allow, and beside it: constructors with fields up to tag 243, the largest; structures of 254 and 255

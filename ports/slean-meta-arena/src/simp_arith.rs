@@ -109,7 +109,9 @@ fn is_supported_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> bool 
 fn is_supported_comm_ring_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> bool {
     is_const_of(chk, ty, name!("Int"), false)
 }
-/// `HMul.hMul` has no `isNumeral` filter yet).
+
+/// `isLinearTerm? e`: the type of a linear term's operation (v4.33.1's, where a product of any two terms of a
+/// supported type is one: `isNumeral` came with v4.34).
 fn is_linear_term<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<ExprId> {
     if let Some(a) = match_app(chk, e, name!("HAdd.hAdd"), 6, false) {
         return is_supported_type(chk, a[0]).then_some(a[0]);

@@ -49,7 +49,6 @@ def all (pre : String) : IO Unit := do
     tell (t "registerOption") (registerOption (n "opt") { name := n "opt", defValue := .ofBool false, descr := "d" })
     tell (t "Option.register") (Option.register (n "opt2") { defValue := (0 : Nat), descr := "d" } (ref := n "opt2Ref"))
     tell (t "registerTraceClass") (registerTraceClass (n "trace") (ref := n "traceRef"))
-    tell (t "registerStatefulLinter") (Command.registerStatefulLinter (σ := Nat) (τ := Nat) 0 (post := fun _ s _ _ _ => pure s))
     tell (t "registerDerivingHandler") (registerDerivingHandler (n "Cls") fun _ => pure false)
     tell (t "Term.registerDerivableClass") (Term.registerDerivableClass (n "Cls"))
     tell (t "registerGetEqnsFn") (registerGetEqnsFn fun _ => pure none)

@@ -288,16 +288,16 @@ fn call(f: CFn) -> Option<(String, Vec<Of>)> {
                 StringOp::NextFast => (inside("String.Pos.Raw.next' x y h.1"), place),
                 StringOp::Prev => (is("String.Pos.Raw.prev x y"), place),
                 StringOp::Set => (is("String.Pos.Raw.set x y z"), vec![Strings, Places, Chars]),
+                // (A place that is a big number is left out: Lean v4.33.1's C gives the borrowed string back as its own there,
+                // `return s;` in `lean_string_utf8_extract`, and `lean` ends with a segmentation fault some calls later.)
                 StringOp::Extract => (
-                    is("String.Pos.Raw.extract x y z"),
-                    vec![Strings, Places, Places],
-                ),
-                StringOp::ExtractFast => (
                     is(
-                        "(if h : y.IsValid x ∧ z.IsValid x then some (String.extract (s := x) ⟨y, h.1⟩ ⟨z, h.2⟩) else none)",
+                        "(if y.byteIdx < 2 ^ 63 ∧ z.byteIdx < 2 ^ 63 then some (String.Pos.Raw.extract x y z) else none)",
                     ),
                     vec![Strings, Places, Places],
                 ),
+                // (Lean's library names it from v4.34.0 on.)
+                StringOp::ExtractFast => return None,
             }
         }
     })
