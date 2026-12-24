@@ -11,7 +11,6 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
-use slean_base::names::NameLit;
 
 type Res<T> = Result<T, Exception>;
 
@@ -380,93 +379,7 @@ pub fn compiler_m_run<T>(
 
 /// `main declNames baseOpts` (src/Lean/Compiler/LCNF/Main.lean): `PassManager.run` in
 /// `CompilerM`, under a `Compiler` trace node `compiling: {declNames}`.
-///
-/// spec 001 DEC-9: under a name generator of its own, the same for every compilation (`_lcnf`
-/// from 1), the caller's restored afterwards. Lean compiles with the elaborator's generator, which
-/// is deterministic in Lean; slean's elaborator draws a number of names from it that differs from
-/// stock's and, with asynchronous elaboration, from run to run (the child generator a compilation
-/// inherits, `_uniq.<N>`, follows everything drawn before it). The passes that order free
-/// variables by their names' hash (`FVarIdSet`: a join point's extended context, a
-/// specialization's parameters) made a module's compiled code, its `.c` and the code `.olean`
-/// files keep, change from one run to the next (Mathlib.Tactic.Linter.DirectoryDependency: two
-/// outputs in alternation; `cargo xtask sessions-shuffled`: 243 differing artifacts in Aesop, Qq,
-/// LeanSearchClient). No free variable outlives the compilation: what it saves is renumbered
-/// (`normalizeFVarIds`, spec 001 DEC-9), and what it reads from other declarations is internalized
-/// with fresh ids.
-///
-/// spec 023 FR71: Six groups of Lean's own library start from another number ([`library_start`]).
 pub fn main(
-    m: &mut CoreM<'_>,
-    decl_names: lean_obj::LArray<Name>,
-    base_opts: lean_types::lean::data::options::Options,
-) -> Res<()> {
-    use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
-    use lean_types::lean::core_m::StateApi;
-    let saved = m.with_state(|s| s.ngen().clone());
-    let own = NameGenerator::mk(
-        crate::compiler::closed!(
-            Name,
-            Name::str(Name::anonymous(), lean_obj::LString::new("_lcnf"))
-        ),
-        lean_obj::Nat::from_u64(library_start(&decl_names).unwrap_or(1)),
-    );
-    m.state().update(|s| s.with_ngen(own));
-    let r = main_core(m, decl_names, base_opts);
-    m.state().update(|s| s.with_ngen(saved));
-    r
-}
-
-/// spec 023 FR71: where [`main`]'s name generator starts for the declarations `decl_names` of Lean's own
-/// library: the least number that gives each of their compiled functions stock Lean's name, parameters
-/// and calls. The passes order some variables by their names' hash (a join point's extended context,
-/// whose order a lifted function's parameters take; which of two equal functions is kept), and stock
-/// Lean names them from the elaborator's generator. Code compiled by stock Lean calls the library's
-/// functions with the parameters in its order: a lifted one's too, inlined with its caller under a
-/// raised `compiler.small`. `xtask oracle library` compares every function of the library with
-/// stock Lean's.
-fn library_start(decl_names: &lean_obj::LArray<Name>) -> Option<u64> {
-    use crate::data::data::options::private_name;
-    use crate::sync::OnceLock;
-    type Start = (lean_obj::Shared<Name>, u64);
-    static STARTS: OnceLock<[Start; 6]> = OnceLock::new();
-    let starts = STARTS.get_or_init(|| {
-        let public = |n: NameLit| crate::data::names::of(n);
-        [
-            (public(name!("Lean.Meta.MatcherApp.addArg")), 16),
-            (public(name!("Lean.Meta.MatcherApp.refineThrough")), 11),
-            (public(name!("Lean.Firefox.Profile.serve")), 8),
-            (
-                private_name(
-                    name!("Lean.Elab.ConfigEval.DeriveEvalConfigItem"),
-                    name!("Lean.Elab.ConfigEval.defEvalConfigItem.visitStruct._unsafe_rec"),
-                ),
-                9,
-            ),
-            (
-                private_name(
-                    name!("Std.Http.Server.Connection"),
-                    name!("Std.Http.Server.Connection.buildPollSources"),
-                ),
-                68,
-            ),
-            (
-                private_name(
-                    name!("Std.Http.Test.Helpers"),
-                    name!("Std.Http.Internal.Test.sendRaw"),
-                ),
-                28,
-            ),
-        ]
-        .map(|(n, start)| (lean_obj::Shared::new(n), start))
-    });
-    decl_names
-        .iter()
-        .find_map(|d| starts.iter().find(|(n, _)| n.get() == d))
-        .map(|(_, start)| *start)
-}
-
-/// [`main`]'s body, under the compilation's own name generator.
-fn main_core(
     m: &mut CoreM<'_>,
     decl_names: lean_obj::LArray<Name>,
     base_opts: lean_types::lean::data::options::Options,

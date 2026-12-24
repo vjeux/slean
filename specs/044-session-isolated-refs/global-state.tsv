@@ -859,7 +859,6 @@ slean-lean	compiler::lcnf::impure::to_impure_type	IMPURE_TRIVIAL_STRUCTURE_INFO_
 slean-lean	compiler::lcnf::infer_type	INST_INHABITED_EXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::lctx_store	STORES	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the LCNF local-context stores of the runs
 slean-lean	compiler::lcnf::main_decls	PROFILE_ACTIONS_COMPILER	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the actions of the profileit calls, each taken by its own closure on this thread (spec 003 FR13)
-slean-lean	compiler::lcnf::main_decls::library_start	STARTS	once	immutable	a table of six names and numbers written in the code (spec 023 FR71)
 slean-lean	compiler::lcnf::mono_types	MONO_TYPE_EXT	static	immutable	global! reader of l_Lean_Compiler_LCNF_monoTypeExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::names_here	ASK_THE_FILES	once	immutable	a hook that slean-ir-capi sets once at start-up: how an imported module's file is asked which declarations it has (spec 015 FR96)
 slean-lean	compiler::lcnf::mono_types	TRIVIAL_STRUCTURE_INFO_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_MonoTypes_0__Lean_Compiler_LCNF_trivialStructureInfoExt: a builtin global its module initializer stores once, in the pristine phase
