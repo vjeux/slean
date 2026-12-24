@@ -410,11 +410,14 @@ pub fn create_proof_step_response(
 /// `runProofStep s` once its proof state is known to exist: the tactic run, or `Lean error:`
 /// and the error.
 pub fn run_proof_step(state: &mut State, i: usize, tactic: &str) -> Result<Json, Uncaught> {
-    let p = state.proof_states[i].clone();
-    let r = p
-        .run_string(tactic)
+    let r = state
+        .proof_state(i)
+        .cloned()
         .map_err(Uncaught)
-        .and_then(|p2| create_proof_step_response(state, p2, Some(&p)));
+        .and_then(|p| {
+            let p2 = p.run_string(tactic).map_err(Uncaught)?;
+            create_proof_step_response(state, p2, Some(&p))
+        });
     match r {
         Ok(j) => Ok(j),
         Err(Uncaught(e)) => Ok(super::error_value(&format!("Lean error:\n{e}"))),

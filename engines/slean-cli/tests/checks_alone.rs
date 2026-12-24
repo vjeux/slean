@@ -19,6 +19,18 @@ impl Dir {
     }
 }
 
+/// Builds the module `name` in `dir`.
+fn build_module(toolchain: &Path, dir: &Path, name: &str, text: &str) {
+    let (source, olean) = (format!("{name}.lean"), format!("{name}.olean"));
+    std::fs::write(dir.join(&source), text).unwrap();
+    let made = Command::new(toolchain.join("bin/lean"))
+        .args(["-o", &olean, &source])
+        .current_dir(dir)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+}
+
 impl Drop for Dir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
@@ -313,14 +325,26 @@ struct Repl {
 impl Repl {
     fn start(toolchain: &Path, server: Option<&Path>, dir: &Path) -> Repl {
         let mut c = Command::new(toolchain.join("bin/repl"));
-        c.current_dir(dir)
-            .env_remove("SLEAN_REPL_SERVER")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
+        c.current_dir(dir).env_remove("SLEAN_REPL_SERVER");
         if let Some(s) = server {
             c.env("SLEAN_REPL_SERVER", s);
         }
+        Repl::of(c)
+    }
+
+    /// One in `dir`, whose modules it can import.
+    fn on_path(toolchain: &Path, dir: &Path) -> Repl {
+        let mut c = Command::new(toolchain.join("bin/repl"));
+        c.current_dir(dir)
+            .env_remove("SLEAN_REPL_SERVER")
+            .env("LEAN_PATH", dir);
+        Repl::of(c)
+    }
+
+    fn of(mut c: Command) -> Repl {
+        c.stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         let mut child = c.spawn().unwrap();
         let stdin = child.stdin.take().unwrap();
         let stdout = BufReader::new(child.stdout.take().unwrap());
@@ -365,6 +389,13 @@ impl Repl {
             String::from_utf8_lossy(&out.stderr).into_owned(),
         )
     }
+}
+
+/// What the messages of a REPL's answer say.
+fn said(a: &Value) -> Vec<String> {
+    let messages = a["messages"].as_array().into_iter().flatten();
+    let said = |m: &Value| m["data"].as_str().unwrap().to_owned();
+    messages.map(said).collect()
 }
 
 /// Commands that read the table of derived facts itself.
@@ -425,6 +456,175 @@ fn a_command_sees_nothing_another_derived() {
         assert_eq!(a["slean"]["axioms"], json!([fact]), "{a}");
     }
     assert_eq!(r.end().0, Some(0));
+}
+
+/// A module that registers extensions, one with a reference in its state.
+const LATER: &str = r#"import Lean
+open Lean
+initialize laterExt : SimplePersistentEnvExtension Nat Nat ←
+  registerSimplePersistentEnvExtension { name := `laterExt, addEntryFn := (· + ·), addImportedFn := fun es => 1000 + es.size }
+initialize laterMap : MapDeclarationExtension Nat ← mkMapDeclarationExtension `laterMap
+structure Cell where
+  ref : Option (IO.Ref Nat) := none
+  deriving Inhabited
+def Cell.new : IO Cell := return { ref := some (← IO.mkRef 0) }
+initialize laterRef : PersistentEnvExtension Nat Nat Cell ←
+  registerPersistentEnvExtension { name := `laterRef, mkInitial := Cell.new, addImportedFn := fun _ => Cell.new
+                                   addEntryFn := fun s _ => s, exportEntriesFn := fun _ => #[] }
+"#;
+
+/// What the extensions of [`LATER`] are in the environment of these commands: each one's entries, an entry that's added and
+/// what the module's file has of it, and how often the reference was counted up.
+const ASKS_LATER: &str = r#"open Lean Elab Command in
+run_cmd
+  let env ← getEnv
+  for e in ← persistentEnvExtensionsRef.get do
+    if e.name == `laterExt || e.name == `laterMap then
+      let s := e.toEnvExtension.getState env
+      let first := e.getModuleEntries env (show ModuleIdx from (0 : Nat))
+      let all := e.getModuleEntries (level := .private) env (show ModuleIdx from (0 : Nat))
+      let code := e.getModuleIREntries env (show ModuleIdx from (0 : Nat))
+      logInfo m!"{e.name} {s.importedEntries.size == env.header.moduleNames.size} {[first.size, all.size, code.size]}"
+open Lean Elab Command in
+run_cmd
+  let some e := (← persistentEnvExtensionsRef.get).find? (·.name == `laterExt) | throwError "none"
+  let ext : SimplePersistentEnvExtension Nat Nat := unsafe unsafeCast e
+  let before ← getEnv
+  let after := ext.addEntry before 5
+  let written := (← mkModuleData after).entries.find? (·.1 == `laterExt)
+  logInfo m!"{ext.getState after - ext.getState before} {written.map (·.2.size)}"
+open Lean Elab Command in
+run_cmd
+  let some e := (← persistentEnvExtensionsRef.get).find? (·.name == `laterRef) | throwError "none"
+  let some r := (unsafe unsafeCast (e.getState (← getEnv)) : Option (IO.Ref Nat)) | throwError "no cell"
+  r.modify (· + 1)
+  logInfo m!"{← r.get}"
+"#;
+
+/// spec 034 FR17: after an import whose module registers extensions, an environment and a proof state from before it have
+/// their initial states, an array of entries for each of their modules, and the same states in every command. (Lean's own
+/// functions panic there. The answers are those of stock v4.36.0 in an import of `Lean` made after the module's.)
+#[test]
+fn an_earlier_environment_has_what_was_registered_since() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("since");
+    build_module(&toolchain, &dir.0, "Later", LATER);
+    let mut r = Repl::on_path(&toolchain, &dir.0);
+    let of = |env: u64, c: &str| json!({"env": env, "cmd": c});
+    assert_eq!(r.ask(json!({"cmd": "import Lean"}))["env"], 0);
+    let own = "def own : Nat → Nat | 0 => 1 | n+1 => own n + 1\n\
+               theorem foo (a b : Nat) (h : a = b) : b = a := by\n  sorry";
+    let a = r.ask(of(0, own));
+    assert_eq!(a["env"], 1, "{a}");
+    assert_eq!(a["sorries"][0]["proofState"], 0, "{a}");
+    assert_eq!(r.ask(json!({"cmd": "import Later"}))["env"], 2);
+    for (env, counted) in [(0, "1"), (1, "2"), (0, "3")] {
+        let a = r.ask(of(env, ASKS_LATER));
+        let entries = ["laterExt true [0, 0, 0]", "laterMap true [0, 0, 0]"];
+        let expected = [entries[0], entries[1], "5 some (1)", counted];
+        assert_eq!(said(&a), expected, "{a}");
+    }
+    // facts about an imported constant and about one that the environment declared before
+    let facts = "example (p : Lean.Name) : p.isPrefixOf p = true ∧ own 0 = 1 := \
+                 ⟨by cases p <;> simp [Lean.Name.isPrefixOf], by simp [own]⟩";
+    let a = r.ask(of(1, facts));
+    assert!(a.get("messages").is_none(), "{a}");
+    let a = r.ask(json!({"proofState": 0, "tactic": "exact h.symm"}));
+    assert_eq!(a["proofStatus"], "Completed", "{a}");
+    assert_eq!(r.end(), (Some(0), String::new()));
+}
+
+/// An extension whose `mkInitial` throws the second time.
+const THROWS: &str = r#"import Lean
+open Lean
+initialize times : IO.Ref Nat ← IO.mkRef 0
+initialize throws : EnvExtension Nat ← registerEnvExtension do
+  let n ← times.modifyGet fun n => (n, n + 1)
+  if n > 0 then throw <| IO.userError s!"made {n} times" else pure 7
+"#;
+
+/// spec 034 FR17: where the state of an extension registered since can't be made, nothing runs on an earlier environment or
+/// proof state: every request on one answers what `mkInitial` threw. (An import of `Lean` made after the module's fails with
+/// these words in stock Lean.)
+#[test]
+fn an_earlier_environment_without_a_state_runs_nothing() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("throws");
+    build_module(&toolchain, &dir.0, "Throws", THROWS);
+    let mut r = Repl::on_path(&toolchain, &dir.0);
+    assert_eq!(r.ask(json!({"cmd": "import Lean"}))["env"], 0);
+    let a = r.ask(json!({"cmd": "theorem foo : 1 = 1 := by\n  sorry", "env": 0}));
+    assert_eq!(a["sorries"][0]["proofState"], 0, "{a}");
+    assert_eq!(r.ask(json!({"cmd": "import Throws"}))["env"], 2);
+    let on_it = json!({"cmd": "def a := 1", "env": 0});
+    let tactic = json!({"proofState": 0, "tactic": "rfl"});
+    let told = |a: &Value| {
+        a["message"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{a}"))
+            .to_owned()
+    };
+    assert_eq!(told(&r.ask(on_it.clone())), "made 1 times");
+    assert_eq!(told(&r.ask(tactic)), "Lean error:\nmade 2 times");
+    let to = dir.0.join("pickled");
+    assert_eq!(
+        told(&r.ask(json!({"pickleTo": to, "env": 0}))),
+        "made 3 times"
+    );
+    let a = r.ask(json!({"slean": {"commands": [on_it, {"cmd": "def b := 1", "env": 2}]}}));
+    let results = a["slean"]["results"].as_array().unwrap();
+    assert!(told(&results[0]).starts_with("made "), "{a}");
+    assert_eq!(results[1]["env"], 3, "{a}");
+    assert_eq!(r.end(), (Some(0), String::new()));
+}
+
+/// spec 011 FR30: two packages whose configurations are Lean files, the first of which imports a module that registers
+/// extensions: the second one's environment, which Lake keeps for all with the same imports, has their states. (Stock Lake
+/// panics there, and ends.)
+#[test]
+fn a_configuration_has_what_an_earlier_one_registered() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("configurations");
+    let root = dir.0.join("a");
+    let package = |at: &Path, name: &str, imports: &str, more: &str| {
+        std::fs::create_dir_all(at).unwrap();
+        let text = format!(
+            "import Lake\n{imports}open Lake DSL Lean Elab Command\npackage {name}\nlean_lib M{name}\n{more}"
+        );
+        std::fs::write(at.join("lakefile.lean"), text).unwrap();
+        std::fs::write(at.join(format!("M{name}.lean")), "def x := 1\n").unwrap();
+    };
+    // (Lake takes the last one first)
+    package(
+        &root,
+        "a",
+        "",
+        "require c from \"c\"\nrequire b from \"b\"\n",
+    );
+    package(&root.join("b"), "b", "import Later\n", "");
+    package(&root.join("c"), "c", "", ASKS_LATER);
+    let modules = dir.0.join("modules");
+    std::fs::create_dir_all(&modules).unwrap();
+    build_module(&toolchain, &modules, "Later", LATER);
+    let out = Command::new(toolchain.join("bin/lake"))
+        .arg("build")
+        .current_dir(&root)
+        .env("LEAN_PATH", &modules)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&[out.stdout, out.stderr].concat()).into_owned();
+    assert!(out.status.success(), "{text}");
+    let entries = ["laterExt true [0, 0, 0]", "laterMap true [0, 0, 0]"];
+    for said in [entries[0], entries[1], ": 5 some (1)", ": 1"] {
+        let is = |l: &str| l.contains("c/lakefile.lean:") && l.ends_with(said);
+        assert!(text.lines().any(is), "{said}: {text}");
+    }
 }
 
 /// spec 032 FR3: a candidate tried on a proof state sees no fact another candidate derived there.

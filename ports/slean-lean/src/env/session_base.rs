@@ -20,6 +20,7 @@
 
 use crate::env::digest_of::{Digest, DigestOf};
 use crate::env::environment::header;
+use crate::env::parallel_import::Tables;
 use lean_obj::graph::{Node, node};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::environment::EnvironmentHeaderApi as _;
@@ -36,6 +37,8 @@ struct Base {
     env: lean_obj::Shared<LeanEnvironment>,
     files: std::sync::Arc<Vec<Option<crate::elab::import::ReadFrom>>>,
     registry: Digest,
+    /// What the tables held in its maker's session that its extensions began with.
+    tables: Tables,
     /// The cells its slots held when it was made, and those of the bases it extends ([`facts`]).
     cells: Vec<usize>,
     /// What [`facts`] needs, read in the maker session, and its result once a session first
@@ -766,8 +769,8 @@ fn mutable_in<'a>(
 /// what each file's import does ([`extension_function`]). The environment is made
 /// multi-threaded (`Runtime.markMultiThreaded`, a few milliseconds) and kept, the least recently
 /// used base going past [`max_bases`]; its states are walked ([`facts`], under a second for 2,800
-/// modules) before the session goes on with it.
-pub fn offer(key: Digest, env: LeanEnvironment) -> LeanEnvironment {
+/// modules) before the session goes on with it. `tables` is what its extensions began with.
+pub fn offer(key: Digest, env: LeanEnvironment, tables: Tables) -> LeanEnvironment {
     use lean_types::lean::environment::{
         KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
     };
@@ -862,6 +865,7 @@ pub fn offer(key: Digest, env: LeanEnvironment) -> LeanEnvironment {
         env: lean_obj::Shared::new(env.clone()),
         files: std::sync::Arc::new(files),
         registry,
+        tables,
         cells,
         lazy: lazy.clone(),
         used: tick(),
@@ -1050,7 +1054,7 @@ fn take_base(
     opts: &lean_types::lean::data::options::Options,
     arts: &Obj,
 ) -> Result<Took, IoError> {
-    let (env, files, refresh, registry_then) = {
+    let (env, files, refresh, registry_then, tables) = {
         let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
         expire_pins(&mut bases);
         let Some(k) = bases.iter().position(|b| b.key == key && !b.stubbed) else {
@@ -1062,6 +1066,7 @@ fn take_base(
             b.files.clone(),
             b.lazy.clone(),
             b.registry,
+            b.tables.clone(),
         )
     };
     // Check `stale_file` outside `BASES` so concurrent sessions never serialize on file checks.
@@ -1121,6 +1126,14 @@ fn take_base(
         slean_base::logln!(
             "env-loader",
             "base declined: the session's registries are not its maker's"
+        );
+        return Ok(Took::Declined);
+    }
+    // (an initializer of the base's modules wrote into one: the state made of it has another session's objects)
+    if !tables.hold() {
+        slean_base::logln!(
+            "env-loader",
+            "base declined: an initializer writes into a table of Lean's own"
         );
         return Ok(Took::Declined);
     }
@@ -1220,6 +1233,7 @@ pub struct Prefix {
     key: Digest,
     lazy: std::sync::Arc<Lazy>,
     registry: Digest,
+    pub(crate) tables: Tables,
     /// spec 044 FR26: a pinned base, which goes once the import extended it.
     pinned: bool,
 }
@@ -1324,6 +1338,7 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
                     key: b.key,
                     lazy: b.lazy.clone(),
                     registry: b.registry,
+                    tables: b.tables.clone(),
                     pinned: b.pinned.is_some(),
                 },
             ));
