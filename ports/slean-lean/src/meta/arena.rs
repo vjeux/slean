@@ -2306,6 +2306,23 @@ impl MetaCtx<'_> {
         self.dec.sync_fvar_decls_len();
     }
 
+    /// Notes for the engine whether the question's context has values that it hasn't read ([`slean_meta_arena::MCtx`]'s
+    /// `nothing_assigned`).
+    fn note_unread_assignments(&mut self) {
+        let dec = &*self.dec;
+        self.arena.has_lazy_expr_assigns = !dec.e_assign_empty.1 || !dec.d_assign_empty.1;
+        self.arena.has_lazy_level_assigns = !dec.l_assign_empty.1;
+    }
+
+    /// Declares to the engine while it runs the metavariables that the term `e` of Lean's leads to, which the question's own
+    /// terms may not.
+    fn declare_what(&mut self, st: &mut Local<'_>, e: ExprId) {
+        if st.expr(e).has_mvar() {
+            self.dec.on_demand(|dec| dec.collect(st, &[e]));
+            self.declare_collected(st);
+        }
+    }
+
     /// Declares to the engine what the term `x` of Lean's names, as `mctx` has it: Lean's context now, where code of Lean's
     /// may have assigned a metavariable since the question began.
     pub(super) fn declare_as_in(
@@ -2700,12 +2717,7 @@ impl ReduceCtx for MetaCtx<'_> {
         }
         // On-demand decode & collection of `k` (and only `k`'s transitive closure): avoids
         // eagerly decoding every `FVar`'s dependent type in `Dec::collect` before `isDefEq`.
-        let dec = &mut *self.dec;
-        let prev_lazy = dec.lazy_fvars;
-        dec.lazy_fvars = true;
-        dec.collect_one_fvar(st, k);
-        dec.lazy_fvars = prev_lazy;
-
+        self.dec.on_demand(|dec| dec.collect_one_fvar(st, k));
         self.declare_collected(st);
         self.dec.fvar_decls.get(k as usize).copied().flatten()
     }
@@ -7231,9 +7243,7 @@ fn shadow_question<'t>(
     chk.ctx
         .arena
         .reset_for_question(depth, level_assign_depth, base_lctx, ngen);
-    chk.ctx.arena.has_lazy_expr_assigns =
-        !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
-    chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
+    chk.ctx.note_unread_assignments();
     chk.ctx.arena.counters = counters(&mctx);
     lap(6, &mut t);
     if matches!(want, Want::Aux(_)) || class == Class::CheckedAssign {
@@ -7986,6 +7996,15 @@ impl Dec {
         if !same_mctx {
             self.mctx = mctx;
         }
+    }
+
+    /// `f`, which leaves the free variables that it meets to be read once the engine asks for their declarations
+    /// ([`MetaCtx::foreign_local_decl`]).
+    fn on_demand<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.lazy_fvars, true);
+        let r = f(self);
+        self.lazy_fvars = before;
+        r
     }
 
     /// Registers for the question what the decoded terms `roots` mention, reading the question's

@@ -1061,8 +1061,8 @@ fn call_with<T>(
             // What the closure wrote stays where the engine takes its answer, its assignments the
             // engine's too.
             let taken = read(chk, &mctx, &locals.names, &o).and_then(|answer| {
-                let known = known_assignments(chk, &mctx, &locals.names)?;
-                take_exports(chk, &mctx, &locals.names, &over.exports).then_some((answer, known))
+                let known = known_assignments(chk, &lean_mctx, &mctx, &locals.names)?;
+                take_exports(chk, &mctx, &over.exports).then_some((answer, known))
             });
             let Some((answer, known)) = taken else {
                 return Ok(None);
@@ -1198,60 +1198,58 @@ impl Locals {
     }
 }
 
-/// The values the closure gave the metavariables the engine knows and has not assigned (the
-/// question's, and those declared to Lean before) and the universe metavariables the engine has
-/// not assigned, decoded: Meta keeps a discharger's or a type class search's assignments, and so
-/// does the engine ([`assign_known`]). `None` where a value does not decode, and the answer is
-/// refused.
+/// The values that the closure gave, between `before` and `mctx`, to metavariables that are open to the engine, decoded: Meta
+/// keeps a discharger's or a type class search's assignments, and so does the engine ([`assign_known`]). One of the
+/// question's that the engine hasn't met yet, in a hypothesis that nothing asked for, is declared to it now, open as the
+/// question began with it. `None` where a value does not decode, and the answer is refused.
 fn known_assignments(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    before: &lean_types::lean::metavar_context::MetavarContext,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     names: &FxHashMap<NameId, ExprId>,
 ) -> Option<slean_meta_arena::error::Known> {
     use lean_types::lean::metavar_context::MetavarContextApi as _;
-    use slean_meta_arena::ArenaCtx as _;
-    let mut exprs = Vec::new();
-    for (m, id) in chk.ctx.mvar_ids.clone() {
-        if chk.ctx.arena.value(m).is_some() {
-            continue;
+    let (mut exprs, mut levels) = (Vec::new(), Vec::new());
+    let (was, is) = (before.e_assignment(), mctx.e_assignment());
+    is.added_since(was, |m, v| {
+        // (Not a value that `instantiateMVars` wrote again with what's in it.)
+        if !was.contains(m) {
+            exprs.push((Expr::mvar(m.clone()), v.clone()));
         }
-        if let Some(v) =
-            crate::meta::imports::metavar_context_get_expr_assignment_core_q(mctx, &id).get()
-        {
-            exprs.push((m, decode_term(chk, mctx, names, v)?));
+    });
+    let (was, is) = (before.l_assignment(), mctx.l_assignment());
+    is.added_since(was, |m, v| {
+        if !was.contains(m) {
+            levels.push((m.clone(), v.clone()));
+        }
+    });
+    let mut known = slean_meta_arena::error::Known::default();
+    for (m, v) in exprs {
+        let m = chk.ctx.dec.expr(&mut chk.st, m.as_obj());
+        if chk.ctx.decode_mvar_self(&mut chk.st, m) && chk.ctx.arena.value(m).is_none() {
+            known.exprs.push((m, decode_term(chk, mctx, names, &v)?));
         }
     }
-    let lmvars: Vec<slean_term::LevelId> = chk
-        .ctx
-        .mctx()
-        .all_lmvars()
-        .iter()
-        .map(|d| d.level)
-        .collect();
-    let mut levels = Vec::new();
-    for l in lmvars {
-        let TLevelView::MVar(n) = chk.st.level_view(l) else {
-            continue;
+    // (The decoder reads levels in terms.)
+    let level =
+        |chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, sort| match chk.st.expr_view(sort) {
+            TExprView::Sort(l) => Some(l),
+            _ => None,
         };
-        if chk.ctx.arena.level_value(l).is_some() {
-            continue;
+    for (m, v) in levels {
+        let sort = Expr::sort(lean_types::lean::level::Level::mvar(m.clone()));
+        let sort = chk.ctx.dec.expr(&mut chk.st, sort.as_obj());
+        let l = level(chk, sort)?;
+        let begun = chk.ctx.dec.mctx.as_ref();
+        if chk.ctx.arena.has_level_decl(l) || begun.is_some_and(|c| c.l_decls().contains(&m)) {
+            chk.ctx.decode_level_mvar_self(&mut chk.st, l);
+            if chk.ctx.arena.level_value(l).is_none() {
+                let v = decode_term(chk, mctx, names, &Expr::sort(v))?;
+                known.levels.push((l, level(chk, v)?));
+            }
         }
-        let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
-        let Some(v) = mctx.l_assignment().find(&id).cloned() else {
-            continue;
-        };
-        // The value decoded as the universe of a sort: the decoder reads levels in terms.
-        let s = decode_term(chk, mctx, names, &Expr::sort(v))?;
-        let TExprView::Sort(v) = chk.st.expr_view(s) else {
-            return None;
-        };
-        levels.push((l, v));
     }
-    Some(slean_meta_arena::error::Known {
-        exprs,
-        levels,
-        delayed: vec![],
-    })
+    Some(known)
 }
 
 /// What a call hands over ([`call_with`]).
@@ -2020,42 +2018,19 @@ fn declare(
 }
 
 /// The metavariables `exports` declared to Lean taken as Lean's from now on (the engine never
-/// declares them again), each value the closure gave one that had none decoded and given it too; `false` where
-/// one cannot be (a delayed assignment the closure made, a value that does not decode), and the
+/// declares them again); `false` where one cannot be (a delayed assignment the closure made), and the
 /// answer is refused.
 fn take_exports(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
-    names: &FxHashMap<NameId, ExprId>,
     exports: &[Export],
 ) -> bool {
-    use slean_meta_arena::ArenaCtx as _;
-    let mut values = Vec::new();
-    for x in exports {
-        if x.delayed.is_none()
-            && crate::meta::meta_basic::mctx_delayed_assignment(mctx, &x.id).is_some()
-        {
-            return false;
-        }
-        // (Its value went over with it.)
-        if chk.ctx.arena.value(x.term).is_some() {
-            continue;
-        }
-        if let Some(v) =
-            crate::meta::imports::metavar_context_get_expr_assignment_core_q(mctx, &x.id).get()
-        {
-            let Some(v) = decode_term(chk, mctx, names, v) else {
-                return false;
-            };
-            values.push((x.term, v));
-        }
+    let delayed = |x: &Export| crate::meta::meta_basic::mctx_delayed_assignment(mctx, &x.id);
+    if (exports.iter()).any(|x| x.delayed.is_none() && delayed(x).is_some()) {
+        return false;
     }
-    for x in exports {
-        chk.ctx.mvar_ids.push((x.term, x.id.clone()));
-    }
-    for (m, v) in values {
-        chk.ctx.mctx_mut().assign_from_lean(m, v);
-    }
+    let ids = exports.iter().map(|x| (x.term, x.id.clone()));
+    chk.ctx.mvar_ids.extend(ids);
     true
 }
 

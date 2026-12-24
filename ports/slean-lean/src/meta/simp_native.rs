@@ -345,6 +345,8 @@ impl SimpHost for MetaCtx<'_> {
         let thm = seed(chk).thms[t.0 as usize].clone();
         // (metavariables and metadata as the question's own terms have them)
         let p = chk.ctx.dec.expr(&mut chk.st, thm.proof().as_obj());
+        // (`← h` has the two sides of `h`'s type in it, and what they were elaborated with.)
+        chk.ctx.declare_what(&mut chk.st, p);
         seed(chk).thm_proofs.insert(t.0, p);
         Ok(p)
     }
@@ -1630,20 +1632,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         mctx_scopes: Vec::new(),
     }));
     let fallback = mctx_new.constants();
-    // The local context's declarations, whose free variables a theorem's proof may be.
-    let lctx_fvars: Vec<Expr> = {
-        use slean_rt::containers::PersistentArrayExt;
-        let ds = lctx.decls();
-        (0..PersistentArrayExt::size(ds))
-            .filter_map(|i| PersistentArrayExt::get(ds, i).and_then(|d| d.get().cloned()))
-            .map(|d| match d.view() {
-                LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                    Expr::fvar(fvar_id.clone())
-                }
-                LocalDeclView::_Phantom(..) => unreachable!(),
-            })
-            .collect()
-    };
     let mut left = None;
     let _locals_guard = super::guard_persist_locals(meta_locals);
     let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -1669,13 +1657,9 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 let id = chk.ctx.dec.expr(&mut chk.st, e.as_obj());
                 let parent = parent.as_ref();
                 let parent = parent.map(|p| chk.ctx.dec.expr(&mut chk.st, p.as_obj()));
-                // The term, and the local context's variables.
-                let vars = lctx_fvars.iter();
-                let vars = vars.map(|x| chk.ctx.dec.expr(&mut chk.st, x.as_obj()));
-                let mut roots: Vec<ExprId> = vars.collect();
-                roots.sort_unstable();
-                roots.insert(0, id);
-                chk.ctx.dec.collect(&mut chk.st, &roots);
+                // (A hypothesis is read once it's asked for: `grind` calls with thousands of them.)
+                let st = &mut chk.st;
+                chk.ctx.dec.on_demand(|dec| dec.collect(st, &[id]));
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
                     &chk.ctx.env,
                 ));
@@ -1698,6 +1682,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     std::mem::take(&mut chk.ctx.dec.eassigned),
                     std::mem::take(&mut chk.ctx.dec.lassigned),
                 );
+                chk.ctx.note_unread_assignments();
                 // The delayed assignments the collection read (a local hypothesis's type naming
                 // one, say): without them such a metavariable is one nothing assigned, which a
                 // rewrite at a deeper depth cannot unify (`expandDelayedAssigned?`).
