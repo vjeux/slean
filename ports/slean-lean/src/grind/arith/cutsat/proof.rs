@@ -665,9 +665,9 @@ fn mk_div_mod_eq_proof(
         .cloned()
     else {
         let (decl, line) = if div {
-            ("mkDivEqProof", 297)
+            ("mkDivEqProof", 291)
         } else {
-            ("mkModEqProof", 312)
+            ("mkModEqProof", 306)
         };
         return panic_m(&format!(
             "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.Cutsat.{decl} {MODULE}:{line}:37: unreachable code has been reached"
