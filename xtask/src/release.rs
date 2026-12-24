@@ -2326,6 +2326,11 @@ elab "#slean_smoke" : command => do
 theorem smoke_omega (a b : Nat) (h : a < b) : a + 1 ≤ b := by omega
 theorem smoke_simp (xs : List Nat) : (xs ++ []).length = xs.length := by simp
 example : (2 : Nat) ^ 10 = 1024 := by decide
+/-- The SAT solver's proof of this has some 700 steps, in a file of a binary format. -/
+theorem smoke_bv_decide (a b : BitVec 32) :
+    (a.signExtend 64 + b.signExtend 64 != (a + b).signExtend 64) =
+      ((!a.msb && !b.msb && (a + b).msb) || (a.msb && b.msb && !(a + b).msb)) := by
+  bv_decide
 
 #eval IO.println s!"slean smoke {(List.range 10).foldl (· + ·) 0}"
 "##;
@@ -3007,6 +3012,8 @@ fn smoke(tc: &Path, work: &Path, emulated: bool) -> Result<Vec<String>, String> 
         for step in steps {
             run_step(step, &mut out)?;
         }
+        proves_in_a_file(started(&bin_tool("cadical"), &[], &elab), &elab)?;
+        out.push("ok: cadical (a binary proof in a file, byte for byte)".into());
         // spec 035 FR5: the language server, as an editor starts it.
         let server = |tool: &str, arg: &str, dir: &Path| started(&bin_tool(tool), &[arg], dir);
         out.extend(crate::release_server::sessions(work, server)?);
@@ -3070,6 +3077,29 @@ fn smoke(tc: &Path, work: &Path, emulated: bool) -> Result<Vec<String>, String> 
     }
     out.push("ok: `SLEAN_PACK=0 lake build` wrote .olean files".into());
     Ok(out)
+}
+
+/// spec 028 DEC-3, spec 035 FR11: the toolchain's `cadical` started by itself in `dir`, as `bv_decide` starts the solver that `sat.solver`
+/// names, finds that four clauses contradict each other, and its proof is in the file byte for byte: the first clause that it adds to them has
+/// the number 5, which is the byte 10 in that format, and was 13 and 10 on Windows.
+fn proves_in_a_file(mut cadical: Command, dir: &Path) -> Result<(), String> {
+    let (problem, proof) = ("four.dimacs", "four.lrat");
+    let clauses = "p cnf 2 4\n1 2 0\n-1 2 0\n1 -2 0\n-1 -2 0\n";
+    std::fs::write(dir.join(problem), clauses).map_err(|e| format!("{problem}: {e}"))?;
+    let options = ["--unsat", "--lrat", "--quiet", "--shrink=0", "--binary=1"];
+    let ended = cadical.args([problem, proof]).args(options).output();
+    let ended = ended.map_err(|e| format!("smoke `cadical`: {e}"))?;
+    let written = std::fs::read(dir.join(proof)).unwrap_or_default();
+    if ended.status.code() == Some(20) && written.starts_with(b"a\n") {
+        return Ok(());
+    }
+    Err(format!(
+        "smoke `cadical`: {}, and a proof that begins with {:?} where `a` and 10 belong\nstdout:\n{}\nstderr:\n{}",
+        ended.status,
+        &written[..written.len().min(8)],
+        String::from_utf8_lossy(&ended.stdout),
+        String::from_utf8_lossy(&ended.stderr)
+    ))
 }
 
 /// The smoke checks with this machine's directories hidden. On Linux: under empty tmpfs mounts, in
