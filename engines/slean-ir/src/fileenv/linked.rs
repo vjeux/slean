@@ -741,12 +741,12 @@ impl Linked {
         // code of the library has it.
         let name = match name.owner() {
             None => return self.code(intern(&name.of(Owner::Library))),
-            Some(Owner::Library) => name.plain(),
+            Some(Owner::Library) => &name.plain(),
             Some(_) => name,
         };
-        let (m, p) = self.find(&name)?;
-        let code = self.lazy_code(&name, m, p).transpose().unwrap_or_else(|| {
-            let d = self.decl(&name, true);
+        let (m, p) = self.find(name)?;
+        let code = self.lazy_code(name, m, p).transpose().unwrap_or_else(|| {
+            let d = self.decl(name, true);
             let d = d.ok_or_else(|| format!("no function {name}"))?;
             compile_in(Some(Owner::Library), &d)
         });
@@ -1053,7 +1053,7 @@ impl Env for Linked {
     }
 
     fn why_missing(&self, f: FnId) -> Option<String> {
-        self.unclear.read().unwrap().get(&name_of(f)).cloned()
+        self.unclear.read().unwrap().get(name_of(f)).cloned()
     }
 }
 
@@ -1254,7 +1254,7 @@ mod tests {
             let all = [f.clone(), f.of(a), f.of(b), f.of(owner("A", 2))];
             let ids = all.clone().map(|n| crate::code::intern(&n));
             for (i, x) in all.iter().enumerate() {
-                assert_eq!((name_of(ids[i]), x.plain()), (x.clone(), f.clone()));
+                assert_eq!((name_of(ids[i]), x.plain()), (x, f.clone()));
                 for (j, y) in all.iter().enumerate() {
                     assert_eq!((x == y, ids[i] == ids[j]), (i == j, i == j));
                 }

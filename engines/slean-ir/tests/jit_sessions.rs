@@ -59,11 +59,11 @@ fn imported() -> Codes {
 impl Env for Decls {
     fn code(&self, f: FnId) -> Option<Arc<Code>> {
         let n = name_of(f);
-        let d = self.decls.get(&n)?;
+        let d = self.decls.get(n)?;
         let mut codes = self.codes.lock().unwrap();
         Some(
             codes
-                .entry(n)
+                .entry(n.clone())
                 .or_insert_with(|| Arc::new(slean_ir::code::compile(d).unwrap()))
                 .clone(),
         )

@@ -75,9 +75,9 @@ fn str_bytes(s: &LObj) -> &[u8] {
 fn name_obj(f: FnId) -> LName {
     // By function id, read without a lock (spec 015 FR34: every lookup of a function the
     // interpreter resolves asks for its name, from every thread).
-    static C: OnceLock<slean_ir::code::FnSlots<lean_obj::PersistentCell<LName>>> = OnceLock::new();
-    let c = C.get_or_init(Default::default);
-    let known = |g: FnId| c.get(g).and_then(|s| s.get()).map(|p| p.to_owned());
+    static C: slean_ir::code::FnSlots<lean_obj::PersistentCell<LName>> =
+        slean_ir::code::FnSlots::new();
+    let known = |g: FnId| C.get(g).and_then(|s| s.get()).map(|p| p.to_owned());
     if let Some(n) = known(f) {
         return n;
     }
@@ -92,9 +92,9 @@ fn name_obj(f: FnId) -> LName {
         None => lean_name_from(Value::from_obj(LObj::boxed(0)), name.parts()),
     };
     // A scalar (the anonymous name) is persistent too.
-    match (c.slot(f), lean_obj::Persistent::of(&n)) {
-        (Some(s), Some(p)) => s.set(p).to_owned(),
-        _ => n,
+    match lean_obj::Persistent::of(&n) {
+        Some(p) => C.slot(f).set(p).to_owned(),
+        None => n,
     }
 }
 
@@ -449,12 +449,6 @@ fn seen_versions(
     seen
 }
 
-/// Interned function ids by the hash Lean caches in `Name` objects (its `hash` computed field).
-fn ids_by_lean_hash() -> &'static RwLock<FxMap<u64, Vec<FnId>>> {
-    static C: OnceLock<RwLock<FxMap<u64, Vec<FnId>>>> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
-
 /// Whether the name object `o` is `n`, compared without allocating: `str` (tag 1) and `num` (tag 2) have the prefix in
 /// field 0 and the last part in field 1.
 fn name_obj_eq(o: &LObj, n: &Name) -> bool {
@@ -479,40 +473,11 @@ fn name_obj_eq(o: &LObj, n: &Name) -> bool {
     o.is_scalar()
 }
 
-/// The function id of the (borrowed) Lean `Name` object `o`. Persistent names (those of
-/// imported declarations) are cached by address; others are found by Lean's cached hash and
-/// compared, and decoded only the first time their name is seen (until their regions are
-/// released: [`ByAddr`]).
+/// The function id of the (borrowed) Lean `Name` object `o`, which is decoded only when its name is seen for the first time.
 fn name_id(o: &LObj) -> FnId {
-    static C: OnceLock<RwLock<ByAddr<FnId>>> = OnceLock::new();
-    let c = C.get_or_init(Default::default);
-    let persistent = is_persistent(o);
-    if persistent && let Some(&f) = c.read().unwrap().get(o.addr()) {
-        return f;
-    }
-    let h = slean_rt::containers::name::hash_of(o);
-    let found = ids_by_lean_hash()
-        .read()
-        .unwrap()
-        .get(&h)
-        .and_then(|ids| ids.iter().copied().find(|&f| name_obj_eq(o, &name_of(f))));
-    let f = match found {
-        Some(f) => f,
-        None => {
-            let f = intern(&decode_name(o));
-            ids_by_lean_hash()
-                .write()
-                .unwrap()
-                .entry(h)
-                .or_default()
-                .push(f);
-            f
-        }
-    };
-    if persistent {
-        c.write().unwrap().insert(o.addr(), f);
-    }
-    f
+    let hash = slean_rt::containers::name::hash_of(o);
+    let known = slean_ir::code::interned_as(hash, |n| name_obj_eq(o, n));
+    known.unwrap_or_else(|| intern(&decode_name(o)))
 }
 
 /// The name object of the `Decl` object `d` (its field 0).
@@ -530,7 +495,7 @@ fn decl_name_obj(d: &LObj) -> &LObj {
 fn lazy_code(d: &LObj, known: Option<FnId>, names: Meaning<'_>) -> Result<Code, String> {
     let name = name_of(known.unwrap_or_else(|| name_id(decl_name_obj(d))));
     let sig = Decoder::new()
-        .decl_signature(LiveObj(raw(d)), Some(name))
+        .decl_signature(LiveObj(raw(d)), Some(name.clone()))
         .map_err(|e| e.to_string())?;
     // spec 003 FR21: the body may be decoded on another thread (a compile thread's), and the closure
     // dropped there: the `Decl` crosses marked multi-threaded.
@@ -846,7 +811,7 @@ impl<O: Objects> Modules for LeanEnv<O> {
     }
 
     fn name_of(&self, m: u32, _: &Name) -> Result<Option<Name>, String> {
-        Ok(Some(name_of(self.name_at(m))))
+        Ok(Some(name_of(self.name_at(m)).clone()))
     }
 
     fn had_by(&self, m: &Name) -> Result<Arc<Had>, String> {
@@ -952,7 +917,7 @@ impl<O: Objects> LeanEnv<O> {
     }
 
     /// An imported module's name and its initializer's symbol.
-    fn module_init_symbol(&self, m: &ImportedModule) -> (Name, String) {
+    fn module_init_symbol(&self, m: &ImportedModule) -> (&'static Name, String) {
         let pkg =
             slean_lean::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
                 self.env(),
@@ -1033,7 +998,7 @@ impl<O: Objects> LeanEnv<O> {
             let names = slean_lean::env::environment::all_imported_module_names(self.env());
             let in_memory = |i: usize| {
                 let library = imports.library.as_ref().zip(names.get(i));
-                library.is_some_and(|(l, m)| l.has(&name_of(name_id(m.as_obj()))))
+                library.is_some_and(|(l, m)| l.has(name_of(name_id(m.as_obj()))))
             };
             let users = |(i, leans): (usize, &bool)| (!leans && !in_memory(i)).then_some(i);
             for i in imports.leans.iter().enumerate().filter_map(users) {
@@ -1415,7 +1380,7 @@ impl<O: Objects> LeanEnv<O> {
                 let library = slean_ir::library::numbered(number);
                 let mut modules = self.seen_modules();
                 for m in &mut modules {
-                    let has = |l: &Arc<Library>| l.has(&name_of(m.name));
+                    let has = |l: &Arc<Library>| l.has(name_of(m.name));
                     if library.as_ref().is_some_and(has) {
                         m.library = number;
                     }
@@ -1593,7 +1558,7 @@ impl<O: Objects> LeanEnv<O> {
             let names = slean_lean::env::environment::all_imported_module_names(self.env());
             let in_memory = |i: usize| {
                 let library = imports.library.as_ref().zip(names.get(i));
-                library.is_some_and(|(l, m)| l.has(&name_of(name_id(m.as_obj()))))
+                library.is_some_and(|(l, m)| l.has(name_of(name_id(m.as_obj()))))
             };
             let users = imports
                 .leans
@@ -1639,7 +1604,7 @@ impl<O: Objects> LeanEnv<O> {
         };
         let import = data.imports().iter().map(|i| {
             let flags = [i.import_all(), i.is_exported(), i.is_meta()];
-            (name_of(name_id(i.module().as_obj())), flags)
+            (name_of(name_id(i.module().as_obj())).clone(), flags)
         });
         Some((data.is_module(), import.collect()))
     }
@@ -1698,7 +1663,7 @@ impl<O: Objects> LeanEnv<O> {
     /// The code of the function `f` (or of `f._boxed`) the imported module `m` declares.
     fn code_in(&self, m: &ImportedModule, f: FnId, boxed: bool) -> Option<Arc<Code>> {
         let imports = self.imports();
-        if let Some(code) = self.loaded_code(m, &name_of(f), boxed) {
+        if let Some(code) = self.loaded_code(m, name_of(f), boxed) {
             return code;
         }
         let at = m.idx as u32;
@@ -1711,7 +1676,7 @@ impl<O: Objects> LeanEnv<O> {
         };
         let name = name_of(f);
         let known = match name.owner() {
-            None if !boxed => name,
+            None if !boxed => name.clone(),
             _ if boxed => self.function_of(at, &name.plain().str("_boxed")),
             _ => self.function_of(at, &name.plain()),
         };
@@ -1728,7 +1693,10 @@ impl<O: Objects> LeanEnv<O> {
             Found::Imported(code) => code,
             Found::Local => self.find_decl_at(f, boxed, None).map(|d| {
                 let name = name_of(f);
-                self.own_code(d.as_obj(), &if boxed { name.str("_boxed") } else { name })
+                match boxed {
+                    true => self.own_code(d.as_obj(), &name.str("_boxed")),
+                    false => self.own_code(d.as_obj(), name),
+                }
             }),
         }
     }
@@ -1874,22 +1842,21 @@ impl<O: Objects> Env for LeanEnv<O> {
         let several = several.unwrap_or_default();
         let places = several.iter().filter_map(|(m, _)| self.place(intern(m)));
         two(&places.collect::<Vec<_>>())
-            .or_else(|| Some(meant::why_unclear("module", &name_of(by), &plain, &several)))
+            .or_else(|| Some(meant::why_unclear("module", name_of(by), &plain, &several)))
     }
 
     fn ir_body(&self, f: FnId) -> Option<Arc<Code>> {
         // spec 015 FR60: in the module that declares `f` (`g._boxed`'s is `g`'s, as
         // `findInterpDeclBoxed` looks it up)
         let name = name_of(f);
-        let base = if name.last_str() == Some("_boxed") {
-            name.prefix()
-        } else {
-            name
+        let base = match name.last_str() {
+            Some("_boxed") => &name.prefix(),
+            _ => name,
         };
         // Lean's binary has the library's functions, and no other module's: a package's needs a
         // library of its own (`precompileModules`), and is an error without one.
-        let m = self.imported_module(&base).filter(|m| self.is_leans(m))?;
-        self.library_code(&name_of(f))
+        let m = self.imported_module(base).filter(|m| self.is_leans(m))?;
+        self.library_code(name)
             .or_else(|| module_ir_body(m.name, f))
             .filter(|code| !code.is_extern)
     }
@@ -1978,7 +1945,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         }
         // (beside libraries in memory: what those use, spec 015 FR77)
         let beside = self.imports().library.as_ref().zip(module.as_ref());
-        if let Some(object) = beside.and_then(|(l, m)| l.object(&name_of(m.name))) {
+        if let Some(object) = beside.and_then(|(l, m)| l.object(name_of(m.name))) {
             return Some(object);
         }
         let objects = module.map(|m| self.objects_of(&m)).unwrap_or_default();
@@ -2027,7 +1994,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         let (module, init_symbol) = self.module_init_symbol(&module);
         Some(slean_ir::probe::NativeModule {
             has_native: !abi::lookup_initializer(&init_symbol).is_null(),
-            module,
+            module: module.clone(),
             init_symbol,
         })
     }
@@ -2489,7 +2456,7 @@ pub unsafe extern "C-unwind" fn slean_ir_note_session_env(env: Obj, opts: Obj) -
 unsafe fn asked_for(env: Obj, opts: Obj, f: FnId) -> FnId {
     // SAFETY: the caller's contract.
     let env = unsafe { LeanEnv::new(env, opts) };
-    intern(&env.the_files(&name_of(f)))
+    intern(&env.the_files(name_of(f)))
 }
 
 /// `evalConstCore (Î±) (env : @& Environment) (opts : @& Options) (constName : @& Name) :

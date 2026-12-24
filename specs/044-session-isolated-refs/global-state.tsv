@@ -38,7 +38,7 @@ slean-base	sync	WAITS	atomic	process	since when each waiting thread waits (spec 
 slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-ir	initialized::ran	R	lock	session-scoped	the initializers that ran for [init] constants without native code, each with what it gave, by session, module and constant (spec 015 FR101, spec 044 FR5): a session reads its own, else those outside any
 slean-ir	interp	JIT	once	immutable	whether the JIT runs, read once from the process environment or configuration, before any session
-slean-ir-capi	name_obj	C	once	immutable	each function id's Lean name, made once from its interned name: the same name whatever ran before
+slean-ir-capi	name_obj	C	static	immutable	each function id's Lean name, made once from its interned name: the same name whatever ran before
 slean-kernel-lean	nbe_bridge::Known::new	NEXT	atomic	process	a counter making stores' ids unique
 slean-lake	build::lake_workers	ENDING	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers	IN_PROCESS	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -274,7 +274,7 @@ slean-ir	abi::stock_names	NAMES	once	immutable	the lines of a list compiled in
 slean-ir	c_types::in_header	FUNCTIONS	once	immutable	the functions of lean.h, part of the binary: the same whatever ran before
 slean-ir	code	REGIONS_GENERATION	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	code	RELEASED_HERE	atomic	process	how many times the process released regions, which the code caches follow, right for every session
-slean-ir	code::interner	I	lock	immutable	function names interned by content: the same id for the same name whatever ran before
+slean-ir	code	INTERNER	static	immutable	function names interned by content, read without its lock: the same id for the same name whatever ran before
 slean-ir	code::met_worlds	MET	lock	process	spec 015 FR73: the number of each module's world this process met, by the whole key: numbers are only compared, by themselves and by their keys, and two are equal when the keys are
 slean-ir	code::new_number	GIVEN	atomic	process	spec 015 FR75: the numbers given to codes, never one twice: only compared with each other
 slean-ir	decode::persistent_names	C	lock	immutable	decoded names of persistent objects by address, forgotten when their regions are released: the same name whatever ran before
@@ -329,10 +329,8 @@ slean-ir-capi	persistent_codes	C	lock	immutable	code compiled from persistent (i
 slean-ir-capi	decoded_decl	CACHE	lock	immutable	decoded declarations of persistent objects by address, forgotten when their regions are released: the same whatever ran before
 slean-ir-capi	decoded_pack	PACKS	once	immutable	the packs opened for the code of what they declare, by path, each compared with what its import read (spec 015 FR64): the same bytes whatever ran before
 slean-ir-capi	dynlib::classes	CLASSES	once	immutable	an external class, registered once: the same descriptor whatever ran before
-slean-ir-capi	ids_by_lean_hash	C	lock	immutable	function ids by their names' hashes, each compared by name: the same answer whatever ran before
 slean-ir-capi	init	INIT	once	immutable	the C entry points' setup, once
 slean-ir-capi	module_ir_body	DECL_MAP_EXT	once	immutable	a name, interned once
-slean-ir-capi	name_id	C	lock	immutable	function ids of persistent name objects by address, forgotten when their regions are released: the same id whatever ran before
 slean-ir-capi	pack_codes	P	lock	immutable	the code decoded from packs, by the pack's content, the row and the world (spec 015 FR64, FR73): the same code whatever ran before
 slean-ir-capi	seen_versions	IMPORTS	lock	immutable	spec 015 FR73: what a module's data lists as its imports, by the data's address, dropped with its region: the same whatever ran before
 slean-kernel	alloc::trim_system_heap	NEXT_MS	atomic	process	when the kernel next gives the C library's free memory back: the process's memory, which no session observes

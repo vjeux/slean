@@ -3527,7 +3527,7 @@ pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
     };
     let dep = match imported {
         Some(dep) => dep,
-        None => interp.env.sorry_dep(&name_of(f)),
+        None => interp.env.sorry_dep(name_of(f)),
     };
     if let Some(d) = dep {
         return Err(fail(format!(
@@ -3992,7 +3992,7 @@ mod session_stub_tests {
             let missing = Expr::Fap(Name::from_dotted("Nowhere.missing"), vec![Arg::Var(1)]);
             let calls = fails.then(|| Instr::Vdecl(2, IrType::Object, missing));
             let d = Decl::Fdecl {
-                name: name_of(f),
+                name: name_of(f).clone(),
                 params: vec![Param {
                     x: 1,
                     borrow: false,
@@ -4164,7 +4164,7 @@ mod session_stub_tests {
                 self.0.code(f)
             }
             fn waits_for(&self, f: FnId) -> bool {
-                name_of(f) == Name::from_dotted("Nowhere.missing")
+                *name_of(f) == Name::from_dotted("Nowhere.missing")
             }
             fn symbol_stem(&self, f: &Name) -> String {
                 self.0.symbol_stem(f)
@@ -4429,7 +4429,7 @@ mod native_lookup_tests {
                 _ => Vec::new(),
             };
             let d = Decl::Fdecl {
-                name,
+                name: name.clone(),
                 params,
                 ty: IrType::Object,
                 body: FnBody {
@@ -4547,9 +4547,9 @@ mod ir_body_tests {
     impl Env for Signature {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
             let name = name_of(f);
-            (name == Name::from_dotted("M.f")).then(|| {
+            (*name == Name::from_dotted("M.f")).then(|| {
                 let d = Decl::Extern {
-                    name,
+                    name: name.clone(),
                     params: param(),
                     ty: IrType::Object,
                     ext: vec![ExternEntry::Opaque],
@@ -4559,9 +4559,9 @@ mod ir_body_tests {
         }
         fn ir_body(&self, f: FnId) -> Option<Arc<Code>> {
             let name = name_of(f);
-            (self.body && name == Name::from_dotted("M.f")).then(|| {
+            (self.body && *name == Name::from_dotted("M.f")).then(|| {
                 let d = Decl::Fdecl {
-                    name,
+                    name: name.clone(),
                     params: param(),
                     ty: IrType::Object,
                     body: FnBody {
@@ -4779,7 +4779,7 @@ mod boxed_lookup_tests {
             None
         }
         fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
-            if name_of(f) != Name::from_dotted("M.f") {
+            if *name_of(f) != Name::from_dotted("M.f") {
                 return None;
             }
             let d = Decl::Fdecl {
@@ -4866,7 +4866,7 @@ mod boxed_lookup_tests {
                 self.0.code_boxed(f)
             }
             fn waits_for(&self, f: FnId) -> bool {
-                name_of(f) != Name::from_dotted("M.f")
+                *name_of(f) != Name::from_dotted("M.f")
             }
             fn symbol_stem(&self, f: &Name) -> String {
                 self.0.symbol_stem(f)

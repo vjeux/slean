@@ -17,7 +17,6 @@ use slean_pack::terms::TermTables;
 use slean_term::{NameNumber, NameView};
 
 use crate::abi;
-use crate::code::Slots;
 use crate::decode::{DecodeError, Keeper, Result, View, last_part_by_fields};
 use crate::name::Name;
 use crate::types::Constructor;
@@ -32,13 +31,16 @@ pub struct PackSrc {
     serial: Serial,
     /// The names decoded from it, by their rows: each once for all the declarations read from it (spec 015 FR64), and
     /// gone with it, as a build may open a pack again and again.
-    names: OnceLock<Slots<SixteenNames, 256>>,
+    names: OnceLock<Box<[ManyNames]>>,
     /// What [`PackSrc::views`] gives, once asked for: slices of the bytes that `pack` holds.
     views: OnceLock<std::result::Result<Views<'static>, String>>,
 }
 
 /// The names of sixteen rows of a pack: Lean's has 2.4 million, of which a run reads a few thousand, here and there.
 type SixteenNames = OnceLock<Box<[OnceLock<Name>; 16]>>;
+
+/// Those of 4,096 rows.
+type ManyNames = OnceLock<Box<[SixteenNames; 256]>>;
 
 /// The term tables and the value table of a pack.
 type Views<'a> = (TermTables<'a>, Values<'a>);
@@ -429,12 +431,15 @@ impl View for PackObj<'_> {
         let Ref::Name(row) = self.r else {
             return Keeper::Nothing;
         };
-        let rows = self.tt.n_names.div_ceil(16) as usize;
-        let names = self.src.names.get_or_init(|| Slots::below(rows));
-        let Some(sixteen) = names.slot(row / 16) else {
+        let row = row as usize;
+        let all =
+            std::iter::repeat_with(OnceLock::new).take(self.tt.n_names.div_ceil(4096) as usize);
+        let names = self.src.names.get_or_init(|| all.collect());
+        let Some(many) = names.get(row / 4096) else {
             return Keeper::Nothing;
         };
-        Keeper::Place(&sixteen.get_or_init(Default::default)[row as usize % 16])
+        let many = many.get_or_init(|| Box::new([const { OnceLock::new() }; 256]));
+        Keeper::Place(&many[row / 16 % 256].get_or_init(Default::default)[row % 16])
     }
     fn tag(self) -> Result<u8> {
         match self.r {
