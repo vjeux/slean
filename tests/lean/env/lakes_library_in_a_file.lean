@@ -34,7 +34,7 @@ run_cmd do
   let toolchain := (← IO.appPath).parent.get!.parent.get!
   let ext := if System.Platform.isOSX then "dylib" else "so"
   -- (stock Lean has the library then, and says that its extensions came too late)
-  try loadPlugin (toolchain / "lib" / "lean" / s!"libLake_shared.{ext}") catch _ => pure ()
+  try loadPlugin (toolchain / "lib" / "lean" / s!"libLake_shared.{ext}") catch e => logInfo m!"{e.toMessageData}"
 
 #eval shown
 #eval registered

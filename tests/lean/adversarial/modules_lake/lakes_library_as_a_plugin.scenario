@@ -1,0 +1,64 @@
+Modules that load Lake's own library as a plugin (`--plugin`), as Lean's manual does to name Lake's attributes in its text: its
+initializers run, whatever the module imports, once, and before the module's own imports. Each module says which of Lake's attributes and
+extensions there are; one of them imports Lake too, one a module whose own initializer reads what the plugin has registered.
+(spec 035 FR10.) Then the plugin is one of Lake's modules, by the name of its initializer, and one that isn't there.
+
+--! file lakefile.lean
+import Lake
+import Lean.Elab.Import
+open Lake DSL Lean
+
+/-- The option `more` is for the plugin's name, `=initialize_Lake_…`. -/
+elab "lakesLibrary%" more:str : term => do
+  let lib := (← findSysroot) / "lib" / "lean" / s!"libLake_shared.{Lake.sharedLibExt}"
+  return toExpr #["--plugin", lib.toString ++ more.getString]
+
+package adversarial
+
+@[default_target]
+lean_lib Adv where
+  globs := #[.submodules `Adv]
+  moreLeanArgs := lakesLibrary% ""
+--! file Adv/Shown.lean
+import Lean
+open Lean
+
+/-- Lake's attributes and extensions that there are, and how many of any. -/
+def lakes : CoreM String := do
+  let names := [`package, `target, `default_target, `script, `test_driver, `lint_driver, `lean_lib, `facet]
+  let env ← getEnv
+  let extensions := (← persistentEnvExtensionsRef.get).map (·.name)
+  let ours := extensions.filter (`Lake).isPrefixOf |>.qsort Name.lt
+  return s!"{names.filter (isAttribute env)} {ours}, {(← getBuiltinAttributeNames).length} and {extensions.size}"
+
+/-- What there was as this module's initializer ran. -/
+initialize seen : Bool ← return (← persistentEnvExtensionsRef.get).any fun e => (`Lake).isPrefixOf e.name
+--! file Adv/Without.lean
+import Lean
+open Lean
+#eval show CoreM Unit from do
+  let names := [`package, `target, `default_target, `script, `test_driver, `lint_driver, `lean_lib, `facet]
+  logInfo m!"{names.filter (isAttribute (← getEnv))} {(← getBuiltinAttributeNames).length}"
+/--
+error: attribute `test_driver` can only be used on a `script`, `lean_exe`, or `lean_lib`
+-/
+#guard_msgs in @[test_driver] def notATarget := 1
+--! file Adv/Imported.lean
+import Adv.Shown
+#eval lakes
+#eval seen
+--! file Adv/WithLake.lean
+import Adv.Shown
+import Lake
+open Lake DSL
+#eval lakes
+package foo
+@[default_target] lean_lib Foo
+#eval show Lean.CoreM Unit from do
+  -- (the editor loads no plugin for the file: there the attribute's value would end the process)
+  if Lean.isAttribute (← Lean.getEnv) `package then Lean.logInfo m!"{packageAttr.getAllEntries (← Lean.getEnv)}"
+--! step one of Lake's modules by its name
+--! edit lakefile.lean: lakesLibrary% "" ==> lakesLibrary% "=initialize_Lake_DSL_AttributesCore"
+--! step a module that isn't there
+--! fails
+--! edit lakefile.lean: AttributesCore ==> Nothing
