@@ -2047,20 +2047,12 @@ impl lookup::KeyObjects for slean_meta_arena::Checker<'_, MetaCtx<'_>> {
     }
 
     fn fvar_obj(&mut self, FVarId(i): FVarId) -> lean_types::lean::expr::FVarId {
-        use slean_meta_arena::ArenaCtx as _;
         if i & FOREIGN_FVAR != 0
             && let Some(x) = self.ctx.dec.fvar_objs.get((i & !FOREIGN_FVAR) as usize)
         {
             return Value::from_obj(x.clone());
         }
-        // One that the engine opened: with the name that `Meta`'s has, if it took one.
-        match self.ctx.mctx().fvar_ngen.get(&i).cloned() {
-            Some(idx) => {
-                let prefix = self.ctx.name_obj(&self.st, self.ctx.arena.ngen.prefix);
-                lean_types::lean::expr::FVarId::mk(Name::num(prefix, (&idx).into()))
-            }
-            None => synth_shadow::trace_fvar_id(i),
-        }
+        synth_shadow::trace_fvar_id(self, i)
     }
 
     fn index_obj(&mut self, i: u32) -> lean_obj::Nat {

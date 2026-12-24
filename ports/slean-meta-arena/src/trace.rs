@@ -2,6 +2,7 @@
 //! question comes by, each where Lean's code has it, with its text in pieces over the engine's terms. The host makes Lean's
 //! messages of them. Where the question's options ask for none, each place costs one test ([`ArenaCtx::traces`]).
 
+use crate::simp::OriginRef;
 use crate::{ArenaCtx, Checker, R, Stop, Transparency};
 use slean_base::name;
 use slean_base::names::NameLit;
@@ -76,6 +77,16 @@ classes! {
     AppBuilderResult "Meta.appBuilder.result",
     AppBuilderError "Meta.appBuilder.error",
     Subst "Meta.Tactic.subst",
+    SimpRewrite "Meta.Tactic.simp.rewrite",
+    SimpUnify "Meta.Tactic.simp.unify",
+    SimpDischarge "Meta.Tactic.simp.discharge",
+    SimpCongr "Meta.Tactic.simp.congr",
+    SimpBackwardDefEq "Meta.Tactic.simp.backwardDefEq",
+    SimpHeads "Meta.Tactic.simp.heads",
+    SimpGround "Meta.Tactic.simp.ground",
+    SimpDebug "Debug.Meta.Tactic.simp",
+    SimpDebugCongr "Debug.Meta.Tactic.simp.congr",
+    CongrThm "congr.thm",
 }
 
 /// What a question's options ask for.
@@ -115,6 +126,8 @@ pub type Var = (u32, NameId, ExprId);
 pub enum Piece {
     /// The text between two others.
     Text(&'static str),
+    /// One that a program gave.
+    Given(String),
     /// `Format.line`
     Line,
     /// A term.
@@ -131,6 +144,10 @@ pub enum Piece {
     Level(LevelId),
     /// A name.
     Name(NameId),
+    /// A constant's (`MessageData.ofConstName`).
+    ConstName(NameId),
+    /// A constant (`MessageData.ofConst`).
+    Const(ExprId),
     /// A variable's own name, `_uniq.…`.
     Id(ExprId),
     /// Several variables' own names.
@@ -141,8 +158,18 @@ pub enum Piece {
     Transparency(Transparency),
     /// A goal of this type, with these variables in its local context.
     Goal(Vec<Var>, ExprId),
+    /// What a theorem of `simp`'s is, by the host's number of its origin (`ppOrigin`).
+    Origin(OriginRef),
+    /// A theorem's priority.
+    Priority(crate::Priority),
+    /// `repr e.toHeadIndex`
+    Head(ExprId),
     /// What an exception says ([`thrown`]).
     Thrown(Exception),
+    /// The same, on lines of its own (`indentD`).
+    ThrownIndented(Exception),
+    /// These, one after the other.
+    Several(Vec<Piece>),
     /// These, with the metavariables in them as they are (`pp.instantiateMVars` off).
     AsTheyAre(Vec<Piece>),
 }
@@ -200,11 +227,17 @@ impl Answered for ExprId {
 }
 
 /// (Lean's instance for every other type.)
-impl Answered for () {
-    fn outcome(&self) -> Outcome {
-        Outcome::Success
-    }
+macro_rules! success {
+    ($($t:ty),*) => {$(
+        impl Answered for $t {
+            fn outcome(&self) -> Outcome {
+                Outcome::Success
+            }
+        }
+    )*};
 }
+
+success! { (), crate::simp::Res }
 
 /// An exception that's shown, by its host's number.
 #[derive(Clone, Copy, Debug)]
@@ -310,6 +343,7 @@ fn shown<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut says: Vec<Piece>) -> Vec<Pie
             Piece::Term(e) | Piece::Indented(e) | Piece::Found(Some(e)) | Piece::Goal(_, e) => {
                 *e = crate::inst_shown(chk, *e);
             }
+            Piece::Several(says) => *says = shown(chk, std::mem::take(says)),
             Piece::List(es) => {
                 for e in es.iter_mut().flatten() {
                     *e = crate::inst_shown(chk, *e);
@@ -321,15 +355,22 @@ fn shown<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut says: Vec<Piece>) -> Vec<Pie
                 }
             }
             Piece::Text(_)
+            | Piece::Given(_)
             | Piece::Line
             | Piece::Found(None)
             | Piece::Level(_)
             | Piece::Name(_)
+            | Piece::ConstName(_)
+            | Piece::Const(_)
+            | Piece::Origin(_)
+            | Piece::Priority(_)
+            | Piece::Head(_)
             | Piece::Id(_)
             | Piece::Ids(_)
             | Piece::Number(_)
             | Piece::Transparency(_)
             | Piece::Thrown(_)
+            | Piece::ThrownIndented(_)
             | Piece::AsTheyAre(_) => {}
         }
     }

@@ -76,9 +76,14 @@ slean's native meta engines (spec 027) hold terms in a hash-consed arena, where 
 - **Constants changed in memory after the kernel accepted them.** slean's kernel remembers what each declaration of a file said when it was accepted. If something writes over Lean's objects afterwards, `unsafe` code for example, whatever uses the changed constant fails with `(kernel) 'c' was changed after it was added to the environment`, and an environment put together without the kernel with `(kernel) 'c' is in the environment, but the kernel never took it in`. The constants are compared again when a module is written and at the end of a run, which then fails, and `#print axioms` counts a changed constant among the axioms. Stock Lean gives no such errors (spec 014 FR98, FR99).
 
 
-## Native simp's nested traces
+## Traces of a native question's steps
 
-A `simp` call is answered by slean's native engine (spec 027 FR27) under every trace option. Its own trace classes (`trace.Meta.Tactic.simp…`) print what stock Lean's simp prints, and so do the type class searches it asks for and the code it runs (simprocs, dischargers, a tactic's methods). The unifications and reductions of the engine's own steps (a candidate theorem's left-hand side against the term, `eq_self`'s instance check, a discharger's reductions) are not traced, nor are simp's debugging messages (`trace.Debug.Meta.Tactic.simp`) or the profiler's nodes for its steps: under `trace.Meta.isDefEq`, `trace.Meta.whnf` or other classes of Meta's own steps, a `simp` call prints fewer messages than in stock Lean. A type class search's messages can come before the messages of simp's own classes for steps made earlier in the same call.
+slean's native engines answer a question of Meta's (a reduction, a unification, a type class search), and a `simp` call, in one piece (spec 027). They trace their steps as stock Lean does (spec 023 FR79), but for four things:
+
+- **`trace.Meta.whnf`.** The steps of a reduction inside of a question aren't traced. `whnf` prints its node without what's in it, also where code of Lean's asks it in a call of `simp`; a unification, a type class search and a step of `simp`'s own print none of this class. (`whnfCore` prints its lines, but not the nodes of a `match`'s reduction inside of it.)
+- **A predicate for what unfolds** (`Meta.withCanUnfoldPred`). Where a caller's own predicate throws, the question ends with its exception as in stock Lean, but the trace goes on past that point. What the predicate itself writes is lost: what it traces and logs, and the names that it takes.
+- **A step more or less.** Where an engine does a step that Lean's caches skip, or the other way around, its lines are there once more or once less. No proof changes with it.
+- **`trace.profiler`.** Stock Lean makes a node of every traced step that takes longer than its threshold: also of a unification, a reduction or a type class search, whatever asked for it. slean makes none for a step inside of a native question, and where a trace option asks for the step's node, its time is that of writing it down. The time is in the node around the question, as in stock Lean.
 
 ## Heartbeats
 

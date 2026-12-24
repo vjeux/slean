@@ -421,12 +421,11 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
 
     fn fvar(
         &mut self,
-        st: &Local<'_>,
+        _: &Local<'_>,
         g: &mut Objects<'o>,
         _: ExprId,
         FVarId(i): FVarId,
     ) -> Result<ViewOf<Objects<'o>>, NoObject> {
-        use slean_meta_arena::ArenaCtx as _;
         let ctx = &self.chk.ctx;
         let known = |o: &Obj| Name::from_obj(o.clone());
         let n = if i & FOREIGN_FVAR != 0 {
@@ -441,14 +440,12 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
                     if i == slean_meta_arena::synth::WILD_FVAR {
                         return Some(Name::str(Name::anonymous(), LString::new("__wild__")));
                     }
-                    let idx = ctx.mctx().fvar_ngen.get(&i)?;
-                    let prefix = ctx.name_obj(st, ctx.arena.ngen.prefix);
-                    Some(Name::num(prefix, idx.into()))
+                    synth_shadow::taken_fvar_name(self.chk, i)
                 }),
-                Fresh::Traced => None,
+                Fresh::Traced => synth_shadow::taken_fvar_name(self.chk, i),
             }
         };
-        let traced = || (self.fresh == Fresh::Traced).then(|| synth_shadow::trace_fvar_name(i));
+        let traced = || (self.fresh == Fresh::Traced).then(|| synth_shadow::own_fvar_name(i));
         let n = n.or_else(traced).ok_or(NoObject)?;
         Ok(View::FVar(g.keep(n)))
     }

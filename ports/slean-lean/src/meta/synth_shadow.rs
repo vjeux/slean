@@ -520,7 +520,7 @@ fn hit_differs(
 pub(crate) struct EngineTerm {
     e: Expr,
     /// The free variables (id, name, type), each after those its type mentions.
-    locals: Vec<(u32, Name, Expr)>,
+    locals: Vec<(lean_types::lean::expr::FVarId, Name, Expr)>,
     mvars: Vec<TraceMVar>,
     lmvars: Vec<(lean_types::lean::level::LevelMVarId, u64)>,
 }
@@ -559,7 +559,8 @@ impl EngineTerm {
                     let ty = slean_meta_arena::inst_shown(chk, d.ty);
                     self.declare(chk, ty, memo, seen);
                     let ty = encode_trace_expr(chk, ty, memo);
-                    self.locals.push((i, chk.ctx.name_obj(&chk.st, d.name), ty));
+                    let name = chk.ctx.name_obj(&chk.st, d.name);
+                    self.locals.push((trace_fvar_id(chk, i), name, ty));
                 }
             }
             TExprView::MVar(n) => {
@@ -619,10 +620,10 @@ impl EngineTerm {
     ) -> R {
         let mctx = trace_mctx(m, self.mvars, self.lmvars);
         let mut lctx = m.lctx().clone();
-        for (i, name, ty) in self.locals {
+        for (id, name, ty) in self.locals {
             lctx = crate::data::vocab::local_context::mk_local_decl(
                 lctx,
-                trace_fvar_id(i),
+                id,
                 name,
                 ty,
                 lean_types::lean::expr::BinderInfo::Default,
@@ -1297,25 +1298,35 @@ fn deps_reads(extra: &mut Vec<Name>, deps: &lean_types::lean::core_m::RecordedDe
 // ---------------------------------------------------------------------------------------------
 // What the engine's own variables and metavariables are in a message ([`super::traced`]).
 
-pub(super) fn trace_fvar_id(i: u32) -> lean_types::lean::expr::FVarId {
-    use lean_types::lean::expr::FVarIdApi as _;
-    lean_types::lean::expr::FVarId::mk(Name::num(
-        N_SLEAN_TR.get().clone(),
-        lean_obj::Nat::from_u64(i as u64),
-    ))
+/// The variable `i` that the engine opened: with the name that `Meta`'s has. Where it took none for it, since nobody was to
+/// see what it did there, one of its own.
+pub(super) fn trace_fvar_id(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    i: u32,
+) -> lean_types::lean::expr::FVarId {
+    let name = taken_fvar_name(chk, i).unwrap_or_else(|| own_fvar_name(i));
+    lean_types::lean::expr::FVarId::mk(name)
 }
 
-/// The name that a trace has for the variable `i` in a term: one that instance search opened has a name of its own.
-pub(super) fn trace_fvar_name(i: u32) -> Name {
-    use lean_types::lean::expr::FVarIdApi as _;
+/// The name that the engine took from `Meta`'s generator for its variable `i`.
+pub(super) fn taken_fvar_name(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    i: u32,
+) -> Option<Name> {
+    use slean_meta_arena::ArenaCtx as _;
+    let idx = chk.ctx.mctx().fvar_ngen.get(&i)?;
+    let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
+    Some(Name::num(prefix, idx.into()))
+}
+
+/// The name of the engine's variable `i` where it took none: one that instance search opened has a name of its own.
+pub(super) fn own_fvar_name(i: u32) -> Name {
     use slean_meta_arena::synth::TC_FVAR;
-    if i & FOREIGN_FVAR == 0 && i & TC_FVAR != 0 {
-        return Name::num(
-            N_TC.get().clone(),
-            lean_obj::Nat::from_u64((i & !TC_FVAR).into()),
-        );
-    }
-    trace_fvar_id(i).name().clone()
+    let (prefix, i) = match i & FOREIGN_FVAR == 0 && i & TC_FVAR != 0 {
+        true => (N_TC.get(), i & !TC_FVAR),
+        false => (N_SLEAN_TR.get(), i),
+    };
+    Name::num(prefix.clone(), lean_obj::Nat::from_u64(i.into()))
 }
 
 /// A metavariable the engine made, as a message shows it.

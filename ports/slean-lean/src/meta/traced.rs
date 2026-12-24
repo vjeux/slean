@@ -10,6 +10,7 @@ use crate::core::rt::trace::{
     open_node, open_node_before, reset_traces,
 };
 use crate::meta::imports::MetaResult;
+use lean_types::lean::expr::FVarId as LeanFVarId;
 use lean_types::lean::level::{Level, LevelMVarId};
 use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::message::MessageData;
@@ -50,10 +51,10 @@ enum Shown {
     Message(MessageData),
     /// `[default] `, where the option says so.
     Transparency(&'static str),
-    /// What an exception says.
-    Thrown(Thrown),
+    /// What an exception says, `true` on lines of its own (`indentD`).
+    Thrown(Thrown, bool),
     /// A goal of this type, with the engine's variables in its local context.
-    Goal(Vec<(u32, Name, Expr)>, Expr),
+    Goal(Vec<Declared>, Expr),
     /// A message whose metavariables are shown as they are.
     AsTheyAre(MessageData),
 }
@@ -64,6 +65,8 @@ pub(crate) enum Thrown {
     Meta(MetaException),
     /// `throwIsDefEqStuck`
     Stuck,
+    /// One that code of Lean's threw.
+    Lean(lean_types::lean::exception::Exception),
     /// A limit's, or an interruption.
     Limit(slean_meta_arena::DefEqStop),
     /// That of a type class search that a limit ended.
@@ -72,6 +75,9 @@ pub(crate) enum Thrown {
     Other,
 }
 
+/// A variable that the engine opened, with its name and its type.
+type Declared = (LeanFVarId, Name, Expr);
+
 /// An event on Lean's terms.
 enum Step {
     Line(Class, Vec<Shown>),
@@ -79,7 +85,7 @@ enum Step {
     Node(Class),
     End(TraceResultKind, Vec<Shown>),
     Lost,
-    Context(Vec<(u32, Name, Expr)>),
+    Context(Vec<Declared>),
     ContextEnd,
 }
 
@@ -104,6 +110,7 @@ impl Traced {
         let steps = events.into_iter();
         let steps = steps.map(|(made, ev)| (made, step(&mut on_lean, ev)));
         let steps = steps.collect();
+        on_lean.chk.ctx.shown_exceptions.clear();
         Traced {
             steps,
             mvars: synth_shadow::encode_trace_mvars(chk),
@@ -125,10 +132,9 @@ impl Traced {
         self.steps.is_empty()
     }
 
-    /// Into the trace of `m`, whose metavariable context has the engine's metavariables meanwhile.
+    /// All of it, into the trace of `m`.
     pub(crate) fn into_trace(self, m: &mut MetaM<'_>) -> MetaResult<()> {
-        let mctx = m.mctx();
-        m.with_mctx(mctx, |m| Replay::default().run(m, self))
+        Replay::default().run(m, self)
     }
 }
 
@@ -143,6 +149,14 @@ trait Shows {
     }
     /// A variable's own name.
     fn id(&mut self, _: ExprId) -> Name {
+        unreachable!("{NO_TERM}")
+    }
+    /// The one with this number.
+    fn fvar_id(&mut self, _: u32) -> LeanFVarId {
+        unreachable!("{NO_TERM}")
+    }
+    /// The origin of a theorem of `simp`'s (`ppOrigin`).
+    fn origin(&mut self, _: slean_meta_arena::simp::OriginRef) -> MessageData {
         unreachable!("{NO_TERM}")
     }
     fn thrown(&mut self, _: trace::Exception) -> Thrown {
@@ -174,6 +188,12 @@ impl Shows for OnLean<'_, '_, '_> {
             unreachable!("a variable")
         };
         own_fvar_id(self.chk, i).name().clone()
+    }
+    fn fvar_id(&mut self, i: u32) -> LeanFVarId {
+        trace_fvar_id(self.chk, i)
+    }
+    fn origin(&mut self, o: slean_meta_arena::simp::OriginRef) -> MessageData {
+        crate::simp::simp_theorems::pp_origin(&simp_native::origin_at(self.chk, o))
     }
     fn thrown(&mut self, trace::Exception(i): trace::Exception) -> Thrown {
         std::mem::replace(
@@ -214,9 +234,9 @@ fn step(on: &mut impl Shows, ev: Event) -> Step {
 }
 
 /// Variables that the engine opened, on Lean's terms.
-fn on_lean(on: &mut impl Shows, vars: Vec<trace::Var>) -> Vec<(u32, Name, Expr)> {
+fn on_lean(on: &mut impl Shows, vars: Vec<trace::Var>) -> Vec<Declared> {
     let vars = vars.into_iter();
-    vars.map(|(i, n, ty)| (i, on.name(n), on.term(ty)))
+    vars.map(|(i, n, ty)| (on.fvar_id(i), on.name(n), on.term(ty)))
         .collect()
 }
 
@@ -232,6 +252,7 @@ fn shown(on: &mut impl Shows, says: Vec<Piece>) -> Vec<Shown> {
         let made = match piece {
             Piece::Text("") => continue,
             Piece::Text(text) => of_str(text),
+            Piece::Given(text) => message::of_text(&text),
             Piece::Line => message::of_format(crate::core::rt::views::Format::line()),
             Piece::Term(e) => on.term(e).to_message_data(),
             Piece::Found(e) => e.map_or_else(none, |e| on.term(e).to_message_data()),
@@ -247,6 +268,16 @@ fn shown(on: &mut impl Shows, says: Vec<Piece>) -> Vec<Shown> {
             Piece::Indented(e) => indent_expr(&on.term(e)),
             Piece::Level(l) => on.level(l).to_message_data(),
             Piece::Name(n) => on.name(n).to_message_data(),
+            Piece::ConstName(n) => {
+                crate::data::vocab::message_format::of_const_name_port(on.name(n), false)
+            }
+            Piece::Const(c) => crate::pp::pretty_printer::entries5::of_const(on.term(c)),
+            Piece::Origin(o) => on.origin(o),
+            Piece::Priority(slean_meta_arena::Priority::Word(p)) => {
+                message::of_text(&p.to_string())
+            }
+            Piece::Priority(slean_meta_arena::Priority::Big(p)) => message::of_text(&p.to_string()),
+            Piece::Head(e) => head(on.term(e)),
             Piece::Id(x) => on.id(x).to_message_data(),
             Piece::Ids(xs) => {
                 let ids = xs.into_iter().map(|x| on.id(x).to_message_data());
@@ -258,7 +289,15 @@ fn shown(on: &mut impl Shows, says: Vec<Piece>) -> Vec<Shown> {
                 continue;
             }
             Piece::Thrown(ex) => {
-                shown.push(Shown::Thrown(on.thrown(ex)));
+                shown.push(Shown::Thrown(on.thrown(ex), false));
+                continue;
+            }
+            Piece::ThrownIndented(ex) => {
+                shown.push(Shown::Thrown(on.thrown(ex), true));
+                continue;
+            }
+            Piece::Several(says) => {
+                shown.extend(self::shown(on, says));
                 continue;
             }
             Piece::Goal(vars, ty) => {
@@ -285,6 +324,17 @@ fn shown(on: &mut impl Shows, says: Vec<Piece>) -> Vec<Shown> {
     shown
 }
 
+/// `repr e.toHeadIndex`
+fn head(e: Expr) -> MessageData {
+    let head = crate::core::head_index::to_head_index(e);
+    message::of_format(
+        lean_types::lean::head_index::lean_inst_repr_head_index_repr::<crate::data::derive_rt::Rt>(
+            head,
+            &lean_obj::Nat::small(0),
+        ),
+    )
+}
+
 /// One message of several (`m!`).
 fn joined(says: impl IntoIterator<Item = MessageData>) -> MessageData {
     let mut said = None;
@@ -294,9 +344,9 @@ fn joined(says: impl IntoIterator<Item = MessageData>) -> MessageData {
     said.unwrap_or_else(|| of_str(""))
 }
 
-/// Lean's trace while the engine's steps go into it.
+/// Lean's trace while the engine's steps go into it, all at once or, in a run of `simp`'s, in several parts.
 #[derive(Default)]
-struct Replay {
+pub(crate) struct Replay {
     /// The nodes that aren't at their end.
     open: Vec<Option<OpenNode>>,
     /// The local contexts that aren't, but for the question's.
@@ -306,8 +356,14 @@ struct Replay {
 }
 
 impl Replay {
-    /// The steps `t`, one by one, each where the engine's metavariables of then are declared.
-    fn run(&mut self, m: &mut MetaM<'_>, t: Traced) -> MetaResult<()> {
+    /// The steps `t`, one by one, each where the engine's metavariables of then are declared, as they aren't afterwards.
+    pub(crate) fn run(&mut self, m: &mut MetaM<'_>, t: Traced) -> MetaResult<()> {
+        let mctx = m.mctx();
+        m.with_mctx(mctx, |m| self.steps(m, t))
+    }
+
+    fn steps(&mut self, m: &mut MetaM<'_>, t: Traced) -> MetaResult<()> {
+        let question = m.lctx().clone();
         let mut mvars = t.mvars.into_iter();
         let mut declared = 0;
         synth_shadow::declare_lmvars(m, t.lmvars);
@@ -316,20 +372,22 @@ impl Replay {
                 synth_shadow::declare_mvar(m, x);
             }
             declared = declared.max(made);
-            let lctx = self.contexts.last().unwrap_or(m.lctx()).clone();
-            m.with_lctx(lctx, |m| self.step(m, step))?;
+            let lctx = self.contexts.last().unwrap_or(&question).clone();
+            m.with_lctx(lctx, |m| self.step(m, &question, step))?;
         }
         Ok(())
     }
 
-    fn step(&mut self, m: &mut MetaM<'_>, step: Step) -> MetaResult<()> {
+    /// One of them; `question`: the question's local context.
+    fn step(&mut self, m: &mut MetaM<'_>, question: &LocalContext, step: Step) -> MetaResult<()> {
         match step {
             Step::Line(class, says) => {
-                let says = self.message(m, says)?;
+                let says = self.message(m, question, says)?;
                 add_trace(m, name_of(class), says)?;
             }
             Step::NodeBefore(class, says) => {
-                let node = open_node_before(m, name_of(class), |m| self.message(m, says))?;
+                let node =
+                    open_node_before(m, name_of(class), |m| self.message(m, question, says))?;
                 self.open.push(node);
             }
             Step::Node(class) => {
@@ -338,13 +396,13 @@ impl Replay {
             }
             Step::End(mark, says) => {
                 if let Some(node) = self.open.pop().expect("the end of a node that began") {
-                    close_node(m, node, mark, |m| self.message(m, says), true, "")?;
+                    let says = |m: &mut MetaM<'_>| self.message(m, question, says);
+                    close_node(m, node, mark, says, true, "")?;
                 }
             }
             Step::Lost => reset_traces(m.inner_mut()),
             Step::Context(vars) => {
-                let lctx = lctx_with(m.lctx().clone(), vars);
-                self.contexts.push(lctx);
+                self.contexts.push(lctx_with(question.clone(), vars));
             }
             Step::ContextEnd => {
                 self.contexts.pop();
@@ -354,7 +412,12 @@ impl Replay {
     }
 
     /// The message of a line or a node.
-    fn message(&mut self, m: &mut MetaM<'_>, says: Vec<Shown>) -> MetaResult<MessageData> {
+    fn message(
+        &mut self,
+        m: &mut MetaM<'_>,
+        question: &LocalContext,
+        says: Vec<Shown>,
+    ) -> MetaResult<MessageData> {
         let mut said = Vec::with_capacity(says.len());
         for piece in says {
             said.push(match piece {
@@ -367,8 +430,14 @@ impl Replay {
                     }
                     crate::m!("[", t, "] ")
                 }
-                Shown::Thrown(thrown) => thrown.message(m),
-                Shown::Goal(vars, ty) => self.goal(m, vars, ty),
+                Shown::Thrown(thrown, indented) => {
+                    let says = thrown.message(m);
+                    match indented {
+                        true => message::indent_d(says),
+                        false => says,
+                    }
+                }
+                Shown::Goal(vars, ty) => self.goal(m, lctx_with(question.clone(), vars), ty),
                 Shown::AsTheyAre(made) => {
                     crate::meta::synth_instance::with_options_unrestricted_meta(
                         m,
@@ -384,16 +453,13 @@ impl Replay {
         Ok(joined(said))
     }
 
-    /// A goal of the type `ty` in this local context with the engine's variables `vars`, declared for its message.
-    fn goal(&mut self, m: &mut MetaM<'_>, vars: Vec<(u32, Name, Expr)>, ty: Expr) -> MessageData {
+    /// A goal of the type `ty` in the local context `lctx`, declared for its message.
+    fn goal(&mut self, m: &mut MetaM<'_>, lctx: LocalContext, ty: Expr) -> MessageData {
         use lean_types::lean::expr::MVarIdApi as _;
         self.goals += 1;
         let n = lean_obj::Nat::small(self.goals);
         let id = lean_types::lean::expr::MVarId::mk(Name::num(N_SLEAN_TR.get().clone(), n));
-        let (lctx, insts) = (
-            lctx_with(m.lctx().clone(), vars),
-            m.local_instances().clone(),
-        );
+        let insts = m.local_instances().clone();
         m.modify_mctx(|mctx| {
             crate::data::vocab::metavar_context::add_expr_mvar_decl(
                 mctx,
@@ -419,9 +485,14 @@ impl Thrown {
         if let Some(ex) = exception_of(chk, stop) {
             return Thrown::Meta(ex);
         }
-        // (A search's own exception, once a limit has ended it, is no limit's any more.)
-        if let (Stop::Lean { runtime: false }, Some(ex)) = (stop, &chk.ctx.search_error) {
-            return Thrown::Search((**ex).clone());
+        if let Stop::Lean { runtime } = stop {
+            // (A search's own exception, once a limit has ended it, is no limit's any more.)
+            if let (false, Some(ex)) = (*runtime, &chk.ctx.search_error) {
+                return Thrown::Search((**ex).clone());
+            }
+            if let Some(ex) = simp_native::thrown() {
+                return Thrown::Lean(ex);
+            }
         }
         let limit = chk.ctx.defeq_stop.get().or(chk.ctx.ended_by.get());
         limit.map_or(Thrown::Other, Thrown::Limit)
@@ -433,6 +504,7 @@ impl Thrown {
         let thrown: MetaResult<()> = match self {
             Thrown::Meta(ex) => throw_exception(m, ex),
             Thrown::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
+            Thrown::Lean(ex) => Err(ex),
             Thrown::Limit(stop) => throw_stop(m, stop),
             Thrown::Search(ex) => ex.throw(m),
             Thrown::Other => Ok(()),
@@ -444,27 +516,16 @@ impl Thrown {
     }
 }
 
-/// The question's local context, which `lctx` is or [`Step::Context`] made `lctx` of, with the engine's variables `vars` and no
-/// other of them.
-fn lctx_with(mut lctx: LocalContext, vars: Vec<(u32, Name, Expr)>) -> LocalContext {
-    use crate::data::vocab::local_context::{fvar_id, is_empty, last_decl, mk_local_decl, pop};
-    use lean_types::lean::expr::FVarIdApi as _;
-    let own = |d: &lean_types::lean::local_context::LocalDecl| {
-        let id = fvar_id(d);
-        matches!(id.name().view(), NameView::Num { pre, .. } if pre == N_SLEAN_TR.get())
-    };
-    while !is_empty(&lctx) && last_decl(&lctx).get().is_some_and(own) {
-        lctx = pop(lctx);
-    }
-    for (i, name, ty) in vars {
-        lctx = mk_local_decl(
+/// `lctx` with the engine's variables `vars`.
+fn lctx_with(lctx: LocalContext, vars: Vec<Declared>) -> LocalContext {
+    vars.into_iter().fold(lctx, |lctx, (id, name, ty)| {
+        crate::data::vocab::local_context::mk_local_decl(
             lctx,
-            trace_fvar_id(i),
+            id,
             name,
             ty,
             lean_types::lean::expr::BinderInfo::Default,
             lean_types::lean::local_context::LocalDeclKind::Default,
-        );
-    }
-    lctx
+        )
+    })
 }
