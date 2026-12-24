@@ -227,6 +227,8 @@ struct Imports {
     /// spec 015 FR92: whether one of users' that is a symbol of this process has a name twice, once asked for
     /// ([`LeanEnv::some_have_two`]).
     have_two: OnceLock<bool>,
+    /// The same of each module by itself ([`LeanEnv::names_one_twice`]).
+    twice: Vec<OnceLock<bool>>,
     /// spec 015 FR74: the pack the library was read from, its path and content id; `None` where it
     /// is in none.
     pack: Option<(Arc<std::path::Path>, PackKey)>,
@@ -1337,6 +1339,7 @@ impl<O: Objects> LeanEnv<O> {
                     files: OnceLock::new(),
                     hidden: Default::default(),
                     have_two: Default::default(),
+                    twice: modules.iter().map(|_| OnceLock::new()).collect(),
                     places: OnceLock::new(),
                     library,
                     objects: Default::default(),
@@ -1463,19 +1466,30 @@ impl<O: Objects> LeanEnv<O> {
         two_of_a_name::among(self.env(), &f, &among, Which::Loaded)
     }
 
+    /// spec 015 FR92: whether the module `m` has two functions `f` ([`LeanEnv::two_among`]). Asked of each function that runs,
+    /// and next to no module has two of any name: that's asked once.
+    fn has_two_of(&self, m: &ImportedModule, f: &Name) -> bool {
+        self.names_one_twice(m.idx as usize) && self.two_among(f, &[m.idx as u32]).is_some()
+    }
+
+    /// Whether the module `m` has a name twice.
+    fn names_one_twice(&self, m: usize) -> bool {
+        use slean_lean::compiler_ir::compiler::ir::compiler_m::names_one_twice;
+        *self.imports().twice[m].get_or_init(|| names_one_twice(self.env(), m))
+    }
+
     /// spec 015 FR92: whether the module of the function `f` has two of its name, or of its boxed version's
     /// ([`LeanEnv::two_among`]).
     fn has_two(&self, f: &Name) -> bool {
         let is_two = |f: &Name| {
             let m = self.module_with(f, None);
-            m.is_some_and(|m| self.two_among(f, &[m.idx as u32]).is_some())
+            m.is_some_and(|m| self.has_two_of(&m, f))
         };
         is_two(f) || f.last_str() != Some("_boxed") && is_two(&f.str("_boxed"))
     }
 
     /// Whether a function of a loaded library can be one of two ([`LeanEnv::has_two`]).
     fn some_have_two(&self) -> bool {
-        use slean_lean::compiler_ir::compiler::ir::compiler_m::names_one_twice;
         let imports = self.imports();
         *imports.have_two.get_or_init(|| {
             let names = slean_lean::env::environment::all_imported_module_names(self.env());
@@ -1489,7 +1503,7 @@ impl<O: Objects> LeanEnv<O> {
                 .enumerate()
                 .filter(|(_, leans)| !**leans);
             let mut users = users.map(|(i, _)| i).filter(|i| !in_memory(*i));
-            users.any(|i| names_one_twice(self.env(), i))
+            users.any(|i| self.names_one_twice(i))
         })
     }
 
@@ -1647,12 +1661,9 @@ impl<O: Objects> LeanEnv<O> {
             None => {
                 let imports = self.imports();
                 let name = name_of(f);
-                let is_two = |m: &ImportedModule| {
-                    let its = || self.two_among(&name.str("_boxed"), &[m.idx as u32]);
-                    match boxed {
-                        true => its().is_some(),
-                        false => self.two_among(&name, &[m.idx as u32]).is_some(),
-                    }
+                let is_two = |m: &ImportedModule| match boxed {
+                    true => self.has_two_of(m, &name.str("_boxed")),
+                    false => self.has_two_of(m, &name),
                 };
                 let found = match (self.imported_module(&name), name.owner()) {
                     // spec 015 FR92: nothing says which ([`Env::why_missing`])
