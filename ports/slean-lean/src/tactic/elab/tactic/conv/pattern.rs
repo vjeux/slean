@@ -232,9 +232,9 @@ pub fn eval_pattern(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             Some(occs) => {
                 let spec = syntax::arg(&occs, 3);
                 let k = syntax::kind(&spec);
-                if calls::name_beq(&k, KIND_OCCS_WILDCARD.get()) {
+                if k == *KIND_OCCS_WILDCARD.get() {
                     State::All(Vec::new())
-                } else if calls::name_beq(&k, KIND_OCCS_INDEXED.get()) {
+                } else if k == *KIND_OCCS_INDEXED.get() {
                     let mut ids = Vec::new();
                     for (i, id) in syntax::args(&syntax::arg(&spec, 0)).iter().enumerate() {
                         let n = calls::syntax_to_nat(id);

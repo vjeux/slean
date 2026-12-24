@@ -227,7 +227,7 @@ fn match_alt(m: &MetaM<'_>, patterns: Vec<Syntax>, rhs: Syntax) -> Syntax {
 }
 
 fn is_app_of(e: &Expr, n: &Name) -> bool {
-    matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if crate::tactic::calls::name_beq(decl_name, n))
+    matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 fn ctor_info(

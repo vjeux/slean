@@ -12,13 +12,6 @@ pub fn io_user_error<T>(msg: &str) -> Result<T, lean_types::init::system::io_err
     Err(Error::user_error(lean_obj::LString::new(msg)))
 }
 
-/// `toString n` for a name (`Name.toString n (escape := true)`).
-pub fn name_to_string(n: &lean_types::init::prelude::Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// `const_exprs!(TRUE_OR = "true_or")`: the closed term `mkConst n []` of each name, built once per
 /// process (spec 002 FR16), as a `LeanLazy<Expr>`.
 #[macro_export]

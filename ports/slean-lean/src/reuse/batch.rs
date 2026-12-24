@@ -38,10 +38,11 @@ use lean_types::lean::language::lean::types::{
 };
 use lean_types::lean::message::{BaseMessage, BaseMessageApi as _, MessageData};
 use lean_types::prelude::*;
+use slean_base::names::{self, NameLit};
 use slean_base::sync::Mutex;
 use slean_record::{CollectedCommand, Read, Recording};
 use slean_rt::observe::Effect;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -343,9 +344,8 @@ struct Armed {
     old_snap: Shared<HeaderParsedSnapshot>,
     recs: Arc<Recordings>,
     edit: fast::Edit,
-    /// The language server's splice ([`arm_kept`]): the texts' objects and the new file map, to
-    /// rebase the spliced commands on (FR12).
-    lsp: Option<LspTexts>,
+    /// The language server's splice ([`arm_kept`]).
+    lsp: Option<LspVersion>,
     /// The edited commands, `first..after` among the old text's commands.
     first: usize,
     after: usize,
@@ -384,13 +384,10 @@ pub struct Splice {
     pub cmds: lean_obj::LArray<lean_types::init::prelude::Syntax>,
 }
 
-/// What the language server's splice moves the spliced commands with ([`crate::reuse::rebase`]):
-/// the old text's object (their whitespace `Substring`s point into it), the new text's and its file
-/// map.
-struct LspTexts {
-    old_text: Shared<lean_obj::LString>,
-    new_text: Shared<lean_obj::LString>,
-    /// The new text's document version, which the log names (`xtask lsp-replay` reads it).
+/// The version of the language server's that a cut-off is armed for: its text, as an object, and its number, which the log
+/// names (`xtask lsp-replay` reads it).
+struct LspVersion {
+    text: Shared<lean_obj::LString>,
     version: u64,
 }
 
@@ -443,9 +440,8 @@ pub fn arm_kept(
         old_snap: Shared::new(old_snap.clone()),
         recs,
         edit: e,
-        lsp: Some(LspTexts {
-            old_text: Shared::new(old_file_map.source().clone()),
-            new_text: Shared::new(new_file_map.source().clone()),
+        lsp: Some(LspVersion {
+            text: Shared::new(new_file_map.source().clone()),
             version,
         }),
         first,
@@ -537,7 +533,7 @@ pub fn try_splice(
         // The language server armed the cut-off of the version whose text is this object: a run of
         // an earlier one, which the server goes on processing until it cancels it, splices nothing.
         if let Some(t) = &a.lsp
-            && !t.new_text.get().as_obj().ptr_eq(file_map.source().as_obj())
+            && !t.text.get().as_obj().ptr_eq(file_map.source().as_obj())
         {
             return None;
         }
@@ -763,6 +759,9 @@ fn splice(
         {
             return Err(format!("{why}, its linters did"));
         }
+        if !rl::parsed_from(&oc.cmds[at], &a.old_text, spans[at]) {
+            return Err("has a parse error of an earlier text".into());
+        }
         let alone = oc.cmds[at].clone().with_next_cmd_snap_q(LOption::none());
         let tree = rl::command_tree(&alone);
         let (shown, printing) = rl::printed(&tree, &opts)?;
@@ -835,13 +834,10 @@ fn splice(
     // list): the same names in both runs, or the later commands are not given back.
     let local = |s: &CmdState| crate::env::environment::local_constant_names(s.env());
     let base = local(&oc.state_before(i));
-    let added =
-        |s: &CmdState| -> std::collections::BTreeMap<String, lean_types::init::prelude::Name> {
-            local(s)
-                .into_iter()
-                .filter(|(k, _)| !base.contains_key(k))
-                .collect()
-        };
+    let added = |s: &CmdState| -> BTreeMap<names::Name, Name> {
+        let local = local(s).into_iter();
+        local.filter(|(k, _)| !base.contains_key(k)).collect()
+    };
     let (old_added, new_added) = (added(&oc.state_before(j)), added(new_state));
     if old_added.keys().ne(new_added.keys()) {
         return Err(
@@ -849,8 +845,8 @@ fn splice(
         );
     }
     let mut names = rl::added_after(new_state.env(), oc.state_before(i).env());
-    for (k, n) in &new_added {
-        if !names.iter().any(|m| name_string(m) == *k) {
+    for n in new_added.values() {
+        if !names.contains(n) {
             names.push(n.clone());
         }
     }
@@ -864,12 +860,14 @@ fn splice(
             .and_then(|i| usize::try_from(i).ok())
             .ok_or("declRangeExt's index")?
     };
-    let module_doc_idx = ext_named("_private.Lean.DocString.Extension.0.Lean.moduleDocExt")
-        .as_ref()
-        .and_then(ext_idx);
+    let module_doc_idx = ext_named(name!(
+        "_private.Lean.DocString.Extension.0.Lean.moduleDocExt"
+    ))
+    .as_ref()
+    .and_then(ext_idx);
     let dedup_idx = if effects.dedup_changed {
         Some(
-            ext_named("_private.Lean.ExtraModUses.0.Lean.extraModUses")
+            ext_named(name!("_private.Lean.ExtraModUses.0.Lean.extraModUses"))
                 .as_ref()
                 .and_then(ext_idx)
                 .ok_or("no extraModUses")?,
@@ -986,25 +984,13 @@ fn splice(
     // The move onto the new text: of everything the spliced commands keep in the language server; in
     // a batch run whose edit moved their text, of what it elaborates on with alone (the scopes'
     // syntax after them, and their own, which the module linters are given).
-    let texts = match &a.lsp {
-        Some(t) => Some((t.old_text.get().clone(), t.new_text.get().clone())),
-        None if delta != 0 || !shift.is_none() => {
-            use lean_types::lean::data::position::FileMapApi as _;
-            let old = oc.cmds[j..until]
-                .iter()
-                .find_map(|c| crate::reuse::rebase::text_of(c.stx()))
-                .ok_or("the later commands' syntax holds no text")?;
-            Some((old, file_map.source().clone()))
-        }
-        None => None,
-    };
-    let mut rebase = texts.map(|(old_text, new_text)| {
+    let moves = a.lsp.is_some() || delta != 0 || !shift.is_none();
+    let mut rebase = moves.then(|| {
         crate::reuse::rebase::Rebase::new(
             spans[j].0,
             delta,
             shift,
-            &old_text,
-            &new_text,
+            &a.old_text,
             file_map,
             Box::new(context_env),
         )
@@ -1099,7 +1085,7 @@ fn splice(
         Some(idx) if a.ilean && (delta != 0 || !shift.is_none()) => {
             crate::env::environment::later_keys(old_final.env(), oc.state_before(j).env(), idx)
                 .iter()
-                .map(name_string)
+                .map(Name::to_string)
                 .collect()
         }
         _ => HashSet::new(),
@@ -1211,13 +1197,6 @@ fn strip_positions(s: &str) -> String {
     out
 }
 
-/// A name as text.
-fn name_string(n: &lean_types::init::prelude::Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// Whether a node of the tree `t` (its children included) holds a linter message.
 fn has_linter_message(t: &SnapshotTree) -> bool {
     any_message(t, &|m| {
@@ -1254,7 +1233,7 @@ fn ext_idx(e: &EnvExtension<Obj>) -> Option<usize> {
 }
 
 /// The registered extension named `name`.
-fn ext_named(name: &str) -> Option<EnvExtension<Obj>> {
+fn ext_named(name: NameLit) -> Option<EnvExtension<Obj>> {
     let exts = lean_obj::LArray::<EnvExtension<Obj>>::from_obj(
         lean_obj::monad::LeanRef::<Obj>::new(
             crate::lean_globals::lean::environment::ENV_EXTENSIONS_REF
@@ -1265,11 +1244,7 @@ fn ext_named(name: &str) -> Option<EnvExtension<Obj>> {
         .unwrap_or_else(|| lean_obj::LArray::<Obj>::new().into_obj()),
     );
     exts.iter()
-        .find(|e| {
-            let n = lean_types::compat::env_ext_name(e);
-            slean_init::core_data::init::data::to_string::name::name_to_string(n, true).as_str()
-                == name
-        })
+        .find(|e| lean_types::names::is(&lean_types::compat::env_ext_name(e), name))
         .cloned()
 }
 

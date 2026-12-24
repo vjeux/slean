@@ -23,7 +23,7 @@ use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
-use slean_base::names::NameLit;
+use slean_base::names::{self, NameLit, Part};
 use slean_rt::containers::hash_map::raw as hraw;
 use slean_rt::containers::key::KeyOps;
 use slean_rt::containers::{HashMapExt, HashSetExt, TreeMapExt};
@@ -262,14 +262,13 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
     }
     let (f, args) = crate::sym::expr_match::safe::spine(var);
     let head = match f.view() {
-        ExprView::Const { decl_name, .. } => {
-            crate::data::names::lean_constant_text(decl_name).unwrap_or_default()
-        }
-        _ => String::new(),
+        ExprView::Const { decl_name, .. } => lean_types::names::kept(decl_name),
+        _ => names::Name::ANONYMOUS,
     };
-    let to_bit_vec = |ty: NameLit| head == format!("{}.toBitVec", ty.text()) && args.len() == 1;
+    let to_bit_vec =
+        |ty: NameLit| args.len() == 1 && head == names::Name::from(ty).with(Part::Str("toBitVec"));
     let w_is = |bits: u64| w == Nat::from_u64(bits);
-    if head == "BitVec.ofBool" && args.len() == 1 {
+    if name!("BitVec.ofBool").is(head.parts()) && args.len() == 1 {
         let one = Nat::small(1).modulo(&pow2(&w));
         let b = n == one;
         return Ok((
@@ -294,8 +293,11 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
             return Ok((args[0].clone(), uint_to_expr(ty, &n)));
         }
     }
-    for (name, bits) in [("USize.toBitVec32", 32u32), ("USize.toBitVec64", 64)] {
-        if head == name && args.len() == 2 {
+    for (name, bits) in [
+        (name!("USize.toBitVec32"), 32u32),
+        (name!("USize.toBitVec64"), 64),
+    ] {
+        if name.is(head.parts()) && args.len() == 2 {
             if !w_is(bits as u64) {
                 return width_error(m, name!("USize"), bits, &w);
             }
@@ -315,8 +317,11 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
             return Ok((args[0].clone(), int_to_expr(ty, &to_int(&w, &n))));
         }
     }
-    for (name, bits) in [("ISize.toBitVec32", 32u32), ("ISize.toBitVec64", 64)] {
-        if head == name && args.len() == 2 {
+    for (name, bits) in [
+        (name!("ISize.toBitVec32"), 32u32),
+        (name!("ISize.toBitVec64"), 64),
+    ] {
+        if name.is(head.parts()) && args.len() == 2 {
             if !w_is(bits as u64) {
                 return width_error(m, name!("ISize"), bits, &w);
             }

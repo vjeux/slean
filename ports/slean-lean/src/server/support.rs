@@ -3,7 +3,6 @@
 
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::prelude::Name;
 use lean_types::prelude::*;
 
 pub use crate::core::rt::names::name;
@@ -89,11 +88,6 @@ pub fn save_command_context_info(
 /// `stringToMessageData s`.
 pub fn msg(s: &str) -> lean_types::lean::message::MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
-/// `toString n` of a name (`Name.toString n`, escaped).
-pub fn name_to_string(n: &Name) -> LString {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
 }
 
 /// `decl.type` of a local declaration.

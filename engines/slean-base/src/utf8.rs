@@ -80,6 +80,21 @@ pub fn encode(c: u32) -> ([u8; 4], usize) {
     }
 }
 
+/// spec 010 FR84: the text that slean's own code reads where a string's bytes `s` may be none: as long as they are, each
+/// byte that belongs to no character an `A`, which is what `String.get` gives there (`Inhabited Char`), so that a position
+/// in the string is one in the text. (Two strings can read alike: nothing is told by it.)
+pub fn read(s: &[u8]) -> Cow<'_, str> {
+    if let Ok(text) = std::str::from_utf8(s) {
+        return Cow::Borrowed(text);
+    }
+    let mut text = String::with_capacity(s.len());
+    for part in s.utf8_chunks() {
+        text.push_str(part.valid());
+        text.extend(part.invalid().iter().map(|_| 'A'));
+    }
+    Cow::Owned(text)
+}
+
 /// The text of the bytes `s`: where they are no UTF-8, one `\u{fffd}` stands for the first wrong byte and all after it
 /// that no character starts with (`lean_mk_string_from_bytes`, `String.fromUTF8Lossy`). Rust's own `from_utf8_lossy` puts
 /// one for each part that a character could have started with: three for `ED A0 80`.

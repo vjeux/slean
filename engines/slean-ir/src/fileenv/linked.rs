@@ -741,12 +741,12 @@ impl Linked {
         // code of the library has it.
         let name = match name.owner() {
             None => return self.code(intern(&name.of(Owner::Library))),
-            Some(Owner::Library) => name.plain(),
+            Some(Owner::Library) => &name.plain(),
             Some(_) => name,
         };
-        let (m, p) = self.find(&name)?;
-        let code = self.lazy_code(&name, m, p).transpose().unwrap_or_else(|| {
-            let d = self.decl(&name, true);
+        let (m, p) = self.find(name)?;
+        let code = self.lazy_code(name, m, p).transpose().unwrap_or_else(|| {
+            let d = self.decl(name, true);
             let d = d.ok_or_else(|| format!("no function {name}"))?;
             compile_in(Some(Owner::Library), &d)
         });
@@ -1053,7 +1053,7 @@ impl Env for Linked {
     }
 
     fn why_missing(&self, f: FnId) -> Option<String> {
-        self.unclear.read().unwrap().get(&name_of(f)).cloned()
+        self.unclear.read().unwrap().get(name_of(f)).cloned()
     }
 }
 
@@ -1246,26 +1246,28 @@ mod tests {
     /// owner it is the name as Lean has it.
     #[test]
     fn a_name_of_a_module_is_no_others() {
-        let f = Name::from_dotted("L.f._closed_0");
         let owner = |m: &str, version| Owner::of(&Name::from_dotted(m), [version; 32]);
         let (a, b) = (owner("A", 1), owner("B", 1));
         assert!(a == owner("A", 1) && a != b && a != owner("A", 2));
-        let all = [f.clone(), f.of(a), f.of(b), f.of(owner("A", 2))];
-        let ids = all.clone().map(|n| crate::code::intern(&n));
-        for (i, x) in all.iter().enumerate() {
-            assert_eq!((name_of(ids[i]), x.plain()), (x.clone(), f.clone()));
-            for (j, y) in all.iter().enumerate() {
-                assert_eq!((x == y, ids[i] == ids[j]), (i == j, i == j));
+        // (a metaprogram can declare a function without a name)
+        for f in [Name::from_dotted("L.f._closed_0"), Name::anonymous()] {
+            let all = [f.clone(), f.of(a), f.of(b), f.of(owner("A", 2))];
+            let ids = all.clone().map(|n| crate::code::intern(&n));
+            for (i, x) in all.iter().enumerate() {
+                assert_eq!((name_of(ids[i]), x.plain()), (x, f.clone()));
+                for (j, y) in all.iter().enumerate() {
+                    assert_eq!((x == y, ids[i] == ids[j]), (i == j, i == j));
+                }
+                // (what is made of it is the same module's)
+                assert_eq!(x.str("_boxed").owner(), x.owner());
+                assert_eq!(x.str("_boxed").prefix(), *x);
+                assert_eq!(x.to_string(), f.to_string());
             }
-            // (what is made of it is the same module's)
-            assert_eq!(x.str("_boxed").owner(), x.owner());
-            assert_eq!(x.str("_boxed").prefix(), *x);
-            assert_eq!(x.to_string(), f.to_string());
+            // The use of one by Lean's library or by anything else is the one function.
+            let by_library = |n: &Name| crate::code::intern(&n.used_by(Some(Owner::Library)));
+            assert_eq!(by_library(&all[1]), ids[1]);
+            assert_ne!(by_library(&f), ids[0]);
         }
-        // The use of one by Lean's library or by anything else is the one function.
-        let by_library = |n: &Name| crate::code::intern(&n.used_by(Some(Owner::Library)));
-        assert_eq!(by_library(&all[1]), ids[1]);
-        assert_ne!(by_library(&f), ids[0]);
     }
 
     /// spec 015 FR77: a module's code is read from the two files that Lake names, wherever they are: in its artifact

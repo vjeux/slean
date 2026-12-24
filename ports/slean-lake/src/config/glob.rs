@@ -19,7 +19,7 @@ fn parts(g: &Obj) -> (u8, &Name) {
 #[lean_obj::lean_export("Lake.Glob.toString")]
 pub fn to_string_port(g: Obj) -> LString {
     let (t, n) = parts(&g);
-    let s = slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true);
+    let s = LString::new(&n.to_string());
     LString::new(&format!(
         "{}{}",
         s.as_str(),

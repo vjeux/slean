@@ -337,10 +337,7 @@ pub fn mk_instance_cmds(
     let mut instances = Vec::new();
     for (i, ind_val) in ctx.type_infos().iter().enumerate() {
         let name = ind_name(ind_val);
-        if !type_names
-            .iter()
-            .any(|n| crate::tactic::calls::name_beq(n, &name))
-        {
+        if !type_names.iter().any(|n| *n == name) {
             continue;
         }
         let aux_fun_name = ctx
@@ -661,10 +658,9 @@ pub(crate) mod cmd {
             return false;
         }
         match syntax::arg(&s, 0).view() {
-            SyntaxView::Ident { val, .. } => crate::tactic::calls::name_beq(
-                &slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
-                &kinds.3,
-            ),
+            SyntaxView::Ident { val, .. } => {
+                slean_init::core_data::init::prelude::name_erase_macro_scopes(val) == kinds.3
+            }
             _ => false,
         }
     }

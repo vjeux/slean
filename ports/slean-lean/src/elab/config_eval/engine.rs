@@ -621,7 +621,7 @@ fn run<'t>(
     match trie
         .children
         .iter()
-        .find(|(s, _)| *s == Part::Str(root.as_str()))
+        .find(|(s, _)| *s == Part::of_bytes(root.as_bytes()))
     {
         Some((_, child)) => run(m, cx, child, config, item, item_prev, on_fail),
         None => fail(m, cx, on_fail, config, &item),

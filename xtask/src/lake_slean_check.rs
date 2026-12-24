@@ -6422,7 +6422,7 @@ fn step_83(check: &Check) -> Result<(), String> {
     let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 83. A worker's later run sees none of what an earlier run's elaboration changed (spec 031
     // FR66): `Def`'s `#eval` sets the IO.Ref that `Counter`'s `initialize` makes to 1; `Use`,
-    // which imports `Def` (so the covering rule lets it run after `Def` in the same worker), still
+    // which imports `Def` and runs after it in the same worker, still
     // finds it at 0, as a `lean` of its own does. Driven request by request, in this order. Red
     // first: "elaboration state leaked: 1" (tests/pkg/lazy_parser on v4.37: `Use` counted the
     // evaluation of a parser that `Def`'s elaboration forced).

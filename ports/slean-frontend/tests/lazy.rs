@@ -3,6 +3,8 @@
 //! lazy`).
 
 // The C entries of Lean's CaDiCaL bindings, which the binary links from slean-cadical.
+use slean_base::name;
+use slean_base::names::Name;
 use slean_cadical as _;
 use std::path::PathBuf;
 
@@ -20,9 +22,7 @@ fn only_the_targets_constants_are_decoded_before_the_checks() {
     let Some(lib) = library() else {
         return;
     };
-    let target: Vec<String> = ["Init", "Data", "List", "Lemmas"]
-        .map(String::from)
-        .to_vec();
+    let target: Name = name!("Init.Data.List.Lemmas").into();
     let c =
         slean_frontend::leanchecker::fast::check(&[lib], &[target], false, 4).expect("accepted");
     assert!(c.records > 100, "{c:?}");
@@ -39,7 +39,7 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
     let Some(lib) = library() else {
         return;
     };
-    let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
+    let target: Name = name!("Init.Core").into();
     let from_files = slean_frontend::leanchecker::fast::check(
         std::slice::from_ref(&lib),
         &[target.clone()],
@@ -56,9 +56,8 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
     let packs: Vec<slean_pack::raw::Pack> = closure
         .iter()
         .map(|m| {
-            let bytes =
-                slean_pack::adapter::module_pack(&m.name.join("."), &m.image, None, Vec::new())
-                    .expect("a module pack");
+            let bytes = slean_pack::adapter::module_pack(&m.name, &m.image, None, Vec::new())
+                .expect("a module pack");
             slean_pack::raw::Pack::of_bytes(bytes).expect("its pack")
         })
         .collect();
@@ -79,28 +78,24 @@ fn a_closure_a_package_pack_holds_is_read_from_its_rows() {
 /// slean-pack writes it from the module's `.olean` files.
 fn module_packs(
     closure: &[slean_olean::closure::ClosureModule],
-    held: impl Fn(&str) -> bool,
+    held: impl Fn(&Name) -> bool,
 ) -> Vec<slean_pack::raw::Pack> {
     closure
         .iter()
-        .filter(|m| held(&m.name.join(".")))
+        .filter(|m| held(&m.name))
         .map(|m| {
-            let bytes =
-                slean_pack::adapter::module_pack(&m.name.join("."), &m.image, None, Vec::new())
-                    .expect("a module pack");
+            let bytes = slean_pack::adapter::module_pack(&m.name, &m.image, None, Vec::new())
+                .expect("a module pack");
             slean_pack::raw::Pack::of_bytes(bytes).expect("its pack")
         })
         .collect()
 }
 
 /// The closure of `target` in the toolchain's library `lib`, opened.
-fn closure_of(
-    lib: &std::path::Path,
-    target: &[String],
-) -> Vec<slean_olean::closure::ClosureModule> {
+fn closure_of(lib: &std::path::Path, target: &Name) -> Vec<slean_olean::closure::ClosureModule> {
     slean_olean::closure::open_closure(
         &slean_olean::closure::in_library(lib),
-        std::slice::from_ref(&target.to_vec()),
+        std::slice::from_ref(target),
     )
     .expect("the closure")
 }
@@ -117,16 +112,16 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
     let Some(lib) = library() else {
         return;
     };
-    let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
+    let target: Name = name!("Init.Core").into();
     let closure = closure_of(&lib, &target);
     // `Init.Prelude` and the modules after it up to the middle of the closure in `core.slean`, the
     // others but the target in the pack of an install, the target in its own `.slean`.
-    let half: std::collections::HashSet<String> = closure[..closure.len() / 2]
+    let half: std::collections::HashSet<Name> = closure[..closure.len() / 2]
         .iter()
-        .map(|m| m.name.join("."))
+        .map(|m| m.name.clone())
         .collect();
     let first = module_packs(&closure, |n| half.contains(n));
-    let second = module_packs(&closure, |n| !half.contains(n) && n != "Init.Core");
+    let second = module_packs(&closure, |n| !half.contains(n) && *n != target);
     let scratch = std::env::temp_dir().join(format!("slean-lchk-packs-{}", std::process::id()));
     let dir = slean_base::layout::Layout::by_default("p", &scratch.join("p")).lib;
     std::fs::create_dir_all(dir.join("Init")).expect("the packs' directory");
@@ -142,7 +137,7 @@ fn a_closure_several_packs_hold_is_read_from_their_rows() {
     )
     .expect("the second package pack's file");
     let own_bytes = slean_pack::adapter::module_pack(
-        "Init.Core",
+        &target,
         &closure
             .iter()
             .find(|m| m.name == target)
@@ -197,16 +192,15 @@ fn a_closure_of_modules_own_packs_is_read_from_all_of_them() {
     let Some(lib) = library() else {
         return;
     };
-    let target: Vec<String> = ["Init", "Core"].map(String::from).to_vec();
+    let target: Name = name!("Init.Core").into();
     let closure = closure_of(&lib, &target);
     let dir = std::env::temp_dir().join(format!("slean-lchk-own-{}", std::process::id()));
     for m in &closure {
-        let bytes = slean_pack::adapter::module_pack(&m.name.join("."), &m.image, None, Vec::new())
+        let bytes = slean_pack::adapter::module_pack(&m.name, &m.image, None, Vec::new())
             .expect("a module pack");
-        let (last, parents) = m.name.split_last().expect("a module name");
-        let at = parents.iter().fold(dir.clone(), |d, c| d.join(c));
-        std::fs::create_dir_all(&at).expect("the module's directory");
-        std::fs::write(at.join(format!("{last}.slean")), bytes).expect("the module's own pack");
+        let at = slean_base::modname::path(&dir, &m.name, slean_base::part::Part::Slean);
+        std::fs::create_dir_all(at.parent().expect("a directory")).expect("the module's directory");
+        std::fs::write(at, bytes).expect("the module's own pack");
     }
     assert!(closure.len() > 2, "{}", closure.len());
     for fresh in [true, false] {
@@ -259,7 +253,7 @@ fn what_is_wrong_with_a_target_is_never_left_to_the_replay() {
         std::fs::copy(lib.join("Init").join(f), at(f)).expect("a file of the library");
     };
     let said = |fresh| {
-        let target = ["Init", "Coe"].map(String::from).to_vec();
+        let target = name!("Init.Coe").into();
         match check(std::slice::from_ref(&dir), &[target], fresh, 4) {
             Ok(_) => "accepted",
             Err(No::Unknown(_)) => "the replay's",

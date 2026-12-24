@@ -8,7 +8,10 @@
 
 use slean_base::hash::table::{FxBuildHasher, FxHasher};
 pub use slean_base::hash::table::{FxHashMap as FxMap, FxHashSet as FxSet};
-use slean_base::sync::{OnceLock, RwLock};
+use slean_base::regions::generation;
+use slean_base::sync::{Mutex, OnceLock};
+use std::hash::BuildHasher as _;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use crate::abi;
 use crate::decode::DeclSig;
@@ -18,37 +21,7 @@ use crate::types::*;
 /// A process-wide interned function name.
 pub type FnId = u32;
 
-/// How many times regions were released in this process (spec 003 FR17): with the C entry points
-/// installed (slean-ir-capi, [`set_regions_generation`]), the unmappings of Lean's imported regions
-/// that `Environment.freeRegions` counts (`lean_containers::regions::generation`); without them,
-/// the process holds no object of a region and the count moves only in slean-ir's own tests
-/// (`note_regions_released`).
-pub fn regions_generation() -> u64 {
-    match REGIONS_GENERATION.get() {
-        Some(generation) => generation(),
-        None => RELEASED_HERE.load(std::sync::atomic::Ordering::Acquire),
-    }
-}
-
-/// The count of released regions of the process's Lean environments (slean-ir-capi's, over
-/// lean-containers: spec 004 FR36, slean-ir depends on neither).
-static REGIONS_GENERATION: slean_base::sync::OnceLock<fn() -> u64> =
-    slean_base::sync::OnceLock::new();
-
-/// Registers [`REGIONS_GENERATION`] (slean-ir-capi's `install`, before any Lean code runs).
-pub fn set_regions_generation(generation: fn() -> u64) {
-    let _ = REGIONS_GENERATION.set(generation);
-}
-
-static RELEASED_HERE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// Counts a release of regions, as `Environment.freeRegions` does, for slean-ir's tests.
-#[cfg(test)]
-pub(crate) fn note_regions_released() {
-    RELEASED_HERE.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-}
-
-/// Held by a test that releases regions ([`note_regions_released`]) for as long as it reads what
+/// Held by a test that releases regions (`count_freed`) for as long as it reads what
 /// was kept before or after its release: a release in a test running beside it, in the same
 /// process, would empty the maps it reads.
 #[cfg(test)]
@@ -60,7 +33,7 @@ pub(crate) fn regions_test_lock() -> slean_base::sync::MutexGuard<'static, ()> {
 /// What slean-ir read from persistent Lean objects (an imported declaration, its name), by their
 /// addresses: a persistent object is never freed, but the region holding it is released with its
 /// environment (`Environment.freeRegions`), and another region mapped there later holds other
-/// objects at the same addresses. So the map answers nothing once [`regions_generation`] moved
+/// objects at the same addresses. So the map answers nothing once [`generation`] moved
 /// since it was filled, and is emptied before it takes another entry (spec 003 FR17). The entries
 /// it empties are dropped, or forgotten for a map made [`ByAddr::forgetting`], whose values hold
 /// Lean objects of the released regions (releasing one would read the unmapped memory).
@@ -74,7 +47,7 @@ impl<V> ByAddr<V> {
     /// An empty map whose stale entries are dropped.
     pub fn new() -> Self {
         ByAddr {
-            generation: regions_generation(),
+            generation: generation(),
             forget: false,
             map: FxMap::default(),
         }
@@ -89,7 +62,7 @@ impl<V> ByAddr<V> {
 
     /// The value recorded for `addr`, unless regions were released since it was.
     pub fn get(&self, addr: usize) -> Option<&V> {
-        if self.generation != regions_generation() {
+        if self.generation != generation() {
             return None;
         }
         self.map.get(&addr)
@@ -98,7 +71,7 @@ impl<V> ByAddr<V> {
     /// The entries, for an update: emptied first if regions were released since they were
     /// recorded.
     pub fn current(&mut self) -> &mut FxMap<usize, V> {
-        let now = regions_generation();
+        let now = generation();
         if self.generation != now {
             self.drop_stale();
             self.generation = now;
@@ -132,7 +105,7 @@ impl<V> Default for ByAddr<V> {
 
 impl<V> Drop for ByAddr<V> {
     fn drop(&mut self) {
-        if self.generation != regions_generation() {
+        if self.generation != generation() {
             self.drop_stale();
         }
     }
@@ -493,6 +466,7 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
 #[cfg(test)]
 mod worlds_tests {
     use super::*;
+    use slean_base::regions::count_freed;
 
     fn id(s: &str) -> FnId {
         intern(&Name::from_dotted(&format!("WorldsTests.{s}")))
@@ -701,7 +675,7 @@ mod worlds_tests {
         let _regions = regions_test_lock();
         let list = || worlds(&[module("RP", 8, &[]), module("RM", 16, &["RP", "RPrivate"])]);
         let before = list();
-        note_regions_released();
+        count_freed();
         assert_eq!(before, list());
     }
 
@@ -757,6 +731,7 @@ mod worlds_tests {
 #[cfg(test)]
 mod by_imports_tests {
     use super::*;
+    use slean_base::regions::count_freed;
 
     /// spec 015 FR36: an answer is reused for the same imports only, for the same function and
     /// boxedness; every set is dropped when one more than the most kept comes, and none is
@@ -781,7 +756,7 @@ mod by_imports_tests {
         c.insert(30, || (), f, false, 4);
         assert_eq!(c.get(10, f, false), None, "all dropped at the third set");
         assert_eq!(c.get(30, f, false), Some(4));
-        note_regions_released();
+        count_freed();
         assert_eq!(c.get(30, f, false), None, "regions released");
     }
 }
@@ -805,155 +780,224 @@ mod interner_tests {
             assert_eq!(intern(&again), ids[k]);
             assert_eq!(interned(&again), Some(ids[k]));
             assert_eq!(intern(n), ids[k]);
-            assert_eq!(name_of(ids[k]), *n);
+            assert_eq!(name_of(ids[k]), n);
         }
         assert_eq!(interned(&Name::from_dotted("Interner.Growth.never")), None);
     }
+
+    /// spec 015 FR34: threads that intern the same names at the same time, while the interner grows, get the same ids, one for
+    /// each name and owner, and find by it the name; a name that has very many owners is no slower to find than others.
+    #[test]
+    fn threads_that_intern_the_same_names_get_the_same_ids() {
+        let name = |k: u32| match k % 2 {
+            0 => Name::from_dotted(&format!("Interner.Threads.f{k}")),
+            _ => Name::from_dotted("Interner.Threads.f").of(Owner::Module(k)),
+        };
+        const NAMES: u32 = 60_000;
+        let all = std::sync::Barrier::new(8);
+        let ids = |thread: u32| {
+            all.wait();
+            // (each thread from another one on)
+            let mut ids: Vec<(u32, FnId)> = (0..NAMES)
+                .map(|k| (k + thread * NAMES / 8) % NAMES)
+                .map(|k| (k, intern(&name(k))))
+                .inspect(|&(k, id)| assert_eq!(*name_of(id), name(k)))
+                .collect();
+            ids.sort_unstable();
+            ids
+        };
+        let found: Vec<_> = slean_base::sync::scope(|s| {
+            let threads: Vec<_> = (0..8).map(|t| s.spawn(move || ids(t))).collect();
+            threads.into_iter().map(|t| t.join().unwrap()).collect()
+        });
+        assert!(found.iter().all(|ids| *ids == found[0]));
+        let mut ids: Vec<FnId> = found[0].iter().map(|&(_, id)| id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), NAMES as usize);
+    }
 }
 
+/// A slot per function id, written by any thread and read without a lock (spec 015 FR34): for the process-wide caches the
+/// interpreter reads at every function it resolves, where a `RwLock`'s read (an atomic update of one word every thread shares)
+/// cost more than the lookup it guarded. The ids are dense ([`intern`]): each chunk of slots, made as first used, has twice as
+/// many as the one before.
+pub struct FnSlots<S>([OnceLock<Box<[S]>>; 23]);
+
+impl<S> FnSlots<S> {
+    pub const fn new() -> Self {
+        FnSlots([const { OnceLock::new() }; 23])
+    }
+
+    /// The chunk of `f`'s slot, and its place there: 2^10 slots are in the first.
+    fn place(f: FnId) -> (usize, usize) {
+        let k = u64::from(f) + (1 << 10);
+        let chunk = k.ilog2();
+        (chunk as usize - 10, (k - (1 << chunk)) as usize)
+    }
+
+    /// The slot of `f` if its chunk was made.
+    pub fn get(&self, f: FnId) -> Option<&S> {
+        let (chunk, at) = FnSlots::<S>::place(f);
+        self.0[chunk].get()?.get(at)
+    }
+}
+
+impl<S: Default> FnSlots<S> {
+    /// The slot of `f`, its chunk made as first asked for.
+    pub fn slot(&self, f: FnId) -> &S {
+        let (chunk, at) = FnSlots::<S>::place(f);
+        let slots = || std::iter::repeat_with(S::default).take(1 << (chunk + 10));
+        &self.0[chunk].get_or_init(|| slots().collect())[at]
+    }
+}
+
+impl<S> Default for FnSlots<S> {
+    fn default() -> Self {
+        FnSlots::new()
+    }
+}
+
+/// The names that have ids. Nothing ever takes one away, so an id's name and a name's id are found without a lock (spec 015
+/// FR34): with one, they took a tenth of the processor time of a Mathlib build on 160 processors.
 struct Interner {
-    /// The ids by their names' hashes ([`name_hash`]), each entry with its hash: grown from empty,
-    /// the table moves its entries by their kept hashes, no name hashed again. `import Mathlib`
-    /// interns between 2^15 and 2^16 names: rehashing every name's components at each growth cost
-    /// about 1% of its cycles, and tables sized for that up front held 5.9 MB in every process,
-    /// most of them empty for a smaller import.
-    ids: hashbrown::HashTable<(u64, FnId)>,
-    names: Vec<Name>,
-    /// The ids by [`Name::addr`] of the names in `names`, which keeps them alive: a name passed
-    /// again as the same allocation (the decoder shares one per persistent name object) is found
-    /// without hashing its components.
-    by_addr: FxMap<(usize, Option<Owner>), FnId>,
+    names: FnSlots<OnceLock<Name>>,
+    /// The ids by their names' hashes, in open addressing: 0 is a free slot, and an entry is the upper half of a hash, from
+    /// which its place comes too, and an id plus one. Each table has twice the slots of the one before, and is never more than
+    /// half full.
+    tables: [OnceLock<Box<[AtomicU64]>>; 23],
+    /// The table that has them all.
+    table: AtomicUsize,
+    /// How many names there are.
+    len: Writers,
 }
 
-fn interner() -> &'static RwLock<Interner> {
-    static I: OnceLock<RwLock<Interner>> = OnceLock::new();
-    I.get_or_init(|| {
-        slean_base::mem::register_footprint("slean-ir's function names", interner_footprint);
-        RwLock::new(Interner {
-            ids: hashbrown::HashTable::new(),
-            names: Vec::new(),
-            by_addr: FxMap::default(),
-        })
-    })
+/// What a thread holds while it gives a name its id, apart from what every thread reads.
+#[repr(align(128))]
+struct Writers(Mutex<FnId>);
+
+static INTERNER: Interner = Interner {
+    names: FnSlots::new(),
+    tables: [const { OnceLock::new() }; 23],
+    table: AtomicUsize::new(0),
+    len: Writers(Mutex::new(0)),
+};
+
+/// The hash of the function name that is `owner`'s and has the hash `name` ([`Name::lean_hash`]) as a name. (A name can be many
+/// modules'.)
+fn hash_of(name: u64, owner: Option<Owner>) -> u64 {
+    FxBuildHasher.hash_one((name, owner))
 }
 
-/// A name's hash in the interner ([`FxHasher`] over its components).
-fn name_hash(n: &Name) -> u64 {
-    use std::hash::BuildHasher;
-    FxBuildHasher.hash_one(n)
+/// The slots of `table` in which an entry with the upper half of `hash` can be: it's in front of the first free one.
+fn slots_of(table: &[AtomicU64], hash: u64) -> impl Iterator<Item = &AtomicU64> {
+    let (first, last) = ((hash >> 32) as usize, table.len() - 1);
+    (first..=first + last).map(move |at| &table[at & last])
+}
+
+impl Interner {
+    fn name(&self, id: FnId) -> &Name {
+        let name = self.names.get(id).and_then(OnceLock::get);
+        name.expect("a function id is a name's")
+    }
+
+    /// The id of the name that has the hash `hash` ([`hash_of`]) and that `is` says yes to, if it was interned.
+    fn find(&self, hash: u64, is: impl Fn(&Name) -> bool) -> Option<FnId> {
+        let table = self.tables[self.table.load(Ordering::Acquire)].get()?;
+        slots_of(table, hash)
+            .map(|slot| slot.load(Ordering::Acquire))
+            .take_while(|&entry| entry != 0)
+            .filter(|entry| entry >> 32 == hash >> 32)
+            .map(|entry| entry as FnId - 1)
+            .find(|&id| is(self.name(id)))
+    }
+
+    /// The table with twice the slots of the one before `at`, and with its entries.
+    fn grown(&self, at: usize) -> Box<[AtomicU64]> {
+        let free = std::iter::repeat_with(AtomicU64::default);
+        let table: Box<[AtomicU64]> = free.take(2 << (at + 10)).collect();
+        let before = at.checked_sub(1).and_then(|at| self.tables[at].get());
+        let entries = before.into_iter().flatten();
+        let entries = entries.map(|slot| slot.load(Ordering::Relaxed));
+        entries.filter(|&e| e != 0).for_each(|e| put(&table, e));
+        table
+    }
+
+    fn intern(&self, n: &Name) -> FnId {
+        let hash = hash_of(n.lean_hash(), n.owner());
+        let known = || self.find(hash, |m| m == n);
+        if let Some(id) = known() {
+            return id;
+        }
+        let mut len = self.len.0.lock().unwrap();
+        // (another thread may have come first)
+        if let Some(id) = known() {
+            return id;
+        }
+        let id = *len;
+        self.names.slot(id).get_or_init(|| n.clone());
+        *len += 1;
+        // Another thread finds the name once an entry says so. One that still looks into the table before a new one doesn't, and
+        // comes here.
+        let at = self.table.load(Ordering::Relaxed);
+        let grows = *len as usize > 1 << (at + 10);
+        let table = self.tables[at + usize::from(grows)].get_or_init(|| {
+            if at == 0 && !grows {
+                slean_base::mem::register_footprint(
+                    "slean-ir's function names",
+                    interner_footprint,
+                );
+            }
+            self.grown(at + usize::from(grows))
+        });
+        put(table, hash >> 32 << 32 | u64::from(id + 1));
+        if grows {
+            self.table.store(at + 1, Ordering::Release);
+        }
+        id
+    }
+}
+
+/// Puts `entry` into `table`.
+fn put(table: &[AtomicU64], entry: u64) {
+    let mut slots = slots_of(table, entry);
+    let free = slots.find(|slot| slot.load(Ordering::Relaxed) == 0);
+    free.expect("a table with room")
+        .store(entry, Ordering::Release);
 }
 
 /// What the interner holds, in bytes: its tables, and its names' own allocations (shared with the
 /// decoders that made them).
 fn interner_footprint() -> usize {
-    let i = interner().read().unwrap_or_else(|p| p.into_inner());
-    let table = |cap: usize, entry: usize| cap * (entry + 1);
-    table(i.ids.capacity(), std::mem::size_of::<(u64, FnId)>())
-        + i.names.capacity() * std::mem::size_of::<Name>()
-        + table(
-            i.by_addr.capacity(),
-            std::mem::size_of::<((usize, Option<Owner>), FnId)>(),
-        )
-        + i.names.iter().map(Name::heap_bytes).sum::<usize>()
-}
-
-/// spec 015 FR34: a slot per number, written by any thread and read without a lock: an index into
-/// chunks of `CHUNK`, made as first used.
-pub struct Slots<S, const CHUNK: usize> {
-    chunks: Box<[OnceLock<Box<[S]>>]>,
-}
-
-impl<S: Default, const CHUNK: usize> Slots<S, CHUNK> {
-    /// Slots for the numbers below `n`, and those of the last chunk past them.
-    pub fn below(n: usize) -> Self {
-        let chunks = n.div_ceil(CHUNK);
-        Slots {
-            chunks: std::iter::repeat_with(OnceLock::new).take(chunks).collect(),
-        }
-    }
-
-    /// The slot of `k`, its chunk made as first asked for (`None` past the table's numbers).
-    pub fn slot(&self, k: u32) -> Option<&S> {
-        let (c, i) = (k as usize / CHUNK, k as usize % CHUNK);
-        let slots = || std::iter::repeat_with(S::default).take(CHUNK).collect();
-        self.chunks.get(c)?.get_or_init(slots).get(i)
-    }
-
-    /// The slot of `k` if its chunk was made.
-    pub fn get(&self, k: u32) -> Option<&S> {
-        let (c, i) = (k as usize / CHUNK, k as usize % CHUNK);
-        self.chunks.get(c)?.get()?.get(i)
-    }
-}
-
-/// A slot per function id, which are dense ([`intern`]): for the process-wide caches the interpreter
-/// reads at every function it resolves, where a `RwLock`'s read (an atomic update of one word every
-/// thread shares) cost more than the lookup it guarded.
-pub type FnSlots<S> = Slots<S, 4096>;
-
-/// Room for 2^26 function ids.
-impl<S: Default> Default for FnSlots<S> {
-    fn default() -> Self {
-        Slots::below(1 << 26)
-    }
+    let len = *INTERNER.len.0.lock().unwrap_or_else(|p| p.into_inner());
+    let chunks = INTERNER.names.0.iter().filter_map(OnceLock::get);
+    let tables = INTERNER.tables.iter().filter_map(OnceLock::get);
+    let names = (0..len).map(|id| INTERNER.name(id).heap_bytes());
+    chunks.map(|slots| size_of_val(&**slots)).sum::<usize>()
+        + tables.map(|table| size_of_val(&**table)).sum::<usize>()
+        + names.sum::<usize>()
 }
 
 /// The id of a function's name: one for each one's whose function it can be ([`Name::of`]), and one for what an
 /// environment gives by the name.
 pub fn intern(n: &Name) -> FnId {
-    // One hash for the lookup and the insertion (spec 015 FR34).
-    let hash = {
-        let i = interner().read().unwrap();
-        if let Some(&id) = i.by_addr.get(&n.addr()) {
-            return id;
-        }
-        let hash = name_hash(n);
-        if let Some(id) = i.find(hash, n) {
-            return id;
-        }
-        hash
-    };
-    let mut i = interner().write().unwrap();
-    let Interner {
-        ids,
-        names,
-        by_addr,
-        ..
-    } = &mut *i;
-    let eq = |&(h, id): &(u64, FnId)| h == hash && names[id as usize] == *n;
-    match ids.entry(hash, eq, |&(h, _)| h) {
-        hashbrown::hash_table::Entry::Occupied(e) => e.get().1,
-        hashbrown::hash_table::Entry::Vacant(e) => {
-            let id = names.len() as FnId;
-            e.insert((hash, id));
-            names.push(n.clone());
-            by_addr.insert(n.addr(), id);
-            id
-        }
-    }
-}
-
-impl Interner {
-    /// The id of `n`, whose hash is `hash`, if it was interned.
-    fn find(&self, hash: u64, n: &Name) -> Option<FnId> {
-        self.ids
-            .find(hash, |&(h, id)| h == hash && self.names[id as usize] == *n)
-            .map(|&(_, id)| id)
-    }
+    INTERNER.intern(n)
 }
 
 /// The id of a function name interned before, without interning it.
 pub fn interned(n: &Name) -> Option<FnId> {
-    let i = interner().read().unwrap();
-    if let Some(&id) = i.by_addr.get(&n.addr()) {
-        return Some(id);
-    }
-    i.find(name_hash(n), n)
+    INTERNER.find(hash_of(n.lean_hash(), n.owner()), |m| m == n)
+}
+
+/// The id of nobody's function name that has the hash `hash` ([`Name::lean_hash`]) and that `is` says yes to, if one was
+/// interned: for a name in another form, of which none is made for the question.
+pub fn interned_as(hash: u64, is: impl Fn(&Name) -> bool) -> Option<FnId> {
+    INTERNER.find(hash_of(hash, None), |m| m.owner().is_none() && is(m))
 }
 
 /// The name of a function id.
-pub fn name_of(id: FnId) -> Name {
-    interner().read().unwrap().names[id as usize].clone()
+pub fn name_of(id: FnId) -> &'static Name {
+    INTERNER.name(id)
 }
 
 /// How a value is represented in a frame slot: the unboxed scalar kinds, or an object pointer
@@ -1789,9 +1833,8 @@ mod intern_tests {
         let id = intern(&a);
         assert_eq!(intern(&a.clone()), id);
         let apart = Name::from_dotted("Slean.Test").str("intern").str("a");
-        assert_ne!(apart.addr(), a.addr());
         assert_eq!(intern(&apart), id);
-        assert_eq!(name_of(id), a);
+        assert_eq!(*name_of(id), a);
         let b = Name::from_dotted("Slean.Test.intern.b");
         assert_ne!(intern(&b), id);
         assert_eq!(intern(&apart), id);
@@ -1821,7 +1864,7 @@ mod intern_tests {
         let again = Name::from_dotted("Slean.Test.owner.f");
         for (o, f) in owners.into_iter().zip(used) {
             assert_eq!(intern(&again.of(o)), f);
-            assert_eq!((name_of(f), name_of(f).plain()), (n.of(o), n.clone()));
+            assert_eq!((name_of(f), name_of(f).plain()), (&n.of(o), n.clone()));
             assert_eq!(name_of(f).str("_boxed"), n.str("_boxed").of(o));
             assert_eq!(
                 (n.used_by(Some(o)), n.of(o).used_by(None)),
@@ -1834,6 +1877,7 @@ mod intern_tests {
 #[cfg(test)]
 mod by_addr_tests {
     use super::ByAddr;
+    use slean_base::regions::count_freed;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static DROPS: AtomicUsize = AtomicUsize::new(0);
@@ -1865,7 +1909,7 @@ mod by_addr_tests {
         forgetting.insert(16, Counted);
         assert!(plain.get(16).is_some() && forgetting.get(16).is_some());
 
-        super::note_regions_released();
+        count_freed();
         assert!(
             plain.get(16).is_none(),
             "a released region's address names nothing"
@@ -1887,7 +1931,7 @@ mod by_addr_tests {
         // Dropped while current: released as usual. Dropped stale: a forgetting map's values stay.
         drop(plain);
         assert_eq!(drops(), before + 2);
-        super::note_regions_released();
+        count_freed();
         drop(forgetting);
         assert_eq!(
             drops(),
@@ -1933,10 +1977,7 @@ mod fn_slots_tests {
                 let slots = slots.clone();
                 std::thread::spawn(move || {
                     for f in (t..100_000).step_by(8) {
-                        slots
-                            .slot(f)
-                            .unwrap()
-                            .store(u64::from(f) + 1, Ordering::Release);
+                        slots.slot(f).store(u64::from(f) + 1, Ordering::Release);
                     }
                 })
             })
@@ -1951,6 +1992,9 @@ mod fn_slots_tests {
             );
         }
         assert!(slots.get(1 << 20).is_none(), "a chunk never asked for");
-        assert!(slots.slot(u32::MAX).is_none(), "past the table");
+        // (every id has a slot, the last one in the last chunk)
+        assert_eq!(FnSlots::<u8>::place(1023), (0, 1023));
+        assert_eq!(FnSlots::<u8>::place(1024), (1, 0));
+        assert_eq!(FnSlots::<u8>::place(u32::MAX), (22, 1023));
     }
 }

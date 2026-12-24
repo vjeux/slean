@@ -13,7 +13,8 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Component as P, name_parts as name};
+use lean_types::names;
+use slean_base::name;
 
 lean_obj::import! {
     /// `Lean.Doc.Parser.withoutVersoSyntax` as a value
@@ -32,32 +33,22 @@ lean_obj::import! {
 )]
 pub fn init_fn_1665750511_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("withoutVersoSyntax")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Doc"),
-            P::S("Parser"),
-            P::S("withoutVersoSyntax"),
-        ]),
+        names::of(name!("withoutVersoSyntax")),
+        names::of(name!("Lean.Doc.Parser.withoutVersoSyntax")),
         AliasValue::unary(lean_doc_parser_without_verso_syntax_closure().into_obj()),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Doc"),
-            P::S("Parser"),
-            P::S("withoutVersoSyntax"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Doc.Parser.withoutVersoSyntax"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("withoutVersoSyntax")]),
+        names::of(name!("withoutVersoSyntax")),
         AliasValue::unary(lean_doc_parser_without_verso_syntax_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("withoutVersoSyntax")]),
+        names::of(name!("withoutVersoSyntax")),
         AliasValue::unary(lean_doc_parser_without_verso_syntax_parenthesizer_closure().into_obj()),
     )?;
     Ok(())

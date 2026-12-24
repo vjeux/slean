@@ -92,7 +92,7 @@ pub fn throw_throwable(msg: impl Into<String>) -> ! {
 }
 
 /// spec 015 FR90: how [`catch`] runs what it runs on a stack of its own, which [`raise`] leaves for good:
-/// the runtime's (`slean_rt_core::second_stack`), set by slean's binaries as they start.
+/// the runtime's (`slean_rt_core::second_stack`), set as a process starts that runs Lean code.
 pub struct Evaluations {
     /// Runs the function: whether it returned, or `leave` left it.
     pub evaluate: fn(&mut dyn FnMut()) -> bool,
@@ -1837,10 +1837,10 @@ struct State {
 /// the same; a reference to the declaration keeps another object from taking its address.
 ///
 /// spec 003 FR17: an imported declaration can lie in a region, which `Environment.freeRegions` unmaps
-/// whoever refers to it. So all of them are forgotten once [`regions_generation`] moved, none
+/// whoever refers to it. So all of them are forgotten once [`generation`] moved, none
 /// released, nor its function, which refers to it too: another object may lie at its address, or none.
 ///
-/// [`regions_generation`]: crate::code::regions_generation
+/// [`generation`]: slean_base::regions::generation
 struct StubCodes {
     generation: u64,
     codes: [Option<(Obj, Arc<Code>)>; 16],
@@ -1849,7 +1849,7 @@ struct StubCodes {
 impl StubCodes {
     fn new() -> StubCodes {
         StubCodes {
-            generation: crate::code::regions_generation(),
+            generation: slean_base::regions::generation(),
             codes: Default::default(),
         }
     }
@@ -1875,7 +1875,7 @@ impl StubCodes {
 
     /// All it keeps, forgotten first if regions were released since.
     fn current(&mut self) -> &mut [Option<(Obj, Arc<Code>)>; 16] {
-        if self.generation != crate::code::regions_generation() {
+        if self.generation != slean_base::regions::generation() {
             std::mem::forget(std::mem::replace(self, StubCodes::new()));
         }
         &mut self.codes
@@ -3539,7 +3539,7 @@ pub fn run_boxed(interp: &Interp, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
     };
     let dep = match imported {
         Some(dep) => dep,
-        None => interp.env.sorry_dep(&name_of(f)),
+        None => interp.env.sorry_dep(name_of(f)),
     };
     if let Some(d) = dep {
         return Err(fail(format!(
@@ -3936,7 +3936,7 @@ mod stub_codes_tests {
         let mut kept = StubCodes::new();
         *kept.at(d) = Some((d, code.clone()));
         assert!(kept.get(d).is_some() && kept.get(other).is_none());
-        crate::code::note_regions_released();
+        slean_base::regions::count_freed();
         assert_eq!(kept.take().count(), 0);
         assert!(kept.get(d).is_none());
         assert_eq!(Arc::strong_count(&code), 2, "the function's is forgotten");
@@ -4004,7 +4004,7 @@ mod session_stub_tests {
             let missing = Expr::Fap(Name::from_dotted("Nowhere.missing"), vec![Arg::Var(1)]);
             let calls = fails.then(|| Instr::Vdecl(2, IrType::Object, missing));
             let d = Decl::Fdecl {
-                name: name_of(f),
+                name: name_of(f).clone(),
                 params: vec![Param {
                     x: 1,
                     borrow: false,
@@ -4176,7 +4176,7 @@ mod session_stub_tests {
                 self.0.code(f)
             }
             fn waits_for(&self, f: FnId) -> bool {
-                name_of(f) == Name::from_dotted("Nowhere.missing")
+                *name_of(f) == Name::from_dotted("Nowhere.missing")
             }
             fn symbol_stem(&self, f: &Name) -> String {
                 self.0.symbol_stem(f)
@@ -4441,7 +4441,7 @@ mod native_lookup_tests {
                 _ => Vec::new(),
             };
             let d = Decl::Fdecl {
-                name,
+                name: name.clone(),
                 params,
                 ty: IrType::Object,
                 body: FnBody {
@@ -4559,9 +4559,9 @@ mod ir_body_tests {
     impl Env for Signature {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
             let name = name_of(f);
-            (name == Name::from_dotted("M.f")).then(|| {
+            (*name == Name::from_dotted("M.f")).then(|| {
                 let d = Decl::Extern {
-                    name,
+                    name: name.clone(),
                     params: param(),
                     ty: IrType::Object,
                     ext: vec![ExternEntry::Opaque],
@@ -4571,9 +4571,9 @@ mod ir_body_tests {
         }
         fn ir_body(&self, f: FnId) -> Option<Arc<Code>> {
             let name = name_of(f);
-            (self.body && name == Name::from_dotted("M.f")).then(|| {
+            (self.body && *name == Name::from_dotted("M.f")).then(|| {
                 let d = Decl::Fdecl {
-                    name,
+                    name: name.clone(),
                     params: param(),
                     ty: IrType::Object,
                     body: FnBody {
@@ -4791,7 +4791,7 @@ mod boxed_lookup_tests {
             None
         }
         fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
-            if name_of(f) != Name::from_dotted("M.f") {
+            if *name_of(f) != Name::from_dotted("M.f") {
                 return None;
             }
             let d = Decl::Fdecl {
@@ -4878,7 +4878,7 @@ mod boxed_lookup_tests {
                 self.0.code_boxed(f)
             }
             fn waits_for(&self, f: FnId) -> bool {
-                name_of(f) != Name::from_dotted("M.f")
+                *name_of(f) != Name::from_dotted("M.f")
             }
             fn symbol_stem(&self, f: &Name) -> String {
                 self.0.symbol_stem(f)

@@ -118,10 +118,7 @@ pub fn mk_lattice_terminals(
         let h = h.clone();
         let entry = (n.clone(), get_app_args(&rhs).len());
         // `HashMap.insert`: a later terminal for the same head replaces the earlier one.
-        if let Some(slot) = out
-            .iter_mut()
-            .find(|(k, _)| crate::tactic_do::util::name_eq(k, &h))
-        {
+        if let Some(slot) = out.iter_mut().find(|(k, _)| *k == h) {
             slot.1 = entry;
         } else {
             out.push((h, entry));
@@ -234,10 +231,7 @@ pub fn mk_lattice_op_rule(
         ExprView::Const { decl_name, .. } => decl_name.clone(),
         _ => Name::anonymous(),
     };
-    let term_proof_q = match terminals
-        .iter()
-        .find(|(k, _)| crate::tactic_do::util::name_eq(k, &red_head))
-    {
+    let term_proof_q = match terminals.iter().find(|(k, _)| *k == red_head) {
         Some((_, (term_lemma, rhs_arg_count))) => {
             let rargs = get_app_args(&reduced);
             let n = (*rhs_arg_count).min(rargs.len());

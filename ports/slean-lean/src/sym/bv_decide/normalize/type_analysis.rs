@@ -291,9 +291,7 @@ fn builtin_type_names() -> [&'static Name; 12] {
 
 /// `isBuiltIn n`: `builtinTypes.contains n`.
 fn is_built_in(n: &Name) -> bool {
-    builtin_type_names()
-        .iter()
-        .any(|b| lean_types::externs::init::prelude::name_beq(b, n))
+    builtin_type_names().iter().any(|b| *b == n)
 }
 
 /// `addDefaultTypeAnalysisLemmas lemmas`: `ne_eq`, `dif_eq_if` and `getElem_eq_getLsbD` added.

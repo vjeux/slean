@@ -13,7 +13,8 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Component as P, name_parts as name};
+use lean_types::names;
+use slean_base::name;
 
 lean_obj::import! {
     /// `Lean.Parser.Tactic.sepBy1IndentSemicolon` as a value
@@ -38,35 +39,12 @@ lean_obj::import! {
 )]
 pub fn init_fn_2382944618_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
-        name(&[P::S("builtin_structInstFieldDecl_parser")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Category"),
-            P::S("structInstFieldDecl"),
-        ]),
+        names::of(name!("builtin_structInstFieldDecl_parser")),
+        names::of(name!("Lean.Parser.Category.structInstFieldDecl")),
         lean_types::lean::parser::basic::LeadingIdentBehavior::Default,
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Term"),
-            P::S("Basic"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Term"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Term"),
-            P::S("Basic"),
-            P::N(2382944618),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!(
+            "_private.Lean.Parser.Term.Basic.0.Lean.Parser.Term.initFn.«_@».Lean.Parser.Term.Basic.2382944618._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }
@@ -79,58 +57,19 @@ pub fn init_fn_2382944618_2() -> Result<(), lean_types::init::system::io_error::
 )]
 pub fn init_fn_1563126128_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
-        name(&[P::S("builtin_tactic_parser")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Category"),
-            P::S("tactic"),
-        ]),
+        names::of(name!("builtin_tactic_parser")),
+        names::of(name!("Lean.Parser.Category.tactic")),
         lean_types::lean::parser::basic::LeadingIdentBehavior::Both,
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Term"),
-            P::S("Basic"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Term"),
-            P::S("Basic"),
-            P::N(1563126128),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!(
+            "_private.Lean.Parser.Term.Basic.0.Lean.Parser.initFn.«_@».Lean.Parser.Term.Basic.1563126128._hygCtx._hyg.2"
+        )),
     )?;
     crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
-        name(&[P::S("tactic_parser")]),
-        name(&[P::S("tactic")]),
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Term"),
-            P::S("Basic"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Term"),
-            P::S("Basic"),
-            P::N(1563126128),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!("tactic_parser")),
+        names::of(name!("tactic")),
+        names::of(name!(
+            "_private.Lean.Parser.Term.Basic.0.Lean.Parser.initFn.«_@».Lean.Parser.Term.Basic.1563126128._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }
@@ -143,67 +82,47 @@ pub fn init_fn_1563126128_2() -> Result<(), lean_types::init::system::io_error::
 )]
 pub fn init_fn_1911936479_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("sepByIndentSemicolon")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Tactic"),
-            P::S("sepByIndentSemicolon"),
-        ]),
+        names::of(name!("sepByIndentSemicolon")),
+        names::of(name!("Lean.Parser.Tactic.sepByIndentSemicolon")),
         AliasValue::unary(lean_parser_tactic_sep_by_indent_semicolon_closure().into_obj()),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Tactic"),
-            P::S("sepByIndentSemicolon"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Tactic.sepByIndentSemicolon"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("sepByIndentSemicolon")]),
+        names::of(name!("sepByIndentSemicolon")),
         AliasValue::unary(
             lean_parser_tactic_sep_by_indent_semicolon_formatter_closure().into_obj(),
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("sepByIndentSemicolon")]),
+        names::of(name!("sepByIndentSemicolon")),
         AliasValue::unary(
             lean_parser_tactic_sep_by_indent_semicolon_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("sepBy1IndentSemicolon")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Tactic"),
-            P::S("sepBy1IndentSemicolon"),
-        ]),
+        names::of(name!("sepBy1IndentSemicolon")),
+        names::of(name!("Lean.Parser.Tactic.sepBy1IndentSemicolon")),
         AliasValue::unary(lean_parser_tactic_sep_by1_indent_semicolon_closure().into_obj()),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Tactic"),
-            P::S("sepBy1IndentSemicolon"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Tactic.sepBy1IndentSemicolon"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("sepBy1IndentSemicolon")]),
+        names::of(name!("sepBy1IndentSemicolon")),
         AliasValue::unary(
             lean_parser_tactic_sep_by1_indent_semicolon_formatter_closure().into_obj(),
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("sepBy1IndentSemicolon")]),
+        names::of(name!("sepBy1IndentSemicolon")),
         AliasValue::unary(
             lean_parser_tactic_sep_by1_indent_semicolon_parenthesizer_closure().into_obj(),
         ),

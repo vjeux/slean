@@ -296,7 +296,7 @@ pub fn census(env: &LeanEnvironment) -> String {
             names.resize(i + 1, None);
         }
         if let Some(slot) = names.get_mut(i) {
-            *slot = Some(crate::env::module_data::name_string(d.name()));
+            *slot = Some(d.name().to_string());
         }
     }
     let mut exts: Vec<(String, (u64, u64))> = Vec::new();

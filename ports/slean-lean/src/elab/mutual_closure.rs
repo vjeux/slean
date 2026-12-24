@@ -22,7 +22,7 @@ use lean_types::{List, ListApi, Option as LOption, OptionApi};
 use slean_rt::containers::name::fvar_cmp;
 
 fn fvar_eq(a: &FVarId, b: &FVarId) -> bool {
-    lean_types::externs::init::prelude::name_beq(a.name(), b.name())
+    a.name() == b.name()
 }
 
 /// An `FVarIdSet`: sorted by `Name.quickCmp`, no duplicates.
@@ -123,12 +123,7 @@ fn mk_initial_used_fvars_map(
             let root = get_delayed_mvar_root(m, mvar_id.clone());
             let found = let_recs_to_lift
                 .iter()
-                .find(|t| {
-                    lean_types::externs::init::prelude::name_beq(
-                        mvar_name(t.mvar_id()),
-                        mvar_name(&root),
-                    )
-                })
+                .find(|t| mvar_name(t.mvar_id()) == mvar_name(&root))
                 .map(|t| t.fvar_id().clone());
             match found {
                 Some(fvar_id) => {
@@ -1000,7 +995,7 @@ fn fix_update_used_vars_of(fvar_id: &FVarId, st: FixState) -> FixState {
         return st;
     };
     let (new, st) = fvar_ids.foldl((fvar_ids.clone(), st), |(new, st), other| {
-        if lean_types::externs::init::prelude::name_beq(fvar_id.name(), other.name()) {
+        if fvar_id.name() == other.name() {
             return (new, st);
         }
         match used.get(fvar_cmp, other) {

@@ -775,9 +775,7 @@ fn fold_and_collect_core(
             type_name,
             idx,
             r#struct,
-        } if crate::tactic::calls::name_beq(type_name, P_PROD.get())
-            && idx.to_small() == Some(0) =>
-        {
+        } if type_name == P_PROD.get() && idx.to_small() == Some(0) => {
             let s = fold(m, ihs, r#struct)?;
             crate::meta::prod_n::exports::mk_pprod_fst_m(m, s)
         }
@@ -785,9 +783,7 @@ fn fold_and_collect_core(
             type_name,
             idx,
             r#struct,
-        } if crate::tactic::calls::name_beq(type_name, P_PROD.get())
-            && idx.to_small() == Some(1) =>
-        {
+        } if type_name == P_PROD.get() && idx.to_small() == Some(1) => {
             let s = fold(m, ihs, r#struct)?;
             crate::meta::prod_n::exports::mk_pprod_snd_m(m, s)
         }
@@ -1178,10 +1174,7 @@ pub fn rw_fun(m: &mut MetaM<'_>, names: &[Name], e: &Expr) -> MetaResult<SimpRes
     let f = e.get_app_fn().clone();
     let xs = e.get_app_args();
     let found = match f.view() {
-        ExprView::Const { decl_name, .. } => names
-            .iter()
-            .find(|n| crate::tactic::calls::name_beq(decl_name, n))
-            .cloned(),
+        ExprView::Const { decl_name, .. } => names.iter().find(|n| *n == decl_name).cloned(),
         _ => None,
     };
     let Some(name) = found else {
@@ -1825,7 +1818,7 @@ fn used_level_params(fun_us: &List<Name>, e_typ: &Expr) -> (Vec<bool>, List<Name
     let fun_us: Vec<Name> = fun_us.iter().cloned().collect();
     let mask: Vec<bool> = fun_us
         .iter()
-        .map(|u| params.iter().any(|p| crate::tactic::calls::name_beq(p, u)))
+        .map(|u| params.iter().any(|p| p == u))
         .collect();
     let us: Vec<Name> = mask
         .iter()
@@ -2233,7 +2226,7 @@ pub fn set_nary_fun_ind_info(
         fun_name.clone(),
         unfolding,
     );
-    if crate::tactic::calls::name_beq(&fun_ind_name, unary_induct) {
+    if fun_ind_name == *unary_induct {
         return Ok(());
     }
     let Some(unary) = crate::tactic::meta::tactic::fun_ind_info::get_fun_ind_info_for_induct_q(
@@ -2297,7 +2290,7 @@ use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInf
 use lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo as WfEqnInfo;
 
 fn is_const_of(e: &Expr, n: &Name) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if crate::tactic::calls::name_beq(decl_name, n))
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 fn beta(f: &Expr, args: &[Expr]) -> Expr {
@@ -3827,17 +3820,13 @@ pub fn is_fun_induct_name(
             if let Some(eqn_info) = wf() {
                 let dn = eqn_info.decl_names();
                 if dn.len() > 1 {
-                    return dn
-                        .get(0)
-                        .is_some_and(|n| crate::tactic::calls::name_beq(n, p));
+                    return dn.get(0).is_some_and(|n| n == p);
                 }
             }
             if let Some(eqn_info) = structural() {
                 let dn = eqn_info.decl_names();
                 if dn.len() > 1 {
-                    return dn
-                        .get(0)
-                        .is_some_and(|n| crate::tactic::calls::name_beq(n, p));
+                    return dn.get(0).is_some_and(|n| n == p);
                 }
             }
             false

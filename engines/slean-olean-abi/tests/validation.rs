@@ -534,7 +534,7 @@ fn a_modules_imports_are_found_as_the_walk_finds_them() {
     let text = |p: PathBuf| p.to_str().unwrap().to_string();
     let mut expected = Vec::new();
     for m in &names {
-        let o = lib.join(format!("{}.olean", m.join("/")));
+        let o = slean_base::modname::path(&lib, m, slean_base::part::Part::Olean);
         let mut parts = vec![text(o.clone())];
         for ext in ["olean.server", "olean.private"] {
             let p = o.with_extension(ext);

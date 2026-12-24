@@ -24,7 +24,7 @@ pub fn match_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
         args.push(a);
         e = crate::data::vocab::expr2::cleanup_annotations(f);
     }
-    if !matches!(e.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, c)) {
+    if !matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == c) {
         return None;
     }
     args.reverse();
@@ -109,17 +109,17 @@ pub fn is_app_of_arity(e: &Expr, c: &Name, n: usize) -> bool {
         k += 1;
         f = r#fn;
     }
-    k == n && matches!(f.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, c))
+    k == n && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == c)
 }
 
 /// `e.isAppOf c`.
 pub fn is_app_of(e: &Expr, c: &Name) -> bool {
-    matches!(get_app_fn(e).view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, c))
+    matches!(get_app_fn(e).view(), ExprView::Const { decl_name, .. } if decl_name == c)
 }
 
 /// `e.isConstOf c`.
 pub fn is_const_of(e: &Expr, c: &Name) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, c))
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == c)
 }
 
 /// `e.constLevels!` of a constant (`[]` otherwise, where Lean panics).
@@ -162,11 +162,6 @@ pub fn consume_mdata(e: &Expr) -> Expr {
     e.clone()
 }
 
-/// `n₁ == n₂` (`Name.beq`).
-pub fn name_eq(a: &Name, b: &Name) -> bool {
-    crate::tactic::calls::name_beq(a, b)
-}
-
 /// `n.hasMacroScopes`.
 pub fn has_macro_scopes(n: &Name) -> bool {
     crate::tactic::calls::has_macro_scopes(n)
@@ -200,7 +195,7 @@ pub fn binder_ident_ident(stx: &Syntax) -> Option<Syntax> {
     // `binderIdent := ident <|> hole`: a node of kind `Lean.binderIdent` with one argument.
     match stx.view() {
         SyntaxView::Node { kind, args, .. }
-            if args.len() == 1 && name_eq(kind, BINDER_IDENT_KIND.get()) =>
+            if args.len() == 1 && kind == BINDER_IDENT_KIND.get() =>
         {
             let a = args.get(0).cloned().unwrap();
             matches!(a.view(), SyntaxView::Ident { .. }).then_some(a)
@@ -367,7 +362,7 @@ pub fn app_q4(e: &Expr, c: &Name) -> Option<(Expr, Expr, Expr, Expr)> {
 pub fn get_optional_q(stx: &Syntax) -> Option<Syntax> {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
-        SyntaxView::Node { kind, args, .. } if name_eq(kind, &null_kind()) && args.len() == 1 => {
+        SyntaxView::Node { kind, args, .. } if *kind == null_kind() && args.len() == 1 => {
             args.iter().next().cloned()
         }
         _ => None,

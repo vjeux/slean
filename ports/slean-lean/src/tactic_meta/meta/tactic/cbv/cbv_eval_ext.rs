@@ -177,7 +177,7 @@ pub fn cbv_eval_state_erase(s: &CbvEvalState, decl_name: &Name) -> Option<CbvEva
         entries.foldl(None, |acc, app_fn, es: &LArray<CbvEvalEntry>| {
             if acc.is_some() {
                 acc
-            } else if es.iter().any(|e| calls::name_beq(e.origin(), decl_name)) {
+            } else if es.iter().any(|e| e.origin() == decl_name) {
                 Some((app_fn.clone(), es.clone()))
             } else {
                 None
@@ -187,7 +187,7 @@ pub fn cbv_eval_state_erase(s: &CbvEvalState, decl_name: &Name) -> Option<CbvEva
     let new_entries = LArray::from_vec(
         old_entries
             .iter()
-            .filter(|e| !calls::name_beq(e.origin(), decl_name))
+            .filter(|e| e.origin() != decl_name)
             .cloned()
             .collect(),
     );

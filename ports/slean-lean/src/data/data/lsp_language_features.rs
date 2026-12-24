@@ -108,25 +108,11 @@ pub fn to_json_completion_identifier(id: Obj) -> Obj {
     let id = lf::CompletionIdentifier::from_obj(id);
     let s = match id.view() {
         lf::CompletionIdentifierView::Const { decl_name } => {
-            format!(
-                "c{}",
-                slean_init::core_data::init::data::to_string::name::name_to_string(
-                    decl_name.clone(),
-                    true
-                )
-                .as_str()
-            )
+            format!("c{}", decl_name)
         }
         lf::CompletionIdentifierView::Fvar { id } => {
             use lean_types::lean::expr::FVarIdApi as _;
-            format!(
-                "f{}",
-                slean_init::core_data::init::data::to_string::name::name_to_string(
-                    id.name().clone(),
-                    true
-                )
-                .as_str()
-            )
+            format!("f{}", id.name())
         }
         _ => unreachable!(),
     };

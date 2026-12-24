@@ -25,6 +25,6 @@ pub mod parse;
 mod read;
 pub mod write;
 
-pub use parse::{Arenas, Comp, DRec, ERec, FastRec, LRec, MetaRec, NumSpan, Rec, Span};
+pub use parse::{Arenas, Comp, DRec, ERec, FastRec, LRec, MetaRec, NumSpan, Rec, Span, Text};
 pub use read::{Export, ExportDecl, ExportError, ExportFile, Meta, ReadOptions, read_bytes};
 pub use slean_base::json::JsonError;

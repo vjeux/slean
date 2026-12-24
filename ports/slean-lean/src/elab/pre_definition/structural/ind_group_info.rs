@@ -2,7 +2,7 @@
 //! Microsoft Corporation, Apache 2.0): mutual inductive groups and their instances.
 //! `IndGroupInst.isDefEq` and `nestedTypeFormers` (MetaM over closures) stay compiled.
 
-use lean_obj::{HashEq, LArray, Nat, Value};
+use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::{InductiveVal, InductiveValApi};
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::{
@@ -46,14 +46,8 @@ pub fn brec_on_name(info: &IndGroupInfo, idx: &Nat) -> Name {
 
 /// The derived `BEq IndGroupInfo`.
 pub fn ind_group_info_beq(a: &IndGroupInfo, b: &IndGroupInfo) -> bool {
-    let name_beq = |x: &Name, y: &Name| {
-        <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(x.as_obj(), y.as_obj())
-    };
     a.all().len() == b.all().len()
-        && a.all()
-            .iter()
-            .zip(b.all().iter())
-            .all(|(x, y)| name_beq(x, y))
+        && a.all().iter().zip(b.all().iter()).all(|(x, y)| x == y)
         && a.num_nested() == b.num_nested()
 }
 

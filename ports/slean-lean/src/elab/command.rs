@@ -304,10 +304,7 @@ pub fn add_univ_level(m: &mut CommandM<'_>, id_stx: &Syntax) -> CommandResult<()
     let new_ref = slean_init::core_data::init::prelude::replace_ref(id_stx, ctx.r#ref());
     let ref_ctx = ctx.with_ref(new_ref);
     let level_names = get_level_names(m)?;
-    if level_names
-        .iter()
-        .any(|n| lean_types::externs::init::prelude::name_beq(n, &id))
-    {
+    if level_names.iter().any(|n| *n == id) {
         // throwAlreadyDeclaredUniverseLevel (Lean.Elab.Exception)
         use lean_types::lean::message::{MessageData, MessageDataApi as _};
         let msg = MessageData::compose(
@@ -1579,7 +1576,7 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         );
     };
     let (k, args) = (kind.clone(), args.clone());
-    if lean_types::externs::init::prelude::name_beq(&k, NULL_KIND.get()) {
+    if k == *NULL_KIND.get() {
         // `withoutCommandIncrementality true <| args.forM elabCommand`
         let act = command_action(vec![args.into_obj()], |m, caps| {
             for a in lean_obj::LArray::<Syntax>::cast_ref(&caps[0]).iter() {
@@ -1771,9 +1768,7 @@ fn elab_expanded_commands(m: &mut CommandM<'_>, decl: &Name, stx_new: Syntax) ->
         let val = old.val().task().get().clone();
         let typed = crate::elab::language::basic::to_typed_q(type_name.as_obj(), &val);
         let o = MacroExpandedSnapshot::from_obj(typed.get()?.clone());
-        if !(lean_types::externs::init::prelude::name_beq(o.macro_decl(), decl)
-            && *o.new_next_macro_scope() == next_macro_scope)
-        {
+        if !(o.macro_decl() == decl && *o.new_next_macro_scope() == next_macro_scope) {
             return None;
         }
         if o.has_traces() || has_traces {

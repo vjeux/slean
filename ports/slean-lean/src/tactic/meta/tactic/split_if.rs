@@ -86,7 +86,7 @@ struct FindCtx<'s> {
 }
 
 fn is_app_of(e: &Expr, n: &Name) -> bool {
-    matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
+    matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 /// `e.getArg! i n`.
@@ -940,7 +940,7 @@ fn let_expr_const(
     let lean_types::lean::expr::ExprView::Const { decl_name, us } = f.view() else {
         return None;
     };
-    if !calls::name_beq(decl_name, &crate::core::rt::names::name(&[c])) {
+    if *decl_name != crate::core::rt::names::name(&[c]) {
         return None;
     }
     let args: Vec<Expr> = crate::data::vocab::expr::get_app_args(e.clone())

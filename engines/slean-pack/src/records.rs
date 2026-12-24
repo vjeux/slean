@@ -7,9 +7,10 @@ use crate::raw::Pack;
 use slean_base::part::Part;
 
 /// Lake's hash of a file's bytes (`computeBinFileHash`, `Hash.ofByteArray`: MurmurHash64A, seed 11,
-/// mixed into `Hash.nil`, 1723).
+/// mixed into `Hash.nil`, which is the anonymous name's).
 pub fn lake_hash(bytes: &[u8]) -> u64 {
-    slean_term::hash::lean_mix_hash(1723, slean_term::hash::murmur64a(bytes, 11))
+    let nil = slean_base::names::ANONYMOUS_HASH;
+    slean_term::hash::lean_mix_hash(nil, slean_term::hash::murmur64a(bytes, 11))
 }
 
 /// spec 017 FR50: one module's part hashes as a module pack records them: the number of parts,

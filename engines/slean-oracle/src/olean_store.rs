@@ -165,7 +165,7 @@ pub fn equivalent_parts(
     let verdict = open("reference", reference).and_then(|a| {
         let b = open("slean", slean)?;
         slean_olean::equiv::equivalent_with(&a, &b, &ir_same)
-            .map(|e| e.proofs_differ)
+            .map(|e| e.proofs_differ.iter().map(ToString::to_string).collect())
             .map_err(|e| e.to_string())
     });
     let _ = std::fs::remove_dir_all(&tmp);

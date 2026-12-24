@@ -3,30 +3,80 @@
 //! prints. All three give the name's parts, of which each form that a name has here is made. Nothing else makes a name
 //! of a text, by cutting it at its points least of all: `«Nat.add»`, one part, is another name than `Nat.add`, and any file
 //! can declare it.
+//!
+//! And which name slean keeps: a [`Name`], in every table of its own that has names. Its text ([`text`], Lean's `Name.toString`)
+//! is for messages. It's never a key, and nothing compares it: `«Nat.add»` and `Nat.add` have one text without quotes.
 
+use crate::chars::{is_id_first, is_id_first_ascii, is_id_rest, is_id_rest_ascii};
+use crate::hash::{mix_hash, string_hash};
 use crate::lean_text::Text;
+use crate::utf8;
+use std::borrow::Cow;
 use std::fmt;
+use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
-/// A part of a name. Two are equal exactly when they are one part to Lean.
+/// A part of a name. Two are equal exactly when they are one part to Lean. Their order is slean's own: texts by their bytes,
+/// then numbers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Part<'a> {
     Str(&'a str),
     Num(u64),
     /// A number from 2^64 on: its decimal digits, without a zero in front.
     Big(&'a str),
+    /// A string that is no text.
+    NoText(NoText<'a>),
 }
 
-/// The part without the quotes that Lean may write around it.
+/// The bytes of a string that are no UTF-8, which `unsafe` code, C code and a false axiom can make (spec 010 FR84). Only
+/// [`Part::of_bytes`] makes one, so no name has two forms.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct NoText<'a>(&'a [u8]);
+
+/// The part without the quotes that Lean may write around it, as somebody reads it.
 impl fmt::Display for Part<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Part::Str(s) | Part::Big(s) => f.write_str(s),
             Part::Num(n) => n.fmt(f),
+            Part::NoText(b) => f.write_str(&utf8::read(b.0)),
         }
     }
 }
 
 impl<'a> Part<'a> {
+    /// The part that is a string of these bytes.
+    pub fn of_bytes(bytes: &'a [u8]) -> Part<'a> {
+        std::str::from_utf8(bytes).map_or(Part::NoText(NoText(bytes)), Part::Str)
+    }
+
+    /// The text that it is; a number has none, nor a string that is no text.
+    pub fn as_str(self) -> Option<&'a str> {
+        match self {
+            Part::Str(s) => Some(s),
+            Part::Num(_) | Part::Big(_) | Part::NoText(_) => None,
+        }
+    }
+
+    /// The bytes of the string that it is; a number has none.
+    pub fn as_bytes(self) -> Option<&'a [u8]> {
+        match self {
+            Part::Str(s) => Some(s.as_bytes()),
+            Part::NoText(b) => Some(b.0),
+            Part::Num(_) | Part::Big(_) => None,
+        }
+    }
+
+    pub fn is_number(self) -> bool {
+        self.as_bytes().is_none()
+    }
+
+    /// The string that it is as somebody reads it, character by character ([`utf8::read`]). It's not to be compared with
+    /// another part's: two can read alike.
+    pub fn reading(self) -> Option<Cow<'a, str>> {
+        self.as_bytes().map(utf8::read)
+    }
+
     /// The part that is written so: what is between its first character and its last where the first is a `«`.
     pub fn of(written: &'a str) -> Part<'a> {
         match written.strip_prefix('«') {
@@ -66,6 +116,351 @@ pub fn printed(text: &str) -> impl Iterator<Item = Part<'_>> {
         rest = after.strip_prefix('.');
         Some(Part::of(written))
     })
+}
+
+impl Ord for Part<'_> {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        // (a number from 2^64 on is the larger, the more digits it has)
+        let key = |p: &Self| match *p {
+            Part::Num(n) => (1, n, &[][..]),
+            Part::Big(digits) => (2, digits.len() as u64, digits.as_bytes()),
+            _ => (0, 0, p.as_bytes().unwrap_or_default()),
+        };
+        let (a, b): ((u8, u64, &[u8]), _) = (key(self), key(other));
+        a.cmp(&b)
+    }
+}
+
+impl PartialOrd for Part<'_> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// Whether the names with these parts are one.
+pub fn same<'a, 'b>(
+    a: impl IntoIterator<Item = Part<'a>>,
+    b: impl IntoIterator<Item = Part<'b>>,
+) -> bool {
+    let (mut a, mut b) = (a.into_iter(), b.into_iter());
+    loop {
+        match (a.next(), b.next()) {
+            (None, None) => return true,
+            (Some(a), Some(b)) if a == b => {}
+            _ => return false,
+        }
+    }
+}
+
+/// A name, kept. A copy costs nothing, and two are equal exactly when they are one name to Lean.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Name(Option<Arc<Kept>>);
+
+/// What a name with parts is. (Its hash comes first, so that two names are seen to differ by that.)
+#[derive(PartialEq, Eq)]
+struct Kept {
+    hash: u64,
+    parts: Box<[KeptPart]>,
+}
+
+/// A [`Part`] that has its text, which a name shares with its prefix.
+#[derive(Clone, PartialEq, Eq)]
+enum KeptPart {
+    Str(Arc<str>),
+    Num(u64),
+    Big(Arc<str>),
+    NoText(Arc<[u8]>),
+}
+
+impl KeptPart {
+    fn part(&self) -> Part<'_> {
+        match self {
+            KeptPart::Str(s) => Part::Str(s),
+            KeptPart::Num(n) => Part::Num(*n),
+            KeptPart::Big(digits) => Part::Big(digits),
+            KeptPart::NoText(bytes) => Part::NoText(NoText(bytes)),
+        }
+    }
+}
+
+impl From<Part<'_>> for KeptPart {
+    fn from(part: Part<'_>) -> KeptPart {
+        match part {
+            Part::Str(s) => KeptPart::Str(s.into()),
+            Part::Num(n) => KeptPart::Num(n),
+            Part::Big(digits) => KeptPart::Big(digits.into()),
+            Part::NoText(b) => KeptPart::NoText(b.0.into()),
+        }
+    }
+}
+
+/// `Name.hash` of the name `prefix.part`, `prefix` being the prefix's: the hash that every name object of Lean's holds.
+pub fn hash(prefix: u64, part: Part<'_>) -> u64 {
+    let of_part = match part {
+        Part::Str(s) => string_hash(s.as_bytes()),
+        Part::Num(n) => n,
+        Part::Big(_) => BIG_NUMBER_HASH,
+        Part::NoText(b) => string_hash(b.0),
+    };
+    mix_hash(prefix, of_part)
+}
+
+/// `Name.hash` of the anonymous name.
+pub const ANONYMOUS_HASH: u64 = 1723;
+
+/// What `Name.hash` takes for every number from 2^64 on.
+pub const BIG_NUMBER_HASH: u64 = 17;
+
+impl Name {
+    /// Lean's `Name.anonymous`, the name without a part.
+    pub const ANONYMOUS: Name = Name(None);
+
+    pub fn is_anonymous(&self) -> bool {
+        self.0.is_none()
+    }
+
+    /// `Name.hash`: the hash that Lean's own object of this name holds.
+    pub fn lean_hash(&self) -> u64 {
+        self.0.as_ref().map_or(ANONYMOUS_HASH, |kept| kept.hash)
+    }
+
+    fn kept(&self) -> &[KeptPart] {
+        self.0.as_ref().map_or(&[], |kept| &kept.parts)
+    }
+
+    fn of_kept(parts: Box<[KeptPart]>, hash: u64) -> Name {
+        Name((!parts.is_empty()).then(|| Arc::new(Kept { hash, parts })))
+    }
+
+    /// The name's parts, the first one first.
+    pub fn parts(&self) -> impl DoubleEndedIterator<Item = Part<'_>> + ExactSizeIterator + Clone {
+        self.kept().iter().map(KeptPart::part)
+    }
+
+    pub fn last(&self) -> Option<Part<'_>> {
+        self.parts().next_back()
+    }
+
+    /// The name without its last part. (The anonymous one has none to lose.)
+    pub fn prefix(&self) -> Name {
+        let kept = self.kept().split_last().map_or(&[][..], |(_, kept)| kept);
+        let parts = kept.iter().map(KeptPart::part);
+        Name::of_kept(kept.into(), parts.fold(ANONYMOUS_HASH, hash))
+    }
+
+    /// This name with one more part.
+    pub fn with(&self, part: Part<'_>) -> Name {
+        let kept = self.kept().iter().cloned().chain([part.into()]);
+        Name::of_kept(kept.collect(), hash(self.lean_hash(), part))
+    }
+
+    /// `Name.isPrefixOf`: whether `other` begins with all of this name's parts.
+    pub fn is_prefix_of(&self, other: &Name) -> bool {
+        let mut others = other.parts();
+        self.parts().all(|part| others.next() == Some(part))
+    }
+
+    /// The bytes that this name holds on the heap, counted whole though its copies share them.
+    pub fn heap_bytes(&self) -> usize {
+        let Some(kept) = &self.0 else {
+            return 0;
+        };
+        // (an `Arc` has two counts before its value)
+        const COUNTS: usize = 2 * size_of::<usize>();
+        let texts = self.parts().map(|part| match part {
+            Part::Str(s) | Part::Big(s) => COUNTS + s.len(),
+            Part::Num(_) => 0,
+            Part::NoText(b) => COUNTS + b.0.len(),
+        });
+        COUNTS + size_of::<Kept>() + size_of_val(&*kept.parts) + texts.sum::<usize>()
+    }
+
+    /// Lean's text of it ([`text`]).
+    fn text(&self, quote: bool) -> String {
+        let parts: Vec<Part<'_>> = self.parts().collect();
+        text(&parts, quote)
+    }
+
+    /// Its text without quotes, `Name.toString (escape := false)`.
+    pub fn unquoted(&self) -> String {
+        self.text(false)
+    }
+}
+
+impl<'a> FromIterator<Part<'a>> for Name {
+    fn from_iter<I: IntoIterator<Item = Part<'a>>>(parts: I) -> Name {
+        let mut own = ANONYMOUS_HASH;
+        let parts = parts.into_iter().inspect(|part| own = hash(own, *part));
+        let kept = parts.map(KeptPart::from).collect();
+        Name::of_kept(kept, own)
+    }
+}
+
+impl From<NameLit> for Name {
+    fn from(lit: NameLit) -> Name {
+        lit.parts().collect()
+    }
+}
+
+impl Hash for Name {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(self.lean_hash());
+    }
+}
+
+/// By their parts, the first one first ([`Part`]). It's no order of Lean's.
+impl Ord for Name {
+    fn cmp(&self, other: &Name) -> std::cmp::Ordering {
+        self.parts().cmp(other.parts())
+    }
+}
+
+impl PartialOrd for Name {
+    fn partial_cmp(&self, other: &Name) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// Lean's `Name.toString`.
+impl fmt::Display for Name {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad(&self.text(true))
+    }
+}
+
+impl fmt::Debug for Name {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "`{self}")
+    }
+}
+
+/// Lean's text of the name with these parts, as somebody reads it: [`string`] where no word is one of a grammar.
+pub fn text(parts: &[Part<'_>], quote: bool) -> String {
+    String::from_utf8(string(parts, quote, &mut |_| false))
+        .unwrap_or_else(|e| utf8::read(e.as_bytes()).into_owned())
+}
+
+/// The bytes of the string that Lean makes of the name with these parts (`Name.toStringWithToken`,
+/// `src/Init/Data/ToString/Name.lean` of Lean v4.36.0): no text only where a part is none. With `quote`, a part that is no
+/// identifier stands between `«` and `»`, and so does one that ends a prefix that `is_token` takes for a word of the grammar.
+pub fn string(parts: &[Part<'_>], quote: bool, is_token: &mut dyn FnMut(&[u8]) -> bool) -> Vec<u8> {
+    joined(parts, ".", quote && !is_shown_only(parts), is_token)
+}
+
+/// Whether the name with these parts is one that no source file has, so that Lean quotes no part of it.
+fn is_shown_only(parts: &[Part<'_>]) -> bool {
+    let last = last_text(parts.iter().copied());
+    last.is_some_and(|s| has_macro_scopes(&s) || is_inaccessible(&s)) || is_pseudo_syntax(parts)
+}
+
+/// The last of these parts that is a string, as it reads. [`has_macro_scopes`] and [`is_inaccessible`] ask for it: what they
+/// look for has no `A`, which is how a byte of no character reads.
+pub fn last_text<'a>(parts: impl DoubleEndedIterator<Item = Part<'a>>) -> Option<Cow<'a, str>> {
+    parts.rev().find_map(Part::reading)
+}
+
+/// `Name.hasMacroScopes` of a name whose last text is `last`: `f._@.M._hyg.3`.
+pub fn has_macro_scopes(last: &str) -> bool {
+    last == "_hyg"
+}
+
+/// `Name.isInaccessibleUserName` of a name whose last text is `last`: it's shown as `x✝`.
+pub fn is_inaccessible(last: &str) -> bool {
+    last.contains('✝') || last == "_inaccessible"
+}
+
+/// `Name.toStringWithToken.maybePseudoSyntax`: whether the name stands for a hole, or for a variable or a universe without a name (`_`,
+/// `#0`, `?u.1`).
+pub fn is_pseudo_syntax(parts: &[Part<'_>]) -> bool {
+    match parts {
+        [Part::Str("_")] => true,
+        [root, ..] => matches!(root.as_bytes(), Some([b'#' | b'?', ..])),
+        [] => false,
+    }
+}
+
+/// `Name.toStringWithSep`: the parts between `sep`s, quoted as [`string`] says.
+pub fn joined(
+    parts: &[Part<'_>],
+    sep: &str,
+    quote: bool,
+    is_token: &mut dyn FnMut(&[u8]) -> bool,
+) -> Vec<u8> {
+    if parts.is_empty() {
+        return b"[anonymous]".to_vec();
+    }
+    let mut out = Vec::new();
+    let put = |out: &mut Vec<u8>, s: &[u8], force: bool| {
+        let quoted = quote.then(|| quoted(s, force)).flatten();
+        out.extend_from_slice(quoted.as_deref().unwrap_or(s));
+    };
+    // (what stands before a number is asked of no grammar)
+    let after = parts.iter().rposition(|p| p.is_number());
+    let words = after.map_or(0, |i| i + 1);
+    for (i, part) in parts.iter().enumerate() {
+        if i > 0 {
+            out.extend_from_slice(sep.as_bytes());
+        }
+        let at = out.len();
+        match part.as_bytes() {
+            Some(s) if i == 0 => put(&mut out, s, words == 0 && is_token(s)),
+            Some(s) => {
+                put(&mut out, s, false);
+                if quote && i >= words && is_token(&out) {
+                    out.truncate(at);
+                    put(&mut out, s, true);
+                }
+            }
+            None => out.extend_from_slice(part.to_string().as_bytes()),
+        }
+    }
+    out
+}
+
+/// `Name.escapePart`: the part `s` as Lean reads it again, between `«` and `»` where it's no identifier or `force` asks for that;
+/// none where it can't be, as it has a `»` itself.
+pub fn quoted(s: &[u8], force: bool) -> Option<Cow<'_, [u8]>> {
+    let text = utf8::read(s);
+    if !force && is_identifier(&text) {
+        Some(Cow::Borrowed(s))
+    } else if text.contains('»') {
+        None
+    } else {
+        Some(Cow::Owned(["«".as_bytes(), s, "»".as_bytes()].concat()))
+    }
+}
+
+/// `Name.needsNoEscape`: whether `s` is an identifier as it stands.
+fn is_identifier(s: &str) -> bool {
+    let ascii = |b: &[u8]| match b {
+        [first, rest @ ..] => {
+            is_id_first_ascii(*first) && rest.iter().all(|c| is_id_rest_ascii(*c))
+        }
+        [] => false,
+    };
+    let any =
+        |mut cs: std::str::Chars<'_>| cs.next().is_some_and(is_id_first) && cs.all(is_id_rest);
+    ascii(s.as_bytes()) || any(s.chars())
+}
+
+/// The name with these parts as Lean's C++ code prints it, the kernel and the interpreter (`operator<<`, `src/util/name.cpp`): no
+/// part is quoted but an empty one. (Its messages become strings of Lean's by [`utf8::lossy`].)
+pub fn text_in_cpp<'a>(parts: impl IntoIterator<Item = Part<'a>>) -> String {
+    let mut out = String::new();
+    for part in parts {
+        if !out.is_empty() {
+            out.push('.');
+        }
+        match part {
+            Part::Str("") => out.push_str("«»"),
+            Part::NoText(b) => out.push_str(&utf8::lossy(b.0)),
+            part => out.push_str(&part.to_string()),
+        }
+    }
+    match out.is_empty() {
+        true => "[anonymous]".to_string(),
+        false => out,
+    }
 }
 
 /// The literal of the name with these parts, each as it's written: `` `a.«b c» ``.
@@ -149,6 +544,11 @@ impl NameLit {
     pub fn parts(self) -> impl Iterator<Item = Part<'static>> {
         printed(self.0)
     }
+
+    /// Whether it's the name with these parts.
+    pub fn is<'a>(self, mut parts: impl Iterator<Item = Part<'a>>) -> bool {
+        self.parts().all(|own| parts.next() == Some(own)) && parts.next().is_none()
+    }
 }
 
 /// A name of Lean's, `name!("Nat.add")`: a [`NameLit`](crate::names::NameLit), checked when slean is compiled.
@@ -183,6 +583,7 @@ mod tests {
             Part::Str(s) => format!("[{s}]"),
             Part::Num(n) => format!("#{n}"),
             Part::Big(digits) => format!("##{digits}"),
+            Part::NoText(b) => format!("{b:?}"),
         };
         parts.map_or("none".into(), |p| p.iter().map(show).collect())
     }
@@ -229,6 +630,191 @@ mod tests {
         ] {
             assert_eq!(read(text), None, "{text}");
         }
+    }
+
+    /// spec 002 FR45: a kept name is its parts: equal, hashed and in order by them, whatever it was made of; and two names with
+    /// one text without quotes are two.
+    #[test]
+    fn a_kept_name_is_its_parts() {
+        let big = "18446744073709551616";
+        let names: Vec<Name> = [
+            "",
+            "a",
+            "a.b",
+            "«a.b»",
+            "a.b.c",
+            "a.«1»",
+            "b",
+            "a.1",
+            "a.2",
+            "a.10",
+            &format!("a.{big}"),
+            &format!("a.9{big}"),
+            &format!("a.{big}0"),
+        ]
+        .map(|text| printed(text).collect())
+        .into();
+        for (i, a) in names.iter().enumerate() {
+            for (j, b) in names.iter().enumerate() {
+                assert_eq!(
+                    (a == b, a.lean_hash() == b.lean_hash()),
+                    (i == j, i == j || (i.min(j) >= 10)),
+                    "{a} {b}"
+                );
+                let prefix = |i: usize, j: usize| {
+                    i == 0 || i == j || i == 1 && j > 1 && ![3, 6].contains(&j) || i == 2 && j == 4
+                };
+                assert_eq!(a.is_prefix_of(b), prefix(i, j), "{a} {b}");
+            }
+            assert_eq!(a.parts().collect::<Name>(), *a);
+            let back = a.last().map(|last| a.prefix().with(last));
+            assert_eq!(back.unwrap_or_default(), *a);
+            assert_eq!(a.is_anonymous(), i == 0);
+        }
+        let mut sorted = names.clone();
+        sorted.sort();
+        let sorted: Vec<String> = sorted.iter().map(Name::to_string).collect();
+        let numbers = [big, &format!("{big}0"), &format!("9{big}")].map(|n| format!("a.{n}"));
+        let order = [
+            "[anonymous]",
+            "a",
+            "a.«1»",
+            "a.b",
+            "a.b.c",
+            "a.1",
+            "a.2",
+            "a.10",
+        ];
+        let after = ["«a.b»", "b"];
+        let order = order.iter().map(|s| s.to_string()).chain(numbers);
+        let order: Vec<String> = order.chain(after.map(str::to_string)).collect();
+        assert_eq!(sorted, order);
+    }
+
+    /// spec 002 FR45: `Name.hash` as Lean caches it in name objects (Lean v4.36.0: `` `Nat.hash `` is `mixHash 1723 "Nat".hash`,
+    /// a number hashes as itself, and as 17 from 2^64 on).
+    #[test]
+    fn a_kept_name_has_the_hash_of_leans() {
+        let of = |text| printed(text).collect::<Name>().lean_hash();
+        let nat = mix_hash(1723, 7337748955408223552);
+        assert_eq!(of(""), 1723);
+        assert_eq!(of("Nat"), nat);
+        assert_eq!(of("Nat.3"), mix_hash(nat, 3));
+        assert_eq!(of("Nat.18446744073709551616"), mix_hash(nat, 17));
+        assert_eq!(of("Nat.add"), mix_hash(nat, string_hash(b"add")));
+        assert_eq!(
+            Name::from(crate::name!("Nat.add")).lean_hash(),
+            of("Nat.add")
+        );
+    }
+
+    /// spec 002 FR45: `Name.toString` of Lean v4.36.0, with quotes and without, and what its C++ code prints.
+    #[test]
+    fn a_name_is_written_as_lean_writes_it() {
+        use Part::{Num, Str};
+        for (parts, text, unquoted) in [
+            (&[][..], "[anonymous]", "[anonymous]"),
+            (&[Str("Lean"), Str("IR")], "Lean.IR", "Lean.IR"),
+            (&[Str("a"), Str("b c")], "a.«b c»", "a.b c"),
+            (&[Str("a.b")], "«a.b»", "a.b"),
+            (&[Str("Nat"), Num(3)], "Nat.3", "Nat.3"),
+            (&[Num(3)], "3", "3"),
+            (&[Str("x"), Str("")], "x.«»", "x."),
+            (&[Str("x"), Str("1")], "x.«1»", "x.1"),
+            (&[Str("α"), Str("β₁")], "α.β₁", "α.β₁"),
+            (&[Str("a"), Str("x»y")], "a.x»y", "a.x»y"),
+            (&[Str("a b"), Str("x✝")], "a b.x✝", "a b.x✝"),
+            (&[Str("a b"), Str("x✝"), Num(2)], "a b.x✝.2", "a b.x✝.2"),
+            (
+                &[Str("a b"), Str("_inaccessible")],
+                "a b._inaccessible",
+                "a b._inaccessible",
+            ),
+            (
+                &[Str("a b"), Str("_@"), Str("M"), Str("_hyg"), Num(7)],
+                "a b._@.M._hyg.7",
+                "a b._@.M._hyg.7",
+            ),
+            (
+                &[Str("a b"), Str("_hyg"), Str("c")],
+                "«a b»._hyg.c",
+                "a b._hyg.c",
+            ),
+            (&[Str("_@"), Str("x")], "«_@».x", "_@.x"),
+            (&[Str("_")], "_", "_"),
+            (&[Str("#0")], "#0", "#0"),
+            (&[Str("?u"), Str("a b")], "?u.a b", "?u.a b"),
+            (&[Str("a"), Str("?u")], "a.«?u»", "a.?u"),
+        ] {
+            let name: Name = parts.iter().copied().collect();
+            assert_eq!(name.to_string(), text);
+            assert_eq!(name.unquoted().to_string(), unquoted);
+            let in_cpp = if text == "x.«»" { text } else { unquoted };
+            assert_eq!(text_in_cpp(parts.iter().copied()), in_cpp);
+        }
+    }
+
+    /// spec 002 FR45, spec 010 FR84: a part that is no text is another than the one that it reads like, and than any other of
+    /// its kind; the name's hash and Lean's string of it are made of its bytes. (Beside stock Lean:
+    /// tests/lean/runtime/names_no_text.lean.)
+    #[test]
+    fn a_part_that_is_no_text_is_its_bytes() {
+        let odd: [&[u8]; 4] = [b"\xffnd", b"\xfend", b"a\xff", b" \xff"];
+        let names: Vec<Name> = (odd.iter().map(|b| Part::of_bytes(b)))
+            .chain(["And", "aA", " A"].map(Part::Str))
+            .map(|part| Name::ANONYMOUS.with(part))
+            .collect();
+        for (i, a) in names.iter().enumerate() {
+            for (j, b) in names.iter().enumerate() {
+                let same = (a == b, a.lean_hash() == b.lean_hash(), a.cmp(b).is_eq());
+                assert_eq!(same, (i == j, i == j, i == j), "{a} {b}");
+            }
+            assert_eq!(a.parts().collect::<Name>(), *a);
+            let below = a.with(Part::Str("x"));
+            assert_eq!(below.prefix(), *a);
+            assert!(a.is_prefix_of(&below));
+        }
+        assert_eq!(names[0].to_string(), "And");
+        assert_eq!(names[3].to_string(), "« A»");
+        assert_eq!(text_in_cpp(names[0].parts()), "\u{fffd}nd");
+        assert_eq!(names[0].lean_hash(), mix_hash(1723, string_hash(b"\xffnd")));
+        let string = |bytes, quote| {
+            string(&[Part::Str("x"), Part::of_bytes(bytes)], quote, &mut |_| {
+                false
+            })
+        };
+        assert_eq!(string(b" \xff", true), b"x.\xc2\xab \xff\xc2\xbb");
+        assert_eq!(string(b" \xff", false), b"x. \xff");
+        assert_eq!(string(b"a\xff", true), b"x.a\xff");
+        assert_eq!(Part::of_bytes("é".as_bytes()), Part::Str("é"));
+    }
+
+    /// spec 002 FR45: a part is quoted where it ends a word of the grammar (`Name.toStringWithToken`), and nothing before a number
+    /// is asked for.
+    #[test]
+    fn a_word_of_the_grammar_is_quoted() {
+        use Part::{Num, Str};
+        let with = |parts: &[Part<'_>], quote, words: &[&str]| {
+            let mut asked = Vec::new();
+            let string = string(parts, quote, &mut |s| {
+                let s = std::str::from_utf8(s).unwrap();
+                asked.push(s.to_string());
+                words.contains(&s)
+            });
+            (String::from_utf8(string).unwrap(), asked.join(" "))
+        };
+        let both = |a: &str, b: &str| (a.to_string(), b.to_string());
+        let ab = [Str("a"), Str("b")];
+        assert_eq!(with(&ab, true, &["a.b"]), both("a.«b»", "a a.b"));
+        assert_eq!(with(&ab, true, &["a"]), both("«a».b", "a «a».b"));
+        assert_eq!(with(&ab, true, &["b"]), both("a.b", "a a.b"));
+        assert_eq!(with(&ab, false, &["a", "a.b"]), both("a.b", "a"));
+        let numbered = [Str("a"), Num(1), Str("b")];
+        assert_eq!(
+            with(&numbered, true, &["a", "a.1.b"]),
+            both("a.1.«b»", "a.1.b")
+        );
+        assert_eq!(with(&numbered[..2], true, &["a", "a.1"]), both("a.1", ""));
     }
 
     /// spec 002 FR44: a name with macro scopes, which Lean prints without quotes, and reads as none.

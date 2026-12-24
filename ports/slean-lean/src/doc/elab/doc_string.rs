@@ -47,6 +47,7 @@ use lean_types::lean::meta::try_this::{
 use lean_types::monad::{DocM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 type R<T> = Result<T, Exception>;
 /// `Inline ElabInline`.
@@ -1166,11 +1167,6 @@ pub fn message_hint(
     )
 }
 
-/// `Name.toString` (escaped).
-pub fn name_to_string(n: &Name) -> LString {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-}
-
 /// `severityHint ref`: a hint to use one of the message severities.
 pub fn severity_hint(t: &mut TermM<'_>, r: Syntax) -> R<MessageData> {
     names! {
@@ -1182,7 +1178,7 @@ pub fn severity_hint(t: &mut TermM<'_>, r: Syntax) -> R<MessageData> {
     for n in [INFORMATION.get(), WARNING.get(), ERROR.get()] {
         let n =
             crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(t, &n, false)?;
-        suggestions.push(hint_suggestion(name_to_string(&n)));
+        suggestions.push(hint_suggestion(name_to_string(n.clone(), true)));
     }
     message_hint(
         t,
@@ -1439,7 +1435,7 @@ pub fn shadowed_hint(
         .iter()
         .map(|n| {
             Prod::new(
-                name_to_string(n),
+                name_to_string(n.clone(), true),
                 Prod::new(LOption::none(), LOption::none()),
             )
         })
@@ -1748,7 +1744,7 @@ fn elab_inline_code_suggestions(
         let role = sugg.role().clone();
         let name = lift(m, |t| suggestion_name(t, role))?;
         let mut fst = String::from("{");
-        fst.push_str(name_to_string(&name).as_str());
+        fst.push_str(name_to_string(name.clone(), true).as_str());
         if let Some(a) = sugg.args().get() {
             fst.push(' ');
             fst.push_str(a.as_str());
@@ -1760,7 +1756,7 @@ fn elab_inline_code_suggestions(
     }
     slean_base::sort::qsort(&mut ss, |x, y| x.fst().as_str() < y.fst().as_str());
     let lit_name = lift(m, |t| suggestion_name(t, LEAN_DOC_LIT.get().clone()))?;
-    let lit = format!("{{{}}}{}", name_to_string(&lit_name).as_str(), s.as_str());
+    let lit = format!("{{{}}}{}", lit_name, s.as_str());
     ss.push(Prod::new(
         ls(&lit),
         Prod::new(
@@ -2065,7 +2061,7 @@ fn elab_block_code_suggestions(
         let name = sugg.name().clone();
         let name = lift(m, |t| suggestion_name(t, name))?;
         let mut fst = String::from(s.as_str());
-        fst.push_str(name_to_string(&name).as_str());
+        fst.push_str(name_to_string(name.clone(), true).as_str());
         if let Some(a) = sugg.args().get() {
             fst.push(' ');
             fst.push_str(a.as_str());
@@ -3119,7 +3115,7 @@ pub fn from_doc_arg_data_value(
                 }
                 let suggs = bools
                     .iter()
-                    .map(|b| hint_suggestion(name_to_string(b)))
+                    .map(|b| hint_suggestion(name_to_string(b.clone(), true)))
                     .collect();
                 let h = message_hint(
                     t,

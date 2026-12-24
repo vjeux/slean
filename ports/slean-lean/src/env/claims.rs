@@ -24,13 +24,18 @@ use lean_types::lean::environment::{
     RealizationContextApi as _,
 };
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 use slean_rt::containers::const_map::ConstMapExt as _;
 use slean_rt::containers::phash_map::PersistentHashMapExt as _;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 /// Lean's standard axioms, where they are imported: a `prelude` file can declare others of these names.
-const STANDARD: [&str; 3] = ["propext", "Classical.choice", "Quot.sound"];
+const STANDARD: [NameLit; 3] = [
+    name!("propext"),
+    name!("Classical.choice"),
+    name!("Quot.sound"),
+];
 
 /// A declaration made while a [`Recording`] was open: its names, and the kernel's environment right
 /// after it was added.
@@ -282,7 +287,7 @@ fn replayed(
     if let Some(n) = constants.keys().find(|n| held.contains_key(n)) {
         return Err(format!(
             "`{}` was declared again in place of the declaration it had, which the kernel cannot check",
-            name_string(&n.0)
+            n.0
         ));
     }
     let map = constants.iter().fold(
@@ -300,13 +305,7 @@ fn replayed(
 /// command declares.
 fn is_evaluated(n: &Name) -> bool {
     let user = crate::core::private_name::private_to_user_name(n.clone());
-    name_string(&user) == "_eval"
-}
-
-fn name_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
+    lean_types::names::is(&user, name!("_eval"))
 }
 
 /// spec 033 FR8 to FR12: what turned `before` into `after`, and the claims made on the way, judged
@@ -382,11 +381,11 @@ pub fn judge(
         kernel,
     };
     for a in axioms {
-        let s = name_string(&a.0);
-        if s == "sorryAx" {
+        let is = |lit| lean_types::names::is(&a.0, lit);
+        if is(name!("sorryAx")) {
             out.sorry = true;
-        } else if !STANDARD.contains(&s.as_str()) || !is_imported_const(before, &a.0) {
-            out.axioms.push(s);
+        } else if !STANDARD.into_iter().any(is) || !is_imported_const(before, &a.0) {
+            out.axioms.push(a.0.to_string());
         }
     }
     out.axioms.sort();

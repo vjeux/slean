@@ -84,8 +84,7 @@ pub fn is_coe_of(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
 
 /// `isNumeral? e`: the type and value of a numeral.
 pub fn is_numeral(e: &Expr) -> Option<(Expr, Nat)> {
-    if matches!(e.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, NAME_NAT_ZERO.get()))
-    {
+    if matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == NAME_NAT_ZERO.get()) {
         return Some((
             Expr::r#const(NAME_NAT.get().clone(), lean_types::List::nil()),
             Nat::from_u64(0),
@@ -113,7 +112,7 @@ pub fn is_numeral(e: &Expr) -> Option<(Expr, Nat)> {
     let ExprView::Const { decl_name, .. } = f3.view() else {
         return None;
     };
-    if !calls::name_beq(decl_name, NAME_OF_NAT.get()) {
+    if decl_name != NAME_OF_NAT.get() {
         return None;
     }
     match lit.view() {
@@ -360,7 +359,7 @@ pub fn numeral_to_coe(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<SimpResult> {
         return failed(m);
     };
     let alpha_whnf = m.whnf(alpha.clone())?;
-    if matches!(alpha_whnf.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, NAME_NAT.get()))
+    if matches!(alpha_whnf.view(), ExprView::Const { decl_name, .. } if decl_name == NAME_NAT.get())
     {
         return failed(m);
     }

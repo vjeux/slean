@@ -52,6 +52,7 @@ use lean_types::init::system::io_error::{Error as IoError, ErrorView};
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean::data::options::Options;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::names;
 use lean_types::{List, Option as LOption, Prod};
 use slean_init::system::init::system::io_error;
 
@@ -106,8 +107,6 @@ lean_obj::import! {
     fn normalize(p: FilePath) -> FilePath = "l_System_FilePath_normalize";
     /// `System.FilePath.pathExists`
     fn path_exists(p: &FilePath) -> u8 = "l_System_FilePath_pathExists";
-    /// `Lean.Name.toString`
-    fn name_to_string(n: Name, escape: u8) -> LString = "l_Lean_Name_toString";
     /// `Lean.Name.beq`
     fn name_beq(a: &Name, b: &Name) -> u8 = "lean_name_eq";
     /// `Lean.NameMap.insert`
@@ -203,16 +202,6 @@ pub(crate) fn name_eq(a: &Obj, b: &Obj) -> bool {
     name_beq(name(a), name(b)) != 0
 }
 
-/// `toString n` (`ToString Name`: escaped).
-pub(crate) fn name_str(n: &Obj) -> String {
-    name_to_string(name(n).clone(), 1).as_str().to_string()
-}
-
-/// `n.toString (escape := false)`.
-pub(crate) fn name_str_raw(n: &Obj) -> String {
-    name_to_string(name(n).clone(), 0).as_str().to_string()
-}
-
 pub(crate) fn map_insert(m: Obj, k: &Obj, v: Obj) -> Obj {
     name_map_insert(erased(), m, name(k).clone(), v)
 }
@@ -284,7 +273,7 @@ pub(crate) fn pkg_base_name(p: &Obj) -> &Obj {
 }
 
 pub(crate) fn pkg_pretty_name(p: &Obj) -> String {
-    name_str_raw(pkg_base_name(p))
+    names::unquoted(name(pkg_base_name(p)))
 }
 
 fn pkg_is_root(p: &Obj) -> bool {
@@ -306,7 +295,7 @@ fn mat_name(d: &Obj) -> &Obj {
 }
 
 fn mat_pretty_name(d: &Obj) -> String {
-    name_str_raw(mat_name(d))
+    names::unquoted(name(mat_name(d)))
 }
 
 fn mat_rel_pkg_dir(d: &Obj) -> &Obj {
@@ -855,11 +844,7 @@ fn update_ws_toolchain(lg: &Logger, ws: &Obj, root_deps: &[Obj]) -> Lio<()> {
     if !s.clashes.is_empty() {
         let add_entry = |acc: String, tc: &Obj, src: &Obj, fixed: bool| {
             let fixed = if fixed { " (fixed toolchain)" } else { "" };
-            format!(
-                "{acc}\n  {}\n    from {}{fixed}",
-                tc_string(tc),
-                name_str(src)
-            )
+            format!("{acc}\n  {}\n    from {}{fixed}", tc_string(tc), name(src))
         };
         let mut msg = "toolchain not updated; multiple toolchain candidates:".to_string();
         if let Some(tc) = &s.tc {
@@ -946,7 +931,7 @@ pub(crate) fn opts_json(opts: &Obj) -> String {
     let fields: Vec<Prod<LString, Json>> = pairs
         .iter()
         .map(|p| {
-            let k = name_str(field(p, 0));
+            let k = name(field(p, 0)).to_string();
             let v = Obj::new_ctor(3, [field(p, 1).clone()], 0).finish();
             Prod::new(LString::new(&k), Json::from_obj(v))
         })
@@ -984,7 +969,7 @@ fn update_and_materialize_core(
             lg.verbose(&format!(
                 "{}: updating '{}' with {}",
                 pkg_pretty_name(&root),
-                name_str(field(dep, 0)),
+                name(field(dep, 0)),
                 opts_json(field(dep, 4))
             ));
             let mut e = entries.borrow_mut();
@@ -1108,7 +1093,7 @@ pub fn update_and_materialize(
 /// `Lake.validateManifest pkgEntries deps`: warnings for entries out of date.
 fn validate_manifest(lg: &Logger, pkg_entries: &Obj, deps: &LArray<Obj>) {
     for dep in deps.iter() {
-        let dep_name = name_str(field(dep, 0));
+        let dep_name = name(field(dep, 0)).to_string();
         let warn = |what: &str| {
             lg.warning(&format!(
                 "manifest out of date: {what} of dependency '{dep_name}' changed; use `lake update {dep_name}` to update it"
@@ -1148,7 +1133,7 @@ pub(crate) fn git_entry_repos(
 ) -> Vec<std::path::PathBuf> {
     let mut by_name: Vec<(String, &Obj)> = Vec::new();
     for e in entries {
-        let n = name_str_raw(entry_name(e));
+        let n = names::unquoted(name(entry_name(e)));
         by_name.retain(|(m, _)| *m != n);
         by_name.push((n, e));
     }
@@ -1227,7 +1212,7 @@ pub fn materialize_deps(
                     lg.0,
                 ))
             } else {
-                let dep_name = name_str(field(dep, 0));
+                let dep_name = name(field(dep, 0)).to_string();
                 if pkg_is_root(pkg) {
                     lg.error(&format!(
                         "dependency '{dep_name}' not in manifest; use `lake update {dep_name}` to add it"

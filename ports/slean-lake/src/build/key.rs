@@ -119,47 +119,32 @@ pub fn partial_mk(k: &Obj) -> Obj {
 
 // ---- Printing and parsing -------------------------------------------------------------------------
 
-/// `toString n` for a name: `Name.toString n` (escaped).
-pub(crate) fn name_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
-/// `Name.getPrefix`: the name without its last component (`anonymous` stays).
-fn prefix(n: &Name) -> Name {
-    match n.view() {
-        NameView::Anonymous => Name::anonymous(),
-        NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
-    }
-}
-
 /// `BuildKey.toString` (`simple := false`) or `toSimpleString` (`simple := true`).
 fn key_string(k: &Obj, simple: bool) -> String {
     let (t, a, b) = parts(k);
     match t {
-        0 if simple => name_string(name(a)),
-        0 => format!("+{}", name_string(name(a))),
-        1 if simple => name_string(&prefix(name(a))),
-        1 => format!("@{}", name_string(&prefix(name(a)))),
+        0 if simple => name(a).to_string(),
+        0 => format!("+{}", name(a)),
+        1 if simple => slean_lean::data::data::name::get_prefix(name(a)).to_string(),
+        1 => format!("@{}", slean_lean::data::data::name::get_prefix(name(a))),
         2 if simple => format!(
             "{}/{}",
-            name_string(&prefix(name(a))),
-            name_string(second(b))
+            slean_lean::data::data::name::get_prefix(name(a)),
+            second(b)
         ),
         2 => format!(
             "{}/+{}",
-            name_string(&prefix(name(a))),
-            name_string(second(b))
+            slean_lean::data::data::name::get_prefix(name(a)),
+            second(b)
         ),
         3 => format!(
             "{}/{}",
-            name_string(&prefix(name(a))),
-            name_string(second(b))
+            slean_lean::data::data::name::get_prefix(name(a)),
+            second(b)
         ),
         _ => {
             let f = crate::util::name::erase_head(second(b).clone());
-            format!("{}:{}", key_string(a, simple), name_string(&f))
+            format!("{}:{}", key_string(a, simple), f)
         }
     }
 }
@@ -194,29 +179,29 @@ fn is_anonymous(n: &Name) -> bool {
 fn partial_string(k: &Obj) -> String {
     let (t, a, b) = parts(k);
     match t {
-        0 => format!("+{}", name_string(name(a))),
+        0 => format!("+{}", name(a)),
         1 => {
             let p = pkg_name(name(a));
             if is_anonymous(&p) {
                 String::new()
             } else {
-                format!("@{}", name_string(&p))
+                format!("@{}", p)
             }
         }
         2 => {
             let p = pkg_name(name(a));
             if is_anonymous(&p) {
-                format!("+{}", name_string(second(b)))
+                format!("+{}", second(b))
             } else {
-                format!("{}/+{}", name_string(&p), name_string(second(b)))
+                format!("{}/+{}", p, second(b))
             }
         }
         3 => {
             let p = pkg_name(name(a));
             if is_anonymous(&p) {
-                name_string(second(b))
+                second(b).to_string()
             } else {
-                format!("{}/{}", name_string(&p), name_string(second(b)))
+                format!("{}/{}", p, second(b))
             }
         }
         _ => {
@@ -224,7 +209,7 @@ fn partial_string(k: &Obj) -> String {
             if is_anonymous(f) {
                 partial_string(a)
             } else {
-                format!("{}:{}", partial_string(a), name_string(f))
+                format!("{}:{}", partial_string(a), f)
             }
         }
     }

@@ -631,7 +631,7 @@ macro_rules! pm_instance {
                     ExprView::Const { decl_name, .. } => decl_name.clone(),
                     _ => Name::anonymous(),
                 };
-                if !crate::tactic_do::util::name_eq(&head_name, PRED_TRANS_APPLY.get()) {
+                if head_name != *PRED_TRANS_APPLY.get() {
                     return throw_error(
                         meta(v),
                         m!(

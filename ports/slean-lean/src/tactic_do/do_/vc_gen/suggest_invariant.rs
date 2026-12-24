@@ -496,7 +496,7 @@ pub fn collect_invariant_hints(
                     let eq_nil = calls::mk_eq(m, xs_prefix, invariant_use.cursor_suffix().clone())?;
                     let tuple_id = fvar_id_of(&tuple);
                     let dont_revert = |id: &lean_types::lean::expr::FVarId| {
-                        crate::tactic_do::util::name_eq(id.name(), tuple_id.name())
+                        id.name() == tuple_id.name()
                             || crate::data::vocab::local_context::contains(&lctx, id)
                     };
                     let eq_let_muts = m.with_mvar_context(vc, |m| {

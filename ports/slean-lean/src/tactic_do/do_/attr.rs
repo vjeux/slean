@@ -14,9 +14,7 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic_do::util::match_expr;
-use crate::tactic_do::util::{
-    get_app_args, get_app_fn, is_app_of_arity, is_const_of, mk_app_n, name_eq,
-};
+use crate::tactic_do::util::{get_app_args, get_app_fn, is_app_of_arity, is_const_of, mk_app_n};
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameApi, Syntax};
 use lean_types::lean::declaration::ConstantValApi;
@@ -366,7 +364,7 @@ pub fn prog_arg_idx_q(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Option<
     m.forall_telescope(ty, false, |m, xs, _| {
         for (i, x) in xs.iter().enumerate() {
             let d = m.get_fvar_local_decl(x)?;
-            if name_eq(local_decl_user_name(&d), X.get()) {
+            if local_decl_user_name(&d) == X.get() {
                 return Ok(Some(i));
             }
         }
@@ -612,7 +610,7 @@ fn match_expr_head(e: &Expr, c: &Name, n: usize) -> Option<(Expr, Vec<Expr>)> {
         args.push(a);
         e = crate::data::vocab::expr2::cleanup_annotations(f);
     }
-    if !matches!(e.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, c)) {
+    if !matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == c) {
         return None;
     }
     args.reverse();
@@ -1118,11 +1116,6 @@ pub fn inst_to_message_data_spec_proof() -> lean_obj::Obj {
     INST_TO_MESSAGE_DATA_SPEC_PROOF_V.get().clone()
 }
 
-/// `hash sp.key`: `Name.hash` (its cached hash).
-fn name_hash(n: &Name) -> u64 {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(n.obj())
-}
-
 static DO_INST_HASHABLE_SPEC_PROOF_V: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(do_inst_hashable_spec_proof_pap()));
 
@@ -1322,9 +1315,7 @@ pub mod exports {
         slot
     )]
     pub fn do_spec_proof_hash(p: &lean_obj::Obj) -> u64 {
-        super::name_hash(&super::do_spec_proof_key(&DoSpecAttrSpecProof::from_obj(
-            p.clone(),
-        )))
+        super::do_spec_proof_key(&DoSpecAttrSpecProof::from_obj(p.clone())).hash()
     }
 
     /// `instHashableSpecProof._lam_0`: `hash sp.key`.
@@ -1334,9 +1325,7 @@ pub mod exports {
         slot
     )]
     pub fn spec_proof_hash(p: &lean_obj::Obj) -> u64 {
-        super::name_hash(&super::spec_proof_key(
-            &InternalSpecAttrSpecProof::from_obj(p.clone()),
-        ))
+        super::spec_proof_key(&InternalSpecAttrSpecProof::from_obj(p.clone())).hash()
     }
 
     /// `instBEqSpecTheorem._lam_0`: `a.proof == b.proof`.

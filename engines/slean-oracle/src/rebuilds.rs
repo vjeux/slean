@@ -1170,7 +1170,7 @@ fn publish(side: &Side<'_>, top: &Path, packages: &[(String, String)]) -> Result
 /// Writes the part files of `module` (`Adv/A`), as slean reads them from the file under `lib` that
 /// holds them, to the files stock Lean gives them, under `to`; none for a module `lib` holds none of.
 fn hold_out(lib: &Path, module: &str, to: &Path) -> Result<(), String> {
-    let name = module.replace('/', ".");
+    let name = slean_base::modname::of_path(Path::new(module)).ok_or("no module")?;
     let base = to.join(module);
     if let Some(parent) = base.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;

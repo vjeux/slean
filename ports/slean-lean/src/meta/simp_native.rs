@@ -4,7 +4,7 @@
 //! error. `SLEAN_DEBUG=simp-native-stats` counts the calls by outcome (printed at exit).
 
 use super::*;
-use lean_types::lean::meta::discr_tree::types::DiscrTree;
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key};
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem, SimpTheorems};
 use lean_types::lean::meta::tactic::simp::types::{
     Context as SimpContext, Methods, Result as SimpResult, SimprocEntry, Simprocs,
@@ -54,7 +54,7 @@ impl Before {
         let m = sm.meta_m();
         let mctx = m.mctx();
         let ngen = m.inner().with_state(|s| s.ngen().clone());
-        let tiers = meta_tiers::MetaTiers::of(m, true, true);
+        let tiers = meta_tiers::MetaTiers::of(m);
         let lean = synth_shadow::LeanTiers::of(m);
         let num_steps = sm.with_simp_state(|s| s.num_steps().to_u64().unwrap_or(u64::MAX));
         Before {
@@ -67,6 +67,18 @@ impl Before {
     }
 }
 
+/// A theorem of a hypothesis that `simp +contextual` added.
+struct AddedHyp {
+    x: ExprId,
+    proof: ExprId,
+    perm: bool,
+    keys: LArray<Key>,
+    /// The first set's `post` tree with it and those before it, where its value is its number ([`SimpCand::Local`]).
+    tree: DiscrTree<Obj>,
+    /// The context's sets with it and those before it, once code of Lean's has run under it ([`foreign::sets_with_hyps`]).
+    sets: Option<LArray<SimpTheorems>>,
+}
+
 /// What the engine reads of the call's Lean side ([`SimpHost`]).
 pub(crate) struct SimpSeed {
     trees: Vec<SimpTheorems>,
@@ -75,9 +87,8 @@ pub(crate) struct SimpSeed {
     /// A step's own theorem tree and erased set (`rewrite? e s erased`), past `trees`
     /// ([`slean_meta_arena::simp::rewrite_extra`]).
     extra_tree: Option<(Obj, Obj)>,
-    /// The first set's `post` tree after each hypothesis that `simp +contextual` added to it, whose value there is a
-    /// number ([`SimpCand::Local`]).
-    with_hyps: Vec<DiscrTree<Obj>>,
+    /// The theorems of the hypotheses that `simp +contextual` added to the first set.
+    hyps: Vec<AddedHyp>,
     simprocs: lean_obj::LArray<Simprocs>,
     simprocs_on: bool,
     congr: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
@@ -99,7 +110,6 @@ pub(crate) struct SimpSeed {
     /// Under a `trace.Meta.Tactic.simp.*` class, the messages the call traced, in order, each
     /// with where it was traced.
     trace: Option<Vec<(slean_meta_arena::simp::SimpTrace, TraceAt)>>,
-    congr_none: Vec<ExprId>,
     /// Whether a trace option is set (`Options.hasTrace`): the type class searches are Lean's, as
     /// outside simp (spec 023 FR83), and trace as Lean's do.
     has_trace: bool,
@@ -190,8 +200,8 @@ fn seed<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> &'c mut 
 /// The tree of the engine's `i`th theorem set (`post`'s side, else `pre`'s), the hypotheses it added among the first one's, or
 /// a step's own tree past them ([`SimpSeed::extra_tree`]).
 fn tree_at(s: &SimpSeed, i: usize, post: bool) -> DiscrTree<Obj> {
-    let tree = match (s.trees.get(i), s.with_hyps.last()) {
-        (Some(_), Some(tree)) if i == 0 && post => return tree.clone(),
+    let tree = match (s.trees.get(i), s.hyps.last()) {
+        (Some(_), Some(hyp)) if i == 0 && post => return hyp.tree.clone(),
         (Some(t), _) => if post { t.post() } else { t.pre() }.as_obj(),
         (None, _) => &s.extra_tree.as_ref().expect("the step's own tree").0,
     };
@@ -280,25 +290,35 @@ impl SimpHost for MetaCtx<'_> {
 
     fn simp_add_hyp(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        keys: &[slean_meta_arena::discr::ArenaKey],
+        hyp: slean_meta_arena::simp::Hyp,
     ) {
+        let slean_meta_arena::simp::Hyp {
+            x,
+            proof,
+            perm,
+            keys,
+        } = hyp;
         // (Each variable that `simp` opens has its name from the start, so a key says the same now and when it's looked up.)
         let keys = keys.iter().map(|k| lookup::key_obj(chk, k)).collect();
+        let keys = LArray::from_vec(keys);
         let s = seed(chk);
-        let v = Obj::boxed(s.with_hyps.len());
+        let v = Obj::boxed(s.hyps.len());
         // (`BEq SimpTheorem` compares the proofs: a new variable's is no other's.)
         let new = |_: &Obj, _: &Obj| false;
-        let tree = crate::meta::discr_tree::basic::insert_key_value_with(
-            &new,
-            tree_at(s, 0, true),
-            &LArray::from_vec(keys),
-            v,
-        );
-        s.with_hyps.push(tree);
+        let tree = tree_at(s, 0, true);
+        let tree = crate::meta::discr_tree::basic::insert_key_value_with(&new, tree, &keys, v);
+        s.hyps.push(AddedHyp {
+            x,
+            proof,
+            perm,
+            keys,
+            tree,
+            sets: None,
+        });
     }
 
     fn simp_keep_hyps(chk: &mut slean_meta_arena::Checker<'_, Self>, n: usize) {
-        seed(chk).with_hyps.truncate(n);
+        seed(chk).hyps.truncate(n);
     }
 
     fn simp_record_bad_keys(chk: &mut slean_meta_arena::Checker<'_, Self>, t: ThmRef) {
@@ -737,10 +757,9 @@ impl SimpHost for MetaCtx<'_> {
     ) -> slean_meta_arena::R<Option<ExprId>> {
         // At the current position: under the engine's binders, their local context and local
         // instances. Meta's `trySynthInstance` answers under a trace option (its search traces
-        // as Lean's); for a query naming one of the engine's own variables, which Meta's cache
-        // keys by the variable's `FVarId`; and where the native search declines, from the state
+        // as Lean's), and where the native search declines, from the state
         // before the native search and with its heartbeats taken back.
-        if seed(chk).has_trace || slean_meta_arena::synth::names_checker_fvar(chk, ty) {
+        if seed(chk).has_trace {
             return match foreign::synth_instance(chk, ty)? {
                 Some(r) => Ok(r),
                 None => slean_meta_arena::decline(
@@ -822,8 +841,11 @@ impl SimpHost for MetaCtx<'_> {
         s.record_used(OriginRef(i));
     }
 
-    fn simp_congr_cache_none(chk: &mut slean_meta_arena::Checker<'_, Self>, f: ExprId) {
-        seed(chk).congr_none.push(f);
+    fn simp_congr_cached(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        f: ExprId,
+    ) -> Option<Option<CongrTheorem>> {
+        foreign::lean_congr_cached(chk, f)
     }
 
     fn simp_is_irreducible(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) -> bool {
@@ -1110,6 +1132,8 @@ pub(crate) struct Promoted {
     cache: Vec<(Expr, SimpResult)>,
     /// The entries the call's `dsimp`s added to `Simp.State.dsimpCache`, likewise.
     dsimp: Vec<(Expr, Expr)>,
+    /// And those of `Simp.State.congrCache`.
+    congr: Vec<(Expr, lean_types::Option<LeanCongrTheorem>)>,
     /// The theorems and declarations used, in Lean's order (`recordSimpTheorem`).
     used: Vec<Origin>,
     /// Under `diagnostics`, what the call adds to Meta's and the simp state's counters.
@@ -1300,6 +1324,8 @@ fn promote_at(
     match run(sm, e, before, &entry) {
         Ran::Answer(p) => Ok(p),
         Ran::Threw { why, record, stop } => {
+            use crate::simp::runtime::SimpOps as _;
+            flush_kept(sm.meta_m())?;
             if let Some(t) = record {
                 let Thrown {
                     used,
@@ -1308,7 +1334,6 @@ fn promote_at(
                     num_steps,
                 } = *t;
                 if let Some(t) = traces {
-                    use crate::simp::runtime::SimpOps as _;
                     replay_traces(sm.meta_m(), *t)?;
                 }
                 apply_records(sm, used, diag, num_steps)?;
@@ -1317,10 +1342,7 @@ fn promote_at(
                 return Err(ex);
             }
             // Lean's exception where the engine stopped, as a native `isDefEq` or `whnf` throws it.
-            {
-                use crate::simp::runtime::SimpOps as _;
-                flush_native_effects(sm.meta_m(), stop)?;
-            }
+            flush_native_effects(sm.meta_m(), stop)?;
             declined(sm, &why)
         }
         Ran::Declined(why) => declined(sm, &why),
@@ -1393,6 +1415,7 @@ fn apply_answer(
         write_back,
         cache,
         dsimp,
+        congr,
         used,
         diag,
         traces,
@@ -1404,8 +1427,7 @@ fn apply_answer(
     {
         let m = sm.meta_m();
         synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-        synth_shadow::LeanTiers::flush_kept(m)?;
-        meta_tiers::MetaTiers::flush_kept(m);
+        flush_kept(m)?;
         // The messages, in the context they were traced in: before the run's assignments.
         if let Some(t) = traces {
             replay_traces(m, *t)?;
@@ -1426,6 +1448,7 @@ fn apply_answer(
     foreign::note_nested_cache(sm, &cache);
     sm.modify_simp_state(|st| {
         use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+        use slean_rt::containers::hash_map::HashMapExt as _;
         use slean_rt::containers::smap::SMapExt as _;
         // (Each table is taken out of the state first, so that it's added to in place. `grind` begins thousands of calls
         // with one state: a copy at each would go through all of it.)
@@ -1436,16 +1459,24 @@ fn apply_answer(
         for (k, r) in cache {
             c = c.insert(k, r);
         }
-        let st = st.with_cache(c.into_obj());
-        if dsimp.is_empty() {
-            return st;
+        let mut st = st.with_cache(c.into_obj());
+        if !dsimp.is_empty() {
+            let mut d = st.dsimp_cache().clone();
+            st = st.with_dsimp_cache(slean_rt::containers::hash_map::raw::empty(8));
+            for (k, v) in &dsimp {
+                d = crate::simp::dsimp::dsimp_cache_insert(d, k, v);
+            }
+            st = st.with_dsimp_cache(d);
         }
-        let mut d = st.dsimp_cache().clone();
-        let st = st.with_dsimp_cache(slean_rt::containers::hash_map::raw::empty(8));
-        for (k, v) in &dsimp {
-            d = crate::simp::dsimp::dsimp_cache_insert(d, k, v);
+        if !congr.is_empty() {
+            let mut c = foreign::CongrCache::cast_ref(st.congr_cache()).clone();
+            st = st.with_congr_cache(foreign::CongrCache::empty().into_obj());
+            for (f, t) in congr {
+                c = c.insert(f, t);
+            }
+            st = st.with_congr_cache(c.into_obj());
         }
-        st.with_dsimp_cache(d)
+        st
     });
     Ok(answer)
 }
@@ -1588,7 +1619,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         opts: synth_shadow::synth_options(&m.inner().options()),
         lean: Some(before.lean),
         lazy_lean: None,
-        answers: Default::default(),
     }));
     // `SimpTheoremsArray.addTheorem` adds a hypothesis to the first set, a new one where there is
     // none.
@@ -1601,7 +1631,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         trees,
         own_trees,
         extra_tree: None,
-        with_hyps: Vec::new(),
+        hyps: Vec::new(),
         simprocs,
         simprocs_on,
         congr: ctx.congr_theorems().clone(),
@@ -1615,7 +1645,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         used: Vec::new(),
         diag: diag_on.then(SeedDiag::default),
         trace: traces_on(&traces).then(Vec::new),
-        congr_none: Vec::new(),
         has_trace,
         skip_assigned_instances,
         use_backward_defeq,
@@ -1759,9 +1788,9 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     },
                 }
             })();
-            // The answer stands for Lean's: the entries its inferences and nested resolutions
-            // left in Meta's caches go there, as Meta's own would.
-            if let Ran::Answer(_) = out {
+            // The answer, or the exception, stands for Lean's: the entries its inferences and nested
+            // resolutions left in Meta's caches go there, as Meta's own would.
+            if !matches!(out, Ran::Declined(_)) {
                 if let Some(t) = meta_tiers::MetaTiers::leave(chk) {
                     t.keep();
                 }
@@ -1902,6 +1931,12 @@ fn promoted(
             reach.push(v);
         }
     }
+    for (f, t) in &s.congr_made {
+        if !own(chk, *f) {
+            reach.push(*f);
+            reach.extend(t.iter().flat_map(|t| [t.ty, t.proof]));
+        }
+    }
     // The values as the run left them. Where one names a metavariable at a binder's local
     // context, which the write-back can't declare to Lean, the assigned ones are instantiated
     // first: such a metavariable is assigned through them, and its value names them no more.
@@ -2000,12 +2035,26 @@ fn promoted(
         let ve = enc(chk, v, "promotion: a dsimp cache result")?;
         dsimp.push((ke, ve));
     }
+    let mut congr = Vec::new();
+    for (f, t) in &s.congr_made {
+        if own(chk, *f) {
+            continue;
+        }
+        let what = "promotion: a congruence theorem";
+        let f = enc(chk, *f, what)?;
+        let t = match t {
+            Some(t) => Some(super::encode_congr(chk, t).ok_or(what)?),
+            None => None,
+        };
+        congr.push((f, lean_types::Option::from_option(t)));
+    }
     let (used, diag, traces) = records(chk, s)?;
     Ok(Box::new(Promoted {
         answer,
         write_back,
         cache,
         dsimp,
+        congr,
         used,
         diag,
         traces,

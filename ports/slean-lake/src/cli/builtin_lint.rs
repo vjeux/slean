@@ -71,13 +71,6 @@ fn lint_only(args: &Obj) -> bool {
     byte(args, 0) != 0
 }
 
-/// `toString n` of a name.
-fn name_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// `IO.println s`.
 fn println(s: &str) -> Result<(), IoError> {
     slean_init::system::init::system::io::stream_put_str_ln(
@@ -307,14 +300,14 @@ pub fn record_exceptions_to_files(records: &LArray<Obj>) -> Result<Obj, IoError>
 /// The `set_option` lines of a flagged line's options, inserted before it.
 fn insert_options(lines: &mut Vec<String>, idx: usize, opts: &mut [Name], inserted: &mut usize) {
     let indent = leading_whitespace(&LString::new(&lines[idx]));
-    opts.sort_by(|a, b| name_string(a).cmp(&name_string(b)));
+    opts.sort_by(|a, b| a.to_string().cmp(&b.to_string()));
     let new_lines: Vec<String> = opts
         .iter()
         .map(|o| {
             format!(
                 "{}set_option {} false in {RECORDED_MARKER}",
                 indent.as_str(),
-                name_string(o)
+                o
             )
         })
         .collect();
@@ -349,10 +342,7 @@ fn hash_map_order<T>(entries: Vec<(String, FilePath, T)>) -> Vec<(String, FilePa
 pub fn describe_site(site: &Obj) -> String {
     let c = site.ctor().expect("a DeferredCheckSite");
     if c.tag() == 0 {
-        format!(
-            "the docstring of `{}`",
-            name_string(Name::cast_ref(c.field(0)))
-        )
+        format!("the docstring of `{}`", Name::cast_ref(c.field(0)))
     } else {
         let i = Nat::cast_ref(c.field(0)).add(&Nat::from_u64(1));
         format!("module docstring #{i}")
@@ -461,7 +451,7 @@ fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> Result<Option<Name>, Obj>
     // `discard <| getConstInfo declName`: the declaration exists.
     if !slean_lean::env::environment::contains(env.clone(), decl.clone(), false) {
         let msg = slean_lean::data::vocab::message_format::string_to_message_data_port(
-            LString::new(&format!("unknown constant '{}'", name_string(decl))),
+            LString::new(&format!("unknown constant '{}'", decl)),
         );
         return Err(error_exception(msg.into_obj()));
     }
@@ -612,7 +602,7 @@ pub fn run_deferred_checks(
             should_check.into_obj(),
         )
         .map_err(|e| e.into_obj())?;
-        let deferred_name = name_string(Name::cast_ref(field(deferred_option().as_obj(), 0)));
+        let deferred_name = Name::cast_ref(field(deferred_option().as_obj(), 0)).to_string();
         if record {
             let mut recs = Vec::new();
             let mut unlocated = false;
@@ -629,7 +619,7 @@ pub fn run_deferred_checks(
                         None => {
                             core_io(eprintln(&format!(
                                 "warning: could not locate source file for `{}` to record a `{deferred_name}` exception",
-                                name_string(&fail_mod)
+                                fail_mod
                             )))?;
                             unlocated = true;
                         }
@@ -638,7 +628,7 @@ pub fn run_deferred_checks(
                         core_io(eprintln(&format!(
                             "warning: could not determine the position of {} in `{}`; cannot record a `{deferred_name}` exception",
                             describe_site(field(&c, 0)),
-                            name_string(&fail_mod)
+                            fail_mod
                         )))?;
                         unlocated = true;
                     }
@@ -665,7 +655,7 @@ pub fn run_deferred_checks(
                     )))?,
                     None => core_io(eprintln(&format!(
                         "error: in module `{}`, in {}{context}: {}",
-                        name_string(&fail_mod),
+                        fail_mod,
                         describe_site(field(&c, 0)),
                         msg_string(&msg)
                     )))?,
@@ -728,7 +718,7 @@ fn env_linters(
             if !record {
                 core_io(println(&format!(
                     "-- No environment linters were run for {}.",
-                    name_string(&m)
+                    m
                 )))?;
             }
             return Ok(triple(false, vec![], false));
@@ -760,8 +750,7 @@ fn env_linters(
                                 None => {
                                     core_io(eprintln(&format!(
                                         "warning: could not locate source file for `{}` to record a `{}` exception",
-                                        name_string(&decl_mod),
-                                        name_string(&opt_name)
+                                        decl_mod, opt_name
                                     )))?;
                                     unlocated = true;
                                 }
@@ -770,8 +759,7 @@ fn env_linters(
                         None => {
                             core_io(eprintln(&format!(
                                 "warning: no declaration range for `{}`; cannot record a `{}` exception",
-                                name_string(&decl),
-                                name_string(&opt_name)
+                                decl, opt_name
                             )))?;
                             unlocated = true;
                         }
@@ -786,17 +774,14 @@ fn env_linters(
                 results,
                 &decls,
                 1,
-                LString::new(&format!("in {}", name_string(&m))),
+                LString::new(&format!("in {}", m)),
                 MEDIUM,
                 Nat::from_u64(num_linters as u64),
                 1,
             )?;
             core_io(print(&msg_string(&fmt)))?;
         } else if !text_failed {
-            core_io(println(&format!(
-                "-- Linting passed for {}.",
-                name_string(&m)
-            )))?;
+            core_io(println(&format!("-- Linting passed for {}.", m)))?;
         }
         Ok(triple(failed, vec![], false))
     })?;
@@ -996,8 +981,8 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                         None => {
                             eprintln(&format!(
                                 "warning: could not determine the command position of a `{}` text-linter warning in `{}`; skipping its exception",
-                                name_string(Name::cast_ref(field(e, 0))),
-                                name_string(m)
+                                Name::cast_ref(field(e, 0)),
+                                m
                             ))?;
                             any_unlocated = true;
                         }
@@ -1006,10 +991,7 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
             }
         } else {
             for (m, es) in &groups {
-                println(&format!(
-                    "-- Text linter diagnostics in {}:",
-                    name_string(m)
-                ))?;
+                println(&format!("-- Text linter diagnostics in {}:", m))?;
                 for e in es {
                     let msg =
                         lean_types::lean::message::SerialMessage::cast_ref(field(e, 1)).clone();

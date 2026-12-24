@@ -7,6 +7,7 @@
 
 use super::ConstName;
 use crate::core::rt::views::ExprExt;
+use crate::meta::app_builder::mk_decide_proof;
 use crate::meta::imports::MetaResult;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use crate::tactic::calls;
@@ -128,7 +129,7 @@ fn app_fn_args(e: &Expr) -> (Option<Name>, Vec<Expr>) {
 }
 
 fn is(f: &Option<Name>, n: &ConstName) -> bool {
-    f.as_ref().is_some_and(|f| calls::name_beq(f, n.get()))
+    f.as_ref().is_some_and(|f| f == n.get())
 }
 
 fn cnst(n: &ConstName, us: Vec<Level>) -> Expr {
@@ -422,7 +423,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
     let zero = || closed!(int_to_expr(&Int::from_i64(0)));
     if is(&f, &NAME_NAT_CAST) && args.len() == 3 {
         if let ExprView::Const { decl_name, us } = args[0].view() {
-            if calls::name_beq(decl_name, NAME_INT.get()) && us.is_nil() {
+            if decl_name == NAME_INT.get() && us.is_nil() {
                 let e2 = args[2].clone();
                 let mut r = vec![app(&NAME_INT_NAT_CAST_NONNEG, vec![], vec![e2.clone()])];
                 let split_nat_sub = cfg(m).split_nat_sub();
@@ -481,13 +482,13 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                     .into_iter()
                     .fold(ne_one, Expr::app);
                 let pos = lt(&NAME_INT, &NAME_INT_INST_LT_INT, zero(), k.clone());
-                let p1 = super::core::decide_proof(meta(m), ne_zero)?;
+                let p1 = mk_decide_proof(meta(m), ne_zero)?;
                 let a = app(
                     &NAME_INT_MUL_EDIV_SELF_LE,
                     vec![],
                     vec![x.clone(), k.clone(), p1],
                 );
-                let p2 = super::core::decide_proof(meta(m), pos)?;
+                let p2 = mk_decide_proof(meta(m), pos)?;
                 let b = app(&NAME_INT_LT_MUL_EDIV_SELF_ADD, vec![], vec![x, k, p2]);
                 Ok(vec![a, b])
             }
@@ -505,7 +506,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                 Some(n) if n.is_zero() => Ok(Vec::new()),
                 Some(_) => {
                     let b_pos = lt(&NAME_INT, &NAME_INT_INST_LT_INT, zero(), b.clone());
-                    let p = super::core::decide_proof(meta(m), b_pos)?;
+                    let p = mk_decide_proof(meta(m), b_pos)?;
                     let pow_pos = app(&NAME_OMEGA_INT_POS_POW_OF_POS, vec![], vec![b, exp, p]);
                     Ok(vec![
                         app(
@@ -528,9 +529,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
         }
         if is(&kf, &NAME_NAT_CAST) && kargs.len() == 3 {
             let int_head = match kargs[0].view() {
-                ExprView::Const { decl_name, us } => {
-                    calls::name_beq(decl_name, NAME_INT.get()) && us.is_nil()
-                }
+                ExprView::Const { decl_name, us } => decl_name == NAME_INT.get() && us.is_nil(),
                 _ => false,
             };
             if int_head {
@@ -549,7 +548,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                                 nat_to_expr(&Nat::small(0)),
                                 b.clone(),
                             );
-                            let p = super::core::decide_proof(meta(m), b_pos)?;
+                            let p = mk_decide_proof(meta(m), b_pos)?;
                             let pow_pos = app(&NAME_NAT_POW_POS, vec![], vec![b, exp, p]);
                             let cast_pos =
                                 app(&NAME_INT_OF_NAT_POS_OF_POS, vec![], vec![k2, pow_pos]);
@@ -577,7 +576,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                 if is(&xf, &NAME_NAT_CAST) && xargs.len() == 3 {
                     let x_int = match xargs[0].view() {
                         ExprView::Const { decl_name, us } => {
-                            calls::name_beq(decl_name, NAME_INT.get()) && us.is_nil()
+                            decl_name == NAME_INT.get() && us.is_nil()
                         }
                         _ => false,
                     };

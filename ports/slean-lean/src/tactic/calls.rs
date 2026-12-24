@@ -246,11 +246,6 @@ pub fn name_append(a: &Name, b: &Name) -> Name {
     slean_init::core_data::init::prelude::name_append(a.clone(), b.clone())
 }
 
-/// `a == b` for names (`Name.beq`).
-pub fn name_beq(a: &Name, b: &Name) -> bool {
-    lean_types::externs::init::prelude::name_beq(a, b)
-}
-
 /// `ex.toMessageData`.
 pub fn exception_to_message_data(ex: &lean_types::lean::exception::Exception) -> MessageData {
     crate::env::exception::to_message_data(ex.clone())
@@ -470,13 +465,6 @@ pub fn name_append_index_after(n: &Name, idx: usize) -> Name {
     slean_init::core_data::init::meta::defs::name_append_index_after(n.clone(), Nat::small(idx))
 }
 
-/// `toString n` (`Name.toString n (escape := true)`).
-pub fn name_to_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_owned()
-}
-
 /// `failure` in `MetaM` (`throwError "failed"`).
 pub fn failure<T>(m: &mut MetaM<'_>) -> MetaResult<T> {
     crate::tactic::meta::tactic::util::throw_error(m, string_to_message_data("failed"))
@@ -487,7 +475,7 @@ fn app_of(e: &Expr, c: &str, n: usize) -> Option<Vec<Expr>> {
     let (f, args) = crate::tactic::expr_util::app_fn_args(e);
     match f.view() {
         lean_types::lean::expr::ExprView::Const { decl_name, .. }
-            if args.len() == n && name_beq(decl_name, &crate::tactic::names::simple(c)) =>
+            if args.len() == n && *decl_name == crate::tactic::names::simple(c) =>
         {
             Some(args)
         }
@@ -983,7 +971,7 @@ pub fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
     let (f, args) = crate::tactic::expr_util::app_fn_args(e);
     match f.view() {
         lean_types::lean::expr::ExprView::Const { decl_name, .. }
-            if args.len() == 3 && name_to_string(decl_name) == "Eq" =>
+            if args.len() == 3 && *decl_name == lean_name!("Eq") =>
         {
             Some((args[0].clone(), args[1].clone(), args[2].clone()))
         }

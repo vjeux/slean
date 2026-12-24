@@ -670,7 +670,7 @@ pub fn forall_intro_q(
         _ => unreachable!(),
     };
     let goal2 = super::util::intros_hygienic(v, &goal, &[])?;
-    if !simped && crate::tactic_do::util::name_eq(goal2.name(), goal.name()) {
+    if !simped && goal2.name() == goal.name() {
         return throw_error(
             meta_v(v),
             m!(
@@ -880,7 +880,7 @@ pub fn is_structural_combinator(prog: &Expr) -> bool {
         &SEQ_LEFT,
     ]
     .iter()
-    .any(|h| crate::tactic_do::util::name_eq(decl_name, h.get()))
+    .any(|h| decl_name == h.get())
 }
 
 names! {

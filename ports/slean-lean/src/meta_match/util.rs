@@ -746,10 +746,3 @@ pub fn lean_panic<T: Value>(
         &lean_obj::LString::new(msg),
     ))
 }
-
-/// `toString n` for a `Name` (`Name.toString n (escape := true)`).
-pub fn name_to_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}

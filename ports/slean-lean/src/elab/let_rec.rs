@@ -76,10 +76,7 @@ pub fn register_let_recs_to_lift(
     use lean_types::lean::meta::basic::ContextApi as _;
     let curr = m.with_state(|s| s.let_recs_to_lift().clone());
     for view in views.iter() {
-        if curr
-            .iter()
-            .any(|t| lean_types::externs::init::prelude::name_beq(t.decl_name(), view.decl_name()))
-        {
+        if curr.iter().any(|t| t.decl_name() == view.decl_name()) {
             let msg = MessageData::compose(
                 MessageData::compose(
                     crate::data::vocab::message_format::string_to_message_data_port(LString::new(
@@ -249,10 +246,7 @@ pub fn mk_let_rec_decl_view(
         if crate::env::environment::header(&env).is_module() && !env.is_exporting() {
             decl_name = crate::core::modifiers::mk_private_name(&env, decl_name);
         }
-        if decls
-            .iter()
-            .any(|d| lean_types::externs::init::prelude::name_beq(d.decl_name(), &decl_name))
-        {
+        if decls.iter().any(|d| *d.decl_name() == decl_name) {
             let dn = decl_name.clone();
             let msg = crate::m!(
                 "`",

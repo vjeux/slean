@@ -49,10 +49,6 @@ names! {
     N_SLEAN_TR = "_slean_tr";
 }
 
-/// Answers the engine keeps itself ([`SynthHost::engine_answers`]).
-type EngineAnswers =
-    slean_meta_arena::FxHashMap<slean_meta_arena::synth::EngineQuery, CachedAnswer>;
-
 /// The question's type class resolution state the engine reads through [`SynthHost`].
 pub(crate) struct SynthState {
     canon: bool,
@@ -66,11 +62,6 @@ pub(crate) struct SynthState {
     max_heartbeats: u64,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
-    /// This resolution's answers to its queries with metavariables.
-    open_answers: EngineAnswers,
-    /// The question's answers to its queries that name the engine's own variables, from
-    /// [`SynthSeed::answers`] and back.
-    answers: EngineAnswers,
     /// Meta's resolution cache as the question found it ([`SynthHost::lean_cache_find`]), and what it
     /// gets with the question's answer.
     pub(super) lean: Box<LeanTiers>,
@@ -335,18 +326,6 @@ impl SynthHost for MetaCtx<'_> {
         state(chk).max_size
     }
 
-    fn engine_answers<'c>(
-        chk: &'c mut slean_meta_arena::Checker<'_, Self>,
-        open: bool,
-    ) -> &'c mut EngineAnswers {
-        let s = state(chk);
-        if open {
-            &mut s.open_answers
-        } else {
-            &mut s.answers
-        }
-    }
-
     /// `debug.synthInstance.checkCacheHits` is v4.36's.
     fn checks_hits(_chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
         false
@@ -462,9 +441,9 @@ fn encode_result(
     let mut memo = FxHashMap::default();
     let mut mvars = Vec::with_capacity(a.mvars.len());
     for &mv in &a.mvars {
-        mvars.push(encode_for_cache(chk, mv, &mut memo)?);
+        mvars.push(encode(chk, mv, &mut memo)?);
     }
-    let expr = encode_for_cache(chk, a.expr, &mut memo)?;
+    let expr = encode(chk, a.expr, &mut memo)?;
     Some(Some(
         lean_types::lean::meta::basic::AbstractMVarsResult::mk(
             lean_obj::LArray::from_vec(params),
@@ -659,18 +638,9 @@ pub(crate) struct SynthSeed {
     pub(crate) lean: Option<Box<LeanTiers>>,
     /// Deferred [`LeanTiers`] seed materialized only if [`resolution`] is entered.
     pub(crate) lazy_lean: Option<LazyLeanTiers>,
-    /// The answers of the question's resolutions to their queries that name the engine's own
-    /// variables (a telescope's), in the question's environment ([`SynthSeed::set_env`]).
-    pub(crate) answers: EngineAnswers,
 }
 
 impl SynthSeed {
-    /// The question goes on in another environment, which code of Lean's it called left: the engine
-    /// keeps no answer from before.
-    pub(super) fn leave_env(&mut self) {
-        self.answers.clear();
-    }
-
     /// Meta's cache as code of Lean's that the question ran left it, whether or not a resolution has
     /// made [`LeanTiers`] of it yet: v4.33.1's entries say nothing of the environment, so a cache from
     /// before that code would answer where `setEnv` emptied Meta's.
@@ -772,17 +742,12 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     r
 }
 
-/// `synthPendingImp m` (`pending`), or the elaborator's `synthesizeInstMVarCore m`, in a question
-/// other than a resolution ([`resolution`]).
+/// `synthPendingImp m` in a question other than a resolution ([`resolution`]).
 pub(super) fn synth_pending_outside(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     m: ExprId,
-    pending: bool,
 ) -> slean_meta_arena::R<bool> {
-    resolution(chk, |chk| match pending {
-        true => slean_meta_arena::synth::synth_pending(chk, m),
-        false => slean_meta_arena::synth::synth_inst_mvar(chk, m),
-    })
+    resolution(chk, |chk| slean_meta_arena::synth::synth_pending(chk, m))
 }
 
 /// `trySynthInstance ty` in a question other than a resolution, at the current position: the
@@ -794,15 +759,7 @@ pub(super) fn synth_instance_outside(
     ty: ExprId,
 ) -> slean_meta_arena::R<Option<ExprId>> {
     resolution(chk, |chk| {
-        use slean_meta_arena::ArenaCtx as _;
-        let cfg = slean_meta_arena::rules::synth_instance_config(chk.ctx.config());
-        match MetaCtx::with_config(chk, cfg, |chk| {
-            slean_meta_arena::synth::synth_instance(chk, ty)
-        }) {
-            Ok(r) => Ok(r),
-            Err(e) if slean_meta_arena::is_stuck(&e) => Ok(None),
-            Err(e) => Err(e),
-        }
+        slean_meta_arena::synth::try_synth_instance(chk, ty)
     })
 }
 
@@ -866,15 +823,12 @@ pub(super) fn resolution<R>(
         steps: 0,
         max_heartbeats: seed.opts.max_heartbeats,
         max_size: seed.opts.max_size,
-        open_answers: Default::default(),
-        answers: std::mem::take(&mut seed.answers),
         // Meta's cache, its entries kept across the question's resolutions.
         lean,
     }));
     let r = k(chk);
     if let Some(s) = chk.ctx.synth.take() {
         seed.lean = Some(s.lean);
-        seed.answers = s.answers;
         chk.ctx.synth_memo = Some(s.memo);
     }
     chk.ctx.synth_seed = Some(seed);
@@ -898,8 +852,8 @@ pub(super) fn env_mark(_chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) ->
 /// See [`env_mark`].
 pub(super) fn env_rollback(_chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, _mark: usize) {}
 
-/// [`SynthHost::lean_cache_find`]: `(← get).cache.synthInstance.find?`, where Meta can name the query's
-/// variables. A query that isn't there comes with its key, for [`lean_cache_add`].
+/// [`SynthHost::lean_cache_find`]: what Meta's cache has for the query's key (the local instances, the key type and
+/// `synthPendingDepth`), in which a variable that the engine opened has the name that Meta's has.
 fn lean_cache_find(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     q: &Query,
@@ -909,22 +863,18 @@ fn lean_cache_find(
     // The local instances are those of where the engine stands: a pending metavariable's are its
     // declaration's, not the question's (`synthPending` resolves under `withLCtx mvarDecl.lctx
     // mvarDecl.localInstances`).
-    let metas = q.local_insts().iter().all(|&(_, f)| {
-        matches!(chk.st.expr_view(f), TExprView::FVar(FVarId(i))
-            if i & slean_meta_arena::ctx::FOREIGN_FVAR != 0)
-    });
     let key = || {
         let mut memo = FxHashMap::default();
-        let ty = encode_for_cache(chk, q.key(), &mut memo)?;
+        let ty = encode(chk, q.key(), &mut memo)?;
         let insts = q.local_insts().iter().map(|&(c, f)| {
-            let f = encode_for_cache(chk, f, &mut memo)?;
+            let f = encode(chk, f, &mut memo)?;
             Some(LocalInstance::mk(chk.ctx.name_obj(&chk.st, c), f))
         });
         let insts = lean_obj::LArray::from_vec(insts.collect::<Option<Vec<_>>>()?);
         let depth = lean_obj::Nat::from_u64(q.synth_pending_depth().into());
         Some(SynthInstanceCacheKey::mk(insts, ty, depth))
     };
-    let key = metas.then(key).flatten();
+    let key = key();
     let entry = key.as_ref();
     let entry = entry.and_then(|k| state(chk).lean.transient.find(k).cloned());
     match entry {
@@ -933,14 +883,14 @@ fn lean_cache_find(
     }
 }
 
-/// What an entry of Meta's cache answers, decoded with the question's decoder.
+/// What an entry of Meta's cache answers, decoded where the engine is.
 fn decode_entry_answer(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     entry: &Entry,
 ) -> CachedAnswer {
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
     let value = entry.get().map(|r| {
-        let expr = chk.ctx.dec.expr(&mut chk.st, r.expr().as_obj());
+        let expr = super::simp_native::foreign::under_binders(chk, r.expr());
         let mvars = r.mvars();
         let mvars = mvars.iter();
         let mvars: Vec<ExprId> = mvars
@@ -969,10 +919,17 @@ fn lean_cache_add(
     let Some(key) = key else {
         return;
     };
-    // The question's single decoder writes back the terms it decoded as their objects.
     let Some(value) = encode_result(chk, &a.value) else {
         return;
     };
+    // (The answer to the query is the object that the cache has: `Sym`'s tables go by the address. One with a variable that
+    // the engine opened is no object of its term: another question gives that number to another variable.)
+    if let (Some(a), Some(v)) = (&a.value, &value)
+        && !chk.st.expr(a.expr).has_own_fvar()
+    {
+        use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
+        chk.ctx.dec.record_rev(a.expr, v.expr().as_obj());
+    }
     let entry = lean_types::Option::from_option(value);
     let l = &mut state(chk).lean;
     l.transient = l.transient.clone().insert(key.clone(), entry.clone());

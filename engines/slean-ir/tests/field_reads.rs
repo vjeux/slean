@@ -21,7 +21,7 @@ struct Decls(HashMap<Name, Arc<Decl>>);
 impl Env for Decls {
     fn code(&self, f: FnId) -> Option<Arc<Code>> {
         self.0
-            .get(&name_of(f))
+            .get(name_of(f))
             .map(|d| Arc::new(slean_ir::code::compile(d).unwrap()))
     }
     fn symbol_stem(&self, f: &Name) -> String {

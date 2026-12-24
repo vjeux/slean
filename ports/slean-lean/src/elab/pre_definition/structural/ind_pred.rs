@@ -298,10 +298,7 @@ fn contains_rec_fn(env: &IndPredEnv, st: &RefCell<IndPredState>, e: &Expr) -> bo
     }
     let r = match e.view() {
         ExprView::Const { decl_name, .. } => {
-            return env
-                .rec_fn_names
-                .iter()
-                .any(|n| lean_types::externs::init::prelude::name_beq(n, decl_name));
+            return env.rec_fn_names.iter().any(|n| n == decl_name);
         }
         ExprView::App { r#fn, arg } => {
             let (f, a) = (r#fn.clone(), arg.clone());
@@ -567,11 +564,7 @@ fn process_app(
     }
     let args = LArray::from_vec(args);
     if let ExprView::Const { decl_name: c, .. } = f.view() {
-        if let Some(fidx) = env
-            .rec_fn_names
-            .iter()
-            .position(|n| lean_types::externs::init::prelude::name_beq(n, c))
-        {
+        if let Some(fidx) = env.rec_fn_names.iter().position(|n| n == c) {
             // `recArgInfos[fidx]!`: `fidx` indexes `recFnNames`, as long
             let info = env
                 .rec_arg_infos

@@ -26,8 +26,8 @@ pub const USAGE: &str =
       whole-text changes, one after the other. Prints, per kind of edit, the median time until
       the file worker reports the file processed. With --compare, each version's final
       diagnostics must equal those of a fresh server opening it (`--reference BIN`'s server,
-      e.g. stock Lean's, implies --compare). With --hovers, each version's hovers and definitions
-      at the start of every identifier must also equal the fresh server's (spec 043 FR12:
+      e.g. stock Lean's, implies --compare). With --hovers, each version's hovers, definitions, goals and
+      expected types at the start of every identifier must also equal the fresh server's (spec 043 FR12:
       commands the server spliced from an earlier version answer requests at the new text's
       positions and lines). The server's
       splices (spec 043 FR12) are counted from its log too. Each --arg goes to the server,
@@ -55,6 +55,15 @@ pub const USAGE: &str =
 
 /// Lean's `LeanFileProgressKind.fatalError`: a range no worker processes any more.
 const FATAL: u64 = 2;
+
+/// What `--hovers` asks at each place, and the request. (The last two look for the command by its range with the white space
+/// behind it, the first two in every command's information.)
+const ASKED: [(&str, &str); 4] = [
+    ("hover", "textDocument/hover"),
+    ("definition", "textDocument/definition"),
+    ("goal", "$/lean/plainGoal"),
+    ("expected type", "$/lean/plainTermGoal"),
+];
 
 /// The address of `path` as an editor gives it: `file:///tmp/my%20package/A.lean`, `file:///c%3A/my%20package/A.lean`.
 pub(crate) fn file_uri(path: &Path) -> String {
@@ -243,8 +252,7 @@ impl Lsp {
         self.notify("initialized", json!({}))
     }
 
-    /// The hovers and the definitions at `positions` (LSP line and character) of `uri`, in
-    /// order: each position's hover, then its definition.
+    /// What the server says at `positions` (LSP line and character) of `uri`, in order: at each what [`ASKED`] names.
     fn hovers(
         &mut self,
         uri: &str,
@@ -253,10 +261,7 @@ impl Lsp {
     ) -> Result<Vec<Value>, String> {
         let mut ids = BTreeMap::new();
         for (k, &(line, character)) in positions.iter().enumerate() {
-            for (m, method) in ["textDocument/hover", "textDocument/definition"]
-                .into_iter()
-                .enumerate()
-            {
+            for (m, (_, method)) in ASKED.into_iter().enumerate() {
                 let id = self.request(
                     method,
                     json!({
@@ -264,10 +269,10 @@ impl Lsp {
                         "position": {"line": line, "character": character},
                     }),
                 )?;
-                ids.insert(id, 2 * k + m);
+                ids.insert(id, ASKED.len() * k + m);
             }
         }
-        let mut out = vec![Value::Null; 2 * positions.len()];
+        let mut out = vec![Value::Null; ASKED.len() * positions.len()];
         let deadline = Instant::now() + timeout;
         while !ids.is_empty() {
             let v = self.next(deadline)?;
@@ -996,8 +1001,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                     .enumerate()
                     .find(|(_, (a, b))| !same_answer(a, b))
                     .map(|(k, (a, b))| {
-                        let (l, c) = positions[k / 2];
-                        let what = if k % 2 == 0 { "hover" } else { "definition" };
+                        let (l, c) = positions[k / ASKED.len()];
+                        let what = ASKED[k % ASKED.len()].0;
                         format!("the {what} at {}:{} is {a}, fresh {b}", l + 1, c)
                     });
                 if sorted(&cold) != sorted(&diagnostics) {

@@ -19,7 +19,7 @@
 
 #![forbid(unsafe_code)]
 
-use super::resolve::{array, field, join_rel, name_str, opt, path_str, str_of, ws_dir};
+use super::resolve::{array, field, join_rel, opt, path_str, str_of, ws_dir};
 use lean_obj::{LArray, LString, Obj, Value};
 
 use lean_types::init::prelude::Name;
@@ -28,6 +28,7 @@ use lean_types::lake::config::lean_exe_config::{LeanExeConfig, LeanExeConfigApi}
 use lean_types::lake::config::lean_lib_config::{LeanLibConfig, LeanLibConfigApi};
 use lean_types::lake::config::package_config::{PackageConfig, PackageConfigApi};
 use lean_types::lean::util::lean_options::{LeanOption, LeanOptionApi, LeanOptionValueView};
+use slean_base::names;
 use std::fmt::Write as _;
 
 /// A workspace's catalog: its lines, in order.
@@ -136,7 +137,7 @@ fn strs(a: &LArray<LString>) -> String {
 }
 
 fn names(a: &LArray<Name>) -> String {
-    let v: Vec<String> = a.iter().map(|n| name_str(n.as_obj())).collect();
+    let v: Vec<String> = a.iter().map(|n| n.to_string()).collect();
     format!("[{}]", v.join(","))
 }
 
@@ -149,7 +150,7 @@ fn options(a: &LArray<LeanOption>) -> String {
                 LeanOptionValueView::OfBool { b } => b.to_string(),
                 LeanOptionValueView::OfNat { n } => n.to_string(),
             };
-            format!("{}={value}", name_str(o.name().as_obj()))
+            format!("{}={value}", o.name().to_string())
         })
         .collect();
     format!("[{}]", v.join(","))
@@ -259,54 +260,22 @@ fn dependency(d: &Obj) -> String {
     };
     format!(
         "name={} scope={:?} version={} src={src} opts={}",
-        name_str(field(d, 0)),
+        Name::cast_ref(field(d, 0)).to_string(),
         str_of(field(d, 1)),
         dump(field(d, 2)),
         dump(field(d, 4))
     )
 }
 
-/// Lake's `modToFilePath dir mod ext`.
-fn mod_path(dir: &str, m: &Name) -> String {
-    let parts: Vec<String> = name_components(m);
-    let mut p = dir.to_string();
-    for c in parts {
-        p = join_rel(&p, &c);
-    }
-    p
-}
-
-/// A name's string components, from the root.
-fn name_components(m: &Name) -> Vec<String> {
-    use lean_types::init::prelude::NameView;
-    let mut out = Vec::new();
-    let mut cur = m.clone();
-    loop {
-        match cur.view() {
-            NameView::Str { pre, str } => {
-                out.push(str.as_str().to_string());
-                cur = pre.clone();
-            }
-            NameView::Num { pre, i } => {
-                out.push(i.to_string());
-                cur = pre.clone();
-            }
-            NameView::Anonymous => break,
-        }
-    }
-    out.reverse();
-    out
-}
-
-/// `n ++ .mkSimple s`.
-fn name_append(n: &Name, s: &str) -> Name {
-    use lean_types::init::prelude::NameApi;
-    Name::str(n.clone(), LString::new(s))
+/// Lake's `modToFilePath dir mod ""`.
+fn mod_path(dir: &str, m: &names::Name) -> String {
+    let below = |dir: String, part: names::Part<'_>| join_rel(&dir, &part.to_string());
+    m.parts().fold(dir.to_string(), below)
 }
 
 /// `Lean.forEachModuleInDir dir (f <| pre ++ ·)`: the modules under `dir`, sorted (Lake's order
 /// is the directory's).
-fn modules_in_dir(dir: &str, pre: &Name, out: &mut Vec<Name>) -> Result<(), String> {
+fn modules_in_dir(dir: &str, pre: &names::Name, out: &mut Vec<names::Name>) -> Result<(), String> {
     let mut entries: Vec<std::fs::DirEntry> = std::fs::read_dir(dir)
         .map_err(|e| format!("{dir}: {e}"))?
         .filter_map(Result::ok)
@@ -316,26 +285,24 @@ fn modules_in_dir(dir: &str, pre: &Name, out: &mut Vec<Name>) -> Result<(), Stri
         let name = e.file_name().to_string_lossy().to_string();
         let path = e.path();
         if path.is_dir() {
-            modules_in_dir(&path.to_string_lossy(), &name_append(pre, &name), out)?;
+            let below = pre.with(names::Part::Str(&name));
+            modules_in_dir(&path.to_string_lossy(), &below, out)?;
         } else if let Some(stem) = name.strip_suffix(".lean") {
-            out.push(name_append(pre, stem));
+            out.push(pre.with(names::Part::Str(stem)));
         }
     }
     Ok(())
 }
 
 /// A library's modules: its globs under its source directory (`LeanLib.getModuleArray`).
-fn library_modules(src_dir: &str, cfg: &LeanLibConfig) -> Result<Vec<Name>, String> {
-    use lean_types::lake::config::glob::GlobView;
+fn library_modules(src_dir: &str, globs: &[Glob]) -> Result<Vec<names::Name>, String> {
     let mut out = Vec::new();
-    for g in cfg.globs().iter() {
-        match g.view() {
-            GlobView::One { a0: n } => out.push(n.clone()),
-            GlobView::Submodules { a0: n } => modules_in_dir(&mod_path(src_dir, n), n, &mut out)?,
-            GlobView::AndSubmodules { a0: n } => {
-                out.push(n.clone());
-                modules_in_dir(&mod_path(src_dir, n), n, &mut out)?
-            }
+    for (kind, n) in globs {
+        if *kind != Kind::Submodules {
+            out.push(n.clone());
+        }
+        if *kind != Kind::One {
+            modules_in_dir(&mod_path(src_dir, n), n, &mut out)?;
         }
     }
     Ok(out)
@@ -346,42 +313,51 @@ struct Lib {
     pkg: usize,
     label: String,
     src: String,
-    roots: Vec<Vec<String>>,
-    globs: Vec<(u8, Vec<String>)>,
-    cfg: LeanLibConfig,
+    roots: Vec<names::Name>,
+    globs: Vec<Glob>,
 }
 
-/// A glob: 0 `one`, 1 `submodules`, 2 `andSubmodules`, and its name's components.
-fn glob(g: &lean_types::lake::config::glob::Glob) -> (u8, Vec<String>) {
+/// Lake's `Glob`: which modules it stands for, and its name.
+type Glob = (Kind, names::Name);
+
+#[derive(PartialEq)]
+enum Kind {
+    One,
+    Submodules,
+    AndSubmodules,
+}
+
+fn glob(g: &lean_types::lake::config::glob::Glob) -> Glob {
     use lean_types::lake::config::glob::GlobView;
-    match g.view() {
-        GlobView::One { a0 } => (0, name_components(a0)),
-        GlobView::Submodules { a0 } => (1, name_components(a0)),
-        GlobView::AndSubmodules { a0 } => (2, name_components(a0)),
-    }
+    let (kind, name) = match g.view() {
+        GlobView::One { a0 } => (Kind::One, a0),
+        GlobView::Submodules { a0 } => (Kind::Submodules, a0),
+        GlobView::AndSubmodules { a0 } => (Kind::AndSubmodules, a0),
+    };
+    (kind, lean_types::names::kept(name))
 }
 
 /// `Glob.matches m`.
-fn glob_matches((kind, n): &(u8, Vec<String>), m: &[String]) -> bool {
+fn glob_matches((kind, n): &Glob, m: &names::Name) -> bool {
     match kind {
-        0 => n.as_slice() == m,
-        1 => m.starts_with(n) && n.len() != m.len(),
-        _ => m.starts_with(n),
+        Kind::One => n == m,
+        Kind::Submodules => n.is_prefix_of(m) && n != m,
+        Kind::AndSubmodules => n.is_prefix_of(m),
     }
 }
 
 /// `LeanLibConfig.isBuildableModule m`.
-fn buildable(lib: &Lib, m: &[String]) -> bool {
+fn buildable(lib: &Lib, m: &names::Name) -> bool {
     lib.globs.iter().any(|g| glob_matches(g, m))
         || lib
             .roots
             .iter()
-            .any(|r| m.starts_with(r) && lib.globs.iter().any(|g| glob_matches(g, r)))
+            .any(|r| r.is_prefix_of(m) && lib.globs.iter().any(|g| glob_matches(g, r)))
 }
 
 /// `Workspace.findModule? m`: the first package's (`findSome?`) last library (`findSomeRev?`)
 /// that builds it.
-fn find_module(libs: &[Lib], m: &[String]) -> Option<usize> {
+fn find_module(libs: &[Lib], m: &names::Name) -> Option<usize> {
     let mut pkgs: Vec<usize> = libs.iter().map(|l| l.pkg).collect();
     pkgs.dedup();
     pkgs.into_iter().find_map(|p| {
@@ -402,11 +378,11 @@ fn read_source(file: &str) -> Option<String> {
 /// per module, sorted, with its library and its file.
 fn module_graph(libs: &[Lib], out: &mut Vec<String>) {
     use lean_types::lean::setup::{ImportApi, ModuleHeaderApi};
-    let mut seen: std::collections::BTreeMap<Vec<String>, String> = Default::default();
-    let mut queue: std::collections::VecDeque<(Vec<String>, usize)> = Default::default();
+    let mut seen: std::collections::BTreeMap<names::Name, String> = Default::default();
+    let mut queue: std::collections::VecDeque<(names::Name, usize)> = Default::default();
     for (li, lib) in libs.iter().enumerate() {
-        match library_modules(&lib.src, &lib.cfg) {
-            Ok(mods) => queue.extend(mods.iter().map(|m| (name_components(m), li))),
+        match library_modules(&lib.src, &lib.globs) {
+            Ok(mods) => queue.extend(mods.into_iter().map(|m| (m, li))),
             Err(e) => out.push(format!("lib {} modules error {e}", lib.label)),
         }
     }
@@ -415,10 +391,7 @@ fn module_graph(libs: &[Lib], out: &mut Vec<String>) {
             continue;
         }
         let lib = &libs[li];
-        let mut file = lib.src.clone();
-        for c in &m {
-            file = join_rel(&file, c);
-        }
+        let mut file = mod_path(&lib.src, &m);
         file.push_str(".lean");
         let line = match read_source(&file) {
             None => "missing".to_string(),
@@ -433,8 +406,8 @@ fn module_graph(libs: &[Lib], out: &mut Vec<String>) {
                 Ok(h) => {
                     let mut imports = Vec::new();
                     for i in h.imports().iter() {
-                        let n = name_components(i.module());
-                        let mut s = name_str(i.module().as_obj());
+                        let n = lean_types::names::kept(i.module());
+                        let mut s = i.module().to_string();
                         for (set, flag) in [
                             (i.import_all(), " all"),
                             (i.is_exported(), " public"),
@@ -457,7 +430,7 @@ fn module_graph(libs: &[Lib], out: &mut Vec<String>) {
         seen.insert(m, format!("lib={} file={file} {line}", lib.label));
     }
     for (m, line) in seen {
-        out.push(format!("module {} {line}", slean_base::modname::join(&m)));
+        out.push(format!("module {m} {line}"));
     }
 }
 
@@ -479,9 +452,9 @@ pub fn project(ws: &Obj) -> WorkspaceCatalog {
         out.push(format!(
             "pkg {i} ws-idx={} name={} key={} orig={} dir={} rel-dir={} config-file={} rel-config-file={} rel-manifest-file={} scope={:?} remote-url={:?} build-archive={:?} test-driver={:?} lint-driver={:?}",
             dump(field(pkg, 0)),
-            name_str(field(pkg, 1)),
-            name_str(field(pkg, 2)),
-            name_str(field(pkg, 3)),
+            Name::cast_ref(field(pkg, 1)).to_string(),
+            Name::cast_ref(field(pkg, 2)).to_string(),
+            Name::cast_ref(field(pkg, 3)).to_string(),
             path_str(field(pkg, 4)),
             path_str(field(pkg, 5)),
             path_str(field(pkg, 7)),
@@ -500,7 +473,7 @@ pub fn project(ws: &Obj) -> WorkspaceCatalog {
         }
         let dep_pkgs: Vec<String> = array(field(pkg, 14))
             .iter()
-            .map(|p| name_str(field(p, 2)))
+            .map(|p| Name::cast_ref(field(p, 2)).to_string())
             .collect();
         out.push(format!(
             "pkg {i} deps idxs={} pkgs=[{}]",
@@ -520,10 +493,14 @@ pub fn project(ws: &Obj) -> WorkspaceCatalog {
         );
         for d in array(field(pkg, 15)).iter() {
             // A `ConfigDecl`: `pkg`, `name`, `kind`, `config`.
-            let (tname, kind, cfg) = (name_str(field(d, 1)), name_str(field(d, 2)), field(d, 3));
+            let (tname, kind, cfg) = (
+                Name::cast_ref(field(d, 1)).to_string(),
+                Name::cast_ref(field(d, 2)).to_string(),
+                field(d, 3),
+            );
             let head = format!(
                 "pkg {i} target {tname} kind={kind} pkg={}",
-                name_str(field(d, 0))
+                Name::cast_ref(field(d, 0)).to_string()
             );
             match kind.as_str() {
                 "lean_lib" => {
@@ -549,9 +526,8 @@ pub fn project(ws: &Obj) -> WorkspaceCatalog {
                         pkg: i,
                         label: format!("{i}.{tname}"),
                         src,
-                        roots: c.roots().iter().map(name_components).collect(),
+                        roots: c.roots().iter().map(lean_types::names::kept).collect(),
                         globs: c.globs().iter().map(glob).collect(),
-                        cfg: c.clone(),
                     });
                 }
                 "lean_exe" => {
@@ -559,7 +535,7 @@ pub fn project(ws: &Obj) -> WorkspaceCatalog {
                     out.push(format!(
                         "{head} src-dir={} root={} exe-name={:?} needs={} extra-dep-targets={} support-interpreter={} native-facets={}",
                         path_str(c.src_dir().as_obj()),
-                        name_str(c.root().as_obj()),
+                        c.root().to_string(),
                         c.exe_name().as_str(),
                         dump(c.needs().as_obj()),
                         names(c.extra_dep_targets()),

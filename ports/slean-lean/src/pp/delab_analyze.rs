@@ -706,7 +706,7 @@ fn annotate_bool_at(m: &mut MetaM<'_>, st: &mut AState, n: Name, pos: &Nat) -> R
     let text = format!(
         "{} {}",
         crate::data::vocab::sub_expr::to_string(pos).as_str(),
-        slean_init::core_data::init::data::to_string::name::name_to_string(n, true).as_str()
+        n
     );
     crate::core::rt::trace::trace(m, &cls, move || crate::core::rt::message::of_str(&text))?;
     let a = std::mem::replace(&mut st.annotations, Annotations::empty());

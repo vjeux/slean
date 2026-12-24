@@ -244,10 +244,6 @@ pub trait MetaForm: Values {
     fn is_def_eq_stuck_ex(&self) -> bool;
     /// `throwIsDefEqStuck`
     fn throw_stuck(&mut self) -> Self::Error;
-    /// Whether nobody can tell that a key of `e` that no one reads wasn't worked out. Lean works it out, and so do
-    /// objects; the engine leaves it out where nothing is counted, no unfolded `let` variable of `e`'s is noted, and `e` has no
-    /// metavariable, whose value it might save.
-    fn leaves_out_key(&self, e: Self::Expr) -> bool;
     /// `f` at `{ transparency := .reducible, iota := false, proj := .no }` (`ACLt.config`).
     fn with_simple_reduction<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T;
 }
@@ -702,13 +698,6 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         match crate::throw_stuck::<std::convert::Infallible>() {
             Err(e) => e,
         }
-    }
-
-    fn leaves_out_key(&self, e: ExprId) -> bool {
-        let n = self.st.expr(e);
-        // (`trackZetaDelta`: which `let` variables were unfolded, of which `simp?` names each)
-        let notes = self.zeta_track.is_some() && n.has_fvar();
-        self.counts.is_none() && !n.has_mvar() && !notes
     }
 
     fn with_simple_reduction<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {

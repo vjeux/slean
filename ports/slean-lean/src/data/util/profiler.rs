@@ -166,13 +166,7 @@ impl Builder {
                 if data.start_time() == 0.0 {
                     return;
                 }
-                let mut func_name =
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        data.cls().clone(),
-                        true,
-                    )
-                    .as_str()
-                    .to_owned();
+                let mut func_name = data.cls().to_string();
                 if !data.tag().as_str().is_empty() {
                     func_name = format!("{func_name}: {}", data.tag().as_str());
                 }

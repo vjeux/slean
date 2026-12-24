@@ -262,9 +262,7 @@ pub fn category_parenthesizer_eval_key_l(
     let Some(cat) = cat.get() else {
         let msg = crate::m!(
             "Invalid `[category_parenthesizer]` argument: Unknown parser category `",
-            slean_init::core_data::init::data::to_string::name::name_to_string(id, true)
-                .as_str()
-                .to_string(),
+            id.to_string(),
             "`"
         );
         return crate::core::rt::monad_env::throw_error(m, msg);

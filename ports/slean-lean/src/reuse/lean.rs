@@ -10,7 +10,9 @@ use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
 use lean_types::init::data::format::basic::Format;
-use lean_types::init::prelude::Name;
+use lean_types::init::prelude::{
+    Name, SourceInfo, SourceInfoView, SubstringRawApi as _, Syntax, SyntaxView,
+};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::elab::command::State as CmdState;
@@ -19,10 +21,12 @@ use lean_types::lean::language::basic::SnapshotTree;
 use lean_types::lean::language::lean::types::{CommandParsedSnapshot, HeaderParsedSnapshot};
 use lean_types::lean::message::{MessageLog, MessageSeverity};
 use lean_types::prelude::*;
+use slean_base::names::{self, NameLit, Part};
 use slean_record::{ConstPart, Fp, Recording, keyed};
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::const_map::ConstMapExt as _;
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 /// The node budget of a structural comparison: past it, the states count as different.
 const BUDGET: usize = 200_000;
@@ -326,7 +330,9 @@ pub fn changes(
     let old_set: HashSet<Fp> = old_names.iter().map(keyed::name_fp).collect();
     let new_set: HashSet<Fp> = new_names.iter().map(keyed::name_fp).collect();
     for n in old_names.iter().chain(&new_names) {
-        changed.names.insert(keyed::name_fp(n), name_str(n));
+        changed
+            .names
+            .insert(keyed::name_fp(n), lean_types::names::kept(n));
     }
     for fp in old_set.symmetric_difference(&new_set) {
         changed.constant(*fp, ConstPart::Exists);
@@ -343,10 +349,10 @@ pub fn changes(
                     changed.constant(fp, part);
                     let is_theorem = crate::data::vocab::declaration::is_theorem(&b);
                     if part != ConstPart::Body || !is_theorem {
-                        beyond_proofs.get_or_insert_with(|| (name_str(n), part));
+                        beyond_proofs.get_or_insert_with(|| (n.to_string(), part));
                     }
                     if !is_theorem {
-                        definition.get_or_insert_with(|| name_str(n));
+                        definition.get_or_insert_with(|| n.to_string());
                     }
                 }
             }
@@ -366,7 +372,7 @@ pub fn changes(
         here.foldl((), |(), n, _| {
             let fp = keyed::name_fp(n);
             if there.find(n).is_none() && !old_set.contains(&fp) && !new_set.contains(&fp) {
-                changed.names.insert(fp, name_str(n));
+                changed.names.insert(fp, lean_types::names::kept(n));
                 changed.constant(fp, ConstPart::Exists);
             }
         });
@@ -378,7 +384,7 @@ pub fn changes(
         let fp = keyed::name_fp(n);
         let was = own_old.find(n).filter(|_| !new_set.contains(&fp));
         if let Some(part) = was.and_then(|was| changed_part(was.as_obj(), now.as_obj())) {
-            changed.names.insert(fp, name_str(n));
+            changed.names.insert(fp, lean_types::names::kept(n));
             changed.constant(fp, part);
         }
     });
@@ -417,12 +423,12 @@ pub fn changes(
         let (fop, fnp, foc, fnc) = (at(oprivate), at(nprivate), at(&ochecked), at(&nchecked));
         let ext_n = lean_types::compat::env_ext_name(ext);
         let ext_fp = keyed::ext_fp(&ext_n);
-        let ext_name = name_str(&ext_n);
+        let is = |lit| lean_types::names::is(&ext_n, lit);
         // Every later command is parsed with the parser the edit leaves.
-        if PARSER.contains(&ext_name.as_str()) {
+        if is(PARSER) {
             return Err("the edit changed the parser".into());
         }
-        if DEDUP_ONLY.contains(&ext_name.as_str()) {
+        if is(DEDUP_ONLY) {
             dedup_changed = true;
             continue;
         }
@@ -434,12 +440,14 @@ pub fn changes(
         if entries_alike(ext_fp, old_rec, new_rec) {
             continue;
         }
-        changed.names.insert(ext_fp, ext_name.clone());
+        changed
+            .names
+            .insert(ext_fp, lean_types::names::kept(&ext_n));
         let mut keys = changed_keys(ext_fp, old_rec, new_rec);
         // An extension read by declaration name: its states tell which keys differ when no
         // recording does (a realization's declarations add their entries outside it).
         if keys.is_none()
-            && let Some(&(_, kind)) = DECL_KEYED.iter().find(|(n, _)| *n == ext_name.as_str())
+            && let Some(&(_, kind)) = DECL_KEYED.iter().find(|(n, _)| is(*n))
         {
             match (
                 decl_keyed_diff(kind, fop.as_ref(), fnp.as_ref()),
@@ -452,7 +460,7 @@ pub fn changes(
             }
         }
         changed.extension(ext_fp, keys);
-        if name_str(&ext_n) == "Lean.declRangeExt" {
+        if is(name!("Lean.declRangeExt")) {
             changed.positional.insert(ext_fp);
         }
     }
@@ -515,47 +523,50 @@ pub struct Effects {
 /// reducibility and the compiler's inlining attributes, which the pretty printer does not read
 /// (its delaborators read matchers' infos, not these), and the bookkeeping of declaration ranges
 /// and private constants are such extensions.
-pub fn format_neutral(name: &str) -> bool {
-    matches!(
-        name,
-        "Lean.declRangeExt"
-            | "_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt"
-            | "Lean.defeqAttr"
-            | "Lean.backwardDefeqAttr"
-            | "reducibilityCore"
-            | "Lean.closedTermCacheExt"
-    ) || compiler_extension(name)
-        || [
-            "simp",
-            "Simp",
-            "instance",
-            "Instance",
-            "docString",
-            "DocString",
-            "moduleDoc",
-        ]
-        .iter()
-        .any(|p| name.contains(p))
-}
-
-/// Whether `name` is one of the compiler's extensions (Lean.Compiler.*, Lean.IR.*: its LCNF and IR
-/// declarations, signatures, caches and attributes), which messages never print: code that runs
-/// records its own reads.
-fn compiler_extension(name: &str) -> bool {
-    ["Lean.Compiler.", "Lean.IR.", "_private.Lean.Compiler."]
-        .iter()
-        .any(|p| name.starts_with(p))
+pub fn format_neutral(name: &names::Name) -> bool {
+    const NEUTRAL: [NameLit; 6] = [
+        name!("Lean.declRangeExt"),
+        name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt"),
+        name!("Lean.defeqAttr"),
+        name!("Lean.backwardDefeqAttr"),
+        name!("reducibilityCore"),
+        name!("Lean.closedTermCacheExt"),
+    ];
+    // Lean's compiler's extensions (its LCNF and IR declarations, signatures, caches and attributes), which messages never
+    // print: code that runs records its own reads.
+    const COMPILER: [NameLit; 3] = [
+        name!("Lean.Compiler"),
+        name!("Lean.IR"),
+        name!("_private.Lean.Compiler"),
+    ];
+    let has = |part: Part<'_>, word: &str| matches!(part, Part::Str(s) if s.contains(word));
+    let words = [
+        "simp",
+        "Simp",
+        "instance",
+        "Instance",
+        "docString",
+        "DocString",
+        "moduleDoc",
+    ];
+    let below = |lit: NameLit| {
+        let above = names::Name::from(lit);
+        above != *name && above.is_prefix_of(name)
+    };
+    NEUTRAL.into_iter().any(|lit| lit.is(name.parts()))
+        || COMPILER.into_iter().any(below)
+        || words.iter().any(|w| name.parts().any(|part| has(part, w)))
 }
 
 /// Extensions Lean's own parsers read (tokens, syntax kinds, categories, parsers), for every command: a
 /// change to them (new notation, a `syntax` command) reaches every later one.
-pub const PARSER: &[&str] = &["Lean.Parser.parserExtension"];
+const PARSER: NameLit = name!("Lean.Parser.parserExtension");
 
 /// Extensions that elaboration reads only to avoid adding an entry twice (`extraModUses`, the
 /// modules a file uses beyond its imports' own uses, for the `.olean`): a change to them shows
 /// only in the trace `trace.extraModUses` prints (compiled callers read them whole, so their
 /// reads cannot tell).
-pub const DEDUP_ONLY: &[&str] = &["_private.Lean.ExtraModUses.0.Lean.extraModUses"];
+const DEDUP_ONLY: NameLit = name!("_private.Lean.ExtraModUses.0.Lean.extraModUses");
 
 /// Whether report text shows names a name generator made: metavariables (`?m.5`, `?u.3`),
 /// unique ids, hygienic names, auxiliary declarations (`foo._proof_1_2`, `match_1`).
@@ -595,7 +606,7 @@ pub fn shows_positions(s: &str) -> bool {
 
 /// A quotation context of the file (Lean's `withInitQuotContext`): `mainModule.num idx |>.str
 /// "_hygCtx"`, as (module, idx).
-pub type QuotContext = (String, u64);
+pub type QuotContext = (names::Name, u64);
 
 /// The quotation contexts a command state took (`usedQuotCtxts`); `Err` for a name of another
 /// shape.
@@ -606,12 +617,12 @@ pub fn quot_contexts(s: &CmdState) -> Result<HashSet<QuotContext>, String> {
         let mut acc = acc?;
         let ctx = match n.view() {
             NameView::Str { pre, str } if str.as_str() == "_hygCtx" => match pre.view() {
-                NameView::Num { pre, i } => i.to_u64().map(|i| (name_str(pre), i)),
+                NameView::Num { pre, i } => i.to_u64().map(|i| (lean_types::names::kept(pre), i)),
                 _ => None,
             },
             _ => None,
         };
-        acc.insert(ctx.ok_or_else(|| format!("quotation context {}", name_str(n)))?);
+        acc.insert(ctx.ok_or_else(|| format!("quotation context {}", n))?);
         Ok(acc)
     })
 }
@@ -640,52 +651,57 @@ pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
 /// lemmas, realized by the `simp` of a proof) writes them for the declarations it adds outside the
 /// command's recording, and a replay of an asynchronous branch's entries rebuilds the state
 /// without them in its entry list; the states themselves then tell which keys differ.
-const DECL_KEYED: &[(&str, DeclKeyed)] = &[
-    ("Lean.protectedExt", DeclKeyed::Tags),
-    ("Lean.auxRecExt", DeclKeyed::Tags),
+const DECL_KEYED: &[(NameLit, DeclKeyed)] = &[
+    (name!("Lean.protectedExt"), DeclKeyed::Tags),
+    (name!("Lean.auxRecExt"), DeclKeyed::Tags),
     (
-        "_private.Lean.AuxRecursor.0.Lean.sparseCasesOnExt",
+        name!("_private.Lean.AuxRecursor.0.Lean.sparseCasesOnExt"),
         DeclKeyed::Tags,
     ),
-    ("Lean.noncomputableExt", DeclKeyed::Tags),
+    (name!("Lean.noncomputableExt"), DeclKeyed::Tags),
     (
-        "_private.Lean.Compiler.MetaAttr.0.Lean.metaExt",
+        name!("_private.Lean.Compiler.MetaAttr.0.Lean.metaExt"),
         DeclKeyed::Tags,
     ),
     (
-        "_private.Lean.Compiler.MetaAttr.0.Lean.declMetaExt",
+        name!("_private.Lean.Compiler.MetaAttr.0.Lean.declMetaExt"),
         DeclKeyed::Tags,
     ),
-    ("Lean.Meta.matcherLikeExt", DeclKeyed::Tags),
-    ("Lean.Meta.completionBlackListExt", DeclKeyed::Tags),
+    (name!("Lean.Meta.matcherLikeExt"), DeclKeyed::Tags),
+    (name!("Lean.Meta.completionBlackListExt"), DeclKeyed::Tags),
     (
-        "_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt",
+        name!("_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt"),
         DeclKeyed::Map,
     ),
     // A `TagAttribute`'s extension, whose state is its `NameSet`.
-    ("Lean.backwardDefeqAttr", DeclKeyed::Map),
+    (name!("Lean.backwardDefeqAttr"), DeclKeyed::Map),
     // Matchers by name (slean-meta-match's `getMatcherInfo?` records the matcher's key), with
     // the reducibility and inlining a matcher gets (`getReducibilityStatusCore` and
     // `EnumAttributes.getValue` record their keys).
-    ("Lean.Meta.Match.Extension.extension", DeclKeyed::SimpleSMap),
-    ("reducibilityCore", DeclKeyed::Map),
-    ("Lean.Compiler.inlineAttrs", DeclKeyed::Map),
+    (
+        name!("Lean.Meta.Match.Extension.extension"),
+        DeclKeyed::SimpleSMap,
+    ),
+    (name!("reducibilityCore"), DeclKeyed::Map),
+    (name!("Lean.Compiler.inlineAttrs"), DeclKeyed::Map),
     // Auxiliary lemmas by type (slean-tactic-meta's `mkAuxLemma` records the keys it looks up).
-    ("Lean.Meta.auxLemmasExt", DeclKeyed::ObjMap),
+    (name!("Lean.Meta.auxLemmasExt"), DeclKeyed::ObjMap),
     // The compiler's caches: closed terms (by term, and their constants by name) and LCNF's
     // `CacheExtension`s (auxiliary declarations by body, base types by name), whose lookups
     // (slean-compiler's) record the keys they look up.
-    ("Lean.closedTermCacheExt", DeclKeyed::ClosedTerms),
+    (name!("Lean.closedTermCacheExt"), DeclKeyed::ClosedTerms),
     (
-        "Lean.Compiler.LCNF.CacheExtension.register",
+        name!("Lean.Compiler.LCNF.CacheExtension.register"),
         DeclKeyed::CachePair,
     ),
     // IR declarations by name (slean-compiler-ir's `findEnvDecl` and the interpreter's lookup
     // record the declaration's key).
-    ("Lean.IR.declMapExt", DeclKeyed::SimplePHashByName),
+    (name!("Lean.IR.declMapExt"), DeclKeyed::SimplePHashByName),
     // Simple ground declarations by name (slean-compiler's lookups record the declaration's key).
     (
-        "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.simpleGroundDeclExt",
+        name!(
+            "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.simpleGroundDeclExt"
+        ),
         DeclKeyed::GroundDecls,
     ),
 ];
@@ -1049,10 +1065,43 @@ pub fn command_tree(cmd: &CommandParsedSnapshot) -> SnapshotTree {
     )
 }
 
-fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
+/// The first token of `stx`: the text that it was parsed from, and where it stands in that; `None` when it has none.
+pub fn first_token(stx: &Syntax) -> Option<(LString, Range<usize>)> {
+    let place = |i: &SourceInfo| match i.view() {
+        SourceInfoView::Original {
+            leading,
+            pos,
+            end_pos,
+            ..
+        } => Some((leading.str().clone(), byte_pos(pos)..byte_pos(end_pos))),
+        _ => None,
+    };
+    match stx.view() {
+        SyntaxView::Node { info, args, .. } => {
+            place(info).or_else(|| args.iter().find_map(first_token))
+        }
+        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => place(info),
+        _ => None,
+    }
+}
+
+/// Whether two texts have the same letters at `at`.
+pub fn same_letters(a: &str, b: &str, at: Range<usize>) -> bool {
+    let letters = a.as_bytes().get(at.clone());
+    letters.is_some() && letters == b.as_bytes().get(at)
+}
+
+/// Whether what the parser said of the command `cmd`, the bytes `at` of `text`, is what it says of this text. Lean gives a
+/// command back whose syntax is the same, with what was said of the letters before it that are no command's ("unexpected
+/// token ')'") and of those behind it that end it ("unexpected token 'theorem'; expected term"), and these may be others
+/// now. How far behind is the parser's to say (a string that nothing closes), so a command that it complained of has to
+/// come from the same text up to the end.
+pub fn parsed_from(cmd: &CommandParsedSnapshot, text: &str, at: (usize, usize)) -> bool {
+    let to = if parse_logged(cmd) { text.len() } else { at.1 };
+    first_token(cmd.stx()).is_some_and(|(was, _)| {
+        let same_end = to == at.1 || was.as_str().len() == to;
+        same_end && same_letters(was.as_str(), text, at.0..to)
+    })
 }
 
 /// Whether a command logged messages while it was parsed (a parse error, an unterminated comment

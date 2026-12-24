@@ -4,7 +4,7 @@ use crate::form::{self, Form};
 use crate::ids::*;
 use crate::mdata::{KVMap, SyntaxNode};
 use crate::node::*;
-use slean_base::names::{self, NameLit, Part};
+use slean_base::names::{self, Name, NameLit, Part};
 use slean_base::number::Natural;
 use std::borrow::Cow;
 use std::cmp::Ordering;
@@ -125,30 +125,41 @@ pub trait Terms {
         self.name(n).hash
     }
 
-    /// The name as the C++ kernel prints it in its messages (`operator<<` of util/name.cpp): no component is escaped,
-    /// but an empty one is `«»` (`Nat.add`, `_private.0.x`).
-    fn name_to_string(&self, n: NameId) -> String {
+    /// What `f` makes of the parts of the name `n`, the first one first.
+    fn name_parts<R>(&self, mut n: NameId, f: impl FnOnce(&[Part<'_>]) -> R) -> R
+    where
+        Self: Sized,
+    {
         let mut parts = Vec::new();
-        let mut cur = n;
         loop {
-            match self.name_view(cur) {
+            let (prefix, part) = match self.name_view(n) {
                 NameView::Anonymous => break,
-                NameView::Str(p, s) => {
-                    let s = self.str(s);
-                    parts.push(if s.is_empty() { "«»" } else { s }.to_string());
-                    cur = p;
-                }
-                NameView::Num(p, v) => {
-                    parts.push(self.name_number_digits(v).into_owned());
-                    cur = p;
-                }
-            }
-        }
-        if parts.is_empty() {
-            return "[anonymous]".to_string();
+                NameView::Str(p, s) => (p, Part::Str(self.str(s))),
+                NameView::Num(p, NameNumber::Small(k)) => (p, Part::Num(k)),
+                NameView::Num(p, NameNumber::Big(digits)) => (p, Part::Big(self.str(digits))),
+            };
+            parts.push(part);
+            n = prefix;
         }
         parts.reverse();
-        parts.join(".")
+        f(&parts)
+    }
+
+    /// The name `n`, kept.
+    fn kept_name(&self, n: NameId) -> Name
+    where
+        Self: Sized,
+    {
+        self.name_parts(n, |parts| parts.iter().copied().collect())
+    }
+
+    /// The name as the C++ kernel prints it in its messages (`operator<<` of util/name.cpp): no component is escaped,
+    /// but an empty one is `«»` (`Nat.add`, `_private.0.x`).
+    fn name_to_string(&self, n: NameId) -> String
+    where
+        Self: Sized,
+    {
+        self.name_parts(n, |parts| names::text_in_cpp(parts.iter().copied()))
     }
 
     /// The number `n` of a name's component, in decimal.
@@ -176,21 +187,6 @@ pub trait Terms {
                 a.len().cmp(&b.len()).then_with(|| a.cmp(b))
             }
         }
-    }
-
-    /// The text of the name `n` of a constant of Lean's: its components joined with dots. `None` for a name
-    /// that is not such a constant's: one with a number, or with a component that holds a `.` itself
-    /// (`«Nat.add»`, one component, is another constant than `Nat.add`). To know a constant by its text, use
-    /// this; [`Terms::name_to_string`] gives both the same.
-    fn lean_constant_text(&self, n: NameId) -> Option<String> {
-        let mut cur = n;
-        while let NameView::Str(p, s) = self.name_view(cur) {
-            if self.str(s).contains('.') {
-                return None;
-            }
-            cur = p;
-        }
-        (cur == NameId::ANONYMOUS && n != cur).then(|| self.name_to_string(n))
     }
 
     /// The function at the head of an application spine.
@@ -331,6 +327,14 @@ pub trait TermsMut: Terms {
         Self: Sized,
     {
         name_of_parts(self, lit.parts())
+    }
+
+    /// The name `n` ([`Terms::kept_name`]).
+    fn mk_kept_name(&mut self, n: &Name) -> NameId
+    where
+        Self: Sized,
+    {
+        name_of_parts(self, n.parts())
     }
 
     /// The name that Lean reads in `text`, which has to be one (a test's; [`TermsMut::mk_name_lit`] makes those of slean's
@@ -523,6 +527,8 @@ fn name_of_parts<'a, F: Form>(f: &mut F, parts: impl Iterator<Item = Part<'a>>) 
                 let n = Natural::from_decimal(digits.as_bytes()).expect("the digits of a number");
                 form::NameView::Num(prefix, f.mk_name_number(&n))
             }
+            // (`Unfit::NoText`: the kernel takes none)
+            Part::NoText(_) => unreachable!("a store's own name, or one of slean's source"),
         };
         f.mk_name(part)
     })

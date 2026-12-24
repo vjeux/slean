@@ -6,6 +6,7 @@ engines/slean-os/src/lib.rs	address_space_left	libc::getrlimit	process	the addre
 engines/slean-os/src/lib.rs	address_space_left	std::fs::read_to_string	process	the address space is the process's: its limit, and how much is in use
 engines/slean-os/src/lib.rs	has_room_for	libc::mmap	process	the address space is the process's: a reservation given back at once
 engines/slean-os/src/lib.rs	has_room_for	libc::munmap	process	the address space is the process's: a reservation given back at once
+engines/slean-os/src/lib.rs	read_only	libc::mprotect	process	pages of the runtime's own, read-only from then on: the process's memory, every session's (spec 003 FR33)
 engines/slean-os/src/lib.rs	has_variable	libc::getenv	process	whether the process has a variable set, asked when it has no memory left (`LEAN_ABORT_ON_PANIC`): the process's own, whatever a run was given
 engines/slean-os/src/lib.rs	held	libc::proc_pid_rusage	process	how much memory the machine or a process has: numbers that no module changes
 engines/slean-os/src/lib.rs	held	std::fs::read_to_string	process	how much memory the machine or a process has: numbers that no module changes
@@ -54,6 +55,7 @@ engines/slean-rt-core/src/alloc.rs	RustAlloc::realloc	libc::realloc	process	the 
 engines/slean-rt-core/src/alloc.rs	free_malloc	libc::free	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	free_now	libc::free	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	give_back	libc::madvise	process	the allocator's segments: the process's memory, every session's (spec 010)
+engines/slean-rt-core/src/alloc.rs	free_big	libc::munmap	process	a large object that was to be never freed, of an import that failed: the process's memory (spec 003 FR33)
 engines/slean-rt-core/src/alloc.rs	heap_key	libc::pthread_key_create	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	heap_key	libc::pthread_key_delete	process	the allocator's per-thread heaps: threads are the process's (spec 010)
 engines/slean-rt-core/src/alloc.rs	huge_pages_for	libc::madvise	process	the allocator's segments: the process's memory, every session's (spec 010 FR55)
@@ -62,6 +64,8 @@ engines/slean-rt-core/src/alloc.rs	mi_free	libc::free	process	the allocator: one
 engines/slean-rt-core/src/alloc.rs	mi_malloc	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	os_alloc_segment	libc::mmap	process	the allocator's segments: the process's memory, every session's (spec 010)
 engines/slean-rt-core/src/alloc.rs	os_alloc_segment	libc::munmap	process	the allocator's segments: the process's memory, every session's (spec 010)
+engines/slean-rt-core/src/alloc.rs	os_pages	libc::madvise	process	pages for objects that are never freed: the process's memory, every session's (spec 003 FR33)
+engines/slean-rt-core/src/alloc.rs	os_pages	libc::mmap	process	pages for objects that are never freed: the process's memory, every session's (spec 003 FR33)
 engines/slean-rt-core/src/alloc.rs	raw_alloc	libc::malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	trim_system_heap	libc::malloc_trim	process	the C library's heap, the process's (spec 010 FR19, FR38)
 engines/slean-rt-core/src/alloc.rs	tune_system_heap	libc::mallopt	process	the C library's heap, the process's (spec 010 FR19, FR38)

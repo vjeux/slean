@@ -704,7 +704,7 @@ pub fn mk_context(
     .iter()
     {
         let kind = slean_init::core_data::init::prelude::syntax_get_kind(a.clone());
-        if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_ERASE_V.get()) {
+        if kind == *KIND_SIMP_ERASE_V.get() {
             let before = spec_thms.clone();
             let r: lean_types::Prod<InternalSpecAttrSpecTheorems, lean_types::Boxed<bool>> =
                 lean_obj::except::try_catch(
@@ -758,7 +758,7 @@ pub fn mk_context(
             if !r.snd().get() {
                 simp_stuff.push(a.clone());
             }
-        } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_LEMMA_V.get()) {
+        } else if kind == *KIND_SIMP_LEMMA_V.get() {
             if !(slean_init::core_data::init::meta::defs::syntax_is_none(
                 &crate::tactic_do::util::arg(a, 0),
             ) && slean_init::core_data::init::meta::defs::syntax_is_none(
@@ -844,7 +844,7 @@ pub fn mk_context(
                     });
                 }
             }
-        } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_STAR_V.get()) {
+        } else if kind == *KIND_SIMP_STAR_V.get() {
             star_arg = true;
             simp_stuff.push(a.clone());
         } else {
@@ -1308,10 +1308,9 @@ pub fn elab_vcgen_discharge(
     let Some(w) = w_q else {
         return Ok(None);
     };
-    if crate::tactic_do::util::name_eq(
-        &slean_init::core_data::init::prelude::syntax_get_kind(w.clone()),
-        KIND_VCGEN_DISCHARGE_GRIND.get(),
-    ) {
+    if slean_init::core_data::init::prelude::syntax_get_kind(w.clone())
+        == *KIND_VCGEN_DISCHARGE_GRIND.get()
+    {
         return Ok(Some(crate::tactic_do::util::arg(w, 0)));
     }
     let msg = m!(

@@ -6,6 +6,8 @@ use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::prelude::*;
 use slean_base::modname;
+use slean_base::name;
+use slean_base::names::{self, NameLit};
 use slean_base::part::Part;
 use slean_ir::fileenv::FileEnv;
 use slean_lean::env::fs_view::{Import, begin_import_in};
@@ -16,7 +18,7 @@ use slean_pack::install::CORE;
 use std::path::{Path, PathBuf};
 
 /// The two modules that are looked for: a package's root, and one below it.
-const MODULES: [&[&str]; 2] = [&["P"], &["P", "M"]];
+const MODULES: [NameLit; 2] = [name!("P"), name!("P.M")];
 
 /// The package that the directories are of.
 const MINE: &str = "mine";
@@ -124,8 +126,8 @@ impl Has {
 
     /// Where the module is, by the last that was written: the `.olean` files; else its own `.slean`; else a package's
     /// pack, Lean's library first.
-    fn found(self, dir: &Path, m: &[&str], row: u32) -> Option<Found> {
-        let file = |ext| modname::file(dir, m, ext);
+    fn found(self, dir: &Path, m: NameLit, row: u32) -> Option<Found> {
+        let file = |ext| modname::path(dir, &m.into(), ext);
         let package = |name| Found::Held(Held::Package(dir.join(name), row));
         match self {
             Has { olean: true, .. } => Some(Found::Files(file(Part::Olean))),
@@ -197,9 +199,10 @@ impl Made {
         std::fs::create_dir_all(dir).unwrap();
         let olean = stock.join("lib/lean/Init/Coe.olean");
         let image = slean_olean::image::Image::open_module(&olean).unwrap();
-        let of = ["P", "P.M", "P.N"].map(|m| {
-            let raw = slean_pack::adapter::module_pack(m, &image, None, Vec::new()).unwrap();
-            std::fs::write(dir.join(m), &raw).unwrap();
+        let of = [name!("P"), name!("P.M"), name!("P.N")].map(|m| {
+            let m: names::Name = m.into();
+            let raw = slean_pack::adapter::module_pack(&m, &image, None, Vec::new()).unwrap();
+            std::fs::write(dir.join(m.to_string()), &raw).unwrap();
             let mut another_s = raw.clone();
             another_s[slean_pack::format::MADE_AT] ^= 1;
             std::fs::write(dir.join(format!("{m}-another")), another_s).unwrap();
@@ -231,9 +234,9 @@ impl Made {
             std::fs::create_dir_all(dir.join("P")).unwrap();
         }
         let link = |what: PathBuf, to: PathBuf| std::fs::hard_link(what, to).unwrap();
-        for (m, of) in MODULES.iter().zip(has.of) {
-            let file = |ext| modname::file(dir, m, ext);
-            let name = m.join(".");
+        for (m, of) in MODULES.into_iter().zip(has.of) {
+            let m: names::Name = m.into();
+            let file = |ext| modname::path(dir, &m, ext);
             if of.olean || of.own != Own::No || of.stocks {
                 std::fs::create_dir_all(file(Part::Olean).parent().unwrap()).unwrap();
             }
@@ -245,10 +248,8 @@ impl Made {
             }
             match of.own {
                 Own::No => {}
-                Own::Its => link(self.0.join(name), file(Part::Slean)),
-                Own::AnotherSleans => {
-                    link(self.0.join(format!("{name}-another")), file(Part::Slean))
-                }
+                Own::Its => link(self.0.join(m.to_string()), file(Part::Slean)),
+                Own::AnotherSleans => link(self.0.join(format!("{m}-another")), file(Part::Slean)),
                 Own::Empty => std::fs::write(file(Part::Slean), b"").unwrap(),
                 Own::APackage => {
                     let package = Made::package(&self.0, PACK_FILE, [In::It; 3]);
@@ -371,7 +372,8 @@ fn a_module_is_where_stock_lean_finds_it() {
         let all = dirs.iter().map(|d| &d.0).chain(&of_files).cloned();
         begin_import_in(all.collect());
         for (dir, has) in &dirs {
-            for (m, name) in MODULES.iter().enumerate() {
+            for (m, name) in MODULES.into_iter().enumerate() {
+                let name = &name.into();
                 let there = has.found(dir, m);
                 assert_eq!(module_in(&Now, dir, name).unwrap(), there, "{has:?}");
                 assert_eq!(module_in(&Observed, dir, name).unwrap(), there, "{has:?}");
@@ -380,7 +382,7 @@ fn a_module_is_where_stock_lean_finds_it() {
                     Some(Found::Held(held)) => Some(held),
                     _ => None,
                 };
-                assert_eq!(held::find(dir, &name.join(".")), held, "{has:?}");
+                assert_eq!(held::find(dir, name), held, "{has:?}");
             }
             let kind = kinds.iter().position(|kind| *kind == has.as_files(dir));
             let kind = kind.expect("one of the directories without packs");
@@ -399,11 +401,14 @@ fn on(dirs: &[&PathBuf; 2], says: &[Option<(usize, bool)>; 2], what: &str) {
     let search_path = dirs.map(|dir| FilePath::mk(LString::new(&dir.to_string_lossy())));
     let search_path = List::from_vec(search_path.to_vec());
     let owned = dirs.map(PathBuf::clone);
-    for (m, says) in MODULES.iter().zip(says) {
+    for (m, says) in MODULES.into_iter().zip(says) {
+        let m = &m.into();
         let at = says.map(|(at, _)| dirs[at].as_path());
         let there = says.is_some_and(|(_, there)| there);
-        fn asks(view: &impl View, dirs: &[&PathBuf; 2], m: &[&str]) -> (Option<PathBuf>, bool) {
-            let dir = directory(view, dirs, m[0]).unwrap();
+        type There = (Option<PathBuf>, bool);
+        fn asks(view: &impl View, dirs: &[&PathBuf; 2], m: &names::Name) -> There {
+            let root = m.parts().next().unwrap().to_string();
+            let dir = directory(view, dirs, &root).unwrap();
             let there = SearchPath::new(view, dirs.to_vec()).module(m).unwrap();
             (dir.map(Path::to_path_buf), there.is_some())
         }
@@ -411,10 +416,8 @@ fn on(dirs: &[&PathBuf; 2], says: &[Option<(usize, bool)>; 2], what: &str) {
         assert_eq!(asks(&Now, dirs, m), want, "{m:?}: {what}");
         assert_eq!(asks(&Observed, dirs, m), want, "{m:?}: {what}");
         // an import
-        let part = |n, c: &&str| Name::str(n, LString::new(c));
-        let name = m.iter().fold(Name::anonymous(), part);
-        let found = find_module(&search_path, &name).ok();
-        let olean = at.map(|dir| modname::file(dir, m, Part::Olean));
+        let found = find_module(&search_path, &lean_types::names::object(m)).ok();
+        let olean = at.map(|dir| modname::path(dir, m, Part::Olean));
         assert_eq!(
             found.as_ref().map(|f| &f.0),
             olean.as_ref(),
@@ -423,7 +426,7 @@ fn on(dirs: &[&PathBuf; 2], says: &[Option<(usize, bool)>; 2], what: &str) {
         let found = found.and_then(|f| f.1);
         assert_eq!(found.is_some(), there, "{m:?}: {what}");
         // a program's code
-        let name = slean_ir::name::Name::from_dotted(&m.join("."));
+        let name = m.clone().into();
         assert_eq!(FileEnv::has_module(&owned, &name), there, "{m:?}: {what}");
     }
 }
@@ -467,7 +470,7 @@ fn a_package_s_pack_that_can_t_be_read_is_never_passed_over_in_silence() {
         directory(&Observed, &dirs, "P").map_err(is).unwrap_err();
         directory(&Import, &dirs, "P").map_err(is).unwrap_err();
         let path = SearchPath::new(&Now, dirs.to_vec());
-        path.module(&["P"]).map_err(is).unwrap_err();
+        path.module(&name!("P").into()).map_err(is).unwrap_err();
         let e = said("P").unwrap_err();
         assert!(
             e.starts_with(&format!("failed to read '{}'", pack.display())),

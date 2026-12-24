@@ -164,7 +164,7 @@ fn format_aux_u(
                     8,
                     &format!(
                         "MessageData.ofLazy: expected MessageData in Dynamic, got {}",
-                        crate::data::panic::name_str(Prod::<Name, Obj>::cast_ref(&dyn_).fst())
+                        Prod::<Name, Obj>::cast_ref(&dyn_).fst()
                     ),
                 ),
             }
@@ -635,11 +635,6 @@ use lean_types::lean::message::{
 fn nat_string(n: &Nat) -> String {
     n.to_string()
 }
-fn name_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_owned()
-}
 fn mk_error_string(
     file_name: &str,
     pos: &Position,
@@ -653,7 +648,7 @@ fn mk_error_string(
         None => String::new(),
     };
     let label = if name.is_some() || kind.is_some() {
-        let name = name.map(|n| format!("({})", name_string(n)));
+        let name = name.map(|n| format!("({})", n));
         format!(" {}{}:", kind.unwrap_or(""), name.as_deref().unwrap_or(""))
     } else {
         String::new()

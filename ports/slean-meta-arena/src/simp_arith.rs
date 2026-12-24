@@ -24,9 +24,9 @@ use slean_base::hash::table::FxHashMap;
 use slean_term::form::linear::{
     INT_LINEAR, Linear, NAT_LINEAR, int_poly, linear_expr, nat_linear_cnstr,
 };
+use slean_term::form::name_cmp_core;
 use slean_term::{
-    ExprId, ExprView, FVarId, LevelId, LevelView, NameId, NameView, NatValue, Terms as _,
-    TermsMut as _,
+    ExprId, ExprView, FVarId, LevelId, LevelView, NameId, NatValue, Terms as _, TermsMut as _,
 };
 use std::cmp::Ordering;
 
@@ -746,44 +746,6 @@ fn to_linear_cnstr<C: ArenaCtx>(
 // `Lean.sortExprs` over `Expr.lt` (`src/library/expr_lt.cpp`'s `is_lt` without hashes, and the
 // name, level, literal and metadata orders it uses), sorted by `Array.qsort`.
 
-/// The components of a name from the root.
-fn name_limbs<C: ArenaCtx>(chk: &Checker<'_, C>, mut n: NameId) -> Vec<NameView> {
-    let mut v = Vec::new();
-    loop {
-        match chk.st.name_view(n) {
-            NameView::Anonymous => break,
-            view @ NameView::Str(p, _) | view @ NameView::Num(p, _) => {
-                v.push(view);
-                n = p;
-            }
-        }
-    }
-    v.reverse();
-    v
-}
-
-/// C++ `name::cmp_core`: component by component, numbers before strings, strings by bytes.
-fn name_cmp_core<C: ArenaCtx>(chk: &Checker<'_, C>, a: NameId, b: NameId) -> Ordering {
-    if a == b {
-        return Ordering::Equal;
-    }
-    let (la, lb) = (name_limbs(chk, a), name_limbs(chk, b));
-    for (x, y) in la.iter().zip(lb.iter()) {
-        let o = match (x, y) {
-            (NameView::Str(_, s), NameView::Str(_, t)) => {
-                chk.st.str(*s).as_bytes().cmp(chk.st.str(*t).as_bytes())
-            }
-            (NameView::Num(_, i), NameView::Num(_, j)) => chk.st.name_number_cmp(*i, *j),
-            (NameView::Str(..), _) => Ordering::Greater,
-            _ => Ordering::Less,
-        };
-        if o != Ordering::Equal {
-            return o;
-        }
-    }
-    la.len().cmp(&lb.len())
-}
-
 fn level_kind<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> u8 {
     match chk.st.level_view(l) {
         LevelView::Zero => 0,
@@ -821,7 +783,7 @@ fn level_lt<C: ArenaCtx>(chk: &Checker<'_, C>, a: LevelId, b: LevelId) -> bool {
     }
     match (chk.st.level_view(a), chk.st.level_view(b)) {
         (LevelView::Param(x), LevelView::Param(y)) | (LevelView::MVar(x), LevelView::MVar(y)) => {
-            name_cmp_core(chk, x, y) == Ordering::Less
+            name_cmp_core(&chk.st, x, y) == Ordering::Less
         }
         (LevelView::Max(a1, a2), LevelView::Max(b1, b2))
         | (LevelView::IMax(a1, a2), LevelView::IMax(b1, b2)) => {
@@ -911,14 +873,14 @@ fn expr_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bo
             if !crate::defeq::eqv(chk, x, y) {
                 expr_lt(chk, x, y)?
             } else if s1 != s2 {
-                name_cmp_core(chk, s1, s2) == Ordering::Less
+                name_cmp_core(&chk.st, s1, s2) == Ordering::Less
             } else {
                 i1 < i2
             }
         }
         (ExprView::Const(c1, l1), ExprView::Const(c2, l2)) => {
             if c1 != c2 {
-                name_cmp_core(chk, c1, c2) == Ordering::Less
+                name_cmp_core(&chk.st, c1, c2) == Ordering::Less
             } else {
                 let (l1, l2) = (chk.st.levels(l1).to_vec(), chk.st.levels(l2).to_vec());
                 levels_lt(chk, &l1, &l2)
@@ -955,9 +917,9 @@ fn expr_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bo
             let (Some(n1), Some(n2)) = (C::fvar_name(chk, x), C::fvar_name(chk, y)) else {
                 return decline("simp: arith: Expr.lt of a free variable the engine opened");
             };
-            name_cmp_core(chk, n1, n2) == Ordering::Less
+            name_cmp_core(&chk.st, n1, n2) == Ordering::Less
         }
-        (ExprView::MVar(x), ExprView::MVar(y)) => name_cmp_core(chk, x, y) == Ordering::Less,
+        (ExprView::MVar(x), ExprView::MVar(y)) => name_cmp_core(&chk.st, x, y) == Ordering::Less,
         _ => false,
     })
 }

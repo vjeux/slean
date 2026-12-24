@@ -56,11 +56,6 @@ struct Replay<'a> {
 fn user_error(msg: String) -> IoError {
     IoError::user_error(LString::new(&msg))
 }
-fn name_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_owned()
-}
 fn names_eq(a: &lean_types::List<Name>, b: &lean_types::List<Name>) -> bool {
     a.iter().eq(b.iter())
 }
@@ -172,7 +167,7 @@ impl Replay<'_> {
             Ok(false) => Ok(()),
             Err(ex) => Err(user_error(format!(
                 "while replaying declaration '{}':\n{}",
-                name_string(name),
+                name,
                 slean_init::system::init::system::io_error::to_string(ex).as_str()
             ))),
         }
@@ -287,7 +282,6 @@ impl Replay<'_> {
         use ConstantInfoView::{CtorInfo, InductInfo, QuotInfo, RecInfo};
         type Rt = crate::data::derive_rt::Rt;
         let Some(given) = self.lookup(n) else {
-            let n = name_string(n);
             return Err(user_error(format!("replay: missing constant {n}")));
         };
         let made = crate::env::environment::kernel_find_q(self.env.clone(), n.clone());
@@ -314,7 +308,7 @@ impl Replay<'_> {
             Some(false) => "Invalid",
             None => "No such",
         };
-        Err(user_error(format!("{why} {what} {}", name_string(n))))
+        Err(user_error(format!("{why} {what} {}", n)))
     }
 }
 /// Whether two inductive types are the same in every field: v4.33.1 derives no `BEq` for them.

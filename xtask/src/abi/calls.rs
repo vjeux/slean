@@ -11,11 +11,12 @@
 use rayon::prelude::*;
 use slean_base::code_exts::CodeExt;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
-use slean_base::part::Part;
+use slean_base::names::{self, Part};
+use slean_base::{modname, part};
 use slean_ir::decode::{Decoder, View};
 use slean_ir::fileenv::FileEnv;
 use slean_ir::interp::Env;
-use slean_ir::load::{FileObj, ext_entries, module_file};
+use slean_ir::load::{FileObj, ext_entries};
 use slean_ir::name::{IrPhases, Name, module_init_fn_name};
 use slean_ir::types::{Decl, Expr, ExternEntry, FnBody, Instr, Terminal};
 use slean_olean::{Image, ModuleData};
@@ -116,17 +117,17 @@ fn uses(b: &FnBody, out: &mut Vec<Use>) {
 /// Resolves `name`'s `.olean` path on `search_path`: the stock toolchain's `.olean` file (spec 036
 /// DEC-4).
 pub(crate) fn resolve_olean(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
-    stock_file(search_path, name, Part::Olean)
+    stock_file(search_path, name, part::Part::Olean)
 }
 
-fn stock_file(search_path: &[PathBuf], name: &Name, part: Part) -> Option<PathBuf> {
-    let mut files = search_path.iter().map(|d| module_file(d, name, part));
+fn stock_file(search_path: &[PathBuf], name: &Name, part: part::Part) -> Option<PathBuf> {
+    let mut files = search_path.iter().map(|d| modname::path(d, name, part));
     files.find(|p| p.is_file())
 }
 
 /// Resolves `name`'s `.ir` path on `search_path`: the stock toolchain's `.ir` file.
 pub(crate) fn resolve_ir(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
-    stock_file(search_path, name, Part::Ir)
+    stock_file(search_path, name, part::Part::Ir)
 }
 
 /// The IR of `module` on `search_path`: its `.ir` for a module-system module (the full IR), else
@@ -265,24 +266,14 @@ pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry
         // A `_regBuiltin` registration (`<parent>._regBuiltin.<...>`, `declareBuiltin`) has no
         // range: it sits at its parent declaration's.
         let parent_pos = |n: &Name| -> Option<(usize, usize)> {
-            let comps = n.comps();
-            let i = comps
-                .iter()
-                .position(|c| matches!(c, slean_ir::name::Comp::Str(s) if &**s == "_regBuiltin"))?;
-            let p = Name::from_comps(comps[..i].to_vec());
+            let i = n
+                .parts()
+                .position(|part| part == Part::Str("_regBuiltin"))?;
+            let parent: Name = n.parts().take(i).collect();
             // The registration is private even when its parent is not: `_private.<M>.0.<parent>`.
-            let public = || -> Option<Name> {
-                let cs = p.comps();
-                matches!(cs.first(), Some(slean_ir::name::Comp::Str(s)) if &**s == "_private")
-                    .then_some(())?;
-                let z = cs
-                    .iter()
-                    .position(|c| matches!(c, slean_ir::name::Comp::Num(_)))?;
-                Some(Name::from_comps(cs[z + 1..].to_vec()))
-            };
-            pos.get(&p)
+            pos.get(&parent)
+                .or_else(|| pos.get(&public_name(&parent)?))
                 .copied()
-                .or_else(|| public().and_then(|q| pos.get(&q).copied()))
         };
         let keyed = |list: Vec<InitEntry>| -> Result<Vec<(Position, InitEntry)>, String> {
             let mut last = None;
@@ -372,27 +363,12 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
     // declaration's macro scopes in its middle). A boxed constant of a closed term,
     // `<decl>._closed_<n>._boxed_const_<m>`, is computed eagerly.
     let closed = |n: &Name| {
-        let comps = n.comps();
-        let scoped_suffix = matches!(comps.last(), Some(slean_ir::name::Comp::Num(_)))
-            && comps
-                .iter()
-                .any(|c| matches!(c, slean_ir::name::Comp::Str(s) if &**s == "_hyg"));
-        let end = if scoped_suffix {
-            comps
-                .iter()
-                .rposition(|c| matches!(c, slean_ir::name::Comp::Str(s) if &**s == "_@"))
-                .unwrap_or(comps.len())
-        } else {
-            comps.len()
-        };
-        comps[..end]
-            .iter()
-            .filter_map(|c| match c {
-                slean_ir::name::Comp::Str(s) => Some(s.starts_with("_closed")),
-                _ => None,
-            })
-            .next_back()
-            .unwrap_or(false)
+        let parts: Vec<Part<'_>> = n.parts().collect();
+        let scoped =
+            matches!(parts.last(), Some(Part::Num(_))) && parts.contains(&Part::Str("_hyg"));
+        let scopes = (parts.iter()).rposition(|part| scoped && *part == Part::Str("_@"));
+        let own = &parts[..scopes.unwrap_or(parts.len())];
+        names::last_text(own.iter().copied()).is_some_and(|s| s.starts_with("_closed"))
     };
     let constants: Vec<&Name> = ir
         .decls
@@ -406,29 +382,18 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
     // Merge by position: a declaration's own range, else its init function's, else the nearest
     // enclosing name's (an auxiliary `X._autoParam` sits at `X`), each also under its public name
     // (`_private.<M>.0.X` is ranged as `X`).
-    let public = |n: &Name| -> Option<Name> {
-        let cs = n.comps();
-        if !matches!(cs.first(), Some(slean_ir::name::Comp::Str(s)) if &**s == "_private") {
-            return None;
-        }
-        let z = cs
-            .iter()
-            .position(|c| matches!(c, slean_ir::name::Comp::Num(_)))?;
-        Some(Name::from_comps(cs[z + 1..].to_vec()))
-    };
     let at = |n: &Name| -> Option<Position> {
         pos.get(n)
             .copied()
-            .or_else(|| public(n).and_then(|q| pos.get(&q).copied()))
+            .or_else(|| public_name(n).and_then(|q| pos.get(&q).copied()))
     };
     let key_of = |n: &Name, f: Option<&Name>| -> Option<Position> {
         if let Some(p) = at(n).or_else(|| f.and_then(at)) {
             return Some(p);
         }
-        let comps = n.comps();
-        (1..comps.len())
-            .rev()
-            .find_map(|k| at(&Name::from_comps(comps[..k].to_vec())))
+        std::iter::successors(Some(n.prefix()), |n| Some(n.prefix()))
+            .take_while(|n| !n.is_anonymous())
+            .find_map(|n| at(&n))
     };
     let mut keyed: Vec<(Option<Position>, usize, Step)> = Vec::new();
     for (i, e) in entries.into_iter().enumerate() {
@@ -475,24 +440,25 @@ fn tie(a: &Step, b: &Step, ia: usize, ib: usize) -> std::cmp::Ordering {
     let (Step::Constant { name: x, .. }, Step::Constant { name: y, .. }) = (a, b) else {
         return ia.cmp(&ib);
     };
-    let (xs, ys) = (x.comps(), y.comps());
-    let common = xs.iter().zip(ys).take_while(|(p, q)| p == q).count();
+    let (xs, ys): (Vec<Part<'_>>, Vec<Part<'_>>) = (x.parts().collect(), y.parts().collect());
+    let common = xs.iter().zip(&ys).take_while(|(p, q)| p == q).count();
     match (xs.len() == common, ys.len() == common) {
         // `x` is a prefix of `y`: `y` is its child, first.
         (true, false) => Ordering::Greater,
         (false, true) => Ordering::Less,
         _ => match (xs.get(common), ys.get(common)) {
-            (Some(p), Some(q)) => {
-                let s = |c: &slean_ir::name::Comp| match c {
-                    slean_ir::name::Comp::Str(s) => s.to_string(),
-                    slean_ir::name::Comp::Num(n) => n.to_string(),
-                    slean_ir::name::Comp::Long(n) => n.to_string(),
-                };
-                natural(&s(p), &s(q)).then(ia.cmp(&ib))
-            }
+            (Some(p), Some(q)) => natural(&p.to_string(), &q.to_string()).then(ia.cmp(&ib)),
             _ => ia.cmp(&ib),
         },
     }
+}
+
+/// The name that the private name `n`, `_private.<module>.0.<name>`, stands for.
+fn public_name(n: &Name) -> Option<Name> {
+    let mut parts = n.parts();
+    (parts.next()? == Part::Str("_private")).then_some(())?;
+    parts.find(|part| matches!(part, Part::Num(_)))?;
+    Some(parts.collect())
 }
 
 /// Compares strings with their digit runs as numbers (`_auto_2` < `_auto_10`).

@@ -11,7 +11,6 @@ use slean_olean_abi::externs::{
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
 use slean_rt::lean::*;
-use slean_term::hash::{ANONYMOUS_NAME_HASH, lean_string_hash, name_str_hash};
 use std::ffi::{CStr, c_void};
 use std::path::{Path, PathBuf};
 use std::sync::Once;
@@ -51,12 +50,12 @@ unsafe fn mk_str(s: &str) -> *mut lean_object {
 unsafe fn mk_name(text: &str) -> *mut lean_object {
     unsafe {
         let mut n = lean_box(0);
-        let mut h = ANONYMOUS_NAME_HASH;
+        let mut h = names::ANONYMOUS_HASH;
         for part in names::read(text).expect("Lean reads a name") {
             let Part::Str(part) = part else {
                 panic!("a number in {text}");
             };
-            h = name_str_hash(h, lean_string_hash(part));
+            h = names::hash(h, Part::Str(part));
             let o = lean_alloc_ctor(1, 2, 8);
             lean_ctor_set(o, 0, n);
             lean_ctor_set(o, 1, mk_str(part));

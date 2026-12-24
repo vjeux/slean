@@ -3,6 +3,7 @@
 //! package chooses the names of its modules and extensions, and a 64-bit hash of them is not enough.
 
 use lean_obj::{LArray, LString, Nat, Obj, Value as _};
+use slean_base::names::{Name, Part};
 
 /// The digest of a [`DigestOf`].
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -30,6 +31,26 @@ impl DigestOf {
         let s = s.as_ref();
         self.number(s.len() as u64);
         self.bytes.extend_from_slice(s);
+    }
+
+    pub fn name(&mut self, n: &Name) {
+        self.number(n.parts().len() as u64);
+        for part in n.parts() {
+            match part {
+                Part::Str(_) | Part::NoText(_) => {
+                    self.number(0);
+                    self.text(part.as_bytes().unwrap_or_default());
+                }
+                Part::Num(n) => {
+                    self.number(1);
+                    self.number(n);
+                }
+                Part::Big(digits) => {
+                    self.number(2);
+                    self.text(digits);
+                }
+            }
+        }
     }
 
     /// The value of `o`: scalars, constructors (their tag, fields and scalar bytes), strings, arrays and big

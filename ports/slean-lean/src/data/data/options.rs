@@ -357,11 +357,6 @@ fn io_user_error(msg: String) -> IoError {
     use lean_types::init::system::io_error::ErrorApi;
     IoError::user_error(LString::new(&msg))
 }
-fn name_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_owned()
-}
 // spec 011 FR32: the module whose initializers registered each option (`registerOption`), so that
 // an environment knows only its imports' options, as a fresh process importing them does.
 static OPTION_TAGS: crate::env::environment::KeyedTags = crate::env::environment::KeyedTags::new();
@@ -390,7 +385,7 @@ pub fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> {
     {
         return Err(io_user_error(format!(
             "Invalid option declaration `{}`: Option already exists",
-            name_string(&name)
+            name
         )));
     }
     OPTION_TAGS.note(&name);
@@ -435,10 +430,7 @@ pub fn option_decl(env: Option<&LeanEnvironment>, name: Name) -> Result<OptionDe
         Some(d) if env.is_none_or(|env| OPTION_TAGS.visible(env, &name)) => {
             Ok(OptionDecl::cast_ref(d).clone())
         }
-        _ => Err(io_user_error(format!(
-            "Unknown option `{}`",
-            name_string(&name)
-        ))),
+        _ => Err(io_user_error(format!("Unknown option `{}`", name))),
     }
 }
 /// `getOptionDefaultValue name`.

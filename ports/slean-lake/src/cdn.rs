@@ -125,7 +125,7 @@ pub fn compiling(package: &lean_types::init::prelude::Name) {
     if !ANY_BEGUN.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
-    let name = crate::build::key::name_string(package);
+    let name = package.to_string();
     let mut begun = BEGUN.lock().unwrap_or_else(|e| e.into_inner());
     if !begun.contains(&name) {
         return;

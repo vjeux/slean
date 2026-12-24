@@ -1,22 +1,12 @@
 //! Port of `Lean.Compiler.NameDemangling` (`src/Lean/Compiler/NameDemangling.lean`): readable
 //! names of compiler symbols for backtraces (`@[export lean_demangle_bt_line_cstr]`), on Rust
-//! strings and a Rust `NamePart`.
+//! strings and slean's parts of a name.
 
 use crate::compiler_ir::compiler::name_mangling::{demangle_q_str, demangle_str};
-use lean_obj::{LString, Nat};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_obj::LString;
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::{Option as LOption, OptionApi};
-
-/// `Lean.NamePart` (Lean.Data.NameTrie).
-#[derive(Clone, PartialEq, Eq)]
-pub enum NamePart {
-    Str(String),
-    Num(Nat),
-}
-
-fn str_part(s: &str) -> NamePart {
-    NamePart::Str(s.to_string())
-}
+use slean_base::names::{self, Part};
 
 /// `Lean.Name.Demangle.dropPrefix?`.
 pub fn drop_prefix_q<'a>(s: &'a str, pre: &str) -> Option<&'a str> {
@@ -28,54 +18,18 @@ pub fn is_all_digits(s: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())
 }
 
-/// `Lean.Name.Demangle.nameToNameParts`.
-pub fn name_to_name_parts(n: &Name) -> Vec<NamePart> {
-    let mut acc = Vec::new();
-    let mut n = n;
-    loop {
-        match n.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                acc.push(NamePart::Str(str.as_str().to_string()));
-                n = pre;
-            }
-            NameView::Num { pre, i } => {
-                acc.push(NamePart::Num(i.clone()));
-                n = pre;
-            }
-            NameView::_Phantom(..) => unreachable!(),
-        }
-    }
-    acc.reverse();
-    acc
-}
-
-/// `Lean.Name.Demangle.namePartsToName`.
-pub fn name_parts_to_name(parts: &[NamePart]) -> Name {
-    parts.iter().fold(Name::anonymous(), |acc, p| match p {
-        NamePart::Str(s) => Name::str(acc, LString::new(s)),
-        NamePart::Num(n) => Name::num(acc, n.clone()),
-    })
-}
-
 /// `Lean.Name.Demangle.formatNameParts`: `Name.toString` (with its escaping) of the parts.
-pub fn format_name_parts(comps: &[NamePart]) -> String {
+pub fn format_name_parts(comps: &[Part<'_>]) -> String {
     if comps.is_empty() {
         return String::new();
     }
-    slean_init::core_data::init::data::to_string::name::name_to_string(
-        name_parts_to_name(comps),
-        true,
-    )
-    .as_str()
-    .to_string()
+    names::text(comps, true)
 }
 
 /// `Lean.Name.Demangle.matchSuffix`: the flag of a compiler-generated suffix.
-pub fn match_suffix(c: &NamePart) -> Option<&'static str> {
+pub fn match_suffix(c: Part<'_>) -> Option<&'static str> {
     match c {
-        NamePart::Str(s) => {
-            let s = s.as_str();
+        Part::Str(s) => {
             if s == "_redArg" {
                 Some("arity↓")
             } else if s == "_boxed" {
@@ -101,23 +55,23 @@ pub fn match_suffix(c: &NamePart) -> Option<&'static str> {
 }
 
 /// `Lean.Name.Demangle.isSpecIndex`.
-pub fn is_spec_index(c: &NamePart) -> bool {
+pub fn is_spec_index(c: Part<'_>) -> bool {
     match c {
-        NamePart::Str(s) => drop_prefix_q(s, "spec_").is_some_and(is_all_digits),
+        Part::Str(s) => drop_prefix_q(s, "spec_").is_some_and(is_all_digits),
         _ => false,
     }
 }
 
-fn is_num0(p: Option<&NamePart>) -> bool {
-    matches!(p, Some(NamePart::Num(n)) if n.is_zero())
+fn is_num0(p: Option<&Part<'_>>) -> bool {
+    matches!(p, Some(Part::Num(0)))
 }
 
-fn is_private(p: Option<&NamePart>) -> bool {
-    matches!(p, Some(NamePart::Str(s)) if s == "_private")
+fn is_private(p: Option<&Part<'_>>) -> bool {
+    matches!(p, Some(Part::Str("_private")))
 }
 
 /// `Lean.Name.Demangle.stripPrivate`: the start after a `_private.<Module>.0.` prefix.
-pub fn strip_private(comps: &[NamePart], start: usize, stop: usize) -> (usize, bool) {
+pub fn strip_private(comps: &[Part<'_>], start: usize, stop: usize) -> (usize, bool) {
     if stop.saturating_sub(start) >= 3 && is_private(comps.get(start)) {
         for i in start + 1..stop {
             if is_num0(comps.get(i)) {
@@ -141,7 +95,7 @@ pub struct SpecEntry {
 }
 
 /// `Lean.Name.Demangle.processSpecContext`.
-pub fn process_spec_context(comps: &[NamePart]) -> SpecEntry {
+pub fn process_spec_context(comps: &[Part<'_>]) -> SpecEntry {
     let mut begin = 0;
     if comps.len() >= 3 && is_private(comps.first()) {
         for i in 1..comps.len() {
@@ -151,18 +105,18 @@ pub fn process_spec_context(comps: &[NamePart]) -> SpecEntry {
             }
         }
     }
-    let mut parts: Vec<NamePart> = Vec::new();
+    let mut parts: Vec<Part<'_>> = Vec::new();
     let mut flags: Vec<&'static str> = Vec::new();
     for c in &comps[begin..] {
-        match match_suffix(c) {
+        match match_suffix(*c) {
             Some(flag) => {
                 if !flags.contains(&flag) {
                     flags.push(flag);
                 }
             }
             None => {
-                if !is_spec_index(c) {
-                    parts.push(c.clone());
+                if !is_spec_index(*c) {
+                    parts.push(*c);
                 }
             }
         }
@@ -175,25 +129,25 @@ pub fn process_spec_context(comps: &[NamePart]) -> SpecEntry {
 
 /// `Lean.Name.Demangle.postprocessNameParts`: the readable name with its flags and
 /// specialization contexts.
-pub fn postprocess_name_parts(components: &[NamePart]) -> String {
+pub fn postprocess_name_parts(components: &[Part<'_>]) -> String {
     if components.is_empty() {
         return String::new();
     }
     let (priv_start, is_priv) = strip_private(components, 0, components.len());
-    let mut parts: Vec<NamePart> = components[priv_start..].to_vec();
+    let mut parts: Vec<Part<'_>> = components[priv_start..].to_vec();
     let mut flags: Vec<&'static str> = Vec::new();
     let mut cont = true;
     while cont && !parts.is_empty() {
-        let last = parts.last().unwrap();
+        let last = parts[parts.len() - 1];
         match match_suffix(last) {
             Some(flag) => {
                 flags.push(flag);
                 parts.pop();
             }
             None => match last {
-                NamePart::Num(_) => {
+                Part::Num(_) | Part::Big(_) => {
                     if parts.len() >= 2 {
-                        match match_suffix(&parts[parts.len() - 2]) {
+                        match match_suffix(parts[parts.len() - 2]) {
                             Some(flag) => {
                                 flags.push(flag);
                                 parts.pop();
@@ -215,20 +169,20 @@ pub fn postprocess_name_parts(components: &[NamePart]) -> String {
     // Hygienic suffixes (`_@` onward).
     if let Some(i) = parts
         .iter()
-        .position(|p| matches!(p, NamePart::Str(s) if s.starts_with("_@")))
+        .position(|p| matches!(p, Part::Str(s) if s.starts_with("_@")))
     {
         parts.truncate(i);
     }
     // Specialization contexts (`_at_ ... _spec N`).
     let mut spec_entries: Vec<SpecEntry> = Vec::new();
-    let at = str_part("_at_");
-    let spec = str_part("_spec");
+    let at = Part::Str("_at_");
+    let spec = Part::Str("_spec");
     if let Some(fa) = parts.iter().position(|p| *p == at) {
-        let base: Vec<NamePart> = parts[..fa].to_vec();
-        let rest: Vec<NamePart> = parts[fa..].to_vec();
-        let mut entries: Vec<Vec<NamePart>> = Vec::new();
-        let mut current_ctx: Option<Vec<NamePart>> = None;
-        let mut remaining: Vec<NamePart> = Vec::new();
+        let base: Vec<Part<'_>> = parts[..fa].to_vec();
+        let rest: Vec<Part<'_>> = parts[fa..].to_vec();
+        let mut entries: Vec<Vec<Part<'_>>> = Vec::new();
+        let mut current_ctx: Option<Vec<Part<'_>>> = None;
+        let mut remaining: Vec<Part<'_>> = Vec::new();
         let mut skip_next = false;
         for p in &rest {
             if skip_next {
@@ -245,14 +199,14 @@ pub fn postprocess_name_parts(components: &[NamePart]) -> String {
                     entries.push(ctx);
                 }
                 skip_next = true;
-            } else if matches!(p, NamePart::Str(s) if s.starts_with("_spec")) {
+            } else if matches!(p, Part::Str(s) if s.starts_with("_spec")) {
                 if let Some(ctx) = current_ctx.take() {
                     entries.push(ctx);
                 }
             } else {
                 match current_ctx.as_mut() {
-                    Some(ctx) => ctx.push(p.clone()),
-                    None => remaining.push(p.clone()),
+                    Some(ctx) => ctx.push(*p),
+                    None => remaining.push(*p),
                 }
             }
         }
@@ -300,7 +254,7 @@ pub fn postprocess_name_parts(components: &[NamePart]) -> String {
 
 /// `Lean.Name.Demangle.demangleBody`.
 pub fn demangle_body(body: &str) -> String {
-    postprocess_name_parts(&name_to_name_parts(&demangle_str(body)))
+    lean_types::names::parts(&demangle_str(body), postprocess_name_parts)
 }
 
 /// `n` as `.str .anonymous s`.

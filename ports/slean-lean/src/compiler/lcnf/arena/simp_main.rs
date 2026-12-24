@@ -3,7 +3,7 @@
 //! alternatives (Simp/DefaultAlt.lean), and Simp/Main.lean's `specializePartialApp`, `inlineJp?`,
 //! `etaPolyApp?` and `withInlining`.
 
-use super::simp::{ASimp, CtorInfo, Decl, FSubst, Inst, NameKey, Res, name1};
+use super::simp::{ASimp, CtorInfo, Decl, FSubst, Inst, Res, name1};
 use super::simp_ops::nat;
 use super::{AltN, Arena, ArgN, C, CodeN, Kind, Span, Sync, V, Val};
 use crate::compiler::lcnf::basic::FKey;
@@ -1199,7 +1199,7 @@ impl ASimp {
                 crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false);
             add_trace(m, &c, crate::m!(msg))?;
         }
-        let key = NameKey(decl_name.clone());
+        let key = decl_name.clone();
         let num_occs = self.inline_stack_occs.get(&key).copied().unwrap_or(0) + 1;
         let inline_if_reduce =
             match crate::compiler::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?.get() {

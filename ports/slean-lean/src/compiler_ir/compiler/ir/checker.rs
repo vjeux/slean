@@ -105,7 +105,7 @@ impl Checker<'_> {
                 m,
                 &format!(
                     "depends on declaration '{}', which has no executable code; consider marking definition as 'noncomputable'",
-                    crate::compiler_ir::compiler::old::name_to_string(c)
+                    c
                 ),
             ),
         }
@@ -225,7 +225,7 @@ impl Checker<'_> {
                 m,
                 &format!(
                     "incorrect number of arguments to '{}', {} provided, {} expected",
-                    crate::compiler_ir::compiler::old::name_to_string(c),
+                    c,
                     ys.len(),
                     n
                 ),
@@ -249,7 +249,7 @@ impl Checker<'_> {
                 m,
                 &format!(
                     "too many arguments to partial application '{}', num. args: {}, arity: {}",
-                    crate::compiler_ir::compiler::old::name_to_string(c),
+                    c,
                     ys.len(),
                     n
                 ),
@@ -273,7 +273,7 @@ impl Checker<'_> {
             ExprView::Fap { c, ys } => self.check_full_app(m, ctx, c, ys),
             ExprView::Ctor { i, ys } => {
                 let v = i.view();
-                let name = || crate::compiler_ir::compiler::old::name_to_string(v.name);
+                let name = || v.name.to_string();
                 if v.cidx > MAX_CTOR_TAG.get() && ctor_info_is_ref(i) {
                     return self.throw_checker_error(
                         m,
@@ -529,39 +529,20 @@ impl Scope {
 /// `extractClosed`) made the walks quadratic.
 struct DeclIndex<'d> {
     decls: &'d LArray<Decl>,
-    by_name: FxHashMap<NameKey, usize>,
-}
-
-/// A name as a map key: `Name.hash` and `==`.
-struct NameKey(lean_types::init::prelude::Name);
-
-impl PartialEq for NameKey {
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
-
-impl Eq for NameKey {}
-
-impl std::hash::Hash for NameKey {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        h.write_u64(lean_types::init::prelude::NameApi::hash(&self.0));
-    }
+    by_name: FxHashMap<lean_types::init::prelude::Name, usize>,
 }
 
 impl<'d> DeclIndex<'d> {
     fn new(decls: &'d LArray<Decl>) -> Self {
         let mut by_name = FxHashMap::default();
         for (i, d) in decls.iter().enumerate() {
-            by_name
-                .entry(NameKey(decl_name_ref(d).clone()))
-                .or_insert(i);
+            by_name.entry(decl_name_ref(d).clone()).or_insert(i);
         }
         DeclIndex { decls, by_name }
     }
 
     fn find(&self, c: &lean_types::init::prelude::Name) -> Option<&'d Decl> {
-        let i = *self.by_name.get(&NameKey(c.clone()))?;
+        let i = *self.by_name.get(c)?;
         self.decls.get(i)
     }
 }

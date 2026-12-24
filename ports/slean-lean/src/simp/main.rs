@@ -111,11 +111,7 @@ pub fn with_new_lemmas<T>(
 }
 
 /// `f` with each proof among `xs` added to the context's theorems, `withNewLemmas`' inner part.
-pub fn with_lemmas<T>(
-    m: &mut SimpM<'_>,
-    xs: &[Expr],
-    f: impl FnOnce(&mut SimpM<'_>) -> R<T>,
-) -> R<T> {
+fn with_lemmas<T>(m: &mut SimpM<'_>, xs: &[Expr], f: impl FnOnce(&mut SimpM<'_>) -> R<T>) -> R<T> {
     use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginApi as _};
     let ctx = m.simp_ctx().clone();
     let mut s = None;

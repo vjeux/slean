@@ -27,21 +27,6 @@ pub(crate) struct Config {
     pub inline_defs: bool,
 }
 
-/// A `Name` as a Rust map key (Lean's hash and equality).
-#[derive(Clone)]
-pub(crate) struct NameKey(pub Name);
-impl PartialEq for NameKey {
-    fn eq(&self, o: &Self) -> bool {
-        self.0.key_eq(&o.0)
-    }
-}
-impl Eq for NameKey {}
-impl std::hash::Hash for NameKey {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        h.write_u64(self.0.key_hash());
-    }
-}
-
 /// An `Expr` as a Rust map key.
 #[derive(Clone)]
 pub(crate) struct ExprKey(pub Expr);
@@ -216,7 +201,7 @@ pub(crate) struct Inst {
 pub(crate) struct Discr {
     pub discr_ctor_map: FxHashMap<V, CtorInfo>,
     pub ctor_discr_map: FxHashMap<CtorKey, V>,
-    pub ctor_heads: FxHashMap<NameKey, u32>,
+    pub ctor_heads: FxHashMap<Name, u32>,
 }
 
 /// The simplifier: the arena, `Simp.Context`, `Simp.State`, `DiscrM.Context`.
@@ -224,7 +209,7 @@ pub(crate) struct ASimp {
     pub a: Arena,
     pub config: Config,
     pub inline_stack: Vec<Name>,
-    pub inline_stack_occs: FxHashMap<NameKey, usize>,
+    pub inline_stack_occs: FxHashMap<Name, usize>,
     pub discr: Discr,
     /// The substitution, by variable.
     pub subst: Vec<Option<ArgN>>,
@@ -253,14 +238,13 @@ pub(crate) struct ASimp {
     pub no_ctors: FxHashMap<ExprKey, bool>,
     /// `env.find? n` as a constructor, for the constants asked so far (the environment does not
     /// change while the simplifier runs).
-    pub ctor_vals: std::cell::RefCell<
-        FxHashMap<NameKey, Option<lean_types::lean::declaration::ConstructorVal>>,
-    >,
+    pub ctor_vals:
+        std::cell::RefCell<FxHashMap<Name, Option<lean_types::lean::declaration::ConstructorVal>>>,
     /// `getIndInfo? type ind` of the discriminants' types so far, its parameters as arena
     /// arguments (the environment does not change while the simplifier runs).
     #[allow(clippy::type_complexity)]
     pub ind_info: FxHashMap<
-        (ExprKey, NameKey),
+        (ExprKey, Name),
         Option<(lean_types::List<lean_types::lean::level::Level>, Vec<ArgN>)>,
     >,
     /// `binderRenaming`'s additions in order, likewise.
@@ -326,7 +310,7 @@ impl ASimp {
         m: &CompilerM<'_>,
         n: &Name,
     ) -> Option<lean_types::lean::declaration::ConstructorVal> {
-        let key = NameKey(n.clone());
+        let key = n.clone();
         if let Some(r) = self.ctor_vals.borrow().get(&key) {
             return r.clone();
         }

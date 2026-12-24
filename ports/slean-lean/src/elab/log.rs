@@ -159,7 +159,7 @@ pub fn add_declaration_ranges<M: EnvFileMapM>(
     decl_name: Name,
     ranges: lean_types::lean::data::declaration_range::DeclarationRanges,
 ) {
-    if lean_types::externs::init::prelude::name_beq(&decl_name, &Name::anonymous()) {
+    if decl_name == Name::anonymous() {
         return;
     }
     let ext = crate::lean_globals::lean::declaration_range::DECL_RANGE_EXT.get();
@@ -386,10 +386,9 @@ pub fn add_declaration_ranges_for_builtin<M: EnvFileMapM>(
     mods_stx: Syntax,
     decl_stx: Syntax,
 ) {
-    if lean_types::externs::init::prelude::name_beq(
-        &slean_init::core_data::init::prelude::syntax_get_kind(decl_stx.clone()),
-        EXAMPLE_KIND.get(),
-    ) {
+    if slean_init::core_data::init::prelude::syntax_get_kind(decl_stx.clone())
+        == *EXAMPLE_KIND.get()
+    {
         return;
     }
     let stx = slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![
@@ -492,10 +491,10 @@ pub fn term_record_indirect_mod_use(
             env,
             &lean_types::lean::environment::AsyncMode::main_only(),
         ));
-    if entries.iter().any(|e| {
-        e.kind().as_bytes() == kind.as_bytes()
-            && lean_types::externs::init::prelude::name_beq(e.decl_name(), &decl_name)
-    }) {
+    if entries
+        .iter()
+        .any(|e| e.kind().as_bytes() == kind.as_bytes() && *e.decl_name() == decl_name)
+    {
         return Ok(());
     }
     let s =
@@ -636,11 +635,7 @@ pub fn resolve_namespace_core(
         id.clone(),
     );
     if !allow_empty && nss.is_nil() {
-        let s = format!(
-            "unknown namespace `{}`",
-            slean_init::core_data::init::data::to_string::name::name_to_string(id.clone(), true)
-                .as_str()
-        );
+        let s = format!("unknown namespace `{}`", id);
         return throw_error(
             m,
             crate::data::vocab::message::message_of_format(

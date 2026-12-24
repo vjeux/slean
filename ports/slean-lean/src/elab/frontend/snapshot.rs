@@ -51,7 +51,7 @@ fn with_names_taken(root: &Obj, env: &LeanEnvironment) -> Obj {
     if taken.is_empty() {
         return root.clone();
     }
-    let name = |t: &Taken| crate::env::module_data::name_with(&t.name);
+    let name = |t: &Taken| lean_types::names::object(&t.name);
     let place = |i: u32| Nat::small(i as usize);
     let of = |t: &Taken| TakenName::new(place(t.module), Prod::new(place(t.by), name(t)));
     let taken: Vec<TakenName> = taken.iter().map(of).collect();
@@ -70,7 +70,7 @@ fn split_names_taken(root: Obj) -> (Obj, Vec<Taken>) {
     let place = |i: &Nat| i.to_u64().and_then(|i| u32::try_from(i).ok());
     let of = |t: &TakenName| {
         let (module, by) = (place(t.fst())?, place(t.snd().fst())?);
-        let name = crate::env::module_data::name_components(t.snd().snd());
+        let name = lean_types::names::kept(t.snd().snd());
         Some(Taken { module, by, name })
     };
     let taken = LArray::<TakenName>::from_obj(taken);
