@@ -601,7 +601,8 @@ pub fn init(
     {
         use crate::env::parallel_import::{Step, note_step};
         use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
-        note_step(::lean_obj::retype_ref(ext.ext()), Step::Keyed);
+        let table = lean_obj::Shared::new(table_ref.clone());
+        note_step(::lean_obj::retype_ref(ext.ext()), Step::Fold(vec![table]));
     }
     let ext = ext.into_obj();
     if !matches!(

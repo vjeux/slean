@@ -27,6 +27,7 @@ use lean_types::lean::data::json::basic::{Json, JsonView};
 use lean_types::prelude::*;
 use slean_base::toolchain::Toolchain;
 use slean_lean::data::data::json::{jnat, jobj, jstr};
+use slean_lean::env::environment::states_since;
 use std::io::{BufRead, Write};
 
 /// The command-mode options (`REPL.CommandOptions`).
@@ -367,8 +368,27 @@ pub fn get_lines_parts(r: &mut impl BufRead) -> std::io::Result<(String, String)
 /// The REPL's state: environments after commands, and proof states.
 #[derive(Default)]
 pub struct State {
-    pub cmd_states: Vec<command::CommandSnapshot>,
-    pub proof_states: Vec<snapshots::ProofSnapshot>,
+    cmd_states: Vec<command::CommandSnapshot>,
+    proof_states: Vec<snapshots::ProofSnapshot>,
+}
+
+impl State {
+    /// The environment `i`, with a state for each extension that a later import of the session registered (spec 034 FR17).
+    /// What the extension's `mkInitial` threw, if one can't be made: then nothing runs on the environment.
+    fn cmd_state(&mut self, i: usize) -> Result<&command::CommandSnapshot, String> {
+        let s = &mut self.cmd_states[i];
+        let env = states_since(s.cmd_state.env().clone());
+        s.cmd_state = (s.cmd_state.clone()).with_env(env.map_err(|e| io_uncaught(e).0)?);
+        Ok(s)
+    }
+
+    /// The proof state `i`, its environment as [`State::cmd_state`]'s.
+    fn proof_state(&mut self, i: usize) -> Result<&snapshots::ProofSnapshot, String> {
+        let p = &mut self.proof_states[i];
+        let env = states_since(p.core_state.env().clone());
+        p.core_state = (p.core_state.clone()).with_env(env.map_err(|e| io_uncaught(e).0)?);
+        Ok(p)
+    }
 }
 
 /// The index `n` when it names an element of a table of `len`.
@@ -469,7 +489,10 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             if index(&env, state.cmd_states.len()).is_none() {
                 return Ok(error_value("Unknown environment."));
             }
-            let snapshot = &state.cmd_states[i_env(&env, state)];
+            let snapshot = match state.cmd_state(i_env(&env, state)) {
+                Ok(s) => s,
+                Err(why) => return Ok(error_value(&why)),
+            };
             let refused = pickle::pickle_command(snapshot, &pickle_to).map_err(io_uncaught)?;
             Ok(match refused {
                 Some(why) => error_value(&why),
@@ -490,7 +513,10 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
                 return Ok(error_value("Unknown proof State."));
             }
             let i = index(&proof_state, state.proof_states.len()).expect("known");
-            let p = state.proof_states[i].clone();
+            let p = match state.proof_state(i) {
+                Ok(p) => p.clone(),
+                Err(why) => return Ok(error_value(&why)),
+            };
             match pickle::pickle_proof(&p, &pickle_to).map_err(io_uncaught)? {
                 Some(why) => Ok(error_value(&why)),
                 None => tactic::create_proof_step_response(state, p, None),
@@ -503,9 +529,11 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             if unknown_env(state, &env) {
                 return Ok(error_value("Unknown environment."));
             }
-            let cmd = env
-                .as_ref()
-                .map(|e| state.cmd_states[i_env(e, state)].clone());
+            let i = env.as_ref().map(|e| i_env(e, state));
+            let cmd = match i.map(|i| state.cmd_state(i).cloned()).transpose() {
+                Ok(cmd) => cmd,
+                Err(why) => return Ok(error_value(&why)),
+            };
             let p = pickle::unpickle_proof(&unpickle_proof_state_from, cmd.as_ref())
                 .map_err(io_uncaught)?;
             tactic::create_proof_step_response(state, p, None)

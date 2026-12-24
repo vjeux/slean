@@ -80,7 +80,7 @@ pub(crate) fn load_plugins(
         strings(&crate::data::util::path::search_path_dirs()),
     );
     let load = |plugin: usize| {
-        let number = slean_library_load(&paths, &dirs, plugin as u32)?;
+        let number = counted_alone(|| slean_library_load(&paths, &dirs, plugin as u32))?;
         loads(|l| l.loaded = (lists.len(), number.unbox().unwrap_or(0) as u32));
         Ok(())
     };
@@ -99,7 +99,8 @@ pub(crate) fn load_plugins(
             match place {
                 Some(place) => load(place)?,
                 None => {
-                    crate::env::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
+                    let (path, init_fn) = (p.path().clone(), p.init_fn_q().clone());
+                    counted_alone(|| crate::env::load_dynlib::load_plugin(path, init_fn))?;
                 }
             }
         }
@@ -942,7 +943,7 @@ fn run_init_attr_for_mod_inits(
     // initializer: what did not run as they were loaded runs now.
     let library = libraries();
     if library != 0 {
-        let run = |phase| slean_library_init(library, &module, phase);
+        let run = |phase| counted(|| slean_library_init(library, &module, phase));
         let ran = match importer_is_module {
             true => (init_runtime && run(0)?) | run(1)?,
             false => run(2)?,
@@ -954,13 +955,14 @@ fn run_init_attr_for_mod_inits(
     let pkg = crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
         &env, mod_idx,
     );
+    let run = |phases| counted(|| run_mod_init(module.clone(), &pkg, phases));
     if importer_is_module {
-        let runtime = init_runtime && run_mod_init(module.clone(), &pkg, IRPhases::Runtime)?;
-        let comptime = run_mod_init(module.clone(), &pkg, IRPhases::Comptime)?;
+        let runtime = init_runtime && run(IRPhases::Runtime)?;
+        let comptime = run(IRPhases::Comptime)?;
         if runtime || comptime {
             return Ok(Ran::Something);
         }
-    } else if run_mod_init(module.clone(), &pkg, IRPhases::All)? {
+    } else if run(IRPhases::All)? {
         return Ok(Ran::Something);
     }
     let first = note_module_inits(&module, init_runtime);
@@ -980,11 +982,7 @@ fn run_init_attr_for_mod_inits(
         {
             continue;
         }
-        let run = || {
-            lean_obj::init_watch::one_initializer(|| {
-                slean_run_init_of(&env, opts, at, decl, init_decl)
-            })
-        };
+        let run = || counted(|| slean_run_init_of(&env, opts, at, decl, init_decl));
         if runs_first(decl) {
             run()?;
         } else if !matches!(init_decl.view(), NameView::Anonymous) {
@@ -1023,6 +1021,41 @@ static RUNTIME_ONLY: lean_obj::session::SessionLocal<Names> =
 static INITS_RUN: lean_obj::session::SessionLocal<
     crate::sync::Mutex<std::collections::BTreeSet<(names::Name, names::Name)>>,
 > = lean_obj::session::SessionLocal::new();
+
+/// How many of the initializers that ran in this process, or in the bound session, changed something that was there before
+/// them ([`counted`]).
+static CHANGING: lean_obj::session::SessionLocal<std::sync::atomic::AtomicU64> =
+    lean_obj::session::SessionLocal::new();
+
+thread_local! {
+    /// How many of these ran on this thread, for an import that asks whether another one's did meanwhile.
+    static CHANGING_HERE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// spec 011 FR32: that number, and how many of them ran on this thread. While the first stays the same, what modules'
+/// initializers did for the whole process does too.
+pub(crate) fn changing_initializers() -> (u64, u64) {
+    let all = CHANGING.with(|n| n.load(std::sync::atomic::Ordering::Relaxed));
+    (all, CHANGING_HERE.get())
+}
+
+/// `f`, one initializer or a module's, which is counted ([`changing_initializers`]) where it registered something or wrote
+/// into a reference that it didn't make. The thread's writes are watched already.
+fn counted<R>(f: impl FnOnce() -> R) -> R {
+    use lean_obj::init_watch::{did, one_initializer};
+    let (r, did) = one_initializer(|| (f(), did()));
+    if did.registered || did.wrote {
+        CHANGING.with(|n| n.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+        CHANGING_HERE.set(CHANGING_HERE.get() + 1);
+    }
+    r
+}
+
+/// [`counted`], for an initializer that runs outside a module's ([`run_init_attr_for_mod`]).
+fn counted_alone<R>(f: impl FnOnce() -> R) -> R {
+    exempt_scoped_registries();
+    lean_obj::init_watch::watching_writes(|| counted(f))
+}
 
 /// spec 015 FR101: the error of an import that has the module `module` in another build than the one before, and can't run
 /// its initializer of the constant `decl`: `why`, as `slean_init_ran` says it.
@@ -1190,7 +1223,7 @@ pub fn run_left_initializers(
     for (i, m) in header.modules().iter().enumerate() {
         if !runs_runtime_inits(opts, m) {
             let module = m.to_import().module();
-            if library != 0 && slean_library_init(library, module, 0)? {
+            if library != 0 && counted_alone(|| slean_library_init(library, module, 0))? {
                 continue;
             }
             let i = Nat::from_u64(i as u64);
@@ -1198,7 +1231,7 @@ pub fn run_left_initializers(
                 crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
                     env, &i,
                 );
-            run_mod_init(module.clone(), &package, IRPhases::Runtime)?;
+            counted_alone(|| run_mod_init(module.clone(), &package, IRPhases::Runtime))?;
         }
     }
     Ok(())

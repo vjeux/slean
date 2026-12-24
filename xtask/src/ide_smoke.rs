@@ -1461,16 +1461,26 @@ fn stop_repl_servers(dir: &Path) {
 
 /// spec 011 FR32: a program importing `Init.Prelude` twice through `importModules` (persistent,
 /// `leakEnv`): the second import is the process's kept environment (its constant map the same
-/// object), with the same modules.
-const KEPT_MAIN: &str = "import Lean.Environment
+/// object), with the same modules. So is a second import of a module that registers an extension; after that one
+/// `Init.Prelude` is imported anew, and kept again.
+const KEPT_MAIN: &str = "import Lean.Attributes
 open Lean
+/-- Whether one import has made both: an import makes a table of its own. -/
+unsafe def one (a b : Environment) : Bool :=
+  ptrAddrUnsafe (attributeExtension.getState a) == ptrAddrUnsafe (attributeExtension.getState b)
 unsafe def main (args : List String) : IO Unit := do
   initSearchPath (args.headD \"\")
-  enableInitializersExecution
-  let a ← importModules #[{module := `Init.Prelude}] {} (loadExts := true) (leakEnv := true)
-  enableInitializersExecution
-  let b ← importModules #[{module := `Init.Prelude}] {} (loadExts := true) (leakEnv := true)
+  let imported (m : Name) := do
+    enableInitializersExecution
+    importModules #[{module := m}] {} (loadExts := true) (leakEnv := true)
+  let a ← imported `Init.Prelude
+  let b ← imported `Init.Prelude
+  let c ← imported `SmokeExt
+  let d ← imported `SmokeExt
+  let e ← imported `Init.Prelude
+  let f ← imported `Init.Prelude
   IO.println s!\"{a.header.moduleNames.size == b.header.moduleNames.size} {ptrAddrUnsafe a.constants.map₁ == ptrAddrUnsafe b.constants.map₁}\"
+  IO.println s!\"{one a b} {one c d} {one b e} {one e f}\"
 ";
 
 /// An import of [`EXTENDED_IMPORT`]'s first modules, which a REPL session extends.
@@ -1806,10 +1816,14 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     step(&mut steps, "env: importModules kept", || {
         std::fs::write(dir.join("Kept.lean"), KEPT_MAIN).map_err(|e| e.to_string())?;
         let text = lean(&["--run", "Kept.lean", &sysroot.to_string_lossy()])?;
-        if text.trim() != "true true" {
-            return Err(format!("expected `true true`, got:\n{text}"));
+        let kept = "true true\ntrue true false true";
+        if text.trim() != kept {
+            return Err(format!("expected `{kept}`, got:\n{text}"));
         }
-        Ok("the same import again is the kept environment".into())
+        Ok(
+            "the same import again is the kept environment, unless something was registered since"
+                .into(),
+        )
     });
     // spec 011 FR32 Tier 1: a REPL session's imports kept in its process: the same header again,
     // then one importing 43 more modules (an extension of the first in memory), answer as the

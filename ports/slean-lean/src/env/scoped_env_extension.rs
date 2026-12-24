@@ -20,7 +20,6 @@ use lean_types::lean::scoped_env_extension::{
 };
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
-use slean_base::names::NameLit;
 use slean_rt::containers::{PersistentArrayExt, SMapExt, TreeSetExt, name::quick_cmp};
 
 type Descr = ScopedEnvExtensionDescr<Obj, Obj, Obj>;
@@ -526,32 +525,21 @@ pub fn add_imported_fn(
     ))
 }
 
-/// spec 011 FR31: the scoped extensions whose import may continue from a base's, besides the keyed
-/// declarations attributes' (`parallel_import::Step::Keyed`): `finalizeImport` is `id` (so the
-/// base's state is the fold of its modules' entries), and `ofOLeanEntry` reads only the state and
-/// the constants of its entry's module. The parser extension's import is most of the extensions'
-/// finalization (51 of 73 ms on `import Lean`, every parser entry evaluated). The base's state
-/// starts from the builtin tables of the process that saved its image, as a hit's states do.
-const CONTINUED: NameLit = name!("Lean.Parser.parserExtension");
-
 /// spec 011 FR31: the import of the scoped extension over `ext` continued from `base`, the state stack
 /// its import of a base's modules gave ([`add_imported_fn`]'s), over the later modules' entries
 /// `as_`: their entries folded onto its state and scoped entries, as the cold import folds them
-/// after the base's. `None` for an extension neither in [`CONTINUED`] nor a keyed declarations
-/// attribute's, or a base that is not one import's stack.
+/// after the base's: it's known to be a fold (`parallel_import::Step::Fold`; the parser extension's and the keyed attributes',
+/// which are most of the extensions' finalization, 51 of 73 ms on `import Lean`, every parser entry evaluated). `None` for a
+/// base that is not one import's stack.
 pub fn add_imported_continued(
     ext: &lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
     base: &Obj,
     as_: &LArray<LArray<Entry<Obj>>>,
     ctx: &lean_types::lean::environment::Context,
 ) -> Option<Result<Obj, lean_types::init::system::io_error::Error>> {
-    use crate::env::parallel_import::{Step, is_step};
     use lean_obj::closure::decode_est_out;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     type IoError = lean_types::init::system::io_error::Error;
-    if !is_step(ext, Step::Keyed) && !lean_types::names::is(ext.name(), CONTINUED) {
-        return None;
-    }
     let exts = LArray::<Obj>::from_obj(
         lean_obj::monad::LeanRef::new(
             crate::lean_globals::lean::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF

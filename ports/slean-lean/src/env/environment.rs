@@ -283,9 +283,18 @@ pub(crate) fn get_state_port(
     async_decl: &Name,
 ) -> Option<Obj> {
     let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
-    // spec 011 FR30: an extension registered since the states were made has its initial state
-    let at = |exts: &LArray<Obj>| exts.get(idx).cloned().or_else(|| initial_state(ext));
     let local = env.base().private().extensions();
+    // spec 011 FR30: an extension registered since the states were made has its initial state: the one that the environment
+    // got of it since ([`StatesSince`]), where a constant declared before has none
+    let since = |exts: &LArray<Obj>| {
+        let imports = env.import_realization_ctx_q().get();
+        let imports = imports.filter(|_| exts.len() < local.len())?;
+        extension_states(LeanEnvironment::cast_ref(imports.env().as_obj())).get(idx)
+    };
+    let at = |exts: &LArray<Obj>| {
+        let known = exts.get(idx).or_else(|| since(exts));
+        known.cloned().or_else(|| initial_state(ext))
+    };
     let branch = match async_mode.view() {
         AsyncModeView::Sync => return at(env.checked().get().extensions()),
         AsyncModeView::Async { branch } => branch,
@@ -1724,7 +1733,8 @@ pub(crate) fn no_import_realizations() -> ExtIoError {
 pub(crate) fn realization_env(env: &LeanEnvironment, ctx: &RealizationContext) -> LeanEnvironment {
     // `RealizationContext` is private: its saved environment is one
     let renv = LeanEnvironment::from_obj(ctx.env().clone().into_obj());
-    let renv = renv.with_import_realization_ctx_q(env.import_realization_ctx_q().clone());
+    let renv = with_states_since(renv, env)
+        .with_import_realization_ctx_q(env.import_realization_ctx_q().clone());
     set_exporting(renv, false)
 }
 /// `Environment.contains env n skipRealize`: whether `findAsync?` finds `n` (the read
@@ -4699,6 +4709,154 @@ pub fn own_realizations(env: LeanEnvironment) -> LeanEnvironment {
     env.with_import_realization_ctx_q(LOption::some(ctx))
 }
 
+/// spec 011 FR30: the states that a session's environments get of the extensions registered since their import, by another
+/// import's modules: the initial ones, with no entries. They're made once for each import, as an import makes its own once
+/// (`mkInitial` can make a reference cell, or throw), and known by the address of its list of module data, which all its
+/// environments share.
+#[derive(Default)]
+struct StatesSince(std::collections::HashMap<usize, StatesSinceImport>);
+
+/// `env` with a state for every extension registered by now, and so with the environment that values are realized in for its
+/// imported constants: the same states each time, whoever asks. What a `mkInitial` threw is the caller's to say: `env` can't
+/// be handed on.
+pub fn states_since(env: LeanEnvironment) -> Result<LeanEnvironment, ExtIoError> {
+    static SINCE: lean_obj::session::SessionLocal<crate::sync::Mutex<StatesSince>> =
+        lean_obj::session::SessionLocal::new();
+    if has_every_extension(&env) {
+        return Ok(env);
+    }
+    let since = SINCE.get();
+    let mut since = since.lock().unwrap_or_else(|e| e.into_inner());
+    since.fill(env)
+}
+
+/// Those of one import.
+struct StatesSinceImport {
+    /// Nothing else gets its address meanwhile.
+    _module_data: lean_obj::Shared<Obj>,
+    /// The number of extensions the import has states of.
+    first: usize,
+    /// The states of the next ones.
+    states: Vec<lean_obj::Shared<Obj>>,
+}
+
+impl StatesSince {
+    /// [`states_since`], where `env` lacks one.
+    fn fill(&mut self, env: LeanEnvironment) -> Result<LeanEnvironment, ExtIoError> {
+        use lean_types::lean::environment::{
+            EnvironmentHeaderApi as _, RealizationContext, RealizationContextApi as _,
+        };
+        let header = header(&env);
+        let module_data = header.module_data().as_obj();
+        let new = || StatesSinceImport {
+            _module_data: lean_obj::Shared::new(module_data.clone()),
+            first: extension_states(&env).len(),
+            states: Vec::new(),
+        };
+        let its = self.0.entry(module_data.addr()).or_insert_with(new);
+        // (two imports of no module can have the same list, and one of them fewer states)
+        if its.first > extension_states(&env).len() {
+            *its = new();
+        }
+        its.make(header.modules().len())?;
+        let ctx = env.import_realization_ctx_q().get().map(|ctx| {
+            // (`RealizationContext` is private: its saved environment is one)
+            let saved = LeanEnvironment::cast_ref(ctx.env().as_obj()).clone();
+            RealizationContext::mk(
+                lean_types::init::core::NonScalar::from_obj(its.fill(saved).into_obj()),
+                ctx.opts().clone(),
+                ctx.realize_map_ref().clone(),
+            )
+        });
+        let filled = its.fill(env);
+        Ok(match ctx {
+            Some(ctx) => filled.with_import_realization_ctx_q(LOption::some(ctx)),
+            None => filled,
+        })
+    }
+}
+
+impl StatesSinceImport {
+    /// Makes the states of the extensions registered since the last time, for an import of `modules` modules.
+    fn make(&mut self, modules: usize) -> Result<(), ExtIoError> {
+        let persistent: std::collections::HashSet<usize> = persistent_env_extensions_ref()
+            .get()
+            .iter()
+            .filter_map(extension_index)
+            .collect();
+        let registered = registered_extensions();
+        for (i, ext) in (registered.iter().enumerate()).skip(self.first + self.states.len()) {
+            let state = made_initial_state(i, ext)?;
+            // (`setImportedEntries`: an array for each module)
+            let none = || LArray::replicate(modules, LArray::<Obj>::new());
+            let state = match persistent.contains(&i) {
+                true => PersistentEnvExtensionState::<Obj, Obj>::from_obj(state)
+                    .with_imported_entries(none())
+                    .into_obj(),
+                false => state,
+            };
+            self.states.push(lean_obj::Shared::new(state));
+        }
+        Ok(())
+    }
+
+    /// `env`, one of the import's environments, with these states after its own.
+    fn fill(&self, env: LeanEnvironment) -> LeanEnvironment {
+        let has = extension_states(&env).len();
+        let lacks = self.states.iter().skip(has.saturating_sub(self.first));
+        with_more_states(env, lacks.map(|s| s.get().clone()).collect())
+    }
+}
+
+/// `env` with `more` after the extensions' states it has, in both kernel environments, and after those of its
+/// modules' server and IR data too.
+fn with_more_states(env: LeanEnvironment, more: Vec<Obj>) -> LeanEnvironment {
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    // (a state's place is its extension's index: an import that registered extensions itself has none of them in the
+    // modules' data, as in Lean, and so none of these either)
+    let known = extension_states(&env).len();
+    let add = move |exts: LArray<Obj>, more: &Obj| match exts.len() == known {
+        true => (LArray::<Obj>::cast_ref(more).iter()).fold(exts, |exts, s| exts.push(s.clone())),
+        false => exts,
+    };
+    let more = LArray::from_vec(more).into_obj();
+    let server = add(env.server_base_exts().clone(), &more);
+    let add = Closure::from_fn_with(vec![more], 1, move |caps, mut args| {
+        let k = KernelEnvironment::from_obj(args.remove(0));
+        let ir = add(k.ir_base_exts().clone(), &caps[0]);
+        k.update_extensions(|exts| add(exts, &caps[0]))
+            .with_ir_base_exts(ir)
+            .into_obj()
+    });
+    modify_checked_async(env, add.into_obj()).with_server_base_exts(server)
+}
+
+/// The states of the extensions in `env`, by their indices.
+fn extension_states(env: &LeanEnvironment) -> &LArray<Obj> {
+    use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
+    env.base().private().extensions()
+}
+
+/// spec 011 FR30: whether `env` has a state for every extension registered by now.
+pub fn has_every_extension(env: &LeanEnvironment) -> bool {
+    extension_states(env).len() >= env_extension_count()
+}
+
+/// spec 011 FR30: `renv`, the environment in which `env` realizes values for a constant declared before another import's
+/// modules registered extensions, with the states that `env`'s imports have of these ([`StatesSince`]).
+fn with_states_since(renv: LeanEnvironment, env: &LeanEnvironment) -> LeanEnvironment {
+    let Some(imports) = env.import_realization_ctx_q().get() else {
+        return renv;
+    };
+    let of_imports = extension_states(LeanEnvironment::cast_ref(imports.env().as_obj()));
+    let known = extension_states(&renv).len();
+    if known >= of_imports.len() {
+        return renv;
+    }
+    let more = of_imports.iter().skip(known).cloned().collect();
+    with_more_states(renv, more)
+}
+
 /// Where `env`'s table of derived facts is a command's own ([`own_realizations`]), that command's own map
 /// in place of the one `ctx`, the context of a constant the environment declares, shares with every
 /// command on it. `None` elsewhere.
@@ -4739,6 +4897,7 @@ fn run_realization(
     let imported = is_imported_const(env, &for_const);
     // `RealizationContext` is private: its saved environment is one
     let renv = LeanEnvironment::from_obj(ctx.env().clone().into_obj());
+    let renv = with_states_since(renv, env);
     // realizations may recursively realize other constants for `forConst`
     let local = local_realization_ctxs(&renv)
         .clone()
