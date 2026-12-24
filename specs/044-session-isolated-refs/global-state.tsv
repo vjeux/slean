@@ -2729,6 +2729,7 @@ slean-lean	elab::term::term_elab_m	TLS_DIRECT_TERM_ELABS	thread-local	immutable	
 slean-lean	env::digest_of::DigestOf::value	OTHERS	atomic	process	a counter: an object that a digest can't tell has a number of its own, equal to no other
 slean-lean	env::environment	MOVING	lock	immutable	guards nothing kept: one environment's realized values move at a time (spec 017 FR72)
 slean-lean	env::environment	READ_BY_LEAN	lock	process	a command's own table of derived facts, by the address of its reference, which it holds (spec 034 FR15): found through that command's environments alone
+slean-lean	env::environment	MADE_OF	lock	session-scoped	a SessionLocal: what the values realized for a file's own constants were made of, by their addresses, each held (spec 043 FR27)
 slean-lean	env::native_slean	PROOF_ENTRIES	lock	session-scoped	a SessionLocal: the proof terms each session's module stores (spec 017 FR48)
 slean-lean	env::pack_read	DEFERRED_OPEN	thread-local	immutable	spec 003 FR22: the packs this thread builds deferred entries from, by spec 017 FR74's key: the same pack whatever ran before
 slean-lean	env::pack_read	READING	thread-local	thread	a flag of this thread, set and cleared around its own import's reads (spec 017 FR72)

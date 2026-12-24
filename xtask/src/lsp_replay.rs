@@ -34,7 +34,9 @@ pub const USAGE: &str =
       each --env to its environment. The server's fast reports (spec 031 FR99) are counted from
       its log, and a full run that contradicted one fails the run.
       With --versions, each file (or each `.lean` file of a directory) holds its versions, between
-      `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits. It may start
+      `-- lsp-edits: next version` lines (tests/lsp-edits), instead of random edits. A line says more of
+      its version behind a comma: `spliced`, or `spliced N` with how many commands; `answered fast`; and
+      `after N ms`, sent that long after the version before, which isn't waited for. A file may start
       with a module they import, from a line `-- lsp-edits: module NAME` to a line
       `-- lsp-edits: first version`: each server's `lean` compiles it first. A file whose commands
       change what their process keeps (a global reference) says `-- lsp-edits: after the same
@@ -506,14 +508,32 @@ pub(crate) fn hover_positions(text: &str) -> Vec<(u64, u64)> {
     out
 }
 
-/// spec 043 FR12: which versions of a scenario file are marked `spliced` (their
-/// `-- lsp-edits: next version` line says so): the server must take their later commands from
-/// the version before.
-pub(crate) fn splice_marks(text: &str) -> Vec<bool> {
-    let mut out = vec![false];
+/// What a version's `-- lsp-edits: next version` line says of it.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub(crate) struct Marks {
+    /// spec 043 FR12: `spliced`: the server must take later commands from an earlier version, and as many as a number
+    /// behind it says, so that it elaborates no other.
+    spliced: Option<Option<u64>>,
+    /// `after N ms`: it's sent that long after the version before, which nobody waits for.
+    after: Option<Duration>,
+}
+
+/// The marks of a scenario file's versions.
+pub(crate) fn marks(text: &str) -> Vec<Marks> {
+    let mut out = vec![Marks::default()];
     for line in text.lines() {
         if let Some(rest) = line.trim_end().strip_prefix("-- lsp-edits: next version") {
-            out.push(rest.contains("spliced"));
+            let mut mark = Marks::default();
+            for said in rest.split(", ") {
+                let words: Vec<&str> = said.split(' ').collect();
+                match words[..] {
+                    ["spliced"] => mark.spliced = Some(None),
+                    ["spliced", n] => mark.spliced = Some(n.parse().ok()),
+                    ["after", n, "ms"] => mark.after = n.parse().ok().map(Duration::from_millis),
+                    _ => {}
+                }
+            }
+            out.push(mark);
         }
     }
     out
@@ -723,8 +743,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             .to_path_buf();
         let original =
             std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-        let spliced_marks = if versions_mode {
-            splice_marks(&original)
+        let marks = if versions_mode {
+            marks(&original)
         } else {
             Vec::new()
         };
@@ -764,15 +784,18 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mut lsp = Lsp::start(&bin, &server_args, &scratch, &session_env, Some(&log))?;
         lsp.initialize(&scratch, timeout)?;
         let mut session_versions = Vec::new();
+        // How long after a version the next one is sent, where nobody waits for the version.
+        let overlap = |k: usize| {
+            let overlaps = rapid.filter(|_| rapid_should_overlap(k, texts.len()));
+            overlaps.or(marks.get(k + 1).and_then(|next| next.after))
+        };
         for (k, (kind, desc, text)) in texts.iter().enumerate() {
             let version = k as u64 + 1;
             let sent = Instant::now();
             lsp.send_version(&uri, version, text)?;
-            if let Some(gap) = rapid
-                && rapid_should_overlap(k, texts.len())
-            {
+            if let Some(gap) = overlap(k) {
                 lsp.drain_for(gap)
-                    .map_err(|e| format!("{} version {k} ({desc}, --rapid): {e}", rel.display()))?;
+                    .map_err(|e| format!("{} version {k} ({desc}): {e}", rel.display()))?;
                 continue;
             }
             let (took, diagnostics) = lsp
@@ -867,13 +890,17 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         // process keeps: a fresh one's answers are those of a process that kept nothing yet.
         let same_edits = original.contains("\n-- lsp-edits: after the same edits\n");
         let mut edited: Option<Lsp> = None;
+        let mut given = 0;
         for (k, kind, desc, took, diagnostics, hovered, hovers_ms) in session_versions {
             let decision = fast_versions.get(&(k as u64 + 1)).cloned();
-            if rapid.is_none() && spliced_marks.get(k).copied().unwrap_or(false) {
+            if rapid.is_none()
+                && let Some(count) = marks.get(k).and_then(|m| m.spliced)
+            {
+                let expected = count.map_or("spliced ".to_string(), |n| format!("spliced {n} "));
                 let spliced = splice_versions.get(&(k as u64 + 1));
-                if !spliced.is_some_and(|w| w.starts_with("spliced ")) {
+                if !spliced.is_some_and(|w| w.starts_with(&expected)) {
                     expected_spliced.push(format!(
-                        "{} version {}: {}",
+                        "{} version {}, {expected}: {}",
                         rel.display(),
                         k + 1,
                         spliced.map_or("no decision", |w| w.as_str())
@@ -895,15 +922,23 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
             let mismatch = if compare && (!same_edits || reference != bin) {
                 // A fresh server opening the same text, or the one given the versions before it.
-                let (mut fresh, version) = match edited.take() {
-                    Some(server) => (server, k as u64 + 1),
+                let mut fresh = match edited.take() {
+                    Some(server) => server,
                     None => {
                         let mut server =
                             Lsp::start(&reference, &server_args, &scratch, &fresh_env, None)?;
                         server.initialize(&scratch, timeout)?;
-                        (server, 1)
+                        server
                     }
                 };
+                let version = if same_edits { k as u64 + 1 } else { 1 };
+                if same_edits {
+                    // (those that nobody waited for too)
+                    for j in std::mem::replace(&mut given, k + 1)..k {
+                        fresh.send_version(&uri, j as u64 + 1, &texts[j].2)?;
+                        fresh.drain_for(overlap(j).unwrap_or_default())?;
+                    }
+                }
                 fresh.send_version(&uri, version, &texts[k].2)?;
                 let (_, cold) = fresh.processed(&uri, version, Instant::now(), timeout)?;
                 let positions = hover_positions(&texts[k].2);
@@ -1123,6 +1158,16 @@ mod tests {
         let texts: Vec<&str> = v.iter().map(|x| x.2.as_str()).collect();
         assert_eq!(kinds, ["original", "version", "marked fast"]);
         assert_eq!(texts, ["a\n", "b\n", "c\n"]);
+        let next = "-- lsp-edits: next version";
+        let said = marks(&format!(
+            "a\n{next}\nb\n{next}, after 50 ms, spliced 7\nc\n{next}, spliced\n"
+        ));
+        assert_eq!(said[..2], [Marks::default(), Marks::default()]);
+        assert_eq!(
+            (said[2].spliced, said[2].after),
+            (Some(Some(7)), Some(Duration::from_millis(50)))
+        );
+        assert_eq!((said[3].spliced, said[3].after), (Some(None), None));
         assert_eq!(split_module("a\n"), Ok((None, "a\n")));
         assert_eq!(
             split_module("-- lsp-edits: module M\nm\n-- lsp-edits: first version\na\n"),

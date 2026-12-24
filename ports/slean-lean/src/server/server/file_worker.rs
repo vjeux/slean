@@ -296,7 +296,7 @@ pub fn update_document(
     let r = state_ref(st);
     let _ = slean_init::system::init::system::cancel_token::set(r.get().reporter_cancel_tk());
     // spec 043 FR12: the later commands taken from the kept version when they read no change.
-    fast_report::arm_splice(meta.text(), meta.version().to_u64().unwrap_or(0));
+    let edit = fast_report::arm_splice(meta.text(), meta.version().to_u64().unwrap_or(0));
     let input = crate::server::server::utils::document_meta_mk_input_context(meta.clone());
     let init_snap = lean_types::lean::language::lean::types::HeaderParsedSnapshot::from_obj(
         crate::server::support::run_base_io(ctx.processor(), vec![input.into_obj()]),
@@ -306,6 +306,7 @@ pub fn update_document(
         meta.text().source().as_str(),
         &init_snap,
         ctx.cmdline_opts(),
+        edit,
     );
     let doc = crate::server::server::file_worker::utils::editable_document_core_update(
         r.get().doc().to_editable_document_core().clone(),

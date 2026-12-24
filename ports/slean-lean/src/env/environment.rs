@@ -4986,6 +4986,7 @@ fn run_realization(
     prom: &lean_types::init::system::promise::Promise<Obj>,
 ) -> Obj {
     use lean_types::lean::environment::RealizationContextApi;
+    let imported = is_imported_const(env, &for_const);
     // `RealizationContext` is private: its saved environment is one
     let renv = LeanEnvironment::from_obj(ctx.env().clone().into_obj());
     // realizations may recursively realize other constants for `forConst`
@@ -4995,13 +4996,160 @@ fn run_realization(
     let renv = renv
         .with_local_realization_ctx_map(local.into_obj())
         .with_import_realization_ctx_q(env.import_realization_ctx_q().clone());
-    let res = Closure::cast_ref(realize).apply3(
-        renv.into_obj(),
-        ctx.opts().clone().into_obj(),
-        Obj::boxed(0),
-    );
+    let (renv, opts) = (renv.into_obj(), ctx.opts().clone().into_obj());
+    let run = || Closure::cast_ref(realize).apply3(renv, opts, Obj::boxed(0));
+    let res = match imported {
+        true => run(),
+        false => {
+            let (res, of) = slean_record::noting(run);
+            if let Some(of) = of {
+                note_made_of(&res, of);
+            }
+            res
+        }
+    };
     lean_types::externs::init::system::promise::resolve(res.clone(), prom);
     res
+}
+
+/// spec 043 FR27: what the values realized for a file's own constants were made of, by their addresses, each with the value:
+/// nothing else is at that address meanwhile.
+type MadeOf =
+    std::collections::HashMap<usize, (lean_obj::Shared<Obj>, std::sync::Arc<slean_record::Noted>)>;
+static MADE_OF: lean_obj::session::SessionLocal<
+    crate::sync::Mutex<slean_rt::containers::regions::Kept<MadeOf>>,
+> = lean_obj::session::SessionLocal::new();
+
+/// `v`, a value just realized for a constant of the file, was made of `of`.
+fn note_made_of(v: &Obj, of: std::sync::Arc<slean_record::Noted>) {
+    let mut gone = Vec::new();
+    MADE_OF.with(|all| {
+        let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
+        let all = all.get_or_insert_with(MadeOf::new);
+        if all.len().is_power_of_two() {
+            // (those that nothing else has any more)
+            gone.extend(
+                all.extract_if(|_, (v, _)| v.get().is_likely_unshared())
+                    .map(|(_, x)| x),
+            );
+        }
+        gone.extend(all.insert(v.addr(), (lean_obj::Shared::new(v.clone()), of)));
+    });
+    // (after the lock: a value's end may run code)
+    drop(gone);
+}
+
+/// The command being elaborated is given `v`, which was realized for a constant of the file before: it has read what `v`
+/// was made of, any constant's body where nobody noted that (a loaded snapshot's values).
+fn given_realized(v: &Obj) {
+    if !slean_record::active() {
+        return;
+    }
+    let of = MADE_OF.with(|all| {
+        let all = all.lock().unwrap_or_else(|e| e.into_inner());
+        let of = all.current().and_then(|all| all.get(&v.addr()));
+        of.map(|(_, of)| of.clone())
+    });
+    match of {
+        Some(of) => slean_record::given(&of),
+        None => slean_record::record_consts(ConstPart::Body),
+    }
+}
+
+/// Which constants can have something realized in an environment (`localRealizationCtxMap`).
+type Contexts = NameMapOf<RealizationContext>;
+
+/// spec 043 FR27: the realization contexts below an edit, for the environments that are given back. Lean keeps with each
+/// constant the environment it was declared in, and works out in it what is asked of the constant later. Each context of
+/// a constant below the edit is made again: its environment has the edited constants as they are now, and nothing is
+/// worked out in it yet.
+pub(crate) struct LaterContexts<'a> {
+    /// Those above the end of the edited commands, as they were.
+    old: Contexts,
+    /// What stands for each map met so far, by its address, with the map itself, so that no other gets the address.
+    made: std::cell::RefCell<std::collections::HashMap<usize, (Contexts, Contexts)>>,
+    /// Puts the edited constants into an environment, but for its contexts.
+    patch: &'a dyn Fn(&LeanEnvironment) -> Result<LeanEnvironment, String>,
+}
+
+impl<'a> LaterContexts<'a> {
+    /// The state at the end of the edited commands was `before` and is `now`.
+    pub(crate) fn new(
+        before: &LeanEnvironment,
+        now: &LeanEnvironment,
+        patch: &'a dyn Fn(&LeanEnvironment) -> Result<LeanEnvironment, String>,
+    ) -> Result<LaterContexts<'a>, String> {
+        let old = local_realization_ctxs(before).clone();
+        let now = local_realization_ctxs(now).clone();
+        if old.size() != now.size()
+            || !old.foldl(true, |all, k, _| all && now.contains(quick_cmp, k))
+        {
+            return Err(
+                "other constants of the edited commands can have something realized".into(),
+            );
+        }
+        let made = std::cell::RefCell::new([(old.as_obj().addr(), (old.clone(), now))].into());
+        Ok(LaterContexts { old, made, patch })
+    }
+
+    /// `env`, of a command below the edit, with these.
+    pub(crate) fn of(&self, env: LeanEnvironment) -> Result<LeanEnvironment, String> {
+        let contexts_of = |ctx: &RealizationContext| {
+            local_realization_ctxs(LeanEnvironment::cast_ref(ctx.env().as_obj())).clone()
+        };
+        let made = |of: &Contexts| {
+            let made = self.made.borrow();
+            made.get(&of.as_obj().addr()).map(|(_, now)| now.clone())
+        };
+        let mut at = local_realization_ctxs(&env).clone();
+        let mut now = made(&at);
+        // A context's environment has those that were there before it. So from the last one on they lead up to a map that
+        // was met before, the one at the end of the edited commands if no other. The last ones are of the last constants;
+        // where they aren't, all are looked through.
+        let (consts, all) = (env.async_consts_map().private(), at.clone());
+        let consts = consts
+            .rev_list()
+            .iter()
+            .map(|c| c.const_info().name().clone());
+        let every = || {
+            all.foldl(Vec::new(), |mut names, name, _| {
+                names.push(name.clone());
+                names
+            })
+        };
+        let mut names = consts.chain(std::iter::once_with(every).flatten());
+        let (mut met, mut left) = (Vec::new(), Vec::new());
+        while now.is_none() {
+            let is_last = |(before, ..): &(Contexts, _, _)| before.size() + 1 == at.size();
+            let Some(i) = met.iter().position(is_last) else {
+                let Some(name) = names.next() else { break };
+                if let Some(ctx) = at
+                    .get(quick_cmp, &name)
+                    .filter(|_| !self.old.contains(quick_cmp, &name))
+                {
+                    met.push((contexts_of(ctx), name, ctx.clone()));
+                }
+                continue;
+            };
+            let (before, name, ctx) = met.swap_remove(i);
+            now = made(&before);
+            left.push((std::mem::replace(&mut at, before), name, ctx));
+        }
+        let mut now = now.ok_or("a later command's realizations aren't the file's")?;
+        while let Some((at, name, ctx)) = left.pop() {
+            let env = (self.patch)(LeanEnvironment::cast_ref(ctx.env().as_obj()))?;
+            let env = env.with_local_realization_ctx_map(now.clone().into_obj());
+            let ctx = RealizationContext::mk(
+                lean_types::init::core::NonScalar::from_obj(env.into_obj()),
+                ctx.opts().clone(),
+                realize_map_ref(),
+            );
+            now = now.insert(quick_cmp, name, ctx);
+            let made = (at.clone(), now.clone());
+            self.made.borrow_mut().insert(at.as_obj().addr(), made);
+        }
+        Ok(env.with_local_realization_ctx_map(now.into_obj()))
+    }
 }
 
 /// `Environment.realizeValue env forConst key realize` (its `BEq`, `Hashable` and `TypeName`
@@ -5141,7 +5289,13 @@ pub fn realize_value(
     let res = match (existing, prom) {
         (None, Some(prom)) => run_realization(&env, for_const, &ctx, &realize, &prom),
         // (another thread's: a promise of ours is dropped unresolved, one realization per key)
-        (Some(t), _) => lean_obj::LTask::<Obj>::cast_ref(&t).get().clone(),
+        (Some(t), _) => {
+            let res = lean_obj::LTask::<Obj>::cast_ref(&t).get().clone();
+            if !imported {
+                given_realized(&res);
+            }
+            res
+        }
         (None, None) => unreachable!("a key put without its promise"),
     };
     lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
@@ -6564,16 +6718,55 @@ pub mod derived;
 
 // ----- spec 043: the state a batch run with `--incr-load` ends with, patched -----
 
+/// Lists of constants with one of them replaced, by the address of the list as it was and the constant put there, each with
+/// that list, so that no other gets the address. A command's list goes on as the list of the command before it: it does
+/// here too, and only what the command added is made anew.
+#[derive(Default)]
+pub(crate) struct ReplacedLists(
+    std::cell::RefCell<std::collections::HashMap<(usize, usize), [List<AsyncConst>; 2]>>,
+);
+
+impl ReplacedLists {
+    /// `list` with `c` in the place of the constant of its name.
+    fn replace(&self, list: &List<AsyncConst>, c: &AsyncConst) -> Result<List<AsyncConst>, String> {
+        let mut known = self.0.borrow_mut();
+        let key = |list: &List<AsyncConst>| (list.as_obj().addr(), c.as_obj().addr());
+        let (mut before, mut rest) = (Vec::new(), list.clone());
+        let mut now = loop {
+            if let Some([_, now]) = known.get(&key(&rest)) {
+                break now.clone();
+            }
+            let lean_types::containers::ListView::Cons { head, tail } = rest.view() else {
+                let name = name_str_of(c.const_info().name());
+                return Err(format!("{name} is not in the asynchronous constants' list"));
+            };
+            if head.const_info().name() == c.const_info().name() {
+                break List::cons(c.clone(), tail.clone());
+            }
+            before.push(head.clone());
+            let tail = tail.clone();
+            rest = tail;
+        };
+        for head in before.into_iter().rev() {
+            now = List::cons(head, now);
+        }
+        known.insert(key(list), [list.clone(), now.clone()]);
+        Ok(now)
+    }
+}
+
 /// spec 043 FR3: `old` with the local constants `names` as `new` holds them, in every map that
 /// holds a local constant: the asynchronous constants (private and public), the base kernel
 /// environments (private and public) and the checked one. The state a run whose later commands
 /// come from its snapshot ends with is the snapshot's, with the edited commands' constants (a
-/// theorem's new proof) in place of the snapshot's. `Err` when a constant is not held by the same
-/// maps in both, or the checked environment of either is not computed.
+/// theorem's new proof) in place of the snapshot's, those that were realized in the edited commands with them. `Err` when
+/// a constant is not held by the same maps in both, or the checked environment of either is not computed. `lists` is one
+/// for all states of a run.
 pub(crate) fn replace_local_constants(
     old: LeanEnvironment,
     new: &LeanEnvironment,
     names: &[Name],
+    lists: &ReplacedLists,
 ) -> Result<LeanEnvironment, String> {
     let mut env = old;
     for n in names {
@@ -6593,7 +6786,7 @@ pub(crate) fn replace_local_constants(
             ) {
                 (false, None) => {}
                 (true, Some(c)) => {
-                    let ac = async_consts_replace(oac, c.clone())?;
+                    let ac = async_consts_replace(oac, c.clone(), lists)?;
                     env = env.update_async_consts_map(|m| {
                         if public {
                             m.with_public(ac)
@@ -6661,37 +6854,40 @@ pub(crate) fn replace_local_constants(
             }
         }
     }
-    Ok(env)
+    let (mut all, realized) = {
+        let of = |e: &LeanEnvironment| {
+            NameMapOf::<AsyncConst>::cast_ref(e.all_realizations().get()).clone()
+        };
+        (of(&env), of(new))
+    };
+    let mut any = false;
+    for n in names {
+        match (all.contains(quick_cmp, n), realized.get(quick_cmp, n)) {
+            (false, None) => {}
+            (true, Some(c)) => {
+                all = all.insert(quick_cmp, n.clone(), c.clone());
+                any = true;
+            }
+            _ => {
+                return Err(format!("{} was realized in one run only", name_str_of(n)));
+            }
+        }
+    }
+    Ok(match any {
+        true => env.with_all_realizations(Task::pure(all.into_obj())),
+        false => env,
+    })
 }
 
 /// `aconsts` with the constant of `c`'s name replaced by `c`, in its map, its list (its place
 /// kept) and its trie of user names; `Err` when `aconsts` does not hold it directly.
-fn async_consts_replace(aconsts: AsyncConsts, c: AsyncConst) -> Result<AsyncConsts, String> {
+fn async_consts_replace(
+    aconsts: AsyncConsts,
+    c: AsyncConst,
+    lists: &ReplacedLists,
+) -> Result<AsyncConsts, String> {
     let name = c.const_info().name().clone();
-    let mut prefix = Vec::new();
-    let mut rest = aconsts.rev_list().clone();
-    let tail = loop {
-        let next = match rest.view() {
-            lean_types::containers::ListView::Nil => {
-                return Err(format!(
-                    "{} is not in the asynchronous constants' list",
-                    name_str_of(&name)
-                ));
-            }
-            lean_types::containers::ListView::Cons { head, tail } => {
-                if quick_cmp(head.const_info().name(), &name) == std::cmp::Ordering::Equal {
-                    break tail.clone();
-                }
-                prefix.push(head.clone());
-                tail.clone()
-            }
-        };
-        rest = next;
-    };
-    let mut list = List::cons(c.clone(), tail);
-    for h in prefix.into_iter().rev() {
-        list = List::cons(h, list);
-    }
+    let list = lists.replace(aconsts.rev_list(), &c)?;
     let map = NameMapOf::<AsyncConst>::cast_ref(aconsts.map())
         .clone()
         .insert(quick_cmp, name.clone(), c.clone());
