@@ -2793,6 +2793,16 @@ fn smoke(tc: &Path, work: &Path, emulated: bool) -> Result<Vec<String>, String> 
             vec![],
             None,
         ),
+        // (what `lake env` puts into the environment is a list of paths, which each system joins in its own way)
+        (
+            "lake env lean Main.lean (which imports a module of the package)",
+            bin_tool("lake"),
+            vec!["env", "lean", "Main.lean"],
+            proj.as_path(),
+            vec![],
+            vec![],
+            None,
+        ),
         (
             "lean SmokeRuntime.lean (#eval Cranelift JIT + Task.spawn)",
             bin_tool("lean"),
