@@ -93,7 +93,7 @@ pub fn list_map_m_loop(inst: Monad<Obj>, f: Obj, l: List<Obj>, acc: List<Obj>) -
 
 /// Whether a `ForInStep` is `done b` (tag 0; `yield b` is tag 1), and its `b`, the step let go of (a
 /// `b` held by nothing else is updated in place by the loop's next step).
-pub(crate) fn for_in_step(step: Obj) -> (bool, Obj) {
+pub fn for_in_step(step: Obj) -> (bool, Obj) {
     let c = step.ctor().expect("ForInStep");
     (c.tag() == 0, c.field(0).clone())
 }
