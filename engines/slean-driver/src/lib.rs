@@ -206,6 +206,7 @@ fn run() -> i32 {
         let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
         return 0;
     }
+    slean_rt::init::prepare_console();
     // spec 044 FR41: where the build that started this process has its runs noted
     slean_rt::runs::read_environment();
     // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it
