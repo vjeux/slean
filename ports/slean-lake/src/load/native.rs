@@ -581,7 +581,12 @@ mod tests {
         let ws = std::env::temp_dir().join(format!("slean-path-dep-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&ws);
         std::fs::create_dir_all(ws.join("dep")).unwrap();
-        let ws = std::fs::canonicalize(&ws).unwrap();
+        // (Windows has another form for a real path, which Lake is never given)
+        let ws = if cfg!(windows) {
+            ws
+        } else {
+            std::fs::canonicalize(&ws).unwrap()
+        };
         std::fs::write(ws.join("dep/lakefile.toml"), "name = \"dep\"\n").unwrap();
         let manifest = ws.join("lake-manifest.json");
         std::fs::write(

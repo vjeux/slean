@@ -11,6 +11,7 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
+use slean_init::system::init::system::file_path::join;
 use slean_rt::containers::HashMapExt;
 
 /// `sortExprs es lt`: the expressions sorted by `Expr.lt` (decreasing when `lt` is `false`), and
@@ -71,14 +72,6 @@ pub fn has_unused_forall_binders_where(p: Obj, e: Expr) -> bool {
     }
 }
 
-/// `FilePath.join p sub` (`p / sub`): `sub` when it is absolute.
-fn join(p: &str, sub: &str) -> String {
-    if sub.starts_with('/') {
-        sub.to_owned()
-    } else {
-        format!("{p}/{sub}")
-    }
-}
 /// `determineLakePath`: `$LAKE`, else `$LEAN_SYSROOT/bin/lake`, else `lake` next to this binary.
 #[lean_obj::lean_export("Lean.determineLakePath", io, boxed)]
 pub fn determine_lake_path() -> Result<FilePath, IoError> {
@@ -90,12 +83,10 @@ pub fn determine_lake_path() -> Result<FilePath, IoError> {
     if let Some(p) = env("LAKE") {
         return Ok(FilePath::mk(p));
     }
-    let path = match env("LEAN_SYSROOT") {
-        Some(sysroot) => join(&join(sysroot.as_str(), "bin"), "lake"),
-        None => {
-            let dir = slean_init::system::init::system::io::app_dir()?;
-            join(dir.to_string().as_str(), "lake")
-        }
+    let file = |name: &str| FilePath::mk(LString::new(name));
+    let dir = match env("LEAN_SYSROOT") {
+        Some(sysroot) => join(FilePath::mk(sysroot), file("bin")),
+        None => slean_init::system::init::system::io::app_dir()?,
     };
-    Ok(FilePath::mk(LString::new(&path)))
+    Ok(join(dir, file("lake")))
 }
