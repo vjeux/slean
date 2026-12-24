@@ -1041,7 +1041,7 @@ use crate::lean_std::data::d_hash_map::basic::DHashMapApi as _;
 use crate::lean_std::data::d_hash_map::internal::assoc_list::basic::{AssocList, AssocListView};
 use crate::lean_std::data::d_hash_map::raw_def::RawApi as _;
 use crate::lean_std::data::hash_map::basic::{HashMap, HashMapApi as _};
-use crate::{List, ListApi as _, Prod, ProdApi as _};
+use crate::{Prod, ProdApi as _};
 /// `instance [BEq α] [Hashable α] [Repr α] [Repr β] : Repr (HashMap α β)` (Std/Data/HashMap/
 /// Basic.lean): `Std.HashMap.ofList` of `m.toList`, its argument at `max_prec`. `toList` is
 /// `foldRev` consing each mapping: the buckets in order, each bucket's list in order.
@@ -1061,7 +1061,7 @@ impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for HashMap<K, V
         crate::derive::add_app_paren(
             app(
                 text("Std.HashMap.ofList "),
-                List::from_vec(pairs).repr_prec::<R>(crate::derive::MAX_PREC),
+                crate::derive::list_of_any::<R, _>(pairs.into_iter().map(crate::derive::PairOfAny)),
             ),
             prec,
         )
@@ -1070,7 +1070,8 @@ impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for HashMap<K, V
 
 use crate::lean_std::data::tree_set::basic::{TreeSet, TreeSetApi as _};
 /// `instance [Repr α] : Repr (TreeSet α cmp)` (Std/Data/TreeSet/Basic.lean): `Std.TreeSet.ofList`
-/// of `repr m.toList` (at precedence 0), the elements in order.
+/// of `repr m.toList`, the elements in order. `α` is any type there, so a set of numbers isn't shown as a
+/// `List Nat` is.
 impl<T: Repr + lean_obj::Value> Repr for TreeSet<T> {
     fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
         fn keys<T: lean_obj::Value>(t: &Impl<T, lean_obj::Obj>, out: &mut Vec<T>) {
@@ -1085,7 +1086,7 @@ impl<T: Repr + lean_obj::Value> Repr for TreeSet<T> {
         crate::derive::add_app_paren(
             app(
                 text("Std.TreeSet.ofList "),
-                List::from_vec(ks).repr_prec::<R>(0),
+                crate::derive::list_of_any::<R, T>(ks.into_iter()),
             ),
             prec,
         )
@@ -1141,7 +1142,7 @@ impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for SMap<K, V> {
         pairs.reverse();
         crate::derive::add_app_paren(
             app(
-                List::from_vec(pairs).repr_prec::<R>(crate::derive::MAX_PREC),
+                crate::derive::list_of_any::<R, _>(pairs.into_iter().map(crate::derive::PairOfAny)),
                 text(".toSMap"),
             ),
             prec,
@@ -1172,7 +1173,7 @@ impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for TreeMap<K, V
         crate::derive::add_app_paren(
             app(
                 text("Std.TreeMap.ofList "),
-                List::from_vec(es).repr_prec::<R>(0),
+                crate::derive::list_of_any::<R, _>(es.into_iter().map(crate::derive::PairOfAny)),
             ),
             prec,
         )
