@@ -653,7 +653,7 @@ pub fn is_option_fixpoint(
     };
     if !crate::data::vocab::declaration::has_value(&defn, false) {
         crate::sym::sym_m::lean_panic(&format!(
-            "PANIC at {IS_OPTION_FIXPOINT} Lean.Elab.PreDefinition.PartialFixpoint.Induction:430:2: assertion violation: defnInfo.hasValue\n  "
+            "PANIC at {IS_OPTION_FIXPOINT} Lean.Elab.PreDefinition.PartialFixpoint.Induction:433:2: assertion violation: defnInfo.hasValue\n  "
         ));
         return false;
     }
@@ -668,7 +668,7 @@ pub fn is_option_fixpoint(
     else {
         let s = slean_leanobj::print::dbg_to_string(&value);
         crate::sym::sym_m::lean_panic(&format!(
-            "PANIC at {IS_OPTION_FIXPOINT} Lean.Elab.PreDefinition.PartialFixpoint.Induction:433:48: isOptionFixpoint: unexpected value {}",
+            "PANIC at {IS_OPTION_FIXPOINT} Lean.Elab.PreDefinition.PartialFixpoint.Induction:436:48: isOptionFixpoint: unexpected value {}",
             s.as_str()
         ));
         return false;

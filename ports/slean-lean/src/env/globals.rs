@@ -927,7 +927,7 @@ pub fn core_report_violation(
     opts: lean_types::lean::data::options::Options,
 ) -> lean_types::lean::data::options::Options {
     const MSG: &str = "PANIC at Lean.Core.instMonadWithOptionsCoreM.reportViolation \
-        Lean.CoreM:445:4: `withOptions` called inside a computation recording its dependencies; \
+        Lean.CoreM:484:4: `withOptions` called inside a computation recording its dependencies; \
         a transformer may derive a recorded option's value from the ambient options, which the \
         dependency log does not capture. Use `Lean.withSetOption` for a value independent of the \
         ambient options";

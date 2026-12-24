@@ -241,7 +241,7 @@ fn get_state_impl_panic(inst: &Inhabited<Obj>) -> Obj {
         inst,
         lean_obj::LString::new(
             "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.getStateImpl \
-             Lean.Environment:1611:4: invalid environment extension has been accessed",
+             Lean.Environment:1634:4: invalid environment extension has been accessed",
         ),
     )
 }
@@ -2592,7 +2592,7 @@ pub fn mk_fallback_const_info(const_name: Name, kind: ConstantKind) -> ConstantI
             };
             let msg = format!(
                 "PANIC at _private.Lean.Environment.0.Lean.Environment.mkFallbackConstInfo \
-                 Lean.Environment:1153:11: unsupported constant kind Lean.ConstantKind.{ctor}"
+                 Lean.Environment:1176:11: unsupported constant kind Lean.ConstantKind.{ctor}"
             );
             lean_types::externs::init::prelude::panic_core(
                 &Inhabited::mk(ConstantInfo::from_obj(
@@ -2652,7 +2652,7 @@ pub fn add_decl_core(
         let Some(info) = kenv.constants_unrecorded().find_prime(n).cloned() else {
             // `unreachable!`, whose default is `pure ()`: the loop goes on
             let (module, decl) = ("Lean.Environment", "Lean.Environment.addDeclCore");
-            crate::data::panic::unreachable_at(Obj::boxed(0), module, decl, 858, 47);
+            crate::data::panic::unreachable_at(Obj::boxed(0), module, decl, 885, 47);
             continue;
         };
         env = add_sync_async_const(env, info);
@@ -3550,7 +3550,7 @@ pub fn promise_checked_result_commit_checked(
             &Inhabited::mk(Obj::boxed(0)),
             lean_obj::LString::new(
                 "PANIC at Lean.Environment.PromiseCheckedResult.commitChecked \
-                 Lean.Environment:1097:2: assertion violation: env.asyncCtx?.isSome\n  ",
+                 Lean.Environment:1120:2: assertion violation: env.asyncCtx?.isSome\n  ",
             ),
         );
         return Obj::boxed(0);
@@ -6491,7 +6491,7 @@ pub fn panic_unrecorded_read(
     use lean_types::lean::environment::EnvExtensionApi;
     let msg = format!(
         "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.panicUnrecordedRead \
-         Lean.Environment:1616:2: environment extension `{}` (index {}) read while recording \
+         Lean.Environment:1639:2: environment extension `{}` (index {}) read while recording \
          dependencies, but it neither logs its writes (`logWrites`) nor is generation-tracked and \
          read with `(genRecorded := true)` (see `Environment.isRecordingDeps`)",
         ext_name_string(ext),
@@ -6506,7 +6506,7 @@ pub fn panic_unrecorded_read(
 pub fn panic_unlogged_write(ext: EnvExtension<Obj>, env: &LeanEnvironment) -> LeanEnvironment {
     let msg = format!(
         "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite \
-         Lean.Environment:1692:2: environment extension `{}` logs writes, so a write must name \
+         Lean.Environment:1715:2: environment extension `{}` logs writes, so a write must name \
          its declaration (`log := .decl`) or be marked `.unlogged`",
         ext_name_string(&ext)
     );
