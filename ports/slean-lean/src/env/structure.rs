@@ -808,10 +808,13 @@ pub mod set_parents {
 /// parents (compiled) and the result cached with `setStructureResolutionOrder`.
 pub mod resolution_order {
     use super::*;
+    use crate::data::monad::{Dict, done, go_on, state, state_parts};
     use lean_obj::closure::Closure;
+    use lean_types::Boxed;
     use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
     use lean_types::lean::environment::{MonadEnv, MonadEnvApi};
     use lean_types::lean::structure::StructureResolutionOrderResult;
+    use slean_init::core_data::init::data::array::basic::array_map_m_unsafe;
 
     lean_obj::import! {
         pap fn lam_0_pap() -> Closure = "l_Lean_computeStructureResolutionOrder___redArg___lam__0___boxed" / 1;
@@ -867,133 +870,220 @@ pub mod resolution_order {
         parents: LArray<Name>,
         relaxed: bool,
     ) -> Obj {
-        merge_loop(
-            inst_monad.into_obj(),
-            inst_env.into_obj(),
-            n,
-            parents,
-            relaxed,
-            0,
-            Vec::new(),
-        )
+        // `parentNames.mapM fun parentName => return (← computeStructureResolutionOrder parentName true).resolutionOrder`
+        let caps = vec![inst_monad.as_obj().clone(), inst_env.into_obj()];
+        let order = Closure::from_fn_with(caps, 1, |c, mut args| {
+            let (inst, env) = (
+                Monad::from_obj(c[0].clone()),
+                MonadEnv::from_obj(c[1].take()),
+            );
+            let parent = Name::from_obj(args[0].take());
+            let x = compute_structure_resolution_order(inst, env, parent, true);
+            Dict::of(&c[0]).bind_with(x, vec![c[0].clone()], |c, r| {
+                let order = StructureResolutionOrderResult::cast_ref(&r).resolution_order();
+                Dict::of(&c[0]).pure(order.clone().into_obj())
+            })
+        });
+        let names = LArray::from_obj(parents.clone().into_obj());
+        let orders = array_map_m_unsafe(inst_monad.clone(), order.into_obj(), names);
+        let caps = vec![
+            inst_monad.as_obj().clone(),
+            n.into_obj(),
+            parents.into_obj(),
+            Boxed::new(relaxed).into_obj(),
+        ];
+        Dict::new(&inst_monad).bind_with(orders, caps, |c, orders| {
+            merge_loop(&Dict::of(&c[MONAD]), orders, c)
+        })
     }
-    fn merge_loop(
-        monad: Obj,
-        env: Obj,
-        n: Name,
-        parents: LArray<Name>,
-        relaxed: bool,
-        i: usize,
-        acc: Vec<LArray<Name>>,
-    ) -> Obj {
-        let m = Monad::<Obj>::cast_ref(&monad);
-        let Some(p) = parents.get(i).cloned() else {
-            let p = m.to_applicative().to_pure().pure().clone();
-            let r = merge_orders(n, &parents, acc, relaxed);
-            return Closure::from_obj(p).into_apply2(Obj::boxed(0), r.into_obj());
-        };
-        let b = m.to_bind().bind().clone();
-        let x = compute_structure_resolution_order(
-            Monad::from_obj(monad.clone()),
-            MonadEnv::from_obj(env.clone()),
-            p,
-            true,
-        );
-        let k = Closure::from_fn_with(
-            vec![
-                monad,
-                env,
-                n.into_obj(),
-                parents.into_obj(),
-                Obj::boxed(relaxed as usize),
-                Obj::boxed(i + 1),
-                LArray::from_vec(acc).into_obj(),
-            ],
-            1,
-            |c, args| {
-                let r = StructureResolutionOrderResult::cast_ref(&args[0]);
-                let mut acc: Vec<LArray<Name>> = LArray::<LArray<Name>>::cast_ref(&c[6])
-                    .iter()
-                    .cloned()
-                    .collect();
-                acc.push(r.resolution_order().clone());
-                merge_loop(
-                    c[0].take(),
-                    c[1].take(),
-                    Name::cast_ref(&c[2]).clone(),
-                    LArray::<Name>::cast_ref(&c[3]).clone(),
-                    c[4].unbox() == Some(1),
-                    c[5].unbox().expect("index"),
-                    acc,
-                )
+    /// Where a [`merge_structure_resolution_orders`] is.
+    const MONAD: usize = 0;
+    const NAME: usize = 1;
+    const PARENTS: usize = 2;
+    const RELAXED: usize = 3;
+
+    /// The loop `while !resOrders.isEmpty do ..`, whose state is `(resOrders, resOrder, defects)`.
+    fn merge_loop(d: &Dict, parent_orders: Obj, caps: &[Obj]) -> Obj {
+        let parents = LArray::<Name>::cast_ref(&caps[PARENTS]);
+        let parent_orders = LArray::<LArray<Name>>::cast_ref(&parent_orders).iter();
+        let name = Name::cast_ref(&caps[NAME]).clone();
+        let first = MergeState::first(name, parents, parent_orders.cloned().collect());
+        let caps = vec![caps[PARENTS].clone(), caps[RELAXED].clone()];
+        let merged = d.repeat(0, first.into_obj(), caps, |d, c, _, s| {
+            let s = MergeState::of(s);
+            if s.orders.is_empty() {
+                return d.pure(done(s.into_obj()));
+            }
+            let caps = vec![d.inst(), c[0].clone(), c[1].clone(), s.clone().into_obj()];
+            d.bind_with(select_parent(d, &s.orders), caps, |c, selected| {
+                let (good, name) = Prod::<Boxed<bool>, Name>::from_obj(selected).into_pair();
+                let s = MergeState::of(c[3].take());
+                let strict = !good.get() && !Boxed::<bool>::cast_ref(&c[2]).get();
+                let next = s.with(LArray::cast_ref(&c[1]), &name, strict);
+                Dict::of(&c[0]).pure(go_on(next.into_obj()))
+            })
+        });
+        d.bind_with(merged, vec![d.inst()], |c, s| {
+            let s = MergeState::of(s);
+            let r = StructureResolutionOrderResult::mk(s.order, s.defects);
+            Dict::of(&c[0]).pure(r.into_obj())
+        })
+    }
+
+    type Defects = LArray<lean_types::lean::structure::StructureResolutionOrderConflict>;
+
+    /// The state of [`merge_loop`].
+    #[derive(Clone)]
+    struct MergeState {
+        orders: Vec<LArray<Name>>,
+        order: LArray<Name>,
+        defects: Defects,
+    }
+
+    impl MergeState {
+        fn first(n: Name, parents: &LArray<Name>, of_parents: Vec<LArray<Name>>) -> MergeState {
+            let orders = std::iter::once(parents.clone()).chain(of_parents);
+            MergeState {
+                orders: orders.filter(|o| !o.is_empty()).collect(),
+                order: LArray::from_vec(vec![n]),
+                defects: LArray::new(),
+            }
+        }
+        fn into_obj(self) -> Obj {
+            let rest = Prod::<LArray<Name>, Defects>::new(self.order, self.defects);
+            Prod::<LArray<LArray<Name>>, _>::new(LArray::from_vec(self.orders), rest).into_obj()
+        }
+        fn of(s: Obj) -> MergeState {
+            type State = Prod<LArray<LArray<Name>>, Prod<LArray<Name>, Defects>>;
+            let (orders, rest) = State::from_obj(s).into_pair();
+            let (order, defects) = rest.into_pair();
+            MergeState {
+                orders: orders.iter().cloned().collect(),
+                order,
+                defects,
+            }
+        }
+        /// After the round that took `name`; `strict`: as a conflict.
+        fn with(self, parents: &LArray<Name>, name: &Name, strict: bool) -> MergeState {
+            let mut defects = self.defects;
+            if strict {
+                defects = defects.push(conflict(parents, name, &self.orders));
+            }
+            let without = |o: &LArray<Name>| -> Vec<Name> {
+                o.iter().filter(|x| *x != name).cloned().collect()
+            };
+            let orders = self.orders.iter().map(without);
+            MergeState {
+                orders: orders
+                    .filter(|o| !o.is_empty())
+                    .map(LArray::from_vec)
+                    .collect(),
+                order: self.order.push(name.clone()),
+                defects,
+            }
+        }
+    }
+
+    /// `selectParent resOrders`: two loops over ranges, one in the other, that are left by a `return`.
+    fn select_parent(d: &Dict, orders: &[LArray<Name>]) -> Obj {
+        type Good = Prod<Boxed<bool>, Name>;
+        let orders = LArray::from_vec(orders.to_vec()).into_obj();
+        let unit = || Obj::boxed(0);
+        let n = LArray::<LArray<Name>>::cast_ref(&orders).len();
+        let outer = d.rounds(
+            0,
+            n,
+            state(None, unit()),
+            vec![orders.clone()],
+            |d, c, relax, _| {
+                let hi = LArray::<LArray<Name>>::cast_ref(&c[0]).len() - relax;
+                let caps = vec![c[0].clone(), Obj::boxed(relax)];
+                let inner = d.rounds(0, hi, state(None, Obj::boxed(0)), caps, |d, c, i, _| {
+                    let relax = c[1].unbox().expect("a round's number");
+                    let orders = LArray::<LArray<Name>>::cast_ref(&c[0]).as_slice();
+                    d.pure(match consistent_parent(orders, relax, i) {
+                        Some(parent) => {
+                            let good = Good::new(Boxed::new(relax == 0), parent).into_obj();
+                            done(state(Some(good), Obj::boxed(0)))
+                        }
+                        None => go_on(state(None, Obj::boxed(0))),
+                    })
+                });
+                d.bind_with(inner, vec![d.inst()], |c, s| {
+                    let next = match state_parts(s).0 {
+                        Some(r) => done(state(Some(r), Obj::boxed(0))),
+                        None => go_on(state(None, Obj::boxed(0))),
+                    };
+                    Dict::of(&c[0]).pure(next)
+                })
             },
         );
-        bind(&b, x, k.into_obj())
+        d.bind_with(outer, vec![d.inst(), orders], |c, s| {
+            // (no order is empty)
+            let first =
+                || LArray::<LArray<Name>>::cast_ref(&c[1]).as_slice()[0].as_slice()[0].clone();
+            let r = state_parts(s).0;
+            let r = r.unwrap_or_else(|| Good::new(Boxed::new(false), first()).into_obj());
+            Dict::of(&c[0]).pure(r)
+        })
     }
-    /// The `while` loop of `mergeStructureResolutionOrders`.
+
+    /// The parent that starts order `i`, where each other order, but for the last `relax`, has it at its start or not at all.
+    fn consistent_parent(orders: &[LArray<Name>], relax: usize, i: usize) -> Option<Name> {
+        let parent = &orders[i].as_slice()[0];
+        let consistent = |o: &LArray<Name>| o.as_slice()[1..].iter().all(|x| x != parent);
+        let others = orders[..i]
+            .iter()
+            .chain(&orders[i + 1..orders.len() - relax]);
+        others.into_iter().all(consistent).then(|| parent.clone())
+    }
+
+    /// What `mergeStructureResolutionOrders` writes down about a parent that is out of order.
+    fn conflict(
+        parents: &LArray<Name>,
+        name: &Name,
+        orders: &[LArray<Name>],
+    ) -> lean_types::lean::structure::StructureResolutionOrderConflict {
+        use lean_types::lean::structure::{
+            StructureResolutionOrderConflict, StructureResolutionOrderConflictApi as _,
+        };
+        let is_parent = |n: &Name| parents.iter().any(|p| p == n);
+        let mut conflicts: Vec<Name> = orders
+            .iter()
+            .filter(|o| o.as_slice()[1..].contains(name))
+            .map(|o| o.as_slice()[0].clone())
+            .collect();
+        conflicts.sort_by(|a, b| slean_leanobj::form::name_cmp(a, b));
+        conflicts.dedup();
+        let conflicts = conflicts.into_iter();
+        let conflicts = conflicts
+            .map(|c| Prod::new(Boxed::new(is_parent(&c)), c))
+            .collect();
+        StructureResolutionOrderConflict::mk(
+            is_parent(name),
+            name.clone(),
+            LArray::from_vec(conflicts),
+        )
+    }
+
+    /// [`merge_loop`] in Rust, for the `MetaM` handle below.
     pub(crate) fn merge_orders(
         n: Name,
         parents: &LArray<Name>,
         parent_orders: Vec<LArray<Name>>,
         relaxed: bool,
     ) -> StructureResolutionOrderResult {
-        use lean_types::lean::structure::{
-            StructureResolutionOrderConflict, StructureResolutionOrderConflictApi,
-        };
-        let parent_names: Vec<Name> = parents.iter().cloned().collect();
-        let mut res_orders: Vec<Vec<Name>> = std::iter::once(parent_names.clone())
-            .chain(parent_orders.iter().map(|o| o.iter().cloned().collect()))
-            .filter(|o: &Vec<Name>| !o.is_empty())
-            .collect();
-        let mut res_order = vec![n];
-        let mut defects = Vec::new();
-        while !res_orders.is_empty() {
-            let (good, name) = select_parent_pure(&res_orders);
-            if !(good || relaxed) {
-                let mut conflicts: Vec<Name> = res_orders
-                    .iter()
-                    .filter(|o| o.get(1..).unwrap_or(&[]).iter().any(|x| *x == name))
-                    .map(|o| o[0].clone())
-                    .collect();
-                conflicts.sort_by(|a, b| slean_leanobj::form::name_cmp(a, b));
-                conflicts.dedup();
-                let conflicts = conflicts
-                    .into_iter()
-                    .map(|c| Prod::new(lean_types::Boxed::new(parent_names.contains(&c)), c))
-                    .collect();
-                defects.push(StructureResolutionOrderConflict::mk(
-                    parent_names.contains(&name),
-                    name.clone(),
-                    LArray::from_vec(conflicts),
-                ));
-            }
-            res_order.push(name.clone());
-            res_orders = res_orders
-                .into_iter()
-                .map(|o| o.into_iter().filter(|x| *x != name).collect::<Vec<_>>())
-                .filter(|o| !o.is_empty())
-                .collect();
+        let mut s = MergeState::first(n, parents, parent_orders);
+        while !s.orders.is_empty() {
+            let n = s.orders.len();
+            let taken = (0..n).find_map(|relax| {
+                let parent = (0..n - relax).find_map(|i| consistent_parent(&s.orders, relax, i));
+                parent.map(|p| (relax == 0, p))
+            });
+            let (good, name) = taken.unwrap_or_else(|| (false, s.orders[0].as_slice()[0].clone()));
+            s = s.with(parents, &name, !(good || relaxed));
         }
-        StructureResolutionOrderResult::mk(LArray::from_vec(res_order), LArray::from_vec(defects))
-    }
-    /// `selectParent resOrders`: the first parent consistent with every order (relaxing the end
-    /// of `resOrders` until one is), and whether no relaxing was needed.
-    fn select_parent_pure(res_orders: &[Vec<Name>]) -> (bool, Name) {
-        let size = res_orders.len();
-        for relax in 0..size {
-            let hi = size - relax;
-            for i in 0..hi {
-                let parent = &res_orders[i][0];
-                let consistent =
-                    |o: &Vec<Name>| o.get(1..).unwrap_or(&[]).iter().all(|x| x != parent);
-                if res_orders[..i].iter().all(consistent)
-                    && res_orders[i + 1..hi].iter().all(consistent)
-                {
-                    return (relax == 0, parent.clone());
-                }
-            }
-        }
-        (false, res_orders[0][0].clone())
+        StructureResolutionOrderResult::mk(s.order, s.defects)
     }
 
     /// The exported lambdas.

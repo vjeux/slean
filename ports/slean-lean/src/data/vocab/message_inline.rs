@@ -253,29 +253,25 @@ pub mod hover {
             location_q.into_obj(),
             doc_string_q.into_obj(),
             mk_doc_string_q.into_obj(),
+            d.inst(),
         ];
-        fn k(c: &[Obj], lctx: Obj, explicit: bool) -> Obj {
-            with_expr_hover(
-                Value::from_obj(c[0].clone()),
-                Value::from_obj(c[1].clone()),
+        // `lctx?.getDM getLCtx`
+        let lctx = match lctx_q.get() {
+            Some(lctx) => d.pure(lctx.clone().into_obj()),
+            None => inst_lctx.get_l_ctx().clone(),
+        };
+        d.bind_with(lctx, caps, move |c, lctx| {
+            let msg = with_expr_hover(
+                Value::from_obj(c[0].take()),
+                Value::from_obj(c[1].take()),
                 LocalContext::from_obj(lctx),
-                Value::from_obj(c[2].clone()),
-                Value::from_obj(c[3].clone()),
-                Value::from_obj(c[4].clone()),
+                Value::from_obj(c[2].take()),
+                Value::from_obj(c[3].take()),
+                Value::from_obj(c[4].take()),
                 explicit,
-            )
-            .into_obj()
-        }
-        match lctx_q.get() {
-            Some(lctx) => d.pure(k(&caps, lctx.clone().into_obj(), explicit)),
-            None => {
-                let mut caps = caps;
-                caps.push(d.inst());
-                d.bind_with(inst_lctx.get_l_ctx().clone(), caps, move |c, lctx| {
-                    crate::data::monad::Dict::of(&c[5]).pure(k(c, lctx, explicit))
-                })
-            }
-        }
+            );
+            crate::data::monad::Dict::of(&c[5]).pure(msg.into_obj())
+        })
     }
 
     /// `addMessageContextPartial msgData` (over the caller's `Monad`, `MonadEnv` and

@@ -178,17 +178,55 @@ pub fn declaration_fold_expr_m(
     f: lean_obj::Obj,
     a: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let items: Vec<lean_obj::Obj> = declaration_exprs(&d)
-        .into_iter()
-        .map(|e| e.into_obj())
-        .collect();
-    crate::data::monad::Dict::new(&inst).fold_with(
-        lean_obj::LArray::from_vec(items),
-        0,
-        a,
-        vec![f],
-        crate::data::monad::step_item,
-    )
+    use crate::data::monad::{Dict, step_item};
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, Obj, Value as _};
+    use lean_types::lean::declaration::DeclarationView;
+    use lean_types::prelude::*;
+    let dict = Dict::new(&inst);
+    let obj = |e: &Expr| e.clone().into_obj();
+    // `do let a ← f a type; f a value`
+    let two = |d: &Dict, f: &Obj, a: Obj, ty: Obj, value: Obj| {
+        let x = Closure::cast_ref(f).apply2(a, ty);
+        d.bind_with(x, vec![f.clone(), value], |c, a| {
+            Closure::from_obj(c[0].take()).into_apply2(a, c[1].take())
+        })
+    };
+    let own = |ty: &Expr, value: &Expr| two(&dict, &f, a.clone(), obj(ty), obj(value));
+    match d.view() {
+        DeclarationView::QuotDecl => dict.pure(a),
+        DeclarationView::AxiomDecl { val } => {
+            Closure::cast_ref(&f).apply2(a, obj(val.to_constant_val().r#type()))
+        }
+        DeclarationView::DefnDecl { val } => own(val.to_constant_val().r#type(), val.value()),
+        DeclarationView::OpaqueDecl { val } => own(val.to_constant_val().r#type(), val.value()),
+        DeclarationView::ThmDecl { val } => own(val.to_constant_val().r#type(), val.value()),
+        DeclarationView::MutualDefnDecl { defns } => {
+            let defns = defns.iter().map(|v| v.clone().into_obj()).collect();
+            dict.fold_with(LArray::from_vec(defns), 0, a, vec![f], |d, c, a, v| {
+                let v = lean_types::lean::declaration::DefinitionVal::cast_ref(v);
+                let (ty, value) = (v.to_constant_val().r#type(), v.value());
+                let x = Closure::cast_ref(&c[0]).apply2(a, ty.clone().into_obj());
+                d.bind_with(x, vec![c[0].clone(), value.clone().into_obj()], |c, a| {
+                    Closure::from_obj(c[0].take()).into_apply2(a, c[1].take())
+                })
+            })
+        }
+        DeclarationView::InductDecl { types, .. } => {
+            let types = types.iter().map(|t| t.clone().into_obj()).collect();
+            dict.fold_with(LArray::from_vec(types), 0, a, vec![f], |d, c, a, t| {
+                let t = lean_types::lean::declaration::InductiveType::cast_ref(t);
+                let x = Closure::cast_ref(&c[0]).apply2(a, t.r#type().clone().into_obj());
+                let ctors = t.ctors().iter().map(|c| c.r#type().clone().into_obj());
+                let ctors = LArray::from_vec(ctors.collect()).into_obj();
+                d.bind_with(x, vec![d.inst(), c[0].clone(), ctors], |c, a| {
+                    let ctors = LArray::from_obj(c[2].take());
+                    Dict::of(&c[0]).fold_with(ctors, 0, a, vec![c[1].take()], step_item)
+                })
+            })
+        }
+        DeclarationView::_Phantom(..) => unreachable!(),
+    }
 }
 
 /// `Declaration.hasSyntheticSorry d`: `d.foldExprM (fun r e => r || e.hasSyntheticSorry) false`.
