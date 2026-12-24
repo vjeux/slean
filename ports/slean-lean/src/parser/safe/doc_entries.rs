@@ -4,7 +4,6 @@
 #![forbid(unsafe_code)]
 
 use super::doc as d;
-use super::types::pos_usize;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::PosRaw;
@@ -98,12 +97,7 @@ pub fn block_ctxt_for_doc_string(
     end: PosRaw,
 ) -> BlockCtxt {
     crate::env::raw_fields::read_the_file();
-    d::block_ctxt_for_doc_string(
-        &text,
-        pos_usize(open_pos),
-        pos_usize(&start),
-        pos_usize(&end),
-    )
+    d::block_ctxt_for_doc_string(&text, open_pos, &start, &end)
 }
 
 // Part 7.

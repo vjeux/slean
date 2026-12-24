@@ -461,22 +461,19 @@ pub fn doc_end_ws(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `ParserContext.currentColumn c s`.
-pub fn current_column(c: &ParserContext, s: &ParserState) -> usize {
-    let p =
-        crate::data::data::position::to_position(input(c).file_map().clone(), &pos(state_pos(s)));
-    p.column().to_small().unwrap_or(usize::MAX)
+pub fn current_column(c: &ParserContext, s: &ParserState) -> Nat {
+    column_of(c, &pos(state_pos(s)))
 }
 
-/// The column of a position.
-fn column_of(c: &ParserContext, p: &PosRaw) -> usize {
+/// The column of a position: a number of any size, since it's the distance to the last line for one past the text's lines.
+fn column_of(c: &ParserContext, p: &PosRaw) -> Nat {
     let p = crate::data::data::position::to_position(input(c).file_map().clone(), p);
-    p.column().to_small().unwrap_or(usize::MAX)
+    p.column().clone()
 }
 
 /// `checkIndent col`.
 pub fn check_indent(col: &Nat, c: &ParserContext, s: ParserState) -> ParserState {
-    let col = col.to_small().unwrap_or(usize::MAX);
-    if current_column(c, &s) >= col {
+    if current_column(c, &s) >= *col {
         s
     } else {
         let p = state_pos(&s);
@@ -2938,10 +2935,6 @@ pub fn text_line_fn(
 use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
 use lean_types::lean::doc_string::parser::{BlockCtxt, BlockCtxtApi};
 
-fn nat_us(n: &Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
-}
-
 fn block_record_trailing(ctxt: &BlockCtxt) -> bool {
     let _ = ctxt;
     ctxt.record_trailing()
@@ -2976,14 +2969,14 @@ fn pos_ge(s: &str, p: usize) -> usize {
 
 /// `minContentIndent text startPos endPos init`: the least column of a non-empty line after the
 /// first in the range.
-pub fn min_content_indent(text: &FileMap, start: usize, end: usize, init: usize) -> usize {
+pub fn min_content_indent(text: &FileMap, start: &PosRaw, end: &PosRaw, init: Nat) -> Nat {
     let src = text.source().clone();
     let src = src.as_str();
     let mut result = init;
     let mut this_line_col = 0usize;
-    if end <= src.len() {
+    if let Some(end) = place_in(src, end) {
         let end = pos_ge(src, end);
-        if start <= src.len() {
+        if let Some(start) = place_in(src, start) {
             let mut i = pos_ge(src, start);
             let mut after_newline = false;
             while i < src.len() {
@@ -2996,7 +2989,7 @@ pub fn min_content_indent(text: &FileMap, start: usize, end: usize, init: usize)
                     after_newline = true;
                     this_line_col = 0;
                 } else if after_newline && ch != ' ' {
-                    result = result.min(this_line_col);
+                    result = result.min(Nat::small(this_line_col));
                     after_newline = false;
                 } else {
                     this_line_col += 1;
@@ -3011,32 +3004,34 @@ fn to_position(text: &FileMap, p: usize) -> Position {
     crate::data::data::position::to_position(text.clone(), &pos(p))
 }
 
+/// The place `p` in `src`, its end the last one; `None` past it.
+fn place_in(src: &str, p: &PosRaw) -> Option<usize> {
+    p.byte_idx().to_small().filter(|&p| p <= src.len())
+}
+
 /// `BlockCtxt.forDocString text openPos startPos endPos`.
 pub fn block_ctxt_for_doc_string(
     text: &FileMap,
-    open_pos: usize,
-    start: usize,
-    end: usize,
+    open_pos: &PosRaw,
+    start: &PosRaw,
+    end: &PosRaw,
 ) -> BlockCtxt {
-    let open_col = nat_us(to_position(text, open_pos).column());
-    let close_col = nat_us(to_position(text, end).column());
+    let position_of = |p: &PosRaw| crate::data::data::position::to_position(text.clone(), p);
+    // (a position past the text's lines has the distance to the last one for its column, however large)
+    let open_col = position_of(open_pos).column().clone();
+    let close_col = position_of(end).column().clone();
     let base = min_content_indent(text, start, end, open_col.min(close_col));
-    let position = to_position(text, start);
+    let position = position_of(start);
+    let from_the_start = *position.column() <= base;
     let mk = |doc_start: Position| {
-        BlockCtxt::mk(
-            true,
-            false,
-            lean_types::Option::none(),
-            doc_start,
-            Nat::small(base),
-        )
+        BlockCtxt::mk(true, false, lean_types::Option::none(), doc_start, base)
     };
-    if nat_us(position.column()) <= base {
+    if from_the_start {
         mk(Position::mk(Nat::small(1), Nat::small(0)))
     } else {
         let src = text.source().clone();
         let src = src.as_str();
-        let p = if start <= src.len() {
+        let p = if let Some(start) = place_in(src, start) {
             let mut p = pos_ge(src, start);
             while p < src.len() && src.as_bytes()[p] == b' ' {
                 p += 1;
@@ -3053,7 +3048,7 @@ pub fn block_ctxt_for_doc_string(
 pub fn at_doc_start(ctxt: &BlockCtxt, c: &ParserContext, p: usize) -> bool {
     let position = to_position(input(c).file_map(), p);
     let start = ctxt.doc_start_position();
-    position.line() == start.line() && nat_us(position.column()) <= nat_us(start.column())
+    position.line() == start.line() && position.column() <= start.column()
 }
 
 /// `atBolAt ctxt c pos`: only spaces before `pos` on its line, or the document's start.
@@ -3072,8 +3067,7 @@ pub fn at_bol(ctxt: &BlockCtxt, c: &ParserContext, s: &ParserState) -> bool {
 
 /// `atBaseColumn ctxt c pos`.
 pub fn at_base_column(ctxt: &BlockCtxt, c: &ParserContext, p: usize) -> bool {
-    nat_us(to_position(input(c).file_map(), p).column()) <= nat_us(ctxt.base_column())
-        || at_doc_start(ctxt, c, p)
+    to_position(input(c).file_map(), p).column() <= ctxt.base_column() || at_doc_start(ctxt, c, p)
 }
 
 /// `bol ctxt`: fails unless at the beginning of a line.
@@ -3614,13 +3608,13 @@ pub fn para_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSta
 pub fn header_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
     use lean_types::lean::parser::types::Error;
     let sz = state_stack_size(&s);
-    let base_col = nat_us(ctxt.base_column());
+    let base_col = ctxt.base_column();
     let indent_msg = format!("'#' (header) to start at column {base_col}");
     // `inUnindentedBlock`
     let s = match cacheable_of(c).saved_pos_q().get() {
         None => s,
         Some(p) => {
-            if nat_us(to_position(input(c).file_map(), pos_usize(p)).column()) <= base_col {
+            if column_of(c, p) <= *base_col {
                 s
             } else {
                 let q = state_pos(&s);
@@ -3707,7 +3701,7 @@ pub fn code_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
     let col = current_column(c, &s);
     let ctxt = ctxt.clone();
     let body = rs(move |c, s| {
-        let colv = Nat::small(col);
+        let colv = col.clone();
         let fence = {
             let colv = colv.clone();
             rs(move |c, s| {
@@ -4063,7 +4057,7 @@ fn info_pos(info: &SourceInfo) -> Option<usize> {
 pub fn directive_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
     let sz = state_stack_size(&s);
     let base = state_stack_size(&s);
-    let max = ctxt.max_directive().get().map(nat_us);
+    let max = ctxt.max_directive().get().cloned();
     let opener = rs(move |c, s| {
         let dsz = state_stack_size(&s);
         let s = as_token_with(
@@ -4084,8 +4078,8 @@ pub fn directive_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Pars
         let s = ok_then(s, |s| {
             with_delimiter(0, c, s, |_, str, _c, s| {
                 let x = str.as_str().len();
-                match max {
-                    Some(m) if x >= m => mk_error(s, "Too many ':'s here"),
+                match &max {
+                    Some(m) if Nat::small(x) >= *m => mk_error(s, "Too many ':'s here"),
                     _ => s,
                 }
             })
@@ -4175,10 +4169,7 @@ fn close_delimiter(
     s: ParserState,
 ) -> ParserState {
     let position = to_position(input(c).file_map(), dpos);
-    let (line, col) = (
-        position.line().to_small().unwrap_or(0),
-        position.column().to_small().unwrap_or(0),
-    );
+    let (line, col) = (position.line(), position.column());
     let description = format!(
         "closing '{}' for the directive opened on line {line} at column {col}",
         str.as_str()
@@ -4460,8 +4451,8 @@ pub fn metadata_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) ->
     });
     let s = ok_then(s, |s| {
         // `atBaseColumn`
-        let base = nat_us(ctxt.base_column());
-        if current_column(c, &s) == base {
+        let base = ctxt.base_column();
+        if current_column(c, &s) == *base {
             s
         } else {
             let p = state_pos(&s);

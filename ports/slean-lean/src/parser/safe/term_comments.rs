@@ -100,7 +100,12 @@ pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let raw_end = ic.input_string().as_str().len();
     let end_pos = input_prev(ic, input_prev(ic, comment_end)).min(raw_end);
     let c2 = super::entries::parser_context_set_end_pos(c.clone(), pos(end_pos));
-    let block = super::doc::block_ctxt_for_doc_string(ic.file_map(), open_pos, start_pos, end_pos);
+    let block = super::doc::block_ctxt_for_doc_string(
+        ic.file_map(),
+        &pos(open_pos),
+        &pos(start_pos),
+        &pos(end_pos),
+    );
     // parsed with no recovered errors, so those left are the docstring's
     let ini_errs = s.recovered_errors().clone();
     let s = set_pos(s.with_recovered_errors(lean_obj::LArray::new()), start_pos);
