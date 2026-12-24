@@ -14,23 +14,13 @@ use slean_frontend as _;
 use slean_lake as _;
 use slean_leanexport as _;
 
-/// Keeps the code Lake's compiled Lean calls in the link.
-#[cfg(slean_lake_linked)]
-fn keep_entry_points() {
-    // Keep slean-ir's interpreter entry points in the link: Lake evaluates lakefiles.
-    std::hint::black_box(slean_frontend::interpreter_entry_points());
-    // And the ports of Lean's own code (Lake parses, elaborates and compiles lakefiles).
-    std::hint::black_box(slean_frontend::lean_entry_points());
-    // And the kernel the elaborator calls.
-    std::hint::black_box(slean_frontend::kernel_entry_points());
-    // And Lake's own ports.
-    std::hint::black_box(slean_lake::entry_points());
-    std::hint::black_box(slean_leanexport::entry_points());
-}
-
 #[cfg(slean_lake_linked)]
 fn run(args: Vec<CString>) -> i32 {
-    keep_entry_points();
+    // Lake elaborates, compiles and evaluates lakefiles.
+    slean_frontend::set_up();
+    // A reference keeps Lake's own ports in the link.
+    std::hint::black_box(slean_lake::entry_points());
+    std::hint::black_box(slean_leanexport::entry_points());
     // spec 044 DEC-8: run eligible module builds directly as in-process sessions
     // inside this multi-call `lake` binary (zero worker subprocesses, zero JSON pipes).
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
@@ -57,9 +47,6 @@ fn run(_args: Vec<CString>) -> i32 {
 /// `lake`'s `main`: the multi-call `lean` runs it when started as `lake` (spec 004 FR26).
 pub fn main() -> i32 {
     slean_base::panic::install_hook();
-    // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
-    // any of Lean's initializers runs.
-    slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     let os_to_cstring = |a: &std::ffi::OsStr| -> Result<CString, std::ffi::NulError> {
         #[cfg(unix)]
         {

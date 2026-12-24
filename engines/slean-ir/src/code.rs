@@ -8,6 +8,7 @@
 
 use slean_base::hash::table::{FxBuildHasher, FxHasher};
 pub use slean_base::hash::table::{FxHashMap as FxMap, FxHashSet as FxSet};
+use slean_base::regions::generation;
 use slean_base::sync::{Mutex, OnceLock};
 use std::hash::BuildHasher as _;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -20,37 +21,7 @@ use crate::types::*;
 /// A process-wide interned function name.
 pub type FnId = u32;
 
-/// How many times regions were released in this process (spec 003 FR17): with the C entry points
-/// installed (slean-ir-capi, [`set_regions_generation`]), the unmappings of Lean's imported regions
-/// that `Environment.freeRegions` counts (`lean_containers::regions::generation`); without them,
-/// the process holds no object of a region and the count moves only in slean-ir's own tests
-/// (`note_regions_released`).
-pub fn regions_generation() -> u64 {
-    match REGIONS_GENERATION.get() {
-        Some(generation) => generation(),
-        None => RELEASED_HERE.load(std::sync::atomic::Ordering::Acquire),
-    }
-}
-
-/// The count of released regions of the process's Lean environments (slean-ir-capi's, over
-/// lean-containers: spec 004 FR36, slean-ir depends on neither).
-static REGIONS_GENERATION: slean_base::sync::OnceLock<fn() -> u64> =
-    slean_base::sync::OnceLock::new();
-
-/// Registers [`REGIONS_GENERATION`] (slean-ir-capi's `install`, before any Lean code runs).
-pub fn set_regions_generation(generation: fn() -> u64) {
-    let _ = REGIONS_GENERATION.set(generation);
-}
-
-static RELEASED_HERE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// Counts a release of regions, as `Environment.freeRegions` does, for slean-ir's tests.
-#[cfg(test)]
-pub(crate) fn note_regions_released() {
-    RELEASED_HERE.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-}
-
-/// Held by a test that releases regions ([`note_regions_released`]) for as long as it reads what
+/// Held by a test that releases regions (`count_freed`) for as long as it reads what
 /// was kept before or after its release: a release in a test running beside it, in the same
 /// process, would empty the maps it reads.
 #[cfg(test)]
@@ -62,7 +33,7 @@ pub(crate) fn regions_test_lock() -> slean_base::sync::MutexGuard<'static, ()> {
 /// What slean-ir read from persistent Lean objects (an imported declaration, its name), by their
 /// addresses: a persistent object is never freed, but the region holding it is released with its
 /// environment (`Environment.freeRegions`), and another region mapped there later holds other
-/// objects at the same addresses. So the map answers nothing once [`regions_generation`] moved
+/// objects at the same addresses. So the map answers nothing once [`generation`] moved
 /// since it was filled, and is emptied before it takes another entry (spec 003 FR17). The entries
 /// it empties are dropped, or forgotten for a map made [`ByAddr::forgetting`], whose values hold
 /// Lean objects of the released regions (releasing one would read the unmapped memory).
@@ -76,7 +47,7 @@ impl<V> ByAddr<V> {
     /// An empty map whose stale entries are dropped.
     pub fn new() -> Self {
         ByAddr {
-            generation: regions_generation(),
+            generation: generation(),
             forget: false,
             map: FxMap::default(),
         }
@@ -91,7 +62,7 @@ impl<V> ByAddr<V> {
 
     /// The value recorded for `addr`, unless regions were released since it was.
     pub fn get(&self, addr: usize) -> Option<&V> {
-        if self.generation != regions_generation() {
+        if self.generation != generation() {
             return None;
         }
         self.map.get(&addr)
@@ -100,7 +71,7 @@ impl<V> ByAddr<V> {
     /// The entries, for an update: emptied first if regions were released since they were
     /// recorded.
     pub fn current(&mut self) -> &mut FxMap<usize, V> {
-        let now = regions_generation();
+        let now = generation();
         if self.generation != now {
             self.drop_stale();
             self.generation = now;
@@ -134,7 +105,7 @@ impl<V> Default for ByAddr<V> {
 
 impl<V> Drop for ByAddr<V> {
     fn drop(&mut self) {
-        if self.generation != regions_generation() {
+        if self.generation != generation() {
             self.drop_stale();
         }
     }
@@ -495,6 +466,7 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
 #[cfg(test)]
 mod worlds_tests {
     use super::*;
+    use slean_base::regions::count_freed;
 
     fn id(s: &str) -> FnId {
         intern(&Name::from_dotted(&format!("WorldsTests.{s}")))
@@ -703,7 +675,7 @@ mod worlds_tests {
         let _regions = regions_test_lock();
         let list = || worlds(&[module("RP", 8, &[]), module("RM", 16, &["RP", "RPrivate"])]);
         let before = list();
-        note_regions_released();
+        count_freed();
         assert_eq!(before, list());
     }
 
@@ -759,6 +731,7 @@ mod worlds_tests {
 #[cfg(test)]
 mod by_imports_tests {
     use super::*;
+    use slean_base::regions::count_freed;
 
     /// spec 015 FR36: an answer is reused for the same imports only, for the same function and
     /// boxedness; every set is dropped when one more than the most kept comes, and none is
@@ -783,7 +756,7 @@ mod by_imports_tests {
         c.insert(30, || (), f, false, 4);
         assert_eq!(c.get(10, f, false), None, "all dropped at the third set");
         assert_eq!(c.get(30, f, false), Some(4));
-        note_regions_released();
+        count_freed();
         assert_eq!(c.get(30, f, false), None, "regions released");
     }
 }
@@ -1904,6 +1877,7 @@ mod intern_tests {
 #[cfg(test)]
 mod by_addr_tests {
     use super::ByAddr;
+    use slean_base::regions::count_freed;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     static DROPS: AtomicUsize = AtomicUsize::new(0);
@@ -1935,7 +1909,7 @@ mod by_addr_tests {
         forgetting.insert(16, Counted);
         assert!(plain.get(16).is_some() && forgetting.get(16).is_some());
 
-        super::note_regions_released();
+        count_freed();
         assert!(
             plain.get(16).is_none(),
             "a released region's address names nothing"
@@ -1957,7 +1931,7 @@ mod by_addr_tests {
         // Dropped while current: released as usual. Dropped stale: a forgetting map's values stay.
         drop(plain);
         assert_eq!(drops(), before + 2);
-        super::note_regions_released();
+        count_freed();
         drop(forgetting);
         assert_eq!(
             drops(),

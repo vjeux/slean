@@ -2349,14 +2349,12 @@ fn init() {
 }
 
 /// spec 004 FR36: registers what slean-ir asks of these entry points, which live in this crate so
-/// that slean-ir never depends on the Lean crate (slean-frontend calls this before any Lean code
-/// runs, from `interpreter_entry_points`): the setup a stub closure over one of Lean's
-/// environments runs first when no entry point did yet (spec 015 FR28), how many times regions
-/// were released (spec 003 FR17, lean-containers'), and whether the executable's own symbol table,
+/// that slean-ir never depends on the Lean crate (slean-frontend's `set_up` calls this before any Lean code
+/// runs): the setup a stub closure over one of Lean's
+/// environments runs first when no entry point did yet (spec 015 FR28), and whether the executable's own symbol table,
 /// or a native object's (spec 015 FR65), surely lacks a symbol (lean-obj's `dynsym`).
 pub fn install() {
     interp::set_lean_env_factory_init(init);
-    slean_ir::code::set_regions_generation(slean_rt::containers::regions::generation);
     // spec 010 FR24: an idle worker releases its cached interpreter and the environment it holds
     slean_rt::task::on_worker_idle(slean_ir::interp::release_thread_interpreter);
     // spec 043 FR20, spec 017 FR59: the code this process interprets and compiles tells of the fields of

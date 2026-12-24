@@ -90,7 +90,7 @@ pub fn throw_throwable(msg: impl Into<String>) -> ! {
 }
 
 /// spec 015 FR90: how [`catch`] runs what it runs on a stack of its own, which [`raise`] leaves for good:
-/// the runtime's (`slean_rt_core::second_stack`), set by slean's binaries as they start.
+/// the runtime's (`slean_rt_core::second_stack`), set as a process starts that runs Lean code.
 pub struct Evaluations {
     /// Runs the function: whether it returned, or `leave` left it.
     pub evaluate: fn(&mut dyn FnMut()) -> bool,
@@ -1829,10 +1829,10 @@ struct State {
 /// the same; a reference to the declaration keeps another object from taking its address.
 ///
 /// spec 003 FR17: an imported declaration can lie in a region, which `Environment.freeRegions` unmaps
-/// whoever refers to it. So all of them are forgotten once [`regions_generation`] moved, none
+/// whoever refers to it. So all of them are forgotten once [`generation`] moved, none
 /// released, nor its function, which refers to it too: another object may lie at its address, or none.
 ///
-/// [`regions_generation`]: crate::code::regions_generation
+/// [`generation`]: slean_base::regions::generation
 struct StubCodes {
     generation: u64,
     codes: [Option<(Obj, Arc<Code>)>; 16],
@@ -1841,7 +1841,7 @@ struct StubCodes {
 impl StubCodes {
     fn new() -> StubCodes {
         StubCodes {
-            generation: crate::code::regions_generation(),
+            generation: slean_base::regions::generation(),
             codes: Default::default(),
         }
     }
@@ -1867,7 +1867,7 @@ impl StubCodes {
 
     /// All it keeps, forgotten first if regions were released since.
     fn current(&mut self) -> &mut [Option<(Obj, Arc<Code>)>; 16] {
-        if self.generation != crate::code::regions_generation() {
+        if self.generation != slean_base::regions::generation() {
             std::mem::forget(std::mem::replace(self, StubCodes::new()));
         }
         &mut self.codes
@@ -3924,7 +3924,7 @@ mod stub_codes_tests {
         let mut kept = StubCodes::new();
         *kept.at(d) = Some((d, code.clone()));
         assert!(kept.get(d).is_some() && kept.get(other).is_none());
-        crate::code::note_regions_released();
+        slean_base::regions::count_freed();
         assert_eq!(kept.take().count(), 0);
         assert!(kept.get(d).is_none());
         assert_eq!(Arc::strong_count(&code), 2, "the function's is forgotten");

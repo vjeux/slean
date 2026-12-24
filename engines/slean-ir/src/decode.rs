@@ -995,7 +995,7 @@ mod persistent_name_tests {
         assert_eq!(persistent_name(addr), Some(old.clone()));
         // Twice: the second answer is the thread's copy.
         assert_eq!(persistent_name(addr), Some(old));
-        crate::code::note_regions_released();
+        slean_base::regions::count_freed();
         assert_eq!(persistent_name(addr), None);
         let new = Name::from_dotted("Slean.Test.released.new");
         persistent_names()

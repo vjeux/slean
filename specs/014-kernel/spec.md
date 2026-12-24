@@ -152,7 +152,7 @@ Lean's kernel; heartbeat counts and timeout boundaries are not held to stock Lea
 | FR32 | `a_failed_comparison_of_binders_closes_its_locals` | unit |
 | FR37 | `conversion_verdicts_are_lean_s` (slean-kernel-lean tests/fast_kernel.rs: conversion_projections.lean, conversion_recursors.lean) | integration |
 | FR39 | `oracle lean-tests` (no item held to a kernel heartbeat boundary: slean's kernel_checks_in_tasks test times out far past its limit) | integration |
-| FR40 | `runtime_reset_restarts_the_tick_count`; `oracle heartbeats` | unit, integration |
+| FR40 | `runtime_reset_restarts_the_tick_count`; `oracle heartbeats`; `oracle slean-tests` (tests/lean/adversarial/ir/evaluations_of_a_program.lean: in a program too) | unit, integration |
 | FR41 | `a_check_never_computes_with_a_definition_no_check_accepted` (slean-kernel-lean tests/fast_kernel.rs); `oracle slean-tests` (tests/lean/elab/kernel_checks_in_tasks.lean) | integration |
 | FR44 | `binding_many_values_makes_the_environment_their_pushes_make`; `a_recursion_on_a_type_of_many_constructors_is_the_references` (slean-kernel-lean tests/fast_kernel.rs); review: the kernel time of rattle's x86-model X86User/Proofs/Proved.lean before and after, in the commit message | unit |
 | FR46 | `an_overlay_keeps_its_substitutions_until_its_terms_go`, `metadata_of_one_content_is_the_first_met` (slean-term); `eqv_keys_are_the_terms_with_plain_binders` (slean-meta-arena: the overlay's classes kept with its terms, gone with them) | unit |
