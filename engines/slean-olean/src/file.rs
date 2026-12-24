@@ -126,7 +126,7 @@ fn read_at(file: &std::fs::File, to: &mut [u8], at: u64) -> io::Result<usize> {
     #[cfg(unix)]
     return std::os::unix::fs::FileExt::read_at(file, to, at);
     #[cfg(windows)]
-    return std::os::windows::fs::FileExt::seek_read(file, to, at);
+    return read_in_place(file, to, at);
 }
 
 impl Opened {
@@ -358,6 +358,17 @@ fn until_closed(path: &Path) {
         );
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
+}
+
+/// Windows reads a file at a place by moving its cursor there, and leaves it behind what was read. It's put back where it
+/// stood: whoever opened the file reads it from its start by it ([`Opened::file`]).
+#[cfg(windows)]
+fn read_in_place(mut file: &std::fs::File, to: &mut [u8], at: u64) -> io::Result<usize> {
+    use std::io::{Seek as _, SeekFrom};
+    let stood = file.stream_position()?;
+    let read = std::os::windows::fs::FileExt::seek_read(file, to, at);
+    file.seek(SeekFrom::Start(stood))?;
+    read
 }
 
 #[cfg(test)]
