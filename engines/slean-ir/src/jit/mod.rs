@@ -1578,7 +1578,16 @@ impl Jit {
         interp_env: Arc<SharedEnv>,
         quick: bool,
     ) -> Result<Jit, String> {
-        let isa = jit_isa(quick)?;
+        Jit::on(jit_isa(quick)?, env, interp_env, quick)
+    }
+
+    /// [`Jit::new_tier`], for the processor `isa`.
+    fn on(
+        isa: cranelift_codegen::isa::OwnedTargetIsa,
+        env: Arc<dyn JitEnv>,
+        interp_env: Arc<SharedEnv>,
+        quick: bool,
+    ) -> Result<Jit, String> {
         let mut builder = JITBuilder::with_isa(isa, default_libcall_names());
         for (name, p) in rt::symbols() {
             builder.symbol(name, p);
@@ -3249,8 +3258,7 @@ impl Translator<'_, '_> {
                 let args = decl.params().iter().filter(|p| how.has(p));
                 let args = args.map(|p| self.get(p.x)).collect();
                 let args = self.pass(&how, args);
-                let cell = self.b.ins().iconst(types::I64, slot as i64);
-                let target = self.b.ins().load(types::I64, NOTRAP, cell, 0);
+                let target = self.entry_in(slot);
                 // Its slot read as empty: the rest of this run in this code.
                 let call = self.b.create_block();
                 self.b.ins().brif(target, call, &[], body, &[]);
@@ -4299,8 +4307,7 @@ impl Translator<'_, '_> {
                     let c = self.call_as(&how, Target::At(target), &args);
                     return Ok(self.b.inst_results(c)[0]);
                 };
-                let cell = self.b.ins().iconst(types::I64, s as i64);
-                let p = self.b.ins().load(types::I64, NOTRAP, cell, 0);
+                let p = self.entry_in(s);
                 let Some(func) = direct else {
                     // An empty slot: the address the function had when this code was compiled.
                     let known = self.b.ins().iconst(types::I64, addr as i64);
@@ -4376,8 +4383,7 @@ impl Translator<'_, '_> {
                     let interp = self.b.create_block();
                     let join = self.b.create_block();
                     self.b.append_block_param(join, ty);
-                    let cell = self.b.ins().iconst(types::I64, slot.addr.as_ptr() as i64);
-                    let p = self.b.ins().load(types::I64, NOTRAP, cell, 0);
+                    let p = self.entry_in(slot.key());
                     self.b.ins().brif(p, native, &[], interp, &[]);
                     self.b.switch_to_block(native);
                     let how = self.jit.convention(&decl, false);
@@ -4759,6 +4765,18 @@ impl Translator<'_, '_> {
         }
     }
 
+    /// spec 015 FR38: the entry that the slot at `slot` holds ([`EntrySlot::key`]), or 0. Another thread may have compiled the function
+    /// just now, and stored its entry last ([`publish`]): who gets that gets all that the code refers to, such as objects and the
+    /// cells of the constants that it reads. x86-64 orders its loads by itself, any other processor only where it's asked to.
+    fn entry_in(&mut self, slot: usize) -> ir::Value {
+        let orders_itself = self.jit.m_ref().isa().name() == "x64";
+        let at = self.b.ins().iconst(types::I64, slot as i64);
+        match orders_itself {
+            true => self.b.ins().load(types::I64, NOTRAP, at, 0),
+            false => acquire_flag(&mut self.b, types::I64, at),
+        }
+    }
+
     /// spec 015 FR85: the entry of a function compiled just in time ([`Callee::Absolute`]), for a
     /// closure over it: what its slot holds, and while that is empty the address the function had when
     /// this code was compiled, or its code of this batch.
@@ -4778,8 +4796,7 @@ impl Translator<'_, '_> {
         let Some(s) = slot else {
             return known;
         };
-        let cell = self.b.ins().iconst(types::I64, s as i64);
-        let p = self.b.ins().load(types::I64, NOTRAP, cell, 0);
+        let p = self.entry_in(s);
         let empty = self.b.ins().icmp_imm_u(IntCC::Equal, p, 0);
         self.b.ins().select(empty, known, p)
     }
@@ -5390,6 +5407,60 @@ mod entry_slot_tests {
 
     fn held(env: &Arc<dyn JitEnv>) -> rt::HandleEnv {
         rt::HandleEnv::Held(env.clone())
+    }
+
+    /// spec 015 FR38: on a processor that doesn't order its loads by itself, code reads each entry slot with an acquire load: to call a
+    /// function compiled before, one of the same batch and one that's interpreted still, for a closure, and to go on in the thorough
+    /// code of the function itself.
+    #[test]
+    fn entries_are_read_with_acquire_loads_on_arm64() {
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
+        let name = |f: &str| Name::from_dotted(&format!("entrySlotTest.arm64.{f}"));
+        let decl = |f: &str| function(&format!("entrySlotTest.arm64.{f}"), &[]);
+        let mut calls = (*decl("calls")).clone();
+        let Decl::Fdecl { body, info, .. } = &mut calls else {
+            unreachable!()
+        };
+        let one = || vec![Arg::Var(1)];
+        let reads = [
+            Expr::Fap(name("before"), one()),
+            Expr::Fap(name("beside"), one()),
+            Expr::Fap(name("interpreted"), one()),
+            Expr::Pap(name("before"), Vec::new()),
+        ];
+        let set = |(i, e)| Instr::Vdecl(i as u32 + 2, IrType::Object, e);
+        body.instrs = reads.into_iter().enumerate().map(set).collect();
+        body.term = Terminal::Ret(Arg::Var(5));
+        info.max_var = 5;
+        let decls = [
+            Arc::new(calls),
+            decl("before"),
+            decl("beside"),
+            decl("interpreted"),
+        ];
+        for target in ["aarch64-apple-darwin", "aarch64-unknown-linux-gnu"] {
+            let env = environment(&decls.iter().collect::<Vec<_>>(), &mut FxMap::default());
+            let before = env.given(&name("before")).unwrap();
+            let entry = crate::code::JitCode {
+                unboxed: 0x1000,
+                boxed: None,
+            };
+            before.jit.set(Some(entry)).unwrap();
+            let isa = isa_for(Some(target), false, true).unwrap();
+            let mut jit = Jit::on(isa, env.clone(), env, true).unwrap();
+            let batch = [name("calls"), name("beside")];
+            let of = jit.compile_unregistered(&batch).unwrap();
+            let (from, to) = (of[0].1, of[1].1);
+            assert!(from < to && to - from < 1 << 16, "{from:x} {to:x}");
+            // SAFETY: the code of `calls`, which that of `beside` follows; nothing changes it.
+            let words = unsafe { std::slice::from_raw_parts(from as *const u32, (to - from) / 4) };
+            // `ldar x…, [x…]`
+            let acquires = words.iter().filter(|w| **w & 0xffff_fc00 == 0xc8df_fc00);
+            assert_eq!(acquires.count(), 5, "{target}: {words:x?}");
+        }
     }
 
     /// spec 015 FR12: native code published before its `Code::jit` is set is in its entry slot

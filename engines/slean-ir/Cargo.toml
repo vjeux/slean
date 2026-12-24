@@ -51,4 +51,6 @@ every-platform = ["cranelift-codegen/arm64", "cranelift-codegen/x86"]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("abi"))'] }
 
 [dev-dependencies]
+# Tests compile code for ARM64 on any machine (spec 015 FR38).
+cranelift-codegen = { workspace = true, features = ["arm64"] }
 slean-test-env = { path = "../slean-test-env" }
