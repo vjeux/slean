@@ -468,6 +468,16 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ),
     // The recursion without an end that issue_44_frames_past_a_page.lean has its own `lean` run.
     ("oracle soundness-corpus", "/Boom.lean: stack overflow: "),
+    // The two panics under `LEAN_ABORT_ON_PANIC=1` that closed_terms_computed.lean has its own `lean --run`: exit code 134, stock
+    // Lean's, too.
+    (
+        "oracle soundness-corpus",
+        " --run closed_terms_computed.lean panic: a check of slean's own failed: ",
+    ),
+    (
+        "oracle soundness-corpus",
+        " --run closed_terms_computed.lean default: a check of slean's own failed: ",
+    ),
     // How the programs end that these tests write and start: by a limit of memory, a number too big for its operation, each way
     // that process_end_output.lean asks for, a recursion without an end, and an import whose own code ends it.
     ("oracle slean-tests", " -M 1 memory_limit_child_eval.lean: "),

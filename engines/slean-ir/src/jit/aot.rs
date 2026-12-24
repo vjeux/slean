@@ -526,26 +526,6 @@ impl Translator<'_, '_> {
         Ok(self.b.ins().load(ty, NOTRAP, addr, 0))
     }
 
-    /// spec 015 FR48: whether `f` is a constant this object computes once (its once cell and
-    /// initializer), whose read [`Translator::get`] defers to the variable's uses.
-    pub(super) fn once_constant(&mut self, f: &Name) -> bool {
-        self.jit.is_aot()
-            && self
-                .jit
-                .unit()
-                .consts
-                .get(&intern(f))
-                .is_some_and(|c| c.once.is_some())
-    }
-
-    /// The value of `f`, a constant this object computes once ([`Self::once_constant`]), read
-    /// here.
-    pub(super) fn once_constant_value(&mut self, f: &Name) -> Option<ir::Value> {
-        let c = self.jit.unit().consts.get(&intern(f)).cloned()?;
-        let once = c.once?;
-        Some(self.once_local(c.value, once, &c.ty))
-    }
-
     /// `lean_*_once(&value, &cell, init)`: the value, computed by `init` the first time.
     fn once(&mut self, value: ir::Value, cell: DataId, init: FuncId, t: &IrType) -> ir::Value {
         let ty = cl_ty(t);
