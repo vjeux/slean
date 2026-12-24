@@ -12,6 +12,7 @@ use crate::sym::alpha_share_builder::{
     Builder, ShareCommon, lift_builder, update_app_s, update_forall_s, update_lambda_s,
     update_let_s, update_mdata_s, update_proj_s,
 };
+use lean_obj::Nat;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::SymM;
@@ -182,7 +183,7 @@ fn call_lean_fn(
     f: &lean_obj::Obj,
     ctx: &ShareCtx,
     e: &Expr,
-    offset: usize,
+    offset: Nat,
 ) -> Result<Option<Expr>, ShareCache> {
     use lean_obj::Value as _;
     use lean_types::OptionApi as _;
@@ -192,7 +193,7 @@ fn call_lean_fn(
     let st = ShareState::mk(set);
     let r = lean_obj::closure::Closure::cast_ref(f).clone().apply(vec![
         e.clone().into_obj(),
-        lean_obj::Nat::from_u64(offset as u64).into_obj(),
+        offset.into_obj(),
         lean_obj::Obj::boxed(b.debug as usize),
         ctx.clone().into_obj(),
         st.into_obj(),
@@ -219,7 +220,7 @@ pub fn replace_s_prime_lean(
 ) -> BuilderResult<Expr> {
     Builder::run(debug, s, |b| {
         replace_s_prime(b, &e, |b: &mut Builder, e: &Expr, offset: usize| {
-            call_lean_fn(b, &f, ctx, e, offset)
+            call_lean_fn(b, &f, ctx, e, Nat::small(offset))
         })
     })
 }
@@ -234,18 +235,18 @@ pub fn replace_s_lean(s: &mut SymM<'_>, e: Expr, f: lean_obj::Obj) -> Result<Exp
     let ctx = ShareCtx::mk(env, false, false);
     lift_builder(s, |b| {
         replace_s_prime(b, &e, |b: &mut Builder, e: &Expr, offset: usize| {
-            call_lean_fn(b, &f, &ctx, e, offset)
+            call_lean_fn(b, &f, &ctx, e, Nat::small(offset))
         })
     })
 }
 
 /// `M`'s cache entry `key ↦ r` (`save`).
-fn save_key(cache: &mut KeyCache, e: &Expr, offset: usize, r: Expr) -> Expr {
+fn save_key(cache: &mut KeyCache, e: &Expr, offset: &Nat, r: Expr) -> Expr {
     use lean_types::ProdApi as _;
     use slean_rt::containers::HashMapExt as _;
     let key = lean_types::Prod::new(
         lean_types::lean::meta::sym::expr_ptr::ExprPtr::from_obj(e.clone().into_obj()),
-        lean_obj::Nat::from_u64(offset as u64),
+        offset.clone(),
     );
     let c = std::mem::replace(cache, KeyCache::empty());
     *cache = c.insert(key, r.clone());
@@ -257,7 +258,7 @@ fn visit_child_lean(
     b: &mut Builder,
     cache: &mut KeyCache,
     e: &Expr,
-    offset: usize,
+    offset: &Nat,
     f: &lean_obj::Obj,
     ctx: &ShareCtx,
 ) -> Result<Expr, ShareCache> {
@@ -265,12 +266,12 @@ fn visit_child_lean(
     use slean_rt::containers::HashMapExt as _;
     let key = lean_types::Prod::new(
         lean_types::lean::meta::sym::expr_ptr::ExprPtr::from_obj(e.clone().into_obj()),
-        lean_obj::Nat::from_u64(offset as u64),
+        offset.clone(),
     );
     if let Some(r) = cache.get(&key) {
         return Ok(r.clone());
     }
-    if let Some(r) = call_lean_fn(b, f, ctx, e, offset)? {
+    if let Some(r) = call_lean_fn(b, f, ctx, e, offset.clone())? {
         return Ok(save_key(cache, e, offset, r));
     }
     if is_atom(e) {
@@ -285,7 +286,7 @@ fn visit_lean(
     b: &mut Builder,
     cache: &mut KeyCache,
     e: &Expr,
-    offset: usize,
+    offset: &Nat,
     f: &lean_obj::Obj,
     ctx: &ShareCtx,
 ) -> Result<Expr, ShareCache> {
@@ -307,14 +308,14 @@ fn visit_lean(
             binder_type, body, ..
         } => {
             let d = visit_child_lean(b, cache, binder_type, offset, f, ctx)?;
-            let bd = visit_child_lean(b, cache, body, offset + 1, f, ctx)?;
+            let bd = visit_child_lean(b, cache, body, &offset.add(&Nat::small(1)), f, ctx)?;
             update_forall_s(b, e, d, bd)
         }
         ExprView::Lam {
             binder_type, body, ..
         } => {
             let d = visit_child_lean(b, cache, binder_type, offset, f, ctx)?;
-            let bd = visit_child_lean(b, cache, body, offset + 1, f, ctx)?;
+            let bd = visit_child_lean(b, cache, body, &offset.add(&Nat::small(1)), f, ctx)?;
             update_lambda_s(b, e, d, bd)
         }
         ExprView::LetE {
@@ -322,7 +323,7 @@ fn visit_lean(
         } => {
             let t = visit_child_lean(b, cache, r#type, offset, f, ctx)?;
             let v = visit_child_lean(b, cache, value, offset, f, ctx)?;
-            let bd = visit_child_lean(b, cache, body, offset + 1, f, ctx)?;
+            let bd = visit_child_lean(b, cache, body, &offset.add(&Nat::small(1)), f, ctx)?;
             update_let_s(b, e, t, v, bd)
         }
         _ => b.panic_default(
@@ -345,10 +346,9 @@ pub fn visit_entry(
 ) -> BuilderResult<lean_types::Prod<Expr, KeyCache>> {
     use lean_types::ProdApi as _;
     use slean_rt::containers::HashMapExt as _;
-    let offset = offset.to_u64().map_or(usize::MAX, |v| v as usize);
     let mut cache = cache;
     Builder::run(debug, s, |b| {
-        let r = visit_lean(b, &mut cache, &e, offset, &f, ctx)?;
+        let r = visit_lean(b, &mut cache, &e, &offset, &f, ctx)?;
         Ok(lean_types::Prod::new(
             r,
             std::mem::replace(&mut cache, KeyCache::empty()),

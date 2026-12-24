@@ -12,10 +12,6 @@ fn pos(n: usize) -> PosRaw {
     PosRaw::mk(Nat::small(n))
 }
 
-fn idx(p: &PosRaw) -> usize {
-    p.byte_idx().to_small().unwrap_or(usize::MAX)
-}
-
 /// `Lean.Widget.kmpSearch query text`: the byte positions of every match of `query` in `text`
 /// (Knuth–Morris–Pratt over the UTF-8 bytes).
 pub fn kmp_search(query: LString, text: LString) -> LArray<PosRaw> {
@@ -83,44 +79,35 @@ pub fn highlight_string_matches_q(
         return LOption::none();
     }
     let map_idx = Closure::from_obj(map_idx);
-    let end = text.as_bytes().len();
-    let off = idx(&offset);
+    let end = pos(text.as_bytes().len());
+    let from_offset = |p: &PosRaw| PosRaw::mk(p.byte_idx().sub(offset.byte_idx()));
     let mut any_match = false;
     let mut r: Vec<TaggedText<Obj>> = Vec::new();
-    let mut p = 0usize;
+    let mut p = pos(0);
     for i in 0..match_positions.len() {
-        if p >= end {
+        if p.byte_idx() >= end.byte_idx() {
             break;
         }
-        let i = Nat::from_obj(map_idx.clone().apply1(Nat::small(i).into_obj()))
-            .to_small()
-            .unwrap_or(usize::MAX);
-        let global_match_pos = match match_positions.get(i) {
+        let i = Nat::from_obj(map_idx.clone().apply1(Nat::small(i).into_obj()));
+        let global_match_pos = match match_positions.get(i.saturating_usize()) {
             Some(m) => m.clone(),
             None => array_get_panic(),
         };
-        let match_pos = idx(&global_match_pos).saturating_sub(off);
-        if match_pos >= end {
+        let match_pos = from_offset(&global_match_pos);
+        if match_pos.byte_idx() >= end.byte_idx() {
             break;
         }
-        if let Some(non_match) =
-            highlight_string_matches_q_non_match_q(&text, &pos(p), &pos(match_pos)).get()
+        if let Some(non_match) = highlight_string_matches_q_non_match_q(&text, &p, &match_pos).get()
         {
             r.push(non_match.clone());
         }
-        let global_match_end_pos = match_end_pos(&query, &global_match_pos);
-        let match_end = idx(&global_match_end_pos).saturating_sub(off);
-        let m = slean_rt::string::utf8_extract(
-            &text,
-            ::lean_obj::retype_ref(&pos(match_pos)),
-            ::lean_obj::retype_ref(&pos(match_end)),
-        );
+        let match_end = from_offset(&match_end_pos(&query, &global_match_pos));
+        let m = slean_rt::string::utf8_extract(&text, match_pos.byte_idx(), match_end.byte_idx());
         r.push(TaggedText::tag(highlight.clone(), TaggedText::text(m)));
         p = match_end;
         any_match = true;
     }
-    if let Some(non_match) = highlight_string_matches_q_non_match_q(&text, &pos(p), &pos(end)).get()
-    {
+    if let Some(non_match) = highlight_string_matches_q_non_match_q(&text, &p, &end).get() {
         r.push(non_match.clone());
     }
     if !any_match {
