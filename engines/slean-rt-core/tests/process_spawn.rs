@@ -553,3 +553,28 @@ fn a_closed_standard_stream_is_the_null_device() {
     let s = String::from_utf8_lossy(&out.stdout);
     assert!(s.contains(r#"fd 0 is Ok("/dev/null")"#), "{s}");
 }
+
+/// spec 010 FR50: a child started by `fork` (a file without `#!`, which only the shell runs) has `/dev/null` as the standard
+/// stream asked for it, and no other descriptor of `/dev/null` left open: the one it opened is closed once it's the stream.
+#[test]
+fn a_forked_child_keeps_no_extra_null_device() {
+    // SAFETY: once, before any Lean object of this test: the handle class and Lean's signals.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    let dir = std::env::temp_dir().join(format!("slean-spawn-null-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("fds");
+    // (each of the shell's descriptors, by what it names; no `#!`: so the shell runs it, after `fork`)
+    // (the descriptor that lists the directory is gone by the time it's read: `true` at the end)
+    std::fs::write(
+        &script,
+        "for f in /proc/$$/fd/*; do readlink \"$f\"; done; true\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let ran = spawn(script.to_str().unwrap(), &[], None, &[], true, false, NUL).unwrap();
+    let out = String::from_utf8(ran.stdout).unwrap();
+    let nulls = out.lines().filter(|l| *l == "/dev/null").count();
+    // its standard input and its standard error, nothing else
+    assert_eq!((ran.exit, nulls), (0, 2), "{out}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

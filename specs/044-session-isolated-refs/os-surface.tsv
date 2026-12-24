@@ -166,9 +166,9 @@ engines/slean-rt-core/src/process.rs	exit_code	libc::WIFEXITED	subprocess-only	a
 engines/slean-rt-core/src/process.rs	exit_code	libc::WTERMSIG	subprocess-only	a child's wait status
 engines/slean-rt-core/src/process.rs	sigchld_not_ignored	libc::sigaction	process	the process's signals: SIGCHLD's disposition, the default where it came ignored, set once before any child
 engines/slean-rt-core/src/process.rs	sigchld_not_ignored	libc::sigemptyset	process	the process's signals: SIGCHLD's disposition, the default where it came ignored, set once before any child
+engines/slean-rt-core/src/process.rs	redirect	libc::close	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::dup2	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::open	subprocess-only	the child, between `fork` and `exec`
-engines/slean-rt-core/src/process.rs	redirect	libc::fileno	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	spawn	extern "C" fn _fdopen	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	extern "C" fn _open_osfhandle	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	spawn	libc::close	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
@@ -415,6 +415,7 @@ engines/slean-rt-core/src/process.rs	fork_child	libc::sigprocmask	subprocess-onl
 engines/slean-rt-core/src/process.rs	fork_child	libc::write	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	fork_child	libc::fork	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	fork_child	libc::close	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
+engines/slean-rt-core/src/process.rs	fork_child	libc::fileno	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	fork_child	libc::read	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	fork_child	libc::waitpid	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone
 engines/slean-rt-core/src/process.rs	posix_spawn_child	libc::posix_spawnattr_setsigdefault	subprocess-only	the child a run spawns (`IO.Process.spawn`): its descriptors, directory and environment, set up for it alone

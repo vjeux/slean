@@ -449,27 +449,53 @@ fn session_streams() -> SessionStreams {
     std::array::from_fn(|i| session.as_ref().and_then(|s| s.file(i)))
 }
 
+/// The forked child's standard stream `target` as `mode` asks: a pipe's end, the null device, or the session's own stream
+/// (by its number, `own`, asked before the fork: macOS's `fileno` takes the stream's lock); else the one inherited. The
+/// null device is opened at the stream's own number, closed first, as libuv's child does, so that it starts where no other
+/// descriptor is free too, and no other descriptor of it is left. The `errno` of a step that failed, which the child
+/// reports as a spawn that didn't start.
 #[cfg(unix)]
-unsafe fn redirect(mode: u8, end: &Option<End>, own: &SessionStreams, target: c_int) {
+unsafe fn redirect(
+    mode: u8,
+    end: &Option<End>,
+    own: Option<c_int>,
+    target: c_int,
+) -> Result<(), c_int> {
     // SAFETY: in the forked child, on descriptors it owns: a pipe's end made before the fork, a session's
     // stream, standard descriptor `target`, and `/dev/null` opened here. (What the child shall not have is
     // closed as the program starts.)
     unsafe {
-        if let Some(end) = end {
-            libc::dup2(end.0, target);
+        let from = if let Some(end) = end {
+            end.0
         } else if mode == NUL {
-            let fd = libc::open(
-                c"/dev/null".as_ptr(),
-                if target == 0 {
-                    libc::O_RDONLY
-                } else {
-                    libc::O_WRONLY
-                },
-            );
-            libc::dup2(fd, target);
-        } else if let Some(f) = own[target as usize] {
-            libc::dup2(libc::fileno(f.as_ptr()), target);
+            libc::close(target);
+            let how = if target == 0 {
+                libc::O_RDONLY
+            } else {
+                libc::O_WRONLY
+            };
+            let fd = libc::open(c"/dev/null".as_ptr(), how);
+            if fd < 0 {
+                return Err(errno());
+            }
+            if fd != target {
+                if libc::dup2(fd, target) < 0 {
+                    let e = errno();
+                    libc::close(fd);
+                    return Err(e);
+                }
+                libc::close(fd);
+            }
+            return Ok(());
+        } else if let Some(fd) = own {
+            fd
+        } else {
+            return Ok(());
+        };
+        if libc::dup2(from, target) < 0 {
+            return Err(errno());
         }
+        Ok(())
     }
 }
 
@@ -740,6 +766,9 @@ unsafe fn fork_child(
             .chain([core::ptr::null_mut()])
             .collect()
     });
+    // SAFETY: the session's open streams, asked for their numbers here, in this process.
+    let own: [Option<c_int>; 3] =
+        core::array::from_fn(|i| own[i].map(|f| unsafe { libc::fileno(f.as_ptr()) }));
     let mut start = [-1; 2];
     let e = crate::os::pipe_cloexec(&mut start, false);
     if e != 0 {
@@ -764,9 +793,12 @@ unsafe fn fork_child(
             if let Some(envp) = &envp {
                 environ = envp.as_ptr() as *mut *mut c_char;
             }
-            redirect(modes[0], &ends[0], own, 0);
-            redirect(modes[1], &ends[1], own, 1);
-            redirect(modes[2], &ends[2], own, 2);
+            for (target, (mode, end)) in modes.iter().zip(ends).enumerate() {
+                // fits: 0, 1 or 2
+                if let Err(e) = redirect(*mode, end, own[target], target as c_int) {
+                    fail(e);
+                }
+            }
             if let Some(dir) = cwd
                 && libc::chdir(dir.as_ptr()) < 0
             {
