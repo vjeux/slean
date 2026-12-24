@@ -256,6 +256,14 @@ fn change(args: &[String]) -> Result<Option<Change>, String> {
             }
         }
     }
+    // spec 035 FR10: the run path goes before `LD_LIBRARY_PATH`, which names the other toolchain's library in `lake env` of a
+    // package of stock Lean's. (`lld` writes one that goes after it unless it's told so, as GNU `ld` does on some systems. A
+    // package that asks for that one gets it.)
+    let asks_for_the_other = || args.iter().any(|a| a.contains("--enable-new-dtags"));
+    let has_run_path = more.iter().any(|a| a.starts_with("-Wl,-rpath,"));
+    if cfg!(target_os = "linux") && has_run_path && !asks_for_the_other() {
+        more.push("-Wl,--disable-new-dtags".to_string());
+    }
     Ok(Some(Change {
         not_static: static_flags,
         more,
@@ -400,6 +408,73 @@ impl Planned {
             .map_err(|e| format!("{}: {e}", file.display()))?;
         Ok(vec![format!("@{}", file.display())])
     }
+}
+
+/// spec 035 FR43: what the C compiler `cc` is told besides the command `args` ([`Planned::args`]) of a program's link, so that `lld`
+/// links it, stock Lean's linker. Nothing on another system than Linux; where `args` name a linker, or give one a script; where
+/// `LEAN_CC` names the compiler, be it the host's; where `cc` is the toolchain's own; where the host's ([`crate::leanc::host_cc`])
+/// finds no `lld` or an old one, or has a script for its own linker ([`own_linker_is_a_script`]); and where the command has a source
+/// left to read, which is read once. Whoever runs it so runs it as it was where it doesn't end well: an `lld` can refuse what the
+/// compiler's own linker takes.
+pub fn by_lld(
+    cc: &str,
+    args: &[String],
+    getenv: &dyn Fn(&str) -> Option<String>,
+) -> &'static [&'static str] {
+    const LLD: &[&str] = &["-fuse-ld=lld"];
+    /// The oldest that slean's objects were linked by.
+    const FROM: u32 = 17;
+    static VERSIONS: Mutex<Option<FxMap<String, Option<u32>>>> = Mutex::new(None);
+    let all = driver::expanded(args);
+    let command = Command::read(&all);
+    if !cfg!(target_os = "linux")
+        || getenv("LEAN_CC").is_some()
+        || cc != crate::leanc::host_cc(getenv)
+        || !command.links_a_program()
+        || !command.sources().is_empty()
+        || command.names_a_linker()
+    {
+        return &[];
+    }
+    let mut versions = VERSIONS.lock().unwrap();
+    let versions = versions.get_or_insert_with(FxMap::default);
+    let version = versions.entry(cc.to_string()).or_insert_with(|| {
+        let mut asked = std::process::Command::new(cc);
+        let says = asked.args(LLD).arg("-Wl,--version").output().ok()?;
+        let version = lld_version(&String::from_utf8_lossy(&says.stdout))?;
+        (!own_linker_is_a_script(cc, getenv)).then_some(version)
+    });
+    match version.is_some_and(|v| v >= FROM) {
+        true => LLD,
+        false => &[],
+    }
+}
+
+/// Whether the compiler `cc` runs a script where others have their linker: NixOS's tells the linker where the libraries are that a
+/// program needs as it starts, and would tell `lld` nothing.
+fn own_linker_is_a_script(cc: &str, getenv: &dyn Fn(&str) -> Option<String>) -> bool {
+    use std::io::Read as _;
+    let mut asked = std::process::Command::new(cc);
+    let says = asked.arg("-print-prog-name=ld").output();
+    let own = says.map_or(String::new(), |s| {
+        String::from_utf8_lossy(&s.stdout).trim().to_string()
+    });
+    // (a compiler with none of its own says the name alone)
+    let own = match own.contains('/') {
+        true => Some(PathBuf::from(own)),
+        false => crate::leanc::on_path("ld", getenv),
+    };
+    let mut begins = [0; 2];
+    let file = own.and_then(|own| std::fs::File::open(own).ok());
+    file.is_some_and(|mut f| f.read_exact(&mut begins).is_ok() && &begins == b"#!")
+}
+
+/// The first number of the version that `lld` says it has: `LLD 21.1.8 (compatible with GNU linkers)`, where a distributor may have
+/// its name before that.
+fn lld_version(says: &str) -> Option<u32> {
+    let (_, version) = says.lines().next()?.split_once("LLD ")?;
+    let first = version.split(|c: char| !c.is_ascii_digit()).next()?;
+    first.parse().ok()
 }
 
 /// Why a command isn't run.
@@ -975,8 +1050,8 @@ fn pull(
 /// a shared library that defines it before the archive is asked keeps the member out, and one that comes after
 /// doesn't. A shared library counts whether the program uses it or not, `--as-needed` included — `ld.lld`
 /// still pulls in what its undefined symbols need, and errors on one of them that nothing answers — and its
-/// needs pull archive members in as an object's do. (A host linker that searches an archive once, where it
-/// stands, refuses the links this reads more of, rather than making a different program of them.)
+/// needs pull archive members in as an object's do. (A host's linker that searches an archive once, where it stands, refuses some
+/// of these links, and takes another archive's member in others: DIFFERENCES.md.)
 fn symbols(link: &Link) -> Symbols {
     let loaded: Vec<Loaded> = link.inputs.iter().map(|i| load(&i.path)).collect();
     let mut selected: Vec<Vec<bool>> = loaded
@@ -1687,6 +1762,28 @@ mod tests {
         std::fs::rename(d.join("tc"), d.join("moved")).unwrap();
         assert_eq!(lacks(&copy), Some(lib.join(SHARED)));
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR43: which programs' links ask for `lld`, and how old it says it is.
+    #[test]
+    fn a_link_asks_for_lld_unless_somebody_says_otherwise() {
+        let none = |_: &str| None;
+        let told = |cc: &str, args: &[&str]| by_lld(cc, &strs(args), &none);
+        for its_own in [&["a.o", "-fuse-ld=bfd"][..], &["a.o", "-c"], &["a.c"]] {
+            assert!(told("cc", its_own).is_empty(), "{its_own:?}");
+        }
+        // (a toolchain's own, and one that `LEAN_CC` names, be it the host's)
+        assert!(told("/a/toolchain/bin/clang", &["a.o"]).is_empty());
+        let lean_cc = |v: &str| (v == "LEAN_CC").then(|| "cc".to_string());
+        assert!(by_lld("cc", &strs(&["a.o"]), &lean_cc).is_empty());
+        let of = lld_version;
+        assert_eq!(of("LLD 21.1.8 (compatible with GNU linkers)\n"), Some(21));
+        assert_eq!(
+            of("Ubuntu LLD 14.0.0 (compatible with GNU linkers)\n"),
+            Some(14)
+        );
+        assert_eq!(of("GNU ld version 2.41-66.el10\n"), None);
+        assert_eq!(of(""), None);
     }
 
     /// spec 035 FR10: the static libraries' group, emptied, goes with them.

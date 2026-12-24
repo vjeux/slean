@@ -148,10 +148,15 @@ impl Corpus for LeanTests {
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        let root = ctx.work.join("src").join("lean4");
-        fetch::git_checkout(URL, REV, &root, &ctx.logs)?;
-        prepare_tree(root, opts)
+        prepare_tree(checkout(ctx)?, opts)
     }
+}
+
+/// Lean's own sources, with its tests: this version's.
+pub fn checkout(ctx: &Ctx) -> Result<PathBuf, String> {
+    let root = ctx.work.join("src").join("lean4");
+    fetch::git_checkout(URL, REV, &root, &ctx.logs)?;
+    Ok(root)
 }
 
 /// The items of the suite in the lean4 checkout `root`.

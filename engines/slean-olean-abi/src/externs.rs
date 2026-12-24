@@ -242,7 +242,10 @@ pub unsafe extern "C" fn lean_compacted_region_save(
             data,
             dep_regions(deps),
             prev,
-            (allow_closures != 0, false),
+            How {
+                closures: (allow_closures != 0).then_some(&[]),
+                share_mpz: false,
+            },
         )
     }
 }
@@ -263,53 +266,50 @@ pub unsafe extern "C" fn slean_module_part_save(
 ) -> lean_obj_res {
     let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
-    unsafe { save_region(seen, fname, key, data, Vec::new(), prev, (false, true)) }
+    unsafe {
+        let how = How {
+            closures: None,
+            share_mpz: true,
+        };
+        save_region(seen, fname, key, data, Vec::new(), prev, how)
+    }
 }
 
-/// spec 043 FR25: the region of a snapshot, closures and all, saved at `fname`: [`lean_compacted_region_save`], but its
-/// seal, which says more than what the region holds, is the caller's to write. Gives back the `Compactor` and what the
-/// seal is to say of the region, the bytes written here, whatever stands at `fname` by then.
+/// spec 043 FR25: the region of a snapshot, closures and all, saved at `fname`: [`lean_compacted_region_save`], and the
+/// seal at its end says `also` too, one thing a line.
 ///
 /// # Safety
-/// As [`lean_compacted_region_save`]'s.
+/// As [`lean_compacted_region_save`]'s; `also` a live string (borrowed).
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn slean_snapshot_region_save(
     fname: b_lean_obj_arg,
     key: b_lean_obj_arg,
     data: b_lean_obj_arg,
     deps: b_lean_obj_arg,
+    also: b_lean_obj_arg,
 ) -> lean_obj_res {
     let seen = slean_rt::observe::outside();
-    // SAFETY: the function's contract; a pair of what is owned here.
+    // SAFETY: the function's contract.
     unsafe {
-        let none = lean_box(0);
-        match save_unsealed(
-            seen,
-            fname,
-            key,
-            data,
-            dep_regions(deps),
-            none,
-            (true, false),
-        ) {
-            Ok((compactor, of)) => {
-                let of = of.map_or_else(String::new, |of| slean_olean::seal::holds(&of));
-                let pair = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(pair, 0, compactor);
-                lean_ctor_set(
-                    pair,
-                    1,
-                    lean_mk_string_from_bytes(of.as_ptr().cast(), of.len()),
-                );
-                lean_io_result_mk_ok(pair)
-            }
-            Err(m) => io_error(&m),
-        }
+        let also: Vec<String> = str_of(also).lines().map(str::to_owned).collect();
+        let how = How {
+            closures: Some(&also),
+            share_mpz: false,
+        };
+        save_region(seen, fname, key, data, dep_regions(deps), lean_box(0), how)
     }
 }
 
-/// `data` saved at `fname`, after the parts of `prev`; whether closures may be in it, and whether equal big numbers
-/// become one. `seen` is the effect that the caller told. A region with closures gets this user's seal.
+/// How a region is saved.
+struct How<'a> {
+    /// Whether closures may be in it, and what its seal says then besides what it holds.
+    closures: Option<&'a [String]>,
+    /// Whether equal big numbers become one.
+    share_mpz: bool,
+}
+
+/// `data` saved at `fname`, after the parts of `prev`. `seen` is the effect that the caller told. A region that may have
+/// closures, which is read back only on the word of this user's seal (spec 017 FR22), gets it at its end.
 ///
 /// # Safety
 /// As [`lean_compacted_region_save`]'s.
@@ -320,43 +320,14 @@ unsafe fn save_region(
     data: b_lean_obj_arg,
     deps: Vec<RegionView>,
     prev: lean_obj_arg,
-    how: (bool, bool),
+    how: How<'_>,
 ) -> lean_obj_res {
-    // SAFETY: the function's contract.
-    unsafe {
-        match save_unsealed(seen, fname, key, data, deps, prev, how) {
-            Ok((compactor, of)) => {
-                // (best effort: without a key it's refused when it's read)
-                if let (Some(of), Ok(key)) = (of, slean_olean::seal::key()) {
-                    let of = slean_olean::seal::holds(&of);
-                    let _ = slean_olean::seal::seal(&key, str_of(fname).as_ref(), &[of]);
-                }
-                lean_io_result_mk_ok(compactor)
-            }
-            Err(m) => io_error(&m),
-        }
-    }
-}
-
-/// [`save_region`], with no seal: the `Compactor`, and, for a region with closures, which is read back only on the word
-/// of this user's seal (spec 017 FR22), the digest of its bytes.
-///
-/// # Safety
-/// As [`lean_compacted_region_save`]'s.
-unsafe fn save_unsealed(
-    seen: slean_rt::observe::Outside,
-    fname: b_lean_obj_arg,
-    key: b_lean_obj_arg,
-    data: b_lean_obj_arg,
-    deps: Vec<RegionView>,
-    prev: lean_obj_arg,
-    (allow, share_mpz): (bool, bool),
-) -> Result<(lean_obj_res, Option<[u8; 32]>), String> {
+    let allow = how.closures.is_some();
     // SAFETY: the function's contract.
     unsafe {
         let handle = if lean_is_scalar(prev) {
             let mut st = new_state(key, deps, allow);
-            st.compactor.share_mpz = share_mpz;
+            st.compactor.share_mpz = how.share_mpz;
             lean_alloc_external(state_class(), Box::into_raw(Box::new(st)) as *mut c_void)
         } else {
             let h = lean_ctor_get(prev, 0);
@@ -371,19 +342,37 @@ unsafe fn save_unsealed(
             path: path.as_bytes(),
             changed: true,
         });
+        let sealed = |st: &mut SaveState, mut bytes: Vec<u8>, also: &[String]| {
+            // (without a key it's refused when it's read)
+            if let Ok(key) = slean_olean::seal::key() {
+                let of = slean_base::hash::digest(&bytes);
+                let end = slean_olean::seal::at_end(&key, &of, also)?;
+                // (it takes room in the chain, as the part's other sections do)
+                st.compactor.alloc(end.len());
+                bytes.extend_from_slice(&end);
+            }
+            Ok(bytes)
+        };
         let result = save_part(st, data)
+            .and_then(|bytes| match how.closures {
+                Some(also) => sealed(st, bytes, also),
+                None => Ok(bytes),
+            })
             .map_err(|e| format!("failed to write '{path}': {e}"))
             .and_then(|bytes| {
                 // spec 017: kept in memory by a `.slean` writer ([`capture_saves`]).
-                let Some(bytes) = capture_save(&path, bytes) else {
-                    return Ok(None);
-                };
-                write_whole(&path, &bytes)?;
-                Ok(allow.then(|| slean_base::hash::digest(&bytes)))
+                match capture_save(&path, bytes) {
+                    Some(bytes) => write_whole(&path, &bytes),
+                    None => Ok(()),
+                }
             });
-        result
-            .map(|of| (handle, of))
-            .inspect_err(|_| lean_dec(handle))
+        match result {
+            Ok(()) => lean_io_result_mk_ok(handle),
+            Err(m) => {
+                lean_dec(handle);
+                io_error(&m)
+            }
+        }
     }
 }
 
@@ -451,6 +440,37 @@ pub unsafe extern "C" fn lean_compacted_region_read(
 ) -> lean_obj_res {
     let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
+    unsafe { read_region(seen, fname, deps, None) }
+}
+
+/// spec 043 FR25: [`lean_compacted_region_read`] of the snapshot at `fname`, which has to be the one with the seal `seal`
+/// at its end ([`crate::reader::seal_of`]): an error where another was saved there meanwhile.
+///
+/// # Safety
+/// As [`lean_compacted_region_read`]'s; `seal` a live string (borrowed).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_snapshot_region_read(
+    fname: b_lean_obj_arg,
+    deps: b_lean_obj_arg,
+    seal: b_lean_obj_arg,
+) -> lean_obj_res {
+    let seen = slean_rt::observe::outside();
+    // SAFETY: the function's contract.
+    unsafe { read_region(seen, fname, deps, Some(&str_of(seal))) }
+}
+
+/// The region file `fname`, over `deps`; with `seal`, the one that has this seal at its end. `seen` is the effect that the
+/// caller told.
+///
+/// # Safety
+/// As [`lean_compacted_region_read`]'s.
+unsafe fn read_region(
+    seen: slean_rt::observe::Outside,
+    fname: b_lean_obj_arg,
+    deps: b_lean_obj_arg,
+    seal: Option<&str>,
+) -> lean_obj_res {
+    // SAFETY: the function's contract.
     unsafe {
         let path = str_of(fname);
         // spec 031 FR106: a region file is what a recorded `lake build` read (its stamp, or its
@@ -473,6 +493,13 @@ pub unsafe extern "C" fn lean_compacted_region_read(
             },
             ok => ok,
         };
+        let is_it = |l: &crate::reader::Loaded| seal.is_none_or(|s| l.sealed.as_deref() == Some(s));
+        let read = read.and_then(|l| match is_it(&l) {
+            true => Ok(l),
+            false => Err(format!(
+                "failed to read '{path}': it was saved again as it was read"
+            )),
+        });
         match read {
             Ok(l) => {
                 let pair = lean_alloc_ctor(0, 2, 0);

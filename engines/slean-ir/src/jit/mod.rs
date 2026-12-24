@@ -2448,6 +2448,9 @@ impl Jit {
     /// `.pdata`/`.xdata` (Windows x64 SEH, spec 035 FR11).
     fn record_unwind(&mut self, func: FuncId, ctx: &Context) -> Result<(), String> {
         let code_len = ctx.compiled_code().map_or(0, |c| c.code_buffer().len());
+        if let Backend::Aot(u) = &mut self.backend {
+            u.by_address.extend(aot::by_address(ctx));
+        }
         let info = ctx
             .compiled_code()
             .map(|c| c.create_unwind_info(self.m_ref().isa()))

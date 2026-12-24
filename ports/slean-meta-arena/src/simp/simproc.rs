@@ -86,6 +86,9 @@ pub(super) fn user_simprocs<C: SimpHost>(
         let cands = with_cfg(chk, index_cfg, |chk| {
             C::simproc_candidates(chk, j, !post, cur)
         })?;
+        if cands.is_empty() {
+            trace_no_simprocs(chk, post, cur);
+        }
         match simproc_core(chk, s, post, &cands, cur)? {
             Step::Visit(r) => return Ok(Some(Step::Visit(mk_eq_trans_opt(chk, proof, cache, r)?))),
             Step::Done(r) => return Ok(Some(Step::Done(mk_eq_trans_opt(chk, proof, cache, r)?))),
@@ -127,6 +130,9 @@ pub(super) fn user_dsimprocs<C: SimpHost>(
         let cands = with_cfg(chk, index_cfg, |chk| {
             C::simproc_candidates(chk, j, !post, cur)
         })?;
+        if cands.is_empty() {
+            trace_no_simprocs(chk, post, cur);
+        }
         match dsimproc_core(chk, s, post, &cands, cur)? {
             DStep::Continue(None) => {}
             DStep::Continue(Some(e2)) => {
@@ -137,6 +143,15 @@ pub(super) fn user_dsimprocs<C: SimpHost>(
         }
     }
     Ok(DStep::Continue(found.then_some(cur)))
+}
+
+/// That there's no simproc for `e`.
+fn trace_no_simprocs<C: SimpHost>(chk: &mut Checker<'_, C>, post: bool, e: ExprId) {
+    trace::line(chk, Class::SimpDebug, || {
+        let tag = if post { "post" } else { "pre" };
+        let [no, tag, found] = ["no ", tag, "-simprocs found for "].map(Piece::Text);
+        [no, tag, found, Piece::Term(e)]
+    });
 }
 
 /// `dsimprocCore post s erased e`: the first candidate (not erased) whose `tryD` does anything
@@ -177,6 +192,9 @@ fn dsimproc_core<C: SimpHost>(
             Step::Visit(r) => DStep::Visit(of(chk, r)?),
             Step::Done(r) => DStep::Done(of(chk, r)?),
         };
+        if let DStep::Continue(Some(e2)) | DStep::Visit(e2) | DStep::Done(e2) = step {
+            super::trace_change(chk, Class::SimpDebug, "simproc result ", e, e2);
+        }
         C::simp_record_simproc(chk, c.name, post);
         return Ok(step);
     }
@@ -197,7 +215,8 @@ fn simproc_core<C: SimpHost>(
             continue;
         }
         let step = simproc_try(chk, s, c, e)?;
-        if !matches!(step, Step::Continue(None)) {
+        if let Step::Continue(Some(r)) | Step::Visit(r) | Step::Done(r) = step {
+            super::trace_change(chk, Class::SimpDebug, "simproc result ", e, r.expr);
             C::simp_record_simproc(chk, c.name, post);
             return Ok(step);
         }

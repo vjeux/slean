@@ -45,6 +45,47 @@ fn c_abi_string_shims_match_lean() {
     assert_eq!(b.as_slice(), "hello λ".as_bytes());
 }
 
+/// spec 010 FR11: `String.Pos.Raw.extract` with a position that fits no word is what its definition says, as from v4.34 on. By hand:
+/// "" if the first isn't below the second (or is no character's place), else the characters from the first one on until the second.
+/// The C function that `Substring.Raw.toString`, `String.extract` and C code call is the same one.
+#[test]
+fn a_part_with_a_position_past_a_word_is_the_definition_s() {
+    use lean_obj::Nat;
+    // 2^63 - 1 is the last one that is no object
+    let at = |high: u64, low: u64| match (high, low) {
+        (0, low) => Nat::from_u64(low),
+        _ => Nat::from_limbs(&[low, high]),
+    };
+    let half = 1 << 63;
+    let text = LString::new("aé日");
+    for (b, e, want) in [
+        (at(0, 0), at(0, half), "aé日"),
+        (at(0, 1), at(0, half - 1), "é日"),
+        (at(0, 1), at(0, half), "é日"),
+        (at(0, 3), at(0, u64::MAX), "日"),
+        (at(0, 3), at(1, 0), "日"),
+        // (its low word is 3, the place of `日`: all of it is still the end)
+        (at(0, 1), at(1, 3), "é日"),
+        (at(0, 6), at(0, half), ""),
+        // (inside `é`)
+        (at(0, 2), at(0, half), ""),
+        (at(0, half), at(0, half + 1), ""),
+        (at(0, half + 1), at(0, half), ""),
+        (at(0, half), at(0, 3), ""),
+        (at(1, 0), at(1, 1), ""),
+        (at(1, 1), at(0, 3), ""),
+        (at(1, 0), at(1, 0), ""),
+    ] {
+        let said = slean_rt::string::utf8_extract(&text, &b, &e);
+        assert_eq!(said.as_str(), want, "{b:?}..{e:?}");
+        assert_eq!(slean_rt::string::utf8_extract_str(&text, &b, &e), want);
+        assert_eq!(said.utf8_len(), want.chars().count());
+    }
+    // the string itself isn't given back in its place, with a reference that nobody counts
+    let whole = slean_rt::string::utf8_extract(&text, &at(0, 0), &at(1, 0));
+    assert_ne!(whole.as_bytes().as_ptr(), text.as_bytes().as_ptr());
+}
+
 #[test]
 fn monad_options_adapter_matches_leans_layout() {
     use lean_obj::Value as _;

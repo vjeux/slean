@@ -527,7 +527,7 @@ fn name_of_parts<'a, F: Form>(f: &mut F, parts: impl Iterator<Item = Part<'a>>) 
                 let n = Natural::from_decimal(digits.as_bytes()).expect("the digits of a number");
                 form::NameView::Num(prefix, f.mk_name_number(&n))
             }
-            // (`Unfit::NoText`: the kernel takes none)
+            // (`Unfit`: the kernel takes none, nor a number below zero)
             Part::NoText(_) => unreachable!("a store's own name, or one of slean's source"),
         };
         f.mk_name(part)

@@ -678,27 +678,28 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     // A context whose slean (if any) runs with `extra` added to its environment.
-    let make_ctx = |extra: Vec<(String, String)>| -> Result<Ctx, String> {
-        let slean = match &bin {
-            Some(b) => Some(Slean::with_env(b, [env.clone(), extra].concat())?),
-            None => None,
+    let make_ctx =
+        |jobs: usize, rerun: bool, extra: Vec<(String, String)>| -> Result<Ctx, String> {
+            let slean = match &bin {
+                Some(b) => Some(Slean::with_env(b, [env.clone(), extra].concat())?),
+                None => None,
+            };
+            Ctx::new(
+                work.clone(),
+                jobs,
+                reference.clone(),
+                slean,
+                rerun,
+                !a.no_reference_kernel,
+            )
+            .map(|mut c| {
+                c.keep_outputs = a.keep_outputs.clone();
+                c.lake_workers = a.lake_workers;
+                c.failed_first = a.failed_first;
+                c.fail_fast = a.fail_fast;
+                c
+            })
         };
-        Ctx::new(
-            work.clone(),
-            jobs,
-            reference.clone(),
-            slean,
-            a.rerun,
-            !a.no_reference_kernel,
-        )
-        .map(|mut c| {
-            c.keep_outputs = a.keep_outputs.clone();
-            c.lake_workers = a.lake_workers;
-            c.failed_first = a.failed_first;
-            c.fail_fast = a.fail_fast;
-            c
-        })
-    };
     // Several runs of the corpus with different slean environments, each compared with the
     // reference and with the first (the baseline): its regressions fail the run.
     let run_passes = |title: &str,
@@ -707,7 +708,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
      -> Result<(usize, Vec<(String, slean_oracle::report::Report)>), String> {
         let mut reports = vec![];
         for (label, extra) in passes {
-            let ctx = make_ctx(extra)?;
+            let ctx = make_ctx(jobs, a.rerun, extra)?;
             let r = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
             r.write(
                 &work
@@ -853,7 +854,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 "SLEAN_ORACLE_RUN".to_string(),
                 format!("repeat-{}-{i}", std::process::id()),
             ));
-            let ctx = make_ctx(extra)?;
+            let ctx = make_ctx(jobs, a.rerun, extra)?;
             let report = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
             let bad: Vec<_> = report
                 .results
@@ -886,7 +887,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             ))
         };
     }
-    let ctx = make_ctx(vec![])?;
+    // (a time that was kept may be another machine's, or of another hour)
+    let rerun = a.rerun || corpus.name() == "growth";
+    let ctx = make_ctx(jobs, rerun, vec![])?;
     let report = run::run(&ctx, corpus.as_ref(), &opts, &modes)?;
     let latest = work
         .join("reports")
@@ -905,6 +908,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
     }
     println!("report: {}", latest.display());
+    let growth = match corpus.name() {
+        "growth" => growth(&report, |files| {
+            let ctx = make_ctx(1, true, vec![])?;
+            let opts = Options {
+                filter: files,
+                ..opts.clone()
+            };
+            run::run(&ctx, corpus.as_ref(), &opts, &modes)
+        }),
+        _ => Ok(()),
+    };
     if let Some(b) = &a.baseline {
         let baseline = Report::read(b)?;
         let reg = report.regressions(&baseline);
@@ -929,9 +943,68 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         false => Ok(()),
     };
-    match (verdict, costs) {
-        (Err(a), Err(b)) => Err(format!("{a}\n{b}")),
-        (a, b) => a.and(b),
+    let wrong: Vec<String> = [verdict, costs, growth]
+        .into_iter()
+        .filter_map(Result::err)
+        .collect();
+    match wrong.is_empty() {
+        true => Ok(()),
+        false => Err(wrong.join("\n")),
+    }
+}
+
+/// spec 040 FR121: says how the time of each kind of file grew in `report`, and refuses what grew faster than it may or takes too
+/// long. `again` measures the files that look so once more and then once more, by themselves: the least time counts. What something
+/// else on the machine kept from being measured, that time and the times before, is neither right nor wrong, and is refused as such.
+fn growth(
+    report: &Report,
+    again: impl Fn(Vec<String>) -> Result<Report, String>,
+) -> Result<(), String> {
+    use slean_oracle::corpora::growth::{
+        Wrong, answers_beside_others, least, not_measured, unanswered, verdict,
+    };
+    let mut results = report.results.clone();
+    for _ in 0..2 {
+        let files: Vec<String> = (verdict(&results).1.into_iter())
+            .flat_map(|w| w.files)
+            .collect();
+        if files.is_empty() {
+            break;
+        }
+        least(&mut results, again(files)?.results);
+    }
+    let (lines, wrong) = verdict(&results);
+    println!("{}", lines.join("\n"));
+    let busy = not_measured(&results);
+    let unanswered = unanswered(&results);
+    if !unanswered.is_empty() {
+        println!(
+            "no answer for {}: a run was ended before it was through",
+            unanswered.join(", ")
+        );
+    }
+    let (answers, beside) = answers_beside_others(&results);
+    println!(
+        "{answers} kinds and benchmarks, {beside} of them by a time that something else kept the machine busy beside (spec 004 FR7)"
+    );
+    let of = |w: &Wrong| w.files.iter().any(|f| busy.contains(f));
+    if let Some(w) = wrong.iter().find(|w| of(w)) {
+        return Err(format!(
+            "no measurement (spec 004 FR7): something else kept the machine busy each of the three times that {} was looked at; \
+             run it again on a quiet one",
+            w.what
+        ));
+    }
+    match wrong.is_empty() {
+        true => Ok(()),
+        false => Err(format!(
+            "slean's time grows faster than the reference's, or is over twice as long, for {}",
+            wrong
+                .iter()
+                .map(|w| &*w.what)
+                .collect::<Vec<_>>()
+                .join("; ")
+        )),
     }
 }
 

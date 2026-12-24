@@ -470,6 +470,7 @@ fn merge(staging: &Path, build: &Path) -> Result<(usize, usize), String> {
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| err(parent, &e))?;
         }
+        crate::install::let_go(&to);
         move_file(&staging.join(&pack), &to).map_err(|e| err(&to, &e))?;
     }
     let (mut written, mut kept) = (0, 0);

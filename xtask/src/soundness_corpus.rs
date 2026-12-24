@@ -33,6 +33,7 @@ fn needs_core_pack(slean: &ToolchainBins, dir: &Path) -> bool {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct LeanDirectives {
     min_lean: Option<(u32, u32, u32)>,
+    by_definition_before: Option<(u32, u32, u32)>,
     repeat: usize,
     skip_leanchecker: bool,
 }
@@ -144,9 +145,30 @@ fn parse_directives(src: &str) -> LeanDirectives {
             }
         } else if body == "skip-leanchecker" {
             d.skip_leanchecker = true;
+        } else if let Some(v) = body.strip_prefix("by-definition-before:") {
+            let v = slean_oracle::corpora::derived::version(v.trim());
+            d.by_definition_before = v.map(|(v, _)| v);
         }
     }
     d
+}
+
+/// spec 040 FR116: the exit code and the output that a case's functions have by their definitions: what stands in the `.out`
+/// file beside it, its first line `exit` and the code.
+fn written_answer(file: &Path) -> Result<(i32, String), String> {
+    let beside = file.with_extension("out");
+    let text =
+        std::fs::read_to_string(&beside).map_err(|e| format!("{}: {e}", beside.display()))?;
+    let answer = text.split_once('\n').and_then(|(first, said)| {
+        let code = first.strip_prefix("exit ")?.parse().ok()?;
+        Some((code, said.to_string()))
+    });
+    answer.ok_or_else(|| {
+        format!(
+            "{}: its first line isn't `exit` and a code",
+            beside.display()
+        )
+    })
 }
 
 /// Extracts `#print axioms` output lines for exact parity comparison against stock Lean.
@@ -370,6 +392,28 @@ fn verify_olean_with_stock_leanchecker(
     Ok(())
 }
 
+/// Stock Lean's run of the case `file`: its exit code and output. One that runs into its own heartbeat limit is no verdict on slean
+/// (spec 040 FR92): work that depends on addresses, such as a loop until one is used again, passes it on one run and not on the
+/// next (Dec 21: 1 run of 24). A test that always ends so gives the same answer each time.
+fn run_stock(stock: &ToolchainBins, file: &Path, case_tmp: &Path) -> Result<(i32, String), String> {
+    let mut ran = Err(String::new());
+    for run in 0..4 {
+        ran = run_lean(
+            &stock.lean,
+            file,
+            &case_tmp.join(format!("stock_{run}")),
+            &[],
+        );
+        if !ran
+            .as_ref()
+            .is_ok_and(|(_, out)| out.contains(OUT_OF_HEARTBEATS))
+        {
+            break;
+        }
+    }
+    ran
+}
+
 fn verify_lean_case(
     slean: &ToolchainBins,
     stock: &ToolchainBins,
@@ -402,28 +446,30 @@ fn verify_lean_case(
     let _ = std::fs::remove_dir_all(&case_tmp);
     let _ = std::fs::create_dir_all(&case_tmp);
 
-    // Stock Lean running into its own heartbeat limit is no verdict on slean (spec 040 FR92): work that
-    // depends on addresses, such as a loop until one is used again, passes it on one run and not on the
-    // next (Dec 21: 1 run of 24). A test that always ends so gives the same answer each time.
-    let mut ran = Err(String::new());
-    for run in 0..4 {
-        ran = run_lean(
-            &stock.lean,
-            file,
-            &case_tmp.join(format!("stock_{run}")),
-            &[],
-        );
-        if !ran
-            .as_ref()
-            .is_ok_and(|(_, out)| out.contains(OUT_OF_HEARTBEATS))
-        {
-            break;
-        }
-    }
-    let (stock_code, stock_out) = ran.map_err(|e| CaseFailure {
+    let failed = |reason: String| CaseFailure {
         name: name.clone(),
-        reason: e,
-    })?;
+        reason,
+    };
+    let written = match dir.by_definition_before {
+        Some(_) => Some(written_answer(file).map_err(failed)?),
+        None => None,
+    };
+    let (stock_code, stock_out) = match (dir.by_definition_before, written) {
+        // (this stock Lean gives another value than the definition of a function that the case calls)
+        (Some(v), Some(written)) if stock_ver < v => written,
+        (_, written) => {
+            let ran = run_stock(stock, file, &case_tmp).map_err(failed)?;
+            if let Some((code, said)) = written
+                && !(code == ran.0 && slean_oracle::normalize::same_output(&said, &ran.1))
+            {
+                return Err(failed(format!(
+                    "stock Lean's answer isn't the one written beside the case\n--- written ---\nexit {code}\n{said}\n--- stock ---\nexit {}\n{}",
+                    ran.0, ran.1
+                )));
+            }
+            ran
+        }
+    };
     if let Some(file) = missing_file(&stock_out) {
         return Err(CaseFailure {
             name,
@@ -1257,12 +1303,13 @@ mod tests {
             Some((4, 37, 0))
         );
         let d = parse_directives(
-            "-- min-lean: 4.37.0\n-- repeat: 6\n-- skip-leanchecker\ntheorem x : True := trivial\n",
+            "-- min-lean: 4.37.0\n-- repeat: 6\n-- skip-leanchecker\n-- by-definition-before: 4.38.0 (why)\ntheorem x : True := trivial\n",
         );
         assert_eq!(
             d,
             LeanDirectives {
                 min_lean: Some((4, 37, 0)),
+                by_definition_before: Some((4, 38, 0)),
                 repeat: 6,
                 skip_leanchecker: true,
             }
@@ -1277,6 +1324,28 @@ mod tests {
                 "'u' does not depend on any axioms".to_string()
             ]
         );
+    }
+
+    /// spec 040 FR116: a case that asks for the answers by its functions' definitions has them beside it, with the exit code, and
+    /// nothing else in the corpus has an answer that nobody compares.
+    #[test]
+    fn a_case_by_definition_has_its_answer_beside_it() {
+        let dir = crate::util::repo_root().join("tests/soundness/lean");
+        let (mut asked, mut there) = (0, 0);
+        for path in std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
+            if path.extension().is_some_and(|x| x == "out") {
+                there += 1;
+                continue;
+            }
+            let of = parse_directives(&std::fs::read_to_string(&path).unwrap());
+            if of.by_definition_before.is_some() {
+                let (code, said) = super::written_answer(&path).unwrap();
+                assert!((0..2).contains(&code) && !said.is_empty(), "{path:?}");
+                asked += 1;
+            }
+        }
+        assert!(asked > 0);
+        assert_eq!(asked, there);
     }
 
     /// spec 040 FR111: once each function is compiled at its first call, a listed case must differ from stock Lean in what

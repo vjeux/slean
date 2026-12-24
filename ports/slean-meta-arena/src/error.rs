@@ -38,6 +38,8 @@ pub enum Throw<E, N> {
     TooManyArgs(&'static str, E, usize),
     /// `throwFailedToSynthesize ty`.
     NoInstance(E),
+    /// `getInstances`' "type class instance expected": what is no class.
+    NotAClass(E),
     /// `decLevel`'s "invalid universe level, … is not greater than 0": the level, as its sort.
     LevelNotPositive(E),
     /// `throwAppTypeMismatch f a`: the function and the argument.
@@ -98,6 +100,7 @@ impl<E, N> Throw<E, N> {
             }
             Throw::TooManyArgs(op, app, n) => Throw::TooManyArgs(op, term(app)?, n),
             Throw::NoInstance(ty) => Throw::NoInstance(term(ty)?),
+            Throw::NotAClass(ty) => Throw::NotAClass(term(ty)?),
             Throw::LevelNotPositive(sort) => Throw::LevelNotPositive(term(sort)?),
             Throw::AppTypeMismatch(f, a) => Throw::AppTypeMismatch(term(f)?, term(a)?),
             Throw::LetTypeMismatch(v, t, have) => Throw::LetTypeMismatch(term(v)?, term(t)?, have),
@@ -142,12 +145,23 @@ pub struct Known {
 }
 
 impl Known {
-    /// Of the metavariables in `terms`, in the types of these, and in all that they stand for.
-    fn of<C: ArenaCtx>(chk: &mut Checker<'_, C>, terms: &[ExprId]) -> Known {
+    /// Of the metavariables in `terms`, in what is declared of them and of the variables there, and in all that they stand for.
+    pub(crate) fn of<C: ArenaCtx>(chk: &mut Checker<'_, C>, terms: &[ExprId]) -> Known {
         let mut known = Known::default();
+        if chk.ctx.mctx().nothing_assigned() {
+            return known;
+        }
+        // (No answer reads what's read here.)
+        let reads = chk.mvar_reads;
         let (mut walk, mut levels): (Walk, _) = (Walk::over(terms), Vec::new());
-        while let Some(e) = walk.next(&chk.st, |_, n| n.has_mvar()) {
+        while let Some(e) = walk.next(&chk.st, |_, n| n.has_mvar() || n.has_fvar()) {
             match chk.st.expr_view(e) {
+                ExprView::FVar(_) => {
+                    if let Some(d) = chk.local_decl(e) {
+                        walk.also(d.ty);
+                        d.value.into_iter().for_each(|v| walk.also(v));
+                    }
+                }
                 ExprView::MVar(_) => {
                     crate::ensure_mvar(chk, e);
                     let m = chk.ctx.mctx();
@@ -186,6 +200,7 @@ impl Known {
                 LevelView::Zero | LevelView::Param(_) => {}
             }
         }
+        chk.mvar_reads = reads;
         known
     }
 }

@@ -11,10 +11,6 @@ use lean_types::lean::meta::tactic::simp::types::State as SimpState;
 thread_local! {
     /// How many closures the engine is running: their resolutions are Lean's ([`realize_here`]).
     static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
-    /// The `congr_simp` theorems whose reserved name action ran for the native simp's top-level
-    /// call, made or not (`mkCongrSimpForConst?` is `none` where it threw or made nothing),
-    /// forgotten when the next top-level call starts ([`forget_congr_realized`]).
-    static CONGR_REALIZED: std::cell::RefCell<Vec<Name>> = const { std::cell::RefCell::new(Vec::new()) };
     /// The equation theorems of what was realized for the call ([`Realize::Eqns`],
     /// [`Realize::MatchEqns`]), forgotten when the next top-level call starts ([`forget_eqns`]).
     static EQNS: std::cell::RefCell<Vec<(Realize, Option<Eqns>)>> =
@@ -58,20 +54,14 @@ fn with_rfl(
     eqns.collect()
 }
 
-/// Whether the reserved name action of `thm` (a `congr_simp` theorem) ran for this top-level
-/// call ([`CONGR_REALIZED`]).
-pub(super) fn congr_realized(thm: &Name) -> bool {
-    CONGR_REALIZED.with(|c| c.borrow().iter().any(|n| n == thm))
-}
-
-/// Forgets [`CONGR_REALIZED`]: a top-level call starts.
-pub(super) fn forget_congr_realized() {
-    CONGR_REALIZED.with(|c| c.borrow_mut().clear());
-}
-
 /// The exception a closure the run called threw ([`THROWN`]), taken: the run's caller throws it.
 pub(super) fn take_thrown() -> Option<lean_types::lean::exception::Exception> {
     THROWN.with(|t| t.borrow_mut().take())
+}
+
+/// The same, left there: what a node of the trace says of it.
+pub(super) fn thrown() -> Option<lean_types::lean::exception::Exception> {
+    THROWN.with(|t| t.borrow().clone())
 }
 
 /// Forgets the exception a closure threw: a `try … catch` of Lean's simp caught it, or (spec 044 FR3)
@@ -80,6 +70,14 @@ pub(super) fn take_thrown() -> Option<lean_types::lean::exception::Exception> {
 /// another session's included, would have thrown as its own.
 pub(super) fn forget_thrown() {
     THROWN.with(|t| *t.borrow_mut() = None);
+}
+
+/// `k`, after which the exception a closure threw ([`THROWN`]) is the one from before it.
+pub(super) fn keeping_thrown<T>(k: impl FnOnce() -> T) -> T {
+    let thrown = THROWN.with(|t| t.borrow().clone());
+    let r = k();
+    THROWN.with(|t| *t.borrow_mut() = thrown);
+    r
 }
 
 /// The Lean exception `what` Lean's simp throws where the engine is, at the call's syntax
@@ -140,7 +138,7 @@ pub(crate) enum Realize {
 }
 
 /// Realizes `r` in `sm`, as Lean's call does at the point where the engine met it: an exception
-/// passes on, but `mkCongrSimpForConst?`'s (caught: the theorem is then `none`).
+/// passes on, but `mkCongrSimpForConst?`'s (caught and traced: the theorem is then `none`).
 pub(super) fn realize(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     r: &Realize,
@@ -155,12 +153,16 @@ pub(super) fn realize(
                     crate::meta::reserved_name_action::execute_reserved_name_action(
                         m.inner_mut(),
                         thm.clone(),
-                    )
-                    .map(drop)
+                    )?;
+                    if crate::env::environment::contains_on_branch(&m.env(), thm) {
+                        return Ok(());
+                    }
+                    // `inferType proof`, which throws.
+                    let proof = Expr::r#const(thm.clone(), lean_types::List::nil());
+                    m.infer_type(proof).map(drop)
                 },
-                |_, _| Ok(()),
+                |m, ex| crate::meta::congr_theorems::not_generated(m, thm, ex),
             )?;
-            CONGR_REALIZED.with(|c| c.borrow_mut().push(thm.clone()));
         }
         Realize::MatchEqns(matcher) => {
             use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
@@ -203,17 +205,19 @@ fn in_lean<T>(
 ) -> Result<T, lean_types::lean::exception::Exception> {
     MCtxScope::note(chk, re);
     let depth = chk.rec_depth;
-    // It finds in Meta's caches what Lean's run would have filed there by now.
+    // It finds in Meta's caches what Lean's run would have filed there by now, and the names that the engine took gone.
+    let numbers = super::Numbers::of(&chk.ctx.arena);
     let mut tiers = chk.ctx.meta_tiers.as_mut();
     let mut lean = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut());
     let filed = re.run(&re.meta_ctx, &re.simp_ctx, depth, |sm| {
         use crate::simp::runtime::SimpOps as _;
+        let m = sm.meta_m();
+        super::advance(m, numbers);
         if let Some(t) = &mut tiers {
-            t.file(sm.meta_m());
+            t.file(m);
         }
-        lean.as_mut().map_or(Ok(()), |l| l.file(sm.meta_m()))
+        lean.as_mut().map_or(Ok(()), |l| l.file(m))
     });
-    re.advance(super::Numbers::of(&chk.ctx.arena));
     // Its Meta questions start sessions of their own, `Meta.check` and the elaborator the ported
     // code (`DEPTH`). spec 044 FR3: both counts are lowered when it returns or unwinds; left raised,
     // they made every later call on the thread, another session's included, take that path.
@@ -221,7 +225,28 @@ fn in_lean<T>(
         slean_base::scoped::raise(&IN_CLOSURE),
         slean_base::scoped::raise(&DEPTH),
     );
-    filed.and_then(|()| re.run(meta_ctx, simp_ctx, depth, f))
+    filed?;
+    flush_trace(chk)?;
+    re.run(meta_ctx, simp_ctx, depth, f)
+}
+
+/// What the engine traced goes into Lean's trace, before what Lean's code traces next (spec 023 FR79).
+pub(super) fn flush_trace(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    let events = std::mem::take(&mut chk.ctx.trace);
+    if events.is_empty() {
+        return Ok(());
+    }
+    let re = seed(chk).reentry.clone().expect("a run's `SimpM`");
+    let traced = super::super::traced::Traced::of(chk, events);
+    let mut replay = std::mem::take(&mut seed(chk).replay);
+    let shown = re.run(&re.meta_ctx, &re.simp_ctx, chk.rec_depth, |sm| {
+        use crate::simp::runtime::SimpOps as _;
+        replay.run(sm.meta_m(), traced)
+    });
+    seed(chk).replay = replay;
+    shown
 }
 
 /// Lean's side of a `withNewMCtxDepth` the engine is under (`slean_meta_arena`'s
@@ -373,7 +398,7 @@ thread_local! {
 
 slean_base::noted! {
     /// Noted before an evaluation (`slean_base::scoped`).
-    pub(crate) fn note { in_closure: cell(IN_CLOSURE), congr: stack(CONGR_REALIZED), eqns: stack(EQNS), thrown: none(THROWN), caches: stack(NESTED_CACHE) }
+    pub(crate) fn note { in_closure: cell(IN_CLOSURE), eqns: stack(EQNS), thrown: none(THROWN), caches: stack(NESTED_CACHE) }
 }
 
 /// A native call answered in `sm` added `entries` to its `Simp.State`: kept for the native run
@@ -484,26 +509,6 @@ impl Reentry {
             let n = s.next_macro_scope().add(&lean_obj::Nat::small(1));
             s.with_next_macro_scope(n)
         });
-    }
-
-    /// Meta's numbers past those the engine took (`super::advance`).
-    fn advance(&self, to: super::Numbers) {
-        use lean_types::init::meta_types::NameGeneratorApi as _;
-        use lean_types::lean::core_m::StateApi as _;
-        use lean_types::lean::meta::basic::StateApi as _;
-        if to.names > self.ngen() {
-            self.core_st.modify(|s| {
-                let g = s.ngen().clone().with_idx((&to.names).into());
-                s.with_ngen(g)
-            });
-        }
-        let now = super::counters(self.meta_st.get().mctx());
-        if to.mvars.mvars > now.mvars || to.mvars.levels > now.levels {
-            self.meta_st.modify(|s| {
-                let mctx = super::counted_to(s.mctx().clone(), to.mvars);
-                s.with_mctx(mctx)
-            });
-        }
     }
 }
 
@@ -1964,7 +1969,7 @@ fn export(
         None => None,
         Some(da) => {
             let known = chk.ctx.mvar_ids.iter().any(|(t, _)| *t == da.pending);
-            let da = known.then(|| encode_delayed(chk, &da, &mut locals.memo));
+            let da = known.then(|| encode_delayed(chk, &da, |x| encode(chk, x, &mut locals.memo)));
             Some(da?.ok()?)
         }
     };

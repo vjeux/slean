@@ -2,7 +2,9 @@
 //! edit never runs after it, be it compiled just in time by a process that imports more than once
 //! (`lake build`'s, the session server) or an object a program was linked from. Each scenario edits
 //! the files of a workspace slean's `lake` builds and of a copy stock Lake builds: what a build
-//! stores, and what `lean` evaluates after it, must be stock's.
+//! stores, and what `lean` evaluates after it, must be stock's. Each runs as a user's does and with every
+//! function compiled at its first call: by themselves these modules run nothing often enough to have it
+//! compiled, and what a session's compiled code keeps for the next one wasn't seen (Dec 24).
 //!
 //! One scenario holds the other way to run a value that is not the module's: a constant made from an
 //! `initialize` value, which each module of a `lake build` process has its own of (spec 015 FR48, spec
@@ -15,7 +17,7 @@ use std::process::Command;
 pub const USAGE: &str = "  stale-native-check --toolchain DIR [--stock DIR] [--keep]
       Edits modules whose code `lake build` and `lean` run (an `elab`, what `#eval` calls, a program)
       and holds what they do then to stock Lake (spec 015 FR73), with `.slean` and with `.olean`
-      files. DIR is a slean toolchain; --keep leaves the workspaces.
+      files, as `lake` runs by default and with each function compiled at its first call. DIR is a slean toolchain; --keep leaves the workspaces.
 ";
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -499,29 +501,32 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
     all
 }
 
-/// Every scenario, with the workspace's modules in `.slean` files and in `.olean` files: what was not
-/// stock's.
+/// Every scenario, with the workspace's modules in `.slean` files and in `.olean` files, each as slean runs by
+/// default and with every function compiled at its first call: what was not stock's.
 pub fn check(slean: &Path, stock: &Path, scratch: &Path) -> Vec<String> {
     let all = scenarios();
-    let cases: Vec<(usize, bool)> = (0..all.len())
+    let cases: Vec<(usize, bool, bool)> = (0..all.len())
         .flat_map(|i| [(i, true), (i, false)])
+        .flat_map(|(i, packs)| [(i, packs, true), (i, packs, false)])
         .collect();
-    let run = |&(i, packs): &(usize, bool)| {
+    let run = |&(i, packs, compiled): &(usize, bool, bool)| {
         let (name, steps) = &all[i];
         let files = if packs { ".slean" } else { ".olean" };
-        let what = format!("{name} ({files})");
-        let id = format!("{i}{}", &files[1..2]);
+        let how = if compiled { ", compiled" } else { "" };
+        let what = format!("{name} ({files}{how})");
+        let id = format!("{i}{}{}", &files[1..2], u8::from(compiled));
         let w = Workspace {
             slean,
             stock,
             dir: scratch.join(&id),
             packs,
+            compiled,
         };
         let r = w.run(steps);
         println!("  {} {what}", if r.is_ok() { "ok  " } else { "FAIL" });
         r.err().map(|e| format!("{what}: {e}"))
     };
-    par_map(&cases, 8, run).into_iter().flatten().collect()
+    par_map(&cases, 16, run).into_iter().flatten().collect()
 }
 
 struct Workspace<'a> {
@@ -530,6 +535,8 @@ struct Workspace<'a> {
     dir: PathBuf,
     /// slean's build writes `.slean` files, its default; else `.olean` files (`SLEAN_PACK=0`).
     packs: bool,
+    /// slean compiles a function at its first call; else after as many as it does by default.
+    compiled: bool,
 }
 
 /// An exit code, and the output with the workspace's directory left out.
@@ -559,6 +566,10 @@ impl Workspace<'_> {
         }
         if !self.packs {
             c.env("SLEAN_PACK", "0");
+        }
+        c.env_remove("SLEAN_TUNE");
+        if self.compiled {
+            c.env("SLEAN_TUNE", "jit-threshold=1");
         }
         // (Lake's artifact cache as it is by default)
         c.env_remove("LAKE_ARTIFACT_CACHE").env("SLEAN_CDN", "0");

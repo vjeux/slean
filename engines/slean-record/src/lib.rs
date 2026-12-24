@@ -44,8 +44,13 @@ pub fn name_parts_fp(parts: &[Part<'_>]) -> Fp {
                 b.extend_from_slice(&v.to_le_bytes());
             }
             Part::Big(digits) => {
+                // (one below zero is another number)
+                let (mark, digits) = match digits.strip_prefix('-') {
+                    None => (b"N\x03", *digits),
+                    Some(digits) => (b"N\x04", digits),
+                };
                 let number = Natural::from_decimal(digits.as_bytes()).unwrap_or_default();
-                b.extend_from_slice(b"N\x03");
+                b.extend_from_slice(mark);
                 b.extend_from_slice(&fp.to_le_bytes());
                 b.extend_from_slice(&(number.limbs().len() as u64).to_le_bytes());
                 let limbs = number.limbs().iter();

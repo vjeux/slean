@@ -26,8 +26,6 @@ use crate::m;
 
 names! {
     pub(crate) C_SYNTH = "Meta.synthInstance";
-    pub(crate) C_CACHE = "Meta.synthInstance.cache";
-    pub(crate) C_SYNTH_PENDING = "Meta.synthPending";
 }
 
 /// `SynthInstance.getMaxHeartbeats opts`: `synthInstance.maxHeartbeats.get opts * 1000`.

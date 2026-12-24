@@ -4,14 +4,30 @@ use crate::hash::{fmix64, fold};
 use crate::ids::ExprId;
 use hashbrown::HashTable;
 
-/// Substitutions done on a store's terms, kept for the lifetime of the store's terms: a term's
+/// Substitutions done on a store's terms, the last ones asked for: a term's
 /// universe parameters replaced by levels (`instantiate_lparams`, under one of the rules levels
 /// are rebuilt by) and its loose bound variables by terms (`instantiate_rev`). A constant's type
 /// or value is instantiated at the same levels again and again (three calls in four in Mathlib's
 /// `Module.FinitePresentation`), and the same body at the same arguments (three calls in four
 /// too), each time rebuilding and interning every node that mentions what is replaced.
+///
+/// spec 014 FR46: those that come again come again soon, and one that is gone is done again. So the memo holds the last
+/// [`MOST`] to twice as many, however many terms an evaluation makes: a `by decide` goes through half a million, and each
+/// thread kept the 100,000 substitutions of its own (GitHub #37).
 #[derive(Default)]
 pub struct SubstMemo {
+    /// Those asked for since there were [`MOST`].
+    last: Results,
+    /// The [`MOST`] before them.
+    before: Results,
+}
+
+/// The most results, and the most words of their keys, that are kept together.
+const MOST: usize = 1 << 12;
+const MOST_WORDS: usize = 1 << 16;
+
+#[derive(Default)]
+struct Results {
     table: HashTable<Entry>,
     /// Every entry's key, one after the other: the term, the substitution's tag, the length of
     /// `a`, `a` and `b` (raw ids).
@@ -41,7 +57,7 @@ impl Subst {
 struct Entry {
     /// [`key_hash`].
     hash: u32,
-    /// Where the key is in [`SubstMemo::keys`].
+    /// Where the key is in [`Results::keys`].
     start: u32,
     len: u32,
     result: ExprId,
@@ -82,86 +98,81 @@ fn key_eq(k: &[u32], e: ExprId, tag: u32, a: &[u32], b: &[u32]) -> bool {
         && k[3 + n..] == *b
 }
 
+impl Results {
+    fn bytes(&self) -> usize {
+        self.table.capacity() * (std::mem::size_of::<Entry>() + 1) + self.keys.capacity() * 4
+    }
+
+    fn get(&self, h: u32, e: ExprId, tag: u32, a: &[u32], b: &[u32]) -> Option<ExprId> {
+        let key = |x: &Entry| &self.keys[x.start as usize..(x.start + x.len) as usize];
+        let is = |x: &Entry| x.hash == h && key_eq(key(x), e, tag, a, b);
+        self.table.find(spread(h), is).map(|x| x.result)
+    }
+
+    /// Keeps `result`; there's room for its key.
+    fn insert(&mut self, hash: u32, e: ExprId, tag: u32, a: &[u32], b: &[u32], result: ExprId) {
+        // (No more than [`MOST_WORDS`].)
+        let (start, len) = (self.keys.len() as u32, (3 + a.len() + b.len()) as u32);
+        self.keys.extend([e.raw(), tag, a.len() as u32]);
+        self.keys.extend_from_slice(a);
+        self.keys.extend_from_slice(b);
+        let entry = Entry {
+            hash,
+            start,
+            len,
+            result,
+        };
+        let of = |x: &Entry| spread(x.hash);
+        self.table.insert_unique(spread(hash), entry, of);
+    }
+
+    fn clear(&mut self) {
+        self.table.clear();
+        self.keys.clear();
+    }
+}
+
 impl SubstMemo {
     /// The heap bytes of its entries.
     pub(crate) fn bytes(&self) -> usize {
-        self.table.capacity() * (std::mem::size_of::<Entry>() + 1) + self.keys.capacity() * 4
+        self.last.bytes() + self.before.bytes()
     }
 
     /// The result of substitution `s` in `e` (its parts `a` and `b`: parameters and levels, or
     /// the terms and nothing), if kept.
-    pub fn get(&self, e: ExprId, s: Subst, a: &[u32], b: &[u32]) -> Option<ExprId> {
+    pub fn get(&mut self, e: ExprId, s: Subst, a: &[u32], b: &[u32]) -> Option<ExprId> {
         let tag = s.tag();
         let h = key_hash(e, tag, a, b);
-        let keys = &self.keys;
-        self.table
-            .find(spread(h), |x| {
-                x.hash == h
-                    && key_eq(
-                        &keys[x.start as usize..(x.start + x.len) as usize],
-                        e,
-                        tag,
-                        a,
-                        b,
-                    )
-            })
-            .map(|x| x.result)
+        self.last.get(h, e, tag, a, b).or_else(|| {
+            let r = self.before.get(h, e, tag, a, b)?;
+            // (asked for again: it's one of the last)
+            self.keep(h, e, tag, a, b, r);
+            Some(r)
+        })
     }
 
-    /// Keeps `result` as substitution `s` in `e` (its parts `a` and `b`).
+    /// Keeps `result` as substitution `s` in `e` (its parts `a` and `b`), which [`SubstMemo::get`] didn't find.
     pub fn insert(&mut self, e: ExprId, s: Subst, a: &[u32], b: &[u32], result: ExprId) {
-        self.insert_below(u32::MAX, e, s, a, b, result);
+        let tag = s.tag();
+        self.keep(key_hash(e, tag, a, b), e, tag, a, b, result);
     }
 
-    /// [`SubstMemo::insert`] while the keys hold fewer than `most` words, whose places are 32-bit
-    /// numbers; past them the result is not kept, and made again when it is asked for (spec 014 FR82).
-    fn insert_below(
-        &mut self,
-        most: u32,
-        e: ExprId,
-        s: Subst,
-        a: &[u32],
-        b: &[u32],
-        result: ExprId,
-    ) {
-        let start = self.keys.len();
-        let Some(end) = crate::number(start + 3 + a.len() + b.len(), most) else {
+    fn keep(&mut self, h: u32, e: ExprId, tag: u32, a: &[u32], b: &[u32], result: ExprId) {
+        let words = 3 + a.len() + b.len();
+        if words > MOST_WORDS {
             return;
-        };
-        let tag = s.tag();
-        let hash = key_hash(e, tag, a, b);
-        // (Both are below `end`.)
-        let (start, params) = (start as u32, a.len() as u32);
-        self.keys.extend([e.raw(), tag, params]);
-        self.keys.extend_from_slice(a);
-        self.keys.extend_from_slice(b);
-        let len = end - start;
-        self.table.insert_unique(
-            spread(hash),
-            Entry {
-                hash,
-                start,
-                len,
-                result,
-            },
-            |x| spread(x.hash),
-        );
+        }
+        if self.last.table.len() == MOST || self.last.keys.len() + words > MOST_WORDS {
+            std::mem::swap(&mut self.last, &mut self.before);
+            self.last.clear();
+        }
+        self.last.insert(h, e, tag, a, b, result);
     }
 
     /// Forgets every result (the store's terms are dropped).
     pub fn clear(&mut self) {
-        self.table.clear();
-        self.keys.clear();
-    }
-
-    /// The number of results kept.
-    pub fn len(&self) -> usize {
-        self.table.len()
-    }
-
-    /// Whether no result is kept.
-    pub fn is_empty(&self) -> bool {
-        self.table.is_empty()
+        self.last.clear();
+        self.before.clear();
     }
 }
 
@@ -169,19 +180,72 @@ impl SubstMemo {
 mod tests {
     use super::*;
 
-    /// spec 014 FR82: once the keys have no place left, a result is not kept, and none is found
-    /// under another's key.
+    /// spec 014 FR46: the last results asked for are kept, a bounded number of them whatever comes, each found under its own
+    /// key alone; one that is asked for again and again stays.
     #[test]
-    fn a_result_past_the_last_key_is_not_kept() {
+    fn the_last_results_are_kept_and_no_more() {
         let mut m = SubstMemo::default();
-        let [x, y, z] = [7, 8, 9].map(ExprId);
-        // Four words each, and room for two: their end is below 9.
-        for (e, kept) in [(x, true), (y, true), (z, false)] {
-            m.insert_below(9, e, Subst::Rev, &[1], &[], e);
-            let got = m.get(e, Subst::Rev, &[1], &[]);
-            assert_eq!(got, kept.then_some(e));
+        let [x, always] = [7, 8].map(ExprId);
+        let many = 20 * MOST as u32;
+        let most =
+            |m: &SubstMemo| m.bytes() <= 4 * (MOST * (size_of::<Entry>() + 1) + 4 * MOST_WORDS);
+        m.insert(always, Subst::Rev, &[1], &[], always);
+        for i in 0..many {
+            let (a, r) = ([i, i + 1], ExprId(i));
+            assert_eq!(m.get(x, Subst::Rev, &a, &[]), None);
+            m.insert(x, Subst::Rev, &a, &[], r);
+            assert_eq!(m.get(x, Subst::Rev, &a, &[]), Some(r));
+            // (Each time around, three are asked for: fewer than `MOST` since this one was.)
+            let old = i.saturating_sub(MOST as u32 / 3);
+            let got = m.get(x, Subst::Rev, &[old, old + 1], &[]);
+            assert_eq!(got, Some(ExprId(old)), "{i}");
+            assert_eq!(m.get(always, Subst::Rev, &[1], &[]), Some(always));
         }
-        assert_eq!(m.get(x, Subst::Rev, &[1], &[]), Some(x));
-        assert_eq!(m.len(), 2);
+        assert_eq!(m.get(x, Subst::Rev, &[0, 1], &[]), None);
+        assert!(most(&m), "{} bytes", m.bytes());
+        // Long keys: as many words as a result may have, and one more.
+        for (n, kept) in [(MOST_WORDS - 3, true), (MOST_WORDS - 2, false)] {
+            let long = vec![5; n];
+            for i in 0..10 {
+                m.insert(ExprId(i), Subst::Rev, &long, &[], x);
+                let got = m.get(ExprId(i), Subst::Rev, &long, &[]);
+                assert_eq!(got, kept.then_some(x));
+            }
+        }
+        assert!(most(&m), "{} bytes", m.bytes());
+    }
+
+    /// spec 014 FR46: of two substitutions with one hash, each has its own result: a key is compared in full.
+    #[test]
+    fn a_result_is_found_by_its_key_and_not_by_its_hash() {
+        let x = ExprId(7);
+        let mut met = slean_base::hash::table::FxHashMap::<u32, u32>::default();
+        let two =
+            (0..).find_map(|i| Some([met.insert(key_hash(x, Subst::Rev.tag(), &[i], &[]), i)?, i]));
+        let [a, b] = two.expect("32 bits are soon the same");
+        let mut m = SubstMemo::default();
+        m.insert(x, Subst::Rev, &[a], &[], ExprId(1));
+        assert_eq!(m.get(x, Subst::Rev, &[b], &[]), None);
+        m.insert(x, Subst::Rev, &[b], &[], ExprId(2));
+        let got = [a, b].map(|i| m.get(x, Subst::Rev, &[i], &[]));
+        assert_eq!(got, [1, 2].map(|r| Some(ExprId(r))));
+    }
+
+    /// spec 014 FR46: once a store's terms are gone, no result is left, neither of the last ones nor of those before them: their
+    /// ids are other terms' by then.
+    #[test]
+    fn no_result_outlives_its_terms() {
+        let mut m = SubstMemo::default();
+        let x = ExprId(7);
+        let all = 0..MOST as u32 + 5;
+        for i in all.clone() {
+            m.insert(x, Subst::Rev, &[i], &[], ExprId(i));
+        }
+        let halves = [&m.before, &m.last].map(|r| r.table.len());
+        assert_eq!(halves, [MOST, 5]);
+        m.clear();
+        for i in all {
+            assert_eq!(m.get(x, Subst::Rev, &[i], &[]), None);
+        }
     }
 }

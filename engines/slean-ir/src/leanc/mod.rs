@@ -8,7 +8,7 @@
 //! release's, which runs on the release's Lean library.
 #![forbid(unsafe_code)]
 
-use crate::exe_link::{Planned, Stopped, planned};
+use crate::exe_link::{self, Planned, Stopped, planned};
 use slean_base::toolchain::Toolchain;
 /// `LEANC_CC` of the official release (`@LEANC_CC@` in `Leanc.lean`): the bundled compiler.
 #[cfg(not(target_os = "windows"))]
@@ -127,9 +127,21 @@ pub fn host_cc(getenv: &dyn Fn(&str) -> Option<String>) -> String {
     if let Some(cc) = getenv("CC") {
         return cc;
     }
-    let clang_on_path = getenv("PATH")
-        .is_some_and(|path| std::env::split_paths(&path).any(|d| executable(&d.join("clang"))));
-    if clang_on_path { "clang" } else { "cc" }.to_string()
+    match on_path("clang", getenv) {
+        Some(_) => "clang",
+        None => "cc",
+    }
+    .to_string()
+}
+
+/// The program `name` in the first directory of `PATH` that has it.
+pub(crate) fn on_path(
+    name: &str,
+    getenv: &dyn Fn(&str) -> Option<String>,
+) -> Option<std::path::PathBuf> {
+    let path = getenv("PATH")?;
+    let mut all = std::env::split_paths(&path).map(|d| d.join(name));
+    all.find(|p| executable(p))
 }
 
 /// spec 015 FR94: what `leanc` and Lake tell the C compiler `cc` before `args`, somebody's own, where it's the host's
@@ -332,9 +344,8 @@ pub fn main() -> i32 {
             return 1;
         }
     };
-    let code = match plan(&args, &root, &|v| {
-        slean_base::env::any(v.as_ref())?.into_string().ok()
-    }) {
+    let getenv = |v: &str| slean_base::env::any(v.as_ref())?.into_string().ok();
+    let code = match plan(&args, &root, &getenv) {
         Plan::Print { stdout, code } => {
             print!("{stdout}");
             code
@@ -362,8 +373,27 @@ pub fn main() -> i32 {
                     Err(e) => Err(not_run(&cc, &root, &e)),
                 }
             };
+            // spec 035 FR43: whether `lld` links it
+            let by_lld = |planned: &Planned, line: &[String]| {
+                let told = exe_link::by_lld(&cc, &planned.args, &getenv);
+                let mut command = std::process::Command::new(&cc);
+                command.args(told).args(line).envs(env.iter().cloned());
+                let done = (!told.is_empty()).then(|| command.output().ok()).flatten();
+                let Some(done) = done.filter(|done| done.status.success()) else {
+                    return false;
+                };
+                if verbose {
+                    eprintln!("{cc} {} {}", told.join(" "), line.join(" "));
+                }
+                print!("{}", String::from_utf8_lossy(&done.stdout));
+                eprint!("{}", String::from_utf8_lossy(&done.stderr));
+                true
+            };
             let run_planned = |planned: Planned| {
                 let args = planned.command_line()?;
+                if by_lld(&planned, &args) {
+                    return Ok(());
+                }
                 if verbose {
                     eprintln!("{cc} {}", args.join(" "));
                 }

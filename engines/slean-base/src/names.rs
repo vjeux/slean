@@ -22,7 +22,8 @@ use std::sync::Arc;
 pub enum Part<'a> {
     Str(&'a str),
     Num(u64),
-    /// A number from 2^64 on: its decimal digits, without a zero in front.
+    /// A number from 2^64 on: its decimal digits, without a zero in front. Behind a `-`, one below zero, which only `unsafe`
+    /// code makes: it's another number than the one that those digits say.
     Big(&'a str),
     /// A string that is no text.
     NoText(NoText<'a>),
@@ -69,6 +70,19 @@ impl<'a> Part<'a> {
 
     pub fn is_number(self) -> bool {
         self.as_bytes().is_none()
+    }
+
+    /// What `Nat.repr` gives of the number that it is. (Of one below zero that's its lowest word, without the sign; Lean's C++
+    /// code writes the number itself, as `Display` does here.)
+    pub fn repr(self) -> Option<Cow<'a, str>> {
+        match self {
+            Part::Num(n) => Some(Cow::Owned(n.to_string())),
+            Part::Big(digits) => Some(match digits.strip_prefix('-') {
+                None => Cow::Borrowed(digits),
+                Some(digits) => Cow::Owned(lowest_word(digits).to_string()),
+            }),
+            Part::Str(_) | Part::NoText(_) => None,
+        }
     }
 
     /// The string that it is as somebody reads it, character by character ([`utf8::read`]). It's not to be compared with
@@ -120,7 +134,7 @@ pub fn printed(text: &str) -> impl Iterator<Item = Part<'_>> {
 
 impl Ord for Part<'_> {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        // (a number from 2^64 on is the larger, the more digits it has)
+        // (a number from 2^64 on is the larger, the more digits it has; the order of those below zero is none of Lean's)
         let key = |p: &Self| match *p {
             Part::Num(n) => (1, n, &[][..]),
             Part::Big(digits) => (2, digits.len() as u64, digits.as_bytes()),
@@ -199,7 +213,7 @@ pub fn hash(prefix: u64, part: Part<'_>) -> u64 {
     let of_part = match part {
         Part::Str(s) => string_hash(s.as_bytes()),
         Part::Num(n) => n,
-        Part::Big(_) => BIG_NUMBER_HASH,
+        Part::Big(digits) => big_number_hash(digits),
         Part::NoText(b) => string_hash(b.0),
     };
     mix_hash(prefix, of_part)
@@ -210,6 +224,19 @@ pub const ANONYMOUS_HASH: u64 = 1723;
 
 /// What `Name.hash` takes for every number from 2^64 on.
 pub const BIG_NUMBER_HASH: u64 = 17;
+
+/// What `Name.hash` takes for the number with these `digits` ([`Part::Big`]): one below zero is less than 2^64, and gives what
+/// `UInt64.ofNat` makes of it.
+fn big_number_hash(digits: &str) -> u64 {
+    let below_zero = digits.strip_prefix('-');
+    below_zero.map_or(BIG_NUMBER_HASH, |digits| lowest_word(digits).wrapping_neg())
+}
+
+/// The number with these `digits`, modulo 2^64.
+fn lowest_word(digits: &str) -> u64 {
+    let digit = |n: u64, c: u8| n.wrapping_mul(10).wrapping_add(u64::from(c - b'0'));
+    digits.bytes().fold(0, digit)
+}
 
 impl Name {
     /// Lean's `Name.anonymous`, the name without a part.
@@ -411,7 +438,7 @@ pub fn joined(
                     put(&mut out, s, true);
                 }
             }
-            None => out.extend_from_slice(part.to_string().as_bytes()),
+            None => out.extend_from_slice(part.repr().unwrap_or_default().as_bytes()),
         }
     }
     out
@@ -701,6 +728,10 @@ mod tests {
         assert_eq!(of("Nat"), nat);
         assert_eq!(of("Nat.3"), mix_hash(nat, 3));
         assert_eq!(of("Nat.18446744073709551616"), mix_hash(nat, 17));
+        // (one below zero, which no text says, is less than 2^64: what `UInt64.ofNat` makes of it)
+        let below_zero = Name::from_iter([Part::Str("Nat"), Part::Big("-18446744073709551621")]);
+        assert_eq!(below_zero.lean_hash(), mix_hash(nat, 5u64.wrapping_neg()));
+        assert_eq!(below_zero.unquoted(), "Nat.5");
         assert_eq!(of("Nat.add"), mix_hash(nat, string_hash(b"add")));
         assert_eq!(
             Name::from(crate::name!("Nat.add")).lean_hash(),

@@ -471,15 +471,12 @@ mod tests {
         lean_files(&repo_root().join(EXECUTABLES), &mut files).unwrap();
         for f in files {
             let text = std::fs::read_to_string(&f).unwrap();
-            assert!(
-                text.lines().any(|l| {
-                    // (a module's is public)
-                    let l = l.trim_start_matches("public ");
-                    l.trim_start_matches("unsafe ").starts_with("def main")
-                }),
-                "{}: no `def main`",
-                f.display()
-            );
+            // (a module's own is `public`)
+            let is_main = |l: &str| {
+                let l = l.trim_start_matches("public ");
+                l.trim_start_matches("unsafe ").starts_with("def main")
+            };
+            assert!(text.lines().any(is_main), "{}: no `def main`", f.display());
         }
     }
 }

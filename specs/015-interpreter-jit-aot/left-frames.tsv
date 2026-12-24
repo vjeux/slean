@@ -155,7 +155,6 @@ slean-lean	meta::arena	NATIVE_EFFECTS	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_DEPS	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_WRITTEN	thread-local	noted	put back
 slean-lean	meta::arena::meta_tiers	KEPT	thread-local	noted	put back
-slean-lean	meta::arena::simp_native::foreign	CONGR_REALIZED	thread-local	noted	put back
 slean-lean	meta::arena::simp_native::foreign	EQNS	thread-local	noted	put back
 slean-lean	meta::arena::simp_native::foreign	IN_CLOSURE	thread-local	noted	put back
 slean-lean	meta::arena::simp_native::foreign	NESTED_CACHE	thread-local	noted	put back

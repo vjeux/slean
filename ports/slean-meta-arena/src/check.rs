@@ -5,7 +5,7 @@
 
 use crate::error::R;
 use crate::form::{Bound, MetaForm, Telescope};
-use crate::trace::{Class, DefEqTraceEvent};
+use crate::trace::{self, Class, Piece};
 use crate::{ArenaCtx, Checker, FxHashSet, Throw, Transparency};
 use slean_term::ExprId;
 use slean_term::form::View;
@@ -22,22 +22,26 @@ pub fn check<M: MetaForm>(
     })
 }
 
-/// [`check`] on the engine's terms: with `Meta.check`'s trace node (`withTraceNode`), where traces are on. (On Lean's
-/// objects its caller makes that.)
+/// [`check`] on the engine's terms, in `Meta.check`'s trace node with what its exception says, where that's asked for. (On
+/// Lean's objects its caller makes that.)
 pub fn check_traced<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     transparency: Transparency,
 ) -> R<()> {
-    if !C::traces(chk, Class::Check) {
-        return check(chk, e, transparency);
-    }
-    C::defeq_trace_push(chk, DefEqTraceEvent::CheckEnter);
-    let r = check(chk, e, transparency);
-    let e = crate::inst(chk, e);
-    let ok = r.is_ok();
-    C::defeq_trace_push(chk, DefEqTraceEvent::CheckExit { e, ok });
-    r
+    let says = |_: &mut Checker<'_, C>, _: &R<()>| Ok([Piece::Term(e)]);
+    trace::node_after(chk, Class::Check, says, |chk| {
+        let r = check(chk, e, transparency);
+        // (`try … catch ex => trace[Meta.check] ex.toMessageData; throw ex`)
+        if let Err(stop) = &r
+            && crate::catches(stop)
+            && C::traces(chk, Class::Check)
+        {
+            let says = trace::thrown(chk, stop);
+            trace::line(chk, Class::Check, || [says]);
+        }
+        r
+    })
 }
 
 /// `Meta.isTypeCorrect e`: `try check e .all; pure true catch _ => pure false`: what Meta's

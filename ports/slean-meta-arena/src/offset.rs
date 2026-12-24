@@ -8,6 +8,7 @@ use crate::defeq::{LB, is_expr_def_eq_aux};
 use crate::form::MetaForm;
 use crate::inst_testers::{LibInst, is_inst, nat};
 use crate::terms::name;
+use crate::trace::{self, Class, Piece};
 use crate::{ArenaCtx, Transparency, inst};
 use slean_base::name;
 use slean_base::names::NameLit;
@@ -560,19 +561,24 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         let ls = chk.st.intern_levels(&[]);
         chk.st.mk_const(n, ls)
     };
+    // `guard (← checkExponent b)`
+    if op == "Nat.pow" && !C::check_exponent(chk, &b, true) {
+        return Ok(None);
+    }
+    if !matches!(op, "Nat.beq" | "Nat.ble") {
+        trace::line(chk, Class::ReduceBinOp, || {
+            let op = if op == "Nat.pow" { " ^ " } else { " op " };
+            let [a, b] = [&a, &b].map(|n| Piece::Given(n.to_string()));
+            [a, Piece::Text(op), b]
+        });
+    }
     let r = match op {
         "Nat.add" => a + b,
         "Nat.sub" => a - b,
         "Nat.mul" => a * b,
         "Nat.div" => a / b,
         "Nat.mod" => a % b,
-        "Nat.pow" => {
-            // `guard (← checkExponent b)`
-            if !C::check_exponent(chk, &b, true) {
-                return Ok(None);
-            }
-            C::nat_pow(&a, &b)
-        }
+        "Nat.pow" => C::nat_pow(&a, &b),
         "Nat.gcd" => a.gcd(&b),
         "Nat.beq" => return Ok(Some(bool_lit(chk, a == b))),
         "Nat.ble" => return Ok(Some(bool_lit(chk, a <= b))),

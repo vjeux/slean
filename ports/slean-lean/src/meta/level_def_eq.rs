@@ -3,29 +3,19 @@
 //! the old Obj port of Lean v4.36.0's `src/Lean/Meta/LevelDefEq.lean`; Copyright Microsoft
 //! Corporation, Apache 2.0).
 
-use crate::core::rt::trace::{
-    TraceM as _, add_trace, bool_trace_result, is_tracing_enabled_for, with_trace_node_before,
-};
 use crate::core::rt::views::*;
 use crate::data::vocab::level;
 use crate::data::vocab::metavar_context::{find_level_depth_q, get_level_depth};
 use crate::m;
-use crate::meta::arena::throw_meta;
+use crate::meta::arena::{throw_meta, traced};
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::{self as lean, MetaResult};
 use lean_types::lean::level::LevelMVarId;
-use slean_meta_arena::level::{LevelTraceEvent, is_level_def_eq_traced, new_level_checker};
+use slean_meta_arena::level::{is_level_def_eq, new_level_checker};
 use slean_meta_arena::{FxHashMap, LMVarDecl, MCtx, NameGen, Stop, Throw};
 use slean_term::{
     Frozen, LevelId, LevelView as TLevelView, Local, Natural, Store, Terms as _, TermsMut as _,
 };
-
-names! {
-    C_LEVEL = "Meta.isLevelDefEq";
-    C_STEP = "Meta.isLevelDefEq.step";
-    C_STUCK = "Meta.isLevelDefEq.stuck";
-    N_PP_INSTANTIATE_MVARS = "pp.instantiateMVars";
-}
 
 /// The level questions' empty store and environment: the process's, made once (one per thread
 /// leaked a store each time a thread asked a level question).
@@ -117,92 +107,10 @@ impl LevelBridge {
     }
 }
 
-fn replay_trace(
-    m: &mut MetaM<'_>,
-    bridge: &LevelBridge,
-    st: &Local<'_>,
-    events: &[LevelTraceEvent],
-    idx: &mut usize,
-) -> MetaResult<()> {
-    while *idx < events.len() {
-        match &events[*idx] {
-            LevelTraceEvent::Enter { lhs, rhs } => {
-                let lhs_l = bridge.enc_level(st, *lhs);
-                let rhs_l = bridge.enc_level(st, *rhs);
-                *idx += 1;
-                let mut outcome: Option<bool> = None;
-                let _: MetaResult<bool> = with_trace_node_before(
-                    m,
-                    C_LEVEL.get(),
-                    bool_trace_result,
-                    |m| {
-                        let msg = m!(lhs_l.clone(), " =?= ", rhs_l.clone());
-                        crate::meta::synth_instance::with_options_unrestricted_meta(
-                            m,
-                            |o| {
-                                crate::core::rt::imports::options_set_bool(
-                                    o,
-                                    N_PP_INSTANTIATE_MVARS.get().clone(),
-                                    false,
-                                )
-                            },
-                            &|m| m.add_message_context(msg.clone()),
-                        )
-                    },
-                    |m| {
-                        replay_trace(m, bridge, st, events, idx)?;
-                        if let Some(LevelTraceEvent::Exit { ok }) = events.get(*idx) {
-                            outcome = *ok;
-                            *idx += 1;
-                        }
-                        match outcome {
-                            Some(b) => Ok(b),
-                            None => crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m)
-                                .map(|_| false),
-                        }
-                    },
-                    true,
-                    "",
-                );
-            }
-            LevelTraceEvent::Exit { .. } => break,
-            LevelTraceEvent::Step { prefix, lhs, rhs } => {
-                let prefix = *prefix;
-                let lhs_l = bridge.enc_level(st, *lhs);
-                let rhs_l = bridge.enc_level(st, *rhs);
-                *idx += 1;
-                if is_tracing_enabled_for(m.inner(), C_STEP.get()) {
-                    let msg = if prefix.is_empty() {
-                        m!(lhs_l, " := ", rhs_l)
-                    } else {
-                        m!(prefix, lhs_l, " := ", rhs_l)
-                    };
-                    add_trace(m, C_STEP.get(), msg)?;
-                }
-            }
-            LevelTraceEvent::Stuck { lhs, rhs } => {
-                let lhs_l = bridge.enc_level(st, *lhs);
-                let rhs_l = bridge.enc_level(st, *rhs);
-                *idx += 1;
-                if is_tracing_enabled_for(m.inner(), C_STUCK.get()) {
-                    add_trace(m, C_STUCK.get(), m!(lhs_l, " =?= ", rhs_l))?;
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
 /// `isLevelDefEqAuxImpl lhs rhs` (`@[export lean_is_level_def_eq]`).
 pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> MetaResult<bool> {
-    let tracing = {
-        use lean_types::lean::data::options::OptionsApi as _;
-        m.options().has_trace()
-            && (is_tracing_enabled_for(m.inner(), C_LEVEL.get())
-                || is_tracing_enabled_for(m.inner(), C_STEP.get())
-                || is_tracing_enabled_for(m.inner(), C_STUCK.get()))
-    };
-    if !tracing && level::get_level_offset(&lhs) == level::get_level_offset(&rhs) {
+    let traced = traced::asked(m);
+    if !traced.any() && level::get_level_offset(&lhs) == level::get_level_offset(&rhs) {
         return Ok(level::get_offset(&lhs) == level::get_offset(&rhs));
     }
     let (store, env) = (&EMPTY_STORE.0, &EMPTY_STORE.1);
@@ -247,8 +155,8 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
         prefix,
         idx: ngen_start.clone(),
     };
-    let mut trace_buf = tracing.then(Vec::new);
-    let res = is_level_def_eq_traced(&mut chk, lhs_id, rhs_id, trace_buf.as_mut());
+    chk.ctx.traced = (traced, Vec::new());
+    let res = is_level_def_eq(&mut chk, lhs_id, rhs_id);
     // Write back newly created LMVar decls, level assignments, postponed constraints, and ngen.
     if chk.ctx.mctx.ngen.idx > ngen_start {
         let next_idx = Nat::from(&chk.ctx.mctx.ngen.idx);
@@ -264,12 +172,12 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
         let id = LevelMVarId::mk(name_obj(&chk.st, n, &mut ()));
         m.modify_mctx(|mctx| crate::data::vocab::metavar_context::add_level_mvar_decl(mctx, id));
     }
-    // Replay traces after declaring any newly created level metavariables (e.g. `solveSelfMax`)
-    // and before applying this call's assignments so `trace[Meta.isLevelDefEq.step]` formats the
-    // assigned metavariable as `?u.N := rhs` (exact parity with Lean's `LevelDefEq.lean`).
-    if let Some(events) = &trace_buf {
-        let mut idx = 0;
-        replay_trace(m, &bridge, &chk.st, events, &mut idx)?;
+    // The messages come after the new metavariables' declarations and before the assignments: a step shows the metavariable that
+    // it assigns.
+    let trace = std::mem::take(&mut chk.ctx.traced.1);
+    let trace = traced::Traced::of_levels(trace, |l| bridge.enc_level(&chk.st, l));
+    if !trace.is_empty() {
+        trace.into_trace(m)?;
     }
     for &lid in chk.ctx.mctx.engine_assigned_levels() {
         let Some(val_id) = chk.ctx.mctx.level_value(lid) else {

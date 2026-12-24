@@ -135,7 +135,7 @@ fn run(
         output,
         usage: o.usage,
     };
-    if !r.exit.limit() {
+    if o.may_be_kept() {
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)

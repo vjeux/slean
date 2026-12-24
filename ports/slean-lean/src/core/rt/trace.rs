@@ -199,22 +199,28 @@ pub fn now(opts: &Options) -> f64 {
     }
 }
 
-/// A traced `withTraceNode` (or `withTraceNodeBefore`) while its `k` runs: the traces before it
-/// (reset to none until `k` returns), its options, whether its class traces, whether the profiler
-/// is on, and when `k` started.
-struct TraceNodeStart {
+/// A node of the trace whose computation runs ([`open_node`]): what `withTraceNode` holds until its end.
+pub struct OpenNode {
+    cls: Name,
+    /// The traces before it, taken away until its end.
     old: PersistentArray<TraceElem>,
     opts: Options,
+    /// Whether the class is on: else the node is there only if the profiler finds that it took long enough.
     cls_enabled: bool,
     profiler: bool,
     start: f64,
+    /// What a `withTraceNodeBefore` says, in the context where it starts, and its reference.
+    says: Option<(Syntax, MessageData)>,
 }
 
-/// `withTraceNode`'s setup for class `cls`, one function for every instance of the generic
-/// callers (spec 023 FR33: each of their instances carried it): `None` when neither the class
-/// nor the profiler traces (`k` then runs alone); else the traces so far, reset (`getResetTraces`).
+/// The start of `withTraceNode cls`, up to its computation: the traces so far are taken away (`getResetTraces`). `None`: neither
+/// the class nor the profiler is on, and nothing comes of it. (One function for every instance of the generic callers, spec 023
+/// FR33.)
 #[inline(never)]
-fn trace_node_start(c: &mut CoreM<'_>, cls: &Name) -> Option<TraceNodeStart> {
+pub fn open_node(c: &mut CoreM<'_>, cls: &Name) -> Option<OpenNode> {
+    if !c.options().has_trace() {
+        return None;
+    }
     let opts = c.options().clone();
     let cls_enabled = is_tracing_enabled_for(c, cls);
     let profiler = crate::data::data::options::get(
@@ -226,44 +232,80 @@ fn trace_node_start(c: &mut CoreM<'_>, cls: &Name) -> Option<TraceNodeStart> {
     }
     let old = traces(c);
     reset_traces(c);
-    Some(TraceNodeStart {
+    let start = now(&opts);
+    Some(OpenNode {
+        cls: cls.clone(),
         old,
         opts,
         cls_enabled,
         profiler,
-        start: 0.0,
+        start,
+        says: None,
     })
 }
 
-/// The start of `k`'s run, read once the node's setup (and message, for `withTraceNodeBefore`)
-/// is done.
-#[inline(never)]
-fn trace_node_clock(s: &mut TraceNodeStart) {
-    s.start = now(&s.opts);
+/// [`open_node`] of a `withTraceNodeBefore`, whose text `says` makes before its computation; an exception there ends it, and the
+/// traces before it are lost, as in Lean.
+pub fn open_node_before<'a, M: TraceM<'a>>(
+    m: &mut M,
+    cls: &Name,
+    says: impl FnOnce(&mut M) -> CoreResult<MessageData>,
+) -> CoreResult<Option<OpenNode>> {
+    let Some(mut node) = open_node(m.trace_core_mut(), cls) else {
+        return Ok(None);
+    };
+    let r = m.trace_core().ref_();
+    let message = says(m)?;
+    node.says = Some((r, m.add_message_context(message)?));
+    node.start = now(&node.opts);
+    Ok(Some(node))
 }
 
-/// `withTraceNode`'s check once `k` returned: `None` when no node is made (the class does not
-/// trace and `k` ran under the profiler's threshold), `k`'s traces then put back after the old
-/// ones; else the old traces and the times the node shows.
-#[inline(never)]
-fn trace_node_stop(
-    c: &mut CoreM<'_>,
-    s: TraceNodeStart,
-) -> Option<(PersistentArray<TraceElem>, (f64, f64))> {
-    let stop = now(&s.opts);
-    let above = s.profiler
-        && stop - s.start > crate::data::util::trace::profiler_threshold_unit_adjusted(&s.opts);
-    if !(s.cls_enabled || above) {
-        let old = s.old;
-        modify_traces(c, |t| lean::persistent_array_append(old, &t));
-        return None;
+/// The end of a node: the traces since its start are in it (or go behind the ones before, where only the profiler was on and it
+/// took too little time), with what `says` makes, for one that didn't say it before.
+pub fn close_node<'a, M: TraceM<'a>>(
+    m: &mut M,
+    node: OpenNode,
+    result: TraceResultKind,
+    says: impl FnOnce(&mut M) -> CoreResult<MessageData>,
+    collapsed: bool,
+    tag: &str,
+) -> CoreResult<()> {
+    let stop = now(&node.opts);
+    let took_long = || {
+        let least = crate::data::util::trace::profiler_threshold_unit_adjusted(&node.opts);
+        node.profiler && stop - node.start > least
+    };
+    if !(node.cls_enabled || took_long()) {
+        let old = node.old;
+        modify_traces(m.trace_core_mut(), |t| {
+            lean::persistent_array_append(old, &t)
+        });
+        return Ok(());
     }
-    let times = if s.profiler {
-        (s.start, stop)
+    let times = if node.profiler {
+        (node.start, stop)
     } else {
         (0.0, 0.0)
     };
-    Some((s.old, times))
+    let (r, message) = match node.says {
+        Some(said) => said,
+        None => {
+            let r = m.trace_core().ref_();
+            // A failing message builder gives Lean's fallback message (`try msg res catch _ => ...`,
+            // with Lean's catch rule).
+            let fallback = "<exception thrown while producing trace node message>";
+            let message =
+                lean_obj::except::try_catch(m, says, |_, _| Ok(message::of_str(fallback)));
+            (r, message?)
+        }
+    };
+    let data = trace_data(&node.cls, collapsed, tag, Some(result), times);
+    // `addTraceNode oldTraces data ref msg`, under `withRef ref`.
+    let msgs = trace_node_children(m.trace_core());
+    let made = m.add_message_context(MessageData::trace(data, message, msgs))?;
+    trace_node_add(m.trace_core_mut(), node.old, &r, made);
+    Ok(())
 }
 
 /// The messages of the traces `k` added: the node's children.
@@ -304,34 +346,12 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
     collapsed: bool,
     tag: &str,
 ) -> CoreResult<T> {
-    if !m.trace_core().options().has_trace() {
-        return k(m);
-    }
-    let Some(mut start) = trace_node_start(m.trace_core_mut(), cls) else {
+    let Some(node) = open_node(m.trace_core_mut(), cls) else {
         return k(m);
     };
-    trace_node_clock(&mut start);
     let res = k(m);
-    let Some((old, times)) = trace_node_stop(m.trace_core_mut(), start) else {
-        return res;
-    };
-    let r = m.trace_core().ref_();
-    // A failing message builder gives Lean's fallback message (`try msg res catch _ => ...`,
-    // with Lean's catch rule).
-    let message = lean_obj::except::try_catch(
-        m,
-        |m| msg(m, &res),
-        |_, _| {
-            Ok(message::of_str(
-                "<exception thrown while producing trace node message>",
-            ))
-        },
-    )?;
-    let data = trace_data(cls, collapsed, tag, Some(result(&res)), times);
-    // `addTraceNode oldTraces data ref msg`, under `withRef ref`.
-    let msgs = trace_node_children(m.trace_core());
-    let node = m.add_message_context(MessageData::trace(data, message, msgs))?;
-    trace_node_add(m.trace_core_mut(), old, &r, node);
+    let how = result(&res);
+    close_node(m, node, how, |m| msg(m, &res), collapsed, tag)?;
     res
 }
 
@@ -346,24 +366,13 @@ pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
     collapsed: bool,
     tag: &str,
 ) -> CoreResult<T> {
-    if !m.trace_core().options().has_trace() {
-        return k(m);
-    }
-    let Some(mut start) = trace_node_start(m.trace_core_mut(), cls) else {
+    let Some(node) = open_node_before(m, cls, msg)? else {
         return k(m);
     };
-    let r = m.trace_core().ref_();
-    let message = msg(m)?;
-    let message = m.add_message_context(message)?;
-    trace_node_clock(&mut start);
     let res = k(m);
-    let Some((old, times)) = trace_node_stop(m.trace_core_mut(), start) else {
-        return res;
-    };
-    let data = trace_data(cls, collapsed, tag, Some(result(&res)), times);
-    let msgs = trace_node_children(m.trace_core());
-    let node = m.add_message_context(MessageData::trace(data, message, msgs))?;
-    trace_node_add(m.trace_core_mut(), old, &r, node);
+    let how = result(&res);
+    // (It says what it said before.)
+    close_node(m, node, how, |_| Ok(message::of_str("")), collapsed, tag)?;
     res
 }
 

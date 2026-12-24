@@ -37,6 +37,7 @@ engines/slean-os/src/objects.rs	all	libc::_dyld_get_image_name	process	the libra
 engines/slean-os/src/objects.rs	all	libc::_dyld_get_image_vmaddr_slide	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	all	libc::_dyld_image_count	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	base_of	libc::dlinfo	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	build_id	libc::_dyld_get_image_header	process	the program itself, which is never unloaded: which build of it runs
 engines/slean-os/src/objects.rs	came_with_this	libc::getauxval	process	where the kernel's own library is
 engines/slean-os/src/objects.rs	changes_so_far	extern "C" fn _dyld_register_func_for_add_image	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-os/src/objects.rs	changes_so_far	extern "C" fn _dyld_register_func_for_remove_image	process	the libraries of the process, which no session loads (FR12): asked, or held while they are

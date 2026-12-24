@@ -60,11 +60,8 @@ struct Place {
 /// Where the module `m` is of those in `dirs`, as an import finds it (`slean_pack::held`).
 fn find(dirs: &[PathBuf], m: &Name) -> Result<Option<Place>, String> {
     let e = |e: slean_pack::held::Unread| e.to_string();
-    let root = m
-        .parts()
-        .next()
-        .map_or_else(String::new, |part| part.to_string());
-    match directory(&Now, dirs, &root).map_err(e)? {
+    let root = m.parts().next().unwrap_or(names::Part::Str(""));
+    match directory(&Now, dirs, root).map_err(e)? {
         Some(dir) => Place::in_dir(dir, m),
         None => Ok(None),
     }

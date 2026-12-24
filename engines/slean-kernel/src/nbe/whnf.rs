@@ -10,7 +10,7 @@ use std::borrow::Cow;
 
 use super::value::*;
 use super::{RECURSOR_SCAN, Vk};
-use crate::error::{Detail, Kind, R, decline, reject};
+use crate::error::{Detail, Kind, Limit, R, at_limit, decline, reject};
 
 use crate::limits::{nat_bytes, nat_max_size};
 
@@ -232,67 +232,117 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Weak head normal form.
-    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn whnf(&mut self, v: V) -> R<V> {
+        match self.whnf_known(v)? {
+            Ok(form) => Ok(form),
+            Err(v) => {
+                self.guard()?;
+                let shown = self.debug_stack.len();
+                let form = self.whnf_miss(v);
+                if self.debug {
+                    self.debug_stack.truncate(shown);
+                }
+                form
+            }
+        }
+    }
+
+    /// The weak head normal form of `v`, where that takes no work; else `v`, without what stands around it.
+    #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
+    fn whnf_known(&mut self, v: V) -> R<Result<V, V>> {
         let v = self.bare(v);
         let n = self.node(v);
         match n.tag {
             Tag::Const | Tag::App | Tag::Proj | Tag::Let | Tag::LetTyped => {}
             Tag::FVar => {
                 if self.lctx[n.a as usize].val.is_none() {
-                    return Ok(v);
+                    return Ok(Ok(v));
                 }
             }
-            _ => return Ok(v),
+            _ => return Ok(Ok(v)),
         }
         let k = self.key(v)?;
         let m = self.memo(k).whnf;
         stat!(self.whnfs);
         if !m.is_none() {
-            return Ok(m);
+            return Ok(Ok(m));
         }
         stat!(self.whnf_misses);
-        self.guard()?;
-        self.whnf_miss(v)
+        Ok(Err(v))
     }
 
     /// A miss of [`Vk::whnf`].
+    ///
+    /// `Nat.succ a` is a number where `a` is one, so `a`'s form comes first (Lean's `reduce_nat`), and `a` may be `Nat.succ`
+    /// of something again: `d + 3600000` with a variable `d` is so 3,600,000 times over. Asked for by a call each, those
+    /// forms took more stack than a thread has (spec 014 FR101). So each of them waits here for the one below it.
     fn whnf_miss(&mut self, v: V) -> R<V> {
-        if self.debug {
-            self.debug_stack.push(v);
+        // Each value whose form waits, and the `Nat.succ` that it is if that's no number.
+        let mut waiting: smallvec::SmallVec<[(V, V); 2]> = smallvec::SmallVec::new();
+        let mut at = v;
+        let mut form = loop {
+            if self.debug {
+                self.debug_stack.push(at);
+            }
+            let below = match self.whnf_to_succ(at)? {
+                Ok(form) => {
+                    self.keep_whnf(at, form)?;
+                    break form;
+                }
+                Err(succ) => {
+                    // (A form that's kept takes no step, and may be the successor of itself: only this ends such a check.)
+                    self.tick()?;
+                    if waiting.len() >= self.limits.successors {
+                        return at_limit(Limit::RecDepth);
+                    }
+                    waiting.push((at, succ));
+                    self.arg(succ, 0)
+                }
+            };
+            match self.whnf_known(below)? {
+                Ok(form) => break form,
+                Err(below) => at = below,
+            }
+        };
+        while let Some((v, succ)) = waiting.pop() {
+            form = self.succ_of(form)?.unwrap_or(succ);
+            self.keep_whnf(v, form)?;
         }
+        Ok(form)
+    }
+
+    /// Kept for `v` alone, as Lean's `m_whnf`, not for the terms on the way.
+    #[inline]
+    fn keep_whnf(&mut self, v: V, form: V) -> R<()> {
+        let k = self.key(v)?;
+        self.memo_mut(k).whnf = form;
+        Ok(())
+    }
+
+    /// The weak head normal form of `v`, or (`Err`) the built-in `Nat.succ` of something that `v` is, which may be a number.
+    #[inline(always)]
+    fn whnf_to_succ(&mut self, v: V) -> R<Result<V, V>> {
         let mut t = v;
-        let r = loop {
+        loop {
             if t != v {
                 self.count_step()?;
             }
-            let t1 = match self.whnf_core(t) {
-                Ok(x) => x,
-                Err(e) => {
-                    if self.debug {
-                        self.debug_stack.pop();
-                    }
-                    return Err(e);
-                }
-            };
+            let t1 = self.whnf_core(t)?;
             if let Some(r) = self.reduce_native(t1)? {
-                break r;
+                return Ok(Ok(r));
             }
-            if let Some(r) = self.reduce_nat(t1)? {
-                break r;
+            if self.is_succ(t1) {
+                return Ok(Err(t1));
+            }
+            if let Some(r) = self.reduce_nat_op(t1)? {
+                return Ok(Ok(r));
             }
             match self.unfold(t1)? {
                 Some(next) => t = next,
-                None => break t1,
+                None => return Ok(Ok(t1)),
             }
-        };
-        if self.debug {
-            self.debug_stack.pop();
         }
-        // Kept for `v` alone, as Lean's `m_whnf`, not for the terms on the way.
-        let k = self.key(v)?;
-        self.memo_mut(k).whnf = r;
-        Ok(r)
     }
 
     /// The definition or theorem at the head of `v`, if it can be unfolded, with its hints.
@@ -767,27 +817,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// `reduce_nat`: `Nat.succ` and the binary operations on literals.
     pub(super) fn reduce_nat(&mut self, v: V) -> R<Option<V>> {
+        if self.is_succ(v) {
+            let a = self.whnf(self.arg(v, 0))?;
+            return self.succ_of(a);
+        }
+        self.reduce_nat_op(v)
+    }
+
+    /// [`Vk::reduce_nat`] of a binary operation on literals.
+    fn reduce_nat_op(&mut self, v: V) -> R<Option<V>> {
         let n = self.node(v);
-        if n.tag != Tag::App {
+        if n.tag != Tag::App || n.c != 2 {
             return Ok(None);
         }
         let f = V::of_field(n.a);
-        if n.c == 1 {
-            // Only the built-in `Nat.succ` (spec 014 FR20).
-            if f != self.w.nat_succ || !self.builtins().nat {
-                return Ok(None);
-            }
-            let a = self.whnf(self.arg(v, 0))?;
-            if !self.is_nat_lit_ext(a) {
-                return Ok(None);
-            }
-            let x = self.nat_ref(a).as_ref() + Natural::ONE;
-            self.check_nat_size(nat_bytes(&x))?;
-            return Ok(Some(self.mk_nat(x)));
-        }
-        if n.c != 2 {
-            return Ok(None);
-        }
         let on = self.node(f);
         if on.tag != Tag::Const || on.b != LevelsId::EMPTY.0 {
             return Ok(None);
@@ -846,6 +889,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             _ => unreachable!(),
         };
         Ok(Some(self.mk_nat(r)))
+    }
+
+    /// Whether `v` is the built-in `Nat.succ` of something (spec 014 FR20).
+    #[inline]
+    fn is_succ(&mut self, v: V) -> bool {
+        let n = self.node(v);
+        let is = n.tag == Tag::App && n.c == 1 && V::of_field(n.a) == self.w.nat_succ;
+        is && self.builtins().nat
+    }
+
+    /// One more than `v`, in weak head normal form, if that's a number.
+    fn succ_of(&mut self, v: V) -> R<Option<V>> {
+        if !self.is_nat_lit_ext(v) {
+            return Ok(None);
+        }
+        let x = self.nat_ref(v).as_ref() + Natural::ONE;
+        self.check_nat_size(nat_bytes(&x))?;
+        Ok(Some(self.mk_nat(x)))
     }
 
     /// The value of a `Nat` literal or of `Nat.zero` ([`Vk::is_nat_lit_ext`]), borrowed when it is a big

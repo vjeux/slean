@@ -95,7 +95,10 @@ impl Side<'_> {
         let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
         // (what follows are the runtime libraries, which aren't stock Lean's: DIFFERENCES.md)
         let own = |l: &str| l.contains("/lib/lean\"");
-        let told: Vec<&str> = text.lines().take_while(|l| !own(l)).collect();
+        // (nor what slean tells the host's compiler where that has an `lld`: DIFFERENCES.md)
+        let by_lld = |l: &&str| *l == "\"-fuse-ld=lld\"";
+        let told = text.lines().take_while(|l| !own(l)).skip_while(by_lld);
+        let told: Vec<&str> = told.collect();
         Ok(format!("{command}\n  {}", told.join("\n  ")))
     }
 
