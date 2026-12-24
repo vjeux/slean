@@ -83,7 +83,7 @@ impl MacroM {
     ) -> MResult<T> {
         let st = self.st.take().expect("MacroM state");
         let fresh = st.macro_scope().clone();
-        let next = Nat::small(fresh.to_small().expect("macro scope") + 1);
+        let next = fresh.add(&Nat::small(1));
         self.st = Some(st.with_macro_scope(next));
         let saved = self.ctx.clone();
         self.ctx = saved.clone().with_curr_macro_scope(fresh);

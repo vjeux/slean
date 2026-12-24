@@ -25,17 +25,34 @@ fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
 
 /// `ToExprM`: the offset (a reader) and the level map (a state, never restored).
 struct ToExprM {
+    /// Lean's offset where this began, a number of any size.
+    base: Nat,
+    /// How many variables are open since then.
     offset: usize,
-    map: HashMap<FKey, usize>,
+    map: HashMap<FKey, VarLevel>,
     /// The insertions into the level map, in order, when the entries must return Lean's map.
     log: Option<Vec<(FVarId, usize)>>,
+}
+
+/// The level of a variable.
+enum VarLevel {
+    /// So many above [`ToExprM::base`].
+    Above(usize),
+    /// What Lean's map had for it.
+    Given(Nat),
 }
 
 impl ToExprM {
     /// `FVarId.toExpr offset m fvarId`.
     fn fvar_to_expr(&self, offset: usize, f: &FVarId) -> Expr {
         match self.map.get(&FKey(f.clone())) {
-            Some(level) => Expr::bvar(Nat::small(offset.saturating_sub(*level).saturating_sub(1))),
+            Some(VarLevel::Above(level)) => {
+                Expr::bvar(Nat::small(offset.saturating_sub(*level).saturating_sub(1)))
+            }
+            Some(VarLevel::Given(level)) => {
+                let offset = self.base.add(&Nat::small(offset));
+                Expr::bvar(offset.sub(level).sub(&Nat::small(1)))
+            }
             None => Expr::fvar(f.clone()),
         }
     }
@@ -122,7 +139,8 @@ impl ToExprM {
 
     /// `withFVar fvarId k`.
     fn with_fvar<T>(&mut self, f: &FVarId, k: impl FnOnce(&mut Self) -> T) -> T {
-        self.map.insert(FKey(f.clone()), self.offset);
+        let level = VarLevel::Above(self.offset);
+        self.map.insert(FKey(f.clone()), level);
         if let Some(log) = &mut self.log {
             log.push((f.clone(), self.offset));
         }
@@ -136,7 +154,8 @@ impl ToExprM {
     fn with_params<T>(&mut self, params: &LArray<Param>, k: impl FnOnce(&mut Self) -> T) -> T {
         let ps: Vec<Param> = params.iter().cloned().collect();
         for p in &ps {
-            self.map.insert(FKey(p.fvar_id().clone()), self.offset);
+            let level = VarLevel::Above(self.offset);
+            self.map.insert(FKey(p.fvar_id().clone()), level);
             if let Some(log) = &mut self.log {
                 log.push((p.fvar_id().clone(), self.offset));
             }
@@ -383,10 +402,11 @@ fn option_nat_expr(o: Option<&Nat>) -> Expr {
 fn run_prime(xs: &LArray<FVarId>) -> ToExprM {
     let mut map = HashMap::new();
     for x in xs.iter() {
-        let level = map.len();
+        let level = VarLevel::Above(map.len());
         map.insert(FKey(x.clone()), level);
     }
     ToExprM {
+        base: Nat::small(0),
         offset: xs.len(),
         map,
         log: None,
@@ -661,11 +681,12 @@ fn to_expr_m_of(offset: &Nat, m: &lean_obj::Obj) -> ToExprM {
     use lean_obj::Value as _;
     use slean_rt::containers::TreeMapExt;
     let map = LevelMap::cast_ref(m).foldl(HashMap::new(), |mut acc, k, v| {
-        acc.insert(FKey(k.clone()), v.to_u64().unwrap_or(u64::MAX) as usize);
+        acc.insert(FKey(k.clone()), VarLevel::Given(v.clone()));
         acc
     });
     ToExprM {
-        offset: offset.to_u64().unwrap_or(0) as usize,
+        base: offset.clone(),
+        offset: 0,
         map,
         log: Some(Vec::new()),
     }
@@ -677,7 +698,7 @@ fn replay(m: lean_obj::Obj, st: ToExprM) -> lean_obj::Obj {
         .unwrap_or_default()
         .into_iter()
         .fold(m, |acc, (f, level)| {
-            level_insert(acc, f, Nat::from_u64(level as u64))
+            level_insert(acc, f, st.base.add(&Nat::small(level)))
         })
 }
 

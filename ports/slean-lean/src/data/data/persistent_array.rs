@@ -517,6 +517,36 @@ pub(crate) fn elems(t: &PArr) -> Vec<Obj> {
     v
 }
 
+/// The elements by their index ([`elem_refs`]), if `get! i` finds the `i`th of them for each `i` below `size` (`getAux` goes by the
+/// index's bits and by `shift`). So is every array but one that a program puts together by hand.
+pub(crate) fn elems_by_index(t: &PArr) -> Option<Vec<&Obj>> {
+    // How many a part of the tree has whose elements `getAux` finds one behind the other.
+    fn count(n: &Obj, shift: usize) -> Option<usize> {
+        let (is_node, a) = node_of(n);
+        if !is_node {
+            return Some(a.len());
+        }
+        if a.is_empty() {
+            return Some(0);
+        }
+        let below = shift.checked_sub(INIT_SHIFT)?;
+        let block = 1usize.checked_shl(shift as u32)?;
+        let mut n = 0;
+        for (i, c) in a.iter().enumerate() {
+            let some = count(c, below)?;
+            if some > block || (some < block && i + 1 < a.len()) {
+                return None;
+            }
+            n += some;
+        }
+        Some(n)
+    }
+    let front = count(t.root().as_obj(), t.shift())?;
+    let whole = t.tail_off().to_small() == Some(front)
+        && t.size().to_small() == Some(front + t.tail().len());
+    whole.then(|| elem_refs(t))
+}
+
 /// The elements, in order, borrowed from the array (no reference count changes): one walk over
 /// the tree, where reading them by index descends from the root for each.
 pub(crate) fn elem_refs(t: &PArr) -> Vec<&Obj> {
