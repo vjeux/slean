@@ -538,12 +538,17 @@ fn only_block_openers(c: &ParserContext, s: ParserState) -> ParserState {
     let fm = ic.file_map();
     let p = state_pos(&s);
     let line = to_position(fm, s.pos()).line().clone();
-    let line_start = pos_usize(&crate::data::data::position::line_start(fm, &line));
+    let line_start = crate::data::data::position::line_start(fm, &line);
     let text = ic.input_string().clone();
+    // `c.inputString.pos! lineStart`: the text and the file map needn't be of one file
+    let start = slean_init::core_data::init::data::string::basic::string_pos_bang(
+        text.clone(),
+        &line_start,
+    );
     let bytes = text.as_str().as_bytes();
     let end = pos_usize(ic.end_pos());
     let ok = 'scan: {
-        let mut i = line_start;
+        let mut i = pos_usize(start.offset());
         while i < p && i < bytes.len() && i < end {
             let x = bytes[i];
             if x.is_ascii_digit() {
@@ -603,11 +608,9 @@ pub fn str_fn(str: &str, c: &ParserContext, s: ParserState) -> ParserState {
             let ini_pos = s.pos().clone();
             let ini_sz = state_stack_size(&s);
             let mut s = s;
+            // (to the last character, whatever came before it: each that isn't there leaves a `missing`)
             for x in str.chars() {
                 s = satisfy(|y| y == x as u32, &x.to_string(), c, s);
-                if has_error(&s) {
-                    break;
-                }
             }
             if has_error(&s) {
                 mk_error_at(s, &format!("'{str}'"), ini_pos, Some(ini_sz))
@@ -1071,6 +1074,12 @@ fn arg_no_space(c: &ParserContext, s: ParserState) -> ParserState {
     }
 }
 
+/// `asStringFn <| strFn str`: the second `asStringFn` takes the first one's atom away and makes it again. (Of a stack that hides more
+/// elements than it has, `shrinkStack` takes none away, so there both are left.)
+fn str_fn_as_string(str: &str, c: &ParserContext, s: ParserState) -> ParserState {
+    as_string_fn(|c, s| str_fn(str, c, s), c, s)
+}
+
 /// `arg.flag`: `+name` or `-name`.
 fn arg_flag(c: &ParserContext, s: ParserState) -> ParserState {
     let flag = |k: &'static str, sign: &'static str| {
@@ -1078,7 +1087,7 @@ fn arg_flag(c: &ParserContext, s: ParserState) -> ParserState {
             node_fn(
                 syn(k),
                 move |c, s| {
-                    let s = str_fn(sign, c, s);
+                    let s = str_fn_as_string(sign, c, s);
                     let s = ok(s, |s| recover_non_space(arg_no_space, c, s));
                     ok(s, |s| recover_ws(|c, s| b::raw_ident_fn(false, c, s), c, s))
                 },
@@ -1096,7 +1105,7 @@ fn arg_potentially_named(ini_sz: usize, c: &ParserContext, s: ParserState) -> Pa
     let s = ok(s, |s| eat_spaces(c, s));
     ok(s, |s| {
         let named = rs(move |c, s| {
-            let s = atomic_fn(|c, s| str_fn(":=", c, s), c, s);
+            let s = atomic_fn(|c, s| str_fn_as_string(":=", c, s), c, s);
             let s = ok(s, |s| eat_spaces(c, s));
             let s = ok(s, |s| val(c, s));
             let s = ok(s, |s| eat_spaces(c, s));
@@ -1112,15 +1121,15 @@ fn arg_potentially_named(ini_sz: usize, c: &ParserContext, s: ParserState) -> Pa
 
 /// `arg.withParens iniSz`: `(name := val)`.
 fn arg_with_parens(ini_sz: usize, c: &ParserContext, s: ParserState) -> ParserState {
-    let s = atomic_fn(|c, s| str_fn("(", c, s), c, s);
+    let s = atomic_fn(|c, s| str_fn_as_string("(", c, s), c, s);
     let s = ok(s, |s| eat_spaces(c, s));
     let s = ok(s, |s| recover_ws(|c, s| b::raw_ident_fn(false, c, s), c, s));
     let s = ok(s, |s| eat_spaces(c, s));
-    let s = ok(s, |s| recover_ws(|c, s| str_fn(":=", c, s), c, s));
+    let s = ok(s, |s| recover_ws(|c, s| str_fn_as_string(":=", c, s), c, s));
     let s = ok(s, |s| eat_spaces(c, s));
     let s = ok(s, |s| recover_ws(val, c, s));
     let s = ok(s, |s| eat_spaces(c, s));
-    let s = ok(s, |s| recover_eol(|c, s| str_fn(")", c, s), c, s));
+    let s = ok(s, |s| recover_eol(|c, s| str_fn_as_string(")", c, s), c, s));
     let s = ok(s, |s| eat_spaces(c, s));
     ok(s, |s| mk_node_at("named", ini_sz, s))
 }
@@ -2934,7 +2943,8 @@ pub fn code_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
             ok(s, |s| {
                 // `withIndentColumn`: the column literal under the opener.
                 let size = state_stack_size(&s);
-                let col_stx = stack_get(s.stx_stack(), size - 2);
+                // (`size - 2` in `Nat`: a stack that hides more than it has can have one element here, and it's that one)
+                let col_stx = stack_get(s.stx_stack(), size.saturating_sub(2));
                 let col = match col_stx.view() {
                     SyntaxView::Node { kind, args, .. }
                         if *kind == qn("column") && args.len() == 1 =>
@@ -2960,7 +2970,7 @@ pub fn code_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
                     Ok(col) => col,
                     Err(msg) => return mk_error(s, &msg),
                 };
-                let opener = stack_back(s.stx_stack());
+                let opener = stack_get(s.stx_stack(), size.saturating_sub(1));
                 let s = push_syntax(pop_syntax(pop_syntax(s)), opener);
                 let ctxt = ctxt.clone();
                 recover_unindent(
@@ -3049,7 +3059,8 @@ fn with_fence(
     s: ParserState,
 ) -> ParserState {
     let size = state_stack_size(&s);
-    let stx = stack_get(s.stx_stack(), size - (at_depth + 1));
+    // (in `Nat`: the lowest element where there are fewer)
+    let stx = stack_get(s.stx_stack(), size.saturating_sub(at_depth + 1));
     match stx.view() {
         SyntaxView::Atom { info, val } => {
             if val.as_str().chars().all(|x| x == ':') {
@@ -3065,7 +3076,11 @@ fn with_fence(
         SyntaxView::Missing => push_syntax(s, Syntax::missing()),
         _ => {
             let st = s.stx_stack().clone();
-            let back = |k: usize| stx_string(&stack_get(&st, size - 1 - k));
+            // `s.stxStack.pop.pop.back`, for `k` times `pop`
+            let back = |k: usize| {
+                let st = (0..k).fold(st.clone(), |st, _| stack_pop(st));
+                stx_string(&stack_back(&st))
+            };
             let msg = format!(
                 "Internal error - index {at_depth} wasn't the directive fence - it was {} in {}, {}, {}, {}",
                 stx_string(&stx),
@@ -3116,29 +3131,29 @@ fn directive_close_fence(
         ctxt,
         |c, s| {
             let s = eat_spaces(c, s);
-            let s = ok(s, |s| str_fn(&fence, c, s));
+            let s = ok(s, |s| str_fn_as_string(&fence, c, s));
             let s = ok(s, |s| {
                 not_followed_by_fn(|c, s| ch_fn(':', c, s), "':'", c, s)
             });
             let s = ok(s, |s| eat_spaces(c, s));
             ok(s, |s| {
-                alternatives(
-                    vec![
-                        rs(|c, s| {
-                            ignore(
-                                |c, s| {
+                ignore(
+                    |c, s| {
+                        alternatives(
+                            vec![
+                                rs(|c, s| {
                                     atomic_fn(
                                         |c, s| satisfy(|x| x == '\n' as u32, "newline", c, s),
                                         c,
                                         s,
                                     )
-                                },
-                                c,
-                                s,
-                            )
-                        }),
-                        rs(b::eoi_fn),
-                    ],
+                                }),
+                                rs(b::eoi_fn),
+                            ],
+                            c,
+                            s,
+                        )
+                    },
                     c,
                     s,
                 )
@@ -3560,7 +3575,12 @@ pub fn if_verso_module_docs_fn(
     let core = c.to_parser_context_core();
     let opts = core.to_parser_module_context().options();
     let of_modules = crate::lean_globals::lean::doc_string::extension::DOC_VERSO_MODULE.get();
-    let use_verso = crate::data::data::options::get_q(opts, of_modules).unwrap_or_else(|| verso(c));
+    // (`contains`, then `getBool`: set to what is no Boolean it's off, and not left to `doc.verso`)
+    let use_verso = if crate::data::data::options::contains(opts, of_modules.name()) {
+        crate::data::data::options::get_q(opts, of_modules).unwrap_or(false)
+    } else {
+        verso(c)
+    };
     if use_verso {
         run(if_verso, c, s)
     } else {
