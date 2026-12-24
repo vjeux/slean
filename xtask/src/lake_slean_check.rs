@@ -7788,6 +7788,14 @@ fn step_108_too(check: &Check) -> Result<(), String> {
         own_wrong.is_empty(),
         own_wrong.join("\n"),
     );
+    // And one may ask for an evaluation before anything else of Lean's ran in it: see [`a_program_evaluates_first`].
+    let first_wrong = a_program_evaluates_first(&scratch.join("first"), &lake, native_env[0])?;
+    step(
+        108,
+        "a program may begin with an evaluation (spec 015 FR28)",
+        first_wrong.is_empty(),
+        first_wrong.join("\n"),
+    );
     Ok(())
 }
 
@@ -9676,6 +9684,67 @@ fn programs_start(
                         ));
                     }
                 }
+            }
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 108 (spec 015 FR28): programs that evaluate Lean code (`supportInterpreter`) before they did anything that sets the
+/// interpreter up: no initializer was enabled and none ran. One evaluates twice, the first environment gone in between, and
+/// one on a thread of its own. What they printed with slean's and with stock Lean's, where they differ.
+///
+/// Red first: `evalConst` ended both with a panic, "the Lean runtime is not loaded".
+fn a_program_evaluates_first(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const BEGINS: &str = "import Lean\nopen Lean\nunsafe def once (n : Nat) : IO String := do\n  let env ← importModules #[{ module := `Ext }] {}\n  let f ← IO.ofExcept (env.evalConst (Nat → Nat) {} `answer)\n  return toString (f n)\nunsafe def run : IO Unit := do\n  initSearchPath (← findSysroot)\n";
+    const ENDS: &str =
+        "@[implemented_by run] opaque runSafe : IO Unit\ndef main : IO Unit := runSafe\n";
+    let programs = [
+        (
+            "twice",
+            "  IO.println (← once 5)\n  IO.println (← once 10)\n",
+            "7\n12\n",
+        ),
+        (
+            "aside",
+            "  let t ← IO.asTask (prio := .dedicated) (once 5)\n  IO.println (← IO.ofExcept t.get)\n",
+            "7\n",
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for side in ["slean", "stock"] {
+        let d = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&d);
+        let mut lakefile = "name = \"first\"\n\n[[lean_lib]]\nname = \"Ext\"\n".to_string();
+        write(
+            &d.join("Ext.lean"),
+            "@[noinline] def answer (n : Nat) : Nat := n + 2\n",
+        )?;
+        for (name, does, _) in programs {
+            lakefile += &format!(
+                "\n[[lean_exe]]\nname = \"{name}\"\nsupportInterpreter = true\nneeds = [\"Ext\"]\n"
+            );
+            write(
+                &d.join(format!("{name}.lean")),
+                &format!("{BEGINS}{does}{ENDS}"),
+            )?;
+        }
+        write(&d.join("lakefile.toml"), &lakefile)?;
+        let mut env = vec![sysroot];
+        if side == "stock" {
+            env.push(REFERENCE);
+        }
+        for (name, _, says) in programs {
+            let ran = run_in(&d, lake, &["exe", name], &env)?;
+            if ran.code != 0 || ran.out != says {
+                wrong.push(format!(
+                    "{side}, {name}: exit {}: {}{}",
+                    ran.code, ran.out, ran.err
+                ));
             }
         }
     }

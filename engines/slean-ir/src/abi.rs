@@ -134,12 +134,16 @@ pub fn session_hooks() -> Option<SessionHooks> {
 
 static FNS: OnceLock<Fns> = OnceLock::new();
 
+/// The runtime's functions, bound when the first of them is asked for (spec 015 FR28): whatever a process does first with a
+/// Lean object, nobody has to have come by an entry point that binds them.
 #[inline]
 fn fns() -> &'static Fns {
-    match FNS.get() {
-        Some(f) => f,
-        None => panic!("the Lean runtime is not loaded (call slean_ir::abi::load_toolchain)"),
+    #[cold]
+    fn bind() -> &'static Fns {
+        load_process().expect("the Lean runtime, which slean_ir::abi::load_toolchain loads");
+        FNS.get().expect("bound just now")
     }
+    FNS.get().unwrap_or_else(bind)
 }
 
 /// Prints an error message on stderr as Lean's C++ code does (`std::cerr << msg`): `std::cerr` is
