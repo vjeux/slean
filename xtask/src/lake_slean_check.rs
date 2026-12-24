@@ -4071,6 +4071,53 @@ fn steps_from_46(check: &Check) -> Result<(), String> {
             ));
         }
     }
+    // (With the package's directory as its URL slean leaves the load to Lake's own code, which warns anyway.)
+    let of_url = |url: &str, rev: &str| {
+        format!("name = \"w\"\n\n[[require]]\nname = \"dep\"\ngit = \"{url}\"\nrev = \"{rev}\"\n")
+    };
+    let url = format!("file://{dep_url}");
+    let gone_on = [
+        ("nothing", of_url(&url, "v1")),
+        ("the revision", of_url(&url, "v2")),
+        ("the URL", of_url(&dep_url, "v1")),
+        (
+            "the kind of source",
+            "name = \"w\"\n\n[[require]]\nname = \"dep\"\npath = \".lake/packages/dep\"\n".into(),
+        ),
+        (
+            "the packages' directory",
+            of_url(&url, "v1").replacen('\n', "\npackagesDir = \"others\"\n", 1),
+        ),
+    ];
+    for (what, cfg) in &gone_on {
+        let mut seen = Vec::new();
+        for side in ["n", "o"] {
+            let d = ovr.join("gone-on").join(what.replace(' ', "-")).join(side);
+            let mut env = vec![native_env[0], ("GIT_CEILING_DIRECTORIES", rsv_s.as_str())];
+            if side == "o" {
+                env.push(REFERENCE);
+            }
+            self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+            self::write(&d.join("lakefile.toml"), &of_url(&url, "v1"))?;
+            let r = run_in(&d, &lake, &["update"], &env)?;
+            if r.code != 0 {
+                return Err(format!("lake update: {}{}", r.out, r.err));
+            }
+            self::write(&d.join("lakefile.toml"), cfg)?;
+            let r = run_in(&d, &lake, &["resolve-deps"], &env)?;
+            let dir = d.to_string_lossy().to_string();
+            let same = |s: &str| s.replace(&dir, "<ws>");
+            seen.push((r.code, same(&r.out), same(&r.err)));
+        }
+        let warns = seen[1].1.contains("manifest out of date")
+            || seen[1].2.contains("manifest out of date");
+        if seen[0] != seen[1] || warns == (*what == "nothing") {
+            ovr_wrong.push(format!(
+                "the lakefile has changed {what} since the manifest: natively {:?}\nLake's own {:?}",
+                seen[0], seen[1]
+            ));
+        }
+    }
     step(
         47,
         "LAKE_PKG_URL_MAP and package overrides natively, as Lake's own (FR53)",
