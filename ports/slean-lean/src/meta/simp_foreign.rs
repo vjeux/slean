@@ -213,7 +213,7 @@ fn in_lean<T>(
         }
         lean.as_mut().map_or(Ok(()), |l| l.file(sm.meta_m()))
     });
-    re.advance_ngen(&chk.ctx.arena.ngen.idx);
+    re.advance(super::Numbers::of(&chk.ctx.arena));
     // Its Meta questions start sessions of their own, `Meta.check` and the elaborator the ported
     // code (`DEPTH`). spec 044 FR3: both counts are lowered when it returns or unwinds; left raised,
     // they made every later call on the thread, another session's included, take that path.
@@ -292,6 +292,10 @@ fn after_lean(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry
     }
     take_env(chk, re);
     let st = re.meta_st.get();
+    let now = super::counters(st.mctx());
+    let own = &mut chk.ctx.arena.counters;
+    own.mvars = own.mvars.max(now.mvars);
+    own.levels = own.levels.max(now.levels);
     meta_tiers::MetaTiers::take_up(chk, &st);
     if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
         l.take_up(&st);
@@ -351,9 +355,9 @@ fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) 
     if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
         let quiet = crate::env::environment::set_recording_deps(env.clone(), false);
         chk.ctx.lookup.replace(Some(quiet));
-        let other = super::super::enter_env(chk, env.clone());
+        super::super::enter_env(chk, env.clone());
         if let Some(s) = chk.ctx.synth_seed.as_mut() {
-            s.set_env(env, other);
+            s.set_env(env);
         }
     }
 }
@@ -482,14 +486,22 @@ impl Reentry {
         });
     }
 
-    /// The name generator past `idx` (the names the engine took).
-    fn advance_ngen(&self, idx: &slean_term::Natural) {
+    /// Meta's numbers past those the engine took (`super::advance`).
+    fn advance(&self, to: super::Numbers) {
         use lean_types::init::meta_types::NameGeneratorApi as _;
         use lean_types::lean::core_m::StateApi as _;
-        if *idx > self.ngen() {
+        use lean_types::lean::meta::basic::StateApi as _;
+        if to.names > self.ngen() {
             self.core_st.modify(|s| {
-                let g = s.ngen().clone().with_idx(idx.into());
+                let g = s.ngen().clone().with_idx((&to.names).into());
                 s.with_ngen(g)
+            });
+        }
+        let now = super::counters(self.meta_st.get().mctx());
+        if to.mvars.mvars > now.mvars || to.mvars.levels > now.levels {
+            self.meta_st.modify(|s| {
+                let mctx = super::counted_to(s.mctx().clone(), to.mvars);
+                s.with_mctx(mctx)
             });
         }
     }
@@ -796,16 +808,8 @@ impl Asked {
         x: &Expr,
     ) -> ExprId {
         let mut id = chk.ctx.dec.expr(&mut chk.st, x.as_obj());
-        let open = chk.ctx.arena.open_locals().to_vec();
-        if !open.is_empty() && !within_question(chk, id, &mut self.within) {
-            // An entry that code of Lean's wrote under a binder of the engine's, whose variable it has by its name.
-            use slean_meta_arena::simp_arith::ArithHost as _;
-            let open = open.into_iter().filter_map(|k| {
-                let i = FVarId(k & !slean_meta_arena::LOCAL_FVAR);
-                Some((MetaCtx::fvar_name(chk, i)?, chk.st.mk_fvar(i)))
-            });
-            let names = open.collect();
-            id = with_locals(chk, &names, x);
+        if !chk.ctx.arena.open_locals().is_empty() && !within_question(chk, id, &mut self.within) {
+            id = under_binders(chk, x);
         }
         if chk.st.expr(id).has_mvar() {
             let mctx = re.meta_st.get().mctx().clone();
@@ -859,6 +863,39 @@ pub(super) fn lean_cached(
     });
     seed(chk).asked = asked;
     r
+}
+
+/// `Simp.CongrCache`
+pub(super) type CongrCache = lean_types::lean_std::data::hash_map::basic::HashMap<
+    Expr,
+    lean_types::Option<LeanCongrTheorem>,
+>;
+
+/// Lean's `congrCache[f]?` on the state that Lean's code runs in.
+pub(super) fn lean_congr_cached(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    f: ExprId,
+) -> Option<Option<CongrTheorem>> {
+    use lean_types::lean::meta::congr_theorems::CongrTheoremApi as _;
+    use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+    use slean_rt::containers::hash_map::HashMapExt as _;
+    let re = seed(chk).reentry.clone()?;
+    let st = re.simp_st.get();
+    let cache = CongrCache::cast_ref(st.congr_cache());
+    if cache.is_empty() {
+        return None;
+    }
+    let mut asked = std::mem::take(&mut seed(chk).asked);
+    let t = asked.term(chk, f).and_then(|f| cache.get(&f));
+    let t = t.map(|t| {
+        t.get().map(|t| CongrTheorem {
+            ty: asked.result(chk, &re, t.r#type()),
+            proof: asked.result(chk, &re, t.proof()),
+            kinds: engine_congr_kinds(t.arg_kinds()),
+        })
+    });
+    seed(chk).asked = asked;
+    t
 }
 
 /// Lean's `cache[e]?` on the `dsimpCache` that the running `dsimp` has taken ([`with_lean_dsimp_cache`]).
@@ -1265,7 +1302,7 @@ struct HandedOver {
     /// metavariable would not).
     exports: Vec<Export>,
     /// The universe metavariables the engine made that all this and their types name.
-    level_exports: Vec<(lean_types::lean::level::LevelMVarId, u32)>,
+    level_exports: Vec<LevelExport>,
     told: Told,
 }
 
@@ -1449,7 +1486,7 @@ impl News {
         locals: &mut Locals,
         mctx: &lean_types::lean::metavar_context::MetavarContext,
         exports: &[Export],
-        level_exports: &[(lean_types::lean::level::LevelMVarId, u32)],
+        level_exports: &[LevelExport],
     ) -> Option<Told> {
         use lean_types::lean::meta::basic::{ContextApi as _, DefEqContext, DefEqContextApi as _};
         use lean_types::lean::metavar_context::MetavarContextApi as _;
@@ -1464,7 +1501,7 @@ impl News {
                 |chk, n| {
                     let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
                     mctx.l_decls().find(&id).is_some()
-                        || level_exports.iter().any(|(x, _)| *x == id)
+                        || level_exports.iter().any(|(x, ..)| *x == id)
                 },
             )
         };
@@ -1643,6 +1680,25 @@ fn decode_term(
     import_mvars(chk, mctx, names, id).then_some(id)
 }
 
+/// `x` decoded, a term of one of Lean's caches: it has the variables of the binders that the engine is under by their names.
+pub(in crate::meta) fn under_binders(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    x: &Expr,
+) -> ExprId {
+    use lean_types::expr_data::ExprDataApi as _;
+    use slean_meta_arena::simp_arith::ArithHost as _;
+    if !x.has_fvar() || chk.ctx.arena.open_locals().is_empty() {
+        return chk.ctx.dec.expr(&mut chk.st, x.as_obj());
+    }
+    let open = chk.ctx.arena.open_locals().to_vec();
+    let open = open.into_iter().filter_map(|k| {
+        let i = FVarId(k & !slean_meta_arena::LOCAL_FVAR);
+        Some((MetaCtx::fvar_name(chk, i)?, chk.st.mk_fvar(i)))
+    });
+    let names = open.collect();
+    with_locals(chk, &names, x)
+}
+
 /// `x` decoded, a free variable named in `names` decoded as that engine variable, and so one of a
 /// binder the engine has left ([`left_binders`]).
 fn with_locals(
@@ -1679,10 +1735,15 @@ fn left_binders(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> FxHashM
     left
 }
 
+/// A universe metavariable of the engine's that is declared to Lean: with its depth and its number (`LevelMetavarDecl`).
+type LevelExport = (lean_types::lean::level::LevelMVarId, u32, u64);
+
 /// A metavariable the engine made, declared to Lean before a call hands it a term naming it
 /// ([`exports_of`]).
 struct Export {
     term: ExprId,
+    /// Its number (`MetavarDecl.index`).
+    index: u64,
     id: lean_types::lean::expr::MVarId,
     user_name: Name,
     ty: Expr,
@@ -1865,8 +1926,10 @@ fn export(
     let TExprView::MVar(n) = chk.st.expr_view(m) else {
         return None;
     };
+    let mut made = chk.ctx.arena.created_mvar_indices().iter().rev();
     Some(Export {
         term: m,
+        index: made.find(|x| x.term == m)?.index,
         id: lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
         user_name: chk.ctx.name_obj(&chk.st, d.user_name),
         ty,
@@ -1918,7 +1981,7 @@ fn level_exports_of(
     context: &[ExprId],
     exports: &[Export],
     filled: bool,
-) -> Option<Vec<(lean_types::lean::level::LevelMVarId, u32)>> {
+) -> Option<Vec<LevelExport>> {
     use lean_types::lean::metavar_context::MetavarContextApi as _;
     use slean_meta_arena::ArenaCtx as _;
     let mut terms = vec![(e, true)];
@@ -1952,7 +2015,9 @@ fn level_exports_of(
         };
         if lacking.remove(&n).is_some() {
             let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
-            out.push((id, d.depth.expect("a depth of the engine's own")));
+            let mut made = chk.ctx.arena.created_level_indices().iter().rev();
+            let &(_, index) = made.find(|(l, _)| *l == d.level).expect("a number");
+            out.push((id, d.depth.expect("a depth of the engine's own"), index));
         }
     }
     let dec = &chk.ctx.dec;
@@ -1962,11 +2027,7 @@ fn level_exports_of(
 
 /// `levels` and `exports` declared in Meta's metavariable context (`addLevelMVarDecl`, then
 /// `addExprMVarDecl`, `assignDelayedMVar` and `markAsInstanceTyped`), each at its depth.
-fn declare(
-    sm: &mut crate::simp::runtime::SimpM<'_>,
-    levels: &[(lean_types::lean::level::LevelMVarId, u32)],
-    exports: &[Export],
-) {
+fn declare(sm: &mut crate::simp::runtime::SimpM<'_>, levels: &[LevelExport], exports: &[Export]) {
     use crate::meta::basic::MetaOps as _;
     use crate::simp::runtime::SimpOps as _;
     use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi as _};
@@ -1975,9 +2036,11 @@ fn declare(
             let here = mctx.depth().clone();
             add(mctx.with_depth(lean_obj::Nat::small(depth as usize))).with_depth(here)
         };
-    for (id, depth) in levels {
+    let numbers = super::counters(&sm.meta_m().mctx());
+    for (id, depth, index) in levels {
         sm.meta_m().modify_mctx(|mctx| {
             at_depth(mctx, *depth, &|mctx| {
+                let mctx = mctx.with_lmvar_counter(lean_obj::Nat::from_u64(*index));
                 crate::data::vocab::metavar_context::add_level_mvar_decl(mctx, id.clone())
             })
         });
@@ -1986,7 +2049,7 @@ fn declare(
         sm.meta_m().modify_mctx(|mctx| {
             let mctx = at_depth(mctx, x.depth, &|mctx| {
                 crate::data::vocab::metavar_context::add_expr_mvar_decl(
-                    mctx,
+                    mctx.with_mvar_counter(lean_obj::Nat::from_u64(x.index)),
                     x.id.clone(),
                     x.user_name.clone(),
                     x.lctx.clone(),
@@ -2015,6 +2078,8 @@ fn declare(
             )
         });
     }
+    sm.meta_m()
+        .modify_mctx(|mctx| super::counted_to(mctx, numbers));
 }
 
 /// The metavariables `exports` declared to Lean taken as Lean's from now on (the engine never

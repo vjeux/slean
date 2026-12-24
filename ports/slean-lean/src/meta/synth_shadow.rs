@@ -33,6 +33,7 @@ names! {
     TR_IS_DEF_EQ_TYPE_ERROR = "Meta.isDefEq.assign.typeError";
     TR_IS_DEF_EQ_CHECK_TYPES = "Meta.isDefEq.assign.checkTypes";
     TR_IS_DEF_EQ_TRANSPARENCY = "Meta.isDefEq.transparency";
+    TR_IS_DEF_EQ_CACHE = "Meta.isDefEq.cache";
     TR_IS_DEF_EQ_STUCK = "Meta.isDefEq.stuck";
     TR_IS_DEF_EQ_STUCK_MVAR = "Meta.isDefEq.stuckMVar";
     TR_IS_DEF_EQ_FO_APPROX = "Meta.isDefEq.foApprox";
@@ -47,10 +48,6 @@ names! {
     N_SLEAN_TR = "_slean_tr";
 }
 
-/// Answers the engine keeps itself ([`SynthHost::engine_answers`]).
-type EngineAnswers =
-    slean_meta_arena::FxHashMap<slean_meta_arena::synth::EngineQuery, CachedAnswer>;
-
 /// The question's type class resolution state the engine reads through [`SynthHost`].
 pub(crate) struct SynthState {
     canon: bool,
@@ -64,11 +61,6 @@ pub(crate) struct SynthState {
     max_heartbeats: u64,
     /// `synthInstance.maxSize`: a nested resolution's maximum answer size.
     max_size: usize,
-    /// This resolution's answers to its queries with metavariables.
-    open_answers: EngineAnswers,
-    /// The question's answers to its queries that name the engine's own variables, from
-    /// [`SynthSeed::answers`] and back.
-    answers: EngineAnswers,
     /// Meta's resolution cache as the question found it ([`SynthHost::lean_cache_find`]), and what it
     /// gets with the question's answer.
     pub(super) lean: Box<LeanTiers>,
@@ -357,18 +349,6 @@ impl SynthHost for MetaCtx<'_> {
         state(chk).max_size
     }
 
-    fn engine_answers<'c>(
-        chk: &'c mut slean_meta_arena::Checker<'_, Self>,
-        open: bool,
-    ) -> &'c mut EngineAnswers {
-        let s = state(chk);
-        if open {
-            &mut s.open_answers
-        } else {
-            &mut s.answers
-        }
-    }
-
     fn checks_hits(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
         let s = chk.ctx.synth.as_ref().expect("a query's state");
         s.checks_hits
@@ -485,9 +465,9 @@ fn encode_result(
     let mut memo = FxHashMap::default();
     let mut mvars = Vec::with_capacity(a.mvars.len());
     for &mv in &a.mvars {
-        mvars.push(encode_for_cache(chk, mv, &mut memo)?);
+        mvars.push(encode(chk, mv, &mut memo)?);
     }
-    let expr = encode_for_cache(chk, a.expr, &mut memo)?;
+    let expr = encode(chk, a.expr, &mut memo)?;
     Some(Some(
         lean_types::lean::meta::basic::AbstractMVarsResult::mk(
             lean_obj::LArray::from_vec(params),
@@ -787,25 +767,15 @@ pub(crate) struct SynthSeed {
     pub(crate) lean: Option<Box<LeanTiers>>,
     /// Deferred [`LeanTiers`] seed materialized only if [`resolution`] is entered.
     pub(crate) lazy_lean: Option<LazyLeanTiers>,
-    /// The answers of the question's resolutions to their queries that name the engine's own
-    /// variables (a telescope's), in the question's environment ([`SynthSeed::set_env`]).
-    pub(crate) answers: EngineAnswers,
 }
 
 impl SynthSeed {
     /// The question goes on in the environment `env`, which code of Lean's it called left: Meta's
     /// entries are checked against it from here on, as `findCachedResult?` checks them against the
-    /// current one, and in an `other` one the engine keeps no answer from before.
-    pub(super) fn set_env(
-        &mut self,
-        env: lean_types::lean::environment::LeanEnvironment,
-        other: bool,
-    ) {
+    /// current one.
+    pub(super) fn set_env(&mut self, env: lean_types::lean::environment::LeanEnvironment) {
         if let Some(l) = self.lean.as_mut() {
             l.env = env;
-        }
-        if other {
-            self.answers.clear();
         }
     }
 }
@@ -965,17 +935,12 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     r
 }
 
-/// `synthPendingImp m` (`pending`), or the elaborator's `synthesizeInstMVarCore m`, in a question
-/// other than a resolution ([`resolution`]).
+/// `synthPendingImp m` in a question other than a resolution ([`resolution`]).
 pub(super) fn synth_pending_outside(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     m: ExprId,
-    pending: bool,
 ) -> slean_meta_arena::R<bool> {
-    resolution(chk, |chk| match pending {
-        true => slean_meta_arena::synth::synth_pending(chk, m),
-        false => slean_meta_arena::synth::synth_inst_mvar(chk, m),
-    })
+    resolution(chk, |chk| slean_meta_arena::synth::synth_pending(chk, m))
 }
 
 /// `trySynthInstance ty` in a question other than a resolution, at the current position: the
@@ -987,15 +952,7 @@ pub(super) fn synth_instance_outside(
     ty: ExprId,
 ) -> slean_meta_arena::R<Option<ExprId>> {
     resolution(chk, |chk| {
-        use slean_meta_arena::ArenaCtx as _;
-        let cfg = slean_meta_arena::rules::synth_instance_config(chk.ctx.config());
-        match MetaCtx::with_config(chk, cfg, |chk| {
-            slean_meta_arena::synth::synth_instance(chk, ty)
-        }) {
-            Ok(r) => Ok(r),
-            Err(e) if slean_meta_arena::is_stuck(&e) => Ok(None),
-            Err(e) => Err(e),
-        }
+        slean_meta_arena::synth::try_synth_instance(chk, ty)
     })
 }
 
@@ -1059,8 +1016,6 @@ pub(super) fn resolution<R>(
         steps: 0,
         max_heartbeats: seed.opts.max_heartbeats,
         max_size: seed.opts.max_size,
-        open_answers: Default::default(),
-        answers: std::mem::take(&mut seed.answers),
         // Meta's cache, its entries kept across the question's resolutions.
         lean,
         checks_hits: seed.opts.checks_hits,
@@ -1068,7 +1023,6 @@ pub(super) fn resolution<R>(
     let r = k(chk);
     if let Some(s) = chk.ctx.synth.take() {
         seed.lean = Some(s.lean);
-        seed.answers = s.answers;
         chk.ctx.synth_memo = Some(s.memo);
     }
     chk.ctx.synth_seed = Some(seed);
@@ -1151,18 +1105,17 @@ fn pending_tiers<'a>(
     chk.ctx.synth_seed.as_mut()?.lean.as_deref_mut()
 }
 
-/// Where `cacheResult` puts the answer of a query that Meta's cache hasn't got: its raw key (where Meta
-/// can name its variables), and its normalized key with the closure's variables.
+/// Where `cacheResult` puts the answer of a query that Meta's cache hasn't got: its raw key, and its normalized key with the
+/// closure's variables. (None for a term that Lean has no object for.)
 pub(crate) struct Slot {
     raw: Option<SynthInstanceCacheKey>,
     norm: Option<(SynthInstanceCacheKey, Vec<ExprId>)>,
     kind: PreprocessKind,
 }
 
-/// [`SynthHost::lean_cache_find`]: Meta's `findCachedResult?` for the query's raw key (where Meta can
-/// name its variables), then for its `SynthNorm` key (computed on the arena: the search's own variables
-/// are named by position like the question's), whose entry, re-instantiated, also goes under the raw key
-/// as `synthInstanceCore?` puts it.
+/// [`SynthHost::lean_cache_find`]: Meta's `findCachedResult?` for the query's raw key, in which a variable that the engine
+/// opened has the name that Meta's has, then for its `SynthNorm` key, whose entry, re-instantiated, also goes under the raw
+/// key as `synthInstanceCore?` puts it.
 fn lean_cache_find(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     q: &Query,
@@ -1181,9 +1134,9 @@ fn lean_cache_find(
                memo: &mut FxHashMap<ExprId, Expr>,
                ty: ExprId,
                insts: &[(NameId, ExprId)]| {
-        let ty = encode_for_cache(chk, ty, memo)?;
+        let ty = encode(chk, ty, memo)?;
         let insts = insts.iter().map(|&(c, f)| {
-            let f = encode_for_cache(chk, f, memo)?;
+            let f = encode(chk, f, memo)?;
             Some(LocalInstance::mk(chk.ctx.name_obj(&chk.st, c), f))
         });
         let insts = lean_obj::LArray::from_vec(insts.collect::<Option<Vec<_>>>()?);
@@ -1192,13 +1145,7 @@ fn lean_cache_find(
     // The local instances are those of where the engine stands: a pending metavariable's are its
     // declaration's, not the question's (`synthPending` resolves under `withLCtx mvarDecl.lctx
     // mvarDecl.localInstances`).
-    let metas = q.local_insts().iter().all(|&(_, f)| {
-        matches!(chk.st.expr_view(f), TExprView::FVar(FVarId(i))
-            if i & slean_meta_arena::ctx::FOREIGN_FVAR != 0)
-    });
-    let raw = metas
-        .then(|| key(chk, &mut memo, q.key(), q.local_insts()))
-        .flatten();
+    let raw = key(chk, &mut memo, q.key(), q.local_insts());
     if let Some(e) = raw.as_ref().and_then(|k| state(chk).lean.find(k)) {
         return Ok(Ok(decode_entry_answer(chk, &e, &[])));
     }
@@ -1211,16 +1158,15 @@ fn lean_cache_find(
     };
     let norm = norm.and_then(|n| {
         let k = key(chk, &mut memo, n.norm_type, &n.canon_local_insts)?;
-        let types = n.types.iter().map(|&t| encode_for_cache(chk, t, &mut memo));
+        let types = n.types.iter().map(|&t| encode(chk, t, &mut memo));
         let types = lean_obj::LArray::from_vec(types.collect::<Option<Vec<Expr>>>()?);
         Some((k.with_norm_f_var_types(types), n.idx2fvar))
     });
     if let Some((k, xs)) = &norm
         && let Some(e) = state(chk).lean.find(k)
     {
-        // Re-instantiated with the closure's variables, it also goes under the raw key, if Meta can name
-        // them all.
-        let names = xs.iter().map(|&x| encode_for_cache(chk, x, &mut memo));
+        // Re-instantiated with the closure's variables, it also goes under the raw key, and is the answer as it stands there.
+        let names = xs.iter().map(|&x| encode(chk, x, &mut memo));
         if let (Some(raw), Some(names)) = (raw, names.collect::<Option<Vec<Expr>>>()) {
             let names = lean_obj::LArray::from_vec(names);
             let r = e.result_q().get().map(|r| {
@@ -1229,7 +1175,8 @@ fn lean_cache_find(
             });
             let r = lean_types::Option::from_option(r);
             let entry = SynthInstanceCacheEntry::mk(e.deps().clone(), r);
-            state(chk).lean.insert(raw, entry, Tier::Transient);
+            state(chk).lean.insert(raw, entry.clone(), Tier::Transient);
+            return Ok(Ok(decode_entry_answer(chk, &entry, &[])));
         }
         return Ok(Ok(decode_entry_answer(chk, &e, xs)));
     }
@@ -1237,8 +1184,8 @@ fn lean_cache_find(
     Ok(Err(Slot { raw, norm, kind }))
 }
 
-/// What an entry of Meta's cache answers, with the reads it rests on: decoded with the question's
-/// decoder, then instantiated with the closure's variables `xs` where it's a normalized key's.
+/// What an entry of Meta's cache answers, with the reads it rests on: decoded where the engine is, then instantiated with
+/// the closure's variables `xs` where it's a normalized key's.
 fn decode_entry_answer(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     entry: &SynthInstanceCacheEntry,
@@ -1249,7 +1196,7 @@ fn decode_entry_answer(
     };
     let reads = deps_reads(&mut state(chk).lean.extra_reads, entry.deps());
     let value = entry.result_q().get().map(|r| {
-        let expr = chk.ctx.dec.expr(&mut chk.st, r.expr().as_obj());
+        let expr = super::simp_native::foreign::under_binders(chk, r.expr());
         let mvars = r.mvars();
         let mvars = mvars.iter();
         let mvars: Vec<ExprId> = mvars
@@ -1285,9 +1232,16 @@ fn lean_cache_add(
             PreprocessKind::MVarsOutputParams => P::MvarsOutputParams,
         }) as u8
     };
-    // The question's single decoder writes back the terms it decoded as their objects.
     let raw = slot.raw.and_then(|k| {
         let value = encode_result(chk, &a.value)?;
+        // (The answer to the query is the object that the cache has: `Sym`'s tables go by the address. One with a variable
+        // that the engine opened is no object of its term: another question gives that number to another variable.)
+        if let (Some(a), Some(v)) = (&a.value, &value)
+            && !chk.st.expr(a.expr).has_own_fvar()
+        {
+            use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
+            chk.ctx.dec.record_rev(a.expr, v.expr().as_obj());
+        }
         Some((k, lean_types::Option::from_option(value)))
     });
     let norm = slot.norm.and_then(|(k, xs)| {
@@ -1438,6 +1392,7 @@ pub(super) fn arena_trace_flags(m: &MetaM<'_>) -> TraceFlags {
         TR_IS_DEF_EQ_TYPE_ERROR.get(),
         TR_IS_DEF_EQ_CHECK_TYPES.get(),
         TR_IS_DEF_EQ_TRANSPARENCY.get(),
+        TR_IS_DEF_EQ_CACHE.get(),
         TR_IS_DEF_EQ_STUCK.get(),
         TR_IS_DEF_EQ_STUCK_MVAR.get(),
         TR_IS_DEF_EQ_FO_APPROX.get(),
@@ -1619,6 +1574,12 @@ pub(super) enum EncodedArenaTrace {
         t_assign: bool,
         s: Expr,
         s_assign: bool,
+    },
+    DefEqCache {
+        found: bool,
+        result: bool,
+        t: Expr,
+        s: Expr,
     },
     DefEqStuck {
         t: Expr,
@@ -1993,6 +1954,17 @@ pub(super) fn encode_arena_trace(
                     t_assign: *t_assign,
                     s: encode_trace_expr(chk, *s, &mut memo),
                     s_assign: *s_assign,
+                },
+                &D::Cache {
+                    found,
+                    result,
+                    t,
+                    s,
+                } => EncodedArenaTrace::DefEqCache {
+                    found,
+                    result,
+                    t: encode_trace_expr(chk, t, &mut memo),
+                    s: encode_trace_expr(chk, s, &mut memo),
                 },
                 D::Stuck { t, s } => EncodedArenaTrace::DefEqStuck {
                     t: encode_trace_expr(chk, *t, &mut memo),
@@ -2788,6 +2760,22 @@ pub(super) fn replay_arena_trace(
                         TR_IS_DEF_EQ.get(),
                         m!(t, " ", tag(ta), " =?= ", s, " ", tag(sa)),
                     )?;
+                }
+            }
+            EncodedArenaTrace::DefEqCache {
+                found,
+                result,
+                t,
+                s,
+            } => {
+                let what = match found {
+                    true => format!("cache hit '{result}' for "),
+                    false => format!("cache {result} for "),
+                };
+                let (t, s) = (t.clone(), s.clone());
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_CACHE.get()) {
+                    add_trace(m, TR_IS_DEF_EQ_CACHE.get(), m!(what, t, " =?= ", s))?;
                 }
             }
             EncodedArenaTrace::DefEqStuck { t, s } => {

@@ -125,6 +125,17 @@ pub enum DefEqTraceEvent {
         /// Boolean or stuck outcome.
         outcome: SynthTraceOutcome,
     },
+    /// `trace[Meta.isDefEq.cache] "cache hit '{result}' for {t} =?= {s}"`, and `"cache {result} for …"` of what is put there.
+    Cache {
+        /// The answer was there.
+        found: bool,
+        /// The answer.
+        result: bool,
+        /// Left-hand term.
+        t: ExprId,
+        /// Right-hand term.
+        s: ExprId,
+    },
     /// `trace[Meta.isDefEq.transparency] "raising transparency {from} → implicit"`.
     TransparencyBump {
         /// Transparency before raising to `Implicit`.

@@ -556,8 +556,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// Lean's it ran included: `discharge?'`'s `modify fun s => { s with usedTheorems }`).
     fn simp_used_rollback(chk: &mut Checker<'_, Self>, mark: Self::UsedMark);
 
-    /// The `simp` state's `congrCache` entry for `f`: `mkCongrSimp?` caches its `none`.
-    fn simp_congr_cache_none(chk: &mut Checker<'_, Self>, f: ExprId);
+    /// The `congrCache` entry that Lean's `Simp.State` has for `f`, as [`SimpHost::simp_cached`].
+    fn simp_congr_cached(chk: &mut Checker<'_, Self>, f: ExprId) -> Option<Option<CongrTheorem>>;
 
     /// `smartUnfolding` and whether `n` has a `_sunfold` declaration.
     fn simp_smart_unfolding(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
@@ -761,11 +761,10 @@ pub struct Simp {
     /// `inDSimp` of the call's context (a call made where `withInDSimp` holds: Lean's simprocs
     /// then see `dsimp` mode throughout).
     in_dsimp_ctx: bool,
-    /// `congrCache`'s theorems `mkCongrSimpCore?` made, per function.
-    auto_congr: FxHashMap<ExprId, Option<std::rc::Rc<CongrTheorem>>>,
-    /// The functions whose constant's `congr_simp` theorem `mkCongrSimp?` has considered, which
-    /// it traces once (`congrCache`).
-    congr_consts: slean_base::hash::table::FxHashSet<ExprId>,
+    /// `Simp.State.congrCache`: the congruence theorem of each function that was asked for one, or none.
+    congr_cache: FxHashMap<ExprId, Option<std::rc::Rc<CongrTheorem>>>,
+    /// Those that this call made, in their order.
+    pub congr_made: Vec<(ExprId, Option<std::rc::Rc<CongrTheorem>>)>,
 }
 
 impl Simp {
@@ -850,8 +849,8 @@ impl Simp {
             discharge_depth: 0,
             parent: None,
             in_dsimp_ctx: false,
-            auto_congr: FxHashMap::default(),
-            congr_consts: slean_base::hash::table::FxHashSet::default(),
+            congr_cache: FxHashMap::default(),
+            congr_made: Vec::new(),
         }
     }
 }
@@ -2287,83 +2286,77 @@ fn visit_fn<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
     })
 }
 
-/// `mkCongrSimp? f`'s argument kinds (`getFunInfo f`, then `getCongrSimpKinds f info`), or
-/// `None` where it gives no theorem: a matcher, or every argument `fixed` or `eq` (the engine
-/// follows `congrCache`'s record of it).
-fn kinds_with_casts<C: SimpHost>(
+/// `Simp.mkCongrSimp? f` (Lean/Meta/Tactic/Simp/Types.lean): `congrCache`'s, or made here and kept there.
+fn mk_congr_simp<C: SimpHost>(
     chk: &mut Checker<'_, C>,
+    s: &mut Simp,
     f: ExprId,
-) -> R<Option<(std::rc::Rc<crate::funinfo::FunInfo>, Vec<CongrArgKind>)>> {
+) -> R<Option<std::rc::Rc<CongrTheorem>>> {
     if let ExprView::Const(c, _) = chk.st.expr_view(f)
         && C::is_matcher(chk, c)
     {
         return Ok(None);
     }
-    let info = crate::funinfo::full_fun_info(chk, f, usize::MAX)?;
-    let kinds = congr_simp_kinds(chk, f, &info)?;
-    if kinds
-        .iter()
-        .all(|k| matches!(k, CongrArgKind::Fixed | CongrArgKind::Eq))
-    {
-        C::simp_congr_cache_none(chk, f);
-        Ok(None)
-    } else {
-        Ok(Some((info, kinds)))
+    if let Some(t) = s.congr_cache.get(&f) {
+        return Ok(t.clone());
     }
+    let t = match C::simp_congr_cached(chk, f) {
+        Some(t) => t.map(std::rc::Rc::new),
+        None => {
+            let t = new_congr_simp(chk, s, f)?.map(std::rc::Rc::new);
+            s.congr_made.push((f, t.clone()));
+            t
+        }
+    };
+    s.congr_cache.insert(f, t.clone());
+    Ok(t)
 }
 
-/// `tryAutoCongrTheorem? e` (Lean/Meta/Tactic/Simp/Types.lean), with `mkCongrSimp?`'s theorem:
-/// a constant's `congr_simp` the environment already has, or `mkCongrSimpCore?`'s.
+/// `Simp.mkCongrSimp?.go?`: none where every argument is `fixed` or `eq`, since `congr`, `congrArg` and `congrFun` give a
+/// shorter proof. With `congrConsts` a constant's `congr_simp` theorem, if its kinds are these.
+fn new_congr_simp<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &Simp,
+    f: ExprId,
+) -> R<Option<CongrTheorem>> {
+    let info = crate::funinfo::full_fun_info(chk, f, usize::MAX)?;
+    let kinds = congr_simp_kinds(chk, f, &info)?;
+    let simple = |k: &CongrArgKind| matches!(k, CongrArgKind::Fixed | CongrArgKind::Eq);
+    if kinds.iter().all(simple) {
+        return Ok(None);
+    }
+    if let ExprView::Const(c, us) = chk.st.expr_view(f)
+        && s.cfg.congr_consts
+        && let Some(of_const) = C::simp_congr_simp_const(chk, c)?
+    {
+        let proof = chk.st.mk_const(of_const.thm, us);
+        let ty = crate::infer::infer_type(chk, proof)?;
+        let same = of_const.kinds == kinds;
+        if s.traces.congr_thm {
+            let trace = match same {
+                true => SimpTrace::CongrThmGlobal { thm: proof },
+                false => SimpTrace::CongrThmArgKinds { decl: c },
+            };
+            C::simp_trace(chk, trace);
+        }
+        if same {
+            return Ok(Some(CongrTheorem { ty, proof, kinds }));
+        }
+    }
+    mk_congr_simp_core(chk, f, &info, &kinds, true)
+}
+
+/// `tryAutoCongrTheorem? e` (Lean/Meta/Tactic/Simp/Types.lean), with `mkCongrSimp?`'s theorem.
 fn try_auto_congr_theorem<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
     e: ExprId,
 ) -> R<Option<Res>> {
     let (f, args) = chk.spine(e);
-    let Some((info, kinds)) = kinds_with_casts(chk, f)? else {
+    let Some(thm) = mk_congr_simp(chk, s, f)? else {
         return Ok(None);
     };
-    // `go?`: with `congrConsts`, a constant's `congr_simp` theorem when its kinds are these;
-    // otherwise `mkCongrSimpCore?`, cached per function (`congrCache`).
-    let global = match chk.st.expr_view(f) {
-        ExprView::Const(c, us) if s.cfg.congr_consts => match C::simp_congr_simp_const(chk, c)? {
-            None => None,
-            Some(of_const) => {
-                let first = s.congr_consts.insert(f);
-                if of_const.kinds == kinds {
-                    let thm = chk.st.mk_const(of_const.thm, us);
-                    if first && s.traces.congr_thm {
-                        C::simp_trace(chk, SimpTrace::CongrThmGlobal { thm });
-                    }
-                    Some(thm)
-                } else {
-                    if first && s.traces.congr_thm {
-                        C::simp_trace(chk, SimpTrace::CongrThmArgKinds { decl: c });
-                    }
-                    None
-                }
-            }
-        },
-        _ => None,
-    };
-    let (proof0, mut ty, kinds) = match global {
-        Some(p) => (p, crate::infer::infer_type(chk, p)?, kinds),
-        None => {
-            let thm = match s.auto_congr.get(&f) {
-                Some(t) => t.clone(),
-                None => {
-                    let t = mk_congr_simp_core(chk, f, &info, &kinds, true)?;
-                    let t = t.map(std::rc::Rc::new);
-                    s.auto_congr.insert(f, t.clone());
-                    t
-                }
-            };
-            let Some(thm) = thm else {
-                return Ok(None);
-            };
-            (thm.proof, thm.ty, thm.kinds.clone())
-        }
-    };
+    let (proof0, mut ty, kinds) = (thm.proof, thm.ty, &thm.kinds);
     if kinds.len() != args.len() {
         return Ok(None);
     }
@@ -2371,7 +2364,7 @@ fn try_auto_congr_theorem<C: SimpHost>(
     let (mut simplified, mut has_proof, mut has_cast) = (false, false, false);
     let mut args_new: Vec<ExprId> = Vec::with_capacity(args.len());
     let mut arg_results: Vec<Res> = Vec::new();
-    for (i, (&a, &k)) in args.iter().zip(&kinds).enumerate() {
+    for (i, (&a, &k)) in args.iter().zip(kinds).enumerate() {
         if s.cfg.ground && infos.params.get(i).is_some_and(|p| p.info.is_instance) {
             args_new.push(a);
             continue;
@@ -2420,7 +2413,7 @@ fn try_auto_congr_theorem<C: SimpHost>(
     let mut proof = proof0;
     let mut subst: Vec<ExprId> = Vec::new();
     let mut j = 0;
-    for ((&a, &a_new), &k) in args.iter().zip(&args_new).zip(&kinds) {
+    for ((&a, &a_new), &k) in args.iter().zip(&args_new).zip(kinds) {
         proof = chk.st.mk_app(proof, a);
         ty = body(chk, ty)?;
         match k {

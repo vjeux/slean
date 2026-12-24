@@ -151,7 +151,6 @@ slean-lean	grind::handles	PROFILE_BODIES_GRIND	thread-local	noted	put back
 slean-lean	meta::arena	DEPTH	thread-local	noted	put back
 slean-lean	meta::arena	DIAGNOSTICS_RERUN	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_EFFECTS	thread-local	noted	put back
-slean-lean	meta::arena	NATIVE_NGEN	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_READS	thread-local	noted	put back
 slean-lean	meta::arena	NATIVE_WRITTEN	thread-local	noted	put back
 slean-lean	meta::arena::meta_tiers	KEPT	thread-local	noted	put back

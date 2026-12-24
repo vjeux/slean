@@ -609,8 +609,12 @@ impl Goal {
             self.trace(chk, "after revert", &[], whole);
         }
         // `introNP 2`, by the same two variables, where Lean makes two others. It reduces the goal it leaves, and the types of
-        // its variables, by `headBeta`.
+        // its variables, by `headBeta`, and asks whether they are instances (`withNewLocalInstances`).
         chk.ctx.mctx_mut().replay_names(2);
+        for x in [b, eq] {
+            let ty = local(chk, x).ty;
+            crate::synth::is_class(chk, ty)?;
+        }
         let mut ty = whole;
         for _ in 0..2 {
             let ExprView::Pi(_, _, body, _) = chk.st.expr_view(ty) else {
@@ -641,11 +645,12 @@ impl Goal {
                 unreachable!("the ∀ of a reverted variable")
             };
             let d = crate::assign::head_beta(chk, d);
-            let z = variable(chk, n, bi, d)?;
+            let z = crate::fresh_local(chk, n, d, bi, None);
             one = chk.instantiate_rev(b, &[z]);
             self.rename(y, z);
             again.push(z);
         }
+        open_binders(chk, &again)?;
         let one = crate::assign::head_beta(chk, one);
         if traced {
             let when = format!("after intro rest {}", others.len());
@@ -693,10 +698,10 @@ fn context_with<C: ArenaCtx>(chk: &Checker<'_, C>, vars: &[ExprId]) -> crate::Lc
     mctx.base_lctx.extended(&codes, &insts)
 }
 
-/// The names of `n` goals that Lean makes here and nobody sees, each the value of the one before it: taken from the generator, so
-/// that the names after them are Lean's.
+/// The names and the numbers of `n` goals that Lean makes here and nobody sees, each the value of the one before it: taken, so
+/// that those after them are Lean's.
 fn goals<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: u32) {
-    chk.ctx.mctx_mut().replay_names(n);
+    chk.ctx.mctx_mut().pass_mvars(n);
 }
 
 /// The goal that `introNP` leaves of another one, whose value is `(fun xs => ?m) xs`: `?m`, and what `mkLambdaFVars` made of that

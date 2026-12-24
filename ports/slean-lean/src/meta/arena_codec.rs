@@ -325,10 +325,9 @@ pub(super) struct TooMany;
 /// What a free variable of the arena's is in Lean, beside those that Lean's terms brought.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Fresh {
-    /// The variable that Meta's `mkFreshFVarId` makes for the binder that the engine opened, if it opened one.
+    /// The variable that Meta's `mkFreshFVarId` makes for the binder that the engine opened, if it opened one; and the one
+    /// that stands for any (`synth::WILD_FVAR`).
     Named,
-    /// None: a term with one is not for Lean's caches. But the variable that stands for any (`synth::WILD_FVAR`).
-    None,
     /// One with a name of the trace's own; and a place or metadata that has no object is left as it is, or out.
     Traced,
 }
@@ -440,12 +439,13 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
                     // A binder the engine opened under the name Meta's `mkFreshFVarId` gives it (noted
                     // in `fvar_ngen`): a term that outlives it (an assignment `elimMVarDeps` made)
                     // names it as Meta's state does.
+                    if i == slean_meta_arena::synth::WILD_FVAR {
+                        return Some(Name::str(Name::anonymous(), LString::new("__wild__")));
+                    }
                     let idx = ctx.mctx().fvar_ngen.get(&i)?;
                     let prefix = ctx.name_obj(st, ctx.arena.ngen.prefix);
                     Some(Name::num(prefix, idx.into()))
                 }),
-                Fresh::None => (i == slean_meta_arena::synth::WILD_FVAR)
-                    .then(|| Name::str(Name::anonymous(), LString::new("__wild__"))),
                 Fresh::Traced => None,
             }
         };
@@ -519,15 +519,6 @@ pub(super) fn encode(
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
     out(chk, e, memo, Fresh::Named)
-}
-
-/// Lean's term for `e`, for a cache of Lean's: `None` where one of the checker's own variables is in it.
-pub(super) fn encode_for_cache(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    memo: &mut FxHashMap<ExprId, Expr>,
-) -> Option<Expr> {
-    out(chk, e, memo, Fresh::None)
 }
 
 /// Lean's term for `e`, to print in a trace.
