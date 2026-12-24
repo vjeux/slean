@@ -254,6 +254,34 @@ fn a_let_value_is_not_evaluated_for_a_comparison() {
     assert!(r.is_ok(), "{r:?}");
 }
 
+/// What stops a check ([`slean_kernel::nbe::Limits::stop`]).
+type Stop = &'static (dyn Fn() -> Option<slean_kernel::Limit> + Sync);
+
+/// The export `text` checked on a thread with `stack` bytes of stack, within `limits`: how the first declaration fails that does.
+fn checked_with(
+    text: &[u8],
+    stack: usize,
+    limits: slean_kernel::nbe::Limits<'static>,
+) -> Result<(), (Failure, String)> {
+    let text = text.to_vec();
+    let check = move || {
+        let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+        let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+        let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);
+        let buffers = slean_kernel::nbe::Buffers::new();
+        let mut w =
+            slean_kernel::nbe::Worker::<false>::with_loader(&ex.store, &env, buffers, &holding);
+        w.set_stack_room(stack);
+        w.set_limits(limits);
+        (0..ex.decls.len()).try_for_each(|k| {
+            let checked = w.check(&ex.decls, k);
+            checked.map_err(|e| (e.failure(), e.to_string()))
+        })
+    };
+    let thread = std::thread::Builder::new().stack_size(stack).spawn(check);
+    thread.expect("a thread").join().expect("no panic")
+}
+
 /// spec 014 FR15: a check takes at most its step budget and stops when cancelled (both polled
 /// every few thousand counted steps), declining either way: the kernel on `addDecl` then leaves
 /// the declaration to the reference, which times out or stops as Lean does. A small budget is
@@ -261,38 +289,13 @@ fn a_let_value_is_not_evaluated_for_a_comparison() {
 #[test]
 fn a_check_declines_past_its_step_budget_or_when_cancelled() {
     let text = beta_ladder(100);
-    type Stop = &'static (dyn Fn() -> Option<slean_kernel::Limit> + Sync);
-    let run = move |steps: Option<u64>, stop: Option<Stop>| {
-        let text = text.clone();
-        std::thread::Builder::new()
-            .stack_size(512 << 20)
-            .spawn(move || {
-                let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
-                let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
-                let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);
-                let mut w = slean_kernel::nbe::Worker::<false>::with_loader(
-                    &ex.store,
-                    &env,
-                    slean_kernel::nbe::Buffers::new(),
-                    &holding,
-                );
-                w.set_stack_room(512 << 20);
-                w.set_limits(slean_kernel::nbe::Limits {
-                    steps,
-                    stop,
-                    ..Default::default()
-                });
-                (0..ex.decls.len())
-                    .map(|k| {
-                        w.check(&ex.decls, k)
-                            .map_err(|e| (e.failure(), e.to_string()))
-                    })
-                    .find(|r| r.is_err())
-                    .unwrap_or(Ok(()))
-            })
-            .expect("spawn")
-            .join()
-            .expect("the check thread")
+    let run = |steps: Option<u64>, stop: Option<Stop>| {
+        let limits = slean_kernel::nbe::Limits {
+            steps,
+            stop,
+            ..Default::default()
+        };
+        checked_with(&text, 512 << 20, limits)
     };
     // Positive controls: no bound, and bounds the check stays within.
     assert_eq!(run(None, None), Ok(()));
@@ -516,4 +519,66 @@ fn a_common_head_s_arguments_are_compared_in_full_before_it_unfolds() {
     ];
     let r = verdict(nat_export(&names, &lines), Duration::from_secs(30));
     assert!(r.is_ok(), "{r:?}");
+}
+
+/// spec 014 FR101: `is_zero (up x 100000) =?= 0` for a variable `x`, where `up x n` is `Nat.succ` of `up x (n - 1)`: the form
+/// of each of the 100,000 successors waits for the one below it, in no more stack than for one, and asks each time whether
+/// the check is to stop. (By a call each they took more than the 32 MiB that this thread has to give.)
+#[test]
+fn a_chain_of_successors_is_followed_without_stack() {
+    let mut lines = SLOW.to_vec();
+    lines.extend([
+        // `up x n := Nat.rec (fun _ => Nat) x (fun _ ih => Nat.succ ih) n`
+        r#"{"app":{"arg":5,"fn":11},"ie":49}"#,
+        r#"{"ie":50,"lam":{"binderInfo":"default","body":49,"name":28,"type":1}}"#,
+        r#"{"ie":51,"lam":{"binderInfo":"default","body":50,"name":27,"type":1}}"#,
+        r#"{"app":{"arg":12,"fn":41},"ie":52}"#,
+        r#"{"app":{"arg":51,"fn":52},"ie":53}"#,
+        r#"{"app":{"arg":5,"fn":53},"ie":54}"#,
+        r#"{"ie":55,"lam":{"binderInfo":"default","body":54,"name":27,"type":1}}"#,
+        r#"{"ie":56,"lam":{"binderInfo":"default","body":55,"name":29,"type":1}}"#,
+        r#"{"forallE":{"binderInfo":"default","body":2,"name":29,"type":1},"ie":57}"#,
+        r#"{"def":{"name":23,"type":57,"value":56,"levelParams":[],"all":[23],"hints":{"regular":1},"safety":"safe"}}"#,
+        // `is_zero n := Nat.rec (fun _ => Nat) (Nat.succ Nat.zero) (fun _ _ => Nat.zero) n`
+        r#"{"app":{"arg":6,"fn":11},"ie":58}"#,
+        r#"{"ie":59,"lam":{"binderInfo":"default","body":6,"name":28,"type":1}}"#,
+        r#"{"ie":60,"lam":{"binderInfo":"default","body":59,"name":27,"type":1}}"#,
+        r#"{"app":{"arg":58,"fn":41},"ie":61}"#,
+        r#"{"app":{"arg":60,"fn":61},"ie":62}"#,
+        r#"{"app":{"arg":5,"fn":62},"ie":63}"#,
+        r#"{"ie":64,"lam":{"binderInfo":"default","body":63,"name":27,"type":1}}"#,
+        r#"{"def":{"name":24,"type":2,"value":64,"levelParams":[],"all":[24],"hints":{"regular":1},"safety":"safe"}}"#,
+        // `q : Q 0` and `check : (x : Nat) → Q (is_zero (up x 100000)) := fun x => q`
+        r#"{"natVal":"100000","ie":65}"#,
+        r#"{"app":{"arg":6,"fn":38},"ie":66}"#,
+        r#"{"axiom":{"name":21,"type":66,"levelParams":[],"isUnsafe":false}}"#,
+        r#"{"const":{"name":23,"us":[]},"ie":67}"#,
+        r#"{"app":{"arg":5,"fn":67},"ie":68}"#,
+        r#"{"app":{"arg":65,"fn":68},"ie":69}"#,
+        r#"{"const":{"name":24,"us":[]},"ie":70}"#,
+        r#"{"app":{"arg":69,"fn":70},"ie":71}"#,
+        r#"{"app":{"arg":71,"fn":38},"ie":72}"#,
+        r#"{"forallE":{"binderInfo":"default","body":72,"name":29,"type":1},"ie":73}"#,
+        r#"{"const":{"name":21,"us":[]},"ie":74}"#,
+        r#"{"ie":75,"lam":{"binderInfo":"default","body":74,"name":29,"type":1}}"#,
+        r#"{"thm":{"name":26,"type":73,"value":75,"levelParams":[],"all":[26]}}"#,
+    ]);
+    let names = [
+        "Q", "q", "slow", "up", "is_zero", "unused", "check", "n", "ih", "x",
+    ];
+    let text = nat_export(&names, &lines);
+    let all = slean_kernel::nbe::Limits::default();
+    let with = |limits| checked_with(&text, 64 << 20, limits);
+    assert_eq!(with(all), Ok(()));
+    // Far fewer steps than there are successors: the check ends among them.
+    let steps = Some(20_000);
+    let ended = Err((Failure::Decline, "step budget exhausted".to_string()));
+    assert_eq!(with(slean_kernel::nbe::Limits { steps, ..all }), ended);
+    // As many as may wait (the last one's form is known), and one fewer.
+    for (successors, right) in [(100_000, true), (99_999, false)] {
+        let said = with(slean_kernel::nbe::Limits { successors, ..all });
+        let deep = "a term nested past the scope's recursion depth".to_string();
+        let deep = Err((Failure::Decline, deep));
+        assert_eq!(said, if right { Ok(()) } else { deep }, "{successors}");
+    }
 }

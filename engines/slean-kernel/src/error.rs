@@ -196,7 +196,8 @@ pub enum Limit {
     Stack,
     /// Its calls nested past the scope's recursion depth, as Lean's kernel nests them ([`crate::depth`]):
     /// `deepRecursion`. (spec 001 DEC-6: slean-kernel may meet its own stack's end sooner, or pass where
-    /// Lean's kernel's reductions meet the limit.)
+    /// Lean's kernel's reductions meet the limit.) Or past the successors of one another that are followed
+    /// ([`crate::nbe::Limits::successors`]), for which Lean's kernel nests calls and this one doesn't.
     RecDepth,
     /// It holds more values, arguments, environments or their slots than have numbers (spec 014 FR82).
     /// Lean's kernel, whose terms are pointers, has no such limit: reported as its `excessiveMemory`.

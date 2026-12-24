@@ -1501,6 +1501,14 @@ fn output_is_lean_s(file: &str) {
     assert_eq!(run(&lean, file, &[]), expected(file), "{file}");
 }
 
+/// spec 014 FR101: a chain of successors that has no end ends as in Lean's kernel, `deep recursion` where nothing else bounds
+/// it and `deterministic timeout` where heartbeats do: a term that is the successor of itself, a constant that is, and one
+/// that goes on with another value each time.
+#[test]
+fn a_chain_of_successors_without_an_end_ends() {
+    output_is_lean_s("endless_successors.lean");
+}
+
 /// spec 014 FR84, FR29: metadata is part of a term, as in Lean's kernel, which looks through it at the
 /// head of a term it reduces: 14 declarations whose verdict depends on it, and what `Kernel.whnf`,
 /// `Kernel.check` and `Kernel.isDefEq` answer, their metadata included.

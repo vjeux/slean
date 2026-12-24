@@ -122,7 +122,17 @@ pub struct Limits<'a> {
     /// The most nested calls of `infer_type_core` Lean's kernel makes ([`crate::depth`]). (An inductive
     /// type's checks count them; a declaration's terms are counted before its check.)
     pub rec_depth: Option<usize>,
+    /// The most successors of one another that wait for their form ([`Vk::whnf`]). Without it a chain that has no end takes all
+    /// the memory there is.
+    pub successors: usize,
 }
+
+/// The successors of one another that Lean's kernel gets to in 1 GiB of stack, what its threads have, and some more
+/// ([`SUCCESSOR_STACK`]).
+const SUCCESSORS: usize = (1 << 30) / SUCCESSOR_STACK;
+
+/// The bytes of stack that Lean's kernel takes for each successor of another one, or fewer (223, v4.36.0 on x86-64).
+pub const SUCCESSOR_STACK: usize = 170;
 
 impl Default for Limits<'_> {
     fn default() -> Self {
@@ -131,6 +141,7 @@ impl Default for Limits<'_> {
             stop: None,
             poll_every: 4096,
             rec_depth: None,
+            successors: SUCCESSORS,
         }
     }
 }
