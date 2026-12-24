@@ -5,6 +5,28 @@
 //! (`cargo xtask abi-gen --module-init --crate <crate>` rewrites it from the IR).
 
 lean_obj::lean_module_init! {
+    "Lake" {
+        imports [
+            "Lake.Build",
+            "Lake.CLI.Actions",
+            "Lake.Config",
+            "Lake.DSL",
+            "Lake.Toml",
+            "Lake.Util",
+            "Lake.Version",
+        ];
+    }
+    "Lake.Build" {
+        imports [
+            "Lake.Build.Actions",
+            "Lake.Build.Common",
+            "Lake.Build.Executable",
+            "Lake.Build.ExternLib",
+            "Lake.Build.Index",
+            "Lake.Build.InitFacets",
+            "Lake.Build.Run",
+        ];
+    }
     "Lake.Build.Actions" {
         imports [
             "Lake.Util.Log",
@@ -508,6 +530,20 @@ lean_obj::lean_module_init! {
     }
     "Lake.Check.Util" {
         imports ["Lean.Declaration", "Lean.Util.FoldConsts"];
+    }
+    "Lake.Config" {
+        imports [
+            "Lake.Config.Artifact",
+            "Lake.Config.Cache",
+            "Lake.Config.ConfigDecl",
+            "Lake.Config.ConfigTarget",
+            "Lake.Config.Env",
+            "Lake.Config.ExternLib",
+            "Lake.Config.FacetConfig",
+            "Lake.Config.LakeConfig",
+            "Lake.Config.Lang",
+            "Lake.Config.Monad",
+        ];
     }
     "Lake.Config.Artifact" {
         imports ["Lake.Build.Trace"];
@@ -1117,6 +1153,15 @@ lean_obj::lean_module_init! {
             "Lake.Config.Env",
         ];
     }
+    "Lake.Toml" {
+        imports [
+            "Lake.Toml.Data",
+            "Lake.Toml.Decode",
+            "Lake.Toml.Elab",
+            "Lake.Toml.Encode",
+            "Lake.Toml.Load",
+        ];
+    }
     "Lake.Toml.Data" {
         imports ["Lake.Toml.Data.DateTime", "Lake.Toml.Data.Dict", "Lake.Toml.Data.Value"];
     }
@@ -1209,6 +1254,38 @@ lean_obj::lean_module_init! {
             "Lean.PrettyPrinter.Formatter",
             "Lean.PrettyPrinter.Parenthesizer",
             "Lean.Parser",
+        ];
+    }
+    "Lake.Util" {
+        imports [
+            "Lake.Util.Binder",
+            "Lake.Util.Casing",
+            "Lake.Util.Cli",
+            "Lake.Util.Cycle",
+            "Lake.Util.Date",
+            "Lake.Util.EquipT",
+            "Lake.Util.Error",
+            "Lake.Util.EStateT",
+            "Lake.Util.Exit",
+            "Lake.Util.Family",
+            "Lake.Util.FilePath",
+            "Lake.Util.Git",
+            "Lake.Util.IO",
+            "Lake.Util.JsonObject",
+            "Lake.Util.Lock",
+            "Lake.Util.MainM",
+            "Lake.Util.Message",
+            "Lake.Util.Name",
+            "Lake.Util.NativeLib",
+            "Lake.Util.Opaque",
+            "Lake.Util.OrderedTagAttribute",
+            "Lake.Util.OrdHashSet",
+            "Lake.Util.Reservoir",
+            "Lake.Util.Store",
+            "Lake.Util.StoreInsts",
+            "Lake.Util.Task",
+            "Lake.Util.Url",
+            "Lake.Util.Version",
         ];
     }
     "Lake.Util.Binder" {
