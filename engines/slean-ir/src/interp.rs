@@ -44,6 +44,13 @@ pub enum ErrorKind {
     Throwable,
 }
 
+impl ErrorKind {
+    /// Whether C++'s `catch (exception &)` takes it, and so does [`catch`].
+    fn is_caught(self) -> bool {
+        self != ErrorKind::Throwable
+    }
+}
+
 /// An interpreter error: returned through the interpreter's frames ([`IResult`]), or carried by a
 /// panic payload where compiled code lies between it and its `catch` (an unwinding build only).
 #[derive(Clone, Debug)]
@@ -124,7 +131,7 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
     if CATCHES.with(|c| c.get()) == 0 {
         cxx::throw(kind, &msg)
     }
-    if kind == ErrorKind::Exception
+    if kind.is_caught()
         && EVALUATION.get() == CATCHES.get()
         && let Some(evaluations) = EVALUATIONS.get()
     {
@@ -246,11 +253,11 @@ pub fn catch<R>(f: impl FnOnce() -> IResult<R>) -> Result<R, String> {
     };
     match r {
         Ok(Ok(r)) => Ok(r),
-        Ok(Err(e)) if e.1 != ErrorKind::Throwable => Err(e.0),
+        Ok(Err(e)) if e.1.is_caught() => Err(e.0),
         // Not caught here: on to an enclosing `catch`, or into C++.
         Ok(Err(e)) => reraise(e),
         Err(e) => match e.downcast::<InterpError>() {
-            Ok(ie) if ie.1 != ErrorKind::Throwable => Err(ie.0),
+            Ok(ie) if ie.1.is_caught() => Err(ie.0),
             Ok(ie) => raise(ie.0, ie.1),
             Err(e) => std::panic::resume_unwind(e),
         },
