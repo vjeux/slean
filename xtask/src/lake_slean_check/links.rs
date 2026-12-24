@@ -1,9 +1,9 @@
 //! Step 145 (spec 031 FR137): a directory that Lake is to remove, and that somebody has replaced by a link to another one: the link
 //! goes, and nothing of what it leads to. In each place where people have links: a build directory on another disk, a shared Lake
-//! cache. (Stock Lake empties what the link leads to and
-//! then ends with an error, DIFFERENCES.md. So what's right here is written down, not asked of it.)
+//! cache, a shared package whose Git address has changed. (Stock Lake empties what the link leads to and then ends with an error,
+//! DIFFERENCES.md. So what's right here is written down, not asked of it.)
 
-use super::{Outcome, run_in, write};
+use super::{Outcome, git, run_in, write};
 use std::path::{Path, PathBuf};
 
 /// The package `name` with the one library `lib` in `dir`, `more` said in its configuration, and `text` its module.
@@ -122,6 +122,44 @@ pub(super) fn wrong(
     ask(&ws, &["cache", "clean"], &cache, &scratch.join("a-cache"))?;
 
     // (v4.35.0's Lake copies a dependency by its path where the configuration says so, and removes the copy: here it doesn't.)
+
+    // A package from a Git repository that several projects share, and its other address: this Lake removes the package and clones it
+    // anew (v4.35.0's changes its remote). On Windows it leaves it there and says so.
+    if cfg!(not(windows)) {
+        let repository = |name: &str| -> Result<PathBuf, String> {
+            let dir = scratch.join(name);
+            package(
+                &dir,
+                ["dep", "Dep", "", &format!("def dep := 5 -- {name}\n")],
+            )?;
+            write(&dir.join(".gitignore"), ".lake\n")?;
+            git(&dir, &["init", "-q", "-b", "main"])?;
+            git(&dir, &["add", "-A"])?;
+            let who = ["-c", "user.name=a", "-c", "user.email=a@b"];
+            git(&dir, &[&who[..], &["commit", "-qm", name]].concat())?;
+            Ok(dir)
+        };
+        let ws = scratch.join("five");
+        let from = |dir: &Path| {
+            let at = dir.display();
+            let require = format!("[[require]]\nname = \"dep\"\ngit = \"{at}\"\nrev = \"main\"\n");
+            package(
+                &ws,
+                ["five", "Five", &require, "import Dep\ndef five := dep\n"],
+            )
+        };
+        from(&repository("a-package")?)?;
+        done(&ws, &["update"])?;
+        done(&ws, &["build"])?;
+        from(&repository("the-same-elsewhere")?)?;
+        let package = ws.join(".lake/packages/dep");
+        ask(
+            &ws,
+            &["update"],
+            &package,
+            &scratch.join("a-shared-package"),
+        )?;
+    }
     wrong.extend(nowhere);
     Ok(wrong)
 }
