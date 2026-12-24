@@ -4572,11 +4572,8 @@ impl Translator<'_, '_> {
                 self.b.ins().jump(join, &[n.into()]);
                 self.b.switch_to_block(reuse);
                 if self.in_cell {
-                    // spec 048 FR5: the heartbeat the allocation it replaces charged (a program may ask
-                    // for them; a reuse of Lean's own compiler charges none, as in its C); and
-                    // `m_other`, the number of objects, with `m_tag`: what a release goes by. (The
-                    // count is 1, and `m_cs_sz` stays the cell's own, for the allocator.)
-                    self.c_call("lean_inc_heartbeat", &[], types::INVALID, &[]);
+                    // spec 048 FR5: `m_other`, the number of objects, with `m_tag`: what a release goes
+                    // by. (The count is 1, and `m_cs_sz` stays the cell's own, for the allocator.)
                     let rest = constructor_header_rest(i.cidx, i.size, 0) >> 16;
                     let rest = self.b.ins().iconst(types::I16, i64::from(rest));
                     self.b.ins().store(NOTRAP, rest, o, 6);
