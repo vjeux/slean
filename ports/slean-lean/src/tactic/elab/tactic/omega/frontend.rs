@@ -985,13 +985,16 @@ fn intlist_const(s: &str) -> Expr {
 /// For the `k`-th atom `aₖ` of `atoms` (`Coeffs.ofList [a₀, …]`), `aₖ` and a proof of `aₖ =
 /// eval` (spec 027 FR19; `eval` is `(coordinate k).eval atoms`, `ce : eval = get`, `get` is
 /// `atoms.get k`):
-/// `IntList.get L₀ k = IntList.get Lₖ 0` by `rfl` (`Lⱼ` the list from its `j`-th atom), then
-/// `IntList.get_cons_zero : IntList.get Lₖ 0 = aₖ`. Not Lean's `rfl : aₖ = atoms.get k`: to
+/// `IntList.get L k = (some aₖ).getD 0` by `rfl` (`IntList.get xs i` is `xs[i]?.getD 0`), then
+/// `Option.getD_some : (some aₖ).getD 0 = aₖ`. Not Lean's `rfl : aₖ = atoms.get k`: to
 /// check that, a kernel may unfold the atom itself (an `if` that `min` or `max` became, its
 /// decision evaluated on symbolic numbers) before reducing `atoms.get k` to it (90,507 unfolds for
-/// one atom of x86-model's `Load.lean`); both sides of this `rfl` are lookups in the list, which
-/// reduce to `some aₖ` without looking into the atoms. `None` when `atoms` is not a list literal
-/// of more than `k` atoms.
+/// one atom of x86-model's `Load.lean`); of this `rfl`'s sides only the lookup can be unfolded, which
+/// reduces to `some aₖ` without looking into the atoms. (Nor two lookups, `IntList.get L k = IntList.get Lₖ 0`:
+/// `Meta` compares the arguments of two calls of one function first, and so an atom with the first one. Where that
+/// is a quotient by 2^64 of a sum with 2^64 - 16, it counts all of it down, and `Meta.check` on `omega`'s proof, which
+/// LNSym's `simp_mem` asks for, ended with "maximum recursion depth has been reached".) `None` when `atoms` is not a list
+/// literal of more than `k` atoms.
 fn atom_get_proof(
     atoms: &Expr,
     k: u64,
@@ -1003,7 +1006,7 @@ fn atom_get_proof(
         return None;
     };
     let k = usize::try_from(k).ok()?;
-    // `Lₖ = aₖ :: Lₖ₊₁`.
+    // `aₖ :: Lₖ₊₁`.
     let mut l = l0.clone();
     for _ in 0..k {
         let args = l.get_app_args();
@@ -1016,7 +1019,7 @@ fn atom_get_proof(
     if args.len() != 3 {
         return None;
     }
-    let (lk, ak, lk1) = (l.clone(), args[1].clone(), args[2].clone());
+    let ak = args[1].clone();
     let int = N_INT.expr(vec![]);
     let one = Level::succ(Level::zero());
     let eq_fn = |s: &str| {
@@ -1026,10 +1029,18 @@ fn atom_get_proof(
         )
     };
     let app_n = |f: Expr, args: Vec<Expr>| args.into_iter().fold(f, Expr::app);
-    let nat = |i: usize| crate::data::vocab::expr::mk_nat_lit(Nat::from_u64(i as u64));
-    let get_at = |l: &Expr, i: Expr| app_n(closed!(intlist_const("get")), vec![l.clone(), i]);
-    let (get0, getk) = (get_at(&lk, nat(0)), get_at(l0, nat(k)));
-    // `IntList.get L₀ k = IntList.get Lₖ 0`.
+    let index = crate::data::vocab::expr::mk_nat_lit(Nat::from_u64(k as u64));
+    let getk = app_n(closed!(intlist_const("get")), vec![l0.clone(), index]);
+    let option_fn = |s: &str| {
+        Expr::r#const(
+            crate::tactic::elab::deriving::dotted(&["Option", s]),
+            List::from_vec(vec![Level::zero()]),
+        )
+    };
+    let none = int_to_expr(&lean_obj::Int::from_i64(0));
+    let some_ak = app_n(option_fn("some"), vec![int.clone(), ak.clone()]);
+    let found = app_n(option_fn("getD"), vec![int.clone(), some_ak, none.clone()]);
+    // `IntList.get L k = (some aₖ).getD 0`.
     let lookup = crate::meta::app_builder::exports::mk_expected_prop_hint_e(
         app_n(eq_fn("refl"), vec![int.clone(), getk.clone()]),
         app_n(
@@ -1037,18 +1048,15 @@ fn atom_get_proof(
                 crate::tactic::elab::deriving::dotted(&["Eq"]),
                 List::from_vec(vec![one.clone()]),
             ),
-            vec![int.clone(), getk.clone(), get0.clone()],
+            vec![int.clone(), getk.clone(), found.clone()],
         ),
     );
-    let zero = app_n(
-        closed!(intlist_const("get_cons_zero")),
-        vec![ak.clone(), lk1],
-    );
-    // `IntList.get L₀ k = aₖ`, reversed: `aₖ = IntList.get L₀ k`, which is `get` (`Coeffs.get`
+    let is_ak = app_n(option_fn("getD_some"), vec![int.clone(), ak.clone(), none]);
+    // `IntList.get L k = aₖ`, reversed: `aₖ = IntList.get L k`, which is `get` (`Coeffs.get`
     // and `Coeffs.ofList` are reducible); then `get = eval`, `ce` reversed.
     let to_ak = app_n(
         eq_fn("trans"),
-        vec![int.clone(), getk.clone(), get0, ak.clone(), lookup, zero],
+        vec![int.clone(), getk.clone(), found, ak.clone(), lookup, is_ak],
     );
     let from_ak = app_n(eq_fn("symm"), vec![int.clone(), getk, ak.clone(), to_ak]);
     let ce_rev = app_n(
