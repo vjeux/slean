@@ -544,6 +544,11 @@ impl Session {
         life.active == 0 && !life.run && !self.stop.stuck()
     }
 
+    /// Whether the session ended ([`Session::set_ended`]).
+    pub(crate) fn has_ended(&self) -> bool {
+        lock(&self.life).ended
+    }
+
     /// Whether any of the session's tasks is queued or runs.
     pub(crate) fn active(&self) -> bool {
         lock(&self.life).active > 0

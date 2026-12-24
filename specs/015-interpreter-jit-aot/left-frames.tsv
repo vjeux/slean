@@ -229,6 +229,8 @@ slean-rt-core	session	Shared	drop	apart	around a whole run, or a wait
 slean-rt-core	session::run_pristine_tracking	Guard	drop	apart	around slean's own work: making objects, compiling, checking, starting up
 slean-rt-core	sharecommon	State	drop	memory	a reference of an object, or an object's memory
 slean-rt-core	stack_overflow	StackGuard	drop	thread	given back when the thread ends
+slean-rt-core	task	Lock	drop	apart	the task manager's own work: no Lean code runs under a lock (spec 010 FR86)
+slean-rt-core	task	TaskLock	drop	apart	the task manager's own work: no Lean code runs under a lock (spec 010 FR86)
 slean-rt-core	task::lending	Back	drop	apart	around a whole run, or a wait
 slean-rt-core	task_reads::by_ports	Scope	drop	noted	the thread-local it puts back is
 slean-rt-core	time_task	TimeTask	drop	noted	the thread-local it puts back is
@@ -261,6 +263,7 @@ slean-rt-core	stop	MAIN	thread-local	thread	a count, a statistic, or what holds 
 slean-rt-core	task	BIND_CONT	thread-local	noted	put back
 slean-rt-core	task	CURRENT_TASK	thread-local	noted	put back
 slean-rt-core	task	WORKER	thread-local	thread	the thread's place among the task manager's workers, set once
+slean-rt-core	task::one_at_a_time	thread_local!	thread-local	apart	the task manager's own work: no Lean code runs under a lock (spec 010 FR86)
 slean-rt-core	task_reads	BY_PORTS	thread-local	noted	put back
 slean-rt-core	time_task	CURRENT	thread-local	noted	put back
 slean-rt-core	uv::event_loop	HERE	thread-local	thread	a count, a statistic, or what holds for the whole thread

@@ -544,8 +544,8 @@ fn a_run_that_shares_a_process_is_its_child_and_waits_for_no_signal() {
                     let id = number(uv::system::lean_uv_os_getpid());
                     assert_eq!(id, u64::from(process_id()));
                     let before = libc::getpriority(libc::PRIO_PROCESS, 0);
-                    lean_dec(uv::system::lean_uv_os_setpriority(id, 7));
-                    assert_eq!(number(uv::system::lean_uv_os_getpriority(id)), 7);
+                    lean_dec(uv::system::lean_uv_os_setpriority(id, 19));
+                    assert_eq!(number(uv::system::lean_uv_os_getpriority(id)), 19);
                     assert_eq!(libc::getpriority(libc::PRIO_PROCESS, 0), before);
                     let signal = uv::signal::lean_uv_signal_mk(libc::SIGUSR1 as u32, 0);
                     assert!(lean_io_result_is_ok(signal));

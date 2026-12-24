@@ -1,5 +1,5 @@
-//! spec 044 FR39: tasks that many threads make, end and let go of while sessions end. Its own process: the task manager is
-//! global.
+//! spec 044 FR39, spec 010 FR86: tasks that many threads make, end and let go of while sessions end. Its own process: the task
+//! manager is global.
 #![cfg(feature = "abi")]
 
 // the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)

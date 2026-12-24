@@ -6,11 +6,13 @@
 use crate::abi;
 use crate::frame::{AsObj as _, Borrowed, Owned};
 use crate::lean::*;
+use crate::session::Session;
 use core::cell::{Cell, UnsafeCell};
 use core::ffi::c_void;
 use core::ptr::null_mut;
-use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering};
-use slean_base::sync::{Condvar, Mutex, MutexGuard};
+use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, AtomicU32, Ordering, fence};
+use slean_base::hash::table::{FxBuildHasher, FxHashMap};
+use slean_base::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -55,20 +57,70 @@ pub(crate) fn in_task() -> bool {
 // T2. `TASK_MANAGER` is set once, by `lean_init_task_manager_using` before any task exists, and
 //     cleared by `lean_finalize_task_manager` after the workers exited. The manager itself is
 //     never freed, so `tm()`'s `&'static` stays valid.
-// T3. An unfinished task's `m_imp` (closure, dependency links, priority, flags) belongs to the
-//     manager: it is written only under the lock, except the atomic `m_canceled`. The
-//     resolution clears `m_imp`, then stores `m_value` (Release) under the lock and writes
-//     nothing to the task after that. Readers load `m_value` with Acquire. A task holding its
-//     value is its last owner's to free. One without is in its session's table, whose tasks
-//     [`abandon_tasks`] reads under the lock: it leaves the table under the lock too, or while its
-//     session counts it among those that run, before it is freed ([`free_dead`]).
+// T3. An unfinished task's `m_imp` belongs to whoever holds the task's lock ([`lock_of`]): its closure, its list of
+//     dependents and `m_deleted` are read and written only under it, and so is `m_value`'s store: the end of a task
+//     clears `m_imp`, then stores the value (Release), and writes nothing to the task after that. What is constant
+//     (`m_prio`, `m_keep_alive`) and the atomic `m_canceled` are read without. `m_next_dep` belongs to the list that
+//     the task is in: to whoever holds the lock of the task whose list it is, and to the thread that took the list when
+//     that one ended or died. A task is in one list or one queue at most, or on the one thread that runs it, and that
+//     one frees it if it's dead (`DELETED`). Readers load `m_value` with Acquire. A task holding its value is its
+//     last owner's to free. One without is in its session's table, whose tasks [`abandon_tasks`] reads with all locks held:
+//     it leaves the table with its lock held too, or while its session counts it among those that run, before it
+//     is freed ([`free_dead`]).
 // T4. Task, imp and promise cells are small objects of their `lean.h` layouts, each freed once
 //     (`free_task`, `free_task_imp`, `deactivate_promise`).
 // T5. A running task's imp stays live while its closure runs; `CURRENT_TASK` names that task on
 //     the thread running it.
+// T6. A thread that holds a task's lock takes neither another task's nor the manager's, and one that holds the manager's
+//     takes no task's ([`abandon_tasks`] takes all tasks' locks, in their order). Neither is held where Lean code runs
+//     or an object is released.
 
 slean_base::noted! {
     pub(crate) fn note { task: cell(CURRENT_TASK), continuation: cell(BIND_CONT) }
+}
+
+/// spec 010 FR86: the locks of the unfinished tasks. Each task has one of them, by its address ([`lock_of`]).
+static LOCKS: [OfTasks; LOCKS_OF_TASKS] =
+    [const { OfTasks(Mutex::new(FxHashMap::with_hasher(FxBuildHasher))) }; LOCKS_OF_TASKS];
+const LOCKS_OF_TASKS: usize = 256;
+
+/// The lock of some tasks, with the threads that wait for one of them in [`TaskManager::wait_for`], by the task (its
+/// address): a task's end wakes its own waiters only. Lean's C++ wakes every waiter at every task's end
+/// (`m_task_finished_cv.notify_all()`), and slean's frontend finishes many small tasks: a main thread waiting for one
+/// snapshot woke, took the lock and slept again for each of them.
+#[repr(align(64))]
+struct OfTasks(Mutex<Waiters>);
+type Waiters = FxHashMap<usize, Vec<Arc<Waiter>>>;
+
+/// The lock of the task `t`, taken.
+fn lock_of(t: *mut lean_task_object) -> TaskLock {
+    // (by all of the address: threads that do the same have their tasks at the same places of their pages)
+    let hash = (t as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    // fits: its highest eight bits
+    let of = &LOCKS[(hash >> 56) as usize % LOCKS_OF_TASKS];
+    one_at_a_time(true);
+    TaskLock(of.0.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
+/// A task's lock, held, with those that wait for one of its tasks.
+struct TaskLock(MutexGuard<'static, Waiters>);
+
+impl Drop for TaskLock {
+    fn drop(&mut self) {
+        one_at_a_time(false);
+    }
+}
+
+/// The calling thread takes a task's lock or the manager's, or gives it back: in debug builds, whether it has no other
+/// (T6).
+#[inline(always)]
+fn one_at_a_time(takes: bool) {
+    #[cfg(debug_assertions)]
+    {
+        thread_local!(static HOLDS: Cell<bool> = const { Cell::new(false) });
+        assert!(HOLDS.replace(takes) != takes, "two locks at once (T6)");
+    }
+    let _ = takes;
 }
 
 struct TaskPtr(*mut lean_task_object);
@@ -104,17 +156,9 @@ struct State {
     /// that may take none are on the idle stack.
     looker: Option<Looker>,
     max_prio: u32,
-    /// The threads blocked in `wait_for`, by the task each waits for (its address): a task's
-    /// resolution wakes its own waiters only. Lean's C++ wakes every waiter at every task's end
-    /// (`m_task_finished_cv.notify_all()`), and slean's frontend finishes many small tasks: a main
-    /// thread waiting for one snapshot woke, took the lock and slept again for each of them.
-    waiters: hashbrown::HashMap<usize, Vec<std::sync::Arc<Waiter>>>,
-    /// How many threads are blocked in `wait_any` (on `task_finished_cv`, woken at every task's
-    /// end).
-    any_waiters: u32,
     /// spec 010 FR37: the idle standard workers waiting for a task, the most recently idle last
     /// (by their parks' `rank`).
-    idle_stack: VecDeque<std::sync::Arc<Park>>,
+    idle_stack: VecDeque<Arc<Park>>,
     /// spec 010 FR37: the ranks of the hottest and of the coldest worker that ever went idle ([`Park::rank`]).
     idle_ranks: (i64, i64),
     /// spec 010 FR47: the tasks that wait in [`blocking`] without a seat, at most `seats`.
@@ -524,6 +568,9 @@ pub(crate) struct TaskManager {
     /// spec 010 FR77: whether a `lean` runs here, a module's or a plain one, whose tasks give up their seats.
     lean_runs: AtomicBool,
     queue_cv: Condvar,
+    /// How many threads are blocked in `wait_any`, on `task_finished_cv` and with the manager's lock, woken at every
+    /// task's end.
+    any_waiters: AtomicU32,
     task_finished_cv: Condvar,
     dedicated_finished_cv: Condvar,
 }
@@ -539,15 +586,17 @@ struct Lock<'a> {
 
 impl<'a> Lock<'a> {
     fn new(m: &'a Mutex<()>) -> Lock<'a> {
-        Lock {
-            m,
-            g: Some(m.lock().unwrap_or_else(|e| e.into_inner())),
-        }
+        let mut lock = Lock { m, g: None };
+        lock.lock();
+        lock
     }
     fn unlock(&mut self) {
-        self.g = None;
+        if self.g.take().is_some() {
+            one_at_a_time(false);
+        }
     }
     fn lock(&mut self) {
+        one_at_a_time(true);
         self.g = Some(self.m.lock().unwrap_or_else(|e| e.into_inner()));
     }
     fn wait(&mut self, cv: &Condvar) {
@@ -560,6 +609,12 @@ impl<'a> Lock<'a> {
         let (g, r) = cv.wait_timeout(g, d).unwrap_or_else(|e| e.into_inner());
         self.g = Some(g);
         r.timed_out()
+    }
+}
+
+impl Drop for Lock<'_> {
+    fn drop(&mut self) {
+        self.unlock();
     }
 }
 
@@ -630,7 +685,7 @@ unsafe fn free_task_imp(imp: *mut lean_task_imp) {
     unsafe { lean_free_small_object(imp as *mut lean_object) }
 }
 
-/// Frees the dead task `t`, which has no value (T3: called with the lock held, or by the thread that ran it).
+/// Frees the dead task `t`, which has no value (T3: called with its lock held, or by the thread that ran it).
 unsafe fn free_dead(t: *mut lean_task_object) {
     crate::session::task_finished(t as usize);
     // SAFETY: T3: nobody else has it.
@@ -667,26 +722,56 @@ impl TaskManager {
         unsafe { &mut *self.state.get() }
     }
 
-    unsafe fn enqueue_core(&'static self, lock: &mut Lock, t: *mut lean_task_object) {
-        // SAFETY: T1, T3: with the lock held, the unfinished task's imp and the queues are the
-        // manager's.
+    /// The unfinished task `t`, new or taken out of the list of the one it waited for, can run now.
+    unsafe fn hand_on(&'static self, t: *mut lean_task_object) {
+        // SAFETY: T3: `t` is in no list and no queue: this thread's, which frees it if it's dead. Its imp is read and
+        // written with its lock held.
+        unsafe {
+            let its = lock_of(t);
+            let imp = imp_of(t);
+            match (*imp).m_deleted {
+                0 => {}
+                ABANDONED => {
+                    (*imp).m_deleted = UNLINKED;
+                    return;
+                }
+                _ => {
+                    free_dead(t);
+                    return;
+                }
+            }
+            let session = crate::session::of_task(t as usize);
+            if let Some(s) = &session {
+                // (with the lock held: `abandon_tasks` finds it alive and its session with work, or neither)
+                s.task_queued();
+            }
+            drop(its);
+            self.start(t, session);
+        }
+    }
+
+    /// `t`, a task of `session` that can run, runs: a `sync` one here and now, one above the highest priority on a thread
+    /// of its own, the others when a standard worker takes them.
+    unsafe fn start(&'static self, t: *mut lean_task_object, session: Option<Arc<Session>>) {
+        // SAFETY: T3: this thread's task, whose priority never changes; T1: the state is used with the lock held.
         unsafe {
             let prio = (*imp_of(t)).m_prio;
-            let session = crate::session::of_task(t as usize);
-            let ended = session.as_ref().is_some_and(|s| s.task_queued());
             if prio == LEAN_SYNC_PRIO {
                 if crate::session::enabled() && crate::uv::event_loop::here() {
+                    let _lock = Lock::new(&self.mutex);
                     self.run_beside_the_loop(session.map_or(0, |s| s.id()), t);
                 } else {
-                    self.run_task(lock, t);
+                    self.run_task(t, session);
                 }
                 return;
             }
+            let _lock = Lock::new(&self.mutex);
             if prio > LEAN_MAX_PRIO {
                 self.spawn_dedicated_worker(t);
                 return;
             }
-            if ended {
+            // (its end takes what is queued out of the queues, with the lock held)
+            if session.as_ref().is_some_and(|s| s.has_ended()) {
                 self.leave_over(t);
                 return;
             }
@@ -743,8 +828,12 @@ impl TaskManager {
                     break;
                 };
                 match its[i].1.pop_front() {
-                    // SAFETY: T1, T3: with the lock held, a task that can run, in no other queue.
-                    Some(t) => unsafe { self.run_task(&mut lock, t) },
+                    Some(t) => {
+                        lock.unlock();
+                        // SAFETY: T3: a task that can run, taken off the one queue it was in.
+                        unsafe { self.run_task(t, crate::session::of_task(t as usize)) };
+                        lock.lock();
+                    }
                     None => {
                         its.swap_remove(i);
                     }
@@ -756,39 +845,40 @@ impl TaskManager {
         crate::init::spawn_lean_thread_in(None, None, run).expect("failed to create thread");
     }
 
-    unsafe fn deactivate_task_core(&self, lock: &mut Lock, t: *mut lean_task_object) {
-        // SAFETY: T1, T3: under the lock, the dead unfinished task's imp gives up its closure (its
-        // own, released once the lock is dropped) and its dependents, and is marked deleted for the
-        // worker that may still run it.
+    /// The unfinished task `t`, whose lock `its` holds, is dead: it gives up its closure and its dependents, and is marked
+    /// for the thread that runs it, or whoever has the list or the queue it is in.
+    unsafe fn deactivate_task_core(its: TaskLock, t: *mut lean_task_object) {
+        // SAFETY: T3: the imp is read and written with the lock held; the closure and the list are this thread's then. `t`
+        // isn't touched once the lock is given back, unless nobody else has it (`UNLINKED`). Each dependent is
+        // looked at with its own lock held.
         unsafe {
             let imp = imp_of(t);
-            let c = (*imp).m_closure;
-            let mut it = (*imp).m_head_dep;
+            let c = core::mem::replace(&mut (*imp).m_closure, null_mut());
+            let mut it = core::mem::replace(&mut (*imp).m_head_dep, null_mut());
             let unlinked = (*imp).m_deleted == UNLINKED;
-            (*imp).m_closure = null_mut();
-            (*imp).m_head_dep = null_mut();
             (*imp).m_deleted = DELETED;
             (*imp).m_canceled.store(1, Ordering::Relaxed);
+            drop(its);
             // Its dependents died with it, their closures holding it, but for those an ended session
             // abandoned, whose owners free them.
             while !it.is_null() {
                 let dep = imp_of(it);
                 let next = core::mem::replace(&mut (*dep).m_next_dep, null_mut());
+                let its = lock_of(it);
                 if (*dep).m_deleted == ABANDONED {
                     (*dep).m_deleted = UNLINKED;
                 } else {
                     free_dead(it);
                 }
+                drop(its);
                 it = next;
             }
-            lock.unlock();
             if unlinked {
                 free_task(t);
             }
             if !c.is_null() {
                 lean_dec_ref(c);
             }
-            lock.lock();
         }
     }
 
@@ -836,13 +926,13 @@ impl TaskManager {
     fn park_idle(
         &self,
         lock: &mut Lock,
-        park: &std::sync::Arc<Park>,
+        park: &Arc<Park>,
         timeout: Option<Duration>,
         place: Place,
     ) -> bool {
         park.woken.store(false, Ordering::Relaxed);
         let st = self.locked(lock);
-        let rank = |p: &std::sync::Arc<Park>| p.rank.load(Ordering::Relaxed);
+        let rank = |p: &Arc<Park>| p.rank.load(Ordering::Relaxed);
         match place {
             Place::Warm => {
                 st.idle_ranks.0 += 1;
@@ -962,13 +1052,13 @@ impl TaskManager {
         // (a rank that no other worker has, below all: it has run no task)
         let ranks = &mut self.locked(&mut lock).idle_ranks;
         ranks.1 -= 1;
-        let park = std::sync::Arc::new(Park {
+        let park = Arc::new(Park {
             cv: Condvar::new(),
             woken: AtomicBool::new(false),
             rank: core::sync::atomic::AtomicI64::new(ranks.1),
         });
         // SAFETY: T1: the state is read and written with `lock` held (`wait` releases and takes
-        // it back, and `run_task` returns with it held); each `st()` borrow ends before them.
+        // it back); each `st()` borrow ends before that. T3: a task taken off the queue is this thread's.
         unsafe {
             let st = self.st();
             st.starting_std_workers -= 1;
@@ -1127,7 +1217,9 @@ impl TaskManager {
                 };
                 let t = st.take(me, next);
                 self.keep_watch();
-                self.run_task(&mut lock, t);
+                lock.unlock();
+                self.run_task(t, crate::session::of_task(t as usize));
+                lock.lock();
                 self.st().ends(me);
                 if crate::init::on_a_small_stack()
                     && !self.shutting_down.load(Ordering::Relaxed)
@@ -1151,20 +1243,18 @@ impl TaskManager {
     }
 
     unsafe fn spawn_dedicated_worker(&'static self, t: *mut lean_task_object) {
-        // SAFETY: T1: called with the lock held; the thread takes the lock before it runs the
-        // task (T3) and before it touches the state again.
+        // SAFETY: T1: called with the lock held; the thread takes it before it touches the state again. T3: the task is
+        // that thread's.
         unsafe {
             self.st().num_dedicated_workers += 1;
             let tp = TaskPtr(t);
             crate::init::spawn_lean_thread_in(None, None, move || {
                 let tp = tp;
                 let _guard = crate::stack_overflow::StackGuard::new();
-                let mut lock = Lock::new(&self.mutex);
-                self.run_task(&mut lock, tp.0);
+                self.run_task(tp.0, crate::session::of_task(tp.0 as usize));
                 // The thread's end (`thread_main` in thread.cpp), before shutdown may go on.
-                lock.unlock();
                 crate::init::lean_finalize_thread();
-                lock.lock();
+                let _lock = Lock::new(&self.mutex);
                 self.st().num_dedicated_workers -= 1;
                 self.dedicated_finished_cv.notify_all();
             })
@@ -1172,48 +1262,47 @@ impl TaskManager {
         }
     }
 
-    unsafe fn run_task(&'static self, lock: &mut Lock, t: *mut lean_task_object) {
-        // SAFETY: T1, T3, T5: entered with the lock held; the closure moves out of the imp under
-        // the lock and runs without it (the imp stays live: the task is unfinished and only
-        // `deactivate_task_core` marks it deleted), then the lock is back for the resolution or
-        // the re-queuing of a `bind` whose inner task has not finished.
+    /// Runs `t`, a task of `session` that can run.
+    unsafe fn run_task(&'static self, t: *mut lean_task_object, session: Option<Arc<Session>>) {
+        // SAFETY: T3, T5: this thread's task. The closure moves out of the imp with the task's lock held and runs without
+        // it (the imp stays live: the task is unfinished and only `deactivate_task_core` marks it deleted). With
+        // the lock held again it gets its value, or the continuation of a `bind` whose inner task has not finished.
         unsafe {
             let imp = imp_of(t);
-            // spec 044 FR4: the task runs in the session it was created in
-            let session = crate::session::of_task(t as usize);
-            if (*imp).m_deleted != 0 {
+            // spec 044 FR10: its process would be gone: it never runs, nor what waits for it
+            let stuck = session.as_ref().is_some_and(|s| s.stop().stuck());
+            let (dead, c) = {
+                let _its = lock_of(t);
+                let dead = (*imp).m_deleted != 0;
+                let c = match dead || stuck {
+                    true => null_mut(),
+                    false => core::mem::replace(&mut (*imp).m_closure, null_mut()),
+                };
+                (dead, c)
+            };
+            if dead {
                 free_dead(t);
-                Self::task_ran(lock, session);
-                return;
             }
-            if session.as_ref().is_some_and(|s| s.stop().stuck()) {
-                // spec 044 FR10: its process would be gone: it never runs, nor what waits for it
-                Self::task_ran(lock, session);
+            if dead || stuck {
+                Self::task_ran(session);
                 return;
             }
             crate::init::reset_heartbeat();
             let prev = CURRENT_TASK.with(|c| c.replace(t));
-            let c = (*imp).m_closure;
-            (*imp).m_closure = null_mut();
-            lock.unlock();
             // (a task that runs in the middle of an evaluation: left with it, the task has ended, without a
             // value)
             let if_left = crate::second_stack::evaluates().then(|| {
                 let session = session.clone();
-                slean_base::scoped::if_left(move || {
-                    if let Some(m) = tm() {
-                        Self::task_ran(&mut Lock::new(&m.mutex), session);
-                    }
-                })
+                slean_base::scoped::if_left(move || Self::task_ran(session))
             });
             let ctx = crate::task_context::enter(t as usize);
             let bound = crate::session::task_enter(session.as_ref());
             let its_own = crate::runs::of_a_task();
             let v = lean_apply_1(c, lean_box(0));
             drop(its_own);
-            if ctx != 0 && !v.is_null() {
+            if !v.is_null() {
                 // spec 043 FR19: a reference in the task's answer becomes shared as the work of whoever is
-                // recorded, not of nobody (the answer is marked anyway once it is there)
+                // recorded, not of nobody
                 lean_mark_mt(v);
             }
             drop(bound);
@@ -1223,15 +1312,15 @@ impl TaskManager {
             if !v.is_null() && (*imp).m_keep_alive != 0 {
                 lean_dec_ref(t as *mut lean_object);
             }
-            lock.lock();
             CURRENT_TASK.with(|cur| cur.set(prev));
             // spec 010 FR54: a `bind` whose nested task is unfinished left its continuation here,
             // not in the imp: written there unlocked, a deactivation meanwhile (the task's last
             // owner gone) would find no closure to release, and the continuation, with the nested
             // task it holds, leaked once the task was freed as deleted.
             let cont = BIND_CONT.with(|b| b.replace(null_mut()));
+            let its = lock_of(t);
             if (*imp).m_deleted != 0 {
-                lock.unlock();
+                drop(its);
                 if !v.is_null() {
                     lean_dec(v);
                 }
@@ -1239,31 +1328,30 @@ impl TaskManager {
                     lean_dec_ref(cont);
                 }
                 free_dead(t);
-                lock.lock();
             } else if !v.is_null() {
                 debug_assert!(cont.is_null());
-                self.resolve_core(lock, t, v);
+                self.resolve_core(its, t, v);
             } else {
-                // `bind` task has not finished yet, re-added as a dependency of the nested task
-                // with the lock held throughout: once it is released, a deactivation may take
-                // the continuation from the imp and free it, with the nested task it names.
+                // `bind` task has not finished yet, re-added as a dependency of the nested task. Once the lock is
+                // given back, a deactivation may take the continuation from the imp and free it, with the
+                // nested task it names, which is held here for that long.
+                let nested = *lean_closure_arg_cptr(cont);
+                lean_inc_ref(nested);
                 (*imp).m_closure = cont;
-                self.add_dep_core(lock, lean_to_task(*lean_closure_arg_cptr(cont)), t);
+                drop(its);
+                self.add_dep(lean_to_task(nested), t);
+                lean_dec_ref(nested);
             }
-            Self::task_ran(lock, session);
+            Self::task_ran(session);
         }
     }
 
-    /// spec 044 FR39: a task of `session` ran, with the lock held: the last one of a session that ended
-    /// releases what the session holds.
-    fn task_ran(lock: &mut Lock, session: Option<std::sync::Arc<crate::session::Session>>) {
+    /// spec 044 FR39: a task of `session` ran: the last one of a session that ended releases what the session holds.
+    fn task_ran(session: Option<Arc<Session>>) {
         if let Some(s) = session
             && s.task_ran()
         {
-            lock.unlock();
             s.release();
-            drop(s);
-            lock.lock();
         }
     }
 
@@ -1291,72 +1379,71 @@ impl TaskManager {
                 st.leftover_threads -= 1;
                 break;
             };
-            // SAFETY: T1, T3: with the lock held, a task that can run, taken off its queue.
-            unsafe { self.run_task(&mut lock, t) };
+            lock.unlock();
+            // SAFETY: T3: a task that can run, taken off the one queue it was in.
+            unsafe { self.run_task(t, crate::session::of_task(t as usize)) };
+            lock.lock();
         }
         lock.unlock();
         crate::init::lean_finalize_thread();
     }
 
+    /// The unfinished task `t`, whose lock `its` holds, has the value `v` (owned, marked multi-threaded) now. Those that
+    /// waited for that can run, and go on.
     unsafe fn resolve_core(
         &'static self,
-        lock: &mut Lock,
+        mut its: TaskLock,
         t: *mut lean_task_object,
         v: lean_obj_arg,
     ) {
-        // SAFETY: T1, T3: with the lock held, the owned value is marked multi-threaded, `m_imp`
-        // is cleared and the value published last; the imp's dependents are handled, then the
-        // imp is freed (T4).
+        // SAFETY: T3: with the lock held `m_imp` is cleared and the value published last. The imp and the list of
+        // dependents are this thread's then: each is handed on, and the imp freed (T4).
         unsafe {
-            lean_mark_mt(v);
-            // `t`'s last writes come before its value: a finished task is its last owner's to free
-            // without the manager's lock (`deactivate_task`). The lock is held from here to the
-            // value's store, so no locked reader sees the cleared `m_imp` without the value.
+            // `t`'s last writes come before its value: a finished task is its last owner's to free without its lock
+            // (`deactivate_task`), and its memory may be another task's as soon as that is there.
             let imp = (*t).m_imp.swap(null_mut(), Ordering::Relaxed);
             crate::task_context::finished(t as usize);
             crate::session::task_finished(t as usize);
-            // Before the value: with it the task's last owner may free it, while a dependent runs below without the lock, and
-            // those that wait for a new task at the same address have the same key.
-            let waiters = self.st().waiters.remove(&(t as usize));
+            // (with the lock held: a new task at the same address has the same key)
+            let waiters = its.0.remove(&(t as usize)).unwrap_or_default();
             (*t).m_value.store(v, Ordering::Release);
+            drop(its);
             // After the value: a `sync` dependent runs right here and reads it.
-            self.handle_finished(lock, imp);
+            let mut it = core::mem::replace(&mut (*imp).m_head_dep, null_mut());
+            let canceled = (*imp).m_canceled.load(Ordering::Relaxed) != 0;
             free_task_imp(imp);
-            let st = self.st();
-            // (each goes on without the lock, which many come for at once: what it would do there is done here)
-            for waiter in waiters.unwrap_or_default() {
-                if let Some((w, before)) = waiter.before {
-                    st.back(w, before);
+            while !it.is_null() {
+                let dep = imp_of(it);
+                if canceled {
+                    (*dep).m_canceled.store(1, Ordering::Relaxed);
                 }
-                waiter.over.store(true, Ordering::Release);
-                waiter.thread.unpark();
+                let next = core::mem::replace(&mut (*dep).m_next_dep, null_mut());
+                self.hand_on(it);
+                it = next;
             }
-            if st.any_waiters != 0 {
+            self.wake(waiters);
+            // (between the value's store and this load: `wait_any` adds itself, and then looks at the values)
+            fence(Ordering::SeqCst);
+            if self.any_waiters.load(Ordering::Relaxed) != 0 {
+                let _lock = Lock::new(&self.mutex);
                 self.task_finished_cv.notify_all();
             }
         }
     }
 
-    unsafe fn handle_finished(&'static self, lock: &mut Lock, imp: *mut lean_task_imp) {
-        // SAFETY: T1, T3: with the lock held, the finished task's dependents (unfinished, so
-        // their imps are the manager's) are unlinked and queued, or freed when deleted.
-        unsafe {
-            let mut it = (*imp).m_head_dep;
-            (*imp).m_head_dep = null_mut();
-            while !it.is_null() {
-                let it_imp = imp_of(it);
-                if (*imp).m_canceled.load(Ordering::Relaxed) != 0 {
-                    (*it_imp).m_canceled.store(1, Ordering::Relaxed);
-                }
-                let next = (*it_imp).m_next_dep;
-                (*it_imp).m_next_dep = null_mut();
-                match (*it_imp).m_deleted {
-                    0 => self.enqueue_core(lock, it),
-                    ABANDONED => (*it_imp).m_deleted = UNLINKED,
-                    _ => free_dead(it),
-                }
-                it = next;
+    /// The task that the threads `waiters` waited for has its value: they go on. Each does so without the manager's lock,
+    /// for which many would come at once: what it would do there is done here.
+    fn wake(&self, waiters: Vec<Arc<Waiter>>) {
+        if waiters.iter().any(|w| w.before.is_some()) {
+            let mut lock = Lock::new(&self.mutex);
+            let st = self.locked(&mut lock);
+            for (w, before) in waiters.iter().filter_map(|w| w.before) {
+                st.back(w, before);
             }
+        }
+        for waiter in waiters {
+            waiter.over.store(true, Ordering::Release);
+            waiter.thread.unpark();
         }
     }
 
@@ -1380,71 +1467,47 @@ impl TaskManager {
         }
     }
 
-    unsafe fn enqueue(&'static self, t: *mut lean_task_object) {
-        let mut lock = Lock::new(&self.mutex);
-        // SAFETY: T1: with the lock just taken; `t` is an unfinished task (the caller's).
-        unsafe { self.enqueue_core(&mut lock, t) };
-    }
-
     unsafe fn resolve(&'static self, t: *mut lean_task_object, v: lean_obj_arg) {
         // SAFETY: T3: a task resolves once: a value already there (checked again under the lock)
         // means the owned `v` is released instead.
         unsafe {
-            if !(*t).m_value.load(Ordering::Acquire).is_null() {
+            let resolved = || !(*t).m_value.load(Ordering::Acquire).is_null();
+            if resolved() {
                 lean_dec(v);
                 return;
             }
-            let mut lock = Lock::new(&self.mutex);
-            if !(*t).m_value.load(Ordering::Acquire).is_null() {
-                lock.unlock();
+            lean_mark_mt(v);
+            let its = lock_of(t);
+            if resolved() {
+                drop(its);
                 lean_dec(v);
                 return;
             }
-            self.resolve_core(&mut lock, t, v);
+            self.resolve_core(its, t, v);
         }
     }
 
+    /// The unfinished task `t2`, which is in no list and no queue, waits for `t1`, which the caller holds.
     unsafe fn add_dep(&'static self, t1: *mut lean_task_object, t2: *mut lean_task_object) {
-        // SAFETY: T1, T3: `t2` goes into `t1`'s dependency list under the lock while `t1` is
-        // unfinished (its value checked again under the lock), else straight to the queue.
+        // SAFETY: T3: `t2` goes into `t1`'s dependency list with `t1`'s lock held while `t1` is unfinished (its value
+        // checked again there), else it can run.
         unsafe {
-            if !(*t1).m_value.load(Ordering::Acquire).is_null() {
-                self.enqueue(t2);
-                return;
+            if (*t1).m_value.load(Ordering::Acquire).is_null() {
+                let _its = lock_of(t1);
+                if (*t1).m_value.load(Ordering::Acquire).is_null() {
+                    let imp = imp_of(t1);
+                    (*imp_of(t2)).m_next_dep = core::mem::replace(&mut (*imp).m_head_dep, t2);
+                    return;
+                }
             }
-            let mut lock = Lock::new(&self.mutex);
-            self.add_dep_core(&mut lock, t1, t2);
-        }
-    }
-
-    /// [`Self::add_dep`] with the lock `lock` holds.
-    unsafe fn add_dep_core(
-        &'static self,
-        lock: &mut Lock,
-        t1: *mut lean_task_object,
-        t2: *mut lean_task_object,
-    ) {
-        // SAFETY: T1, T3: under the lock, `t2` goes into `t1`'s dependency list while `t1` is
-        // unfinished, else to the queue.
-        unsafe {
-            if !(*t1).m_value.load(Ordering::Acquire).is_null() {
-                self.enqueue_core(lock, t2);
-                return;
-            }
-            (*imp_of(t2)).m_next_dep = (*imp_of(t1)).m_head_dep;
-            (*imp_of(t1)).m_head_dep = t2;
+            self.hand_on(t2);
         }
     }
 
     unsafe fn wait_for(&'static self, t: *mut lean_task_object) {
-        // SAFETY: T1, T3, T5: the value is read atomically; the state (worker count, waiters) is
-        // touched with the lock held, released only around `park`; the current task's imp is
-        // live while it runs.
+        // SAFETY: T1, T3, T5: the value is read atomically; the state (worker count) is touched with the manager's lock
+        // held, the waiters with the task's; the current task's imp is live while it runs.
         unsafe {
-            if !(*t).m_value.load(Ordering::Acquire).is_null() {
-                return;
-            }
-            let lock = Lock::new(&self.mutex);
             if !(*t).m_value.load(Ordering::Acquire).is_null() {
                 return;
             }
@@ -1457,21 +1520,32 @@ impl TaskManager {
                 );
             }
             let w = WORKER.with(Cell::get);
-            let before = self.st().gets(w).map(|before| (w, before));
-            // Registered under the lock and parked without it: the resolution (under the lock, after
+            let mut before = None;
+            if w != usize::MAX {
+                let _lock = Lock::new(&self.mutex);
+                before = self.st().gets(w).map(|before| (w, before));
+                if before.is_some() {
+                    self.one_more_may_run();
+                }
+            }
+            // Registered under the task's lock and parked without it: the resolution (under that lock, after
             // the value is stored) unparks this thread, and an unpark before the park only makes
             // the park return at once.
-            let me = std::sync::Arc::new(Waiter {
+            let me = Arc::new(Waiter {
                 thread: std::thread::current(),
                 before,
                 over: AtomicBool::new(false),
             });
-            let its = self.st().waiters.entry(t as usize).or_default();
-            its.push(me.clone());
-            if before.is_some() {
-                self.one_more_may_run();
+            {
+                let mut its = lock_of(t);
+                if (*t).m_value.load(Ordering::Acquire).is_null() {
+                    its.0.entry(t as usize).or_default().push(me.clone());
+                } else {
+                    drop(its);
+                    self.wake(vec![me]);
+                    return;
+                }
             }
-            drop(lock);
             while !me.over.load(Ordering::Acquire) {
                 std::thread::park();
             }
@@ -1479,55 +1553,52 @@ impl TaskManager {
     }
 
     unsafe fn wait_any(&'static self, task_list: lean_obj_arg) -> *mut lean_object {
-        // SAFETY: T1: the waiter count changes with the lock held; `wait_any_check` reads the
-        // borrowed list (the caller's).
+        // SAFETY: `wait_any_check` reads the borrowed list (the caller's).
         unsafe {
             let t = Self::wait_any_check(task_list);
             if !t.is_null() {
                 return t;
             }
             let mut lock = Lock::new(&self.mutex);
-            self.st().any_waiters += 1;
+            self.any_waiters.fetch_add(1, Ordering::Relaxed);
             let t = loop {
+                // (a task that ends from now on finds this thread among the waiters, or this thread its value)
+                fence(Ordering::SeqCst);
                 let t = Self::wait_any_check(task_list);
                 if !t.is_null() {
                     break t;
                 }
                 lock.wait(&self.task_finished_cv);
             };
-            self.st().any_waiters -= 1;
+            self.any_waiters.fetch_sub(1, Ordering::Relaxed);
             t
         }
     }
 
-    unsafe fn deactivate_task(&'static self, t: *mut lean_task_object) {
-        // SAFETY: T3: the dead task (its last reference gone) with a value is freed without the
+    unsafe fn deactivate_task(t: *mut lean_task_object) {
+        // SAFETY: T3: the dead task (its last reference gone) with a value is freed without its
         // lock (its resolution writes nothing to it after the value); one without is checked
         // again under the lock, then deactivated there.
         unsafe {
-            // A finished task is freed without the manager's lock (which every freed task took,
+            // A finished task is freed without a lock (which every freed task took,
             // as in Lean's C++: up to 4% of the cycles of a parallel `exact?`): its resolution
             // writes nothing to the task after its value (`resolve_core`).
-            let v = (*t).m_value.load(Ordering::Acquire);
-            if !v.is_null() {
-                lean_dec(v);
-                free_task(t);
-                return;
+            let mut v = (*t).m_value.load(Ordering::Acquire);
+            if v.is_null() {
+                let its = lock_of(t);
+                v = (*t).m_value.load(Ordering::Acquire);
+                if v.is_null() {
+                    Self::deactivate_task_core(its, t);
+                    return;
+                }
             }
-            let mut lock = Lock::new(&self.mutex);
-            let v = (*t).m_value.load(Ordering::Acquire);
-            if !v.is_null() {
-                lock.unlock();
-                lean_dec(v);
-                free_task(t);
-            } else {
-                self.deactivate_task_core(&mut lock, t);
-            }
+            lean_dec(v);
+            free_task(t);
         }
     }
 
-    unsafe fn cancel(&self, t: *mut lean_task_object) {
-        let _lock = Lock::new(&self.mutex);
+    unsafe fn cancel(t: *mut lean_task_object) {
+        let _its = lock_of(t);
         // SAFETY: T3: under the lock, the imp of a task not yet resolved is live (the resolution
         // clears `m_imp` under this lock); `m_canceled` is atomic.
         unsafe {
@@ -1542,8 +1613,8 @@ impl TaskManager {
         self.shutting_down.load(Ordering::Relaxed)
     }
 
-    unsafe fn get_task_state(&self, t: *mut lean_task_object) -> u8 {
-        let _lock = Lock::new(&self.mutex);
+    unsafe fn get_task_state(t: *mut lean_task_object) -> u8 {
+        let _its = lock_of(t);
         // SAFETY: as `cancel`; the closure field is read under the lock (T3).
         unsafe {
             let imp = imp_of(t);
@@ -1616,8 +1687,6 @@ fn start_task_manager(num_workers: u32) {
             of_sessions: hashbrown::HashMap::new(),
             looker: None,
             max_prio: 0,
-            waiters: hashbrown::HashMap::new(),
-            any_waiters: 0,
             idle_stack: VecDeque::new(),
             idle_ranks: (0, 0),
             lent: 0,
@@ -1630,6 +1699,7 @@ fn start_task_manager(num_workers: u32) {
         shutting_down: AtomicBool::new(false),
         lean_runs: AtomicBool::new(false),
         queue_cv: Condvar::new(),
+        any_waiters: AtomicU32::new(0),
         task_finished_cv: Condvar::new(),
         dedicated_finished_cv: Condvar::new(),
     });
@@ -1700,7 +1770,7 @@ pub extern "C-unwind" fn lean_finalize_task_manager() {
 /// spec 044 FR39: the session `s` ended ([`crate::session::Session::end`]). Its queued tasks go to
 /// threads of their own ([`TaskManager::leave_over`]), and those that standard workers run go on without
 /// seats. With none queued or running, it lets go of what it holds.
-pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
+pub(crate) fn end_session(s: &Arc<Session>) {
     let Some(m) = tm() else {
         if s.set_ended().is_some() && s.all_over() {
             s.release();
@@ -1752,18 +1822,19 @@ pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
 /// (a `lean` process's would be gone): each gives up its closure, with what that holds, and is freed with
 /// its last reference. `false`, nothing done, when one can run after all (its end comes back
 /// here).
-pub(crate) fn abandon_tasks(s: &std::sync::Arc<crate::session::Session>) -> bool {
+pub(crate) fn abandon_tasks(s: &Arc<Session>) -> bool {
     let mut held: Vec<*mut lean_object> = Vec::new();
     {
-        let m = tm();
-        let _lock = m.map(|m| Lock::new(&m.mutex));
+        // (none of its tasks can become one that runs meanwhile: `hand_on`)
+        let of = |l: &'static OfTasks| l.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let _all: Vec<MutexGuard<'static, Waiters>> = LOCKS.iter().map(of).collect();
         if s.active() {
             return false;
         }
         for t in crate::session::take_tasks(s) {
             let t = t as *mut lean_task_object;
-            // SAFETY: T3: with the lock held, a task of the table is unfinished (its resolution and its
-            // end take it out), and its imp the manager's.
+            // SAFETY: T3: with all tasks' locks held, a task of the table is unfinished (its resolution and its
+            // end take it out), and its imp this thread's.
             unsafe {
                 let imp = imp_of(t);
                 if (*imp).m_deleted != 0 {
@@ -1792,7 +1863,7 @@ pub(crate) unsafe fn deactivate_task(t: *mut lean_task_object) {
     // (no task ever ran on a worker), is freed with its value.
     unsafe {
         match tm() {
-            Some(m) => m.deactivate_task(t),
+            Some(_) => TaskManager::deactivate_task(t),
             None => {
                 let v = (*t).m_value.load(Ordering::Acquire);
                 if !v.is_null() {
@@ -2285,7 +2356,7 @@ impl Owned {
         // frame's contract); O2: the owned closure moves into a fresh queued task.
         unsafe {
             let t = alloc_task(c, prio, keep_alive);
-            m.enqueue(t);
+            m.hand_on(t);
             Owned::from_raw(t as lean_obj_res)
         }
     }
@@ -2479,7 +2550,7 @@ impl<'a> Borrowed<'a> {
                     break 'raw LEAN_TASK_STATE_FINISHED;
                 }
                 match tm() {
-                    Some(m) => m.get_task_state(o),
+                    Some(_) => TaskManager::get_task_state(o),
                     None => LEAN_TASK_STATE_FINISHED,
                 }
             }
@@ -2535,8 +2606,8 @@ impl<'a> Borrowed<'a> {
                 return;
             }
             crate::cell_reads::changed(self);
-            if let Some(m) = tm() {
-                m.cancel(t);
+            if tm().is_some() {
+                TaskManager::cancel(t);
             }
         }
     }

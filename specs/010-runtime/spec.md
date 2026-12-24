@@ -120,6 +120,7 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
   - With every place taken in which a thread says that it waits, none is looked for.
 
   Each of these went through all threads or all segments, for each thread, most under one lock: 160 modules with 250 theorems each took stock Lean 7 s, and slean had a third of them after 100 s with 44 at once, and none after 60 s with 160 at once.
+- **FR86 — A task has a lock of its own.** What concerns one task alone MUST NOT take the task manager's lock: that it was given its value, what waits for it, that it was cancelled or let go of, how far it is. The manager's lock is for what tasks share: the queues, the seats and the workers. In stock Lean both are one lock, of one `lean`; here it was one for all modules of a `lake build`, and a theorem took it some hundred times, of which five had to do with the queue. A task's lock is one of 256, by its address, and guards its closure, the list of those that depend on it, whether it's dead, its value's coming, and who waits for it (`task.rs`, T3). A thread MUST NOT hold two of these locks at once, nor one of them with the manager's (T6, which debug builds check), nor either where Lean code runs or an object is released. (Only the end of a session, which gives up those of its tasks that never ran, takes all of the tasks' locks, in their order.)
 
 ## Verification plan
 
@@ -212,6 +213,7 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
 | FR92 | slean-rt-core `mi_free_takes_whatever_mi_malloc_gave`, `large_blocks_of_c_code_take_no_more_addresses_than_they_need` | unit |
 | FR87 | slean-rt `nats_are_as_in_stock_lean` (tests/stock/nats.lean: seven numbers below zero and three small ones that are objects with each other and with fifteen others, every operation, beside stock Lean asked in the same run); `oracle slean-tests` (tests/lean/runtime/numbers_below_zero.lean, beside stock Lean, compiled just in time too; numbers_below_zero_in_terms.lean: as the kernel's printer writes them) | unit, integration |
 | FR85 | `xtask lake-slean-check` (its step 139: 160 modules with 250 theorems each, 44 at once, in at most five times what stock Lean takes and 10 s; it took 14 times as long and more); slean-rt-core `the_pool_gives_the_oldest_segment_s_memory_back_and_hands_out_the_newest` (unit test in alloc.rs), `queued_tasks_go_to_the_most_recently_idle_worker`, `the_process_ends_once_its_queue_is_empty` (tests/worker_shutdown.rs: a process with -j1 whose second worker can take none of what is queued as it ends, and waited for ever); slean-base `a_thread_that_waits_for_another_is_noted_while_it_waits` (with every place taken) | integration, unit |
+| FR86 | slean-rt-core `a_storm_of_tasks` (tests/task_storm.rs: 16 threads make chains of tasks behind promises that any of them resolves or drops, wait for them, cancel them and let go of them, half in sessions that end meanwhile; without a report under ThreadSanitizer), `a_wait_ends_with_its_own_task`, slean-rt's tests/tasks.rs; `xtask lake-slean-check` (its step 132); `xtask session-stress` | unit, integration |
 
 ## Decision log
 
