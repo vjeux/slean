@@ -1043,14 +1043,13 @@ fn call_with<T>(
     // whether there's a metavariable in one. Or with the values filled in, where such a metavariable or its value can't be
     // said there.
     let parent = ctx.as_ref().and_then(|c| c.parent);
-    let new_lemmas = ctx
-        .as_ref()
-        .map_or_else(Vec::new, |c| c.new_lemmas.to_vec());
-    let over = HandedOver::of(chk, &re, &lean_mctx, e, parent, &new_lemmas, false);
+    // (Without a context of its own, the code runs in the call's.)
+    let hyps = ctx.is_some();
+    let over = HandedOver::of(chk, &re, &lean_mctx, e, parent, hyps, false);
     let over = over.or_else(|| {
         let e = slean_meta_arena::inst_shown(chk, e);
         let parent = parent.map(|p| slean_meta_arena::inst_shown(chk, p));
-        HandedOver::of(chk, &re, &lean_mctx, e, parent, &new_lemmas, true)
+        HandedOver::of(chk, &re, &lean_mctx, e, parent, hyps, true)
     });
     let Some(over) = over else {
         return Ok(None);
@@ -1059,10 +1058,16 @@ fn call_with<T>(
     let num_steps = ctx.as_ref().map(|c| c.num_steps);
     let simp_ctx = match ctx {
         None => re.simp_ctx.clone(),
-        Some(c) => crate::core::rt::core_m::copy_of(&re.simp_ctx)
-            .with_parent_q(lean_types::Option::from_option(over.parent))
-            .with_discharge_depth(c.discharge_depth)
-            .with_in_d_simp(c.in_dsimp),
+        Some(c) => {
+            let ctx = crate::core::rt::core_m::copy_of(&re.simp_ctx)
+                .with_parent_q(lean_types::Option::from_option(over.parent))
+                .with_discharge_depth(c.discharge_depth)
+                .with_in_d_simp(c.in_dsimp);
+            match over.sets {
+                None => ctx,
+                Some(sets) => ctx.with_simp_theorems(sets),
+            }
+        }
     };
     // The calls answered in the closure keep their cache entries for the engine
     // ([`NESTED_CACHE`]). spec 044 FR3: the frame is put back when it returns or unwinds.
@@ -1085,7 +1090,7 @@ fn call_with<T>(
         let lean_depths = set_mctx_depths(sm, depths);
         declare(sm, &over.level_exports, &over.exports);
         over.told.tell(sm);
-        let r = crate::simp::main::with_lemmas(sm, &over.new_lemmas, |sm| run(sm, over.e));
+        let r = run(sm, over.e);
         set_mctx_depths(sm, lean_depths);
         r
     });
@@ -1289,13 +1294,65 @@ fn known_assignments(
     Some(known)
 }
 
+/// The theorem sets of `ctx`, the engine's call's, with the hypotheses' theorems that the engine added (`withSimpTheorems`): what
+/// `withNewLemmas` has made of a hypothesis is there for the whole time under it. `Some(None)` with none, `None` where a proof
+/// can't be said to Lean.
+fn sets_with_hyps(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    ctx: &lean_types::lean::meta::tactic::simp::types::Context,
+    memo: &mut FxHashMap<ExprId, Expr>,
+    filled: bool,
+) -> Option<Option<LArray<SimpTheorems>>> {
+    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
+    let hyps = &seed(chk).hyps;
+    let have = hyps.iter().rposition(|h| h.sets.is_some());
+    let new: Vec<(ExprId, ExprId, bool, LArray<Key>)> = hyps[have.map_or(0, |i| i + 1)..]
+        .iter()
+        .map(|h| (h.x, h.proof, h.perm, h.keys.clone()))
+        .collect();
+    let mut sets = match have {
+        Some(i) => hyps[i].sets.clone().expect("just found"),
+        None if new.is_empty() => return Some(None),
+        None => ctx.simp_theorems().clone(),
+    };
+    for (x, proof, perm, keys) in new {
+        let proof = match filled {
+            true => slean_meta_arena::inst_shown(chk, proof),
+            false => proof,
+        };
+        let x = encode(chk, x, memo)?;
+        let thm = SimpTheorem::mk(
+            keys,
+            LArray::new(),
+            encode(chk, proof, memo)?,
+            lean_obj::Nat::small(1000),
+            true,
+            perm,
+            Origin::fvar(x.fvar_id().clone()),
+            false,
+            false,
+        );
+        let first = match sets.get(0) {
+            Some(first) => first.clone(),
+            None => crate::simp::simp_theorems::empty_simp_theorems(),
+        };
+        let first = crate::simp::simp_theorems::add_simp_theorem(first, &thm);
+        sets = match sets.is_empty() {
+            true => sets.push(first),
+            false => sets.set(0, first),
+        };
+    }
+    seed(chk).hyps.last_mut()?.sets = Some(sets.clone());
+    Some(Some(sets))
+}
+
 /// What a call hands over ([`call_with`]).
 struct HandedOver {
     locals: Locals,
     e: Expr,
     parent: Option<Expr>,
-    /// The proofs `withNewLemmas` added, as the closure's context names them.
-    new_lemmas: Vec<Expr>,
+    /// `Simp.Context.simpTheorems`, where the engine added hypotheses' ([`sets_with_hyps`]).
+    sets: Option<LArray<SimpTheorems>>,
     /// The metavariables the engine made that the call names, declared to Lean with it: those of the
     /// term, and those of the binders' types and values and of `parent?`, as Lean's code looks at its
     /// whole context (a `subst` carries along what depends on the variable, which an unknown
@@ -1315,22 +1372,27 @@ impl HandedOver {
         mctx: &lean_types::lean::metavar_context::MetavarContext,
         e: ExprId,
         parent: Option<ExprId>,
-        new_lemmas: &[ExprId],
+        hyps: bool,
         filled: bool,
     ) -> Option<HandedOver> {
         let mut locals = Locals::of(chk, re, filled)?;
         let mut context = std::mem::take(&mut locals.handed);
         context.extend(parent);
         let news = News::of(chk, mctx, e, &context, filled);
-        context.extend(new_lemmas);
+        if hyps {
+            context.extend(seed(chk).hyps.iter().map(|h| h.proof));
+        }
         context.extend(news.terms(chk));
         let exports = exports_of(chk, &mut locals, e, &context, filled)?;
         let level_exports = level_exports_of(chk, mctx, e, &context, &exports, filled)?;
         let told = news.told(chk, &mut locals, mctx, &exports, &level_exports)?;
         let memo = &mut locals.memo;
-        let new_lemmas = new_lemmas.iter().map(|&x| encode(chk, x, memo));
+        let sets = match hyps {
+            false => None,
+            true => sets_with_hyps(chk, &re.simp_ctx, memo, filled)?,
+        };
         Some(HandedOver {
-            new_lemmas: new_lemmas.collect::<Option<_>>()?,
+            sets,
             e: encode(chk, e, memo)?,
             parent: match parent {
                 None => None,

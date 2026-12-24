@@ -227,6 +227,26 @@ run_meta
       fun _ => pure ", by the limit"
     IO.println s!"maxRecDepth := {n}: {(← getNGen).idx - before}{ended}"
 
+/-! ## The hypotheses that `simp` adds to its theorems, seen by a simproc
+
+`simp +contextual` makes a theorem of each hypothesis of the goal that it goes under, once: a simproc of a user's that runs under
+one has it in its context. -/
+
+simproc_decl looks (_ ≤ _) := fun e => do
+  let mut said := #[]
+  for s in ← Simp.getSimpTheorems do
+    let hyps := s.post.fold (init := #[]) fun hs _ t => if t.origin matches .fvar _ then hs.push t else hs
+    for t in hyps do
+      said := said.push s!"{← ppExpr (← inferType t.proof)} ({t.perm}, {t.rfl}, {t.priority}, {s.isLemma t.origin}, {t.keys.size})"
+  IO.println s!"  a simproc at {← ppExpr e}: {said}"
+  return .continue
+example (p q : Prop) (n : Nat) : ¬p → p ∨ n ≤ n + 1 := by counted "+contextual, a simproc" simp +contextual only [looks]
+example (p q : Prop) (n : Nat) : ¬p ∧ q → (n = 2 → n ≤ n + 1) := by counted "+contextual, two hypotheses" simp +contextual only [looks]
+example (f : Nat → Nat) (n : Nat) : (∀ x, f x = x) → f n ≤ n + 1 := by counted "+contextual, a ∀" simp +contextual only [looks]
+example (f : Nat → Nat) (n : Nat) : (∀ x, ¬f x = x ∧ f x ≠ 3) → f n ≤ n + 1 := by counted "+contextual, a ∀ with two sides" simp +contextual only [looks]
+example (p : Prop) (n : Nat) (h : ¬p) (k : n = 2) : p ∨ n ≤ n + 1 := by counted "simp_all" simp_all [looks]
+example (p : Prop) (n : Nat) (h : n = 1 → n ≤ 2) (k : ¬p ∧ n = 1) : p ∨ n ≤ n + 1 := by counted "simp_all, two" simp_all [looks]
+
 /-! ## `grind`, `congr`, `ext`, `rw`, `norm_cast` -/
 
 example (f : Nat → Nat) (a b c : Nat) (h : f a = b) (k : a = c) : f c = b := by counted "grind" grind

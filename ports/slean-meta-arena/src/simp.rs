@@ -404,9 +404,10 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         e: ExprId,
     ) -> R<(Vec<SimpCand>, u32)>;
 
-    /// `SimpTheorems.addSimpTheorem`: the theorem of a hypothesis that `simp +contextual` adds, with these keys, in the first
-    /// set's `post` tree. It is the candidate [`SimpCand::Local`] with the number of those before it.
-    fn simp_add_hyp(chk: &mut Checker<'_, Self>, keys: &[crate::discr::ArenaKey]);
+    /// `SimpTheorems.addSimpTheorem`: the theorem of a hypothesis that `simp +contextual` adds, in the first set's `post`
+    /// tree. It is the candidate [`SimpCand::Local`] with the number of those before it. Code of Lean's that runs under it
+    /// has it in its `Simp.Context.simpTheorems`.
+    fn simp_add_hyp(chk: &mut Checker<'_, Self>, hyp: Hyp);
     /// Only the first `n` that were added are left.
     fn simp_keep_hyps(chk: &mut Checker<'_, Self>, n: usize);
 
@@ -660,9 +661,22 @@ impl Res {
     }
 }
 
+/// A theorem of a hypothesis that `simp +contextual` added ([`SimpHost::simp_add_hyp`]): `mkSimpTheoremCore`'s, without
+/// what it is for every variable's.
+pub struct Hyp {
+    /// The hypothesis (`Origin.fvar`).
+    pub x: ExprId,
+    /// The theorem's `proof`.
+    pub proof: ExprId,
+    /// `perm`
+    pub perm: bool,
+    /// `keys`
+    pub keys: Vec<crate::discr::ArenaKey>,
+}
+
 /// The `Simp.Context` a call into Lean sees where the engine has moved it: `parent?`
-/// (`withParent`), `dischargeDepth` (`withIncDischargeDepth`), `inDSimp` (`withInDSimp`) and the
-/// hypotheses `withNewLemmas` added to its theorems.
+/// (`withParent`), `dischargeDepth` (`withIncDischargeDepth`) and `inDSimp` (`withInDSimp`), beside
+/// the hypotheses' theorems, which the host has ([`SimpHost::simp_add_hyp`]).
 #[derive(Clone, Debug)]
 pub struct CallCtx {
     /// `parent?`
@@ -671,8 +685,6 @@ pub struct CallCtx {
     pub discharge_depth: u32,
     /// `inDSimp`
     pub in_dsimp: bool,
-    /// The proofs `withNewLemmas` added (`addTheorem (.fvar x) x`), outermost first.
-    pub new_lemmas: std::rc::Rc<[ExprId]>,
     /// The state's `numSteps`, which Lean's code the call runs counts on from.
     pub num_steps: u64,
 }
@@ -731,8 +743,6 @@ pub struct Simp {
     /// The theorems of the local hypotheses `simp +contextual` added (`withNewLemmas`), in the order they were added; those
     /// of the binders the engine is under ([`SimpHost::simp_add_hyp`]).
     local_thms: Vec<SimpThm>,
-    /// The proofs whose theorems are among [`Simp::local_thms`] (`withNewLemmas`' `xs`), in order.
-    local_hyps: Vec<ExprId>,
     /// The index of each local origin's variable's name in Meta's generator (none for a variable
     /// that takes none), and the variable.
     local_origins: Vec<(Option<Natural>, ExprId)>,
@@ -768,14 +778,12 @@ pub struct Simp {
 }
 
 impl Simp {
-    /// The context a call of the methods sees ([`CallCtx`]). Under hypotheses `withNewLemmas`
-    /// added it declines: the context's simp theorems would carry them.
+    /// The context a call of the methods sees ([`CallCtx`]).
     fn call_ctx(&self, in_dsimp: bool) -> CallCtx {
         CallCtx {
             parent: self.parent,
             discharge_depth: self.discharge_depth,
             in_dsimp: in_dsimp || self.in_dsimp_ctx,
-            new_lemmas: self.local_hyps.as_slice().into(),
             num_steps: self.num_steps,
         }
     }
@@ -837,7 +845,6 @@ impl Simp {
             dsimp_cache: FxHashMap::default(),
             dsimp_work: Vec::new(),
             local_thms: Vec::new(),
-            local_hyps: Vec::new(),
             local_origins: Vec::new(),
 
             default_discharge: true,
@@ -1085,12 +1092,10 @@ fn with_new_lemmas<C: SimpHost, T>(
         // `withFreshCache`, each proof among `xs` added as a theorem (`addTheorem (.fvar x) x`),
         // `withSimpTheorems`.
         let saved = s.local_thms.len();
-        let saved_hyps = s.local_hyps.len();
         let r = with_fresh_cache(chk, s, |chk, s| {
             add_local_theorems(chk, s, xs)?;
             f(chk, s)
         });
-        s.local_hyps.truncate(saved_hyps);
         s.local_thms.truncate(saved);
         C::simp_keep_hyps(chk, saved);
         return r;
@@ -1127,7 +1132,6 @@ fn add_local_theorems<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, xs: &
     for &x in xs {
         if is_proof(chk, x)? {
             contextual::add_theorems(chk, s, x)?;
-            s.local_hyps.push(x);
         }
     }
     Ok(())
@@ -1453,7 +1457,7 @@ const OWN_TREE: usize = usize::MAX;
 /// it.
 fn theorem_sets<C: SimpHost>(chk: &mut Checker<'_, C>, s: &Simp) -> usize {
     let own = C::simp_tree_count(chk);
-    if s.local_hyps.is_empty() {
+    if s.local_thms.is_empty() {
         own
     } else {
         own.max(1)

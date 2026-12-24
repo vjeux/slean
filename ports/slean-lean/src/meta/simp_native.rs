@@ -4,7 +4,7 @@
 //! error. `SLEAN_DEBUG=simp-native-stats` counts the calls by outcome (printed at exit).
 
 use super::*;
-use lean_types::lean::meta::discr_tree::types::DiscrTree;
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key};
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem, SimpTheorems};
 use lean_types::lean::meta::tactic::simp::types::{
     Context as SimpContext, Methods, Result as SimpResult, SimprocEntry, Simprocs,
@@ -67,6 +67,18 @@ impl Before {
     }
 }
 
+/// A theorem of a hypothesis that `simp +contextual` added.
+struct AddedHyp {
+    x: ExprId,
+    proof: ExprId,
+    perm: bool,
+    keys: LArray<Key>,
+    /// The first set's `post` tree with it and those before it, where its value is its number ([`SimpCand::Local`]).
+    tree: DiscrTree<Obj>,
+    /// The context's sets with it and those before it, once code of Lean's has run under it ([`foreign::sets_with_hyps`]).
+    sets: Option<LArray<SimpTheorems>>,
+}
+
 /// What the engine reads of the call's Lean side ([`SimpHost`]).
 pub(crate) struct SimpSeed {
     trees: Vec<SimpTheorems>,
@@ -75,9 +87,8 @@ pub(crate) struct SimpSeed {
     /// A step's own theorem tree and erased set (`rewrite? e s erased`), past `trees`
     /// ([`slean_meta_arena::simp::rewrite_extra`]).
     extra_tree: Option<(Obj, Obj)>,
-    /// The first set's `post` tree after each hypothesis that `simp +contextual` added to it, whose value there is a
-    /// number ([`SimpCand::Local`]).
-    with_hyps: Vec<DiscrTree<Obj>>,
+    /// The theorems of the hypotheses that `simp +contextual` added to the first set.
+    hyps: Vec<AddedHyp>,
     simprocs: lean_obj::LArray<Simprocs>,
     simprocs_on: bool,
     congr: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
@@ -189,8 +200,8 @@ fn seed<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> &'c mut 
 /// The tree of the engine's `i`th theorem set (`post`'s side, else `pre`'s), the hypotheses it added among the first one's, or
 /// a step's own tree past them ([`SimpSeed::extra_tree`]).
 fn tree_at(s: &SimpSeed, i: usize, post: bool) -> DiscrTree<Obj> {
-    let tree = match (s.trees.get(i), s.with_hyps.last()) {
-        (Some(_), Some(tree)) if i == 0 && post => return tree.clone(),
+    let tree = match (s.trees.get(i), s.hyps.last()) {
+        (Some(_), Some(hyp)) if i == 0 && post => return hyp.tree.clone(),
         (Some(t), _) => if post { t.post() } else { t.pre() }.as_obj(),
         (None, _) => &s.extra_tree.as_ref().expect("the step's own tree").0,
     };
@@ -279,25 +290,35 @@ impl SimpHost for MetaCtx<'_> {
 
     fn simp_add_hyp(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        keys: &[slean_meta_arena::discr::ArenaKey],
+        hyp: slean_meta_arena::simp::Hyp,
     ) {
+        let slean_meta_arena::simp::Hyp {
+            x,
+            proof,
+            perm,
+            keys,
+        } = hyp;
         // (Each variable that `simp` opens has its name from the start, so a key says the same now and when it's looked up.)
         let keys = keys.iter().map(|k| lookup::key_obj(chk, k)).collect();
+        let keys = LArray::from_vec(keys);
         let s = seed(chk);
-        let v = Obj::boxed(s.with_hyps.len());
+        let v = Obj::boxed(s.hyps.len());
         // (`BEq SimpTheorem` compares the proofs: a new variable's is no other's.)
         let new = |_: &Obj, _: &Obj| false;
-        let tree = crate::meta::discr_tree::basic::insert_key_value_with(
-            &new,
-            tree_at(s, 0, true),
-            &LArray::from_vec(keys),
-            v,
-        );
-        s.with_hyps.push(tree);
+        let tree = tree_at(s, 0, true);
+        let tree = crate::meta::discr_tree::basic::insert_key_value_with(&new, tree, &keys, v);
+        s.hyps.push(AddedHyp {
+            x,
+            proof,
+            perm,
+            keys,
+            tree,
+            sets: None,
+        });
     }
 
     fn simp_keep_hyps(chk: &mut slean_meta_arena::Checker<'_, Self>, n: usize) {
-        seed(chk).with_hyps.truncate(n);
+        seed(chk).hyps.truncate(n);
     }
 
     fn simp_record_bad_keys(chk: &mut slean_meta_arena::Checker<'_, Self>, t: ThmRef) {
@@ -1611,7 +1632,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         trees,
         own_trees,
         extra_tree: None,
-        with_hyps: Vec::new(),
+        hyps: Vec::new(),
         simprocs,
         simprocs_on,
         congr: ctx.congr_theorems().clone(),

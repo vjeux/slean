@@ -4,8 +4,8 @@
 //! `mkSimpTheoremKeys`, `isPerm`; Lean v4.36.0, Copyright Microsoft Corporation, Apache 2.0).
 
 use super::{
-    LOCAL_ORIGIN, OriginRef, Simp, SimpHost, SimpThm, ThmRef, is_app_of_arity, name, step_app_m,
-    with_cfg,
+    Hyp, LOCAL_ORIGIN, OriginRef, Simp, SimpHost, SimpThm, ThmRef, is_app_of_arity, name,
+    step_app_m, with_cfg,
 };
 use crate::Checker;
 use crate::R;
@@ -35,7 +35,13 @@ pub(super) fn add_theorems<C: SimpHost>(
         for val in C::simp_without_exporting(chk, |chk| preprocess(chk, x, ty))? {
             let (keys, perm) = keys_and_perm(chk, val)?;
             let k = s.local_thms.len() as u32;
-            C::simp_add_hyp(chk, &keys);
+            let hyp = Hyp {
+                x,
+                proof: val,
+                perm,
+                keys,
+            };
+            C::simp_add_hyp(chk, hyp);
             s.local_thms.push(SimpThm {
                 thm: ThmRef(k),
                 level_params: Vec::new(),
