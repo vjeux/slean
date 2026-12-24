@@ -4,7 +4,8 @@
 //! without one (slean-lean's `run_init_attr_for_mod`).
 
 use crate::file::FileId;
-use crate::sync::{Mutex, Once, OnceLock};
+use crate::hash::table::FxHashSet;
+use crate::sync::{Mutex, Once, OnceLock, RwLock};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
@@ -19,6 +20,33 @@ pub fn initializers_generation() -> u64 {
 /// initializer may have one now.
 pub fn note_initializers_changed() {
     GENERATION.fetch_add(1, Ordering::AcqRel);
+}
+
+/// In a program linked against slean's library: the modules of that library whose initializers have run.
+static INITIALIZED: OnceLock<RwLock<FxHashSet<&'static str>>> = OnceLock::new();
+
+/// spec 035 FR33: from here on it is noted whose initializers run. (As a program starts that is linked against slean's
+/// library. The library has the code of every module of slean's, Lake's too; the program has the modules that it imports
+/// and what `lean_initialize` runs. Nobody has set the variables that another one's code reads, and Lake's code isn't in
+/// stock Lean's programs at all.)
+pub fn note_initializers() {
+    let _ = INITIALIZED.set(RwLock::default());
+}
+
+/// The initializer of slean's module `module` runs.
+pub fn note_initialized(module: &'static str) {
+    if let Some(initialized) = INITIALIZED.get() {
+        let mut initialized = initialized.write().unwrap_or_else(|e| e.into_inner());
+        initialized.insert(module);
+    }
+}
+
+/// Whether this is a program that isn't linked with the module of slean's that `module` names ([`note_initializers`]).
+pub fn is_no_part_of_the_program(module: impl FnOnce() -> Option<String>) -> bool {
+    INITIALIZED.get().is_some_and(|initialized| {
+        let initialized = initialized.read().unwrap_or_else(|e| e.into_inner());
+        module().is_some_and(|m| !initialized.contains(m.as_str()))
+    })
 }
 
 static FOREIGN: AtomicBool = AtomicBool::new(false);
