@@ -1139,17 +1139,17 @@ pub fn char_lit_fn_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> P
 /// `strLitFnAux startPos includeWhitespace c s`.
 pub fn str_lit_fn_aux(
     start_pos: usize,
-    include_whitespace: bool,
+    mut include_whitespace: bool,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let x = cx(c);
-    let (text, from) = (x.text(), state_pos(&s));
-    let end = text.string_end(start_pos, from);
-    // (in this version the recursion after an escape drops the flag, to its default)
-    let escaped = end.is_ok_and(|end| text.until(from, |c| c == '\\') < end);
-    let whitespace = include_whitespace || escaped;
-    mk_node_token(&str_lit_kind(), start_pos, whitespace, c, ended(s, end))
+    let from = state_pos(&s);
+    let end = cx(c).text().string_end(start_pos, from);
+    // (the recursion after an escape drops the flag, to its default, `true`)
+    let text = cx(c);
+    include_whitespace |= matches!(end, Ok(end) if text.extract(from, end).as_str().contains('\\'));
+    let s = ended(s, end);
+    mk_node_token(&str_lit_kind(), start_pos, include_whitespace, c, s)
 }
 
 /// `isRawStrLitStart c i`.
