@@ -148,7 +148,7 @@ fn what_a_module_says_is_what_got_in() {
         cases += 1;
     }
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(cases, 14);
+    assert_eq!(cases, 16);
 }
 
 /// spec 014 FR98, FR99: a module with a theorem that the kernel's own terms can't hold, and an axiom in its place for whoever

@@ -765,6 +765,8 @@ struct MemoNames<'a> {
 }
 
 impl crate::names::NameIds for MemoNames<'_> {
+    /// (spec 014 FR98: else a module could be written whose importers don't find a constant by its name)
+    const BY_HASH: bool = true;
     #[inline(always)]
     fn known(&self, addr: usize) -> Option<NameId> {
         let own = self.own.names.get(&addr);
@@ -2627,6 +2629,8 @@ fn decode_with<B: TermsMut>(
     let mut skip: FxHashSet<NameId> = FxHashSet::default();
     for n in own_names(d) {
         let id = dec.name(&n);
+        // (Asked by the name that was read: what `n` says of itself may have changed since the kernel knows it.)
+        let n = crate::names::name_obj(&*dec.b, id, &mut ());
         if env.find(&n, || name_fingerprint(dec.b, id)).is_none() {
             skip.insert(id);
         }

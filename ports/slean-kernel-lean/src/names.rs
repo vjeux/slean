@@ -28,6 +28,8 @@ pub enum Unfit {
     NegativeNumber,
     /// A string whose bytes are no UTF-8, made with a false proof, by `unsafe` code or by C code (spec 010 FR84).
     NoText,
+    /// The hash that the name's object has with it isn't its own ([`NameIds::BY_HASH`]).
+    AnotherHash,
 }
 
 impl Unfit {
@@ -37,6 +39,7 @@ impl Unfit {
             Unfit::LongString => "a string of 4 GiB or more",
             Unfit::NegativeNumber => "a name with a negative number",
             Unfit::NoText => "a string that is no UTF-8",
+            Unfit::AnotherHash => "a name with a wrong hash",
         }
     }
 }
@@ -51,6 +54,9 @@ pub fn text(s: &LString) -> Result<&str, Unfit> {
 
 /// What remembers the ids of name objects, by their addresses.
 pub trait NameIds {
+    /// Whether a name whose object has another hash than its own is refused. Lean's maps find a name by that hash, and it
+    /// compares two names by it first: one with another is another name there, whatever its text says.
+    const BY_HASH: bool = false;
     /// The id of the name object at `addr`.
     fn known(&self, addr: usize) -> Option<NameId>;
     /// Remembers that `n` has the id `id`. As long as it does, `n` must be alive: another object may get
@@ -119,7 +125,11 @@ pub fn name_id<T: TermsMut>(st: &mut T, n: &Name, ids: &mut impl NameIds) -> Res
 }
 
 /// [`name_id`] of a name whose id is not known.
-fn new_name_id<T: TermsMut>(st: &mut T, n: &Name, ids: &mut impl NameIds) -> Result<NameId, Unfit> {
+fn new_name_id<T: TermsMut, I: NameIds>(
+    st: &mut T,
+    n: &Name,
+    ids: &mut I,
+) -> Result<NameId, Unfit> {
     // The name and its prefixes, down to one whose id is known.
     let mut chain: SmallVec<[&Name; 8]> = SmallVec::new();
     let (mut at, mut id) = (n, NameId::ANONYMOUS);
@@ -143,6 +153,9 @@ fn new_name_id<T: TermsMut>(st: &mut T, n: &Name, ids: &mut impl NameIds) -> Res
             },
             LName::Anonymous => unreachable!("a name with a prefix"),
         };
+        if I::BY_HASH && c.hash() != st.name_hash(id) {
+            return Err(Unfit::AnotherHash);
+        }
         ids.remember(c, id);
     }
     Ok(id)
@@ -182,6 +195,7 @@ pub fn name_obj<T: Terms>(st: &T, id: NameId, objs: &mut impl NameObjs) -> Name 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lean_obj::Obj;
     use slean_base::hash::table::FxHashMap;
 
     fn of(parts: &[Result<&str, &[u64]>]) -> Name {
@@ -303,6 +317,38 @@ mod tests {
         assert_eq!(name_id(&mut b, &minus, &mut ()), Err(Unfit::NegativeNumber));
         let below = Name::str(minus, LString::new("y"));
         assert_eq!(name_id(&mut b, &below, &mut ()), Err(Unfit::NegativeNumber));
+    }
+
+    /// spec 014 FR98: where names go by their hashes, one whose object has another than its own is refused, and so is one below
+    /// it, each time it is asked for; every other name has its own, whatever is in it. Else it's what its text says.
+    #[test]
+    fn a_name_with_another_hash_is_refused_where_it_counts() {
+        #[derive(Default)]
+        struct ByHash(FxHashMap<usize, (Obj, NameId)>);
+        impl NameIds for ByHash {
+            const BY_HASH: bool = true;
+            fn known(&self, addr: usize) -> Option<NameId> {
+                self.0.known(addr)
+            }
+            fn remember(&mut self, n: &Name, id: NameId) {
+                self.0.remember(n, id);
+            }
+        }
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let ids = &mut ByHash::default();
+        for n in names() {
+            assert_eq!(name_id(&mut b, &n, ids), name_id(&mut b, &n, &mut ()));
+        }
+        let text = LString::new("x").into_obj();
+        let odd = Obj::new_ctor(1, [Obj::boxed(0), text], 8).u64(0, 12345);
+        let odd = Name::from_obj(odd.finish());
+        let below = Name::str(odd.clone(), LString::new("y"));
+        for n in [&odd, &below, &odd, &below] {
+            assert_eq!(name_id(&mut b, n, ids), Err(Unfit::AnotherHash));
+        }
+        let x = of(&[Ok("x")]);
+        assert_eq!(name_id(&mut b, &odd, &mut ()), name_id(&mut b, &x, ids));
     }
 
     /// spec 010 FR84: a name with a string that is no UTF-8 is refused, so that it can't have the id of the name that it
