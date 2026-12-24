@@ -19,15 +19,13 @@ pub enum ReduceMode {
     None,
 }
 
-/// spec 001 FR5: the heartbeats a step (`lpo`) charges, fewer than Lean's allocates (on sums of numbers 9 where it
-/// doesn't reduce, else 25 and more). Lean checks its budget at every step (`checkSystem "Lean.Meta.acLt"`): the
-/// exponential comparison of tests/elab/acLt_timeout.lean runs out of the default 200,000 after 16 million.
-fn step_heartbeats(mode: ReduceMode) -> u64 {
-    match mode {
-        ReduceMode::None => 8,
-        ReduceMode::Reduce | ReduceMode::ReduceSimpleOnly => 12,
-    }
-}
+/// spec 001 FR5: the heartbeats that a step (`lpo`) charges, fewer than Lean's allocates: Lean takes 6 to 13 for one on two
+/// terms that it doesn't reduce ([`Ac::reduces`]), and 4 to 15 more for each that it does ([`REDUCED`]). Lean checks its
+/// budget at every step (`checkSystem "Lean.Meta.acLt"`): the exponential comparison of tests/elab/acLt_timeout.lean runs
+/// out of the default 200,000 after some 25 million.
+const STEP: u64 = 5;
+/// What `DiscrTree.reduce` adds for each side that it looks at.
+const REDUCED: u64 = 3;
 
 /// `acLt a b mode`
 pub fn ac_lt<M: MetaForm>(
@@ -58,9 +56,14 @@ struct Ac<'m, M: MetaForm> {
 }
 
 impl<M: MetaForm> Ac<'_, M> {
-    /// `reduce e`: a term with loose bound variables as it is.
+    /// Whether `reduce e` looks at `e`: not where it has loose bound variables.
+    fn reduces(&self, e: M::Expr) -> bool {
+        self.mode != ReduceMode::None && !self.m.has_loose_bvars(e)
+    }
+
+    /// `reduce e`
     fn reduce(&mut self, e: M::Expr) -> Result<M::Expr, M::Error> {
-        if self.mode == ReduceMode::None || self.m.has_loose_bvars(e) {
+        if !self.reduces(e) {
             return Ok(e);
         }
         if let Some(&r) = self.reduced.get(&e) {
@@ -86,7 +89,10 @@ impl<M: MetaForm> Ac<'_, M> {
         if let View::MData(_, y) = self.m.view(b) {
             return self.lt(a, y);
         }
+        let reduced = u64::from(self.reduces(a)) + u64::from(self.reduces(b));
         let (a, b) = (self.reduce(a)?, self.reduce(b)?);
+        self.m
+            .check_system(STEP + REDUCED * reduced, "Lean.Meta.acLt")?;
         self.lpo(a, b)
     }
 
@@ -182,9 +188,8 @@ impl<M: MetaForm> Ac<'_, M> {
         }
     }
 
+    /// `lpo a b`, after its `checkSystem`.
     fn lpo(&mut self, a: M::Expr, b: M::Expr) -> Result<bool, M::Error> {
-        let heartbeats = step_heartbeats(self.mode);
-        self.m.check_system(heartbeats, "Lean.Meta.acLt")?;
         // Case 1: some child of `b` is at least `a` (`someChildGe b a`).
         if !self.all_children_lt(b, a)? {
             return Ok(true);
