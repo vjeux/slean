@@ -897,6 +897,14 @@ impl Check {
             End::Exit(0, t) => t,
             r => return Err(format!("read-only: the toolchain itself fails: {r:?}")),
         };
+        // (what the language server finds of Lean's own library, whose modules aren't open)
+        let symbols = |lean: &Path, env: &[(&str, &str)]| {
+            crate::ide_smoke::symbols(lean, "Nat.add_comm", &base, env, LIMIT)
+        };
+        let known = symbols(&self.stock.join("bin/lean"), &[])?;
+        if known.is_empty() {
+            return Err("read-only: stock Lean's server finds no Nat.add_comm".to_string());
+        }
         let home = base.join("home").display().to_string();
         let closed = base.join("closed").display().to_string();
         let none = "/nonexistent/home".to_string();
@@ -921,6 +929,12 @@ impl Check {
                     run(&lean, &["Use.lean"], &base, &env),
                 ));
             }
+            let found = symbols(&tc.join("bin/lean"), &env);
+            if found.as_ref() != Ok(&known) {
+                report.wrong.push(format!(
+                    "read-only: workspace/symbol, {what}: {found:?}, not {known:?}"
+                ));
+            }
             let ws = base.join("ws");
             let _ = std::fs::remove_dir_all(&ws);
             write(&ws.join("lakefile.toml"), b"name = \"w\"\ndefaultTargets = [\"main\"]\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n")?;
@@ -936,6 +950,14 @@ impl Check {
                     .wrong
                     .push(format!("read-only: lake exe, {what}: {r:?}"));
             }
+        }
+        // (where it can be written, the server the first program to read the pack)
+        let _ = mode("u+w", &tc);
+        let found = symbols(&tc.join("bin/lean"), &[("HOME", none.as_str())]);
+        if found.as_ref() != Ok(&known) {
+            report.wrong.push(format!(
+                "read-only: workspace/symbol, writable again: {found:?}, not {known:?}"
+            ));
         }
         for (what, end) in &ends {
             if *end != End::Exit(0, right.clone()) {

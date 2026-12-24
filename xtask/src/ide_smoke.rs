@@ -563,6 +563,44 @@ fn handshake_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     steps
 }
 
+/// The symbols that the server `bin --server`, run in `dir`, finds for `query` (`workspace/symbol`) with no file open: each
+/// one's name and place, in order. In the environment `env`, with no cache but what's there.
+pub(crate) fn symbols(
+    bin: &Path,
+    query: &str,
+    dir: &Path,
+    env: &[(&str, &str)],
+    timeout: Duration,
+) -> Result<Vec<String>, String> {
+    let unset = ["XDG_CACHE_HOME", "LEAN_PATH", "LEAN_SRC_PATH", "HOME"].map(|name| (name, ""));
+    let env = unset.iter().chain(env);
+    let env: Vec<_> = env.map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    let mut lsp = Lsp::start(bin, &[], dir, &env, None)?;
+    let end = Instant::now() + timeout;
+    let client = json!({"processId": null, "rootUri": null, "capabilities": {}});
+    let id = lsp.request("initialize", client)?;
+    answer(&mut lsp, id, "", end, &mut Vec::new())?;
+    lsp.notify("initialized", json!({}))?;
+    let id = lsp.request("$/lean/waitForILeans", json!({}))?;
+    answer(&mut lsp, id, "", end, &mut Vec::new())?;
+    let id = lsp.request("workspace/symbol", json!({"query": query}))?;
+    let v = answer(&mut lsp, id, "", end, &mut Vec::new())?;
+    let found = v["result"].as_array().ok_or(format!("no symbols: {v}"))?;
+    let of = |s: &Value| {
+        let at = &s["location"];
+        // (the source below its toolchain)
+        let file = at["uri"].as_str().unwrap_or_default();
+        let file = file
+            .rsplit_once("/src/lean/")
+            .map_or(file, |(_, file)| file);
+        format!("{} {file} {}", s["name"], at["range"])
+    };
+    let mut found: Vec<String> = found.iter().map(of).collect();
+    found.sort_unstable();
+    lsp.shutdown(timeout)?;
+    Ok(found)
+}
+
 /// The definitions that a server has of modules that aren't open, by `workspace/symbol`, each module with one. `lean`
 /// writes a module into its `.slean` file, as `lake build` has it, or as files (spec 031 FR118, spec 042 FR5). The names
 /// are worked out by hand from `startLoadingReferences`; stock Lean, which leaves the `.ilean` beside a `.slean`, has

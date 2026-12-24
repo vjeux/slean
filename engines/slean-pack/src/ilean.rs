@@ -994,14 +994,14 @@ fn held_of(pack: &std::path::Path) -> HeldCell {
     if let Some(c) = cached() {
         return c;
     }
-    // A package pack's section (Mathlib's: 450 MB) is mapped; a module pack's, which a build may
-    // fill in place (`fill_slot`), is read.
-    let kind = crate::format::SectionKind::Ilean;
-    let cell = match crate::lake_traces::map_slot(pack, kind) {
-        Some((map, range)) if range.len() >= MAPPED_SECTION_MIN => open_mapped(map, range),
-        _ => crate::lake_traces::read_slot(pack, kind).and_then(open_owned),
-    }
-    .map(std::sync::Arc::new);
+    // A package pack's section (Mathlib's: 450 MB) stays mapped; a module pack's, which a build may
+    // fill in place (`fill_slot`), is copied.
+    let slot = crate::lake_traces::map_slot(pack, crate::format::SectionKind::Ilean);
+    let section = slot.and_then(|(map, range)| match range.len() >= MAPPED_SECTION_MIN {
+        true => open_mapped(map, range),
+        false => open_owned(map[range].to_vec()),
+    });
+    let cell = section.map(std::sync::Arc::new);
     HELD.write()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(HashMap::new)
@@ -1415,7 +1415,11 @@ mod tests {
             rows: 1,
             bytes: vec![7u8; 10],
         };
-        let bare = crate::write::to_bytes(crate::format::Profile::Package, "t", &[str_section()]).0;
+        let mut v = crate::tables::ValueTable::default();
+        v.intern(crate::format::value_kind::CTOR, 0, &[], &[])
+            .unwrap();
+        let values = crate::write::value_sections(&v).unwrap();
+        let bare = crate::write::to_bytes(crate::format::Profile::Package, "t", &values).0;
         let (init, prelude) = (
             br#"{"module":"Init"}"#.to_vec(),
             br#"{"module":"Init.Prelude"}"#.to_vec(),
@@ -1442,6 +1446,35 @@ mod tests {
             held_in(&lib.join(crate::install::CORE)),
             [lib.join("Init.ilean"), lib.join("Init/Prelude.ilean")]
         );
+        // spec 017 FR52: compact, as a release ships it, in a directory that can't be written: the same, from its raw copy.
+        let compact = crate::compact::encode(&b, 3).unwrap();
+        std::fs::remove_file(lib.join(crate::install::CORE)).unwrap();
+        std::fs::write(lib.join(crate::install::CORE), &compact).unwrap();
+        let closed = |yes: bool| {
+            let mut mode = std::fs::metadata(&lib).unwrap().permissions();
+            #[cfg(unix)]
+            std::os::unix::fs::PermissionsExt::set_mode(&mut mode, if yes { 0o555 } else { 0o755 });
+            #[cfg(not(unix))]
+            mode.set_readonly(yes);
+            std::fs::set_permissions(&lib, mode).unwrap();
+        };
+        closed(true);
+        let said = (
+            get(&lib.join("Init/Prelude.ilean")),
+            held_in(&lib.join(crate::install::CORE)),
+        );
+        // (root may write there, and unpacks it in place)
+        let left = std::fs::read(lib.join(crate::install::CORE)).unwrap();
+        closed(false);
+        assert_eq!(
+            said.0.as_deref(),
+            Some(&br#"{"module":"Init.Prelude"}"#[..])
+        );
+        assert_eq!(
+            said.1,
+            [lib.join("Init.ilean"), lib.join("Init/Prelude.ilean")]
+        );
+        assert!(left == compact || left == core);
         // A package's module named `core`: its pack is its own module's, never another's holder.
         let ws = d.join("ws/.lake/build/lib/lean");
         std::fs::create_dir_all(ws.join("A")).unwrap();
