@@ -7019,7 +7019,8 @@ slean_base::session_cache! {
     static PERSIST: RefCell<Vec<Box<Persist>>> = RefCell::new(Vec::new());
 }
 
-/// Takes a warm [`Persist`] slot for this thread: the last one put back, which the last question at this depth had.
+/// Takes a warm [`Persist`] slot for this thread (up to 2 kept warm so re-entrant native
+/// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena).
 pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box<Persist> {
     PERSIST
         .with(|p| p.fresh().try_borrow_mut().ok().and_then(|mut g| g.pop()))
@@ -7038,8 +7039,8 @@ pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box
         })
 }
 
-/// Returns a warm [`Persist`] slot to this thread's pool, unless its arena is too large ([`arena_left`]): two of any size, any
-/// number of small ones (`norm_num` asks `simp`'s engine within itself, four deep). The deepest question's goes first.
+/// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept), unless its arena is too large
+/// ([`arena_left`]).
 pub fn put_persist(mut persist: Box<Persist>, left: Option<usize>) {
     let Some(bytes) = left else {
         return;
@@ -7047,9 +7048,8 @@ pub fn put_persist(mut persist: Box<Persist>, left: Option<usize>) {
     persist.bytes = bytes;
     let _ = PERSIST.with(|p| {
         p.fresh().try_borrow_mut().map(|mut g| {
-            g.push(persist);
-            while g.len() > 2 && g.iter().map(|x| x.bytes).sum::<usize>() > ARENA_KEPT {
-                g.remove(0);
+            if g.len() < 2 {
+                g.push(persist);
             }
         })
     });
