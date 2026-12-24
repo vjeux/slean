@@ -614,8 +614,8 @@ mod elf {
     }
 }
 
-/// What the linker has written into the process's program to tell that build of it from any other (its GNU build id), if it
-/// has.
+/// What the linker has written into the process's program to tell that build of it from any other (its GNU build id, or its
+/// `LC_UUID` on macOS), if it has. None on Windows.
 #[cfg(target_os = "linux")]
 pub fn build_id() -> Option<Vec<u8>> {
     const GNU_BUILD_ID: u32 = 3;
@@ -626,6 +626,36 @@ pub fn build_id() -> Option<Vec<u8>> {
         Some(elf::notes(info).into_iter().find_map(of))
     })
     .flatten()
+}
+
+#[cfg(target_vendor = "apple")]
+#[allow(
+    deprecated,
+    reason = "libc's own bindings, which name another crate for more of them"
+)]
+pub fn build_id() -> Option<Vec<u8>> {
+    const LC_UUID: u32 = 0x1b;
+    // SAFETY: the first image is the program, which is never unloaded: its header and its load commands are readable, each
+    // as long as it says; `LC_UUID`'s has 16 bytes behind its two words.
+    unsafe {
+        let header = libc::_dyld_get_image_header(0);
+        let head = header.cast::<libc::mach_header_64>().as_ref()?;
+        let mut at = header.cast::<u8>().add(size_of::<libc::mach_header_64>());
+        for _ in 0..head.ncmds {
+            let command = &*at.cast::<libc::load_command>();
+            if command.cmd == LC_UUID {
+                let uuid = at.add(size_of::<libc::load_command>());
+                return Some(core::slice::from_raw_parts(uuid, 16).to_vec());
+            }
+            at = at.add(command.cmdsize as usize);
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+pub fn build_id() -> Option<Vec<u8>> {
+    None
 }
 
 #[cfg(target_os = "linux")]

@@ -209,6 +209,31 @@ inductive Alone | alone
 -- ends: (kernel) 'same' was changed after it was added to the environment
 -- ends: (kernel) 'kind' was changed after it was added to the environment
 
+-- case: the hash of a name
+/-! Lean's maps find a name by the hash that its object has with it. With another hash the constant would be in the module, and
+nobody who imports it would find it. -/
+def one : Nat := 1
+theorem one_eq : one = 1 := rfl
+#eval! show MetaM Unit from do
+  poke (ptrAddrUnsafe (← info ``one).name + 24) 12345
+-- ends: (kernel) 'one' was changed after it was added to the environment
+
+-- case: the hash of a name that the kernel knows
+/-! The kernel has read this object of an imported constant's name before it gets another hash. By that hash the imports have no
+constant of the name, so a second one would get in. -/
+#eval! show MetaM Unit from do
+  let n := Name.str (.str .anonymous "Nat") ("pr" ++ "ed")
+  let e := .app (mkConst n) (mkRawNatLit 0)
+  -- (it's kept from the third declaration on)
+  add `t₁ (eqNat e e) (reflNat e)
+  add `t₂ (eqNat e e) (mkConst `t₁)
+  add `t₃ (eqNat e e) (mkConst `t₂)
+  let hash := n.hash
+  poke (ptrAddrUnsafe n + 24) 12345
+  define n (mkConst ``Nat) (mkRawNatLit 2)
+  poke (ptrAddrUnsafe n + 24) hash
+-- ends: slean-kernel cannot check 'Nat.pred' (unsupported (a name with a wrong hash))
+
 -- case: another below zero
 /-! A constant that got in without a check has a number below zero, and another one later. In the type of the second one
 stands what the kernel's own terms can't hold, and its value changes. -/

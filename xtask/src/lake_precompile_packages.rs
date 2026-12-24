@@ -261,7 +261,8 @@ fn fails(dir: &Path, lake: &Path, old: &[&str], vars: Vars<'_>) -> Result<(), St
 
 /// The file `file` of the package `dir`, which is built, from a saved state: `lean` says what it says without one, after
 /// the edit `[from, to]` too. The state has closures over the libraries' functions, which mean the same in another
-/// process; and where `again`, the library `dep/Lib.lean` is changed then and built again.
+/// process; and where `again`, `lean` starts from nothing in a run without the library, and once `dep/Lib.lean` is changed
+/// and built again, the state is refused.
 fn in_steps(
     dir: &Path,
     lake: &Path,
@@ -284,9 +285,9 @@ fn in_steps(
         std::fs::write(dir.join(answer), o.out).map_err(e)
     };
     let run = |file: &str, setup: &str, more: Option<&str>| {
-        let args = ["env", "lean", file, "--setup", setup];
-        let args: Vec<&str> = args.into_iter().chain(more).collect();
-        run_in(dir, lake, &args, vars)
+        let setup = ["--setup", setup].into_iter().filter(|_| !setup.is_empty());
+        let args = ["env", "lean", file].into_iter().chain(setup);
+        run_in(dir, lake, &args.chain(more).collect::<Vec<_>>(), vars)
     };
     let same = |what: &str, file: &str, setup: &str, more: &str| {
         let said = |o: &Outcome| format!("exit {}:\n{}{}", o.code, o.out, o.err);
@@ -314,10 +315,19 @@ fn in_steps(
     if !again {
         return Ok(());
     }
+    same("without the library", "Edited.lean", "", load)?;
     let lib = edited("dep/Lib.lean", "n * 7 + 1", "n * 7 + 2")?;
     std::fs::write(dir.join("dep/Lib.lean"), lib).map_err(e)?;
     let built = run_in(dir, lake, &["build", "Lib"], vars)?;
-    let old = run("Edited.lean", "setup.json", Some(load))?;
+    let refused = |what: &str| {
+        let o = run("Edited.lean", "setup.json", Some(load))?;
+        match o.code == 1 && o.err.contains("changed since it was saved") {
+            true => Ok(()),
+            false => Err(format!("{what}: exit {}, {}{}", o.code, o.out, o.err)),
+        }
+    };
+    refused("the state, with Lake's old answer")?;
+    let old = run("Edited.lean", "setup.json", None)?;
     let told = "the module `Lib` of a precompiled library was built again since Lake listed it: run Lake again";
     if built.code != 0 || old.code != 1 || !old.out.contains(told) {
         return Err(format!(
@@ -326,14 +336,5 @@ fn in_steps(
         ));
     }
     setup("setup.json")?;
-    // (its theorem is about the library as it was)
-    match same(
-        "after the library was built again",
-        "Edited.lean",
-        "setup.json",
-        load,
-    )? {
-        1 => Ok(()),
-        code => Err(format!("exit {code} with the library's new code, not 1")),
-    }
+    refused("the state, after the library was built again")
 }

@@ -202,16 +202,18 @@ impl Opened {
     }
 }
 
+/// Which file `path` leads to.
+pub fn place_at(path: &Path) -> io::Result<Place> {
+    let md = slean_base::observe::metadata(path)?;
+    match Place::of(&md) {
+        Some(place) => Ok(place),
+        None => place_of(&std::fs::File::open(path)?, &md),
+    }
+}
+
 /// Whether `a` and `b` lead to one file.
 pub fn same_file(a: &Path, b: &Path) -> bool {
-    let place = |p: &Path| {
-        let md = slean_base::observe::metadata(p)?;
-        match Place::of(&md) {
-            Some(place) => Ok(place),
-            None => place_of(&std::fs::File::open(p)?, &md),
-        }
-    };
-    match (place(a), place(b)) {
+    match (place_at(a), place_at(b)) {
         (Ok(a), Ok(b)) => a == b,
         _ => false,
     }

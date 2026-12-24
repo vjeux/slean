@@ -601,8 +601,8 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
         use object::{ObjectSection, RelocationTarget};
         let wrapper_callers: Vec<String> = file
             .sections()
-            .flat_map(|sec| sec.relocations().collect::<Vec<_>>())
-            .filter_map(|(at, r)| {
+            .flat_map(|s| s.relocations().map(move |(at, r)| (s.index(), at, r)))
+            .filter_map(|(section, at, r)| {
                 let RelocationTarget::Symbol(i) = r.target() else {
                     return None;
                 };
@@ -610,10 +610,7 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
                 if !target.contains("strEq___boxed") {
                     return None;
                 }
-                let from = file
-                    .symbols()
-                    .filter(|s| s.kind() == object::SymbolKind::Text && s.address() <= at)
-                    .max_by_key(|s| s.address())?;
+                let from = function_at(&file, section, at)?;
                 let from = from.name().ok()?.to_string();
                 from.contains("slean__spec").then_some(from)
             })
@@ -694,8 +691,8 @@ fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
         let file = object::File::parse(&*bytes).unwrap();
         let readers: Vec<String> = file
             .sections()
-            .flat_map(|sec| sec.relocations().map(|(at, r)| (at, r)).collect::<Vec<_>>())
-            .filter_map(|(at, r)| {
+            .flat_map(|s| s.relocations().map(move |(at, r)| (s.index(), at, r)))
+            .filter_map(|(section, at, r)| {
                 let RelocationTarget::Symbol(i) = r.target() else {
                     return None;
                 };
@@ -703,10 +700,7 @@ fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
                 if !target.contains("classify___closed__") {
                     return None;
                 }
-                let from = file
-                    .symbols()
-                    .filter(|s| s.kind() == object::SymbolKind::Text && s.address() <= at)
-                    .max_by_key(|s| s.address())?;
+                let from = function_at(&file, section, at)?;
                 Some(format!("{} -> {target}", from.name().ok()?))
             })
             .filter(|r| !r.starts_with("_init_") && !r.starts_with("_slean_cold_"))
@@ -1283,6 +1277,51 @@ fn runtime_call_relocations(path: &Path) -> Vec<object::elf::RelocationType> {
         }
     }
     kinds
+}
+
+/// The function of `file` whose code is at `at` of the section `section`.
+fn function_at<'d, 'f>(
+    file: &'f object::File<'d>,
+    section: object::SectionIndex,
+    at: u64,
+) -> Option<object::Symbol<'d, 'f>> {
+    use object::{Object, ObjectSymbol};
+    let before = |s: &object::Symbol| s.section_index() == Some(section) && s.address() <= at;
+    file.symbols()
+        .filter(|s| s.kind() == object::SymbolKind::Text && before(s))
+        .max_by_key(|s| s.address())
+}
+
+/// spec 015 FR103: a program's object code for Linux puts each function and data object in its own section, so a linker can drop
+/// what a program does not use; a shim's is in one piece.
+#[test]
+#[cfg(target_os = "linux")]
+fn object_sections_are_per_function_and_per_data_object() {
+    use object::{Object, ObjectSection};
+    let src = "@[noinline] def Sec.f (n : Nat) : Nat := n + 1\n\
+               @[noinline] def Sec.g (n : Nat) : Nat := n * 2\n\
+               def Sec.s : String := \"hello\"\n";
+    let sections = |path: &Path| {
+        let data = std::fs::read(path).unwrap();
+        let file = object::File::parse(&*data).unwrap();
+        let named = |with: &[&str]| {
+            let is = |s: &object::Section| {
+                s.name()
+                    .is_ok_and(|n| with.iter().any(|w| n.starts_with(w)))
+            };
+            file.sections().filter(is).count()
+        };
+        (named(&[".text"]), named(&[".data", ".rodata"]))
+    };
+    let (dir, object) = module_object_of("sections", src);
+    let (text, data) = sections(&object);
+    assert!(text >= 2, "functions share a .text section: {text}");
+    assert!(data >= 2, "data objects share a section: {data}");
+    let (shims_dir, shims) = shims_object_of("sections", src);
+    assert_eq!(sections(&shims).0, 1);
+    for d in [dir, shims_dir] {
+        let _ = std::fs::remove_dir_all(&d);
+    }
 }
 
 /// The executable object of the module `Tpkg.T` of a package built in a fresh directory named

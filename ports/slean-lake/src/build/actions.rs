@@ -7,15 +7,17 @@
 
 #![forbid(unsafe_code)]
 
-use crate::util::elog::{Failed, Log};
+use crate::util::elog::{Failed, Log, TRACE};
 use crate::util::native_lib::search_path_string;
 use crate::util::path_ops::add_extension;
-use crate::util::proc::proc_in;
+use crate::util::proc::{proc_if_it_ends_well, proc_in};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{OptionApi, ProdApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
-use lean_types::init::system::io::{SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi};
+use lean_types::init::system::io::{
+    OutputApi, SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
+};
 use lean_types::{List, Prod};
 use slean_ir::exe_link::{Stopped, planned};
 
@@ -52,7 +54,6 @@ fn worker_output(
     args: &[String],
     env: &[(&str, String)],
 ) -> Option<lean_types::init::system::io::Output> {
-    use lean_types::init::system::io::OutputApi as _;
     if !crate::build::native_slean::own_lean() {
         return None;
     }
@@ -239,10 +240,30 @@ pub fn compile_exe(bin: FilePath, link_args: &LArray<LString>, linker: FilePath,
             return unit(proc_in(log, &args, false, &LOption::none()));
         }
         let (head, rest) = planned.args.split_at(2);
-        let mut args = head.to_vec();
-        args.extend(mk_args_in(log, &bin, rest.iter().map(String::as_str))?);
-        let args = spawn(&s(&linker), args, deployment_env(&LOption::none()));
-        unit(proc_in(log, &args, false, &LOption::none()))
+        let command = |log: &mut Log, told: &[&'static str]| {
+            let mut args = head.to_vec();
+            let rest = rest.iter().map(String::as_str);
+            args.extend(mk_args_in(log, &bin, told.iter().copied().chain(rest))?);
+            Ok(spawn(&s(&linker), args, deployment_env(&LOption::none())))
+        };
+        // spec 035 FR43: `lld` links it, where the host has one, as it links stock Lean's programs
+        let get_env = &crate::config::install_path::get_env;
+        let told = slean_ir::exe_link::by_lld(&s(&linker), &planned.args, get_env);
+        let mut refused = None;
+        if !told.is_empty() {
+            let args = command(log, told)?;
+            refused = proc_if_it_ends_well(log, &args)?;
+            if refused.is_none() {
+                return Ok(Obj::boxed(0));
+            }
+        }
+        let args = command(log, &[])?;
+        proc_in(log, &args, false, &LOption::none())?;
+        if let Some(said) = refused {
+            let said = said.stderr().as_str();
+            log.push(TRACE, &format!("`lld` didn't link it:\n{said}"));
+        }
+        Ok(Obj::boxed(0))
     })
 }
 

@@ -9,7 +9,7 @@ use crate::funinfo::default_whnf;
 use crate::infer::{get_level, infer_type};
 use crate::simp_arith::{match_app_meta, match_app_pure};
 use crate::terms::{app_args, is_app_of, is_app_of_arity, mk_const, name};
-use crate::trace::AppBuilderEvent;
+use crate::trace::{self, Class, Piece};
 use crate::{ArenaCtx, Checker, MVarKind, R, Transparency, inst};
 use slean_base::name;
 use slean_base::names::NameLit;
@@ -493,31 +493,46 @@ impl Of {
             Of::Term(f) => Some((f, infer_type(chk, f)?)),
             Of::Const(_) => None,
         };
-        let traced = C::app_builder_tracing(chk);
-        if traced {
-            C::app_builder_trace_push(chk, AppBuilderEvent::Enter(self, xs.collect()));
-        }
-        let r = crate::with_new_mctx_depth(chk, |chk| {
-            let (f, ty) = match (self, term) {
-                (_, Some(term)) => term,
-                (Of::Const(c), None) => new_const(chk, c)?,
-                (Of::Term(_), None) => unreachable!("its type is inferred above"),
+        // `withAppBuilderTrace`
+        let xs = C::traces(chk, Class::AppBuilder).then(|| Piece::List(xs.collect()));
+        let says = |_: &mut Checker<'_, C>, _: &R<ExprId>| {
+            let f = match self {
+                Of::Const(c) => Piece::Name(c),
+                Of::Term(f) => Piece::Term(f),
             };
-            let to = Applied {
-                op,
-                f,
-                ty,
-                from: 0,
-                args: Vec::new(),
-                insts: Vec::new(),
-                least,
-            };
-            k(chk, to)
-        });
-        if traced {
-            C::app_builder_trace_push(chk, AppBuilderEvent::Exit(r.clone()));
-        }
-        r
+            let xs = xs.expect("the arguments of what's traced");
+            Ok([Piece::Text("f: "), f, Piece::Text(", xs: "), xs])
+        };
+        let made = |chk: &mut Checker<'_, C>| {
+            let r = crate::with_new_mctx_depth(chk, |chk| {
+                let (f, ty) = match (self, term) {
+                    (_, Some(term)) => term,
+                    (Of::Const(c), None) => new_const(chk, c)?,
+                    (Of::Term(_), None) => unreachable!("its type is inferred above"),
+                };
+                let to = Applied {
+                    op,
+                    f,
+                    ty,
+                    from: 0,
+                    args: Vec::new(),
+                    insts: Vec::new(),
+                    least,
+                };
+                k(chk, to)
+            });
+            match &r {
+                Ok(e) => trace::line(chk, Class::AppBuilderResult, || [Piece::Term(*e)]),
+                // (`try … catch ex`)
+                Err(stop) if crate::catches(stop) && C::traces(chk, Class::AppBuilderError) => {
+                    let says = trace::thrown(chk, stop);
+                    trace::line(chk, Class::AppBuilderError, || [says]);
+                }
+                Err(_) => {}
+            }
+            r
+        };
+        trace::node_after(chk, Class::AppBuilder, says, made)
     }
 }
 

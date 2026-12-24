@@ -1,7 +1,8 @@
 //! Step 145 (spec 031 FR137): a directory that Lake is to remove, and that somebody has replaced by a link to another one: the link
 //! goes, and nothing of what it leads to. In each place where people have links: a build directory on another disk, a shared Lake
 //! cache, a shared package whose Git address has changed. (Stock Lake empties what the link leads to and then ends with an error,
-//! DIFFERENCES.md. So what's right here is written down, not asked of it.)
+//! DIFFERENCES.md. So what's right here is written down, not asked of it.) Where a directory above it is the
+//! link, the one that Lake is to remove goes, and what's beside it stays.
 
 use super::{Outcome, git, run_in, write};
 use std::path::{Path, PathBuf};
@@ -59,7 +60,7 @@ pub(super) fn wrong(
             o.code, o.out, o.err
         )),
     };
-    let (mut wrong, mut nowhere) = (Vec::new(), None);
+    let (mut wrong, mut others) = (Vec::new(), Vec::new());
     // `args` in `ws`, where the directory `at` that they remove is a link to `to` by then, and a build after it.
     let mut ask = |ws: &Path, args: &[&str], at: &Path, to: &Path| {
         linked(at, to)?;
@@ -108,9 +109,35 @@ pub(super) fn wrong(
     let o = lake(&ws, &["clean"])?;
     let after = lake(&ws, &["build"])?;
     if o.code != 0 || build.is_symlink() || after.code != 0 {
-        nowhere = Some(format!(
+        others.push(format!(
             "`lake clean` where .lake/build leads nowhere: exit {}\n{}{}`lake build` after it: exit {}\n{}{}",
             o.code, o.out, o.err, after.code, after.out, after.err
+        ));
+    }
+
+    // All that Lake makes on another disk, the commonest link of these: the build goes there, and the link stays with the rest.
+    let ws = scratch.join("four");
+    package(&ws, ["four", "Four", "", "def four := 4\n"])?;
+    done(&ws, &["build"])?;
+    let (at, to) = (ws.join(".lake"), scratch.join("all-of-lake-s"));
+    linked(&at, &to)?;
+    write(&to.join("notes.txt"), "mine")?;
+    let o = lake(&ws, &["clean"])?;
+    let (build, notes) = (to.join("build").exists(), to.join("notes.txt").is_file());
+    let after = lake(&ws, &["build"])?;
+    if o.code != 0 || build || !notes || !at.is_symlink() || after.code != 0 {
+        others.push(format!(
+            "`lake clean`, .lake a link: exit {}, the build behind it is {}, a file beside it is {}, the link is {}\n{}{}`lake build` after \
+             it: exit {}\n{}{}",
+            o.code,
+            if build { "there" } else { "gone" },
+            if notes { "there" } else { "gone" },
+            if at.is_symlink() { "there" } else { "gone" },
+            o.out,
+            o.err,
+            after.code,
+            after.out,
+            after.err
         ));
     }
 
@@ -160,6 +187,7 @@ pub(super) fn wrong(
             &scratch.join("a-shared-package"),
         )?;
     }
-    wrong.extend(nowhere);
+
+    wrong.extend(others);
     Ok(wrong)
 }

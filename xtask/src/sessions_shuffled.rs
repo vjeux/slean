@@ -10,6 +10,7 @@
 //! (a `.slean` file is not reproducible from one fresh run to the next) and an empty cache
 //! directory of its own (the proof-term cache a run fills changes what a later one writes).
 
+use slean_base::part::Part;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -241,25 +242,25 @@ fn files_under(dir: &Path) -> BTreeMap<PathBuf, PathBuf> {
     out
 }
 
-/// The differences between the artifacts under `a` and under `b` (`.slean` files left out: not
+/// The differences between the artifacts under `a` and under `b`, by file (`.slean` files left out: not
 /// reproducible between two fresh runs).
-fn artifact_differences(a: &Path, b: &Path) -> Vec<String> {
+fn artifact_differences(a: &Path, b: &Path) -> Vec<(PathBuf, &'static str)> {
     let (fa, fb) = (files_under(a), files_under(b));
     let mut diffs = Vec::new();
     let keep = |p: &Path| p.extension().is_none_or(|x| x != "slean");
     for (rel, pa) in fa.iter().filter(|(r, _)| keep(r)) {
         match fb.get(rel) {
-            None => diffs.push(format!("{}: only in the fresh run", rel.display())),
+            None => diffs.push((rel.clone(), "only in the fresh run")),
             Some(pb) => {
                 if std::fs::read(pa).ok() != std::fs::read(pb).ok() {
-                    diffs.push(format!("{}: differs", rel.display()));
+                    diffs.push((rel.clone(), "differs"));
                 }
             }
         }
     }
     for rel in fb.keys().filter(|r| keep(r)) {
         if !fa.contains_key(rel) {
-            diffs.push(format!("{}: only in the sessions' run", rel.display()));
+            diffs.push((rel.clone(), "only in the sessions' run"));
         }
     }
     diffs
@@ -437,6 +438,94 @@ fn run_alone(a: &Args, lean: &str, c: &Compile, out: &Path, cache: &Path) -> Out
     }
 }
 
+/// The `.olean` files that the compile `c` writes, where the project has them.
+fn oleans(c: &Compile, project: &Path) -> Vec<(Part, PathBuf)> {
+    let o = c.args.iter().skip_while(|a| *a != "-o").nth(1);
+    let Some(olean) = o.map(Path::new) else {
+        return vec![];
+    };
+    let olean = olean.strip_prefix(project).unwrap_or(olean);
+    let part = |part: Part| (part, part.beside(olean));
+    Part::DATA.map(part).into()
+}
+
+/// How often a module is compiled in fresh processes to see whether it comes out in more than one way.
+const AGAIN: usize = 24;
+
+/// How many modules of a run may come out otherwise by themselves. (One of Lean 4.37.0's tests does, none of 4.36.0's.)
+const VARY: usize = 4;
+
+/// spec 044 FR15: the module of `cs[i]` came out in its session, which wrote under `session`, with other `.olean` files than in the fresh
+/// process that wrote under `fresh`, and with nothing else other. An error unless that's no matter of the session: fresh processes write
+/// it in more than one way among themselves, as one thread or another comes first; the session's is the same module but for the
+/// proofs of theorems and what's numbered; and where each command waits for the one before it, which leaves one way, a session among
+/// others writes a fresh process's bytes.
+fn varies_by_itself(
+    a: &Args,
+    lean: &str,
+    (cs, i): (&[Compile], usize),
+    (fresh, session): (&Path, &Path),
+    work: &Path,
+) -> Result<(), String> {
+    let files = oleans(&cs[i], &a.project);
+    let there = |out: &Path| -> Vec<(Part, PathBuf)> {
+        let at = files.iter().map(|(part, f)| (*part, out.join(f)));
+        at.filter(|(_, f)| f.is_file()).collect()
+    };
+    let bytes = |out: &Path| -> Vec<_> {
+        files
+            .iter()
+            .map(|(_, f)| std::fs::read(out.join(f)).ok())
+            .collect()
+    };
+    let first = bytes(fresh);
+    let once = |n: usize| {
+        let out = work.join(format!("again-{n}"));
+        let ran = fresh_dir(&out)
+            .and_then(|()| cache_dir(&out))
+            .map(|cache| run_alone(a, lean, &cs[i], &out, &cache));
+        ran.map(|_| bytes(&out) != first)
+    };
+    let mut other = false;
+    for round in 0..AGAIN / 8 {
+        let these: Result<Vec<bool>, String> = std::thread::scope(|s| {
+            let all: Vec<_> = (0..8)
+                .map(|n| s.spawn(move || once(8 * round + n)))
+                .collect();
+            all.into_iter().map(|t| t.join().unwrap()).collect()
+        });
+        other = these?.contains(&true);
+        if other {
+            break;
+        }
+    }
+    if !other {
+        return Err(format!("{AGAIN} fresh processes write it in one way"));
+    }
+    slean_oracle::olean_store::equivalent_parts(&there(fresh), &there(session))?;
+    let mut few = cs[i.saturating_sub(a.at_once)..(i + a.at_once).min(cs.len())].to_vec();
+    let own = i.min(a.at_once);
+    few[own].args.insert(0, "-DElab.async=false".into());
+    let (alone, among) = (work.join("in-turn-alone"), work.join("in-turn-among"));
+    fresh_dir(&alone)?;
+    let was = run_alone(a, lean, &few[own], &alone, &cache_dir(&alone)?);
+    let is = sessions_run(a, lean, &few, &shuffled(few.len(), 1), &among)?.swap_remove(own);
+    let apart = artifact_differences(&alone, &among);
+    let apart = apart
+        .iter()
+        .find(|(_, how)| !how.starts_with("only in the sessions'"));
+    match apart {
+        Some((f, how)) => Err(format!(
+            "where each command waits for the one before it, too: {}: {how}",
+            f.display()
+        )),
+        None if was != is => {
+            Err("where each command waits for the one before it, it says something else".into())
+        }
+        None => Ok(()),
+    }
+}
+
 /// What a worker says of a module that leaves its process, having changed nothing (spec 044 FR48).
 const LEAVES: &str = "it needs a process of its own";
 
@@ -558,7 +647,7 @@ fn sessions_run(
             names.join(", ")
         ));
     }
-    if alone.len() * 100 > cs.len() {
+    if alone.len() * 100 > cs.len().max(100) {
         return Err(format!(
             "{} of {} modules left for a process of their own: the sessions ran too few",
             alone.len(),
@@ -594,14 +683,26 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             a.project.display()
         ));
     }
+    // (spec 044 FR48: no build runs these beside others)
+    let all = cs.len();
+    let named = |c: &Compile| {
+        let text = std::fs::read_to_string(a.project.join(&c.source)).ok();
+        text.and_then(|text| slean_base::own_process::named_in(&text))
+            .is_some()
+    };
+    cs.retain(|c| !named(c));
+    if cs.is_empty() {
+        return Err("sessions-shuffled: each module has a process of its own in a build".into());
+    }
     let lean = a.lean.clone().unwrap_or_else(|| cs[0].lean.clone());
     let work = std::fs::canonicalize(".")
         .map_err(|e| e.to_string())?
         .join(&a.work);
     println!(
-        "sessions-shuffled: {} modules of {}",
+        "sessions-shuffled: {} modules of {}; {} others have a process of their own in a build from the start (spec 044 FR48)",
         cs.len(),
-        a.project.display()
+        a.project.display(),
+        all - cs.len()
     );
     let t = std::time::Instant::now();
     let fresh_out = work.join("fresh");
@@ -651,7 +752,36 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 diffs.push(format!("{}: {what}", cs[i].source));
             }
         }
-        diffs.extend(artifact_differences(&fresh_out, &out));
+        // The modules with other `.olean` files, and nothing else other.
+        let mut vary: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+        for (f, how) in artifact_differences(&fresh_out, &out) {
+            let of = |c: &Compile| oleans(c, &a.project).iter().any(|(_, o)| *o == f);
+            let line = format!("{}: {how}", f.display());
+            match cs.iter().position(of) {
+                Some(i) if fresh[i] == sess[i] && how == "differs" => {
+                    vary.entry(i).or_default().push(line);
+                }
+                _ => diffs.push(line),
+            }
+        }
+        let few = vary.len() <= VARY;
+        for (i, mut lines) in vary {
+            let ways = (&*fresh_out, &*out);
+            let why = match few {
+                true => varies_by_itself(&a, &lean, (&cs, i), ways, &work.join("varies")).err(),
+                false => Some("one of many".to_string()),
+            };
+            match why {
+                Some(why) => {
+                    lines[0].push_str(&format!(" ({why})"));
+                    diffs.append(&mut lines);
+                }
+                None => println!(
+                    "  {}: fresh processes write its `.olean` in more than one way; a session writes theirs where each command waits for the one before it",
+                    cs[i].source
+                ),
+            }
+        }
         println!(
             "  seed {seed} (sessions, {} at a time): {} differences, {:.1} s",
             a.at_once,
@@ -736,6 +866,13 @@ mod tests {
         assert_eq!(c.args[0], "-DmaxRecDepth=2000");
         let r = redirect(&c.args, Path::new("/p"), Path::new("/w/run"));
         assert_eq!(r[4], "/w/run/.lake/build/lib/lean/M.olean");
+        // The module's own `.olean` files, by which a difference is known for its.
+        let files = oleans(&c, Path::new("/p"));
+        let files: Vec<_> = files.iter().map(|(_, f)| f.to_str().unwrap()).collect();
+        assert_eq!(
+            files,
+            ["", ".server", ".private"].map(|part| format!(".lake/build/lib/lean/M.olean{part}"))
+        );
     }
 
     /// spec 044 FR15: a seed's order is a permutation, the same on every run; two seeds differ.
@@ -794,6 +931,13 @@ mod tests {
         std::fs::write(b.join("M/Y.ilean"), b"new").unwrap();
         let d = artifact_differences(&a, &b);
         let _ = std::fs::remove_dir_all(&base);
-        assert_eq!(d.len(), 2, "{d:?}");
+        let is = |f: &str, how| (PathBuf::from(f), how);
+        assert_eq!(
+            d,
+            [
+                is("M/X.olean", "differs"),
+                is("M/Y.ilean", "only in the sessions' run")
+            ]
+        );
     }
 }

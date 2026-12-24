@@ -36,6 +36,7 @@ to build anyway (spec 040 FR110). `cargo xtask perf` measures speed on the same 
 | Corpus | Items | Modes |
 |---|---|---|
 | `lean-tests-smoke` | every 15th test of `lean-tests` (305), for quick checks | elab |
+| `growth` | each kind of text, declaration, term, program and proof at a size and at twice that, and Lean's own benchmarks: whether slean's time grows as the reference's does (FR121) | elab (exit status, time) |
 | `tc-unifier-traces` | the week-4 checkpoint: the 51 tests of `lean-tests` that trace type class resolution or the unifier (`trace.Meta.synthInstance…`, `trace.Meta.synthPending…`, `trace.Meta.isDefEq…`) | elab |
 | `slean-tests` | slean's own dedicated Lean tests (`tests/lean/**/*.lean`: environment branching and realizations, restore rules, parser recovery), each `lean -o F.olean F.lean` in a fresh copy; output and .olean bytes compared | elab |
 | `lean-tests` | Lean v4.36.0's own test suite (`tests/`, `doc/examples`), run by its own scripts: elab, elab_fail, elab_bench, compile, compile_bench, docparse, server, server_interactive, misc, misc_dir, pkg, and Lake's tests. The reference passes all 4563 (two Lake tests disabled upstream, which exit before running anything, are left out). | elab |

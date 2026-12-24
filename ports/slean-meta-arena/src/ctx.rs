@@ -297,9 +297,9 @@ pub trait ReduceCtx: Sized {
         None
     }
 
-    /// Whether a trace shows what `isDefEq` does, also inside a reduction.
+    /// Whether a trace is asked for that shows what's done inside a reduction, too.
     #[inline(always)]
-    fn traces_def_eq(&self) -> bool {
+    fn traces_anything(&self) -> bool {
         false
     }
 

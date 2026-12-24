@@ -32,8 +32,8 @@ pub struct Loaded {
     pub size: usize,
     pub base_addr: usize,
     pub is_mmap: bool,
-    /// The digest of the file's bytes, of a region with closures: this user's seal said it ([`bytes_of`] knows it on).
-    pub sealed: Option<[u8; 32]>,
+    /// The seal at the file's end, of a region with closures: this user's.
+    pub sealed: Option<std::sync::Arc<str>>,
 }
 
 /// What the system says of the last call's failure.
@@ -101,6 +101,7 @@ struct SharedRegion {
     size: usize,
     base_addr: usize,
     is_mmap: bool,
+    sealed: Option<std::sync::Arc<str>>,
 }
 
 /// What a read read, for a later one to ask whether the file still holds it ([`same_identity`],
@@ -117,7 +118,7 @@ struct Read {
     nth: u64,
 }
 
-/// The digest of a region's bytes, by which its file is known again.
+/// The digest of the bytes a region was read from, by which its file is known again.
 struct Digest {
     /// `None` inside: the region is not known again ([`Read::take_digest`], [`Bytes::digest`]).
     of: OnceLock<Option<[u8; 32]>>,
@@ -390,7 +391,7 @@ impl SharedRegion {
             size: self.size,
             base_addr: self.base_addr,
             is_mmap: self.is_mmap,
-            sealed: None,
+            sealed: self.sealed.clone(),
         }
     }
 }
@@ -602,52 +603,43 @@ pub fn told_identity(path: &str, root: usize) -> Option<FileId> {
     (told == Some(Told::All)).then_some(id)
 }
 
-/// What stands, in another process too, for the bytes that a region of an import was read from ([`stand_for`]).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum Known {
-    /// Its file's identity, which tells of every change ([`told_identity`]).
-    File(FileId),
-    /// Their digest.
-    Bytes([u8; 32]),
-}
-
-/// spec 011 FR32: what stands for the bytes of each of `regions` (the path of its file, its root) in what is recorded of
-/// the import for other processes: its file's identity, or the digest of its bytes, taken now where it wasn't yet, side
-/// by side. `None` when nothing stands for one: another version of its file was read since, or it isn't of a file of its
-/// own ([`identity_of`]).
-pub fn stand_for(regions: &[(String, usize)]) -> Option<Vec<Known>> {
-    let known = slean_base::concurrency::par_map(regions.len(), |i| {
-        let (path, root) = &regions[i];
-        let bytes = || bytes_of(path, *root).map(Known::Bytes);
-        told_identity(path, *root).map(Known::File).or_else(bytes)
-    });
-    known.into_iter().collect()
-}
-
-/// Where the region of root `root` lies, read from the file `path`. `None` when the last read of that path isn't the
-/// region's.
-pub fn span_of(path: &str, root: usize) -> Option<std::ops::Range<usize>> {
-    let t = shared().read().unwrap_or_else(|e| e.into_inner());
-    let r = t.get(&slean_olean::archive::path_key(path.as_bytes()))?;
-    (r.root == root).then(|| r.buffer..r.buffer + r.size)
-}
-
-/// The digest of the bytes that the region of root `root` was read from, of the file `path`, taken now where it wasn't
-/// yet. `None` when the last read of that path isn't the region's.
+/// spec 011 FR32: the digest of the bytes that the region of root `root` was read from, of the file `path`: read again from
+/// the file where it wasn't taken yet, which has to be the same version still. `None` when nothing says it any more, or the
+/// region isn't of a file of its own ([`identity_of`]). (Not of the region: its pointers were fixed there, if it isn't at
+/// its base address.)
 pub fn bytes_of(path: &str, root: usize) -> Option<[u8; 32]> {
-    let (read, at, size) = {
+    let (id, _) = identity_of(path, root)??;
+    let read = {
         let t = shared().read().unwrap_or_else(|e| e.into_inner());
         let r = t.get(&slean_olean::archive::path_key(path.as_bytes()))?;
-        (r.root == root).then(|| (r.read.clone(), r.buffer, r.size))?
+        (r.root == root).then(|| r.read.clone())?
     };
-    if read.digest.is_some() {
-        return read.take_digest();
-    }
-    // (the one import of a `lean`, whose regions are mapped, and not asked to be known again)
-    // SAFETY: the region's bytes, which stay (spec 003 FR17).
-    let bytes = unsafe { std::slice::from_raw_parts(at as *const u8, size) };
-    Some(slean_base::hash::digest(bytes))
+    let taken = read.digest.is_some().then(|| read.take_digest()).flatten();
+    taken.or_else(|| crate::valid_cache::digest_file(path, &id))
 }
+
+/// spec 043 FR25: the seal at the end of the region file `path`, and what it says, this user's word for what is in the
+/// file; or what stock Lean says of a file that is no region file, and else why slean reads no such snapshot.
+pub fn seal_of(path: &str) -> Result<(String, Vec<String>), String> {
+    let e = |what: &str, e: std::io::Error| {
+        let e = slean_base::os_error::text(&e);
+        format!("failed to {what} file '{path}': {e}")
+    };
+    let file = std::fs::File::open(path).map_err(|x| e("open", x))?;
+    let size = file.metadata().map_err(|x| e("stat", x))?.len();
+    let header = Header::of(&file, size).map_err(|x| e("read", x))?;
+    header.map_err(|w| w.at(path))?;
+    let why = |why: &str| format!("failed to read '{path}': {why}");
+    let seal = slean_olean::seal::end_of(&file, size as usize).map_err(|x| e("read", x))?;
+    let seal = seal.ok_or_else(|| why(OF_NO_SAVE))?;
+    let key = slean_olean::seal::key().map_err(|e| why(&e))?;
+    let said = slean_olean::seal::said_at_end(&key, &seal).map_err(why)?;
+    Ok((seal, said))
+}
+
+/// Why a snapshot isn't read that has no seal at its end, or one that says what this slean doesn't know.
+pub const OF_NO_SAVE: &str =
+    "it was cut short, or official Lean or another version of slean saved it: save it again";
 
 /// spec 011 FR32: whether the file `path`, of key `key`, is what it was at the read `read`, and so holds
 /// the bytes it held: `None` when its identity doesn't tell, being the same, and its bytes' digest does. A
@@ -717,6 +709,7 @@ fn shared_note(key: u128, at: u64, read: Read, deps: &[RegionView], loaded: &Loa
         size: loaded.size,
         base_addr: loaded.base_addr,
         is_mmap: loaded.is_mmap,
+        sealed: loaded.sealed.clone(),
     };
     let mut t = shared().write().unwrap_or_else(|e| e.into_inner());
     t.insert(key, region);
@@ -991,14 +984,6 @@ pub unsafe fn read_file_with(
             if later {
                 leave(path, key, l.root as usize, &read, false);
             }
-            // (what's in memory isn't what the file holds: its code's addresses are this process's)
-            let read = match l.sealed {
-                Some(of) => Read {
-                    digest: Some(Digest::new(Some(Some(of)), bytes)),
-                    ..read
-                },
-                None => read,
-            };
             Some((l, read))
         })
     };
@@ -1331,19 +1316,19 @@ unsafe fn finish(
     let mut policy = policy;
     let mut sealed = None;
     if sections.code && !policy.allow_code {
-        let said =
-            slean_olean::seal::key().and_then(|key| slean_olean::seal::said(&key, path.as_ref()));
-        let of = || digest.unwrap_or_else(|| slean_base::hash::digest(bytes));
-        sealed = said.ok().and_then(|said| {
-            let of = of();
-            (said.first() == Some(&slean_olean::seal::holds(&of))).then_some(of)
+        let its = slean_olean::seal::split_end(bytes).and_then(|(region, seal)| {
+            let key = slean_olean::seal::key().ok()?;
+            let said = slean_olean::seal::said_at_end(&key, seal).ok()?;
+            let of = slean_olean::seal::holds(&slean_base::hash::digest(region));
+            (said.first() == Some(&of)).then(|| seal.into())
         });
-        if sealed.is_none() {
+        if its.is_none() {
             return fail(format!(
-                "{REFUSED}: a version {} region (closures) that this user's slean did not save",
+                "{REFUSED}: a version {} region (closures) that this user's slean did not save, or changed since",
                 header.version
             ));
         }
+        sealed = its;
         policy = Policy::SEALED;
     }
     // The closure table (8-byte offsets), read in place: one entry per closure.

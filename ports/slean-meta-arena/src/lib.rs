@@ -585,16 +585,19 @@ pub fn thrown(e: &Stop) -> Option<bool> {
 /// Whether `try … catch _` catches `e`: an exception of Lean's that is no runtime one (the host forgets the
 /// one it kept). The engine's own declines are no exceptions of `Meta`'s.
 pub fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &Stop) -> bool {
-    match e {
-        Stop::Throws(_) | Stop::Stuck => true,
-        Stop::Lean { runtime } => {
-            if !runtime {
-                C::forget_exception(chk);
-            }
-            !runtime
-        }
-        Stop::Declined(_) => false,
+    let caught = catches(e);
+    if caught && thrown(e).is_some() {
+        C::forget_exception(chk);
     }
+    caught
+}
+
+/// The same, for a `catch` that throws `e` again.
+pub(crate) fn catches(e: &Stop) -> bool {
+    matches!(
+        e,
+        Stop::Throws(_) | Stop::Stuck | Stop::Lean { runtime: false }
+    )
 }
 
 /// Stack-allocated application argument buffer (zero heap allocation for applications of <= 12
@@ -913,6 +916,8 @@ pub struct Made {
     pub ty: ExprId,
     /// `MetavarDecl.userName`: its telescope's binder's, or none.
     pub user_name: NameId,
+    /// How many of the engine's there were when it was made: the next one with this number takes its place ([`MCtx::created_mark`]).
+    pub place: usize,
 }
 
 /// `PostponedEntry`: a universe level constraint `lhs =?= rhs` the engine postponed.
@@ -1345,7 +1350,8 @@ impl ReservedLevel {
 /// write-back declares only the ones Meta would have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Created {
-    mvars: usize,
+    /// The metavariables.
+    pub mvars: usize,
     levels: usize,
 }
 
@@ -2231,13 +2237,14 @@ impl MCtx {
         let term = st.mk_mvar(n);
         let mvar_index = self.counters.mvars;
         self.counters.mvars += 1;
-        self.created.push(self.mvars.len() as u32);
         self.created_indices.push(Made {
             term,
             index: mvar_index,
             ty,
             user_name: NameId::ANONYMOUS,
+            place: self.created.len(),
         });
+        self.created.push(self.mvars.len() as u32);
         self.by_term.insert(term, self.mvars.len());
         self.mvars.push(MVarDecl {
             term,
@@ -2894,53 +2901,44 @@ pub trait ArenaCtx: ReduceCtx {
         decline("reduceNative?: no compiled code to run")
     }
 
-    /// Whether the question's options ask for what `isDefEq` traces in `class` (false on normal runs: single predicted
-    /// branch, zero tracing overhead).
-    fn traces(_chk: &Checker<'_, Self>, _class: crate::trace::Class) -> bool {
-        false
+    /// What the question's options ask to be traced: nothing, in nearly every run.
+    fn asked(_chk: &Checker<'_, Self>) -> crate::trace::Asked {
+        crate::trace::Asked::default()
     }
 
-    /// Appends a [`crate::trace::DefEqTraceEvent`], where its class is asked for ([`ArenaCtx::traces`]).
-    fn defeq_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::DefEqTraceEvent) {}
-
-    /// Whether they ask for `trace.Meta.isLevelDefEq*`.
-    fn level_tracing(_chk: &Checker<'_, Self>) -> bool {
-        false
+    /// Whether they ask for `class` (one test).
+    fn traces(chk: &Checker<'_, Self>, class: crate::trace::Class) -> bool {
+        Self::asked(chk).has(class)
     }
 
-    /// Appends a [`crate::level::LevelTraceEvent`] when [`ArenaCtx::level_tracing`] is true.
-    fn level_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::level::LevelTraceEvent) {}
+    /// Keeps what was traced, in the order it comes in.
+    fn trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::Event) {}
+
+    /// Keeps the exception `stop`, which has just been thrown, for what's traced to say.
+    fn keep_exception(_chk: &mut Checker<'_, Self>, _stop: &Stop) -> crate::trace::Exception {
+        crate::trace::Exception(0)
+    }
+
+    /// `k`, or `None` where it throws anything (`MonadAlwaysExcept`), a limit's exception too. What ended the question before
+    /// stays as it is.
+    fn always_catch<T>(
+        chk: &mut Checker<'_, Self>,
+        k: impl FnOnce(&mut Checker<'_, Self>) -> R<T>,
+    ) -> R<Option<T>> {
+        match k(chk) {
+            Err(stop) if caught(chk, &stop) => Ok(None),
+            r => r.map(Some),
+        }
+    }
 
     /// Writes the report of a `panic!` of Lean's code (`panicCore`).
     fn report_panic(_report: &'static str) {}
 
-    /// Whether [`ArenaCtx::app_builder_trace_push`] wants its events.
-    fn app_builder_tracing(_chk: &Checker<'_, Self>) -> bool {
-        false
-    }
-
-    /// Whether the question records events of any kind: then they get the local context they're in
-    /// ([`crate::synth::trace_context`]).
-    fn records_traces(_chk: &Checker<'_, Self>) -> bool {
-        false
-    }
-
-    /// Takes the last event back where it's a [`crate::trace::DefEqTraceEvent::BindingEnter`]: nothing was traced in that
+    /// Takes the last event back where it's a [`crate::trace::Event::Context`]: nothing was traced in that
     /// context.
     fn take_back_empty_context(_chk: &mut Checker<'_, Self>) -> bool {
         false
     }
-
-    /// Whether `trace.Meta.Tactic.subst` is on.
-    fn subst_tracing(_chk: &Checker<'_, Self>) -> bool {
-        false
-    }
-
-    /// Appends a [`crate::trace::SubstEvent`].
-    fn subst_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::SubstEvent) {}
-
-    /// Appends a [`crate::trace::AppBuilderEvent`].
-    fn app_builder_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::AppBuilderEvent) {}
 }
 
 /// The class of `e` under `Expr.eqv`, which compares binder names and binder infos alike (Lean's

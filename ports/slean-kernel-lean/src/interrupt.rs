@@ -16,6 +16,7 @@
 use lean_obj::Obj;
 use slean_base::sync::OnceLock;
 use slean_kernel::Limit;
+use slean_kernel::nbe::SUCCESSOR_STACK;
 use std::cell::{Cell, RefCell};
 
 thread_local! {
@@ -113,6 +114,10 @@ pub(crate) fn limits() -> slean_kernel::nbe::Limits<'static> {
             None => unlimited.poll_every,
         },
         rec_depth: rec_depth_budget(),
+        // (By the stack that Lean's threads are given, which says how far Lean's kernel gets, and not by what this one has
+        // left: the same whichever thread the check is made on, spec 014 FR94.)
+        successors: (slean_rt::init::thread_stack_size() / SUCCESSOR_STACK)
+            .max(unlimited.successors),
     }
 }
 

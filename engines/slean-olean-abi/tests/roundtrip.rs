@@ -425,7 +425,7 @@ fn fresh_objects_round_trip() {
         lean_dec(handle);
         assert_eq!(std::fs::read(&f3).unwrap()[5], 3, "format v3");
         // spec 017 FR22: Lean's reader reads the v3/v4 region back as this user's own snapshot
-        // (sealed when saved); a copy of it (another identity, no seal) is refused, and
+        // (sealed when saved), a copy of it too, but none with a byte changed or without its seal; and
         // the sealed policy reads it, code pointer and captured values kept.
         let own = io_value(lean_compacted_region_read(fname3, deps))
             .expect("this user's own snapshot reads");
@@ -433,15 +433,7 @@ fn fresh_objects_round_trip() {
         lean_inc(region);
         lean_dec(own);
         lean_dec(io_value(lean_compacted_region_free(region)).unwrap());
-        let copy = f3.with_extension("copy");
-        std::fs::copy(&f3, &copy).unwrap();
-        let fcopy = mk_str(copy.to_str().unwrap());
-        let refused = io_value(lean_compacted_region_read(fcopy, deps)).unwrap_err();
-        lean_dec(fcopy);
-        assert!(
-            refused.contains(slean_olean_abi::reader::REFUSED),
-            "{refused}"
-        );
+        only_whole_copies_are_read(&f3, deps);
         let l = slean_olean_abi::reader::read_file_with(
             f3.to_str().unwrap(),
             vec![],
@@ -489,6 +481,49 @@ fn test_pack_resolve(dep: u16, table: u8, row: u32) -> Result<usize, String> {
         .get(i as usize)
         .copied()
         .ok_or_else(|| format!("no row {row}"))
+}
+
+/// spec 017 FR22, spec 043 FR25: the region file `saved`, over `deps`, which this user's slean sealed at its end, is read
+/// from a copy too, and from none with a byte of it changed, its seal's too, or without its seal.
+///
+/// # Safety
+/// `deps` is a live `Array CompactedRegion` (borrowed).
+unsafe fn only_whole_copies_are_read(saved: &std::path::Path, deps: *mut lean_object) {
+    let copy = saved.with_extension("copy");
+    // SAFETY: a new string, which is given back below.
+    let fcopy = unsafe { mk_str(copy.to_str().unwrap()) };
+    let read = |bytes: &[u8]| {
+        std::fs::write(&copy, bytes).unwrap();
+        // SAFETY: live objects, and what's read is freed at once.
+        unsafe {
+            io_value(lean_compacted_region_read(fcopy, deps)).map(|pair| {
+                let region = lean_ctor_get(pair, 1);
+                lean_inc(region);
+                lean_dec(pair);
+                lean_dec(io_value(lean_compacted_region_free(region)).unwrap());
+            })
+        }
+    };
+    let bytes = std::fs::read(saved).unwrap();
+    read(&bytes).expect("a whole copy");
+    let (region, seal) = slean_olean::seal::split_end(&bytes).expect("a seal at its end");
+    assert!(seal.lines().count() >= 2);
+    let refused = |bytes: &[u8], what: &str| {
+        let why = read(bytes).expect_err(what);
+        assert!(
+            why.contains(slean_olean_abi::reader::REFUSED),
+            "{what}: {why}"
+        );
+    };
+    refused(region, "without its seal");
+    let in_data = slean_olean::header::HEADER_SIZE + 16;
+    for at in [in_data, region.len() - 1, region.len(), region.len() + 65] {
+        let mut changed = bytes.clone();
+        changed[at] ^= 1;
+        refused(&changed, &format!("byte {at} changed"));
+    }
+    // SAFETY: the test's own string.
+    unsafe { lean_dec(fcopy) };
 }
 
 /// spec 017 FR54: a snapshot refers to the persistent objects a pack's rows built (the hook
@@ -562,16 +597,8 @@ fn pack_row_references_round_trip() {
         lean_inc(region);
         lean_dec(pair);
         io_value(lean_compacted_region_free(region)).unwrap();
-        // A region holding pack references that this user's slean did not seal is refused (a
-        // copy: another identity, no seal), whatever its references.
-        let copy = f.with_extension("copy");
-        std::fs::copy(&f, &copy).unwrap();
-        let fcopy = mk_str(copy.to_str().unwrap());
-        let refused = io_value(lean_compacted_region_read(fcopy, deps)).unwrap_err();
-        assert!(
-            refused.contains(slean_olean_abi::reader::REFUSED),
-            "{refused}"
-        );
+        // A region holding pack references that this user's slean did not seal is refused, whatever its references.
+        only_whole_copies_are_read(&f, deps);
         // A data region (format 2: no closures, never sealed) holding them is refused too.
         let f2 = dir.join("refs2.olean");
         let fname2 = mk_str(f2.to_str().unwrap());
@@ -598,7 +625,6 @@ fn pack_row_references_round_trip() {
         );
         lean_dec(fname2);
         PACK_OBJECTS.lock().unwrap().clear();
-        lean_dec(fcopy);
         lean_dec(ctor);
         lean_dec(fname);
         lean_dec(deps);
@@ -815,7 +841,7 @@ fn a_region_saved_by_another_build_is_refused() {
 }
 
 /// spec 043 FR10: a region whose closures sit in a library this process has not loaded is refused
-/// (and the run reading the snapshot elaborates without it, spec 043 FR8).
+/// (and the run that was given the snapshot ends with that error, spec 043 FR8).
 #[test]
 fn a_region_needing_a_library_not_loaded_is_refused() {
     init();

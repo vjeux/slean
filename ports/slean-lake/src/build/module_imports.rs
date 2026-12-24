@@ -2791,6 +2791,7 @@ fn put_restored(
         }),
     };
     forget()?;
+    slean_pack::install::let_go(dst);
     slean_base::replace::replace_with(dst, |part| std::fs::copy(src, part).map(|_| ()))?;
     let Some(hash) = hash else {
         return forget();

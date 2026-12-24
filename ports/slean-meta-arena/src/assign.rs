@@ -163,7 +163,7 @@ impl CheckCtx {
                 Piece::Text(" @ "),
                 Piece::Term(self.mvar),
                 Piece::Text(" "),
-                Piece::Terms(self.fvars.clone()),
+                Piece::list(&self.fvars),
                 Piece::Text(" := "),
                 Piece::Term(self.rhs),
             ]
@@ -724,7 +724,7 @@ fn check_types_and_assign<C: ArenaCtx>(
     let [mty, vty] = match types {
         [Ok(mty), Ok(vty)] => [mty, vty],
         [Err(stop), _] | [_, Err(stop)] => {
-            C::defeq_trace_push(chk, trace::DefEqTraceEvent::Lost);
+            C::trace_push(chk, trace::Event::Lost);
             return Err(stop);
         }
     };
@@ -972,7 +972,7 @@ fn trace_assigned<C: ArenaCtx>(
             Piece::Text(before),
             Piece::Term(mvar),
             Piece::Text(" "),
-            Piece::Terms(args.to_vec()),
+            Piece::list(args),
             Piece::Text(" := "),
             Piece::Term(v),
         ]

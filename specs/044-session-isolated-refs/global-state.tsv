@@ -271,6 +271,7 @@ slean-ir	code	INTERNER	static	immutable	function names interned by content, read
 slean-ir	code::met_worlds	MET	lock	process	spec 015 FR73: the number of each module's world this process met, by the whole key: numbers are only compared, by themselves and by their keys, and two are equal when the keys are
 slean-ir	code::new_number	GIVEN	atomic	process	spec 015 FR75: the numbers given to codes, never one twice: only compared with each other
 slean-ir	decode::persistent_names	C	lock	immutable	decoded names of persistent objects by address, forgotten when their regions are released: the same name whatever ran before
+slean-ir	exe_link::by_lld	VERSIONS	lock	immutable	which version of `lld` a C compiler of the host finds, by the compiler: the machine's, the same whatever ran before (spec 035 FR43)
 slean-ir	exe_link::library_symbols	CACHE	lock	immutable	the symbols of the toolchain's libraries, by path: the toolchain's files, the same whatever ran before
 slean-ir	exe_link::static_symbols	CACHE	lock	immutable	the symbols of the toolchain's static libraries, by directory: the toolchain's files, the same whatever ran before
 slean-ir	fileenv::shared_image	IMAGES	static	immutable	the IR images of module paths, kept while used and a few after (spec 015 FR55's open cache; the toolchain's files): the same image whatever ran before
@@ -2431,22 +2432,26 @@ slean-olean-abi	reader::shared	S	lock	immutable	the regions this process read, b
 slean-olean-abi	reader::validated	V	lock	immutable	the validated regions by where their bytes are, which stay: the same validation whatever ran before
 slean-olean-abi	validate	LAST	thread-local	thread	a buffer that this thread's walks of files read into, holding nothing between uses
 slean-oracle	corpus::cmd_dir	PRUNED	once	subprocess-only	prunes the oracle's command directory once, in the oracle's own process (a test tool; no session runs there)
+slean-oracle	modules::the_reference_writes_it_too	ASKED	lock	subprocess-only	how many modules this run asked stock Lean again for, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	olean_store	DIR	once	subprocess-only	the oracle's store directory, set once, in the oracle's own process (a test tool; no session runs there)
+slean-oracle	process	CRASHED	atomic	subprocess-only	in how many of the oracle's runs a process crashed, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	HELPER_READY	atomic	subprocess-only	whether the oracle's binary acts as its exec helper, in the oracle's own process (a test tool; no session runs there)
+slean-oracle	process	PIPED	lock	subprocess-only	where each program that the oracle talks to says that it crashed, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	RUNNING	lock	subprocess-only	the process groups the oracle runs, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process::perf_here	HERE	once	subprocess-only	whether `perf stat` counts here, asked once, in the oracle's own process (a test tool; no session runs there)
+slean-oracle	process::spawn_piped	STARTED	atomic	subprocess-only	how many programs the oracle talked to, for a file's name, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	rebuilds::run_side	STOCK_RUNS	lock	subprocess-only	which scenarios' stock runs are being made, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	workers	IDLE	lock	subprocess-only	signals an idle oracle worker, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	workers	PLAN	once	subprocess-only	the oracle's worker plan, made once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	workers	POOL	lock	subprocess-only	the oracle's worker pool, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	workers::children_of	SCAN	lock	subprocess-only	the oracle's scan of its children, in the oracle's own process (a test tool; no session runs there)
-slean-pack	install::Raw::pack	PACKS	static	process	the packs that the process has open, by the file's place and version (spec 017 FR74): the same pack whatever ran before
 slean-pack	adapter::package_parts	KNOWN	lock	immutable	a pack's modules' parts, by spec 017 FR74's key: the same parts whatever ran before
 slean-pack	format::schema	CONST	static	immutable	constant data, no interior mutability
 slean-pack	format::schema	VALUE	static	immutable	constant data, no interior mutability
 slean-pack	held::content	MEMO	lock	immutable	a module's content (Lake's hashes of its part files, spec 017 FR48), by spec 017 FR74's key: the same whatever ran before
 slean-pack	ilean	HELD	lock	immutable	the .ilean sections read, by pack path, each with its file's stamp (read again when it changed): the same sections whatever ran before
 slean-pack	ilean::held_of	LOADING	lock	process	one .ilean reader at a time
+slean-pack	install	PACKS	static	process	the packs that the process has open, by the file's place and version (spec 017 FR74): the same pack whatever ran before
 slean-pack	install::found	FOUND	lock	process	which unpacked copies of packs this process has compared whole with their seals, by version (spec 017 FR52): another comparison would say the same
 slean-pack	install::in_memory	KEPT	lock	immutable	raw packs in the process's memory by content id, kept for its life: the same bytes whatever ran before
 slean-pack	lake_traces	PACKS	lock	immutable	packs' records by path, a package pack's by its file's identity: the same records whatever ran before
@@ -2692,7 +2697,6 @@ slean-lean	meta::arena::meta_tiers	KEPT	thread-local	thread	the state of the cal
 slean-lean	meta::arena::simp_native::foreign	IN_CLOSURE	thread-local	thread	how many Lean closures the native simp engine runs on this thread
 slean-lean	meta::arena::simp_native::foreign	THROWN	thread-local	thread	the state of the call running on this thread (the exception a closure the native simp ran threw, which unwinds the engine and which the run's caller takes and throws, or which a try-catch of Lean's simp the engine follows forgets)
 slean-lean	meta::arena::simp_native::foreign	EQNS	thread-local	thread	the state of the call running on this thread (the equation theorems of constants and matchers as their realization found them for the native simp's top-level call, forgotten when the next top-level call starts)
-slean-lean	meta::arena::simp_native::foreign	CONGR_REALIZED	thread-local	thread	the state of the call running on this thread (the congr_simp theorems whose reserved name action ran for the native simp's top-level call, made or not, which mkCongrSimpForConst? then answers none for; forgotten when the next top-level call starts)
 slean-lean	meta::arena::simp_native::foreign	NESTED_CACHE	thread-local	thread	the state of the call running on this thread (per closure call the native simp runs, innermost last: the Simp.State reference the closure runs in and the cache entries the native calls answered in that state added, which the engine takes in after the closure)
 slean-lean	parser::safe::extension	PARSER_ENV_CACHE	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the scoped caches of parse_command, each popped on Drop
 slean-leanobj	abstract_	ABSTRACT_TABLES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (abstract's tables)

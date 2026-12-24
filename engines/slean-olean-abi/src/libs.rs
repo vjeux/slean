@@ -24,25 +24,28 @@ pub fn loaded_libs() -> Vec<LibInfo> {
     libs
 }
 
-/// The libraries (of `libs`, sorted) containing the code pointers `funs` (`used_libs`).
 /// spec 043 FR10: what a region's library table records beside a library's name, its file's
 /// identity. A library linked again at the same
 /// path, such as a plugin after an edit, then refuses a region
 /// saved against the one before: its closures' code moved by the base address alone would land
-/// elsewhere in the new code. The program itself (an empty name) is the running executable: a
-/// snapshot saved by another build of slean is refused rather than read with its closures pointing
-/// into other code (it crashed `--incr-load`). A library's file is the one this process loaded, and the
-/// program's the one that runs, not what is at their paths by now. None for a file that cannot be read.
+/// elsewhere in the new code. The program itself (an empty name) is known by what the linker wrote into it to tell that
+/// build from any other, so a copy of it is the same one, and so it is under another name (a hard link moves its file's
+/// time): a snapshot saved by another build of slean is refused rather than read with its closures pointing
+/// into other code (it crashed `--incr-load`). Where the linker wrote nothing (Windows) it's the file that runs. A library's
+/// file is the one this process loaded, not what is at its path by now. None for a file that cannot be read.
 pub fn library_identity(id: &str) -> Option<String> {
-    let file = if !id.is_empty() {
-        slean_base::natives::library_file(id)
-    } else if cfg!(target_os = "linux") {
+    if !id.is_empty() {
+        return slean_base::natives::library_file(id).map(|id| id.to_string());
+    }
+    let build = slean_os::objects::build_id();
+    let build = build.map(|id| id.iter().map(|b| format!("{b:02x}")).collect::<String>());
+    let file = || match cfg!(target_os = "linux") {
         // (the running file, also once another was moved to its path)
-        FileId::at(std::path::Path::new("/proc/self/exe"), true)
-    } else {
-        FileId::at(&std::env::current_exe().ok()?, true)
+        true => FileId::at(std::path::Path::new("/proc/self/exe"), true),
+        false => FileId::at(&std::env::current_exe().ok()?, true),
     };
-    file.map(|id| id.to_string())
+    let build = build.map(|id| format!("build {id}"));
+    build.or_else(|| file().map(|id| id.to_string()))
 }
 
 /// The identity a region's table gives a library whose own is not known ([`library_identity`]): no
@@ -58,6 +61,7 @@ pub fn split_library_id(id: &str) -> (&str, Option<&str>) {
     }
 }
 
+/// The libraries (of `libs`, sorted) containing the code pointers `funs` (`used_libs`).
 pub fn used_libs(
     libs: &[LibInfo],
     funs: impl Iterator<Item = usize>,
