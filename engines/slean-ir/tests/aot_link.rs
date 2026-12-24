@@ -287,3 +287,53 @@ fn closure_tail_calls_run_in_constant_stack() {
     assert_eq!(r, 2 * n);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 015 FR101: object code puts each function and data object in its own section, so a
+/// linker can drop what a program does not use.
+#[test]
+fn object_sections_are_per_function_and_per_data_object() {
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
+    let dir = std::env::temp_dir().join(format!("slean-ir-aot-sections-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Sec.lean"),
+        "@[noinline] def Sec.f (n : Nat) : Nat := n + 1\n\
+         @[noinline] def Sec.g (n : Nat) : Nat := n * 2\n\
+         def Sec.s : String := \"hello\"\n",
+    )
+    .unwrap();
+    run(Command::new(sysroot.join("bin").join("lean"))
+        .args(["-o", "Sec.olean", "Sec.lean"])
+        .current_dir(&dir)
+        .env("LEAN_PATH", &dir));
+    let olean = dir.join("Sec.olean").to_string_lossy().into_owned();
+    run(Command::new(&slean_ir)
+        .arg("aot")
+        .arg("--lean-path")
+        .arg(&dir)
+        .args(["--jobs", "1", "--out"])
+        .arg(dir.join("o"))
+        .arg("--lib")
+        .arg(dir.join("sec.so"))
+        .args(["--file", &olean])
+        .env("LEAN_SYSROOT", &sysroot));
+    let data = std::fs::read(dir.join("o").join("_main.o")).unwrap();
+    let file = cranelift_object::object::File::parse(&*data).unwrap();
+    use cranelift_object::object::read::{Object, ObjectSection};
+    let text = file
+        .sections()
+        .filter(|s| s.name().map(|n| n.starts_with(".text")).unwrap_or(false))
+        .count();
+    let data_sections = file
+        .sections()
+        .filter(|s| {
+            let n = s.name().unwrap_or_default();
+            n.starts_with(".data") || n.starts_with(".rodata")
+        })
+        .count();
+    assert!(text >= 2, "functions share a .text section: {text}");
+    assert!(data_sections >= 1, "no per-data-object section");
+    let _ = std::fs::remove_dir_all(&dir);
+}
