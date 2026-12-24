@@ -150,11 +150,6 @@ pub fn get_app_num_args(e: &Expr) -> usize {
     n
 }
 
-/// `e.getArg! i`.
-pub fn get_arg(e: &Expr, i: usize) -> Expr {
-    get_app_args(e).get(i).cloned().unwrap_or_else(default_expr)
-}
-
 /// `e.isAppOfArity n k`.
 pub fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
     is_const_of(get_app_fn(e), n) && get_app_num_args(e) == k

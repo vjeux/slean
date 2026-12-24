@@ -88,7 +88,7 @@ pub fn rename_inaccessibles(
         let shadowed = found.iter().any(|f| calls::name_beq(f, &user_name));
         if inaccessible || shadowed {
             let back = hs.last().cloned().unwrap_or_else(|| {
-                calls::lean_panic("index out of bounds");
+                calls::lean_panic("Error: index out of bounds");
                 Syntax::missing()
             });
             if let Some(h) = binder_ident(&back) {

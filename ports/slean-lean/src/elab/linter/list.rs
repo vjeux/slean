@@ -397,8 +397,7 @@ fn is_app_of(e: &Expr, n: &str) -> bool {
 
 /// `ty.getArg! 0`.
 fn first_arg(e: &Expr) -> Expr {
-    let n = crate::data::vocab::expr::get_app_num_args(e);
-    crate::data::vocab::expr_odb::more_entries::get_arg_bang(e, &lean_obj::Nat::small(0), &n)
+    crate::data::vocab::expr_odb::get_arg(e, 0)
 }
 
 /// `listVariablesLinter.run`'s body (`listVariablesLinter._lam_0`, under `withSetOptionIn`).

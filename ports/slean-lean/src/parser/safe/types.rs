@@ -736,12 +736,9 @@ pub fn with_cache_fn(
         m.set(LHS_PREC_FIELD, Nat::small(0).into_obj());
         m.set(ERROR_MSG_FIELD, LOption::<Error>::none().into_obj());
     });
+    // (Lean panics where the stack didn't grow by one and goes on: nothing uses the panic's value, so its compiled code leaves
+    // the panic out)
     let s = with_stack_drop(init_stack_sz, |s| run_owned(p, c, s), s);
-    assert_eq!(
-        s.stx_stack().raw().len(),
-        init_stack_sz + 1,
-        "withCacheFn: unexpected stack growth"
-    );
     let entry = ParserCacheEntry::mk(
         stack_back(s.stx_stack()),
         s.lhs_prec().clone(),

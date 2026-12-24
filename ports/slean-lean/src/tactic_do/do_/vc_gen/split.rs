@@ -5,8 +5,9 @@
 //! `splitWith` (their `MetaM` instances are below, for the Rust callers), and `rwIfOrMatcher`
 //! (its `rwIfWith`/`rwMatcher` callees are not reachable from Rust yet).
 
+use crate::data::vocab::expr_odb::get_arg;
 use crate::meta::imports::MetaResult;
-use crate::tactic_do::util::{get_app_args, is_app_of};
+use crate::tactic_do::util::is_app_of;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::elab::tactic::r#do::vc_gen::split::{SplitInfo, SplitInfoApi, SplitInfoView};
 use lean_types::lean::expr::{Expr, ExprView};
@@ -22,20 +23,11 @@ names! {
     DITE = "dite";
 }
 
-/// `e.getArg! i`.
-fn arg(e: &Expr, i: usize) -> Expr {
-    crate::data::vocab::expr_odb::get_arg_bang(
-        e,
-        &Nat::small(i),
-        &Nat::small(get_app_args(e).len()),
-    )
-}
-
 /// `SplitInfo.resTy info`: the result type of the split expression (for a matcher, `none` when
 /// it depends on the discriminants).
 pub fn res_ty(info: &SplitInfo) -> Option<Expr> {
     match info.view() {
-        SplitInfoView::Ite { e } | SplitInfoView::Dite { e } => Some(arg(e, 0)),
+        SplitInfoView::Ite { e } | SplitInfoView::Dite { e } => Some(get_arg(e, 0)),
         SplitInfoView::Matcher { matcher_app } => {
             let motive = matcher_app.motive();
             let n = matcher_app.to_matcher_info().discr_infos().len();
@@ -57,8 +49,8 @@ pub fn res_ty(info: &SplitInfo) -> Option<Expr> {
 pub fn alt_infos(info: &SplitInfo) -> Vec<(Nat, Expr)> {
     let two = |n, a, b| vec![(Nat::small(n), a), (Nat::small(n), b)];
     match info.view() {
-        SplitInfoView::Ite { e } => two(0, arg(e, 3), arg(e, 4)),
-        SplitInfoView::Dite { e } => two(1, arg(e, 3), arg(e, 4)),
+        SplitInfoView::Ite { e } => two(0, get_arg(e, 3), get_arg(e, 4)),
+        SplitInfoView::Dite { e } => two(1, get_arg(e, 3), get_arg(e, 4)),
         SplitInfoView::Matcher { matcher_app } => {
             let nums = crate::meta_match::match_::matcher_app::basic::exports::alt_num_params(
                 matcher_app.clone(),
@@ -133,7 +125,7 @@ pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: &Expr) -> MetaResult<Si
     use crate::m;
     let is_zero = *idx == Nat::small(0);
     if is_app_of(e, ITE.get()) || is_app_of(e, DITE.get()) {
-        let c = arg(e, 1);
+        let c = get_arg(e, 1);
         let c = if is_zero {
             c
         } else {
@@ -493,8 +485,8 @@ pub fn split_with(
     match info.view() {
         SplitInfoView::Ite { e } => {
             let u = crate::meta::infer_type::get_level(m, res_ty)?;
-            let c = arg(e, 1);
-            let h = arg(e, 2);
+            let c = get_arg(e, 1);
+            let h = get_arg(e, 2);
             if use_splitter {
                 let n = mk_fresh_user_name(m, N_H.get())?;
                 let t = with_local_decl_d(m, &n, c.clone(), |m, h| {
@@ -541,8 +533,8 @@ pub fn split_with(
         }
         SplitInfoView::Dite { e } => {
             let u = crate::meta::infer_type::get_level(m, res_ty)?;
-            let c = arg(e, 1);
-            let h = arg(e, 2);
+            let c = get_arg(e, 1);
+            let h = get_arg(e, 2);
             let n = mk_fresh_user_name(m, N_H.get())?;
             let t = with_local_decl_d(m, &n, c.clone(), |m, h| {
                 let fv = [h.clone()];

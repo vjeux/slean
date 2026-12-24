@@ -89,15 +89,13 @@ fn is_app_of(e: &Expr, n: &Name) -> bool {
     matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
 }
 
-/// `e.getArg! i n`: `e.getRevArg! (n - i - 1)`.
+/// `e.getArg! i n`.
 fn get_arg_bang(e: &Expr, i: usize, n: usize) -> Expr {
-    let args = e.get_app_args();
-    let rev = n.wrapping_sub(i).wrapping_sub(1);
-    if rev < args.len() {
-        args[args.len() - 1 - rev].clone()
-    } else {
-        calls::default_expr()
-    }
+    crate::data::vocab::expr_odb::get_arg_bang(
+        e,
+        &lean_obj::Nat::small(i),
+        &lean_obj::Nat::small(n),
+    )
 }
 
 /// `e.getBoundedAppFn k`: `e` without its last `k` arguments.

@@ -382,13 +382,13 @@ pub fn mk_to_expr_body(
             let mut rhs_args = Vec::new();
             for i in 0..num_params {
                 let a = mk_ident(&arg_names.get(i).cloned().unwrap_or_else(|| {
-                    crate::tactic::calls::lean_panic("index out of bounds");
+                    crate::tactic::calls::lean_panic("Error: index out of bounds");
                     crate::tactic::names::anonymous()
                 }));
                 ctor_args.push(hole(m));
                 let x = xs.get(i).cloned().unwrap_or_else(|| {
-                    crate::tactic::calls::lean_panic("index out of bounds");
-                    Expr::bvar(Nat::small(0))
+                    crate::tactic::calls::lean_panic("Error: index out of bounds");
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 });
                 rhs_args.push(mk_arg(m, &x, &a)?);
             }
@@ -396,8 +396,8 @@ pub fn mk_to_expr_body(
                 let a = mk_ident(&crate::env::core_m_ops::mk_fresh_user_name(m.inner_mut(), N_A.get().clone())?);
                 ctor_args.push(a.clone());
                 let x = xs.get(num_params + i).cloned().unwrap_or_else(|| {
-                    crate::tactic::calls::lean_panic("index out of bounds");
-                    Expr::bvar(Nat::small(0))
+                    crate::tactic::calls::lean_panic("Error: index out of bounds");
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 });
                 rhs_args.push(mk_arg(m, &x, &a)?);
             }
@@ -556,7 +556,7 @@ fn add_levels(m: &mut MetaM<'_>, ind_val: &InductiveVal, binder: &Syntax) -> Met
 /// `ToLevel` instance argument per universe parameter.
 pub fn mk_aux_function(m: &mut MetaM<'_>, ctx: &Context, i: usize) -> MetaResult<Syntax> {
     let aux_fun_name = ctx.aux_fun_names().get(i).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let ind_val = ctx
@@ -764,7 +764,7 @@ pub fn mk_instance_cmds(
 /// `mkToExprInstanceCmds declNames`: the functions and the instances.
 pub fn mk_to_expr_instance_cmds(t: &mut TermM<'_>, decl_names: &[Name]) -> MetaResult<Vec<Syntax>> {
     let first = decl_names.first().cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let ctx = u::mk_context(t, N_TO_EXPR_CLASS.get(), "toExpr", &first, true)?;
