@@ -41,6 +41,15 @@ The rules every contributor follows, recorded as a spec so they have one authori
   3. **A library without a reason.** `libraries.tsv` says for each library that slean ships with what it decides for slean and what says that the answer is right.
 
   What the check can't find is the same thing under another name and in other words, so the reader of a commit (FR17) MUST ask of each new function whether slean has it already.
+- **FR19 — An optimization lands only with a proof (DEC-14).** *(review)* A change made for speed or memory that gets an answer in another way than before (a cache, a shortcut, another order, another algorithm, other machine code, memory that is shared or used again) MUST come with a proof in Lean, on Lean's standard axioms alone, that its answer is the right one for every input, and with a tie from that proof to the code that runs. The commit's message MUST name the theorem and the tie. Where one of the two is missing, the change stays out, whatever it gains. Tests that fail on the version before, and the same files in stock Lean (FR17), come on top and don't take the proof's place. By kind:
+  1. **A pass of the compiler's:** a check, proved in Lean, of each function's finished code. A function that it doesn't accept is compiled as Lean's compiler gave it (spec 048 FR9), and no switch turns the check off.
+  2. **Machine code in place of a call into the runtime:** a proof that the instructions give, for all operands, what the function's definition gives.
+  3. **A function of Lean's library or of the runtime, written otherwise:** a proof that its algorithm, written in Lean, equals Lean's own definition for all inputs, and the Rust code held against that model on every kind of value.
+  4. **The allocator, locks and threads:** a proof about the protocol's model, for any number of threads and steps, and the code held against the model's steps.
+  5. **A cache or a shortcut in the kernel or in `Meta`:** a proof that the answer it gives is the one that would be computed now, and the code held against the model.
+  6. **What only chooses between ways that are each right** (a limit or a heuristic: what gets inlined, when something is compiled, how many threads): no proof, but numbers, and the message says that every way it can choose is one of those that are covered.
+
+  A model that nothing holds against the code proves nothing of the code. A change that leaves the computation as it was (a copy fewer, a table that begins larger) needs no proof, and its message says that it is one. What slean had before this rule is listed with what holds it, and gets its proof in that order, the most dangerous first; one that gives a wrong answer goes at once.
 
 ## Verification plan
 
@@ -64,6 +73,7 @@ The rules every contributor follows, recorded as a spec so they have one authori
 | FR16 | `review: a change that weakens soundness or stock-Lean equivalence does not land, whatever it gains; the trusted core holds no unsealed cross-environment cache, rc-0 heuristic, lossy boundary cast, string sentinel, error-swallowing or bounded-step fallback; rewritten engines match stock Lean line by line, with approved differences in DIFFERENCES.md; soundness fixes reach every version branch` | review |
 | FR17 | `only_a_checked_commit_lands` (xtask land, spec 004 FR79) | unit, every landing |
 | FR18 | xtask one_answer `the_workspace_answers_each_question_once`, `a_question_s_word_is_found_however_it_is_imported`, `what_only_looks_like_a_question_s_word_is_left_alone`, `strings_numbers_and_methods_are_found`, `a_version_s_branch_has_a_list_of_its_own`, `a_list_only_becomes_shorter`, `a_second_function_for_one_declaration_of_lean_s_is_refused`, `a_function_with_an_old_one_s_name_and_words_is_refused`, `a_second_type_with_the_same_parts_is_refused`, `two_copies_need_a_reason`; `xtask one-answer` (pre-push) | unit, every push |
+| FR19 | `review: the message of a commit made for speed or memory names the theorem and what holds the code to it, or says that the computation is as it was`; `xtask proof-check` (every proof of the tree: no gap, the standard axioms alone); `xtask oracle ir-ownership` (kind 1: spec 048 FR4, FR8) | review, the full check |
 
 ## Decision log
 
@@ -122,3 +132,13 @@ The first form was `cargo xtask verify`, which wrote a receipt into the commit's
 On Dec 23, 2026, vjeux: "Can you have a lane do a deep dive into all the things we implement and look for duplicate. We've been hit many times like gcd, the finding a function in a file... we need to end this once and for all", and on the list of 77 that came of it: "Omg this duplication is disgusting". Most of them had been added within two weeks, by somebody who didn't know of the first one. FR11 and FR13 forbade them already, but only a reader could see it. On the commits of Dec 17 to 22 the check refuses, among others, the two that gave `Meta` a `Nat.gcd` of its own, and the one that gave compiled programs their own search for a package's packs, by which `native_decide` proved `False` until Dec 21.
 
 Not taken: a list of all functions that look alike today (3,600 of them), since it would change with every landing. The check asks about what a push adds; the list of 77 takes care of what's there.
+
+### DEC-14 — An optimization is proved, or it stays out
+
+On Dec 24, 2026, vjeux: "Please have 5 lanes working on optimizations while the rest works on correctness issues. Make sure going forward all the optimizations are guaranteed to be correct". From Dec 21 on, more than twenty of slean's optimizations had been taken out, each after it had given a wrong answer, and nine of these had reached a proof of `False`. Each had passed the tests there were when it landed. A test says what the inputs do that somebody thought of, and these were wrong on the ones that nobody had: a function twelve calls deep, a constructor numbered 8, a value made by another module.
+
+The rule before this one (the coordinator, Dec 22) took any of three as enough: a check of the output, a design without the old mistake's cause, or a comparison with stock Lean at large scale. Only the first is left, and the check itself has to be proved.
+
+A proof about a model written by hand is half of it. slean had such proofs of its kernel, its allocator and its scheduler before, and what was wrong lay beside the models: a loop where the theorem had a straight list, a read that the theorem took for recorded. So the tie is asked for by name: the proved check runs on what was really made (spec 048), or the model runs beside the code on the same inputs, or the model is made from the code.
+
+The rule is for what comes from now on, as vjeux's words are. What slean had before it is listed, with what holds each piece, and is proved in the order of what a wrong answer would cost; a piece that gives one goes at once. Whether the rest must go if nobody proves it is vjeux's to decide (the coordinator asks him after release 1.13).
