@@ -558,6 +558,30 @@ fn an_overlay_keeps_its_substitutions_until_its_terms_go() {
     assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[r.raw()], &[]), None);
 }
 
+/// spec 014 FR8: what an overlay left behind is freed without a store made for it. (Red first: each took a new store, some
+/// 25 MB of mappings, which a thread made and gave back whenever it went on with another session.)
+#[test]
+#[cfg(target_os = "linux")]
+fn an_overlay_s_parts_are_freed_without_a_store() {
+    // (this thread's: the page faults that needed no disk)
+    let faults = || -> usize {
+        let stat = std::fs::read_to_string("/proc/thread-self/stat").unwrap();
+        let fields = stat.rsplit(')').next().unwrap();
+        fields.split_whitespace().nth(7).unwrap().parse().unwrap()
+    };
+    let base = Store::new().freeze();
+    let parts = || {
+        let mut l = base.local();
+        l.mk_name_str(NameId::ANONYMOUS, "u");
+        l.into_parts()
+    };
+    let all: Vec<_> = (0..1000).map(|_| parts()).collect();
+    let before = faults();
+    drop(all);
+    let more = faults() - before;
+    assert!(more < 1000, "{more} page faults");
+}
+
 /// spec 014 FR15: a store frozen and thawed around each check (as `lean` checks a file, one
 /// declaration at a time) keeps its index through both: what any round interned is found
 /// again by the frozen store's lookups, through an overlay on it, and by the thawed store's

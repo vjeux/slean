@@ -224,23 +224,7 @@ impl<'a> Local<'a> {
             (&[], &[])
         };
         // SAFETY: the overlay owns these entries; the vectors are cleared right after.
-        unsafe {
-            for e in strs {
-                e.free();
-            }
-            for e in lists {
-                e.free();
-            }
-            for e in &self.nats {
-                e.free();
-            }
-            for e in &self.mdatas {
-                e.free();
-            }
-            for e in &self.syntaxes {
-                e.free();
-            }
-        }
+        unsafe { free_entries(strs, lists, &self.nats, &self.mdatas, &self.syntaxes) };
     }
 
     fn push<T>(v: &mut Vec<T>, x: T) -> u32 {
@@ -248,6 +232,27 @@ impl<'a> Local<'a> {
         assert!(i < LOCAL_BIT as usize - 1, "slean-term local store is full");
         v.push(x);
         i as u32 | LOCAL_BIT
+    }
+}
+
+/// Frees the heap objects of an overlay's entries.
+///
+/// # Safety
+/// The entries are the overlay's own, each freed once, and nobody reads them any more.
+unsafe fn free_entries(
+    strs: &[StrEntry],
+    lists: &[ListEntry],
+    nats: &[BoxEntry<Natural>],
+    mdatas: &[BoxEntry<KVMap>],
+    syntaxes: &[BoxEntry<SyntaxNode>],
+) {
+    // SAFETY: the caller's.
+    unsafe {
+        strs.iter().for_each(|e| e.free());
+        lists.iter().for_each(|e| e.free());
+        nats.iter().for_each(|e| e.free());
+        mdatas.iter().for_each(|e| e.free());
+        syntaxes.iter().for_each(|e| e.free());
     }
 }
 
@@ -279,17 +284,18 @@ pub struct LocalParts {
 
 impl Drop for LocalParts {
     fn drop(&mut self) {
-        if self.strs.is_empty()
-            && self.lists.is_empty()
-            && self.nats.is_empty()
-            && self.mdatas.is_empty()
-            && self.syntaxes.is_empty()
-        {
-            return;
+        // (No store is made for it: a thread frees some at every change of its session, and a store maps and unmaps
+        // some 25 MB of tables, which stops every other thread of the process that asks for memory.)
+        // SAFETY: these entries were an overlay's, which gave them up; `from_parts` leaves none behind.
+        unsafe {
+            free_entries(
+                &self.strs,
+                &self.lists,
+                &self.nats,
+                &self.mdatas,
+                &self.syntaxes,
+            );
         }
-        // An overlay holding them frees their heap entries (its base is not read for that).
-        let empty = crate::Store::new().freeze();
-        drop(Local::from_parts(&empty, std::mem::take(self)));
     }
 }
 
