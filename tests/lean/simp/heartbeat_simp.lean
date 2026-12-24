@@ -12,7 +12,11 @@ tower are in a range per level that contains Lean's own count and excludes both 
 charges almost nothing and a uniform charge that makes plain applications dearer than Lean's.
 Applications charge by their arguments and telescopes by their binders, since that is where
 Lean's allocations are. Measured per level in stock Lean: `Nat.succⁿ y` simp 55, dsimp 92;
-`y + (y + … + y)` simp 176, dsimp 140. -/
+`y + (y + … + y)` simp 176, dsimp 140.
+
+Since Dec 24, 2026 a step charges three quarters of what Lean's takes, and the terms that slean makes for the methods of
+the call, which are Lean's here, don't count: per level 17, 35, 52 and 50. A tree of 2^20 leaves, which stock Lean's `simp`
+gives up at the default limit after 22 s, takes slean 32 s to its end. -/
 
 set_option maxRecDepth 100000
 
@@ -48,9 +52,9 @@ def simpAndDSimp (e : Expr) : MetaM (Nat × Nat) := do
   withLocalDeclD `y (mkConst ``Nat) fun y => do
     for n in [100, 1000] do
       let (s, d) ← simpAndDSimp (succTower n y)
-      report "simp succ" n s 30 60
-      report "dsimp succ" n d 40 105
+      report "simp succ" n s 14 60
+      report "dsimp succ" n d 30 105
     for n in [100, 400] do
       let (s, d) ← simpAndDSimp (← addTower y n)
-      report "simp add" n s 75 190
-      report "dsimp add" n d 55 150
+      report "simp add" n s 44 190
+      report "dsimp add" n d 42 150
