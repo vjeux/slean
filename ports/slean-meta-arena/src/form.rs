@@ -691,7 +691,7 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
     }
 
     fn is_read_only_or_synthetic_opaque(&mut self, m: ExprId) -> Result<bool, Self::Error> {
-        Ok(!crate::is_assignable(self, m))
+        Ok(!crate::is_assignable(self, m)?)
     }
 
     fn is_def_eq_stuck_ex(&self) -> bool {

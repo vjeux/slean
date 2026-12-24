@@ -1919,6 +1919,20 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk.ctx.decode_level_mvar_self(&mut chk.st, l)
     }
 
+    fn app_panic(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        part: slean_meta_arena::AppPart,
+    ) -> ExprId {
+        use crate::data::vocab::expr::{app_arg_bang, app_fn_bang};
+        let none = Expr::bvar(Nat::small(0));
+        // They report the panic.
+        let e = match part {
+            slean_meta_arena::AppPart::Fn => app_fn_bang(&none),
+            slean_meta_arena::AppPart::Arg => app_arg_bang(&none),
+        };
+        chk.ctx.dec.expr(&mut chk.st, e.as_obj())
+    }
+
     fn undeclared_level(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> u32 {
         if let TLevelView::MVar(n) = chk.st.level_view(l)
             && let Some(mctx) = &chk.ctx.dec.mctx

@@ -348,8 +348,6 @@ pub(crate) fn ensure_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelI
     }
 }
 
-/// `MVarId.isAssignable` for metavariable `m` under the current configuration (an unknown one is
-/// not).
 /// A variable of the checker's for a binder Meta opens with `mkFreshFVarId` (a `let` variable
 /// with `value`): the name it takes from Meta's generator skipped ([`MCtx::skip_name`]), and its
 /// index noted ([`MCtx::fvar_ngen`]), so that the variable is named as Meta's is wherever a term
@@ -380,12 +378,21 @@ pub(crate) fn take_fvar_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId) {
     }
 }
 
-pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> bool {
+/// `mvarId.getDecl`: the index of the metavariable `m`'s declaration. It throws where there's none.
+pub(crate) fn decl_index<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<usize> {
     ensure_mvar(chk, m);
+    match chk.ctx.mctx().decl_index(m) {
+        Some(i) => Ok(i),
+        None => error::throw(chk, Throw::UndeclaredMVar(m)),
+    }
+}
+
+/// `!(← mvarId.isReadOnlyOrSyntheticOpaque)`: whether the metavariable `m` may be assigned under the current configuration.
+pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    let i = decl_index(chk, m)?;
     let aso = chk.ctx.config().assign_synthetic_opaque;
     let mctx = chk.ctx.mctx();
-    mctx.decl(m)
-        .is_some_and(|d| !mctx.read_only_or_synthetic_opaque(d, aso))
+    Ok(!mctx.read_only_or_synthetic_opaque(&mctx.decls()[i], aso))
 }
 
 /// `withNewMCtxDepth k` (Lean/Meta/Basic.lean, `allowLevelAssignments := false`): `k` one depth
@@ -2370,6 +2377,15 @@ impl DefEqStop {
     }
 }
 
+/// A part of an application ([`ArenaCtx::app_panic`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppPart {
+    /// `e.appFn!`
+    Fn,
+    /// `e.appArg!`
+    Arg,
+}
+
 /// Host callbacks required by `slean-meta-arena` (`defeq`, `assign`, `infer`, `synth`, `simp`, `elab`).
 pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context.
@@ -2466,6 +2482,13 @@ pub trait ArenaCtx: ReduceCtx {
     /// `l` now has a declaration.
     fn decode_level_mvar(_chk: &mut Checker<'_, Self>, _l: LevelId) -> bool {
         false
+    }
+
+    /// `e.appFn!` or `e.appArg!` of an `e` that is no application: Lean's `panic!` is reported, and it goes on with the
+    /// default term, this one.
+    fn app_panic(chk: &mut Checker<'_, Self>, _part: AppPart) -> ExprId {
+        let c = chk.st.mk_name_from_dotted("_inhabitedExprDummy");
+        chk.st.mk_const(c, slean_term::LevelsId::EMPTY)
     }
 
     /// `(mctx.getLevelDecl l).depth` of the universe metavariable `l`, which the question's metavariable context doesn't

@@ -2063,12 +2063,8 @@ fn try_simp_congr_theorem<C: SimpHost>(
             return Ok(None);
         }
         let is_iff = is_app_of(chk, ty, name!("Iff"));
-        let (ExprView::App(tf, rhs), true) = (chk.st.expr_view(ty), true) else {
-            return decline("simp: a @[congr] theorem that is not a relation");
-        };
-        let ExprView::App(_, lhs) = chk.st.expr_view(tf) else {
-            return decline("simp: a @[congr] theorem that is not a relation");
-        };
+        let lhs = left_side(chk, ty);
+        let rhs = app_arg(chk, ty);
         let num_args = chk.st.app_num_args(lhs);
         let (ef, eargs) = chk.spine(e);
         let (e1, extra) = if eargs.len() > num_args {
@@ -2164,14 +2160,10 @@ fn process_congr_hypothesis<C: SimpHost>(
     // `forallTelescopeReducing hType`
     crate::synth::telescope_reducing(chk, h_ty, false, |chk, xs, body| {
         with_new_lemmas(chk, s, xs, |chk, s| {
-            let ExprView::App(bf, rhs) = chk.st.expr_view(body) else {
-                return decline("simp: a congruence hypothesis that is not a relation");
-            };
-            let ExprView::App(_, lhs) = chk.st.expr_view(bf) else {
-                return decline("simp: a congruence hypothesis that is not a relation");
-            };
+            let lhs = left_side(chk, body);
             let lhs = inst(chk, lhs);
             let r = simp(chk, s, lhs)?;
+            let rhs = app_arg(chk, body);
             let (m, zs) = chk.spine(rhs);
             let val = mk_lambda_fvars(chk, &zs, r.expr, false)?;
             if !with_meta_cfg(chk, s, |chk| crate::defeq::is_def_eq(chk, m, val))? {
@@ -2477,7 +2469,7 @@ fn try_auto_congr_theorem<C: SimpHost>(
     }
     let t = chk.instantiate_rev(ty, &subst);
     let Some((_, _, rhs)) = eq_q(chk, t) else {
-        return decline("simp: a congruence theorem that is not an equation");
+        return crate::error::panics(chk, NO_EQUATION);
     };
     let rhs = if has_cast {
         remove_unnecessary_casts(chk, rhs)
@@ -2972,6 +2964,31 @@ pub fn simp_match_discrs<C: SimpHost>(
     Ok(Some(r))
 }
 
+/// `tryAutoCongrTheorem?`'s `unreachable!`, for a congruence theorem of `mkCongrSimpCore?`'s that states no equation.
+const NO_EQUATION: &str = "PANIC at Lean.Meta.Simp.tryAutoCongrTheorem? Lean.Meta.Tactic.Simp.Types:911:61: unreachable code has been reached";
+
+/// `e.appFn!`, and what Lean goes on with after its panic where `e` is no application.
+fn app_fn<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    match chk.st.expr_view(e) {
+        ExprView::App(f, _) => f,
+        _ => C::app_panic(chk, crate::AppPart::Fn),
+    }
+}
+
+/// `e.appArg!`, as [`app_fn`].
+fn app_arg<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    match chk.st.expr_view(e) {
+        ExprView::App(_, a) => a,
+        _ => C::app_panic(chk, crate::AppPart::Arg),
+    }
+}
+
+/// `type.appFn!.appArg!`: the left side of a theorem's type. Lean doesn't look whether it's an equation.
+fn left_side<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> ExprId {
+    let f = app_fn(chk, ty);
+    app_arg(chk, f)
+}
+
 /// The answer of a call into Lean, or a decline `why` where the call could not be made.
 fn handed<T>(r: Option<T>, why: &'static str) -> R<T> {
     match r {
@@ -3289,9 +3306,7 @@ fn rewrite_no_index<C: SimpHost>(
             let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
             let ty = inst(chk, ty);
             let ty = chk.whnf(ty)?;
-            let Some((_, lhs, _)) = eq_q(chk, ty) else {
-                return decline("simp: a simp theorem that is not an equation");
-            };
+            let lhs = left_side(chk, ty);
             let extra = (num_args as usize).saturating_sub(chk.st.app_num_args(lhs));
             // `e.appArg!` past `e`'s arguments (its `reduceDT` form had more): Lean's panic.
             if extra > chk.st.app_num_args(e) {
@@ -3470,9 +3485,7 @@ fn instantiate_theorem<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> 
     let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
     let ty = inst(chk, ty);
     let ty = chk.whnf(ty)?;
-    let Some((_, lhs, _)) = eq_q(chk, ty) else {
-        return decline("simp: a simp theorem that is not an equation");
-    };
+    let lhs = left_side(chk, ty);
     Ok(ThmInst {
         val,
         xs,
@@ -3539,9 +3552,7 @@ fn try_theorem_core<C: SimpHost>(
         Some(p)
     };
     let ty2 = inst(chk, ty);
-    let Some((_, _, rhs)) = eq_q(chk, ty2) else {
-        unreachable!("an equation")
-    };
+    let rhs = app_arg(chk, ty2);
     let e_inst = inst(chk, e);
     if crate::defeq::eqv(chk, e_inst, rhs) {
         return Ok(None);

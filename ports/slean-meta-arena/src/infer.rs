@@ -280,7 +280,7 @@ pub fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId
     let tt = crate::funinfo::default_whnf(chk, tt)?;
     match chk.st.expr_view(tt) {
         ExprView::Sort(l) => Ok(l),
-        ExprView::MVar(_) if crate::is_assignable(chk, tt) => {
+        ExprView::MVar(_) if crate::is_assignable(chk, tt)? => {
             let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
             let sort_u = chk.st.mk_sort(u);
             chk.ctx.mctx_mut().assign(tt, sort_u);

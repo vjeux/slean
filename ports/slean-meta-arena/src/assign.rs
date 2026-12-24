@@ -567,13 +567,8 @@ fn assign_to_const_fun<C: ArenaCtx>(
     n: usize,
     new_mvar: ExprId,
 ) -> R<bool> {
-    if chk.ctx.mctx().decl_index(mvar).is_none() {
-        C::decode_mvar(chk, mvar);
-    }
-    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
-        return decline("assignToConstFun: a metavariable the question did not decode");
-    };
-    let ty = chk.ctx.mctx().decls()[idx].ty;
+    let ty = crate::infer::infer_type(chk, mvar)?;
+    let idx = crate::decl_index(chk, mvar)?;
     forall_bounded_telescope(chk, ty, n, |chk, xs, _| {
         if xs.len() != n {
             return Ok(false);
@@ -789,13 +784,9 @@ fn spine_mvars_admissible<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
             if let Some(da) = chk.ctx.mctx().delayed(e).cloned() {
                 return spine_mvars_admissible(chk, da.pending);
             }
-            if chk.ctx.mctx().decl(e).is_none() {
-                C::decode_mvar(chk, e);
-            }
-            match chk.ctx.mctx().decl(e) {
-                Some(d) => Ok(d.instance_typed || !crate::is_assignable(chk, e)),
-                None => decline("spineMVarsAdmissible: an unknown metavariable"),
-            }
+            // `mvarId.isInstanceTyped <||> mvarId.isReadOnlyOrSyntheticOpaque`
+            let idx = crate::decl_index(chk, e)?;
+            Ok(chk.ctx.mctx().decls()[idx].instance_typed || !crate::is_assignable(chk, e)?)
         }
         ExprView::App(f, _) => spine_mvars_admissible(chk, f),
         ExprView::Lam(_, _, b, _) => spine_mvars_admissible(chk, b),
@@ -992,23 +983,22 @@ fn instantiate_forall<C: ArenaCtx>(
 }
 
 /// `MVarId.checkedAssign mvar v` (Lean v4.36.0 `src/Lean/Meta/ExprDefEq.lean`,
-/// `checkedAssignImpl`): `v`, as `checkAssignment` fixes it, assigned to the unassigned `mvar`
-/// when the check succeeds.
+/// `checkedAssignImpl`): `v`, as `checkAssignment` fixes it, assigned to `mvar` when the check succeeds,
+/// whatever value it has.
 pub fn checked_assign<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, v: ExprId) -> R<bool> {
-    crate::ensure_mvar(chk, mvar);
-    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
-        return decline("checkedAssign: a metavariable the question did not decode");
-    };
-    if chk.ctx.mctx().value(mvar).is_some() {
-        return decline("checkedAssign: an assigned metavariable");
-    }
-    match check_assignment(chk, idx, mvar, &[], v)? {
-        Checked::Ok(v) => {
-            chk.ctx.mctx_mut().assign(mvar, v);
-            Ok(true)
+    let n = chk.st.expr(v);
+    // (`checkAssignment` takes such a value before it asks for the declaration.)
+    let v = if !n.has_expr_mvar() && !n.has_fvar() {
+        v
+    } else {
+        let idx = crate::decl_index(chk, mvar)?;
+        match check_assignment(chk, idx, mvar, &[], v)? {
+            Checked::Ok(v) => v,
+            Checked::Fail => return Ok(false),
         }
-        Checked::Fail => Ok(false),
-    }
+    };
+    chk.ctx.mctx_mut().assign(mvar, v);
+    Ok(true)
 }
 
 /// `assignConst mvar numArgs v`: `mvar := fun xs => v` for its type's first `numArgs` binders,
@@ -1122,12 +1112,7 @@ fn process_assignment_inner<C: ArenaCtx>(
     v: ExprId,
 ) -> R<bool> {
     let (mvar, mut args) = crate::app_spine_small(&chk.st, mvar_app);
-    if chk.ctx.mctx().decl_index(mvar).is_none() {
-        C::decode_mvar(chk, mvar);
-    }
-    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
-        return decline("processAssignment: a metavariable the question did not decode");
-    };
+    let idx = crate::decl_index(chk, mvar)?;
     let quasi = chk.ctx.config().quasi_pattern_approx;
     let mut use_quasi = false;
     let mut i = 0;
@@ -1216,14 +1201,11 @@ pub(crate) fn is_def_eq_mvar_self<C: ArenaCtx>(
     if is_def_eq_args(chk, mvar, a1, a2)? {
         return Ok(true);
     }
-    crate::ensure_mvar(chk, mvar);
-    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
-        return Ok(false);
-    };
+    let idx = crate::decl_index(chk, mvar)?;
     let d = chk.ctx.mctx().decls()[idx].clone();
     // (The arguments' comparison may have assigned it and then failed: Lean's `isAssignable`
     // doesn't ask, and the constant function takes that value's place.)
-    if !crate::is_assignable(chk, mvar) {
+    if !crate::is_assignable(chk, mvar)? {
         return Ok(false);
     }
     if d.num_scope_args as usize == a1.len() || chk.ctx.config().const_approx {

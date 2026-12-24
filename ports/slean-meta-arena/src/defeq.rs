@@ -16,7 +16,7 @@ use crate::funinfo::{default_whnf, fun_info, is_prop_type};
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
 use crate::offset::is_def_eq_offset;
 use crate::terms::head_const;
-use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, decline, inst};
+use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, inst};
 use slean_base::name;
 use slean_kernel::walk::Seen;
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
@@ -575,17 +575,12 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     if smv && let Some(s2) = expand_delayed_assigned(chk, sf, s) {
         return is_def_eq_quick(chk, t, s2);
     }
-    for (f, mv) in [(tf, tmv), (sf, smv)] {
-        if mv && chk.ctx.mctx().decl(f).is_none() && !C::decode_mvar(chk, f) {
-            return decline("isDefEqQuickOther: a metavariable the question did not decode");
-        }
-    }
     if tmv && smv && tf == sf {
         let ((_, ta), (_, sa)) = (chk.spine(t), chk.spine(s));
         return Ok(LB::of(is_def_eq_mvar_self(chk, tf, &ta, &sa)?));
     }
-    let t_ok = tmv && crate::is_assignable(chk, tf);
-    let s_ok = smv && crate::is_assignable(chk, sf);
+    let t_ok = tmv && crate::is_assignable(chk, tf)?;
+    let s_ok = smv && crate::is_assignable(chk, sf)?;
     if C::defeq_tracing(chk) {
         C::defeq_trace_push(
             chk,
@@ -731,22 +726,22 @@ fn ctor_of<C: ArenaCtx>(
 }
 
 /// `isAbstractedUnassignedMVar e`
-fn is_abstracted_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+fn is_abstracted_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
     match chk.st.expr_view(e) {
         ExprView::Lam(_, _, b, _) => is_abstracted_unassigned_mvar(chk, b),
         ExprView::App(f, _) => is_abstracted_unassigned_mvar(chk, f),
-        ExprView::MVar(_) => crate::is_assignable(chk, e) && chk.ctx.mctx().value(e).is_none(),
-        _ => false,
+        ExprView::MVar(_) => Ok(crate::is_assignable(chk, e)? && chk.ctx.mctx().value(e).is_none()),
+        _ => Ok(false),
     }
 }
 
 /// `isEtaUnassignedMVar e`
-fn is_eta_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+fn is_eta_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
     match eta_expanded(chk, e) {
         Some(m) if is_mvar(chk, m) => {
-            crate::is_assignable(chk, m) && chk.ctx.mctx().value(m).is_none()
+            Ok(crate::is_assignable(chk, m)? && chk.ctx.mctx().value(m).is_none())
         }
-        _ => false,
+        _ => Ok(false),
     }
 }
 
@@ -781,7 +776,7 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
             // `mkProjFn ctorVal us params j a`: the field's projection function applied.
             let proj = mk_proj_fn(chk, &cv, &us, &bargs[..np], j, a)?;
             let pt = crate::infer::infer_type(chk, proj)?;
-            if is_prop_type(chk, pt)? && !is_abstracted_unassigned_mvar(chk, bargs[i]) {
+            if is_prop_type(chk, pt)? && !is_abstracted_unassigned_mvar(chk, bargs[i])? {
                 continue;
             }
             if !is_def_eq(chk, proj, bargs[i])? {
@@ -1438,20 +1433,22 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
             postponed_ho.push(i);
         } else if p.bi == BinderInfo::Default {
             if p.is_prop
-                && !(is_abstracted_unassigned_mvar(chk, x) || is_abstracted_unassigned_mvar(chk, y))
+                && !(is_abstracted_unassigned_mvar(chk, x)?
+                    || is_abstracted_unassigned_mvar(chk, y)?)
             {
                 continue;
             }
             if !is_expr_def_eq_aux(chk, x, y)? {
                 return Ok(false);
             }
-        } else if is_eta_unassigned_mvar(chk, x) || is_eta_unassigned_mvar(chk, y) {
+        } else if is_eta_unassigned_mvar(chk, x)? || is_eta_unassigned_mvar(chk, y)? {
             if !crate::rules::first_pass_mvar_arg(chk, p.bi, x, y)? {
                 return Ok(false);
             }
         } else {
             if p.is_prop
-                && !(is_abstracted_unassigned_mvar(chk, x) || is_abstracted_unassigned_mvar(chk, y))
+                && !(is_abstracted_unassigned_mvar(chk, x)?
+                    || is_abstracted_unassigned_mvar(chk, y)?)
             {
                 continue;
             }
@@ -1578,7 +1575,7 @@ fn is_def_eq_singleton<C: ArenaCtx>(
     if !is_mvar(chk, sf) {
         return Ok(false);
     }
-    if !crate::is_assignable(chk, sf) {
+    if !crate::is_assignable(chk, sf)? {
         return Ok(false);
     }
     let ctor_e = chk.st.mk_const(ctor, ls);

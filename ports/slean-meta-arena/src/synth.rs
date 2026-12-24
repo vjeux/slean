@@ -2744,12 +2744,8 @@ fn with_context<C: SynthHost, T>(
 /// [`synth_inst_mvar`].
 fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) -> R<bool> {
     crate::trace(|| format!("synthPending {}", chk.pp(m)));
-    if chk.ctx.mctx().decl(m).is_none() {
-        C::decode_mvar(chk, m);
-    }
-    let Some(d) = chk.ctx.mctx().decl(m) else {
-        return crate::error::throw(chk, crate::Throw::UndeclaredMVar(m));
-    };
+    let idx = crate::decl_index(chk, m)?;
+    let d = &chk.ctx.mctx().decls()[idx];
     if d.kind == MVarKind::SyntheticOpaque {
         return Ok(false);
     }
