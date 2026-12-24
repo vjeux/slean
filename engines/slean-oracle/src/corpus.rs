@@ -2443,12 +2443,7 @@ pub fn cmd_step_spec(t: &CmdTask, s: &Step, bin: &Path, dir: &Path) -> Result<Sp
     Ok(spec)
 }
 
-fn run_cmd_side(ctx: &Ctx, item: &Item, t: &CmdTask, slean_side: bool) -> Result<CmdRun, String> {
-    run_cmd_side_with(ctx, item, t, slean_side, false).map(|(r, _)| r)
-}
-
-/// [`run_cmd_side`], with `fresh` skipping a cached result; also whether the result came from the
-/// cache.
+/// With `fresh` skipping a cached result; also whether the result came from the cache.
 fn run_cmd_side_with(
     ctx: &Ctx,
     item: &Item,
@@ -2600,13 +2595,47 @@ fn whole(run: &CmdRun) -> Option<Usage> {
     (!run.exit.limit()).then_some(run.usage)
 }
 
+/// Whether two runs of a command say the same.
+fn same_answer(a: &CmdRun, b: &CmdRun) -> bool {
+    a.setup_error.is_none()
+        && b.setup_error.is_none()
+        && a.exit == b.exit
+        && crate::normalize::same_output(&a.output, &b.output)
+}
+
+/// spec 040 FR48: whether the reference runs a command once more before slean's answer counts as another one: where it alone failed, and
+/// where its answer is a `kept` one, which can be a slow run's of a test that goes by the clock (md-block, Dec 24: red by itself, too,
+/// until the cache was emptied). What it says then counts, and is kept.
+fn asked_again(reference: &CmdRun, kept: bool, slean: &CmdRun) -> bool {
+    the_reference_alone_failed(&reference.exit, &slean.exit)
+        || kept && !same_answer(reference, slean)
+}
+
+/// Which of the reference's two answers counts: the second one, but where that one only ran out of its time or its memory (md-block: then the
+/// item would say so in the place of what differs).
+fn the_answer(first: CmdRun, again: CmdRun) -> CmdRun {
+    if again.exit.limit() { first } else { again }
+}
+
 fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
-    let mut r = run_cmd_side(ctx, item, t, false)?;
-    if ctx.slean.is_some()
-        && r.exit != Exit::Code(0)
-        && the_reference_alone_failed(&r.exit, &run_cmd_side(ctx, item, t, true)?.exit)
-    {
-        r = run_cmd_side_with(ctx, item, t, false, true)?.0;
+    let (mut r, kept) = run_cmd_side_with(ctx, item, t, false, false)?;
+    let mut slean_s = None;
+    let mut varies = None;
+    if ctx.slean.is_some() {
+        let (mut s, from_cache) = run_cmd_side_with(ctx, item, t, true, false)?;
+        // spec 040 FR48: a cached slean result that differs from the reference is run again before
+        // it fails the item, so a failure of one run (another run's interference, a loaded box)
+        // isn't served again for the same binary (runtime and compiler-ir, Dec 13: two slean-tests
+        // kept failing from a cached 02:57 result while every fresh run passed).
+        if from_cache && !same_answer(&s, &r) {
+            s = run_cmd_side_with(ctx, item, t, true, true)?.0;
+        }
+        if asked_again(&r, kept, &s) {
+            let again = run_cmd_side_with(ctx, item, t, false, true)?.0;
+            varies = (!same_answer(&r, &again) && same_answer(&s, &again)).then_some(1);
+            r = the_answer(r, again);
+        }
+        slean_s = Some(s);
     }
     let missing: Vec<&str> = t
         .expect
@@ -2618,6 +2647,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     let mut res = ItemResult {
         reference_ok: Some(ref_ok),
         reference_usage: whole(&r),
+        reference_varies: varies,
         ..ItemResult::new(&item.id, Mode::Elab)
     };
     if !ref_ok {
@@ -2634,23 +2664,9 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
             ),
         };
     }
-    if ctx.slean.is_none() {
+    let Some(s) = slean_s else {
         return Ok(res);
-    }
-    let same = |s: &CmdRun| {
-        s.setup_error.is_none()
-            && r.setup_error.is_none()
-            && s.exit == r.exit
-            && crate::normalize::same_output(&s.output, &r.output)
     };
-    let (mut s, from_cache) = run_cmd_side_with(ctx, item, t, true, false)?;
-    // spec 040 FR48: a cached slean result that differs from the reference is run again before
-    // it fails the item, so a failure of one run (another run's interference, a loaded box)
-    // isn't served again for the same binary (runtime and compiler-ir, Dec 13: two slean-tests
-    // kept failing from a cached 02:57 result while every fresh run passed).
-    if from_cache && !same(&s) {
-        s = run_cmd_side_with(ctx, item, t, true, true)?.0;
-    }
     res.slean_usage = whole(&s);
     let declined = decline_marker(&s.output);
     res.status = if s.exit.limit() {
@@ -2661,11 +2677,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     } else if !s.exercised {
         res.decline_reason = Some("slean was not run by this command".into());
         Status::Declined
-    } else if s.setup_error.is_none()
-        && r.setup_error.is_none()
-        && s.exit == r.exit
-        && crate::normalize::same_output(&s.output, &r.output)
-    {
+    } else if same_answer(&s, &r) {
         let store = ctx.work.join("olean-store");
         let mut diffs = artifact_differences_in(&r.artifacts, &s.artifacts, &store);
         if diffs.iter().any(|d| d.ends_with(NOT_COMPARED)) {
@@ -3060,6 +3072,40 @@ mod tests {
         let again = |r, s| the_reference_alone_failed(&r, &s);
         assert!(again(Exit::Code(1), Exit::Code(0)) && again(Exit::Timeout, Exit::Code(0)));
         assert!(!again(Exit::Code(1), Exit::Code(1)) && !again(Exit::Code(0), Exit::Code(1)));
+    }
+
+    /// spec 040 FR48: a kept answer of the reference's that isn't slean's is asked for again; one of this very run isn't, unless the
+    /// reference alone failed.
+    #[test]
+    fn a_kept_answer_that_isnt_sleans_is_asked_for_again() {
+        let run = |exit, output: &str| CmdRun {
+            setup_error: None,
+            exit,
+            usage: Usage {
+                wall_s: 11.0,
+                user_s: 3.3,
+                sys_s: 0.0,
+                max_rss_kb: 0,
+                major_faults: 0,
+                instructions: None,
+                cycles: None,
+                load1: None,
+                others: None,
+                pss_anon_kb: None,
+            },
+            output: output.into(),
+            exercised: true,
+            artifacts: BTreeMap::new(),
+        };
+        let (says, other) = (run(Exit::Code(0), "true"), run(Exit::Code(0), "false"));
+        assert!(asked_again(&other, true, &says) && !asked_again(&other, false, &says));
+        assert!(!asked_again(&says, true, &says));
+        let fails = run(Exit::Code(1), "true");
+        assert!(asked_again(&fails, false, &says) && !asked_again(&says, false, &fails));
+        assert!(asked_again(&says, true, &fails));
+        assert_eq!(the_answer(other.clone(), says.clone()).output, "true");
+        let no_end = run(Exit::Timeout, "");
+        assert_eq!(the_answer(other, no_end).output, "false");
     }
 
     #[test]

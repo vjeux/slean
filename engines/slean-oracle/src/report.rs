@@ -229,7 +229,7 @@ impl Report {
         if !varies.is_empty() {
             let _ = writeln!(
                 s,
-                "\nNo difference (spec 040 FR120): the reference writes {} item(s) in more than one way, slean's after it had compiled each again so often:\n{}",
+                "\nNo difference (spec 040 FR48, FR120): the reference does {} item(s) in more than one way, slean's after it had been asked again so often:\n{}",
                 varies.len(),
                 varies.join("\n")
             );
