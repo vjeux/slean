@@ -976,7 +976,7 @@ fn getter(ident: &str, ty: &RustTy, place: &Field, num_objs: u32, _structure: bo
             _ => "u64".into(),
         },
     };
-    let body = read_field(ty, place, num_objs, &[]).replace("crate::Obj>", "crate::Obj>");
+    let body = read_field(ty, place, num_objs, &[]);
     format!("    pub fn {ident}(&self) -> {ret} {{\n        {body}\n    }}\n")
 }
 

@@ -189,8 +189,6 @@ fn reduce_bin_pred(
     }
 }
 
-/// `reduceBoolPred declName arity op e`.
-
 pub(super) fn reduce_add(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformStep> {
     reduce_bin(m, ty, e, N_HADD.get(), |a, b| a.wrapping_add(b))
 }

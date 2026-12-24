@@ -279,7 +279,7 @@ const QUESTIONS: &[Question] = &[
         owner: &[
             "engines/slean-base/src/os_error.rs",
             "engines/slean-rt-core/src/io.rs",
-            "engines/slean-ir/src/abi.rs",
+            "engines/slean-os/src/objects.rs",
         ],
         words: &[
             In("libc::strerror"),
@@ -291,7 +291,7 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "machine-code",
         asks: "where is this function's machine code?",
-        owner: &["engines/slean-ir/src/abi.rs"],
+        owner: &["engines/slean-os/src/objects.rs"],
         words: &[
             In("libc::dlsym"),
             In("libc::dlopen"),
@@ -302,7 +302,11 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "closed-term",
         asks: "is this constant a closed term of the compiler's?",
-        owner: &["ports/slean-lean/src/compiler"],
+        // (the first has the names of all that the compiler makes, spec 015 FR92)
+        owner: &[
+            "engines/slean-base/src/compilers_names.rs",
+            "ports/slean-lean/src/compiler",
+        ],
         words: &[Starts("_closed")],
     },
     Question {
@@ -436,10 +440,46 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "c-function",
+        asks: "what does this function of `lean.h` do?",
+        // What it does to counts, whether machine code runs in its place, what is known of its result: each of the seven
+        // tables there were named some of these.
+        owner: &["engines/slean-ir/src/c_fn.rs"],
+        words: &[
+            Is("lean_nat_dec_eq"),
+            Is("lean_nat_dec_lt"),
+            Is("lean_int_dec_lt"),
+            Is("lean_array_fget"),
+            Is("lean_array_get_borrowed"),
+            Is("lean_string_dec_eq"),
+            Is("lean_byte_array_size"),
+            Is("lean_uint8_"),
+            Is("lean_uint8_add"),
+            Is("lean_float_"),
+            Is("lean_float_add"),
+        ],
+    },
+    Question {
         name: "processor",
         asks: "which processor is this code for?",
         owner: &["engines/slean-ir/src/jit/mod.rs"],
         words: &[In("cranelift_native")],
+    },
+    Question {
+        name: "kernel-words",
+        asks: "what does Lean say of a declaration that its kernel refuses?",
+        // `Kernel.Exception.toMessageData`. The kernel gives back what went wrong and words only what has no kind of its
+        // own.
+        owner: &["ports/slean-lean/src/data/vocab/message_format.rs"],
+        words: &[
+            Starts("(kernel) "),
+            Starts("constant has already been declared"),
+            Starts("declaration has free variables"),
+            Starts("declaration has metavariables"),
+            Starts("declaration type mismatch"),
+            Starts("let-declaration type mismatch"),
+            Starts("type of theorem '"),
+        ],
     },
 ];
 

@@ -783,9 +783,13 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
         let Ref::Value(r) = row.r else {
             panic!("{f}: a declaration that is not a value row");
         };
-        let code =
-            slean_ir::packobj::pack_decl_code(&src, r, f.clone(), slean_ir::code::Scope::Env)
-                .unwrap();
+        let code = slean_ir::packobj::pack_decl_code(
+            &src,
+            r,
+            f.clone(),
+            slean_ir::code::Meaning::Of(None),
+        )
+        .unwrap();
         assert!(code.is_some_and(|c| c.is_imported()), "{f}: its row's code");
         let from_pack = Decoder::new().decl(*row, Some(f.clone())).unwrap();
         let from_object = Decoder::new().decl(live, Some(f.clone())).unwrap();
@@ -798,7 +802,8 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     let Ref::Value(r) = first.r else { panic!() };
     let other_name = Decoder::new().name(other.field(0).unwrap()).unwrap();
     let code =
-        slean_ir::packobj::pack_decl_code(&src, r, other_name, slean_ir::code::Scope::Env).unwrap();
+        slean_ir::packobj::pack_decl_code(&src, r, other_name, slean_ir::code::Meaning::Of(None))
+            .unwrap();
     assert!(code.is_none(), "a row holds its own declaration only");
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -2,7 +2,7 @@
 //! lines).
 
 // This crate's C entries, which the core's inline arithmetic calls.
-use lean_obj::{LArray, LByteArray, Nat, Obj};
+use lean_obj::{LArray, Nat, Obj};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List};
 use slean_rt::array as a;

@@ -8,6 +8,7 @@
 
 use super::util::{get, modify};
 use crate::grind::handles::{Res, meta, sym};
+use crate::meta::inst_testers::{self, LibInst};
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -122,32 +123,15 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
         Ok((r.fst().clone(), r.snd().clone()))
     };
     let (head, args) = spine(e);
-    type Tester = fn(&mut lean_types::monad::MetaM<'_>, Expr) -> Res<bool>;
-    let bins: [(&Name, Tester, &Name); 4] = [
-        (
-            HADD.get(),
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_add_nat,
-            ADD_CONGR.get(),
-        ),
-        (
-            HMUL.get(),
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_mul_nat,
-            MUL_CONGR.get(),
-        ),
-        (
-            HDIV.get(),
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_div_nat,
-            DIV_CONGR.get(),
-        ),
-        (
-            HMOD.get(),
-            crate::meta::inst_testers::exports::nat_s_is_inst_h_mod_nat,
-            MOD_CONGR.get(),
-        ),
+    let bins: [(&Name, &LibInst, &Name); 4] = [
+        (HADD.get(), &inst_testers::nat::HADD, ADD_CONGR.get()),
+        (HMUL.get(), &inst_testers::nat::HMUL, MUL_CONGR.get()),
+        (HDIV.get(), &inst_testers::nat::HDIV, DIV_CONGR.get()),
+        (HMOD.get(), &inst_testers::nat::HMOD, MOD_CONGR.get()),
     ];
-    for (i, (op, tester, congr)) in bins.into_iter().enumerate() {
+    for (i, (op, lib, congr)) in bins.into_iter().enumerate() {
         if let Some([_, _, _, inst, a, b]) = app_of(&head, &args, op, 6) {
-            if !tester(meta(g), inst.clone())? {
+            if !inst_testers::is_inst(meta(g), lib, inst) {
                 return var(g);
             }
             let (a2, h1) = nat_to_int_aux(g, a)?;
@@ -175,7 +159,7 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
         };
     }
     if let Some([_, _, _, inst, a, k]) = app_of(&head, &args, HPOW.get(), 6) {
-        if !crate::meta::inst_testers::exports::nat_s_is_inst_h_pow_nat(meta(g), inst.clone())? {
+        if !inst_testers::is_inst(meta(g), &inst_testers::nat::HPOW, inst) {
             return var(g);
         }
         let (a2, h1) = nat_to_int_aux(g, a)?;
@@ -249,37 +233,18 @@ fn is_nonneg(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<bool> {
             matches!(crate::meta::lit_values::exports::get_int_value_q(m, e.clone())?.get(), Some(n) if *n >= Int::from_i64(0)),
         );
     }
-    type Tester = fn(&mut lean_types::monad::MetaM<'_>, Expr) -> Res<bool>;
-    let ops: [(&Name, Tester, bool); 5] = [
-        (
-            HADD.get(),
-            crate::meta::inst_testers::exports::int_s_is_inst_h_add_int,
-            true,
-        ),
-        (
-            HMUL.get(),
-            crate::meta::inst_testers::exports::int_s_is_inst_h_mul_int,
-            true,
-        ),
-        (
-            HDIV.get(),
-            crate::meta::inst_testers::exports::int_s_is_inst_h_div_int,
-            true,
-        ),
-        (
-            HMOD.get(),
-            crate::meta::inst_testers::exports::int_s_is_inst_h_mod_int,
-            false,
-        ),
-        (
-            HPOW.get(),
-            crate::meta::inst_testers::exports::int_s_is_inst_h_pow_int,
-            false,
-        ),
+    let ops: [(&Name, &LibInst, bool); 5] = [
+        (HADD.get(), &inst_testers::int::HADD, true),
+        (HMUL.get(), &inst_testers::int::HMUL, true),
+        (HDIV.get(), &inst_testers::int::HDIV, true),
+        (HMOD.get(), &inst_testers::int::HMOD, false),
+        (HPOW.get(), &inst_testers::int::HPOW, false),
     ];
-    for (op, tester, both) in ops {
+    for (op, lib, both) in ops {
         if let Some([_, _, _, i, a, b]) = app_of(&head, &args, op, 6) {
-            return Ok(tester(m, i.clone())? && is_nonneg(m, a)? && (!both || is_nonneg(m, b)?));
+            return Ok(inst_testers::is_inst(m, lib, i)
+                && is_nonneg(m, a)?
+                && (!both || is_nonneg(m, b)?));
         }
     }
     // `let_expr NatCast.natCast _ inst _ ← e`: matched after instantiating metavariables.

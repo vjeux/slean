@@ -9,11 +9,6 @@ use super::views::*;
 use lean_obj::except::LeanException;
 use slean_base::names::NameLit;
 
-names! {
-    TRACE_PROFILER = "trace.profiler";
-    TRACE_PROFILER_USE_HEARTBEATS = "trace.profiler.useHeartbeats";
-}
-
 /// What a traced monad adds to `CoreM`: its `addMessageContext`, and its `modifyEnv`.
 pub trait TraceM<'a> {
     fn trace_core(&self) -> &CoreM<'a>;

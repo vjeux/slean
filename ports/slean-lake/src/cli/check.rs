@@ -651,9 +651,14 @@ fn call_m(f: &Obj, path: FilePath, ctx: &Obj) -> Result<Obj, IoError> {
 /// slean-olean's parallel reader, the one `leanchecker --from-export` checks with, as Lean's
 /// objects ([`slean_kernel_lean::exported_env::read`]; DIFFERENCES.md, Checking exports).
 fn parse_export(path: &FilePath) -> Result<Obj, IoError> {
-    // Opened as `IO.FS.withFile` opens it, for its error on a file it cannot read.
-    drop(lean_types::externs::init::system::io::mk(path, READ)?);
-    slean_kernel_lean::exported_env::read(std::path::Path::new(path.to_string().as_str()))
+    let name = path.to_string();
+    let file = slean_olean::ndjson::ExportFile::open(std::path::Path::new(name.as_str()));
+    let file = file.map_err(|e| {
+        // Opened as `IO.FS.withFile` opens it, for its words about a file it cannot read.
+        let stocks = lean_types::externs::init::system::io::mk(path, READ).err();
+        stocks.unwrap_or_else(|| user_error(&e.to_string()))
+    })?;
+    slean_kernel_lean::exported_env::read(&file, name_str)
         .map(Value::into_obj)
         .map_err(|e| user_error(&e))
 }

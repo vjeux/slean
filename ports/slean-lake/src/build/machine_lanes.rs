@@ -55,15 +55,15 @@ struct State {
 pub enum Lane<'a> {
     /// The build's own lane.
     Own(&'a MachineLanes),
-    /// A machine lane: its lock file, locked, and when it started.
-    Machine(&'a MachineLanes, File, Instant),
+    /// A machine lane: when it started, and its lock file, locked for as long as it's open.
+    Machine(&'a MachineLanes, Instant, #[expect(dead_code)] File),
 }
 
 impl Drop for Lane<'_> {
     fn drop(&mut self) {
         match self {
             Lane::Own(m) => m.state().own = false,
-            Lane::Machine(m, _, at) => {
+            Lane::Machine(m, at, _) => {
                 let mut s = m.state();
                 s.held -= 1;
                 if let Some(i) = s.started.iter().position(|t| t == at) {
@@ -137,7 +137,7 @@ impl MachineLanes {
         })?;
         s.held += 1;
         s.started.push(now);
-        Some(Lane::Machine(self, file, now))
+        Some(Lane::Machine(self, now, file))
     }
 
     /// Whether another lane fits the memory available at `now`: it leaves [`LANE_RESERVE`] and
@@ -167,7 +167,8 @@ impl MachineLanes {
         others + 1
     }
 
-    /// How many machine lanes this build holds.
+    /// How many machine lanes this build holds (for tests/machine_lanes.rs, which has this file as a module of its own).
+    #[allow(dead_code)]
     pub fn held(&self) -> usize {
         self.state().held
     }

@@ -1,0 +1,71 @@
+//! What the engine's steps charge in heartbeats (spec 001 FR5).
+//!
+//! A heartbeat is one small allocation. The engine makes few of Lean's: the closures and results of its
+//! monads, the instantiated terms, the saved states. So a step charges for what Lean's allocates, and a
+//! runaway unification or type class search ends at the limit about where Lean's does.
+//!
+//! The numbers are fitted, not counted, as what a step allocates depends on what it finds: as near to
+//! the counts of stock Lean v4.36.0 as they get with no command of Mathlib above its count there. They
+//! were fitted to two thirds of 5,934 commands of Mathlib (203 files, 100,000 heartbeats or more each),
+//! 12,922 of Lean's own tests, 9,102 type class resolutions, 4,520 unifications and reductions and
+//! 3,006 calls of `simp`, and tried on the last third.
+
+/// The most that one charge adds ([`crate::ArenaCtx::charge_heartbeats`]). A term's parts are counted as often as they
+/// occur, so a count can be anything. This one is past every limit, and leaves the counter, which wraps, far from its end.
+pub const MOST: u64 = 1 << 40;
+
+/// `isExprDefEqAux`: the step itself ([`crate::ArenaCtx::check_heartbeats`]).
+pub const UNIFY: u64 = 20;
+/// `isDefEqExpensive`: the rules it tries before one decides.
+pub(crate) const UNIFY_EXPENSIVE: u64 = 45;
+/// `unfoldDefinition?` with the definition's value, applied to its arguments.
+pub(crate) const UNFOLD: u64 = 55;
+/// `checkpointDefEq`.
+pub(crate) const CHECKPOINT: u64 = 12;
+/// `whnfImp`: a step of the reduction ([`crate::ctx::ReduceCtx::check_whnf`]).
+pub const WHNF: u64 = 15;
+/// `SynthInstance.step`, the instances it tries and the goals it makes included
+/// ([`crate::synth::SynthHost::check_system`]).
+pub const SEARCH: u64 = 95;
+/// `resume`: a consumer node continued with an answer.
+pub(crate) const RESUME: u64 = 120;
+/// `evalNat`: a term or an instance it looks at.
+pub(crate) const EVAL_NAT: u64 = 1;
+
+/// `Meta.check`: a term it visits. Lean's `checkCache` allocates for each, this walk doesn't. Lean's check of
+/// a tower of `Nat.succ` uses 30 a node, and its search for `Inhabited (Fin (succⁿ ?x))`, which checks its
+/// answer, 52: with these 31, without them 15.
+pub(crate) const CHECK_TERM: u64 = 16;
+/// `Meta.check`: a binder of a telescope, for which this walk makes no Lean object either: Lean's check uses
+/// 23 a nested `fun`, 43 a `let`.
+pub(crate) const CHECK_BINDER: u64 = 10;
+
+/// `simpLoop`: a term, until `pre` and `reduceStep` have looked at it. Most of what Lean allocates
+/// for a plain term is in its application and binder walks, so the term itself is cheap: a uniform
+/// charge made metadata, arrows and one-argument applications dearer than in stock Lean.
+pub(crate) const SIMP_TERM: u64 = 2;
+/// `simpLoop`: an application that `reduceStep` leaves as it is, whose parts and `post` come next.
+pub(crate) const SIMP_APP: u64 = 4;
+/// `simp`: an argument of an application, in the spine `simpLoop` walks and again in `visit`.
+pub(crate) const SIMP_APP_ARG: u64 = 8;
+pub(crate) const SIMP_ARG: u64 = 2;
+/// `simpLambda`: a binder of the telescope it opens at once.
+pub(crate) const SIMP_BINDER: u64 = 8;
+/// `dsimp`: a term `transformWithCache` visits.
+pub(crate) const DSIMP_TERM: u64 = 42;
+/// `dsimp`: an argument of an application it rebuilds.
+pub(crate) const DSIMP_ARG: u64 = 4;
+/// `dsimp`: a binder or `let` of a telescope it opens at once.
+pub(crate) const DSIMP_BINDER: u64 = 18;
+/// `simp`: a metavariable for a variable of a theorem.
+pub(crate) const SIMP_MVAR: u64 = 50;
+/// `simp`: an instance a theorem asks for.
+pub(crate) const SIMP_INSTANCE: u64 = 230;
+/// `simp`: a hypothesis of a theorem.
+pub(crate) const SIMP_DISCHARGE: u64 = 500;
+/// `simp`: a theorem that applies.
+pub(crate) const SIMP_REWRITE: u64 = 55;
+/// `simp`: `mkCongr`, `mkCongrArg` or `mkCongrFun`.
+pub(crate) const SIMP_CONGR: u64 = 65;
+/// `simp`: `mkAppM`, whose unification Lean's makes and the engine's doesn't.
+pub(crate) const SIMP_APP_M: u64 = 500;

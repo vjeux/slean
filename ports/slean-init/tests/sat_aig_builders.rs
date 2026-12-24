@@ -93,7 +93,7 @@ fn program(rng: &mut Random) -> String {
     let mut ops: Vec<String> = (0..atoms).map(|v| format!("a {v}")).collect();
     let mut entries = atoms + 1;
     for _ in 0..rng.below(24) {
-        let mut pick = |rng: &mut Random| format!("{}:{}", rng.below(entries), rng.below(2));
+        let pick = |rng: &mut Random| format!("{}:{}", rng.below(entries), rng.below(2));
         let (op, added) = match rng.below(13) {
             0 => (format!("a {}", rng.below(6)), 1),
             1 => (format!("c {}", rng.below(2)), 1),

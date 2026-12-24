@@ -1938,7 +1938,7 @@ fn native_block(lean: &str, sig: &str, path: &str, boxed: Option<&str>) -> Strin
     b
 }
 
-/// spec 004 FR20: the `lean_ports!` table's `unreferenced "D"` marks for a declaration one of the
+/// spec 016 FR15: the `lean_ports!` table's `unreferenced "D"` marks for a declaration one of the
 /// crate's attributes ports (`#[lean_export("D")]`, not pending): stale by construction (the mark
 /// says no Rust provides it).
 pub(crate) fn stale_marks(src: &CrateSource) -> Vec<String> {
@@ -2824,7 +2824,7 @@ mod tests {
         );
     }
 
-    /// spec 004 FR20: a `lean_ports!` table's `unreferenced` mark for a declaration an attribute
+    /// spec 016 FR15: a `lean_ports!` table's `unreferenced` mark for a declaration an attribute
     /// ports is stale; a pending attribute or another declaration's mark is not (positive control).
     #[test]
     fn a_mark_beside_an_attribute_is_stale() {

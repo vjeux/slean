@@ -59,7 +59,6 @@ pub fn mk_map_declaration_extension(
 }
 
 /// `_private.<module>.0.<name>`: a private declaration's name, multi-threaded.
-
 pub fn private_name(module: &[&str], name: &[&str]) -> lean_types::init::prelude::Name {
     use lean_types::init::prelude::{Name, NameApi as _};
     let mut n = Name::str(Name::anonymous(), lean_obj::LString::new("_private"));
@@ -74,7 +73,6 @@ pub fn private_name(module: &[&str], name: &[&str]) -> lean_types::init::prelude
 }
 
 /// The empty `PHashMap` (`{}`: an entries root of 32 nulls).
-
 pub fn empty_phash_map() -> lean_obj::Obj {
     use slean_rt::containers::PersistentHashMapExt as _;
     lean_obj::Value::into_obj(
@@ -127,7 +125,6 @@ pub fn register_simple_scoped_env_extension(
 }
 
 /// `exportEntry?`'s default, `fun _ a => .uniform (some a)`.
-
 pub fn export_uniform(_env: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let some = <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::some(a)
@@ -219,7 +216,6 @@ pub fn register_reserved_name_action(
 }
 
 /// `registerReservedNamePredicate p` for a predicate closure over an exported entry.
-
 pub fn register_reserved_name_predicate(
     p: lean_obj::closure::Closure,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {

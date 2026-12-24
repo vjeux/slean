@@ -12,6 +12,7 @@ pub mod int;
 pub mod list;
 pub mod method_specs;
 pub mod nat;
+pub(crate) mod own;
 pub mod sint;
 pub mod string;
 pub mod uint;
@@ -25,25 +26,13 @@ use lean_types::lean::meta::tactic::simp::types::Step;
 use lean_types::lean::meta::transform::TransformStep;
 
 names! {
-    pub(crate) N_TRUE = "True";
-    pub(crate) N_FALSE = "False";
-    pub(crate) N_BOOL_TRUE = "Bool.true";
-    pub(crate) N_BOOL_FALSE = "Bool.false";
-    pub(crate) N_EQ_TRUE_OF_DECIDE = "eq_true_of_decide";
-    pub(crate) N_EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
-    pub(crate) N_NAT_SUCC = "Nat.succ";
-    pub(crate) N_HADD = "HAdd.hAdd";
-    pub(crate) N_HMUL = "HMul.hMul";
-    pub(crate) N_HSUB = "HSub.hSub";
-    pub(crate) N_HDIV = "HDiv.hDiv";
-    pub(crate) N_HMOD = "HMod.hMod";
-    pub(crate) N_HPOW = "HPow.hPow";
-    pub(crate) N_GCD = "Nat.gcd";
-    pub(crate) N_LT = "LT.lt";
-    pub(crate) N_GT = "GT.gt";
-    pub(crate) N_BEQ = "BEq.beq";
-    pub(crate) N_BNE = "bne";
-    pub(crate) N_OF_NAT = "OfNat.ofNat";
+    N_TRUE = "True";
+    N_FALSE = "False";
+    N_BOOL_TRUE = "Bool.true";
+    N_BOOL_FALSE = "Bool.false";
+    N_EQ_TRUE_OF_DECIDE = "eq_true_of_decide";
+    N_EQ_FALSE_OF_DECIDE = "eq_false_of_decide";
+    N_OF_NAT = "OfNat.ofNat";
 }
 
 fn mk_const(n: &Name) -> Expr {
@@ -64,14 +53,6 @@ fn dcontinue() -> TransformStep {
 
 fn scontinue() -> Step {
     Step::r#continue(lean_types::Option::from_option(None))
-}
-
-/// `let_expr c a₁ … aₙ ← e | alt`: the discriminant goes through `instantiateMVarsIfMVarApp`,
-/// then `cleanupAnnotations`; the arguments when it is a `c`-application of arity `n`.
-/// `instantiateMVarsIfMVarApp e`: what a `match_expr e with` `do` element (`meta := true`, the
-/// default) matches on.
-fn inst_if_mvar_app(m: &mut SimpM<'_>, e: &Expr) -> Expr {
-    crate::meta::offset::instantiate_mvars_if_mvar_app(m.meta_m(), e)
 }
 
 fn let_expr_m(m: &mut SimpM<'_>, e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {

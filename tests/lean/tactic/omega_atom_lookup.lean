@@ -1,7 +1,7 @@
 /-!
 spec 027 FR19: past its tenth atom, `omega` proves that an atom whose head is a definition (here
 the `if` that `max` becomes) is its coordinate of the atoms by looking it up in the list of atoms
-(`IntList.get_cons_zero`) instead of by `rfl`, which a kernel may check by unfolding the atom
+(`IntList.get`, then `Option.getD_some`) instead of by `rfl`, which a kernel may check by unfolding the atom
 itself. Both proofs are accepted; only the axioms are printed.
 -/
 

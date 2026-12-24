@@ -38,6 +38,8 @@ pub enum Throw<E, N> {
     /// `throwLetTypeMismatchMessage`: the value, the type it hasn't got, and whether the binding is
     /// a `have`.
     LetTypeMismatch(E, E, bool),
+    /// `letToHave`'s "invalid let declaration": the value, its type and the declared one.
+    InvalidLet(E, E, E),
     /// `throwAppBuilderException op "result contains metavariables"`: the builder and the result.
     ResultHasMVars(&'static str, E),
     /// `realizeValue`'s: an imported constant, in an environment without the imports' realization context.
@@ -73,6 +75,7 @@ impl<E, N> Throw<E, N> {
             Throw::InvalidMotive(op, e) => Throw::InvalidMotive(op, term(e)?),
             Throw::AppTypeMismatch(f, a) => Throw::AppTypeMismatch(term(f)?, term(a)?),
             Throw::LetTypeMismatch(v, t, have) => Throw::LetTypeMismatch(term(v)?, term(t)?, have),
+            Throw::InvalidLet(v, vt, t) => Throw::InvalidLet(term(v)?, term(vt)?, term(t)?),
             Throw::ResultHasMVars(op, e) => Throw::ResultHasMVars(op, term(e)?),
             Throw::NoRealizations => Throw::NoRealizations,
             Throw::Text(text) => Throw::Text(text),

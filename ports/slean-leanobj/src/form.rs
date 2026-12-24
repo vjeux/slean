@@ -1,7 +1,7 @@
 //! Lean's own terms as a [`Form`] (spec 027 FR66): the object side of an algorithm written once for both of
 //! slean's forms of a term.
 
-use crate::obj::{Expr, Level};
+use crate::obj::{Expr, ExprExt, ExprKind, Level, LevelExt};
 use lean_obj::{LString, LeanLazyWith, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi as _, NameView as LName};
 use lean_types::lean::data::kv_map::KVMap;
@@ -90,6 +90,7 @@ impl<'a> Objects<'a> {
     }
 
     /// `v`, kept.
+    #[inline]
     pub fn keep<T: Value>(&mut self, v: T) -> &'a T {
         let at = self.free.next().unwrap_or_else(|| {
             let chunk = self.next.get_or_init(Box::default);
@@ -97,6 +98,11 @@ impl<'a> Objects<'a> {
             self.free.next().expect("a new chunk is empty")
         });
         T::cast_ref(at.get_or_init(|| v.into_obj()))
+    }
+
+    /// The name `n`, kept, as [`Objects::term`] does.
+    pub fn name(&mut self, n: Name) -> &'a Name {
+        self.keep(n)
     }
 
     /// The term `e`, kept: a result of code that isn't written over [`Form`].
@@ -138,21 +144,40 @@ fn literal<'a>(l: &'a Literal) -> ViewOf<Objects<'a>> {
     }
 }
 
-/// The name `lit`, made once for the process.
-fn known_name(lit: NameLit) -> &'static Name {
-    type Known = &'static LeanLazyWith<NameLit, Name>;
-    static KNOWN: OnceLock<RwLock<slean_base::hash::table::FxHashMap<NameLit, Known>>> =
-        OnceLock::new();
-    let known = KNOWN.get_or_init(Default::default);
-    let found = known.read().expect("no panic").get(&lit).copied();
+/// What's made once for the process of each `K` in the code, a name for one.
+pub type Once<K, T> =
+    OnceLock<RwLock<slean_base::hash::table::FxHashMap<K, &'static LeanLazyWith<K, T>>>>;
+
+/// What `make` makes of `key`.
+pub fn once<K: Copy + Eq + Hash, T: Value>(
+    known: &'static Once<K, T>,
+    key: K,
+    make: fn(K) -> T,
+) -> &'static T {
+    let known = known.get_or_init(Default::default);
+    let found = known.read().expect("no panic").get(&key).copied();
     let new = || {
         *known
             .write()
             .expect("no panic")
-            .entry(lit)
-            .or_insert_with(|| Box::leak(Box::new(LeanLazyWith::new(lean_types::names::of, lit))))
+            .entry(key)
+            .or_insert_with(|| Box::leak(Box::new(LeanLazyWith::new(make, key))))
     };
     found.unwrap_or_else(new).get()
+}
+
+/// The name `name`.
+fn known_name(name: NameLit) -> &'static Name {
+    static NAMES: Once<NameLit, Name> = OnceLock::new();
+    once(&NAMES, name, lean_types::names::of)
+}
+
+/// The constant `name`, without levels, as Lean's compiled code has it: a closed term, made once.
+fn known_const(name: NameLit) -> &'static Expr {
+    static CONSTS: Once<NameLit, Expr> = OnceLock::new();
+    once(&CONSTS, name, |name| {
+        Expr::r#const(known_name(name).clone(), List::nil())
+    })
 }
 
 /// A binder's info as Lean has it.
@@ -187,6 +212,13 @@ impl<'a> Form for Objects<'a> {
     type Str = &'a LString;
     type MData = &'a KVMap;
 
+    #[inline(always)]
+    fn app(&self, e: Term<'a>) -> Option<(Term<'a>, Term<'a>)> {
+        let app = ExprExt::kind(e.0) == ExprKind::App;
+        app.then(|| (Term(e.0.app_fn()), Term(e.0.app_arg())))
+    }
+
+    /// (Inlined, so that what matches on it goes by the object's tag.)
     #[inline(always)]
     fn view(&self, e: Term<'a>) -> ViewOf<Self> {
         let e: &'a Expr = e.0;
@@ -226,6 +258,7 @@ impl<'a> Form for Objects<'a> {
         }
     }
 
+    #[inline(always)]
     fn level_view(&self, l: &'a Level) -> LevelView<&'a Level, &'a Name> {
         match l.view() {
             LLevel::Zero => LevelView::Zero,
@@ -265,19 +298,28 @@ impl<'a> Form for Objects<'a> {
         n.to_u64()
     }
 
+    fn natural(&self, n: &'a Nat) -> Natural {
+        n.into()
+    }
+
     #[inline(always)]
     fn loose_bvar_range(&self, e: Term<'a>) -> u32 {
-        e.0.loose_bvar_range()
+        ExprExt::loose_bvar_range(e.0)
     }
 
     #[inline(always)]
     fn has_fvar(&self, e: Term<'a>) -> bool {
-        e.0.has_fvar()
+        ExprExt::has_fvar(e.0)
     }
 
     #[inline(always)]
     fn has_expr_mvar(&self, e: Term<'a>) -> bool {
-        e.0.has_expr_mvar()
+        ExprExt::has_expr_mvar(e.0)
+    }
+
+    #[inline(always)]
+    fn depth_at_most(&self, e: Term<'a>, d: u32) -> bool {
+        u32::from(e.0.approx_depth()) <= d
     }
 
     #[inline(always)]
@@ -290,6 +332,18 @@ impl<'a> Form for Objects<'a> {
         e.0.has_level_param()
     }
 
+    #[inline(always)]
+    fn has_mvar(&self, e: Term<'a>) -> bool {
+        ExprExt::has_mvar(e.0)
+    }
+
+    #[inline(always)]
+    fn level_has_mvar(&self, l: &'a Level) -> bool {
+        LevelExt::has_mvar(l)
+    }
+
+    /// (Inlined, as [`Form::view`] is: who calls it knows the kind of the node.)
+    #[inline(always)]
     fn mk(&mut self, v: ViewOf<Self>) -> Term<'a> {
         let e = match v {
             View::BVar(i) => Expr::bvar(i.clone()),
@@ -315,6 +369,7 @@ impl<'a> Form for Objects<'a> {
         self.term(e)
     }
 
+    #[inline(always)]
     fn mk_level(&mut self, v: LevelView<&'a Level, &'a Name>) -> &'a Level {
         let l = match v {
             LevelView::Zero => Level::zero(),
@@ -357,5 +412,9 @@ impl<'a> Form for Objects<'a> {
 
     fn known(&mut self, name: NameLit) -> &'a Name {
         known_name(name)
+    }
+
+    fn known_const(&mut self, name: NameLit) -> Term<'a> {
+        Term(known_const(name))
     }
 }

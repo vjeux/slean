@@ -342,7 +342,7 @@ fn a_child_of_a_session_has_the_session_s_streams() {
             }
         })
         .unwrap();
-    let mut read = |f: &mut std::fs::File| {
+    let read = |f: &mut std::fs::File| {
         let mut s = String::new();
         f.rewind().unwrap();
         f.read_to_string(&mut s).unwrap();
@@ -353,6 +353,71 @@ fn a_child_of_a_session_has_the_session_s_streams() {
         read(&mut err),
         "err\ncould not execute external process 'no-such'\n"
     );
+}
+
+/// spec 010 FR1: `kill` of the `Child` that `takeStdin` gives ends that child alone, though it was started with
+/// `setsid`: Lean doesn't take the flag over. (Here the whole group ended.) What the child had started goes on.
+#[test]
+fn kill_after_take_stdin_ends_the_child_alone() {
+    use slean_rt_core::process::{
+        lean_io_process_child_kill, lean_io_process_child_take_stdin, lean_io_process_child_wait,
+    };
+    use std::io::{BufRead as _, Read as _};
+    // SAFETY: once per process (idempotent): the handle class and Lean's signals.
+    unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+    for take in [false, true] {
+        let (theirs, ours) = std::io::pipe().unwrap();
+        let fd = std::os::fd::AsRawFd::as_raw_fd(&ours);
+        // SAFETY: the test's own pipe, which the child is to have too.
+        unsafe { libc::fcntl(fd, libc::F_SETFD, 0) };
+        // (the shell's own child writes a line when it's there, and one more after a second, unless it's killed)
+        let script =
+            format!("(echo there >&{fd}; sleep 1; echo alive >&{fd}) & exec {fd}>&-; wait");
+        // SAFETY: a `SpawnArgs` as `spawn` builds it (stdin piped, the rest inherited, `setsid`); the child's entries are
+        // called with its config (unused: `box 0`) and the child, as their Lean signatures declare.
+        unsafe {
+            let cfg = lean_alloc_ctor(0, 0, 3);
+            lean_ctor_set_uint8(cfg, 0, PIPED);
+            lean_ctor_set_uint8(cfg, 1, INHERIT);
+            lean_ctor_set_uint8(cfg, 2, INHERIT);
+            let mut arr = lean_mk_empty_array();
+            arr = lean_array_push(arr, string("-c"));
+            arr = lean_array_push(arr, string(&script));
+            let sa = lean_alloc_ctor(0, 5, 2);
+            lean_ctor_set(sa, 0, cfg);
+            lean_ctor_set(sa, 1, string("sh"));
+            lean_ctor_set(sa, 2, arr);
+            lean_ctor_set(sa, 3, option(None));
+            lean_ctor_set(sa, 4, lean_mk_empty_array());
+            lean_ctor_set_uint8(sa, 5 * 8, 1);
+            lean_ctor_set_uint8(sa, 5 * 8 + 1, 1);
+            let r = lean_io_process_spawn(sa);
+            assert!(lean_io_result_is_ok(r));
+            drop(ours);
+            let mut lines = std::io::BufReader::new(theirs);
+            let mut said = String::new();
+            lines.read_line(&mut said).unwrap();
+            assert_eq!(said, "there\n");
+            let mut child = lean_io_result_get_value(r);
+            lean_inc(child);
+            lean_dec(r);
+            if take {
+                let taken = lean_io_process_child_take_stdin(lean_box(0), child);
+                assert!(lean_io_result_is_ok(taken));
+                child = lean_ctor_get(lean_io_result_get_value(taken), 1);
+                lean_inc(child);
+                lean_dec(taken);
+            }
+            let killed = lean_io_process_child_kill(lean_box(0), child);
+            assert!(lean_io_result_is_ok(killed));
+            lean_dec(killed);
+            lean_dec(lean_io_process_child_wait(lean_box(0), child));
+            lean_dec(child);
+            said.clear();
+            lines.read_to_string(&mut said).unwrap();
+            assert_eq!(said, if take { "alive\n" } else { "" }, "take {take}");
+        }
+    }
 }
 
 /// spec 003 FR19: a running child's entries over the frame (`pid`, `tryWait`, `takeStdin`, `kill`,

@@ -123,15 +123,7 @@ pub fn run(
         .items
         .into_iter()
         .filter(|i| modes.is_empty() || modes.contains(&i.mode()))
-        .filter(|i| {
-            opts.selection
-                .as_ref()
-                .is_none_or(|(tests, _)| tests.contains(&i.id))
-        })
         .collect();
-    if let Some((_, what)) = &opts.selection {
-        notes.push(format!("{what}: {} item(s) of this corpus", items.len()));
-    }
     // spec 040 FR91: one shard of the corpus, by a stable hash of each item's id.
     let items: Vec<corpus::Item> = match opts.shard {
         None => items,
@@ -198,6 +190,7 @@ pub fn run(
                 i.cost
             },
             serial: i.serial,
+            long: i.long(),
         })
         .collect();
     // spec 040 FR87: `--fail-fast`: after an item fails, errs or times out, no other item starts.
@@ -294,9 +287,6 @@ pub fn no_items(corpus: &str, opts: &Options, modes: &[Mode]) -> String {
             opts.filter.len()
         ));
     }
-    if let Some((_, what)) = &opts.selection {
-        why.push(format!("{what} selects none of its items"));
-    }
     if !modes.is_empty() {
         let names: Vec<&str> = modes.iter().map(|m| m.name()).collect();
         why.push(format!("it has no item of mode {}", names.join(", ")));
@@ -309,7 +299,7 @@ pub fn no_items(corpus: &str, opts: &Options, modes: &[Mode]) -> String {
     {
         "Mathlib modules (the canary's included) are items of the mathlib-modules corpus: `cargo xtask oracle mathlib-modules --canary` or `cargo xtask oracle mathlib-modules --filter <module>`".to_string()
     } else {
-        format!("`cargo xtask oracle {corpus}` without the selection checks every item")
+        format!("`cargo xtask oracle {corpus}` alone checks every item")
     };
     format!(
         "{corpus}: 0 items to check: {}; {hint} (spec 040 FR42: a run that checks nothing fails)",
@@ -321,9 +311,9 @@ pub fn no_items(corpus: &str, opts: &Options, modes: &[Mode]) -> String {
 mod tests {
     use super::*;
 
-    /// spec 040 FR42: a selection that leaves nothing to check names why and the command that
+    /// spec 040 FR42: options that leave nothing to check are named with why and the command that
     /// checks something; the canary on the wrong corpus names mathlib-modules (positive control:
-    /// a corpus without a selection names the plain command).
+    /// a corpus that prepared nothing says that).
     #[test]
     fn a_run_with_nothing_to_check_names_the_command() {
         let canary = Options {
@@ -343,20 +333,9 @@ mod tests {
             m.contains("2 pattern(s), the first Mathlib.Order.Basic"),
             "{m}"
         );
-        let selected = Options {
-            selection: Some((Default::default(), "the fast tier's selection".to_string())),
-            ..Options::default()
-        };
-        let m = no_items("lean-tests", &selected, &[Mode::Elab]);
-        assert!(
-            m.contains("the fast tier's selection selects none of its items"),
-            "{m}"
-        );
+        let m = no_items("lean-tests", &Options::default(), &[Mode::Elab]);
         assert!(m.contains("no item of mode elab"), "{m}");
-        assert!(
-            m.contains("`cargo xtask oracle lean-tests` without the selection"),
-            "{m}"
-        );
+        assert!(m.contains("`cargo xtask oracle lean-tests` alone"), "{m}");
         let plain = no_items("arena", &Options::default(), &[]);
         assert!(plain.contains("the corpus prepared no item"), "{plain}");
         assert!(!plain.contains("mathlib-modules"), "{plain}");

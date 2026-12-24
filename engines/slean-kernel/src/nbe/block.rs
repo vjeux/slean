@@ -18,9 +18,7 @@ use slean_term::*;
 use super::terms::ReadBack;
 use super::value::{EnvId, Sub, V};
 use super::{R, Vk};
-use crate::error::{
-    Detail, Failure, KernelError, LocalDecl, Rejection, decline, reject, reject_other,
-};
+use crate::error::{Detail, Limit, LocalDecl, Rejection, at_limit, reject, reject_as};
 use crate::expr::abstract_fvars;
 
 /// The checker of one inductive block (or of the quotient package) on `vk`, whose overlay holds
@@ -75,8 +73,7 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
         vk.block_defs.clear();
         vk.exceptions = true;
         if L::LOADS {
-            vk.missed.set(false);
-            vk.missed_names.borrow_mut().clear();
+            vk.missed.borrow_mut().clear();
         }
         let opened_in = vk.epoch;
         BlockTc {
@@ -121,10 +118,7 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
         self.vk.block_defs.clear();
         self.vk.exceptions = false;
         match r {
-            Err(mut e) if L::LOADS && e.failure != Failure::Decline && self.vk.missed.get() => {
-                e.failure = Failure::Decline;
-                Err(e)
-            }
+            Err(e) if L::LOADS && self.vk.has_missed() => Err(Box::new(e.undecided())),
             r => r,
         }
     }
@@ -277,7 +271,7 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
     /// (spec 014 FR31).
     fn located<T>(&self, r: R<T>) -> R<T> {
         r.map_err(|mut e| {
-            if let Some(rej) = e.detail.as_mut() {
+            if let Some(rej) = e.held_mut() {
                 let mut lctx = self.ambient_lctx();
                 lctx.append(&mut rej.lctx);
                 rej.lctx = lctx;
@@ -356,7 +350,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
     /// these checks on Mathlib's first types).
     pub(crate) fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<()> {
         if self.vk.ex(e).loose_bvar_range() > 0 {
-            return reject_other(super::terms::LOOSE_BVARS);
+            return reject(super::terms::LOOSE_BVARS);
         }
         self.within_rec_depth(e)?;
         self.run(|s| {
@@ -383,7 +377,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         if crate::depth::nested_past(st, e, limit)
             && crate::depth::past_limit(st, &self.checked, limit, first)
         {
-            return decline(super::PAST_REC_DEPTH);
+            return at_limit(Limit::RecDepth);
         }
         Ok(())
     }
@@ -427,7 +421,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         if matches!(self.vk.st.expr_view(w), ExprView::Sort(_)) {
             return Ok(w);
         }
-        Err(self.rejection("type expected".into(), Detail::TypeExpected(s)))
+        self.reject_as(Detail::TypeExpected(s))
     }
 
     pub(crate) fn mk_local_decl(&mut self, name: NameId, ty: ExprId, bi: BinderInfo) -> ExprId {
@@ -510,18 +504,16 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         self.opened_in = self.vk.epoch;
     }
 
-    pub(crate) fn rejection(&self, msg: String, detail: Detail) -> Box<KernelError> {
-        Box::new(KernelError {
-            failure: Failure::Reject,
-            msg,
-            detail: Some(Box::new(Rejection {
-                detail,
-                lctx: self.ambient_lctx(),
-                in_value: false,
-                declared: self.declared_infos(),
-            })),
+    /// Lean's exception with `detail`, in the block's local context, with the constants it declared.
+    pub(crate) fn reject_as<T>(&self, detail: Detail) -> R<T> {
+        reject_as(Rejection {
+            detail,
+            lctx: self.ambient_lctx(),
+            in_value: false,
+            declared: self.declared_infos(),
         })
     }
+
     /// `ensure_type`: the sort of the type of `e`.
     pub(crate) fn ensure_type(&mut self, e: ExprId) -> R<ExprId> {
         let t = self.infer(e)?;
@@ -532,10 +524,7 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
     pub(crate) fn get_const(&mut self, n: NameId) -> R<Rc<ConstantInfo>> {
         match self.find_const(n)? {
             Some(c) => Ok(c),
-            None => {
-                let msg = format!("unknown constant '{}'", self.st().name_to_string(n));
-                Err(self.rejection(msg, crate::error::Detail::UnknownConstant(n)))
-            }
+            None => self.reject_as(Detail::UnknownConstant(n)),
         }
     }
 

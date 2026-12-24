@@ -5,9 +5,7 @@
 //! `binop%`, `Bool` simp lemmas, `conv` arguments, a type class loop that must end), in parallel,
 //! each within 15 seconds, with the toolchain the workspace built; and how often the stdlib modules
 //! ask the native engine, by kind of question ([`QUESTIONS`]). `cargo xtask pre-push` runs it when the
-//! commits it checks touch those crates' sources and a toolchain built from them is there; the
-//! lander runs it on such a union once the Lake smoke check built the union's toolchain (spec 004
-//! FR56), beside the type-check.
+//! commits it checks touch those crates' sources and a toolchain built from them is there.
 
 use slean_oracle::process::{Exit, Spec, run};
 use std::collections::BTreeMap;
@@ -27,8 +25,7 @@ pub const USAGE: &str = "  elab-smoke [--lean BIN]
       table says (spec 027 FR42).
       pre-push runs it when the commits touch ports/slean-meta-arena or slean-lean's elab,
       elab_decl, meta, simp, tactic, tactic_meta or grind sources and the toolchain was built
-      from the tree; the lander (--check-only) runs it after the Lake smoke check built the
-      union's toolchain (spec 004 FR56).
+      from the tree; the full check always.
 ";
 
 /// Each check's limit.

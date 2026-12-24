@@ -6,8 +6,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
-# spec 004 FR34: no unit-test, benchmark or doctest target: `cargo check --all-targets` (pre-push, the
-# lander) type-checks this crate once, not a second time with `cfg(test)` (as a test or a benchmark)
+# spec 004 FR34: no unit-test, benchmark or doctest target: `cargo check --all-targets` (pre-push)
+# type-checks this crate once, not a second time with `cfg(test)` (as a test or a benchmark)
 # for its unit tests, which are integration tests in tests/unit.
 [lib]
 test = false

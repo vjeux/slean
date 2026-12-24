@@ -24,7 +24,6 @@ pub mod differences;
 pub mod edits;
 pub mod export;
 pub mod fetch;
-pub mod gate;
 pub mod hash;
 pub mod ir_equiv;
 pub mod library;

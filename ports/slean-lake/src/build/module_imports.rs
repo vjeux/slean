@@ -2258,7 +2258,8 @@ fn cache_output_artifacts_in(
     let ir_sig = opt(jm, is_module, Part::IrSig)?;
     let ir = opt(jm, is_module, Part::Ir)?;
     let ilean = save(jm, Part::Ilean)?;
-    let c = if eager_c() {
+    // (slean's default mode makes no C, but stock Lake's build of the module left one)
+    let c = if eager_c() || has_file(m, Part::C) {
         save(jm, Part::C)?
     } else {
         placeholder_c_artifact(m)
@@ -2365,13 +2366,9 @@ fn compute_artifacts_in(
     m: &Obj,
     is_module: bool,
 ) -> Result<Obj, crate::util::elog::Failed> {
-    use crate::config::module as md;
     if let Some((held, name)) = crate::build::native_slean::held(m) {
-        // spec 017 DEC-12: up to date in its pack, whatever build of stock Lake's failed on it since.
-        let olean = md::olean_file(m.clone());
-        let olean = olean.to_string();
-        slean_pack::held::settle(std::path::Path::new(olean.as_str()), held.path())
-            .map_err(|e| jm.log.error(&format!("{}: {e}", olean.as_str())))?;
+        crate::build::native_slean::say_where_the_setup_is(m)
+            .map_err(|e| jm.log.error(&format!("{}: {e}", held.path().display())))?;
         return native_artifacts_in(jm, m, is_module, &held, &name);
     }
     let olean = compute_part_in(jm, m, Part::Olean)?;
@@ -2898,6 +2895,8 @@ fn restore_native_in(
     let copies_pack = fp(crate::build::native_slean::output_file(&olean));
     let apart = code_apart(&cached);
     let mut copies = vec![(cached, copies_pack.clone())];
+    // (without its code where that's generated later: `leanir` writes files, which stay with a module that stays as it was)
+    let mut parts = &Part::DATA[..];
     for (key, val) in slean_lean::data::data::json::entries(&out) {
         if key == "o" || key == "m" {
             continue;
@@ -2912,7 +2911,10 @@ fn restore_native_in(
             // The IR and its signature are parts of the `.slean`, but for code generated later. (Until 1.11.0 an entry
             // had that `.slean` alone, and what imported the module found no code: one without is none.)
             Some(part @ (Part::Ir | Part::IrSig)) if apart => md::file(m, part),
-            Some(Part::Ir | Part::IrSig) => continue,
+            Some(Part::Ir | Part::IrSig) => {
+                parts = &Part::LEVELS;
+                continue;
+            }
             _ => return Ok(None),
         };
         let src = dir.join(name);
@@ -2926,7 +2928,8 @@ fn restore_native_in(
         jm.log
             .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
     }
-    for f in crate::build::native_slean::olean_files(&olean) {
+    let setup = md::setup_file(m.clone());
+    for f in crate::build::native_slean::left_of_before(&olean, &setup, parts) {
         // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60) is cleared there.
         if slean_pack::lake_traces::clear(&f) {
             continue;
@@ -2964,16 +2967,16 @@ fn restore_native_in(
             let _ = std::fs::remove_file(dst);
         }
     }
-    // spec 031 FR117: write the fetch trace after restoring the `.slean` so it lands inside
-    // the restored pack's `LakeTraces` slot (overwriting the saving checkout's trace and leaving no
-    // loose `.trace` file on disk).
-    if need_fetch_trace {
-        jm.log.io(crate::build::common::write_fetch_trace(
-            md::trace_file(m.clone()),
-            input_hash,
-            out,
-        ))?;
-    }
+    // spec 031 FR117: the module's trace after its `.slean`, so that it lands inside the restored
+    // pack's `LakeTraces` slot, over that of the build that saved the pack (of other inputs, it may
+    // be). One that says already that the module is up to date stays as it was, log and all.
+    let trace_file = md::trace_file(m.clone());
+    let up_to_date = saved.ctor().filter(|_| !need_fetch_trace);
+    jm.log
+        .io(match up_to_date.map(|saved| saved.field(0).clone()) {
+            Some(data) => crate::build::common::write_metadata_by(trace_file, data, true),
+            None => crate::build::common::write_fetch_trace_by(trace_file, input_hash, out, true),
+        })?;
     let is_module = presetup.ctor().expect("a ModulePreSetup").u8(0) != 0;
     let arts = compute_artifacts_in(jm, m, is_module)?;
     Ok(Some(FetchState::Complete(arts)))
@@ -3047,9 +3050,9 @@ fn fetch_from_cache(
         }
     } else {
         let arts = oc.field(0).clone();
-        // (what slean's default mode cached names no C file but a placeholder: where this build makes one at once, that's
-        // not all of the module)
-        if eager_c() && is_placeholder_c(field(&arts, 6)) {
+        // (a module in Lean's files whose entry names no C but a placeholder isn't all there, to stock Lake neither, which
+        // reads the trace that is written below)
+        if is_placeholder_c(field(&arts, 6)) {
             return Ok(FetchState::Incomplete((saved, made)));
         }
         if !crate::build::common::replay_cached_in(jm, input_hash, &saved) {
@@ -3838,8 +3841,9 @@ pub(crate) fn compile_c(
         }
         HeldC::Elsewhere => {}
     }
+    // (stock Lake's `:c` doesn't ask for it)
     let pj = jm.fetch_info(infos::presetup(m.clone()))?;
-    let presetup = jm.await_job(pj)?;
+    let presetup = jm.known(pj)?;
     let iat = import_all_trace(jm, m, &arts)?;
     let c_trace = slean_init::system::init::system::file_path::add_extension(
         c_file.clone(),
@@ -4078,10 +4082,11 @@ fn rec_build_ir_to_o(
         use crate::config::module as md;
         use lean_obj::Shared;
         let m = ms.get();
+        // (stock Lake's `:c.o` asks for none of these)
         let pj = jm.fetch_info(infos::presetup(m.clone()))?;
-        let presetup = jm.await_job(pj)?;
+        let presetup = jm.known(pj)?;
         let ij = jm.fetch_info(infos::module_import_info(m.clone()))?;
-        let import_info = jm.await_job(ij)?;
+        let import_info = jm.known(ij)?;
         let iat = import_all_trace(jm, m, &arts)?;
         let mut leanc = strings(&md::module_leanc_args(m));
         if export {
@@ -4097,7 +4102,7 @@ fn rec_build_ir_to_o(
             &LString::new("trace"),
         );
         let tj = jm.fetch_info(infos::trans_imports(m.clone()))?;
-        let imports = jm.await_job(tj)?;
+        let imports = jm.known(tj)?;
         // The files it is compiled from, whose newest one `--old` compares its age with, as `buildO` the C
         // file's.
         let of_imports = field(&import_info, 5).clone();
@@ -5561,7 +5566,8 @@ fn native_artifacts_in(
     held: &crate::slean_files::Held,
     name: &str,
 ) -> Result<Obj, crate::util::elog::Failed> {
-    let parts = match crate::build::native_slean::part_hashes(m, held) {
+    let trust = jm.trust_hash();
+    let parts = match crate::build::native_slean::part_hashes(m, held, trust) {
         Ok(p) => p,
         Err(e) => return Err(jm.log.error(&e)),
     };

@@ -32,9 +32,16 @@ pub const LEAN_VARS: &[&str] = &[
     "ELAN_TOOLCHAIN",
 ];
 
+/// Where slean's processes say that they crashed (spec 004 FR86), which changes nothing that they do: it reaches every
+/// one that a check starts.
+pub const CRASHES: &str = "SLEAN_INTERNAL_CRASHES";
+
 /// Whether `var` of the caller's environment would change what a Lean tool does (a name of
 /// [`LEAN_VARS`], any other `LEAN_*` or `LAKE_*`, a switch of slean's, or `CI`).
 pub fn steers_lean(var: &str) -> bool {
+    if var == CRASHES {
+        return false;
+    }
     LEAN_VARS.contains(&var)
         || var == "CI"
         || ["LEAN_", "LAKE_", "SLEAN_"]

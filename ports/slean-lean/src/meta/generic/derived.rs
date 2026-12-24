@@ -327,8 +327,7 @@ static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__1:
 static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__9.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_11`, a closed term the lambdas read, built once.
@@ -385,8 +384,7 @@ static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__6:
 static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(10);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_8`, a closed term the lambdas read, built once.

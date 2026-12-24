@@ -15,11 +15,17 @@ pub fn lake_hash(bytes: &[u8]) -> u64 {
 /// spec 017 FR50: one module's part hashes as a module pack records them: the number of parts,
 /// then each part's level ([`Part::level`]) and Lake's hash of its bytes ([`lake_hash`]).
 pub fn part_hashes_record(parts: &[(Part, Vec<u8>)]) -> Vec<u8> {
+    let hashes: Vec<_> = parts.iter().map(|(p, b)| (*p, lake_hash(b))).collect();
+    record_of_part_hashes(&hashes)
+}
+
+/// [`part_hashes_record`] of parts whose hashes are known.
+pub fn record_of_part_hashes(hashes: &[(Part, u64)]) -> Vec<u8> {
     let known: Vec<(u8, u64)> = (0u8..)
         .zip(Part::LEVELS)
         .filter_map(|(level, part)| {
-            let (_, b) = parts.iter().find(|(p, _)| *p == part)?;
-            Some((level, lake_hash(b)))
+            let (_, h) = hashes.iter().find(|(p, _)| *p == part)?;
+            Some((level, *h))
         })
         .collect();
     let mut out = vec![known.len() as u8];

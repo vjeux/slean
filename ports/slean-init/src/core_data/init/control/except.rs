@@ -126,7 +126,7 @@ fn bind_cont_pap(monad: &Obj, f: Obj) -> Obj {
 /// `Except.pure a := .ok a`.
 #[lean_obj::lean_export("Except.pure", erased = [0, 1], red_arg(x2))]
 pub fn except_pure(a: Obj) -> Except<Obj, Obj> {
-    Except::from_obj({ ok(a) })
+    Except::from_obj(ok(a))
 }
 
 /// `Except.map f`: `.error err ↦ .error err`, `.ok v ↦ .ok (f v)`.
@@ -545,7 +545,7 @@ pub fn inst_monad_lam_9(monad: Obj, ma: Obj, thunk: Obj) -> Obj {
 /// `instance : MonadFunctor m (ExceptT ε m) := ⟨fun f x => f x⟩`.
 #[lean_obj::lean_export("ExceptT.instMonadFunctor", erased = [0, 1], red_arg(void), red_arg_boxed)]
 pub fn inst_monad_functor() -> MonadFunctor<Obj> {
-    MonadFunctor::from_obj({ p_monad_functor_lam_0().into_obj() })
+    MonadFunctor::from_obj(p_monad_functor_lam_0().into_obj())
 }
 
 /// `fun f x => f x` (its `_redArg._lam_0`).
@@ -558,14 +558,14 @@ pub fn inst_monad_functor_lam_0(f: Obj, x: Obj) -> Obj {
 #[lean_obj::lean_export("ExceptT.instMonadLift", erased = [0, 1], red_arg(x2))]
 pub fn inst_monad_lift(monad: Monad<Obj>) -> MonadLift<Obj> {
     let monad = monad.into_obj();
-    MonadLift::from_obj({ pap(p_lift(), vec![erased(), erased(), monad]) })
+    MonadLift::from_obj(pap(p_lift(), vec![erased(), erased(), monad]))
 }
 
 /// `instance : MonadLift (Except ε) (ExceptT ε m) := ⟨fun e => ExceptT.mk <| pure e⟩`.
 #[lean_obj::lean_export("ExceptT.instMonadLiftExcept", erased = [0, 1], red_arg(x2))]
 pub fn inst_monad_lift_except(monad: Monad<Obj>) -> MonadLift<Obj> {
     let monad = monad.into_obj();
-    MonadLift::from_obj({ pap(p_lift_except_lam_0(), vec![pure_fn(&monad)]) })
+    MonadLift::from_obj(pap(p_lift_except_lam_0(), vec![pure_fn(&monad)]))
 }
 
 /// `fun e => pure e` (its `_redArg._lam_0`).
@@ -635,7 +635,7 @@ pub fn inst_inhabited_except_t_of_monad(
 ) -> Inhabited<Obj> {
     let monad = monad.into_obj();
     let default = default.into_obj();
-    Inhabited::from_obj({ app_pure(&pure_fn(&monad), error(default)) })
+    Inhabited::from_obj(app_pure(&pure_fn(&monad), error(default)))
 }
 
 /// `instance (ε) : MonadExceptOf ε (Except ε)` (`throw := Except.error`, `tryCatch :=
@@ -873,7 +873,7 @@ lean_obj::import! {
 /// v4.35, spec 036 FR4).
 #[lean_obj::lean_export("instMonadAttachExcept", erased = [0], red_arg(void), red_arg_boxed)]
 pub fn inst_monad_attach_except() -> MonadAttach<Except<Obj, Obj>> {
-    MonadAttach::from_obj({ p_attach_except_lam_0().into_obj() })
+    MonadAttach::from_obj(p_attach_except_lam_0().into_obj())
 }
 
 /// `attach x` (its `_redArg._lam_0`).

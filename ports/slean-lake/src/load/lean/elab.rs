@@ -218,6 +218,8 @@ fn elab_config_file(
     let env = set_state(OPTS_EXT.get(), env, some(lake_opts));
     let command_state = mk_command_state(env, messages, lean_opts);
     let s = log.io(process_commands(input_ctx, parser_state, command_state))?;
+    // (its commands ran, `run_cmd`'s code with them, which may have changed another package's repository)
+    crate::util::git_prefetch::ran_anywhere();
     let cs = field(&s, 0);
     let messages = field(cs, 1);
     // `messages.forM (logMessage ·)`: the unreported messages, the silent ones skipped.

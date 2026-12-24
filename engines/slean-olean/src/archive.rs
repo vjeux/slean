@@ -333,6 +333,42 @@ fn own_dir_in(temp: &Path, name: &str) -> Option<PathBuf> {
     }
 }
 
+/// A new directory among the temporary files that nobody but this user can open, which goes with all that's in it when
+/// this value does.
+pub struct PrivateDir(PathBuf);
+
+impl PrivateDir {
+    pub fn new() -> std::io::Result<PrivateDir> {
+        use std::hash::BuildHasher as _;
+        let ours = std::hash::RandomState::new();
+        let name = |n: u32| format!("slean-{:016x}", ours.hash_one((std::process::id(), n)));
+        #[allow(unused_mut)]
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        let mut n = 0;
+        loop {
+            // (never one that is there: somebody else may have made it)
+            let dir = slean_base::env::temp_dir().join(name(n));
+            match builder.create(&dir) {
+                Ok(()) => return Ok(PrivateDir(dir)),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 16 => n += 1,
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for PrivateDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// A new empty file in memory, opened to read and write, which goes with its last descriptor.
 #[cfg(target_os = "linux")]
 pub fn memory_file() -> std::io::Result<std::fs::File> {

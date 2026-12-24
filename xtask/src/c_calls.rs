@@ -1,0 +1,516 @@
+//! spec 015 FR100: programs that call every C function that slean-ir knows ([`slean_ir::c_fn::CFn`]), each on values at
+//! its edges: `ir-fuzz`'s last family. Stock runs the function from `lean.h`, slean's interpreter the runtime's in Rust,
+//! and compiled code the machine code in its place (`jit/ops.rs`), so all three are compared.
+
+use slean_ir::c_fn::{
+    ArrayOp, CFn, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, StringOp, Word, WordOp,
+};
+
+/// What an argument is taken from: a list in the program.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Of {
+    Nats,
+    Ints,
+    Words(Word),
+    Floats(slean_ir::c_fn::Float),
+    Arrays,
+    Bytes,
+    FloatArrays,
+    Strings,
+    /// Positions in strings.
+    Places,
+    /// Positions in arrays, as a `Nat` and as a `USize`.
+    At,
+    UAt,
+    /// Elements for arrays and for arrays of bytes.
+    Elems,
+    ByteElems,
+    Chars,
+}
+
+impl Of {
+    /// Its type, and the list.
+    fn list(self) -> (String, String) {
+        let list = |ty: &str, list: &str| (ty.to_string(), list.to_string());
+        match self {
+            Of::Nats => list("Nat", "nats"),
+            Of::Ints => list("Int", "ints"),
+            Of::Words(w) => {
+                let (t, bits) = word(w);
+                (t.into(), format!("((words {bits}).map {t}.ofNat)"))
+            }
+            Of::Floats(f) => (float(f).into(), format!("(floats.map {})", to_float(f))),
+            Of::Arrays => list("Array Nat", "arrays"),
+            Of::Bytes => list("ByteArray", "bytes"),
+            Of::FloatArrays => list("FloatArray", "floatArrays"),
+            Of::Strings => list("String", "strings"),
+            Of::Places => list("String.Pos.Raw", "places"),
+            Of::At => list("Nat", "at'"),
+            Of::UAt => list("USize", "(at'.map Nat.toUSize)"),
+            Of::Elems => list("Nat", "#[0, 2 ^ 63 - 1, 2 ^ 63]"),
+            Of::ByteElems => list("UInt8", "#[0, 255]"),
+            Of::Chars => list("Char", "#['a', 'é', '∈', '😀', '\\x00']"),
+        }
+    }
+
+    /// Whether an object is taken from it that a function may change where nobody else holds it.
+    fn is_changed(self) -> bool {
+        matches!(self, Of::Arrays | Of::Bytes | Of::Strings)
+    }
+}
+
+/// Lean's name of a type of numbers of fixed width, and its width.
+fn word(w: Word) -> (&'static str, &'static str) {
+    match w {
+        Word::U8 => ("UInt8", "8"),
+        Word::U16 => ("UInt16", "16"),
+        Word::U32 => ("UInt32", "32"),
+        Word::U64 => ("UInt64", "64"),
+        Word::Usize => ("USize", "System.Platform.numBits"),
+    }
+}
+
+fn float(f: slean_ir::c_fn::Float) -> &'static str {
+    match f {
+        slean_ir::c_fn::Float::F64 => "Float",
+        slean_ir::c_fn::Float::F32 => "Float32",
+    }
+}
+
+fn to_float(f: slean_ir::c_fn::Float) -> &'static str {
+    match f {
+        slean_ir::c_fn::Float::F64 => "id",
+        slean_ir::c_fn::Float::F32 => "Float.toFloat32",
+    }
+}
+
+/// How a program calls `f`: a term over `x`, `y` and `z` that has a `ToString`, and what these are. `None` for a
+/// function that no declaration of Lean's names.
+fn call(f: CFn) -> Option<(String, Vec<Of>)> {
+    use Of::{
+        Arrays, At, ByteElems, Bytes, Chars, Elems, FloatArrays, Floats, Ints, Nats, Places,
+        Strings, UAt, Words,
+    };
+    // (a proof of being in bounds is asked for where C does not look)
+    let at = |a: &str, i: &str, then: &str| {
+        format!("(if h : {i} < {a}.size then some ({then}) else none)")
+    };
+    let inside =
+        |then: &str| format!("(if h : ¬ y.atEnd x ∧ y.isValid x then some ({then}) else none)");
+    let is = |s: &str| s.to_string();
+    Some(match f {
+        CFn::Word(w, op) => {
+            let (t, _) = word(w);
+            let (two, one) = (vec![Words(w), Words(w)], vec![Words(w)]);
+            match op {
+                WordOp::Add => (format!("{t}.add x y"), two),
+                WordOp::Sub => (format!("{t}.sub x y"), two),
+                WordOp::Mul => (format!("{t}.mul x y"), two),
+                WordOp::Div => (format!("{t}.div x y"), two),
+                WordOp::Mod => (format!("{t}.mod x y"), two),
+                WordOp::Land => (format!("{t}.land x y"), two),
+                WordOp::Lor => (format!("{t}.lor x y"), two),
+                WordOp::Xor => (format!("{t}.xor x y"), two),
+                WordOp::Shl => (format!("{t}.shiftLeft x y"), two),
+                WordOp::Shr => (format!("{t}.shiftRight x y"), two),
+                WordOp::Complement => (format!("{t}.complement x"), one),
+                WordOp::Neg => (format!("{t}.neg x"), one),
+                WordOp::Log2 => (format!("{t}.log2 x"), one),
+                WordOp::DecEq => (format!("@decide _ ({t}.decEq x y)"), two),
+                WordOp::DecLt => (format!("@decide _ ({t}.decLt x y)"), two),
+                WordOp::DecLe => (format!("@decide _ ({t}.decLe x y)"), two),
+                WordOp::OfNat => (format!("{t}.ofNat x"), vec![Nats]),
+                WordOp::ToNat => (format!("{t}.toNat x"), one),
+            }
+        }
+        CFn::Convert(from, to) => (
+            format!("{}.to{} x", word(from).0, word(to).0),
+            vec![Words(from)],
+        ),
+        CFn::Float(f, op) => {
+            let t = float(f);
+            let (two, one) = (vec![Floats(f), Floats(f)], vec![Floats(f)]);
+            // (all that is no number is one)
+            let bits = |x: String| format!("(fun r => if r.isNaN then 0 else r.toBits) ({x})");
+            match op {
+                FloatOp::Add => (bits(format!("{t}.add x y")), two),
+                FloatOp::Sub => (bits(format!("{t}.sub x y")), two),
+                FloatOp::Mul => (bits(format!("{t}.mul x y")), two),
+                FloatOp::Div => (bits(format!("{t}.div x y")), two),
+                FloatOp::Negate => (bits(format!("{t}.neg x")), one),
+                FloatOp::Beq => (format!("{t}.beq x y"), two),
+                FloatOp::DecLt => (format!("@decide _ ({t}.decLt x y)"), two),
+                FloatOp::DecLe => (format!("@decide _ ({t}.decLe x y)"), two),
+            }
+        }
+        CFn::Math(f, op) => {
+            let t = float(f);
+            let of = |g: &str| format!("(fun r => if r.isNaN then 0 else r.toBits) ({t}.{g} x)");
+            match op {
+                MathOp::Abs => (of("abs"), vec![Floats(f)]),
+                MathOp::Sqrt => (of("sqrt"), vec![Floats(f)]),
+            }
+        }
+        CFn::Nat(op) => {
+            let two = vec![Nats, Nats];
+            match op {
+                NatOp::Add => (is("Nat.add x y"), two),
+                NatOp::Sub => (is("Nat.sub x y"), two),
+                NatOp::Mul => (is("Nat.mul x y"), two),
+                NatOp::Div => (is("Nat.div x y"), two),
+                NatOp::Mod => (is("Nat.mod x y"), two),
+                NatOp::Pow => (is("Nat.pow x (y % 70)"), two),
+                NatOp::Gcd => (is("Nat.gcd x y"), two),
+                NatOp::Land => (is("Nat.land x y"), two),
+                NatOp::Lor => (is("Nat.lor x y"), two),
+                NatOp::Xor => (is("Nat.xor x y"), two),
+                NatOp::Shl => (is("Nat.shiftLeft x (y % 300)"), two),
+                NatOp::Shr => (is("Nat.shiftRight x y"), two),
+                NatOp::Log2 => (is("Nat.log2 x"), vec![Nats]),
+                NatOp::Pred => (is("Nat.pred x"), vec![Nats]),
+                NatOp::DecEq => (is("@decide _ (Nat.decEq x y)"), two),
+                NatOp::DecLt => (is("@decide _ (Nat.decLt x y)"), two),
+                NatOp::DecLe => (is("@decide _ (Nat.decLe x y)"), two),
+                NatOp::ToInt => (is("Int.ofNat x"), vec![Nats]),
+                NatOp::Abs => (is("Int.natAbs x"), vec![Ints]),
+            }
+        }
+        CFn::Int(op) => {
+            let two = vec![Ints, Ints];
+            match op {
+                IntOp::Add => (is("Int.add x y"), two),
+                IntOp::Sub => (is("Int.sub x y"), two),
+                IntOp::Mul => (is("Int.mul x y"), two),
+                IntOp::Div => (is("Int.tdiv x y"), two),
+                IntOp::Mod => (is("Int.tmod x y"), two),
+                IntOp::EDiv => (is("Int.ediv x y"), two),
+                IntOp::EMod => (is("Int.emod x y"), two),
+                IntOp::Neg => (is("Int.neg x"), vec![Ints]),
+                IntOp::NegSuccOfNat => (is("Int.negSucc x"), vec![Nats]),
+                IntOp::DecEq => (is("@decide _ (Int.decEq x y)"), two),
+                IntOp::DecLt => (is("@decide _ (Int.decLt x y)"), two),
+                IntOp::DecLe => (is("@decide _ (Int.decLe x y)"), two),
+                IntOp::DecNonneg => (is("@decide _ (Int.decNonneg x)"), vec![Ints]),
+            }
+        }
+        CFn::Array(op) => {
+            let (read, uread) = (vec![Arrays, At], vec![Arrays, UAt]);
+            let set = vec![Arrays, At, Elems];
+            let swap = vec![Arrays, At, At];
+            match op {
+                ArrayOp::GetSize => (is("Array.size x"), vec![Arrays]),
+                ArrayOp::Size => (is("Array.usize x"), vec![Arrays]),
+                ArrayOp::FGet => (at("x", "y", "Array.getInternal x y h"), read),
+                ArrayOp::UGet => (at("x", "y.toNat", "Array.uget x y h"), uread),
+                ArrayOp::Get => (is("Array.get!Internal x y"), read),
+                // (the compiler's, where an element is only looked at)
+                ArrayOp::FGetBorrowed => (
+                    at("(rows x)", "y", "(Array.getInternal (rows x) y h).size"),
+                    read,
+                ),
+                ArrayOp::UGetBorrowed => (
+                    at("(rows x)", "y.toNat", "(Array.uget (rows x) y h).size"),
+                    uread,
+                ),
+                ArrayOp::GetBorrowed => (is("(Array.get!Internal (rows x) y).size"), read),
+                ArrayOp::FSet => (at("x", "y", "Array.set x y z h"), set),
+                ArrayOp::USet => (
+                    at("x", "y.toNat", "Array.uset x y z h"),
+                    vec![Arrays, UAt, Elems],
+                ),
+                ArrayOp::Set => (is("Array.set! x y z"), set),
+                ArrayOp::FSwap => (
+                    is(
+                        "(if h : y < x.size ∧ z < x.size then some (Array.swap x y z h.1 h.2) else none)",
+                    ),
+                    swap,
+                ),
+                ArrayOp::USwap => return None,
+                ArrayOp::Swap => (is("Array.swapIfInBounds x y z"), swap),
+                ArrayOp::Push => (is("Array.push x y"), vec![Arrays, Elems]),
+                ArrayOp::Pop => (is("Array.pop x"), vec![Arrays]),
+                ArrayOp::Empty => (
+                    is("(Array.emptyWithCapacity (x % 100) : Array Nat).push y"),
+                    vec![Nats, Elems],
+                ),
+            }
+        }
+        CFn::Scalars(op) => {
+            let (read, set) = (vec![Bytes, At], vec![Bytes, At, ByteElems]);
+            match op {
+                ScalarsOp::Size => (is("ByteArray.usize x"), vec![Bytes]),
+                ScalarsOp::BytesSize => (is("ByteArray.size x"), vec![Bytes]),
+                ScalarsOp::BytesFGet => (at("x", "y", "ByteArray.get x y h"), read),
+                ScalarsOp::BytesUGet => {
+                    (at("x", "y.toNat", "ByteArray.uget x y h"), vec![Bytes, UAt])
+                }
+                ScalarsOp::BytesGet => (is("ByteArray.get! x y"), read),
+                ScalarsOp::BytesFSet => (at("x", "y", "ByteArray.set x y z h"), set),
+                ScalarsOp::BytesUSet => (
+                    at("x", "y.toNat", "ByteArray.uset x y z h"),
+                    vec![Bytes, UAt, ByteElems],
+                ),
+                ScalarsOp::BytesSet => (is("ByteArray.set! x y z"), set),
+                ScalarsOp::BytesPush => (is("ByteArray.push x y"), vec![Bytes, ByteElems]),
+                ScalarsOp::BytesEmpty => (
+                    is("(ByteArray.emptyWithCapacity (x % 100)).push y"),
+                    vec![Nats, ByteElems],
+                ),
+                ScalarsOp::FloatsSize => (is("FloatArray.size x"), vec![FloatArrays]),
+            }
+        }
+        CFn::String(op) => {
+            let (two, place) = (vec![Strings, Strings], vec![Strings, Places]);
+            match op {
+                StringOp::Push => (is("String.push x y"), vec![Strings, Chars]),
+                StringOp::Append => (is("String.append x y"), two),
+                StringOp::Length => (is("String.length x"), vec![Strings]),
+                StringOp::DecEq => (is("@decide _ (String.decEq x y)"), two),
+                StringOp::DecLt => (is("@decide _ (String.decidableLT x y)"), two),
+                StringOp::Hash => (is("String.hash x"), vec![Strings]),
+                StringOp::GetByte => (
+                    is(
+                        "(if h : y < x.utf8ByteSize then some (String.Internal.getUTF8Byte x y h) else none)",
+                    ),
+                    vec![Strings, At],
+                ),
+                StringOp::UGetByte => (
+                    is(
+                        "(if h : y.toNat < x.utf8ByteSize then some (String.Internal.ugetUTF8Byte x y h) else none)",
+                    ),
+                    vec![Strings, UAt],
+                ),
+                StringOp::Utf8ByteSize => (is("String.utf8ByteSize x"), vec![Strings]),
+                StringOp::AtEnd => (is("String.Pos.Raw.atEnd x y"), place),
+                StringOp::Get => (is("String.Pos.Raw.get x y"), place),
+                StringOp::GetFast => (inside("String.Pos.Raw.get' x y h.1"), place),
+                StringOp::Next => (is("String.Pos.Raw.next x y"), place),
+                StringOp::NextFast => (inside("String.Pos.Raw.next' x y h.1"), place),
+                StringOp::Prev => (is("String.Pos.Raw.prev x y"), place),
+                StringOp::Set => (is("String.Pos.Raw.set x y z"), vec![Strings, Places, Chars]),
+                StringOp::Extract => (
+                    is("String.Pos.Raw.extract x y z"),
+                    vec![Strings, Places, Places],
+                ),
+                StringOp::ExtractFast => (
+                    is(
+                        "(if h : y.IsValid x ∧ z.IsValid x then some (String.extract (s := x) ⟨y, h.1⟩ ⟨z, h.2⟩) else none)",
+                    ),
+                    vec![Strings, Places, Places],
+                ),
+            }
+        }
+    })
+}
+
+/// How many functions a program calls.
+const EACH: usize = 10;
+
+/// Program `idx`: the calls of [`EACH`] functions of the table, by turns, each as it is, with numbers known to be small,
+/// with the last one a literal, and with an object that nobody else holds.
+pub fn program(idx: usize) -> String {
+    let calls: Vec<_> = CFn::all().filter_map(|f| Some((f, call(f)?))).collect();
+    let turns = calls.len().div_ceil(EACH);
+    of_calls(calls.iter().skip(idx % turns * EACH).take(EACH))
+}
+
+/// The program that calls each of `of` so.
+fn of_calls<'a>(of: impl Iterator<Item = &'a (CFn, (String, Vec<Of>))>) -> String {
+    let mut defs = String::new();
+    let mut runs = String::new();
+    for (n, (f, (term, args))) in of.enumerate() {
+        let vars = ["x", "y", "z"];
+        let args: Vec<_> = vars.iter().zip(args).collect();
+        let mut lets = vec![String::new()];
+        let nats: String = (args
+            .iter()
+            .filter(|(_, of)| matches!(of, Of::Nats | Of::At)))
+        .map(|(x, _)| format!("  let {x} := {x} % 4\n"))
+        .collect();
+        if !nats.is_empty() {
+            lets.push(nats);
+        }
+        if let Some((x, Of::Nats | Of::At)) = args.last() {
+            lets.push(format!("  let {x} := 3\n"));
+        }
+        if let Some((x, _)) = args.iter().find(|(_, of)| of.is_changed()) {
+            lets.push(format!("  let {x} := fresh {x}\n"));
+        }
+        let (params, lists): (Vec<_>, Vec<_>) = args
+            .iter()
+            .map(|(x, of)| {
+                let (ty, list) = of.list();
+                (format!("({x} : {ty})"), list)
+            })
+            .unzip();
+        for (way, lets) in lets.iter().enumerate() {
+            defs.push_str(&format!(
+                "@[noinline] def f{n}_{way} {} : String :=\n{lets}  toString ({term})\n",
+                params.join(" ")
+            ));
+            runs.push_str(&format!(
+                "  run{} \"{} {way}\" {} f{n}_{way}\n",
+                lists.len(),
+                f.symbol(),
+                lists.join(" ")
+            ));
+        }
+    }
+    format!("{LISTS}{defs}\ndef main : IO Unit := do\n{runs}")
+}
+
+/// What the programs have in common: the lists, and what goes through them.
+const LISTS: &str = r#"set_option linter.unusedVariables false
+
+@[noinline] def nats : Array Nat := #[0, 1, 2, 3, 7, 31, 32, 33, 63, 64, 65, 255, 256, 2 ^ 31 - 1, 2 ^ 31, 2 ^ 32 - 1,
+  2 ^ 32, 2 ^ 62, 2 ^ 63 - 1, 2 ^ 63, 2 ^ 63 + 1, 2 ^ 64 - 1, 2 ^ 64, 2 ^ 64 + 1, 2 ^ 128 - 1, 2 ^ 200 + 5]
+@[noinline] def ints : Array Int :=
+  #[0, 1, 2, 7, 2 ^ 31 - 1, 2 ^ 31, 2 ^ 31 + 1, 2 ^ 32, 2 ^ 62, 2 ^ 63, 2 ^ 64, 2 ^ 200 + 5].flatMap fun n => #[n, -n]
+@[noinline] def words (w : Nat) : Array Nat :=
+  #[0, 1, 2, 7, w - 1, w, w + 1, 2 ^ (w - 1) - 1, 2 ^ (w - 1), 2 ^ w - 2, 2 ^ w - 1]
+@[noinline] def floats : Array Float :=
+  #[0, -0.0, 1, -1.5, 0.1, 1e30, -1e30, 1e308, 5e-324, 1e-40, 1 / 0, -1 / 0, 0 / 0, 16777217]
+@[noinline] def arrays : Array (Array Nat) := #[#[], #[5], #[1, 2 ^ 70, 3], (Array.range 10).map (· * 2 ^ 61)]
+@[noinline] def bytes : Array ByteArray := #[⟨#[]⟩, ⟨#[7]⟩, ⟨#[1, 128, 255]⟩, ⟨(Array.range 40).map Nat.toUInt8⟩]
+@[noinline] def floatArrays : Array FloatArray := #[⟨#[]⟩, ⟨#[1]⟩, ⟨floats⟩]
+@[noinline] def strings : Array String :=
+  #["", "a", "abc", "abd", "é", "aé∈😀b", "\x00", "a\x00b", "0123456789abcdef0123456789abcdef"]
+@[noinline] def places : Array String.Pos.Raw := ((List.range 14).toArray ++ #[32, 33, 2 ^ 63 - 1, 2 ^ 64]).map (⟨·⟩)
+@[noinline] def at' : Array Nat := #[0, 1, 2, 3, 9, 10, 39, 40, 2 ^ 32, 2 ^ 63 - 1, 2 ^ 63, 2 ^ 64]
+
+/-- Arrays that hold `x`, and longer ones. -/
+@[noinline] def rows (x : Array Nat) : Array (Array Nat) := x.map fun n => x.push n
+
+class Fresh (α : Type) where
+  /-- An equal object that nobody else holds. -/
+  fresh : α → α
+instance : Fresh (Array Nat) := ⟨fun a => a.map (· + 0)⟩
+instance : Fresh ByteArray := ⟨fun a => ⟨a.data.map (· + 0)⟩⟩
+instance : Fresh String := ⟨fun s => String.ofList s.toList⟩
+@[noinline] def fresh {α : Type} [Fresh α] (a : α) : α := Fresh.fresh a
+
+instance : ToString String.Pos.Raw := ⟨fun p => toString p.byteIdx⟩
+instance : ToString ByteArray := ⟨fun a => toString a.data⟩
+
+def run1 {α : Type} (what : String) (xs : Array α) (f : α → String) : IO Unit := do
+  IO.println s!"{what}: {xs.map f}"
+def run2 {α β : Type} (what : String) (xs : Array α) (ys : Array β) (f : α → β → String) : IO Unit := do
+  for i in [0:xs.size] do
+    let some x := xs[i]? | continue
+    IO.println s!"{what} {i}: {ys.map (f x)}"
+def run3 {α β γ : Type} (what : String) (xs : Array α) (ys : Array β) (zs : Array γ) (f : α → β → γ → String) :
+    IO Unit := do
+  for i in [0:xs.size] do
+    let some x := xs[i]? | continue
+    IO.println s!"{what} {i}: {hash (ys.map fun y => zs.map (f x y))}"
+
+"#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_ir::Name;
+    use slean_ir::c_fn::Counts;
+    use slean_ir::library::ModuleAt;
+    use slean_ir::types::{Callable as _, Decl, IrType};
+    use std::collections::BTreeMap;
+    use std::path::Path;
+
+    /// The externs of stock Lean's module `module`.
+    fn externs(stock: &Path, module: &str) -> Vec<Decl> {
+        let path = stock.join("lib/lean").join(module.replace('.', "/"));
+        let there = |ends: &[&str]| -> Vec<_> {
+            let files = ends.iter().map(|end| path.with_extension(end));
+            files.filter(|f| f.is_file()).collect()
+        };
+        let data = there(&["olean", "olean.server", "olean.private"]);
+        let m = ModuleAt::by_files(Name::from_dotted(module), (data, there(&["ir.sig", "ir"])));
+        m.unwrap().externs_and_exports().unwrap().0
+    }
+
+    /// Which of the objects that the C function `symbol` is given it only borrows, as `header` (`lean.h`) says; none where
+    /// that doesn't declare it.
+    fn borrows(header: &str, symbol: &str) -> Option<Vec<bool>> {
+        let given = header.lines().find_map(|l| {
+            let (before, after) = l.split_once(&format!("{symbol}("))?;
+            let declared = ["static inline", "LEAN_EXPORT"]
+                .iter()
+                .any(|s| l.starts_with(s));
+            (declared && before.ends_with([' ', '*'])).then_some(after)
+        })?;
+        let objects = given
+            .split(')')
+            .next()?
+            .split(',')
+            .filter(|p| p.contains("lean_obj"));
+        Some(
+            objects
+                .map(|p| p.trim().starts_with("b_lean_obj_arg"))
+                .collect(),
+        )
+    }
+
+    /// spec 015 FR100: a function that the table says to change no count borrows whatever it is given, as `lean.h` says. (A
+    /// declaration may say otherwise: `String.getUtf8Byte` takes a string that nobody frees, in stock Lean neither.)
+    #[test]
+    fn the_table_counts_as_the_header_does() {
+        let Some(stock) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let header = std::fs::read_to_string(stock.join("include/lean/lean.h")).unwrap();
+        for f in CFn::all() {
+            let Some(borrows) = borrows(&header, &f.symbol()) else {
+                let elsewhere = matches!(f, CFn::Math(..) | CFn::String(StringOp::ExtractFast));
+                assert!(elsewhere, "{f:?} is not in lean.h");
+                continue;
+            };
+            if !matches!(f.counts(), Counts::Something) {
+                assert!(
+                    borrows.iter().all(|b| *b),
+                    "{f:?} takes an object: {borrows:?}"
+                );
+            }
+        }
+    }
+
+    /// spec 015 FR100: a function's result is an object where the table says so, as in each declaration of Lean's library
+    /// that names it; and the programs call each function that a declaration names, by that name.
+    #[test]
+    fn the_table_is_what_lean_declares_and_each_function_is_called() {
+        let Some(stock) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let mut names: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let modules = crate::stock_lean::modules(&stock, &["Init", "Std", "Lean", "Lake"]).unwrap();
+        for d in modules.values().flat_map(|m| externs(&stock, m)) {
+            let Some(f) = d.names_in_c().and_then(CFn::of) else {
+                continue;
+            };
+            let of = names.entry(f.symbol()).or_default();
+            of.push(d.name().to_string());
+            let object = |t: &IrType| !t.is_scalar() && !matches!(t, IrType::Erased | IrType::Void);
+            let result_is_an_object = !matches!(
+                f.counts(),
+                Counts::Nothing {
+                    result_is_an_object: false
+                }
+            );
+            assert_eq!(object(d.result_type()), result_is_an_object, "{}", d.name());
+            if let Counts::Lends(e) = f.counts() {
+                assert!(object(&d.params()[e.array].ty), "{}", d.name());
+            }
+        }
+        for f in CFn::all() {
+            let names = names.get(&f.symbol()).cloned().unwrap_or_default();
+            let Some((term, _)) = call(f) else {
+                assert!(names.is_empty(), "{f:?} is not called: {names:?}");
+                continue;
+            };
+            let named = |n: &String| {
+                let n = Name::from_dotted(n).to_string();
+                term.contains(n.strip_suffix("Borrowed").unwrap_or(&n))
+            };
+            assert!(names.iter().any(named), "{term} is no call of {names:?}");
+        }
+    }
+}

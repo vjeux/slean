@@ -14,7 +14,6 @@ use lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::{
     AssocList, AssocListApi as _,
 };
 use lean_types::lean_std::data::d_tree_map::internal::def::Impl;
-use lean_types::lean_std::data::d_tree_map::internal::operations::RawViewApi as _;
 use lean_types::prelude::*;
 use slean_init::core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_get_d;
 use slean_init::core_data::lean_std::data::d_tree_map::internal::{operations, queries};

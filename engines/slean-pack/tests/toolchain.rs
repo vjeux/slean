@@ -144,3 +144,79 @@ fn a_module_packs_rows_check_and_thaw() {
     let store = slean_term::Store::new();
     tt.thaw(&mut store.builder()).unwrap();
 }
+
+/// A module's objects as a Lean without the small allocator makes them: a binder's expression ends with its flag, and a
+/// definition with its safety.
+struct Unrounded<'a>(slean_olean::writer::ImageGraph<'a>);
+
+impl slean_olean::writer::ObjGraph for Unrounded<'_> {
+    type Id = slean_olean::Ptr;
+    fn node(&self, id: Self::Id) -> slean_olean::Result<slean_olean::writer::Node<'_, Self::Id>> {
+        use slean_olean::writer::Node;
+        let mut node = self.0.node(id)?;
+        if let Node::Ctor {
+            tag,
+            fields,
+            scalars,
+        } = &mut node
+        {
+            let ends = match (*tag, fields.len(), scalars.len()) {
+                (6 | 7, 3, 16) | (8, 4, 16) => 9,
+                (0, 4, 8) if scalars[1..] == [0; 7] => 1,
+                (_, _, all) => all,
+            };
+            assert!(scalars[ends..].iter().all(|&b| b == 0));
+            *scalars = &scalars[..ends];
+        }
+        Ok(node)
+    }
+}
+
+/// spec 017 FR50: what a binder's expression or a definition says is stored the same whether it takes 41 bytes or 48: the
+/// module's pack is.
+#[test]
+fn objects_of_no_whole_words_are_stored_as_the_others() {
+    use slean_olean::writer::{Child, Compactor, ImageGraph};
+    let dir = std::env::temp_dir().join(format!("slean-pack-unrounded-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for m in ["Lean/Expr", "Init/Core", "Lean/Meta/Basic"] {
+        let img = Image::open_module(&lib_lean().join(format!("{m}.olean"))).unwrap();
+        let of = Unrounded(ImageGraph { img: &img });
+        let mut to = Compactor::new(img.parts()[0].header().base_addr);
+        let mut files = Vec::new();
+        for (part, x) in img
+            .parts()
+            .iter()
+            .zip(["olean", "olean.server", "olean.private"])
+        {
+            let h = part.header();
+            let root = Child::Obj(part.root());
+            let bytes = to.write_part(&of, root, &h.lean_version, &h.githash, h.flags, h.version);
+            files.push(dir.join(format!("M.{x}")));
+            std::fs::write(files.last().unwrap(), bytes.unwrap()).unwrap();
+        }
+        let cut = Image::open_chain(&files).unwrap();
+        let sizes = |img: &Image| {
+            let mut odd = 0;
+            for part in img.parts() {
+                let range = part.object_range();
+                let mut at = range.start;
+                while at < range.end {
+                    let o = img.obj(slean_olean::Ptr(at)).unwrap();
+                    odd += usize::from(o.cs_sz() == 41 || o.cs_sz() == 49);
+                    at += o.aligned_size() as u64;
+                }
+            }
+            odd
+        };
+        assert!(
+            sizes(&cut) > 100 && sizes(&img) == 0,
+            "{m}: {}",
+            sizes(&cut)
+        );
+        let pack = |img: &Image| adapter::module_pack("M", img, None, Vec::new()).unwrap();
+        assert!(pack(&cut) == pack(&img), "{m}");
+        files.iter().for_each(|f| std::fs::remove_file(f).unwrap());
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

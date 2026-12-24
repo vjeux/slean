@@ -486,8 +486,8 @@ fn lake_build(
         ("SLEAN_TUNE".into(), None),
         ("SLEAN_OFF".into(), None),
         // A stock Lean's directory: one-module builds ran its `lean` and wrote `.olean` files
-        // (the post-merge cycle sets it for other checks), and the solo pass then tested stock
-        // Lean, not this toolchain.
+        // (the full check sets it for other checks), and the solo pass then tested stock Lean, not
+        // this toolchain.
         ("LEAN_SYSROOT".into(), None),
         // `SLEAN_PACK=0`: `.olean` files in place of the packs the toolchain writes
         ("SLEAN_PACK".into(), None),

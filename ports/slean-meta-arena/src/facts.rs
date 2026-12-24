@@ -143,6 +143,9 @@ pub(crate) struct Took {
 }
 
 impl Took {
+    /// What there is room for below what was read.
+    const MOST_NAMES: u32 = !UnkeyedReads::ANY;
+
     /// Nothing: an answer of Meta's cache, which read who knows what.
     const FROM_META: Took = Took {
         names: UnkeyedReads::ANY,
@@ -163,7 +166,7 @@ impl Took {
 
     #[inline(always)]
     fn names(self) -> u32 {
-        self.names & !UnkeyedReads::ANY
+        self.names & Self::MOST_NAMES
     }
 
     #[inline(always)]
@@ -302,21 +305,25 @@ impl<C: ReduceCtx> Checker<'_, C> {
     /// The names the computation since `m` took that a recomputation takes again: all of them but those taken on
     /// misses of Meta's caches, whose results hit there next time. `None` when it took names that do not count
     /// (inside such a miss, or in a computation Meta does not make): its result is not cached.
+    ///
+    /// The most there is room for ([`Took::names`]) stands for any more: where every hit takes its names again
+    /// ([`ReduceCtx::replays_every_hit`]), their number doubles at each level of a term that uses what is below twice.
+    /// Without its answer such a term would be reduced as often. (Names are passed over by it, fewer than there were. What
+    /// the generator gives next is new all the same: its own number only goes up.)
     pub(crate) fn names_since(&self, m: &Meter) -> Option<u32> {
         let Some((i0, m0, counting)) = m.names else {
             return Some(0);
         };
         let (i1, m1, _) = self.ctx.name_counter()?;
-        let taken = i1.saturating_sub(i0);
+        let taken = i1.wrapping_sub(i0);
         if taken == 0 {
             return Some(0);
         }
         if !counting {
             return None;
         }
-        u32::try_from(taken.saturating_sub(m1.saturating_sub(m0)))
-            .ok()
-            .filter(|&n| n & UnkeyedReads::ANY == 0)
+        let again = taken.saturating_sub(m1.saturating_sub(m0));
+        Some(again.min(u64::from(Took::MOST_NAMES)) as u32)
     }
 
     /// A kept answer is used that took `took`: what it read is noted, and where Lean works it out again, its

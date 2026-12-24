@@ -851,6 +851,9 @@ fn unpack_lake_files(
                 let Some(t) = targets.iter().position(|(n, _)| n == pkg) else {
                     continue;
                 };
+                if is_setup(rel) {
+                    continue;
+                }
                 let base = &targets[t].1;
                 let to = base.join(rel);
                 if let Some(parent) = to.parent()
@@ -922,13 +925,20 @@ fn is_c(rel: &str) -> bool {
     Part::C.is(rel.strip_suffix(".hash").unwrap_or(rel).as_ref())
 }
 
+/// Whether the file `rel` of a build directory is what Lake gave a run of `lean` or `leanir`. No install writes one (an
+/// object of before Dec 2026 holds them): beside a pack it would say that stock Lake has run `lean` there since
+/// ([`crate::held::own_by`]).
+fn is_setup(rel: &str) -> bool {
+    Part::Setup.is(rel.as_ref()) || Part::IrSetup.is(rel.as_ref())
+}
+
 /// spec 035 FR23: the raw package pack `raw` holding `files`, the Lake files of its modules
 /// (each `<package>/<path in its build directory>` and its bytes, as the publisher collects them
 /// for the Lake files asset), in sections of its own, last (spec 017 DEC-10, outside its content
 /// id): each `.ilean` in its `Ilean` section (FR62), every other file in its `LakeTraces` (FR60:
-/// the traces and hashes, and the few other files Lake wrote, such as a setup file, which an
-/// install writes out), but no module's C nor its hash (FR63). Laid out as a pack's writer lays
-/// it out, so that the compact encoding takes it.
+/// the traces and hashes, and the few other files Lake wrote, which an install writes out), but no
+/// module's C nor its hash (FR63). Laid out as a pack's writer lays it out, so that the compact
+/// encoding takes it.
 pub fn with_lake_files(
     raw: &[u8],
     files: impl IntoIterator<Item = (String, Vec<u8>)>,
@@ -1012,7 +1022,7 @@ pub(crate) fn with_trailing(
 
 /// spec 035 FR23: the Lake files the package pack staged in `stagings`' first holds ([`with_lake_files`]),
 /// made what installing the Lake files asset as a package pack makes them: each record that is not
-/// a trace or a hash (a setup file) written out where Lake wrote it, in `targets` (the pack keeps
+/// a trace or a hash (nor a setup file) written out where Lake wrote it, in `targets` (the pack keeps
 /// it, which nothing reads: only traces and hashes are served from a pack), and, only when a local
 /// build left files in the build directory itself, no record nor `.ilean` kept for those (a local
 /// build wins: the pack filled again, never one [`KeptRaw::link`] linked). Returns how many modules it
@@ -1055,7 +1065,7 @@ fn lake_files_from_pack(
             changed = true;
             continue;
         }
-        if crate::lake_traces::is_record_path(rel) {
+        if crate::lake_traces::is_record_path(rel) || is_setup(rel) {
             continue;
         }
         let r = &records[&key];
@@ -1285,7 +1295,7 @@ mod tests {
             [
                 ("dep/lib/lean/Dep.trace", &b"{}"[..]),
                 ("dep/lib/lean/Dep.ilean", b"i"),
-                ("dep/ir/Dep.setup.json", b"{}"),
+                ("dep/lib/lean/Dep.trace.nobuild", b"{}"),
             ]
             .map(|(k, v)| (k.to_string(), v.to_vec())),
         )
@@ -1432,7 +1442,7 @@ mod tests {
     /// pack on its own, the Lake files asset never read: the publisher puts each `.ilean` in the
     /// pack's `Ilean`, the other files in its `LakeTraces` but the modules' C and its hash; the
     /// install keeps the traces and hashes there, writes the other files out where Lake wrote them
-    /// (a setup file, with the time the asset gives its files), and keeps neither a record nor an
+    /// (a record of a build that `--no-build` ended, with the time the asset gives its files), and keeps neither a record nor an
     /// `.ilean` for a file a local build left in the build directory.
     #[test]
     fn an_object_holding_its_lake_files_installs_alone() {
@@ -1452,6 +1462,7 @@ mod tests {
                 ("dep/ir/Dep.c", b"c"),
                 ("dep/ir/Dep.c.hash", b"1"),
                 ("dep/ir/Dep.setup.json", b"{\"name\":\"Dep\"}"),
+                ("dep/lib/lean/Dep.trace.nobuild", b"{\"depHash\":\"0\"}"),
             ]
             .map(|(k, v)| (k.to_string(), v.to_vec())),
         )
@@ -1473,6 +1484,7 @@ mod tests {
                 "dep/ir/Dep.setup.json",
                 "dep/lib/lean/Dep.olean.hash",
                 "dep/lib/lean/Dep.trace",
+                "dep/lib/lean/Dep.trace.nobuild",
                 "dep/lib/lean/Dep/Sub.trace"
             ],
             "no C nor its hash"
@@ -1523,18 +1535,20 @@ mod tests {
         assert!(traced(&build, "lib/lean/Dep.trace"));
         assert!(traced(&build, "lib/lean/Dep.olean.hash"));
         assert!(!traced(&build, "ir/Dep.c.hash") && !build.join("ir/Dep.c").exists());
-        let setup = build.join("ir/Dep.setup.json");
-        assert_eq!(std::fs::read(&setup).unwrap(), b"{\"name\":\"Dep\"}");
+        let other = build.join("lib/lean/Dep.trace.nobuild");
+        assert_eq!(std::fs::read(&other).unwrap(), b"{\"depHash\":\"0\"}");
         assert_eq!(
-            std::fs::metadata(&setup).unwrap().modified().unwrap(),
+            std::fs::metadata(&other).unwrap().modified().unwrap(),
             std::time::UNIX_EPOCH
         );
         assert!(
             crate::lake_traces::read_pack(&build.join("lib/lean").join(PACK_FILE))
                 .unwrap()
-                .contains_key("dep/ir/Dep.setup.json"),
+                .contains_key("dep/lib/lean/Dep.trace.nobuild"),
             "written out, the pack unchanged (only traces and hashes are served from it)"
         );
+        // spec 017 FR81: the module would be stock Lake's.
+        assert!(!build.join("ir/Dep.setup.json").exists());
         assert_eq!((done.modules, done.written), (2, 1));
         // A workspace where a local build left `Dep/Sub`'s files: theirs win.
         let ws = workspace("local");
@@ -1610,7 +1624,7 @@ mod tests {
         assert_eq!((done.modules, done.written), (1, 1));
         let build = two.join(".lake/packages/dep/.lake/build");
         assert_eq!(
-            std::fs::read(build.join("ir/Dep.setup.json")).unwrap(),
+            std::fs::read(build.join("lib/lean/Dep.trace.nobuild")).unwrap(),
             b"{}"
         );
         assert_eq!(ilean_of(&build).as_deref(), Some(&b"i"[..]));

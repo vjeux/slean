@@ -29,7 +29,7 @@ use std::mem::ManuallyDrop;
 use crate::abi::{self, Obj};
 use crate::code::*;
 use crate::decode::{Decoder, View};
-use crate::name::Name;
+use crate::name::{Name, Owner};
 use crate::native::{self, Entry, Kind, Native};
 
 /// The C++ class of an error `ir_interpreter.cpp` throws: `lean::exception`, or the plain
@@ -138,36 +138,21 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
     std::panic::resume_unwind(Box::new(InterpError(msg, kind)))
 }
 
-/// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: object code calls it where a constructor the
-/// escape analysis would keep on the stack dies while something else still holds it, which would
-/// be a use after free with the stack allocation: a bug of spec 015 FR24's analysis. Defined
-/// whatever slean-ir's features (object code imports it by name: spec 015 FR15).
-#[unsafe(no_mangle)]
-pub extern "C" fn slean_ir_rt_stack_escape() {
-    slean_base::eprintln!(
-        "slean: a constructor spec 015 FR25 would keep on the stack is still referenced where it dies (the escape analysis is wrong)"
-    );
-    std::process::abort();
-}
-
 /// spec 015 FR2: `n` heartbeats at once, for just-in-time code charging a straight-line run's
-/// heartbeats together (`slean_ir_add_heartbeats(n)`, n ≥ 2): the runtime's
-/// `lean_add_heartbeats` when it has one (slean's), else `lean_inc_heartbeat` `n` times (Lean's
+/// heartbeats together, or taken back, below 0 (`slean_ir_add_heartbeats(n)`): the runtime's
+/// `lean_add_heartbeats` when it has one (slean's), else Lean's count set (Lean's
 /// runtime, which tests load, has no such entry). Defined whatever slean-ir's features (the code
 /// finds it by name in the process: spec 015 FR15); object code charges through a helper of its
 /// own, which needs no slean-ir entry (`Jit::heartbeats_helper`).
 #[unsafe(no_mangle)]
-pub extern "C-unwind" fn slean_ir_add_heartbeats(n: u64) {
+pub extern "C-unwind" fn slean_ir_add_heartbeats(n: i64) {
     static ADD: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
     let add = *ADD.get_or_init(|| abi::lookup_symbol("lean_add_heartbeats") as usize);
     if add != 0 {
-        // SAFETY: slean's runtime entry `void lean_add_heartbeats(uint64_t)`.
-        unsafe { std::mem::transmute::<usize, unsafe extern "C-unwind" fn(u64)>(add)(n) }
+        // SAFETY: slean's runtime entry `void lean_add_heartbeats(uint64_t)`, which adds modulo 2^64.
+        unsafe { std::mem::transmute::<usize, unsafe extern "C-unwind" fn(i64)>(add)(n) }
     } else {
-        for _ in 0..n {
-            // SAFETY: the runtime's `lean_inc_heartbeat`, which takes nothing.
-            unsafe { abi::lean_inc_heartbeat() }
-        }
+        abi::set_heartbeats(abi::heartbeats().wrapping_add_signed(n));
     }
 }
 
@@ -382,7 +367,7 @@ pub trait Env {
     fn code(&self, f: FnId) -> Option<Arc<Code>>;
     /// The code of `f._boxed`, if any (`findInterpDeclBoxed`).
     fn code_boxed(&self, f: FnId) -> Option<Arc<Code>> {
-        self.code(intern_beside(f, &name_of(f).str("_boxed")))
+        self.code(intern(&name_of(f).str("_boxed")))
     }
 
     /// spec 015 FR75: whether asking for the code of `f` waits: no import has a function of that name, and what the
@@ -397,10 +382,10 @@ pub trait Env {
         None
     }
 
-    /// spec 015 FR73: the function that a closure over the name `f` runs: another one than a call of `f`
-    /// where `f` is `g._boxed`, which closures over `g` run, and a declaration of another module too.
-    fn closed_over(&self, f: FnId) -> Result<FnId, String> {
-        Ok(f)
+    /// spec 015 FR78: the function `f` by a name that says whose it is, where an import has it: the same one in every
+    /// environment.
+    fn whose(&self, f: FnId) -> FnId {
+        f
     }
     /// spec 015 FR60: the body of `f` in its module's IR, when [`Env::code`] found an `extern`
     /// this process has no native code for: a module file's import loads its imports' `.olean`
@@ -427,12 +412,11 @@ pub trait Env {
     fn library(&self) -> u32 {
         0
     }
-    /// spec 015 FR74: whether the function this environment gives the name `f` is one that
-    /// `scope`'s library or module declares. What it says of a name (its module, its attributes) is
-    /// about `scope`'s function of that name only then: the name can be another module's here, or no
-    /// one's.
-    fn gives(&self, scope: Scope, _f: &Name) -> bool {
-        scope == Scope::Env
+    /// spec 015 FR74: whether the function this environment gives the name `f` is `owner`'s. What it says of a name
+    /// (its module, its attributes) is about `owner`'s function of that name only then: the name can be another
+    /// module's here, or no one's.
+    fn gives(&self, _owner: Owner, _f: &Name) -> bool {
+        false
     }
     /// `getExportNameFor?`.
     fn export_name(&self, f: &Name) -> Option<String>;
@@ -875,26 +859,11 @@ mod reuse_tests {
         let here = here as *const () as usize;
         abi::register_symbol("l_FR84_library", here);
         let mut code = constant("FR84.library");
-        code.scope = Scope::Library;
+        code.names = Some(Owner::Library);
         let code = Arc::new(code);
         for prefers in [false, true] {
             assert_eq!(native_of(42, code.clone(), true, prefers), Some(here));
         }
-    }
-
-    /// spec 015 FR30: an `[init]` value stored by name is listed by name (an image saves the list
-    /// and restores it on a hit), and a second value for the name is refused.
-    #[test]
-    fn init_values_are_stored_and_listed_by_name() {
-        let name = Name::from_dotted("FR30.test.initValue");
-        let v = abi::lean_box(42);
-        set_init_global(&name, v).unwrap();
-        assert!(
-            init_global_entries()
-                .iter()
-                .any(|(n, o)| *n == name && *o == v)
-        );
-        assert!(set_init_global(&name, abi::lean_box(43)).is_err());
     }
 
     /// spec 015 FR29: an interpreter error comes back as a value, no unwinding: outside any
@@ -1131,17 +1100,21 @@ fn session_value(i: &Interp, f: FnId) -> u64 {
 }
 
 /// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`), by
-/// the session that ran the initializer (spec 044 FR5: 0 outside any session) and declaration.
+/// the session that ran the initializer (spec 044 FR5: 0 outside any session) and declaration, which says whose it is
+/// ([`Env::whose`]): two modules can each have one of a name.
 fn init_globals() -> &'static RwLock<FxMap<(u64, FnId), usize>> {
     static C: OnceLock<RwLock<FxMap<(u64, FnId), usize>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
-/// The value [`run_init`] stored for `f`: the bound session's, else the one stored outside any
+/// The value [`run_init`] stored for the function `f` of `env`: the bound session's, else the one stored outside any
 /// session.
-fn init_global(f: FnId) -> Option<usize> {
+fn init_global(env: &dyn Env, f: FnId) -> Option<usize> {
     let g = init_globals().read().unwrap();
-    let s = abi::session_id();
+    if g.is_empty() {
+        return None;
+    }
+    let (f, s) = (env.whose(f), abi::session_id());
     g.get(&(s, f))
         .or_else(|| if s != 0 { g.get(&(0, f)) } else { None })
         .copied()
@@ -1503,7 +1476,7 @@ fn code_of<E: Env + ?Sized>(env: &E, f: FnId, waits: bool) -> Option<Arc<Code>> 
     let named = asked(f).then(|| env.code(f)).flatten();
     named.or_else(|| {
         let name = name_of(f);
-        let of = (name.last_str() == Some("_boxed")).then(|| intern_beside(f, &name.prefix()))?;
+        let of = (name.last_str() == Some("_boxed")).then(|| intern(&name.prefix()))?;
         asked(of).then(|| env.code_boxed(of)).flatten()
     })
 }
@@ -1558,7 +1531,7 @@ impl Agreed {
             todo.extend(its.body().into_iter().flat_map(Body::callees));
             // (a closure over it is over its boxed version, a declaration of its own)
             if name_of(f).last_str() != Some("_boxed") {
-                todo.push(intern_beside(f, &name_of(f).str("_boxed")));
+                todo.push(intern(&name_of(f).str("_boxed")));
             }
         }
         self.0.extend(met.into_iter().map(|(f, n)| ((of_b, f), n)));
@@ -1851,45 +1824,6 @@ fn session_const_under(keys: &[ConstKey], mut compute: impl FnMut() -> u64) -> u
     }
 }
 
-/// spec 015 FR30: the values [`run_init`] stored for `[init]` declarations without native code, by
-/// declaration name (persistent objects), for an import image to keep them (runtime's snapshot of
-/// what the imports' initializers did). A declaration with native code keeps its value in its
-/// exported data global instead, which the image's symbol scan covers.
-pub fn init_global_entries() -> Vec<(Name, Obj)> {
-    let s = abi::session_id();
-    init_globals()
-        .read()
-        .unwrap()
-        .iter()
-        .filter(|((sid, _), _)| *sid == s)
-        .map(|(&(_, f), &o)| (name_of(f), o as Obj))
-        .collect()
-}
-
-/// spec 015 FR30: stores `value` as the value of the `[init]` declaration `name` without native
-/// code, as [`run_init`] does (made persistent: the map holds no reference), for an image hit
-/// restoring what [`init_global_entries`] returned. A value already stored under the name is
-/// kept, and the call refused.
-pub fn set_init_global(name: &Name, value: Obj) -> Result<(), String> {
-    let f = (abi::session_id(), intern(name));
-    let mut g = init_globals().write().unwrap();
-    if g.contains_key(&f) {
-        return Err(format!(
-            "{}: an `[init]` value is already stored",
-            name.display_cpp()
-        ));
-    }
-    if !abi::lean_is_scalar(value) {
-        // spec 015 FR31: an image hit restores before anything bound the runtime (an OnceLock
-        // check; a scalar needs no runtime).
-        abi::load_process()?;
-        // SAFETY: an object the caller owns or keeps alive; persistent objects are never freed.
-        unsafe { abi::lean_mark_persistent(value) };
-    }
-    g.insert(f, value as usize);
-    Ok(())
-}
-
 use slean_base::lean_release::MANUAL_ROOT;
 
 struct Slot {
@@ -1906,8 +1840,6 @@ struct State {
     /// The functions of the active calls, for error stack traces.
     frames: Vec<FnId>,
     slots: SlotTable,
-    /// What [`Env::closed_over`] said of the functions closed over so far.
-    closed: FxMap<FnId, FnId>,
     /// What it knows of the environments that compiled the file's functions.
     agreed: Agreed,
     /// What this interpreter enters for the code compiled just in time of the file's functions, by the code's address
@@ -2220,19 +2152,18 @@ fn fresh<R>(env: Arc<dyn Env>, decl: Option<FnId>, run: impl FnOnce(Arc<dyn Env>
 }
 
 /// `box_t`: boxes a slot value of type `t`.
+///
+/// # Safety
+/// `v` holds a value of type `t`.
 unsafe fn box_t(v: u64, t: Ty) -> Obj {
-    // SAFETY: `v` holds a value of type `t` (the caller's contract): a scalar is boxed (allocating
-    // for the wide ones), an object returned as it is.
-    unsafe {
-        match t {
-            Ty::Float => abi::lean_box_float(f64::from_bits(v)),
-            Ty::Float32 => abi::lean_box_float32(f32::from_bits(v as u32)),
-            Ty::U8 | Ty::U16 => abi::lean_box(v as usize),
-            Ty::U32 => abi::lean_box_uint32(v as u32),
-            Ty::U64 => abi::lean_box_uint64(v),
-            Ty::USize => abi::lean_box_usize(v as usize),
-            Ty::Obj => v as Obj,
-        }
+    match t {
+        Ty::Float => abi::lean_box_float(f64::from_bits(v)),
+        Ty::Float32 => abi::lean_box_float32(f32::from_bits(v as u32)),
+        Ty::U8 | Ty::U16 => abi::lean_box(v as usize),
+        Ty::U32 => abi::lean_box_uint32(v as u32),
+        Ty::U64 => abi::lean_box_uint64(v),
+        Ty::USize => abi::lean_box_usize(v as usize),
+        Ty::Obj => v as Obj,
     }
 }
 
@@ -2336,7 +2267,6 @@ impl Interp {
                 stack: Vec::new(),
                 frames: Vec::new(),
                 slots: SlotTable::default(),
-                closed: FxMap::default(),
                 agreed: Agreed::default(),
                 compiled: FxMap::default(),
                 stubs: StubCodes::new(),
@@ -2351,7 +2281,7 @@ impl Interp {
     /// spec 015 FR84: whether this interpreter wants `code` compiled. Compiled code calls native code, whatever the
     /// interpreter prefers: so where it prefers a user's function interpreted, it takes no compiled code of one.
     fn prefers_native(&self, code: &Code) -> bool {
-        self.prefer_native || code.scope == Scope::Library
+        self.prefer_native || code.is_leans()
     }
 
     /// Whether it `waits`, until what this gives is dropped.
@@ -2527,7 +2457,7 @@ impl Interp {
     /// The check of `lean -M`'s limit on the process's memory, for code stock Lean interprets: it runs
     /// the native code of its own library, where nothing asks.
     fn memory_check(code: &Code) -> Option<fn()> {
-        slean_base::mem::interpreter_check().filter(|_| code.scope != Scope::Library)
+        slean_base::mem::interpreter_check().filter(|_| !code.is_leans())
     }
 
     /// `check_system("interpreter")` as `code` starts or loops: stack overflow protection (a
@@ -2602,7 +2532,7 @@ impl Interp {
     /// Lean's code for it reads others.
     fn wants_native(&self, code: &Code) -> bool {
         code.is_extern
-            || code.scope == Scope::Library
+            || code.is_leans()
             || self.prefer_native
             // (an `[init]` constant's body is unreachable, whoever sees the attribute)
             || match native::told_of(&*self.env, code, &code.name) {
@@ -2649,7 +2579,7 @@ impl Interp {
                         v as u32
                     } else {
                         // SAFETY: an object or tagged scalar.
-                        unsafe { abi::lean_obj_tag(v as Obj) as u32 }
+                        unsafe { abi::lean_obj_tag(v as Obj) }
                     };
                     let Some((_, next)) = alts.iter().find(|(t, _)| t.is_none_or(|t| t == tag))
                     else {
@@ -2675,8 +2605,8 @@ impl Interp {
                         self.note_run(code);
                         if let Some(nat) = self.jit_native(code) {
                             let n = code.params.len();
-                            return self
-                                .call_native(code.id, code, nat, n, |i| self.get(bp, i as u32));
+                            let arg = |i| self.get(bp, i as u32);
+                            return self.call_native(code.id, code, nat, n, false, arg);
                         }
                     }
                     b = &body.entry;
@@ -2696,18 +2626,16 @@ impl Interp {
                     self.set(bp, *x, v);
                 }
                 Op::Set(x, i, y) => {
-                    abi::lean_ctor_set(self.obj(bp, *x), *i as usize, self.arg(bp, *y) as Obj)
+                    abi::lean_ctor_set(self.obj(bp, *x), *i, self.arg(bp, *y) as Obj)
                 }
                 Op::SetTag(x, c) => abi::lean_ctor_set_tag(self.obj(bp, *x), *c as u8),
-                Op::USet(x, i, y) => abi::lean_ctor_set_usize(
-                    self.obj(bp, *x),
-                    *i as usize,
-                    self.get(bp, *y) as usize,
-                ),
+                Op::USet(x, i, y) => {
+                    abi::lean_ctor_set_usize(self.obj(bp, *x), *i, self.get(bp, *y) as usize)
+                }
                 Op::SSet(x, off, y, t) => {
                     let o = self.obj(bp, *x);
                     let v = self.get(bp, *y);
-                    let off = *off as usize;
+                    let off = *off;
                     match t {
                         Ty::Float => abi::lean_ctor_set_float(o, off, f64::from_bits(v)),
                         Ty::Float32 => abi::lean_ctor_set_float32(o, off, f32::from_bits(v as u32)),
@@ -2735,7 +2663,7 @@ impl Interp {
         // the IR's `ctor` instruction passes owned.
         unsafe {
             let o = abi::lean_alloc_ctor(tag, objs, scalar_sz);
-            for (i, a) in args.iter().enumerate() {
+            for (i, a) in (0..).zip(args) {
                 abi::lean_ctor_set(o, i, self.arg(bp, *a) as Obj);
             }
             o
@@ -2758,7 +2686,7 @@ impl Interp {
                     let o = self.obj(bp, *x);
                     if abi::lean_is_exclusive(o) {
                         for i in 0..*n {
-                            abi::lean_ctor_release(o, i as usize);
+                            abi::lean_ctor_release(o, i);
                         }
                         o as u64
                     } else {
@@ -2787,17 +2715,17 @@ impl Interp {
                         if *update_header {
                             abi::lean_ctor_set_tag(o, *ctor_tag as u8);
                         }
-                        for (i, a) in args.iter().enumerate() {
+                        for (i, a) in (0..).zip(args) {
                             abi::lean_ctor_set(o, i, self.arg(bp, *a) as Obj);
                         }
                         o as u64
                     }
                 }
                 Ex::Proj(i, x) => crate::field_reads::field(self.obj(bp, *x), *i) as u64,
-                Ex::UProj(i, x) => abi::lean_ctor_get_usize(self.obj(bp, *x), *i as usize) as u64,
+                Ex::UProj(i, x) => abi::lean_ctor_get_usize(self.obj(bp, *x), *i) as u64,
                 Ex::SProj(off, x) => {
                     let o = self.obj(bp, *x);
-                    let off = *off as usize;
+                    let off = *off;
                     match t {
                         Ty::Float => abi::lean_ctor_get_float(o, off).to_bits(),
                         Ty::Float32 => abi::lean_ctor_get_float32(o, off).to_bits() as u64,
@@ -2808,7 +2736,7 @@ impl Interp {
                         Ty::USize | Ty::Obj => return Err(fail("invalid instruction")),
                     }
                 }
-                Ex::Fap(f, ys) => self.call(*f, ys, bp)?,
+                Ex::Fap(f, ys, by_lean) => self.call(*f, ys, bp, *by_lean)?,
                 Ex::Const(f) => self.load(*f, t)?,
                 Ex::Pap(f, ys) => {
                     let mut buf = ArgBuf::new(ys.len());
@@ -2837,16 +2765,6 @@ impl Interp {
                 Ex::IsShared(x) => !abi::lean_is_exclusive(self.obj(bp, *x)) as u64,
             })
         }
-    }
-
-    /// [`Env::closed_over`], asked once of each function.
-    fn closed_over(&self, f: FnId) -> IResult<FnId> {
-        if let Some(&g) = self.st().closed.get(&f) {
-            return Ok(g);
-        }
-        let g = self.env.closed_over(f).map_err(fail)?;
-        self.st().closed.insert(f, g);
-        Ok(g)
     }
 
     /// A closure over the interpreter stub for `code` with the given (owned) fixed arguments
@@ -2878,8 +2796,8 @@ impl Interp {
             abi::lean_closure_set(cls, 0, a);
             abi::lean_closure_set(cls, 1, b);
             abi::lean_closure_set(cls, 2, self.env.closure_decl(code));
-            for (i, x) in args.iter().enumerate() {
-                abi::lean_closure_set(cls, 3 + i, *x);
+            for (i, x) in (3..).zip(args) {
+                abi::lean_closure_set(cls, i, *x);
             }
             cls
         }
@@ -2911,9 +2829,11 @@ impl Interp {
         self.st().frames.pop();
     }
 
-    /// A saturated call of `f` with arguments from the frame at `bp` (`call`).
-    fn call(&self, f: FnId, ys: &[A], bp: usize) -> IResult<u64> {
-        self.call_with(f, ys.len(), |i| self.arg(bp, ys[i]))
+    /// A saturated call of `f` with arguments from the frame at `bp` (`call`); `by_lean`: [`Interp::call_with`]'s.
+    fn call(&self, f: FnId, ys: &[A], bp: usize, by_lean: bool) -> IResult<u64> {
+        // (a loaded library's functions are C in Lean)
+        let by_lean = by_lean && self.library == 0;
+        self.call_with(f, ys.len(), by_lean, |i| self.arg(bp, ys[i]))
     }
 
     /// The number of parameters of `f`. For compiled code, which raises the interpreter's errors
@@ -2972,7 +2892,7 @@ impl Interp {
     /// A partial application of `f` to the (owned) `args`: a closure over its native code, or
     /// over an interpreter stub.
     fn try_pap(&self, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
-        let (code, native) = self.slot(self.closed_over(f)?)?;
+        let (code, native) = self.slot(f)?;
         // (compiled since its slot was made, maybe: as for a call, [`Interp::invoke`])
         let native = native.or_else(|| self.jit_native(code));
         // spec 015 FR10: Lean closes over what takes an object for each parameter. One of another kind is a function that
@@ -2988,7 +2908,7 @@ impl Interp {
                         code.params.len() as u32,
                         args.len() as u32,
                     );
-                    for (i, a) in args.iter().enumerate() {
+                    for (i, a) in (0..).zip(args) {
                         abi::lean_closure_set(cls, i, *a);
                     }
                     cls
@@ -3006,15 +2926,22 @@ impl Interp {
 
     /// [`Interp::call_values`], its error returned.
     fn call_slots(&self, f: FnId, vals: &[u64]) -> IResult<u64> {
-        self.call_with(f, vals.len(), |i| vals[i])
+        self.call_with(f, vals.len(), false, |i| vals[i])
     }
 
-    /// A saturated call of `f` with `n` arguments, the `i`-th being `arg(i)`.
+    /// A saturated call of `f` with `n` arguments, the `i`-th being `arg(i)`. `by_lean`: Lean's interpreter makes it
+    /// too, and so the boxes where `f` is native code there (spec 015 FR2).
     #[inline]
-    fn call_with(&self, f: FnId, n: usize, arg: impl Fn(usize) -> u64) -> IResult<u64> {
+    fn call_with(
+        &self,
+        f: FnId,
+        n: usize,
+        by_lean: bool,
+        arg: impl Fn(usize) -> u64,
+    ) -> IResult<u64> {
         let (code, native) = self.slot(f)?;
         if let Some(nat) = native {
-            self.call_native(f, code, nat, n, arg)
+            self.call_native(f, code, nat, n, by_lean && !nat.just_in_time, arg)
         } else if self.is_away(code) {
             let vals: Vec<u64> = (0..n).map(arg).collect();
             with_library(code.library, |i| i.call_slots(code.id, &vals))
@@ -3042,7 +2969,7 @@ impl Interp {
 
     /// A saturated call of `f`, whose code is `code`, through its native code `nat` (the boxed
     /// ABI), with `n` arguments, the `i`-th being the slot value `arg(i)` (borrowed parameters
-    /// borrowed, owned ones consumed).
+    /// borrowed, owned ones consumed). The boxes it makes are heartbeats if `charged`.
     #[inline]
     fn call_native(
         &self,
@@ -3050,8 +2977,14 @@ impl Interp {
         code: &Code,
         nat: Entry,
         n: usize,
+        charged: bool,
         arg: impl Fn(usize) -> u64,
     ) -> IResult<u64> {
+        let uncount = |boxes: u32| {
+            if !charged && boxes > 0 {
+                slean_ir_add_heartbeats(-i64::from(boxes));
+            }
+        };
         // SAFETY: boxed-ABI call with arguments of the declared types.
         unsafe {
             let mut buf = ArgBuf::new(n);
@@ -3068,9 +3001,11 @@ impl Interp {
                 }
                 args[i] = o;
             }
+            uncount(code.boxes.args);
             self.push_frame(f);
             let o = curry(nat.addr, args);
             self.pop_frame();
+            uncount(code.boxes.result);
             Ok(if code.ret.is_scalar() {
                 // This unboxing is not in the IR: consume the box.
                 let r = unbox_t(o, code.ret);
@@ -3106,7 +3041,8 @@ impl Interp {
                 .iter()
                 .map(|s| (s.code.id, (s.code.clone(), s.native.is_some())))
                 .collect();
-            self.env.jit_compile(code, &known);
+            // spec 015 FR2: Lean compiles nothing here
+            abi::without_heartbeats(|| self.env.jit_compile(code, &known));
             // Calls from now on, in this interpreter, go to the native code compiled.
             for s in self.st().slots.iter_mut() {
                 if s.native.is_none()
@@ -3141,7 +3077,7 @@ impl Interp {
                     &heap
                 };
                 st.stack.truncate(new_bp);
-                return self.call_native(code.id, code, nat, n, |i| args[i]);
+                return self.call_native(code.id, code, nat, n, false, |i| args[i]);
             }
         }
         let frame = code.body().map_or(0, |b| b.frame as usize);
@@ -3164,7 +3100,9 @@ impl Interp {
             return Ok(v);
         }
         // spec 015 FR74: when the name gives a library's function here too, one value for both.
-        if let Some((_, own)) = scoped(f)
+        let name = name_of(f);
+        if matches!(name.owner(), Some(Owner::Library | Owner::Module(_)))
+            && let own = intern(&name.plain())
             && let used = std::ptr::from_ref(self.slot(f)?.0)
             && let Ok((code, _)) = self.slot(own)
             && std::ptr::eq(code, used)
@@ -3196,7 +3134,7 @@ impl Interp {
                 // SAFETY: a value of the library's constant, which the session holds.
                 return Ok(unsafe { self.cache_const(f, o as Obj, t) });
             }
-        } else if let Some(o) = init_global(f) {
+        } else if let Some(o) = init_global(&*self.env, f) {
             // Persistent, so no `inc` needed.
             // SAFETY: a value stored by `run_init`.
             return Ok(if t.is_scalar() {
@@ -3246,7 +3184,12 @@ impl Interp {
             return Err(fail("'unreachable' code was reached".to_string()));
         }
         let bp = self.st().stack.len();
-        let r = self.invoke(code, bp)?;
+        let value = || self.invoke(code, bp);
+        // spec 015 FR2: what Lean runs as C has its constants before anything counts
+        let r = match self.values.is_some() || code.is_leans() {
+            true => abi::without_heartbeats(value),
+            false => value(),
+        }?;
         if let Some(values) = &self.values {
             return Ok(self.keep(values, f, r, t));
         }
@@ -3269,6 +3212,13 @@ impl Interp {
             _ if code.params.is_empty() || self.is_away(code) => None,
             _ => self.env.code_boxed(f),
         };
+        // (one that needs a boxed version isn't run without: why there is none, spec 015 FR92 says)
+        if boxed.is_none() && native.is_none() && code.has_boxed && !self.is_away(code) {
+            let boxed = intern(&name_of(f).str("_boxed"));
+            if let Some(why) = self.env.why_missing(boxed) {
+                return Err(fail(why));
+            }
+        }
         // SAFETY: boxed-ABI closures and application.
         unsafe {
             let r = if code.params.is_empty() {
@@ -3308,9 +3258,7 @@ impl Interp {
         unsafe {
             let through_runtime =
                 |args: &mut [Obj]| Ok(abi::lean_apply_n(f, args.len() as u32, args.as_mut_ptr()));
-            if args.is_empty()
-                || abi::lean_is_scalar(f)
-                || abi::lean_ptr_tag(f) != abi::LEAN_CLOSURE
+            if args.is_empty() || abi::lean_is_scalar(f) || abi::lean_ptr_tag(f) != abi::LeanClosure
             {
                 return through_runtime(args);
             }
@@ -3322,7 +3270,7 @@ impl Interp {
             let take = arity - fixed;
             let mut buf = ArgBuf::new(arity);
             let all = buf.slice();
-            for (i, a) in all[..fixed].iter_mut().enumerate() {
+            for (i, a) in (0..).zip(&mut all[..fixed]) {
                 *a = abi::lean_closure_get(f, i);
                 abi::lean_inc(*a);
             }
@@ -3487,6 +3435,19 @@ unsafe fn give_to_session(o: Obj) {
     }
 }
 
+/// Runs the `IO Unit` declaration `decl` (`evalConst`, and what that gives). Returns its result, an `IO Unit` result.
+pub fn run_action(interp: &Interp, decl: FnId) -> Obj {
+    // (a boxed-ABI call with the state of the world)
+    let run = || run_boxed(interp, decl, &mut [abi::lean_io_mk_world()]);
+    match interp.catch(run) {
+        Ok(r) => r,
+        // SAFETY: building an IO error.
+        Err(msg) => unsafe {
+            abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&msg)))
+        },
+    }
+}
+
 /// Runs the initializer `init_decl` of `decl` and stores its value for global access
 /// (`run_init`). Returns an `IO Unit` result.
 pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
@@ -3509,6 +3470,7 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
                     None => {
                         abi::lean_inc(o);
                         give_to_session(o);
+                        let decl = interp.env.whose(decl);
                         let mut values = init_globals().write().unwrap();
                         values.entry((session, decl)).or_insert(o as usize);
                     }
@@ -3856,7 +3818,7 @@ pub unsafe fn stub_of_compiled(o: Obj) -> Option<Obj> {
                 abi::lean_inc(x);
                 x
             };
-            let mut args: Vec<Obj> = (0..c.m_num_fixed as usize).map(arg).collect();
+            let mut args: Vec<Obj> = (0..c.m_num_fixed.into()).map(arg).collect();
             interp.stub_closure(code, &mut args)
         };
         // spec 015 FR77: a loaded library's is one of its environment.
@@ -3910,17 +3872,6 @@ mod env_factory_tests {
         let bind = body.find("abi::load_process()").expect("the binding");
         assert!(bind < body.find("abi::lean_dec(").expect("a release"));
         assert!(bind < body.find("stub_code(").expect("the code"));
-        let set = &src[src
-            .find("pub fn set_init_global(")
-            .expect("set_init_global")..];
-        let bind = set
-            .find("abi::load_process()")
-            .expect("set_init_global binds the runtime");
-        assert!(
-            bind < set
-                .find("abi::lean_mark_persistent(")
-                .expect("a runtime call")
-        );
     }
 
     /// spec 015 FR28: a stub closure over one of Lean's environment objects sets up the factory
@@ -4676,9 +4627,9 @@ mod scoped_names_tests {
     };
 
     /// An environment where a module of the user's declares `L.help` and `L.value`, names that a
-    /// library (`scope`) uses in the body of its own `L.f`; the library's are there too when `both`.
+    /// library (`owner`) uses in the body of its own `L.f`; the library's are there too when `both`.
     struct Taken {
-        scope: Scope,
+        owner: Owner,
         both: bool,
     }
 
@@ -4687,7 +4638,7 @@ mod scoped_names_tests {
     }
 
     /// `n`, with one parameter unless it is a constant, whose body binds `x_2` to `e` and returns it.
-    fn code(n: &str, constant: bool, e: Expr, scope: Scope) -> Option<Arc<Code>> {
+    fn code(n: &str, constant: bool, e: Expr, names: Option<Owner>) -> Option<Arc<Code>> {
         let params = match constant {
             true => Vec::new(),
             false => vec![Param {
@@ -4710,7 +4661,7 @@ mod scoped_names_tests {
                 max_var: 2,
             },
         };
-        Some(Arc::new(compile_in(scope, &d).unwrap()))
+        Some(Arc::new(compile_in(names, &d).unwrap()))
     }
 
     /// `box(k)`, which needs no runtime.
@@ -4729,21 +4680,22 @@ mod scoped_names_tests {
 
     impl Env for Taken {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
-            let used = match scoped(f) {
-                Some((scope, _)) if scope != self.scope => return None,
+            let used = match name_of(f).owner() {
+                Some(owner) if owner != self.owner => return None,
                 used => used.is_some(),
             };
-            if used && !self.both && name_of(f) != name("L.f") {
+            if used && !self.both && name_of(f).plain() != name("L.f") {
                 return None;
             }
-            let of = |e| code(&name_of(f).to_string(), false, e, self.scope);
+            let its = Some(self.owner);
+            let of = |e| code(&name_of(f).to_string(), false, e, its);
             match (name_of(f).to_string().as_str(), used) {
                 ("L.f", _) => of(Expr::Fap(name("L.help"), vec![Arg::Var(1)])),
                 ("L.g", _) => of(Expr::Fap(name("L.value"), Vec::new())),
-                ("L.help", false) => code("L.help", false, number(7), Scope::Env),
+                ("L.help", false) => code("L.help", false, number(7), None),
                 ("L.help", true) => of(number(8)),
-                ("L.value", true) => code("L.value", true, number(9), self.scope),
-                ("L.value", false) => code("L.value", true, number(6), Scope::Env),
+                ("L.value", true) => code("L.value", true, number(9), its),
+                ("L.value", false) => code("L.value", true, number(6), None),
                 _ => None,
             }
         }
@@ -4768,7 +4720,7 @@ mod scoped_names_tests {
         fn identity(&self) -> (usize, usize) {
             (
                 abi::lean_box(74 + self.both as usize) as usize,
-                abi::lean_box((self.scope == Scope::Library) as usize) as usize,
+                abi::lean_box((self.owner == Owner::Library) as usize) as usize,
             )
         }
         fn closure_ctx(&self) -> (Obj, Obj) {
@@ -4784,15 +4736,22 @@ mod scoped_names_tests {
     /// own calls of the name are the user's.
     #[test]
     fn a_library_body_calls_the_librarys_functions() {
+        // (the count of heartbeats, which a library's constant leaves as it was, is the runtime's)
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
         let x = abi::lean_box(41) as u64;
-        let answer =
-            |i: &Interp, f: &str| i.call_with(intern(&name(f)), 1, |_| x).map(|v| v as Obj);
-        for scope in [Scope::Library, Scope::Module(intern(&name("L")))] {
-            let i = Interp::new(Arc::new(Taken { scope, both: true }));
+        let answer = |i: &Interp, f: &str| {
+            i.call_with(intern(&name(f)), 1, true, |_| x)
+                .map(|v| v as Obj)
+        };
+        for owner in [Owner::Library, Owner::Module(intern(&name("L")))] {
+            let i = Interp::new(Arc::new(Taken { owner, both: true }));
             assert_eq!(answer(&i, "L.f").unwrap(), abi::lean_box(8));
             assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));
             assert_eq!(answer(&i, "L.g").unwrap(), abi::lean_box(9), "a constant");
-            let i = Interp::new(Arc::new(Taken { scope, both: false }));
+            let i = Interp::new(Arc::new(Taken { owner, both: false }));
             let InterpError(msg, _) = *answer(&i, "L.f").unwrap_err();
             assert_eq!(msg, "(interpreter) unknown declaration 'L.help'");
             assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));

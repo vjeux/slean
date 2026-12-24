@@ -124,7 +124,7 @@ mod tests {
                 Expr::Fap(k.clone(), vec![]),
             )],
             term: Terminal::Case {
-                tid: Name::from_dotted("UInt8"),
+                tid: Name::from_dotted("UInt8").into(),
                 x: 1,
                 x_ty: IrType::UInt8,
                 alts: vec![

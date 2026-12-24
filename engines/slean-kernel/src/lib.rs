@@ -35,7 +35,7 @@ pub mod nbe;
 pub mod walk;
 
 pub use env::Env;
-pub use error::{Failure, KernelError, R};
+pub use error::{Exception, Failure, KernelError, Kind, Limit, R};
 pub use expr::{expr_eqv, instantiate_rev, lift_loose_bvars, lower_loose_bvars};
 pub use loader::{EnvLoader, Loading, NoLoader};
 
@@ -55,7 +55,7 @@ pub struct CheckError {
 
 impl std::fmt::Display for CheckError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}: {}", self.name, self.error.msg)
+        write!(f, "{}: {}", self.name, self.error)
     }
 }
 
@@ -66,13 +66,27 @@ pub(crate) fn decl_name(d: &ExportDecl) -> Option<NameId> {
     }
 }
 
-/// The environment of an export: every constant, with the index of its declaration as
-/// its order.
+/// The environment of `decls`: every constant, with the index of its declaration as its order.
+/// Where the quotient package is among them, its names are its own (spec 014 FR20).
 pub fn build_env<'d>(store: &Frozen, decls: &'d [ExportDecl]) -> Result<Env<'d>, CheckError> {
+    let env = constants_env(store, decls)?;
+    if env.iter().any(|e| matches!(e.info, ConstantInfo::Quot(_)))
+        && let Some(e) = quotient_name_taken(store, &env, |_| true)
+    {
+        return Err(e);
+    }
+    Ok(env)
+}
+
+/// [`build_env`] without a look at the quotient package's names.
+pub(crate) fn constants_env<'d>(
+    store: &Frozen,
+    decls: &'d [ExportDecl],
+) -> Result<Env<'d>, CheckError> {
     build_env_below(env::OWNED as usize, store, decls)
 }
 
-/// [`build_env`] of fewer than `most` declarations, whose index is their constants' order and place:
+/// [`constants_env`] of fewer than `most` declarations, whose index is their constants' order and place:
 /// an export of more is declined (spec 014 FR82).
 fn build_env_below<'d>(
     most: usize,
@@ -83,11 +97,7 @@ fn build_env_below<'d>(
         return Err(CheckError {
             decl: most - 1,
             name: decl_name(d).map_or_else(String::new, |n| store.name_to_string(n)),
-            error: KernelError {
-                failure: Failure::Decline,
-                msg: format!("an export of {most} declarations or more"),
-                detail: None,
-            },
+            error: KernelError::Decline(format!("an export of {most} declarations or more")),
         });
     }
     let mut env = Env::of_decls(decls);
@@ -106,14 +116,11 @@ fn build_env_below<'d>(
                 return Err(CheckError {
                     decl: k,
                     name: store.name_to_string(n),
-                    error: KernelError {
-                        failure: Failure::Reject,
-                        msg: format!(
-                            "constant has already been declared '{}'",
-                            store.name_to_string(n)
-                        ),
-                        detail: None,
-                    },
+                    // (`LeanExport.parseStream`'s, which refuses the file as no export)
+                    error: KernelError::Malformed(format!(
+                        "Duplicate declaration: {}",
+                        store.name_to_string(n)
+                    )),
                 });
             }
             Ok(())
@@ -133,43 +140,38 @@ fn build_env_below<'d>(
             }
         }
     }
-    check_quot_names(store, &env)?;
     Ok(env)
 }
 
-/// In an export that holds the quotient package, `Quot`, `Quot.mk`, `Quot.lift` and `Quot.ind`
-/// are its constants of their kinds (spec 014 FR20): Lean's kernel declares the four together
-/// (`add_quot`), each name free then, so a constant of one of these names declared as anything
-/// else beside the package was declared before it (which then cannot be added) or after it
-/// (declared twice). Without the package (a `prelude` file that never initializes it) the
-/// names are free, as in Lean.
-fn check_quot_names(store: &Frozen, env: &Env<'_>) -> Result<(), CheckError> {
-    if !env.iter().any(|e| matches!(e.info, ConstantInfo::Quot(_))) {
-        return Ok(());
-    }
+/// The first declaration that has one of the names of the quotient package (`Quot`, `Quot.mk`, `Quot.lift`,
+/// `Quot.ind`), of those `which` asks for, and isn't its constant of that kind (spec 014 FR20).
+///
+/// Lean's kernel declares the four together (`add_quot`), each name free then: a constant of one of these names that is
+/// something else beside the package was declared before it, which then can't be added, or after it, declared twice.
+/// Without the package (a `prelude` file that never initializes it) the names are free. But `leanchecker --from-export`
+/// looks for `Quot.mk`, `Quot.lift` and `Quot.ind` among the kernel's own in any case (`checkExport`, LeanChecker.lean).
+pub(crate) fn quotient_name_taken(
+    store: &Frozen,
+    env: &Env<'_>,
+    which: impl Fn(QuotKind) -> bool,
+) -> Option<CheckError> {
     let mut l = slean_term::Local::new(store);
     let names = names::Names::new(&mut l);
-    for n in [names.quot, names.quot_mk, names.quot_lift, names.quot_ind] {
-        let Some(e) = env.get(n) else {
-            continue;
-        };
-        let want = builtins::quot_kind_of(&names, n);
-        if !matches!(e.info, ConstantInfo::Quot(q) if Some(q.kind) == want) {
-            return Err(CheckError {
-                decl: e.order as usize,
-                name: store.name_to_string(n),
-                error: KernelError {
-                    failure: Failure::Reject,
-                    msg: format!(
-                        "'{}' is a name of the quotient package and is declared as something else",
-                        store.name_to_string(n)
-                    ),
-                    detail: None,
-                },
-            });
-        }
-    }
-    Ok(())
+    let taken = [names.quot, names.quot_mk, names.quot_lift, names.quot_ind]
+        .into_iter()
+        .filter_map(|n| Some((env.get(n)?, builtins::quot_kind_of(&names, n)?)))
+        .filter(|&(e, kind)| {
+            which(kind) && !matches!(e.info, ConstantInfo::Quot(q) if q.kind == kind)
+        });
+    let (e, _) = taken.min_by_key(|(e, _)| e.order)?;
+    let name = store.name_to_string(e.info.name());
+    let why =
+        format!("'{name}' is a name of the quotient package and is declared as something else");
+    Some(CheckError {
+        decl: e.order as usize,
+        name,
+        error: KernelError::Reject(Exception::Other(why)),
+    })
 }
 
 /// What [`nbe::check_export_nbe`] checks and measures.

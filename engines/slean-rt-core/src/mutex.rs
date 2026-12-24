@@ -7,6 +7,7 @@
 //! over `crate::frame` (`#[abi(frame)]`, spec 003 FR19).
 
 use crate::abi;
+use crate::cell_reads;
 use crate::frame::{Borrowed, External, Owned, class_once};
 use crate::session::{self, SessionLocal};
 use slean_base::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
@@ -89,6 +90,7 @@ where
     if global {
         made.mark_persistent();
     }
+    cell_reads::made(made.borrow());
     made
 }
 
@@ -295,17 +297,24 @@ pub fn lean_io_basemutex_new() -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_basemutex_lock(m: Borrowed<'_>) {
-    with(m, BaseMutex::lock)
+    with(m, BaseMutex::lock);
+    cell_reads::lock(m, true)
 }
 
 #[abi(frame)]
 pub fn lean_io_basemutex_try_lock(m: Borrowed<'_>) -> bool {
-    with(m, BaseMutex::try_lock)
+    cell_reads::asked(m);
+    let taken = with(m, BaseMutex::try_lock);
+    if taken {
+        cell_reads::lock(m, true);
+    }
+    taken
 }
 
 #[abi(frame)]
 pub fn lean_io_basemutex_unlock(m: Borrowed<'_>) {
-    with(m, BaseMutex::unlock)
+    with(m, BaseMutex::unlock);
+    cell_reads::lock(m, false)
 }
 
 #[abi(frame)]
@@ -340,7 +349,8 @@ pub fn lean_io_condvar_notify_one(c: Borrowed<'_>) {
         if c.notified() {
             c.cv.notify_one();
         }
-    })
+    });
+    cell_reads::changed(c)
 }
 
 #[abi(frame)]
@@ -349,7 +359,8 @@ pub fn lean_io_condvar_notify_all(c: Borrowed<'_>) {
         if c.notified() {
             c.cv.notify_all();
         }
-    })
+    });
+    cell_reads::changed(c)
 }
 
 #[abi(frame)]
@@ -359,17 +370,24 @@ pub fn lean_io_baserecmutex_new() -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_baserecmutex_lock(m: Borrowed<'_>) {
-    with(m, BaseRecursiveMutex::lock)
+    with(m, BaseRecursiveMutex::lock);
+    cell_reads::lock(m, true)
 }
 
 #[abi(frame)]
 pub fn lean_io_baserecmutex_try_lock(m: Borrowed<'_>) -> bool {
-    with(m, |m: &BaseRecursiveMutex| m.try_take(thread_token()))
+    cell_reads::asked(m);
+    let taken = with(m, |m: &BaseRecursiveMutex| m.try_take(thread_token()));
+    if taken {
+        cell_reads::lock(m, true);
+    }
+    taken
 }
 
 #[abi(frame)]
 pub fn lean_io_baserecmutex_unlock(m: Borrowed<'_>) {
-    with(m, BaseRecursiveMutex::unlock)
+    with(m, BaseRecursiveMutex::unlock);
+    cell_reads::lock(m, false)
 }
 
 #[abi(frame)]
@@ -379,30 +397,44 @@ pub fn lean_io_basesharedmutex_new() -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_write(m: Borrowed<'_>) {
-    with(m, BaseSharedMutex::write)
+    with(m, BaseSharedMutex::write);
+    cell_reads::lock(m, true)
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_try_write(m: Borrowed<'_>) -> bool {
-    with(m, BaseSharedMutex::try_write)
+    cell_reads::asked(m);
+    let taken = with(m, BaseSharedMutex::try_write);
+    if taken {
+        cell_reads::lock(m, true);
+    }
+    taken
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_unlock_write(m: Borrowed<'_>) {
-    with(m, BaseSharedMutex::unlock_write)
+    with(m, BaseSharedMutex::unlock_write);
+    cell_reads::lock(m, false)
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_read(m: Borrowed<'_>) {
-    with(m, BaseSharedMutex::read)
+    with(m, BaseSharedMutex::read);
+    cell_reads::lock(m, true)
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_try_read(m: Borrowed<'_>) -> bool {
-    with(m, BaseSharedMutex::try_read)
+    cell_reads::asked(m);
+    let taken = with(m, BaseSharedMutex::try_read);
+    if taken {
+        cell_reads::lock(m, true);
+    }
+    taken
 }
 
 #[abi(frame)]
 pub fn lean_io_basesharedmutex_unlock_read(m: Borrowed<'_>) {
-    with(m, BaseSharedMutex::unlock_read)
+    with(m, BaseSharedMutex::unlock_read);
+    cell_reads::lock(m, false)
 }

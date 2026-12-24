@@ -889,18 +889,28 @@ impl<T: Value> LTask<T> {
             self.obj
         );
         // SAFETY: a task object (checked); `task_value` returns once its value is set, and
-        // `lean_io_get_task_state` reads its state (2: finished, its value set); a finished task's
+        // `lean_io_get_task_state_core` reads its state (2: finished, its value set); a finished task's
         // `m_value` slot is never written again while the task lives, which `&self` ensures.
         // `AtomicPtr<lean_object>` has the layout of the pointer, which `T` is `repr(transparent)`
         // over.
         unsafe {
             if wait {
                 slean_rt::task::task_value(p);
-            } else if slean_rt::lean::lean_io_get_task_state(p) != 2 {
+            } else if slean_rt::lean::lean_io_get_task_state_core(p) != 2 {
                 return None;
             }
             let slot = std::ptr::addr_of!((*slean_rt::lean::lean_to_task(p)).m_value);
             Some(T::cast_ref(&*(slot as *const Obj)))
         }
     }
+}
+
+/// Resolves the promise with `value`, unless it's resolved; nobody is told of it ([`slean_rt::cell_reads`]).
+pub fn resolve_promise(promise: &Obj, value: Obj) {
+    assert!(
+        promise.tag() == Some(slean_rt::lean::LeanPromise as u8),
+        "not a promise: {promise:?}"
+    );
+    // SAFETY: a promise (checked), borrowed for the call, which takes the value.
+    unsafe { slean_rt::task::resolve_promise(value.into_raw(), promise.as_raw()) }
 }

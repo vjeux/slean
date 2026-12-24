@@ -1122,66 +1122,42 @@ pub fn of_module_pack(pack: &std::path::Path) -> Option<Vec<u8>> {
     section.get(&first)
 }
 
-/// The `.ilean` files the packs under `dir` hold, at the paths `lean` would have written them: a
+/// The `.ilean` files that the pack at `p` holds, at the paths `lean` would have written them: a
 /// module pack's own, a toolchain core pack's (spec 035 FR8: each at its key under the pack's
-/// directory), and a package pack's of its package but those of modules with a pack of their own
-/// (spec 031 FR118: the language server lists them).
-pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let mut packs = Vec::new();
-    let mut stack = vec![dir.to_path_buf()];
-    while let Some(d) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else {
-            continue;
-        };
-        for e in rd.flatten() {
-            let p = e.path();
-            if e.file_type().is_ok_and(|t| t.is_dir()) {
-                stack.push(p);
-            } else if Part::Slean.is(&p) {
-                packs.push(p);
-            }
-        }
+/// directory), and a package pack's of its package, of the modules that the pack is
+/// (`crate::held::own_by`; spec 031 FR118: the language server lists them).
+pub fn held_in(p: &std::path::Path) -> Vec<std::path::PathBuf> {
+    use crate::held::{Now, Own, own_by};
+    let says = |file: &std::path::Path| own_by(&Part::Olean.beside(file), &Now);
+    if p.file_name().is_some_and(|n| n == crate::install::CORE)
+        && holds_paths(p)
+        && let (Some(section), Some(lib)) = (held_of(p), p.parent())
+    {
+        return section.keys().map(|k| lib.join(k)).collect();
     }
-    let mut out = std::collections::BTreeSet::new();
-    for p in &packs {
-        if p.file_name().is_some_and(|n| n == crate::install::CORE)
-            && holds_paths(p)
-            && let (Some(section), Some(lib)) = (held_of(p), p.parent())
-        {
-            for k in section.keys() {
-                out.insert(lib.join(k));
-            }
-            continue;
-        }
-        let package = p
-            .file_name()
-            .is_some_and(|n| n == crate::cdn::install::PACK_FILE);
-        if !package {
-            if held_of(p).is_some_and(|s| s.keys().next().is_some()) {
-                out.insert(Part::Ilean.beside(p));
-            }
-            continue;
-        }
-        let Some((build, pkg, _)) =
-            crate::lake_traces::split_if(&Part::Ilean.beside(p), is_ilean_path)
-        else {
-            continue;
-        };
-        let Some(section) = held_of(p) else {
-            continue;
-        };
-        let prefix = format!("{pkg}/");
-        for k in section.keys() {
-            if let Some(rel) = k.strip_prefix(&prefix) {
-                let path = build.join(rel);
-                // A module with a pack of its own: its `.ilean` is that one's.
-                if !Part::Slean.beside(&path).exists() {
-                    out.insert(path);
-                }
-            }
-        }
+    if !is_a_package_s(p) {
+        let is_the_module = matches!(says(p), Own::Pack(_));
+        let holds = is_the_module && held_of(p).is_some_and(|s| s.keys().next().is_some());
+        return holds.then(|| Part::Ilean.beside(p)).into_iter().collect();
     }
-    out.into_iter().collect()
+    let Some((build, pkg, _)) = crate::lake_traces::split_if(&Part::Ilean.beside(p), is_ilean_path)
+    else {
+        return Vec::new();
+    };
+    let Some(section) = held_of(p) else {
+        return Vec::new();
+    };
+    let prefix = format!("{pkg}/");
+    let own = section.keys().filter_map(|k| k.strip_prefix(&prefix));
+    let paths = own.map(|rel| build.join(rel));
+    // (a module that was built since has its `.ilean` elsewhere, or none)
+    paths.filter(|path| says(path) == Own::Unsaid).collect()
+}
+
+/// Whether the pack at `p` is a package's, by its name.
+pub fn is_a_package_s(p: &std::path::Path) -> bool {
+    p.file_name()
+        .is_some_and(|n| n == crate::cdn::install::PACK_FILE)
 }
 
 #[cfg(test)]
@@ -1295,8 +1271,8 @@ mod tests {
     }
 
     /// spec 017 FR62, spec 031 FR118: a module's `.ilean` is read from its own `.slean` when it has
-    /// one, else from its package's CDN pack (under the package's name); the packs under a
-    /// directory list them at the paths `lean` would have written them.
+    /// one, else from its package's CDN pack (under the package's name); each pack lists those it
+    /// holds at the paths `lean` would have written them.
     #[test]
     fn ileans_are_read_from_the_pack_holding_their_module() {
         use crate::format::SectionKind;
@@ -1346,11 +1322,20 @@ mod tests {
             of_module_pack(&lib.join("A/B.slean")).unwrap(),
             br#"{"module":"A.B","own":true}"#
         );
-        assert_eq!(
-            under(&d.join("ws")),
-            [lib.join("A/B.ilean"), lib.join("A/C.ilean")]
-        );
+        assert_eq!(held_in(&lib.join("A/B.slean")), [lib.join("A/B.ilean")]);
+        assert_eq!(held_in(&package), [lib.join("A/C.ilean")]);
+        assert!(held_in(&lib.join("A/D.slean")).is_empty());
         assert_eq!(get(&lib.join("A/C.ilean")), Some(c));
+        // spec 017 FR81: of modules that stock Lake has built since, or taken over, no pack does.
+        let stocks = ["A/B.olean", "A/C.trace"].map(|f| lib.join(f));
+        for f in &stocks {
+            std::fs::write(f, b"{}").unwrap();
+        }
+        assert!(held_in(&lib.join("A/B.slean")).is_empty() && held_in(&package).is_empty());
+        assert!(!held(&lib.join("A/B.ilean")) && !held(&lib.join("A/C.ilean")));
+        for f in &stocks {
+            std::fs::remove_file(f).unwrap();
+        }
         // Its tree, for a reader that builds its own objects (the language server's `Ilean`).
         let module = with_tree(&lib.join("A/C.ilean"), |t| match t {
             Tree::Obj(fields) => fields.iter().find_map(|(k, v)| match (k, v) {
@@ -1415,7 +1400,7 @@ mod tests {
     /// spec 017 FR62, spec 031 FR118, spec 035 FR8: a toolchain's core pack holds its modules'
     /// `.ilean` files in its `Ilean` section, keyed by their paths under its `lib/lean`, with no
     /// file of their own: each is read at the path `lean` would have written it (a module of the
-    /// top level's and a nested one's), the packs under the directory list them, and a path the
+    /// top level's and a nested one's), the pack lists them, and a path the
     /// core does not hold is not held. A module pack named `core` is a module pack.
     #[test]
     fn a_toolchains_core_pack_holds_its_modules_ileans() {
@@ -1453,10 +1438,9 @@ mod tests {
             holder(&lib.join("Init.ilean")),
             Some(lib.join(crate::install::CORE))
         );
-        // (In path order: `Init/…` before `Init.ilean`.)
         assert_eq!(
-            under(&lib),
-            [lib.join("Init/Prelude.ilean"), lib.join("Init.ilean")]
+            held_in(&lib.join(crate::install::CORE)),
+            [lib.join("Init.ilean"), lib.join("Init/Prelude.ilean")]
         );
         // A package's module named `core`: its pack is its own module's, never another's holder.
         let ws = d.join("ws/.lake/build/lib/lean");
@@ -1477,7 +1461,10 @@ mod tests {
             get(&ws.join("core.ilean")).unwrap(),
             br#"{"module":"core"}"#
         );
-        assert_eq!(under(&ws), [ws.join("core.ilean")]);
+        assert_eq!(
+            held_in(&ws.join(crate::install::CORE)),
+            [ws.join("core.ilean")]
+        );
         let _ = std::fs::remove_dir_all(d);
     }
 }

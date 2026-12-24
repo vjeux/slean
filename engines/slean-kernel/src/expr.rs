@@ -563,7 +563,6 @@ mod tests {
         assert!(expr_eqv(&b, e1, e1_again));
         assert!(!expr_eqv(&b, e1, e2));
         // Equal KVMap contents across base Store and Local overlay compare equal.
-        drop(b);
         let frozen = s.freeze();
         let mut local = Local::new(&frozen);
         let k_borrowed_l = local.mk_name_str(NameId::ANONYMOUS, "borrowed");

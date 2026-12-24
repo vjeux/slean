@@ -45,73 +45,13 @@ fn exts(files: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// `slean-ir aot`: compiles the modules of packages (every module with a package, by default all
-/// of the closure's but Lean's own) to object files and links them into one shared library.
-/// `slean-ir shim PLUGIN [--lack SYMBOL]... [--out DIR]`: builds the shim of a plugin (spec 015
-/// FR18) for this process, as if it lacked the `--lack` symbols too, into DIR.
-fn shim(args: &[String]) -> Result<u32, String> {
-    let mut plugin = None;
-    let mut lack = slean_ir::code::FxSet::default();
-    let mut out = slean_base::Cache::PluginShims
-        .dir()
-        .ok_or("no cache directory: --out DIR")?;
-    // `--exports FILE`: the symbols the target process defines, one per line, instead of this
-    // process's.
-    let mut exports: Option<slean_ir::code::FxSet<String>> = None;
-    let mut i = 0;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--lack" => {
-                i += 1;
-                lack.insert(args.get(i).ok_or("--lack needs a symbol")?.clone());
-            }
-            "--out" => {
-                i += 1;
-                out = PathBuf::from(args.get(i).ok_or("--out needs a directory")?);
-            }
-            "--exports" => {
-                i += 1;
-                let f = args.get(i).ok_or("--exports needs a file")?;
-                let text = std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?;
-                exports = Some(
-                    text.lines()
-                        .map(str::to_string)
-                        .collect::<slean_ir::code::FxSet<_>>(),
-                );
-            }
-            p => plugin = Some(PathBuf::from(p)),
-        }
-        i += 1;
-    }
-    let plugin = plugin.ok_or("usage: slean-ir shim PLUGIN [--lack SYMBOL]... [--out DIR]")?;
-    let lean = Toolchain::loaded()?;
-    abi::load_toolchain(&lean)?;
-    let search = slean_ir::jit::shim::search_path();
-    let has = |s: &str| {
-        !lack.contains(s)
-            && match &exports {
-                Some(e) => e.contains(s),
-                None => !abi::lookup_symbol(s).is_null(),
-            }
-    };
-    let t0 = std::time::Instant::now();
-    let key = slean_base::Cache::PluginShims.key()?;
-    match slean_ir::jit::shim::build(&plugin, &search, &out, &has, &key)? {
-        Some((lib, name)) => eprintln!(
-            "shim: {} ({name}) in {:.2} s",
-            lib.display(),
-            t0.elapsed().as_secs_f64()
-        ),
-        None => eprintln!("shim: none needed"),
-    }
-    Ok(0)
-}
-
 /// The module that an argument names.
 fn module(arg: &str) -> Result<slean_ir::name::Name, String> {
     slean_ir::name::Name::read(arg).ok_or_else(|| format!("{arg} is no module's name"))
 }
 
+/// `slean-ir aot`: compiles the modules of packages (every module with a package, by default all
+/// of the closure's but Lean's own) to object files and links them into one shared library.
 fn aot(args: &[String]) -> Result<u32, String> {
     const USAGE: &str = "usage: slean-ir aot [--lean-path DIR]... [--package NAME]... [--jobs N] --out DIR --lib LIB (ROOT_MODULE... | --file FILE)
   Compiles the IR of the modules of ROOT_MODULE's import closure that belong to a package (every
@@ -207,7 +147,7 @@ fn aot(args: &[String]) -> Result<u32, String> {
         t1.elapsed().as_secs_f64()
     );
     let t2 = std::time::Instant::now();
-    slean_ir::jit::aot::link_shared(&objs, &lib)?;
+    slean_ir::jit::aot::link_shared(&objs, &lib, &[])?;
     eprintln!(
         "aot: linked {} ({:.1} s)",
         lib.display(),
@@ -278,14 +218,12 @@ fn lower(args: &[String]) -> Result<(), String> {
 fn main() -> std::process::ExitCode {
     // Keep the symbols object code calls (exported by build.rs) in the binary.
     std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
-    std::hint::black_box(slean_ir::interp::slean_ir_rt_stack_escape as *const ());
     std::hint::black_box(slean_ir::interp::slean_ir_add_heartbeats as *const ());
     let args: Vec<String> = std::env::args().skip(1).collect();
     let r = match args.first().map(String::as_str) {
         Some("dump") => dump(&args[1..]).map(|()| 0),
         Some("exts") => exts(&args[1..]).map(|()| 0),
         Some("aot") => aot(&args[1..]),
-        Some("shim") => shim(&args[1..]),
         Some("lower") => lower(&args[1..]).map(|()| 0),
         _ => Err(
             "usage: slean-ir dump FILE... | exts FILE... | aot ... | lower exe|lib|jit|quick ROOT_MODULE [DIR]"

@@ -306,9 +306,8 @@ impl Held<'_> {
             },
             _ => self.colds.binary_search_by_key(&id, |&(i, _)| i),
         };
-        if let Ok(k) | Err(k) = found {
-            self.at.set(k);
-        }
+        let (Ok(k) | Err(k)) = found;
+        self.at.set(k);
         found
     }
 

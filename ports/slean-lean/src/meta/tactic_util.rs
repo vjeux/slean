@@ -372,7 +372,6 @@ pub fn is_subsingleton(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<bool> {
 }
 
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
-
 pub mod exports {
     use super::*;
 

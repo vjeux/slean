@@ -1,178 +1,205 @@
-//! spec 015 FR24: which borrowed parameters of the functions a module compiles never escape the call:
-//! the callee only reads the object (projections, `case`, scalar reads) or passes it on to
-//! parameters that themselves never let it escape; it never `inc`s it, returns it, stores it in a
-//! constructor, a partial application or another object, or hands it to an unknown closure or
-//! function. An object passed only to such parameters is dead once the calls return, so its caller
-//! may allocate it in its own stack frame (spec 015 FR25).
+//! spec 015 FR24: which parameters of the functions compiled together leave what they are given untouched, so
+//! that a caller may give them an object of its own stack frame (spec 015 FR25): borrowed ones that are only
+//! read, or given on to parameters that do the same. What a function reads out of such an object, it may count
+//! and keep.
 //!
-//! The analysis is a greatest fixpoint over the functions compiled together: every borrowed
-//! parameter starts out non-escaping and loses it at the first escaping use, until nothing
-//! changes, so mutual recursion keeps what it can. A callee outside the set counts only if it is a
-//! runtime primitive of the audited table [`PRIMITIVES`]; any other (another module's function, a
-//! ported one whose code is Rust's, an extern) is taken to let every argument escape.
+//! What an object made for a frame can reach is looked for in the code. Of each function it reaches, the check
+//! proved in Lean then says whether that keeps the promise ([`own::certify`], spec 048 FR9). Both take away
+//! until nothing changes, so functions that call one another and only read keep it. Functions of other modules,
+//! and C's, promise nothing.
 
-use crate::code::FxMap;
+use crate::code::{FxMap, FxSet};
 use std::sync::Arc;
 
+use super::stack_alloc::fits_frame;
 use crate::name::Name;
-use crate::types::{Arg, Callable, Decl, Expr, FnBody, Instr, Signature, Terminal, VarId};
+use crate::opt::own::{self, Sigs};
+use crate::types::{Arg, Decl, Expr, FnBody, Instr, Param, Terminal, VarId};
 
-/// Runtime primitives (C names) whose borrowed object arguments never escape: they read them and
-/// build any result anew (spec 015 FR24's audit: each is a `b_lean_obj_arg` in `lean.h` or
-/// slean-rt-core, and its implementation neither retains nor stores it). Not `lean_array_get`:
-/// out of bounds it returns its default value (its first argument, given a reference), so a
-/// default value allocated in its caller's frame came back as a pointer into that frame, once
-/// freed (alloc-proof's bug IR-1).
-pub(super) const PRIMITIVES: &[&str] = &[
-    "lean_nat_dec_eq",
-    "lean_nat_dec_lt",
-    "lean_nat_dec_le",
-    "lean_nat_add",
-    "lean_nat_sub",
-    "lean_nat_mul",
-    "lean_nat_div",
-    "lean_nat_mod",
-    "lean_nat_land",
-    "lean_nat_lor",
-    "lean_nat_lxor",
-    "lean_nat_shiftl",
-    "lean_nat_shiftr",
-    "lean_nat_pow",
-    "lean_nat_log2",
-    "lean_int_dec_eq",
-    "lean_int_dec_lt",
-    "lean_int_dec_le",
-    "lean_int_add",
-    "lean_int_sub",
-    "lean_int_mul",
-    "lean_int_div",
-    "lean_int_mod",
-    "lean_string_dec_eq",
-    "lean_string_dec_lt",
-    "lean_string_hash",
-    "lean_string_length",
-    "lean_string_utf8_byte_size",
-    "lean_string_utf8_get",
-    "lean_string_utf8_at_end",
-    "lean_array_get_size",
-    "lean_array_size",
-    "lean_array_fget",
-    "lean_byte_array_size",
-    "lean_byte_array_get",
-    "lean_name_eq",
-    "lean_usize_of_nat",
-    "lean_uint64_of_nat",
-    "lean_uint32_of_nat",
-];
+/// Per function compiled together, per parameter: whether it leaves what it is given untouched.
+#[derive(Default)]
+pub struct Promises(FxMap<Name, Vec<bool>>);
 
-/// Per function compiled together, per parameter: whether it is borrowed and never escapes.
-pub(crate) type Summary = FxMap<Name, Vec<bool>>;
-
-/// The summary of `fns` (the functions compiled together); `callee` gives the signature of any
-/// other function a body calls, for its extern names.
-pub(crate) fn analyze(fns: &[Arc<Decl>], callee: &dyn Fn(&Name) -> Option<Signature>) -> Summary {
-    let mut s: Summary = fns
-        .iter()
-        .filter_map(|d| match &**d {
-            Decl::Fdecl { name, params, .. } => Some((
-                name.clone(),
-                params.iter().map(|p| p.borrow && p.ty.is_obj()).collect(),
-            )),
-            Decl::Extern { .. } => None,
-        })
-        .collect();
-    loop {
-        let mut changed = false;
-        for d in fns {
-            let Decl::Fdecl {
-                name, params, body, ..
-            } = &**d
-            else {
-                continue;
+impl Promises {
+    /// What `fns` keep of what an object of a frame could need; `sigs`: what the functions called declare.
+    pub(crate) fn of(fns: &[Arc<Decl>], sigs: &Sigs) -> Promises {
+        let at: FxMap<&Name, &Arc<Decl>> = fns.iter().map(|d| (d.name(), d)).collect();
+        let mut p = reached(fns, &at);
+        // (the parameters that take what they are given, or a number, say nothing)
+        for (f, ks) in &mut p.0 {
+            let borrowed = at[f].params().iter().map(|q| q.borrow && q.ty.is_obj());
+            ks.iter_mut().zip(borrowed).for_each(|(k, b)| *k &= b);
+        }
+        loop {
+            let broken: Vec<(Name, usize)> =
+                p.all().filter(|(f, k)| touched(at[f], *k, &p)).collect();
+            if broken.is_empty() {
+                break;
+            }
+            for (f, k) in broken {
+                p.0.get_mut(&f).unwrap()[k] = false;
+            }
+        }
+        loop {
+            p.0.retain(|_, ks| ks.contains(&true));
+            let told = |f: &Name| {
+                let mut s = sigs(f)?;
+                s.untouched = p.of_function(f);
+                Some(s)
             };
-            for (i, p) in params.iter().enumerate() {
-                if s[name][i] && escapes(body, p.x, &s, callee) {
-                    s.get_mut(name).unwrap()[i] = false;
-                    changed = true;
+            let none = FxSet::default();
+            let kept = |f: &Name| own::certify(at[f], &none, &told).is_ok();
+            let broken: Vec<Name> = p.0.keys().filter(|f| !kept(f)).cloned().collect();
+            if broken.is_empty() {
+                return p;
+            }
+            broken.iter().for_each(|f| drop(p.0.remove(f)));
+        }
+    }
+
+    /// Of each parameter of `f`, whether it leaves what it is given untouched ([`own::Sig::untouched`]).
+    pub(crate) fn of_function(&self, f: &Name) -> Vec<bool> {
+        self.0.get(f).cloned().unwrap_or_default()
+    }
+
+    pub(crate) fn holds(&self, f: &Name, k: usize) -> bool {
+        self.0.get(f).is_some_and(|ks| ks.get(k) == Some(&true))
+    }
+
+    fn all(&self) -> impl Iterator<Item = (Name, usize)> {
+        self.0.iter().flat_map(|(f, ks)| {
+            let kept = ks.iter().enumerate().filter(|(_, k)| **k);
+            kept.map(|(k, _)| (f.clone(), k))
+        })
+    }
+}
+
+/// The parameters that an object fit for a frame gets to, through as many calls as it takes. Those that take
+/// what they are given are gone through too: once such a function is inlined, the object may stay in the frame.
+fn reached(fns: &[Arc<Decl>], at: &FxMap<&Name, &Arc<Decl>>) -> Promises {
+    let mut p = Promises::default();
+    let mut todo: Vec<(Name, usize)> = Vec::new();
+    for (_, body) in fns.iter().filter_map(|d| code(d)) {
+        let mut made = FxSet::default();
+        for_instrs(body, &mut |i| {
+            if let Instr::Vdecl(x, _, Expr::Ctor(c, _)) = i
+                && fits_frame(c)
+            {
+                made.insert(*x);
+            }
+        });
+        given(body, &made, &mut |f, k| todo.push((f.clone(), k)));
+    }
+    while let Some((f, k)) = todo.pop() {
+        let Some((params, body)) = at.get(&f).and_then(|d| code(d)) else {
+            continue;
+        };
+        let ks = p.0.entry(f).or_insert_with(|| vec![false; params.len()]);
+        if k < ks.len() && !std::mem::replace(&mut ks[k], true) {
+            let x = FxSet::from_iter([params[k].x]);
+            given(body, &x, &mut |g, k| todo.push((g.clone(), k)));
+        }
+    }
+    p
+}
+
+fn code(d: &Decl) -> Option<(&[Param], &FnBody)> {
+    match d {
+        Decl::Fdecl { params, body, .. } => Some((params, body)),
+        Decl::Extern { .. } => None,
+    }
+}
+
+/// Calls `f` on each instruction of `b`.
+fn for_instrs(b: &FnBody, f: &mut dyn FnMut(&Instr)) {
+    for i in &b.instrs {
+        f(i);
+        if let Instr::Jdecl(_, _, jb) = i {
+            for_instrs(jb, f);
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        alts.iter().for_each(|a| for_instrs(a.body(), f));
+    }
+}
+
+/// Calls `f` on each function that is given one of `xs`, and the parameter.
+fn given(b: &FnBody, xs: &FxSet<VarId>, f: &mut dyn FnMut(&Name, usize)) {
+    if xs.is_empty() {
+        return;
+    }
+    for_instrs(b, &mut |i| {
+        if let Instr::Vdecl(_, _, Expr::Fap(g, ys)) = i {
+            for (k, y) in ys.iter().enumerate() {
+                if matches!(y, Arg::Var(y) if xs.contains(y)) {
+                    f(g, k);
                 }
             }
         }
-        if !changed {
-            return s;
-        }
-    }
+    });
 }
 
-/// Whether argument `j` of a call of `f` may escape it.
-pub(crate) fn arg_escapes(
-    f: &Name,
-    j: usize,
-    s: &Summary,
-    callee: &dyn Fn(&Name) -> Option<Signature>,
-) -> bool {
-    if let Some(ps) = s.get(f) {
-        return !ps.get(j).copied().unwrap_or(false);
-    }
-    let Some(d) = callee(f) else {
-        return true;
-    };
-    if !d.params().get(j).is_some_and(|p| p.borrow) {
-        return true;
-    }
-    !d.c_function().is_some_and(|c| PRIMITIVES.contains(&c))
+/// Whether the function `d` does more with its parameter `k` than read it and give it to parameters that leave
+/// it untouched.
+fn touched(d: &Decl, k: usize, p: &Promises) -> bool {
+    code(d).is_none_or(|(params, body)| touches(body, params[k].x, p))
 }
 
-/// Whether `b` lets the variable `x` escape.
-fn escapes(b: &FnBody, x: VarId, s: &Summary, callee: &dyn Fn(&Name) -> Option<Signature>) -> bool {
+fn touches(b: &FnBody, x: VarId, p: &Promises) -> bool {
     let is_x = |a: &Arg| *a == Arg::Var(x);
-    for i in &b.instrs {
-        let esc = match i {
-            Instr::Vdecl(_, _, e) => match e {
-                Expr::Fap(f, args) => args
-                    .iter()
-                    .enumerate()
-                    .any(|(j, a)| is_x(a) && arg_escapes(f, j, s, callee)),
-                Expr::Ctor(_, args) | Expr::Pap(_, args) => args.iter().any(is_x),
-                Expr::Reuse(y, _, _, args) | Expr::Ap(y, args) => *y == x || args.iter().any(is_x),
-                Expr::Reset(_, y) | Expr::Box(_, y) => *y == x,
-                // an object in its caller's frame has no count (its header's 0, as a persistent
-                // object's): `isShared` would read it shared where the heap object was not
-                Expr::IsShared(y) => *y == x,
-                Expr::Proj(..)
-                | Expr::UProj(..)
-                | Expr::SProj(..)
-                | Expr::Unbox(_)
-                | Expr::Lit(..) => false,
-            },
-            Instr::Jdecl(_, _, jb) => escapes(jb, x, s, callee),
-            Instr::Set(y, _, a) => *y == x || is_x(a),
-            Instr::SetTag(y, _)
-            | Instr::Del(y)
-            | Instr::Inc { x: y, .. }
-            | Instr::Dec { x: y, .. }
-            | Instr::USet(y, ..)
-            | Instr::SSet(y, ..) => *y == x,
-        };
-        if esc {
-            return true;
+    let touch = |i: &Instr| match i {
+        Instr::Vdecl(_, _, e) => match e {
+            Expr::Fap(f, ys) => {
+                let mut ys = ys.iter().enumerate();
+                ys.any(|(j, y)| is_x(y) && !p.holds(f, j))
+            }
+            Expr::Ctor(_, ys) | Expr::Pap(_, ys) => ys.iter().any(is_x),
+            Expr::Reuse(y, _, _, ys) | Expr::Ap(y, ys) => *y == x || ys.iter().any(is_x),
+            Expr::Reset(_, y) | Expr::Box(_, y) | Expr::IsShared(y) => *y == x,
+            Expr::Proj(..) | Expr::UProj(..) | Expr::SProj(..) | Expr::Unbox(_) | Expr::Lit(..) => {
+                false
+            }
+        },
+        Instr::Jdecl(_, _, jb) => touches(jb, x, p),
+        Instr::Set(y, _, a) => *y == x || is_x(a),
+        Instr::SetTag(y, _)
+        | Instr::Del(y)
+        | Instr::Inc { x: y, .. }
+        | Instr::Dec { x: y, .. }
+        | Instr::USet(y, ..)
+        | Instr::SSet(y, ..) => *y == x,
+    };
+    b.instrs.iter().any(touch)
+        || match &b.term {
+            Terminal::Case { alts, .. } => alts.iter().any(|a| touches(a.body(), x, p)),
+            Terminal::Ret(a) => is_x(a),
+            Terminal::Jmp(_, ys) => ys.iter().any(is_x),
+            Terminal::Unreachable => false,
         }
-    }
-    match &b.term {
-        Terminal::Case { alts, .. } => alts.iter().any(|a| escapes(a.body(), x, s, callee)),
-        Terminal::Ret(a) => is_x(a),
-        Terminal::Jmp(_, args) => args.iter().any(is_x),
-        Terminal::Unreachable => false,
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{CtorInfo, DeclInfo, ExternEntry, IrType, Param};
+    use crate::types::{CtorInfo, DeclInfo, IrType};
+
+    fn named(f: &str) -> Name {
+        Name::from_dotted(f)
+    }
+
+    fn pair() -> CtorInfo {
+        CtorInfo {
+            name: named("Prod.mk"),
+            cidx: 0,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        }
+    }
 
     fn f(name: &str, borrow: bool, instrs: Vec<Instr>, term: Terminal) -> Arc<Decl> {
         Arc::new(Decl::Fdecl {
-            name: Name::from_dotted(name),
+            name: named(name),
             params: vec![Param {
                 x: 1,
                 borrow,
@@ -184,187 +211,109 @@ mod tests {
         })
     }
 
-    fn ok(s: &Summary, name: &str) -> bool {
-        s[&Name::from_dotted(name)][0]
+    fn call(g: &str, x: VarId) -> Expr {
+        Expr::Fap(named(g), vec![Arg::Var(x)])
     }
 
-    /// spec 015 FR24: reading a borrowed parameter (a projection, a `case`) keeps it non-escaping;
-    /// an `inc`, a return, a constructor's field, a partial application, a closure call and an
-    /// owned parameter do not.
-    #[test]
-    fn direct_uses_decide_escape() {
-        let proj = Instr::Vdecl(2, IrType::Object, Expr::Proj(0, 1));
-        let inc2 = Instr::Inc {
-            x: 2,
+    fn set(x: VarId, e: Expr) -> Instr {
+        Instr::Vdecl(x, IrType::Object, e)
+    }
+
+    fn inc(x: VarId) -> Instr {
+        Instr::Inc {
+            x,
             n: 1,
             check: true,
             persistent: false,
-        };
-        let ret2 = Terminal::Ret(Arg::Var(2));
-        let fns = vec![
-            // Returns a field it took (the field escapes, not the parameter).
-            f(
-                "M.read",
-                true,
-                vec![proj.clone(), inc2.clone()],
-                ret2.clone(),
-            ),
-            f(
-                "M.inc",
-                true,
-                vec![Instr::Inc {
-                    x: 1,
-                    n: 1,
-                    check: true,
-                    persistent: false,
-                }],
-                Terminal::Ret(Arg::Var(1)),
-            ),
-            f(
-                "M.store",
-                true,
-                vec![Instr::Vdecl(
-                    2,
-                    IrType::Object,
-                    Expr::Ctor(
-                        CtorInfo {
-                            name: Name::from_dotted("Box.mk"),
-                            cidx: 0,
-                            size: 1,
-                            usize: 0,
-                            ssize: 0,
-                        },
-                        vec![Arg::Var(1)],
-                    ),
-                )],
-                ret2.clone(),
-            ),
-            f(
-                "M.pap",
-                true,
-                vec![Instr::Vdecl(
-                    2,
-                    IrType::Object,
-                    Expr::Pap(Name::from_dotted("M.read"), vec![Arg::Var(1)]),
-                )],
-                ret2.clone(),
-            ),
-            f(
-                "M.apply",
-                true,
-                vec![Instr::Vdecl(
-                    2,
-                    IrType::Object,
-                    Expr::Ap(1, vec![Arg::Erased]),
-                )],
-                ret2.clone(),
-            ),
-            f("M.owned", false, vec![proj], ret2),
-        ];
-        let s = analyze(&fns, &|_: &Name| None);
-        assert!(ok(&s, "M.read"));
-        for n in ["M.inc", "M.store", "M.pap", "M.apply", "M.owned"] {
-            assert!(!ok(&s, n), "{n}");
         }
     }
 
-    /// spec 015 FR24: passing a parameter on keeps it non-escaping only if the callee's parameter
-    /// does not escape (transitively, through mutual recursion), and never through an unknown
-    /// function.
-    #[test]
-    fn calls_pass_escape_on() {
-        let call = |g: &str| {
-            Instr::Vdecl(
-                2,
-                IrType::Object,
-                Expr::Fap(Name::from_dotted(g), vec![Arg::Var(1)]),
-            )
+    /// Which of `fns`, each given a new pair of a function that calls it, leaves that untouched.
+    fn keep(fns: Vec<Arc<Decl>>) -> Vec<String> {
+        let one = |x, borrow| Param {
+            x,
+            borrow,
+            ty: IrType::Object,
         };
-        let ret2 = Terminal::Ret(Arg::Var(2));
-        let fns = vec![
-            f("M.a", true, vec![call("M.b")], ret2.clone()),
-            f("M.b", true, vec![call("M.a")], ret2.clone()),
-            f("M.c", true, vec![call("M.d")], ret2.clone()),
-            f(
-                "M.d",
-                true,
-                vec![Instr::Inc {
-                    x: 1,
-                    n: 1,
-                    check: true,
-                    persistent: false,
-                }],
-                Terminal::Ret(Arg::Var(1)),
-            ),
-            f("M.e", true, vec![call("Other.f")], ret2),
-        ];
-        let s = analyze(&fns, &|_: &Name| None);
-        assert!(
-            ok(&s, "M.a") && ok(&s, "M.b"),
-            "mutual recursion that only reads"
-        );
-        assert!(!ok(&s, "M.c"), "transitive inc");
-        assert!(!ok(&s, "M.e"), "an unknown callee");
-    }
-
-    /// spec 015 FR24: the default value given to `Array.get!` (`lean_array_get`, which returns it
-    /// out of bounds) and a variable `isShared` reads escape, so neither is allocated in its
-    /// caller's frame; an array given to `lean_array_fget`, a primitive, does not (alloc-proof's
-    /// bug IR-1: a default value in the caller's frame came back to it as a dangling pointer, and
-    /// `isShared` read a frame's object as shared).
-    #[test]
-    fn array_get_defaults_and_is_shared_reads_escape() {
-        let ext = |name: &str, c: &str| {
-            Signature::of_c(Decl::Extern {
-                name: Name::from_dotted(name),
-                params: (0..3)
-                    .map(|i| Param {
-                        x: 10 + i,
-                        borrow: true,
-                        ty: IrType::Object,
-                    })
-                    .collect(),
-                ty: IrType::Object,
-                ext: vec![ExternEntry::Standard(Name::from_dotted("all"), c.into())],
+        let sigs = |g: &Name| {
+            let known = g.to_string().starts_with("M.");
+            known.then(|| own::Sig {
+                params: vec![one(1, *g != named("M.owned"))],
+                untouched: Vec::new(),
+                c: false,
+                ret: IrType::Object,
+                element: None,
+                counted: false,
             })
         };
-        let callee = move |n: &Name| match n.to_string().as_str() {
-            "Array.get!Internal" => Some(ext("Array.get!Internal", "lean_array_get")),
-            "Array.get" => Some(ext("Array.get", "lean_array_fget")),
-            _ => None,
-        };
-        let call = |g: &str| {
-            Instr::Vdecl(
-                2,
-                IrType::Object,
-                Expr::Fap(
-                    Name::from_dotted(g),
-                    vec![Arg::Var(1), Arg::Erased, Arg::Erased],
-                ),
+        let made = |d: &Arc<Decl>| {
+            let p = Expr::Ctor(pair(), vec![Arg::Var(1), Arg::Erased]);
+            let call = set(3, call(&d.name().to_string(), 2));
+            f(
+                "C.f",
+                false,
+                vec![set(2, p), call],
+                Terminal::Ret(Arg::Var(3)),
             )
         };
-        let ret2 = Terminal::Ret(Arg::Var(2));
+        let callers: Vec<Arc<Decl>> = fns.iter().map(made).collect();
+        let all: Vec<Arc<Decl>> = fns.iter().cloned().chain(callers).collect();
+        let p = Promises::of(&all, &sigs);
+        let kept = fns.iter().filter(|d| p.holds(d.name(), 0));
+        kept.map(|d| d.name().to_string()).collect()
+    }
+
+    /// spec 015 FR24: a borrowed parameter that is only read is left untouched, whatever is done with what is
+    /// read out of it; one that is counted, returned, stored, held by a closure, called, asked whether it is
+    /// shared or taken is not.
+    #[test]
+    fn a_parameter_only_read_is_left_untouched() {
+        let ret = || Terminal::Ret(Arg::Var(2));
+        let stored = Expr::Ctor(pair(), vec![Arg::Var(1), Arg::Erased]);
+        let held = Expr::Pap(named("M.read"), vec![Arg::Var(1)]);
+        let asked = Instr::Vdecl(3, IrType::UInt8, Expr::IsShared(1));
+        let some = || set(2, Expr::Proj(0, 1));
         let fns = vec![
+            f("M.read", true, vec![some(), inc(2)], ret()),
+            f("M.inc", true, vec![inc(1)], Terminal::Ret(Arg::Var(1))),
+            f("M.store", true, vec![inc(1), set(2, stored)], ret()),
+            f("M.pap", true, vec![inc(1), set(2, held)], ret()),
             f(
-                "M.getD",
+                "M.apply",
                 true,
-                vec![call("Array.get!Internal")],
-                ret2.clone(),
+                vec![set(2, Expr::Ap(1, vec![Arg::Erased]))],
+                ret(),
             ),
-            f("M.fget", true, vec![call("Array.get")], ret2.clone()),
-            f(
-                "M.shared",
-                true,
-                vec![Instr::Vdecl(2, IrType::UInt8, Expr::IsShared(1))],
-                ret2,
-            ),
+            f("M.shared", true, vec![asked, some(), inc(2)], ret()),
+            f("M.owned", false, vec![some(), inc(2)], ret()),
         ];
-        let s = analyze(&fns, &callee);
-        assert!(
-            !ok(&s, "M.getD"),
-            "the default value lean_array_get returns"
-        );
-        assert!(!ok(&s, "M.shared"), "a variable isShared reads");
-        assert!(ok(&s, "M.fget"), "an array lean_array_fget reads");
+        assert_eq!(keep(fns), ["M.read"]);
+    }
+
+    /// spec 015 FR24: a function that gives its parameter on leaves it untouched if the one it calls does, two
+    /// that call one another and only read included; one it doesn't know may do anything.
+    #[test]
+    fn a_parameter_given_on_is_what_the_callee_does_with_it() {
+        let ret = || Terminal::Ret(Arg::Var(2));
+        let fns = vec![
+            f("M.a", true, vec![set(2, call("M.b", 1))], ret()),
+            f("M.b", true, vec![set(2, call("M.a", 1))], ret()),
+            f("M.c", true, vec![set(2, call("M.d", 1))], ret()),
+            f("M.d", true, vec![inc(1)], Terminal::Ret(Arg::Var(1))),
+            f("M.e", true, vec![set(2, call("Other.f", 1))], ret()),
+        ];
+        assert_eq!(keep(fns), ["M.a", "M.b"]);
+    }
+
+    /// spec 015 FR24, spec 048 FR9: a function that the check refuses keeps no promise, nor does one that relies on
+    /// it: `M.odd` only reads its parameter, and gives away a field that it only borrows.
+    #[test]
+    fn what_the_check_refuses_promises_nothing() {
+        let ret = || Terminal::Ret(Arg::Var(2));
+        let fns = vec![
+            f("M.odd", true, vec![set(2, Expr::Proj(0, 1))], ret()),
+            f("M.on", true, vec![set(2, call("M.odd", 1))], ret()),
+        ];
+        assert_eq!(keep(fns), [""; 0]);
     }
 }

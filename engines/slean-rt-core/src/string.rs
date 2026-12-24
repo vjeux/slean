@@ -87,11 +87,6 @@ pub fn mk_string_from_bytes(s: &[u8]) -> lean_obj_res {
     mk_string(&utf8::lossy(s))
 }
 
-pub fn mk_string(s: &str) -> lean_obj_res {
-    // SAFETY: a `&str` is valid UTF-8, of `chars().count()` scalars.
-    unsafe { mk_string_unchecked(s.as_bytes(), s.chars().count()) }
-}
-
 /// # Safety
 /// `s` points to `sz` readable bytes, and the runtime's allocator is set up.
 #[abi]

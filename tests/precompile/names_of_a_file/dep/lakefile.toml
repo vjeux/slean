@@ -1,0 +1,5 @@
+name = "dep"
+
+[[lean_lib]]
+name = "Of"
+globs = ["Of.+"]

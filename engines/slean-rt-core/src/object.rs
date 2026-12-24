@@ -65,6 +65,7 @@ pub(crate) fn cerr(bytes: &[u8]) {
 /// writes the message with `fprintf`, which flushes nothing: what `stdout` buffers comes after it,
 /// written as the process exits (spec 010 FR15). In a session it ends the session (spec 044 FR10).
 pub fn internal_panic(msg: &[u8]) -> ! {
+    slean_base::crash::note("INTERNAL PANIC", msg);
     let message = [b"INTERNAL PANIC: ", msg, b"\n"].concat();
     crate::stop::stop(internal_panic_end(), &message);
     if crate::ending::first_to_say() {
@@ -1173,12 +1174,7 @@ unsafe fn force_thunk(
 /// says, the default passed back).
 pub fn panic_with(default: Owned, msg: &str) -> Owned {
     // SAFETY: O2: the owned default and a fresh message pass on owned; the result is owned.
-    unsafe {
-        Owned::from_raw(lean_panic_fn(
-            default.into_raw(),
-            crate::string::mk_string(msg),
-        ))
-    }
+    unsafe { Owned::from_raw(lean_panic_fn(default.into_raw(), mk_string(msg))) }
 }
 
 #[abi(frame)]

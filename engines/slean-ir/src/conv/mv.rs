@@ -470,7 +470,7 @@ mod tests {
                 Alt::Ctor(bool_ctor(1), of(b, 3)),
             ];
             let term = Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from_dotted("Bool").into(),
                 x: 1,
                 x_ty: IrType::UInt8,
                 alts,
@@ -514,7 +514,7 @@ mod tests {
             FnBody {
                 instrs: vec![],
                 term: Terminal::Case {
-                    tid: Name::from_dotted("Bool"),
+                    tid: Name::from_dotted("Bool").into(),
                     x: 1,
                     x_ty: IrType::UInt8,
                     alts: vec![
@@ -562,7 +562,7 @@ mod tests {
                     Expr::Fap(Name::from_dotted("T.either"), vec![Arg::Var(1)]),
                 )],
                 term: Terminal::Case {
-                    tid: Name::from_dotted("Option"),
+                    tid: Name::from_dotted("Option").into(),
                     x: 5,
                     x_ty: IrType::Object,
                     alts: vec![

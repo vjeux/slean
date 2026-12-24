@@ -12,6 +12,7 @@ use super::util::{
 };
 use crate::grind::arith::util::gcd_ext;
 use crate::grind::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
+use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, is_const_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::Option as LOption;
@@ -273,7 +274,7 @@ pub fn propagate_int_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let Some([_, inst, a, b]) = app_of(&head, &args, DVD.get(), 4) else {
         return Ok(());
     };
-    if !crate::meta::inst_testers::exports::int_s_is_inst_dvd_int(meta(g), inst.clone())? {
+    if !inst_testers::is_inst(meta(g), &inst_testers::int::DVD, inst) {
         return Ok(());
     }
     let d = crate::meta::lit_values::exports::get_int_value_q(meta(g), a.clone())?;
@@ -301,7 +302,7 @@ pub fn propagate_nat_dvd(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let Some([_, inst, d0, a]) = app_of(&head, &args, DVD.get(), 4) else {
         return Ok(());
     };
-    if !crate::meta::inst_testers::exports::nat_s_is_inst_dvd_nat(meta(g), inst.clone())? {
+    if !inst_testers::is_inst(meta(g), &inst_testers::nat::DVD, inst) {
         return Ok(());
     }
     let d = crate::meta::lit_values::exports::get_nat_value_q(meta(g), d0)?;

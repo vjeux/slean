@@ -21,7 +21,7 @@ use lean_types::lean::elab::info_tree::types::{
     PartialContextInfoApi as _,
 };
 use lean_types::lean::exception::{Exception, ExceptionView};
-use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
+use lean_types::lean::expr::{Expr, ExprApi as _};
 use lean_types::lean::internal_exception_id::InternalExceptionIdApi as _;
 use lean_types::lean::local_context::LocalContextApi as _;
 use lean_types::lean::meta::basic::StateApi as _;

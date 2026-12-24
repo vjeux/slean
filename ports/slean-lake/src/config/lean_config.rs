@@ -441,7 +441,6 @@ pub fn proj_modify_obj(f: Obj, mut cfg: Obj, i: usize) -> Obj {
     let old = m.take(i);
     let new = lean_obj::closure::Closure::from_obj(f).into_apply(vec![old]);
     m.set(i, new);
-    drop(m);
     cfg
 }
 

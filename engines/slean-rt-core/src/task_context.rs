@@ -57,17 +57,23 @@ pub(crate) fn created(task: usize) {
     }
 }
 
-/// The task's closure is about to run on this thread: installs its context; returns what
-/// [`exit`] takes afterwards.
-pub(crate) fn enter(task: usize) -> usize {
+/// The context that `task` was created in, unless it has ended (0: none, or not known).
+pub(crate) fn of(task: usize) -> usize {
     if LIVE.load(Ordering::Relaxed) == 0 {
         return 0;
     }
-    let Some(h) = HOOKS.get() else { return 0 };
-    let ctx = contexts()
+    let contexts = contexts();
+    contexts
         .as_ref()
         .and_then(|m| m.get(&task).copied())
-        .unwrap_or(0);
+        .unwrap_or(0)
+}
+
+/// The task's closure is about to run on this thread: installs its context; returns what
+/// [`exit`] takes afterwards.
+pub(crate) fn enter(task: usize) -> usize {
+    let Some(h) = HOOKS.get() else { return 0 };
+    let ctx = of(task);
     if ctx != 0 {
         (h.enter)(ctx);
     }

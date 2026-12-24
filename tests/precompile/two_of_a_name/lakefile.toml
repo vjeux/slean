@@ -1,0 +1,75 @@
+# For `cargo xtask lake-precompile-check`: Lean's compiler names a function that it makes for another one after that
+# (`r._redArg`, for `r`), and a module can declare a function of such a name. Nothing in the code says which of the two is
+# meant then. slean compiles no second function of a name (`InOneFile`, `AfterMakes`, `AfterTakes`), and code that names one
+# of two that a file imports is an error: in the file (`Names`), and in a module that was compiled with both, whether it is
+# interpreted, kept in memory (`Runs`) or linked (`RunsShared`). What names neither runs as ever. (spec 015 FR92)
+# `Fails*.lean` do not build, for the reason in their first line.
+# stock Lean builds: Both KeptBoth Makes Takes Between KeptBetween SharedBoth SharedMakes SharedTakes SharedBetween SharedUses Hides
+name = "two_of_a_name"
+defaultTargets = ["Files"]
+
+[[lean_lib]]
+name = "Files"
+roots = ["InOneFile", "AfterMakes", "AfterTakes", "Names", "Runs", "RunsShared", "RunsHidden"]
+
+# One module with both.
+[[lean_lib]]
+name = "Both"
+
+[[lean_lib]]
+name = "KeptBoth"
+precompileModules = true
+
+# One module with the one, another with the other, and those that see both.
+[[lean_lib]]
+name = "Makes"
+
+[[lean_lib]]
+name = "Takes"
+
+[[lean_lib]]
+name = "Between"
+
+[[lean_lib]]
+name = "KeptBetween"
+precompileModules = true
+
+# One with both that another one hides: whoever imports that one has the first one's code, and none of its declarations.
+[[lean_lib]]
+name = "Hides"
+roots = ["Hidden", "Hides"]
+
+[[lean_lib]]
+name = "Fails"
+roots = ["FailsBeside"]
+
+# Compiled by `leanir`, to which the module is one that it imports.
+[[lean_lib]]
+name = "FailsLate"
+leanOptions = { compiler.postponeCompile = true }
+
+# `moreLinkArgs`: a shared library is made of each.
+[[lean_lib]]
+name = "SharedBoth"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "SharedUses"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "SharedMakes"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "SharedTakes"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "SharedBetween"
+precompileModules = true
+moreLinkArgs = ["-lm"]

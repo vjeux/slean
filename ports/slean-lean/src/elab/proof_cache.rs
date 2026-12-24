@@ -170,7 +170,6 @@ fn writable(d: &Path) -> bool {
 names! {
     ELAB_ASYNC = "Elab.async";
     ELAB_IN_SERVER = "Elab.inServer";
-    DOC_VERSO = "doc.verso";
     CMDLINE_SNAPSHOTS = "internal.cmdlineSnapshots";
 }
 
@@ -272,10 +271,6 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     if let Some(v) = *MEMO.get().lock().unwrap_or_else(|e| e.into_inner()) {
         return Some(v);
     }
-    use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    #[allow(unused_imports)]
-    use lean_types::prelude::*;
-    let header = crate::env::environment::header(env);
     // Each file once (a pack's modules each have regions named after it): its contents, else what
     // tells it from others.
     let mut seen = slean_base::hash::table::FxHashSet::default();

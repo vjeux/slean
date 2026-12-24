@@ -48,8 +48,6 @@ fn default_bv_decide_config() -> BVDecideConfig {
     )
 }
 
-/// `({} : Grind.Config)`: `Grind.mkDefaultParams {}`'s configuration.
-
 /// `{ target }`: `PreProcessM.run`'s initial state.
 fn initial_state(target: Target) -> PreProcessState {
     use lean_types::lean::meta::tactic::grind::bv_decide::types::{Caches, CachesApi};

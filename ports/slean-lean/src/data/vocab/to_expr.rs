@@ -603,8 +603,7 @@ pub mod insts {
 
     /// `if 0 ≤ i then mkNat i.toNat else mkApp3 (Neg.neg.{0}) ty neg (mkNat (-i).toNat)`.
     fn signed(i: Int, ty: &Expr, neg: &Expr, mk_nat: fn(Nat) -> Expr) -> Expr {
-        // `0 ≤ i`: its `toNat` is its absolute value.
-        if i.to_nat() == i.nat_abs() {
+        if i >= Int::from_i64(0) {
             mk_nat(i.to_nat())
         } else {
             mk_app3(
@@ -614,6 +613,16 @@ pub mod insts {
                 mk_nat(i.neg().to_nat()),
             )
         }
+    }
+
+    /// `toExpr i` of an `Int`.
+    pub fn int_to_expr(i: Int) -> Expr {
+        signed(
+            i,
+            T_INT.get(),
+            INT_INST_NEG_INT.get(),
+            inst_to_expr_int_mk_nat,
+        )
     }
 
     /// The instances' lambdas.
@@ -704,14 +713,7 @@ pub mod insts {
         }
         #[lean_obj::lean_export("Lean.instToExprInt._lam_0", boxed)]
         pub fn int_lam_0(i: &Obj) -> Obj {
-            let i = Int::cast_ref(i).clone();
-            signed(
-                i,
-                T_INT.get(),
-                INT_INST_NEG_INT.get(),
-                inst_to_expr_int_mk_nat,
-            )
-            .into_obj()
+            int_to_expr(Int::cast_ref(i).clone()).into_obj()
         }
         #[lean_obj::lean_export("Lean.instToExprInt8._lam_0", boxed)]
         pub fn int8_lam_0(i: u8) -> Obj {

@@ -9,8 +9,8 @@ mod linked;
 
 use crate::code::FxSet;
 pub(crate) use linked::Linked;
+use slean_base::code_exts::CodeExt;
 use slean_base::name;
-use slean_base::names::{self, NameLit};
 use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::collections::BTreeMap;
@@ -24,9 +24,10 @@ use crate::decode::{Decoder, View};
 use crate::init_order::{Init, Places, entry_place};
 use crate::interp::{Env, register_env, type_returns_uint32};
 use crate::load::{FileObj, module_file};
+use crate::meant::Named;
 use crate::name::{Comp, Name};
 use crate::packobj::{PackObj, PackSrc};
-use crate::types::Decl;
+use crate::types::{Constructor, Decl};
 use slean_pack::format::Ref;
 use slean_pack::held::{Found, Now, directory, module_in};
 
@@ -59,17 +60,22 @@ fn find(dirs: &[PathBuf], m: &Name) -> Result<Option<Place>, String> {
     let e = |e: slean_pack::held::Unread| e.to_string();
     let parts = parts_of(m);
     let root = parts.first().map_or("", String::as_str);
-    let Some(dir) = directory(&Now, dirs, root).map_err(e)? else {
-        return Ok(None);
-    };
-    let ir = Some(module_file(dir, m, Part::Ir)).filter(|p| p.is_file());
-    let data = module_in(&Now, dir, &parts).map_err(e)?;
-    let dir = dir.to_path_buf();
-    let there = ir.is_some() || data.is_some();
-    Ok(there.then_some(Place { dir, ir, data }))
+    match directory(&Now, dirs, root).map_err(e)? {
+        Some(dir) => Place::in_dir(dir, m),
+        None => Ok(None),
+    }
 }
 
 impl Place {
+    /// Where the module `m` is in the directory `dir`, if it's there.
+    fn in_dir(dir: &Path, m: &Name) -> Result<Option<Place>, String> {
+        let ir = Some(module_file(dir, m, Part::Ir)).filter(|p| p.is_file());
+        let data = module_in(&Now, dir, &parts_of(m)).map_err(|e| e.to_string())?;
+        let dir = dir.to_path_buf();
+        let there = ir.is_some() || data.is_some();
+        Ok(there.then_some(Place { dir, ir, data }))
+    }
+
     /// The module's code and its data, for its attributes, a pack opened by `open`.
     fn read(
         &self,
@@ -85,10 +91,7 @@ impl Place {
         let code = match (&self.ir, &data) {
             (Some(ir), _) => open_ir(ir)?,
             (None, Olean::Pack(src, row)) => Src::Pack(src.clone(), *row),
-            (None, Olean::Path(p)) => {
-                let open = || Image::open_chain(&[p]).map_err(err(p));
-                Src::Image(shared_image(std::slice::from_ref(p), open)?)
-            }
+            (None, Olean::Path(p)) => open_olean(p)?,
             (None, _) => return Err("a module without code".into()),
         };
         Ok((code, data))
@@ -119,6 +122,113 @@ pub(crate) fn code_identity(m: &Name, search_path: &[PathBuf]) -> Result<String,
         }) => Ok(format!("pk{}", slean_pack::held::identity(&held)?)),
         _ => Err(format!("{m}: no IR on {search_path:?}")),
     }
+}
+
+/// spec 015 FR78: a module that an environment imports, or that one of its modules imports, as its files say.
+pub struct OnDisk {
+    name: Name,
+    /// Its files, each with which pack it is, if it's one.
+    files: Vec<(PathBuf, Option<slean_pack::raw::Key>)>,
+    /// Its IR, and its data.
+    img: Src,
+    olean: Olean,
+}
+
+impl OnDisk {
+    /// The module `m` in `dirs`, as every reader finds it.
+    pub fn find(m: &Name, dirs: &[PathBuf]) -> Result<OnDisk, String> {
+        let place = find(dirs, m)?.ok_or_else(|| format!("module {m} not found in {dirs:?}"))?;
+        OnDisk::at(m, &place)
+    }
+
+    /// The module `m`, of which an import read `file`: as every reader finds it in the directory where it has that file. (Lake's
+    /// artifact cache has no such directory: there each file is alone.)
+    pub fn beside(m: &Name, file: &Path) -> Result<OnDisk, String> {
+        let own = slean_base::modname::dir_of(file, &parts_of(m));
+        // (a pack of several modules is in the directory itself)
+        for dir in [own, file.parent()].into_iter().flatten() {
+            let Some(place) = Place::in_dir(dir, m)? else {
+                continue;
+            };
+            let of = OnDisk::at(m, &place)?;
+            if of.files.iter().any(|(its, _)| its == file) {
+                return Ok(of);
+            }
+        }
+        Err(format!("{}: no file of {m} where it is", file.display()))
+    }
+
+    fn at(m: &Name, place: &Place) -> Result<OnDisk, String> {
+        let (img, olean) = place.read(&mut |p| PackSrc::open(p))?;
+        let mut files = Vec::new();
+        match (&place.ir, &img) {
+            (Some(ir), Src::Pack(src, _)) => files.push((ir.clone(), Some(src.pack_key()))),
+            (Some(ir), _) => files.extend([(Part::IrSig.beside(ir), None), (ir.clone(), None)]),
+            (None, _) => {}
+        }
+        let pack = match &olean {
+            Olean::Pack(src, _) => Some(src.pack_key()),
+            _ => None,
+        };
+        match &place.data {
+            Some(Found::Files(olean)) => {
+                let parts = [Part::Olean, Part::Server, Part::Private];
+                files.extend(parts.map(|part| (part.beside(olean), None)));
+            }
+            Some(Found::Held(held)) => files.push((held.path().to_path_buf(), pack)),
+            Some(Found::Other(own)) => files.push((own.clone(), pack)),
+            None => {}
+        }
+        let name = m.clone();
+        Ok(OnDisk {
+            name,
+            files,
+            img,
+            olean,
+        })
+    }
+
+    /// Its files, each with which pack it is, if it's one.
+    pub fn files(&self) -> impl Iterator<Item = (&Path, Option<slean_pack::raw::Key>)> {
+        self.files
+            .iter()
+            .map(|(file, pack)| (file.as_path(), *pack))
+    }
+
+    /// Which pack holds its data, if one does.
+    pub fn pack(&self) -> Option<slean_pack::raw::Key> {
+        match &self.olean {
+            Olean::Pack(src, _) => Some(src.pack_key()),
+            _ => None,
+        }
+    }
+
+    /// Whether it's of the module system, and its imports, each with its flags `importAll`, `isExported` and `isMeta`.
+    pub fn imports(&self) -> Result<(bool, Vec<(Name, [bool; 3])>), String> {
+        let read = |md: Md<'_>| Ok((md.is_module(), md.imports(&mut Decoder::new())?));
+        self.img.with_md(read)
+    }
+
+    /// spec 015 FR78: the functions that it names where Lean's compiler takes names from it into other modules' code.
+    pub fn named(&self) -> Result<Named, String> {
+        named(&self.name, &self.img, &self.olean)
+    }
+}
+
+/// spec 015 FR78: the functions that the module `m`, of the IR `img` and the data `olean`, names where Lean's compiler takes
+/// names from it into other modules' code: in its `.olean`, and in its `.ir.sig`, where its bodies are when `leanir` compiled
+/// it; its `.ir` has those that stay in the module too, then.
+fn named(m: &Name, img: &Src, olean: &Olean) -> Result<Named, String> {
+    let data = olean.with(m, false, named_in)?;
+    let mut data = data.ok_or_else(|| "no data".to_string())?;
+    data.extend(img.with_sig(named_in)?.unwrap_or_default());
+    let ir = img.with_md(|md| match md.is_module() {
+        true if !img.is_ir() => Err("a module of the module system without its `.ir`".into()),
+        true => named_in(&md),
+        false => Ok(FxSet::default()),
+    })?;
+    let any = false;
+    Ok(Named { data, ir, any })
 }
 
 /// The components of the module name `m`, as its files have them.
@@ -175,6 +285,9 @@ enum Olean {
     /// Module `row` of a pack: its first data part (spec 017 FR54).
     Pack(Arc<PackSrc>, u32),
 }
+
+/// The row that stands for all the modules of a pack (`Linked::add_core`).
+const WHOLE: u32 = u32::MAX;
 
 impl Olean {
     /// `k` of the module data of the module's `.olean`: of its first part, or with `whole` of its
@@ -236,11 +349,11 @@ impl Olean {
     fn starts(&self, m: &Name) -> Result<Places, String> {
         let mut dec = Decoder::new();
         let read = self.with(m, true, |md| {
-            let later = md.entries(name!("Lean.Compiler.LCNF.postponedCompileDeclsExt"))?;
+            let later = md.entries(CodeExt::Later)?;
             if !later.is_empty() {
                 return Err("its declarations were compiled in another order".to_string());
             }
-            let entries = md.entries(name!("Lean.declRangeExt"))?.into_iter();
+            let entries = md.entries(CodeExt::Ranges)?.into_iter();
             let mut place = |o: AnyObj<'_>| entry_place(o, &mut dec).map_err(|e| e.to_string());
             entries.map(|at| md.obj(at, &mut place)?).collect()
         })?;
@@ -403,6 +516,14 @@ impl Src {
 }
 
 impl Src {
+    /// Whether it's what a module's `.ir` has, and not its data's.
+    fn is_ir(&self) -> bool {
+        match self {
+            Src::Image(img) => img.parts().len() > 1,
+            Src::Pack(src, row) => src.sig_part(*row).is_some(),
+        }
+    }
+
     /// `f` of the first of the two parts that a module's IR has, its `.ir.sig`. `None` where it has not two.
     fn with_sig<R>(
         &self,
@@ -453,25 +574,24 @@ impl Md<'_> {
         }
     }
 
-    /// The entries of extension `ext`: under its name, or under the name Lean gives a
-    /// `private` declaration (`ext_entries`).
-    fn entries(&self, ext: NameLit) -> Result<Vec<At>, String> {
+    /// The entries of the extension `ext` (`ext_entries`).
+    fn entries(&self, ext: CodeExt) -> Result<Vec<At>, String> {
         match self {
             Md::File(img, md) => Ok(entries(img, md, ext)?.into_iter().map(At::Ptr).collect()),
             Md::Pack(o, _) => {
-                for pair in o.array().map_err(|e| e.to_string())? {
-                    let name = pair.field(0).map_err(|e| e.to_string())?;
-                    if is_extension(name, ext).map_err(|e| e.to_string())? {
-                        let arr = pair.field(1).map_err(|e| e.to_string())?;
-                        return Ok(arr
-                            .array()
-                            .map_err(|e| e.to_string())?
-                            .into_iter()
-                            .map(|e| AnyObj::Pack(e).at())
-                            .collect());
+                let e = |e: crate::decode::DecodeError| e.to_string();
+                let (want, mut found) = (Name::from(ext.name()), Vec::new());
+                for pair in o.array().map_err(e)? {
+                    let Ref::Name(name) = pair.field(0).map_err(e)?.r else {
+                        return Err("entries of an extension without a name".to_string());
+                    };
+                    if crate::packobj::name_is(o.tt, name, &want)? {
+                        found.push(pair.field(1).map_err(e)?);
                     }
                 }
-                Ok(Vec::new())
+                let found = crate::load::only(found.into_iter(), ext).map_err(e)?;
+                let entries = found.map_or(Ok(Vec::new()), |o| o.array()).map_err(e)?;
+                Ok(entries.into_iter().map(|e| AnyObj::Pack(e).at()).collect())
             }
         }
     }
@@ -486,7 +606,7 @@ impl Md<'_> {
     }
 
     /// The `(Name × Name)` entries of a parametric attribute.
-    fn name_pairs(&self, ext: NameLit, dec: &mut Decoder) -> Result<Vec<(Name, Name)>, String> {
+    fn name_pairs(&self, ext: CodeExt, dec: &mut Decoder) -> Result<Vec<(Name, Name)>, String> {
         let mut out = Vec::new();
         for at in self.entries(ext)? {
             out.push(self.obj(at, |o| -> Result<(Name, Name), String> {
@@ -513,30 +633,29 @@ impl Md<'_> {
         }
     }
 
-    /// spec 015 FR40: its inductive types, each with how many constructors it has.
-    fn types(&self) -> Result<Vec<(Name, usize)>, String> {
+    /// spec 015 FR40: the constructors of its inductive types.
+    fn constructors(&self) -> Result<Vec<(Name, Constructor)>, String> {
         let (img, md) = match self {
             Md::File(img, md) => (*img, *md),
-            Md::Pack(o, part) => return o.src.types(part),
+            Md::Pack(o, part) => return o.src.constructors(part),
         };
         let mut dec = Decoder::new();
-        let mut constructors = |name, ptr| -> crate::decode::Result<Option<(Name, usize)>> {
+        let mut constructors = |ptr| -> crate::decode::Result<Vec<(Name, Constructor)>> {
             let info = FileObj { img, ptr };
-            if info.tag()? != slean_pack::format::const_kind::INDUCT {
-                return Ok(None);
+            let mut all = Vec::new();
+            if info.tag()? == slean_pack::format::const_kind::INDUCT {
+                // `InductiveVal`: the constant, its parameters and indices, `all`, `ctors`.
+                let mut ctors = info.field(0)?.field(4)?;
+                while !ctors.is_scalar() {
+                    all.push(dec.name(ctors.field(0)?)?);
+                    ctors = ctors.field(1)?;
+                }
             }
-            // `InductiveVal`: the constant, its parameters and indices, `all`, `ctors`.
-            let (mut n, mut ctors) = (0, info.field(0)?.field(4)?);
-            while !ctors.is_scalar() {
-                (n, ctors) = (n + 1, ctors.field(1)?);
-            }
-            Ok(Some((dec.name(FileObj { img, ptr: name })?, n)))
+            Ok(Constructor::number(all))
         };
-        let named = md.const_names.iter().zip(&md.constants);
-        named
-            .filter_map(|(&name, &c)| constructors(name, c).transpose())
-            .collect::<crate::decode::Result<_>>()
-            .map_err(|e| e.to_string())
+        let all = md.constants.iter().map(|&c| constructors(c));
+        let all = all.collect::<crate::decode::Result<Vec<_>>>();
+        Ok(all.map_err(|e| e.to_string())?.concat())
     }
 
     /// Imports, with their `meta` flag.
@@ -584,7 +703,7 @@ impl Md<'_> {
 /// attribute from the entries of the module that declares it (`ParametricAttribute.getParam?`,
 /// `TagDeclarationExtension.isTagged`: `getModuleIdxFor?`, then that module's entries), so a query
 /// about a declaration reads its own module's, and the others are never read (spec 015 FR34: a
-/// plugin shim of four functions read every module of `Lean`'s closure).
+/// shim of four functions read every module of `Lean`'s closure).
 #[derive(Default)]
 struct Attrs {
     /// The `.olean`'s module-system flag.
@@ -596,8 +715,6 @@ struct Attrs {
     exports: BTreeMap<Name, String>,
     /// Declarations marked `meta` (`Lean.metaExt`).
     meta: FxSet<Name>,
-    /// The functions that calls of others run (`implemented_by`).
-    implement: FxSet<Name>,
 }
 
 impl Module {
@@ -610,7 +727,7 @@ impl Module {
     ) -> Result<(Module, Vec<u64>), String> {
         let (decls, hashes, mut inits, package, imports, is_module, leanirs) = img
             .with_md(|md| {
-                let decls = md.entries(name!("Lean.IR.declMapExt"))?;
+                let decls = md.entries(CodeExt::Functions)?;
                 let mut hashes = Vec::with_capacity(decls.len());
                 for &at in &decls {
                     let h = md.obj(at, |o| -> Result<u64, String> {
@@ -618,9 +735,9 @@ impl Module {
                     })??;
                     hashes.push(h);
                 }
-                let inits = md.name_pairs(name!("Lean.regularInitAttr"), dec)?;
+                let inits = md.name_pairs(CodeExt::Init, dec)?;
                 let mut package = None;
-                if let Some(&at) = md.entries(name!("Lean.modPkgExt"))?.first() {
+                if let Some(&at) = md.entries(CodeExt::Package)?.first() {
                     package = md.obj(at, |o| -> Result<Option<String>, String> {
                         if o.is_scalar() {
                             return Ok(None);
@@ -637,9 +754,7 @@ impl Module {
             })
             .map_err(|e| format!("{m}: {e}"))?;
         if leanirs {
-            let of_data = olean.with(&m, true, |md| {
-                md.name_pairs(name!("Lean.regularInitAttr"), dec)
-            })?;
+            let of_data = olean.with(&m, true, |md| md.name_pairs(CodeExt::Init, dec))?;
             inits = of_data.ok_or_else(|| {
                 format!(
                     "{m}: its code was made after the module and doesn't say what the module initializes, and its .olean \
@@ -721,14 +836,9 @@ impl Module {
         self.olean.with(&self.name, whole, k)
     }
 
-    /// spec 015 FR78: the functions named by the compiled bodies that it holds for others to inline and specialize: in its
-    /// `.olean`, and in its `.ir.sig`, where they are when `leanir` compiled it (`compiler.postponeCompile`). (Its `.ir` has
-    /// the others' too, which stay in the module.)
-    fn inlined(&self) -> Result<FxSet<Name>, String> {
-        let names = self.with_olean(false, inlined_in)?;
-        let mut names = names.ok_or_else(|| "no data".to_string())?;
-        names.extend(self.img.with_sig(inlined_in)?.unwrap_or_default());
-        Ok(names)
+    /// [`named`] of its files.
+    fn named(&self) -> Result<Named, String> {
+        named(&self.name, &self.img, &self.olean)
     }
 
     /// The attributes in the module data `md` (its `.olean`'s).
@@ -738,17 +848,15 @@ impl Module {
             is_module: Some(md.is_module()),
             ..Attrs::default()
         };
-        for (d, i) in md.name_pairs(name!("Lean.builtinInitAttr"), &mut dec)? {
+        for (d, i) in md.name_pairs(CodeExt::BuiltinInit, &mut dec)? {
             a.builtin_init.insert(d.clone(), i.clone());
             a.builtin_inits.push((d, i));
         }
-        for (d, e) in md.name_pairs(name!("Lean.exportAttr"), &mut dec)? {
+        for (d, e) in md.name_pairs(CodeExt::Export, &mut dec)? {
             a.exports
                 .insert(d, e.last_str().unwrap_or_default().to_string());
         }
-        let by = md.name_pairs(name!("Lean.Compiler.implementedByAttr"), &mut dec)?;
-        a.implement.extend(by.into_iter().map(|(_, by)| by));
-        for at in md.entries(name!("Lean.metaExt"))? {
+        for at in md.entries(CodeExt::Meta)? {
             a.meta
                 .insert(md.obj(at, |o| dec.name(o))?.map_err(|e| e.to_string())?);
         }
@@ -756,26 +864,49 @@ impl Module {
     }
 }
 
-/// spec 015 FR78: the functions named by the compiled bodies in the module data `md`: of a module's exported data, those that
-/// other modules inline and specialize.
-fn inlined_in(md: &Md<'_>) -> Result<FxSet<Name>, String> {
+/// spec 015 FR78: the functions that the module data `md` names where Lean's compiler takes names from it: in the compiled
+/// bodies that others inline and specialize, in `@[implemented_by f]`, and in the theorems of `@[csimp]`.
+fn named_in(md: &Md<'_>) -> Result<FxSet<Name>, String> {
     let (mut names, mut dec) = (FxSet::default(), Decoder::new());
-    for ext in [
-        name!("Lean.Compiler.LCNF.baseExt"),
-        name!("Lean.Compiler.LCNF.monoExt"),
-    ] {
+    for ext in NAMING {
         for at in md.entries(ext)? {
-            md.obj(at, |d| named_in_body(d, &mut dec, &mut names))?
-                .map_err(|e| format!("{}: {e}", Name::from(ext)))?;
+            md.obj(at, |entry| named_in_entry(ext, entry, &mut dec, &mut names))?
+                .map_err(|e| format!("{}: {e}", Name::from(ext.name())))?;
         }
     }
     Ok(names)
 }
 
+/// The extensions whose entries name functions that Lean's compiler writes into other modules' code ([`named_in_entry`]).
+const NAMING: [CodeExt; 4] = [
+    CodeExt::Base,
+    CodeExt::Mono,
+    CodeExt::ImplementedBy,
+    CodeExt::CSimp,
+];
+
+/// Adds to `names` the functions that `entry` names, one of a module's entries of the extension `ext` ([`NAMING`]).
+fn named_in_entry<V: View>(
+    ext: CodeExt,
+    entry: V,
+    dec: &mut Decoder,
+    names: &mut FxSet<Name>,
+) -> crate::decode::Result<()> {
+    let of = match ext {
+        // `(declName, implName)`
+        CodeExt::ImplementedBy => entry,
+        // `ScopedEnvExtension.Entry`: `global entry` or `scoped ns entry`; `CSimp.Entry`: `fromDeclName`, `toDeclName`, `thmName`
+        CodeExt::CSimp => entry.field(entry.num_objs()? - 1)?,
+        _ => return named_in_body(entry, dec, names),
+    };
+    names.insert(dec.name(of.field(1)?)?);
+    Ok(())
+}
+
 /// Adds to `names` the functions that the body of `decl` names, an `LCNF.Decl` before its `impure` phase. (Of
 /// src/Lean/Compiler/LCNF/Basic.lean, the same in Lean v4.33.1 to v4.37.0.)
-fn named_in_body(
-    decl: AnyObj<'_>,
+fn named_in_body<V: View>(
+    decl: V,
     dec: &mut Decoder,
     names: &mut FxSet<Name>,
 ) -> crate::decode::Result<()> {
@@ -848,7 +979,7 @@ pub struct FileEnv {
     /// object): (hash, module, entry index in its `decls`), sorted, modules in load order within a
     /// hash. A name is looked up by its hash and only the names of equal hash are compared, so no
     /// declaration's name is decoded to index it (spec 015 FR34: decoding and hashing `Lean`'s
-    /// 180,000 names was most of a plugin shim's time).
+    /// 180,000 names was most of a shim's time).
     by_hash: Vec<(u64, u32, u32)>,
     /// `[init]` declarations → their initializer (anonymous for `IO Unit` initializers).
     init: FxMap<Name, Name>,
@@ -870,10 +1001,10 @@ pub struct FileEnv {
     /// spec 015 FR74: the directory of Lean's own library, the one `Init.Prelude` is in: its modules are the
     /// library's, whatever a package calls its own.
     library: Option<PathBuf>,
-    /// spec 015 FR40: how many constructors the inductive types asked for have ([`FileEnv::type_of`]).
-    constructors: RwLock<FxMap<Name, Option<usize>>>,
-    /// Those of every type of the modules that no package pack holds, read when a type isn't in one.
-    types: OnceLock<Result<FxMap<Name, usize>, String>>,
+    /// spec 015 FR40: the constructors asked for ([`FileEnv::constructor`]).
+    constructors: RwLock<FxMap<Name, Option<Constructor>>>,
+    /// Those of the modules that no package pack holds, read when a constructor isn't in one.
+    others: OnceLock<Result<FxMap<Name, Constructor>, String>>,
 }
 
 /// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
@@ -929,6 +1060,12 @@ fn open_ir(ir: &Path) -> Result<Src, String> {
     open_lean_ir([Part::IrSig.beside(ir), ir.to_path_buf()])
 }
 
+/// The code in the `.olean` at `path`, of a module outside the module system.
+fn open_olean(path: &Path) -> Result<Src, String> {
+    let open = || Image::open_chain(&[path]).map_err(err(path));
+    shared_image(&[path.to_path_buf()], open).map(Src::Image)
+}
+
 /// The code in Lean's files `paths`, a module's `.ir.sig` and `.ir`.
 fn open_lean_ir(paths: [PathBuf; 2]) -> Result<Src, String> {
     let open = || Image::open_chain(&paths).map_err(err(&paths[1]));
@@ -956,7 +1093,7 @@ fn open_code(sig: &Path, ir: &Path) -> Result<Src, String> {
 }
 
 /// The entries of extension `ext` of the module data in `img`.
-pub(crate) fn entries(img: &Image, md: &ModuleData, ext: NameLit) -> Result<Vec<Ptr>, String> {
+pub(crate) fn entries(img: &Image, md: &ModuleData, ext: CodeExt) -> Result<Vec<Ptr>, String> {
     match crate::load::ext_entries(img, md, ext).map_err(|e| e.to_string())? {
         Some(arr) => Ok(img.array(arr).map_err(|e| e.to_string())?.collect()),
         None => Ok(Vec::new()),
@@ -977,29 +1114,6 @@ fn name_obj_hash(name: AnyObj<'_>) -> Result<u64, String> {
             .map_err(|e| e.to_string()),
         AnyObj::Pack(name) => name.name_obj_hash().map_err(|e| e.to_string()),
     }
-}
-
-/// Whether the name object `o` is `want`, by its components, or the name Lean gives a `private` declaration of that
-/// name: after `_private`, a module's name and a number.
-fn is_extension<V: View>(mut o: V, want: NameLit) -> crate::decode::Result<bool> {
-    let want: Vec<names::Part<'_>> = want.parts().collect();
-    for part in want.into_iter().rev() {
-        let names::Part::Str(s) = part else {
-            return Ok(false);
-        };
-        if o.is_scalar() || o.tag()? != 1 || !o.field(1)?.str_eq(s) {
-            return Ok(false);
-        }
-        o = o.field(0)?;
-    }
-    if o.is_scalar() || o.tag()? != 2 {
-        return Ok(o.is_scalar());
-    }
-    let mut first = o.field(0)?;
-    while !first.is_scalar() {
-        (o, first) = (first, first.field(0)?);
-    }
-    Ok(o.tag()? == 1 && o.field(1)?.str_eq("_private"))
 }
 
 /// Whether the name object `o` is `n`, compared component by component from the last, without
@@ -1058,6 +1172,13 @@ impl FileEnv {
             .mods
             .last()
             .ok_or_else(|| format!("module {root} not found"))?;
+        // (of a module of the module system whose `.ir` isn't there the `.olean` was read, which has none of its code)
+        if let (true, Olean::Path(olean)) = (m.is_module_ir, &m.olean) {
+            let ir = Part::Ir.beside(olean);
+            if !ir.is_file() {
+                return Err(format!("{}: not there", ir.display()));
+            }
+        }
         let returns = match &m.olean {
             Olean::Pack(src, row) => src.main_returns_uint32(*row)?,
             Olean::Path(p) => {
@@ -1090,7 +1211,7 @@ impl FileEnv {
             packs: FxMap::default(),
             library: None,
             constructors: RwLock::default(),
-            types: OnceLock::new(),
+            others: OnceLock::new(),
         }
     }
 
@@ -1200,6 +1321,14 @@ impl FileEnv {
             self.library = dir.map(Path::to_path_buf);
         }
         m.library = dir.is_some() && dir == self.library.as_deref();
+        self.hold(m);
+    }
+
+    /// Adds the module `m`, and the pack it is in to those held.
+    fn hold(&mut self, m: Module) {
+        if let Olean::Pack(src, _) = &m.olean {
+            self.packs.insert(src.path.clone(), src.clone());
+        }
         self.mods.push(m);
     }
 
@@ -1256,34 +1385,38 @@ impl FileEnv {
         Ok(out)
     }
 
-    /// spec 015 FR40: how many constructors the inductive type `t` of these modules has: found through the index
-    /// of the package pack that holds its module, or else among those of all other modules.
-    fn type_of(&self, t: &Name) -> Result<Option<usize>, String> {
+    /// spec 015 FR40: the constructor `c` of these modules: found through the index of the package pack that holds its
+    /// module, or else among those of all other modules.
+    fn find_constructor(&self, c: &Name) -> Result<Option<Constructor>, String> {
         let held = |src: &Arc<PackSrc>, row: u32| {
-            let is = |m: &Module| matches!(&m.olean, Olean::Pack(s, r) if Arc::ptr_eq(s, src) && *r == row);
-            self.mods.iter().any(is)
+            let mut packed = self.mods.iter().filter_map(|m| match &m.olean {
+                Olean::Pack(of, row) => Some((of, *row)),
+                _ => None,
+            });
+            packed.any(|(of, r)| Arc::ptr_eq(of, src) && (r == row || r == WHOLE))
         };
         let mut indexed = FxSet::default();
         for (path, src) in &self.packs {
-            let Some(types) = src.types_named(t)? else {
+            let Some(named) = src.constructors_named(c)? else {
                 continue;
             };
             indexed.insert(path);
-            if let Some(&(_, n)) = types.iter().find(|(row, _)| held(src, *row)) {
-                return Ok(Some(n));
+            if let Some(&(_, is)) = named.iter().find(|(row, _)| held(src, *row)) {
+                return Ok(Some(is));
             }
         }
         let others = || {
             let mut all = FxMap::default();
             for m in &self.mods {
                 if !matches!(&m.olean, Olean::Pack(src, _) if indexed.contains(&src.path)) {
-                    all.extend(m.with_olean(true, |md| md.types())?.unwrap_or_default());
+                    let of = m.with_olean(true, |md| md.constructors())?;
+                    all.extend(of.unwrap_or_default());
                 }
             }
             Ok(all)
         };
-        let others = self.types.get_or_init(others).as_ref();
-        Ok(others.map_err(Clone::clone)?.get(t).copied())
+        let others = self.others.get_or_init(others).as_ref();
+        Ok(others.map_err(Clone::clone)?.get(c).copied())
     }
 
     /// The module declaring `f`, if `f` is known.
@@ -1451,33 +1584,27 @@ impl FileEnv {
         self.by_hash.len()
     }
 
-    /// The names of the declarations, each once and decoded (every module's: a scan of the whole
-    /// environment, which a lookup by name does not need).
-    pub fn decl_names(&self) -> Result<Vec<Name>, String> {
-        let mut dec = Decoder::new();
-        let mut out = Vec::with_capacity(self.by_hash.len());
-        for m in &self.mods {
-            for &p in &m.decls {
-                out.push(
-                    m.img
-                        .with(p, |o| o.field(0).and_then(|n| dec.name(n)))?
-                        .map_err(|e| format!("{}: {e}", m.name))?,
-                );
-            }
-        }
-        let mut seen = crate::code::FxSet::with_capacity_and_hasher(out.len(), Default::default());
-        out.retain(|n| seen.insert(n.clone()));
-        Ok(out)
-    }
-
     /// The IR declaration of `f`.
     pub fn decl(&self, f: &Name) -> Option<Result<Decl, String>> {
         self.find(f).map(|(m, p)| {
             self.mods[m]
                 .img
                 .with(p, |o| Decoder::new().decl(o, Some(f.clone())))?
+                .map(|d| d.as_in_c(&|c| self.constructor(c)))
                 .map_err(|e| format!("decoding the IR of {f}: {e}"))
         })
+    }
+
+    /// spec 015 FR40: what the constructor `c` is by its declaration; none if these modules have no constructor of that
+    /// name.
+    fn constructor(&self, c: &Name) -> Option<Constructor> {
+        if let Some(is) = self.constructors.read().unwrap().get(c) {
+            return *is;
+        }
+        let is = self.find_constructor(c);
+        let is = is.unwrap_or_else(|e| crate::interp::throw(e));
+        self.constructors.write().unwrap().insert(c.clone(), is);
+        is
     }
 }
 
@@ -1501,16 +1628,6 @@ impl crate::jit::JitEnv for FileEnv {
         };
         self.decoded.write().unwrap().insert(f.clone(), d.clone());
         d
-    }
-
-    fn constructors(&self, t: &Name) -> Option<usize> {
-        if let Some(n) = self.constructors.read().unwrap().get(t) {
-            return *n;
-        }
-        let n = self.type_of(t);
-        let n = n.unwrap_or_else(|e| crate::interp::throw(e));
-        self.constructors.write().unwrap().insert(t.clone(), n);
-        n
     }
 
     fn places(&self, m: &Name) -> Result<Places, String> {
@@ -1679,9 +1796,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
-    /// spec 015 FR40: how many constructors a type has is what the module that declares it says, read from Lean's files,
-    /// from a module's own pack and through the index of a package's; a type of a module that isn't imported has none
-    /// here, though the package's pack holds it.
+    /// spec 015 FR40: a constructor's place in its type, and how many that has, are what the module that declares it says,
+    /// read from Lean's files, from a module's own pack and through the index of a package's; one of a module that
+    /// isn't imported is none here, though the package's pack holds it, and neither is a type.
     #[test]
     fn a_type_has_the_constructors_it_is_declared_with() {
         let Some(sysroot) = slean_test_env::stock_lean() else {
@@ -1697,18 +1814,19 @@ mod tests {
         let of = |m: &str, dir: &Path| {
             let search = [dir.to_path_buf(), lib.clone()];
             let env = FileEnv::open_modules(&[Name::from_dotted(m)], &search).unwrap();
-            let types = [
-                "Bool",
+            let named = [
+                "Bool.true",
+                "Option.none",
+                "Lean.Syntax.ident",
+                "ForInStep.done",
                 "Option",
-                "Lean.Syntax",
-                "ForInStep",
-                "Option.some",
                 "id",
             ];
-            types.map(|t| crate::jit::JitEnv::constructors(&env, &Name::from_dotted(t)))
+            named.map(|c| env.constructor(&Name::from_dotted(c)))
         };
-        let prelude = [Some(2), Some(2), Some(4), None, None, None];
-        let core = [Some(2), Some(2), Some(4), Some(2), None, None];
+        let is = |cidx, of| Some(Constructor { cidx, of });
+        let prelude = [is(1, 2), is(0, 2), is(3, 4), None, None, None];
+        let core = [is(1, 2), is(0, 2), is(3, 4), is(0, 2), None, None];
         assert_eq!(of("Init.Prelude", &tmp), prelude);
         assert_eq!(of("Init.Core", &tmp), core);
         let (own, package) = (tmp.join("own"), tmp.join("p/.lake/build/lib/lean"));

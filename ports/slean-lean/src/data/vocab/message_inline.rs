@@ -865,8 +865,7 @@ pub mod user_name {
     }
 }
 
-/// `instAddMessageContextOfMonadLift`, `MessageLog.forM` and `Kernel.Exception.toMessageData`'s
-/// declaration-type-mismatch lambda (Lean/Message.lean), as the compiled code builds them.
+/// `instAddMessageContextOfMonadLift` and `MessageLog.forM` (Lean/Message.lean), as the compiled code builds them.
 pub mod misc2 {
     use super::*;
 
@@ -904,40 +903,6 @@ pub mod misc2 {
             f,
             &Nat::small(0).into_obj(),
         )
-    }
-
-    static MISMATCH_PRE: LeanLazy<MessageData> = LeanLazy::new(|| {
-        super::super::message_format::string_to_message_data_port(LString::new(
-            "(kernel) declaration type mismatch, '",
-        ))
-    });
-    static MISMATCH_MID: LeanLazy<MessageData> = LeanLazy::new(|| {
-        super::super::message_format::string_to_message_data_port(LString::new("' has type"))
-    });
-    static MISMATCH_POST: LeanLazy<MessageData> = LeanLazy::new(|| {
-        super::super::message_format::string_to_message_data_port(LString::new(
-            "\nbut it is expected to have type",
-        ))
-    });
-
-    /// `Kernel.Exception.toMessageData`'s `declTypeMismatch` message.
-    #[lean_obj::lean_export("Lean.Kernel.Exception.toMessageData._lam_0")]
-    pub fn kernel_mismatch_lam_0(ty: Obj, n: Obj, expected: Obj) -> Obj {
-        let m = MessageData::compose(
-            MISMATCH_PRE.get().clone(),
-            super::super::message::message_of_name(lean_types::init::prelude::Name::from_obj(n)),
-        );
-        let m = MessageData::compose(m, MISMATCH_MID.get().clone());
-        let m = MessageData::compose(
-            m,
-            super::super::message_format::indent_expr_port(Expr::from_obj(ty)),
-        );
-        let m = MessageData::compose(m, MISMATCH_POST.get().clone());
-        MessageData::compose(
-            m,
-            super::super::message_format::indent_expr_port(Expr::from_obj(expected)),
-        )
-        .into_obj()
     }
 }
 

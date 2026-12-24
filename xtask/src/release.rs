@@ -33,10 +33,11 @@ pub const USAGE: &str =
       --library-from-source), else from a build run here (`xtask slean --pgo`, or `--lto` for
       --profile release, with --library-from-source) with the build machine's paths remapped out of
       them. --pgo-profile FILE builds the PGO binaries with that merged profile (`xtask slean
-      --pgo-use FILE`), skipping the instrumented build and its training (FR29: another
-      platform's build reuses one profile); --pgo-profile-url URL downloads it first (the release
-      workflow's `pgo_profile_url`). --stock DIR names a stock release the core is compared
-      with byte for byte (the manifest's core_compared_with). Never runs gh.
+      --pgo-use FILE`), skipping the instrumented build and its training (FR29: one that another
+      machine trained on the same sources); --pgo-profile-url URL downloads it first (the release
+      workflow's `pgo_profile_url`). Refused: binaries optimized with a profile of other sources.
+      --stock DIR names a stock release the core is compared with byte for byte (the manifest's
+      core_compared_with). Never runs gh.
   release verify ARCHIVE [--keep] [--no-hide]
       Checks ARCHIVE the way elan 4.5.0 installs it: its .sha256 file, its name against elan's
       asset matcher, zstd windows within elan's decoder limit, one top-level directory, no hard
@@ -46,9 +47,9 @@ pub const USAGE: &str =
       build of a library and an executable, the executable, leanchecker, leanc) with the build
       machine's home and checkout hidden (a private mount namespace; --no-hide: a clean
       environment only). Writes ARCHIVE.verified.json, which publish --attach requires.
-  release publish --tag TAG [--repo OWNER/NAME] (--draft [--commit REV] [--notes FILE] |
+  release publish --tag TAG [--repo OWNER/NAME] [--main REV] (--draft [--commit REV] [--notes FILE] |
                   --attach ARCHIVE | --finalize [--platforms linux,darwin_aarch64] [--gate FILE] |
-                  --attach-late ARCHIVE,BOOTSTRAPPER | --notes FILE) [--dry-run]
+                  --attach-late ARCHIVE,BOOTSTRAPPER [--repair REV] | --notes FILE) [--dry-run]
       Drives TAG's GitHub release through gh, refusing whatever would change a published release
       or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main or
       on origin/lean-<version>, the branch of TAG's Lean version), with FILE's release notes
@@ -58,13 +59,19 @@ pub const USAGE: &str =
       --attach uploads a verified, clean archive of the draft's commit for a platform it lacks and
       records its SHA-256 in the notes; --finalize uploads SHA256SUMS and publishes the draft as
       the latest release once every platform is attached, refusing a draft with no release notes,
-      or whose Linux archive has not passed the release gate (a release-gate.yml run, or --gate
+      or on whose commit the full check (or, since one below it that it was right on, its landing's checks) was not right
+      by the records in target/full-check (FR34), or whose Linux archive has not passed the release gate (a release-gate.yml run, or --gate
       FILE, the verdict of one that ran here, FR34), or whose commit lacks one of main's
       soundness fixes (FR35). --draft and --notes refuse
-      notes naming an issue the release's commit does not fix (FR36). --attach-late gives a published release
+      notes naming an issue the release's commit does not fix (FR36). --main REV: where main was when
+      the release was cut (default: origin/main as it is); the fixes that the release must have are
+      those of REV, and what main got since holds nothing up. --attach-late gives a published release
       a platform it lacks (an archive of its commit, verified and clean, with its bootstrapper):
       it uploads them, adds their lines to the notes' checksums and replaces SHA256SUMS with a
-      superset of its lines, then checks GitHub's digests. --dry-run prints the writes instead.
+      superset of its lines, then checks GitHub's digests. --repair REV: that platform needed a
+      repair of its own, and its archive is built from REV, a later commit than the release's on
+      one of origin's branches; the notes have to name it (--notes, before). --dry-run prints the
+      writes instead.
   release llvm --out DIR
       Downloads LLVM's own Linux release of rustc's LLVM version into DIR and prints its bin
       directory: the clang a Linux PGO build needs (one profile format for Rust and C) on a
@@ -411,6 +418,25 @@ impl Platform {
 fn release_homes(tag: &Tag) -> [String; 2] {
     let release = tag.lean.split("-rc").next().unwrap_or(&tag.lean);
     ["origin/main".to_string(), format!("origin/lean-{release}")]
+}
+
+/// The commit `rev` that a platform's archive, which comes late, is built from in place of the release's own commit `of`,
+/// because that platform needed a repair (spec 035 FR6): a later one that is on a branch of origin's.
+fn repaired_at(root: &Path, of: &str, rev: &str) -> Result<String, String> {
+    let commit = format!("{rev}^{{commit}}");
+    let commit = git(root, &["rev-parse", "--verify", &commit])?;
+    if commit == of || git(root, &["merge-base", "--is-ancestor", of, &commit]).is_err() {
+        return Err(format!(
+            "--repair {rev}: {commit} doesn't come after the release's commit, {of}"
+        ));
+    }
+    let on = ["for-each-ref", "--contains", &commit, "refs/remotes/origin"];
+    if git(root, &on)?.trim().is_empty() {
+        return Err(format!(
+            "--repair {rev}: {commit} is on no branch of origin's: an archive names a published commit"
+        ));
+    }
+    Ok(commit)
 }
 
 /// A release tag, `v<lean version>-slean.<major>.<minor>.<patch>` (spec 035 FR2, DEC-1).
@@ -888,6 +914,8 @@ fn build(args: &Args) -> Result<(), String> {
         }
     };
     let stamp = check_toolchain(&toolchain)?;
+    let trained = trained_as_released(profile, &stamp);
+    trained.map_err(|why| format!("{}: {why}", toolchain.display()))?;
     let Assembly { bundled_cc } = assembly(&toolchain, platform)?;
     // `--stock` only names a release the core is compared with byte for byte.
     let stock = crate::util::stock_option(&args, &tag.lean)?;
@@ -1065,6 +1093,7 @@ fn build(args: &Args) -> Result<(), String> {
         "profile": profile,
         "commit": commit,
         "source": source,
+        "trained_on": stamp[util::TRAINED_ON],
         "clean": clean,
         // The release takes nothing from `--stock`, which only names the release its core was
         // compared with byte for byte.
@@ -1294,6 +1323,24 @@ fn c_prefix_maps(maps: &[(PathBuf, &str)]) -> String {
 /// A Lean version's minor, `4.37` for `4.37.0-rc2`.
 fn lean_minor(lean: &str) -> String {
     lean.split('.').take(2).collect::<Vec<_>>().join(".")
+}
+
+/// spec 035 FR29: refuses binaries (`stamp`, their toolchain's build stamp) that `profile` doesn't say right: `pgo` ones are
+/// optimized with a profile that was trained on their own sources, `release` ones with none.
+fn trained_as_released(profile: &str, stamp: &serde_json::Value) -> Result<(), String> {
+    let on = &stamp[util::TRAINED_ON];
+    match profile {
+        "pgo" if on.is_string() && *on == stamp["source"] => Ok(()),
+        "pgo" => Err(format!(
+            "its binaries are optimized with a profile of the sources {on}, and are made of {}: train one of these (`xtask \
+             slean --pgo`), which makes them up to 5% faster (spec 035 FR29)",
+            stamp["source"]
+        )),
+        _ if on.is_null() => Ok(()),
+        _ => Err(format!(
+            "its binaries are optimized with a profile, and not of --profile {profile}"
+        )),
+    }
 }
 
 /// A complete `cargo xtask slean` build (its stamp, spec 040 FR19) of the release profile.
@@ -3601,7 +3648,8 @@ pub fn plan_attach(remote: &Remote, tag: &Tag, a: &Attachment) -> Result<Vec<Act
 
 /// spec 035 FR2, FR6: a published release gains a platform it lacks, an Intel Mac build that
 /// finished after the release was out: the platform's archive and bootstrapper, verified, clean and
-/// built at the release's own commit, are uploaded, the notes' checksum block gains their lines,
+/// built at the release's own commit, or at `repair` ([`repaired_at`]) where the notes name that one, are uploaded, the
+/// notes' checksum block gains their lines,
 /// and `SHA256SUMS` (`old_sums`, GitHub's copy) is replaced by a superset of its lines (returned,
 /// for `sums_file`). Nothing the release has changes: no asset, no line of `SHA256SUMS`, no word of
 /// the notes outside their checksum block.
@@ -3611,6 +3659,7 @@ pub fn plan_attach_late(
     attachments: &[Attachment],
     old_sums: &str,
     sums_file: &Path,
+    repair: Option<&str>,
 ) -> Result<(Vec<Action>, String), String> {
     let r = remote
         .release(tag)
@@ -3636,6 +3685,15 @@ pub fn plan_attach_late(
     if !attachments.iter().any(|a| !a.bootstrapper) {
         return Err("--attach-late: a platform's archive, with its bootstrapper".into());
     }
+    if let Some(rev) = repair
+        && !release_notes(&r.body).is_some_and(|notes| notes.contains(&rev[..12]))
+    {
+        return Err(format!(
+            "the notes of {} don't say that an archive is built from {}: add it first (--notes)",
+            tag.name(),
+            &rev[..12]
+        ));
+    }
     let mut sums = body_sums(&r.body);
     let mut lines: Vec<String> = old_sums.lines().map(|l| format!("{l}\n")).collect();
     let mut actions = Vec::new();
@@ -3657,10 +3715,14 @@ pub fn plan_attach_late(
         if !a.clean {
             return Err(format!("{} was built from uncommitted sources", a.name));
         }
-        if a.commit.is_empty() || r.target != a.commit {
+        let from = repair.unwrap_or(&r.target);
+        if a.commit.is_empty() || a.commit != from {
             return Err(format!(
-                "{} was built at {}, the release is at {}",
-                a.name, a.commit, r.target
+                "{} was built at {}, the release is at {}{}",
+                a.name,
+                a.commit,
+                r.target,
+                repair.map_or_else(String::new, |rev| format!(" and its repair at {rev}"))
             ));
         }
         let summed = |n: &str| {
@@ -3959,6 +4021,21 @@ fn publish(args: &Args) -> Result<(), String> {
         return Err("release publish: --notes goes with --draft, or alone".into());
     }
     let remote = read_remote(repo, &tag)?;
+    let main = || crate::release_gate::main_at_the_cut(&util::repo_root(), args.value("main"));
+    // (what main got after the cut holds nothing up, and whoever publishes is told: another commit than the cut's is a mistake that
+    // nothing else shows, and the notes' known problems want these)
+    let say_what_came_since = |commit: &str| -> Result<(), String> {
+        if args.value("main").is_none() {
+            return Ok(());
+        }
+        for fix in crate::release_gate::fixed_since(&util::repo_root(), commit)? {
+            println!(
+                "{} lacks a soundness fix that main has got since: {fix}",
+                tag.name()
+            );
+        }
+        Ok(())
+    };
     let sums_dir = fresh_dir()?;
     // --attach-late: the assets GitHub must then hold, by name and SHA-256.
     let mut expect: Vec<(String, String)> = Vec::new();
@@ -3967,7 +4044,7 @@ fn publish(args: &Args) -> Result<(), String> {
         // spec 035 FR36: the notes name only what the release's commit fixes.
         if let Some(r) = remote.release(&tag) {
             let root = util::repo_root();
-            crate::release_gate::notes_backed(&root, "origin/main", &tag.name(), &r.target, notes)?;
+            crate::release_gate::notes_backed(&root, &main()?, &tag.name(), &r.target, notes)?;
         }
         plan_notes(&remote, &tag, notes)?
     } else if args.has("draft") {
@@ -3993,9 +4070,11 @@ fn publish(args: &Args) -> Result<(), String> {
         }
         // spec 035 FR35, FR36: main's soundness fixes are on the commit, and the notes name only
         // what it fixes.
-        crate::release_gate::soundness_covered(&root, "origin/main", &tag.name(), &commit)?;
+        let main = main()?;
+        crate::release_gate::soundness_covered(&root, &main, &tag.name(), &commit)?;
+        say_what_came_since(&commit)?;
         if let Some(n) = notes.as_deref() {
-            crate::release_gate::notes_backed(&root, "origin/main", &tag.name(), &commit, n)?;
+            crate::release_gate::notes_backed(&root, &main, &tag.name(), &commit, n)?;
         }
         plan_draft(&remote, &tag, repo, &commit, notes.as_deref())?
     } else if args.has("attach") {
@@ -4021,7 +4100,13 @@ fn publish(args: &Args) -> Result<(), String> {
             "-",
         ])?;
         let file = sums_dir.join(SUMS);
-        let (actions, content) = plan_attach_late(&remote, &tag, &attachments, &old, &file)?;
+        let release = remote.release(&tag).map_or("", |r| &r.target);
+        let repair = args
+            .value("repair")
+            .map(|rev| repaired_at(&util::repo_root(), release, rev))
+            .transpose()?;
+        let (actions, content) =
+            plan_attach_late(&remote, &tag, &attachments, &old, &file, repair.as_deref())?;
         expect = attachments
             .iter()
             .map(|a| (a.name.clone(), a.sha256.clone()))
@@ -4043,15 +4128,19 @@ fn publish(args: &Args) -> Result<(), String> {
         // soundness fixes (FR35), with notes naming only what it fixes (FR36). GitHub runs the
         // release workflows and nothing else (FR37), so no general CI run is asked for.
         let r = draft(&remote, &tag)?;
-        let root = util::repo_root();
-        crate::release_gate::soundness_covered(&root, "origin/main", &tag.name(), &r.target)?;
+        let (root, main) = (util::repo_root(), main()?);
+        crate::release_gate::soundness_covered(&root, &main, &tag.name(), &r.target)?;
+        say_what_came_since(&r.target)?;
         crate::release_gate::notes_backed(
             &root,
-            "origin/main",
+            &main,
             &tag.name(),
             &r.target,
             release_notes(&r.body).unwrap_or_default(),
         )?;
+        // `main` gets commits that only some of the checks ran on (spec 004 FR79); a release's had all of them.
+        crate::checks::releasable(&root, &r.target)
+            .map_err(|e| format!("{}: {e} (the records lie in target/full-check)", tag.name()))?;
         // The gate checks the Linux archive, and the one it checked is the one that ships.
         let ships = shipped_linux_archive(r, &tag)?;
         let here = args.value("gate").map(Path::new);
@@ -4172,12 +4261,13 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 27] = [
+const FLAGS: [&str; 28] = [
     "tag",
+    "main",
+    "repair",
     "profile",
     "pgo-profile",
     "pgo-profile-url",
-    "pgo-profiles-from",
     "toolchain",
     "stock",
     "out",
@@ -4354,6 +4444,21 @@ mod tests {
             }
             let _ = std::fs::remove_dir_all(&dir);
         }
+    }
+
+    /// spec 035 FR29: what's released is optimized with a profile of its own sources, or says that it has none.
+    #[test]
+    fn a_release_is_trained_on_its_own_sources() {
+        let stamp = |on: serde_json::Value| serde_json::json!({"source": "aa", "trained_on": on});
+        let own = stamp("aa".into());
+        assert_eq!(trained_as_released("pgo", &own), Ok(()));
+        assert_eq!(trained_as_released("release", &stamp(().into())), Ok(()));
+        // of other sources, of ones that it doesn't name, none, and a toolchain from before stamps said so
+        let old = serde_json::json!({"source": "aa"});
+        for other in [stamp("bb".into()), stamp("".into()), stamp(().into()), old] {
+            assert!(trained_as_released("pgo", &other).is_err(), "{other}");
+        }
+        assert!(trained_as_released("release", &own).is_err());
     }
 
     /// spec 035 FR29: a release build with a merged PGO profile at hand builds its binaries with it
@@ -5724,7 +5829,7 @@ mod tests {
             ]
         };
         assert!(
-            plan_attach_late(&remote, &t, &mac(), "", &sums_file).is_err(),
+            plan_attach_late(&remote, &t, &mac(), "", &sums_file, None).is_err(),
             "a draft takes --attach"
         );
         let (acts, old) = plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).unwrap();
@@ -5735,7 +5840,7 @@ mod tests {
             &hex(&Sha256::digest(old.as_bytes())),
         );
         let before = remote.releases[0].body.clone();
-        let (acts, new) = plan_attach_late(&remote, &t, &mac(), &old, &sums_file).unwrap();
+        let (acts, new) = plan_attach_late(&remote, &t, &mac(), &old, &sums_file, None).unwrap();
         let [m, mb] = mac();
         assert!(
             matches!(&acts[..], [
@@ -5763,7 +5868,7 @@ mod tests {
         assert!(body_sums(notes).contains(&(mb.sha256.clone(), mb.name.clone())));
         let refused = |remote: &Remote, what: &str, files: &[Attachment], sums: &str| {
             assert!(
-                plan_attach_late(remote, &t, files, sums, &sums_file).is_err(),
+                plan_attach_late(remote, &t, files, sums, &sums_file, None).is_err(),
                 "{what}"
             )
         };
@@ -5785,6 +5890,68 @@ mod tests {
             &hex(&Sha256::digest(new.as_bytes())),
         );
         refused(&remote, "attached already", &mac(), &new);
+    }
+
+    /// spec 035 FR6: a platform that needed a repair of its own comes from a later commit than the release's, where the
+    /// notes name it, and then from no other.
+    #[test]
+    fn a_platform_that_was_repaired_comes_from_the_commit_that_the_notes_name() {
+        let (t, c, rev) = (tag1(), "d".repeat(40), "e".repeat(40));
+        let (sums_file, mut remote) = (PathBuf::from("/x/SHA256SUMS"), Remote::default());
+        let said = "- a change\n- Windows' archive is built from `eeeeeeeeeeee`.";
+        let late = |remote: &Remote, at: &str, repair: Option<&str>| {
+            let files = [attachment(Platform::Windows, at)];
+            let r = remote.release(&t).unwrap();
+            let sums = body_sums(&r.body);
+            let old: String = sums.iter().map(|(s, n)| format!("{s}  {n}\n")).collect();
+            plan_attach_late(remote, &t, &files, &old, &sums_file, repair).map(|_| ())
+        };
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c, Some("- a change")).unwrap();
+        apply(&mut remote, &t, &acts, "");
+        let a = attachment(Platform::Linux, &c);
+        let acts = plan_attach(&remote, &t, &a).unwrap();
+        apply(&mut remote, &t, &acts, &a.sha256);
+        let (acts, old) = plan_finalize(&remote, &t, &[Platform::Linux], &sums_file).unwrap();
+        let digest = hex(&Sha256::digest(old.as_bytes()));
+        apply(&mut remote, &t, &acts, &digest);
+
+        let unsaid = late(&remote, &rev, Some(&rev)).unwrap_err();
+        assert!(unsaid.contains("the notes"), "{unsaid}");
+        let acts = plan_notes(&remote, &t, said).unwrap();
+        apply(&mut remote, &t, &acts, "");
+        assert_eq!(late(&remote, &rev, Some(&rev)), Ok(()));
+        assert!(late(&remote, &rev, None).is_err(), "without --repair");
+        assert!(late(&remote, &c, Some(&rev)).is_err(), "the release's own");
+        assert!(late(&remote, &"f".repeat(40), Some(&rev)).is_err());
+    }
+
+    /// spec 035 FR6: a repair comes after the release's commit, and everybody can see it.
+    #[test]
+    fn a_repair_is_a_later_commit_on_a_branch_of_origins() {
+        let d = std::env::temp_dir().join(format!("slean-repaired-at-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let commit = |message: &str| {
+            let who = ["-c", "user.name=t", "-c", "user.email=t@t"];
+            let what = ["commit", "-q", "--allow-empty", "-m", message];
+            git(&d, &[&who[..], &what[..]].concat()).unwrap();
+            git(&d, &["rev-parse", "HEAD"]).unwrap()
+        };
+        git(&d, &["init", "-q", "-b", "main", "."]).unwrap();
+        let before = commit("before");
+        let release = commit("the release");
+        let repair = commit("a repair for Windows");
+        let own = repaired_at(&d, &release, &repair).unwrap_err();
+        assert!(own.contains("no branch of origin's"), "{own}");
+        let branch = "refs/remotes/origin/lean-4.36.0-slean.1.12";
+        git(&d, &["update-ref", branch, &repair]).unwrap();
+        assert_eq!(repaired_at(&d, &release, &repair[..10]).unwrap(), repair);
+        for other in [&before, &release] {
+            let e = repaired_at(&d, &release, other).unwrap_err();
+            assert!(e.contains("doesn't come after"), "{e}");
+        }
+        assert!(repaired_at(&d, &release, "nowhere").is_err());
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 035 FR1, FR2: publish's GitHub writes are exactly the planned `gh release` calls, none

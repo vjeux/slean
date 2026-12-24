@@ -1,12 +1,12 @@
 # spec 003 FR21: every manual `unsafe impl Send`/`unsafe impl Sync` of the crates' sources (`cargo xtask unsafe-report --check`, xtask/src/send_sync_check.rs).
 # file<TAB>type<TAB>trait<TAB>class<TAB>reason. class: core, static-object, no-lean-object, runtime, or TODO (holds counted Lean objects: still to move onto Shared/Persistent).
+engines/slean-os/src/objects.rs	Table	Send	no-lean-object	addresses in slean's own object, which is never unloaded: its symbol table
+engines/slean-os/src/objects.rs	Table	Sync	no-lean-object	addresses in slean's own object, which is never unloaded: its symbol table, only read
 engines/lean-obj/src/builtin.rs	BuiltinEntryPtr	Sync	no-lean-object	a pointer to an immutable 'static builtin registration entry (Windows link-section slot)
 engines/lean-obj/src/closure.rs	Class	Send	no-lean-object	an external class descriptor: finalizer and foreach code addresses
 engines/lean-obj/src/closure.rs	Class	Sync	no-lean-object	an external class descriptor: finalizer and foreach code addresses
 engines/lean-obj/src/closure.rs	Class	Send	no-lean-object	the local closures' external class descriptor: code addresses
 engines/lean-obj/src/closure.rs	Class	Sync	no-lean-object	the local closures' external class descriptor: code addresses
-engines/lean-obj/src/dynsym.rs	Table	Send	no-lean-object	the dynamic symbol table: names and code addresses
-engines/lean-obj/src/dynsym.rs	Table	Sync	no-lean-object	the dynamic symbol table: names and code addresses, filled once
 engines/lean-obj/src/lean_export.rs	GlobalSlot	Sync	no-lean-object	the address of a 'static C global, only compared and read through its forcer
 engines/lean-obj/src/lean_export.rs	GlobalSlot	Send	no-lean-object	the address of a 'static C global, never dereferenced here
 engines/lean-obj/src/lean_export.rs	ExportEntryPtr	Sync	no-lean-object	a pointer to an immutable 'static export entry (Windows link-section slot)

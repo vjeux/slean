@@ -30,11 +30,13 @@ use cranelift_module::{
 };
 
 use crate::abi::{self, Obj};
-use crate::code::{FnId, Scope, intern, intern_in, name_of};
+use crate::c_fn::{ArrayOp, CFn, NatOp, ScalarsOp};
+use crate::code::{FnId, intern, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::Name;
 use crate::native::{self, Kind};
-use crate::opt::reuse::{Outcome, Reused};
+use crate::opt::judged::Judged;
+use crate::opt::{loops, reuse};
 use crate::types::*;
 pub(crate) use convention::takes_as_passed;
 use convention::{Convention, Target};
@@ -47,8 +49,10 @@ mod inline;
 mod ir_dump;
 pub(crate) mod ops;
 mod perf_map;
+pub mod plugin;
 pub mod shim;
 mod stack_alloc;
+pub(crate) use stack_alloc::fits_frame;
 
 /// What the compiler needs to know about the declarations it compiles and calls.
 /// spec 003 FR21: `Send + Sync`: compiled batches and their compile threads keep it, so an
@@ -95,13 +99,6 @@ pub trait JitEnv: Env + Send + Sync {
     /// computed when it is first used, where a constant of the program's is the module's initializer's to compute.
     fn is_closed_term(&self, f: &Name) -> bool {
         aot::named_as_closed_term(f)
-    }
-
-    /// spec 015 FR40: how many constructors the inductive type `t` has, by its declaration; none for an
-    /// environment that reads no modules, or no type of that name.
-    fn constructors(&self, t: &Name) -> Option<usize> {
-        let _ = t;
-        None
     }
 
     /// spec 015 FR82: where the declarations of module `m` start in its source; none for an
@@ -175,7 +172,6 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
     "lean_uint8_once_cold",
     "lean_usize_once_cold",
     "slean_ir_add_heartbeats",
-    "slean_ir_rt_stack_escape",
 ];
 
 /// The functions that batches of hot code compile now, on any thread: a batch leaves out those
@@ -401,12 +397,12 @@ fn hot_batch(
         // the running code has yet to produce. A callee it never ran (resolved for a closure,
         // say) is reached through its entry slot.
         let id = intern(&n);
-        let mut scope = code.scope;
+        let mut its_names = code.names;
         if id != code.id {
             let Some((c, native)) = known.get(&used) else {
                 continue;
             };
-            scope = c.scope;
+            its_names = c.names;
             // Native code already (Lean's libraries, a plugin's): called directly.
             if *native || c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0 {
                 continue;
@@ -440,7 +436,7 @@ fn hot_batch(
         }
         // spec 015 FR74, FR78: `d` is another function of the name (every other one of the batch is
         // what its caller's body means: `compiles`).
-        if id == code.id && !env.gives(code.scope, &n) {
+        if id == code.id && n.owner().is_none() && !native::told_of(&**env, code, &n) {
             return Err("its name is another module's here".into());
         }
         // spec 015 FR74, FR78: left to the interpreter, which tells the library's function from
@@ -491,7 +487,7 @@ fn hot_batch(
         let mut callees = Vec::new();
         body.callees(&mut callees);
         work.extend(callees.into_iter().map(|n| {
-            let used = intern_in(scope, &n);
+            let used = intern(&n.used_by(its_names));
             (n, used)
         }));
     }
@@ -558,10 +554,15 @@ fn keep(jit: Jit) {
     LIVE.lock().unwrap().push(jit.backend);
 }
 
+/// The C function that a call of `f` is, if slean knows it ([`Signature::c_fn`]).
+fn c_fn(env: &dyn JitEnv, f: &Name) -> Option<CFn> {
+    env.signature(f)?.c_fn()
+}
+
 /// Whether this process has the C function `sym`: `lean.h`'s inline one as compiled code writes it, or one
 /// slean's own program or a loaded library defines.
 pub fn has_c_function(sym: &str) -> bool {
-    ops::has_inline(sym) || !abi::lookup_native(sym).is_null()
+    CFn::of(sym).is_some_and(ops::has_machine_code) || !abi::lookup_native(sym).is_null()
 }
 
 /// The boxed version of `extern` declaration `code` (`X._boxed`, which Lean's `ExplicitBoxing`
@@ -574,10 +575,10 @@ pub fn has_c_function(sym: &str) -> bool {
 /// without a boxed version.
 pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> Option<usize> {
     // spec 015 FR78: what is compiled is the function this environment gives the name, `code` itself.
-    if code.scope != Scope::Env && !env.gives(code.scope, &code.name) {
+    if !native::told_of(&*env, code, &code.name) {
         return None;
     }
-    native::c_function(&env.signature(&code.name)?, code.scope)?;
+    native::c_function(&env.signature(&code.name)?, code.names)?;
     let b = boxed_version(&*env, &code.name)?;
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
@@ -893,7 +894,9 @@ mod rt {
     /// Compiles the batch of `f`, which ran often in code compiled quickly, again thoroughly (spec
     /// 015 FR12), once; 1 if `f` has its thorough code now.
     pub extern "C-unwind" fn tier_up(slot: u64, f: u32) -> u32 {
-        u32::from(super::tier_up(slot as usize, f))
+        // (spec 015 FR2: Lean compiles nothing here)
+        let compile = || super::tier_up(slot as usize, f);
+        u32::from(abi::without_heartbeats(compile))
     }
 
     /// Symbol names and addresses of the entry points.
@@ -1119,7 +1122,7 @@ enum Callee {
         how: Convention,
     },
     /// An `extern` whose C function `lean.h` defines inline, emitted inline ([`ops`]).
-    Inline { cname: String, decl: Signature },
+    Inline { f: CFn, decl: Signature },
     /// A function only the interpreter can run.
     Interp(Signature),
     /// A function compiled just in time earlier, at this address (its C signature), or, when it may
@@ -1206,11 +1209,11 @@ pub struct Jit {
     mv_returns: Option<Arc<crate::conv::mv::Layout>>,
     /// spec 046 FR7: the unit's persistent closures capturing nothing, by function.
     static_closures: FxMap<FuncId, DataId>,
-    /// spec 015 FR25: the constructors of the function being defined that live in its stack frame.
+    /// spec 015 FR25: the constructors of the function being defined that live in its stack frame
+    /// ([`Judged::frame`]).
     stack_ctors: crate::code::FxSet<VarId>,
-    /// spec 015 FR25 under `SLEAN_DEBUG=stack-sentinel`: those constructors, allocated as usual and
-    /// checked exclusive where they die.
-    stack_checks: crate::code::FxSet<VarId>,
+    /// spec 015 FR24: which parameters of the functions compiled together leave what they are given untouched.
+    promises: Arc<escape::Promises>,
     /// spec 015 FR23: the placeholders of the constructors scalar replacement removed, where the
     /// allocation's heartbeat is still charged (as `lean_alloc_small` counts one per object).
     alloc_charges: crate::code::FxSet<VarId>,
@@ -1591,7 +1594,7 @@ impl Jit {
             mv: FxMap::default(),
             mv_returns: None,
             stack_ctors: Default::default(),
-            stack_checks: Default::default(),
+            promises: Default::default(),
             alloc_charges: Default::default(),
             meant: Default::default(),
             two_meanings: None,
@@ -1747,10 +1750,11 @@ impl Jit {
         };
         // An `extern` with a C function: inline when `lean.h` defines it inline and we have its lowering, else called
         // directly.
-        if let Some((sym, at)) = native::c_function(&decl, code.scope) {
+        if let Some((sym, at)) = native::c_function(&decl, code.names) {
             let sym = sym.to_string();
-            let native::At::Here(p) = at else {
-                return Ok(Callee::Inline { cname: sym, decl });
+            let p = match at {
+                native::At::Here(p) => p,
+                native::At::Inline(f) => return Ok(Callee::Inline { f, decl }),
             };
             // A C function with the declaration's own symbol takes every parameter, as the declarations Lean compiles
             // do and as the interpreter calls it (spec 015 FR1); any other C function takes Lean's C convention,
@@ -1827,10 +1831,15 @@ impl Jit {
         self.declare_import(&format!("{sym}{AT}{:x}", p.expose_provenance()), sig)
     }
 
-    /// Declares the function `d` as defined by this compiler, under its C symbol.
+    /// Declares the function `d` as defined by this compiler, under its C symbol. A function that only this module calls
+    /// has a `$` in its symbol, which no name that a declaration is exported as can have: another module may export one
+    /// as `d`'s symbol, and the calls of that one would go to `d`.
     fn declare_defined(&mut self, d: &Decl, linkage: Linkage) -> Result<(), String> {
-        let sym = self.c_name(d);
+        let mut sym = self.c_name(d);
         self.means_exported(d.name(), &sym);
+        if linkage == Linkage::Local {
+            sym.push('$');
+        }
         let how = self.convention(d, false);
         let id = self
             .m()
@@ -1875,10 +1884,11 @@ impl Jit {
     /// [`Jit::compile_addresses`] skips: [`compile_extern_boxed`]), local to this module and unregistered:
     /// its address.
     fn compile_one_unregistered(&mut self, n: &Name) -> Result<usize, String> {
-        let Some(d) = self.env.body(n) else {
+        let Some(d) = Judged::given(&*self.env, n) else {
             return Err(format!("(interpreter) unknown declaration '{n}'"));
         };
-        self.declare_defined(&d, Linkage::Local)?;
+        d.decl().binds_once()?;
+        self.declare_defined(d.decl(), Linkage::Local)?;
         self.define(&d)?;
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());
@@ -1890,41 +1900,73 @@ impl Jit {
         Ok(p as usize)
     }
 
+    /// spec 015 FR18: for each of the functions `fs` one that has its C signature and calls it: what others call by
+    /// address. Their addresses.
+    pub(crate) fn compile_entries(&mut self, fs: &[Name]) -> Result<Vec<usize>, String> {
+        let mut entries = Vec::with_capacity(fs.len());
+        for f in fs {
+            let d = self.env.signature(f);
+            let d = d.ok_or_else(|| format!("(interpreter) unknown declaration '{f}'"))?;
+            let how = self.convention(&d, false);
+            // (a name of its own: a call of itself would be a loop)
+            let entry = Decl::calling(f.str("_entry"), &d, f.clone());
+            let symbol = self.c_name(&entry);
+            let id = self
+                .m()
+                .declare_function(&symbol, Linkage::Local, how.sig());
+            let id = id.map_err(|e| format!("{symbol}: {e}"))?;
+            let entry = Judged::made(Arc::new(entry), &|g| self.called(g))?;
+            self.define_as(&entry, id, how)?;
+            entries.push(id);
+        }
+        let Backend::Jit { module, .. } = &mut self.backend else {
+            return Err("compile: not a just-in-time compiler".into());
+        };
+        module.finalize_definitions().map_err(|e| e.to_string())?;
+        let at = |id: &FuncId| module.get_finalized_function(*id) as usize;
+        let at = entries.iter().map(at).collect();
+        self.register_unwind_info()?;
+        Ok(at)
+    }
+
     /// spec 015 FR23-FR25: each function of `todo` (a batch compiled together) inlined, scalar
-    /// replaced and planned for stack constructors over the batch: the optimized declaration (if
-    /// any), the placeholders whose heartbeats are charged, and the stack constructors.
-    #[allow(clippy::type_complexity)]
-    fn optimize_batch(
-        &self,
-        todo: &[Arc<Decl>],
-    ) -> Vec<(
-        Option<Decl>,
-        crate::code::FxSet<VarId>,
-        crate::code::FxSet<VarId>,
-    )> {
-        let batch: crate::code::FxSet<&Name> = todo.iter().map(|d| d.name()).collect();
-        let lookup = |f: &Name| -> Option<Arc<Decl>> {
-            if batch.contains(f) {
-                self.env.body(f)
-            } else {
-                None
+    /// replaced and planned for stack constructors over the batch, and the placeholders whose
+    /// heartbeats are charged.
+    fn optimize_batch(&self, todo: &[Judged]) -> Vec<(Judged, crate::code::FxSet<VarId>)> {
+        let batch: FxMap<&Name, &Arc<Decl>> =
+            todo.iter().map(|d| (d.decl().name(), d.decl())).collect();
+        let lookup = |f: &Name| batch.get(f).map(|d| (*d).clone());
+        let one = |d: &Judged| {
+            let inlined = inline::inline_calls_charging(d.decl(), &lookup);
+            let cur = inlined.as_ref().map_or(&**d.decl(), |(d, _)| d);
+            let planned = stack_alloc::plan(cur, &self.promises);
+            let (new, charges) = match (planned, inlined) {
+                (None, None) => return (d.clone(), Default::default()),
+                (Some(p), i) => (p, i.map(|(_, c)| c).unwrap_or_default()),
+                (None, Some((d, c))) => ((d, Default::default()), c),
+            };
+            match self.judge(d, Arc::new(new.0), new.1) {
+                Some(new) => (new, charges),
+                None => (d.clone(), Default::default()),
             }
         };
-        let summary = escape::analyze(todo, &|f: &Name| self.env.signature(f));
-        todo.iter()
-            .map(|d| {
-                let (inlined, charges) = match inline::inline_calls_charging(d, &lookup) {
-                    Some((d2, c)) => (Some(d2), c),
-                    None => (None, Default::default()),
-                };
-                let cur: &Decl = inlined.as_ref().unwrap_or(d);
-                let planned = stack_alloc::plan(cur, &summary, &|f: &Name| self.env.signature(f));
-                match planned {
-                    Some((pd, s)) => (Some(pd), charges, s),
-                    None => (inlined, charges, Default::default()),
-                }
-            })
-            .collect()
+        todo.iter().map(one).collect()
+    }
+
+    /// spec 048 FR9: `new` in the place of `was`, with the constructors `frame` in its stack frame, unless the
+    /// check refuses it: then the function is compiled as it was.
+    fn judge(
+        &self,
+        was: &Judged,
+        new: Arc<Decl>,
+        frame: crate::code::FxSet<VarId>,
+    ) -> Option<Judged> {
+        let framed = if frame.is_empty() { "" } else { " (frame)" };
+        let judged = was.changed(new, frame, &|f| self.called(f));
+        if let Err(why) = &judged {
+            slean_base::logln!("jit", "as it was{framed}: {}: {why}", was.decl().name());
+        }
+        judged.ok()
     }
 
     fn compile_inner(
@@ -1934,12 +1976,14 @@ impl Jit {
     ) -> Result<Vec<(Name, usize)>, String> {
         let mut todo = Vec::new();
         for n in names {
-            let Some(d) = self.env.body(n) else {
+            let Some(given) = Judged::given(&*self.env, n) else {
                 return Err(format!("(interpreter) unknown declaration '{n}'"));
             };
-            if !matches!(&*d, Decl::Fdecl { .. }) || d.params().is_empty() {
+            let d = given.decl();
+            if !matches!(&**d, Decl::Fdecl { .. }) || d.params().is_empty() {
                 continue;
             }
+            d.binds_once().map_err(|e| format!("{n}: {e}"))?;
             // The boxed wrapper of an `extern` only calls the extern: its native code is the C
             // wrapper compiled with the extern's implementation, if any. Compiling it here would
             // make it the extern's implementation (and call itself).
@@ -1949,19 +1993,18 @@ impl Jit {
             {
                 continue;
             }
-            self.declare_defined(&d, Linkage::Export)?;
-            todo.push(d);
+            self.declare_defined(d, Linkage::Export)?;
+            todo.push(given);
         }
         // spec 015 FR23-FR25 for a just-in-time batch: the batch is the unit, as a module is for
         // object code (its functions inlined into each other, their escape summary, the stack
         // constructors and the heartbeats of the allocations removed).
-        let plans = self.optimize_batch(&todo);
-        for (d, (opt, charges, stack)) in todo.iter().zip(plans) {
+        let decls: Vec<Arc<Decl>> = todo.iter().map(|d| d.decl().clone()).collect();
+        self.promises = Arc::new(escape::Promises::of(&decls, &|f| self.called(f)));
+        for (d, charges) in self.optimize_batch(&todo) {
             self.alloc_charges = charges;
-            self.stack_ctors = stack;
-            let r = self.define(opt.as_ref().unwrap_or(d));
+            let r = self.define(&d);
             self.alloc_charges.clear();
-            self.stack_ctors.clear();
             r?;
         }
         let Backend::Jit { module, .. } = &mut self.backend else {
@@ -1969,7 +2012,7 @@ impl Jit {
         };
         module.finalize_definitions().map_err(|e| e.to_string())?;
         let mut out = Vec::new();
-        for d in &todo {
+        for d in &decls {
             let (id, sym) = &self.defined[&intern(d.name())];
             let p = module.get_finalized_function(*id);
             if register {
@@ -2127,17 +2170,18 @@ impl Jit {
     /// Defines `d` ([`Jit::define`]); for a function returning a constructor in registers (spec
     /// 046 FR3), its internal entry with its body, and its standard entry building the object from
     /// the internal entry's registers.
-    pub(super) fn define_planned(&mut self, d: &Decl) -> Result<(), String> {
+    pub(super) fn define_planned(&mut self, judged: &Judged) -> Result<(), String> {
+        let d = judged.decl();
         let Some((mvf, layout)) = self.mv.get(&intern(d.name())).cloned() else {
-            return self.define(d);
+            return self.define(judged);
         };
         let (std_func, _) = self.defined[&intern(d.name())].clone();
         self.mv_returns = Some(layout.clone());
-        let how = self.mv_convention(d, layout.leaves);
-        let r = self.define_as(d, mvf, how);
+        let how = self.mv_convention(&**d, layout.leaves);
+        let r = self.define_as(judged, mvf, how);
         self.mv_returns = None;
         r?;
-        let sig = self.convention(d, false).sig().clone();
+        let sig = self.convention(&**d, false).sig().clone();
         aot::define_with(self, std_func, sig, d.name(), |t, params| {
             let fr = t.func_ref(mvf);
             let c = t.b.ins().call(fr, params);
@@ -2175,9 +2219,9 @@ impl Jit {
     }
 
     /// Defines the function `d`, declared with [`Jit::declare_defined`].
-    fn define(&mut self, d: &Decl) -> Result<(), String> {
-        let (func, _) = self.defined[&intern(d.name())].clone();
-        let how = self.convention(d, false);
+    fn define(&mut self, d: &Judged) -> Result<(), String> {
+        let (func, _) = self.defined[&intern(d.decl().name())].clone();
+        let how = self.convention(&**d.decl(), false);
         self.define_as(d, func, how)
     }
 
@@ -2204,41 +2248,93 @@ impl Jit {
         ir_dump::lines(d, path, &notes, &*self.env, &|f| self.called(f))
     }
 
-    /// What the ownership checker knows of `f`, a function called: its signature.
+    /// What the ownership checker knows of `f`: its signature, and what it promises.
     fn called(&self, f: &Name) -> Option<crate::opt::own::Sig> {
-        crate::opt::own::sig(&self.env.signature(f)?)
+        let mut s = crate::opt::own::sig(&self.env.signature(f)?);
+        s.untouched = self.promises.of_function(f);
+        // ([`rt::load`], [`interp::session_constant`]: held, and not made persistent)
+        s.counted = !self.is_aot();
+        Some(s)
+    }
+
+    /// `d` with its loop's state in variables, in an executable, unless it has objects in its frame (the check
+    /// of the two codes doesn't know them) or returns one in registers.
+    fn unpack_loop(&self, d: &Judged) -> Option<Judged> {
+        if !self.executable()
+            || !d.frame().is_empty()
+            || !self.alloc_charges.is_empty()
+            || self.mv_returns.is_some()
+        {
+            return None;
+        }
+        let new = loops::propose(d.decl())?;
+        let sigs = |f: &Name| self.called(f);
+        let c_alone = |f: &Name| {
+            let s = self.env.signature(f);
+            s.is_some_and(|s| s.c_fn().is_some_and(|c| loops::runs_alone(c, &s)))
+        };
+        let name = d.decl().name();
+        let judged = d.unpacked(&new, &sigs, &c_alone);
+        match &judged {
+            Ok(_) => slean_base::logln!("jit", "loop: {name}: {}", new.state().text()),
+            Err(why) => slean_base::logln!("jit", "loop: {name} refused: {why}"),
+        }
+        if let Some(log) = slean_base::log("ir-damage") {
+            log.write(&ir_dump::damaged_loop(
+                d.decl(),
+                &new,
+                &*self.env,
+                &sigs,
+                &c_alone,
+            ));
+        }
+        judged.ok()
     }
 
     /// `d` with new objects written into the cells it frees, in an executable, unless it has objects
-    /// in its frame or returns one in registers, which the checks do not cover.
-    fn reuse_cells(&mut self, d: &Decl) -> Option<Reused> {
+    /// in its frame or returns one in registers.
+    fn reuse_cells(&mut self, d: &Judged) -> Option<Judged> {
         self.cells.clear();
-        if !self.reuses_cells() || !self.stack_ctors.is_empty() || self.mv_returns.is_some() {
+        if !self.executable() || !d.frame().is_empty() || self.mv_returns.is_some() {
             return None;
         }
+        let new = reuse::propose(d.decl())?;
         let sigs = |f: &Name| self.called(f);
-        match crate::opt::reuse::reuse_cells(d, &sigs) {
-            Outcome::Nothing => None,
-            Outcome::Written(new) => {
-                slean_base::logln!("jit", "reuse: {}: {} cells", d.name(), new.cells().len());
+        let name = d.decl().name();
+        match d.reused(&new, &sigs) {
+            Ok(judged) => {
+                slean_base::logln!("jit", "reuse: {name}: {} cells", new.cells().len());
                 if let Some(log) = slean_base::log("ir-damage") {
-                    log.write(&ir_dump::damaged(d, &new, &*self.env, &sigs));
+                    log.write(&ir_dump::damaged(d.decl(), &new, &*self.env, &sigs));
                 }
                 self.cells = new.cells().clone();
-                Some(new)
+                Some(judged)
             }
-            Outcome::Refused(why) => {
-                slean_base::logln!("jit", "reuse: {} refused: {why}", d.name());
+            Err(why) => {
+                slean_base::logln!("jit", "reuse: {name} refused: {why}");
                 None
             }
         }
     }
 
     /// Defines `func`, which is called as `how`, with the body of `d`.
-    fn define_as(&mut self, d: &Decl, func: FuncId, how: Convention) -> Result<(), String> {
-        // spec 048 FR5: the last change to a function's code: what the checks saw is what is lowered.
+    fn define_as(&mut self, d: &Judged, func: FuncId, how: Convention) -> Result<(), String> {
+        // spec 048 FR5, FR7: the last changes to a function's code: what the checks saw is what is lowered.
+        let unpacked = self.unpack_loop(d);
+        let d = unpacked.as_ref().unwrap_or(d);
         let reused = self.reuse_cells(d);
-        let d = reused.as_ref().map_or(d, Reused::decl);
+        let d = reused.as_ref().unwrap_or(d);
+        self.stack_ctors.clone_from(d.frame());
+        let r = self.define_judged(d.decl(), func, how);
+        self.stack_ctors.clear();
+        r
+    }
+
+    /// The code of `d`, which a [`Judged`] has, for `func`, which is called as `how`.
+    fn define_judged(&mut self, d: &Decl, func: FuncId, how: Convention) -> Result<(), String> {
+        // spec 015 FR97: what is lowered binds each number once, as what came in did ([`Jit::compile_inner`]):
+        // a pass that copies a body gives what it binds new numbers.
+        d.binds_once().map_err(|e| format!("{}: {e}", d.name()))?;
         let Decl::Fdecl {
             name, params, body, ..
         } = d
@@ -2255,7 +2351,6 @@ impl Jit {
             .counts_runs
             .then(|| &*Box::leak(Box::new(std::sync::atomic::AtomicU32::new(0))));
         {
-            let (ranges, versions) = ranges_of(&*self.env, name, params, body);
             let virt = if self.mv_returns.is_some() {
                 crate::conv::mv::returned_ctors(body)
             } else {
@@ -2272,8 +2367,6 @@ impl Jit {
                 callees: FxMap::default(),
                 defs: FxMap::default(),
                 facts: Facts::default(),
-                ranges,
-                versions,
                 hb: 0,
                 in_cell: false,
                 versioned: 0,
@@ -2580,18 +2673,14 @@ struct Translator<'a, 'b> {
     /// The block a self tail call jumps to.
     header: Option<ir::Block>,
     callees: FxMap<Name, Callee>,
-    /// The definitions of the function's variables that versioning reads (spec 015 FR46).
+    /// The definitions of the function's variables that versioning (spec 015 FR46) and arithmetic with a literal
+    /// (spec 047 FR3) read.
     defs: FxMap<VarId, NatDef>,
     /// What the code being emitted knows of its variables (the block's [`Facts`]).
     facts: Facts,
-    /// spec 047 FR3: the ranges of the function's natural numbers.
-    ranges: crate::facts::FnRanges,
-    /// spec 047 FR7: a self-recursive function's loop compiled twice: the guards that send each
-    /// iteration to the copy whose parameters are in their loop ranges, and that copy's ranges.
-    versions: Option<(crate::facts::LoopGuards, crate::facts::FnRanges)>,
-    /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet
+    /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet, or taken back
     /// ([`Translator::flush_heartbeats`]).
-    hb: u64,
+    hb: i64,
     /// The object to be made next is one of [`Jit::cells`].
     in_cell: bool,
     /// The instructions versioning duplicated in the function so far (spec 015 FR46), at most
@@ -2615,42 +2704,6 @@ struct Translator<'a, 'b> {
     frefs: FxMap<FuncId, ir::FuncRef>,
 }
 
-/// spec 047 FR3, FR7: the ranges of the natural numbers of the function `name` (parameters
-/// `params`, body `body`); and, for a self-recursive function whose loop keeps parameters small,
-/// the guards of its second copy and that copy's ranges, when the copy leaves out more tag tests.
-fn ranges_of(
-    env: &dyn JitEnv,
-    name: &Name,
-    params: &[Param],
-    body: &FnBody,
-) -> (
-    crate::facts::FnRanges,
-    Option<(crate::facts::LoopGuards, crate::facts::FnRanges)>,
-) {
-    use crate::facts::{self, Range};
-    // (each callee once: the analysis visits a call once per round)
-    let known = std::cell::RefCell::new(FxMap::<Name, Option<Arc<str>>>::default());
-    let symbols = |f: &Name| {
-        let mut known = known.borrow_mut();
-        if let Some(x) = known.get(f) {
-            return x.clone();
-        }
-        let x: Option<Arc<str>> = env.signature(f).and_then(|d| d.c_function().map(Arc::from));
-        known.insert(f.clone(), x.clone());
-        x
-    };
-    let slow = facts::analyze(params, body, &symbols);
-    let versions = facts::loop_guards(name, params, body, &symbols).and_then(|guards| {
-        let pr: Vec<Range> = (guards.params.iter())
-            .map(|g| g.unwrap_or(Range::ANY))
-            .collect();
-        let fast = facts::analyze_assuming(params, &pr, &guards.assumed(), body, &symbols);
-        let small = |r| facts::small_nat_ops(body, r, &symbols);
-        (small(&fast) > small(&slow)).then_some((guards, fast))
-    });
-    (slow, versions)
-}
-
 /// Join points in scope: their block and parameters.
 type JpScope = FxMap<JoinPointId, (ir::Block, Vec<VarId>)>;
 
@@ -2667,9 +2720,6 @@ struct Facts {
     /// spec 015 FR46: the variables known to be small natural numbers, each with its headroom
     /// `h`: the number plus `h` is still small (at most `LEAN_MAX_SMALL_NAT`).
     small: FxMap<VarId, u64>,
-    /// spec 047 FR11: the ranges a case alternative knows of its comparison's operands, over the
-    /// function's ([`Translator::ranges`]).
-    ranges: FxMap<VarId, crate::facts::Range>,
     /// spec 015 FR48: the variables bound to a constant this object computes once (its once cell
     /// and initializer), read where they are used rather than where they are bound.
     consts: FxMap<VarId, Name>,
@@ -2691,7 +2741,7 @@ struct Facts {
 /// code would otherwise double with each check's depth.
 const MAX_VERSIONED: usize = 400;
 
-/// spec 015 FR46: a variable's definition, as loop versioning reads it.
+/// spec 015 FR46, spec 047 FR3: a variable's definition, as loop versioning and arithmetic with a literal read it.
 #[derive(Clone, Copy)]
 enum NatDef {
     /// A natural number literal below 2^62.
@@ -2702,28 +2752,6 @@ enum NatDef {
     Below(VarId),
 }
 
-/// spec 015 FR46: the operations on natural numbers that what is known of small ones simplifies.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum NatOp {
-    Add,
-    DecLe,
-    DecLt,
-    DecEq,
-    ByteGet,
-}
-
-/// The [`NatOp`] a call of `f` is, if any: by the C function it is ([`Signature::c_function`]).
-fn nat_op(jit: &Jit, f: &Name) -> Option<NatOp> {
-    match jit.env.signature(f)?.c_function()? {
-        "lean_nat_add" => Some(NatOp::Add),
-        "lean_nat_dec_le" => Some(NatOp::DecLe),
-        "lean_nat_dec_lt" => Some(NatOp::DecLt),
-        "lean_nat_dec_eq" => Some(NatOp::DecEq),
-        "lean_byte_array_get" => Some(NatOp::ByteGet),
-        _ => None,
-    }
-}
-
 /// The [`NatDef`] of a variable bound to `e`, if any.
 fn nat_def(jit: &Jit, e: &Expr) -> Option<NatDef> {
     match e {
@@ -2732,9 +2760,9 @@ fn nat_def(jit: &Jit, e: &Expr) -> Option<NatDef> {
             let [Arg::Var(x), y] = ys.as_slice() else {
                 return None;
             };
-            match (nat_op(jit, f)?, y) {
-                (NatOp::Add, Arg::Var(y)) => Some(NatDef::Add(*x, *y)),
-                (NatOp::DecLe | NatOp::DecLt, _) => Some(NatDef::Below(*x)),
+            match (c_fn(&*jit.env, f)?, y) {
+                (CFn::Nat(NatOp::Add), Arg::Var(y)) => Some(NatDef::Add(*x, *y)),
+                (CFn::Nat(NatOp::DecLe | NatOp::DecLt), _) => Some(NatDef::Below(*x)),
                 _ => None,
             }
         }
@@ -2851,7 +2879,7 @@ impl Translator<'_, '_> {
             // An object's (a library's, a shim's): through its helper, which needs no slean-ir
             // entry ([`Jit::heartbeats_helper`]).
             n if self.jit.is_aot() => {
-                let v = self.b.ins().iconst(types::I64, n as i64);
+                let v = self.b.ins().iconst(types::I64, n);
                 match self.jit.heartbeats_helper() {
                     Ok(id) => {
                         let f = self.func_ref(id);
@@ -2861,7 +2889,7 @@ impl Translator<'_, '_> {
                 }
             }
             n => {
-                let v = self.b.ins().iconst(types::I64, n as i64);
+                let v = self.b.ins().iconst(types::I64, n);
                 self.c_call(
                     "slean_ir_add_heartbeats",
                     &[types::I64],
@@ -2908,7 +2936,8 @@ impl Translator<'_, '_> {
         let zero = self.b.ins().iconst(types::I64, 0);
         self.b.ins().jump(step, &[zero.into()]);
         self.b.switch_to_block(step);
-        let more = self.b.ins().icmp(IntCC::UnsignedLessThan, i, n);
+        // (fewer than none, a box taken back: Lean's runtime can't)
+        let more = self.b.ins().icmp(IntCC::SignedLessThan, i, n);
         let body = self.b.create_block();
         self.b.ins().brif(more, body, &[], done, &[]);
         self.b.switch_to_block(body);
@@ -3114,29 +3143,7 @@ impl Translator<'_, '_> {
         self.b.ins().jump(header, &[]);
         self.b.switch_to_block(header);
         self.header = Some(header);
-        let Some((guards, fast)) = self.versions.take() else {
-            return self.loop_body(body);
-        };
-        // spec 047 FR7: the parameters in their loop ranges run the copy compiled with them,
-        // whose self tail calls stay in it (they keep the parameters in range); any other run
-        // starts in the plain copy, whose self tail calls come back to the guards.
-        let fast_header = self.b.create_block();
-        let slow_header = self.b.create_block();
-        let ok = self.loop_guard(&guards);
-        self.b.ins().brif(ok, fast_header, &[], slow_header, &[]);
-        self.b.switch_to_block(fast_header);
-        self.header = Some(fast_header);
-        let slow = std::mem::replace(&mut self.ranges, fast);
-        self.loop_body(body)?;
-        self.ranges = slow;
-        self.b.switch_to_block(slow_header);
-        self.header = Some(header);
-        self.loop_body(body)
-    }
-
-    /// The function's body from the current block, the start of a loop run (spec 015 FR12: a run
-    /// counted).
-    fn loop_body(&mut self, body: &FnBody) -> Result<(), String> {
+        // spec 015 FR12: a run of the function, or a turn of its loop, counted
         if let Some(counter) = self.jit.counter {
             self.count_run(counter);
         }
@@ -3147,52 +3154,6 @@ impl Translator<'_, '_> {
             self.body(b, scope, facts, &mut work)?;
         }
         Ok(())
-    }
-
-    /// spec 047 FR7, FR11: whether each guarded parameter, and each guarded field of a parameter
-    /// (read from the object where the body reads it first), is a scalar in its range (`box(lo)
-    /// <= v <= box(hi)` on the tagged value, its tag bit set), as one boolean.
-    fn loop_guard(&mut self, guards: &crate::facts::LoopGuards) -> ir::Value {
-        let params = self.params.clone();
-        let mut ok = self.b.ins().iconst(types::I8, 1);
-        for (p, g) in params.iter().zip(&guards.params) {
-            let Some(g) = g else { continue };
-            let v = self.get(p.x);
-            ok = self.in_range(ok, v, *g);
-        }
-        for f in &guards.fields {
-            let o = self.get(f.obj);
-            let v = self
-                .b
-                .ins()
-                .load(types::I64, NOTRAP, o, (8 + 8 * f.field) as i32);
-            ok = self.in_range(ok, v, f.range);
-        }
-        ok
-    }
-
-    /// `ok` and whether the boxed number `v` is a scalar in `g`.
-    fn in_range(&mut self, ok: ir::Value, v: ir::Value, g: crate::facts::Range) -> ir::Value {
-        use ir::condcodes::IntCC;
-        let tag = self.b.ins().band_imm_u(v, 1);
-        let tag = self.b.ins().icmp_imm_u(IntCC::NotEqual, tag, 0);
-        let mut ok = self.b.ins().band(ok, tag);
-        if let Some(gh) = g.hi {
-            let hi =
-                self.b
-                    .ins()
-                    .icmp_imm_u(IntCC::UnsignedLessThanOrEqual, v, (2 * gh + 1) as i64);
-            ok = self.b.ins().band(ok, hi);
-        }
-        if g.lo > 0 {
-            let lo = self.b.ins().icmp_imm_u(
-                IntCC::UnsignedGreaterThanOrEqual,
-                v,
-                (2 * g.lo + 1) as i64,
-            );
-            ok = self.b.ins().band(ok, lo);
-        }
-        ok
     }
 
     /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o`
@@ -3438,6 +3399,8 @@ impl Translator<'_, '_> {
                     }
                 }
                 Instr::Del(x) if self.multi.contains_key(x) => {}
+                // (an object of the frame goes with the frame)
+                Instr::Del(x) if self.jit.stack_ctors.contains(x) => {}
                 Instr::Inc { x, .. } if self.multi.contains_key(x) => {
                     return Err(format!("inc of x_{x} held in registers"));
                 }
@@ -3447,21 +3410,6 @@ impl Translator<'_, '_> {
                     self.inc(o, *n, *check);
                 }
                 Instr::Dec { x, n, check, .. } => {
-                    if self.jit.stack_checks.contains(x) {
-                        // spec 015 FR25 (SLEAN_DEBUG=stack-sentinel): the constructor the
-                        // escape analysis would keep on the stack must be exclusive here.
-                        let o = self.get(*x);
-                        let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);
-                        let bad = self.b.ins().icmp_imm_s(IntCC::NotEqual, rc, 1);
-                        let report = self.b.create_block();
-                        let ok = self.b.create_block();
-                        self.b.set_cold_block(report);
-                        self.b.ins().brif(bad, report, &[], ok, &[]);
-                        self.b.switch_to_block(report);
-                        self.c_call("slean_ir_rt_stack_escape", &[], types::INVALID, &[]);
-                        self.b.ins().jump(ok, &[]);
-                        self.b.switch_to_block(ok);
-                    }
                     match self.facts.ctors.get(x) {
                         // spec 015 FR46: a small number has no reference count.
                         _ if self.facts.small.contains_key(x) => {}
@@ -3551,13 +3499,12 @@ impl Translator<'_, '_> {
                 // alternative that it believes never comes, by a proof or by what a constant was
                 // declared as, whatever an initializer sets that to; then a value nobody names comes.
                 // Where every constructor is named, only C code can give such a value (a `bool` that is
-                // 4), and a program's and a library's code goes on with the last alternative, as C's.
+                // 4), and what stock Lean runs as C goes on with the last alternative (`CaseOf::last`).
                 // spec 046 FR12: alternatives that are the same code up to the names they bind,
                 // and know the same of the discriminant, share one block (clang's tail merging
-                // of C's identical cases), unless the alternatives learn something apart (a
-                // comparison's outcome, FR46's versions).
+                // of C's identical cases), unless the alternatives learn something apart (FR46's
+                // versions).
                 let version = self.versioned_sum(*x, x_ty);
-                let apart = version.is_some() || self.ranges.comparison(*x).is_some();
                 let knows = |a: &Alt| match a {
                     Alt::Ctor(i, _) if object && i.is_ref() => Some(i.size),
                     _ => None,
@@ -3566,7 +3513,7 @@ impl Translator<'_, '_> {
                     .map(|k| {
                         (0..k)
                             .find(|&j| {
-                                !apart
+                                version.is_none()
                                     && knows(&alts[j]) == knows(&alts[k])
                                     && crate::conv::alpha::alpha_eq(alts[j].body(), alts[k].body())
                             })
@@ -3584,13 +3531,9 @@ impl Translator<'_, '_> {
                     .map(|&r| own[r].expect("a representative's block"))
                     .collect();
                 let default = alts.iter().position(|a| matches!(a, Alt::Default(_)));
-                let every = |t: &Self| {
-                    let n = t.jit.env.constructors(tid);
-                    t.jit.executable() && n.is_some_and(|n| Alt::name_all(alts, n))
-                };
                 let otherwise = match (default, blocks.last()) {
                     (Some(d), _) => blocks[d],
-                    (None, Some(&last)) if every(self) => last,
+                    (None, Some(&last)) if tid.last => last,
                     _ => self.incomplete_case(),
                 };
                 let named = |refs: Option<bool>| -> Vec<(u128, ir::Block)> {
@@ -3644,21 +3587,6 @@ impl Translator<'_, '_> {
                             self.b.ins().brif(tag, yes, &[], no, &[]);
                         }
                         ref named => self.dispatch(tag, &apart_from(named, otherwise), otherwise),
-                    }
-                }
-                // spec 047 FR11: an alternative of a case on a comparison knows its outcome, in
-                // both of FR46's versions.
-                let mut facts_in = facts_in;
-                if let Some((c, Arg::Var(l), Arg::Var(r))) = self.ranges.comparison(*x) {
-                    let (rl, rr) = (
-                        self.known(&Arg::Var(l)).range,
-                        self.known(&Arg::Var(r)).range,
-                    );
-                    for (f, holds) in facts_in.iter_mut().zip(crate::facts::bool_alts(alts)) {
-                        let Some(holds) = holds else { continue };
-                        let (nl, nr) = crate::facts::refine(c, holds, rl, rr);
-                        f.ranges.insert(l, nl);
-                        f.ranges.insert(r, if l == r { nl } else { nr });
                     }
                 }
                 for (k, ((a, blk), f)) in alts.iter().zip(blocks).zip(facts_in).enumerate() {
@@ -3953,30 +3881,24 @@ impl Translator<'_, '_> {
         emit_dec(&mut self.b, o, check, cold);
     }
 
-    /// spec 015 FR46: for a `case` on `c`, a `Bool` saying that `a + k` is at most (below) a
-    /// bound (`k` a literal), the sum, `a` and `k`. None where compiled code charges the
-    /// interpreter's boxing (a library's object), whose calls of the operations count.
-    /// spec 047 FR3: what is known of a natural number argument where the code runs: the
-    /// function's range, the block's (FR11's refinements, FR46's small numbers) and literal.
+    /// spec 047 FR3: what is known of a natural number argument where the code runs: its value if the IR
+    /// defines it as a literal, and whether it is small, as a literal is and what spec 015 FR46 knows.
     fn known(&self, a: &Arg) -> ops::Known {
-        let mut range = self.ranges.arg(a);
-        if let Arg::Var(x) = a {
-            if let Some(r) = self.facts.ranges.get(x) {
-                range = range.meet(*r);
-            }
-            if let Some(&h) = self.facts.small.get(x) {
-                range = range.meet(crate::facts::Range::bounded(
-                    0,
-                    crate::facts::MAX_SMALL - h as u128,
-                ));
-            }
-        }
+        let Arg::Var(x) = a else {
+            return ops::Known::default();
+        };
+        let literal = match self.defs.get(x) {
+            Some(NatDef::Lit(k)) => Some(*k),
+            _ => None,
+        };
         ops::Known {
-            range,
-            literal: self.ranges.literal(a),
+            small: literal.is_some() || self.facts.small.contains_key(x),
+            literal,
         }
     }
 
+    /// spec 015 FR46: for a `case` on `c`, a `Bool` saying that `a + k` is at most (below) a
+    /// bound (`k` a literal), the sum, `a` and `k`.
     fn versioned_sum(&self, c: VarId, ty: &IrType) -> Option<(VarId, VarId, u64)> {
         if *ty != IrType::UInt8 {
             return None;
@@ -4009,7 +3931,7 @@ impl Translator<'_, '_> {
         if self.facts.small.is_empty() {
             return None;
         }
-        let op = nat_op(self.jit, f)?;
+        let op = c_fn(&*self.jit.env, f)?;
         let small = |t: &Self, a: &Arg| match a {
             Arg::Var(v) => t.facts.small.get(v).copied(),
             Arg::Erased => None,
@@ -4022,7 +3944,7 @@ impl Translator<'_, '_> {
             Arg::Erased => None,
         };
         match (op, ys.as_slice()) {
-            (NatOp::Add, [a, b]) => {
+            (CFn::Nat(NatOp::Add), [a, b]) => {
                 let (base, k, h) = match (small(self, a), lit(self, b)) {
                     (Some(h), Some(k)) if k <= h => (a, k, h),
                     _ => match (lit(self, a), small(self, b)) {
@@ -4035,11 +3957,11 @@ impl Translator<'_, '_> {
                 self.facts.small.insert(x, h - k);
                 Some(r)
             }
-            (NatOp::ByteGet, [arr, i]) if small(self, i).is_some() => {
+            (CFn::Scalars(ScalarsOp::BytesGet), [arr, i]) if small(self, i).is_some() => {
                 let (a, i) = (self.arg(arr), self.arg(i));
                 Some(self.byte_array_get_small(a, i))
             }
-            (NatOp::DecLe | NatOp::DecLt | NatOp::DecEq, [a, b])
+            (CFn::Nat(op @ (NatOp::DecLe | NatOp::DecLt | NatOp::DecEq)), [a, b])
                 if small(self, a).is_some() && small(self, b).is_some() =>
             {
                 let cc = match op {
@@ -4311,7 +4233,7 @@ impl Translator<'_, '_> {
         let tail = k + 1 == b.instrs.len()
             && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == x)
             && same
-            && self.jit.stack_ctors.is_empty();
+            && !self.passes_stack_object(ys);
         if !tail && !crate::conv::mv::taken_apart(b, k, x, same) {
             return Ok(false);
         }
@@ -4329,9 +4251,9 @@ impl Translator<'_, '_> {
         Ok(true)
     }
 
-    /// spec 015 FR25: whether a call with the arguments `ys` takes an object of this frame's. The
-    /// next turn of a loop builds its own in the same place, so such a self tail call stays a call,
-    /// as in Lean's C, which releases the object after it.
+    /// spec 015 FR25: whether a call with the arguments `ys` takes an object of this frame's. A jump
+    /// gives the frame to the callee, and the next turn of a loop builds its own in the same place,
+    /// so such a tail call stays a call, as in Lean's C, which releases the object after it.
     fn passes_stack_object(&self, ys: &[Arg]) -> bool {
         ys.iter()
             .any(|a| matches!(a, Arg::Var(y) if self.jit.stack_ctors.contains(y)))
@@ -4341,14 +4263,15 @@ impl Translator<'_, '_> {
     /// (`return_call`), which reuses this function's frame, as C compilers do with Lean's C (a
     /// chain of such calls, mutual recursion through them included, runs in constant stack). Only
     /// from a function of the `tail` calling convention ([`Jit::tail_compatible`]) to another of
-    /// the same result type, called directly; not from a function holding stack constructors
-    /// (their objects live in this frame), nor where heartbeats are charged after the call.
-    /// Whether it emitted the jump.
+    /// the same result type, called directly; not with an argument that is an object of this frame
+    /// (spec 015 FR25), which the jump gives to the callee's, nor where heartbeats are charged after
+    /// the call. The other objects of the frame are gone by then: the check has them gone at every
+    /// return, and nothing comes between the call and its `ret`. Whether it emitted the jump.
     fn tail_call(&mut self, f: &Name, ys: &[Arg]) -> Result<bool, String> {
         // (a call without arguments reads a constant)
         if ys.is_empty()
             || self.b.func.signature.call_conv != CallConv::Tail
-            || !self.jit.stack_ctors.is_empty()
+            || self.passes_stack_object(ys)
         {
             return Ok(false);
         }
@@ -4367,13 +4290,13 @@ impl Translator<'_, '_> {
 
     /// spec 046 FR10: `let x := f ys; ret x` for a closure `f`, the function's last instruction, as a jump to
     /// `lean_apply_<n>`, which jumps to the closure's code when the call saturates it (spec 010 FR60): a chain of
-    /// continuations runs in constant stack. Only from a function of the `tail` convention returning an object, without
-    /// stack constructors, and with arguments that are all in registers. Whether it emitted the jump.
+    /// continuations runs in constant stack. Only from a function of the `tail` convention returning an object, with
+    /// arguments that are all in registers and none an object of this frame. Whether it emitted the jump.
     fn tail_apply(&mut self, x: VarId, ys: &[Arg]) -> Result<bool, String> {
         let how = self.jit.runtime_convention(1 + ys.len());
         if !how.jumps()
             || self.b.func.signature.call_conv != CallConv::Tail
-            || !self.jit.stack_ctors.is_empty()
+            || self.passes_stack_object(ys)
             || self.b.func.signature.returns != how.sig().returns
         {
             return Ok(false);
@@ -4405,11 +4328,10 @@ impl Translator<'_, '_> {
                 let r = self.b.inst_results(c)[0];
                 Ok(r)
             }
-            Callee::Inline { cname, decl } => {
+            Callee::Inline { f, decl } => {
                 let mut args = Vec::new();
                 let mut known = Vec::new();
-                let array_get =
-                    matches!(cname.as_str(), "lean_array_get" | "lean_array_get_borrowed");
+                let array_get = matches!(f, CFn::Array(ArrayOp::Get | ArrayOp::GetBorrowed));
                 let mut default = None;
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void | IrType::Erased) {
@@ -4435,12 +4357,20 @@ impl Translator<'_, '_> {
                         ops::ArrayDefault::Var(v),
                         args[1],
                         args[2],
-                        cname == "lean_array_get",
-                        known[2].range.small(),
+                        f == CFn::Array(ArrayOp::Get),
+                        known[2].small,
                     ),
-                    None => self
-                        .inline_extern(&cname, &args, &known)
-                        .ok_or_else(|| format!("no inline code for `{cname}`"))?,
+                    None => {
+                        let code = ops::code(f)
+                            .ok_or_else(|| format!("no machine code for `{}`", f.symbol()))?;
+                        self.run(
+                            code,
+                            &ops::Args {
+                                values: &args,
+                                known: &known,
+                            },
+                        )
+                    }
                 };
                 Ok(r)
             }
@@ -4507,6 +4437,9 @@ impl Translator<'_, '_> {
                 let args = self.pass(&how, args);
                 let c = self.call_as(&how, Target::Function(fr), &args);
                 let r = self.b.inst_results(c)[0];
+                // spec 015 FR2: the boxes made here are no heartbeats
+                let made = Boxes::of(decl.params(), decl.result_type());
+                self.hb -= i64::from(made.args + made.result);
                 let ret = decl.result_type().clone();
                 if ret.is_scalar() {
                     // This unboxing is not in the IR: consume the box.
@@ -4793,11 +4726,8 @@ impl Translator<'_, '_> {
                         &callee
                 {
                     let (func, arity) = (*func, decl.params().len());
+                    // (no heartbeat: Lean's `lean_alloc_closure` counts none)
                     let id = self.jit.static_closure(func, arity)?;
-                    if !self.jit.executable() {
-                        // The heartbeat the interpreter's allocation counts (`lean_alloc_small`).
-                        self.hb += 1;
-                    }
                     return Ok(self.data_addr(id));
                 }
                 let (fptr, arity) = match &callee {
@@ -5009,53 +4939,15 @@ mod case_tests {
 mod runtime_import_tests {
     use super::*;
 
-    /// The C names the JIT and AOT sources spell out that are not imported: lean.h's static inline
-    /// functions lowered inline (matched against an extern's C name, [`ops::has_inline`]) and
-    /// the name fragments those matches use, the JIT's own runtime (registered with the module,
-    /// [`rt::symbols`]), its reference-counting helpers (defined in their module), and the
-    /// runtime functions a test looks up itself.
+    /// The C names the JIT and AOT sources spell out that are not imported: the JIT's own runtime (registered with the
+    /// module, [`rt::symbols`]), its reference-counting helpers (defined in their module), what a test looks up itself,
+    /// and the names' first words. (`lean.h`'s functions that run as machine code are [`CFn`]'s, and spelled out there.)
     const NOT_IMPORTED: &[&str] = &[
         "lean_",
         "slean_",
-        "lean_array_fget",
-        "lean_array_fget_borrowed",
-        "lean_array_fset",
-        "lean_array_fswap",
-        "lean_array_get",
-        "lean_array_get_borrowed",
-        "lean_array_get_size",
-        "lean_array_set",
-        "lean_array_size",
-        "lean_array_swap",
-        "lean_array_uget",
-        "lean_array_uget_borrowed",
         "lean_array_uset",
-        "lean_array_uswap",
-        "lean_byte_array_fget",
-        "lean_byte_array_get",
-        "lean_byte_array_size",
-        "lean_byte_array_uget",
-        "lean_int_add",
-        "lean_int_dec_eq",
-        "lean_int_dec_le",
-        "lean_int_dec_lt",
-        "lean_int_mul",
-        "lean_int_neg",
-        "lean_int_sub",
         "lean_nat_add",
-        "lean_nat_dec_eq",
-        "lean_nat_dec_le",
-        "lean_nat_dec_lt",
-        "lean_nat_div",
-        "lean_nat_mod",
-        "lean_nat_mul",
-        "lean_nat_sub",
         "lean_register_external_class",
-        "lean_uint16_",
-        "lean_uint32_",
-        "lean_uint64_",
-        "lean_uint8_",
-        "lean_usize_",
         "slean_ir_rt_call",
         "slean_ir_rt_field_read",
         "slean_ir_rt_incomplete_case",
@@ -5066,16 +4958,6 @@ mod runtime_import_tests {
         "slean_ir_rt_tier_up",
         "slean_ir_rt_unreachable",
         "slean_jit_rc_dec_slow",
-        "lean_float32_",
-        "lean_float_",
-        "lean_string_dec_eq",
-        "lean_string_get_byte_fast",
-        "lean_string_length",
-        "lean_string_uget_byte_fast",
-        "lean_string_utf8_at_end",
-        "lean_string_utf8_byte_size",
-        "lean_string_utf8_get_fast",
-        "lean_string_utf8_next_fast",
     ];
 
     /// The C names object code imports weakly (spec 015 FR2, FR54): slean's runtime or binaries
@@ -6020,6 +5902,76 @@ mod test_env {
 }
 
 #[cfg(test)]
+mod judge_tests {
+    use super::test_env::Decls;
+    use super::*;
+
+    /// spec 048 FR9: a constant that code compiled just in time reads is an object of the interpreter's, counted like
+    /// any other. So the check says no to a pass that leaves out what counts it, as one may in an executable.
+    #[test]
+    fn a_constants_counts_are_checked_just_in_time() {
+        let decl = |f: &str, params, instrs, ret| {
+            let term = Terminal::Ret(ret);
+            Arc::new(Decl::Fdecl {
+                name: Name::from_dotted(f),
+                params,
+                ty: IrType::Object,
+                body: FnBody { instrs, term },
+                info: Default::default(),
+            })
+        };
+        let set = |x, e| Instr::Vdecl(x, IrType::Object, e);
+        let pair = CtorInfo {
+            name: Name::from_dotted("Prod.mk"),
+            cidx: 0,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        };
+        let made = set(1, Expr::Ctor(pair, vec![Arg::Erased; 2]));
+        let k = decl("T.k", vec![], vec![made], Arg::Var(1));
+        let one = Param {
+            x: 1,
+            borrow: false,
+            ty: IrType::Object,
+        };
+        // T.f (x_1 : Object) := let x_2 := T.k; …
+        let f = |then: Vec<Instr>, ret| {
+            let read = set(2, Expr::Fap(k.name().clone(), vec![]));
+            decl("T.f", vec![one.clone()], [vec![read], then].concat(), ret)
+        };
+        let (x, n, check, persistent) = (2, 1, true, true);
+        let inc = || Instr::Inc {
+            x,
+            n,
+            check,
+            persistent,
+        };
+        let dec = || Instr::Dec {
+            x,
+            n,
+            check,
+            persistent,
+        };
+        let was = f(vec![inc()], Arg::Var(2));
+        let decls = [k.clone(), was.clone()].map(|d| (d.name().clone(), d));
+        let env = Arc::new(Decls::interpreted(decls.into_iter().collect()));
+        let jit = Jit::new_tier(env.clone(), env.clone(), false).unwrap();
+        let given = Judged::given(&*env, was.name()).unwrap();
+        let taken = |then, ret| {
+            let new = f(then, ret);
+            jit.judge(&given, new, Default::default()).is_some()
+        };
+        let field = || set(3, Expr::Proj(0, 2));
+        assert!(taken(vec![inc()], Arg::Var(2)));
+        assert!(taken(vec![inc(), dec()], Arg::Var(1)));
+        assert!(!taken(vec![], Arg::Var(2)), "given away, not counted");
+        assert!(!taken(vec![dec()], Arg::Var(1)), "released, not counted");
+        assert!(!taken(vec![field()], Arg::Var(3)), "its field given away");
+    }
+}
+
+#[cfg(test)]
 mod extern_boxed_tests {
     use super::test_env::Decls;
     use super::*;
@@ -6171,7 +6123,7 @@ mod extern_boxed_tests {
                 let env = Arc::new(env);
                 let mut jit = Jit::new_tier(env.clone(), env, false).unwrap();
                 // (an addition is computed in place of its call, spec 015 FR46)
-                let adds = nat_op(&jit, &f).is_some();
+                let adds = c_fn(&*jit.env, &f).is_some();
                 match jit.callee(&f, intern(&f)).unwrap() {
                     Callee::Interp(_) if !adds => "the interpreter",
                     Callee::Inline { .. } | Callee::Direct { .. } => "the C function",
@@ -6224,6 +6176,7 @@ mod scoped_root_tests {
     use super::test_env::Decls;
     use super::*;
     use crate::code::compile_in;
+    use crate::name::Owner;
     use crate::types::{DeclInfo, FnBody, Param, Terminal};
 
     /// spec 015 FR78: a function of a precompiled module that ran often, whose name the environment
@@ -6257,16 +6210,16 @@ mod scoped_root_tests {
         });
         let decls = [(name.clone(), decl.clone())].into_iter().collect();
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls));
-        let hot = |scope| {
-            let code = compile_in(scope, &decl).unwrap();
+        let hot = |names| {
+            let code = compile_in(names, &decl).unwrap();
             compile_hot(env.clone(), &code, &Default::default());
             code.jit.get().cloned().flatten().is_some()
         };
         let others = || env.code(intern(&name)).unwrap().jit.get().is_some();
-        let module = Scope::Module(intern(&Name::from_dotted("ScopedRoot")));
-        assert!(!hot(module) && !others());
+        let module = Owner::Module(intern(&Name::from_dotted("ScopedRoot")));
+        assert!(!hot(Some(module)) && !others());
         // (the environment's own function of that name is compiled)
-        hot(Scope::Env);
+        hot(None);
         assert!(others());
     }
 }

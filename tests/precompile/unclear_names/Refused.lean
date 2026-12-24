@@ -8,11 +8,11 @@ macro "refused " t:term : command =>
   `(command| /-- cannot tell which function -/ #guard_msgs (error, substring := true) in #eval $t)
 
 /--
-error: cannot tell which function the precompiled module `R.First` uses as `N.f._redArg`: `N.f._redArg` of `P` or `N.f._redArg` of `Q`. Lean's compiler makes such names too: rename the function that has one
+error: cannot tell which function `N.f._redArg` is: the module `Q` declares one, and Lean's compiler made another one of that name in the module `P`, for `N.f`. Rename the one that `Q` declares.
 -/
 #guard_msgs in #eval First.both 0
 /--
-error: cannot tell which function `One.h._redArg` is: the precompiled module `One` has two of that name. Lean's compiler makes such names too: rename the function that has one
+error: cannot tell which function `One.h._redArg` is: the module `One` declares one, and Lean's compiler made another one of that name there, for `One.h`. Rename the one that `One` declares.
 -/
 #guard_msgs in #eval One.callsH 0
 

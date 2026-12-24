@@ -67,6 +67,11 @@ pub fn backtrace() -> String {
 /// `std::process::abort()`, for a check of slean's own that failed: in a process that runs sessions
 /// it ends only the session of the calling thread (spec 044 FR10).
 pub fn abort() -> ! {
+    crate::crash::note("a check of slean's own failed", b"");
+    end()
+}
+
+fn end() -> ! {
     if let Some(s) = SESSION_END.get() {
         (s.aborts)();
     }
@@ -77,7 +82,8 @@ pub fn abort() -> ! {
 #[cold]
 pub fn abort_with(message: &str) -> ! {
     write_report(format!("{message}\n").as_bytes(), "");
-    abort()
+    crate::crash::note("a check of slean's own failed", message.as_bytes());
+    end()
 }
 
 /// Ends the process as an exception that nothing catches ends stock Lean's: `what` it is, of the C++ `class`, in the words of
@@ -91,7 +97,9 @@ pub fn uncaught(class: &str, what: &str) -> ! {
 
 /// Installs the hook (slean's and slean's lake's `main`, first thing).
 pub fn install_hook() {
+    crate::crash::look();
     std::panic::set_hook(Box::new(|info| {
+        crate::crash::note("Rust panic", info.to_string().as_bytes());
         let backtrace = backtrace();
         let thread = std::thread::current();
         let report = format!(
@@ -108,7 +116,7 @@ pub fn install_hook() {
             write_report(report.as_bytes(), info.location().map_or("", |l| l.file()));
         }
         if cfg!(panic = "abort") || CATCHING.with(|c| c.get()) == 0 {
-            abort();
+            end();
         }
     }));
 }

@@ -2444,8 +2444,7 @@ lean_types::lean_items! {
 static K_L_LEAN_META_GRIND_ORDER_INSTINHABITEDCNSTR_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg._closed_1`, a closed term the lambdas read, built once.
@@ -2709,8 +2708,7 @@ static K_L_ARRAY_REPR___AT___00LEAN_INSTREPRMODULEHEADER_REPR_SPEC__0___CLOSED__
 static K_L_ARRAY_REPR___AT___00LEAN_INSTREPRMODULEHEADER_REPR_SPEC__0___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LEAN_INSTREPRMODULEHEADER_REPR_SPEC__0___CLOSED__3.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Array.repr._at_.Lean.instReprModuleHeader.repr.spec_0._closed_5`, a closed term the lambdas read, built once.

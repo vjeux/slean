@@ -26,6 +26,7 @@ const BINARY_ONLY: &[&str] = &[
     "lean_run_mod_init_core",
     "slean_library_has",
     "slean_library_init",
+    "slean_run_init_of",
     "slean_library_load",
     "lean_dynlib_load",
     "lean_dynlib_get",

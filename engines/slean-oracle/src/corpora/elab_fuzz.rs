@@ -19,7 +19,7 @@ use std::time::Duration;
 /// How many programs the corpus generates.
 const PROGRAMS: usize = 600;
 
-/// The seed when none is given (`--seed`; each post-merge cycle gives a new one, spec 004 FR82).
+/// The seed when none is given (`--seed`; each full check gives a new one, spec 004 FR82).
 const SEED: u64 = 0x5eed_0e1a_b0c4_2026;
 
 /// What a program declares as it is generated: fresh names, and whether it is a module.

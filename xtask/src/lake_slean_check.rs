@@ -11,17 +11,22 @@ mod after_an_edit;
 mod another_lean;
 mod another_slean;
 mod archives;
+mod boxed_names;
 mod c_by_symbol;
 mod c_library_names;
 mod cache_of_stock;
+mod circles;
+mod code_exts;
 mod directories;
 mod each_input;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
 mod left_tasks;
+mod loaded_later;
 #[cfg(unix)]
 mod long_names;
+mod many_waits;
 mod names_like_files;
 mod names_of_lake;
 mod native_reads;
@@ -32,6 +37,11 @@ mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
+mod rehash;
+mod said_once;
+mod stock_goes_on;
+mod taken_back;
+mod taken_over;
 mod traces;
 mod unsafe_code;
 mod which_lean;
@@ -59,8 +69,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN] [--step N]
       lakefile.lean needs it (spec 031 FR85), and `lean --lake-worker`'s runs (FR66): the
       initializers an earlier import skipped, and no earlier run's package state. A step that
       can't go on is wrong, and the others run all the same; `--step N` runs one alone, by its number (or
-      by the first one's of those that go on from one another). BIN is a slean toolchain's lake
-      (default target/slean-toolchain/bin/lake).
+      by the first one's of those that go on from one another). Each has a directory of its own and begins with nothing,
+      so several run at once, on a machine with 160 processors ten; one that's wrong beside the others runs once more,
+      alone, and the line says so. BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake).
 ";
 
 #[derive(Debug)]
@@ -7469,6 +7480,20 @@ fn step_131(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 132 of [`run`].
+fn step_139(check: &Check) -> Result<(), String> {
+    // 139. A build of many modules with many theorems (spec 010 FR85): see [`many_waits`].
+    let dir = check.scratch.join("many-waits");
+    let wrong = many_waits::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        139,
+        "many modules with many theorems are built in some five times what stock Lean takes (spec 010 FR85)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 126 of [`run`].
 fn step_126(check: &Check) -> Result<(), String> {
     // 126. What an import that extends a kept one gives an extension (spec 044 FR19): see [`imports_again`].
@@ -7505,6 +7530,132 @@ fn step_129(check: &Check) -> Result<(), String> {
     check.step(
         129,
         "a package's files are where its configuration says, whatever it said before (spec 031 FR135)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 132 of [`run`].
+fn step_132(check: &Check) -> Result<(), String> {
+    // 132. A module that stock Lake has taken over since slean's built it (spec 017 FR81): see [`taken_over`].
+    let dir = check.scratch.join("taken-over");
+    let wrong = taken_over::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        132,
+        "a module that stock Lake took over and left without files is nobody's (spec 017 FR81)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 133 of [`run`].
+fn step_133(check: &Check) -> Result<(), String> {
+    // 133. An edit that's taken back, with Lake's artifact cache (spec 017 FR60): see [`taken_back`].
+    let dir = check.scratch.join("taken-back");
+    let wrong = taken_back::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        133,
+        "a program runs what its sources say, whatever comes back from Lake's cache (spec 017 FR60)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 134 of [`run`].
+fn step_134(check: &Check) -> Result<(), String> {
+    // 134. Targets that need one another across threads (spec 031 FR103): see [`circles`].
+    let dir = check.scratch.join("circles");
+    let wrong = circles::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        134,
+        "targets that need one another end with the circle, whichever threads make them (FR103)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 135 of [`run`].
+fn step_135(check: &Check) -> Result<(), String> {
+    // 135. A module's file under another one's hash, and `lake build --rehash` (spec 017 FR50): see [`rehash`].
+    let dir = check.scratch.join("rehash");
+    let wrong = rehash::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        135,
+        "`lake build --rehash` believes no record of what a module's file holds (spec 017 FR50)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 136 of [`run`].
+fn step_136(check: &Check) -> Result<(), String> {
+    // 136. What a module's jobs warn of (spec 031 FR133): see [`said_once`].
+    let dir = check.scratch.join("said-once");
+    let wrong = said_once::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        136,
+        "a job warns of what stock Lake's warns of, not of what another job did (spec 031 FR133)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 137 of [`run`].
+fn step_137(check: &Check) -> Result<(), String> {
+    // 137. Stock Lake after slean, with Lake's artifact cache (spec 031 FR128): see [`stock_goes_on`].
+    let dir = check.scratch.join("stock-goes-on");
+    let wrong = stock_goes_on::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        137,
+        "stock Lake goes on after slean where an edit was taken back, with Lake's artifact cache (FR128)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 140 of [`run`].
+fn step_140(check: &Check) -> Result<(), String> {
+    // 140. A module that changes Lean's list of environment extensions (spec 015 FR98): see [`code_exts`].
+    let dir = check.scratch.join("code-exts");
+    let wrong = code_exts::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        140,
+        "a module's code is what Lean's own extensions say, or it isn't written (spec 015 FR98)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 141 of [`run`].
+fn step_141(check: &Check) -> Result<(), String> {
+    // 141. Functions beside which their module declares one under their boxed version's name: see [`boxed_names`].
+    let dir = check.scratch.join("boxed-names");
+    let wrong = boxed_names::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        141,
+        "a function is that function beside a declared `_boxed` of its, or an error (spec 015 FR92)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 142 of [`run`].
+fn step_142(check: &Check) -> Result<(), String> {
+    // 142. Libraries that a file loads itself, two of them with a function of one name in C: see [`loaded_later`].
+    let dir = check.scratch.join("loaded-later");
+    let wrong = loaded_later::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        142,
+        "a library's function calls what its definition says, whichever libraries are loaded, and since when (spec 003 FR25)",
         wrong.is_empty(),
         wrong.join("\n"),
     );
@@ -7580,23 +7731,6 @@ fn step_108_too(check: &Check) -> Result<(), String> {
         "a program that imports its own module initializes it once (spec 003 FR25)",
         own_wrong.is_empty(),
         own_wrong.join("\n"),
-    );
-    Ok(())
-}
-
-/// Step 110 of [`run`].
-fn step_110_too(check: &Check) -> Result<(), String> {
-    let scratch = &check.scratch;
-    let lake = &check.lake;
-    let native_env = check.native_env();
-    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
-    // 110. A function passed on as a value is its own module's: see [`a_boxed_name_of_another_module`].
-    let boxed_wrong = a_boxed_name_of_another_module(&scratch.join("boxed"), &lake, native_env[0])?;
-    step(
-        110,
-        "a function passed on is its own module's, whatever other modules declare (spec 015 FR73)",
-        boxed_wrong.is_empty(),
-        boxed_wrong.join("\n"),
     );
     Ok(())
 }
@@ -7842,7 +7976,7 @@ fn step_96(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
-/// What the steps of [`run`] share.
+/// What the steps at one place of [`STEPS`] have: a directory of their own, with two workspaces that nothing has built yet.
 struct Check {
     lake: PathBuf,
     sysroot: String,
@@ -7853,6 +7987,22 @@ struct Check {
 }
 
 impl Check {
+    /// In the directory `scratch`, whatever is there.
+    fn new(lake: &Path, sysroot: &str, scratch: PathBuf) -> Result<Check, String> {
+        let _ = std::fs::remove_dir_all(&scratch);
+        let check = Check {
+            lake: lake.into(),
+            sysroot: sysroot.into(),
+            native_ws: fixture(&scratch.join("native"))?,
+            olean_ws: fixture(&scratch.join("olean"))?,
+            scratch,
+            failures: Default::default(),
+        };
+        check.update(&check.native_ws)?;
+        check.update(&check.olean_ws)?;
+        Ok(check)
+    }
+
     /// Native mode is the default (spec 017 FR45, DEC-6).
     fn native_env(&self) -> [(&str, &str); 1] {
         [("LEAN_SYSROOT", self.sysroot.as_str())]
@@ -7900,23 +8050,37 @@ fn setup_args(m: &str) -> Vec<String> {
     ]
 }
 
+/// The steps that go on from the first build of the two workspaces.
+fn steps_from_1(check: &Check) -> Result<(), String> {
+    [step_1, step_3, step_4, step_5, step_10]
+        .iter()
+        .try_for_each(|step| step(check))
+}
+
+/// Step 22 goes on in the workspace of step 20.
+fn steps_from_20(check: &Check) -> Result<(), String> {
+    step_20(check)?;
+    step_22(check)
+}
+
+/// The steps at one place of the list, by the first one's number.
+type Step = (usize, fn(&Check) -> Result<(), String>);
+
+/// The steps that go by how long something takes, which nothing else may run beside.
+const TIMED: [usize; 1] = [139];
+
 /// The steps, each with its number (of several that go on from one another, the first's).
-const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
-    (1, step_1),
-    (3, step_3),
-    (4, step_4),
-    (5, step_5),
+const STEPS: &[Step] = &[
+    (1, steps_from_1),
     (6, step_6),
     (7, steps_from_7),
-    (10, step_10),
     (11, step_11),
     (12, step_12),
     (13, step_13),
     (15, step_15),
     (16, steps_from_16),
     (19, step_19),
-    (20, step_20),
-    (22, step_22),
+    (20, steps_from_20),
     (24, step_24),
     (25, step_25),
     (33, step_33),
@@ -8003,12 +8167,21 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (126, step_126),
     (128, step_128),
     (129, step_129),
+    (132, step_132),
+    (133, step_133),
+    (134, step_134),
+    (135, step_135),
+    (136, step_136),
+    (137, step_137),
+    (140, step_140),
+    (141, step_141),
+    (142, step_142),
     (131, step_131),
+    (139, step_139),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),
     (108, step_108_too),
-    (110, step_110_too),
     (111, step_111_too),
     (113, step_113_too),
     (127, step_127),
@@ -8031,16 +8204,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         .into_owned();
     let scratch = repo_root().join("target/lake-slean-check");
     let _ = std::fs::remove_dir_all(&scratch);
-    let check = Check {
-        lake,
-        sysroot,
-        native_ws: fixture(&scratch.join("native"))?,
-        olean_ws: fixture(&scratch.join("olean"))?,
-        scratch,
-        failures: Default::default(),
-    };
-    check.update(&check.native_ws)?;
-    check.update(&check.olean_ws)?;
     let only: Option<usize> = match args.value("step") {
         Some(k) => Some(k.parse().map_err(|e| format!("--step {k}: {e}"))?),
         None => None,
@@ -8050,13 +8213,39 @@ pub fn run(args: &Args) -> Result<(), String> {
             "--step {k}: no step, and none that others go on from"
         ));
     }
-    // (a step that can't go on is wrong, and the others run all the same)
-    for (k, steps) in STEPS.iter().filter(|(k, _)| only.is_none_or(|o| o == *k)) {
-        if let Err(e) = steps(&check) {
-            check.step(*k, "the step ended early", false, e);
+    // What is wrong in the steps at one place of the list. (One that can't go on is wrong, and the others run all the same.)
+    let one = |(at, (k, steps)): &(usize, Step)| -> Vec<String> {
+        let own = scratch.join(at.to_string());
+        match Check::new(&lake, &sysroot, own) {
+            Err(e) => vec![format!("step {k}: {e}")],
+            Ok(check) => {
+                if let Err(e) = steps(&check) {
+                    check.step(*k, "the step ended early", false, e);
+                }
+                check.failures.into_inner()
+            }
         }
+    };
+    let asked = STEPS.iter().copied().enumerate();
+    let asked = asked.filter(|(_, (k, _))| only.is_none_or(|o| o == *k));
+    let (timed, beside): (Vec<_>, Vec<_>) = asked.partition(|(_, (k, _))| TIMED.contains(k));
+    // (Each step's Lake has threads for every processor, and few of them have much to do.)
+    let at_once = (std::thread::available_parallelism().map_or(16, |n| n.get()) / 16).clamp(1, 12);
+    let found = crate::util::par_map(&beside, at_once, one);
+    let mut failures = Vec::new();
+    for (step, wrong) in beside.iter().zip(found) {
+        if at_once == 1 || wrong.is_empty() {
+            failures.extend(wrong);
+            continue;
+        }
+        let said = wrong.join("\n\n");
+        println!(
+            " step {} was wrong beside the others:\n{said}\n alone:",
+            step.1.0
+        );
+        failures.extend(one(step));
     }
-    let failures = check.failures.into_inner();
+    failures.extend(timed.iter().flat_map(one));
     if failures.is_empty() {
         Ok(())
     } else {
@@ -8241,15 +8430,15 @@ fn checkouts_share_nothing(
     Ok(wrong)
 }
 
-/// A REPL of the toolchain kept open while its workspace is built again (steps 97 and 102).
-struct OpenRepl {
+/// A REPL of the toolchain kept open while its workspace is built again (steps 97 and 102), or asked several times.
+pub(crate) struct OpenRepl {
     child: std::process::Child,
     answers: std::io::BufReader<std::process::ChildStdout>,
 }
 
 impl OpenRepl {
     /// The `repl` beside `lake`, reading the modules of the workspace `ws`, with `env`.
-    fn start(lake: &Path, ws: &Path, env: &[(&str, &str)]) -> Result<OpenRepl, String> {
+    pub(crate) fn start(lake: &Path, ws: &Path, env: &[(&str, &str)]) -> Result<OpenRepl, String> {
         let repl = lake.with_file_name("repl");
         let mut child = Command::new(&repl)
             .current_dir(ws)
@@ -8268,7 +8457,7 @@ impl OpenRepl {
     }
 
     /// Its answer to the commands `code`, run in a new environment.
-    fn ask(&mut self, code: &str) -> Result<String, String> {
+    pub(crate) fn ask(&mut self, code: &str) -> Result<String, String> {
         use std::io::{BufRead as _, Write as _};
         let asked = serde_json::json!({ "cmd": code });
         let stdin = self.child.stdin.as_mut().ok_or("no stdin")?;
@@ -8686,7 +8875,9 @@ fn a_dot_in_a_module_name(
 /// too, a helper the compiler made for a function: beside it or importing it, in one package or two, one
 /// of Lean's own library, a boxed version, a specialization, a closed term (which each object keeps to
 /// itself); or that the module has too itself; or that looks like one of the compiler's and isn't. `lake build` exits as
-/// stock Lake's, and a program it builds prints the same. What differs.
+/// stock Lake's, and a program it builds prints the same. Where a module of the program, or its `main`, sees both
+/// functions, slean compiles it with an error that says so (FR92), and makes the program of modules that stock Lake has built.
+/// What differs.
 /// Red first: slean built the programs with a name of `Init`, `Std` or `Lean` or of another package, and
 /// one of them, which stock Lake builds too, called the other package's function.
 fn one_name_in_a_program(
@@ -8698,86 +8889,103 @@ fn one_name_in_a_program(
 @[noinline] def A.s (n : Nat) : String := if n = 0 then \"none\" else \"some\"
 @[noinline] def A.m (xs : List Nat) (k : Nat) : List Nat := xs.map (fun x => x + k * 3)
 @[noinline] def A.w (n : UInt8) : UInt8 := n + 1
+@[noinline] def A.app (f : UInt8 → UInt8) (n : UInt8) : UInt8 := f n
 ";
     const MAIN: &str = "import A
 import B
 def main : IO Unit :=
-  IO.println s!\"{A.f \"x\" 3} {A.f \"x\" 0} {A.s 0} {A.s 1} {A.m [1, 2] 1} {[A.w 3].map A.w} {[1, 2, 3].length}\"
+  IO.println s!\"{A.f \"x\" 3} {A.f \"x\" 0} {A.s 0} {A.s 1} {A.m [1, 2] 1} {[A.w 3].map A.w} {A.app A.w 3} {[1, 2, 3].length}\"
 ";
-    // What `B` is, and which module is another package's.
+    // What `B` is, which module is another package's, and what slean says of a module that names one of two.
     let helper = "def A.f._redArg (n : Nat) : Nat := 700 + n\n";
-    let programs: &[(&str, &str, &str)] = &[
-        ("beside it", helper, ""),
-        ("importing it", &format!("import A\n{helper}"), ""),
+    const DECLARED: &str = "Lean's compiler made a function of that name for `";
+    const NAMED: &str = "cannot tell which function `";
+    let programs: &[(&str, &str, &str, &str)] = &[
+        // (`main` calls `A.f` and names no `A.f._redArg`, spec 015 FR96: the link says it, as stock Lake's)
+        ("beside it", helper, "", ""),
+        ("importing it", &format!("import A\n{helper}"), "", DECLARED),
         (
             "importing it from another package",
             &format!("import A\n{helper}"),
             "A",
+            DECLARED,
         ),
-        ("beside it in another package", helper, "B"),
+        ("beside it in another package", helper, "B", ""),
         (
             "a boxed version",
             "def A.w._boxed (n : UInt8) : UInt8 := 77\n",
             "",
+            NAMED,
         ),
         (
             "a specialization",
             "def List.mapTR.loop._at_.A.m.spec_0 (k : Nat) (_ _ : List Nat) : List Nat := [k, 666]\n",
+            "",
             "",
         ),
         (
             "a closed term",
             "import A\ndef A.s._closed_0 : String := \"other\"\n",
             "",
+            DECLARED,
         ),
         (
             "of Init",
             "def List.lengthTR._redArg (_ : List Nat) : Nat := 666\n",
             "",
+            DECLARED,
         ),
         (
             "of Std",
             "import Std.Data.HashMap\ndef Std.HashMap.insert._redArg (_ : Nat) : Nat := 666\n",
             "",
+            DECLARED,
         ),
         (
             "of Lean",
             "import Lean\ndef Lean.Name.isPrefixOf._boxed (_ _ : Lean.Name) : Nat := 5\n",
             "",
+            DECLARED,
         ),
         (
             "a closed term of Lean",
             "import Lean\ndef Lean.Json.compress._closed_0 : Nat := 5\n",
             "",
+            DECLARED,
         ),
         (
             "a boxed version of a function beside it in its module",
             "@[noinline] def B.f (n : UInt8) : UInt8 := n + 1\ndef B.f._boxed (n : UInt8) : UInt8 := n + 9\n",
             "",
+            DECLARED,
         ),
         (
             "a closed term of a function beside it in its module",
             "@[noinline] def B.f : List Nat := [1]\n@[noinline] def B.f._closed_0 : List Nat := [9]\n",
             "",
+            DECLARED,
         ),
         (
             "a constant with the name of a closed term, which another module reads",
             "@[noinline] def B.shown (n : Nat) : List Nat := List.range n\n@[noinline] def B.shown._closed_3 : List Nat := B.shown 3\n",
+            "",
             "",
         ),
         (
             "exported as a function of Lean's runtime",
             "import Lean\n@[noinline, export lean_string_hash] def B.hash (s : String) : UInt64 := s.length.toUInt64\n",
             "",
+            "",
         ),
         (
             "exported as one of Lean's library exports",
             "import Lean\n@[noinline, export lean_expr_mk_app] def B.app (f _ : Lean.Expr) : Lean.Expr := f\n",
             "",
+            "",
         ),
     ];
     let one = |k: usize| -> Result<Option<String>, String> {
-        let (what, b, elsewhere) = programs[k];
+        let (what, b, elsewhere, refused) = programs[k];
         let mut sides = Vec::new();
         for (side, env) in [("stock", REFERENCE), ("slean", sysroot)] {
             let d = scratch.join(format!("{k}-{side}"));
@@ -8806,7 +9014,18 @@ def main : IO Unit :=
                 false => MAIN.to_string(),
             };
             write(&d.join("Main.lean"), &main)?;
-            let built = run_in(&d, lake, &["build"], &[env])?;
+            let mut built = run_in(&d, lake, &["build"], &[env])?;
+            if side == "slean" && !refused.is_empty() {
+                if built.code != 1 || !built.out.contains(refused) {
+                    return Ok(Some(format!(
+                        "{what}: slean's lake build exits {}, and doesn't say `{refused}`:\n{}{}",
+                        built.code, built.out, built.err
+                    )));
+                }
+                // (`--old`: from the modules as stock Lake has built them)
+                run_in(&d, lake, &["build", "+A", "+B", "+Main"], &[env, REFERENCE])?;
+                built = run_in(&d, lake, &["build", "--old"], &[env])?;
+            }
             let program = d.join(".lake").join("build").join("bin").join("twice");
             let ran = match built.code {
                 0 => run_in(&d, &program, &[], &[])?.out,
@@ -9210,7 +9429,9 @@ fn toolchain_at(from: &Path, to: &Path) -> std::io::Result<()> {
         let program = to.join("bin").join(e.file_name());
         if e.file_type()?.is_symlink() {
             crate::util::symlink_any(&std::fs::read_link(e.path())?, &program)?;
-        } else if std::fs::hard_link(e.path(), &program).is_err() {
+        } else {
+            // (No hard link: that changes when `from`'s program was last changed, by which slean tells whether it's still the
+            // same one, and what an earlier run of it kept is another program's for the steps beside.)
             std::fs::copy(e.path(), &program)?;
         }
     }
@@ -9470,104 +9691,12 @@ def main : IO Unit := runSafe
     })
 }
 
-/// Step 110 (spec 015 FR73): `A` passes its function `A.g` on as a value, which the compiler does through
-/// `A.g._boxed`, and `T` declares a function of that name. A file that imports both runs `A.g` through a
-/// closure of its own and one of `A`'s, often enough to be compiled, and calls `T`'s by its name; another
-/// declares the function `Own.g` itself, calls it and passes it on, where `T` has an `Own.g._boxed`. Where
-/// `T`'s has no boxed version of its own (it takes and returns objects), a closure over that name is an
-/// error, as it could be either function's; one over `Foo._boxed`, with no `Foo` anywhere, is not. What
-/// the file prints, where that is wrong.
-///
-/// Red first: compiled code took `T`'s function for `A.g`: `(141, 37, 4, 82)`, and a crash where that one takes a
-/// `UInt8`. A closure over the file's own `Own.g`, or over `Foo._boxed`, was an unknown declaration.
-fn a_boxed_name_of_another_module(
-    scratch: &Path,
-    lake: &Path,
-    sysroot: (&str, &str),
-) -> Result<Vec<String>, String> {
-    const A: &str = "@[noinline] def A.g (n : UInt8) : UInt8 := n + 1
-@[noinline] def A.app (f : UInt8 → UInt8) (n : UInt8) : UInt8 := f n
-@[noinline] def A.m (n : UInt8) : UInt8 := A.app A.g n
-def A.loop : Nat → UInt8 → UInt8
-  | 0, s => s
-  | k + 1, s => A.loop k (A.app A.g s)
-";
-    const NUMBERS: &str = "import T
-import A
-def own : Nat → UInt8 → UInt8
-  | 0, s => s
-  | k + 1, s => own k (A.app A.g s)
-#eval (own 200001 0, A.loop 200001 0, A.m 3, A.g._boxed 5)
-";
-    const OWN: &str = "import T
-import A
-@[noinline] def Own.g (n : UInt8) : UInt8 := n + 1
-def called : Nat → UInt8 → UInt8
-  | 0, s => s
-  | k + 1, s => called k (Own.g s)
-def closed : Nat → UInt8 → UInt8
-  | 0, s => s
-  | k + 1, s => closed k (A.app Own.g s)
-#eval (Own.g 3, A.app Own.g 3, called 200001 0, closed 200001 0, Own.g 3)
-";
-    const LISTS: &str = "import T
-import A
-def own : Nat → Nat → Nat
-  | 0, s => s
-  | k + 1, s => own k ((s + (A.g._boxed [s]).length) % 1000)
-@[noinline] def app (f : List Nat → List Nat) (n : List Nat) : List Nat := f n
-#eval (own 100001 0, A.g._boxed [5], app Foo._boxed [5])
-#eval A.m 3
-#eval app A.g._boxed [5]
-";
-    let either = "error: (interpreter) a closure over 'A.g._boxed', which is a function of T and the boxed version of 'A.g'";
-    // What `T` declares, the file, what it prints, and its errors.
-    let one =
-        |f: &str, ty: &str| format!("@[noinline] def {f}._boxed (n : {ty}) : {ty} := n + 77\n");
-    let list = |f: &str, n: u8| {
-        format!("@[noinline] def {f}._boxed (n : List Nat) : List Nat := {n} :: n\n")
-    };
-    let cases = [
-        (one("A.g", "Nat"), NUMBERS, "(65, 65, 4, 82)", 0),
-        (one("A.g", "UInt8"), NUMBERS, "(65, 65, 4, 82)", 0),
-        (one("Own.g", "Nat"), OWN, "(4, 4, 65, 65, 4)", 0),
-        (one("Own.g", "UInt8"), OWN, "(4, 4, 65, 65, 4)", 0),
-        (
-            list("A.g", 77) + &list("Foo", 78),
-            LISTS,
-            "(2, [77, 5], [78, 5])",
-            2,
-        ),
-    ];
-    let mut wrong = Vec::new();
-    for (k, (t, check, prints, errors)) in cases.iter().enumerate() {
-        let d = scratch.join(k.to_string());
-        let _ = std::fs::remove_dir_all(&d);
-        let lib = |m: &str| format!("[[lean_lib]]\nname = \"{m}\"\n");
-        let lakefile = format!("name = \"boxed\"\n{}{}", lib("A"), lib("T"));
-        write(&d.join("lakefile.toml"), &lakefile)?;
-        write(&d.join("A.lean"), A)?;
-        write(&d.join("T.lean"), t)?;
-        write(&d.join("Check.lean"), check)?;
-        let ran = run_in(&d, lake, &["lean", "Check.lean"], &[sysroot])?;
-        let said = (
-            ran.out.matches(either).count(),
-            ran.out.matches("error").count(),
-        );
-        if ran.out.lines().next() != Some(*prints) || said != (*errors, *errors) {
-            wrong.push(format!(
-                "{t}`lake lean` exits {}: {}{}",
-                ran.code, ran.out, ran.err
-            ));
-        }
-    }
-    Ok(wrong)
-}
-
 /// Step 111 (spec 003 FR25): functions that share a symbol with another one of the process, each called often
 /// enough to be compiled, and what their definitions say of them. What a file printed, where it is
 /// something else.
 ///
+/// - `signature`: exported under names that Lean's runtime has, of a module of the module system whose code the file
+///   hasn't loaded: errors, as for a function that isn't exported.
 /// - `runtime`: exported under names that the C library and Lean's runtime have.
 /// - `library`: of a module of no package, with the name of a function of Lean's library that nothing here
 ///   imports, and one of the file itself.
@@ -9586,7 +9715,7 @@ def own : Nat → Nat → Nat
 ///   the C library that only the C compiler names (gcc `sincos` for a sine and a cosine, and any `roundf` for a
 ///   `round` of a `Float32`), while a module beside it in the library exports one under that name.
 ///
-/// Red first: a crash; a panic in the library's function; `(672, 668)` and `(11, 810, …)` for `exported`, and
+/// Red first: `"ab"` and `2`, twice; a crash; a panic in the library's function; `(672, 668)` and `(11, 810, …)` for `exported`, and
 /// `(605, 600, …)` with the module in no library; `(1, 9, 5)`; `(11, 15, 11, 11, 111)` for `twice`;
 /// `(1.000000, 1.000000, 3.000000)` and `(10, 10, 11)` for `apart`; and `(1.000000, 0.000000, 0.000000)` and
 /// `(9.500000, 9.500000)` for the last two. (`hidden` was right, and has to stay so.)
@@ -9644,7 +9773,38 @@ def sixes : Nat → Nat → Nat
         "@[noinline] def Dep.f (n : Nat) : Nat := n * 2\n",
     );
     // The name of each, its files (`Check.lean` last), and what that one prints.
-    let cases: [(&str, &[(&str, &str)], &str); 10] = [
+    let cases: [(&str, &[(&str, &str)], &str); 11] = [
+        (
+            "signature",
+            &[
+                ("lakefile.toml", "name = \"names\"\n[[lean_lib]]\nname = \"Named\"\n"),
+                (
+                    "Named.lean",
+                    "module
+@[export lean_string_append] public def joined (a b : String) : String := b ++ a
+@[export lean_nat_gcd] public def sum (a b : Nat) : Nat := a + b
+public def next (n : Nat) : Nat := n + 1
+",
+                ),
+                (
+                    "Check.lean",
+                    "module
+import Named
+set_option compiler.checkMeta false
+#guard_msgs (drop error) in #eval next 1
+#guard_msgs (drop error) in #eval joined \"a\" \"b\"
+#guard_msgs (drop error) in #eval sum 4 6
+@[noinline] def often (n : Nat) : Nat := if n < 100000 then n + 1 else sum 4 6
+@[specialize] def times (f : Nat → Nat) : Nat → Nat → Nat
+  | 0, s => s
+  | k + 1, s => times f k (f s)
+#guard_msgs (drop error) in #eval times often 100001 0
+#eval times often 100000 0
+",
+                ),
+            ],
+            "100000\n",
+        ),
         (
             "runtime",
             &[

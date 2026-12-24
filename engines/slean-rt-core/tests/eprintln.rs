@@ -4,8 +4,8 @@
 
 use core::ffi::c_void;
 use slean_rt_core::io::{io_eprintln, lean_get_set_stderr};
+use slean_rt_core::lean::mk_string;
 use slean_rt_core::lean::*;
-use slean_rt_core::string::mk_string;
 use std::sync::Mutex;
 
 static GOT: Mutex<Vec<String>> = Mutex::new(Vec::new());

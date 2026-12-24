@@ -22,7 +22,7 @@ use lean_types::{List, Prod};
 use slean_meta_arena::grind::NodeId;
 use slean_rt::containers::Key;
 use slean_rt::containers::key::KeyOps;
-use slean_rt::containers::{HashMapExt, PersistentArrayExt, PersistentHashSetExt};
+use slean_rt::containers::{HashMapExt, PersistentHashSetExt};
 
 names! {
     CLS_SPLIT_RESOLVED = "grind.split.resolved";

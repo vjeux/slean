@@ -2,6 +2,8 @@
 //! per area, as Lean's source tree is one package. Each module names the Lean files it ports.
 
 #![forbid(unsafe_code)]
+// (variables named as Lean names them, in Greek)
+#![allow(mixed_script_confusables, confusable_idents, uncommon_codepoints)]
 
 // `name!("Nat.add")` (spec 002 FR44), without an import.
 #[macro_use(name)]

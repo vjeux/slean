@@ -55,6 +55,8 @@ struct Has {
     own: Own,
     core: bool,
     installed: In,
+    /// Whether stock Lake has taken it over since, of which it has written its trace.
+    stocks: bool,
 }
 
 /// What a directory has.
@@ -95,8 +97,22 @@ impl Has {
                     own,
                     core: bits & 2 > 0,
                     installed: if bits & 4 > 0 { In::It } else { In::Nothing },
+                    stocks: false,
                 });
             }
+        }
+        // (stock Lake knows neither of a module's own `.slean` nor of a package's pack)
+        for (own, installed) in [
+            (Own::No, In::It),
+            (Own::Its, In::Nothing),
+            (Own::AnotherSleans, In::It),
+        ] {
+            all.push(Has {
+                own,
+                installed,
+                stocks: true,
+                ..all[0]
+            });
         }
         let installed = In::AnotherPackageS;
         all.push(Has {
@@ -113,6 +129,10 @@ impl Has {
         let package = |name| Found::Held(Held::Package(dir.join(name), row));
         match self {
             Has { olean: true, .. } => Some(Found::Files(file(Part::Olean))),
+            // (another slean's says so, whoever built the module since)
+            Has {
+                stocks: true, own, ..
+            } if own != Own::AnotherSleans => None,
             Has { own: Own::Its, .. } => Some(Found::Held(Held::Own(file(Part::Slean)))),
             Has {
                 own: Own::AnotherSleans,
@@ -161,6 +181,7 @@ impl Dir {
         let directory = self.beside == Beside::Directory
             || below.olean
             || below.own != Own::No
+            || below.stocks
             || in_a_pack(CORE)
             || in_a_pack(PACK_FILE);
         [root, module, directory]
@@ -213,11 +234,14 @@ impl Made {
         for (m, of) in MODULES.iter().zip(has.of) {
             let file = |ext| modname::file(dir, m, ext);
             let name = m.join(".");
-            if of.olean || of.own != Own::No {
+            if of.olean || of.own != Own::No || of.stocks {
                 std::fs::create_dir_all(file(Part::Olean).parent().unwrap()).unwrap();
             }
             if of.olean {
                 std::fs::write(file(Part::Olean), b"").unwrap();
+            }
+            if of.stocks {
+                std::fs::write(file(Part::Trace), b"{}").unwrap();
             }
             match of.own {
                 Own::No => {}
@@ -285,7 +309,7 @@ fn ask_stock_lean(stock: &Path, dir: &Path, n: usize) -> Vec<Vec<[Option<(usize,
 }
 
 /// spec 017 FR54: a module is in the first directory of the search path that has its package, and there it's the last
-/// written of the files that may hold it, for whoever asks. What packs hold counts as the files it stands for: stock Lean
+/// written of the files that may hold it, for whoever asks, unless stock Lake has taken it over since. What packs hold counts as the files it stands for: stock Lean
 /// says of the same directories with `.olean` files where a module is, and whether it's there. Every directory that can
 /// come about is looked at, by itself, before each directory of `.olean` files and after it.
 ///

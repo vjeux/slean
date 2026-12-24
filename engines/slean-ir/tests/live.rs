@@ -60,3 +60,55 @@ fn live_decls_match_file_decls() {
     assert!(!live.is_empty());
     assert_eq!(live, from_file.decls);
 }
+
+/// spec 015 FR59: a constructor of more than 1 KiB on Lean's own runtime, whose small allocator takes no more than that: each
+/// is an object of its own, with its size and a heartbeat. (Until Dec 23, 2026 slean-ir had `lean.h`'s functions a second
+/// time, which gave that allocator up to 4 KiB, as slean's takes: the process ended with a segmentation fault.)
+#[test]
+fn a_constructor_past_a_kib_on_lean_s_own_runtime() {
+    runtime();
+    for fields in [127, 128, 200, 255] {
+        // SAFETY: the runtime is loaded; each object's fields are set before it's read, and it's released once.
+        unsafe {
+            let before = abi::heartbeats();
+            let all: Vec<Obj> = (0..300usize)
+                .map(|k| {
+                    let o = abi::lean_alloc_ctor(0, fields, 0);
+                    (0..fields)
+                        .for_each(|i| abi::lean_ctor_set(o, i, abi::lean_box(k + i as usize)));
+                    o
+                })
+                .collect();
+            assert_eq!(abi::heartbeats() - before, 300, "{fields} fields");
+            for (k, &o) in all.iter().enumerate() {
+                assert_eq!(u32::from((*o).m_cs_sz), 8 + 8 * fields);
+                assert!(
+                    (0..fields).all(|i| abi::lean_ctor_get(o, i) == abi::lean_box(k + i as usize))
+                );
+                abi::lean_dec(o);
+            }
+        }
+    }
+}
+
+/// spec 015 FR32: a float written as a number past the small ones is that number, and the number is given back once: Lean's
+/// conversion takes it. (It was given back twice, so that two others made afterwards were one object. Lean's compiler
+/// writes no such literal, but a program can put one into its IR.)
+#[test]
+fn a_big_number_as_a_float_is_given_back_once() {
+    use slean_ir::code::{Ty, literal_bits};
+    use slean_ir::types::{LitVal, Nat};
+    runtime();
+    let big = |n: u64| LitVal::Num(Nat::Big(vec![0, n]));
+    let float = literal_bits(&big(1), Ty::Float).unwrap();
+    assert_eq!(f64::from_bits(float), 2f64.powi(64));
+    let float = literal_bits(&big(4), Ty::Float32).unwrap();
+    assert_eq!(f32::from_bits(float as u32), 2f32.powi(66));
+    let others: Vec<u64> = (5..13)
+        .map(|n| literal_bits(&big(n), Ty::Obj).unwrap())
+        .collect();
+    let mut apart = others.clone();
+    apart.sort_unstable();
+    apart.dedup();
+    assert_eq!(apart.len(), others.len(), "{others:x?}");
+}

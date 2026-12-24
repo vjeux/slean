@@ -971,7 +971,6 @@ mod tests {
                 .map(|n| slean_term::TermsMut::mk_name_from_dotted(&mut b, n).0)
                 .collect();
             b.give_back();
-            drop(b);
             let f = store.freeze();
             let mut sections =
                 crate::terms::sections(&f, f.counts(), &crate::tables::Most::PACK).unwrap();
