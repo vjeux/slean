@@ -10,7 +10,9 @@ use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
 use lean_types::init::data::format::basic::Format;
-use lean_types::init::prelude::Name;
+use lean_types::init::prelude::{
+    Name, SourceInfo, SourceInfoView, SubstringRawApi as _, Syntax, SyntaxView,
+};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::elab::command::State as CmdState;
@@ -23,6 +25,7 @@ use slean_record::{ConstPart, Fp, Recording, keyed};
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::const_map::ConstMapExt as _;
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
 /// The node budget of a structural comparison: past it, the states count as different.
 const BUDGET: usize = 200_000;
@@ -1061,6 +1064,45 @@ fn name_str(n: &Name) -> String {
     slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), true)
         .as_str()
         .to_string()
+}
+
+/// The first token of `stx`: the text that it was parsed from, and where it stands in that; `None` when it has none.
+pub fn first_token(stx: &Syntax) -> Option<(LString, Range<usize>)> {
+    let place = |i: &SourceInfo| match i.view() {
+        SourceInfoView::Original {
+            leading,
+            pos,
+            end_pos,
+            ..
+        } => Some((leading.str().clone(), byte_pos(pos)..byte_pos(end_pos))),
+        _ => None,
+    };
+    match stx.view() {
+        SyntaxView::Node { info, args, .. } => {
+            place(info).or_else(|| args.iter().find_map(first_token))
+        }
+        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => place(info),
+        _ => None,
+    }
+}
+
+/// Whether two texts have the same letters at `at`.
+pub fn same_letters(a: &str, b: &str, at: Range<usize>) -> bool {
+    let letters = a.as_bytes().get(at.clone());
+    letters.is_some() && letters == b.as_bytes().get(at)
+}
+
+/// Whether what the parser said of the command `cmd`, the bytes `at` of `text`, is what it says of this text. Lean gives a
+/// command back whose syntax is the same, with what was said of the letters before it that are no command's ("unexpected
+/// token ')'") and of those behind it that end it ("unexpected token 'theorem'; expected term"), and these may be others
+/// now. How far behind is the parser's to say (a string that nothing closes), so a command that it complained of has to
+/// come from the same text up to the end.
+pub fn parsed_from(cmd: &CommandParsedSnapshot, text: &str, at: (usize, usize)) -> bool {
+    let to = if parse_logged(cmd) { text.len() } else { at.1 };
+    first_token(cmd.stx()).is_some_and(|(was, _)| {
+        let same_end = to == at.1 || was.as_str().len() == to;
+        same_end && same_letters(was.as_str(), text, at.0..to)
+    })
 }
 
 /// Whether a command logged messages while it was parsed (a parse error, an unterminated comment

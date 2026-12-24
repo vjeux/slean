@@ -343,9 +343,8 @@ struct Armed {
     old_snap: Shared<HeaderParsedSnapshot>,
     recs: Arc<Recordings>,
     edit: fast::Edit,
-    /// The language server's splice ([`arm_kept`]): the texts' objects and the new file map, to
-    /// rebase the spliced commands on (FR12).
-    lsp: Option<LspTexts>,
+    /// The language server's splice ([`arm_kept`]).
+    lsp: Option<LspVersion>,
     /// The edited commands, `first..after` among the old text's commands.
     first: usize,
     after: usize,
@@ -384,13 +383,10 @@ pub struct Splice {
     pub rev_cmds: lean_types::List<lean_types::init::prelude::Syntax>,
 }
 
-/// What the language server's splice moves the spliced commands with ([`crate::reuse::rebase`]):
-/// the old text's object (their whitespace `Substring`s point into it), the new text's and its file
-/// map.
-struct LspTexts {
-    old_text: Shared<lean_obj::LString>,
-    new_text: Shared<lean_obj::LString>,
-    /// The new text's document version, which the log names (`xtask lsp-replay` reads it).
+/// The version of the language server's that a cut-off is armed for: its text, as an object, and its number, which the log
+/// names (`xtask lsp-replay` reads it).
+struct LspVersion {
+    text: Shared<lean_obj::LString>,
     version: u64,
 }
 
@@ -443,9 +439,8 @@ pub fn arm_kept(
         old_snap: Shared::new(old_snap.clone()),
         recs,
         edit: e,
-        lsp: Some(LspTexts {
-            old_text: Shared::new(old_file_map.source().clone()),
-            new_text: Shared::new(new_file_map.source().clone()),
+        lsp: Some(LspVersion {
+            text: Shared::new(new_file_map.source().clone()),
             version,
         }),
         first,
@@ -537,7 +532,7 @@ pub fn try_splice(
         // The language server armed the cut-off of the version whose text is this object: a run of
         // an earlier one, which the server goes on processing until it cancels it, splices nothing.
         if let Some(t) = &a.lsp
-            && !t.new_text.get().as_obj().ptr_eq(file_map.source().as_obj())
+            && !t.text.get().as_obj().ptr_eq(file_map.source().as_obj())
         {
             return None;
         }
@@ -763,6 +758,9 @@ fn splice(
         {
             return Err(format!("{why}, its linters did"));
         }
+        if !rl::parsed_from(&oc.cmds[at], &a.old_text, spans[at]) {
+            return Err("has a parse error of an earlier text".into());
+        }
         let alone = oc.cmds[at].clone().with_next_cmd_snap_q(LOption::none());
         let tree = rl::command_tree(&alone);
         let (shown, printing) = rl::printed(&tree, &opts)?;
@@ -987,25 +985,13 @@ fn splice(
     // The move onto the new text: of everything the spliced commands keep in the language server; in
     // a batch run whose edit moved their text, of what it elaborates on with alone (the scopes'
     // syntax after them, and their own, which the module linters are given).
-    let texts = match &a.lsp {
-        Some(t) => Some((t.old_text.get().clone(), t.new_text.get().clone())),
-        None if delta != 0 || !shift.is_none() => {
-            use lean_types::lean::data::position::FileMapApi as _;
-            let old = oc.cmds[j..until]
-                .iter()
-                .find_map(|c| crate::reuse::rebase::text_of(c.stx()))
-                .ok_or("the later commands' syntax holds no text")?;
-            Some((old, file_map.source().clone()))
-        }
-        None => None,
-    };
-    let mut rebase = texts.map(|(old_text, new_text)| {
+    let moves = a.lsp.is_some() || delta != 0 || !shift.is_none();
+    let mut rebase = moves.then(|| {
         crate::reuse::rebase::Rebase::new(
             spans[j].0,
             delta,
             shift,
-            &old_text,
-            &new_text,
+            &a.old_text,
             file_map,
             Box::new(context_env),
         )

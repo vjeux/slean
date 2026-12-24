@@ -7,7 +7,7 @@
 //! `.ilean` are moved by lines on their own), but every request of the language server compares
 //! them with positions of the new text and turns them into lines and columns through the context's
 //! file map. [`Rebase`] moves each position at or after the old text's cut by the edit's byte
-//! shift, points each whitespace `Substring` of the old text into the new one, gives every context
+//! shift, points each whitespace `Substring` into the new one ([`Rebase::substring`]), gives every context
 //! the new text's file map and its environment as the patched states have it (the edited
 //! constants' declaration ranges, and when the edit moved lines the later declarations' ranges),
 //! and when lines moved, moves every message down by as many lines and drops the cached interactive
@@ -17,6 +17,7 @@
 //! An info node whose payload this module cannot see into (a `CustomInfo`'s `Dynamic` value, a
 //! widget's properties) may hold positions of its own: [`Rebase::command`] then declines.
 
+use crate::reuse::lean::{byte_pos, first_token, same_letters};
 use crate::reuse::shift::{LOST, Said, Shift};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
@@ -24,7 +25,7 @@ use lean_types::init::prelude::{
     PosRaw, PosRawApi, SourceInfo, SourceInfoApi, SourceInfoView, SubstringRaw, SubstringRawApi,
     Syntax, SyntaxApi, SyntaxView,
 };
-use lean_types::lean::data::position::FileMap;
+use lean_types::lean::data::position::{FileMap, FileMapApi as _};
 use lean_types::lean::elab::info_tree::types::{
     ChoiceInfo, ChoiceInfoApi, CommandInfo, CommandInfoApi, CompletionInfo, CompletionInfoView,
     DocInfo, DocInfoApi, ElabInfo, ElabInfoApi, FieldRedeclInfo, FieldRedeclInfoApi, Info,
@@ -42,6 +43,7 @@ use lean_types::lean::language::lean::types::{
 };
 use lean_types::prelude::*;
 use std::collections::HashMap;
+use std::ops::Range;
 
 /// The custom info nodes whose value holds no position (Lean's own: the linters' group, an
 /// asynchronously elaborated body's marker and the body itself, a coercion's expanded declarations,
@@ -77,9 +79,9 @@ pub struct Rebase<'a> {
     /// Whether the command being moved gets its info contexts' environments patched whole: its linters
     /// run again (spec 043 FR21), and read the edited constants there. A request reads their ranges.
     pub whole_envs: bool,
-    /// The old text, whose `Substring`s are pointed into the new text.
-    old_text: Obj,
-    new_text: LString,
+    old_text: &'a str,
+    /// Where the first token of the command being moved stands in it ([`Rebase::file_map`]).
+    first_token: Range<usize>,
     new_file_map: FileMap,
     /// Rebased syntax and info trees by the address of the original (kept alive in `keep`), so
     /// that shared subtrees stay shared and are moved once.
@@ -88,30 +90,14 @@ pub struct Rebase<'a> {
     keep: Vec<Obj>,
 }
 
-/// The text `stx` was parsed from, as its tokens keep it (their whitespace is `Substring`s of it);
-/// `None` when it has no token of its own.
-pub fn text_of(stx: &Syntax) -> Option<LString> {
-    let text = |i: &SourceInfo| match i.view() {
-        SourceInfoView::Original { leading, .. } => Some(leading.str().clone()),
-        _ => None,
-    };
-    match stx.view() {
-        SyntaxView::Node { info, args, .. } => text(info).or_else(|| args.iter().find_map(text_of)),
-        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => text(info),
-        _ => None,
-    }
-}
-
 impl<'a> Rebase<'a> {
-    /// The move of positions at or after `from` (a byte of `old_text`) by `delta` bytes, and of their
-    /// lines by `shift`, onto `new_text`, whose file map is `new_file_map`, each context's environment patched
-    /// by `env_patch`.
+    /// The move of positions at or after `from` (a byte of `old_text`) by `delta` bytes, and of their lines by `shift`, onto
+    /// the text whose file map is `new_file_map`, each context's environment patched by `env_patch`.
     pub fn new(
         from: usize,
         delta: i64,
         shift: Shift,
-        old_text: &LString,
-        new_text: &LString,
+        old_text: &'a str,
         new_file_map: &FileMap,
         env_patch: Box<dyn FnMut(&LeanEnvironment, bool) -> Result<LeanEnvironment, String> + 'a>,
     ) -> Rebase<'a> {
@@ -119,12 +105,12 @@ impl<'a> Rebase<'a> {
             from,
             delta,
             shift,
-            said: shift.said_by(old_text.as_str(), (from, from)),
+            said: shift.said_by(old_text, (from, from)),
             env_patch,
             envs: HashMap::new(),
             whole_envs: false,
-            old_text: old_text.as_obj().clone(),
-            new_text: new_text.clone(),
+            old_text,
+            first_token: 0..0,
             new_file_map: new_file_map.clone(),
             syntax: HashMap::new(),
             trees: HashMap::new(),
@@ -141,12 +127,20 @@ impl<'a> Rebase<'a> {
         PosRaw::mk(Nat::from_u64(moved))
     }
 
+    /// Whether `text` is the old version's or an earlier one's, by the letters at `at`: Lean gives what stands before an edit
+    /// back as it is, whole commands and the first tactics of a proof, each with the text of the version that parsed it, so
+    /// the old version has the same letters there. (Where it has others, a program had a text of its own parsed.)
+    fn is_this_file(&self, text: &LString, at: Range<usize>) -> bool {
+        same_letters(text.as_str(), self.old_text, at)
+    }
+
     fn substring(&self, s: &SubstringRaw) -> SubstringRaw {
-        if !s.str().as_obj().ptr_eq(&self.old_text) {
+        let at = byte_pos(s.start_pos())..byte_pos(s.stop_pos());
+        if !self.is_this_file(s.str(), at) {
             return s.clone();
         }
         SubstringRaw::mk(
-            self.new_text.clone(),
+            self.new_file_map.source().clone(),
             self.pos(s.start_pos()),
             self.pos(s.stop_pos()),
         )
@@ -429,11 +423,9 @@ impl<'a> Rebase<'a> {
     }
 
     fn file_map(&self, m: &FileMap) -> FileMap {
-        use lean_types::lean::data::position::FileMapApi as _;
-        if m.source().as_obj().ptr_eq(&self.old_text) {
-            self.new_file_map.clone()
-        } else {
-            m.clone()
+        match self.is_this_file(m.source(), self.first_token.clone()) {
+            true => self.new_file_map.clone(),
+            false => m.clone(),
         }
     }
 
@@ -693,6 +685,7 @@ impl<'a> Rebase<'a> {
     /// A command's snapshots moved onto the new text (its next command left as it is: the splice
     /// links the moved commands).
     pub fn command(&mut self, c: &CommandParsedSnapshot) -> Result<CommandParsedSnapshot, String> {
+        self.first_token = first_token(c.stx()).map_or(0..0, |(_, at)| at);
         let s = self.snapshot(c.to_snapshot())?;
         let stx = self.syntax(c.stx());
         let ps = self.parser_state(c.parser_state());
