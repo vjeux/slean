@@ -279,27 +279,31 @@ pub enum Told {
 /// mapping was made of, the kernel kept its record of who asked for as long as the mapping, and the
 /// one measured refuses the 256th.)
 pub fn told(path: &Path, id: &FileId) -> Told {
+    match std::fs::File::open(path).and_then(|file| told_of(&file)) {
+        Ok((now, told)) if now == *id => told,
+        _ => Told::None,
+    }
+}
+
+/// The identity of the open file `file`, which nobody has mapped by it, and what that tells ([`told`]).
+pub fn told_of(file: &std::fs::File) -> io::Result<(FileId, Told)> {
     let now = std::time::SystemTime::now();
     #[cfg(target_os = "linux")]
     let step = clock_step();
-    let Ok(file) = std::fs::File::open(path) else {
-        return Told::None;
-    };
-    if file.metadata().ok().map(|m| FileId::of(&m)) != Some(*id) {
-        return Told::None;
-    }
+    let id = FileId::of(&file.metadata()?);
     #[cfg(target_os = "linux")]
     if leases_tell(file.as_raw_fd()) {
-        match lease(&file) {
-            Some(true) if id.changed_before(step) => return Told::All,
-            Some(_) => return Told::None,
+        match lease(file) {
+            Some(true) if id.changed_before(step) => return Ok((id, Told::All)),
+            Some(_) => return Ok((id, Told::None)),
             None => {}
         }
     }
-    match id.settled(now) {
+    let told = match id.settled(now) {
         true => Told::Most,
         false => Told::None,
-    }
+    };
+    Ok((id, told))
 }
 
 /// Whether [`told`] may ever say of the open file `file`, of the metadata `md`, that its identity tells all: on

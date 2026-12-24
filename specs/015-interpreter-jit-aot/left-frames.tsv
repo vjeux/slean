@@ -187,11 +187,13 @@ slean-leanobj	replace	REPLACE_CACHES	thread-local	memory	empty tables or a buffe
 slean-meta-arena	crate	TRACE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-olean	archive	PrivateDir	drop	apart	around slean's own work with files
 slean-olean	prevalidate::work	Done	drop	apart	around slean's own work with files
+slean-olean	valid_cache	Walk	drop	apart	around slean's own work with files
 slean-olean-abi	reader	ReadsFor	drop	noted	the thread-local it puts back is
 slean-olean-abi	externs	CAPTURED	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-olean-abi	reader	IMPORT	thread-local	noted	put back
 slean-olean-abi	reader	LATER	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-os	objects	Held	drop	memory	one of the uses that the loader counts of a library: left behind, it stays loaded
+slean-olean-abi	validate	LAST	thread-local	memory	empty tables or a buffer for the next call, which makes others where they are gone
 slean-pack	cdn::install	Staged	drop	apart	around slean's own work with files
 slean-record	unrecorded	Restore	drop	noted	the thread-local it puts back is
 slean-record	with_frame	Pop	drop	noted	the thread-local it puts back is

@@ -23,7 +23,7 @@ use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
 use slean_base::code_exts::CodeExt;
 use slean_base::part::Part;
-use slean_pack::held::{Found, Held, module_on};
+use slean_pack::held::{Found, Held, SearchPath};
 
 type Entries = LArray<Prod<Name, LArray<Obj>>>;
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
@@ -957,7 +957,7 @@ fn set_imported_ir_entries_in(
 pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    Ok(read_parts_of_mod_summarized(m, usize::MAX)?.0)
+    Ok(read_parts_of_mod_summarized(m, None, usize::MAX)?.0)
 }
 
 /// Lean's error for a module `m` that is nowhere, whose first `.olean` file would be `olean`; or for the pack that may
@@ -986,10 +986,14 @@ pub fn on_disk(p: &FilePath) -> bool {
     crate::env::fs_view::exists(std::path::Path::new(p.to_string().as_str()))
 }
 
-/// [`read_module_data_parts_of_mod`] for an import that reads its first `reads` parts (spec 017 FR65), with their
+/// [`read_module_data_parts_of_mod`] for an import at `level`, if any, that reads its first `reads` parts (spec 017 FR65), with their
 /// summaries (none for a module read from a `.slean`): a pack gives these parts alone, a module's own files are all
 /// opened.
-fn read_parts_of_mod_summarized(m: Name, reads: usize) -> Result<(Parts, PartSummaries), IoError> {
+fn read_parts_of_mod_summarized(
+    m: Name,
+    level: Option<OLeanLevel>,
+    reads: usize,
+) -> Result<(Parts, PartSummaries), IoError> {
     let (olean, found) = crate::env::pack_read::find(&m)?;
     match found {
         Some(Found::Files(_)) => {
@@ -997,10 +1001,13 @@ fn read_parts_of_mod_summarized(m: Name, reads: usize) -> Result<(Parts, PartSum
             read_parts_summarized(&olean, reads)
         }
         // spec 017 DEC-9, FR54: a module in a pack, its own or its package's.
-        Some(Found::Held(held)) => Ok((
-            crate::env::pack_read::read(&held, false, reads)?,
-            Vec::new(),
-        )),
+        Some(Found::Held(held)) => {
+            if let Some(level) = level {
+                crate::env::pack_read::build_from(&held, level, &in_a_pack)?;
+            }
+            let parts = crate::env::pack_read::read(&held, false, reads)?;
+            Ok((parts, Vec::new()))
+        }
         Some(Found::Other(own)) => Err(crate::env::pack_read::made_by_another(&own)),
         None => Err(no_object_file(&olean, &m)),
     }
@@ -1304,7 +1311,7 @@ pub fn mark_all_exported(s: ImportState) -> ImportState {
 use lean_types::init::system::st::Ref;
 use lean_types::lean::setup::IRPhases;
 
-use crate::env::pack_read::Parts;
+use crate::env::pack_read::{Parts, in_a_pack};
 
 /// `ImportArtifacts.olean?` and the like: `toArrays[i]?.bind (·[j]?)` (the structure is its one
 /// field at runtime).
@@ -1460,7 +1467,9 @@ impl Core<'_> {
                     .collect::<Result<_, _>>()?;
                 (parts, sums)
             }
-            _ => read_parts_of_mod_summarized(i.module().clone(), reads(3))?,
+            _ => {
+                read_parts_of_mod_summarized(i.module().clone(), Some(self.global_level), reads(3))?
+            }
         };
         if noted {
             self.note_summaries(i.module(), sums);
@@ -1633,7 +1642,8 @@ impl Core<'_> {
         if slean_olean::prevalidate::cold() {
             slean_olean::prevalidate::set_finder(|| {
                 let dirs = crate::data::util::path::search_path_dirs();
-                move |m| module_on(&slean_pack::held::Now, &dirs, m).ok()??.files()
+                let path = SearchPath::new(&slean_pack::held::Now, dirs);
+                move |m| path.module(m).ok()??.files()
             });
             let chains: Vec<Vec<String>> = imports
                 .iter()
@@ -1845,6 +1855,8 @@ pub(crate) fn import_modules_core_own(
             slean_olean_abi::reader::import_ended();
         }
     }
+    // (dropped after the workers have ended)
+    let _record = slean_olean::valid_cache::Walk::begin();
     let _ahead = Ahead;
     let core = Core {
         global_level,

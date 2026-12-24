@@ -12,8 +12,13 @@ use std::ffi::CStr;
 use std::path::PathBuf;
 use std::sync::Once;
 
+/// The test that started this process gives it its directory by this.
+const OF_ANOTHER: &str = "VALIDATION_TEST_DIR";
+
 fn temp_dir() -> PathBuf {
-    std::env::temp_dir().join(format!("slean-olean-validation-{}", std::process::id()))
+    let own =
+        || std::env::temp_dir().join(format!("slean-olean-validation-{}", std::process::id()));
+    std::env::var_os(OF_ANOTHER).map_or_else(own, PathBuf::from)
 }
 
 /// The runtime, and a validation record and key of this test process's own (set before the
@@ -303,6 +308,7 @@ fn a_file_is_recorded_once_its_identity_lasts() {
         }
         known(&FileId::at(path.as_ref(), true).unwrap(), Policy::DATA)
     };
+    // (its bytes' digest is recorded once its change time has moved)
     // Open for writing, where the kernel says so, or just changed, where it doesn't.
     let while_written = || {
         let writer = std::fs::File::options().append(true).open(&a).unwrap();
@@ -341,46 +347,131 @@ fn freeing_a_region_advances_the_count_of_regions_freed() {
     }
 }
 
-/// spec 017 FR28, FR22: the region files validated ahead of an import (`parts_validate`, on
-/// the prevalidation workers) are recorded with the digests of their bytes, as the import's own walk
-/// records a file: an import key finds each digest recorded instead of reading the file again.
+/// The parts that Prelude has data in.
+const PARTS: [&str; 3] = [
+    "Prelude.olean",
+    "Prelude.olean.server",
+    "Prelude.olean.private",
+];
+
+/// Copies of [`PARTS`], in a new directory: no validation recorded their identities yet.
+fn copies(name: &str) -> Vec<String> {
+    let dir = temp_dir().join(name);
+    std::fs::create_dir_all(&dir).unwrap();
+    let copy = |part: &str| {
+        std::fs::copy(lib_lean().join("Init").join(part), dir.join(part)).unwrap();
+        dir.join(part).to_str().unwrap().to_string()
+    };
+    PARTS.map(copy).into()
+}
+
+/// Until a file that was just written is recorded: its identity may be another version's too before.
+fn a_while() {
+    std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(100));
+}
+
+fn validated(files: &[String]) -> Result<(), String> {
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    slean_olean_abi::reader::parts_validate(&files)
+}
+
+/// spec 017 FR22: a file is recorded without the digest of its bytes, which most never need, and with it once its change time
+/// has moved: from then on they tell that it's the same. (Each round in a process of its own, which knows the record alone.)
 #[test]
-fn parts_validated_ahead_are_recorded_with_their_digests() {
+fn a_file_is_recorded_with_its_digest_once_its_change_time_moves() {
+    use slean_base::file::FileId;
+    use slean_olean_abi::valid_cache::{Policy, recorded_digest};
+    const ROUND: &str = "VALIDATION_TEST_ROUND";
+    let _serial = serial();
+    if let Ok(round) = std::env::var(ROUND) {
+        init();
+        let dir = temp_dir().join("digests");
+        let files = PARTS.map(|part| dir.join(part).to_str().unwrap().to_string());
+        validated(&files).expect("Prelude's parts validate");
+        for file in &files {
+            let id = FileId::at(file.as_ref(), true).unwrap();
+            let of = || slean_base::hash::digest(&std::fs::read(file).unwrap());
+            let digest = (round != "0").then(of);
+            let recorded = recorded_digest(&id, Policy::DATA);
+            assert_eq!(recorded, (true, digest), "{file}");
+        }
+        return;
+    }
+    let files = copies("digests");
+    for round in ["0", "1", "2"] {
+        for file in files.iter().filter(|_| round != "0") {
+            std::fs::hard_link(file, format!("{file}.{round}")).unwrap();
+        }
+        a_while();
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "--nocapture"])
+            .arg("a_file_is_recorded_with_its_digest_once_its_change_time_moves")
+            .env(OF_ANOTHER, temp_dir())
+            .env(ROUND, round)
+            .output()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stderr);
+        assert!(out.status.success(), "round {round}: {said}");
+    }
+}
+
+/// spec 017 FR22, FR28: what was found valid ahead of an import is what the import uses: a file that's another by the time it's
+/// read, or that was written over in place with its time put back, is walked again, and refused where it's damaged.
+#[test]
+fn a_file_that_is_another_since_it_was_found_valid_is_walked() {
     let _serial = serial();
     init();
-    let lib = lib_lean();
-    let d = temp_dir().join("ahead");
-    std::fs::create_dir_all(&d).unwrap();
-    // Copies: identities no validation recorded yet.
-    let copies: Vec<(PathBuf, Vec<u8>)> = ["olean", "olean.server", "olean.private"]
-        .iter()
-        .map(|ext| {
-            let bytes = std::fs::read(lib.join(format!("Init/Prelude.{ext}"))).unwrap();
-            let p = d.join(format!("Prelude.{ext}"));
-            let _ = std::fs::remove_file(&p);
-            std::fs::write(&p, &bytes).unwrap();
-            (p, bytes)
-        })
-        .collect();
-    let paths: Vec<String> = copies
-        .iter()
-        .map(|(p, _)| p.to_str().unwrap().to_string())
-        .collect();
-    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
-    // (a file just written is not recorded: its identity may be another version's too)
-    std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(100));
-    slean_olean_abi::reader::parts_validate(&refs).expect("Prelude's parts validate");
-    use slean_base::hash::digest;
-    use slean_olean_abi::valid_cache::{Policy, recorded_digest};
-    for (p, bytes) in &copies {
-        let id = slean_base::file::FileId::at(&p, true).unwrap();
-        assert_eq!(
-            recorded_digest(&id, Policy::DATA),
-            (true, Some(digest(bytes))),
-            "{}",
-            p.display()
-        );
+    for replaced in [true, false] {
+        let files = copies(if replaced { "replaced" } else { "written" });
+        let main = std::path::Path::new(&files[0]);
+        a_while();
+        validated(&files[..1]).expect("the copy validates");
+        let time = std::fs::metadata(main).unwrap().modified().unwrap();
+        let mut damaged = std::fs::read(main).unwrap();
+        damaged[HEADER + 8 + 7] = 255;
+        let to = if replaced {
+            main.with_extension("new")
+        } else {
+            main.to_path_buf()
+        };
+        std::fs::write(&to, &damaged).unwrap();
+        let file = std::fs::File::options().write(true).open(&to).unwrap();
+        file.set_modified(time).unwrap();
+        drop(file);
+        if replaced {
+            std::fs::rename(&to, main).unwrap();
+        }
+        // SAFETY: the extern on a region file of this test.
+        let e = unsafe { read(main, &[]) }.unwrap_err();
+        assert!(e.contains(REFUSED), "replaced: {replaced}: {e}");
     }
+}
+
+/// spec 017 FR28: while an import walks its files, what's found valid is written to the record some at a time, and all of it
+/// by the import's end.
+#[test]
+fn an_import_s_end_writes_the_record_of_its_files() {
+    let _serial = serial();
+    init();
+    let record = temp_dir().join("cache-home/slean/checked-oleans");
+    let written = || -> u64 {
+        let files = std::fs::read_dir(&record).into_iter().flatten().flatten();
+        files.map(|f| f.metadata().unwrap().len()).sum()
+    };
+    let files = copies("recorded");
+    a_while();
+    let before = written();
+    let walk = slean_olean::valid_cache::Walk::begin();
+    validated(&files).expect("Prelude's parts validate");
+    assert_eq!(written(), before, "kept back");
+    drop(walk);
+    let (after, an_entry) = (written(), 128);
+    assert_eq!(after - before, 3 * an_entry);
+    // one by one again
+    let files = copies("recorded-after");
+    a_while();
+    validated(&files).expect("Prelude's parts validate");
+    assert_eq!(written() - after, 3 * an_entry);
 }
 
 /// spec 017 FR28: the workers find the files of the modules a module imports as the import walk
@@ -420,13 +511,15 @@ fn a_modules_imports_are_found_as_the_walk_finds_them() {
         }
     }
     assert_eq!(
-        slean_olean::prevalidate::imported_chains(core.to_str().unwrap()),
+        slean_olean::prevalidate::imported_chains(core.to_str().unwrap(), |_| false),
         expected
     );
     // A file that is no module file has no imports to find.
     let junk = temp_dir().join("not-a-module.olean");
     std::fs::write(&junk, b"not an olean").unwrap();
-    assert!(slean_olean::prevalidate::imported_chains(junk.to_str().unwrap()).is_empty());
+    assert!(
+        slean_olean::prevalidate::imported_chains(junk.to_str().unwrap(), |_| false).is_empty()
+    );
 }
 
 /// spec 017 FR22: regions read with the same dependency list share its views, built once: also

@@ -19,8 +19,9 @@
 //! walk ends, a module missing included, so do they ([`end`]): what the import leaves of its files is
 //! the program's to change (spec 003 FR17).
 
+use crate::closure::ModName;
 use slean_base::part::Part;
-use slean_base::sync::{Condvar, Mutex, OnceLock};
+use slean_base::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Validates a chain of region files (a module's `.olean` parts, or its `.ir.sig` then `.ir`), each
@@ -28,38 +29,45 @@ use std::sync::atomic::{AtomicU64, Ordering};
 pub type Validator = fn(&[&str]) -> Result<(), String>;
 
 static VALIDATOR: OnceLock<Validator> = OnceLock::new();
-/// Where the import walk finds a module's files ([`set_finder`]).
-static FINDER: OnceLock<
-    Box<dyn Fn(&crate::closure::ModName) -> Option<std::path::PathBuf> + Send + Sync>,
-> = OnceLock::new();
+/// Where an import's walk finds the first of a module's `.olean` files ([`set_finder`]).
+type Finder = dyn Fn(&ModName) -> Option<std::path::PathBuf> + Send + Sync;
 static WALKS: AtomicU64 = AtomicU64::new(0);
 
-/// spec 017 FR28: how the import walk finds the files of a module (made once, by the first registration): how the workers find
-/// those of the modules that each module they take imports, so that the whole closure is validated ahead of the walk rather
-/// than the modules of each module the walk has read.
+/// spec 017 FR28: how the import walk under way finds the files of a module (made once a walk, for the first that comes, until
+/// its [`end`]): how the workers find those of the modules that each module they take imports, so that the whole closure is
+/// validated ahead of the walk rather than the modules of each module the walk has read.
 pub fn set_finder<F>(finder: impl FnOnce() -> F)
 where
-    F: Fn(&crate::closure::ModName) -> Option<std::path::PathBuf> + Send + Sync + 'static,
+    F: Fn(&ModName) -> Option<std::path::PathBuf> + Send + Sync + 'static,
 {
-    FINDER.get_or_init(|| Box::new(finder()));
+    let mut s = lock(queue());
+    if s.finder.is_none() {
+        s.finder = Some(Arc::new(finder()));
+    }
 }
 
-/// The chains of region files of the modules the module of `olean` imports, as the walk finds
-/// them on the search path (the `.olean`, then its `.server` and `.private` parts that exist; the
-/// `.ir.sig` then the `.ir`). The file is read with the decoder, whose every access is bounds
+/// The modules that the module of `olean` imports. The file is read with the decoder, whose every access is bounds
 /// checked: one not validated yet gives no imports when malformed, and the walk's own read of it
 /// refuses it (spec 017 FR22).
-pub fn imported_chains(olean: &str) -> Vec<Vec<String>> {
-    let Some(find) = FINDER.get() else {
-        return Vec::new();
-    };
-    let names = (|| {
+fn imported(olean: &str) -> Vec<ModName> {
+    let names = || {
         let part = crate::image::Part::open(std::path::Path::new(olean)).ok()?;
         let img = crate::image::Image::from_parts(vec![part]).ok()?;
         let data = crate::module::ModuleData::read(&img, img.root()).ok()?;
         crate::closure::imports_of(&img, &data).ok()
-    })()
-    .unwrap_or_default();
+    };
+    names().unwrap_or_default()
+}
+
+/// The chains of region files of the modules the module of `olean` imports, as the walk finds
+/// them on the search path (the `.olean`, then its `.server` and `.private` parts that exist; the
+/// `.ir.sig` then the `.ir`), but for those that `known` says are known.
+pub fn imported_chains(olean: &str, known: impl Fn(&ModName) -> bool) -> Vec<Vec<String>> {
+    let Some(find) = lock(queue()).finder.clone() else {
+        return Vec::new();
+    };
+    let mut names = imported(olean);
+    names.retain(|m| !known(m));
     let text = |p: &std::path::Path| p.to_string_lossy().into_owned();
     let mut chains = Vec::new();
     for m in names {
@@ -109,11 +117,15 @@ struct Queue {
 }
 
 struct State {
+    /// Of the walk under way.
+    finder: Option<Arc<Finder>>,
     /// Chains of region files waiting for a worker, the last queued taken first: the import walk is
     /// depth first, so the modules it discovered last are the ones it reads next.
     jobs: Vec<Vec<String>>,
     /// The first file of every chain queued in this process.
     seen: slean_base::hash::table::FxHashSet<String>,
+    /// The modules that this walk's modules import, whose files were looked for: most are imported by many.
+    looked_for: slean_base::hash::table::FxHashSet<ModName>,
     /// Each file of a chain still queued: its chain's first file.
     queued: slean_base::hash::table::FxHashMap<String, String>,
     /// The first files of the queued chains the import walk took itself ([`before_walk`]), which
@@ -133,8 +145,10 @@ static QUEUE: OnceLock<Queue> = OnceLock::new();
 fn queue() -> &'static Queue {
     QUEUE.get_or_init(|| Queue {
         state: Mutex::new(State {
+            finder: None,
             jobs: Vec::new(),
             seen: Default::default(),
+            looked_for: Default::default(),
             queued: Default::default(),
             taken: Default::default(),
             running: Default::default(),
@@ -148,6 +162,11 @@ fn queue() -> &'static Queue {
 
 fn lock(q: &Queue) -> slean_base::sync::MutexGuard<'_, State> {
     q.state.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Whether the files of the module `m` were looked for, for one that imports it; from now on they are.
+fn looked_for(m: &ModName) -> bool {
+    !lock(queue()).looked_for.insert(m.clone())
 }
 
 fn work() {
@@ -193,7 +212,7 @@ fn work() {
         // The modules its module imports queued first, for the other workers to take while this
         // one validates it.
         if Part::Olean.is(chain[0].as_ref()) {
-            enqueue(imported_chains(&chain[0]), Some(ended));
+            enqueue(imported_chains(&chain[0], looked_for), Some(ended));
         }
         if let Some(f) = VALIDATOR.get() {
             let refs: Vec<&str> = chain.iter().map(String::as_str).collect();
@@ -233,7 +252,7 @@ pub fn before_walk(path: &str) -> bool {
         drop(s);
         // The workers still get the modules its module imports, as when one of them takes it.
         if Part::Olean.is(first.as_ref()) {
-            enqueue(imported_chains(&first), None);
+            enqueue(imported_chains(&first, looked_for), None);
         }
     }
     false
@@ -251,6 +270,8 @@ pub fn end() {
     }
     s.queued.clear();
     s.taken.clear();
+    s.looked_for.clear();
+    s.finder = None;
     let running: Vec<String> = s.running.iter().cloned().collect();
     while running.iter().any(|f| s.running.contains(f)) {
         // Its place in the process's thread budget lent while it waits (spec 010 FR58).

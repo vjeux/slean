@@ -7,7 +7,7 @@
 //! changed after its validation is validated again. An entry is found by the identity without its
 //! change time and records the digest (BLAKE3) of the bytes it vouches for: a hard link made or
 //! removed moves a file's change time without changing a byte (Lake's artifact cache links a
-//! project's artifacts in), and such a file is checked by its digest, not walked ([`known_bytes`]);
+//! project's artifacts in), and such a file is checked by its digest, not walked ([`known_file`]);
 //! a file rewritten in place with its size and modification time restored has other bytes, and
 //! is walked. The record is two files of fixed-size entries
 //! in a cache of its own ([`Cache::CheckedOleans`]), in [`SHARDS`]
@@ -28,12 +28,13 @@
 use slean_base::Cache;
 use slean_base::file::FileId;
 use slean_base::hash::table::FxHashMap;
-use slean_base::hash::{FNV1A_OFFSET, digest, fold};
+use slean_base::hash::{FNV1A_OFFSET, fold};
 use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
 #[cfg(unix)]
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 fn private_mode(opts: &mut std::fs::OpenOptions) -> &mut std::fs::OpenOptions {
     #[cfg(unix)]
@@ -87,7 +88,7 @@ const SHARDS: usize = 16;
 const INDEX_MAX: usize = 1 << 19;
 /// Bumped when validation changes what it checks: a record of an older version is not read.
 /// Version 2: entries are found by the identity without its change time, and carry the digest of
-/// the file's bytes (see [`known_bytes`]). Version 3: entries are sealed with keyed BLAKE3
+/// the file's bytes (see [`known_file`]). Version 3: entries are sealed with keyed BLAKE3
 /// instead of HMAC-SHA256.
 /// Version 4: the record is in [`SHARDS`] shards. Version 5: a file is recorded once its identity
 /// tells of its later changes ([`crate::file::told`]); an older record may hold one that changed after.
@@ -111,7 +112,7 @@ fn words(id: &FileId, policy: Policy) -> Words {
 /// file's change time without changing a byte (Lake's artifact cache links a project's artifacts
 /// in, toolchain mirrors link a toolchain's: perf-jit, +9.7 G instructions for an import of
 /// Mathlib after a run in another project), so an entry whose change time differs is checked by
-/// its digest ([`known_bytes`]) rather than taken or ignored.
+/// its digest ([`known_file`]) rather than taken or ignored.
 fn stable(w: &Words) -> Words {
     let mut s = *w;
     s[3] = 0;
@@ -249,6 +250,8 @@ struct Record {
     /// entry records ([`NO_DIGEST`]: none; spec 017 FR22: a file whose change time alone moved is
     /// checked by it).
     known: FxHashMap<u128, [u8; 32]>,
+    /// The entries noted while an import walks its files ([`Walk`]) that aren't in the log yet.
+    unwritten: Vec<u8>,
 }
 
 /// Whether a shard's index was vouched for by its own MAC in this process.
@@ -292,10 +295,11 @@ fn key() -> Option<[u8; 32]> {
     *K.get_or_init(|| Cache::CheckedOleans.key().ok())
 }
 
+static RECORD: [OnceLock<Mutex<Record>>; SHARDS] = [const { OnceLock::new() }; SHARDS];
+
 /// Shard `i` of the record, its log and index read the first time.
 fn record(i: usize) -> &'static Mutex<Record> {
-    static R: [OnceLock<Mutex<Record>>; SHARDS] = [const { OnceLock::new() }; SHARDS];
-    R[i].get_or_init(|| {
+    RECORD[i].get_or_init(|| {
         let path = record_path().map(|b| shard_path(&b, i));
         let key = key();
         let mut sealed = FxHashMap::default();
@@ -321,6 +325,7 @@ fn record(i: usize) -> &'static Mutex<Record> {
             index_checks: 0,
             index_whole: Whole::Unchecked,
             known: Default::default(),
+            unwritten: Vec::new(),
         })
     })
 }
@@ -341,30 +346,20 @@ pub enum Seen {
     /// digest recorded): walked, and recorded with the digest of its bytes, so that its next move
     /// (a file a cache links and unlinks) is checked by them.
     Moved,
-    /// Not validated before: walked, and recorded with the digest of its bytes (spec 017 FR22).
+    /// Not validated before: walked, and recorded without a digest (spec 017 FR22).
     New,
 }
 
-/// [`known`], for a region file whose bytes are `bytes` (see [`Seen`]).
-pub fn known_bytes(id: &FileId, policy: Policy, bytes: &[u8]) -> Seen {
-    lookup(id, policy, Some(&|| digest(bytes)))
-}
-
-/// [`known_bytes`], for the region file at `path` mapped as `bytes`: a digest it needs is of the
-/// file read through the page cache ([`digest_file`]), not of its mapping, whose every page it
+/// [`known`], for the region file at `path` ([`Seen`]): a digest it needs is of the
+/// file read through the page cache ([`digest_file`]), not of a mapping, whose every page it
 /// would make resident in this process (the toolchain's files, hard-linked by every tree built from
 /// it, had their change times moved at nearly every import on a shared machine: slean-ir, Dec 15).
 /// (Of a file whose identity tells of its later changes, `lasting`: another's bytes may be the ones
 /// recorded now, a write into it having just begun, and others under the same identity after it.)
-pub fn known_file(id: &FileId, policy: Policy, path: &str, bytes: &[u8], lasting: bool) -> Seen {
-    if !lasting {
-        return lookup(id, policy, None);
-    }
-    lookup(
-        id,
-        policy,
-        Some(&|| digest_file(path, id).unwrap_or_else(|| digest(bytes))),
-    )
+pub fn known_file(id: &FileId, policy: Policy, path: &str, lasting: bool) -> Seen {
+    // (a file that is another by now has no digest)
+    let digest = || digest_file(path, id).unwrap_or(NO_DIGEST);
+    lookup(id, policy, lasting.then_some(&digest))
 }
 
 /// The digest of the file at `path` read through the page cache, when the file there is the one of
@@ -507,13 +502,13 @@ fn checked_verdict(e: &Entry, w: &Words, digest_of: Option<&dyn Fn() -> [u8; 32]
     }
 }
 
-/// Records that the region file of identity `id`, whose bytes have the digest `digest` ([`digest`];
-/// [`NO_DIGEST`] when none was taken), validated (best effort: a record that cannot be written
+/// Records that the region file of identity `id`, whose bytes have the digest `digest`
+/// ([`NO_DIGEST`] when none was taken), validated (best effort: a record that cannot be written
 /// only means the file is walked again next time).
 pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
     let w = words(id, policy);
     let mut r = record(shard_of(&w)).lock().unwrap();
-    // noted again with a digest when its entry has none (spec 017 FR22: [`digest_of`])
+    // noted again with a digest when its entry has none
     let before = r.known.get(&id_key(&w)).copied();
     let digested = *digest != NO_DIGEST && before.is_none_or(|d| d == NO_DIGEST);
     if before.is_some() && !digested {
@@ -530,43 +525,46 @@ pub fn note(id: &FileId, policy: Policy, digest: &[u8; 32]) {
         seal: keyed.seal(&w, digest),
     }
     .bytes();
-    append(&path, &entry, &keyed);
+    let entries = {
+        let mut r = record(shard_of(&w)).lock().unwrap();
+        r.unwritten.extend_from_slice(&entry);
+        if WALKS.load(Relaxed) > 0 && r.unwritten.len() < SOME {
+            return;
+        }
+        std::mem::take(&mut r.unwritten)
+    };
+    append(&path, &entries, &keyed);
 }
 
-/// spec 017 FR22: records each digest of `items` (an identity validated under `policy` before, the
-/// digest of its bytes) with the identity's entry, a shard's entries in one append: an import key's
-/// region files hashed once (Mathlib's 55,627 entries one write each cost an `open` each). An
-/// identity not validated before (nothing to vouch for), or whose digest is recorded, is skipped.
-pub fn note_digests(items: &[(FileId, [u8; 32])], policy: Policy) {
-    let mut by_shard: Vec<(Option<(PathBuf, Keyed)>, Vec<u8>)> = vec![(None, Vec::new()); SHARDS];
-    for (id, d) in items {
-        if *d == NO_DIGEST {
-            continue;
-        }
-        let w = words(id, policy);
-        let s = shard_of(&w);
-        let mut r = record(s).lock().unwrap();
-        if r.known.get(&id_key(&w)) != Some(&NO_DIGEST) {
-            continue;
-        }
-        r.known.insert(id_key(&w), *d);
-        let (Some(path), Some(keyed)) = (r.path.clone(), r.keyed.clone()) else {
-            continue;
-        };
-        drop(r);
-        let e = Entry {
-            words: w,
-            digest: *d,
-            seal: keyed.seal(&w, d),
-        };
-        by_shard[s].0 = Some((path, keyed));
-        by_shard[s].1.extend_from_slice(&e.bytes());
+/// How many bytes of entries a shard keeps back at most, 64 of them: what a process that is killed loses.
+const SOME: usize = 64 * ENTRY;
+
+/// The imports that walk their files now.
+static WALKS: AtomicUsize = AtomicUsize::new(0);
+
+/// An import that walks its files: what's noted meanwhile is written to the log some at a time, all of it by the walk's end.
+/// (One by one, each of Mathlib's 45,000 files opened the log.)
+pub struct Walk(());
+
+impl Walk {
+    pub fn begin() -> Walk {
+        WALKS.fetch_add(1, Relaxed);
+        Walk(())
     }
-    for (path, entries) in &by_shard {
-        if let Some((p, keyed)) = path
-            && !entries.is_empty()
-        {
-            append(p, entries, keyed);
+}
+
+impl Drop for Walk {
+    fn drop(&mut self) {
+        WALKS.fetch_sub(1, Relaxed);
+        for shard in RECORD.iter().filter_map(OnceLock::get) {
+            // (whoever notes after this knows that the walk is over)
+            let mut r = shard.lock().unwrap_or_else(|e| e.into_inner());
+            let entries = std::mem::take(&mut r.unwritten);
+            let of = (r.path.clone(), r.keyed.clone());
+            drop(r);
+            if let (false, (Some(path), Some(keyed))) = (entries.is_empty(), of) {
+                append(&path, &entries, &keyed);
+            }
         }
     }
 }
@@ -595,9 +593,6 @@ pub fn recorded_digest(id: &FileId, policy: Policy) -> (bool, Option<[u8; 32]>) 
 /// Appends `entries` (whole entries, sealed under `keyed`) to the log at `path` (best effort), and
 /// merges the log into its index once it grew past [`LOG_MAX`].
 fn append(path: &Path, entries: &[u8], keyed: &Keyed) {
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
     // One write per append with `O_APPEND`: concurrent processes' entries do not interleave. In this
     // process, appends and the start of a merge (which moves the log aside) take turns, so that no
     // entry lands in a log already moved; the rest of the merge runs after the turn, other threads
@@ -605,9 +600,13 @@ fn append(path: &Path, entries: &[u8], keyed: &Keyed) {
     static APPEND: Mutex<()> = Mutex::new(());
     let pending = {
         let _turn = APPEND.lock().unwrap_or_else(|e| e.into_inner());
-        let Ok(mut f) =
-            private_mode(std::fs::OpenOptions::new().create(true).append(true)).open(&path)
-        else {
+        let mut log = std::fs::OpenOptions::new();
+        let log = private_mode(log.create(true).append(true));
+        let open = log.open(path).or_else(|_| {
+            path.parent().map_or(Ok(()), std::fs::create_dir_all)?;
+            log.open(path)
+        });
+        let Ok(mut f) = open else {
             return;
         };
         let _ = f.write_all(entries);
@@ -615,7 +614,7 @@ fn append(path: &Path, entries: &[u8], keyed: &Keyed) {
             return;
         }
         drop(f);
-        begin_merge(&path, &index_path(&path))
+        begin_merge(path, &index_path(path))
     };
     // The rest of the merge here, on the thread that noted: a merge on a thread of its own was
     // mostly cut short by the exit of the short processes that started it (a `lean` on a small
@@ -623,23 +622,6 @@ fn append(path: &Path, entries: &[u8], keyed: &Keyed) {
     if let Ok(Some(p)) = pending {
         let _ = finish_merge(p, INDEX_MAX, keyed);
     }
-}
-
-/// spec 017 FR22: the digest of the bytes of the region file `path` of identity `id` ([`digest`]): the
-/// one the record holds for the identity under `policy`, else the file's, read through the page
-/// cache ([`digest_file`]) and, for a file validated before, recorded with its entry (an entry
-/// written by a first walk holds none). `None` when the file at `path` is no longer the one of
-/// identity `id`.
-pub fn digest_of(id: &FileId, policy: Policy, path: &str) -> Option<[u8; 32]> {
-    let (known, recorded) = recorded_digest(id, policy);
-    if let Some(d) = recorded {
-        return Some(d);
-    }
-    let d = digest_file(path, id)?;
-    if known {
-        note(id, policy, &d);
-    }
-    Some(d)
 }
 
 /// The index file of the record at `log`.
@@ -982,6 +964,7 @@ mod tests {
     }
 
     use super::*;
+    use slean_base::hash::digest;
 
     fn id() -> FileId {
         FileId::of_words([1, 2, 3, 4, 5, 6, 7, 0]).unwrap()

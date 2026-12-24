@@ -549,6 +549,39 @@ fn the_build_ahead_extends_a_chain_kept_in_part() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR58: a module in a pack that an import comes to behind one in `.olean` files is built with all that it imports
+/// there, on as many threads as a header's own imports, not one by one as the import comes to them; and nothing else is.
+#[test]
+fn a_module_behind_olean_files_is_built_with_what_it_imports() {
+    use lean_types::lean::environment::OLeanLevel::Private;
+    use slean_lean::env::pack_read::{build_ahead, build_from, release_open};
+    let dir = std::env::temp_dir().join(format!("slean-pack-behind-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let modules = [
+        ("Init.Prelude", "Init/Prelude"),
+        ("Init.Coe", "Init/Coe"),
+        ("Init.Notation", "Init/Notation"),
+        ("Init.Tactics", "Init/Tactics"),
+        ("Init.SizeOf", "Init/SizeOf"),
+    ];
+    let Some(path) = core_pack_of(&dir, &modules) else {
+        return;
+    };
+    let held = |m: &str| held_in(&dir, m).expect("the pack has it");
+    let find = |m: &Name| {
+        use slean_init::core_data::init::data::to_string::name::name_to_string;
+        let m = name_to_string(m.clone(), false);
+        Ok(Some((path.clone(), held(m.as_str()).row())))
+    };
+    build_from(&held("Init.Notation"), Private, &find).expect("built");
+    // (how many parts are left to build)
+    let left = |(m, _): (&str, &str)| build_ahead(&path, held(m).row(), Private).unwrap()[0];
+    assert_eq!(modules.map(left), [0, 0, 0, 3, 3]);
+    release_open();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR58: a module's own pack is the caller's alone, and gone once the module is built, as no other module
 /// reads it: kept until the import's end, the tables of Mathlib's 8,731 took 2 GB.
 #[test]

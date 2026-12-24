@@ -11,7 +11,7 @@ use slean_ir::fileenv::FileEnv;
 use slean_lean::env::fs_view::{Import, begin_import_in};
 use slean_lean::env::pack_read::find_module;
 use slean_pack::cdn::install::PACK_FILE;
-use slean_pack::held::{self, Found, Held, Now, Observed, View, directory, module_in, module_on};
+use slean_pack::held::{self, Found, Held, Now, Observed, SearchPath, View, directory, module_in};
 use slean_pack::install::CORE;
 use std::path::{Path, PathBuf};
 
@@ -404,7 +404,7 @@ fn on(dirs: &[&PathBuf; 2], says: &[Option<(usize, bool)>; 2], what: &str) {
         let there = says.is_some_and(|(_, there)| there);
         fn asks(view: &impl View, dirs: &[&PathBuf; 2], m: &[&str]) -> (Option<PathBuf>, bool) {
             let dir = directory(view, dirs, m[0]).unwrap();
-            let there = module_on(view, dirs, m).unwrap();
+            let there = SearchPath::new(view, dirs.to_vec()).module(m).unwrap();
             (dir.map(Path::to_path_buf), there.is_some())
         }
         let want = (at.map(Path::to_path_buf), there);
@@ -466,7 +466,8 @@ fn a_package_s_pack_that_can_t_be_read_is_never_passed_over_in_silence() {
         directory(&Now, &dirs, "P").map_err(is).unwrap_err();
         directory(&Observed, &dirs, "P").map_err(is).unwrap_err();
         directory(&Import, &dirs, "P").map_err(is).unwrap_err();
-        module_on(&Now, &dirs, &["P"]).map_err(is).unwrap_err();
+        let path = SearchPath::new(&Now, dirs.to_vec());
+        path.module(&["P"]).map_err(is).unwrap_err();
         let e = said("P").unwrap_err();
         assert!(
             e.starts_with(&format!("failed to read '{}'", pack.display())),

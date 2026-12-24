@@ -2081,31 +2081,11 @@ fn keep_parts(id: Key, row: u32, ir: bool, parts: &Parts, complete: bool) {
     }
 }
 
-/// spec 017 FR58: the modules of an import's closure whose parts [`preload_imports`] builds, found
-/// (on this thread, nothing built) by [`plan_imports`] and built by [`Preload::build`] (spec 017
-/// FR59: their IR declarations stay deferred).
-pub struct Preload {
-    /// (pack, module row) of each module a pack holds, not built yet.
-    jobs: Vec<(PathBuf, u32)>,
-    /// A hash of the header's imports, search path and level, recorded once they are built (`None`: built
-    /// already in this process).
-    done_key: Option<Digest>,
-    /// The import's level, which decides the parts it reads ([`reads_ahead`]).
-    level: OLeanLevel,
-}
-
-/// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
+/// The headers whose imports were built ahead in this process, by a hash of the imports, the search path and the level.
 static PRELOADED: crate::sync::Mutex<slean_base::hash::table::FxHashSet<Digest>> =
     crate::sync::Mutex::new(slean_base::hash::table::FxHashSet::with_hasher(
         slean_base::hash::table::FxBuildHasher,
     ));
-
-/// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
-/// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
-/// each pack's memo) and kept for the import that reads them; how many modules were built.
-pub fn preload_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<usize, IoError> {
-    plan_imports(imports, level)?.build()
-}
 
 /// spec 017 FR65: how many of the `total` parts of a module's data chain an import at `level`
 /// reads (`loadData`'s parts, as `module_data` reads them): the exported part; the server's too in
@@ -2119,10 +2099,12 @@ pub fn reads_ahead(level: OLeanLevel, total: usize) -> usize {
     }
 }
 
-/// spec 017 FR58: [`preload_imports`]'s closure of `imports`, nothing built yet: a header's imports
-/// hold `Init` unless it is a `prelude` (`headerToImports`), and a `prelude` file importing nothing
-/// builds nothing (it built Init's 668 modules, 0.9 s of CPU and 650 MB, for no module it read).
-pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, IoError> {
+/// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
+/// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
+/// each pack's memo) and kept for the import that reads them; how many modules were built. (A header's imports
+/// hold `Init` unless it is a `prelude`, `headerToImports`, and a `prelude` file importing nothing
+/// builds nothing.)
+pub fn preload_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<usize, IoError> {
     // A header whose imports were built ahead already in this process (with the same search
     // path) needs no walk again: the parts are kept by pack, so one replaced since
     // is read by the worker itself.
@@ -2144,31 +2126,70 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
         .unwrap_or_else(|e| e.into_inner())
         .contains(&done_key)
     {
-        return Ok(Preload {
-            jobs: Vec::new(),
-            done_key: None,
-            level,
-        });
+        return Ok(0);
     }
-    let find = |m: &Name| {
-        Ok(match find(m)?.1 {
-            Some(Found::Held(held)) => Some((held.path().to_path_buf(), held.row())),
-            // (its reading says so)
-            Some(Found::Other(own)) => Some((own, 0)),
-            Some(Found::Files(_)) | None => None,
-        })
-    };
-    // each module a pack holds, not built yet
-    let jobs = held_by_packs(imports, &find)?
-        .into_iter()
-        .filter(|w| preloaded_parts(w.id, w.row, false, reads_ahead(level, usize::MAX)).is_none())
-        .map(|w| (w.path.clone(), w.row))
-        .collect();
-    Ok(Preload {
-        jobs,
-        done_key: Some(done_key),
-        level,
+    let jobs = not_built(imports, level, &in_a_pack)?;
+    let n = jobs.len();
+    build_all_of(jobs, level)?;
+    PRELOADED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(done_key);
+    Ok(n)
+}
+
+/// The pack that an import finds the module `m` in, and its row there.
+pub(crate) fn in_a_pack(m: &Name) -> Result<Option<(PathBuf, u32)>, IoError> {
+    Ok(match find(m)?.1 {
+        Some(Found::Held(held)) => Some((held.path().to_path_buf(), held.row())),
+        // (its reading says so)
+        Some(Found::Other(own)) => Some((own, 0)),
+        Some(Found::Files(_)) | None => None,
     })
+}
+
+/// Each module of the closure of `imports` that a pack holds, as `find` says, and that isn't built yet for an import at
+/// `level`, with its pack and its row there.
+fn not_built(
+    imports: Vec<Name>,
+    level: OLeanLevel,
+    find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
+) -> Result<Vec<(PathBuf, u32)>, IoError> {
+    let there = held_by_packs(imports, find)?.into_iter();
+    let there = there.filter(|w| !is_built(w.id, w.row, level));
+    Ok(there.map(|w| (w.path.clone(), w.row)).collect())
+}
+
+fn is_built(id: Key, row: u32, level: OLeanLevel) -> bool {
+    preloaded_parts(id, row, false, reads_ahead(level, usize::MAX)).is_some()
+}
+
+/// spec 017 FR58: the module that is in the pack `held`, which an import at `level` has come to, built, and all that it
+/// imports as far as packs have it, as `find` ([`in_a_pack`]) says, unless it is: what a header's imports reach was built ahead ([`preload_imports`]), but
+/// not behind a module in `.olean` files, which that doesn't look into. (So Lean's own library was built module after
+/// module, on one thread, for each file whose dependencies stock Lake had built: a second more. Dec 23.)
+pub fn build_from(
+    held: &Held,
+    level: OLeanLevel,
+    find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
+) -> Result<(), IoError> {
+    let (path, row) = (held.path(), held.row());
+    let pack = PackMat::open(path)?;
+    if is_built(pack.pack.key(), row, level) {
+        return Ok(());
+    }
+    let imports = pack.imports_of(row).map_err(|e| fail(path, &e))?;
+    let mut jobs = not_built(imports, level, find)?;
+    jobs.push((path.to_path_buf(), row));
+    let t0 = std::time::Instant::now();
+    let n = jobs.len();
+    build_all_of(jobs, level)?;
+    slean_base::logln!(
+        "env-loader",
+        "behind .olean files: {n} modules built in {} us",
+        t0.elapsed().as_micros()
+    );
+    Ok(())
 }
 
 /// spec 017 FR58: the modules of the closure of `imports` that packs hold, `find` naming a module's pack and its
@@ -2231,32 +2252,6 @@ pub fn held_by_packs(
     Ok(held)
 }
 
-impl Preload {
-    /// The modules whose parts it builds.
-    pub fn len(&self) -> usize {
-        self.jobs.len()
-    }
-
-    /// Whether it builds none.
-    pub fn is_empty(&self) -> bool {
-        self.jobs.is_empty()
-    }
-
-    /// Builds the parts of its modules (a large closure on threads sharing each pack's memo) and
-    /// keeps them for the import that reads them: the number of modules built.
-    pub fn build(self) -> Result<usize, IoError> {
-        let Preload {
-            jobs,
-            done_key,
-            level,
-        } = self;
-        let Some(done_key) = done_key else {
-            return Ok(0);
-        };
-        build_jobs(jobs, done_key, level)
-    }
-}
-
 type PartKey = (Key, u32, bool);
 type FlightGate = Arc<(crate::sync::Mutex<bool>, slean_base::sync::Condvar)>;
 
@@ -2286,7 +2281,7 @@ impl Drop for FlightGuard {
     }
 }
 
-/// Non-blocking single-flight claim for cooperative pre-builds (`build_jobs`): skips keys already
+/// Non-blocking single-flight claim for cooperative pre-builds (`build_all_of`): skips keys already
 /// built to the first `need` parts or currently being built by another thread so sessions split a
 /// large closure cleanly. A chain kept only in part (spec 017 FR65: an import at the exported level
 /// built its exported part alone) is claimed again, to be extended: claimed only when not kept at
@@ -2360,12 +2355,8 @@ pub fn build_ahead(path: &Path, row: u32, level: OLeanLevel) -> Result<[usize; 2
     Ok(built)
 }
 
-/// [`Preload::build`] of `jobs`, `done_key` recorded once they are built.
-fn build_jobs(
-    jobs: Vec<(PathBuf, u32)>,
-    done_key: Digest,
-    level: OLeanLevel,
-) -> Result<usize, IoError> {
+/// Builds the parts of each of the modules `jobs` ([`build_ahead`]).
+fn build_all_of(jobs: Vec<(PathBuf, u32)>, level: OLeanLevel) -> Result<(), IoError> {
     let n = jobs.len();
     // A few modules (a request adding a header's own after an earlier one's) are built here,
     // from the packs this thread keeps open across requests: their rows shared with the modules
@@ -2401,18 +2392,14 @@ fn build_jobs(
             return Err(crate::env::module_data::user_error(&e));
         }
     }
-    PRELOADED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(done_key);
-    Ok(n)
+    Ok(())
 }
 
 /// The most modules [`preload_imports`] builds on its own thread; more are built on threads of their
 /// own (a first request's whole closure: Mathlib's 9,000 modules in 6 s on 8 threads).
-const ON_THIS_THREAD: usize = 512;
+const ON_THIS_THREAD: usize = 32;
 
-/// What a thread building a closure's parts ([`build_jobs`]) holds: its allocator heap and memos,
+/// What a thread building a closure's parts ([`build_all_of`]) holds: its allocator heap and memos,
 /// about 11 MiB each on a cold `import Mathlib` (10,499 modules' parts, 8.6 s on one thread):
 /// 9.16 GB on 8 threads, 9.41 GB on 32, 9.86 GB on 64. As many build at once as the process's
 /// budget lends and its memory's room holds (spec 010 FR58).

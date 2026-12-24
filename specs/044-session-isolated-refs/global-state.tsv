@@ -2465,15 +2465,15 @@ slean-olean	file	OPENED	lock	process	the versions of the files this process open
 slean-olean	file::open	NUMBERS	atomic	process	a counter numbering the versions of files: no two of the process share one
 slean-olean	leantar::lgz	STATS	static	process	debug statistics (feature debug), read only for a log
 slean-olean	leantar::ltar::unpack	WARNED	once	process	warns once per process, for a log
-slean-olean	prevalidate	FINDER	once	immutable	how the import walk finds a module's files, set once before the walk
 slean-olean	prevalidate	QUEUE	once	process	the background prevalidation's queue, the process's machinery (each item a file it checks)
 slean-olean	prevalidate	VALIDATOR	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean	prevalidate	WALKS	atomic	process	a statistic, read only for a log
 slean-olean	summary::enabled	E	once	immutable	a setting read once from the process environment or configuration, before any session
 slean-olean	summary::record	R	lock	process	the module summaries' log writer (spec 017 FR27), whose entries are keyed by content
+slean-olean	valid_cache	RECORD	lock	process	the validated files' log writers, whose entries are keyed by file identity
+slean-olean	valid_cache	WALKS	atomic	process	how many of the process's imports walk files now: what they note is written some at a time, all of it by the last one's end
 slean-olean	valid_cache::append	APPEND	lock	process	serializes the validated files' log appends
 slean-olean	valid_cache::key	K	once	immutable	the cache's key, computed once from the binary
-slean-olean	valid_cache::record	R	lock	process	the validated files' log writers, whose entries are keyed by file identity
 slean-olean-abi	externs	CAPTURED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the regions saved while capture_saves runs)
 slean-olean-abi	externs::state_class	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-olean-abi	import::taken_in_maps	T	lock	immutable	spec 015 FR73: the names of an import's modules another module took, by the address of the map the import made, noted anew by every import that makes one there: the same whatever ran before
@@ -2496,6 +2496,7 @@ slean-olean-abi	reader::dep_cache	C	lock	immutable	the last dependency list's vi
 slean-olean-abi	reader::first_changed	CHECKS	atomic	process	a counter that spreads the checks of imports begun together over their files: the same answers whatever ran before
 slean-olean-abi	reader::shared	S	lock	immutable	the regions this process read, by file (spec 011 FR32): a file that holds the same bytes has the same region for every session
 slean-olean-abi	reader::validated	V	lock	immutable	the validated regions by where their bytes are, which stay: the same validation whatever ran before
+slean-olean-abi	validate	LAST	thread-local	thread	a buffer that this thread's walks of files read into, holding nothing between uses
 slean-oracle	corpus::cmd_dir	PRUNED	once	subprocess-only	prunes the oracle's command directory once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	olean_store	DIR	once	subprocess-only	the oracle's store directory, set once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	HELPER_READY	atomic	subprocess-only	whether the oracle's binary acts as its exec helper, in the oracle's own process (a test tool; no session runs there)

@@ -7,7 +7,7 @@
 
 use crate::RegionView;
 use crate::libs::loaded_libs;
-use crate::validate::{Dep, Policy, Starts, object_starts, validate};
+use crate::validate::{Dep, Policy, Starts, object_starts, validate, validate_file};
 use slean_base::file::FileId;
 use slean_base::part::Part;
 use slean_base::sync::OnceLock;
@@ -757,11 +757,11 @@ pub unsafe fn read_file_with(
         return Ok(l);
     }
     let dep_views = deps.clone();
-    // The read of the file, and what it read. `None`, but at the `last` try: the
-    // file changed under it.
+    // The read of the file, and what it read. `None`, but at the `last` try: the file changed under it, or ended before
+    // the walk was through. (At the last it's walked where it's mapped, whatever becomes of it.)
     let fresh = |last: bool| -> Result<Option<(Loaded, Read)>, String> {
         #[cfg(unix)]
-        let (file_id, told, size, header, buffer, is_mmap, head, began) = {
+        let (file, file_id, told, size, header, buffer, is_mmap, head, began) = {
             let cpath = CString::new(path)
                 .map_err(|_| format!("failed to open file '{path}': invalid path"))?;
             // SAFETY: a valid C string.
@@ -816,10 +816,12 @@ pub unsafe fn read_file_with(
                     }
                 }
             }
-            (file_id, told, size, header, buffer, is_mmap, head, began)
+            (
+                file, file_id, told, size, header, buffer, is_mmap, head, began,
+            )
         };
         #[cfg(windows)]
-        let (file_id, told, size, header, buffer, is_mmap, head, began) = {
+        let (file, file_id, told, size, header, buffer, is_mmap, head, began) = {
             use std::io::{Read, Seek, SeekFrom};
             use std::os::windows::io::AsRawHandle;
             let mut file = std::fs::File::open(path)
@@ -870,6 +872,7 @@ pub unsafe fn read_file_with(
                 }
             }
             (
+                file,
                 file_id,
                 told,
                 size,
@@ -916,7 +919,7 @@ pub unsafe fn read_file_with(
         let id = (digest != Some(None)).then_some(file_id);
         let lasting = told != Some(Told::None);
         // SAFETY: the buffer holds the file's `size` bytes.
-        unsafe {
+        let finished = unsafe {
             finish(
                 path,
                 buffer,
@@ -926,12 +929,16 @@ pub unsafe fn read_file_with(
                 deps.clone(),
                 policy,
                 id,
+                id.filter(|_| !last).map(|_| &file),
                 head,
                 digest.flatten(),
                 lasting,
             )
-        }
-        .map(|l| {
+        };
+        let Some(finished) = finished.transpose() else {
+            return Ok(None);
+        };
+        finished.map(|l| {
             if later {
                 leave(path, key, l.root as usize, &read, false);
             }
@@ -1003,8 +1010,9 @@ pub unsafe fn read_bytes_with(
         }
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, size);
         let loaded = finish(
-            path, buffer, size, is_mmap, &header, deps, policy, None, None, None, false,
+            path, buffer, size, is_mmap, &header, deps, policy, None, None, None, None, false,
         )?;
+        let loaded = loaded.expect("no file that could change");
         if let Some(source) = source {
             let read = Read::new(source, Some(Told::All), None);
             shared_note(key, 0, read, &dep_views, &loaded);
@@ -1016,9 +1024,8 @@ pub unsafe fn read_bytes_with(
 /// spec 017 FR22: whether the region files `parts` validate as Lean's reader would read them (a
 /// module's `.olean` then its `.olean.server` and `.olean.private`, or its `.ir.sig` then `.ir`:
 /// each with the earlier ones as dependency regions), reading them from disk without mapping
-/// them. A part recorded before ([`crate::valid_cache`]) is not walked unless a later one needs
-/// its object starts; the parts that validate are recorded. Lake counts a module whose files do
-/// not validate as unbuilt, and rebuilds it from its source.
+/// them ([`validate_file`]). Where each was recorded before ([`crate::valid_cache`]) none is walked; the parts that validate
+/// are recorded. Lake counts a module whose files do not validate as unbuilt, and rebuilds it from its source.
 pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
     let ids: Vec<Option<FileId>> = parts.iter().map(slean_base::observe::file_id).collect();
     if ids.iter().all(|i| {
@@ -1030,20 +1037,14 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
     // (data section base, size, object starts) of the parts read so far.
     let mut deps: Vec<(u64, u64, std::sync::Arc<Starts>)> = Vec::new();
     for path in parts {
-        let read = || {
-            use std::io::Read as _;
-            let mut file = std::fs::File::open(path)?;
-            let id = FileId::of(&file.metadata()?);
-            let told = slean_olean::file::told(path.as_ref(), &id);
-            let mut bytes = Vec::with_capacity(id.size() as usize);
-            file.read_to_end(&mut bytes)?;
-            Ok(((told != Told::None).then_some(id), bytes))
-        };
-        let (id, bytes) =
-            read().map_err(|e: std::io::Error| format!("failed to read '{path}': {e}"))?;
-        let header = Header::parse(&bytes).map_err(|w| w.at(path))?;
+        let failed = |e: std::io::Error| format!("failed to read '{path}': {e}");
+        let file = std::fs::File::open(path).map_err(failed)?;
+        let (id, told) = slean_olean::file::told_of(&file).map_err(failed)?;
+        let lasting = told != Told::None;
+        let header = Header::of(&file, id.size()).map_err(failed)?;
+        let header = header.map_err(|w| w.at(path))?;
         let refused = |r: String| format!("failed to read '{path}': {REFUSED}: {r}");
-        let sections = header.sections(&bytes, None);
+        let sections = header.sections_of(&file, id.size()).map_err(failed)?;
         let sections = sections.map_err(|r| refused(r.into()))?;
         if sections.code || header.pack_refs() {
             return Err(refused("code outside a snapshot slean sealed".into()));
@@ -1059,18 +1060,18 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
                 starts: Some(st.clone()),
             })
             .collect();
-        let starts = validate(&bytes[data.clone()], base, &views, Policy::DATA)
+        // (as [`finish`] records a file that it walks: one that changed meanwhile isn't)
+        let seen = crate::valid_cache::known_file(&id, Policy::DATA, path, lasting);
+        let starts = validate_file(&file, data.clone(), base, &views, Policy::DATA);
+        let starts = starts
+            .map_err(failed)?
             .map_err(|r| refused(r.to_string()))?;
-        if let Some(i) = &id {
-            // With the digest of the bytes walked, as `finish` records a file it walks (spec 011
-            // FR27): an import key then finds it recorded instead of reading the file again. A
-            // cold `import Mathlib` read each region file three times, here, mapped by the import,
-            // and for its key (olean/db, Dec 17).
-            let d = match crate::valid_cache::known_bytes(i, Policy::DATA, &bytes) {
-                crate::valid_cache::Seen::Known => crate::valid_cache::NO_DIGEST,
-                _ => slean_base::hash::digest(&bytes),
-            };
-            crate::valid_cache::note(i, Policy::DATA, &d);
+        let same = || file.metadata().ok().map(|m| FileId::of(&m)) == Some(id);
+        if lasting && seen != crate::valid_cache::Seen::Known && same() {
+            let digest = (seen == crate::valid_cache::Seen::Moved)
+                .then(|| crate::valid_cache::digest_file(path, &id));
+            let digest = digest.flatten().unwrap_or(crate::valid_cache::NO_DIGEST);
+            crate::valid_cache::note(&id, Policy::DATA, &digest);
         }
         deps.push((base, data.len() as u64, std::sync::Arc::new(starts)));
     }
@@ -1249,7 +1250,8 @@ fn libraries_moved(b: &[u8]) -> Result<Vec<(usize, isize)>, String> {
 /// the 16 bytes after the header, read from the file, which the region's pages need not be touched
 /// for. `digest`: its bytes', when its identity may be that of other bytes too. `lasting`: whether it
 /// tells of any later change, by this machine's clock: the file, found valid, is recorded so by it
-/// for other processes (spec 017 FR22).
+/// for other processes (spec 017 FR22). `file`: that of the identity `id`, open; `None` is returned, and nothing loaded, when
+/// it changed while it was walked.
 #[allow(clippy::too_many_arguments)]
 unsafe fn finish(
     path: &str,
@@ -1260,11 +1262,12 @@ unsafe fn finish(
     deps: Vec<RegionView>,
     policy: Policy,
     id: Option<FileId>,
+    file: Option<&std::fs::File>,
     head: Option<[u8; 16]>,
     digest: Option<[u8; 32]>,
     lasting: bool,
-) -> Result<Loaded, String> {
-    let fail = |m: String| -> Result<Loaded, String> {
+) -> Result<Option<Loaded>, String> {
+    let fail = |m: String| -> Result<Option<Loaded>, String> {
         // SAFETY: the buffer was set up above and nothing refers to it yet.
         unsafe { release(buffer, size, is_mmap) };
         Err(format!("failed to read '{path}': {m}"))
@@ -1336,7 +1339,7 @@ unsafe fn finish(
             }
         }
         Some(i) if !policy.allow_code => {
-            crate::valid_cache::known_file(i, Policy::DATA, path, bytes, lasting)
+            crate::valid_cache::known_file(i, Policy::DATA, path, lasting)
         }
         _ => crate::valid_cache::Seen::New,
     };
@@ -1360,31 +1363,37 @@ unsafe fn finish(
             Ok(v) => v,
             Err(e) => return fail(format!("{REFUSED}: {e}")),
         };
-        match validate(
-            &bytes[data_off..data_off + data_sz],
-            data_base,
-            &views,
-            policy,
-        ) {
+        let data = data_off..data_off + data_sz;
+        let walked = match file.filter(|_| is_mmap) {
+            // The file and not its mapping: what of that is read later comes from the page cache as before, and none of
+            // it is this process's until then. The bytes are the same: the open file's, which didn't change meanwhile.
+            Some(file) => {
+                let walked = validate_file(file, data, data_base, &views, policy);
+                let same = || file.metadata().ok().map(|m| FileId::of(&m)) == id;
+                match walked {
+                    Ok(walked) if same() => walked,
+                    _ => {
+                        // SAFETY: the buffer was set up by the caller and nothing refers to it yet.
+                        unsafe { release(buffer, size, is_mmap) };
+                        return Ok(None);
+                    }
+                }
+            }
+            None => validate(&bytes[data], data_base, &views, policy),
+        };
+        match walked {
             Ok(s) => StartsOf::Walked(std::sync::Arc::new(s)),
             Err(r) => return fail(format!("{REFUSED}: {r}")),
         }
     };
-    // Recorded once walked, with the digest of the bytes (taken before the reader relocates them, a
-    // region mapped away from its base address): its next move of change time is checked by them
-    // (spec 017 FR22). A first walk hashes the bytes it just
-    // walked (resident); a file whose change time moved, through the page cache when mapped.
-    let walked = (!cached && policy == Policy::DATA && id.is_some()).then(|| {
-        if let Some(d) = digest {
-            d
-        } else if seen == crate::valid_cache::Seen::Moved {
-            id.as_ref()
-                .filter(|_| is_mmap)
-                .and_then(|i| crate::valid_cache::digest_file(path, i))
-                .unwrap_or_else(|| slean_base::hash::digest(bytes))
-        } else {
-            slean_base::hash::digest(bytes)
+    // Recorded once walked; with the digest of the bytes where its change time alone had moved since it was recorded last:
+    // the next move is checked by that (spec 017 FR22).
+    let walked = (!cached && policy == Policy::DATA && id.is_some()).then(|| match (digest, &id) {
+        (Some(d), _) => d,
+        (None, Some(id)) if seen == crate::valid_cache::Seen::Moved => {
+            crate::valid_cache::digest_file(path, id).unwrap_or(crate::valid_cache::NO_DIGEST)
         }
+        _ => crate::valid_cache::NO_DIGEST,
     });
     let mut r = Reader {
         size: data_sz,
@@ -1407,25 +1416,8 @@ unsafe fn finish(
     let at_base =
         r.begin as usize == r.base && r.deps.iter().all(|d| d.begin == d.base_addr) && !r.pack_refs;
     note_read(at_base, matches!(starts, StartsOf::Walked(_)));
-    // A region file walked here, mapped from its file at its base address with each dependency at
-    // its own (the reader's fast path: nothing in it is written), gives back the pages the walk
-    // touched: the walk reads every one, Lean only those it needs, which fault in again from the
-    // page cache (a cold import counted every region of its closure in its resident memory).
-    let release_pages = is_mmap
-        && id.is_some()
-        && matches!(starts, StartsOf::Walked(_))
-        && at_base
-        && lib_relocs.iter().all(|l| l.1 == 0);
-    // SAFETY: the reader stays inside the data section; `madvise` drops only pages of the file's
-    // private mapping that nothing wrote (`release_pages`), which read the file again when touched.
-    match unsafe {
-        let root = r.read(&lib_relocs, closure_table);
-        if release_pages && root.is_ok() {
-            #[cfg(unix)]
-            libc::madvise(buffer.cast(), size, libc::MADV_DONTNEED);
-        }
-        root
-    } {
+    // SAFETY: the reader stays inside the data section.
+    match unsafe { r.read(&lib_relocs, closure_table) } {
         Ok(root) => {
             validated().lock().unwrap().insert(
                 buffer as usize,
@@ -1448,14 +1440,14 @@ unsafe fn finish(
             {
                 slean_olean::archive::note_ir_region(buffer as usize, size, path.as_bytes(), i);
             }
-            Ok(Loaded {
+            Ok(Some(Loaded {
                 root,
                 buffer,
                 size,
                 base_addr: header.base_addr as usize,
                 is_mmap,
                 sealed,
-            })
+            }))
         }
         Err(m) => fail(m),
     }
