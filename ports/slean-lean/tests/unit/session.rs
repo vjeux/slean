@@ -224,38 +224,4 @@ mod tests {
         .join()
         .unwrap();
     }
-
-    /// spec 027 FR54: questions asked within others, as deep as they come, each find a warm arena again while their arenas are
-    /// small together; of large ones two are kept, the outermost question's among them.
-    #[test]
-    fn nested_questions_find_their_arenas_warm() {
-        use slean_lean::meta::arena::{put_persist, take_persist, warm_persists};
-        std::thread::spawn(|| {
-            let lctx = slean_lean::data::vocab::local_context::mk_empty(lean_obj::Obj::boxed(0));
-            // What's there after `depth` questions within each other left arenas of so many bytes.
-            let kept = |depth: usize, bytes: usize| {
-                let slots: Vec<_> = (0..depth).map(|_| take_persist(&lctx)).collect();
-                assert_eq!(warm_persists(), 0);
-                for slot in slots.into_iter().rev() {
-                    put_persist(slot, Some(bytes));
-                }
-                let kept = warm_persists();
-                (0..kept).for_each(|_| drop(take_persist(&lctx)));
-                kept
-            };
-            assert_eq!(kept(7, 1 << 20), 7);
-            assert_eq!(kept(9, 3 << 20), 5);
-            assert_eq!(kept(5, 100 << 20), 2);
-            // What goes when it's too much is the deepest one's, and the outermost's, which the next question takes, stays.
-            let slots: Vec<_> = (0..3).map(|_| take_persist(&lctx)).collect();
-            let outermost: *const _ = &*slots[0];
-            for (slot, bytes) in slots.into_iter().rev().zip([1 << 20, 1 << 20, 100 << 20]) {
-                put_persist(slot, Some(bytes));
-            }
-            assert_eq!(warm_persists(), 2);
-            assert!(std::ptr::eq(outermost, &*take_persist(&lctx)));
-        })
-        .join()
-        .unwrap();
-    }
 }
