@@ -124,6 +124,21 @@ fn a_list_is_changed_in_its_own_cells_only() {
     }
 }
 
+/// spec 002 FR34: what stands before a list leaves it the list that it is, as Lean's `++` does its right side: its own cells, none
+/// of them copied, so a step that puts one element before a long rest takes no longer for the rest's length.
+#[test]
+fn what_is_put_before_a_list_leaves_it_as_it_is() {
+    for (_, tail) in forms(4) {
+        let l = List::from_vec_onto(vec![Nat::small(8), Nat::small(9)], tail.clone());
+        assert_eq!(nums(&l), [vec![8, 9], nums(&tail)].concat());
+        assert_eq!(cells(&l)[2..], cells(&tail));
+        assert_eq!(
+            cells(&List::from_vec_onto(vec![], tail.clone())),
+            cells(&tail)
+        );
+    }
+}
+
 /// Each element is held as often as before once the list made of it is gone, whether its cells were
 /// its own or shared.
 #[test]

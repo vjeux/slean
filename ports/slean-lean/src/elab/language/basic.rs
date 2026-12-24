@@ -961,13 +961,8 @@ pub fn tree_transform_lam_0(trans: &Obj, t: Obj) -> Obj {
 )]
 pub fn wait_all_go_lam_0(ts: Obj, t: Obj) -> Obj {
     let t = SnapshotTree::from_obj(t);
-    let mut v: Vec<SnapshotTask<SnapshotTree>> = t.children().iter().cloned().collect();
-    v.extend(
-        List::<SnapshotTask<SnapshotTree>>::from_obj(ts)
-            .iter()
-            .cloned(),
-    );
-    wait_all_go(List::from_vec(v)).into_obj()
+    let children = t.children().iter().cloned().collect();
+    wait_all_go(List::from_vec_onto(children, List::from_obj(ts))).into_obj()
 }
 
 /// `SnapshotTask.cancelRec._redArg._lam_0 inst _ t`: `cancelRec t` (a step of the children's

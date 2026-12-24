@@ -30,13 +30,12 @@ pub fn nat_repr_fast(n: Nat) -> LString {
 /// `Nat.toSuperscriptString n`: the decimal digits of `n` as Unicode superscripts.
 #[lean_obj::lean_export("Nat.toSuperscriptString")]
 pub fn nat_to_superscript_string(n: Nat) -> LString {
-    const SUPER: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
-    let s: String = n
-        .to_string()
-        .chars()
-        .map(|d| SUPER[d.to_digit(10).unwrap_or(0) as usize])
-        .collect();
-    LString::new(&s)
+    LString::new(&n.to_digits().bytes().map(super_digit).collect::<String>())
+}
+
+/// The superscript of the decimal digit `d`, `*` for another byte.
+fn super_digit(d: u8) -> char {
+    nat_super_digit_char(&Nat::small(usize::from(d.wrapping_sub(b'0'))))
 }
 
 // ----- Repr instances -----
@@ -179,9 +178,8 @@ pub fn nat_to_super_digits_aux(
     n: Nat,
     ds: lean_types::List<lean_types::Boxed<u32>>,
 ) -> lean_types::List<lean_types::Boxed<u32>> {
-    n.to_string().bytes().rev().fold(ds, |acc, b| {
-        let d = nat_super_digit_char(&Nat::small(usize::from(b - b'0')));
-        lean_types::List::cons(lean_types::Boxed::new(d as u32), acc)
+    n.to_digits().bytes().rev().fold(ds, |acc, d| {
+        lean_types::List::cons(lean_types::Boxed::new(super_digit(d) as u32), acc)
     })
 }
 

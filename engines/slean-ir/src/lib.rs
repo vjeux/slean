@@ -13,6 +13,7 @@ pub mod field_reads;
 pub mod fileenv;
 pub mod format;
 pub mod init_order;
+pub mod initialized;
 pub mod interp;
 pub mod jit;
 pub mod library;

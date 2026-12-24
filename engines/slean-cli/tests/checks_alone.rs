@@ -671,3 +671,26 @@ fn requests_run_in_the_order_they_were_sent() {
     assert_eq!(marked.lines().collect::<Vec<_>>(), lines);
     assert_eq!(r.end().0, Some(0));
 }
+
+/// spec 034 FR1: a tactic's constants are told however often its term has them: 40 sums, each of the one before and itself, are 40
+/// objects, and 2^40 numbers where they are written out.
+#[test]
+fn a_tactic_s_constants_are_looked_for_in_each_part_once() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let dir = Dir::new("parts");
+    let mut r = Repl::start(&toolchain, None, &dir.0);
+    let tactic = "import Lean\nopen Lean Elab Tactic\nelab \"sums\" : tactic => do\n  \
+                  let sum := (List.range 40).foldl (fun e _ => mkApp2 (mkConst ``Nat.add) e e) (mkConst ``Nat.zero)\n  \
+                  (← getMainGoal).assign (mkApp (.lam `x (mkConst ``Nat) (mkConst ``True.intro) .default) sum)";
+    assert_eq!(r.ask(json!({"cmd": tactic}))["env"], 0);
+    let a = r.ask(json!({"env": 0, "cmd": "theorem t : True := by sums", "allTactics": true}));
+    let used = a["tactics"][0]["usedConstants"].as_array();
+    let mut used: Vec<&str> = (used.expect("a tactic").iter())
+        .filter_map(Value::as_str)
+        .collect();
+    used.sort_unstable();
+    assert_eq!(used, ["Nat", "Nat.add", "Nat.zero", "True.intro"], "{a}");
+    assert_eq!(r.end().0, Some(0));
+}

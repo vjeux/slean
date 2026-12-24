@@ -7,7 +7,8 @@
 //! The two sides run in turns, each operation keeping its fewest nanoseconds; those that look too slow
 //! are measured again. Both sides MUST compute the same. `perf/op-bench.tsv` lists the
 //! operations slower than Lean's by more than a tenth: one that gets slower than its line there, or
-//! than a tenth without a line, fails the command.
+//! than a tenth without a line, fails the command. A time differs from run to run by a tenth and more; what a compiled
+//! operation's call takes in instructions doesn't, and with `--costs` that has a line too (spec 040 FR101).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -15,16 +16,17 @@ use std::process::Command;
 
 use slean_oracle::toolchain::users_command;
 
-use crate::aot_bench::{Build, build_exe};
+use crate::aot_bench::{Build, build_exe, counts_instructions, instructions};
 use crate::rt::toolchain_dir;
 use crate::util::{Args, repo_root};
 
-pub const USAGE: &str = "  op-bench [--toolchain DIR] [--filter TEXT] [--rounds N] [--keep DIR] [--write]
+pub const USAGE: &str = "  op-bench [--toolchain DIR] [--filter TEXT] [--rounds N] [--keep DIR] [--write] [--costs | --write-costs]
       Time each operation of tests/op-bench/*.lean (strings, lists, arrays, maps, numbers, ...) in
       stock Lean's build and in slean's toolchain's (default target/slean-toolchain): compiled,
       compiled with `import Lean`, and with `lean --run`; in turns (default 2 rounds, more for the
       slow ones). Fails on an operation that is more than a tenth slower than Lean's and than its line
-      in perf/op-bench.tsv, which --write writes.
+      in perf/op-bench.tsv, which --write writes. With --costs, on one whose call takes too many more instructions
+      than its line in perf/instructions.tsv says, too, which --write-costs writes (where `perf stat` counts).
 ";
 
 /// The file listing the operations slower than Lean's, with their ratios.
@@ -79,9 +81,10 @@ fn importing_lean(source: &str) -> String {
 type Op = (Mode, String);
 
 /// What the two sides (Lean, slean) took for an operation, in hundredths of a nanosecond, and the sum of
-/// its results.
+/// its results; and which of the programs has it.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Timed {
+    program: usize,
     check: [Option<String>; 2],
     time: [Option<u64>; 2],
 }
@@ -187,7 +190,7 @@ fn round(
         if names.as_ref().is_some_and(|n| n.is_empty()) {
             continue;
         }
-        for p in programs {
+        for (k, p) in programs.iter().enumerate() {
             for (side, b) in builds.iter().enumerate() {
                 let mut cmd = match mode {
                     Mode::Compiled => users_command(&p.exes[side]),
@@ -204,6 +207,7 @@ fn round(
                 let what = format!("{}: {} ({})", b.name, p.stem, mode.name());
                 for (name, check, time) in parse(&output(cmd.current_dir(&b.dir), &what)?)? {
                     let t = times.entry((mode, name)).or_default();
+                    t.program = k;
                     t.check[side] = Some(check);
                     t.time[side] = Some(t.time[side].map_or(time, |old| old.min(time)));
                 }
@@ -211,6 +215,40 @@ fn round(
         }
     }
     Ok(())
+}
+
+/// spec 040 FR101: how many instructions a call of each compiled operation takes in slean's build: what 4,000 calls more take.
+fn count(
+    b: &Build,
+    programs: &[Program],
+    times: &BTreeMap<Op, Timed>,
+) -> Result<Vec<crate::costs::Cost>, String> {
+    let to = b.dir.join("instructions.txt");
+    if !counts_instructions(&b.dir) {
+        return Err(
+            "op-bench: `perf stat -e instructions:u` counts nothing on this machine".into(),
+        );
+    }
+    let compiled = times
+        .iter()
+        .filter(|((mode, _), _)| *mode == Mode::Compiled);
+    let of = |((_, name), t): (&Op, &Timed)| {
+        let run = |calls: u32| {
+            let mut cmd = users_command("perf");
+            cmd.args(["stat", "-x,", "-e", "instructions:u", "-o"])
+                .arg(&to);
+            cmd.arg("--")
+                .arg(&programs[t.program].exes[1])
+                .current_dir(&b.dir);
+            cmd.env("OP_BENCH_ONLY", name)
+                .env("OP_BENCH_COUNT", calls.to_string());
+            output(&mut cmd, name)?;
+            let text = std::fs::read_to_string(&to).map_err(|e| format!("perf stat: {e}"))?;
+            instructions(&text).ok_or_else(|| format!("{name}: perf stat counted nothing: {text}"))
+        };
+        Ok((name.clone(), Some((run(6000)? - run(2000)?) / 4000.0), None))
+    };
+    compiled.map(of).collect()
 }
 
 /// What `cmd` prints, which must succeed.
@@ -281,7 +319,15 @@ fn build(work: &Path, slean: PathBuf, filter: &str) -> Result<([Build; 2], Vec<P
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let known = ["toolchain", "filter", "rounds", "keep", "write"];
+    let known = [
+        "toolchain",
+        "filter",
+        "rounds",
+        "keep",
+        "write",
+        "costs",
+        "write-costs",
+    ];
     let args = Args::parse(args, &["toolchain", "filter", "rounds", "keep"])?;
     args.check(&known)?;
     let slean = match args.value("toolchain") {
@@ -321,14 +367,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         round(&builds, &programs, Some(&slow), &mut times)?;
     }
+    let write_costs = args.has("write-costs");
+    let counted = match write_costs || args.has("costs") {
+        true => Some(count(&builds[1], &programs, &times)),
+        false => None,
+    };
     if keep.is_none() {
         let _ = std::fs::remove_dir_all(&work);
     }
     report(&times)?;
-    match list {
+    let timed = match list {
         Some(list) => against(&times, &list),
         None => std::fs::write(&list_file, render_list(&times))
             .map_err(|e| format!("{}: {e}", list_file.display())),
+    };
+    let counted = counted.map_or(Ok(()), |now| {
+        crate::costs::check(&repo_root(), crate::costs::OPERATIONS, &now?, write_costs)
+    });
+    let wrong: Vec<String> = [timed, counted]
+        .into_iter()
+        .filter_map(Result::err)
+        .collect();
+    match wrong.is_empty() {
+        true => Ok(()),
+        false => Err(wrong.join("\n")),
     }
 }
 
@@ -422,6 +484,7 @@ mod tests {
         Timed {
             check: [Some("7".into()), Some("7".into())],
             time: [Some(lean), Some(slean)],
+            program: 0,
         }
     }
 

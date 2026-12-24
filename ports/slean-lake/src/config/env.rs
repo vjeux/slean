@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::config::module::{join, join_all};
 use crate::util::native_lib::{path_vars, search_path_string};
 use lean_obj::LString;
 use lean_types::Option as LOption;
@@ -18,11 +19,6 @@ fn get_env(var: &str) -> std::option::Option<String> {
 
 fn path(s: &str) -> FilePath {
     FilePath::mk(LString::new(s))
-}
-
-/// `p / sub` (`mkFilePath [p, sub]`).
-fn join(p: &str, sub: &str) -> String {
-    format!("{p}/{sub}")
 }
 
 fn user_home() -> std::option::Option<String> {
@@ -138,7 +134,7 @@ pub fn cache_of_system_q(home: LOption<FilePath>) -> LOption<Obj> {
 
 fn toolchain_cache(elan: Obj, toolchain: &LString) -> Obj {
     let dir = crate::config::install_path::toolchain_dir(toolchain, elan);
-    let d = join(&join(dir.to_string().as_str(), "lake"), "cache");
+    let d = join_all(dir.to_string().as_str(), &["lake", "cache"]);
     path(&d).into_obj()
 }
 
@@ -299,7 +295,7 @@ pub fn compute(
         Some(c) => Some(c),
         None => user_home
             .as_ref()
-            .map(|h| join(&join(h, slean_base::layout::LAKE_DIR), "config.toml")),
+            .map(|h| join_all(h, &[slean_base::layout::LAKE_DIR, "config.toml"])),
     };
     let trimmed = |var: &str| get_env(var).map(|v| slean_base::chars::trim_ascii(&v).to_string());
     let opt_str = |v: std::option::Option<String>| {

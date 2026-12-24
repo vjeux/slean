@@ -454,6 +454,10 @@ pub struct Usage {
     /// every run).
     #[serde(default)]
     pub load1: Option<f64>,
+    /// How many processors everything else on the machine kept busy during the run, other containers of the host included (spec 004
+    /// FR7: [`crate::machine::Moment::others`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub others: Option<crate::machine::Others>,
     /// spec 004 FR49: the peak summed `Pss_Anon` (KiB) of the run's whole tree, when it was watched
     /// ([`Spec::tree`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -472,6 +476,7 @@ impl Usage {
             instructions: None,
             cycles: None,
             load1: None,
+            others: None,
             pss_anon_kb: None,
         }
     }
@@ -730,6 +735,7 @@ fn run_with(
         };
     }
     let load1 = crate::machine::load_average();
+    let machine = crate::machine::Moment::now();
     let start = Instant::now();
     #[allow(unused_mut)]
     let mut child = cmd
@@ -848,6 +854,7 @@ fn run_with(
     #[cfg(not(unix))]
     let (reaped, user_s, sys_s, max_rss_kb) = (child.wait(), 0.0, 0.0, 0u64);
     let wall = start.elapsed();
+    let machine_end = crate::machine::Moment::now();
     let _ = done_tx.send(());
     let _ = watchdog.join();
     // Make sure nothing the program left behind in its group keeps running.
@@ -914,6 +921,7 @@ fn run_with(
             instructions,
             cycles,
             load1,
+            others: machine.others(machine_end, user_s + sys_s),
             pss_anon_kb,
         },
     })

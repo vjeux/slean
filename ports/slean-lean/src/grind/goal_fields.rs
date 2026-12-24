@@ -230,7 +230,8 @@ impl EGraphSlot {
             }
             for &(addr, kept) in &changes.unint_parents {
                 let now = self.core.unint_parents_of(addr);
-                m = self.fill_parents(m, &self.unint[&addr], kept, now);
+                let e = self.unint.get(&addr).expect("a term with parents");
+                m = self.fill_parents(m, e, kept, now);
             }
             m.into_obj()
         });
@@ -254,11 +255,11 @@ impl EGraphSlot {
             let ops = HeadIndexOps;
             for k in apps {
                 let key = HeadIndexKey::new(k.clone());
-                let a = &self.app_map[&key];
+                let a = self.app_map.get(&key).expect("a key it noted");
                 let h = ops.hash(k.as_obj());
                 let old = raw::find_entry_aux(&ops, &m, h, k.as_obj());
                 let old = old.map_or_else(List::nil, |(_, l)| List::cast_ref(l).clone());
-                let new = a.terms[a.filled as usize..].iter();
+                let new = a.terms.iter_from(a.filled as usize);
                 let list = new.fold(old, |l, t| List::cons(self.term(t).clone(), l));
                 m = raw::insert_aux(&ops, m, h, 1, k.into_obj(), list.into_obj());
                 done.push((key, a.terms.len() as u32));
@@ -266,7 +267,7 @@ impl EGraphSlot {
             m
         });
         gs.modify_field(gs_field::INDICES_FOUND, GoalStateApi::indices_found, |s| {
-            let new = self.indices[indices..].iter();
+            let new = self.indices.iter_from(indices);
             new.fold(s, |s, k| add_key(&HeadIndexOps, s, k.clone().into_obj()))
         });
         gs.modify_field(
@@ -279,7 +280,7 @@ impl EGraphSlot {
             |s| s.ematch().as_obj(),
             |em| {
                 change(em, em_field::PRE_INSTANCES, |s| {
-                    let new = self.instances[instances..].iter();
+                    let new = self.instances.iter_from(instances);
                     new.fold(s, |s, (proof, assignment)| {
                         let i = PreInstance::mk(proof.clone(), assignment.clone());
                         add_key(&PreInstanceOps, s, i.into_obj())
@@ -298,7 +299,7 @@ impl EGraphSlot {
                         let mut m = a.make_mut();
                         let solver = change(m.take(id), INTERNALIZED, |s| {
                             let ops = Static::<ExprPtr>::OPS;
-                            let new = self.hom[hom..].iter().map(|t| self.term(t).clone());
+                            let new = self.hom.iter_from(hom).map(|t| self.term(t).clone());
                             new.fold(s, |s, e| add_key(&ops, s, e.into_obj()))
                         });
                         m.set(id, solver);
@@ -412,9 +413,8 @@ impl EGraphSlot {
                 s.add_app(k.clone(), e.clone());
             }
         });
-        for a in s.app_map.values_mut() {
-            a.filled = a.terms.len() as u32;
-        }
+        s.app_map
+            .change(|_| true, |a| a.filled = a.terms.len() as u32);
         foldl_obj(gs.indices_found(), (), |(), k: &HeadIndex, _: &Obj| {
             s.add_index(k.clone())
         });

@@ -4,7 +4,6 @@
 #![forbid(unsafe_code)]
 
 use super::doc as d;
-use super::types::pos_usize;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{PosRaw, SourceInfo};
@@ -15,11 +14,6 @@ use lean_types::prelude::*;
 
 fn cl(o: &Obj) -> Closure {
     Closure::from_obj(o.clone())
-}
-
-/// `Option Nat` as the column bound of `nameArgWhitespace`.
-fn multiline_of(o: &lean_types::Option<Nat>) -> Option<usize> {
-    o.get().map(|n| n.to_small().unwrap_or(usize::MAX))
 }
 
 /// `skipFn`.
@@ -112,7 +106,7 @@ plain_entries! {
 /// `args multiline`.
 #[lean_obj::lean_export("Lean.Doc.Parser.args")]
 pub fn args(multiline: lean_types::Option<Nat>, c: ParserContext, s: ParserState) -> ParserState {
-    d::args(multiline_of(&multiline), &c, s)
+    d::args(multiline.get(), &c, s)
 }
 
 /// `nameAndArgs multiline`.
@@ -122,7 +116,7 @@ pub fn name_and_args(
     c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    d::name_and_args(multiline_of(&multiline), &c, s)
+    d::name_and_args(multiline.get(), &c, s)
 }
 
 macro_rules! inline_entries {
@@ -235,7 +229,7 @@ pub fn lookahead_unordered_list_indicator(
 #[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString")]
 pub fn block_ctxt_for_doc_string(text: FileMap, start: PosRaw, end: PosRaw) -> BlockCtxt {
     crate::env::raw_fields::read_the_file();
-    d::block_ctxt_for_doc_string(&text, pos_usize(&start), pos_usize(&end))
+    d::block_ctxt_for_doc_string(&text, &start, &end)
 }
 
 /// `ifVersoFn ifVerso ifNotVerso`.

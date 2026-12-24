@@ -30,8 +30,29 @@ pub struct ModuleTask {
     pub timeout: Duration,
 }
 
-/// The output flags of a Lean command line and the extra files Lean writes next to `-o`.
-const OUTPUT_FLAGS: &[&str] = &["-o", "-i", "-c"];
+/// The output flags of a Lean command line, each with the name of its output.
+const OUTPUT_FLAGS: [(&str, &str); 3] = [("-o", "olean"), ("-i", "ilean"), ("-c", "c")];
+
+/// The outputs that a Lean command line asks for: the place of each one's path in it, and its name.
+fn outputs_of(args: &[String]) -> Vec<(usize, &'static str)> {
+    let name = |arg: &String| OUTPUT_FLAGS.into_iter().find(|(flag, _)| flag == arg);
+    let flags = args.iter().take(args.len().saturating_sub(1)).enumerate();
+    flags
+        .filter_map(|(i, arg)| Some((i + 1, name(arg)?.1)))
+        .collect()
+}
+
+/// The files that Lean can write for the output `name` at `path`, by name.
+fn files_of(name: &str, path: &Path) -> Vec<(String, PathBuf)> {
+    match name {
+        // (spec 001 DEC-9: a module of the module system has its IR beside its `.olean`)
+        "olean" => {
+            let file = |part: Part| (part.ext().to_string(), part.beside(path));
+            Part::LEVELS.map(file).into()
+        }
+        _ => vec![(name.to_string(), path.to_path_buf())],
+    }
+}
 
 /// The modules of the Lake project build directory `build` (`.lake/build`) compiled by the
 /// command lines their traces record: (module, LEAN_PATH, arguments after `lean`). Traces
@@ -130,24 +151,10 @@ pub fn compile_spec(
     // The arguments with every output redirected into `dir`.
     let mut args = t.args.clone();
     let mut outs: Vec<(String, PathBuf)> = vec![];
-    for i in 0..args.len().saturating_sub(1) {
-        if OUTPUT_FLAGS.contains(&args[i].as_str()) {
-            let name = match args[i].as_str() {
-                "-o" => "olean",
-                "-i" => "ilean",
-                _ => "c",
-            };
-            let p = dir.join(format!("out.{name}"));
-            args[i + 1] = p.to_string_lossy().to_string();
-            if name == "olean" {
-                // (spec 001 DEC-9: a module of the module system writes its IR beside its `.olean`)
-                for part in Part::LEVELS {
-                    outs.push((part.ext().to_string(), part.beside(&p)));
-                }
-            } else {
-                outs.push((name.to_string(), p));
-            }
-        }
+    for (i, name) in outputs_of(&t.args) {
+        let p = dir.join(format!("out.{name}"));
+        args[i] = p.to_string_lossy().to_string();
+        outs.extend(files_of(name, &p));
     }
     let mut path = std::ffi::OsString::from(lean.parent().unwrap());
     if let Some(p) = std::env::var_os("PATH") {
@@ -326,21 +333,10 @@ fn keep_outputs(
 /// The hashes of the outputs Lake's build wrote for the module (the paths in the arguments).
 fn build_outputs(t: &ModuleTask) -> Result<Vec<(String, String)>, String> {
     let mut out = vec![];
-    for i in 0..t.args.len().saturating_sub(1) {
-        let name = match t.args[i].as_str() {
-            "-o" => "olean",
-            "-i" => "ilean",
-            "-c" => "c",
-            _ => continue,
-        };
-        let p = Path::new(&t.args[i + 1]);
-        let files = match name {
-            "olean" => Part::DATA.map(|part| (part.ext(), part.beside(p))).into(),
-            _ => vec![(name, p.to_path_buf())],
-        };
-        for (name, f) in files {
+    for (i, name) in outputs_of(&t.args) {
+        for (name, f) in files_of(name, Path::new(&t.args[i])) {
             if f.is_file() {
-                out.push((name.to_string(), crate::hash::file(&f)?.hex()));
+                out.push((name, crate::hash::file(&f)?.hex()));
             }
         }
     }
@@ -369,11 +365,20 @@ pub(crate) fn not_the_module(why: &str) -> String {
     format!("(not the reference's module: {why})")
 }
 
+/// What differs between two compilations of one module.
+#[derive(Debug, Default)]
+struct Differences {
+    /// Its outputs, with why.
+    outputs: Vec<String>,
+    /// Its theorems with another proof, where that's all that its `.olean` parts differ in.
+    proofs: Vec<String>,
+}
+
 /// The outputs that differ between two compilations of one module (spec 040 FR58, spec 001
 /// DEC-8): `.olean` parts whose bytes differ are none when `slean_olean::equiv` finds the same
 /// module in the parts kept in `store`, nor an `.ir` or a `.c` whose module's IR differs by the
 /// renumbering alone (spec 001 DEC-9); `.ilean` compares byte for byte.
-fn module_differences(a: &[(String, String)], b: &[(String, String)], store: &Path) -> Vec<String> {
+fn module_differences(a: &[(String, String)], b: &[(String, String)], store: &Path) -> Differences {
     module_differences_with(a, b, store, &crate::olean_store::equivalent_parts)
 }
 
@@ -381,15 +386,18 @@ fn module_differences_with(
     a: &[(String, String)],
     b: &[(String, String)],
     store: &Path,
-    open: &dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> Result<(), String>,
-) -> Vec<String> {
+    open: crate::olean_store::Compare<'_>,
+) -> Differences {
     use crate::olean_store::Verdict;
     let differ = differing_outputs(a, b);
     if !differ
         .iter()
         .any(|n| n.starts_with("olean") || n == "ir" || n == "c")
     {
-        return differ;
+        return Differences {
+            outputs: differ,
+            proofs: vec![],
+        };
     }
     let as_map = |v: &[(String, String)]| -> std::collections::BTreeMap<String, String> {
         v.iter()
@@ -417,7 +425,7 @@ fn module_differences_with(
             };
         }
         match &verdict {
-            Some(Verdict::Equivalent) if n.starts_with("olean") => None,
+            Some(Verdict::Equivalent(_)) if n.starts_with("olean") => None,
             Some(Verdict::Different(why)) if n.starts_with("olean") => Some(not_the_module(why)),
             Some(Verdict::Unknown) if n.starts_with("olean") => Some(NOT_KEPT.into()),
             _ => Some(String::new()),
@@ -433,9 +441,14 @@ fn module_differences_with(
         }
     }
     let line = |(of, why): (Vec<String>, String)| format!("{} {why}", of.join(", "));
-    out.into_iter()
-        .map(|d| line(d).trim_end().to_string())
-        .collect()
+    let outputs = out.into_iter().map(|d| line(d).trim_end().to_string());
+    Differences {
+        outputs: outputs.collect(),
+        proofs: match verdict {
+            Some(Verdict::Equivalent(proofs)) => proofs,
+            _ => vec![],
+        },
+    }
 }
 
 /// spec 001 DEC-9: whether the two compilations' IR is the same up to the renumbering
@@ -500,16 +513,9 @@ pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, Strin
     let r = compile(ctx, t, false)?;
     let lake = build_outputs(t)?;
     let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Elab,
-        status: Status::NotRun,
-        detail: String::new(),
-        decline_reason: None,
         reference_ok: Some(true),
-        reference_detail: String::new(),
-        reference_verdict: None,
         reference_usage: Some(r.usage),
-        slean_usage: None,
+        ..ItemResult::new(&item.id, Mode::Elab)
     };
     let differ = differing_outputs(&r.outputs, &lake);
     if !differ.is_empty() {
@@ -545,15 +551,17 @@ pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, Strin
     }
     let store = ctx.work.join("olean-store");
     let mut differ = module_differences(&r.outputs, &s.outputs, &store);
-    if differ.iter().any(|d| d.ends_with(NOT_KEPT)) {
+    if differ.outputs.iter().any(|d| d.ends_with(NOT_KEPT)) {
         // spec 040 FR58: a side ran before its parts were kept: both run again, once.
         let r2 = compile_with(ctx, t, false, true)?;
         let s2 = compile_with(ctx, t, true, true)?;
         differ = module_differences(&r2.outputs, &s2.outputs, &store);
     }
-    if !differ.is_empty() {
-        problems.push(format!("outputs differ: {}", differ.join(", ")));
+    if !differ.outputs.is_empty() {
+        let outputs = differ.outputs.join(", ");
+        problems.push(format!("outputs differ: {outputs}"));
     }
+    res.other_proofs = differ.proofs;
     if problems.is_empty() {
         res.status = Status::Pass;
     } else {
@@ -616,7 +624,8 @@ mod tests {
     /// spec 040 FR58 (spec 001 DEC-8): a module's `.olean` parts whose bytes differ are no
     /// difference when they open as the same module, one naming why when not, and one asking
     /// for another run when a side's parts were not kept; `.ilean` still compares byte for byte
-    /// (positive control: identical outputs differ nowhere). What differs for one reason is said once.
+    /// (positive control: identical outputs differ nowhere). What differs for one reason is said once. The theorems with
+    /// another proof are no difference, and named.
     #[test]
     fn module_olean_parts_compare_as_modules() {
         let store =
@@ -630,20 +639,27 @@ mod tests {
         }
         let r = outs(&[("olean", "b01"), ("olean.private", "b03"), ("ilean", "1")]);
         let s = outs(&[("olean", "b02"), ("olean.private", "b04"), ("ilean", "2")]);
-        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(());
+        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(vec!["t".to_string()]);
         let other = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Err("decl x".to_string());
-        assert_eq!(module_differences_with(&r, &s, &store, &same), ["ilean"]);
+        let d = module_differences_with(&r, &s, &store, &same);
         assert_eq!(
-            module_differences_with(&r, &s, &store, &other),
+            (d.outputs, d.proofs),
+            (vec!["ilean".into()], vec!["t".into()])
+        );
+        let d = module_differences_with(&r, &s, &store, &other);
+        assert_eq!(
+            d.outputs,
             [
                 "ilean",
                 "olean, olean.private (not the reference's module: decl x)"
             ]
         );
+        assert!(d.proofs.is_empty());
         let unkept = outs(&[("olean", "ffff"), ("olean.private", "b03"), ("ilean", "1")]);
         let d = module_differences_with(&r, &unkept, &store, &same);
-        assert_eq!(d, [format!("olean {NOT_KEPT}")]);
-        assert!(module_differences_with(&r, &r, &store, &other).is_empty());
+        assert_eq!(d.outputs, [format!("olean {NOT_KEPT}")]);
+        let d = module_differences_with(&r, &r, &store, &other);
+        assert!(d.outputs.is_empty() && d.proofs.is_empty());
     }
 
     /// spec 001 DEC-9: a module's C (or `.ir`) whose bytes differ is no difference only when the
@@ -665,18 +681,56 @@ mod tests {
             .unwrap_or(store);
         let h = crate::hash::bytes(&olean).hex();
         crate::olean_store::put(&h, &olean);
-        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(());
+        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(vec![]);
         let r = outs(&[("olean", &h), ("c", "c01")]);
         let s = outs(&[("olean", &h), ("c", "c02")]);
-        let d = module_differences_with(&r, &s, &store, &same);
+        let d = module_differences_with(&r, &s, &store, &same).outputs;
         assert_eq!(d.len(), 1, "{d:?}");
         assert!(
             d[0].starts_with("c (") && d[0].contains("byte for byte"),
             "{d:?}"
         );
         let unkept = outs(&[("olean", "ffff"), ("c", "c02")]);
-        let d = module_differences_with(&r, &unkept, &store, &same);
+        let d = module_differences_with(&r, &unkept, &store, &same).outputs;
         assert!(d.contains(&"c".to_string()), "{d:?}");
+    }
+
+    /// spec 040 FR58: of what Lake's build of a module wrote, every file is held against what the reference writes when it
+    /// compiles the module again, its IR beside its `.olean` too. (Until Dec 24, 2026 the IR was left out there, and the
+    /// reference counted as another one than itself in each of Mathlib's modules.)
+    #[test]
+    fn lake_s_files_of_a_module_are_those_of_a_compilation() {
+        let dir = std::env::temp_dir().join(format!("slean-modules-files-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let at = |name: &str| dir.join(format!("A.{name}")).to_string_lossy().to_string();
+        let args = [
+            "A.lean",
+            "-o",
+            &at("olean"),
+            "-i",
+            &at("ilean"),
+            "-c",
+            &at("c"),
+        ];
+        let t = ModuleTask {
+            module: "A".into(),
+            lean_path: String::new(),
+            args: args.map(String::from).into(),
+            env: vec![],
+            inputs: vec![],
+            timeout: Duration::ZERO,
+        };
+        let parts = Part::LEVELS.map(Part::ext);
+        let written: Vec<&str> = parts.into_iter().chain(["ilean", "c"]).collect();
+        for name in &written {
+            std::fs::write(at(name), name).unwrap();
+        }
+        let names = |files: Vec<(String, String)>| files.into_iter().map(|(name, _)| name);
+        let found: Vec<String> = names(build_outputs(&t).unwrap()).collect();
+        assert_eq!(found, written);
+        std::fs::remove_file(at("ir")).unwrap();
+        assert!(!names(build_outputs(&t).unwrap()).any(|name| name == "ir"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -104,7 +104,7 @@ pub fn message_ordering_apply(mode: MessageOrdering, msgs: List<LString>) -> Lis
         MessageOrdering::Exact => msgs,
         MessageOrdering::Sorted => {
             let mut v: Vec<LString> = msgs.iter().cloned().collect();
-            v.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+            v.sort_by(|a, b| a.as_bytes().cmp(b.as_bytes()));
             List::from_vec(v)
         }
     }

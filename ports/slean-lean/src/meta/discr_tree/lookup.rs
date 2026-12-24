@@ -7,6 +7,7 @@
 use super::basic::key_lt;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::compat::{CompatTrieView as TrieView, discr_trie_force, discr_trie_view};
+use lean_types::derive_hand::const_key_hash;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{FVarId, Literal, LiteralApi as _};
 use lean_types::lean::meta::discr_tree::types::{
@@ -23,6 +24,8 @@ use std::rc::Rc;
 pub trait KeyObjects: MetaForm {
     /// The name `n`.
     fn name_obj(&mut self, n: Self::Name) -> Name;
+    /// Its hash.
+    fn name_hash(&self, n: Self::Name) -> u64;
     /// The variable `x`; one that Lean doesn't know has a name that no variable of Lean's has.
     fn fvar_obj(&mut self, x: Self::FVar) -> FVarId;
     /// The field `i` of a projection.
@@ -148,6 +151,19 @@ impl<E: Copy> Todo<E> {
     }
 }
 
+/// `d.root.find? k`. (Of a constant's key, as most are, an object is made only where the tree has one with its hash.)
+fn find_root<'d, M: KeyObjects, V: Value>(
+    m: &mut M,
+    d: &'d DiscrTree<V>,
+    k: &KeyOf<M>,
+) -> Option<&'d Trie<V>> {
+    let &K::Const(n, arity) = k else {
+        return d.root().find(&key_obj(m, k));
+    };
+    let h = const_key_hash(m.name_hash(n), arity as u64);
+    d.root().find_by(h, |stored| *stored == key_obj(m, k))
+}
+
 /// `getStarResult d`
 fn star_result<V: Value>(d: &DiscrTree<V>) -> Vec<V> {
     let mut result = Vec::new();
@@ -222,8 +238,7 @@ fn match_core<M: KeyObjects, V: Value>(
     m.with_transparency(Transparency::Reducible, |m| {
         let mut result = star_result(d);
         let (k, e) = lookup_key(m, e, true, true)?;
-        let ko = key_obj(m, &k);
-        if let Some(c) = d.root().find(&ko) {
+        if let Some(c) = find_root(m, d, &k) {
             let todo = Todo(None).with_args(m, &k, e);
             match_loop(m, todo, c, &mut result)?;
         }
@@ -273,8 +288,7 @@ fn may_match_prefix<M: KeyObjects, V: Value>(m: &mut M, d: &DiscrTree<V>, k: Key
             K::Proj(s, i, _) => K::Proj(s, i, n),
             k => k,
         };
-        let k = key_obj(m, &k);
-        d.root().find(&k).is_some()
+        find_root(m, d, &k).is_some()
     })
 }
 
@@ -287,8 +301,7 @@ pub fn matches_liberal<M: KeyObjects, V: Value>(
     m.with_transparency(Transparency::Reducible, |m| {
         let mut result = star_result(d);
         let (k, n) = discr::root_key(m, e)?;
-        let k = key_obj(m, &k);
-        if let Some(c) = d.root().find(&k) {
+        if let Some(c) = find_root(m, d, &k) {
             all_values(c, &mut result);
         }
         Ok((result, n))
@@ -322,8 +335,7 @@ pub fn unifiers<M: KeyObjects, V: Value>(
             });
         }
         let mut result = star_result(d);
-        let ko = key_obj(m, &k);
-        if let Some(c) = d.root().find(&ko) {
+        if let Some(c) = find_root(m, d, &k) {
             let todo = Todo(None).with_args(m, &k, e);
             unify_loop(m, 0, todo, c, &mut result)?;
         }

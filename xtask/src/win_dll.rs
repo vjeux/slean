@@ -334,7 +334,8 @@ fn image_data_symbols(
 fn run(cc: &str, args: &[String], what: &str, rsp: &Path) -> Result<(), String> {
     let mut c = Command::new(cc);
     if args.iter().map(|a| a.len() + 3).sum::<usize>() > 8_000 {
-        std::fs::write(rsp, response_file(args)).map_err(|e| format!("{}: {e}", rsp.display()))?;
+        std::fs::write(rsp, slean_base::response::text(args))
+            .map_err(|e| format!("{}: {e}", rsp.display()))?;
         c.arg(format!("@{}", rsp.display()));
     } else {
         c.args(args);
@@ -345,23 +346,6 @@ fn run(cc: &str, args: &[String], what: &str, rsp: &Path) -> Result<(), String> 
     } else {
         Err(format!("spec 035 FR10: linking {what} failed ({s})"))
     }
-}
-
-/// A response file of `args` as the C compiler driver reads one (GNU style, the tokenizer
-/// `shared_lib`'s expansion mirrors): one argument a line, each backslash, quote and white space
-/// escaped with a backslash.
-pub fn response_file(args: &[String]) -> String {
-    let mut s = String::new();
-    for a in args {
-        for ch in a.chars() {
-            if matches!(ch, '\\' | '"' | '\'') || ch.is_whitespace() {
-                s.push('\\');
-            }
-            s.push(ch);
-        }
-        s.push('\n');
-    }
-    s
 }
 
 /// The five DLLs and their import libraries, written to `dir` (the main DLL as `main_out`), from
@@ -625,25 +609,6 @@ mod tests {
         assert_eq!(
             import_library("libleanshared_2.dll"),
             "libleanshared_2.dll.a"
-        );
-    }
-
-    /// spec 035 FR10: the main DLL's response file reads back as its arguments: Windows paths'
-    /// backslashes, spaces and quotes escaped for the driver's GNU tokenizer.
-    #[test]
-    fn response_files_escape_what_the_driver_splits_on() {
-        let args: Vec<String> = [
-            r"C:\Program Files\llvm\lib\a.o",
-            "-Wl,--out-implib,x.dll.a",
-            "say \"hi\"",
-            "it's",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
-        assert_eq!(
-            crate::shared_lib::split_response(&response_file(&args)),
-            args
         );
     }
 }

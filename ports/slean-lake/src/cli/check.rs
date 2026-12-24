@@ -532,7 +532,7 @@ type Name = lean_types::init::prelude::Name;
 type KernelMap = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, Obj>;
 
 fn str_cmp(a: &LString, b: &LString) -> std::cmp::Ordering {
-    a.as_str().as_bytes().cmp(b.as_str().as_bytes())
+    a.as_bytes().cmp(b.as_bytes())
 }
 
 fn names(ctx: &Obj, i: usize) -> LArray<Name> {

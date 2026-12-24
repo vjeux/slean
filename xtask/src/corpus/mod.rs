@@ -17,6 +17,7 @@ pub mod closure;
 pub mod compare;
 pub mod equiv;
 pub mod golden;
+pub mod local;
 pub mod manifest;
 pub mod modules;
 pub mod oleandiff;
@@ -145,6 +146,14 @@ struct CorpusArgs {
     /// (default $SLEAN_CORPUS_DIR, else ~/.cache/slean-corpus).
     #[arg(long)]
     cache: Option<PathBuf>,
+    /// FR113: Git repositories on this machine, or directories that hold some: every source comes from
+    /// them, and nothing is fetched.
+    #[arg(long)]
+    sources: Vec<PathBuf>,
+    /// FR113: a Mathlib workspace that the reference built on this machine, its packages too: every
+    /// package on Mathlib is moved to its commit and built on it.
+    #[arg(long)]
+    mathlib: Option<PathBuf>,
     /// Report directory (default <cache>/reports/<tier>-<UTC time>); for `import`, the manifest
     /// to write.
     #[arg(long)]
@@ -605,6 +614,7 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
     let prep_cache = cache.clone();
     let prep_ref = reference.clone();
     let prep_out = out.clone();
+    let local = local::Local::of(&a.sources, a.mathlib.as_deref())?;
     let fetch_jobs = a.fetch_jobs.max(1);
     let preparer = std::thread::spawn(move || {
         let next = std::sync::atomic::AtomicUsize::new(0);
@@ -626,7 +636,7 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
                         }
                         let p = &pkgs[i];
                         let logs = prep_out.join(p.key());
-                        let r = prepare::prepare(p, &prep_cache, &prep_ref, &logs);
+                        let r = prepare::prepare(p, &prep_cache, &prep_ref, &logs, local.as_ref());
                         if tx.send((i, r)).is_err() {
                             break;
                         }
@@ -863,10 +873,9 @@ fn run_package(
     }
     if let Some(r) = &prepared.mathlib_retargeted_from {
         res.notes.push(format!(
-            "the workspace pins Mathlib {}; both sides build with Mathlib {} ({}) and its cache",
+            "the workspace pins Mathlib {}; both sides build with Mathlib {}",
             &r[..12.min(r.len())],
-            slean_base::lean_release::TAG,
-            &prepare::MATHLIB_REV[..12]
+            prepare::mathlib_pin(&prepared.base.join(&prepared.workspace_rel)).unwrap_or_default()
         ));
     }
     if a.prepare_only {

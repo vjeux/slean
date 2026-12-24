@@ -91,26 +91,24 @@ fn serve_builds_the_imports_of_an_opened_file() {
                 "params": {"textDocument": {"uri": file_uri, "languageId": "lean4",
                                             "version": 1, "text": opened}}}),
     );
-    // The file is done when a `$/lean/fileProgress` notification reports nothing left.
+    // The answer comes after the file's last diagnostics (spec 031 FR98).
+    send(
+        &mut stdin,
+        &json!({"jsonrpc": "2.0", "id": 3, "method": "textDocument/waitForDiagnostics",
+                "params": {"uri": file_uri, "version": 1}}),
+    );
     let start = Instant::now();
     let mut diagnostics = Vec::new();
     let mut done = false;
     while !done && start.elapsed() < Duration::from_secs(120) {
         let Some(msg) = recv(&mut stdout) else { break };
-        match msg.get("method").and_then(Value::as_str) {
-            Some("textDocument/publishDiagnostics") => {
-                diagnostics = msg["params"]["diagnostics"]
-                    .as_array()
-                    .cloned()
-                    .unwrap_or_default();
-            }
-            Some("$/lean/fileProgress") => {
-                done = msg["params"]["processing"]
-                    .as_array()
-                    .is_some_and(|a| a.is_empty());
-            }
-            _ => {}
+        if msg["method"] == "textDocument/publishDiagnostics" {
+            diagnostics = msg["params"]["diagnostics"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
         }
+        done = msg["id"] == 3 && msg.get("result").is_some();
     }
     send(
         &mut stdin,

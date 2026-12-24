@@ -38,22 +38,24 @@ const LIMIT: Duration = Duration::from_secs(15);
 /// quick case and `isType` 47,399, and `exact?` over all of Mathlib takes nearly twice as long.
 /// v4.35.0's own counts: its `isProofQuick` gives up on a type like `motive t`, which v4.36.0's answers, so
 /// `isProof` and `getLevel` are asked more often.
-const QUESTIONS: [(&str, u64); 16] = [
-    ("inferType", 230_143),
-    ("isDefEq(mvars)", 132_738),
-    ("whnf", 75_985),
-    ("getLevel", 65_138),
-    ("synthInstance?", 30_154),
-    ("isDefEq", 27_645),
+const QUESTIONS: [(&str, u64); 18] = [
+    ("inferType", 209_864),
+    ("isDefEq(mvars)", 124_547),
+    ("whnf", 45_734),
+    ("getLevel", 41_174),
+    ("synthInstance?", 29_496),
+    ("mkAppM and the like", 27_723),
+    ("isDefEq", 27_351),
     ("typeFormerTypeLevel", 9_603),
     ("isProp", 6_448),
-    ("unfoldDefinition?", 5_392),
-    ("isProof", 4_568),
+    ("unfoldDefinition?", 5_326),
+    ("isProof", 4_557),
     ("isType", 2_165),
-    ("getFunInfo", 1_733),
+    ("getFunInfo", 1_730),
     ("reduceRecMatcher?", 1_494),
     ("checkedAssign", 802),
     ("whnfCore", 348),
+    ("abstractMVars", 321),
     ("reduceMatcher?", 20),
 ];
 
@@ -447,7 +449,7 @@ mod tests {
         let rare = log(&[("whnfCore", 900), ("a new kind", 900)]);
         assert_eq!(asked_too_often(&rare), Vec::<String>::new());
         let lost = log(&[
-            ("whnf", 75_234),
+            ("whnf", 45_234),
             ("unfoldDefinition?", 87_491),
             ("isType", 47_399),
             ("a new kind", 5_000),

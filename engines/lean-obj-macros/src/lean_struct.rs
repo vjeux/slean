@@ -787,6 +787,8 @@ fn structure(
     let (state, carries) = (opts.state, opts.carries);
     let leave = leave_fn(carries || !gs.is_empty(), |o| leave_fields(o, fields));
     let (no, ss) = (layout.num_objs, layout.scalar_size);
+    let no8 = u8::try_from(no)
+        .map_err(|_| syn::Error::new(name.span(), "a structure has at most 255 object fields"))?;
     let c = format_ident!("c");
     let m = format_ident!("m");
     let v = format_ident!("v");
@@ -817,9 +819,9 @@ fn structure(
         impls.extend(quote! {
             #[inline]
             fn #fid(&self) -> #rt {
-                let #c = match self.obj().ctor() {
-                    Some(c) if c.tag() == 0 && c.has_shape(#no, #ss) => c,
-                    _ => ::lean_obj::obj::not_a(stringify!(#name), self.obj()),
+                let #c = match self.obj().ctor_of(0, #no8, #ss) {
+                    Some(c) => c,
+                    None => ::lean_obj::obj::not_a(stringify!(#name), self.obj()),
                 };
                 #rd
             }
@@ -896,8 +898,7 @@ fn structure(
             type View<'a> = #view<'a, #(#gs),*>;
             fn view(o: &::lean_obj::Obj) -> #view<'_, #(#gs),*> {
                 let #c = o
-                    .ctor()
-                    .filter(|c| c.tag() == 0 && c.has_shape(#no, #ss))
+                    .ctor_of(0, #no8, #ss)
                     .unwrap_or_else(|| {
                         panic!(
                             concat!(stringify!(#name), ": not a ", stringify!(#name), ": {:?}"),
@@ -907,9 +908,9 @@ fn structure(
                 #view { #(#fids: #reads,)* _p: ::core::marker::PhantomData }
             }
             fn matches(o: &::lean_obj::Obj) -> bool {
-                o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(#no, #ss))
+                o.ctor_of(0, #no8, #ss).is_some()
             }
-            const STRUCTURE: (u8, usize) = (#no as u8, #ss);
+            const STRUCTURE: (u8, usize) = (#no8, #ss);
             const STATE: u8 = #state;
             const CARRIES: bool = #carries #(|| <#gs as ::lean_obj::Value>::CARRIES)*;
             #leave
@@ -967,6 +968,8 @@ mod tests {
                 "{body}"
             );
             assert!(!body.contains("panic !"), "{body}");
+            // (one comparison: the kind and the number of fields)
+            assert!(body.contains(". ctor_of (0 , 2u8 , 0usize)"), "{body}");
         }
         // The constructor too (its definition: the trait's declaration comes first).
         let at = s.rfind("fn mk (").unwrap_or_else(|| panic!("mk: {s}"));

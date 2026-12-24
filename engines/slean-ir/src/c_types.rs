@@ -76,7 +76,11 @@ pub fn refused(sym: &str, d: &impl Callable) -> Option<String> {
 /// Whether `given`, as [`declared`] writes it, and `has`, `lean.h`'s, are one type of C's.
 fn one_type(given: &str, has: &str) -> bool {
     // (`size_t` and `uint64_t` are but on macOS)
-    let c = |ty: &str| match cfg!(target_vendor = "apple") {
+    let macos = match crate::jit::objects_for() {
+        Some(target) => target.contains("apple"),
+        None => cfg!(target_vendor = "apple"),
+    };
+    let c = |ty: &str| match macos {
         true => ty.to_string(),
         false => ty.replace("size_t", "uint64_t"),
     };

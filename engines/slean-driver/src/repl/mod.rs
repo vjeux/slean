@@ -469,9 +469,12 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             if index(&env, state.cmd_states.len()).is_none() {
                 return Ok(error_value("Unknown environment."));
             }
-            pickle::pickle_command(&state.cmd_states[i_env(&env, state)], &pickle_to)
-                .map_err(io_uncaught)?;
-            Ok(jobj(vec![("env", jnat(env))]))
+            let snapshot = &state.cmd_states[i_env(&env, state)];
+            let refused = pickle::pickle_command(snapshot, &pickle_to).map_err(io_uncaught)?;
+            Ok(match refused {
+                Some(why) => error_value(&why),
+                None => jobj(vec![("env", jnat(env))]),
+            })
         }
         Input::UnpickleEnvironment { unpickle_env_from } => {
             let s = pickle::unpickle_command(&unpickle_env_from).map_err(io_uncaught)?;
@@ -488,8 +491,10 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             }
             let i = index(&proof_state, state.proof_states.len()).expect("known");
             let p = state.proof_states[i].clone();
-            pickle::pickle_proof(&p, &pickle_to).map_err(io_uncaught)?;
-            tactic::create_proof_step_response(state, p, None)
+            match pickle::pickle_proof(&p, &pickle_to).map_err(io_uncaught)? {
+                Some(why) => Ok(error_value(&why)),
+                None => tactic::create_proof_step_response(state, p, None),
+            }
         }
         Input::UnpickleProofState {
             unpickle_proof_state_from,

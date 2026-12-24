@@ -390,3 +390,32 @@ fn closure_scalar_context_is_boxed() {
     }
     release([ctx, st]);
 }
+
+/// spec 003 FR31: Lean's runtime reads a function's code and its arguments of the object that's applied, so one that is no
+/// function, as a module's file can have in place of one, isn't applied. (A scalar is a proof, which is its own application.)
+#[test]
+fn only_a_function_is_applied() {
+    type Applied<'a> = &'a dyn Fn(&Closure) -> Obj;
+    let a = || Obj::boxed(3);
+    let applied: [Applied<'_>; 6] = [
+        &|f| f.apply1(a()),
+        &|f| f.apply2(a(), a()),
+        &|f| f.apply3(a(), a(), a()),
+        &|f| f.apply4(a(), a(), a(), a()),
+        &|f| f.apply(vec![a(); 5]),
+        &|f| {
+            // SAFETY: `IO` has no arguments of its own.
+            let mut io: Io<'_> = unsafe { FromArgs::from_args(&[]) };
+            f.call(&mut io, vec![a()]).unwrap()
+        },
+    ];
+    for (i, apply) in applied.into_iter().enumerate() {
+        if i < 5 {
+            assert_eq!(apply(&Closure::from_obj(Obj::boxed(0))).unbox(), Some(0));
+        }
+        let what = std::panic::AssertUnwindSafe(|| apply(&Closure::from_obj(state(1))));
+        let said = std::panic::catch_unwind(what).unwrap_err();
+        let said = said.downcast_ref::<String>().unwrap();
+        assert!(said.starts_with("function: not a function"), "{i}: {said}");
+    }
+}

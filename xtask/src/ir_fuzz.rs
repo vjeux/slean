@@ -2388,8 +2388,108 @@ fn gen_state_in_cells_case(rng: &mut Random, idx: usize) -> String {
     format!("{src}def main (args : List String) : IO Unit := do\n{main}")
 }
 
+/// Family 24: natural numbers compared, and what is done with them where the comparison holds and where it doesn't: sums
+/// that have just room, or not, a number that a join point gets from several sides, numbers kept and counted on both, loops
+/// from one to the other. They lie around the largest small number, 2^63 - 1, and around 2^64.
+fn gen_compared_numbers_case(rng: &mut Random, idx: usize) -> String {
+    const STEPS: [&str; 7] = ["1", "2", "3", "4", "100", "(2 ^ 62)", "(2 ^ 63 - 1)"];
+    fn compare(rng: &mut Random, vars: &[String]) -> String {
+        let side = |rng: &mut Random| match rng.below(4) {
+            0 => format!("{} + {}", rng.pick(vars), rng.pick(&STEPS)),
+            1 if rng.chance(1, 3) => rng
+                .pick(&["0", "7", "(2 ^ 63 - 1)", "(2 ^ 64)"])
+                .to_string(),
+            _ => rng.pick(vars).clone(),
+        };
+        let (a, b) = (side(rng), side(rng));
+        format!("{a} {} {b}", rng.pick(&["<", "<", "≤", "=", ">", "≥", "≠"]))
+    }
+    /// A number made of `vars`.
+    fn number(rng: &mut Random, vars: &[String]) -> String {
+        let (a, b) = (rng.pick(vars).clone(), rng.pick(vars).clone());
+        match rng.below(9) {
+            4 => format!("({a} - {})", rng.pick(&STEPS)),
+            5 => format!("({a} {} {b})", rng.pick(&["+", "-", "*", "/", "%"])),
+            6 => format!("(xs.getD {a} {b})"),
+            7 => format!("({a} * {})", rng.pick(&["2", "3", "1000"])),
+            8 => a,
+            _ => format!("({a} + {})", rng.pick(&STEPS)),
+        }
+    }
+    /// A list made of `vars`, by comparisons.
+    fn list(rng: &mut Random, vars: &mut Vec<String>, depth: usize) -> String {
+        if depth == 0 || rng.chance(1, 6) {
+            let items: Vec<String> = (0..1 + rng.below(4)).map(|_| number(rng, vars)).collect();
+            return format!("[{}]", items.join(", "));
+        }
+        let known = vars.len();
+        let is = compare(rng, vars);
+        let v = format!("v{known}");
+        let s = match rng.below(4) {
+            // a join point's number, from two or three sides
+            0 | 1 => {
+                let (yes, mut no) = (number(rng, vars), number(rng, vars));
+                if rng.chance(1, 2) {
+                    let (is, yes) = (compare(rng, vars), number(rng, vars));
+                    no = format!("if {is} then {yes} else {no}");
+                }
+                vars.push(v.clone());
+                let rest = list(rng, vars, depth - 1);
+                format!("let {v} := if {is} then {yes} else {no}\n  {rest}")
+            }
+            2 => {
+                let n = number(rng, vars);
+                vars.push(v.clone());
+                let rest = list(rng, vars, depth - 1);
+                format!("let {v} := {n}\n  {rest}")
+            }
+            _ => {
+                let yes = list(rng, vars, depth - 1);
+                vars.truncate(known);
+                let no = list(rng, vars, depth - 1);
+                format!("(if {is} then\n  {yes}\n  else\n  {no})")
+            }
+        };
+        vars.truncate(known);
+        s
+    }
+    let mut src = String::new();
+    let mut row = Vec::new();
+    for f in 0..3 {
+        let mut vars = ["x", "y", "z"].map(String::from).to_vec();
+        let once = list(rng, &mut vars, 4);
+        let vars = ["i", "n", "z"].map(String::from);
+        let (is, step) = (compare(rng, &vars[..2]), number(rng, &vars[..2]));
+        let (sum, last) = (number(rng, &vars), number(rng, &vars));
+        src.push_str(&format!(
+            "@[noinline] def once{f} (xs : Array Nat) (x y z : Nat) : List Nat :=\n  {once}\n\
+             @[noinline] def loop{f} (xs : Array Nat) (n i z : Nat) : Nat → Nat\n  | 0 => {last}\n\
+             \x20 | fuel + 1 => if {is} then loop{f} xs n {step} (z + {sum}) fuel else {last}\n\n"
+        ));
+        row.push(format!("once{f} xs x y z"));
+        row.push(format!("[loop{f} xs y x z 6]"));
+    }
+    let edges = "0, 1, 3, 7, 2 ^ 62, 2 ^ 63 - 3, 2 ^ 63 - 2, 2 ^ 63 - 1, 2 ^ 63, 2 ^ 63 + 1, 2 ^ 64 - 1, 2 ^ 64, 2 ^ 64 + 2, \
+                 2 ^ 130, 5000000001, 5000000004";
+    format!(
+        "set_option linter.unusedVariables false\n\
+         {src}@[noinline] def edges (k : Nat) : Array Nat := #[{edges}].map fun x => if k = 0 then x else x + k\n\
+         def main (args : List String) : IO Unit := do\n\
+         \x20 let ns := edges args.length\n\
+         \x20 for i in [0:ns.size] do\n\
+         \x20   let mut h : UInt64 := 7\n\
+         \x20   for j in [0:ns.size] do\n\
+         \x20     let (x, y, z, xs) := (ns[i]!, ns[j]!, ns[(i * 5 + j * 3) % ns.size]!, #[4, ns[(i + j) % 4]!, 2 ^ 63 - 1, ns[j]!])\n\
+         \x20     let row := [{}]\n\
+         \x20     h := mixHash h (hash (toString row))\n\
+         \x20     if j = (i * 7 + {idx}) % ns.size then IO.println s!\"compared_{idx}: {{x}} {{y}} {{z}} {{row}}\"\n\
+         \x20   IO.println s!\"compared_{idx}: {{i}} {{h}}\"\n",
+        row.join(", ")
+    )
+}
+
 /// The families, by number.
-const FAMILIES: [fn(&mut Random, usize) -> String; 24] = [
+const FAMILIES: [fn(&mut Random, usize) -> String; 25] = [
     gen_nat_facts_case,
     gen_int_uint_float_case,
     gen_array_flat_string_case,
@@ -2414,6 +2514,7 @@ const FAMILIES: [fn(&mut Random, usize) -> String; 24] = [
     gen_arities_case,
     gen_last_applications_case,
     gen_state_in_cells_case,
+    gen_compared_numbers_case,
 ];
 
 /// How many families there are: [`FAMILIES`], and the last one, the calls of every C function that slean knows

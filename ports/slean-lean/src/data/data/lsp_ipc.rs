@@ -276,11 +276,11 @@ fn option_array_inst(inst: Obj) -> FromJson<Obj> {
 }
 
 fn string_set_contains(s: &TreeSet<LString>, k: &LString) -> bool {
-    s.contains(|a: &LString, b: &LString| a.as_str().cmp(b.as_str()), k)
+    s.contains(|a: &LString, b: &LString| a.as_bytes().cmp(b.as_bytes()), k)
 }
 
 fn string_set_insert(s: TreeSet<LString>, k: LString) -> TreeSet<LString> {
-    s.insert(|a: &LString, b: &LString| a.as_str().cmp(b.as_str()), k)
+    s.insert(|a: &LString, b: &LString| a.as_bytes().cmp(b.as_bytes()), k)
 }
 
 /// `Ipc.collectDiagnostics waitForDiagnosticsId target version`: the accumulated diagnostics of

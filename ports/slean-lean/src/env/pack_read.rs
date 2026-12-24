@@ -86,9 +86,9 @@ struct Memo {
     exprs: Table<Expr>,
     values: Table<Obj>,
     consts: Table<ConstantInfo>,
-    level_lists: HashMap<u32, List<Level>>,
-    mdatas: HashMap<u32, KVMap>,
-    syntax: HashMap<u32, Syntax>,
+    level_lists: Table<List<Level>>,
+    mdatas: Table<KVMap>,
+    syntax: Table<Syntax>,
     /// Whether a name of the pack is one of [`DEFERRED_EXTS`], by id.
     deferred_names: HashMap<u32, bool>,
     /// Keeps the process-wide [`SharedMemo`] alive in [`SHARED_MEMOS`] while this memo is open;
@@ -96,19 +96,44 @@ struct Memo {
     _shared_owner: Option<Arc<SharedMemo>>,
 }
 
+/// How many rows a pack has of each table of a [`Memo`], in their order there.
+type Sizes = [usize; 10];
+
 impl Memo {
-    /// An empty memo of the same tables' sizes.
-    fn emptied(&self) -> Memo {
+    /// An empty memo of one thread's own.
+    fn own(sizes: Sizes) -> Memo {
+        fn table<T: Value>(len: usize) -> Table<T> {
+            Table::Local(Lazy::new(len))
+        }
         Memo {
-            strs: Table::Local(Lazy::new(self.strs.len())),
-            nats: Table::Local(Lazy::new(self.nats.len())),
-            names: Table::Local(Lazy::new(self.names.len())),
-            levels: Table::Local(Lazy::new(self.levels.len())),
-            exprs: Table::Local(Lazy::new(self.exprs.len())),
-            values: Table::Local(Lazy::new(self.values.len())),
-            consts: Table::Local(Lazy::new(self.consts.len())),
+            strs: table(sizes[0]),
+            nats: table(sizes[1]),
+            names: table(sizes[2]),
+            levels: table(sizes[3]),
+            exprs: table(sizes[4]),
+            values: table(sizes[5]),
+            consts: table(sizes[6]),
+            level_lists: table(sizes[7]),
+            mdatas: table(sizes[8]),
+            syntax: table(sizes[9]),
             ..Default::default()
         }
+    }
+
+    /// An empty memo of the same tables' sizes.
+    fn emptied(&self) -> Memo {
+        Memo::own([
+            self.strs.len(),
+            self.nats.len(),
+            self.names.len(),
+            self.levels.len(),
+            self.exprs.len(),
+            self.values.len(),
+            self.consts.len(),
+            self.level_lists.len(),
+            self.mdatas.len(),
+            self.syntax.len(),
+        ])
     }
 
     /// Lets go of every reference the memo holds without releasing it, its tables freed.
@@ -120,9 +145,9 @@ impl Memo {
         self.exprs.forget();
         self.values.forget();
         self.consts.forget();
-        self.level_lists.into_values().for_each(std::mem::forget);
-        self.mdatas.into_values().for_each(std::mem::forget);
-        self.syntax.into_values().for_each(std::mem::forget);
+        self.level_lists.forget();
+        self.mdatas.forget();
+        self.syntax.forget();
     }
 }
 
@@ -387,6 +412,14 @@ fn build_many(waiting: Vec<Arc<Deferred>>) {
         return waiting.iter().for_each(|d| d.build_for_lean_code());
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
+    // Each package's tables, held until all is built: they go with the last thread that has them.
+    let of_packages = waiting
+        .iter()
+        .filter(|d| d.pack.profile == Profile::Package as u8);
+    let of_packages: HashMap<Key, &Arc<Deferred>> =
+        of_packages.map(|d| (d.pack.key(), d)).collect();
+    let open = |d: &&Arc<Deferred>| PackMat::of(&d.path, d.pack.clone(), true).ok();
+    let held_by_this: Vec<PackMat> = of_packages.values().filter_map(open).collect();
     slean_base::concurrency::spread(waiting.len(), |worker| {
         let mut packs: HashMap<Key, Option<PackMat>> = HashMap::default();
         while let Some(d) = waiting.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
@@ -403,6 +436,7 @@ fn build_many(waiting: Vec<Arc<Deferred>>) {
             held.memo.into_inner().forget();
         }
     });
+    drop(held_by_this);
 }
 
 impl Deferred {
@@ -684,10 +718,10 @@ pub fn deferred_entry(entries: &LArray<Obj>, name: &Name) -> Option<Option<Obj>>
     let held = deferred_pack(&deferred)?;
     let decl = outside_heartbeats(|| held.with(|b| b.value(d))).ok()?;
     decl.mark_persistent();
-    if let Some(p) = lean_obj::Persistent::of(&decl) {
-        singles().insert(at, p);
-    }
-    Some(Some(decl))
+    // (another thread may have built it meanwhile)
+    let one = lean_obj::Persistent::of(&decl);
+    let one = one.map(|p| singles().entry(at).or_insert(p).to_owned());
+    Some(Some(one.unwrap_or(decl)))
 }
 
 /// spec 017 FR59: the entry named `name` of a module's `entries` as imported (sorted by
@@ -773,7 +807,9 @@ impl<T: lean_obj::Value> Table<T> {
 /// spec 017 FR58: a memo table the threads building a closure ahead share, so a row the modules of several
 /// threads reach is built once (each thread's own memo built Mathlib's shared rows once a thread:
 /// its parts took 23.5 GB on 8 threads, 7.9 GB on one). Its objects are persistent, which threads
-/// share without counting references; a row two threads build at once keeps the first one's.
+/// share without counting references; a row two threads build at once keeps the first one's. Every table that a
+/// row's object can be reached by is shared so: how much the objects of an import share doesn't depend on which
+/// thread built which of them.
 /// A cell a row ([`lean_obj::PersistentTable`]: a page of cells, a [`CHUNK`] of rows, read only
 /// once a row of it is stored).
 struct Shared<T: lean_obj::Value>(lean_obj::PersistentTable<T>);
@@ -809,24 +845,32 @@ struct SharedMemo {
     exprs: Arc<Shared<Expr>>,
     values: Arc<Shared<Obj>>,
     consts: Arc<Shared<ConstantInfo>>,
+    level_lists: Arc<Shared<List<Level>>>,
+    mdatas: Arc<Shared<KVMap>>,
+    syntax: Arc<Shared<Syntax>>,
 }
 
 impl SharedMemo {
-    /// Tables of the given row counts `[strs, nats, names, levels, exprs, values, consts]`.
-    fn with_sizes(sizes: [usize; 7]) -> SharedMemo {
+    /// Empty tables.
+    fn with_sizes(sizes: Sizes) -> SharedMemo {
+        fn table<T: Value>(len: usize) -> Arc<Shared<T>> {
+            Arc::new(Shared(lean_obj::PersistentTable::new(len)))
+        }
         SharedMemo {
-            strs: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[0]))),
-            nats: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[1]))),
-            names: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[2]))),
-            levels: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[3]))),
-            exprs: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[4]))),
-            values: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[5]))),
-            consts: Arc::new(Shared(lean_obj::PersistentTable::new(sizes[6]))),
+            strs: table(sizes[0]),
+            nats: table(sizes[1]),
+            names: table(sizes[2]),
+            levels: table(sizes[3]),
+            exprs: table(sizes[4]),
+            values: table(sizes[5]),
+            consts: table(sizes[6]),
+            level_lists: table(sizes[7]),
+            mdatas: table(sizes[8]),
+            syntax: table(sizes[9]),
         }
     }
 
-    /// A memo over these tables (its small maps its own), keeping `self` alive in [`SHARED_MEMOS`]
-    /// until the memo is released.
+    /// A memo over these tables, keeping `self` alive in [`SHARED_MEMOS`] until the memo is released.
     fn memo(self: &Arc<Self>) -> Memo {
         Memo {
             strs: Table::Shared(self.strs.clone()),
@@ -836,6 +880,9 @@ impl SharedMemo {
             exprs: Table::Shared(self.exprs.clone()),
             values: Table::Shared(self.values.clone()),
             consts: Table::Shared(self.consts.clone()),
+            level_lists: Table::Shared(self.level_lists.clone()),
+            mdatas: Table::Shared(self.mdatas.clone()),
+            syntax: Table::Shared(self.syntax.clone()),
             _shared_owner: Some(self.clone()),
             ..Memo::default()
         }
@@ -853,7 +900,7 @@ fn shared_memos() -> &'static crate::sync::Mutex<HashMap<Key, std::sync::Weak<Sh
     M.get_or_init(Default::default)
 }
 
-fn shared_memo_for(id: Key, sizes: [usize; 7]) -> Arc<SharedMemo> {
+fn shared_memo_for(id: Key, sizes: Sizes) -> Arc<SharedMemo> {
     let mut map = shared_memos().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(existing) = map.get(&id).and_then(std::sync::Weak::upgrade) {
         return existing;
@@ -1036,7 +1083,7 @@ impl PackMat {
     /// thread's (cold deferred entry reads in `DEFERRED_OPEN` must not pin a process-wide [`SharedMemo`]).
     fn of(path: &Path, pack: Arc<Pack>, allow_shared: bool) -> Result<PackMat, IoError> {
         let tt = TermTables::of(&pack).map_err(|e| fail(path, &e))?;
-        let [n_strs, _, n_nats, _, _] = tt.side_counts();
+        let [n_strs, n_lists, n_nats, n_mdatas, n_syntax] = tt.side_counts();
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();
         let n_consts = pack.consts().map_err(|e| fail(path, &e))?.len();
         let sizes = [
@@ -1047,21 +1094,15 @@ impl PackMat {
             tt.n_exprs as usize,
             n_values as usize,
             n_consts as usize,
+            n_lists as usize,
+            n_mdatas as usize,
+            n_syntax as usize,
         ];
         // (spec 017 FR54: any pack's while its memo is kept, [`keep_memos`])
         let memo = if allow_shared && (pack.profile == Profile::Package as u8 || keeping_memos()) {
             shared_memo_for(pack.key(), sizes).memo()
         } else {
-            Memo {
-                strs: Table::Local(Lazy::new(sizes[0])),
-                nats: Table::Local(Lazy::new(sizes[1])),
-                names: Table::Local(Lazy::new(sizes[2])),
-                levels: Table::Local(Lazy::new(sizes[3])),
-                exprs: Table::Local(Lazy::new(sizes[4])),
-                values: Table::Local(Lazy::new(sizes[5])),
-                consts: Table::Local(Lazy::new(sizes[6])),
-                ..Default::default()
-            }
+            Memo::own(sizes)
         };
         Ok(PackMat {
             path: path.to_path_buf(),
@@ -1552,16 +1593,14 @@ impl Builder<'_> {
     }
 
     fn level_list(&mut self, id: u32) -> Result<List<Level>, Error> {
-        if let Some(l) = self.m.level_lists.get(&id) {
-            return Ok(l.clone());
+        if let Some(l) = self.m.level_lists.get(id as usize) {
+            return Ok(l);
         }
         let mut ls = Vec::new();
         for l in self.tt.levels(id)? {
             ls.push(self.level(l.0)?);
         }
-        let l = List::from_vec(ls);
-        self.m.level_lists.insert(id, l.clone());
-        Ok(l)
+        Ok(self.m.level_lists.set(id as usize, List::from_vec(ls)))
     }
 
     fn substring(&mut self, s: slean_term::Substring) -> Result<SubstringRaw, Error> {
@@ -1600,8 +1639,8 @@ impl Builder<'_> {
 
     /// Syntax node `id` (its arguments earlier nodes, built first).
     fn syntax(&mut self, id: u32) -> Result<Syntax, Error> {
-        if let Some(s) = self.m.syntax.get(&id) {
-            return Ok(s.clone());
+        if let Some(s) = self.m.syntax.get(id as usize) {
+            return Ok(s);
         }
         let s = match self.tt.syntax(id)? {
             slean_term::SyntaxNode::Missing => Syntax::missing(),
@@ -1643,14 +1682,12 @@ impl Builder<'_> {
                 Syntax::ident(info, raw, self.name(val.0)?, List::from_vec(ps))
             }
         };
-
-        self.m.syntax.insert(id, s.clone());
-        Ok(s)
+        Ok(self.m.syntax.set(id as usize, s))
     }
 
     fn mdata(&mut self, id: u32) -> Result<KVMap, Error> {
-        if let Some(m) = self.m.mdatas.get(&id) {
-            return Ok(m.clone());
+        if let Some(m) = self.m.mdatas.get(id as usize) {
+            return Ok(m);
         }
         let kv = self.tt.mdata(id)?;
         let mut entries = Vec::with_capacity(kv.0.len());
@@ -1671,8 +1708,7 @@ impl Builder<'_> {
             entries.push(Prod::new(self.name(k.0)?, v));
         }
         let m = KVMap::mk(List::from_vec(entries));
-        self.m.mdatas.insert(id, m.clone());
-        Ok(m)
+        Ok(self.m.mdatas.set(id as usize, m))
     }
 
     /// Expression `id`, its unbuilt subterms first: each node looked up once (built: its object)
@@ -1985,6 +2021,37 @@ fn extend_kept(
     Ok(parts)
 }
 
+/// spec 017 FR82: the first `limit` data parts of the module `m`, of which an import has the first ones, `parts`, from the pack
+/// that these came from; `None` where they came from files of its own.
+pub fn whole(m: &Name, parts: &Parts, limit: usize) -> Result<Option<Parts>, IoError> {
+    let Some(first) = parts.get(0) else {
+        return Ok(None);
+    };
+    let Some(id) = packs_read(&[first.fst().as_obj()])[0] else {
+        return Ok(None);
+    };
+    let path = PathBuf::from(first.snd().file_path().to_string().as_str());
+    let pack = PackMat::open(&path)?;
+    let row = match pack.pack.profile == Profile::Package as u8 {
+        true => {
+            let m = crate::env::native_slean::components(m).unwrap_or_default();
+            slean_pack::held::row_of(&pack.pack, &m)
+        }
+        false => Some(0),
+    };
+    let Some(row) = row.filter(|_| pack.pack.key() == id) else {
+        return Err(crate::env::module_data::replaced(&path));
+    };
+    let total = pack.part_count(row, false);
+    let need = limit.min(total);
+    let parts = match claim_or_wait_part((id, row, false), need) {
+        Ok(kept) => kept,
+        Err(_flight) => parts_to(&pack, &path, row, false, need, total)?,
+    };
+    pack.done();
+    Ok(Some(parts))
+}
+
 /// spec 015 FR73: the packs read, each with the number standing for it: its place
 /// in the list, given once, never to another.
 #[derive(Default)]
@@ -2081,31 +2148,11 @@ fn keep_parts(id: Key, row: u32, ir: bool, parts: &Parts, complete: bool) {
     }
 }
 
-/// spec 017 FR58: the modules of an import's closure whose parts [`preload_imports`] builds, found
-/// (on this thread, nothing built) by [`plan_imports`] and built by [`Preload::build`] (spec 017
-/// FR59: their IR declarations stay deferred).
-pub struct Preload {
-    /// (pack, module row) of each module a pack holds, not built yet.
-    jobs: Vec<(PathBuf, u32)>,
-    /// A hash of the header's imports, search path and level, recorded once they are built (`None`: built
-    /// already in this process).
-    done_key: Option<Digest>,
-    /// The import's level, which decides the parts it reads ([`reads_ahead`]).
-    level: OLeanLevel,
-}
-
-/// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
+/// The headers whose imports were built ahead in this process, by a hash of the imports, the search path and the level.
 static PRELOADED: crate::sync::Mutex<slean_base::hash::table::FxHashSet<Digest>> =
     crate::sync::Mutex::new(slean_base::hash::table::FxHashSet::with_hasher(
         slean_base::hash::table::FxBuildHasher,
     ));
-
-/// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
-/// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
-/// each pack's memo) and kept for the import that reads them; how many modules were built.
-pub fn preload_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<usize, IoError> {
-    plan_imports(imports, level)?.build()
-}
 
 /// spec 017 FR65: how many of the `total` parts of a module's data chain an import at `level`
 /// reads (`loadData`'s parts, as `module_data` reads them): the exported part; the server's too in
@@ -2119,10 +2166,12 @@ pub fn reads_ahead(level: OLeanLevel, total: usize) -> usize {
     }
 }
 
-/// spec 017 FR58: [`preload_imports`]'s closure of `imports`, nothing built yet: a header's imports
-/// hold `Init` unless it is a `prelude` (`headerToImports`), and a `prelude` file importing nothing
-/// builds nothing (it built Init's 668 modules, 0.9 s of CPU and 650 MB, for no module it read).
-pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, IoError> {
+/// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
+/// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
+/// each pack's memo) and kept for the import that reads them; how many modules were built. (A header's imports
+/// hold `Init` unless it is a `prelude`, `headerToImports`, and a `prelude` file importing nothing
+/// builds nothing.)
+pub fn preload_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<usize, IoError> {
     // A header whose imports were built ahead already in this process (with the same search
     // path) needs no walk again: the parts are kept by pack, so one replaced since
     // is read by the worker itself.
@@ -2144,31 +2193,70 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
         .unwrap_or_else(|e| e.into_inner())
         .contains(&done_key)
     {
-        return Ok(Preload {
-            jobs: Vec::new(),
-            done_key: None,
-            level,
-        });
+        return Ok(0);
     }
-    let find = |m: &Name| {
-        Ok(match find(m)?.1 {
-            Some(Found::Held(held)) => Some((held.path().to_path_buf(), held.row())),
-            // (its reading says so)
-            Some(Found::Other(own)) => Some((own, 0)),
-            Some(Found::Files(_)) | None => None,
-        })
-    };
-    // each module a pack holds, not built yet
-    let jobs = held_by_packs(imports, &find)?
-        .into_iter()
-        .filter(|w| preloaded_parts(w.id, w.row, false, reads_ahead(level, usize::MAX)).is_none())
-        .map(|w| (w.path.clone(), w.row))
-        .collect();
-    Ok(Preload {
-        jobs,
-        done_key: Some(done_key),
-        level,
+    let jobs = not_built(imports, level, &in_a_pack)?;
+    let n = jobs.len();
+    build_all_of(jobs, level)?;
+    PRELOADED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(done_key);
+    Ok(n)
+}
+
+/// The pack that an import finds the module `m` in, and its row there.
+pub(crate) fn in_a_pack(m: &Name) -> Result<Option<(PathBuf, u32)>, IoError> {
+    Ok(match find(m)?.1 {
+        Some(Found::Held(held)) => Some((held.path().to_path_buf(), held.row())),
+        // (its reading says so)
+        Some(Found::Other(own)) => Some((own, 0)),
+        Some(Found::Files(_)) | None => None,
     })
+}
+
+/// Each module of the closure of `imports` that a pack holds, as `find` says, and that isn't built yet for an import at
+/// `level`, with its pack and its row there.
+fn not_built(
+    imports: Vec<Name>,
+    level: OLeanLevel,
+    find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
+) -> Result<Vec<(PathBuf, u32)>, IoError> {
+    let there = held_by_packs(imports, find)?.into_iter();
+    let there = there.filter(|w| !is_built(w.id, w.row, level));
+    Ok(there.map(|w| (w.path.clone(), w.row)).collect())
+}
+
+fn is_built(id: Key, row: u32, level: OLeanLevel) -> bool {
+    preloaded_parts(id, row, false, reads_ahead(level, usize::MAX)).is_some()
+}
+
+/// spec 017 FR58: the module that is in the pack `held`, which an import at `level` has come to, built, and all that it
+/// imports as far as packs have it, as `find` ([`in_a_pack`]) says, unless it is: what a header's imports reach was built ahead ([`preload_imports`]), but
+/// not behind a module in `.olean` files, which that doesn't look into. (So Lean's own library was built module after
+/// module, on one thread, for each file whose dependencies stock Lake had built: a second more. Dec 23.)
+pub fn build_from(
+    held: &Held,
+    level: OLeanLevel,
+    find: &dyn Fn(&Name) -> Result<Option<(PathBuf, u32)>, IoError>,
+) -> Result<(), IoError> {
+    let (path, row) = (held.path(), held.row());
+    let pack = PackMat::open(path)?;
+    if is_built(pack.pack.key(), row, level) {
+        return Ok(());
+    }
+    let imports = pack.imports_of(row).map_err(|e| fail(path, &e))?;
+    let mut jobs = not_built(imports, level, find)?;
+    jobs.push((path.to_path_buf(), row));
+    let t0 = std::time::Instant::now();
+    let n = jobs.len();
+    build_all_of(jobs, level)?;
+    slean_base::logln!(
+        "env-loader",
+        "behind .olean files: {n} modules built in {} us",
+        t0.elapsed().as_micros()
+    );
+    Ok(())
 }
 
 /// spec 017 FR58: the modules of the closure of `imports` that packs hold, `find` naming a module's pack and its
@@ -2231,32 +2319,6 @@ pub fn held_by_packs(
     Ok(held)
 }
 
-impl Preload {
-    /// The modules whose parts it builds.
-    pub fn len(&self) -> usize {
-        self.jobs.len()
-    }
-
-    /// Whether it builds none.
-    pub fn is_empty(&self) -> bool {
-        self.jobs.is_empty()
-    }
-
-    /// Builds the parts of its modules (a large closure on threads sharing each pack's memo) and
-    /// keeps them for the import that reads them: the number of modules built.
-    pub fn build(self) -> Result<usize, IoError> {
-        let Preload {
-            jobs,
-            done_key,
-            level,
-        } = self;
-        let Some(done_key) = done_key else {
-            return Ok(0);
-        };
-        build_jobs(jobs, done_key, level)
-    }
-}
-
 type PartKey = (Key, u32, bool);
 type FlightGate = Arc<(crate::sync::Mutex<bool>, slean_base::sync::Condvar)>;
 
@@ -2286,7 +2348,7 @@ impl Drop for FlightGuard {
     }
 }
 
-/// Non-blocking single-flight claim for cooperative pre-builds (`build_jobs`): skips keys already
+/// Non-blocking single-flight claim for cooperative pre-builds (`build_all_of`): skips keys already
 /// built to the first `need` parts or currently being built by another thread so sessions split a
 /// large closure cleanly. A chain kept only in part (spec 017 FR65: an import at the exported level
 /// built its exported part alone) is claimed again, to be extended: claimed only when not kept at
@@ -2360,12 +2422,8 @@ pub fn build_ahead(path: &Path, row: u32, level: OLeanLevel) -> Result<[usize; 2
     Ok(built)
 }
 
-/// [`Preload::build`] of `jobs`, `done_key` recorded once they are built.
-fn build_jobs(
-    jobs: Vec<(PathBuf, u32)>,
-    done_key: Digest,
-    level: OLeanLevel,
-) -> Result<usize, IoError> {
+/// Builds the parts of each of the modules `jobs` ([`build_ahead`]).
+fn build_all_of(jobs: Vec<(PathBuf, u32)>, level: OLeanLevel) -> Result<(), IoError> {
     let n = jobs.len();
     // A few modules (a request adding a header's own after an earlier one's) are built here,
     // from the packs this thread keeps open across requests: their rows shared with the modules
@@ -2378,6 +2436,12 @@ fn build_jobs(
         // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`,
         // and concurrent imports cooperate through `try_claim_part`; the helpers
         // come from the process's budget (spec 010 FR58), which concurrent imports share.
+        // (This thread has each package's open until the import's end: a memo goes with the last thread that has it, and
+        // the rows that the next one needs would be built again.)
+        let paths: HashSet<&Path> = jobs.iter().map(|(path, _)| path.as_path()).collect();
+        for path in paths.into_iter().filter(|path| is_package_pack(path)) {
+            PackMat::open(path)?;
+        }
         use std::sync::atomic::Ordering::Relaxed;
         let (next, failed) = (
             std::sync::atomic::AtomicUsize::new(0),
@@ -2401,18 +2465,14 @@ fn build_jobs(
             return Err(crate::env::module_data::user_error(&e));
         }
     }
-    PRELOADED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .insert(done_key);
-    Ok(n)
+    Ok(())
 }
 
 /// The most modules [`preload_imports`] builds on its own thread; more are built on threads of their
 /// own (a first request's whole closure: Mathlib's 9,000 modules in 6 s on 8 threads).
-const ON_THIS_THREAD: usize = 512;
+const ON_THIS_THREAD: usize = 32;
 
-/// What a thread building a closure's parts ([`build_jobs`]) holds: its allocator heap and memos,
+/// What a thread building a closure's parts ([`build_all_of`]) holds: its allocator heap and memos,
 /// about 11 MiB each on a cold `import Mathlib` (10,499 modules' parts, 8.6 s on one thread):
 /// 9.16 GB on 8 threads, 9.41 GB on 32, 9.86 GB on 64. As many build at once as the process's
 /// budget lends and its memory's room holds (spec 010 FR58).

@@ -139,13 +139,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::Lam | Tag::Pi | Tag::Let => {
                 self.guard()?;
-                let (k, env) = (
-                    self.ex(ExprId(n.a)).loose_bvar_range(),
-                    EnvId::of_field(n.b),
-                );
-                for i in 0..k {
-                    let x = self.env_get(env, i)?;
-                    self.name_vars(x, named)?;
+                let (e, env) = (ExprId(n.a), EnvId::of_field(n.b));
+                let en = self.ex(e);
+                // (An environment that isn't trimmed has values that the term doesn't read, too.)
+                let read = self.vars_read(e, &en);
+                for i in 0..en.loose_bvar_range() {
+                    if self.is_read(&read, i) {
+                        let x = self.env_get(env, i)?;
+                        self.name_vars(x, named)?;
+                    }
                 }
             }
             Tag::PiTyped | Tag::Expansion => {
@@ -316,12 +318,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let f = match self.ex(e).shape() {
             Shape::BVar(k) if (k as usize) < i => args.get(i - 1 - k as usize).copied(),
             _ => {
-                let set = self.support_wide(e);
-                let words = self.wide_sets.get(set as usize);
-                let named = words.is_some_and(|w| {
-                    (0..i).any(|j| w.get(j / 64).is_some_and(|w| w >> (j % 64) & 1 == 1))
-                });
-                if named {
+                let en = self.ex(e);
+                let read = self.vars_read(e, &en);
+                if (0..i as u32).any(|j| self.is_read(&read, j)) {
                     return Ok(v);
                 }
                 let unread: SmallVec<[V; 8]> = SmallVec::from_elem(self.w.unread, i);

@@ -200,7 +200,7 @@ pub fn plan_cut(
 }
 
 /// The JSON list the workflow's `platforms` input takes.
-fn platforms_json(platforms: &[Platform]) -> String {
+pub(crate) fn platforms_json(platforms: &[Platform]) -> String {
     let names: Vec<String> = platforms
         .iter()
         .map(|p| format!("\"{}\"", p.informal()))
@@ -330,7 +330,7 @@ fn read_cut_state(repo: &str, branches: &[String]) -> Result<CutState, String> {
     Ok(state)
 }
 
-fn platforms_arg(args: &Args, default: Vec<Platform>) -> Result<Vec<Platform>, String> {
+pub(crate) fn platforms_arg(args: &Args, default: Vec<Platform>) -> Result<Vec<Platform>, String> {
     match args.value("platforms") {
         None => Ok(default),
         Some(list) => list
@@ -413,7 +413,7 @@ pub fn match_runs(dispatches: &[Dispatch], runs: &[Run], since: &str) -> Vec<Opt
 }
 
 /// GitHub's time now, RFC 3339 in UTC to the second (`gh run list`'s `createdAt` form).
-fn utc_now() -> String {
+pub(crate) fn utc_now() -> String {
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -437,7 +437,7 @@ fn utc_now() -> String {
 }
 
 /// A run's jobs: name, status and conclusion.
-fn jobs(repo: &str, run: u64) -> Result<Vec<(String, String, String)>, String> {
+pub(crate) fn jobs(repo: &str, run: u64) -> Result<Vec<(String, String, String)>, String> {
     let v: serde_json::Value = serde_json::from_str(&gh(&[
         "run",
         "view",

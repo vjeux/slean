@@ -41,7 +41,10 @@ pub fn exempt<R>(f: impl FnOnce() -> R) -> R {
 /// process's budget lends gets its work so ([`crate::concurrency`]): what an install spreads is its own work still.
 pub fn lent<R>(f: impl FnOnce() -> R) -> impl FnOnce() -> R {
     let ours = EXEMPT.with(|e| e.get());
-    move || if ours { exempt(f) } else { f() }
+    move || {
+        let _signals = slean_os::SignalStack::new();
+        if ours { exempt(f) } else { f() }
+    }
 }
 
 /// The gate closed on some directories; dropping it opens the gate.

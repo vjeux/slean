@@ -96,9 +96,11 @@ fn a_library_is_known_whatever_became_of_its_file() {
         load(&other);
         assert_eq!(with(&function), known);
         assert!(known.is_of(&at), "loaded from there");
-        let calls = known.takes().expect("what it calls");
-        assert!(calls.iter().any(|c| c == "puts"), "{calls:?}");
-        assert!(!calls.contains(&function), "{calls:?}");
+        let gets = known.gets(|_| true).expect("what it calls");
+        let get = |c: &str| gets.iter().find(|(name, _)| name == c)?.1;
+        assert_eq!(get("puts"), Some(abi::lookup_symbol("puts")), "{gets:?}");
+        assert_eq!(get(&function), Some(known.symbol(&function)), "{gets:?}");
+        assert!(gets.is_sorted() && get("slean_file").is_none(), "{gets:?}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -179,10 +181,10 @@ fn a_library_that_is_asked_and_let_go_is_gone() {
     assert!(abi::lookup_native("slean_freed_not").is_null());
     assert!(Object::with("initialize_SleanFreed_Not").is_empty());
     assert!(!its.symbol("slean_freed").is_null() && its.symbol("slean_freed_not").is_null());
-    assert!(its.takes().is_some());
+    assert!(its.gets(|_| true).is_some());
     close(handle);
     assert_eq!(is_there(), None);
-    assert!(its.symbol("slean_freed").is_null() && its.takes().is_none());
+    assert!(its.symbol("slean_freed").is_null() && its.gets(|_| true).is_none());
     assert!(abi::lookup_native("slean_freed").is_null());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -270,5 +272,93 @@ fn a_users_module_may_be_called_as_a_tools() {
     // SAFETY: the function of that name in the library, which is still loaded.
     let kept: extern "C" fn() -> i32 = unsafe { std::mem::transmute(kept) };
     assert_eq!(kept(), 43);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 003 FR25: what a library's code gets by a name is said to be what it calls and reads: the first one that the process has,
+/// or its own, where its linker has bound that (`-Bsymbolic`), and what a place in its data has besides. What it hasn't called yet is
+/// said to be what the process has where slean has opened the library, and where C code has, to be unknown until it's called.
+#[test]
+fn what_a_library_gets_by_a_name_is_what_it_calls() {
+    let dir = scratch("gets");
+    // (each function looked up when it's called first, as Lean loads a library)
+    let load = |file: &str, c: &str, more: &[&OsStr]| {
+        let at = dir.join(file);
+        library(&at, c, more);
+        let path = CString::new(at.as_os_str().as_bytes()).unwrap();
+        let before = Object::libraries();
+        objects::load(&path, false).unwrap();
+        let mut now = Object::libraries();
+        now.retain(|o| !before.contains(o));
+        let its = now.iter().find(|o| o.is_of(&at)).cloned();
+        (its.expect("loaded"), at, now)
+    };
+    let (first, ..) = load(
+        "first.so",
+        "int slean_two(void) { return 1; }\nint slean_word = 1;\n",
+        &[],
+    );
+    let calls = |tag: &str| {
+        "int slean_two(void) { return 2; }
+int slean_word = 2;
+int __attribute__((weak)) slean_weak_TAG(void) { return 2; }
+static int slean_own_TAG(void) { return 2; }
+extern int slean_later(void);
+int (*slean_held_TAG)(void) = slean_two;
+void *slean_two_of_TAG(void) { return slean_two; }
+void *slean_word_of_TAG(void) { return &slean_word; }
+void *slean_own_of_TAG(void) { return slean_own_TAG; }
+int slean_calls_TAG(void) { slean_held_TAG = slean_own_TAG; return slean_two() + 10 * slean_later(); }
+"
+        .replace("TAG", tag)
+    };
+    let (open, at, new) = load("open.so", &calls("open"), &[]);
+    let bind = [OsStr::new("-Wl,-Bsymbolic")];
+    let (bound, bound_at, bound_new) = load("bound.so", &calls("bound"), &bind);
+    let get = |of: &Object, name: &str| -> Vec<_> {
+        let gets = of.gets(|c| c == name).expect("what it calls");
+        gets.into_iter().map(|(_, got)| got).collect()
+    };
+    let run = |of: &Object, name: &str| {
+        // SAFETY: a function of the library's that takes nothing and gives an address or a number.
+        let f: extern "C" fn() -> *mut c_void = unsafe { std::mem::transmute(of.symbol(name)) };
+        f()
+    };
+    let check = |later: slean_ir::abi::Got| {
+        for (of, tag, whose) in [(&open, "open", &first), (&bound, "bound", &bound)] {
+            for name in ["slean_two", "slean_word"] {
+                let its = whose.symbol(name);
+                // (the call of the function hasn't been looked up, its address has)
+                let waits = tag == "open" && name == "slean_two" && later.is_none();
+                let its_too: &[_] = if waits {
+                    &[None, Some(its)]
+                } else {
+                    &[Some(its)]
+                };
+                assert_eq!(get(of, name), its_too, "{tag}: {name}");
+                assert_eq!(run(of, &format!("{name}_of_{tag}")), its, "{tag}: {name}");
+            }
+            assert_eq!(get(of, "slean_later"), [later], "{tag}");
+            let weak = format!("slean_weak_{tag}");
+            assert_eq!(get(of, &weak), [Some(of.symbol(&weak))], "{tag}");
+            assert_eq!(get(of, &format!("slean_own_{tag}")), [], "{tag}");
+        }
+    };
+    check(None);
+    Object::opened(&at, &new);
+    Object::opened(&bound_at, &bound_new);
+    check(Some(std::ptr::null_mut()));
+    let (later, ..) = load("later.so", "int slean_later(void) { return 3; }\n", &[]);
+    check(Some(later.symbol("slean_later")));
+    assert_eq!(run(&open, "slean_calls_open") as usize as u32, 31);
+    assert_eq!(run(&bound, "slean_calls_bound") as usize as u32, 32);
+    // (the place in the first one's data has another function now)
+    let mut two = [first.symbol("slean_two"), run(&open, "slean_own_of_open")].map(Some);
+    two.sort_unstable();
+    assert_eq!(get(&open, "slean_two"), two);
+    assert_eq!(get(&bound, "slean_two"), [Some(bound.symbol("slean_two"))]);
+    for of in [&open, &bound] {
+        assert_eq!(get(of, "slean_later"), [Some(later.symbol("slean_later"))]);
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -161,15 +161,6 @@ trait Walk {
 
 type Of<W> = <<W as Walk>::F as Form>::Expr;
 
-/// The function of the application `e`, and how many arguments it has.
-fn head<F: Form>(f: &F, mut e: F::Expr) -> (F::Expr, usize) {
-    let mut n = 0;
-    while let Some((g, _)) = f.app(e) {
-        (e, n) = (g, n + 1);
-    }
-    (e, n)
-}
-
 /// `instantiateLevelMVars l`
 pub fn instantiate_level<F: Assignments>(f: &mut F, l: F::Level) -> F::Level {
     level(f, l).unwrap_or(l)
@@ -289,7 +280,7 @@ impl<F: Assignments> First<'_, F> {
                 Some(ls) => self.f.mk(View::Const(c, ls)),
             },
             View::App(g, a) => {
-                let h = head(self.f, g).0;
+                let h = self.f.head(g).0;
                 let value = match self.f.view(h) {
                     View::MVar(_) => self.head_value(self.f.mvar(h)),
                     _ => None,
@@ -410,7 +401,7 @@ impl<F: Assignments> Second<'_, F> {
 
     /// What becomes of the application `e` of `f` to `a`.
     fn apply(&mut self, e: F::Expr, f: F::Expr, a: F::Expr) -> F::Expr {
-        let (h, n) = head(self.f, e);
+        let (h, n) = self.f.head(e);
         if let View::MVar(_) = self.f.view(h)
             && let Some(d) = self.f.delayed(self.f.mvar(h))
             && d.vars.len() <= n
@@ -495,7 +486,7 @@ impl<F: Assignments> Second<'_, F> {
         let r = match self.f.view(e) {
             View::MVar(_) => false,
             View::App(f, a) => {
-                let (h, n) = head(self.f, e);
+                let (h, n) = self.f.head(e);
                 match self.f.view(h) {
                     View::MVar(_) => {
                         let d = self.f.delayed(self.f.mvar(h));

@@ -9,6 +9,8 @@
 //! tree hidden (FR3-FR5). `publish` plans its `gh` calls from the release's state on GitHub and
 //! refuses any that would change a published release or replace an asset (FR2, FR6).
 
+pub use crate::platform::Platform;
+use crate::platform::{is_elsewhere, made_for};
 use crate::util::{self, Args};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
@@ -22,7 +24,7 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
     "  release build --tag v<lean>-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
-                [--pgo-profile FILE | --pgo-profile-url URL] [--out DIR] [--jobs N]
+                [--platform P] [--pgo-profile FILE | --pgo-profile-url URL] [--out DIR] [--jobs N]
       Packages slean for elan (spec 035), taking nothing of a stock release (DEC-9): slean's lean,
       lake, leanc, leanchecker, leanexport and leanir (symbol tables stripped), Lean's sources,
       licenses and headers from the vendored stdlib/, Lean's core built from its sources by slean
@@ -37,8 +39,23 @@ pub const USAGE: &str =
       machine trained on the same sources); --pgo-profile-url URL downloads it first (the release
       workflow's `pgo_profile_url`). Refused: binaries optimized with a profile of other sources.
       --stock DIR names a stock release the core is compared with byte for byte (the manifest's
-      core_compared_with). Never runs gh.
-  release verify ARCHIVE [--keep] [--no-hide]
+      core_compared_with). --platform P packs a toolchain that was built here for another platform
+      (`xtask slean --platform P`, FR42). Never runs gh.
+  release pack-training TOOLCHAIN --platform P --elab-tests DIR --out DIR [--jobs N]
+      Packs an instrumented toolchain (`xtask slean --platform P --pgo-generate`) with Lean's tests/elab into
+      DIR/train-P.tar.zst, and compiles this program for P beside it: what a machine of that platform trains it with
+      (`release elsewhere train`; by hand there: `xtask-P release train train-P.tar.zst --out RAW`; FR42).
+  release train TOOLCHAIN --elab-tests DIR --out RAW [--run-with COMMAND] [--jobs N]
+      Trains an instrumented toolchain (`xtask slean --platform P --pgo-generate`) where its programs run: with an
+      emulator here (--run-with 'qemu-aarch64 -L target/kit/linux_aarch64'), or on a Mac, which needs nothing but this
+      program, the toolchain and Lean's tests/elab (FR42). Its counts go to RAW.
+  release profile RAW --out FILE
+      Merges those counts into the profile that `xtask slean --platform P --pgo-use FILE` takes, of this tree's sources.
+  release c-libraries [--out DIR]
+      On a Mac: compiles the C and C++ of slean's crates for both of its processors, with Apple's SDK, into
+      DIR/c-libraries-<key> (FR42). Without --out: the key of what this tree has, for which a build for macOS wants them in
+      ~/.cache/slean/release-deps.
+  release verify ARCHIVE [--keep] [--no-hide] [--emulated]
       Checks ARCHIVE the way elan 4.5.0 installs it: its .sha256 file, its name against elan's
       asset matcher, zstd windows within elan's decoder limit, one top-level directory, no hard
       link, no symlink leaving its directory. Unpacks it into a fresh temporary directory, checks
@@ -46,7 +63,10 @@ pub const USAGE: &str =
       path), and runs the smoke checks (lean --version, elaborating a file, lake --version, a lake
       build of a library and an executable, the executable, leanchecker, leanc) with the build
       machine's home and checkout hidden (a private mount namespace; --no-hide: a clean
-      environment only). Writes ARCHIVE.verified.json, which publish --attach requires.
+      environment only). Writes ARCHIVE.verified.json, which publish --attach requires. --emulated: a look beforehand at
+      another platform's archive (FR42): Windows' in wine, by the xtask-windows.exe beside it; ARM Linux's by an emulator that
+      the kernel starts for its programs. No step is barred for what it takes, and nothing is written that the archive could be
+      attached with.
   release publish --tag TAG [--repo OWNER/NAME] [--main REV] (--draft [--commit REV] [--notes FILE] |
                   --attach ARCHIVE | --finalize [--platforms linux,darwin_aarch64] [--gate FILE] |
                   --attach-late ARCHIVE,BOOTSTRAPPER [--repair REV] | --notes FILE) [--dry-run]
@@ -337,7 +357,7 @@ pub fn links_are_sleans(toolchain: &Path) -> bool {
         .is_file()
         && crate::shared_lib::STOCK_LIBS
             .iter()
-            .filter(|l| l.starts_with("lib/lean/") && is_stock_lib(l, cfg!(windows)))
+            .filter(|l| l.starts_with("lib/lean/") && is_stock_lib(l, made_for().is_windows()))
             .all(|l| !toolchain.join(l).exists())
 }
 
@@ -364,52 +384,6 @@ const SYSTEM_LIBS: [&str; 11] = [
     "libgcc_s.so.1",
     "libstdc++.so.6",
 ];
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Platform {
-    Linux,
-    LinuxAarch64,
-    Darwin,
-    DarwinAarch64,
-    Windows,
-}
-
-impl Platform {
-    pub const ALL: [Platform; 5] = [
-        Platform::Linux,
-        Platform::LinuxAarch64,
-        Platform::Darwin,
-        Platform::DarwinAarch64,
-        Platform::Windows,
-    ];
-    /// elan 4.5.0's informal target (`manifestation.rs`).
-    pub fn informal(self) -> &'static str {
-        match self {
-            Platform::Linux => "linux",
-            Platform::LinuxAarch64 => "linux_aarch64",
-            Platform::Darwin => "darwin",
-            Platform::DarwinAarch64 => "darwin_aarch64",
-            Platform::Windows => "windows",
-        }
-    }
-    /// What elan looks for in an asset name: `<informal target>.`.
-    pub fn needle(self) -> String {
-        format!("{}.", self.informal())
-    }
-    pub fn parse(s: &str) -> Option<Platform> {
-        Platform::ALL.into_iter().find(|p| p.informal() == s)
-    }
-    pub fn host() -> Option<Platform> {
-        match (std::env::consts::OS, std::env::consts::ARCH) {
-            ("linux", "x86_64") => Some(Platform::Linux),
-            ("linux", "aarch64") => Some(Platform::LinuxAarch64),
-            ("macos", "x86_64") => Some(Platform::Darwin),
-            ("macos", "aarch64") => Some(Platform::DarwinAarch64),
-            ("windows", "x86_64") => Some(Platform::Windows),
-            _ => None,
-        }
-    }
-}
 
 /// spec 035 FR2, spec 036 FR6: the branches a release's commit may be on: origin/main, and its Lean
 /// version's branch (`origin/lean-<version>`, main merged into it with its version's changes; a
@@ -851,16 +825,7 @@ fn cargo_home() -> Option<PathBuf> {
 /// The build machine's own directories (FR4, FR5): this checkout, `$HOME` (elan's toolchains,
 /// cargo's registry), `$CARGO_HOME`, `$RUSTUP_HOME`, `$ELAN_HOME`; outermost only.
 fn machine_dirs() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = vec![util::repo_root()];
-    dirs.extend(home());
-    dirs.extend(cargo_home());
-    for v in ["RUSTUP_HOME", "ELAN_HOME"] {
-        dirs.extend(std::env::var_os(v).map(PathBuf::from));
-    }
-    let dirs: Vec<PathBuf> = dirs
-        .into_iter()
-        .filter_map(|d| std::fs::canonicalize(d).ok())
-        .collect();
+    let dirs = own_dirs();
     let mut out: Vec<PathBuf> = Vec::new();
     for d in &dirs {
         if !dirs.iter().any(|o| o != d && d.starts_with(o)) && !out.contains(d) {
@@ -870,12 +835,37 @@ fn machine_dirs() -> Vec<PathBuf> {
     out
 }
 
+/// This checkout, the home directory, and those of cargo, rustup and elan, wherever each lies.
+fn own_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = vec![util::repo_root()];
+    dirs.extend(home());
+    dirs.extend(cargo_home());
+    for v in ["RUSTUP_HOME", "ELAN_HOME"] {
+        dirs.extend(std::env::var_os(v).map(PathBuf::from));
+    }
+    dirs.into_iter()
+        .filter_map(|d| std::fs::canonicalize(d).ok())
+        .collect()
+}
+
+/// What a file has in it that names something in the directory `dir` of this machine's. `/root` is every machine's, and stands in
+/// slean's own code, where any other constant may stand behind it: of that one only what's hidden in it, as caches are.
+fn needle(dir: &Path) -> String {
+    match dir == Path::new("/root") {
+        true => "/root/.".to_string(),
+        false => format!("{}/", dir.display()),
+    }
+}
+
 fn build(args: &Args) -> Result<(), String> {
     let tag = Tag::parse(
         args.value("tag")
             .ok_or("release build: --tag v<lean>-slean.X.Y.Z is required")?,
     )?;
-    let platform = Platform::host().ok_or("release build: this machine has no elan target")?;
+    if let Some(name) = args.value("platform") {
+        crate::platform::make_for(name)?;
+    }
+    let platform = made_for();
     let profile = args.value("profile").unwrap_or("pgo");
     if profile != "pgo" && profile != "release" {
         return Err(format!("--profile {profile}: expected pgo or release"));
@@ -950,7 +940,7 @@ fn build(args: &Args) -> Result<(), String> {
         Platform::Linux | Platform::LinuxAarch64 | Platform::Darwin | Platform::DarwinAarch64
     ) {
         let lib = toolchain.join("lib").join("lean");
-        let shared = lib.join(crate::shared_lib::SONAME);
+        let shared = lib.join(crate::shared_lib::soname());
         let rt = lib.join(crate::shared_lib::RT_STATIC);
         let default_version = tag.lean == LEAN_VERSION;
         if (default_version && !rt.is_file()) || !crate::shared_lib::is_sleans(&shared)? {
@@ -1013,20 +1003,11 @@ fn build(args: &Args) -> Result<(), String> {
     // spec 035 FR4, FR11, DEC-9: a Windows release's C toolchain from LLVM-MinGW's pinned release,
     // and its executables' manifest library built from Lean's sources, not the stock copy's.
     if platform == Platform::Windows && tag.lean == LEAN_VERSION {
-        if cfg!(windows) {
-            let n = crate::release_src::install_windows_c_toolchain(&stage, &lean_source)?;
-            eprintln!(
-                "release: the C toolchain, {n} files, from {} (pinned), and lib/lean/libleanmanifest.a from Lean's src/shell",
-                crate::release_src::LLVM_MINGW.root
-            );
-        } else {
-            let mingw = crate::release_src::llvm_mingw()?;
-            let n = crate::release_src::layout_llvm_mingw(&mingw, &stage)?;
-            eprintln!(
-                "release: the C toolchain, {n} files, from {} (pinned)",
-                crate::release_src::LLVM_MINGW.root
-            );
-        }
+        let n = crate::release_src::install_windows_c_toolchain(&stage, &lean_source)?;
+        eprintln!(
+            "release: the C toolchain, {n} files, from {} (pinned), and lib/lean/libleanmanifest.a from Lean's src/shell",
+            crate::release_src::LLVM_MINGW.root
+        );
     }
     // spec 035 FR4, DEC-9: the toolchain's library, which slean built from Lean's sources
     // (`xtask slean --library-from-source`), gives the release its core, every module's `.slean`
@@ -1083,17 +1064,23 @@ fn build(args: &Args) -> Result<(), String> {
             "Cargo.lock",
         ],
     )?;
-    let clean = util::source_key(&root)? == source && uncommitted.is_empty();
+    // spec 035 FR42: Apple's compiler made the C libraries of a program for macOS, or its archive is a trial.
+    let c_libraries = crate::kit::c_libraries_by(&root)?;
+    let is_apples = |by: &String| by.starts_with("Apple clang");
+    let clean = util::source_key(&root)? == source
+        && uncommitted.is_empty()
+        && c_libraries.iter().all(is_apples);
     let manifest = serde_json::json!({
         "tag": tag.name(),
         "lean_version": tag.lean,
         "platform": platform.informal(),
-        "os": std::env::consts::OS,
-        "arch": std::env::consts::ARCH,
+        "os": platform.system().0,
+        "arch": platform.system().1,
         "profile": profile,
         "commit": commit,
         "source": source,
         "trained_on": stamp[util::TRAINED_ON],
+        "c_libraries": c_libraries,
         "clean": clean,
         // The release takes nothing from `--stock`, which only names the release its core was
         // compared with byte for byte.
@@ -1104,6 +1091,12 @@ fn build(args: &Args) -> Result<(), String> {
     });
     std::fs::write(stage.join(MANIFEST), format!("{manifest:#}\n")).map_err(|e| e.to_string())?;
     check_tree(&stage, platform, bundled_cc)?;
+    // spec 035 FR4, FR42: what `release verify` reads of the files, read here as well: another machine doesn't know this one's
+    // paths.
+    if is_elsewhere() {
+        let (_, notes) = check_unpacked(&stage, &tag, platform)?;
+        notes.iter().for_each(|note| eprintln!("release: {note}"));
+    }
     let archive = out.join(tag.archive(platform));
     let mtime = git(&root, &["show", "-s", "--format=%ct", &commit])?
         .parse()
@@ -1134,6 +1127,13 @@ fn build(args: &Args) -> Result<(), String> {
     std::fs::write(sidecar(&archive, ".sha256"), format!("{sha}  {name}\n"))
         .map_err(|e| e.to_string())?;
     std::fs::remove_dir_all(&stage).map_err(|e| e.to_string())?;
+    // spec 035 FR42: what checks the archive on a machine of its platform.
+    if is_elsewhere() {
+        build_xtask(&root, &out, platform)?;
+        if platform.is_windows() {
+            build_starter_test(&root, &out, platform)?;
+        }
+    }
     // spec 035 FR9: the platform's bootstrapper (spec 035 FR19), beside the archive.
     let boot = build_bootstrapper(&root, &out, platform)?;
     eprintln!(
@@ -1167,15 +1167,6 @@ fn build_toolchain(
     jobs: Option<&str>,
     pgo_profile: Option<&Path>,
 ) -> Result<PathBuf, String> {
-    let maps: Vec<(PathBuf, &str)> = cargo_home()
-        .map(|c| (c, "/cargo"))
-        .into_iter()
-        .chain([(root.to_path_buf(), "/slean")])
-        .collect();
-    let mut flags = crate::util::base_rustflags();
-    for (from, to) in &maps {
-        flags.push_str(&format!(" --remap-path-prefix={}={to}", from.display()));
-    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     // spec 036 FR2, FR6: another Lean version than the default is `xtask slean --lean-version`'s.
     let mut cmd = Command::new(exe);
@@ -1195,16 +1186,8 @@ fn build_toolchain(
     if let Some(j) = jobs {
         cmd.args(["--jobs", j]);
     }
-    for var in ["CFLAGS", "CXXFLAGS"] {
-        let mut c = std::env::var(var).unwrap_or_default();
-        c.push_str(&c_prefix_maps(&maps));
-        cmd.env(var, c.trim());
-    }
-    let st = cmd
-        .env("RUSTFLAGS", flags.trim())
-        .current_dir(root)
-        .status()
-        .map_err(|e| e.to_string())?;
+    names_no_path_here(&mut cmd, root);
+    let st = cmd.current_dir(root).status().map_err(|e| e.to_string())?;
     if !st.success() {
         return Err(format!("xtask slean ({profile}): {st}"));
     }
@@ -1312,9 +1295,31 @@ fn slean_build_args(
     a
 }
 
+/// This machine's directories that a build of the tree at `root` names files in, and what they are called in what a release has.
+pub(crate) fn path_maps(root: &Path) -> Vec<(PathBuf, &'static str)> {
+    let cargo = cargo_home().map(|c| (c, "/cargo"));
+    let ours = [(root.to_path_buf(), "/slean")];
+    cargo.into_iter().chain(ours).collect()
+}
+
+/// Has the build `cmd` of the tree at `root` leave this machine's directories out of what it makes (FR4).
+pub(crate) fn names_no_path_here(cmd: &mut Command, root: &Path) {
+    let maps = path_maps(root);
+    let mut flags = crate::util::base_rustflags();
+    for (from, to) in &maps {
+        flags.push_str(&format!(" --remap-path-prefix={}={to}", from.display()));
+    }
+    cmd.env("RUSTFLAGS", flags.trim());
+    for var in ["CFLAGS", "CXXFLAGS"] {
+        let mut c = std::env::var(var).unwrap_or_default();
+        c.push_str(&c_prefix_maps(&maps));
+        cmd.env(var, c.trim());
+    }
+}
+
 /// The C and C++ compilers' spelling of `maps` (FR4): `-ffile-prefix-map`, which GCC and clang apply
 /// to `__FILE__` and to debug info alike.
-fn c_prefix_maps(maps: &[(PathBuf, &str)]) -> String {
+pub(crate) fn c_prefix_maps(maps: &[(PathBuf, &str)]) -> String {
     maps.iter()
         .map(|(from, to)| format!(" -ffile-prefix-map={}={to}", from.display()))
         .collect()
@@ -1360,7 +1365,7 @@ fn check_toolchain(dir: &Path) -> Result<serde_json::Value, String> {
         ));
     }
     for b in SLEAN_BINARIES {
-        let name = format!("{b}{}", std::env::consts::EXE_SUFFIX);
+        let name = made_for().program(b);
         if !dir.join("bin").join(&name).is_file() {
             return Err(format!("{}: no bin/{name}", dir.display()));
         }
@@ -1433,13 +1438,13 @@ fn check_stock(dir: &Path, lean: &str) -> Result<String, String> {
 fn slean_tools(toolchain: &Path) -> Result<Vec<String>, String> {
     let mut tools: BTreeSet<String> = SLEAN_BINARIES
         .iter()
-        .map(|s| format!("{s}{}", std::env::consts::EXE_SUFFIX))
+        .map(|s| made_for().program(s))
         .collect();
     for e in sorted_entries(&toolchain.join("bin"))? {
         let name = e.file_name().to_string_lossy().to_string();
         let multicall = crate::stdlib::MULTICALL_TOOLS
             .iter()
-            .any(|t| format!("{t}{}", std::env::consts::EXE_SUFFIX) == name);
+            .any(|t| made_for().program(t) == name);
         if multicall && !name.ends_with(".tmp") {
             tools.insert(name);
         }
@@ -1461,33 +1466,64 @@ fn stage_tool(src: &Path, dst: &Path) -> Result<(), String> {
     strip_binary(src, dst)
 }
 
+/// spec 035 FR42: this program compiled for `platform`, stripped, in `out`: what runs there for a release.
+fn build_xtask(root: &Path, out: &Path, platform: Platform) -> Result<PathBuf, String> {
+    let built = build_for(root, platform, "xtask", "xtask")?;
+    let to = out.join(crate::elsewhere::xtask_name(platform));
+    strip_binary(&built, &to)?;
+    Ok(to)
+}
+
+/// spec 035 FR38, FR42: slean-start's test compiled for Windows, in `out`: `release user-check` runs it there.
+fn build_starter_test(root: &Path, out: &Path, platform: Platform) -> Result<(), String> {
+    let (mut cargo, _) = cargo_for(root, platform)?;
+    cargo.args(["test", "--release", "-p", "slean-start", "--test", "start"]);
+    cargo.args(["--no-run", "--target", platform.triple()]);
+    let made = cargo.arg("--message-format=json").output();
+    let made = made.map_err(|e| format!("cargo test -p slean-start --no-run: {e}"))?;
+    let program = String::from_utf8_lossy(&made.stdout)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find_map(|said| {
+            said["executable"]
+                .as_str()
+                .filter(|_| said["target"]["name"] == "start")
+                .map(PathBuf::from)
+        });
+    let Some(program) = program.filter(|_| made.status.success()) else {
+        return Err(format!(
+            "cargo test -p slean-start --no-run: {}: {}",
+            made.status,
+            String::from_utf8_lossy(&made.stderr)
+        ));
+    };
+    strip_binary(
+        &program,
+        &out.join(crate::elsewhere::starter_test_name(platform)),
+    )
+}
+
+/// Cargo, to compile for `platform` in the tree at `root`, and the directory that it does so in.
+fn cargo_for(root: &Path, platform: Platform) -> Result<(Command, PathBuf), String> {
+    let target = match is_elsewhere() {
+        true => crate::stdlib::elsewhere_target(root),
+        false => std::env::var_os("CARGO_TARGET_DIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| root.join("target")),
+    };
+    let mut cargo = Command::new("cargo");
+    cargo.current_dir(root).env("CARGO_TARGET_DIR", &target);
+    cargo.envs(crate::kit::variables()?);
+    if platform.is_mac() && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none() {
+        cargo.env("MACOSX_DEPLOYMENT_TARGET", "11.0");
+    }
+    Ok((cargo, target))
+}
+
 /// spec 035 FR9: `slean-install` built (release profile) and written stripped (signed again on
 /// Apple Silicon) beside the archives as the platform's bootstrapper, with its `.sha256`.
 fn build_bootstrapper(root: &Path, out: &Path, platform: Platform) -> Result<PathBuf, String> {
-    let mut cmd = Command::new("cargo");
-    cmd.args(["build", "--release", "-p", "slean-install"])
-        .current_dir(root);
-    if platform == Platform::Windows {
-        cmd.args(["--target", "x86_64-pc-windows-gnullvm"]);
-    } else if cfg!(target_vendor = "apple")
-        && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none()
-    {
-        cmd.env("MACOSX_DEPLOYMENT_TARGET", "11.0");
-    }
-    let st = cmd
-        .status()
-        .map_err(|e| format!("cargo build -p slean-install: {e}"))?;
-    if !st.success() {
-        return Err(format!("cargo build -p slean-install: {st}"));
-    }
-    let target = std::env::var_os("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| root.join("target"));
-    let built = if platform == Platform::Windows {
-        target.join("x86_64-pc-windows-gnullvm/release/slean-install.exe")
-    } else {
-        target.join("release/slean-install")
-    };
+    let built = build_for(root, platform, "slean-install", "release")?;
     let name = bootstrapper_name(platform);
     let dst = out.join(&name);
     strip_binary(&built, &dst)?;
@@ -1500,18 +1536,45 @@ fn build_bootstrapper(root: &Path, out: &Path, platform: Platform) -> Result<Pat
     Ok(dst)
 }
 
+/// The program `package` compiled for `platform` with the profile `profile`: where cargo left it.
+fn build_for(
+    root: &Path,
+    platform: Platform,
+    package: &str,
+    profile: &str,
+) -> Result<PathBuf, String> {
+    let (mut cargo, target) = cargo_for(root, platform)?;
+    cargo.args(["build", "--profile", profile, "-p", package]);
+    let names_target = platform.is_windows() || is_elsewhere();
+    if names_target {
+        cargo.args(["--target", platform.triple()]);
+    }
+    let st = cargo
+        .status()
+        .map_err(|e| format!("cargo build -p {package}: {e}"))?;
+    if !st.success() {
+        return Err(format!("cargo build -p {package}: {st}"));
+    }
+    let of = match names_target {
+        true => target.join(platform.triple()),
+        false => target,
+    };
+    Ok(of.join(profile).join(platform.program(package)))
+}
+
 /// slean's binary without its symbol table and debug information (813 → 562 MB for `lean`,
 /// Dec 12); the dynamic symbol table it resolves Lean's originals through stays.
 fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
-    let strip = if cfg!(windows) {
+    let platform = made_for();
+    let strip = if platform.is_windows() || is_elsewhere() {
         "llvm-strip"
-    } else if cfg!(target_os = "macos") {
+    } else if platform.is_mac() {
         "/usr/bin/strip"
     } else {
         "strip"
     };
     let mut cmd = Command::new(strip);
-    cmd.arg(if cfg!(target_os = "macos") {
+    cmd.arg(if platform.is_mac() {
         "-x"
     } else {
         "--strip-all"
@@ -1530,8 +1593,8 @@ fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
         ));
     }
     // Apple Silicon runs only signed code, and stripping voids the linker's ad-hoc signature:
-    // sign the stripped binary again, ad hoc (spec 035 FR7).
-    if cfg!(target_vendor = "apple") {
+    // sign the stripped binary again, ad hoc (spec 035 FR7). (llvm-strip has done it.)
+    if platform.is_mac() && !is_elsewhere() {
         let o = Command::new("codesign")
             .args(["--force", "--sign", "-"])
             .arg(dst)
@@ -1544,6 +1607,9 @@ fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
                 String::from_utf8_lossy(&o.stderr)
             ));
         }
+    }
+    if platform.is_mac() {
+        crate::macho::check_signature(dst)?;
     }
     #[cfg(unix)]
     {
@@ -1610,12 +1676,13 @@ fn check_tree(dir: &Path, platform: Platform, bundled_cc: bool) -> Result<(), St
     for b in SLEAN_BINARIES.iter().chain(helpers.iter()) {
         // `leanmake` is a shell script without `.exe` in stock Windows Lean releases, and slean's own
         // tool (`leanmake.exe`, spec 035 FR4) in a release with nothing from stock.
-        let bin_name =
-            if cfg!(windows) && (*b != "leanmake" || dir.join("bin/leanmake.exe").exists()) {
-                format!("{b}.exe")
-            } else {
-                (*b).to_string()
-            };
+        let bin_name = if platform.is_windows()
+            && (*b != "leanmake" || dir.join("bin/leanmake.exe").exists())
+        {
+            format!("{b}.exe")
+        } else {
+            (*b).to_string()
+        };
         let p = dir.join("bin").join(&bin_name);
         let md = std::fs::symlink_metadata(&p)
             .map_err(|_| format!("no bin/{bin_name} (spec 035 FR4)"))?;
@@ -2202,10 +2269,7 @@ fn check_unpacked_with(
     let mut notes = Vec::new();
     let mut all = Vec::new();
     walk_all(dir, Path::new(""), &mut all)?;
-    let needles: Vec<String> = machine_dirs()
-        .iter()
-        .map(|d| format!("{}/", d.display()))
-        .collect();
+    let needles: Vec<String> = own_dirs().iter().map(|d| needle(d)).collect();
     let mut lean_paths = stock_paths(stock, &needles);
     lean_paths.extend(leans_release_paths(&needles));
     for rel in &all {
@@ -2217,24 +2281,43 @@ fn check_unpacked_with(
         if cfg!(target_os = "linux") {
             notes.extend(check_elf(&p, rel, &libs)?);
         }
-        if rel.starts_with("bin") {
-            let data = std::fs::read(&p).map_err(|e| e.to_string())?;
-            // A stock file names the machine Lean's release was built on, which is not this one even
-            // when the names agree: Lean's darwin build runs on GitHub's macOS runners, whose home
-            // is /Users/runner, as is ours in the release workflow (DEC-7). Only the files
-            // this build made or changed are checked.
-            if same_as_stock(stock, rel, &data) {
-                continue;
-            }
-            if let Some((n, s)) = machine_path(&data, &needles, &lean_paths) {
-                return Err(format!(
-                    "{}: names this machine's {n} ({s:?}; spec 035 FR4)",
-                    rel.display()
-                ));
-            }
+    }
+    names_no_directory_of(dir, &all, stock, &needles, &lean_paths)?;
+    Ok((m, notes))
+}
+
+/// spec 035 FR4: no program and no library among `files` of the toolchain at `dir` holds a path into one of `needles`, this machine's
+/// directories, but for `lean_paths`. (Only the programs were looked at: `libslean_rt_static.a` named cargo's directory in every archive
+/// up to 1.12.0, and the Macs' `libleanshared.dylib` each object file that it was linked from.)
+fn names_no_directory_of(
+    dir: &Path,
+    files: &[PathBuf],
+    stock: Option<&Path>,
+    needles: &[String],
+    lean_paths: &BTreeSet<Vec<u8>>,
+) -> Result<(), String> {
+    let of_ours = |rel: &&PathBuf| rel.starts_with("bin") || rel.starts_with("lib");
+    for rel in files.iter().filter(of_ours) {
+        let p = dir.join(rel);
+        if !std::fs::symlink_metadata(&p).is_ok_and(|m| m.is_file()) {
+            continue;
+        }
+        let data = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        // A stock file names the machine Lean's release was built on, which is not this one even
+        // when the names agree: Lean's darwin build runs on GitHub's macOS runners, whose home
+        // is /Users/runner, as is ours in the release workflow (DEC-7). Only the files
+        // this build made or changed are checked.
+        if same_as_stock(stock, rel, &data) {
+            continue;
+        }
+        if let Some((n, s)) = machine_path(&data, needles, lean_paths) {
+            return Err(format!(
+                "{}: names this machine's {n} ({s:?}; spec 035 FR4)",
+                rel.display()
+            ));
         }
     }
-    Ok((m, notes))
+    Ok(())
 }
 
 const SMOKE_LEAN: &str = r##"import Lean
@@ -2248,6 +2331,11 @@ elab "#slean_smoke" : command => do
 theorem smoke_omega (a b : Nat) (h : a < b) : a + 1 ≤ b := by omega
 theorem smoke_simp (xs : List Nat) : (xs ++ []).length = xs.length := by simp
 example : (2 : Nat) ^ 10 = 1024 := by decide
+/-- The SAT solver's proof of this has some 700 steps, in a file of a binary format. -/
+theorem smoke_bv_decide (a b : BitVec 32) :
+    (a.signExtend 64 + b.signExtend 64 != (a + b).signExtend 64) =
+      ((!a.msb && !b.msb && (a + b).msb) || (a.msb && b.msb && !(a + b).msb)) := by
+  bv_decide
 
 #eval IO.println s!"slean smoke {(List.range 10).foldl (· + ·) 0}"
 "##;
@@ -2556,7 +2644,7 @@ fn with_passed(passed: &[String], e: String) -> String {
 
 /// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
 /// and the system's, `HOME` and `TMPDIR` in `work`.
-fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
+fn smoke(tc: &Path, work: &Path, emulated: bool) -> Result<Vec<String>, String> {
     let lean = manifest_lean_version(tc);
     // spec 035 FR10: slean's own libraries under the stock names, and no stock static library for
     // the default Lean version (Linux and macOS).
@@ -2645,7 +2733,10 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         bin_tool("lean").display().to_string(),
         home256.display().to_string(),
     );
-    let [cold_bar, by_itself_bar] = import_bars(tc, Platform::host());
+    let [cold_bar, by_itself_bar] = match emulated {
+        true => [None; 2],
+        false => import_bars(tc, Platform::host()),
+    };
     let machine = machine();
     let mut steps: Vec<SmokeStep> = vec![(
         "lean --version",
@@ -2707,6 +2798,16 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             "lake build",
             bin_tool("lake"),
             vec!["build"],
+            proj.as_path(),
+            vec![],
+            vec![],
+            None,
+        ),
+        // (what `lake env` puts into the environment is a list of paths, which each system joins in its own way)
+        (
+            "lake env lean Main.lean (which imports a module of the package)",
+            bin_tool("lake"),
+            vec!["env", "lean", "Main.lean"],
             proj.as_path(),
             vec![],
             vec![],
@@ -2819,11 +2920,10 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             None,
         ),
     ]);
-    let run_step = |step: SmokeStep<'_>, out: &mut Vec<String>| -> Result<(), String> {
-        let (label, program, args, cwd, expect, env, bar) = step;
-        let t0 = Instant::now();
-        let mut cmd = Command::new(&program);
-        cmd.args(&args)
+    // `program` as the smoke starts it: with nothing of this machine's in its environment.
+    let started = |program: &Path, args: &[&str], cwd: &Path| {
+        let mut cmd = Command::new(program);
+        cmd.args(args)
             .current_dir(cwd)
             .env_clear()
             .env("PATH", &path)
@@ -2838,6 +2938,12 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 .env("TEMP", &tmp)
                 .env("TMP", &tmp);
         }
+        cmd
+    };
+    let run_step = |step: SmokeStep<'_>, out: &mut Vec<String>| -> Result<(), String> {
+        let (label, program, args, cwd, expect, env, bar) = step;
+        let t0 = Instant::now();
+        let mut cmd = started(&program, &args, cwd);
         cmd.envs(env).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = crate::util::own_process_group(&mut cmd)
             .spawn()
@@ -2911,6 +3017,11 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         for step in steps {
             run_step(step, &mut out)?;
         }
+        proves_in_a_file(started(&bin_tool("cadical"), &[], &elab), &elab)?;
+        out.push("ok: cadical (a binary proof in a file, byte for byte)".into());
+        // spec 035 FR5: the language server, as an editor starts it.
+        let server = |tool: &str, arg: &str, dir: &Path| started(&bin_tool(tool), &[arg], dir);
+        out.extend(crate::release_server::sessions(work, server)?);
         // spec 035 FR5: a package of many modules, and an edit's rebuild read by a program that holds the
         // module's file before the edit mapped (Windows renames over none).
         let projc = work.join("projc");
@@ -2943,7 +3054,9 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         let val = projc_lib
             .join("SmokeMany")
             .join(format!("M{MANY_LEAVES}.slean"));
-        let mapped = slean_pack::install::open(&val).map_err(|e| format!("smoke: {e}"))?;
+        // (wine renames nothing over a file that somebody has mapped, as Windows does)
+        let mapped = (!emulated).then(|| slean_pack::install::open(&val));
+        let mapped = mapped.transpose().map_err(|e| format!("smoke: {e}"))?;
         run_step(read("lean ReadMany.lean (66 modules)", "65"), &mut out)?;
         let source = projc.join("SmokeMany").join(format!("M{MANY_LEAVES}.lean"));
         std::fs::write(&source, "def SmokeMany.val : Nat := 650\n")
@@ -2971,19 +3084,47 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// spec 028 DEC-3, spec 035 FR11: the toolchain's `cadical` started by itself in `dir`, as `bv_decide` starts the solver that `sat.solver`
+/// names, finds that four clauses contradict each other, and its proof is in the file byte for byte: the first clause that it adds to them has
+/// the number 5, which is the byte 10 in that format, and was 13 and 10 on Windows.
+fn proves_in_a_file(mut cadical: Command, dir: &Path) -> Result<(), String> {
+    let (problem, proof) = ("four.dimacs", "four.lrat");
+    let clauses = "p cnf 2 4\n1 2 0\n-1 2 0\n1 -2 0\n-1 -2 0\n";
+    std::fs::write(dir.join(problem), clauses).map_err(|e| format!("{problem}: {e}"))?;
+    let options = ["--unsat", "--lrat", "--quiet", "--shrink=0", "--binary=1"];
+    let ended = cadical.args([problem, proof]).args(options).output();
+    let ended = ended.map_err(|e| format!("smoke `cadical`: {e}"))?;
+    let written = std::fs::read(dir.join(proof)).unwrap_or_default();
+    if ended.status.code() == Some(20) && written.starts_with(b"a\n") {
+        return Ok(());
+    }
+    Err(format!(
+        "smoke `cadical`: {}, and a proof that begins with {:?} where `a` and 10 belong\nstdout:\n{}\nstderr:\n{}",
+        ended.status,
+        &written[..written.len().min(8)],
+        String::from_utf8_lossy(&ended.stdout),
+        String::from_utf8_lossy(&ended.stderr)
+    ))
+}
+
 /// The smoke checks with this machine's directories hidden. On Linux: under empty tmpfs mounts, in
 /// a private user and mount namespace (`release smoke`, run under `unshare`). On macOS: under a
 /// Seatbelt profile (`sandbox-exec`) that denies reading and writing them except the verify
 /// directory, which may lie inside them there (a macOS machine may run new binaries only from
 /// some directories).
-fn smoke_hidden(tc: &Path, work: &Path) -> Result<(Vec<String>, Vec<PathBuf>), String> {
+fn smoke_hidden(
+    tc: &Path,
+    work: &Path,
+    emulated: bool,
+) -> Result<(Vec<String>, Vec<PathBuf>), String> {
     let hide = machine_dirs();
     let smoke = |cmd: &mut Command, exe: &Path| {
         cmd.arg(exe)
             .args(["release", "smoke", "--toolchain"])
             .arg(tc)
             .arg("--work")
-            .arg(work);
+            .arg(work)
+            .args(emulated.then_some("--emulated"));
     };
     let mut cmd;
     if cfg!(target_os = "linux") {
@@ -3103,7 +3244,7 @@ fn smoke_inner(args: &Args) -> Result<(), String> {
         }
         println!("hidden: {h}");
     }
-    for line in smoke(&tc, &work)? {
+    for line in smoke(&tc, &work, args.has("emulated"))? {
         println!("{line}");
     }
     Ok(())
@@ -3131,12 +3272,41 @@ fn free_smoke(work: &Path, dest: &Path) {
     }
 }
 
+/// `Err` unless an archive of `platform` is checked on a machine of that platform, `host`: elsewhere the kernel may have an emulator start
+/// its programs, and then it's a look beforehand (`--emulated`), which gives no verdict.
+fn checked_where_it_runs(platform: Platform, host: Option<Platform>) -> Result<(), String> {
+    match host == Some(platform) {
+        true => Ok(()),
+        false => Err(format!(
+            "an archive for {} is checked on a machine of that platform, and this is one of {}; `--emulated` looks at it here, and gives \
+             no verdict (spec 035 FR5)",
+            platform.informal(),
+            host.map_or("none that slean has archives for", Platform::informal)
+        )),
+    }
+}
+
+/// Removes the verdict that `release verify` gave of `file` before, if any.
+pub(crate) fn forget_verdict(file: &Path) -> Result<(), String> {
+    let verdict = sidecar(file, ".verified.json");
+    match std::fs::remove_file(&verdict) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("{}: {e}", verdict.display()))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The archive that `release verify` is given, by its whole path: the installer beside it is started by its own, and one that's a name alone,
+/// as release-check.yml gives the archive's, would be looked for in `PATH`.
+fn named_archive(args: &Args) -> Result<PathBuf, String> {
+    let named = args.positional.first();
+    let named = named.ok_or("release verify: name the archive")?;
+    std::path::absolute(named).map_err(|e| format!("{named}: {e}"))
+}
+
 fn verify(args: &Args) -> Result<(), String> {
-    let archive = PathBuf::from(
-        args.positional
-            .first()
-            .ok_or("release verify: name the archive")?,
-    );
+    let archive = named_archive(args)?;
     let name = archive
         .file_name()
         .and_then(|n| n.to_str())
@@ -3145,6 +3315,15 @@ fn verify(args: &Args) -> Result<(), String> {
     let (tag, platform) = parse_archive_name(&name).ok_or_else(|| {
         format!("{name}: not slean-<lean>-slean.<major>.<minor>.<patch>-<elan target>.tar.zst (spec 035 FR3)")
     })?;
+    if platform.is_windows() && args.has("emulated") && !cfg!(windows) {
+        return crate::kit::verify_in_wine(&util::repo_root(), &archive);
+    }
+    if !args.has("emulated") {
+        checked_where_it_runs(platform, Platform::host())?;
+        // (what an earlier check said of these files doesn't outlive this one, however it ends)
+        forget_verdict(&archive)?;
+        forget_verdict(&archive.with_file_name(bootstrapper_name(platform)))?;
+    }
     let t0 = Instant::now();
     let mut steps = Vec::new();
     let sums = std::fs::read_to_string(sidecar(&archive, ".sha256"))
@@ -3184,22 +3363,13 @@ fn verify(args: &Args) -> Result<(), String> {
     let work = fresh_dir()?;
     let dest = work.join("toolchain");
     std::fs::create_dir(&dest).map_err(|e| e.to_string())?;
-    let mut zstd = Command::new("zstd")
-        .args(["-dc", "--no-progress"])
-        .arg(&archive)
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("zstd: {e}"))?;
-    let unpacked = unpack_like_elan(
-        BufReader::with_capacity(1 << 20, zstd.stdout.take().unwrap()),
-        &dest,
-        &tag.stem(platform),
-    );
-    let st = zstd.wait().map_err(|e| e.to_string())?;
-    let u = unpacked?;
-    if !st.success() {
-        return Err(format!("zstd -d: {st}"));
-    }
+    // (by the zstd that this program has in it, as elan does: no machine that checks needs one of its own)
+    let failed = |e: std::io::Error| format!("{name}: {e}");
+    let packed = std::fs::File::open(&archive).map_err(failed)?;
+    let packed = zstd::stream::read::Decoder::new(packed).map_err(failed)?;
+    let mut tar = BufReader::with_capacity(1 << 20, packed);
+    let u = unpack_like_elan(&mut tar, &dest, &tag.stem(platform))?;
+    std::io::copy(&mut tar, &mut std::io::sink()).map_err(failed)?;
     steps.push(format!(
         "ok: unpacked like elan: {} files, {} directories, {} symlinks, {} MB",
         u.files,
@@ -3210,9 +3380,9 @@ fn verify(args: &Args) -> Result<(), String> {
     let (manifest, notes) = check_unpacked(&dest, &tag, platform)?;
     steps.push("ok: toolchain contents, run paths and libraries, no build-machine path".into());
     let (smoke_steps, hidden) = if args.has("no-hide") {
-        (smoke(&dest, &work)?, vec![])
+        (smoke(&dest, &work, args.has("emulated"))?, vec![])
     } else {
-        smoke_hidden(&dest, &work)?
+        smoke_hidden(&dest, &work, args.has("emulated"))?
     };
     steps.extend(smoke_steps);
     // spec 035 FR8, spec 017 FR52, FR53: a Lean core shipped as `lib/lean/core.slean`, compact in
@@ -3220,7 +3390,9 @@ fn verify(args: &Args) -> Result<(), String> {
     // it is raw, and lib/lean holds no module file (`.olean`, its parts, `.ir`).
     let lib = dest.join("lib/lean");
     let core = lib.join(slean_pack::install::CORE);
-    if core.is_file() {
+    // (in wine it stays compact, which renames nothing over a file that is mapped: its raw form is in the cache there)
+    let in_wine = cfg!(windows) && args.has("emulated");
+    if core.is_file() && !in_wine {
         if slean_pack::install::is_compact_file(&core).map_err(|e| e.to_string())? {
             return Err(format!(
                 "{}: still compact after the first runs: the first `lean` makes it raw in place \
@@ -3323,8 +3495,11 @@ fn verify(args: &Args) -> Result<(), String> {
                 ),
             ));
         }
-        let filled = bootstrapped_core_is_raw(&installed, &cache_home)
-            .map_err(|e| with_passed(&steps, e))?;
+        let filled = match in_wine {
+            true => String::new(),
+            false => bootstrapped_core_is_raw(&installed, &cache_home)
+                .map_err(|e| with_passed(&steps, e))?,
+        };
         let step = format!(
             "ok: {} installs it and it runs ({:.1} s){filled}",
             bootstrapper_name(platform),
@@ -3347,14 +3522,17 @@ fn verify(args: &Args) -> Result<(), String> {
         "sha256": sha,
         "ok": true,
         "manifest": manifest,
+        "checked_on": machine(),
         "hidden": hidden.iter().map(|h| h.display().to_string()).collect::<Vec<_>>(),
         "steps": steps,
         "notes": notes,
     });
-    std::fs::write(sidecar(&archive, ".verified.json"), format!("{record:#}\n"))
-        .map_err(|e| e.to_string())?;
+    if !args.has("emulated") {
+        std::fs::write(sidecar(&archive, ".verified.json"), format!("{record:#}\n"))
+            .map_err(|e| e.to_string())?;
+    }
     // FR9: the bootstrapper's own record, with the archive's manifest (its commit), for `--attach`.
-    if let Some(mut b) = boot_record {
+    if let Some(mut b) = boot_record.filter(|_| !args.has("emulated")) {
         b["manifest"] = manifest.clone();
         std::fs::write(sidecar(&boot, ".verified.json"), format!("{b:#}\n"))
             .map_err(|e| e.to_string())?;
@@ -3368,9 +3546,13 @@ fn verify(args: &Args) -> Result<(), String> {
         std::fs::remove_dir_all(&work).map_err(|e| e.to_string())?;
     }
     println!(
-        "verified {name} in {:.0} s (clean: {})",
+        "verified {name} in {:.0} s (clean: {}){}",
         t0.elapsed().as_secs_f64(),
-        manifest["clean"]
+        manifest["clean"],
+        match args.has("emulated") {
+            true => ", emulated: no verdict to attach it with",
+            false => "",
+        }
     );
     Ok(())
 }
@@ -4220,17 +4402,9 @@ fn llvm(args: &Args) -> Result<(), String> {
     if !fetched.success() {
         return Err(format!("release llvm: {url}: curl {fetched}"));
     }
-    let unpacked = Command::new("tar")
-        .arg("-xJf")
-        .arg(&file)
-        .arg("-C")
-        .arg(&out)
-        .status()
-        .map_err(|e| format!("tar: {e}"))?;
+    let unpacked = crate::kit::untar(&file, &out);
     let _ = std::fs::remove_file(&file);
-    if !unpacked.success() {
-        return Err(format!("release llvm: {}: tar {unpacked}", file.display()));
-    }
+    unpacked.map_err(|e| format!("release llvm: {e}"))?;
     let bin = out.join(&name).join("bin");
     if !bin.join("clang").is_file() {
         return Err(format!("release llvm: no clang in {}", bin.display()));
@@ -4261,7 +4435,7 @@ fn llvm_release_name(version: &str, os: &str, arch: &str) -> Result<String, Stri
 }
 
 /// The flags of `release`'s subcommands that take a value.
-const FLAGS: [&str; 28] = [
+const FLAGS: [&str; 35] = [
     "tag",
     "main",
     "repair",
@@ -4269,6 +4443,7 @@ const FLAGS: [&str; 28] = [
     "pgo-profile",
     "pgo-profile-url",
     "toolchain",
+    "platform",
     "stock",
     "out",
     "jobs",
@@ -4288,8 +4463,14 @@ const FLAGS: [&str; 28] = [
     "shard",
     "merge",
     "published",
+    "starter-test",
     "gate",
     "gates",
+    "elab-tests",
+    "run-with",
+    "only",
+    "ref",
+    "from",
 ];
 
 /// `release publish` with the arguments `argv` (spec 035 FR26: `release ship` publishes through
@@ -4299,28 +4480,87 @@ pub(crate) fn publish_argv(argv: Vec<String>) -> Result<(), String> {
     publish(&args)
 }
 
-pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let raw: Vec<String> = args.collect();
+/// The flags without a value that `release sub` takes.
+fn switches(sub: &str) -> &'static [&'static str] {
+    match sub {
+        "verify" => &["keep", "no-hide", "emulated"],
+        "publish" => &["draft", "finalize", "dry-run"],
+        "cut" => &["no-watch", "dry-run"],
+        "ship" => &["dry-run", "hold"],
+        "smoke" => &["emulated"],
+        "every-platform" => &["rehearse"],
+        _ => &[],
+    }
+}
+
+/// The subcommand that `raw` names, and its arguments, each flag one that it takes.
+fn parsed(raw: Vec<String>) -> Result<(String, Args), String> {
     let sub = raw.first().cloned().unwrap_or_default();
-    let flags = FLAGS;
-    let args = Args::parse(raw.into_iter().skip(1), &flags)?;
-    let known = |extra: &[&str]| args.check(&[&flags[..], extra].concat());
+    let args = Args::parse(raw.into_iter().skip(1), &FLAGS)?;
+    args.check(&[&FLAGS[..], switches(&sub)].concat())?;
+    Ok((sub, args))
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let (sub, args) = parsed(args.collect())?;
     match sub.as_str() {
-        "build" => known(&[]).and_then(|_| build(&args)),
-        "verify" => known(&["keep", "no-hide"]).and_then(|_| verify(&args)),
-        "user-check" => known(&[]).and_then(|_| crate::release_user::run(&args)),
-        "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
-        "cut" => known(&["no-watch", "dry-run"]).and_then(|_| crate::release_cut::cut(&args)),
-        "ship" => known(&["dry-run", "hold"]).and_then(|_| crate::release_cut::ship(&args)),
-        "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),
-        "gate" => known(&["tests"]).and_then(|_| crate::release_gate::gate(&args)),
-        "llvm" => known(&[]).and_then(|_| llvm(&args)),
-        "llvm-mingw" => known(&[]).and_then(|_| {
+        "build" => build(&args),
+        "verify" => verify(&args),
+        "user-check" => crate::release_user::run(&args),
+        "publish" => publish(&args),
+        "cut" => crate::release_cut::cut(&args),
+        "ship" => crate::release_cut::ship(&args),
+        "smoke" => smoke_inner(&args),
+        "gate" => crate::release_gate::gate(&args),
+        "elsewhere" => crate::elsewhere::run(&args),
+        "every-platform" => crate::every_platform::run(&args),
+        "pack-training" => {
+            let need = |flag: &str| {
+                args.value(flag)
+                    .ok_or(format!("release pack-training: --{flag}"))
+            };
+            let platform = args.value("platform").and_then(Platform::parse);
+            let platform = platform.ok_or("release pack-training: --platform P")?;
+            let toolchain = args.positional.first();
+            let toolchain = toolchain.ok_or("release pack-training: name the toolchain")?;
+            let out = Path::new(need("out")?);
+            crate::training::pack(
+                Path::new(toolchain),
+                Path::new(need("elab-tests")?),
+                &out.join(crate::elsewhere::training_name(platform)),
+                util::jobs(&args),
+            )?;
+            crate::platform::make_for(platform.informal())?;
+            build_xtask(&util::repo_root(), out, platform).map(|_| ())
+        }
+        "train" => {
+            let toolchain = args.positional.first();
+            crate::training::train_elsewhere(
+                Path::new(toolchain.ok_or("release train: name the toolchain")?),
+                args.value("elab-tests").map(Path::new),
+                Path::new(args.value("out").ok_or("release train: --out DIR")?),
+                args.value("run-with"),
+                util::jobs(&args),
+            )
+        }
+        "profile" => {
+            let raw = args.positional.first();
+            let raw = Path::new(raw.ok_or("release profile: name the directory of the counts")?);
+            let out = Path::new(args.value("out").ok_or("release profile: --out FILE")?);
+            let root = util::repo_root();
+            let sources = util::source_key(&root)?;
+            crate::training::profile_of(&crate::stdlib::llvm_profdata(&root)?, raw, out, &sources)
+        }
+        "c-libraries" => {
+            crate::kit::compile_c_libraries(&util::repo_root(), args.value("out").map(Path::new))
+        }
+        "llvm" => llvm(&args),
+        "llvm-mingw" => {
             let out = PathBuf::from(args.value("out").ok_or("release llvm-mingw: --out DIR")?);
             let bin = crate::release_src::llvm_mingw_bin(&out)?;
             println!("{}", bin.display());
             Ok(())
-        }),
+        }
         _ => Err(format!(
             "usage:\n{USAGE}{}{}{}",
             crate::release_cut::USAGE,
@@ -4334,6 +4574,121 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    /// The arguments of each `xtask release` that `text` has a line or a word in code for.
+    fn release_commands(text: &str) -> Vec<Vec<String>> {
+        let mut all = Vec::new();
+        for (at, release) in text.match_indices(" release ") {
+            let before = text[..at].rsplit([' ', '\n', '`']).next().unwrap_or("");
+            if !before.contains("xtask") {
+                continue;
+            }
+            let rest = &text[at + release.len()..];
+            let end = rest.find(['`', '\n', '#', '>']).unwrap_or(rest.len());
+            let words = rest[..end].replace('"', "");
+            let mut words: Vec<String> = words.split_whitespace().map(String::from).collect();
+            // (one that a sentence names without its value)
+            if words.last().is_some_and(|w| w.starts_with("--")) {
+                words.push("X".into());
+            }
+            all.push(words);
+        }
+        all
+    }
+
+    /// spec 035 FR42: RELEASE.md and the workflows give each command of `release` flags that it takes. (`every-platform --only`, by
+    /// which an archive is made once a Mac's counts are there, was refused, and so was `elsewhere --from`.)
+    #[test]
+    fn the_commands_that_a_release_goes_by_are_taken() {
+        let mut taken = std::collections::BTreeSet::new();
+        for file in [
+            "RELEASE.md",
+            ".github/workflows/release-check.yml",
+            ".github/workflows/release-gate.yml",
+            ".github/workflows/release.yml",
+        ] {
+            let text = std::fs::read_to_string(util::repo_root().join(file)).unwrap();
+            for words in release_commands(&text) {
+                let line = words.join(" ");
+                let (sub, _) = parsed(words).unwrap_or_else(|e| panic!("{file}: {line}: {e}"));
+                taken.insert(sub);
+            }
+        }
+        for sub in [
+            "elsewhere",
+            "every-platform",
+            "gate",
+            "publish",
+            "ship",
+            "train",
+            "verify",
+        ] {
+            assert!(taken.contains(sub), "no {sub} in {taken:?}");
+        }
+    }
+
+    /// spec 035 FR4: a library that names a directory of the machine that built it is refused as a program is; what lies elsewhere in
+    /// a toolchain, and a link, isn't looked at.
+    #[test]
+    fn a_library_names_no_directory_of_its_machine() {
+        let dir = std::env::temp_dir().join(format!("slean-names-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let needles = ["/w/slean/".to_string()];
+        let said = |file: &str| {
+            let at = dir.join(file);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(&at, b"\0/w/slean/target/a.o\0").unwrap();
+            let files = [PathBuf::from(file)];
+            names_no_directory_of(&dir, &files, None, &needles, &BTreeSet::new())
+        };
+        let refused = said("lib/lean/libslean_rt_static.a").unwrap_err();
+        assert!(refused.contains("/w/slean/target/a.o"), "{refused}");
+        assert!(said("bin/lean").is_err());
+        assert_eq!(said("share/lean/lean.mk"), Ok(()));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 035 FR42: an archive named without a directory, as the check on GitHub's machines names it, is known by its whole path, and so is
+    /// the installer beside it, which that check starts.
+    #[test]
+    fn an_archive_named_alone_has_its_installer_beside_it() {
+        let named = "slean-4.36.0-slean.1.13.0-darwin.tar.zst";
+        let args = Args::parse([named.to_string()].into_iter(), &FLAGS).unwrap();
+        let archive = named_archive(&args).unwrap();
+        assert_eq!(archive, std::env::current_dir().unwrap().join(named));
+        let installer = archive.with_file_name(bootstrapper_name(Platform::Darwin));
+        assert!(installer.is_absolute(), "{}", installer.display());
+    }
+
+    /// spec 035 FR5: an archive's verdict comes from a machine of its platform; an emulator's word is none. What an earlier check said
+    /// goes before the next one starts.
+    #[test]
+    fn a_verdict_is_of_the_last_check_on_the_archive_s_platform() {
+        let arm = Platform::LinuxAarch64;
+        assert_eq!(checked_where_it_runs(arm, Some(arm)), Ok(()));
+        assert!(checked_where_it_runs(arm, Some(Platform::Linux)).is_err());
+        assert!(checked_where_it_runs(arm, None).is_err());
+        let file = std::env::temp_dir().join(format!("slean-verdict-{}.zst", std::process::id()));
+        let verdict = sidecar(&file, ".verified.json");
+        std::fs::write(&verdict, "{}").unwrap();
+        forget_verdict(&file).unwrap();
+        assert!(!verdict.exists());
+        forget_verdict(&file).unwrap();
+    }
+
+    /// spec 035 FR4: `/root`, which slean's own code names, is no trace of a build that ran as that user; what it has there is one.
+    #[test]
+    fn the_first_users_home_is_asked_for_by_what_a_build_has_there() {
+        let needles = [Path::new("/root"), Path::new("/home/a")].map(needle);
+        let named = |held: &[u8]| {
+            let found = machine_path(held, &needles, &BTreeSet::new());
+            found.map(|(_, path)| path)
+        };
+        assert_eq!(named(b"\0/root/run/user/tmp\0"), None);
+        let of_cargo = "/root/.cargo/registry/src/lib.rs";
+        assert_eq!(named(of_cargo.as_bytes()).as_deref(), Some(of_cargo));
+        assert_eq!(named(b"/home/a/x").as_deref(), Some("/home/a/x"));
+    }
 
     /// spec 035 FR4: a path into this machine's home that the stock toolchain's binaries also hold
     /// names the machine Lean's release was built on (GitHub's runners share the release workflow's
@@ -4989,6 +5344,51 @@ mod tests {
         ));
     }
 
+    /// spec 035 FR42: each platform's archive that was made elsewhere is checked on a machine of its own, and Apple Silicon's
+    /// training runs on a Mac; the one job whose token may write runs no program of ours.
+    #[test]
+    fn other_platforms_are_checked_where_they_run() {
+        let yml = include_str!("../../.github/workflows/release-check.yml");
+        let jobs: Vec<&str> = yml.split_once("\njobs:").unwrap().1.split("\n  ").collect();
+        let job = |name: &str| {
+            let from = jobs.iter().position(|l| *l == format!("{name}:")).unwrap();
+            let its = jobs[from + 1..].iter().take_while(|l| l.starts_with("  "));
+            its.map(|l| format!("{l}\n")).collect::<String>()
+        };
+        assert!(yml.contains("\npermissions: {}\n"));
+        let writes = |name: &str| job(name).contains("contents: write");
+        assert_eq!(
+            ["c-libraries", "files", "train", "verify"].map(writes),
+            [false, true, false, false]
+        );
+        let files = job("files");
+        assert_eq!(files.matches("run: ").count(), 1, "{files}");
+        assert!(files.contains("run: gh release download ") && !files.contains("checkout"));
+        let verify = job("verify");
+        for (platform, machine) in [
+            (Platform::LinuxAarch64, "'ubuntu-22.04-arm'"),
+            (Platform::DarwinAarch64, "'macos-15'"),
+            (Platform::Darwin, "'macos-15-intel'"),
+        ] {
+            let its = format!("matrix.platform == '{}' && {machine}", platform.informal());
+            assert!(verify.contains(&its), "{its}");
+        }
+        assert!(verify.contains("|| 'windows-latest' }}"));
+        for by in [
+            "./xtask-\"$PLATFORM\" release verify ",
+            ".\\xtask-windows.exe release verify ",
+        ] {
+            assert!(verify.contains(by), "{by}");
+        }
+        assert!(verify.contains("release, user-check,") && !verify.contains("cargo"));
+        let train = job("train");
+        assert!(
+            train.contains("runs-on: macos-15\n") && !train.contains("cargo"),
+            "{train}"
+        );
+        assert!(job("c-libraries").contains("cargo xtask release c-libraries --out out"));
+    }
+
     /// spec 035 FR3: paths and symlinks judged the way elan 4.5.0 judges them.
     #[test]
     fn paths_unpack_like_elan() {
@@ -5428,6 +5828,12 @@ mod tests {
         for t in SLEAN_BINARIES.iter().filter(|t| **t != "lean") {
             std::fs::remove_file(stage.join("bin").join(t)).unwrap();
             exec(stage.join("bin").join(t));
+        }
+        // (and programs by their names there, on whatever machine they were made, FR42)
+        let e = check_tree(&stage, Platform::Windows, true).unwrap_err();
+        assert!(e.contains("no bin/lean.exe"), "{e}");
+        for t in SLEAN_BINARIES.iter().chain(&HELPER_TOOLS) {
+            exec(stage.join("bin").join(format!("{t}.exe")));
         }
         check_tree(&stage, Platform::Windows, true).unwrap();
         std::os::unix::fs::symlink("Init.olean", stage.join("lib/lean/Other.olean")).unwrap();

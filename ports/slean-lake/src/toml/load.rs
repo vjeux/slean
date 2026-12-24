@@ -19,7 +19,8 @@ pub fn load_toml(ictx: InputContext) -> Result<Obj, MessageLog> {
         .to_u64()
         .map_or(input.as_str().len(), |e| e as usize)
         .min(input.as_str().len());
-    let text = input.as_str().get(..end).unwrap_or(input.as_str());
+    // (a character that starts before the end is read whole)
+    let text = &input.as_str()[..input.as_str().ceil_char_boundary(end)];
     match super::read::read(text) {
         Ok(t) => Ok(super::read::table_obj(input, &t)),
         Err(f) => Err(super::read::failure_log(

@@ -81,7 +81,8 @@ pub fn time_of_string_q(t: LString) -> LOption<Obj> {
 
 /// `zpad n len`: the number's digits, zero-padded on the left to `len`.
 fn zpad(n: &Nat, len: usize) -> String {
-    format!("{:0>len$}", n.to_string())
+    let digits = n.to_string();
+    "0".repeat(len.saturating_sub(digits.len())) + &digits
 }
 
 fn time_string(t: &Obj) -> String {
@@ -90,7 +91,7 @@ fn time_string(t: &Obj) -> String {
     if fm.is_zero() {
         base
     } else {
-        let width = fe.to_u64().unwrap_or(0) as usize;
+        let width = fe.saturating_usize();
         // `rpadAscii (zpad mantissa exponent) '0' 3`.
         format!("{base}.{:0<3}", zpad(fm, width))
     }

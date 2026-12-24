@@ -544,6 +544,11 @@ impl Session {
         life.active == 0 && !life.run && !self.stop.stuck()
     }
 
+    /// Whether the session ended ([`Session::set_ended`]).
+    pub(crate) fn has_ended(&self) -> bool {
+        lock(&self.life).ended
+    }
+
     /// Whether any of the session's tasks is queued or runs.
     pub(crate) fn active(&self) -> bool {
         lock(&self.life).active > 0
@@ -1277,8 +1282,13 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
             Some(v) => v
                 .downcast::<T>()
                 .unwrap_or_else(|_| unreachable!("a SessionLocal's value has its type")),
-            None => self.process.get_or_init(|| Arc::new(T::default())).clone(),
+            None => self.of_process().clone(),
         }
+    }
+
+    /// The process's value, whether a session is bound or not.
+    pub fn of_process(&self) -> &Arc<T> {
+        self.process.get_or_init(|| Arc::new(T::default()))
     }
 
     /// `f` on the bound session's value, or on the process's: as [`SessionLocal::get`], without
@@ -1286,7 +1296,7 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
     pub fn with<R>(&'static self, f: impl FnOnce(&T) -> R) -> R {
         let key = self as *const Self as usize;
         let Some(sid) = bound_id() else {
-            return f(self.process.get_or_init(|| Arc::new(T::default())));
+            return f(self.of_process());
         };
         let hit = LOCALS.with(|l| {
             l.borrow()
@@ -1298,7 +1308,7 @@ impl<T: Default + Send + Sync + 'static> SessionLocal<T> {
             Some(v) => v,
             None => match self.session_value() {
                 Some(v) => v,
-                None => return f(self.process.get_or_init(|| Arc::new(T::default()))),
+                None => return f(self.of_process()),
             },
         };
         f(v.downcast_ref::<T>()
@@ -1444,13 +1454,12 @@ pub fn change_dir(path: &[u8]) -> Option<Result<(), i32>> {
         if path.is_empty() {
             return Err(libc::ENOENT);
         }
-        let text = String::from_utf8_lossy(path);
         let own = lock(&s.cwd).as_ref().map(|d| d.path.clone());
         let here = match own {
             Some(d) => d,
             None => std::env::current_dir().map_err(errno)?,
         };
-        let target = here.join(text.as_ref());
+        let target = here.join(&*crate::io::os_str(path));
         let real = std::fs::canonicalize(&target).map_err(errno)?;
         if !std::fs::metadata(&real).map_err(errno)?.is_dir() {
             return Err(libc::ENOTDIR);

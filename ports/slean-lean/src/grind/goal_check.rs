@@ -77,20 +77,20 @@ fn lines(s: &EGraphSlot) -> Vec<Line> {
     }
     // By its hash: Lean's map takes the newest of the equal keys it's given.
     let head = |k: &HeadIndex| HeadIndexKey::new(k.clone()).hash;
-    for (k, a) in &s.app_map {
+    for (k, a) in s.app_map.iter() {
         let mut l = vec![head(&k.key)];
         l.extend(a.terms.iter().map(|t| of(s.term(t).as_obj())));
         lines.push(("appMap", l));
     }
-    for k in &s.indices {
+    for k in s.indices.iter() {
         lines.push(("indicesFound", vec![head(k)]));
     }
-    for (proof, assignment) in &s.instances {
+    for (proof, assignment) in s.instances.iter() {
         let mut l = vec![of(proof.as_obj())];
         l.extend(assignment.iter().map(|a| of(a.as_obj())));
         lines.push(("preInstances", l));
     }
-    for t in &s.hom {
+    for t in s.hom.iter() {
         let e = s.term(t);
         lines.push((
             "internalized",

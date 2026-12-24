@@ -14,7 +14,6 @@ closed-term	engines/slean-ir/src/probe.rs	1
 closed-term	engines/slean-rt/src/containers/const_map.rs	1
 closed-term	ports/slean-lean/src/compiler_ir/compiler/name_demangling.rs	1
 closed-term	ports/slean-lean/src/reuse/lean.rs	1
-name-of-text	engines/slean-olean/src/summary.rs	1
 name-of-text	engines/slean-rt-core/src/rc_census.rs	1
 name-of-text	engines/slean-term/src/terms.rs	1
 name-of-text	ports/slean-lake/src/build/module_imports.rs	1

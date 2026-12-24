@@ -24,10 +24,10 @@ pub const USAGE: &str = "  crate-tests [CRATE]...
 /// The kernel's crates.
 pub(crate) const KERNEL_CRATES: &[&str] = &["slean-kernel", "slean-kernel-lean"];
 
-/// The time limits of one check of an export: `Init`'s and `Std`'s over ten times what `Std` takes on
-/// one thread (8 s, Dec 21), Mathlib's five times what it takes there (112 s).
-const CORE_LIMIT: Duration = Duration::from_secs(120);
-const MATHLIB_LIMIT: Duration = Duration::from_secs(600);
+/// The time limits of one check of an export, for a kernel that hangs: several times what `Std` and Mathlib take on one thread
+/// (Mathlib over 6 minutes, 10 on a slow machine, Dec 23). How long each took, the check prints.
+const CORE_LIMIT: Duration = Duration::from_secs(300);
+const MATHLIB_LIMIT: Duration = Duration::from_secs(3000);
 
 /// The features some crates' tests link with (each crate's `Cargo.toml` says why).
 const TEST_FEATURES: &[(&str, &str)] = &[
@@ -48,6 +48,7 @@ const NO_TESTS: &[&str] = &[
     "lean-glue",
     "slean-leanexport",
     "slean-rt-static",
+    "slean-shared",
     "slean-start",
 ];
 
@@ -109,6 +110,7 @@ pub fn exports_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String>
 pub(crate) fn toolchain(root: &Path, any_library: bool) -> Result<PathBuf, String> {
     let toolchain = root.join("target/slean-toolchain");
     let fit = || toolchain_is_of(root, any_library);
+    bring_toolchain(root, None, &|dir| made_of(dir, root, any_library))?;
     if let Err(why) = fit() {
         eprintln!("building the toolchain the checks run: {why}");
         let any = any_library.then_some("--core-of-any-compiler");
@@ -124,15 +126,61 @@ pub(crate) fn toolchain(root: &Path, any_library: bool) -> Result<PathBuf, Strin
 /// An error unless the toolchain in `target/` is one of `root`'s sources, its library made by its own compiler, or by any
 /// where `any_library` will do.
 pub(crate) fn toolchain_is_of(root: &Path, any_library: bool) -> Result<(), String> {
-    let toolchain = root.join("target/slean-toolchain");
-    crate::util::check_build_stamp(&toolchain, &crate::util::source_key(root)?)?;
-    match crate::dev_core::stood_in(&toolchain) {
+    made_of(&root.join("target/slean-toolchain"), root, any_library)
+}
+
+/// [`toolchain_is_of`] of the toolchain at `dir`, wherever that is.
+pub(crate) fn made_of(dir: &Path, root: &Path, any_library: bool) -> Result<(), String> {
+    crate::util::check_build_stamp(dir, &crate::util::source_key(root)?)?;
+    match crate::dev_core::stood_in(dir) {
         Some(core) if !any_library => Err(format!(
             "its library is another compiler's, {} (spec 004 FR81)",
             core.display()
         )),
         _ => Ok(()),
     }
+}
+
+/// The name of a toolchain's directory, under `target/` and in an archive of it.
+const TOOLCHAIN: &str = "slean-toolchain";
+
+/// Puts a toolchain that `fits` in `root`'s `target/`, unless one is there: `given`, a toolchain's directory or an archive of
+/// one (`slean-toolchain/…` in a `.tar.zst`), which has to fit, or that of another worktree of the same clone, if one does.
+/// Commits that differ in tests of xtask's, texts or specs have the same sources, and one machine's build does for all.
+pub(crate) fn bring_toolchain(
+    root: &Path,
+    given: Option<&Path>,
+    fits: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<(), String> {
+    let there = root.join("target").join(TOOLCHAIN);
+    if fits(&there).is_ok() {
+        return Ok(());
+    }
+    let from = match given {
+        Some(given) => given.to_path_buf(),
+        None => {
+            let trees = crate::git::out(root, &["worktree", "list", "--porcelain"])?;
+            let of = |l: &str| Some(Path::new(l.strip_prefix("worktree ")?).join("target"));
+            let mut theirs = trees.lines().filter_map(of).map(|t| t.join(TOOLCHAIN));
+            match theirs.find(|t| fits(t).is_ok()) {
+                Some(from) => from,
+                None => return Ok(()),
+            }
+        }
+    };
+    let new = there.with_extension("new");
+    crate::corpus::prepare::remove(&new)?;
+    if from.is_dir() {
+        crate::corpus::prepare::cow_copy(&from, &new)?;
+    } else {
+        slean_install::unpack_archive(&from, &new, TOOLCHAIN)?;
+    }
+    // (asked of the copy: who builds there now may have begun after it was looked at)
+    fits(&new).map_err(|why| format!("{}: {why}", from.display()))?;
+    crate::corpus::prepare::remove(&there)?;
+    std::fs::rename(&new, &there).map_err(|e| format!("{}: {e}", there.display()))?;
+    println!("the toolchain of these sources, from {}", from.display());
+    Ok(())
 }
 
 /// Lean's own sources at `target/lean4`: there already, or linked to the oracle's checkout.
@@ -450,6 +498,7 @@ pub(crate) fn exports(root: &Path, mathlib: bool) -> Result<String, String> {
         let export = export(library)?;
         let mut counts = Vec::new();
         for threads in [1, many] {
+            let start = std::time::Instant::now();
             let n = accepted(
                 Command::new(&kcheck)
                     .arg(&export)
@@ -457,6 +506,8 @@ pub(crate) fn exports(root: &Path, mathlib: bool) -> Result<String, String> {
                 limit,
             )
             .map_err(|e| format!("stock Lean's {library} on {threads} thread(s): {e}"))?;
+            let took = start.elapsed().as_secs();
+            println!("stock Lean's {library} on {threads} thread(s): {n} declarations, {took} s");
             counts.push(n);
         }
         if counts[0] != counts[1] {
@@ -607,9 +658,61 @@ fn cargo(root: &Path, args: &[&str]) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{NO_TESTS, accepted, verdict};
+    use super::{NO_TESTS, TOOLCHAIN, accepted, bring_toolchain, made_of, verdict};
     use std::process::Command;
     use std::time::{Duration, Instant};
+
+    /// spec 004 FR82: a toolchain of the same sources is taken from another worktree, or from where it's said to be, a
+    /// directory or an archive; one of other sources never is.
+    #[test]
+    fn a_toolchain_of_the_same_sources_is_taken_and_no_other() {
+        let d = std::env::temp_dir().join(format!("slean-bring-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (one, two) = (d.join("one"), d.join("two"));
+        std::fs::create_dir_all(one.join("engines/a")).unwrap();
+        let git = |at: &std::path::Path, args: &[&str]| {
+            let who = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            crate::git::out(at, &[&who[..], args].concat()).unwrap()
+        };
+        let commit = |at: &std::path::Path, file: &str, text: &str| {
+            std::fs::write(at.join(file), text).unwrap();
+            git(at, &["add", file]);
+            git(at, &["commit", "--quiet", "-m", text]);
+        };
+        git(&one, &["init", "--quiet"]);
+        commit(&one, "engines/a/lib.rs", "1");
+        git(&one, &["worktree", "add", "--quiet", two.to_str().unwrap()]);
+        // (a build's stamp, as `xtask slean` leaves it)
+        let built = |at: &std::path::Path, dir: &std::path::Path| {
+            std::fs::create_dir_all(dir).unwrap();
+            crate::util::write_build_stamp(dir, at, "all-rust", None).unwrap();
+        };
+        let own = |at: &std::path::Path| at.join("target").join(TOOLCHAIN);
+        let fits = |dir: &std::path::Path| made_of(dir, &two, true);
+        let bring = |given: Option<&std::path::Path>| bring_toolchain(&two, given, &fits);
+        built(&one, &own(&one));
+        // A commit of other files has the same sources, one of these files hasn't.
+        commit(&two, "notes.md", "a text");
+        bring(None).unwrap();
+        assert!(made_of(&own(&two), &two, true).is_ok());
+        commit(&two, "engines/a/lib.rs", "2");
+        bring(None).unwrap();
+        assert!(made_of(&own(&two), &two, true).is_err());
+        assert!(bring(Some(&own(&one))).is_err());
+        // What's given is taken, unpacked where it's an archive.
+        let (made, archive) = (d.join("made").join(TOOLCHAIN), d.join("made.tar.zst"));
+        built(&two, &made);
+        let mut tar = tar::Builder::new(Vec::new());
+        tar.append_dir_all(TOOLCHAIN, &made).unwrap();
+        let tar = zstd::encode_all(&tar.into_inner().unwrap()[..], 1).unwrap();
+        std::fs::write(&archive, tar).unwrap();
+        for given in [&made, &archive] {
+            let _ = std::fs::remove_dir_all(own(&two));
+            bring(Some(given)).unwrap();
+            assert!(made_of(&own(&two), &two, true).is_ok());
+        }
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 
     /// spec 004 FR66, FR74: a failed test stops the push, and so do tests that did not build, a test
     /// program that ended before its last test with a status of 0, and a run of no test where the crate

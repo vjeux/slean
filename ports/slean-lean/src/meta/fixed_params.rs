@@ -7,6 +7,7 @@
 //! functional induction (spec 016).
 
 use crate::core::rt::names::name as name_of;
+use crate::data::panic::elem;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::elab::pre_definition::fixed_params::{Info, InfoApi};
 use lean_types::{Option as LOption, OptionApi};
@@ -345,6 +346,14 @@ pub fn perms_fixed_are_prefix(
     })
 }
 
+/// `mask.set! i true`.
+fn set_in_mask(mask: &mut [bool], i: usize) {
+    match mask.get_mut(i) {
+        Some(erased) => *erased = true,
+        None => crate::compiler_ir::array_set_bang_out_of_bounds(),
+    }
+}
+
 /// `FixedParamPerms.erase perms xs toErase`: the fixed parameters `toErase` names (and those
 /// depending on them) made varying; the fixed parameters kept, and the free variables of those
 /// erased.
@@ -406,20 +415,15 @@ pub fn perms_erase(
     let mut mask = vec![false; num_fixed];
     for (param_idxs, mapping) in to_erase.iter().zip(maps.iter()) {
         for param_idx in param_idxs.iter() {
-            let param_idx = nat(param_idx) as usize;
-            if param_idx >= mapping.len() {
-                return panic_at(
-                    "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Elab.FixedParamPerms.erase.spec_4",
-                    463,
-                    6,
-                    "assertion violation: paramIdx < mapping.size\n      ",
-                    default(),
-                );
-            }
-            if let Some(fixed) = mapping[param_idx] {
-                if fixed < mask.len() {
-                    mask[fixed] = true;
-                }
+            let Some(fixed) = mapping.get(nat(param_idx) as usize) else {
+                // (the assertion's value is the loop's step: the loop is done, and its mask the empty one)
+                let msg = "assertion violation: paramIdx < mapping.size\n      ";
+                panic_at(ERASE, 463, 6, msg, Obj::boxed(0));
+                mask.clear();
+                break;
+            };
+            if let Some(fixed) = *fixed {
+                set_in_mask(&mut mask, fixed);
             }
         }
     }
@@ -441,22 +445,15 @@ pub fn perms_erase(
                 let Some(f1) = *fixed1 else {
                     continue;
                 };
-                if !mask.get(f1).copied().unwrap_or(false) {
+                if !elem(&mask, f1, || false) {
                     continue;
                 }
-                let deps = rev_deps
-                    .get(fun_idx)
-                    .and_then(|f| f.get(p1))
-                    .cloned()
-                    .unwrap_or_default();
-                for p2 in deps {
-                    if let Some(Some(f2)) = mapping.get(p2) {
-                        if !mask.get(*f2).copied().unwrap_or(false) {
-                            if *f2 < mask.len() {
-                                mask[*f2] = true;
-                            }
-                            changed = true;
-                        }
+                for p2 in elem(&elem(&rev_deps, fun_idx, Vec::new), p1, Vec::new) {
+                    if let Some(f2) = elem(mapping, p2, || None)
+                        && !elem(&mask, f2, || false)
+                    {
+                        set_in_mask(&mut mask, f2);
+                        changed = true;
                     }
                 }
             }
@@ -484,7 +481,7 @@ pub fn perms_erase(
                 m.iter()
                     .map(|p| {
                         LOption::from_option(
-                            p.and_then(|k| reindex.get(k).copied().flatten())
+                            p.and_then(|k| elem(&reindex, k, || None))
                                 .map(|k| Nat::from_u64(k as u64)),
                         )
                     })

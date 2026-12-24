@@ -25,14 +25,17 @@ fn go_nat(f: &Closure, lb: Nat, ub: Nat) -> RArray<Obj> {
         RArray::branch(mid.clone(), go_nat(f, lb, mid.clone()), go_nat(f, mid, ub))
     }
 }
+/// `RArray.ofFn.go f lb ub`
+fn of_range(f: Closure, lb: Nat, ub: Nat) -> RArray<Obj> {
+    match (lb.to_small(), ub.to_small()) {
+        (Some(lb), Some(ub)) => go(&|i| f.clone().into_apply1(Nat::small(i).into_obj()), lb, ub),
+        _ => go_nat(&f, lb, ub),
+    }
+}
 /// `RArray.ofFn f h` (`0 < n`).
 #[lean_obj::lean_export("Lean.RArray.ofFn", erased = [0, 3], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn of_fn(n: &Nat, f: Obj) -> RArray<Obj> {
-    let f = Closure::from_obj(f);
-    match n.to_u64().and_then(|n| usize::try_from(n).ok()) {
-        Some(n) => go(&|i| f.clone().into_apply1(Nat::small(i).into_obj()), 0, n),
-        None => go_nat(&f, Nat::small(0), n.clone()),
-    }
+    of_range(Closure::from_obj(f), Nat::small(0), n.clone())
 }
 /// `RArray.ofArray xs h` (`0 < xs.size`): `ofFn (xs[·]) h`.
 #[lean_obj::lean_export("Lean.RArray.ofArray", erased = [0, 2], red_arg(x1))]
@@ -105,13 +108,7 @@ pub mod exports {
     /// `RArray.ofFn.go f lb ub`: a leaf when `lb + 1 = ub`, else split at the midpoint.
     #[lean_obj::lean_export("_private.Lean.Data.RArray.0.Lean.RArray.ofFn.go", erased = [0, 5, 6], boxed, red_arg(x2, x3, x4 borrowed), red_arg_boxed)]
     pub fn of_fn_go(_n: &Nat, f: Obj, lb: Nat, ub: &Nat) -> RArray<Obj> {
-        let f = Closure::from_obj(f);
-        let small = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
-        go(
-            &|i| f.clone().into_apply1(Nat::small(i).into_obj()),
-            small(&lb),
-            small(ub),
-        )
+        of_range(Closure::from_obj(f), lb, ub.clone())
     }
 
     /// `RArray.toExpr.go ty f leaf branch a` (`MetaM`, pure).

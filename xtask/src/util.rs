@@ -53,6 +53,22 @@ pub fn worktree_of_head(root: &Path, tree: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Copies the program at `from` to `to`, ready to run, though other threads start processes at the same time: a child does it, since a
+/// file that this process writes is open for writing in each child that's started then too, until that one runs its own program,
+/// and to run the copy fails until then ("Text file busy").
+pub fn copy_program(from: &Path, to: &Path) -> std::io::Result<()> {
+    if cfg!(windows) {
+        return std::fs::copy(from, to).map(drop);
+    }
+    let mut cp = std::process::Command::new("cp");
+    let copied = cp.arg(from).arg(to).output()?;
+    if copied.status.success() {
+        return Ok(());
+    }
+    let said = String::from_utf8_lossy(&copied.stderr);
+    Err(std::io::Error::other(said.trim().to_string()))
+}
+
 /// Creates a symbolic link `dst -> src` on Unix, or a Windows file/directory link (falling back
 /// to a directory junction or hard link/copy when unprivileged Windows refuses symlinks).
 pub fn symlink_any(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -380,6 +396,40 @@ fn in_time(
             return Ok((child.wait()?, false));
         }
         std::thread::sleep(std::time::Duration::from_millis(200));
+    }
+}
+
+#[cfg(all(test, unix))]
+mod copy_tests {
+    /// spec 031 FR126: a program that was just copied runs, though other threads start programs all the while.
+    #[test]
+    fn a_copied_program_runs_while_others_are_started() {
+        use std::process::Command;
+        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+        let dir = std::env::temp_dir().join(format!("slean-copied-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let done = AtomicBool::new(false);
+        let runs = |program: &std::path::Path| Command::new(program).status().is_ok();
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    while !done.load(Relaxed) {
+                        assert!(runs(std::path::Path::new("true")));
+                    }
+                });
+            }
+            let of = ["/bin/true", "/usr/bin/true"].map(std::path::Path::new);
+            let of = of.into_iter().find(|p| p.is_file()).unwrap();
+            let failed = (0..200).filter(|n| {
+                let copy = dir.join(n.to_string());
+                super::copy_program(of, &copy).unwrap();
+                !runs(&copy)
+            });
+            let failed = failed.count();
+            done.store(true, Relaxed);
+            assert_eq!(failed, 0);
+        });
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

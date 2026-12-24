@@ -38,7 +38,7 @@ impl KeyOps for StrKeyOps {
         Boxed::<u64>::cast_ref(&r).get()
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
+        LString::cast_ref(a).as_bytes() == LString::cast_ref(b).as_bytes()
     }
 }
 

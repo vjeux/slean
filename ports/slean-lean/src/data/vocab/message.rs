@@ -181,7 +181,7 @@ fn strip_nested_name_prefix(n: &Name) -> Name {
     match n.view() {
         NameView::Str { pre, str } => {
             let p = strip_nested_name_prefix(pre);
-            if p.view_is_anonymous() && str.as_str() == NESTED.get().as_str() {
+            if p.view_is_anonymous() && str.as_bytes() == NESTED.get().as_bytes() {
                 Name::anonymous()
             } else {
                 Name::str(p, str.clone())

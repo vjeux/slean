@@ -34,6 +34,15 @@ pub fn mk_array(n: &Nat, v: Obj) -> LArray<Obj> {
     LArray::replicate(size, v)
 }
 
+/// `Array.emptyWithCapacity n` (`lean_mk_empty_array_with_capacity`): room for more than the small numbers count is out of
+/// memory, as in Lean.
+pub fn empty_with_capacity<T: lean_obj::Value>(n: &Nat) -> LArray<T> {
+    match n.to_small() {
+        Some(n) => LArray::with_capacity(n),
+        None => slean_rt_core::object::lean_internal_panic_out_of_memory(),
+    }
+}
+
 /// [`mk_array`] with the size owned, as `lean_mk_array` takes it.
 pub fn mk_array_owned(n: Nat, v: Obj) -> LArray<Obj> {
     mk_array(&n, v)

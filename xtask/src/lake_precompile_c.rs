@@ -203,3 +203,109 @@ pub fn beside_a_changed_library(
         .map(|lean| run(lean))
         .collect()
 }
+
+/// spec 003 FR25: modules of the user's that don't import those of Lean's in which Lean's library has the same names: for a
+/// function that slean's program has too, for one that it lacks, and for constants. `Low` is in no library, `Own` in one, with
+/// functions that call its own and `Low`'s. `Lean.AuxRecursor` has the name of a module of Lean's, whose code slean's program has.
+const LEANS_NAMES: &[(&str, &str)] = &[
+    (
+        "Low.lean",
+        "def Lean.mkCasesOnName (n : Lean.Name) : Lean.Name := n
+def Std.Http.Internal.Char.isDigitByte (c : UInt8) : Bool := c == 0x41
+def Lean.belowSuffix : String := \"low\"
+",
+    ),
+    (
+        "Own.lean",
+        "import Low
+def Lean.Html.isControl (c : Char) : Bool := c == 'z'
+def Std.Http.Internal.Char.isAlphaByte (c : UInt8) : Bool := c == 0x31
+def Lean.brecOnSuffix : String := \"mine\"
+def Lean.Elab.Tactic.Do.instAddUses : List Nat := (List.range 3).map (· + 1)
+@[noinline] def own (c : Char) (b : UInt8) : Bool × Bool := (Lean.Html.isControl c, Std.Http.Internal.Char.isAlphaByte b)
+@[noinline] def constants (_ : Unit) : String × Nat := (Lean.brecOnSuffix, Lean.Elab.Tactic.Do.instAddUses.length)
+@[noinline] def low (n : Lean.Name) (c : UInt8) : Lean.Name × Bool × String :=
+  (Lean.mkCasesOnName n, Std.Http.Internal.Char.isDigitByte c, Lean.belowSuffix)
+",
+    ),
+    (
+        "Lean/AuxRecursor.lean",
+        "def Lean.mkBRecOnName (n : Lean.Name) : Lean.Name := n
+def Lean.casesOnSuffix : String := \"mine\"
+",
+    ),
+    (
+        "Use.lean",
+        "import Own
+theorem own_eq : (own 'z' 0x31, own '\\n' 0x41) = ((true, true), (false, false)) := by native_decide
+theorem itself : (Lean.Html.isControl 'z', Std.Http.Internal.Char.isAlphaByte 0x31) = (true, true) := by native_decide
+theorem constants_eq : constants () = (\"mine\", 3) := by native_decide
+theorem low_eq : low `a 0x41 = (`a, true, \"low\") := by native_decide
+#eval (own 'z' 0x31, constants (), low `a 0x41)
+",
+    ),
+    (
+        "UseNamed.lean",
+        "import Lean.AuxRecursor
+theorem named : (Lean.mkBRecOnName `a, Lean.casesOnSuffix) = (`a, \"mine\") := by native_decide
+",
+    ),
+];
+
+/// What `lean` says of [`LEANS_NAMES`]'s files, which have to have the values that their definitions say: `Own`'s library
+/// is made by the host's C compiler, once so that its own calls go by its symbols' names and once so that they don't, and
+/// loaded by either flag. (Stock Lean runs its own functions in all of them. What C code has under Lean's names:
+/// [`crate::lake_precompile_libraries`].)
+pub fn leans_names(dir: &Path, lake: &Path) -> Result<Vec<String>, String> {
+    let _ = std::fs::remove_dir_all(dir);
+    let at = |e: std::io::Error| format!("{}: {e}", dir.display());
+    std::fs::create_dir_all(dir.join("Lean")).map_err(at)?;
+    for (file, text) in LEANS_NAMES {
+        std::fs::write(dir.join(file), text).map_err(at)?;
+    }
+    let env = [("LEAN_PATH", dir)];
+    let run = |exe: &Path, args: &[&str]| {
+        let o = run_in(dir, exe, args, &env)?;
+        let said = format!("{}{}", o.out, o.err);
+        match o.code {
+            0 => Ok(said.trim().to_string()),
+            code => Err(format!(
+                "{} {}: exit {code}: {said}",
+                exe.display(),
+                args.join(" ")
+            )),
+        }
+    };
+    let lean = lake.with_file_name("lean");
+    for m in ["Low", "Own", "Lean/AuxRecursor"] {
+        let [src, olean, c] = ["lean", "olean", "c"].map(|e| format!("{m}.{e}"));
+        run(&lean, &["-R", ".", "-o", &olean, "-c", &c, &src])?;
+    }
+    let mut seen = vec![format!(
+        "named as Lean's: {}",
+        run(&lean, &["UseNamed.lean"])?
+    )];
+    // (or no other module of Lean's would be found)
+    std::fs::remove_dir_all(dir.join("Lean")).map_err(at)?;
+    // (`Low`'s initializer, which `Own`'s calls: nothing else of it is in the library)
+    let init = "#include <lean/lean.h>\nLEAN_EXPORT lean_object* initialize_Low(uint8_t b) { return lean_io_result_mk_ok(lean_box(0)); }\n";
+    std::fs::write(dir.join("init.c"), init).map_err(at)?;
+    let include = lake.with_file_name("../include");
+    let include = include.to_string_lossy();
+    for (how, more) in [
+        ("by name", &[][..]),
+        ("-Bsymbolic", &["-Wl,-Bsymbolic"][..]),
+    ] {
+        let args = [
+            "-shared", "-fPIC", "-O1", "-I", &include, "-o", "Own.so", "Own.c", "init.c",
+        ];
+        run(Path::new("cc"), &[&args, more].concat())?;
+        for flag in ["--plugin=./Own.so", "--load-dynlib=./Own.so"] {
+            seen.push(format!(
+                "{how}, {flag}: {}",
+                run(&lean, &[flag, "Use.lean"])?
+            ));
+        }
+    }
+    Ok(seen)
+}

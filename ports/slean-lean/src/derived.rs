@@ -286,8 +286,8 @@ pub fn lean_json_rpc_inst_ord_request_id_ord<A1: lean_obj::Value, A2: lean_obj::
         "an object"))) { 0 => { let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
         let x_4: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
         let x_5: u8 = match <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_3)).as_str().cmp(<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_4)).as_str()) { std::cmp::Ordering::Less => 0u8, std::cmp::Ordering::Equal => 1,
+        &x_3)).as_bytes().cmp(<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+        &x_4)).as_bytes()) { std::cmp::Ordering::Less => 0u8, std::cmp::Ordering::Equal => 1,
         std::cmp::Ordering::Greater => 2 }; x_5 } _ => { let x_6: u8 = 0u8;
         x_6 } } } 1 => {  match x_2.unbox().unwrap_or_else(|| usize::from(x_2.tag().expect(
         "an object"))) { 0 => { let x_7: u8 = 2u8; x_7 } 1 => { let x_8: lean_obj::Obj = x_1.ctor().expect(

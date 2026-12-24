@@ -22,7 +22,10 @@ mod each_input;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
+#[cfg(unix)]
+mod leanc_commands;
 mod left_tasks;
+mod links;
 mod loaded_later;
 #[cfg(unix)]
 mod long_names;
@@ -4078,6 +4081,53 @@ fn steps_from_46(check: &Check) -> Result<(), String> {
             ));
         }
     }
+    // (With the package's directory as its URL slean leaves the load to Lake's own code, which warns anyway.)
+    let of_url = |url: &str, rev: &str| {
+        format!("name = \"w\"\n\n[[require]]\nname = \"dep\"\ngit = \"{url}\"\nrev = \"{rev}\"\n")
+    };
+    let url = format!("file://{dep_url}");
+    let gone_on = [
+        ("nothing", of_url(&url, "v1")),
+        ("the revision", of_url(&url, "v2")),
+        ("the URL", of_url(&dep_url, "v1")),
+        (
+            "the kind of source",
+            "name = \"w\"\n\n[[require]]\nname = \"dep\"\npath = \".lake/packages/dep\"\n".into(),
+        ),
+        (
+            "the packages' directory",
+            of_url(&url, "v1").replacen('\n', "\npackagesDir = \"others\"\n", 1),
+        ),
+    ];
+    for (what, cfg) in &gone_on {
+        let mut seen = Vec::new();
+        for side in ["n", "o"] {
+            let d = ovr.join("gone-on").join(what.replace(' ', "-")).join(side);
+            let mut env = vec![native_env[0], ("GIT_CEILING_DIRECTORIES", rsv_s.as_str())];
+            if side == "o" {
+                env.push(REFERENCE);
+            }
+            self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+            self::write(&d.join("lakefile.toml"), &of_url(&url, "v1"))?;
+            let r = run_in(&d, &lake, &["update"], &env)?;
+            if r.code != 0 {
+                return Err(format!("lake update: {}{}", r.out, r.err));
+            }
+            self::write(&d.join("lakefile.toml"), cfg)?;
+            let r = run_in(&d, &lake, &["resolve-deps"], &env)?;
+            let dir = d.to_string_lossy().to_string();
+            let same = |s: &str| s.replace(&dir, "<ws>");
+            seen.push((r.code, same(&r.out), same(&r.err)));
+        }
+        let warns = seen[1].1.contains("manifest out of date")
+            || seen[1].2.contains("manifest out of date");
+        if seen[0] != seen[1] || warns == (*what == "nothing") {
+            ovr_wrong.push(format!(
+                "the lakefile has changed {what} since the manifest: natively {:?}\nLake's own {:?}",
+                seen[0], seen[1]
+            ));
+        }
+    }
     step(
         47,
         "LAKE_PKG_URL_MAP and package overrides natively, as Lake's own (FR53)",
@@ -4597,7 +4647,8 @@ fn step_65(check: &Check) -> Result<(), String> {
         .into_iter()
         .find(|p| Path::new(p).is_file())
         .ok_or("no echo to stand in for lean")?;
-    std::fs::copy(echo, ov_sys.join("bin/lean")).map_err(|e| e.to_string())?;
+    crate::util::copy_program(Path::new(echo), &ov_sys.join("bin/lean"))
+        .map_err(|e| e.to_string())?;
     let ov_ws = ov.join("ws");
     self::write(&ov_ws.join("lakefile.toml"), "name = \"ov\"\n")?;
     // A bootstrap root (Lean's own): the system cache, no `LEAN_GITHASH` (`computeLakeCache`).
@@ -7662,6 +7713,35 @@ fn step_142(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 143 of [`run`].
+#[cfg(unix)]
+fn step_143(check: &Check) -> Result<(), String> {
+    // 143. What commands of `leanc` do (spec 035 FR41): see [`leanc_commands`].
+    let dir = check.scratch.join("leanc-commands");
+    let wrong = leanc_commands::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        143,
+        "commands of `leanc` do what stock Lean's do (spec 035 FR41)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 145 of [`run`].
+fn step_145(check: &Check) -> Result<(), String> {
+    // 145. Directories that Lake removes, and that are links (spec 031 FR137): see [`links`].
+    let dir = check.scratch.join("links");
+    let wrong = links::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        145,
+        "where Lake removes a directory that's a link, the link goes and nothing that it leads to (FR137)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7731,6 +7811,14 @@ fn step_108_too(check: &Check) -> Result<(), String> {
         "a program that imports its own module initializes it once (spec 003 FR25)",
         own_wrong.is_empty(),
         own_wrong.join("\n"),
+    );
+    // And one may ask for an evaluation before anything else of Lean's ran in it: see [`a_program_evaluates_first`].
+    let first_wrong = a_program_evaluates_first(&scratch.join("first"), &lake, native_env[0])?;
+    step(
+        108,
+        "a program may begin with an evaluation (spec 015 FR28)",
+        first_wrong.is_empty(),
+        first_wrong.join("\n"),
     );
     Ok(())
 }
@@ -8176,6 +8264,9 @@ const STEPS: &[Step] = &[
     (140, step_140),
     (141, step_141),
     (142, step_142),
+    #[cfg(unix)]
+    (143, step_143),
+    (145, step_145),
     (131, step_131),
     (139, step_139),
     (98, step_98),
@@ -9432,7 +9523,7 @@ fn toolchain_at(from: &Path, to: &Path) -> std::io::Result<()> {
         } else {
             // (No hard link: that changes when `from`'s program was last changed, by which slean tells whether it's still the
             // same one, and what an earlier run of it kept is another program's for the steps beside.)
-            std::fs::copy(e.path(), &program)?;
+            crate::util::copy_program(&e.path(), &program)?;
         }
     }
     Ok(())
@@ -9617,6 +9708,67 @@ fn programs_start(
                         ));
                     }
                 }
+            }
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 108 (spec 015 FR28): programs that evaluate Lean code (`supportInterpreter`) before they did anything that sets the
+/// interpreter up: no initializer was enabled and none ran. One evaluates twice, the first environment gone in between, and
+/// one on a thread of its own. What they printed with slean's and with stock Lean's, where they differ.
+///
+/// Red first: `evalConst` ended both with a panic, "the Lean runtime is not loaded".
+fn a_program_evaluates_first(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const BEGINS: &str = "import Lean\nopen Lean\nunsafe def once (n : Nat) : IO String := do\n  let env ← importModules #[{ module := `Ext }] {}\n  let f ← IO.ofExcept (env.evalConst (Nat → Nat) {} `answer)\n  return toString (f n)\nunsafe def run : IO Unit := do\n  initSearchPath (← findSysroot)\n";
+    const ENDS: &str =
+        "@[implemented_by run] opaque runSafe : IO Unit\ndef main : IO Unit := runSafe\n";
+    let programs = [
+        (
+            "twice",
+            "  IO.println (← once 5)\n  IO.println (← once 10)\n",
+            "7\n12\n",
+        ),
+        (
+            "aside",
+            "  let t ← IO.asTask (prio := .dedicated) (once 5)\n  IO.println (← IO.ofExcept t.get)\n",
+            "7\n",
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for side in ["slean", "stock"] {
+        let d = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&d);
+        let mut lakefile = "name = \"first\"\n\n[[lean_lib]]\nname = \"Ext\"\n".to_string();
+        write(
+            &d.join("Ext.lean"),
+            "@[noinline] def answer (n : Nat) : Nat := n + 2\n",
+        )?;
+        for (name, does, _) in programs {
+            lakefile += &format!(
+                "\n[[lean_exe]]\nname = \"{name}\"\nsupportInterpreter = true\nneeds = [\"Ext\"]\n"
+            );
+            write(
+                &d.join(format!("{name}.lean")),
+                &format!("{BEGINS}{does}{ENDS}"),
+            )?;
+        }
+        write(&d.join("lakefile.toml"), &lakefile)?;
+        let mut env = vec![sysroot];
+        if side == "stock" {
+            env.push(REFERENCE);
+        }
+        for (name, _, says) in programs {
+            let ran = run_in(&d, lake, &["exe", name], &env)?;
+            if ran.code != 0 || ran.out != says {
+                wrong.push(format!(
+                    "{side}, {name}: exit {}: {}{}",
+                    ran.code, ran.out, ran.err
+                ));
             }
         }
     }

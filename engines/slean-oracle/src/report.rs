@@ -185,6 +185,22 @@ impl Report {
                 let _ = writeln!(s, "- {}: {}", r.id, indent(&r.reference_detail));
             }
         }
+        let others = self.results.iter().filter(|r| !r.other_proofs.is_empty());
+        let others: Vec<&ItemResult> = others.collect();
+        if !others.is_empty() {
+            let n: usize = others.iter().map(|r| r.other_proofs.len()).sum();
+            let _ = writeln!(
+                s,
+                "\nNo difference (spec 001 DEC-7): {n} theorem(s) of {} item(s) have another proof than the reference's:",
+                others.len()
+            );
+            for r in others.iter().take(details) {
+                let _ = writeln!(s, "- {}: {}", r.id, r.other_proofs.join(", "));
+            }
+            if others.len() > details {
+                let _ = writeln!(s, "  … and {} more", others.len() - details);
+            }
+        }
         for st in [Status::Fail, Status::Error, Status::Timeout] {
             let bad: Vec<&ItemResult> = self.results.iter().filter(|r| r.status == st).collect();
             if bad.is_empty() {
@@ -364,6 +380,38 @@ mod tests {
         .unwrap()
     }
 
+    fn report(corpus: &str, results: Vec<ItemResult>) -> Report {
+        Report {
+            corpus: corpus.into(),
+            started: 0,
+            wall_s: 0.0,
+            reference: String::new(),
+            slean: None,
+            cache: vec![],
+            shard: None,
+            notes: vec![],
+            results,
+        }
+    }
+
+    /// spec 040 FR58: a run says how many theorems have another proof than the reference's, and which, and counts none as
+    /// a failure; it says nothing of it where there's none.
+    #[test]
+    fn a_summary_names_the_theorems_with_another_proof() {
+        let passes = vec![item("A", Status::Pass), item("B", Status::Pass)];
+        let mut r = report("mathlib-modules", passes);
+        assert!(!r.summary(20).contains("DEC-7"));
+        r.results[1].other_proofs = vec!["t".into(), "u".into()];
+        let s = r.summary(20);
+        assert!(
+            s.contains("2 theorem(s) of 1 item(s) have another proof"),
+            "{s}"
+        );
+        assert!(s.contains("\n- B: t, u\n"), "{s}");
+        assert!(r.summary(0).contains("… and 1 more"));
+        assert!(!s.contains("with status"), "{s}");
+    }
+
     /// spec 040 FR104: an item is slower when it took a quarter more instructions and two seconds' worth.
     #[test]
     fn an_item_is_slower_by_a_quarter_and_two_seconds() {
@@ -419,17 +467,7 @@ mod tests {
     /// and goes wrong: a new test that fails is no old failure.
     #[test]
     fn a_new_item_that_fails_is_a_regression() {
-        let of = |results: Vec<ItemResult>| Report {
-            corpus: "slean-tests".into(),
-            started: 0,
-            wall_s: 0.0,
-            reference: String::new(),
-            slean: None,
-            cache: vec![],
-            shard: None,
-            notes: vec![],
-            results,
-        };
+        let of = |results| report("slean-tests", results);
         let base = of(vec![item("A", Status::Pass), item("B", Status::Fail)]);
         let now = |a, b, new| {
             let new = item("new", new);
@@ -449,17 +487,8 @@ mod tests {
     /// Mathlib run with 22 failing modules was reported "ok").
     #[test]
     fn strict_mode_fails_on_any_item_that_does_not_pass() {
-        let mut r = Report {
-            corpus: "mathlib-modules".into(),
-            started: 0,
-            wall_s: 0.0,
-            reference: String::new(),
-            slean: None,
-            cache: vec![],
-            shard: None,
-            notes: vec![],
-            results: vec![item("A", Status::Pass), item("B", Status::Pass)],
-        };
+        let passes = vec![item("A", Status::Pass), item("B", Status::Pass)];
+        let mut r = report("mathlib-modules", passes);
         assert!(r.strict_verdict().is_ok());
         for bad in [
             Status::Fail,

@@ -38,13 +38,13 @@ fn typed_state_writes_version_by_content() {
     });
     assert_eq!(rec.writes, vec![Read::Ext { ext: 40 }]);
     let same = env_of(vec![state(1)]);
-    assert_eq!(keyed::drop_noop_states(&mut rec, 1, &same), 1);
+    assert_eq!(keyed::drop_noop_states(Some(&mut rec), 1, &same), 1);
     assert!(rec.writes.is_empty());
     // A changed state: the write stays, versioned by the difference.
     let digest = |after: usize| {
         let ((), mut rec) = recording(|| keyed::write_state(41, 0, before.clone()));
         let env = env_of(vec![state(after)]);
-        assert_eq!(keyed::drop_noop_states(&mut rec, 1, &env), 0);
+        assert_eq!(keyed::drop_noop_states(Some(&mut rec), 1, &env), 0);
         assert_eq!(rec.writes, vec![Read::Ext { ext: 41 }]);
         assert!(!rec.opaque.contains(&41));
         rec.entries
@@ -102,13 +102,13 @@ fn typed_states_with_closures_compare_by_contents() {
     let before = table("macro");
     let ((), mut rec) = recording(|| keyed::write_state(43, 0, before.clone()));
     assert_eq!(
-        keyed::drop_noop_states(&mut rec, 1, &env_of(vec![table("macro")])),
+        keyed::drop_noop_states(Some(&mut rec), 1, &env_of(vec![table("macro")])),
         1
     );
     assert!(rec.writes.is_empty());
     let ((), mut rec) = recording(|| keyed::write_state(44, 0, before.clone()));
     assert_eq!(
-        keyed::drop_noop_states(&mut rec, 1, &env_of(vec![table("other")])),
+        keyed::drop_noop_states(Some(&mut rec), 1, &env_of(vec![table("other")])),
         0
     );
     assert_eq!(rec.writes, vec![Read::Ext { ext: 44 }]);
@@ -187,13 +187,13 @@ fn typed_thunk_states_version_by_value() {
     };
     let ((), mut rec) = recording(|| keyed::write_state(46, 0, before.clone()));
     assert_eq!(
-        keyed::drop_noop_states(&mut rec, 1, &env_of(vec![lazy(table2)])),
+        keyed::drop_noop_states(Some(&mut rec), 1, &env_of(vec![lazy(table2)])),
         1
     );
     assert!(rec.writes.is_empty());
     let ((), mut rec) = recording(|| keyed::write_state(47, 0, before.clone()));
     assert_eq!(
-        keyed::drop_noop_states(&mut rec, 1, &env_of(vec![lazy(table3)])),
+        keyed::drop_noop_states(Some(&mut rec), 1, &env_of(vec![lazy(table3)])),
         0
     );
     assert_eq!(rec.writes, vec![Read::Ext { ext: 47 }]);

@@ -156,7 +156,7 @@ fn global() -> &'static EventLoop {
         crate::init::spawn_lean_thread_unbound(Some("lean-uv-loop"), move || {
             run(&*(p as *const EventLoop))
         })
-        .expect("failed to start the event loop thread");
+        .unwrap_or_else(|e| crate::stop::no_thread(&e));
         ev
     })
 }
@@ -229,7 +229,6 @@ pub(crate) fn here() -> bool {
 
 /// The loop thread's body.
 fn run(ev: &EventLoop) {
-    let _guard = crate::stack_overflow::StackGuard::new();
     HERE.with(|h| h.set(true));
     // a session's code that stops this thread stops every session's timers, sockets and signals
     let _held = slean_base::sync::unseen();

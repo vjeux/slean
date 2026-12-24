@@ -566,7 +566,7 @@ pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::bas
     lean_types::Boxed<SemanticTokenType>,
 > {
     use slean_rt::containers::tree_map::TreeMapExt as _;
-    let cmp = |a: &lean_obj::LString, b: &lean_obj::LString| a.as_str().cmp(b.as_str());
+    let cmp = |a: &lean_obj::LString, b: &lean_obj::LString| a.as_bytes().cmp(b.as_bytes());
     ["sorry", "admit", "stop", "#exit"].iter().fold(
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
         |m, k| {

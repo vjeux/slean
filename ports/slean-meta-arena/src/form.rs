@@ -436,6 +436,9 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
 
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T {
         let mut cfg = self.ctx.config();
+        if cfg.transparency == t {
+            return f(self);
+        }
         cfg.transparency = t;
         C::with_config(self, cfg, f)
     }
@@ -614,14 +617,10 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
             binders.push(Bound { ty, value });
             body = self.instantiate_body(b, x);
         }
-        let (open, insts) = (
-            self.ctx.mctx().open_locals.len(),
-            self.ctx.mctx().open_insts.len(),
-        );
-        let r = crate::synth::open_binders(self, &xs).and_then(|()| k(self, &binders, body));
-        self.ctx.mctx_mut().open_insts.truncate(insts);
-        self.ctx.mctx_mut().open_locals.truncate(open);
-        r
+        crate::synth::scoped(self, |chk| {
+            crate::synth::open_binders(chk, &xs)?;
+            k(chk, &binders, body)
+        })
     }
 
     fn throw(&mut self, what: Throw<ExprId, NameId>) -> Self::Error {
@@ -692,7 +691,7 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
     }
 
     fn is_read_only_or_synthetic_opaque(&mut self, m: ExprId) -> Result<bool, Self::Error> {
-        Ok(!crate::is_assignable(self, m))
+        Ok(!crate::is_assignable(self, m)?)
     }
 
     fn is_def_eq_stuck_ex(&self) -> bool {

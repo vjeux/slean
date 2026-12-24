@@ -22,7 +22,9 @@ fn fp(o: &Obj) -> FilePath {
     FilePath::cast_ref(o).clone()
 }
 
-pub(crate) use crate::util::path_ops::{add_extension, file_name, join, normalize, parent};
+pub(crate) use crate::util::path_ops::{
+    add_extension, file_name, join, join_all, normalize, parent,
+};
 
 /// `Lean.modToFilePath base mod ext`: the module's components under `base`, then `ext`.
 fn mod_to_file_path(base: &str, m: &Name, ext: &str) -> String {
@@ -146,8 +148,9 @@ mod tests {
         assert_eq!(parent("/a"), Some("/".to_string()));
         assert_eq!(parent("/"), None);
         assert_eq!(parent("a"), None);
-        assert_eq!(add_extension("x/Foo", "olean"), "x/Foo.olean");
-        assert_eq!(add_extension("/Foo", "olean"), "//Foo.olean");
+        let sep = std::path::MAIN_SEPARATOR;
+        assert_eq!(add_extension("x/Foo", "olean"), format!("x{sep}Foo.olean"));
+        assert_eq!(add_extension("/Foo", "olean"), format!("/{sep}Foo.olean"));
         assert_eq!(join("a", "/b"), "/b");
     }
 }

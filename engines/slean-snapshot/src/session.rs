@@ -108,20 +108,6 @@ impl SnapshotSession {
         )
     }
 
-    /// The diagnostics last published for the document.
-    pub fn diagnostics(&self) -> Vec<Value> {
-        self.client
-            .notifications
-            .iter()
-            .rev()
-            .find(|n| {
-                n["method"] == "textDocument/publishDiagnostics"
-                    && n["params"]["uri"] == self.uri.as_str()
-            })
-            .and_then(|n| n["params"]["diagnostics"].as_array().cloned())
-            .unwrap_or_default()
-    }
-
     fn call(&mut self, method: &str, mut params: Value) -> Result<Value, LspError> {
         params["textDocument"] = json!({"uri": self.uri});
         self.client.request(method, params, REQUEST_TIMEOUT)

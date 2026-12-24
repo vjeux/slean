@@ -9,8 +9,8 @@
 //!    slean, in its REPL: what a process that lives on then keeps.
 //! 3. The files of `after/` are copied over the package's, and `lake build` again.
 //! 4. Each `Check*.lean`, by `lake env lean`, by `lake lean`, by `lake build` of its module, and in the
-//!    language server and the REPL of step 2. Stock Lean comes without a REPL: slean's must agree with
-//!    stock `lean`. `lake env lean` loads no library: a `CheckLoaded*.lean`, whose imports have several functions of
+//!    language server and the REPL of step 2. The server is the one that `lake serve` starts, as for an editor. Stock Lean comes without a
+//!    REPL: slean's must agree with stock `lean`. `lake env lean` loads no library: a `CheckLoaded*.lean`, whose imports have several functions of
 //!    one name, is held there to what stock Lean says with the library loaded (spec 015 FR78).
 
 use crate::soundness_corpus::{
@@ -73,10 +73,11 @@ pub(crate) fn verify_package(
     };
     let compare = || {
         let want = run("stock", stock, None)?;
+        says_something(&want)?;
         for way in Way::ALL {
             let found = match run(&format!("slean-{way:?}"), slean, Some(way)) {
                 Ok(got) => {
-                    let (want, got) = with_repl(want.clone(), got);
+                    let (want, got) = with_repl(as_in_a_server(want.clone(), &got), got);
                     differences(&want, &got)
                 }
                 Err(e) => Err(e.into()),
@@ -89,6 +90,31 @@ pub(crate) fn verify_package(
         name: name.clone(),
         reason,
     })
+}
+
+/// `Err` where stock Lean's verdicts `want` have nothing in them that slean's could be held to: a run that a signal ended, or a language
+/// server that says nothing of a file's theorems where `lake lean`, which loads the same libraries, does. (Both servers failed at the first
+/// import of six files, in the same words, and the corpus was right: until Dec 24, 2026.)
+fn says_something(want: &[Verdict]) -> Result<(), String> {
+    for w in want {
+        if w.code == CRASHED {
+            return Err(format!(
+                "{}: stock Lean ends there: {:?}",
+                w.check, w.axioms
+            ));
+        }
+        let Some(f) = w.check.strip_prefix("editor ") else {
+            continue;
+        };
+        let by_lake = want.iter().find(|w| w.check == format!("lake lean {f}"));
+        if w.axioms.is_empty() && by_lake.is_some_and(|l| !l.axioms.is_empty()) {
+            return Err(format!(
+                "{}: stock Lean's server says nothing of its theorems, and its `lake lean` does",
+                w.check
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// `Err` with each check on which slean's verdicts differ from stock Lean's, or when there is none
@@ -148,7 +174,7 @@ fn run_package(
         (code, out) => Err(format!("lake build exits {code}:\n{out}")),
     };
     build()?;
-    let mut sessions = vec![Session::editor(tc, work, &env)?];
+    let mut sessions = vec![Session::editor(work, &env)?];
     if ours.is_some() {
         sessions.push(Session::repl(work, &env)?);
     }
@@ -233,6 +259,27 @@ fn with_repl(mut want: Vec<Verdict>, mut got: Vec<Verdict>) -> (Vec<Verdict>, Ve
         }
     }
     (want, got)
+}
+
+/// Stock Lean's verdicts `want`, as slean's `got` are held to them: where stock's language server says another thing of a file than
+/// stock's `lean`, what slean's says of each theorem has to be one of the two. (In the server a file of the module system has the names of
+/// modules that it can't see, too: packages/hidden_names.)
+fn as_in_a_server(mut want: Vec<Verdict>, got: &[Verdict]) -> Vec<Verdict> {
+    let by_lean = |f: &str| want.iter().find(|w| w.check == format!("{BY_LEAN}{f}"));
+    let of_both = |server: &Verdict| {
+        let lean = by_lean(server.check.strip_prefix("editor ")?)?;
+        let ours = got.iter().find(|g| g.check == server.check)?;
+        let same_many = [server, lean].map(|w| w.axioms.len()) == [ours.axioms.len(); 2];
+        let stocks = server.axioms.iter().zip(&lean.axioms);
+        let mut each = ours.axioms.iter().zip(stocks);
+        let is_one = same_many && each.all(|(o, (s, l))| o == s || o == l);
+        (is_one && [server.code, lean.code].contains(&ours.code)).then(|| ours.clone())
+    };
+    let as_ours: Vec<_> = want.iter().map(of_both).collect();
+    for (w, ours) in want.iter_mut().zip(as_ours) {
+        *w = ours.unwrap_or_else(|| w.clone());
+    }
+    want
 }
 
 /// `axioms` without the numbers that end the names of `native_decide`'s: they say how the elaborator
@@ -332,9 +379,10 @@ enum Session {
 }
 
 impl Session {
-    /// The toolchain's language server for the package in `work`.
-    fn editor(tc: &ToolchainBins, work: &Path, env: &Environment) -> Result<Session, String> {
-        let mut lsp = crate::lsp_replay::Lsp::start(&tc.lean, &[], work, &env.vars, None)?;
+    /// The toolchain's language server for the package in `work`, started as an editor starts it: by its `lake`, which says where the
+    /// package's modules are. (`lean --server` alone finds none of a file's imports where that's of the module system.)
+    fn editor(work: &Path, env: &Environment) -> Result<Session, String> {
+        let mut lsp = crate::lsp_replay::Lsp::over(env.command(work, &["serve"]), None)?;
         lsp.initialize(work, SESSION_TIMEOUT)?;
         Ok(Session::Editor(Box::new(lsp)))
     }
@@ -533,6 +581,46 @@ mod tests {
         assert_eq!(compared("boom._native.native_decide.ax_1"), Ok(()));
         assert!(compared("sorryAx").is_err());
         assert!(compared("bang._native.native_decide.ax_1").is_err());
+    }
+
+    /// spec 040 FR95: where stock Lean's server contradicts its `lean`, slean's server says of each theorem what one of the two says, and
+    /// nothing else; a file that ended it is a difference.
+    #[test]
+    fn a_server_s_verdict_is_one_of_stock_lean_s_two() {
+        let of = |name: &str, axiom: &str| format!("'{name}' depends on axioms: [{axiom}]");
+        let run = |check: &str, right: &str, wrong: &str| {
+            verdict(check, 1, &[&*of("right", right), &*of("wrong", wrong)])
+        };
+        let (sound, server) = ("lake env lean C.lean", "editor C.lean");
+        let want = || vec![run(sound, "n", "sorryAx"), run(server, "sorryAx", "n")];
+        let compared = |ours: Verdict| {
+            let got = [run(sound, "n", "sorryAx"), ours];
+            differences(&as_in_a_server(want(), &got), &got)
+        };
+        assert_eq!(compared(run(server, "n", "sorryAx")), Ok(()));
+        assert_eq!(compared(run(server, "sorryAx", "sorryAx")), Ok(()));
+        assert_eq!(compared(run(server, "sorryAx", "n")), Ok(()));
+        assert!(compared(run(server, "n", "propext")).is_err());
+        assert!(compared(verdict(server, CRASHED, &["ended", "ended"])).is_err());
+        assert!(compared(verdict(server, 1, &[&*of("right", "n")])).is_err());
+        // (each line is one of the two, and all of them together are neither's: the file has no error left)
+        let all_right = verdict(server, 0, &[&*of("right", "n"), &*of("wrong", "n")]);
+        assert!(compared(all_right).is_err());
+    }
+
+    /// spec 040 FR95: a run of stock Lean's that says nothing is no answer to hold slean to, but where nothing is what it says: a module
+    /// that isn't built.
+    #[test]
+    fn a_server_that_says_nothing_of_a_file_is_a_fault_of_the_corpus() {
+        let line = "'right' depends on axioms: [propext]";
+        let runs = |lake: &[&str], server: Verdict| {
+            says_something(&[verdict("lake lean C.lean", 1, lake), server])
+        };
+        let server = |code, axioms: &[&str]| verdict("editor C.lean", code, axioms);
+        assert_eq!(runs(&[line], server(1, &[line])), Ok(()));
+        assert_eq!(runs(&[], server(1, &[])), Ok(()));
+        assert!(runs(&[line], server(1, &[])).is_err());
+        assert!(runs(&[], server(CRASHED, &["its worker crashed"])).is_err());
     }
 
     /// spec 040 FR95: the axioms compared are the ones a declaration depends on, however `lean` or

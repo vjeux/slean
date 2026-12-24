@@ -383,68 +383,26 @@ pub fn is_type_former_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<bool> {
     Ok(b.get())
 }
 
-/// `applyToAny type`: the state's `toAny` variables replaced by `lcAny` (`Expr.replace`; a
-/// subterm without free variables is returned as it is, as the replacement only matches them).
+/// `applyToAny type`: the state's `toAny` variables replaced by `lcAny` (`Expr.replace`, which goes through a shared subterm
+/// once; one without free variables is left as it is).
 fn apply_to_any(m: &mut ToLcnfM<'_>, ty: Expr) -> Expr {
-    use crate::core::rt::views::ExprUpdate;
     use slean_rt::containers::tree_set::TreeSetExt;
-    fn go(to_any: &lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>, e: &Expr) -> Expr {
+    let to_any = m.with_state(|s| s.to_any().clone());
+    let by_name =
+        |a: &FVarId, b: &FVarId| slean_rt::containers::name::quick_cmp(a.name(), b.name());
+    slean_leanobj::replace::replace(&ty, |e, _| {
         if !e.has_fvar() {
-            return e.clone();
+            return Some(e.clone());
         }
         match e.view() {
-            ExprView::Fvar { fvar_id } => {
-                if to_any.contains(
-                    |a: &FVarId, b: &FVarId| {
-                        slean_rt::containers::name::quick_cmp(a.name(), b.name())
-                    },
-                    fvar_id,
-                ) {
-                    crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
-                        .get()
-                        .clone()
-                } else {
-                    e.clone()
-                }
-            }
-            ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                let (d, b) = (go(to_any, binder_type), go(to_any, body));
-                e.update_forall(d, b)
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            } => {
-                let (d, b) = (go(to_any, binder_type), go(to_any, body));
-                e.update_lambda(d, b)
-            }
-            ExprView::Mdata { expr, .. } => {
-                let b = go(to_any, expr);
-                e.update_mdata(b)
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                let (t, v, b) = (go(to_any, r#type), go(to_any, value), go(to_any, body));
-                e.update_let(t, v, b)
-            }
-            ExprView::App { r#fn, arg } => {
-                let (f, a) = (go(to_any, r#fn), go(to_any, arg));
-                e.update_app(f, a)
-            }
-            ExprView::Proj { r#struct, .. } => {
-                let b = go(to_any, r#struct);
-                e.update_proj(b)
-            }
-            _ => e.clone(),
+            ExprView::Fvar { fvar_id } if to_any.contains(by_name, fvar_id) => Some(
+                crate::lean_globals::lean::compiler::lcnf::types::ANY_EXPR
+                    .get()
+                    .clone(),
+            ),
+            _ => None,
         }
-    }
-    let to_any = m.with_state(|s| s.to_any().clone());
-    go(&to_any, &ty)
+    })
 }
 
 /// `applyToAny type`, exported.

@@ -17,18 +17,23 @@ use crate::landing::Part::{
 };
 
 pub const USAGE: &str = "  full-check [--landing [--since COMMIT]] [--release] [--only TEXT]... [--part K/N] [--again] [--list]
+             [--toolchain PATH] [--without-toolchain]
       Whether the commit checked out is right (spec 004 FR82): builds its toolchain as a release is
       built, runs each check of the table (xtask/src/checks.rs) once, several side by side, and says of each by name
       whether it's right: it ends well, in its time, and no process of it crashed, whatever that exited with. One that
       isn't is run once more, alone. Last it names what it did not run. What was right stays right: started again on the
       same commit, it goes on where it stopped (--again: from the start). The record is
       target/full-check/<commit>.json, the logs lie beside it. --release: also the checks that a release alone waits for.
-      --only: the checks whose line has TEXT. --list: prints the table and runs nothing.
+      --only: the checks whose line has TEXT. --list: prints the table, with the build of slean that each check needs, and
+      runs nothing.
       --landing: what `land` waits for and no more (FR79): the checks that the files changed since COMMIT (or since
       origin's main) can have broken, with a toolchain built as `slean` builds it.
       --part: this machine's part of N, each about as long as the others, what goes by counted instructions in the first.
-      The parts' records go beside one another where `land` runs, under any names that begin with the commit's. (A toolchain
-      of the commit's that another machine built can be unpacked as target/slean-toolchain, and isn't built again.)
+      The parts' records go beside one another where `land` runs, under any names that begin with the commit's.
+      --toolchain: a toolchain of the same sources that was built before, its directory or an archive of it
+      (`slean-toolchain/…` in a .tar.zst), is put in target/ and not built. One in another worktree of this clone is
+      found without.
+      --without-toolchain: the checks that need no build of slean, which can begin before there's one.
 ";
 
 /// Where a check runs. The first three run side by side, each its checks in the table's order.
@@ -139,8 +144,8 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 23, OnMain),
     ),
     (
-        "oracle heartbeats --no-latest --busy-ok --slean {lean}",
-        Full(Lean, 2, OnMain),
+        "oracle heartbeats --full --no-latest --busy-ok --slean {lean}",
+        Full(Lean, 15, OnMain),
     ),
     // The files, and the workspaces that are built, edited and built again: these are one in nine, and take four times as long
     // as all the files. Each is run three times over: with modules as slean keeps them, as `.olean` files, and with all that
@@ -173,6 +178,7 @@ pub(crate) const TABLE: Table = &[
         "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck --filter .scenario",
         Full(Lean, 9, OnMain),
     ),
+    ("oracle depths --slean {lean}", Full(Lean, 6, OnMain)),
     // (Stock Lean's kernel does not end on the one left out, and either answer would do.)
     (
         "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
@@ -326,7 +332,10 @@ pub(crate) const TABLE: Table = &[
     // What measures.
     ("startup", Full(Alone, 1, OnMain)),
     ("perf --costs --slean {lean}", Full(Alone, 4, OnMain)),
-    ("op-bench --toolchain {toolchain}", Full(Alone, 4, OnMain)),
+    (
+        "op-bench --costs --toolchain {toolchain}",
+        Full(Alone, 4, OnMain),
+    ),
     // What the full check does not run.
     (
         "border-check",
@@ -441,6 +450,11 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "oracle soundness-corpus",
         "issue_06_meta_shiftleft_refusal.lean: INTERNAL PANIC: Nat.shiftl exponent is too big",
     ),
+    // 2^64 names are more than memory holds: stock Lean ends there, too.
+    (
+        "oracle soundness-corpus",
+        " names_past_every_array.lean: INTERNAL PANIC: out of memory",
+    ),
     // The recursion without an end that issue_44_frames_past_a_page.lean has its own `lean` run.
     ("oracle soundness-corpus", "/Boom.lean: stack overflow: "),
     // How the programs end that these tests write and start: by a limit of memory, a number too big for its operation, each way
@@ -460,8 +474,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
     // session alone has set (its `names_of_lake`).
     ("lake-slean-check", "/one-ends/"),
     ("lake-slean-check", "/unsafe-code/"),
-    ("lake-slean-check", "cannot evaluate 'Lake.targetAttr'"),
-    ("lake-slean-check", ".Lake.importEnvCache'"),
+    // (stock Lean v4.35.0 ends there by an assertion of its interpreter's, `ir_interpreter.cpp`.)
+    ("lake-slean-check", ": 'unreachable' code was reached"),
     // The package with the modules that end in the middle, and the files that call a function nobody wrote.
     ("errors-alone", "/errors-alone/build-slean: "),
     (
@@ -899,14 +913,21 @@ fn shares() -> Option<Vec<(String, usize)>> {
     Some(SIDE_BY_SIDE.iter().map(share).collect())
 }
 
+/// An error unless the toolchain at `dir` is one of `root`'s sources, built as a release is built, with a core library of its
+/// own.
+fn is_a_release_s(dir: &Path, root: &Path) -> Result<(), String> {
+    crate::tcb::made_of(dir, root, false)?;
+    let profile = std::fs::read_to_string(dir.join("slean-profile.txt"));
+    if !profile.is_ok_and(|p| p.trim() == "release") {
+        return Err(format!("{} is not built as a release is", dir.display()));
+    }
+    Ok(())
+}
+
 /// The toolchain of the commit checked out, built as a release is built, with stock Lean and Lean's sources beside it.
 fn toolchain(root: &Path) -> Result<PathBuf, String> {
     let there = root.join("target/slean-toolchain");
-    let released = || {
-        std::fs::read_to_string(there.join("slean-profile.txt"))
-            .is_ok_and(|p| p.trim() == "release")
-    };
-    if !released() || crate::tcb::toolchain_is_of(root, false).is_err() {
+    if is_a_release_s(&there, root).is_err() {
         let own = std::env::current_exe().map_err(|e| e.to_string())?;
         let built = Command::new(own)
             .args(["slean", "--lto"])
@@ -917,10 +938,7 @@ fn toolchain(root: &Path) -> Result<PathBuf, String> {
             return Err("its toolchain was not built".into());
         }
     }
-    crate::tcb::toolchain_is_of(root, false)?;
-    if !released() {
-        return Err(format!("{} is not built as a release is", there.display()));
-    }
+    is_a_release_s(&there, root)?;
     crate::tcb::lean_sources(root)?;
     Ok(there)
 }
@@ -935,6 +953,66 @@ pub(crate) fn no_cores() {
         use nix::sys::resource::{Resource, setrlimit};
         // (it can only be lowered, which nobody is refused)
         let _ = setrlimit(Resource::RLIMIT_CORE, 1, 1);
+    }
+}
+
+/// Which build of slean a check needs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Needs {
+    /// None: it looks at sources, or compiles what it looks at.
+    None,
+    /// Any, the quickest too, with a core library that another compiler made (`xtask slean --core-of-any-compiler`).
+    Any,
+    /// One built as a release is, with a core library of its own.
+    Release,
+}
+
+/// The checks that need none.
+const WITHOUT: [&str; 17] = [
+    "oracle ir-ownership",
+    "spec-check",
+    "unsafe-report",
+    "byname-check",
+    "env-check",
+    "concurrency-check",
+    "lossy-check",
+    "one-answer",
+    "global-state",
+    "abi-verify",
+    "lints",
+    "other-systems",
+    "alloc-stress",
+    "rt-tests",
+    "grammar-gen",
+    "stock-names",
+    "c-functions",
+];
+
+/// The checks that go by what a release's build alone has: its time and instructions ([`counts`]), its own core library, how a
+/// process of it ends (it can't unwind), how deep its stack is and what it counts as heartbeats.
+const AS_RELEASED: [&str; 11] = [
+    "oracle lean-tests",
+    "oracle library",
+    "oracle heartbeats",
+    "ir-heartbeats",
+    "compiler-diff",
+    "determinism",
+    "own-files-check",
+    "slean-format-check",
+    "errors-alone",
+    "session-stress",
+    "aot-bench",
+];
+
+fn needs(row: &str) -> Needs {
+    let of = |names: &[&str]| {
+        let is = |n: &&str| row.strip_prefix(n).is_some_and(|r| !r.starts_with('-'));
+        names.iter().any(|n| is(&n))
+    };
+    match () {
+        () if of(&WITHOUT) => Needs::None,
+        () if counts(row) || of(&AS_RELEASED) => Needs::Release,
+        () => Needs::Any,
     }
 }
 
@@ -982,10 +1060,19 @@ fn build_of(toolchain: &Path) -> Option<(u64, std::time::SystemTime)> {
 
 /// `cargo xtask full-check`.
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = crate::util::Args::parse(args, &["only", "part", "since"])?;
+    let args = crate::util::Args::parse(args, &["only", "part", "since", "toolchain"])?;
     args.check(&[
-        "landing", "since", "release", "only", "part", "again", "list",
+        "landing",
+        "since",
+        "release",
+        "only",
+        "part",
+        "again",
+        "list",
+        "toolchain",
+        "without-toolchain",
     ])?;
+    let without = args.has("without-toolchain");
     let only: Vec<&str> = args
         .flags
         .iter()
@@ -1025,6 +1112,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             of = dealt(of, part);
         }
         of.retain(|(row, _)| only.is_empty() || only.iter().any(|o| row.contains(o)));
+        of.retain(|(row, _)| !without || needs(row) == Needs::None);
         of
     };
     let all = [Lean, Lake, Code, Alone].into_iter().flat_map(of);
@@ -1033,7 +1121,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if args.has("list") {
         for lane in [Lean, Lake, Code, Alone] {
             for (row, minutes) in of(lane) {
-                println!("{lane:?}, about {minutes} min: {row}");
+                let build = match needs(row) {
+                    Needs::None => "no build",
+                    Needs::Any => "any build",
+                    Needs::Release => "a release's build",
+                };
+                println!("{lane:?}, {build}, about {minutes} min: {row}");
             }
         }
         return Ok(());
@@ -1075,9 +1168,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let start = Instant::now();
     println!("full-check of {commit}, Lean {}", record.lean);
-    let toolchain = match landing {
-        true => crate::tcb::toolchain(&root, false),
-        false => toolchain(&root),
+    let given = args.value("toolchain").map(Path::new);
+    let fits = |dir: &Path| match landing {
+        true => crate::tcb::made_of(dir, &root, false),
+        false => is_a_release_s(dir, &root),
+    };
+    let toolchain = match (without, landing) {
+        (true, _) => Ok(root.join("target/slean-toolchain")),
+        (false, landing) => {
+            crate::tcb::bring_toolchain(&root, given, &fits).and_then(|()| match landing {
+                true => crate::tcb::toolchain(&root, false),
+                false => toolchain(&root),
+            })
+        }
     };
     let toolchain = toolchain.map_err(|e| format!("full-check: {e}"))?;
     let built = build_of(&toolchain);
@@ -1172,15 +1275,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             every.count()
         );
     }
+    let mut others = 0;
     for (row, runs) in TABLE.iter().filter(|_| !landing) {
-        let why = left(runs).or_else(|| {
-            matches!(runs, Full(..) | Release(..))
-                .then(|| (!asked(row)).then(|| "--only or --part".to_string()))
-                .flatten()
-        });
-        if let Some(why) = why {
+        if let Some(why) = left(runs) {
             println!("not run: {row}: {why}");
+        } else if matches!(runs, Full(..) | Release(..)) && !asked(row) {
+            others += 1;
         }
+    }
+    if others > 0 {
+        println!("not run: {others} others, by --only, --part or --without-toolchain");
     }
     println!(
         "full-check of {commit}: {} check(s) in {} min, {} right, {} WRONG",
@@ -1322,6 +1426,29 @@ mod tests {
             .filter_map(|(row, _)| row.split(' ').find(|_| counts(row)))
             .collect();
         assert_eq!(counted, ["oracle", "oracle", "startup", "perf", "op-bench"]);
+    }
+
+    /// spec 004 FR82: which build a check needs is said of checks that are there, and one that's given a toolchain needs one.
+    #[test]
+    fn which_build_a_check_needs_is_known() {
+        let run = |(row, runs): &(&'static str, Runs)| {
+            matches!(runs, Full(..) | Release(..)).then_some(*row)
+        };
+        let rows: Vec<&str> = TABLE.iter().filter_map(run).collect();
+        for name in WITHOUT.iter().chain(&AS_RELEASED) {
+            assert!(rows.iter().any(|r| r.starts_with(name)), "{name}");
+        }
+        for row in rows {
+            let given = ["{lean}", "{toolchain}", "{memcheck}", "{asan}"];
+            let given = given.iter().any(|g| row.contains(g));
+            assert!(!given || needs(row) != Needs::None, "{row}");
+        }
+        assert_eq!(needs("oracle soundness-corpus"), Needs::Any);
+        assert_eq!(
+            needs("oracle lean-tests-smoke --slean {memcheck}"),
+            Needs::Any
+        );
+        assert_eq!(needs("op-bench --toolchain {toolchain}"), Needs::Release);
     }
 
     /// spec 004 FR86: a process that xtask starts and that crashes is gone at once, whatever the machine does with cores.

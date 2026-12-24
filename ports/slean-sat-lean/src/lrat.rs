@@ -179,7 +179,7 @@ pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
 #[lean_obj::lean_export("Std.Tactic.BVDecide.Reflect.verifyCert", boxed)]
 pub fn verify_cert(cnf: CNF<LNat>, cert: &LString) -> bool {
     let cert_ref = cert;
-    let bytes = cert_ref.as_str().as_bytes();
+    let bytes = cert_ref.as_bytes();
     // The text certificate takes about 3 bytes per word.
     let mut p = Problem::with_capacity(4 * cnf.clauses().len(), bytes.len() / 3);
     if !parsed(bytes, &mut p) {

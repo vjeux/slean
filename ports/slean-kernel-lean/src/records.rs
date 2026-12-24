@@ -1,0 +1,433 @@
+//! What the kernel took into an environment, and what it says since (spec 014 FR98).
+//!
+//! Lean's environment is made of objects: each constant is one, and so is the map that has them. Whatever writes into
+//! memory that isn't its own can change them after the kernel accepted a constant: another letter in its type, or
+//! another constant under its name. (GitHub #43 to #46 each did, with a value that compiled code got wrong.) So the
+//! kernel doesn't believe those objects. When a constant gets in, by whichever way, a [`Record`] keeps its fingerprint,
+//! taken of the terms that the check itself read. What a later check reads of the constant has to have it still.
+//!
+//! The records of an environment's own constants are a map of the kernel's ([`Records`]), which it finds by Lean's
+//! ([`of`]) and doesn't look up in Lean's: a name, as the kernel's own store has it, leads to what got in under it in
+//! that very environment, whatever Lean's map says by now. The imported constants aren't in it: they're read from
+//! Lean's objects as before.
+
+use crate::environment::Imports;
+use lean_obj::session::SessionLocal;
+use lean_obj::{Obj, Shared};
+use lean_types::init::prelude::Name;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::declaration::ConstantInfo;
+use lean_types::lean::environment::{KernelEnvironment, KernelEnvironmentApi as _};
+use lean_types::prelude::*;
+use slean_base::hash::Digest;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::sync::Mutex;
+use slean_kernel::fingerprint::Fingerprint;
+use slean_rt::containers::const_map::ConstMapExt as _;
+use slean_rt::containers::phash_map::PersistentHashMapExt as _;
+use slean_rt::containers::regions;
+use std::ops::Range;
+use std::sync::Arc;
+
+/// A constant that a file declares, as it got into its environment.
+pub(crate) struct Record {
+    /// The constant, which stays alive with its record.
+    info: Shared<ConstantInfo>,
+    /// What the kernel read when it got in.
+    pub(crate) fingerprint: Fingerprint,
+}
+
+impl Record {
+    pub(crate) fn new(info: ConstantInfo, fingerprint: Fingerprint) -> Arc<Record> {
+        Arc::new(Record {
+            info: Shared::new(info),
+            fingerprint,
+        })
+    }
+
+    pub(crate) fn info(&self) -> &ConstantInfo {
+        self.info.get()
+    }
+}
+
+/// What to say of the constant `n` when it isn't what got into the environment any more. (The same in a run that found it
+/// in a snapshot, spec 043.)
+pub(crate) fn changed(n: &Name) -> String {
+    let n = crate::name::name_to_string(n);
+    format!("'{n}' was changed after it was added to the environment")
+}
+
+/// What to say of a constant `n` that Lean's map has and that never got into the environment.
+pub(crate) fn never_got_in(n: &Name) -> String {
+    let n = crate::name::name_to_string(n);
+    format!("'{n}' is in the environment, but the kernel never took it in")
+}
+
+pub(crate) fn name_of(info: &ConstantInfo) -> &Name {
+    use lean_types::lean::declaration::ConstantInfoView as V;
+    match info.view() {
+        V::AxiomInfo { val } => val.to_constant_val(),
+        V::DefnInfo { val } => val.to_constant_val(),
+        V::ThmInfo { val } => val.to_constant_val(),
+        V::OpaqueInfo { val } => val.to_constant_val(),
+        V::QuotInfo { val } => val.to_constant_val(),
+        V::InductInfo { val } => val.to_constant_val(),
+        V::CtorInfo { val } => val.to_constant_val(),
+        V::RecInfo { val } => val.to_constant_val(),
+    }
+    .name()
+}
+
+/// The records of an environment's own constants, by name. One with a constant more shares the rest with the one before.
+#[derive(Clone, Default)]
+pub(crate) struct Records(Option<Arc<Node>>);
+
+/// Names go by their fingerprints ([`Fingerprint::name`]), 5 bits a level.
+enum Node {
+    One(Arc<Record>),
+    /// Those below, by the bits that `which` has.
+    More {
+        which: u32,
+        below: Box<[Arc<Node>]>,
+    },
+}
+
+impl Records {
+    /// The constant whose name has the fingerprint `name`.
+    pub(crate) fn get(&self, name: &Digest) -> Option<&Arc<Record>> {
+        let mut at = self.0.as_ref()?;
+        for level in 0.. {
+            match &**at {
+                Node::One(r) => return (r.fingerprint.name == *name).then_some(r),
+                Node::More { which, below } => at = &below[place(*which, slot(name, level))?],
+            }
+        }
+        unreachable!("two names part before their fingerprints end")
+    }
+
+    /// These and `r`, in place of one of its name.
+    pub(crate) fn with(&self, r: Arc<Record>) -> Records {
+        Records(Some(match &self.0 {
+            Some(n) => n.with(r, 0),
+            None => Arc::new(Node::One(r)),
+        }))
+    }
+
+    /// Each of them.
+    pub(crate) fn each(&self, f: &mut impl FnMut(&Arc<Record>)) {
+        fn walk(n: &Node, f: &mut impl FnMut(&Arc<Record>)) {
+            match n {
+                Node::One(r) => f(r),
+                Node::More { below, .. } => below.iter().for_each(|n| walk(n, f)),
+            }
+        }
+        if let Some(n) = &self.0 {
+            walk(n, f);
+        }
+    }
+}
+
+/// The slot of the name of the fingerprint `name`, `level` levels down.
+fn slot(name: &Digest, level: usize) -> u32 {
+    let (byte, bit) = (5 * level / 8, 5 * level % 8);
+    let next = name.get(byte + 1).copied().unwrap_or_default();
+    u32::from(u16::from_le_bytes([name[byte], next]) >> bit) & 31
+}
+
+/// Where the slot `s` is among those that `which` has.
+fn place(which: u32, s: u32) -> Option<usize> {
+    let bit = 1u32 << s;
+    (which & bit != 0).then(|| (which & (bit - 1)).count_ones() as usize)
+}
+
+impl Node {
+    /// This node, `level` levels down, and `r`.
+    fn with(self: &Arc<Node>, r: Arc<Record>, level: usize) -> Arc<Node> {
+        let s = slot(&r.fingerprint.name, level);
+        Arc::new(match &**self {
+            Node::One(old) if old.fingerprint.name == r.fingerprint.name => Node::One(r),
+            // (another name: they part at some level, their fingerprints being two)
+            Node::One(old) => {
+                let alone = Node::More {
+                    which: 1 << slot(&old.fingerprint.name, level),
+                    below: Box::new([self.clone()]),
+                };
+                return Arc::new(alone).with(r, level);
+            }
+            Node::More { which, below } => match place(*which, s) {
+                Some(i) => {
+                    let mut below = below.clone();
+                    below[i] = below[i].with(r, level + 1);
+                    Node::More {
+                        which: *which,
+                        below,
+                    }
+                }
+                None => {
+                    let which = which | 1 << s;
+                    let i = place(which, s).expect("just put there");
+                    let mut below = below.to_vec();
+                    below.insert(i, Arc::new(Node::One(r)));
+                    Node::More {
+                        which,
+                        below: below.into(),
+                    }
+                }
+            },
+        })
+    }
+}
+
+/// An environment that has constants of its own.
+struct Noted {
+    /// Lean's map of them, by whose address it is found: kept, so that nothing else gets that address.
+    own: Shared<Obj>,
+    /// Lean's map of its imports' constants, kept as well: with another one it is another environment.
+    imports: Shared<Obj>,
+    records: Records,
+    /// How many regions had been freed when it was put here ([`regions::generation`]).
+    freed: u64,
+}
+
+impl Noted {
+    fn new(own: Obj, imports: Obj, records: Records) -> Noted {
+        Noted {
+            own: Shared::new(own),
+            imports: Shared::new(imports),
+            records,
+            freed: regions::generation(),
+        }
+    }
+
+    /// Releases what it holds. Where a region was freed since, some of that may lie in it, which nothing may touch any
+    /// more (spec 003 FR17): then it is forgotten.
+    fn release(self) {
+        if self.freed != regions::generation() {
+            std::mem::forget(self);
+        }
+    }
+}
+
+#[derive(Default)]
+struct Table {
+    by_map: FxHashMap<usize, Noted>,
+    /// How many the last [`Table::sweep`] left.
+    left: usize,
+}
+
+/// The process's: an environment goes from one session to another (the REPL's).
+static ENVIRONMENTS: Mutex<Option<Table>> = Mutex::new(None);
+
+/// The fewest environments that are looked through for those that nobody else has any more.
+const SWEEP: usize = 256;
+
+impl Table {
+    /// Takes out the environments whose maps only the table holds: nobody asks about them again.
+    fn sweep(&mut self) -> Vec<Noted> {
+        let of = &mut self.by_map;
+        let gone: Vec<usize> = (of.iter())
+            .filter(|(_, k)| k.own.get().is_likely_unshared())
+            .map(|(&at, _)| at)
+            .collect();
+        let gone = gone.iter().filter_map(|at| of.remove(at)).collect();
+        self.left = self.by_map.len();
+        gone
+    }
+}
+
+/// Where the snapshots lie that this process read ([`note_snapshot`]).
+static SNAPSHOTS: Mutex<Vec<Range<usize>>> = Mutex::new(Vec::new());
+
+/// The constants of the environments that lie `at`, in a snapshot, got in in the run that saved it.
+pub(crate) fn note_snapshot(at: Range<usize>) {
+    let mut all = SNAPSHOTS.lock().unwrap_or_else(|e| e.into_inner());
+    all.push(at);
+}
+
+/// The records of `env`'s own constants; or the name of one that is there and that the kernel never took in.
+pub(crate) fn of(env: &Imports) -> Result<Records, Name> {
+    let constants = env.object().constants_unrecorded();
+    let own = constants.local();
+    if own.is_empty() {
+        return Ok(Records::default());
+    }
+    {
+        let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+        let known = table.as_ref().and_then(|t| t.by_map.get(&own.obj().addr()));
+        if let Some(k) = known
+            && k.imports.get().ptr_eq(constants.imported_obj())
+        {
+            return Ok(k.records.clone());
+        }
+    }
+    let records = in_a_snapshot(env, own).map_err(|first| stranger(own).unwrap_or(first))?;
+    note(env.object(), records.clone());
+    Ok(records)
+}
+
+/// The name of a constant of `own` that is in no environment that the kernel knows.
+fn stranger(own: &PersistentHashMap<Name, ConstantInfo>) -> Option<Name> {
+    let mut known: FxHashSet<usize> = FxHashSet::default();
+    {
+        let table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+        for k in table.iter().flat_map(|t| t.by_map.values()) {
+            k.records.each(&mut |r| {
+                known.insert(r.info().obj().addr());
+            });
+        }
+    }
+    own.foldl(None, |found: Option<Name>, n, c| {
+        found.or_else(|| (!known.contains(&c.obj().addr())).then(|| n.clone()))
+    })
+}
+
+/// The records of the constants that `own` has, an environment's of a snapshot: as they are now, when the kernel first
+/// meets it. The name of one that is of no snapshot, if there is one.
+fn in_a_snapshot(
+    env: &Imports,
+    own: &PersistentHashMap<Name, ConstantInfo>,
+) -> Result<Records, Name> {
+    let places = SNAPSHOTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let constants = own.foldl(Ok(Vec::new()), |all: Result<Vec<_>, Name>, n, c| {
+        let mut all = all?;
+        match places.iter().any(|at| at.contains(&c.obj().addr())) {
+            true => all.push(c.clone()),
+            false => return Err(n.clone()),
+        }
+        Ok(all)
+    })?;
+    let read = crate::nbe_bridge::fingerprints(env, &constants);
+    let each = constants.into_iter().zip(read);
+    Ok(each.fold(Records::default(), |rs, (c, f)| rs.with(Record::new(c, f))))
+}
+
+/// `env`'s own constants are those of `records` from now on.
+pub(crate) fn note(env: &KernelEnvironment, records: Records) {
+    AT_END.with(|_| ());
+    let constants = env.constants_unrecorded();
+    let own = constants.local().obj().clone();
+    let noted = Noted::new(own, constants.imported_obj().clone(), records);
+    let gone = {
+        let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+        let table = table.get_or_insert_default();
+        let mut gone: Vec<Noted> = Vec::new();
+        gone.extend(table.by_map.insert(noted.own.get().addr(), noted));
+        if table.by_map.len() >= 2 * table.left.max(SWEEP) {
+            gone.extend(table.sweep());
+        }
+        gone
+    };
+    // (without the lock)
+    gone.into_iter().for_each(Noted::release);
+}
+
+/// Made in each session that has an environment noted: when what the session held is freed (spec 044 FR47), so are its
+/// environments here.
+#[derive(Default)]
+struct AtEnd;
+
+static AT_END: SessionLocal<AtEnd> = SessionLocal::new();
+
+impl Drop for AtEnd {
+    fn drop(&mut self) {
+        let_go();
+    }
+}
+
+/// Lets go of the environments that nobody else has. (Also when a program is about to free a region, in which what they
+/// hold may lie: [`regions::at_free`].)
+pub(crate) fn let_go() {
+    let mut table = ENVIRONMENTS.lock().unwrap_or_else(|e| e.into_inner());
+    let gone = table.as_mut().map(Table::sweep);
+    drop(table);
+    gone.into_iter().flatten().for_each(Noted::release);
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use lean_obj::{LString, Nat, Value as _};
+    use lean_types::List;
+    use lean_types::lean::declaration::{AxiomVal, ConstantVal};
+    use lean_types::lean::expr::Expr;
+    use lean_types::lean::level::Level;
+
+    /// An axiom, by the name of the fingerprint of `name`, that says `says`.
+    pub(crate) fn a_record(name: u64, says: u8) -> Arc<Record> {
+        let n = Name::str(Name::anonymous(), LString::new("c"));
+        let val = ConstantVal::mk(n, List::from_vec(Vec::new()), Expr::sort(Level::zero()));
+        let fingerprint = Fingerprint {
+            name: key(name),
+            statement: [says; 32],
+            value: None,
+        };
+        let info = ConstantInfo::axiom_info(AxiomVal::mk(val, false));
+        Record::new(info, fingerprint)
+    }
+
+    /// The fingerprints of names: some that part late, too.
+    fn key(i: u64) -> Digest {
+        let mut k = slean_base::hash::digest(&(i / 3).to_le_bytes());
+        k[usize::from(k[0]) % 32] ^= (i % 3) as u8;
+        k
+    }
+
+    /// spec 014 FR98: a name leads to the constant that got in last under it, and to none where there was none. An
+    /// environment with more constants takes nothing from the one it was made of, nor gives it any.
+    #[test]
+    fn a_name_leads_to_what_got_in_under_it() {
+        let says = |r: &Records, i: u64| r.get(&key(i)).map(|r| r.fingerprint.statement[0]);
+        let mut all = vec![Records::default()];
+        for i in 0..600 {
+            let last = all.last().expect("one");
+            all.push(last.with(a_record(i, (i % 200) as u8)));
+        }
+        for (many, r) in all.iter().enumerate().step_by(37) {
+            for i in 0..620 {
+                let want = (i < many as u64).then_some((i % 200) as u8);
+                assert_eq!(says(r, i), want, "name {i} among {many}");
+            }
+        }
+        let last = all.last().expect("one");
+        let again = last.with(a_record(5, 250));
+        assert_eq!((says(&again, 5), says(last, 5)), (Some(250), Some(5)));
+        assert_eq!((says(&again, 6), says(&again, 601)), (Some(6), None));
+    }
+
+    /// spec 014 FR98, spec 044 FR47: an environment that nobody else has any more goes, with its constants and what it
+    /// keeps of its imports; one that somebody has stays.
+    #[test]
+    fn an_environment_goes_with_its_last_owner() {
+        let object = |i: u64| LString::new(&i.to_string()).into_obj();
+        let imports = object(0);
+        let mut table = Table::default();
+        let mut owned = Vec::new();
+        for i in 0..20 {
+            let own = object(i);
+            let records = Records::default().with(a_record(i, 0));
+            let noted = Noted::new(own.clone(), imports.clone(), records);
+            table.by_map.insert(own.addr(), noted);
+            if i % 4 == 0 {
+                owned.push(own);
+            }
+        }
+        assert_eq!((table.sweep().len(), table.left), (15, 5));
+        let stays = |o: &Obj| table.by_map.contains_key(&o.addr());
+        assert!(owned.iter().all(stays));
+        assert!(!imports.is_likely_unshared());
+        owned.clear();
+        assert_eq!((table.sweep().len(), table.left), (5, 0));
+        assert!(imports.is_likely_unshared());
+    }
+
+    /// spec 014 FR98: what is said of a constant that was changed names it.
+    #[test]
+    fn a_change_is_told_with_the_constant_s_name() {
+        let n = Name::str(Name::anonymous(), LString::new("c"));
+        let n = Name::num(n, Nat::from_u64(1));
+        assert_eq!(
+            changed(&n),
+            "'c.1' was changed after it was added to the environment"
+        );
+    }
+}

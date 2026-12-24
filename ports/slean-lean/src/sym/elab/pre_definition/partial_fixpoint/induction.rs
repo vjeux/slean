@@ -178,22 +178,17 @@ pub fn unfold_pred_rel(
 
 /// `numberNames n base`: `base`, or `base_1` … `base_n`.
 pub fn number_names(n: &Nat, base: &str) -> LArray<Name> {
-    let k = n.to_u64().unwrap_or(0) as usize;
-    let one = k == 1;
-    LArray::from_vec(
-        (0..k)
-            .map(|i| {
-                if one {
-                    Name::str(Name::anonymous(), lean_obj::LString::new(base))
-                } else {
-                    Name::str(
-                        Name::anonymous(),
-                        lean_obj::LString::new(&format!("{base}_{}", i + 1)),
-                    )
-                }
-            })
-            .collect(),
-    )
+    let mut names = slean_rt::array::empty_with_capacity(n);
+    let count = n.saturating_usize();
+    for i in 1..=count {
+        let name = if count == 1 {
+            lean_obj::LString::new(base)
+        } else {
+            lean_obj::LString::new(&format!("{base}_{i}"))
+        };
+        names = names.push(Name::str(Name::anonymous(), name));
+    }
+    names
 }
 
 /// `mkIsMeetProof predTypes predVars wComponents fInsts fixpointTypes`: `is_meet x y w` in the

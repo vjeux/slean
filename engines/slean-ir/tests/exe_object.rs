@@ -1333,11 +1333,10 @@ fn module_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
     (dir, exe)
 }
 
-/// spec 015 FR46: versioning duplicates at most 400 instructions of a function. A function of
-/// twelve nested bounds checks, each on another position as a parser's are, compiles to an object
-/// of tens of kilobytes (37 KB, 73 KB since its cold additions' slow calls save the values live
-/// across them in their own blocks, spec 015 FR62): versioning every check doubled the code at
-/// each depth, 4096 copies of the innermost body (Std.Http's parser took minutes to compile).
+/// spec 015 FR46: versions duplicate at most 120 instructions of a function. A function of twelve
+/// nested bounds checks, each on another position as a parser's are, compiles to an object of tens
+/// of kilobytes: a version of every check doubled the code at each depth, 4096 copies of the
+/// innermost body (Std.Http's parser took minutes to compile).
 #[test]
 fn nested_versions_stay_within_their_budget() {
     let depth = 12;
@@ -1349,7 +1348,7 @@ fn nested_versions_stay_within_their_budget() {
     let src = format!("@[noinline] def Tpkg.nest (a : ByteArray){params} : Nat :=\n  {body}\n");
     let (dir, exe) = module_object_of("nest", &src);
     let size = std::fs::metadata(&exe).unwrap().len();
-    assert!(size < 128 * 1024, "the object is {size} bytes");
+    assert!(size < 64 * 1024, "the object is {size} bytes");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -2388,6 +2387,40 @@ def main : IO Unit := do
     IO.println (if more < 1000 then "no more memory" else s!"{more} pages more")
 "#;
     let [want, got] = reference_and_ir_outcomes("read_only", src);
+    assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+    assert_eq!(want.1.matches("no more memory\n").count(), 2, "{want:?}");
+    assert_eq!(got, want);
+}
+
+/// spec 015 FR46, spec 047 FR17: the counts behind an operation on numbers, and behind a comparison, are left out only
+/// where the numbers are small: big ones made to be added, compared or used as an index are gone afterwards.
+#[cfg(target_os = "linux")]
+#[test]
+fn big_numbers_counted_behind_an_operation_leave_no_memory_behind() {
+    let src = r#"
+@[noinline] def sum (x y : Nat) : Nat := (x * x + y * y) % 7
+@[noinline] def below (x y : Nat) : Nat := if x * x < y * y then x % 5 else if x + y = y * 3 then 1 else 2
+@[noinline] def after (x : Nat) : Nat → Nat
+  | 0 => x % 9
+  | k + 1 => if x * 2 ≤ x + k then after (x + 1) k else after (x - 1) k
+@[noinline] def at' (a : Array Nat) (x : Nat) : Nat := (a.set! (x % 3) (x * x)).size + a[x * x % 4]!
+@[noinline] def signed (x : Int) : Int := if x * x < x + 1 then x * 3 else (x * x - x) % 11
+def pages : IO Nat := return ((← IO.FS.readFile "/proc/self/statm").splitOn " ")[1]!.toNat!
+def main : IO Unit := do
+  for x in [5, 2 ^ 64 + 3] do
+    let turn (n : Nat) := Id.run do
+      let mut s := 0
+      for i in [0:n] do
+        s := (s + sum x (x + i % 2) + below x (x + i % 3) + after x 4 + at' #[1, 2, 3, 4] x + (signed (x + i % 2)).toNat) % 1000003
+      return s
+    let warm := turn 100000
+    let before ← pages
+    let s := turn 400000
+    IO.println s!"{x} {warm} {s}"
+    let more := (← pages) - before
+    IO.println (if more < 1000 then "no more memory" else s!"{more} pages more")
+"#;
+    let [want, got] = reference_and_ir_outcomes("counted", src);
     assert_eq!(want.0, Some(0), "the reference program: {want:?}");
     assert_eq!(want.1.matches("no more memory\n").count(), 2, "{want:?}");
     assert_eq!(got, want);

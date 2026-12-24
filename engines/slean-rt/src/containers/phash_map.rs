@@ -135,9 +135,18 @@ fn has_slot(n: &Obj, h: u64) -> bool {
 /// `findEntryAux`: the stored key and value of `k` under node `n`.
 fn find_entry_aux<'a>(
     ops: &impl KeyOps,
+    n: &'a Obj,
+    h: u64,
+    k: &Obj,
+) -> Option<(&'a Obj, &'a Obj)> {
+    find_entry_by(n, h, |stored| ops.eq(k, stored))
+}
+
+/// `findEntryAux` for the key with the hash `h` that `is` one of the stored ones.
+fn find_entry_by<'a>(
     mut n: &'a Obj,
     mut h: u64,
-    k: &Obj,
+    mut is: impl FnMut(&Obj) -> bool,
 ) -> Option<(&'a Obj, &'a Obj)> {
     loop {
         match node(n) {
@@ -152,11 +161,11 @@ fn find_entry_aux<'a>(
                         n = child;
                         h >>= SHIFT;
                     }
-                    EntryRef::Entry(k2, v) => return ops.eq(k, k2).then_some((k2, v)),
+                    EntryRef::Entry(k, v) => return is(k).then_some((k, v)),
                 }
             }
             NodeRef::Collision(ks, vs) => {
-                let i = (0..ks.len()).find(|&i| ops.eq(k, at(ks, i)))?;
+                let i = (0..ks.len()).find(|&i| is(at(ks, i)))?;
                 return Some((ks.get(i)?, vs.get(i)?));
             }
         }
@@ -533,6 +542,29 @@ fn foldl_aux<K: Value, V: Value, A>(n: &Obj, mut acc: A, f: &mut impl FnMut(A, &
     acc
 }
 
+/// `f` on the entries of `new` that aren't in `old` as they are, and maybe on some that are: where `new` was made from `old`, what the
+/// two share isn't looked at.
+fn added_aux<K: Value, V: Value>(old: &Obj, new: &Obj, f: &mut impl FnMut(&K, &V)) {
+    if old.ptr_eq(new) {
+        return;
+    }
+    let (NodeRef::Entries(before), NodeRef::Entries(es)) = (node(old), node(new)) else {
+        return foldl_aux(new, (), &mut |(), k, v| f(k, v));
+    };
+    for (i, e) in es.iter().enumerate() {
+        let was = before.get(i);
+        if was.is_some_and(|was| was.ptr_eq(e)) {
+            continue;
+        }
+        match (entry_ref_of(e), was.map(entry_ref_of)) {
+            (EntryRef::Null, _) => {}
+            (EntryRef::Entry(k, v), _) => f(K::cast_ref(k), V::cast_ref(v)),
+            (EntryRef::Ref(n), Some(EntryRef::Ref(was))) => added_aux(was, n, f),
+            (EntryRef::Ref(n), _) => foldl_aux(n, (), &mut |(), k, v| f(k, v)),
+        }
+    }
+}
+
 /// `Node.isEmpty`.
 fn is_empty_node(n: &Obj) -> bool {
     match node(n) {
@@ -580,6 +612,8 @@ pub trait PersistentHashMapExt<K: Key, V: Value>: Sized {
     fn is_empty(&self) -> bool;
     /// `m.find? k`.
     fn find(&self, k: &K) -> Option<&V>;
+    /// `m.find? k` for a `k` that nobody made: its hash is `h`, and `is` tells it from the others.
+    fn find_by(&self, h: u64, is: impl FnMut(&K) -> bool) -> Option<&V>;
     /// `m.findEntry? k`: the stored key and its value.
     fn find_entry(&self, k: &K) -> Option<(&K, &V)>;
     /// `m.contains k`.
@@ -590,6 +624,9 @@ pub trait PersistentHashMapExt<K: Key, V: Value>: Sized {
     fn erase(self, k: &K) -> Self;
     /// `m.foldl f init`, in Lean's order.
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A;
+    /// `f` on what `m` has and `old`, which it was made from, had not or had otherwise, in the time that it takes to walk that:
+    /// each such entry, and maybe one that's the same.
+    fn added_since(&self, old: &Self, f: impl FnMut(&K, &V));
     /// `m.alter k f`: `f` gets the value of `k` (or `None`) and gives its new value (or `None` to
     /// remove it).
     fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self;
@@ -605,6 +642,10 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     fn find(&self, k: &K) -> Option<&V> {
         find_entry_obj(self.obj(), k).map(|(_, v)| V::cast_ref(v))
     }
+    fn find_by(&self, h: u64, mut is: impl FnMut(&K) -> bool) -> Option<&V> {
+        let found = find_entry_by(self.obj(), h, |k| is(K::cast_ref(k)));
+        found.map(|(_, v)| V::cast_ref(v))
+    }
     fn find_entry(&self, k: &K) -> Option<(&K, &V)> {
         find_entry_obj(self.obj(), k).map(|(k, v)| (K::cast_ref(k), V::cast_ref(v)))
     }
@@ -619,6 +660,9 @@ impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     }
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &K, &V) -> A) -> A {
         foldl_obj(self.obj(), init, f)
+    }
+    fn added_since(&self, old: &Self, mut f: impl FnMut(&K, &V)) {
+        added_aux(old.obj(), self.obj(), &mut f)
     }
     fn alter(self, k: K, f: impl FnOnce(Option<V>) -> Option<V>) -> Self {
         Self::from_obj(alter_obj(self.into_obj(), k, |o: Option<Obj>| {

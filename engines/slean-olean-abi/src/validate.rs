@@ -12,14 +12,17 @@
 //! the caller allows code (only a snapshot this user's slean sealed, spec 017 FR22).
 //!
 //! The walk records where objects start ([`Starts`]), which later regions read with this one as
-//! a dependency check their pointers against.
+//! a dependency check their pointers against. It goes from front to back and looks at nothing twice, so a file's
+//! region needs no place in memory for it ([`validate_file`]).
 
+use slean_olean::file::read_whole_at;
 /// Lean's object tags and layouts (`lean.h`): slean-olean's.
 use slean_olean::image::{
     TAG_CLOSURE as CLOSURE, TAG_MAX_CTOR as MAX_CTOR, TAG_MPZ as MPZ, TAG_PROMISE as PROMISE,
     TAG_REF as REF, TAG_STRING as STRING, TAG_TASK as TASK, TAG_THUNK as THUNK,
 };
 use slean_olean::layout::{Layout, layout};
+use std::ops::Range;
 
 /// What a region may hold besides data (slean-olean's, with the record of validated regions).
 pub use slean_olean::valid_cache::Policy;
@@ -87,31 +90,129 @@ fn u64_at(b: &[u8], o: usize) -> Option<u64> {
 /// Validates the data section `data` of a region written at address `base` (its first word the
 /// root), whose pointers may also refer to `deps`. Returns where its objects start.
 pub fn validate(data: &[u8], base: u64, deps: &[Dep], policy: Policy) -> Result<Starts, Refused> {
-    walk(data, base, deps, policy, true)
+    walk(&mut InMemory(data), base, deps, policy, true)
 }
 
 /// Where the objects of a region validated before (by file identity, [`crate::valid_cache`])
 /// start, for a region read later with it as a dependency: its headers and sizes checked, its
 /// pointers not.
 pub fn object_starts(data: &[u8], base: u64, policy: Policy) -> Result<Starts, Refused> {
-    walk(data, base, &[], policy, false)
+    walk(&mut InMemory(data), base, &[], policy, false)
+}
+
+/// [`validate`] of the section `data` of the open file `file`, read a stretch at a time: walked where it's mapped, each of
+/// its pages would come into this process, for a look at it. An error of `file`'s, or one that ends too early: it's being
+/// changed.
+pub fn validate_file(
+    file: &std::fs::File,
+    data: Range<usize>,
+    base: u64,
+    deps: &[Dep],
+    policy: Policy,
+) -> std::io::Result<Result<Starts, Refused>> {
+    let mut stretch = LAST.take();
+    stretch.resize(STRETCH, 0);
+    let walked = by_stretches(file, data, base, deps, policy, &mut stretch);
+    // (one that a long object made longer goes)
+    if stretch.len() == STRETCH {
+        LAST.set(stretch);
+    }
+    walked
+}
+
+/// [`validate_file`], with `stretch` to read into.
+fn by_stretches(
+    file: &std::fs::File,
+    data: Range<usize>,
+    base: u64,
+    deps: &[Dep],
+    policy: Policy,
+    stretch: &mut Vec<u8>,
+) -> std::io::Result<Result<Starts, Refused>> {
+    let mut data = InFile {
+        file,
+        data,
+        stretch,
+        failed: None,
+    };
+    let walked = walk(&mut data, base, deps, policy, true);
+    match data.failed {
+        Some(e) => Err(e),
+        None => Ok(walked),
+    }
+}
+
+/// A data section that is walked: `len` bytes, of which the walk gets a stretch at a time.
+trait Data {
+    fn len(&self) -> usize;
+    /// The bytes from `from` on, at least `needs` of them (which the section has).
+    fn stretch(&mut self, from: usize, needs: usize) -> &[u8];
+}
+
+struct InMemory<'a>(&'a [u8]);
+
+impl Data for InMemory<'_> {
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+    fn stretch(&mut self, from: usize, _needs: usize) -> &[u8] {
+        &self.0[from..]
+    }
+}
+
+/// How much of a file the walk has in memory at a time, but for an object that's longer: what a processor has by itself.
+const STRETCH: usize = 256 * 1024;
+
+thread_local! {
+    /// What this thread's last walk of a file had its stretches in, for the next.
+    static LAST: std::cell::Cell<Vec<u8>> = const { std::cell::Cell::new(Vec::new()) };
+}
+
+/// The section `data` of `file`.
+struct InFile<'a> {
+    file: &'a std::fs::File,
+    data: Range<usize>,
+    stretch: &'a mut Vec<u8>,
+    /// Why nothing more could be read: the walk ends then.
+    failed: Option<std::io::Error>,
+}
+
+impl Data for InFile<'_> {
+    fn len(&self) -> usize {
+        self.data.len()
+    }
+    fn stretch(&mut self, from: usize, needs: usize) -> &[u8] {
+        if needs > self.stretch.len() {
+            self.stretch.resize(needs, 0);
+        }
+        let n = self.stretch.len().min(self.data.len() - from);
+        let to = &mut self.stretch[..n];
+        // fits: a file's length
+        match read_whole_at(self.file, to, (self.data.start + from) as u64) {
+            Ok(()) => to,
+            Err(e) => {
+                self.failed = Some(e);
+                &[]
+            }
+        }
+    }
 }
 
 fn walk(
-    data: &[u8],
+    data: &mut impl Data,
     base: u64,
     deps: &[Dep],
     policy: Policy,
     check: bool,
 ) -> Result<Starts, Refused> {
     let refuse = |offset: usize, reason: String| Err(Refused { offset, reason });
-    if data.is_empty() {
+    let len = data.len();
+    if len == 0 {
         return Ok(Starts::default());
     }
-    if data.len() < 8 {
+    if len < 8 {
         return refuse(0, "a truncated root".into());
     }
-    let len = data.len();
     // Sorted by base, for the dependency holding a pointer (copied only when they are not).
     let sorted: Vec<Dep>;
     let deps = if deps.is_sorted_by_key(|d| d.base) {
@@ -131,13 +232,26 @@ fn walk(
         .iter()
         .map(|d| (d.base, d.size, d.starts.as_deref().map(|s| &s.words[..])))
         .collect();
-    if check {
-        objects::<true>(data, base, deps, &views, policy, &mut starts)?;
-    } else {
-        objects::<false>(data, base, deps, &views, policy, &mut starts)?;
-    }
     // The root, written last: any object of the region or of a dependency.
-    let root = u64_at(data, 0).expect("checked above");
+    let mut root = 0;
+    let mut came = Came::To { from: 0, needs: 8 };
+    while let Came::To { from, needs } = came {
+        let bytes = data.stretch(from, needs);
+        let s = Stretch { bytes, from, len };
+        if bytes.len() < needs {
+            return refuse(from, "a file cut short".into());
+        }
+        let mut next = from;
+        if from == 0 {
+            root = u64_at(bytes, 0).expect("as many as it needs");
+            next = 8;
+        }
+        came = if check {
+            objects::<true>(&s, next, base, deps, &views, policy, &mut starts)?
+        } else {
+            objects::<false>(&s, next, base, deps, &views, policy, &mut starts)?
+        };
+    }
     if check && let Err(reason) = pointer(&starts, deps, base, len, len, root, false) {
         return refuse(0, format!("the root: {reason}"));
     }
@@ -151,21 +265,44 @@ fn refused(offset: usize, reason: String) -> Refused {
     Refused { offset, reason }
 }
 
-/// The walk over a region's objects after its root slot (`CHECK`: their pointers checked too,
+/// What the walk has of a data section of `len` bytes: `bytes`, from `from` on.
+struct Stretch<'a> {
+    bytes: &'a [u8],
+    from: usize,
+    len: usize,
+}
+
+/// How far a walk came: to the section's end, or to the object at `from`, of which it needs at least so many bytes.
+enum Came {
+    ToTheEnd,
+    To { from: usize, needs: usize },
+}
+
+/// What says how long an object is lies in so many bytes of it.
+const HEAD: usize = 32;
+
+/// The walk over the objects from `off` on of the region that `data` is a stretch of (`CHECK`: their pointers checked too,
 /// against the region's earlier objects and its dependencies `deps`, whose ranges and object
-/// starts are `views`), recording where each starts in `starts`.
+/// starts are `views`), recording where each starts in `starts`: as far as the stretch has them whole.
 fn objects<const CHECK: bool>(
-    data: &[u8],
+    data: &Stretch<'_>,
+    mut off: usize,
     base: u64,
     deps: &[Dep],
     views: &[(u64, u64, Option<&[u64]>)],
     policy: Policy,
     starts: &mut Starts,
-) -> Result<(), Refused> {
-    let len = data.len();
-    let mut off = 8usize;
+) -> Result<Came, Refused> {
+    let (len, from, data) = (data.len, data.from, data.bytes);
+    // (where the section goes on after the stretch, what lies past this may not be in it)
+    let more = from + data.len() < len;
     while off < len {
-        let Some(h) = data.get(off..off + 8) else {
+        let at = off - from;
+        if more && at + HEAD > data.len() {
+            let needs = HEAD.min(len - off);
+            return Ok(Came::To { from: off, needs });
+        }
+        let Some(h) = data.get(at..at + 8) else {
             return Err(refused(off, "a truncated object header".into()));
         };
         let h = u64::from_le_bytes(h.try_into().unwrap());
@@ -189,7 +326,7 @@ fn objects<const CHECK: bool>(
             }
             (cs_sz, 8, n, false)
         } else {
-            match other(data, off, tag, base, policy, CHECK) {
+            match other(&data[at..], tag, policy) {
                 Ok(l) => (l.size, l.first, l.count, l.null_ok),
                 Err(reason) => return Err(refused(off, reason)),
             }
@@ -200,9 +337,20 @@ fn objects<const CHECK: bool>(
                 format!("an object of {sz} bytes past the end of the region"),
             ));
         }
+        if more && at + sz > data.len() {
+            return Ok(Came::To {
+                from: off,
+                needs: sz,
+            });
+        }
+        if tag > MAX_CTOR
+            && let Err(reason) = invariants(&data[at..], tag, base + off as u64, CHECK)
+        {
+            return Err(refused(off, reason));
+        }
         if CHECK && count > 0 {
             // Inside the object: a layout's pointer words end by its size.
-            let Some(fields) = data.get(off + first..off + first + 8 * count) else {
+            let Some(fields) = data.get(at + first..at + first + 8 * count) else {
                 return Err(refused(
                     off,
                     "pointer words past the end of the object".into(),
@@ -230,28 +378,19 @@ fn objects<const CHECK: bool>(
         starts.set(off);
         off += sz.next_multiple_of(8);
     }
-    Ok(())
+    Ok(Came::ToTheEnd)
 }
 
-/// The layout of the object with tag `tag` (not a constructor) at `off`, its own invariants checked
-/// ([`invariants`]): code and mutable state only where `policy` allows code.
+/// The layout of the object with tag `tag` (not a constructor) that `data` begins with: code and mutable state only where
+/// `policy` allows code.
 #[inline(never)]
-fn other(
-    data: &[u8],
-    off: usize,
-    tag: u8,
-    base: u64,
-    policy: Policy,
-    check: bool,
-) -> Result<Layout, String> {
+fn other(data: &[u8], tag: u8, policy: Policy) -> Result<Layout, String> {
     if matches!(tag, CLOSURE | THUNK | TASK | REF | PROMISE) && !policy.allow_code {
         return Err(format!(
             "an object with tag {tag} (code or mutable state) in a data region"
         ));
     }
-    let l = layout(&data[off..])?;
-    invariants(data, off, tag, base, check)?;
-    Ok(l)
+    layout(data)
 }
 
 /// Whether an object starts `rel` bytes into a region whose object starts are `words`, among its
@@ -336,16 +475,16 @@ fn pointer(
     ))
 }
 
-/// The invariants of the object with tag `tag` at `off` beyond its layout: a string's terminator,
-/// UTF-8 and character count; a bignum's digits right after it (`check`: the region at its base).
-fn invariants(data: &[u8], off: usize, tag: u8, base: u64, check: bool) -> Result<(), String> {
-    let field = |i: usize| u64_at(data, off + i);
+/// The invariants of the object with tag `tag` that `data` begins with, written at `addr`, beyond its layout: a string's
+/// terminator, UTF-8 and character count; a bignum's digits right after it (`check`: the region at its base).
+fn invariants(data: &[u8], tag: u8, addr: u64, check: bool) -> Result<(), String> {
+    let field = |i: usize| u64_at(data, i);
     match tag {
         STRING => {
             let (Some(n), Some(chars)) = (field(8), field(24)) else {
                 return Err("a truncated string".into());
             };
-            let Some(bytes) = data.get(off + 32..).and_then(|b| b.get(..n as usize)) else {
+            let Some(bytes) = data.get(32..).and_then(|b| b.get(..n as usize)) else {
                 return Err("a string past the end of the region".into());
             };
             let (text, nul) = bytes.split_at(bytes.len() - 1);
@@ -366,7 +505,7 @@ fn invariants(data: &[u8], off: usize, tag: u8, base: u64, check: bool) -> Resul
                 return Err("a truncated bignum".into());
             };
             // The digits follow the object (its compacted layout).
-            if check && digits != base + off as u64 + 24 {
+            if check && digits != addr + 24 {
                 return Err(format!("a bignum whose digits are at {digits:#x}"));
             }
         }
@@ -470,6 +609,61 @@ mod tests {
         let starts = check(&data).expect("valid");
         assert!(starts.get((s - BASE) as usize) && starts.get((a - BASE) as usize));
         assert!(!starts.get((s - BASE) as usize + 8));
+    }
+
+    /// spec 017 FR22: a file is walked a stretch at a time as it's walked in memory, wherever a stretch ends: in a header, in
+    /// an object, behind one of 41 bytes whose end isn't the next one's beginning; valid, with any byte of it another, and cut
+    /// short. (A stretch that ended there had every module with such an object refused, one of ProofWidgets' among them.)
+    #[test]
+    fn a_file_is_walked_alike_wherever_its_stretches_end() {
+        let mut r = Region::new();
+        let s = r.string("héllo");
+        let long = r.string(&"x".repeat(150));
+        let odd = r.addr();
+        r.header(41, 1, 3);
+        r.word(s);
+        r.bytes.extend_from_slice(&[7; 25]);
+        r.pad();
+        let n = r.mpz(&[1, 2, 3, 4, 5, 6]);
+        let a = r.addr();
+        r.header(0, 0, ARRAY);
+        r.word(3);
+        r.word(3);
+        for field in [odd, long, n] {
+            r.word(field);
+        }
+        let last = r.ctor(1, &[a, 0x3, s]);
+        let whole = r.root(last);
+        assert!(check(&whole).is_ok());
+
+        let path = std::env::temp_dir().join(format!("slean-stretches-{}", std::process::id()));
+        let alike = |data: &[u8], stretches: &mut dyn Iterator<Item = usize>| {
+            let head = b"what comes before it";
+            std::fs::write(&path, [head, data].concat()).unwrap();
+            let file = std::fs::File::open(&path).unwrap();
+            let section = head.len()..head.len() + data.len();
+            let there = check(data).map(|s| s.words);
+            for n in stretches {
+                let mut stretch = vec![0; n];
+                let section = section.clone();
+                let walked = by_stretches(&file, section, BASE, &[], Policy::DATA, &mut stretch);
+                assert_eq!(walked.unwrap().map(|s| s.words), there, "stretches of {n}");
+            }
+        };
+        alike(&whole, &mut (1..whole.len() + 10));
+        for at in 0..whole.len() {
+            for flip in [1, 0x80, 0xff] {
+                let mut data = whole.clone();
+                data[at] ^= flip;
+                alike(&data, &mut [1, 48, 96].into_iter());
+            }
+            alike(&whole[..at], &mut [1, 48, 96].into_iter());
+        }
+        // A file that ends before its section does is one that somebody changes.
+        let file = std::fs::File::open(&path).unwrap();
+        let past = 0..file.metadata().unwrap().len() as usize + 1;
+        assert!(validate_file(&file, past, BASE, &[], Policy::DATA).is_err());
+        std::fs::remove_file(&path).unwrap();
     }
 
     /// spec 017 FR22: a pointer outside the region and its dependencies, into the middle of an

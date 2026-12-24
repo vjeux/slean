@@ -12,8 +12,10 @@ use crate::format::Profile;
 use crate::raw::Pack;
 use crate::terms::TermTables;
 use crate::{adapter, install};
+use slean_base::hash::table::FxHashMap;
 use slean_base::modname;
 use slean_base::part::Part;
+use slean_base::sync::Mutex;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -312,18 +314,37 @@ pub fn module_in<S: AsRef<str>>(
     })
 }
 
-/// The module of the components `parts` on the search path `dirs`: [`module_in`] its package's [`directory`].
-pub fn module_on<D: AsRef<Path>, S: AsRef<str>>(
-    view: &impl View,
-    dirs: &[D],
-    parts: &[S],
-) -> Result<Option<Found>, Unread> {
-    let Some(root) = parts.first() else {
-        return Ok(None);
-    };
-    match directory(view, dirs, root.as_ref())? {
-        Some(dir) => module_in(view, dir, parts),
-        None => Ok(None),
+/// A search path for whoever looks for many modules on it: the [`directory`] of a package is looked for once. (Asked for each
+/// module of Mathlib's again, its eight packages took 80 questions a module, half a million in all.)
+pub struct SearchPath<'a, V, D> {
+    view: &'a V,
+    dirs: Vec<D>,
+    found: Mutex<FxHashMap<String, Option<PathBuf>>>,
+}
+
+impl<'a, V: View, D: AsRef<Path>> SearchPath<'a, V, D> {
+    pub fn new(view: &'a V, dirs: Vec<D>) -> Self {
+        let found = Mutex::default();
+        SearchPath { view, dirs, found }
+    }
+
+    /// The module of the components `parts`: [`module_in`] its package's directory.
+    pub fn module<S: AsRef<str>>(&self, parts: &[S]) -> Result<Option<Found>, Unread> {
+        let Some(root) = parts.first().map(AsRef::as_ref) else {
+            return Ok(None);
+        };
+        let dir = {
+            let mut found = self.found.lock().unwrap_or_else(|e| e.into_inner());
+            match found.get(root) {
+                Some(dir) => dir.clone(),
+                None => {
+                    let dir = directory(self.view, &self.dirs, root)?.map(Path::to_path_buf);
+                    found.insert(root.to_owned(), dir.clone());
+                    dir
+                }
+            }
+        };
+        dir.map_or(Ok(None), |dir| module_in(self.view, &dir, parts))
     }
 }
 

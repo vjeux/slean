@@ -608,7 +608,9 @@ pub fn erase_quote_macro_scopes_from_syntax(stx: &Syntax) -> Syntax {
             val,
             preresolved,
         } => {
-            if substring_contains(raw_val, '@') {
+            if slean_init::core_data::init::data::string::substring::slice_text(raw_val)
+                .contains('@')
+            {
                 stx.clone()
             } else {
                 Syntax::ident(
@@ -631,22 +633,6 @@ pub fn erase_quote_macro_scopes_from_syntax(stx: &Syntax) -> Syntax {
         SyntaxView::Atom { info, val } => Syntax::atom(info.clone(), val.clone()),
         SyntaxView::Missing => Syntax::missing(),
         _ => unreachable!(),
-    }
-}
-
-/// `s.contains c` for a raw substring: whether `c` occurs between its two positions.
-fn substring_contains(s: &lean_types::init::prelude::SubstringRaw, c: char) -> bool {
-    let v = s.view();
-    let (b, e) = (
-        v.start_pos.byte_idx().to_u64(),
-        v.stop_pos.byte_idx().to_u64(),
-    );
-    let text = v.str.as_str();
-    match (b, e) {
-        (Some(b), Some(e)) if b < e => text
-            .get(b as usize..(e as usize).min(text.len()))
-            .is_some_and(|t| t.contains(c)),
-        _ => false,
     }
 }
 

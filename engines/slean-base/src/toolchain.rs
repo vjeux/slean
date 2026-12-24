@@ -24,8 +24,11 @@ impl Toolchain {
     }
 
     fn of_program(exe: &Path) -> Option<Toolchain> {
-        // (its real path; on Windows that has a form of its own, which not every program reads)
-        let real = exe.canonicalize().ok().filter(|_| !cfg!(windows));
+        // (its real path, but as it was started on Windows)
+        let real = match cfg!(windows) {
+            true => Some(as_lean_names(&exe.to_string_lossy()).into()),
+            false => exe.canonicalize().ok(),
+        };
         let exe = real.as_deref().unwrap_or(exe);
         Some(Toolchain(exe.parent()?.parent()?.to_path_buf()))
     }
@@ -109,6 +112,22 @@ impl Toolchain {
     }
 }
 
+/// A path that Windows gives a file, as Lean's `lean_io_realpath` and `lean_io_app_path` name it there: without the prefix of one
+/// that's taken as it is, and a drive by its small letter.
+pub fn as_lean_names(real: &str) -> String {
+    let path = match real.strip_prefix(r"\\?\") {
+        Some(rest) => match rest.strip_prefix(r"UNC\") {
+            Some(share) => format!(r"\\{share}"),
+            None => rest.to_string(),
+        },
+        None => real.to_string(),
+    };
+    match path.as_bytes() {
+        [drive, b':', ..] => format!("{}{}", drive.to_ascii_lowercase() as char, &path[1..]),
+        _ => path,
+    }
+}
+
 /// Whether `path` is this program's toolchain's library or a file of it: Lean's own modules, which no Lake builds.
 pub fn is_in_own_library(path: &Path) -> bool {
     Toolchain::own_kept().is_some_and(|own| own.holds(path))
@@ -122,6 +141,18 @@ pub fn is_own_lean(lean: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 035 FR11: what Windows gives for a file is named as Lean names it: a drive's small letter, a share's two backslashes, and
+    /// none of the prefix for a path taken as it is.
+    #[test]
+    fn a_path_of_windows_is_named_as_lean_names_it() {
+        let named = as_lean_names;
+        assert_eq!(named(r"\\?\C:\Users\José\a.lean"), r"c:\Users\José\a.lean");
+        assert_eq!(named(r"\\?\UNC\host\share\a.lean"), r"\\host\share\a.lean");
+        assert_eq!(named(r"D:\a"), r"d:\a");
+        assert_eq!(named("é"), "é");
+        assert_eq!(named(""), "");
+    }
 
     /// spec 031 FR130: a program's toolchain is the one its file lies in, by whatever link it was started; a `lean` is
     /// a toolchain's by where it lies: a symbolic link to it is, a copy or a hard link elsewhere isn't; and

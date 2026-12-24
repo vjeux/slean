@@ -65,7 +65,15 @@ pub(crate) const SIMP_INSTANCE: u64 = 230;
 pub(crate) const SIMP_DISCHARGE: u64 = 500;
 /// `simp`: a theorem that applies.
 pub(crate) const SIMP_REWRITE: u64 = 55;
-/// `simp`: `mkCongr`, `mkCongrArg` or `mkCongrFun`.
-pub(crate) const SIMP_CONGR: u64 = 65;
-/// `simp`: `mkAppM`, whose unification Lean's makes and the engine's doesn't.
-pub(crate) const SIMP_APP_M: u64 = 500;
+/// `simp`: a congruence step of its proof, beside what [`CONGR`] says of its term.
+pub(crate) const SIMP_CONGR: u64 = 50;
+/// `simp`: a step of its proof by `mkAppM`, whose unification Lean's makes and the engine's doesn't, beside
+/// [`APP_HOLE`].
+pub(crate) const SIMP_APP_M: u64 = 440;
+
+/// `mkAppM`, `mkAppOptM`: a parameter that's left open. Lean's makes a metavariable for it, unifies its type with others,
+/// gives it a value and puts that in the result; of a call by name, 32 (`Nat.succ`, no parameter) to 870
+/// (`HAdd.hAdd`, four).
+pub(crate) const APP_HOLE: u64 = 20;
+/// `mkCongrArg` and `mkCongrFun`, by name 40 and 43 with the inferences.
+pub(crate) const CONGR: u64 = 15;

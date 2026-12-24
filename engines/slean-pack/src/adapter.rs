@@ -224,8 +224,14 @@ fn try_name(
                 (h == stored).then(|| b.mk_name_str(pre, s))
             }
             2 => {
-                let n = o.field(1).ok()?.unbox()?;
-                (slean_term::hash::name_num_hash(ph, n) == stored).then(|| b.mk_name_num(pre, n))
+                let at = o.field(1).ok()?;
+                if let Some(n) = at.unbox() {
+                    let h = slean_term::hash::name_num_hash(ph, n);
+                    return (h == stored).then(|| b.mk_name_num(pre, n));
+                }
+                // (a number of 2^63 or more is an object of its own)
+                let n = b.mk_name_num_of_limbs(pre, img.nat(at).ok()?.limbs());
+                (b.name_hash(n) == stored).then_some(n)
             }
             _ => None,
         }

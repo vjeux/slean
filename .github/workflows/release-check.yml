@@ -1,0 +1,151 @@
+name: release-check
+
+# What a release whose archives are made on one Linux machine needs of another system (spec 035 FR42). `cargo xtask release
+# elsewhere` starts it, waits for it and fetches what it made. One of three things a run:
+#   c-libraries  a Mac compiles the C and C++ of slean's crates with Apple's SDK, for both of its processors: a few minutes, and
+#                only where `cargo xtask release c-libraries` names a key that we don't have yet
+#   train        a Mac runs the instrumented `lean` over some of Lean's own tests, for Apple Silicon's profile
+#   verify       a machine of each platform runs `release verify` on its archive: the very file that is attached afterwards
+# The files for the last two are in a draft release of ours, which nobody else sees and which is deleted then. Nothing here
+# compiles slean, and nothing here publishes.
+run-name: ${{ inputs.what }} ${{ inputs.files }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "c-libraries, train or verify"
+        required: true
+      files:
+        description: "train, verify: the tag of the draft release that has the files"
+        required: false
+        default: ""
+      platforms:
+        description: "train, verify: the platforms, as a JSON list"
+        required: false
+        default: "[]"
+
+permissions: {}
+
+jobs:
+  c-libraries:
+    if: inputs.what == 'c-libraries'
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - run: cargo xtask release c-libraries --out out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: c-libraries
+          path: out
+          if-no-files-found: error
+          retention-days: 90
+
+  # GitHub shows a draft only to a token that may write, so one job has one: it runs `gh release download` and no file of ours.
+  files:
+    if: inputs.what != 'c-libraries'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    strategy:
+      matrix:
+        platform: ${{ fromJSON(inputs.platforms) }}
+    env:
+      FILES: ${{ inputs.files }}
+      PLATFORM: ${{ matrix.platform }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: gh release download "$FILES" --repo "$GITHUB_REPOSITORY" --dir files --pattern "xtask-$PLATFORM*" --pattern "slean-install-$PLATFORM*" --pattern "slean-start-test-$PLATFORM*" --pattern "*-$PLATFORM.tar.zst*"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: files-${{ matrix.platform }}
+          path: files
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  train:
+    if: inputs.what == 'train'
+    needs: files
+    strategy:
+      matrix:
+        platform: ${{ fromJSON(inputs.platforms) }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: files-${{ matrix.platform }}
+      - run: chmod +x "xtask-$PLATFORM" && "./xtask-$PLATFORM" release train "train-$PLATFORM.tar.zst" --out counts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: counts-${{ matrix.platform }}
+          path: |
+            counts
+            counts.logs
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 7
+
+  verify:
+    if: inputs.what == 'verify'
+    needs: files
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJSON(inputs.platforms) }}
+    runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-22.04-arm' || 'windows-latest' }}
+    timeout-minutes: 60
+    env:
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: files-${{ matrix.platform }}
+      # `release verify` hides this machine's home in a private mount namespace.
+      - if: runner.os == 'Linux'
+        run: if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
+      - if: runner.os != 'Windows'
+        run: chmod +x xtask-"$PLATFORM" slean-install-"$PLATFORM" && ./xtask-"$PLATFORM" release verify slean-*-"$PLATFORM".tar.zst
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = (Get-ChildItem slean-*-windows.tar.zst | Select-Object -First 1).FullName
+          .\xtask-windows.exe release verify --no-hide "$archive"
+          if ($LASTEXITCODE -ne 0) { throw "release verify: exit $LASTEXITCODE" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: verified-${{ matrix.platform }}
+          path: "*.verified.json"
+          if-no-files-found: error
+          retention-days: 30
+      # spec 035 FR38 (issue #29): this job's user may make symbolic links, as the archive's users may
+      # not: a new standard user installs it, with the image's Developer Mode off.
+      - if: runner.os == 'Windows'
+        name: Install as a standard user
+        shell: pwsh
+        run: |
+          reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock /v AllowDevelopmentWithoutDevLicense /t REG_DWORD /d 0 /f
+          $password = ConvertTo-SecureString "Slean-$([guid]::NewGuid())" -AsPlainText -Force
+          New-LocalUser standard -Password $password | Add-LocalGroupMember -Group Users
+          $dir = (New-Item -ItemType Directory C:\standard).FullName
+          Copy-Item slean-*, xtask-windows.exe $dir
+          icacls $dir /grant "standard:(OI)(CI)F" | Out-Null
+          $archive = (Get-ChildItem $dir\slean-*-windows.tar.zst | Select-Object -First 1).FullName
+          # 1.9.0: the last release whose archives hold links.
+          $p = Start-Process "$dir\xtask-windows.exe" -ArgumentList release, user-check, $archive, --starter-test, "$dir\slean-start-test-windows.exe", --published, v4.36.0-slean.1.9.0 `
+            -Credential (New-Object PSCredential standard, $password) -LoadUserProfile -WorkingDirectory $dir -PassThru `
+            -RedirectStandardOutput "$dir\out.txt" -RedirectStandardError "$dir\err.txt"
+          $null = $p.Handle
+          $p.WaitForExit()
+          Get-Content "$dir\out.txt", "$dir\err.txt"
+          if ($p.ExitCode -ne 0) { throw "release user-check: exit $($p.ExitCode)" }

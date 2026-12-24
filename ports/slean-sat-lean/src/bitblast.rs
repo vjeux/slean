@@ -334,7 +334,7 @@ pub fn too_long() -> ! {
 fn verify_flat(bv: &BVLogicalExpr, cert: &LString) -> bool {
     let (r, root) = read(bv).unwrap_or_else(|| too_long());
     let (aig, out) = slean_sat::bitblast::bitblast(r.problem(), root);
-    let bytes = cert.as_str().as_bytes();
+    let bytes = cert.as_bytes();
     // (Every atom of the formula is a node.)
     let mut prob = slean_sat::lrat::Problem::with_capacity(8 * aig.size(), bytes.len() / 3)
         .with_atoms(aig.size());

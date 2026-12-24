@@ -257,7 +257,7 @@ pub fn monad_cache_t_run(
     x: Obj,
 ) -> Obj {
     let _ = (beq, hashable);
-    slean_init::system::init::control::state_ref::run_prime(
+    slean_init::core_data::init::control::state_ref::run_prime(
         inst_monad,
         inst_lift,
         x,
@@ -1393,7 +1393,7 @@ pub fn monad_cache_t_inst_monad_lift_red_arg(stw: Obj, beq: Obj, h: Obj) -> Obj 
 }
 #[lean_obj::lean_export("Lean.MonadCacheT.run._redArg")]
 pub fn monad_cache_t_run_red_arg(lift: Obj, m: Obj, x: Obj) -> Obj {
-    slean_init::system::init::control::state_ref::run_prime(
+    slean_init::core_data::init::control::state_ref::run_prime(
         Value::from_obj(m),
         Value::from_obj(lift),
         x,

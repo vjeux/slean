@@ -260,20 +260,14 @@ pub fn mk_time_expired(os_code: u32, details: LString) -> Error {
 #[lean_obj::lean_export("_private.Init.System.IOError.0.IO.Error.downCaseFirst")]
 pub fn down_case_first(s: LString) -> LString {
     match s.as_str().chars().next() {
-        Some(c) if c.is_ascii_uppercase() => LString::new(&down_case_first_str(s.as_str())),
+        Some(c) if c.is_ascii_uppercase() => {
+            let rest = s.part(1, s.as_bytes().len());
+            LString::new("")
+                .push(c.to_ascii_lowercase())
+                .append_string(&rest)
+        }
         _ => s,
     }
-}
-
-/// [`down_case_first`] on a Rust string.
-fn down_case_first_str(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut chars = s.chars();
-    if let Some(c) = chars.next() {
-        out.push(c.to_ascii_lowercase());
-        out.push_str(chars.as_str());
-    }
-    out
 }
 
 /// `IO.Error.fopenErrorToString gist fn code details?`.
@@ -284,28 +278,20 @@ pub fn fopen_error_to_string(
     code: u32,
     details: Option<LString>,
 ) -> LString {
-    let gist = down_case_first_str(gist.as_str());
-    let file = file.as_str();
-    LString::new(&match details.get() {
-        Some(d) => format!(
-            "{gist} (error code: {code}, {})\n  file: {file}",
-            down_case_first_str(d.as_str())
-        ),
-        None => format!("{gist} (error code: {code})\n  file: {file}"),
-    })
+    other_error_to_string(gist, code, details)
+        .append("\n  file: ")
+        .append_string(file)
 }
 
 /// `IO.Error.otherErrorToString gist code details?`.
 #[lean_obj::lean_export("IO.Error.otherErrorToString", boxed)]
 pub fn other_error_to_string(gist: LString, code: u32, details: Option<LString>) -> LString {
-    let gist = down_case_first_str(gist.as_str());
-    LString::new(&match details.get() {
-        Some(d) => format!(
-            "{gist} (error code: {code}, {})",
-            down_case_first_str(d.as_str())
-        ),
-        None => format!("{gist} (error code: {code})"),
-    })
+    let text = down_case_first(gist).append(&format!(" (error code: {code}"));
+    let text = match details.get() {
+        Some(d) => text.append(", ").append_string(&down_case_first(d.clone())),
+        None => text,
+    };
+    text.append(")")
 }
 
 /// `IO.Error.toString` (`@[export lean_io_error_to_string]`).
@@ -417,12 +403,16 @@ mod tests {
     /// `downCaseFirst` lowers an ASCII capital only, leaves the empty string as is.
     #[test]
     fn down_case_first_lowers_an_ascii_capital_only() {
-        assert_eq!(
-            super::down_case_first_str("Permission denied"),
-            "permission denied"
-        );
-        assert_eq!(super::down_case_first_str("Éclair"), "Éclair");
-        assert_eq!(super::down_case_first_str(""), "");
+        for (s, want) in [
+            ("Permission denied", "permission denied"),
+            ("Éclair", "Éclair"),
+            ("", ""),
+        ] {
+            assert_eq!(
+                super::down_case_first(lean_obj::LString::new(s)).as_str(),
+                want
+            );
+        }
     }
 }
 

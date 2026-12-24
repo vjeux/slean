@@ -9,8 +9,7 @@ use lean_obj::{LArray, Nat, Obj, Value};
 /// A subarray's `array`, `start` and `stop`, borrowed.
 pub(crate) fn parts(s: &Obj) -> (&Obj, usize, usize) {
     let c = s
-        .ctor()
-        .filter(|c| c.tag() == 0 && c.has_shape(3, 0))
+        .ctor_of(0, 3, 0)
         .unwrap_or_else(|| panic!("Subarray: not a subarray: {s:?}"));
     let idx = |o: &Obj| Nat::cast_ref(o).to_small().expect("a subarray bound");
     (c.field(0), idx(c.field(1)), idx(c.field(2)))

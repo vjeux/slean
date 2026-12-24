@@ -43,7 +43,7 @@ pub(crate) fn work_submit<T: Send + 'static>(
             // SAFETY: `fd` is the loop's async wakeup descriptor/socket, open for the whole process.
             unsafe { super::ev::Loop::async_send_fd(fd) };
         })
-        .expect("failed to start a worker thread");
+        .unwrap_or_else(|e| crate::stop::no_thread(&e));
 }
 
 /// Completions of finished work (on the loop thread, from the async wakeup).

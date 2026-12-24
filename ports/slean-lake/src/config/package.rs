@@ -679,11 +679,14 @@ mod tests {
         let first = joined(&dir, &[&build, &lib]);
         assert_eq!(first, lake.to_string().as_str());
         assert_eq!(joined(&dir, &[&build, &lib]), first);
-        assert_eq!(joined(&dir, &[&build]), "/w/pkg/.lake/build");
+        let sep = std::path::MAIN_SEPARATOR;
+        let below = [".lake", "build"].join(&sep.to_string());
+        assert_eq!(joined(&dir, &[&build]), format!("/w/pkg{sep}{below}"));
         assert_ne!(joined(&path("/w/other"), &[&build, &lib]), first);
-        assert_eq!(joined(&dir, &[&path("/abs/build")]), "/abs/build");
+        let abs = format!("{sep}abs{sep}build");
+        assert_eq!(joined(&dir, &[&path(&abs)]), abs);
         assert_eq!(joined(&dir, &[&path(".")]), "/w/pkg");
-        assert_eq!(joined(&path("."), &[&build]), ".lake/build");
+        assert_eq!(joined(&path("."), &[&build]), below);
     }
 }
 

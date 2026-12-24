@@ -163,7 +163,7 @@ pub fn name_hash_of_scalar(_n: &Obj) -> u64 {
 pub fn name_str(pre: Name, s: lean_obj::LString) -> Name {
     let h = mix_hash(
         name_hash(pre.as_obj()),
-        crate::derive::string_hash(s.as_str().as_bytes()),
+        crate::derive::string_hash(s.as_bytes()),
     );
     Name::from_obj(
         Obj::new_ctor(1, [pre.into_obj(), s.into_obj()], 8)

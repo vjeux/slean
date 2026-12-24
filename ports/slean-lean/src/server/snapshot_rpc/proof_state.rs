@@ -941,7 +941,7 @@ pub fn run_candidate(
                         s.not_closed = Some("the proof has unassigned metavariables".into());
                         break;
                     }
-                    let consts = crate::data::util::fold_consts::get_used_constants(proof.clone());
+                    let consts = crate::data::util::fold_consts::constants_now(&proof);
                     if consts.iter().any(|c| *c == sorry_ax) {
                         s.not_closed = Some("the proof uses `sorry`".into());
                         break;

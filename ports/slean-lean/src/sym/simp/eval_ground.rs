@@ -514,7 +514,7 @@ fn eval_order(d: &mut SimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr, strict: bool)
             let (Some(x), Some(y)) = (get_string_value(a), get_string_value(b)) else {
                 return Ok(rfl());
             };
-            x.as_str().as_bytes().cmp(y.as_str().as_bytes())
+            x.as_bytes().cmp(y.as_bytes())
         } else {
             let (Some(x), Some(y)) = (get_char_value(a), get_char_value(b)) else {
                 return Ok(rfl());
@@ -581,7 +581,7 @@ fn eval_string_eq(d: &mut SimpM<'_>, a: &Expr, b: &Expr) -> Res<SResult> {
         return Ok(rfl());
     };
     let one = Level::succ(Level::zero());
-    if x.as_str() == y.as_str() {
+    if x.as_bytes() == y.as_bytes() {
         let e = get_true_expr(sym(d))?;
         let h = Expr::app(
             Expr::app(

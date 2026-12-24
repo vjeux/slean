@@ -9,7 +9,8 @@
 //! Apache 2.0. Any other candidate, and any `decide` proof, is declined (Meta's answer stands).
 
 use super::*;
-use crate::ctor::{constructor_app, fin_value};
+use crate::app_builder::{dec_level, mk_decide, mk_no_confusion, mk_numeral};
+use crate::ctor::{constructor_app, constructor_app_whnf, fin_value};
 use crate::form::{MetaForm, match_expr};
 use crate::inst_testers::{LibInst, int, nat};
 use crate::offset::{consume_mdata, mk_nat_add};
@@ -602,13 +603,14 @@ fn reduce_ctor_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     cfg.transparency = Transparency::Instances;
     let (l, r) = (a[1], a[2]);
     // `match (← constructorApp'? lhs), (← constructorApp'? rhs)`: both sides first.
-    let (c1, c2) = C::with_config(chk, cfg, |chk| -> R<(Option<NameId>, Option<NameId>)> {
-        let c1 = constructor_app_name(chk, l)?;
-        let c2 = constructor_app_name(chk, r)?;
-        Ok((c1, c2))
+    let sides = C::with_config(chk, cfg, |chk| -> R<_> {
+        let l = constructor_app_whnf(chk, l)?;
+        Ok((l, constructor_app_whnf(chk, r)?))
     })?;
-    match (c1, c2) {
-        (Some(c1), Some(c2)) if c1 != c2 => C::with_config(chk, cfg, |chk| ctor_eq_false(chk, e)),
+    match sides {
+        (Some((c1, _)), Some((c2, _))) if c1.name != c2.name => {
+            C::with_config(chk, cfg, |chk| ctor_eq_false(chk, e))
+        }
         _ => Ok(Step::Continue(None)),
     }
 }
@@ -618,23 +620,17 @@ fn reduce_ctor_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// equation of two different constructors is `False`. The variable takes a name; `mkNoConfusion`
 /// runs at the simproc's transparency, `mkEqFalse'` (`mkAppM ``eq_false'`) at `default`.
 fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = chk.ctx.mctx().open_insts.len();
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         let hn = name(chk, name!("h"));
         let h = super::fresh_local(chk, hn, e, slean_term::BinderInfo::Default, None);
-        let c = crate::assign::lctx_code(chk, h).expect("a binder's variable");
-        chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[h])?;
+        crate::synth::open_binders(chk, &[h])?;
         let f = mk_const(chk, name!("False"), &[]);
-        let nc = mk_no_confusion_ctors(chk, f, h)?;
+        let nc = mk_no_confusion(chk, f, h)?;
         let lam = super::mk_lambda_fvars(chk, &[h], nc, false)?;
         let mut cfg = chk.ctx.config();
         cfg.transparency = Transparency::Default;
-        with_cfg(chk, cfg, |chk| mk_app_m(chk, name!("eq_false'"), &[lam]))
-    })();
-    chk.ctx.mctx_mut().open_insts.truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+        with_cfg(chk, cfg, |chk| step_app_m(chk, name!("eq_false'"), &[lam]))
+    });
     let proof = r?;
     let f = mk_const(chk, name!("False"), &[]);
     Ok(Step::Done(Res {
@@ -642,76 +638,6 @@ fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         proof: Some(proof),
         cache: true,
     }))
-}
-
-/// `mkNoConfusion target h` (Lean/Meta/AppBuilder.lean) for `h : a = b` between two different
-/// constructors (`constructorApp'?`, their `cidx`): `False.elim target (noConfusion_of_Nat α
-/// (I.ctorIdx params) a b h)`. Its other cases (one constructor, no `ctorIdx`) decline.
-fn mk_no_confusion_ctors<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    target: ExprId,
-    h: ExprId,
-) -> R<ExprId> {
-    let ty = crate::infer::infer_type(chk, h)?;
-    let ty = chk.whnf(ty)?;
-    // `type.eq?`
-    let Some((alpha, x, y)) = eq_q(chk, ty) else {
-        return decline("simp: mkNoConfusion of a non-equation");
-    };
-    let alpha = crate::funinfo::default_whnf(chk, alpha)?;
-    let (head, params) = chk.spine(alpha);
-    let ExprView::Const(ind, us) = chk.st.expr_view(head) else {
-        return decline("simp: mkNoConfusion at a non-inductive type");
-    };
-    if !matches!(
-        chk.find_or_load_const(ind).as_deref(),
-        Some(slean_term::decl::ConstantInfo::Induct(_))
-    ) {
-        return decline("simp: mkNoConfusion at a non-inductive type");
-    }
-    let u = get_level(chk, target)?;
-    let (Some(ca), Some(cb)) = (constructor_app_name(chk, x)?, constructor_app_name(chk, y)?)
-    else {
-        return decline("simp: mkNoConfusion without constructors");
-    };
-    let cidx = |chk: &mut Checker<'_, C>, c: NameId| match chk.find_or_load_const(c).as_deref() {
-        Some(slean_term::decl::ConstantInfo::Ctor(v)) => Some(v.cidx),
-        _ => None,
-    };
-    let (Some(ia), Some(ib)) = (cidx(chk, ca), cidx(chk, cb)) else {
-        return decline("simp: mkNoConfusion without constructors");
-    };
-    if ia == ib {
-        return decline("simp: mkNoConfusion of one constructor");
-    }
-    let idx_name = chk.st.mk_name_str(ind, "ctorIdx");
-    let ncn = name(chk, name!("noConfusion_of_Nat"));
-    if chk.find_or_load_const(idx_name).is_none() || chk.find_or_load_const(ncn).is_none() {
-        return decline("simp: mkNoConfusion without ctorIdx");
-    }
-    let ci = chk.st.mk_const(idx_name, us);
-    let ctor_idx = chk.st.mk_apps(ci, &params);
-    let v = get_level(chk, alpha)?;
-    let nc = mk_const(chk, name!("noConfusion_of_Nat"), &[v]);
-    let p = chk.st.mk_apps(nc, &[alpha, ctor_idx, x, y, h]);
-    let fe = mk_const(chk, name!("False.elim"), &[u]);
-    Ok(chk.st.mk_apps(fe, &[target, p]))
-}
-
-/// The constructor of `constructorApp'? e`: `isOffset?` (`Nat.succ` for a positive offset),
-/// `constructorApp?` (`litToCtor`), else `constructorApp?` of `whnf e` (a failure: none).
-fn constructor_app_name<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<NameId>> {
-    if let Some((_, k)) = crate::offset::is_offset(chk, e)? {
-        return Ok((k != Natural::ZERO).then(|| name(chk, name!("Nat.succ"))));
-    }
-    if let Some(c) = constructor_app(chk, e)? {
-        return Ok(Some(c));
-    }
-    // `try … catch _ => return none`: which errors Lean catches here is Meta's answer.
-    let Ok(w) = chk.whnf(e) else {
-        return decline("simp: constructorApp'?: whnf failed");
-    };
-    constructor_app(chk, w)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -855,57 +781,6 @@ fn reduce_bin_pred<C: SimpHost, T>(
     eval_prop_step(chk, e, op(&n, &m))
 }
 
-/// `mkDecide p` where Lean's cannot fail (a decidable proposition): [`mk_decide_q`], declining
-/// otherwise.
-fn mk_decide<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
-    match mk_decide_q(chk, p)? {
-        Some(d) => Ok(d),
-        None => decline("mkDecide: not a decidable proposition"),
-    }
-}
-
-/// `mkDecide p` (`mkAppOptM ``Decidable.decide #[p, none]`, under `withNewMCtxDepth`): its
-/// instance argument a synthetic metavariable, resolved (`mkAppMFinal`'s `synthInstance`, by the
-/// native resolution) and assigned; the application instantiated. None where Lean's throws: `p`'s
-/// type is not `Prop` (`isDefEq`), or no instance.
-fn mk_decide_q<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<Option<ExprId>> {
-    crate::with_new_mctx_depth(chk, |chk| {
-        let f = mk_const(chk, name!("Decidable.decide"), &[]);
-        let fty = crate::infer::infer_type(chk, f)?;
-        let ExprView::Pi(_, d, b, _) = chk.st.expr_view(fty) else {
-            return decline("mkDecide: Decidable.decide's type");
-        };
-        // `(p : Prop)`: `isDefEq d (← inferType p)`
-        let pt = crate::infer::infer_type(chk, p)?;
-        if !crate::defeq::is_def_eq(chk, d, pt)? {
-            return Ok(None);
-        }
-        // `[h : Decidable p]`: `mkFreshExprMVar d .synthetic`
-        let ExprView::Pi(_, d2, _, _) = chk.st.expr_view(b) else {
-            return decline("mkDecide: Decidable.decide's type");
-        };
-        let d2 = chk.instantiate_rev(d2, &[p]);
-        let scope = chk.ctx.mctx().current_lctx();
-        let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-            &mut chk.st,
-            d2,
-            crate::MVarKind::Synthetic,
-            scope,
-            0,
-        );
-        let Some(v) = C::simp_synth_instance(chk, d2)? else {
-            return Ok(None);
-        };
-        chk.ctx.mctx_mut().assign(m, v);
-        let e = chk.st.mk_apps(f, &[p, m]);
-        let e = inst(chk, e);
-        if has_assignable_mvar(chk, e) {
-            return decline("mkDecide: a metavariable left");
-        }
-        Ok(Some(e))
-    })
-}
-
 /// `simpUsingDecide e` (Lean/Meta/Tactic/Simp/Rewrite.lean): under `decide`, a term without free
 /// variables or metavariables, not `True` or `False`, whose `mkDecide` reduces (`whnf` at default
 /// transparency) to `true` or `false` is done as `True` (`eq_true_of_decide`) or `False`
@@ -928,94 +803,71 @@ pub(super) fn simp_using_decide<C: SimpHost>(
     if matches!(chk.st.expr_view(c), ExprView::Const(k, _) if k == tru || k == fls) {
         return Ok(Step::Continue(None));
     }
-    let Some(d) = mk_decide_q(chk, e)? else {
-        return Ok(Step::Continue(None));
-    };
-    let mut cfg = chk.ctx.config();
-    cfg.transparency = crate::Transparency::Default;
-    let r = C::with_config(chk, cfg, |chk| chk.whnf(d))?;
+    // `try … catch _ => return .continue`
+    match decide_step(chk, e) {
+        Err(e) if crate::caught(chk, &e) => Ok(Step::Continue(None)),
+        r => r,
+    }
+}
+
+/// `simpUsingDecide`'s `try`.
+fn decide_step<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+    let d = mk_decide(chk, e)?;
+    let r = crate::funinfo::default_whnf(chk, d)?;
     let (bt, bf) = (
         name(chk, name!("Bool.true")),
         name(chk, name!("Bool.false")),
     );
-    let result = match chk.st.expr_view(r) {
-        ExprView::Const(k, _) if k == bt => true,
-        ExprView::Const(k, _) if k == bf => false,
-        _ => return Ok(Step::Continue(None)),
-    };
-    let ExprView::App(_, i) = chk.st.expr_view(d) else {
-        return decline("mkDecide: not an application");
-    };
-    let (thm, b) = if result {
-        (name!("eq_true_of_decide"), name!("Bool.true"))
-    } else {
-        (name!("eq_false_of_decide"), name!("Bool.false"))
-    };
-    let bc = mk_const(chk, b, &[]);
-    let refl = mk_eq_refl(chk, bc)?;
-    let k = mk_const(chk, thm, &[]);
-    let proof = chk.st.mk_apps(k, &[e, i, refl]);
-    let expr = mk_const(
-        chk,
-        if result {
-            name!("True")
-        } else {
-            name!("False")
-        },
-        &[],
-    );
-    Ok(Step::Done(Res {
-        expr,
-        proof: Some(proof),
-        cache: true,
-    }))
+    match chk.st.expr_view(r) {
+        ExprView::Const(k, _) if k == bt || k == bf => decided(chk, e, d, k == bt),
+        _ => Ok(Step::Continue(None)),
+    }
 }
 
 /// `d.appArg!` of `mkDecide p`: the instance.
-fn decide_inst<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
-    let d = mk_decide(chk, p)?;
+fn decide_inst<C: SimpHost>(chk: &mut Checker<'_, C>, d: ExprId) -> R<ExprId> {
     match chk.st.expr_view(d) {
         ExprView::App(_, i) => Ok(i),
         _ => decline("mkDecide: not an application"),
     }
 }
 
-/// `eq_true_of_decide p inst rfl` / `eq_false_of_decide p inst rfl` (`mkEqRefl` of the Boolean).
-fn decide_proof<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId, result: bool) -> R<ExprId> {
-    let i = decide_inst(chk, p)?;
-    let (thm, b) = if result {
-        (name!("eq_true_of_decide"), name!("Bool.true"))
-    } else {
-        (name!("eq_false_of_decide"), name!("Bool.false"))
-    };
-    let bc = mk_const(chk, b, &[]);
-    let refl = mk_eq_refl(chk, bc)?;
-    let k = mk_const(chk, thm, &[]);
-    Ok(chk.st.mk_apps(k, &[p, i, refl]))
-}
-
 /// `Simp.evalPropStep p result`
 fn eval_prop_step<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId, result: bool) -> R<Step> {
-    let proof = decide_proof(chk, p, result)?;
-    let expr = mk_const(
-        chk,
-        if result {
-            name!("True")
-        } else {
-            name!("False")
-        },
-        &[],
-    );
+    let d = mk_decide(chk, p)?;
+    decided(chk, p, d, result)
+}
+
+/// `p` is `True` or `False`, as `d`, which is `mkDecide p`, reduces to `result`: by `eq_true_of_decide p inst rfl` or
+/// `eq_false_of_decide p inst rfl`.
+fn decided<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId, d: ExprId, result: bool) -> R<Step> {
+    let i = decide_inst(chk, d)?;
+    let (thm, b, to) = match result {
+        true => (
+            name!("eq_true_of_decide"),
+            name!("Bool.true"),
+            name!("True"),
+        ),
+        false => (
+            name!("eq_false_of_decide"),
+            name!("Bool.false"),
+            name!("False"),
+        ),
+    };
+    let b = mk_const(chk, b, &[]);
+    let refl = mk_eq_refl(chk, b)?;
+    let thm = mk_const(chk, thm, &[]);
     Ok(Step::Done(Res {
-        expr,
-        proof: Some(proof),
+        expr: mk_const(chk, to, &[]),
+        proof: Some(chk.st.mk_apps(thm, &[p, i, refl])),
         cache: true,
     }))
 }
 
 /// `mkOfDecideEqTrue p`: `of_decide_eq_true p inst rfl`.
 fn of_decide_eq_true<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
-    let i = decide_inst(chk, p)?;
+    let d = mk_decide(chk, p)?;
+    let i = decide_inst(chk, d)?;
     let tr = mk_const(chk, name!("Bool.true"), &[]);
     let refl = mk_eq_refl(chk, tr)?;
     let k = mk_const(chk, name!("of_decide_eq_true"), &[]);
@@ -1248,11 +1100,7 @@ fn reduce_eq_diff<C: SimpHost>(
         })
     };
     Ok(match (head.text(), r) {
-        ("Eq", EqResult::Decide(b)) => {
-            let proof = decide_proof(chk, e, b)?;
-            let c = mk_const(chk, if b { name!("True") } else { name!("False") }, &[]);
-            done_with(c, Some(proof))
-        }
+        ("Eq", EqResult::Decide(b)) => eval_prop_step(chk, e, b)?,
         ("Eq", EqResult::False(p)) => {
             let c = mk_const(chk, name!("False"), &[]);
             done_with(c, Some(p))
@@ -1828,13 +1676,13 @@ fn grind_reduce_ctor_eq_cheap<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) 
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("Eq"), 3) else {
         return Ok(Step::Continue(None));
     };
-    let Some(c1) = constructor_app(chk, a[1])? else {
+    let Some((c1, _)) = constructor_app(chk, a[1])? else {
         return Ok(Step::Continue(None));
     };
-    let Some(c2) = constructor_app(chk, a[2])? else {
+    let Some((c2, _)) = constructor_app(chk, a[2])? else {
         return Ok(Step::Continue(None));
     };
-    if c1 == c2 {
+    if c1.name == c2.name {
         return Ok(Step::Continue(None));
     }
     ctor_eq_false(chk, e)
@@ -2000,19 +1848,12 @@ fn level_under<C: SimpHost>(
     alpha: ExprId,
     beta: ExprId,
 ) -> R<LevelId> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = chk.ctx.mctx().open_insts.len();
-    let r = (|| {
+    crate::synth::scoped(chk, |chk| {
         let x = super::fresh_local(chk, n, alpha, slean_term::BinderInfo::Default, None);
-        let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-        chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[x])?;
+        crate::synth::open_binders(chk, &[x])?;
         let b = chk.instantiate_body(beta, x);
         get_level(chk, b)
-    })();
-    chk.ctx.mctx_mut().open_insts.truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    r
+    })
 }
 
 /// `Grind.simpForall` (Lean v4.35.0 `ForallProp.lean:193-256`: `forall_imp_eq_or`, `imp_true_eq`
@@ -2342,11 +2183,7 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
     let Some(count) = n.to_u32() else {
         return decline("simp: List.reduceReplicate of a list past any memory");
     };
-    let u = dec_level(
-        chk,
-        alpha,
-        "simp: getDecLevel of a level without a predecessor",
-    )?;
+    let u = dec_level(chk, alpha)?;
     let nil_c = mk_const(chk, name!("List.nil"), &[u]);
     let mut list = chk.st.mk_app(nil_c, alpha);
     let cons_c = mk_const(chk, name!("List.cons"), &[u]);
@@ -2368,20 +2205,6 @@ fn synth_instance_meta<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
         Some(inst) => Ok(Some(inst)),
         None => C::simp_synth_instance(chk, ty),
     }
-}
-
-/// `mkNumeral type n` (Lean/Meta/AppBuilder.lean): `OfNat.ofNat` at `getDecLevel type` with the
-/// synthesized `OfNat` instance. Its errors (no predecessor level, no instance) decline.
-fn mk_numeral<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, n: &Natural) -> R<ExprId> {
-    let u = dec_level(chk, ty, "simp: mkNumeral's getDecLevel")?;
-    let lit = chk.st.mk_nat_lit(n);
-    let ofnat = mk_const(chk, name!("OfNat"), &[u]);
-    let cls = chk.st.mk_apps(ofnat, &[ty, lit]);
-    let Some(inst) = C::simp_synth_instance(chk, cls)? else {
-        return decline("simp: mkNumeral without an OfNat instance");
-    };
-    let k = mk_const(chk, name!("OfNat.ofNat"), &[u]);
-    Ok(chk.st.mk_apps(k, &[ty, lit, inst]))
 }
 
 /// `normNatCastNum` / `normIntCastNum`: the cast of a literal into a (`Grind.`)semiring (ring) is
@@ -2410,7 +2233,8 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
         let Some(inst) = synth_instance_meta(chk, semiring)? else {
             return Ok(Step::Continue(None));
         };
-        let n = mk_numeral(chk, alpha, &k)?;
+        let k = chk.st.mk_nat_lit(&k);
+        let n = mk_numeral(chk, alpha, k)?;
         let thm = mk_const(chk, name!("Lean.Grind.Semiring.natCast_eq_ofNat"), &us);
         let h = chk.st.mk_apps(thm, &[alpha, inst, x]);
         return Ok(Step::Done(Res {
@@ -2427,7 +2251,8 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
     let Some(ring_inst) = synth_instance_meta(chk, ring)? else {
         return Ok(Step::Continue(None));
     };
-    let n = mk_numeral(chk, alpha, k.magnitude())?;
+    let n = chk.st.mk_nat_lit(k.magnitude());
+    let n = mk_numeral(chk, alpha, n)?;
     let refl = crate::simp_arith::eager_refl_bool_true(chk);
     if k.is_below_zero() {
         let ng = mk_const(chk, name!("Neg"), &us);
@@ -2460,15 +2285,6 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
         proof: Some(h),
         cache: true,
     }))
-}
-
-/// `getDecLevel α`: [`crate::level::get_dec_level`], whose `none` is Lean's error ("invalid universe level, … is
-/// not greater than 0"), declined with `why`.
-fn dec_level<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, why: &'static str) -> R<LevelId> {
-    match crate::level::get_dec_level(chk, ty)? {
-        Some(u) => Ok(u),
-        None => decline(why),
-    }
 }
 
 /// `mkSemiringThm declName α`: the theorem at `α` and its synthesized `Grind.Semiring`.
@@ -2519,7 +2335,8 @@ fn expand_pow01<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         return Ok(Step::Continue(None));
     };
     let expr = if k == Natural::ZERO {
-        mk_numeral(chk, alpha, &one)?
+        let one = chk.st.mk_nat_lit(&one);
+        mk_numeral(chk, alpha, one)?
     } else {
         x
     };

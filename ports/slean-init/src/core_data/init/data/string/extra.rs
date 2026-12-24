@@ -6,10 +6,17 @@ use lean_obj::{LString, Nat};
 /// `String.crlfToLf text`: every `\r\n` made `\n`; `text` itself when it has none.
 #[lean_obj::lean_export("String.crlfToLf", boxed)]
 pub fn string_crlf_to_lf(text: &LString) -> LString {
-    if !text.as_str().contains("\r\n") {
+    let bytes = text.as_bytes();
+    let (mut out, mut at) = (Vec::new(), 0);
+    for (i, _) in text.as_str().match_indices("\r\n") {
+        out.extend_from_slice(&bytes[at..i]);
+        at = i + 1;
+    }
+    if at == 0 {
         return text.clone();
     }
-    LString::new(&text.as_str().replace("\r\n", "\n"))
+    out.extend_from_slice(&bytes[at..]);
+    LString::from_bytes(&out)
 }
 
 /// `findLeadingSpacesSize s`: the least number of leading spaces and tabs of the lines after the
@@ -47,34 +54,13 @@ fn find_leading_spaces_size(s: &str) -> usize {
 }
 
 /// `removeNumLeadingSpaces n s`: up to `n` spaces and tabs removed at the start of each line.
-fn remove_num_leading_spaces(n: usize, s: &str) -> String {
-    let mut r = String::with_capacity(s.len());
-    let mut chars = s.chars().peekable();
-    loop {
-        // `consumeSpaces n`
-        let mut k = n;
-        while k > 0 {
-            match chars.peek() {
-                None => return r,
-                Some(' ' | '\t') => {
-                    chars.next();
-                    k -= 1;
-                }
-                Some(_) => break,
-            }
-        }
-        // `saveLine`
-        loop {
-            match chars.next() {
-                None => return r,
-                Some('\n') => {
-                    r.push('\n');
-                    break;
-                }
-                Some(c) => r.push(c),
-            }
-        }
+fn remove_num_leading_spaces(n: usize, s: &LString) -> LString {
+    let mut out = Vec::with_capacity(s.as_bytes().len());
+    for line in s.as_bytes().split_inclusive(|&b| b == b'\n') {
+        let spaces = line.iter().take(n).take_while(|b| b" \t".contains(b));
+        out.extend_from_slice(&line[spaces.count()..]);
     }
+    LString::from_bytes(&out)
 }
 
 /// `String.removeLeadingSpaces s`: the lines after the first de-indented by their common
@@ -85,7 +71,7 @@ pub fn string_remove_leading_spaces(s: LString) -> LString {
     if n == 0 {
         s
     } else {
-        LString::new(&remove_num_leading_spaces(n, s.as_str()))
+        remove_num_leading_spaces(n, &s)
     }
 }
 
@@ -102,5 +88,5 @@ pub fn string_find_leading_spaces_size(s: LString) -> Nat {
 )]
 pub fn string_remove_num_leading_spaces(n: Nat, s: &LString) -> LString {
     let n = n.to_u64().map_or(usize::MAX, |n| n as usize);
-    LString::new(&remove_num_leading_spaces(n, s.as_str()))
+    remove_num_leading_spaces(n, s)
 }

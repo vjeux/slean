@@ -333,8 +333,9 @@ fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
     if PANIC_MESSAGES.load(Ordering::Relaxed) {
         crate::observe::outside();
         panic_eprintln(msg, force_stderr);
-        let bt = slean_base::env::LEAN_BACKTRACE.get();
-        if bt.as_deref() != Some(std::ffi::OsStr::new("0")) {
+        // (elsewhere, on Windows, object.cpp has a panic print its message alone)
+        #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+        if slean_base::env::LEAN_BACKTRACE.get().as_deref() != Some(std::ffi::OsStr::new("0")) {
             panic_eprintln(b"backtrace:", force_stderr);
             print_backtrace(force_stderr);
         }
@@ -1110,6 +1111,39 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
     }
 }
 
+/// What the thunk `t` will run once somebody asks for its value, a reference of the caller's own; null where somebody
+/// has: it has a value then, or is running. The closure is taken out for a moment, in which whoever asks waits as for
+/// another thread's run, and another caller of this function pauses.
+///
+/// # Safety
+/// `t` is a live thunk, borrowed for the call.
+pub unsafe fn thunk_closure(t: b_lean_obj_arg) -> lean_obj_res {
+    /// More than such a moment takes.
+    const PAUSES: u32 = 128;
+    // SAFETY: the caller's; the closure that this thread swapped out is its own until it's put back, and the thunk's
+    // again after that.
+    unsafe {
+        let th = lean_to_thunk(t);
+        let mut spinning = slean_base::sync::Spinning::new();
+        for _ in 0..PAUSES {
+            // (first, so that one with a value is never written to: it may lie in a module's file)
+            if !(*th).m_value.load(Ordering::SeqCst).is_null() {
+                break;
+            }
+            let c = (*th)
+                .m_closure
+                .swap(core::ptr::null_mut(), Ordering::SeqCst);
+            if !c.is_null() {
+                lean_inc(c);
+                (*th).m_closure.store(c, Ordering::SeqCst);
+                return c;
+            }
+            spinning.pause();
+        }
+        core::ptr::null_mut()
+    }
+}
+
 /// [`lean_thunk_get_core`] on the thread that took the thunk's closure `c` out: runs it and stores
 /// its value.
 ///
@@ -1298,26 +1332,49 @@ pub extern "C-unwind" fn lean_register_external_class(
 // ---------------------------------------------------------------------------------------------
 // Once cells (closed terms initialized on first use)
 
+/// How often a thread looks whether a once cell is free before it sleeps until one is.
+const ONCE_LOOKS: u32 = 100;
+/// spec 010 FR88: how many threads sleep until a once cell is free, any of them, and where they do.
+static ONCE_WAITERS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+static ONCE_LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
+static ONCE_FREE: slean_base::sync::Condvar = slean_base::sync::Condvar::new();
+
 unsafe fn lock_simple_atomic(tok: *mut lean_once_cell_t) {
     // SAFETY: `tok` is a once-cell token of compiled code, live for the process (the callers'
     // contract); only its atomic lock word is touched.
-    unsafe {
-        let lock = &(*tok).lock;
-        let mut spinning = slean_base::sync::Spinning::new();
-        // spec 010 FR69: the swap is tried only when the lock reads free
-        while lock.load(Ordering::Relaxed) != 0
-            || lock
+    let lock = unsafe { &(*tok).lock };
+    // spec 010 FR69: the swap is tried only when the lock reads free
+    let takes = || {
+        lock.load(Ordering::SeqCst) == 0
+            && lock
                 .compare_exchange(0, 1, Ordering::Acquire, Ordering::Relaxed)
-                .is_err()
-        {
-            spinning.pause_after(0);
+                .is_ok()
+    };
+    let mut spinning = slean_base::sync::Spinning::new();
+    for _ in 0..ONCE_LOOKS {
+        if takes() {
+            return;
         }
+        spinning.pause();
     }
+    // As `std::atomic::wait` in Lean's: what is computed may take long. (It says that it waits before it looks once more,
+    // and whoever frees a cell does so before it looks whether anybody waits.)
+    ONCE_WAITERS.fetch_add(1, Ordering::SeqCst);
+    let mut asleep = ONCE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    while !takes() {
+        asleep = ONCE_FREE.wait(asleep).unwrap_or_else(|e| e.into_inner());
+    }
+    drop(asleep);
+    ONCE_WAITERS.fetch_sub(1, Ordering::Relaxed);
 }
 
 unsafe fn unlock_simple_atomic(tok: *mut lean_once_cell_t) {
     // SAFETY: as `lock_simple_atomic`; the caller holds the lock.
-    unsafe { (*tok).lock.store(0, Ordering::Release) }
+    unsafe { (*tok).lock.store(0, Ordering::SeqCst) }
+    if ONCE_WAITERS.load(Ordering::SeqCst) != 0 {
+        let _asleep = ONCE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        ONCE_FREE.notify_all();
+    }
 }
 
 #[abi]
@@ -1433,6 +1490,7 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
     // ref is shared); the old value of a thread-local ref is released.
     // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
+        crate::init_watch::note_write(r);
         let r = crate::session::cell_of(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
@@ -1467,7 +1525,6 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
                     }
                 }
             };
-            crate::init_watch::note_write(r);
             if !old.is_null() {
                 lean_dec(old);
             }
@@ -1475,7 +1532,6 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
             // spec 010 FR59: the ref holds `a` before its old value is released, as the shared
             // ref's swap above has it.
             let old = (*lean_to_ref(r)).m_value;
-            crate::init_watch::note_write(r);
             (*lean_to_ref(r)).m_value = a;
             if !old.is_null() {
                 lean_dec(old);
@@ -1829,6 +1885,69 @@ impl Owned {
     }
 }
 
+/// The second half of a name's header ([`header_rest`]): 32 bytes, for two objects (the prefix and the last component) and the
+/// hash, and which of them it is, a `Name.str` or a `Name.num`.
+const NAME_STR: u32 = 32 | 2 << 16 | 1 << 24;
+const NAME_NUM: u32 = 32 | 2 << 16 | 2 << 24;
+
+/// The second half of an object's header: its size, how many objects it has, and its kind.
+///
+/// # Safety
+/// `o` is a live object.
+#[inline(always)]
+unsafe fn header_rest(o: *mut lean_object) -> u32 {
+    // SAFETY: the caller's contract; a header is two words of 32 bits.
+    unsafe { *(o as *const u32).add(1) }
+}
+
+/// The answer that two objects' headers give, which are compared as names; `None` where both are names of one kind. A name is
+/// never the same as something else, which a module's file can have in its place (spec 003 FR31), and nothing of that is read.
+///
+/// # Safety
+/// Each is a scalar or a live object.
+#[inline(always)]
+unsafe fn by_headers(n1: *mut lean_object, n2: *mut lean_object) -> Option<u8> {
+    if n1 == n2 {
+        return Some(1);
+    }
+    if lean_is_scalar(n1) || lean_is_scalar(n2) {
+        return Some(0);
+    }
+    // SAFETY: the caller's contract: both are objects.
+    let (kind, other) = unsafe { (header_rest(n1), header_rest(n2)) };
+    let names = kind == other && (kind == NAME_STR || kind == NAME_NUM);
+    (!names).then_some(0)
+}
+
+/// Whether two names of one kind that have one hash are the same, part by part. (Out of line, so that who compares two with
+/// different hashes, as nearly everybody does, saves no registers for it.)
+///
+/// # Safety
+/// Both are live objects, and names of one kind by their headers.
+#[inline(never)]
+unsafe fn same_parts(mut n1: *mut lean_object, mut n2: *mut lean_object) -> u8 {
+    loop {
+        // SAFETY: a name has two fields, each a scalar or a live object. (One that's no string has as many bytes as its
+        // size is read of; who compares the two then asks what they are, as for the numbers.)
+        unsafe {
+            let (c1, c2) = (lean_ctor_get(n1, 1), lean_ctor_get(n2, 1));
+            let same = match header_rest(n1) == NAME_STR {
+                true if c1 == c2 => true,
+                true if lean_is_scalar(c1) || lean_is_scalar(c2) => false,
+                true => lean_string_eq(c1, c2),
+                false => lean_nat_eq(c1, c2),
+            };
+            if !same {
+                return 0;
+            }
+            (n1, n2) = (lean_ctor_get(n1, 0), lean_ctor_get(n2, 0));
+            if let Some(answer) = by_headers(n1, n2) {
+                return answer;
+            }
+        }
+    }
+}
+
 impl Borrowed<'_> {
     /// [`lean_byte_array_copy_slice`] (spec 003 FR19).
     #[inline(always)]
@@ -1854,44 +1973,17 @@ impl Borrowed<'_> {
         }
     }
 
-    /// [`lean_name_eq`] (spec 003 FR19).
+    /// [`lean_name_eq`] (spec 003 FR19). slean's own code calls it with what it takes for names, and a module's file can
+    /// have something else there: an object is read as a name's only where its header says that it's one (spec 003 FR31).
     #[inline(always)]
     pub(crate) fn name_eq(self, n2: Borrowed<'_>) -> u8 {
-        let mut n1 = self.obj();
-        let mut n2 = n2.obj();
-        // SAFETY: the objects as `lean_name_eq`'s Lean signature declares them (the frame's
-        // contract); O1: two borrowed `Name`s: non-scalar ones are `str`/`num` cells (prefix,
-        // component, then the cached hash), walked prefix by prefix while both stay non-scalar.
+        let (n1, n2) = (self.obj(), n2.obj());
+        // SAFETY: O1: each is a scalar or a live object, borrowed for the call (the frame's contract), and a name has a hash.
         unsafe {
-            'raw: {
-                if n1 == n2 {
-                    break 'raw 1;
-                }
-                if lean_is_scalar(n1) != lean_is_scalar(n2)
-                    || lean_name_hash_ptr(n1) != lean_name_hash_ptr(n2)
-                {
-                    break 'raw 0;
-                }
-                loop {
-                    if lean_ptr_tag(n1) != lean_ptr_tag(n2) {
-                        break 'raw 0;
-                    }
-                    if lean_ptr_tag(n1) == 1 {
-                        if !lean_string_eq(lean_ctor_get(n1, 1), lean_ctor_get(n2, 1)) {
-                            break 'raw 0;
-                        }
-                    } else if !lean_nat_eq(lean_ctor_get(n1, 1), lean_ctor_get(n2, 1)) {
-                        break 'raw 0;
-                    }
-                    n1 = lean_ctor_get(n1, 0);
-                    n2 = lean_ctor_get(n2, 0);
-                    if n1 == n2 {
-                        break 'raw 1;
-                    }
-                    if lean_is_scalar(n1) != lean_is_scalar(n2) {
-                        break 'raw 0;
-                    }
-                }
+            match by_headers(n1, n2) {
+                Some(answer) => answer,
+                None if lean_name_hash_ptr(n1) != lean_name_hash_ptr(n2) => 0,
+                None => same_parts(n1, n2),
             }
         }
     }
@@ -1959,16 +2051,15 @@ impl Borrowed<'_> {
         // session uses for `r`, alive while the session lives.
         unsafe {
             Owned::from_raw({
+                crate::init_watch::note_write(r);
                 let r = crate::session::cell_of(r);
                 if ref_maybe_mt(r) {
                     let v = mt_take(mt_ref_val(r));
                     // spec 010 FR61: this thread fills the slot again (`modify`'s put)
                     TAKEN.with(|t| t.borrow_mut().push(r as usize));
-                    crate::init_watch::note_write(r);
                     v
                 } else {
                     let v = (*lean_to_ref(r)).m_value;
-                    crate::init_watch::note_write(r);
                     (*lean_to_ref(r)).m_value = core::ptr::null_mut();
                     v
                 }
@@ -1996,6 +2087,7 @@ impl Borrowed<'_> {
         // lives.
         unsafe {
             Owned::from_raw('raw: {
+                crate::init_watch::note_write(r);
                 let r = crate::session::cell_of(r);
                 if ref_maybe_mt(r) {
                     lean_mark_mt(a);
@@ -2008,7 +2100,6 @@ impl Borrowed<'_> {
                             .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
                             .is_ok()
                         {
-                            crate::init_watch::note_write(r);
                             break 'raw old;
                         }
                     }
@@ -2017,7 +2108,6 @@ impl Borrowed<'_> {
                     if old.is_null() {
                         internal_panic(b"null reference read");
                     }
-                    crate::init_watch::note_write(r);
                     (*lean_to_ref(r)).m_value = a;
                     old
                 }

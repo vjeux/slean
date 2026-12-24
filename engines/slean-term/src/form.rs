@@ -110,6 +110,15 @@ pub trait Form {
         self.loose_bvar_range(e) > 0
     }
 
+    /// `e.getAppFn` and `e.getAppNumArgs`.
+    fn head(&self, mut e: Self::Expr) -> (Self::Expr, usize) {
+        let mut n = 0;
+        while let Some((f, _)) = self.app(e) {
+            (e, n) = (f, n + 1);
+        }
+        (e, n)
+    }
+
     /// `e.getAppFn` and `e.getAppArgs`.
     fn spine(&self, e: Self::Expr) -> (Self::Expr, SmallVec<[Self::Expr; 8]>) {
         let (mut f, mut args) = (e, SmallVec::new());

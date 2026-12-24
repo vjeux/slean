@@ -43,9 +43,12 @@ fn ask(size: usize) -> usize {
 }
 
 /// The calling thread was started with a stack of `size` bytes: whoever starts one that may ask here says so, first
-/// thing on it.
-pub fn started_with(size: usize) {
+/// thing on it, and keeps what this gives while the thread runs: room for the signal handler that says when the stack
+/// has run over.
+#[must_use]
+pub fn started_with(size: usize) -> slean_os::SignalStack {
     ask(size);
+    slean_os::SignalStack::new()
 }
 
 /// The lowest address of the calling thread's stack.
@@ -89,6 +92,12 @@ pub fn back(before: Before) {
 #[inline]
 pub fn left() -> usize {
     here().saturating_sub(low().saturating_add(MARGIN))
+}
+
+/// The stack for a thread that wants `full` bytes. A limit on the address space (`ulimit -v`) counts all of it, used or not:
+/// there it's no more than one of `parts` of what's left, as the threads after it need stacks as well, and all of them memory.
+pub fn share_of(full: usize, parts: usize) -> usize {
+    slean_os::address_space_left().map_or(full, |left| full.min(left / parts))
 }
 
 /// Whether the system has room now for the stack of one more thread, of `size` bytes (a limit on the address space

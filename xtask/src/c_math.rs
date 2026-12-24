@@ -5,6 +5,7 @@
 //! in ten. So the toolchain's binary and library import the C library's, and its static runtime,
 //! which programs link before the C library, defines none ([`problems`]).
 
+use crate::platform::{is_elsewhere, made_for};
 use object::read::{Object, ObjectSymbol};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -100,7 +101,11 @@ pub fn drop_from_archive(path: &Path) -> Result<(), String> {
             path.display()
         ));
     }
-    let ar = std::env::var("AR").unwrap_or_else(|_| "ar".into());
+    let ar = match is_elsewhere() {
+        // (this machine's own reads no object of another processor's)
+        true => "llvm-ar".into(),
+        false => std::env::var("AR").unwrap_or_else(|_| "ar".into()),
+    };
     let status = Command::new(&ar)
         .arg("d")
         .arg(path)
@@ -118,11 +123,11 @@ pub fn drop_from_archive(path: &Path) -> Result<(), String> {
 pub fn problems(root: &Path) -> Result<Vec<String>, String> {
     let mut bad = Vec::new();
     for rel in [
-        format!("bin/lean{}", std::env::consts::EXE_SUFFIX),
-        if cfg!(windows) {
-            format!("bin/{}", crate::shared_lib::SONAME)
+        format!("bin/{}", made_for().program("lean")),
+        if made_for().is_windows() {
+            format!("bin/{}", crate::shared_lib::soname())
         } else {
-            format!("lib/lean/{}", crate::shared_lib::SONAME)
+            format!("lib/lean/{}", crate::shared_lib::soname())
         },
     ] {
         let path = root.join(&rel);

@@ -13,6 +13,7 @@ use crate::defeq::{
     is_expr_def_eq_aux,
 };
 use crate::synth::{open_binders, scoped};
+use crate::trace::Approx;
 use crate::{ArenaCtx, beta_rev, decline, inst};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_kernel::walk::Walk;
@@ -372,13 +373,13 @@ fn check_fvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, x: ExprI
     Ok(Err(CheckFail::OutOfScope))
 }
 
-/// `findLocalDeclDependsOn` for the free variable `x` of the local context `lctx`: whether its type (or value) mentions one
-/// of `erased`, or an unassigned metavariable whose local context has one.
+/// `findLocalDeclDependsOn` for the free variable `x` of the local context `lctx`: whether its type (or value) depends on
+/// one of `on`.
 pub(crate) fn local_decl_depends_on<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     lctx: &crate::Lctx,
     x: ExprId,
-    erased: &[u32],
+    on: &[u32],
 ) -> bool {
     let Some(d) = C::local_decl_in(chk, lctx, x) else {
         return false;
@@ -387,14 +388,17 @@ pub(crate) fn local_decl_depends_on<C: ArenaCtx>(
     // and `MkBinding.collectForwardDeps`): a nondependent `let`'s value, which its declaration here
     // doesn't have, is ignored, as the binder it becomes is a `fun`/`∀`. A `do` block's join point
     // `__do_jp` is one, whose value (the continuation) mentions the block's earlier variables.
-    let mut walk: Walk = Walk::new(d.ty);
-    if let Some(v) = d.value {
-        walk.also(v);
-    }
+    depends_on(chk, d.ty, on) || d.value.is_some_and(|v| depends_on(chk, v, on))
+}
+
+/// `dependsOn e`: whether `e` mentions one of the variables with the codes `on`, or an unassigned metavariable whose local
+/// context has one.
+pub(crate) fn depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, on: &[u32]) -> bool {
+    let mut walk: Walk = Walk::new(e);
     while let Some(y) = walk.next(&chk.st, |_, n| n.has_expr_mvar() || n.has_fvar()) {
         match chk.st.expr_view(y) {
             ExprView::FVar(_) => {
-                if lctx_code(chk, y).is_some_and(|k| erased.contains(&k)) {
+                if lctx_code(chk, y).is_some_and(|k| on.contains(&k)) {
                     return true;
                 }
             }
@@ -403,7 +407,7 @@ pub(crate) fn local_decl_depends_on<C: ArenaCtx>(
                 let mctx = chk.ctx.mctx();
                 match (mctx.value(y), mctx.decl(y)) {
                     (Some(v), _) => walk.also(v),
-                    (None, Some(d)) if d.lctx.iter().any(|k| erased.contains(k)) => return true,
+                    (None, Some(d)) if d.lctx.iter().any(|k| on.contains(k)) => return true,
                     _ => {}
                 }
             }
@@ -563,13 +567,8 @@ fn assign_to_const_fun<C: ArenaCtx>(
     n: usize,
     new_mvar: ExprId,
 ) -> R<bool> {
-    if chk.ctx.mctx().decl_index(mvar).is_none() {
-        C::decode_mvar(chk, mvar);
-    }
-    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
-        return decline("assignToConstFun: a metavariable the question did not decode");
-    };
-    let ty = chk.ctx.mctx().decls()[idx].ty;
+    let ty = crate::infer::infer_type(chk, mvar)?;
+    let idx = crate::decl_index(chk, mvar)?;
     forall_bounded_telescope(chk, ty, n, |chk, xs, _| {
         if xs.len() != n {
             return Ok(false);
@@ -785,13 +784,9 @@ fn spine_mvars_admissible<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
             if let Some(da) = chk.ctx.mctx().delayed(e).cloned() {
                 return spine_mvars_admissible(chk, da.pending);
             }
-            if chk.ctx.mctx().decl(e).is_none() {
-                C::decode_mvar(chk, e);
-            }
-            match chk.ctx.mctx().decl(e) {
-                Some(d) => Ok(d.instance_typed || !crate::is_assignable(chk, e)),
-                None => decline("spineMVarsAdmissible: an unknown metavariable"),
-            }
+            // `mvarId.isInstanceTyped <||> mvarId.isReadOnlyOrSyntheticOpaque`
+            let idx = crate::decl_index(chk, e)?;
+            Ok(chk.ctx.mctx().decls()[idx].instance_typed || !crate::is_assignable(chk, e)?)
         }
         ExprView::App(f, _) => spine_mvars_admissible(chk, f),
         ExprView::Lam(_, _, b, _) => spine_mvars_admissible(chk, b),
@@ -867,6 +862,27 @@ fn fo_approx_aux<C: ArenaCtx>(
     }
 }
 
+/// Notes a line of the approximations' traces, with the values that `args` and `v` show now.
+fn trace_approx<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    step: Approx,
+    mvar: ExprId,
+    args: &[ExprId],
+    v: ExprId,
+) {
+    if C::defeq_tracing(chk) {
+        let args = args.iter().map(|&a| crate::inst_shown(chk, a)).collect();
+        let val = crate::inst_shown(chk, v);
+        let ev = crate::trace::DefEqTraceEvent::Approx {
+            step,
+            mvar,
+            args,
+            val,
+        };
+        C::defeq_trace_push(chk, ev);
+    }
+}
+
 /// `processAssignmentFOApprox mvar args v`
 fn fo_approx<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
@@ -879,17 +895,8 @@ fn fo_approx<C: ArenaCtx>(
         if !chk.ctx.config().fo_approx {
             return Ok(false);
         }
+        trace_approx(chk, Approx::FirstOrder, mvar, args, v);
         v = head_beta(chk, v);
-        if C::defeq_tracing(chk) {
-            C::defeq_trace_push(
-                chk,
-                crate::trace::DefEqTraceEvent::FoApprox {
-                    mvar,
-                    args: args.to_vec(),
-                    val: v,
-                },
-            );
-        }
         if check_point(chk, |chk| fo_approx_aux(chk, mvar, args, v))? {
             return Ok(true);
         }
@@ -976,23 +983,22 @@ fn instantiate_forall<C: ArenaCtx>(
 }
 
 /// `MVarId.checkedAssign mvar v` (Lean v4.36.0 `src/Lean/Meta/ExprDefEq.lean`,
-/// `checkedAssignImpl`): `v`, as `checkAssignment` fixes it, assigned to the unassigned `mvar`
-/// when the check succeeds.
+/// `checkedAssignImpl`): `v`, as `checkAssignment` fixes it, assigned to `mvar` when the check succeeds,
+/// whatever value it has.
 pub fn checked_assign<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, v: ExprId) -> R<bool> {
-    crate::ensure_mvar(chk, mvar);
-    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
-        return decline("checkedAssign: a metavariable the question did not decode");
-    };
-    if chk.ctx.mctx().value(mvar).is_some() {
-        return decline("checkedAssign: an assigned metavariable");
-    }
-    match check_assignment(chk, idx, mvar, &[], v)? {
-        Checked::Ok(v) => {
-            chk.ctx.mctx_mut().assign(mvar, v);
-            Ok(true)
+    let n = chk.st.expr(v);
+    // (`checkAssignment` takes such a value before it asks for the declaration.)
+    let v = if !n.has_expr_mvar() && !n.has_fvar() {
+        v
+    } else {
+        let idx = crate::decl_index(chk, mvar)?;
+        match check_assignment(chk, idx, mvar, &[], v)? {
+            Checked::Ok(v) => v,
+            Checked::Fail => return Ok(false),
         }
-        Checked::Fail => Ok(false),
-    }
+    };
+    chk.ctx.mctx_mut().assign(mvar, v);
+    Ok(true)
 }
 
 /// `assignConst mvar numArgs v`: `mvar := fun xs => v` for its type's first `numArgs` binders,
@@ -1012,7 +1018,10 @@ fn assign_const<C: ArenaCtx>(
         let v = mk_lambda_fvars_with_let_deps(chk, xs, v)?;
         match check_assignment(chk, idx, mvar, &[], v)? {
             Checked::Fail => Ok(false),
-            Checked::Ok(v) => check_types_and_assign(chk, mvar, v),
+            Checked::Ok(v) => {
+                trace_approx(chk, Approx::Assign, mvar, &[], v);
+                check_types_and_assign(chk, mvar, v)
+            }
         }
     })
 }
@@ -1029,18 +1038,9 @@ fn process_const_approx<C: ArenaCtx>(
 ) -> R<bool> {
     let d = &chk.ctx.mctx().decls()[idx];
     let (ty, num_scope_args) = (d.ty, d.num_scope_args as usize);
+    trace_approx(chk, Approx::Const, mvar, args, v);
     if num_scope_args != args.len() && !chk.ctx.config().const_approx {
         return Ok(false);
-    }
-    if C::defeq_tracing(chk) {
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::ConstApprox {
-                mvar,
-                args: args.to_vec(),
-                val: v,
-            },
-        );
     }
     if pattern_prefix == 0 {
         return assign_const(chk, idx, mvar, args.len(), v);
@@ -1058,6 +1058,7 @@ fn process_const_approx<C: ArenaCtx>(
         // `go`: on a failure (`cont`), the last argument of the prefix moves into the value.
         let mut w = mk_lambda_fvars_with_let_deps(chk, xs, v)?;
         loop {
+            trace_approx(chk, Approx::Prefix, mvar, &prefix, w);
             if let Checked::Ok(w_new) = check_assignment(chk, idx, mvar, &prefix, w)? {
                 let w_new = mk_lambda_fvars_with_let_deps(chk, &prefix, w_new)?;
                 let ok = if prefix.iter().any(|&a| in_mvar_lctx(chk, idx, a)) {
@@ -1111,12 +1112,7 @@ fn process_assignment_inner<C: ArenaCtx>(
     v: ExprId,
 ) -> R<bool> {
     let (mvar, mut args) = crate::app_spine_small(&chk.st, mvar_app);
-    if chk.ctx.mctx().decl_index(mvar).is_none() {
-        C::decode_mvar(chk, mvar);
-    }
-    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
-        return decline("processAssignment: a metavariable the question did not decode");
-    };
+    let idx = crate::decl_index(chk, mvar)?;
     let quasi = chk.ctx.config().quasi_pattern_approx;
     let mut use_quasi = false;
     let mut i = 0;
@@ -1205,14 +1201,11 @@ pub(crate) fn is_def_eq_mvar_self<C: ArenaCtx>(
     if is_def_eq_args(chk, mvar, a1, a2)? {
         return Ok(true);
     }
-    crate::ensure_mvar(chk, mvar);
-    let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
-        return Ok(false);
-    };
+    let idx = crate::decl_index(chk, mvar)?;
     let d = chk.ctx.mctx().decls()[idx].clone();
     // (The arguments' comparison may have assigned it and then failed: Lean's `isAssignable`
     // doesn't ask, and the constant function takes that value's place.)
-    if !crate::is_assignable(chk, mvar) {
+    if !crate::is_assignable(chk, mvar)? {
         return Ok(false);
     }
     if d.num_scope_args as usize == a1.len() || chk.ctx.config().const_approx {

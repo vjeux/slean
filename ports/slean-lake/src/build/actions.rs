@@ -17,6 +17,7 @@ use lean_types::containers::{OptionApi, ProdApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::{SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi};
 use lean_types::{List, Prod};
+use slean_ir::exe_link::{Stopped, planned};
 
 fn s(p: &FilePath) -> String {
     p.to_string().as_str().to_string()
@@ -228,21 +229,26 @@ pub fn compile_exe(
         create_parent_dirs(log, &bin)?;
         let mut raw = vec!["-o".to_string(), s(&bin)];
         raw.extend(link_args.iter().map(|a| a.as_str().to_string()));
-        let planned = slean_ir::exe_link::plan(&raw).map_err(|e| log.error(&e))?;
+        let mut compile = |args: Vec<String>, quiet: bool| {
+            let args = spawn(&s(&linker), args, deployment_env(&ver));
+            proc_in(log, &args, quiet, &LOption::none())
+        };
+        let planned = match planned(&raw, &mut compile) {
+            Ok(planned) => planned,
+            Err(Stopped::Compiling(failed)) => return Err(failed),
+            Err(Stopped::Why(why)) => return Err(log.error(&why)),
+        };
         // spec 017 DEC-10: on Linux the toolchain's `ld.lld` links it, as its C compiler runs it.
         if let Some(argv) =
-            slean_ir::exe_link::lld_link(std::path::Path::new(&s(&linker)), &planned)
+            slean_ir::exe_link::lld_link(std::path::Path::new(&s(&linker)), &planned.args)
         {
             let args = mk_args_in(log, &bin, argv[1..].iter().map(String::as_str))?;
             let args = spawn(&argv[0], args, deployment_env(&ver));
             return unit(proc_in(log, &args, false, &LOption::none()));
         }
-        let mut args = planned[..2].to_vec();
-        args.extend(mk_args_in(
-            log,
-            &bin,
-            planned[2..].iter().map(String::as_str),
-        )?);
+        let (head, rest) = planned.args.split_at(2);
+        let mut args = head.to_vec();
+        args.extend(mk_args_in(log, &bin, rest.iter().map(String::as_str))?);
         let args = spawn(&s(&linker), args, deployment_env(&ver));
         unit(proc_in(log, &args, false, &LOption::none()))
     })

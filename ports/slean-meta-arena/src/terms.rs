@@ -41,7 +41,7 @@ pub(crate) fn is_app_of_arity<C: ArenaCtx>(
     c: NameLit,
     n: usize,
 ) -> bool {
-    let (f, arity) = crate::app_head_arity(&chk.st, e);
+    let (f, arity) = slean_term::form::Form::head(&chk.st, e);
     arity == n && matches!(chk.st.expr_view(f), ExprView::Const(k, _) if k == name(chk, c))
 }
 
