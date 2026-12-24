@@ -59,7 +59,9 @@ pub(crate) fn in_task() -> bool {
 //     manager: it is written only under the lock, except the atomic `m_canceled`. The
 //     resolution clears `m_imp`, then stores `m_value` (Release) under the lock and writes
 //     nothing to the task after that. Readers load `m_value` with Acquire. A task holding its
-//     value is its last owner's to free.
+//     value is its last owner's to free. One without is in its session's table, whose tasks
+//     [`abandon_tasks`] reads under the lock: it leaves the table under the lock too, or while its
+//     session counts it among those that run, before it is freed ([`free_dead`]).
 // T4. Task, imp and promise cells are small objects of their `lean.h` layouts, each freed once
 //     (`free_task`, `free_task_imp`, `deactivate_promise`).
 // T5. A running task's imp stays live while its closure runs; `CURRENT_TASK` names that task on
@@ -628,9 +630,19 @@ unsafe fn free_task_imp(imp: *mut lean_task_imp) {
     unsafe { lean_free_small_object(imp as *mut lean_object) }
 }
 
-unsafe fn free_task(t: *mut lean_task_object) {
-    crate::task_context::finished(t as usize);
+/// Frees the dead task `t`, which has no value (T3: called with the lock held, or by the thread that ran it).
+unsafe fn free_dead(t: *mut lean_task_object) {
     crate::session::task_finished(t as usize);
+    // SAFETY: T3: nobody else has it.
+    unsafe { free_task(t) }
+}
+
+unsafe fn free_task(t: *mut lean_task_object) {
+    debug_assert!(
+        crate::session::of_task(t as usize).is_none(),
+        "a session that ends would read it (T3)"
+    );
+    crate::task_context::finished(t as usize);
     // SAFETY: T3, T4: the task's last owner frees it once, with the imp it still has.
     unsafe {
         let imp = (*t).m_imp.load(Ordering::Relaxed);
@@ -745,9 +757,9 @@ impl TaskManager {
     }
 
     unsafe fn deactivate_task_core(&self, lock: &mut Lock, t: *mut lean_task_object) {
-        // SAFETY: T1, T3: under the lock, the dead unfinished task's imp gives up its closure and
-        // dependents (each owned by it, freed or released once the lock is dropped) and is marked
-        // deleted for the worker that may still run it.
+        // SAFETY: T1, T3: under the lock, the dead unfinished task's imp gives up its closure (its
+        // own, released once the lock is dropped) and its dependents, and is marked deleted for the
+        // worker that may still run it.
         unsafe {
             let imp = imp_of(t);
             let c = (*imp).m_closure;
@@ -759,21 +771,17 @@ impl TaskManager {
             (*imp).m_canceled.store(1, Ordering::Relaxed);
             // Its dependents died with it, their closures holding it, but for those an ended session
             // abandoned, whose owners free them.
-            let mut dead = Vec::new();
             while !it.is_null() {
                 let dep = imp_of(it);
                 let next = core::mem::replace(&mut (*dep).m_next_dep, null_mut());
                 if (*dep).m_deleted == ABANDONED {
                     (*dep).m_deleted = UNLINKED;
                 } else {
-                    dead.push(it);
+                    free_dead(it);
                 }
                 it = next;
             }
             lock.unlock();
-            for it in dead {
-                free_task(it);
-            }
             if unlinked {
                 free_task(t);
             }
@@ -1174,7 +1182,7 @@ impl TaskManager {
             // spec 044 FR4: the task runs in the session it was created in
             let session = crate::session::of_task(t as usize);
             if (*imp).m_deleted != 0 {
-                free_task(t);
+                free_dead(t);
                 Self::task_ran(lock, session);
                 return;
             }
@@ -1230,7 +1238,7 @@ impl TaskManager {
                 if !cont.is_null() {
                     lean_dec_ref(cont);
                 }
-                free_task(t);
+                free_dead(t);
                 lock.lock();
             } else if !v.is_null() {
                 debug_assert!(cont.is_null());
@@ -1345,7 +1353,7 @@ impl TaskManager {
                 match (*it_imp).m_deleted {
                     0 => self.enqueue_core(lock, it),
                     ABANDONED => (*it_imp).m_deleted = UNLINKED,
-                    _ => free_task(it),
+                    _ => free_dead(it),
                 }
                 it = next;
             }
@@ -1790,7 +1798,7 @@ pub(crate) unsafe fn deactivate_task(t: *mut lean_task_object) {
                 if !v.is_null() {
                     lean_dec(v);
                 }
-                free_task(t);
+                free_dead(t);
             }
         }
     }
