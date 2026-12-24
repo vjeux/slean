@@ -331,33 +331,34 @@ pub fn node_to_array(n: &Node) -> LArray<Sigma> {
     });
     a
 }
-fn fold_m_obj(inst: &Monad<Obj>, f: Closure, init: Obj, t: &Obj) -> Obj {
-    let items = crate::data::monad::pair_items(pairs(t));
-    Dict::new(inst).fold_with(
-        items,
-        0,
-        init,
-        vec![f.into_obj()],
-        crate::data::monad::step_kv,
-    )
+/// `RBNode.foldM f b t`: the left subtree, the node's own pair, the right subtree.
+fn fold_entries(d: &Dict, f: &Obj, b: Obj, t: &Obj) -> Obj {
+    if raw::is_leaf(t) {
+        return d.pure(b);
+    }
+    let (_, l, k, v, r) = raw::node_ref(t);
+    let caps = vec![d.inst(), f.clone(), k.clone(), v.clone(), r.clone()];
+    d.bind_with(fold_entries(d, f, b, l), caps, |c, b| {
+        let (k, v) = (c[2].take(), c[3].take());
+        let x = Closure::cast_ref(&c[1]).apply3(b, k, v);
+        let caps = vec![c[0].clone(), c[1].clone(), c[4].take()];
+        Dict::of(&c[0]).bind_with(x, caps, |c, b| {
+            fold_entries(&Dict::of(&c[0]), &c[1], b, &c[2])
+        })
+    })
 }
 /// `RBNode.foldM f init t`.
 #[lean_obj::lean_export("Lean.RBNode.foldM", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn fold_m(inst: Monad<Obj>, f: Obj, init: Obj, t: Node) -> Obj {
-    let f = Closure::from_obj(f);
-    fold_m_obj(&inst, f, init, t.as_obj())
+    fold_entries(&Dict::new(&inst), &f, init, t.as_obj())
 }
-/// `RBNode.forM f t`.
+/// `RBNode.forM f t`: `foldM`'s walk over nothing.
 #[lean_obj::lean_export("Lean.RBNode.forM", erased = [0, 1, 2], red_arg(x3, x4, x5))]
 pub fn for_m(inst: Monad<Obj>, f: Obj, t: Node) -> Obj {
-    let items = crate::data::monad::pair_items(pairs(t.as_obj()));
-    Dict::new(&inst).fold_with(
-        items,
-        0,
-        Obj::boxed(0),
-        vec![f],
-        crate::data::monad::step_kv_unit,
-    )
+    let f = Closure::from_fn_with([f], 3, |c, mut a| {
+        Closure::from_obj(c[0].take()).into_apply2(a[1].take(), a[2].take())
+    });
+    fold_m(inst, f.into_obj(), Obj::boxed(0), t)
 }
 
 /// `ForInStep.yield b`.
@@ -581,16 +582,12 @@ pub fn map_rev_fold(_cmp: &Obj, f: Obj, init: Obj, t: Obj) -> Obj {
 /// `RBMap.foldM f init t`.
 #[lean_obj::lean_export("Lean.RBMap.foldM", erased = [0, 1, 2, 4], boxed, red_arg(x5, x6, x7, x8))]
 pub fn map_fold_m(_cmp: &Obj, inst: Monad<Obj>, f: Obj, init: Obj, t: Obj) -> Obj {
-    let _cmp = Closure::cast_ref(_cmp);
-    let f = Closure::from_obj(f);
-    fold_m_obj(&inst, f, init, &t)
+    fold_m(inst, f, init, Node::from_obj(t))
 }
 /// `RBMap.forM f t`: `t.foldM (fun _ k v => f k v) ⟨⟩`.
 #[lean_obj::lean_export("Lean.RBMap.forM", erased = [0, 1, 3], boxed, red_arg(x4, x5, x6))]
 pub fn map_for_m(_cmp: &Obj, inst: Monad<Obj>, f: Obj, t: Obj) -> Obj {
-    let _cmp = Closure::cast_ref(_cmp);
-    let f = Closure::from_obj(f);
-    for_m(inst, f.into_obj(), Node::from_obj(t))
+    for_m(inst, f, Node::from_obj(t))
 }
 /// `RBMap.isEmpty t`.
 #[lean_obj::lean_export("Lean.RBMap.isEmpty", erased = [0, 1], boxed, red_arg(x3 borrowed), red_arg_boxed)]

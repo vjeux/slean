@@ -9,6 +9,7 @@ use lean_types::init::prelude::{BEq, Hashable, Inhabited, Monad};
 use lean_types::lean::data::persistent_hash_map::{Node, PersistentHashMap, Stats, StatsApi};
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_init::core_data::init::data::array::basic::{array_foldl_m, array_map_m_unsafe};
 use slean_rt::containers::key::{Instances, KeyOps};
 use slean_rt::containers::phash_map::raw;
 
@@ -468,68 +469,64 @@ fn to_array_obj(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: PMap) -> LArray<Prod<
         |acc: LArray<Prod<Obj, Obj>>, k, v| acc.push(pair(k.clone(), v.clone())),
     )
 }
-/// The entries of a node, in `foldl`'s order, one level: what `foldlMAux` visits.
-enum Item {
-    Pair(Obj, Obj),
-    Node(Obj),
-}
-
-fn items(n: &Obj) -> Vec<Item> {
+/// `foldlMAux f n acc`: a collision node's entries one after the other, or `Array.foldlM` over a node's.
+fn foldl_node(inst: &Monad<Obj>, f: &Obj, n: &Obj, acc: Obj) -> Obj {
     let c = n.ctor().expect("a node");
+    let xs = LArray::<Obj>::cast_ref(c.field(0));
     if c.tag() == 1 {
-        let ks = LArray::<Obj>::cast_ref(c.field(0));
-        let vs = LArray::<Obj>::cast_ref(c.field(1));
-        return ks
-            .iter()
-            .zip(vs.iter())
-            .map(|(k, v)| Item::Pair(k.clone(), v.clone()))
-            .collect();
+        return foldl_collision(inst, f, xs, LArray::cast_ref(c.field(1)), 0, acc);
     }
-    LArray::<Obj>::cast_ref(c.field(0))
-        .iter()
-        .filter_map(|e| {
-            if e.unbox() == Some(2) {
-                return None;
-            }
-            let c = e.ctor().expect("an entry");
-            Some(if c.tag() == 0 {
-                Item::Pair(c.field(0).clone(), c.field(1).clone())
-            } else {
-                Item::Node(c.field(0).clone())
-            })
-        })
-        .collect()
-}
-
-/// A node's items as Lean values for [`Dict::fold`]: a pair as a two-field constructor of tag 0, a
-/// child node as `Entry.ref` (tag 1).
-fn item_objs(n: &Obj) -> LArray<Obj> {
-    LArray::from_vec(
-        items(n)
-            .into_iter()
-            .map(|i| match i {
-                Item::Pair(k, v) => lean_types::Prod::<Obj, Obj>::new(k, v).into_obj(),
-                Item::Node(c) => Obj::new_ctor(1, [c], 0).finish(),
-            })
-            .collect(),
+    let entry = Closure::from_fn_with([inst.as_obj().clone(), f.clone()], 2, |c, mut a| {
+        let (acc, inst) = (a[0].take(), Monad::cast_ref(&c[0]));
+        let Some(e) = a[1].ctor() else {
+            return Dict::new(inst).pure(acc);
+        };
+        match e.tag() {
+            0 => Closure::cast_ref(&c[1]).apply3(acc, e.field(0).clone(), e.field(1).clone()),
+            _ => foldl_node(inst, &c[1], e.field(0), acc),
+        }
+    });
+    let n = Nat::small(xs.len());
+    array_foldl_m(
+        inst.clone(),
+        entry.into_obj(),
+        acc,
+        xs.clone(),
+        &Nat::small(0),
+        &n,
     )
 }
 
-fn foldlm_node(d: &Dict, f: Obj, n: &Obj, acc: Obj) -> Obj {
-    fn step(d: &Dict, c: &[Obj], acc: Obj, item: &Obj) -> Obj {
-        let e = item.ctor().expect("an item");
-        if e.tag() == 0 {
-            Closure::cast_ref(&c[0]).apply3(acc, e.field(0).clone(), e.field(1).clone())
-        } else {
-            foldlm_node(d, c[0].clone(), e.field(0), acc)
-        }
-    }
-    d.fold_with(item_objs(n), 0, acc, vec![f], step)
+/// `foldlMAux.traverse f keys vals i acc`
+fn foldl_collision(
+    inst: &Monad<Obj>,
+    f: &Obj,
+    keys: &LArray<Obj>,
+    vals: &LArray<Obj>,
+    i: usize,
+    acc: Obj,
+) -> Obj {
+    let d = Dict::new(inst);
+    // (as many values as keys: the node has a proof of it)
+    let (Some(k), Some(v)) = (keys.get(i), vals.get(i)) else {
+        return d.pure(acc);
+    };
+    let x = Closure::cast_ref(f).apply3(acc, k.clone(), v.clone());
+    let (ks, vs) = (keys.clone().into_obj(), vals.clone().into_obj());
+    d.bind_with(x, vec![d.inst(), f.clone(), ks, vs], move |c, acc| {
+        let (inst, ks, vs) = (
+            Monad::cast_ref(&c[0]),
+            LArray::cast_ref(&c[2]),
+            LArray::cast_ref(&c[3]),
+        );
+        foldl_collision(inst, &c[1], ks, vs, i + 1, acc)
+    })
 }
+
 /// `foldlMAux f n acc`.
 #[lean_obj::lean_export("Lean.PersistentHashMap.foldlMAux", erased = [0, 2, 3, 4], red_arg(x1, x5, x6, x7))]
 pub fn foldl_m_aux(inst: Monad<Obj>, f: Obj, n: PNode, acc: Obj) -> Obj {
-    foldlm_node(&Dict::new(&inst), f, n.as_obj(), acc)
+    foldl_node(&inst, &f, n.as_obj(), acc)
 }
 /// `foldlM map f init`.
 #[lean_obj::lean_export("Lean.PersistentHashMap.foldlM", erased = [0, 2, 3, 4], boxed, red_arg(x1, x7, x8, x9))]
@@ -541,7 +538,7 @@ pub fn foldl_m(
     f: Obj,
     init: Obj,
 ) -> Obj {
-    foldlm_node(&Dict::new(&inst), f, map.as_obj(), init)
+    foldl_node(&inst, &f, map.as_obj(), init)
 }
 /// `forM map f`: `map.foldlM (fun _ => f) ⟨⟩`.
 #[lean_obj::lean_export("Lean.PersistentHashMap.forM", erased = [0, 2, 3], boxed, red_arg(x1, x6, x7))]
@@ -551,7 +548,7 @@ pub fn for_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, map: PMap
         let k = args.pop().unwrap();
         Closure::from_obj(c[0].take()).into_apply2(k, v)
     });
-    foldlm_node(&Dict::new(&inst), g.into_obj(), map.as_obj(), Obj::boxed(0))
+    foldl_node(&inst, g.as_obj(), map.as_obj(), Obj::boxed(0))
 }
 
 /// `collectStats n stats depth`.
@@ -663,42 +660,7 @@ pub fn map_values<K: Value, V: Value, W: Value>(
     PersistentHashMap::from_obj(root)
 }
 
-/// The entries of a node in `foldl`'s order, as `(key, value)` pairs.
-fn collect_pairs(n: &Obj, out: &mut Vec<Obj>) {
-    for item in items(n) {
-        match item {
-            Item::Pair(k, v) => out.push(lean_types::Prod::<Obj, Obj>::new(k, v).into_obj()),
-            Item::Node(c) => collect_pairs(&c, out),
-        }
-    }
-}
-
-/// `forIn map init f` from pair `i` (`ForInStep.done s` is constructor 0, `.yield s` 1): the
-/// continuation's Lean values are its captures (spec 003 FR13).
-fn for_in_from(d: &Dict, items: LArray<Obj>, i: usize, acc: Obj, f: Obj) -> Obj {
-    let Some(kv) = items.get(i).cloned() else {
-        return d.pure(acc);
-    };
-    let r = Closure::cast_ref(&f).apply2(kv, acc);
-    d.bind_with(r, vec![d.inst(), items.into_obj(), f], move |c, step| {
-        let s = step.ctor().expect("ForInStep");
-        let d = Dict::of(&c[0]);
-        if s.tag() == 0 {
-            d.pure(s.field(0).clone())
-        } else {
-            for_in_from(
-                &d,
-                LArray::from_obj(c[1].take()),
-                i + 1,
-                s.field(0).clone(),
-                c[2].take(),
-            )
-        }
-    })
-}
-
-/// `PersistentHashMap.forIn map init f`: `foldlM` in `ExceptT σ m`, stopping at the first
-/// `.done s` with `s`.
+/// `PersistentHashMap.forIn map init f`: `foldlM` in `ExceptT σ m`, whose exception is the state that a `.done` ends with.
 #[lean_obj::lean_export("Lean.PersistentHashMap.forIn", erased = [0, 1, 2, 3], boxed, red_arg(x6, x7 borrowed, x8, x9), red_arg_boxed)]
 pub fn for_in(
     _beq: &BEq<Obj>,
@@ -708,99 +670,84 @@ pub fn for_in(
     init: Obj,
     f: Obj,
 ) -> Obj {
-    let mut pairs = Vec::new();
-    collect_pairs(map.as_obj(), &mut pairs);
-    for_in_from(&Dict::new(&inst), LArray::from_vec(pairs), 0, init, f)
+    let step = Closure::from_fn_with([inst.as_obj().clone(), f], 3, |c, mut a| {
+        let kv = pair(a[1].take(), a[2].take()).into_obj();
+        let x = Closure::from_obj(c[1].take()).into_apply2(kv, a[0].take());
+        // `intoError`: `.done s` is `.error s`, `.yield s` is `.ok s`
+        let into_error = |s: Obj| {
+            let s = s.ctor().expect("ForInStep");
+            Obj::new_ctor(s.tag(), [s.field(0).clone()], 0).finish()
+        };
+        Dict::of(&c[0]).map(into_error, x)
+    });
+    let in_except = slean_init::core_data::init::control::except::inst_monad(inst.clone());
+    let x = foldl_node(&in_except, step.as_obj(), map.as_obj(), init);
+    let d = Dict::new(&inst);
+    d.bind_with(x, vec![d.inst()], |c, result| {
+        let s = result.ctor().expect("Except").field(0).clone();
+        Dict::of(&c[0]).pure(s)
+    })
 }
 
-/// The values of a node in `mapMAux`'s order: a collision node's values, an entries node's
-/// entries left to right (a child node's values in place of its reference).
-fn collect_values(n: &Obj, out: &mut Vec<Obj>) {
+/// `mapMAux f n`: a collision node's values (`Array.mapM'`), or a node's entries (`Array.mapM`), in the node's shape.
+fn map_node_m(inst: &Monad<Obj>, f: &Obj, n: &Obj) -> Obj {
     let c = n.ctor().expect("a node");
     if c.tag() == 1 {
-        out.extend(LArray::<Obj>::cast_ref(c.field(1)).iter().cloned());
-        return;
+        let vals = LArray::<Obj>::cast_ref(c.field(1));
+        let out = LArray::with_capacity(vals.len());
+        let caps = vec![inst.as_obj().clone(), c.field(0).clone()];
+        return Dict::new(inst).bind_with(map_collision(inst, f, vals, out), caps, |c, vals| {
+            Dict::of(&c[0]).pure(Obj::new_ctor(1, [c[1].take(), vals], 0).finish())
+        });
     }
-    for e in LArray::<Obj>::cast_ref(c.field(0)).iter() {
-        if e.unbox() == Some(2) {
-            continue;
-        }
-        let ec = e.ctor().expect("an entry");
-        if ec.tag() == 0 {
-            out.push(ec.field(1).clone());
-        } else {
-            collect_values(ec.field(0), out);
-        }
-    }
+    let entry = Closure::from_fn_with([inst.as_obj().clone(), f.clone()], 1, |c, mut a| {
+        let (e, inst) = (a[0].take(), Monad::cast_ref(&c[0]));
+        let Some(fields) = e.ctor() else {
+            return Dict::new(inst).pure(e);
+        };
+        let x = match fields.tag() {
+            0 => Closure::cast_ref(&c[1]).apply1(fields.field(1).clone()),
+            _ => map_node_m(inst, &c[1], fields.field(0)),
+        };
+        Dict::new(inst).bind_with(x, vec![c[0].clone(), e.clone()], |c, v| {
+            let e = c[1].ctor().expect("an entry");
+            let e = match e.tag() {
+                0 => Obj::new_ctor(0, [e.field(0).clone(), v], 0),
+                _ => Obj::new_ctor(1, [v], 0),
+            };
+            Dict::of(&c[0]).pure(e.finish())
+        })
+    });
+    let es = LArray::from_obj(c.field(0).clone());
+    let x = array_map_m_unsafe(inst.clone(), entry.into_obj(), es);
+    Dict::new(inst).bind_with(x, vec![inst.as_obj().clone()], |c, es| {
+        Dict::of(&c[0]).pure(Obj::new_ctor(0, [es], 0).finish())
+    })
 }
 
-/// `n` with its values replaced, in `collect_values`' order, by the next of `vals`.
-fn rebuild_values(n: &Obj, vals: &mut std::slice::Iter<'_, Obj>) -> Obj {
-    fn next(vals: &mut std::slice::Iter<'_, Obj>) -> Obj {
-        vals.next().expect("a mapped value").clone()
-    }
-    let c = n.ctor().expect("a node");
-    if c.tag() == 1 {
-        let vs: Vec<Obj> = LArray::<Obj>::cast_ref(c.field(1))
-            .iter()
-            .map(|_| next(vals))
-            .collect();
-        return Obj::new_ctor(1, [c.field(0).clone(), LArray::from_vec(vs).into_obj()], 0).finish();
-    }
-    let mut es = Vec::new();
-    for e in LArray::<Obj>::cast_ref(c.field(0)).iter() {
-        if e.unbox() == Some(2) {
-            es.push(e.clone());
-            continue;
-        }
-        let ec = e.ctor().expect("an entry");
-        if ec.tag() == 0 {
-            es.push(Obj::new_ctor(0, [ec.field(0).clone(), next(vals)], 0).finish());
-        } else {
-            es.push(Obj::new_ctor(1, [rebuild_values(ec.field(0), vals)], 0).finish());
-        }
-    }
-    Obj::new_ctor(0, [LArray::from_vec(es).into_obj()], 0).finish()
-}
-
-/// `f items[i]` pushed onto `acc`; past the end, the map rebuilt from `acc` in its own shape.
-fn map_m_from(d: &Dict, items: LArray<Obj>, i: usize, acc: LArray<Obj>, f: Obj, pm: Obj) -> Obj {
-    let Some(x) = items.get(i).cloned() else {
-        let vals: Vec<Obj> = acc.iter().cloned().collect();
-        return d.pure(rebuild_values(&pm, &mut vals.iter()));
+/// `vals.mapM' f`, from the value that `out` has room for next.
+fn map_collision(inst: &Monad<Obj>, f: &Obj, vals: &LArray<Obj>, out: LArray<Obj>) -> Obj {
+    let d = Dict::new(inst);
+    let Some(v) = vals.get(out.len()) else {
+        return d.pure(out.into_obj());
     };
-    let r = Closure::cast_ref(&f).apply1(x);
-    d.bind_with(
-        r,
-        vec![d.inst(), items.into_obj(), acc.into_obj(), f, pm],
-        move |c, y| {
-            let d = Dict::of(&c[0]);
-            let acc = LArray::<Obj>::from_obj(c[2].take()).push(y);
-            map_m_from(
-                &d,
-                LArray::from_obj(c[1].take()),
-                i + 1,
-                acc,
-                c[3].take(),
-                c[4].take(),
-            )
-        },
-    )
+    let x = Closure::cast_ref(f).apply1(v.clone());
+    let caps = vec![d.inst(), f.clone(), vals.clone().into_obj(), out.into_obj()];
+    d.bind_with(x, caps, |c, v| {
+        let out = LArray::<Obj>::from_obj(c[3].take()).push(v);
+        map_collision(Monad::cast_ref(&c[0]), &c[1], LArray::cast_ref(&c[2]), out)
+    })
 }
 
 /// `PersistentHashMap.mapM pm f`: `{ root := ← mapMAux f pm.root }`, the values mapped in
 /// order and the map's shape kept.
 #[lean_obj::lean_export("Lean.PersistentHashMap.mapM", erased = [0, 1, 2, 3], boxed, red_arg(x4, x7, x8))]
 pub fn map_m(inst: Monad<Obj>, _beq: &BEq<Obj>, _hash: &Hashable<Obj>, pm: PMap, f: Obj) -> Obj {
-    let mut vals = Vec::new();
-    collect_values(pm.as_obj(), &mut vals);
-    map_m_from(
-        &Dict::new(&inst),
-        LArray::from_vec(vals),
-        0,
-        LArray::new(),
-        f,
-        pm.into_obj(),
+    let d = Dict::new(&inst);
+    d.bind_with(
+        map_node_m(&inst, &f, pm.as_obj()),
+        vec![d.inst()],
+        |c, root| Dict::of(&c[0]).pure(root),
     )
 }
 
@@ -819,17 +766,7 @@ pub fn map_m_aux(
     f: Obj,
     n: lean_types::lean::data::persistent_hash_map::Node<Obj, Obj>,
 ) -> Obj {
-    let n = n.into_obj();
-    let mut vals = Vec::new();
-    collect_values(&n, &mut vals);
-    map_m_from(
-        &Dict::new(&inst),
-        LArray::from_vec(vals),
-        0,
-        LArray::new(),
-        f,
-        n,
-    )
+    map_node_m(&inst, &f, n.as_obj())
 }
 
 /// `instance : ForIn m (PersistentHashMap α β) (α × β) := ⟨PersistentHashMap.forIn⟩` (the

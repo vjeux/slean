@@ -4,9 +4,11 @@ use crate::core_data::init::data::format::basic::bracket_fill;
 use crate::core_data::init::data::list::control::for_in_step;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::init::core::{ForInStep, ForInStepApi as _};
 use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::data::repr::{Repr, ReprApi};
 use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
+use lean_types::{Option as LOption, OptionApi as _, Prod, ProdApi as _};
 
 /// `Array.append as bs`: `bs` pushed onto `as`.
 #[lean_obj::lean_export("Array.append", erased = [0], boxed, red_arg(x1, x2 borrowed), red_arg_boxed)]
@@ -130,7 +132,14 @@ pub fn array_foldl_m_unsafe_fold(
 }
 
 /// `Array.foldlM f init as start stop` (`foldlMUnsafe`): the bounds clamped as Lean's do.
-fn foldl_m(inst: Monad<Obj>, f: Obj, init: Obj, xs: LArray<Obj>, start: &Nat, stop: &Nat) -> Obj {
+pub fn array_foldl_m(
+    inst: Monad<Obj>,
+    f: Obj,
+    init: Obj,
+    xs: LArray<Obj>,
+    start: &Nat,
+    stop: &Nat,
+) -> Obj {
     let n = xs.len();
     let start = start.to_small().unwrap_or(usize::MAX);
     let stop = stop.to_small().unwrap_or(usize::MAX);
@@ -184,13 +193,97 @@ pub fn array_foldr_m_unsafe_fold(
     foldr_fold(inst.into_obj(), f, xs, i, stop, b)
 }
 
+/// `Array.foldrM f init as`: from the last element to the first.
+pub fn array_foldr_m(inst: Monad<Obj>, f: Obj, init: Obj, xs: LArray<Obj>) -> Obj {
+    let n = xs.len();
+    foldr_fold(inst.into_obj(), f, xs, n, 0, init)
+}
+
+/// `Array.anyM p as`: `p` on each element until one is `true`.
+pub fn array_any_m(inst: Monad<Obj>, p: Obj, xs: LArray<Obj>) -> Obj {
+    any_from(inst.into_obj(), p, xs, 0)
+}
+
+/// `anyMUnsafe.any`, from the `i`th element on.
+fn any_from(inst: Obj, p: Obj, xs: LArray<Obj>, i: usize) -> Obj {
+    let ops = Ops { inst };
+    let Some(a) = xs.get(i).cloned() else {
+        return ops.pure(Obj::boxed(0));
+    };
+    let x = Closure::cast_ref(&p).apply1(a);
+    let caps = vec![
+        ops.inst.clone(),
+        p,
+        xs.into_obj(),
+        Nat::small(i + 1).into_obj(),
+    ];
+    let k = Closure::from_fn_with(caps, 1, |c, args| {
+        if args[0].unbox() == Some(1) {
+            return Ops { inst: c[0].take() }.pure(Obj::boxed(1));
+        }
+        let (inst, p, xs) = (c[0].take(), c[1].take(), LArray::from_obj(c[2].take()));
+        any_from(inst, p, xs, usize_of(&c[3]))
+    });
+    ops.bind(x, k)
+}
+
+/// `Array.findSomeM? f as`: `for a in as do match (← f a) with | some b => return some b | _ => pure ⟨⟩`, then `return none`.
+/// The loop's state is what is returned from inside it, if anything.
+pub fn array_find_some_m_q(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>) -> Obj {
+    let state = |r: LOption<Obj>| Prod::<Obj, Obj>::new(r.into_obj(), Obj::boxed(0)).into_obj();
+    let body = Closure::from_fn_with(vec![inst.as_obj().clone(), f], 3, move |c, mut args| {
+        let x = Closure::from_obj(c[1].take()).into_apply1(args[0].take());
+        let k = Closure::from_fn_with(vec![c[0].clone()], 1, move |c, mut args| {
+            let r = args[0].take();
+            let step = match LOption::<Obj>::cast_ref(&r).get().is_some() {
+                true => ForInStep::done(state(LOption::some(r))),
+                false => ForInStep::r#yield(state(LOption::none())),
+            };
+            Ops { inst: c[0].take() }.pure(step.into_obj())
+        });
+        Ops { inst: c[0].take() }.bind(x, k)
+    });
+    let ops = Ops::of(inst.clone());
+    let done = array_for_in_prime_unsafe(inst, xs, state(LOption::none()), body.into_obj());
+    let k = Closure::from_fn_with(vec![ops.inst.clone()], 1, |c, args| {
+        let r = LOption::<Obj>::cast_ref(Prod::<Obj, Obj>::cast_ref(&args[0]).fst()).get();
+        Ops { inst: c[0].take() }.pure(r.cloned().unwrap_or(Obj::boxed(0)))
+    });
+    ops.bind(done, k)
+}
+
+/// `Array.findSomeRevM? f as`: `f` on each element from the last until one is `some`.
+pub fn array_find_some_rev_m_q(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>) -> Obj {
+    let n = xs.len();
+    find_some_rev_from(inst.into_obj(), f, xs, n)
+}
+
+/// `findSomeRevM?.find`: over the first `i` elements.
+fn find_some_rev_from(inst: Obj, f: Obj, xs: LArray<Obj>, i: usize) -> Obj {
+    let ops = Ops { inst };
+    let Some(i) = i.checked_sub(1) else {
+        return ops.pure(LOption::<Obj>::none().into_obj());
+    };
+    let x = Closure::cast_ref(&f).apply1(xs.as_slice()[i].clone());
+    let caps = vec![ops.inst.clone(), f, xs.into_obj(), Nat::small(i).into_obj()];
+    let k = Closure::from_fn_with(caps, 1, |c, mut args| {
+        let r = args[0].take();
+        if LOption::<Obj>::cast_ref(&r).get().is_some() {
+            return Ops { inst: c[0].take() }.pure(r);
+        }
+        let (inst, f, xs) = (c[0].take(), c[1].take(), LArray::from_obj(c[2].take()));
+        find_some_rev_from(inst, f, xs, usize_of(&c[3]))
+    });
+    ops.bind(x, k)
+}
+
 /// `Array.forM f as start stop`: `as.foldlM (fun _ => f) ⟨⟩ start stop`.
 #[lean_obj::lean_export("Array.forM", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5 borrowed, x6 borrowed), red_arg_boxed)]
 pub fn array_for_m(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>, start: &Nat, stop: &Nat) -> Obj {
     let g = Closure::from_fn_with(vec![f], 2, |c, mut args| {
         Closure::from_obj(c[0].take()).into_apply1(args.remove(1))
     });
-    foldl_m(inst, g.into_obj(), Obj::boxed(0), xs, start, stop)
+    array_foldl_m(inst, g.into_obj(), Obj::boxed(0), xs, start, stop)
 }
 
 /// `Array.filterM p as start stop`: the elements of `as[start:stop]` whose `p` is `true`.
@@ -210,7 +303,7 @@ pub fn array_filter_m(inst: Monad<Obj>, p: Obj, xs: LArray<Obj>, start: &Nat, st
         });
         ops.bind(x, k)
     });
-    foldl_m(
+    array_foldl_m(
         inst,
         g.into_obj(),
         LArray::<Obj>::new().into_obj(),

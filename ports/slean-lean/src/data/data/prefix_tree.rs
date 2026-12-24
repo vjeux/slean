@@ -163,28 +163,27 @@ pub(crate) fn find_longest_prefix_by<'t, 'k>(
 
 /// `foldMatchingM.fold t d`: the node's value, then the children in key order.
 fn fold_node(d: &Dict, f: &Obj, t: &Obj, acc: Obj) -> Obj {
-    fn step(d: &Dict, c: &[Obj], acc: Obj, child: &Obj) -> Obj {
-        fold_node(d, &c[0], child, acc)
-    }
     let (v, m) = fields(t);
-    let x = if is_some(v) {
-        let b = v.ctor().unwrap().field(0).clone();
-        Closure::cast_ref(f).apply2(b, acc)
-    } else {
-        d.pure(acc)
+    let x = match v.ctor() {
+        Some(v) => Closure::cast_ref(f).apply2(v.field(0).clone(), acc),
+        None => d.pure(acc),
     };
-    let children: Vec<Obj> = tmap::foldl(m, Vec::new(), |mut cs, _, c| {
-        cs.push(c.clone());
-        cs
-    });
-    let caps = vec![
-        d.inst(),
-        f.clone(),
-        lean_obj::LArray::from_vec(children).into_obj(),
-    ];
-    d.bind_with(x, caps, |c, acc| {
-        let children = lean_obj::LArray::<Obj>::from_obj(c[2].take());
-        Dict::of(&c[0]).fold_with(children, 0, acc, vec![c[1].take()], step)
+    d.bind_with(x, vec![d.inst(), f.clone(), m.clone()], |c, acc| {
+        fold_children(&Dict::of(&c[0]), &c[1], &c[2], acc)
+    })
+}
+/// `m.foldlM (init := acc) fun d _ t => fold t d` (`Impl.foldlM`): the left subtree, the node's own child, the right subtree.
+fn fold_children(d: &Dict, f: &Obj, m: &Obj, acc: Obj) -> Obj {
+    let Some((_, child, l, r)) = tmap::node_ref(m) else {
+        return d.pure(acc);
+    };
+    let caps = vec![d.inst(), f.clone(), child.clone(), r.clone()];
+    d.bind_with(fold_children(d, f, l, acc), caps, |c, acc| {
+        let d = Dict::of(&c[0]);
+        let caps = vec![c[0].clone(), c[1].clone(), c[3].take()];
+        d.bind_with(fold_node(&d, &c[1], &c[2], acc), caps, |c, acc| {
+            fold_children(&Dict::of(&c[0]), &c[1], &c[2], acc)
+        })
     })
 }
 /// `foldMatchingM cmp t k init f`: the values under the node of `k`, or `pure init` when it is

@@ -49,6 +49,27 @@ impl Dict {
         self.pure.apply2(Obj::boxed(0), a)
     }
 
+    /// `f <$> x`, for a function `f` that holds nothing.
+    pub fn map(&self, f: impl Fn(Obj) -> Obj + Send + Sync + 'static, x: Obj) -> Obj {
+        let f = Closure::from_fn_with([], 1, move |_, mut args| f(args.remove(0)));
+        let map = Monad::<Obj>::cast_ref(&self.inst).to_applicative();
+        let map = Closure::cast_ref(map.to_functor().map());
+        map.apply4(Obj::boxed(0), Obj::boxed(0), f.into_obj(), x)
+    }
+
+    /// `x *> y`: `y` gets `caps` when it's asked for.
+    pub fn seq_right(
+        &self,
+        x: Obj,
+        caps: Vec<Obj>,
+        y: impl Fn(&mut [Obj]) -> Obj + Send + Sync + 'static,
+    ) -> Obj {
+        let y = Closure::from_fn_with(caps, 1, move |c, _| y(c));
+        let then = Monad::<Obj>::cast_ref(&self.inst).to_applicative();
+        let then = Closure::cast_ref(then.to_seq_right().seq_right());
+        then.apply4(Obj::boxed(0), Obj::boxed(0), x, y.into_obj())
+    }
+
     /// `x >>= f`: `f` gets `caps` (the continuation's Lean values), to take or to look at, and the
     /// result.
     pub fn bind_with(
@@ -123,30 +144,4 @@ pub fn step_kv_unit(_: &Dict, c: &[Obj], _: Obj, kv: &Obj) -> Obj {
 /// The fold step `f acc a` (`foldM` of a set or array; `f` the first capture).
 pub fn step_item(_: &Dict, c: &[Obj], acc: Obj, a: &Obj) -> Obj {
     Closure::cast_ref(&c[0]).apply2(acc, a.clone())
-}
-
-/// The fold step `f a`, its accumulator unit (`forM` of a set or array).
-pub fn step_item_unit(_: &Dict, c: &[Obj], _: Obj, a: &Obj) -> Obj {
-    Closure::cast_ref(&c[0]).apply1(a.clone())
-}
-
-/// The right-fold step `f a acc` (`foldrM`; `f` the first capture).
-pub fn step_item_r(_: &Dict, c: &[Obj], acc: Obj, a: &Obj) -> Obj {
-    Closure::cast_ref(&c[0]).apply2(a.clone(), acc)
-}
-
-/// The right-fold step over an `Option`: `pure acc` for `none`, `f a acc` for `some a`.
-pub fn step_opt_item_r(d: &Dict, c: &[Obj], acc: Obj, o: &Obj) -> Obj {
-    match lean_types::Option::<Obj>::cast_ref(o).get() {
-        None => d.pure(acc),
-        Some(a) => Closure::cast_ref(&c[0]).apply2(a.clone(), acc),
-    }
-}
-
-/// The left-fold step over an `Option`: `pure acc` for `none`, `f acc a` for `some a`.
-pub fn step_opt_item(d: &Dict, c: &[Obj], acc: Obj, o: &Obj) -> Obj {
-    match lean_types::Option::<Obj>::cast_ref(o).get() {
-        None => d.pure(acc),
-        Some(a) => Closure::cast_ref(&c[0]).apply2(acc, a.clone()),
-    }
 }

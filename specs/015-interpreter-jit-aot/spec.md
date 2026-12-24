@@ -251,3 +251,9 @@ Three ways out were weighed on Dec 22 and 23, 2026:
 - **No function of such a name at all.** That refuses programs with nothing wrong: one that declares `g._boxed`, where the compiler makes none.
 - **Work out which of the two is meant.** It can't be done. A closure over `g` and one over the program's own `g._boxed` have the same code where that function takes and returns objects, so every rule is wrong for one of them.
 - **An error where there are two** (FR92), in the file that has them and in every module that sees both, with the name to change. Taken by vjeux, Dec 23, 2026; that it holds for two modules with one each as well, by the coordinator on the same day. No constant of 13,756 modules has such a name: those of Lean's library, of Mathlib 4.36.0 and its packages, and of 25 other projects.
+
+### DEC-8 — `native_decide` runs slean's Rust, as everything else does
+
+Lean's functions have a second form in slean, the port in Rust, and what a program calls is that. `native_decide` believes what such a call gives, so a port with another answer than its definition proves something false (`StateRefT'.run'`, which left out a `bind`; spec 002 FR36). Dec 24, 2026: should `native_decide` go another way, through Lean's own definitions compiled, and only everything else through the ports?
+
+vjeux, on that day: "We should run the rust code and be exactly correct". So there is one way for all code, and no setting for another. Where a port's answer isn't its definition's, the port is repaired, with a test that has the value; it isn't taken out so that Lean's code runs, and no list of functions says which to believe.

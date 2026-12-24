@@ -1,9 +1,9 @@
 //! Lean/Data/RBTree.lean: an `RBTree α cmp` is an `RBMap α Unit cmp`.
 
 use super::rb_map::{
-    all_obj, any_obj, depth_obj, erase_obj, find_obj, in_order, insert_obj, pairs, truthy,
+    all_obj, any_obj, depth_obj, erase_obj, find_obj, fold_m as fold_pairs_m, in_order, insert_obj,
+    pairs, truthy,
 };
-use crate::data::monad::Dict;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
@@ -60,22 +60,18 @@ pub fn rev_fold(_cmp: &Obj, f: Obj, init: Obj, t: Obj) -> Obj {
 /// `RBTree.foldM f init t`.
 #[lean_obj::lean_export("Lean.RBTree.foldM", erased = [0, 1, 3], boxed, red_arg(x4, x5, x6, x7))]
 pub fn fold_m(_cmp: &Obj, inst: Monad<Obj>, f: Obj, init: Obj, t: Obj) -> Obj {
-    let _cmp = Closure::cast_ref(_cmp);
-    let items = lean_obj::LArray::from_vec(keys(&t));
-    Dict::new(&inst).fold_with(items, 0, init, vec![f], crate::data::monad::step_item)
+    let f = Closure::from_fn_with([f], 3, |c, mut a| {
+        Closure::from_obj(c[0].take()).into_apply2(a[0].take(), a[1].take())
+    });
+    fold_pairs_m(inst, f.into_obj(), init, Value::from_obj(t))
 }
 /// `RBTree.forM f t`.
 #[lean_obj::lean_export("Lean.RBTree.forM", erased = [0, 2], boxed, red_arg(x3, x4, x5))]
-pub fn for_m(_cmp: &Obj, inst: Monad<Obj>, f: Obj, t: Obj) -> Obj {
-    let _cmp = Closure::cast_ref(_cmp);
-    let items = lean_obj::LArray::from_vec(keys(&t));
-    Dict::new(&inst).fold_with(
-        items,
-        0,
-        unit(),
-        vec![f],
-        crate::data::monad::step_item_unit,
-    )
+pub fn for_m(cmp: &Obj, inst: Monad<Obj>, f: Obj, t: Obj) -> Obj {
+    let f = Closure::from_fn_with([f], 2, |c, mut a| {
+        Closure::from_obj(c[0].take()).into_apply1(a[1].take())
+    });
+    fold_m(cmp, inst, f.into_obj(), unit(), t)
 }
 /// `RBTree.isEmpty t`.
 #[lean_obj::lean_export("Lean.RBTree.isEmpty", erased = [0], boxed, red_arg(x2 borrowed), red_arg_boxed)]
