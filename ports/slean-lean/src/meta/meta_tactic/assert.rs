@@ -226,7 +226,7 @@ fn find_max_fvar(m: &mut MetaM<'_>, e: &Expr, last: &mut LocalDecl) -> MetaResul
             _ => {
                 if e.has_fvar() || e.has_expr_mvar() {
                     // `forEach'` visits the children left to right.
-                    let mut children = children_of(&e);
+                    let mut children = crate::data::util::for_each_expr::children_of(&e);
                     children.reverse();
                     stack.extend(children);
                 }
@@ -234,27 +234,6 @@ fn find_max_fvar(m: &mut MetaM<'_>, e: &Expr, last: &mut LocalDecl) -> MetaResul
         }
     }
     Ok(())
-}
-
-fn children_of(e: &Expr) -> Vec<Expr> {
-    match e.view() {
-        ExprView::ForallE {
-            binder_type, body, ..
-        }
-        | ExprView::Lam {
-            binder_type, body, ..
-        } => vec![binder_type.clone(), body.clone()],
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => vec![r#type.clone(), value.clone(), body.clone()],
-        ExprView::App { r#fn, arg } => vec![r#fn.clone(), arg.clone()],
-        ExprView::Mdata { expr, .. } => vec![expr.clone()],
-        ExprView::Proj { r#struct, .. } => vec![r#struct.clone()],
-        _ => Vec::new(),
-    }
 }
 
 /// `Hypothesis`.

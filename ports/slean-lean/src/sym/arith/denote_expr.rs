@@ -257,18 +257,26 @@ pub mod dict {
                         Some(i) => i,
                         None => app(cl(SEMIRING_OF_NAT.get(), &[u]), &[ty, sr, n]),
                     };
-                    let e = app(cl(OF_NAT_OF_NAT.get(), &[u]), &[ty, n, &inst]);
-                    if int_of(&c[0]) < Int::from_i64(0) {
+                    // `let ofNatInst ← .. pure inst ..`
+                    d.bind(d.pure(inst.into_obj()), c.to_vec(), |d, c, inst| {
+                        let (u, ty, n) = (
+                            Level::cast_ref(&c[1]),
+                            Expr::cast_ref(&c[2]),
+                            Expr::cast_ref(&c[4]),
+                        );
+                        let e = app(
+                            cl(OF_NAT_OF_NAT.get(), &[u]),
+                            &[ty, n, Expr::cast_ref(&inst)],
+                        );
+                        if int_of(&c[0]) >= Int::from_i64(0) {
+                            return d.pure(e.into_obj());
+                        }
                         let f = getter(d, Kind::Ring, F::Neg);
                         d.bind(f, vec![e.into_obj()], |d, c, f| {
-                            d.pure(
-                                Expr::app(Expr::from_obj(f), Expr::cast_ref(&c[0]).clone())
-                                    .into_obj(),
-                            )
+                            let e = Expr::cast_ref(&c[0]).clone();
+                            d.pure(Expr::app(Expr::from_obj(f), e).into_obj())
                         })
-                    } else {
-                        d.pure(e.into_obj())
-                    }
+                    })
                 },
             )
         })

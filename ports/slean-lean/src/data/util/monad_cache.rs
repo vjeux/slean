@@ -992,8 +992,13 @@ pub fn msct_lift_with(
     let run_in_base = kn(vec![s.clone()], 2, |c, mut a| {
         Closure::from_obj(a[1].take()).into_apply1(c[0].take())
     });
-    let x = Closure::from_obj(f).into_apply1(run_in_base);
-    st_lift(&Dict::new(&inst), x, s)
+    // `do let s ← get; liftM (f ..)`: `get` is `pure (s, s)`
+    let d = Dict::new(&inst);
+    let get = d.pure(pair(s.clone(), s));
+    d.bind_with(get, vec![d.inst(), f, run_in_base], |c, p| {
+        let x = Closure::from_obj(c[1].take()).into_apply1(c[2].take());
+        st_lift(&Dict::of(&c[0]), x, both(p).1)
+    })
 }
 
 /// `restoreM x _ := do let (a, s) ← liftM x; set s; pure a` (`_aux_3`).
@@ -1003,12 +1008,18 @@ pub fn msct_restore_m(
     _h: &Hashable<Obj>,
     inst: Monad<Obj>,
     x: Obj,
-    _s: Cache,
+    s: Cache,
 ) -> Obj {
     let d = Dict::new(&inst);
+    let x = st_lift(&d, x, s.into_obj());
     d.bind_with(x, vec![d.inst()], |c, p| {
-        let (a, s) = both(p);
-        Dict::of(&c[0]).pure(pair(a, s))
+        // (what `x` gives is a pair of its own: the value and the state to go on in)
+        let (a, s) = both(both(p).0);
+        let d = Dict::of(&c[0]);
+        let set = d.pure(pair(Obj::boxed(0), s));
+        d.bind_with(set, vec![d.inst(), a], |c, p| {
+            Dict::of(&c[0]).pure(pair(c[1].take(), both(p).1))
+        })
     })
 }
 

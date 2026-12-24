@@ -235,8 +235,13 @@ pub mod generic {
             LArray::from_vec(us).into_obj(),
         ];
         // `if let some info ← getMatcherInfo? declName then …`
-        d.bind_with(inst_env.get_env().clone(), caps, move |c, env| {
-            after_matcher_info(c, env, also_cases_on)
+        let info = crate::meta_match::match_::matcher_info::generic::get_matcher_info_q(
+            inst_monad,
+            inst_env,
+            decl_name.clone(),
+        );
+        d.bind_with(info, caps, move |c, info| {
+            after_matcher_info(c, info, also_cases_on)
         })
     }
 
@@ -249,12 +254,14 @@ pub mod generic {
         LArray::<Level>::cast_ref(&c[5]).iter().cloned().collect()
     }
 
-    fn after_matcher_info(c: &[Obj], env: Obj, also_cases_on: bool) -> Obj {
+    fn after_matcher_info(c: &[Obj], info: Obj, also_cases_on: bool) -> Obj {
         let d = Dict::of(&c[0]);
-        let env = LeanEnvironment::from_obj(env);
         let args = get_app_args(Expr::cast_ref(&c[3]));
         let decl_name = caps_decl_name(c);
-        if let Some(info) = get_matcher_info_core_q(&env, decl_name) {
+        if let Some(info) = lean_types::Option::<MatcherInfo>::cast_ref(&info)
+            .get()
+            .cloned()
+        {
             let r = of_matcher(decl_name, &caps_us(c), info, &args);
             return d.pure(lean_types::Option::from_option(r).into_obj());
         }
@@ -313,12 +320,14 @@ pub mod generic {
                 lean_types::Option::some(Nat::small(0))
             };
         // `info.ctors.toArray.mapM fun ctor => …`, in order.
-        let folded = d.fold_with(
+        let of_ctor =
+            lean_obj::closure::Closure::from_fn_with(c[..3].to_vec(), 1, |c, mut args| {
+                ctor_alt_info(c, args[0].take())
+            });
+        let folded = slean_init::core_data::init::data::array::basic::array_map_m_unsafe(
+            Value::from_obj(c[0].clone()),
+            of_ctor.into_obj(),
             LArray::from_vec(ctors),
-            0,
-            LArray::<AltParamInfo>::new().into_obj(),
-            vec![c[1].clone(), c[2].clone()],
-            ctor_alt_info,
         );
         let caps = vec![
             c[0].clone(),
@@ -361,15 +370,14 @@ pub mod generic {
 
     /// `fun ctor => do let .ctorInfo info ← getConstInfo ctor | panic! …; return { numFields … }`,
     /// appended to the accumulator (captures `[MonadEnv, MonadError]`).
-    fn ctor_alt_info(d: &Dict, caps: &[Obj], acc: Obj, ctor: &Obj) -> Obj {
+    fn ctor_alt_info(c: &mut [Obj], ctor: Obj) -> Obj {
         let get = crate::env::monad_env::get_const_info(
-            Value::from_obj(d.inst()),
-            Value::from_obj(caps[0].clone()),
-            Value::from_obj(caps[1].clone()),
-            Name::cast_ref(ctor).clone(),
+            Value::from_obj(c[0].clone()),
+            Value::from_obj(c[1].take()),
+            Value::from_obj(c[2].take()),
+            Name::from_obj(ctor),
         );
-        d.bind_with(get, vec![d.inst(), acc], |c, ci| {
-            let mut acc: Vec<AltParamInfo> = vec_of_array(&LArray::from_obj(c[1].take()));
+        Dict::of(&c[0]).bind_with(get, vec![c[0].clone()], |c, ci| {
             let ci = ConstantInfo::from_obj(ci);
             let alt = match ci.view() {
                 ConstantInfoView::CtorInfo { val } => {
@@ -390,8 +398,7 @@ pub mod generic {
                     AltParamInfo::mk(Nat::small(0), Nat::small(0), false)
                 }
             };
-            acc.push(alt);
-            Dict::of(&c[0]).pure(LArray::from_vec(acc).into_obj())
+            Dict::of(&c[0]).pure(alt.into_obj())
         })
     }
 }
