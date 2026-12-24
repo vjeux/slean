@@ -4853,7 +4853,8 @@ mod runtime_import_tests {
 
     /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
     /// runtime's panics for `unreachable` and an incomplete case, which its static link binds, as for
-    /// Lean's C backend's objects; no process running compiled code looks them up.
+    /// Lean's C backend's objects, and what its shim starts with ([`aot::compile_modules`]); no process running compiled code
+    /// looks them up.
     const EXECUTABLE_ONLY: &[&str] = &[
         "lean_finalize_task_manager",
         "lean_init_task_manager",
@@ -4864,6 +4865,7 @@ mod runtime_import_tests {
         "lean_mk_string",
         "lean_run_main",
         "lean_setup_args",
+        "slean_note_shim",
     ];
 
     /// spec 015 FR15: every C name the JIT and AOT sources spell out is either in

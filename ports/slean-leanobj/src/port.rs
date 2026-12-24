@@ -219,6 +219,7 @@ pub unsafe fn run_runtime(
     imports: &[InitFn],
     body: fn(u8) -> Option<*mut lean_object>,
 ) -> *mut lean_object {
+    let _runs = slean_base::natives::Initializing::begin();
     if st.runtime.load(Ordering::Relaxed) || defer_now(st, module) {
         return io_ok();
     }
@@ -260,6 +261,7 @@ pub unsafe fn run_meta(
     imports: &[InitFn],
     body: fn(u8) -> Option<*mut lean_object>,
 ) -> *mut lean_object {
+    let _runs = slean_base::natives::Initializing::begin();
     if st.meta.load(Ordering::Relaxed) {
         return io_ok();
     }
@@ -289,6 +291,7 @@ pub unsafe fn run_init(
     imports: &[InitFn],
     own: [InitFn; 2],
 ) -> *mut lean_object {
+    let _runs = slean_base::natives::Initializing::begin();
     if st.init.load(Ordering::Relaxed) || defer_now(st, module) {
         return io_ok();
     }

@@ -526,6 +526,17 @@ impl Translator<'_, '_> {
         Ok(self.b.ins().load(ty, NOTRAP, addr, 0))
     }
 
+    /// Has the constant `f` of this object's computed, if it isn't yet. (One made of literals alone has its value from the start.)
+    fn compute_constant(&mut self, f: &Name) -> Result<(), String> {
+        let Some(c) = self.jit.unit().consts.get(&intern(f)).cloned() else {
+            return Err(format!("{f} is not a constant it defines"));
+        };
+        if let Some(once) = c.once {
+            self.once_local(c.value, once, &c.ty);
+        }
+        Ok(())
+    }
+
     /// `lean_*_once(&value, &cell, init)`: the value, computed by `init` the first time.
     fn once(&mut self, value: ir::Value, cell: DataId, init: FuncId, t: &IrType) -> ir::Value {
         let ty = cl_ty(t);
@@ -653,7 +664,7 @@ pub fn compile_executable_module(
     out: &Path,
     order: Order<'_>,
 ) -> Result<Stats, String> {
-    compile_module(env, info, order, out, None, true)
+    compile_module(env, info, order, out, None, true, None)
 }
 
 /// What says the order in which a module's initializer runs its declarations (spec 015 FR82).
@@ -837,7 +848,7 @@ fn keep_judged(
 }
 
 /// The object of module `info` at `out`; `batch`: what the functions of the batch it compiles in promise
-/// (spec 015 FR24).
+/// (spec 015 FR24); `early`: see [`compile_modules`].
 fn compile_module(
     env: Arc<dyn JitEnv>,
     info: Arc<ModuleInfo>,
@@ -845,6 +856,7 @@ fn compile_module(
     out: &Path,
     batch: Option<Arc<Promises>>,
     executable: bool,
+    early: Option<&[Name]>,
 ) -> Result<Stats, String> {
     let plan = order.plan(&*env, &info)?;
     let isa = super::host_isa(true)?;
@@ -1199,6 +1211,8 @@ fn compile_module(
     if !info.constants_of.is_empty() {
         module_constants_table(&mut jit, &info)?;
     }
+    let tells = early.map(|early| tell_fn(&mut jit, &info, early));
+    let tells = tells.transpose()?;
     let add_heartbeats = jit.define_heartbeats_helper()?;
     let throw = jit.define_throw_helper()?;
     jit.one_meaning()?;
@@ -1224,6 +1238,9 @@ fn compile_module(
     if let Some(id) = throw {
         let s = product.function_symbol(id);
         product.object.symbol_mut(s).weak = true;
+    }
+    if let Some(tells) = tells {
+        run_at_start(&mut product, tells).map_err(|e| format!("{}: {e}", info.name))?;
     }
     if let Some(cie) = cie {
         write_eh_frame(&mut product, cie, &unwind).map_err(|e| format!("{}: {e}", info.name))?;
@@ -1798,6 +1815,76 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 035 FR10: a function that tells slean's library of the shim `info` that a program has within it (`slean_note_shim`): of its
+/// initializer, which the library runs once all of Lean is initialized, and of what computes `early`, its constants of `Init` and
+/// `Std`, once these two are.
+fn tell_fn(jit: &mut Jit, info: &ModuleInfo, early: &[Name]) -> Result<FuncId, String> {
+    let computes = |jit: &mut Jit| {
+        let sig = jit.m().make_signature();
+        let name = "_slean_early_constants";
+        define_c_fn(jit, info, name, Linkage::Local, sig, |t, _| {
+            for f in early {
+                t.compute_constant(f)?;
+            }
+            t.b.ins().return_(&[]);
+            Ok(())
+        })
+    };
+    let early = match early {
+        [] => None,
+        _ => Some(computes(jit)?),
+    };
+    let mut sig = jit.m().make_signature();
+    sig.params.push(AbiParam::new(types::I8).uext());
+    sig.returns.push(AbiParam::new(types::I64));
+    let init = module_init_fn_name(&info.name, None, IrPhases::All);
+    let init = jit.m().declare_function(&init, Linkage::Export, &sig);
+    let init = init.map_err(|e| e.to_string())?;
+    let sig = jit.m().make_signature();
+    let tells = "_slean_tell_of_shim";
+    define_c_fn(jit, info, tells, Linkage::Local, sig, |t, _| {
+        let of = [Some(init), early].map(|f| match f {
+            Some(f) => {
+                let f = t.func_ref(f);
+                t.b.ins().func_addr(types::I64, f)
+            }
+            None => t.b.ins().iconst(types::I64, 0),
+        });
+        t.c_call("slean_note_shim", &[types::I64; 2], types::INVALID, &of);
+        t.b.ins().return_(&[]);
+        Ok(())
+    })
+}
+
+/// Has the program that an ELF object is linked into call the object's function `f` before anything else runs: `main`, what else of
+/// the program's or of its libraries' runs before that, and those libraries' initialization of Lean among it.
+fn run_at_start(product: &mut cranelift_object::ObjectProduct, f: FuncId) -> Result<(), String> {
+    use cranelift_object::object::write::Relocation;
+    use cranelift_object::object::{RelocationEncoding, RelocationFlags, RelocationKind};
+    use cranelift_object::object::{SectionFlags, SectionKind, elf};
+    let symbol = product.function_symbol(f);
+    let object = &mut product.object;
+    // (the dynamic linker runs these before the constructors of the program's libraries; no library can have one)
+    let name = b".preinit_array".to_vec();
+    let section = object.add_section(Vec::new(), name, SectionKind::Data);
+    object.section_mut(section).flags = SectionFlags::Elf {
+        sh_type: elf::SHT_PREINIT_ARRAY,
+        sh_flags: elf::SHF_ALLOC | elf::SHF_WRITE,
+    };
+    let entry = Relocation {
+        offset: object.append_section_data(section, &[0; 8], 8),
+        symbol,
+        addend: 0,
+        flags: RelocationFlags::Generic {
+            kind: RelocationKind::Absolute,
+            encoding: RelocationEncoding::Generic,
+            size: 64,
+        },
+    };
+    let added = object.add_relocation(section, entry);
+    added.map_err(|e| e.to_string())
+}
+
 /// Emits `initialize_<phase><pkg>_<Module>` (`emitInitFn`), which does `steps` after the imports'.
 fn init_fn(
     jit: &mut Jit,
@@ -2149,15 +2236,7 @@ fn module_constants_table(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String
         let sig = jit.m().make_signature();
         let func = define_c_fn(jit, info, &sym, Linkage::Local, sig, |t, _| {
             for d in decls {
-                if !t.jit.unit().consts.contains_key(&intern(d)) {
-                    return Err(format!("{d} is not a constant it defines"));
-                }
-                // (one built from literals has its value from the start)
-                let c = &t.jit.unit().consts[&intern(d)];
-                if let Some(once) = c.once {
-                    let (value, ty) = (c.value, c.ty.clone());
-                    t.once_local(value, once, &ty);
-                }
+                t.compute_constant(d)?;
             }
             t.b.ins().return_(&[]);
             Ok(())
@@ -2189,12 +2268,14 @@ fn module_constants_table(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String
 }
 
 /// Compiles the modules `mods` of `env` into a shim's object files under `dir` (`<Module>.o`), on
-/// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics.
+/// `jobs` threads. Returns the object files, in the order of `mods`, and the total statistics. (`early`, where a program is linked
+/// with them: the constants of `Init` and `Std` in the last of `mods`, the shim's own module, [`tell_fn`].)
 pub fn compile_modules(
     env: Arc<dyn JitEnv>,
     mods: &[Arc<ModuleInfo>],
     dir: &Path,
     jobs: usize,
+    early: Option<&[Name]>,
 ) -> Result<(Vec<PathBuf>, Stats), String> {
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let next = std::sync::atomic::AtomicUsize::new(0);
@@ -2224,7 +2305,9 @@ pub fn compile_modules(
                     let out = dir.join(format!("{}.o", m.name));
                     let r = slean_base::panic::catching(|| {
                         let batch = Some(promises.clone());
-                        compile_module(env.clone(), m.clone(), Order::Files, &out, batch, false)
+                        let early = early.filter(|_| i + 1 == mods.len());
+                        let (env, m) = (env.clone(), m.clone());
+                        compile_module(env, m, Order::Files, &out, batch, false, early)
                     })
                     .unwrap_or_else(|p| {
                         Err(p

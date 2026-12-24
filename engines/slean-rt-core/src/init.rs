@@ -732,6 +732,7 @@ mod stack_tests {
 /// the test binaries of the crates below the binary (build_support/test_link.rs).
 #[unsafe(no_mangle)]
 pub extern "C" fn slean_noop_module_initializer(_builtin: u8) -> crate::lean::lean_obj_res {
+    let _runs = slean_base::natives::Initializing::begin();
     crate::frame::Owned::io_unit().into_raw()
 }
 
