@@ -277,7 +277,11 @@ pub fn capture(
     let cci = ci.to_command_context_info().clone();
     let options = cci.options().clone();
     let ctx_env = cci.env().clone();
-    let parent_decl = ci.parent_decl_q().get().cloned();
+    // Whose proof it is. The info tree of a proof that Lean elaborates on a branch of the environment doesn't say, the
+    // branch does.
+    let branch = ctx_env.async_ctx_q().get().cloned();
+    let of_branch = branch.as_ref().map(|b| b.decl_prefix().clone());
+    let parent_decl = ci.parent_decl_q().get().cloned().or(of_branch);
 
     // The environment the command started from, to elaborate candidates without the
     // declaration being proved (spec 032 FR8).
@@ -373,6 +377,8 @@ pub fn capture(
     });
     match env0_usable {
         Some(e) => {
+            // The branch takes only constants under the theorem's name: a candidate that adds another one fails in the file.
+            let e = e.with_async_ctx_q(ctx_env.async_ctx_q().clone());
             core_state = core_state.with_env(crate::env::environment::set_exporting(e, false));
         }
         None => {
@@ -383,9 +389,19 @@ pub fn capture(
             }
         }
     }
+    // The constants a proof makes on its way are named after its theorem (`omega`'s `t._proof_1_1`): on a branch, counted
+    // from 1 under the branch's own number.
+    let theorem = parent_decl.clone().unwrap_or_else(Name::anonymous);
+    let mut names = crate::env::core_m::decl_name_gen_of_prefix(theorem);
+    if branch.is_some() {
+        names = crate::env::core_m::decl_name_gen_mk_child(names)
+            .fst()
+            .clone();
+    }
     // Branches record no info trees and start with an empty message log.
     let info = core_state.info_state().clone().with_enabled(false);
     let core_state = core_state
+        .with_aux_decl_n_gen(names)
         .with_info_state(info)
         .with_messages(crate::lean_globals::lean::message::EMPTY.get().clone());
     let cold = c.core_ctx.get().to_cold().clone();
@@ -991,19 +1007,33 @@ pub fn run_candidate(
             Ok(remaining.into_obj())
         },
     );
-    let r = crate::elab::term::term_elab_m::term_elab_m_to_io(
-        x.into_obj(),
-        run_ctx,
-        parent.core_state.get().clone().with_env(env),
-        parent.meta_ctx.get(),
-        parent.meta_state.get().clone(),
-        parent.term_ctx.get().clone(),
-        parent.term_state.get().clone(),
+    // (this process's own streams are the editor's)
+    let isolate_stderr = crate::data::data::options::get(
+        &options,
+        crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get(),
     );
+    let (output, r) = crate::env::isolated_streams::isolated(isolate_stderr, || {
+        crate::elab::term::term_elab_m::term_elab_m_to_io(
+            x.into_obj(),
+            run_ctx,
+            parent.core_state.get().clone().with_env(env),
+            parent.meta_ctx.get(),
+            parent.meta_state.get().clone(),
+            parent.term_ctx.get().clone(),
+            parent.term_state.get().clone(),
+        )
+    });
+    let output = (!output.as_str().is_empty()).then(|| MessageOut {
+        severity: "information",
+        line: 1,
+        column: 0,
+        text: output.as_str().to_string(),
+    });
     let interrupted =
         cancel.is_some_and(|tk| slean_init::system::init::system::cancel_token::is_set(tk.get()));
     let r = match r {
         Ok(r) => r,
+        // not a Lean exception (an `IO` error, `TermElabM.toIO`'s: the candidate has ended)
         Err(e) => {
             out.error = Some(if interrupted {
                 INTERRUPTED.to_string()
@@ -1012,6 +1042,7 @@ pub fn run_candidate(
                     .as_str()
                     .to_string()
             });
+            out.messages.extend(output);
             out.elapsed = started.elapsed();
             return BranchOutcome { out, child: None };
         }
@@ -1047,6 +1078,7 @@ pub fn run_candidate(
                 .to_string(),
         });
     }
+    out.messages.extend(output);
     let s = std::mem::take(&mut *scratch.lock().expect("branch scratch"));
     let first_error = out
         .messages

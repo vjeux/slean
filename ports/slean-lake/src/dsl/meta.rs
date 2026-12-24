@@ -235,7 +235,11 @@ pub fn elab_run_io(
                     })
                 },
             );
-            let out_x = with_isolated_streams(m, run.into_obj(), true)?;
+            let out_x = slean_lean::elab::isolated_streams::with_isolated_streams(
+                m,
+                run.into_obj(),
+                u8::from(true),
+            )?;
             let c = out_x.ctor().expect("a pair");
             let out = lean_obj::LString::cast_ref(c.field(0)).clone();
             let x = c.field(1).clone();
@@ -283,15 +287,6 @@ fn throw_unsupported_syntax(
     _m: &mut lean_types::monad::TermM<'_>,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     Err(slean_lean::elab::exception::unsupported_syntax_exception())
-}
-
-/// `IO.FS.withIsolatedStreams x isolateStderr` at `TermElabM`.
-fn with_isolated_streams(
-    m: &mut lean_types::monad::TermM<'_>,
-    x: Obj,
-    isolate_stderr: bool,
-) -> Result<Obj, lean_types::lean::exception::Exception> {
-    slean_lean::elab::isolated_streams::with_isolated_streams(m, x, isolate_stderr as u8)
 }
 
 /// `throwErrorAt ref msg` at `TermElabM`.

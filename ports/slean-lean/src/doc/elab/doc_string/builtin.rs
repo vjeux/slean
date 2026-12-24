@@ -3371,7 +3371,7 @@ pub fn lean_run_command(
     // `cmdState` (its `StateRefT` cell), its exception kept as a value.
     let (output, (r, st)) = {
         let io = ds::io(m);
-        with_isolated_streams(true, || {
+        crate::env::isolated_streams::isolated(true, || {
             lean_obj::monad::Layer::run(&cctx, cmd_state.clone(), io, |cm| {
                 use lean_obj::monad::MonadHandle as _;
                 let mut cm = cm.reborrow();
@@ -3763,46 +3763,6 @@ fn cmd_log_info(
     lean_obj::closure::Closure::from_obj(action)
         .into_call(cm, vec![])
         .map_err(Exception::from_obj)
-}
-
-/// `IO.FS.withIsolatedStreams x isolateStderr` (at `IO`, `x` unable to fail): `x` with stdin an
-/// empty buffer and stdout (and stderr, when isolated) a buffer, whose contents (`String.fromUTF8!`)
-/// are returned with `x`'s result; the previous streams restored, innermost first.
-fn with_isolated_streams<T>(isolate_stderr: bool, x: impl FnOnce() -> T) -> (LString, T) {
-    use lean_types::init::system::io::{Buffer, BufferApi as _};
-    let empty = || {
-        Buffer::mk(
-            slean_init::lean_globals::init::prelude::BYTE_ARRAY_EMPTY
-                .get()
-                .clone(),
-            lean_obj::Nat::small(0),
-        )
-    };
-    let b_in = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
-    let b_out = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
-    let prev_in = lean_types::externs::init::system::io::set_stdin(
-        slean_init::system::init::system::io::of_buffer(b_in),
-    );
-    let prev_out = lean_types::externs::init::system::io::set_stdout(
-        slean_init::system::init::system::io::of_buffer(b_out.clone()),
-    );
-    let prev_err = isolate_stderr.then(|| {
-        lean_types::externs::init::system::io::set_stderr(
-            slean_init::system::init::system::io::of_buffer(b_out.clone()),
-        )
-    });
-    let r = x();
-    if let Some(p) = prev_err {
-        lean_types::externs::init::system::io::set_stderr(p);
-    }
-    lean_types::externs::init::system::io::set_stdout(prev_out);
-    lean_types::externs::init::system::io::set_stdin(prev_in);
-    let buf = lean_obj::monad::LeanRef::<Buffer>::new(b_out)
-        .expect("an IO.Ref")
-        .get();
-    let out =
-        slean_init::core_data::init::data::string::basic::string_from_utf8_bang(buf.data().clone());
-    (out, r)
 }
 
 /// `ctorType?` (Lean/Elab/SetOption.lean): the type of a `DataValue` that `set_option` can
