@@ -1,6 +1,7 @@
 /-! What stock Lean's string functions give, for slean-rt's tests/string_as_stock.rs: at every position, inside
 characters, past the end and at one too big for a word, and on every slice between characters. (Not `extract` at one
-too big: this version of Lean gives the string itself back then, and frees it while it is in use.) -/
+too big: this version of Lean gives the string itself back then, and frees it while it is in use. What slean gives there, its
+definition's value, stands by hand in tests/compat_cabi.rs.) -/
 
 axiom no (p : Prop) : p
 

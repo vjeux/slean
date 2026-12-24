@@ -313,10 +313,9 @@ pub fn utf8_extract_str<'a>(s: &'a LString, b: &Nat, e: &Nat) -> &'a str {
 #[inline(always)]
 fn extracted(s: &LString, b: &Nat, e: &Nat) -> Option<(usize, usize)> {
     let text = s.as_bytes();
-    // (with a position too big for a `usize`, all of it: v4.34 takes one for the end)
-    let (Some(b), Some(e)) = (small(b), small(e)) else {
-        return Some((0, text.len()));
-    };
+    // (a position too big for a `usize` is past the end)
+    let b = small(b)?;
+    let e = small(e).unwrap_or(usize::MAX);
     if b >= e || b >= text.len() || !utf8::starts(text[b]) {
         return None;
     }

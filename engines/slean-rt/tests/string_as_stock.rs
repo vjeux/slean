@@ -63,7 +63,8 @@ fn render() -> String {
                 s::is_valid_pos(&l, &i)
             );
             for (pj, j) in positions(st) {
-                // (stock Lean v4.33.1 frees a string in use there)
+                // (stock Lean v4.33.1 gives the string itself back there, and frees it while it's in use: values by hand in
+                // compat_cabi.rs)
                 if pi == "2^64" || pj == "2^64" {
                     continue;
                 }

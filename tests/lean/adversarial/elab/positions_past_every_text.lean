@@ -31,7 +31,7 @@ meta def fail : ParserFn := fun c s => no c (on c s)
 
 meta def far : List Nat := [2 ^ 62, 2 ^ 63 - 1, 2 ^ 63, 2 ^ 64 - 1, 2 ^ 64, 2 ^ 64 + 1, 10 ^ 30]
 /-- For the parsers that take a part of the text: official Lean 4.33 gives back the text itself where a place isn't a machine word,
-doesn't count that, and crashes later. -/
+doesn't count that, and crashes later. (slean gives the part that the definition does: spec 010 FR11.) -/
 meta def parts : List Nat := if Lean.version.minor ≤ 33 then far.take 2 else far
 
 /-- What `p` does from each place of each text. (Where a line's beginning is asked for past the text, Lean's `atBol` panics, and a
@@ -58,7 +58,8 @@ run_cmd ask "error at" (fun _ s => s.mkErrorAt "x" s.pos); ask "unexpected at" (
 run_cmd ask "token error" (fun c s => (yes c s).mkUnexpectedTokenError "x" s.pos)
 run_cmd ask "whitespace" whitespace; ask "raw" (rawFn on true) (places := parts); ask "raw, nothing" (rawFn yes) (places := parts); ask "token" (tokenFn []); ask "ident" identFn
 run_cmd ask "raw ident" rawIdentFn; ask "number" (numberFnAux); ask "string" (fun c s => strLitFnAux s.pos true c s); ask "char" (fun c s => charLitFnAux s.pos c s)
-run_cmd ask "raw string" (fun c s => rawStrLitFnAux s.pos c s); ask "node token" (fun c s => mkNodeToken `x s.pos true c s) (places := parts); ask "string's start" (strLitFnAux ⟨2 ^ 64⟩)
+run_cmd ask "raw string" (fun c s => rawStrLitFnAux s.pos c s); ask "node token" (fun c s => mkNodeToken `x s.pos true c s) (places := parts)
+run_cmd unless Lean.version.minor ≤ 33 do ask "string's start" (strLitFnAux ⟨2 ^ 64⟩)
 run_cmd ask "field" fieldIdxFn; ask "hex" hexDigitFn; ask "while" (takeWhileFn fun _ => true); ask "until" (takeUntilFn fun _ => false)
 run_cmd ask "comment" (finishCommentBlock true 1); ask "peek" fun c s => (peekToken c s).1
 run_cmd ask "interpolated" (interpolatedStrFn on)
