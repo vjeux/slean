@@ -267,7 +267,7 @@ pub fn init_fn_debug_trace_class() -> Result<Obj, IoError> {
 // dictionaries, each step's continuation a Lean closure whose Lean values are its captures
 // (`Dict::bind_with`, spec 003 FR13), in the order compiled code runs the steps.
 
-use crate::data::monad::Dict;
+use crate::data::monad::{Dict, LoopStep, go_on};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::{
@@ -426,13 +426,10 @@ pub fn reset_trace_state(inst_trace: MonadTrace<Obj>) -> Obj {
 #[lean_obj::lean_export("_private.Lean.Util.Trace.0.Lean.getResetTraces", erased = [0], red_arg(x1, x2))]
 pub fn get_reset_traces(inst_monad: Monad<Obj>, inst_trace: MonadTrace<Obj>) -> Obj {
     let d = Dict::new(&inst_monad);
-    // `getTraces` (`(·.traces) <$> getTraceState`) fused into the continuation.
-    let get = inst_trace.get_trace_state().clone();
-    d.bind_with(get, vec![d.inst(), inst_trace.into_obj()], |c, s| {
-        let old = TraceState::cast_ref(&s).traces().clone();
-        drop(s);
+    let caps = vec![d.inst(), inst_trace.as_obj().clone()];
+    d.bind_with(get_traces(inst_monad, inst_trace), caps, |c, old| {
         let reset = modify_trace_state(&c[1], RESET_TRACES.get().clone());
-        Dict::of(&c[0]).bind_with(reset, vec![c[0].clone(), old.into_obj()], |c, _| {
+        Dict::of(&c[0]).bind_with(reset, vec![c[0].clone(), old], |c, _| {
             Dict::of(&c[0]).pure(c[1].take())
         })
     })
@@ -1407,29 +1404,46 @@ pub fn print_traces(
     let get = inst_trace.get_trace_state().clone();
     d.bind_with(get, vec![d.inst(), inst_lift], |c, s| {
         let d = Dict::of(&c[0]);
-        let items: Vec<Obj> = traces_to_array(TraceState::cast_ref(&s).traces())
-            .into_iter()
-            .map(|e| e.msg().clone().into_obj())
-            .collect();
-        let done = d.fold_with(
-            LArray::from_vec(items),
-            0,
+        let traces = TraceState::cast_ref(&s).traces().clone();
+        let done = for_each_trace(
+            &d,
+            traces,
             Obj::boxed(0),
             vec![c[1].take()],
-            |d, c, _, msg| {
-                let fmt = message_data_format_pap(msg.clone(), Obj::boxed(0));
+            |d, c, trace, _| {
+                let msg = TraceElem::cast_ref(&trace).msg().clone();
+                let fmt = message_data_format_pap(msg.into_obj(), Obj::boxed(0));
                 let fmt = base_io_to_io_pap(Obj::boxed(0), fmt.into_obj());
                 let x = monad_lift(&c[0], fmt.into_obj());
-                d.bind_with(x, vec![c[0].clone()], |c, fmt| {
+                d.bind_with(x, vec![d.inst(), c[0].clone()], |c, fmt| {
                     let println =
                         io_println_pap(Obj::boxed(0), inst_to_string_format_pap().into_obj(), fmt);
-                    monad_lift(&c[0], println.into_obj())
+                    then_go_on(&Dict::of(&c[0]), monad_lift(&c[1], println.into_obj()))
                 })
             },
         );
         d.bind_with(done, vec![c[0].clone()], |c, _| {
             Dict::of(&c[0]).pure(Obj::boxed(0))
         })
+    })
+}
+
+/// `for t in traces do ..` from the state `b` (`PersistentArray.forIn`).
+fn for_each_trace(d: &Dict, traces: Traces, b: Obj, caps: Vec<Obj>, step: LoopStep<Obj>) -> Obj {
+    let mut all = vec![d.inst()];
+    all.extend(caps);
+    let f = Closure::from_fn_with(all, 2, move |c, mut args| {
+        let (trace, b) = (args[0].take(), args[1].take());
+        step(&Dict::of(&c[0]), &c[1..], trace, b)
+    });
+    let traces = ::lean_obj::retype(traces);
+    crate::data::data::persistent_array::for_in(Value::from_obj(d.inst()), &traces, b, f.into_obj())
+}
+
+/// The end of a loop's round whose last action is `x`, and that keeps no state: `do let r ← x; pure (.yield ⟨⟩)`.
+fn then_go_on(d: &Dict, x: Obj) -> Obj {
+    d.bind_with(x, vec![d.inst()], |c, _| {
+        Dict::of(&c[0]).pure(go_on(Obj::boxed(0)))
     })
 }
 
@@ -1511,19 +1525,15 @@ pub fn add_trace_as_messages(
                 if slean_rt::containers::PersistentArrayExt::size(&traces) == 0 {
                     return d.pure(Obj::boxed(0));
                 }
-                let items: Vec<Obj> = traces_to_array(&traces)
-                    .into_iter()
-                    .map(|e| e.into_obj())
-                    .collect();
                 // `for traceElem in traces do …`: each trace under its range, at the current reference.
-                let grouped = d.fold_with(
-                    LArray::from_vec(items),
-                    0,
+                let grouped = for_each_trace(
+                    &d,
+                    traces,
                     empty_hash_map(),
                     vec![c[1].take()],
-                    |d, c, m, e| {
+                    |d, c, e, m| {
                         let get = get_ref(&c[0]);
-                        d.bind_with(get, vec![d.inst(), m, e.clone()], |c, cur| {
+                        d.bind_with(get, vec![d.inst(), m, e], |c, cur| {
                             let e = TraceElem::cast_ref(&c[2]);
                             let r = slean_init::core_data::init::prelude::replace_ref(
                                 e.r#ref(),
@@ -1563,7 +1573,7 @@ pub fn add_trace_as_messages(
                                 LArray::<Obj>::from_obj(msgs).push(e.msg().clone().into_obj());
                             let m =
                                 hash_map_insert(beq, hashable, c[1].clone(), key, msgs.into_obj());
-                            Dict::of(&c[0]).pure(m)
+                            Dict::of(&c[0]).pure(go_on(m))
                         })
                     },
                 );
@@ -1578,12 +1588,11 @@ pub fn add_trace_as_messages(
                             .clone()
                     };
                     slean_base::sort::qsort(&mut pairs, |a, b| start(a) < start(b));
-                    let logged = d.fold_with(
+                    let logged = d.for_with(
                         LArray::from_vec(pairs),
-                        0,
                         Obj::boxed(0),
                         vec![c[1].take()],
-                        |d, c, _, p| {
+                        |d, c, p, _| {
                             use lean_types::lean::log::{MonadLog, MonadLogApi as _};
                             let p = p.ctor().expect("a Prod");
                             let range = p.field(0).ctor().expect("a Prod");
@@ -1625,7 +1634,8 @@ pub fn add_trace_as_messages(
                                         lean_types::init::prelude::PosRaw::cast_ref(&c[4]),
                                     );
                                     let log = MonadLog::<Obj>::cast_ref(&c[1]);
-                                    Closure::cast_ref(log.log_message()).apply1(msg.into_obj())
+                                    let logged = Closure::cast_ref(log.log_message());
+                                    then_go_on(&Dict::of(&c[0]), logged.apply1(msg.into_obj()))
                                 })
                             })
                         },

@@ -176,6 +176,16 @@ pub fn forall_alt_vars_telescope<T>(
     alt_info: &AltParamInfo,
     k: &mut AltVarsK<'_, T>,
 ) -> R<T> {
+    if !alt_info.num_overlaps().is_zero() {
+        return crate::meta::imports::panic_meta(
+            m,
+            "Lean.Meta.Match.forallAltVarsTelescope",
+            "Lean.Meta.Match.AltTelescopes",
+            45,
+            2,
+            "assertion violation: altInfo.numOverlaps = 0\n  ",
+        );
+    }
     if alt_info.has_unit_thunk() {
         let ty = whnf_forall(m, alt_type)?;
         let ty = unfold_named_pattern(m, &ty)?;
