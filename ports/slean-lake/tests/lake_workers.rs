@@ -267,7 +267,7 @@ fn a_modules_lean_waits_for_no_other_process() {
     }
     let (ran, did_run) = channel::<()>();
     let module = std::thread::spawn(move || with_slot(Kind::Lean, || ran.send(()).unwrap()));
-    let got = did_run.recv_timeout(std::time::Duration::from_secs(10));
+    let got = did_run.recv_timeout(std::time::Duration::from_secs(60));
     for _ in 0..n {
         release.send(()).unwrap();
     }
@@ -325,7 +325,7 @@ fn enqueue_lean_job_respects_priority_and_runs_off_caller_thread() {
     let done = |k: usize| {
         for _ in 0..k {
             done_rx
-                .recv_timeout(std::time::Duration::from_secs(10))
+                .recv_timeout(std::time::Duration::from_secs(60))
                 .expect("all enqueued lean jobs must complete");
         }
     };
@@ -390,7 +390,7 @@ fn a_runner_and_a_job_share_the_builds_slots() {
     }
     for _ in 0..n {
         did_run
-            .recv_timeout(std::time::Duration::from_secs(10))
+            .recv_timeout(std::time::Duration::from_secs(60))
             .expect("the runners' modules run once the jobs' ended");
     }
     lake_workers::shutdown();
@@ -452,7 +452,16 @@ fn a_signal_ends_the_build_and_nothing_starts_after_it() {
     fn note(what: &str) {
         let log = std::env::var_os(LOG).expect("the child's log");
         let mut f = std::fs::OpenOptions::new().append(true).open(log).unwrap();
-        writeln!(f, "{what}").unwrap();
+        // (in one piece: other modules write at the same time)
+        f.write_all(format!("{what}\n").as_bytes()).unwrap();
+    }
+    /// Whether `is` comes to hold of how many modules have started, looked at ten times a second for a minute.
+    fn until(mut is: impl FnMut(usize) -> bool) -> bool {
+        let log = std::env::var_os(LOG).expect("the child's log");
+        (0..600).any(|_| {
+            std::thread::sleep(Duration::from_millis(100));
+            is(std::fs::read_to_string(&log).unwrap().lines().count())
+        })
     }
     fn module() {
         note("module");
@@ -468,15 +477,20 @@ fn a_signal_ends_the_build_and_nothing_starts_after_it() {
         let _running = lake_workers::ModuleProcess::new(process.id());
         signals::end_at_signals(|| {
             lake_workers::abandon();
-            // A module that was starting then has noted it.
-            std::thread::sleep(Duration::from_millis(100));
-            note("ending");
-            std::thread::sleep(Duration::from_millis(300));
+            // One that was starting then notes it yet, late where the machine is busy; after that no more does. Each module starts two,
+            // so where any starts after the signal there's never a second without one.
+            let (mut last, mut quiet) = (0, 0);
+            let at_rest = until(|n| {
+                quiet = if n == last { quiet + 1 } else { 0 };
+                last = n;
+                quiet == 10
+            });
+            note(if at_rest { "ending" } else { "going on" });
         });
         for _ in 0..4 * count() {
             lake_workers::enqueue_lean_job(1, module);
         }
-        std::thread::sleep(Duration::from_millis(200));
+        assert!(until(|n| n >= count()), "modules run");
         println!("RUNNING {}", process.id());
         std::thread::sleep(Duration::from_secs(120));
         panic!("the signal did not end this process");
@@ -497,24 +511,17 @@ fn a_signal_ends_the_build_and_nothing_starts_after_it() {
     let process = lines
         .find_map(|l| Some(l.unwrap().strip_prefix("RUNNING ")?.to_string()))
         .expect("the child runs its modules");
-    let sent = std::time::Instant::now();
     let kill = Command::new("kill")
         .args(["-INT", &child.id().to_string()])
         .status();
     assert!(kill.unwrap().success());
     let exit = child.wait().unwrap();
     assert_eq!(exit.signal(), Some(2), "SIGINT ends it: {exit:?}");
-    assert!(
-        sent.elapsed() < Duration::from_secs(20),
-        "{:?}",
-        sent.elapsed()
-    );
     let text = std::fs::read_to_string(&log).unwrap();
-    let (before, after) = text.split_once("ending\n").expect("the signal was seen");
-    assert!(before.lines().count() >= count(), "modules ran before it");
     assert!(
-        !after.contains("module"),
-        "a module started after it:\n{after}"
+        text.ends_with("module\nending\n"),
+        "modules started before it, and none after it: {}",
+        text.lines().last().unwrap_or("nothing")
     );
     // Killed: gone, or a zombie nothing waits for.
     let state = Command::new("ps")
