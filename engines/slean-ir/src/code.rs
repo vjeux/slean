@@ -816,6 +816,115 @@ mod interner_tests {
         ids.dedup();
         assert_eq!(ids.len(), NAMES as usize);
     }
+
+    /// spec 015 FR34: the interner is the one that `proofs/interner` proves right, for any number of threads. The proofs hold in
+    /// stock Lean, on its three axioms; and their model does what this code does, call by call: it gives the same answers, and has
+    /// the same in every slot of every table. The tables grow meanwhile, the first one is full at its end, so that names go on
+    /// from its start, and some names have hashes with the same upper half.
+    #[test]
+    fn the_interner_is_the_proved_one() {
+        use std::fmt::Write as _;
+        let interner = Interner {
+            names: FnSlots::new(),
+            tables: [const { OnceLock::new() }; 23],
+            table: AtomicUsize::new(0),
+            len: Writers(Mutex::new(0)),
+        };
+        let bases: Vec<Name> = (0..1024)
+            .map(|k| Name::from_dotted(&format!("Interner.Proved.f{k}")))
+            .collect();
+        let name = |k: u32| (&bases[k as usize % 1024], Owner::Module(k / 1024));
+        let hash = |k: u32| hash_of(name(k).0.lean_hash(), Some(name(k).1));
+        // names for the last eight slots of the first table, and pairs whose hashes have one upper half
+        let at_the_end = (0..).filter(|&k| hash(k) >> 32 & 2047 >= 2040).take(40);
+        let mut seen: FxMap<u64, u32> = FxMap::default();
+        let of_one_half = |k: u32| Some([seen.insert(hash(k) >> 32, k)?, k]);
+        let pairs: Vec<u32> = (0..400_000).filter_map(of_one_half).flatten().collect();
+        assert!(pairs.len() >= 8, "{pairs:?}");
+        let mut names: Vec<u32> = at_the_end
+            .chain(pairs)
+            .chain(1_000_000..1_009_000)
+            .collect();
+        let mut once = FxSet::default();
+        names.retain(|&k| once.insert(k));
+        let owned = |i: usize| name(names[i]).0.of(name(names[i]).1);
+        let known = |n: &Name| interner.find(hash_of(n.lean_hash(), n.owner()), |m| m == n);
+        let mut trace = String::from("hash");
+        names
+            .iter()
+            .for_each(|&k| _ = write!(trace, " {}", hash(k)));
+        for i in 0..names.len() {
+            let _ = write!(trace, "\nintern {i} {}", interner.intern(&owned(i)));
+            let _ = write!(
+                trace,
+                "\nintern {} {}",
+                i / 3,
+                interner.intern(&owned(i / 3))
+            );
+            for j in [(i + 1) % names.len(), i / 2] {
+                let id = known(&owned(j)).map_or("none".to_string(), |id| id.to_string());
+                let _ = write!(trace, "\ninterned {j} {id}");
+            }
+        }
+        let len = *interner.len.0.lock().unwrap();
+        trace += "\nnames";
+        for id in 0..len {
+            let of = |i: &usize| *interner.name(id) == owned(*i);
+            let i = Some(id as usize)
+                .filter(of)
+                .or_else(|| (0..names.len()).find(of));
+            let _ = write!(trace, " {}", i.unwrap());
+        }
+        for (k, table) in interner.tables.iter().filter_map(OnceLock::get).enumerate() {
+            let _ = write!(trace, "\ntable {k}");
+            table
+                .iter()
+                .for_each(|e| _ = write!(trace, " {}", e.load(Ordering::Relaxed)));
+        }
+        let _ = writeln!(
+            trace,
+            "\nat {} {len}",
+            interner.table.load(Ordering::Relaxed)
+        );
+
+        let lean = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+        let dir = std::env::temp_dir().join(format!("slean-interner-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let proofs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../proofs/interner");
+        for f in std::fs::read_dir(&proofs)
+            .unwrap()
+            .map(|f| f.unwrap().path())
+        {
+            if f.is_file() {
+                std::fs::copy(&f, dir.join(f.file_name().unwrap())).unwrap();
+            }
+        }
+        std::fs::write(dir.join("trace"), trace).unwrap();
+        let run = |program: &std::path::Path, args: &[&str]| {
+            let mut path = vec![lean.join("bin")];
+            path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
+            let mut cmd = std::process::Command::new(program);
+            cmd.args(args)
+                .current_dir(&dir)
+                .env("PATH", std::env::join_paths(path).unwrap());
+            let out = cmd.env_remove("LEAN_PATH").output().unwrap();
+            let said = [out.stdout, out.stderr]
+                .map(|o| String::from_utf8_lossy(&o).into_owned())
+                .concat();
+            assert!(out.status.success(), "{}: {said}", program.display());
+            said
+        };
+        let built = run(&lean.join("bin/lake"), &["build"]);
+        let axioms = |l: &&str| l.contains("' depends on axioms: ");
+        let theorems: Vec<&str> = built.lines().filter(axioms).collect();
+        let right = |l: &&str| l.ends_with(": [propext, Classical.choice, Quot.sound]");
+        assert!(theorems.len() == 5 && theorems.iter().all(right), "{built}");
+        let said = run(&dir.join(".lake/build/bin/tie"), &["trace"]);
+        println!("{said}");
+        assert!(said.ends_with(" compared; 0 differ\n"), "{said}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
 
 /// A slot per function id, written by any thread and read without a lock (spec 015 FR34): for the process-wide caches the
