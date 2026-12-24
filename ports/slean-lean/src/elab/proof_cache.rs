@@ -2047,11 +2047,16 @@ fn probe_or_miss(
     {
         use crate::core::rt::CoreOps as _;
         let opts = m.inner_mut().inner_mut().options().clone();
+        let full_info = crate::elab::info_tree::batch::in_full_info();
+        if full_info {
+            // (A `#guard_msgs` below this theorem may run by now, on another thread: that goes by how busy the machine is.)
+            log("skip-full-info", decl, 0);
+        }
         if NO_HITS.with(std::cell::Cell::get) > 0
             || !hits_allowed(
                 read_only(),
                 crate::elab::info_tree::batch::is_batch(),
-                crate::elab::info_tree::batch::in_full_info(),
+                full_info,
             )
             || crate::data::data::options::is_on(
                 &opts,
