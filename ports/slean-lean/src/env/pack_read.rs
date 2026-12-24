@@ -500,7 +500,7 @@ impl Deferred {
     }
 
     fn unreadable(&self, e: &str) -> ! {
-        panic!("slean: failed to read '{}': {e}", self.path.display())
+        slean_rt::object::damaged(&self.path, e)
     }
 }
 
@@ -1001,6 +1001,19 @@ pub fn open_pack(path: &Path) -> Result<Arc<Pack>, IoError> {
 fn unread(path: &Path, e: &slean_pack::install::Error) -> IoError {
     match e.of_pack() {
         Some(Error::Made) => made_by_another(path),
+        Some(Error::Altered) if path.ends_with(slean_base::part::PACKAGE_PACK) => {
+            // (nobody builds that file again)
+            let lib = path.parent().unwrap_or(Path::new(""));
+            let of = slean_base::layout::library_of(lib, |dir| std::fs::canonicalize(dir).ok());
+            let of = of.map_or_else(String::new, |name| format!(" {name}"));
+            fail(
+                path,
+                &format_args!(
+                    "{}: `lake clean{of}`, then `lake build`, gets it again",
+                    e.what()
+                ),
+            )
+        }
         _ => fail(path, e.what()),
     }
 }
