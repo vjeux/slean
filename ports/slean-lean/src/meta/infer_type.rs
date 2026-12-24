@@ -4,6 +4,7 @@
 
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::{self as lean, MetaResult};
+use crate::meta::transform::ExprStructEq;
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::*;
@@ -14,25 +15,6 @@ pub use lean_types::lean::data::l_bool::LBool;
 
 // ---------------------------------------------------------------------------------------------
 // `Expr.instantiateBetaRevRange`.
-
-/// A cache key of `instantiateBetaRevRange`'s visitor: an expression up to `Expr.equal`
-/// (`ExprStructEq`) and an offset.
-struct StructKey(Expr, usize);
-
-impl PartialEq for StructKey {
-    fn eq(&self, o: &Self) -> bool {
-        self.1 == o.1
-            && (self.0.as_obj().addr() == o.0.as_obj().addr()
-                || slean_leanobj::expr_eq::expr_equal(&self.0, &o.0))
-    }
-}
-impl Eq for StructKey {}
-impl std::hash::Hash for StructKey {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        h.write_u64(lean_types::expr_data::ExprDataApi::hash(&self.0));
-        h.write_usize(self.1);
-    }
-}
 
 /// `e.instantiateBetaRevRange start stop args`: `instantiateRevRange`, beta-reducing the
 /// applications whose head becomes a lambda.
@@ -71,7 +53,8 @@ struct BetaRev<'a> {
     start: usize,
     stop: usize,
     args: &'a LArray<Expr>,
-    cache: FxHashMap<StructKey, Expr>,
+    /// By the term and the offset.
+    cache: FxHashMap<(ExprStructEq, usize), Expr>,
 }
 
 impl BetaRev<'_> {
@@ -89,7 +72,7 @@ impl BetaRev<'_> {
     }
 
     fn cached(&mut self, e: &Expr, offset: usize, f: impl FnOnce(&mut Self) -> Expr) -> Expr {
-        let key = StructKey(e.clone(), offset);
+        let key = (ExprStructEq(e.clone()), offset);
         if let Some(r) = self.cache.get(&key) {
             return r.clone();
         }
