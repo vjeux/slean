@@ -1,5 +1,6 @@
 //! spec 044 FR22: `cargo xtask import-plans`. One process imports a package's modules again and again, some of them at once, while
-//! their files are replaced, taken away and put back in two directories of its search path. Each environment that it gets has to
+//! their files are replaced, taken away and put back in two directories of its search path, and a link that's on it is turned from
+//! one to the other. Each environment that it gets has to
 //! answer as stock Lean's does in a process of its own that comes to the same place. The plans are random; a seed's are the same
 //! each time. (Six shortcuts of an import believe what an earlier one read, each on conditions of its own about files and time, and
 //! all the other tests have one such place in mind.)
@@ -99,7 +100,7 @@ const FILES: [&str; 6] = [
 /// The plan `i` of a seed, for `answers.lean`.
 fn plan(seed: u64, i: u64) -> Vec<String> {
     let mut r = Random::of_case(seed, i);
-    let mut lines = vec!["path lib1".to_owned()];
+    let mut lines = vec!["path lib1".to_owned(), "turn link lib2".to_owned()];
     for dir in ["lib1", "lib2"] {
         let k = r.below(VERSIONS);
         lines.extend(MODULES.map(|(m, _)| format!("put new {k} {dir} {m}")));
@@ -117,8 +118,19 @@ fn plan(seed: u64, i: u64) -> Vec<String> {
             });
         }
         if r.chance(3, 20) {
-            let dirs = *r.pick(&["lib1 lib2", "lib2 lib1", "lib2", "lib1"]);
+            let dirs = *r.pick(&[
+                "lib1 lib2",
+                "lib2 lib1",
+                "lib2",
+                "lib1",
+                "link",
+                "link lib1",
+            ]);
             lines.push(format!("path {dirs}"));
+        }
+        // (the files that the search path names are others without a change of any directory)
+        if r.chance(3, 20) {
+            lines.push(format!("turn link {}", r.pick(&["lib1", "lib2"])));
         }
         // (an earlier question again, its modules' files the same or others by now)
         let before = lines.iter().filter(|l| l.starts_with("ask "));
@@ -521,6 +533,8 @@ mod tests {
             "put again ",
             "drop ",
             "path lib2 lib1",
+            "path link",
+            "turn link lib1",
             " leaked ",
             "ask private 1 ",
             "ask exported ",

@@ -402,8 +402,9 @@ fn read_modules(module_arts: LArray<ModuleArtifacts>) -> Result<LArray<Compacted
 }
 
 /// spec 017 FR54: the packs a snapshot of `env` may refer to the rows of: those its modules were read
-/// from, each once, in order, by its path and which the import read (one replaced since
-/// is another: a load of the snapshot is refused, [`read_packs`]).
+/// from, in order, each by its path and which the import read (one replaced since
+/// is another: a load of the snapshot is refused, [`read_packs`]). One that several packages have as theirs (the CDN's
+/// for a workspace: links to one file) is there once for each path, as each can come to be another.
 fn packs_of(env: &LeanEnvironment) -> Vec<(std::path::PathBuf, slean_pack::raw::Key)> {
     let mut seen = slean_base::hash::table::FxHashSet::default();
     let regions = crate::env::environment::header(env).regions().clone();

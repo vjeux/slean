@@ -32,7 +32,9 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or d
       once the module's file is written again with the same bytes; with the region of one and the
       modules' list of another they're the region's; once the module's file holds something else, as
       an `.olean` and as a `.slean`, each load ends with an error. Loaded beside runs that save there all
-      the time, they give the messages of a run without one.
+      the time, they give the messages of a run without one. And over two modules of one package pack
+      that each package has by a name of its own: its rows are gone through once, and a load ends with an
+      error once either name is another pack's.
       --lake: `lake build` after an edit instead (spec 043 FR17), over the workspace scenarios
       given (default tests/incr-lake): their files after `-- incr-lake: <path>` lines, their
       edits after `-- incr-lake: edit <path>` lines (the other files an edit writes after
@@ -509,7 +511,94 @@ fn modules_pass(bin: &Path, dir: &Path) -> Result<usize, String> {
         }
         checked += loads_beside_saves(bin, &dir, &snaps[1], &says(2))?;
     }
-    Ok(checked)
+    Ok(checked + one_pack_of_two_names(bin, &dir.join("two-names"))?)
+}
+
+/// spec 017 FR54, FR82: a snapshot over the modules `A` and `B` of one package pack, which the packages `a` and `b` have as
+/// theirs, links to one file, as the CDN's of a workspace. A run that saves goes through the pack's rows once, and the
+/// snapshot is read; once `b`'s file is another pack it isn't, whose `B` a run without one has. What a run says is worked out by
+/// hand.
+fn one_pack_of_two_names(bin: &Path, dir: &Path) -> Result<usize, String> {
+    use slean_pack::{cdn::install::PACK_FILE, merge, raw::Pack};
+    let io = |e: std::io::Error| e.to_string();
+    let of = |package: &str| dir.join(package).join("lib/lean");
+    // `B` holds `b`; and what comes first in the second version moves everything after it.
+    let pack = |version: &str, first: &str, b: usize| -> Result<PathBuf, String> {
+        let dir = dir.join(version);
+        std::fs::create_dir_all(&dir).map_err(io)?;
+        let texts = [
+            ("A", "def a := 1\n".to_string()),
+            (
+                "B",
+                format!("{first}def b := {b}\ntheorem b_is : b = {b} := rfl\n"),
+            ),
+        ];
+        let mut packs = Vec::new();
+        for (m, text) in texts {
+            std::fs::write(dir.join(format!("{m}.lean")), text).map_err(io)?;
+            let args = ["-o", &format!("{m}.slean"), &format!("{m}.lean")].map(String::from);
+            plain_run(bin, &dir, &args)?;
+            let bytes = std::fs::read(dir.join(format!("{m}.slean"))).map_err(io)?;
+            packs.push(Pack::of_bytes(bytes).map_err(|e| e.to_string())?);
+        }
+        let raw = merge::package(&packs.iter().collect::<Vec<_>>()).map_err(|e| e.to_string())?;
+        let at = dir.join(PACK_FILE);
+        std::fs::write(&at, raw).map_err(io)?;
+        Ok(at)
+    };
+    let first = pack("first", "", 2)?;
+    let second = pack("second", "def first := \"what comes after it moves\"\n", 5)?;
+    let there = |package: &str, pack: &Path| -> Result<PathBuf, String> {
+        std::fs::create_dir_all(of(package)).map_err(io)?;
+        let (new, at) = (of(package).join("new"), of(package).join(PACK_FILE));
+        std::fs::hard_link(pack, &new).map_err(io)?;
+        std::fs::rename(&new, &at).map_err(io)?;
+        Ok(at)
+    };
+    let arts = |at: PathBuf| serde_json::json!([[at], []]);
+    let setup = serde_json::json!({
+        "name": "Scenario", "isModule": false, "options": {}, "plugins": [], "dynlibs": [],
+        "importArts": {"A": arts(there("a", &first)?), "B": arts(there("b", &first)?)},
+    });
+    std::fs::write(dir.join("setup.json"), setup.to_string()).map_err(io)?;
+    let says = |b: usize| format!("{}\nb_is : b = {b}\nexit 0\n", 1 + b);
+    let run = |args: &[&str], log: bool| {
+        let mut args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+        args.push("--setup=setup.json".into());
+        lean(bin, dir, &args, log)
+    };
+    let expect = |what: &str, said: &str, as_it_is: &str| match said == as_it_is {
+        true => Ok(()),
+        false => Err(format!("{what} says\n{said}where this stands:\n{as_it_is}")),
+    };
+    let text = |proof: &str| {
+        let text = format!(
+            "import A\nimport B\n\ntheorem edited : 1 = 1 := by\n  {proof}\n\n#eval a + b\n#check b_is\n"
+        );
+        std::fs::write(dir.join("Scenario.lean"), text).map_err(io)
+    };
+    text("rfl")?;
+    let (said, log) = run(&["--incr-save=two.incr"], true)?;
+    expect("the run that saves", &said, &says(2))?;
+    // (the library's, and this one)
+    if !log.contains(" objects of 2 packs' memos indexed") {
+        return Err(format!(
+            "the rows of two packs aren't gone through once each:\n{log}"
+        ));
+    }
+    text("skip; rfl")?;
+    let (said, _) = run(&["--incr-load=two.incr"], false)?;
+    expect("a run with the snapshot", &said, &says(2))?;
+    there("b", &second)?;
+    let (said, _) = run(&[], false)?;
+    expect("a run over the other pack", &said, &says(5))?;
+    let (said, why) = run(&["--incr-load=two.incr"], false)?;
+    match said == "exit 1\n" && why.contains("changed since it was saved") {
+        true => Ok(3),
+        false => Err(format!(
+            "not refused, though `B` is of another pack:\n{said}{why}"
+        )),
+    }
 }
 
 /// How many `lean` runs the next one has going at once.

@@ -7,6 +7,7 @@ import Lean
 - `put HOW K DIR M`: the files of the module `C.M` in its version `K`, those of `VERSIONS/K`, come into `DIR`.
 - `drop DIR M`: they go.
 - `path DIR …`: the search path, behind the toolchain's own.
+- `turn LINK DIR`: `LINK`, which is a link, is one to `DIR` from now on.
 - `ask … | …`: an import, or several at once, each for an environment that's asked (`answer`). Its answer is printed under the
   number of the line and its own.
 -/
@@ -134,6 +135,7 @@ unsafe def main (args : List String) : IO Unit := do
         put how f.path (dir / "C" / f.fileName) (FilePath.mk "kept" / s!"{dir}.{k}.{f.fileName}")
     | ["drop", dir, m] => for f in ← filesOf (FilePath.mk dir / "C") m do IO.FS.removeFile f.path
     | "path" :: dirs => initSearchPath sysroot (dirs.map FilePath.mk)
+    | ["turn", link, dir] => discard <| IO.Process.run { cmd := "ln", args := #["-sfn", dir, link] }
     | "ask" :: asks =>
       let asks := (((" ".intercalate asks).splitOn "|").filterMap ask).zipIdx
       let answers ← asks.mapM fun (q, k) => return (k, ← IO.asTask (prio := .dedicated) (answer q))

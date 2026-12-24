@@ -1297,11 +1297,31 @@ pub fn read(held: &Held, ir: bool, limit: usize) -> Result<Parts, IoError> {
     let total = pack.part_count(row, ir);
     let need = limit.min(total);
     let _flight = match claim_or_wait_part((id, row, ir), need) {
-        Ok(p) => return Ok(p),
+        Ok(p) => return Ok(found_at(path, p)),
         Err(g) => g,
     };
     let parts = parts_to(&pack, path, row, ir, need, total)?;
-    Ok(preloaded_parts(id, row, ir, need).unwrap_or(parts))
+    let kept = preloaded_parts(id, row, ir, need);
+    Ok(found_at(path, kept.unwrap_or(parts)))
+}
+
+/// spec 017 FR82: `parts` as an import has them that finds their pack at `path`. An earlier one of the process, which they were
+/// built for, may have found it by another name (a link to the same file, a directory that is a link); and what the import asks
+/// of its modules' files later, it asks at the paths that their regions say.
+fn found_at(path: &Path, parts: Parts) -> Parts {
+    let path = path.to_string_lossy();
+    let there = |p: &Prod<ModuleData, CompactedRegion>| {
+        p.snd().file_path().to_string().as_str() == path.as_ref()
+    };
+    if parts.iter().all(there) {
+        return parts;
+    }
+    let file = FilePath::mk(LString::new(&path));
+    let at = |p: &Prod<ModuleData, CompactedRegion>| {
+        let region = p.snd().clone().with_file_path(file.clone());
+        Prod::new(p.fst().clone(), region)
+    };
+    LArray::from_vec(parts.iter().map(at).collect())
 }
 
 /// The parts of the module's own pack at `path` ([`PackMat::parts_of`] of its one module, [`Pack::open`]).
@@ -1337,7 +1357,7 @@ fn read_parts_of(profile: Profile, path: &Path, ir: bool, limit: usize) -> Resul
     }
     let p_id = pack.key();
     let _flight = match claim_or_wait_part((p_id, 0, ir), limit) {
-        Ok(p) => return Ok(p),
+        Ok(p) => return Ok(found_at(path, p)),
         Err(g) => g,
     };
     let p = Rc::new(PackMat::of(path, pack, true)?);
@@ -1345,8 +1365,8 @@ fn read_parts_of(profile: Profile, path: &Path, ir: bool, limit: usize) -> Resul
     let need = limit.min(total);
     let parts = parts_to(&p, path, 0, ir, need, total);
     p.done();
-    let parts = parts?;
-    Ok(preloaded_parts(p_id, 0, ir, need).unwrap_or(parts))
+    let kept = preloaded_parts(p_id, 0, ir, need);
+    Ok(found_at(path, kept.unwrap_or(parts?)))
 }
 
 /// The little-endian `N`-byte words of `b`, each read by `f` (a scalar array's, a number's limbs).
@@ -2021,7 +2041,7 @@ pub fn whole(m: &Name, parts: &Parts, limit: usize) -> Result<Option<Parts>, IoE
         Err(_flight) => parts_to(&pack, &path, row, false, need, total)?,
     };
     pack.done();
-    Ok(Some(parts))
+    Ok(Some(found_at(&path, parts)))
 }
 
 /// spec 015 FR73: the packs read, each with the number standing for it: its place
@@ -2626,9 +2646,10 @@ fn ref_shard(addr: usize) -> usize {
 }
 
 /// A snapshot's references ([`slean_olean_abi::live::pack_ref`]) of the objects its packs' memos
-/// hold, by address, in [`REF_SHARDS`] shards.
+/// hold, by address, in [`REF_SHARDS`] shards; and how many packs these are.
 struct Refs {
     shards: Vec<slean_base::hash::table::FxHashMap<usize, u64>>,
+    packs: usize,
 }
 
 impl Refs {
@@ -2660,21 +2681,22 @@ fn shared_refs<T: Value>(
 }
 
 /// The references of the objects the memos of `packs` hold (the kept memo of each, read on
-/// threads, and its own), by address: `pack_ref(index in packs, table, row)`.
+/// threads, and its own), by address: `pack_ref(index in packs, table, row)`. A pack that is there by several
+/// names is gone through once, by the first.
 fn snapshot_refs(packs: &[Option<Rc<PackMat>>]) -> Refs {
     type Job<'a> = Box<dyn FnOnce() -> Vec<Vec<(usize, u64)>> + Send + 'a>;
-    let kept: Vec<(u16, Arc<SharedMemo>)> = packs
-        .iter()
-        .enumerate()
-        .filter_map(|(dep, mat)| {
-            let k = kept_memos()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .get(&mat.as_ref()?.pack.key())
-                .cloned()?;
-            Some((u16::try_from(dep).ok()?, k))
-        })
-        .collect();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
+    let packs = packs.iter().enumerate().filter_map(|(dep, mat)| {
+        let (dep, mat) = (u16::try_from(dep).ok()?, mat.as_ref()?);
+        seen.insert(mat.pack.key()).then_some((dep, mat))
+    });
+    let packs: Vec<(u16, &Rc<PackMat>)> = packs.collect();
+    let kept: Vec<(u16, Arc<SharedMemo>)> = {
+        let memos = kept_memos().lock().unwrap_or_else(|e| e.into_inner());
+        let of =
+            |&(dep, mat): &(u16, &Rc<PackMat>)| Some((dep, memos.get(&mat.pack.key())?.clone()));
+        packs.iter().filter_map(of).collect()
+    };
     // Jobs of at most this many chunks of a table.
     const SPAN: usize = 2048;
     let mut jobs: Vec<Job<'_>> = Vec::new();
@@ -2723,13 +2745,12 @@ fn snapshot_refs(packs: &[Option<Rc<PackMat>>]) -> Refs {
             }
             m
         });
-    let mut refs = Refs { shards };
+    let mut refs = Refs {
+        shards,
+        packs: packs.len(),
+    };
     // The packs' own memos on this thread (a module pack's local one).
-    for (dep, mat) in packs.iter().enumerate() {
-        let Ok(dep) = u16::try_from(dep) else {
-            break;
-        };
-        let Some(mat) = mat else { continue };
+    for (dep, mat) in packs {
         let m = mat.memo.borrow();
         fn add(refs: &mut Refs, dep: u16, table: u8) -> impl FnMut(usize, usize) + '_ {
             move |row: usize, addr: usize| {
@@ -2857,7 +2878,7 @@ fn snapshot_ref(addr: usize) -> Option<u64> {
                 "incr",
                 "slean incr: snapshot: {} objects of {} packs' memos indexed in {:.0?}",
                 refs.len(),
-                st.packs.len(),
+                refs.packs,
                 t.elapsed()
             );
             st.refs = Some(refs);
