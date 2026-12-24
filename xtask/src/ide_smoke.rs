@@ -1213,6 +1213,156 @@ unsafe def main (args : List String) : IO Unit := do
   IO.println s!\"{env1.header.moduleNames.size} {data.constNames.size} {env3.header.moduleNames.size} {decide (env2.header.moduleNames.size > 1)}\"
 ";
 
+/// Another one that does, whose extension prints as its state is made: an editor's streams are its protocol's.
+const EXT_PRINTS: &str = "import SmokeExt
+open Lean
+initialize printing : EnvExtension Nat ← registerEnvExtension (do IO.println \"a state is made\"; return 7)
+";
+
+/// spec 011 FR30: a file whose program imports [`EXT_MODULE`], which registers an extension, between its commands. `ask` is a
+/// request of its own: the equations and the induction principle of `early`, in the environment at a place in the file.
+const IMPORTS_BETWEEN: &str = "import Lean
+open Lean Elab Command Meta Server
+def early : Nat → Nat | 0 => 0 | n+1 => early n + 1
+theorem early_eq (n : Nat) : early n = n := by
+  induction n with
+  | zero => simp [early]
+  | succ n ih => simp [early, ih]
+@[server_rpc_method] def ask (p : Lsp.TextDocumentPositionParams) : RequestM (RequestTask String) :=
+  RequestM.withWaitFindSnapAtPos p.position fun snap => RequestM.runTermElabM snap do
+    let eqs := (← getEqnsFor? ``early).getD #[]
+    let ind ← realizeGlobalConstNoOverload (mkIdent `early.induct)
+    return s!\"{← eqs.mapM fun e => return (← ppExpr (← getConstInfo e).type).pretty} {(← getConstInfo ind).name}\"
+#check early
+unsafe def run : IO Nat := do
+  enableInitializersExecution
+  let env ← importModules #[{ module := `SmokeExt }] {} (leakEnv := true) (loadExts := true)
+  return env.header.moduleNames.size - env.header.moduleNames.size
+#eval run
+def late : Nat → Nat | 0 => early 1 | n+1 => late n + 1
+theorem late_eq (n : Nat) : late n = n + 1 := by
+  induction n with
+  | zero => simp [late, early_eq]
+  | succ n ih => simp [late, ih]
+#check early.eq_2
+#check late.eq_2
+";
+
+/// What the editor says of [`IMPORTS_BETWEEN`] in `dir`, with the modules in `out` on its search path: the messages; what's
+/// asked before the import's command and after it; the same after an edit of the first proof, and of the first function.
+/// `prints`: it imports [`EXT_PRINTS`]. (The edit of the first function is left out then: the header is parsed again there, in
+/// an empty environment that has a state of every extension, and stock Lean's server never answers again either.)
+fn imports_between(
+    bin: &Path,
+    dir: &Path,
+    out: &Path,
+    timeout: Duration,
+    prints: bool,
+) -> Result<(), String> {
+    let (file, log) = (dir.join("Between.lean"), dir.join("between.log"));
+    let mut text = IMPORTS_BETWEEN.to_string();
+    if prints {
+        text = text.replace("`SmokeExt", "`SmokePrints");
+    }
+    std::fs::write(&file, &text).map_err(|e| e.to_string())?;
+    let env = [("LEAN_PATH".to_string(), out.to_string_lossy().into_owned())];
+    let mut lsp = Lsp::start(bin, &[], dir, &env, Some(&log))?;
+    let start = json!({"processId": null, "rootUri": null, "capabilities": {}});
+    let id = lsp.request("initialize", start)?;
+    answer(&mut lsp, id, "", Instant::now() + timeout, &mut Vec::new())?;
+    lsp.notify("initialized", json!({}))?;
+    let uri = format!("file://{}", file.display());
+    let open = json!({"uri": uri, "languageId": "lean4", "version": 1, "text": text});
+    lsp.notify("textDocument/didOpen", json!({"textDocument": open}))?;
+    let mut diags = Vec::new();
+    let edits = [
+        ("", ""),
+        ("  | zero => simp [early]", "  | zero => rfl"),
+        ("early n + 1\n", "early n + (0 + 1)\n"),
+    ];
+    let mut session = Value::Null;
+    for (version, (from, to)) in (1..).zip(edits).take(if prints { 2 } else { 3 }) {
+        if version > 1 {
+            text = text.replacen(from, to, 1);
+            let changed = json!({"uri": uri, "version": version});
+            let all = json!({"textDocument": changed, "contentChanges": [{"text": text}]});
+            lsp.notify("textDocument/didChange", all)?;
+        }
+        let said = wait_version(&mut lsp, &uri, version, timeout, &mut diags)?;
+        let one = if version > 2 { "(0 + 1)" } else { "1" };
+        // (the import that's asked for again has its state already)
+        let printed = if prints && version == 1 {
+            "a state is made\n"
+        } else {
+            ""
+        };
+        // (a command's messages, each on a line of its own)
+        let message = |line: &str| {
+            let at = text.lines().position(|l| l == line).unwrap_or_default();
+            let here = |d: &&Value| d["range"]["start"]["line"] == at;
+            let said = said.as_array().into_iter().flatten().filter(here);
+            let said: Vec<&str> = said.filter_map(|d| d["message"].as_str()).collect();
+            said.join("|").replace("\n|", "\n")
+        };
+        let expected = [
+            ("#check early", "early : Nat → Nat".to_string()),
+            ("#eval run", format!("{printed}0")),
+            (
+                "#check early.eq_2",
+                format!("early.eq_2 (n : Nat) : early n.succ = early n + {one}"),
+            ),
+            (
+                "#check late.eq_2",
+                "late.eq_2 (n : Nat) : late n.succ = late n + 1".to_string(),
+            ),
+        ];
+        for (line, expected) in &expected {
+            if message(line) != *expected {
+                return Err(format!("version {version}, `{line}`: {said}"));
+            }
+        }
+        if severities(&said).0 > 0 {
+            return Err(format!("version {version}: {said}"));
+        }
+        if session.is_null() {
+            let id = lsp.request("$/lean/rpc/connect", json!({"uri": uri}))?;
+            let v = answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+            session = v["result"]["sessionId"].clone();
+        }
+        // in the command before the import's, then in one after it
+        for line in ["#check early", "#check late.eq_2"] {
+            let at = text.lines().position(|l| l == line).unwrap_or_default();
+            let here =
+                json!({"textDocument": {"uri": uri}, "position": {"line": at, "character": 2}});
+            let mut call = here.clone();
+            call["sessionId"] = session.clone();
+            let got = rpc(&mut lsp, &call, "ask", here)?;
+            let equations = format!("early 0 = 0, ∀ (n : Nat), early n.succ = early n + {one}");
+            if got != format!("#[{equations}] early.induct") {
+                return Err(format!("version {version}, asked at `{line}`: {got}"));
+            }
+        }
+        // the goal in the first proof
+        let line = text
+            .lines()
+            .position(|l| l.contains("| succ n ih => simp [early"))
+            .unwrap_or_default();
+        let at = json!({"textDocument": {"uri": uri}, "position": {"line": line, "character": 17}});
+        let id = lsp.request("$/lean/plainGoal", at)?;
+        let v = answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+        let goal = v["result"]["goals"][0].as_str().unwrap_or_default();
+        if !goal.ends_with("ih : early n = n\n⊢ early (n + 1) = n + 1") {
+            return Err(format!("version {version}, the goal: {v}"));
+        }
+    }
+    lsp.shutdown(timeout)?;
+    let said = std::fs::read_to_string(&log).unwrap_or_default();
+    match said.contains("PANIC") {
+        true => Err(format!("the server said: {said}")),
+        false => Ok(()),
+    }
+}
+
 /// spec 011 FR30: two modules that register a persistent extension of one name, with entries and states of their own,
 /// and one importer of each, which gives it entries: its name and text.
 const ONE_NAME: [(&str, &str); 4] = [
@@ -1523,9 +1673,9 @@ fn last_opened(
 
 /// spec 011 FR30: several import closures in one process. A module whose initializer registers
 /// an extension, compiled, then a program importing `Init.Prelude`, that module and
-/// `Init.Prelude` again, which writes the first environment's module data: an environment made
-/// before an extension was registered reads its initial state (stock Lean: `invalid environment
-/// extension has been accessed`, then a crash).
+/// `Init.Prelude` again, which writes the first environment's module data: one made before an
+/// extension was registered has nothing of it (stock Lean: `invalid environment extension has
+/// been accessed`, then a crash).
 fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     let mut steps = Vec::new();
     let out = dir.join("out");
@@ -1559,6 +1709,8 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         std::fs::write(dir.join("SmokeExt.lean"), EXT_MODULE).map_err(|e| e.to_string())?;
         std::fs::write(dir.join("Main.lean"), EXT_MAIN).map_err(|e| e.to_string())?;
         lean(&["-o", "out/SmokeExt.olean", "SmokeExt.lean"])?;
+        std::fs::write(dir.join("SmokePrints.lean"), EXT_PRINTS).map_err(|e| e.to_string())?;
+        lean(&["-o", "out/SmokePrints.olean", "SmokePrints.lean"])?;
         Ok("compiled".into())
     });
     if !ok {
@@ -1574,8 +1726,19 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         if text.trim() != "1 0 1 true" {
             return Err(format!("expected `1 0 1 true`, got:\n{text}"));
         }
-        Ok("an environment made before an extension was registered reads its initial state".into())
+        Ok("the module data of an environment made before an extension was registered has nothing of it".into())
     });
+    // spec 011 FR30: an editor's file goes on where one of its commands had an extension registered, below that command and
+    // where an earlier one is asked about or edited. (Stock Lean's server answers the same, with a hundred panics.)
+    step(
+        &mut steps,
+        "env: a file's program imports, in the editor",
+        || {
+            imports_between(bin, dir, &out, timeout, false)?;
+            imports_between(bin, dir, &out, timeout, true)?;
+            Ok("messages, goals and a request before and after the import, three versions; two where it prints".into())
+        },
+    );
     // spec 011 FR30: one name, two extensions, in imports of one process. Red before: the second import read the first
     // one's state as its own, and the process broke.
     step(

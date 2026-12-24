@@ -32,7 +32,7 @@ fn quick_obj(a: &Obj, b: &Obj) -> Ordering {
 fn trigger_deny_list(env: &lean_types::lean::environment::LeanEnvironment) -> NameSet {
     let ext =
         crate::lean_globals::lean::library_suggestions::sine_qua_non::TRIGGER_DENY_LIST_EXT.get();
-    Value::from_obj(super::basic::simple_ext_state(ext, env))
+    super::basic::simple_ext_state(ext, env, NameSet::empty())
 }
 
 /// `triggerSymbols`' tail: the constants whose (nonzero) frequency is within `maxTolerance` of the

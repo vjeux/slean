@@ -1,5 +1,5 @@
-//! A program imports a module again that was built again since, with other initializers (spec 015 FR101). On slean's
-//! toolchain.
+//! A program imports a module again that was built again since, with other initializers (spec 015 FR101); and a file whose own
+//! program has extensions registered goes on (spec 011 FR30). On slean's toolchain.
 
 use std::io::{BufRead, BufReader, Lines, Write};
 use std::path::PathBuf;
@@ -252,4 +252,202 @@ fn an_import_reads_nothing_of_one_that_was_freed() {
 
     program.end();
     std::fs::remove_dir_all(&workspace.dir).unwrap();
+}
+
+/// A module that registers an extension of each kind.
+const REGISTERS: &str = r#"
+import Lean
+open Lean
+initialize plain : EnvExtension Nat ← registerEnvExtension (pure 7)
+initialize byName : MapDeclarationExtension Nat ← mkMapDeclarationExtension
+initialize simple : SimplePersistentEnvExtension Nat Nat ←
+  registerSimplePersistentEnvExtension { addEntryFn := (· + ·), addImportedFn := fun es => 1000 + es.size }
+initialize replayed : EnvExtension (List Name) ← registerEnvExtension (pure []) (replay? := some fun _ new _ s => new ++ s)
+"#;
+
+/// Another module that does, with other types of states.
+const ANOTHER: &str = r#"
+import Lean
+open Lean
+initialize another : MapDeclarationExtension String ← mkMapDeclarationExtension
+initialize strings : EnvExtension (Array String) ←
+  registerEnvExtension (pure #["a", "b"]) (replay? := some fun _ new _ s => s ++ new)
+"#;
+
+/// What [`GOES_ON`] does where its program is to register the module's extensions, or do nothing.
+const PROGRAM_OF_FILE: &str = "  pure ()";
+
+/// A file that asks for equations and induction principles, runs a program, asks for them and for others, of the same
+/// functions, of an import's and of new ones, and does so once more.
+const GOES_ON: &str = r#"
+import Lean
+open Lean Elab Command Meta
+def f : Nat → Nat | 0 => 0 | n+1 => f n + 1
+def g : List Nat → Nat | [] => 0 | a :: l => g l + a
+mutual
+inductive T | leaf | node (l : L)
+inductive L | nil | cons (t : T) (l : L)
+end
+mutual
+def T.size : T → Nat | .leaf => 1 | .node l => l.size
+def L.size : L → Nat | .nil => 0 | .cons t l => t.size + l.size
+end
+#check f.eq_1
+#check @g.induct
+#check T.size.eq_1
+#check @List.map.induct
+theorem before : f 2 = 2 := by simp [f]
+unsafe def program : IO Unit := do
+  pure ()
+#eval program
+#check f.eq_1
+#check f.eq_2
+#check @f.induct
+#check g.eq_def
+#check L.size.eq_2
+#check @T.size.mutual_induct
+#check @List.map.induct
+#check @List.filterMap.induct
+theorem after : f 2 = 2 ∧ g [1, 2] = 3 ∧ (T.node (.cons .leaf .nil)).size = 1 := by simp [f, g, T.size, L.size]
+theorem own (l : List Nat) : g l = l.sum := by
+  induction l using g.induct with
+  | case1 => simp [g]
+  | case2 a l ih => simp [g, ih, Nat.add_comm]
+def h : Nat → Nat | 0 => f 1 | n+1 => h n + g [n]
+#check h.eq_2
+#eval program
+#check @h.induct
+#check @f.fun_cases
+theorem last (n : Nat) : f n = n := by fun_induction f <;> simp_all
+def k : Nat → Nat | 0 => h 1 | n+1 => k n
+#check k.eq_1
+#print axioms own
+run_cmd
+  let own := (← getEnv).constants.map₂.toList.map (·.1) |>.filter (!·.isInternal)
+  logInfo m!"{own.toArray.qsort Name.lt}"
+"#;
+
+/// A module that imports [`GOES_ON`]'s.
+const USES_IT: &str = "import GoesOn\n#check f.eq_2\n#check @g.induct\nexample : f 3 + k 0 = 4 := by simp [f, k, h, g]\n#print axioms after\n";
+
+/// What `lean` says of the file `args` names, all of it.
+fn said_of(mut lean: Command, args: &[&str]) -> String {
+    let out = lean.args(args).output().unwrap();
+    let said = [out.stdout, out.stderr].map(|b| String::from_utf8(b).unwrap());
+    assert!(
+        out.status.success(),
+        "{args:?}: {}\n{}",
+        out.status,
+        said.concat()
+    );
+    said.concat()
+}
+
+/// spec 011 FR30: a file whose program imports a module with extensions, or loads it as a library, goes on as if it hadn't:
+/// what's worked out for its constants and for an import's is what stock Lean works out in the file without that, whichever
+/// came first; the module that it makes is as good to import; and a run that goes on from its snapshot says the same, also
+/// where another module's extensions come first by then, and so have those places. (Stock Lean panics two hundred times in this
+/// file, then crashes.)
+#[test]
+fn a_file_goes_on_after_its_program_registers_extensions() {
+    let Some(w) = Workspace::new("goes-on") else {
+        return;
+    };
+    let Some(stock) = slean_test_env::stock_lean() else {
+        return;
+    };
+    let stock_dir = w.dir.join("stock");
+    std::fs::create_dir_all(&stock_dir).unwrap();
+    let stock_lean = || {
+        let mut lean = Command::new(stock.join("bin/lean"));
+        lean.current_dir(&stock_dir).env("LEAN_PATH", &stock_dir);
+        lean.env_remove("LEAN_SYSROOT");
+        lean
+    };
+    let write = |dir: &std::path::Path, name: &str, text: &str| {
+        std::fs::write(dir.join(name), text).unwrap();
+    };
+    write(&stock_dir, "GoesOn.lean", GOES_ON);
+    write(&stock_dir, "Uses.lean", USES_IT);
+    let expected = said_of(stock_lean(), &["-o", "GoesOn.olean", "GoesOn.lean"]);
+    let used = said_of(stock_lean(), &["Uses.lean"]);
+
+    w.build("Another.olean", ANOTHER);
+    w.build("Registers.olean", REGISTERS);
+    said_of(w.lean(), &["-c", "Registers.c", "Text.lean"]);
+    let mut library = Command::new(w.toolchain.join("bin/leanc"));
+    library.args([
+        "-shared",
+        "-DLEAN_EXPORTING",
+        "-o",
+        "Registers.so",
+        "Registers.c",
+    ]);
+    assert!(library.current_dir(&w.dir).status().unwrap().success());
+    write(&w.dir, "Uses.lean", USES_IT);
+    let by_import = "  enableInitializersExecution\n  \
+        let _ ← importModules #[{ module := `Registers }] {} (leakEnv := true) (loadExts := true)";
+    // (the name of the C file's module; the second time the library's initializer has run already)
+    let by_library = "  withImporting <| loadPlugin \"Registers.so\" (some \"initialize_Text\")";
+    for program in [by_import, by_library] {
+        assert_eq!(GOES_ON.matches(PROGRAM_OF_FILE).count(), 1);
+        let text = GOES_ON.replace(PROGRAM_OF_FILE, program);
+        write(&w.dir, "GoesOn.lean", &text);
+        let said = said_of(w.lean(), &["-o", "GoesOn.olean", "GoesOn.lean"]);
+        assert_eq!(said, expected, "{program}");
+        assert_eq!(said_of(w.lean(), &["Uses.lean"]), used, "{program}");
+        let saves = ["--incr-save=snapshot", "--incr-header-save=header"];
+        said_of(w.lean(), &[saves[0], saves[1], "GoesOn.lean"]);
+        let edited = text.replace("theorem last ", "theorem last' ").replace(
+            "#[{ module := `Registers }]",
+            "#[{ module := `Another }, { module := `Registers }]",
+        );
+        write(&w.dir, "GoesOn.lean", &edited);
+        for load in ["--incr-load=snapshot", "--incr-load=header"] {
+            let said = said_of(w.lean(), &[load, "GoesOn.lean"]);
+            let expected = expected.replace(" last,", " last',");
+            assert_eq!(said, expected, "{program} {load}");
+        }
+    }
+}
+
+/// spec 011 FR30: where a state can't be made for a file's environment, the file goes on, and its later commands neither make
+/// the states before it again nor try that one: they were made once for the import, and once for the file. Of the second time
+/// nobody hears anything, as stock Lean makes them for the import alone.
+#[test]
+fn a_state_that_cannot_be_made_is_tried_once() {
+    let Some(w) = Workspace::new("throws") else {
+        return;
+    };
+    let module = r#"
+import Lean
+open Lean
+def makes (s : String) : IO Unit := do
+  IO.println s!"out: {s}"
+  IO.eprintln s!"err: {s}"
+  (← IO.FS.Handle.mk "made" .append).putStrLn s
+initialize first : EnvExtension Nat ← registerEnvExtension (do makes "first"; return 7)
+initialize second : EnvExtension Nat ← registerEnvExtension (do makes "second"; throw (.userError "no state today"))
+initialize third : EnvExtension Nat ← registerEnvExtension (do makes "third"; return 9)
+"#;
+    w.build("Throws.olean", module);
+    let file = r#"
+import Lean
+open Lean
+unsafe def program : IO Unit := do
+  enableInitializersExecution
+  try let _ ← importModules #[{ module := `Throws }] {} (leakEnv := true) (loadExts := true)
+  catch e => IO.println s!"throws {e}"
+#eval program
+def f : Nat → Nat | 0 => 0 | n+1 => f n + 1
+#check f.eq_1
+theorem t : f 2 = 2 := by simp [f]
+#eval f 3
+"#;
+    std::fs::write(w.dir.join("File.lean"), file).unwrap();
+    let said = said_of(w.lean(), &["File.lean"]);
+    let expected = "out: first\nerr: first\nout: second\nerr: second\nthrows no state today\nf.eq_1 : f 0 = 0\n3\n";
+    assert_eq!(said, expected);
+    let made = std::fs::read_to_string(w.dir.join("made")).unwrap();
+    assert_eq!(made, "first\nsecond\n".repeat(2));
 }
