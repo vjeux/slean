@@ -1531,9 +1531,10 @@ fn ctx_with_ref(ctx: &MacroContext, r: Syntax) -> MacroContext {
     )
 }
 
-/// `Macro.withIncRecDepth ref`'s check and context: the error at `ref` past the maximum depth.
+/// `Macro.withIncRecDepth ref`'s check and context: the error at `ref` where the depth is the maximum, and a maximum
+/// of 0 is none.
 fn inc_rec_depth(ctx: &MacroContext, r: &Syntax) -> Result<MacroContext, MacroException> {
-    if ctx.curr_rec_depth() == ctx.max_rec_depth() {
+    if !ctx.max_rec_depth().is_zero() && ctx.curr_rec_depth() == ctx.max_rec_depth() {
         return Err(MacroException::error(
             r.clone(),
             max_rec_depth_error_message(),

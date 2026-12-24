@@ -45,7 +45,7 @@ Lean.Parser.Tactic.Grind.vcgen  # re-ported in 8393394c5 (`colGt &" simp" [simp 
 Lean.Parser.Tactic.vcgen  # re-ported in 8393394c5 (`colGt &" simp" [simp lemmas]` replaces `simplifying_assumptions`)
 Lean.checkExponent  # re-ported in ab78e34ce
 Lean.deprecated  # computes as before: only its doc comment changed
-Lean.expandMacros  # computes as before: only its doc comment changed
+Lean.expandMacros  # its own text has only another doc comment; the inlined Macro.withIncRecDepth takes a limit of 0 for none (#48)
 Lean.instAppendName  # computes as before: Name.append is unchanged (its List.append helper has the same result)
 Lean.instReprData_1  # computes as before: its `_lam_0` prints Data's 32-bit hash and fields from v4.37's layout (inst_lambdas.rs), the values 4.36 printed too
 Lean.isPrivateName  # re-ported in ab78e34ce (private iff a num component closes a private prefix)

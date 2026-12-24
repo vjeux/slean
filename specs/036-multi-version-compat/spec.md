@@ -63,6 +63,7 @@ The architecture is **100% pure branches — zero version parameters anywhere in
 | FR12 | `the_kernel_has_the_rules_of_its_lean_version`, `the_answers_recorded_are_stock_leans`, `every_rule_has_the_answers_of_every_release` (slean-kernel-lean tests/kernel_rules.rs) | integration |
 | FR13 | `the_kernel_has_the_rules_of_its_lean_version` (slean-kernel-lean tests/kernel_rules.rs) | integration |
 | FR14 | `a_branch_keeps_its_own_through_a_merge`, `a_loss_is_seen_beside_its_like` (xtask undone) | unit, every push of a version branch |
+| FR5 | `xtask oracle` (soundness-corpus: tests/soundness/lean/issue_48_a_limit_of_no_recursion.lean); `oracle slean-tests` (tests/lean/adversarial/ir/depths_of_macros.lean, interpreted and compiled: `evalPrec`, `evalPrio`, `evalOptPrio` and `expandMacros`, which have `Macro.withIncRecDepth` inlined, at 15 depths under nine limits, the same file on every version; where slean 1.12.0 has v4.36.0's rule, 50 lines differ) | integration |
 | FR14 | `oracle slean-tests` (tests/lean/compat/v4_37/: grind_report_39_boom.lean, grind_report_39_axiom.lean, grind_report_40_boom.lean, grind_report_40_axiom.lean, sym_report_41_boom.lean, sym_report_41_axiom.lean: the files of three reports about slean 1.9.0, two of them for rules of v4.37.0's `grind` that a merge had undone, which of two branches a proof takes, as stock; grind_congruence_of_functions_types.lean: 11 more of the second rule) | integration |
 
 ## Decision log
