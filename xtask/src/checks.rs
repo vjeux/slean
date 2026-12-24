@@ -336,7 +336,10 @@ pub(crate) const TABLE: Table = &[
     // What measures.
     ("startup", Full(Alone, 1, OnMain)),
     ("perf --costs --slean {lean}", Full(Alone, 4, OnMain)),
-    ("op-bench --toolchain {toolchain}", Full(Alone, 4, OnMain)),
+    (
+        "op-bench --costs --toolchain {toolchain}",
+        Full(Alone, 4, OnMain),
+    ),
     // What the full check does not run.
     (
         "border-check",
