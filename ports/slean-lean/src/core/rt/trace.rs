@@ -73,6 +73,11 @@ pub fn is_tracing_enabled_for(c: &CoreM<'_>, cls: &Name) -> bool {
     lean::is_trace_class_enabled(c.ctx(), cls.clone())
 }
 
+/// The traces so far taken away, as `getResetTraces` does.
+pub fn reset_traces(c: &mut CoreM<'_>) {
+    modify_traces(c, |_| lean::persistent_array_empty());
+}
+
 /// `modifyTraces f`: the trace array taken out of the state (exclusive when nothing else holds
 /// it, so `f` can push in place) and put back.
 fn modify_traces(
@@ -220,7 +225,7 @@ fn trace_node_start(c: &mut CoreM<'_>, cls: &Name) -> Option<TraceNodeStart> {
         return None;
     }
     let old = traces(c);
-    modify_traces(c, |_| lean::persistent_array_empty());
+    reset_traces(c);
     Some(TraceNodeStart {
         old,
         opts,

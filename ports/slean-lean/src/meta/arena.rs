@@ -1101,14 +1101,8 @@ pub(super) struct MetaCtx<'a> {
     /// Chronological `trace.Meta.{isDefEq,isLevelDefEq,synthInstance,synthPending}*` buffer when
     /// tracing is on (spec 023 FR36, FR79). `None` when tracing is off.
     pub(crate) defeq_trace: Option<Vec<slean_meta_arena::trace::ArenaTraceEvent>>,
-    /// Whether the question records the `isDefEq` and `isLevelDefEq` events.
-    pub(crate) defeq_tracing: bool,
-    /// Whether the question records the `synthInstance` and `synthPending` events.
-    pub(crate) synth_tracing: bool,
-    /// Whether `trace.Meta.appBuilder*` is on.
-    app_builder_tracing: bool,
-    /// Whether `trace.Meta.Tactic.subst` is on.
-    subst_tracing: bool,
+    /// Which events the question records there.
+    pub(crate) traced: synth_shadow::TraceFlags,
     /// How often the question panicked at a metavariable that nobody declared.
     pub(crate) undeclared_met: u32,
     /// Whether `diagnostics` is enabled for this question.
@@ -1990,8 +1984,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         Some((ps.collect(), ty))
     }
 
-    fn defeq_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.defeq_tracing
+    fn traces(
+        chk: &slean_meta_arena::Checker<'_, Self>,
+        class: slean_meta_arena::trace::Class,
+    ) -> bool {
+        chk.ctx.traced.defeq & class.bit() != 0
     }
 
     fn defeq_trace_push(
@@ -2001,6 +1998,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
             dt.push(slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
         }
+    }
+
+    fn level_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
+        chk.ctx.traced.levels
     }
 
     fn level_trace_push(
@@ -2018,11 +2019,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn app_builder_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.app_builder_tracing
+        chk.ctx.traced.app_builder
     }
 
     fn subst_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.subst_tracing
+        chk.ctx.traced.subst
     }
 
     fn subst_trace_push(
@@ -2458,18 +2459,9 @@ impl MetaCtx<'_> {
     /// Records the question's trace events of the kinds asked for
     /// ([`synth_shadow::arena_trace_flags`]).
     fn trace_events(&mut self, asked: synth_shadow::TraceFlags) {
-        let synth_shadow::TraceFlags {
-            synth,
-            defeq,
-            app_builder,
-            subst,
-        } = asked;
-        if synth || defeq || app_builder || subst {
+        if asked != synth_shadow::TraceFlags::default() {
             self.defeq_trace = Some(Vec::new());
-            self.subst_tracing = subst;
-            self.synth_tracing = synth;
-            self.defeq_tracing = defeq;
-            self.app_builder_tracing = app_builder;
+            self.traced = asked;
         }
     }
 
@@ -4947,7 +4939,7 @@ fn is_def_eq_answer(
         Class::DefEq
     };
     let traced = synth_shadow::arena_trace_flags(m);
-    if !(traced.synth || traced.defeq)
+    if !(traced.synth || traced.levels || traced.defeq != 0)
         && let Some(answer) = is_def_eq_quick(m, question, &t, &s)
     {
         return answer;
@@ -6320,10 +6312,7 @@ fn new_meta_ctx<'a>(
         meta_tiers: None,
         unfold_axioms: RefCell::new(Vec::new()),
         defeq_trace: None,
-        defeq_tracing: false,
-        synth_tracing: false,
-        app_builder_tracing: false,
-        subst_tracing: false,
+        traced: synth_shadow::TraceFlags::default(),
         undeclared_met: 0,
         diag_on: m.inner().is_diagnostics_enabled(),
         diag_instances: RefCell::new(Vec::new()),
@@ -6899,9 +6888,7 @@ fn in_realization<'c, T>(
         hints = Some(crate::meta::unification_hint::recorded_hints_tree(&env)),
         meta_tiers = None,
         defeq_trace = None,
-        synth_tracing = false,
-        app_builder_tracing = false,
-        subst_tracing = false,
+        traced = synth_shadow::TraceFlags::default(),
         diag_on = false,
         track_zeta_delta = false,
         cache_infer_type = true,
