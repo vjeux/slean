@@ -58,8 +58,22 @@ def main : IO Unit := do
   IO.FS.createDir d
   IO.Process.setCurrentDir d
   let run (cmd : String) (args : Array String) : IO Unit := do discard <| IO.Process.run { cmd, args }
+  let rights (all : Bool) : IO.FileRight := { user := { read := all, write := all, execution := all } }
+  -- (the directory is made anew some 560 times, so without a program but where one of its links is gone: Lean has no function that makes one)
+  let links := ["loop", "link", "dangling", "dirlink"]
   let setup : IO Unit := do
-    run "sh" #["-c", "chmod 700 closeddir 2>/dev/null; rm -rf * ; mkdir dir full closeddir; echo hello > file; echo a > full/a; ln -s loop loop; ln -s file link; ln -s nowhere dangling; ln -s full dirlink; echo c > closed; chmod 0 closed; echo x > closeddir/a; chmod 0 closeddir; echo u > é日𝔸"]
+    let mut there := 0
+    for e in ← System.FilePath.readDir "." do
+      match (← e.path.symlinkMetadata).type with
+      | .symlink => if links.contains e.fileName then there := there + 1 else IO.FS.removeFile e.path
+      | .dir => IO.setAccessRights e.path (rights true); IO.FS.removeDirAll e.path
+      | _ => IO.FS.removeFile e.path
+    if there < links.length then
+      run "sh" #["-c", "[ -L loop ] || ln -s loop loop; [ -L link ] || ln -s file link; [ -L dangling ] || ln -s nowhere dangling; [ -L dirlink ] || ln -s full dirlink"]
+    for d in ["dir", "full", "closeddir"] do IO.FS.createDir d
+    for (f, text) in [("file", "hello\n"), ("full/a", "a\n"), ("closed", "c\n"), ("closeddir/a", "x\n"), ("é日𝔸", "u\n")] do
+      IO.FS.writeFile f text
+    for f in ["closed", "closeddir"] do IO.setAccessRights f (rights false)
   setup
   for (n, f) in names do
     let p : System.FilePath := f
