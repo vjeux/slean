@@ -2238,11 +2238,7 @@ impl<O: Objects> LeanEnv<O> {
     /// what its compiler reads of a constant's type.
     fn checked_constant(&self, n: &LName) -> Option<&lean_types::lean::declaration::ConstantInfo> {
         use slean_rt::containers::const_map::ConstMapExt as _;
-        self.env()
-            .checked()
-            .get()
-            .constants_unrecorded()
-            .find_prime(n)
+        self.env().checked().get().constants_unrecorded().find(n)
     }
 }
 

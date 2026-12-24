@@ -97,8 +97,11 @@ fn record_local(env: &LeanEnvironment, n: &Name, part: ConstPart) {
 /// Records a read of the constant `n`'s `part` in the kernel environment `kenv` (as
 /// [`record_local`]).
 fn record_kernel(kenv: &KernelEnvironment, n: &Name, part: ConstPart) {
-    if slean_record::active() && kenv.constants_unrecorded().imported_get(n).is_none() {
-        slean_record::record_local(keyed::name_fp(n), part);
+    if slean_record::active() {
+        let constants = kenv.constants_unrecorded();
+        if constants.local().contains(n) || constants.imported_get(n).is_none() {
+            slean_record::record_local(keyed::name_fp(n), part);
+        }
     }
 }
 
@@ -1182,9 +1185,8 @@ pub fn find_const_val_with<R>(
 
 type NameNatMap = PersistentHashMap<Name, Nat>;
 
-/// `Kernel.Environment.find? env n` (`lean_environment_find`): up to v4.36 `constants.find?'`,
-/// the imported map first (imported declarations are never overwritten); v4.37's
-/// `constants.find?`, the current module's map first (a local name would walk a trie path).
+/// `Kernel.Environment.find? env n` (`lean_environment_find`): v4.37's `constants.find?`, which gives the module's own
+/// constant where an import has one of that name too (up to v4.36 `constants.find?'`, which gives the import's).
 /// Records a read of the constant's body: `collectAxioms` reads the proofs it walks here, and not
 /// through `Environment.find?` (spec 043 FR5). The kernel's own lookups are slean-kernel-lean's,
 /// which record what each check uses.
@@ -1195,6 +1197,16 @@ pub fn kernel_find_q(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> {
 /// `env.find? n` for Rust callers, lent: a read of the constant's `part`, which the caller looks at
 /// no further than.
 pub fn kernel_find<'a>(
+    env: &'a KernelEnvironment,
+    n: &Name,
+    part: ConstPart,
+) -> Option<&'a ConstantInfo> {
+    record_kernel(env, n, part);
+    env.constants_unrecorded().find(n)
+}
+/// `env.constants.find?' n` for Rust callers, as [`kernel_find`]: the import's constant where the module has one of that
+/// name too.
+pub fn kernel_find_prime<'a>(
     env: &'a KernelEnvironment,
     n: &Name,
     part: ConstPart,
@@ -2636,7 +2648,7 @@ pub fn add_decl_core(
     for n in crate::data::vocab::declaration::get_names(decl.clone()).iter() {
         env = register_const_added(env, n.clone());
         let kenv = env.checked().get();
-        let Some(info) = kenv.constants_unrecorded().find_prime(n).cloned() else {
+        let Some(info) = kenv.constants_unrecorded().find(n).cloned() else {
             // `unreachable!`, whose default is `pure ()`: the loop goes on
             let (module, decl) = ("Lean.Environment", "Lean.Environment.addDeclCore");
             crate::data::panic::unreachable_at(Obj::boxed(0), module, decl, 885, 47);

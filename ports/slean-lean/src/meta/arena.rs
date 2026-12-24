@@ -1247,7 +1247,8 @@ fn kernel_env(
 
 impl<'a> MetaCtx<'a> {
     /// Finds a constant in the environment the question is in when it asks, for its loader: the
-    /// kernel's, else (this file's, not checked yet) Meta's.
+    /// kernel's, else (this file's, not checked yet) Meta's. (`Environment.find?`, Meta's, gives an import's before the module's
+    /// own, and `Kernel.Environment.find?` since v4.37 the module's own.)
     pub(super) fn constants(&self) -> impl Fn(&Obj) -> Option<Obj> + use<'a> {
         use lean_types::lean::environment::{
             KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,

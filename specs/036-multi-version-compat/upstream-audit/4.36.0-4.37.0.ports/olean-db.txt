@@ -11,7 +11,7 @@ Lean.Environment.getModuleIdxFor?  # re-ported in 28a71fae1 (Kernel.Environment.
 Lean.Environment.hasUnsafe  # computes as before: imported constants through `map₁` (memoized), the others through `findAsyncCore?`, which is `findAsync?`'s lookup; v4.37 only saves allocations
 Lean.Environment.replayConsts  # re-ported in 1ad571259 (replayKernel's doCheck, which realizeConst passes)
 Lean.Kernel.Environment  # re-ported in 788d8e868 (lean-types' layout: importedExtraConsts for const2ModIdx) and 9d4178577 (finalizeImport fills it from the extra constants' tries); its header default (Kernel.Environment._private_1) computes as before
-Lean.Kernel.Environment.find?  # re-ported in 056233950 (constants.find?, the current module's map first)
+Lean.Kernel.Environment.find?  # re-ported in 056233950 (constants.find?, the current module's map first); the merge a68aed62d1 (1.7.0) brought find?' back, until 1.13.0
 Lean.Meta.Sym.Arith.getArithType?  # re-ported in de4cbaf72 (the operators homogeneous through homoType?) and 9c81c3af6 (borrowed argument, boxed form)
 Lean.Meta.Sym.Arith.getIsCharInst?  # re-ported in f89883ded (getCharInfo's numeral instance)
 Lean.Meta.Sym.Arith.ofPoly  # re-ported in 181eb2671 (coefficients as mkIntLitK)

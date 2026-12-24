@@ -381,11 +381,11 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::level::{Level, LevelApi};
     let env = env(c);
-    // v4.37's `Environment.constants` is no longer an `SMap` (spec 036 FR4): `env.find?` without
-    // realizing, which finds the same declarations.
+    // `env.constants.find?' n`
     let found = {
         let kenv = env.checked().get();
-        crate::env::environment::kernel_find(kenv, n, slean_record::ConstPart::Interface).cloned()
+        let interface = slean_record::ConstPart::Interface;
+        crate::env::environment::kernel_find_prime(kenv, n, interface).cloned()
     };
     let params: lean_types::List<Level> = match found.as_ref() {
         Some(ci) => lean_types::List::from_vec(
