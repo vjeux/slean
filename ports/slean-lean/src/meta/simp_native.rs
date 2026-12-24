@@ -1143,9 +1143,9 @@ pub(crate) struct Promoted {
     /// The `let` variables of the call's local context its reductions unfolded under
     /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
-    /// The exponents past `exponentiation.threshold` the call met where `checkExponent` warns (a
+    /// The first exponent past `exponentiation.threshold` the call met where `checkExponent` warns (a
     /// reduction's, a `reducePow` simproc's under `warnExponents`).
-    exponents: Vec<slean_term::Natural>,
+    exponent: Option<slean_term::Natural>,
 }
 
 /// The messages a promoted call traced, each with its class, and the context they print in: the
@@ -1420,7 +1420,7 @@ fn apply_answer(
         num_steps,
         reads,
         zeta_delta,
-        exponents,
+        exponent,
     } = *p;
     {
         let m = sm.meta_m();
@@ -1436,7 +1436,7 @@ fn apply_answer(
             crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
         }
         // `checkExponent`'s warning, logged once (`logMessageKind`) as Meta's run logs it.
-        for n in exponents {
+        if let Some(n) = exponent {
             let n = lean_obj::Nat::from(&n);
             crate::env::safe_exponentiation::check_exponent(m.inner_mut(), n, true)?;
         }
@@ -1931,7 +1931,7 @@ fn native_stop(
         defeq_stop,
         search_error,
         assigned_until_then,
-        exponent_warnings: Vec::new(),
+        exponent_warning: None,
         custom_unfold_err: None,
         exception,
     }))
@@ -2107,7 +2107,7 @@ fn promoted(
             chk.ctx.recorded_reads()
         },
         zeta_delta: super::take_zeta_delta_fvars(chk),
-        exponents: std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut()),
+        exponent: chk.ctx.exponent_warning.take(),
     }))
 }
 

@@ -937,9 +937,10 @@ struct MetaCtx<'a> {
     defeq_stop: Cell<Option<slean_meta_arena::DefEqStop>>,
     /// The exception a type class search of the question ended with.
     pub(super) search_error: Option<Box<synth_shadow::SearchError>>,
-    /// Exponents that exceeded `exponentiation.threshold` during native `reduce_nat` / `eval_nat`,
-    /// flushed through `check_exponent` to emit Lean's warning.
-    exponent_warnings: RefCell<Vec<Natural>>,
+    /// The first exponent past `exponentiation.threshold` that native `reduce_nat` / `eval_nat` met, flushed through
+    /// `check_exponent` to emit Lean's warning: Lean warns of one in a declaration (`logMessageKind`), and unfolding
+    /// `2 ^ n` step by step meets `n` of them.
+    exponent_warning: Option<Natural>,
     /// `currRecDepth` where the question is asked, and `maxRecDepth` (`u32::MAX` for 0, no limit:
     /// the thread's stack bounds the engine as it bounds Lean).
     rec_depth: (u32, u32),
@@ -1469,10 +1470,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             }
         };
         if !within && warn {
-            let mut ws = chk.ctx.exponent_warnings.borrow_mut();
-            if !ws.contains(n) {
-                ws.push(n.clone());
-            }
+            chk.ctx.exponent_warning.get_or_insert_with(|| n.clone());
         }
         within
     }
@@ -1486,11 +1484,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn log_mark(chk: &slean_meta_arena::Checker<'_, Self>) -> usize {
-        chk.ctx.exponent_warnings.borrow().len()
+        usize::from(chk.ctx.exponent_warning.is_some())
     }
 
     fn log_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: usize) {
-        chk.ctx.exponent_warnings.borrow_mut().truncate(mark);
+        if mark == 0 {
+            chk.ctx.exponent_warning = None;
+        }
     }
 
     fn is_annotation(
@@ -4986,7 +4986,7 @@ struct NativeEffects {
     /// What the question had assigned when `defeq_stop` or `search_error` ended it, after the
     /// rollbacks Lean itself makes for that exception (spec 023 FR102).
     assigned_until_then: Option<Box<WriteBack>>,
-    exponent_warnings: Vec<Natural>,
+    exponent_warning: Option<Natural>,
     custom_unfold_err: Option<lean_types::lean::exception::Exception>,
     /// What Meta's `inferType` throws where a native `simp` run's inference failed.
     exception: Option<MetaException>,
@@ -5029,7 +5029,7 @@ fn flush_native_effects(
         return Ok(());
     };
     let eff = *eff;
-    for n in eff.exponent_warnings {
+    if let Some(n) = eff.exponent_warning {
         let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), (&n).into(), true)?;
     }
     if !eff.trace.is_empty() {
@@ -5160,7 +5160,7 @@ fn stash_native_effects(
     let has_axioms = !chk.ctx.unfold_axioms.borrow().is_empty();
     let zeta_delta_fvars = take_zeta_delta_fvars(chk);
     let has_zd = !zeta_delta_fvars.is_empty();
-    let has_exp_warn = !chk.ctx.exponent_warnings.borrow().is_empty();
+    let exponent_warning = chk.ctx.exponent_warning.take();
     if defeq_stop.is_some()
         || search_error.is_some()
         || custom_unfold_err.is_some()
@@ -5168,7 +5168,7 @@ fn stash_native_effects(
         || has_diag
         || has_axioms
         || has_zd
-        || has_exp_warn
+        || exponent_warning.is_some()
     {
         let trace_evs = chk.ctx.defeq_trace.take().unwrap_or_default();
         let trace = if trace_evs.is_empty() {
@@ -5212,7 +5212,6 @@ fn stash_native_effects(
             .drain(..)
             .map(|n| chk.ctx.name_obj(&chk.st, n))
             .collect();
-        let exponent_warnings = std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut());
         NATIVE_EFFECTS.with(|e| {
             *e.borrow_mut() = Some(Box::new(NativeEffects {
                 trace,
@@ -5226,7 +5225,7 @@ fn stash_native_effects(
                 defeq_stop,
                 search_error,
                 assigned_until_then,
-                exponent_warnings,
+                exponent_warning,
                 custom_unfold_err,
                 exception: None,
             }));
@@ -5884,7 +5883,7 @@ fn new_meta_ctx<'a>(
             }),
         defeq_stop: Cell::new(None),
         search_error: None,
-        exponent_warnings: RefCell::new(Vec::new()),
+        exponent_warning: None,
         rec_depth: rec_depth(&m.inner().ctx()),
         synth_memo: None,
     })
