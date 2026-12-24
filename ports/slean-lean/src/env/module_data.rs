@@ -5,6 +5,7 @@
 
 use crate::data::util::path::part_beside;
 use crate::data::vocab::declaration::to_constant_val;
+use crate::env::parallel_import::Tables;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
@@ -2024,11 +2025,13 @@ pub fn finalize_import(
         is_module,
         load_ir_sig,
         None,
+        &mut Tables::default(),
     )
 }
 
 /// [`finalize_import`] of an import some of whose modules' initializers may have run in it already, for a base that
-/// was declined then: `began` is the list of persistent extensions as it was before them (else as it is).
+/// was declined then: `began` is the list of persistent extensions as it was before them (else as it is). `tables` gets what
+/// its extensions begin with.
 #[allow(clippy::too_many_arguments)]
 pub fn finalize_import_begun(
     s: &ImportState,
@@ -2041,6 +2044,7 @@ pub fn finalize_import_begun(
     is_module: bool,
     load_ir_sig: bool,
     began: Option<&LArray<Ext>>,
+    tables: &mut Tables,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 031 FR85: imported modules need every module's extensions and attribute
     // implementations registered (`lake` defers the frontend's until an import; an empty
@@ -2066,46 +2070,8 @@ pub fn finalize_import_begun(
         is_module,
         &began,
         None,
+        tables,
     )
-}
-
-/// spec 011 FR31: `finalizeImport` of the import `s` from `base`, the environment `finalizeImport`
-/// made of the import of `s`'s first modules, with nothing added since: `base`'s modules are a
-/// prefix of `s`'s, in its order, so every module keeps its index and the result is the one a cold
-/// `finalizeImport` of `s` makes. `base`'s constant maps are extended with the other modules'
-/// constants (each map's bucket array copied once, every entry of `base`'s shared), or built as the
-/// cold import builds them when a map of all of `s`'s constants takes more buckets than `base`'s;
-/// the extensions are finalized over all of `s`'s modules' entries, the initializers of `base`'s
-/// modules having run already (`interpretedModInits`). `None` when `base` cannot be extended so
-/// ([`plan_extend`]).
-#[allow(clippy::too_many_arguments)]
-pub fn extend_import(
-    base: &LeanEnvironment,
-    s: &ImportState,
-    imports: LArray<Import>,
-    opts: lean_types::lean::data::options::Options,
-    trust_level: u32,
-    leak_env: bool,
-    load_exts: bool,
-    level: OLeanLevel,
-    is_module: bool,
-    load_ir_sig: bool,
-) -> Result<Option<LeanEnvironment>, IoError> {
-    match plan_extend(base, s, is_module, load_ir_sig, leak_env)? {
-        Some(plan) => extend_planned(
-            plan,
-            imports,
-            opts,
-            trust_level,
-            leak_env,
-            load_exts,
-            level,
-            is_module,
-            &persistent_env_extensions(),
-        )
-        .map(Some),
-        None => Ok(None),
-    }
 }
 
 /// Whether `module` is of one of the toolchain's libraries whose compiled code Lake's process may have, and
@@ -2140,17 +2106,19 @@ pub struct ExtendPlan {
     from: ExtendBase,
 }
 
-/// spec 011 FR31: what extending `base` to the import `s` takes ([`extend_import`]), decided before
+/// spec 011 FR31: what extending `base`, an import's environment, to the import `s` takes, decided before
 /// anything of the extension runs ([`extend_planned`] then runs the other modules' initializers):
 /// `None` when `base` cannot be extended so: its modules are not
 /// the first of `s`'s, in its order and imported as `s` imports them, it holds local constants, or
 /// another module's constant is in it already (the cold path then decides between the two
-/// definitions, or reports the conflict). A base declined so has run nothing in the process: its
+/// definitions, or reports the conflict). `tables` is what its extensions began with. A base declined so has run nothing in the
+/// process: its
 /// initializers would have registered their persistent extensions before the import's own, in the
 /// base's order, which a module's `.olean` writes its extensions' entries in (the oracle, 23
 /// Mathlib modules, when a base was declined and the import fell back to a cold one).
 pub fn plan_extend(
     base: &LeanEnvironment,
+    tables: Tables,
     s: &ImportState,
     is_module: bool,
     load_ir_sig: bool,
@@ -2174,6 +2142,7 @@ pub fn plan_extend(
     let from = ExtendBase {
         exts: base.base().private().extensions().clone(),
         modules: crate::env::environment::header(base).modules().len(),
+        tables,
     };
     Ok(Some(ExtendPlan { parts, maps, from }))
 }
@@ -2192,6 +2161,7 @@ pub fn extend_planned(
     level: OLeanLevel,
     is_module: bool,
     began: &LArray<Ext>,
+    tables: &mut Tables,
 ) -> Result<LeanEnvironment, IoError> {
     assemble_import(
         &plan.parts,
@@ -2205,6 +2175,7 @@ pub fn extend_planned(
         is_module,
         began,
         Some(&plan.from),
+        tables,
     )
 }
 
@@ -2218,16 +2189,19 @@ fn declined<T>(why: std::fmt::Arguments<'_>) -> Option<T> {
     None
 }
 
-/// spec 011 FR31: what an extended import's extensions continue from: the base's extension states
+/// spec 011 FR31: what an extended import's extensions continue from: the base's extension states,
 /// and its number of modules (the first modules of the import).
 pub(crate) struct ExtendBase {
     exts: LArray<Obj>,
     modules: usize,
+    /// What the tables held that some of its extensions began with.
+    tables: Tables,
 }
 
 /// spec 011 FR31: the state of the persistent extension `descr` (its index `idx`, its imported
 /// entries `s`) continued from the base's, for an extension whose import is a fold over its
-/// entries (`scoped_env_extension::add_imported_continued`); `None` for the others.
+/// entries (`scoped_env_extension::add_imported_continued`) and would begin with what the base's did; `None` for the
+/// others: a module's initializer may have written into the table, the new modules' too.
 fn continued_state(
     from: &ExtendBase,
     descr: &Ext,
@@ -2236,6 +2210,9 @@ fn continued_state(
     ctx: &lean_types::lean::environment::Context,
 ) -> Option<Result<Obj, IoError>> {
     use lean_types::lean::environment::PersistentEnvExtensionStateApi as _;
+    if !from.tables.hold_for(descr) {
+        return None;
+    }
     let base = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(from.exts.get(idx)?);
     let later = LArray::from_vec(
         s.imported_entries()
@@ -2378,7 +2355,7 @@ fn cold_const_maps(
 /// ([`Extended::Maps`]), or [`Extended::Rebuild`] when a map of all the import's constants takes more
 /// buckets than `base`'s: the cold import's maps are then built instead, the rest of the import
 /// still extended from `base`; `None` when `base`'s modules are not the first of `parts`', it holds
-/// local constants, or a constant of a later module is in it already (see [`extend_import`]).
+/// local constants, or a constant of a later module is in it already (see [`plan_extend`]).
 fn extended_const_maps(
     base: &LeanEnvironment,
     parts: &ImportParts,
@@ -2570,7 +2547,7 @@ enum Extended {
 
 /// The rest of `finalizeImport`, from the import's parts and constant maps: the extensions' initial
 /// states and imported entries, the environment, the extensions' finalization, the realization
-/// context.
+/// context. `tables` gets what its extensions begin with.
 #[allow(clippy::too_many_arguments)]
 fn assemble_import(
     parts: &ImportParts,
@@ -2584,6 +2561,7 @@ fn assemble_import(
     is_module: bool,
     began: &LArray<Ext>,
     from: Option<&ExtendBase>,
+    tables: &mut Tables,
 ) -> Result<LeanEnvironment, IoError> {
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::data::s_map::{SMap, SMapApi};
@@ -2716,7 +2694,7 @@ fn assemble_import(
     }
     let t_server = t0.elapsed();
     if load_exts {
-        env = finalize_loop(md_arr, opts.clone(), 0, env, began, from)?;
+        env = finalize_loop(md_arr, opts.clone(), 0, env, began, from, tables)?;
         if leak_env {
             env = lean_types::externs::init::system::io::mark_persistent(env);
         }
@@ -3050,12 +3028,14 @@ pub fn finalize_persistent_extensions_loop(
     env: LeanEnvironment,
 ) -> Result<LeanEnvironment, IoError> {
     let i = i.to_u64().map_or(usize::MAX, |i| i as usize);
-    finalize_loop(mods, opts, i, env, &persistent_env_extensions(), None)
+    let (began, mut tables) = (persistent_env_extensions(), Tables::default());
+    finalize_loop(mods, opts, i, env, &began, None, &mut tables)
 }
 
 /// [`finalize_persistent_extensions_loop`], the extensions of an extended import (spec 011 FR31)
 /// continuing from the base's states where their import is a fold (`continued_state`). `began` is the list of
-/// extensions as it was before the import ran any module's initializers; the base's modules' may have run.
+/// extensions as it was before the import ran any module's initializers; the base's modules' may have run. `tables` gets what
+/// the extensions begin with.
 fn finalize_loop(
     mods: LArray<ModuleData>,
     opts: lean_types::lean::data::options::Options,
@@ -3063,6 +3043,7 @@ fn finalize_loop(
     env: LeanEnvironment,
     began: &LArray<Ext>,
     from: Option<&ExtendBase>,
+    tables: &mut Tables,
 ) -> Result<LeanEnvironment, IoError> {
     let mut from = from;
     use lean_types::lean::environment::ContextApi;
@@ -3132,6 +3113,7 @@ fn finalize_loop(
                 )
             })
         };
+        tables.note(&descr);
         let continued = from.and_then(|f| continued_state(f, &descr, ext_idx, &s, &ctx));
         let slot = match continued {
             Some(r) => r?,

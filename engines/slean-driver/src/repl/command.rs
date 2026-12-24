@@ -470,10 +470,13 @@ pub fn run_command_with(
     cmd: &str,
     cheat: bool,
 ) -> Result<Json, Uncaught> {
-    let snapshot = env
+    let i = env
         .as_ref()
-        .and_then(|e| super::index(e, state.cmd_states.len()))
-        .map(|i| state.cmd_states[i].clone());
+        .and_then(|e| super::index(e, state.cmd_states.len()));
+    let snapshot = match i.map(|i| state.cmd_state(i).cloned()).transpose() {
+        Ok(s) => s,
+        Err(why) => return Ok(error_value(&why)),
+    };
     let outcome = compute_command(snapshot.as_ref(), opts, cmd, None, cheat);
     emit_command(state, outcome)
 }
