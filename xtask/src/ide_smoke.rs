@@ -971,8 +971,8 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         }
         Ok(())
     };
-    let (downloads, summaries) = (Cache::Cdn.name(), Cache::ModuleSummaries.name());
-    // (as slean up to 1.10 left them)
+    let downloads = Cache::Cdn.name();
+    // (as slean up to 1.12 left them)
     let dead = [
         "images/0123456789abcdef.img",
         "unpacked-db/a.db",
@@ -982,18 +982,12 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         "olean-validated-v4.00",
         "olean-validated-v4.00.idx",
         "plugin-shims/libshim.so",
+        "module-summaries/0123456789abcdef.v4.log",
     ];
     let ok = step(&mut steps, "gc: caches that hold too much", || {
         file(&format!("{downloads}/a/object"), 1 << 20)?;
-        // two libraries' logs, and a seal
-        file(&format!("{summaries}/0123456789abcdef.v4.log"), 64 << 10)?;
-        file(&format!("{summaries}/0123456789abcdef.v4.seal"), 40)?;
-        file(&format!("{summaries}/fedcba9876543210.v4.log"), 64 << 10)?;
         dead.iter().try_for_each(|name| file(name, 10))?;
-        Ok(format!(
-            "a download of 1 MiB, 2 module summary logs of 64 KiB, {} dead entries",
-            dead.len()
-        ))
+        Ok(format!("a download of 1 MiB, {} dead entries", dead.len()))
     });
     if !ok {
         return steps;
@@ -1016,18 +1010,16 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         if !text.contains("before") || !text.contains(downloads) {
             return Err(format!("no size table:\n{text}"));
         }
-        // 1.07 MB together, of which each 15th is 72 kB: two for the downloads, one for the summaries
-        for name in [downloads, summaries] {
-            let left = std::fs::read_dir(root.join(name)).map_or(0, |d| d.count());
-            if left > 0 {
-                return Err(format!("{name}: {left} entries left\n{text}"));
-            }
+        // (1.07 MB together, of which the downloads have a seventh)
+        let left = std::fs::read_dir(root.join(downloads)).map_or(0, |d| d.count());
+        if left > 0 {
+            return Err(format!("{downloads}: {left} entries left\n{text}"));
         }
         if let Some(left) = dead.iter().find(|d| root.join(d).exists()) {
             return Err(format!("{left} left\n{text}"));
         }
         Ok(format!(
-            "downloads and module summaries within their shares, {} dead entries removed ({} lines)",
+            "downloads within their share, {} dead entries removed ({} lines)",
             dead.len(),
             text.lines().count()
         ))

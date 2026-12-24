@@ -166,35 +166,6 @@ pub fn find_at_sorted_q(decls: &LArray<Decl>, decl_name: Name) -> LOption<Decl> 
     LOption::from_option(find_at_sorted_q_ref(decls, &decl_name).cloned())
 }
 
-/// spec 023 FR76: `findAtSorted?` over a module's IR entries by their names' hashes, when the file
-/// they are mapped from has its column recorded (`crate::env::module_data::ir_decl_hashes`, spec
-/// 017 FR27): otherwise the binary search, whose every step reads a declaration and its name, each
-/// in a page of its own.
-fn find_ir_entry<'a>(ir: &'a LArray<Decl>, decl_name: &Name) -> Option<&'a Decl> {
-    match crate::env::module_data::ir_decl_hashes(lean_obj::retype_ref(ir)) {
-        Some(hashes) if hashes.len() == ir.len() => find_by_hashes(&hashes, ir, decl_name),
-        _ => find_at_sorted_q_ref(ir, decl_name),
-    }
-}
-
-/// spec 023 FR76: the declaration named `decl_name` in `decls` (sorted by `Name.quickLt`, so by name
-/// hash first), `hashes` holding each one's name hash in order: a name is read only where the hash is the one looked
-/// for. The one that `findAtSorted?` finds, by its steps ([`crate::compiler_ir::bin_search_at`]).
-pub fn find_by_hashes<'a>(
-    hashes: &[u64],
-    decls: &'a LArray<Decl>,
-    decl_name: &Name,
-) -> Option<&'a Decl> {
-    use slean_rt::containers::Key as _;
-    let h = decl_name.key_hash();
-    let at = crate::compiler_ir::bin_search_at(decls.len(), |k| {
-        let its = || quick_cmp(decl_name_ref(decls.get(k).expect("in bounds")), decl_name);
-        Ok::<_, std::convert::Infallible>(hashes[k].cmp(&h).then_with(its))
-    });
-    let Ok(at) = at;
-    decls.get(at?)
-}
-
 /// The declaration `decl_name` of module `mod_idx`: from its `.ir` entries, then its `.olean` ones,
 /// built alone where they are a pack's deferred ones (spec 017 FR59: a lookup of one declaration
 /// built the module's every declaration), else found in them as `findAtSorted?` finds it.
@@ -212,13 +183,13 @@ pub(crate) fn decl_of_entries(
     olean: impl FnOnce() -> LArray<Obj>,
     decl_name: &Name,
 ) -> Option<Decl> {
-    type Find = for<'a> fn(&'a LArray<Decl>, &Name) -> Option<&'a Decl>;
-    let one = |entries, find: Find| {
+    let one = |entries| {
         crate::env::pack_read::module_entry(entries, decl_name, |es| {
-            find(LArray::cast_ref(es.as_obj()), decl_name).map(|d| d.clone().into_obj())
+            let decls = LArray::cast_ref(es.as_obj());
+            find_at_sorted_q_ref(decls, decl_name).map(|d| d.clone().into_obj())
         })
     };
-    let found = one(ir, find_ir_entry).or_else(|| one(olean(), find_at_sorted_q_ref));
+    let found = one(ir).or_else(|| one(olean()));
     found.map(Decl::from_obj)
 }
 

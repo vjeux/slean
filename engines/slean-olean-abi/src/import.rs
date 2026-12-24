@@ -319,7 +319,7 @@ pub struct Taken {
     pub name: Vec<Component>,
 }
 
-pub use slean_olean::summary::Component;
+pub use crate::reader::Component;
 
 /// The components of the name `n`, the root first.
 ///

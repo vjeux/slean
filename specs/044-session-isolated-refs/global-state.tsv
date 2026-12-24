@@ -1062,7 +1062,6 @@ slean-lean	env::environment::realize_parts_of	IDLE	once	immutable	registers an i
 slean-lean	env::extra_mod_uses	INST_BEQ_EXTRA_MOD_USE	static	immutable	global! reader of l_Lean_instBEqExtraModUse: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::internal_exception_id	INTERNAL_EXCEPTIONS_REF	static	session-scoped	a Lean global cell (l_Lean_internalExceptionsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	env::keyed_decls_attribute	PENDING	lock	immutable	builtin entries waiting for their table's first read (spec 017 FR24), added by builtin initializers only and flushed before the pristine phase ends (spec 044 FR2)
-slean-lean	env::module_data::ir_decl_hashes	CACHE	lock	immutable	IR declarations' hashes by the array's address and its file's identity (another file mapped there misses): the same hashes whatever ran before
 slean-lean	env::module_data::unplaced	UNPLACED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the first pass's unplaced entries while finalize_import runs, restored by its guard)
 slean-lean	env::native_slean::proof_index	F	lock	immutable	the proof caches of the packs read, by key (content-addressed): the same entries whatever ran before
 slean-lean	env::pack_read	ANY_DEFERRED	atomic	process	whether the process deferred any pack entries: until then no reader looks, right for every session
@@ -2464,7 +2463,6 @@ slean-leanobj	print	NAME_M	lazy	immutable	LeanLazy closed term: built once from 
 slean-leanobj	print	NAME_X	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-leanobj	replace	REPLACE_CACHES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (replace's caches)
 slean-meta-arena	MCtxId::default	NEXT	atomic	process	a counter making metavariable context ids unique
-slean-olean	archive::ir_regions	R	lock	immutable	the IR region files mapped, by start address, with each one's identity, forgotten when unmapped: the same lookups whatever ran before
 slean-olean	archive::key_of	SEED	once	immutable	the seed of the process's path keys, drawn once
 slean-olean	archive	MAPPED	atomic	process	how many regions the process has mapped, against the number it may have
 slean-olean	archive::most_mapped	MOST	once	process	how many regions the process may map, read once of /proc/sys/vm/max_map_count
@@ -2475,8 +2473,6 @@ slean-olean	leantar::ltar::unpack	WARNED	once	process	warns once per process, fo
 slean-olean	prevalidate	QUEUE	once	process	the background prevalidation's queue, the process's machinery (each item a file it checks)
 slean-olean	prevalidate	VALIDATOR	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean	prevalidate	WALKS	atomic	process	a statistic, read only for a log
-slean-olean	summary::enabled	E	once	immutable	a setting read once from the process environment or configuration, before any session
-slean-olean	summary::record	R	lock	process	the module summaries' log writer (spec 017 FR27), whose entries are keyed by content
 slean-olean	valid_cache	RECORD	lock	process	the validated files' log writers, whose entries are keyed by file identity
 slean-olean	valid_cache	WALKS	atomic	process	how many of the process's imports walk files now: what they note is written some at a time, all of it by the last one's end
 slean-olean	valid_cache::append	APPEND	lock	process	serializes the validated files' log appends

@@ -499,15 +499,11 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 3.75), shared as slean-base's `Cache` says (spec 007 FR9).",
+        "The caches' total budget in GiB (default 3.5), shared as slean-base's `Cache` says (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",
         "The CDN cache's budget (default: its share, 0.5 GiB; spec 007 FR9).",
-    ),
-    e(
-        "module-summaries-max-bytes",
-        "The module summaries' cache budget (default: its share, 0.25 GiB; spec 007 FR9).",
     ),
 ];
 

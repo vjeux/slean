@@ -329,6 +329,49 @@ fn a_file_is_recorded_once_its_identity_lasts() {
     assert!(recorded(&a, false));
 }
 
+/// spec 017 FR27: what an import notes of its files' lists of names is there for the next process once it's written, and
+/// says nothing else of them; a file that is only valid is none whose list was looked at.
+#[test]
+fn what_was_noted_for_later_is_read_by_the_next_process() {
+    use slean_base::file::FileId;
+    use slean_olean_abi::valid_cache::{NO_DIGEST, Policy, Walk, known, note};
+    const NEXT: &str = "THE_NEXT_PROCESS";
+    let id = |n: u64| FileId::of_words([770, n, 3, 4, 5, 6, 7, 0]).unwrap();
+    let (looked_at, valid): (Vec<FileId>, FileId) = ((0..40).map(id).collect(), id(40));
+    let as_noted = || {
+        looked_at.iter().all(|f| known(f, Policy::LISTED))
+            && !known(&looked_at[0], Policy::DATA)
+            && known(&valid, Policy::DATA)
+            && !known(&valid, Policy::LISTED)
+    };
+    if std::env::var_os(NEXT).is_some() {
+        assert!(as_noted());
+        return;
+    }
+    let _serial = serial();
+    init();
+    let of_the_next = || {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "what_was_noted_for_later_is_read_by_the_next_process",
+            ])
+            .env(NEXT, "1")
+            .output()
+            .unwrap();
+        out.status.success()
+    };
+    note(&valid, Policy::DATA, &NO_DIGEST);
+    let walk = Walk::begin();
+    for f in &looked_at {
+        note(f, Policy::LISTED, &NO_DIGEST);
+    }
+    assert!(as_noted());
+    assert!(!of_the_next(), "nothing is written yet");
+    drop(walk);
+    assert!(of_the_next());
+}
+
 /// spec 003 FR17: freeing a region (`CompactedRegion.free`, which a linter also calls directly,
 /// not only `Environment.freeRegions`) advances the count of regions freed, so that values kept past
 /// the call that made them (lean-containers' `Kept`) are forgotten: the program may write over the

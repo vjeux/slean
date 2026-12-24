@@ -51,13 +51,27 @@ pub struct Policy {
     /// region this user's slean sealed when it wrote it ([`crate::seal`]: Lean's
     /// `--incr-save` snapshots), unchanged since.
     pub allow_code: bool,
+    /// Whether a module's constants were found listed under their own names too (spec 014 FR90), which slean-lean asks
+    /// of its data once that is valid.
+    pub listed: bool,
 }
 
 impl Policy {
     /// Data only: every `.olean`, `.ir` and REPL pickle region.
-    pub const DATA: Policy = Policy { allow_code: false };
+    pub const DATA: Policy = Policy {
+        allow_code: false,
+        listed: false,
+    };
+    /// Data of a module that lists each of its constants under the constant's own name.
+    pub const LISTED: Policy = Policy {
+        allow_code: false,
+        listed: true,
+    };
     /// A region this user's slean sealed, vouched for by its seal.
-    pub const SEALED: Policy = Policy { allow_code: true };
+    pub const SEALED: Policy = Policy {
+        allow_code: true,
+        listed: false,
+    };
 }
 
 /// One entry: the identity's seven words and the policy word, the digest of the file's bytes
@@ -104,7 +118,7 @@ type Words = [u64; 8];
 fn words(id: &FileId, policy: Policy) -> Words {
     let mut w = id.words();
     // (every region is a regular file: its kind says nothing)
-    w[7] = u64::from(policy.allow_code);
+    w[7] = u64::from(policy.allow_code) | u64::from(policy.listed) << 1;
     w
 }
 

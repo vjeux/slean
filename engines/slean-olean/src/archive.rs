@@ -3,7 +3,7 @@
 // System calls: mappings.
 #![allow(unsafe_code)]
 
-use slean_base::file::{FileId, Place};
+use slean_base::file::Place;
 use std::path::{Path, PathBuf};
 
 /// Platform file handle accepted by [`map_at`]: `RawFd` on Unix (`< 0` for anonymous memory) or
@@ -514,91 +514,9 @@ pub fn key_of(bytes: &[u8]) -> u128 {
     xxhash_rust::xxh3::xxh3_128_with_seed(bytes, seed)
 }
 
-/// The IR region files mapped at their base address (`.ir`, `.ir.sig`), by where each starts: where
-/// it ends, its path and the identity of its bytes. slean-ir's declaration lookups find an IR
-/// entries array's file by the array's address (spec 017 FR27, `IrDecls`). A Mathlib import maps
-/// 22,000 IR regions and looks a few hundred up: the regions noted are sorted at the first lookup
-/// after them (a map insert and a path allocation per region cost 15 M instructions of an `import
-/// Mathlib` image hit). None is forgotten: a region stays for the process's life (spec 003 FR17).
-#[derive(Default)]
-struct IrRegions {
-    /// The regions: start, end, their path's range in `paths`, identity.
-    regions: Vec<(usize, usize, u32, u32, FileId)>,
-    /// How many of them are in order, the first ones.
-    sorted: usize,
-    /// The paths of the regions, one after the other.
-    paths: Vec<u8>,
-}
-
-fn ir_regions() -> &'static slean_base::sync::Mutex<IrRegions> {
-    static R: slean_base::sync::OnceLock<slean_base::sync::Mutex<IrRegions>> =
-        slean_base::sync::OnceLock::new();
-    R.get_or_init(Default::default)
-}
-
-/// Notes the IR region file `path` of identity `id`, mapped at `start` for `size` bytes.
-pub fn note_ir_region(start: usize, size: usize, path: &[u8], id: FileId) {
-    let mut r = ir_regions().lock().unwrap();
-    let off = r.paths.len() as u32;
-    r.paths.extend_from_slice(path);
-    r.regions.push((
-        start,
-        start.saturating_add(size),
-        off,
-        path.len() as u32,
-        id,
-    ));
-}
-
-/// What the IR regions' map holds, in bytes (`SLEAN_LOG=import-census`).
-pub fn ir_regions_footprint() -> usize {
-    let r = ir_regions().lock().unwrap();
-    r.regions.capacity() * std::mem::size_of::<(usize, usize, u32, u32, FileId)>()
-        + r.paths.capacity()
-}
-
-/// The path and identity of the IR region file whose mapping holds `addr`.
-pub fn ir_region_of(addr: usize) -> Option<(Box<[u8]>, FileId)> {
-    let mut r = ir_regions().lock().unwrap();
-    if r.sorted != r.regions.len() {
-        r.regions.sort_unstable_by_key(|x| x.0);
-        r.regions.shrink_to_fit();
-        r.sorted = r.regions.len();
-    }
-    let i = r.regions.partition_point(|x| x.0 <= addr).checked_sub(1)?;
-    let (_, end, off, len, id) = r.regions[i];
-    (addr < end).then(|| {
-        (
-            r.paths[off as usize..off as usize + len as usize].into(),
-            id,
-        )
-    })
-}
-
 #[cfg(test)]
-mod ir_region_tests {
+mod mapping_tests {
     use super::*;
-
-    /// spec 017 FR27: an IR entries array's file is found by an address inside its mapping, among
-    /// the regions noted before and since the last lookup.
-    #[test]
-    fn an_ir_region_is_found_by_an_address_inside_it() {
-        let id = |number| FileId::of_words([100, 1, 0, 1, 0, 9, number, 0]).unwrap();
-        // Addresses no real mapping uses here (the registry is process-global).
-        let base = 0x7ab0_0000_0000usize;
-        note_ir_region(base + 0x2_0000, 0x1000, b"/l/B.ir", id(2));
-        note_ir_region(base, 0x1000, b"/l/A.ir", id(1));
-        assert_eq!(ir_region_of(base + 0x10).map(|r| r.1), Some(id(1)));
-        assert_eq!(ir_region_of(base + 0x2_0fff).map(|r| r.1), Some(id(2)));
-        assert_eq!(ir_region_of(base + 0x1000), None, "past A");
-        note_ir_region(base + 0x1_0000, 0x800, b"/l/C.ir", id(3));
-        assert_eq!(
-            ir_region_of(base + 0x1_0010),
-            Some((b"/l/C.ir".to_vec().into_boxed_slice(), id(3)))
-        );
-        assert_eq!(ir_region_of(base + 0x10).map(|r| r.1), Some(id(1)));
-        assert_eq!(ir_region_of(base + 0x1_0800), None, "past C");
-    }
 
     /// spec 003 FR17: regions are given three quarters of the mappings a process may have.
     #[test]

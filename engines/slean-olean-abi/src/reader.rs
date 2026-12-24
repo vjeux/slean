@@ -12,7 +12,6 @@ use slean_base::file::FileId;
 use slean_base::part::Part;
 use slean_base::sync::OnceLock;
 use slean_olean::file::Told;
-use slean_olean::summary::Summary;
 use slean_rt::lean::*;
 #[cfg(unix)]
 use std::ffi::CString;
@@ -94,7 +93,7 @@ struct SharedRegion {
     /// The [`IMPORT_CLOCK`] when its file was last asked, of what found it the same.
     same_at: std::sync::atomic::AtomicU64,
     /// What an import's walk took it to say, for a later import's first walk to go by ([`gone_by`]).
-    summary: OnceLock<std::sync::Arc<Summary>>,
+    went_by: OnceLock<std::sync::Arc<WentBy>>,
     deps: Vec<usize>,
     root: usize,
     buffer: usize,
@@ -309,18 +308,45 @@ impl Read {
     }
 }
 
-/// spec 017 FR27: the summary, `made` of the region's root, of the file `path` that an import's walk has read,
-/// whose region has the root `root` and whose identity doesn't tell of every change: all that a walk reads of
+/// What a walk of the import graph goes by of a module's file, in no object of the import that walks: whether the module
+/// is in the module system, and its imports.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WentBy {
+    pub is_module: bool,
+    pub imports: Vec<Imported>,
+}
+
+/// One import of a module, as its `ModuleData` holds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Imported {
+    /// The imported module's name, its components from the root.
+    pub module: Vec<Component>,
+    pub import_all: bool,
+    pub is_exported: bool,
+    pub is_meta: bool,
+}
+
+/// A component of a module's name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Component {
+    Str(String),
+    Num(u64),
+    /// A number from 2^64 on: its 64-bit limbs, the lowest first.
+    BigNum(Vec<u64>),
+}
+
+/// spec 017 FR27: what the file `path` says that an import's walk has read, `made` of the region's root, where the region
+/// has the root `root` and the file's identity doesn't tell of every change: all that a walk reads of
 /// such a region's bytes, the root's own header too, it reads here. In an import's first walk ([`reading_for`]) it is
 /// a guess, for a file that is asked after it: what an earlier import's walk took the region to say. Where there
-/// is none, the file is asked before its region is read. (Recorded by the identity, like the others', it was
+/// is none, the file is asked before its region is read. (Kept by the file's identity, it was
 /// another version's: the environment had one version's constants, and the modules that the other imports.
 /// Dec 22.)
 pub fn gone_by(
     path: &str,
     root: usize,
-    made: impl FnOnce(&lean_obj::Obj) -> Summary,
-) -> std::sync::Arc<Summary> {
+    made: impl FnOnce(&lean_obj::Obj) -> WentBy,
+) -> std::sync::Arc<WentBy> {
     let key = slean_olean::archive::path_key(path.as_bytes());
     let table = || shared().read().unwrap_or_else(|e| e.into_inner());
     let left = LATER.with_borrow(|l| {
@@ -331,23 +357,26 @@ pub fn gone_by(
         let guess = {
             let t = table();
             let r = t.get(&key).filter(|r| r.root == root);
-            r.and_then(|r| r.summary.get().cloned())
+            r.and_then(|r| r.went_by.get().cloned())
         };
         if let Some(guess) = guess {
             return guess;
         }
         // (one that this process reads for the first time is recorded valid)
         if file.compare && !file.ask() {
-            return std::sync::Arc::new(Summary::new(false, &[]));
+            return std::sync::Arc::new(WentBy {
+                is_module: false,
+                imports: Vec::new(),
+            });
         }
     }
     let at = root as *mut lean_object;
     // SAFETY: a region's root, which stays (spec 003 FR17), its bytes a valid region's when it was asked.
-    let summary = std::sync::Arc::new(made(unsafe { lean_obj::ffi::borrow(&at) }));
+    let says = std::sync::Arc::new(made(unsafe { lean_obj::ffi::borrow(&at) }));
     if let Some(r) = table().get(&key).filter(|r| r.root == root) {
-        let _ = r.summary.set(summary.clone());
+        let _ = r.went_by.set(says.clone());
     }
-    summary
+    says
 }
 
 impl SharedRegion {
@@ -432,18 +461,17 @@ pub fn ask_each_file() {
 }
 
 /// What the identity `id` of the file `path`, about to be read as data, tells of its later changes: asked
-/// where a later read or another process needs it ([`ask_each_file`]), or what may be recorded of the file, valid
-/// or its imports (`may_tell`: [`slean_olean::file::may_tell_all`]), isn't yet.
+/// where a later read or another process needs it ([`ask_each_file`]), or what may be recorded of the file, that it's valid
+/// or that its list of names is right (`may_tell`: [`slean_olean::file::may_tell_all`]), isn't yet.
 fn told_if_needed(
     path: &str,
     id: &FileId,
     policy: Policy,
     may_tell: impl Fn() -> bool,
 ) -> Option<Told> {
-    let recorded = || {
-        crate::valid_cache::known(id, Policy::DATA)
-            && (slean_olean::summary::recorded(path.as_bytes(), id) || !may_tell())
-    };
+    let known = |policy| crate::valid_cache::known(id, policy);
+    let lists = || Part::split(path).is_some_and(|(_, part)| Part::DATA.contains(&part));
+    let recorded = || known(Policy::DATA) && (!lists() || known(Policy::LISTED) || !may_tell());
     let asked = RECORDED.load(std::sync::atomic::Ordering::Relaxed) || again_and_again();
     let needed = !policy.allow_code && (asked || !recorded());
     needed.then(|| slean_olean::file::told(path.as_ref(), id))
@@ -556,15 +584,15 @@ pub fn first_changed(
 }
 
 /// The identity of the file that the region of root `root`, of the path `path`, was read from (that of
-/// the file opened), and whether that told of every later change to the file
-/// before its bytes were read: only then may what is found out of them be recorded by it.
+/// the file opened), and what that told of later changes to the file, where it was asked, before its bytes were read
+/// ([`told_if_needed`]): only of [`Told::All`] may what is found out of them be recorded by it.
 /// `Some(None)` when a later read of the path made another region: which file this one is of isn't
 /// known any more. `None`: no read of this process loaded a region of it from a file of its own (a part
 /// built from a pack's rows, or decoded from one).
 ///
 /// (By the path alone, one of two imports at once was given the identity of the version that the other
 /// had read since: what was found out of the old bytes was kept, and recorded, as of the new.)
-pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, bool)>> {
+pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, Option<Told>)>> {
     let key = slean_olean::archive::path_key(path.as_bytes());
     let t = shared().read().unwrap_or_else(|e| e.into_inner());
     let r = t.get(&key)?;
@@ -572,16 +600,15 @@ pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, bool)>> {
         Source::File(id) => id,
         Source::Bytes(_) => return None,
     };
-    let tells = r.read.told == Some(Told::All);
-    Some((r.root == root).then_some((id, tells)))
+    Some((r.root == root).then_some((id, r.read.told)))
 }
 
 /// spec 011 FR32: the identity of the file that the region of root `root`, of the path `path`, was read from
 /// ([`identity_of`]), if it told of every change, having been asked before ([`ask_each_file`]): then it stands for the
 /// region's bytes in what is recorded for other processes.
 pub fn told_identity(path: &str, root: usize) -> Option<FileId> {
-    let (id, tells) = identity_of(path, root)??;
-    tells.then_some(id)
+    let (id, told) = identity_of(path, root)??;
+    (told == Some(Told::All)).then_some(id)
 }
 
 /// What stands, in another process too, for the bytes that a region of an import was read from ([`stand_for`]).
@@ -692,7 +719,7 @@ fn shared_note(key: u128, at: u64, read: Read, deps: &[RegionView], loaded: &Loa
     let region = SharedRegion {
         read,
         same_at: at.into(),
-        summary: OnceLock::new(),
+        went_by: OnceLock::new(),
         deps: deps.iter().map(|d| d.begin).collect(),
         root: loaded.root as usize,
         buffer: loaded.buffer as usize,
@@ -1440,14 +1467,6 @@ unsafe fn finish(
             if let (Some(d), Some(i), true) = (&walked, &id, lasting) {
                 crate::valid_cache::note(i, policy, d);
             }
-            // spec 017 FR27: an IR file at its base address, found by its arrays' addresses
-            // (slean-ir's declaration lookups).
-            if let Some(i) = id
-                && at_base
-                && Part::split(path).is_some_and(|(_, p)| Part::CODE.contains(&p))
-            {
-                slean_olean::archive::note_ir_region(buffer as usize, size, path.as_bytes(), i);
-            }
             Ok(Some(Loaded {
                 root,
                 buffer,
@@ -1907,6 +1926,13 @@ mod tests {
         IMPORT_CLOCK.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1
     }
 
+    fn in_modules(is_module: bool) -> WentBy {
+        WentBy {
+            is_module,
+            imports: Vec::new(),
+        }
+    }
+
     /// spec 011 FR32, spec 017 FR27: a program goes on writing a module's file through a mapping of it, on
     /// file systems that don't date it (tmpfs, an overlay) and others. Every read, and every import, has what
     /// the file holds then, and nothing of a version before; what another import's first walk has read, only
@@ -1943,7 +1969,7 @@ mod tests {
             // what a walk goes by, and what the import then finds
             let went_by = || {
                 let root = read().root as usize;
-                let made = move |_: &lean_obj::Obj| Summary::new(text_at(root) == "y", &[]);
+                let made = move |_: &lean_obj::Obj| in_modules(text_at(root) == "y");
                 (gone_by(&path, root, made).is_module, root)
             };
             let import = |since| {
@@ -1989,9 +2015,7 @@ mod tests {
                 if walks == 1 {
                     hold(&mut map, b"y");
                 }
-                let by = gone_by(&path, root, move |_| {
-                    Summary::new(text_at(root) == "x", &[])
-                });
+                let by = gone_by(&path, root, move |_| in_modules(text_at(root) == "x"));
                 hold(&mut map, b"x");
                 by.is_module
             });
@@ -2005,9 +2029,7 @@ mod tests {
                 // SAFETY: as `read`'s.
                 let l = unsafe { read_file_with(&path, vec![], Policy::DATA) }?;
                 let root = l.root as usize;
-                gone_by(&path, root, move |_| {
-                    Summary::new(text_at(root) == "y", &[])
-                });
+                gone_by(&path, root, move |_| in_modules(text_at(root) == "y"));
                 Ok::<_, String>(root)
             });
             assert!(refused.is_err_and(|e| e.contains(REFUSED)), "in {dir:?}");
@@ -2091,7 +2113,7 @@ mod tests {
                 let went_by = [0, 1].map(|i| {
                     next();
                     let is_y = |o: &lean_obj::Obj| text_at(o.addr()) == "y";
-                    gone_by(&paths[i], roots[i], |o| Summary::new(is_y(o), &[])).is_module
+                    gone_by(&paths[i], roots[i], |o| in_modules(is_y(o))).is_module
                 });
                 (went_by, roots)
             };
