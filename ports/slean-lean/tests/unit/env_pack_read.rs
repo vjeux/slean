@@ -1258,6 +1258,89 @@ fn a_pickle_is_a_module_pack_read_back() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR58: what two threads build of one pack has one object for each thing that both need, though no term of the one
+/// is a term of the other: a list of levels, metadata, and the syntax in it. (Each thread had its own of these three, so how
+/// much the objects of an import share varied from run to run.)
+#[test]
+fn what_two_threads_build_of_a_pack_shares_what_both_need() {
+    use lean_obj::{LArray, Obj, Value as _};
+    use lean_types::Prod;
+    use lean_types::init::prelude::{SourceInfo, Syntax};
+    use lean_types::lean::data::kv_map::{DataValue, KVMap};
+    use lean_types::lean::declaration::{AxiomVal, ConstantInfo, ConstantVal};
+    use lean_types::lean::expr::Expr;
+    use lean_types::lean::level::Level;
+    let dir = std::env::temp_dir().join(format!("slean-pack-two-threads-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // The module `m`: `x : (mdata {of := `(token)} c.{u})`.
+    let pack = |m: &str, x: &str, of: &str, c: &str| {
+        let token = Syntax::atom(SourceInfo::none(), LString::new("token"));
+        let data = Prod::new(name(of), DataValue::of_syntax(token));
+        let levels = List::cons(Level::param(name("u")), List::nil());
+        let term = Expr::r#const(name(c), levels);
+        let term = Expr::mdata(KVMap::mk(List::cons(data, List::nil())), term);
+        let val = ConstantVal::mk(name(x), List::cons(name("u"), List::nil()), term);
+        let info = ConstantInfo::axiom_info(AxiomVal::mk(val, false));
+        let data = lean_types::compat::module_data_mk(
+            false,
+            LArray::from_vec(vec![]),
+            LArray::from_vec(vec![name(x)]),
+            LArray::from_vec(vec![info]),
+            LArray::from_vec(vec![]),
+            LArray::from_vec(vec![]),
+        );
+        let olean = dir.join(format!("{m}.olean"));
+        slean_lean::env::module_data::save_module_data(&fp(&olean), &name(m), &data).unwrap();
+        let img = slean_olean::image::Image::open_module(&olean).unwrap();
+        std::fs::remove_file(&olean).unwrap();
+        let raw = slean_pack::adapter::module_pack(m, &img, None, Vec::new()).unwrap();
+        slean_pack::raw::Pack::of_bytes(raw).unwrap()
+    };
+    let same_data = [pack("A", "a", "k", "c"), pack("B", "b", "k", "d")];
+    let other_data = pack("C", "c", "l", "e");
+    let packs = [&same_data[0], &same_data[1], &other_data];
+    let raw = slean_pack::merge::package(&packs).unwrap();
+    std::fs::write(dir.join(slean_pack::install::CORE), raw).unwrap();
+
+    // Each module by a thread of its own, one after the other, the first ones' tables there until the last is done: where the
+    // list of levels, the metadata and the syntax of the module's constant are.
+    let (turn, done) = (std::sync::Mutex::new(()), std::sync::Barrier::new(3));
+    let built = std::thread::scope(|s| {
+        let of = |m: &'static str| {
+            let (dir, turn, done) = (&dir, &turn, &done);
+            s.spawn(move || {
+                let first = turn.lock().unwrap();
+                let parts = read_in(dir, m, false, 1);
+                drop(first);
+                done.wait();
+                fn at<'a>(o: &'a Obj, fields: &[usize]) -> &'a Obj {
+                    let field = |o: &'a Obj, &i: &usize| o.ctor().expect("a constructor").field(i);
+                    fields.iter().fold(o, field)
+                }
+                let constants = parts.get(0).unwrap().fst().constants().clone();
+                // (`axiomInfo` of a value of a `ConstantVal`, whose type is `Expr.mdata`)
+                let term = at(constants.get(0).unwrap().as_obj(), &[0, 0, 2]).clone();
+                // (the metadata is a list of pairs of a name and `DataValue.ofSyntax`)
+                let parts = [
+                    at(&term, &[1, 1]),
+                    at(&term, &[0]),
+                    at(&term, &[0, 0, 1, 0]),
+                ];
+                let parts = parts.map(|o| o.addr());
+                slean_lean::env::pack_read::release_open();
+                parts
+            })
+        };
+        ["A", "B", "C"].map(of).map(|t| t.join().unwrap())
+    });
+    let [a, b, c] = built;
+    assert_eq!(a, b, "its levels, its metadata and its syntax");
+    assert_eq!((a[0], a[2]), (c[0], c[2]), "its levels and its syntax");
+    assert_ne!(a[1], c[1], "other metadata");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR54, FR58: concurrent readers opening the same package pack across threads share ONE
 /// process-wide `SharedMemo` (with 512-slot chunks and 8-byte cells), build
 /// each module's parts once via single-flight claiming (every thread receives the exact same
