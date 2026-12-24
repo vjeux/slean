@@ -1560,7 +1560,7 @@ fn dsimp_visit_binders<C: SimpHost>(
     e: ExprId,
 ) -> R<ExprId> {
     let pi = matches!(chk.st.expr_view(e), ExprView::Pi(..));
-    let r = crate::synth::scoped(chk, |chk| {
+    crate::synth::scoped(chk, |chk| {
         let mut t = e;
         let mut xs = Vec::new();
         loop {
@@ -1577,14 +1577,13 @@ fn dsimp_visit_binders<C: SimpHost>(
             t = chk.instantiate_body(b, x);
         }
         let body = dsimp_visit(chk, s, t)?;
-        if pi {
-            mk_forall_fvars(chk, &xs, body)
-        } else {
-            mk_lambda_fvars(chk, &xs, body, false)
-        }
-    });
-    let e2 = r?;
-    dsimp_visit_post(chk, s, e2)
+        let e2 = match pi {
+            true => mk_forall_fvars(chk, &xs, body)?,
+            false => mk_lambda_fvars(chk, &xs, body, false)?,
+        };
+        // (`visitPost` under the binders still, whose variables a tactic's `dpost` finds in its local context.)
+        dsimp_visit_post(chk, s, e2)
+    })
 }
 
 /// `visitLet`: each `let`'s type and value visited, then its variable (`withLetDecl`:
@@ -1593,7 +1592,7 @@ fn dsimp_visit_binders<C: SimpHost>(
 /// `have`'s variable is declared without its value, which `LocalDecl.value?` does not show for a
 /// nondependent `let`.
 fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
-    let r = crate::synth::scoped(chk, |chk| -> R<ExprId> {
+    crate::synth::scoped(chk, |chk| -> R<ExprId> {
         let mut t = e;
         let mut xs = Vec::new();
         let mut decls: Vec<Var> = Vec::new();
@@ -1626,10 +1625,9 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
             eta_reduce: false,
             generalize_nondep_let: false,
         };
-        mk_binding(chk, &xs, &decls, body, how)
-    });
-    let e2 = r?;
-    dsimp_visit_post(chk, s, e2)
+        let e2 = mk_binding(chk, &xs, &decls, body, how)?;
+        dsimp_visit_post(chk, s, e2)
+    })
 }
 
 /// `visitPost e`
