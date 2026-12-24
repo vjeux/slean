@@ -11,6 +11,8 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
+use std::collections::HashSet;
+use std::rc::Rc;
 
 type Res<T> = Result<T, Exception>;
 
@@ -566,12 +568,12 @@ fn run_pass_manager_part(
     profiler_name: &str,
     passes: lean_obj::LArray<lean_types::lean::compiler::lcnf::pass_manager::Pass>,
     decls: lean_obj::LArray<Decl>,
-    declared: &[Name],
+    declared: &Rc<HashSet<Name>>,
     is_check_enabled: bool,
     installed: bool,
 ) -> Res<lean_obj::LArray<Decl>> {
-    let given: Vec<Name> = decls.iter().map(decl_name).collect();
-    let declared = declared.to_vec();
+    let given: HashSet<Name> = decls.iter().map(decl_name).collect();
+    let declared = Rc::clone(declared);
     profileit_compiler(m, profiler_name, move |m| {
         use crate::core::rt::core_m::CoreOps as _;
         use lean_obj::Value as _;
@@ -642,19 +644,21 @@ fn decl_name(d: &Decl) -> Name {
 /// the functions `declared` are compiled, has the name of a function that is declared.
 fn refuse_second_functions(
     m: &mut CompilerM<'_>,
-    declared: &[Name],
-    given: &[Name],
+    declared: &HashSet<Name>,
+    given: &HashSet<Name>,
     decls: &lean_obj::LArray<Decl>,
 ) -> Res<()> {
     use crate::compiler_ir::compiler::two_of_a_name::{made_after, made_for};
     use crate::core::rt::core_m::CoreOps as _;
-    for (i, d) in decls.iter().enumerate() {
+    // (a list of 20,000 numbers has as many functions, and each pass asks of all: no name is looked for in a list)
+    let mut before = HashSet::new();
+    for d in decls.iter() {
         let n = decl_name(d);
         if made_for(&n).is_none() {
             continue;
         }
-        let is_second = || decls.iter().take(i).any(|d| decl_name(d) == n);
-        if !given.contains(&n) || is_second() {
+        let is_second = !before.insert(n.clone());
+        if !given.contains(&n) || is_second {
             let has_code = declared.contains(&n) || was_compiled(m, &n)? != Some(false);
             if let Some(why) = (m.inner_mut()).with_env_ref(|env| made_after(env, &n, has_code)) {
                 return refuse(m, &why);
@@ -954,6 +958,7 @@ fn run_body(
             }
         }
     }
+    let declared = Rc::new(declared.into_iter().collect());
     let decls = crate::compiler::lcnf::basic::mark_rec_decls(
         Purity::Pure,
         lean_obj::LArray::from_vec(decls),
