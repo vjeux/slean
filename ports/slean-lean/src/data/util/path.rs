@@ -806,13 +806,14 @@ pub fn for_each_module_in_dir_red_arg(
             .map_err(lean_obj::Value::into_obj)
     });
     d.bind_with(read, vec![d.inst(), inst_lift, f], |c, entries| {
-        Dict::of(&c[0]).fold_with(
-            lean_obj::LArray::<lean_obj::Obj>::from_obj(entries),
-            0,
-            lean_obj::Obj::boxed(0),
-            vec![c[1].take(), c[2].take()],
-            module_entry_step,
-        )
+        let d = Dict::of(&c[0]);
+        let unit = lean_obj::Obj::boxed(0);
+        let caps = vec![c[1].take(), c[2].take()];
+        let entries = lean_obj::LArray::<lean_obj::Obj>::from_obj(entries);
+        let each = d.for_with(entries, unit, caps, module_entry_step);
+        d.bind_with(each, vec![d.inst()], |c, _| {
+            Dict::of(&c[0]).pure(lean_obj::Obj::boxed(0))
+        })
     })
 }
 
@@ -821,8 +822,8 @@ pub fn for_each_module_in_dir_red_arg(
 fn module_entry_step(
     d: &crate::data::monad::Dict,
     c: &[lean_obj::Obj],
-    _acc: lean_obj::Obj,
-    entry: &lean_obj::Obj,
+    entry: lean_obj::Obj,
+    _: lean_obj::Obj,
 ) -> lean_obj::Obj {
     use crate::data::monad::Dict;
     use lean_obj::Value as _;
@@ -841,6 +842,10 @@ fn module_entry_step(
     let caps = vec![d.inst(), c[0].clone(), c[1].clone(), entry.clone(), path];
     d.bind_with(dir_q, caps, |c, is_dir_b| {
         let (inst_lift, f, path) = (&c[1], &c[2], &c[4]);
+        let d = Dict::of(&c[0]);
+        let next = |c: &mut [lean_obj::Obj], _| {
+            Dict::of(&c[0]).pure(crate::data::monad::go_on(lean_obj::Obj::boxed(0)))
+        };
         let file_name = LString::cast_ref(c[3].ctor().expect("an IO.FS.DirEntry").field(1));
         if is_dir_b.unbox() == Some(1) {
             let n = Name::str(Name::anonymous(), file_name.clone());
@@ -852,18 +857,20 @@ fn module_entry_step(
                 );
                 Closure::from_obj(c[0].take()).into_apply1(m.into_obj())
             });
-            for_each_module_in_dir_red_arg(
+            let x = for_each_module_in_dir_red_arg(
                 c[0].clone(),
                 inst_lift.clone(),
                 path.clone(),
                 g.into_obj(),
-            )
+            );
+            d.bind_with(x, vec![d.inst()], next)
         } else if extension(FilePath::cast_ref(path).to_string().as_str()) == Some("lean") {
             let stem = with_extension(file_name.as_str(), "");
-            Closure::cast_ref(f)
-                .apply1(Name::str(Name::anonymous(), LString::new(&stem)).into_obj())
+            let n = Name::str(Name::anonymous(), LString::new(&stem));
+            let x = Closure::cast_ref(f).apply1(n.into_obj());
+            d.bind_with(x, vec![d.inst()], next)
         } else {
-            Dict::of(&c[0]).pure(lean_obj::Obj::boxed(0))
+            next(&mut [d.inst()], lean_obj::Obj::boxed(0))
         }
     })
 }

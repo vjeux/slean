@@ -1197,21 +1197,10 @@ pub mod generic_transform {
     }
     /// `xs.mapM f` in `n` (`f` at `c[fi]`).
     fn map_m(c: &[Obj], xs: &LArray<Expr>, fi: usize) -> Obj {
-        fn step(d: &Dict, caps: &[Obj], acc: Obj, x: &Obj) -> Obj {
-            let y = Closure::cast_ref(&caps[0]).apply(vec![x.clone()]);
-            d.bind_with(y, vec![d.inst(), acc], |c, y| {
-                let mut v: Vec<Obj> = LArray::<Obj>::cast_ref(&c[1]).iter().cloned().collect();
-                v.push(y);
-                Dict::of(&c[0]).pure(LArray::from_vec(v).into_obj())
-            })
-        }
-        let items: Vec<Obj> = xs.iter().map(|x| x.clone().into_obj()).collect();
-        dict(c).fold_with(
-            LArray::from_vec(items),
-            0,
-            LArray::<Obj>::new().into_obj(),
-            vec![c[fi].clone()],
-            step,
+        slean_init::core_data::init::data::array::basic::array_map_m_unsafe(
+            Value::from_obj(c[MONAD].clone()),
+            c[fi].clone(),
+            LArray::from_obj(xs.clone().into_obj()),
         )
     }
     fn with(c: &[Obj], extra: Vec<Obj>) -> Vec<Obj> {
