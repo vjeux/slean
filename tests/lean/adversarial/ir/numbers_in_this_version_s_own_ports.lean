@@ -52,6 +52,8 @@ def matcher (fields overlaps : Nat) (unit : Bool) : MatcherApp :=
 def alternatives : List String := numbers.flatMap fun n => [(0, false), (n, true)].map fun (o, u) => s!"{n} {(Tactic.Do.SplitInfo.altInfos (.matcher (matcher n o u))).map (·.1)}"
 def moved : List String := numbers.map fun n => s!"{n} {Match.List.moveToFront.loop [10, 20, 30] n}"
 
-public def main : IO Unit := do
+public section
+
+def main : IO Unit := do
   for l in ofTexts ++ ofLines ++ ofBlocks ++ alternatives ++ trailing ++ arguments ++ keys ++ names ++ literals ++ moved do IO.println l
 #eval main
