@@ -373,7 +373,8 @@ impl<'a> Borrowed<'a> {
         parts.collect()
     }
 
-    /// A `Nat`'s decimal digits (a scalar's or a big one's; `None` for another kind of object).
+    /// A `Nat`'s decimal digits (a scalar's or a big one's; `None` for another kind of object), behind a `-` for a number below
+    /// zero, which `unsafe` code makes.
     pub fn nat_to_string(self) -> Option<String> {
         if lean_is_scalar(self.0) {
             return Some(lean_unbox(self.0).to_string());
@@ -386,7 +387,11 @@ impl<'a> Borrowed<'a> {
             }
             let m = &*(self.0 as *const crate::layout::mpz_object);
             let limbs = core::slice::from_raw_parts(m.m_digits, m.m_size.unsigned_abs() as usize);
-            Some(slean_base::mag::to_decimal(limbs))
+            let digits = slean_base::mag::to_decimal(limbs);
+            Some(match m.m_size < 0 {
+                true => format!("-{digits}"),
+                false => digits,
+            })
         }
     }
 

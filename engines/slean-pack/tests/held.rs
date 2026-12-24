@@ -175,12 +175,17 @@ fn an_installed_pack_stands_for_the_modules_of_its_directory_s_package() {
     use slean_pack::held::{Found, Held, Now, has_directory, module_in, packages};
     let root = tmp_dir("several");
     let lib = |package: &str| root.join(package).join(".lake/build/lib/lean");
-    let of = [("a", name!("A")), ("a", name!("A.M")), ("b", name!("B.M"))];
+    let of = [
+        ("a", name!("A")),
+        ("a", name!("A.M")),
+        ("b", name!("B.M")),
+        ("n", name!("«5».M")),
+    ];
     let packs = of.map(|(_, m)| Pack::of_bytes(module_pack(m, 1)).unwrap());
     let several = || of.iter().zip(&packs).map(|((of, _), p)| (*of, p));
     let raw = merge::packages_of(several()).unwrap();
     // (none of `c`'s, which another one of the packages requires)
-    for package in ["a", "b", "c", "none"] {
+    for package in ["a", "b", "c", "n", "none"] {
         std::fs::create_dir_all(lib(package)).unwrap();
         std::fs::write(lib(package).join(PACK_FILE), &raw).unwrap();
     }
@@ -207,10 +212,22 @@ fn an_installed_pack_stands_for_the_modules_of_its_directory_s_package() {
             assert_eq!(adapter::held_part_pack(&file).is_some(), there.is_some());
         }
         for (name, below) in [("A", name!("A.M")), ("B", name!("B.M"))] {
-            let is = has_directory(&Now, &dir, name).unwrap();
+            let is = has_directory(&Now, &dir, names::Part::Str(name)).unwrap();
             assert_eq!(is, has.contains(&below.into()), "{name} in {dir:?}");
         }
     }
+    // (a number has the files that the text of it has, and a string that is no text none that a pack stands for)
+    let n = [lib("n")];
+    let is_there = |module: &[names::Part<'_>]| {
+        let module: Name = module.iter().copied().collect();
+        let there = held::SearchPath::new(&Now, n.to_vec()).module(&module);
+        there.unwrap().is_some()
+    };
+    let m = names::Part::Str("M");
+    assert!(is_there(&[names::Part::Str("5"), m]));
+    assert!(is_there(&[names::Part::Num(5), m]));
+    assert!(!is_there(&[names::Part::Num(6), m]));
+    assert!(!is_there(&[names::Part::of_bytes(b"\xff"), m]));
     // one that doesn't say it
     let unnamed = merge::package(&packs.iter().collect::<Vec<_>>()).unwrap();
     std::fs::write(lib("a").join(PACK_FILE), &unnamed).unwrap();

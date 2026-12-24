@@ -32,7 +32,7 @@ pub fn path(dir: &Path, module: &Name, part: Part) -> PathBuf {
 }
 
 /// What the file, or the directory, is called that a part of a module's name says.
-fn file_name(part: NamePart<'_>) -> OsString {
+pub fn file_name(part: NamePart<'_>) -> OsString {
     #[cfg(unix)]
     if let Some(bytes) = part.as_bytes() {
         return <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(bytes).to_owned();

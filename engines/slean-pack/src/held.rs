@@ -213,7 +213,17 @@ impl Here {
     }
 
     /// Whether modules of the directory are below `name`: it would have the directory `name` if they were files.
-    fn has_directory(&self, name: &str) -> Result<bool, Unread> {
+    fn has_directory(&self, name: names::Part<'_>) -> Result<bool, Unread> {
+        // (a pack has its modules' names as their files say them, `modname::of_files`: each part a text)
+        let number;
+        let name = match name {
+            names::Part::Str(text) => text,
+            names::Part::NoText(_) => return Ok(false),
+            names::Part::Num(_) | names::Part::Big(_) => {
+                number = name.to_string();
+                &number
+            }
+        };
         match self.pack.below(&self.package) {
             Ok(below) => Ok(below.is_some_and(|names| names.contains(name))),
             Err(e) => Err(Arc::new(install::Error::Pack(self.path.clone(), e))),
@@ -255,11 +265,15 @@ pub fn another_s_package(dir: &Path) -> Option<PathBuf> {
 }
 
 /// Whether `dir` has the directory `name`, or would have it if the modules of its package packs were files.
-pub fn has_directory(view: &impl View, dir: &Path, name: &str) -> Result<bool, Unread> {
-    Ok(view.is_dir(&dir.join(name)) || packs_have_directory(view, dir, name)?)
+pub fn has_directory(view: &impl View, dir: &Path, name: names::Part<'_>) -> Result<bool, Unread> {
+    Ok(view.is_dir(&dir.join(modname::file_name(name))) || packs_have_directory(view, dir, name)?)
 }
 
-fn packs_have_directory(view: &impl View, dir: &Path, name: &str) -> Result<bool, Unread> {
+fn packs_have_directory(
+    view: &impl View,
+    dir: &Path,
+    name: names::Part<'_>,
+) -> Result<bool, Unread> {
     for here in packages(view, dir) {
         if here?.has_directory(name)? {
             return Ok(true);
@@ -270,9 +284,9 @@ fn packs_have_directory(view: &impl View, dir: &Path, name: &str) -> Result<bool
 
 /// Whether `dir` has the package `root`: a directory of that name or the module `root`, as files or in a pack. (The packs
 /// are asked last: one that can't be read is no matter where the files say it.)
-pub fn has_package(view: &impl View, dir: &Path, root: &str) -> Result<bool, Unread> {
-    let module: Name = [names::Part::Str(root)].into_iter().collect();
-    Ok(view.is_dir(&dir.join(root))
+pub fn has_package(view: &impl View, dir: &Path, root: names::Part<'_>) -> Result<bool, Unread> {
+    let module: Name = [root].into_iter().collect();
+    Ok(view.is_dir(&dir.join(modname::file_name(root)))
         || module_in(view, dir, &module)?.is_some()
         || packs_have_directory(view, dir, root)?)
 }
@@ -282,7 +296,7 @@ pub fn has_package(view: &impl View, dir: &Path, root: &str) -> Result<bool, Unr
 pub fn directory<'a, D: AsRef<Path>>(
     view: &impl View,
     dirs: &'a [D],
-    root: &str,
+    root: names::Part<'_>,
 ) -> Result<Option<&'a Path>, Unread> {
     for dir in dirs.iter().map(AsRef::as_ref) {
         if has_package(view, dir, root)? {
@@ -317,7 +331,8 @@ pub fn module_in(view: &impl View, dir: &Path, module: &Name) -> Result<Option<F
 pub struct SearchPath<'a, V, D> {
     view: &'a V,
     dirs: Vec<D>,
-    found: Mutex<FxHashMap<String, Option<PathBuf>>>,
+    /// By the package's name, which has one part.
+    found: Mutex<FxHashMap<Name, Option<PathBuf>>>,
 }
 
 impl<'a, V: View, D: AsRef<Path>> SearchPath<'a, V, D> {
@@ -328,16 +343,17 @@ impl<'a, V: View, D: AsRef<Path>> SearchPath<'a, V, D> {
 
     /// Where `module` is: [`module_in`] its package's directory.
     pub fn module(&self, module: &Name) -> Result<Option<Found>, Unread> {
-        let Some(root) = module.parts().next().map(|root| root.to_string()) else {
+        let Some(root) = module.parts().next() else {
             return Ok(None);
         };
+        let package = Name::ANONYMOUS.with(root);
         let dir = {
             let mut found = self.found.lock().unwrap_or_else(|e| e.into_inner());
-            match found.get(&root) {
+            match found.get(&package) {
                 Some(dir) => dir.clone(),
                 None => {
-                    let dir = directory(self.view, &self.dirs, &root)?.map(Path::to_path_buf);
-                    found.insert(root, dir.clone());
+                    let dir = directory(self.view, &self.dirs, root)?.map(Path::to_path_buf);
+                    found.insert(package, dir.clone());
                     dir
                 }
             }
