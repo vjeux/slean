@@ -3758,13 +3758,26 @@ impl Translator<'_, '_> {
         r
     }
 
-    /// `lean_inc_n` (`check`: `o` may be a tagged scalar) for a constant `n` (at most
-    /// `LEAN_RC_INC_MAX`): inline, or a call of the shared helper in a large JIT batch
-    /// ([`Jit::inline_rc`]).
+    /// `lean_inc_n` (`check`: `o` may be a tagged scalar) for a constant `n`: inline, or a call of the shared helper in a
+    /// large JIT batch ([`Jit::inline_rc`]).
+    ///
+    /// spec 015 FR102: at most [`abi::LEAN_RC_INC_MAX`] at a time, as `lean_inc_ref_n` has it: a count that such a step
+    /// takes too far stays where it is for good, a longer step could take it past there, to one that frees the object.
     fn inc(&mut self, o: ir::Value, n: u32, check: bool) {
         if check && self.is_boxed_scalar_const(o) {
             return;
         }
+        // (it fits: 65,536)
+        const MOST: u32 = abi::LEAN_RC_INC_MAX as u32;
+        let mut left = n;
+        while left > MOST {
+            self.inc_step(o, MOST, check);
+            left -= MOST;
+        }
+        self.inc_step(o, left, check);
+    }
+
+    fn inc_step(&mut self, o: ir::Value, n: u32, check: bool) {
         if !self.jit.inline_rc
             && let Some(h) = rc_helpers()
         {
@@ -6302,6 +6315,78 @@ mod release_order_tests {
         let code = env.code(intern(&Name::from_dotted(name))).unwrap();
         compile_hot(env, &code, &Default::default());
         code.jit.get().cloned().flatten().expect("compiled").unboxed
+    }
+
+    /// spec 015 FR102: `inc[n] x` in compiled code counts as `lean_inc_ref_n` does: `n` more, or, where that is more than
+    /// the count can say, one that nothing changes any more. In steps, for `n` past `LEAN_RC_INC_MAX`, and by the helper
+    /// that large batches call.
+    #[test]
+    fn an_inc_never_takes_a_count_round_to_a_live_one() {
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
+        let max = abi::LEAN_RC_INC_MAX as u32;
+        // (in one step, the last one would take the greatest count to one of many threads)
+        for n in [1, max, max + 1, 3 * max + 5, (1 << 28) + 2] {
+            for instructions in [0, 100] {
+                // T.inc (x_1) := let x_2 := 7; let x_3 := 7; …; inc[n] x_1; ret x_1
+                let (name, seven) = fdecl("T.inc", vec![p(1, IrType::Object)], Expr::Unbox(1));
+                let Decl::Fdecl { params, info, .. } = (*seven).clone() else {
+                    unreachable!()
+                };
+                let seven = Expr::Lit(LitVal::Num(Nat::Small(7)), LitObj::default());
+                let each = |x: VarId| Instr::Vdecl(x + 2, IrType::Tagged, seven.clone());
+                let mut instrs: Vec<Instr> = (0..instructions).map(each).collect();
+                instrs.push(Instr::Inc {
+                    x: 1,
+                    n,
+                    check: true,
+                    persistent: false,
+                });
+                let decl = Decl::Fdecl {
+                    name: name.clone(),
+                    params,
+                    ty: IrType::Object,
+                    body: FnBody {
+                        instrs,
+                        term: Terminal::Ret(Arg::Var(1)),
+                    },
+                    info: DeclInfo {
+                        max_var: instructions + 1,
+                        ..info
+                    },
+                };
+                let decls = [(name, Arc::new(decl))].into_iter().collect();
+                let inc = compiled(&decls, "T.inc");
+                // SAFETY: the compiled function has this signature.
+                let inc: extern "C" fn(Obj) -> Obj = unsafe { std::mem::transmute(inc) };
+                let after = |rc: i32| {
+                    // SAFETY: a live object of this test's alone, whose count is what the test says.
+                    unsafe {
+                        let o = abi::lean_alloc_ctor(0, 1, 0);
+                        abi::lean_ctor_set(o, 0, abi::lean_box(0));
+                        (*o).m_rc = rc;
+                        assert_eq!(inc(o), o);
+                        std::mem::replace(&mut (*o).m_rc, 1)
+                    }
+                };
+                let by = i32::try_from(n).unwrap();
+                let stays = |rc: i32| rc <= abi::LEAN_RC_STICKY;
+                // One thread's: `n` more, up to the greatest count there is.
+                assert_eq!(after(1), 1 + by);
+                assert_eq!(after(i32::MAX - by), i32::MAX);
+                for rc in [i32::MAX - by + 1, i32::MAX] {
+                    assert!(stays(after(rc)), "{rc} and {n}: {}", after(rc));
+                }
+                // Many threads', which counts down, and one that nothing changes: a persistent object's, a stuck one's.
+                assert_eq!(after(-1), -1 - by);
+                assert!(stays(after(abi::LEAN_RC_STICKY + 1)));
+                for rc in [0, abi::LEAN_RC_STICKY, i32::MIN] {
+                    assert_eq!(after(rc), rc);
+                }
+            }
+        }
     }
 
     /// spec 015 FR45: a slot is overwritten before the value it held is released. That covers
