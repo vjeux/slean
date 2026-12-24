@@ -579,7 +579,7 @@ pub fn layout_llvm_mingw(root: &Path, stage: &Path) -> Result<usize, String> {
 /// Extracts `members` (paths in the archive; a directory's whole contents) of the zip `archive`
 /// into `out`: with Windows' own `tar` (bsdtar, which reads zip; not a POSIX shell's GNU tar), or
 /// `unzip` elsewhere.
-fn extract_zip(archive: &Path, out: &Path, members: &[String]) -> Result<(), String> {
+pub(crate) fn extract_zip(archive: &Path, out: &Path, members: &[String]) -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
     let mut cmd = if cfg!(windows) {
         let sys = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());

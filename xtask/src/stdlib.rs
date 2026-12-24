@@ -1182,12 +1182,25 @@ pub(crate) fn rt_static_command(cargo: &str, root: &Path, checked: bool) -> (Com
     if made_for().is_windows() || is_elsewhere() {
         cmd.args(["--target", self::target()]);
     }
+    // (of the binary's flags, what a release's build calls this machine's directories: the archive ships)
+    let binary_s = std::env::var("RUSTFLAGS").unwrap_or_default();
+    let mut flags = path_maps_of(&binary_s);
     if initial_exec_tls() {
-        cmd.env("CARGO_ENCODED_RUSTFLAGS", "-Ztls-model=initial-exec")
-            .env("RUSTC_BOOTSTRAP", "1");
+        flags.insert(0, "-Ztls-model=initial-exec");
+        cmd.env("RUSTC_BOOTSTRAP", "1");
+    }
+    if !flags.is_empty() {
+        cmd.env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"));
     }
     apply_macos_deployment_target(&mut cmd);
     (cmd, target)
+}
+
+/// Those of the flags `rustflags` that map the paths of a build's machine to a release's names
+/// ([`crate::release::names_no_path_here`]).
+fn path_maps_of(rustflags: &str) -> Vec<&str> {
+    let is_map = |f: &&str| f.starts_with("--remap-path-prefix=");
+    rustflags.split_whitespace().filter(is_map).collect()
 }
 
 /// spec 010 FR30: whether the static runtime archive takes initial-exec thread-local storage
@@ -1890,6 +1903,20 @@ mod tests {
             !include_str!("rt.rs").contains("\"slean-rt-static\""),
             "xtask rt builds a runtime archive of its own"
         );
+    }
+
+    /// spec 035 FR4: of the binary's flags the runtime's archive takes the path maps, and those alone.
+    #[test]
+    fn the_runtime_archive_takes_a_release_s_path_maps() {
+        let given = "-Zthreads=8 --remap-path-prefix=/root/.cargo=/cargo -Cprofile-use=/p --remap-path-prefix=/w=/slean";
+        assert_eq!(
+            super::path_maps_of(given),
+            [
+                "--remap-path-prefix=/root/.cargo=/cargo",
+                "--remap-path-prefix=/w=/slean"
+            ]
+        );
+        assert!(super::path_maps_of("-Zthreads=8 -Zallow-features=").is_empty());
     }
 
     /// spec 010 FR30: on Linux the static runtime archive builds with initial-exec thread-local

@@ -35,6 +35,7 @@ mod elab_smoke;
 mod elsewhere;
 mod env_check;
 mod errors_alone;
+mod every_platform;
 mod export_diff;
 mod export_fuzz;
 mod externs;
@@ -187,6 +188,7 @@ fn usage() -> String {
         merge_lines::USAGE,
         release::USAGE,
         release_cut::USAGE,
+        every_platform::USAGE,
         elsewhere::USAGE,
         release_gate::USAGE,
         cdn::USAGE,

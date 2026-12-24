@@ -49,36 +49,19 @@ For each supported release branch (`lean-4.35.0`, `lean-4.37.0`, `lean-4.34.1`, 
 A large x86-64 Linux machine with the release image (Ubuntu 22.04, `FR28`) makes all five archives of a Lean version, at the release's commit. Everything but Apple Silicon's profile and the checks happens there; `$TAG` is `v<lean>-slean.<X.Y.Z>`.
 
 0. **Only where a key is new: the C and C++ of slean's crates for macOS.** `cargo xtask release c-libraries` prints a branch's key (`lean-4.37.0` has its own, with another CaDiCaL); when `~/.cache/slean/release-deps/c-libraries-<key>` isn't there, a Mac of GitHub's makes it in a few minutes: `cargo xtask release elsewhere c-libraries --ref BRANCH --out DIR` (from the machine with `gh`'s login), and `DIR/c-libraries-<key>` goes to that place on each machine that builds.
-1. **Linux's ordinary toolchain,** whose library every platform takes, then its trained build and its archive:
+1. **All platforms side by side,** a machine for each Lean version:
    ```bash
-   # nothing that ships names a directory of this machine (`release build --platform` and `release verify` refuse it)
-   export RUSTFLAGS="-Zthreads=8 -Zallow-features= --remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$PWD=/slean"
-   export CFLAGS="-ffile-prefix-map=$HOME/.cargo=/cargo -ffile-prefix-map=$PWD=/slean"; export CXXFLAGS="$CFLAGS"
-   cargo xtask slean --library-from-source --every-platform
-   cp -a target/slean-toolchain target/slean-ordinary; FROM="--library-from target/slean-ordinary"
-   cargo xtask slean --pgo $FROM && cargo xtask release build --tag "$TAG" --toolchain target/slean-pgo-toolchain
+   cargo xtask release every-platform --tag "$TAG"
    ```
-2. **Beside it, side by side, the other four:**
+   It makes Linux's ordinary toolchain first, whose library every platform takes, then Linux's trained build, ARM's Linux (trained here, in an emulator), Windows, the Intel Mac, and for Apple Silicon what a Mac needs to train it: about 30 minutes on 174 processors, twice that and more on fewer than 96, where it makes them one after the other. Each archive lies in `target/out/<platform>`, the logs and the time of each step in `target/out/logs`. Nothing that ships names a directory of this machine (`release build` and `release verify` refuse it).
+2. **Apple Silicon's training,** on a Mac of GitHub's, and its archive:
    ```bash
-   for P in windows darwin; do                                             # no profile
-     cargo xtask slean --platform $P --lto $FROM
-     cargo xtask release build --platform $P --tag "$TAG" --profile release --toolchain target/slean-$P-toolchain --out target/out/$P
-   done
-   for P in linux_aarch64 darwin_aarch64; do cargo xtask slean --platform $P --pgo-generate $FROM; done
-   P=linux_aarch64                                                         # trained here, in an emulator
-   cargo xtask release train target/slean-pgo-gen-$P-toolchain --elab-tests target/lean4/tests/elab --out target/counts-$P \
-     --jobs 150 --run-with "$PWD/target/qemu-aarch64 -L $PWD/target/kit/$P"
-   cargo xtask release profile target/counts-$P --out target/$P.profdata
-   P=darwin_aarch64                                                        # trained on a Mac of GitHub's
-   cargo xtask release pack-training target/slean-pgo-gen-$P-toolchain --platform $P --elab-tests target/lean4/tests/elab --out target/out/$P
-   cargo xtask release elsewhere train --tag "$TAG" --from target/out/$P   # (from the machine with `gh`'s login)
-   cargo xtask release profile target/out/$P/counts --out target/$P.profdata
-   for P in linux_aarch64 darwin_aarch64; do
-     cargo xtask slean --platform $P --pgo-use target/$P.profdata $FROM
-     cargo xtask release build --platform $P --tag "$TAG" --toolchain target/slean-pgo-$P-toolchain --out target/out/$P
-   done
+   cargo xtask release elsewhere train --tag "$TAG" --from target/out/darwin_aarch64   # (from the machine with `gh`'s login)
+   cargo xtask release every-platform --tag "$TAG" --only darwin_aarch64               # (once the counts are in target/out/darwin_aarch64/counts)
    ```
-3. **Each archive is checked on a machine of its platform,** and what was checked is what's attached: with the four platforms' files in one directory, `cargo xtask release elsewhere verify --tag "$TAG" --from DIR` (from the machine with `gh`'s login; `--platforms` for some of them). The verdicts lie beside the archives then, as `release publish --attach` and `--attach-late` want them. `release verify --emulated` is a look beforehand, by an emulator or in wine.
+3. **Each archive is checked on a machine of its platform,** and what was checked is what's attached: with the four platforms' files in one directory, `cargo xtask release elsewhere verify --tag "$TAG" --from DIR` (from the machine with `gh`'s login; `--platforms` for some of them). The verdicts lie beside the archives then, as `release publish --attach` and `--attach-late` want them. `release verify --emulated` is a look beforehand: at Windows' archive in wine, at ARM Linux's where the kernel starts an emulator for its programs.
+
+**Before a release, `cargo xtask release every-platform --tag "$TAG" --rehearse`** says for `main` and for each version's branch whether all of that works: it makes every archive (Apple Silicon's without a profile) and checks Windows' in wine. A name of macOS's that is missing in `xtask/data/macos_names.txt`, and a fault that Windows alone has, show there and nowhere else.
 
 GitHub runs five Macs at a time. So for a release of several Lean versions: the C libraries first, then every version's training, then the checks. Until a release has been made that way from end to end, `release.yml` below is the way back for an archive whose check is red, one platform of one version at a time: GitHub builds it whole then, in 1.5 to 3 hours, and ten such builds would hold up the trainings and the checks.
 

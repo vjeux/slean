@@ -370,6 +370,16 @@ pub(crate) fn take_archives(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 035 FR42: whether `toolchain` has [`STATIC_ARCHIVES`] for each of the platforms that it isn't for itself.
+pub(crate) fn has_archives(toolchain: &Path) -> bool {
+    let others = Platform::ALL
+        .into_iter()
+        .filter(|p| Some(*p) != Platform::host());
+    others
+        .flat_map(|p| STATIC_ARCHIVES.map(|name| archives_for(toolchain, p).join(name)))
+        .all(|file| file.is_file())
+}
+
 /// spec 035 FR42: [`STATIC_ARCHIVES`] for every other platform, made by `toolchain` out of the library that it has just built in
 /// `out`: Lake compiles each module's object from its IR, here for that platform, and the rest of the build stands. Each in a
 /// directory of its own, with links to the library's files and none of its objects.
