@@ -1062,6 +1062,38 @@ mod tests {
         assert_eq!(heartbeat_only_blocks(&h1, &h1), 0);
     }
 
+    /// spec 040 FR67: the time that a `#time` command says isn't compared, and what it says of anything else is.
+    #[test]
+    fn the_time_a_command_took_is_not_compared() {
+        let same = |a: &str, b: &str| {
+            let done = "Build completed successfully (2 jobs).";
+            let log = |line| normalize_log(&format!("ℹ [1/2] Built A\n{line}\n{done}\n"), &[]);
+            let (a, b, none) = (log(a), log(b), BTreeMap::new());
+            let side = |log| Side {
+                exit: Exit::Code(0),
+                log,
+                outputs: &none,
+                packs: None,
+            };
+            let whole = compare(&side(&a), &side(&b), 5).0 == Verdict::Identical;
+            let lean = compare_lean_results(&side(&a), &side(&b)).0 == Verdict::LeanMatch;
+            assert_eq!(whole, lean);
+            whole
+        };
+        let time = "info: A.lean:3:0: time: 7ms";
+        assert!(same(time, "info: A.lean:3:0: time: 7546ms"));
+        for other in [
+            "info: A.lean:4:0: time: 7ms",
+            "info: A.lean:3:0: time: ms",
+            "info: A.lean:3:0: 7ms",
+            "error: A.lean:3:0: time: 7ms",
+        ] {
+            assert!(!same(time, other), "{other}");
+        }
+        assert!(!same("info: A.lean:3:0: 7ms", "info: A.lean:3:0: 8ms"));
+        assert!(!same("error: A: time: 7ms", "error: A: time: 8ms"));
+    }
+
     /// spec 040 FR66: outputs are the files a build created, restamped or deleted; only traces
     /// and JSON files are compared with the toolchain path replaced.
     #[test]
@@ -1106,11 +1138,14 @@ mod tests {
 }
 
 /// spec 001 FR5 (DEC-4): heartbeat counts are not compared until the heartbeat phase, so the
-/// numbers of a line that mentions heartbeats are masked.
+/// numbers of a line that mentions heartbeats are masked. So is the time that Lean's `#time` says.
 pub fn mask_heartbeats(block: &str) -> String {
     block
         .lines()
         .map(|l| {
+            if let Some(before) = before_a_time(l) {
+                return format!("{before}#ms");
+            }
             if !l.to_ascii_lowercase().contains("heartbeat") {
                 return l.to_string();
             }
@@ -1131,6 +1166,16 @@ pub fn mask_heartbeats(block: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// spec 040 FR67: `line` up to its number, where it's the message of a `#time` command (`info: A.lean:3:0: time: 12ms`): how long that
+/// command took, which no two runs of one Lean say alike.
+fn before_a_time(line: &str) -> Option<&str> {
+    let before = line
+        .strip_suffix("ms")?
+        .trim_end_matches(|c: char| c.is_ascii_digit());
+    let said = before.len() < line.len() - 2 && line.starts_with("info: ");
+    (said && before.ends_with(": time: ")).then_some(before)
 }
 
 /// The job blocks that differ between the logs only in heartbeat counts.
