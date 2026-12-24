@@ -1509,8 +1509,8 @@ fn a_chain_of_successors_without_an_end_ends() {
     output_is_lean_s("endless_successors.lean");
 }
 
-/// spec 014 FR88: a part that two terms share is one without a look into it, as in Lean's kernel, which finds it by its
-/// address: a constant that isn't there is the same twice, 30,000 terms deep as well, and another number is another one.
+/// spec 014 FR87: two terms that end in one part are one, as in Lean's kernel: a constant that isn't there is the same twice,
+/// 30,000 terms deep as well, and another number is another one.
 #[test]
 fn a_part_that_terms_share_is_not_looked_into() {
     output_is_lean_s("shared_tails.lean");

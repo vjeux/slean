@@ -961,7 +961,8 @@ fn growth(
     again: impl Fn(Vec<String>) -> Result<Report, String>,
 ) -> Result<(), String> {
     use slean_oracle::corpora::growth::{
-        Wrong, answers_beside_others, least, not_measured, unanswered, verdict,
+        KNOWN, Wrong, answers_beside_others, besides_known, least, not_measured, unanswered,
+        verdict,
     };
     let mut results = report.results.clone();
     for _ in 0..2 {
@@ -987,6 +988,21 @@ fn growth(
     println!(
         "{answers} kinds and benchmarks, {beside} of them by a time that something else kept the machine busy beside (spec 004 FR7)"
     );
+    let measured: Vec<&str> = (results.iter())
+        // (both sides: a file whose reference was ended by its limit is no answer)
+        .filter(|r| r.slean_usage.is_some() && r.reference_usage.is_some() && !busy.contains(&r.id))
+        .map(|r| r.id.as_str())
+        .collect();
+    let (wrong, right) = besides_known(wrong, &measured);
+    for (file, why) in KNOWN.iter().filter(|(k, _)| !right.contains(k)) {
+        println!("known: {file}: {why}");
+    }
+    if !right.is_empty() {
+        return Err(format!(
+            "{} is right now: its line goes out of `growth::KNOWN` (spec 040 FR121)",
+            right.join(", ")
+        ));
+    }
     let of = |w: &Wrong| w.files.iter().any(|f| busy.contains(f));
     if let Some(w) = wrong.iter().find(|w| of(w)) {
         return Err(format!(
