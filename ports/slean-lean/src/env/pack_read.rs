@@ -210,7 +210,8 @@ static WAITING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize:
 /// until [`Deferred::build`] fills it. In a process with native code that may read it (spec 017
 /// FR72), they are built now.
 fn defer(path: Arc<Path>, pack: Arc<Pack>, row: u32, len: usize) -> LArray<Obj> {
-    let array = LArray::<Obj>::to_fill(len);
+    // (its entries are written into it later, so it isn't among what's closed: spec 003 FR33)
+    let array = slean_rt::alloc::not_persistent(|| LArray::<Obj>::to_fill(len));
     // A compactor writing the array (an `--incr-save` snapshot) writes the entries.
     slean_olean_abi::live::set_empty_array_hook(build_at);
     // (`SeqCst`, as `foreign_code`'s: this sees the code, or the code's note sees this)
@@ -419,6 +420,7 @@ fn build_many(waiting: Vec<Arc<Deferred>>) {
         for held in packs.into_values().flatten() {
             held.memo.into_inner().forget();
         }
+        slean_rt::alloc::close();
     });
     drop(held_by_this);
 }
@@ -752,11 +754,12 @@ impl<T: lean_obj::Value> Table<T> {
         }
     }
 
-    /// Row `i`'s object `v` stored: the object the row holds now (a shared table's row another
+    /// Row `i`'s object `v` stored, persistent: the object the row holds now (a shared table's row another
     /// thread stored first keeps that thread's).
     fn set(&mut self, i: usize, v: T) -> T {
         match self {
             Table::Local(l) => {
+                v.as_obj().mark_persistent();
                 if let Some(slot) = l.get_mut(i) {
                     *slot = Some(v.clone());
                 }
@@ -1988,7 +1991,7 @@ fn extend_kept(
         let more = pack.parts_of_range(row, ir, from, need)?;
         all.extend(more.iter().cloned());
     }
-    let parts = LArray::from_vec(all);
+    let parts = slean_rt::alloc::persistent(|| LArray::from_vec(all));
     keep_parts(id, row, ir, &parts, parts.len() >= total);
     Ok(parts)
 }
@@ -2923,10 +2926,12 @@ pub fn open_packs() -> usize {
 
 /// spec 017 FR54: drops this thread's open packs (an import that has read every part, a thread
 /// building a closure ahead at its end): their memos, whose objects stay alive through the parts
-/// that hold them (kept for the process's later imports), and their mappings.
+/// that hold them (kept for the process's later imports), and their mappings. What this thread built of packs is
+/// read-only from now on (spec 003 FR33).
 pub fn release_open() {
     OPEN.with(|o| o.borrow_mut().drain().for_each(|(_, p)| p.done()));
     // (released, not forgotten: a build that failed leaves rows that nothing holds)
     DEFERRED_OPEN.with(|o| o.borrow_mut().clear());
     prune_shared_memos();
+    slean_rt::alloc::close();
 }

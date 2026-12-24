@@ -57,3 +57,8 @@ Building a Lean project runs its code, as with Lean itself: `lakefile.lean`, met
 `#eval` and `initialize` blocks run with the user's permissions. Opening or building an untrusted
 project is running untrusted code; the protections above are about files loaded as data (`.olean`,
 `.slean`, caches and downloads), not about Lean programs.
+
+What an import read of module files, the constants of Lean's own library among them, lies in memory that can't be
+written: `unsafe` or foreign code that writes there by mistake ends the process
+([spec 003](specs/003-memory-safety/spec.md) FR32, FR33). That holds for these objects alone. The environment's own can be
+written, as in Lean.

@@ -759,7 +759,7 @@ pub fn debug(flag: &str) -> bool {
 }
 
 /// Whether what slean knows or answers a quicker way is found again, or looked at once more:
-/// `SLEAN_DEBUG=recheck` (spec 014 FR81, spec 027 FR43 and FR57).
+/// `SLEAN_DEBUG=recheck` (spec 014 FR81, spec 027 FR43 and FR57; spec 003 FR33: what's about to become read-only).
 pub fn rechecking() -> bool {
     static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *ON.get_or_init(|| debug("recheck"))
