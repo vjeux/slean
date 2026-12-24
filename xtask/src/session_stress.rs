@@ -130,7 +130,7 @@ fn build_tsan(root: &Path, bin: Option<&Path>) -> Result<PathBuf, String> {
         ));
     }
     let target_dir = root.join("target/tsan");
-    let host = crate::stdlib::HOST_TARGET;
+    let host = crate::stdlib::target();
     let mut cmd = match bin {
         Some(b) => {
             let mut c = std::process::Command::new(b.join("cargo"));

@@ -48,7 +48,7 @@ pub struct Unit {
     /// Unwind information of the functions defined.
     #[allow(dead_code)]
     pub(super) unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
-    #[cfg(windows)]
+    /// The same of an object for Windows.
     pub(super) win_unwind: Vec<(
         FuncId,
         usize,
@@ -883,7 +883,6 @@ fn compile_module(
             lit_values: Vec::new(),
             lits_once: None,
             unwind: Vec::new(),
-            #[cfg(windows)]
             win_unwind: Vec::new(),
         })),
         fctx: FunctionBuilderContext::new(),
@@ -1219,7 +1218,6 @@ fn compile_module(
     let unit = *unit;
     let cie = unit.module.isa().create_systemv_cie();
     let unwind = unit.unwind;
-    #[cfg(windows)]
     let win_unwind = unit.win_unwind;
     let mut product = unit.module.finish();
     // spec 015 FR2: the runtime's `lean_add_heartbeats`, which Lean's runtime lacks, weakly:
@@ -1237,7 +1235,6 @@ fn compile_module(
     if let Some(cie) = cie {
         write_eh_frame(&mut product, cie, &unwind).map_err(|e| format!("{}: {e}", info.name))?;
     }
-    #[cfg(windows)]
     write_win_unwind(&mut product, &win_unwind).map_err(|e| format!("{}: {e}", info.name))?;
     let bytes = product.emit().map_err(|e| format!("{}: {e}", info.name))?;
     slean_base::replace::replace_file(out, &bytes)
@@ -1247,7 +1244,6 @@ fn compile_module(
 
 /// Emits COFF `.xdata` (`UNWIND_INFO`) and `.pdata` (`RUNTIME_FUNCTION`) sections for Windows x64
 /// AOT objects (spec 035 FR11), using `IMAGE_REL_AMD64_ADDR32NB` image-relative relocations.
-#[cfg(windows)]
 fn write_win_unwind(
     product: &mut cranelift_object::ObjectProduct,
     funcs: &[(

@@ -9,6 +9,7 @@
 //! lean-bench core programs took 1.1-4.4% more instructions (general-dynamic TLS and GOT accesses
 //! in a shared object; perf-elab-kernel, Dec 14), so the library is a second artifact, not the tool.
 
+use crate::platform::made_for;
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -26,13 +27,15 @@ pub const CC_ENV: &str = "SLEAN_INTERNAL_SHARED_CC";
 pub const WIN_SYMTAB_ENV: &str = "SLEAN_INTERNAL_WIN_SYMTAB";
 /// The library's file name and SONAME: the name plugins built against Lean's need (on Windows the
 /// main DLL of the set, [`WINDOWS_DLLS`]).
-pub const SONAME: &str = if cfg!(target_vendor = "apple") {
-    "libleanshared.dylib"
-} else if cfg!(windows) {
-    crate::win_dll::MAIN_DLL
-} else {
-    "libleanshared.so"
-};
+pub fn soname() -> &'static str {
+    if made_for().is_mac() {
+        "libleanshared.dylib"
+    } else if made_for().is_windows() {
+        crate::win_dll::MAIN_DLL
+    } else {
+        "libleanshared.so"
+    }
+}
 /// spec 035 FR10 on Windows: slean's DLLs, in a toolchain's `bin` (where Windows finds a
 /// program's DLLs, on its `PATH`: Lake's `leanSharedLibDir`): the main DLL, which holds all the
 /// code, and the thin DLLs that export the functions it has no room for ([`crate::win_dll`]).
@@ -59,23 +62,16 @@ pub const ENTRY: &str = "slean_lib_main";
 /// links to slean's one library in the toolchain's `lib/lean` (the dynamic loader opens one file
 /// for all of them: it compares files, not names; on macOS, dyld finds each import in the one
 /// image whichever of these names the program recorded it under).
-pub const ALIASES: &[&str] = if cfg!(target_vendor = "apple") {
-    &[
-        "libLake_shared.dylib",
-        "libInit_shared.dylib",
-        "libleanshared_1.dylib",
-        "libleanshared_2.dylib",
-        "libleanshared_3.dylib",
-    ]
-} else {
-    &[
-        "libLake_shared.so",
-        "libInit_shared.so",
-        "libleanshared_1.so",
-        "libleanshared_2.so",
-        "libleanshared_3.so",
-    ]
-};
+pub fn aliases() -> [String; 5] {
+    let names = [
+        "Lake_shared",
+        "Init_shared",
+        "leanshared_1",
+        "leanshared_2",
+        "leanshared_3",
+    ];
+    names.map(stock_lib_link)
+}
 
 /// The wrapper's file name: [`WRAPPER_NAME`], with `.exe` on Windows (a program's name there).
 pub fn wrapper_file() -> String {
@@ -190,7 +186,7 @@ pub fn wrapper_main() -> ! {
 /// TLS descriptors, or needs static TLS, which `dlopen` refuses in a process whose static TLS surplus is smaller than its
 /// thread-local block (every process that loads it after start-up: Python, a test harness, a plugin host).
 fn refuse_tls(lib: &Path) -> Result<(), String> {
-    if !cfg!(target_os = "linux") {
+    if !made_for().is_linux() {
         return Ok(());
     }
     if uses_tls_descriptors(lib)? {
@@ -236,7 +232,7 @@ fn own_link(args: &[String]) -> Result<Option<(Vec<String>, PathBuf)>, String> {
     .map_err(|e| failed(&ours, e))?;
     let mut v = args.to_vec();
     v[script] = format!("{SCRIPT}{}", ours.display());
-    v.push(format!("-Wl,-soname,{SONAME}"));
+    v.push(format!("-Wl,-soname,{}", soname()));
     v.push("-Wl,-Bsymbolic".into());
     Ok(Some((v, out)))
 }
@@ -257,11 +253,11 @@ fn exporting(text: &str, more: &[String]) -> Result<String, String> {
 /// to its own data (the Lean globals, 27,000 of them) for the dynamic loader to look up in every
 /// process that loads it: two thirds of the instructions of a program that imports `Lean` and does
 /// nothing (spec 035 FR10). On macOS (spec 035 FR7: rustc passes no `-pie` there, executables
-/// being position-independent anyway), `-dynamiclib` with the install name `@rpath/<SONAME>` and
+/// being position-independent anyway), `-dynamiclib` with the install name `@rpath/<its name>` and
 /// the entry point as an alias of `main` (the two-level namespace already binds the library's
 /// own calls within it). `-o` names `out`. None for a link that makes no executable.
 pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
-    let apple = cfg!(target_vendor = "apple");
+    let (apple, soname) = (made_for().is_mac(), soname());
     let library_link = args
         .iter()
         .any(|a| a == "-shared" || a == "-dynamiclib" || a == "-bundle");
@@ -274,7 +270,7 @@ pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
     let mut v = Vec::with_capacity(args.len() + 4);
     if apple {
         v.push("-dynamiclib".to_string());
-        v.push(format!("-Wl,-install_name,@rpath/{SONAME}"));
+        v.push(format!("-Wl,-install_name,@rpath/{soname}"));
         v.push(format!("-Wl,-alias,_main,_{ENTRY}"));
     }
     let mut i = 0;
@@ -282,7 +278,7 @@ pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
         let a = &args[i];
         if a == "-pie" && !apple {
             v.push("-shared".to_string());
-            v.push(format!("-Wl,-soname,{SONAME}"));
+            v.push(format!("-Wl,-soname,{soname}"));
             v.push("-Wl,-Bsymbolic".to_string());
             v.push(format!("-Wl,--defsym,{ENTRY}=main"));
         } else if a == "-o" && i + 1 < args.len() {
@@ -317,18 +313,19 @@ fn expand_response_files(args: &[OsString]) -> Result<Vec<String>, String> {
 }
 
 /// The toolchain's `lib/lean` given slean's library `lib` in place of stock Lean's: `libleanshared.so`
-/// a copy of it (replacing the mirror's link to the stock file), and each of [`ALIASES`] a link to
+/// a copy of it (replacing the mirror's link to the stock file), and each of [`aliases`] a link to
 /// it, so that a plugin built against stock Lean's libraries finds its needs (spec 035 FR10).
 pub fn install(lib: &Path, lib_lean: &Path) -> Result<(), String> {
-    let dst = lib_lean.join(SONAME);
-    let tmp = lib_lean.join(format!("{SONAME}.tmp.{}", std::process::id()));
+    let soname = soname();
+    let dst = lib_lean.join(soname);
+    let tmp = lib_lean.join(format!("{soname}.tmp.{}", std::process::id()));
     std::fs::copy(lib, &tmp).map_err(|e| format!("{} -> {}: {e}", lib.display(), tmp.display()))?;
     let _ = std::fs::remove_file(&dst);
     std::fs::rename(&tmp, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
-    for alias in ALIASES {
+    for alias in aliases() {
         let p = lib_lean.join(alias);
         let _ = std::fs::remove_file(&p);
-        crate::util::symlink_any(Path::new(SONAME), &p)
+        crate::util::symlink_any(Path::new(soname), &p)
             .map_err(|e| format!("{}: {e}", p.display()))?;
     }
     Ok(())
@@ -367,7 +364,7 @@ pub const STOCK_LIB_LINKS: [&str; 2] = ["Lean", "Lake"];
 
 /// The file name of [`STOCK_LIB_LINKS`]' `name` as a shared library: what `-l<name>` finds first.
 pub fn stock_lib_link(name: &str) -> String {
-    if cfg!(target_vendor = "apple") {
+    if made_for().is_mac() {
         format!("lib{name}.dylib")
     } else {
         format!("lib{name}.so")
@@ -404,7 +401,7 @@ pub fn replace_stock_libs(root: &Path, shared: &Path, rt: Option<&Path>) -> Resu
         for name in STOCK_LIB_LINKS {
             let p = lib_lean.join(stock_lib_link(name));
             let _ = std::fs::remove_file(&p);
-            crate::util::symlink_any(Path::new(SONAME), &p)
+            crate::util::symlink_any(Path::new(soname()), &p)
                 .map_err(|e| format!("{}: {e}", p.display()))?;
         }
     }
@@ -487,9 +484,10 @@ pub fn lacks(lib: &Path, bin: &Path) -> Result<Vec<String>, String> {
         let f = object::File::parse(&cache).map_err(|e| failed(e.to_string()))?;
         let names = f.dynamic_symbols().filter(|s| s.is_definition());
         let names = names.filter_map(|s| s.name().ok().map(str::to_string));
-        Ok(names
-            .filter(|n| OURS.iter().any(|of| n.starts_with(of)))
-            .collect())
+        // (nor what cxx has between Rust and C++, though a crate of slean's own may have such a bridge)
+        let is_ours =
+            |n: &String| OURS.iter().any(|of| n.starts_with(of)) && !n.contains("$cxxbridge");
+        Ok(names.filter(is_ours).collect())
     };
     let library = exported(lib)?;
     Ok(exported(bin)?.difference(&library).cloned().collect())
@@ -608,32 +606,33 @@ pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, Str
         }
         return Ok(bad);
     }
-    if !is_sleans(&lib.join(SONAME))? {
-        bad.push(format!("lib/lean/{SONAME} is not slean's"));
-    } else if cfg!(target_os = "linux") {
-        if needs_static_tls(&lib.join(SONAME))? {
+    let soname = soname();
+    if !is_sleans(&lib.join(soname))? {
+        bad.push(format!("lib/lean/{soname} is not slean's"));
+    } else if made_for().is_linux() {
+        if needs_static_tls(&lib.join(soname))? {
             bad.push(format!(
-                "lib/lean/{SONAME} needs static TLS: dlopen refuses it (spec 035 FR12)"
+                "lib/lean/{soname} needs static TLS: dlopen refuses it (spec 035 FR12)"
             ));
         }
-        if uses_tls_descriptors(&lib.join(SONAME))? {
+        if uses_tls_descriptors(&lib.join(soname))? {
             bad.push(format!(
-                "lib/lean/{SONAME} uses TLS descriptors, unsafe when loaded late under glibc \
+                "lib/lean/{soname} uses TLS descriptors, unsafe when loaded late under glibc \
                  before 2.40 (spec 035 FR12)"
             ));
         }
     }
-    for alias in ALIASES {
-        if std::fs::read_link(lib.join(alias)).ok().as_deref() != Some(Path::new(SONAME)) {
-            bad.push(format!("lib/lean/{alias} is not a link to {SONAME}"));
+    for alias in aliases() {
+        if std::fs::read_link(lib.join(&alias)).ok().as_deref() != Some(Path::new(soname)) {
+            bad.push(format!("lib/lean/{alias} is not a link to {soname}"));
         }
     }
     if default_version {
         for name in STOCK_LIB_LINKS {
             let link = stock_lib_link(name);
-            if std::fs::read_link(lib.join(&link)).ok().as_deref() != Some(Path::new(SONAME)) {
+            if std::fs::read_link(lib.join(&link)).ok().as_deref() != Some(Path::new(soname)) {
                 bad.push(format!(
-                    "lib/lean/{link} is not a link to {SONAME} (spec 035 FR27)"
+                    "lib/lean/{link} is not a link to {soname} (spec 035 FR27)"
                 ));
             }
         }
@@ -726,7 +725,7 @@ mod tests {
     }
 
     /// spec 035 FR10: the binary's link becomes the library's: on Linux `-pie` turned into
-    /// `-shared` with the SONAME, symbolic binding and the exported entry point; on macOS
+    /// `-shared` with the soname(), symbolic binding and the exported entry point; on macOS
     /// (FR7) `-dynamiclib` with the install name and the entry point as an alias of `main`; `-o`
     /// names the library; every other argument (objects, libraries, the binary's own link
     /// arguments) kept in order.
@@ -866,18 +865,18 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         let lib_lean = d.join("lib/lean");
         std::fs::create_dir_all(&lib_lean).unwrap();
-        std::fs::write(lib_lean.join(SONAME), b"stock").unwrap();
+        std::fs::write(lib_lean.join(soname()), b"stock").unwrap();
         std::fs::write(lib_lean.join("libLake_shared.so"), b"stock lake").unwrap();
         let ours = d.join("built.so");
         std::fs::write(&ours, b"slean").unwrap();
         install(&ours, &lib_lean).unwrap();
-        assert_eq!(std::fs::read(lib_lean.join(SONAME)).unwrap(), b"slean");
-        for a in ALIASES {
+        assert_eq!(std::fs::read(lib_lean.join(soname())).unwrap(), b"slean");
+        for a in aliases() {
             assert_eq!(
-                std::fs::read_link(lib_lean.join(a)).unwrap(),
-                Path::new(SONAME)
+                std::fs::read_link(lib_lean.join(&a)).unwrap(),
+                Path::new(soname())
             );
-            assert_eq!(std::fs::read(lib_lean.join(a)).unwrap(), b"slean");
+            assert_eq!(std::fs::read(lib_lean.join(&a)).unwrap(), b"slean");
         }
         std::fs::remove_dir_all(&d).unwrap();
     }
@@ -902,7 +901,7 @@ mod tests {
                 std::fs::write(root.join(rel), b"stock").unwrap();
             }
             replace_stock_libs(&root, &ours, default_version.then_some(rt.as_path())).unwrap();
-            assert_eq!(std::fs::read(lib_lean.join(SONAME)).unwrap(), b"slean");
+            assert_eq!(std::fs::read(lib_lean.join(soname())).unwrap(), b"slean");
             assert_eq!(lib_lean.join(RT_STATIC).is_file(), default_version);
             for rel in STOCK_LIBS {
                 assert_eq!(root.join(rel).exists(), !default_version, "{rel}");
@@ -937,7 +936,7 @@ mod tests {
                 if default_version {
                     assert_eq!(
                         std::fs::read_link(&link).unwrap(),
-                        Path::new(SONAME),
+                        Path::new(soname()),
                         "{name}"
                     );
                     assert_eq!(std::fs::read(&link).unwrap(), b"slean", "{name}");

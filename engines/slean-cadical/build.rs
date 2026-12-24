@@ -9,21 +9,13 @@
 //! `NUNLOCKED`, `NTRACING`, `QUIET`, `NCLOSEFROM`, `VERSION="2.1.2"`).
 
 fn main() {
-    println!("cargo:rerun-if-env-changed=SLEAN_CADICAL_SRC");
+    println!("cargo:rerun-if-env-changed=SLEAN_INTERNAL_CADICAL_SRC");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
-    #[cfg(target_os = "windows")]
     win::build();
-    #[cfg(not(target_os = "windows"))]
-    {
-        // Cross-compiling from Unix to Windows uses the same logic when `cxx-build` is enabled via
-        // `[target.'cfg(windows)'.build-dependencies]`; on Unix host builds targeting Unix this
-        // script returns above.
-    }
 }
 
-#[cfg(target_os = "windows")]
 mod win {
     use sha2::{Digest, Sha256};
     use std::path::{Path, PathBuf};
@@ -158,7 +150,23 @@ inline void disconnect_terminator(std::unique_ptr<Solver> &solver) {
         dir.join("src").join("solver.cpp").is_file() && dir.join("VERSION").is_file()
     }
 
+    /// CaDiCaL's sources in `dir`'s `vendor`, by either name that `cargo vendor` gives the crate that has them.
+    fn vendored(dir: &Path) -> Option<PathBuf> {
+        let of = |name: &str| dir.join("vendor").join(name).join("cadical");
+        let names = ["cadical-sys", "cadical-sys-0.4.1"];
+        names.map(of).into_iter().find(|d| is_cadical_root(d))
+    }
+
     fn find_local_cadical(out_dir: &Path) -> Option<PathBuf> {
+        if let Some(named) = std::env::var_os("SLEAN_INTERNAL_CADICAL_SRC").map(PathBuf::from) {
+            let named_right = is_cadical_root(&named);
+            assert!(
+                named_right,
+                "slean-cadical: SLEAN_INTERNAL_CADICAL_SRC: {}: not CaDiCaL's sources",
+                named.display()
+            );
+            return Some(named);
+        }
         let cached = out_dir.join("cadical-rel-2.1.2");
         if is_cadical_root(&cached) {
             return Some(cached);
@@ -174,19 +182,20 @@ inline void disconnect_terminator(std::unique_ptr<Solver> &solver) {
                     }
                 }
             }
-            if let Some(parent) = cargo_home.parent() {
-                let cand = parent.join("vendor").join("cadical-sys").join("cadical");
-                if is_cadical_root(&cand) {
-                    return Some(cand);
+            for dir in [Some(&*cargo_home), cargo_home.parent()]
+                .into_iter()
+                .flatten()
+            {
+                if let Some(found) = vendored(dir) {
+                    return Some(found);
                 }
             }
         }
         if let Ok(manifest) = std::env::var("CARGO_MANIFEST_DIR") {
             let root = PathBuf::from(manifest);
             for anc in root.ancestors().take(4) {
-                let cand = anc.join("vendor").join("cadical-sys").join("cadical");
-                if is_cadical_root(&cand) {
-                    return Some(cand);
+                if let Some(found) = vendored(anc) {
+                    return Some(found);
                 }
             }
         }
@@ -195,16 +204,15 @@ inline void disconnect_terminator(std::unique_ptr<Solver> &solver) {
 
     fn download_cadical(out_dir: &Path) -> PathBuf {
         let tgz = out_dir.join("cadical-rel-2.1.2.tar.gz");
-        let st = Command::new("curl.exe")
+        let curl = if cfg!(windows) { "curl.exe" } else { "curl" };
+        let st = Command::new(curl)
             .args(["-fsSL", CADICAL_URL, "-o"])
             .arg(&tgz)
             .status()
-            .expect(
-                "slean-cadical: failed to run curl.exe (set SLEAN_CADICAL_SRC for offline builds)",
-            );
+            .expect("slean-cadical: failed to run curl (set SLEAN_INTERNAL_CADICAL_SRC for offline builds)");
         assert!(
             st.success(),
-            "slean-cadical: curl.exe failed downloading CaDiCaL 2.1.2 (set SLEAN_CADICAL_SRC for offline builds)"
+            "slean-cadical: curl failed downloading CaDiCaL 2.1.2 (set SLEAN_INTERNAL_CADICAL_SRC for offline builds)"
         );
         let bytes = std::fs::read(&tgz).expect("read downloaded cadical tarball");
         let got: String = Sha256::digest(&bytes)

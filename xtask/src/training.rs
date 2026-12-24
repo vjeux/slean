@@ -1,8 +1,18 @@
-//! spec 004 FR21: the training of a build with profile-guided optimization: which files the instrumented `lean` runs on, and what a
-//! merged profile says of its counts and of the sources that it was trained on.
+//! spec 004 FR21: the training of a build with profile-guided optimization: an instrumented `lean` elaborates some of Lean's own
+//! tests and counts what it runs, and the counts of its processes are merged into the profile that the shipped build is compiled
+//! with. What another platform's `lean` counts is trained where that one runs (spec 035 FR42): in an emulator (ARM's Linux), or
+//! on a Mac, which has nothing to compile then.
 
+use std::ffi::OsString;
 use std::io::{Read as _, Seek as _, Write as _};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+/// How many programs this machine runs at once.
+pub(crate) fn every_core() -> usize {
+    let cores = std::thread::available_parallelism();
+    cores.map(usize::from).unwrap_or(4)
+}
 
 /// The PGO training directory under `root`: `target/lean4/tests/elab` when present, else
 /// `target/lean4-<major>.<minor>/tests/elab` (for workflows that clone non-default versions there),
@@ -50,10 +60,206 @@ pub(crate) fn files(tests: &Path) -> Result<Vec<String>, String> {
     Ok(names.into_iter().step_by(8).collect())
 }
 
+/// Runs the instrumented `lean` (its path, the last of `lean`, with what runs it before) over the training files of `tests`, `jobs`
+/// at once: their counts are in `raw`.
+pub(crate) fn train(
+    lean: &[OsString],
+    tests: &Path,
+    raw: &Path,
+    jobs: usize,
+) -> Result<(), String> {
+    let logs = raw.with_extension("logs");
+    let mut files = files(tests)?;
+    for d in [raw, &logs] {
+        let _ = std::fs::remove_dir_all(d);
+        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
+    let raw = std::path::absolute(raw).map_err(|e| format!("{}: {e}", raw.display()))?;
+    // Also train on `import Lean` so module import + core startup paths carry real PGO counts.
+    let import_lean =
+        std::path::absolute(logs.join("ImportLean.lean")).map_err(|e| e.to_string())?;
+    std::fs::write(
+        &import_lean,
+        "import Lean\n#check Lean.Elab.Term.elabTerm\n",
+    )
+    .map_err(|e| format!("{}: {e}", import_lean.display()))?;
+    files.push(import_lean.display().to_string());
+    let shown = tests.display();
+    eprintln!(
+        "pgo: training on {} files of {shown} ({jobs} jobs)",
+        files.len()
+    );
+    let started = std::time::Instant::now();
+    // `%4m`: per binary, four raw profiles that the processes merge into as they exit (one per
+    // process would take hundreds of MB each)
+    let pattern = raw.join("slean-%4m.profraw");
+    let (program, before) = lean.split_first().ok_or("pgo: no `lean` to train")?;
+    let outcomes = crate::util::par_map(&files, jobs, |name| {
+        let log_name = Path::new(name)
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_else(|| name.clone());
+        let mut spec = slean_oracle::process::Spec::new(Path::new(program), tests);
+        for arg in before {
+            spec = spec.arg(arg);
+        }
+        let spec = spec
+            .arg(name)
+            .env("LLVM_PROFILE_FILE", &pattern)
+            .timeout(std::time::Duration::from_secs(300));
+        slean_oracle::process::run(&spec, &logs.join(format!("{log_name}.log")))
+    });
+    let errors = outcomes.iter().filter(|o| o.is_err()).count();
+    eprintln!(
+        "pgo: trained in {:.0}s ({errors} runs could not start)",
+        started.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
+/// Merges the counts in `raw` into the profile `out`, of `lean`s built from the sources of the key `sources`, by the
+/// `llvm-profdata` of rustc's LLVM.
+pub(crate) fn merge(
+    llvm_profdata: &Path,
+    raw: &Path,
+    out: &Path,
+    sources: &str,
+) -> Result<(), String> {
+    let run = |args: &[&std::ffi::OsStr]| {
+        let done = Command::new(llvm_profdata).args(args).output();
+        let done = done.map_err(|e| format!("{}: {e}", llvm_profdata.display()))?;
+        match done.status.success() {
+            true => Ok(String::from_utf8_lossy(&done.stdout).into_owned()),
+            false => Err(format!(
+                "{} {args:?}: {}",
+                llvm_profdata.display(),
+                String::from_utf8_lossy(&done.stderr)
+            )),
+        }
+    };
+    run(&["merge".as_ref(), "-o".as_ref(), out.as_ref(), raw.as_ref()])?;
+    // (a file that `lean` was trained on has a log)
+    let logs = raw.with_extension("logs");
+    let logs = std::fs::read_dir(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
+    let is_log = |f: &std::fs::DirEntry| f.path().extension().is_some_and(|e| e == "log");
+    let files = logs.flatten().filter(is_log).count();
+    let counts = trained_counts(&run(&["show".as_ref(), out.as_ref()])?, files)?;
+    say_sources(out, sources)?;
+    eprintln!("pgo: profile {} ({counts} counts)", out.display());
+    Ok(())
+}
+
+/// Beside the logs of a training: the key of the sources of the toolchain that was trained, by its own stamp.
+const SOURCES: &str = "sources";
+
+/// `cargo xtask release train TOOLCHAIN [--elab-tests DIR] --out RAW [--run-with COMMAND] [--jobs N]`: [`train`] of a toolchain that
+/// was built elsewhere, by its `lean` or by `command` with that. What [`pack`] made of one has the tests too.
+pub fn train_elsewhere(
+    toolchain: &Path,
+    tests: Option<&Path>,
+    raw: &Path,
+    command: Option<&str>,
+    jobs: usize,
+) -> Result<(), String> {
+    let absolute = |p: &Path| std::path::absolute(p).map_err(|e| format!("{}: {e}", p.display()));
+    let words = command.into_iter().flat_map(str::split_whitespace);
+    let mut lean: Vec<OsString> = words.map(OsString::from).collect();
+    let unpacked = absolute(&raw.with_extension("unpacked"))?;
+    let (toolchain, tests) = if toolchain.is_file() {
+        unpack(toolchain, &unpacked)?;
+        (unpacked.join(TOOLCHAIN), unpacked.join(TESTS))
+    } else {
+        let tests = tests.ok_or("release train: --elab-tests DIR (Lean's tests/elab)")?;
+        (absolute(toolchain)?, absolute(tests)?)
+    };
+    lean.push(toolchain.join("bin/lean").into_os_string());
+    let stamp = toolchain.join(crate::util::BUILD_STAMP);
+    let trained = train(&lean, &tests, raw, jobs).and_then(|()| {
+        let stamp = std::fs::read_to_string(&stamp).unwrap_or_default();
+        let stamp: serde_json::Value = serde_json::from_str(&stamp).unwrap_or_default();
+        let sources = raw.with_extension("logs").join(SOURCES);
+        std::fs::write(&sources, stamp["source"].as_str().unwrap_or_default())
+            .map_err(|e| format!("{}: {e}", sources.display()))
+    });
+    let _ = std::fs::remove_dir_all(&unpacked);
+    trained
+}
+
+/// `cargo xtask release profile RAW --out FILE`: [`merge`] of the counts that [`train_elsewhere`] left, once they're known to be of
+/// the tree's sources, whose key is `sources`.
+pub fn profile_of(
+    llvm_profdata: &Path,
+    raw: &Path,
+    out: &Path,
+    sources: &str,
+) -> Result<(), String> {
+    let of = raw.with_extension("logs").join(SOURCES);
+    let of = std::fs::read_to_string(of).unwrap_or_default();
+    if of != sources {
+        return Err(format!(
+            "{}: counts of a `lean` made of the sources {of:?}, and these are {sources} (spec 035 FR29)",
+            raw.display()
+        ));
+    }
+    merge(llvm_profdata, raw, out, sources)
+}
+
+/// The two directories in what [`pack`] writes.
+const TOOLCHAIN: &str = "toolchain";
+const TESTS: &str = "elab";
+
+/// Packs `toolchain` (what a run of `lean` reads: its programs and `lib`; and its stamp) and Lean's tests `tests` into `file`,
+/// for [`train_elsewhere`].
+pub fn pack(toolchain: &Path, tests: &Path, file: &Path, jobs: usize) -> Result<(), String> {
+    let why = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| why(&e))?;
+    }
+    let threads = format!("-T{jobs}");
+    let mut zstd = Command::new("zstd")
+        .args(["-3", &threads, "-q", "-f", "-o"])
+        .arg(file)
+        .stdin(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("zstd: {e}"))?;
+    let into = zstd.stdin.take().ok_or("zstd: no standard input")?;
+    let mut tar = tar::Builder::new(std::io::BufWriter::with_capacity(1 << 20, into));
+    tar.follow_symlinks(false);
+    let parts = [
+        (toolchain.join("bin"), Path::new(TOOLCHAIN).join("bin")),
+        (toolchain.join("lib"), Path::new(TOOLCHAIN).join("lib")),
+        (tests.to_path_buf(), PathBuf::from(TESTS)),
+    ];
+    for (from, to) in &parts {
+        tar.append_dir_all(to, from)
+            .map_err(|e| format!("{}: {e}", from.display()))?;
+    }
+    let stamp = toolchain.join(crate::util::BUILD_STAMP);
+    tar.append_path_with_name(&stamp, Path::new(TOOLCHAIN).join(crate::util::BUILD_STAMP))
+        .map_err(|e| format!("{}: {e}", stamp.display()))?;
+    let written = tar.into_inner().and_then(|mut w| w.flush());
+    let ended = zstd.wait().map_err(|e| why(&e))?;
+    written.map_err(|e| why(&e))?;
+    if !ended.success() {
+        return Err(why(&format!("zstd: {ended}")));
+    }
+    let size = std::fs::metadata(file).map_or(0, |m| m.len());
+    eprintln!("pgo: {} ({} MB)", file.display(), size >> 20);
+    Ok(())
+}
+
+/// Unpacks what [`pack`] wrote into `dir`, in the place of whatever was there.
+fn unpack(file: &Path, dir: &Path) -> Result<(), String> {
+    let _ = std::fs::remove_dir_all(dir);
+    let read = std::fs::File::open(file).and_then(zstd::stream::read::Decoder::new);
+    read.and_then(|read| tar::Archive::new(read).unpack(dir))
+        .map_err(|e| format!("{} into {}: {e}", file.display(), dir.display()))
+}
+
 /// spec 004 FR21: the counts in a merged profile, from what `llvm-profdata show` prints of it.
 /// Refused when they are too few for `files` training files, about a billion each: then a process
 /// whose counts were lost did the work, and the build would be optimized for next to nothing.
-pub(crate) fn trained_counts(shown: &str, files: usize) -> Result<u64, String> {
+fn trained_counts(shown: &str, files: usize) -> Result<u64, String> {
     const OF_A_FILE: u64 = 100_000_000;
     let counts: u64 = shown
         .lines()
@@ -79,7 +285,7 @@ const TRAINED_ON: &[u8] = b"slean trained on ";
 const KEY: usize = 16;
 
 /// Writes behind the profile `file` that it was trained on the sources of the key `sources`.
-pub(crate) fn say_sources(file: &Path, sources: &str) -> Result<(), String> {
+fn say_sources(file: &Path, sources: &str) -> Result<(), String> {
     let profile = std::fs::OpenOptions::new().append(true).open(file);
     profile
         .and_then(|mut f| f.write_all(&[TRAINED_ON, sources.as_bytes()].concat()))
@@ -120,6 +326,8 @@ pub(crate) fn of_these_sources(file: &Path, sources: &str) -> Result<(), String>
 
 #[cfg(test)]
 mod tests {
+    use std::path::{Path, PathBuf};
+
     /// spec 035 FR1, spec 036 FR5: PGO training locates Lean's `tests/elab` under `target/lean4`
     /// first, falling back to `target/lean4-<minor>/tests/elab` and `tests/lean/run`.
     #[test]
@@ -153,6 +361,52 @@ mod tests {
             assert!(super::trained_counts(&shown(n), 425).is_err());
         }
         assert!(super::trained_counts("Total functions: 3\n", 1).is_err());
+    }
+
+    /// spec 035 FR42: what is packed for another machine is trained there: a toolchain whose `lean` counts nothing here, with links
+    /// as they were, and Lean's tests; nothing of it stays.
+    #[cfg(unix)]
+    #[test]
+    fn a_packed_toolchain_is_trained_where_it_arrives() {
+        let dir = std::env::temp_dir().join(format!("slean-pack-training-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let (bin, lib) = (dir.join("tc/bin"), dir.join("tc/lib/lean"));
+        for d in [&bin, &lib, &dir.join("elab")] {
+            std::fs::create_dir_all(d).unwrap();
+        }
+        let write = |f: PathBuf, text: &str| std::fs::write(f, text).unwrap();
+        write(
+            bin.join("lean"),
+            "#!/bin/sh\ncat \"$(dirname \"$0\")/../lib/lean/Init.olean\" > \"$LLVM_PROFILE_FILE.$$\"\n",
+        );
+        let run = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        std::fs::set_permissions(bin.join("lean"), run).unwrap();
+        std::os::unix::fs::symlink("lean", bin.join("lake")).unwrap();
+        write(lib.join("Init.olean"), "counts");
+        write(
+            dir.join("tc").join(crate::util::BUILD_STAMP),
+            "{\"source\": \"0123456789abcdef\"}",
+        );
+        write(dir.join("elab/a.lean"), "");
+        let (packed, raw) = (dir.join("away/train.tar.zst"), dir.join("counts"));
+        super::pack(&dir.join("tc"), &dir.join("elab"), &packed, 2).unwrap();
+        std::fs::remove_dir_all(dir.join("tc")).unwrap();
+        super::train_elsewhere(&packed, None, &raw, None, 2).unwrap();
+        let counts: Vec<_> = std::fs::read_dir(&raw).unwrap().flatten().collect();
+        // (the one test, and `import Lean`)
+        assert_eq!(counts.len(), 2);
+        assert_eq!(std::fs::read(counts[0].path()).unwrap(), b"counts");
+        assert!(!raw.with_extension("unpacked").exists());
+        // (they say of which sources they are, and no profile is made of others)
+        let others = super::profile_of(Path::new("none"), &raw, &dir.join("p"), "fedcba9876543210");
+        let others = others.unwrap_err();
+        assert!(others.contains("0123456789abcdef"), "{others}");
+        let ours = super::profile_of(Path::new("none"), &raw, &dir.join("p"), "0123456789abcdef");
+        assert!(ours.unwrap_err().starts_with("none: "));
+        super::unpack(&packed, &dir.join("tc")).unwrap();
+        let link = std::fs::read_link(dir.join("tc/toolchain/bin/lake")).unwrap();
+        assert_eq!(link, Path::new("lean"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 004 FR21: a profile that says no sources, or others than the tree's, is refused; what one says is behind its
