@@ -5,6 +5,7 @@
 
 use crate::error::R;
 use crate::form::{Bound, MetaForm, Telescope};
+use crate::trace::{self, Class, Piece};
 use crate::{ArenaCtx, Checker, FxHashSet, Throw, Transparency};
 use slean_term::ExprId;
 use slean_term::form::View;
@@ -21,10 +22,32 @@ pub fn check<M: MetaForm>(
     })
 }
 
+/// [`check`] on the engine's terms, in `Meta.check`'s trace node with what its exception says, where that's asked for. (On
+/// Lean's objects its caller makes that.)
+pub fn check_traced<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    transparency: Transparency,
+) -> R<()> {
+    let says = |_: &mut Checker<'_, C>, _: &R<()>| Ok([Piece::Term(e)]);
+    trace::node_after(chk, Class::Check, says, |chk| {
+        let r = check(chk, e, transparency);
+        // (`try … catch ex => trace[Meta.check] ex.toMessageData; throw ex`)
+        if let Err(stop) = &r
+            && crate::catches(stop)
+            && C::traces(chk, Class::Check)
+        {
+            let says = trace::thrown(chk, stop);
+            trace::line(chk, Class::Check, || [says]);
+        }
+        r
+    })
+}
+
 /// `Meta.isTypeCorrect e`: `try check e .all; pure true catch _ => pure false`: what Meta's
 /// `check` throws there (a stuck `isDefEq`, an inference failure) is a `false`.
 pub(crate) fn is_type_correct<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
-    match check(chk, e, Transparency::All) {
+    match check_traced(chk, e, Transparency::All) {
         Err(err) if crate::caught(chk, &err) => Ok(false),
         r => r.map(|()| true),
     }

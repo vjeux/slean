@@ -2363,7 +2363,7 @@ fn apply_abstract_result<C: SynthHost>(
     }
     let r = inst(chk, r);
     if check_may_have_side_effects(chk, r)? {
-        crate::check::check(chk, r, Transparency::All)?;
+        crate::check::check_traced(chk, r, Transparency::All)?;
     }
     Ok(Some(r))
 }
