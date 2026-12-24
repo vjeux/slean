@@ -4,7 +4,7 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
-use crate::grind::handles::{Res, sym};
+use crate::grind::handles::{Res, meta, sym};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
@@ -34,10 +34,9 @@ fn app(f: Expr, args: &[&Expr]) -> Expr {
 
 /// `let some inst ← synthInstance? type | reportDbgIssue! "{what}{indentExpr type}"; return none`.
 fn synth_or_issue(g: &mut GoalM<'_>, ty: Expr, what: &str) -> Res<Option<Expr>> {
-    match crate::sym::synth_instance::synth_instance_q(sym(g), ty.clone())?
-        .get()
-        .cloned()
-    {
+    // (`Meta.synthInstance?`, not `Sym`'s, though Lean's file is in `namespace Lean.Meta.Grind`: it asks no table of
+    // instances first, and a type with an unknown metavariable ends it.)
+    match crate::tactic::calls::synth_instance_q(meta(g), ty.clone())? {
         Some(inst) => Ok(Some(inst)),
         None => {
             let msg = crate::m!(what, crate::core::rt::message::indent_expr(&ty));
