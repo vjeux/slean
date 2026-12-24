@@ -276,17 +276,23 @@ pub fn imported_ir_entries(env: &LeanEnvironment) -> LArray<LArray<Obj>> {
     crate::env::environment::imported_ir_entries(decl_map_ext(), env)
 }
 
-/// `declMapExt.getState env` (the `DeclMap` of the simple extension).
-fn decl_map(env: LeanEnvironment) -> PersistentHashMap<Name, Decl> {
-    let ext = crate::lean_globals::lean::compiler::ir::compiler_m::DECL_MAP_EXT.get();
-    let s = crate::env::env_extension::simple_get_state(
-        crate::compiler_ir::unused_inhabited(),
-        ext,
+/// The state of `declMapExt`: the declarations that the file made, the last one first, and the map of them.
+fn files_decls(env: &LeanEnvironment) -> Prod<List<Decl>, PersistentHashMap<Name, Decl>> {
+    let dext = decl_map_ext();
+    let none = || {
+        Prod::new(
+            List::<Decl>::nil(),
+            PersistentHashMap::<Name, Decl>::empty(),
+        )
+    };
+    Prod::from_obj(crate::env::environment::persistent_state_ref(
+        || none().into_obj(),
+        dext,
         env,
-        &async_mode(decl_map_ext()),
-        Name::anonymous(),
-    );
-    PersistentHashMap::from_obj(s)
+        &async_mode(dext),
+        &Name::anonymous(),
+        false,
+    ))
 }
 
 /// `Lean.IR.exportIREntries` (private, `@[export lean_ir_export_entries]`): the `.ir` file's
@@ -306,9 +312,9 @@ pub fn export_ir_entries(env: LeanEnvironment) -> LArray<Prod<Name, LArray<Obj>>
     let ir_decls: LArray<Decl> =
         LArray::from_vec(entries.iter().map(|d| Decl::cast_ref(d).clone()).collect());
     let ir_entries = sort_decls(ir_decls);
-    let private_entries = |ext: &Ext| -> LArray<Obj> {
+    let private_entries = |ext: &Ext, default: Obj| -> LArray<Obj> {
         let state = crate::env::environment::persistent_get_state(
-            crate::compiler_ir::unused_inhabited(),
+            lean_types::init::prelude::Inhabited::mk(default),
             ext,
             env.clone(),
             &async_mode(ext),
@@ -325,10 +331,11 @@ pub fn export_ir_entries(env: LeanEnvironment) -> LArray<Prod<Name, LArray<Obj>>
             .ext()
             .as_obj(),
     );
-    let init_decls = private_entries(init_ext);
+    let no_params = crate::env::attributes::PARAM_STATE_DEFAULT.get().clone();
+    let init_decls = private_entries(init_ext, no_params);
     let mod_ext =
         Ext::cast_ref(crate::lean_globals::lean::compiler::mod_pkg_ext::MOD_PKG_EXT.get());
-    let mod_pkg = private_entries(mod_ext);
+    let mod_pkg = private_entries(mod_ext, LOption::<Obj>::none().into_obj());
     LArray::from_vec(vec![
         Prod::new(
             dext.name().clone(),
@@ -352,20 +359,9 @@ pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl
 
 /// The IR declaration `decl_name` that the file made, if it did.
 pub fn find_files_decl(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl> {
-    let dext = decl_map_ext();
     // spec 031 FR99: a read of the declaration's key only (the local state is a map by name).
     read_decl_key(decl_name);
-    let s = slean_record::unrecorded(|| {
-        crate::env::environment::persistent_get_state(
-            crate::compiler_ir::unused_inhabited(),
-            dext,
-            env.clone(),
-            &async_mode(dext),
-            Name::anonymous(),
-            false,
-        )
-    });
-    let s = Prod::<List<Decl>, PersistentHashMap<Name, Decl>>::cast_ref(&s);
+    let s = slean_record::unrecorded(|| files_decls(env));
     s.snd().find(decl_name).cloned()
 }
 
@@ -408,9 +404,8 @@ pub fn find_interp_decl_at(
         Some(mod_idx) => slean_record::unrecorded(|| module_decl(env, mod_idx, decl_name)),
         None => {
             read_decl_key(decl_name);
-            slean_record::unrecorded(|| decl_map(env.clone()))
-                .find(decl_name)
-                .cloned()
+            let decls = slean_record::unrecorded(|| files_decls(env));
+            decls.snd().find(decl_name).cloned()
         }
     }
 }
@@ -436,7 +431,7 @@ pub fn find_interp_decl_boxed_at(
     let boxed = Name::str(decl_name.clone(), LString::new("_boxed"));
     match mod_idx {
         Some(mod_idx) => slean_record::unrecorded(|| module_decl(env, mod_idx, &boxed)),
-        None => decl_map(env.clone()).find(&boxed).cloned(),
+        None => files_decls(env).snd().find(&boxed).cloned(),
     }
 }
 
@@ -449,7 +444,7 @@ pub fn find_interp_decl_boxed_at(
 pub fn has_compile_error(env: LeanEnvironment, const_name: Name) -> bool {
     match crate::env::environment::get_module_idx_for_q(&env, &const_name).get() {
         Some(_) => false,
-        None => !decl_map(env).contains(&const_name),
+        None => !files_decls(&env).snd().contains(&const_name),
     }
 }
 
@@ -485,7 +480,8 @@ pub fn get_decl(m: &mut CoreM<'_>, n: Name) -> Res<Decl> {
 /// `Lean.IR.findLocalDecl`.
 #[lean_obj::lean_export("Lean.IR.findLocalDecl", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn find_local_decl(m: &mut CoreM<'_>, n: &Name) -> Res<LOption<Decl>> {
-    Ok(LOption::from_option(decl_map(m.env()).find(n).cloned()))
+    let decls = files_decls(&m.env());
+    Ok(LOption::from_option(decls.snd().find(n).cloned()))
 }
 
 /// `Lean.IR.getDecls`: the IR declarations, in reverse declaration order.

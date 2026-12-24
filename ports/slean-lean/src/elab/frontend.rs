@@ -1140,6 +1140,14 @@ pub(crate) fn run_frontend_with_c(
         let root = crate::reuse::batch::wrap_root(to_save.into_obj(), recordings);
         snapshot::save(incr_file, &env, &root)
     };
+    // The header alone, as its import left it: without what the commands had worked out for the constants it imports, which
+    // can have states of extensions registered since.
+    let save_header = |incr_file: &FilePath| {
+        let header = crate::elab::language::lean::main::truncate_to_header(snap.clone());
+        crate::env::environment::with_nothing_realized(header_env(&snap).as_ref(), || {
+            save_snap(incr_file, header, None)
+        })
+    };
     // save full incremental snapshot for next invocation (spec 043: not after a splice whose
     // commands the edit moved)
     if let Some(incr_file) = incr_save_file_name_q.get()
@@ -1152,16 +1160,19 @@ pub(crate) fn run_frontend_with_c(
             ),
             snap.clone().into_obj(),
         ));
-        let recordings = crate::reuse::batch::encode(&input_text, &snap);
-        save_snap(incr_file, snap.clone(), recordings)?;
+        // (spec 011 FR30: the later commands' environments have states of what a command had registered, whose places are other
+        // extensions' in the process that loads the snapshot)
+        let header = header_env(&snap);
+        if header.is_none_or(|env| crate::env::environment::has_every_extension(&env)) {
+            let recordings = crate::reuse::batch::encode(&input_text, &snap);
+            save_snap(incr_file, snap.clone(), recordings)?;
+        } else {
+            save_header(incr_file)?;
+        }
     }
     // save header-only snapshot (skips elaborated command bodies)
     if let Some(incr_file) = incr_header_save_file_name_q.get() {
-        save_snap(
-            incr_file,
-            crate::elab::language::lean::main::truncate_to_header(snap.clone()),
-            None,
-        )?;
+        save_header(incr_file)?;
     }
     // stats should be displayed even if there are (non-import) errors
     if print_stats {

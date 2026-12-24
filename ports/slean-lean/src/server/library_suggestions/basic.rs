@@ -490,12 +490,12 @@ pub fn selector_intersperse(
 
 // ## Deny lists
 
-/// `ext.getState env` of a `SimplePersistentEnvExtension` whose state's default is `box(0)` (an
-/// empty list, `none`).
-pub(super) fn simple_ext_state(
+/// `ext.getState env` of a `SimplePersistentEnvExtension` whose state's default is `default`.
+pub(super) fn simple_ext_state<T: Value>(
     ext: &Obj,
     env: &lean_types::lean::environment::LeanEnvironment,
-) -> Obj {
+    default: T,
+) -> T {
     use lean_types::lean::environment::{
         EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     };
@@ -503,14 +503,14 @@ pub(super) fn simple_ext_state(
         .to_env_extension()
         .async_mode()
         .clone();
-    let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
-    crate::env::env_extension::simple_get_state(
+    let inh = lean_types::init::prelude::Inhabited::<Obj>::from_obj(default.into_obj());
+    T::from_obj(crate::env::env_extension::simple_get_state(
         inh,
         ext,
         env.clone(),
         &async_mode,
         Name::anonymous(),
-    )
+    ))
 }
 
 /// `n.anyS (· == p)`: some string component of `n` is `p`.
@@ -533,11 +533,10 @@ fn any_s_eq(n: &Name, p: &str) -> bool {
     }
 }
 
-fn string_list(o: Obj) -> Vec<LString> {
-    lean_types::List::<LString>::from_obj(o)
-        .iter()
-        .cloned()
-        .collect()
+/// The names on a deny list.
+fn denied<T: Value>(ext: &Obj, env: &lean_types::lean::environment::LeanEnvironment) -> Vec<T> {
+    let none = lean_types::List::<T>::nil();
+    simple_ext_state(ext, env, none).iter().cloned().collect()
 }
 
 /// `Lean.LibrarySuggestions.isDeniedModule env moduleName`: some component of the module name is on
@@ -546,13 +545,12 @@ pub fn is_denied_module(
     env: lean_types::lean::environment::LeanEnvironment,
     module_name: Name,
 ) -> bool {
-    let st = simple_ext_state(
+    denied::<LString>(
         crate::lean_globals::lean::library_suggestions::basic::MODULE_DENY_LIST_EXT.get(),
         &env,
-    );
-    string_list(st)
-        .iter()
-        .any(|p| any_s_eq(&module_name, p.as_str()))
+    )
+    .iter()
+    .any(|p| any_s_eq(&module_name, p.as_str()))
 }
 
 /// `Lean.LibrarySuggestions.isDeniedPremise env name allowPrivate`: `sorryAx`, internal details
@@ -577,14 +575,11 @@ pub fn is_denied_premise(
     if crate::elab::linter::deprecated::entries::is_deprecated(env.clone(), name.clone()) {
         return true;
     }
-    let names = simple_ext_state(
+    let names = denied::<LString>(
         crate::lean_globals::lean::library_suggestions::basic::NAME_DENY_LIST_EXT.get(),
         &env,
     );
-    if string_list(names)
-        .iter()
-        .any(|p| any_s_eq(&name, p.as_str()))
-    {
+    if names.iter().any(|p| any_s_eq(&name, p.as_str())) {
         return true;
     }
     if let Some(idx) = crate::env::environment::get_module_idx_for_q(&env, &name).get() {
@@ -612,10 +607,10 @@ pub fn is_denied_premise(
     let head =
         crate::data::vocab::expr::get_app_fn(&crate::data::vocab::expr::get_forall_body(&ty));
     if let ExprView::Const { decl_name, .. } = head.view() {
-        let prefixes = lean_types::List::<Name>::from_obj(simple_ext_state(
+        let prefixes = denied::<Name>(
             crate::lean_globals::lean::library_suggestions::basic::TYPE_PREFIX_DENY_LIST_EXT.get(),
             &env,
-        ));
+        );
         if prefixes
             .iter()
             .any(|p| crate::data::data::name::is_prefix_of(p, decl_name))
@@ -732,11 +727,12 @@ pub fn current_file(
 #[lean_obj::lean_export("Lean.LibrarySuggestions.getSelectorImpl", boxed)]
 pub fn get_selector_impl(m: &mut MetaM<'_>) -> R<lean_types::Option<Closure>> {
     let env = m.env();
-    let st = simple_ext_state(
+    let selector = simple_ext_state(
         crate::lean_globals::lean::library_suggestions::basic::LIBRARY_SUGGESTIONS_EXT.get(),
         &env,
+        lean_types::Option::<Name>::none(),
     );
-    let Some(decl_name) = lean_types::Option::<Name>::from_obj(st).get().cloned() else {
+    let Some(decl_name) = selector.get().cloned() else {
         return Ok(lean_types::Option::none());
     };
     // `try evalConstCheck Selector ``Selector declName catch _ => return none`.
