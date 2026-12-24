@@ -8,11 +8,12 @@
 #![forbid(unsafe_code)]
 
 use crate::util::elog::{Failed, Log};
+use crate::util::native_lib::search_path_string;
 use crate::util::path_ops::add_extension;
 use crate::util::proc::proc_in;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
-use lean_types::containers::{ListApi, OptionApi, ProdApi};
+use lean_types::containers::{OptionApi, ProdApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::{SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi};
 use lean_types::{List, Prod};
@@ -70,12 +71,6 @@ pub(crate) fn module_key(name: &lean_types::init::prelude::Name) -> String {
     slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), false)
         .as_str()
         .to_string()
-}
-
-/// `SearchPath.toString`: the directories joined with the platform's separator.
-fn search_path(dirs: &List<FilePath>) -> String {
-    let sep = if cfg!(windows) { ";" } else { ":" };
-    dirs.iter().map(s).collect::<Vec<_>>().join(sep)
 }
 
 fn create_parent_dirs(log: &mut Log, p: &FilePath) -> Result<(), Failed> {
@@ -432,7 +427,7 @@ pub fn compile_lean_module(
         args.push(s(&setup_file));
         args.push("--json".to_string());
         crate::util::elog::with_log_error_pos(log, |log| {
-            let mut env = vec![("LEAN_PATH", search_path(&lean_path))];
+            let mut env = vec![("LEAN_PATH", search_path_string(&lean_path))];
             if native {
                 env.push((slean_base::env::SLEAN_INTERNAL_C_IN_SLEAN.name, "1".into()));
             }
@@ -521,7 +516,7 @@ pub fn compile_lean_module(
                 let ir_args = spawn(
                     &s(&leanir),
                     vec![s(&setup_file), s(&ir_file), s(&c_file)],
-                    vec![("LEAN_PATH", search_path(&lean_path))],
+                    vec![("LEAN_PATH", search_path_string(&lean_path))],
                 );
                 if let Err(e) = proc_in(log, &ir_args, false, &LOption::none()) {
                     if let Some(olean_file) = art(1) {
