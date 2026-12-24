@@ -44,7 +44,7 @@ fn range_eq(a: &LspRange, b: &LspRange) -> bool {
 
 /// The derived `BEq` of `InsertReplaceEdit`.
 fn edit_eq(a: &InsertReplaceEdit, b: &InsertReplaceEdit) -> bool {
-    a.new_text().as_str() == b.new_text().as_str()
+    a.new_text().as_bytes() == b.new_text().as_bytes()
         && range_eq(a.insert(), b.insert())
         && range_eq(a.replace(), b.replace())
 }

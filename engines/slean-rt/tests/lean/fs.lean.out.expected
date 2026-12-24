@@ -6,13 +6,13 @@ after rename: alpha false
 hard link: alpha nlink 2
 realPath ends with dir/c.txt: true
 after removal: #[b.txt, c.txt]
-readFile missing: error: no such file or directory (error code: 2)
+readFile missing: error: no such file or directory (error code: 4294967294)
   file: <tmp>/dir/missing.txt
-removeFile missing: error: no such file or directory (error code: 2)
+removeFile missing: error: no such file or directory (error code: 4294967294)
   file: <tmp>/dir/missing.txt
-createDir existing: error: already exists (error code: 17, file already exists)
+createDir existing: error: already exists (error code: 17, file exists)
   file: <tmp>/dir
-metadata missing: error: no such file or directory (error code: 2)
+metadata missing: error: no such file or directory (error code: 4294967294)
   file: <tmp>/dir/missing
 readDir missing: error: no such file or directory (error code: 2)
   file: <tmp>/dir/missing

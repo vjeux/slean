@@ -17,9 +17,9 @@ fn mapped() -> u64 {
 }
 
 /// spec 010 FR21: under an address-space limit (`RLIMIT_AS`) with room for two or three of Lean's
-/// 1 GiB stacks, eight threads that are alive at the same time all start, with smaller stacks once
-/// the large ones no longer fit. A plain spawn with the full size is refused at that point, so the
-/// limit is in force. The limit is set in a child process (this test, run again).
+/// 1 GiB stacks, twelve threads that are alive at the same time all start, with smaller stacks, and leave
+/// room for what they allocate. (Red first: the first ones took it all.) A plain spawn with the full size is
+/// refused at that point, so the limit is in force. The limit is set in a child process (this test, run again).
 #[test]
 fn threads_fall_back_to_smaller_stacks_under_an_address_space_limit() {
     if std::env::var_os("SLEAN_STACK_CHILD").is_some() {
@@ -32,7 +32,7 @@ fn threads_fall_back_to_smaller_stacks_under_an_address_space_limit() {
         assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_AS, &lim) }, 0);
         let (tx, rx) = std::sync::mpsc::channel::<()>();
         let rx = Arc::new(Mutex::new(rx));
-        let threads: Vec<_> = (0..8usize)
+        let threads: Vec<_> = (0..12usize)
             .map(|i| {
                 let rx = rx.clone();
                 slean_rt_core::init::spawn_lean_thread(None, move || {
@@ -50,9 +50,10 @@ fn threads_fall_back_to_smaller_stacks_under_an_address_space_limit() {
                 .is_err(),
             "the limit leaves no room for a full-size stack"
         );
+        assert!(slean_os::has_room_for(1 << 28), "all taken");
         drop(tx);
         let ids: usize = threads.into_iter().map(|t| t.join().unwrap()).sum();
-        assert_eq!(ids, (0..8).sum::<usize>());
+        assert_eq!(ids, (0..12).sum::<usize>());
         return;
     }
     let out = std::process::Command::new(std::env::current_exe().unwrap())
@@ -125,8 +126,8 @@ fn a_worker_keeps_a_small_stack_only_while_there_is_no_room() {
     assert!((8..1024).contains(&small), "{small}");
     assert_eq!(run(), small, "no room still");
     limit(libc::RLIM_INFINITY);
-    // (it finds the room after the task that it runs by then)
-    assert_eq!(run(), small);
+    // (it finds the room after a task: after this one, or after the one before if it was still looking then)
     let whole = slean_rt_core::init::thread_stack_size() >> 20;
+    assert!([small, whole].contains(&run()));
     assert_eq!([run(), run()], [whole, whole]);
 }

@@ -18,11 +18,13 @@
 #![warn(missing_docs)]
 
 pub mod ac_lt;
+pub mod app_builder;
 pub mod assign;
 pub mod beats;
 pub use assign::checked_assign;
 pub mod check;
 pub mod checker;
+pub mod congr_theorems;
 pub mod ctor;
 pub mod ctx;
 pub mod defeq;
@@ -346,8 +348,6 @@ pub(crate) fn ensure_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelI
     }
 }
 
-/// `MVarId.isAssignable` for metavariable `m` under the current configuration (an unknown one is
-/// not).
 /// A variable of the checker's for a binder Meta opens with `mkFreshFVarId` (a `let` variable
 /// with `value`): the name it takes from Meta's generator skipped ([`MCtx::skip_name`]), and its
 /// index noted ([`MCtx::fvar_ngen`]), so that the variable is named as Meta's is wherever a term
@@ -378,12 +378,21 @@ pub(crate) fn take_fvar_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId) {
     }
 }
 
-pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> bool {
+/// `mvarId.getDecl`: the index of the metavariable `m`'s declaration. It throws where there's none.
+pub(crate) fn decl_index<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<usize> {
     ensure_mvar(chk, m);
+    match chk.ctx.mctx().decl_index(m) {
+        Some(i) => Ok(i),
+        None => error::throw(chk, Throw::UndeclaredMVar(m)),
+    }
+}
+
+/// `!(← mvarId.isReadOnlyOrSyntheticOpaque)`: whether the metavariable `m` may be assigned under the current configuration.
+pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    let i = decl_index(chk, m)?;
     let aso = chk.ctx.config().assign_synthetic_opaque;
     let mctx = chk.ctx.mctx();
-    mctx.decl(m)
-        .is_some_and(|d| !mctx.read_only_or_synthetic_opaque(d, aso))
+    Ok(!mctx.read_only_or_synthetic_opaque(&mctx.decls()[i], aso))
 }
 
 /// `withNewMCtxDepth k` (Lean/Meta/Basic.lean, `allowLevelAssignments := false`): `k` one depth
@@ -648,17 +657,6 @@ pub fn app_spine_small<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (ExprId, 
     (e, args)
 }
 
-/// Returns `(head, arity)` of application `e` with zero allocation.
-#[inline]
-pub(crate) fn app_head_arity<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (ExprId, usize) {
-    let mut n = 0usize;
-    while st.expr(e).kind() == slean_term::ExprKind::App {
-        e = st.expr(e).app_fn();
-        n += 1;
-    }
-    (e, n)
-}
-
 /// Which of Lean's local contexts, with its local instances, declares a local context's foreign
 /// variables: the number its host gave it. Two contexts of one home declare a variable they both
 /// have alike.
@@ -834,8 +832,7 @@ impl std::ops::Deref for Lctx {
 /// Where the engine stood ([`MCtx::enter`]): a local context and the binders opened in it.
 pub struct Position {
     base: Lctx,
-    open: Vec<u32>,
-    insts: Vec<(NameId, u32)>,
+    open: synth::Open,
     current: Option<(Vec<u32>, Lctx)>,
 }
 
@@ -992,6 +989,8 @@ pub struct MCtx {
     /// `trace.Meta.isDefEq` pretty-printing as `?m.<index>`, or by its name, with its declared function arity even
     /// after rollback).
     created_indices: Vec<Made>,
+    /// `(level, lmvarCounter)` of every universe metavariable that the engine made, kept the same way.
+    created_level_indices: Vec<(LevelId, u64)>,
     /// When true, Meta's base `MetavarContext` may hold undecoded expression/delayed assignments
     /// or universe level assignments, so `nothing_assigned()` / `no_level_assigned()` stay false.
     pub has_lazy_expr_assigns: bool,
@@ -1029,8 +1028,8 @@ pub struct MCtx {
     /// Meta's name generator (`Core.State.ngen`): global to the question, never rolled back
     /// nor restored with a snapshot (names are never reused across branches).
     pub ngen: NameGen,
-    /// `mvarCounter`, restored with a snapshot (a `MetavarContext` field).
-    pub mvar_counter: u64,
+    /// `mvarCounter` and `lmvarCounter`, restored with a snapshot (fields of `MetavarContext`).
+    pub counters: Counters,
     /// `Meta.Cache.defEqPerm`: it outlives rollbacks and snapshots, and every `isDefEq` empties it
     /// (`resetDefEqPermCaches`).
     pub(crate) def_eq_perm: DefEqCache,
@@ -1039,10 +1038,10 @@ pub struct MCtx {
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
     pub base_lctx: Lctx,
-    pub(crate) open_locals: Vec<u32>,
-    /// The open binders whose types are classes (`withNewLocalInstances`), each class and variable's
-    /// code, in order.
-    pub(crate) open_insts: Vec<(NameId, u32)>,
+    /// The binders the engine opened: the metavariables made under them are declared there.
+    pub(crate) open: synth::Open,
+    /// How many contexts the recorded events are in ([`crate::synth::trace_context`]).
+    pub(crate) traced_contexts: u32,
     /// [`MCtx::current_lctx`] for the binders open when it was made.
     current: std::cell::RefCell<Option<(Vec<u32>, Lctx)>>,
     instance_typed: FxHashSet<ExprId>,
@@ -1198,12 +1197,12 @@ struct SnapNode {
     lnext: Box<[LevelId]>,
     itrail: Box<[ITrail]>,
     postponed: Box<[Postponed]>,
-    mvar_counter: u64,
+    counters: Counters,
     created: Created,
 }
 
 impl SnapNode {
-    fn root(layers: u32, mvar_counter: u64, created: Created) -> std::rc::Rc<Self> {
+    fn root(layers: u32, counters: Counters, created: Created) -> std::rc::Rc<Self> {
         std::rc::Rc::new(Self {
             parent: None,
             depth: 0,
@@ -1216,7 +1215,7 @@ impl SnapNode {
             lnext: Box::new([]),
             itrail: Box::new([]),
             postponed: Box::new([]),
-            mvar_counter,
+            counters,
             created,
         })
     }
@@ -1267,8 +1266,42 @@ struct Layer {
 #[derive(Debug)]
 #[must_use]
 pub struct Frozen {
-    mvar_counter: u64,
+    counters: Counters,
     created: Created,
+}
+
+/// `MetavarContext`'s `mvarCounter` and `lmvarCounter`: the numbers of the next metavariable and of the next universe
+/// metavariable, which a message shows (`?m.5`, `?u.5`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Counters {
+    /// `mvarCounter`
+    pub mvars: u64,
+    /// `lmvarCounter`
+    pub levels: u64,
+}
+
+/// What a universe metavariable that's made later has already ([`MCtx::reserve_levels`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReservedLevel {
+    /// Its name: the generator's prefix then, and an index.
+    prefix: NameId,
+    name: Natural,
+    /// Its number (`LevelMetavarDecl.index`).
+    number: u64,
+    /// The depth it's made at.
+    depth: u32,
+}
+
+impl ReservedLevel {
+    /// What the one `i` after it has.
+    pub fn after(&self, i: u32) -> ReservedLevel {
+        ReservedLevel {
+            prefix: self.prefix,
+            name: &self.name + Natural::from(i),
+            number: self.number + u64::from(i),
+            depth: self.depth,
+        }
+    }
 }
 
 /// How many metavariables and universe metavariables the engine had made ([`MCtx::created_mvars`]):
@@ -1288,7 +1321,7 @@ pub struct Checkpoint {
     ltrail: usize,
     itrail: usize,
     postponed: usize,
-    mvar_counter: u64,
+    counters: Counters,
     created: Created,
     snap_depth: u32,
 }
@@ -1365,6 +1398,7 @@ impl MCtx {
         clear_vec!(self.created);
         clear_vec!(self.created_levels);
         clear_vec!(self.created_indices);
+        clear_vec!(self.created_level_indices);
         self.has_lazy_expr_assigns = false;
         self.has_lazy_level_assigns = false;
         clear_map!(self.base_evalue);
@@ -1382,15 +1416,15 @@ impl MCtx {
         clear_vec!(self.lprev);
         clear_vec!(self.lnext);
         self.ngen = ngen.unwrap_or_default();
-        self.mvar_counter = 0;
+        self.counters = Counters::default();
         for cache in [&mut self.def_eq_perm, &mut self.def_eq_trans] {
             clear_map!(cache.own);
             cache.before = None;
             cache.changed = false;
         }
         self.base_lctx = base_lctx;
-        clear_vec!(self.open_locals);
-        clear_vec!(self.open_insts);
+        self.open.clear(CAP);
+        self.traced_contexts = 0;
         *self.current.get_mut() = None;
         clear_map!(self.instance_typed);
         clear_vec!(self.itrail);
@@ -1467,6 +1501,11 @@ impl MCtx {
     /// Every expression metavariable created on this `MCtx` (append-only).
     pub fn created_mvar_indices(&self) -> &[Made] {
         &self.created_indices
+    }
+
+    /// `(level, lmvarCounter)` of every universe metavariable created on this `MCtx` (append-only).
+    pub fn created_level_indices(&self) -> &[(LevelId, u64)] {
+        &self.created_level_indices
     }
 
     /// All universe metavariable declarations on this `MCtx` (append-only).
@@ -1559,32 +1598,33 @@ impl MCtx {
 
     /// The open binders' local instances, in order: each class and variable's code.
     pub fn open_insts(&self) -> &[(NameId, u32)] {
-        &self.open_insts
+        self.open.insts()
     }
 
     /// The binders the engine opened, in order (their variables' local-context codes): what a
     /// host hands to Lean with a term under them.
     pub fn open_locals(&self) -> &[u32] {
-        &self.open_locals
+        self.open.locals()
     }
 
     /// The local context at the current position: the question's, then the binders the engine
     /// opened (`isDefEqBinding`).
     pub fn current_lctx(&self) -> Lctx {
-        if self.open_locals.is_empty() {
+        let (locals, insts) = (self.open.locals(), self.open.insts());
+        if locals.is_empty() {
             return self.base_lctx.clone();
         }
         let mut current = self.current.borrow_mut();
         if let Some((open, l)) = &*current
-            && *open == self.open_locals
+            && open == locals
         {
-            if *l.insts() != *self.open_insts {
-                return l.clone().with_insts(&self.open_insts);
+            if *l.insts() != *insts {
+                return l.clone().with_insts(insts);
             }
             return l.clone();
         }
-        let l = self.base_lctx.extended(&self.open_locals, &self.open_insts);
-        *current = Some((self.open_locals.clone(), l.clone()));
+        let l = self.base_lctx.extended(locals, insts);
+        *current = Some((locals.to_vec(), l.clone()));
         l
     }
 
@@ -1593,10 +1633,10 @@ impl MCtx {
         let (base, open) = lctx.split_own();
         let open = open.to_vec();
         let current = (!open.is_empty()).then(|| (open.clone(), lctx.clone()));
+        let open = synth::Open::of(open, lctx.insts().to_vec());
         Position {
             base: std::mem::replace(&mut self.base_lctx, base),
-            open: std::mem::replace(&mut self.open_locals, open),
-            insts: std::mem::replace(&mut self.open_insts, lctx.insts().to_vec()),
+            open: std::mem::replace(&mut self.open, open),
             current: std::mem::replace(self.current.get_mut(), current),
         }
     }
@@ -1604,8 +1644,7 @@ impl MCtx {
     /// Goes back to where [`MCtx::enter`] was called.
     pub fn leave(&mut self, outer: Position) {
         self.base_lctx = outer.base;
-        self.open_locals = outer.open;
-        self.open_insts = outer.insts;
+        self.open = outer.open;
         *self.current.get_mut() = outer.current;
     }
 
@@ -1707,7 +1746,7 @@ impl MCtx {
         }
         let root = SnapNode::root(
             self.layers,
-            0,
+            Counters::default(),
             Created {
                 mvars: 0,
                 levels: 0,
@@ -1730,7 +1769,7 @@ impl MCtx {
             && self.ltrail.len() == self.snap_ltrail
             && self.itrail.len() == self.snap_itrail
             && self.postponed.as_slice() == &*head.postponed
-            && self.mvar_counter == head.mvar_counter
+            && self.counters == head.counters
             && created == head.created
         {
             return Snap(head);
@@ -1747,7 +1786,7 @@ impl MCtx {
             lnext: self.lnext[self.snap_ltrail..].into(),
             itrail: self.itrail[self.snap_itrail..].into(),
             postponed: self.postponed.as_slice().into(),
-            mvar_counter: self.mvar_counter,
+            counters: self.counters,
             created,
         });
         self.snap_etrail = self.etrail.len();
@@ -1893,7 +1932,7 @@ impl MCtx {
         let _ = changed;
         self.postponed.clear();
         self.postponed.extend_from_slice(&target.0.postponed);
-        self.mvar_counter = target.0.mvar_counter;
+        self.counters = target.0.counters;
         if forget_created {
             self.forget_created(target.0.created);
         }
@@ -1916,7 +1955,7 @@ impl MCtx {
         {
             self.postponed.clear();
             self.postponed.extend_from_slice(&snap.0.postponed);
-            self.mvar_counter = snap.0.mvar_counter;
+            self.counters = snap.0.counters;
             return;
         }
         self.checkout(snap, false);
@@ -1940,7 +1979,7 @@ impl MCtx {
     /// context goes on from nothing assigned over it (the counter and the made metavariables
     /// carry on).
     pub fn freeze(&mut self) -> Frozen {
-        let (mvar_counter, created) = (self.mvar_counter, self.created_mark());
+        let (counters, created) = (self.counters, self.created_mark());
         let below = self.frozen.take();
         let (below_expr, below_level) = below
             .as_deref()
@@ -1968,10 +2007,7 @@ impl MCtx {
         };
         self.frozen = Some(Box::new(layer));
         self.layers += 1;
-        Frozen {
-            mvar_counter,
-            created,
-        }
+        Frozen { counters, created }
     }
 
     /// `withNewMCtxDepth`'s end: the context [`MCtx::freeze`] froze put back as it was (what was
@@ -2005,13 +2041,13 @@ impl MCtx {
         self.snap_itrail = layer.snap_itrail;
         self.frozen = layer.below;
         self.layers -= 1;
-        self.mvar_counter = frozen.mvar_counter;
+        self.counters = frozen.counters;
         self.forget_created(frozen.created);
     }
 
     /// Takes the generator's next `n` names, and answers the number of the first. The number only goes up, so that no name
     /// is given twice.
-    fn take_names(&mut self, n: u32) -> Natural {
+    pub fn take_names(&mut self, n: u32) -> Natural {
         let next = &self.ngen.idx + Natural::from(n);
         let first = std::mem::replace(&mut self.ngen.idx, next);
         name_site(&first, n);
@@ -2097,8 +2133,8 @@ impl MCtx {
     ) -> ExprId {
         let n = self.fresh_name(st);
         let term = st.mk_mvar(n);
-        let mvar_index = self.mvar_counter;
-        self.mvar_counter += 1;
+        let mvar_index = self.counters.mvars;
+        self.counters.mvars += 1;
         self.created.push(self.mvars.len() as u32);
         self.created_indices.push(Made {
             term,
@@ -2133,34 +2169,38 @@ impl MCtx {
     }
 
     pub(crate) fn mk_fresh_level_mvar_in(&mut self, st: &mut slean_term::Local<'_>) -> LevelId {
-        let (prefix, depth) = (self.ngen.prefix, self.depth);
-        let idx = self.reserve_names(1);
-        self.mk_reserved_level_mvar_in(st, prefix, &idx, depth)
+        let at = self.reserve_levels(1);
+        self.mk_reserved_level_mvar_in(st, at)
     }
 
-    /// Takes `n` names from the generator for universe metavariables made later
-    /// ([`MCtx::mk_reserved_level_mvar_in`]): the names after them are the ones Meta's take, as if
-    /// the metavariables were made now. Answers the first name's index.
-    pub fn reserve_names(&mut self, n: u32) -> Natural {
-        self.take_names(n)
+    /// Takes names from the generator, and numbers, for `n` universe metavariables made later
+    /// ([`MCtx::mk_reserved_level_mvar_in`]): what's made after them has what it has in Meta, as if they were made
+    /// now. Answers the first one's.
+    pub fn reserve_levels(&mut self, n: u32) -> ReservedLevel {
+        let first = ReservedLevel {
+            prefix: self.ngen.prefix,
+            name: self.take_names(n),
+            number: self.counters.levels,
+            depth: self.depth,
+        };
+        self.counters.levels += u64::from(n);
+        first
     }
 
-    /// `mkFreshLevelMVar` under a name [`MCtx::reserve_names`] took (the generator's `prefix`
-    /// then, index `idx`), at the depth `depth` of the context it was taken in.
+    /// `mkFreshLevelMVar` with what [`MCtx::reserve_levels`] took.
     pub(crate) fn mk_reserved_level_mvar_in(
         &mut self,
         st: &mut slean_term::Local<'_>,
-        prefix: NameId,
-        idx: &Natural,
-        depth: u32,
+        at: ReservedLevel,
     ) -> LevelId {
-        let n = st.mk_name_num_of(prefix, idx);
+        let n = st.mk_name_num_of(at.prefix, &at.name);
         let level = st.mk_level_mvar(n);
         self.created_levels.push(self.lmvars.len() as u32);
+        self.created_level_indices.push((level, at.number));
         self.by_level.insert(level, self.lmvars.len());
         self.lmvars.push(LMVarDecl {
             level,
-            depth: Some(depth),
+            depth: Some(at.depth),
         });
         level
     }
@@ -2205,7 +2245,7 @@ impl MCtx {
             ltrail: self.ltrail.len(),
             itrail: self.itrail.len(),
             postponed: self.postponed.len(),
-            mvar_counter: self.mvar_counter,
+            counters: self.counters,
             created: self.created_mark(),
             snap_depth: self.snap_head.as_deref().map_or(0, |s| s.depth),
         }
@@ -2231,7 +2271,7 @@ impl MCtx {
             self.snap_head = p;
         }
         self.postponed.truncate(cp.postponed);
-        self.mvar_counter = cp.mvar_counter;
+        self.counters = cp.counters;
         self.forget_created(cp.created);
     }
 
@@ -2337,6 +2377,15 @@ impl DefEqStop {
     }
 }
 
+/// A part of an application ([`ArenaCtx::app_panic`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AppPart {
+    /// `e.appFn!`
+    Fn,
+    /// `e.appArg!`
+    Arg,
+}
+
 /// Host callbacks required by `slean-meta-arena` (`defeq`, `assign`, `infer`, `synth`, `simp`, `elab`).
 pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context.
@@ -2435,6 +2484,13 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
+    /// `e.appFn!` or `e.appArg!` of an `e` that is no application: Lean's `panic!` is reported, and it goes on with the
+    /// default term, this one.
+    fn app_panic(chk: &mut Checker<'_, Self>, _part: AppPart) -> ExprId {
+        let c = chk.st.mk_name_from_dotted("_inhabitedExprDummy");
+        chk.st.mk_const(c, slean_term::LevelsId::EMPTY)
+    }
+
     /// `(mctx.getLevelDecl l).depth` of the universe metavariable `l`, which the question's metavariable context doesn't
     /// declare: Lean's `panic!` is reported, and it goes on with a declaration at depth 0.
     fn undeclared_level(_chk: &mut Checker<'_, Self>, _l: LevelId) -> u32 {
@@ -2460,6 +2516,17 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// `isClass env c` (a structure or inductive registered as a class).
     fn is_class(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
+
+    /// `isSubobjectField? env s field`: whether `field` is a subobject field of the structure `s`.
+    fn is_subobject_field(_chk: &mut Checker<'_, Self>, _s: NameId, _field: NameId) -> bool {
+        false
+    }
+
+    /// `mkFreshBinderNameForTactic n`, `intro1`'s name in a goal's local context: under `tactic.hygienic`, `n` with Core's
+    /// next macro scope, which it takes; else one that the context doesn't use (`getUnusedName`).
+    fn fresh_binder_name(_chk: &mut Checker<'_, Self>, n: NameId) -> R<NameId> {
+        Ok(n)
+    }
 
     /// `getOutParamPositions? env c`
     fn out_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<u32>>;
@@ -2492,6 +2559,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// Follows Meta's caches from here, or no longer ([`ArenaCtx::follows_lean_caches`]): whether
     /// the question has them.
     fn follow_lean_caches(&mut self, _follow: bool) -> bool {
+        false
+    }
+
+    /// Whether the type of a matcher that the question reduces is inferred for the generator's names alone: in Lean Meta's cache
+    /// has it by then, from an `isDefEq` or a `whnf` before, whose answer the engine kept without it.
+    fn infers_for_names(&self) -> bool {
         false
     }
 
@@ -2655,6 +2728,11 @@ pub trait ArenaCtx: ReduceCtx {
         Self::synth_pending(chk, m)
     }
 
+    /// `synthInstance? ty` at the current position; none where the search is stuck, too.
+    fn synth_instance(_: &mut Checker<'_, Self>, _ty: ExprId) -> R<Option<ExprId>> {
+        decline("synthInstance?: no instances here")
+    }
+
     /// `annotation?`'s test of the metadata `m`: `kind := true` and nothing else. A context that
     /// holds Lean's metadata otherwise than by its entries reads it itself.
     fn is_annotation(chk: &mut Checker<'_, Self>, m: slean_term::MDataId, kind: NameLit) -> bool {
@@ -2760,6 +2838,37 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// Appends a [`crate::level::LevelTraceEvent`] when [`ArenaCtx::defeq_tracing`] is true.
     fn level_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::level::LevelTraceEvent) {}
+
+    /// Writes the report of a `panic!` of Lean's code (`panicCore`).
+    fn report_panic(_report: &'static str) {}
+
+    /// Whether [`ArenaCtx::app_builder_trace_push`] wants its events.
+    fn app_builder_tracing(_chk: &Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Whether the question records events of any kind: then they get the local context they're in
+    /// ([`crate::synth::trace_context`]).
+    fn records_traces(_chk: &Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Takes the last event back where it's a [`crate::trace::DefEqTraceEvent::BindingEnter`]: nothing was traced in that
+    /// context.
+    fn take_back_empty_context(_chk: &mut Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Whether `trace.Meta.Tactic.subst` is on.
+    fn subst_tracing(_chk: &Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Appends a [`crate::trace::SubstEvent`].
+    fn subst_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::SubstEvent) {}
+
+    /// Appends a [`crate::trace::AppBuilderEvent`].
+    fn app_builder_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::AppBuilderEvent) {}
 }
 
 /// The class of `e` under `Expr.eqv`, which compares binder names and binder infos alike (Lean's
@@ -3041,15 +3150,19 @@ mod tests {
                 .collect();
             assert_ne!(made[0], made[1]);
             let mut lazy = ctx();
-            let first = lazy.reserve_names(3);
+            let first = lazy.reserve_levels(3);
             assert_eq!(
-                (&first, lazy.ngen.idx.clone()),
-                (&start.into(), eager.ngen.idx)
+                (&first.name, &lazy.ngen.idx),
+                (&start.into(), &eager.ngen.idx)
             );
+            assert_eq!((first.number, lazy.counters), (0, eager.counters));
             // The second candidate level only, made after the names were taken.
-            let second = first + Natural::ONE;
-            let l = lazy.mk_reserved_level_mvar_in(&mut st, prefix, &second, 2);
+            let l = lazy.mk_reserved_level_mvar_in(&mut st, first.after(1));
             assert_eq!(l, made[1]);
+            assert_eq!(
+                lazy.created_level_indices(),
+                &eager.created_level_indices()[1..2]
+            );
             assert_eq!(lazy.level_depth(l), Some(2));
             assert!(lazy.level_value(l).is_none());
             assert_eq!(lazy.created_lmvars().count(), 1);
@@ -3165,7 +3278,7 @@ mod tests {
                 a.assign(m, ty);
             }
             a.mark_instance_typed(outer[0]);
-            let counter = a.mvar_counter;
+            let counters = a.counters;
             let frozen = a.freeze();
             assert_eq!(a.value(outer[0]), Some(ty));
             assert!(!a.nothing_assigned());
@@ -3187,7 +3300,7 @@ mod tests {
                 a.engine_instance_typed().collect::<Vec<_>>(),
                 vec![outer[0]]
             );
-            assert_eq!(a.mvar_counter, counter);
+            assert_eq!(a.counters, counters);
             assert_eq!(a.created_mvars().count(), before + 1);
             assert_eq!(a.ngen.idx, idx);
         }

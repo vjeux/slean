@@ -200,7 +200,7 @@ fn is_rec_fn_const(e: &Expr, rec_fn_names: &LArray<Name>) -> bool {
     boxed
 )]
 pub fn contains_rec_fn(rec_fn_names: LArray<Name>, e: &Expr) -> bool {
-    crate::elab::port_util::expr_find(e, |e| is_rec_fn_const(e, &rec_fn_names)).is_some()
+    slean_leanobj::for_each::find(e, |e| is_rec_fn_const(e, &rec_fn_names)).is_some()
 }
 
 /// `ensureNoRecFn recFnNames e`: an error at the first application of a recursive function.
@@ -231,7 +231,7 @@ pub fn erase_rec_app_syntax_expr(m: &mut CoreM<'_>, e: Expr) -> Result<Expr> {
     let no_mdata =
         crate::data::util::fold_consts::summary_if_known(&e).is_some_and(|s| !s.has_mdata);
     if no_mdata
-        || crate::elab::port_util::expr_find(&e, crate::elab::rec_app_syntax::has_rec_app_syntax)
+        || slean_leanobj::for_each::find(&e, crate::elab::rec_app_syntax::has_rec_app_syntax)
             .is_none()
     {
         return Ok(e);

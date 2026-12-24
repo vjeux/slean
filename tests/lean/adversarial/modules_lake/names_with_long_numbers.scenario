@@ -1,7 +1,7 @@
 One module declares constants whose names only a metaprogram makes: with a number from 2^64 on, with a NUL in
-front, and with no name at all. Another imports it, asks for each of them, and proves something by one. A name that
-two modules spell differently would be found in neither, or in the other's place. Then a number changes, and
-two names change places.
+front, and with no name at all. Another imports it, asks for each of them, and proves something by one; a third runs
+functions with such numbers. A name that two modules spell differently would be found in neither, or in the other's
+place. Then a number changes, and two names change places.
 
 --! file lakefile.toml
 name = "adversarial"
@@ -33,6 +33,19 @@ run_meta do
   addDecl <| .thmDecl
     { name := `bound, levelParams := [], type := .forallE (.num `x two64) nat (.const ``True []) .default,
       value := .lam (.num `x (two64 + 1)) nat (.const ``True.intro []) .default }
+
+-- compiled functions; from 2^63 on a number is an object of its own
+def functions : List Name := [2 ^ 63 - 1, 2 ^ 63, two64 - 1, two64, two64 + 1, two64 * two64].map (.num `F ·)
+def add (f : Name) (value : Expr) : MetaM Unit :=
+  addAndCompile <| .defnDecl
+    { name := f, levelParams := [], type := .forallE `n nat nat .default, value := .lam `n nat value .default, hints := .abbrev,
+      safety := .safe }
+run_meta do
+  for (f, i) in functions.zipIdx do
+    add f (mkNatAdd (.bvar 0) (mkRawNatLit (i + 1)))
+    add (f ++ `twice) (mkApp (.const f []) (mkApp (.const f []) (.bvar 0)))
+-- (and an elaborator beside them: its code stands in one list with theirs)
+elab "F% " i:num : term => return .const functions[i.getNat]! []
 --! file Adv/Uses.lean
 import Adv.Names
 open Lean Meta
@@ -53,6 +66,18 @@ run_meta do
       value := .const (.num `N (two64 + 1) ++ `is) [] }) none with
   | .ok _ => logInfo "accepted"
   | .error _ => logInfo "refused"
+--! file Adv/Runs.lean
+import Adv.Names
+open Lean Meta
+
+unsafe def runUnsafe (f : Name) : MetaM Nat := return (← evalConst (Nat → Nat) f) 100
+@[implemented_by runUnsafe] opaque run (f : Name) : MetaM Nat
+run_meta do
+  for f in functions do
+    add (f ++ `here) (mkApp (.const (f ++ `twice) []) (.bvar 0))
+    logInfo m!"{f}: {← run f} {← run (f ++ `twice)} {← run (f ++ `here)}"
+#eval ((F% 0) 100, (F% 1) 100, (F% 2) 100, (F% 3) 100, (F% 4) 100, (F% 5) 100)
+--! alone Adv/Runs.lean
 --! file Adv/Again.lean
 import Adv.Uses
 open Lean Meta

@@ -7,6 +7,7 @@ use lean_types::lean::data::kv_map::KVMap as LKVMap;
 use lean_types::lean::level::Level;
 use slean_kernel::level::LevelOps as _;
 use slean_kernel_lean::codec::{self, Carry};
+use slean_kernel_lean::nbe_bridge::{meta_field, meta_field_number};
 use slean_leanobj::form::{Kept, Objects, Term};
 use slean_term::form::{Form as _, View, ViewOf};
 use slean_term::{MDataId, StrId};
@@ -125,7 +126,8 @@ impl<'o> Carry<Objects<'o>, Local<'_>> for Dec {
     }
 
     fn field(&mut self, _: &mut Local<'_>, i: &'o Nat) -> Result<u32, TooMany> {
-        Ok(self.proj_idx(i))
+        // (spec 027 FR41: every check of a field from 2^31 on fails as Lean's does, as no structure has it)
+        Ok(meta_field(i).expect("fewer big fields than memory"))
     }
 
     fn nat(
@@ -397,11 +399,7 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
     }
 
     fn field(&mut self, g: &mut Objects<'o>, i: u32) -> Result<&'o Nat, NoObject> {
-        match proj_index(self.chk, i) {
-            Some(i) => Ok(g.keep(i)),
-            None if self.fresh == Fresh::Traced => Ok(g.mk_index(i)),
-            None => Err(NoObject),
-        }
+        Ok(g.keep(meta_field_number(i).ok_or(NoObject)?))
     }
 
     fn nat(

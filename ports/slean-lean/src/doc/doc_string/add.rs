@@ -115,11 +115,8 @@ fn parse_doc_comment_source(
         end_pos.clone(),
     );
     let pmctx = parser_module_context(core, env.clone());
-    let block_ctxt = crate::parser::safe::doc::block_ctxt_for_doc_string(
-        text,
-        pos_usize(&start_pos),
-        pos_usize(&end_pos),
-    );
+    let block_ctxt =
+        crate::parser::safe::doc::block_ctxt_for_doc_string(text, &start_pos, &end_pos);
     let tokens = crate::parser::safe::entries2::get_token_table(env);
     let s = crate::parser::safe::entries::parser_state_set_pos(
         crate::parser::safe::entries2::mk_parser_state(text.source()),
@@ -150,13 +147,6 @@ fn parse_doc_comment_source(
         s
     };
     (ictx, s)
-}
-
-/// A raw position as a byte index.
-fn pos_usize(p: &PosRaw) -> usize {
-    byte_idx(p)
-        .to_small()
-        .expect("a position inside a file fits a scalar")
 }
 
 /// Logs the errors of [`parse_doc_comment_source`]'s state, or `unexpected '{c}'` where it stopped

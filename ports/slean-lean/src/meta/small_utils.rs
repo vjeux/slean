@@ -10,7 +10,6 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
-use slean_base::hash::table::FxHashSet;
 
 type R<T> = MetaResult<T>;
 
@@ -151,8 +150,8 @@ pub fn mk_nat_lookup_table(m: &mut MetaM<'_>, i: &Expr, ty: &Expr, es: &[Expr]) 
     Ok(go(i, ty, &u, es, 0, es.len()))
 }
 
-/// `occursOrInType lctx e t`: some subterm of `t` is `e`, or a free variable whose type
-/// mentions `e`.
+/// `occursOrInType lctx e t` (`Lean/Meta/SameCtorUtils.lean`): some subterm of `t` is `e`, or a free variable
+/// whose type mentions `e`.
 pub fn occurs_or_in_type(lctx: &LocalContext, e: &Expr, t: &Expr) -> bool {
     let test = |s: &Expr| -> bool {
         if let ExprView::Fvar { fvar_id } = s.view() {
@@ -166,46 +165,7 @@ pub fn occurs_or_in_type(lctx: &LocalContext, e: &Expr, t: &Expr) -> bool {
         }
         s == e
     };
-    // `t.find? go |>.isSome`: a preorder search, subterms visited once by identity.
-    let mut seen: FxHashSet<usize> = FxHashSet::default();
-    let mut todo = vec![t.clone()];
-    while let Some(s) = todo.pop() {
-        if !seen.insert(s.as_obj().addr()) {
-            continue;
-        }
-        if test(&s) {
-            return true;
-        }
-        match s.view() {
-            ExprView::App { r#fn, arg } => {
-                todo.push(arg.clone());
-                todo.push(r#fn.clone());
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                todo.push(body.clone());
-                todo.push(binder_type.clone());
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                todo.push(body.clone());
-                todo.push(value.clone());
-                todo.push(r#type.clone());
-            }
-            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
-            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
-            _ => {}
-        }
-    }
-    false
+    slean_leanobj::for_each::find(t, test).is_some()
 }
 
 /// The compiled entries.

@@ -52,7 +52,8 @@ pub fn is_bundled(solver: &str) -> bool {
     static BUNDLED: OnceLock<Option<PathBuf>> = OnceLock::new();
     let bundled = BUNDLED.get_or_init(|| {
         let exe = std::env::current_exe().ok()?;
-        std::fs::canonicalize(exe.parent()?.join("cadical")).ok()
+        let cadical = format!("cadical{}", std::env::consts::EXE_SUFFIX);
+        std::fs::canonicalize(exe.parent()?.join(cadical)).ok()
     });
     bundled.is_some() && std::fs::canonicalize(solver).ok().as_ref() == bundled.as_ref()
 }

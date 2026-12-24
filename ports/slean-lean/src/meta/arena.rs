@@ -22,12 +22,16 @@ use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::meta::basic::AbstractMVarsResult;
+use lean_types::lean::meta::congr_theorems::{
+    CongrArgKind as LeanCongrArgKind, CongrTheorem as LeanCongrTheorem,
+};
 use lean_types::lean::meta::synth_instance::Instance;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::walk::{self, Walk};
 use slean_leanobj::form::{Kept, Term, binder_info_obj};
+use slean_meta_arena::congr_theorems::{CongrArgKind, CongrTheorem};
 use slean_meta_arena::ctx::{FOREIGN_FVAR, ReduceCtx};
 use slean_meta_arena::form::{self, Quick};
 use slean_meta_arena::{Counted, Counts, Throw, Vars};
@@ -85,6 +89,7 @@ enum Class {
     Synth = 18,
     SynthPending = 19,
     Instances = 20,
+    AppBuilder = 21,
 }
 
 impl Class {
@@ -100,6 +105,20 @@ impl Class {
                 | Class::IsType
                 | Class::TypeFormerTypeLevel
                 | Class::FunInfo
+        )
+    }
+
+    /// Whether what the question infers takes names as in Meta all along (spec 027 FR41): `inferType` of a term with
+    /// metavariables opens its binders again each time.
+    fn follows_inference(self) -> bool {
+        self.infer_family() || self == Class::AppBuilder
+    }
+
+    /// What the engine notes for Meta's traces while it answers, beside where it unifies for Meta.
+    fn traced(self) -> bool {
+        matches!(
+            self,
+            Class::Synth | Class::SynthPending | Class::Instances | Class::AppBuilder
         )
     }
 }
@@ -129,17 +148,23 @@ enum Want<'a> {
     NativeTerm(&'a Expr, NativeArg<'a>),
     /// The native engine runs `kabstract input other occs` for Meta ([`kabstract`]).
     KAbstract(&'a Expr, &'a slean_meta_arena::rewrite::Occs),
-    /// The native engine works out `getFunInfoAux input n` for Meta ([`fun_info`]); `other` is `input`.
-    FunInfo(&'a Expr, usize),
-    /// The native engine runs `abstractMVars input levels` for Meta ([`abstract_mvars`]); `other` is
-    /// `input`.
-    AbstractMVars(&'a Expr, bool),
-    /// The native engine runs `synthInstanceCore? input maxResultSize?` for Meta ([`synth_instance`]);
-    /// `other` is `input`.
-    Synth(&'a Expr, Option<usize>),
-    /// The native engine runs `SynthInstance.getInstances input` for Meta ([`get_instances`]); `other` is
-    /// `input`.
-    Instances(&'a Expr),
+    /// The native engine answers a question of [`ask`]'s about these terms, the first of them `input`.
+    Ask(&'a [&'a Expr], &'a mut Asked<'a>),
+}
+
+/// The engine as a question of Meta's has it.
+type Engine<'a, 'c> = slean_meta_arena::Checker<'a, MetaCtx<'c>>;
+
+/// A question of [`ask`]'s, on the engine's terms: what its answer writes into Meta's state. The answer it keeps itself.
+type Asked<'q> =
+    dyn FnMut(&mut Engine<'_, '_>, &[ExprId]) -> Result<Option<WriteBack>, NoAnswer> + 'q;
+
+/// Why [`Asked`] has no answer.
+enum NoAnswer {
+    /// The engine stopped.
+    Stop(Box<slean_meta_arena::Stop>),
+    /// Its answer, or what it writes, can't be told Lean.
+    Untold(&'static str),
 }
 
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
@@ -164,14 +189,8 @@ enum Promotion {
     /// A native `kabstract` ([`Want::KAbstract`]): what it writes into Meta's state, and the
     /// abstracted term.
     Abstracted(Box<(WriteBack, Expr)>),
-    /// What Meta keeps of a function's arguments ([`Want::FunInfo`]).
-    FunInfo(Box<(Option<WriteBack>, lean_types::lean::meta::basic::FunInfo)>),
-    /// A term without its metavariables ([`Want::AbstractMVars`]).
-    AbstractedMVars(Box<(Option<WriteBack>, AbstractMVarsResult)>),
-    /// A type's instance, if it has one ([`Want::Synth`]).
-    Instance(Box<(Option<WriteBack>, Option<Expr>)>),
-    /// The instances to try for a type ([`Want::Instances`]).
-    Instances(Box<(Option<WriteBack>, LArray<Instance>)>),
+    /// A question of [`ask`]'s is answered: what that writes into Meta's state.
+    Asked(Option<Box<WriteBack>>),
     /// An inference that failed where Meta's `inferType` throws.
     Throws(Box<MetaException>),
     /// A native predicate's answer (`false`, `true`, or `LBool.undef` as 2) and what it writes
@@ -185,19 +204,40 @@ pub(crate) struct MetaException {
     /// The local context and local instances it's thrown in: with the binders the engine had open.
     lctx: lean_types::lean::local_context::LocalContext,
     insts: lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>,
-    /// The transparency it's thrown at.
+    /// The transparency and the depth it's thrown at.
     transparency: TransparencyMode,
+    depth: (u32, u32),
     /// What the question made and assigned until there: an exception takes nothing back.
     values: Option<WriteBack>,
-    /// The metavariables the message shows of a depth that ended with the exception.
+    /// What the message's context has besides: the metavariables of a depth that ended with the exception, and what
+    /// was known there.
     shown: Shown,
 }
 
-/// Metavariables to declare while a message is made.
+/// Metavariables to declare while a message is made, with their numbers, and what they and others stand for there.
 #[derive(Default)]
 struct Shown {
-    mvars: Vec<(lean_types::lean::expr::MVarId, Name, Expr)>,
-    lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    mvars: Vec<(lean_types::lean::expr::MVarId, u64, Name, Expr)>,
+    lmvars: Vec<(lean_types::lean::level::LevelMVarId, u64)>,
+    values: Vec<(lean_types::lean::expr::MVarId, Expr)>,
+    delayed: Vec<(
+        lean_types::lean::expr::MVarId,
+        Vec<Expr>,
+        lean_types::lean::expr::MVarId,
+    )>,
+    levels: Vec<(lean_types::lean::level::LevelMVarId, Level)>,
+}
+
+/// The digits of a numeral.
+fn nat_lit(e: &Expr) -> String {
+    use lean_types::lean::expr::LiteralView;
+    match e.view() {
+        ExprView::Lit { a0 } => match a0.view() {
+            LiteralView::NatVal { val } => val.to_string(),
+            LiteralView::StrVal { .. } => unreachable!("a numeral"),
+        },
+        _ => unreachable!("a numeral"),
+    }
 }
 
 /// Meta's `inferType` error for `t` (Lean v4.36.0 `src/Lean/Meta/InferType.lean`:
@@ -218,22 +258,53 @@ pub(crate) fn throw_meta<T>(
             indent_expr(&st)
         ),
         Throw::TypeExpected(ty) => crate::m!("type expected", indent_expr(&ty)),
-        Throw::InvalidMotive(op, x) => {
-            crate::m!("AppBuilder for `", op, "`, invalid motive", indent_expr(&x))
-        }
-        Throw::Text(text) => crate::m!(text),
         Throw::NoCode => return crate::core::rt::monad_env::throw_abort_command(),
         Throw::Evaluation(text) => {
             let text = lean_obj::LString::new(&text);
             crate::data::vocab::message_format::string_to_message_data_port(text)
         }
         Throw::Panicked => return Err(crate::core::rt::monad_env::default_exception()),
-        Throw::ResultHasMVars(op, x) => crate::m!(
-            "AppBuilder for `",
-            op,
-            "`, result contains metavariables",
-            indent_expr(&x)
+        Throw::AppBuilder(op, (wrong, x), more) => {
+            let msg = crate::m!("AppBuilder for `", op, "`, ", wrong, indent_expr(&x));
+            match more {
+                Some((text, x)) => crate::m!(msg, text, indent_expr(&x)),
+                None => msg,
+            }
+        }
+        Throw::TooManyArgs(op, app, n) => too_many_args(op, &app, n),
+        Throw::NoInstance(ty) => {
+            return crate::meta::synth_instance::throw_failed_to_synthesize(m, &ty);
+        }
+        Throw::LevelNotPositive(sort) => match sort.view() {
+            ExprView::Sort { u } => crate::m!(
+                "invalid universe level, ",
+                crate::core::rt::message::of_level(u),
+                " is not greater than 0"
+            ),
+            _ => unreachable!("a sort"),
+        },
+        Throw::MissingNoConfusion(c, false) => crate::m!("mkNoConfusion: Missing ", c),
+        Throw::MissingNoConfusion(c, true) => {
+            crate::m!("mkNoConfusion: Missing ", c, " or noConfusion_of_Nat")
+        }
+        Throw::NoConstructors(a, b) => {
+            crate::m!("mkNoConfusion: No manifest constructors in ", a, " = ", b)
+        }
+        Throw::UnexpectedEquality(eq, ty) => crate::m!(
+            "mkNoConfusion: unexpected equality `",
+            eq,
+            "` as next argument to",
+            crate::data::vocab::message_inline::inline_expr(ty)
         ),
+        Throw::HCongrArity(f, n, got) => crate::m!(
+            "failed to generate `hcongr` theorem: expected ",
+            crate::core::rt::message::of_text(&nat_lit(&n)),
+            " arguments, but got ",
+            crate::core::rt::message::of_text(&got.to_string()),
+            " for",
+            indent_expr(&f)
+        ),
+        Throw::Text(text) => crate::m!(text),
         Throw::AppTypeMismatch(f, a) => {
             return crate::meta::check::throw_app_type_mismatch(m, &f, &a);
         }
@@ -281,6 +352,36 @@ pub(crate) fn throw_meta<T>(
     crate::meta::imports::throw_error_meta(m, msg)
 }
 
+/// `mkAppM`'s and `mkAppOptM`'s message, whose name `op` is, for the function that `app` applies to `n` arguments too
+/// many.
+fn too_many_args(op: &'static str, app: &Expr, n: usize) -> MessageData {
+    use crate::core::rt::message::{indent_d, indent_expr, of_array_expr, of_format};
+    let (mut f, mut xs) = (app, Vec::with_capacity(n));
+    while let ExprView::App { r#fn, arg } = f.view()
+        && xs.len() < n
+    {
+        xs.push(arg.clone());
+        f = r#fn;
+    }
+    xs.reverse();
+    let xs = of_array_expr(&LArray::from_vec(xs));
+    match op {
+        "mkAppM" => crate::m!(
+            "AppBuilder for `mkAppM`, too many explicit arguments provided to",
+            indent_expr(f),
+            "\narguments",
+            indent_d(xs)
+        ),
+        _ => crate::m!(
+            "AppBuilder for `mkAppOptM`, too many arguments provided to",
+            indent_expr(f),
+            of_format(Format::line()),
+            "arguments",
+            xs
+        ),
+    }
+}
+
 /// An engine error that is not `isDefEqStuck`: where an inference failed, Meta's `inferType`
 /// exception, whatever the question; else the engine's own decline (no Lean exception).
 fn engine_error(
@@ -307,7 +408,7 @@ fn throw_settled<T>(
 /// Meta's `inferType` exception, its message's context the binders the engine was under.
 pub(crate) fn throw_exception<T>(
     m: &mut MetaM<'_>,
-    f: MetaException,
+    mut f: MetaException,
 ) -> crate::meta::imports::MetaResult<T> {
     if let Some(wb) = f.values {
         apply_write_back(m, None, wb);
@@ -316,12 +417,17 @@ pub(crate) fn throw_exception<T>(
     m.with_local_context(f.lctx, f.insts, |m| {
         use crate::data::vocab::metavar_context as vocab;
         let (lctx, insts) = (m.lctx().clone(), m.local_instances().clone());
-        for (id, name, ty) in f.shown.mvars {
+        let depth = |d: u32| lean_obj::Nat::small(d as usize);
+        m.modify_mctx(|mctx| {
+            mctx.with_depth(depth(f.depth.0))
+                .with_level_assign_depth(depth(f.depth.1))
+        });
+        for (id, number, name, ty) in std::mem::take(&mut f.shown.mvars) {
             let (lctx, insts) = (lctx.clone(), insts.clone());
             let kind = lean_types::lean::metavar_context::MetavarKind::Natural;
             m.modify_mctx(|mctx| {
                 vocab::add_expr_mvar_decl(
-                    mctx,
+                    mctx.with_mvar_counter(lean_obj::Nat::from_u64(number)),
                     id,
                     name,
                     lctx,
@@ -332,14 +438,48 @@ pub(crate) fn throw_exception<T>(
                 )
             });
         }
-        for id in f.shown.lmvars {
-            m.modify_mctx(|mctx| vocab::add_level_mvar_decl(mctx, id));
+        for (id, number) in std::mem::take(&mut f.shown.lmvars) {
+            m.modify_mctx(|mctx| {
+                let mctx = mctx.with_lmvar_counter(lean_obj::Nat::from_u64(number));
+                vocab::add_level_mvar_decl(mctx, id)
+            });
         }
+        m.modify_mctx(|mctx| f.shown.known_in(mctx));
         let r = m.with_transparency(f.transparency, |m| throw_meta(m, f.what));
         // (The message keeps the context it was made in.)
         m.modify_mctx(|_| mctx);
         r
     })
+}
+
+impl Shown {
+    /// `mctx` with the values that it lacks.
+    fn known_in(
+        self,
+        mut mctx: lean_types::lean::metavar_context::MetavarContext,
+    ) -> lean_types::lean::metavar_context::MetavarContext {
+        use crate::meta::imports::{
+            metavar_context_assign, metavar_context_get_expr_assignment_core_q as value_of,
+        };
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
+        use slean_rt::containers::PersistentHashMapExt as _;
+        for (id, v) in self.values {
+            if value_of(&mctx, &id).get().is_none() {
+                mctx = metavar_context_assign(mctx, id, v);
+            }
+        }
+        for (id, xs, pending) in self.delayed {
+            if crate::meta::meta_basic::mctx_delayed_assignment(&mctx, &id).is_none() {
+                mctx = assign_delayed(mctx, id, xs, pending);
+            }
+        }
+        for (id, v) in self.levels {
+            if mctx.l_assignment().find(&id).is_none() {
+                mctx = mctx.update_l_assignment(|la| la.insert(id, v));
+            }
+        }
+        mctx
+    }
 }
 
 /// What a native question leaves for Meta's state besides its answer ([`settle`]).
@@ -410,12 +550,23 @@ fn exception_of(
     }
 }
 
+/// The numbers of the next metavariables in `mctx` (`?m.5` and `?u.5` in a message).
+fn counters(
+    mctx: &lean_types::lean::metavar_context::MetavarContext,
+) -> slean_meta_arena::Counters {
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    slean_meta_arena::Counters {
+        mvars: mctx.mvar_counter().to_u64().unwrap_or(0),
+        levels: mctx.lmvar_counter().to_u64().unwrap_or(0),
+    }
+}
+
 /// `t`, on Lean's terms; `None` where one of them can't be encoded.
 fn meta_exception(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     t: &slean_meta_arena::error::Thrown,
 ) -> Option<MetaException> {
-    let mut at = lean_context(chk, &t.lctx, true)?;
+    let mut at = lean_context(chk, &t.lctx, false)?;
     let mut terms = Vec::new();
     let what = t.what.clone().map(
         chk,
@@ -426,25 +577,57 @@ fn meta_exception(
         |chk, n| chk.ctx.name_obj(&chk.st, n),
     )?;
     let values = write_back(chk, Some(&terms)).ok();
-    let shown = shown_mvars(chk, &terms);
+    terms.append(&mut at.handed);
+    terms.extend(t.known.exprs.iter().map(|x| x.1));
+    terms.extend(t.known.delayed.iter().map(|x| x.1.pending));
+    let shown = shown_of(chk, &terms, &t.known, &mut at.memo);
     Some(MetaException {
         what,
         lctx: at.lctx,
         insts: at.insts,
         transparency: of_arena_transparency(t.transparency),
+        depth: t.depth,
         values,
         shown,
     })
 }
 
-/// The metavariables in `terms`, and in their types, that neither the question found nor its answer
-/// makes: those of a depth that ended.
-fn shown_mvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, terms: &[ExprId]) -> Shown {
+/// What a message with `terms` needs in its context: the metavariables in these, and in their types, that neither the
+/// question found nor its answer makes, those of a depth that ended; and what was `known` where it was thrown.
+fn shown_of(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    terms: &[ExprId],
+    known: &slean_meta_arena::error::Known,
+    memo: &mut FxHashMap<ExprId, Expr>,
+) -> Shown {
     let mut shown = Shown::default();
-    let mut memo = FxHashMap::default();
+    let mvar_id = |chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, m| {
+        let TExprView::MVar(n) = chk.st.expr_view(m) else {
+            unreachable!("a metavariable")
+        };
+        lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n))
+    };
+    // (A message that knows of one value less is better than none.)
+    for &(m, v) in &known.exprs {
+        if let Some(v) = encode(chk, v, memo) {
+            shown.values.push((mvar_id(chk, m), v));
+        }
+    }
+    for (m, d) in &known.delayed {
+        if let Ok((xs, pending)) = encode_delayed(chk, d, memo) {
+            shown.delayed.push((mvar_id(chk, *m), xs, pending));
+        }
+    }
+    for &(l, v) in &known.levels {
+        let TLevelView::MVar(n) = chk.st.level_view(l) else {
+            unreachable!("a universe metavariable")
+        };
+        let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
+        shown.levels.push((id, encode_level(chk, v)));
+    }
     let mut seen_levels = FxHashSet::default();
     let mut walk: Walk = Walk::over(terms);
-    let mut levels: Vec<LevelId> = Vec::new();
+    let mut levels: Vec<LevelId> = known.levels.iter().map(|x| x.1).collect();
     while let Some(e) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(e) {
             TExprView::MVar(n) => {
@@ -452,15 +635,17 @@ fn shown_mvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, terms: &[Ex
                 if chk.ctx.dec.mvar_ids.contains_key(&n) || a.created_mvars().any(|d| d.term == e) {
                     continue;
                 }
-                let Some((ty, name)) = a.decl(e).map(|d| (d.ty, d.user_name)) else {
+                let made = a.created_mvar_indices().iter().find(|m| m.term == e);
+                let (Some(&made), Some(ty)) = (made, a.decl(e).map(|d| d.ty)) else {
                     continue;
                 };
                 walk.also(ty);
-                let Some(ty) = encode(chk, ty, &mut memo) else {
+                let Some(ty) = encode(chk, ty, memo) else {
                     continue;
                 };
                 let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
-                shown.mvars.push((id, chk.ctx.name_obj(&chk.st, name), ty));
+                let name = chk.ctx.name_obj(&chk.st, made.user_name);
+                shown.mvars.push((id, made.index, name, ty));
             }
             TExprView::Sort(l) => levels.push(l),
             TExprView::Const(_, ls) => levels.extend_from_slice(chk.st.levels(ls)),
@@ -476,15 +661,14 @@ fn shown_mvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, terms: &[Ex
             TLevelView::Max(a, b) | TLevelView::IMax(a, b) => levels.extend([a, b]),
             TLevelView::MVar(n) => {
                 let a = &chk.ctx.arena;
-                if chk.ctx.dec.lmvar_ids.contains_key(&n)
-                    || a.created_lmvars().any(|d| d.level == l)
+                let made = a.created_level_indices().iter().find(|(m, _)| *m == l);
+                if let Some(&(_, number)) = made
+                    && !a.created_lmvars().any(|d| d.level == l)
                 {
-                    continue;
+                    let id = chk.ctx.name_obj(&chk.st, n);
+                    let id = lean_types::lean::level::LevelMVarId::mk(id);
+                    shown.lmvars.push((id, number));
                 }
-                let id = chk.ctx.name_obj(&chk.st, n);
-                shown
-                    .lmvars
-                    .push(lean_types::lean::level::LevelMVarId::mk(id));
             }
             _ => {}
         }
@@ -502,7 +686,7 @@ fn own_fvar_id(
     use slean_meta_arena::ArenaCtx as _;
     let known = chk.ctx.mctx().fvar_ngen.get(&i).cloned();
     let idx = known.unwrap_or_else(|| {
-        let idx = chk.ctx.mctx_mut().reserve_names(1);
+        let idx = chk.ctx.mctx_mut().take_names(1);
         chk.ctx.mctx_mut().fvar_ngen.insert(i, idx.clone());
         idx
     });
@@ -666,7 +850,7 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: crate::sync::Mutex<[Stats; 21]> = crate::sync::Mutex::new([
+static STATS: crate::sync::Mutex<[Stats; 22]> = crate::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
@@ -688,9 +872,10 @@ static STATS: crate::sync::Mutex<[Stats; 21]> = crate::sync::Mutex::new([
     Stats::new("synthInstance?"),
     Stats::new("synthPending"),
     Stats::new("getInstances"),
+    Stats::new("mkAppM and the like"),
 ]);
 
-fn with_stats<T>(f: impl FnOnce(&mut [Stats; 21]) -> T) -> T {
+fn with_stats<T>(f: impl FnOnce(&mut [Stats; 22]) -> T) -> T {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::ending::at_exit(|| {
@@ -828,12 +1013,12 @@ impl HomeContext {
 
 /// The Meta context the checker reduces under: the free variables of the shadowed term (foreign
 /// to the checker, [`FOREIGN_FVAR`]) with their declarations, and Meta's `zeta` switches.
-struct MetaCtx<'a> {
+pub(super) struct MetaCtx<'a> {
     /// The question's single decoder (owned by [`Persist`], borrowed exclusively for the duration
     /// of this checker call): single source of truth for `fvar_objs`, `fvar_decls`, `kv_objs`,
     /// `kv_slots`, `collected_fvars`, and `delayed` — eliminating `std::mem::take` lending dances
     /// and making `kv_objs` / `fvar_objs` desynchronization impossible by construction.
-    pub(super) dec: &'a mut Dec,
+    dec: &'a mut Dec,
     /// `Core.Context`'s `initHeartbeats`, which a type class search counts anew from its start
     /// (`withCurrHeartbeats`), and `maxHeartbeats` (0: no limit).
     init_heartbeats: u64,
@@ -846,16 +1031,11 @@ struct MetaCtx<'a> {
     /// Synthetic alternative variables opened by `reduce_matcher` (indexed by `MATCHER_ALT_FVAR | i`,
     /// kept disjoint from `dec.fvar_decls` so lazy `FVar`/`MVar` decoding can extend `dec` freely).
     matcher_fvars: Vec<LocalDecl>,
-    zeta: bool,
-    zeta_delta: bool,
     /// What decides delta: Meta's transparency over the environment's reducibility statuses
     /// (`canUnfoldDefault`, or `canUnfoldAtMatcher`).
     env: lean_types::lean::environment::LeanEnvironment,
     /// `env`, where the question's loader finds a constant ([`MetaCtx::constants`]).
     lookup: &'a RefCell<Option<lean_types::lean::environment::LeanEnvironment>>,
-    transparency: TransparencyMode,
-    /// How a projection's structure is reduced (Meta's `proj`).
-    proj: ProjMode,
     /// The native metavariable context: the unassigned metavariables decoded and what the
     /// shadow assigned them (slean-meta-arena), each one's Lean `MVarId` and local context: the
     /// thread's warm slot's, borrowed, so that a context moves no kilobytes (spec 027 FR39).
@@ -866,9 +1046,8 @@ struct MetaCtx<'a> {
     homes: Vec<HomeContext>,
     /// Which of them, past the first, are of the local context at an address.
     homes_at: FxHashMap<usize, Vec<u32>>,
-    /// Meta's configuration as the native engine reads it.
+    /// Meta's configuration, and what reductions go by of it ([`MetaCtx::set_config`]).
     acfg: slean_meta_arena::Config,
-    /// [`ArenaCtx::config`], packed ([`MetaCtx::set_config`]).
     rules: slean_meta_arena::Rules,
     /// The options the engine reads.
     opts: CountedOptions,
@@ -879,11 +1058,6 @@ struct MetaCtx<'a> {
     /// Meta's `unificationHints` setting.
     /// The unification hints' tree.
     hints: Option<lean_types::lean::meta::discr_tree::types::DiscrTree<Name>>,
-    /// Meta's `beta` and `iota`.
-    beta: bool,
-    iota: bool,
-    /// Meta's `etaStruct` by constructor index: 0 `all`, 1 `notClasses`, 2 `none`.
-    eta_struct: u8,
     /// The local context smart unfolding bodies are decoded under (they are closed).
     lctx: lean_types::lean::local_context::LocalContext,
     /// What the session looked up, the thread's ([`Shared`]): the question's once it's in its session
@@ -901,6 +1075,8 @@ struct MetaCtx<'a> {
     /// Whether a variable of Meta's local context reduces to its value
     /// ([`slean_meta_arena::ctx::ReduceCtx::zeta_delta_fvar`]), by number.
     zeta_fvars: RefCell<FxHashMap<u32, ZetaFVar>>,
+    /// How many of Core's macro scopes the question took ([`slean_meta_arena::ArenaCtx::fresh_binder_name`]).
+    macro_scopes: usize,
     /// The `FVarId` of each of the engine's binders an exception shows ([`declare_binders`]), by the checker's
     /// own variable number: how [`encode`] writes those variables.
     native_locals: std::cell::RefCell<FxHashMap<u32, Obj>>,
@@ -929,6 +1105,10 @@ struct MetaCtx<'a> {
     pub(crate) defeq_tracing: bool,
     /// Whether the question records the `synthInstance` and `synthPending` events.
     pub(crate) synth_tracing: bool,
+    /// Whether `trace.Meta.appBuilder*` is on.
+    app_builder_tracing: bool,
+    /// Whether `trace.Meta.Tactic.subst` is on.
+    subst_tracing: bool,
     /// How often the question panicked at a metavariable that nobody declared.
     pub(crate) undeclared_met: u32,
     /// Whether `diagnostics` is enabled for this question.
@@ -943,6 +1123,8 @@ struct MetaCtx<'a> {
     track_zeta_delta: bool,
     /// `Meta.Context.cacheInferType` for this question.
     cache_infer_type: bool,
+    /// Whether the question is one of the app builder's ([`Class::AppBuilder`]).
+    app_builder: bool,
     /// Custom `canUnfold?` Lean closure (`withCanUnfoldPred` / `withCbvOpaqueGuard`), when set.
     custom_can_unfold: Option<CustomCanUnfold>,
     /// Runtime stop condition (`maxRecDepth` / `maxHeartbeats` / `interrupted`) hit during the
@@ -999,23 +1181,28 @@ pub(super) fn of_arena_transparency(t: slean_meta_arena::Transparency) -> Transp
 /// `env`'s kernel environment, its private declarations included (`env.base.private`).
 fn kernel_env(
     env: &lean_types::lean::environment::LeanEnvironment,
-) -> slean_kernel_lean::environment::Environment {
+) -> slean_kernel_lean::environment::Imports {
     let base = env.as_obj().ctor().expect("an environment").field(0);
     let private = base.ctor().expect("a visibility map").field(0);
-    slean_kernel_lean::environment::Environment::from_obj(private.clone())
+    slean_kernel_lean::environment::Imports::from_obj(private.clone())
 }
 
 impl<'a> MetaCtx<'a> {
     /// Finds a constant in the environment the question is in when it asks, for its loader: the
     /// kernel's, else (this file's, not checked yet) Meta's.
     pub(super) fn constants(&self) -> impl Fn(&Obj) -> Option<Obj> + use<'a> {
+        use lean_types::lean::environment::{
+            KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
+        };
+        use slean_rt::containers::const_map::ConstMapExt as _;
         let env = self.lookup;
         move |n| {
             let n = <Name as Value>::cast_ref(n);
             let env = env.borrow();
             let env = env.as_ref()?;
-            kernel_env(env)
-                .find(n)
+            let kernels = env.base().private().constants_unrecorded().find_prime(n);
+            kernels
+                .cloned()
                 .or_else(|| crate::env::environment::find_meta(env, n, false))
                 .map(|c| c.into_obj())
         }
@@ -1030,18 +1217,11 @@ impl<'a> MetaCtx<'a> {
     fn set_config(&mut self, c: slean_meta_arena::Config) {
         self.acfg = c;
         self.rules = slean_meta_arena::Rules::of(&c);
-        self.transparency = of_arena_transparency(c.transparency);
-        self.zeta = c.zeta;
-        self.zeta_delta = c.zeta_delta;
-        self.beta = c.beta;
-        self.iota = c.iota;
-        self.eta_struct = c.eta_struct;
-        self.proj = match c.proj {
-            slean_meta_arena::ProjMode::No => ProjMode::No,
-            slean_meta_arena::ProjMode::Yes => ProjMode::WhnfCore,
-            slean_meta_arena::ProjMode::YesWithDelta => ProjMode::Whnf,
-            slean_meta_arena::ProjMode::YesWithDeltaI => ProjMode::AtMostInstances,
-        };
+    }
+
+    /// The configuration's transparency.
+    fn transparency(&self) -> TransparencyMode {
+        of_arena_transparency(self.acfg.transparency)
     }
 }
 
@@ -1141,20 +1321,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     }
 
     fn config(&self) -> slean_meta_arena::Config {
-        let mut c = self.acfg;
-        c.transparency = to_arena_transparency(self.transparency);
-        c.zeta = self.zeta;
-        c.zeta_delta = self.zeta_delta;
-        c.beta = self.beta;
-        c.iota = self.iota;
-        c.eta_struct = self.eta_struct;
-        c.proj = match self.proj {
-            ProjMode::No => slean_meta_arena::ProjMode::No,
-            ProjMode::WhnfCore => slean_meta_arena::ProjMode::Yes,
-            ProjMode::Whnf => slean_meta_arena::ProjMode::YesWithDelta,
-            ProjMode::AtMostInstances => slean_meta_arena::ProjMode::YesWithDeltaI,
-        };
-        c
+        self.acfg
     }
 
     fn realize_fun_info(
@@ -1188,13 +1355,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         cfg: slean_meta_arena::Config,
         f: impl FnOnce(&mut slean_meta_arena::Checker<'c, Self>) -> T,
     ) -> T {
-        let old = <MetaCtx as slean_meta_arena::ArenaCtx>::config(&chk.ctx);
-        if old == cfg {
+        let old = (chk.ctx.acfg, chk.ctx.rules);
+        if old.0 == cfg {
             return f(chk);
         }
         chk.ctx.set_config(cfg);
         let r = f(chk);
-        chk.ctx.set_config(old);
+        (chk.ctx.acfg, chk.ctx.rules) = old;
         r
     }
 
@@ -1214,6 +1381,46 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     ) -> Option<slean_meta_arena::ProjInfo> {
         let f = const_facts(chk, c);
         f.projection(chk)
+    }
+
+    fn is_subobject_field(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        s: NameId,
+        field: NameId,
+    ) -> bool {
+        let (s, field) = (
+            chk.ctx.name_obj(&chk.st, s),
+            chk.ctx.name_obj(&chk.st, field),
+        );
+        crate::env::structure::is_subobject_field_q(chk.ctx.env.clone(), s, field)
+            .get()
+            .is_some()
+    }
+
+    fn fresh_binder_name(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        n: NameId,
+    ) -> slean_meta_arena::R<NameId> {
+        let hygienic =
+            crate::meta::meta_tactic::intro::is_hygienic(Value::cast_ref(&chk.ctx.options));
+        let n = chk.ctx.name_obj(&chk.st, n);
+        let fresh = if hygienic {
+            // `simp`'s run shares Core's state with the code of Lean's that it calls; a question leaves its scopes to
+            // `ask`.
+            if !simp_native::take_macro_scope(chk) {
+                chk.ctx.macro_scopes += 1;
+            }
+            // (The scope is seen nowhere: no answer names the variable, and a goal shows it as `n✝`.)
+            let (at, scope) = (Name::anonymous(), Nat::small(0));
+            slean_init::core_data::init::prelude::add_macro_scope(at, n, scope)
+        } else {
+            let at = chk.ctx.arena.current_lctx();
+            let Some(at) = lean_context(chk, &at, false) else {
+                return slean_meta_arena::decline("a goal's local context can't be written");
+            };
+            crate::data::vocab::local_context::get_unused_name(&at.lctx, &n)
+        };
+        Ok(chk.ctx.name_id(&mut chk.st, &fresh))
     }
 
     fn is_class(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
@@ -1351,6 +1558,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     fn follow_lean_caches(&mut self, follow: bool) -> bool {
         let tiers = self.meta_tiers.as_mut();
         tiers.map(|t| t.infer_follow = follow).is_some()
+    }
+
+    fn infers_for_names(&self) -> bool {
+        self.app_builder
     }
 
     fn follows_lean_fun_info(&self) -> bool {
@@ -1739,6 +1950,20 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk.ctx.decode_level_mvar_self(&mut chk.st, l)
     }
 
+    fn app_panic(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        part: slean_meta_arena::AppPart,
+    ) -> ExprId {
+        use crate::data::vocab::expr::{app_arg_bang, app_fn_bang};
+        let none = Expr::bvar(Nat::small(0));
+        // They report the panic.
+        let e = match part {
+            slean_meta_arena::AppPart::Fn => app_fn_bang(&none),
+            slean_meta_arena::AppPart::Arg => app_arg_bang(&none),
+        };
+        chk.ctx.dec.expr(&mut chk.st, e.as_obj())
+    }
+
     fn undeclared_level(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> u32 {
         if let TLevelView::MVar(n) = chk.st.level_view(l)
             && let Some(mctx) = &chk.ctx.dec.mctx
@@ -1786,12 +2011,76 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             dt.push(slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
         }
     }
+
+    fn report_panic(report: &'static str) {
+        // (Its exception comes when the question is answered.)
+        crate::core::rt::monad_env::report_panic(lean_obj::LString::new(report));
+    }
+
+    fn app_builder_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
+        chk.ctx.app_builder_tracing
+    }
+
+    fn subst_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
+        chk.ctx.subst_tracing
+    }
+
+    fn subst_trace_push(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        ev: slean_meta_arena::trace::SubstEvent,
+    ) {
+        if let Some(events) = chk.ctx.defeq_trace.as_mut() {
+            events.push(slean_meta_arena::trace::ArenaTraceEvent::Subst(ev));
+        }
+    }
+
+    fn records_traces(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
+        chk.ctx.defeq_trace.is_some()
+    }
+
+    fn take_back_empty_context(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
+        use slean_meta_arena::trace::{ArenaTraceEvent, DefEqTraceEvent};
+        let Some(events) = chk.ctx.defeq_trace.as_mut() else {
+            return false;
+        };
+        let empty = matches!(
+            events.last(),
+            Some(ArenaTraceEvent::DefEq(DefEqTraceEvent::BindingEnter { .. }))
+        );
+        if empty {
+            events.pop();
+        }
+        empty
+    }
+
+    fn app_builder_trace_push(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        ev: slean_meta_arena::trace::AppBuilderEvent,
+    ) {
+        let ev = slean_meta_arena::trace::ArenaTraceEvent::AppBuilder(ev);
+        chk.ctx.defeq_trace.get_or_insert_default().push(ev);
+    }
+
+    fn synth_instance(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        ty: ExprId,
+    ) -> slean_meta_arena::R<Option<ExprId>> {
+        if chk.ctx.simp.is_some() {
+            <Self as slean_meta_arena::simp::SimpHost>::simp_synth_instance(chk, ty)
+        } else {
+            synth_shadow::synth_instance_outside(chk, ty)
+        }
+    }
 }
 
 /// The keys of the engine's terms in Lean's trees (spec 027 FR66).
 impl lookup::KeyObjects for slean_meta_arena::Checker<'_, MetaCtx<'_>> {
     fn name_obj(&mut self, n: NameId) -> Name {
         self.ctx.name_obj(&self.st, n)
+    }
+
+    fn name_hash(&self, n: NameId) -> u64 {
+        self.st.name_hash(n)
     }
 
     fn fvar_obj(&mut self, FVarId(i): FVarId) -> lean_types::lean::expr::FVarId {
@@ -1812,7 +2101,7 @@ impl lookup::KeyObjects for slean_meta_arena::Checker<'_, MetaCtx<'_>> {
     }
 
     fn index_obj(&mut self, i: u32) -> lean_obj::Nat {
-        proj_index(self, i).expect("an index that Lean gave")
+        slean_kernel_lean::nbe_bridge::meta_field_number(i).expect("an index that Lean gave")
     }
 
     fn nat_obj(&mut self, n: NatValue) -> lean_obj::Nat {
@@ -1872,16 +2161,6 @@ fn lctx_decls(
         out.push(v.get().cloned());
     }
     out
-}
-
-/// Meta's `ProjReductionKind`: `no`, `yes` (`whnfCore`), `yesWithDelta` (`whnf`),
-/// `yesWithDeltaI` (`whnfAtMostI`).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ProjMode {
-    No,
-    WhnfCore,
-    Whnf,
-    AtMostInstances,
 }
 
 impl MetaCtx<'_> {
@@ -2072,6 +2351,38 @@ impl MetaCtx<'_> {
         self.dec.sync_fvar_decls_len();
     }
 
+    /// Notes for the engine whether the question's context has values that it hasn't read ([`slean_meta_arena::MCtx`]'s
+    /// `nothing_assigned`).
+    fn note_unread_assignments(&mut self) {
+        let dec = &*self.dec;
+        self.arena.has_lazy_expr_assigns = !dec.e_assign_empty.1 || !dec.d_assign_empty.1;
+        self.arena.has_lazy_level_assigns = !dec.l_assign_empty.1;
+    }
+
+    /// Declares to the engine while it runs the metavariables that the term `e` of Lean's leads to, which the question's own
+    /// terms may not.
+    fn declare_what(&mut self, st: &mut Local<'_>, e: ExprId) {
+        if st.expr(e).has_mvar() {
+            self.dec.on_demand(|dec| dec.collect(st, &[e]));
+            self.declare_collected(st);
+        }
+    }
+
+    /// Declares to the engine what the term `x` of Lean's names, as `mctx` has it: Lean's context now, where code of Lean's
+    /// may have assigned a metavariable since the question began.
+    pub(super) fn declare_as_in(
+        &mut self,
+        st: &mut Local<'_>,
+        mctx: lean_types::lean::metavar_context::MetavarContext,
+        x: ExprId,
+    ) {
+        let begun = self.dec.mctx.clone();
+        self.dec.read_mctx(Some(mctx));
+        self.dec.collect(st, &[x]);
+        self.dec.read_mctx(begun);
+        self.declare_collected(st);
+    }
+
     /// Lean's local context and local instances of a metavariable the engine made in `lctx`; `None`
     /// where it is under a binder of the engine's.
     fn lean_lctx(
@@ -2146,11 +2457,19 @@ impl MetaCtx<'_> {
 
     /// Records the question's trace events of the kinds asked for
     /// ([`synth_shadow::arena_trace_flags`]).
-    fn trace_events(&mut self, (synth, defeq): (bool, bool)) {
-        if synth || defeq {
+    fn trace_events(&mut self, asked: synth_shadow::TraceFlags) {
+        let synth_shadow::TraceFlags {
+            synth,
+            defeq,
+            app_builder,
+            subst,
+        } = asked;
+        if synth || defeq || app_builder || subst {
             self.defeq_trace = Some(Vec::new());
+            self.subst_tracing = subst;
             self.synth_tracing = synth;
             self.defeq_tracing = defeq;
+            self.app_builder_tracing = app_builder;
         }
     }
 
@@ -2281,7 +2600,7 @@ impl ReduceCtx for MetaCtx<'_> {
         // is an implementation detail, with `zetaDelta`, or when `zetaDeltaSet` has it. The
         // checker's own variables follow `zetaDelta`.
         if fv.0 & FOREIGN_FVAR == 0 {
-            return self.zeta_delta;
+            return self.acfg.zeta_delta;
         }
         let k = fv.0 & !FOREIGN_FVAR;
         // What the variable's declaration decides, whatever the configuration (which changes
@@ -2316,9 +2635,9 @@ impl ReduceCtx for MetaCtx<'_> {
             }
         };
         match zeta {
-            ZetaFVar::Let(always) => always || self.zeta_delta,
+            ZetaFVar::Let(always) => always || self.acfg.zeta_delta,
             ZetaFVar::Not => false,
-            ZetaFVar::Unknown => self.zeta_delta,
+            ZetaFVar::Unknown => self.acfg.zeta_delta,
         }
     }
 
@@ -2443,12 +2762,7 @@ impl ReduceCtx for MetaCtx<'_> {
         }
         // On-demand decode & collection of `k` (and only `k`'s transitive closure): avoids
         // eagerly decoding every `FVar`'s dependent type in `Dec::collect` before `isDefEq`.
-        let dec = &mut *self.dec;
-        let prev_lazy = dec.lazy_fvars;
-        dec.lazy_fvars = true;
-        dec.collect_one_fvar(st, k);
-        dec.lazy_fvars = prev_lazy;
-
+        self.dec.on_demand(|dec| dec.collect_one_fvar(st, k));
         self.declare_collected(st);
         self.dec.fvar_decls.get(k as usize).copied().flatten()
     }
@@ -2529,7 +2843,7 @@ impl ReduceCtx for MetaCtx<'_> {
         self.unfolds_asked.set(self.unfolds_asked.get() + 1);
         let n = c.name();
         let key = (
-            (self.transparency as u8) | ((self.env.is_exporting() as u8) << 4),
+            (self.transparency() as u8) | ((self.env.is_exporting() as u8) << 4),
             self.acfg.can_unfold_at_matcher,
             n,
         );
@@ -2555,7 +2869,7 @@ impl ReduceCtx for MetaCtx<'_> {
             UnfoldCached::Hidden
         } else if let Some(cu) = custom {
             use lean_types::lean::meta::basic::ConfigApi as _;
-            let cfg = cu.base_cfg.clone().with_transparency(self.transparency);
+            let cfg = cu.base_cfg.clone().with_transparency(self.transparency());
             let ok = match crate::env::environment::find_meta(&self.env, &name, false) {
                 Some(info) => lean_obj::monad::Layer::with_state_ref(
                     &cu.core_ctx,
@@ -2581,7 +2895,7 @@ impl ReduceCtx for MetaCtx<'_> {
             }
         } else if crate::meta::get_unfoldable_const::can_unfold_name_env(
             &self.env,
-            self.transparency,
+            self.transparency(),
             self.acfg.can_unfold_at_matcher,
             &name,
         ) {
@@ -2689,7 +3003,7 @@ impl ReduceCtx for MetaCtx<'_> {
         let how = heads::Unfolding {
             alone: !has_args,
             ignoring: ignore,
-            mode: chk.ctx.transparency,
+            mode: chk.ctx.transparency(),
         };
         let unfolds = || info.as_ref().is_some_and(|c| chk.ctx.unfold_ok(&chk.st, c));
         match heads::delta_step(kind, how, unfolds) {
@@ -2799,7 +3113,7 @@ impl ReduceCtx for MetaCtx<'_> {
             return Ok(Delta::Stop);
         };
         use TransparencyMode as T;
-        let t = chk.ctx.transparency;
+        let t = chk.ctx.transparency();
         let at_matcher = chk.ctx.acfg.can_unfold_at_matcher
             || matches!(t, T::Reducible | T::Instances | T::Implicit);
         let w = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(rec_arg))?;
@@ -2864,11 +3178,12 @@ impl ReduceCtx for MetaCtx<'_> {
         x: ExprId,
     ) -> slean_meta_arena::R<Option<ExprId>> {
         use TransparencyMode as T;
-        match chk.ctx.proj {
-            ProjMode::Whnf | ProjMode::No => Ok(None),
-            ProjMode::WhnfCore => chk.whnf_core(x).map(Some),
-            ProjMode::AtMostInstances => {
-                if matches!(chk.ctx.transparency, T::All | T::Default | T::Implicit) {
+        use slean_meta_arena::ProjMode;
+        match chk.ctx.acfg.proj {
+            ProjMode::YesWithDelta | ProjMode::No => Ok(None),
+            ProjMode::Yes => chk.whnf_core(x).map(Some),
+            ProjMode::YesWithDeltaI => {
+                if matches!(chk.ctx.transparency(), T::All | T::Default | T::Implicit) {
                     let m = chk.ctx.acfg.can_unfold_at_matcher;
                     MetaCtx::with_transparency(chk, T::Instances, m, |chk| chk.whnf(x)).map(Some)
                 } else {
@@ -2879,19 +3194,19 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn beta(&self) -> bool {
-        self.beta
+        self.acfg.beta
     }
 
     fn iota(&self) -> bool {
-        self.iota
+        self.acfg.iota
     }
 
     fn proj(&self) -> bool {
-        self.proj != ProjMode::No
+        self.acfg.proj != slean_meta_arena::ProjMode::No
     }
 
     fn zeta(&self) -> bool {
-        self.zeta
+        self.acfg.zeta
     }
 
     fn zeta_have(&self) -> bool {
@@ -2903,7 +3218,7 @@ impl ReduceCtx for MetaCtx<'_> {
     }
 
     fn zeta_delta(&self) -> bool {
-        self.zeta_delta
+        self.acfg.zeta_delta
     }
 }
 
@@ -2928,7 +3243,7 @@ fn reduce_rec(
     };
     let rname = chk.ctx.name_obj(&chk.st, rec_name);
     let wf = rname == *N_ACC_REC.get() || rname == *N_WF_REC.get();
-    let mut major = if wf && chk.ctx.transparency == T::Default {
+    let mut major = if wf && chk.ctx.transparency() == T::Default {
         let m = chk.ctx.acfg.can_unfold_at_matcher;
         let x = args[major_idx];
         MetaCtx::with_transparency(chk, T::All, m, |chk| chk.whnf(x))?
@@ -3033,7 +3348,7 @@ fn to_ctor_when_k(
     let k = chk.st.mk_const(ctor, us);
     let ctor_app = chk.st.mk_apps(k, &targs[..np]);
     let new_ty = slean_meta_arena::infer::infer_type(chk, ctor_app)?;
-    let t = if matches!(chk.ctx.transparency, T::All) {
+    let t = if matches!(chk.ctx.transparency(), T::All) {
         T::All
     } else {
         T::Default
@@ -3069,7 +3384,7 @@ fn to_ctor_when_structure(
     major: ExprId,
 ) -> slean_meta_arena::R<ExprId> {
     let iname = chk.ctx.name_obj(&chk.st, induct);
-    let eta = match chk.ctx.eta_struct {
+    let eta = match chk.ctx.acfg.eta_struct {
         0 => true,
         1 => !crate::meta::imports::is_class(&chk.ctx.env, &iname),
         _ => false,
@@ -3453,7 +3768,7 @@ fn unfold_default(
     };
     chk.count(Counted::Unfold, c);
     if !has_args
-        || chk.ctx.transparency != T::Reducible
+        || chk.ctx.transparency() != T::Reducible
         || !facts.projection(chk).is_some_and(|p| p.from_class)
         || !chk.ctx.opts.read().flags.reducible_class_field
     {
@@ -3781,7 +4096,7 @@ fn reduce_matcher_core(
     if with_const_facts(chk, c, |f, env| f.kind(env)).is_none() {
         return unknown_constant(chk, c);
     }
-    let t = chk.ctx.transparency;
+    let t = chk.ctx.transparency();
     let at_matcher = chk.ctx.acfg.can_unfold_at_matcher
         || matches!(t, T::Reducible | T::Instances | T::Implicit);
     let need_dite = matches!(t, T::Reducible | T::Instances | T::Implicit);
@@ -4554,6 +4869,7 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
         Class::Synth => "synthInstance?",
         Class::SynthPending => "synthPending",
         Class::Instances => "getInstances",
+        Class::AppBuilder => "mkAppM",
     };
     let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
         "internal error: the native `{what}` declined: {why} (spec 027 FR20)"
@@ -4630,8 +4946,8 @@ fn is_def_eq_answer(
     } else {
         Class::DefEq
     };
-    let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
-    if !(synth_tr || defeq_tr)
+    let traced = synth_shadow::arena_trace_flags(m);
+    if !(traced.synth || traced.defeq)
         && let Some(answer) = is_def_eq_quick(m, question, &t, &s)
     {
         return answer;
@@ -4846,6 +5162,158 @@ pub fn kabstract(
     Ok(Ok(r))
 }
 
+/// Asks the engine `run` about `inputs`, and gives its answer as Lean has it. `terms`: the engine's terms in the answer, whose
+/// metavariables Lean must know; `lean` writes it on Lean's terms, or can't.
+fn ask<T, L>(
+    m: &mut MetaM<'_>,
+    class: Class,
+    inputs: &[&Expr],
+    run: impl FnOnce(&mut Engine<'_, '_>, &[ExprId]) -> slean_meta_arena::R<T>,
+    terms: impl FnOnce(&T) -> Vec<ExprId>,
+    lean: impl FnOnce(&Engine<'_, '_>, T) -> Option<L>,
+) -> crate::meta::imports::MetaResult<L> {
+    let (mut once, mut answer, mut scopes) = (Some((run, terms, lean)), None, 0);
+    let mut asked = |chk: &mut Engine<'_, '_>, ids: &[ExprId]| {
+        let (run, terms, lean) = once.take().expect("asked once");
+        let prev = begin_native(chk);
+        let r = run(chk, ids);
+        finish_native(chk, prev);
+        scopes = chk.ctx.macro_scopes;
+        let r = r.map_err(NoAnswer::Stop)?;
+        let written = written(chk, &terms(&r)).map_err(NoAnswer::Untold)?;
+        let r = lean(chk, r).ok_or(NoAnswer::Untold("a term the encoding cannot express"))?;
+        answer = Some(r);
+        Ok(written)
+    };
+    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
+    let want = Want::Ask(inputs, &mut asked);
+    let (out, left) = asking(|| shadow_at(m, class, inputs[0], want, mctx, ngen));
+    if scopes != 0 {
+        use lean_types::lean::core_m::StateApi as _;
+        m.inner_mut().state().update(|s| {
+            let next = s.next_macro_scope().add(&lean_obj::Nat::small(scopes));
+            s.with_next_macro_scope(next)
+        });
+    }
+    match (out, answer) {
+        (Promotion::Asked(wb), Some(answer)) => {
+            settle_answer(m, left, None, wb.map(|wb| *wb))?;
+            Ok(answer)
+        }
+        (Promotion::Stuck, _) => stuck(m, left),
+        (Promotion::Throws(t), _) => throw_settled(m, left, *t),
+        (out, _) => unanswered(m, class, left, out),
+    }
+}
+
+/// Asks the engine for a term, which `run` makes of `xs`, for `mkAppM` and its like.
+pub(super) fn ask_term(
+    m: &mut MetaM<'_>,
+    xs: &[&Expr],
+    run: impl FnOnce(&mut Engine<'_, '_>, &[ExprId]) -> slean_meta_arena::R<ExprId>,
+) -> crate::meta::imports::MetaResult<Expr> {
+    let lean = |chk: &Engine<'_, '_>, e| encode(chk, e, &mut FxHashMap::default());
+    ask(m, Class::AppBuilder, xs, run, |&e| vec![e], lean)
+}
+
+/// The engine's `CongrArgKind`s as Lean's.
+fn congr_kinds(kinds: &[CongrArgKind]) -> LArray<lean_types::Boxed<LeanCongrArgKind>> {
+    let lean = |k: &CongrArgKind| match k {
+        CongrArgKind::Fixed => LeanCongrArgKind::Fixed,
+        CongrArgKind::FixedNoParam => LeanCongrArgKind::FixedNoParam,
+        CongrArgKind::Eq => LeanCongrArgKind::Eq,
+        CongrArgKind::Cast => LeanCongrArgKind::Cast,
+        CongrArgKind::HEq => LeanCongrArgKind::Heq,
+        CongrArgKind::SubsingletonInst => LeanCongrArgKind::SubsingletonInst,
+    };
+    LArray::from_vec(kinds.iter().map(lean).map(lean_types::Boxed::new).collect())
+}
+
+/// Lean's `CongrArgKind`s as the engine's.
+fn engine_congr_kinds(kinds: &LArray<lean_types::Boxed<LeanCongrArgKind>>) -> Vec<CongrArgKind> {
+    let engine = |k: LeanCongrArgKind| match k {
+        LeanCongrArgKind::Fixed => CongrArgKind::Fixed,
+        LeanCongrArgKind::FixedNoParam => CongrArgKind::FixedNoParam,
+        LeanCongrArgKind::Eq => CongrArgKind::Eq,
+        LeanCongrArgKind::Cast => CongrArgKind::Cast,
+        LeanCongrArgKind::Heq => CongrArgKind::HEq,
+        LeanCongrArgKind::SubsingletonInst => CongrArgKind::SubsingletonInst,
+    };
+    kinds.iter().map(|k| engine(k.get())).collect()
+}
+
+/// A congruence theorem of the engine's as Lean's.
+fn encode_congr(chk: &Engine<'_, '_>, t: &CongrTheorem) -> Option<LeanCongrTheorem> {
+    let mut memo = FxHashMap::default();
+    let ty = encode(chk, t.ty, &mut memo)?;
+    let proof = encode(chk, t.proof, &mut memo)?;
+    Some(LeanCongrTheorem::mk(ty, proof, congr_kinds(&t.kinds)))
+}
+
+/// `mkHCongrWithArity f n` (Lean/Meta/CongrTheorems.lean).
+pub fn mk_hcongr_with_arity(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+    n: lean_obj::Nat,
+) -> crate::meta::imports::MetaResult<LeanCongrTheorem> {
+    let n = crate::data::vocab::expr::mk_raw_nat_lit(n);
+    let run = |chk: &mut Engine<'_, '_>, x: &[ExprId]| {
+        slean_meta_arena::congr_theorems::mk_hcongr_with_arity(chk, x[0], x[1])
+    };
+    let terms = |t: &CongrTheorem| vec![t.ty, t.proof];
+    let lean = |chk: &Engine<'_, '_>, t| encode_congr(chk, &t);
+    ask(m, Class::AppBuilder, &[f, &n], run, terms, lean)
+}
+
+/// `mkCongrSimpCore? f info kinds inst_implicit_rhs` (Lean/Meta/CongrTheorems.lean).
+pub fn mk_congr_simp_core(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+    info: &lean_types::lean::meta::basic::FunInfo,
+    kinds: &LArray<lean_types::Boxed<LeanCongrArgKind>>,
+    inst_implicit_rhs: bool,
+) -> crate::meta::imports::MetaResult<Option<LeanCongrTheorem>> {
+    let (info, kinds) = (meta_tiers::dec_fun_info(info), engine_congr_kinds(kinds));
+    let run = |chk: &mut Engine<'_, '_>, x: &[ExprId]| {
+        slean_meta_arena::congr_theorems::mk_congr_simp_core(
+            chk,
+            x[0],
+            &info,
+            &kinds,
+            inst_implicit_rhs,
+        )
+    };
+    let terms = |t: &Option<CongrTheorem>| t.iter().flat_map(|t| [t.ty, t.proof]).collect();
+    let lean = |chk: &Engine<'_, '_>, t: Option<CongrTheorem>| match t {
+        None => Some(None),
+        Some(t) => Some(Some(encode_congr(chk, &t)?)),
+    };
+    ask(m, Class::AppBuilder, &[f], run, terms, lean)
+}
+
+/// `getCongrSimpKinds f info` (Lean/Meta/CongrTheorems.lean).
+pub fn congr_simp_kinds(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+    info: &lean_types::lean::meta::basic::FunInfo,
+) -> crate::meta::imports::MetaResult<LArray<lean_types::Boxed<LeanCongrArgKind>>> {
+    let info = meta_tiers::dec_fun_info(info);
+    let run = |chk: &mut Engine<'_, '_>, x: &[ExprId]| {
+        slean_meta_arena::congr_theorems::congr_simp_kinds(chk, x[0], &info)
+    };
+    let lean = |_: &Engine<'_, '_>, kinds: Vec<_>| Some(congr_kinds(&kinds));
+    ask(m, Class::AppBuilder, &[f], run, |_| Vec::new(), lean)
+}
+
+/// `getCongrSimpKindsForArgZero info` (Lean/Meta/CongrTheorems.lean), which asks nothing else.
+pub fn congr_simp_kinds_for_arg_zero(
+    info: &lean_types::lean::meta::basic::FunInfo,
+) -> LArray<lean_types::Boxed<LeanCongrArgKind>> {
+    use slean_meta_arena::congr_theorems::congr_simp_kinds_for_arg_zero;
+    let info = meta_tiers::dec_fun_info(info);
+    congr_kinds(&congr_simp_kinds_for_arg_zero::<MetaCtx<'_>>(&info))
+}
+
 /// `getFunInfoAux f n`'s analysis (Lean/Meta/FunInfo.lean; `n` = `usize::MAX`: all of `f`'s
 /// parameters), which `checkFunInfoCache` runs where nothing holds the answer.
 pub fn fun_info(
@@ -4853,19 +5321,10 @@ pub fn fun_info(
     f: &Expr,
     n: usize,
 ) -> crate::meta::imports::MetaResult<lean_types::lean::meta::basic::FunInfo> {
-    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
-    let want = Want::FunInfo(f, n);
-    let (out, left) = asking(|| shadow_at(m, Class::FunInfo, f, want, mctx, ngen));
-    match out {
-        Promotion::FunInfo(r) => {
-            let (wb, info) = *r;
-            settle_answer(m, left, None, wb)?;
-            Ok(info)
-        }
-        Promotion::Stuck => stuck(m, left),
-        Promotion::Throws(t) => throw_settled(m, left, *t),
-        out => unanswered(m, Class::FunInfo, left, out),
-    }
+    let run =
+        |chk: &mut Engine<'_, '_>, f: &[ExprId]| slean_meta_arena::funinfo::analyze(chk, f[0], n);
+    let lean = |_: &Engine<'_, '_>, info| Some(meta_tiers::enc_fun_info(&info));
+    ask(m, Class::FunInfo, &[f], run, |_| Vec::new(), lean)
 }
 
 /// `abstractMVars e levels` (Lean/Meta/AbstractMVars.lean).
@@ -4874,18 +5333,11 @@ pub fn abstract_mvars(
     e: &Expr,
     levels: bool,
 ) -> crate::meta::imports::MetaResult<AbstractMVarsResult> {
-    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
-    let want = Want::AbstractMVars(e, levels);
-    let (out, left) = asking(|| shadow_at(m, Class::AbstractMVars, e, want, mctx, ngen));
-    match out {
-        Promotion::AbstractedMVars(r) => {
-            let (wb, r) = *r;
-            settle_answer(m, left, None, wb)?;
-            Ok(r)
-        }
-        Promotion::Throws(t) => throw_settled(m, left, *t),
-        out => unanswered(m, Class::AbstractMVars, left, out),
-    }
+    let run = |chk: &mut Engine<'_, '_>, e: &[ExprId]| {
+        Ok(slean_meta_arena::synth::abstract_mvars(chk, e[0], levels)?.0)
+    };
+    let lean = |chk: &Engine<'_, '_>, r| encode_abstracted(chk, &r);
+    ask(m, Class::AbstractMVars, &[e], run, |r| vec![r.expr], lean)
 }
 
 /// `synthInstanceCore? ty maxResultSize?` (Lean/Meta/SynthInstance.lean).
@@ -4894,19 +5346,21 @@ pub fn synth_instance(
     ty: &Expr,
     max_result_size: Option<usize>,
 ) -> crate::meta::imports::MetaResult<Option<Expr>> {
-    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
-    let want = Want::Synth(ty, max_result_size);
-    let (out, left) = asking(|| shadow_at(m, Class::Synth, ty, want, mctx, ngen));
-    match out {
-        Promotion::Instance(r) => {
-            let (wb, r) = *r;
-            settle_answer(m, left, None, wb)?;
-            Ok(r)
-        }
-        Promotion::Stuck => stuck(m, left),
-        Promotion::Throws(t) => throw_settled(m, left, *t),
-        out => unanswered(m, Class::Synth, left, out),
-    }
+    let run = |chk: &mut Engine<'_, '_>, ty: &[ExprId]| {
+        synth_shadow::synth_instance_question(chk, ty[0], max_result_size)
+    };
+    let lean = |chk: &Engine<'_, '_>, r: Option<ExprId>| match r {
+        None => Some(None),
+        Some(r) => Some(Some(encode(chk, r, &mut FxHashMap::default())?)),
+    };
+    ask(
+        m,
+        Class::Synth,
+        &[ty],
+        run,
+        |r| r.iter().copied().collect(),
+        lean,
+    )
 }
 
 /// `SynthInstance.getInstances ty` (Lean/Meta/SynthInstance.lean).
@@ -4914,19 +5368,11 @@ pub fn get_instances(
     m: &mut MetaM<'_>,
     ty: &Expr,
 ) -> crate::meta::imports::MetaResult<LArray<Instance>> {
-    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
-    let (out, left) =
-        asking(|| shadow_at(m, Class::Instances, ty, Want::Instances(ty), mctx, ngen));
-    match out {
-        Promotion::Instances(r) => {
-            let (wb, r) = *r;
-            settle_answer(m, left, None, wb)?;
-            Ok(r)
-        }
-        Promotion::Stuck => stuck(m, left),
-        Promotion::Throws(t) => throw_settled(m, left, *t),
-        out => unanswered(m, Class::Instances, left, out),
-    }
+    let run =
+        |chk: &mut Engine<'_, '_>, ty: &[ExprId]| synth_shadow::get_instances_question(chk, ty[0]);
+    let terms = |r: &Vec<(ExprId, _)>| r.iter().map(|i| i.0).collect();
+    let lean = |chk: &Engine<'_, '_>, r: Vec<_>| encode_instances(chk, &r);
+    ask(m, Class::Instances, &[ty], run, terms, lean)
 }
 
 /// `getInstances`' instances as Lean's: each term with the order of its subgoals.
@@ -5015,7 +5461,7 @@ thread_local! {
 struct NativeEffects {
     trace: Vec<synth_shadow::EncodedArenaTrace>,
     trace_mvars: Vec<synth_shadow::TraceMVar>,
-    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    trace_lmvars: Vec<(lean_types::lean::level::LevelMVarId, u64)>,
     diag_counts: Vec<(Counted, Name, u64)>,
     diag_instances: Vec<Name>,
     synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
@@ -5224,17 +5670,7 @@ fn stash_native_effects(
         let trace_lmvars = if trace.is_empty() {
             Vec::new()
         } else {
-            chk.ctx
-                .arena
-                .all_lmvars()
-                .iter()
-                .filter_map(|d| match chk.st.level_view(d.level) {
-                    TLevelView::MVar(n) => Some(lean_types::lean::level::LevelMVarId::mk(
-                        chk.ctx.name_obj(&chk.st, n),
-                    )),
-                    _ => None,
-                })
-                .collect()
+            synth_shadow::encode_trace_lmvars(chk)
         };
         let diag_counts = counts_of(chk, counts);
         let diag_instances = chk
@@ -5371,14 +5807,14 @@ thread_local! {
 }
 
 /// Leaves what the question on `chk` wrote into Meta's state for [`settle`], whatever it answered.
-fn leave_written(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Result<(), &'static str> {
+fn leave_written(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Result<(), &'static str> {
     NATIVE_WRITTEN.set(Some(Box::new(write_back(chk, Some(&[]))?)));
     Ok(())
 }
 
 /// [`write_back`] where the question on `chk` has anything to write.
 fn written(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     reach: &[ExprId],
 ) -> Result<Option<WriteBack>, &'static str> {
     let a = &chk.ctx.arena;
@@ -5394,54 +5830,32 @@ fn written(
     write_back(chk, Some(reach)).map(Some)
 }
 
-/// What a native `true` writes into Meta's state ([`WriteBack`]), or why it cannot be written:
-/// a metavariable the engine made at another local context (under a binder, or a smaller
-/// context) or marked instance-typed, a term the encoding cannot express.
+/// What a native `true` writes into Meta's state ([`WriteBack`]), or why it cannot be written: a term the encoding cannot
+/// express.
 ///
-/// With `reach` (the terms the caller writes besides), a metavariable made at another local
-/// context is left out when nothing written reaches it: not those terms, not the types of the
-/// metavariables written, not the values of the assignments written, not the instance-typed
-/// set. Lean keeps its declaration, which nothing names (Step 4 keeps no exact `_uniq` parity);
-/// its name stays taken (the generator is written as it is).
+/// With `reach` (the terms the caller writes besides), a metavariable the engine made under a binder that it opened is left out
+/// when nothing written reaches it: not those terms, not the types and values of the metavariables written nor what their
+/// assignments wait for (`delayedAssign`), not the instance-typed set. Lean keeps its declaration, which nothing names (Step 4
+/// keeps no exact `_uniq` parity); its name stays taken (the generator is written as it is).
 fn write_back(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     reach: Option<&[ExprId]>,
 ) -> Result<WriteBack, &'static str> {
     use lean_types::lean::expr::MVarIdApi as _;
     use lean_types::lean::metavar_context::MetavarKind as K;
     let mut memo = FxHashMap::default();
-    let a = &chk.ctx.arena;
-    let mut left_out: FxHashSet<ExprId> = FxHashSet::default();
-    if let Some(roots) = reach {
-        let own = |k: &u32| k & slean_meta_arena::LOCAL_FVAR != 0;
-        let can_write_lctx = |d: &slean_meta_arena::MVarDecl| !d.lctx.iter().any(own);
-        left_out = a
-            .created_mvars()
-            .filter(|d| !can_write_lctx(d))
-            .map(|d| d.term)
-            .collect();
-        if !left_out.is_empty() {
-            let reached = roots.iter().any(|&e| mentions_any(chk, e, &left_out))
-                || a.created_mvars()
-                    .any(|d| !left_out.contains(&d.term) && mentions_any(chk, d.ty, &left_out))
-                || a.engine_assigned().iter().any(|&m| {
-                    !left_out.contains(&m)
-                        && a.value(m).is_some_and(|v| mentions_any(chk, v, &left_out))
-                })
-                || a.engine_instance_typed().any(|m| left_out.contains(&m));
-            if reached {
-                return Err("a metavariable at another local context");
-            }
-        }
-    }
-    let mut mvars = Vec::new();
+    let left_out = reach.map_or_else(Default::default, |roots| out_of_reach(chk, roots));
+    // (Not one that a call into Lean declared there already: the native `simp`'s closures.)
+    let declared = |m: ExprId| chk.ctx.mvar_ids.iter().any(|(t, _)| *t == m);
+    let created = (chk.ctx.arena.created_mvars())
+        .filter(|d| !left_out.contains(&d.term) && !declared(d.term))
+        .cloned()
+        .collect::<Vec<_>>();
+    let mut mvars = Vec::with_capacity(created.len());
     let mut delayed_assigns = Vec::new();
-    for d in a.created_mvars() {
-        // One a call into Lean declared there already (the native `simp`'s closures).
-        if left_out.contains(&d.term) || chk.ctx.mvar_ids.iter().any(|(t, _)| *t == d.term) {
-            continue;
-        }
-        let lctx = chk.ctx.lean_lctx(&d.lctx);
+    for d in created {
+        let lctx = (chk.ctx.lean_lctx(&d.lctx))
+            .or_else(|| lean_context(chk, &d.lctx, false).map(|at| (at.lctx, at.insts)));
         let Some((lctx, insts)) = lctx else {
             return Err("a metavariable at another local context");
         };
@@ -5455,13 +5869,15 @@ fn write_back(
             slean_meta_arena::MVarKind::SyntheticOpaque => K::SyntheticOpaque,
         };
         let new_id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
-        if let Some(da) = a.delayed(d.term) {
+        if let Some(da) = chk.ctx.arena.delayed(d.term) {
             let (fvars, pending) = encode_delayed(chk, da, &mut memo)?;
             delayed_assigns.push((new_id.clone(), fvars, pending));
         }
         let user_name = chk.ctx.name_obj(&chk.st, d.user_name);
         mvars.push((new_id, user_name, ty, kind, d.num_scope_args, lctx, insts));
     }
+    let chk = &*chk;
+    let a = &chk.ctx.arena;
     let mut lmvars = Vec::new();
     for d in a.created_lmvars() {
         let TLevelView::MVar(n) = chk.st.level_view(d.level) else {
@@ -5600,13 +6016,46 @@ fn assign_delayed(
     mctx.update_d_assignment(|d| d.insert(id, da))
 }
 
-/// Whether `e` has one of the metavariables `ms`.
-fn mentions_any(
+/// The metavariables made under binders of the engine's that nothing written names ([`write_back`]).
+fn out_of_reach(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    ms: &FxHashSet<ExprId>,
-) -> bool {
-    walk::find(&chk.st, e, |_, n| n.has_expr_mvar(), |x| ms.contains(&x))
+    roots: &[ExprId],
+) -> FxHashSet<ExprId> {
+    let a = &chk.ctx.arena;
+    let own = |k: &u32| k & slean_meta_arena::LOCAL_FVAR != 0;
+    let under = |d: &&slean_meta_arena::MVarDecl| d.lctx.iter().any(own);
+    let mut out: FxHashSet<ExprId> = a.created_mvars().filter(under).map(|d| d.term).collect();
+    if out.is_empty() {
+        return out;
+    }
+    // What Lean has of the metavariable `m`: its type, the engine's binders in its local context, its value, and what its
+    // assignment waits for.
+    let of = |m: ExprId| {
+        let mut has = Vec::new();
+        if let Some(d) = a.decl(m) {
+            has.push(d.ty);
+            for k in d.lctx.iter().filter(|k| own(k)) {
+                let binder = &chk.lctx[(k & !slean_meta_arena::LOCAL_FVAR) as usize];
+                has.push(binder.ty);
+                has.extend(binder.value);
+            }
+        }
+        has.extend(a.value(m));
+        has.extend(a.delayed(m).map(|da| da.pending));
+        has
+    };
+    let written = a.created_mvars().map(|d| d.term);
+    let written = written.chain(a.engine_assigned().iter().copied());
+    let mut from = roots.to_vec();
+    from.extend(written.filter(|m| !out.contains(m)).flat_map(of));
+    from.extend(a.engine_instance_typed());
+    let mut walk: Walk = Walk::over(&from);
+    while let Some(x) = walk.next(&chk.st, |_, n| n.has_expr_mvar()) {
+        if out.remove(&x) {
+            of(x).into_iter().for_each(|e| walk.also(e));
+        }
+    }
+    out
 }
 
 /// Meta's name generator (`Core.State.ngen`): its prefix and next index.
@@ -5710,23 +6159,13 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
     })
 }
 
-/// What the engine reads of Meta's `Config` (the context's own fields aside), read again only
-/// when the configuration object changes.
-#[derive(Clone, Copy)]
-struct ConfigValues {
-    acfg: slean_meta_arena::Config,
-    transparency: TransparencyMode,
-    proj: ProjMode,
-}
-
-/// [`ConfigValues`] of Meta's current configuration.
-fn config_values(m: &MetaM<'_>) -> ConfigValues {
+/// Meta's current `Config` (the context's own fields aside), read again only when the configuration object changes.
+fn config_values(m: &MetaM<'_>) -> slean_meta_arena::Config {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
-    use lean_types::lean::meta::basic::ProjReductionKind as PK;
     use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
-        static LAST: RefCell<Option<(Obj, ConfigValues)>> = const { RefCell::new(None) };
+        static LAST: RefCell<Option<(Obj, slean_meta_arena::Config)>> = const { RefCell::new(None) };
     }
     let cfg = m.context().keyed_config().config();
     LAST.with_fresh(|l| {
@@ -5735,17 +6174,7 @@ fn config_values(m: &MetaM<'_>) -> ConfigValues {
         {
             return *v;
         }
-        let proj = cfg.proj();
-        let v = ConfigValues {
-            acfg: arena_config_fields(&cfg),
-            transparency: cfg.transparency(),
-            proj: match proj {
-                PK::No => ProjMode::No,
-                PK::Yes => ProjMode::WhnfCore,
-                PK::YesWithDeltaI => ProjMode::AtMostInstances,
-                _ => ProjMode::Whnf,
-            },
-        };
+        let v = arena_config_fields(&cfg);
         *l.borrow_mut() = Some((cfg.as_obj().clone(), v));
         v
     })
@@ -5829,8 +6258,7 @@ fn new_meta_ctx<'a>(
 ) -> Box<MetaCtx<'a>> {
     use lean_types::lean::meta::basic::ContextApi as _;
     let opts = option_values_of(&m.inner().options());
-    let cv = config_values(m);
-    let mut acfg = cv.acfg;
+    let mut acfg = config_values(m);
     acfg.in_type_class_resolution = m.context().in_type_class_resolution().into();
     acfg.univ_approx = m.context().univ_approx().into();
     acfg.synth_pending_depth = limit_u32(m.context().synth_pending_depth()).into();
@@ -5859,11 +6287,8 @@ fn new_meta_ctx<'a>(
         cancel_tk,
         steps: slean_rt::wanted::Steps::new(),
         matcher_fvars: Vec::new(),
-        zeta: acfg.zeta,
-        zeta_delta: acfg.zeta_delta,
         lookup: &shared.lookup,
         env,
-        transparency: cv.transparency,
         arena,
         mvar_ids: Vec::new(),
         homes: vec![HomeContext::new(
@@ -5877,12 +6302,9 @@ fn new_meta_ctx<'a>(
         opts: CountedOptions::new(opts),
         unfolds_asked: Cell::new(0),
         hints: None,
-        proj: cv.proj,
-        beta: acfg.beta,
-        iota: acfg.iota,
-        eta_struct: acfg.eta_struct,
         lctx: m.lctx().clone(),
         native_locals: Default::default(),
+        macro_scopes: 0,
         options: m.inner().options().as_obj().clone(),
         session_kept: false,
         last_env: None,
@@ -5900,12 +6322,15 @@ fn new_meta_ctx<'a>(
         defeq_trace: None,
         defeq_tracing: false,
         synth_tracing: false,
+        app_builder_tracing: false,
+        subst_tracing: false,
         undeclared_met: 0,
         diag_on: m.inner().is_diagnostics_enabled(),
         diag_instances: RefCell::new(Vec::new()),
         diag_synth_pending: RefCell::new(Vec::new()),
         track_zeta_delta: m.context().track_zeta_delta(),
         cache_infer_type: m.context().cache_infer_type(),
+        app_builder: false,
         custom_can_unfold: m
             .context()
             .can_unfold_q()
@@ -6004,18 +6429,14 @@ fn shadow_at(
         // question follows that cache, and files what Meta would have (spec 027 FR41). Under
         // `diagnostics`, every question follows the `funInfo` cache, whose hits count no unfolding
         // (spec 027 FR43).
-        let infer = class.infer_family();
+        let infer = class.follows_inference();
         let fun_info = infer || m.inner().is_diagnostics_enabled();
         ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, infer, fun_info));
+        ctx.app_builder = class == Class::AppBuilder;
         if matches!(
             want,
-            Want::Native(_)
-                | Want::Aux(_)
-                | Want::Rewrite(..)
-                | Want::KAbstract(..)
-                | Want::Synth(..)
-                | Want::Instances(_)
-        ) || class == Class::SynthPending
+            Want::Native(_) | Want::Aux(_) | Want::Rewrite(..) | Want::KAbstract(..)
+        ) || class.traced()
         {
             ctx.trace_events(synth_shadow::arena_trace_flags(m));
         }
@@ -6114,10 +6535,7 @@ fn shadow_at(
         | Promotion::Rewritten(_)
         | Promotion::Term(_)
         | Promotion::Abstracted(_)
-        | Promotion::FunInfo(_)
-        | Promotion::AbstractedMVars(_)
-        | Promotion::Instance(_)
-        | Promotion::Instances(_)
+        | Promotion::Asked(_)
         | Promotion::Throws(_)
         | Promotion::Truth(..) => 0,
         Promotion::Stuck => 1,
@@ -6421,9 +6839,9 @@ fn enter_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, at: &Sess
 }
 
 /// `k` run where `realizeValue` runs its action, for a constant of realization context `rc`
-/// (`local`: this file's): with a fresh `Meta.Context` (Lean's default configuration and no custom
-/// `canUnfold?` predicate) on the context's environment and options. What the question decoded and
-/// found in its own is put aside; what `k` does is kept for the next one's.
+/// (`local`: this file's): with a fresh `Core.Context` and `Meta.Context` (at depth 0, Lean's default
+/// configuration and no custom `canUnfold?` predicate) on the context's environment and options. What the
+/// question decoded and found in its own is put aside; what `k` does is kept for the next one's.
 fn in_realization<'c, T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'c>>,
     rc: &lean_types::lean::environment::RealizationContext,
@@ -6462,7 +6880,7 @@ fn in_realization<'c, T>(
             let kept = continue_session(chk, prev);
             let mut known = known.filter(|_| kept).unwrap_or_default();
             take_facts(chk, &mut known);
-            let r = k(chk);
+            let r = chk.with_own_depth(crate::meta::realize::MAX_REC_DEPTH, k);
             let own = GlueSession::take(chk);
             let loaded = slean_kernel_lean::nbe_bridge::swap_meta_locals(locals);
             own.tables.session_locals.borrow_mut().extend(loaded);
@@ -6482,6 +6900,8 @@ fn in_realization<'c, T>(
         meta_tiers = None,
         defeq_trace = None,
         synth_tracing = false,
+        app_builder_tracing = false,
+        subst_tracing = false,
         diag_on = false,
         track_zeta_delta = false,
         cache_infer_type = true,
@@ -6710,8 +7130,7 @@ slean_base::session_cache! {
     static PERSIST: RefCell<Vec<Box<Persist>>> = RefCell::new(Vec::new());
 }
 
-/// Takes a warm [`Persist`] slot for this thread (up to 2 kept warm so re-entrant native
-/// `synthInstance` / `isDefEq` inside `simp_native` closures never cold-decode the arena).
+/// Takes a warm [`Persist`] slot for this thread: the last one put back, which the last question at this depth had.
 pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box<Persist> {
     PERSIST
         .with(|p| p.fresh().try_borrow_mut().ok().and_then(|mut g| g.pop()))
@@ -6730,8 +7149,8 @@ pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box
         })
 }
 
-/// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept), unless its arena is too large
-/// ([`arena_left`]).
+/// Returns a warm [`Persist`] slot to this thread's pool, unless its arena is too large ([`arena_left`]): two of any size, any
+/// number of small ones (`norm_num` asks `simp`'s engine within itself, four deep). The deepest question's goes first.
 pub fn put_persist(mut persist: Box<Persist>, left: Option<usize>) {
     let Some(bytes) = left else {
         return;
@@ -6739,8 +7158,9 @@ pub fn put_persist(mut persist: Box<Persist>, left: Option<usize>) {
     persist.bytes = bytes;
     let _ = PERSIST.with(|p| {
         p.fresh().try_borrow_mut().map(|mut g| {
-            if g.len() < 2 {
-                g.push(persist);
+            g.push(persist);
+            while g.len() > 2 && g.iter().map(|x| x.bytes).sum::<usize>() > ARENA_KEPT {
+                g.remove(0);
             }
         })
     });
@@ -6797,17 +7217,23 @@ fn shadow_question<'t>(
         | Want::Aux(out)
         | Want::Rewrite(out, ..)
         | Want::NativeTerm(out, _)
-        | Want::KAbstract(out, _)
-        | Want::FunInfo(out, _)
-        | Want::AbstractMVars(out, _)
-        | Want::Synth(out, _)
-        | Want::Instances(out) => out,
+        | Want::KAbstract(out, _) => out,
+        Want::Ask(inputs, _) => inputs[0],
     };
     let input = input.as_obj();
     let id = chk.ctx.dec.expr(&mut chk.st, input);
     let rid = match &want {
         Want::NativeTerm(_, arg) if !matches!(arg, NativeArg::Value(_)) => id,
+        Want::Ask(..) => id,
         _ => chk.ctx.dec.expr(&mut chk.st, other.as_obj()),
+    };
+    let terms: Vec<ExprId> = match &want {
+        Want::Ask(inputs, _) => {
+            let rest = inputs[1..].iter();
+            let rest = rest.map(|e| chk.ctx.dec.expr(&mut chk.st, e.as_obj()));
+            std::iter::once(id).chain(rest).collect()
+        }
+        _ => Vec::new(),
     };
     lap(1, &mut t);
     // Fast path: hash-consing already proved `input` and `other` are structurally identical,
@@ -6850,13 +7276,12 @@ fn shadow_question<'t>(
     let (_, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
     lap(4, &mut t);
     chk.ctx.dec.sync_fvar_decls_len();
-    // The context's depths, and the number of its next metavariable (`?m.<i>` in a trace).
-    let (depth, level_assign_depth, mvar_counter) = {
+    // The context's depths.
+    let (depth, level_assign_depth) = {
         use lean_types::lean::metavar_context::MetavarContextApi as _;
         (
             mctx.depth().to_u64().unwrap_or(0) as u32,
             mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
-            mctx.mvar_counter().to_u64().unwrap_or(0),
         )
     };
     // Meta's name generator before the call: the engine takes names where Meta does.
@@ -6868,10 +7293,8 @@ fn shadow_question<'t>(
     chk.ctx
         .arena
         .reset_for_question(depth, level_assign_depth, base_lctx, ngen);
-    chk.ctx.arena.has_lazy_expr_assigns =
-        !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
-    chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
-    chk.ctx.arena.mvar_counter = mvar_counter;
+    chk.ctx.note_unread_assignments();
+    chk.ctx.arena.counters = counters(&mctx);
     lap(6, &mut t);
     if matches!(want, Want::Aux(_)) || class == Class::CheckedAssign {
         // (Any other question empties the caches before it asks one.)
@@ -6939,72 +7362,13 @@ fn shadow_question<'t>(
         },
         promotion,
     };
-    if let Want::FunInfo(_, n) = want {
-        let prev = begin_native(chk);
-        let res = slean_meta_arena::funinfo::analyze(chk, id, n);
-        finish_native(chk, prev);
-        return done(match res {
-            Ok(info) => match written(chk, &[]) {
-                Ok(wb) => Promotion::FunInfo(Box::new((wb, meta_tiers::enc_fun_info(&info)))),
-                Err(why) => Promotion::Fallback(why.to_string()),
-            },
-            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
+    if let Want::Ask(_, run) = want {
+        return done(match run(chk, &terms) {
+            Ok(wb) => Promotion::Asked(wb.map(Box::new)),
+            Err(NoAnswer::Stop(e)) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
             // not a Lean exception: the native engine's.
-            Err(e) => engine_error(chk, &e),
-        });
-    }
-    if let Want::AbstractMVars(_, levels) = want {
-        let prev = begin_native(chk);
-        let res = slean_meta_arena::synth::abstract_mvars(chk, id, levels);
-        finish_native(chk, prev);
-        return done(match res {
-            Ok((r, _)) => match written(chk, &[r.expr]) {
-                Ok(wb) => match encode_abstracted(chk, &r) {
-                    Some(r) => Promotion::AbstractedMVars(Box::new((wb, r))),
-                    None => Promotion::Fallback("a term the encoding cannot express".into()),
-                },
-                Err(why) => Promotion::Fallback(why.to_string()),
-            },
-            // not a Lean exception: the native engine's.
-            Err(e) => engine_error(chk, &e),
-        });
-    }
-    if let Want::Synth(_, max) = want {
-        let prev = begin_native(chk);
-        let res = synth_shadow::synth_instance_question(chk, id, max);
-        finish_native(chk, prev);
-        return done(match res {
-            Ok(r) => match written(chk, r.as_slice()) {
-                Ok(wb) => match r.map(|r| encode(chk, r, &mut FxHashMap::default())) {
-                    None => Promotion::Instance(Box::new((wb, None))),
-                    Some(Some(r)) => Promotion::Instance(Box::new((wb, Some(r)))),
-                    Some(None) => Promotion::Fallback("a term the encoding cannot express".into()),
-                },
-                Err(why) => Promotion::Fallback(why.to_string()),
-            },
-            // not a Lean exception: the native engine's.
-            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-            Err(e) => engine_error(chk, &e),
-        });
-    }
-    if let Want::Instances(_) = want {
-        let prev = begin_native(chk);
-        let res = synth_shadow::get_instances_question(chk, id);
-        finish_native(chk, prev);
-        return done(match res {
-            Ok(r) => {
-                let vals: Vec<ExprId> = r.iter().map(|i| i.0).collect();
-                match written(chk, &vals) {
-                    Ok(wb) => match encode_instances(chk, &r) {
-                        Some(r) => Promotion::Instances(Box::new((wb, r))),
-                        None => Promotion::Fallback("a term the encoding cannot express".into()),
-                    },
-                    Err(why) => Promotion::Fallback(why.to_string()),
-                }
-            }
-            // not a Lean exception: the native engine's.
-            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
-            Err(e) => engine_error(chk, &e),
+            Err(NoAnswer::Stop(e)) => engine_error(chk, &e),
+            Err(NoAnswer::Untold(why)) => Promotion::Fallback(why.to_string()),
         });
     }
     if let Want::NativeTerm(_, arg) = want {
@@ -7144,25 +7508,8 @@ struct Outcome {
 /// numbered in order. What it records is kept between questions on one overlay (the terms it
 /// decoded keep their ids there); what a question's context says (declarations of
 /// metavariables, values, depths) is read per question ([`Dec::collect`]).
-/// The projection index the engine's index `i` stands for ([`BIG_PROJ_IDX`]); `None` for one no
-/// question decoded.
-fn proj_index(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, i: u32) -> Option<lean_obj::Nat> {
-    Some(match i.checked_sub(BIG_PROJ_IDX) {
-        Some(k) => chk.ctx.dec.big_proj.get(k as usize)?.clone(),
-        None => lean_obj::Nat::small(i as usize),
-    })
-}
-
-/// The first projection index that stands for an index of [`Dec::big_proj`]: a projection's
-/// index is a natural number of any size, the engine's a `u32`; an index from here on is no
-/// field of any structure, so every check the engine makes of it fails as Lean's does.
-const BIG_PROJ_IDX: u32 = 1 << 31;
-
 struct Dec {
     lctx: lean_types::lean::local_context::LocalContext,
-    /// The projection indices of [`BIG_PROJ_IDX`] or more decoded, in order: the engine's index
-    /// `BIG_PROJ_IDX + k` is the `k`th (spec 027 FR41).
-    big_proj: Vec<lean_obj::Nat>,
     /// The terms decoded since [`Dec::begin`] (objects no earlier question decoded), and the most
     /// [`Dec::expr_within`] may decode: past it the question is left to Meta (a big input built
     /// afresh can cost as much to decode as Meta's answer).
@@ -7241,10 +7588,6 @@ struct Dec {
     /// (a `do` block's every `let` makes a new local context whose earlier declarations are the
     /// same objects).
     fvar_closures: Vec<Option<std::rc::Rc<FVarClosure>>>,
-    /// Whether every free variable of a term (a simp cache entry's key, result or proof) is in a
-    /// call's local context, by term, with that context's key (`simp_native::scope_key`): the
-    /// entries a call's cache shares with the previous call's are checked once.
-    pub(crate) scope_verdicts: FxHashMap<ExprId, (slean_base::hash::Digest, bool)>,
     /// The local context ([`Dec::lctx_epoch`]) under which each closure was last computed or
     /// checked: the same context object has the same declarations.
     closure_checked: Vec<u32>,
@@ -7301,7 +7644,6 @@ impl Dec {
             + self.roots.capacity() * 8
             + self.rev.capacity() * 17
             + self.rev_local.capacity() * 8
-            + self.scope_verdicts.capacity() * 41
     }
 }
 
@@ -7509,26 +7851,6 @@ mod dec_seal {
 }
 
 impl Dec {
-    /// A projection index as the engine's: itself below [`BIG_PROJ_IDX`], else the index of its
-    /// entry of [`Dec::big_proj`] past it.
-    pub(super) fn proj_idx(&mut self, idx: &lean_obj::Nat) -> u32 {
-        if let Some(i) = idx.to_u64()
-            && i < BIG_PROJ_IDX as u64
-        {
-            return i as u32;
-        }
-        let k = match self.big_proj.iter().position(|n| n == idx) {
-            Some(k) => k,
-            None => {
-                self.big_proj.push(idx.clone());
-                self.big_proj.len() - 1
-            }
-        };
-        let k = u32::try_from(k).ok();
-        k.and_then(|k| k.checked_add(BIG_PROJ_IDX))
-            .expect("fewer big indices than memory")
-    }
-
     fn new_sealed(
         lctx: lean_types::lean::local_context::LocalContext,
         _seal: dec_seal::PersistOnly,
@@ -7545,7 +7867,6 @@ impl Dec {
             fvar_objs: Vec::new(),
             fvar_decls: Vec::new(),
             fvar_decl_objs: Vec::new(),
-            big_proj: Vec::new(),
             mvar_ids: FxHashMap::default(),
             lmvar_ids: FxHashMap::default(),
             lctx_lists: FxHashMap::default(),
@@ -7568,7 +7889,6 @@ impl Dec {
             level_stack: Vec::new(),
             collect_stack: Vec::new(),
             fvar_closures: Vec::new(),
-            scope_verdicts: FxHashMap::default(),
             closure_checked: Vec::new(),
             lctx_epoch: 1,
             last_lctx_epoch: 1,
@@ -7679,6 +7999,20 @@ impl Dec {
             self.next_lctx_epoch();
         }
         self.lctx = lctx;
+        self.read_mctx(mctx);
+        self.mvars.clear();
+        self.lmvars.clear();
+        self.eassigned.clear();
+        self.lassigned.clear();
+        self.seen.next_question();
+        self.seen_levels.next_question();
+        self.collect_anew();
+        self.delayed.clear();
+        self.delayed_assigns.clear();
+    }
+
+    /// `mctx` is the metavariable context to read from here on.
+    fn read_mctx(&mut self, mctx: Option<lean_types::lean::metavar_context::MetavarContext>) {
         let same_mctx = match (&self.mctx, &mctx) {
             (Some(prev), Some(cur)) => prev.as_obj().ptr_eq(cur.as_obj()),
             (None, None) => true,
@@ -7704,15 +8038,15 @@ impl Dec {
         if !same_mctx {
             self.mctx = mctx;
         }
-        self.mvars.clear();
-        self.lmvars.clear();
-        self.eassigned.clear();
-        self.lassigned.clear();
-        self.seen.next_question();
-        self.seen_levels.next_question();
-        self.collect_anew();
-        self.delayed.clear();
-        self.delayed_assigns.clear();
+    }
+
+    /// `f`, which leaves the free variables that it meets to be read once the engine asks for their declarations
+    /// ([`MetaCtx::foreign_local_decl`]).
+    fn on_demand<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.lazy_fvars, true);
+        let r = f(self);
+        self.lazy_fvars = before;
+        r
     }
 
     /// Registers for the question what the decoded terms `roots` mention, reading the question's

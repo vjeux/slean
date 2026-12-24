@@ -145,6 +145,7 @@ fn render() -> String {
             s::validate_utf8_array(&LByteArray::from_slice(bad))
         );
     }
+    no_text(&mut out);
     let mut sum = 0_u64;
     for n in 0..0x11_0000 {
         if char::from_u32(n).is_some() {
@@ -175,7 +176,89 @@ fn render() -> String {
     out
 }
 
-/// spec 010 FR11: the safe string functions give what stock Lean's give, at every position.
+/// spec 010 FR84: strings whose bytes are no text, and numbers that are no characters: what a false proof makes.
+fn no_text(out: &mut String) {
+    let raw: [&[u8]; 10] = [
+        &[0xff],
+        &[97, 0xff, 98],
+        &[0xc3],
+        &[0xe2, 0x82],
+        &[97, 0xf0, 0x90],
+        &[0x80, 0x81, 98],
+        &[97, 0xe2, 98, 99],
+        &[0xf8, 1, 2, 3, 4, 5, 6],
+        &[0xfc, 1, 2, 3, 4, 5, 6],
+        &[0xed, 0xa0, 0x80, 122],
+    ];
+    let raw = raw.map(|b| s::from_utf8_unchecked(LByteArray::from_slice(b)));
+    let show = |l: &LString| format!("{:?}/{}", l.as_bytes(), l.utf8_len());
+    let wide = [122, 233, 0xd800, 0x11_0000, 0xffff_ffff];
+    for l in &raw {
+        let (name, valid) = (show(l), s::validate_utf8_array(&s::to_utf8(l.clone())));
+        let _ = writeln!(out, "{name}: hash {} valid {valid}", s::hash(l));
+        let size = l.as_bytes().len();
+        for i in 0..size + 2 {
+            let p = Nat::small(i);
+            let _ = writeln!(
+                out,
+                "{name} @{i}: get {} get? {:?} next {} prev {} valid {}",
+                s::utf8_get(l, &p),
+                s::utf8_get_opt(l, &p),
+                s::utf8_next(l, &p),
+                s::utf8_prev(l, &p),
+                s::is_valid_pos(l, &p)
+            );
+            for j in 0..size + 2 {
+                let e = Nat::small(j);
+                let x = show(&s::utf8_extract(l, &p, &e));
+                let _ = writeln!(out, "{name} extract {i}..{j}: {x}");
+                if i <= j && j <= size {
+                    // (what `String.extract` calls in this version; from v4.34 on it's `utf8_extract_fast`)
+                    let x = show(&s::utf8_extract(l, &p, &e));
+                    let _ = writeln!(out, "{name} extract_fast {i}..{j}: {x}");
+                }
+            }
+            for c in wide {
+                let x = show(&s::utf8_set(l.clone(), &p, c));
+                let _ = writeln!(out, "{name} set @{i} {c}: {x}");
+            }
+        }
+        for t in std::iter::once(&LString::new("héllo")).chain(&raw) {
+            let _ = writeln!(
+                out,
+                "{name} {}: eq {} lt {} compare {} append {} {}",
+                show(t),
+                s::eq(l, t),
+                s::lt(l, t),
+                s::compare(l, t),
+                show(&s::append(l.clone(), t)),
+                show(&s::append(t.clone(), l))
+            );
+        }
+    }
+    for c in wide {
+        let x = u32::from(b'x');
+        let mk = s::mk_list(List::from_vec([c, x, c].map(Boxed::new).to_vec()));
+        let _ = writeln!(
+            out,
+            "push {c}: {} {} mk {}",
+            show(&s::push(LString::new("héllo"), c)),
+            show(&s::push(s::push(LString::new(""), c), x)),
+            show(&mk)
+        );
+        for l in &raw {
+            let _ = writeln!(
+                out,
+                "{} push {c}: {}",
+                show(l),
+                show(&s::push(l.clone(), c))
+            );
+        }
+    }
+}
+
+/// spec 010 FR11, FR84: the safe string functions give what stock Lean's give, at every position, and of bytes that are
+/// no text too.
 #[test]
 fn strings_are_as_in_stock_lean() {
     slean_test_env::as_in_stock("engines/slean-rt/tests/stock/strings.lean", &render());

@@ -582,7 +582,9 @@ pub fn update_env_attributes_impl(
         &Name::anonymous(),
     ));
     let s = map.fold(s, |s, name, imp| {
-        if s.map().contains(name) || !ATTRIBUTE_TAGS.visible(&env, name) {
+        // (the table begins with what earlier imports of the process registered)
+        let has = s.map().contains(name) && !ATTRIBUTE_TAGS.registered_again(name);
+        if has || !ATTRIBUTE_TAGS.visible(&env, name) {
             s
         } else {
             // spec 016: the table updated in place
@@ -771,7 +773,7 @@ pub fn register_builtin_attribute(
     .expect("attributeMapRef: an IO.Ref");
     let name = attr.to_attribute_impl_core().name().clone();
     let m = AttrMap::from_obj(r.get());
-    if m.contains(&name) {
+    if m.contains(&name) && !ATTRIBUTE_TAGS.registers_again(&name) {
         return io_user_error(&format!(
             "Invalid builtin attribute declaration: `{}` has already been used",
             name_str(&name)

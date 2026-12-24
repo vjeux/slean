@@ -149,30 +149,13 @@ impl Commands {
 }
 
 fn fingerprint(o: &Obj) -> Option<u128> {
-    Walk::new(BUDGET).closures().force_thunks().fingerprint(o)
+    Walk::new(BUDGET).closures().thunks().fingerprint(o)
 }
 
-pub(crate) fn same_obj(a: &Obj, b: &Obj) -> bool {
-    same(a, b)
-}
-
-/// Whether two objects are structurally equal (within the budget).
-fn same(a: &Obj, b: &Obj) -> bool {
-    if a.ptr_eq(b) {
-        return true;
-    }
-    let equal = |x: &Obj, y: &Obj| {
-        matches!(
-            Walk::new(BUDGET).closures().force_thunks().diff(x, y),
-            Some(None)
-        )
-    };
-    // Both ways: the diff digests `x` against `y`'s nodes by path, and a node of `x` that `y`
-    // holds at another path counts as a move. Two equal states built by the same `Thunk.map` on a
-    // shared state (Batteries' `NameMapExtension`, one run's thunk forced when the snapshot was
-    // saved and the other's by the walk: Mathlib's `ToDual.translations` after a proof edit in
-    // Order/Basic) differ one way and not the other.
-    equal(a, b) || equal(b, a)
+/// Whether two objects have the same content (within the budget), whatever in either is one object at several places: that
+/// can change from run to run, as an answer of the engine's is made of objects that an earlier answer left.
+pub(crate) fn same(a: &Obj, b: &Obj) -> bool {
+    Walk::new(BUDGET).closures().thunks().same(a, b)
 }
 
 /// spec 031 FR99: whether two scope stacks are the same up to the source positions of the syntax

@@ -460,6 +460,55 @@ pub unsafe fn lean_string_is_marked_linear(o: b_lean_obj_arg) -> bool {
 pub unsafe fn lean_string_mark_linear_core(o: u_lean_obj_arg) {
     unsafe { lean_mark_linear_core(o) }
 }
+/// spec 010 FR84: the bit of a string's `m_other`, beside the linear mark, that says that its bytes may be no
+/// text. Lean's runtime takes a string's bytes as they are, whoever made them: Lean's own code with a proof
+/// that may be a false one (`String.fromUTF8`), `unsafe` code, C code. Rust's `str` may hold nothing but
+/// UTF-8. So whoever makes a string of bytes that somebody else vouches for looks at them once and sets the
+/// bit where they are none, and what is made of such a string has it too. (`lean.h` has the bit as
+/// `SLEAN_STRING_UNREAD`, for the strings that C code writes itself: whoever looks at one first, and finds a
+/// text, takes the bit away, [`string_is_text`].) Module files never hold it.
+pub const STRING_MAY_BE_NO_TEXT: u8 = 0x40;
+
+/// The byte of the string `o` that has its marks.
+///
+/// # Safety
+/// `o` is a live string object that outlives `'a`.
+#[inline(always)]
+unsafe fn string_marks<'a>(o: b_lean_obj_arg) -> &'a core::sync::atomic::AtomicU8 {
+    // SAFETY: a live object (the caller's contract): its header is readable, and written if it isn't constant.
+    unsafe { core::sync::atomic::AtomicU8::from_ptr(&raw mut (*o).m_other) }
+}
+
+/// spec 010 FR84: whether the bytes of the string `o` may be no text.
+///
+/// # Safety
+/// `o` is a live string object.
+#[inline(always)]
+pub unsafe fn string_may_be_no_text(o: b_lean_obj_arg) -> bool {
+    // SAFETY: the function's contract.
+    unsafe { string_marks(o) }.load(Ordering::Relaxed) & STRING_MAY_BE_NO_TEXT != 0
+}
+
+/// spec 010 FR84: says of the string `o` that its bytes may be no text.
+///
+/// # Safety
+/// `o` is an exclusive string object.
+#[inline(always)]
+pub unsafe fn string_mark_no_text(o: u_lean_obj_arg) {
+    // SAFETY: nobody else holds it (the caller's contract).
+    unsafe { (*o).m_other |= STRING_MAY_BE_NO_TEXT }
+}
+
+/// spec 010 FR84: says of the string `o` that somebody has looked, and its bytes are a text.
+///
+/// # Safety
+/// `o` is a live string object that has the mark (so it's no constant in memory that can't be written).
+#[cold]
+pub unsafe fn string_is_text(o: b_lean_obj_arg) {
+    // SAFETY: the function's contract. Whoever reads the byte at the same time finds either.
+    unsafe { string_marks(o) }.fetch_and(!STRING_MAY_BE_NO_TEXT, Ordering::Relaxed);
+}
+
 /// # Safety
 /// `s` is an owned string object; returns an exclusive one (`s` itself or a copy).
 #[inline(always)]
@@ -481,12 +530,14 @@ pub unsafe fn lean_string_mark_linear(s: lean_obj_arg) -> lean_obj_res {
         r
     }
 }
+/// (A number that is no character goes the other way too, which marks the string: spec 010 FR84.)
+///
 /// # Safety
-/// `s` is an owned string object and `c` a Unicode scalar value.
+/// `s` is an owned string object.
 #[inline(always)]
 pub unsafe fn lean_string_push(s: lean_obj_arg, c: u32) -> lean_obj_res {
     unsafe {
-        if lean_is_exclusive(s) {
+        if lean_is_exclusive(s) && (c < 0x80 || char::from_u32(c).is_some()) {
             let o = lean_to_string(s);
             let sz = (*o).m_size;
             if sz + 4 <= (*o).m_capacity {
@@ -495,6 +546,7 @@ pub unsafe fn lean_string_push(s: lean_obj_arg, c: u32) -> lean_obj_res {
                     *d = c as u8;
                     1
                 } else {
+                    // (a character: checked above)
                     let (bytes, n) = slean_base::utf8::encode(c);
                     core::ptr::copy_nonoverlapping(bytes.as_ptr(), d, 4);
                     n

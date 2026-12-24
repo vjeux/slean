@@ -167,7 +167,6 @@ fn fail(how: &str) {
 
 fn start() {
     slean_base::panic::install_hook();
-    slean_rt_core::stack_overflow::replace_rust_handler();
     // SAFETY: once, before any Lean code runs in this process.
     unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
     slean_rt_core::session::enable();
@@ -270,6 +269,12 @@ fn what_may_have_broken_the_process_ends_it() {
     let Some(how) = case() else {
         for (how, end, message) in [
             ("signal", "signal: 11", ""),
+            #[cfg(target_os = "linux")]
+            (
+                "read-only",
+                "signal: 11",
+                "What is read of an .olean file is read-only",
+            ),
             ("c-abort", "signal: 6", ""),
             (
                 "deep-in-c",
@@ -292,6 +297,14 @@ fn what_may_have_broken_the_process_ends_it() {
     let r = run_apart(&Session::new(), move || match how.as_str() {
         // SAFETY: none: the fault, the abort and the refusals are what the test is for.
         "signal" => unsafe { std::ptr::null_mut::<u64>().add(64).write_volatile(1) },
+        // SAFETY: a fresh mapping; as above.
+        "read-only" => unsafe {
+            let flags = libc::MAP_PRIVATE | libc::MAP_ANONYMOUS;
+            let p = libc::mmap(std::ptr::null_mut(), 4096, libc::PROT_READ, flags, -1, 0);
+            assert_ne!(p, libc::MAP_FAILED);
+            assert_eq!((p as *const u64).read_volatile(), 0);
+            (p as *mut u64).write_volatile(1)
+        },
         "c-abort" => std::process::abort(),
         "deep-in-c" => {
             std::hint::black_box(deep_in_c(0));

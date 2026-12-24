@@ -16,6 +16,7 @@ use slean_base::number::{Integer, Natural};
 pub(crate) mod int;
 use crate::Checker;
 use crate::R;
+use crate::app_builder::mk_expected_prop_hint;
 use crate::inst_testers::{is_inst, is_inst_up_to, nat};
 use crate::offset::{self, mk_nat_lit};
 use crate::terms::{mk_const, name};
@@ -1036,12 +1037,6 @@ fn mk_prop_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> Ex
     let f = mk_const(chk, name!("Eq"), &[one]);
     let prop = chk.st.mk_sort(LevelId::ZERO);
     chk.st.mk_apps(f, &[prop, a, b])
-}
-
-/// `mkExpectedPropHint p e`: `@id e p`.
-fn mk_expected_prop_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, p: ExprId, e: ExprId) -> ExprId {
-    let f = mk_const(chk, name!("id"), &[LevelId::ZERO]);
-    chk.st.mk_apps(f, &[e, p])
 }
 
 /// `eagerReflBoolTrue`: `eagerReduce (Eq Bool true true) (Eq.refl Bool true)`.

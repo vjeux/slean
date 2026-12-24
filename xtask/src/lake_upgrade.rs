@@ -37,6 +37,9 @@ const OLD_SHIM: &str = "/bin/SleanExeShim_";
 struct Made {
     builds: Vec<Build>,
     files: Files,
+    /// What the packages' configurations say as they are elaborated, which a build says once: Lake keeps them, and an older
+    /// slean's may do, as stock Lake keeps those of another build of the same Lean.
+    configured: Vec<String>,
 }
 
 /// The files of a copy, each with what's in it, a pack's by the parts it holds.
@@ -139,7 +142,10 @@ fn differences(from_nothing: &Made, after: &Made, vary: &BTreeSet<String>) -> Ve
             // (a build after another needn't make every file again, nor get a package that is there)
             0 => {
                 let said = |b: &Build| {
-                    let of_what_is_there = |l: &&String| !l.contains(": materializing new dep");
+                    let of_what_is_there = |l: &&String| {
+                        !l.contains(": materializing new dep")
+                            && !from_nothing.configured.contains(l)
+                    };
                     b.said.iter().filter(of_what_is_there).cloned().collect()
                 };
                 let (nothing_said, build_said): (Vec<_>, Vec<_>) = (said(nothing), said(build));
@@ -218,9 +224,19 @@ fn upgrade(
                     remove_tree(&dir.join(cache))?;
                 }
             }
-            let builds = builds(2, (&ws, dir), newer, &env)?;
+            let made = builds(2, (&ws, dir), newer, &env)?;
             let files = files(&top, of_older)?;
-            Ok::<_, String>((before, Made { builds, files }))
+            let mut configured = Vec::new();
+            if older.is_none() {
+                remove_tree(&ws.join(".lake/config"))?;
+                configured = builds(1, (&ws, dir), newer, &env)?.remove(0).said;
+            }
+            let made = Made {
+                builds: made,
+                files,
+                configured,
+            };
+            Ok::<_, String>((before, made))
         };
         let (_, nothing) = made(None)?;
         let ((build, was), after) = made(Some(older))?;
@@ -335,6 +351,7 @@ mod tests {
                 all: files.iter().map(|(f, h)| (f.to_string(), *h)).collect(),
                 of_older: BTreeSet::new(),
             },
+            configured: vec!["warning: an old option".into()],
         };
         let none_vary = BTreeSet::new();
         let (all, none) = (
@@ -350,6 +367,14 @@ mod tests {
             differences(&nothing, &less, &none_vary),
             Vec::<String>::new()
         );
+        // (nor that a configuration is elaborated once more, or once less)
+        let says_it = |jobs: &[&str]| build(jobs, &["warning: an old option", "info: hello"]);
+        let configured = made([says_it(&["Built A"]), none()], &[("a", 1), ("b", 2)]);
+        assert_eq!(
+            differences(&configured, &less, &none_vary),
+            differences(&nothing, &configured, &none_vary)
+        );
+        assert!(differences(&configured, &less, &none_vary).is_empty());
         let left = made(
             [build(&["Built A"], &[]), build(&["Built A"], &[])],
             &[("a", 3), ("c", 1)],

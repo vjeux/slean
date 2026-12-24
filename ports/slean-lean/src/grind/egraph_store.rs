@@ -5,7 +5,7 @@
 //!
 //! The store is an external object in a field past Lean's of `enodeMap`'s root (`Node.entries`): a goal
 //! that is copied (`splitNext`, `cases`, `saveState`) shares it, and the first change on either side
-//! copies it, as with Lean's maps. The Lean fields themselves are filled only for Lean's code, and the
+//! copies it, but for the tables' parts that stay the same ([`slean_meta_arena::grind::shared`]), as with Lean's maps. The Lean fields themselves are filled only for Lean's code, and the
 //! store is made again from them where Lean's code made or changed them ([`super::goal_fields`]).
 
 use crate::grind::goal_types::{gs_field, modify_goal_state};
@@ -23,10 +23,10 @@ use lean_types::lean::meta::tactic::grind::types::{
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
-use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::sync::OnceLock;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{CongrArg, CongrKind, EGraphCore, ENodeData, node_flag};
+use slean_meta_arena::grind::shared::{Pages, Table};
 use slean_rt::containers::PersistentHashMapExt as _;
 use smallvec::SmallVec;
 use std::hash::{Hash, Hasher};
@@ -96,7 +96,7 @@ pub(super) enum Term {
 /// The applications `GoalState.appMap` has under one key, the first one first.
 #[derive(Clone, Default)]
 pub(super) struct Apps {
-    pub(super) terms: SmallVec<[Term; 8]>,
+    pub(super) terms: Pages<Term>,
     /// Which key it was, in the order they were met.
     pub(super) nth: u32,
     /// How many of them the Lean field has.
@@ -122,20 +122,20 @@ fn egraph_class() -> ManagedClass<EGraphSlot> {
 #[derive(Clone, Default)]
 pub(crate) struct EGraphSlot {
     pub(crate) core: EGraphCore,
-    pub(crate) exprs: Vec<Expr>,
-    pub(crate) proofs: Vec<Option<Expr>>,
-    pub(crate) solver_terms: Vec<SolverTerms>,
-    pub(crate) diags: Vec<EMatchDiagSource>,
+    pub(crate) exprs: Pages<Expr>,
+    pub(crate) proofs: Pages<Option<Expr>>,
+    pub(crate) solver_terms: Pages<SolverTerms>,
+    pub(crate) diags: Pages<EMatchDiagSource>,
     /// `GoalState.indicesFound`, and in the order found.
-    indices_found: FxHashSet<HeadIndexKey>,
-    pub(super) indices: Vec<HeadIndex>,
+    indices_found: Table<HeadIndexKey, ()>,
+    pub(super) indices: Pages<HeadIndex>,
     /// `GoalState.appMap`.
-    pub(super) app_map: FxHashMap<HeadIndexKey, Apps>,
+    pub(super) app_map: Table<HeadIndexKey, Apps>,
     /// `EMatch.State.preInstances`, and in the order found.
-    pre_instances: FxHashSet<PreInstanceKey>,
-    pub(super) instances: Vec<(Expr, LArray<Expr>)>,
+    pre_instances: Table<PreInstanceKey, ()>,
+    pub(super) instances: Pages<(Expr, LArray<Expr>)>,
     /// The terms without a node that have parents, by address.
-    pub(super) unint: FxHashMap<usize, Expr>,
+    pub(super) unint: Table<usize, Expr>,
     /// What the goal's Lean fields hold; `None` while they were never filled.
     pub(super) filled: Option<Box<super::goal_fields::Filled>>,
 }
@@ -337,7 +337,7 @@ impl EGraphSlot {
     pub(crate) fn register_parent(&mut self, parent: NodeId, child: &Expr) {
         let addr = child.as_obj().addr();
         if self.core.find(addr).is_none() {
-            self.unint.entry(addr).or_insert_with(|| child.clone());
+            self.unint.or_insert_with(addr, || child.clone());
         }
         let exprs = &self.exprs;
         self.core.register_parent(parent, addr, |a, b| {
@@ -401,7 +401,8 @@ impl EGraphSlot {
     }
 
     pub(super) fn add_index(&mut self, k: HeadIndex) {
-        if self.indices_found.insert(HeadIndexKey::new(k.clone())) {
+        let new = self.indices_found.insert(HeadIndexKey::new(k.clone()), ());
+        if new.is_none() {
             self.indices.push(k);
         }
     }
@@ -409,11 +410,12 @@ impl EGraphSlot {
     pub(super) fn add_app(&mut self, key: HeadIndex, e: Expr) {
         let term = self.as_term(e);
         let nth = self.app_map.len() as u32;
-        let apps = self.app_map.entry(HeadIndexKey::new(key.clone()));
-        let apps = apps.or_insert_with(|| Apps {
+        let new = || Apps {
             nth,
             ..Apps::default()
-        });
+        };
+        let apps = &mut self.app_map;
+        let apps = apps.or_insert_with(HeadIndexKey::new(key.clone()), new);
         if apps.filled as usize == apps.terms.len()
             && let Some(f) = &mut self.filled
         {
@@ -423,7 +425,7 @@ impl EGraphSlot {
     }
 
     fn add_instance(&mut self, k: PreInstanceKey, proof: Expr, assignment: LArray<Expr>) -> bool {
-        let new = self.pre_instances.insert(k);
+        let new = self.pre_instances.insert(k, ()).is_none();
         if new {
             self.instances.push((proof, assignment));
         }
@@ -444,25 +446,25 @@ impl ManagedValue for EGraphSlot {
     }
 
     fn visit_objs(&self, f: &mut dyn FnMut(&Obj)) {
-        for e in &self.exprs {
+        for e in self.exprs.iter() {
             f(e.as_obj());
         }
         for p in self.proofs.iter().flatten() {
             f(p.as_obj());
         }
-        for st in &self.solver_terms {
+        for st in self.solver_terms.iter() {
             f(st.as_obj());
         }
-        for d in &self.diags {
+        for d in self.diags.iter() {
             f(d.as_obj());
         }
-        for k in &self.indices {
+        for k in self.indices.iter() {
             f(k.as_obj());
         }
-        for k in &self.indices_found {
+        for k in self.indices_found.keys() {
             f(k.key.as_obj());
         }
-        let listed = self.app_map.values().flat_map(|a| &a.terms);
+        let listed = self.app_map.values().flat_map(|a| a.terms.iter());
         for t in listed {
             if let Term::Unint(e) = t {
                 f(e.as_obj());
@@ -471,10 +473,10 @@ impl ManagedValue for EGraphSlot {
         for k in self.app_map.keys() {
             f(k.key.as_obj());
         }
-        for k in &self.pre_instances {
+        for k in self.pre_instances.keys() {
             f(k.proof.as_obj());
         }
-        for (proof, assignment) in &self.instances {
+        for (proof, assignment) in self.instances.iter() {
             f(proof.as_obj());
             f(assignment.as_obj());
         }
@@ -896,7 +898,7 @@ pub(crate) fn update_indices_found(g: &mut GoalM<'_>, k: HeadIndex) {
 #[inline]
 pub(crate) fn indices_found_contains(g: &mut GoalM<'_>, sym: &HeadIndex) -> bool {
     let hk = HeadIndexKey::new(sym.clone());
-    with_goal_egraph_ref(g, |eg| eg.indices_found.contains(&hk))
+    with_goal_egraph_ref(g, |eg| eg.indices_found.contains_key(&hk))
 }
 
 /// `updateAppMap`: `e` under `key` in `appMap`.
@@ -937,7 +939,7 @@ pub(crate) fn mark_theorem_instance(
     assignment: LArray<Expr>,
 ) -> bool {
     let key = PreInstanceKey::new(&proof, &assignment);
-    if with_goal_egraph_ref(g, |eg| eg.pre_instances.contains(&key)) {
+    if with_goal_egraph_ref(g, |eg| eg.pre_instances.contains_key(&key)) {
         return false;
     }
     with_egraph_mut(g, |eg| eg.add_instance(key, proof, assignment))

@@ -43,7 +43,6 @@ fn case() -> Option<String> {
 
 fn start() {
     slean_base::panic::install_hook();
-    slean_rt_core::stack_overflow::replace_rust_handler();
     // SAFETY: once, before any Lean code runs in this process.
     unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
     slean_rt_core::session::enable();

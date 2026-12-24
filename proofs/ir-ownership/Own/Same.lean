@@ -488,8 +488,8 @@ theorem eval_less {P Q : Prog} (hw : Q.toWorld = P.toWorld) {G H e ex r} (h : Le
           rw [← h2]
           subst hv
           split at h4 <;> rename_i h5
-          · rw [ite_eq_left h5]; exact ⟨_, .elemElse hx (h1.trans hc) h4, ok h .refl⟩
-          · rw [ite_eq_right h5]
+          · rw [if_pos h5]; exact ⟨_, .elemElse hx (h1.trans hc) h4, ok h .refl⟩
+          · rw [if_neg h5]
             exact ⟨_, .elemElse hx (h1.trans hc) h4, ok (h.set _) (still_set (.inl (by rw [h3, hk]; simp)))⟩
   | elemElseDead => exact absurd rfl hb
   | elemDead => exact absurd rfl hb

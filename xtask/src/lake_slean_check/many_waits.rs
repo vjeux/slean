@@ -1,4 +1,4 @@
-//! Step 132 (spec 010 FR85): a build of many modules with many theorems. The kernel checks a file's theorems one after the
+//! Step 139 (spec 010 FR85): a build of many modules with many theorems. The kernel checks a file's theorems one after the
 //! other, and each `by decide +kernel` waits for the one before it on a thread of its own: some hundred threads for each
 //! module's `lean` in stock Lean, and all of them in one process here.
 
@@ -12,6 +12,11 @@ const MODULES: usize = 160;
 const THEOREMS: usize = 250;
 /// How many modules are built at once, whatever the machine has.
 const AT_ONCE: (&str, &str) = ("LEAN_NUM_THREADS", "44");
+/// spec 010 FR93: as if the system allowed a process this many mappings: the build's process has more than half of them in
+/// use soon, and what it says of the modules that it gives another process then.
+const FEW_MAPPINGS: (&str, &str) = ("SLEAN_TUNE", "mappings-allowed=20000");
+const SAYS_SO: (&str, &str) = ("SLEAN_LOG", "lake-worker");
+const APART: &str = "too many threads for one process";
 
 /// How long slean's build may take where stock Lean's takes `stock`. (It took more than 14 times as long.)
 fn at_most(stock: Duration) -> Duration {
@@ -49,20 +54,28 @@ pub(super) fn wrong(
         let start = Instant::now();
         let (code, out) = run(&ws, &ws.join("log.txt"), lake, &["build"], env, limit)?;
         let took = start.elapsed();
-        let last = out.lines().last().unwrap_or_default().to_string();
-        Ok::<_, String>((code == Some(0), took, format!("exit {code:?}, {last}")))
+        let last = out.lines().last().unwrap_or_default();
+        let said = format!("exit {code:?}, {last}");
+        Ok::<_, String>((code == Some(0), took, said, out.matches(APART).count()))
     };
     let stock = reference_lake()?;
-    let (built, took, said) = build("stock", &stock, &[AT_ONCE], Duration::from_secs(1800))?;
+    let (built, took, said, _) = build("stock", &stock, &[AT_ONCE], Duration::from_secs(1800))?;
     if !built {
         return Err(format!("stock Lake: {said}"));
     }
     let limit = at_most(took);
-    let (built, ours, said) = build("slean", lake, &[sysroot, AT_ONCE], limit)?;
-    Ok(match built {
-        true => Vec::new(),
-        false => vec![format!(
-            "after {ours:?} of at most {limit:?} ({said}); stock Lean: {took:?}"
-        )],
-    })
+    let few = [sysroot, AT_ONCE, FEW_MAPPINGS, SAYS_SO];
+    let mut wrong = Vec::new();
+    for (name, env, goes_apart) in [
+        ("slean", &few[..2], false),
+        ("slean-few-mappings", &few[..], true),
+    ] {
+        let (built, ours, said, apart) = build(name, lake, env, limit)?;
+        if !built || goes_apart != (apart > 0) {
+            wrong.push(format!(
+                "{name}: after {ours:?} of at most {limit:?} ({said}), {apart} modules in other processes; stock Lean: {took:?}"
+            ));
+        }
+    }
+    Ok(wrong)
 }

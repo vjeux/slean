@@ -86,13 +86,16 @@ pub fn abort_with(message: &str) -> ! {
     end()
 }
 
-/// Ends the process as an exception that nothing catches ends stock Lean's: `what` it is, of the C++ `class`, in the words of
-/// the C++ runtime that Lean's releases have (libc++abi), then `SIGABRT`.
+/// Ends the process as an exception that nothing catches ends stock Lean's: [`uncaught_says`], then `SIGABRT`.
 #[cold]
 pub fn uncaught(class: &str, what: &str) -> ! {
-    abort_with(&format!(
-        "libc++abi: terminating due to uncaught exception of type {class}: {what}"
-    ))
+    abort_with(&uncaught_says(class, what))
+}
+
+/// What the C++ runtime of Lean's releases (libc++abi) says of an exception that nothing catches: `what` it is, of the C++
+/// `class`.
+pub fn uncaught_says(class: &str, what: &str) -> String {
+    format!("libc++abi: terminating due to uncaught exception of type {class}: {what}")
 }
 
 /// Installs the hook (slean's and slean's lake's `main`, first thing).

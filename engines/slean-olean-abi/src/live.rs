@@ -201,6 +201,10 @@ impl ObjGraph for LiveGraph<'_> {
                 LeanString => {
                     let sz = lean_string_size(o);
                     let bytes = std::slice::from_raw_parts(lean_string_cstr(o), sz - 1);
+                    // (spec 010 FR84: whoever imports the file would refuse all of it)
+                    if string_may_be_no_text(o) && std::str::from_utf8(bytes).is_err() {
+                        return Err(err("a string that is no UTF-8 cannot be written to a file"));
+                    }
                     Node::String(bytes, lean_string_len(o) as u64)
                 }
                 LeanMPZ => {

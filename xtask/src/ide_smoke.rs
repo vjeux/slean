@@ -563,6 +563,44 @@ fn handshake_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
     steps
 }
 
+/// The symbols that the server `bin --server`, run in `dir`, finds for `query` (`workspace/symbol`) with no file open: each
+/// one's name and place, in order. In the environment `env`, with no cache but what's there.
+pub(crate) fn symbols(
+    bin: &Path,
+    query: &str,
+    dir: &Path,
+    env: &[(&str, &str)],
+    timeout: Duration,
+) -> Result<Vec<String>, String> {
+    let unset = ["XDG_CACHE_HOME", "LEAN_PATH", "LEAN_SRC_PATH", "HOME"].map(|name| (name, ""));
+    let env = unset.iter().chain(env);
+    let env: Vec<_> = env.map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    let mut lsp = Lsp::start(bin, &[], dir, &env, None)?;
+    let end = Instant::now() + timeout;
+    let client = json!({"processId": null, "rootUri": null, "capabilities": {}});
+    let id = lsp.request("initialize", client)?;
+    answer(&mut lsp, id, "", end, &mut Vec::new())?;
+    lsp.notify("initialized", json!({}))?;
+    let id = lsp.request("$/lean/waitForILeans", json!({}))?;
+    answer(&mut lsp, id, "", end, &mut Vec::new())?;
+    let id = lsp.request("workspace/symbol", json!({"query": query}))?;
+    let v = answer(&mut lsp, id, "", end, &mut Vec::new())?;
+    let found = v["result"].as_array().ok_or(format!("no symbols: {v}"))?;
+    let of = |s: &Value| {
+        let at = &s["location"];
+        // (the source below its toolchain)
+        let file = at["uri"].as_str().unwrap_or_default();
+        let file = file
+            .rsplit_once("/src/lean/")
+            .map_or(file, |(_, file)| file);
+        format!("{} {file} {}", s["name"], at["range"])
+    };
+    let mut found: Vec<String> = found.iter().map(of).collect();
+    found.sort_unstable();
+    lsp.shutdown(timeout)?;
+    Ok(found)
+}
+
 /// The definitions that a server has of modules that aren't open, by `workspace/symbol`, each module with one. `lean`
 /// writes a module into its `.slean` file, as `lake build` has it, or as files (spec 031 FR118, spec 042 FR5). The names
 /// are worked out by hand from `startLoadingReferences`; stock Lean, which leaves the `.ilean` beside a `.slean`, has
@@ -971,8 +1009,8 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         }
         Ok(())
     };
-    let (downloads, summaries) = (Cache::Cdn.name(), Cache::ModuleSummaries.name());
-    // (as slean up to 1.10 left them)
+    let downloads = Cache::Cdn.name();
+    // (as slean up to 1.12 left them)
     let dead = [
         "images/0123456789abcdef.img",
         "unpacked-db/a.db",
@@ -982,18 +1020,12 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         "olean-validated-v4.00",
         "olean-validated-v4.00.idx",
         "plugin-shims/libshim.so",
+        "module-summaries/0123456789abcdef.v4.log",
     ];
     let ok = step(&mut steps, "gc: caches that hold too much", || {
         file(&format!("{downloads}/a/object"), 1 << 20)?;
-        // two libraries' logs, and a seal
-        file(&format!("{summaries}/0123456789abcdef.v4.log"), 64 << 10)?;
-        file(&format!("{summaries}/0123456789abcdef.v4.seal"), 40)?;
-        file(&format!("{summaries}/fedcba9876543210.v4.log"), 64 << 10)?;
         dead.iter().try_for_each(|name| file(name, 10))?;
-        Ok(format!(
-            "a download of 1 MiB, 2 module summary logs of 64 KiB, {} dead entries",
-            dead.len()
-        ))
+        Ok(format!("a download of 1 MiB, {} dead entries", dead.len()))
     });
     if !ok {
         return steps;
@@ -1016,18 +1048,16 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         if !text.contains("before") || !text.contains(downloads) {
             return Err(format!("no size table:\n{text}"));
         }
-        // 1.07 MB together, of which each 15th is 72 kB: two for the downloads, one for the summaries
-        for name in [downloads, summaries] {
-            let left = std::fs::read_dir(root.join(name)).map_or(0, |d| d.count());
-            if left > 0 {
-                return Err(format!("{name}: {left} entries left\n{text}"));
-            }
+        // (1.07 MB together, of which the downloads have a seventh)
+        let left = std::fs::read_dir(root.join(downloads)).map_or(0, |d| d.count());
+        if left > 0 {
+            return Err(format!("{downloads}: {left} entries left\n{text}"));
         }
         if let Some(left) = dead.iter().find(|d| root.join(d).exists()) {
             return Err(format!("{left} left\n{text}"));
         }
         Ok(format!(
-            "downloads and module summaries within their shares, {} dead entries removed ({} lines)",
+            "downloads within their share, {} dead entries removed ({} lines)",
             dead.len(),
             text.lines().count()
         ))

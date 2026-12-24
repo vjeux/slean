@@ -641,7 +641,7 @@ pub fn set_stub_test(test: fn(usize) -> bool) {
 /// The fixed arguments of the closure of `fun` that its code receives: all of them, but an
 /// interpreter stub's context ([`STUB_TEST`]): the environment a stub closure captured is the one
 /// its declaration is looked up in, whose extension states no Lean code reads through it.
-fn received(fun: usize, fixed: &[Obj]) -> &[Obj] {
+pub(crate) fn received(fun: usize, fixed: &[Obj]) -> &[Obj] {
     if STUB_TEST.get().is_some_and(|t| t(fun)) {
         fixed.get(STUB_CONTEXT..).unwrap_or_default()
     } else {

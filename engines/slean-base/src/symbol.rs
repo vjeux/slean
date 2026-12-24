@@ -145,6 +145,13 @@ pub fn boxed(symbol: &str) -> String {
     [symbol, more].concat()
 }
 
+/// The symbol of `n` where `symbol` is the one of `n._boxed` ([`boxed`]), and else `symbol` itself.
+pub fn unboxed(symbol: &str) -> &str {
+    let of = |more: &&str| symbol.strip_suffix(*more);
+    let more = ["_00__boxed", "___boxed"];
+    more.iter().find_map(of).unwrap_or(symbol)
+}
+
 /// What the symbol of every package's declaration begins with, and no other symbol.
 pub const OF_A_PACKAGE: &str = "lp_";
 
@@ -343,6 +350,7 @@ mod tests {
             assert_eq!(symbol(parts), want, "{parts:?}");
             let read = read_exactly(want, String::new(), show);
             assert_eq!(read, Some(shown(parts)), "{want}");
+            assert_eq!((unboxed(&boxed(want)), unboxed(want)), (want, want));
         }
     }
 

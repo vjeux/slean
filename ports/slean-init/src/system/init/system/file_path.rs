@@ -90,9 +90,9 @@ fn after_root_directory(s: &str) -> usize {
 }
 
 /// `p.join sub` on strings.
-fn join_str(p: &str, sub: &str) -> String {
-    let sep = if is_windows() { '\\' } else { '/' };
-    format!("{p}{sep}{sub}")
+fn join_str(p: LString, sub: &LString) -> LString {
+    p.push(if is_windows() { '\\' } else { '/' })
+        .append_string(sub)
 }
 
 /// `System.FilePath.join p sub` (`p / sub`): `sub` when it is absolute, else `p`, the separator
@@ -102,145 +102,131 @@ pub fn join(p: FilePath, sub: FilePath) -> FilePath {
     if is_absolute_str(sub.to_string().as_str()) {
         sub
     } else {
-        FilePath::mk(LString::new(&join_str(
-            p.to_string().as_str(),
-            sub.to_string().as_str(),
-        )))
+        FilePath::mk(join_str(p.to_string().clone(), sub.to_string()))
     }
 }
 
-/// `parent` on a path's string.
-fn parent_str(s: &str) -> std::option::Option<&str> {
-    let extract = || pos_of_last_sep(s).map(|i| &s[..i]);
+/// Where the parent of a path ends in the path's string.
+fn parent_end(s: &str) -> std::option::Option<usize> {
+    let last = pos_of_last_sep(s);
     if is_absolute_str(s) {
         let after = after_root_directory(s);
         if after == s.len() {
             // a root directory
-            None
-        } else if pos_of_last_sep(s).map(|i| i + 1) == Some(after) {
-            // a direct child of the root (a separator is one byte)
-            Some(&s[..after])
-        } else {
-            extract()
+            return None;
         }
-    } else {
-        extract()
+        if last.map(|i| i + 1) == Some(after) {
+            // a direct child of the root (a separator is one byte)
+            return Some(after);
+        }
     }
+    last
 }
 
 /// `System.FilePath.parent p`: `none` for a root directory (or a drive's root).
 #[lean_obj::lean_export("System.FilePath.parent")]
 pub fn parent(p: FilePath) -> Option<FilePath> {
-    match parent_str(p.to_string().as_str()) {
-        Some(q) => Option::some(FilePath::mk(LString::new(q))),
-        None => Option::none(),
-    }
+    let s = p.to_string();
+    let end = parent_end(s.as_str());
+    Option::from_option(end.map(|e| FilePath::mk(s.part(0, e))))
 }
 
-/// `fileName` on a path's string.
-fn file_name_str(s: &str) -> std::option::Option<&str> {
-    let last = match pos_of_last_sep(s) {
-        Some(i) => &s[i + 1..],
-        None => s,
+/// `p` without the separators at its end, but for a root directory's.
+pub fn without_end_separators(p: &FilePath) -> FilePath {
+    let s = p.to_string();
+    let text = s.as_str();
+    let root = match is_absolute_str(text) {
+        true => after_root_directory(text),
+        false => 0,
     };
-    if last.is_empty() || last == "." || last == ".." {
-        None
-    } else {
-        Some(last)
-    }
+    let end = text.trim_end_matches(is_sep).len().max(root);
+    FilePath::mk(s.part(0, end))
+}
+
+/// Where a path's last component begins, unless it is empty, `.` or `..`.
+fn file_name_start(s: &str) -> std::option::Option<usize> {
+    let start = pos_of_last_sep(s).map_or(0, |i| i + 1);
+    (!matches!(&s[start..], "" | "." | "..")).then_some(start)
 }
 
 /// `System.FilePath.fileName p`: the last component, unless it is empty, `.` or `..`.
 #[lean_obj::lean_export("System.FilePath.fileName")]
 pub fn file_name(p: FilePath) -> Option<LString> {
-    match file_name_str(p.to_string().as_str()) {
-        Some(f) => Option::some(LString::new(f)),
-        None => Option::none(),
-    }
+    let s = p.to_string();
+    let start = file_name_start(s.as_str());
+    Option::from_option(start.map(|b| s.part(b, s.as_str().len())))
 }
 
-/// `fileStem` on a path's string: the file name without its last extension (a leading `.` is no
-/// extension).
-fn file_stem_str(s: &str) -> std::option::Option<&str> {
-    file_name_str(s).map(|f| match f.rfind('.') {
-        Some(0) | None => f,
-        Some(i) => &f[..i],
-    })
+/// Where the last extension of the file name from byte `start` on begins, with its `.` (a leading one is none).
+fn ext_start(s: &str, start: usize) -> std::option::Option<usize> {
+    s[start..].rfind('.').filter(|&i| i > 0).map(|i| start + i)
 }
 
-/// `System.FilePath.fileStem p`.
+/// Where a path's file name begins, and where it ends without its last extension.
+fn file_stem_at(s: &str) -> std::option::Option<(usize, usize)> {
+    let start = file_name_start(s)?;
+    Some((start, ext_start(s, start).unwrap_or(s.len())))
+}
+
+/// `System.FilePath.fileStem p`: the file name without its last extension (a leading `.` is no extension).
 #[lean_obj::lean_export("System.FilePath.fileStem")]
 pub fn file_stem(p: FilePath) -> Option<LString> {
-    match file_stem_str(p.to_string().as_str()) {
-        Some(f) => Option::some(LString::new(f)),
-        None => Option::none(),
-    }
+    let s = p.to_string();
+    let stem = file_stem_at(s.as_str());
+    Option::from_option(stem.map(|(b, e)| s.part(b, e)))
 }
 
 /// `System.FilePath.extension p`: the file name's last extension (none for a leading `.`).
 #[lean_obj::lean_export("System.FilePath.extension")]
 pub fn extension(p: FilePath) -> Option<LString> {
-    let ext = file_name_str(p.to_string().as_str()).and_then(|f| match f.rfind('.') {
-        Some(0) | None => None,
-        Some(i) => Some(&f[i + 1..]),
-    });
-    match ext {
-        Some(e) => Option::some(LString::new(e)),
-        None => Option::none(),
-    }
+    let s = p.to_string();
+    let t = s.as_str();
+    let dot = file_name_start(t).and_then(|start| ext_start(t, start));
+    Option::from_option(dot.map(|i| s.part(i + 1, t.len())))
 }
 
-/// `withFileName` on a path's string: `fname` in the path's parent directory, or alone.
-fn with_file_name_str(s: &str, fname: &str) -> String {
-    match parent_str(s) {
-        None => fname.to_string(),
-        Some(_) if is_absolute_str(fname) => fname.to_string(),
-        Some(q) => join_str(q, fname),
-    }
-}
-
-/// `System.FilePath.withFileName p fname`.
+/// `System.FilePath.withFileName p fname`: `fname` in the path's parent directory, or alone.
 #[lean_obj::lean_export("System.FilePath.withFileName")]
 pub fn with_file_name(p: FilePath, fname: LString) -> FilePath {
-    let s = p.to_string().as_str();
-    if parent_str(s).is_none() {
-        return FilePath::mk(fname);
-    }
-    FilePath::mk(LString::new(&with_file_name_str(s, fname.as_str())))
+    let s = p.to_string();
+    FilePath::mk(match parent_end(s.as_str()) {
+        Some(e) if !is_absolute_str(fname.as_str()) => join_str(s.part(0, e), &fname),
+        _ => fname,
+    })
+}
+
+/// The path with the file name `name`, and `ext` after a `.` behind it unless that's empty.
+fn with_name_and_extension(p: FilePath, name: LString, ext: &LString) -> FilePath {
+    let name = match ext.as_bytes().is_empty() {
+        true => name,
+        false => name.push('.').append_string(ext),
+    };
+    with_file_name(p, name)
 }
 
 /// `System.FilePath.addExtension p ext`: `ext` appended to the file name after a `.` (nothing
 /// when `ext` is empty), the path unchanged when it has no file name.
 #[lean_obj::lean_export("System.FilePath.addExtension", boxed)]
 pub fn add_extension(p: FilePath, ext: &LString) -> FilePath {
-    let s = p.to_string().as_str();
-    let Some(fname) = file_name_str(s) else {
+    let s = p.to_string();
+    let t = s.as_str();
+    let Some(start) = file_name_start(t) else {
         return p;
     };
-    let ext = ext.as_str();
-    let name = if ext.is_empty() {
-        fname.to_string()
-    } else {
-        format!("{fname}.{ext}")
-    };
-    FilePath::mk(LString::new(&with_file_name_str(s, &name)))
+    let name = s.part(start, t.len());
+    with_name_and_extension(p, name, ext)
 }
 
 /// `System.FilePath.withExtension p ext`: the file name's last extension replaced by `ext` (or
 /// removed when `ext` is empty), the path unchanged when it has no file name.
 #[lean_obj::lean_export("System.FilePath.withExtension", boxed)]
 pub fn with_extension(p: FilePath, ext: &LString) -> FilePath {
-    let s = p.to_string().as_str();
-    let Some(stem) = file_stem_str(s) else {
+    let s = p.to_string();
+    let Some((start, end)) = file_stem_at(s.as_str()) else {
         return p;
     };
-    let ext = ext.as_str();
-    let name = if ext.is_empty() {
-        stem.to_string()
-    } else {
-        format!("{stem}.{ext}")
-    };
-    FilePath::mk(LString::new(&with_file_name_str(s, &name)))
+    let name = s.part(start, end);
+    with_name_and_extension(p, name, ext)
 }
 
 /// `System.FilePath.normalize p`: on Windows a lowercase drive letter made uppercase and `/` made
@@ -270,27 +256,41 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn paths_split_as_lean_splits_them() {
-        assert_eq!(file_stem_str("app.exe"), Some("app"));
-        assert_eq!(file_stem_str("file.tar.gz"), Some("file.tar"));
-        assert_eq!(file_stem_str("files/"), None);
-        assert_eq!(file_stem_str("files/picture.jpg"), Some("picture"));
-        assert_eq!(file_stem_str(".bashrc"), Some(".bashrc"));
-        assert_eq!(file_name_str("a/b/.."), None);
-        assert_eq!(file_name_str("a/b/."), None);
-        assert_eq!(file_name_str("/"), None);
-        assert_eq!(file_name_str("c"), Some("c"));
-        assert_eq!(parent_str("/"), None);
-        assert_eq!(parent_str("/a"), Some("/"));
-        assert_eq!(parent_str("/a/b"), Some("/a"));
-        assert_eq!(parent_str("a/b"), Some("a"));
-        assert_eq!(parent_str("a"), None);
-        assert_eq!(parent_str(""), None);
-        assert_eq!(join_str("a", "b"), "a/b");
+        let path = |p: &str| FilePath::mk(LString::new(p));
+        let of = |o: Option<LString>| o.get().map(|s| s.as_str().to_string());
+        let stem = |p| of(file_stem(path(p)));
+        assert_eq!(stem("app.exe").as_deref(), Some("app"));
+        assert_eq!(stem("file.tar.gz").as_deref(), Some("file.tar"));
+        assert_eq!(stem("files/"), None);
+        assert_eq!(stem("files/picture.jpg").as_deref(), Some("picture"));
+        assert_eq!(stem(".bashrc").as_deref(), Some(".bashrc"));
+        let name = |p| of(file_name(path(p)));
+        assert_eq!(name("a/b/.."), None);
+        assert_eq!(name("a/b/."), None);
+        assert_eq!(name("/"), None);
+        assert_eq!(name("c").as_deref(), Some("c"));
+        let text = |p: &FilePath| p.to_string().as_str().to_string();
+        let up = |p| parent(path(p)).get().map(text);
+        assert_eq!(up("/"), None);
+        assert_eq!(up("/a").as_deref(), Some("/"));
+        assert_eq!(up("/a/b").as_deref(), Some("/a"));
+        assert_eq!(up("a/b").as_deref(), Some("a"));
+        assert_eq!(up("a"), None);
+        assert_eq!(up(""), None);
+        assert_eq!(text(&join(path("a"), path("b"))), "a/b");
+        let with = |p, name| text(&with_file_name(path(p), LString::new(name)));
         assert_eq!(
-            with_file_name_str("files/picture.jpeg", "picture.jpg"),
+            with("files/picture.jpeg", "picture.jpg"),
             "files/picture.jpg"
         );
-        assert_eq!(with_file_name_str("files", "files.zip"), "files.zip");
+        assert_eq!(with("files", "files.zip"), "files.zip");
+        let ext = |p| text(&with_extension(path(p), &LString::new("x")));
+        assert_eq!(ext("a.b/c.d.e"), "a.b/c.d.x");
+        assert_eq!(ext("a.b/.c"), "a.b/.c.x");
+        assert_eq!(
+            text(&add_extension(path("a.b/c"), &LString::new(""))),
+            "a.b/c"
+        );
         assert!(is_absolute_str("/x") && !is_absolute_str("x") && !is_absolute_str(""));
         assert_eq!(after_root_directory("/"), 1);
         assert_eq!(after_root_directory("ab"), 2);

@@ -20,8 +20,8 @@ fn part_cmp(a: &Obj, b: &Obj) -> Ordering {
     let (ca, cb) = (a.ctor().unwrap(), b.ctor().unwrap());
     match (ca.tag(), cb.tag()) {
         (0, 0) => LString::cast_ref(ca.field(0))
-            .as_str()
-            .cmp(LString::cast_ref(cb.field(0)).as_str()),
+            .as_bytes()
+            .cmp(LString::cast_ref(cb.field(0)).as_bytes()),
         (1, 1) => Nat::cast_ref(ca.field(0)).cmp(Nat::cast_ref(cb.field(0))),
         (1, 0) => Ordering::Less,
         _ => Ordering::Greater,
@@ -199,7 +199,9 @@ fn private_skip(nodes: &[&Name]) -> usize {
 /// Whether two name nodes end with the same component.
 fn same_last_component(a: &Name, b: &Name) -> bool {
     match (a.view(), b.view()) {
-        (NameView::Str { str: s, .. }, NameView::Str { str: t, .. }) => s.as_str() == t.as_str(),
+        (NameView::Str { str: s, .. }, NameView::Str { str: t, .. }) => {
+            s.as_bytes() == t.as_bytes()
+        }
         (NameView::Num { i, .. }, NameView::Num { i: j, .. }) => i == j,
         _ => false,
     }
@@ -313,8 +315,8 @@ fn node_part_cmp(node: &Obj, part: &Obj) -> Ordering {
     let (cn, cp) = (node.ctor().unwrap(), part.ctor().unwrap());
     match (cn.tag(), cp.tag()) {
         (1, 0) => LString::cast_ref(cn.field(1))
-            .as_str()
-            .cmp(LString::cast_ref(cp.field(0)).as_str()),
+            .as_bytes()
+            .cmp(LString::cast_ref(cp.field(0)).as_bytes()),
         (2, 1) => Nat::cast_ref(cn.field(1)).cmp(Nat::cast_ref(cp.field(0))),
         (2, 0) => Ordering::Less,
         _ => Ordering::Greater,

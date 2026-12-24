@@ -85,7 +85,7 @@ fn stress(root: &Path, s: Sanitizer, ms: u64) -> Result<(), String> {
             cmd.arg("--release");
         }
         Sanitizer::Address => {
-            cmd.args(["--features", "asan", "--target", crate::stdlib::HOST_TARGET])
+            cmd.args(["--features", "asan", "--target", crate::stdlib::target()])
                 .env("RUSTC_BOOTSTRAP", "1")
                 .env("RUSTFLAGS", format!("{flags} -Zsanitizer=address").trim())
                 .env("CARGO_TARGET_DIR", root.join("target/alloc-stress-asan"));
@@ -96,7 +96,7 @@ fn stress(root: &Path, s: Sanitizer, ms: u64) -> Result<(), String> {
             let supp = dir.join("suppressions.txt");
             std::fs::write(&supp, TSAN_SUPPRESSIONS)
                 .map_err(|e| format!("{}: {e}", supp.display()))?;
-            cmd.args(["--target", crate::stdlib::HOST_TARGET])
+            cmd.args(["--target", crate::stdlib::target()])
                 .env("RUSTC_BOOTSTRAP", "1")
                 .env(
                     "RUSTFLAGS",

@@ -5,9 +5,12 @@
 use lean_obj::{LArray, LString, Obj};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 
-/// `System.FilePath.join` with a relative `sub` on a Unix path separator.
-fn join(p: &str, sub: &str) -> String {
-    format!("{p}/{sub}")
+/// `p / a / b / …`, as an argument of the C compiler's.
+fn below(p: FilePath, subs: &[&str]) -> String {
+    let join = slean_init::system::init::system::file_path::join;
+    let file = |sub: &&str| FilePath::mk(LString::new(sub));
+    let p = subs.iter().map(file).fold(p, join);
+    p.to_string().as_str().to_owned()
 }
 
 /// `Lean.Compiler.FFI.flagsStringToArray` (private): the space-separated flags, empty ones
@@ -26,10 +29,7 @@ fn to_larray(v: Vec<String>) -> LArray<LString> {
 /// `Lean.Compiler.FFI.getCFlags`: `-I <sysroot>/include` and the extra flags.
 #[lean_obj::lean_export("Lean.Compiler.FFI.getCFlags")]
 pub fn get_c_flags(lean_sysroot: FilePath) -> LArray<LString> {
-    let mut v = vec![
-        "-I".to_string(),
-        join(lean_sysroot.to_string().as_str(), "include"),
-    ];
+    let mut v = vec!["-I".to_string(), below(lean_sysroot, &["include"])];
     v.extend(
         crate::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
             .get()
@@ -63,8 +63,7 @@ pub fn get_linker_flags_prime(link_static: bool) -> LArray<LString> {
 /// `Lean.Compiler.FFI.getLinkerFlags`: `-L <sysroot>/lib/lean` and the linker flags.
 #[lean_obj::lean_export("Lean.Compiler.FFI.getLinkerFlags", boxed)]
 pub fn get_linker_flags(lean_sysroot: FilePath, link_static: bool) -> LArray<LString> {
-    let lib = join(&join(lean_sysroot.to_string().as_str(), "lib"), "lean");
-    let mut v = vec!["-L".to_string(), lib];
+    let mut v = vec!["-L".to_string(), below(lean_sysroot, &["lib", "lean"])];
     let flags = lean_types::externs::lean::compiler::ffi::get_builtin_linker_flags(link_static);
     v.extend(flags_string_to_array(flags.as_str()));
     to_larray(v)

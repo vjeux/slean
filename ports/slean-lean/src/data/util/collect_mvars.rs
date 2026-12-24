@@ -108,6 +108,12 @@ pub fn collect_mvars(s: State, e: Expr) -> State {
     visit(e, s)
 }
 
+/// `(e.collectMVars {}).result`: the metavariables of `e` in first-occurrence order.
+pub fn collect_mvars_of(e: &Expr) -> Vec<MVarId> {
+    let s = collect_mvars(State::mk(HashSet::empty(), LArray::new()), e.clone());
+    s.result().iter().cloned().collect()
+}
+
 /// `instance : Inhabited State := ⟨{}⟩`: an empty visited set (`Std.HashSet.empty`, 16 buckets),
 /// in v4.37 an empty `mvarSet` (a `TreeSet`'s leaf), and no result.
 #[lean_obj::lean_export(

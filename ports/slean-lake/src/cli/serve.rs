@@ -234,7 +234,7 @@ pub fn setup_file_entry(
     if config_file.to_string().as_str().is_empty() {
         return 2;
     }
-    if config_file.to_string().as_str() == path.to_string().as_str() {
+    if config_file.to_string().as_bytes() == path.to_string().as_bytes() {
         // `{ name := configModuleName, plugins := #[loadConfig.lakeEnv.lake.sharedLib] }`: the
         // other fields their defaults (no package, no imports, empty `importArts`/`options`
         // maps, no dynlibs, not a module).

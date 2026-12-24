@@ -547,11 +547,12 @@ fn the_machine_code_and_the_table_do_as_stock_leans_c() {
     let never: Vec<_> = CFn::all()
         .filter(|f| !called.contains(&f.symbol()))
         .collect();
-    assert_eq!(
-        never,
-        [CFn::Array(ArrayOp::USwap)],
-        "named by no declaration"
-    );
+    // (`String.extract` names the other function in this version; from v4.34 on it names `utf8_extract_fast`)
+    let none = [
+        CFn::Array(ArrayOp::USwap),
+        CFn::String(StringOp::ExtractFast),
+    ];
+    assert_eq!(never, none, "named by no declaration");
     let mut wrong = Vec::new();
     let mut calls = 0;
     for (n, f, d) in named.values() {

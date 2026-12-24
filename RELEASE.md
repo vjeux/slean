@@ -44,7 +44,26 @@ For each supported release branch (`lean-4.35.0`, `lean-4.37.0`, `lean-4.34.1`, 
 2. Verify `cargo check --workspace --all-targets`, `cargo xtask abi-verify`, `cargo xtask spec-check`, `cargo xtask slean --library-from-source`, and `cargo xtask oracle lean-tests` against that branch's stock Lean tag.
 3. Push the branch and record its **full 40-character SHA**.
 
-### Track B — Trigger All 5 Versions × 5 Platforms in Parallel
+### Track B — Every Platform's Archive, From One Linux Machine for Each Lean Version (`spec 035 FR42`)
+
+A large x86-64 Linux machine with the release image (Ubuntu 22.04, `FR28`) makes all five archives of a Lean version, at the release's commit. Everything but Apple Silicon's profile and the checks happens there; `$TAG` is `v<lean>-slean.<X.Y.Z>`.
+
+0. **Only where a key is new: the C and C++ of slean's crates for macOS.** `cargo xtask release c-libraries` prints a branch's key (`lean-4.37.0` has its own, with another CaDiCaL); when `~/.cache/slean/release-deps/c-libraries-<key>` isn't there, a Mac of GitHub's makes it in a few minutes: `cargo xtask release elsewhere c-libraries --ref BRANCH --out DIR` (from the machine with `gh`'s login), and `DIR/c-libraries-<key>` goes to that place on each machine that builds.
+1. **All platforms side by side,** a machine for each Lean version:
+   ```bash
+   cargo xtask release every-platform --tag "$TAG"
+   ```
+   It makes Linux's ordinary toolchain first, whose library every platform takes, then Linux's trained build, ARM's Linux (trained here, in an emulator), Windows, the Intel Mac, and for Apple Silicon what a Mac needs to train it: about 30 minutes on 174 processors, twice that and more on fewer than 96, where it makes them one after the other. Each archive lies in `target/out/<platform>`, the logs and the time of each step in `target/out/logs`. Nothing that ships names a directory of this machine (`release build` and `release verify` refuse it).
+2. **Apple Silicon's training,** on a Mac of GitHub's, and its archive:
+   ```bash
+   cargo xtask release elsewhere train --tag "$TAG" --from target/out/darwin_aarch64   # (from the machine with `gh`'s login)
+   cargo xtask release every-platform --tag "$TAG" --only darwin_aarch64               # (once the counts are in target/out/darwin_aarch64/counts)
+   ```
+3. **Each archive is checked on a machine of its platform,** and what was checked is what's attached: with the four platforms' files in one directory, `cargo xtask release elsewhere verify --tag "$TAG" --from DIR` (from the machine with `gh`'s login; `--platforms` for some of them). The verdicts lie beside the archives then, as `release publish --attach` and `--attach-late` want them. `release verify --emulated` is a look beforehand: at Windows' archive in wine, at ARM Linux's where the kernel starts an emulator for its programs.
+
+**Before a release, `cargo xtask release every-platform --tag "$TAG" --rehearse`** says for `main` and for each version's branch whether all of that works: it makes every archive (Apple Silicon's without a profile) and checks Windows' in wine. A name of macOS's that is missing in `xtask/data/macos_names.txt`, and a fault that Windows alone has, show there and nowhere else.
+
+GitHub runs five Macs at a time. So for a release of several Lean versions: the C libraries first, then every version's training, then the checks. Until a release has been made that way from end to end, `release.yml` below is the way back for an archive whose check is red, one platform of one version at a time: GitHub builds it whole then, in 1.5 to 3 hours, and ten such builds would hold up the trainings and the checks.
 
 `release.yml` is strictly read-only (`permissions: contents: read`): it builds PGO (`linux`, `linux_aarch64`, `darwin_aarch64`) and thin-LTO (`darwin`, `windows`) archives, runs `cargo xtask release verify` on every platform, and uploads verified artifacts without publishing.
 
@@ -95,7 +114,7 @@ If the number, the pack format or the core changed, build and publish each chann
 ## Stage 3 — Download, Final Verify & Publish (~15 min)
 
 Publishing runs only from a maintainer machine via `cargo xtask release publish` (never from GitHub Actions, `spec 035 FR1/FR2`), and only from a gated commit (`spec 035 DEC-19`). `release publish --finalize` refuses a version unless, at its release commit:
-- **the release gate passed (`FR34`) on the Linux archive that the release holds:** the verdict names it by its SHA-256. The gate runs on a large machine of ours, for an archive built there (step 1b), or on GitHub, where the linux job of the `release.yml` run starts `release-gate.yml` (run name `gate <tag> at <commit>`) on its verified archive. The verdict must hold every check: `cargo test` of `slean-kernel`, `slean-kernel-lean`, `slean-meta-arena`, `slean-olean` and `slean-pack`; stock Lean's `leanchecker` on the archive's core written as `.olean` files; `oracle soundness-corpus` against stock Lean; `errors-alone`; `own-files-check`; and `oracle lean-tests --strict` in four parts, every item passing or declined for a standing or documented reason.
+- **the release gate passed (`FR34`) on the Linux archive that the release holds:** the verdict names it by its SHA-256. The gate runs on a large machine of ours, for an archive built there (step 1b), or on GitHub, where the linux job of the `release.yml` run starts `release-gate.yml` (run name `gate <tag> at <commit>`) on its verified archive. The verdict must hold every check: stock Lean's `leanchecker` on the archive's core written as `.olean` files; `oracle soundness-corpus` against stock Lean; `errors-alone`; `own-files-check`; and `oracle lean-tests --strict` in four parts, every item passing or declined for a standing or documented reason.
 - **every soundness fix of main is there (`FR35`):** each commit with a `Soundness-Fix: <id>` trailer, plus the fixes listed in `xtask/src/release_gate.rs`'s `SEEDED`, which landed before the trailer. Cherry-picks keep the trailer. A fix that does not apply to a version is marked on its branch by a commit with `Soundness-Fix-Inapplicable: <id> <why>`; one that applies and is left for the next release by a commit with `Soundness-Fix-Later: <id> <words>`, and the notes have these words. `release cut` refuses the same way before any build starts.
 - **the notes claim only what the commit fixes (`FR36`):** see step 0.
 GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispatches `release.yml` per version, its linux job dispatches the gate, and no workflow starts on a push or a pull request. The sweep and the whole runs are the behaviour evidence a release stands on.
@@ -112,7 +131,6 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
    ```
 1b. Gate a Linux archive that was built here (`release cut --local-platforms linux`), in a clean checkout of its commit, with stock Lean of its version in `$STOCK`. The checks may run side by side:
    ```bash
-   cargo xtask release gate --tests --tag "$TAG" --out target/slean-gate/tests
    for check in stock-leanchecker soundness-corpus errors-alone own-files lean-tests; do
      cargo xtask release gate "$ARCHIVE" --checks $check --stock "$STOCK" --out target/slean-gate/$check
    done

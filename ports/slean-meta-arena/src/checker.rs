@@ -345,9 +345,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 ));
             }
         };
-        if self.st.expr(e).loose_bvar_range() == u32::MAX {
-            return decline(slean_kernel::TOO_DEEP);
-        }
         self.loaded.insert(name, e);
         Ok(e)
     }
@@ -489,11 +486,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let Some(c) = c else {
             return Ok(());
         };
-        for e in c.exprs() {
-            if e != ExprId::NONE && self.st.expr(e).loose_bvar_range() == u32::MAX {
-                return decline(slean_kernel::TOO_DEEP);
-            }
-        }
         for &m in c.related() {
             self.ensure(m)?;
         }
@@ -867,6 +859,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         self.deepest = self.deepest.max(self.rec_depth + 1);
         Ok(())
+    }
+
+    /// Runs `k` at a depth of its own, from 0 to at most `limit`, as Lean runs an action in a new `Core.Context`.
+    pub fn with_own_depth<T>(&mut self, limit: u32, k: impl FnOnce(&mut Self) -> T) -> T {
+        let here = (self.rec_depth, self.max_rec_depth, self.deepest);
+        (self.rec_depth, self.max_rec_depth, self.deepest) = (0, limit, 0);
+        let r = k(self);
+        (self.rec_depth, self.max_rec_depth, self.deepest) = here;
+        r
     }
 
     /// Runs `k`, whose result is kept: with the frames it took from here.

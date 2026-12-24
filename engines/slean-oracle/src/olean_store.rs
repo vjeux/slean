@@ -68,13 +68,18 @@ pub fn get(store: &Path, hash: &str) -> Option<PathBuf> {
 /// What comparing one module's differing parts found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// The same module (`slean_olean::equiv`).
-    Equivalent,
+    /// The same module (`slean_olean::equiv`), and its theorems with another proof (spec 001 DEC-7).
+    Equivalent(Vec<String>),
     /// Not the same module: the first difference.
     Different(String),
     /// A side's part is not in the store (a run collected before it, or a store elsewhere).
     Unknown,
 }
+
+/// How two modules are compared, opened from their parts, the reference's first: the theorems with another proof where
+/// they're the same module, else the first difference. [`equivalent_parts`], but for tests.
+pub type Compare<'a> =
+    &'a dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> Result<Vec<String>, String>;
 
 /// The modules one of whose `.olean` parts differs between the two sides' outputs (both sides
 /// wrote every part the other did), each with its verdict (`open` opens a module from its
@@ -83,7 +88,7 @@ pub fn compare_modules(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: &Path,
-    open: &dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> Result<(), String>,
+    open: Compare<'_>,
 ) -> BTreeMap<String, Verdict> {
     let mut modules = BTreeSet::new();
     for (path, hash) in slean {
@@ -111,7 +116,7 @@ pub fn compare_modules(
         }
         let verdict = match (parts(reference), parts(slean)) {
             (Some(r), Some(s)) => match open(&r, &s) {
-                Ok(()) => Verdict::Equivalent,
+                Ok(proofs) => Verdict::Equivalent(proofs),
                 Err(e) => Verdict::Different(e),
             },
             _ => Verdict::Unknown,
@@ -134,11 +139,12 @@ pub fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> 
     }
 }
 
-/// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`.
+/// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`: the theorems with another
+/// proof.
 pub fn equivalent_parts(
     reference: &[(Part, PathBuf)],
     slean: &[(Part, PathBuf)],
-) -> Result<(), String> {
+) -> Result<Vec<String>, String> {
     let tmp = std::env::temp_dir().join(format!(
         "slean-oracle-equiv-{}-{:?}",
         std::process::id(),
@@ -159,7 +165,7 @@ pub fn equivalent_parts(
     let verdict = open("reference", reference).and_then(|a| {
         let b = open("slean", slean)?;
         slean_olean::equiv::equivalent_with(&a, &b, &ir_same)
-            .map(|_| ())
+            .map(|e| e.proofs_differ)
             .map_err(|e| e.to_string())
     });
     let _ = std::fs::remove_dir_all(&tmp);
@@ -204,7 +210,7 @@ mod tests {
             ("lib/A.olean.server", "aa04"),
             ("lib/A.ilean", "i2"),
         ]);
-        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(());
+        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(vec![]);
         let other = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Err("decl x's type".to_string());
         let d = crate::corpus::artifact_differences_with(&reference, &slean, Some(&st), &same);
         assert_eq!(d, ["lib/A.ilean: bytes differ"]);
@@ -257,6 +263,6 @@ mod tests {
             .filter(|(_, p)| p.is_file())
             .collect();
         assert!(parts.len() > 1, "{parts:?}");
-        assert_eq!(equivalent_parts(&parts, &parts), Ok(()));
+        assert_eq!(equivalent_parts(&parts, &parts), Ok(vec![]));
     }
 }

@@ -223,13 +223,6 @@ fn lean_term(
     encode(chk, e, memo)
 }
 
-/// Whether `e` has one of the checker's own variables.
-fn has_own_fvar(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> bool {
-    let own =
-        |x| matches!(chk.st.expr_view(x), TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR == 0);
-    walk::find(&chk.st, e, |_, n| n.has_fvar(), own)
-}
-
 /// The entry for `e` in the current configuration of one of Meta's caches of terms, as the engine's
 /// term: `None` for a result the decoder cannot express, and for a term with the checker's own
 /// variables. Such an entry is there when code of Lean's that the question ran made it, and its type
@@ -241,7 +234,7 @@ fn cached(
 ) -> Option<ExprId> {
     let mut t = chk.ctx.meta_tiers.take()?;
     let found = (|| {
-        if has_own_fvar(chk, e) {
+        if chk.st.expr(e).has_own_fvar() {
             return None;
         }
         let x = lean_term(chk, e, &mut t.memo)?;
@@ -329,22 +322,27 @@ pub(super) fn lean_fun_info_cached(
     let mut t = chk.ctx.meta_tiers.take()?;
     let found = lean_term(chk, f, &mut t.memo).and_then(|x| {
         let k = InfoCacheKey::mk(config_key(&chk.ctx), x, nargs(n));
-        dec_fun_info(t.fun_info.meta.find(&k)?)
+        Some(dec_fun_info(t.fun_info.meta.find(&k)?))
     });
     chk.ctx.meta_tiers = Some(t);
     found.map(Rc::new)
 }
 
-/// Meta's `FunInfo` as the engine's.
-fn dec_fun_info(i: &FunInfo) -> Option<slean_meta_arena::funinfo::FunInfo> {
+/// Meta's `FunInfo` as the engine's. (A position past a machine number, which a program can write, is no parameter's.)
+pub(super) fn dec_fun_info(i: &FunInfo) -> slean_meta_arena::funinfo::FunInfo {
     use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfoApi as _};
     let nats = |a: &lean_obj::LArray<lean_obj::Nat>| {
         a.iter()
-            .map(|n| u32::try_from(n.to_u64()?).ok())
-            .collect::<Option<Vec<u32>>>()
+            .map(|n| {
+                n.to_u64()
+                    .map_or(u32::MAX, |n| u32::try_from(n).unwrap_or(u32::MAX))
+            })
+            .collect::<Vec<u32>>()
     };
-    let params = i.param_info().iter().map(|p| {
-        Some(slean_meta_arena::funinfo::FullParamInfo {
+    let params = i
+        .param_info()
+        .iter()
+        .map(|p| slean_meta_arena::funinfo::FullParamInfo {
             info: slean_meta_arena::funinfo::ParamInfo {
                 bi: slean_leanobj::form::binder_info(p.binder_info()),
                 is_prop: p.is_prop(),
@@ -353,15 +351,14 @@ fn dec_fun_info(i: &FunInfo) -> Option<slean_meta_arena::funinfo::FunInfo> {
                 dep_ho_out: p.depends_on_higher_order_out_param(),
             },
             has_fwd_deps: p.has_fwd_deps(),
-            back_deps: nats(p.back_deps())?,
+            back_deps: nats(p.back_deps()),
             is_dec_inst: p.is_dec_inst(),
-        })
-    });
-    Some(slean_meta_arena::funinfo::FunInfo {
-        params: params.collect::<Option<_>>()?,
-        result_deps: nats(i.result_deps())?,
+        });
+    slean_meta_arena::funinfo::FunInfo {
+        params: params.collect(),
+        result_deps: nats(i.result_deps()),
         full: true,
-    })
+    }
 }
 
 /// The engine's `FunInfo` as Meta's.

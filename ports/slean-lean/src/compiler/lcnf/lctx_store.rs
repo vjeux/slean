@@ -378,8 +378,7 @@ impl Maps {
 fn lctx_fields(l: &LCtx) -> &[Obj] {
     let c = l
         .obj()
-        .ctor()
-        .filter(|c| c.tag() == 0 && c.has_shape(6, 0))
+        .ctor_of(0, 6, 0)
         .unwrap_or_else(|| panic!("LCtx: not a LCtx: {:?}", l.obj()));
     c.fields()
 }

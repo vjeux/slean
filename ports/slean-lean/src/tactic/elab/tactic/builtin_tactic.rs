@@ -821,9 +821,8 @@ pub fn eval_case_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         acc.extend(gs2);
         t.set_goals(gs);
     }
-    let mut all = acc;
-    all.extend(t.get_goals().iter().cloned());
-    t.set_goals(List::from_vec(all));
+    let rest = t.get_goals();
+    t.set_goals(List::from_vec_onto(acc, rest));
     Ok(())
 }
 
@@ -1450,19 +1449,15 @@ fn with_term_ctx_bt<R>(
 
 /// `stx[0].unsetTrailing` and the rest of the arguments as a null node.
 fn split_first(stx: &Syntax, unset: bool) -> (Syntax, Syntax) {
-    let args: Vec<Syntax> = syntax::args(stx).iter().cloned().collect();
-    let first = args.first().cloned().unwrap_or_else(Syntax::missing);
+    let args = syntax::args(stx);
+    let mut args = args.iter();
+    let first = args.next().cloned().unwrap_or_else(Syntax::missing);
     let first = if unset {
         slean_init::core_data::init::meta::defs::syntax_unset_trailing(first)
     } else {
         first
     };
-    let rest = if args.len() > 1 {
-        args[1..].to_vec()
-    } else {
-        Vec::new()
-    };
-    (first, mk_null_node(rest))
+    (first, mk_null_node(args.cloned().collect()))
 }
 
 /// `evalSepTactics`: a tactic sequence with separators, tactic by tactic, each step with its

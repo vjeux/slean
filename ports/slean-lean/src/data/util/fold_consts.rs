@@ -170,6 +170,12 @@ pub fn constants(e: &Expr) -> Vec<Name> {
     summary(e).used.clone()
 }
 
+/// [`constants`] of `e` as it is now, whatever an earlier walk over the same object found: for whoever says what something
+/// rests on (spec 014 FR99).
+pub fn constants_now(e: &Expr) -> Vec<Name> {
+    compute(e).used
+}
+
 /// `Expr.foldConsts e init f`: `f c acc` for each constant `c`, in order.
 #[lean_obj::lean_export("Lean.Expr.FoldConstsImpl.foldUnsafe", erased = [0], red_arg(x1, x2, x3))]
 pub fn fold_consts(e: Expr, init: Obj, f: Obj) -> Obj {

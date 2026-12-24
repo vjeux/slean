@@ -385,7 +385,9 @@ pub fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> {
     }
     let r = option_decls_ref();
     let decls = r.get();
-    if crate::data::data::name_map::basic::name_map_contains(&decls, &name) {
+    if crate::data::data::name_map::basic::name_map_contains(&decls, &name)
+        && !OPTION_TAGS.registers_again(&name)
+    {
         return Err(io_user_error(format!(
             "Invalid option declaration `{}`: Option already exists",
             name_string(&name)

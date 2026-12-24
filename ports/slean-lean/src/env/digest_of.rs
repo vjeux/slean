@@ -26,9 +26,10 @@ impl DigestOf {
         }
     }
 
-    pub fn text(&mut self, s: &str) {
+    pub fn text(&mut self, s: impl AsRef<[u8]>) {
+        let s = s.as_ref();
         self.number(s.len() as u64);
-        self.bytes.extend_from_slice(s.as_bytes());
+        self.bytes.extend_from_slice(s);
     }
 
     /// The value of `o`: scalars, constructors (their tag, fields and scalar bytes), strings, arrays and big
@@ -49,7 +50,7 @@ impl DigestOf {
                 todo.extend((0..c.num_objs()).rev().map(|i| c.field(i)));
             } else if o.is_string() {
                 self.number(2);
-                self.text(LString::cast_ref(o).as_str());
+                self.text(LString::cast_ref(o).as_bytes());
             } else if o.is_array() {
                 let a = LArray::<Obj>::cast_ref(o).as_slice();
                 self.number(3);
@@ -57,7 +58,7 @@ impl DigestOf {
                 todo.extend(a.iter().rev());
             } else if o.tag() == Some(BIG_NUMBER) {
                 self.number(4);
-                self.text(&Nat::cast_ref(o).to_string());
+                self.text(Nat::cast_ref(o).to_string());
             } else {
                 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
                 static OTHERS: AtomicU64 = AtomicU64::new(0);

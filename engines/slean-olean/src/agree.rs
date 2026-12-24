@@ -2,7 +2,7 @@
 //! parts) is the same both times, as Lean writes it. Whoever reads a module's constants asks [`listed`];
 //! `leanchecker` asks [`check`] for all of it.
 
-use crate::decode::{ConstantInfo, Decoder, tag};
+use crate::decode::{Decoder, tag};
 use crate::error::{Result, corrupt};
 use crate::image::{Image, NameComponent, Obj, Ptr, check_child};
 use crate::module::ModuleData;
@@ -136,9 +136,9 @@ pub fn no_constants(code: &Image) -> Result<()> {
 /// Whether `part`, a constant of a part that shows less of its module, is the module's constant `whole`: the
 /// same, or the axiom that stands for a theorem, a definition or an opaque constant whose value isn't shown
 /// (`addDecl`): of its name, universe parameters and type, and unsafe unless that is safe.
-pub fn shown<N: PartialEq, E: PartialEq>(
-    part: &ConstantInfo<N, E>,
-    whole: &ConstantInfo<N, E>,
+pub fn shown<N: PartialEq, E: PartialEq, C: PartialEq>(
+    part: &slean_term::decl::ConstantInfo<N, E, C>,
+    whole: &slean_term::decl::ConstantInfo<N, E, C>,
 ) -> bool {
     use slean_term::decl::ConstantInfo::{Axiom, Defn, Opaque, Thm};
     let is_unsafe = match (part, whole) {
@@ -153,10 +153,10 @@ pub fn shown<N: PartialEq, E: PartialEq>(
 /// v4.33: whether `part`, an axiom that isn't unsafe, may stand for `whole`, the `partial` definition that is the
 /// code of the module's definition `of`. (Lean's own library is compiled by the Lean before it: v4.33's by one whose
 /// `addDecl` made these so, as v4.33's own doesn't.) It says nothing that `of` doesn't: that its type has a value.
-pub fn code_of<N: PartialEq, E: PartialEq>(
-    part: &ConstantInfo<N, E>,
-    whole: &ConstantInfo<N, E>,
-    of: &ConstantInfo<N, E>,
+pub fn code_of<N: PartialEq, E: PartialEq, C>(
+    part: &slean_term::decl::ConstantInfo<N, E, C>,
+    whole: &slean_term::decl::ConstantInfo<N, E, C>,
+    of: &slean_term::decl::ConstantInfo<N, E, C>,
 ) -> bool {
     use slean_term::decl::ConstantInfo::{Axiom, Defn, Opaque, Thm};
     let (safe, partial) = (DefinitionSafety::Safe, DefinitionSafety::Partial);
@@ -501,6 +501,7 @@ fn small(n: Natural) -> Result<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decode::ConstantInfo;
     use crate::encode::{Encoder, HybridGraph};
     use crate::image::Part;
     use crate::writer::{Child, Compactor};

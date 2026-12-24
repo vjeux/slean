@@ -126,7 +126,7 @@ pub fn is_aux_recursor(env: LeanEnvironment, decl_name: Name) -> bool {
 pub fn is_aux_recursor_with_suffix(env: LeanEnvironment, decl_name: Name, suffix: LString) -> bool {
     let matches = match decl_name.view() {
         NameView::Str { str: s, .. } => {
-            s.as_str() == suffix.as_str()
+            s.as_bytes() == suffix.as_bytes()
                 || s.as_str().starts_with(&format!("{}_", suffix.as_str()))
         }
         _ => return false,

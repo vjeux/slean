@@ -8,8 +8,9 @@
 //! the start.
 
 use crate::R;
+use crate::app_builder::{mk_eq, mk_eq_symm};
 use crate::synth::SynthHost;
-use crate::terms::{app_args, is_app_of, mk_const};
+use crate::terms::{app_args, mk_const};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
 use slean_base::hash::table::FxHashSet;
 use slean_base::name;
@@ -300,30 +301,6 @@ pub struct RewriteConfig {
     pub offset_cnstrs: bool,
     /// `occs`
     pub occs: Occs,
-}
-
-/// `mkEq a b`: `@Eq (← inferType a) a b` at `a`'s type's universe.
-pub(crate) fn mk_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprId> {
-    let ty = crate::infer::infer_type(chk, a)?;
-    let u = crate::infer::get_level(chk, ty)?;
-    let c = mk_const(chk, name!("Eq"), &[u]);
-    Ok(chk.st.mk_apps(c, &[ty, a, b]))
-}
-
-/// `mkEqSymm h`.
-fn mk_eq_symm<C: ArenaCtx>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
-    if is_app_of(chk, h, name!("Eq.refl")) {
-        return Ok(h);
-    }
-    // `infer h`: `whnfD (← inferType h)`.
-    let ty = crate::infer::infer_type(chk, h)?;
-    let ty = crate::funinfo::default_whnf(chk, ty)?;
-    let Some(args) = app_args(chk, ty, name!("Eq"), 3) else {
-        return decline("mkEqSymm: equality proof expected");
-    };
-    let u = crate::infer::get_level(chk, args[0])?;
-    let c = mk_const(chk, name!("Eq.symm"), &[u]);
-    Ok(chk.st.mk_apps(c, &[args[0], args[1], args[2], h]))
 }
 
 /// Whether `binderNameHint` occurs in `e` (`hasBinderNameHint`).

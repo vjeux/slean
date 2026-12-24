@@ -180,7 +180,7 @@ pub fn of_position(text: &FileMap, p: Position) -> PosRaw {
 /// `'\n'`), then the end (`i` itself when it is past the text).
 #[lean_obj::lean_export("_private.Lean.Data.Position.0.Lean.FileMap.ofString.loop")]
 pub fn of_string_loop(s: LString, i: PosRaw, line: LArray<PosRaw>) -> FileMap {
-    let bytes = s.as_str().as_bytes();
+    let bytes = s.as_bytes();
     let mut ps: Vec<PosRaw> = line.iter().cloned().collect();
     let mut at = text_index(byte_idx(&i));
     let mut end = i;
@@ -203,7 +203,7 @@ pub fn of_string_loop(s: LString, i: PosRaw, line: LArray<PosRaw>) -> FileMap {
     boxed
 )]
 pub fn to_position_to_column(split_pos: &PosRaw, s: &LString, p: PosRaw, c: Nat) -> Nat {
-    let bytes = s.as_str().as_bytes();
+    let bytes = s.as_bytes();
     let (mut i, target) = (text_index(byte_idx(&p)), text_index(byte_idx(split_pos)));
     // From a character boundary to one, the steps of `next` are the characters between: count
     // their first bytes at once (a long line made each call walk it char by char).

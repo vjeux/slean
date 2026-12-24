@@ -493,7 +493,7 @@ pub fn term_record_indirect_mod_use(
             &lean_types::lean::environment::AsyncMode::main_only(),
         ));
     if entries.iter().any(|e| {
-        e.kind().as_str() == kind.as_str()
+        e.kind().as_bytes() == kind.as_bytes()
             && lean_types::externs::init::prelude::name_beq(e.decl_name(), &decl_name)
     }) {
         return Ok(());

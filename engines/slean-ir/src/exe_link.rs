@@ -10,12 +10,16 @@
 //! helpers) that slean's Rust ports never define: those come from the program's shim, compiled from
 //! the toolchain's IR for this link ([`crate::jit::shim`]), which the executable needs beside it.
 
+/// What a command of the C compiler's says.
+mod driver;
+
 use crate::code::{FxMap, FxSet};
+use driver::Command;
 use slean_base::sync::{Arc, Mutex};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// The argument that marks slean's static linker flags (`slean_leanc::LEANC_STATIC_LINKER_FLAGS`).
+/// The argument that marks slean's static linker flags ([`crate::leanc::LEANC_STATIC_LINKER_FLAGS`]).
 const STATIC_MARK: &str = "-lslean_rt_static";
 
 /// The static flags' libraries, which a program on the shared library links from it instead.
@@ -103,26 +107,38 @@ fn static_symbols(lib_dir: &Path) -> Result<Arc<FxSet<String>>, String> {
     Ok(all)
 }
 
-/// The arguments of a link (`args`, the C compiler driver's) as slean's toolchain runs it: as they
-/// are, unless they carry slean's static flags and the program needs what the libraries they name lack; then on
+/// What a link has to say other than it does to make its program on slean's toolchain.
+struct Change {
+    /// The static flags' libraries go.
+    not_static: bool,
+    /// What comes after its arguments.
+    more: Vec<String>,
+}
+
+impl Change {
+    fn of(&self, args: &[String]) -> Vec<String> {
+        let goes = |a: &String| self.not_static && STATIC_LIBS.contains(&a.as_str());
+        let mut args: Vec<String> = args.iter().filter(|a| !goes(a)).cloned().collect();
+        if self.not_static {
+            drop_empty_groups(&mut args);
+        }
+        args.extend_from_slice(&self.more);
+        args
+    }
+}
+
+/// What the link `args` (the C compiler driver's, its response files read) of a program has to say other than it does: nothing,
+/// unless it carries slean's static flags and the program needs what the libraries they name lack; then it's on
 /// `libleanshared` (found with the `-L` that names the toolchain's `lib/lean`, which the executable
 /// keeps as its run path), with the program's shim beside the output when it calls functions the
 /// library lacks. An executable linked against `libleanshared` by its own flags (`leanc
 /// -leanshared`, Lean's compile tests) gets the shim it needs too.
-pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
+fn change(args: &[String]) -> Result<Option<Change>, String> {
     let static_flags = args.iter().any(|a| a == STATIC_MARK);
-    let shared_exe =
-        args.iter().any(|a| a == "-lleanshared") && !args.iter().any(|a| a == "-shared");
-    if !static_flags && !shared_exe {
-        return Ok(args.to_vec());
-    }
     let Some(lib_dir) = lean_lib_dir(args) else {
-        return Ok(args.to_vec());
+        return Ok(None);
     };
     let shared = lib_dir.join(SHARED);
-    if !shared.is_file() {
-        return Ok(args.to_vec());
-    }
     let Symbols {
         undefined,
         asked,
@@ -131,7 +147,7 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         own,
         on_lean,
         ..
-    } = symbols(&link_inputs(args, &lib_dir))?;
+    } = symbols(&link_inputs(args, &lib_dir));
     if let Some(s) = OWN_WEAK.iter().find(|s| own.contains(**s)) {
         return Err(format!(
             "multiple definition of `{s}': the program's, and that of slean"
@@ -159,7 +175,7 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         if !beyond.iter().any(|s| lib.contains(s))
             && crate::jit::shim::of_leans(&beyond, search)?.is_empty()
         {
-            return Ok(args.to_vec());
+            return Ok(None);
         }
     }
     // (a library may ask for other libraries' functions too, which the loader finds)
@@ -184,36 +200,21 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         });
         return Err(each.collect::<Vec<_>>().join("\n"));
     }
-    let mut out: Vec<String> = if static_flags {
-        let mut v: Vec<String> = args
-            .iter()
-            .filter(|a| !STATIC_LIBS.contains(&a.as_str()))
-            .cloned()
-            .collect();
-        drop_empty_groups(&mut v);
-        v.extend(shared_link_flags(
-            &lib_dir.display().to_string(),
-            cfg!(windows),
-        ));
-        v
+    let mut more = if static_flags {
+        shared_link_flags(&lib_dir.display().to_string(), cfg!(windows))
     } else if cfg!(windows) {
         // `-lleanshared` alone names one of the five import libraries
-        let mut v = args.to_vec();
-        for (_, l) in WINDOWS_DLLS {
-            if !v.iter().any(|a| a == l) {
-                v.push(l.to_string());
-            }
-        }
-        v
+        let libs = WINDOWS_DLLS.iter().map(|(_, l)| l.to_string());
+        libs.filter(|l| !args.contains(l)).collect()
     } else {
-        args.to_vec()
+        Vec::new()
     };
     let has = |s: &str| lib.contains(s) || defined.contains(s);
     if needed
         .iter()
         .any(|s| (s.starts_with("l_") || s.starts_with("initialize_")) && !has(s))
     {
-        let exe = output(args).ok_or("spec 035 FR10: a link that needs a shim names no output")?;
+        let exe = Command::read(args).output();
         let exe_dir = match exe.parent() {
             Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
             _ => PathBuf::from("."),
@@ -230,20 +231,20 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
             if cfg!(target_vendor = "apple") {
                 // ld64 names a library by its install name (`@rpath/<file>`), found beside the
                 // executable (spec 035 FR7).
-                out.extend([
+                more.extend([
                     shim.display().to_string(),
                     "-Wl,-rpath,@loader_path".to_string(),
                 ]);
             } else if cfg!(windows) {
                 // (Windows finds the DLL beside the executable)
-                out.push(
+                more.push(
                     crate::jit::shim::import_library(&shim)
                         .display()
                         .to_string(),
                 );
             } else {
                 // (compilers of some systems leave out a library that only another library asks for)
-                out.extend([
+                more.extend([
                     "-Wl,--no-as-needed".to_string(),
                     "-L".to_string(),
                     exe_dir.display().to_string(),
@@ -253,7 +254,10 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
             }
         }
     }
-    Ok(out)
+    Ok(Some(Change {
+        not_static: static_flags,
+        more,
+    }))
 }
 
 /// What the system's loader reads of `program`: the file names of the libraries it needs, and the
@@ -343,65 +347,127 @@ pub fn copy_shims(program: &Path, dir: &Path) -> Result<(), String> {
 /// references: no function of a program's or a library's may take the name.
 const OWN_WEAK: [&str; 2] = ["lean_add_heartbeats", "slean_ir_throw"];
 
-/// leanc's [`plan`] (`cc` its C compiler): a command that compiles C sources and links them in one
-/// go has its sources compiled first, each to an object beside the output (`<output>.<stem>.o`,
-/// with the command's own flags), so that the link's needs can be read from them.
-pub fn plan_leanc(cc: &str, args: &[String]) -> Result<Vec<String>, String> {
-    let links_lean = args.iter().any(|a| a == STATIC_MARK || a == "-lleanshared");
-    if !links_lean || args.iter().any(|a| a == "-c" || a == "-shared") {
-        return Ok(args.to_vec());
+/// A directory of this link's alone, for what it needs while it runs.
+struct Made(PathBuf);
+
+impl Made {
+    fn new() -> Result<Made, String> {
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt as _;
+            builder.mode(0o700);
+        }
+        loop {
+            let name = format!("slean-link-{}", crate::jit::aot::unique_tag());
+            let dir = slean_base::env::temp_dir().join(name);
+            match builder.create(&dir) {
+                Ok(()) => return Ok(Made(dir)),
+                // (a process of this one's number was stopped)
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+                Err(e) => return Err(format!("{}: {e}", dir.display())),
+            }
+        }
     }
-    let Some(out) = output(args) else {
-        return Ok(args.to_vec());
+}
+
+impl Drop for Made {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A command as slean's toolchain runs it ([`planned`]).
+pub struct Planned {
+    /// The C compiler's arguments.
+    pub args: Vec<String>,
+    /// Whether some of them were in a response file.
+    from_a_file: bool,
+    /// Files of theirs, which go when this goes.
+    made: Option<Made>,
+}
+
+impl Planned {
+    /// The arguments for a command line. That has an end, so they go into a response file again where some were in one.
+    pub fn command_line(&self) -> Result<Vec<String>, String> {
+        let Some(made) = self.made.as_ref().filter(|_| self.from_a_file) else {
+            return Ok(self.args.clone());
+        };
+        let file = made.0.join("args");
+        std::fs::write(&file, slean_base::response::text(&self.args))
+            .map_err(|e| format!("{}: {e}", file.display()))?;
+        Ok(vec![format!("@{}", file.display())])
+    }
+}
+
+/// Why a command isn't run.
+pub enum Stopped<E> {
+    /// What's to be said.
+    Why(String),
+    /// A source of its doesn't compile, the first of which gave this.
+    Compiling(E),
+}
+
+impl<E> From<String> for Stopped<E> {
+    fn from(why: String) -> Self {
+        Stopped::Why(why)
+    }
+}
+
+/// spec 035 FR10, FR41: the command `args` of the C compiler as slean's toolchain runs it: one that links a program over Lean's
+/// static or shared flags, linked on what the program needs ([`change`]), any other as it is. What a program needs is read
+/// from object files, so the command's sources are compiled first, by `compile`, which runs the C compiler with the
+/// arguments that it's given, and their objects linked. But where the compiler was asked for more than objects
+/// ([`Command::writes_more`]), its command keeps its sources, and `compile` is quiet (`true`): it only shows the needs, and
+/// what's wrong with a source, the command says.
+pub fn planned<E>(
+    args: &[String],
+    compile: &mut dyn FnMut(Vec<String>, bool) -> Result<(), E>,
+) -> Result<Planned, Stopped<E>> {
+    let as_it_is = || Planned {
+        args: args.to_vec(),
+        from_a_file: false,
+        made: None,
     };
-    let is_source = |a: &str| {
-        Path::new(a)
-            .extension()
-            .is_some_and(|e| e == "c" || e == "cc" || e == "cpp" || e == "cxx")
-            && Path::new(a).is_file()
-    };
-    let mut sources = Vec::new();
-    let mut i = 0;
-    while i < args.len() {
-        if WITH_VALUE.contains(&args[i].as_str()) {
-            i += 2;
-            continue;
-        }
-        if is_source(&args[i]) {
-            sources.push(i);
-        }
-        i += 1;
+    let all = driver::expanded(args);
+    let command = Command::read(&all);
+    let on_leans = all.iter().any(|a| a == STATIC_MARK || a == "-lleanshared");
+    let (sources, quiet) = (command.sources(), command.writes_more());
+    // (a source that isn't there, the command says; and of any other file, the linker)
+    let is_there = |s: &driver::Source| all[s.at] == "-" || Path::new(&all[s.at]).exists();
+    if !on_leans || !command.links_a_program() || !sources.iter().all(is_there) {
+        return Ok(as_it_is());
     }
-    if sources.is_empty() {
-        return plan(args);
+    let mut made = None;
+    if !sources.is_empty() || all != args {
+        made = Some(Made::new()?);
     }
-    // The command without its sources and its output: the flags every source compiles with.
-    let o = args.iter().position(|a| a == "-o").unwrap_or(args.len());
-    let flags: Vec<&String> = args
-        .iter()
-        .enumerate()
-        .filter(|(j, _)| !sources.contains(j) && *j != o && *j != o + 1)
-        .map(|(_, a)| a)
-        .collect();
-    let mut linked = args.to_vec();
-    for &s in &sources {
-        let stem = Path::new(&args[s])
-            .file_stem()
-            .map(|x| x.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let obj = PathBuf::from(format!("{}.{stem}.o", out.display()));
-        let st = std::process::Command::new(cc)
-            .args(&flags)
-            .args(["-c", &args[s], "-o"])
-            .arg(&obj)
-            .status()
-            .map_err(|e| format!("{cc}: {e}"))?;
-        if !st.success() {
-            return Err(format!("compiling {} failed: {st}", args[s]));
+    let file = |name: String| made.as_ref().expect("made for it").0.join(name);
+    let (mut objects, mut failed) = (Vec::new(), None);
+    for (i, source) in sources.iter().enumerate() {
+        let object = file(format!("{i}.o"));
+        // (standard input is read once)
+        let is_seen = !quiet || all[source.at] != "-";
+        match is_seen.then(|| compile(command.compiles(source, &object), quiet)) {
+            None => return Ok(as_it_is()),
+            Some(Err(_)) if quiet => return Ok(as_it_is()),
+            // (the compiler goes on with the next one, too)
+            Some(Err(e)) => failed = failed.or(Some(e)),
+            Some(Ok(())) => {}
         }
-        linked[s] = obj.display().to_string();
+        objects.push(object);
     }
-    plan(&linked)
+    if let Some(e) = failed {
+        return Err(Stopped::Compiling(e));
+    }
+    let of_objects = command.of_objects(&sources, &objects);
+    let change = change(&of_objects)?;
+    let linked = if quiet { &all } else { &of_objects };
+    Ok(Planned {
+        args: change.map_or(linked.clone(), |c| c.of(linked)),
+        from_a_file: all != args,
+        made,
+    })
 }
 
 /// The values that `args` give the option `option` (`-L dir` or `-Ldir`).
@@ -418,12 +484,11 @@ fn values<'a>(args: &'a [String], option: &'a str) -> impl Iterator<Item = &'a s
     })
 }
 
-/// The toolchain's `lib/lean` among the `-L` directories of `args`.
+/// The toolchain's `lib/lean` among the `-L` directories of `args`: the first of that name with slean's library in it.
 fn lean_lib_dir(args: &[String]) -> Option<PathBuf> {
-    let dir = values(args, "-L").map(Path::new);
-    dir.into_iter()
-        .find(|d| d.ends_with("lib/lean"))
-        .map(Path::to_path_buf)
+    let is = |d: &&Path| d.ends_with("lib/lean") && d.join(SHARED).is_file();
+    let dir = values(args, "-L").map(Path::new).find(is);
+    dir.map(Path::to_path_buf)
 }
 
 /// One file a link is given, in its place among the others.
@@ -662,8 +727,8 @@ fn link_inputs(args: &[String], lib_dir: &Path) -> Link {
                 .collect();
             i += 1;
             p.linker(&parts);
-        } else if WITH_VALUE.contains(&a) {
-            i += 1;
+        } else if let values @ 1.. = driver::values_after(a) {
+            i += values;
         } else if a == "-static" {
             p.static_only = true;
         } else if a == "-nostartfiles" || a == "-nostdlib" || a == "-nodefaultlibs" {
@@ -671,7 +736,7 @@ fn link_inputs(args: &[String], lib_dir: &Path) -> Link {
         } else if a.starts_with('-') && a != "-" {
             // (the driver's own forms of the linker's options, and `-l`)
             p.linker(&[a]);
-        } else if !a.starts_with('@') && Path::new(a).is_file() {
+        } else if Path::new(a).is_file() {
             p.add(PathBuf::from(a), true, p.whole);
         }
     }
@@ -689,33 +754,6 @@ fn linked_on_lean(path: &Path) -> bool {
     };
     loads(path).0.iter().any(is_leans)
 }
-
-/// The output `-o` names.
-fn output(args: &[String]) -> Option<PathBuf> {
-    args.iter()
-        .position(|a| a == "-o")
-        .and_then(|i| args.get(i + 1))
-        .map(PathBuf::from)
-}
-
-/// The options whose value is the next argument (none of them an input).
-const WITH_VALUE: &[&str] = &[
-    "-o",
-    "-L",
-    "-I",
-    "-isystem",
-    "--sysroot",
-    "-MF",
-    "-MT",
-    "-MQ",
-    "-include",
-    "-x",
-    "-T",
-    "-z",
-    "-Xlinker",
-    "-target",
-    "--target",
-];
 
 /// The global symbols of one object file, archive member or shared library.
 #[derive(Default)]
@@ -735,8 +773,8 @@ enum Loaded {
     /// A shared library, and whether it's linked against one of Lean's.
     Shared(Unit, bool),
     Archive(Vec<Unit>),
-    /// A script of the linker's, which is left to it.
-    Ignored,
+    /// Nothing that shows its symbols: a script of the linker's, or what it will say itself is wrong.
+    Other,
 }
 
 /// The global symbols of the files that go into a program, by name.
@@ -785,12 +823,11 @@ impl Symbols {
     }
 }
 
-/// The symbols of one object file or shared library, and whether it's a shared library.
-fn unit(data: &[u8], file: &Path) -> Result<(Unit, bool), String> {
+/// The symbols of the object file or shared library `data`, and whether it's a shared library. `None` of anything else.
+fn unit(data: &[u8]) -> Option<(Unit, bool)> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
-    let f = cranelift_object::object::File::parse(data)
-        .map_err(|e| format!("{}: {e}", file.display()))?;
+    let f = cranelift_object::object::File::parse(data).ok()?;
     // A Mach-O file has no table of dynamic symbols (its symbol table holds its imports and
     // exports), and its names carry a leading underscore (spec 035 FR7).
     let macho = f.format() == BinaryFormat::MachO;
@@ -821,51 +858,33 @@ fn unit(data: &[u8], file: &Path) -> Result<(Unit, bool), String> {
             }
         }
     }
-    Ok((unit, shared))
+    Some((unit, shared))
 }
 
-/// What the file `input` holds.
-fn load(input: &Input) -> Result<Loaded, String> {
+/// What the file `p` holds.
+fn load(p: &Path) -> Loaded {
     use object::read::archive::ArchiveFile;
-    let p = &input.path;
     // (mapped, not read: a library of hundreds of megabytes has a small table of symbols)
     let Some(data) = slean_olean::archive::map_readonly(p) else {
-        return match input.named {
-            true => Err(format!("{}: cannot be mapped", p.display())),
-            false => Ok(Loaded::Ignored),
-        };
+        return Loaded::Other;
     };
     if let Ok(archive) = ArchiveFile::parse(&*data) {
-        let mut members = Vec::new();
-        for m in archive.members() {
-            let m = m.map_err(|e| format!("{}: {e}", p.display()))?;
-            // A thin archive names its members instead of holding them, by paths from its own directory.
-            let held;
-            let bytes = if m.is_thin() {
-                let name = Path::new(&*String::from_utf8_lossy(m.name())).to_path_buf();
-                let path = match name.is_absolute() {
-                    true => name,
-                    false => p.parent().unwrap_or(Path::new("")).join(name),
-                };
-                held = slean_olean::archive::map_readonly(&path)
-                    .ok_or_else(|| format!("{}: cannot be mapped", path.display()))?;
-                &*held
-            } else {
-                m.data(&*data)
-                    .map_err(|e| format!("{}: {e}", p.display()))?
-            };
-            // An archive's index and string table are members without an object.
-            if cranelift_object::object::File::parse(bytes).is_ok() {
-                members.push(unit(bytes, p)?.0);
+        // (an archive's index and string table are members without an object)
+        let members = archive.members().map_while(Result::ok).filter_map(|m| {
+            if !m.is_thin() {
+                return unit(m.data(&*data).ok()?);
             }
-        }
-        return Ok(Loaded::Archive(members));
+            // A thin archive names its members instead of holding them, by paths from its own directory.
+            let name = String::from_utf8_lossy(m.name());
+            let member = p.parent().unwrap_or(Path::new("")).join(&*name);
+            unit(&slean_olean::archive::map_readonly(&member)?)
+        });
+        return Loaded::Archive(members.map(|(unit, _)| unit).collect());
     }
-    match unit(&data, p) {
-        Ok((unit, true)) => Ok(Loaded::Shared(unit, linked_on_lean(p))),
-        Ok((unit, false)) => Ok(Loaded::Object(unit)),
-        Err(why) if input.named => Err(why),
-        Err(_) => Ok(Loaded::Ignored),
+    match unit(&data) {
+        Some((unit, true)) => Loaded::Shared(unit, linked_on_lean(p)),
+        Some((unit, false)) => Loaded::Object(unit),
+        None => Loaded::Other,
     }
 }
 
@@ -956,8 +975,8 @@ fn pull(
 /// still pulls in what its undefined symbols need, and errors on one of them that nothing answers — and its
 /// needs pull archive members in as an object's do. (A host linker that searches an archive once, where it
 /// stands, refuses the links this reads more of, rather than making a different program of them.)
-fn symbols(link: &Link) -> Result<Symbols, String> {
-    let loaded: Vec<Loaded> = link.inputs.iter().map(load).collect::<Result<_, _>>()?;
+fn symbols(link: &Link) -> Symbols {
+    let loaded: Vec<Loaded> = link.inputs.iter().map(|i| load(&i.path)).collect();
     let mut selected: Vec<Vec<bool>> = loaded
         .iter()
         .map(|l| match l {
@@ -991,11 +1010,11 @@ fn symbols(link: &Link) -> Result<Symbols, String> {
                     }
                 }
             }
-            Loaded::Ignored => {}
+            Loaded::Other => {}
         }
         pull(&mut all, link, &loaded, &mut selected, &lazy);
     }
-    Ok(all)
+    all
 }
 
 /// The symbols the shared library `path` defines and exports, read once per process (Lake links
@@ -1148,12 +1167,21 @@ mod tests {
         std::fs::write(path, out).unwrap();
     }
 
+    /// The arguments that a command without sources is run with.
+    fn run_with(args: &[String]) -> Result<Vec<String>, String> {
+        match planned::<()>(args, &mut |_, _| unreachable!("it has no source")) {
+            Ok(planned) => Ok(planned.args),
+            Err(Stopped::Why(why)) => Err(why),
+            Err(Stopped::Compiling(())) => unreachable!(),
+        }
+    }
+
     fn paths(link: &Link) -> Vec<PathBuf> {
         link.inputs.iter().map(|i| i.path.clone()).collect()
     }
 
     fn linked(args: &[&str]) -> Symbols {
-        symbols(&link_inputs(&strs(args), Path::new("/t/lib/lean"))).unwrap()
+        symbols(&link_inputs(&strs(args), Path::new("/t/lib/lean")))
     }
 
     /// spec 035 FR10: an object's needs are what it calls and defines nowhere; inputs are the
@@ -1223,7 +1251,7 @@ mod tests {
             );
             assert_eq!(paths(&link_inputs(&named, &d)), [main.clone()]);
         }
-        let all = symbols(&found).unwrap();
+        let all = symbols(&found);
         assert_eq!(all.defined.contains("l_Helper_f"), cfg!(not(windows)));
         assert!(!all.taken.contains("l_Helper_f"));
         std::fs::remove_dir_all(&d).unwrap();
@@ -1417,7 +1445,8 @@ mod tests {
         std::fs::write(lean.join(SHARED), b"").unwrap();
         object(&o, &["main", "slean_ir_throw"], &[]);
         let (lean, o) = (lean.display().to_string(), o.display().to_string());
-        let why = plan(&strs(&[&o, "-o", "program", "-L", &lean, STATIC_MARK])).unwrap_err();
+        let link = strs(&[&o, "-o", "program", "-L", &lean, STATIC_MARK]);
+        let why = run_with(&link).unwrap_err();
         assert!(
             why.starts_with("multiple definition of `slean_ir_throw': "),
             "{why}"
@@ -1453,23 +1482,118 @@ mod tests {
         );
     }
 
-    /// spec 035 FR10: links without slean's static flags, or without the toolchain's `lib/lean`
+    /// spec 035 FR10, FR41: links without slean's static flags, or without the toolchain's `lib/lean`
     /// among the `-L` directories, run as they are; the toolchain's `lib/lean` is found in either
-    /// `-L` form.
+    /// `-L` form, and is the one with slean's library in it.
     #[test]
     fn other_links_run_as_they_are() {
         let a = strs(&["x.o", "-o", "x", "-lc"]);
-        assert_eq!(plan(&a).unwrap(), a);
+        assert_eq!(run_with(&a).unwrap(), a);
         let b = strs(&["x.o", "-o", "x", "-lslean_rt_static"]);
-        assert_eq!(plan(&b).unwrap(), b);
+        assert_eq!(run_with(&b).unwrap(), b);
+        let d = std::env::temp_dir().join(format!("slean-lib-lean-{}", std::process::id()));
+        let (another, own) = (d.join("a/lib/lean"), d.join("b/lib/lean"));
+        std::fs::create_dir_all(&another).unwrap();
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(own.join(SHARED), b"").unwrap();
+        let [another, dir] = [&another, &own].map(|d| d.display().to_string());
+        for dirs in [
+            strs(&["-L", &another, &format!("-L{dir}"), "-L/t/lib"]),
+            strs(&["-L", "/t/lib", "-L", &dir, "-L", &another]),
+        ] {
+            assert_eq!(lean_lib_dir(&dirs), Some(own.clone()));
+        }
+        assert_eq!(lean_lib_dir(&strs(&["-L", &another])), None);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR41: a program's sources are compiled first, each to an object of its own that goes with the link, two of
+    /// one name too, and the objects are linked. A script of the linker's stays where it is. Where the compiler writes files
+    /// by the command's names, the command keeps its sources. What doesn't compile isn't linked.
+    #[test]
+    fn a_programs_sources_are_compiled_before_it_is_linked() {
+        let d = std::env::temp_dir().join(format!("slean-sources-{}", std::process::id()));
+        let lean = d.join("lib").join("lean");
+        for dir in [&lean, &d.join("one"), &d.join("two")] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        object(&lean.join(SHARED), &[], &[]);
+        object(&d.join("o.o"), &["o"], &[]);
+        let f = |name: &str| d.join(name).display().to_string();
+        for source in ["one/x.c", "two/x.c", "text", "script"] {
+            std::fs::write(f(source), source).unwrap();
+        }
+        let (one, two, text) = (f("one/x.c"), f("two/x.c"), f("text"));
+        let (o, script, dir) = (f("o.o"), f("script"), f("lib/lean"));
+        let ends = ["-L", &dir, "-lleanshared"];
+        let command = |args: &[&str]| strs(&[args, &ends].concat());
+        let mut compiled = Vec::new();
+        let mut run = |args: &[String], fails: bool| {
+            compiled.clear();
+            let planned = planned(args, &mut |args: Vec<String>, quiet| {
+                let object_file = PathBuf::from(args.last().unwrap());
+                let defines = format!("f{}", compiled.len());
+                object(&object_file, &["main", &defines], &[]);
+                compiled.push((args[..args.len() - 1].to_vec(), quiet));
+                if fails { Err(compiled.len()) } else { Ok(()) }
+            });
+            (planned, compiled.clone())
+        };
+
+        let args = command(&[
+            "-O2", &one, &o, "-x", "c", &text, "-x", "none", &two, &script,
+        ]);
+        let (planned, compiled) = run(&args, false);
+        let planned = planned.ok().expect("a link");
+        let source = |s: &[&str]| (strs(&[&["-O2"], s].concat()), false);
         assert_eq!(
-            lean_lib_dir(&strs(&["-L", "/t/lib", "-L/t/lib/lean"])),
-            Some(PathBuf::from("/t/lib/lean"))
+            compiled,
+            [
+                source(&["-c", &one, "-o"]),
+                source(&["-x", "c", "-c", &text, "-o"]),
+                source(&["-c", &two, "-o"]),
+            ]
         );
+        let objects: Vec<PathBuf> = [1, 3, 4].map(|i| PathBuf::from(&planned.args[i])).into();
+        let there = |i: usize| objects[i].display().to_string();
         assert_eq!(
-            lean_lib_dir(&strs(&["-L", "/t/lib/lean", "-L/t/lib"])),
-            Some(PathBuf::from("/t/lib/lean"))
+            planned.args,
+            command(&["-O2", &there(0), &o, &there(1), &there(2), &script])
         );
+        assert!(objects.iter().all(|o| o.is_file()) && objects[0] != objects[2]);
+        drop(planned);
+        assert!(!objects[0].parent().unwrap().exists());
+
+        let with_files = command(&["-MMD", &one]);
+        let (planned, compiled) = run(&with_files, false);
+        assert_eq!(planned.ok().expect("a link").args, with_files);
+        assert_eq!(compiled.len(), 1);
+        assert!(compiled[0].1 && !compiled[0].0.contains(&"-MMD".to_string()));
+        assert_eq!(run(&with_files, true).0.ok().unwrap().args, with_files);
+        assert!(matches!(run(&args, true).0, Err(Stopped::Compiling(1))));
+        // (what the value of an option that nobody knows is, and a file that isn't there, the linker says)
+        let odd = command(&["-not_known", "value", &f("missing.o"), &one]);
+        let (planned, compiled) = run(&odd, false);
+        let options = strs(&["-not_known", "-c", &one, "-o"]);
+        assert_eq!(compiled, [(options, false)]);
+        let planned = planned.ok().expect("a link");
+        assert_eq!(planned.args[..3], odd[..3]);
+        assert_ne!(planned.args[3], odd[3]);
+        for no_program in ["-S", "-c", "-shared"] {
+            let args = command(&[no_program, &one]);
+            let (planned, compiled) = run(&args, false);
+            assert_eq!(planned.ok().unwrap().args, args);
+            assert!(compiled.is_empty(), "{no_program}");
+        }
+
+        let response = d.join("args");
+        std::fs::write(&response, slean_base::response::text(&args)).unwrap();
+        let (planned, compiled) = run(&[format!("@{}", response.display())], false);
+        let planned = planned.ok().expect("a link");
+        assert!(compiled.len() == 3 && planned.args.len() == args.len() - 4);
+        let line = planned.command_line().unwrap();
+        assert!(line.len() == 1 && driver::expanded(&line) == planned.args);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 031 FR126: a program lacks what the loader will not find for it: its shim, once it is not

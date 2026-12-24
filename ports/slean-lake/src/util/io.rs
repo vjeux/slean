@@ -201,11 +201,14 @@ fn entry_path(e: &lean_types::init::system::io::DirEntry) -> FilePath {
     )))
 }
 
-/// `Lake.removeDirAllIfExists path`: remove the directory and its contents (not following
-/// symlinks), tolerating entries that disappear meanwhile.
+/// `Lake.removeDirAllIfExists path`: remove the directory and its contents, tolerating entries that
+/// disappear meanwhile. No link is followed, `path` itself neither (spec 010 FR94).
 #[lean_obj::lean_export("Lake.removeDirAllIfExists", io, boxed)]
 pub fn remove_dir_all_if_exists(path: &FilePath) -> Result<(), IoError> {
     use lean_types::init::system::io::MetadataApi;
+    if let Some(link) = slean_init::system::init::system::io::link_itself(path) {
+        return remove_file_if_exists(&link);
+    }
     let ents = match prim::read_dir(path) {
         Ok(es) => es,
         Err(e) if not_found(&e) => return Ok(()),

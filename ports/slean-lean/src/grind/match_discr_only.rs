@@ -73,7 +73,7 @@ pub fn reduce_simp_match_discrs_only(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step
 /// result is equal (the gadget is not reducible).
 pub fn erase_simp_match_discrs_only(m: &mut MetaM<'_>, e: Expr) -> Res<SResult> {
     use crate::meta::transform::{Step as TStep, core_transform};
-    if !crate::grind::util::find_any(&e, is_simp_match_discrs_only) {
+    if slean_leanobj::for_each::find(&e, is_simp_match_discrs_only).is_none() {
         return Ok(SResult::mk(e, LOption::none(), true));
     }
     let mut pre = |_: &mut lean_types::monad::CoreM<'_>, x: &Expr| -> Res<TStep> {

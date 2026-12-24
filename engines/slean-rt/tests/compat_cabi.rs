@@ -45,6 +45,29 @@ fn string_data_roundtrip_utf8() {
     }
 }
 
+/// spec 010 FR84: of a string that is no text, `String.data` has each byte that no character starts with as a character of its own
+/// (`utf8_decode`), where `String.get` gives `A`; and `String.push` writes a number past the last character without the bits that its
+/// first byte has no room for (`push_unicode_scalar`), by hand from `utf8.cpp`. From v4.36.0 on `String.push` keeps them.
+#[test]
+fn a_string_that_is_no_text_as_these_versions_have_it() {
+    use lean_types::prelude::*;
+    let data = |bytes: &[u8]| {
+        let chars = slean_rt::string::data(LString::from_bytes(bytes));
+        chars.iter().map(|c| c.get()).collect::<Vec<u32>>()
+    };
+    assert_eq!(data(&[97, 0xff, 98]), [97, 0xff, 98]);
+    assert_eq!(data(&[0xc3]), [0xc3]);
+    // (nobody asks whether the bytes after the first belong to it: of `a`, 0x61, its low six bits are taken)
+    assert_eq!(data(&[0xe2, 0x82, 0x61]), [0x20a1]);
+    assert_eq!(data(&[0x61, 0xe2, 0x82]), [0x61, 0xe2, 0x82]);
+    assert_eq!(data(&[0xed, 0xa0, 0x80]), [0xed, 0xa0, 0x80]);
+    assert_eq!(data("aλ日😀".as_bytes()), [97, 0x3bb, 0x65e5, 0x1f600]);
+    let pushed = |c| slean_rt::string::push(LString::new("a"), c);
+    assert_eq!(pushed(u32::MAX).as_bytes(), [97, 0xf7, 0xbf, 0xbf, 0xbf]);
+    assert_eq!(pushed(0x110000).as_bytes(), [97, 0xf4, 0x90, 0x80, 0x80]);
+    assert_eq!(pushed(0xd800).as_bytes(), [97, 0xed, 0xa0, 0x80]);
+}
+
 #[test]
 fn c_abi_string_shims_match_v4_35() {
     // v4.35.0: `lean_string_to_utf8` borrows `b_lean_obj_arg`, `lean_string_data` is exported,

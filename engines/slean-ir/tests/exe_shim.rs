@@ -22,6 +22,32 @@ fn object_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>) 
     (defined, imported)
 }
 
+/// spec 035 FR10: a program's shim that another link of the program makes again stays the file that it is, and nothing else is left
+/// beside the program: Windows lets nobody replace the library of a program that runs.
+#[test]
+fn a_shim_that_is_made_again_stays() {
+    let tc = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-shim-stays-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let undefined = ["l_List_reverse___redArg".to_string()];
+    let has = |s: &str| !s.starts_with("l_");
+    let make = || {
+        let lib = [tc.join("lib/lean")];
+        let shim = shim::build_exe_shim(&undefined, "a program", &lib, &dir, &has, &[]);
+        shim.unwrap().expect("a shim")
+    };
+    let shim = make();
+    let is = || slean_base::file::FileId::of(&std::fs::metadata(&shim).unwrap());
+    let first = is();
+    assert_eq!(make(), shim);
+    assert!(is() == first);
+    let there = std::fs::read_dir(&dir).unwrap();
+    let there: Vec<_> = there.map(|e| e.unwrap().path()).collect();
+    assert_eq!(there, [shim]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// spec 035 FR10: a shim compiling a function with a scalar parameter compiles its boxed wrapper
 /// too, so a call through the boxed ABI (the interpreter's, a closure's) stays native.
 #[test]

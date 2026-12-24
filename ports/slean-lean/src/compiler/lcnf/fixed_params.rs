@@ -84,7 +84,7 @@ fn name_key(n: &Name) -> Vec<u8> {
             NameView::Anonymous => break,
             NameView::Str { pre, str } => {
                 out.push(b's');
-                out.extend_from_slice(str.as_str().as_bytes());
+                out.extend_from_slice(str.as_bytes());
                 out.push(0);
                 pre.clone()
             }

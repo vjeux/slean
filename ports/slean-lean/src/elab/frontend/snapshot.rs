@@ -82,7 +82,7 @@ fn beside(path: &FilePath, what: &str) -> FilePath {
 }
 
 fn beside_line(what: &str, text: &LString) -> String {
-    let of = slean_base::hash::digest(text.as_str().as_bytes());
+    let of = slean_base::hash::digest(text.as_bytes());
     format!("{what} {}", seal::holds(&of))
 }
 
@@ -182,10 +182,16 @@ impl Snapshot {
         let _packs = crate::env::pack_read::snapshot_packs(&packs);
         let r = region_imports::compacted_region_read(&self.path, &regions)?;
         // (the reader asked the seal that's there by now, of whoever saved there last)
-        let region = reader::bytes_of(self.path.to_string().as_str(), r.fst().addr());
-        if region.map(|of| seal::holds(&of)).as_ref() != self.said.first() {
+        let (file, root) = (self.path.to_string(), r.fst().addr());
+        let region = reader::bytes_of(file.as_str(), root);
+        let at = reader::span_of(file.as_str(), root);
+        let (Some(at), true) = (
+            at,
+            region.map(|of| seal::holds(&of)).as_ref() == self.said.first(),
+        ) else {
             return Err(no_snapshot("it was saved again as it was read"));
-        }
+        };
+        slean_kernel_lean::environment::note_snapshot(at);
         let (root, taken) = split_names_taken(r.fst().clone());
         // spec 043 FR4: a slean snapshot's root also holds its commands' recordings.
         let incr: IncrSnapshot = Value::from_obj(crate::reuse::batch::unwrap_root(root));

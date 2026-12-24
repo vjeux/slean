@@ -371,8 +371,8 @@ pub fn without_lake_records(bytes: &[u8]) -> Vec<u8> {
     out
 }
 
-/// The section of [`TRAILING`] kind `kind` of the raw pack at `path`, mapped (the whole file
-/// read-only, with the section's range in it): a large section's bytes stay the file's pages,
+/// The section of [`TRAILING`] kind `kind` of the pack at `path`, mapped (the whole file that is read for it,
+/// [`crate::install::raw_file`], read-only, with the section's range in it): a large section's bytes stay the file's pages,
 /// which the kernel can drop, rather than a copy in the process's heap (a package pack's `Ilean`
 /// section, read by Lake's every job: 450 MB of Mathlib's held by each build). `None` when the
 /// pack has no such section or cannot be mapped.
@@ -383,7 +383,7 @@ pub fn map_slot(
     Arc<slean_olean::archive::ReadOnlyMap>,
     std::ops::Range<usize>,
 )> {
-    let f = slean_olean::file::open(path).ok()?;
+    let f = crate::install::raw_file(path).ok()?;
     let s = slot_of(f.id().size(), |to, at| f.read_whole_at(to, at), kind)?;
     let map = f.mapped().ok()?;
     let start = usize::try_from(s.offset).ok()?;

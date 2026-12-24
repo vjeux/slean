@@ -931,6 +931,19 @@ fn live_externals_compact_as_their_replacement() {
             "{err}"
         );
         lean_dec(opaque);
+        // spec 010 FR84: a file with a string that is no text would be refused by whoever imports it
+        let odd = lean_mk_string_from_bytes_unchecked(c"a\xff".as_ptr(), 2);
+        let err = io_value(lean_compacted_region_save(
+            fname2,
+            key,
+            odd,
+            deps,
+            lean_box(0),
+            0,
+        ))
+        .unwrap_err();
+        assert!(err.contains("a string that is no UTF-8"), "{err}");
+        lean_dec(odd);
         lean_dec(root);
         lean_dec(fname);
         lean_dec(fname2);

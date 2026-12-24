@@ -331,7 +331,7 @@ fn an_executable_linked_from_ir_objects_runs_as_the_c_built_one() {
     let shared = [object("Tpkg.Base"), object("Tpkg.A"), object("Tpkg.B")];
     let link = |root: &str, exe: &str| -> PathBuf {
         let out = dir.join(exe);
-        run(Command::new(sysroot.join("bin").join("leanc"))
+        run(slean_test_env::stock_linker(&sysroot, &dir)
             .arg("-o")
             .arg(&out)
             .arg(object(root))
@@ -435,7 +435,7 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
         );
     }
     let exe = dir.join("tmv");
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&object)
@@ -508,7 +508,7 @@ fn closures_capturing_nothing_are_static_and_run_as_the_c_built_ones() {
         );
     }
     let exe = dir.join("tcls");
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&object)
@@ -624,7 +624,7 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
         );
     }
     let exe = dir.join("tspec");
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&object)
@@ -717,7 +717,7 @@ fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
         );
     }
     let exe = dir.join("tsc");
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&object)
@@ -798,7 +798,7 @@ fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
     )
     .unwrap();
     let exe = dir.join("tarm");
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&object)
@@ -883,7 +883,7 @@ fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
     )
     .unwrap();
     let exe = dir.join("tkind");
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&object)
@@ -972,7 +972,7 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
         );
     }
     let exe = dir.join("tloop");
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&object)
@@ -1041,7 +1041,7 @@ fn constants_shared_without_counting_run_as_the_c_built_ones() {
     )
     .unwrap();
     let exe = dir.join("tpers");
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&object)
@@ -1333,11 +1333,10 @@ fn module_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
     (dir, exe)
 }
 
-/// spec 015 FR46: versioning duplicates at most 400 instructions of a function. A function of
-/// twelve nested bounds checks, each on another position as a parser's are, compiles to an object
-/// of tens of kilobytes (37 KB, 73 KB since its cold additions' slow calls save the values live
-/// across them in their own blocks, spec 015 FR62): versioning every check doubled the code at
-/// each depth, 4096 copies of the innermost body (Std.Http's parser took minutes to compile).
+/// spec 015 FR46: versions duplicate at most 120 instructions of a function. A function of twelve
+/// nested bounds checks, each on another position as a parser's are, compiles to an object of tens
+/// of kilobytes: a version of every check doubled the code at each depth, 4096 copies of the
+/// innermost body (Std.Http's parser took minutes to compile).
 #[test]
 fn nested_versions_stay_within_their_budget() {
     let depth = 12;
@@ -1349,7 +1348,7 @@ fn nested_versions_stay_within_their_budget() {
     let src = format!("@[noinline] def Tpkg.nest (a : ByteArray){params} : Nat :=\n  {body}\n");
     let (dir, exe) = module_object_of("nest", &src);
     let size = std::fs::metadata(&exe).unwrap().len();
-    assert!(size < 128 * 1024, "the object is {size} bytes");
+    assert!(size < 64 * 1024, "the object is {size} bytes");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1925,7 +1924,7 @@ fn reference_and_ir_outcomes(tag: &str, src: &str) -> [(Option<i32>, String, Str
         Some(&c),
     )
     .unwrap();
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&obj)
@@ -2109,7 +2108,7 @@ fn a_modules_initializer_runs_as_the_one_in_its_c() {
     let c = dir.join(".lake/build/ir/Tpkg/T.c");
     let [reference, ir] = [("reference", &c), ("ir", &obj)].map(|(name, module)| {
         let exe = dir.join(name);
-        run(Command::new(sysroot.join("bin").join("leanc"))
+        run(slean_test_env::stock_linker(&sysroot, &dir)
             .arg("-o")
             .arg(&exe)
             .arg(module)
@@ -2393,6 +2392,40 @@ def main : IO Unit := do
     assert_eq!(got, want);
 }
 
+/// spec 015 FR46, spec 047 FR17: the counts behind an operation on numbers, and behind a comparison, are left out only
+/// where the numbers are small: big ones made to be added, compared or used as an index are gone afterwards.
+#[cfg(target_os = "linux")]
+#[test]
+fn big_numbers_counted_behind_an_operation_leave_no_memory_behind() {
+    let src = r#"
+@[noinline] def sum (x y : Nat) : Nat := (x * x + y * y) % 7
+@[noinline] def below (x y : Nat) : Nat := if x * x < y * y then x % 5 else if x + y = y * 3 then 1 else 2
+@[noinline] def after (x : Nat) : Nat → Nat
+  | 0 => x % 9
+  | k + 1 => if x * 2 ≤ x + k then after (x + 1) k else after (x - 1) k
+@[noinline] def at' (a : Array Nat) (x : Nat) : Nat := (a.set! (x % 3) (x * x)).size + a[x * x % 4]!
+@[noinline] def signed (x : Int) : Int := if x * x < x + 1 then x * 3 else (x * x - x) % 11
+def pages : IO Nat := return ((← IO.FS.readFile "/proc/self/statm").splitOn " ")[1]!.toNat!
+def main : IO Unit := do
+  for x in [5, 2 ^ 64 + 3] do
+    let turn (n : Nat) := Id.run do
+      let mut s := 0
+      for i in [0:n] do
+        s := (s + sum x (x + i % 2) + below x (x + i % 3) + after x 4 + at' #[1, 2, 3, 4] x + (signed (x + i % 2)).toNat) % 1000003
+      return s
+    let warm := turn 100000
+    let before ← pages
+    let s := turn 400000
+    IO.println s!"{x} {warm} {s}"
+    let more := (← pages) - before
+    IO.println (if more < 1000 then "no more memory" else s!"{more} pages more")
+"#;
+    let [want, got] = reference_and_ir_outcomes("counted", src);
+    assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+    assert_eq!(want.1.matches("no more memory\n").count(), 2, "{want:?}");
+    assert_eq!(got, want);
+}
+
 /// spec 015 FR40: a program ends with an error where a case doesn't name the value it gets. Lean's compiler
 /// leaves out an alternative that a proof rules out, and one that a constant can't be as it's declared,
 /// whatever its initializer sets it to: here an object among scalars, a scalar among objects, and one among
@@ -2568,7 +2601,7 @@ fn calls_a_loop_does_not_reach_never_run() {
     )
     .unwrap();
     let exe = dir.join("treach");
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&object)
@@ -2699,7 +2732,7 @@ def main (args : List String) : IO Unit := do
     )
     .unwrap();
     let exe = dir.join("tstate");
-    run(Command::new(sysroot.join("bin").join("leanc"))
+    run(slean_test_env::stock_linker(&sysroot, &dir)
         .arg("-o")
         .arg(&exe)
         .arg(&object)
@@ -2767,7 +2800,7 @@ fn two_module_outcomes(
     ];
     slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
     let exe = dir.join("tmain");
-    let mut link = Command::new(sysroot.join("bin").join("leanc"));
+    let mut link = slean_test_env::stock_linker(&sysroot, &dir);
     link.arg("-o").arg(&exe).env("PATH", &path);
     for m in ["Main", "Other"] {
         let object = dir.join(format!("{m}.o"));

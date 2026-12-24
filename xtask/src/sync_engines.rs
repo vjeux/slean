@@ -26,6 +26,7 @@ pub const ENGINE_CRATES: &[&str] = &[
     "lean-obj-macros",
     "slean-driver",
     "slean-cli",
+    "slean-shared",
     "slean-olean",
     "slean-record",
     "slean-term",

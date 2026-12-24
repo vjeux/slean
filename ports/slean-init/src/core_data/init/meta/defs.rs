@@ -202,7 +202,7 @@ pub fn name_erase_suffix_q(n: Name, s: &Name) -> LOption<Name> {
         let (np, sp) = match (n.view(), s.view()) {
             (_, NameView::Anonymous) => return LOption::some(n),
             (NameView::Str { pre: p, str: a }, NameView::Str { pre: p2, str: b })
-                if a.as_str() == b.as_str() =>
+                if a.as_bytes() == b.as_bytes() =>
             {
                 (p.clone(), p2.clone())
             }
@@ -231,7 +231,7 @@ fn modify_base(n: Name, f: impl FnOnce(Name) -> Name) -> Name {
 #[lean_obj::lean_export("Lean.Name.appendAfter", symbol = "lean_name_append_after")]
 pub fn name_append_after(n: Name, suffix: LString) -> Name {
     modify_base(n, |n| match n.view() {
-        NameView::Str { pre, str } => Name::str(pre.clone(), str.clone().append(suffix.as_str())),
+        NameView::Str { pre, str } => Name::str(pre.clone(), str.clone().append_string(&suffix)),
         _ => Name::str(n, suffix),
     })
 }
@@ -240,10 +240,10 @@ pub fn name_append_after(n: Name, suffix: LString) -> Name {
 fn append_index_after_base(digits: &LString, n: Name) -> Name {
     match n.view() {
         NameView::Str { pre, str } => {
-            let s = str.clone().append("_").append(digits.as_str());
+            let s = str.clone().append("_").append_string(digits);
             Name::str(pre.clone(), s)
         }
-        _ => Name::str(n, LString::new("_").append(digits.as_str())),
+        _ => Name::str(n, LString::new("_").append_string(digits)),
     }
 }
 
@@ -264,7 +264,7 @@ pub fn name_append_index_after_lam(idx: lean_obj::Obj, n: lean_obj::Obj) -> lean
 fn append_before_base(pre: LString, n: Name) -> Name {
     match n.view() {
         NameView::Anonymous => Name::str(Name::anonymous(), pre),
-        NameView::Str { pre: p, str } => Name::str(p.clone(), pre.append(str.as_str())),
+        NameView::Str { pre: p, str } => Name::str(p.clone(), pre.append_string(str)),
         NameView::Num { pre: p, i } => Name::num(Name::str(p.clone(), pre), i.clone()),
         _ => n.clone(),
     }
@@ -325,7 +325,7 @@ fn preresolved_beq(a: &Preresolved, b: &Preresolved) -> bool {
                 && fa
                     .iter()
                     .zip(fb.iter())
-                    .all(|(x, y)| x.as_str() == y.as_str())
+                    .all(|(x, y)| x.as_bytes() == y.as_bytes())
         }
         _ => false,
     }
@@ -352,7 +352,7 @@ pub fn syntax_struct_eq(a: &Syntax, b: &Syntax) -> bool {
                     .all(|(x, y)| syntax_struct_eq(x, y))
         }
         (SyntaxView::Atom { val, .. }, SyntaxView::Atom { val: val2, .. }) => {
-            val.as_str() == val2.as_str()
+            val.as_bytes() == val2.as_bytes()
         }
         (
             SyntaxView::Ident {

@@ -32,7 +32,7 @@ fn closer_fn(c: &ParserContext, s: ParserState) -> ParserState {
 /// its trailing whitespace.
 pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let ic = input_of(c);
-    let start_pos = state_pos(&s);
+    let start_pos = s.pos().clone();
     let s = finish_comment_block(true, 1, c, s);
     if has_error(&s) {
         return s;
@@ -40,19 +40,22 @@ pub fn verso_comment_body_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let comment_end = state_pos(&s);
     let raw_end = ic.input_string().as_str().len();
-    let end_pos = input_prev(ic, input_prev(ic, comment_end)).min(raw_end);
-    let c2 = super::entries::parser_context_set_end_pos(c.clone(), pos(end_pos));
-    let block = super::doc::block_ctxt_for_doc_string(ic.file_map(), start_pos, end_pos);
-    let s = super::doc::document_fn(&block, &c2, set_pos(s, start_pos));
+    let end_pos = pos(input_prev(ic, input_prev(ic, comment_end)).min(raw_end));
+    let c2 = super::entries::parser_context_set_end_pos(c.clone(), end_pos.clone());
+    let block = super::doc::block_ctxt_for_doc_string(ic.file_map(), &start_pos, &end_pos);
+    let s = super::doc::document_fn(&block, &c2, s.with_pos(start_pos.clone()));
     let s = if !all_errors(&s).is_empty() || !input_at_end(input_of(&c2), state_pos(&s)) {
-        let s = restore(s, ini_sz, end_pos);
+        let s = restore(s, ini_sz, end_pos.clone());
         let info = SourceInfo::original(
-            mk_empty_substring_at(ic, start_pos),
-            pos(start_pos),
-            mk_empty_substring_at(ic, end_pos),
-            pos(end_pos),
+            mk_empty_substring_at(ic, &start_pos),
+            start_pos.clone(),
+            mk_empty_substring_at(ic, &end_pos),
+            end_pos.clone(),
         );
-        let s = push_syntax(s, Syntax::atom(info, input_extract(ic, start_pos, end_pos)));
+        let s = push_syntax(
+            s,
+            Syntax::atom(info, input_extract(ic, &start_pos, &end_pos)),
+        );
         let s = mk_node(
             s,
             crate::core::rt::names::name(&["Lean", "Doc", "Syntax", "parseFailure"]),

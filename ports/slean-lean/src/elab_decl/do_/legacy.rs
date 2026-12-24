@@ -1659,8 +1659,7 @@ pub fn do_seq_to_code(m: &mut ToCodeBlockM<'_>, do_elems: List<Syntax>) -> R<Cod
             if !lifted.is_nil() {
                 let mut all: Vec<Syntax> = lifted.iter().cloned().collect();
                 all.push(do_elem);
-                all.extend(do_elems_rest.iter().cloned());
-                return do_seq_to_code(m, List::from_vec(all));
+                return do_seq_to_code(m, List::from_vec_onto(all, do_elems_rest));
             }
             do_elem_to_code(m, do_elem, do_elems_rest)
         })
@@ -1738,9 +1737,7 @@ fn do_elem_to_code(
                 seq,
             ],
         );
-        let mut all = vec![expanded];
-        all.extend(do_elems.iter().cloned());
-        do_seq_to_code(m, List::from_vec(all))
+        do_seq_to_code(m, List::cons(expanded, do_elems))
     } else if name_is(&k, &K_DO_FOR) {
         tcb_with_fresh_macro_scope(m, |m| do_for_to_code(m, do_elem, do_elems))
     } else if name_is(&k, &K_DO_MATCH) {
@@ -1767,9 +1764,8 @@ fn do_elem_to_code(
         Ok(mk_seq(do_elem, &c))
     } else if name_is(&k, &K_DO_NESTED) {
         let nested_do_seq = arg(&do_elem, 1);
-        let mut all: Vec<Syntax> = get_do_seq_elems(nested_do_seq).iter().cloned().collect();
-        all.extend(do_elems.iter().cloned());
-        do_seq_to_code(m, List::from_vec(all))
+        let nested = get_do_seq_elems(nested_do_seq).iter().cloned().collect();
+        do_seq_to_code(m, List::from_vec_onto(nested, do_elems))
     } else if name_is(&k, &K_DO_EXPR) {
         let term = arg(&do_elem, 0);
         if do_elems.is_nil() {
@@ -4037,11 +4033,6 @@ fn mut_rebinds(m: &mut ToCodeBlockM<'_>, pattern: &Syntax) -> R<Vec<Syntax>> {
         .collect())
 }
 
-fn with_elems(mut first: Vec<Syntax>, rest: &List<Syntax>) -> List<Syntax> {
-    first.extend(rest.iter().cloned());
-    List::from_vec(first)
-}
-
 /// `ToCodeBlock.doLetArrowToCode doLetArrow doElems`.
 #[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doLetArrowToCode", boxed)]
 pub fn do_let_arrow_to_code(
@@ -4123,7 +4114,7 @@ pub fn do_let_arrow_to_code(
                         let_,
                     ],
                 );
-                do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems))
+                do_seq_to_code(m, List::from_vec_onto(aux_do_elems(&aux), do_elems.clone()))
             });
             return aux;
         }
@@ -4147,7 +4138,7 @@ pub fn do_let_arrow_to_code(
                 q_match_else(&q, Some(&do_let_arrow), discr, pattern, cont_seq, else_seq),
             ],
         );
-        return do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems));
+        return do_seq_to_code(m, List::from_vec_onto(aux_do_elems(&aux), do_elems.clone()));
     }
     tcb_throw_error(m, text("unexpected kind of `do` declaration"))
 }
@@ -4176,7 +4167,7 @@ pub fn do_let_else_to_code(
     // `(doElem| match $val:term with | $pattern:term => $contSeq | _ => $elseSeq)`
     let q = crate::elab_decl::quote::Q::of_core(m.inner().inner().inner().ctx());
     let aux = q_match_else(&q, None, val, pattern, cont_seq, else_seq);
-    do_seq_to_code(m, with_elems(vec![aux], &do_elems))
+    do_seq_to_code(m, List::from_vec_onto(vec![aux], do_elems.clone()))
 }
 
 /// `ToCodeBlock.doReassignArrowToCode doReassignArrow doElems` (`doIdDecl <|> doPatDecl`).
@@ -4219,7 +4210,7 @@ pub fn do_reassign_arrow_to_code(
             )],
         );
         let aux = q_do_of(&q, vec![let_r, reassign]);
-        return do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems));
+        return do_seq_to_code(m, List::from_vec_onto(aux_do_elems(&aux), do_elems.clone()));
     }
     if name_is(&dk, &QK_DO_PAT_DECL) {
         let (pattern, opt_type, do_elem, opt_else) =
@@ -4251,7 +4242,7 @@ pub fn do_reassign_arrow_to_code(
                     &q,
                     vec![q_let_discr(&q, None, ty.clone(), do_elem.clone()), reassign],
                 );
-                do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems))
+                do_seq_to_code(m, List::from_vec_onto(aux_do_elems(&aux), do_elems.clone()))
             });
             return aux;
         }
@@ -4640,7 +4631,7 @@ pub fn do_for_to_code(
                 ],
             );
             let aux = q_do_items(&q, vec![(let_s, false), (for_, false)]);
-            do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems))
+            do_seq_to_code(m, List::from_vec_onto(aux_do_elems(&aux), do_elems.clone()))
         });
     }
     let df = do_for.clone();
@@ -4796,7 +4787,7 @@ pub fn do_for_to_code(
                     (mtch, false),
                 ],
             );
-            return do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems));
+            return do_seq_to_code(m, List::from_vec_onto(aux_do_elems(&aux), do_elems.clone()));
         }
         let term = for_in(
             with_h(vec![x.clone()], id("r")),
@@ -4824,7 +4815,7 @@ pub fn do_for_to_code(
                 (q_reassign_pat(&q, uvars_tuple, id("r")), false),
             ],
         );
-        do_seq_to_code(m, with_elems(aux_do_elems(&aux), &do_elems))
+        do_seq_to_code(m, List::from_vec_onto(aux_do_elems(&aux), do_elems.clone()))
     })
 }
 
@@ -5051,9 +5042,8 @@ pub fn do_try_to_code(
     let do_elems_new = tcb_macro(m, move |c, st| {
         match_nested_term_result(t2.clone(), &uv, a, r, bc, c, st)
     })?;
-    let mut all: Vec<Syntax> = do_elems_new.iter().cloned().collect();
-    all.extend(do_elems.iter().cloned());
-    do_seq_to_code(m, List::from_vec(all))
+    let new = do_elems_new.iter().cloned().collect();
+    do_seq_to_code(m, List::from_vec_onto(new, do_elems))
 }
 
 // ---- `expandNestedAction` (`StateT (List Syntax) M`). ----

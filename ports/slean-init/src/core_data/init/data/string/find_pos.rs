@@ -8,7 +8,7 @@ use lean_types::init::data::string::defs::{Slice, SlicePos};
 /// The largest valid position at most `i` (`posLE`): a character's first byte, or the end.
 fn pos_le(b: &[u8], i: usize) -> usize {
     let mut i = i.min(b.len());
-    while i < b.len() && i > 0 && (b[i] & 0xC0) == 0x80 {
+    while i < b.len() && i > 0 && !slean_base::utf8::starts(b[i]) {
         i -= 1;
     }
     i

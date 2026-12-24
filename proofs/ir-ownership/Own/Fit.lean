@@ -127,21 +127,21 @@ theorem fit_split (h : Fit P s Hv H' e e' F top W α) {a} (ha : a < s.p.objs.len
     | @base t hb =>
       rw [St.get_push, len] at hb
       refine ⟨fun hl => ?_, fun e1 => ?_⟩
-      · rw [ite_eq_right (by omega)] at hb
+      · rw [if_neg (by omega)] at hb
         by_cases e2 : t = a
         · subst e2; rw [St.get_setObj_same _ hl] at hb; exact hle m hm hb
         · rw [St.get_setObj_ne _ e2] at hb; exact .base hb
-      · rw [ite_eq_left e1] at hb; exact hle n hn hb
+      · rw [if_pos e1] at hb; exact hle n hn hb
     | @lent t l hl _ ih =>
       rw [St.get_push, len] at hl
       refine ⟨fun h1 => ?_, fun e1 => ?_⟩
-      · rw [ite_eq_right (by omega)] at hl
+      · rw [if_neg (by omega)] at hl
         have hl' : l ∈ (s.p.get t).lenders := by
           by_cases e2 : t = a
           · subst e2; rw [St.get_setObj_same _ h1] at hl; exact hl
           · rw [St.get_setObj_ne _ e2] at hl; exact hl
         exact .lent hl' (ih.1 (lenders_lt hs t h1 l hl'))
-      · rw [ite_eq_left e1] at hl
+      · rw [if_pos e1] at hl
         exact .lent hl (ih.1 (lenders_lt hs a ha l hl))
   have copy : ∀ {m n : Nat}, m ≤ (s.p.get a).own → n ≤ (s.p.get a).own →
       ObjOk Hv F W.rest (upd α s.p.objs.length (α a)) ((s.p.setObj a { s.p.get a with own := m }).push { s.p.get a with own := n })

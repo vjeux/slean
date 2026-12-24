@@ -18,10 +18,15 @@ fn join_sep(xs: Vec<Format>, sep: &Format) -> Format {
 /// `String.toFormat s`: the lines of `s` joined by `Format.line`.
 #[lean_obj::lean_export("String.toFormat")]
 pub fn string_to_format(s: LString) -> Format {
+    let mut at = 0;
     let lines: Vec<Format> = s
         .as_str()
         .split('\n')
-        .map(|l| Format::text(LString::new(l)))
+        .map(|l| {
+            let from = at;
+            at += l.len() + 1;
+            Format::text(s.part(from, from + l.len()))
+        })
         .collect();
     join_sep(lines, &Format::line())
 }

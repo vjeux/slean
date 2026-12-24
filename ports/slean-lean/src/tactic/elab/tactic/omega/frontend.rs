@@ -430,13 +430,12 @@ fn processed_insert(set: HashSet<Expr>, e: Expr) -> HashSet<Expr> {
 
 /// The facts a new linear combination brings, minus the processed ones, before `facts`.
 fn new_facts(p: &MetaProblem, facts: &List<Expr>) -> List<Expr> {
-    let mut v: Vec<Expr> = facts
+    let new = facts
         .iter()
         .filter(|f| !processed_contains(p.processed_facts(), f))
         .cloned()
         .collect();
-    v.extend(p.facts().iter().cloned());
-    List::from_vec(v)
+    List::from_vec_onto(new, p.facts().clone())
 }
 
 fn lc_string(lc: &lean_types::init::omega::linear_combo::LinearCombo) -> String {

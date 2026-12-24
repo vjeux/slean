@@ -70,7 +70,7 @@ impl Built {
                 .current_dir(&dir));
         }
         let link = |main: &str, exe: &str| {
-            run(tool("leanc")
+            run(slean_test_env::stock_linker(&sysroot, &dir)
                 .args(["-O2", "-o", exe, main, "Beside.o", "own.o"])
                 .current_dir(&dir));
             dir.join(exe)

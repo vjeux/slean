@@ -22,6 +22,7 @@ use slean_base::sync::atomic::{AtomicU64, Ordering};
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_base::toolchain::Toolchain;
 use slean_rt_core::curry::curry;
+use slean_rt_core::init_did::Did;
 use std::cell::{Cell, RefCell, UnsafeCell};
 use std::ffi::c_void;
 use std::mem::ManuallyDrop;
@@ -29,6 +30,7 @@ use std::mem::ManuallyDrop;
 use crate::abi::{self, Obj};
 use crate::code::*;
 use crate::decode::{Decoder, View};
+use crate::initialized::{self, InitRan};
 use crate::name::{Name, Owner};
 use crate::native::{self, Entry, Kind, Native};
 
@@ -452,6 +454,11 @@ pub trait Env {
     }
     /// `getRegularInitFnNameFor?`.
     fn regular_init_fn_name(&self, f: &Name) -> Option<Name>;
+    /// spec 015 FR101: the modules that it imports, for whoever compares them with another build of one; `None` where
+    /// nothing says which they are.
+    fn builds(&self) -> Option<Arc<dyn initialized::Builds>> {
+        None
+    }
     /// `getSorryDep`.
     fn sorry_dep(&self, f: &Name) -> Option<Name>;
     /// Called once for each new interpreter, as `with_interpreter` and the interpreter's
@@ -1099,27 +1106,6 @@ fn session_value(i: &Interp, f: FnId) -> u64 {
     v
 }
 
-/// Values of `[init]` declarations without native code, set by [`run_init`] (`g_init_globals`), by
-/// the session that ran the initializer (spec 044 FR5: 0 outside any session) and declaration, which says whose it is
-/// ([`Env::whose`]): two modules can each have one of a name.
-fn init_globals() -> &'static RwLock<FxMap<(u64, FnId), usize>> {
-    static C: OnceLock<RwLock<FxMap<(u64, FnId), usize>>> = OnceLock::new();
-    C.get_or_init(Default::default)
-}
-
-/// The value [`run_init`] stored for the function `f` of `env`: the bound session's, else the one stored outside any
-/// session.
-fn init_global(env: &dyn Env, f: FnId) -> Option<usize> {
-    let g = init_globals().read().unwrap();
-    if g.is_empty() {
-        return None;
-    }
-    let (f, s) = (env.whose(f), abi::session_id());
-    g.get(&(s, f))
-        .or_else(|| if s != 0 { g.get(&(0, f)) } else { None })
-        .copied()
-}
-
 /// Forgets the constants compiled code read in the session `session` ([`session_const_under`]): they stay as long as
 /// it does, and whoever reads one next computes it again.
 fn forget_session_consts(session: u64) {
@@ -1140,10 +1126,7 @@ fn forget_session_consts(session: u64) {
 /// 90 s).
 pub fn forget_session(session: u64) {
     if session != 0 {
-        init_globals()
-            .write()
-            .unwrap()
-            .retain(|k, _| k.0 != session);
+        initialized::forget_session(session);
         forget_session_consts(session);
         // released once the map is not locked any more (the environment's objects are freed then)
         let env = session_envs().write().unwrap().remove(&session);
@@ -3134,14 +3117,15 @@ impl Interp {
                 // SAFETY: a value of the library's constant, which the session holds.
                 return Ok(unsafe { self.cache_const(f, o as Obj, t) });
             }
-        } else if let Some(o) = init_global(&*self.env, f) {
-            // Persistent, so no `inc` needed.
-            // SAFETY: a value stored by `run_init`.
-            return Ok(if t.is_scalar() {
-                unsafe { unbox_t(o as Obj, t) }
-            } else {
-                o as u64
-            });
+        } else if let Some(given) = initialized::given(&*self.env, code) {
+            return match given {
+                // SAFETY: a value that `run_init` stored, persistent or the session's.
+                Ok(o) => Ok(unsafe { self.cache_const(f, o as Obj, t) }),
+                Err(why) => Err(fail(format!(
+                    "cannot evaluate `[init]` declaration '{}': {why}",
+                    code.name.display_cpp()
+                ))),
+            };
         }
         let (code, native) = self.slot(f)?;
         // SAFETY: a symbol of a constant is the variable holding it, of type `t`.
@@ -3449,46 +3433,78 @@ pub fn run_action(interp: &Interp, decl: FnId) -> Obj {
     }
 }
 
+/// spec 015 FR101: what ran of the initializers of the constant `decl` that the environment of `interp` has, in the bound
+/// session or outside any. (One with native code has its value in its variable, and isn't asked for: `Its`.)
+pub fn init_ran(interp: &Interp, decl: FnId) -> InitRan {
+    let ran = interp.catch(|| {
+        let (code, native) = interp.slot(decl)?;
+        Ok(match native {
+            Some(_) => InitRan::Its,
+            None => initialized::has_run(&*interp.env, code),
+        })
+    });
+    ran.unwrap_or(InitRan::Not(Did::default()))
+}
+
+/// What [`run_init`] asks of the process it runs in.
+pub struct InitHooks<'a> {
+    /// What the initializer did so far.
+    pub did: &'a dyn Fn() -> Did,
+    /// What an `IO.Error` (borrowed) says.
+    pub said: &'a dyn Fn(Obj) -> String,
+}
+
 /// Runs the initializer `init_decl` of `decl` and stores its value for global access
 /// (`run_init`). Returns an `IO Unit` result.
-pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
+pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId, hooks: &InitHooks<'_>) -> Obj {
+    // spec 015 FR101: keeps what it gave the constant, which has no native code (the session's end forgets it,
+    // [`forget_session`])
+    let note = |gave| {
+        let code = &interp.st().slots.get(decl).expect("looked up before").code;
+        initialized::note(&*interp.env, code, &name_of(init_decl), gave, (hooks.did)());
+    };
+    let without_native = Cell::new(false);
     let r = interp.catch(|| {
         // SAFETY: boxed-ABI call and IO results.
         unsafe {
+            let (code, native) = interp.slot(decl)?;
+            without_native.set(native.is_none());
             let mut args = [abi::lean_io_mk_world()];
             let r = interp.call_boxed(init_decl, &mut args)?;
             Ok(if abi::lean_io_result_is_ok(r) {
                 let o = abi::lean_io_result_get_value(r);
-                let (code, native) = interp.slot(decl)?;
-                let session = abi::session_id();
                 match native {
                     Some(n) => {
                         abi::lean_mark_persistent(o);
                         set_variable(n.addr, code.ret, o);
                     }
-                    // (the map forgets it when the session ends, [`forget_session`]. The first value stays, as in stock
-                    // Lean's `g_init_globals->insert`: `runInit` is anybody's to call)
                     None => {
                         abi::lean_inc(o);
                         give_to_session(o);
-                        let decl = interp.env.whose(decl);
-                        let mut values = init_globals().write().unwrap();
-                        values.entry((session, decl)).or_insert(o as usize);
+                        note(Ok(o as usize));
                     }
                 }
                 abi::lean_dec_ref(r);
                 abi::lean_io_result_mk_ok(abi::lean_box(0))
             } else {
+                if native.is_none() {
+                    note(Err((hooks.said)(abi::lean_ctor_get(r, 0))));
+                }
                 r
             })
         }
     });
     match r {
         Ok(r) => r,
-        // SAFETY: building an IO error.
-        Err(msg) => unsafe {
-            abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&msg)))
-        },
+        Err(msg) => {
+            if without_native.get() {
+                note(Err(msg.clone()));
+            }
+            // SAFETY: building an IO error.
+            unsafe {
+                abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&msg)))
+            }
+        }
     }
 }
 

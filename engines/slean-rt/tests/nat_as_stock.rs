@@ -4,6 +4,7 @@
 
 // This crate's C entries, which the core's inline arithmetic calls.
 use lean_obj::{Int, Nat};
+use slean_base::number::{Integer, Natural};
 use slean_rt::nat as n;
 use std::fmt::Write;
 
@@ -91,8 +92,85 @@ fn si(a: &Int) -> String {
     }
 }
 
+/// A number of either sign, with whether it is an object.
+fn signed(a: &Nat) -> String {
+    let i = Integer::new(a.is_below_zero(), a.into());
+    format!("{i}{}", if a.limbs().is_some() { "b" } else { "" })
+}
+
+/// spec 010 FR87: what the operations make of numbers of which one is below zero, or an object although it's small, as
+/// `unsafe` code can make them.
+fn below_zero(out: &mut String) {
+    let small = [5, 7, (1 << 63) - 1].map(|n: u64| Nat::object_of(&Natural::from(n).into()));
+    let numbers = [
+        vec![(1 << 31) + 5],
+        vec![1 << 63],
+        vec![(1 << 63) + 1],
+        vec![0, 1],
+        vec![3, 64],
+        vec![u64::MAX, u64::MAX],
+        vec![9, 8, 7, 6, 5],
+    ]
+    .map(|m| Nat::with_sign(&Integer::new(true, Natural::from_limbs(m))));
+    let numbers: Vec<Nat> = small.into_iter().chain(numbers).collect();
+    let all: Vec<Nat> = numbers.iter().cloned().chain(values()).collect();
+    for a in &numbers {
+        let _ = writeln!(
+            out,
+            "{}: succ {} log2 {} repr {a} digits {} {a:x} u8 {} u64 {} usize {}",
+            signed(a),
+            signed(&n::big_succ(a)),
+            n::log2(a),
+            a.to_digits(),
+            n::uint8_of_big_nat(a),
+            n::uint64_of_big_nat(a),
+            n::usize_of_big_nat(a)
+        );
+        for b in &all {
+            for (x, y) in [(a, b), (b, a)] {
+                let _ = writeln!(
+                    out,
+                    "{} {}: add {} mul {} div {} mod {} land {} lor {} xor {} gcd {} eq {} le {} lt {} sub {}",
+                    signed(x),
+                    signed(y),
+                    signed(&n::big_add(x, y)),
+                    signed(&n::big_mul(x, y)),
+                    signed(&n::big_div(x, y)),
+                    signed(&n::big_mod(x, y)),
+                    signed(&n::big_land(x, y)),
+                    signed(&n::big_lor(x, y)),
+                    signed(&n::big_xor(x, y)),
+                    signed(&n::gcd(x, y)),
+                    n::big_eq(x, y),
+                    n::big_le(x, y),
+                    n::big_lt(x, y),
+                    match x.limbs() {
+                        Some(_) => signed(&n::big_sub(x, y)),
+                        None => "-".into(),
+                    }
+                );
+            }
+        }
+        for s in [0usize, 1, 5, 63, 64, 65, 130] {
+            let s_ = Nat::small(s);
+            let _ = writeln!(
+                out,
+                "{} shift {s}: left {} right {}",
+                signed(a),
+                signed(&n::shiftl(a, &s_)),
+                signed(&n::big_shiftr(a, &s_))
+            );
+        }
+        for e in [0usize, 1, 2, 3, 17] {
+            let e_ = Nat::small(e);
+            let _ = writeln!(out, "{} ^ {e}: {}", signed(a), signed(&n::pow(a, &e_)));
+        }
+    }
+}
+
 fn render() -> String {
     let mut out = String::new();
+    below_zero(&mut out);
     let vs = values();
     for a in &vs {
         let big = a.limbs().is_some();
@@ -234,7 +312,8 @@ fn render() -> String {
     out
 }
 
-/// spec 010 FR2: the safe `Nat` and `Int` functions give what stock Lean's give, objects where those are objects.
+/// spec 010 FR2, FR87: the safe `Nat` and `Int` functions give what stock Lean's give, objects where those are objects, with
+/// numbers below zero as with others.
 #[test]
 fn nats_are_as_in_stock_lean() {
     slean_test_env::as_in_stock("engines/slean-rt/tests/stock/nats.lean", &render());

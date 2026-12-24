@@ -50,8 +50,13 @@ fn is_explicit(bi: BinderInfo) -> bool {
 
 /// `tactic.hygienic.get (← getOptions)` (default `true`).
 fn hygienic(m: &MetaM<'_>) -> bool {
+    is_hygienic(m.options())
+}
+
+/// `tactic.hygienic.get opts`.
+pub fn is_hygienic(opts: &lean_types::lean::data::options::Options) -> bool {
     crate::data::data::options::get(
-        m.options(),
+        opts,
         crate::lean_globals::lean::meta::tactic::intro::TACTIC_HYGIENIC.get(),
     )
 }

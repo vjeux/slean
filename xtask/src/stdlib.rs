@@ -7,40 +7,33 @@
 //! `lib/temp` holds one `.c` per module). The runtime is slean-rt: none of Lean's C++ is linked
 //! (CaDiCaL and Lean's bindings to it come from slean-cadical, spec 028 DEC-3).
 
+use crate::platform::{Platform, is_elsewhere, made_for};
+use crate::training;
 use crate::util::{self, Args};
 use slean_oracle::process;
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{Read as _, Seek as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
 
-/// macOS (spec 035 FR7): the oldest release slean's binaries run on, the stock toolchain's (its
+/// What C is compiled with for macOS (spec 035 FR7): the oldest release slean's binaries run on, the stock toolchain's (its
 /// `lean` says `minos 11.0`) and rustc's default for aarch64-apple-darwin, so C and Rust objects
 /// agree (clang otherwise targets the running macOS); and globals without an initializer as real
 /// definitions, as on Linux: Apple's clang makes `lean_object* x;` a common symbol, which has no
 /// section, so a ported module's original kept it unaliased and slean stopped at startup on
 /// "the original of l_Lean_Parser_mkInputContext___auto__1 ... is not linked".
-const MACOS_MIN: &[&str] = if cfg!(target_vendor = "apple") {
-    &["-mmacosx-version-min=11.0", "-fno-common"]
-} else {
-    &[]
-};
-
-/// The Rust target triple for a supported `(os, arch)` pair (spec 035 FR3, FR7, FR11).
-const fn host_target_for(os: &str, arch: &str) -> &'static str {
-    match (os.as_bytes(), arch.as_bytes()) {
-        (b"macos", b"aarch64") => "aarch64-apple-darwin",
-        (b"macos", b"x86_64") => "x86_64-apple-darwin",
-        (b"linux", b"aarch64") => "aarch64-unknown-linux-gnu",
-        (b"windows", b"x86_64") => "x86_64-pc-windows-gnullvm",
-        _ => "x86_64-unknown-linux-gnu",
+fn macos_min() -> &'static [&'static str] {
+    match made_for().is_mac() {
+        true => &["-mmacosx-version-min=11.0", "-fno-common"],
+        false => &[],
     }
 }
 
-/// The target an `--asan`, `--lto` or PGO build names explicitly (so that its RUSTFLAGS stay off
-/// build scripts and procedural macros).
-pub(crate) const HOST_TARGET: &str = host_target_for(std::env::consts::OS, std::env::consts::ARCH);
+/// The target that an `--asan`, `--lto` or PGO build, and one for another platform, names explicitly (so that its RUSTFLAGS
+/// stay off build scripts and procedural macros).
+pub(crate) fn target() -> &'static str {
+    made_for().triple()
+}
 
 /// macOS (spec 035 FR7): upstream LLVM `clang` (used for PGO so C matches rustc's LLVM version)
 /// does not implicitly discover the Xcode SDK like Apple's `/usr/bin/clang` wrapper; resolve
@@ -80,13 +73,13 @@ fn cc_command(cc: &str) -> Command {
 /// to `11.0`, while `x86_64-apple-darwin` rustc defaults to `10.12` and would otherwise disagree
 /// with C objects compiled with `-mmacosx-version-min=11.0`.
 fn apply_macos_deployment_target(cmd: &mut Command) {
-    if cfg!(target_vendor = "apple") && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none() {
+    if made_for().is_mac() && std::env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none() {
         cmd.env("MACOSX_DEPLOYMENT_TARGET", "11.0");
     }
 }
 
 pub const USAGE: &str =
-    "  slean [--out DIR] [--jobs N] [--memcheck | --asan] [--library-from-source]
+    "  slean [--out DIR] [--jobs N] [--memcheck | --asan] [--library-from-source] [--every-platform] [--platform P]
       `cargo build -p slean-cli --bin slean` (the `gate` profile, or `release` with --lto): the
       multi-call binary (spec 004 FR26), every tool in one, linked with no compiled Lean code at
       all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
@@ -111,15 +104,14 @@ pub const USAGE: &str =
       earlier core layout: a layout bump changes what a core holds, not whether it reads),
       instead of building the library; the smoke check builds the exact core when it fails with
       one.
-      --shared-only links slean's libleanshared into --out DIR and assembles no toolchain: what a
-      non-PIC build (thin LTO, PGO) takes that library from, built beside it (spec 035 FR10). --library-from
-      TOOLCHAIN installs the library another toolchain of the same sources built from source (its
+      --library-from TOOLCHAIN installs the library another toolchain of the same sources built from source (its
       modules' `.slean` and `.ilean`, the static archives): --pgo's optimized build takes its
       instrumented build's that way, in place of building it again.
       No `.ir` and no C (spec 002 FR28-FR30, DEC-15): every symbol the binary calls is Rust's.
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
       the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
-      Linux only: Mach-O executables on Apple Silicon are position-independent).
+      Linux only: Mach-O executables on Apple Silicon are position-independent). On Linux their
+      libleanshared is a build of its own beside, the package slean-shared with the same profile (spec 035 FR10).
       Profile-guided optimization (thin LTO): --pgo-generate builds target/slean-pgo-gen-toolchain
       instrumented (its lean only; raw profiles where LLVM_PROFILE_FILE says); --pgo-use FILE
       builds target/slean-pgo-toolchain with a merged profile, one that was trained on these sources
@@ -131,6 +123,12 @@ pub const USAGE: &str =
       The thin-LTO builds have no debug info (the `release` profile); --debuginfo (with --lto
       or --pgo) builds them with line tables (`release-debug`, for perf annotate or a symbolized
       backtrace), as are the --memcheck and --asan builds.
+      Another platform's toolchain (spec 035 FR42), on x86-64 Linux: --library-from-source --every-platform also compiles
+      libInit.a and libStd.a from the library's IR for each other platform of a release, into the toolchain's
+      platforms/P; --platform P --library-from that toolchain (with --lto, --pgo-generate, --pgo-use FILE or none) then
+      compiles and links slean for P with what xtask/src/kit.rs names, in target/elsewhere-P, and puts P's archives
+      beside the library: target/slean-P-toolchain, or target/slean-pgo-gen-P-toolchain and target/slean-pgo-P-toolchain. For
+      macOS it takes the C libraries of `release c-libraries` out of ~/.cache/slean/release-deps.
 ";
 
 fn mtime(p: &Path) -> Option<SystemTime> {
@@ -173,6 +171,7 @@ const SLEAN_FLAGS: &[&str] = &[
     "pgo-use",
     "library-src",
     "library-from",
+    "platform",
 ];
 
 /// The switches `cargo xtask slean` takes. None links Lean's compiled `.ir` (spec 002 FR30, DEC-15:
@@ -188,21 +187,16 @@ const SLEAN_SWITCHES: &[&str] = &[
     "debuginfo",
     "library-from-source",
     "core-of-any-compiler",
-    "shared-only",
+    "every-platform",
 ];
 
 /// `cargo xtask slean`'s arguments, checked.
 fn slean_args(raw: &[String]) -> Result<Args, String> {
     let args = Args::parse(raw.iter().cloned(), SLEAN_FLAGS)?;
     args.check(&[SLEAN_FLAGS, SLEAN_SWITCHES].concat())?;
-    let cores = [
-        args.has("shared-only"),
-        args.has("library-from-source"),
-        args.value("library-from").is_some(),
-    ];
-    if cores.iter().filter(|c| **c).count() > 1 {
+    if args.has("library-from-source") && args.value("library-from").is_some() {
         return Err(
-            "--library-from-source and --library-from each say where the core comes from, and --shared-only makes none: one at most"
+            "--library-from-source and --library-from each say where the core comes from: one at most"
                 .into(),
         );
     }
@@ -213,6 +207,25 @@ fn slean_args(raw: &[String]) -> Result<Args, String> {
 pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw: Vec<String> = args.collect();
     let args = slean_args(&raw)?;
+    if let Some(platform) = args.value("platform") {
+        crate::platform::make_for(platform)?;
+    }
+    // spec 035 FR42: nothing of another platform's runs here, so its core is one that was built here.
+    let runs_it = ["pgo", "memcheck", "asan", "library-from-source"];
+    if is_elsewhere() && runs_it.iter().any(|f| args.has(f)) {
+        return Err(format!(
+            "--platform {}: a program for it doesn't run here: no --{} (spec 035 FR42)",
+            made_for().informal(),
+            runs_it.join(", --")
+        ));
+    }
+    if is_elsewhere() && args.value("library-from").is_none() {
+        return Err(format!(
+            "--platform {}: --library-from a toolchain of this machine's that was built with --library-from-source \
+             --every-platform (spec 035 FR42)",
+            made_for().informal()
+        ));
+    }
     if let Some(v) = args.value("lean-version") {
         let pin = crate::lean_src::source_tarball_for(v)?;
         if pin.version != crate::lean_src::DEFAULT_LEAN_VERSION {
@@ -245,26 +258,33 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             "--runtime: slean-rt is the only runtime (Lean's C++ runtime was removed)".into(),
         );
     }
-    let features: &[&str] = &["--features", "slean-runtime"];
+    let features: &[&str] = match args.has("every-platform") {
+        true => &["--features", "slean-runtime,every-platform"],
+        false => &["--features", "slean-runtime"],
+    };
+    if args.has("every-platform") && !args.has("library-from-source") {
+        return Err("--every-platform goes with --library-from-source, which makes the archives (spec 035 FR42)".into());
+    }
     // spec 040 FR19: the build stamp goes first, so a build that fails anywhere below leaves a
     // toolchain the oracle refuses; it is written last.
     let root = util::repo_root();
-    let tc_name = if memcheck {
-        "target/slean-memcheck-toolchain".to_string()
+    let kind = if memcheck {
+        "-memcheck"
     } else if asan {
-        "target/slean-asan-toolchain".to_string()
+        "-asan"
     } else if pgo == Pgo::Generate {
-        "target/slean-pgo-gen-toolchain".to_string()
+        "-pgo-gen"
     } else if pgo != Pgo::Off {
-        "target/slean-pgo-toolchain".to_string()
+        "-pgo"
     } else {
-        "target/slean-toolchain".to_string()
+        ""
     };
+    let tc_name = format!("target/slean{kind}{}-toolchain", of_platform());
     // spec 035 FR10: a non-PIC build (spec 004 FR22: thin LTO and PGO on x86-64 Linux) — and any
     // Linux thin-LTO/PGO executable build (e.g. aarch64 Linux, where LLVM relaxes executable
     // `thread_local!` to `R_AARCH64_TLSLE_*` local-exec TLS) — cannot link its objects into a
-    // shared library, so its libleanshared is the gate build's of the same sources (PIC), built
-    // beside it; PGO's instrumented toolchain, which only trains, keeps the stock libraries.
+    // shared library, so its libleanshared is a build of its own ([`OwnShared`]); PGO's
+    // instrumented toolchain, which only trains, has none.
     let nonpic = binary_rustflags(
         toolchain_profile(
             args.has("lto") || pgo != Pgo::Off,
@@ -284,31 +304,29 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         pgo == Pgo::Generate,
         memcheck || asan,
     );
-    let pic_shared = (shared_mode == SharedFrom::PicGate)
-        .then(|| PicShared::start(&args, &root, &cargo))
-        .transpose()?;
     let toolchain_dir = root.join(tc_name);
-    let shared_only = args.has("shared-only");
+    let _ = std::fs::remove_file(toolchain_dir.join(util::BUILD_STAMP));
     // The previous toolchain goes first: a build that fails below leaves none behind, so the
     // oracle cannot run an old binary as if it were this tree's.
-    if !shared_only && toolchain_dir.exists() {
-        let _ = std::fs::remove_file(toolchain_dir.join(util::BUILD_STAMP));
+    if toolchain_dir.exists() {
         std::fs::remove_dir_all(&toolchain_dir)
             .map_err(|e| format!("{}: {e}", toolchain_dir.display()))?;
     }
     // A memcheck or PGO build has its own Cargo target directory and toolchain, beside the
     // normal ones.
-    let target = root.join(if memcheck {
-        "target/memcheck"
+    let target = if memcheck {
+        root.join("target/memcheck")
     } else if asan {
-        "target/asan"
+        root.join("target/asan")
+    } else if is_elsewhere() {
+        elsewhere_target(&root)
     } else if pgo == Pgo::Generate {
-        "target/pgo-gen"
+        root.join("target/pgo-gen")
     } else if pgo != Pgo::Off {
-        "target/pgo"
+        root.join("target/pgo")
     } else {
-        "target"
-    });
+        root.join("target")
+    };
     // The profile (spec 004 FR18, DEC-5): `gate` (no LTO, relinks in seconds) for a look while
     // working; `release` (thin LTO, no debug info) with --lto, as the full check takes it, and for the PGO variants,
     // whose numbers and baselines come from it; `release-debug` (`release` with line
@@ -322,14 +340,15 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // The binaries' own codegen flags (spec 004 FR21, FR22), under an explicit target so that
     // they stay off build scripts and procedural macros.
     let codegen = binary_rustflags(profile, memcheck || asan, &pgo, asan);
+    let target_name = self::target();
     let features: Vec<&str> = if memcheck {
         vec!["--features", "slean-runtime,memcheck"]
     } else if asan {
         // an explicit target keeps the sanitizer off build scripts and procedural macros
-        vec!["--features", "slean-runtime,asan", "--target", HOST_TARGET]
-    } else if !codegen.is_empty() || cfg!(windows) {
+        vec!["--features", "slean-runtime,asan", "--target", target_name]
+    } else if !codegen.is_empty() || made_for().is_windows() || is_elsewhere() {
         let mut f = features.to_vec();
-        f.extend(["--target", HOST_TARGET]);
+        f.extend(["--target", target_name]);
         f
     } else {
         features.to_vec()
@@ -380,24 +399,18 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // hold bitcode without symbol tables, so an LTO build reads the `gate` profile's.
     // spec 002 FR28/FR29: no compiled Lean code is linked: the Rust crates' symbols matter only
     // to Windows' symbol table.
-    let rust_symbols = if !cfg!(windows) {
+    let rust_symbols = if !made_for().is_windows() {
         BTreeSet::new()
     } else {
         let mut scan: Vec<String> = toolchain_cargo_args("gate", &features, &LIBRARIES);
         // A build with its own codegen flags (thin LTO, PGO) reads the normal build's libraries (the
-        // same symbols, nothing compiled twice): no explicit target, no codegen flags, the normal
-        // target directory and link-argument file.
+        // same symbols, nothing compiled twice): no codegen flags, the normal target directory and link-argument file.
         // The gate build's only codegen flag is the no-op `--cfg slean_no_crosscheck` (FR27): its
         // libraries are the binaries' own, so the scan builds them under the binaries' target and
         // flags, and the binaries' build below compiles none of them again.
         let mirror = scan_mirrors_binaries(&codegen, asan);
         let (scan_target, scan_link) = if !codegen.is_empty() && !mirror {
-            if !cfg!(windows)
-                && let Some(i) = scan.iter().position(|a| a == "--target")
-            {
-                scan.drain(i..i + 2);
-            }
-            let normal = root.join("target/slean");
+            let normal = root.join(format!("target/slean{}", of_platform()));
             (target.clone(), normal.join("link-args.txt"))
         } else {
             (target.clone(), base_link.clone())
@@ -422,6 +435,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .args(&scan)
             .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
             .env("CARGO_TARGET_DIR", &scan_target)
+            .envs(crate::kit::variables()?)
             // The gate builds' value, which the libraries see: the build scripts of slean-frontend,
             // the tools' `main` packages and slean-leanir set their `cfg(..._linked)` when
             // SLEAN_INTERNAL_LINK_ARGS is set; slean-cli's, which reads it, runs with the binary only.
@@ -452,13 +466,13 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // bindings), so that its first link already PROVIDEs them.
     if pgo == Pgo::Generate {
         let mine = out.join("gate-unresolved.txt");
-        let normal = root.join("target/slean/gate-unresolved.txt");
+        let normal = root.join(format!("target/slean{}/gate-unresolved.txt", of_platform()));
         if !mine.exists() && normal.exists() {
             std::fs::copy(&normal, &mine).map_err(|e| format!("{}: {e}", mine.display()))?;
         }
     }
     let link_file = if traps {
-        gate_link_files(&cc_for_trap(&args), &base_link)?
+        gate_link_files(&cc_for_trap(&args)?, &base_link)?
     } else {
         base_link.clone()
     };
@@ -469,24 +483,25 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // macOS, FR7) beside the link arguments, linked by the wrapper from the same objects; `cargo
     // rustc` gives the binary alone that linker (one package: slean-version's features named
     // through slean-cli).
-    let shared_out = (shared_mode == SharedFrom::Link).then(|| out.join(crate::shared_lib::SONAME));
+    let shared_out =
+        (shared_mode == SharedFrom::Link).then(|| out.join(crate::shared_lib::soname()));
+    let own_shared = shared_mode == SharedFrom::Own;
     let linker_wrapper = out.join(crate::shared_lib::wrapper_file());
     // spec 035 FR10 on Windows: the wrapper links with the C compiler driver rustc would have run
     // (llvm-mingw's clang: `CARGO_TARGET_..._LINKER`, else `--cc`, `CC`, `clang`).
-    let wrapper_cc: Option<String> = (cfg!(windows) && shared_out.is_some()).then(|| {
-        std::env::var("CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER")
-            .ok()
-            .unwrap_or_else(|| {
-                resolve_cc(
-                    &args
-                        .value("cc")
-                        .map(String::from)
-                        .or_else(|| std::env::var("CC").ok())
-                        .unwrap_or_else(|| "clang".into()),
-                )
-            })
+    let elsewhere_or_windows = made_for().is_windows() || is_elsewhere();
+    let elsewhere = crate::kit::variables()?;
+    let wraps = shared_out.is_some() || own_shared;
+    let wrapper_cc = (elsewhere_or_windows && wraps).then(|| {
+        let variable = crate::kit::linker_variable(made_for());
+        let given = elsewhere.iter().find(|(name, _)| *name == variable);
+        given
+            .map(|(_, linker)| linker.to_string_lossy().into_owned())
+            .or_else(|| std::env::var(variable).ok())
+            .map_or_else(|| clang(&args), Ok)
     });
-    if shared_out.is_some() {
+    let wrapper_cc = wrapper_cc.transpose()?;
+    if wraps {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&linker_wrapper);
         crate::util::symlink_any(&exe, &linker_wrapper)
@@ -500,6 +515,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
             .env("CARGO_TARGET_DIR", &target)
             .envs(codegen_env.iter().map(|(k, v)| (*k, v.as_str())))
+            .envs(elsewhere.iter().map(|(k, v)| (k, v)))
             .envs(shared_out.iter().map(|p| (crate::shared_lib::OUT_ENV, p)))
             .envs(wrapper_cc.iter().map(|c| (crate::shared_lib::CC_ENV, c)))
             .env("SLEAN_INTERNAL_LINK_ARGS", &link_file);
@@ -533,6 +549,20 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             (bin.to_string(), a, bin_args)
         })
         .collect();
+    let own_shared = own_shared
+        .then(|| {
+            let mut c = own_shared_command(&cargo, &target, (profile, &features), &pgo);
+            c.current_dir(&root)
+                .arg(format!("linker={}", linker_wrapper.display()))
+                .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
+                .envs(elsewhere.iter().map(|(k, v)| (k, v)))
+                .envs(wrapper_cc.iter().map(|c| (crate::shared_lib::CC_ENV, c)))
+                .env("SLEAN_INTERNAL_LINK_ARGS", &link_file);
+            let dir = own_shared_target(&target);
+            OwnShared::start(c, &self::bin_dir(&dir, profile, &features), &root, &cargo)
+        })
+        .transpose()?;
+    let started = std::time::SystemTime::now();
     for (name, a, b) in &steps {
         let (ok, err) = build(a, b)?;
         if !ok {
@@ -548,12 +578,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     check_gate_unresolved(&out)?;
     let built: Vec<(PathBuf, &str)> = binaries
         .iter()
-        .map(|(bin, name)| {
-            (
-                bin_dir.join(format!("{bin}{}", std::env::consts::EXE_SUFFIX)),
-                *name,
-            )
-        })
+        .map(|(bin, name)| (bin_dir.join(made_for().program(bin)), *name))
         .collect();
     for (path, name) in &built {
         eprintln!("{name}: {}", path.display());
@@ -563,17 +588,16 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // one more link of the binary, its package's source touched so that cargo relinks it.
     if let Some(shared) = &shared_out {
         let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        // (for macOS rustc strips the binary once its linker, and so the library, is done: every build made both twice)
+        if mtime(shared).is_some_and(|written| written >= started) {
+            touched(shared)?;
+        }
         let stale = |exe: &Path| match (mtime(shared), mtime(exe)) {
             (Some(s), Some(e)) => s < e,
             _ => true,
         };
         if built.iter().any(|(exe, _)| stale(exe)) {
-            let main = root.join("engines/slean-cli/src/main.rs");
-            std::fs::File::options()
-                .append(true)
-                .open(&main)
-                .and_then(|f| f.set_modified(std::time::SystemTime::now()))
-                .map_err(|e| format!("{}: {e}", main.display()))?;
+            touched(&root.join("engines/slean-cli/src/main.rs"))?;
             for (name, a, b) in &steps {
                 let (ok, _) = build(a, b)?;
                 if !ok {
@@ -582,20 +606,14 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
-    if shared_only {
-        return match &shared_out {
-            Some(s) if s.is_file() => Ok(()),
-            _ => Err("--shared-only: this build links no libleanshared".into()),
-        };
-    }
     // spec 035 DEC-9: nothing of a stock release (its headers, sources and `lean.mk` are the
     // vendored sources').
     let toolchain = assemble_standalone_toolchain(&built, &toolchain_dir)?;
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): its
-    // libleanshared for every Lean version (this link's, or a non-PIC build's PIC one), its static
+    // libleanshared for every Lean version (this link's, or a build's of its own), its static
     // runtime in place of the stock static libraries for the default one.
     let mut runtime = None;
-    let shared = match (&shared_out, pic_shared) {
+    let shared = match (&shared_out, own_shared) {
         (Some(s), _) => {
             if !s.is_file() {
                 return Err(format!(
@@ -607,6 +625,13 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         (None, Some(p)) => {
             let (library, made) = p.finish()?;
+            let lacks = crate::shared_lib::lacks(&library, &toolchain.join("bin/lean"))?;
+            if let [first, ..] = &lacks[..] {
+                return Err(format!(
+                    "spec 035 FR10: slean's libleanshared lacks {} name(s) that the binary exports: {first}, ...",
+                    lacks.len()
+                ));
+            }
             runtime = made;
             Some(library)
         }
@@ -614,7 +639,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         (None, None) if memcheck || asan => crate::tcb::toolchain_is_of(&root, true)
             .is_ok()
             .then(|| root.join("target/slean-toolchain/lib/lean"))
-            .map(|lib| lib.join(crate::shared_lib::SONAME))
+            .map(|lib| lib.join(crate::shared_lib::soname()))
             .filter(|so| so.is_file()),
         (None, None) => None,
     };
@@ -634,7 +659,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
-    if cfg!(windows) {
+    if made_for().is_windows() {
         // spec 035 FR11: install `libslean_rt_static.a` plus LLVM-MinGW's `libntdll.a` and
         // `libsynchronization.a` so `leanc.exe` and `lake.exe build` link native Windows
         // executables with zero external Visual Studio or MinGW installation.
@@ -646,13 +671,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             std::fs::copy(&rt, &dst)
                 .map_err(|e| format!("{} -> {}: {e}", rt.display(), dst.display()))?;
         }
-        let cc = resolve_cc(
-            &args
-                .value("cc")
-                .map(String::from)
-                .or_else(|| std::env::var("CC").ok())
-                .unwrap_or_else(|| "clang".into()),
-        );
+        let cc = clang(&args)?;
         for lib in ["libntdll.a", "libsynchronization.a"] {
             let dst = toolchain.join("lib").join(lib);
             if !dst.is_file()
@@ -672,7 +691,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // Links to it: slean-rt's `IO.appPath` names the tool started. On Windows, copies of a program
     // that starts it (spec 035 FR38).
     let bin = toolchain.join("bin");
-    if cfg!(windows) {
+    if made_for().is_windows() {
         place_starters(&bin, MULTICALL_TOOLS, &build_starter(&cargo, &root)?)?;
     } else {
         link_tools(&bin, MULTICALL_TOOLS, "lean")?;
@@ -685,6 +704,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             &PathBuf::from(from).join("lib/lean"),
             &toolchain.join("lib/lean"),
         )?;
+        if is_elsewhere() {
+            crate::library_src::take_archives(Path::new(from), &toolchain)?;
+        }
         eprintln!(
             "library: {n} modules from {from}, built there from the same sources (spec 004 FR31)"
         );
@@ -696,7 +718,12 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             None => crate::lean_src::ensure()?.join("src"),
         };
         let out = crate::library_src::out_dir(&root);
-        let b = crate::library_src::build_and_install(&toolchain, &src, &out)?;
+        let b = crate::library_src::build_and_install(
+            &toolchain,
+            &src,
+            &out,
+            args.has("every-platform"),
+        )?;
         eprintln!(
             "library: {} modules built from {} in {:.0} s (spec 004 FR31)",
             b.modules,
@@ -731,18 +758,19 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         toolchain.display()
     );
     // spec 017 FR9: leanchecker frees its import's regions after every value reaching them;
-    // checking a module with imports exits 0 (a dangling value crashed it at teardown). The
-    // instrumented PGO build has no leanchecker (`lean` only): nothing to check there.
+    // checking a module with imports exits 0 (a dangling value crashed it at teardown). Not the
+    // instrumented build's, which would leave its counts in this directory.
     let bin = toolchain.join("bin");
     let path = std::env::var_os("PATH").unwrap_or_default();
     let mut paths = vec![bin.clone()];
     paths.extend(std::env::split_paths(&path));
-    let lc_name = format!("leanchecker{}", std::env::consts::EXE_SUFFIX);
+    let lc_name = made_for().program("leanchecker");
     let lib_lean = toolchain.join("lib/lean");
     let has_init_lib = lib_lean.join(slean_pack::install::CORE).is_file()
         || lib_lean.join("Init/Data/Nat/Basic.slean").is_file()
         || lib_lean.join("Init/Data/Nat/Basic.olean").is_file();
-    let has_leanchecker = bin.join(&lc_name).exists() && has_init_lib;
+    let runs = pgo != Pgo::Generate && !is_elsewhere();
+    let has_leanchecker = bin.join(&lc_name).exists() && has_init_lib && runs;
     let st = if !has_leanchecker {
         None
     } else {
@@ -769,7 +797,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     std::fs::write(toolchain.join("slean-profile.txt"), format!("{profile}\n"))
         .map_err(|e| e.to_string())?;
     let trained_on = match &pgo {
-        Pgo::Use(profile) => Some(trained_on(profile)?.unwrap_or_default()),
+        Pgo::Use(profile) => Some(training::trained_on(profile)?.unwrap_or_default()),
         _ => None,
     };
     util::write_build_stamp(&toolchain, &util::repo_root(), "all-rust", trained_on)?;
@@ -801,83 +829,25 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         .cloned()
         .collect();
     // (the training files first: without them the instrumented build and its library are for nothing)
-    let tests = pgo_tests_dir(&root, crate::release::LEAN_VERSION);
-    let mut files = pgo_training_files(&tests)?;
+    let tests = training::tests_dir(&root, crate::release::LEAN_VERSION);
+    training::files(&tests)?;
     let mut generate = base.clone();
     generate.push("--pgo-generate".into());
     build_slean(generate.into_iter())?;
 
     let dir = root.join("target/pgo");
     let raw_dir = dir.join("raw");
-    let logs = dir.join("logs");
-    for d in [&raw_dir, &logs] {
-        let _ = std::fs::remove_dir_all(d);
-        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
-    }
     let lean = root.join("target/slean-pgo-gen-toolchain/bin/lean");
-    // Also train on `import Lean` so module import + core startup paths carry real PGO counts.
-    let import_lean = dir.join("ImportLean.lean");
-    std::fs::write(
-        &import_lean,
-        "import Lean\n#check Lean.Elab.Term.elabTerm\n",
-    )
-    .map_err(|e| format!("{}: {e}", import_lean.display()))?;
-    files.push(import_lean.display().to_string());
     // Lightweight `lean` training runs use ~200 MB each (unlike Cargo's thin-LTO link that caps
     // CI at `--jobs 3`), so fan them out across all available cores unless a higher `--jobs` is
     // already given.
-    let avail = std::thread::available_parallelism()
-        .map(usize::from)
-        .unwrap_or(4);
-    let jobs = if args.value("jobs").is_some() {
-        util::jobs(args).max(avail.min(16))
-    } else {
-        util::jobs(args)
+    let jobs = match args.value("jobs") {
+        Some(_) => util::jobs(args).max(training::every_core().min(16)),
+        None => util::jobs(args),
     };
-    eprintln!(
-        "pgo: training on {} files of {} ({jobs} jobs)",
-        files.len(),
-        tests.display()
-    );
-    let started = std::time::Instant::now();
-    // `%4m`: per binary, four raw profiles that the processes merge into as they exit (one per
-    // process would take hundreds of MB each)
-    let pattern = raw_dir.join("slean-%4m.profraw");
-    let outcomes = util::par_map(&files, jobs, |name| {
-        let log_name = Path::new(name)
-            .file_name()
-            .map(|f| f.to_string_lossy().into_owned())
-            .unwrap_or_else(|| name.clone());
-        let spec = slean_oracle::process::Spec::new(&lean, &tests)
-            .arg(name)
-            .env("LLVM_PROFILE_FILE", &pattern)
-            .timeout(std::time::Duration::from_secs(300));
-        slean_oracle::process::run(&spec, &logs.join(format!("{log_name}.log")))
-    });
-    let errors = outcomes.iter().filter(|o| o.is_err()).count();
-    eprintln!(
-        "pgo: trained in {:.0}s ({errors} runs could not start)",
-        started.elapsed().as_secs_f64()
-    );
+    training::train(&[lean.into_os_string()], &tests, &raw_dir, jobs)?;
     let profdata = dir.join("slean.profdata");
-    let status = Command::new(&profdata_tool)
-        .arg("merge")
-        .arg("-o")
-        .arg(&profdata)
-        .arg(&raw_dir)
-        .status()
-        .map_err(|e| format!("{}: {e}", profdata_tool.display()))?;
-    if !status.success() {
-        return Err(format!("{} merge failed", profdata_tool.display()));
-    }
-    let shown = Command::new(&profdata_tool)
-        .arg("show")
-        .arg(&profdata)
-        .output()
-        .map_err(|e| format!("{}: {e}", profdata_tool.display()))?;
-    let counts = trained_counts(&String::from_utf8_lossy(&shown.stdout), files.len())?;
-    say_sources(&profdata, &sources)?;
-    eprintln!("pgo: profile {} ({counts} counts)", profdata.display());
+    training::merge(&profdata_tool, &raw_dir, &profdata, &sources)?;
     if args.has("prune-pgo-gen") {
         prune_pgo_gen_dirs(&root, &raw_dir);
     }
@@ -890,26 +860,6 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
         let _ = std::fs::remove_dir_all(&generated);
     }
     Ok(())
-}
-
-/// spec 004 FR21: the counts in a merged profile, from what `llvm-profdata show` prints of it.
-/// Refused when they are too few for `files` training files, about a billion each: then a process
-/// whose counts were lost did the work, and the build would be optimized for next to nothing.
-fn trained_counts(shown: &str, files: usize) -> Result<u64, String> {
-    const OF_A_FILE: u64 = 100_000_000;
-    let counts: u64 = shown
-        .lines()
-        .find_map(|l| l.strip_prefix("Total count: "))
-        .and_then(|n| n.trim().parse().ok())
-        .ok_or("pgo: `llvm-profdata show` gives no total count of the merged profile")?;
-    if counts < OF_A_FILE * files as u64 {
-        return Err(format!(
-            "pgo: the profile holds {counts} counts from {files} files, about a billion each when \
-             training counts: `lean` must do its work in the process that is started, whose counts \
-             are written when it ends (spec 004 FR21)"
-        ));
-    }
-    Ok(counts)
 }
 
 /// spec 004 FR21, FR31: the optimized build's arguments, `base` (`xtask slean --pgo`'s, less
@@ -954,55 +904,9 @@ fn prune_pgo_gen_dirs(root: &Path, raw_dir: &Path) {
     }
 }
 
-/// The PGO training directory under `root`: `target/lean4/tests/elab` when present, else
-/// `target/lean4-<major>.<minor>/tests/elab` (for workflows that clone non-default versions there),
-/// else `tests/lean/run` under either checkout (older Lean layouts; spec 035 FR1, spec 036 FR5).
-fn pgo_tests_dir(root: &Path, lean_version: &str) -> PathBuf {
-    let minor = lean_version
-        .rsplit_once('.')
-        .map(|(m, _)| m)
-        .unwrap_or(lean_version);
-    let versioned = format!("target/lean4-{minor}");
-    let candidates = [
-        root.join("target/lean4/tests/elab"),
-        root.join(&versioned).join("tests/elab"),
-        root.join("target/lean4/tests/lean/run"),
-        root.join(&versioned).join("tests/lean/run"),
-    ];
-    candidates
-        .iter()
-        .find(|p| p.is_dir())
-        .cloned()
-        .unwrap_or_else(|| root.join("target/lean4/tests/elab"))
-}
-
-/// The training files of `--pgo`: every eighth `.lean` file of `tests` (lean4's `tests/elab`) by
-/// name, skipping any with a `.init.sh`/`.before.sh` hook. Keeping all ~424 files (fanned out
-/// across all cores) avoids the up to +4.0% instructions:u regressions a 66-file subset showed on
-/// same-commit lean-bench A/B (spec 035 DEC-7).
-fn pgo_training_files(tests: &Path) -> Result<Vec<String>, String> {
-    let mut names: Vec<String> = std::fs::read_dir(tests)
-        .map_err(|e| {
-            format!(
-                "{}: {e} (clone Lean's sources at the version's tag there)",
-                tests.display()
-            )
-        })?
-        .flatten()
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .filter(|n| n.ends_with(".lean"))
-        .filter(|n| {
-            !tests.join(format!("{n}.init.sh")).exists()
-                && !tests.join(format!("{n}.before.sh")).exists()
-        })
-        .collect();
-    names.sort();
-    Ok(names.into_iter().step_by(8).collect())
-}
-
 /// The `llvm-profdata` of rustc's LLVM (rustup's `llvm-tools`), after checking that the C compiler
 /// has the same LLVM major version (its profiles must be readable by both).
-fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
+pub(crate) fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
     let run = |cmd: &str, args: &[&str]| -> Result<String, String> {
         let o = Command::new(cmd)
             .args(args)
@@ -1030,7 +934,7 @@ fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
     let sysroot = run("rustc", &["--print", "sysroot"])?;
     let p = PathBuf::from(sysroot.trim())
         .join("lib/rustlib")
-        .join(HOST_TARGET)
+        .join(Platform::host().map_or(target(), Platform::triple))
         .join("bin/llvm-profdata");
     if p.is_file() {
         Ok(p)
@@ -1047,9 +951,9 @@ fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
 enum SharedFrom {
     /// The binary's own link, done again as a shared library by the wrapper (a PIC build).
     Link,
-    /// The gate build's of the same sources: a non-PIC build's objects (spec 004 FR22) cannot be
-    /// linked into a shared library.
-    PicGate,
+    /// A build of its own ([`OwnShared`]): the binary's objects, of a non-PIC build (spec 004 FR22) or
+    /// compiled for an executable, cannot be linked into a shared library.
+    Own,
     /// None: the toolchain has no libleanshared (another platform, or PGO's instrumented build,
     /// which only trains).
     Stock,
@@ -1058,7 +962,7 @@ enum SharedFrom {
 /// Whether a build's executable objects cannot be re-linked into `libleanshared.so` (`nonpic`:
 /// static relocation model on x86-64 Linux; `linux_lto`: thin LTO/PGO on Linux, including
 /// aarch64 where LLVM relaxes executable `thread_local!` to `R_AARCH64_TLSLE_*`).
-fn needs_pic_gate_shared(nonpic: bool, linux_lto: bool) -> bool {
+fn needs_own_shared(nonpic: bool, linux_lto: bool) -> bool {
     nonpic || linux_lto
 }
 
@@ -1068,7 +972,7 @@ fn needs_pic_gate_shared(nonpic: bool, linux_lto: bool) -> bool {
 /// under the triple: `release-debug/slean -> .../lean.tmp: No such file or directory`.
 fn bin_dir(target: &Path, profile: &str, features: &[&str]) -> PathBuf {
     if features.contains(&"--target") {
-        target.join(HOST_TARGET).join(profile)
+        target.join(self::target()).join(profile)
     } else {
         target.join(profile)
     }
@@ -1079,7 +983,7 @@ fn bin_dir(target: &Path, profile: &str, features: &[&str]) -> PathBuf {
 /// build).
 fn shared_mode(nonpic: bool, lto_or_pgo: bool, pgo_generate: bool, checked: bool) -> SharedFrom {
     shared_from(
-        needs_pic_gate_shared(nonpic, cfg!(target_os = "linux") && lto_or_pgo),
+        needs_own_shared(nonpic, made_for().is_linux() && lto_or_pgo),
         pgo_generate || checked,
     )
 }
@@ -1090,19 +994,50 @@ fn shared_mode(nonpic: bool, lto_or_pgo: bool, pgo_generate: bool, checked: bool
 /// library can hold: `R_X86_64_TPOFF32 ... cannot be used with -shared` failed every `--memcheck`
 /// build's link) on this platform.
 fn shared_from(nonpic: bool, instrumented: bool) -> SharedFrom {
-    if !cfg!(any(target_os = "linux", target_os = "macos", windows)) || instrumented {
+    if Platform::host().is_none() || instrumented {
         SharedFrom::Stock
     } else if nonpic {
-        SharedFrom::PicGate
+        SharedFrom::Own
     } else {
         SharedFrom::Link
     }
 }
 
-/// spec 035 FR10: what a non-PIC build (spec 004 FR22) needs besides its binary: libleanshared, which the gate build of the same
-/// sources links (`cargo xtask slean --shared-only` at the same Lean version, PIC) into `target/slean-pic/`, and the static
-/// runtime ([`build_rt_static`]).
-struct PicShared {
+/// spec 035 FR10: the build of the libleanshared of a build whose binary's objects can't be linked into one
+/// ([`SharedFrom::Own`]): the package `slean-shared`, compiled as the binary is, by the same optimizer with the same profile
+/// (`profile`, `features`, `pgo`), but position-independent, in a target directory of its own below the binary's, `target`.
+/// Its linker, the wrapper ([`crate::shared_lib`]), is the last argument, and the caller's to add.
+///
+/// (Until Dec 23 the library was the gate build's, whose crates are optimized each for itself: a program that imports Lean,
+/// whose own code is little, ran slean's a quarter slower than `lean` does.)
+fn own_shared_command(
+    cargo: &str,
+    target: &Path,
+    (profile, features): (&str, &[&str]),
+    pgo: &Pgo,
+) -> Command {
+    let mut args = toolchain_cargo_args(profile, features, &["slean-shared"]);
+    args[0] = "rustc".to_string();
+    args.extend(["--lib", "--", "-C"].map(String::from));
+    let flags = format!(
+        "{} {}",
+        crate::util::base_rustflags(),
+        library_rustflags(pgo).join(" ")
+    );
+    let mut c = Command::new(cargo);
+    c.args(&args)
+        .env("CARGO_TARGET_DIR", own_shared_target(target))
+        .env("RUSTFLAGS", flags.trim());
+    c
+}
+
+fn own_shared_target(target: &Path) -> PathBuf {
+    target.join("shared")
+}
+
+/// spec 035 FR10: what such a build needs besides its binary: libleanshared ([`own_shared_command`]) and the static runtime
+/// ([`build_rt_static`]).
+struct OwnShared {
     build: std::process::Child,
     library: PathBuf,
     /// The static runtime's build, where it runs beside too.
@@ -1118,39 +1053,34 @@ fn group(build: &std::process::Child) -> i32 {
 /// What the two builds hold at most while they run beside one another: each one's link takes about 23 GB.
 const TWO_BUILDS: u64 = 64 << 30;
 
-impl PicShared {
-    /// Starts it: beside the build that wants it where the machine has the memory and the processors for both, whose longest
-    /// part is one crate each, and before it elsewhere (GitHub's runners). (Cargo locks the directory of a profile, not
-    /// `target` itself, so the `gate` and the `release` build don't wait for one another; the runtime's has a target
-    /// directory of its own.)
-    fn start(args: &Args, root: &Path, cargo: &str) -> Result<PicShared, String> {
-        let out = root.join("target/slean-pic");
-        let library = out.join(crate::shared_lib::SONAME);
-        let exe = std::env::current_exe().map_err(|e| format!("current executable: {e}"))?;
-        let mut c = Command::new(&exe);
-        c.current_dir(root).args(pic_gate_args(
-            args.value("lean-version"),
-            args.value("jobs"),
-            &out,
-        ));
+impl OwnShared {
+    /// Starts it, whose library `build` leaves in `dir`: beside the binary's build where the machine has the memory and the
+    /// processors for both, whose longest part is one crate each, and before it elsewhere (GitHub's runners). (Each of the
+    /// three has a target directory of its own, so that none waits for Cargo's lock of another's.)
+    fn start(
+        mut build: Command,
+        dir: &Path,
+        root: &Path,
+        cargo: &str,
+    ) -> Result<OwnShared, String> {
         let processors = std::thread::available_parallelism().map_or(1, usize::from);
         let beside = processors >= 32 && slean_base::mem::available() >= TWO_BUILDS;
         eprintln!(
-            "slean: a non-PIC build's libleanshared is the gate build's (spec 035 FR10): building it {}",
-            if beside { "beside this one" } else { "first" }
+            "slean: its libleanshared is a build of its own (spec 035 FR10): building it {}",
+            if beside { "beside the binary" } else { "first" }
         );
         // (with what it starts, it ends with this process)
         process::install_signal_handlers();
-        let build = util::own_process_group(&mut c).spawn();
-        let build = build.map_err(|e| format!("{}: {e}", exe.display()))?;
+        let build = util::own_process_group(&mut build).spawn();
+        let build = build.map_err(|e| format!("{cargo}: {e}"))?;
         process::track_group(group(&build));
         let runtime = beside.then(|| {
             let (cargo, root) = (cargo.to_string(), root.to_path_buf());
             std::thread::spawn(move || build_rt_static(&cargo, &root, false))
         });
-        let mut this = PicShared {
+        let mut this = OwnShared {
             build,
-            library,
+            library: dir.join("libslean_shared.so"),
             runtime,
         };
         if !beside {
@@ -1163,7 +1093,7 @@ impl PicShared {
         let ended = self.build.wait().map_err(|e| e.to_string())?;
         process::untrack_group(group(&self.build));
         ended.success().then_some(()).ok_or(format!(
-            "spec 035 FR10: the gate build of the non-PIC build's libleanshared failed ({ended})"
+            "spec 035 FR10: the build of slean's libleanshared failed ({ended})"
         ))
     }
 
@@ -1171,43 +1101,19 @@ impl PicShared {
     fn finish(mut self) -> Result<(PathBuf, Option<PathBuf>), String> {
         self.wait()?;
         let runtime = self.runtime.take().map(|t| t.join().unwrap());
-        if !crate::shared_lib::is_sleans(&self.library)? {
-            return Err(format!(
-                "spec 035 FR10: {} is not slean's libleanshared",
-                self.library.display()
-            ));
-        }
+        eprintln!("libleanshared: {}", self.library.display());
         Ok((self.library.clone(), runtime.transpose()?))
     }
 }
 
 /// A build that ends early leaves none running.
-impl Drop for PicShared {
+impl Drop for OwnShared {
     fn drop(&mut self) {
         if let Ok(None) = self.build.try_wait() {
             util::kill_process_group(&mut self.build);
             let _ = self.wait();
         }
     }
-}
-
-/// spec 035 FR10: the arguments of the gate build a non-PIC build takes its libleanshared from:
-/// the same Lean version and jobs, a directory of its own, and no toolchain, which nobody would run.
-fn pic_gate_args(lean_version: Option<&str>, jobs: Option<&str>, out: &Path) -> Vec<String> {
-    let mut a = vec!["slean".to_string()];
-    let out = out.to_string_lossy();
-    for (opt, v) in [
-        ("lean-version", lean_version),
-        ("jobs", jobs),
-        ("out", Some(&*out)),
-    ] {
-        if let Some(v) = v {
-            a.push(format!("--{opt}"));
-            a.push(v.to_string());
-        }
-    }
-    a.push("--shared-only".into());
-    a
 }
 
 /// spec 035 FR10: slean's static runtime for the toolchain's `lib/lean`, `cargo build --release -p
@@ -1223,6 +1129,7 @@ fn pic_gate_args(lean_version: Option<&str>, jobs: Option<&str>, out: &Path) -> 
 /// memory too (spec 003 FR10; without the sanitizer, which only a program linked by rustc has).
 pub(crate) fn build_rt_static(cargo: &str, root: &Path, checked: bool) -> Result<PathBuf, String> {
     let (mut cmd, _) = rt_static_command(cargo, root, checked);
+    cmd.envs(crate::kit::variables()?);
     let st = cmd.status().map_err(|e| format!("{cargo}: {e}"))?;
     if !st.success() {
         return Err("cargo build -p slean-rt-static failed".into());
@@ -1236,8 +1143,8 @@ pub(crate) fn build_rt_static(cargo: &str, root: &Path, checked: bool) -> Result
 /// [`build_rt_static`]'s archive in the tree at `root`.
 pub(crate) fn rt_static_archive(root: &Path, checked: bool) -> PathBuf {
     let target = rt_static_target(root, checked);
-    let out_dir = if cfg!(windows) {
-        target.join(HOST_TARGET).join("release")
+    let out_dir = if made_for().is_windows() || is_elsewhere() {
+        target.join(self::target()).join("release")
     } else {
         target.join("release")
     };
@@ -1245,6 +1152,9 @@ pub(crate) fn rt_static_archive(root: &Path, checked: bool) -> PathBuf {
 }
 
 fn rt_static_target(root: &Path, checked: bool) -> PathBuf {
+    if is_elsewhere() {
+        return elsewhere_target(root).join("rt-static");
+    }
     let name = if checked {
         "rt-static-memcheck"
     } else {
@@ -1269,20 +1179,35 @@ pub(crate) fn rt_static_command(cargo: &str, root: &Path, checked: bool) -> (Com
         .env("CARGO_TARGET_DIR", &target)
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS");
-    if cfg!(windows) {
-        cmd.args(["--target", HOST_TARGET]);
+    if made_for().is_windows() || is_elsewhere() {
+        cmd.args(["--target", self::target()]);
     }
-    if INITIAL_EXEC_TLS {
-        cmd.env("CARGO_ENCODED_RUSTFLAGS", "-Ztls-model=initial-exec")
-            .env("RUSTC_BOOTSTRAP", "1");
+    // (of the binary's flags, what a release's build calls this machine's directories: the archive ships)
+    let binary_s = std::env::var("RUSTFLAGS").unwrap_or_default();
+    let mut flags = path_maps_of(&binary_s);
+    if initial_exec_tls() {
+        flags.insert(0, "-Ztls-model=initial-exec");
+        cmd.env("RUSTC_BOOTSTRAP", "1");
+    }
+    if !flags.is_empty() {
+        cmd.env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"));
     }
     apply_macos_deployment_target(&mut cmd);
     (cmd, target)
 }
 
+/// Those of the flags `rustflags` that map the paths of a build's machine to a release's names
+/// ([`crate::release::names_no_path_here`]).
+fn path_maps_of(rustflags: &str) -> Vec<&str> {
+    let is_map = |f: &&str| f.starts_with("--remap-path-prefix=");
+    rustflags.split_whitespace().filter(is_map).collect()
+}
+
 /// spec 010 FR30: whether the static runtime archive takes initial-exec thread-local storage
 /// (glibc's and musl's executables, and shared libraries loaded with them).
-const INITIAL_EXEC_TLS: bool = cfg!(target_os = "linux");
+fn initial_exec_tls() -> bool {
+    made_for().is_linux()
+}
 
 /// spec 004 FR31, spec 035 DEC-9: host linker flags for the pure-Rust link of `slean`
 /// with zero Lean-generated C, zero `.ir`, and zero `leanc --print-ldflags` call.
@@ -1309,33 +1234,22 @@ fn write_pure_rust_link_args(
 ) -> Result<PathBuf, String> {
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
     let mut lines = Vec::new();
-    if cfg!(windows) {
-        let cc = resolve_cc(
-            &args
-                .value("cc")
-                .map(String::from)
-                .or_else(|| std::env::var("CC").ok())
-                .unwrap_or_else(|| "clang".into()),
-        );
+    if made_for().is_windows() {
+        let cc = clang(args)?;
         let symtab = build_win_symtab(&cc, out, &[], rust_symbols, &BTreeSet::new())?;
         lines.push(symtab.display().to_string());
     }
     // On Linux aarch64, `linux_uses_lld()` returns true when `ld.lld` is on PATH (e.g. PGO's LLVM
     // bin) so `gate_link_files` appends `-Wl,--error-limit=0`; pass `-fuse-ld=lld` so `cc` links
     // with lld instead of GNU ld.bfd (spec 035 FR4, DEC-9).
-    if cfg!(all(target_os = "linux", target_arch = "aarch64")) && ld_lld_on_path() {
+    if made_for() == Platform::LinuxAarch64 && ld_lld_on_path() {
         lines.push("-fuse-ld=lld".into());
     }
-    lines.extend(pure_rust_link_flags(Linker::host()));
+    lines.extend(pure_rust_link_flags(Linker::of(made_for())));
     // spec 002 FR29: the export glue's calls to initializers pure Rust needs none of resolve to a
     // no-op, bound only where nothing else defines them ([`noop_initializer_args`]).
-    let list = crate::util::repo_root().join(crate::abi_gen::NOOP_INITIALIZERS);
-    let text = std::fs::read_to_string(&list).unwrap_or_default();
-    let syms: Vec<&str> = text
-        .lines()
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .collect();
-    lines.extend(noop_initializer_args(Linker::host(), &syms, out)?);
+    let syms = crate::abi_gen::noop_initializers()?;
+    lines.extend(noop_initializer_args(Linker::of(made_for()), &syms, out)?);
     let link_file = out.join("link-args.txt");
     write_if_changed(&link_file, &(lines.join("\n") + "\n"))?;
     Ok(link_file)
@@ -1348,7 +1262,11 @@ fn write_pure_rust_link_args(
 /// (Mach-O names: a leading underscore), which binds unconditionally, as no Rust code defines
 /// these initializers (abi-gen lists only those); each with the no-op pulled out of
 /// slean-rt-core's archive, which nothing else references by that name.
-fn noop_initializer_args(linker: Linker, syms: &[&str], out: &Path) -> Result<Vec<String>, String> {
+fn noop_initializer_args(
+    linker: Linker,
+    syms: &[String],
+    out: &Path,
+) -> Result<Vec<String>, String> {
     const NOOP: &str = "slean_noop_module_initializer";
     match linker {
         Linker::Gnu => {
@@ -1382,7 +1300,7 @@ fn assemble_standalone_toolchain(built: &[(PathBuf, &str)], dir: &Path) -> Resul
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     std::fs::create_dir_all(&lib_lean).map_err(|e| format!("{}: {e}", lib_lean.display()))?;
     for (from, name) in built {
-        let exe_name = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+        let exe_name = made_for().program(name);
         let tmp = bin.join(format!("{exe_name}.tmp"));
         std::fs::copy(from, &tmp)
             .map_err(|e| format!("{} -> {}: {e}", from.display(), tmp.display()))?;
@@ -1392,8 +1310,7 @@ fn assemble_standalone_toolchain(built: &[(PathBuf, &str)], dir: &Path) -> Resul
         }
         std::fs::rename(&tmp, &dst).map_err(|e| e.to_string())?;
     }
-    let platform =
-        crate::release::Platform::host().ok_or("xtask slean: unsupported host platform")?;
+    let platform = made_for();
     let lean_source = crate::lean_src::ensure()?;
     crate::release_src::install(
         &lean_source,
@@ -1405,7 +1322,7 @@ fn assemble_standalone_toolchain(built: &[(PathBuf, &str)], dir: &Path) -> Resul
     // and runtime DLLs, as its release does: its binaries load libunwind and libc++ from `bin`, and
     // `leanc` (the library's static archives, users' executables) runs `bin/clang.exe` and links
     // `lib/lean/libleanmanifest.a`.
-    if cfg!(windows) {
+    if platform.is_windows() {
         crate::release_src::install_windows_c_toolchain(dir, &lean_source)?;
     }
     Ok(dir.to_path_buf())
@@ -1449,30 +1366,34 @@ pub fn link_tools(bin: &Path, tools: &[&str], target: &str) -> Result<(), String
 /// spec 035 FR38: the program a Windows toolchain's tools are copies of (slean-start), built for
 /// release whatever the toolchain's own profile.
 fn build_starter(cargo: &str, root: &Path) -> Result<PathBuf, String> {
-    let target = root.join("target").join("slean-start");
+    let target = match is_elsewhere() {
+        true => elsewhere_target(root),
+        false => root.join("target").join("slean-start"),
+    };
     let st = Command::new(cargo)
         .current_dir(root)
         .args(["build", "--release", "-p", "slean-start"])
-        .args(["--target", HOST_TARGET])
+        .args(["--target", self::target()])
         .env("CARGO_TARGET_DIR", &target)
         .env_remove("RUSTFLAGS")
         .env_remove("CARGO_ENCODED_RUSTFLAGS")
+        .envs(crate::kit::variables()?)
         .status()
         .map_err(|e| format!("{cargo}: {e}"))?;
     if !st.success() {
         return Err("cargo build -p slean-start failed".into());
     }
     Ok(target
-        .join(HOST_TARGET)
+        .join(self::target())
         .join("release")
-        .join(format!("slean-start{}", std::env::consts::EXE_SUFFIX)))
+        .join(made_for().program("slean-start")))
 }
 
 /// spec 035 FR38: makes each of `tools` in `bin` a copy of `starter`. What was there goes first: an
 /// older build's link to `lean.exe` would be written through, over `lean.exe`.
 fn place_starters(bin: &Path, tools: &[&str], starter: &Path) -> Result<(), String> {
     for tool in tools {
-        let to = bin.join(format!("{tool}{}", std::env::consts::EXE_SUFFIX));
+        let to = bin.join(made_for().program(tool));
         let _ = std::fs::remove_file(&to);
         std::fs::copy(starter, &to).map_err(|e| format!("{}: {e}", to.display()))?;
     }
@@ -1491,6 +1412,17 @@ enum Pgo {
     Use(PathBuf),
 }
 
+impl Pgo {
+    /// Its rustc flag, for every crate of a build.
+    fn rustflag(&self) -> Option<String> {
+        match self {
+            Pgo::Off => None,
+            Pgo::Generate => Some("-Cprofile-generate".to_string()),
+            Pgo::Use(p) => Some(format!("-Cprofile-use={}", p.display())),
+        }
+    }
+}
+
 fn pgo_mode(args: &Args) -> Result<Pgo, String> {
     match (args.has("pgo-generate"), args.value("pgo-use")) {
         (true, Some(_)) => Err("--pgo-generate and --pgo-use are separate builds".into()),
@@ -1498,60 +1430,12 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
         (false, Some(f)) => {
             let file = std::fs::canonicalize(f).map_err(|e| format!("--pgo-use {f}: {e}"))?;
             if !args.has("pgo-of-other-sources") {
-                of_these_sources(&file, &util::source_key(&util::repo_root())?)?;
+                training::of_these_sources(&file, &util::source_key(&util::repo_root())?)?;
             }
             Ok(Pgo::Use(file))
         }
         (false, None) => Ok(Pgo::Off),
     }
-}
-
-/// What stands behind a merged profile's own bytes, before the key of the sources it was trained on ([`util::source_key`]).
-/// (In the file itself, so that it goes wherever that goes. LLVM reads a profile by the places that its head names, and
-/// nothing behind them.)
-const TRAINED_ON: &[u8] = b"slean trained on ";
-
-/// How long that key is.
-const KEY: usize = 16;
-
-/// Writes behind the profile `file` that it was trained on the sources of the key `sources`.
-fn say_sources(file: &Path, sources: &str) -> Result<(), String> {
-    let profile = std::fs::OpenOptions::new().append(true).open(file);
-    profile
-        .and_then(|mut f| f.write_all(&[TRAINED_ON, sources.as_bytes()].concat()))
-        .map_err(|e| format!("{}: {e}", file.display()))
-}
-
-/// The key of the sources that the profile `file` was trained on, if it says so.
-fn trained_on(file: &Path) -> Result<Option<String>, String> {
-    let read = || {
-        let mut profile = std::fs::File::open(file)?;
-        let len = profile.metadata()?.len();
-        let said = (TRAINED_ON.len() + KEY) as u64;
-        profile.seek(std::io::SeekFrom::Start(len.saturating_sub(said)))?;
-        let mut end = Vec::new();
-        profile.read_to_end(&mut end)?;
-        Ok::<_, std::io::Error>(end)
-    };
-    let end = read().map_err(|e| format!("{}: {e}", file.display()))?;
-    let key = end.strip_prefix(TRAINED_ON);
-    Ok(key.map(|key| String::from_utf8_lossy(key).into_owned()))
-}
-
-/// spec 004 FR21: refuses the profile `file` unless it was trained on the sources of the key `sources`.
-fn of_these_sources(file: &Path, sources: &str) -> Result<(), String> {
-    let of = trained_on(file)?;
-    if of.as_deref() == Some(sources) {
-        return Ok(());
-    }
-    let of = of.map_or("sources that it doesn't name".into(), |of| {
-        format!("the sources {of}")
-    });
-    Err(format!(
-        "{} was trained on {of}, and these are {sources}: a build with it is slower than it could be. Train one of these \
-         (--pgo), or say that it's meant (--pgo-of-other-sources)",
-        file.display()
-    ))
 }
 
 /// The Rust codegen flags of the toolchain binaries' build, beyond the profile's: a thin-LTO
@@ -1585,7 +1469,9 @@ fn toolchain_profile(
 }
 
 /// Whether thin-LTO builds compile non-PIC (spec 004 FR22): the GOT detour it removes is x86-64's.
-const STATIC_RELOCATION: bool = cfg!(all(target_os = "linux", target_arch = "x86_64"));
+fn static_relocation() -> bool {
+    made_for() == Platform::Linux
+}
 
 ///
 /// spec 003 FR10: with `asan`, AddressSanitizer in every crate, and in C code by what Cargo then tells `cc`. (It stood in a
@@ -1596,14 +1482,10 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
         flags.push("-Zsanitizer=address".to_string());
     }
     // (x86-64 Linux only: an Apple Silicon executable must be position-independent, spec 035 FR7.)
-    if profile.starts_with("release") && !instrumented && STATIC_RELOCATION {
+    if profile.starts_with("release") && !instrumented && static_relocation() {
         flags.push("-Crelocation-model=static".to_string());
     }
-    match pgo {
-        Pgo::Off => {}
-        Pgo::Generate => flags.push("-Cprofile-generate".to_string()),
-        Pgo::Use(p) => flags.push(format!("-Cprofile-use={}", p.display())),
-    }
+    flags.extend(pgo.rustflag());
     // spec 004: `--cfg slean_no_crosscheck` on every build but the PGO ones. A no-op since
     // check mode went (Phase 1B step 4), it keeps the gate builds' codegen flags, and so their
     // target directory (target/<triple>/gate), as they were: drop it only with a change that
@@ -1615,6 +1497,14 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
     flags
 }
 
+/// spec 035 FR10: the Rust codegen flags of [`own_shared_command`]: the binary's but for the position-independent code that
+/// a shared library has to be. There x86-64's calls between crates go through the GOT (spec 004 FR22); marked as relaxable,
+/// the linker makes those of the library's own functions direct.
+fn library_rustflags(pgo: &Pgo) -> Vec<String> {
+    let relax = static_relocation().then(|| "-Zrelax-elf-relocations=yes".to_string());
+    relax.into_iter().chain(pgo.rustflag()).collect()
+}
+
 /// Whether the symbol scan builds the toolchain's libraries under the binaries' own target and
 /// codegen flags `codegen` (spec 004 FR18): when those are only the no-op `--cfg
 /// slean_no_crosscheck` (FR27, the gate profile), so that the binaries' build reuses every library
@@ -1624,9 +1514,24 @@ fn scan_mirrors_binaries(codegen: &[String], asan: bool) -> bool {
     !asan && codegen.len() == 2 && codegen[0] == "--cfg" && codegen[1] == "slean_no_crosscheck"
 }
 
-/// The output directory: `--out`, default `target/slean`.
+/// What stands behind the names in `target` of what's made for another platform than this machine's (spec 035 FR42).
+fn of_platform() -> String {
+    match is_elsewhere() {
+        true => format!("-{}", made_for().informal()),
+        false => String::new(),
+    }
+}
+
+/// The directory of cargo's for all that's compiled for another platform: one for each, since two runs of cargo in one directory
+/// wait for each other.
+pub(crate) fn elsewhere_target(root: &Path) -> PathBuf {
+    root.join(format!("target/elsewhere{}", of_platform()))
+}
+
+/// The output directory: `--out`, default `target/slean`. (A build script reads files of it by their whole paths.)
 fn out_dir(args: &Args) -> PathBuf {
-    args.value("out").map(PathBuf::from).unwrap_or_else(|| {
+    let given = args.value("out").map(|out| util::repo_root().join(out));
+    given.unwrap_or_else(|| {
         let base = if args.has("memcheck") {
             "target/slean-memcheck"
         } else if args.has("asan") {
@@ -1638,7 +1543,7 @@ fn out_dir(args: &Args) -> PathBuf {
         } else {
             "target/slean"
         };
-        util::repo_root().join(base)
+        util::repo_root().join(format!("{base}{}", of_platform()))
     })
 }
 
@@ -1776,10 +1681,10 @@ enum Linker {
 }
 
 impl Linker {
-    fn host() -> Linker {
-        if cfg!(target_vendor = "apple") {
+    fn of(platform: Platform) -> Linker {
+        if platform.is_mac() {
             Linker::Ld64
-        } else if cfg!(windows) {
+        } else if platform.is_windows() {
             Linker::LldMingw
         } else {
             Linker::Gnu
@@ -1915,21 +1820,6 @@ fn cc_lib_dir(cc: &str, file: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
-    /// spec 035 FR1, spec 036 FR5: PGO training locates Lean's `tests/elab` under `target/lean4`
-    /// first, falling back to `target/lean4-<minor>/tests/elab` and `tests/lean/run`.
-    #[test]
-    fn pgo_tests_dir_finds_target_lean4_and_versioned_fallback() {
-        let base = std::env::temp_dir().join(format!("slean-pgo-tests-dir-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        let versioned = base.join("target/lean4-4.33/tests/elab");
-        std::fs::create_dir_all(&versioned).unwrap();
-        assert_eq!(super::pgo_tests_dir(&base, "4.33.1"), versioned);
-        let primary = base.join("target/lean4/tests/elab");
-        std::fs::create_dir_all(&primary).unwrap();
-        assert_eq!(super::pgo_tests_dir(&base, "4.33.1"), primary);
-        let _ = std::fs::remove_dir_all(&base);
-    }
-
     /// spec 035 FR1: the toolchain's libraries are distinct workspace packages: listed twice,
     /// `slean-frontend` failed the Windows release build's check that every one is a workspace
     /// member (a count of roots against the members found, Dec 18).
@@ -2015,6 +1905,20 @@ mod tests {
         );
     }
 
+    /// spec 035 FR4: of the binary's flags the runtime's archive takes the path maps, and those alone.
+    #[test]
+    fn the_runtime_archive_takes_a_release_s_path_maps() {
+        let given = "-Zthreads=8 --remap-path-prefix=/root/.cargo=/cargo -Cprofile-use=/p --remap-path-prefix=/w=/slean";
+        assert_eq!(
+            super::path_maps_of(given),
+            [
+                "--remap-path-prefix=/root/.cargo=/cargo",
+                "--remap-path-prefix=/w=/slean"
+            ]
+        );
+        assert!(super::path_maps_of("-Zthreads=8 -Zallow-features=").is_empty());
+    }
+
     /// spec 010 FR30: on Linux the static runtime archive builds with initial-exec thread-local
     /// storage (the unstable flag with RUSTC_BOOTSTRAP for this build only, none of the binary's
     /// own flags), in a target directory of its own.
@@ -2051,38 +1955,8 @@ mod tests {
         }
     }
 
-    /// spec 035 FR3, FR7, FR11: `HOST_TARGET` covers all five release platforms, including
-    /// `linux_aarch64` (`aarch64-unknown-linux-gnu`) and Intel `darwin` (`x86_64-apple-darwin`).
-    #[test]
-    fn host_target_covers_all_five_release_platforms() {
-        assert_eq!(
-            super::host_target_for("linux", "x86_64"),
-            "x86_64-unknown-linux-gnu"
-        );
-        assert_eq!(
-            super::host_target_for("linux", "aarch64"),
-            "aarch64-unknown-linux-gnu"
-        );
-        assert_eq!(
-            super::host_target_for("macos", "aarch64"),
-            "aarch64-apple-darwin"
-        );
-        assert_eq!(
-            super::host_target_for("macos", "x86_64"),
-            "x86_64-apple-darwin"
-        );
-        assert_eq!(
-            super::host_target_for("windows", "x86_64"),
-            "x86_64-pc-windows-gnullvm"
-        );
-        assert_eq!(
-            super::HOST_TARGET,
-            super::host_target_for(std::env::consts::OS, std::env::consts::ARCH)
-        );
-    }
-
     /// spec 035 FR7: on macOS (both Apple Silicon and Intel), Cargo invocations set
-    /// `MACOSX_DEPLOYMENT_TARGET=11.0` when unset so Rust and C (`MACOS_MIN`) share the stock floor.
+    /// `MACOSX_DEPLOYMENT_TARGET=11.0` when unset so Rust and C (`macos_min`) share the stock floor.
     #[test]
     fn macos_cargo_builds_target_the_stock_floor() {
         let mut c = std::process::Command::new("true");
@@ -2192,6 +2066,8 @@ mod tests {
         let link = dir.join("link-args.txt");
         let lld = "ld.lld: error: undefined symbol: l_foo\n>>> referenced by a.o\n";
         assert_eq!(super::gate_add_unresolved(&link, lld).unwrap(), 1);
+        let for_macos = "ld64.lld: error: undefined symbol: l_foo\n>>> referenced by a.o\n";
+        assert_eq!(super::gate_add_unresolved(&link, for_macos).unwrap(), 0);
         let bfd = "a.o: in function `f': undefined reference to `l_gnu'\n";
         assert_eq!(super::gate_add_unresolved(&link, bfd).unwrap(), 1);
         let ld64 = "Undefined symbols for architecture arm64:\n  \"_l_bar\", referenced from:\n      _l_baz in b.o\nld: symbol(s) not found for architecture arm64\n";
@@ -2277,7 +2153,7 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("slean-noop-inits-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
-        let syms = ["initialize_Init_RCases", "runtime_initialize_Init_RCases"];
+        let syms = ["initialize_Init_RCases", "runtime_initialize_Init_RCases"].map(String::from);
         let gnu = noop_initializer_args(Linker::Gnu, &syms, &tmp).unwrap();
         assert_eq!(gnu[0], "-Wl,-u,slean_noop_module_initializer");
         assert_eq!(
@@ -2388,7 +2264,7 @@ mod tests {
     /// missing watched file re-runs the script, recompiling the binary, on every build).
     #[test]
     fn build_scripts_watch_only_paths() {
-        for c in ["slean-cli"] {
+        for c in ["slean-cli", "slean-shared"] {
             let path = crate::util::crate_dir(&crate::util::repo_root(), c).join("build.rs");
             let text = std::fs::read_to_string(&path).unwrap();
             for line in text.lines().filter(|l| l.contains("ends_with(\".a\")")) {
@@ -2438,7 +2314,7 @@ mod tests {
     /// triple with a `--target`, else in the profile's directory (the memcheck build's).
     #[test]
     fn the_binaries_are_where_cargo_puts_them() {
-        use super::{HOST_TARGET, bin_dir};
+        use super::{bin_dir, target};
         let t = std::path::Path::new("/t");
         assert_eq!(
             bin_dir(
@@ -2449,48 +2325,9 @@ mod tests {
             t.join("release-debug")
         );
         assert_eq!(
-            bin_dir(t, "release", &["--features", "x", "--target", HOST_TARGET]),
-            t.join(HOST_TARGET).join("release")
+            bin_dir(t, "release", &["--features", "x", "--target", target()]),
+            t.join(target()).join("release")
         );
-    }
-
-    /// spec 004 FR21: a merged profile with too few counts for its training files is refused, and
-    /// so is one whose total isn't known.
-    #[test]
-    fn a_profile_of_next_to_no_training_is_refused() {
-        let shown = |n: u64| {
-            format!(
-                "Instrumentation level: IR  entry_first = 0\nTotal functions: 276836\nTotal count: {n}\n"
-            )
-        };
-        // Linux and macOS profiles whose training counted, and two of 1.9.0's Linux archives', from
-        // the same number of files.
-        for n in [377_167_720_345, 427_253_444_460] {
-            assert_eq!(super::trained_counts(&shown(n), 425), Ok(n));
-        }
-        for n in [2_707_186_619, 1_968_763_833, 0] {
-            assert!(super::trained_counts(&shown(n), 425).is_err());
-        }
-        assert!(super::trained_counts("Total functions: 3\n", 1).is_err());
-    }
-
-    /// spec 004 FR21: a profile that says no sources, or others than the tree's, is refused; what one says is behind its
-    /// own bytes, which stay.
-    #[test]
-    fn a_profile_says_which_sources_it_was_trained_on() {
-        let file = std::env::temp_dir().join(format!("slean-trained-{}", std::process::id()));
-        let (ours, others) = ("0123456789abcdef", "fedcba9876543210");
-        for profile in [&b""[..], b"short", &[0xff; 100]] {
-            std::fs::write(&file, profile).unwrap();
-            let why = super::of_these_sources(&file, ours).unwrap_err();
-            assert!(why.contains("sources that it doesn't name"), "{why}");
-            super::say_sources(&file, ours).unwrap();
-            assert_eq!(super::of_these_sources(&file, ours), Ok(()));
-            let why = super::of_these_sources(&file, others).unwrap_err();
-            assert!(why.contains(&format!("the sources {ours}, and these are {others}")));
-            assert!(std::fs::read(&file).unwrap().starts_with(profile));
-        }
-        let _ = std::fs::remove_file(file);
     }
 
     /// spec 004 FR21, FR31: `--pgo`'s optimized build takes the library its instrumented build
@@ -2533,43 +2370,43 @@ mod tests {
         assert!(two.is_err_and(|e| e.contains("one at most")));
     }
 
-    /// spec 035 FR10: the gate build a non-PIC build takes its libleanshared from links that library and no more: nobody runs its
-    /// toolchain, whose core was 24 min of every Linux release job (v4.36.0-slean.1.7.0's run, Dec 20).
+    /// spec 035 FR10: a PIC build's libleanshared is its own link's; one whose binary's objects are not
+    /// position-independent (thin LTO, PGO's optimized build on x86-64 Linux, spec 004 FR22) or are an executable's (the same
+    /// on any Linux) has a build of its own; PGO's instrumented build has none.
     #[test]
-    fn the_gate_build_for_a_non_pic_libleanshared_makes_that_alone() {
-        let s = |v: &[&str]| -> Vec<String> { v.iter().map(|x| x.to_string()).collect() };
-        let of = |version, jobs| {
-            super::pic_gate_args(version, jobs, std::path::Path::new("/t/slean-pic"))
-        };
-        let out = ["--out", "/t/slean-pic", "--shared-only"];
-        let some = [
-            &["slean", "--lean-version", "4.36.0", "--jobs", "3"][..],
-            &out,
-        ];
-        assert_eq!(of(Some("4.36.0"), Some("3")), s(&some.concat()));
-        assert_eq!(of(None, None), s(&[&["slean"][..], &out].concat()));
-        assert!(super::slean_args(&of(None, None)[1..]).is_ok());
-        let both = super::slean_args(&s(&["--shared-only", "--library-from-source"]));
-        assert!(both.is_err_and(|e| e.contains("--shared-only")));
-    }
-
-    /// spec 035 FR10: a PIC build's libleanshared is its own link's; a non-PIC one's (thin LTO,
-    /// PGO's optimized build on x86-64 Linux, spec 004 FR22) the gate build's; PGO's instrumented
-    /// build keeps the stock libraries.
-    #[test]
-    fn a_non_pic_builds_library_is_the_gate_builds() {
+    fn a_build_whose_objects_are_an_executables_builds_its_library_apart() {
         use super::{SharedFrom, shared_from};
         if !cfg!(any(target_os = "linux", target_os = "macos")) {
             return;
         }
         assert_eq!(shared_from(false, false), SharedFrom::Link);
-        assert_eq!(shared_from(true, false), SharedFrom::PicGate);
+        assert_eq!(shared_from(true, false), SharedFrom::Own);
         assert_eq!(
-            shared_from(super::needs_pic_gate_shared(false, true), false),
-            SharedFrom::PicGate
+            shared_from(super::needs_own_shared(false, true), false),
+            SharedFrom::Own
         );
         assert_eq!(shared_from(true, true), SharedFrom::Stock);
         assert_eq!(shared_from(false, true), SharedFrom::Stock);
+    }
+
+    /// spec 035 FR10: the library built apart is compiled as the binary is, with its profile where there is one, but
+    /// position-independent.
+    #[test]
+    fn a_library_built_apart_has_the_binarys_flags_but_for_its_position() {
+        use super::{Pgo, binary_rustflags, library_rustflags};
+        let of_position = |f: &String| f == "-Crelocation-model=static";
+        for pgo in [Pgo::Off, Pgo::Use("/p.profdata".into())] {
+            let mut binary = binary_rustflags("release", false, &pgo, false);
+            assert_eq!(binary.iter().any(of_position), super::static_relocation());
+            binary.retain(|f| f.contains("profile-use"));
+            let library = library_rustflags(&pgo);
+            assert!(!library.iter().any(of_position));
+            assert_eq!(
+                library[super::static_relocation() as usize..],
+                binary[..],
+                "{pgo:?}"
+            );
+        }
     }
 
     /// spec 004 FR22: thin-LTO builds (`--lto`, PGO) compile the binaries non-PIC; the gate
@@ -2578,13 +2415,13 @@ mod tests {
     fn thin_lto_builds_compile_non_pic() {
         use super::{Pgo, binary_rustflags};
         // (x86-64 Linux; spec 035 FR7: Apple Silicon executables stay position-independent.)
-        let static_reloc: Vec<String> = if super::STATIC_RELOCATION {
+        let static_reloc: Vec<String> = if super::static_relocation() {
             vec!["-Crelocation-model=static".to_string()]
         } else {
             vec![]
         };
         assert_eq!(
-            super::STATIC_RELOCATION,
+            super::static_relocation(),
             cfg!(all(target_os = "linux", target_arch = "x86_64"))
         );
         // (every build but the PGO ones also passes the no-op `--cfg slean_no_crosscheck`, FR27)
@@ -2638,7 +2475,7 @@ mod tests {
             false
         ));
         assert!(!scan_mirrors_binaries(&[], false));
-        if super::STATIC_RELOCATION {
+        if super::static_relocation() {
             assert!(!scan_mirrors_binaries(
                 &binary_rustflags("release", false, &Pgo::Off, false),
                 false
@@ -2718,15 +2555,35 @@ fn write_if_changed(path: &Path, text: &str) -> Result<(), String> {
     std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// The C compiler for the gate profile's trap object: `--cc` when given, else `cc`.
-fn cc_for_trap(args: &Args) -> String {
-    args.value("cc")
-        .map(String::from)
-        .unwrap_or_else(|| "cc".into())
+/// Makes `file` one that was changed just now.
+fn touched(file: &Path) -> Result<(), String> {
+    let open = std::fs::File::options().append(true).open(file);
+    open.and_then(|f| f.set_modified(std::time::SystemTime::now()))
+        .map_err(|e| format!("{}: {e}", file.display()))
 }
 
-/// The trap every symbol a gate link leaves unresolved aliases: a call aborts, naming the build.
-const GATE_TRAP_C: &str = "/* spec 004 FR18: the no-LTO gate build PROVIDEs every symbol its link leaves unresolved as\n   this trap (generated by cargo xtask slean). */\n#include <stdio.h>\n#include <stdlib.h>\nvoid slean_gate_unresolved(void) {\n  fputs(\"slean: called a symbol the no-LTO gate build left unresolved; `cargo xtask slean --lto` links it strictly\\n\", stderr);\n  abort();\n}\n";
+/// The C compiler of a build for Windows: `--cc`, `CC`, or else clang; the kit's on another machine (spec 035 FR42).
+fn clang(args: &Args) -> Result<String, String> {
+    if is_elsewhere() {
+        return Ok(crate::kit::compiler()?.display().to_string());
+    }
+    let given = args.value("cc").map(String::from);
+    let given = given.or_else(|| std::env::var("CC").ok());
+    Ok(resolve_cc(&given.unwrap_or_else(|| "clang".into())))
+}
+
+/// The C compiler for the gate profile's trap object: `--cc` when given, else `cc`.
+fn cc_for_trap(args: &Args) -> Result<String, String> {
+    match args.value("cc") {
+        Some(cc) => Ok(cc.to_string()),
+        None if is_elsewhere() => Ok(crate::kit::compiler()?.display().to_string()),
+        None => Ok("cc".into()),
+    }
+}
+
+/// The trap every symbol a gate link leaves unresolved aliases: a call aborts, naming the build. (No headers: this machine has
+/// none of macOS's, spec 035 FR42.)
+const GATE_TRAP_C: &str = "/* spec 004 FR18: the no-LTO gate build PROVIDEs every symbol its link leaves unresolved as\n   this trap (generated by cargo xtask slean). */\nlong write(int, const void *, unsigned long);\nvoid abort(void);\nvoid slean_gate_unresolved(void) {\n  static const char text[] = \"slean: called a symbol the no-LTO gate build left unresolved; `cargo xtask slean --lto` links it strictly\\n\";\n  write(2, text, sizeof text - 1);\n  abort();\n}\n";
 
 /// Whether `ld.lld` is present on `PATH`.
 fn ld_lld_on_path() -> bool {
@@ -2739,8 +2596,11 @@ fn ld_lld_on_path() -> bool {
 /// Whether this Linux host links with `lld` (`rust-lld` default on x86_64, `-fuse-ld=lld` on
 /// aarch64 when `ld.lld` is on `PATH`).
 fn linux_uses_lld() -> bool {
-    cfg!(all(target_os = "linux", target_arch = "x86_64"))
-        || (cfg!(all(target_os = "linux", target_arch = "aarch64")) && ld_lld_on_path())
+    match made_for() {
+        Platform::Linux => true,
+        Platform::LinuxAarch64 => ld_lld_on_path(),
+        _ => false,
+    }
 }
 
 /// The gate profile's link-argument file (`<name>-gate.txt` beside it): the normal arguments,
@@ -2755,7 +2615,7 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
     // that defines it itself (lake defines `runtime_initialize_LakeMain`, which leanchecker leaves
     // unresolved): on macOS the trap itself is weak and each recorded symbol is its alias in the
     // trap's own assembly, so a real definition wins, as with `PROVIDE_HIDDEN`.
-    let trap_text = if cfg!(target_vendor = "apple") {
+    let trap_text = if made_for().is_mac() {
         let mut t = format!("#pragma weak slean_gate_unresolved\n{GATE_TRAP_C}");
         for s in &list {
             t.push_str(&format!(
@@ -2763,7 +2623,7 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
             ));
         }
         t
-    } else if cfg!(windows) {
+    } else if made_for().is_windows() {
         // COFF / MinGW lld takes no ELF `PROVIDE_HIDDEN` script (spec 035 FR11): emit weak C
         // stubs so any strong definition in Rust or C wins.
         let mut t = GATE_TRAP_C.to_string();
@@ -2786,8 +2646,8 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
     };
     if stale(&trap_o, &trap_c) {
         let mut c = cc_command(cc);
-        c.args(MACOS_MIN).args(["-c", "-O2"]);
-        if !cfg!(windows) {
+        c.args(macos_min()).args(["-c", "-O2"]);
+        if !made_for().is_windows() {
             c.arg("-fPIC");
         }
         let s = c
@@ -2825,7 +2685,7 @@ fn gate_link_files(cc: &str, link_file: &Path) -> Result<PathBuf, String> {
     let gate_file = |f: &Path| -> Result<PathBuf, String> {
         let out = gate_file_name(f);
         let base = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-        let text = if cfg!(target_vendor = "apple") || cfg!(windows) {
+        let text = if made_for().is_mac() || made_for().is_windows() {
             // ld64 and Windows COFF carry trap aliases/weak stubs in `trap_o`.
             format!("{}\n{}\n", base.trim_end(), trap_o.display())
         } else if linux_uses_lld() {

@@ -118,7 +118,7 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
           obtain ⟨k1, h6, h7, h8, _⟩ := hsome hk'
           rw [hk] at h6; cases h6
           have h9 : k'.count = 0 := by rw [h8]; exact h0
-          rw [ite_eq_left h9] at hv
+          rw [if_pos h9] at hv
           exact ⟨hv.symm, by simp [oneMore, hk, h0], by simp [oneMore, h7, h0]⟩
       obtain ⟨rfl, h5, h6⟩ := h4
       exact ⟨(by simp), (by simp), same (.elemElse hx h2 h5) (.elemElse hx h3 h6)⟩
@@ -351,7 +351,7 @@ theorem elem_apart (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {x o d y q 
     have h8 : p2.objs.length ≤ q1.objs.length ∧ q1.get r = p2.get r := by
       rcases h4 with ⟨_, h5, _⟩ | ⟨o', h5, _⟩ <;> subst h5
       · exact ⟨Nat.le_refl _, rfl⟩
-      · exact ⟨by simp, by rw [St.get_push, ite_eq_right (by omega)]⟩
+      · exact ⟨by simp, by rw [St.get_push, if_neg (by omega)]⟩
     rw [← h8.2]
     unfold nameNumber at hop; split at hop
     · simpa [St.get_push, Nat.ne_of_lt (Nat.lt_of_lt_of_le hrl h8.1)] using hop

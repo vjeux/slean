@@ -122,39 +122,57 @@ pub fn substring_extract_impl(ss: SubstringRaw, b2: PosRaw, e2: PosRaw) -> Subst
     SubstringRaw::mk(ss.str().clone(), pos(min(nb)), pos(min(ne)))
 }
 
-/// `Substring.Raw.Internal.allImpl ss p` (`lean_substring_all`): `p` holds for every character,
-/// through `toSlice?.get!` (an invalid substring panics, then reads as empty).
+/// `ss.toString`: Lean's `extract`, so to the string's end where `ss` stops at no character of it, and nothing where it starts at none.
+pub fn text(ss: &SubstringRaw) -> &str {
+    rt::utf8_extract_str(
+        ss.str(),
+        ss.start_pos().byte_idx(),
+        ss.stop_pos().byte_idx(),
+    )
+}
+
+/// The text of `ss.toSlice?.get!`, which is how Lean's `Substring.Raw.all`, `any` and `contains` read one: where an end is at no
+/// character of the string, or the ends are the wrong way round, the panic, and then no text.
+pub fn slice_text(ss: &SubstringRaw) -> &str {
+    let at = |p: &PosRaw| p.byte_idx().to_small();
+    let text = at(ss.start_pos()).zip(at(ss.stop_pos()));
+    let text = text.and_then(|(b, e)| ss.str().as_str().get(b..e));
+    text.unwrap_or_else(|| {
+        panic_message("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
+        ""
+    })
+}
+
+/// `Substring.Raw.Internal.allImpl ss p` (`lean_substring_all`): `p` holds for every character ([`slice_text`]).
 #[lean_obj::lean_export("Substring.Raw.Internal.allImpl", symbol = "lean_substring_all", boxed)]
 pub fn substring_all_impl(ss: SubstringRaw, p: Obj) -> bool {
-    let s = ss.str();
-    let (b, e) = (ss.start_pos().byte_idx(), ss.stop_pos().byte_idx());
-    if !(rt::is_valid_pos(s, b) && rt::is_valid_pos(s, e) && b <= e) {
-        panic_message("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-        return true;
-    }
     let p = Closure::cast_ref(&p);
-    let mut i = b.clone();
-    while &i < e {
-        let c = rt::utf8_get(s, &i);
-        if p.apply1(Obj::boxed(c as usize)).unbox() != Some(1) {
-            return false;
-        }
-        i = rt::utf8_next(s, &i);
-    }
-    true
+    let holds = |c| p.apply1(Obj::boxed(c as usize)).unbox() == Some(1);
+    slice_text(&ss).chars().all(holds)
 }
 
 /// `Substring.Raw.takeWhileAux s stop p i`: the first position from `i` before `stop` whose
 /// character fails `p`, else where the walk stopped.
-fn take_while_aux(s: &LString, stop: &Nat, p: &Closure, mut i: Nat) -> Nat {
-    while &i < stop {
-        let c = rt::utf8_get(s, &i);
-        if p.apply1(Obj::boxed(c as usize)).unbox() != Some(1) {
-            return i;
-        }
+fn take_while_aux(s: &LString, stop: &Nat, p: impl Fn(u32) -> bool, mut i: Nat) -> Nat {
+    while &i < stop && p(rt::utf8_get(s, &i)) {
         i = rt::utf8_next(s, &i);
     }
     i
+}
+
+/// `Substring.Raw.trim ss`: without the white space at its ends, wherever those are.
+pub fn trim(ss: &SubstringRaw) -> SubstringRaw {
+    let white = |c| char::from_u32(c).is_some_and(slean_base::chars::is_whitespace);
+    let (s, mut stop) = (ss.str(), ss.stop_pos().byte_idx().clone());
+    let start = take_while_aux(s, &stop, white, ss.start_pos().byte_idx().clone());
+    while start < stop {
+        let last = rt::utf8_prev(s, &stop);
+        if !white(rt::utf8_get(s, &last)) {
+            break;
+        }
+        stop = last;
+    }
+    SubstringRaw::mk(s.clone(), pos(start), pos(stop))
 }
 
 /// `Substring.Raw.Internal.takeWhileImpl ss p` (`lean_substring_takewhile`): the longest prefix
@@ -167,7 +185,7 @@ pub fn substring_take_while_impl(ss: SubstringRaw, p: Obj) -> SubstringRaw {
     let e = take_while_aux(
         ss.str(),
         ss.stop_pos().byte_idx(),
-        Closure::cast_ref(&p),
+        |c| Closure::cast_ref(&p).apply1(Obj::boxed(c as usize)).unbox() == Some(1),
         ss.start_pos().byte_idx().clone(),
     );
     SubstringRaw::mk(ss.str().clone(), ss.start_pos().clone(), pos(e))

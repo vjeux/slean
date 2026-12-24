@@ -420,7 +420,7 @@ fn validate_manifest(pkg_entries: &Obj, deps: &LArray<Obj>) -> Result<(), Fallba
                     ..
                 },
             ) => {
-                if url.as_str() != entry_url.as_str() {
+                if url.as_bytes() != entry_url.as_bytes() {
                     return stale("git url");
                 }
                 if revision(rev.get()) != revision(input_rev_q.get()) {
@@ -574,7 +574,12 @@ mod tests {
         let ws = std::env::temp_dir().join(format!("slean-path-dep-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&ws);
         std::fs::create_dir_all(ws.join("dep")).unwrap();
-        let ws = std::fs::canonicalize(&ws).unwrap();
+        // (Windows has another form for a real path, which Lake is never given)
+        let ws = if cfg!(windows) {
+            ws
+        } else {
+            std::fs::canonicalize(&ws).unwrap()
+        };
         std::fs::write(ws.join("dep/lakefile.toml"), "name = \"dep\"\n").unwrap();
         let manifest = ws.join("lake-manifest.json");
         std::fs::write(

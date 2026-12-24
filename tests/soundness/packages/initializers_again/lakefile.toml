@@ -1,0 +1,14 @@
+# A constant that an initializer sets is its module's, also in a process that imports more than once, as a REPL does. `One` and
+# `Two` have constants of the same names, and the checks import one after the other. `Edited` and `Kept` are built again while
+# the REPL runs (after/): `Edited` with other initializers, `Kept` with the same ones beside another function. So is `Under`,
+# and `Over`, whose own text stays, has constants that are what `Under` says.
+name = "initializers_again"
+defaultTargets = ["Values"]
+
+[[lean_lib]]
+name = "Values"
+roots = ["One", "Two", "Edited", "Kept", "Under", "Over"]
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckEdited", "CheckKept", "CheckOne", "CheckOver", "CheckTwo"]

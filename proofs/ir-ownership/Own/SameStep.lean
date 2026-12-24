@@ -64,7 +64,7 @@ theorem sameCall (hw : SameWorld P Q) (hlocal : Local P.toWorld) (hW : WorldOk P
   rw [hvs] at hrun
   obtain ⟨hf, hf'⟩ := hcs f (by simpa using h9)
   obtain ⟨hHv, _⟩ := noDue_ok hr h10
-  have hdue : s.settled.due = [] := by unfold Two.settled; rw [ite_eq_left h10]
+  have hdue : s.settled.due = [] := by unfold Two.settled; rw [if_pos h10]
   subst hHv
   -- the old code's call, as the first check sees it
   simp only [step] at h3
@@ -100,7 +100,7 @@ theorem sameCall (hw : SameWorld P Q) (hlocal : Local P.toWorld) (hW : WorldOk P
       refine .inr ⟨r, .inl ?_, ha⟩
       unfold result at hop
       split at hop
-      · rw [nameNumber_get (by simp; omega), St.get_push, ite_eq_right (by omega)] at hop; exact hop
+      · rw [nameNumber_get (by simp; omega), St.get_push, if_neg (by omega)] at hop; exact hop
       · rw [nameNumber_get (by show r < p1.objs.length; omega)] at hop; exact hop
     have hsame : P.sig f = Q.sig f := by rw [hw]
     cases hrun with

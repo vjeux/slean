@@ -129,7 +129,7 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
                 })?;
                 let mut now = Object::libraries();
                 now.retain(|o| !before.contains(o));
-                plugin::came_along(&now)?;
+                plugin::came_along(Path::new(&name), &now)?;
                 Ok(handle)
             })
         }

@@ -126,10 +126,10 @@ impl Lakes<'_> {
         }
     }
 
-    /// The archive of a module `A.B` with another value, as `by` built it.
-    fn forged(&self, by: By) -> Result<PathBuf, String> {
-        let ws = self.workspace(&format!("forged-{by:?}"), 99, false)?;
-        self.run(Lake::NoPacks, &ws, &["build", "+A.B:ltar"])?;
+    /// The archive that `who` makes of a module `A.B` with another value, as if `by` had built it.
+    fn forged(&self, who: Lake, by: By) -> Result<PathBuf, String> {
+        let ws = self.workspace(&format!("forged-{who:?}-{by:?}"), 99, false)?;
+        self.run(who, &ws, &["build", "+A.B:ltar"])?;
         let of = ws.join(".lake/build/ir/A/B.ltar").display().to_string();
         let input = format!("[{{\"file\": {of:?}, \"hash\": \"0123456789abcdef\"}}]");
         self.leantar(&ws, &["-C", ".", "-C", ".", "-x", "-j", "-"], &input)?;
@@ -138,7 +138,7 @@ impl Lakes<'_> {
         let ours = format!("\"slean\":\"{}\"", slean_base::made::hex());
         if text.matches(&ours).count() != 1 {
             return Err(format!(
-                "the archive doesn't say who built its module: {text}"
+                "{who:?}: the archive doesn't say who built its module: {text}"
             ));
         }
         let another = format!("\"slean\":\"{}\"", "0123456789abcdef".repeat(2));
@@ -305,8 +305,10 @@ pub(super) fn wrong(
                 && bytes.windows(8).any(|w| w == b"B.trace\0")
         })
         .ok_or("no archive of `A.B`")?;
+    // (with packs the number goes into the archive's trace as the archive is made, without them `lean` wrote it there)
+    wrong.extend(lakes.forged(Lake::Packs, By::Us).err());
     for by in [By::Us, By::Another, By::Nobody] {
-        let forged = match lakes.forged(by) {
+        let forged = match lakes.forged(Lake::NoPacks, by) {
             Ok(archive) => archive,
             Err(e) => {
                 wrong.push(e);

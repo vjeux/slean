@@ -473,23 +473,16 @@ impl Reentry {
         self.core_st.get().ngen().idx().into()
     }
 
-    /// The name generator past `idx` (the names the engine took).
-    /// `mkFreshBinderNameForTactic`'s `mkFreshUserName` (`withFreshMacroScope`) under
-    /// `tactic.hygienic` (default `true`): Core's next macro scope taken.
+    /// Core's next macro scope, taken (`withFreshMacroScope`).
     fn take_macro_scope(&self) {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
-        let opts = self.core_ctx.to_cold().options().clone();
-        if crate::data::data::options::get(
-            &opts,
-            crate::lean_globals::lean::meta::tactic::intro::TACTIC_HYGIENIC.get(),
-        ) {
-            self.core_st.modify(|s| {
-                let n = s.next_macro_scope().add(&lean_obj::Nat::small(1));
-                s.with_next_macro_scope(n)
-            });
-        }
+        use lean_types::lean::core_m::StateApi as _;
+        self.core_st.modify(|s| {
+            let n = s.next_macro_scope().add(&lean_obj::Nat::small(1));
+            s.with_next_macro_scope(n)
+        });
     }
 
+    /// The name generator past `idx` (the names the engine took).
     fn advance_ngen(&self, idx: &slean_term::Natural) {
         use lean_types::init::meta_types::NameGeneratorApi as _;
         use lean_types::lean::core_m::StateApi as _;
@@ -502,7 +495,7 @@ impl Reentry {
     }
 }
 
-/// `intro1`'s fresh binder name in the run's context ([`Reentry::take_macro_scope`]).
+/// Core's next macro scope, taken in the run's context ([`Reentry::take_macro_scope`]).
 pub(super) fn take_macro_scope(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) {
     if let Some(re) = seed(chk).reentry.clone() {
         re.take_macro_scope();
@@ -763,6 +756,145 @@ pub(super) fn set_lean_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>
     }
 }
 
+/// What the engine keeps of its questions to the caches of Lean's `Simp.State`, which are asked for one term at a time:
+/// `grind` hands one state from call to call, with what thousands of them found.
+#[derive(Default)]
+pub(super) struct Asked {
+    /// Lean's terms for the ones asked for.
+    pub(super) terms: FxHashMap<ExprId, Expr>,
+    /// The parts of the results found to have the question's variables only.
+    within: slean_base::hash::table::FxHashSet<ExprId>,
+}
+
+impl Asked {
+    /// Lean's term for `e`. `None` for one with a variable of a binder that the engine opened, which no other call has.
+    fn term(
+        &mut self,
+        chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        e: ExprId,
+    ) -> Option<Expr> {
+        match chk.st.expr(e).has_own_fvar() {
+            true => None,
+            false => encode(chk, e, &mut self.terms),
+        }
+    }
+
+    /// The result `x` of an entry as it stands, with the metavariables it names as Lean has them now.
+    fn result(
+        &mut self,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        re: &Reentry,
+        x: &Expr,
+    ) -> ExprId {
+        let mut id = chk.ctx.dec.expr(&mut chk.st, x.as_obj());
+        let open = chk.ctx.arena.open_locals().to_vec();
+        if !open.is_empty() && !within_question(chk, id, &mut self.within) {
+            // An entry that code of Lean's wrote under a binder of the engine's, whose variable it has by its name.
+            use slean_meta_arena::simp_arith::ArithHost as _;
+            let open = open.into_iter().filter_map(|k| {
+                let i = FVarId(k & !slean_meta_arena::LOCAL_FVAR);
+                Some((MetaCtx::fvar_name(chk, i)?, chk.st.mk_fvar(i)))
+            });
+            let names = open.collect();
+            id = with_locals(chk, &names, x);
+        }
+        if chk.st.expr(id).has_mvar() {
+            let mctx = re.meta_st.get().mctx().clone();
+            chk.ctx.declare_as_in(&mut chk.st, mctx, id);
+        }
+        id
+    }
+}
+
+/// Whether each free variable of `e`, a term of Lean's, is one of the question's local context. `within` holds the parts
+/// for which it's so.
+fn within_question(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+    within: &mut slean_base::hash::table::FxHashSet<ExprId>,
+) -> bool {
+    let base = &chk.ctx.arena.base_lctx;
+    let mut added = Vec::new();
+    let mut walk: Walk = Walk::new(e);
+    while let Some(x) = walk.next(&chk.st, |x, n| n.has_fvar() && !within.contains(&x)) {
+        if matches!(chk.st.expr_view(x), TExprView::FVar(FVarId(i)) if !base.contains(&(i & !FOREIGN_FVAR)))
+        {
+            return false;
+        }
+        added.push(x);
+    }
+    within.extend(added);
+    true
+}
+
+/// Lean's `cache.find? e` on the cache of the state that Lean's code runs in.
+pub(super) fn lean_cached(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> Option<slean_meta_arena::simp::Res> {
+    use lean_types::lean::meta::tactic::simp::types::{ResultApi as _, StateApi as _};
+    use slean_rt::containers::smap::SMapExt as _;
+    let re = seed(chk).reentry.clone()?;
+    let st = re.simp_st.get();
+    let cache =
+        <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache());
+    if cache.is_empty() {
+        return None;
+    }
+    let mut asked = std::mem::take(&mut seed(chk).asked);
+    let r = asked.term(chk, e).and_then(|x| cache.find(&x));
+    let r = r.map(|r| slean_meta_arena::simp::Res {
+        expr: asked.result(chk, &re, r.expr()),
+        proof: r.proof_q().get().map(|p| asked.result(chk, &re, p)),
+        cache: r.cache(),
+    });
+    seed(chk).asked = asked;
+    r
+}
+
+/// Lean's `cache[e]?` on the `dsimpCache` that the running `dsimp` has taken ([`with_lean_dsimp_cache`]).
+pub(super) fn lean_dsimp_cached(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> Option<ExprId> {
+    let cache = seed(chk).dsimp_caches.last()?;
+    if slean_rt::containers::hash_map::raw::size(cache) == 0 {
+        return None;
+    }
+    let (cache, re) = (cache.clone(), seed(chk).reentry.clone()?);
+    let mut asked = std::mem::take(&mut seed(chk).asked);
+    let r = asked.term(chk, e);
+    let r = r.and_then(|x| crate::simp::dsimp::dsimp_cache_find(&cache, &x));
+    let r = r.map(|r| asked.result(chk, &re, r));
+    seed(chk).asked = asked;
+    r
+}
+
+/// `withInDSimpWithCache f`: the state's `dsimpCache` is `f`'s to ask, and the code of Lean's that `f` runs finds an empty
+/// one. It's put back after `f`, without what that code added, but not past an exception, as in Lean.
+pub(super) fn with_lean_dsimp_cache<'m, T>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'m>>,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'m>>) -> slean_meta_arena::R<T>,
+) -> slean_meta_arena::R<T> {
+    use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+    let Some(re) = seed(chk).reentry.clone() else {
+        return f(chk);
+    };
+    use slean_rt::containers::hash_map::raw;
+    let cache = re.simp_st.get().dsimp_cache().clone();
+    let put = |cache| re.simp_st.modify(|s| s.with_dsimp_cache(cache));
+    if raw::size(&cache) != 0 {
+        put(raw::empty(8));
+    }
+    seed(chk).dsimp_caches.push(cache);
+    let r = f(chk);
+    let cache = seed(chk).dsimp_caches.pop().expect("pushed above");
+    if r.is_ok() {
+        put(cache);
+    }
+    r
+}
+
 /// Puts back `used` ([`lean_used`]).
 pub(super) fn set_lean_used(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
@@ -920,13 +1052,13 @@ fn call_with<T>(
             // What the closure wrote stays where the engine takes its answer, its assignments the
             // engine's too.
             let taken = read(chk, &mctx, &locals.names, &o).and_then(|answer| {
-                let known = known_assignments(chk, &mctx, &locals.names)?;
-                take_exports(chk, &mctx, &locals.names, &over.exports).then_some((answer, known))
+                let known = known_assignments(chk, &lean_mctx, &mctx, &locals.names)?;
+                take_exports(chk, &mctx, &over.exports).then_some((answer, known))
             });
             let Some((answer, known)) = taken else {
                 return Ok(None);
             };
-            known.assign(chk);
+            assign_known(chk, known);
             Ok(answer)
         }
         // What the closure wrote before it threw stays, as in Lean: an exception puts nothing back
@@ -1057,56 +1189,58 @@ impl Locals {
     }
 }
 
-/// The values the closure gave the metavariables the engine knows and has not assigned (the
-/// question's, and those declared to Lean before) and the universe metavariables the engine has
-/// not assigned, decoded: Meta keeps a discharger's or a type class search's assignments, and so
-/// does the engine ([`Known::assign`]). `None` where a value does not decode, and the answer is
-/// refused.
+/// The values that the closure gave, between `before` and `mctx`, to metavariables that are open to the engine, decoded: Meta
+/// keeps a discharger's or a type class search's assignments, and so does the engine ([`assign_known`]). One of the
+/// question's that the engine hasn't met yet, in a hypothesis that nothing asked for, is declared to it now, open as the
+/// question began with it. `None` where a value does not decode, and the answer is refused.
 fn known_assignments(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    before: &lean_types::lean::metavar_context::MetavarContext,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     names: &FxHashMap<NameId, ExprId>,
-) -> Option<Known> {
+) -> Option<slean_meta_arena::error::Known> {
     use lean_types::lean::metavar_context::MetavarContextApi as _;
-    use slean_meta_arena::ArenaCtx as _;
-    let mut exprs = Vec::new();
-    for (m, id) in chk.ctx.mvar_ids.clone() {
-        if chk.ctx.arena.value(m).is_some() {
-            continue;
+    let (mut exprs, mut levels) = (Vec::new(), Vec::new());
+    let (was, is) = (before.e_assignment(), mctx.e_assignment());
+    is.added_since(was, |m, v| {
+        // (Not a value that `instantiateMVars` wrote again with what's in it.)
+        if !was.contains(m) {
+            exprs.push((Expr::mvar(m.clone()), v.clone()));
         }
-        if let Some(v) =
-            crate::meta::imports::metavar_context_get_expr_assignment_core_q(mctx, &id).get()
-        {
-            exprs.push((m, decode_term(chk, mctx, names, v)?));
+    });
+    let (was, is) = (before.l_assignment(), mctx.l_assignment());
+    is.added_since(was, |m, v| {
+        if !was.contains(m) {
+            levels.push((m.clone(), v.clone()));
+        }
+    });
+    let mut known = slean_meta_arena::error::Known::default();
+    for (m, v) in exprs {
+        let m = chk.ctx.dec.expr(&mut chk.st, m.as_obj());
+        if chk.ctx.decode_mvar_self(&mut chk.st, m) && chk.ctx.arena.value(m).is_none() {
+            known.exprs.push((m, decode_term(chk, mctx, names, &v)?));
         }
     }
-    let lmvars: Vec<slean_term::LevelId> = chk
-        .ctx
-        .mctx()
-        .all_lmvars()
-        .iter()
-        .map(|d| d.level)
-        .collect();
-    let mut levels = Vec::new();
-    for l in lmvars {
-        let TLevelView::MVar(n) = chk.st.level_view(l) else {
-            continue;
+    // (The decoder reads levels in terms.)
+    let level =
+        |chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, sort| match chk.st.expr_view(sort) {
+            TExprView::Sort(l) => Some(l),
+            _ => None,
         };
-        if chk.ctx.arena.level_value(l).is_some() {
-            continue;
+    for (m, v) in levels {
+        let sort = Expr::sort(lean_types::lean::level::Level::mvar(m.clone()));
+        let sort = chk.ctx.dec.expr(&mut chk.st, sort.as_obj());
+        let l = level(chk, sort)?;
+        let begun = chk.ctx.dec.mctx.as_ref();
+        if chk.ctx.arena.has_level_decl(l) || begun.is_some_and(|c| c.l_decls().contains(&m)) {
+            chk.ctx.decode_level_mvar_self(&mut chk.st, l);
+            if chk.ctx.arena.level_value(l).is_none() {
+                let v = decode_term(chk, mctx, names, &Expr::sort(v))?;
+                known.levels.push((l, level(chk, v)?));
+            }
         }
-        let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
-        let Some(v) = mctx.l_assignment().find(&id).cloned() else {
-            continue;
-        };
-        // The value decoded as the universe of a sort: the decoder reads levels in terms.
-        let s = decode_term(chk, mctx, names, &Expr::sort(v))?;
-        let TExprView::Sort(v) = chk.st.expr_view(s) else {
-            return None;
-        };
-        levels.push((l, v));
     }
-    Some(Known { exprs, levels })
+    Some(known)
 }
 
 /// What a call hands over ([`call_with`]).
@@ -1403,23 +1537,19 @@ impl Told {
     }
 }
 
-/// The assignments [`known_assignments`] decoded.
-struct Known {
-    exprs: Vec<(ExprId, ExprId)>,
-    levels: Vec<(slean_term::LevelId, slean_term::LevelId)>,
-}
-
-impl Known {
-    /// Each value given its metavariable in the engine (undone with the engine's own
-    /// assignments when the run backtracks).
-    fn assign(self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) {
-        use slean_meta_arena::ArenaCtx as _;
-        for (m, v) in self.exprs {
-            chk.ctx.mctx_mut().assign_from_lean(m, v);
-        }
-        for (l, v) in self.levels {
-            chk.ctx.mctx_mut().assign_level_from_lean(l, v);
-        }
+/// Each value that [`known_assignments`] decoded, given its metavariable in the engine (undone with the engine's own
+/// assignments when the run backtracks).
+fn assign_known(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    known: slean_meta_arena::error::Known,
+) {
+    use slean_meta_arena::ArenaCtx as _;
+    let mctx = chk.ctx.mctx_mut();
+    for (m, v) in known.exprs {
+        mctx.assign_from_lean(m, v);
+    }
+    for (l, v) in known.levels {
+        mctx.assign_level_from_lean(l, v);
     }
 }
 
@@ -1869,42 +1999,19 @@ fn declare(
 }
 
 /// The metavariables `exports` declared to Lean taken as Lean's from now on (the engine never
-/// declares them again), each value the closure gave one that had none decoded and given it too; `false` where
-/// one cannot be (a delayed assignment the closure made, a value that does not decode), and the
+/// declares them again); `false` where one cannot be (a delayed assignment the closure made), and the
 /// answer is refused.
 fn take_exports(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
-    names: &FxHashMap<NameId, ExprId>,
     exports: &[Export],
 ) -> bool {
-    use slean_meta_arena::ArenaCtx as _;
-    let mut values = Vec::new();
-    for x in exports {
-        if x.delayed.is_none()
-            && crate::meta::meta_basic::mctx_delayed_assignment(mctx, &x.id).is_some()
-        {
-            return false;
-        }
-        // (Its value went over with it.)
-        if chk.ctx.arena.value(x.term).is_some() {
-            continue;
-        }
-        if let Some(v) =
-            crate::meta::imports::metavar_context_get_expr_assignment_core_q(mctx, &x.id).get()
-        {
-            let Some(v) = decode_term(chk, mctx, names, v) else {
-                return false;
-            };
-            values.push((x.term, v));
-        }
+    let delayed = |x: &Export| crate::meta::meta_basic::mctx_delayed_assignment(mctx, &x.id);
+    if (exports.iter()).any(|x| x.delayed.is_none() && delayed(x).is_some()) {
+        return false;
     }
-    for x in exports {
-        chk.ctx.mvar_ids.push((x.term, x.id.clone()));
-    }
-    for (m, v) in values {
-        chk.ctx.mctx_mut().assign_from_lean(m, v);
-    }
+    let ids = exports.iter().map(|x| (x.term, x.id.clone()));
+    chk.ctx.mvar_ids.extend(ids);
     true
 }
 

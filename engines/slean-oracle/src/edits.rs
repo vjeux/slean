@@ -589,6 +589,7 @@ fn run_sequence(
         instructions: None,
         cycles: None,
         load1: None,
+        others: None,
         pss_anon_kb: None,
     };
     let mut build = |name: &str, one_thread: bool| -> Result<(Exit, String), String> {
@@ -706,20 +707,14 @@ fn run_sequence(
 pub fn check(ctx: &Ctx, item: &Item, t: &EditsTask) -> Result<ItemResult, String> {
     let r = run_sequence(ctx, item, t, false)?;
     let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Edits,
-        status: Status::NotRun,
-        detail: String::new(),
-        decline_reason: None,
         reference_ok: Some(r.ok),
         reference_detail: if r.ok {
             String::new()
         } else {
             r.detail.clone()
         },
-        reference_verdict: None,
         reference_usage: Some(r.usage),
-        slean_usage: None,
+        ..ItemResult::new(&item.id, Mode::Edits)
     };
     if ctx.slean.is_none() {
         return Ok(res);

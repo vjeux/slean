@@ -1,0 +1,193 @@
+//! Step 143 (spec 035 FR41): commands of `leanc`, and Lake's link of a program with C sources and response files, which do what
+//! stock Lean's do: whether they end well, which files they leave, and what the program returns. slean's compiles a program's
+//! sources before it links it, to see what the program needs.
+
+use super::write;
+use std::collections::BTreeSet;
+use std::path::Path;
+use std::process::{Command, Stdio};
+
+/// The commands, each in a directory of its own with the files of [`directory`].
+const COMMANDS: &[&str] = &[
+    // The program's name, and the sources': two of one name, in another language, one that isn't there or is wrong.
+    "five.c -o p",
+    "five.c",
+    "five.c -o not/there/p",
+    "one/x.c two/x.c -o p",
+    "six.s -o p",
+    "seven.S -o p",
+    "-x c text -o p",
+    "-x c text -x none calls.o -o p",
+    "missing.c -o p",
+    "wrong.c -o p",
+    "wrong.c five.c -o p",
+    // Its options.
+    "-O0 -g five.c -o p",
+    "-Iinclude includes.c -o p",
+    "-DR=9 defined.c -o p",
+    "-MMD -MF d five.c -o p",
+    "-MMD five.c -o p",
+    "--output p five.c",
+    "--language=c text --output=p",
+    "@args -o p",
+    // The commands that link nothing.
+    "-c five.c -o five.o",
+    "-c five.c one/x.c",
+    "-S five.c -o five.s",
+    "-E five.c -o five.i",
+    "-M five.c -o d",
+    "-fsyntax-only five.c -o p",
+    "-shared -fPIC eleven.c -o l.so",
+    // What it is linked with.
+    "calls.o eleven.o -o p",
+    "calls.c eleven.o -o p",
+    "calls.o -Wl,eleven.o -o p",
+    "calls.o -L. -leleven -o p",
+    "calls.o -L. -l:eleven.o -o p",
+    "calls.o script -o p",
+    "calls.o -o p",
+    "five.c -lm -o p",
+    "five.c missing.o -o p",
+    "-leanshared five.c -o p",
+];
+
+fn directory(d: &Path) -> Result<(), String> {
+    let returns = |register: &str, n: u32| match cfg!(target_arch = "x86_64") {
+        true => format!(" mov ${n}, %e{register}\n ret\n"),
+        false => format!(" mov w0, #{n}\n ret\n"),
+    };
+    let main = ".globl main\nmain:\n";
+    for (file, text) in [
+        ("five.c", "int main(void) { return 5; }\n".to_string()),
+        ("one/x.c", "int one(void) { return 1; }\n".into()),
+        (
+            "two/x.c",
+            "int one(void);\nint main(void) { return one() + 1; }\n".into(),
+        ),
+        ("six.s", format!("{main}{}", returns("ax", 6))),
+        (
+            "seven.S",
+            format!("#ifndef R\n{main}{}#endif\n", returns("ax", 7)),
+        ),
+        (
+            "text",
+            "int eleven(void) { return 8; }\n#ifndef calls\nint main(void) { return 8; }\n#endif\n"
+                .into(),
+        ),
+        ("wrong.c", "int main(void) { return y; }\n".into()),
+        (
+            "includes.c",
+            "#include \"ten.h\"\nint main(void) { return TEN; }\n".into(),
+        ),
+        ("include/ten.h", "#define TEN 10\n".into()),
+        ("defined.c", "int main(void) { return R; }\n".into()),
+        ("eleven.c", "int eleven(void) { return 11; }\n".into()),
+        (
+            "calls.c",
+            "int eleven(void);\nint main(void) { return eleven(); }\n".into(),
+        ),
+        ("script", "INPUT(eleven.o)\n".into()),
+        ("args", "\"five.c\" -O1\n".into()),
+    ] {
+        write(&d.join(file), &text)?;
+    }
+    for args in [
+        &["cc", "-c", "-fPIC", "eleven.c", "calls.c"][..],
+        &["ar", "rcs", "libeleven.a", "eleven.o"],
+    ] {
+        let made = Command::new(args[0])
+            .args(&args[1..])
+            .current_dir(d)
+            .status()
+            .map_err(|e| format!("{args:?}: {e}"))?;
+        if !made.success() {
+            return Err(format!("{args:?}: {made}"));
+        }
+    }
+    Ok(())
+}
+
+fn files(d: &Path) -> Result<BTreeSet<String>, String> {
+    let entries = std::fs::read_dir(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    let name = |e: std::fs::DirEntry| e.file_name().to_string_lossy().into_owned();
+    Ok(entries.flatten().map(name).collect())
+}
+
+/// A package whose program is linked with a C source and the options of a response file.
+fn package(d: &Path) -> Result<(), String> {
+    let lakefile =
+        "name = \"p\"\n[[lean_exe]]\nname = \"p\"\nmoreLinkArgs = [\"@flags\", \"eleven.c\"]\n";
+    let main = "@[extern \"eleven\"] opaque eleven : Unit → UInt32\ndef main : IO UInt32 := return eleven ()\n";
+    for (file, text) in [
+        ("lakefile.toml", lakefile),
+        ("p.lean", main),
+        ("flags", "-lm -Wl,-rpath,/not/there\n"),
+        ("eleven.c", "unsigned eleven(void *unit) { return 11; }\n"),
+        (".lake/build/bin/kept", ""),
+    ] {
+        write(&d.join(file), text)?;
+    }
+    Ok(())
+}
+
+/// What the command `args` of `tool` does in the directory `d`, which files it leaves in `at` there and what the program among
+/// them returns; and what it says, for who reads a difference.
+fn does(
+    tool: &Path,
+    sysroot: &[(&str, &str)],
+    args: &str,
+    d: &Path,
+    at: &str,
+) -> Result<(String, String), String> {
+    let at = d.join(at);
+    let before = files(&at)?;
+    let ran = Command::new(tool)
+        .args(args.split(' '))
+        .current_dir(d)
+        .stdin(Stdio::null())
+        .env_remove("LEAN_CC")
+        .env_remove("LEAN_SYSROOT")
+        .envs(sysroot.iter().copied())
+        .output()
+        .map_err(|e| format!("{}: {e}", tool.display()))?;
+    let made: Vec<String> = files(&at)?.difference(&before).cloned().collect();
+    let program = ["p", "a.out"]
+        .map(|p| at.join(p))
+        .into_iter()
+        .find(|p| p.is_file());
+    let returns = program.map(|p| Command::new(&p).status().map(|s| s.code()));
+    let ends = ran.status.success();
+    Ok((
+        format!("ends well: {ends}, makes {made:?}, which returns {returns:?}"),
+        String::from_utf8_lossy(&[ran.stdout, ran.stderr].concat()).into_owned(),
+    ))
+}
+
+pub(super) fn wrong(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let _ = std::fs::remove_dir_all(scratch);
+    let stocks = super::reference_lake()?;
+    let commands = COMMANDS.iter().map(|c| ("leanc", *c));
+    let mut wrong = Vec::new();
+    for (i, (tool, args)) in commands.chain([("lake", "build")]).enumerate() {
+        let run = |lake: &Path, sysroot: &[(&str, &str)], whose: &str| {
+            let d = scratch.join(format!("{i}-{whose}"));
+            let at = match tool {
+                "lake" => package(&d).map(|()| ".lake/build/bin"),
+                _ => directory(&d).map(|()| ""),
+            }?;
+            does(&lake.with_file_name(tool), sysroot, args, &d, at)
+        };
+        let (stock, _) = run(&stocks, &[], "stock")?;
+        let (slean, says) = run(lake, &[sysroot], "slean")?;
+        if slean != stock {
+            wrong.push(format!(
+                "{tool} {args}\n  {slean}\n  stock Lean: {stock}\n{says}"
+            ));
+        }
+    }
+    Ok(wrong)
+}

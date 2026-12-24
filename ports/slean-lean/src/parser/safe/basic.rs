@@ -12,7 +12,7 @@ use super::types::*;
 pub use crate::core::rt::names::name;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, Syntax};
+use lean_types::init::prelude::{Name, PosRaw, Syntax};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
@@ -248,9 +248,15 @@ pub fn error_at_saved_pos_fn(
     match cacheable_of(c).saved_pos_q().get() {
         None => s,
         Some(p) => {
-            let p = pos_usize(p);
-            let p = if delta { input_next(input_of(c), p) } else { p };
-            mk_unexpected_error(set_pos(s, p), msg, List::nil(), true)
+            let p = if delta {
+                lean_types::init::prelude::PosRaw::mk(slean_rt::string::utf8_next(
+                    input_of(c).input_string(),
+                    p.byte_idx(),
+                ))
+            } else {
+                p.clone()
+            };
+            mk_unexpected_error(s.with_pos(p), msg, List::nil(), true)
         }
     }
 }
@@ -372,11 +378,11 @@ pub fn trailing_node(n: &Name, prec: &Nat, lhs_prec: &Nat, p: &Parser) -> Parser
 pub fn merge_or_else_errors(
     s: ParserState,
     error1: &Error,
-    ini_pos: usize,
+    ini_pos: &PosRaw,
     merge_errors: bool,
 ) -> ParserState {
     let e2 = match s.error_msg().get() {
-        Some(e2) if state_pos(&s) == ini_pos => e2.clone(),
+        Some(e2) if is_at(&s, ini_pos) => e2.clone(),
         _ => return s,
     };
     let e = if merge_errors {
@@ -417,13 +423,13 @@ pub fn orelse_fn_core(
     s: ParserState,
 ) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = run_owned(p, c.clone(), s);
     if let Some(error_msg) = s.error_msg().get() {
-        if state_pos(&s) == ini_pos {
+        if is_at(&s, &ini_pos) {
             let error_msg = error_msg.clone();
-            let s = run_owned(q, c, restore(s, ini_sz, ini_pos));
-            return merge_or_else_errors(s, &error_msg, ini_pos, true);
+            let s = run_owned(q, c, restore(s, ini_sz, ini_pos.clone()));
+            return merge_or_else_errors(s, &error_msg, &ini_pos, true);
         }
         return s;
     }
@@ -434,17 +440,17 @@ pub fn orelse_fn_core(
     {
         return s;
     }
-    let p_pos = state_pos(&s);
+    let p_pos = s.pos().clone();
     let s = restore(s, ini_sz, ini_pos);
     let s = run_owned(q, c, s);
     if has_error(&s) {
         return push_syntax(restore(s, ini_sz, p_pos), p_back);
     }
     // If `q` made more progress than `p`, we prefer its result.
-    if state_pos(&s) > p_pos {
+    if s.pos().byte_idx() > p_pos.byte_idx() {
         return s;
     }
-    if p_pos > state_pos(&s)
+    if p_pos.byte_idx() > s.pos().byte_idx()
         || behavior != OrElseOnAntiquotBehavior::Merge
         || state_stack_size(&s) != ini_sz + 1
         || !is_antiquots(&stack_back(s.stx_stack()))
@@ -513,10 +519,10 @@ pub fn no_first_token_info(i: &ParserInfo) -> ParserInfo {
 
 /// `atomicFn p c s`.
 pub fn atomic_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = run(p, c, s);
     if has_error(&s) {
-        set_pos(s, ini_pos)
+        s.with_pos(ini_pos)
     } else {
         s
     }
@@ -535,13 +541,13 @@ pub fn recover_fn(
     s: ParserState,
 ) -> ParserState {
     use lean_types::lean::parser::basic::{RecoveryContext, RecoveryContextApi};
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let ini_sz = stack_size(s.stx_stack());
     let s = run(p, c, s);
     let Some(msg) = s.error_msg().get().cloned() else {
         return s;
     };
-    let rc = RecoveryContext::mk(pos(ini_pos), Nat::small(ini_sz));
+    let rc = RecoveryContext::mk(ini_pos, Nat::small(ini_sz));
     let r = Closure::from_obj(recover.apply1(rc.into_obj()));
     let s2 = run(&r, c, s.clone().with_error_msg(LOption::none()));
     if has_error(&s2) {
@@ -576,9 +582,9 @@ pub fn recover(parser: &Parser, handler: Parser) -> Parser {
 #[lean_obj::lean_export("Lean.Parser.optionalFn")]
 pub fn optional_fn(p: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = run_owned(p, c, s);
-    let s = if has_error(&s) && state_pos(&s) == ini_pos {
+    let s = if has_error(&s) && is_at(&s, &ini_pos) {
         restore(s, ini_sz, ini_pos)
     } else {
         s
@@ -606,7 +612,7 @@ pub fn optional_no_antiquot(p: &Parser) -> Parser {
 /// `lookaheadFn p c s`.
 pub fn lookahead_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = run(p, c, s);
     if has_error(&s) {
         s
@@ -628,7 +634,7 @@ pub fn not_followed_by_fn(
     s: ParserState,
 ) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = run(p, c, s);
     if has_error(&s) {
         restore(s, ini_sz, ini_pos)
@@ -655,16 +661,16 @@ pub fn not_followed_by(p: &Parser, msg: LString) -> Parser {
 pub fn many_aux(p: &Closure, c: &ParserContext, mut s: ParserState) -> ParserState {
     loop {
         let ini_sz = state_stack_size(&s);
-        let ini_pos = state_pos(&s);
+        let ini_pos = s.pos().clone();
         s = run(p, c, s);
         if has_error(&s) {
-            return if ini_pos == state_pos(&s) {
+            return if is_at(&s, &ini_pos) {
                 restore(s, ini_sz, ini_pos)
             } else {
                 s
             };
         }
-        if ini_pos == state_pos(&s) {
+        if is_at(&s, &ini_pos) {
             return mk_unexpected_error(
                 s,
                 LString::new(
@@ -720,10 +726,10 @@ pub fn sep_by_fn_aux(
 ) -> ParserState {
     loop {
         let sz = state_stack_size(&s);
-        let p0 = state_pos(&s);
+        let p0 = s.pos().clone();
         s = run(p, c, s);
         if has_error(&s) {
-            if state_pos(&s) > p0 {
+            if s.pos().byte_idx() > p0.byte_idx() {
                 return mk_node(s, null_kind(), ini_sz);
             } else if p_opt {
                 s = restore(s, sz, p0);
@@ -738,7 +744,7 @@ pub fn sep_by_fn_aux(
             s = mk_node(s, null_kind(), sz);
         }
         let sz = state_stack_size(&s);
-        let p1 = state_pos(&s);
+        let p1 = s.pos().clone();
         s = run(sep, c, s);
         if has_error(&s) {
             s = restore(s, sz, p1);
@@ -883,9 +889,6 @@ impl Ctx<'_> {
     fn next(&self, i: usize) -> usize {
         input_next(self.0, i)
     }
-    fn extract(&self, b: usize, e: usize) -> LString {
-        input_extract(self.0, b, e)
-    }
     fn text(&self) -> Text<'_> {
         input_text(self.0)
     }
@@ -894,8 +897,18 @@ impl Ctx<'_> {
 /// `s` behind a token, or with what's wrong with it.
 fn ended(s: ParserState, end: lean_text::End) -> ParserState {
     match end {
-        Ok(i) => set_pos(s, i),
-        Err(w) => mk_unexpected_error_at(s, w.says, w.at),
+        Ok(i) => come_to(s, i),
+        Err(w) => mk_unexpected_error(come_to(s, w.at), LString::new(w.says), List::nil(), true),
+    }
+}
+
+/// The same of a scan that knows where its token starts, and says that what isn't ended is there.
+fn token_ended(s: ParserState, start_pos: &PosRaw, end: lean_text::End) -> ParserState {
+    match end {
+        Err(w) if w.at == pos_usize(start_pos) => {
+            mk_unexpected_error_at(s, w.says, start_pos.clone())
+        }
+        end => ended(s, end),
     }
 }
 
@@ -924,22 +937,20 @@ pub fn satisfy_fn(
 pub fn take_until_fn(p: CharPred, c: &ParserContext, s: ParserState) -> ParserState {
     let x = cx(c);
     let mut i = state_pos(&s);
-    let start = i;
     while !x.at_end(i) && !p.test(x.get(i)) {
         i = x.next(i);
     }
-    if i == start { s } else { set_pos(s, i) }
+    come_to(s, i)
 }
 
 /// `takeWhileFn p c s`.
 pub fn take_while_fn(p: CharPred, c: &ParserContext, s: ParserState) -> ParserState {
     let x = cx(c);
     let mut i = state_pos(&s);
-    let start = i;
     while !x.at_end(i) && p.test(x.get(i)) {
         i = x.next(i);
     }
-    if i == start { s } else { set_pos(s, i) }
+    come_to(s, i)
 }
 
 /// `takeWhile1Fn p errorMsg c s`.
@@ -965,9 +976,9 @@ pub fn finish_comment_block(
     s: ParserState,
 ) -> ParserState {
     match cx(c).text().comment_end(state_pos(&s), nesting) {
-        Ok(i) => set_pos(s, i),
+        Ok(i) => come_to(s, i),
         Err(w) => mk_unexpected_error(
-            set_pos(s, w.at),
+            come_to(s, w.at),
             LString::new(w.says),
             List::nil(),
             push_missing_on_error,
@@ -977,55 +988,53 @@ pub fn finish_comment_block(
 
 /// `whitespace c s`: behind the white space and the comments.
 pub fn whitespace(c: &ParserContext, s: ParserState) -> ParserState {
-    let i = state_pos(&s);
-    match cx(c).text().space_end(i) {
-        Ok(end) if end == i => s,
-        Ok(end) => set_pos(s, end),
-        Err(w) => mk_unexpected_error(set_pos(s, w.at), LString::new(w.says), List::nil(), false),
+    match cx(c).text().space_end(state_pos(&s)) {
+        Ok(end) => come_to(s, end),
+        Err(w) => mk_unexpected_error(come_to(s, w.at), LString::new(w.says), List::nil(), false),
     }
 }
 
-/// The atom of `[startPos, stopPos)` with its whitespace (`rawAux`'s and `mkNodeToken`'s info).
+/// The info of the token `[startPos, stopPos)` that ends at `end`, with its whitespace (`rawAux`'s and `mkNodeToken`'s).
 fn original_info(
     c: &ParserContext,
-    start_pos: usize,
-    stop_pos: usize,
-    trailing_stop: usize,
-    val: &LString,
+    start_pos: &PosRaw,
+    stop_pos: &PosRaw,
+    trailing_stop: &PosRaw,
+    end: PosRaw,
 ) -> lean_types::init::prelude::SourceInfo {
     use lean_types::init::prelude::{SourceInfo, SourceInfoApi};
     let ic = input_of(c);
-    let end = start_pos + val.as_bytes().len();
     SourceInfo::original(
         mk_empty_substring_at(ic, start_pos),
-        pos(start_pos),
+        start_pos.clone(),
         input_substring(ic, stop_pos, trailing_stop),
-        pos(end),
+        end,
     )
 }
 
 /// `rawAux startPos trailingWs c s`.
 pub fn raw_aux(
-    start_pos: usize,
+    start_pos: &PosRaw,
     trailing_ws: bool,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let stop_pos = state_pos(&s);
-    let val = cx(c).extract(start_pos, stop_pos);
+    let stop_pos = s.pos().clone();
+    let val = input_extract(input_of(c), start_pos, &stop_pos);
     let s = if trailing_ws { whitespace(c, s) } else { s };
-    let info = original_info(c, start_pos, stop_pos, state_pos(&s), &val);
+    let end = pos_add(start_pos, val.as_bytes().len());
+    let info = original_info(c, start_pos, &stop_pos, s.pos(), end);
     push_syntax(s, Syntax::atom(info, val))
 }
 
 /// `rawFn p trailingWs c s`.
 pub fn raw_fn(p: &Closure, trailing_ws: bool, c: &ParserContext, s: ParserState) -> ParserState {
-    let start_pos = state_pos(&s);
+    let start_pos = s.pos().clone();
     let s = run(p, c, s);
     if has_error(&s) {
         s
     } else {
-        raw_aux(start_pos, trailing_ws, c, s)
+        raw_aux(&start_pos, trailing_ws, c, s)
     }
 }
 
@@ -1089,7 +1098,7 @@ pub fn quoted_string_fn(c: &ParserContext, s: ParserState) -> ParserState {
 /// `mkNodeToken n startPos includeWhitespace c s`.
 pub fn mk_node_token(
     n: &Name,
-    start_pos: usize,
+    start_pos: &PosRaw,
     include_whitespace: bool,
     c: &ParserContext,
     s: ParserState,
@@ -1097,14 +1106,14 @@ pub fn mk_node_token(
     if has_error(&s) {
         return s;
     }
-    let stop_pos = state_pos(&s);
-    let val = cx(c).extract(start_pos, stop_pos);
+    let stop_pos = s.pos().clone();
+    let val = input_extract(input_of(c), start_pos, &stop_pos);
     let s = if include_whitespace {
         whitespace(c, s)
     } else {
         s
     };
-    let info = original_info(c, start_pos, stop_pos, state_pos(&s), &val);
+    let info = original_info(c, start_pos, &stop_pos, s.pos(), stop_pos.clone());
     let lit = slean_init::core_data::init::meta::defs::syntax_mk_lit(n.clone(), val, info);
     push_syntax(s, lean_types::init::prelude::TSyntaxApi::raw(&lit).clone())
 }
@@ -1131,25 +1140,28 @@ fn scientific_lit_kind() -> Name {
 }
 
 /// `charLitFnAux startPos c s`.
-pub fn char_lit_fn_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn char_lit_fn_aux(start_pos: &PosRaw, c: &ParserContext, s: ParserState) -> ParserState {
     let end = cx(c).text().char_end(state_pos(&s));
     mk_node_token(&char_lit_kind(), start_pos, true, c, ended(s, end))
 }
 
 /// `strLitFnAux startPos includeWhitespace c s`.
 pub fn str_lit_fn_aux(
-    start_pos: usize,
-    mut include_whitespace: bool,
+    start_pos: &PosRaw,
+    include_whitespace: bool,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let from = state_pos(&s);
-    let end = cx(c).text().string_end(start_pos, from);
-    // (the recursion after an escape drops the flag, to its default, `true`)
-    let text = cx(c);
-    include_whitespace |= matches!(end, Ok(end) if text.extract(from, end).as_str().contains('\\'));
-    let s = ended(s, end);
-    mk_node_token(&str_lit_kind(), start_pos, include_whitespace, c, s)
+    let x = cx(c);
+    let (text, from) = (x.text(), state_pos(&s));
+    let end = text.string_end(pos_usize(start_pos), from);
+    // (in this version the recursion after an escape drops the flag, to its default; no further than the string goes: spec
+    // 023 FR115)
+    let first = text.until(from, |c| matches!(c, '\\' | '"'));
+    let escaped = end.is_ok() && text.get(first) == '\\';
+    let s = token_ended(s, start_pos, end);
+    let whitespace = include_whitespace || escaped;
+    mk_node_token(&str_lit_kind(), start_pos, whitespace, c, s)
 }
 
 /// `isRawStrLitStart c i`.
@@ -1158,9 +1170,12 @@ pub fn is_raw_str_lit_start(c: &ParserContext, i: usize) -> bool {
 }
 
 /// `rawStrLitFnAux startPos c s`.
-pub fn raw_str_lit_fn_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> ParserState {
-    let end = cx(c).text().raw_string_end(start_pos, state_pos(&s));
-    mk_node_token(&str_lit_kind(), start_pos, true, c, ended(s, end))
+pub fn raw_str_lit_fn_aux(start_pos: &PosRaw, c: &ParserContext, s: ParserState) -> ParserState {
+    let end = cx(c)
+        .text()
+        .raw_string_end(pos_usize(start_pos), state_pos(&s));
+    let s = token_ended(s, start_pos, end);
+    mk_node_token(&str_lit_kind(), start_pos, true, c, s)
 }
 
 /// `takeDigitsFn isDigit expecting needDigit c s`.
@@ -1173,14 +1188,12 @@ pub fn take_digits_fn(
 ) -> ParserState {
     let x = cx(c);
     let mut i = state_pos(&s);
-    let start = i;
-    let at = |s: ParserState, i: usize| if i == start { s } else { set_pos(s, i) };
     loop {
         if x.at_end(i) {
             return if need_digit {
-                mk_eoi_error(at(s, i), list_of(&[expecting]))
+                mk_eoi_error(come_to(s, i), list_of(&[expecting]))
             } else {
-                at(s, i)
+                come_to(s, i)
             };
         }
         let curr = x.get(i);
@@ -1192,13 +1205,13 @@ pub fn take_digits_fn(
             i = x.next(i);
         } else if need_digit {
             return mk_unexpected_error(
-                at(s, i),
+                come_to(s, i),
                 LString::new("unexpected character"),
                 list_of(&[expecting]),
                 true,
             );
         } else {
-            return at(s, i);
+            return come_to(s, i);
         }
     }
 }
@@ -1209,7 +1222,7 @@ fn decimal_digits(c: &ParserContext, s: ParserState) -> ParserState {
 
 /// `decimalNumberFn startPos includeWhitespace c s`.
 pub fn decimal_number_fn(
-    start_pos: usize,
+    start_pos: &PosRaw,
     include_whitespace: bool,
     c: &ParserContext,
     s: ParserState,
@@ -1267,7 +1280,7 @@ pub fn decimal_number_fn(
             }
         } else if has_bare_dot && (is_id_first(curr) || is_id_begin_escape(curr)) {
             mk_unexpected_error(
-                set_pos(s, start_pos),
+                s.with_pos(start_pos.clone()),
                 LString::new(
                     "unexpected identifier after decimal point; consider parenthesizing the number",
                 ),
@@ -1295,7 +1308,7 @@ fn is_hex_digit(c: u32) -> bool {
 
 /// `binNumberFn startPos includeWhitespace c s`.
 pub fn bin_number_fn(
-    start_pos: usize,
+    start_pos: &PosRaw,
     include_whitespace: bool,
     c: &ParserContext,
     s: ParserState,
@@ -1306,7 +1319,7 @@ pub fn bin_number_fn(
 
 /// `octalNumberFn startPos includeWhitespace c s`.
 pub fn octal_number_fn(
-    start_pos: usize,
+    start_pos: &PosRaw,
     include_whitespace: bool,
     c: &ParserContext,
     s: ParserState,
@@ -1317,7 +1330,7 @@ pub fn octal_number_fn(
 
 /// `hexNumberFn startPos includeWhitespace kind c s`.
 pub fn hex_number_fn(
-    start_pos: usize,
+    start_pos: &PosRaw,
     include_whitespace: bool,
     kind: &Name,
     c: &ParserContext,
@@ -1336,13 +1349,13 @@ pub fn hex_number_fn(
 /// `numberFnAux includeWhitespace c s`.
 pub fn number_fn_aux(include_whitespace: bool, c: &ParserContext, s: ParserState) -> ParserState {
     let x = cx(c);
-    let start_pos = state_pos(&s);
-    if x.at_end(start_pos) {
+    let (at, start_pos) = (state_pos(&s), &s.pos().clone());
+    if x.at_end(at) {
         return mk_eoi_error(s, List::nil());
     }
-    let curr = x.get(start_pos);
+    let curr = x.get(at);
     if curr == b'0' as u32 {
-        let i = x.next(start_pos);
+        let i = x.next(at);
         let curr = x.get(i);
         if curr == b'b' as u32 || curr == b'B' as u32 {
             bin_number_fn(start_pos, include_whitespace, c, set_pos(s, x.next(i)))
@@ -1360,12 +1373,7 @@ pub fn number_fn_aux(include_whitespace: bool, c: &ParserContext, s: ParserState
             decimal_number_fn(start_pos, include_whitespace, c, set_pos(s, i))
         }
     } else if is_digit(curr) {
-        decimal_number_fn(
-            start_pos,
-            include_whitespace,
-            c,
-            set_pos(s, x.next(start_pos)),
-        )
+        decimal_number_fn(start_pos, include_whitespace, c, set_pos(s, x.next(at)))
     } else {
         mk_error(s, "numeral")
     }
@@ -1408,12 +1416,14 @@ pub fn is_id_cont(c: &ParserContext, s: &ParserState) -> bool {
 }
 
 /// `isToken idStartPos idStopPos tk`.
-fn is_token(id_start_pos: usize, id_stop_pos: usize, tk: &LOption<LString>) -> bool {
+fn is_token(id_start_pos: &PosRaw, id_stop_pos: &PosRaw, tk: &LOption<LString>) -> bool {
     match tk.get() {
         None => false,
         // if a token is both a symbol and a valid identifier (i.e. a keyword),
         // we want it to be recognized as a symbol
-        Some(tk) => tk.as_bytes().len() >= id_stop_pos.saturating_sub(id_start_pos),
+        Some(tk) => {
+            Nat::small(tk.as_bytes().len()) >= id_stop_pos.byte_idx().sub(id_start_pos.byte_idx())
+        }
     }
 }
 
@@ -1427,25 +1437,24 @@ fn is_forbidden(c: &ParserContext, tk: &str) -> bool {
 
 /// `mkTokenAndFixPos startPos tk c s`.
 pub fn mk_token_and_fix_pos(
-    start_pos: usize,
+    start_pos: &PosRaw,
     tk: &LOption<LString>,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
     match tk.get() {
-        None => mk_error_at(s, "token", start_pos, None),
+        None => mk_error_at(s, "token", start_pos.clone(), None),
         Some(tk) => {
             if is_forbidden(c, tk.as_str()) {
-                return mk_error_at(s, "forbidden token", start_pos, None);
+                return mk_error_at(s, "forbidden token", start_pos.clone(), None);
             }
             let ic = input_of(c);
             let leading = mk_empty_substring_at(ic, start_pos);
-            let stop_pos = start_pos + tk.as_bytes().len();
-            let s = set_pos(s, stop_pos);
-            let s = whitespace(c, s);
-            let trailing = input_substring(ic, stop_pos, state_pos(&s));
+            let stop_pos = pos_add(start_pos, tk.as_bytes().len());
+            let s = whitespace(c, s.with_pos(stop_pos.clone()));
+            let trailing = input_substring(ic, &stop_pos, s.pos());
             let atom = Syntax::atom(
-                SourceInfo::original(leading, pos(start_pos), trailing, pos(stop_pos)),
+                SourceInfo::original(leading, start_pos.clone(), trailing, stop_pos),
                 tk.clone(),
             );
             push_syntax(s, atom)
@@ -1455,33 +1464,33 @@ pub fn mk_token_and_fix_pos(
 
 /// `mkIdResult startPos tk val includeWhitespace c s`.
 pub fn mk_id_result(
-    start_pos: usize,
+    start_pos: &PosRaw,
     tk: &LOption<LString>,
     val: Name,
     include_whitespace: bool,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let stop_pos = state_pos(&s);
-    if is_token(start_pos, stop_pos, tk) {
+    let stop_pos = s.pos().clone();
+    if is_token(start_pos, &stop_pos, tk) {
         return mk_token_and_fix_pos(start_pos, tk, c, s);
     }
     let ic = input_of(c);
-    let raw_val = input_substring(ic, start_pos, stop_pos);
+    let raw_val = input_substring(ic, start_pos, &stop_pos);
     let s = if include_whitespace {
         whitespace(c, s)
     } else {
         s
     };
     let leading = mk_empty_substring_at(ic, start_pos);
-    let trailing = input_substring(ic, stop_pos, state_pos(&s));
-    let info = SourceInfo::original(leading, pos(start_pos), trailing, pos(stop_pos));
+    let trailing = input_substring(ic, &stop_pos, s.pos());
+    let info = SourceInfo::original(leading, start_pos.clone(), trailing, stop_pos);
     push_syntax(s, mk_ident(info, raw_val, val))
 }
 
 /// `identFnAux startPos tk r includeWhitespace c s`.
 pub fn ident_fn_aux(
-    start_pos: usize,
+    start_pos: &PosRaw,
     tk: &LOption<LString>,
     mut r: Name,
     include_whitespace: bool,
@@ -1493,13 +1502,16 @@ pub fn ident_fn_aux(
     let mut i = state_pos(&s);
     loop {
         if text.at_end(i) {
-            return mk_eoi_error(set_pos(s, i), List::nil());
+            return mk_eoi_error(come_to(s, i), List::nil());
         }
         match text.name_part(i) {
-            None => return mk_token_and_fix_pos(start_pos, tk, c, set_pos(s, i)),
-            Some(Err(w)) => return mk_unexpected_error_at(s, w.says, w.at),
+            None => return mk_token_and_fix_pos(start_pos, tk, c, come_to(s, i)),
+            Some(Err(w)) => return mk_unexpected_error_at(s, w.says, pos(w.at)),
             Some(Ok(part)) => {
-                r = Name::str(r, x.extract(part.start, part.stop));
+                r = Name::str(
+                    r,
+                    input_extract(input_of(c), &pos(part.start), &pos(part.stop)),
+                );
                 if !text.name_goes_on(part.end) {
                     let s = set_pos(s, part.end);
                     return mk_id_result(start_pos, tk, r, include_whitespace, c, s);
@@ -1511,7 +1523,7 @@ pub fn ident_fn_aux(
 }
 
 /// `nameLitAux startPos c s`.
-fn name_lit_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> ParserState {
+fn name_lit_aux(start_pos: &PosRaw, c: &ParserContext, s: ParserState) -> ParserState {
     let x = cx(c);
     let s = ident_fn_aux(
         start_pos,
@@ -1519,7 +1531,7 @@ fn name_lit_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> ParserSt
         Name::anonymous(),
         true,
         c,
-        set_pos(s, x.next(start_pos)),
+        set_pos(s, x.next(pos_usize(start_pos))),
     );
     if has_error(&s) {
         return s;
@@ -1543,22 +1555,22 @@ fn name_lit_aux(start_pos: usize, c: &ParserContext, s: ParserState) -> ParserSt
 /// `tokenFnAux c s`.
 fn token_fn_aux(c: &ParserContext, s: ParserState) -> ParserState {
     let x = cx(c);
-    let i = state_pos(&s);
+    let (i, start_pos) = (state_pos(&s), &s.pos().clone());
     let curr = x.get(i);
     let get_next = |i: usize| x.get(x.next(i));
     if curr == b'"' as u32 {
-        str_lit_fn_aux(i, true, c, set_pos(s, x.next(i)))
+        str_lit_fn_aux(start_pos, true, c, set_pos(s, x.next(i)))
     } else if curr == b'\'' as u32 && get_next(i) != b'\'' as u32 {
-        char_lit_fn_aux(i, c, set_pos(s, x.next(i)))
+        char_lit_fn_aux(start_pos, c, set_pos(s, x.next(i)))
     } else if is_digit(curr) {
         number_fn_aux(true, c, s)
     } else if curr == b'`' as u32 && {
         let n = get_next(i);
         is_id_first(n) || is_id_begin_escape(n)
     } {
-        name_lit_aux(i, c, s)
+        name_lit_aux(start_pos, c, s)
     } else if curr == b'r' as u32 && is_raw_str_lit_start(c, x.next(i)) {
-        raw_str_lit_fn_aux(i, c, set_pos(s, x.next(i)))
+        raw_str_lit_fn_aux(start_pos, c, set_pos(s, x.next(i)))
     } else {
         let ic = input_of(c);
         let tk: lean_types::Option<lean_obj::LString> =
@@ -1568,18 +1580,18 @@ fn token_fn_aux(c: &ParserContext, s: ParserState) -> ParserState {
                 i,
                 pos_usize(ic.end_pos()),
             ));
-        ident_fn_aux(i, &tk, Name::anonymous(), true, c, s)
+        ident_fn_aux(start_pos, &tk, Name::anonymous(), true, c, s)
     }
 }
 
 /// `updateTokenCache startPos s`.
-fn update_token_cache(start_pos: usize, s: ParserState) -> ParserState {
+fn update_token_cache(start_pos: PosRaw, s: ParserState) -> ParserState {
     // do not cache token parsing errors, which are rare and usually fatal and thus not worth an extra field in `TokenCache`
     if has_error(&s) || state_stack_size(&s) == 0 {
         return s;
     }
     let tk = stack_back(s.stx_stack());
-    let entry = TokenCacheEntry::mk(pos(start_pos), s.pos().clone(), tk);
+    let entry = TokenCacheEntry::mk(start_pos, s.pos().clone(), tk);
     crate::parser::safe::types::modify_cache(s, |cm| {
         cm.set(
             crate::parser::safe::types::TOKEN_CACHE_FIELD,
@@ -1590,19 +1602,19 @@ fn update_token_cache(start_pos: usize, s: ParserState) -> ParserState {
 
 /// `tokenFn expected c s`.
 pub fn token_fn(expected: &List<LString>, c: &ParserContext, s: ParserState) -> ParserState {
-    let i = state_pos(&s);
-    if cx(c).at_end(i) {
+    let start_pos = s.pos().clone();
+    if cx(c).at_end(state_pos(&s)) {
         return mk_eoi_error(s, expected.clone());
     }
     let hit = {
         let tkc = s.cache().token_cache();
-        (pos_usize(tkc.start_pos()) == i).then(|| (tkc.token().clone(), tkc.stop_pos().clone()))
+        is_at(&s, tkc.start_pos()).then(|| (tkc.token().clone(), tkc.stop_pos().clone()))
     };
     if let Some((tok, stop_pos)) = hit {
         push_syntax_and_set_pos(s, tok, stop_pos)
     } else {
         let s = token_fn_aux(c, s);
-        update_token_cache(i, s)
+        update_token_cache(start_pos, s)
     }
 }
 
@@ -1612,7 +1624,7 @@ pub fn peek_token_aux(
     s: ParserState,
 ) -> (ParserState, Result<Syntax, ParserState>) {
     let ini_sz = state_stack_size(&s);
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = token_fn(&List::nil(), c, s);
     if has_error(&s) {
         (restore(s.clone(), ini_sz, ini_pos), Err(s))
@@ -1626,7 +1638,7 @@ pub fn peek_token_aux(
 pub fn peek_token(c: &ParserContext, s: ParserState) -> (ParserState, Result<Syntax, ParserState>) {
     let hit = {
         let tkc = s.cache().token_cache();
-        (pos_usize(tkc.start_pos()) == state_pos(&s)).then(|| tkc.token().clone())
+        is_at(&s, tkc.start_pos()).then(|| tkc.token().clone())
     };
     if let Some(tok) = hit {
         (s, Ok(tok))
@@ -1637,12 +1649,12 @@ pub fn peek_token(c: &ParserContext, s: ParserState) -> (ParserState, Result<Syn
 
 /// `rawIdentFn includeWhitespace c s`.
 pub fn raw_ident_fn(include_whitespace: bool, c: &ParserContext, s: ParserState) -> ParserState {
-    let i = state_pos(&s);
-    if cx(c).at_end(i) {
+    let start_pos = s.pos().clone();
+    if cx(c).at_end(state_pos(&s)) {
         mk_eoi_error(s, List::nil())
     } else {
         ident_fn_aux(
-            i,
+            &start_pos,
             &LOption::none(),
             Name::anonymous(),
             include_whitespace,
@@ -1676,7 +1688,7 @@ pub fn satisfy_symbol_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = token_fn(expected, c, s);
     if has_error(&s) {
         return s;
@@ -1687,7 +1699,7 @@ pub fn satisfy_symbol_fn(
         return s;
     }
     // this is a very hot `mkUnexpectedTokenErrors` call, so explicitly pass `iniPos`
-    mk_unexpected_token_errors(s, expected.clone(), ini_pos)
+    mk_unexpected_token_errors(s, expected.clone(), Some(ini_pos))
 }
 
 /// `symbolFn sym c s`: `symbolFnAux sym ("'" ++ sym ++ "'")`.
@@ -1803,16 +1815,16 @@ fn non_reserved_symbol_fn_with(
     }
     let back = stack_back(s.stx_stack());
     match back.view() {
-        SyntaxView::Atom { val, .. } if val.as_str() == sym.as_str() => return s,
+        SyntaxView::Atom { val, .. } if val.as_bytes() == sym.as_bytes() => return s,
         SyntaxView::Ident { info, raw_val, .. } => {
-            if substring_to_str(raw_val).as_str() == sym.as_str() {
+            if substring_to_str(raw_val).as_bytes() == sym.as_bytes() {
                 let atom = Syntax::atom(info.clone(), sym.clone());
                 return push_syntax(pop_syntax(s), atom);
             }
         }
         _ => {}
     }
-    mk_unexpected_token_error(s, error_msg.as_str(), 0)
+    mk_unexpected_token_error(s, error_msg.as_str(), None)
 }
 
 /// `nonReservedSymbolFn sym c s`.
@@ -1890,7 +1902,7 @@ fn tail_trailing(prev: &Syntax) -> Option<SubstringRaw> {
 
 /// `checkTailWs prev`.
 pub fn check_tail_ws(prev: &Syntax) -> bool {
-    tail_trailing(prev).is_some_and(|t| pos_usize(t.stop_pos()) > pos_usize(t.start_pos()))
+    tail_trailing(prev).is_some_and(|t| t.stop_pos().byte_idx() > t.start_pos().byte_idx())
 }
 
 /// `checkWsBeforeFn errorMsg c s`.
@@ -1913,14 +1925,8 @@ pub fn check_ws_before(error_msg: LString) -> Parser {
 
 /// `checkTailLinebreak prev`.
 pub fn check_tail_linebreak(prev: &Syntax) -> bool {
-    tail_trailing(prev).is_some_and(|t| {
-        let s = t.str().as_bytes();
-        let (a, b) = (
-            pos_usize(t.start_pos()).min(s.len()),
-            pos_usize(t.stop_pos()).min(s.len()),
-        );
-        a < b && s[a..b].contains(&b'\n')
-    })
+    use slean_init::core_data::init::data::string::substring::slice_text;
+    tail_trailing(prev).is_some_and(|t| slice_text(&t).contains('\n'))
 }
 
 /// `checkLinebreakBeforeFn errorMsg c s`.
@@ -1943,7 +1949,7 @@ pub fn check_linebreak_before(error_msg: LString) -> Parser {
 
 /// `checkTailNoWs prev`.
 pub fn check_tail_no_ws(prev: &Syntax) -> bool {
-    tail_trailing(prev).is_some_and(|t| pos_usize(t.stop_pos()) == pos_usize(t.start_pos()))
+    tail_trailing(prev).is_some_and(|t| t.stop_pos().byte_idx() == t.start_pos().byte_idx())
 }
 
 /// `checkNoWsBeforeFn errorMsg c s`.
@@ -2020,7 +2026,7 @@ pub fn mk_atomic_info(k: &str) -> ParserInfo {
 pub fn expect_token_fn(k: &Name, desc: &LString, c: &ParserContext, s: ParserState) -> ParserState {
     let s = token_fn(&List::from_vec(vec![desc.clone()]), c, s);
     if !has_error(&s) && !is_of_kind(&stack_back(s.stx_stack()), k) {
-        mk_unexpected_token_error(s, desc.as_str(), 0)
+        mk_unexpected_token_error(s, desc.as_str(), None)
     } else {
         s
     }
@@ -2033,11 +2039,11 @@ pub fn num_lit_fn(c: &ParserContext, s: ParserState) -> ParserState {
 
 /// `hexnumFn c s`.
 pub fn hexnum_fn(c: &ParserContext, s: ParserState) -> ParserState {
-    let p = state_pos(&s);
+    let p = s.pos().clone();
     let k = slean_init::lean_globals::init::prelude::HEXNUM_KIND
         .get()
         .clone();
-    hex_number_fn(p, true, &k, c, s)
+    hex_number_fn(&p, true, &k, c, s)
 }
 
 /// `scientificLitFn c s`.
@@ -2090,12 +2096,12 @@ pub fn ident_eq_fn(id: &Name, c: &ParserContext, s: ParserState) -> ParserState 
                     id.clone(),
                     true,
                 );
-                mk_unexpected_token_error(s, &format!("identifier '{}'", name.as_str()), 0)
+                mk_unexpected_token_error(s, &format!("identifier '{}'", name.as_str()), None)
             } else {
                 s
             }
         }
-        None => mk_unexpected_token_error(s, "identifier", 0),
+        None => mk_unexpected_token_error(s, "identifier", None),
     }
 }
 
@@ -2125,7 +2131,7 @@ pub fn hygiene_info_fn(c: &ParserContext, s: ParserState) -> ParserState {
             end_pos,
         } = tail.view()
         {
-            let str = mk_empty_substring_at(ic, pos_usize(end_pos));
+            let str = mk_empty_substring_at(ic, end_pos);
             // steal the trailing whitespace from the last node and use it for this node
             let new_info =
                 SourceInfo::original(leading.clone(), p.clone(), str.clone(), end_pos.clone());
@@ -2140,7 +2146,7 @@ pub fn hygiene_info_fn(c: &ParserContext, s: ParserState) -> ParserState {
     }
     // The stack can be empty if this is either the first token, or if we are in a fresh cache.
     // In that case we just put the hygieneInfo at the current location.
-    let str = mk_empty_substring_at(ic, state_pos(&s));
+    let str = mk_empty_substring_at(ic, s.pos());
     let p = s.pos().clone();
     finish(p, str.clone(), str, s)
 }
@@ -2234,20 +2240,21 @@ pub fn longest_match_step(
     left: Option<&Syntax>,
     start_size: usize,
     start_lhs_prec: &Nat,
-    start_pos: usize,
+    start_pos: &PosRaw,
     prev_prio: &Nat,
     prio: &Nat,
     p: &Closure,
     c: &ParserContext,
     s: ParserState,
 ) -> (ParserState, Nat) {
-    let score = |s: &ParserState, prio: &Nat| (state_pos(s), !has_error(s), prio.clone());
+    let score =
+        |s: &ParserState, prio: &Nat| (s.pos().byte_idx().clone(), !has_error(s), prio.clone());
     let previous_score = score(&s, prev_prio);
     let prev_error_msg = s.error_msg().clone();
     let prev_stop_pos = s.pos().clone();
     let prev_size = state_stack_size(&s);
     let prev_lhs_prec = s.lhs_prec().clone();
-    let s = restore(s, prev_size, start_pos);
+    let s = restore(s, prev_size, start_pos.clone());
     let s = run_longest_match_parser(left, start_lhs_prec, p, c, s);
     match previous_score.cmp(&score(&s, prio)) {
         core::cmp::Ordering::Less => (keep_new_error(s, start_size), prio.clone()),
@@ -2285,7 +2292,7 @@ pub fn longest_match_fn_aux(
     left: Option<&Syntax>,
     start_size: usize,
     start_lhs_prec: &Nat,
-    start_pos: usize,
+    start_pos: &PosRaw,
     prev_prio: &Nat,
     ps: &[&lean_types::Prod<Parser, Nat>],
     c: &ParserContext,
@@ -2327,13 +2334,13 @@ pub fn longest_match_fn(
         [p, rest @ ..] => {
             let start_size = state_stack_size(&s);
             let start_lhs_prec = s.lhs_prec().clone();
-            let start_pos = state_pos(&s);
+            let start_pos = s.pos().clone();
             let s = run_longest_match_parser(left, &start_lhs_prec, &pfn(p.fst()), c, s);
             longest_match_fn_aux(
                 left,
                 start_size,
                 &start_lhs_prec,
-                start_pos,
+                &start_pos,
                 p.snd(),
                 rest,
                 c,
@@ -2551,9 +2558,8 @@ pub fn indexed(
                         } else {
                             match token_map_get(&map, &ident) {
                                 Some(vs2) => {
-                                    let all: Vec<Obj> =
-                                        vs.iter().chain(vs2.iter()).cloned().collect();
-                                    (s, List::from_vec(all))
+                                    let vs = vs.iter().cloned().collect();
+                                    (s, List::from_vec_onto(vs, vs2.clone()))
                                 }
                                 None => (s, vs.clone()),
                             }
@@ -2669,7 +2675,7 @@ pub fn token_antiquot_fn(c: &ParserContext, s: ParserState) -> ParserState {
         return s;
     }
     let ini_sz = state_stack_size(&s);
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = run(&pfn(&token_antiquot_parser()), c, s);
     if has_error(&s) {
         return restore(s, ini_sz, ini_pos);
@@ -2807,7 +2813,7 @@ pub fn with_antiquot_suffix_splice_fn(
     s: ParserState,
 ) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = run(suffix, c, s);
     if has_error(&s) {
         return restore(s, ini_sz, ini_pos);
@@ -2886,7 +2892,7 @@ fn append<T: Value + Clone>(a: &List<T>, b: &List<T>) -> List<T> {
     if b.iter().next().is_none() {
         return a.clone();
     }
-    List::from_vec(a.iter().chain(b.iter()).cloned().collect())
+    List::from_vec_onto(a.iter().cloned().collect(), b.clone())
 }
 
 /// Fast-path `Name.toString` for single-segment unescaped ASCII category names (`term`, `doElem`,
@@ -2931,7 +2937,7 @@ pub fn leading_parser_aux(
         if has_error(&s) {
             return s;
         }
-        return mk_unexpected_token_error(s, k.as_str(), 0);
+        return mk_unexpected_token_error(s, k.as_str(), None);
     }
     let s = longest_match_fn(None, &ps, c, s);
     mk_result(s, ini_sz)
@@ -2985,7 +2991,7 @@ pub fn trailing_loop(
 ) -> ParserState {
     loop {
         let ini_sz = state_stack_size(&s);
-        let ini_pos = state_pos(&s);
+        let ini_pos = s.pos().clone();
         let (s1, ps) = indexed(tables.trailing_table(), c, s, LeadingIdentBehavior::Default);
         if has_error(&s1) {
             // Discard token parse errors and break the trailing loop instead.
@@ -3002,7 +3008,7 @@ pub fn trailing_loop(
         if has_error(&s3) {
             // Discard non-consuming parse errors and break the trailing loop instead, restoring `left`.
             // This is necessary for fallback parsers like `app` that pretend to be always applicable.
-            return if state_pos(&s3) == ini_pos {
+            return if is_at(&s3, &ini_pos) {
                 push_syntax(restore(s3, ini_sz.saturating_sub(1), ini_pos), left)
             } else {
                 s3
@@ -3033,14 +3039,14 @@ pub fn pratt_parser(
 pub fn field_idx_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let x = cx(c);
     let init_stack_sz = state_stack_size(&s);
-    let ini_pos = state_pos(&s);
-    let curr = x.get(ini_pos);
+    let ini_pos = s.pos().clone();
+    let curr = x.get(state_pos(&s));
     if is_digit(curr) && curr != b'0' as u32 {
         let s = take_while_fn(CharPred::Rust(is_digit), c, s);
         let k = slean_init::lean_globals::init::prelude::FIELD_IDX_KIND
             .get()
             .clone();
-        mk_node_token(&k, ini_pos, true, c, s)
+        mk_node_token(&k, &ini_pos, true, c, s)
     } else {
         mk_error_at(s, "field index", ini_pos, Some(init_stack_sz))
     }
@@ -3091,7 +3097,7 @@ pub fn dbg_trace_state_fn(
     slean_base::eprintln!(
         "{}\n  pos: {}\n  err: {}\n  out: #[{}]",
         label.as_str(),
-        state_pos(&s2),
+        s2.pos().byte_idx(),
         err,
         out.join(", ")
     );

@@ -45,9 +45,7 @@ fn opt_list(o: Obj) -> Option<List<MVarId>> {
 }
 
 fn append(a: &List<MVarId>, b: &List<MVarId>) -> List<MVarId> {
-    let mut v: Vec<MVarId> = a.iter().cloned().collect();
-    v.extend(b.iter().cloned());
-    List::from_vec(v)
+    List::from_vec_onto(a.iter().cloned().collect(), b.clone())
 }
 
 fn goal(g: &MVarId) -> MessageData {

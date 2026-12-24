@@ -4,13 +4,14 @@
 //! `mkSimpTheoremKeys`, `isPerm`; Lean v4.36.0, Copyright Microsoft Corporation, Apache 2.0).
 
 use super::{
-    LOCAL_ORIGIN, OriginRef, Simp, SimpHost, SimpThm, ThmRef, eq_q, is_app_of_arity, mk_app_m,
-    mk_const, name, with_cfg,
+    LOCAL_ORIGIN, OriginRef, Simp, SimpHost, SimpThm, ThmRef, is_app_of_arity, name, step_app_m,
+    with_cfg,
 };
 use crate::Checker;
 use crate::R;
+use crate::app_builder::{eq_q, mk_eq_false, mk_eq_true};
+use crate::decline;
 use crate::discr::ArenaKey;
-use crate::{Transparency, decline};
 use slean_term::{ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 /// `SimpTheoremsArray.addTheorem (.fvar x) x (config := ctx.indexConfig)`: the theorems of the
@@ -28,9 +29,8 @@ pub(super) fn add_theorems<C: SimpHost>(
     };
     s.local_origins.push((ngen, x));
     // `withConfigWithKey config <| withReducible`
-    let mut cfg = s.index_cfg;
-    cfg.transparency = Transparency::Reducible;
-    with_cfg(chk, cfg, |chk| {
+    let index_cfg = s.index_cfg;
+    with_cfg(chk, index_cfg, |chk| {
         let ty = crate::infer::infer_type(chk, x)?;
         for val in C::simp_without_exporting(chk, |chk| preprocess(chk, x, ty))? {
             let (keys, perm) = keys_and_perm(chk, val)?;
@@ -59,12 +59,7 @@ pub(super) fn add_theorems<C: SimpHost>(
 fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R<Vec<ExprId>> {
     let ty = chk.whnf(ty)?;
     if matches!(chk.st.expr_view(ty), ExprView::Pi(..)) {
-        let open = chk.ctx.mctx().open_locals.len();
-        let r = crate::synth::telescope_reducing(chk, ty, false, |chk, xs, body| {
-            for &x in xs {
-                let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-                chk.ctx.mctx_mut().open_locals.push(c);
-            }
+        return crate::synth::telescope_reducing(chk, ty, false, |chk, xs, body| {
             let ex = chk.st.mk_apps(e, xs);
             let mut out = Vec::new();
             for val in preprocess(chk, ex, body)? {
@@ -72,14 +67,12 @@ fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R
             }
             Ok(out)
         });
-        chk.ctx.mctx_mut().open_locals.truncate(open);
-        return r;
     }
     if eq_q(chk, ty).is_some() {
         return Ok(vec![e]);
     }
     if is_app_of_arity(chk, ty, name!("Iff"), 2) {
-        return Ok(vec![mk_app_m(chk, name!("propext"), &[e])?]);
+        return Ok(vec![step_app_m(chk, name!("propext"), &[e])?]);
     }
     if is_app_of_arity(chk, ty, slean_base::name!("Ne"), 3) {
         let rhs = chk.spine(ty).1[2];
@@ -101,13 +94,7 @@ fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R
         out.extend(preprocess(chk, e2, a[1])?);
         return Ok(out);
     }
-    // `mkEqTrue e`
-    if let Some(a) = crate::simp_arith::match_app_meta(chk, e, name!("of_eq_true"), 2) {
-        return Ok(vec![a[1]]);
-    }
-    let t = crate::infer::infer_type(chk, e)?;
-    let eq_true = mk_const(chk, name!("eq_true"), &[]);
-    Ok(vec![chk.st.mk_apps(eq_true, &[t, e])])
+    Ok(vec![mk_eq_true(chk, e)?])
 }
 
 /// The proof `e` of `lhs ≠ rhs` (or `¬ lhs = rhs`) as a theorem: `Bool.of_not_eq_true e` and
@@ -117,21 +104,13 @@ fn of_not_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, rhs: ExprId) -> R
     let bool_false = name(chk, name!("Bool.false"));
     match chk.st.expr_view(rhs) {
         ExprView::Const(c, _) if c == bool_true => {
-            mk_app_m(chk, name!("Bool.of_not_eq_true"), &[e])
+            step_app_m(chk, name!("Bool.of_not_eq_true"), &[e])
         }
         ExprView::Const(c, _) if c == bool_false => {
-            mk_app_m(chk, name!("Bool.of_not_eq_false"), &[e])
+            step_app_m(chk, name!("Bool.of_not_eq_false"), &[e])
         }
         _ => mk_eq_false(chk, e),
     }
-}
-
-/// `mkEqFalse h`: `of_eq_false _ h` gives `h` back, else `mkAppM ``eq_false #[h]`.
-fn mk_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
-    if let Some(a) = crate::simp_arith::match_app_meta(chk, h, name!("of_eq_false"), 2) {
-        return Ok(a[1]);
-    }
-    mk_app_m(chk, name!("eq_false"), &[h])
 }
 
 /// `mkSimpTheoremKeys (← instantiateMVars (← inferType val)) (noIndexAtArgs := true)`: under
@@ -188,18 +167,11 @@ fn is_perm_under<C: SimpHost>(
     b1: ExprId,
     b2: ExprId,
 ) -> R<bool> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = chk.ctx.mctx().open_insts.len();
-    let r = (|| {
+    crate::synth::scoped(chk, |chk| {
         let x = super::fresh_local(chk, n, ty, slean_term::BinderInfo::Default, value);
-        let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-        chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[x])?;
+        crate::synth::open_binders(chk, &[x])?;
         let t1 = chk.instantiate_body(b1, x);
         let t2 = chk.instantiate_body(b2, x);
         is_perm(chk, t1, t2)
-    })();
-    chk.ctx.mctx_mut().open_insts.truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    r
+    })
 }

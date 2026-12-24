@@ -113,7 +113,10 @@ mod windows {
             let bin = std::env::temp_dir().join(format!("slean start é {}", std::process::id()));
             let _ = std::fs::remove_dir_all(&bin);
             std::fs::create_dir_all(&bin).unwrap();
-            std::fs::copy(env!("CARGO_BIN_EXE_slean-start"), bin.join("lake.exe")).unwrap();
+            // (or, on another machine than the one that compiled this, a release's own: `xtask release user-check`)
+            let ours = || env!("CARGO_BIN_EXE_slean-start").into();
+            let starter = std::env::var_os("START_TEST_OF").unwrap_or_else(ours);
+            std::fs::copy(starter, bin.join("lake.exe")).unwrap();
             std::fs::copy(std::env::current_exe().unwrap(), bin.join("lean.exe")).unwrap();
             Toolchain(bin)
         }

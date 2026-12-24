@@ -191,7 +191,9 @@ vars! {
     SLEAN_INTERNAL_TERM_TABLE_PROBE, Process, "Set by slean-term's chunk-table memory test for the child process it measures alone.";
     SLEAN_INTERNAL_TRACE, Process, "A file every slean invocation appends its arguments to: the oracle's record of what ran.";
     SLEAN_INTERNAL_CRASHES, Process, "A file in which every process of slean's that crashes leaves a line: `cargo xtask full-check`'s (spec 004 FR86).";
+    SLEAN_INTERNAL_OBJECTS_FOR, Process, "Set by `cargo xtask slean --every-platform`: the target of another platform that object files are for, in a build of slean that knows it (spec 035 FR42).";
     SLEAN_INTERNAL_LINK_ARGS, Process, "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.";
+    SLEAN_INTERNAL_CADICAL_SRC, Process, "CaDiCaL's sources for slean-cadical's build script, which compiles them for Windows, where it can't find or fetch them itself (spec 028 DEC-3).";
 }
 
 vars! {
@@ -497,15 +499,11 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 3.75), shared as slean-base's `Cache` says (spec 007 FR9).",
+        "The caches' total budget in GiB (default 3.5), shared as slean-base's `Cache` says (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",
         "The CDN cache's budget (default: its share, 0.5 GiB; spec 007 FR9).",
-    ),
-    e(
-        "module-summaries-max-bytes",
-        "The module summaries' cache budget (default: its share, 0.25 GiB; spec 007 FR9).",
     ),
 ];
 

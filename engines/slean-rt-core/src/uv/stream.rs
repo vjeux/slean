@@ -410,9 +410,88 @@ pub unsafe fn listen(t: *mut Tcp, backlog: c_int, cb: ConnectionCb) -> c_int {
         (*t).flags |= BOUND;
         (*t).io.cb = server_io;
         let l = lp();
+        #[cfg(unix)]
+        if l.spare_fd == -1 {
+            l.spare_fd = spare_fd();
+        }
         l.io_start(&mut (*t).io, super::ev::POLLIN);
         l.handle_start(t as *mut Handle);
         0
+    }
+}
+
+/// `uv__accept`: who wants to connect to the socket `listener`, or no valid one.
+///
+/// # Safety
+/// `listener` is an open socket.
+unsafe fn accept_from(listener: RawSock) -> RawSock {
+    // SAFETY: `accept` writes no address where it's given none; a descriptor that can't be used is closed once.
+    unsafe {
+        #[cfg(target_os = "linux")]
+        {
+            let flags = libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC;
+            libc::accept4(listener, null_mut(), null_mut(), flags)
+        }
+        // no `accept4` on Darwin: the flags after `accept` (libuv's `uv__accept`)
+        #[cfg(target_os = "macos")]
+        {
+            let fd = libc::accept(listener, null_mut(), null_mut());
+            if fd >= 0 && crate::os::set_cloexec_nonblock(fd, true) != 0 {
+                libc::close(fd);
+                return -1;
+            }
+            fd
+        }
+        #[cfg(windows)]
+        {
+            let fd =
+                windows_sys::Win32::Networking::WinSock::accept(listener, null_mut(), null_mut());
+            if fd != INVALID_SOCK && super::net_os::set_nonblocking(fd) != 0 {
+                close_sock(fd);
+                return INVALID_SOCK;
+            }
+            fd
+        }
+    }
+}
+
+/// What `uv__stream_init` opens for [`shed_load`].
+#[cfg(unix)]
+fn spare_fd() -> c_int {
+    // SAFETY: opens a file by a name that ends with a zero.
+    let open = |name: &core::ffi::CStr| unsafe {
+        libc::open(name.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC)
+    };
+    match open(c"/dev/null") {
+        -1 => open(c"/"),
+        fd => fd,
+    }
+}
+
+/// spec 010 FR90: `uv__emfile_trick`: the process has no descriptor left for who wants to connect to `listener`. The
+/// spare one is closed, so that each of them can be taken and closed at once, and knows; then it's opened again.
+///
+/// # Safety
+/// `listener` is an open socket that listens; the caller holds the event-loop lock.
+#[cfg(unix)]
+unsafe fn shed_load(listener: c_int) {
+    // SAFETY: the caller's; each descriptor is closed once.
+    unsafe {
+        let spare = core::mem::replace(&mut lp().spare_fd, -1);
+        if spare == -1 {
+            return;
+        }
+        libc::close(spare);
+        loop {
+            match accept_from(listener) {
+                -1 if uv_sock_errno() != -libc::EINTR => break,
+                -1 => {}
+                fd => {
+                    libc::close(fd);
+                }
+            }
+        }
+        lp().spare_fd = spare_fd();
     }
 }
 
@@ -421,36 +500,12 @@ pub unsafe fn listen(t: *mut Tcp, backlog: c_int, cb: ConnectionCb) -> c_int {
 unsafe fn server_io(w: *mut IoWatcher, _events: u32) {
     unsafe {
         let t = tcp_of(w);
-        #[cfg(target_os = "linux")]
-        let fd = libc::accept4(
-            (*t).io.fd,
-            null_mut(),
-            null_mut(),
-            libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC,
-        );
-        // no `accept4` on Darwin: the flags after `accept` (libuv's `uv__accept`)
-        #[cfg(target_os = "macos")]
-        let fd = {
-            let fd = libc::accept((*t).io.fd, null_mut(), null_mut());
-            if fd >= 0 && crate::os::set_cloexec_nonblock(fd, true) != 0 {
-                libc::close(fd);
-                -1
-            } else {
-                fd
-            }
-        };
-        #[cfg(windows)]
-        let fd = {
-            let fd =
-                windows_sys::Win32::Networking::WinSock::accept((*t).io.fd, null_mut(), null_mut());
-            if fd != INVALID_SOCK && super::net_os::set_nonblocking(fd) != 0 {
-                close_sock(fd);
-                INVALID_SOCK
-            } else {
-                fd
-            }
-        };
+        let fd = accept_from((*t).io.fd);
         if !is_valid_sock(fd) {
+            #[cfg(unix)]
+            if matches!(-uv_sock_errno(), libc::EMFILE | libc::ENFILE) {
+                shed_load((*t).io.fd);
+            }
             return;
         }
         #[cfg(unix)]
