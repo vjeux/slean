@@ -178,22 +178,33 @@ pub(crate) fn same_libraries(env: &lean_types::lean::environment::LeanEnvironmen
     library_of(env) == libraries()
 }
 
-/// spec 015 FR74: which of the modules `env` imports are Lean's own library's, and the place of
-/// `Init.Prelude` where the library was read from a pack. They are those named `Init`, `Std` or
-/// `Lean`, or below them, and read from the pack that holds `Init.Prelude` with other modules, the
-/// toolchain's. Where there is no such pack (the library as files, or being built, each module in one
-/// of its own), those of no package: a package's `Std.Extra` is the package's.
-pub fn library_modules(
+/// Whose a module is that an environment imports.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whose {
+    /// Lean's own library's: `Init`, `Std`, `Lean`, or below one of them.
+    Library,
+    /// The toolchain's too, `Lake` or below it.
+    Lake,
+    /// Any other one, by its name or by where it was read from.
+    User,
+}
+
+/// spec 015 FR74: whose the modules are that `env` imports, and the place of `Init.Prelude` where the
+/// library was read from a pack. The toolchain's are those of its names that were read from the pack that
+/// holds `Init.Prelude` with other modules. Where there is no such pack (the library as files, or being
+/// built, each module in one of its own), those of no package: a package's `Std.Extra` is the package's.
+pub fn whose_modules(
     env: &lean_types::lean::environment::LeanEnvironment,
-) -> (Vec<bool>, Option<usize>) {
+) -> (Vec<Whose>, Option<usize>) {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let header = crate::env::environment::header(env);
     let data: Vec<&Obj> = header.module_data().iter().map(|m| m.as_obj()).collect();
     let packs = crate::env::pack_read::pack_numbers(&data);
     let names = crate::env::environment::all_imported_module_names(env);
-    let named_so: Vec<bool> = names.iter().map(is_named_as_the_library).collect();
-    let mut named = names.iter().zip(&named_so);
-    let prelude = named.position(|(n, so)| *so && dotted(n) == "Init.Prelude");
+    let named: Vec<Whose> = names.iter().map(named_as).collect();
+    let is_prelude =
+        |(n, of): (&Name, &Whose)| *of == Whose::Library && dotted(n) == "Init.Prelude";
+    let prelude = names.iter().zip(&named).position(is_prelude);
     let toolchain = prelude
         .and_then(|i| *packs.get(i)?)
         .filter(|pack| packs.iter().filter(|p| **p == Some(*pack)).count() > 1);
@@ -202,26 +213,33 @@ pub fn library_modules(
             crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q;
         package(env, &Nat::from_u64(i as u64)).get().is_none()
     };
-    let library = named_so.into_iter().enumerate().map(|(i, named_so)| {
-        named_so
-            && match toolchain {
-                Some(pack) => packs.get(i) == Some(&Some(pack)),
-                None => of_no_package(i),
-            }
+    let whose = named.into_iter().enumerate().map(|(i, named)| {
+        let is_the_toolchains = |i: usize| match toolchain {
+            Some(pack) => packs.get(i) == Some(&Some(pack)),
+            None => of_no_package(i),
+        };
+        match named != Whose::User && is_the_toolchains(i) {
+            true => named,
+            false => Whose::User,
+        }
     });
-    (library.collect(), toolchain.and(prelude))
+    (whose.collect(), toolchain.and(prelude))
 }
 
-/// Whether `module` is `Init`, `Std` or `Lean`, or below one of them.
-fn is_named_as_the_library(module: &Name) -> bool {
+/// Whose `module` is by its name alone.
+fn named_as(module: &Name) -> Whose {
     let mut n = module.clone();
     loop {
         let pre = match n.view() {
             NameView::Str { pre, str } if matches!(pre.view(), NameView::Anonymous) => {
-                return matches!(str.as_str(), "Init" | "Std" | "Lean");
+                return match str.as_str() {
+                    "Init" | "Std" | "Lean" => Whose::Library,
+                    "Lake" => Whose::Lake,
+                    _ => Whose::User,
+                };
             }
             NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
-            NameView::Anonymous => return false,
+            NameView::Anonymous => return Whose::User,
         };
         n = pre;
     }
@@ -1344,7 +1362,7 @@ mod tests {
     /// (a module named like them included).
     #[test]
     fn stock_lean_links_init_std_and_lean() {
-        let m = |s: &str| is_named_as_the_library(&name(s));
+        let m = |s: &str| named_as(&name(s)) == Whose::Library;
         assert!(m("Init") && m("Init.Data.Array.Basic") && m("Std.Time") && m("Lean.Elab.Term"));
         assert!(!m("Lake.Build") && !m("Mathlib.Data.Nat") && !m("Initial.Thing") && !m("User"));
     }

@@ -54,6 +54,17 @@ impl Object {
 /// An object that is not unloaded meanwhile.
 pub struct Held(*mut c_void);
 
+/// Where a name leads that an object's code uses ([`Held::bound`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Leads {
+    /// Here: the loader has written it.
+    To(usize),
+    /// To what the loader finds when the function is called first.
+    AtFirstCall,
+    /// Nothing says it.
+    Unsaid,
+}
+
 impl Held {
     /// Where the object, or one that it needs, defines `name`. Null when none does.
     pub fn symbol(&self, name: &CStr) -> *mut c_void {
@@ -478,32 +489,114 @@ mod elf {
             }
         }
 
-        /// The names that the loader has looked up for it: of what its code calls and reads by a name, in whatever object
-        /// that was found, its own or another.
+        /// Each name that the loader looks up for the object, `object`, for what its code calls and reads by a name, with where that
+        /// leads ([`Held::bound`]).
         ///
         /// # Safety
         /// The object is still loaded.
-        pub(super) unsafe fn takes(self) -> Vec<CString> {
-            let mut symbols = Vec::new();
+        pub(super) unsafe fn bound(self, object: &Object) -> Vec<(CString, Leads)> {
+            let mut all = Vec::new();
             for (table, size) in self.relocations {
                 for i in 0..size / size_of::<libc::Elf64_Rela>() {
                     // SAFETY: an entry of the table.
                     let entry = unsafe { table.add(i).read_unaligned() };
-                    // fits: the upper half of 64 bits
-                    symbols.push((entry.r_info >> 32) as u32);
+                    // fits: the halves of 64 bits
+                    let (symbol, kind) = ((entry.r_info >> 32) as u32, entry.r_info as u32);
+                    // (0 is no symbol: a place that only moves with the object)
+                    if symbol == 0 {
+                        continue;
+                    }
+                    if ![A_POINTER, AN_ENTRY, A_FUNCTIONS_ENTRY].contains(&kind) {
+                        all.push((symbol, Leads::Unsaid));
+                        continue;
+                    }
+                    let place = (self.base + entry.r_offset as usize) as *const usize;
+                    // SAFETY: a word of the object's own, which the entry names.
+                    let there = unsafe { place.read_unaligned() };
+                    let at = there.wrapping_sub(entry.r_addend as usize);
+                    // (a function that hasn't been called yet leads into the object's own code that asks the loader)
+                    let own = || {
+                        // SAFETY: the object is loaded (the caller's contract).
+                        unsafe { self.find(self.name(symbol).to_bytes()) }.flatten()
+                    };
+                    let waits = kind == A_FUNCTIONS_ENTRY && object.has(at) && own() != Some(at);
+                    all.push((
+                        symbol,
+                        if waits {
+                            Leads::AtFirstCall
+                        } else {
+                            Leads::To(at)
+                        },
+                    ));
                 }
             }
-            symbols.sort_unstable();
-            symbols.dedup();
-            // (0 is no symbol: a place that only moves with the object)
-            let named = symbols.into_iter().filter(|&s| s != 0);
-            let name = |s: u32| {
-                // SAFETY: a symbol of the object's table, and its name in the string table.
-                unsafe { self.string((*self.symbols.add(s as usize)).st_name as usize) }.to_owned()
-            };
-            named.map(name).filter(|n| !n.is_empty()).collect()
+            all.sort_unstable();
+            all.dedup();
+            all.into_iter()
+                .map(|(symbol, leads)| {
+                    // SAFETY: a symbol of the object's table, and its name in the string table.
+                    (unsafe { self.name(symbol) }.to_owned(), leads)
+                })
+                .filter(|(name, _)| !name.is_empty())
+                .collect()
+        }
+
+        /// Each name under which others find something in the object, with where that is.
+        ///
+        /// # Safety
+        /// The object is still loaded.
+        pub(super) unsafe fn defines(self) -> Option<Vec<(CString, usize)>> {
+            // SAFETY: the table's parts by the numbers in its head, and the symbols that its chains stand for: all from the first
+            // to the end of the chain that begins last.
+            unsafe {
+                let t = self.gnu()?;
+                let begins = (0..t.buckets).map(|b| *t.table.add(b as usize)).max()?;
+                if begins < t.first {
+                    return Some(Vec::new());
+                }
+                let goes_on = |i: &u32| *t.chains.add((i - t.first) as usize) & 1 == 0;
+                let last = begins + (begins..).take_while(goes_on).count() as u32;
+                let defined = |i: u32| {
+                    let s = &*self.symbols.add(i as usize);
+                    let base = match s.st_shndx {
+                        0 => return None,
+                        AN_ADDRESS => 0,
+                        _ => self.base,
+                    };
+                    Some((self.name(i).to_owned(), base + s.st_value as usize))
+                };
+                Some((t.first..=last).filter_map(defined).collect())
+            }
+        }
+
+        /// The name of the object's symbol `i`.
+        ///
+        /// # Safety
+        /// The object is still loaded and has the symbol.
+        unsafe fn name<'a>(self, i: u32) -> &'a CStr {
+            // SAFETY: a symbol of the object's table, and its name in the string table.
+            unsafe { self.string((*self.symbols.add(i as usize)).st_name as usize) }
         }
     }
+
+    /// The section of a symbol that is an address by itself, wherever its object is (`SHN_ABS`).
+    const AN_ADDRESS: u16 = 0xfff1;
+
+    /// Where the loader writes a symbol's address: a word of the object's data, for whoever reads that (`ABS64`); an entry of the
+    /// table of addresses that its code goes by (`GLOB_DAT`); one that may wait for the first call of a function (`JUMP_SLOT`). The
+    /// other kinds say no address: a thread's own data, a copy, a distance.
+    #[cfg(target_arch = "x86_64")]
+    const A_POINTER: u32 = 1;
+    #[cfg(target_arch = "x86_64")]
+    const AN_ENTRY: u32 = 6;
+    #[cfg(target_arch = "x86_64")]
+    const A_FUNCTIONS_ENTRY: u32 = 7;
+    #[cfg(target_arch = "aarch64")]
+    const A_POINTER: u32 = 257;
+    #[cfg(target_arch = "aarch64")]
+    const AN_ENTRY: u32 = 1025;
+    #[cfg(target_arch = "aarch64")]
+    const A_FUNCTIONS_ENTRY: u32 = 1026;
 
     struct Gnu {
         buckets: u32,
@@ -586,12 +679,26 @@ impl Held {
         }
     }
 
-    /// The names that `object`, which this holds, was bound by when it was loaded: those of what it calls and reads by a name.
-    /// `None` where its image doesn't tell them.
-    pub fn takes(&self, object: &Object) -> Option<Vec<CString>> {
+    /// Each name that `object`, which this holds, refers to by its name, to call it or to read it, with where that leads; a name whose
+    /// places lead to different ones stands there for each. (What the object's own linker has bound in it has no name any more, and
+    /// isn't here.) `None` where the object's image doesn't tell it.
+    pub fn bound(&self, object: &Object) -> Option<Vec<(CString, Leads)>> {
         #[cfg(target_os = "linux")]
         // SAFETY: the object is held.
-        return Some(unsafe { elf::dynamic_of(object.base)?.takes() });
+        return Some(unsafe { elf::dynamic_of(object.base)?.bound(object) });
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = object;
+            None
+        }
+    }
+
+    /// Each name under which others find something in `object`, which this holds, with where that is; `None` where its image
+    /// doesn't tell it.
+    pub fn defines(&self, object: &Object) -> Option<Vec<(CString, usize)>> {
+        #[cfg(target_os = "linux")]
+        // SAFETY: the object is held.
+        return unsafe { elf::dynamic_of(object.base)?.defines() };
         #[cfg(not(target_os = "linux"))]
         {
             let _ = object;
@@ -716,26 +823,8 @@ pub fn came_with_this(objects: &[Object]) -> Vec<bool> {
         let here = came_with_this as *const () as usize;
         // SAFETY: no precondition.
         let kernels = unsafe { libc::getauxval(libc::AT_SYSINFO_EHDR) } as usize;
-        let says = |o: &Object| {
-            let file = || {
-                let name = o.name.to_bytes();
-                name.rsplit(|&b| b == b'/').next().unwrap_or(name).to_vec()
-            };
-            let of = || {
-                let _held = o.hold()?;
-                let dynamic = elf::dynamic_of(o.base)?;
-                // SAFETY: the object is held.
-                Some(unsafe { dynamic.needs_and_name() })
-            };
-            let (needs, name) = of().unwrap_or_default();
-            Says {
-                name: name.map_or_else(file, CString::into_bytes),
-                needs: needs.into_iter().map(CString::into_bytes).collect(),
-            }
-        };
-        let says: Vec<Says> = objects.iter().map(says).collect();
         let own = objects.iter().position(|o| o.has(here));
-        let mut came = needed_by(own, &says);
+        let mut came = came_with(objects, own);
         for (came, o) in came.iter_mut().zip(objects) {
             *came |= o.base == kernels;
         }
@@ -745,6 +834,38 @@ pub fn came_with_this(objects: &[Object]) -> Vec<bool> {
     {
         let first = at_first();
         objects.iter().map(|o| first.contains(&o.base)).collect()
+    }
+}
+
+/// Which of `objects`, all that the loader has, the one at `of` is linked with, by itself and through others: what the loader
+/// brings along when it loads that one. (macOS and Windows: none.)
+pub fn came_with(objects: &[Object], of: Option<usize>) -> Vec<bool> {
+    #[cfg(target_os = "linux")]
+    {
+        let says = |o: &Object| {
+            let file = || {
+                let name = o.name.to_bytes();
+                name.rsplit(|&b| b == b'/').next().unwrap_or(name).to_vec()
+            };
+            let said = || {
+                let _held = o.hold()?;
+                let dynamic = elf::dynamic_of(o.base)?;
+                // SAFETY: the object is held.
+                Some(unsafe { dynamic.needs_and_name() })
+            };
+            let (needs, name) = said().unwrap_or_default();
+            Says {
+                name: name.map_or_else(file, CString::into_bytes),
+                needs: needs.into_iter().map(CString::into_bytes).collect(),
+            }
+        };
+        let says: Vec<Says> = objects.iter().map(says).collect();
+        needed_by(of, &says)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = of;
+        vec![false; objects.len()]
     }
 }
 
@@ -1120,16 +1241,18 @@ mod tests {
         assert!(
             is_own_code(named as *const () as usize) && !is_own_code(symbol(c"malloc") as usize)
         );
-        // (its own `malloc` and what the program's loader gives it; no name twice, and each one is somewhere, but for a few that
-        // need not be)
-        let taken = held.takes(c).expect("what it was bound by");
-        assert!(taken.iter().any(|n| n.to_bytes() == b"malloc"), "{taken:?}");
-        let missing = taken.iter().filter(|n| symbol(n).is_null()).count();
+        // (its own `malloc` and what the program's loader gives it; no name twice for one thing, and each one is somewhere, but for
+        // a few that need not be)
+        let taken = held.bound(c).expect("what it was bound by");
+        let its = [Leads::To(symbol(c"malloc") as usize), Leads::AtFirstCall];
+        let malloc =
+            |(n, leads): &(CString, Leads)| n.to_bytes() == b"malloc" && its.contains(leads);
+        assert!(taken.iter().any(malloc), "{taken:?}");
+        let missing = taken.iter().filter(|(n, _)| symbol(n).is_null()).count();
         assert!(missing * 2 < taken.len(), "{taken:?}");
-        let mut names = taken.clone();
-        names.sort();
-        names.dedup();
-        assert_eq!(names.len(), taken.len());
+        let mut once = taken.clone();
+        once.dedup();
+        assert_eq!(once.len(), taken.len());
     }
 
     /// spec 003 FR25: an object needs what those need that it needs, each by its own name, however they go in a circle.

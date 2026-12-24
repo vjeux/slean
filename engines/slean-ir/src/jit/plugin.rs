@@ -3,10 +3,11 @@
 //! slean's ports are, and of the others their IR: specializations that Lean's modules made and other code uses again,
 //! boxed versions, small generic functions.
 //!
-//! Before such a library is loaded, each of them that it calls gets an address in this process. A function's is that of
-//! a few instructions that call it in the environment of Lean's own library ([`Library::leans`]): there it's
-//! interpreted, and compiled just in time once it's hot, as everything is that slean has no native code for. A constant's
-//! is that of a variable that holds its value. [`names`] tells the dynamic linker.
+//! Before such a library is loaded, each of them that it calls gets an address in this process, and so does each function
+//! whose name one of its own has: the dynamic linker takes the first of a name, and in stock Lean's process that's Lean's,
+//! whatever calls it. A function's is that of a few instructions that call it in the environment of Lean's own library
+//! ([`Library::leans`]): there it's interpreted, and compiled just in time once it's hot, as everything is that slean has
+//! no native code for. A constant's is that of a variable that holds its value. [`names`] tells the dynamic linker.
 //!
 //! Nothing of this is in a file, no C compiler is asked, and nothing is kept: the next process makes its own.
 
@@ -14,7 +15,7 @@ mod names;
 
 use std::path::Path;
 
-use super::shim::undefined_symbols;
+use super::shim::{defined_symbols, undefined_symbols};
 use super::{Jit, JitEnv as _};
 use crate::abi::{self, Obj};
 use crate::interp::{self, Env as _};
@@ -27,7 +28,7 @@ use crate::types::Callable as _;
 /// given there yet.)
 const GIVES: bool = cfg!(target_os = "linux");
 
-/// Loads the library `file` with `open`, which says why where it can't. Before, the library gets what it calls of Lean's
+/// Loads the library `file` with `open`, which says why where it can't. Before, the library gets what it names of Lean's
 /// own library and this process lacks, and so does each other library that it brings along. Any other symbol stays missing,
 /// as it does for Lean. Of Lean's own shared libraries, which it needs by name, none enters the process: that would be a
 /// second Lean.
@@ -39,34 +40,63 @@ pub fn load<T>(file: &Path, open: impl Fn() -> Result<T, String>) -> Result<T, S
     }
     let of = |e: String| format!("{}: {e}", file.display());
     names::load_leans().map_err(of)?;
-    give(called_by(file)).map_err(of)?;
+    give(Named::of(file)).map_err(of)?;
     loop {
         let why = match open() {
             Ok(loaded) => return Ok(loaded),
             Err(why) => why,
         };
         // (a library that comes along, which only the loader finds, lacks something: it says the first)
-        let lacked = missing(&why).into_iter().collect();
+        let lacked = Named {
+            called: missing(&why).into_iter().collect(),
+            own: Vec::new(),
+        };
         if !give(lacked).map_err(of)? {
             return Err(why);
         }
     }
 }
 
-/// The process has the libraries `new` since one was loaded: that one, and what came along with it. Gives them what they
-/// call of Lean's own library, which the loader looks up at the first call.
-pub fn came_along(new: &[abi::Object]) -> Result<(), String> {
+/// The process has the libraries `new` since the one of `file` was loaded: that one, and what came along with it. Gives them what they
+/// call of Lean's own library, which the loader looks up at the first call. (Where one that came along has a function of the
+/// name of one of Lean's, its own came first: who means Lean's by that name doesn't call it, spec 003 FR25.)
+pub fn came_along(file: &Path, new: &[abi::Object]) -> Result<(), String> {
+    abi::Object::opened(file, new);
     for library in new.iter().filter(|_| GIVES) {
-        let calls = library.takes().unwrap_or_default();
-        give(calls).map_err(|e| format!("{}: {e}", library.file().display()))?;
+        let gets = library.gets(may_be_leans).unwrap_or_default();
+        // (and what it may get, for all that is known, of nobody)
+        let lacks = |got: abi::Got| got.is_none_or(|got| got.is_null());
+        let missing = gets.into_iter().filter(|(_, got)| lacks(*got));
+        let named = Named {
+            called: missing.map(|(symbol, _)| symbol).collect(),
+            own: Vec::new(),
+        };
+        give(named).map_err(|e| format!("{}: {e}", library.file().display()))?;
     }
     Ok(())
 }
 
-/// The symbols that the library `file` calls and doesn't have itself. (None of what is no library, which its load refuses in
-/// its own words.)
-fn called_by(file: &Path) -> Vec<String> {
-    undefined_symbols(file).unwrap_or_default()
+/// Whether `symbol` may be one of Lean's own library.
+fn may_be_leans(symbol: &str) -> bool {
+    symbol.starts_with("l_") || symbol.contains("initialize_")
+}
+
+/// What a library names in C that may be of Lean's own library.
+struct Named {
+    /// What its code calls and it doesn't have itself.
+    called: Vec<String>,
+    /// Its own functions and constants. (Not its modules' initializers: what one initializes is that library's.)
+    own: Vec<String>,
+}
+
+impl Named {
+    /// (Of what is no library nothing: its load refuses it in its own words.)
+    fn of(file: &Path) -> Named {
+        let mut called = undefined_symbols(file).unwrap_or_default();
+        called.retain(|s| may_be_leans(s));
+        let own = defined_symbols(file, |s| s.starts_with("l_")).unwrap_or_default();
+        Named { called, own }
+    }
 }
 
 /// The symbol that the system's loader found nowhere, if it says so in `why`.
@@ -77,23 +107,59 @@ fn missing(why: &str) -> Option<String> {
     symbol.map(str::to_string).next()
 }
 
-/// Gives those of the symbols `needs` that are of Lean's own library and that the dynamic linker finds nowhere an address
-/// for every library that's loaded, and says whether there were any.
-fn give(needs: Vec<String>) -> Result<bool, String> {
-    let of_leans = |s: &String| s.starts_with("l_") || s.contains("initialize_");
-    let lacks = |s: &String| of_leans(s) && !abi::bindable(s);
-    let lacked: Vec<String> = needs.into_iter().filter(lacks).collect();
-    if lacked.is_empty() {
+/// Gives an address, for every library that's loaded, to what a library calls of Lean's own library and the dynamic linker
+/// finds nowhere, and to each function of Lean's whose name one of its own has: in stock Lean's process that's the first of the
+/// name, and what others call. (Not to a constant: the library's initializer would set that variable, as it sets Lean's
+/// there.) Says whether there were any.
+fn give(names: Named) -> Result<bool, String> {
+    let is_nowhere = |s: &String| !abi::bindable(s);
+    let mut lacked: Vec<String> = names.called.into_iter().filter(is_nowhere).collect();
+    let own: Vec<String> = names.own.into_iter().filter(is_nowhere).collect();
+    if lacked.is_empty() && own.is_empty() {
         return Ok(false);
     }
-    let given = addresses(&*Library::leans()?, &lacked)?;
+    let leans = Library::leans()?;
+    let is_function = |s: &String| matches!(declared(&leans, s), Some((_, false)));
+    lacked.extend(own.into_iter().filter(is_function));
+    let given = addresses(&leans, &lacked)?;
     if given.is_empty() {
         return Ok(false);
     }
     names::load("", &given)?;
+    GIVEN
+        .write()
+        .unwrap()
+        .extend(given.iter().map(|(_, at)| *at));
     let names: Vec<&str> = given.iter().map(|(symbol, _)| symbol.as_str()).collect();
     crate::probe::line(&format!("given\t{}", names.join(" ")));
     Ok(true)
+}
+
+/// The addresses that this process has given to names of Lean's own library ([`give`]).
+static GIVEN: slean_base::sync::RwLock<std::collections::BTreeSet<usize>> =
+    slean_base::sync::RwLock::new(std::collections::BTreeSet::new());
+
+/// Whether `at` is what a name of Lean's own library has been given here.
+pub(crate) fn has_given(at: usize) -> bool {
+    GIVEN.read().unwrap().contains(&at)
+}
+
+/// The function or constant of Lean's own library that has the name `name` in C: its symbol, or one that it's exported under.
+pub fn leans(name: &str) -> Result<Option<Name>, String> {
+    let leans = Library::leans()?;
+    if name.starts_with("l_") {
+        return Ok(declared(&leans, name).map(|(f, _)| f));
+    }
+    leans.env.exported_as(name)
+}
+
+/// The function or constant of Lean's own library, `leans`, that has the symbol `symbol`, and whether it's a constant.
+fn declared(leans: &Library, symbol: &str) -> Option<(Name, bool)> {
+    let f = symbol.strip_prefix("l_").and_then(Name::demangle)?;
+    let d = leans.env.signature(&f)?;
+    // (one that's exported has another symbol)
+    let is_its = leans.env.export_name(&f).is_none();
+    is_its.then(|| (f, d.params().is_empty()))
 }
 
 /// Those of `symbols` that are of Lean's own library, `leans`, each with the address that it has from now on.
@@ -115,11 +181,8 @@ fn addresses(leans: &Library, symbols: &[String]) -> Result<Vec<(String, usize)>
                 }
                 None => {}
             }
-        } else if let Some(f) = symbol.strip_prefix("l_").and_then(Name::demangle)
-            && let Some(d) = env.signature(&f)
-            && env.export_name(&f).is_none()
-        {
-            match d.params().is_empty() {
+        } else if let Some((f, is_constant)) = declared(leans, symbol) {
+            match is_constant {
                 true => given.push((symbol.clone(), variable(leans, &f)?)),
                 false => functions.push((symbol.clone(), f)),
             }

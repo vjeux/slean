@@ -42,6 +42,36 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// The names in C, those that `wanted` is true of, under which others find something in the shared library `path`.
+pub fn defined_symbols(path: &Path, wanted: impl Fn(&str) -> bool) -> Result<Vec<String>, String> {
+    use cranelift_object::object::BinaryFormat;
+    use cranelift_object::object::read::{NameOrOrdinal, Object};
+    let of = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let data = slean_olean::archive::map_readonly(path).ok_or_else(|| of(&"cannot be mapped"))?;
+    let file = cranelift_object::object::File::parse(&*data).map_err(|e| of(&e))?;
+    let format = file.format();
+    if format == BinaryFormat::Elf && file.dynamic_symbol_table().is_none() {
+        // (the dynamic linker needs no section's header, and this does)
+        return Err(of(&"nothing says which names it has"));
+    }
+    let mut names = Vec::new();
+    for e in file.exports().map_err(|e| of(&e))? {
+        let e = e.map_err(|e| of(&e))?;
+        if let NameOrOrdinal::Name(name) = e.name()
+            && let Ok(name) = std::str::from_utf8(name)
+        {
+            let name = match format {
+                BinaryFormat::MachO => name.strip_prefix('_').unwrap_or(name),
+                _ => name,
+            };
+            if wanted(name) {
+                names.push(name.to_string());
+            }
+        }
+    }
+    Ok(names)
+}
+
 /// The modules a plugin's code comes from, read from the module initializers it calls
 /// (`initialize_<module>`), where the search path has them: as files, or held in a
 /// directory's package pack (a release's Lean core, spec 017 FR56). One that calls another

@@ -520,6 +520,15 @@ struct Loaded {
     filter: OnceLock<Option<objects::Filter>>,
     /// Whether it is loaded for good, once its code was asked for ([`Object::code`]).
     stays: OnceLock<bool>,
+    /// Set for one that slean has opened ([`Object::opened`]), or that the program is linked with.
+    opened: OnceLock<()>,
+}
+
+/// What a library's code gets by a name in C: this, null if nothing. `None` where nothing says it.
+pub type Got = Option<*mut c_void>;
+
+fn swap<A, B>((a, b): (A, B)) -> (B, A) {
+    (b, a)
 }
 
 /// The process's objects that native code may be in, in the loader's order, as of so many changes to them.
@@ -539,27 +548,43 @@ fn native_objects() -> Arc<[Object]> {
     let all = objects::objects();
     let came_with_slean = objects::came_with_this(&all);
     let here = native_objects as *const () as usize;
-    // (what is known of one stays, as long as none was unloaded: another one can be where that was)
+    // (slean's library in a user's program: what that is linked with besides)
+    let of_users = !all.first().is_some_and(|program| program.has(here));
+    let came_with_program = match of_users {
+        true => objects::came_with(&all, Some(0)),
+        false => vec![false; all.len()],
+    };
+    // (what is known of one stays, as long as none was unloaded: another one can be where that was. One that is loaded for good
+    // is the one it was)
     let same = |then: &(u64, u64)| now.is_some_and(|now| now.1 == then.1);
-    let known = last.filter(|(then, _)| same(then)).map(|(_, all)| all);
-    let object = |((i, at), came_with_slean): ((usize, objects::Object), bool)| {
+    let stays = |o: &&Object| o.0.stays.get() == Some(&true);
+    let known: Vec<Object> = match &last {
+        Some((then, all)) if same(then) => all.to_vec(),
+        Some((_, all)) => all.iter().filter(stays).cloned().collect(),
+        None => Vec::new(),
+    };
+    let object = |(i, at): (usize, objects::Object)| {
         let is_program = i == 0 || at.has(here);
+        let came_with_slean = came_with_slean[i];
         // (one without code has nobody's: `jit::plugin`'s libraries of names)
         if (came_with_slean || at.code.is_empty()) && !is_program {
             return None;
         }
-        let mut known = known.iter().flat_map(|k| k.iter());
+        let mut known = known.iter();
         Some(known.find(|o| o.0.at == at).cloned().unwrap_or_else(|| {
             Object(Arc::new(Loaded {
                 at,
                 is_program,
                 filter: OnceLock::new(),
                 stays: OnceLock::new(),
+                opened: match came_with_program[i] {
+                    true => OnceLock::from(()),
+                    false => OnceLock::new(),
+                },
             }))
         }))
     };
-    let all = all.into_iter().enumerate().zip(came_with_slean);
-    let objects: Arc<[Object]> = all.filter_map(object).collect();
+    let objects: Arc<[Object]> = all.into_iter().enumerate().filter_map(object).collect();
     if let Some(now) = now {
         *LAST.write().unwrap() = Some((now, objects.clone()));
     }
@@ -651,6 +676,13 @@ pub fn stock_defines(name: &str) -> bool {
     stock_names().binary_search(&name).is_ok()
 }
 
+/// Whether a declaration of Lean's own library may have the name `name` in C: its symbol, or a name that it's exported under. (The
+/// runtime's functions are named so too.)
+pub fn may_be_leans(name: &str) -> bool {
+    let is_exports = |name: &str| name.starts_with("lean_") || name.starts_with("lake_");
+    name.starts_with("l_") || is_exports(name) && stock_defines(name)
+}
+
 /// Whether `p` is in slean's own program: `lean`, or `libleanshared`, which a user's program that evaluates
 /// Lean code links (the executable is the user's there, and what it defines counts).
 pub(crate) fn is_own(p: *const c_void) -> bool {
@@ -671,6 +703,13 @@ pub(crate) fn in_executable(addr: usize) -> bool {
         program.map(|o| o.parts).unwrap_or_default()
     });
     program.iter().any(|part| part.contains(&addr))
+}
+
+/// Whether `p`, which a library's code gets by the name in C of a function or constant of Lean's own library, is that one: it's in
+/// slean's own program, or slean has given it that name ([`crate::jit::plugin`]). (Or it's in the program that runs, which a user
+/// has linked with Lean's library: there that one's counts, as in stock Lean.)
+pub fn is_leans(p: *const c_void) -> bool {
+    is_own(p) || in_executable(p as usize) || crate::jit::plugin::has_given(p as usize)
 }
 
 /// Whether slean's own program defines `name`.
@@ -796,19 +835,64 @@ impl Object {
         }
     }
 
-    /// The names that the library calls or reads of others; `None` where nothing says it: it is not loaded any more, or its
-    /// file has to be asked (macOS, Windows) and can't be.
-    pub fn takes(&self) -> Option<Vec<String>> {
-        let own = self.0.at.hold()?.takes(&self.0.at);
-        match own {
-            Some(names) => Some(
-                names
-                    .into_iter()
-                    .filter_map(|n| n.into_string().ok())
-                    .collect(),
-            ),
-            None => crate::jit::shim::undefined_symbols(&self.file()).ok(),
+    /// What the library's code gets by each of its names in C that `wanted` lets pass, sorted by the name, which stands there for
+    /// each if that's more than one thing: by a name that it refers to, what the loader has led it to, or will at a function's first
+    /// call; by any other one, what it has itself, which its own linker has bound. `None` where nothing says it: it is not loaded
+    /// any more, or its file has to be asked (macOS, Windows) and can't be.
+    pub fn gets(&self, wanted: impl Fn(&str) -> bool) -> Option<Vec<(String, Got)>> {
+        // (a library that C code has opened by itself may look for what it calls in what it is linked with first, or alone)
+        let is_opened = self.0.opened.get().is_some();
+        let later = |name: &str| is_opened.then(|| dynamic_symbol(name, objects::symbol));
+        let held = self.0.at.hold()?;
+        let mut gets: Vec<(String, Got)>;
+        let mut own: Vec<(String, Got)>;
+        if let (Some(defined), Some(bound)) = (held.defines(&self.0.at), held.bound(&self.0.at)) {
+            let text = |name: CString| name.into_string().ok().filter(|name| wanted(name));
+            let got = |(name, leads): (CString, objects::Leads)| {
+                let name = text(name)?;
+                let got = match leads {
+                    objects::Leads::To(at) => Some(at as *mut c_void),
+                    objects::Leads::AtFirstCall => later(&name),
+                    objects::Leads::Unsaid => None,
+                };
+                Some((name, got))
+            };
+            gets = bound.into_iter().filter_map(got).collect();
+            let its = |(name, at)| Some((text(name)?, Some(at as *mut c_void)));
+            own = defined.into_iter().filter_map(its).collect();
+        } else {
+            use crate::jit::shim::{defined_symbols, undefined_symbols};
+            let file = self.file();
+            let calls = undefined_symbols(&file).ok()?.into_iter();
+            let calls = calls.filter(|name| wanted(name));
+            gets = calls.map(|name| (later(&name), name)).map(swap).collect();
+            let defined = defined_symbols(&file, &wanted).ok()?.into_iter();
+            let its = defined.map(|name| (Some(self.symbol(&name)), name));
+            own = its.map(swap).collect();
         }
+        gets.sort_unstable();
+        gets.dedup();
+        own.retain(|(name, _)| gets.binary_search_by(|(of, _)| of.cmp(name)).is_err());
+        gets.append(&mut own);
+        gets.sort_unstable();
+        Some(gets)
+    }
+
+    /// slean has opened the library `file`, and the process has `new` since: it, what it is linked with, and what C code of these
+    /// has opened by itself as they were loaded. What the first two call, the loader looks for among all that is loaded by then
+    /// ([`Object::gets`]).
+    pub fn opened(file: &Path, new: &[Object]) {
+        let Some(its) = new.iter().find(|o| o.is_of(file)) else {
+            return;
+        };
+        let all = objects::objects();
+        let came = objects::came_with(&all, all.iter().position(|o| *o == its.0.at));
+        for (o, _) in all.iter().zip(came).filter(|(_, came)| *came) {
+            if let Some(o) = new.iter().find(|of| of.0.at == *o) {
+                let _ = o.0.opened.set(());
+            }
+        }
+        let _ = its.0.opened.set(());
     }
 
     /// Whether something says that it does not define `name`.
@@ -824,7 +908,7 @@ impl Object {
     }
 
     /// Whether `p` is the object's.
-    fn has(&self, p: *const c_void) -> bool {
+    pub fn has(&self, p: *const c_void) -> bool {
         self.0.at.has(p as usize)
     }
 
