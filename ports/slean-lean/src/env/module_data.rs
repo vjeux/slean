@@ -145,6 +145,10 @@ pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>
             &mode,
             &Name::anonymous(),
         );
+        // (spec 011 FR30: of one registered since `env` was made, that was Lean's panic, and nothing is in `env` to export)
+        if !crate::env::environment::has_state(&env, e) {
+            continue;
+        }
         let oe = Closure::cast_ref(p_ext.export_entries_fn()).apply2(env.clone().into_obj(), state);
         all.push((p_ext.name().clone(), OLeanEntries::from_obj(oe)));
     }

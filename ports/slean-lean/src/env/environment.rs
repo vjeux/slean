@@ -284,17 +284,9 @@ pub(crate) fn get_state_port(
 ) -> Option<Obj> {
     let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
     let local = env.base().private().extensions();
-    // spec 011 FR30: an extension registered since the states were made has its initial state: the one that the environment
-    // got of it since ([`StatesSince`]), where a constant declared before has none
-    let since = |exts: &LArray<Obj>| {
-        let imports = env.import_realization_ctx_q().get();
-        let imports = imports.filter(|_| exts.len() < local.len())?;
-        extension_states(LeanEnvironment::cast_ref(imports.env().as_obj())).get(idx)
-    };
-    let at = |exts: &LArray<Obj>| {
-        let known = exts.get(idx).or_else(|| since(exts));
-        known.cloned().or_else(|| initial_state(ext))
-    };
+    // (spec 011 FR30: an extension without a state is Lean's panic, whoever registered it when: an environment that slean
+    // goes on with has the states of all, [`states_since`])
+    let at = |exts: &LArray<Obj>| exts.get(idx).cloned();
     let branch = match async_mode.view() {
         AsyncModeView::Sync => return at(env.checked().get().extensions()),
         AsyncModeView::Async { branch } => branch,
@@ -4621,6 +4613,30 @@ fn table_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> lean_obj::monad:
     lean_obj::monad::LeanRef::new(r.as_obj().clone()).expect("realizeMapRef: an IO.Ref")
 }
 
+/// spec 011 FR30: `save`, with nothing worked out for the constants that `env` imports, as right after its import. (All of
+/// its environments have one table of that, and a snapshot can hold several of them.)
+pub(crate) fn with_nothing_realized<R>(
+    env: Option<&LeanEnvironment>,
+    save: impl FnOnce() -> R,
+) -> R {
+    use lean_types::lean::environment::RealizationContextApi as _;
+    let Some(ctx) = env.and_then(|env| env.import_realization_ctx_q().get()) else {
+        return save();
+    };
+    let table = table_of(lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(
+        ctx.realize_map_ref().as_obj(),
+    ));
+    let (own, realized) = (table.is_unsettled(Keeper::RealizedValues), table.get());
+    table.set(NameMapOf::<Obj>::empty().into_obj());
+    let saved = save();
+    // (Lean code that came to the reference meanwhile has put a map of Lean's in it, for good)
+    let _moving = MOVING.lock().unwrap_or_else(|e| e.into_inner());
+    if table.is_unsettled(Keeper::RealizedValues) == own {
+        table.set(realized);
+    }
+    saved
+}
+
 /// The realization reference's value, replaced by `f`'s ([`table_of`]).
 fn table_modify(table: &lean_obj::monad::LeanRef<Obj>, f: impl FnOnce(Obj) -> Obj) {
     slean_rt::task_reads::by_ports(|| table.modify(f));
@@ -4709,126 +4725,270 @@ pub fn own_realizations(env: LeanEnvironment) -> LeanEnvironment {
     env.with_import_realization_ctx_q(LOption::some(ctx))
 }
 
-/// spec 011 FR30: the states that a session's environments get of the extensions registered since their import, by another
-/// import's modules: the initial ones, with no entries. They're made once for each import, as an import makes its own once
-/// (`mkInitial` can make a reference cell, or throw), and known by the address of its list of module data, which all its
-/// environments share.
-#[derive(Default)]
-struct StatesSince(std::collections::HashMap<usize, StatesSinceImport>);
-
-/// `env` with a state for every extension registered by now, and so with the environment that values are realized in for its
-/// imported constants: the same states each time, whoever asks. What a `mkInitial` threw is the caller's to say: `env` can't
-/// be handed on.
+/// spec 011 FR30: `env`, which slean goes on with, with a state for every extension registered by now, and so with the environment
+/// that values are realized in for its imported constants: the same states each time, whoever asks. What a `mkInitial` threw is
+/// the caller's to say: `env` can't be handed on.
 pub fn states_since(env: LeanEnvironment) -> Result<LeanEnvironment, ExtIoError> {
-    static SINCE: lean_obj::session::SessionLocal<crate::sync::Mutex<StatesSince>> =
-        lean_obj::session::SessionLocal::new();
+    use lean_types::lean::environment::{RealizationContext, RealizationContextApi as _};
     if has_every_extension(&env) {
         return Ok(env);
     }
-    let since = SINCE.get();
-    let mut since = since.lock().unwrap_or_else(|e| e.into_inner());
-    since.fill(env)
+    let more = StatesSince::up_to_now(&env)?;
+    more.forget_others(env.async_consts_map().private().rev_list());
+    let ctx = env.import_realization_ctx_q().get().map(|ctx| {
+        // (`RealizationContext` is private: its saved environment is one)
+        let saved = LeanEnvironment::cast_ref(ctx.env().as_obj()).clone();
+        RealizationContext::mk(
+            lean_types::init::core::NonScalar::from_obj(more.in_environment(saved).into_obj()),
+            ctx.opts().clone(),
+            ctx.realize_map_ref().clone(),
+        )
+    });
+    Ok((more.in_environment(env)).with_import_realization_ctx_q(LOption::from_option(ctx)))
 }
 
-/// Those of one import.
-struct StatesSinceImport {
+/// spec 011 FR30: `env`, that of a file's next command, as [`states_since`] gives it. Where a state can't be made it stays as it
+/// is, and whoever asks for that state is told as in stock Lean, by a panic: that isn't tried again at every command, but once
+/// something else was registered.
+pub(crate) fn states_for_next_command(env: LeanEnvironment) -> LeanEnvironment {
+    let threw = |s: std::sync::Arc<StatesSince>| {
+        s.first + s.states.len() < s.registered && s.registered == env_extension_count()
+    };
+    if StatesSince::known(&env).is_some_and(threw) {
+        return env;
+    }
+    states_since(env.clone()).unwrap_or(env)
+}
+
+/// A map of constants by their names: its nodes.
+type ConstNodes = lean_types::lean_std::data::d_tree_map::internal::def::Impl<Name, AsyncConst>;
+
+/// The states that a session's environments get of the extensions registered since their import, by another import's modules: the
+/// initial ones, with no entries. They're made once for each import, as an import makes its own once (`mkInitial` can make a
+/// reference cell, or throw), and known by the address of its list of module data, which all its environments share.
+struct StatesSince {
     /// Nothing else gets its address meanwhile.
-    _module_data: lean_obj::Shared<Obj>,
+    module_data: lean_obj::Shared<Obj>,
     /// The number of extensions the import has states of.
     first: usize,
     /// The states of the next ones.
     states: Vec<lean_obj::Shared<Obj>>,
+    /// How many were registered as these were made: more than have states where a `mkInitial` threw.
+    registered: usize,
+    /// What has these states so far, by the address of what it's made of, which is kept with it: nothing else gets that address.
+    /// These are constants, lists of them and nodes of maps of them. They're shared: an environment's list goes on as the one that
+    /// was there before it, and so does that of the constants below a constant. Each is made once.
+    made: crate::sync::Mutex<std::collections::HashMap<usize, [lean_obj::Shared<Obj>; 2]>>,
 }
 
 impl StatesSince {
-    /// [`states_since`], where `env` lacks one.
-    fn fill(&mut self, env: LeanEnvironment) -> Result<LeanEnvironment, ExtIoError> {
-        use lean_types::lean::environment::{
-            EnvironmentHeaderApi as _, RealizationContext, RealizationContextApi as _,
-        };
-        let header = header(&env);
-        let module_data = header.module_data().as_obj();
-        let new = || StatesSinceImport {
-            _module_data: lean_obj::Shared::new(module_data.clone()),
-            first: extension_states(&env).len(),
-            states: Vec::new(),
-        };
-        let its = self.0.entry(module_data.addr()).or_insert_with(new);
-        // (two imports of no module can have the same list, and one of them fewer states)
-        if its.first > extension_states(&env).len() {
-            *its = new();
-        }
-        its.make(header.modules().len())?;
-        let ctx = env.import_realization_ctx_q().get().map(|ctx| {
-            // (`RealizationContext` is private: its saved environment is one)
-            let saved = LeanEnvironment::cast_ref(ctx.env().as_obj()).clone();
-            RealizationContext::mk(
-                lean_types::init::core::NonScalar::from_obj(its.fill(saved).into_obj()),
-                ctx.opts().clone(),
-                ctx.realize_map_ref().clone(),
-            )
-        });
-        let filled = its.fill(env);
-        Ok(match ctx {
-            Some(ctx) => filled.with_import_realization_ctx_q(LOption::some(ctx)),
-            None => filled,
-        })
+    /// What the session's imports have.
+    fn all<R>(
+        f: impl FnOnce(&mut std::collections::HashMap<usize, std::sync::Arc<Self>>) -> R,
+    ) -> R {
+        static ALL: lean_obj::session::SessionLocal<
+            crate::sync::Mutex<std::collections::HashMap<usize, std::sync::Arc<StatesSince>>>,
+        > = lean_obj::session::SessionLocal::new();
+        ALL.with(|all| f(&mut all.lock().unwrap_or_else(|e| e.into_inner())))
     }
-}
 
-impl StatesSinceImport {
-    /// Makes the states of the extensions registered since the last time, for an import of `modules` modules.
-    fn make(&mut self, modules: usize) -> Result<(), ExtIoError> {
+    /// What `env`'s import has so far.
+    fn known(env: &LeanEnvironment) -> Option<std::sync::Arc<Self>> {
+        use lean_types::lean::environment::EnvironmentHeaderApi as _;
+        let at = header(env).module_data().as_obj().addr();
+        // (two imports of no module can have the same list, and one of them fewer states)
+        let has = extension_states(env).len();
+        Self::all(|all| all.get(&at).filter(|s| s.first <= has).cloned())
+    }
+
+    /// What `env`'s import has, with a state for each extension registered by now. No lock is held while they're made: a
+    /// `mkInitial` may come back here, by loading a Lake configuration, say. What was made before one threw is kept, so that
+    /// each runs once, and nobody hears what one prints.
+    fn up_to_now(env: &LeanEnvironment) -> Result<std::sync::Arc<Self>, ExtIoError> {
+        use lean_types::lean::environment::EnvironmentHeaderApi as _;
+        let header = header(env);
+        let (first, mut states) = match Self::known(env) {
+            Some(known) => (known.first, known.states.clone()),
+            None => (extension_states(env).len(), Vec::new()),
+        };
+        // (in this order: another thread may register one meanwhile, which is in the first list before it's in the second)
+        let registered = registered_extensions();
         let persistent: std::collections::HashSet<usize> = persistent_env_extensions_ref()
             .get()
             .iter()
             .filter_map(extension_index)
             .collect();
-        let registered = registered_extensions();
-        for (i, ext) in (registered.iter().enumerate()).skip(self.first + self.states.len()) {
-            let state = made_initial_state(i, ext)?;
+        let mut threw = None;
+        for (i, ext) in (registered.iter().enumerate()).skip(first + states.len()) {
+            let made = || made_initial_state(i, ext);
+            let state = match crate::env::isolated_streams::unheard(made) {
+                Ok(state) => state,
+                Err(e) => {
+                    threw = Some(e);
+                    break;
+                }
+            };
             // (`setImportedEntries`: an array for each module)
-            let none = || LArray::replicate(modules, LArray::<Obj>::new());
+            let none = || LArray::replicate(header.modules().len(), LArray::<Obj>::new());
             let state = match persistent.contains(&i) {
                 true => PersistentEnvExtensionState::<Obj, Obj>::from_obj(state)
                     .with_imported_entries(none())
                     .into_obj(),
                 false => state,
             };
-            self.states.push(lean_obj::Shared::new(state));
+            states.push(lean_obj::Shared::new(state));
         }
-        Ok(())
+        let module_data = header.module_data().as_obj();
+        let its = Self::all(|all| {
+            let now = all.get(&module_data.addr()).filter(|s| s.first == first);
+            if let Some(now) = now
+                && now.states.len() >= states.len()
+                && now.registered >= registered.len()
+            {
+                return now.clone();
+            }
+            // (what another thread put in meanwhile stays)
+            let mut together = now.map_or_else(Vec::new, |now| now.states.clone());
+            together.extend(states.into_iter().skip(together.len()));
+            let its = std::sync::Arc::new(StatesSince {
+                module_data: lean_obj::Shared::new(module_data.clone()),
+                first,
+                states: together,
+                registered: registered.len(),
+                made: Default::default(),
+            });
+            all.insert(its.module_data.get().addr(), its.clone());
+            its
+        });
+        threw.map_or(Ok(its), Err)
     }
 
-    /// `env`, one of the import's environments, with these states after its own.
-    fn fill(&self, env: LeanEnvironment) -> LeanEnvironment {
-        let has = extension_states(&env).len();
-        let lacks = self.states.iter().skip(has.saturating_sub(self.first));
-        with_more_states(env, lacks.map(|s| s.get().clone()).collect())
+    /// `exts` with those that it lacks. (A state's place is its extension's index: an import that registered extensions
+    /// itself has none of them in the modules' data, as in Lean, and so none of these either.)
+    fn after(&self, exts: LArray<Obj>) -> LArray<Obj> {
+        let Some(has) = exts.len().checked_sub(self.first) else {
+            return exts;
+        };
+        let lacks = self.states.iter().skip(has);
+        lacks.fold(exts, |exts, s| exts.push(s.get().clone()))
     }
-}
 
-/// `env` with `more` after the extensions' states it has, in both kernel environments, and after those of its
-/// modules' server and IR data too.
-fn with_more_states(env: LeanEnvironment, more: Vec<Obj>) -> LeanEnvironment {
-    use lean_types::lean::environment::KernelEnvironmentApi as _;
-    // (a state's place is its extension's index: an import that registered extensions itself has none of them in the
-    // modules' data, as in Lean, and so none of these either)
-    let known = extension_states(&env).len();
-    let add = move |exts: LArray<Obj>, more: &Obj| match exts.len() == known {
-        true => (LArray::<Obj>::cast_ref(more).iter()).fold(exts, |exts, s| exts.push(s.clone())),
-        false => exts,
-    };
-    let more = LArray::from_vec(more).into_obj();
-    let server = add(env.server_base_exts().clone(), &more);
-    let add = Closure::from_fn_with(vec![more], 1, move |caps, mut args| {
-        let k = KernelEnvironment::from_obj(args.remove(0));
-        let ir = add(k.ir_base_exts().clone(), &caps[0]);
-        k.update_extensions(|exts| add(exts, &caps[0]))
-            .with_ir_base_exts(ir)
-            .into_obj()
-    });
-    modify_checked_async(env, add.into_obj()).with_server_base_exts(server)
+    /// `env`, one of the import's, with them: in both kernel environments, in its modules' server and IR data,
+    /// and in what its constants were made with.
+    fn in_environment(self: &std::sync::Arc<Self>, env: LeanEnvironment) -> LeanEnvironment {
+        use lean_types::lean::environment::KernelEnvironmentApi as _;
+        let server = self.after(env.server_base_exts().clone());
+        let add = self.function(|more, k| {
+            let k = KernelEnvironment::from_obj(k);
+            let ir = more.after(k.ir_base_exts().clone());
+            k.update_extensions(|exts| more.after(exts))
+                .with_ir_base_exts(ir)
+                .into_obj()
+        });
+        let env = modify_checked_async(env, add).with_server_base_exts(server);
+        let consts = env.async_consts_map().clone();
+        let realized =
+            self.function(|more, all| more.in_map(&ConstNodes::from_obj(all)).into_obj());
+        let realized =
+            task_map_core_e(realized, env.all_realizations().clone().into_obj(), 0, 1, 0);
+        env.with_async_consts_map(lean_types::lean::environment::VisibilityMap::mk(
+            self.in_constants(consts.private()),
+            self.in_constants(consts.public()),
+        ))
+        .with_all_realizations(Task::from_obj(realized))
+    }
+
+    /// Lets go of what was made, unless some of it is of `consts`, the constants of the environment that's gone on with now: in an
+    /// editor, each edit above makes others.
+    fn forget_others(&self, consts: &List<AsyncConst>) {
+        let at = consts.as_obj().addr();
+        let made = || self.made.lock().unwrap_or_else(|e| e.into_inner());
+        if !consts.as_obj().is_scalar() && !made().contains_key(&at) {
+            let _others = std::mem::take(&mut *made());
+        }
+    }
+
+    /// What was made of `from`.
+    fn made_of<T: Value>(&self, from: &impl Value) -> Option<T> {
+        let made = self.made.lock().unwrap_or_else(|e| e.into_inner());
+        let [_, now] = made.get(&from.as_obj().addr())?;
+        Some(T::from_obj(now.get().clone()))
+    }
+
+    /// Keeps `now`, made of `from`. (No lock is held while it's made: that needs what's made of its parts.)
+    fn keep<T: Value>(&self, from: &impl Value, now: T) -> T {
+        let its = [from.as_obj(), now.as_obj()].map(|o| lean_obj::Shared::new(o.clone()));
+        let mut made = self.made.lock().unwrap_or_else(|e| e.into_inner());
+        made.insert(from.as_obj().addr(), its);
+        now
+    }
+
+    /// `c` with them in the states that it was made with, and in those of the constants below it.
+    fn in_constant(self: &std::sync::Arc<Self>, c: &AsyncConst) -> AsyncConst {
+        if let Some(now) = self.made_of(c) {
+            return now;
+        }
+        let exts = c.exts_q().get().map(|exts| {
+            let after = self.function(|more, exts| more.after(LArray::from_obj(exts)).into_obj());
+            Task::from_obj(task_map_core_e(after, exts.clone().into_obj(), 0, 1, 0))
+        });
+        let below = self.function(|more, below| {
+            let consts = async_consts_of_dynamic(&below);
+            if consts.size().is_zero() {
+                return below;
+            }
+            let type_name = lean_types::Prod::<Name, Obj>::cast_ref(&below)
+                .fst()
+                .clone();
+            lean_types::Prod::new(type_name, more.in_constants(&consts).into_obj()).into_obj()
+        });
+        let below = task_map_core_e(below, c.aconsts_impl().clone().into_obj(), 0, 1, 0);
+        let now = c.clone().with_exts_q(LOption::from_option(exts));
+        self.keep(c, now.with_aconsts_impl(Task::from_obj(below)))
+    }
+
+    /// `consts` with them in each constant.
+    fn in_constants(self: &std::sync::Arc<Self>, consts: &AsyncConsts) -> AsyncConsts {
+        let (mut own, mut left) = (Vec::new(), consts.rev_list().clone());
+        let mut now = loop {
+            if let Some(now) = self.made_of(&left) {
+                break now;
+            }
+            let lean_types::containers::ListView::Cons { head, tail } = left.view() else {
+                let none =
+                    crate::lean_globals::lean::environment::INST_INHABITED_ASYNC_CONSTS.get();
+                break lean_types::init::prelude::InhabitedApi::default(none).clone();
+            };
+            let (head, tail) = (head.clone(), tail.clone());
+            own.push((std::mem::replace(&mut left, tail), head));
+        };
+        for (list, c) in own.into_iter().rev() {
+            now = self.keep(&list, async_consts_add(now, self.in_constant(&c)));
+        }
+        now
+    }
+
+    /// The map `all` with them in each constant.
+    fn in_map(self: &std::sync::Arc<Self>, all: &ConstNodes) -> ConstNodes {
+        use lean_types::lean_std::data::d_tree_map::internal::def::ImplView;
+        let ImplView::Inner { size, k, v, l, r } = all.view() else {
+            return all.clone();
+        };
+        if let Some(now) = self.made_of(all) {
+            return now;
+        }
+        let (l, r) = (self.in_map(l), self.in_map(r));
+        self.keep(
+            all,
+            ConstNodes::inner(size.clone(), k.clone(), self.in_constant(v), l, r),
+        )
+    }
+
+    /// `f` of these states and of its argument.
+    fn function(self: &std::sync::Arc<Self>, f: fn(&std::sync::Arc<Self>, Obj) -> Obj) -> Obj {
+        let more = self.clone();
+        Closure::from_fn(1, move |mut args| f(&more, args.remove(0))).into_obj()
+    }
 }
 
 /// The states of the extensions in `env`, by their indices.
@@ -4837,24 +4997,43 @@ fn extension_states(env: &LeanEnvironment) -> &LArray<Obj> {
     env.base().private().extensions()
 }
 
+/// Whether `env` has a state for `ext`.
+pub(crate) fn has_state<S: Value>(env: &LeanEnvironment, ext: &EnvExtension<S>) -> bool {
+    ext_index(ext, extension_states(env)).is_some()
+}
+
 /// spec 011 FR30: whether `env` has a state for every extension registered by now.
 pub fn has_every_extension(env: &LeanEnvironment) -> bool {
     extension_states(env).len() >= env_extension_count()
 }
 
 /// spec 011 FR30: `renv`, the environment in which `env` realizes values for a constant declared before another import's
-/// modules registered extensions, with the states that `env`'s imports have of these ([`StatesSince`]).
+/// modules registered extensions, with the states that `env` got of these ([`states_since`]).
 fn with_states_since(renv: LeanEnvironment, env: &LeanEnvironment) -> LeanEnvironment {
-    let Some(imports) = env.import_realization_ctx_q().get() else {
-        return renv;
-    };
-    let of_imports = extension_states(LeanEnvironment::cast_ref(imports.env().as_obj()));
-    let known = extension_states(&renv).len();
-    if known >= of_imports.len() {
+    if extension_states(&renv).len() >= extension_states(env).len() {
         return renv;
     }
-    let more = of_imports.iter().skip(known).cloned().collect();
-    with_more_states(renv, more)
+    match StatesSince::known(&renv) {
+        Some(more) => more.in_environment(renv),
+        None => renv,
+    }
+}
+
+/// spec 011 FR30: `consts`, realized for a constant of `env`, where that was before extensions were registered that `env` got
+/// the states of: with these states.
+fn realized_with_states_since(consts: List<AsyncConst>, env: &LeanEnvironment) -> List<AsyncConst> {
+    let now = extension_states(env).len();
+    let lacks = |c: &AsyncConst| {
+        let exts = c.exts_q().get();
+        exts.is_some_and(|exts| exts.try_get().is_none_or(|exts| exts.len() < now))
+    };
+    if !consts.iter().any(lacks) {
+        return consts;
+    }
+    match StatesSince::known(env) {
+        Some(more) => List::from_vec(consts.iter().map(|c| more.in_constant(c)).collect()),
+        None => consts,
+    }
 }
 
 /// Where `env`'s table of derived facts is a command's own ([`own_realizations`]), that command's own map
@@ -5258,10 +5437,17 @@ pub fn rc_lam_0(skip: u8, old: &Obj, exts: &Obj, new_priv: Obj, kenv: Obj, new: 
         KernelEnvironment::cast_ref(old),
         KernelEnvironment::cast_ref(new),
     );
-    let (exts, new_priv) = (LArray::cast_ref(exts), List::from_obj(new_priv));
+    let new_priv = List::from_obj(new_priv);
     let kenv = KernelEnvironment::from_obj(kenv);
-
-    crate::env::environment::replay_kernel_port(skip != 0, old, new, exts, new_priv, kenv)
+    // spec 011 FR30: an extension that wasn't registered yet when this was realized, or when `kenv` was made, has no state there,
+    // so there's nothing of it to replay (Lean's panics)
+    let known = old.extensions().len().min(kenv.extensions().len());
+    let exts = LArray::<EnvExtension<Obj>>::cast_ref(exts);
+    let exts = match exts.len() > known {
+        true => LArray::from_vec(exts.iter().take(known).cloned().collect()),
+        false => exts.clone(),
+    };
+    crate::env::environment::replay_kernel_port(skip != 0, old, new, &exts, new_priv, kenv)
         .into_obj()
 }
 
@@ -5482,8 +5668,8 @@ pub fn realize_const(
     let res = RealizeConstResult::from_obj(d.snd().clone());
     let ex_promise: lean_types::init::system::promise::Promise<Obj> =
         lean_types::externs::init::system::promise::new();
-    let new_priv = res.new_consts().private().clone();
-    let new_pub = res.new_consts().public().clone();
+    let new_priv = realized_with_states_since(res.new_consts().private().clone(), &env);
+    let new_pub = realized_with_states_since(res.new_consts().public().clone(), &env);
     // the realized constants become observable on this branch (keeping a generation they have)
     let mut env1 = env;
     for c in new_priv.iter() {
@@ -5924,38 +6110,7 @@ fn ext_index<S: Value>(ext: &EnvExtension<S>, exts: &LArray<Obj>) -> Option<usiz
         .filter(|&i| i < exts.len())
 }
 
-/// spec 011 FR30: the state of an extension registered after an environment's extension states
-/// were made (by another import closure's initializers): its initial state, `ext.mkInitial` run
-/// (stock Lean: `panic! invalidExtMsg`); `None` for an index past the registry, or when it fails.
-fn initial_state<S: Value>(ext: &EnvExtension<S>) -> Option<Obj> {
-    use lean_types::lean::environment::EnvExtensionApi;
-    let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
-    let registered = LArray::<Obj>::from_obj(env_extensions_ref().get()).len();
-    if idx >= registered {
-        return None;
-    }
-    run_io_closure(ext.mk_initial()).ok()
-}
-
-/// spec 011 FR30: `exts` grown to hold the state of the extension `ext`: the initial states of the
-/// extensions registered since it was made, up to `ext`'s (stock Lean: `panic! invalidExtMsg`);
-/// `None` for an index past the registry, or when an initial state fails.
-fn grown<S: Value>(ext: &EnvExtension<S>, exts: LArray<Obj>) -> Option<(usize, LArray<Obj>)> {
-    use lean_types::lean::environment::EnvExtensionApi;
-    let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
-    let registry = registered_extensions();
-    if idx >= registry.len() {
-        return None;
-    }
-    let mut exts = exts;
-    for e in &registry[exts.len()..=idx] {
-        exts = exts.push(run_io_closure(e.mk_initial()).ok()?);
-    }
-    Some((idx, exts))
-}
-
-/// `ext.getStateImpl exts`: the state at the extension's index (out of range, the initial state
-/// of an extension registered since, spec 011; past the registry, the default after
+/// `ext.getStateImpl exts`: the state at the extension's index (out of range, the default after
 /// `panic! invalidExtMsg`).
 pub fn get_state_impl_port<S: Value>(
     inh: &lean_types::init::prelude::Inhabited<Obj>,
@@ -5964,28 +6119,24 @@ pub fn get_state_impl_port<S: Value>(
 ) -> Obj {
     match ext_index(ext, exts) {
         Some(i) => exts.get(i).expect("index checked").clone(),
-        None => initial_state(ext).unwrap_or_else(|| {
+        None => {
             use lean_types::init::prelude::InhabitedApi;
             invalid_ext_panic(inh.default().clone(), "getStateImpl", 1376)
-        }),
+        }
     }
 }
 
 /// `ext.modifyStateImpl exts f`: the state at the extension's index replaced by `f` of it, taken
-/// out first so `f` may update it in place (out of range, `exts` grown first, spec 011; past
-/// the registry, `exts` after `panic! invalidExtMsg`).
+/// out first so `f` may update it in place (out of range, `exts` after `panic! invalidExtMsg`).
 pub fn modify_state_impl_port<S: Value>(
     ext: &EnvExtension<S>,
     exts: LArray<Obj>,
     f: impl FnOnce(Obj) -> Obj,
 ) -> LArray<Obj> {
-    let (i, mut exts) = match ext_index(ext, &exts) {
-        Some(i) => (i, exts),
-        None => match grown(ext, exts.clone()) {
-            Some(g) => g,
-            None => return invalid_ext_panic(exts, "modifyStateImpl", 1370),
-        },
+    let Some(i) = ext_index(ext, &exts) else {
+        return invalid_ext_panic(exts, "modifyStateImpl", 1370);
     };
+    let mut exts = exts;
     {
         let mut m = exts.make_mut();
         let s = m.take(i);

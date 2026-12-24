@@ -4394,8 +4394,9 @@ fn aux_lemmas(env: &lean_types::lean::environment::LeanEnvironment) -> Option<Ob
     use lean_types::lean::environment::EnvExtensionApi as _;
     let ext = aux_lemmas_ext();
     let mode = ext.async_mode().clone();
+    let none = crate::lean_globals::lean::meta::tactic::aux_lemma::INST_INHABITED_AUX_LEMMAS.get();
     Some(crate::env::environment::get_state_unsafe(
-        &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+        &lean_types::init::prelude::Inhabited::from_obj(none.clone().into_obj()),
         &ext,
         env.clone(),
         &mode,
