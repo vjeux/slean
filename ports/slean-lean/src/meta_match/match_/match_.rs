@@ -1018,7 +1018,7 @@ fn inaccessibles(es: &[Expr]) -> Vec<Pattern> {
 /// `processConstructor p`: the constructor step.
 fn process_constructor(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
     trace(m, MATCH_MATCH.get(), || m!("constructor step"))?;
-    let (x, xs) = split_vars(p, "processConstructor", 558)?;
+    let (x, xs) = split_vars(p, "processConstructor", 559)?;
     let interesting = if opt_bool(
         crate::lean_globals::lean::meta::r#match::r#match::SPARSE_CASES.get(),
         m,
@@ -1161,7 +1161,7 @@ fn process_constructor(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
 fn process_non_variable(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
     let p2 = p.clone();
     with_goal_of(m, &p2, |m| {
-        let (x, xs) = split_vars(&p, "processNonVariable", 631)?;
+        let (x, xs) = split_vars(&p, "processNonVariable", 632)?;
         let r = m.with_transparency(TransparencyMode::Default, |m| {
             crate::meta::dec_level::constructor_app_prime_q(m, &x)
         })?;
@@ -1189,7 +1189,7 @@ fn process_non_variable(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
                         pats.extend(ps);
                         alts.push(alt.clone().with_patterns(list(pats)));
                     }
-                    _ => return unreachable_throw("processNonVariable", 644, 15),
+                    _ => return unreachable_throw("processNonVariable", 645, 15),
                 }
             }
             let mut vars = x_fields;
@@ -1208,7 +1208,7 @@ fn process_non_variable(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
                     let cnstrs = List::cons(pair(x.clone(), e), alt.cnstrs().clone());
                     alts.push(alt.clone().with_patterns(list(ps)).with_cnstrs(cnstrs));
                 }
-                None => return unreachable_throw("processNonVariable", 650, 16),
+                None => return unreachable_throw("processNonVariable", 651, 16),
             }
         }
         Ok(p.clone().with_alts(list(alts)).with_vars(list(xs)))
@@ -1294,7 +1294,7 @@ fn unify_float_values(m: &mut MetaM<'_>, x: &Expr, p: &Problem) -> R<Problem> {
 fn process_value(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
     {
         trace(m, MATCH_MATCH.get(), || m!("value step"))?;
-        let (x, xs) = split_vars(p, "processValue", 677)?;
+        let (x, xs) = split_vars(p, "processValue", 701)?;
         let p = &unify_float_values(m, &x, p)?;
         let x_fvar = fvar_id_of(&x);
         let values = collect_values(p);
@@ -1394,7 +1394,7 @@ fn collect_array_sizes(p: &Problem) -> Vec<usize> {
 /// `processArrayLit p`: the array literal step.
 fn process_array_lit(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
     trace(m, MATCH_MATCH.get(), || m!("array literal step"))?;
-    let (x, xs) = split_vars(p, "processArrayLit", 714)?;
+    let (x, xs) = split_vars(p, "processArrayLit", 739)?;
     let x_fvar = fvar_id_of(&x);
     let sizes = collect_array_sizes(p);
     let (x_prefix, h_prefix) = default_prefixes();

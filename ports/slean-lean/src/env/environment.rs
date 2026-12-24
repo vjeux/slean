@@ -476,7 +476,7 @@ fn modify_state_core_slow(
         gen_idx.filter(|&g| g < env.base().private().ext_gens().len() || g < num_tracked_exts());
     let mut env = env;
     if gen_idx.is_some() && bump.is_none() {
-        env = panic(&env, 1664, 8, INVALID_EXT_MSG);
+        env = panic(&env, 1687, 8, INVALID_EXT_MSG);
     }
     if let Some((line, col, msg)) = mode_panic(&ext, &env, async_mode, &async_decl) {
         return panic(&env, line, col, &msg);
@@ -530,7 +530,7 @@ fn mode_panic(
                 "environment extension is marked as `mainOnly` but used in {}",
                 descr.as_str()
             );
-            (1670, 13, msg)
+            (1693, 13, msg)
         }),
         AsyncModeView::Local => None,
         view => {
@@ -540,7 +540,7 @@ fn mode_panic(
                     lean_types::init::prelude::NameView::Anonymous
                 ) {
                     let msg = "called on `async` extension, must set `asyncDecl` in that case";
-                    return Some((1677, 15, msg.to_string()));
+                    return Some((1700, 15, msg.to_string()));
                 }
                 if let Some(ctx) = env.async_ctx_q().get() {
                     if !env_ext_async_may_modify(ext, env.clone(), async_decl.clone(), async_mode) {
@@ -549,7 +549,7 @@ fn mode_panic(
                             async_decl,
                             ctx.decl_prefix()
                         );
-                        return Some((1681, 17, msg));
+                        return Some((1704, 17, msg));
                     }
                 }
             }
@@ -561,7 +561,7 @@ fn mode_panic(
                              realization context '{}'",
                             n
                         );
-                        return Some((1685, 15, msg));
+                        return Some((1708, 15, msg));
                     }
                 }
             }
@@ -6202,7 +6202,7 @@ pub fn get_state_impl_port<S: Value>(
         Some(i) => exts.get(i).expect("index checked").clone(),
         None => initial_state(ext).unwrap_or_else(|| {
             use lean_types::init::prelude::InhabitedApi;
-            invalid_ext_panic(inh.default().clone(), "getStateImpl", 1611)
+            invalid_ext_panic(inh.default().clone(), "getStateImpl", 1634)
         }),
     }
 }
@@ -6219,7 +6219,7 @@ pub fn modify_state_impl_port<S: Value>(
         Some(i) => (i, exts),
         None => match grown(ext, exts.clone()) {
             Some(g) => g,
-            None => return invalid_ext_panic(exts, "modifyStateImpl", 1605),
+            None => return invalid_ext_panic(exts, "modifyStateImpl", 1628),
         },
     };
     {

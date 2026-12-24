@@ -81,7 +81,7 @@ pub mod entries {
                     Arg::r#type(ty2)
                 }
             }
-            _ => unreachable(default_arg(pu), "Arg.updateTypeImp", 123),
+            _ => unreachable(default_arg(pu), "Arg.updateTypeImp", 131),
         }
     }
 
@@ -95,7 +95,7 @@ pub mod entries {
                     Arg::fvar(fvar_id2)
                 }
             }
-            _ => unreachable(default_arg(pu), "Arg.updateFVarImp", 130),
+            _ => unreachable(default_arg(pu), "Arg.updateFVarImp", 138),
         }
     }
 
@@ -134,7 +134,7 @@ pub mod entries {
                     LetValue::oproj(i.clone(), fvar_id2)
                 }
             }
-            _ => unreachable(default_let_value(pu), "LetValue.updateProjImp", 248),
+            _ => unreachable(default_let_value(pu), "LetValue.updateProjImp", 256),
         }
     }
 
@@ -158,7 +158,7 @@ pub mod entries {
                     LetValue::r#const(decl_name2, us2, args2)
                 }
             }
-            _ => unreachable(default_let_value(pu), "LetValue.updateConstImp", 255),
+            _ => unreachable(default_let_value(pu), "LetValue.updateConstImp", 263),
         }
     }
 
@@ -177,7 +177,7 @@ pub mod entries {
                     LetValue::fvar(fvar_id2, args2)
                 }
             }
-            _ => unreachable(default_let_value(pu), "LetValue.updateFVarImp", 262),
+            _ => unreachable(default_let_value(pu), "LetValue.updateFVarImp", 270),
         }
     }
 
@@ -196,7 +196,7 @@ pub mod entries {
                     LetValue::reset(n2, fvar_id2)
                 }
             }
-            _ => unreachable(default_let_value(pu), "LetValue.updateResetImp", 269),
+            _ => unreachable(default_let_value(pu), "LetValue.updateResetImp", 277),
         }
     }
 
@@ -226,7 +226,7 @@ pub mod entries {
                     LetValue::reuse(var2, i2, update_header2, args2)
                 }
             }
-            _ => unreachable(default_let_value(pu), "LetValue.updateReuseImp", 281),
+            _ => unreachable(default_let_value(pu), "LetValue.updateReuseImp", 289),
         }
     }
 
@@ -245,7 +245,7 @@ pub mod entries {
                     LetValue::r#box(ty2, fvar_id2)
                 }
             }
-            _ => unreachable(default_let_value(pu), "LetValue.updateBoxImp", 303),
+            _ => unreachable(default_let_value(pu), "LetValue.updateBoxImp", 311),
         }
     }
 
@@ -259,7 +259,7 @@ pub mod entries {
                     LetValue::unbox(fvar_id2)
                 }
             }
-            _ => unreachable(default_let_value(pu), "LetValue.updateUnboxImp", 310),
+            _ => unreachable(default_let_value(pu), "LetValue.updateUnboxImp", 318),
         }
     }
 
@@ -273,7 +273,7 @@ pub mod entries {
                     LetValue::is_shared(fvar_id2)
                 }
             }
-            _ => unreachable(default_let_value(pu), "LetValue.updateIsSharedImp", 317),
+            _ => unreachable(default_let_value(pu), "LetValue.updateIsSharedImp", 325),
         }
     }
 
@@ -305,7 +305,7 @@ pub mod entries {
                 args,
             } => (!same(args, &args2))
                 .then(|| LetValue::reuse(var.clone(), i.clone(), update_header, args2)),
-            _ => return unreachable(default_let_value(pu), "LetValue.updateArgsImp", 330),
+            _ => return unreachable(default_let_value(pu), "LetValue.updateArgsImp", 338),
         };
         v.unwrap_or(e)
     }
@@ -329,7 +329,7 @@ pub mod entries {
                     Alt::alt(ctor_name.clone(), ps2, k2)
                 }
             }
-            _ => unreachable(default_alt(pu), "updateAltImp", 600),
+            _ => unreachable(default_alt(pu), "updateAltImp", 608),
         }
     }
 
@@ -357,7 +357,7 @@ pub mod entries {
                     ))
                 }
             }
-            _ => unreachable(default_code(pu), "updateCasesImp", 618),
+            _ => unreachable(default_code(pu), "updateCasesImp", 626),
         }
     }
 
@@ -371,7 +371,7 @@ pub mod entries {
                     Code::r#let(decl2, k2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateLetImp", 625),
+            _ => unreachable(default_code(pu), "updateLetImp", 633),
         }
     }
 
@@ -403,7 +403,7 @@ pub mod entries {
             | CodeView::Inc { .. }
             | CodeView::Dec { .. }
             | CodeView::Del { .. } => crate::compiler::lcnf::basic::code_update_cont(&c, k2),
-            _ => unreachable(default_code(pu), "updateContImp", 642),
+            _ => unreachable(default_code(pu), "updateContImp", 650),
         }
     }
 
@@ -438,7 +438,7 @@ pub mod entries {
                     Code::r#return(fvar_id2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateReturnImp", 657),
+            _ => unreachable(default_code(pu), "updateReturnImp", 665),
         }
     }
 
@@ -452,7 +452,7 @@ pub mod entries {
                     Code::jmp(fvar_id2, args2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateJmpImp", 664),
+            _ => unreachable(default_code(pu), "updateJmpImp", 672),
         }
     }
 
@@ -466,7 +466,7 @@ pub mod entries {
                     Code::unreach(ty2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateUnreachImp", 671),
+            _ => unreachable(default_code(pu), "updateUnreachImp", 679),
         }
     }
 
@@ -502,7 +502,7 @@ pub mod entries {
                     Code::sset(fvar_id2, i2, offset2, y2, ty2, k2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateSsetImp", 683),
+            _ => unreachable(default_code(pu), "updateSsetImp", 691),
         }
     }
 
@@ -523,7 +523,7 @@ pub mod entries {
                     Code::oset(fvar_id2, i2, y2, k2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateOsetImp", 693),
+            _ => unreachable(default_code(pu), "updateOsetImp", 701),
         }
     }
 
@@ -544,7 +544,7 @@ pub mod entries {
                     Code::uset(fvar_id2, i2, y2, k2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateUsetImp", 709),
+            _ => unreachable(default_code(pu), "updateUsetImp", 717),
         }
     }
 
@@ -558,7 +558,7 @@ pub mod entries {
                     Code::set_tag(fvar_id2, cidx2, k2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateSetTagImp", 722),
+            _ => unreachable(default_code(pu), "updateSetTagImp", 730),
         }
     }
 
@@ -591,7 +591,7 @@ pub mod entries {
                     Code::inc(fvar_id2, n2, check2, persistent2, k2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateIncImp", 739),
+            _ => unreachable(default_code(pu), "updateIncImp", 747),
         }
     }
 
@@ -627,7 +627,7 @@ pub mod entries {
                     Code::dec(fvar_id2, n2, check2, persistent2, objs2, k2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateDecImp", 757),
+            _ => unreachable(default_code(pu), "updateDecImp", 765),
         }
     }
 
@@ -641,7 +641,7 @@ pub mod entries {
                     Code::del(fvar_id2, k2)
                 }
             }
-            _ => unreachable(default_code(pu), "updateDelImp", 770),
+            _ => unreachable(default_code(pu), "updateDelImp", 778),
         }
     }
 
