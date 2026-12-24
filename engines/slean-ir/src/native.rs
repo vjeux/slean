@@ -260,7 +260,12 @@ fn look_for(env: &dyn Env, code: &Code) -> (Native, String) {
         }
         // spec 015 FR74: slean's own code for a function of Lean's library.
         None => {
+            // (a library in memory calls Lake's functions as Lean's own: spec 002 FR36)
+            let is_a_tools = |sym: &str| {
+                env.library() != 0 && abi::is_a_tools(sym) && !env.has_init_attr(&code.name)
+            };
             let lookup = |sym: &str| match code.is_leans() {
+                true if is_a_tools(sym) => none,
                 true => of_library(sym),
                 false => abi::lookup_declared(sym),
             };

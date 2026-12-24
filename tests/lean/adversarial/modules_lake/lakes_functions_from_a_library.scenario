@@ -1,0 +1,58 @@
+What a precompiled library that has C code gets from Lake's functions, and a file that uses it: the build loads Lake's own library
+beside it, whose attributes the file then has. (spec 002 FR36: slean's `lean` runs Lake's functions from their definitions.)
+
+--! file lakefile.lean
+import Lake
+open Lake DSL System
+
+package adversarial
+
+target ffi.o pkg : FilePath := do
+  let o := pkg.buildDir / "ffi.o"
+  let src ← inputTextFile <| pkg.dir / "ffi.c"
+  buildO o src #["-I", (← getLeanIncludeDir).toString, "-fPIC"] #[] "cc"
+
+lean_lib Its where
+  precompileModules := true
+  moreLinkObjs := #[ffi.o]
+
+@[default_target]
+lean_lib Adv where
+  globs := #[.submodules `Adv]
+--! file ffi.c
+#include <lean/lean.h>
+LEAN_EXPORT uint32_t adv_add(uint32_t a, uint32_t b) { return a + b; }
+--! file Its.lean
+module
+public import Lean
+public import Lake
+import all Lake.Build.Run
+import all Lake.Config.InstallPath
+public section
+
+@[extern "adv_add"] opaque itsAdd (a b : UInt32) : UInt32
+
+def Its.sum (n : Nat) : UInt32 := (List.range n).foldl (fun a i => itsAdd a i.toUInt32) 0
+
+def Its.time (n : Nat) : String := Lake.Monitor.reportJob.formatTime n
+
+def Its.folder (n : Nat) : String := (Lake.toolchain2Dir.go "é/a:b" "x" ⟨n⟩).toString
+--! file Adv/Functions.lean
+import Its
+#eval Its.sum 100
+#eval (Its.time (2^70), Its.time 999)
+#eval (List.range 8).map Its.folder
+--! file Adv/Attributes.lean
+import Its
+import Lake
+open Lake DSL Lean
+
+package foo
+lean_lib Foo
+
+#eval show CoreM Unit from do
+  let ours := (← persistentEnvExtensionsRef.get).filter fun e => (`Lake).isPrefixOf e.name
+  logInfo m!"{packageAttr.getAllEntries (← getEnv)} {ours.map (·.name)} {(← attributeMapRef.get).contains `lean_lib}"
+--! step the functions ask for something else
+--! edit Its.lean: formatTime n ==> formatTime (n + 1)
+--! step nothing changed
