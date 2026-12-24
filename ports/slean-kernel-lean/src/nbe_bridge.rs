@@ -55,7 +55,8 @@ use slean_leanobj::form::{Kept, Objects, Term, binder_info_obj};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl, Valued};
 use slean_term::form::{Form as _, View, ViewOf};
 use slean_term::{
-    ExprId, ExprView, FVarId, KVMap, LevelId, MDataId, NameId, NatValue, Store, StrId, TermsMut,
+    ExprId, ExprView, FVarId, KVMap, LevelId, MDataId, NameId, NameView, NatValue, Store, StrId,
+    TermsMut,
 };
 use slean_term::{Frozen, Terms};
 use std::collections::BTreeMap;
@@ -2400,6 +2401,7 @@ pub(crate) fn says_what_got_in(env: &Environment, n: &Name, c: Option<&LInfo>) -
 /// otherwise than they got in, and of those that `shown`, some of them as a module shows them to its importers, has
 /// otherwise (spec 014 FR99).
 pub(crate) fn written_otherwise(env: &Environment, whole: &[LInfo], shown: &[LInfo]) -> Vec<Name> {
+    use slean_olean::agree::{code_of, shown as shown_as};
     afresh(env, |dec| {
         let mut otherwise = Vec::new();
         let mut right: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
@@ -2423,7 +2425,14 @@ pub(crate) fn written_otherwise(env: &Environment, whole: &[LInfo], shown: &[LIn
         for c in shown {
             let now = dec.into_store(lift::constant(c), [true; 3]);
             let whole = right.get(&now.name());
-            if !whole.is_some_and(|w| slean_olean::agree::shown(&now, w)) {
+            // v4.33: `f._unsafe_rec`'s `f`
+            let source = match Terms::name_view(&*dec.b, now.name()) {
+                NameView::Str(f, s) if dec.b.str(s) == "_unsafe_rec" => right.get(&f),
+                _ => None,
+            };
+            let source = source.filter(|_| slean_base::lean_release::MINOR == 33);
+            let code = |whole| source.is_some_and(|f| code_of(&now, whole, f));
+            if !whole.is_some_and(|w| shown_as(&now, w) || code(w)) {
                 otherwise.push(name_of(c).clone());
             }
         }
