@@ -2280,6 +2280,9 @@ root = "Main"
 /// argument is one of the specializations Lean's own modules made, which the shim provides).
 const SMOKE_META_MAIN: &str = "import Lean\nopen Lean\n\ndef main : IO Unit := do\n  initSearchPath (← findSysroot)\n  let env ← importModules #[{module := `Init.Prelude}] {}\n  IO.println s!\"slean smoke meta exe {(env.find? ``Nat.add).isSome}\"\n";
 
+/// The workspace of the module that an editor opens there ([`crate::release_server`]).
+const SMOKE_LAKEFILE_SERVED: &str = "name = \"smokeserved\"\n\n[[lean_lib]]\nname = \"Served\"\n";
+
 /// The smoke checks' `lakefile.lean` workspace: a library, its lakefile elaborated by Lean.
 const SMOKE_LAKEFILE_LEAN: &str =
     "import Lake\nopen Lake DSL\n\npackage smokelean\n\n@[default_target]\nlean_lib SmokeLean\n";
@@ -2822,11 +2825,10 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             None,
         ),
     ]);
-    let run_step = |step: SmokeStep<'_>, out: &mut Vec<String>| -> Result<(), String> {
-        let (label, program, args, cwd, expect, env, bar) = step;
-        let t0 = Instant::now();
-        let mut cmd = Command::new(&program);
-        cmd.args(&args)
+    // `program` as the smoke starts it: with nothing of this machine's in its environment.
+    let started = |program: &Path, args: &[&str], cwd: &Path| {
+        let mut cmd = Command::new(program);
+        cmd.args(args)
             .current_dir(cwd)
             .env_clear()
             .env("PATH", &path)
@@ -2841,6 +2843,12 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                 .env("TEMP", &tmp)
                 .env("TMP", &tmp);
         }
+        cmd
+    };
+    let run_step = |step: SmokeStep<'_>, out: &mut Vec<String>| -> Result<(), String> {
+        let (label, program, args, cwd, expect, env, bar) = step;
+        let t0 = Instant::now();
+        let mut cmd = started(&program, &args, cwd);
         cmd.envs(env).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = crate::util::own_process_group(&mut cmd)
             .spawn()
@@ -2913,6 +2921,32 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
     let ran = (|| -> Result<(), String> {
         for step in steps {
             run_step(step, &mut out)?;
+        }
+        // spec 035 FR5: the language server, as an editor starts it for a file, and for one of a package's.
+        let projs = work.join("projs");
+        std::fs::create_dir_all(&projs).map_err(|e| format!("{}: {e}", projs.display()))?;
+        w(projs.join("lakefile.toml"), SMOKE_LAKEFILE_SERVED)?;
+        for (label, tool, arg, dir) in [
+            (
+                "lean --server (a file with an error, opened)",
+                "lean",
+                "--server",
+                &elab,
+            ),
+            (
+                "lake serve (a module with an error, opened)",
+                "lake",
+                "serve",
+                &projs,
+            ),
+        ] {
+            let t0 = Instant::now();
+            let server = started(&bin_tool(tool), &[arg], dir);
+            let log = work.join(format!("{tool}-server.log"));
+            let limit = Duration::from_secs(300);
+            crate::release_server::answers(server, dir, "Served.lean", &log, limit)
+                .map_err(|e| format!("smoke `{label}`: {e}"))?;
+            out.push(format!("ok: {label} ({:.1} s)", t0.elapsed().as_secs_f64()));
         }
         // spec 035 FR5: a package of many modules, and an edit's rebuild read by a program that holds the
         // module's file before the edit mapped (Windows renames over none).
