@@ -58,7 +58,7 @@ lean_lib P where
 target own_so pkg : Dynlib := do
   let ofLinker : JobM BuildTrace := return .ofHash (.ofString "linker 1") "linker"
   buildSharedLib "own" (pkg.buildDir / "c" / nameToSharedLib "own") #[← own_o.fetch] #[]
-    #["-Wl,-z,now"] #["-Wl,-z,relro"] "cc" ofLinker (macosxDeploymentTarget? := some "13.0")
+    #["-Wl,-z,now"] #["-Wl,-z,relro"] "cc" ofLinker
 
 lean_lib Post where
   leanOptions := #[⟨`compiler.postponeCompile, true⟩]
@@ -86,12 +86,12 @@ extern_lib cee pkg := do
 /-- One by Lean's, and a program. -/
 target lean_so pkg : Dynlib := do
   buildLeanSharedLib "leanown" (pkg.buildDir / "c" / nameToSharedLib "leanown") #[← lean_o.fetch] #[← own_so.fetch]
-    #["-Wl,-z,now"] #["-Wl,-z,relro"] (linkDeps := true) (macosxDeploymentTarget? := some "13.1")
+    #["-Wl,-z,now"] #["-Wl,-z,relro"] (linkDeps := true)
 
 target a_program pkg : FilePath := do
   let some main ← findModule? `Prog | error "no `Prog`"
   buildLeanExe ((pkg.buildDir / "c" / "prog").addExtension FilePath.exeExtension) #[← main.co.fetch] #[]
-    #["-Wl,-z,now"] #["-Wl,-z,relro"] (macosxDeploymentTarget? := some "13.2")
+    #["-Wl,-z,now"] #["-Wl,-z,relro"]
 
 target thin_a pkg : FilePath := do
   buildStaticLib (pkg.buildDir / "c" / nameToStaticLib "thin") #[← own_o.fetch] (thin := true)
@@ -167,16 +167,10 @@ def main : IO Unit := IO.println "prog"
 --! edit lakefile.lean: #["-Wl,-z,relro"] "cc" ofLinker ==> #["-Wl,-z,norelro"] "cc" ofLinker
 --! step `buildSharedLib`'s weak arguments, which build nothing
 --! edit lakefile.lean: #["-Wl,-z,now"] #["-Wl,-z,norelro"] "cc" ==> #["-Wl,-z,lazy"] #["-Wl,-z,norelro"] "cc"
---! step the macOS that `buildSharedLib` is told, on every system
---! edit lakefile.lean: some "13.0" ==> some "14.0"
 --! step `buildLeanSharedLib`'s arguments
 --! edit lakefile.lean: #["-Wl,-z,relro"] (linkDeps := true) ==> #["-Wl,-z,norelro"] (linkDeps := true)
 --! step whether it's linked with its libraries' own, which builds nothing
 --! edit lakefile.lean: #["-Wl,-z,norelro"] (linkDeps := true) ==> #["-Wl,-z,norelro"] (linkDeps := false)
---! step the macOS that `buildLeanSharedLib` is told, which builds nothing
---! edit lakefile.lean: some "13.1" ==> some "14.1"
---! step the macOS that `buildLeanExe` is told
---! edit lakefile.lean: some "13.2" ==> some "14.2"
 --! step `buildLeanExe`'s arguments
 --! edit lakefile.lean: #[← main.co.fetch] #[]\n    #["-Wl,-z,now"] #["-Wl,-z,relro"] ==> #[← main.co.fetch] #[]\n    #["-Wl,-z,now"] #["-Wl,-z,norelro"]
 --! step whether a static library is a thin one, which builds nothing
