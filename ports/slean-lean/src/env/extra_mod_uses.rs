@@ -490,23 +490,20 @@ fn record_extra_mod_use_core_m(c: &[Obj], module: Name, is_meta: bool, hint: Nam
     })
 }
 
-/// `recordExtraModUseCore` for each of `modules` from `i` on, in order, regular uses with the
-/// hint `decl` (captures `c`: the instances).
-fn record_each_m(c: &[Obj], modules: LArray<Name>, i: usize, decl: Name) -> Obj {
-    let Some(m) = modules.get(i).cloned() else {
-        return Dict::of(&c[I_MONAD]).pure(Obj::boxed(0));
-    };
-    let x = record_extra_mod_use_core_m(c, m, false, decl.clone());
+/// `for m in modules do recordExtraModUseCore m false decl`: regular uses with the hint `decl` (captures `c`: the instances).
+fn record_each_m(c: &[Obj], modules: LArray<Obj>, decl: Name) -> Obj {
+    let d = Dict::of(&c[I_MONAD]);
     let mut caps = c[..N_INSTS].to_vec();
-    caps.push(modules.into_obj());
     caps.push(decl.into_obj());
-    Dict::of(&c[I_MONAD]).bind_with(x, caps, move |c, _| {
-        record_each_m(
-            c,
-            LArray::from_obj(c[N_INSTS].clone()),
-            i + 1,
-            Name::from_obj(c[N_INSTS + 1].clone()),
-        )
+    let all = d.for_with(modules, Obj::boxed(0), caps, |d, c, m, _| {
+        let decl = Name::from_obj(c[N_INSTS].clone());
+        let x = record_extra_mod_use_core_m(c, Name::from_obj(m), false, decl);
+        d.bind_with(x, vec![d.inst()], |c, _| {
+            Dict::of(&c[0]).pure(crate::data::monad::go_on(Obj::boxed(0)))
+        })
+    });
+    d.bind_with(all, vec![d.inst()], |c, _| {
+        Dict::of(&c[0]).pure(Obj::boxed(0))
     })
 }
 
@@ -604,7 +601,6 @@ pub fn record_extra_mod_use_from_decl_m(
                 record_each_m(
                     c,
                     LArray::from_obj(c[N_INSTS + 3].clone()),
-                    0,
                     Name::from_obj(c[N_INSTS].clone()),
                 )
             })
