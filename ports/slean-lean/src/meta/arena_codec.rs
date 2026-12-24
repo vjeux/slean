@@ -335,7 +335,7 @@ enum Fresh {
 /// The arena's terms as Lean's.
 struct Out<'c, 'm, 'a> {
     chk: &'c slean_meta_arena::Checker<'a, MetaCtx<'a>>,
-    /// The objects made so far.
+    /// The objects made so far, but for those of closed terms, which [`ImportedMemo::encoded`] has.
     memo: &'m mut FxHashMap<ExprId, Expr>,
     fresh: Fresh,
 }
@@ -343,13 +343,10 @@ struct Out<'c, 'm, 'a> {
 impl Out<'_, '_, '_> {
     /// The object made for `e` before.
     fn made(&self, e: ExprId) -> Option<Expr> {
-        if let Some(x) = self.memo.get(&e) {
-            return Some(x.clone());
-        }
-        if !is_closed(&self.chk.st, e) {
-            return None;
-        }
-        self.chk.ctx.imported.borrow().encoded.get(&e).cloned()
+        self.memo.get(&e).cloned().or_else(|| {
+            let closed = is_closed(&self.chk.st, e).then(|| self.chk.ctx.imported.borrow());
+            closed?.encoded.get(&e).cloned()
+        })
     }
 }
 
@@ -369,11 +366,13 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
     }
 
     fn found(&mut self, _: &Objects<'o>, e: ExprId, x: Term<'o>) -> Result<(), NoObject> {
-        self.memo.insert(e, x.0.clone());
-        // (a trace's may be without metadata that the term has)
+        // (In one table: they are as many as the terms that a long evaluation goes through. And a trace's may be without metadata
+        // that the term has.)
         if self.fresh != Fresh::Traced && is_closed(&self.chk.st, e) {
             let mut imported = self.chk.ctx.imported.borrow_mut();
             imported.encoded.insert(e, x.0.clone());
+        } else {
+            self.memo.insert(e, x.0.clone());
         }
         Ok(())
     }
