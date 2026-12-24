@@ -377,16 +377,9 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
     }
     let exits: Vec<Exit> = reference.iter().map(|r| r.exit).collect();
     let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Elab,
-        status: Status::NotRun,
-        detail: String::new(),
-        decline_reason: None,
         reference_ok: Some(exits.iter().all(|e| *e == exits[0]) && !exits[0].limit()),
-        reference_detail: String::new(),
-        reference_verdict: None,
         reference_usage: Some(reference[0].usage),
-        slean_usage: None,
+        ..ItemResult::new(&item.id, Mode::Elab)
     };
     let (_, rcmds) = parse(&reference[0].output);
     if rcmds.is_empty() {

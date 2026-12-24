@@ -1824,16 +1824,9 @@ pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, Stri
         }
     }
     let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Elab,
-        status: Status::NotRun,
-        detail: String::new(),
-        decline_reason: None,
         reference_ok: Some(true),
-        reference_detail: String::new(),
-        reference_verdict: None,
         reference_usage: Some(reference.usage),
-        slean_usage: None,
+        ..ItemResult::new(&item.id, Mode::Elab)
     };
     if ctx.slean.is_none() {
         return Ok(res);

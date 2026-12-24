@@ -265,16 +265,8 @@ pub fn failed_in(path: &Path) -> std::collections::HashSet<String> {
 /// spec 040 FR87: an item left unrun, and why.
 fn not_run(item: &corpus::Item, why: &str) -> corpus::ItemResult {
     corpus::ItemResult {
-        id: item.id.clone(),
-        mode: item.mode(),
-        status: corpus::Status::NotRun,
         detail: why.to_string(),
-        decline_reason: None,
-        reference_ok: None,
-        reference_detail: String::new(),
-        reference_verdict: None,
-        reference_usage: None,
-        slean_usage: None,
+        ..corpus::ItemResult::new(&item.id, item.mode())
     }
 }
 
