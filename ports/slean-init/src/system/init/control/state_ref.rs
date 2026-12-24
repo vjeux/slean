@@ -3,10 +3,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{
-    ApplicativeApi as _, BindApi as _, Monad, MonadApi as _, MonadLiftT, MonadLiftTApi as _,
-    PureApi as _,
-};
+use lean_types::init::prelude::{Monad, MonadLiftT, MonadLiftTApi as _};
 use lean_types::init::system::st::Ref;
 use lean_types::{Prod, ProdApi as _};
 
@@ -41,54 +38,6 @@ pub fn modify_get(l: MonadLiftT<Obj, Obj>, f: Obj, r: &Ref<Obj, Obj>) -> Obj {
         a
     });
     lift_st(&l, act)
-}
-
-/// `StateRefT'.run' x s`: `do let (a, _) ← x.run s; pure a`, where `x.run s` makes a reference
-/// holding `s`, runs `x` on it and reads the final state back.
-#[lean_obj::lean_export("StateRefT'.run'", erased = [0, 1, 2, 5], red_arg(x3, x4, x6, x7))]
-pub fn run_prime(inst: Monad<Obj>, l: MonadLiftT<Obj, Obj>, x: Obj, s: Obj) -> Obj {
-    let mk = Closure::from_fn_with(vec![s], 1, |caps, _| {
-        lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(caps[0].take()).into_obj()
-    });
-    let bind = Closure::cast_ref(inst.to_bind().bind()).clone();
-    let lifted_mk = lift_st(&l, mk);
-    // fun ref => x ref >>= fun a => ref.get >>= fun _ => pure a
-    let k = Closure::from_fn_with(
-        vec![inst.into_obj(), l.into_obj(), x],
-        1,
-        |caps, mut args| {
-            let r = args.remove(0);
-            let xa = Closure::from_obj(caps[2].take()).into_apply1(r.clone());
-            let l = caps[1].take();
-            let inst = Monad::<Obj>::cast_ref(&caps[0]);
-            let then = Closure::from_fn_with(vec![caps[0].clone(), l, r], 1, |caps, mut args| {
-                let r = caps[2].take();
-                let inst = Monad::<Obj>::cast_ref(&caps[0]);
-                let l = MonadLiftT::<Obj, Obj>::cast_ref(&caps[1]);
-                let a = args.remove(0);
-                let read = lift_st(l, ref_get(r));
-                let pure_a = Closure::from_fn_with(vec![caps[0].clone(), a], 1, |caps, _| {
-                    let a = caps[1].take();
-                    let inst = Monad::<Obj>::cast_ref(&caps[0]);
-                    Closure::cast_ref(inst.to_applicative().to_pure().pure())
-                        .apply2(Obj::boxed(0), a)
-                });
-                Closure::cast_ref(inst.to_bind().bind()).apply4(
-                    Obj::boxed(0),
-                    Obj::boxed(0),
-                    read,
-                    pure_a.into_obj(),
-                )
-            });
-            Closure::cast_ref(inst.to_bind().bind()).apply4(
-                Obj::boxed(0),
-                Obj::boxed(0),
-                xa,
-                then.into_obj(),
-            )
-        },
-    );
-    bind.apply4(Obj::boxed(0), Obj::boxed(0), lifted_mk, k.into_obj())
 }
 
 /// `StateRefT'.instMonad`: `inferInstanceAs (Monad (ReaderT _ _))`, the reader monad's dictionary

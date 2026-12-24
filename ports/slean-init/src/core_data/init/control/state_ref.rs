@@ -26,6 +26,7 @@ lean_obj::import! {
     pap fn p_run_lam_0() -> Closure = "l_StateRefT_x27_run___redArg___lam__0" / 3;
     pap fn p_run_lam_1() -> Closure = "l_StateRefT_x27_run___redArg___lam__1" / 5;
     pap fn p_run_lam_2() -> Closure = "l_StateRefT_x27_run___redArg___lam__2" / 5;
+    pap fn p_run2_lam_0() -> Closure = "l_StateRefT_x27_run_x27___redArg___lam__0" / 2;
     pap fn p_monad_aux_5_lam_0_boxed() -> Closure = "l_StateRefT_x27_instMonad___aux__5___redArg___lam__0___boxed" / 3;
     pap fn p_monad_aux_7_lam_0_boxed() -> Closure = "l_StateRefT_x27_instMonad___aux__7___redArg___lam__0___boxed" / 3;
     pap fn p_attach_aux_1_boxed() -> Closure = "l_StateRefT_x27_instMonadAttachOfMonad___aux__1___boxed" / 8;
@@ -87,6 +88,15 @@ pub fn run_lam_1(pure: Obj, r: Obj, lift: Obj, bind: Obj, a: Obj) -> Obj {
 pub fn run_lam_2(pure: Obj, lift: Obj, bind: Obj, x: Obj, r: Obj) -> Obj {
     let k = pap(p_run_lam_1(), vec![pure, r.clone(), lift, bind.clone()]);
     app_bind(&bind, app1(x, r), k)
+}
+
+/// `StateRefT'.run' x s`: `do let (a, _) ← x.run s; pure a`: [`run`], and its pair bound once more. In a monad that keeps
+/// no law, the one `bind` and `pure` more are two steps more (#51).
+#[lean_obj::lean_export("StateRefT'.run'", erased = [0, 1, 2, 5], red_arg(x3, x4, x6, x7))]
+pub fn run_prime(monad: Monad<Obj>, lift: MonadLiftT<Obj, Obj>, x: Obj, s: Obj) -> Obj {
+    let (bind, pure) = (bind_fn(monad.as_obj()), pure_fn(monad.as_obj()));
+    let run = run(monad, lift, x, s);
+    app_bind(&bind, run, pap(p_run2_lam_0(), vec![pure]))
 }
 
 /// `run'`'s `pure a` (its `_redArg._lam_0`).
