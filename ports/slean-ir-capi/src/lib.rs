@@ -36,9 +36,11 @@ use slean_ir::interp::{
     self, Env, Interp, SharedEnv, catch, run_boxed, type_returns_uint32, with_interpreter,
 };
 use slean_ir::library::Library;
-use slean_ir::meant::{self, Had, Meant, Modules, Named, Part, meant};
+use slean_ir::meant::{self, Had, Meant, Modules, Named, meant};
 use slean_ir::name::{Comp, Name, Owner};
 use slean_ir::native::Kind;
+use slean_lean::compiler_ir::compiler::ir::compiler_m::Which;
+use slean_lean::compiler_ir::compiler::two_of_a_name;
 use slean_olean_abi::import::Component;
 use slean_pack::raw::Key as PackKey;
 
@@ -207,6 +209,9 @@ struct Imports {
     /// spec 015 FR78: what the files say of the modules that these import and that an import of the module system hides,
     /// once asked for; `None` of one whose files aren't there.
     hidden: RwLock<FxMap<Name, Option<Arc<Hidden>>>>,
+    /// spec 015 FR92: whether one of users' that is a symbol of this process has a name twice, once asked for
+    /// ([`LeanEnv::some_have_two`]).
+    have_two: OnceLock<bool>,
     /// spec 015 FR74: the pack the library was read from, its path and content id; `None` where it
     /// is in none.
     pack: Option<(Arc<std::path::Path>, PackKey)>,
@@ -753,14 +758,11 @@ const _: () = {
     crosses_threads::<LeanEnv<SharedObjs>>();
 };
 
-/// The place of the module being elaborated among the others ([`Modules`]).
-const ELABORATED: u32 = u32::MAX;
-
 /// Its modules, by their places among the imports.
 impl<O: Objects> Modules for LeanEnv<O> {
     type Module = u32;
 
-    fn having(&self, f: &Name, by: u32) -> Vec<u32> {
+    fn having(&self, f: &Name) -> Vec<u32> {
         let mut all = match self.imports().shared.get(&intern(f)) {
             Some(all) => all.clone(),
             None => (self.imported_module(f).iter())
@@ -769,14 +771,10 @@ impl<O: Objects> Modules for LeanEnv<O> {
         };
         // The boxed version of a function is in its module, which need not list its name.
         if f.last_str() == Some("_boxed") {
-            let mut of = self.having(&f.prefix(), by);
-            // (one of the file's is asked for by its own code alone: that is checked by then, and nobody waits)
-            if of.is_empty() && by == ELABORATED {
-                of.push(ELABORATED);
-            }
+            let mut of = self.having(&f.prefix());
             of.retain(|m| {
-                let idx = (*m != ELABORATED).then_some(u64::from(*m));
-                !all.contains(m) && self.find_decl_at(intern(f), false, idx).is_some()
+                let there = || self.find_decl_at(intern(f), false, Some(u64::from(*m)));
+                !all.contains(m) && there().is_some()
             });
             all.extend(of);
             all.sort_unstable();
@@ -786,9 +784,8 @@ impl<O: Objects> Modules for LeanEnv<O> {
 
     fn has_boxed(&self, m: u32, f: &Name) -> Result<bool, String> {
         use slean_ir::types::{Callable as _, has_boxed_version};
-        let idx = (m != ELABORATED).then_some(u64::from(m));
-        let d = self.find_decl_at(intern(f), false, idx);
-        let leans = idx.is_some() && self.imports().leans[m as usize];
+        let d = self.find_decl_at(intern(f), false, Some(u64::from(m)));
+        let leans = self.imports().leans[m as usize];
         let d = d.and_then(|d| decoded_decl(d.as_obj(), leans));
         Ok(d.is_some_and(|d| has_boxed_version(d.params(), d.result_type(), d.ext())))
     }
@@ -802,15 +799,9 @@ impl<O: Objects> Modules for LeanEnv<O> {
         if let Some(known) = had.read().unwrap().get(m) {
             return Ok(known.clone());
         }
-        let of = match intern(m) == self.here() {
-            true => self.all_had(),
-            false => {
-                let every = self.imports_of(m).is_some_and(|(is_module, _)| !is_module);
-                let imports = |m: &Name| Ok(self.imports_of(m).map(|(_, imports)| imports));
-                meant::had(m, every, &mut { imports })?
-            }
-        };
-        let of = Arc::new(of);
+        let every = self.imports_of(m).is_some_and(|(is_module, _)| !is_module);
+        let imports = |m: &Name| Ok(self.imports_of(m).map(|(_, imports)| imports));
+        let of = Arc::new(meant::had(m, every, &mut { imports })?);
         had.write().unwrap().insert(m.clone(), of.clone());
         Ok(of)
     }
@@ -1130,7 +1121,7 @@ impl<O: Objects> LeanEnv<O> {
         let is_shared = |c: &String| {
             self.exports().may_be_anothers(c) || self.misbound().is_none_or(|m| m.contains(c))
         };
-        [c, boxed].iter().any(is_shared)
+        [c, boxed].iter().any(is_shared) || self.has_two(f)
     }
 
     /// Whether `f` is an `@[extern]`, by that attribute. Its declaration doesn't say: a module of the module system has
@@ -1185,18 +1176,9 @@ impl<O: Objects> LeanEnv<O> {
         let name = name_of(f);
         match self.imported_module(&name) {
             Some(m) => self.find_decl_at(f, boxed, Some(m.idx)),
-            None if self.can_be_the_files(&name) => self.find_decl_at(f, boxed, None),
+            // (one of the module being elaborated: none that says whose it is)
+            None if name.owner().is_none() => self.find_decl_at(f, boxed, None),
             None => None,
-        }
-    }
-
-    /// Whether `f`, which no import has, can be a function of the module being elaborated: one that says whose it is can't,
-    /// unless it's that one's.
-    fn can_be_the_files(&self, f: &Name) -> bool {
-        match f.owner() {
-            None => true,
-            Some(Owner::Module(m)) => m == self.here(),
-            Some(_) => false,
         }
     }
 
@@ -1249,6 +1231,7 @@ impl<O: Objects> LeanEnv<O> {
                     named: Default::default(),
                     files: OnceLock::new(),
                     hidden: Default::default(),
+                    have_two: Default::default(),
                     places: OnceLock::new(),
                     library,
                     objects: Default::default(),
@@ -1333,11 +1316,6 @@ impl<O: Objects> LeanEnv<O> {
         places.get(&m).copied()
     }
 
-    /// The name of the module being elaborated.
-    fn here(&self) -> FnId {
-        name_id(slean_lean::env::environment::main_module(self.env()).as_obj())
-    }
-
     /// spec 015 FR78: the function that the code of the imported module `m` means by the name `f`, which it calls or
     /// partially applies (`closed_over`): `f` alone, unless several modules have a function of that name. Then it's
     /// the one that the module can mean ([`meant`]), or no function where nothing says which.
@@ -1347,13 +1325,7 @@ impl<O: Objects> LeanEnv<O> {
         if f.owner().is_some() || !shared(f) && !(boxed && shared(&f.prefix())) {
             return f.clone();
         }
-        match meant(self, m, f, closed_over) {
-            // (by the name alone it would be asked what the file means: [`Env::closed_over`])
-            Ok(Meant::One(of)) if boxed && self.closed_over(intern(f)) != intern(f) => {
-                self.owned_by(of, f)
-            }
-            meant => self.told(m, f, meant),
-        }
+        self.told(m, f, meant(self, m, f, closed_over))
     }
 
     /// The function that the source of the imported module `m` names as `f`, in an `[init]` attribute
@@ -1371,11 +1343,48 @@ impl<O: Objects> LeanEnv<O> {
         }
     }
 
+    /// spec 015 FR92: the two functions `f` that the modules `among` have, one that is declared and one that Lean's compiler
+    /// made.
+    fn two_among(&self, f: &Name, among: &[u32]) -> Option<slean_base::compilers_names::Two> {
+        let among: Vec<usize> = among.iter().map(|m| *m as usize).collect();
+        let f = name_obj(intern(&f.plain()));
+        two_of_a_name::among(self.env(), &f, &among, Which::Loaded)
+    }
+
+    /// spec 015 FR92: whether the module of the function `f` has two of its name, or of its boxed version's
+    /// ([`LeanEnv::two_among`]).
+    fn has_two(&self, f: &Name) -> bool {
+        let is_two = |f: &Name| {
+            let m = self.module_with(f, None);
+            m.is_some_and(|m| self.two_among(f, &[m.idx as u32]).is_some())
+        };
+        is_two(f) || f.last_str() != Some("_boxed") && is_two(&f.str("_boxed"))
+    }
+
+    /// Whether a function of a loaded library can be one of two ([`LeanEnv::has_two`]).
+    fn some_have_two(&self) -> bool {
+        use slean_lean::compiler_ir::compiler::ir::compiler_m::names_one_twice;
+        let imports = self.imports();
+        *imports.have_two.get_or_init(|| {
+            let names = slean_lean::env::environment::all_imported_module_names(self.env());
+            let in_memory = |i: usize| {
+                let library = imports.library.as_ref().zip(names.get(i));
+                library.is_some_and(|(l, m)| l.has(&name_of(name_id(m.as_obj()))))
+            };
+            let users = imports
+                .leans
+                .iter()
+                .enumerate()
+                .filter(|(_, leans)| !**leans);
+            let mut users = users.map(|(i, _)| i).filter(|i| !in_memory(*i));
+            users.any(|i| names_one_twice(self.env(), i))
+        })
+    }
+
     /// The function `f` of the module `m`: by its name alone, where that gives it here.
     fn function_of(&self, m: u32, f: &Name) -> Name {
-        let given = self.module_with(f, None);
-        let given = given.map_or(ELABORATED, |given| given.idx as u32);
-        match given == m {
+        let given = self.module_with(f, None).map(|given| given.idx as u32);
+        match given == Some(m) {
             true => f.clone(),
             false => self.owned_by(m, f),
         }
@@ -1392,21 +1401,7 @@ impl<O: Objects> LeanEnv<O> {
     /// The name of the module `m`.
     fn name_at(&self, m: u32) -> FnId {
         let names = slean_lean::env::environment::all_imported_module_names(self.env());
-        (names.get(m as usize)).map_or_else(|| self.here(), |n| name_id(n.as_obj()))
-    }
-
-    /// What the module being elaborated has: all that is imported.
-    fn all_had(&self) -> Had {
-        let all = Part {
-            data: true,
-            ir: true,
-        };
-        let imports = 0..self.imports().leans.len() as u32;
-        Had {
-            of: imports.map(|m| (name_of(self.name_at(m)), all)).collect(),
-            all: true,
-            more: false,
-        }
+        name_id(names.get(m as usize).expect("an imported module").as_obj())
     }
 
     /// Whether the module `m` is of the module system, and its imports, each with its flags `importAll`, `isExported` and
@@ -1530,10 +1525,18 @@ impl<O: Objects> LeanEnv<O> {
             None => {
                 let imports = self.imports();
                 let name = name_of(f);
+                let is_two = |m: &ImportedModule| {
+                    let its = || self.two_among(&name.str("_boxed"), &[m.idx as u32]);
+                    match boxed {
+                        true => its().is_some(),
+                        false => self.two_among(&name, &[m.idx as u32]).is_some(),
+                    }
+                };
                 let found = match (self.imported_module(&name), name.owner()) {
+                    // spec 015 FR92: nothing says which ([`Env::why_missing`])
+                    (Some(m), _) if !self.is_leans(&m) && is_two(&m) => Found::Imported(None),
                     (Some(m), _) => Found::Imported(self.code_in(&m, f, boxed)),
-                    // (also by a name that an import has too: spec 015 FR73, [`Env::closed_over`])
-                    (None, _) if self.can_be_the_files(&name) => Found::Local,
+                    (None, None) => Found::Local,
                     // spec 015 FR74: a name Lean's library uses is the library's.
                     (None, Some(Owner::Library)) => {
                         let name = name.plain();
@@ -1612,29 +1615,6 @@ impl<O: Objects> Env for LeanEnv<O> {
         !self.is_checked() && matches!(self.found(f, false), Found::Local)
     }
 
-    fn closed_over(&self, f: FnId) -> FnId {
-        let name = name_of(f);
-        if name.owner().is_some() || name.last_str() != Some("_boxed") {
-            return f;
-        }
-        // (nearly always `g`'s boxed version, in its module, or one that no import's function has the name of)
-        let place = |f: &Name| self.imported_module(f).map(|m| m.idx as u32);
-        let (Some(declared), of) = (place(&name), place(&name.prefix())) else {
-            return f;
-        };
-        if Some(declared) == of {
-            return f;
-        }
-        // A closure over the other module's function runs that one's own boxed version, if it has one.
-        if matches!(self.has_boxed(declared, &name), Ok(true)) {
-            return intern(&self.owned_by(of.unwrap_or(ELABORATED), &name));
-        }
-        intern(&match meant(self, ELABORATED, &name, true) {
-            Ok(Meant::One(m)) => self.function_of(m, &name),
-            _ => name.of(Owner::Unclear(self.here())),
-        })
-    }
-
     fn whose(&self, f: FnId) -> FnId {
         let name = name_of(f);
         let Some(m) = self
@@ -1648,19 +1628,22 @@ impl<O: Objects> Env for LeanEnv<O> {
 
     fn why_missing(&self, f: FnId) -> Option<String> {
         let name = name_of(f);
+        // spec 015 FR92: one that is declared, and one that Lean's compiler made
+        let two = |among: &[u32]| self.two_among(&name, among).map(|two| two.to_string());
         let Some(Owner::Unclear(by)) = name.owner() else {
-            return None;
+            return two(&[self.module_with(&name, None)?.idx as u32]);
         };
-        let name = name.plain();
-        let at = self.place(by).unwrap_or(ELABORATED);
+        let (at, plain) = (self.place(by)?, name.plain());
         // (a name says nothing of whether it is called or closed over)
-        let asked = [false, true].map(|closed_over| meant(self, at, &name, closed_over));
+        let asked = [false, true].map(|closed_over| meant(self, at, &plain, closed_over));
         let several = asked.into_iter().find_map(|meant| match meant {
             Ok(Meant::Several(of)) => Some(of),
             _ => None,
         });
         let several = several.unwrap_or_default();
-        Some(meant::why_unclear("module", &name_of(by), &name, &several))
+        let places = several.iter().filter_map(|(m, _)| self.place(intern(m)));
+        two(&places.collect::<Vec<_>>())
+            .or_else(|| Some(meant::why_unclear("module", &name_of(by), &plain, &several)))
     }
 
     fn ir_body(&self, f: FnId) -> Option<Arc<Code>> {
@@ -1796,9 +1779,12 @@ impl<O: Objects> Env for LeanEnv<O> {
                     return false;
                 };
                 let exports = self.exports();
-                let none =
-                    exports.shared.is_empty() && exports.maths.is_none() && misbound.is_empty();
-                exports.anyones.is_none() && (none || !self.calls_by_a_shared_name(f))
+                let none = exports.shared.is_empty()
+                    && exports.maths.is_none()
+                    && misbound.is_empty()
+                    && !self.some_have_two();
+                exports.anyones.is_none()
+                    && (none || !self.has_two(f) && !self.calls_by_a_shared_name(f))
             };
             o.is_program() || clear() || undefined()
         };
@@ -2064,12 +2050,9 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
             return None;
         }
         // spec 015 FR73, FR78: with the functions that it means in the place of their names, as the interpreter runs it.
-        let each = |n: &Name, closed_over: bool| {
-            let n = at.map_or_else(|| n.clone(), |m| self.meant_by(m, n, closed_over));
-            match closed_over {
-                true => name_of(self.closed_over(intern(&n))),
-                false => n,
-            }
+        let each = |n: &Name, closed_over: bool| match at {
+            Some(m) => self.meant_by(m, n, closed_over),
+            None => n.clone(),
         };
         let d = self.compilers_decl(f)?;
         let slean_ir::types::Decl::Fdecl { body, .. } = &*d else {
@@ -2252,8 +2235,14 @@ pub unsafe extern "C-unwind" fn lean_eval_const(env: Obj, opts: Obj, c: Obj) -> 
     unsafe {
         let cp = c as RawLean;
         let c = lean_obj::ffi::borrow::<LObj>(&cp);
-        let r = catch(|| Ok(name_id(c)))
-            .and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_boxed(i, f, &mut []))));
+        // spec 015 FR92: a name of two imported functions is neither's here
+        let name = lean_obj::ffi::borrow::<LName>(&cp);
+        let f = catch(|| {
+            let two = two_of_a_name::imported(lean_obj::ffi::borrow(&(env as RawLean)), name);
+            two.map_or_else(|| Ok(name_id(c)), |two| Err(interp::fail(two.to_string())))
+        });
+        let r =
+            f.and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_boxed(i, f, &mut []))));
         match r {
             Ok(v) => {
                 let o = abi::lean_alloc_ctor(1, 1, 0);

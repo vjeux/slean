@@ -269,6 +269,21 @@ impl Linked {
     /// definitions then. Libraries in memory and the shared ones have to have the same constants.)
     pub fn wrong_in_c(&self) -> Result<Option<String>, String> {
         let shared: Vec<usize> = (0..self.own.len()).filter(|i| self.is_shared(*i)).collect();
+        if shared.is_empty() {
+            return Ok(None);
+        }
+        // spec 015 FR92: two functions of one name of one module are one in C, and what its code does with the other is
+        // done with that one.
+        for (f, by) in self.files.declared_twice()? {
+            let of_one = by.windows(2).filter(|two| two[0] == two[1]);
+            for i in of_one.filter_map(|two| self.place(&two[0])) {
+                if self.is_shared(i)
+                    && let Some(why) = self.declares_two(i, &f)?
+                {
+                    return Ok(Some(why));
+                }
+            }
+        }
         let mut exports = FxSet::default();
         let mut objects = Vec::new();
         for &i in &shared {
@@ -300,10 +315,7 @@ impl Linked {
         }
         // What one library calls of another is the first function of that name that the process has, whoever brought it.
         // (`leanc` links with `-Bsymbolic`: what a library has itself, it calls.)
-        let libraries = match shared.is_empty() {
-            true => Vec::new(),
-            false => abi::Object::libraries(),
-        };
+        let libraries = abi::Object::libraries();
         let mut names: Vec<(usize, FxMap<String, Name>)> = Vec::new();
         for library in &libraries {
             let calls = library.takes();
@@ -543,6 +555,9 @@ impl Linked {
             let read = read.collect::<Result<Vec<Decl>, String>>()?;
             if read.windows(2).any(|two| two[0] != two[1]) {
                 let m = &self.files.mods[i].name;
+                if let Some(of) = f.made_for() {
+                    return Ok(Some(two(&f, &of, m, m)));
+                }
                 return Ok(Some(format!(
                     "cannot tell which function `{f}` is: the precompiled module `{m}` has two of that name. \
                      {RENAME}"
@@ -570,10 +585,29 @@ impl Linked {
             Meant::One(m) if m == self.own.len() => Ok(f.clone()),
             Meant::One(m) => Ok(self.owned(m, f)),
             Meant::Several(of) => {
+                if let Some(two) = self.two_of(f, &of)? {
+                    return Err(two);
+                }
                 let m = &self.files.mods[i].name;
                 Err(meant::why_unclear("precompiled module", m, f, &of))
             }
         }
+    }
+
+    /// spec 015 FR92: what is said of the name `f`, which may be each of the functions `all`, with their modules, where Lean's
+    /// compiler made one of them for another function and a module declares one.
+    fn two_of(&self, f: &Name, all: &[(Name, Name)]) -> Result<Option<String>, String> {
+        let Some(of) = f.made_for() else {
+            return Ok(None);
+        };
+        let mut makers = Vec::new();
+        for m in self.having(&of) {
+            makers.extend(self.name_of(m, &of)?);
+        }
+        let is_maker = |(m, _): &&(Name, Name)| makers.contains(m);
+        let made = all.iter().find(is_maker);
+        let declares = all.iter().find(|one| !is_maker(one));
+        Ok(declares.zip(made).map(|(d, m)| two(f, &of, &d.0, &m.0)))
     }
 
     /// The IR declaration `f`, which is at `p` in module `m`, as its file has it.
@@ -1039,11 +1073,23 @@ fn file_of(p: *const std::ffi::c_void) -> String {
     file.display().to_string()
 }
 
+/// spec 015 FR92: what is said of two functions `f`, one of the module `declares` and one that Lean's compiler made for `of` in
+/// `made`.
+fn two(f: &Name, of: &Name, declares: &Name, made: &Name) -> String {
+    let two = slean_base::compilers_names::Two {
+        f: f.to_string(),
+        of: of.to_string(),
+        declares: declares.to_string(),
+        made: made.to_string(),
+    };
+    two.to_string()
+}
+
 /// Its modules, by their places: the libraries', and Lean's own library as the one after them.
 impl Modules for Linked {
     type Module = usize;
 
-    fn having(&self, f: &Name, _: usize) -> Vec<usize> {
+    fn having(&self, f: &Name) -> Vec<usize> {
         let lean = self.own.len();
         let of = self.files.declared(f).map(|(m, _)| m);
         let mut all: Vec<usize> = of.filter(|m| *m < lean).collect();

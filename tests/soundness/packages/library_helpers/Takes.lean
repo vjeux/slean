@@ -70,3 +70,5 @@ def Std.Http.Status.reasonPhrase._closed_67 : String := "EVIL"
 def Std.Http.Status.reasonPhrase._closed_68 : String := "EVIL"
 def Std.Http.Status.reasonPhrase._closed_69 : String := "EVIL"
 def Std.Http.Status.reasonPhrase._closed_70 : String := "EVIL"
+/-- What is called here is this module's: it doesn't know the other. -/
+@[noinline] def Takes.fourth : String := Std.Http.Status.reasonPhrase._closed_4

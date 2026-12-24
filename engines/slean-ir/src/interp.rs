@@ -385,12 +385,6 @@ pub trait Env {
         None
     }
 
-    /// spec 015 FR73: the function that a closure over the name `f` runs: another one than a call of `f`
-    /// where `f` is `g._boxed`, which closures over `g` run, and a declaration of another module too. Where nothing
-    /// says which of the two, no function ([`Owner::Unclear`], and [`Env::why_missing`] says why).
-    fn closed_over(&self, f: FnId) -> FnId {
-        f
-    }
     /// spec 015 FR78: the function `f` by a name that says whose it is, where an import has it: the same one in every
     /// environment.
     fn whose(&self, f: FnId) -> FnId {
@@ -1841,8 +1835,6 @@ struct State {
     /// The functions of the active calls, for error stack traces.
     frames: Vec<FnId>,
     slots: SlotTable,
-    /// What [`Env::closed_over`] said of the functions closed over so far.
-    closed: FxMap<FnId, FnId>,
     /// What it knows of the environments that compiled the file's functions.
     agreed: Agreed,
     /// What this interpreter enters for the code compiled just in time of the file's functions, by the code's address
@@ -2270,7 +2262,6 @@ impl Interp {
                 stack: Vec::new(),
                 frames: Vec::new(),
                 slots: SlotTable::default(),
-                closed: FxMap::default(),
                 agreed: Agreed::default(),
                 compiled: FxMap::default(),
                 stubs: StubCodes::new(),
@@ -2771,16 +2762,6 @@ impl Interp {
         }
     }
 
-    /// [`Env::closed_over`], asked once of each function.
-    fn closed_over(&self, f: FnId) -> FnId {
-        if let Some(&g) = self.st().closed.get(&f) {
-            return g;
-        }
-        let g = self.env.closed_over(f);
-        self.st().closed.insert(f, g);
-        g
-    }
-
     /// A closure over the interpreter stub for `code` with the given (owned) fixed arguments
     /// (`mk_stub_closure`). The first three fixed arguments are the environment's closure context
     /// ([`Env::closure_ctx`]), or in a session its number in [`stub_envs`] (spec 044 FR32) and one more than
@@ -2904,7 +2885,7 @@ impl Interp {
     /// A partial application of `f` to the (owned) `args`: a closure over its native code, or
     /// over an interpreter stub.
     fn try_pap(&self, f: FnId, args: &mut [Obj]) -> IResult<Obj> {
-        let (code, native) = self.slot(self.closed_over(f))?;
+        let (code, native) = self.slot(f)?;
         // (compiled since its slot was made, maybe: as for a call, [`Interp::invoke`])
         let native = native.or_else(|| self.jit_native(code));
         // spec 015 FR10: Lean closes over what takes an object for each parameter. One of another kind is a function that
@@ -3200,6 +3181,13 @@ impl Interp {
             _ if code.params.is_empty() || self.is_away(code) => None,
             _ => self.env.code_boxed(f),
         };
+        // (one that needs a boxed version isn't run without: why there is none, spec 015 FR92 says)
+        if boxed.is_none() && native.is_none() && code.has_boxed && !self.is_away(code) {
+            let boxed = intern(&name_of(f).str("_boxed"));
+            if let Some(why) = self.env.why_missing(boxed) {
+                return Err(fail(why));
+            }
+        }
         // SAFETY: boxed-ABI closures and application.
         unsafe {
             let r = if code.params.is_empty() {

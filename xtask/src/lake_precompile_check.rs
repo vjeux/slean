@@ -773,6 +773,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     failures.extend(crate::lake_precompile_packages::check(
         &repo_root().join("tests/precompile"),
         &lake,
+        &reference,
         &sysroot,
         &scratch.join("packages"),
     ));

@@ -54,6 +54,6 @@ needs = ["Ext"]
 [[lean_lib]]
 name = "Checks"
 roots = [
-  "CheckAfter", "CheckBetween", "CheckLoadedBefore", "CheckLoadedThrough", "CheckMeant", "CheckMeantModule",
+  "CheckAfter", "CheckBetween", "CheckLoadedBefore", "CheckLoadedThrough", "CheckLoadedMeant", "CheckMeantModule",
   "CheckModule", "CheckModuleBefore", "CheckModuleOwn",
 ]

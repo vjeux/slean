@@ -17,9 +17,8 @@ pub trait Modules {
     /// A module.
     type Module: Copy + PartialEq;
 
-    /// The modules that have a function `f`, each once, in the environment's order. One whose functions the module `by` can
-    /// never mean may be missing.
-    fn having(&self, f: &Name, by: Self::Module) -> Vec<Self::Module>;
+    /// The modules that have a function `f`, each once, in the environment's order.
+    fn having(&self, f: &Name) -> Vec<Self::Module>;
 
     /// Whether Lean's compiler makes a boxed version of the function `f` that the module `m` has
     /// ([`crate::types::has_boxed_version`]).
@@ -110,7 +109,7 @@ pub fn meant<E: Modules + ?Sized>(
     closed_over: bool,
 ) -> Result<Meant<E::Module>, String> {
     let having = |f: &Name| {
-        let all = env.having(f, by).into_iter();
+        let all = env.having(f).into_iter();
         all.map(|m| (m, f.clone())).collect()
     };
     let mut all: Vec<(E::Module, Name)> = having(f);
@@ -118,7 +117,7 @@ pub fn meant<E: Modules + ?Sized>(
     let of: Vec<(E::Module, Name)> = unboxed.as_ref().map(having).unwrap_or_default();
     all.extend(of.iter().cloned());
     if let Some(g) = unboxed.filter(|_| !is_one(&all)) {
-        all = closed_over_by(env, by, f, &g, of)?;
+        all = closed_over_by(env, f, &g, of)?;
     }
     one_of(env, by, f, all, true)
 }
@@ -130,7 +129,7 @@ pub fn written<E: Modules + ?Sized>(
     by: E::Module,
     f: &Name,
 ) -> Result<Meant<E::Module>, String> {
-    let all = env.having(f, by).into_iter();
+    let all = env.having(f).into_iter();
     let all = all.map(|m| (m, f.clone())).collect();
     one_of(env, by, f, all, false)
 }
@@ -243,7 +242,6 @@ pub const RENAME: &str = "Lean's compiler makes such names too: rename the funct
 /// it writes `f._boxed`, unless it finds `g`'s boxed version first and takes `f` for that: so that tells nothing.)
 fn closed_over_by<E: Modules + ?Sized>(
     env: &E,
-    by: E::Module,
     f: &Name,
     g: &Name,
     of: Vec<(E::Module, Name)>,
@@ -254,7 +252,7 @@ fn closed_over_by<E: Modules + ?Sized>(
             boxed.push(*m);
         }
     }
-    let declared = env.having(f, by).into_iter();
+    let declared = env.having(f).into_iter();
     let declared = declared.filter(|m| !boxed.contains(m));
     let mut all: Vec<(E::Module, Name)> = declared.map(|m| (m, f.clone())).collect();
     if !boxed.is_empty() {
@@ -385,7 +383,7 @@ mod tests {
 
     impl Modules for Listed {
         type Module = usize;
-        fn having(&self, f: &Name, _: usize) -> Vec<usize> {
+        fn having(&self, f: &Name) -> Vec<usize> {
             let has = |m: &usize| holds(self.of[*m].functions, f);
             (0..self.of.len()).filter(has).collect()
         }

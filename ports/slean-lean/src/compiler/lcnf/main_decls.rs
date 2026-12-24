@@ -653,9 +653,12 @@ fn run_pass_manager_part(
     profiler_name: &str,
     passes: lean_obj::LArray<lean_types::lean::compiler::lcnf::pass_manager::Pass>,
     decls: lean_obj::LArray<Decl>,
+    declared: &[Name],
     is_check_enabled: bool,
     installed: bool,
 ) -> Res<lean_obj::LArray<Decl>> {
+    let given: Vec<Name> = decls.iter().map(decl_name).collect();
+    let declared = declared.to_vec();
     profileit_compiler(m, profiler_name, move |m| {
         use crate::core::rt::core_m::CoreOps as _;
         use lean_obj::Value as _;
@@ -705,6 +708,8 @@ fn run_pass_manager_part(
             )?;
             pu = to_purity(pass.phase_out());
             state = ds;
+            // (before a pass keeps them for the functions that are compiled later)
+            refuse_second_functions(m, &declared, &given, &state)?;
             let check = is_check_enabled || pass.should_always_run_check();
             let step = pass.name().clone();
             let st = state.clone();
@@ -715,7 +720,51 @@ fn run_pass_manager_part(
     })
 }
 
-/// The constants `let` values of `code` reference, in `Code.forM`'s pre-order.
+fn decl_name(d: &Decl) -> Name {
+    use lean_types::lean::compiler::lcnf::basic::{DeclApi as _, SignatureApi as _};
+    d.to_signature().name().clone()
+}
+
+/// spec 015 FR92 (DIFFERENCES.md): an error where one of `decls`, which a pass has made of those of the names `given` while
+/// the functions `declared` are compiled, has the name of a function that is declared.
+fn refuse_second_functions(
+    m: &mut CompilerM<'_>,
+    declared: &[Name],
+    given: &[Name],
+    decls: &lean_obj::LArray<Decl>,
+) -> Res<()> {
+    use crate::compiler_ir::compiler::two_of_a_name::{made_after, made_for};
+    use crate::core::rt::core_m::CoreOps as _;
+    for (i, d) in decls.iter().enumerate() {
+        let n = decl_name(d);
+        if made_for(&n).is_none() {
+            continue;
+        }
+        let is_second = || decls.iter().take(i).any(|d| decl_name(d) == n);
+        if !given.contains(&n) || is_second() {
+            let has_code = declared.contains(&n) || was_compiled(m, &n)? != Some(false);
+            if let Some(why) = (m.inner_mut()).with_env_ref(|env| made_after(env, &n, has_code)) {
+                return refuse(m, &why);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether the file has compiled a declaration `n`, which has the name of a function that the compiler makes: the code of the
+/// first phase is kept then. `None` for a name that the compiler gives in that phase itself, where that doesn't tell.
+fn was_compiled(m: &mut CompilerM<'_>, n: &Name) -> Res<Option<bool>> {
+    let kept = crate::compiler::lcnf::phase_ext::get_local_decl_at(m, n, Phase::Base)?;
+    let kept = kept.get().is_some();
+    let in_that_phase = crate::compiler_ir::compiler::two_of_a_name::is_made_first(n);
+    Ok((!kept || !in_that_phase).then_some(kept))
+}
+
+fn refuse<T>(m: &mut CompilerM<'_>, why: &str) -> Res<T> {
+    crate::compiler::lcnf::compiler_m::throw_error(m, crate::core::rt::message::of_str(why))
+}
+
+/// The constants and functions that `let` values of `code` reference, in `Code.forM`'s pre-order.
 fn let_const_names(code: &lean_types::lean::compiler::lcnf::basic::Code, out: &mut Vec<Name>) {
     use lean_types::lean::compiler::lcnf::basic::{
         CasesApi as _, CodeView, FunDeclApi as _, LetDeclApi as _, LetValueView,
@@ -724,8 +773,13 @@ fn let_const_names(code: &lean_types::lean::compiler::lcnf::basic::Code, out: &m
     loop {
         let next = match c.view() {
             CodeView::Let { decl, k } => {
-                if let LetValueView::Const { decl_name, .. } = decl.value().view() {
-                    out.push(decl_name.clone());
+                if let LetValueView::Const {
+                    decl_name: name, ..
+                }
+                | LetValueView::Fap { r#fn: name, .. }
+                | LetValueView::Pap { r#fn: name, .. } = decl.value().view()
+                {
+                    out.push(name.clone());
                 }
                 k.clone()
             }
@@ -771,10 +825,11 @@ fn run_body(
     base_opts: lean_types::lean::data::options::Options,
 ) -> Res<()> {
     use crate::compiler::lcnf::compiler_m::CompilerTrace;
+    use crate::compiler_ir::compiler::two_of_a_name;
     use crate::core::rt::core_m::CoreOps as _;
     use crate::core::rt::trace::{add_trace, is_tracing_enabled_for};
     use lean_obj::Value as _;
-    use lean_types::lean::compiler::lcnf::basic::{DeclApi as _, SignatureApi as _};
+    use lean_types::lean::compiler::lcnf::basic::{DeclApi as _, DeclValueView, SignatureApi as _};
     use lean_types::lean::compiler::lcnf::main::{
         PostponedCompileDecls, PostponedCompileDeclsApi as _,
     };
@@ -909,6 +964,18 @@ fn run_body(
     for n in &names {
         decls.push(crate::compiler::lcnf::to_decl::to_decl(m, n.clone())?);
     }
+    // spec 015 FR92 (DIFFERENCES.md)
+    let declared: Vec<Name> = decls.iter().map(decl_name).collect();
+    for n in &declared {
+        if two_of_a_name::made_for(n).is_none() {
+            continue;
+        }
+        let compiled = was_compiled(m, n)? == Some(true);
+        let is_second = |env: &_| two_of_a_name::declared_after(env, n, compiled);
+        if let Some(why) = m.inner_mut().with_env_ref(is_second) {
+            return refuse(m, &why);
+        }
+    }
     for decl in &decls {
         crate::compiler::lcnf::visibility::check_meta(m, Purity::Pure, decl)?;
     }
@@ -959,9 +1026,7 @@ fn run_body(
     }
     // Compile any postponed dependencies first.
     for decl in &decls {
-        if let lean_types::lean::compiler::lcnf::basic::DeclValueView::Code { code } =
-            decl.value().view()
-        {
+        if let DeclValueView::Code { code } = decl.value().view() {
             let mut cs = Vec::new();
             let_const_names(code, &mut cs);
             for c in cs {
@@ -993,6 +1058,7 @@ fn run_body(
         "compilation (LCNF base)",
         manager.base_passes().clone(),
         decls,
+        &declared,
         check,
         installed,
     )?;
@@ -1003,6 +1069,7 @@ fn run_body(
         "compilation (LCNF mono)",
         manager.mono_passes().clone(),
         decls,
+        &declared,
         check,
         installed,
     )?;
@@ -1027,6 +1094,7 @@ fn run_body(
             "compilation (LCNF mono)",
             manager.mono_passes_no_lambda().clone(),
             lean_obj::LArray::from_vec(scc),
+            &declared,
             check,
             installed,
         )?;
@@ -1039,9 +1107,23 @@ fn run_body(
                 "compilation (LCNF impure)",
                 impure,
                 decls,
+                &declared,
                 check,
                 installed,
             )?;
+            // spec 015 FR92 (DIFFERENCES.md): code that names one of two imported functions of a name is not made
+            for decl in decls.iter() {
+                let mut named = Vec::new();
+                if let DeclValueView::Code { code } = decl.value().view() {
+                    let_const_names(code, &mut named);
+                }
+                for f in &named {
+                    let is_two = |env: &_| two_of_a_name::imported(env, f);
+                    if let Some(two) = m.inner_mut().with_env_ref(is_two) {
+                        return refuse(m, &two.to_string());
+                    }
+                }
+            }
             let result = name(&["Compiler", "result"]);
             if is_tracing_enabled_for(m.inner(), &result) {
                 for decl in decls.iter() {

@@ -1,7 +1,9 @@
 # For `cargo xtask lake-precompile-check`: precompiled libraries with functions of names that Lean's compiler
 # makes too. A call by such a name, where the module sees two functions of it, is an error that says so, whatever
-# is meant: the files `Refused*.lean` say each. So is one where what is inlined into the module can bring the name of a
-# function that it doesn't see (`Implemented`, `Inlined`, `Later`). `Fails*.lean` do not build, for the reason in their first line.
+# is meant: the files `Refused*.lean` say each. (slean compiles no module like these: spec 015 FR92.) So is one where what is
+# inlined into the module can bring the name of a function that it doesn't see (`Implemented`, `Inlined`, `Later`).
+# `Fails*.lean` do not build, for the reason in their first line.
+# stock Lean builds: One R M
 name = "unclear_names"
 defaultTargets = ["Refused"]
 

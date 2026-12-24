@@ -5,6 +5,7 @@
 //! EnvExtension port keys `getState`) and does the extension access itself with recording off, so
 //! the whole-extension access underneath is not recorded.
 
+use crate::compiler_ir::compiler::two_of_a_name;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{Decl, Purity, Signature};
@@ -135,11 +136,13 @@ fn release_imported_cache() {
 /// `SigExt`, natively: the imported entry from its module's IR entries, else its module's entries
 /// (sorted by name: `binSearch` with `Name.quickLt`), else the local state's `PersistentHashMap`,
 /// always read. Imported lookups are cached ([`IMPORTED`]). The caller runs it unrecorded and
-/// records the key, as with the original.
+/// records the key, as with the original. spec 015 FR92: with `one`, none for a name that two imported functions have
+/// ([`two_of_a_name::imported`]): neither is inlined, so the code that is made of a call has the name, and is refused.
 fn find_entry_native<T: Value>(
     env: &LeanEnvironment,
     ext: &Obj,
     n: &Name,
+    one: bool,
     find_sorted: impl Fn(&lean_obj::LArray<T>, Name) -> LOption<T>,
 ) -> LOption<T> {
     use lean_types::lean::environment::{
@@ -159,6 +162,9 @@ fn find_entry_native<T: Value>(
         None => {
             let i = match crate::env::environment::get_module_idx_for_q(env, n).get() {
                 None => Imported::No,
+                Some(_) if one && two_of_a_name::imported(env, n).is_some() => {
+                    Imported::Entry(None)
+                }
                 Some(idx) => {
                     // spec 017 FR59: the one entry, built alone where its module's are deferred.
                     let one = |entries| {
@@ -229,7 +235,7 @@ pub fn get_decl_core(
 ) -> LOption<Decl> {
     let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
     let found = unrecorded(|| {
-        find_entry_native(&env, ext, &decl_name, |xs, k| {
+        find_entry_native(&env, ext, &decl_name, true, |xs, k| {
             find_decl_at_sorted_q(pu, xs, k)
         })
     });
@@ -248,7 +254,7 @@ pub fn get_sig_core(
 ) -> LOption<Signature> {
     let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
     let found = unrecorded(|| {
-        find_entry_native(&env, ext, &decl_name, |xs, k| {
+        find_entry_native(&env, ext, &decl_name, false, |xs, k| {
             find_sig_at_sorted_q(pu, xs, k)
         })
     });

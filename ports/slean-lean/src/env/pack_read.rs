@@ -525,33 +525,132 @@ pub fn deferred_source(entries: &LArray<Obj>) -> Option<(Arc<Path>, Key)> {
 /// The value row of the entry named `name` among the deferred entries at row `row` of `pack` (a
 /// module's entries sorted by `Name.quickCmp`): Lean's binary search ([`crate::compiler_ir::bin_search_at`]) on the names
 /// of the pack's table, by the hashes it keeps, building none of them.
+fn deferred_row(pack: &Pack, row: u32, name: &Name) -> Result<Option<u32>, Error> {
+    let entries = NamedEntries::of(pack, row)?;
+    let found = crate::compiler_ir::bin_search_at(entries.len(), entries.against(name))?;
+    found.map(|at| entries.row(at)).transpose()
+}
+
+/// Deferred entries by their names, which no name is built to read.
 /// An entry's name is its first field (an IR declaration's, a signature's, a pair's), or that of the
 /// structure its first field is: an LCNF `Decl` extends its `Signature`, which holds the name.
-fn deferred_row(pack: &Pack, row: u32, name: &Name) -> Result<Option<u32>, Error> {
-    use slean_rt::containers::name::{hash_of, quick_cmp};
-    let key = hash_of(name.as_obj());
-    let (tt, values) = (TermTables::of(pack)?, pack.values()?);
-    let arr = values.get(row)?;
-    let entry = |at: usize| match arr.field(at)? {
-        Ref::Value(d) => Ok(d),
-        _ => Err(bad("a named entry that is not a value".to_string())),
-    };
-    let found = crate::compiler_ir::bin_search_at(arr.len(), |at| {
-        let d = entry(at)?;
-        let mut field = values.get(d)?.field(0)?;
+struct NamedEntries<'a> {
+    names: TermTables<'a>,
+    values: Values<'a>,
+    entries: ValueView<'a>,
+}
+
+impl<'a> NamedEntries<'a> {
+    fn of(pack: &'a Pack, row: u32) -> Result<Self, Error> {
+        let (names, values) = (TermTables::of(pack)?, pack.values()?);
+        let entries = values.get(row)?;
+        Ok(NamedEntries {
+            names,
+            values,
+            entries,
+        })
+    }
+
+    fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// The value row of the entry at place `at`.
+    fn row(&self, at: usize) -> Result<u32, Error> {
+        match self.entries.field(at)? {
+            Ref::Value(d) => Ok(d),
+            _ => Err(bad("a named entry that is not a value".to_string())),
+        }
+    }
+
+    /// The name of the entry at place `at`: an id, or none for the anonymous one.
+    fn name(&self, at: usize) -> Result<Option<u32>, Error> {
+        let mut field = self.values.get(self.row(at)?)?.field(0)?;
         if let Ref::Value(parent) = field {
-            field = values.get(parent)?.field(0)?;
+            field = self.values.get(parent)?.field(0)?;
         }
         match field {
-            Ref::Name(id) => match tt.name(id)?.hash().cmp(&key) {
-                std::cmp::Ordering::Equal => cmp_name(&tt, id, name),
-                o => Ok(o),
-            },
-            Ref::Scalar(0) => Ok(quick_cmp(&c::name_anonymous(), name)),
+            Ref::Name(id) => Ok(Some(id)),
+            Ref::Scalar(0) => Ok(None),
             _ => Err(bad("an entry whose first field is no name".to_string())),
         }
-    })?;
-    found.map(entry).transpose()
+    }
+
+    /// How the name of the entry at a place compares with `name`, by `Name.quickCmp`.
+    fn against(&self, name: &Name) -> impl Fn(usize) -> Result<std::cmp::Ordering, Error> {
+        use slean_rt::containers::name::{hash_of, quick_cmp};
+        let key = hash_of(name.as_obj());
+        move |at| match self.name(at)? {
+            Some(id) => match self.names.name(id)?.hash().cmp(&key) {
+                std::cmp::Ordering::Equal => cmp_name(&self.names, id, name),
+                o => Ok(o),
+            },
+            None => Ok(quick_cmp(&c::name_anonymous(), name)),
+        }
+    }
+}
+
+/// spec 015 FR92: how many of a module's `entries` as imported have the name `name`. (They are sorted by `Name.quickCmp`:
+/// those of one name stand together.) Deferred ones are read in their pack, and none is built.
+pub fn count_named(entries: LArray<Obj>, name: &Name) -> usize {
+    fn count<E>(
+        n: usize,
+        order: impl Fn(usize) -> Result<std::cmp::Ordering, E>,
+    ) -> Result<usize, E> {
+        let (mut lo, mut hi) = (0, n);
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            match order(mid)?.is_lt() {
+                true => lo = mid + 1,
+                false => hi = mid,
+            }
+        }
+        let first = lo;
+        while lo < n && order(lo)?.is_eq() {
+            lo += 1;
+        }
+        Ok(lo - first)
+    }
+    let deferred = |d: &Deferred| {
+        let entries = NamedEntries::of(&d.pack, d.row)?;
+        count(entries.len(), entries.against(name))
+    };
+    if let Some(Ok(n)) = unbuilt(&entries).map(|d| deferred(&d)) {
+        return n;
+    }
+    let entries = built(entries);
+    let order = |at| {
+        let its = entries.get(at).and_then(name_of_entry);
+        its.ok_or(())
+            .map(|its| slean_rt::containers::name::quick_cmp(its, name))
+    };
+    count(entries.len(), order).unwrap_or(0)
+}
+
+/// spec 015 FR92: whether two of a module's `entries` as imported have one name, or names of one hash ([`count_named`]).
+pub fn names_one_twice(entries: LArray<Obj>) -> bool {
+    use slean_rt::containers::Key as _;
+    let deferred = |d: &Deferred| {
+        let entries = NamedEntries::of(&d.pack, d.row)?;
+        let hash = |at| match entries.name(at)? {
+            Some(id) => entries.names.name(id).map(|n| Some(n.hash())),
+            None => Ok(None),
+        };
+        let hashes = (0..entries.len()).map(hash);
+        hashes.collect::<Result<Vec<_>, Error>>()
+    };
+    let hashes = match unbuilt(&entries).map(|d| deferred(&d)) {
+        Some(Ok(hashes)) => hashes,
+        _ => (built(entries).iter())
+            .map(|e| name_of_entry(e).map(|n| n.key_hash()))
+            .collect(),
+    };
+    hashes.windows(2).any(|two| two[0] == two[1])
+}
+
+/// The name of an entry whose first field it is.
+fn name_of_entry(e: &Obj) -> Option<&Name> {
+    Some(Name::cast_ref(e.ctor()?.field(0)))
 }
 
 /// A pack's value row, for a reader that maps the pack again: the pack's path, which pack it is, and the row.

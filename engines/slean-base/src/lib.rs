@@ -17,6 +17,7 @@ pub mod cache;
 pub mod chars;
 /// spec 015 FR98: the extensions that say what a module's code is.
 pub mod code_exts;
+pub mod compilers_names;
 pub mod concurrency;
 pub mod crash;
 pub mod env;

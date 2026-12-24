@@ -234,6 +234,62 @@ pub fn interp_decl_row(
     crate::env::pack_read::find_deferred(&imported, decl_name)
 }
 
+/// Which of the imported modules' functions are asked about (spec 015 FR92).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Which {
+    /// All that are there, as the interpreter finds them.
+    Loaded,
+    /// Those that the file may use. For a file of the module system the language server also loads the IR of modules that
+    /// it imports without `meta`, which `lean` doesn't: what is compiled goes by none of that.
+    Usable,
+}
+
+/// spec 015 FR92: how many IR declarations of the name `f` the imported module at place `m` has: more than one where a
+/// function was compiled twice, or where the module declares one under a name that the compiler gave to its own.
+pub fn count_functions(env: &LeanEnvironment, m: usize, f: &Name, which: Which) -> usize {
+    of_ir_entries(env, m, which, |entries| {
+        let n = crate::env::pack_read::count_named(entries, f);
+        (n > 0).then_some(n)
+    })
+    .unwrap_or(0)
+}
+
+/// spec 015 FR92: whether the imported module at place `m` has two IR declarations of one name ([`count_functions`]).
+pub fn names_one_twice(env: &LeanEnvironment, m: usize) -> bool {
+    let twice = |entries| crate::env::pack_read::names_one_twice(entries).then_some(());
+    of_ir_entries(env, m, Which::Loaded, twice).is_some()
+}
+
+/// What `find` finds in the IR declarations of the imported module at place `m`: its `.ir` entries, or else its `.olean` ones,
+/// as [`module_decl`] looks.
+fn of_ir_entries<T>(
+    env: &LeanEnvironment,
+    m: usize,
+    which: Which,
+    find: impl Fn(LArray<Obj>) -> Option<T>,
+) -> Option<T> {
+    use crate::env::environment::{header, imported_module_entries, imported_module_ir_entries};
+    use lean_types::lean::environment::{EffectiveImportApi as _, EnvironmentHeaderApi as _};
+    let is_usable = || {
+        let header = header(env);
+        let its = header.modules().get(m).map(|m| m.ir_phases());
+        its != Some(lean_types::lean::setup::IRPhases::Runtime)
+    };
+    let (inst, ext, m) = (
+        crate::compiler_ir::unused_inhabited,
+        decl_map_ext(),
+        Nat::small(m),
+    );
+    slean_record::unrecorded(|| {
+        let ir = (which == Which::Loaded || is_usable())
+            .then(|| find(imported_module_ir_entries(inst(), ext, env, &m)));
+        ir.flatten().or_else(|| {
+            let olean = OLeanLevel::Exported;
+            find(imported_module_entries(inst(), ext, env, &m, olean))
+        })
+    })
+}
+
 /// spec 015 FR73: each imported module's IR declarations, by its index, as imported
 /// ([`crate::env::environment::imported_ir_entries`]).
 pub fn imported_ir_entries(env: &LeanEnvironment) -> LArray<LArray<Obj>> {
@@ -311,6 +367,11 @@ pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl
     {
         return Some(found);
     }
+    find_files_decl(env, decl_name)
+}
+
+/// The IR declaration `decl_name` that the file made, if it did.
+pub fn find_files_decl(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl> {
     let dext = decl_map_ext();
     // spec 031 FR99: a read of the declaration's key only (the local state is a map by name).
     read_decl_key(decl_name);
