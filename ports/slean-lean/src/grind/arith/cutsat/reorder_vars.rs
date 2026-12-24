@@ -191,11 +191,9 @@ fn to_nats(v: &[usize]) -> LArray<Nat> {
     LArray::from_vec(v.iter().map(|&i| Nat::small(i)).collect())
 }
 
-/// `old2new[x]!` (`0` out of bounds, after Lean's panic, which no caller reaches).
+/// `old2new[x]!`: out of bounds, Lean's report and `0`.
 fn renamed(old2new: &LArray<Nat>, x: &Nat) -> Nat {
-    x.to_small()
-        .and_then(|i| old2new.get(i).cloned())
-        .unwrap_or_else(|| Nat::small(0))
+    crate::data::panic::elem(old2new.as_slice(), x.saturating_usize(), || Nat::small(0))
 }
 
 /// `Poly.reorder p old2new`.
@@ -424,29 +422,20 @@ pub fn reorder_vars(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `reorderVarMap m new2old`'s C entry signature (`[Inhabited α]` as its default value):
-/// `m.get! j` for each `j` of `new2old`, out of range Lean's panic and the default.
+/// `m.get! j` for each `j` of `new2old`, whose place goes by `tailOff` and never by `size`: a
+/// `PersistentArray` whose fields contradict each other (only a program makes one) answers as in
+/// Lean.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.reorderVarMap", erased = [0], red_arg(x1, x2, x3))]
 pub fn entry_reorder_var_map(
     inst: lean_types::init::prelude::Inhabited<Obj>,
     m: Obj,
     new2old: LArray<Nat>,
 ) -> Obj {
-    use lean_types::init::prelude::InhabitedApi;
     let m = PersistentArray::<Obj>::cast_ref(&m);
     let r = new2old
         .iter()
         .fold(PersistentArray::<Obj>::empty(), |r, j| {
-            let v = match j.to_small().filter(|&j| j < PersistentArrayExt::size(m)) {
-                Some(j) => at(m, j),
-                None => {
-                    // not a Lean exception: `panic_m`'s default, after its message.
-                    let _ = crate::grind::handles::panic_m::<()>(
-                        "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
-                    );
-                    inst.default().clone()
-                }
-            };
-            r.push(v)
+            r.push(crate::data::data::persistent_array::get_bang(&inst, m, j))
         });
     r.into_obj()
 }
