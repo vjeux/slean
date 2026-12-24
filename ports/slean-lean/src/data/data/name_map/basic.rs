@@ -11,7 +11,7 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use slean_rt::containers::name::quick_cmp;
-use slean_rt::containers::{HashSetExt, TreeMapExt, TreeSetExt};
+use slean_rt::containers::{HashSetExt, TreeMapExt, TreeSetExt, tree_map};
 
 type LOption<T> = lean_types::Option<T>;
 type NameMap = TreeMap<Name, Obj>;
@@ -172,17 +172,14 @@ pub fn name_set_append(s: NameSet, t: NameSet) -> NameSet {
     })
 }
 
-/// `NameSet.filter f s`: the names of `s` for which the closure `f` holds.
+/// `NameSet.filter f s` (`Std.TreeSet.filter`): the names of `s` for which the closure `f` holds. What's left of each half of the
+/// tree is linked again: the names inserted one after the other would be another tree of the same names.
 #[lean_obj::lean_export("Lean.NameSet.filter")]
 pub fn name_set_filter(f: Obj, s: NameSet) -> NameSet {
     let f = lean_obj::closure::Closure::cast_ref(&f);
-    s.foldl(NameSet::empty(), |acc, n| {
-        if f.apply1(n.clone().into_obj()).unbox() == Some(1) {
-            acc.insert(quick_cmp, n.clone())
-        } else {
-            acc
-        }
-    })
+    NameSet::from_obj(tree_map::raw::filter(s.into_obj(), |n, _| {
+        f.apply1(n.clone()).unbox() == Some(1)
+    }))
 }
 
 /// `NameSet.ofList l`: the names of `l` inserted in order.
@@ -290,19 +287,12 @@ pub mod insts {
         super::name_set_empty()
     }
 
-    /// `NameMap.filter f m`: the entries of `m` for which `f` holds, inserted in order.
+    /// `NameMap.filter f m` (`Std.TreeMap.filter`): the entries of `m` for which `f` holds, in the tree that linking gives, as in
+    /// `NameSet.filter`.
     #[lean_obj::lean_export("Lean.NameMap.filter", erased = [0], red_arg(x1, x2))]
     pub fn name_map_filter(f: Obj, m: Obj) -> Obj {
         let f = Closure::cast_ref(&f);
-        let m = TreeMap::<Name, Obj>::cast_ref(&m);
-        m.foldl(TreeMap::<Name, Obj>::empty(), |acc, k, v| {
-            if f.apply2(k.clone().into_obj(), v.clone()).unbox() == Some(1) {
-                acc.insert(quick_cmp, k.clone(), v.clone())
-            } else {
-                acc
-            }
-        })
-        .into_obj()
+        tree_map::raw::filter(m, |k, v| f.apply2(k.clone(), v.clone()).unbox() == Some(1))
     }
 
     /// The instances' lambdas.
