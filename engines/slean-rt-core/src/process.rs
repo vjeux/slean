@@ -842,9 +842,35 @@ fn spawn_error(e: c_int, a: &SpawnArgs) -> Owned {
     Owned::io_os_error(e, Some(&Owned::string(&a.cmd)))
 }
 
+/// `SIGCHLD` ignored, as a process may inherit it from whoever started it, has the system reap every child itself, so that
+/// nobody can read its exit status (`waitpid` answers `ECHILD`). Official Lean v4.37's children don't meet that: libuv
+/// installs its own handler for the signal when it starts its first child. Here "ignored" becomes the default disposition,
+/// once: where slean's own programs start (`lean`, `lake`; their children through `std::process::Command` too), and before a
+/// compiled program's first child. A handler that the program installed stays; a child starts with every signal at its
+/// default anyway.
+#[cfg(unix)]
+pub fn sigchld_not_ignored() {
+    static DONE: OnceLock<()> = OnceLock::new();
+    DONE.get_or_init(|| {
+        // SAFETY: the process's disposition of one signal, read into a local, then set from one when it's "ignored".
+        unsafe {
+            let mut now: libc::sigaction = core::mem::zeroed();
+            if libc::sigaction(libc::SIGCHLD, core::ptr::null(), &mut now) == 0
+                && now.sa_sigaction == libc::SIG_IGN
+            {
+                let mut default: libc::sigaction = core::mem::zeroed();
+                default.sa_sigaction = libc::SIG_DFL;
+                libc::sigemptyset(&mut default.sa_mask);
+                libc::sigaction(libc::SIGCHLD, &default, core::ptr::null_mut());
+            }
+        }
+    });
+}
+
 /// The child that `a` asks for, a `Child` or the error.
 #[cfg(unix)]
 fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
+    sigchld_not_ignored();
     let (modes, inherit_env, do_setsid) = (a.modes, a.inherit_env, a.setsid);
     let own = session_streams();
     let mut ends = [const { None }; 3];

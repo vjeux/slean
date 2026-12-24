@@ -210,6 +210,9 @@ fn run() -> i32 {
         return 0;
     }
     slean_rt::init::prepare_console();
+    // spec 036 FR3: children's exit statuses readable even where `SIGCHLD` came ignored (`lake`'s own, too)
+    #[cfg(unix)]
+    slean_rt::process::sigchld_not_ignored();
     // spec 044 FR41: where the build that started this process has its runs noted
     slean_rt::runs::read_environment();
     // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it

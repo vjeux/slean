@@ -165,6 +165,8 @@ engines/slean-rt-core/src/process.rs	-	extern "C" static environ	subprocess-only
 engines/slean-rt-core/src/process.rs	exit_code	libc::WEXITSTATUS	subprocess-only	a child's wait status
 engines/slean-rt-core/src/process.rs	exit_code	libc::WIFEXITED	subprocess-only	a child's wait status
 engines/slean-rt-core/src/process.rs	exit_code	libc::WTERMSIG	subprocess-only	a child's wait status
+engines/slean-rt-core/src/process.rs	sigchld_not_ignored	libc::sigaction	process	the process's signals: SIGCHLD's disposition, the default where it came ignored, set once before any child
+engines/slean-rt-core/src/process.rs	sigchld_not_ignored	libc::sigemptyset	process	the process's signals: SIGCHLD's disposition, the default where it came ignored, set once before any child
 engines/slean-rt-core/src/process.rs	redirect	libc::dup2	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::open	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	redirect	libc::fileno	subprocess-only	the child, between `fork` and `exec`
