@@ -37,7 +37,7 @@ impl Default for IdTable {
 
 impl IdTable {
     /// A table of no slots, left in a field moved out of a value about to be dropped
-    /// ([`crate::Local::into_parts`]): it is never probed, and making it allocates nothing, where
+    /// ([`crate::Local::leave`]): it is never probed, and making it allocates nothing, where
     /// [`IdTable::default`]'s smallest table cost an allocation for each of the overlay's four
     /// indexes on every question the native checker answers (spec 027 FR39).
     pub(crate) fn spent() -> Self {

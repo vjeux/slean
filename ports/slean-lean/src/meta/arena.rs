@@ -7119,7 +7119,8 @@ fn shadow_question<'t>(
     }
     chk.ctx.mvar_ids = ids;
     let decode_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
-    let t1 = std::time::Instant::now();
+    let t1 = timed.then(std::time::Instant::now);
+    let native_ns = || t1.map_or(0, |t| t.elapsed().as_nanos() as u64);
     if let Want::KAbstract(_, occs) = want {
         let prev = begin_native(chk);
         let res = slean_meta_arena::rewrite::kabstract(chk, id, rid, occs);
@@ -7138,11 +7139,7 @@ fn shadow_question<'t>(
         };
         return Outcome {
             decode_ns,
-            native_ns: if timed {
-                t1.elapsed().as_nanos() as u64
-            } else {
-                0
-            },
+            native_ns: native_ns(),
             promotion,
         };
     }
@@ -7161,21 +7158,13 @@ fn shadow_question<'t>(
         };
         return Outcome {
             decode_ns,
-            native_ns: if timed {
-                t1.elapsed().as_nanos() as u64
-            } else {
-                0
-            },
+            native_ns: native_ns(),
             promotion,
         };
     }
     let done = |promotion| Outcome {
         decode_ns,
-        native_ns: if timed {
-            t1.elapsed().as_nanos() as u64
-        } else {
-            0
-        },
+        native_ns: native_ns(),
         promotion,
     };
     if let Want::Ask(_, run) = want {
@@ -7256,11 +7245,7 @@ fn shadow_question<'t>(
         };
         return Outcome {
             decode_ns,
-            native_ns: if timed {
-                t1.elapsed().as_nanos() as u64
-            } else {
-                0
-            },
+            native_ns: native_ns(),
             promotion,
         };
     }
@@ -7290,11 +7275,7 @@ fn shadow_question<'t>(
     };
     Outcome {
         decode_ns,
-        native_ns: if timed {
-            t1.elapsed().as_nanos() as u64
-        } else {
-            0
-        },
+        native_ns: native_ns(),
         promotion,
     }
 }

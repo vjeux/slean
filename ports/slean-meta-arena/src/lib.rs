@@ -53,7 +53,7 @@ mod terms;
 pub(crate) mod test_ctx;
 pub mod trace;
 
-pub use checker::{CRef, Checker, CheckerSeed, Counted, Counts, Session};
+pub use checker::{CRef, Checker, Counted, Counts, Overlay, Session};
 pub use ctx::{ReduceCtx, Setting};
 pub use error::{R, Stop, Throw};
 pub use facts::{Facts, Rules};
@@ -3335,7 +3335,7 @@ mod tests {
     fn eqv_keys_are_the_terms_with_plain_binders() {
         let base = slean_term::Store::new().freeze();
         let env = slean_kernel::Env::new();
-        let mut chk = level::new_level_checker(base.local(), None, &env, true, false);
+        let mut chk = Checker::with_ctx(&base, &env, level::LevelOnlyCtx::new(true, false));
         let chk = &mut chk;
         let x = chk.st.mk_name_from_dotted("x");
         let ty = chk.st.mk_sort(LevelId::ZERO);

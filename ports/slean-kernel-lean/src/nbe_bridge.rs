@@ -3113,7 +3113,7 @@ const ARENA_ROOM: usize = 1 << 16;
 #[derive(Default)]
 pub struct MetaArena {
     store: (u64, u64),
-    parts: Option<(slean_term::LocalParts, slean_meta_arena::CheckerSeed)>,
+    overlay: Option<Box<slean_meta_arena::Overlay>>,
 }
 
 impl MetaArena {
@@ -3153,7 +3153,7 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     // The store the arena's overlay is on, when free: the overlay and the caller's records of it
     // are kept (another store empties them, and checks on other threads take and give back
     // stores between questions).
-    let prefer = arena.parts.is_some().then_some(arena.store.0);
+    let prefer = arena.overlay.is_some().then_some(arena.store.0);
     with_known_in(&KNOWNS.get(), false, prefer, Some(env), |known| {
         reset_for(known, env);
         if known.store.is_none() {
@@ -3175,25 +3175,21 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
             &known.memo,
         );
         let same = arena.store == (known.id, known.thaws) && !drop_native_caches();
-        let (kept, st, seed) = match arena.parts.take() {
-            Some((p, seed)) if same => (true, slean_term::Local::from_parts(frozen, p), Some(seed)),
-            // Another store's overlay: its ids mean nothing here. It is emptied (its room kept, up
-            // to a bound) rather than dropped and made again.
-            Some((p, _)) => {
-                let mut st = slean_term::Local::from_parts(frozen, p);
-                st.clear_and_shrink(ARENA_ROOM);
-                (false, st, None)
-            }
-            None => (false, frozen.local(), None),
-        };
+        let kept = same && arena.overlay.is_some();
+        // (Out of `arena` while the question runs: one that unwinds leaves none.)
+        let mut overlay = arena.overlay.take().unwrap_or_default();
+        if !kept {
+            // Another store's overlay is emptied rather than dropped and made again.
+            overlay.clear(frozen, ARENA_ROOM);
+        }
         meta_locals_follow_overlay(kept);
-        let mut chk = slean_meta_arena::Checker::with_ctx_on(st, &known.env, ctx, seed);
-        chk.set_loader(&loader);
-        let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
-        let r = f(&mut chk, kept);
-        drop(_kvt_guard);
-        let (st, seed) = chk.into_local();
-        arena.parts = Some((st.into_parts(), seed));
+        let r =
+            slean_meta_arena::Checker::on_overlay(frozen, &mut overlay, &known.env, ctx, |chk| {
+                chk.set_loader(&loader);
+                let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
+                f(chk, kept)
+            });
+        arena.overlay = Some(overlay);
         arena.store = (known.id, known.thaws);
         // The imported constants and the values this call decoded into the overlay go to the store
         // at the next check's thaw (which empties the overlay): the overlays after it find them

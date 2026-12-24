@@ -232,13 +232,26 @@ pub struct Checker<'a, C> {
     e: WellKnown,
 }
 
-/// The ids a checker interns in its overlay for itself (its names, its well-known terms): valid
-/// as long as the overlay is ([`Checker::into_local`], [`Checker::with_ctx_on`]). And its table of facts,
-/// where it left it empty, so that the next checker allocates none.
-pub struct CheckerSeed {
-    names: Names,
-    e: WellKnown,
+/// The overlay that a checker works on, kept from one session to the next on the same store
+/// ([`Checker::on_overlay`]).
+#[derive(Default)]
+pub struct Overlay {
+    parts: LocalParts,
+    /// The ids the last checker interned there for itself: its names, its well-known terms.
+    own: Option<(Names, WellKnown)>,
+    /// Its table of facts, where it left it empty, so that the next checker allocates none.
     facts: Option<Box<Facts>>,
+}
+
+impl Overlay {
+    /// Empties it, for a session on another store, `base`, where its ids mean nothing. Its room is kept, up to
+    /// `keep` ([`Local::clear_and_shrink`]).
+    pub fn clear(&mut self, base: &Frozen, keep: usize) {
+        let mut st = Local::from_parts(base, &mut self.parts);
+        st.clear_and_shrink(keep);
+        st.leave(&mut self.parts);
+        self.own = None;
+    }
 }
 
 /// Well-known expressions of the current store view.
@@ -277,37 +290,48 @@ impl WellKnown {
 impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// A checker over `base` and `env` whose reductions ask `ctx` (spec 027 FR22).
     pub fn with_ctx(base: &'a Frozen, env: &'a Env, ctx: C) -> Checker<'a, C> {
-        Self::with_ctx_on(base.local(), env, Box::new(ctx), None)
+        Self::take_up(base, &mut Overlay::default(), env, Box::new(ctx))
     }
 
-    /// The checker's overlay, with the ids it interned there for itself, for a later session
-    /// ([`Checker::with_ctx_on`]).
-    pub fn into_local(self) -> (slean_term::Local<'a>, CheckerSeed) {
-        let seed = CheckerSeed {
-            names: self.names,
-            e: self.e,
-            facts: Some(self.facts).filter(|f| f.is_empty()),
-        };
-        (self.st, seed)
-    }
-
-    /// [`Checker::with_ctx`] on the overlay `st` kept from an earlier session on the same store,
-    /// with the ids that session's checker interned there (`seed`: interned again when `None`).
-    pub fn with_ctx_on(
-        st: slean_term::Local<'a>,
+    /// `f` of a [`Checker::with_ctx`] on `overlay`, which an earlier session on the same store left, or an empty one.
+    ///
+    /// Every question of Meta's makes a checker, and most are short: a table of the overlay goes into the checker and
+    /// back, from place to place, once each. (Handed on by value, from one function to the next, the kilobyte was copied
+    /// a dozen times.)
+    #[inline]
+    pub fn on_overlay<R>(
+        base: &'a Frozen,
+        overlay: &mut Overlay,
         env: &'a Env,
         ctx: Box<C>,
-        seed: Option<CheckerSeed>,
+        f: impl FnOnce(&mut Checker<'a, C>) -> R,
+    ) -> R {
+        let mut c = Self::take_up(base, overlay, env, ctx);
+        let r = f(&mut c);
+        c.st.leave(&mut overlay.parts);
+        if c.facts.is_empty() {
+            overlay.facts = Some(c.facts);
+        }
+        r
+    }
+
+    /// A checker on `overlay`, whose tables it takes.
+    #[inline(always)]
+    fn take_up(
+        base: &'a Frozen,
+        overlay: &mut Overlay,
+        env: &'a Env,
+        ctx: Box<C>,
     ) -> Checker<'a, C> {
-        let mut st = st;
-        let (names, e, facts) = match seed {
-            Some(s) => (s.names, s.e, s.facts),
-            None => {
+        let mut st = Local::from_parts(base, &mut overlay.parts);
+        let (names, e) = overlay
+            .own
+            .get_or_insert_with(|| {
                 let names = Names::new(&mut st);
                 let e = WellKnown::new(&mut st, &names);
-                (names, e, None)
-            }
-        };
+                (names, e)
+            })
+            .clone();
         let zeta_track = ctx.tracks_zeta_delta().then(ZetaDeltaFVars::default);
         let (rec_depth, max_rec_depth) = ctx.rec_depth();
         let mut c = Checker {
@@ -320,7 +344,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             counts: None,
             zeta_track,
             mvar_reads: 0,
-            facts: facts.unwrap_or_default(),
+            facts: overlay.facts.take().unwrap_or_default(),
             unfold_cache: FxHashMap::default(),
             loaded: FxHashMap::default(),
             loader: None,
