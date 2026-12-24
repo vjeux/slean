@@ -319,7 +319,7 @@ impl Checker<'_> {
                 written(p, *x)?;
                 has(p, *x, Layout::bytes, number(*n, *o, t))
             }
-            Instr::SetTag(x, k) if *k <= MOST_TAG => written(p, *x),
+            Instr::SetTag(x, k) if CtorInfo::is_tag(*k) => written(p, *x),
             Instr::SetTag(x, _) => Err(format!("x_{x} is given a tag that no object has")),
             // (counted without a test for a number)
             Instr::Inc {
@@ -383,17 +383,12 @@ fn has(p: &St, x: VarId, fields: fn(Layout) -> Range<u64>, at: Range<u64>) -> Re
     }
 }
 
-/// The largest tag that a constructor's object has.
-const MOST_TAG: u32 = crate::abi::LeanMaxCtorTag as u32;
-
-/// Whether an object of constructor `c` is given all its fields, and is one that a header can tell (Lean's compiler
-/// refuses any other).
+/// Whether an object of constructor `c` is given all its fields, and is one that there can be ([`CtorInfo::fits`]).
 fn whole(c: &CtorInfo, ys: &[Arg]) -> Res<()> {
     if ys.len() != c.size as usize {
         return Err(format!("{} is given another number of fields", c.name));
     }
-    let numbers = 8 * u64::from(c.usize) + u64::from(c.ssize);
-    match c.cidx <= MOST_TAG && c.size < 256 && numbers < 1024 {
+    match c.fits() {
         true => Ok(()),
         false => Err(format!("{} is larger than an object can be", c.name)),
     }

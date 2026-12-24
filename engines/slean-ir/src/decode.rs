@@ -370,15 +370,22 @@ impl Decoder {
         o.array()?.into_iter().map(|a| self.arg(a)).collect()
     }
 
-    /// `CtorInfo`: fields `[name, cidx, size, usize, ssize]`.
+    /// `CtorInfo`: fields `[name, cidx, size, usize, ssize]`, of an object that has a header for it ([`CtorInfo::fits`]).
     fn ctor_info<V: View>(&mut self, o: V) -> Result<CtorInfo> {
-        Ok(CtorInfo {
+        let i = CtorInfo {
             name: self.name(o.field(0)?)?,
             cidx: self.small(o.field(1)?, "constructor index")?,
             size: self.small(o.field(2)?, "constructor size")?,
             usize: self.small(o.field(3)?, "constructor usize")?,
             ssize: self.small(o.field(4)?, "constructor ssize")?,
-        })
+        };
+        if !i.fits() {
+            return err(format!(
+                "no object can be the constructor `{}`, with the number {}, {} fields, {} `USize`s and {} other bytes",
+                i.name, i.cidx, i.size, i.usize, i.ssize
+            ));
+        }
+        Ok(i)
     }
 
     fn lit<V: View>(&mut self, o: V) -> Result<(LitVal, LitObj)> {
@@ -471,10 +478,13 @@ impl Decoder {
                     ),
                     f(3)?,
                 ),
-                3 => (
-                    Instr::SetTag(self.var(f(0)?)?, self.small(f(1)?, "tag")?),
-                    f(2)?,
-                ),
+                3 => {
+                    let (x, tag) = (self.var(f(0)?)?, self.small(f(1)?, "tag")?);
+                    if !CtorInfo::is_tag(tag) {
+                        return err(format!("no constructor's object has the tag {tag}"));
+                    }
+                    (Instr::SetTag(x, tag), f(2)?)
+                }
                 4 => (
                     Instr::USet(
                         self.var(f(0)?)?,
@@ -851,6 +861,51 @@ mod decl_info_tests {
             name.lean_hash(),
             d.name(FakeRef(&small)).unwrap().lean_hash()
         );
+    }
+
+    /// spec 003 FR29: a constructor is read only where an object's header has room for its tag and its number of fields.
+    #[test]
+    fn a_constructor_fits_an_objects_header() {
+        let of = |cidx, size, usize, ssize| {
+            let numbers = [cidx, size, usize, ssize].map(Fake::Scalar);
+            let fields = [fake_name("some")].into_iter().chain(numbers).collect();
+            let i = Decoder::new().ctor_info(FakeRef(&Fake::Ctor { tag: 0, fields }));
+            i.map_err(|e| e.0)
+        };
+        let most = crate::abi::LEAN_MAX_CTOR_SCALARS_SIZE as usize;
+        for (cidx, size, usize, ssize) in [
+            (243, 255, 0, most),
+            (0, 1, most / 8, most % 8),
+            (0, 0, 0, 1),
+            // (a scalar)
+            (100_000, 0, 0, 0),
+        ] {
+            assert!(of(cidx, size, usize, ssize).is_ok());
+        }
+        for (cidx, size, usize, ssize) in [
+            (1, 256, 0, 0),
+            (1, 1 << 16, 0, 0),
+            (244, 1, 0, 0),
+            (256, 0, 0, 8),
+            (0, 0, 0, most + 1),
+            (0, 0, most / 8, most % 8 + 1),
+            (0, 0, u32::MAX as usize, 0),
+        ] {
+            let why = of(cidx, size, usize, ssize).unwrap_err();
+            assert!(
+                why.starts_with("no object can be the constructor `some`"),
+                "{why}"
+            );
+        }
+        // `setTag x_1 := tag; ⊥`
+        let set_tag = |tag| {
+            let fields = [1, tag, 12].map(Fake::Scalar).into();
+            let b = Decoder::new().body(FakeRef(&Fake::Ctor { tag: 3, fields }));
+            b.map(|b| b.instrs).map_err(|e| e.0)
+        };
+        assert_eq!(set_tag(243), Ok(vec![Instr::SetTag(1, 243)]));
+        let why = "no constructor's object has the tag 244";
+        assert_eq!(set_tag(244), Err(why.into()));
     }
 
     /// spec 036 FR3: `DeclInfo` decodes both <= v4.35 unboxed `Option Name` (recomputing

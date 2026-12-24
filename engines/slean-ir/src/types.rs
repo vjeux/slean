@@ -147,6 +147,23 @@ impl CtorInfo {
     pub fn is_ref(&self) -> bool {
         self.size > 0 || self.usize > 0 || self.ssize > 0
     }
+
+    /// Whether a constructor's object can have the tag `tag`: the highest say other kinds of objects.
+    pub fn is_tag(tag: u32) -> bool {
+        tag <= crate::abi::LeanMaxCtorTag.into()
+    }
+
+    /// spec 003 FR29: whether an object can be this constructor. Its header has 8 bits for the number of its fields and
+    /// 8 for the tag, and the runtime says how many bytes of numbers it may have. (Lean's compiler refuses any other or
+    /// makes several of it. But the check of Lean v4.33 and v4.34 lets 256 fields pass, and then the header says that
+    /// there are none.)
+    pub fn fits(&self) -> bool {
+        let numbers = 8 * u64::from(self.usize) + u64::from(self.ssize);
+        !self.is_ref()
+            || Self::is_tag(self.cidx)
+                && self.size <= u8::MAX.into()
+                && numbers <= crate::abi::LEAN_MAX_CTOR_SCALARS_SIZE.into()
+    }
 }
 
 /// `Expr`.
