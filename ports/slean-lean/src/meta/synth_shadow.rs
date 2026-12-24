@@ -144,7 +144,7 @@ impl SynthHost for MetaCtx<'_> {
 
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<()> {
         // `SynthInstance.checkSystem` (spec 023 FR39), its heartbeats charged natively.
-        lean_obj::charge(slean_meta_arena::beats::SEARCH);
+        super::charge(slean_meta_arena::beats::SEARCH);
         let s = state(chk);
         s.steps += 1;
         let max = s.max_heartbeats;
