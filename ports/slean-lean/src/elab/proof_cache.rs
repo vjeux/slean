@@ -319,8 +319,7 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     Some(v)
 }
 
-/// spec 017 FR48: this `lean` binary, by its file's identity: its tactics make the
-/// proofs it caches. `None` when it has none.
+/// spec 017 FR48: this build of `lean`: its tactics make the proofs it caches. `None` when nothing tells it from others.
 fn binary_fp() -> Option<u128> {
     static FP: OnceLock<Option<u128>> = OnceLock::new();
     *FP.get_or_init(|| {

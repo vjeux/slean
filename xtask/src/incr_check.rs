@@ -28,11 +28,11 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or d
       of <name>`, it must hold none; after `-- reads: outside`, it must say that the command
       reached outside Lean, and after `-- reads: nothing outside` that it did not. --keep leaves the scratch directory. BIN defaults to
       target/slean-toolchain/bin/lean.
-      Then snapshots over a module of the check's own (spec 043 FR25): copied whole they're read;
-      with any file of theirs another snapshot's, sealed as well, they're none, and so they are
-      once the module's file holds something else, as an `.olean` and as a `.slean`. Put together
-      from two in every way, and loaded beside runs that save there all the time, they give the
-      messages of a run without one.
+      Then snapshots over a module of the check's own (spec 043 FR25): copied whole they're read, and
+      once the module's file is written again with the same bytes; with the region of one and the
+      modules' list of another they're the region's; once the module's file holds something else, as
+      an `.olean` and as a `.slean`, each load ends with an error. Loaded beside runs that save there all
+      the time, they give the messages of a run without one.
       --lake: `lake build` after an edit instead (spec 043 FR17), over the workspace scenarios
       given (default tests/incr-lake): their files after `-- incr-lake: <path>` lines, their
       edits after `-- incr-lake: edit <path>` lines (the other files an edit writes after
@@ -328,11 +328,14 @@ fn lean(bin: &Path, dir: &Path, args: &[String], log: bool) -> Result<(String, S
 }
 
 /// A snapshot's files, by what follows its name (spec 043 FR25).
-const FILES: [&str; 5] = ["", ".seal", ".deps", ".packs", ".libraries"];
+const FILES: [&str; 2] = ["", ".deps"];
 
 fn file_of(snapshot: &Path, ending: &str) -> PathBuf {
     PathBuf::from(format!("{}{ending}", snapshot.display()))
 }
+
+/// What the log says where a run starts from nothing and no error says why (spec 015 FR77).
+const OTHER_LIBRARIES: &str = "other precompiled libraries";
 
 /// Copies all of the snapshot at `from` to `to`.
 fn copy_snapshot(from: &Path, to: &Path) -> Result<(), String> {
@@ -343,13 +346,12 @@ fn copy_snapshot(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Runs `Scenario.lean` in `dir` with the snapshot `snap`, which must be read (`why` none), or be none for a reason that
-/// contains `why`; its messages, exit code and files must be `clean`'s, a run's without one that wrote `clean.*`.
+/// Runs `Scenario.lean` in `dir` with the snapshot `snap`, which must be read: its messages, exit code and files must be
+/// `clean`'s, a run's without one that wrote `clean.*`.
 fn loads(
     bin: &Path,
     dir: &Path,
     snap: &Path,
-    why: Option<&str>,
     outs: &dyn Fn(&str) -> Vec<String>,
     clean: &str,
 ) -> Result<(), String> {
@@ -360,20 +362,12 @@ fn loads(
     let mut args = vec![format!("--incr-load={}", snap.display())];
     args.extend(outs(&tag));
     let (msgs, log) = lean(bin, dir, &args, true)?;
-    let refused = log
-        .lines()
-        .find(|l| l.contains("the snapshot was not read"));
-    match (why, refused) {
-        (None, None) => {}
-        (Some(why), Some(line)) if line.contains(why) => {}
-        (None, Some(line)) => return Err(format!("{tag}: not read: {line}")),
-        (Some(why), _) => {
-            return Err(format!("{tag}: not refused because \"{why}\":\n{log}"));
-        }
+    if let Some(line) = log.lines().find(|l| l.contains(OTHER_LIBRARIES)) {
+        return Err(format!("{tag}: not read: {line}"));
     }
     if msgs != clean {
         return Err(format!(
-            "{tag}: messages differ\n--- with it\n{msgs}--- without\n{clean}"
+            "{tag}: messages differ\n--- with it\n{msgs}{log}--- without\n{clean}"
         ));
     }
     for ext in [".olean", ".olean.server", ".olean.private", ".ilean"] {
@@ -386,9 +380,22 @@ fn loads(
     Ok(())
 }
 
-/// spec 043 FR8, FR24: made from the snapshot `snap`: a copy of it, which is read, and three that must be no snapshot:
-/// one of its files gone, a byte of its region changed, its packs' content ids others. The messages, exit code and
-/// files of each run are those of a run without one.
+/// spec 043 FR8: runs `Scenario.lean` in `dir` with the snapshot `snap`, which must end the run with an error that has `why`
+/// in it, and with nothing said of the file.
+fn refused(bin: &Path, dir: &Path, snap: &Path, why: &str) -> Result<(), String> {
+    let args = [format!("--incr-load={}", snap.display())];
+    let (msgs, err) = lean(bin, dir, &args, false)?;
+    match msgs == "exit 1\n" && err.contains(why) {
+        true => Ok(()),
+        false => Err(format!(
+            "{}: not refused because \"{why}\":\n{msgs}{err}",
+            snap.display()
+        )),
+    }
+}
+
+/// spec 043 FR8, FR24: made from the snapshot `snap`: a copy of it, which is read, with the messages, exit code and
+/// files of a run without one; and two that must end the run: its modules' list gone, a byte of its region changed.
 fn check_unreadable(
     bin: &Path,
     dir: &Path,
@@ -401,33 +408,21 @@ fn check_unreadable(
         let to = dir.join(format!("{tag}.incr"));
         copy_snapshot(snap, &to).map(|()| to)
     };
-    loads(bin, dir, &copy("copied")?, None, outs, clean_msgs)?;
+    loads(bin, dir, &copy("copied")?, outs, clean_msgs)?;
     let gone = copy("no-deps")?;
     std::fs::remove_file(file_of(&gone, ".deps")).map_err(io)?;
+    refused(bin, dir, &gone, "no such file or directory")?;
     let damaged = copy("damaged")?;
     let mut bytes = std::fs::read(&damaged).map_err(io)?;
     let mid = bytes.len() / 2;
     bytes[mid] ^= 0x5a;
     std::fs::write(&damaged, &bytes).map_err(io)?;
-    let other = copy("changed-pack")?;
-    let mut packs = std::fs::read(file_of(&other, ".packs")).map_err(io)?;
-    // (the first digit of the first pack's content id)
-    let digit = packs.first_mut().ok_or("a snapshot over no pack")?;
-    *digit = if *digit == b'0' { b'1' } else { b'0' };
-    std::fs::write(file_of(&other, ".packs"), packs).map_err(io)?;
-    for (snap, why) in [
-        (gone, "no such file"),
-        (damaged, "did not save"),
-        (other, "its packs file is another"),
-    ] {
-        loads(bin, dir, &snap, Some(why), outs, clean_msgs)?;
-    }
-    Ok(())
+    refused(bin, dir, &damaged, "changed since")
 }
 
-/// spec 043 FR25: snapshots over a module of the check's own, in two versions: one with a file of the other version's
-/// snapshot, each of them sealed, is none, whichever file it is; and so is each once the module's own file, an
-/// `.olean` or a `.slean`, is the other version. What a run says of the module is worked out by hand. (Red first: the
+/// spec 043 FR25: snapshots over a module of the check's own, in two versions, an `.olean` and a `.slean`. Each is read over
+/// its own version, whatever other file has been there meanwhile, and ends the run over the other's; the list of modules that
+/// the other's save has left beside it is no matter. What a run says of the module is worked out by hand. (Red first: the
 /// region's pointers led into the bytes that the module's file had by then, and the process died.)
 fn modules_pass(bin: &Path, dir: &Path) -> Result<usize, String> {
     let io = |e: std::io::Error| e.to_string();
@@ -472,6 +467,12 @@ fn modules_pass(bin: &Path, dir: &Path) -> Result<usize, String> {
                 false => Err(format!("a run without a snapshot says\n{msgs}")),
             }
         };
+        // The module's file as it is in its version `v`: another file with those bytes.
+        let there = |bytes: &[u8]| -> Result<(), String> {
+            let new = dir.join("new");
+            std::fs::write(&new, bytes).map_err(io)?;
+            std::fs::rename(&new, &module).map_err(io)
+        };
         // A snapshot over each version, and both read back over their own.
         let (mut snaps, mut files) = (Vec::new(), Vec::new());
         for (i, version) in versions.iter().enumerate() {
@@ -486,79 +487,39 @@ fn modules_pass(bin: &Path, dir: &Path) -> Result<usize, String> {
                 false,
             )?;
             std::fs::write(&src, text("skip; rfl")).map_err(io)?;
-            loads(bin, &dir, &snap, None, &outs, &clean(i + 1)?)?;
+            loads(bin, &dir, &snap, &outs, &clean(i + 1)?)?;
             snaps.push(snap);
             checked += 1;
         }
-        // (the module's second version is there now)
-        let clean = clean(2)?;
-        loads(bin, &dir, &snaps[0], Some("changed since"), &outs, &clean)?;
-        checked += 1;
-        for ending in FILES {
-            let (its, others) = (file_of(&snaps[1], ending), file_of(&snaps[0], ending));
-            let same = std::fs::read(&its).map_err(io)? == std::fs::read(&others).map_err(io)?;
-            let mixed = dir.join(format!("mixed{}.incr", ending.replace('.', "-")));
-            copy_snapshot(&snaps[1], &mixed)?;
-            std::fs::copy(&others, file_of(&mixed, ending)).map_err(io)?;
-            let why = match ending {
-                _ if same => None,
-                "" => Some("did not save"),
-                ".seal" if kind == "olean" => Some("changed since"),
-                _ => Some("file is another"),
-            };
-            loads(bin, &dir, &mixed, why, &outs, &clean)?;
-            checked += 1;
+        for v in [0, 1] {
+            there(&files[v])?;
+            let clean = clean(v + 1)?;
+            let (own, other) = (&snaps[v], &snaps[1 - v]);
+            let mixed = dir.join(format!("mixed-{v}.incr"));
+            std::fs::copy(own, &mixed).map_err(io)?;
+            std::fs::copy(file_of(other, ".deps"), file_of(&mixed, ".deps")).map_err(io)?;
+            for snap in [own, &mixed] {
+                loads(bin, &dir, snap, &outs, &clean)?;
+            }
+            refused(bin, &dir, other, "changed since it was saved")?;
+            checked += 3;
         }
-        checked += mixed_loads(bin, &dir, (&module, &files), &snaps, &says)?;
         for (i, proof) in ["rfl", "exact rfl"].iter().enumerate() {
             std::fs::write(dir.join(format!("Saves{i}.lean")), text(proof)).map_err(io)?;
         }
-        checked += loads_beside_saves(bin, &dir, &says(2))?;
+        checked += loads_beside_saves(bin, &dir, &snaps[1], &says(2))?;
     }
     Ok(checked)
 }
 
-/// How many `lean` runs the next two have going at once.
+/// How many `lean` runs the next one has going at once.
 const AT_ONCE: usize = 8;
 
-/// spec 043 FR25: whatever a snapshot's files are, a run that's given it says what one without says (`says`, of the module's
-/// first version or its second). They're put together from the two snapshots `snaps` in every way, over each of the
-/// `versions` of the file `module`, stored over it in place, its time put back. The loads there were.
-fn mixed_loads(
-    bin: &Path,
-    dir: &Path,
-    (module, versions): (&Path, &[Vec<u8>]),
-    snaps: &[PathBuf],
-    says: &(dyn Fn(usize) -> String + Sync),
-) -> Result<usize, String> {
-    let io = |e: std::io::Error| e.to_string();
-    let time = std::fs::metadata(module)
-        .and_then(|m| m.modified())
-        .map_err(io)?;
-    let ways: Vec<usize> = (0..1 << FILES.len()).collect();
-    for (v, version) in versions.iter().enumerate() {
-        std::fs::write(module, version).map_err(io)?;
-        let file = std::fs::File::options().write(true).open(module);
-        file.and_then(|f| f.set_modified(time)).map_err(io)?;
-        let load = |way: &usize| -> Result<(), String> {
-            let snap = dir.join(format!("way-{way}.incr"));
-            for (i, ending) in FILES.iter().enumerate() {
-                let from = file_of(&snaps[way >> i & 1], ending);
-                std::fs::copy(from, file_of(&snap, ending)).map_err(io)?;
-            }
-            said(bin, dir, &snap, &says(v + 1)).map_err(|e| format!("way {way} of two: {e}"))
-        };
-        par_map(&ways, AT_ONCE, load)
-            .into_iter()
-            .collect::<Result<Vec<()>, _>>()?;
-    }
-    Ok(versions.len() * ways.len())
-}
-
-/// spec 043 FR25: loads of the snapshot at a place where two runs, of `Saves0.lean` and `Saves1.lean`, save theirs again
-/// and again: each says `says`, whichever files are there as it reads them. The loads there were.
-fn loads_beside_saves(bin: &Path, dir: &Path, says: &str) -> Result<usize, String> {
+/// spec 043 FR25: loads of the snapshot at a place, a copy of `first`, where two runs, of `Saves0.lean` and `Saves1.lean`,
+/// save theirs again and again: each says `says`, whichever is there as it's read. The loads there were.
+fn loads_beside_saves(bin: &Path, dir: &Path, first: &Path, says: &str) -> Result<usize, String> {
     let snap = dir.join("busy.incr");
+    copy_snapshot(first, &snap)?;
     let runs: Vec<Option<usize>> = (0..AT_ONCE * 8)
         .map(|n| (n % 4 == 0).then_some(n / 4 % 2))
         .collect();
@@ -568,24 +529,24 @@ fn loads_beside_saves(bin: &Path, dir: &Path, says: &str) -> Result<usize, Strin
                 format!("Saves{i}.lean"),
                 format!("--incr-save={}", snap.display()),
             ];
-            plain_run(bin, dir, &args).map(|_| ())
+            let said = plain_run(bin, dir, &args)?;
+            (said == says)
+                .then_some(())
+                .ok_or_else(|| format!("a run that saves says\n{said}"))
         }
-        None => said(bin, dir, &snap, says),
+        None => {
+            let args = [format!("--incr-load={}", snap.display())];
+            let (msgs, log) = lean(bin, dir, &args, true)?;
+            let whole = msgs == says && !log.contains(OTHER_LIBRARIES);
+            whole.then_some(()).ok_or_else(|| {
+                format!("beside saves it says\n{msgs}where this stands:\n{says}{log}")
+            })
+        }
     };
     par_map(&runs, AT_ONCE, run)
         .into_iter()
         .collect::<Result<Vec<()>, _>>()?;
     Ok(runs.iter().filter(|saves| saves.is_none()).count())
-}
-
-/// Runs `Scenario.lean` in `dir` with the snapshot `snap`, read or not: it must say `says`.
-fn said(bin: &Path, dir: &Path, snap: &Path, says: &str) -> Result<(), String> {
-    let args = [format!("--incr-load={}", snap.display())];
-    let (msgs, log) = lean(bin, dir, &args, true)?;
-    match msgs == says {
-        true => Ok(()),
-        false => Err(format!("it says\n{msgs}where this stands:\n{says}{log}")),
-    }
 }
 
 /// The largest snapshot a scenario may save (spec 017 FR54): one over the core library's pack copied
@@ -836,7 +797,7 @@ fn sessions_pass(bin: &Path, dir: &Path, scenarios: &[(String, String)]) -> Resu
     for round in 0..rounds {
         for (k, (name, d, clean)) in expected.iter().enumerate() {
             let tag = format!("s{round}");
-            let (exit, so, _) = answers
+            let (exit, so, err) = answers
                 .get(&((round * n + k) as u64))
                 .ok_or_else(|| format!("{name}: no answer"))?
                 .clone()
@@ -844,7 +805,8 @@ fn sessions_pass(bin: &Path, dir: &Path, scenarios: &[(String, String)]) -> Resu
             let msgs = format!("{}exit {exit}\n", String::from_utf8_lossy(&so));
             if &msgs != clean {
                 return Err(format!(
-                    "{name} (round {round}): messages differ\n--- as a session\n{msgs}--- without a snapshot\n{clean}"
+                    "{name} (round {round}): messages differ\n--- as a session\n{msgs}{}--- without a snapshot\n{clean}",
+                    String::from_utf8_lossy(&err)
                 ));
             }
             for ext in [".olean", ".olean.server", ".olean.private", ".ilean"] {

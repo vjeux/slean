@@ -2236,16 +2236,6 @@ pub(crate) fn unique_tag() -> String {
     format!("{}.{n}", std::process::id())
 }
 
-/// The running executable's Mach-O `LC_UUID` (macOS's build-id: the same for copies of one
-/// build), as hex, read from its file (`object`: no unsafe).
-#[cfg(target_os = "macos")]
-fn exe_build_id() -> Option<String> {
-    use object::Object as _;
-    let data = std::fs::read(std::env::current_exe().ok()?).ok()?;
-    let uuid = object::File::parse(&*data).ok()?.mach_uuid().ok()??;
-    Some(uuid.iter().map(|b| format!("{b:02x}")).collect())
-}
-
 /// The running executable's build identity on Windows: PDB GUID when present, else the digest of
 /// the executable file (identical across copies of one build, spec 035 FR11).
 #[cfg(target_os = "windows")]
@@ -2260,9 +2250,9 @@ fn exe_build_id() -> Option<String> {
     Some(slean_base::hash::hex(&slean_base::hash::digest(&data)))
 }
 
-/// The GNU build-id of the running executable (`NT_GNU_BUILD_ID`), as hex: the same for copies
-/// of one build (`target/slean-toolchain/bin/lean` is a copy of slean).
-#[cfg(target_os = "linux")]
+/// The build id of the running executable ([`slean_os::objects::build_id`]), as hex: the same for copies of one build
+/// (`target/slean-toolchain/bin/lean` is a copy of slean).
+#[cfg(not(target_os = "windows"))]
 fn exe_build_id() -> Option<String> {
     let id = slean_os::objects::build_id()?;
     Some(id.iter().map(|b| format!("{b:02x}")).collect())
