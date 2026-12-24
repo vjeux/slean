@@ -86,8 +86,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.name_vars(t, &mut named)?;
         let mut ty = t;
         for &(e, x, d) in chain.iter().rev() {
-            // (the last ones first: a chain's variables are named from inside out, nearly always)
-            let used = named.vars.iter().rposition(|&y| y == x);
+            let used = named.vars.iter().position(|&y| y == x);
             let x = match used {
                 Some(i) => {
                     named.vars.swap_remove(i);
@@ -123,7 +122,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 if named.bound.contains(&v) {
                 } else if v.0 < named.first.0 {
                     named.older = true;
-                } else {
+                } else if !named.vars.contains(&v) {
                     named.vars.push(v);
                 }
             }
@@ -319,7 +318,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let f = match self.ex(e).shape() {
             Shape::BVar(k) if (k as usize) < i => args.get(i - 1 - k as usize).copied(),
             _ => {
-                if self.names_first(e, self.number(i)?) {
+                let en = self.ex(e);
+                let read = self.vars_read(e, &en);
+                if (0..i as u32).any(|j| self.is_read(&read, j)) {
                     return Ok(v);
                 }
                 let unread: SmallVec<[V; 8]> = SmallVec::from_elem(self.w.unread, i);

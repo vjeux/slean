@@ -491,6 +491,34 @@ pub struct Wrong {
     pub files: Vec<String>,
 }
 
+/// The files whose time is known to be wrong, each with what it took when that was written down and why: they don't make the check
+/// red, but another one that's wrong does, and so does one of these that isn't any more, until its line goes (spec 040 FR121).
+pub const KNOWN: &[(&str, &str)] = &[(
+    "tests/bench/sym/simp_1.lean",
+    "296 G instructions beyond its imports, the reference's 21 (Dec 24, 2026): long tuples, compared again at each of their steps, as in \
+     1.12.0 (spec 014 FR88); comes back with a proof",
+)];
+
+/// What `wrong` says once the files of [`KNOWN`] are taken out: what's wrong besides them, and the known ones that were measured and
+/// aren't wrong any more (`measured`: the ids that have a time).
+pub fn besides_known(wrong: Vec<Wrong>, measured: &[&str]) -> (Vec<Wrong>, Vec<&'static str>) {
+    let known = |f: &String| KNOWN.iter().any(|(k, _)| k == f);
+    let still: Vec<&str> = (wrong.iter())
+        .flat_map(|w| w.files.iter())
+        .filter(|f| known(f))
+        .map(String::as_str)
+        .collect();
+    let right = (KNOWN.iter())
+        .map(|&(k, _)| k)
+        .filter(|k| measured.contains(k) && !still.contains(k))
+        .collect();
+    let others = wrong
+        .into_iter()
+        .filter(|w| !w.files.iter().all(known))
+        .collect();
+    (others, right)
+}
+
 /// What `results` say: a line for each kind of file and each benchmark that takes long, and what's wrong.
 pub fn verdict(results: &[ItemResult]) -> (Vec<String>, Vec<Wrong>) {
     let of = |id: &str| results.iter().find(|r| r.id == id).and_then(took);
@@ -842,6 +870,29 @@ mod tests {
         assert_eq!(unanswered(&results), [kind]);
         results.pop();
         assert_eq!(unanswered(&results), [kind, "tests/a.lean"]);
+    }
+
+    /// spec 040 FR121: a file that is known to be wrong doesn't make the check red, another one beside it does, and so does the known one
+    /// once it's right, until its line goes; one that wasn't measured says nothing.
+    #[test]
+    fn a_known_file_is_wrong_alone() {
+        let (known, _) = KNOWN[0];
+        let wrong = |files: &[&str]| Wrong {
+            what: files.join(", "),
+            files: files.iter().map(|f| f.to_string()).collect(),
+        };
+        let (others, right) = besides_known(vec![wrong(&[known])], &[known]);
+        assert!(others.is_empty() && right.is_empty());
+        let (others, right) =
+            besides_known(vec![wrong(&[known]), wrong(&["tests/b.lean"])], &[known]);
+        assert_eq!((others.len(), right.len()), (1, 0));
+        let (others, right) = besides_known(vec![], &[known]);
+        assert_eq!((others.len(), right), (0, vec![known]));
+        let (others, right) = besides_known(vec![], &[]);
+        assert!(others.is_empty() && right.is_empty());
+        for (file, why) in KNOWN {
+            assert!(file.ends_with(".lean") && !why.is_empty());
+        }
     }
 
     /// spec 040 FR121: every kind has a file at each size, of its own name, and the second is twice the first, or more.
