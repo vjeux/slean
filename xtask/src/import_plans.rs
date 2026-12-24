@@ -406,7 +406,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         stock: absolute(stock_dir(args.value("stock"))?)?,
         dir: repo_root().join("target/import-plans"),
     };
-    let jobs = jobs(&args);
+    // (stock Lean, asked question after question by one process, comes to 7 GiB on average and 15 at most, slean to 1.3; a process with
+    // one question holds 500 MiB)
+    let jobs = jobs(&args, 3 * slean_oracle::room::GIB);
     remove_tree(&check.dir)?;
     std::fs::create_dir_all(&check.dir).map_err(|e| format!("{}: {e}", check.dir.display()))?;
     let program = check.dir.join("answers.lean");

@@ -834,8 +834,10 @@ fn build_slean_pgo(args: &Args, raw: &[String]) -> Result<(), String> {
     // CI at `--jobs 3`), so fan them out across all available cores unless a higher `--jobs` is
     // already given.
     let jobs = match args.value("jobs") {
-        Some(_) => util::jobs(args).max(training::every_core().min(16)),
-        None => util::jobs(args),
+        Some(_) => {
+            util::jobs(args, 256 * slean_oracle::room::MIB).max(training::every_core().min(16))
+        }
+        None => util::jobs(args, 256 * slean_oracle::room::MIB),
     };
     training::train(&[lean.into_os_string()], &tests, &raw_dir, jobs)?;
     let profdata = dir.join("slean.profdata");
@@ -1042,8 +1044,8 @@ fn group(build: &std::process::Child) -> i32 {
     build.id() as i32
 }
 
-/// What the two builds hold at most while they run beside one another: each one's link takes about 23 GB.
-const TWO_BUILDS: u64 = 64 << 30;
+/// What each of the two builds holds at most: measured, two beside one another 44 GiB, each link 19 of them.
+const BUILD: u64 = 24 * slean_oracle::room::GIB;
 
 impl OwnShared {
     /// Starts it, whose library `build` leaves in `dir`: beside the binary's build where the machine has the memory and the
@@ -1055,8 +1057,8 @@ impl OwnShared {
         root: &Path,
         cargo: &str,
     ) -> Result<OwnShared, String> {
-        let processors = std::thread::available_parallelism().map_or(1, usize::from);
-        let beside = processors >= 32 && slean_base::mem::available() >= TWO_BUILDS;
+        let two = slean_oracle::machine::cpus() >= 32;
+        let beside = slean_oracle::room::at_once(BUILD, if two { 2 } else { 1 }) == 2;
         eprintln!(
             "slean: its libleanshared is a build of its own (spec 035 FR10): building it {}",
             if beside { "beside the binary" } else { "first" }

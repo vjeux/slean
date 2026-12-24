@@ -279,7 +279,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             pairs.push((index(a)?, index(b)?, only));
         }
     }
-    let jobs = util::jobs(&args);
+    // (a module of Mathlib's holds its imports)
+    let jobs = util::jobs(&args, 512 * slean_oracle::room::MIB);
     // Every configuration on every module, in parallel.
     let work: Vec<(usize, &String)> = (0..tcs.len())
         .flat_map(|t| modules.iter().map(move |m| (t, m)))

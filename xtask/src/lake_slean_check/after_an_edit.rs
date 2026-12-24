@@ -838,7 +838,8 @@ pub(super) fn wrong(
     };
     let next = std::sync::atomic::AtomicUsize::new(0);
     let wrong = std::sync::Mutex::new(Vec::new());
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get().div_ceil(4));
+    // (one of the check's steps that run beside each other, each within its own room)
+    let threads = slean_oracle::machine::cpus().div_ceil(4);
     slean_base::sync::scope(|s| {
         for _ in 0..threads.min(16) {
             s.spawn(|| {

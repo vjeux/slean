@@ -4,7 +4,9 @@
 use clap::Parser;
 use slean_oracle::corpora::{self, Options};
 use slean_oracle::corpus::{Ctx, Mode, Status};
+use slean_oracle::machine::cpus;
 use slean_oracle::report::Report;
+use slean_oracle::room::{AtOnce, GIB};
 use slean_oracle::slean::Slean;
 use slean_oracle::toolchain::Reference;
 use slean_oracle::{process, run};
@@ -560,8 +562,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             types: vec!["Nat".into(), "String".into()],
             calls: a.cases.unwrap_or(60),
             seed: a.seed.unwrap_or(0),
-            // (a process takes up to 2 GB)
-            jobs: (a.jobs).unwrap_or_else(|| slean_oracle::machine::cpus().min(100)),
+            jobs: AtOnce::of(a.jobs, 2 * GIB).at_most(100),
             rerun: a.rerun,
             whole: a.filter.is_empty()
                 && a.cases.is_none()
@@ -586,7 +587,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         };
         let opts = slean_oracle::depths::Options {
             filter: a.filter.first().cloned().unwrap_or_default(),
-            jobs: a.jobs.unwrap_or_else(slean_oracle::depths::jobs),
+            jobs: slean_oracle::depths::at_once(a.jobs),
             rerun: a.rerun,
         };
         let slean = Slean::with_env(&bin, env)?;
@@ -643,16 +644,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             None => build_slean(&[])?,
         })
     };
-    let jobs = a.jobs.unwrap_or_else(|| {
-        let n = std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1);
-        if a.corpus == "heartbeats" {
-            (n / 2).max(1)
-        } else {
-            n
-        }
-    });
+    // (measured with 40 at once: 37 GiB for slean's own tests, 39 for Lean's, 26 for Mathlib's modules. With 176 it's half of that each: a few large
+    // ones make the most of it)
+    let most = match a.corpus.as_str() {
+        "heartbeats" => (cpus() / 2).max(1),
+        _ => cpus(),
+    };
+    let jobs = AtOnce::of(a.jobs, GIB).at_most(most);
     let shard = a
         .shard
         .as_deref()
@@ -679,7 +677,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     // A context whose slean (if any) runs with `extra` added to its environment.
     let make_ctx =
-        |jobs: usize, rerun: bool, extra: Vec<(String, String)>| -> Result<Ctx, String> {
+        |jobs: AtOnce, rerun: bool, extra: Vec<(String, String)>| -> Result<Ctx, String> {
             let slean = match &bin {
                 Some(b) => Some(Slean::with_env(b, [env.clone(), extra].concat())?),
                 None => None,
@@ -910,7 +908,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     println!("report: {}", latest.display());
     let growth = match corpus.name() {
         "growth" => growth(&report, |files| {
-            let ctx = make_ctx(1, true, vec![])?;
+            let ctx = make_ctx(AtOnce::Asked(1), true, vec![])?;
             let opts = Options {
                 filter: files,
                 ..opts.clone()

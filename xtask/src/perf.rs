@@ -7,6 +7,7 @@ use slean_oracle::corpora::{self, Options};
 use slean_oracle::corpus::{Ctx, Item, Mode};
 use slean_oracle::perf::{self, PerfReport};
 use slean_oracle::process;
+use slean_oracle::room::AtOnce;
 use slean_oracle::slean::Slean;
 use slean_oracle::toolchain::Reference;
 use std::path::PathBuf;
@@ -175,11 +176,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .collect::<Result<Vec<_>, _>>()?;
         Some(Slean::with_env(&bin, env)?)
     };
-    let jobs = a.jobs.unwrap_or_else(|| {
-        std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1)
-    });
+    let jobs = AtOnce::of(a.jobs, 512 * slean_oracle::room::MIB);
     let ctx = Ctx::new(work.clone(), jobs, reference, slean, false, true)?;
     let modes = a
         .mode

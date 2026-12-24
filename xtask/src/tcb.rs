@@ -344,7 +344,8 @@ pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64
         }
     };
     // (Each program has a thread for each processor.)
-    let at_once = (std::thread::available_parallelism().map_or(16, |n| n.get()) / 16).clamp(1, 10);
+    let most = (slean_oracle::machine::cpus() / 16).clamp(1, 10);
+    let at_once = slean_oracle::room::at_once(6 * slean_oracle::room::GIB, most);
     let (ran, documented) = slean_base::sync::scope(|s| {
         let documented = s.spawn(|| documentation(root, crates, &logs, limit));
         let ran = crate::util::par_map(&programs, at_once, &run);

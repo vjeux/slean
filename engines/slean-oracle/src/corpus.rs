@@ -12,6 +12,7 @@ use crate::cache::Cache;
 use crate::export::{self, Export};
 use crate::hash::{self, H, KeyBuilder};
 use crate::process::{self, Exit, Spec, Usage};
+use crate::room::AtOnce;
 use crate::slean::{self, Slean};
 use crate::toolchain::{self, Reference};
 use serde::{Deserialize, Serialize};
@@ -367,7 +368,7 @@ impl ItemResult {
 /// What every check needs.
 pub struct Ctx {
     pub work: PathBuf,
-    pub jobs: usize,
+    pub jobs: AtOnce,
     pub reference: Reference,
     /// `None` with `--reference-only`.
     pub slean: Option<Slean>,
@@ -433,7 +434,7 @@ const REFERENCE_LIBRARY_PROBES: &[&str] = &[
 impl Ctx {
     pub fn new(
         work: PathBuf,
-        jobs: usize,
+        jobs: AtOnce,
         reference: Reference,
         slean: Option<Slean>,
         rerun: bool,

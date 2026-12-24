@@ -54,10 +54,7 @@ fn selftests(lean: &Path) -> Result<(), String> {
             jobs.push((dir.clone(), f));
         }
     }
-    let workers = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(8)
-        .clamp(1, 32);
+    let workers = slean_oracle::room::at_once(512 * slean_oracle::room::MIB, 32);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let results: std::sync::Mutex<Vec<Option<(String, bool, String)>>> =
         std::sync::Mutex::new(vec![None; jobs.len()]);

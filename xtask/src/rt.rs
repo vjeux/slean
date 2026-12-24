@@ -486,7 +486,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     files.retain(|n| args.value("filter").is_none_or(|f| n.contains(f)));
     files.sort();
-    let results = par_map(&files, crate::util::jobs(&args), |f| run_test(&ctx, f));
+    let results = par_map(
+        &files,
+        crate::util::jobs(&args, 128 * slean_oracle::room::MIB),
+        |f| run_test(&ctx, f),
+    );
     if args.value("keep").is_none() {
         let _ = std::fs::remove_dir_all(&tmp);
     }

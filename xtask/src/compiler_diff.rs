@@ -317,7 +317,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target/compiler-diff"));
     let _ = std::fs::remove_dir_all(&out);
-    let jobs = util::jobs(&args);
+    // (2,424 modules, 176 at once: 24 GiB)
+    let jobs = util::jobs(&args, 256 * slean_oracle::room::MIB);
     eprintln!(
         "compiler-diff: {} modules, {} vs {}, {jobs} jobs",
         items.len(),

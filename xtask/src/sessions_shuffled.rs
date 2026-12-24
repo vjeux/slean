@@ -11,6 +11,7 @@
 //! directory of its own (the proof-term cache a run fills changes what a later one writes).
 
 use slean_base::part::Part;
+use slean_oracle::room::{AtOnce, MIB};
 use slean_oracle::toolchain::users_command;
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -271,7 +272,7 @@ struct Args {
     project: PathBuf,
     seeds: Vec<u64>,
     at_once: usize,
-    jobs: usize,
+    jobs: Option<usize>,
     lean: Option<String>,
     work: PathBuf,
     filter: Vec<String>,
@@ -283,7 +284,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
         project: PathBuf::new(),
         seeds: Vec::new(),
         at_once: 8,
-        jobs: std::thread::available_parallelism().map_or(8, |n| n.get()),
+        jobs: None,
         lean: None,
         work: PathBuf::from("target/sessions-shuffled"),
         filter: Vec::new(),
@@ -308,9 +309,8 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
                     .map_err(|e| format!("--at-once: {e}"))?
             }
             "--jobs" => {
-                a.jobs = value(args, "--jobs")?
-                    .parse()
-                    .map_err(|e| format!("--jobs: {e}"))?
+                let jobs = value(args, "--jobs")?.parse();
+                a.jobs = Some(jobs.map_err(|e| format!("--jobs: {e}"))?);
             }
             "--lean" => a.lean = Some(value(args, "--lean")?),
             "--work" => a.work = PathBuf::from(value(args, "--work")?),
@@ -335,7 +335,6 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Args, String> {
         a.seeds = vec![1, 2];
     }
     a.at_once = a.at_once.max(1);
-    a.jobs = a.jobs.max(1);
     Ok(a)
 }
 
@@ -388,8 +387,10 @@ fn fresh_run(a: &Args, lean: &str, cs: &[Compile], out: &Path) -> Result<Vec<Out
     let cache = cache_dir(out)?;
     let next = std::sync::Mutex::new(0usize);
     let results = std::sync::Mutex::new(vec![None; cs.len()]);
+    // (3,297 modules, 176 at once: 70 GiB)
+    let room = AtOnce::of(a.jobs, 448 * MIB).now(cs.len());
     slean_base::sync::scope(|s| {
-        for _ in 0..a.jobs.min(cs.len().max(1)) {
+        for _ in 0..room.at_once {
             s.spawn(|| {
                 loop {
                     let i = {

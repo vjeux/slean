@@ -38,6 +38,7 @@ pub mod pool;
 pub mod process;
 pub mod rebuilds;
 pub mod report;
+pub mod room;
 pub mod run;
 pub mod slean;
 pub mod toolchain;

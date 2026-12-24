@@ -300,10 +300,10 @@ pub(crate) fn on_each<'a, T: Send + Ord>(
     scratch: &Path,
     f: impl Fn(&Package, &Path) -> T + Sync,
 ) -> Result<Vec<(&'a str, T)>, String> {
-    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let most = (slean_oracle::machine::cpus() / 16).clamp(1, 12);
     let at_once = match args.value("jobs") {
         Some(n) => n.parse().map_err(|e| format!("--jobs {n}: {e}"))?,
-        None => (threads / 16).clamp(1, 12),
+        None => slean_oracle::room::at_once(slean_oracle::room::GIB, most),
     };
     remove_tree(scratch)?;
     let (next, found) = (AtomicUsize::new(0), Mutex::new(Vec::new()));

@@ -2518,6 +2518,7 @@ slean-oracle	workers	IDLE	lock	subprocess-only	signals an idle oracle worker, in
 slean-oracle	workers	PLAN	once	subprocess-only	the oracle's worker plan, made once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	workers	POOL	lock	subprocess-only	the oracle's worker pool, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	workers::children_of	SCAN	lock	subprocess-only	the oracle's scan of its children, in the oracle's own process (a test tool; no session runs there)
+slean-oracle	room	TAKEN	atomic	process	what this process, the oracle or a command of xtask's, has taken of the machine's memory for its work (spec 040 FR118): a number, and no session runs there
 slean-pack	adapter::package_parts	KNOWN	lock	immutable	a pack's modules' parts, by spec 017 FR74's key: the same parts whatever ran before
 slean-pack	format::schema	CONST	static	immutable	constant data, no interior mutability
 slean-pack	format::schema	VALUE	static	immutable	constant data, no interior mutability

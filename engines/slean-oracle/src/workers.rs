@@ -90,7 +90,7 @@ const MAX_BUDGET_MIB: u64 = 6144;
 /// each worker getting at least [`MIN_BUDGET_MIB`] (fewer workers than `jobs` when it cannot) and
 /// at most [`MAX_BUDGET_MIB`].
 pub fn plan(jobs: usize) -> (usize, u64) {
-    plan_for(jobs, slean_base::mem::available() >> 20)
+    plan_for(jobs, crate::room::all() / crate::room::MIB)
 }
 
 /// [`plan`] for `avail_mib` of available memory.

@@ -2815,11 +2815,8 @@ fn run_round(
     let aot_bin_dir = tmp_root.join(".lake/build/bin");
 
     // 3. Every engine's output, against stock Lean's.
-    let threads = jobs.unwrap_or_else(|| {
-        std::thread::available_parallelism()
-            .map(|n| n.get().min(8))
-            .unwrap_or(4)
-    });
+    let room = || slean_oracle::room::at_once(512 * slean_oracle::room::MIB, 8);
+    let threads = jobs.unwrap_or_else(room);
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()

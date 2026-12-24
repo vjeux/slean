@@ -617,9 +617,11 @@ pub(super) fn wrong(
         .collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let wrong = std::sync::Mutex::new(Vec::new());
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get().div_ceil(2));
+    // (measured: 88 at once hold 60 GiB)
+    let most = slean_oracle::machine::cpus().div_ceil(2).min(ways.len());
+    let room = slean_oracle::room::take(750 * slean_oracle::room::MIB, most);
     slean_base::sync::scope(|s| {
-        for _ in 0..threads.min(ways.len()) {
+        for _ in 0..room.at_once {
             s.spawn(|| {
                 loop {
                     let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);

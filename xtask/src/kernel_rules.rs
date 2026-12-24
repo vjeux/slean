@@ -129,9 +129,9 @@ pub fn run(
     let count = (cases.unwrap_or(CASES).max(1) as u64).next_multiple_of(CHUNK);
     let caches = std::env::temp_dir().join(format!("slean-kernel-rules-{}", std::process::id()));
     std::fs::create_dir_all(&caches).map_err(|e| format!("{}: {e}", caches.display()))?;
-    let cpus = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let room = || slean_oracle::room::at_once(512 * slean_oracle::room::MIB, 64);
     let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(jobs.unwrap_or(cpus.min(64)))
+        .num_threads(jobs.unwrap_or_else(room))
         .build()
         .map_err(|e| format!("rayon pool: {e}"))?;
 

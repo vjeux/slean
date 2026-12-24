@@ -639,9 +639,10 @@ pub fn run(
     let slow = slow();
     let bases = bases(&stock, &slow.prelude)?;
 
-    let cpus = std::thread::available_parallelism().map_or(4, |n| n.get());
+    // (each case is read by up to 64 threads)
+    let room = || slean_oracle::room::at_once(256 * slean_oracle::room::MIB, 32);
     let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(jobs.unwrap_or(cpus.min(32)))
+        .num_threads(jobs.unwrap_or_else(room))
         .build()
         .map_err(|e| format!("rayon pool: {e}"))?;
     let found: Vec<Result<_, String>> = pool.install(|| {

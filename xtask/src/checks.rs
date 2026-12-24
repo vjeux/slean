@@ -531,6 +531,9 @@ struct Found {
     /// Its last line, or why it's wrong.
     said: String,
     secs: u64,
+    /// What all its processes held at most, in GiB (spec 040 FR118).
+    #[serde(default)]
+    gib: f64,
     /// Beside the others it was wrong, and why.
     beside: Option<String>,
     /// Of a check that goes by random numbers, its seed: one that was wrong is asked again with the same.
@@ -787,13 +790,15 @@ const CHECKED: [(&str, &str, &str); 2] = [
 ];
 
 /// Builds what [`CHECKED`] has for `row`. (`slean` knows what is there already, and of which commit.)
-fn checked(row: &str, root: &Path, logs: &Path) -> Result<(), String> {
+fn checked(row: &str, root: &Path, logs: &Path, gib: u64) -> Result<(), String> {
     for (_, flag, _) in CHECKED.iter().filter(|(place, ..)| row.contains(place)) {
         let log = logs.join(format!("slean{flag}.log"));
         let failed = |e: std::io::Error| format!("{}: {e}", log.display());
         let out = std::fs::File::create(&log).map_err(failed)?;
         let own = std::env::current_exe().map_err(|e| e.to_string())?;
-        let built = Command::new(own)
+        let mut slean = Command::new(own);
+        slean_oracle::room::give(&mut slean, gib);
+        let built = slean
             .args(["slean", flag])
             .current_dir(root)
             .stderr(out.try_clone().map_err(failed)?)
@@ -898,7 +903,6 @@ fn check(
     cpus: Option<&(String, usize)>,
     logs: &Path,
 ) -> Found {
-    let start = Instant::now();
     let same = was.filter(|f| !f.right).and_then(|f| f.seed);
     let seed = same.unwrap_or(places.seed);
     let name = file_name(row);
@@ -911,11 +915,19 @@ fn check(
     if was.is_some_and(|f| !f.right) && log.is_file() {
         let _ = std::fs::rename(&log, logs.join(format!("{name}.wrong.log")));
     }
+    // (it waits here where another check, or another run on this machine, holds what it needs)
+    let room = slean_oracle::room::hold(holds(row), |free| {
+        println!(
+            "(waits for memory: {row} holds {} GiB, and {free} are free)",
+            holds(row)
+        );
+    });
+    let (start, held) = (Instant::now(), std::cell::Cell::new(0));
     let run = || -> Result<String, String> {
         if row.contains("{repl}") {
             community_repl(&places.repl, &places.stock, logs)?;
         }
-        checked(row, root, logs)?;
+        checked(row, root, logs, room.gib)?;
         let failed = |e: std::io::Error| format!("{}: {e}", log.display());
         let out = std::fs::File::create(&log).map_err(failed)?;
         let own = std::env::current_exe().map_err(|e| e.to_string())?;
@@ -939,9 +951,10 @@ fn check(
             .stdin(std::process::Stdio::null())
             .stderr(out.try_clone().map_err(failed)?)
             .stdout(out);
+        slean_oracle::room::give(&mut c, room.gib);
         // (The half hour: the first run on a machine makes what the others find, stock Lean's Mathlib for one.)
         let limit = Duration::from_secs(60 * (4 * minutes + 30));
-        let ended = crate::util::wait_with_budget(&mut c, limit);
+        let ended = crate::util::wait_and_weigh(&mut c, limit, &held);
         let text = String::from_utf8_lossy(&std::fs::read(&log).map_err(failed)?).into_owned();
         let last = text.lines().rev().find(|l| !l.trim().is_empty());
         let last = slean_oracle::slean::truncate(last.unwrap_or("").trim(), 200);
@@ -967,6 +980,7 @@ fn check(
         right: found.is_ok(),
         said: found.unwrap_or_else(|why| why),
         secs: start.elapsed().as_secs(),
+        gib: held.get() as f64 / slean_oracle::room::GIB as f64,
         beside: None,
         seed: row.contains("{seed}").then_some(seed),
     }
@@ -975,10 +989,11 @@ fn check(
 /// `what` was found of the check `row`, as a line.
 fn line(row: &str, what: &Found) -> String {
     let mut line = format!(
-        "{} {:>3}:{:02}  {row}: {}",
+        "{} {:>3}:{:02} {:>5.1} GiB  {row}: {}",
         if what.right { "right" } else { "WRONG" },
         what.secs / 60,
         what.secs % 60,
+        what.gib,
         what.said
     );
     if let Some(why) = &what.beside {
@@ -1053,6 +1068,60 @@ pub(crate) fn no_cores() {
         // (it can only be lowered, which nobody is refused)
         let _ = setrlimit(Resource::RLIMIT_CORE, 1, 1);
     }
+}
+
+/// spec 040 FR118: what the checks hold at most, in GiB, all of a check's processes together, on 176 processors: the first line whose text
+/// is in the check's own holds for it, and a check without one holds [`LITTLE`]. Each check says at its end what it held ([`Found::gib`]).
+const HOLD: [(&str, u64); 29] = [
+    (
+        "oracle slean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
+        64,
+    ),
+    ("--filter .scenario", 180),
+    ("--filter (.slean)", 130),
+    ("oracle lean-tests-smoke", 130),
+    (
+        "oracle lean-tests --strict --no-latest --slean {lean} --slean-env SLEAN_DEBUG=recheck",
+        64,
+    ),
+    ("oracle lean-tests --strict --costs", 48),
+    ("oracle lean-tests", 8),
+    ("oracle mathlib-modules", 42),
+    ("oracle heartbeats", 42),
+    ("oracle depths", 36),
+    ("oracle edits", 20),
+    ("oracle calls", 100),
+    ("oracle lean-bench", 24),
+    ("corpus run", 150),
+    ("mathlib-edit-check", 48),
+    ("sessions-shuffled", 80),
+    ("crate-tests", 72),
+    ("lake-slean-check", 62),
+    ("compiler-diff", 26),
+    ("lake-tests-check", 22),
+    ("other-systems", 16),
+    ("rt-tests", 16),
+    ("import-plans", 100),
+    ("kernel-exports", 16),
+    ("canary", 24),
+    ("lake-cdn-check", 10),
+    ("lake-repeats", 10),
+    ("abi-verify", 8),
+    ("lints", 8),
+];
+
+/// What a check holds that has no line in [`HOLD`], in GiB.
+const LITTLE: u64 = 6;
+
+/// What a build of slean holds that a check asks for ([`CHECKED`]), in GiB.
+const BUILD: u64 = 26;
+
+/// What the check `row` holds at most, in GiB.
+fn holds(row: &str) -> u64 {
+    let of = HOLD.iter().find(|(text, _)| row.contains(text));
+    let build = CHECKED.iter().any(|(place, ..)| row.contains(place));
+    let build = if build { BUILD } else { 0 };
+    of.map_or(LITTLE, |(_, gib)| *gib).max(build)
 }
 
 /// Which build of slean a check needs.
@@ -1479,6 +1548,36 @@ mod tests {
         }
     }
 
+    /// spec 040 FR118: what a check holds is said once, by the first line of [`HOLD`] that is in the check's own, and each line there is
+    /// some check's.
+    #[test]
+    fn what_a_check_holds_is_listed() {
+        let first = |row: &str| HOLD.iter().position(|(text, _)| row.contains(text));
+        let used: BTreeSet<usize> = TABLE.iter().filter_map(|(row, _)| first(row)).collect();
+        let idle: Vec<_> = (0..HOLD.len()).filter(|i| !used.contains(i)).collect();
+        assert!(
+            idle.is_empty(),
+            "no check has {:?}",
+            idle.iter().map(|i| HOLD[*i].0).collect::<Vec<_>>()
+        );
+        let of = |start: &str| {
+            let row = TABLE.iter().find(|(row, _)| row.starts_with(start));
+            holds(row.unwrap().0)
+        };
+        assert_eq!(
+            of("oracle slean-tests --strict --no-latest --slean {lean} --filter .scenario"),
+            180
+        );
+        assert_eq!(
+            of("oracle slean-tests --strict --no-latest --slean {lean} --slean-env"),
+            64
+        );
+        assert_eq!(of("oracle mathlib-modules"), 42);
+        assert_eq!(of("spec-check"), LITTLE);
+        // (a build that checks memory comes first)
+        assert_eq!(of("canary --memcheck"), BUILD);
+    }
+
     /// spec 004 FR82: a check's arguments, with this run's paths and a seed of its own.
     #[test]
     fn a_rows_places_are_filled_in() {
@@ -1572,14 +1671,15 @@ mod tests {
             right: true,
             said: "ok".into(),
             secs: 61,
+            gib: 0.5,
             beside: None,
             seed: None,
         };
-        assert_eq!(line("a", &alone), "right   1:01  a: ok");
+        assert_eq!(line("a", &alone), "right   1:01   0.5 GiB  a: ok");
         alone.beside = Some("a timeout".into());
         assert_eq!(
             line("a", &alone),
-            "right   1:01  a: ok (alone; beside the others: a timeout)"
+            "right   1:01   0.5 GiB  a: ok (alone; beside the others: a timeout)"
         );
     }
 
@@ -1598,6 +1698,7 @@ mod tests {
             right,
             said: "3 differ".into(),
             secs: 1,
+            gib: 0.5,
             beside: None,
             seed: None,
         };
@@ -1638,6 +1739,7 @@ mod tests {
                     right,
                     said,
                     secs: 1,
+                    gib: 0.5,
                     beside: None,
                     seed,
                 },
@@ -1686,6 +1788,7 @@ mod tests {
             right,
             said: if right { "ok" } else { "too many" }.to_string(),
             secs: 1,
+            gib: 0.5,
             beside: None,
             seed: None,
         };
@@ -2002,6 +2105,7 @@ mod tests {
             right: false,
             said: "1 process(es) crashed".into(),
             secs: 1,
+            gib: 0.5,
             beside: None,
             seed: None,
         };

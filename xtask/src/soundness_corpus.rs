@@ -805,12 +805,8 @@ pub fn run_corpus(
     let _ = std::fs::remove_dir_all(&tmp_root);
     std::fs::create_dir_all(&tmp_root).map_err(|e| e.to_string())?;
 
-    let threads = jobs.unwrap_or_else(|| {
-        std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(4)
-            .min(16)
-    });
+    let room = || slean_oracle::room::at_once(slean_oracle::room::GIB, 16);
+    let threads = jobs.unwrap_or_else(room);
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()
@@ -1126,12 +1122,8 @@ pub fn run_fuzz(
         generated.push((format!("univ_r{r}"), p, 1));
     }
 
-    let threads = jobs.unwrap_or_else(|| {
-        std::thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(4)
-            .min(16)
-    });
+    let room = || slean_oracle::room::at_once(slean_oracle::room::GIB, 16);
+    let threads = jobs.unwrap_or_else(room);
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads)
         .build()

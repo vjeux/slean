@@ -6,6 +6,9 @@
 //! (`budget().min(…)`, `budget().clamp(…)`), and a literal count of helpers asked
 //! (`acquire_for_work(8, …)`). Pre-push runs it.
 //!
+//! xtask and slean-oracle, which start processes and no threads of slean's, go by the memory, too (spec 040 FR118): how many run at once
+//! comes from slean-oracle's `room`. The processor count is refused there but for the places in [`BY_PROCESSORS`], each with its reason.
+//!
 //! Read from the crates' sources, comments left out, without their `tests/` and `benches/`
 //! directories (a test may start the threads it tests with). Allowed: slean-os, which asks the
 //! system for slean-base; and slean-oracle, which measures the machine rather than spreading work.
@@ -33,6 +36,77 @@ const ALLOWED_STD_LOCKS: &[&str] = &[
 
 /// The crates that start threads by std: slean-base's `thread` is made of it, and slean-os is below that.
 const STD_THREADS: &[&str] = &["engines/slean-base/src/thread.rs", "engines/slean-os/src/"];
+
+/// spec 040 FR118: the files of xtask and slean-oracle that ask how many processors there are, how often, and why that's enough there.
+const BY_PROCESSORS: &[(&str, usize, &str)] = &[
+    (
+        "engines/slean-oracle/src/corpus.rs",
+        1,
+        "how busy the machine is, by its processors",
+    ),
+    ("engines/slean-oracle/src/machine.rs", 1, "the count itself"),
+    (
+        "engines/slean-oracle/src/perf.rs",
+        1,
+        "a report says which machine it is of",
+    ),
+    ("xtask/src/catch_check.rs", 1, "threads that read sources"),
+    (
+        "xtask/src/checks.rs",
+        1,
+        "the lanes' shares of the processors; their memory is `HOLD`",
+    ),
+    ("xtask/src/global_state.rs", 1, "threads that read sources"),
+    (
+        "xtask/src/lake_slean_check/directories.rs",
+        1,
+        "how many builds' places the check takes, which hold nothing",
+    ),
+    (
+        "xtask/src/lake_slean_check/left_tasks.rs",
+        1,
+        "as many tasks as one `lean` runs at once",
+    ),
+    (
+        "xtask/src/release.rs",
+        1,
+        "a verdict says which machine it was reached on",
+    ),
+    ("xtask/src/tcb.rs", 1, "threads of one `slean-kcheck`"),
+    (
+        "xtask/src/training.rs",
+        1,
+        "a floor on small runners, below `room`'s number elsewhere",
+    ),
+];
+
+/// The places of xtask and slean-oracle that ask for the processors and aren't in [`BY_PROCESSORS`], or that it has and that are gone.
+fn by_processors(root: &Path) -> Vec<String> {
+    let mut files = vec![];
+    for of in ["xtask", "engines/slean-oracle"] {
+        crate::util::walk(&root.join(of).join("src"), &mut files);
+    }
+    let own = Path::new(file!()).file_name();
+    let mut wrong = vec![];
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|x| x == "rs"))
+    {
+        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        let text = std::fs::read_to_string(f).unwrap_or_default();
+        let code =
+            |l: &&str| !l.trim_start().starts_with("//") && l.contains("available_parallelism");
+        let there = text.lines().filter(code).count();
+        let listed = BY_PROCESSORS.iter().find(|(file, ..)| *file == rel);
+        if f.file_name() != own && there != listed.map_or(0, |(_, n, _)| *n) {
+            wrong.push(format!(
+                "{rel}: {there} place(s) go by the number of processors alone: how many run at once is `slean_oracle::room`'s to say, or \
+                 BY_PROCESSORS has the file, how often, and why (spec 040 FR118)"
+            ));
+        }
+    }
+    wrong
+}
 
 /// The crates no session runs the code of: tools, and what runs in the Rust compiler.
 const NO_SESSION_CRATES: &[&str] = &[
@@ -310,6 +384,7 @@ pub fn check(root: &Path) -> Result<usize, String> {
             errors.push(format!("{rel}:{line}: {why}"));
         }
     }
+    errors.extend(by_processors(root));
     if errors.is_empty() {
         Ok(files.len())
     } else {
@@ -374,6 +449,35 @@ mod tests {
                     let v = par_map(chunks.len(), |k| k);\n\
                     const COMPRESSOR_BYTES: u64 = 100 << 20;\n";
         assert!(refused(fine).is_empty(), "{:?}", refused(fine));
+    }
+
+    /// spec 040 FR118: a command of xtask's or of the oracle's that starts as many as there are processors is refused, and a place that was
+    /// allowed to and is gone, too.
+    #[test]
+    fn a_command_goes_by_the_memory() {
+        let dir = std::env::temp_dir().join(format!("slean-by-processors-{}", std::process::id()));
+        let src = dir.join("xtask/src");
+        std::fs::create_dir_all(&src).unwrap();
+        let write = |name: &str, text: &str| std::fs::write(src.join(name), text).unwrap();
+        let count = "let n = std::thread::available_parallelism();\n";
+        write("training.rs", count);
+        write("a.rs", "// available_parallelism in prose\n");
+        assert_eq!(by_processors(&dir), Vec::<String>::new());
+        write("a.rs", count);
+        write("training.rs", "");
+        let wrong = by_processors(&dir);
+        assert_eq!(wrong.len(), 2, "{wrong:?}");
+        assert!(
+            wrong
+                .iter()
+                .any(|w| w.starts_with("xtask/src/a.rs: 1 place"))
+        );
+        assert!(
+            wrong
+                .iter()
+                .any(|w| w.starts_with("xtask/src/training.rs: 0 place"))
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 044 FR38: std's locks and one-time initializers are refused, named in full or

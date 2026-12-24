@@ -301,15 +301,11 @@ impl Args {
     }
 }
 
-/// Number of parallel jobs: `--jobs`, else the available parallelism.
-pub fn jobs(args: &Args) -> usize {
-    args.value("jobs")
-        .and_then(|j| j.parse().ok())
-        .unwrap_or_else(|| {
-            std::thread::available_parallelism()
-                .map(|n| n.get())
-                .unwrap_or(4)
-        })
+/// How many run at once until this process ends: `--jobs`, else as many as there are processors, where the memory has room for so many that
+/// hold about `each` bytes (spec 040 FR118).
+pub fn jobs(args: &Args, each: u64) -> usize {
+    let asked = args.value("jobs").and_then(|j| j.parse().ok());
+    asked.unwrap_or_else(|| slean_oracle::room::at_once(each, usize::MAX))
 }
 
 /// Runs `f` over `items` on `jobs` threads; returns results in input order. (Each with a deep stack, of which only what's
@@ -350,6 +346,36 @@ pub fn wait_with_budget(
 ) -> Result<std::process::ExitStatus, String> {
     let mut child = own_process_group(c).spawn().map_err(|e| e.to_string())?;
     match in_time(&mut child, limit).map_err(|e| e.to_string())? {
+        (status, true) => Ok(status),
+        (_, false) => Err(format!("killed after {} s", limit.as_secs())),
+    }
+}
+
+/// [`wait_with_budget`], and the most that the program and all that it started held at once, in bytes, asked every second (spec 040 FR118).
+pub(crate) fn wait_and_weigh(
+    c: &mut std::process::Command,
+    limit: std::time::Duration,
+    held: &std::cell::Cell<u64>,
+) -> Result<std::process::ExitStatus, String> {
+    let mut child = own_process_group(c).spawn().map_err(|e| e.to_string())?;
+    let pid = child.id();
+    let ended = std::sync::atomic::AtomicBool::new(false);
+    let (status, most) = std::thread::scope(|s| {
+        let weighs = s.spawn(|| {
+            let mut most = 0;
+            while !ended.load(std::sync::atomic::Ordering::SeqCst) {
+                most = most.max(slean_oracle::room::held_by_all_of(pid));
+                std::thread::park_timeout(std::time::Duration::from_secs(1));
+            }
+            most
+        });
+        let status = in_time(&mut child, limit);
+        ended.store(true, std::sync::atomic::Ordering::SeqCst);
+        weighs.thread().unpark();
+        (status, weighs.join().unwrap_or(0))
+    });
+    held.set(most);
+    match status.map_err(|e| e.to_string())? {
         (status, true) => Ok(status),
         (_, false) => Err(format!("killed after {} s", limit.as_secs())),
     }

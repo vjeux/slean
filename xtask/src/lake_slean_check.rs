@@ -8348,7 +8348,10 @@ pub fn run(args: &Args) -> Result<(), String> {
     let asked = asked.filter(|(_, (k, _))| only.is_none_or(|o| o == *k));
     let (timed, beside): (Vec<_>, Vec<_>) = asked.partition(|(_, (k, _))| TIMED.contains(k));
     // (Each step's Lake has threads for every processor, and few of them have much to do.)
-    let at_once = (std::thread::available_parallelism().map_or(16, |n| n.get()) / 16).clamp(1, 12);
+    let most = (slean_oracle::machine::cpus() / 16).clamp(1, 12);
+    // (measured: 95 of the 100 hold under 5.5 GiB, and few of them most of that at once. One that builds many workspaces side by side takes
+    // room for these itself.)
+    let at_once = slean_oracle::room::at_once(2 * slean_oracle::room::GIB, most);
     let found = crate::util::par_map(&beside, at_once, one);
     let mut failures = Vec::new();
     for (step, wrong) in beside.iter().zip(found) {
