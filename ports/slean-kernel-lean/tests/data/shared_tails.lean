@@ -1,8 +1,8 @@
 import Lean
 open Lean Meta
 
-/-! spec 014 FR88: two terms that end in one part are one without a look into what the part names: it may be a constant that
-isn't there, or go down thousands of terms. -/
+/-! spec 014 FR87: two terms that end in one part are one, whatever the part names: it may be a constant that isn't there, or
+go down thousands of terms. -/
 
 def nat := mkConst ``Nat
 def fn := Expr.forallE `x nat nat .default
