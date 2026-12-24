@@ -1710,12 +1710,11 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 let base_lctx = chk.ctx.question_lctx(&mut chk.st);
                 let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
                 let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars);
-                let (depth, level_assign_depth, mvar_counter) = {
+                let (depth, level_assign_depth) = {
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
                     (
                         before.mctx.depth().to_u64().unwrap_or(0) as u32,
                         before.mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
-                        before.mctx.mvar_counter().to_u64().unwrap_or(0),
                     )
                 };
                 chk.ctx.dec.sync_fvar_decls_len();
@@ -1734,7 +1733,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     chk.ctx.arena.add_delayed(m, da);
                 }
                 chk.ctx.mvar_ids = ids;
-                chk.ctx.arena.mvar_counter = mvar_counter;
+                chk.ctx.arena.counters = super::counters(&before.mctx);
                 chk.ctx.arena.base_lctx = base_lctx;
                 {
                     use lean_types::init::meta_types::NameGeneratorApi as _;
@@ -1899,11 +1898,11 @@ fn promoted(
 ) -> Result<Box<Promoted>, &'static str> {
     use lean_types::lean::meta::tactic::simp::types::{Step as LStep, StepApi as _};
     use slean_meta_arena::simp::Step;
-    // What is written besides the metavariables: the answer, the kept cache and dsimp entries.
+    // What is written besides the metavariables: the answer, the kept cache and dsimp entries. (No entry that has a
+    // free variable of the checker's own, a binder's that the engine opened.)
+    let own = |chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e| chk.st.expr(e).has_own_fvar();
     let foreign::Asked {
-        mut clean,
-        terms: mut memo,
-        ..
+        terms: mut memo, ..
     } = std::mem::take(&mut seed(chk).asked);
     let answered: Option<slean_meta_arena::simp::Res> = match &answer {
         Answer::Result(r) | Answer::OptResult(Some(r)) => Some(*r),
@@ -1931,7 +1930,7 @@ fn promoted(
     }
     for i in 0..s.cache_order.len() {
         let k = s.cache_order[i];
-        if has_local_fvar(chk, k, &mut clean) {
+        if own(chk, k) {
             continue;
         }
         let key = slean_meta_arena::eqv_key_of(chk, k);
@@ -1942,7 +1941,7 @@ fn promoted(
         }
     }
     for (k, v) in s.dsimp_cached() {
-        if !has_local_fvar(chk, k, &mut clean) && !has_local_fvar(chk, v, &mut clean) {
+        if !own(chk, k) && !own(chk, v) {
             reach.push(k);
             reach.push(v);
         }
@@ -2021,7 +2020,7 @@ fn promoted(
     let mut cache = Vec::new();
     for i in 0..s.cache_order.len() {
         let k = s.cache_order[i];
-        if has_local_fvar(chk, k, &mut clean) {
+        if own(chk, k) {
             continue;
         }
         let key = slean_meta_arena::eqv_key_of(chk, k);
@@ -2038,7 +2037,7 @@ fn promoted(
     }
     let mut dsimp = Vec::new();
     for (k, v) in s.dsimp_cached() {
-        if has_local_fvar(chk, k, &mut clean) || has_local_fvar(chk, v, &mut clean) {
+        if own(chk, k) || own(chk, v) {
             continue;
         }
         let ke = enc(chk, k, "promotion: a dsimp cache entry")?;
@@ -2644,35 +2643,6 @@ fn replay_nodes(
         }
     }
     Ok(())
-}
-
-/// Whether `p` picks one of the free variables of `e`. `clean` holds the parts found to have no such one, for the
-/// next terms of the question, which share most of theirs.
-fn has_fvar_that(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    clean: &mut slean_base::hash::table::FxHashSet<ExprId>,
-    p: impl Fn(ExprId, FVarId) -> bool,
-) -> bool {
-    let mut added = Vec::new();
-    let mut walk: Walk = Walk::new(e);
-    while let Some(x) = walk.next(&chk.st, |x, n| n.has_fvar() && !clean.contains(&x)) {
-        if matches!(chk.st.expr_view(x), slean_term::ExprView::FVar(i) if p(x, i)) {
-            return true;
-        }
-        added.push(x);
-    }
-    clean.extend(added);
-    false
-}
-
-/// Whether `e` has a free variable of the checker's own (a binder's the engine opened).
-fn has_local_fvar(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-    clean: &mut slean_base::hash::table::FxHashSet<ExprId>,
-) -> bool {
-    has_fvar_that(chk, e, clean, |_, FVarId(i)| i & FOREIGN_FVAR == 0)
 }
 
 /// Equation theorems as `simpMatchCore` and `sevalGround` make them simp theorems: `.decl eqn`, the

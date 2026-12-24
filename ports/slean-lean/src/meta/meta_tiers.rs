@@ -221,13 +221,6 @@ fn lean_term(
     encode(chk, e, memo)
 }
 
-/// Whether `e` has one of the checker's own variables.
-fn has_own_fvar(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> bool {
-    let own =
-        |x| matches!(chk.st.expr_view(x), TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR == 0);
-    walk::find(&chk.st, e, |_, n| n.has_fvar(), own)
-}
-
 /// The entry for `e` in the current configuration of one of Meta's caches of terms, as the engine's
 /// term: `None` for a result the decoder cannot express, and for a term with the checker's own
 /// variables. Such an entry is there when code of Lean's that the question ran made it, and its type
@@ -239,7 +232,7 @@ fn cached(
 ) -> Option<ExprId> {
     let mut t = chk.ctx.meta_tiers.take()?;
     let found = (|| {
-        if has_own_fvar(chk, e) {
+        if chk.st.expr(e).has_own_fvar() {
             return None;
         }
         let x = lean_term(chk, e, &mut t.memo)?;

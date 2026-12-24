@@ -384,6 +384,8 @@ pub const HAS_EXPR_MVAR: u8 = 2;
 pub const HAS_LEVEL_MVAR: u8 = 4;
 /// The expression has a universe parameter.
 pub const HAS_LEVEL_PARAM: u8 = 8;
+/// The expression has a free variable of the checker's own (one without [`crate::FOREIGN_FVAR`]).
+const HAS_OWN_FVAR: u8 = 1 << 5;
 
 /// An expression node (16 bytes, spec 014 DEC-20): its kind, two fields, and what a walk of
 /// terms reads of the loose bound variables and the `HAS_*` flags. A binder's name and info, a
@@ -398,7 +400,7 @@ pub const HAS_LEVEL_PARAM: u8 = 8;
 #[repr(C)]
 pub struct ExprNode {
     pub(crate) kind: ExprKind,
-    /// The `HAS_*` flags (low four bits), and [`BITS_EXTRA`].
+    /// The `HAS_*` flags (low four bits), [`BITS_EXTRA`], and [`HAS_OWN_FVAR`].
     pub(crate) bits: u8,
     /// The loose bound variable range below 65535; [`LBR_LARGE`] for any other, which `sup` has then
     /// ([`ExprNode::loose_bvar_range`]).
@@ -723,13 +725,19 @@ impl ExprNode {
     /// The `HAS_*` flags.
     #[inline(always)]
     pub fn flags(&self) -> u8 {
-        self.bits & 0xF
+        self.bits & (0xF | HAS_OWN_FVAR)
     }
 
     /// Whether the term has a free variable.
     #[inline(always)]
     pub fn has_fvar(&self) -> bool {
         self.flags() & HAS_FVAR != 0
+    }
+
+    /// Whether the term has a free variable of the checker's own ([`HAS_OWN_FVAR`]).
+    #[inline(always)]
+    pub fn has_own_fvar(&self) -> bool {
+        self.flags() & HAS_OWN_FVAR != 0
     }
 
     /// Whether the term has an expression metavariable.
@@ -921,10 +929,11 @@ impl ExprNode {
                 };
                 (Self::make(ExprKind::BVar, false, i, 0, 0, lbr, sup), none)
             }
-            ExprView::FVar(f) => (
-                Self::make(ExprKind::FVar, false, f.0, 0, HAS_FVAR, 0, 0),
-                none,
-            ),
+            ExprView::FVar(f) => {
+                let own = f.0 & crate::FOREIGN_FVAR == 0;
+                let flags = HAS_FVAR | if own { HAS_OWN_FVAR } else { 0 };
+                (Self::make(ExprKind::FVar, false, f.0, 0, flags, 0, 0), none)
+            }
             ExprView::MVar(m) => (
                 Self::make(ExprKind::MVar, false, m.0, 0, HAS_EXPR_MVAR, 0, 0),
                 none,
@@ -1205,11 +1214,11 @@ impl LevelNode {
 
 impl ExprNode {
     /// `{kind u8, bits u8, lbr u16, a u32, b u32, sup u32}` (spec 017 DEC-11: a pack's expression
-    /// row).
+    /// row). No row says [`HAS_OWN_FVAR`]: whose a variable is, is known where a checker runs.
     pub fn to_le_bytes(&self) -> [u8; 16] {
         let mut b = [0u8; 16];
         b[0] = self.kind as u8;
-        b[1] = self.bits;
+        b[1] = self.bits & !HAS_OWN_FVAR;
         b[2..4].copy_from_slice(&self.lbr.to_le_bytes());
         b[4..8].copy_from_slice(&self.a.to_le_bytes());
         b[8..12].copy_from_slice(&self.b.to_le_bytes());

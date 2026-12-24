@@ -1,5 +1,4 @@
-//! Port of `src/Lean/Meta/Tactic/Simp/{Main,Rewrite,Types}.lean` and the parts of
-//! `src/Lean/Meta/AppBuilder.lean` they call (Lean v4.36.0, Copyright Microsoft Corporation,
+//! Port of `src/Lean/Meta/Tactic/Simp/{Main,Rewrite,Types}.lean` (Lean v4.36.0, Copyright Microsoft Corporation,
 //! Apache 2.0) on slean-term's arena: Step 4a's native `simp` (spec 027 FR27).
 //!
 //! The engine runs one `Simp.main` call on the question's terms: the simplification loop
@@ -16,12 +15,16 @@
 use crate::Checker;
 use crate::R;
 use crate::ac_lt::{ReduceMode, ac_lt};
+use crate::app_builder::{
+    self, arrow_q, eq_q, mk_app_m, mk_congr, mk_congr_arg, mk_congr_fun, mk_eq, mk_eq_nd_rec,
+    mk_eq_refl, mk_eq_trans, mk_iff_of_eq, mk_of_eq_true,
+};
 use crate::infer::{get_level, is_proof};
 use crate::mk_binding::{Binding, Var, mk_binding, mk_forall_fvars, mk_lambda_fvars};
-use crate::rewrite::{has_binder_name_hint, mk_eq};
+use crate::rewrite::has_binder_name_hint;
 use crate::synth::SynthHost;
-use crate::terms::{app_args, is_app_of, is_app_of_arity, is_raw_nat_lit, mk_const, name};
-use crate::{ArenaCtx, Config, Throw, Transparency, decline, inst, inst_shown};
+use crate::terms::{is_app_of, is_app_of_arity, is_raw_nat_lit, mk_const, name};
+use crate::{ArenaCtx, Config, Transparency, decline, inst, inst_shown};
 use slean_base::hash::table::{FxHashMap, by_key};
 use slean_base::name;
 use slean_base::names::NameLit;
@@ -882,127 +885,6 @@ fn with_meta_cfg<C: SimpHost, T>(
     with_cfg(chk, s.meta_cfg, f)
 }
 
-// -------------------------------------------------------------------------------------------------
-// AppBuilder (`src/Lean/Meta/AppBuilder.lean`)
-
-/// `e.eq?`: `@Eq α a b`'s `(α, a, b)`.
-fn eq_q<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<(ExprId, ExprId, ExprId)> {
-    let a = app_args(chk, e, name!("Eq"), 3)?;
-    Some((a[0], a[1], a[2]))
-}
-
-/// `e.arrow?`: a non-dependent function type's domain and codomain.
-fn arrow_q<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<(ExprId, ExprId)> {
-    match chk.st.expr_view(e) {
-        ExprView::Pi(_, d, b, _) => {
-            if chk.has_loose_bvar(b, 0) {
-                None
-            } else {
-                Some((d, chk.lower_loose_bvars(b, 1, 1)))
-            }
-        }
-        _ => None,
-    }
-}
-
-/// `inferType` then `whnfD` (AppBuilder's `infer`).
-fn infer_whnf_d<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
-    let ty = crate::infer::infer_type(chk, h)?;
-    crate::funinfo::default_whnf(chk, ty)
-}
-
-/// `mkAppM c xs` (Lean/Meta/AppBuilder.lean) under `withNewMCtxDepth`: the constant at fresh
-/// universe metavariables (`mkFun`), a metavariable for each implicit binder (`mkAppMArgs`: a
-/// synthetic one for an instance binder), each explicit argument's type unified with its binder's
-/// at least at default transparency (`withAtLeastTransparency .default (isDefEq d xType)`: simp's
-/// reducible transparency would not unfold the definitions an assignment's type check meets), the
-/// type reduced by `whnfD` past its binders; then `mkAppMFinal`
-/// (instance arguments, which `synthAppInstances` resolves, are declined).
-pub(crate) fn mk_const_app_m<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    n: NameId,
-    xs: &[ExprId],
-) -> R<ExprId> {
-    let Some(info) = chk.find_or_load_const(n) else {
-        return crate::error::throw(chk, Throw::UnknownConstant(n));
-    };
-    let nlv = info.cval().level_params.len();
-    crate::with_new_mctx_depth(chk, |chk| {
-        let us: Vec<LevelId> = (0..nlv)
-            .map(|_| chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st))
-            .collect();
-        let ls = chk.st.intern_levels(&us);
-        let f = chk.st.mk_const(n, ls);
-        let mut ty = crate::infer::infer_type(chk, f)?;
-        let mut args: Vec<ExprId> = Vec::new();
-        let (mut i, mut j) = (0, 0);
-        while i < xs.len() {
-            match chk.st.expr_view(ty) {
-                ExprView::Pi(binder, d, b, bi) => {
-                    let d = chk.instantiate_rev(d, &args[j..]);
-                    match bi {
-                        slean_term::BinderInfo::Default => {
-                            let x = xs[i];
-                            let xt = crate::infer::infer_type(chk, x)?;
-                            // `withAtLeastTransparency .default (isDefEq d xType)`.
-                            let mut cfg = chk.ctx.config();
-                            if cfg.transparency < crate::Transparency::Default {
-                                cfg.transparency = crate::Transparency::Default;
-                            }
-                            if !C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, d, xt))?
-                            {
-                                let f = chk.st.mk_apps(f, &args);
-                                return crate::error::throw(chk, Throw::AppTypeMismatch(f, x));
-                            }
-                            args.push(x);
-                            i += 1;
-                        }
-                        slean_term::BinderInfo::InstImplicit => {
-                            return decline("mkAppM: an instance argument");
-                        }
-                        _ => {
-                            let scope = chk.ctx.mctx().current_lctx();
-                            let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                                &mut chk.st,
-                                d,
-                                crate::MVarKind::Natural,
-                                scope,
-                                0,
-                            );
-                            chk.ctx.mctx_mut().name_last_mvar(binder);
-                            args.push(m);
-                        }
-                    }
-                    ty = b;
-                }
-                _ => {
-                    let t = chk.instantiate_rev(ty, &args[j..]);
-                    let t = crate::funinfo::default_whnf(chk, t)?;
-                    if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
-                        return decline("mkAppM: too many explicit arguments");
-                    }
-                    j = args.len();
-                    ty = t;
-                }
-            }
-        }
-        // `mkAppMFinal`: `instantiateMVars (mkAppN f args)`, no metavariable of the new depth left.
-        let e = chk.st.mk_apps(f, &args);
-        let e = inst(chk, e);
-        if has_assignable_mvar(chk, e) {
-            return crate::error::throw(chk, Throw::ResultHasMVars("mkAppM", e));
-        }
-        Ok(e)
-    })
-}
-
-/// [`mk_const_app_m`] of the constant named `c`.
-fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: NameLit, xs: &[ExprId]) -> R<ExprId> {
-    chk.ctx.charge_heartbeats(crate::beats::SIMP_APP_M);
-    let n = name(chk, c);
-    mk_const_app_m(chk, n, xs)
-}
-
 /// `simpLambda e`: `lambdaTelescopeDSimp` (each domain `dsimp`ed, then a variable for it:
 /// `withLocalDecl`), the body simplified (`withNewLemmas`: with the default methods, whose
 /// discharger is well behaved and without `contextual`, the same cache), `Result.addLambdas`.
@@ -1126,7 +1008,7 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
                 Some(h) => {
                     // `mkForallCongr (← mkLambdaFVars #[x] h)`: `mkAppM ``forall_congr #[…]`.
                     let l = mk_lambda_fvars(chk, &[x], h, false)?;
-                    let p = mk_app_m(chk, name!("forall_congr"), &[l])?;
+                    let p = step_app_m(chk, name!("forall_congr"), &[l])?;
                     Ok(Res {
                         expr: e_new,
                         proof: Some(p),
@@ -1170,7 +1052,7 @@ fn simp_arrow_contextual<C: SimpHost>(
             if walk::has_fvar(&chk.st, rq.expr, h) {
                 let expr = mk_forall_fvars(chk, &[h], rq.expr)?;
                 let p = with_cfg(chk, cfg, |chk| {
-                    mk_app_m(chk, name!("implies_dep_congr_ctx"), &[hp, hq])
+                    step_app_m(chk, name!("implies_dep_congr_ctx"), &[hp, hq])
                 })?;
                 return Ok(Res {
                     expr,
@@ -1181,7 +1063,7 @@ fn simp_arrow_contextual<C: SimpHost>(
             // `e.updateForallE! rp.expr rq.expr`
             let expr = chk.st.mk_pi(n, rp.expr, rq.expr, bi);
             let p = with_cfg(chk, cfg, |chk| {
-                mk_app_m(chk, name!("implies_congr_ctx"), &[hp, hq])
+                step_app_m(chk, name!("implies_congr_ctx"), &[hp, hq])
             })?;
             Ok(Res {
                 expr,
@@ -1207,7 +1089,7 @@ fn mk_imp_congr<C: SimpHost>(chk: &mut Checker<'_, C>, src: ExprId, r1: Res, r2:
     }
     let h1 = get_proof(chk, r1)?;
     let h2 = get_proof(chk, r2)?;
-    let p = mk_app_m(chk, name!("implies_congr"), &[h1, h2])?;
+    let p = step_app_m(chk, name!("implies_congr"), &[h1, h2])?;
     Ok(Res {
         expr: e,
         proof: Some(p),
@@ -1300,6 +1182,18 @@ fn open_binder<C: SimpHost>(
     Ok(x)
 }
 
+/// A step of `simp`'s proof by `mkAppM`, at what Lean's `simp` allocates for one.
+fn step_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: NameLit, xs: &[ExprId]) -> R<ExprId> {
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_APP_M);
+    mk_app_m(chk, c, xs)
+}
+
+/// The same by `mkCongrFun`.
+fn step_congr_fun<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId, a: ExprId) -> R<ExprId> {
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_CONGR);
+    mk_congr_fun(chk, h, a)
+}
+
 /// `Result.addLambdas r xs` (Types.lean): `mkLambdaFVars xs r.expr`, and the proof through
 /// `funext` from the innermost variable out.
 fn add_lambdas<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, xs: &[ExprId]) -> R<Res> {
@@ -1314,147 +1208,13 @@ fn add_lambdas<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, xs: &[ExprId]) -> 
     for &x in xs.iter().rev() {
         let l = mk_lambda_fvars(chk, &[x], p, false)?;
         // `mkFunExt`: `mkAppM ``funext #[h]`.
-        p = mk_app_m(chk, name!("funext"), &[l])?;
+        p = step_app_m(chk, name!("funext"), &[l])?;
     }
     Ok(Res {
         expr: e,
         proof: Some(p),
         cache: true,
     })
-}
-
-/// `mkEqRefl a`
-fn mk_eq_refl<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId) -> R<ExprId> {
-    let ty = crate::infer::infer_type(chk, a)?;
-    let u = get_level(chk, ty)?;
-    let c = mk_const(chk, name!("Eq.refl"), &[u]);
-    Ok(chk.st.mk_apps(c, &[ty, a]))
-}
-
-/// `mkEqTrans h₁ h₂`
-fn mk_eq_trans<C: SimpHost>(chk: &mut Checker<'_, C>, h1: ExprId, h2: ExprId) -> R<ExprId> {
-    if is_app_of(chk, h1, name!("Eq.refl")) {
-        return Ok(h2);
-    }
-    if is_app_of(chk, h2, name!("Eq.refl")) {
-        return Ok(h1);
-    }
-    let t1 = infer_whnf_d(chk, h1)?;
-    let t2 = infer_whnf_d(chk, h2)?;
-    let (Some((alpha, a, b)), Some((_, _, c))) = (eq_q(chk, t1), eq_q(chk, t2)) else {
-        return decline("simp: mkEqTrans of a non-equality");
-    };
-    let u = get_level(chk, alpha)?;
-    let k = mk_const(chk, name!("Eq.trans"), &[u]);
-    Ok(chk.st.mk_apps(k, &[alpha, a, b, c, h1, h2]))
-}
-
-/// `isRefl? e`: `@Eq.refl α a`'s `a`.
-fn is_refl<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<ExprId> {
-    if is_app_of_arity(chk, e, name!("Eq.refl"), 2) {
-        let (_, a) = chk.spine(e);
-        Some(a[1])
-    } else {
-        None
-    }
-}
-
-/// `Expr.beta f args`
-fn beta<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId, args: &[ExprId]) -> ExprId {
-    crate::beta_rev(chk, f, args, false)
-}
-
-/// `congrArg? e`: `@congrArg α β a b f h`'s `(α, f, h)`, or `congrFun`'s as one.
-fn congr_arg_q<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-) -> Option<(ExprId, ExprId, ExprId)> {
-    if is_app_of_arity(chk, e, name!("congrArg"), 6) {
-        let (_, a) = chk.spine(e);
-        return Some((a[0], a[4], a[5]));
-    }
-    if is_app_of_arity(chk, e, name!("congrFun"), 6) {
-        let (_, a) = chk.spine(e);
-        let (alpha, b, h, x) = (a[0], a[1], a[4], a[5]);
-        // `.forallE `x α (β.beta #[.bvar 0]) .default`
-        let bv = chk.st.mk_bvar(0);
-        let body = beta(chk, b, &[bv]);
-        let xn = name(chk, name!("x"));
-        let alpha2 = chk
-            .st
-            .mk_pi(xn, alpha, body, slean_term::BinderInfo::Default);
-        // `.lam `f α' (.app (.bvar 0) a) .default`
-        let bv0 = chk.st.mk_bvar(0);
-        let app = chk.st.mk_app(bv0, x);
-        let fnm = name(chk, name!("f"));
-        let f2 = chk
-            .st
-            .mk_lam(fnm, alpha2, app, slean_term::BinderInfo::Default);
-        return Some((alpha2, f2, h));
-    }
-    None
-}
-
-/// `mkCongrArg f h`
-fn mk_congr_arg<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId, h: ExprId) -> R<ExprId> {
-    chk.ctx.charge_heartbeats(crate::beats::SIMP_CONGR);
-    if let Some(a) = is_refl(chk, h) {
-        let fa = chk.st.mk_app(f, a);
-        return mk_eq_refl(chk, fa);
-    }
-    if let Some((alpha, f1, h1)) = congr_arg_q(chk, h) {
-        // `.lam `x α (f.beta #[f₁.beta #[.bvar 0]]) .default`
-        let bv = chk.st.mk_bvar(0);
-        let inner = beta(chk, f1, &[bv]);
-        let body = beta(chk, f, &[inner]);
-        let xn = name(chk, name!("x"));
-        let f2 = chk
-            .st
-            .mk_lam(xn, alpha, body, slean_term::BinderInfo::Default);
-        return mk_congr_arg(chk, f2, h1);
-    }
-    let ht = infer_whnf_d(chk, h)?;
-    let ft = infer_whnf_d(chk, f)?;
-    let (Some((alpha, beta_)), Some((_, a, b))) = (arrow_q(chk, ft), eq_q(chk, ht)) else {
-        return decline("simp: mkCongrArg's types");
-    };
-    let u = get_level(chk, alpha)?;
-    let v = get_level(chk, beta_)?;
-    let k = mk_const(chk, name!("congrArg"), &[u, v]);
-    Ok(chk.st.mk_apps(k, &[alpha, beta_, a, b, f, h]))
-}
-
-/// `mkCongrFun h a`
-fn mk_congr_fun<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId, a: ExprId) -> R<ExprId> {
-    chk.ctx.charge_heartbeats(crate::beats::SIMP_CONGR);
-    if let Some(f) = is_refl(chk, h) {
-        let fa = chk.st.mk_app(f, a);
-        return mk_eq_refl(chk, fa);
-    }
-    if let Some((alpha, f1, h1)) = congr_arg_q(chk, h) {
-        // `.lam `x α (f₁.beta #[.bvar 0, a]) .default`
-        let bv = chk.st.mk_bvar(0);
-        let body = beta(chk, f1, &[bv, a]);
-        let xn = name(chk, name!("x"));
-        let f2 = chk
-            .st
-            .mk_lam(xn, alpha, body, slean_term::BinderInfo::Default);
-        return mk_congr_arg(chk, f2, h1);
-    }
-    let ht = infer_whnf_d(chk, h)?;
-    let Some((rho, f, g)) = eq_q(chk, ht) else {
-        return decline("simp: mkCongrFun of a non-equality");
-    };
-    let rho = crate::funinfo::default_whnf(chk, rho)?;
-    let ExprView::Pi(n, alpha, b, _) = chk.st.expr_view(rho) else {
-        return decline("simp: mkCongrFun of non-functions");
-    };
-    let beta2 = chk.st.mk_lam(n, alpha, b, slean_term::BinderInfo::Default);
-    let u = get_level(chk, alpha)?;
-    let ba = chk.st.mk_app(beta2, a);
-    let v = get_level(chk, ba)?;
-    let k = mk_const(chk, name!("congrFun"), &[u, v]);
-    Ok(chk.st.mk_apps(k, &[alpha, beta2, f, g, h, a]))
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1500,7 +1260,7 @@ fn add_extra_args<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, extra: &[ExprId
         None => Ok(Res::of(e)),
         Some(mut p) => {
             for &x in extra {
-                p = mk_congr_fun(chk, p, x)?;
+                p = step_congr_fun(chk, p, x)?;
             }
             Ok(Res {
                 expr: e,
@@ -1521,7 +1281,8 @@ fn update_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, f: ExprId, a: Ex
 
 /// `mkCongrPrefix declName e`
 fn mk_congr_prefix<C: SimpHost>(chk: &mut Checker<'_, C>, decl: NameLit, e: ExprId) -> R<ExprId> {
-    chk.ctx.charge_heartbeats(crate::beats::SIMP_CONGR);
+    chk.ctx
+        .charge_heartbeats(crate::beats::SIMP_CONGR + crate::beats::CONGR);
     let ExprView::App(_, a) = chk.st.expr_view(e) else {
         return decline("simp: congruence prefix of a non-application");
     };
@@ -2268,7 +2029,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         return Ok(Res::of(e_new));
     };
     let h1 = mk_eq_refl(chk, e)?;
-    let proof = congr_core::mk_eq_ndrec(chk, motive, h1, h)?;
+    let proof = mk_eq_nd_rec(chk, motive, h1, h)?;
     Ok(Res {
         expr: e_new,
         proof: Some(proof),
@@ -2446,7 +2207,7 @@ fn try_simp_congr_theorem<C: SimpHost>(
         let p = chk.st.mk_apps(thm, &xs);
         let mut proof = inst(chk, p);
         if is_iff {
-            proof = mk_app_m(chk, name!("propext"), &[proof])?;
+            proof = step_app_m(chk, name!("propext"), &[proof])?;
         }
         if has_assignable_mvar(chk, proof) || has_assignable_mvar(chk, e_new) {
             if s.traces.congr {
@@ -2498,15 +2259,7 @@ fn process_congr_hypothesis<C: SimpHost>(
             }
             let mut proof = get_proof(chk, r)?;
             if is_app_of(chk, body, name!("Iff")) {
-                // `mkIffOfEq proof`
-                proof = if is_app_of_arity(chk, proof, name!("propext"), 3) {
-                    let ExprView::App(_, a) = chk.st.expr_view(proof) else {
-                        unreachable!("an application")
-                    };
-                    a
-                } else {
-                    mk_app_m(chk, name!("Iff.of_eq"), &[proof])?
-                };
+                proof = mk_iff_of_eq(chk, proof)?;
             }
             let l = mk_lambda_fvars(chk, xs, proof, false)?;
             if !crate::defeq::is_def_eq(chk, h, l)? {
@@ -2563,7 +2316,7 @@ fn mk_congr_fun_res<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, a: ExprId) ->
         None => Ok(Res::of(e)),
         Some(h) => Ok(Res {
             expr: e,
-            proof: Some(mk_congr_fun(chk, h, a)?),
+            proof: Some(step_congr_fun(chk, h, a)?),
             cache: true,
         }),
     }
@@ -2574,9 +2327,12 @@ fn mk_congr_res<C: SimpHost>(chk: &mut Checker<'_, C>, r1: Res, r2: Res) -> R<Re
     let e = chk.st.mk_app(r1.expr, r2.expr);
     let p = match (r1.proof, r2.proof) {
         (None, None) => return Ok(Res::of(e)),
-        (Some(h), None) => mk_congr_fun(chk, h, r2.expr)?,
-        (None, Some(h)) => mk_congr_arg(chk, r1.expr, h)?,
-        (Some(h1), Some(h2)) => mk_congr_meta(chk, h1, h2)?,
+        (Some(h), None) => step_congr_fun(chk, h, r2.expr)?,
+        (None, Some(h)) => {
+            chk.ctx.charge_heartbeats(crate::beats::SIMP_CONGR);
+            mk_congr_arg(chk, r1.expr, h)?
+        }
+        (Some(h1), Some(h2)) => mk_congr(chk, h1, h2)?,
     };
     Ok(Res {
         expr: e,
@@ -2612,7 +2368,7 @@ fn visit_fn<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
         return Ok(Res::of(e_new));
     };
     for &a in &args {
-        proof = mk_congr_fun(chk, proof, a)?;
+        proof = step_congr_fun(chk, proof, a)?;
     }
     Ok(Res {
         expr: e_new,
@@ -3004,7 +2760,7 @@ fn visit_app<C: SimpHost>(
 
 /// `(← whnfD (← inferType f)).isArrow`
 fn fn_type_is_arrow<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<bool> {
-    let ty = infer_whnf_d(chk, f)?;
+    let ty = app_builder::infer(chk, f)?;
     Ok(match chk.st.expr_view(ty) {
         ExprView::Pi(_, _, b, _) => !chk.has_loose_bvar(b, 0),
         _ => false,
@@ -3279,69 +3035,6 @@ fn unfold_definition_any<C: SimpHost>(
     C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))
 }
 
-/// `Simp.mkCongr r₁ r₂` (Types.lean): `mkApp`, its proof `Meta.mkCongrFun`/`mkCongrArg`/
-/// `mkCongr` of the proofs there are.
-fn res_mk_congr<C: SimpHost>(chk: &mut Checker<'_, C>, r1: Res, r2: Res) -> R<Res> {
-    let e = chk.st.mk_app(r1.expr, r2.expr);
-    let proof = match (r1.proof, r2.proof) {
-        (None, None) => None,
-        (Some(h), None) => Some(mk_congr_fun(chk, h, r2.expr)?),
-        (None, Some(h)) => Some(mk_congr_arg(chk, r1.expr, h)?),
-        (Some(h1), Some(h2)) => Some(mk_congr_meta(chk, h1, h2)?),
-    };
-    Ok(Res {
-        expr: e,
-        proof,
-        cache: true,
-    })
-}
-
-/// `Simp.mkCongrFun r a` (Types.lean)
-fn res_mk_congr_fun<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, a: ExprId) -> R<Res> {
-    let e = chk.st.mk_app(r.expr, a);
-    let proof = match r.proof {
-        None => None,
-        Some(h) => Some(mk_congr_fun(chk, h, a)?),
-    };
-    Ok(Res {
-        expr: e,
-        proof,
-        cache: true,
-    })
-}
-
-/// `Meta.mkCongr h₁ h₂` (Lean/Meta/AppBuilder.lean)
-fn mk_congr_meta<C: SimpHost>(chk: &mut Checker<'_, C>, h1: ExprId, h2: ExprId) -> R<ExprId> {
-    // `h.isAppOf ``Eq.refl`, then `h.appArg!`
-    let refl = name(chk, name!("Eq.refl"));
-    let refl_arg = |chk: &Checker<'_, C>, h: ExprId| match chk.st.expr_view(h) {
-        ExprView::App(_, a) => {
-            matches!(chk.st.expr_view(chk.st.app_head(h)), ExprView::Const(c, _) if c == refl)
-                .then_some(a)
-        }
-        _ => None,
-    };
-    if let Some(a) = refl_arg(chk, h1) {
-        return mk_congr_arg(chk, a, h2);
-    }
-    if let Some(a) = refl_arg(chk, h2) {
-        return mk_congr_fun(chk, h1, a);
-    }
-    let t1 = infer_whnf_d(chk, h1)?;
-    let t2 = infer_whnf_d(chk, h2)?;
-    let (Some((rho, f, g)), Some((alpha, a, b))) = (eq_q(chk, t1), eq_q(chk, t2)) else {
-        return decline("simp: mkCongr of a non-equality");
-    };
-    let rho = crate::funinfo::default_whnf(chk, rho)?;
-    let Some((_, beta_)) = arrow_q(chk, rho) else {
-        return decline("simp: mkCongr of a dependent function");
-    };
-    let u = get_level(chk, alpha)?;
-    let v = get_level(chk, beta_)?;
-    let k = mk_const(chk, name!("congr"), &[u, v]);
-    Ok(chk.st.mk_apps(k, &[alpha, beta_, f, g, a, b, h1, h2]))
-}
-
 /// `simpMatch e` (Rewrite.lean): with `iota`, `reduceRecMatcher?` at the meta configuration,
 /// then a matcher's discriminants (`simpMatchDiscrs?`), then its equation theorems
 /// (`simpMatchCore`) when the environment has them (`Match.getEquationsFor` would make them
@@ -3415,7 +3108,7 @@ pub fn simp_match_discrs<C: SimpHost>(
     for (i, &arg) in args.iter().enumerate().take(ndiscrs) {
         let no_fwd = i < infos.params.len() && !infos.params[i].has_fwd_deps;
         let simp_it = no_fwd || {
-            let t = infer_whnf_d(chk, r.expr)?;
+            let t = app_builder::infer(chk, r.expr)?;
             arrow_q(chk, t).is_some()
         };
         if simp_it {
@@ -3423,20 +3116,20 @@ pub fn simp_match_discrs<C: SimpHost>(
             if !crate::defeq::eqv(chk, a2.expr, arg) {
                 modified = true;
             }
-            r = res_mk_congr(chk, r, a2)?;
+            r = mk_congr_res(chk, r, a2)?;
         } else {
             let a2 = dsimp(chk, s, arg)?;
             if !crate::defeq::eqv(chk, a2, arg) {
                 modified = true;
             }
-            r = res_mk_congr_fun(chk, r, a2)?;
+            r = mk_congr_fun_res(chk, r, a2)?;
         }
     }
     if !modified {
         return Ok(None);
     }
     for &a in &args[ndiscrs..] {
-        r = res_mk_congr_fun(chk, r, a)?;
+        r = mk_congr_fun_res(chk, r, a)?;
     }
     Ok(Some(r))
 }
@@ -3615,12 +3308,9 @@ fn discharge_ground<C: SimpHost>(
     if !matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == tru) {
         return Ok(None);
     }
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_APP_M);
     let h = get_proof(chk, r)?;
-    // `mkOfEqTrue h`: `eq_true _ h` gives `h` back, else `mkAppM ``of_eq_true #[h]`.
-    if let Some(a) = crate::simp_arith::match_app_meta(chk, h, name!("eq_true"), 2) {
-        return Ok(Some(a[1]));
-    }
-    mk_app_m(chk, name!("of_eq_true"), &[h]).map(Some)
+    mk_of_eq_true(chk, h).map(Some)
 }
 
 /// `simpArith e` as a step (`arith` off: `.continue`).
@@ -4235,12 +3925,9 @@ fn discharge_default<C: SimpHost>(
     if !matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == tru) {
         return Ok(None);
     }
+    chk.ctx.charge_heartbeats(crate::beats::SIMP_APP_M);
     let h = get_proof(chk, r)?;
-    // `mkOfEqTrue h`: `eq_true _ h` gives `h` back, else `mkAppM ``of_eq_true #[h]`.
-    if let Some(a) = crate::simp_arith::match_app_meta(chk, h, name!("eq_true"), 2) {
-        return Ok(Some(a[1]));
-    }
-    mk_app_m(chk, name!("of_eq_true"), &[h]).map(Some)
+    mk_of_eq_true(chk, h).map(Some)
 }
 
 /// `dischargeRfl e`: under `e`'s `∀`s (`forallTelescope`), an equation with a metavariable at
@@ -4324,7 +4011,7 @@ fn synthesize_instance<C: SimpHost>(
 /// `hasAssignableMVar e` (Lean/Meta/HasAssignableMVar.lean): a metavariable at the context's
 /// depth (`MVarId.isAssignable`, whatever its kind: a synthetic opaque one of an outer depth is
 /// not, even under `assignSyntheticOpaque`), or an assignable universe metavariable.
-fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+pub(crate) fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     if !chk.st.expr(e).has_mvar() {
         return false;
     }

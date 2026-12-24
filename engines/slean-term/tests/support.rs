@@ -176,3 +176,66 @@ fn a_range_is_exact_under_any_number_of_binders() {
     }
     b.give_back();
 }
+
+/// spec 014 FR100: a node says whether its term has a free variable of the checker's own, for every kind of term, as a
+/// walk over the term finds it. Somebody else's variable is none, and a row in a file doesn't say it.
+#[test]
+fn a_node_says_whether_its_term_has_an_own_variable() {
+    fn has_own(st: &impl Terms, e: ExprId) -> bool {
+        match st.expr_view(e) {
+            ExprView::FVar(FVarId(i)) => i & FOREIGN_FVAR == 0,
+            ExprView::App(x, y) | ExprView::Lam(_, x, y, _) | ExprView::Pi(_, x, y, _) => {
+                has_own(st, x) || has_own(st, y)
+            }
+            ExprView::Let(_, x, y, z, _) => has_own(st, x) || has_own(st, y) || has_own(st, z),
+            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => has_own(st, x),
+            _ => false,
+        }
+    }
+    let store = Store::new();
+    let mut b = store.builder();
+    let x = b.mk_name_from_dotted("x");
+    let none = b.intern_levels(&[]);
+    let md = b.intern_mdata(KVMap(vec![]));
+    let leaves = [
+        b.mk_fvar(FVarId(3)),
+        b.mk_fvar(FVarId(FOREIGN_FVAR | 3)),
+        b.mk_const(x, none),
+        b.mk_mvar(x),
+        b.mk_bvar(0),
+        b.mk_sort(LevelId::ZERO),
+        b.mk_nat_small(3),
+        b.mk_str_lit("s"),
+    ];
+    let mut terms = leaves.to_vec();
+    let bi = BinderInfo::Default;
+    for turn in [&leaves[..], &leaves[..2]] {
+        for p in terms.clone() {
+            for &q in turn {
+                terms.extend([
+                    b.mk_app(p, q),
+                    b.mk_app(q, p),
+                    b.mk_lam(x, p, q, bi),
+                    b.mk_pi(x, q, p, bi),
+                    b.mk_let(x, p, q, leaves[2], false),
+                    b.mk_let(x, leaves[2], q, p, true),
+                ]);
+            }
+            terms.extend([b.mk_mdata(md, p), b.mk_proj(x, 0, p)]);
+        }
+    }
+    let mut own = 0;
+    for &e in &terms {
+        let n = *b.expr(e);
+        assert_eq!(n.has_own_fvar(), has_own(&b, e), "{:?}", b.expr_view(e));
+        assert!(!n.has_own_fvar() || n.has_fvar());
+        let row = ExprNode::from_le_bytes(&n.to_le_bytes()).expect("a row");
+        assert!(!row.has_own_fvar());
+        own += usize::from(n.has_own_fvar());
+    }
+    assert!(
+        own > 1000 && terms.len() - own > 500,
+        "{own} of {}",
+        terms.len()
+    );
+}

@@ -106,9 +106,7 @@ pub fn is_type_correct(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> MetaResult<T> {
     use crate::meta::basic::MetaOps as _;
     use lean_types::lean::expr::BinderInfo;
-    let is_last = crate::data::vocab::expr::get_app_args(f.clone())
-        .iter()
-        .any(|x| x == a);
+    let is_last = f.get_app_args().iter().any(|x| x == a);
     let arg_desc = if is_last {
         crate::m!(
             "last",

@@ -2,11 +2,9 @@
 //! function with no `congr_simp` constant to use (a free variable, or with `congrConsts` off),
 //! its type and proof made in the arena.
 
-use super::{
-    CongrKind, R, SimpHost, decline, eq_q, get_level, infer_whnf_d, is_app_of, mk_const, mk_eq,
-    mk_eq_refl, open_binder,
-};
+use super::{CongrKind, R, SimpHost, decline, open_binder};
 use crate::Checker;
+use crate::app_builder::{eq_q, mk_app_m, mk_eq, mk_eq_nd_rec, mk_eq_rec, mk_eq_refl};
 use slean_base::name;
 use slean_kernel::walk;
 use slean_term::{
@@ -329,7 +327,7 @@ fn cast_steps<C: SimpHost>(
             // substitution's term with `h' := Subsingleton.elim l r`.
             let (l, r) = (get(&s, l0), get(&s, r0));
             let eq = mk_eq(chk, l, r)?;
-            let h = mk_subsingleton_elim(chk, l, r)?;
+            let h = mk_app_m(chk, name!("Subsingleton.elim"), &[l, r])?;
             // `intro1` names the hypothesis afresh (a macro scope), which the substitution
             // then eliminates.
             C::simp_take_macro_scope(chk);
@@ -435,7 +433,7 @@ fn subst_step<C: SimpHost>(
         mk_eq_rec(chk, motive, minor, e)?
     } else {
         let motive = super::mk_lambda_fvars(chk, &[rhs], goal_ys, false)?;
-        mk_eq_ndrec(chk, motive, minor, e)?
+        mk_eq_nd_rec(chk, motive, minor, e)?
     };
     Ok(chk.st.mk_apps(t, &ys))
 }
@@ -491,86 +489,12 @@ fn mk_proof<C: SimpHost>(
                 let (rhs, ty2) = with_next(chk, ty1)?;
                 let motive = super::mk_lambda_fvars(chk, &[rhs], ty2, false)?;
                 let sub = mk_proof(chk, ty_sub, kinds, i + 1)?;
-                let heq = mk_subsingleton_elim(chk, lhs, rhs)?;
-                let p = mk_eq_ndrec(chk, motive, sub, heq)?;
+                let heq = mk_app_m(chk, name!("Subsingleton.elim"), &[lhs, rhs])?;
+                let p = mk_eq_nd_rec(chk, motive, sub, heq)?;
                 super::mk_lambda_fvars(chk, &[lhs, rhs], p, false)
             }
         }
     })();
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
-}
-
-/// `mkAppM ``Subsingleton.elim #[a, b]`: `@Subsingleton.elim α inst a b` at `a`'s type, its
-/// instance resolved, `b`'s type checked against it (`isDefEq`).
-fn mk_subsingleton_elim<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprId> {
-    let alpha = crate::infer::infer_type(chk, a)?;
-    let u = get_level(chk, alpha)?;
-    let cls = mk_const(chk, name!("Subsingleton"), &[u]);
-    let cls = chk.st.mk_app(cls, alpha);
-    let Some(inst) = C::simp_synth_instance(chk, cls)? else {
-        return decline("simp: Subsingleton.elim without an instance");
-    };
-    let bty = crate::infer::infer_type(chk, b)?;
-    if !crate::defeq::is_def_eq(chk, bty, alpha)? {
-        return decline("simp: Subsingleton.elim's arguments");
-    }
-    let k = mk_const(chk, name!("Subsingleton.elim"), &[u]);
-    Ok(chk.st.mk_apps(k, &[alpha, inst, a, b]))
-}
-
-/// `mkEqNDRec motive h₁ h₂` (Lean/Meta/AppBuilder.lean): `h₁` where `h₂` is an `Eq.refl`, else
-/// `@Eq.ndrec α a motive h₁ b h₂` at the motive's sort (`infer`: `inferType`, `whnfD`).
-pub(super) fn mk_eq_ndrec<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    motive: ExprId,
-    h1: ExprId,
-    h2: ExprId,
-) -> R<ExprId> {
-    mk_eq_rec_core(chk, motive, h1, h2, false)
-}
-
-/// `mkEqRec motive h₁ h₂` (Lean/Meta/AppBuilder.lean): as [`mk_eq_ndrec`], for a motive of two
-/// arguments, `Eq.rec`.
-fn mk_eq_rec<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    motive: ExprId,
-    h1: ExprId,
-    h2: ExprId,
-) -> R<ExprId> {
-    mk_eq_rec_core(chk, motive, h1, h2, true)
-}
-
-fn mk_eq_rec_core<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    motive: ExprId,
-    h1: ExprId,
-    h2: ExprId,
-    dep: bool,
-) -> R<ExprId> {
-    if is_app_of(chk, h2, name!("Eq.refl")) {
-        return Ok(h1);
-    }
-    let hty = infer_whnf_d(chk, h2)?;
-    let Some((alpha, a, b)) = eq_q(chk, hty) else {
-        return decline("simp: mkEqNDRec of a proof that is not an equation");
-    };
-    let u2 = get_level(chk, alpha)?;
-    let mty = infer_whnf_d(chk, motive)?;
-    let op = if dep {
-        name!("Eq.rec")
-    } else {
-        name!("Eq.ndrec")
-    };
-    let codomain = |t| match chk.st.expr_view(t) {
-        ExprView::Pi(_, _, b, _) => Some(b),
-        _ => None,
-    };
-    let body = codomain(mty).and_then(|b| if dep { codomain(b) } else { Some(b) });
-    let Some(ExprView::Sort(u1)) = body.map(|b| chk.st.expr_view(b)) else {
-        let e = crate::Throw::InvalidMotive(op.text(), motive);
-        return crate::error::throw(chk, e);
-    };
-    let k = mk_const(chk, op, &[u1, u2]);
-    Ok(chk.st.mk_apps(k, &[alpha, a, motive, h1, b, h2]))
 }

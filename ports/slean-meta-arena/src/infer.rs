@@ -533,7 +533,8 @@ fn meta_cache<C: ArenaCtx>(
     let m = chk.meter();
     let r = chk.noting_depth(|chk| crate::lean_miss(chk, k))?;
     if !chk.st.expr(r).has_mvar() {
-        let metas = C::lean_infer_insert(chk, e, r);
+        // (Lean's cache has it from here on also where the term names a variable of the engine's own.)
+        let metas = C::lean_infer_insert(chk, e, r) || chk.st.expr(e).has_own_fvar();
         keep_type(chk, &m, e, r, metas);
     }
     Ok(r)
@@ -593,13 +594,20 @@ pub fn matcher_alternatives<C: ArenaCtx>(
 
 /// The generator's names `reduceMatcher?` takes before it reduces `aux` (the matcher's value
 /// applied to its prefix): `inferType auxApp`, then `forallBoundedTelescope auxAppType numAlts`
-/// (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`), where the engine follows Meta's caches.
+/// (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`), where the engine follows Meta's caches. How deep that goes counts towards
+/// `maxRecDepth`, as in Lean, but where it's for the names alone ([`ArenaCtx::infers_for_names`]).
 pub fn matcher_names<C: ArenaCtx>(chk: &mut Checker<'_, C>, aux: ExprId, num_alts: usize) -> R<()> {
     if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
         return Ok(());
     }
-    let ty = infer_type(chk, aux)?;
-    crate::assign::forall_bounded_telescope(chk, ty, num_alts, |_, _, _| Ok(()))
+    let names = |chk: &mut Checker<'_, C>| {
+        let ty = infer_type(chk, aux)?;
+        crate::assign::forall_bounded_telescope(chk, ty, num_alts, |_, _, _| Ok(()))
+    };
+    match chk.ctx.infers_for_names() {
+        true => chk.with_own_depth(chk.max_rec_depth, names),
+        false => names(chk),
+    }
 }
 
 /// The engine's own `inferType` cache, in front of Meta's, which is asked before a type is worked out

@@ -776,9 +776,7 @@ pub(super) fn set_lean_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>
 /// `grind` hands one state from call to call, with what thousands of them found.
 #[derive(Default)]
 pub(super) struct Asked {
-    /// The terms found to have no variable of the engine's binders.
-    pub(super) clean: slean_base::hash::table::FxHashSet<ExprId>,
-    /// Lean's terms for them.
+    /// Lean's terms for the ones asked for.
     pub(super) terms: FxHashMap<ExprId, Expr>,
     /// The parts of the results found to have the question's variables only.
     within: slean_base::hash::table::FxHashSet<ExprId>,
@@ -791,7 +789,7 @@ impl Asked {
         chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         e: ExprId,
     ) -> Option<Expr> {
-        match super::has_local_fvar(chk, e, &mut self.clean) {
+        match chk.st.expr(e).has_own_fvar() {
             true => None,
             false => encode(chk, e, &mut self.terms),
         }
@@ -832,8 +830,17 @@ fn within_question(
     within: &mut slean_base::hash::table::FxHashSet<ExprId>,
 ) -> bool {
     let base = &chk.ctx.arena.base_lctx;
-    let outside = |_, FVarId(i)| !base.contains(&(i & !FOREIGN_FVAR));
-    !super::has_fvar_that(chk, e, within, outside)
+    let mut added = Vec::new();
+    let mut walk: Walk = Walk::new(e);
+    while let Some(x) = walk.next(&chk.st, |x, n| n.has_fvar() && !within.contains(&x)) {
+        if matches!(chk.st.expr_view(x), TExprView::FVar(FVarId(i)) if !base.contains(&(i & !FOREIGN_FVAR)))
+        {
+            return false;
+        }
+        added.push(x);
+    }
+    within.extend(added);
+    true
 }
 
 /// Lean's `cache.find? e` on the cache of the state that Lean's code runs in.
@@ -1067,7 +1074,7 @@ fn call_with<T>(
             let Some((answer, known)) = taken else {
                 return Ok(None);
             };
-            known.assign(chk);
+            assign_known(chk, known);
             Ok(answer)
         }
         // What the closure wrote before it threw stays, as in Lean: an exception puts nothing back
@@ -1201,13 +1208,13 @@ impl Locals {
 /// The values the closure gave the metavariables the engine knows and has not assigned (the
 /// question's, and those declared to Lean before) and the universe metavariables the engine has
 /// not assigned, decoded: Meta keeps a discharger's or a type class search's assignments, and so
-/// does the engine ([`Known::assign`]). `None` where a value does not decode, and the answer is
+/// does the engine ([`assign_known`]). `None` where a value does not decode, and the answer is
 /// refused.
 fn known_assignments(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     mctx: &lean_types::lean::metavar_context::MetavarContext,
     names: &FxHashMap<NameId, ExprId>,
-) -> Option<Known> {
+) -> Option<slean_meta_arena::error::Known> {
     use lean_types::lean::metavar_context::MetavarContextApi as _;
     use slean_meta_arena::ArenaCtx as _;
     let mut exprs = Vec::new();
@@ -1247,7 +1254,11 @@ fn known_assignments(
         };
         levels.push((l, v));
     }
-    Some(Known { exprs, levels })
+    Some(slean_meta_arena::error::Known {
+        exprs,
+        levels,
+        delayed: vec![],
+    })
 }
 
 /// What a call hands over ([`call_with`]).
@@ -1544,23 +1555,19 @@ impl Told {
     }
 }
 
-/// The assignments [`known_assignments`] decoded.
-struct Known {
-    exprs: Vec<(ExprId, ExprId)>,
-    levels: Vec<(slean_term::LevelId, slean_term::LevelId)>,
-}
-
-impl Known {
-    /// Each value given its metavariable in the engine (undone with the engine's own
-    /// assignments when the run backtracks).
-    fn assign(self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) {
-        use slean_meta_arena::ArenaCtx as _;
-        for (m, v) in self.exprs {
-            chk.ctx.mctx_mut().assign_from_lean(m, v);
-        }
-        for (l, v) in self.levels {
-            chk.ctx.mctx_mut().assign_level_from_lean(l, v);
-        }
+/// Each value that [`known_assignments`] decoded, given its metavariable in the engine (undone with the engine's own
+/// assignments when the run backtracks).
+fn assign_known(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    known: slean_meta_arena::error::Known,
+) {
+    use slean_meta_arena::ArenaCtx as _;
+    let mctx = chk.ctx.mctx_mut();
+    for (m, v) in known.exprs {
+        mctx.assign_from_lean(m, v);
+    }
+    for (l, v) in known.levels {
+        mctx.assign_level_from_lean(l, v);
     }
 }
 

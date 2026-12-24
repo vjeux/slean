@@ -13,6 +13,7 @@ use crate::defeq::{
     is_expr_def_eq_aux,
 };
 use crate::synth::{open_binders, scoped};
+use crate::trace::Approx;
 use crate::{ArenaCtx, beta_rev, decline, inst};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_kernel::walk::Walk;
@@ -867,6 +868,27 @@ fn fo_approx_aux<C: ArenaCtx>(
     }
 }
 
+/// Notes a line of the approximations' traces, with the values that `args` and `v` show now.
+fn trace_approx<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    step: Approx,
+    mvar: ExprId,
+    args: &[ExprId],
+    v: ExprId,
+) {
+    if C::defeq_tracing(chk) {
+        let args = args.iter().map(|&a| crate::inst_shown(chk, a)).collect();
+        let val = crate::inst_shown(chk, v);
+        let ev = crate::trace::DefEqTraceEvent::Approx {
+            step,
+            mvar,
+            args,
+            val,
+        };
+        C::defeq_trace_push(chk, ev);
+    }
+}
+
 /// `processAssignmentFOApprox mvar args v`
 fn fo_approx<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
@@ -879,17 +901,8 @@ fn fo_approx<C: ArenaCtx>(
         if !chk.ctx.config().fo_approx {
             return Ok(false);
         }
+        trace_approx(chk, Approx::FirstOrder, mvar, args, v);
         v = head_beta(chk, v);
-        if C::defeq_tracing(chk) {
-            C::defeq_trace_push(
-                chk,
-                crate::trace::DefEqTraceEvent::FoApprox {
-                    mvar,
-                    args: args.to_vec(),
-                    val: v,
-                },
-            );
-        }
         if check_point(chk, |chk| fo_approx_aux(chk, mvar, args, v))? {
             return Ok(true);
         }
@@ -1012,7 +1025,10 @@ fn assign_const<C: ArenaCtx>(
         let v = mk_lambda_fvars_with_let_deps(chk, xs, v)?;
         match check_assignment(chk, idx, mvar, &[], v)? {
             Checked::Fail => Ok(false),
-            Checked::Ok(v) => check_types_and_assign(chk, mvar, v),
+            Checked::Ok(v) => {
+                trace_approx(chk, Approx::Assign, mvar, &[], v);
+                check_types_and_assign(chk, mvar, v)
+            }
         }
     })
 }
@@ -1029,18 +1045,9 @@ fn process_const_approx<C: ArenaCtx>(
 ) -> R<bool> {
     let d = &chk.ctx.mctx().decls()[idx];
     let (ty, num_scope_args) = (d.ty, d.num_scope_args as usize);
+    trace_approx(chk, Approx::Const, mvar, args, v);
     if num_scope_args != args.len() && !chk.ctx.config().const_approx {
         return Ok(false);
-    }
-    if C::defeq_tracing(chk) {
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::ConstApprox {
-                mvar,
-                args: args.to_vec(),
-                val: v,
-            },
-        );
     }
     if pattern_prefix == 0 {
         return assign_const(chk, idx, mvar, args.len(), v);
@@ -1058,6 +1065,7 @@ fn process_const_approx<C: ArenaCtx>(
         // `go`: on a failure (`cont`), the last argument of the prefix moves into the value.
         let mut w = mk_lambda_fvars_with_let_deps(chk, xs, v)?;
         loop {
+            trace_approx(chk, Approx::Prefix, mvar, &prefix, w);
             if let Checked::Ok(w_new) = check_assignment(chk, idx, mvar, &prefix, w)? {
                 let w_new = mk_lambda_fvars_with_let_deps(chk, &prefix, w_new)?;
                 let ok = if prefix.iter().any(|&a| in_mvar_lctx(chk, idx, a)) {

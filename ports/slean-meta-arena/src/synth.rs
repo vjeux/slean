@@ -26,7 +26,7 @@ use slean_kernel::level::LevelOps as _;
 use slean_kernel::walk;
 use slean_term::TermsMut as _;
 use slean_term::{
-    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, NatValue, Natural,
+    BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, NatValue,
     Terms as _,
 };
 
@@ -75,21 +75,16 @@ pub enum InstanceVal {
     /// A local instance's free variable.
     Local(ExprId),
     /// A global instance's constant at fresh universe metavariables. v4.36 makes them when
-    /// `getInstances` finds the candidate, and the names they take count; here their names are
-    /// taken then (the generator's `prefix`, indices `base..base + num_levels`, at `depth`) and
-    /// the metavariables made when the resolution tries the candidate: most candidates are never
-    /// tried, and nothing outside a try reads them.
+    /// `getInstances` finds the candidate, and the names and numbers they take count; here these are
+    /// taken then and the metavariables made when the resolution tries the candidate: most candidates
+    /// are never tried, and nothing outside a try reads them.
     Global {
         /// The instance.
         name: NameId,
-        /// The generator's prefix the names were taken under.
-        prefix: NameId,
-        /// The first name's index.
-        base: Natural,
+        /// What was taken for the first one.
+        first: crate::ReservedLevel,
         /// The instance's universe parameters, one metavariable (and name) each.
         num_levels: u32,
-        /// The metavariable context's depth then.
-        depth: u32,
     },
 }
 
@@ -101,20 +96,12 @@ impl Instance {
             InstanceVal::Local(e) => e,
             InstanceVal::Global {
                 name,
-                prefix,
-                ref base,
+                ref first,
                 num_levels,
-                depth,
             } => {
+                let mctx = chk.ctx.mctx_mut();
                 let ls: Vec<LevelId> = (0..num_levels)
-                    .map(|j| {
-                        chk.ctx.mctx_mut().mk_reserved_level_mvar_in(
-                            &mut chk.st,
-                            prefix,
-                            &(base + Natural::from(j)),
-                            depth,
-                        )
-                    })
+                    .map(|j| mctx.mk_reserved_level_mvar_in(&mut chk.st, first.after(j)))
                     .collect();
                 let ls = chk.st.intern_levels(&ls);
                 chk.st.mk_const(name, ls)
@@ -1156,19 +1143,16 @@ fn instances_of<C: SynthHost>(
         // `e.val.updateConst! (← us.mapM (fun _ => mkFreshLevelMVar))`, for each candidate now:
         // the names now, the metavariables when the candidate is tried ([`Instance::make`]).
         let mut out: Vec<Instance> = Vec::with_capacity(entries.len());
-        let (prefix, depth) = (chk.ctx.mctx().ngen.prefix, chk.ctx.mctx().depth);
         for e in entries {
             if C::instance_hidden(chk, e.name) {
                 continue;
             }
-            let base = chk.ctx.mctx_mut().reserve_names(e.num_levels);
+            let first = chk.ctx.mctx_mut().reserve_levels(e.num_levels);
             out.push(Instance {
                 val: InstanceVal::Global {
                     name: e.name,
-                    prefix,
-                    base,
+                    first,
                     num_levels: e.num_levels,
-                    depth,
                 },
                 synth_order: e.synth_order,
             });
@@ -1544,6 +1528,15 @@ fn with_mctx<C: ArenaCtx, T>(
 ) -> R<T> {
     chk.ctx.mctx_mut().switch_to(mctx);
     k(chk)
+}
+
+/// `generate`'s message, "apply {inst} to {ty}", as it's shown now: Lean makes it when the step is done, in the metavariable
+/// context that the step left.
+fn apply_event<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> SynthTraceEvent {
+    SynthTraceEvent::ApplyEnter {
+        inst: crate::inst_shown(chk, e),
+        ty: crate::inst(chk, ty),
+    }
 }
 
 impl Synth {
@@ -1961,13 +1954,10 @@ impl Synth {
         let g_mctx = self.generator_stack[top].mctx.clone();
         let tr_pos = if C::tracing(chk) {
             with_mctx(chk, &g_mctx, |chk| {
-                let inst_e = inst.make(chk);
-                let t = crate::infer::infer_type(chk, mvar)?;
-                let ty = crate::inst(chk, t);
-                Ok(Some(C::trace_push(
-                    chk,
-                    SynthTraceEvent::ApplyEnter { inst: inst_e, ty },
-                )))
+                let inst = inst.make(chk);
+                let ty = crate::infer::infer_type(chk, mvar)?;
+                let ev = apply_event(chk, inst, ty);
+                Ok(Some((C::trace_push(chk, ev), inst)))
             })?
         } else {
             None
@@ -1984,16 +1974,12 @@ impl Synth {
             });
             if let Some((mctx, subgoals)) = resolved {
                 applied_ok = true;
-                if let Some(pos) = tr_pos {
-                    let ty = with_mctx(chk, &mctx, |chk| {
-                        let t = crate::infer::infer_type(chk, mvar)?;
-                        Ok(crate::inst(chk, t))
+                if let Some((pos, inst)) = tr_pos {
+                    let ev = with_mctx(chk, &mctx, |chk| {
+                        let ty = crate::infer::infer_type(chk, mvar)?;
+                        Ok(apply_event(chk, inst, ty))
                     })?;
-                    C::trace_patch(chk, pos, |ev| {
-                        if let SynthTraceEvent::ApplyEnter { ty: old_ty, .. } = ev {
-                            *old_ty = ty;
-                        }
-                    });
+                    C::trace_patch(chk, pos, |old| *old = ev);
                 }
                 self.consume(
                     chk,
@@ -2774,7 +2760,7 @@ pub(crate) fn mentions_checker_fvar<C: ArenaCtx>(
         return true;
     }
     let own = |x| matches!(chk.st.expr_view(x), ExprView::FVar(FVarId(i)) if checker(i));
-    walk::find(&chk.st, e, |_, n| n.has_fvar(), own)
+    walk::find(&chk.st, e, |_, n| n.has_own_fvar(), own)
 }
 
 /// `SynthNorm.normalizeContext?` on the arena: the free-variable-normalized cache context of a
