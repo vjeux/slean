@@ -6405,9 +6405,9 @@ fn enter_session(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, at: &Sess
 }
 
 /// `k` run where `realizeValue` runs its action, for a constant of realization context `rc`
-/// (`local`: this file's): with a fresh `Meta.Context` (Lean's default configuration and no custom
-/// `canUnfold?` predicate) on the context's environment and options. What the question decoded and
-/// found in its own is put aside; what `k` does is kept for the next one's.
+/// (`local`: this file's): with a fresh `Core.Context` and `Meta.Context` (at depth 0, Lean's default
+/// configuration and no custom `canUnfold?` predicate) on the context's environment and options. What the
+/// question decoded and found in its own is put aside; what `k` does is kept for the next one's.
 fn in_realization<'c, T>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'c>>,
     rc: &lean_types::lean::environment::RealizationContext,
@@ -6446,7 +6446,7 @@ fn in_realization<'c, T>(
             let kept = continue_session(chk, prev);
             let mut known = known.filter(|_| kept).unwrap_or_default();
             take_facts(chk, &mut known);
-            let r = k(chk);
+            let r = chk.with_own_depth(crate::meta::realize::MAX_REC_DEPTH, k);
             let own = GlueSession::take(chk);
             let loaded = slean_kernel_lean::nbe_bridge::swap_meta_locals(locals);
             own.tables.session_locals.borrow_mut().extend(loaded);

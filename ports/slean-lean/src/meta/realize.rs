@@ -164,6 +164,9 @@ fn realize_value_unreachable<T>(line: u32, col: u32) -> MetaResult<T> {
     )
 }
 
+/// How deep a realization may go, whatever `maxRecDepth` says: `Core.Context.maxRecDepth`'s default.
+pub(super) const MAX_REC_DEPTH: u32 = 1000;
+
 /// The Core context `realizeValue` and `realizeConst` hand to their realization:
 /// `{ fileName, fileMap, initHeartbeats }`, every other field at `Core.Context`'s default.
 fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context {
@@ -182,7 +185,7 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
         file_name,
         file_map,
         opts.clone(),
-        Nat::small(1000),
+        Nat::small(MAX_REC_DEPTH as usize),
         lean_types::init::prelude::Name::anonymous(),
         lean_types::List::nil(),
         init_heartbeats,
