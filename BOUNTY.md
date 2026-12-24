@@ -28,3 +28,4 @@ If `slean` accepts some other false statement, prove its negation in the same fi
 - **Latest release only:** must reproduce on the latest published `slean` release against the exact matching official Lean 4 version (`v4.33.1`–`v4.37.0`) with default flags.
 - **One bounty per distinct root cause:** first valid report of each distinct root cause wins, capped at **20 bugs ($2,000 total)**. Maintainer has final say on root-cause deduplication.
 - **How to claim:** open a GitHub issue on [vjeux/slean](https://github.com/vjeux/slean/issues) with `slean --version`, `lean --version`, the standalone `.lean` file, the exact command run, and both outputs.
+- **Payment methods:** payouts can be made via USDC (Base, Ethereum, or preferred chain), PayPal, Wise, or bank transfer.
