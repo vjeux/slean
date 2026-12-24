@@ -1,42 +1,123 @@
 //! Opt-in trace event recording for native `SynthInstance`, `isDefEq`, and `isLevelDefEq`
 //! (spec 023 FR36, FR79). Zero cost when tracing is disabled: callers guard every push behind a
-//! single predicted `false` check (`ArenaCtx::defeq_tracing` / `SynthHost::tracing`).
+//! single predicted `false` check (`ArenaCtx::traces` / `SynthHost::tracing`).
 
 use crate::app_builder::Of;
 use crate::level::LevelTraceEvent;
 use crate::synth::{SynthTraceEvent, SynthTraceOutcome};
-use crate::{Stop, Transparency};
+use crate::{ArenaCtx, Checker, R, Stop, Transparency};
 use slean_term::{ExprId, NameId};
 
-/// Which side(s) of a `Meta.isDefEq.delta` step unfolded.
+/// The trace classes of `isDefEq`'s lines and nodes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DeltaUnfoldKind {
+pub enum Class {
+    /// `Meta.isDefEq`
+    IsDefEq,
+    /// `Meta.isDefEq.cache`
+    Cache,
+    /// `Meta.isDefEq.eta.struct`
+    EtaStruct,
+    /// `Meta.isDefEq.onFailure`
+    OnFailure,
+    /// `Meta.isDefEq.hint`
+    Hint,
+    /// `Meta.isDefEq.stuck`
+    Stuck,
+    /// `Meta.isDefEq.stuckMVar`
+    StuckMVar,
+    /// `Meta.isDefEq.transparency`
+    Transparency,
+    /// `Meta.isDefEq.delta`
+    Delta,
     /// `Meta.isDefEq.delta.unfoldLeft`
-    Left,
+    UnfoldLeft,
     /// `Meta.isDefEq.delta.unfoldRight`
-    Right,
+    UnfoldRight,
     /// `Meta.isDefEq.delta.unfoldLeftRight`
-    LeftRight,
+    UnfoldLeftRight,
+    /// `Meta.isDefEq.foApprox`
+    FoApprox,
+    /// `Meta.isDefEq.constApprox`
+    ConstApprox,
+    /// `Meta.isDefEq.assign`
+    Assign,
+    /// `Meta.isDefEq.assign.checkTypes`
+    CheckTypes,
+    /// `Meta.isDefEq.assign.beforeMkLambda`
+    BeforeMkLambda,
+    /// `Meta.isDefEq.assign.typeError`
+    TypeError,
+    /// `Meta.isDefEq.assign.occursCheck`
+    OccursCheck,
+    /// `Meta.isDefEq.assign.outOfScopeFVar`
+    OutOfScopeFVar,
+    /// `Meta.isDefEq.assign.readOnlyMVarWithBiggerLCtx`
+    ReadOnlyMVar,
+    /// `diagnostics`
+    Diagnostics,
 }
 
-/// Which line of [`DefEqTraceEvent::Approx`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Approx {
-    /// `processAssignmentFOApprox`'s: `trace[Meta.isDefEq.foApprox] "{mvar} {args} := {val}"`
-    FirstOrder,
-    /// `processConstApprox`'s: `trace[Meta.isDefEq.constApprox] "{mvar} {args} := {val}"`
-    Const,
-    /// Its `go`'s, of the arguments that it still abstracts: `trace[Meta.isDefEq] "processConstApprox.go {mvar} {args} := {val}"`
-    Prefix,
-    /// `assignConst`'s, which names no argument: `trace[Meta.isDefEq.constApprox] "{mvar} := {val}"`
-    Assign,
+impl Class {
+    /// All of them.
+    pub const ALL: [Class; 22] = [
+        Class::IsDefEq,
+        Class::Cache,
+        Class::EtaStruct,
+        Class::OnFailure,
+        Class::Hint,
+        Class::Stuck,
+        Class::StuckMVar,
+        Class::Transparency,
+        Class::Delta,
+        Class::UnfoldLeft,
+        Class::UnfoldRight,
+        Class::UnfoldLeftRight,
+        Class::FoApprox,
+        Class::ConstApprox,
+        Class::Assign,
+        Class::CheckTypes,
+        Class::BeforeMkLambda,
+        Class::TypeError,
+        Class::OccursCheck,
+        Class::OutOfScopeFVar,
+        Class::ReadOnlyMVar,
+        Class::Diagnostics,
+    ];
+
+    /// Its place in a set of them.
+    pub const fn bit(self) -> u32 {
+        1 << self as u32
+    }
+}
+
+/// A piece of what a line or a node says.
+#[derive(Clone, Debug)]
+pub enum Piece {
+    /// The text between two others.
+    Text(&'static str),
+    /// A term.
+    Term(ExprId),
+    /// An array of terms.
+    Terms(Vec<ExprId>),
+    /// A term on a line of its own (`indentExpr`).
+    Indented(ExprId),
+    /// A name.
+    Name(NameId),
+    /// A number.
+    Number(usize),
 }
 
 /// One trace event recorded inside `slean-meta-arena::defeq` / `assign` when `trace.Meta.isDefEq*`
 /// is enabled (spec 023 FR79).
 #[derive(Clone, Debug)]
 pub enum DefEqTraceEvent {
-    /// `withTraceNodeBefore `Meta.isDefEq` (`"{t} =?= {s}"`).
+    /// `trace[class] "…"`
+    Line(Class, Vec<Piece>),
+    /// `withTraceNodeBefore class "…"`: what comes until its [`DefEqTraceEvent::End`] is in it.
+    NodeBefore(Class, Vec<Piece>),
+    /// `withTraceNode class`: a node whose end says what it says.
+    Node(Class),
+    /// `isExprDefEqAuxImpl`'s node, `withTraceNodeBefore `Meta.isDefEq` (`"{t} =?= {s}"`).
     Enter {
         /// Left-hand term.
         t: ExprId,
@@ -45,168 +126,11 @@ pub enum DefEqTraceEvent {
         /// Active transparency (printed when `trace.Meta.isDefEq.printTransparency` is true).
         transparency: Transparency,
     },
-    /// Matching exit of [`DefEqTraceEvent::Enter`].
-    Exit {
-        /// Boolean or stuck outcome.
-        outcome: SynthTraceOutcome,
-    },
-    /// `withTraceNodeBefore `Meta.isDefEq.onFailure` (`"{t} =?= {s}"`).
-    OnFailureEnter {
-        /// Left-hand term.
-        t: ExprId,
-        /// Right-hand term.
-        s: ExprId,
-    },
-    /// Matching exit of [`DefEqTraceEvent::OnFailureEnter`].
-    OnFailureExit {
-        /// Boolean or stuck outcome.
-        outcome: SynthTraceOutcome,
-    },
-    /// `withTraceNodeBefore `Meta.isDefEq.delta` (`"{t} =?= {s}"`).
-    DeltaEnter {
-        /// Left-hand term.
-        t: ExprId,
-        /// Right-hand term.
-        s: ExprId,
-    },
-    /// Matching exit of [`DefEqTraceEvent::DeltaEnter`].
-    DeltaExit {
-        /// Boolean or stuck outcome.
-        outcome: SynthTraceOutcome,
-    },
-    /// `trace[Meta.isDefEq.delta.unfold*] "{name}"`.
-    DeltaUnfold {
-        /// Which side(s) unfolded.
-        kind: DeltaUnfoldKind,
-        /// Constant name unfolded.
-        name: NameId,
-    },
-    /// `withTraceNodeBefore `Meta.isDefEq.assign` (`"{lhs} := {rhs}"`).
-    AssignEnter {
-        /// Metavariable application on the left-hand side.
-        lhs: ExprId,
-        /// Value expression on the right-hand side.
-        rhs: ExprId,
-    },
-    /// Matching exit of [`DefEqTraceEvent::AssignEnter`].
-    AssignExit {
-        /// Boolean or stuck outcome.
-        outcome: SynthTraceOutcome,
-    },
-    /// `trace[Meta.isDefEq.assign.beforeMkLambda] "{mvar} {args} := {val}"`.
-    BeforeMkLambda {
-        /// Head metavariable.
-        mvar: ExprId,
-        /// Pattern free-variable arguments.
-        args: Vec<ExprId>,
-        /// Checked value before `mkLambdaFVars`.
-        val: ExprId,
-    },
-    /// `trace[Meta.isDefEq.assign.typeError] "{mvar} := {val}"`.
-    AssignTypeError {
-        /// Head metavariable.
-        mvar: ExprId,
-        /// Candidate lambda value that failed `isTypeCorrect`.
-        val: ExprId,
-    },
-    /// `withTraceNodeBefore `Meta.isDefEq.assign.checkTypes` (`"({mvar} : {mvar_ty}) := ({val} : {val_ty})"`).
-    CheckTypesEnter {
-        /// Metavariable being assigned.
-        mvar: ExprId,
-        /// Metavariable's type.
-        mvar_ty: ExprId,
-        /// Candidate value.
-        val: ExprId,
-        /// Candidate value's type.
-        val_ty: ExprId,
-    },
-    /// Matching exit of [`DefEqTraceEvent::CheckTypesEnter`].
-    CheckTypesExit {
-        /// Boolean or stuck outcome.
-        outcome: SynthTraceOutcome,
-    },
-    /// `trace[Meta.isDefEq.cache] "cache hit '{result}' for {t} =?= {s}"`, and `"cache {result} for …"` of what is put there.
-    Cache {
-        /// The answer was there.
-        found: bool,
-        /// The answer.
-        result: bool,
-        /// Left-hand term.
-        t: ExprId,
-        /// Right-hand term.
-        s: ExprId,
-    },
-    /// `trace[Meta.isDefEq.transparency] "raising transparency {from} → implicit"`.
-    TransparencyBump {
-        /// Transparency before raising to `Implicit`.
-        from: Transparency,
-    },
-    /// `trace[Meta.isDefEq] "{t} [assignable|nonassignable] =?= {s} [assignable|nonassignable]"`.
-    MVarPair {
-        /// Left-hand expression.
-        t: ExprId,
-        /// Whether `t`'s head metavariable is assignable.
-        t_assign: bool,
-        /// Right-hand expression.
-        s: ExprId,
-        /// Whether `s`'s head metavariable is assignable.
-        s_assign: bool,
-    },
-    /// `trace[Meta.isDefEq.stuck] "{t} =?= {s}"`.
-    Stuck {
-        /// Left-hand expression.
-        t: ExprId,
-        /// Right-hand expression.
-        s: ExprId,
-    },
-    /// `trace[Meta.isDefEq.stuckMVar] "found stuck MVar {mvar} : {ty}"`.
-    StuckMVar {
-        /// Stuck metavariable expression.
-        mvar: ExprId,
-        /// Its type.
-        ty: ExprId,
-    },
-    /// A line of `processAssignment`'s approximations, with the terms as they're shown there.
-    Approx {
-        /// Which line.
-        step: Approx,
-        /// Head metavariable.
-        mvar: ExprId,
-        /// Spine arguments.
-        args: Vec<ExprId>,
-        /// Target value.
-        val: ExprId,
-    },
-    /// `trace[Meta.isDefEq.hint] "{t} =?= {s}"`.
-    HintQuery {
-        /// Left-hand term.
-        t: ExprId,
-        /// Right-hand term.
-        s: ExprId,
-    },
-    /// `withTraceNode `Meta.isDefEq.hint` (`"hint {name} at {t} =?= {s}"`).
-    HintCandEnter {
-        /// Hint declaration name.
-        name: NameId,
-        /// Left-hand term.
-        t: ExprId,
-        /// Right-hand term.
-        s: ExprId,
-    },
-    /// `trace[Meta.isDefEq.hint] "{name} succeeded, applying constraints"`.
-    HintSucceeded {
-        /// Hint declaration name.
-        name: NameId,
-    },
-    /// Matching exit of [`DefEqTraceEvent::HintCandEnter`].
-    HintCandExit {
-        /// Whether the hint candidate succeeded.
-        ok: bool,
-        /// Post-body instantiated left-hand term (for `withTraceNode`'s post-body header).
-        t: ExprId,
-        /// Post-body instantiated right-hand term.
-        s: ExprId,
-    },
+    /// The end of the innermost of these nodes, and what a [`DefEqTraceEvent::Node`] says.
+    End(SynthTraceOutcome, Vec<Piece>),
+    /// A `withTraceNodeBefore` that an exception ended before it had made what the node says. It takes the lines away that the
+    /// enclosing node has by then (`getResetTraces`), and only a node that is made gives them back.
+    Lost,
     /// The local context of what comes until the matching [`DefEqTraceEvent::BindingExit`]: the question's, and these
     /// variables that the engine opened, each with its name and type.
     BindingEnter {
@@ -215,6 +139,84 @@ pub enum DefEqTraceEvent {
     },
     /// Matching exit of [`DefEqTraceEvent::BindingEnter`].
     BindingExit,
+}
+
+/// `trace[class] "…"`, where something is traced.
+pub fn line<C: ArenaCtx, const N: usize>(
+    chk: &mut Checker<'_, C>,
+    class: Class,
+    pieces: impl FnOnce() -> [Piece; N],
+) {
+    if C::traces(chk, class) {
+        let pieces = shown(chk, pieces());
+        C::defeq_trace_push(chk, DefEqTraceEvent::Line(class, pieces));
+    }
+}
+
+/// `withTraceNodeBefore class "…" k`
+pub fn node<C: ArenaCtx, const N: usize>(
+    chk: &mut Checker<'_, C>,
+    class: Class,
+    pieces: impl FnOnce() -> [Piece; N],
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
+) -> R<bool> {
+    let traced = C::traces(chk, class);
+    if traced {
+        let pieces = shown(chk, pieces());
+        C::defeq_trace_push(chk, DefEqTraceEvent::NodeBefore(class, pieces));
+    }
+    let r = k(chk);
+    if traced {
+        C::defeq_trace_push(chk, DefEqTraceEvent::End(outcome(&r), vec![]));
+    }
+    r
+}
+
+/// `withTraceNode class (fun _ => "…") k`: what the node says is made once `k` is done.
+pub fn node_after<C: ArenaCtx, const N: usize>(
+    chk: &mut Checker<'_, C>,
+    class: Class,
+    pieces: impl FnOnce() -> [Piece; N],
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
+) -> R<bool> {
+    let traced = C::traces(chk, class);
+    if traced {
+        C::defeq_trace_push(chk, DefEqTraceEvent::Node(class));
+    }
+    let r = k(chk);
+    if traced {
+        let pieces = shown(chk, pieces());
+        C::defeq_trace_push(chk, DefEqTraceEvent::End(outcome(&r), pieces));
+    }
+    r
+}
+
+/// How a node ends whose computation answers `r`.
+pub(crate) fn outcome(r: &R<bool>) -> SynthTraceOutcome {
+    match r {
+        Ok(true) => SynthTraceOutcome::Ok,
+        Ok(false) => SynthTraceOutcome::Fail,
+        Err(_) => SynthTraceOutcome::Stuck,
+    }
+}
+
+/// `pieces`, their terms as a message shows them now: with the metavariables' values.
+fn shown<C: ArenaCtx, const N: usize>(
+    chk: &mut Checker<'_, C>,
+    mut pieces: [Piece; N],
+) -> Vec<Piece> {
+    for piece in &mut pieces {
+        match piece {
+            Piece::Term(e) | Piece::Indented(e) => *e = crate::inst_shown(chk, *e),
+            Piece::Terms(es) => {
+                for e in es {
+                    *e = crate::inst_shown(chk, *e);
+                }
+            }
+            Piece::Text(_) | Piece::Name(_) | Piece::Number(_) => {}
+        }
+    }
+    pieces.into()
 }
 
 /// What `mkAppM` and `mkAppOptM` trace (`withAppBuilderTrace`).
