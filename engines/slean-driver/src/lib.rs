@@ -123,6 +123,7 @@ pub fn library_setup() {
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
         slean_frontend::set_up();
+        slean_base::natives::note_initializers();
         // The program's own code.
         slean_base::natives::note_foreign_code();
     });

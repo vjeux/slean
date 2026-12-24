@@ -7,7 +7,7 @@
 
 #![allow(clippy::missing_safety_doc)]
 
-use crate::name::{IrPhases, Name, module_init_fn_name};
+use crate::name::{IrPhases, Name, initialized_by, module_init_fn_name};
 use slean_base::sync::OnceLock;
 use slean_base::toolchain::Toolchain;
 use slean_os::objects;
@@ -401,15 +401,17 @@ pub fn hidden_by(exact: &[String], prefixes: &[String], name: &str) -> bool {
 /// Whether [`hide_symbols`] hides `name` (and no [`reveal_package`] revealed it since), or
 /// [`hide_from_runs`] from the code running here.
 pub fn is_hidden(name: &str) -> bool {
-    HIDDEN.get().is_some_and(|h| h.hides(name))
-        && !REVEALED
-            .read()
-            .unwrap_or_else(|e| e.into_inner())
-            .iter()
-            .any(|(exact, prefixes)| hidden_by(exact, prefixes, name))
+    HIDDEN.get().is_some_and(|h| h.hides(name)) && !is_revealed(name)
         || FROM_RUNS
             .get()
             .is_some_and(|(h, in_a_run)| in_a_run() && h.hides(name))
+}
+
+/// Whether `name` is of a package that [`reveal_package`] revealed.
+fn is_revealed(name: &str) -> bool {
+    let revealed = REVEALED.read().unwrap_or_else(|e| e.into_inner());
+    let of = |(exact, prefixes): &(Vec<_>, Vec<_>)| hidden_by(exact, prefixes, name);
+    revealed.iter().any(of)
 }
 
 /// The names of package `p`'s compiled code that a tool hides (spec 004 FR26): its modules'
@@ -936,9 +938,21 @@ pub fn file_of(p: *const c_void) -> Option<PathBuf> {
 }
 
 /// spec 003 FR25: the initializer `name` of a module, by the same rule: the module `cadical` has the name
-/// of CaDiCaL's initializer.
+/// of CaDiCaL's initializer. None that slean's library alone has, of a module that the program isn't linked with (spec 035
+/// FR33): then no code of that module is found either ([`Object::with`]).
 pub fn lookup_initializer(name: &str) -> *mut c_void {
-    unless_only_sleans(name, lookup_symbol(name))
+    let p = unless_only_sleans(name, lookup_symbol(name));
+    match is_own(p) && is_of_no_module_here(name, p) && !is_revealed(name) {
+        true => std::ptr::null_mut(),
+        false => p,
+    }
+}
+
+/// Whether slean's initializer `name`, at `p`, is of a module that this program isn't linked with
+/// ([`slean_base::natives::note_initializers`]). (A module whose initializer has nothing to do is whoever's asks for it.)
+fn is_of_no_module_here(name: &str, p: *mut c_void) -> bool {
+    slean_base::natives::is_no_part_of_the_program(|| Some(initialized_by(name)?.to_string()))
+        && p != lookup_symbol("slean_noop_module_initializer")
 }
 
 /// Loads the Lean runtime (and all of Lean's compiled code) from `libleanshared` of `toolchain`, globally, so

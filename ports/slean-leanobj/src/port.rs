@@ -239,6 +239,7 @@ pub unsafe fn run_runtime(
         note_deferred();
         return io_ok();
     }
+    slean_base::natives::note_initialized(module);
     if let Some(err) = with_init_module(module, || body(builtin)) {
         return err;
     }
@@ -267,6 +268,7 @@ pub unsafe fn run_meta(
     if let Some(err) = unsafe { run_all(imports, builtin) } {
         return err;
     }
+    slean_base::natives::note_initialized(module);
     if let Some(err) = with_init_module(module, || body(builtin)) {
         return err;
     }
