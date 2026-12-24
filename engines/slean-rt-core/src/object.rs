@@ -1851,6 +1851,69 @@ impl Owned {
     }
 }
 
+/// The second half of a name's header ([`header_rest`]): 32 bytes, for two objects (the prefix and the last component) and the
+/// hash, and which of them it is, a `Name.str` or a `Name.num`.
+const NAME_STR: u32 = 32 | 2 << 16 | 1 << 24;
+const NAME_NUM: u32 = 32 | 2 << 16 | 2 << 24;
+
+/// The second half of an object's header: its size, how many objects it has, and its kind.
+///
+/// # Safety
+/// `o` is a live object.
+#[inline(always)]
+unsafe fn header_rest(o: *mut lean_object) -> u32 {
+    // SAFETY: the caller's contract; a header is two words of 32 bits.
+    unsafe { *(o as *const u32).add(1) }
+}
+
+/// The answer that two objects' headers give, which are compared as names; `None` where both are names of one kind. A name is
+/// never the same as something else, which a module's file can have in its place (spec 003 FR31), and nothing of that is read.
+///
+/// # Safety
+/// Each is a scalar or a live object.
+#[inline(always)]
+unsafe fn by_headers(n1: *mut lean_object, n2: *mut lean_object) -> Option<u8> {
+    if n1 == n2 {
+        return Some(1);
+    }
+    if lean_is_scalar(n1) || lean_is_scalar(n2) {
+        return Some(0);
+    }
+    // SAFETY: the caller's contract: both are objects.
+    let (kind, other) = unsafe { (header_rest(n1), header_rest(n2)) };
+    let names = kind == other && (kind == NAME_STR || kind == NAME_NUM);
+    (!names).then_some(0)
+}
+
+/// Whether two names of one kind that have one hash are the same, part by part. (Out of line, so that who compares two with
+/// different hashes, as nearly everybody does, saves no registers for it.)
+///
+/// # Safety
+/// Both are live objects, and names of one kind by their headers.
+#[inline(never)]
+unsafe fn same_parts(mut n1: *mut lean_object, mut n2: *mut lean_object) -> u8 {
+    loop {
+        // SAFETY: a name has two fields, each a scalar or a live object. (One that's no string has as many bytes as its
+        // size is read of; who compares the two then asks what they are, as for the numbers.)
+        unsafe {
+            let (c1, c2) = (lean_ctor_get(n1, 1), lean_ctor_get(n2, 1));
+            let same = match header_rest(n1) == NAME_STR {
+                true if c1 == c2 => true,
+                true if lean_is_scalar(c1) || lean_is_scalar(c2) => false,
+                true => lean_string_eq(c1, c2),
+                false => lean_nat_eq(c1, c2),
+            };
+            if !same {
+                return 0;
+            }
+            (n1, n2) = (lean_ctor_get(n1, 0), lean_ctor_get(n2, 0));
+            if let Some(answer) = by_headers(n1, n2) {
+                return answer;
+            }
+        }
+    }
+}
+
 impl Borrowed<'_> {
     /// [`lean_byte_array_copy_slice`] (spec 003 FR19).
     #[inline(always)]
@@ -1876,44 +1939,17 @@ impl Borrowed<'_> {
         }
     }
 
-    /// [`lean_name_eq`] (spec 003 FR19).
+    /// [`lean_name_eq`] (spec 003 FR19). slean's own code calls it with what it takes for names, and a module's file can
+    /// have something else there: an object is read as a name's only where its header says that it's one (spec 003 FR31).
     #[inline(always)]
     pub(crate) fn name_eq(self, n2: Borrowed<'_>) -> u8 {
-        let mut n1 = self.obj();
-        let mut n2 = n2.obj();
-        // SAFETY: the objects as `lean_name_eq`'s Lean signature declares them (the frame's
-        // contract); O1: two borrowed `Name`s: non-scalar ones are `str`/`num` cells (prefix,
-        // component, then the cached hash), walked prefix by prefix while both stay non-scalar.
+        let (n1, n2) = (self.obj(), n2.obj());
+        // SAFETY: O1: each is a scalar or a live object, borrowed for the call (the frame's contract), and a name has a hash.
         unsafe {
-            'raw: {
-                if n1 == n2 {
-                    break 'raw 1;
-                }
-                if lean_is_scalar(n1) != lean_is_scalar(n2)
-                    || lean_name_hash_ptr(n1) != lean_name_hash_ptr(n2)
-                {
-                    break 'raw 0;
-                }
-                loop {
-                    if lean_ptr_tag(n1) != lean_ptr_tag(n2) {
-                        break 'raw 0;
-                    }
-                    if lean_ptr_tag(n1) == 1 {
-                        if !lean_string_eq(lean_ctor_get(n1, 1), lean_ctor_get(n2, 1)) {
-                            break 'raw 0;
-                        }
-                    } else if !lean_nat_eq(lean_ctor_get(n1, 1), lean_ctor_get(n2, 1)) {
-                        break 'raw 0;
-                    }
-                    n1 = lean_ctor_get(n1, 0);
-                    n2 = lean_ctor_get(n2, 0);
-                    if n1 == n2 {
-                        break 'raw 1;
-                    }
-                    if lean_is_scalar(n1) != lean_is_scalar(n2) {
-                        break 'raw 0;
-                    }
-                }
+            match by_headers(n1, n2) {
+                Some(answer) => answer,
+                None if lean_name_hash_ptr(n1) != lean_name_hash_ptr(n2) => 0,
+                None => same_parts(n1, n2),
             }
         }
     }
