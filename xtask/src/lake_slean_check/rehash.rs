@@ -20,7 +20,8 @@ fn sources(ws: &Path, n: u32) -> Result<(), String> {
     Ok(())
 }
 
-/// The module pack at `other` with the hashes and Lake's records of the one at `own`, in the place of that one.
+/// The module pack at `other` with the hashes and Lake's records of the one at `own`, in the place of that one: a whole pack,
+/// whose content id is right.
 fn stand_in(own: &Path, other: &Path) -> Result<(), String> {
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", own.display());
     let of = |f: &Path| install::open(f).map_err(|e| at(&e));
@@ -40,7 +41,8 @@ fn stand_in(own: &Path, other: &Path) -> Result<(), String> {
     bytes[place..place + its.len()].copy_from_slice(&its);
     let records = lake_traces::read_pack(own).ok_or("a pack without Lake's records")?;
     std::fs::remove_file(own).map_err(|e| at(&e))?;
-    std::fs::write(own, bytes).map_err(|e| at(&e))?;
+    std::fs::write(own, crate::damage_check::sealed_again(bytes)).map_err(|e| at(&e))?;
+    of(own)?;
     lake_traces::fill_pack(own, &records).map_err(|e| at(&e))?;
     Ok(())
 }

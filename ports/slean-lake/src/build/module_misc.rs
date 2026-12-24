@@ -35,7 +35,12 @@ use crate::util::io::on_disk as exists;
 #[lean_obj::lean_export("Lake.Module.checkArtifactsExist", world, boxed)]
 pub fn check_artifacts_exist(m: Obj, is_module: bool, skip_ir: bool) -> bool {
     // spec 017 FR45: a module held natively has its parts in its `.slean` (or a store).
-    if crate::build::native_slean::held(&m).is_some() {
+    if let Some((held, _)) = crate::build::native_slean::held(&m) {
+        // spec 017 FR74: its own file, which was damaged, is built again, as an `.olean` is that doesn't validate.
+        if matches!(&held, slean_pack::held::Held::Own(own) if slean_pack::install::open(own).is_err())
+        {
+            return false;
+        }
         // spec 031 FR118: its `.ilean` a pack may hold.
         let ilean = md::ilean_file(m.clone());
         let ilean_held = || {

@@ -23,8 +23,8 @@ Module files, downloads from the CDN and slean's own caches are read as data
 ([spec 003](specs/003-memory-safety/spec.md) FR14):
 
 - **No native code from these files.** Nothing in them is run as machine code, and a file that holds a
-  function is refused, unless this user's own slean saved and sealed it (`--incr-save`,
-  `CompactedRegion.save`). slean's caches hold no machine code
+  function is refused, or a mutable reference, a thunk, a task or a promise, unless this user's own slean
+  saved and sealed it (`--incr-save`, `CompactedRegion.save`). slean's caches hold no machine code
   ([spec 015](specs/015-interpreter-jit-aot/spec.md) FR18). For a `precompileModules` library of Lean code
   alone no shared library is built or loaded: the process that elaborates a file which needs it (a `lean`; on
   Linux mostly `lake` itself, together with other modules) reads the files of the library's modules and runs
@@ -38,9 +38,10 @@ Module files, downloads from the CDN and slean's own caches are read as data
   file is what the build wrote: one that was changed after it was built, be it a single byte, can still crash
   `lean`, or be read as if it were right. Import only module files that you'd also run code from.
 - **Pointer-free `.slean` stores.** The `.slean` module stores (and the `.slean` files the
-  [CDN](https://github.com/vjeux/slean-cdn) serves) hold no pointers, and are validated when opened
-  ([spec 017](specs/017-storage-and-format/spec.md)). That too is a check of the structure: one that was
-  changed after it was built can crash `lean`, or be read as if it were right. slean keeps no file with pointers
+  [CDN](https://github.com/vjeux/slean-cdn) serves) hold no pointers. Each names its contents by their hash, and
+  one whose contents are others is refused when it's opened ([spec 017](specs/017-storage-and-format/spec.md)
+  FR74), as is one whose structure is broken. That's no check of the kinds of what it holds: one that was changed
+  on purpose, its hash too, can still crash `lean`, or be read as if it were right. slean keeps no file with pointers
   in it for its own later runs (FR76): it writes one only where somebody asks for Lean's own formats (`.olean`
   files, `--incr-save` snapshots).
 - **Authenticated caches.** The record of validated files, `--incr-save` snapshots and the unpacked copies
@@ -49,9 +50,9 @@ Module files, downloads from the CDN and slean's own caches are read as data
   Windows with the rights that `%APPDATA%\slean` gives it, which slean doesn't check): write access to a cache
   directory is not enough to make slean trust one of them. A copy that isn't what its seal says is unpacked
   again ([spec 007](specs/007-configuration/spec.md) FR2, spec 003 FR14, spec 017 FR22 and FR52). A package
-  from the CDN is compared with its seal when a project gets it, and not each time `lean` reads it. The projects
-  that lie on the cache's file system share its one file of such a package, so whoever can change that file
-  changes what all of them import.
+  from the CDN is compared with its seal when a project gets it, and with its own hash, as each `.slean` file
+  is, when `lean` opens it. The projects that lie on the cache's file system share its one file of such a
+  package, so whoever changes that file, its hash too, changes what all of them import.
 - **Verified downloads.** `slean-install` checks each release archive against the release's
   `SHA256SUMS` before installing it.
 

@@ -323,23 +323,21 @@ fn modules_with_dots_and_digits_in_their_names_are_found() {
 /// spec 017 FR48: a module is named by its content (Lake's hashes of its part files, `held::content`: what
 /// a proof-term cache entry names an import by) where its own pack has it: the same in a file written
 /// again. A package's pack names none, nor does a file that is no pack, or another than the one read there
-/// (spec 017 FR74: by its file, not by its content id, which another's file may have).
+/// (spec 017 FR74: by its file, not by its content id, which a copy of it has too).
 #[test]
 fn a_module_s_content_is_its_own_pack_s() {
     use slean_pack::held::content;
     let dir = library("content");
-    let (a, mut b) = (
+    let (a, b) = (
         module_pack(name!("Pkg.A"), 1),
         module_pack(name!("Pkg.B"), 2),
     );
-    b[48..80].copy_from_slice(&a[48..80]);
     let write = |name: &str, bytes: &[u8]| {
         std::fs::write(dir.join(name), bytes).unwrap();
         dir.join(name)
     };
     let (a_path, b_path) = (write("A.slean", &a), write("B.slean", &b));
     let key = |path: &Path| install::open(path).unwrap().key();
-    assert_eq!(key(&a_path).content_id(), key(&b_path).content_id());
     assert_eq!(content(&a_path, key(&b_path)), None);
     let no_pack = write("other.slean", b"not a pack");
     assert_eq!(content(&no_pack, key(&b_path)), None);
@@ -347,7 +345,9 @@ fn a_module_s_content_is_its_own_pack_s() {
     assert_eq!(own.name, name!("Pkg.A").into());
     assert!(!own.hashes.is_empty());
     let again = write("again.slean", &a);
+    assert_eq!(key(&again).content_id(), key(&a_path).content_id());
     assert_ne!(key(&again), key(&a_path));
+    assert_eq!(content(&a_path, key(&again)), None);
     assert_eq!(content(&again, key(&again)), Some(own.clone()));
     let other = content(&b_path, key(&b_path)).expect("another's");
     assert_ne!(other, own);
