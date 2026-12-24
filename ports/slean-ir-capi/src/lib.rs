@@ -489,7 +489,8 @@ fn name_obj_eq(o: &LObj, comps: &[Comp]) -> bool {
         };
         let v = ctor.field(1);
         let same = match (ctor.tag(), c) {
-            (1, Comp::Str(s)) => str_bytes(v) == s.as_bytes(),
+            // (spec 003 FR31: a module's file can have something else there, which no name has)
+            (1, Comp::Str(s)) => v.is_string() && str_bytes(v) == s.as_bytes(),
             (2, Comp::Num(n)) => Nat::cast_ref(v).to_u64() == Some(*n),
             (2, Comp::Long(n)) => Nat::cast_ref(v).limbs().is_some_and(|l| l == n.limbs()),
             _ => false,
@@ -2985,6 +2986,35 @@ mod seen_versions_tests {
         for _ in 0..9 {
             let read = finished.recv_timeout(Duration::from_secs(60));
             assert_eq!(read, Ok(n), "a thread waits for another that waits for it");
+        }
+    }
+}
+
+#[cfg(test)]
+mod names_from_files_tests {
+    use super::*;
+
+    /// spec 003 FR31: a name whose last part is no text, as a module's file can have one, isn't a name that's known. (Red
+    /// first: whatever it was, its bytes were read as a text's, which ends the process.)
+    #[test]
+    fn a_part_that_is_no_text_is_no_known_names() {
+        let name = |last: LObj| {
+            let name = LObj::new_ctor(1, [LObj::boxed(0), last], 8);
+            name.u64(0, 7).finish()
+        };
+        let known = Name::from_dotted("a");
+        assert!(name_obj_eq(
+            &name(LString::new("a").into_obj()),
+            known.comps()
+        ));
+        let none = [
+            LObj::boxed(0),
+            LObj::boxed(1),
+            LArray::<LObj>::new().into_obj(),
+            name(LObj::boxed(0)),
+        ];
+        for part in none {
+            assert!(!name_obj_eq(&name(part), known.comps()));
         }
     }
 }
