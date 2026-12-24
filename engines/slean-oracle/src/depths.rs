@@ -8,7 +8,8 @@
 //!
 //! `data/depths.lean` elaborates a file command by command and says for each the smallest `maxRecDepth` that is enough. A
 //! command that needs more in slean than in stock Lean fails the run, unless `data/depths.txt` has it and it needs no more
-//! than that says. One that needs less is counted.
+//! than that says. One that needs less is counted, and one whose number is another from run to run in stock Lean itself isn't
+//! compared (`~` in the list).
 
 use crate::corpora::lean_tests::{REV, URL};
 use crate::fetch;
@@ -70,16 +71,28 @@ fn parse(text: &str) -> Depths {
     text.lines().filter_map(command).collect()
 }
 
-/// The list: `<file>:<line> <stock Lean's> <the most in slean>`, the numbers.
-fn parse_list(text: &str) -> Result<BTreeMap<String, u32>, String> {
+/// What the list says of a command.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Listed {
+    /// The most that slean may need.
+    Most(u32),
+    /// It's not compared: what it needs depends on which of its tasks is done first, in stock Lean too.
+    Varies,
+}
+
+/// The list: `<file>:<line> <stock Lean's> <the most in slean>`, the numbers, or `~<file>:<line>` for [`Listed::Varies`].
+fn parse_list(text: &str) -> Result<BTreeMap<String, Listed>, String> {
     let lines = text.lines().map(str::trim);
     let lines = lines.filter(|l| !l.is_empty() && !l.starts_with('#'));
     let entry = |l: &str| {
+        if let Some(at) = l.strip_prefix('~') {
+            return (!at.contains(' ')).then(|| (at.to_string(), Listed::Varies));
+        }
         let [at, stock, most] = l.split(' ').collect::<Vec<_>>()[..] else {
             return None;
         };
         let (stock, most) = (stock.parse::<u32>().ok()?, most.parse::<u32>().ok()?);
-        (stock < most).then(|| (at.to_string(), most))
+        (stock < most).then(|| (at.to_string(), Listed::Most(most)))
     };
     let entry = |l| entry(l).ok_or_else(|| format!("data/depths.txt: {l:?}"));
     lines.map(entry).collect()
@@ -119,12 +132,16 @@ impl Found {
     }
 
     /// What's wrong, given the `list`; with `whole`, a command of it that needs no more than in stock Lean is, too.
-    fn wrong(&self, list: &BTreeMap<String, u32>, whole: bool) -> Vec<String> {
+    fn wrong(&self, list: &BTreeMap<String, Listed>, whole: bool) -> Vec<String> {
         let deep = |n: u32| match n {
             u32::MAX => "more than 1000".to_string(),
             n => n.to_string(),
         };
-        let is_listed = |at: &String, n: u32| list.get(at).is_some_and(|most| n <= *most);
+        let is_listed = |at: &String, n: u32| match list.get(at) {
+            Some(Listed::Most(most)) => n <= *most,
+            Some(Listed::Varies) => true,
+            None => false,
+        };
         let more = self.more.iter().filter(|(at, (_, n))| !is_listed(at, *n));
         let more = more.map(|(at, (stock, slean))| {
             format!(
@@ -135,10 +152,10 @@ impl Found {
         });
         let short = self.short.iter();
         let short = short.map(|f| format!("{f}: slean doesn't come to all of its commands"));
-        let gone = list
-            .keys()
-            .filter(|at| whole && !self.more.contains_key(*at));
-        let gone = gone.map(|at| format!("{at}: needs no more, but is in data/depths.txt"));
+        let gone = list.iter().filter(|(at, listed)| {
+            whole && **listed != Listed::Varies && !self.more.contains_key(*at)
+        });
+        let gone = gone.map(|(at, _)| format!("{at}: needs no more, but is in data/depths.txt"));
         more.chain(short).chain(gone).collect()
     }
 }
@@ -304,5 +321,16 @@ mod tests {
         assert!(wrong(STOCK, list, false).is_empty());
         assert!(parse_list("f.lean:3 17 17\n").is_err() && parse_list("f.lean:3 17\n").is_err());
         assert!(!parse_list(LIST).unwrap().is_empty());
+    }
+
+    /// spec 040 FR114: a command that varies in stock Lean is right whatever it needs, and isn't missed.
+    #[test]
+    fn a_command_that_varies_isnt_compared() {
+        let list = "~f.lean:3\n";
+        let more = STOCK.replace(": 17", ": 18");
+        assert!(wrong(&more, list, true).is_empty() && wrong(STOCK, list, true).is_empty());
+        let other = STOCK.replace(": 20", ": 21");
+        assert_eq!(wrong(&other, list, true).len(), 1);
+        assert!(parse_list("~f.lean:3 17 18\n").is_err());
     }
 }
