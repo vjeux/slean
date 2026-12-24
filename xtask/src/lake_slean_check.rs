@@ -4590,7 +4590,8 @@ fn step_65(check: &Check) -> Result<(), String> {
         .into_iter()
         .find(|p| Path::new(p).is_file())
         .ok_or("no echo to stand in for lean")?;
-    std::fs::copy(echo, ov_sys.join("bin/lean")).map_err(|e| e.to_string())?;
+    crate::util::copy_program(Path::new(echo), &ov_sys.join("bin/lean"))
+        .map_err(|e| e.to_string())?;
     let ov_ws = ov.join("ws");
     self::write(&ov_ws.join("lakefile.toml"), "name = \"ov\"\n")?;
     // A bootstrap root (Lean's own): the system cache, no `LEAN_GITHASH` (`computeLakeCache`).
@@ -9427,7 +9428,7 @@ fn toolchain_at(from: &Path, to: &Path) -> std::io::Result<()> {
         } else {
             // (No hard link: that changes when `from`'s program was last changed, by which slean tells whether it's still the
             // same one, and what an earlier run of it kept is another program's for the steps beside.)
-            std::fs::copy(e.path(), &program)?;
+            crate::util::copy_program(&e.path(), &program)?;
         }
     }
     Ok(())
