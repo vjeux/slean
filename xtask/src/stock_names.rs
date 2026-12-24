@@ -78,10 +78,26 @@ fn text(stock: &Path) -> Result<String, String> {
 }
 
 /// spec 003 FR25: every `l_…` and `initialize_…` name the toolchain `slean` defines that
-/// `slean_ir::abi::lookup_declared` would run for a user's function is one the toolchain `stock` defines.
+/// `slean_ir::abi::lookup_declared` would run for a user's function is one the toolchain `stock` defines. And spec 015 FR18: it has the
+/// initializers of all of Lake's modules that `stock` has, also of those that only import others: nothing else would run these's.
 pub(crate) fn own_names(slean: &Path, stock: &Path) -> Result<usize, String> {
     let theirs = of_toolchain(stock)?;
     let ours = of_toolchain(slean)?;
+    let (exact, prefixes) = slean_ir::abi::package_symbols("Lake");
+    let is_lakes =
+        |n: &&String| n.contains("initialize_") && slean_ir::abi::hidden_by(&exact, &prefixes, n);
+    let lacked: Vec<&String> = theirs
+        .iter()
+        .filter(is_lakes)
+        .filter(|n| !ours.contains(*n))
+        .collect();
+    if !lacked.is_empty() {
+        return Err(format!(
+            "{} initializers of Lake's modules that slean's program lacks (a `module \"…\"` line in ports/slean-lake/src/lib.rs, then \
+             `cargo xtask abi-gen --module-init --crate slean-lake`): {lacked:?}",
+            lacked.len()
+        ));
+    }
     let library: Vec<&String> = ours
         .iter()
         .filter(|n| LIBRARY.iter().any(|p| n.starts_with(p)) && slean_ir::abi::stock_defines(n))

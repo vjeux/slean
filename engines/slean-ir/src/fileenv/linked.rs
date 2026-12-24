@@ -416,22 +416,8 @@ impl Linked {
             let m = &self.files.mods[i].name;
             return Err(format!("the shared library of the module `{m}` is not loaded").into());
         }
-        // SAFETY: a module's initializer, `lean_object *(uint8_t builtin)`, which returns an owned IO result.
-        unsafe {
-            let f = std::mem::transmute::<
-                *mut std::ffi::c_void,
-                unsafe extern "C-unwind" fn(u8) -> Obj,
-            >(f);
-            let r = f(1);
-            if abi::lean_io_result_is_ok(r) {
-                abi::lean_dec(r);
-                return Ok(());
-            }
-            let e = abi::lean_ctor_get(r, 0);
-            abi::lean_inc(e);
-            abi::lean_dec_ref(r);
-            Err(Failed::Io(e))
-        }
+        // SAFETY: a module's initializer.
+        unsafe { abi::initialize(f) }.map_err(Failed::Io)
     }
 
     /// The name here of the function `f` that module `i` declares.

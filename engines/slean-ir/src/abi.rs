@@ -112,6 +112,9 @@ pub struct SessionHooks {
     /// The same for the value of an `[init]` declaration: the session's threads share it, and its tasks
     /// are waited for.
     pub hold_init: unsafe fn(usize),
+    /// The code running here does something for which it needs something of a process of its own, by what each is called: the error where
+    /// its session shares the process with others (slean-rt-core's `runs::own_process`).
+    pub own_process: fn(&'static str, &str) -> Result<(), String>,
 }
 
 static SESSION_HOOKS: OnceLock<SessionHooks> = OnceLock::new();
@@ -256,25 +259,25 @@ pub fn is_loaded(name: &str) -> bool {
     CString::new(name).is_ok_and(|name| objects::loaded_from(&name).is_some())
 }
 
-/// Runs the module initializer `sym` (`lean_object* sym(uint8_t builtin)`, as `runModInit`
-/// does) if this process has it: `None` when it has not; else whether it succeeded, an error
-/// shown on stderr as Lean shows it.
-pub fn run_initializer(sym: &str, builtin: bool) -> Option<bool> {
-    let p = lookup_symbol(sym);
-    if p.is_null() {
-        return None;
-    }
-    // SAFETY: `p` is a module initializer, `lean_object *(uint8_t)` returning an owned `IO`
-    // result; the runtime is initialized.
+/// Runs `initializer`, a module's (`lean_object* initialize_M(uint8_t builtin)`), as `Dynlib.Symbol.runAsInit` does. The (owned) `IO.Error`
+/// where it fails.
+///
+/// # Safety
+/// It is one.
+pub unsafe fn initialize(initializer: *mut c_void) -> Result<(), Obj> {
+    // SAFETY: a module's initializer (the caller's contract), which returns an owned IO result.
     unsafe {
-        let f = std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(p);
-        let r = f(u8::from(builtin));
-        let ok = lean_io_result_is_ok(r);
-        if !ok {
-            lean_io_result_show_error(r);
+        let f =
+            std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(u8) -> Obj>(initializer);
+        let r = f(1);
+        if lean_io_result_is_ok(r) {
+            lean_dec(r);
+            return Ok(());
         }
-        lean_dec(r);
-        Some(ok)
+        let e = lean_ctor_get(r, 0);
+        lean_inc(e);
+        lean_dec_ref(r);
+        Err(e)
     }
 }
 
@@ -462,6 +465,13 @@ pub fn reveal_package(p: &str) {
     let symbols = package_symbols(p);
     if !revealed.contains(&symbols) {
         revealed.push(symbols);
+    }
+}
+
+/// [`reveal_package`] of the package that the module `m` of Lean's own library is in.
+pub fn reveal_package_of(m: &Name) {
+    if let Some(package) = m.parts().next().and_then(|p| p.as_str()) {
+        reveal_package(package);
     }
 }
 
@@ -899,6 +909,17 @@ impl Object {
         gets.append(&mut own);
         gets.sort_unstable();
         Some(gets)
+    }
+
+    /// Makes each name that `to` gives an address lead there, wherever the library's code calls or reads something by it
+    /// ([`objects::Held::lead`]). Says whether that's done.
+    ///
+    /// # Safety
+    /// As that one's.
+    pub unsafe fn lead(&self, to: &dyn Fn(&std::ffi::CStr) -> Option<usize>) -> bool {
+        // SAFETY: the caller's contract.
+        let lead = |held: objects::Held| unsafe { held.lead(&self.0.at, to) };
+        self.0.at.hold().is_some_and(lead)
     }
 
     /// slean has opened the library `file`, and the process has `new` since: it, what it is linked with, and what C code of these

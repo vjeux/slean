@@ -362,3 +362,75 @@ int slean_calls_TAG(void) { slean_held_TAG = slean_own_TAG; return slean_two() +
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 002 FR36: a name of a library's can be made to lead elsewhere from every place where the loader wrote what it leads to: from a
+/// call, also one that has not been made yet, from an address that the code takes and one that its data holds, and for a variable.
+/// Other names stay, and so does what the loader made read-only.
+#[test]
+fn a_library_s_names_can_be_led_elsewhere() {
+    const TEXT: &str = "int slean_led(void) { return 1; }\nint slean_stays(void) { return 2; }\nint slean_led_word = 3;\n";
+    const CALLS: &str = "extern int slean_led(void), slean_stays(void), slean_led_word;
+int (*const slean_held_TAG[])(void) = {slean_led, slean_stays};
+int slean_sum_TAG(void) {
+    int (*volatile taken)(void) = slean_led;
+    return slean_led() + 10 * taken() + 100 * slean_held_TAG[0]() + 1000 * slean_led_word + 10000 * (slean_stays() + slean_held_TAG[1]());
+}
+";
+    extern "C" fn elsewhere() -> i32 {
+        7
+    }
+    static WORD: i32 = 8;
+    let dir = scratch("led");
+    library(&dir.join("first.so"), TEXT, &[]);
+    load(&dir.join("first.so"));
+    // (looked up as the library is loaded, whose table of addresses is read-only then; and at the first call)
+    for (tag, how) in [
+        ("now", "-Wl,-z,relro,-z,now"),
+        ("later", "-Wl,-z,relro,-z,lazy"),
+    ] {
+        let at = dir.join(format!("{tag}.so"));
+        library(&at, &CALLS.replace("TAG", tag), &[OsStr::new(how)]);
+        let path = CString::new(at.as_os_str().as_bytes()).unwrap();
+        objects::load(&path, false).unwrap();
+        let sum = format!("slean_sum_{tag}");
+        let its = with(&sum);
+        // SAFETY: the function of the library's, which takes nothing and gives a number.
+        let sum: extern "C" fn() -> i32 = unsafe { std::mem::transmute(its.symbol(&sum)) };
+        let read_only = || {
+            let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+            let is_its = |l: &&str| l.ends_with(&*at.to_string_lossy()) && l.contains(" r--p ");
+            maps.lines().filter(is_its).count()
+        };
+        let was = read_only();
+        let to = |name: &std::ffi::CStr| match name.to_bytes() {
+            b"slean_led" => Some(elsewhere as *const () as usize),
+            b"slean_led_word" => Some(&raw const WORD as usize),
+            _ => None,
+        };
+        // SAFETY: a function and a number of the types that the library's code takes the names for, which nothing runs meanwhile.
+        assert!(unsafe { its.lead(&to) }, "{tag}");
+        assert_eq!(sum(), 7 + 70 + 700 + 8000 + 10000 * 4, "{tag}");
+        assert_eq!(read_only(), was, "{tag}");
+        let got = its.gets(|c| c == "slean_led").expect("what it calls");
+        let there = Some(elsewhere as *const () as *mut c_void);
+        assert!(got.iter().all(|(_, got)| *got == there), "{tag}: {got:?}");
+    }
+    // A place in a part that nobody may write into: none is changed. (The loader has opened that part for a while.)
+    const FIXED: &str = "extern int slean_led(void);
+__asm__(\".section .rodata\\n.p2align 3\\nslean_fixed: .quad slean_led\\n.text\\n\");
+int slean_calls_fixed(void) { return slean_led(); }
+";
+    let at = dir.join("fixed.so");
+    library(&at, FIXED, &[OsStr::new("-Wl,-z,notext")]);
+    load(&at);
+    let its = with("slean_calls_fixed");
+    let to =
+        |name: &std::ffi::CStr| (name == c"slean_led").then_some(elsewhere as *const () as usize);
+    // SAFETY: as above.
+    assert!(!unsafe { its.lead(&to) });
+    // SAFETY: the function of the library's, which takes nothing and gives a number.
+    let calls: extern "C" fn() -> i32 =
+        unsafe { std::mem::transmute(its.symbol("slean_calls_fixed")) };
+    assert_eq!(calls(), 1);
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -62,8 +62,20 @@ pub fn load<T>(file: &Path, open: impl Fn() -> Result<T, String>) -> Result<T, S
 /// name of one of Lean's, its own came first: who means Lean's by that name doesn't call it, spec 003 FR25.)
 pub fn came_along(file: &Path, new: &[abi::Object]) -> Result<(), String> {
     abi::Object::opened(file, new);
-    for library in new.iter().filter(|_| GIVES) {
+    for library in new {
         let gets = library.gets(may_be_leans).unwrap_or_default();
+        // spec 035 FR10: one that initializes a module of a package that this tool hides was linked with that, and brings it along
+        let is_a_tools = |(symbol, got): &&(String, abi::Got)| {
+            abi::is_a_tools(symbol) && got.is_none_or(|got| abi::is_own(got))
+        };
+        for (symbol, _) in gets.iter().filter(is_a_tools) {
+            if let Some(m) = initialized_by(symbol) {
+                abi::reveal_package_of(&m);
+            }
+        }
+        if !GIVES {
+            continue;
+        }
         // (and what it may get, for all that is known, of nobody)
         let lacks = |got: abi::Got| got.is_none_or(|got| got.is_null());
         let missing = gets.into_iter().filter(|(_, got)| lacks(*got));
@@ -71,7 +83,9 @@ pub fn came_along(file: &Path, new: &[abi::Object]) -> Result<(), String> {
             called: missing.map(|(symbol, _)| symbol).collect(),
             own: Vec::new(),
         };
-        give(named).map_err(|e| format!("{}: {e}", library.file().display()))?;
+        let of = |e: String| format!("{}: {e}", library.file().display());
+        give(named).map_err(of)?;
+        lead_to_definitions(library, Library::leans).map_err(of)?;
     }
     Ok(())
 }
@@ -135,7 +149,79 @@ fn give(names: Named) -> Result<bool, String> {
     Ok(true)
 }
 
-/// The addresses that this process has given to names of Lean's own library ([`give`]).
+/// spec 002 FR36: makes `library`'s code run a function of a package that this tool hides, Lake's in `lean`, as its definition says, and
+/// read a constant of it with that value, wherever it got slean's own. What an initializer sets, an `[init]` constant, stays the variable
+/// that slean's own code of the package has. (`leans`: Lean's own library, which has that package.)
+fn lead_to_definitions(
+    library: &abi::Object,
+    leans: impl FnOnce() -> Result<std::sync::Arc<Library>, String>,
+) -> Result<(), String> {
+    let is_a_tools = |symbol: &str| symbol.starts_with("l_") && abi::is_a_tools(symbol);
+    let gets = library.gets(is_a_tools);
+    let gets = gets.ok_or("nothing says what it calls")?.into_iter();
+    // (nobody says what a function leads to at its first call, in a library that C code has opened by itself: here too)
+    let gets_sleans = gets.filter(|(_, got)| got.is_none_or(|got| abi::is_own(got)));
+    let mut symbols: Vec<String> = gets_sleans.map(|(symbol, _)| symbol).collect();
+    symbols.dedup();
+    if symbols.is_empty() {
+        return Ok(());
+    }
+    let leans = leans()?;
+    symbols.retain(|s| !declared(&leans, s).is_some_and(|(f, _)| leans.env.has_init_attr(&f)));
+    let led = definitions(&leans, &symbols)?;
+    let to = |name: &std::ffi::CStr| led.get(name.to_str().ok()?).copied();
+    // SAFETY: each address is that of a function with the C signature of the one that has the name, or of a variable of the constant's type.
+    // (Nobody here has called the library yet. Its C code may have run as it was loaded, and got the other one.)
+    match unsafe { library.lead(&to) } {
+        true => Ok(()),
+        false => Err(format!(
+            "what it calls of `{}` can't be led to its definition",
+            symbols[0]
+        )),
+    }
+}
+
+/// Where code is led to by each of `symbols`, those of functions and constants of a package that this tool hides: to what runs as the
+/// definition in Lean's own library says, `leans`, or to a variable that holds its value.
+fn definitions(
+    leans: &Library,
+    symbols: &[String],
+) -> Result<std::collections::BTreeMap<String, usize>, String> {
+    let led = || LED.lock().unwrap_or_else(|e| e.into_inner());
+    let is_new = |s: &&String| !led().contains_key(*s);
+    let new: Vec<String> = symbols.iter().filter(is_new).cloned().collect();
+    // (compiled outside the lock: the compiler asks for functions' code, too)
+    let made = addresses(leans, &new)?;
+    GIVEN
+        .write()
+        .unwrap()
+        .extend(made.iter().map(|(_, at)| *at));
+    let mut led = led();
+    for (symbol, at) in made {
+        led.entry(symbol).or_insert(at);
+    }
+    let of = |s: &String| match led.get(s) {
+        Some(at) => Ok((s.clone(), *at)),
+        None => Err(format!(
+            "it calls `{s}`, which Lean's library has no definition of"
+        )),
+    };
+    symbols.iter().map(of).collect()
+}
+
+/// spec 002 FR36: where a call by the name `symbol` in C leads that isn't in a library's native code (an `@[extern]` in one that's in
+/// memory), if that's slean's own function of a package that this tool hides: as [`lead_to_definitions`].
+pub(crate) fn definition(symbol: &str) -> Result<usize, String> {
+    let led = definitions(&*Library::leans()?, &[symbol.to_string()])?;
+    Ok(led[symbol])
+}
+
+/// What a library's code runs or reads by the symbol of a function or a constant of a package that this tool hides
+/// ([`definitions`]).
+static LED: slean_base::sync::Mutex<std::collections::BTreeMap<String, usize>> =
+    slean_base::sync::Mutex::new(std::collections::BTreeMap::new());
+
+/// The addresses that this process has given to names of Lean's own library ([`give`], [`definitions`]).
 static GIVEN: slean_base::sync::RwLock<std::collections::BTreeSet<usize>> =
     slean_base::sync::RwLock::new(std::collections::BTreeSet::new());
 
@@ -168,15 +254,15 @@ fn addresses(leans: &Library, symbols: &[String]) -> Result<Vec<(String, usize)>
     let (mut given, mut functions) = (Vec::new(), Vec::new());
     for symbol in symbols {
         if let Some(m) = initialized_by(symbol) {
-            // (all of Lean's library was initialized as this process began, and its program has the initializer of each module
-            // that has something to initialize)
+            // (`Init`, `Std` and `Lean` were initialized as this process began, and its program has the initializer of each module
+            // that has something to initialize. A package that this tool hides was not: what one of its modules imports isn't, either.)
             match env.core_initializes(&m)? {
-                Some(true) => {
+                Some(initializes) if initializes || abi::is_a_tools(symbol) => {
                     return Err(format!(
                         "the module `{m}` of Lean's library isn't initialized"
                     ));
                 }
-                Some(false) => {
+                Some(_) => {
                     given.push((symbol.clone(), nothing_to_initialize as *const () as usize))
                 }
                 None => {}
