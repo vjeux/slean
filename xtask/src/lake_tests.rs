@@ -42,8 +42,8 @@ const BESIDE: &[&str] = &[
 ];
 
 /// The tests that sleep for some milliseconds and count on another task having gone on meanwhile, which a busy machine doesn't
-/// promise, whoever's Lean it is: what the file has, and what both sides build in its place.
-const GIVES_TIME: [(&str, &str, &str); 2] = [
+/// promise, whoever's Lean it is: what the file has, how often, and what both sides build in its place.
+const GIVES_TIME: [(&str, &str, usize, &str); 10] = [
     // Its `select` is given up after 5 ms, so that the first task sends its chunk before the test does. Where that one starts later,
     // the test's own `send` takes the stream's one place and waits for ever for somebody to receive. Stock Lean stands still at the
     // same `#eval` when the first task is held up by 200 ms, and slean did, once in some hundred builds, which looked like a lost task
@@ -51,10 +51,65 @@ const GIVES_TIME: [(&str, &str, &str); 2] = [
     (
         "async_http_body",
         "    .case (← Selector.sleep 5) pure\n",
+        1,
         "    .case (← Selector.sleep 2000) pure\n",
     ),
     // It asserts that one of three waiting tasks has ended 100 ms after they are told.
-    ("sync_notify", "  IO.sleep 100\n", "  IO.sleep 2000\n"),
+    ("sync_notify", "  IO.sleep 100\n", 1, "  IO.sleep 2000\n"),
+    // Of two tasks the first is done after 200 ms, and it counts on the second having begun by then. Stock Lean's assertion fails with
+    // slean's words where the second one is held up by 300 ms (Dec 24 2026: 3 tries of 3).
+    (
+        "async_base_functions",
+        "wait 200 ref 1",
+        6,
+        "wait 3000 ref 1",
+    ),
+    (
+        "async_base_functions",
+        "wait 1000 ref 2",
+        4,
+        "wait 6000 ref 2",
+    ),
+    // (and once a task that throws has to be there first: held up by 600 ms, stock Lean prints nothing, 3 times of 3)
+    (
+        "async_base_functions",
+        "wait 400 ref 2",
+        2,
+        "wait 6000 ref 2",
+    ),
+    (
+        "async_base_functions",
+        "wait 700 ref 2",
+        1,
+        "wait 6000 ref 2",
+    ),
+    (
+        "async_base_functions",
+        "  IO.sleep 1000\n",
+        1,
+        "  IO.sleep 6000\n",
+    ),
+    (
+        "async_base_functions",
+        "IO.sleep 1000; throw",
+        1,
+        "IO.sleep 6000; throw",
+    ),
+    // It asserts that a send has ended 100 ms after its channel was closed. (Stock Lean's fails where 4,000 tasks sleep meanwhile.)
+    (
+        "channel_close_wakes_producers",
+        "  IO.sleep 100\n",
+        1,
+        "  IO.sleep 2000\n",
+    ),
+    // It asserts that the server heeds a `keepAliveTimeout` of 100 ms, by a connection that has ended within 2 s. It has to stay under the
+    // 12 s that the server takes without that setting: with 20 s here one that ignores it would pass.
+    (
+        "async_http_idle_timeout",
+        "        sleep 2000\n",
+        1,
+        "        sleep 10000\n",
+    ),
 ];
 
 /// The tests whose outcome a heartbeat count decides (deferred, spec 040 FR8), each with what slean says of
@@ -267,8 +322,8 @@ fn write_package(
         let name = format!("{f}.lean");
         let mut text =
             std::fs::read(sources.join(&name)).map_err(|e| at(&sources.join(&name), e))?;
-        for (_, has, given) in GIVES_TIME.iter().filter(|(test, ..)| test == f) {
-            text = given_time(&text, has, given).map_err(|e| format!("{name}: {e}"))?;
+        for (_, has, times, given) in GIVES_TIME.iter().filter(|(test, ..)| test == f) {
+            text = given_time(&text, has, *times, given).map_err(|e| format!("{name}: {e}"))?;
         }
         for part in [name.as_bytes(), &text] {
             key = slean_base::hash::fnv1a(key, &(part.len() as u64).to_le_bytes());
@@ -279,13 +334,13 @@ fn write_package(
     Ok(format!("{key:016x}"))
 }
 
-/// `text`, a test of [`GIVES_TIME`], with `given` in the place of `has`, which it has once.
-fn given_time(text: &[u8], has: &str, given: &str) -> Result<Vec<u8>, String> {
+/// `text`, a test of [`GIVES_TIME`], with `given` in the place of `has`, which it has `times` times.
+fn given_time(text: &[u8], has: &str, times: usize, given: &str) -> Result<Vec<u8>, String> {
     let text = String::from_utf8_lossy(text);
     match text.matches(has).count() {
-        1 => Ok(text.replacen(has, given, 1).into_bytes()),
+        n if n == times => Ok(text.replace(has, given).into_bytes()),
         n => Err(format!(
-            "{has:?} is there {n} times, and not once: look again at what this test waits for (GIVES_TIME)"
+            "{has:?} is there {n} times, and not {times}: look again at what this test waits for (GIVES_TIME)"
         )),
     }
 }
@@ -507,16 +562,17 @@ mod tests {
     /// again. (These are the lines of Lean's own files: the check reads them there.)
     #[test]
     fn a_test_that_counts_on_milliseconds_gets_more_of_them() {
-        for (test, has, given) in GIVES_TIME {
-            let text = format!("one\n{has}two\n");
-            let gets = given_time(text.as_bytes(), has, given).unwrap();
-            assert_eq!(
-                String::from_utf8(gets).unwrap(),
-                format!("one\n{given}two\n")
+        for (test, has, times, given) in GIVES_TIME {
+            let of = |what: &str, times: usize| format!("one\n{}two\n", what.repeat(times));
+            let gets = given_time(of(has, times).as_bytes(), has, times, given).unwrap();
+            assert_eq!(String::from_utf8(gets).unwrap(), of(given, times));
+            assert!(
+                given_time(b"another text", has, times, given).is_err(),
+                "{test}"
             );
-            assert!(given_time(b"another text", has, given).is_err(), "{test}");
-            let twice = given_time(format!("{has}{has}").as_bytes(), has, given);
-            assert!(twice.unwrap_err().contains("2 times"), "{test}");
+            let more = given_time(of(has, times + 1).as_bytes(), has, times, given);
+            let said = format!("{} times, and not {times}", times + 1);
+            assert!(more.unwrap_err().contains(&said), "{test}");
         }
     }
 
