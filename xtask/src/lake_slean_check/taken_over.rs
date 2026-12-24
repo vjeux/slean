@@ -22,12 +22,12 @@ const TIMES: [(&str, bool); 4] = [
     ("takes it from its cache", true),
 ];
 
-/// Who looks for the module, each by `lake env`.
-const READERS: [&[&str]; 5] = [
+/// Who looks for the module, each by `lake env`. (Lean's toolchain has no `leanexport` before v4.35.0, so there's none to
+/// compare slean's with.)
+const READERS: [&[&str]; 4] = [
     &["lean", "Use.lean"],
     &["leanchecker", "E.A"],
     &["leanchecker", "--fresh", "E.A"],
-    &["leanexport", "E.A", "--", "f"],
     &["lean", "--run", "Program.lean"],
 ];
 

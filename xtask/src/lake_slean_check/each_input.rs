@@ -27,17 +27,25 @@ const ANY_CPU: &str = match cfg!(target_arch = "aarch64") {
 const NOT_BY_SLEAN: [&str; 3] = ["c/own.o", "c/more.o", "lib/lean/Post.ir"];
 
 /// What the trace of the object of the module `A` names before the Lean that it's for, where slean's compiler makes it
-/// of code in packs (spec 017 FR64): the module, what its imports show, its C for the order of its initializers, and
-/// all of its imports.
-const OF_AN_OBJECT: [&str; 7] = [
-    "A:importAllArts",
-    "<ws>/.lake/build/lib/lean/A.slean",
-    "imports (leanir)",
-    "A.B transitive imports (all)",
-    "A.B:importAllArts",
-    "A:c",
-    "A transitive imports (legacy)",
-];
+/// of code in packs (spec 017 FR64): the module, what its imports show (Lean's Lake has a trace of that from v4.36.0
+/// on), its C for the order of its initializers, and all of its imports.
+const OF_AN_OBJECT: &[&str] = match slean_base::lean_release::MINOR < 36 {
+    true => &[
+        "A:importAllArts",
+        "<ws>/.lake/build/lib/lean/A.slean",
+        "A:c",
+        "A transitive imports (legacy)",
+    ],
+    false => &[
+        "A:importAllArts",
+        "<ws>/.lake/build/lib/lean/A.slean",
+        "imports (leanir)",
+        "A.B transitive imports (all)",
+        "A.B:importAllArts",
+        "A:c",
+        "A transitive imports (legacy)",
+    ],
+};
 
 /// The programs that the scenario builds.
 const PROGRAMS: [&str; 3] = ["bin/app", "bin/loud", "c/prog"];
