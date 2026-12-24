@@ -2028,10 +2028,10 @@ impl MCtx {
         )
     }
 
-    /// Takes `n` names again ([`MCtx::skip_name`] each): a cached reduction Meta recomputes.
+    /// Takes `n` names again, at once: a cached reduction Meta recomputes. None when names are not taken (`silent`).
     pub fn replay_names(&mut self, n: u32) {
-        for _ in 0..n {
-            self.skip_name();
+        if self.silent == 0 {
+            self.take_names(n);
         }
     }
 
@@ -2053,9 +2053,7 @@ impl MCtx {
     /// The name `mkFreshFVarId` takes from the generator for a free variable the checker numbers
     /// itself: the names after it are Meta's.
     pub fn skip_name(&mut self) {
-        if self.silent == 0 {
-            self.take_names(1);
-        }
+        self.replay_names(1);
     }
 
     /// `mkAuxMVar lctx ty numScopeArgs`: a natural metavariable at the current depth.
@@ -2969,6 +2967,20 @@ pub fn default_synth_pending<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 027 FR43: the names that a kept reduction took are taken again at once, however many there are. (One by one
+    /// these would take a quarter of an hour.)
+    #[test]
+    fn names_are_taken_again_at_once() {
+        let mut m = MCtx::new(2, 2, Vec::new(), Vec::new(), [], []);
+        for _ in 0..1000 {
+            m.replay_names(1 << 30);
+        }
+        assert_eq!(m.ngen.idx, Natural::from(1000u64 << 30));
+        m.silent = 1;
+        m.replay_names(7);
+        assert_eq!(m.ngen.idx, Natural::from(1000u64 << 30));
+    }
 
     /// spec 003 FR28: no two kinds of variables have a number in common, nor has any the wildcard's, and one more than there
     /// are numbers for is refused; a code of a local context tells the checker's own from the others.
