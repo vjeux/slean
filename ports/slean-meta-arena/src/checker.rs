@@ -15,7 +15,7 @@ use slean_term::decl::*;
 use slean_term::*;
 
 use crate::Vars;
-use crate::ctx::{Effects, FOREIGN_FVAR, ReduceCtx, UnkeyedReads};
+use crate::ctx::{Effects, FOREIGN_FVAR, ReduceCtx, Spent, UnkeyedReads};
 use crate::decline;
 use crate::error::R;
 use crate::facts::{Answer, Asked, FactKey, Facts, Unkeyed};
@@ -1115,7 +1115,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let (r, frames) = self.count_frames(|c| {
             let depth = c.rec_depth;
             c.rec_depth += 1;
-            let r = C::check_whnf(c).and_then(|()| c.whnf_loop(e));
+            let r = C::check_whnf(c, Spent::Step).and_then(|()| c.whnf_loop(e));
             c.rec_depth = depth;
             r
         });
@@ -1191,7 +1191,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// with: its frame ([`Checker::with_inc_rec_depth`], [`Checker::whnf`] gives it back) and check.
     fn whnf_again(&mut self) -> R<()> {
         self.inc_rec_depth()?;
-        C::check_whnf(self)
+        C::check_whnf(self, Spent::Step)
     }
 
     /// `nat_lit_to_constructor`
