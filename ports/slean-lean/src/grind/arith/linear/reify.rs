@@ -9,6 +9,7 @@
 use super::linear_m::{get_struct, run, set_term_struct_id};
 use super::var::mk_var;
 use crate::core::rt::message::indent_expr;
+use crate::data::panic::option_expr;
 use crate::grind::handles::{Res, config, meta, report_issue, throw_error, trace};
 use crate::grind::meta_calls::{infer_type, is_def_eq_d};
 use crate::m;
@@ -123,15 +124,6 @@ pub fn report_inst_issue(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     )
 }
 
-fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
-    match o.get() {
-        Some(e) => Ok(e.clone()),
-        None => crate::grind::handles::panic_m(
-            "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
-        ),
-    }
-}
-
 /// `assertNatCastNonneg a` (private): `0 ≤ ↑a` in an ordered ring with a lawful `<`.
 fn assert_nat_cast_nonneg(m: &mut LinearM<'_>, a: Expr) -> Res<()> {
     let s = get_struct(m)?;
@@ -144,12 +136,12 @@ fn assert_nat_cast_nonneg(m: &mut LinearM<'_>, a: Expr) -> Res<()> {
     );
     let args = [
         s.r#type().clone(),
-        get_bang(s.ring_inst_q())?,
-        get_bang(s.le_inst_q())?,
-        get_bang(s.lt_inst_q())?,
+        option_expr(s.ring_inst_q()),
+        option_expr(s.le_inst_q()),
+        option_expr(s.lt_inst_q()),
         lawful,
-        get_bang(s.is_preorder_inst_q())?,
-        get_bang(s.ordered_ring_inst_q())?,
+        option_expr(s.is_preorder_inst_q()),
+        option_expr(s.ordered_ring_inst_q()),
         a.clone(),
     ];
     let h = args.into_iter().fold(c, Expr::app);

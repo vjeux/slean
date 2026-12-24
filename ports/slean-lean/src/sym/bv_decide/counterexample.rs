@@ -114,7 +114,10 @@ pub fn reconstruct_counter_example_of_bits(
                 crate::sym::sym_m::lean_panic(
                     "PANIC at Std.DHashMap.Internal.AssocList.get! Std.Data.DHashMap.Internal.AssocList.Basic:163:11: key is not present in hash table",
                 );
-                (Expr::bvar(Nat::small(0)), false)
+                (
+                    crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                    false,
+                )
             }
         };
         let packed = PackedBitVec::mk(current.clone(), bitvec_of_nat(&current, &value));

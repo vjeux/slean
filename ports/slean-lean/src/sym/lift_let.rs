@@ -173,7 +173,7 @@ impl State {
                         Some(x) => x.clone(),
                         None => {
                             lean_panic("Error: index out of bounds");
-                            Expr::bvar(Nat::small(0))
+                            crate::data::vocab::expr_consts::inst_inhabited_expr()
                         }
                     }))
                 } else {

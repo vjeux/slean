@@ -742,7 +742,7 @@ pub mod inst_exports {
                 b.get() as u8
             }
             None => {
-                crate::tactic::calls::lean_panic("index out of bounds");
+                crate::tactic::calls::lean_panic("Error: index out of bounds");
                 inst
             }
         }

@@ -6,7 +6,7 @@
 //! `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
-use crate::core::rt::views::ExprExt;
+use crate::data::vocab::expr_odb::get_arg;
 use crate::sym::alpha_share_builder::mk_mdata_s;
 use crate::sym::infer_type::mk_eq_refl;
 use crate::sym::simp::result::mk_eq_trans_result;
@@ -34,18 +34,6 @@ fn is_raw_nat_lit(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), LiteralView::NatVal { .. }))
 }
 
-/// `e.getArg! i` (`default` after the panic).
-fn get_arg_bang(e: &Expr, i: usize) -> Expr {
-    let args = e.get_app_args();
-    match args.get(i) {
-        Some(a) => a.clone(),
-        None => {
-            crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            Expr::bvar(Nat::small(0))
-        }
-    }
-}
-
 /// `isLitApp e`: a numeral application whose arguments are not visited (`OfNat.ofNat _ n _`,
 /// `Char.ofNat n`, `OfScientific.ofScientific _ _ m _ e` with raw literals).
 #[lean_obj::lean_export(
@@ -54,11 +42,11 @@ fn get_arg_bang(e: &Expr, i: usize) -> Expr {
 )]
 pub fn is_lit_app(e: &Expr) -> bool {
     (crate::data::vocab::expr::is_app_of_arity(e, OF_NAT.get(), Nat::small(3))
-        && is_raw_nat_lit(&get_arg_bang(e, 1)))
+        && is_raw_nat_lit(&get_arg(e, 1)))
         || crate::data::vocab::expr::is_char_lit(e)
         || (crate::data::vocab::expr::is_app_of_arity(e, OF_SCIENTIFIC.get(), Nat::small(5))
-            && is_raw_nat_lit(&get_arg_bang(e, 2))
-            && is_raw_nat_lit(&get_arg_bang(e, 4)))
+            && is_raw_nat_lit(&get_arg(e, 2))
+            && is_raw_nat_lit(&get_arg(e, 4)))
 }
 
 /// `simpStep e`: the structural step, on `e`'s children.

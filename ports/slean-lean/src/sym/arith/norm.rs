@@ -343,7 +343,7 @@ fn get_inst(o: &LOption<Expr>) -> Expr {
         Some(e) => e.clone(),
         None => {
             lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-            Expr::bvar(Nat::small(0))
+            crate::data::vocab::expr_consts::inst_inhabited_expr()
         }
     }
 }
@@ -1473,7 +1473,7 @@ pub fn mk_inv_atoms_ok(
         };
         let vx = vars.get(idx(x)).cloned().unwrap_or_else(|| {
             lean_panic("Error: index out of bounds");
-            Expr::bvar(Nat::small(0))
+            crate::data::vocab::expr_consts::inst_inhabited_expr()
         });
         let hxy = app(cl(MUL_INV_CANCEL.get(), &[u]), &[r.r#type(), fi, &vx, h]);
         app(
@@ -1747,7 +1747,10 @@ pub fn mk_certificate(
     let h = if !invs.is_empty() {
         let (field_inst, char_inst) = fc.clone().unwrap_or_else(|| {
             lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-            (Expr::bvar(Nat::small(0)), Expr::bvar(Nat::small(0)))
+            (
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+            )
         });
         let invs_e = nat_pairs_to_expr(&invs);
         let thm = app(
@@ -2132,7 +2135,10 @@ pub fn normalize_rel_core(
         } else if let Some((k, k2)) = scale {
             let (ci, c) = char_q.clone().unwrap_or_else(|| {
                 lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-                (Expr::bvar(Nat::small(0)), Nat::small(0))
+                (
+                    crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                    Nat::small(0),
+                )
             });
             let h = app(
                 cl(EQ_NORM_MUL_C.get(), &[&u]),
@@ -2224,7 +2230,10 @@ pub fn normalize_rel_core(
         } else {
             let (fi, ci) = fc.clone().unwrap_or_else(|| {
                 lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-                (Expr::bvar(Nat::small(0)), Expr::bvar(Nat::small(0)))
+                (
+                    crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                    crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                )
             });
             let base = |name: &Name| app(cl(name, &[&u]), &[&ty, &fi, &ci]);
             let lin = || {
@@ -2232,7 +2241,7 @@ pub fn normalize_rel_core(
                     lean_panic(
                         "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
                     );
-                    Expr::bvar(Nat::small(0))
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 })
             };
             let h = if rel == eq {
@@ -3179,7 +3188,7 @@ impl Visit<'_> {
         let mut asked = false;
         for (y, x) in pairs {
             let nx = get_bang(self.st.vars(), &x, || {
-                lean_types::lean::expr::Expr::bvar(Nat::small(0))
+                crate::data::vocab::expr_consts::inst_inhabited_expr()
             });
             let key = ExprPtr::mk(nx.clone());
             let found =
@@ -3762,8 +3771,8 @@ fn normalize_rel_q(
             o.le_fn().clone()
         } else {
             o.lt_fn_q().get().cloned().unwrap_or_else(|| {
-                lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none");
-                lean_types::lean::expr::Expr::bvar(Nat::small(0))
+                lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
+                crate::data::vocab::expr_consts::inst_inhabited_expr()
             })
         };
         let pre = v_app_fn(&v_app_fn(e));
@@ -3792,8 +3801,8 @@ fn normalize_rel_q(
         let rel_fn = match (rel, &order_q) {
             (REL_LE, Some(o)) => o.le_fn().clone(),
             (REL_LT, Some(o)) => o.lt_fn_q().get().cloned().unwrap_or_else(|| {
-                lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none");
-                lean_types::lean::expr::Expr::bvar(Nat::small(0))
+                lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
+                crate::data::vocab::expr_consts::inst_inhabited_expr()
             }),
             _ => v_app_fn(&fn1),
         };

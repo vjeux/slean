@@ -589,24 +589,10 @@ pub fn simp_arrow_telescope(
 }
 
 /// `e.bindingDomain!` / `e.bindingBody!` of an arrow.
-fn binding_parts(e: &Expr) -> (Expr, Expr) {
-    match e.view() {
-        ExprView::ForallE {
-            binder_type, body, ..
-        }
-        | ExprView::Lam {
-            binder_type, body, ..
-        } => (binder_type.clone(), body.clone()),
-        _ => {
-            crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Expr.bindingDomain! Lean.Expr:1031:22: binding expected",
-            );
-            crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Expr.bindingBody! Lean.Expr:1036:22: binding expected",
-            );
-            (Expr::bvar(Nat::small(0)), Expr::bvar(Nat::small(0)))
-        }
-    }
+/// `(e.bindingDomain!, e.bindingBody!)`.
+pub(super) fn binding_parts(e: &Expr) -> (Expr, Expr) {
+    use crate::data::vocab::expr::{binding_body_bang, binding_domain_bang};
+    (binding_domain_bang(e), binding_body_bang(e))
 }
 
 /// `simpArrow e`: an arrow `p → q` with both sides simplified.

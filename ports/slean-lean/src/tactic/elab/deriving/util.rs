@@ -145,7 +145,7 @@ pub fn mk_inst_implicit_binders(
                         let c = crate::tactic::calls::mk_app_m(m, class_name, &[x.clone()])?;
                         if crate::tactic::calls::is_type_correct(m, c)? {
                             let arg_name = arg_names.get(i).cloned().unwrap_or_else(|| {
-                                crate::tactic::calls::lean_panic("index out of bounds");
+                                crate::tactic::calls::lean_panic("Error: index out of bounds");
                                 crate::tactic::names::anonymous()
                             });
                             let q = q(m);

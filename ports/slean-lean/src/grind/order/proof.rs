@@ -6,15 +6,16 @@
 //! export!.
 
 use super::order_m::{get_order, get_struct, is_ring, nodes};
+use crate::data::panic::option_expr;
 use crate::grind::handles::{Res, panic_m};
 use crate::sym::arith::to_expr::int_to_expr;
 use lean_obj::{Int, Nat};
+use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::tactic::grind::order::types::{ProofInfo, Weight};
 use lean_types::monad::OrderM;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption};
 use slean_rt::containers::PersistentArrayExt;
 
 names! {
@@ -58,14 +59,6 @@ fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {
     args.into_iter().fold(f, Expr::app)
 }
 
-/// `o.get!` of an instance the order's classification provides.
-fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
-    match o.get() {
-        Some(e) => Ok(e.clone()),
-        None => panic_m("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none"),
-    }
-}
-
 fn eager_refl_bool_true() -> Expr {
     crate::lean_globals::lean::expr::EAGER_REFL_BOOL_TRUE
         .get()
@@ -102,7 +95,7 @@ pub fn mk_le_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 )]
 pub fn mk_le_partial_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let (c, s) = head(m, &decl_name)?;
-    let p = get_bang(s.is_partial_inst_q())?;
+    let p = option_expr(s.is_partial_inst_q());
     Ok(app_n(c, [s.r#type().clone(), s.le_inst().clone(), p]))
 }
 
@@ -113,8 +106,8 @@ pub fn mk_le_partial_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
 )]
 pub fn mk_le_lt_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let (c, s) = head(m, &decl_name)?;
-    let lt = get_bang(s.lt_inst_q())?;
-    let lawful = get_bang(s.lawful_order_lt_inst_q())?;
+    let lt = option_expr(s.lt_inst_q());
+    let lawful = option_expr(s.lawful_order_lt_inst_q());
     Ok(app_n(
         c,
         [s.r#type().clone(), s.le_inst().clone(), lt, lawful],
@@ -137,14 +130,14 @@ pub fn mk_le_lt_preorder_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr
 pub fn mk_le_lt_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let s = get_order(m)?;
     let h = mk_le_lt_prefix(m, decl_name)?;
-    Ok(Expr::app(h, get_bang(s.is_linear_pre_inst_q())?))
+    Ok(Expr::app(h, option_expr(s.is_linear_pre_inst_q())))
 }
 
 /// `mkLeLinearPrefix declName`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.mkLeLinearPrefix", boxed)]
 pub fn mk_le_linear_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     let (c, s) = head(m, &decl_name)?;
-    let lin = get_bang(s.is_linear_pre_inst_q())?;
+    let lin = option_expr(s.is_linear_pre_inst_q());
     Ok(app_n(c, [s.r#type().clone(), s.le_inst().clone(), lin]))
 }
 
@@ -156,8 +149,8 @@ pub fn mk_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Expr> {
     Ok(app_n(
         h,
         [
-            get_bang(s.ring_inst_q())?,
-            get_bang(s.ordered_ring_inst_q())?,
+            option_expr(s.ring_inst_q()),
+            option_expr(s.ordered_ring_inst_q()),
         ],
     ))
 }
@@ -170,8 +163,8 @@ pub fn mk_linear_ord_ring_prefix(m: &mut OrderM<'_>, decl_name: Name) -> Res<Exp
     Ok(app_n(
         h,
         [
-            get_bang(s.ring_inst_q())?,
-            get_bang(s.ordered_ring_inst_q())?,
+            option_expr(s.ring_inst_q()),
+            option_expr(s.ordered_ring_inst_q()),
         ],
     ))
 }
@@ -690,7 +683,7 @@ pub fn mk_eq_proof_of_le_of_le_offset(
 ) -> Res<Expr> {
     let h = mk_le_partial_prefix(m, EQ_OF_LE_OF_LE_0.get().clone())?;
     let s = get_order(m)?;
-    let h = Expr::app(h, get_bang(s.ring_inst_q())?);
+    let h = Expr::app(h, option_expr(s.ring_inst_q()));
     Ok(app_n(h, [u, v, h1, h2]))
 }
 

@@ -213,7 +213,7 @@ pub fn denote_ring_expr_prime<'a, A: ArithM<'a>>(
                 Some(v) => v.clone(),
                 None => {
                     crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                    Expr::bvar(Nat::small(0))
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 }
             })
         },
@@ -251,7 +251,7 @@ pub fn denote_semiring_expr_prime<'a, A: ArithM<'a>>(
                 Some(v) => v.clone(),
                 None => {
                     crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                    Expr::bvar(Nat::small(0))
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 }
             }
         }
@@ -505,7 +505,7 @@ pub mod dict {
             Some(v) => v.clone(),
             None => {
                 crate::sym::sym_m::lean_panic("Error: index out of bounds");
-                Expr::bvar(Nat::small(0))
+                crate::data::vocab::expr_consts::inst_inhabited_expr()
             }
         }
     }

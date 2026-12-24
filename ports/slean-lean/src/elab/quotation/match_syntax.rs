@@ -943,7 +943,7 @@ fn shape_head_info(_m: &mut TermM<'_>, quoted: &Syntax) -> HeadInfo {
                     lean_types::externs::init::prelude::panic_core(
                         &lean_types::init::prelude::Inhabited::mk(LString::new("")),
                         LString::new(
-                            "PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none",
+                            "PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none",
                         ),
                     )
                 });

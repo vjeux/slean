@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::names::name;
+use crate::data::vocab::expr_odb::get_arg;
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, Syntax};
@@ -67,19 +68,6 @@ fn is_const_of(e: &Expr, n: &Name) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
-/// `e.getArg! i` (the default expression, after Lean's panic, when out of range).
-fn get_arg_bang(e: &Expr, i: usize) -> Expr {
-    let (_, args) = app_fn_args(e);
-    match args.get(i) {
-        Some(a) => a.clone(),
-        None => crate::data::vocab::expr_odb::more_entries::get_arg_bang(
-            e,
-            &Nat::small(i),
-            &Nat::small(args.len()),
-        ),
-    }
-}
-
 /// `replaceParserTy ctx e`: every `Parser` (an `optParam` around it dropped) replaced by
 /// `ctx.tyName`.
 pub fn replace_parser_ty(ctx: &Ctx, e: &Expr) -> Expr {
@@ -132,7 +120,7 @@ pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Name>> {
         || app_of(&["Lean", "Parser", "node"], 2)
     {
         // `reduceEval? (e.getArg! 0)`
-        let a = get_arg_bang(&e, 0);
+        let a = get_arg(&e, 0);
         return lean_obj::except::try_catch(
             m,
             |m| reduce_eval_name(m, a).map(Some),
@@ -140,7 +128,7 @@ pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Name>> {
         );
     }
     if app_of(&["Lean", "Parser", "withAntiquot"], 2) {
-        return parser_node_kind_q(m, get_arg_bang(&e, 1));
+        return parser_node_kind_q(m, get_arg(&e, 1));
     }
     let (f, _) = app_fn_args(&e);
     let fty = m.infer_type(f)?;
@@ -155,7 +143,7 @@ pub fn parser_node_kind_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Name>> {
             }
         }
         if idxs.len() == 1 {
-            parser_node_kind_q(m, get_arg_bang(&e, idxs[0]))
+            parser_node_kind_q(m, get_arg(&e, idxs[0]))
         } else {
             Ok(None)
         }

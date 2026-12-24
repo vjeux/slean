@@ -264,7 +264,7 @@ pub fn mk_body_for_struct(
         .collect();
     let num_params = nat(ind_val.num_params());
     let target = mk_ident(&header.target_names().get(0).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     }));
     let ty = ctor_val.to_constant_val().r#type().clone();
@@ -396,7 +396,7 @@ fn mk_alts(
             for (i, x) in xs.iter().enumerate() {
                 let a = if i < num_params {
                     mk_ident(&arg_names.get(i).cloned().unwrap_or_else(|| {
-                        crate::tactic::calls::lean_panic("index out of bounds");
+                        crate::tactic::calls::lean_panic("Error: index out of bounds");
                         crate::tactic::names::anonymous()
                     }))
                 } else {
@@ -520,7 +520,7 @@ pub fn mk_body(
 /// `mkAuxFunction ctx i`: the `repr` function of the `i`th mutual type.
 pub fn mk_aux_function(m: &mut MetaM<'_>, ctx: &Context, i: usize) -> MetaResult<Syntax> {
     let aux_fun_name = ctx.aux_fun_names().get(i).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let ind_val = ctx

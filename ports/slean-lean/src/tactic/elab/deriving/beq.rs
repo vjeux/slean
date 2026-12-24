@@ -476,7 +476,7 @@ pub fn mk_match_new(
     let mut alts = Vec::with_capacity(num_ctors);
     for ctor_idx in 0..num_ctors {
         let ctor_name = ctors.get(ctor_idx).cloned().unwrap_or_else(|| {
-            crate::tactic::calls::lean_panic("index out of bounds");
+            crate::tactic::calls::lean_panic("Error: index out of bounds");
             crate::tactic::names::anonymous()
         });
         let ci = ctor_info(m, &ctor_name)?;
@@ -705,7 +705,7 @@ fn bool_def(q: &Q, name: &Name, binders: Vec<Syntax>, body: Syntax, partial: boo
 /// `mkAuxFunction ctx i`: the equality function of the `i`th mutual type.
 pub fn mk_aux_function(m: &mut MetaM<'_>, ctx: &Context, i: usize) -> MetaResult<Syntax> {
     let aux_fun_name = ctx.aux_fun_names().get(i).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let ind_val = ctx
@@ -791,7 +791,7 @@ pub fn mk_beq_instance_cmds(
 /// `mkBEqEnumFun ctx name`: `def aux (x y : T) : Bool := x.ctorIdx == y.ctorIdx`.
 pub fn mk_beq_enum_fun(m: &mut MetaM<'_>, ctx: &Context, name: &Name) -> MetaResult<Syntax> {
     let aux_fun_name = ctx.aux_fun_names().get(0).cloned().unwrap_or_else(|| {
-        crate::tactic::calls::lean_panic("index out of bounds");
+        crate::tactic::calls::lean_panic("Error: index out of bounds");
         crate::tactic::names::anonymous()
     });
     let q = mkq(m);

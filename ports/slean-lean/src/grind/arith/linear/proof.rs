@@ -11,6 +11,7 @@
 //!
 //! Safe code over the `LinearProofM` handle and lean-types views; entries from export!.
 
+use crate::data::panic::option_expr;
 use crate::grind::arith::linear::linear_m as lm;
 use crate::grind::handles::Res;
 
@@ -537,28 +538,13 @@ fn comm_ring_lin_ord(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
     ))
 }
 
-/// `Option.get!` on a structure's instance (`none` cannot happen for the structures that reach
-/// these proofs).
-fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
-    match o.get() {
-        Some(e) => Ok(e.clone()),
-        None => crate::grind::handles::panic_m(
-            "PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none",
-        ),
-    }
-}
-
 /// `mkFieldChar0ThmPrefix declName` (private).
 fn field_char0(m: &mut LinearProofM<'_>, n: &Name) -> Res<Expr> {
     let s = lm::get_struct(lin(m))?;
-    let f = get_bang(s.field_inst_q())?;
+    let f = option_expr(s.field_inst_q());
     let ch = match s.char_inst_q().get() {
         Some(p) => p.fst().clone(),
-        None => {
-            return crate::grind::handles::panic_m(
-                "PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none",
-            );
-        }
+        None => option_expr(&LOption::none()),
     };
     Ok(app_n(head(&s, n), &[s.r#type().clone(), f, ch]))
 }
@@ -804,11 +790,11 @@ fn of_nat_rel(
                 &[
                     ns.r#type().clone(),
                     ns.nat_module_inst().clone(),
-                    get_bang(ns.le_inst_q())?,
-                    get_bang(ns.lt_inst_q())?,
-                    get_bang(ns.lawful_order_lt_inst_q())?,
-                    get_bang(ns.is_preorder_inst_q())?,
-                    get_bang(ns.ordered_add_inst_q())?,
+                    option_expr(ns.le_inst_q()),
+                    option_expr(ns.lt_inst_q()),
+                    option_expr(ns.lawful_order_lt_inst_q()),
+                    option_expr(ns.is_preorder_inst_q()),
+                    option_expr(ns.ordered_add_inst_q()),
                 ],
             ))
         };
@@ -818,9 +804,9 @@ fn of_nat_rel(
                 &[
                     ns.r#type().clone(),
                     ns.nat_module_inst().clone(),
-                    get_bang(ns.le_inst_q())?,
-                    get_bang(ns.is_preorder_inst_q())?,
-                    get_bang(ns.ordered_add_inst_q())?,
+                    option_expr(ns.le_inst_q()),
+                    option_expr(ns.is_preorder_inst_q()),
+                    option_expr(ns.ordered_add_inst_q()),
                 ],
             ))
         };
@@ -1149,7 +1135,7 @@ fn diseq_core(m: &mut LinearProofM<'_>, c2: &DiseqCnstr) -> Res<Expr> {
                     &[
                         ns.r#type().clone(),
                         ns.nat_module_inst().clone(),
-                        get_bang(ns.add_right_cancel_inst_q())?,
+                        option_expr(ns.add_right_cancel_inst_q()),
                         a.clone(),
                         b.clone(),
                         ab.fst().clone(),

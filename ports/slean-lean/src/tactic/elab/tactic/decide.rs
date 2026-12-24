@@ -387,7 +387,7 @@ fn blame_decide_reduction_failure(m: &mut MetaM<'_>, expr: Expr) -> MetaResult<E
                         let e1 = match args.get(num_params + 1 + i) {
                             Some(e) => e.clone(),
                             None => {
-                                calls::lean_panic("index out of bounds");
+                                calls::lean_panic("Error: index out of bounds");
                                 calls::default_expr()
                             }
                         };

@@ -65,12 +65,9 @@ fn head(igi: &IndGroupInst, n: Name, us: List<Level>) -> Expr {
 /// `IndGroupInst.toMessageData igi`: the instance as `T.{us} params`.
 #[lean_obj::lean_export("Lean.Elab.Structural.IndGroupInst.toMessageData")]
 pub fn ind_group_inst_to_message_data(igi: IndGroupInst) -> MessageData {
-    let n = igi
-        .to_ind_group_info()
-        .all()
-        .get(0)
-        .cloned()
-        .expect("index out of bounds");
+    let all = igi.to_ind_group_info().all();
+    let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous;
+    let n = crate::data::panic::elem(all.as_slice(), 0, anonymous);
     crate::data::vocab::message_format::of_expr_port(head(&igi, n, igi.levels().clone()))
 }
 

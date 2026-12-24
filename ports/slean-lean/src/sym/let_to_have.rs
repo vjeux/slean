@@ -16,7 +16,7 @@ use crate::sym::alpha_share_builder::{
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::replace_s::replace_s;
 use crate::sym::sym_m::{lean_panic, share, share_common, throw_error, with_meta_ctx_sym};
-use lean_obj::{LArray, Nat};
+use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
@@ -151,7 +151,7 @@ fn subst_env(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr> {
                     Some(x) => x.clone(),
                     None => {
                         lean_panic("Error: index out of bounds");
-                        Expr::bvar(Nat::small(0))
+                        crate::data::vocab::expr_consts::inst_inhabited_expr()
                     }
                 }))
             } else {
@@ -553,7 +553,7 @@ fn infer_type_o(s: &mut SymM<'_>, ctx: &Ctx, st: &mut St, e: &Expr) -> Res<Expr>
                 Some(x) => x.clone(),
                 None => {
                     lean_panic("Error: index out of bounds");
-                    Expr::bvar(Nat::small(0))
+                    crate::data::vocab::expr_consts::inst_inhabited_expr()
                 }
             };
             let id = crate::sym::sym_m::fvar_id_bang(&x);

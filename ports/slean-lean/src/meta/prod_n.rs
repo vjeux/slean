@@ -228,7 +228,13 @@ fn mk_type_snd(t: &Expr) -> Expr {
         return a[1].clone();
     }
     let msg = format!("mkTypeSnd: cannot handle type {}", dbg(t));
-    panic_at(default_expr(), "Lean.Meta.mkTypeSnd", 70, 9, &msg)
+    panic_at(
+        default_expr(),
+        "_private.Lean.Meta.PProdN.0.Lean.Meta.mkTypeSnd",
+        70,
+        9,
+        &msg,
+    )
 }
 
 /// `mkPProdSnd t e`.
@@ -382,16 +388,7 @@ pub fn mk(m: &mut MetaM<'_>, lvl: &Level, xs: &[Expr]) -> R<Expr> {
 
 /// `PProdN.proj n i t e`.
 pub fn proj(n: usize, i: usize, t: &Expr, e: &Expr) -> Expr {
-    if i >= n {
-        // A plain string literal in Lean: `{i}` and `{n}` are not interpolated.
-        return panic_at(
-            default_expr(),
-            "Lean.Meta.PProdN.proj",
-            124,
-            18,
-            "PProdN.proj: {i} not less than {n}",
-        );
-    }
+    // `unless i < n do panic! ..`: Lean goes on from it, and nothing uses the panic's `Unit`, so its compiled code leaves it out.
     let mut t = t.clone();
     let mut value = e.clone();
     for _ in 0..i {

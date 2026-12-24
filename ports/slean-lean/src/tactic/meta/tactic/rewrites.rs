@@ -5,6 +5,7 @@
 //! `createModuleTreeRef`, `rwFindDecls`), `rewriteCandidates` and `solveByElim`.
 
 use crate::core::rt::views::ExprExt;
+use crate::data::vocab::expr_odb::get_arg;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
@@ -55,13 +56,6 @@ const BACKWARD_WEIGHT: u64 = 1;
 fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
     e.get_app_num_args() == arity
         && matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
-}
-
-fn get_arg(e: &Expr, i: usize) -> Expr {
-    e.get_app_args()
-        .get(i)
-        .cloned()
-        .unwrap_or_else(calls::default_expr)
 }
 
 /// `rewriteResultLemma r`: the rewrite's lemma, read off its `congrArg` proof.
