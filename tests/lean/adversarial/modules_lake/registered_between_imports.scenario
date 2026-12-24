@@ -1,0 +1,114 @@
+Programs that import the same modules again and again, and other modules between, whose initializers register extensions and
+attributes, or write into a reference of another module or into tables of Lean's own. An import that's asked for again has what
+an import has that's made then: a state for each extension, with an array of entries for each of its modules, and in the
+parser's and the elaborators' states what these tables hold. (slean gives an import of the process again, or goes on from it
+for one with more modules: it had no state of an extension registered since, and the tables as they were.)
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Ext.lean
+import Lean.EnvExtension
+open Lean
+initialize laterExt : SimplePersistentEnvExtension Nat Nat ←
+  registerSimplePersistentEnvExtension { name := `laterExt, addEntryFn := (· + ·), addImportedFn := fun es => 1000 + es.size }
+initialize laterMap : MapDeclarationExtension Nat ← mkMapDeclarationExtension `laterMap
+initialize laterPlain : EnvExtension Nat ← registerEnvExtension (pure 7)
+--! file Adv/Attr.lean
+import Lean.Attributes
+open Lean
+initialize registerBuiltinAttribute { name := `later_attr, descr := "", add := fun _ _ _ => pure () }
+--! file Adv/Counts.lean
+import Init.System.ST
+initialize counted : IO.Ref Nat ← IO.mkRef 0
+--! file Adv/Writes.lean
+import Adv.Counts
+initialize counted.modify (· + 1)
+--! file Adv/Reads.lean
+import Lean.Attributes
+open Lean
+initialize cell : IO.Ref Nat ← IO.mkRef 0
+initialize reads : PersistentEnvExtension Nat Nat Nat ←
+  registerPersistentEnvExtension { name := `reads, mkInitial := cell.get, addImportedFn := fun _ => cell.get
+                                   addEntryFn := (· + ·), exportEntriesFn := fun _ => #[] }
+--! file Adv/Sets.lean
+import Adv.Reads
+initialize cell.set 5
+--! file Adv/Tables.lean
+import Lean.Elab.Command
+open Lean Parser Elab Command
+def mine : CommandElab := fun _ => logInfo "mine"
+initialize builtinTokenTable.modify (·.insert "zzz!" "zzz!")
+initialize
+  let r := commandElabAttribute
+  r.addBuiltin `my.kind `mine mine
+--! file Adv/More.lean
+def more := 1
+--! file tables.txt
+import Lean.Elab.Command
+open Lean Parser
+unsafe def imported (ms : List Name) : IO Environment := do
+  enableInitializersExecution
+  importModules (ms.map fun m => ({ module := m } : Import)).toArray {} (leakEnv := true) (loadExts := true)
+def says (what : String) (env : Environment) : IO Unit := do
+  let token := ((getTokenTable env).find? "zzz!").isSome
+  let elabs := (Elab.Command.commandElabAttribute.getEntries env `my.kind).length
+  IO.println s!"{what}: the token {token}, elaborators {elabs}"
+unsafe def number (what : String) (env : Environment) : IO Unit := do
+  let some e := (← persistentEnvExtensionsRef.get).find? (·.name == `reads) | return
+  let n : Nat := unsafeCast (e.getState env)
+  IO.println s!"{what}: {n}"
+unsafe def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  let own := `Lean.Elab.Command
+  says "at first" (← imported [own])
+  says "again" (← imported [own])
+  number "what it read" (← imported [`Adv.Reads])
+  let _ ← imported [`Adv.Tables]
+  says "after a module wrote into both tables" (← imported [own])
+  says "with one more module" (← imported [own, `Adv.More])
+  says "and again" (← imported [own, `Adv.More])
+  says "that module" (← imported [`Adv.Tables])
+  let _ ← imported [`Adv.Sets]
+  number "what it reads after another module set it" (← imported [`Adv.Reads])
+--! file asks.txt
+import Lean.Attributes
+open Lean
+unsafe def imported (m : Name) : IO Environment := do
+  enableInitializersExecution
+  importModules #[{ module := m }] {} (leakEnv := true) (loadExts := true)
+def says (what : String) (env : Environment) : IO Unit := do
+  let mut told := #[]
+  for e in ← persistentEnvExtensionsRef.get do
+    if e.name == `laterExt || e.name == `laterMap then
+      let s := e.toEnvExtension.getState env
+      let first := e.getModuleEntries env (show ModuleIdx from (0 : Nat))
+      told := told.push s!"{e.name} {s.importedEntries.size == env.header.moduleNames.size} {first.size}"
+  let written ← mkModuleData env
+  IO.println s!"{what}: {told.toList}, writes {written.entries.any (·.1 == `laterExt)}"
+unsafe def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  says "at first" (← imported `Lean.Attributes)
+  says "again" (← imported `Lean.Attributes)
+  let _ ← imported `Adv.Attr
+  says "after an attribute" (← imported `Lean.Attributes)
+  let _ ← imported `Adv.Writes
+  says "after a write" (← imported `Lean.Attributes)
+  let its ← imported `Adv.Ext
+  says "the module with the extensions" its
+  says "after them" (← imported `Lean.Attributes)
+  says "and again" (← imported `Lean.Attributes)
+  says "the module again" (← imported `Adv.Ext)
+--! run lake env lean --run asks.txt
+--! run lake env lean --run tables.txt
+--! probe
+import Lean
+import Adv.Ext
+open Lean in
+#eval show CoreM Unit from do IO.println (laterPlain.getState (← getEnv))
+--! step the extension's entries are others
+--! edit Adv/Ext.lean: 1000 + es.size ==> 2000 + es.size

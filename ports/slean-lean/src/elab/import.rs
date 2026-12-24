@@ -7,6 +7,7 @@
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 use crate::env::digest_of::{Digest, DigestOf};
+use crate::env::parallel_import::Tables;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Inhabited, Name, NameView, PosRaw, Syntax, TSyntax};
@@ -139,7 +140,12 @@ fn import_modules_kept_core(
         slean_base::logln!("env-loader", "kept {}", modules_of(&env));
         return Ok(env);
     }
+    // what the tables hold that this import's extensions begin with, and how many initializers had changed something before it
+    let tables = std::rc::Rc::<std::cell::RefCell<Tables>>::default();
+    let (all, here) = crate::compiler_ir::compiler::init_attr::changing_initializers();
+    let of_import = tables.clone();
     let body = move || -> Result<LeanEnvironment, IoError> {
+        let tables = of_import;
         // the import's time, from reading its modules (`SLEAN_LOG=env-loader`)
         let t0 = std::time::Instant::now();
         for imp in imports.iter() {
@@ -217,14 +223,15 @@ fn import_modules_kept_core(
                 None
             };
             let kept = match &session_prefix {
-                Some(p) => Some((p.env.clone(), p.modules)),
+                Some(p) => Some((p.env.clone(), p.modules, p.tables.clone())),
                 None if in_session => None,
                 None => in_memory_base(&s),
             };
-            let why = if let Some((base_env, n)) = kept {
+            let why = if let Some((base_env, n, began_with)) = kept {
                 crate::env::keyed_decls_attribute::flush_all_pending();
                 let plan = crate::env::module_data::plan_extend(
                     &base_env,
+                    began_with,
                     &s,
                     level != 2,
                     false,
@@ -251,6 +258,7 @@ fn import_modules_kept_core(
                                 lean_types::lean::environment::OLeanLevel::from_repr(level),
                                 level != 2,
                                 &began,
+                                &mut tables.borrow_mut(),
                             )?;
                             Some(match &session_prefix {
                                 Some(p) => {
@@ -306,6 +314,7 @@ fn import_modules_kept_core(
                 level != 2,
                 false,
                 Some(&began),
+                &mut tables.borrow_mut(),
             );
             crate::env::keyed_decls_attribute::flush_all_pending();
             let env = env?;
@@ -328,12 +337,18 @@ fn import_modules_kept_core(
         r
     };
     let keep = |r: Result<LeanEnvironment, IoError>| {
+        let tables = tables.take();
         // spec 044 FR17: a session's import is a base for the later sessions' same import
         if lean_obj::session::bound() {
-            return r.map(|env| noted(crate::env::session_base::offer(key, env), &prof_opts));
+            let offered = |env| crate::env::session_base::offer(key, env, tables);
+            return r.map(|env| noted(offered(env), &prof_opts));
         }
-        if let Ok(env) = &r {
-            frozen_put(key, env);
+        let now = crate::compiler_ir::compiler::init_attr::changing_initializers();
+        // (while another import's initializers changed something, this one may have read it before or after)
+        if let Ok(env) = &r
+            && now.0 - all == now.1 - here
+        {
+            frozen_put(key, env, tables);
         }
         r
     };
@@ -966,10 +981,13 @@ pub fn print_import_srcs(input: LString, file_name: LOption<LString>) -> Result<
 // ---------------------------------------------------------------------------------------------
 // spec 011 FR32 Tier 1: the imports a process made and kept.
 
-/// An import the process kept: its arguments' key, the environment, and what its modules' files were
-/// when it read them (one that is another now makes it stale).
+/// An import the process kept: its arguments' key, the environment, what modules' initializers had registered when it
+/// was made, what the tables held that its extensions began with, and what its modules' files were when it read them (one that
+/// is another now makes it stale).
 struct Frozen {
     key: Digest,
+    registered: Registered,
+    tables: Tables,
     env: lean_obj::Shared<LeanEnvironment>,
     files: Vec<Option<ReadFrom>>,
 }
@@ -1049,6 +1067,29 @@ pub fn check_is_of(env: &LeanEnvironment, asked: &LArray<Import>) -> Result<(), 
     Err(slean_init::system::init::system::io_error::user_error(
         LString::new("import failed: the environment found for the module is one of other imports"),
     ))
+}
+
+/// spec 011 FR32: what an import takes of what was registered for the whole process: the extensions
+/// ([`crate::env::session_base::registry`]), how many attributes there are, and how many modules' initializers changed
+/// something that was there before them. An import that something was registered after has none of it: no state for the
+/// extension, no attribute in its table.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Registered {
+    extensions: Digest,
+    attributes: Option<usize>,
+    initializers: u64,
+}
+
+impl Registered {
+    fn now() -> Registered {
+        Registered {
+            extensions: crate::env::session_base::registry(),
+            attributes: crate::env::attributes::get_num_builtin_attributes_impl()
+                .ok()
+                .and_then(|n| n.to_small()),
+            initializers: crate::compiler_ir::compiler::init_attr::changing_initializers().0,
+        }
+    }
 }
 
 /// spec 044 FR22: what a module's part was read from: a pack, by which it is; any
@@ -1246,10 +1287,15 @@ pub(crate) fn stale_file(
 }
 
 /// The frozen import of these arguments, unless a module's file changed since (then dropped):
-/// with a fresh map of realized constants, the one mutable part an import makes.
+/// with a fresh map of realized constants, the one mutable part an import makes. `None` too where an
+/// initializer registered something since ([`Registered`]): stock Lean makes every import anew, and the frozen one,
+/// extended by no module ([`in_memory_base`]), is what it makes then.
 pub fn frozen_get(key: Digest, arts: &Obj) -> Option<LeanEnvironment> {
+    let registered = Registered::now();
     let mut frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
-    let k = frozen.iter().position(|f| f.key == key)?;
+    let k = frozen
+        .iter()
+        .position(|f| f.key == key && f.registered == registered && f.tables.hold())?;
     // every region's file is the one the import read (a changed file is another)
     let fresh = stale_file(frozen[k].env.get(), &frozen[k].files, arts).is_none();
     if !fresh {
@@ -1269,10 +1315,18 @@ fn modules_of(env: &LeanEnvironment) -> usize {
 /// later imports of the process: the same arguments (while no module's file changed) and the imports
 /// of more modules after its own ([`in_memory_base`]). Its objects are persistent (`leakEnv`): kept
 /// or not, they are never freed.
-fn frozen_put(key: Digest, env: &LeanEnvironment) {
+fn frozen_put(key: Digest, env: &LeanEnvironment, tables: Tables) {
+    let registered = Registered::now();
+    // (an import that another thread made meanwhile registered more: this one has no state for that)
+    if !crate::env::environment::has_every_extension(env) {
+        return;
+    }
     {
         let frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
-        if frozen.iter().any(|f| f.key == key) {
+        if frozen
+            .iter()
+            .any(|f| f.key == key && f.registered == registered && f.tables.hold())
+        {
             return;
         }
     }
@@ -1284,6 +1338,8 @@ fn frozen_put(key: Digest, env: &LeanEnvironment) {
     }
     frozen.push(Frozen {
         key,
+        registered,
+        tables,
         env: lean_obj::Shared::new(env.clone()),
         files,
     });
@@ -1316,22 +1372,23 @@ pub(crate) fn first_regions(
 
 /// spec 011 FR32 Tier 1: the environment of an import this process made whose modules are the first
 /// of the import `s`, in its order, read from the same regions (an unchanged file is read once per
-/// process, slean-olean-abi's shared regions): the one with the most modules, and their number.
+/// process, slean-olean-abi's shared regions): the one with the most modules, their number, and what the tables held that its
+/// extensions began with.
 fn in_memory_base(
     s: &lean_types::lean::environment::ImportState,
-) -> Option<(LeanEnvironment, usize)> {
+) -> Option<(LeanEnvironment, usize, Tables)> {
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::{EnvironmentHeaderApi as _, ImportStateApi as _};
     let names = s.module_names();
     let frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
-    let mut best: Option<(LeanEnvironment, usize)> = None;
+    let mut best: Option<(LeanEnvironment, usize, Tables)> = None;
     for f in frozen.iter() {
         let b = f.env.get();
         let header = crate::env::environment::header(b);
         // `header.moduleNames`, which v4.35.0 computes (`header.modules.map (·.module)`)
         let bnames = lean_types::compat::env_header_module_names(&header);
         let nb = bnames.len();
-        if nb == 0 || nb > names.len() || best.as_ref().is_some_and(|(_, n)| *n >= nb) {
+        if nb == 0 || nb > names.len() || best.as_ref().is_some_and(|(_, n, _)| *n >= nb) {
             continue;
         }
         // (the import under way has just read its modules' files: of the same regions, which costs less to
@@ -1346,7 +1403,7 @@ fn in_memory_base(
             && changed_file(b, &f.files).is_none()
             && bnames.iter().zip(names.iter()).all(|(a, n)| a == n);
         if same && crate::compiler_ir::compiler::init_attr::same_libraries(b) {
-            best = Some((b.clone(), nb));
+            best = Some((b.clone(), nb, f.tables.clone()));
         }
     }
     best
