@@ -358,6 +358,10 @@ struct ModuleObjects {
     first: Option<abi::Object>,
     /// That one, when it is the only one. Of several, nothing says which one's functions are the module's.
     only: Option<abi::Object>,
+    /// spec 002 FR36: slean's program, for a module of a package that this tool hides, as Lake's in `lean`
+    /// ([`abi::is_a_tools`]), once a file has loaded that package's library. The module's initializer has set its `[init]`
+    /// constants; its functions are run from their definitions, as before the library was loaded.
+    set: Option<abi::Object>,
 }
 
 impl Default for FoundByImports {
@@ -980,9 +984,17 @@ impl<O: Objects> LeanEnv<O> {
         // (one whose initializer never ran has nothing to use: its functions read variables of its own, which
         // nothing computed)
         let first = objects.first().cloned().filter(|o| o.runs(&init));
-        let objects = ModuleObjects {
-            first: first.clone(),
-            only: first.filter(|_| objects.len() == 1),
+        let is_a_tools = |o: &abi::Object| o.is_program() && abi::is_a_tools(&init);
+        let objects = match first.as_ref().is_some_and(is_a_tools) {
+            true => ModuleObjects {
+                set: first,
+                ..Default::default()
+            },
+            false => ModuleObjects {
+                first: first.clone(),
+                only: first.filter(|_| objects.len() == 1),
+                set: None,
+            },
         };
         let mut all = imports.objects.lock().unwrap();
         all.insert(at, (now, objects.clone()));
@@ -1928,8 +1940,8 @@ impl<O: Objects> Env for LeanEnv<O> {
 
     fn module_has_native_code(&self, f: &Name) -> bool {
         // (the module being elaborated has none)
-        let m = self.module_with(f, None);
-        m.is_some_and(|m| self.objects_of(&m).first.is_some())
+        let objects = self.module_with(f, None).map(|m| self.objects_of(&m));
+        objects.is_some_and(|o| o.first.is_some() || o.set.is_some() && self.has_init_attr(f))
     }
 
     fn own_object(
@@ -1950,7 +1962,7 @@ impl<O: Objects> Env for LeanEnv<O> {
         }
         let objects = module.map(|m| self.objects_of(&m)).unwrap_or_default();
         let object = match kind.is_constant() {
-            true => objects.first,
+            true => (objects.first).or_else(|| objects.set.filter(|_| self.has_init_attr(f))),
             false => objects.only,
         };
         // An extern's wrapper, as Lean finds it: a file may declare one of the library's again.
