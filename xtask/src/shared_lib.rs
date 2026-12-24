@@ -275,6 +275,8 @@ pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
         v.push("-dynamiclib".to_string());
         v.push(format!("-Wl,-install_name,@rpath/{soname}"));
         v.push(format!("-Wl,-alias,_main,_{ENTRY}"));
+        // (no notes for a debugger on where each object file lies: spec 035 FR4)
+        v.push("-Wl,-S".to_string());
     }
     let mut i = 0;
     while i < args.len() {
@@ -749,6 +751,7 @@ mod tests {
                 "-dynamiclib",
                 "-Wl,-install_name,@rpath/libleanshared.dylib",
                 "-Wl,-alias,_main,_slean_lib_main",
+                "-Wl,-S",
                 "-m64",
                 "a.o",
                 "-o",

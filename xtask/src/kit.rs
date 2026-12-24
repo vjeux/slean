@@ -69,6 +69,30 @@ const ARM_LINUX: [Asset; 9] = [
     ),
 ];
 
+/// What runs ARM Linux's programs here: one program without libraries, in Debian's package of it.
+const EMULATOR: Asset = Asset {
+    url: "http://deb.debian.org/debian/pool/main/q/qemu/qemu-user_10.0.13+ds-0+deb13u1_amd64.deb",
+    sha256: "ca6ede739327a20ae5a3498230c8a3a9a072c586e131bc6bcc1201eb1725e336",
+    member: "",
+};
+
+/// What runs Windows' programs here: wine, built for any x86-64 Linux.
+const WINE: Asset = Asset {
+    url: "https://github.com/Kron4ek/Wine-Builds/releases/download/11.23/wine-11.23-amd64-wow64.tar.xz",
+    sha256: "9f5cda8a0f5f8ca0e08337fd133952ae49f0eddf9f63a6879ccec47cdfcc294d",
+    member: "",
+};
+
+/// Its directory in there.
+const WINE_ROOT: &str = "wine-11.23-amd64-wow64";
+
+/// curl's own build for Windows. Windows has a `curl.exe` in its system directory, which slean's installer downloads with; wine's has none.
+const CURL: Asset = Asset {
+    url: "https://curl.se/windows/dl-8.24.0_4/curl-8.24.0_4-win64-mingw.zip",
+    sha256: "0dde57adcdb805c3eb0a1200d944527c19c16bddc84c5465ce3efdad7b4e4064",
+    member: "curl-8.24.0_4-win64-mingw/bin/curl.exe",
+};
+
 /// The names that slean's programs ask macOS for: a line for each, `<library> <name>`, with `x86_64` or `arm64` behind it where
 /// only one processor's have it. A name that isn't there stops the link: whoever adds it has looked up that macOS 11 has it.
 pub const MACOS_NAMES: &str = "xtask/data/macos_names.txt";
@@ -188,6 +212,113 @@ fn lay_out(root: &Path, platform: Platform) -> Result<(PathBuf, String), String>
     Ok((kit, c_libraries))
 }
 
+/// Whether all that a build for `platform` needs beside the sources is on this machine, or can be had: its kit is laid out.
+pub fn is_there(root: &Path, platform: Platform) -> Result<(), String> {
+    lay_out(root, platform).map(drop)
+}
+
+/// The directory `name` beside the kits, with what `unpack` takes out of `asset`, unless that's there.
+fn unpacked(
+    root: &Path,
+    name: &str,
+    asset: &Asset,
+    unpack: impl Fn(&Path, &Path) -> Result<(), String>,
+) -> Result<PathBuf, String> {
+    let dir = root.join("target/kit").join(name);
+    let of = dir.join("of");
+    if std::fs::read_to_string(&of).ok().as_deref() != Some(asset.sha256) {
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        unpack(&fetched(asset)?, &dir)?;
+        std::fs::write(&of, asset.sha256).map_err(|e| format!("{}: {e}", of.display()))?;
+    }
+    Ok(dir)
+}
+
+/// The command, in words, that runs ARM Linux's programs here with the libraries of that platform's kit.
+pub fn emulator(root: &Path) -> Result<String, String> {
+    let dir = unpacked(root, "emulator", &EMULATOR, unpack_package)?;
+    let (kit, _) = lay_out(root, Platform::LinuxAarch64)?;
+    let program = dir.join("usr/bin/qemu-aarch64");
+    Ok(format!("{} -L {}", program.display(), kit.display()))
+}
+
+/// The directories of wine and of the `curl.exe` that its Windows gets, fetched unless they're there.
+pub fn wine(root: &Path) -> Result<(PathBuf, PathBuf), String> {
+    let wine = unpacked(root, "wine", &WINE, untar)?;
+    let curl = unpacked(root, "curl", &CURL, |from, to| {
+        crate::release_src::extract_zip(from, to, &[CURL.member.to_string()])
+    })?;
+    Ok((wine, curl))
+}
+
+/// Has the xtask for Windows that lies beside `archive` check that one here, in wine, with a Windows made for it alone.
+pub fn verify_in_wine(root: &Path, archive: &Path) -> Result<(), String> {
+    let archive =
+        std::path::absolute(archive).map_err(|e| format!("{}: {e}", archive.display()))?;
+    let name = archive.file_name().and_then(|n| n.to_str());
+    let (Some(dir), Some(name)) = (archive.parent(), name) else {
+        return Err(format!("{}: no archive", archive.display()));
+    };
+    let (wine, curl) = wine(root)?;
+    let bin = wine.join(WINE_ROOT).join("bin");
+    let windows = wine.join(format!("windows-{}", std::process::id()));
+    let has_curl = || {
+        let system = windows.join("drive_c/windows/system32");
+        let copied = std::fs::copy(curl.join(CURL.member), system.join("curl.exe"));
+        copied.map_err(|e| format!("{}: {e}", system.display()))
+    };
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let path = std::iter::once(bin.clone()).chain(std::env::split_paths(&path));
+    let path = std::env::join_paths(path).map_err(|e| format!("PATH: {e}"))?;
+    let runs = |program: &str, args: &[&str]| {
+        let mut run = Command::new(bin.join(program));
+        run.args(args)
+            .current_dir(dir)
+            .env("PATH", &path)
+            .env("WINEPREFIX", &windows)
+            .env("WINEDEBUG", "-all")
+            // (it asks to install .NET and a browser otherwise)
+            .env("WINEDLLOVERRIDES", "mscoree=;mshtml=")
+            .env("DISPLAY", "");
+        let ended = run.status().map_err(|e| format!("{program}: {e}"))?;
+        match ended.success() {
+            true => Ok(()),
+            false => Err(format!("{program} {args:?}: {ended}")),
+        }
+    };
+    let xtask = crate::elsewhere::xtask_name(Platform::Windows);
+    let check = [
+        &*xtask,
+        "release",
+        "verify",
+        "--no-hide",
+        "--emulated",
+        name,
+    ];
+    let done = runs("wine", &["wineboot", "-i"])
+        .and_then(|()| has_curl())
+        .and_then(|_| runs("wine", &check));
+    // (what still runs of its Windows ends with it)
+    let _ = runs("wineserver", &["-k"]);
+    let _ = std::fs::remove_dir_all(&windows);
+    done
+}
+
+/// Unpacks the tar file `from` into the directory `to`, its files the user's own: in a container root may not give them to the users that
+/// the archive names.
+pub(crate) fn untar(from: &Path, to: &Path) -> Result<(), String> {
+    let mut tar = Command::new("tar");
+    tar.args(["--no-same-owner", "-xf"])
+        .arg(from)
+        .arg("-C")
+        .arg(to);
+    match tar.status().map_err(|e| format!("tar: {e}"))?.success() {
+        true => Ok(()),
+        false => Err(format!("{}: tar couldn't unpack it", from.display())),
+    }
+}
+
 /// Unpacks the files of the Debian package `package` into `root`.
 fn unpack_package(package: &Path, root: &Path) -> Result<(), String> {
     let why = |e: &dyn std::fmt::Display| format!("{}: {e}", package.display());
@@ -202,17 +333,9 @@ fn unpack_package(package: &Path, root: &Path) -> Result<(), String> {
         let data = root.join(&name);
         let files = member.data(&*bytes).map_err(|e| why(&e))?;
         std::fs::write(&data, files).map_err(|e| why(&e))?;
-        let unpacked = Command::new("tar")
-            .arg("-xf")
-            .arg(&data)
-            .arg("-C")
-            .arg(root)
-            .status();
+        let unpacked = untar(&data, root);
         let _ = std::fs::remove_file(&data);
-        return match unpacked.map_err(|e| why(&e))?.success() {
-            true => Ok(()),
-            false => Err(why(&"tar couldn't unpack it")),
-        };
+        return unpacked.map_err(|e| why(&e));
     }
     Err(why(&"no data.tar in it"))
 }
@@ -432,6 +555,10 @@ pub fn c_libraries_key(root: &Path) -> Result<String, String> {
         .current_dir(root)
         .output()
         .map_err(|e| format!("cargo metadata: {e}"))?;
+    if !metadata.status.success() {
+        let said = String::from_utf8_lossy(&metadata.stderr);
+        return Err(format!("cargo metadata: {}: {said}", metadata.status));
+    }
     let metadata: serde_json::Value =
         serde_json::from_slice(&metadata.stdout).map_err(|e| format!("cargo metadata: {e}"))?;
     let of = |list: &serde_json::Value| list.as_array().cloned().unwrap_or_default();

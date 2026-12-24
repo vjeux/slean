@@ -146,6 +146,12 @@ pub fn run(args: &Args) -> Result<(), String> {
             let files = files_tag(what, &tag);
             let of = |p: &Platform| what.files(&tag, *p);
             let names: Vec<String> = platforms.iter().flat_map(of).collect();
+            if what == What::Verify {
+                // (a run that goes wrong brings no verdict: none of an earlier one stays)
+                for name in &names {
+                    crate::release::forget_verdict(&dir.join(name))?;
+                }
+            }
             hand_over(repo, &files, &dir, &names)?;
             (dir, files)
         }
