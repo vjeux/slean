@@ -282,7 +282,7 @@ pub fn log(line: &str) {
 }
 
 /// [`log`]s a line and, when standard error is a terminal, prints it there too (FR5, DEC-8): a
-/// fetch starting, or a fallback because the CDN cannot be reached. Piped or captured, standard
+/// fetch starting, or a fallback because the CDN could not be used. Piped or captured, standard
 /// error stays stock Lean's.
 pub fn notice(line: &str) {
     use std::io::IsTerminal;
@@ -317,7 +317,7 @@ pub struct Fetcher {
     pub base_url: String,
     /// The cache: `$XDG_CACHE_HOME/slean/cdn` by default.
     pub cache: PathBuf,
-    /// The `curl` to run.
+    /// The `curl` to run, a bare name or an absolute path: it's started in the directory that it writes to.
     pub curl: PathBuf,
 }
 
@@ -515,7 +515,7 @@ pub fn download(
             if let Some(lock) = lock.and_then(|l| l.try_clone().ok()) {
                 cmd.stdin(lock);
             }
-            run(cmd.arg("-o").arg(part).arg(url), curl, url).map(drop)
+            run(into_file(&mut cmd, part).arg(url), curl, url).map(drop)
         };
         let (e, next) = match tried {
             Ok(()) => match check(part) {
@@ -681,8 +681,17 @@ fn download_command(curl: &Path, url: &str, to: &Path, resume: bool, small: bool
     if resume && to.exists() {
         cmd.args(["-C", "-"]);
     }
-    cmd.arg("-o").arg(to).arg(url);
+    into_file(&mut cmd, to).arg(url);
     cmd
+}
+
+/// The curl command `cmd`, writing the file `to`: curl is started in its directory and given its name alone. Windows' curl reads its
+/// arguments in the system's code page, and a home directory can have letters which that hasn't.
+fn into_file<'a>(cmd: &'a mut Command, to: &Path) -> &'a mut Command {
+    if let Some(dir) = to.parent().filter(|d| !d.as_os_str().is_empty()) {
+        cmd.current_dir(dir);
+    }
+    cmd.arg("-o").arg(to.file_name().unwrap_or(to.as_os_str()))
 }
 
 /// Runs a curl command; a failure names curl's exit code ([`unreachable`] reads it).
@@ -915,6 +924,50 @@ mod tests {
         assert!(!unreachable(
             "index.json: schema 2 is newer than this slean's 1"
         ));
+    }
+
+    /// spec 035 FR17: a download into a directory whose name has letters of any kind is one, whatever the system's code page
+    /// (Windows' curl gets its arguments in that): curl is given no path of this machine's.
+    #[test]
+    fn a_cache_s_directory_can_have_any_name() {
+        let d = scratch("any-name");
+        let (release, cache) = (d.join("release"), d.join("Zoë 李 ∀"));
+        std::fs::create_dir_all(&release).unwrap();
+        for resume in [false, true] {
+            let cmd = download_command(
+                Path::new("curl"),
+                "https://x/y",
+                &cache.join("y"),
+                resume,
+                false,
+            );
+            assert!(cmd.get_args().all(|a| a.is_ascii()), "{cmd:?}");
+            assert_eq!(cmd.get_current_dir(), Some(&*cache));
+        }
+        let entry = publish(&release, "lean", &[7u8; 100_000], &["Init"]);
+        let index = Index {
+            schema: SCHEMA,
+            channel: channel(),
+            objects: vec![entry.clone()],
+        };
+        std::fs::write(
+            release.join("index.json"),
+            serde_json::to_string(&index).unwrap(),
+        )
+        .unwrap();
+        let f = fetcher(&release, &cache);
+        assert_eq!(f.fetch_index().unwrap(), index);
+        assert_eq!(f.fetch(&entry).unwrap(), cache.join(entry.file_name()));
+        // (what one try got, the next goes on from)
+        let file = cache.join(entry.file_name());
+        std::fs::remove_file(&file).unwrap();
+        std::fs::write(
+            cache.join(format!("{}.part", entry.file_name())),
+            [7u8; 1000],
+        )
+        .unwrap();
+        assert!(verify(&f.fetch(&entry).unwrap(), &entry).is_ok());
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// spec 035 FR17, DEC-17: a notice reaches standard error only when it is a terminal.
