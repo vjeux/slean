@@ -3933,13 +3933,9 @@ pub fn add_auto_bound_implicits_prime(
     forall_bounded_telescope(m, e, Some(n as usize), k, false, false)
 }
 
-/// The `MonadCacheT ExprStructEq Unit` cache of `forEachExprWithExposedLevelMVars.visit`: pointer
-/// identity (the expressions are kept alive so their addresses stay unique).
-#[derive(Default)]
-struct ExposedLevelMVarsCache {
-    seen: std::collections::HashSet<usize>,
-    keep: Vec<Expr>,
-}
+/// The `MonadCacheT ExprStructEq Unit` cache of `forEachExprWithExposedLevelMVars.visit`.
+type ExposedLevelMVarsCache =
+    slean_base::hash::table::FxHashSet<crate::meta::transform::ExprStructEq>;
 
 /// `forEachExprWithExposedLevelMVars.visitLevel u e`: `f` on `e` (with level metavariables exposed)
 /// when `u` has a level metavariable.
@@ -3958,19 +3954,21 @@ fn for_each_expr_with_exposed_level_mvars_visit_level(
     Ok(())
 }
 
-/// `forEachExprWithExposedLevelMVars.visit e head` with the enclosing expression `cur` (the reader).
+/// `forEachExprWithExposedLevelMVars.visit e` with the enclosing expression `cur` (the reader). (Lean's `head` has no effect:
+/// see the constants.)
 fn for_each_expr_with_exposed_level_mvars_visit(
     m: &mut TermM<'_>,
     e: &Expr,
-    head: bool,
     cur: &Expr,
     f: &Obj,
     cache: &std::rc::Rc<std::cell::RefCell<ExposedLevelMVarsCache>>,
 ) -> TermResult<()> {
     use lean_types::lean::expr::ExprView;
-    if !crate::data::vocab::expr::has_level_mvar(e)
-        || cache.borrow().seen.contains(&e.as_obj().addr())
-    {
+    if !crate::data::vocab::expr::has_level_mvar(e) {
+        return Ok(());
+    }
+    let key = crate::meta::transform::ExprStructEq(e.clone());
+    if cache.borrow().contains(&key) {
         return Ok(());
     }
     match e.view() {
@@ -3986,7 +3984,7 @@ fn for_each_expr_with_exposed_level_mvars_visit(
             body,
             binder_info,
         } => {
-            for_each_expr_with_exposed_level_mvars_visit(m, binder_type, false, e, f, cache)?;
+            for_each_expr_with_exposed_level_mvars_visit(m, binder_type, e, f, cache)?;
             let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
                 vec![body.clone().into_obj(), e.clone().into_obj(), f.clone()],
                 1,
@@ -3999,7 +3997,6 @@ fn for_each_expr_with_exposed_level_mvars_visit(
                     for_each_expr_with_exposed_level_mvars_visit(
                         m,
                         &b,
-                        false,
                         Expr::cast_ref(&caps[1]),
                         &caps[2],
                         &c2,
@@ -4024,8 +4021,8 @@ fn for_each_expr_with_exposed_level_mvars_visit(
             body,
             nondep,
         } => {
-            for_each_expr_with_exposed_level_mvars_visit(m, r#type, false, e, f, cache)?;
-            for_each_expr_with_exposed_level_mvars_visit(m, value, false, e, f, cache)?;
+            for_each_expr_with_exposed_level_mvars_visit(m, r#type, e, f, cache)?;
+            for_each_expr_with_exposed_level_mvars_visit(m, value, e, f, cache)?;
             let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
                 vec![body.clone().into_obj(), e.clone().into_obj(), f.clone()],
                 1,
@@ -4038,7 +4035,6 @@ fn for_each_expr_with_exposed_level_mvars_visit(
                     for_each_expr_with_exposed_level_mvars_visit(
                         m,
                         &b,
-                        false,
                         Expr::cast_ref(&caps[1]),
                         &caps[2],
                         &c2,
@@ -4058,33 +4054,32 @@ fn for_each_expr_with_exposed_level_mvars_visit(
             )?;
         }
         ExprView::Mdata { expr, .. } => {
-            for_each_expr_with_exposed_level_mvars_visit(m, expr, false, e, f, cache)?
+            for_each_expr_with_exposed_level_mvars_visit(m, expr, e, f, cache)?
         }
         ExprView::Proj { r#struct, .. } => {
-            for_each_expr_with_exposed_level_mvars_visit(m, r#struct, false, e, f, cache)?
+            for_each_expr_with_exposed_level_mvars_visit(m, r#struct, e, f, cache)?
         }
         ExprView::Sort { u } => {
             for_each_expr_with_exposed_level_mvars_visit_level(m, u, cur, f.clone())?
         }
         ExprView::Const { us, .. } => {
-            let r = if head { cur } else { e };
+            // `(if head then id else withExpr e) <| us.forM (visitLevel · (← read))`: the `do` reads the enclosing
+            // expression before `withExpr`, so that this has no effect.
             for u in us.iter() {
-                for_each_expr_with_exposed_level_mvars_visit_level(m, u, r, f.clone())?;
+                for_each_expr_with_exposed_level_mvars_visit_level(m, u, cur, f.clone())?;
             }
         }
         ExprView::App { .. } => {
             let fun = crate::data::vocab::expr::get_app_fn(e);
             let args = crate::data::vocab::expr::get_app_args(e.clone());
-            for_each_expr_with_exposed_level_mvars_visit(m, &fun, true, e, f, cache)?;
+            for_each_expr_with_exposed_level_mvars_visit(m, &fun, e, f, cache)?;
             for a in args.iter() {
-                for_each_expr_with_exposed_level_mvars_visit(m, a, false, e, f, cache)?;
+                for_each_expr_with_exposed_level_mvars_visit(m, a, e, f, cache)?;
             }
         }
         _ => {}
     }
-    let mut c = cache.borrow_mut();
-    c.seen.insert(e.as_obj().addr());
-    c.keep.push(e.clone());
+    cache.borrow_mut().insert(key);
     Ok(())
 }
 
@@ -4105,7 +4100,7 @@ pub fn for_each_expr_with_exposed_level_mvars(
     let ctx = default_term_context();
     EXPOSED_LEVEL_MVARS_CACHES.with(|s| s.borrow_mut().push(cache.clone()));
     let r = m.with_ctx(&ctx, |m| {
-        for_each_expr_with_exposed_level_mvars_visit(m, &e, false, &e, &f, &cache)
+        for_each_expr_with_exposed_level_mvars_visit(m, &e, &e, &f, &cache)
     });
     EXPOSED_LEVEL_MVARS_CACHES.with(|s| s.borrow_mut().pop());
     r
