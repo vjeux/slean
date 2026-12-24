@@ -111,8 +111,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
         r
     }
 
-    /// [`Vk::eta_struct_other_arity`] past the types, the variables it makes added to `opened`. (`s_type` is read as
-    /// written: a constructor's type is its parameters and fields, then its structure.)
+    /// [`Vk::eta_struct_other_arity`] past the types, the variables it makes added to `opened`, each named after its
+    /// field. (`s_type` is read as written: a constructor's type is its parameters and fields, then its structure.)
     fn eta_struct_applied(
         &mut self,
         t: V,
@@ -124,6 +124,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, 
         while matches!(self.tag(s_type), Tag::Pi | Tag::PiTyped) {
             let d = self.dom(s_type)?;
             let x = self.open_local(d, V::NONE);
+            self.note_binder(x, ExprId(self.node(s_type).a));
             opened.push(x);
             s_type = self.inst(s_type, x)?;
         }

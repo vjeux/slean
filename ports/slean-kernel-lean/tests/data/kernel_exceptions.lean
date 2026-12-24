@@ -176,6 +176,11 @@ run_meta do
   ask (lam `x nat (mkApp (.bvar 0) (mkRawNatLit 1))) (lam `y nat (mkApp (.bvar 0) (mkRawNatLit 2)))
   ask (lam `x nat (lam `y nat (.proj ``Prod 5 (.bvar 1)))) (lam `u nat (lam `v nat (.proj ``Prod 6 (.bvar 1))))
   ask (lam `y nat (.letE `z tt (mkRawNatLit 2) (.bvar 0) false)) (mkRawNatLit 2)
+  -- so does a constructor that lacks arguments: one of each missing field's name, for both sides (from Lean v4.37 on)
+  let pair := mkApp3 (mkConst ``Prod.mk [0, 0]) nat nat
+  let bad := mkApp (mkRawNatLit 1) (mkRawNatLit 2)
+  ask (pair (mkRawNatLit 0)) (pair bad)
+  ask (pair bad) (pair (mkRawNatLit 0))
   -- a context whose types and values hold them
   let x (n : Name) := mkFVar ⟨n⟩
   let c := ({} : LocalContext).mkLocalDecl ⟨`f⟩ `f (pi `n nat (mkSort 1))

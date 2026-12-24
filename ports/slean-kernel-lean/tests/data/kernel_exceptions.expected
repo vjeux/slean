@@ -298,6 +298,18 @@ fun (y : Nat) => let z : Bool.true := 2; z and 2:
   whnf 2
   check Nat
   equal typeExpected [y]: (kernel) type expected /   true
+Prod.mk.{0, 0} Nat Nat 0 and Prod.mk.{0, 0} Nat Nat (1 2):
+  whnf Prod.mk.{0, 0} Nat Nat 0
+  check Nat -> (Prod.{0, 0} Nat Nat)
+  whnf Prod.mk.{0, 0} Nat Nat (1 2)
+  check funExpected []: (kernel) function expected /   @1 2
+  equal funExpected [snd]: (kernel) function expected /   @1 2
+Prod.mk.{0, 0} Nat Nat (1 2) and Prod.mk.{0, 0} Nat Nat 0:
+  whnf Prod.mk.{0, 0} Nat Nat (1 2)
+  check funExpected []: (kernel) function expected /   @1 2
+  whnf Prod.mk.{0, 0} Nat Nat 0
+  check Nat -> (Prod.{0, 0} Nat Nat)
+  equal funExpected []: (kernel) function expected /   @1 2
 g 2 and h 2:
   whnf g 2
   check f #0
