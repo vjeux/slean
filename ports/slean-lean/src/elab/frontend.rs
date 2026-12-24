@@ -21,7 +21,6 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 
 mod snapshot;
-use snapshot::Snapshot;
 
 /// A typed snapshot task's value (`t.get`), waiting for it.
 fn task_get<T: Value>(t: &SnapshotTask<T>) -> T {
@@ -401,11 +400,13 @@ pub fn regions_to_module_artifacts(
 
 mod region_imports {
     lean_obj::import! {
-        /// spec 043 FR25: a snapshot's region saved at `fname`, over `dep_regions`: the compactor, and what the snapshot's
-        /// seal is to say of it.
-        pub fn snapshot_region_save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_obj::Obj, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_obj::LString>, lean_types::init::system::io_error::Error> = "slean_snapshot_region_save";
         /// `CompactedRegion.read fname depRegions` (unsafe in Lean: the root's type is the caller's).
         pub fn compacted_region_read(fname: &lean_types::init::system::file_path::FilePath, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "lean_compacted_region_read";
+        /// spec 043 FR25: a snapshot's region saved at `fname`, over `dep_regions`, its seal saying `also` too, one thing a
+        /// line: the compactor.
+        pub fn snapshot_region_save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_obj::Obj, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, also: &lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "slean_snapshot_region_save";
+        /// `CompactedRegion.read fname depRegions` of the snapshot with the seal `seal`.
+        pub fn snapshot_region_read(fname: &lean_types::init::system::file_path::FilePath, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, seal: &lean_obj::LString) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::compacted_region::CompactedRegion>, lean_types::init::system::io_error::Error> = "slean_snapshot_region_read";
         /// `CompactedRegion.save fname key data depRegions prev allowClosures`.
         pub fn compacted_region_save(fname: &lean_types::init::system::file_path::FilePath, key: &lean_types::init::prelude::Name, data: &lean_obj::Obj, dep_regions: &lean_obj::LArray<lean_types::lean::compacted_region::CompactedRegion>, prev: lean_obj::Obj, allow_closures: u8) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_save";
     }
@@ -448,47 +449,42 @@ pub fn read_module_artifact_regions(
 }
 
 /// spec 015 FR77: the precompiled libraries that a run given the setup `setup_q` and `plugins` loads in memory, in order:
-/// their files, and the plugins among them. An error where it loads a shared library too: what a snapshot has of that
-/// one's code is another process's, and may be another build's.
+/// their files, and the plugins among them. `None` where it loads a shared library too: what a snapshot has of that one's
+/// code is another process's, and may be another build's, so the run starts from nothing.
+#[allow(clippy::type_complexity)]
 fn libraries_in_memory(
     setup_q: &LOption<lean_types::lean::setup::ModuleSetup>,
     plugins: &LArray<lean_types::lean::setup::Plugin>,
-) -> Result<(Vec<String>, Vec<lean_types::lean::setup::Plugin>), IoError> {
+) -> Result<Option<(Vec<String>, Vec<lean_types::lean::setup::Plugin>)>, IoError> {
     use lean_types::lean::setup::{ModuleSetupApi as _, PluginApi as _};
     let setup = setup_q.get();
     let dynlibs = setup.map(|s| s.dynlibs().clone());
     let its = setup.map(|s| s.plugins().clone());
-    let mut lists: Vec<String> = Vec::new();
-    let mut is_list = |path: &FilePath| {
+    let dynlibs = dynlibs.iter().flat_map(|d| d.iter()).map(|p| (p, None));
+    let plugins = plugins.iter().chain(its.iter().flat_map(|p| p.iter()));
+    let plugins = plugins.map(|p| (p.path(), Some(p)));
+    let (mut lists, mut of_plugins) = (Vec::<String>::new(), Vec::new());
+    for (path, plugin) in dynlibs.chain(plugins) {
         let p = path.to_string();
         if slean_base::natives::is_load_list(p.as_str()) {
             if !lists.iter().any(|l| l == p.as_str()) {
                 lists.push(p.as_str().to_string());
             }
-            return Ok(true);
-        }
-        match crate::env::load_dynlib::real_library(path)? {
-            (_, true) => Ok(false),
-            _ => Err(IoError::user_error(LString::new(&format!(
-                "a run that loads the shared library {} starts from nothing",
-                p.as_str()
-            )))),
-        }
-    };
-    for p in dynlibs.iter().flat_map(|d| d.iter()) {
-        is_list(p)?;
-    }
-    let mut of_plugins = Vec::new();
-    for p in plugins.iter().chain(its.iter().flat_map(|p| p.iter())) {
-        if is_list(p.path())? {
-            of_plugins.push(p.clone());
+            of_plugins.extend(plugin.cloned());
+        } else if !crate::env::load_dynlib::real_library(path)?.1 {
+            let p = p.as_str();
+            slean_base::logln!(
+                "incr",
+                "slean incr: the run loads the shared library {p}: no cut-off"
+            );
+            return Ok(None);
         }
     }
-    Ok((lists, of_plugins))
+    Ok(Some((lists, of_plugins)))
 }
 
 /// spec 015 FR77: loads the precompiled libraries `lists`, with the plugins `plugins` among them, for the environments of
-/// `incr`, which was saved with them ([`Snapshot::check_libraries`]).
+/// `incr`, which was saved with them ([`snapshot::load`]).
 fn load_snapshot_libraries(
     incr: &lean_types::lean::elab::frontend::IncrSnapshot,
     lists: &[String],
@@ -515,7 +511,9 @@ fn load_snapshot_libraries(
 pub fn load_incr_snapshot(
     fname: FilePath,
 ) -> Result<lean_types::lean::elab::frontend::IncrSnapshot, IoError> {
-    Snapshot::open(&fname)?.read()
+    // (nothing of precompiled libraries is known here)
+    let other = || snapshot::not_read(&fname, "a run with precompiled libraries saved it");
+    snapshot::load(&fname, Some(&[]))?.ok_or_else(other)
 }
 
 /// The environment `snap`'s header made, when it was read without an error.
@@ -983,29 +981,16 @@ pub(crate) fn run_frontend_with_c(
             lean_obj::closure::est_out(run_frontend_setup(caps, stx).map_err(|e| e.into_obj()))
         },
     );
-    // spec 043 FR8: a snapshot that cannot be read (Lake passes one by itself; its files may be
-    // gone, or another `lean` may be replacing them) is none: the run elaborates the whole file.
-    let loaded = incr_load_file_name_q.get().and_then(|f| {
-        let read = || {
-            let (lists, plugins) = libraries_in_memory(&setup_q, &plugins_given)?;
-            let snapshot = Snapshot::open(f)?;
-            snapshot.check_libraries(&lists)?;
-            let incr = snapshot.read()?;
-            load_snapshot_libraries(&incr, &lists, plugins)?;
-            Ok(incr)
-        };
-        match read() {
-            Ok(incr) => Some(incr),
-            Err(e) => {
-                slean_base::logln!(
-                    "incr",
-                    "slean incr: the snapshot was not read ({}): no cut-off",
-                    slean_init::system::init::system::io_error::to_string(e).as_str()
-                );
-                None
-            }
+    // spec 043 FR8: a snapshot that can't be read ends the run, as in stock Lean.
+    let read = |f: &FilePath| {
+        let libraries = libraries_in_memory(&setup_q, &plugins_given)?;
+        let incr = snapshot::load(f, libraries.as_ref().map(|(lists, _)| &**lists))?;
+        if let (Some(incr), Some((lists, plugins))) = (&incr, libraries) {
+            load_snapshot_libraries(incr, &lists, plugins)?;
         }
-    });
+        Ok::<_, IoError>(incr)
+    };
+    let loaded = incr_load_file_name_q.get().map(read).transpose()?.flatten();
     let old_q = match loaded {
         Some(incr) => {
             // A loaded snapshot may have been saved from a different file and so bake in a
@@ -1099,7 +1084,7 @@ pub(crate) fn run_frontend_with_c(
         );
         // spec 043 FR4: the commands' recordings in the region, beside the snapshot.
         let root = crate::reuse::batch::wrap_root(to_save.into_obj(), recordings);
-        Snapshot::save(incr_file, &env, &root)
+        snapshot::save(incr_file, &env, &root)
     };
     // save full incremental snapshot for next invocation (spec 043: not after a splice whose
     // commands the edit moved)

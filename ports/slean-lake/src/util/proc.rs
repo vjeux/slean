@@ -190,6 +190,20 @@ pub(crate) fn proc_in(
     })
 }
 
+/// [`proc_in`] of a command that another one stands in for where it doesn't end well: what it said then, which isn't in the log.
+pub(crate) fn proc_if_it_ends_well(
+    log: &mut Log,
+    args: &SpawnArgs,
+) -> Result<Option<Output>, Failed> {
+    let out = raw_proc_in(log, args, true, &LOption::none())?;
+    if out.exit_code() != 0 {
+        return Ok(Some(out));
+    }
+    log.push(TRACE, &cmd_log(args));
+    log_output(log, &out, INFO);
+    Ok(None)
+}
+
 /// `Lake.captureProc' args`: the command's output; on a non-zero exit code, its command line,
 /// output and exit code are logged as an error.
 #[lean_obj::lean_export("Lake.captureProc'", world, boxed)]

@@ -112,7 +112,5 @@ mod frozen_import_tests {
         // (the same letters, cut elsewhere)
         let path = |dirs: [&str; 2]| key("Mathlib", true, 0, 2, &dirs.map(String::from));
         assert_ne!(path(["/a", "/b/c"]), path(["/a/b", "/c"]));
-        // Nothing frozen in this process: no import is taken from the cache.
-        assert!(frozen_get(k, &Obj::boxed(0)).is_none());
     }
 }

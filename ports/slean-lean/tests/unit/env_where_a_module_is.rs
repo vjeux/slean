@@ -407,8 +407,8 @@ fn on(dirs: &[&PathBuf; 2], says: &[Option<(usize, bool)>; 2], what: &str) {
         let there = says.is_some_and(|(_, there)| there);
         type There = (Option<PathBuf>, bool);
         fn asks(view: &impl View, dirs: &[&PathBuf; 2], m: &names::Name) -> There {
-            let root = m.parts().next().unwrap().to_string();
-            let dir = directory(view, dirs, &root).unwrap();
+            let root = m.parts().next().unwrap();
+            let dir = directory(view, dirs, root).unwrap();
             let there = SearchPath::new(view, dirs.to_vec()).module(m).unwrap();
             (dir.map(Path::to_path_buf), there.is_some())
         }
@@ -466,9 +466,10 @@ fn a_package_s_pack_that_can_t_be_read_is_never_passed_over_in_silence() {
         std::fs::write(&pack, &raw[..raw.len() / 2]).unwrap();
         begin_import_in(dirs.to_vec());
         let is = |e: slean_pack::held::Unread| assert_eq!(e.path(), pack);
-        directory(&Now, &dirs, "P").map_err(is).unwrap_err();
-        directory(&Observed, &dirs, "P").map_err(is).unwrap_err();
-        directory(&Import, &dirs, "P").map_err(is).unwrap_err();
+        let p = names::Part::Str("P");
+        directory(&Now, &dirs, p).map_err(is).unwrap_err();
+        directory(&Observed, &dirs, p).map_err(is).unwrap_err();
+        directory(&Import, &dirs, p).map_err(is).unwrap_err();
         let path = SearchPath::new(&Now, dirs.to_vec());
         path.module(&name!("P").into()).map_err(is).unwrap_err();
         let e = said("P").unwrap_err();
@@ -481,7 +482,7 @@ fn a_package_s_pack_that_can_t_be_read_is_never_passed_over_in_silence() {
         // One that doesn't say which package its modules are of.
         std::fs::write(&pack, package(CORE)).unwrap();
         begin_import_in(dirs.to_vec());
-        directory(&Import, &dirs, "P").map_err(is).unwrap_err();
+        directory(&Import, &dirs, p).map_err(is).unwrap_err();
         let e = said("P").unwrap_err();
         assert!(
             e.ends_with("doesn't say which package its modules are of"),
@@ -497,7 +498,7 @@ fn a_package_s_pack_that_can_t_be_read_is_never_passed_over_in_silence() {
         another_s[slean_pack::format::MADE_AT] ^= 1;
         std::fs::write(&pack, another_s).unwrap();
         begin_import_in(dirs.to_vec());
-        assert_eq!(directory(&Now, &dirs, "P").unwrap(), Some(&*dirs[1]));
+        assert_eq!(directory(&Now, &dirs, p).unwrap(), Some(&*dirs[1]));
         assert_eq!(said("P"), Ok(dirs[1].join("P.olean")));
         let e = said("Q").unwrap_err();
         let names_it = format!(

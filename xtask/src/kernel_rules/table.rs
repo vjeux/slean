@@ -850,16 +850,30 @@ pub(super) const RULES: &[Rule] = &[
     Rule {
         name: "the full form of a term is kept for it alone, not for those on the way",
         by: "histories of one check",
-        places: &[(
-            "nbe/whnf.rs",
-            r#"        // Kept for `v` alone, as Lean's `m_whnf`, not for the terms on the way.
+        places: &[
+            (
+                "nbe/whnf.rs",
+                r#"            if let Some(r) = self.reduce_nat_op(t1)? {
 "#,
-            r#"        if BROKEN {
-            let k = self.key(t)?;
-            self.memo_mut(k).whnf = r;
-        }
+                r#"            if let Some(r) = self.reduce_nat_op(t1)? {
+                if BROKEN {
+                    self.keep_whnf(t, r)?;
+                }
 "#,
-        )],
+            ),
+            (
+                "nbe/whnf.rs",
+                r#"                None => return Ok(Ok(t1)),
+"#,
+                r#"                None => {
+                    if BROKEN {
+                        self.keep_whnf(t, t1)?;
+                    }
+                    return Ok(Ok(t1));
+                }
+"#,
+            ),
+        ],
     },
     Rule {
         name: "an inference takes no type that a check found",

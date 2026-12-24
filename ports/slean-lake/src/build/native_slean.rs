@@ -90,6 +90,12 @@ pub fn output_file(olean: &FilePath) -> FilePath {
     slean_lean::data::util::path::part_beside(olean, Part::Slean)
 }
 
+/// Module `m`'s own `.slean` is about to go ([`slean_pack::install::let_go`]). (Lake before v4.36.0 has just read there which hashes a
+/// build that fails is to leave.)
+pub fn let_go(m: &Obj) {
+    slean_pack::install::let_go(&path(&output_file(&md::olean_file(m.clone()))));
+}
+
 /// What an earlier build may have left of the module whose first `.olean` file would be `olean`, and its setup file `setup`,
 /// which a native build removes before it writes the module's `.slean`: the files of the `parts` that this will hold, and
 /// what stock Lake wrote of its builds. While one of these is there, the `.slean` isn't the module

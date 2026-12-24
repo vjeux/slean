@@ -946,11 +946,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(r)
     }
 
-    /// Whether what a reduction does can be seen: `diagnostics` counts it, or a trace has the `isDefEq`s inside it. Then what
-    /// Lean works out again is worked out here again, too.
+    /// Whether what a reduction does can be seen: `diagnostics` counts it, or a trace has the `isDefEq`s and the type class
+    /// searches inside it. Then what Lean works out again is worked out here again, too.
     #[inline(always)]
     fn shows_steps(&self) -> bool {
-        self.counts.is_some() || self.ctx.traces_def_eq()
+        self.counts.is_some() || self.ctx.traces_anything()
     }
 
     /// Whether an answer about `e` may be kept by `e` alone: always without metavariables;

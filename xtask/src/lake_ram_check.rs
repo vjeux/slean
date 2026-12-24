@@ -26,8 +26,9 @@ const JOBS: usize = 8;
 
 /// What one more session building at once may add to the tree's peak, in MiB: its own elaboration,
 /// the shared import's constant maps and extension states held once (spec 044 FR17). A session
-/// importing `Lean` cold added about 250 MiB.
-const SESSION_ALLOWANCE_MIB: u64 = 96;
+/// adds one or two MiB; one importing `Lean` cold 43 to 60 (Dec 24: with the import shared 8 at once
+/// took 10 MiB more than one, without 340 to 500. It was 96 here, and the check saw nothing).
+const SESSION_ALLOWANCE_MIB: u64 = 24;
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = crate::util::Args::parse(args, &["slean"])?;
@@ -160,14 +161,14 @@ fn build(lake: &Path, pkg: &Path, scratch: &Path, jobs: usize) -> Result<u64, St
 #[cfg(test)]
 mod tests {
     /// spec 044 FR30: the parallel build may exceed the sequential one by the sessions' allowance,
-    /// not more (positive control: a cold import per session fails it).
+    /// not more (positive control: an import of its own for each session, at the least that one was seen to take, fails it).
     #[test]
     fn the_parallel_peak_may_exceed_the_sequential_one_by_the_sessions_allowance() {
         let one = 1_000_000;
         let allowed = super::JOBS as u64 * super::SESSION_ALLOWANCE_MIB * 1024;
         assert!(super::verdict(one, one).is_ok());
         assert!(super::verdict(one, one + allowed).is_ok());
-        let cold = one + super::JOBS as u64 * 250 * 1024;
+        let cold = one + super::JOBS as u64 * 43 * 1024;
         let err = super::verdict(one, cold).expect_err("a cold import per session");
         assert!(err.contains("no longer kept once"), "{err}");
     }

@@ -85,6 +85,9 @@ pub(super) fn user_simprocs<C: SimpHost>(
         let cands = with_cfg(chk, index_cfg, |chk| {
             C::simproc_candidates(chk, j, !post, cur)
         })?;
+        if cands.is_empty() {
+            trace_no_simprocs(chk, post, cur);
+        }
         match simproc_core(chk, s, post, &cands, cur)? {
             Step::Visit(r) => return Ok(Some(Step::Visit(mk_eq_trans_opt(chk, proof, cache, r)?))),
             Step::Done(r) => return Ok(Some(Step::Done(mk_eq_trans_opt(chk, proof, cache, r)?))),
@@ -126,6 +129,9 @@ pub(super) fn user_dsimprocs<C: SimpHost>(
         let cands = with_cfg(chk, index_cfg, |chk| {
             C::simproc_candidates(chk, j, !post, cur)
         })?;
+        if cands.is_empty() {
+            trace_no_simprocs(chk, post, cur);
+        }
         match dsimproc_core(chk, s, post, &cands, cur)? {
             DStep::Continue(None) => {}
             DStep::Continue(Some(e2)) => {
@@ -136,6 +142,15 @@ pub(super) fn user_dsimprocs<C: SimpHost>(
         }
     }
     Ok(DStep::Continue(found.then_some(cur)))
+}
+
+/// That there's no simproc for `e`.
+fn trace_no_simprocs<C: SimpHost>(chk: &mut Checker<'_, C>, post: bool, e: ExprId) {
+    trace::line(chk, Class::SimpDebug, || {
+        let tag = if post { "post" } else { "pre" };
+        let [no, tag, found] = ["no ", tag, "-simprocs found for "].map(Piece::Text);
+        [no, tag, found, Piece::Term(e)]
+    });
 }
 
 /// `dsimprocCore post s erased e` (v4.33/v4.34 semantics, spec 036 FR5): each candidate runs in
@@ -173,17 +188,23 @@ fn dsimproc_core<C: SimpHost>(
         match run(chk, s, c, f, true)? {
             Step::Continue(None) => continue,
             Step::Continue(Some(r)) => {
+                let e2 = of(chk, r)?;
+                super::trace_change(chk, Class::SimpDebug, "simproc result ", e, e2);
                 C::simp_record_simproc(chk, c.name, post);
-                e = of(chk, r)?;
+                e = e2;
                 found = true;
             }
             Step::Visit(r) => {
+                let e2 = of(chk, r)?;
+                super::trace_change(chk, Class::SimpDebug, "simproc result ", e, e2);
                 C::simp_record_simproc(chk, c.name, post);
-                return Ok(DStep::Visit(of(chk, r)?));
+                return Ok(DStep::Visit(e2));
             }
             Step::Done(r) => {
+                let e2 = of(chk, r)?;
+                super::trace_change(chk, Class::SimpDebug, "simproc result ", e, e2);
                 C::simp_record_simproc(chk, c.name, post);
-                return Ok(DStep::Done(of(chk, r)?));
+                return Ok(DStep::Done(e2));
             }
         }
     }
@@ -207,7 +228,11 @@ fn simproc_core<C: SimpHost>(
         if c.erased {
             continue;
         }
-        match simproc_try(chk, s, c, e)? {
+        let step = simproc_try(chk, s, c, e)?;
+        if let Step::Continue(Some(r)) | Step::Visit(r) | Step::Done(r) = step {
+            super::trace_change(chk, Class::SimpDebug, "simproc result ", e, r.expr);
+        }
+        match step {
             Step::Continue(None) => continue,
             Step::Continue(Some(r)) => {
                 C::simp_record_simproc(chk, c.name, post);

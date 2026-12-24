@@ -1,0 +1,84 @@
+a constant that isn't there: true
+a constant that isn't there, another binder's name: true
+a constant that isn't there, in a sum: true
+one with levels: true
+one with levels, another binder's name: true
+one with levels, in a sum: true
+a level too many: true
+a level too many, another binder's name: true
+a level too many, in a sum: true
+a part of nothing: true
+a part of nothing, another binder's name: true
+a part of nothing, in a sum: true
+a variable of nobody's: true
+a variable of nobody's, another binder's name: true
+a variable of nobody's, in a sum: true
+a free one: true
+a free one, another binder's name: true
+a free one, in a sum: true
+a hole: true
+a hole, another binder's name: true
+a hole, in a sum: true
+a sort as a function: true
+a sort as a function, another binder's name: true
+a sort as a function, in a sum: true
+10 sums, a variable for the last: true
+10 sums, another number: false
+10 sums, a constant that isn't there: true
+10 sums, the last binder's name: true
+3000 sums, a variable for the last: true
+3000 sums, another number: false
+3000 sums, a constant that isn't there: true
+3000 sums, the last binder's name: true
+30000 sums, a variable for the last: true
+30000 sums, another number: false
+30000 sums, a constant that isn't there: true
+30000 sums, the last binder's name: true
+10 arguments, a variable for the last: true
+10 arguments, another number: another error (5)
+10 arguments, a constant that isn't there: true
+10 arguments, the last binder's name: true
+3000 arguments, a variable for the last: true
+3000 arguments, another number: another error (5)
+3000 arguments, a constant that isn't there: true
+3000 arguments, the last binder's name: true
+30000 arguments, a variable for the last: true
+30000 arguments, another number: another error (5)
+30000 arguments, a constant that isn't there: true
+30000 arguments, the last binder's name: true
+10 functions, a variable for the last: true
+10 functions, another number: false
+10 functions, a constant that isn't there: true
+10 functions, the last binder's name: true
+3000 functions, a variable for the last: true
+3000 functions, another number: false
+3000 functions, a constant that isn't there: true
+3000 functions, the last binder's name: true
+30000 functions, a variable for the last: true
+30000 functions, another number: false
+30000 functions, a constant that isn't there: true
+30000 functions, the last binder's name: true
+10 types, a variable for the last: true
+10 types, another number: false
+10 types, a constant that isn't there: true
+10 types, the last binder's name: true
+3000 types, a variable for the last: true
+3000 types, another number: false
+3000 types, a constant that isn't there: true
+3000 types, the last binder's name: true
+30000 types, a variable for the last: true
+30000 types, another number: false
+30000 types, a constant that isn't there: true
+30000 types, the last binder's name: true
+10 lets, a variable for the last: true
+10 lets, another number: false
+10 lets, a constant that isn't there: true
+10 lets, the last binder's name: true
+3000 lets, a variable for the last: true
+3000 lets, another number: false
+3000 lets, a constant that isn't there: true
+3000 lets, the last binder's name: true
+30000 lets, a variable for the last: true
+30000 lets, another number: false
+30000 lets, a constant that isn't there: true
+30000 lets, the last binder's name: true

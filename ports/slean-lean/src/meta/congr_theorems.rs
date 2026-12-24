@@ -177,18 +177,23 @@ pub fn mk_congr_simp_for_const_q(
             )
         },
         |m, ex| {
-            if crate::core::rt::trace::is_tracing_enabled_for(m.inner(), C_CONGR_THM.get()) {
-                let msg = m!(
-                    "failed to generate `",
-                    crate::core::rt::message::of_name(&thm_name),
-                    "` ",
-                    crate::env::exception::to_message_data(ex)
-                );
-                crate::core::rt::trace::add_trace(m, C_CONGR_THM.get(), msg)?;
-            }
+            not_generated(m, &thm_name, ex)?;
             Ok(None)
         },
     )
+}
+
+/// What `mkCongrSimpForConst?` traces of the exception `ex` that it catches.
+pub(crate) fn not_generated(
+    m: &mut MetaM<'_>,
+    thm: &Name,
+    ex: lean_types::lean::exception::Exception,
+) -> MetaResult<()> {
+    crate::core::rt::trace::trace(m, C_CONGR_THM.get(), || {
+        let name = crate::core::rt::message::of_name(thm);
+        let why = crate::env::exception::to_message_data(ex);
+        m!("failed to generate `", name, "` ", why)
+    })
 }
 
 /// The compiled entries (signatures as the IR has them).

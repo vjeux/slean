@@ -88,7 +88,7 @@ mod door {
         }
 
         /// `addLeanTrace`. `_of_it` is of the Lean that the workspace builds with, which its commit stands for: not where
-        /// that is, nor which C compiler it runs (`LEAN_CC`, `CC`, `PATH`) or what slean tells that one of the CPU.
+        /// that is, nor which C compiler it runs (`LEAN_CC`, `CC`, `PATH`) or what slean tells that one of the CPU and the linker.
         pub(crate) fn lean<T>(&mut self, _of_it: T) {
             let lean = self.m.lean_trace();
             self.add(&lean);

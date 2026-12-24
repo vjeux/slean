@@ -678,6 +678,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         .ok_or("--slean: a toolchain's bin/lake")?
         .to_path_buf();
     let reference = crate::util::stock_program(args.value("reference"), "lake")?;
+    let files = crate::tcb::Files::of(&sysroot);
     // spec 015 FR47, FR52, FR21: packages of its own, with each lake.
     let scratch = repo_root().join("target/lake-precompile-check");
     let _ = std::fs::remove_dir_all(&scratch);
@@ -1023,6 +1024,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     if !left.is_empty() {
         failures.push(format!("left among the temporary files: {left:?}"));
     }
+    // spec 004 FR82: its own copies of the toolchain are changed on purpose, the one it's given never.
+    failures.extend(files.are_the_same().err());
     if failures.is_empty() {
         Ok(())
     } else {

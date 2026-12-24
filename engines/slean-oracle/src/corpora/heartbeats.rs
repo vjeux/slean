@@ -135,7 +135,7 @@ fn run(
         output,
         usage: o.usage,
     };
-    if !r.exit.limit() {
+    if o.may_be_kept() {
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)
@@ -1139,6 +1139,7 @@ mod tests {
             reference_usage: None,
             slean_usage: None,
             other_proofs: vec![],
+            reference_varies: None,
         };
         let have = item("tests/elab/simpHave.lean", &more);
         let listed = more_than_a_fifth(&[item("tests/elab/b.lean", &other), have.clone()]);

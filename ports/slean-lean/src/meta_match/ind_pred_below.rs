@@ -696,7 +696,11 @@ fn convert_to_below(
                     trace(m, IND_PRED_BELOW_MATCH.get(), || {
                         let l: Vec<lean_types::lean::message::MessageData> = rec_idxs
                             .iter()
-                            .map(|(a, b)| m!("(", *a, ", ", *b, ")"))
+                            .map(|(a, b)| {
+                                use crate::core::rt::views::Format;
+                                let line = crate::core::rt::message::of_format(Format::line());
+                                crate::data::vocab::message::message_paren(m!(*a, ",", line, *b))
+                            })
                             .collect();
                         m!("rec indices ", of_const_name(bc.name()), " ", of_list(l))
                     })?;

@@ -146,20 +146,15 @@ pub fn beside_a_changed_library(
     let at = |e: std::io::Error| format!("{}: {e}", dir.display());
     let other = dir.join("other");
     let (module, was, is) = CHANGED;
-    for d in ["other/bin", "other/lib/lean", "src", "cache"] {
+    for d in ["other/bin", "src", "cache"] {
         std::fs::create_dir_all(dir.join(d)).map_err(at)?;
     }
     let (from, to) = (slean.join("bin/lean"), other.join("bin/lean"));
     if std::fs::hard_link(&from, &to).is_err() {
         std::fs::copy(&from, &to).map_err(at)?;
     }
-    for file in std::fs::read_dir(slean.join("lib/lean"))
-        .map_err(at)?
-        .flatten()
-    {
-        let to = other.join("lib/lean").join(file.file_name());
-        crate::util::symlink_any(&file.path(), &to).map_err(at)?;
-    }
+    // (with directories of its own: where the library lies as single modules, the changed one's directory is there already)
+    slean_oracle::fetch::link_tree(&slean.join("lib/lean"), &other.join("lib/lean"))?;
     let source = reference
         .parent()
         .and_then(Path::parent)

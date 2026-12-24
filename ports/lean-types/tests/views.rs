@@ -203,6 +203,11 @@ fn an_object_and_a_kept_name_are_one_name() {
             Part::Big(big),
             Part::Num(1),
         ],
+        // (numbers below zero, which `unsafe` code makes, and those with the same digits)
+        &[Part::Str("x"), Part::Big("-5"), Part::Str("y")],
+        &[Part::Str("x"), Part::Num(5), Part::Str("y")],
+        &[Part::Big("-18446744073709551621")],
+        &[Part::Big("18446744073709551621")],
         // (spec 010 FR84: a string that is no text, and what it reads like)
         &[Part::of_bytes(b"\xffnd"), Part::Str("x")],
         &[Part::Str("And"), Part::Str("x")],

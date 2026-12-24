@@ -2,8 +2,9 @@
 //! stands in slean's source or that slean keeps, and the parts, the text and the kept form of an object.
 
 use crate::init::prelude::{Name, NameApi as _, NameView, kinds};
-use lean_obj::{LString, Nat, Obj, Shown, Value as _};
+use lean_obj::{Int, LString, Nat, Obj, Shown, Value as _};
 use slean_base::names::{self, NameLit, Part};
+use slean_base::number::Integer;
 use std::fmt;
 
 /// The name `lit`, made at this call.
@@ -26,11 +27,26 @@ pub fn with(n: Name, part: Part<'_>) -> Name {
     match part {
         Part::Str(s) => Name::str(n, LString::new(s)),
         Part::Num(k) => Name::num(n, Nat::from_u64(k)),
-        Part::Big(digits) => Name::num(
-            n,
-            Nat::from_decimal(digits.as_bytes()).expect("a part's digits"),
-        ),
+        Part::Big(digits) => Name::num(n, number(digits)),
         Part::NoText(_) => Name::str(n, LString::from_bytes(part.as_bytes().unwrap_or_default())),
+    }
+}
+
+/// The number of a part ([`Part::Big`]) with these `digits`.
+fn number(digits: &str) -> Nat {
+    let of = |digits: &str| Nat::from_decimal(digits.as_bytes()).expect("a part's digits");
+    match digits.strip_prefix('-') {
+        None => of(digits),
+        Some(digits) => Nat::with_sign(&Integer::new(true, (&of(digits)).into())),
+    }
+}
+
+/// The digits of a part that is the number `i` ([`Part::Big`]).
+pub fn digits(i: &Nat) -> String {
+    // (`Nat.repr` leaves the sign out)
+    match i.is_below_zero() {
+        true => Int::cast_ref(i.as_obj()).to_string(),
+        false => i.to_string(),
     }
 }
 
@@ -47,11 +63,11 @@ pub fn kept(n: &Name) -> names::Name {
 /// What `f` makes of the parts of `n`, the first one first.
 pub fn parts<R>(n: &Name, f: impl FnOnce(&[Part<'_>]) -> R) -> R {
     // (a part borrows the digits of a number from 2^64 on)
-    let digits = |n: &Name| match n.view() {
-        NameView::Num { i, .. } if i.to_u64().is_none() => Some(i.to_string()),
+    let written = |n: &Name| match n.view() {
+        NameView::Num { i, .. } if i.to_u64().is_none() => Some(digits(i)),
         _ => None,
     };
-    let digits: Vec<String> = ends(n).filter_map(digits).collect();
+    let digits: Vec<String> = ends(n).filter_map(written).collect();
     let mut digits = digits.iter();
     let mut parts = Vec::new();
     for n in ends(n) {

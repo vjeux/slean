@@ -1519,7 +1519,7 @@ fn run_side(
     if !fresh && let Some(r) = ctx.cache.get::<RebuildRun>(ns, &key) {
         return Ok(r);
     }
-    let started = std::time::Instant::now();
+    let (started, crashed) = (std::time::Instant::now(), process::crashed_runs());
     let safe: String = t
         .file
         .file_stem()
@@ -1686,7 +1686,7 @@ fn run_side(
         steps,
         usage: Usage::wall(started.elapsed()),
     };
-    if !run.steps.iter().any(|s| s.limited) {
+    if !run.steps.iter().any(|s| s.limited) && process::crashed_runs() == crashed {
         ctx.cache.put(ns, &key, &run)?;
     }
     Ok(run)

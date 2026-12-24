@@ -263,9 +263,19 @@ impl Corpus for LeanTests {
     }
 }
 
-fn prepare_rev(ctx: &Ctx, opts: &Options, subdir: &str, rev: &str) -> Result<Prepared, String> {
+/// Lean's own sources, with its tests: this version's.
+pub fn checkout(ctx: &Ctx) -> Result<PathBuf, String> {
+    checkout_of(ctx, "lean4", REV)
+}
+
+fn checkout_of(ctx: &Ctx, subdir: &str, rev: &str) -> Result<PathBuf, String> {
     let root = ctx.work.join("src").join(subdir);
     fetch::git_checkout(URL, rev, &root, &ctx.logs)?;
+    Ok(root)
+}
+
+fn prepare_rev(ctx: &Ctx, opts: &Options, subdir: &str, rev: &str) -> Result<Prepared, String> {
+    let root = checkout_of(ctx, subdir, rev)?;
     let mut items = vec![];
     let mut notes = vec![];
     let common = vec![
