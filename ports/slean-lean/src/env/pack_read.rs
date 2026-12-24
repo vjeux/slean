@@ -923,11 +923,10 @@ fn prune_shared_memos() {
     map.retain(|_, w| w.strong_count() > 0);
 }
 
-/// Number of package packs with a live shared memo in this process (for tests & diagnostics).
-pub fn live_shared_memos() -> usize {
-    let mut map = shared_memos().lock().unwrap_or_else(|e| e.into_inner());
-    map.retain(|_, w| w.strong_count() > 0);
-    map.len()
+/// Whether the process has a shared memo of the package pack `pack` (for tests: what others have is theirs).
+pub fn shares_a_memo(pack: Key) -> bool {
+    let map = shared_memos().lock().unwrap_or_else(|e| e.into_inner());
+    map.get(&pack).is_some_and(|memo| memo.strong_count() > 0)
 }
 
 /// A memo table of a pack's table of `len` rows, in chunks of [`CHUNK`] slots made when a slot of
