@@ -887,18 +887,39 @@ impl<T: Repr + Value> Repr for crate::Option<T> {
         }
     }
 }
+/// `xs` between brackets: its lines filled (`List.repr'`), or all of its breaks or none (`List.repr`).
+fn list_repr<R: ReprRt, T: Repr>(xs: impl Iterator<Item = T>, fill: bool) -> Format {
+    let fs: Vec<Format> = xs.map(|a| a.repr_prec::<R>(0)).collect();
+    if fs.is_empty() {
+        return text("[]");
+    }
+    let body = join_sep(fs, &comma_line());
+    if fill {
+        bracket_fill("[", body, "]")
+    } else {
+        bracket("[", body, "]")
+    }
+}
+/// `List.repr xs`, for an instance of Lean's that is one for every type of elements (a set's): it knows no
+/// `ReprAtom` of theirs, so it doesn't fill the lines, whatever they are. [`crate::List`]'s own `Repr` does for atoms.
+pub fn list_of_any<R: ReprRt, T: Repr>(xs: impl Iterator<Item = T>) -> Format {
+    list_repr::<R, T>(xs, false)
+}
+/// `(a, b)` for the same instances (a map's): they know no `ReprTuple` of `b`'s type but the one for any, so a `b`
+/// that's a pair itself keeps its brackets.
+pub struct PairOfAny<A: Value, B: Value>(pub crate::Prod<A, B>);
+impl<A: Repr + Value, B: Repr + Value> Repr for PairOfAny<A, B> {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        let xs = vec![
+            self.0.fst().repr_prec::<R>(0),
+            self.0.snd().repr_prec::<R>(0),
+        ];
+        bracket("(", join_sep(xs, &comma_line()), ")")
+    }
+}
 impl<T: Repr + Value> Repr for crate::List<T> {
     fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
-        let fs: Vec<Format> = self.iter().map(|a| a.repr_prec::<R>(0)).collect();
-        if fs.is_empty() {
-            return text("[]");
-        }
-        let body = join_sep(fs, &comma_line());
-        if T::ATOM {
-            bracket_fill("[", body, "]")
-        } else {
-            bracket("[", body, "]")
-        }
+        list_repr::<R, &T>(self.iter(), T::ATOM)
     }
 }
 impl<T: Repr + Value> Repr for LArray<T> {
