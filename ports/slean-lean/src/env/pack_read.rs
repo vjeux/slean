@@ -1985,6 +1985,37 @@ fn extend_kept(
     Ok(parts)
 }
 
+/// spec 017 FR82: the first `limit` data parts of the module `m`, of which an import has the first ones, `parts`, from the pack
+/// that these came from; `None` where they came from files of its own.
+pub fn whole(m: &Name, parts: &Parts, limit: usize) -> Result<Option<Parts>, IoError> {
+    let Some(first) = parts.get(0) else {
+        return Ok(None);
+    };
+    let Some(id) = packs_read(&[first.fst().as_obj()])[0] else {
+        return Ok(None);
+    };
+    let path = PathBuf::from(first.snd().file_path().to_string().as_str());
+    let pack = PackMat::open(&path)?;
+    let row = match pack.pack.profile == Profile::Package as u8 {
+        true => {
+            let m = crate::env::native_slean::components(m).unwrap_or_default();
+            slean_pack::held::row_of(&pack.pack, &m)
+        }
+        false => Some(0),
+    };
+    let Some(row) = row.filter(|_| pack.pack.key() == id) else {
+        return Err(crate::env::module_data::replaced(&path));
+    };
+    let total = pack.part_count(row, false);
+    let need = limit.min(total);
+    let parts = match claim_or_wait_part((id, row, false), need) {
+        Ok(kept) => kept,
+        Err(_flight) => parts_to(&pack, &path, row, false, need, total)?,
+    };
+    pack.done();
+    Ok(Some(parts))
+}
+
 /// spec 015 FR73: the packs read, each with the number standing for it: its place
 /// in the list, given once, never to another.
 #[derive(Default)]

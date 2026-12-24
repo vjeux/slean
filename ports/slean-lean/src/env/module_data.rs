@@ -1232,6 +1232,14 @@ pub(crate) fn user_error(msg: &str) -> IoError {
     IoError::user_error(lean_obj::LString::new(msg))
 }
 
+/// spec 017 FR82: the error of an import that has a module from the file `path`, which is another one by now.
+pub(crate) fn replaced(path: &std::path::Path) -> IoError {
+    let path = path.display();
+    user_error(&format!(
+        "'{path}' was replaced while it was being imported"
+    ))
+}
+
 pub(crate) fn name_string(n: &Name) -> String {
     slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
         .as_str()
@@ -1538,6 +1546,26 @@ impl Core<'_> {
         }
         Some(public)
     }
+    /// spec 017 FR82: the data parts of the module `m`, which the import has come to again, now as `all`: those that it has of
+    /// it, and those that it lacks (spec 017 FR65), of the same version. (Read again from the files that were there by then, a
+    /// module that a build had replaced meanwhile stood over the modules below it that the import had before.)
+    fn whole(&self, m: &ImportedModule) -> Result<Parts, IoError> {
+        let in_server = self.global_level as u8 >= OLeanLevel::Server as u8;
+        let name = m.to_effective_import().to_import().module();
+        let arts = self.find_arts(name);
+        let named = arts.map(|a| import_artifacts_olean_parts(in_server, &a).len());
+        let named = named.unwrap_or(usize::MAX);
+        if let Some(parts) = crate::env::pack_read::whole(name, m.parts(), named)? {
+            return Ok(parts);
+        }
+        // (its own files were all read where the import came to it first)
+        let mut said = self.said.borrow_mut();
+        let said = said.entry(NameKey(name.clone())).or_default();
+        for part in m.parts().iter().skip(said.len()) {
+            said.push(said_by(part.snd().file_path(), part)?);
+        }
+        Ok(m.parts().clone())
+    }
     /// `loadIR i`.
     fn load_ir(&self, i: &Import) -> Result<Parts, IoError> {
         let ir = self
@@ -1692,11 +1720,10 @@ impl Core<'_> {
                 } else {
                     IRPhases::All
                 };
-                // spec 017 FR65: a module now imported `all` reads the parts it lacked.
-                let parts = if needs_data
-                    && (m.parts().is_empty() || (import_all && !mi.to_import().import_all()))
-                {
+                let parts = if needs_data && m.parts().is_empty() {
                     self.timed(0, || self.load_data(i, import_all))?
+                } else if import_all && !mi.to_import().import_all() {
+                    self.timed(0, || self.whole(&m))?
                 } else {
                     m.parts().clone()
                 };

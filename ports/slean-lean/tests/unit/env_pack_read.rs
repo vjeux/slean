@@ -463,6 +463,40 @@ fn a_module_s_own_pack_is_read_only_up_to_the_part_read() {
     });
 }
 
+/// spec 017 FR82: an import that has the first part of a module from a pack, and comes to it again as `all`, gets the other parts
+/// from that very pack: with the file there another by then, it's an error that names it. (The other version's private part
+/// would refer to an exported one that the import doesn't have.)
+#[test]
+fn a_raised_module_s_parts_are_of_the_pack_of_the_first() {
+    use lean_obj::Value as _;
+    let dir = std::env::temp_dir().join(format!("slean-pack-raised-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let Some(path) = own_pack(&dir, "Init.Coe", "Init/Coe") else {
+        return;
+    };
+    let whole = |parts: &_| slean_lean::env::pack_read::whole(&name("Init.Coe"), parts, usize::MAX);
+    let first = read_in(&dir, "Init.Coe", false, 1);
+    let all = whole(&first).expect("its pack").expect("from a pack");
+    assert_eq!((first.len(), all.len()), (1, 3));
+    let [a, b] = [&first, &all].map(|p| p.get(0).unwrap().as_obj().clone());
+    assert!(a.ptr_eq(&b), "the part that it had");
+
+    // As a build replaces it, though by one that holds the same.
+    let new = dir.join("new");
+    std::fs::copy(&path, &new).unwrap();
+    std::fs::rename(&new, &path).unwrap();
+    let said = whole(&first).err().expect("another file");
+    let said = slean_init::system::init::system::io_error::to_string(said);
+    let said = said.as_str();
+    assert!(
+        said.contains("was replaced while it was being imported"),
+        "{said}"
+    );
+    assert!(said.contains(path.to_str().unwrap()), "{said}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR65: an import builds a module's data chain only up to the part it reads: the
 /// exported part alone is one part built, and a later read of the whole chain (an `import all`)
 /// builds the server's and private parts, keeping the exported part it built first.
