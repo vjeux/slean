@@ -433,11 +433,13 @@ pub fn orelse_fn_core(
         }
         return s;
     }
+    // (`let pBack := s.stxStack.back` stands before this test in Lean's source. Its compiler moves the read into the branch
+    // that needs it, so official Lean reports nothing of a stack with no element to see where the test's first two parts end it)
+    if behavior == OrElseOnAntiquotBehavior::AcceptLhs || state_stack_size(&s) != ini_sz + 1 {
+        return s;
+    }
     let p_back = stack_back(s.stx_stack());
-    if behavior == OrElseOnAntiquotBehavior::AcceptLhs
-        || state_stack_size(&s) != ini_sz + 1
-        || !is_antiquots(&p_back)
-    {
+    if !is_antiquots(&p_back) {
         return s;
     }
     let p_pos = s.pos().clone();

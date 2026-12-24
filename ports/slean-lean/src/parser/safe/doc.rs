@@ -4011,19 +4011,13 @@ fn with_delimiter(
     // the stack read in place: a copy of it alive while `p` runs would make `p`'s first push copy
     // the whole stack
     let n = stack_size(s.stx_stack());
+    // `s.stxStack.pop.pop.back`, for `k` times `pop`
     let get_back = |s: &ParserState, k: usize| -> Syntax {
-        if n > k {
-            stack_get(s.stx_stack(), n - 1 - k)
-        } else {
-            Syntax::missing()
-        }
+        let st = (0..k).fold(s.stx_stack().clone(), |st, _| stack_pop(st));
+        stack_back(&st)
     };
-    let idx = n.wrapping_sub(at_depth + 1);
-    let elem = if idx < n {
-        stack_get(s.stx_stack(), idx)
-    } else {
-        Syntax::missing()
-    };
+    // (`size - (atDepth + 1)` in `Nat`: the lowest element where there are fewer)
+    let elem = stack_get(s.stx_stack(), n.saturating_sub(at_depth + 1));
     let atom = delimiter_atom(elem);
     match atom.view() {
         SyntaxView::Atom { info, val } => {
@@ -4769,7 +4763,12 @@ pub fn if_verso_module_docs_fn(
     let core = c.to_parser_context_core();
     let opts = core.to_parser_module_context().options();
     let of_modules = crate::lean_globals::lean::doc_string::extension::DOC_VERSO_MODULE.get();
-    let use_verso = crate::data::data::options::get_q(opts, of_modules).unwrap_or_else(|| verso(c));
+    // (`contains`, then `getBool`: set to what is no Boolean it's off, and not left to `doc.verso`)
+    let use_verso = if crate::data::data::options::contains(opts, of_modules.name()) {
+        crate::data::data::options::get_q(opts, of_modules).unwrap_or(false)
+    } else {
+        verso(c)
+    };
     if use_verso {
         run(if_verso, c, s)
     } else {
