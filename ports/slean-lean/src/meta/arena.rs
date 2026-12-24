@@ -1786,7 +1786,7 @@ impl lookup::KeyObjects for slean_meta_arena::Checker<'_, MetaCtx<'_>> {
     }
 
     fn index_obj(&mut self, i: u32) -> lean_obj::Nat {
-        proj_index(self, i).expect("an index that Lean gave")
+        slean_kernel_lean::nbe_bridge::meta_field_number(i).expect("an index that Lean gave")
     }
 
     fn nat_obj(&mut self, n: NatValue) -> lean_obj::Nat {
@@ -7128,25 +7128,8 @@ struct Outcome {
 /// numbered in order. What it records is kept between questions on one overlay (the terms it
 /// decoded keep their ids there); what a question's context says (declarations of
 /// metavariables, values, depths) is read per question ([`Dec::collect`]).
-/// The projection index the engine's index `i` stands for ([`BIG_PROJ_IDX`]); `None` for one no
-/// question decoded.
-fn proj_index(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, i: u32) -> Option<lean_obj::Nat> {
-    Some(match i.checked_sub(BIG_PROJ_IDX) {
-        Some(k) => chk.ctx.dec.big_proj.get(k as usize)?.clone(),
-        None => lean_obj::Nat::small(i as usize),
-    })
-}
-
-/// The first projection index that stands for an index of [`Dec::big_proj`]: a projection's
-/// index is a natural number of any size, the engine's a `u32`; an index from here on is no
-/// field of any structure, so every check the engine makes of it fails as Lean's does.
-const BIG_PROJ_IDX: u32 = 1 << 31;
-
 struct Dec {
     lctx: lean_types::lean::local_context::LocalContext,
-    /// The projection indices of [`BIG_PROJ_IDX`] or more decoded, in order: the engine's index
-    /// `BIG_PROJ_IDX + k` is the `k`th (spec 027 FR41).
-    big_proj: Vec<lean_obj::Nat>,
     /// The terms decoded since [`Dec::begin`] (objects no earlier question decoded), and the most
     /// [`Dec::expr_within`] may decode: past it the question is left to Meta (a big input built
     /// afresh can cost as much to decode as Meta's answer).
@@ -7488,26 +7471,6 @@ mod dec_seal {
 }
 
 impl Dec {
-    /// A projection index as the engine's: itself below [`BIG_PROJ_IDX`], else the index of its
-    /// entry of [`Dec::big_proj`] past it.
-    pub(super) fn proj_idx(&mut self, idx: &lean_obj::Nat) -> u32 {
-        if let Some(i) = idx.to_u64()
-            && i < BIG_PROJ_IDX as u64
-        {
-            return i as u32;
-        }
-        let k = match self.big_proj.iter().position(|n| n == idx) {
-            Some(k) => k,
-            None => {
-                self.big_proj.push(idx.clone());
-                self.big_proj.len() - 1
-            }
-        };
-        let k = u32::try_from(k).ok();
-        k.and_then(|k| k.checked_add(BIG_PROJ_IDX))
-            .expect("fewer big indices than memory")
-    }
-
     fn new_sealed(
         lctx: lean_types::lean::local_context::LocalContext,
         _seal: dec_seal::PersistOnly,
@@ -7524,7 +7487,6 @@ impl Dec {
             fvar_objs: Vec::new(),
             fvar_decls: Vec::new(),
             fvar_decl_objs: Vec::new(),
-            big_proj: Vec::new(),
             mvar_ids: FxHashMap::default(),
             lmvar_ids: FxHashMap::default(),
             lctx_lists: FxHashMap::default(),

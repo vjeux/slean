@@ -1097,11 +1097,9 @@ fn diagnostics_count_the_kernel_s_unfoldings() {
     }
 }
 
-/// spec 014 FR15, FR29: a projection index from 2^32 - 1 on (past what Lean v4.36's kernel takes,
-/// and past any structure's fields) is an invalid projection, as Lean reports it, in the queries
-/// and the declaration; a reduction that makes a new such projection, which slean-kernel gives back
-/// only as the term it was decoded from, is refused (DIFFERENCES.md, terms slean's kernel cannot
-/// hold).
+/// spec 014 FR15, FR29, FR78: a projection index past any structure's fields is an invalid projection, as Lean reports
+/// it, in the queries and in the declaration, however large it is, and one that a reduction makes is given back: Lean's
+/// output, and no query left to it.
 #[test]
 fn projection_indices_past_32_bits_are_invalid_projections() {
     let Some(lean) = lean() else { return };
@@ -1115,29 +1113,10 @@ fn projection_indices_past_32_bits_are_invalid_projections() {
         BIG_PROJECTIONS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    // The queries' answers as Lean's, the declaration's rejection with Lean's verdict (spec 014 FR31).
-    let (ours_v, lean_out) = (verdicts(&nbe), verdicts(&expected(BIG_PROJECTIONS)));
-    assert_eq!(ours_v.lines().count(), lean_out.lines().count(), "{nbe}");
-    for (ours, theirs) in ours_v.lines().zip(lean_out.lines()) {
-        if theirs.starts_with("whnf beta 42949672") {
-            assert!(
-                ours.contains("slean-kernel cannot answer Kernel.whnf"),
-                "{ours}"
-            );
-        } else {
-            assert_eq!(ours, theirs);
-        }
-    }
-    assert!(nbe.contains("(P.mk 7 9).4294967297"), "{nbe}");
+    assert_eq!(nbe, expected(BIG_PROJECTIONS));
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
-    let left: Vec<&str> = census_lines(&census).collect();
-    assert!(
-        left.iter()
-            .all(|l| l.contains("Kernel.whnf declined: a term not given back")),
-        "{census}"
-    );
-    assert_eq!(left.len(), 3, "{census}");
+    assert_eq!(census_lines(&census).count(), 0, "{census}");
 }
 
 /// spec 014 FR9, FR31: an inductive block whose constructor's type is ill-typed is rejected by

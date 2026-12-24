@@ -7,7 +7,8 @@
 //! hold as Lean has it is an [`Unfit`], never another value.
 
 use crate::names::Unfit;
-use lean_obj::{LString, Nat};
+use lean_obj::{LString, Nat, Shared};
+use slean_base::hash::table::FxHashMap;
 use slean_term::form::{Form, LevelView, View, ViewOf};
 use slean_term::{NatValue, Natural, StrId, Terms, TermsMut};
 use smallvec::SmallVec;
@@ -296,4 +297,99 @@ pub fn str_id(st: &mut impl TermsMut, s: &LString) -> Result<StrId, Unfit> {
 /// Lean's number `n` in 32 bits, as a store has the places of variables and fields.
 pub fn index(n: &Nat) -> Option<u32> {
     n.to_u64().and_then(|n| u32::try_from(n).ok())
+}
+
+/// The first number of a field that isn't the field's own but one of [`BigFields`]. No structure has so many fields: its
+/// constructor's type has a term for each, and a store holds fewer than 2^31.
+const BIG_FIELD: u32 = 1 << 31;
+
+/// What a store has for the field `n` of a projection: `n`, and from 2^31 on what `big` has for it.
+#[inline]
+pub fn field(n: &Nat, big: impl FnOnce(&Nat) -> Option<u32>) -> Option<u32> {
+    let small = index(n).filter(|&i| i < BIG_FIELD);
+    small.or_else(|| big(n))
+}
+
+/// The field that a store has as `i`; `None` for one of a [`BigFields`] that `big` doesn't know.
+#[inline]
+pub fn field_number(i: u32, big: impl FnOnce(u32) -> Option<Nat>) -> Option<Nat> {
+    match i.checked_sub(BIG_FIELD) {
+        None => Some(Nat::from_u64(i.into())),
+        Some(k) => big(k),
+    }
+}
+
+/// The digits of the field that a store has as `i`, and whether it's below zero, where that isn't `i` itself
+/// ([`slean_kernel::fingerprint::Fields`]).
+pub fn field_digits(i: u32, big: impl FnOnce(u32) -> Option<Nat>) -> Option<(bool, Natural)> {
+    let n = big(i.checked_sub(BIG_FIELD)?)?;
+    Some((n.is_below_zero(), Natural::from(&n)))
+}
+
+/// The fields from 2^31 on that the projections of a store name. Any natural number can stand there in Lean, and two of
+/// them are two projections, though of no field: only a metaprogram writes one. A store has 32 bits for it, in which
+/// 2^31 + `k` is the `k`th of these (spec 014 FR78).
+#[derive(Default)]
+pub struct BigFields {
+    numbers: Vec<Shared<Nat>>,
+    /// Which one a number is, by its digits and whether it's below zero, as an `Int` that unsafe code cast can be.
+    known: FxHashMap<(bool, Natural), u32>,
+}
+
+impl BigFields {
+    /// What the store has for `n`; `None` once every number stands for another field.
+    pub fn place(&mut self, n: &Nat) -> Option<u32> {
+        let digits = (n.is_below_zero(), Natural::from(n));
+        if let Some(&i) = self.known.get(&digits) {
+            return Some(i);
+        }
+        let i = BIG_FIELD + slean_term::number(self.numbers.len(), BIG_FIELD)?;
+        self.numbers.push(Shared::new(n.clone()));
+        self.known.insert(digits, i);
+        Some(i)
+    }
+
+    /// The `k`th.
+    pub fn number(&self, k: u32) -> Option<Nat> {
+        self.numbers.get(k as usize).map(|n| n.get().clone())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 014 FR78: a field below 2^31 is its own number in a store; each other one has a number of its own, however
+    /// long it is, the same whenever it's met, and is given back as it was. One below zero isn't the one of its digits.
+    #[test]
+    fn each_field_has_a_number_of_its_own() {
+        let mut big = BigFields::default();
+        let mut place = |n: &Nat| field(n, |n| big.place(n)).expect("a number");
+        let power = |k: usize, more: u64| {
+            let n = Nat::from_u64(1).shiftl(&Nat::from_u64(k as u64));
+            n.add(&Nat::from_u64(more))
+        };
+        let last = power(31, 0).sub(&Nat::from_u64(1));
+        for n in [Nat::from_u64(0), Nat::from_u64(1), last] {
+            assert_eq!(Some(u64::from(place(&n))), n.to_u64());
+        }
+        let mut fields = Vec::new();
+        for k in [31, 32, 33, 63, 64, 65, 200] {
+            fields.extend([0, 1, 2].map(|more| power(k, more)));
+        }
+        let below_zero = |n: &Nat| lean_obj::retype::<_, Nat>(n.to_int().neg());
+        fields.extend([power(33, 0), power(65, 1)].map(|n| below_zero(&n)));
+        let places: Vec<u32> = fields.iter().map(&mut place).collect();
+        let again: Vec<u32> = fields.iter().map(&mut place).collect();
+        assert_eq!(places, again);
+        let mut once = places.clone();
+        once.sort_unstable();
+        once.dedup();
+        assert_eq!(once.len(), fields.len(), "{places:?}");
+        assert!(once.iter().all(|&i| i >= BIG_FIELD));
+        for (n, i) in fields.iter().zip(places) {
+            assert!(field_number(i, |k| big.number(k)).expect("it's held") == *n);
+        }
+        assert!(field_number(u32::MAX, |k| big.number(k)).is_none());
+    }
 }

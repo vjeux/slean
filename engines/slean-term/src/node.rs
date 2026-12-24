@@ -400,14 +400,15 @@ pub struct ExprNode {
     pub(crate) kind: ExprKind,
     /// The `HAS_*` flags (low four bits), and [`BITS_EXTRA`].
     pub(crate) bits: u8,
-    /// The loose bound variable range, saturated: [`LBR_MANY`] stands for every range from
-    /// 65535 up ([`ExprNode::loose_bvar_range`] reads it as `u32::MAX`).
+    /// The loose bound variable range below 65535; [`LBR_LARGE`] for any other, which `sup` has then
+    /// ([`ExprNode::loose_bvar_range`]).
     pub(crate) lbr: u16,
     pub(crate) a: u32,
     pub(crate) b: u32,
     /// The loose bound variables the term reads (bit `i`: variable `i` occurs): 0 for a closed
     /// term, kept for a range of at most [`SUPPORT_MAX_RANGE`] without an open `let` inside, and
-    /// [`SUPPORT_NONE`] otherwise and for every `let` ([`ExprNode::support_mask`]).
+    /// [`SUPPORT_NONE`] otherwise and for every `let` ([`ExprNode::support_mask`]). With
+    /// [`LBR_LARGE`] the range, below [`LARGE_RANGE`].
     pub(crate) sup: u32,
 }
 
@@ -450,22 +451,23 @@ impl Cold {
 /// `let`'s `nonDep` flag.
 const BITS_EXTRA: u8 = 1 << 4;
 
-/// A saturated loose bound variable range: every range from 65535 up
-/// ([`ExprNode::loose_bvar_range`] reads it as `u32::MAX`).
-pub(crate) const LBR_MANY: u32 = u16::MAX as u32;
+/// [`ExprNode::lbr`] of a term whose loose bound variable range isn't below 65535: [`ExprNode::sup`] has it.
+pub(crate) const LBR_LARGE: u16 = u16::MAX;
+
+/// The bit that a range in [`ExprNode::sup`] has and no support, and the first range with no room beside it.
+const LARGE_RANGE: u32 = 1 << 31;
 
 /// The largest loose bound variable range whose support an [`ExprNode`] keeps.
 pub const SUPPORT_MAX_RANGE: u32 = 31;
 
 /// A support that is not kept (range above [`SUPPORT_MAX_RANGE`], or a `let` inside): its bits
-/// are all set, so that the union of bits keeps it.
+/// are all set, so that the union of bits keeps it. With [`LBR_LARGE`], a range that has no room either.
 pub(crate) const SUPPORT_NONE: u32 = u32::MAX;
 
-/// The range of a binder's body seen from outside the binder (a saturated range stays
-/// saturated).
+/// The range of a binder's body seen from outside the binder (past the last that a node keeps, it stays that).
 #[inline(always)]
 fn lbr_under(k: u32) -> u32 {
-    if k == LBR_MANY {
+    if k == u32::MAX {
         k
     } else {
         k.saturating_sub(1)
@@ -516,10 +518,13 @@ impl ExprNode {
         self.bits & BITS_EXTRA != 0
     }
 
-    /// The range, saturated at [`LBR_MANY`].
+    /// The larger of two terms' ranges.
     #[inline(always)]
-    fn lbr16(&self) -> u32 {
-        u32::from(self.lbr)
+    fn wider(&self, o: &ExprNode) -> u32 {
+        match self.lbr.max(o.lbr) {
+            LBR_LARGE => self.loose_bvar_range().max(o.loose_bvar_range()),
+            k => u32::from(k),
+        }
     }
 
     /// The support of this node for its parent: empty for a closed term, [`SUPPORT_NONE`] when
@@ -529,7 +534,7 @@ impl ExprNode {
         if self.lbr == 0 { 0 } else { self.sup }
     }
 
-    /// The node of kind `kind` (its own bit `extra`) with `flags`, range `lbr` (saturated) and
+    /// The node of kind `kind` (its own bit `extra`) with `flags`, range `lbr` and
     /// support `sup` ([`SUPPORT_NONE`] if not kept), and fields `a`, `b`.
     #[inline(always)]
     pub(crate) fn make(
@@ -541,7 +546,13 @@ impl ExprNode {
         lbr: u32,
         sup: u32,
     ) -> ExprNode {
-        let sup = if kind == ExprKind::Let {
+        let sup = if lbr >= u32::from(LBR_LARGE) {
+            if lbr < LARGE_RANGE {
+                LARGE_RANGE | lbr
+            } else {
+                SUPPORT_NONE
+            }
+        } else if kind == ExprKind::Let {
             SUPPORT_NONE
         } else if lbr == 0 {
             // A closed term reads no variable, whatever its children keep.
@@ -554,7 +565,7 @@ impl ExprNode {
         ExprNode {
             kind,
             bits: flags | if extra { BITS_EXTRA } else { 0 },
-            lbr: lbr.min(LBR_MANY) as u16,
+            lbr: lbr.min(u32::from(LBR_LARGE)) as u16,
             a,
             b,
             sup,
@@ -687,15 +698,17 @@ impl ExprNode {
         self.lbr == 0
     }
 
-    /// One more than the largest loose bound variable index (0 if closed); `u32::MAX` for
-    /// any range from 65535 up (an upper bound: such a term may have loose variables at
-    /// every index).
+    /// One more than the largest loose bound variable index (0 if closed). `u32::MAX` stands for any range from
+    /// 2^31 - 1 up, an upper bound. (Such a term is open: no store holds as many binders. Lean has none: its own
+    /// ranges are below 2^20.)
     #[inline(always)]
     pub fn loose_bvar_range(&self) -> u32 {
-        if u32::from(self.lbr) == LBR_MANY {
-            u32::MAX
-        } else {
+        if self.lbr != LBR_LARGE {
             u32::from(self.lbr)
+        } else if self.sup != SUPPORT_NONE {
+            self.sup & !LARGE_RANGE
+        } else {
+            u32::MAX
         }
     }
 
@@ -704,7 +717,7 @@ impl ExprNode {
     /// most [`SUPPORT_MAX_RANGE`] with no open `let` inside; `None` otherwise (spec 014 FR10).
     #[inline(always)]
     pub fn support_mask(&self) -> Option<u32> {
-        (self.sup != SUPPORT_NONE).then_some(self.sup)
+        (self.sup & LARGE_RANGE == 0).then_some(self.sup)
     }
 
     /// The `HAS_*` flags.
@@ -900,7 +913,7 @@ impl ExprNode {
         let none = Cold::default();
         match v {
             ExprView::BVar(i) => {
-                let lbr = i.saturating_add(1).min(LBR_MANY);
+                let lbr = i.saturating_add(1);
                 let sup = if i < SUPPORT_MAX_RANGE {
                     1 << i
                 } else {
@@ -939,7 +952,7 @@ impl ExprNode {
             ExprView::Let(x, t, val, b, nondep) => {
                 let (nt, nv, nb) = (&env.e(t), &env.e(val), &env.e(b));
                 let flags = nt.flags() | nv.flags() | nb.flags();
-                let lbr = nt.lbr16().max(nv.lbr16()).max(lbr_under(nb.lbr16()));
+                let lbr = nt.wider(nv).max(lbr_under(nb.loose_bvar_range()));
                 let n = Self::make(ExprKind::Let, nondep, t.0, val.0, flags, lbr, SUPPORT_NONE);
                 (n, Cold::let_(x, b))
             }
@@ -959,7 +972,7 @@ impl ExprNode {
                     m.0,
                     e.0,
                     ne.flags(),
-                    ne.lbr16(),
+                    ne.loose_bvar_range(),
                     ne.support_for_parent(),
                 );
                 (n, none)
@@ -972,7 +985,7 @@ impl ExprNode {
                     i,
                     e.0,
                     ne.flags(),
-                    ne.lbr16(),
+                    ne.loose_bvar_range(),
                     ne.support_for_parent(),
                 );
                 (n, Cold::proj(s))
@@ -991,7 +1004,7 @@ impl ExprNode {
     ) -> ExprNode {
         let (nt, nb) = (&env.e(t), &env.e(b));
         let flags = nt.flags() | nb.flags();
-        let lbr = nt.lbr16().max(lbr_under(nb.lbr16()));
+        let lbr = nt.loose_bvar_range().max(lbr_under(nb.loose_bvar_range()));
         let sup = nt.support_for_parent() | support_under(nb.support_for_parent());
         Self::make(kind, false, t.0, b.0, flags, lbr, sup)
     }
@@ -1001,7 +1014,7 @@ impl ExprNode {
     pub(crate) fn build_app(f: ExprId, a: ExprId, env: &impl NodeEnv) -> ExprNode {
         let (nf, na) = (&env.e(f), &env.e(a));
         let flags = nf.flags() | na.flags();
-        let lbr = nf.lbr16().max(na.lbr16());
+        let lbr = nf.wider(na);
         let sup = nf.support_for_parent() | na.support_for_parent();
         Self::make(ExprKind::App, false, f.0, a.0, flags, lbr, sup)
     }

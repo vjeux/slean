@@ -40,11 +40,10 @@ macro_rules! stat {
 
 mod arena;
 mod bind;
-mod conv;
-mod decl;
-pub(crate) use decl::decl_terms;
 mod block;
 mod check;
+mod conv;
+mod decl;
 mod eval;
 mod heavy;
 pub mod inductive;
@@ -329,6 +328,21 @@ const FRAME_PART: usize = 256;
 /// The most variables of a context a closure's environment is trimmed in ([`Vk::trim_wide`]).
 const TRIM_MAX: u32 = 1 << 14;
 
+/// The words of a set of variables ([`Vk::wide_sets`]): one bit for each of [`TRIM_MAX`].
+const WIDE_WORDS: usize = TRIM_MAX as usize / 64;
+
+type WideSet = SmallVec<[u64; 4]>;
+
+/// The loose bound variables a term reads, however many ([`Vk::vars_read`]).
+enum VarsRead {
+    /// Bit `i` for variable `i`.
+    Few(u64),
+    /// The number of their set ([`Vk::wide_sets`]), and the term's range.
+    Wide(u32, u32),
+    /// Of a term with more than those sets have: bit `i` for variable `i`.
+    Many(Vec<u64>),
+}
+
 /// The most arguments an application value holds itself (spec 014 FR88): one of more names the
 /// application of its first ones, a multiple of so many, and holds the others.
 const SPINE_PART: u32 = 32;
@@ -399,20 +413,49 @@ fn long_frame_hash(h: u32, tail: EnvId) -> u32 {
     (mix2(u64::from(h) | 1 << 32, u64::from(tail.0)) >> 32) as u32
 }
 
-/// Adds to the bit set `to` the set `b`, seen from outside a binder if `crossed` (its variable 0 is
-/// the binder's, and the others one less).
-#[allow(clippy::indexing_slicing)] // `to` is made as long as `b`
-fn wide_union(to: &mut SmallVec<[u64; 4]>, b: &[u64], crossed: bool) {
-    if to.len() < b.len() {
-        to.resize(b.len(), 0);
-    }
-    for (i, &w) in b.iter().enumerate() {
-        to[i] |= if crossed {
-            (w >> 1) | b.get(i + 1).map_or(0, |&n| n << 63)
-        } else {
-            w
+/// Adds to the set `to` ([`Vk::wide_sets`]) of a term the set `part` of a part of it, but for its bit `bound`, the
+/// variable of the binder between them. The part's outermost variable is `by` further in than the term's.
+fn wide_union(to: &mut WideSet, part: &[u64], bound: Option<u32>, by: u32) {
+    let (words, bits) = ((by / 64) as usize, by % 64);
+    for (i, &w) in part.iter().enumerate() {
+        let w = match bound {
+            Some(b) if (b / 64) as usize == i => w & !(1 << (b % 64)),
+            _ => w,
         };
+        // (Its bits in the word they begin in, and in the next.)
+        let moved = u128::from(w) << bits;
+        for (at, w) in [
+            (words + i, moved as u64),
+            (words + i + 1, (moved >> 64) as u64),
+        ] {
+            if w == 0 || at >= WIDE_WORDS {
+                continue;
+            }
+            if to.len() <= at {
+                to.resize(at + 1, 0);
+            }
+            if let Some(to) = to.get_mut(at) {
+                *to |= w;
+            }
+        }
     }
+}
+
+/// Whether bit `i` of `set` is set.
+#[inline]
+fn has_bit(set: &[u64], i: u32) -> bool {
+    set.get((i / 64) as usize)
+        .is_some_and(|w| w >> (i % 64) & 1 == 1)
+}
+
+/// The bits set in `set`, in order.
+fn bits_of(set: &[u64]) -> impl Iterator<Item = u32> + '_ {
+    let some = |w: u64| (w != 0).then_some(w);
+    let word = move |(i, &w): (usize, &u64)| {
+        let rest = std::iter::successors(some(w), move |w| some(w & (w - 1)));
+        rest.map(move |w| 64 * i as u32 + w.trailing_zeros())
+    };
+    set.iter().enumerate().flat_map(word)
 }
 
 /// The hash an environment is indexed by: a frame's values' (a sparse frame's with its set and
@@ -599,10 +642,17 @@ pub(crate) struct Vk<
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
     /// The loose bound variables of terms a 64-bit mask does not hold (a variable past 63 in
     /// them or in a subterm: [`Vk::support_wide`]), as bit sets interned for the session
-    /// (`wide_sets[i]`, with no trailing zero word), by term (`wide_of`).
+    /// (`wide_sets[i]`, with no trailing zero word), by term (`wide_of`). They count from a term's
+    /// outermost variable inwards: bit `i` is the variable `loose_bvar_range() - 1 - i`. A binder changes
+    /// the number of each variable but none of these bits, so that the terms of a telescope share a set
+    /// (spec 014 FR88). A set has the [`TRIM_MAX`] outermost variables and none further in: a term that
+    /// reads more has more than an environment is trimmed to, and whoever is around it reads those alone.
     wide_sets: Vec<Box<[u64]>>,
     wide_index: FxHashMap<Box<[u64]>, u32>,
     wide_of: FxHashMap<u32, u32>,
+    /// Whether a binder's body reads the binder's variable, by the body, for those with more than [`TRIM_MAX`]
+    /// variables around them ([`Vk::reads_binder`]).
+    bodies_far_in: FxHashMap<u32, bool>,
     /// Trimmed environments by environment and support ([`Vk::trim_node`]), direct-mapped.
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Same-head applications whose arguments were found different (lazy delta), which Lean's kernel
@@ -984,6 +1034,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             wide_sets: Vec::new(),
             wide_index: FxHashMap::default(),
             wide_of: FxHashMap::default(),
+            bodies_far_in: FxHashMap::default(),
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
             deq_fail: b.memos.deq_fail,
@@ -1181,6 +1232,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.wide_sets.clear();
         self.wide_index.clear();
         self.wide_of.clear();
+        self.bodies_far_in.clear();
         for c in self.support_cache.iter_mut() {
             if c.0 & LOCAL_BIT != 0 && c.0 != u32::MAX {
                 *c = (u32::MAX, 0);
@@ -1276,6 +1328,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.support_local, entries);
         map(&mut self.wide_index, entries);
         map(&mut self.wide_of, entries);
+        map(&mut self.bodies_far_in, entries);
         vec(&mut self.wide_sets, entries);
         map(&mut self.loaded_consts, entries);
         map(&mut self.own_consts, entries);
@@ -1366,6 +1419,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + map(&self.support_memo)
             + map(&self.support_local)
             + map(&self.wide_of)
+            + map(&self.bodies_far_in)
             + map(&self.const_ty)
             + map(&self.delta)
             + map(&self.rules)
@@ -1423,7 +1477,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("subst", map(&self.sub_index)),
             ("support", map(&self.support_memo)),
             ("support-local", map(&self.support_local)),
-            ("wide", map(&self.wide_of)),
+            ("wide", map(&self.wide_of) + map(&self.bodies_far_in)),
             ("const-type", map(&self.const_ty)),
             ("delta", map(&self.delta)),
             ("rules", map(&self.rules)),
@@ -1688,9 +1742,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Ok(e) => e,
             Err(m) => return decline(format!("the value of a theorem could not be loaded: {m}")),
         };
-        if self.st.expr(e).loose_bvar_range() == u32::MAX {
-            return decline(crate::TOO_DEEP);
-        }
         self.loaded.insert(name, e);
         Ok(e)
     }
@@ -1724,9 +1775,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 ));
             }
         };
-        if self.st.expr(e).loose_bvar_range() == u32::MAX {
-            return decline(crate::TOO_DEEP);
-        }
         self.loaded.insert(name, e);
         Ok(e)
     }
@@ -1950,11 +1998,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some(c) = c else {
             return Ok(());
         };
-        for e in c.exprs() {
-            if e != ExprId::NONE && self.st.expr(e).loose_bvar_range() == u32::MAX {
-                return decline(crate::TOO_DEEP);
-            }
-        }
         for &m in c.related() {
             self.ensure_const(m)?;
         }
@@ -2636,11 +2679,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn sparse_get(&self, n: &EnvNode, k: u32) -> V {
         let words = &self.wide_sets[n.base.0 as usize];
-        let (w, b) = ((k / 64) as usize, k % 64);
+        let at = n.len - 1 - k;
+        let (w, b) = ((at / 64) as usize, at % 64);
         match words.get(w) {
             Some(&word) if word >> b & 1 == 1 => {
-                let below: u32 = words[..w].iter().map(|x| x.count_ones()).sum();
-                let rank = below + (word & ((1u64 << b) - 1)).count_ones();
+                let before: u32 = words[..w].iter().map(|x| x.count_ones()).sum();
+                let rank = before + (word & ((1u64 << b) - 1)).count_ones();
                 self.frame_vals[(n.head.0 + rank) as usize]
             }
             _ => self.w.unread,
@@ -2648,7 +2692,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// The sparse frame of `len` slots whose support set `set` has its values appended to the
-    /// frame arena from `start` on, in slot order (spec 014 FR24): an existing one with those
+    /// frame arena from `start` on, in the set's order (spec 014 FR24): an existing one with those
     /// values (the appended ones are then dropped), or a new one over them, where they are.
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn sparse_frame_at(&mut self, set: u32, len: u32, start: usize) -> R<EnvId> {
@@ -2780,44 +2824,34 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    /// The loose bound variables `e` reads, as a bit mask; `None` when one of them is past 62, which a mask doesn't
+    /// say ([`Vk::vars_read`] does).
     #[inline]
-    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
-    fn env_open(&self, env: EnvId) -> bool {
-        self.envs[env.0 as usize].open
-    }
-
-    /// The loose bound variables `e` reads, as a bit mask; `u64::MAX` (unknown) when one of
-    /// them, or of its subterms', is beyond 62.
-    #[inline]
-    fn support(&mut self, e: ExprId) -> u64 {
+    fn support(&mut self, e: ExprId) -> Option<u64> {
         let n = self.ex(e);
         self.support_node(e, &n)
     }
 
     /// [`Vk::support`] of `e`, whose node `n` the caller has read.
     #[inline]
-    fn support_node(&mut self, e: ExprId, n: &ExprNode) -> u64 {
+    fn support_node(&mut self, e: ExprId, n: &ExprNode) -> Option<u64> {
         // A closed term, and one of range at most `SUPPORT_MAX_RANGE` without a `let`, keep
         // their support in their node.
         if let Some(m) = n.support_mask() {
-            return u64::from(m);
+            return Some(u64::from(m));
         }
-        let k = n.loose_bvar_range();
-        if k <= 1 {
+        match n.loose_bvar_range() {
             // No loose variable, or only the innermost one.
-            return u64::from(k);
+            k @ (0 | 1) => Some(u64::from(k)),
+            k @ ..=63 => Some(self.support_slow(e, n, k)),
+            _ => None,
         }
-        self.support_slow(e, n, k)
     }
 
-    /// [`Vk::support`] of a term whose node does not keep it.
+    /// [`Vk::support`] of a term of range `k`, at most 63, whose node does not keep it.
     #[inline(never)]
     #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; wide sets are ids this checker minted
     fn support_slow(&mut self, e: ExprId, n: &ExprNode, k: u32) -> u64 {
-        const UNKNOWN: u64 = u64::MAX;
-        if k > 63 {
-            return UNKNOWN;
-        }
         stat!(self.support_slow);
         let slot = (e.0 as usize) & (SUPPORT_CACHE - 1);
         let (id, m) = self.support_cache[slot];
@@ -2833,40 +2867,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.support_cache[slot] = (e.0, m);
             return m;
         }
-        let or = |a: u64, b: u64| {
-            if a == UNKNOWN || b == UNKNOWN {
-                UNKNOWN
-            } else {
-                a | b
-            }
-        };
-        let under = |b: u64| if b == UNKNOWN { UNKNOWN } else { b >> 1 };
-        let m = match n.shape() {
-            Shape::BVar(i) => 1u64 << i,
-            Shape::App(f, a) => {
-                let (x, y) = (self.support(f), self.support(a));
-                or(x, y)
-            }
-            Shape::Lam(t, b) | Shape::Pi(t, b) => {
-                let (x, y) = (self.support(t), self.support(b));
-                or(x, under(y))
-            }
-            Shape::Let(t, v) => {
-                let b = self.st.let_body(e);
-                let (x, y, z) = (self.support(t), self.support(v), self.support(b));
-                or(or(x, y), under(z))
-            }
-            Shape::Proj(_, x) | Shape::MData(_, x) => self.support(x),
-            _ => 0,
-        };
-        // A subterm past 63 variables (under binders) made it unknown: its exact set fits a
-        // mask (spec 014 FR24).
-        let m = if m == UNKNOWN {
+        let m = self.support_by_parts(e, n).unwrap_or_else(|| {
             let s = self.support_wide(e);
-            self.wide_sets[s as usize].first().copied().unwrap_or(0)
-        } else {
-            m
-        };
+            let outermost_first = self.wide_sets[s as usize].first();
+            outermost_first.map_or(0, |w| w.reverse_bits() >> (64 - k))
+        });
         stat!(self.support_computed);
         match base_e {
             Some(be) => {
@@ -2880,6 +2885,51 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         m
     }
 
+    /// [`Vk::support_slow`] by the masks of its parts; `None` when one of them (under binders) has none, though the
+    /// term's own set fits a mask (spec 014 FR24).
+    #[inline]
+    fn support_by_parts(&mut self, e: ExprId, n: &ExprNode) -> Option<u64> {
+        Some(match n.shape() {
+            Shape::BVar(i) => 1u64 << i,
+            Shape::App(f, a) => self.support(f)? | self.support(a)?,
+            Shape::Lam(t, b) | Shape::Pi(t, b) => self.support(t)? | self.support(b)? >> 1,
+            Shape::Let(t, v) => {
+                let b = self.st.let_body(e);
+                self.support(t)? | self.support(v)? | self.support(b)? >> 1
+            }
+            Shape::Proj(_, x) | Shape::MData(_, x) => self.support(x)?,
+            _ => 0,
+        })
+    }
+
+    /// The environment a closure of `e` (whose node `n` the caller has read) keeps ([`Vk::trim_node`]), and
+    /// whether the closure has a free variable, as Lean's kernel asks of a term (`has_fvar`): whether a value that
+    /// `e` reads has one, whatever else an environment holds that stayed whole.
+    #[inline]
+    #[allow(clippy::indexing_slicing)] // environments are ids this checker minted
+    pub(super) fn closure_env(&mut self, env: EnvId, e: ExprId, n: &ExprNode) -> R<(EnvId, bool)> {
+        let kept = self.trim_node(env, e, n)?;
+        let open = self.envs[kept.0 as usize].open;
+        // (With no more than 63 variables, what it keeps is what `e` reads.)
+        if open && kept == env && n.loose_bvar_range() > 63 {
+            return Ok((kept, self.reads_open(env, e, n)));
+        }
+        Ok((kept, open))
+    }
+
+    /// Whether `e` (whose node `n` the caller has read) reads a slot of `env` whose value has a free variable, or none
+    /// that is there.
+    #[inline(never)]
+    fn reads_open(&mut self, env: EnvId, e: ExprId, n: &ExprNode) -> bool {
+        let k = n.loose_bvar_range();
+        let is_open = |w: &Self, i| w.env_get(env, i).map_or(true, |v| w.open(v));
+        // (The outermost first, which is open in most telescopes: then nothing else is asked for.)
+        is_open(self, k - 1) || {
+            let read = self.vars_read(e, n);
+            (0..k - 1).any(|i| self.is_read(&read, i) && is_open(self, i))
+        }
+    }
+
     /// The environment a closure of `e` (whose node `n` the caller has read) keeps: the slots
     /// `e` reads, with a placeholder in the others and nothing beyond, so closures of the same
     /// term over the same values are the same value.
@@ -2888,11 +2938,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if n.is_closed() {
             return Ok(EnvId::EMPTY);
         }
-        let mask = self.support_node(e, n);
         let k = n.loose_bvar_range();
-        if mask == u64::MAX {
+        let Some(mask) = self.support_node(e, n) else {
             return self.trim_wide(env, e, k);
-        }
+        };
         let full = (1u64 << k) - 1;
         let n0 = self.envs[env.0 as usize];
         if n0.len == k && mask == full {
@@ -2963,19 +3012,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn trim_wide(&mut self, env: EnvId, e: ExprId, k: u32) -> R<EnvId> {
         // Past so many variables, or a term that reads more than a sparse frame counts, the
         // environment stays whole: the sets of the terms in such a context, and a frame for each
-        // closure of one, held its variables once for each other (spec 014 FR88). (A term's range is
-        // exact below 65,535.)
+        // closure of one, held its variables once for each other (spec 014 FR88).
         if k > TRIM_MAX {
             return Ok(env);
         }
         let s = self.support_wide(e);
-        let set: SmallVec<[u64; 4]> = SmallVec::from_slice(&self.wide_sets[s as usize]);
+        let set = WideSet::from_slice(&self.wide_sets[s as usize]);
         let read: u32 = set.iter().map(|w| w.count_ones()).sum();
         if read > u32::from(u8::MAX) || read == k && self.envs[env.0 as usize].len == k {
             return Ok(env);
         }
-        // A key no 64-bit mask has (theirs leave bit 63 clear: their terms read under 64 slots).
-        let key = (1u64 << 63) | u64::from(s);
+        // A key no 64-bit mask has (theirs leave bit 63 clear: their terms read under 64 slots). (`k` has 15
+        // bits.)
+        let key = (1u64 << 63) | u64::from(k) << 32 | u64::from(s);
         let slot = (mix2(u64::from(env.0), key) as usize) & (TRIM_CACHE - 1);
         let (ce, cm, cr) = self.trim_cache[slot];
         if ce == env.0 && cm == key {
@@ -2986,18 +3035,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // (lean-bench recursion-match: 575 k frames of about 162 slots holding 8 values; on the
         // RH export a declaration's environments reached 1 GiB, spec 014 FR24).
         let start = self.frame_vals.len();
-        for (w, &word) in set.iter().enumerate() {
-            let mut m = word;
-            while m != 0 {
-                let i = (w as u32) * 64 + m.trailing_zeros();
-                m &= m - 1;
-                match self.env_get(env, i) {
-                    Ok(v) => self.frame_vals.push(v),
-                    // A loose variable beyond the environment: keep it so the error surfaces.
-                    Err(_) => {
-                        self.frame_vals.truncate(start);
-                        return Ok(env);
-                    }
+        for i in bits_of(&set) {
+            match self.env_get(env, k - 1 - i) {
+                Ok(v) => self.frame_vals.push(v),
+                // A loose variable beyond the environment: keep it so the error surfaces.
+                Err(_) => {
+                    self.frame_vals.truncate(start);
+                    return Ok(env);
                 }
             }
         }
@@ -3007,10 +3051,31 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(out)
     }
 
-    /// The loose bound variables of `e` as a bit set of any width, interned for the session
-    /// ([`Vk::wide_sets`]): for the terms [`Vk::support`]'s 64-bit masks do not hold. (No recursion:
-    /// such a term can be nested deep.)
-    #[allow(clippy::indexing_slicing)] // wide sets are ids this checker minted, a word per 64 variables of the set; a term's parts have theirs when it is computed
+    /// The loose bound variables that `e` (whose node `n` the caller has read) reads, exactly.
+    fn vars_read(&mut self, e: ExprId, n: &ExprNode) -> VarsRead {
+        match (self.support_node(e, n), n.loose_bvar_range()) {
+            (Some(m), _) => VarsRead::Few(m),
+            (None, k) if k > TRIM_MAX => VarsRead::Many(crate::expr::loose_bvars(&self.st, e)),
+            (None, k) => VarsRead::Wide(self.support_wide(e), k),
+        }
+    }
+
+    /// Whether the term of `read` reads the loose bound variable `i`.
+    #[inline]
+    fn is_read(&self, read: &VarsRead, i: u32) -> bool {
+        match read {
+            VarsRead::Few(m) => i < 64 && m >> i & 1 == 1,
+            VarsRead::Many(set) => has_bit(set, i),
+            VarsRead::Wide(set, k) => {
+                let set = self.wide_sets.get(*set as usize);
+                i < *k && set.is_some_and(|set| has_bit(set, k - 1 - i))
+            }
+        }
+    }
+
+    /// The set of the loose bound variables of `e`, interned for the session ([`Vk::wide_sets`]): for the
+    /// terms [`Vk::support`]'s 64-bit masks do not hold. (No recursion: such a term can be nested deep.)
+    #[allow(clippy::indexing_slicing)] // wide sets are ids this checker minted; a term's parts have theirs when it is computed
     fn support_wide(&mut self, root: ExprId) -> u32 {
         let mut stack: SmallVec<[ExprId; 32]> = SmallVec::from_slice(&[root]);
         while let Some(&e) = stack.last() {
@@ -3019,31 +3084,43 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 continue;
             }
             let n = self.ex(e);
-            let shape = n.shape();
-            let mut words: SmallVec<[u64; 4]> = SmallVec::new();
+            let range = n.loose_bvar_range();
+            let mut words = WideSet::new();
             if let Some(m) = n.support_mask() {
-                words.push(u64::from(m));
-            } else if let Shape::BVar(i) = shape {
-                words.resize((i / 64 + 1) as usize, 0);
-                words[(i / 64) as usize] = 1 << (i % 64);
+                // (A mask counts from variable 0, and says of 31 at most.)
+                if range > 0 {
+                    words.push(u64::from(m.reverse_bits() >> (32 - range)));
+                }
             } else {
                 // A term's parts, and whether the last is under its binder.
-                let (parts, under): (SmallVec<[ExprId; 3]>, bool) = match shape {
+                let (parts, under): (SmallVec<[ExprId; 3]>, bool) = match n.shape() {
                     Shape::App(f, a) => (smallvec::smallvec![f, a], false),
                     Shape::Lam(t, b) | Shape::Pi(t, b) => (smallvec::smallvec![t, b], true),
                     Shape::Let(t, v) => (smallvec::smallvec![t, v, self.st.let_body(e)], true),
                     Shape::Proj(_, x) | Shape::MData(_, x) => (smallvec::smallvec![x], false),
                     _ => (SmallVec::new(), false),
                 };
+                // Those that read some of its variables: each with the range of what it reads of them.
+                let last = parts.len().wrapping_sub(1);
+                let read = |(i, x): (usize, ExprId)| {
+                    let crossed = under && i == last;
+                    let seen = self.ex(x).loose_bvar_range().saturating_sub(crossed.into());
+                    (seen > 0).then_some((x, seen, crossed))
+                };
+                let parts: SmallVec<[_; 3]> =
+                    parts.into_iter().enumerate().filter_map(read).collect();
                 let waiting = stack.len();
-                stack.extend((parts.iter().copied()).filter(|x| !self.wide_of.contains_key(&x.0)));
+                let new = parts.iter().filter(|p| !self.wide_of.contains_key(&p.0.0));
+                stack.extend(new.map(|p| p.0));
                 if stack.len() > waiting {
                     continue;
                 }
-                for (i, x) in parts.iter().enumerate() {
+                if let Shape::BVar(_) = n.shape() {
+                    words.push(1);
+                }
+                for (x, seen, crossed) in parts {
                     let set = &self.wide_sets[self.wide_of[&x.0] as usize];
-                    let crossed = under && i + 1 == parts.len();
-                    wide_union(&mut words, set, crossed);
+                    wide_union(&mut words, set, crossed.then_some(seen), range - seen);
                 }
             }
             let s = self.intern_wide(words);
@@ -3054,7 +3131,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Set `w` interned (its trailing zero words dropped).
-    fn intern_wide(&mut self, mut w: SmallVec<[u64; 4]>) -> u32 {
+    fn intern_wide(&mut self, mut w: WideSet) -> u32 {
         while w.last() == Some(&0) {
             w.pop();
         }
@@ -3410,6 +3487,116 @@ mod buffers_tests {
         );
     }
 
+    /// spec 014 FR10: a closure has a free variable when a value that its term reads has one, whatever others its
+    /// environment holds: one that is trimmed, one that reads too many variables for that, and one with too many around it.
+    #[test]
+    fn a_closure_is_open_by_what_it_reads_alone() {
+        let sizes = [2, 31, 32, 63, 64, 65, 200, 256, 257, 400, TRIM_MAX + 2];
+        for n in sizes {
+            for unread in [0, 1, n / 2, n - 1] {
+                let store = slean_term::Store::new();
+                let mut b = store.builder();
+                let sort = b.mk_sort(LevelId::ZERO);
+                // `fun _ => x₀ … xₙ₋₁` but for the variable `unread`, and with it.
+                let vars = |skip: Option<u32>| (0..n).filter(move |i| Some(*i) != skip);
+                let terms = [Some(unread), None].map(|skip| {
+                    let args: Vec<ExprId> = vars(skip).map(|i| b.mk_bvar(i + 1)).collect();
+                    let body = b.mk_apps(sort, &args);
+                    b.mk_lam(NameId::ANONYMOUS, sort, body, BinderInfo::Default)
+                });
+                let store = store.freeze();
+                let env = crate::build_env(&store, &[]).expect("an empty environment");
+                let mut w: Vk<'_> = Vk::new(&store, &env);
+                let (closed, open) = (w.w.sort0, w.open_local(w.w.sort1, V::NONE));
+                let mut vals = vec![closed; n as usize];
+                vals[(n - 1 - unread) as usize] = open;
+                let env = w.push_all(EnvId::EMPTY, &vals).expect("room");
+                for (e, reads) in terms.into_iter().zip([false, true]) {
+                    let v = w.eval(e, env, Sub::ID).expect("a function");
+                    assert_eq!(w.open(v), reads, "{unread} of {n}");
+                    let names = w.names_any(v, &[open]).expect("its variables");
+                    assert_eq!(names, reads, "{unread} of {n}");
+                }
+            }
+        }
+    }
+
+    /// spec 014 FR10, FR88: which binders of a telescope their bodies read is found in one walk for all of them, as asking
+    /// each body by itself does, whatever its parts are; and a checker asked of each, the outermost first, walks once.
+    #[test]
+    fn the_binders_of_a_telescope_are_asked_for_at_once() {
+        let mut r = slean_base::random::Random::new(11);
+        for _ in 0..200 {
+            let store = slean_term::Store::new();
+            let mut b = store.builder();
+            let sort = b.mk_sort(LevelId::ZERO);
+            let n = 1 + r.below(12) as u32;
+            // Parts of a telescope at `k`: applications of the variables around it, some under a binder of their own.
+            let mut part = |b: &mut slean_term::Builder<'_>, k: u32| {
+                let mut e = sort;
+                for _ in 0..r.below(3) {
+                    let x = b.mk_bvar(r.below(k as usize + 3) as u32);
+                    e = b.mk_app(e, x);
+                }
+                match r.below(3) {
+                    0 => b.mk_lam(NameId::ANONYMOUS, sort, e, BinderInfo::Default),
+                    _ => e,
+                }
+            };
+            let mut e = part(&mut b, n);
+            let mut bodies = vec![e];
+            for k in (0..n).rev() {
+                let t = part(&mut b, k);
+                e = match k % 3 {
+                    0 => b.mk_lam(NameId::ANONYMOUS, t, e, BinderInfo::Default),
+                    1 => b.mk_pi(NameId::ANONYMOUS, t, e, BinderInfo::Default),
+                    _ => {
+                        let v = part(&mut b, k);
+                        b.mk_let(NameId::ANONYMOUS, t, v, e, false)
+                    }
+                };
+                bodies.push(e);
+            }
+            let found = crate::expr::bodies_that_read(&b, e);
+            // (The innermost may be a function of its own, which goes on.)
+            assert!(found.len() > n as usize);
+            for (&(x, reads), &body) in found.iter().zip(bodies.iter().rev()) {
+                assert_eq!(x, body);
+                assert_eq!(reads, crate::expr::has_loose_bvar(&b, body, 0));
+            }
+        }
+        // 40,000 binders, the type of each reading the two variables before, and a body that reads one in two, not the
+        // innermost.
+        let n = 40_000;
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let (sort, inner, outer) = (b.mk_sort(LevelId::ZERO), b.mk_bvar(0), b.mk_bvar(1));
+        let mut e = sort;
+        for i in (1..n).step_by(2) {
+            let x = b.mk_bvar(i);
+            e = b.mk_app(e, x);
+        }
+        let mut bodies = vec![e];
+        for i in (0..n).rev() {
+            let (t, u) = (
+                if i > 0 { inner } else { sort },
+                if i > 1 { outer } else { sort },
+            );
+            let t = b.mk_app(t, u);
+            e = b.mk_lam(NameId::ANONYMOUS, t, e, BinderInfo::Default);
+            bodies.push(e);
+        }
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let start = std::time::Instant::now();
+        for (k, &body) in (1..).zip(bodies.iter().rev().skip(1)) {
+            let bn = w.ex(body);
+            assert_eq!(w.reads_binder(body, &bn), k < n, "{k}");
+        }
+        assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+    }
+
     /// spec 014 FR56: pushing many values keeps every run of nodes over a frame at most
     /// `ENV_RUN` long, and each slot reads back the value pushed there.
     #[test]
@@ -3657,6 +3844,108 @@ mod buffers_tests {
         assert_eq!(again, t, "found again by its values");
     }
 
+    /// spec 014 FR10, FR24: what a term reads is found exactly, whatever way it is found: by a mask, by a
+    /// set or by a walk, for random terms that share their parts under any number of binders and read
+    /// variables on both sides of what each of the three holds.
+    #[test]
+    fn the_variables_a_term_reads_are_found_exactly() {
+        let mut random = slean_base::random::Random::new(0);
+        let (mut masks, mut sets, mut walks) = (0, 0, 0);
+        for round in 0..100 {
+            let store = slean_term::Store::new();
+            let mut b = store.builder();
+            let (sort, x) = (b.mk_sort(LevelId::ZERO), NameId::ANONYMOUS);
+            let most = [40, 70, 300, TRIM_MAX + 100][round % 4];
+            let mut terms = vec![sort];
+            for _ in 0..60 {
+                let e = if random.chance(1, 3) {
+                    // (Near the ends of what a node, a mask and a set hold, or anywhere.)
+                    let near = [30, 61, 62, 63, 64, 127, 128, TRIM_MAX - 1, TRIM_MAX];
+                    let i = match random.chance(1, 2) {
+                        true => (near[random.below(near.len())] + random.below(4) as u32) % most,
+                        false => random.below(most as usize) as u32,
+                    };
+                    b.mk_bvar(i)
+                } else {
+                    let mut part = || terms[random.below(terms.len())];
+                    let (t, v, e) = (part(), part(), part());
+                    match random.below(6) {
+                        0 => b.mk_lam(x, t, e, BinderInfo::Default),
+                        1 => b.mk_pi(x, t, e, BinderInfo::Default),
+                        2 => b.mk_let(x, t, v, e, false),
+                        3 => b.mk_proj(x, 0, e),
+                        4 => (0..random.below(100))
+                            .fold(e, |e, _| b.mk_lam(x, sort, e, BinderInfo::Default)),
+                        _ => b.mk_app(t, e),
+                    }
+                };
+                terms.push(e);
+            }
+            let store = store.freeze();
+            let env = crate::build_env(&store, &[]).expect("an empty environment");
+            let mut w: Vk<'_> = Vk::new(&store, &env);
+            for e in terms {
+                let n = w.ex(e);
+                let read = w.vars_read(e, &n);
+                match read {
+                    VarsRead::Few(_) => masks += 1,
+                    VarsRead::Wide(..) => sets += 1,
+                    VarsRead::Many(_) => walks += 1,
+                }
+                let range = n.loose_bvar_range();
+                let walked = crate::expr::loose_bvars(&store, e);
+                for i in 0..range + 2 {
+                    assert_eq!(w.is_read(&read, i), has_bit(&walked, i), "{i} of {range}");
+                }
+                assert_eq!(w.reads_binder(e, &n), has_bit(&walked, 0));
+                assert_eq!(range > 0, w.is_read(&read, range.wrapping_sub(1)));
+            }
+        }
+        assert!(
+            masks > 1000 && sets > 1000 && walks > 50,
+            "{masks} {sets} {walks}"
+        );
+    }
+
+    /// spec 014 FR88: what is held of the variables that a telescope's terms read grows with its length, not
+    /// with the square of it: with one bit for each variable of each term, the sets of 40,000 binders took 100 MB.
+    #[test]
+    fn the_terms_of_a_telescope_share_their_sets_of_variables() {
+        const N: u32 = 40_000;
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let sort = b.mk_sort(LevelId::ZERO);
+        // `fun x₀ … => x₀`, `fun x₀ … => x₀ x₁ …`, and `x₀` under binders whose types name the one before.
+        let outermost = b.mk_bvar(N - 1);
+        let all = (0..N).rev().map(|i| b.mk_bvar(i)).collect::<Vec<_>>();
+        let all = b.mk_apps(sort, &all);
+        let ends = [outermost, all].map(|e| {
+            let step = |e, _| b.mk_lam(NameId::ANONYMOUS, sort, e, BinderInfo::Default);
+            (0..N - 100).fold(e, step)
+        });
+        let v0 = b.mk_bvar(0);
+        let typed = (0..N - 100).fold(outermost, |e, i| {
+            let ty = if i % 3 == 0 { v0 } else { sort };
+            b.mk_lam(NameId::ANONYMOUS, ty, e, BinderInfo::Default)
+        });
+        let store = store.freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        // (One set for each of the last 2^14 binders, where they differ: 1 KB each.)
+        for (e, most) in ends
+            .into_iter()
+            .chain([typed])
+            .zip([10, 17 << 20, 17 << 20])
+        {
+            let mut w: Vk<'_> = Vk::new(&store, &env);
+            let n = w.ex(e);
+            assert_eq!(n.loose_bvar_range(), 100);
+            let read = w.vars_read(e, &n);
+            assert!(matches!(read, VarsRead::Wide(..)) && w.is_read(&read, 99));
+            let held: usize = w.wide_sets.iter().map(|s| 8 * s.len()).sum();
+            assert!(held <= most, "{held} bytes");
+        }
+    }
+
     /// spec 014 FR17: `SLEAN_LOG=nbe-heavy-kinds` counts a session's values by kind, the most
     /// first: applications by head and arity, other values by tag.
     #[test]
@@ -3674,11 +3963,11 @@ mod buffers_tests {
         assert_eq!(kinds, "Nat.succ 1 10, Nat 10, Const 6");
     }
 
-    /// spec 014 FR82, FR24: the environment of a closure that reads a variable past the ranges a node
-    /// keeps (65,534) has as many slots as it reads: what is pushed on it is found, and so is each
+    /// spec 014 FR82, FR24: the environment of a closure that reads a variable past those a trimmed one has
+    /// room for ([`TRIM_MAX`]) has as many slots as it reads: what is pushed on it is found, and so is each
     /// value below.
     #[test]
-    fn an_environment_past_a_node_s_range_has_its_own_length() {
+    fn an_environment_too_long_to_trim_has_its_own_length() {
         const N: u32 = 70_000;
         let store = slean_term::Store::new();
         let body = {
@@ -3695,7 +3984,7 @@ mod buffers_tests {
         let e =
             (w.push_all(EnvId::EMPTY, &vals.into_iter().rev().collect::<Vec<V>>())).expect("room");
         let n = w.ex(body);
-        assert_eq!(n.loose_bvar_range(), u32::MAX, "saturated");
+        assert_eq!(n.loose_bvar_range(), N);
         let t = w.trim_node(e, body, &n).expect("room");
         assert_eq!(w.envs[t.0 as usize].len, N);
         let t = w.push(t, a).expect("room");

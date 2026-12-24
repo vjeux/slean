@@ -58,6 +58,7 @@ use slean_term::{
     ExprId, ExprView, FVarId, KVMap, LevelId, MDataId, NameId, NatValue, Store, StrId, TermsMut,
 };
 use slean_term::{Frozen, Terms};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -534,6 +535,8 @@ fn inductive(env: &Environment, d: &LDecl, unfolds: bool) -> R<Environment> {
 /// ([`Reader::marker`], [`LOCAL_KV`]).
 #[derive(Default)]
 struct KvTable {
+    /// The fields past a store's numbers that these terms' projections name, and those of a check's own.
+    fields: codec::BigFields,
     objs: Vec<SharedObj>,
     /// The slots of the objects of each content hash ([`kvmap_hash`]).
     by_content: FxHashMap<u64, Vec<u64>>,
@@ -641,6 +644,11 @@ impl KvTable {
 /// Shared handle to a store's [`KvTable`] so Meta queries ([`with_persistent_meta_checker`]) can
 /// resolve loaded-constant metadata markers without holding a mutable borrow on [`Known`].
 type SharedKvTable = std::sync::Arc<slean_base::sync::Mutex<KvTable>>;
+
+/// `table`, no other thread's while the guard is there.
+fn locked(table: &SharedKvTable) -> slean_base::sync::MutexGuard<'_, KvTable> {
+    table.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 /// A check's own metadata objects: those of its declaration's or question's terms that the store's
 /// table lacks, by the slots of their markers ([`LOCAL_KV`]); gone with the check.
@@ -839,8 +847,7 @@ struct Reader<'s> {
     /// cannot check it (DIFFERENCES.md). A natural number literal holding a negative number (an
     /// `Int` cast to `Nat` by `unsafeCast`: lake's tests/challenge-olean-issue), which Lean's kernel
     /// computes with as the runtime does; a name that is none of a store's ([`crate::names::Unfit`]);
-    /// a variable's or projection's index or a count past 2^32, which
-    /// would be read as another (two indices made one).
+    /// a variable's index or a count past 2^32, which would be read as another (two indices made one).
     unsupported: Option<&'static str>,
     /// Constants named by the decoded terms and not yet looked up.
     pending: Vec<Name>,
@@ -875,7 +882,7 @@ impl Reader<'_> {
     /// spec 014 FR84: the number that stands for the metadata object `kv`: one for all of equal content,
     /// as Lean's kernel compares metadata, whether the check's own terms hold it or a constant's.
     fn marker(&self, kv: &Obj) -> u64 {
-        let mut held = self.kvt.lock().unwrap_or_else(|e| e.into_inner());
+        let mut held = locked(self.kvt);
         let Some((own, mine)) = self.own_kvs else {
             return held.slot(kv);
         };
@@ -1006,9 +1013,9 @@ impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
         Ok(self.index(i))
     }
 
-    /// From 2^32 - 1 on, [`BIG_PROJ`], which no structure reaches (Lean refuses the projection).
     fn field(&mut self, _: &mut B, i: &'o lean_obj::Nat) -> Result<u32, Self::Stop> {
-        Ok(codec::index(i).unwrap_or(BIG_PROJ))
+        let i = codec::field(i, |i| locked(self.kvt).fields.place(i));
+        Ok(i.unwrap_or_else(|| self.unfit(BIG_INDEX, 0)))
     }
 
     fn nat(
@@ -1252,7 +1259,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     fn believed(&mut self, id: NameId, found: &Found<'_>) -> Option<ConstantInfo> {
         let c = self.constant(found.info());
         let same = match found {
-            Found::Own(r) => fingerprint(self.b, &c).statement == r.fingerprint.statement,
+            Found::Own(r) => fingerprint(self.b, self.kvt, &c).statement == r.fingerprint.statement,
             Found::Imported(_) => c.name() == id,
         };
         same.then_some(c)
@@ -1465,7 +1472,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         dec.base = Some(self.memo);
         dec.base_exprs = true;
         let c = dec.constant(&ci);
-        let read = record.is_some().then(|| fingerprint(dec.b, &c));
+        let read = record.is_some().then(|| fingerprint(dec.b, dec.kvt, &c));
         let unsupported = dec.unsupported;
         std::mem::take(&mut dec.m).give_back();
         if let Some(why) = unsupported {
@@ -1526,7 +1533,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         dec.base_exprs = true;
         let named = dec.name(name_of(&ci)) == name;
         let e = dec.expr(value);
-        let read = record.is_some().then(|| value_fingerprint(dec.b, e));
+        let read = record
+            .is_some()
+            .then(|| value_fingerprint(dec.b, dec.kvt, e));
         let unsupported = dec.unsupported;
         std::mem::take(&mut dec.m).give_back();
         if let Some(why) = unsupported {
@@ -1767,9 +1776,7 @@ impl Drop for Known {
             std::mem::forget(std::mem::take(&mut self.values_next));
             std::mem::forget(std::mem::take(self.names.get_mut()));
             std::mem::forget(self.imports.take());
-            std::mem::forget(std::mem::take(
-                &mut *self.kvt.lock().unwrap_or_else(|e| e.into_inner()),
-            ));
+            std::mem::forget(std::mem::take(&mut *locked(&self.kvt)));
         }
     }
 }
@@ -2258,7 +2265,7 @@ fn decode_own<B: TermsMut>(d: &LDecl, dec: &mut Dec<'_, B>) -> Own {
     let mut add =
         |dec: &mut Dec<'_, B>, c: Constant<'_>, checked: &dyn Fn(&mut td::DefinitionVal)| {
             let mut c = dec.into_store(c, [true; 3]);
-            own.read.push(fingerprint(dec.b, &c));
+            own.read.push(fingerprint(dec.b, dec.kvt, &c));
             if let ConstantInfo::Defn(v) = &mut c {
                 checked(v);
             }
@@ -2328,9 +2335,10 @@ thread_local! {
     static FINGERPRINTS: std::cell::RefCell<Fingerprints> = std::cell::RefCell::default();
 }
 
-/// What the constant `c`, whose terms are `t`'s, says (spec 014 FR98).
-fn fingerprint(t: &impl Terms, c: &ConstantInfo) -> Fingerprint {
-    FINGERPRINTS.with(|f| f.borrow_mut().of(t, c))
+/// What the constant `c`, whose terms are `t`'s with what `kvt` has of them, says (spec 014 FR98).
+fn fingerprint(t: &impl Terms, kvt: &SharedKvTable, c: &ConstantInfo) -> Fingerprint {
+    let field = |i| codec::field_digits(i, |k| locked(kvt).fields.number(k));
+    FINGERPRINTS.with(|f| f.borrow_mut().of(t, &field, c))
 }
 
 /// What stands for the name `n` ([`Fingerprint::name`]).
@@ -2339,8 +2347,9 @@ fn name_fingerprint(t: &impl Terms, n: NameId) -> slean_base::hash::Digest {
 }
 
 /// What the value `v` says, as [`Fingerprint::value`] does.
-fn value_fingerprint(t: &impl Terms, v: ExprId) -> slean_base::hash::Digest {
-    FINGERPRINTS.with(|f| f.borrow_mut().value(t, v))
+fn value_fingerprint(t: &impl Terms, kvt: &SharedKvTable, v: ExprId) -> slean_base::hash::Digest {
+    let field = |i| codec::field_digits(i, |k| locked(kvt).fields.number(k));
+    FINGERPRINTS.with(|f| f.borrow_mut().value(t, &field, v))
 }
 
 /// `f` with a decoding that knows of nothing that was read before.
@@ -2359,7 +2368,7 @@ pub(crate) fn fingerprints(env: &Imports, constants: &[LInfo]) -> Vec<Fingerprin
     afresh(env, |dec| {
         let one = |c: &LInfo| {
             let c = dec.into_store(lift::constant(c), [true; 3]);
-            fingerprint(dec.b, &c)
+            fingerprint(dec.b, dec.kvt, &c)
         };
         constants.iter().map(one).collect()
     })
@@ -2397,7 +2406,7 @@ pub(crate) fn written_otherwise(env: &Environment, whole: &[LInfo], shown: &[LIn
         let mut names = FxHashSet::default();
         for c in whole {
             let now = dec.into_store(lift::constant(c), [true; 3]);
-            let says = fingerprint(dec.b, &now);
+            let says = fingerprint(dec.b, dec.kvt, &now);
             match env.own().get(&says.name) {
                 Some(r) if r.fingerprint == says => {
                     names.insert(says.name);
@@ -2503,8 +2512,6 @@ const NEGATIVE_LITERAL: &str = "a natural number literal holding a negative numb
 /// The checker's ids of the free variables a query's terms hold and its context does not declare
 /// ([`Reader::outside`]): past any variable the checker makes.
 const OUTSIDE_FVARS: u32 = 1 << 30;
-/// The place of every field from 2^32 - 1 on, which no structure has: Lean refuses the projection.
-const BIG_PROJ: u32 = u32::MAX;
 /// Why a check whose terms hold an index or a count past 2^32 is refused
 /// ([`Reader::unsupported`], DIFFERENCES.md).
 const BIG_INDEX: &str = "an index or a count past 2^32";
@@ -2622,7 +2629,8 @@ fn bring_base<B: TermsMut>(
             continue;
         };
         let value = dec.expr(value);
-        let says = |r: Arc<Record>| r.fingerprint.value == Some(value_fingerprint(dec.b, value));
+        let says =
+            |r: Arc<Record>| r.fingerprint.value == Some(value_fingerprint(dec.b, dec.kvt, value));
         if !named || !local.is_none_or(says) {
             continue;
         }
@@ -2655,7 +2663,7 @@ fn set_value(c: &mut ConstantInfo, value: ExprId) {
 
 /// Lean's terms for a store's: the constants slean-kernel generates for an inductive declaration, added to the
 /// environment by the fast kernel (spec 014 FR15), and the answers to its queries. `None` for a term that no Lean
-/// object is: a variable of the checker's own, metadata or a field's place whose object it doesn't have.
+/// object is: a variable of the checker's own, or metadata or a field whose object it doesn't have.
 pub(crate) struct Enc<'t, T: TermsMut> {
     t: &'t T,
     w: Writer<'t>,
@@ -2702,7 +2710,12 @@ impl<'a, T: TermsMut> Carry<T, Objects<'a>> for Writer<'_> {
         Ok(g.mk_index(i))
     }
     fn field(&mut self, g: &mut Objects<'a>, i: u32) -> Result<&'a lean_obj::Nat, ()> {
-        (i != BIG_PROJ).then(|| g.mk_index(i)).ok_or(())
+        let Some((held, _)) = self.kvs else {
+            // An export's: each field its own number.
+            return Ok(g.mk_index(i));
+        };
+        let i = codec::field_number(i, |k| locked(held).fields.number(k));
+        i.map(|i| g.keep(i)).ok_or(())
     }
     fn nat(
         &mut self,
@@ -2752,7 +2765,7 @@ impl<'a, T: TermsMut> Carry<T, Objects<'a>> for Writer<'_> {
                 let kv = if k & LOCAL_KV != 0 {
                     own.borrow().get(k & !LOCAL_KV)
                 } else {
-                    held.lock().unwrap_or_else(|e| e.into_inner()).get(*k)
+                    locked(held).get(*k)
                 };
                 lean_obj::Value::from_obj(kv.ok_or(())?)
             }
@@ -3146,7 +3159,7 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                 Ok(generated) => {
                     let mut enc = Enc::new(st);
                     enc.w.kvs = Some((&known.kvt, &own_kvs));
-                    let made = |c| Some((enc.constant(c)?, fingerprint(st, c)));
+                    let made = |c| Some((enc.constant(c)?, fingerprint(st, &known.kvt, c)));
                     match generated.iter().map(made).collect() {
                         None => IndOutcome::Declined("a generated constant not given back".into()),
                         Some(made) => {
@@ -3336,23 +3349,28 @@ pub(crate) fn kernel_query(
                     fvars.insert(i, d.mk_ref());
                 }
                 terms.args = args.iter().map(|a| dec.expr(a)).collect();
-                unsupported = dec.unsupported;
                 for (i, e, kind) in std::mem::take(&mut dec.outside) {
                     fvars.insert(i, e);
                     let x = dec.b.mk_fvar(slean_term::FVarId(i));
                     terms.outside.push((x, kind));
                 }
-                // Variables of no binder: free variables of numbers no other has.
-                let locals = terms.locals.iter();
-                let held = locals.flat_map(|&(_, ty, value)| [Some(ty), value]).flatten();
-                let held = held.chain(terms.args.iter().copied());
-                let loose = held.map(|e| dec.b.expr(e).loose_bvar_range()).max();
-                for k in 0..loose.unwrap_or(0) as usize {
-                    let at = dec.m.fvars.len() + k;
-                    let i = dec.next_fvar(at);
-                    let x = dec.b.mk_fvar(slean_term::FVarId(i));
-                    terms.loose.push(x);
+                // Each variable of no binder: a free variable of a number no other has.
+                let mut loose: BTreeMap<u32, ExprId> = BTreeMap::new();
+                let (b, r) = (&mut *dec.b, &mut dec.r);
+                let mut filled = |e: &mut ExprId| {
+                    *e = slean_kernel::fill_loose_bvars(b, *e, &mut |b, i| {
+                        let at = r.m.fvars.len() + loose.len();
+                        let new = || b.mk_fvar(slean_term::FVarId(r.next_fvar(at)));
+                        *loose.entry(i).or_insert_with(new)
+                    });
+                };
+                for (_, ty, value) in &mut terms.locals {
+                    filled(ty);
+                    value.iter_mut().for_each(&mut filled);
                 }
+                terms.args.iter_mut().for_each(&mut filled);
+                terms.loose = loose.into_iter().map(|(i, x)| (x, i)).collect();
+                unsupported = dec.unsupported;
                 by_id = dec.by_id.take().unwrap_or_default();
                 terms
             });
@@ -3984,14 +4002,22 @@ impl Drop for MetaKvtGuard {
 /// ([`with_persistent_meta_checker`]). Returns `None` outside a Meta checker call or for
 /// local/unknown slots.
 pub fn meta_kv_obj(slot: u64) -> Option<Obj> {
-    if slot & LOCAL_KV != 0 {
-        return None;
-    }
-    ACTIVE_META_KVT.with(|c| {
-        let guard = c.borrow();
-        let kvt = guard.as_ref()?;
-        kvt.lock().unwrap_or_else(|e| e.into_inner()).get(slot)
-    })
+    in_meta_kvt(|t| t.get(slot))
+}
+
+/// What the active Meta store has for the field `n` of a projection, whether a question's term or a loaded constant's
+/// names it ([`codec::BigFields`]). `None` for one from 2^31 on outside a Meta checker call.
+pub fn meta_field(n: &lean_obj::Nat) -> Option<u32> {
+    codec::field(n, |n| in_meta_kvt(|t| t.fields.place(n)))
+}
+
+/// The field that the active Meta store has as `i`.
+pub fn meta_field_number(i: u32) -> Option<lean_obj::Nat> {
+    codec::field_number(i, |k| in_meta_kvt(|t| t.fields.number(k)))
+}
+
+fn in_meta_kvt<R>(f: impl FnOnce(&mut KvTable) -> Option<R>) -> Option<R> {
+    ACTIVE_META_KVT.with(|c| f(&mut locked(c.borrow().as_ref()?)))
 }
 
 /// The constants [`take_meta_locals`] gives are named by the overlay's ids: a check on an emptied

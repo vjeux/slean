@@ -345,9 +345,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 ));
             }
         };
-        if self.st.expr(e).loose_bvar_range() == u32::MAX {
-            return decline(slean_kernel::TOO_DEEP);
-        }
         self.loaded.insert(name, e);
         Ok(e)
     }
@@ -489,11 +486,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let Some(c) = c else {
             return Ok(());
         };
-        for e in c.exprs() {
-            if e != ExprId::NONE && self.st.expr(e).loose_bvar_range() == u32::MAX {
-                return decline(slean_kernel::TOO_DEEP);
-            }
-        }
         for &m in c.related() {
             self.ensure(m)?;
         }

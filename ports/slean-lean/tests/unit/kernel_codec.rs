@@ -355,10 +355,10 @@ fn each_kind_of_term_is_in_a_store_what_lean_has() {
         ),
         (Expr::mdata(kv, c("a")), "(mdata .a.{})"),
         (Expr::proj(n("S"), nat(2), c("s")), "(.S#2 .s.{})"),
-        // No structure has as many fields; the last index stands for all of them.
+        // No structure has as many fields: the first of those that have a number of the store's (spec 014 FR78).
         (
             Expr::proj(n("S"), nat(1 << 40), c("s")),
-            "(.S#4294967295 .s.{})",
+            "(.S#2147483648 .s.{})",
         ),
         (c("A"), ".A.{}"),
         (

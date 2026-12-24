@@ -1,4 +1,4 @@
-//! spec 014 FR10: the support an expression node keeps is exact.
+//! spec 014 FR6, FR10: the range of loose bound variables and the support an expression node keeps are exact.
 
 use slean_term::*;
 use std::collections::BTreeSet;
@@ -41,10 +41,11 @@ fn walk(st: &impl Terms, e: ExprId) -> (BTreeSet<u32>, bool) {
     (vars, keeps)
 }
 
-/// spec 014 FR10: for every node of a store holding every kind of term, closed and open,
+/// spec 014 FR6, FR10: for every node of a store holding every kind of term, closed and open,
 /// with `let`s open and closed and variables on both sides of the kept range, the support
 /// the node keeps is exactly the set of its loose bound variables, and is absent exactly
-/// when it may not be kept (and for every `let`).
+/// when it may not be kept (and for every `let`). Its range is one more than the last of them, or
+/// that it isn't known, from 2^31 - 1 on.
 #[test]
 fn support_masks_are_exact_for_every_kind() {
     let store = Store::new();
@@ -63,15 +64,20 @@ fn support_masks_are_exact_for_every_kind() {
     let s = b.mk_str_lit("s");
     let md = b.intern_mdata(KVMap(vec![]));
     let mut terms = vec![c, sort, fv, mv, small, big, s];
-    let vars: Vec<ExprId> = [0, 1, 2, 5, 29, 30, 31, 32, 40]
-        .iter()
-        .map(|&i| b.mk_bvar(i))
+    let small_ones = [0, 1, 2, 5, 29, 30, 31, 32, 40];
+    let around_16_bits = 65_532..65_538;
+    let last = (1 << 31) - 5..(1 << 31) + 2;
+    let vars: Vec<ExprId> = (small_ones.into_iter().chain(around_16_bits))
+        .chain([(1 << 20) - 2])
+        .chain(last)
+        .chain([u32::MAX - 1, u32::MAX])
+        .map(|i| b.mk_bvar(i))
         .collect();
     terms.extend(&vars);
     let bi = BinderInfo::Default;
     // Every kind over open and closed children.
     for &p in &vars {
-        for &q in &[vars[0], vars[3], vars[5], vars[6], c] {
+        for &q in &[vars[0], vars[3], vars[5], vars[6], vars[12], vars[17], c] {
             let app = b.mk_app(p, q);
             let lam = b.mk_lam(x, q, app, bi);
             let pi = b.mk_pi(x, p, app, bi);
@@ -114,6 +120,14 @@ fn support_masks_are_exact_for_every_kind() {
         }
         seen += 1;
         let (vars, keeps) = walk(&frozen, id);
+        let range = vars.last().map_or(0, |&i| i.saturating_add(1));
+        // (A binder's range is known if its body's is.)
+        let known = n.loose_bvar_range() != u32::MAX;
+        assert!(known || range >= (1 << 31) - 2, "{id:?}: {vars:?}");
+        if known {
+            assert_eq!(n.loose_bvar_range(), range, "{id:?}: {vars:?}");
+            assert!(range < (1 << 31) - 1);
+        }
         let expected = if n.kind() == ExprKind::Let || !keeps {
             None
         } else {
@@ -137,4 +151,28 @@ fn support_masks_are_exact_for_every_kind() {
         "{seen} {kept} {absent}"
     );
     assert!(terms.len() > 300);
+}
+
+/// spec 014 FR6: a term nested under more binders than 16 bits count is closed exactly when it reads
+/// no variable past them.
+#[test]
+fn a_range_is_exact_under_any_number_of_binders() {
+    let store = Store::new();
+    let mut b = store.builder();
+    let ty = b.mk_sort(LevelId::ZERO);
+    let x = b.mk_name_from_dotted("x");
+    let mut e = b.mk_bvar(200_000);
+    for under in 0..200_010 {
+        assert_eq!(
+            b.expr(e).loose_bvar_range(),
+            200_001u32.saturating_sub(under)
+        );
+        assert_eq!(b.expr(e).is_closed(), under > 200_000);
+        e = match under % 3 {
+            0 => b.mk_lam(x, ty, e, BinderInfo::Default),
+            1 => b.mk_pi(x, ty, e, BinderInfo::Default),
+            _ => b.mk_let(x, ty, ty, e, false),
+        };
+    }
+    b.give_back();
 }

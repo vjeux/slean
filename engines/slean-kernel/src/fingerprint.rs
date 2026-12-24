@@ -13,7 +13,7 @@ use slean_term::decl::{
 };
 use slean_term::{
     BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelView, NameId, NameNumber, NameView,
-    NatValue, Terms,
+    NatValue, Natural, Terms,
 };
 use std::hash::Hash;
 
@@ -39,20 +39,24 @@ pub struct Fingerprints {
     walk: Vec<(ExprId, bool)>,
 }
 
+/// Which field a projection names by the number that a store has for it, where that isn't the field itself (spec 014 FR78): its
+/// digits, and whether it's below zero.
+pub type Fields<'a> = &'a dyn Fn(u32) -> Option<(bool, Natural)>;
+
 /// The most bytes and entries whose room is kept for the next one.
 const ROOM: usize = 1 << 16;
 
 impl Fingerprints {
     /// The fingerprint of `c`, whose terms are `t`'s.
-    pub fn of(&mut self, t: &impl Terms, c: &ConstantInfo) -> Fingerprint {
+    pub fn of(&mut self, t: &impl Terms, fields: Fields<'_>, c: &ConstantInfo) -> Fingerprint {
         let name = self.name_of(t, c.name());
-        self.statement(t, c);
+        self.statement(t, fields, c);
         let statement = self.finish();
         let value = c.value().filter(|&v| v != ExprId::NONE);
         Fingerprint {
             name,
             statement,
-            value: value.map(|v| self.value(t, v)),
+            value: value.map(|v| self.value(t, fields, v)),
         }
     }
 
@@ -63,8 +67,8 @@ impl Fingerprints {
     }
 
     /// The fingerprint of the value `v` alone ([`Fingerprint::value`]).
-    pub fn value(&mut self, t: &impl Terms, v: ExprId) -> Digest {
-        self.expr(t, v);
+    pub fn value(&mut self, t: &impl Terms, fields: Fields<'_>, v: ExprId) -> Digest {
+        self.expr(t, fields, v);
         self.finish()
     }
 
@@ -116,11 +120,11 @@ impl Fingerprints {
         limbs.iter().for_each(|&l| self.long(l));
     }
 
-    fn statement(&mut self, t: &impl Terms, c: &ConstantInfo) {
+    fn statement(&mut self, t: &impl Terms, fields: Fields<'_>, c: &ConstantInfo) {
         // (Every field by its name: one more has to be put here.)
         match c {
             ConstantInfo::Axiom(AxiomVal { cval, is_unsafe }) => {
-                self.cval(t, 0, cval);
+                self.cval(t, fields, 0, cval);
                 self.flags(&[*is_unsafe]);
             }
             ConstantInfo::Defn(DefinitionVal {
@@ -130,7 +134,7 @@ impl Fingerprints {
                 safety,
                 all,
             }) => {
-                self.cval(t, 1, cval);
+                self.cval(t, fields, 1, cval);
                 match hints {
                     ReducibilityHints::Opaque => self.byte(0),
                     ReducibilityHints::Abbrev => self.byte(1),
@@ -147,7 +151,7 @@ impl Fingerprints {
                 value: _,
                 all,
             }) => {
-                self.cval(t, 2, cval);
+                self.cval(t, fields, 2, cval);
                 self.names(t, all);
             }
             ConstantInfo::Opaque(OpaqueVal {
@@ -156,12 +160,12 @@ impl Fingerprints {
                 is_unsafe,
                 all,
             }) => {
-                self.cval(t, 3, cval);
+                self.cval(t, fields, 3, cval);
                 self.flags(&[*is_unsafe]);
                 self.names(t, all);
             }
             ConstantInfo::Quot(QuotVal { cval, kind }) => {
-                self.cval(t, 4, cval);
+                self.cval(t, fields, 4, cval);
                 self.byte(*kind as u8);
             }
             ConstantInfo::Induct(InductiveVal {
@@ -175,7 +179,7 @@ impl Fingerprints {
                 is_unsafe,
                 is_reflexive,
             }) => {
-                self.cval(t, 5, cval);
+                self.cval(t, fields, 5, cval);
                 self.numbers(&[*num_params, *num_indices, *num_nested]);
                 self.names(t, all);
                 self.names(t, ctors);
@@ -189,7 +193,7 @@ impl Fingerprints {
                 num_fields,
                 is_unsafe,
             }) => {
-                self.cval(t, 6, cval);
+                self.cval(t, fields, 6, cval);
                 self.name(t, *induct);
                 self.numbers(&[*cidx, *num_params, *num_fields]);
                 self.flags(&[*is_unsafe]);
@@ -205,21 +209,21 @@ impl Fingerprints {
                 k,
                 is_unsafe,
             }) => {
-                self.cval(t, 7, cval);
+                self.cval(t, fields, 7, cval);
                 self.names(t, all);
                 self.numbers(&[*num_params, *num_indices, *num_motives, *num_minors]);
                 self.count(rules.len());
                 for RecursorRule { ctor, nfields, rhs } in rules {
                     self.name(t, *ctor);
                     self.number(*nfields);
-                    self.expr(t, *rhs);
+                    self.expr(t, fields, *rhs);
                 }
                 self.flags(&[*k, *is_unsafe]);
             }
         }
     }
 
-    fn cval(&mut self, t: &impl Terms, kind: u8, v: &ConstantVal) {
+    fn cval(&mut self, t: &impl Terms, fields: Fields<'_>, kind: u8, v: &ConstantVal) {
         let ConstantVal {
             name,
             level_params,
@@ -228,7 +232,7 @@ impl Fingerprints {
         self.byte(kind);
         self.name(t, *name);
         self.names(t, level_params);
-        self.expr(t, *ty);
+        self.expr(t, fields, *ty);
     }
 
     fn names(&mut self, t: &impl Terms, ns: &[NameId]) {
@@ -322,7 +326,7 @@ impl Fingerprints {
     }
 
     /// Writes the term `e`, its parts first: each is there once.
-    fn expr(&mut self, t: &impl Terms, e: ExprId) {
+    fn expr(&mut self, t: &impl Terms, fields: Fields<'_>, e: ExprId) {
         let mut walk = std::mem::take(&mut self.walk);
         walk.push((e, false));
         while let Some((e, done)) = walk.pop() {
@@ -344,7 +348,7 @@ impl Fingerprints {
                 walk.extend(parts.into_iter().rev().flatten().map(|p| (p, false)));
                 continue;
             }
-            self.node(t, v);
+            self.node(t, fields, v);
             next(&mut self.exprs, e);
         }
         self.walk = walk;
@@ -353,7 +357,7 @@ impl Fingerprints {
     }
 
     /// Writes the node `v`, whose parts are written.
-    fn node(&mut self, t: &impl Terms, v: ExprView) {
+    fn node(&mut self, t: &impl Terms, fields: Fields<'_>, v: ExprView) {
         match v {
             ExprView::BVar(i) => {
                 self.byte(1);
@@ -404,11 +408,19 @@ impl Fingerprints {
             // (that it is there: the kernel doesn't read what it says, only that two of another content are two, which
             // every store tells in the same way, spec 014 FR84)
             ExprView::MData(_, e) => self.parts(13, &[e]),
-            ExprView::Proj(s, i, e) => {
-                self.parts(14, &[e]);
-                self.name(t, s);
-                self.number(i);
-            }
+            ExprView::Proj(s, i, e) => match fields(i) {
+                None => {
+                    self.parts(14, &[e]);
+                    self.name(t, s);
+                    self.number(i);
+                }
+                Some((is_below_zero, n)) => {
+                    self.parts(15, &[e]);
+                    self.name(t, s);
+                    self.flags(&[is_below_zero]);
+                    self.limbs(n.limbs());
+                }
+            },
         }
     }
 
@@ -439,7 +451,7 @@ fn number_of(n: usize) -> u32 {
 mod tests {
     use super::*;
     use slean_term::decl::{DefinitionSafety, QuotKind};
-    use slean_term::{KVMap, LevelsId, Local, Natural, Store, TermsMut};
+    use slean_term::{KVMap, LevelsId, Local, Store, TermsMut};
 
     /// A constant of each kind, and more than one of the kinds with parts to change; `change` counts down to the part
     /// that is made another one. The parts are made in another order when `other_way` is set.
@@ -506,6 +518,7 @@ mod tests {
         let large = Natural::from_limbs(vec![1, if here() { 5 } else { 6 }]);
         let large = b.mk_nat_lit(&large);
         let proj = b.intern_expr(ExprView::Proj(s, u32::from(here()), c0));
+        let proj = b.intern_expr(ExprView::Proj(s, FIELDS + u32::from(here()), proj));
         let app = match here() {
             true => b.mk_app(str, small),
             false => b.mk_app(small, str),
@@ -622,9 +635,16 @@ mod tests {
         ]
     }
 
+    /// The first number of a field that isn't the field itself.
+    const FIELDS: u32 = 1 << 31;
+
     fn all_of(t: &impl Terms, cs: &[ConstantInfo]) -> Vec<Fingerprint> {
+        let field = |i: u32| {
+            let k = i.checked_sub(FIELDS)?;
+            Some((false, Natural::from_limbs(vec![k.into(), 1])))
+        };
         let mut f = Fingerprints::default();
-        cs.iter().map(|c| f.of(t, c)).collect()
+        cs.iter().map(|c| f.of(t, &field, c)).collect()
     }
 
     fn of_store(change: usize) -> (Vec<Fingerprint>, usize) {
@@ -672,6 +692,32 @@ mod tests {
             let same = here.iter().zip(&there).filter(|(a, b)| a == b).count();
             assert!(same < here.len(), "part {change} changes nothing");
         }
+    }
+
+    /// spec 014 FR78, FR98: a field that a store has another number for is written by its digits, so two stores that number them
+    /// otherwise agree; one below zero isn't the one of its digits.
+    #[test]
+    fn a_long_field_is_its_digits_in_every_store() {
+        let store = Store::new();
+        let mut b = store.builder();
+        let c = b.mk_const(NameId::ANONYMOUS, LevelsId::EMPTY);
+        let [a, z] =
+            [0, 1].map(|k| b.intern_expr(ExprView::Proj(NameId::ANONYMOUS, FIELDS + k, c)));
+        let is = |of: [(bool, u64); 2]| {
+            let field = move |i: u32| {
+                let (is_below_zero, n) = *of.get(i.checked_sub(FIELDS)? as usize)?;
+                Some((is_below_zero, Natural::from(n)))
+            };
+            [a, z].map(|e| Fingerprints::default().value(&b, &field, e))
+        };
+        let [one, two] = is([(false, 1 << 40), (false, 1 << 41)]);
+        assert_eq!(is([(false, 1 << 41), (false, 1 << 40)]), [two, one]);
+        let [below, small] = is([(true, 1 << 40), (false, FIELDS.into())]);
+        let own = Fingerprints::default().value(&b, &|_| None, a);
+        let mut all = vec![one, two, below, small, own];
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), 5);
     }
 
     /// spec 014 FR98: a constant whose value was left out has the statement it has with it.
