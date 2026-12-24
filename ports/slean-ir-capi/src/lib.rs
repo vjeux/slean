@@ -195,6 +195,9 @@ struct FoundByImports(RwLock<ByImports<(Shared<LObj>, Arc<Imports>), Found>>);
 struct Imports {
     /// spec 015 FR73: their worlds.
     worlds: Vec<World>,
+    /// spec 015 FR96: which of them are there only by their code: what a `meta` import runs, of modules whose declarations
+    /// the file doesn't have. None in a file outside the module system.
+    only_code: Vec<bool>,
     /// spec 015 FR74: which of them are Lean's own library's ([`LeanEnv::library_modules`]). The names in the bodies of
     /// these are the library's functions ([`Code::names`]).
     leans: Vec<bool>,
@@ -1176,10 +1179,41 @@ impl<O: Objects> LeanEnv<O> {
         let name = name_of(f);
         match self.imported_module(&name) {
             Some(m) => self.find_decl_at(f, boxed, Some(m.idx)),
-            // (one of the module being elaborated: none that says whose it is)
-            None if name.owner().is_none() => self.find_decl_at(f, boxed, None),
+            None if self.is_the_files(&name) => self.find_decl_at(f, boxed, None),
             None => None,
         }
+    }
+
+    /// Whether a function `f` that no import has is one of the module being elaborated, where that has one: none that is
+    /// another's by its name.
+    fn is_the_files(&self, f: &Name) -> bool {
+        match f.owner() {
+            None => true,
+            Some(Owner::Module(m)) => m == self.main_module(),
+            Some(_) => false,
+        }
+    }
+
+    /// The name of the module being elaborated.
+    fn main_module(&self) -> FnId {
+        name_id(slean_lean::env::environment::main_module(self.env()).as_obj())
+    }
+
+    /// spec 015 FR96: the function that the file means by the name `f`, in its own code or where it asks for one by that
+    /// name: its own, or one of a module whose declarations it has. The environment gives the first module that has a
+    /// function of the name, and that can be one which is there only by its code, for what a `meta` import runs.
+    fn the_files(&self, f: &Name) -> Name {
+        let only_code = &self.imports().only_code;
+        let is_here = |m: u32| !only_code[m as usize];
+        let given = self.imported_module(f).map(|m| m.idx as u32);
+        if f.owner().is_some() || given.is_none_or(is_here) {
+            return f.clone();
+        }
+        if self.find_decl_at(intern(f), false, None).is_some() {
+            return f.of(Owner::Module(self.main_module()));
+        }
+        let others = self.having(f).into_iter().find(|m| is_here(*m));
+        others.map_or_else(|| f.clone(), |m| self.function_of(m, f))
     }
 
     /// [`LeanEnv::find_decl`] in the imported module `idx`, or the current module without one.
@@ -1219,11 +1253,15 @@ impl<O: Objects> LeanEnv<O> {
                 for (i, m) in modules.iter().enumerate() {
                     for t in &m.taken {
                         let have = shared.entry(t.name).or_insert_with(|| vec![t.by as u32]);
-                        have.push(i as u32);
+                        // (a constant's name can be noted twice, its function's IR has it too)
+                        if have.last() != Some(&(i as u32)) {
+                            have.push(i as u32);
+                        }
                     }
                 }
                 Arc::new(Imports {
                     worlds: slean_ir::code::worlds(&modules),
+                    only_code: self.modules_by_code_alone(),
                     leans,
                     pack,
                     shared,
@@ -1253,6 +1291,13 @@ impl<O: Objects> LeanEnv<O> {
             slean_lean::env::pack_read::deferred_source(ir.get(i)?)
         });
         (library, source)
+    }
+
+    /// [`Imports::only_code`].
+    fn modules_by_code_alone(&self) -> Vec<bool> {
+        use lean_types::lean::environment::{EffectiveImportApi as _, EnvironmentHeaderApi as _};
+        let header = slean_lean::env::environment::header(self.env());
+        header.modules().iter().map(|m| !m.has_data()).collect()
     }
 
     /// spec 015 FR73: the modules this environment imports, each in the version it reads
@@ -1503,10 +1548,20 @@ impl<O: Objects> LeanEnv<O> {
         match self.found(f, boxed) {
             Found::Imported(code) => code,
             Found::Local => self.find_decl_at(f, boxed, None).map(|d| {
-                let known = (!boxed).then_some(f);
-                decl_code(d.as_obj(), known, HERE, Meaning::Of(None))
+                let name = name_of(f);
+                self.own_code(d.as_obj(), &if boxed { name.str("_boxed") } else { name })
             }),
         }
+    }
+
+    /// The code of the file's own function `f`, of which `d` is the declaration.
+    fn own_code(&self, d: &LObj, f: &Name) -> Arc<Code> {
+        let each = |f: &Name, _| self.the_files(f);
+        let names = match self.imports().only_code.contains(&true) {
+            true => Meaning::Each(&each),
+            false => Meaning::Of(None),
+        };
+        decl_code(d, Some(intern(f)), HERE, names)
     }
 
     /// Whether everything that the file declares before this environment is checked: asking for a function of
@@ -1536,7 +1591,7 @@ impl<O: Objects> LeanEnv<O> {
                     // spec 015 FR92: nothing says which ([`Env::why_missing`])
                     (Some(m), _) if !self.is_leans(&m) && is_two(&m) => Found::Imported(None),
                     (Some(m), _) => Found::Imported(self.code_in(&m, f, boxed)),
-                    (None, None) => Found::Local,
+                    (None, _) if self.is_the_files(&name) => Found::Local,
                     // spec 015 FR74: a name Lean's library uses is the library's.
                     (None, Some(Owner::Library)) => {
                         let name = name.plain();
@@ -1942,14 +1997,14 @@ impl<O: Objects> Env for LeanEnv<O> {
         let name = name_of(name_id(decl_name_obj(d)));
         let (base, boxed) = match name.last_str() {
             Some("_boxed") => (name.prefix(), true),
-            _ => (name, false),
+            _ => (name.clone(), false),
         };
         match self.imported_module(&base) {
             // (a library's holds names: above)
             Some(_) => self
                 .find(intern(&base), boxed)
                 .unwrap_or_else(|| decl_code(d, None, ALONE, Meaning::Of(None))),
-            None => decl_code(d, None, HERE, Meaning::Of(None)),
+            None => self.own_code(d, &name),
         }
     }
 
@@ -2052,6 +2107,7 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
         // spec 015 FR73, FR78: with the functions that it means in the place of their names, as the interpreter runs it.
         let each = |n: &Name, closed_over: bool| match at {
             Some(m) => self.meant_by(m, n, closed_over),
+            None if self.imported_module(f).is_none() => self.the_files(n),
             None => n.clone(),
         };
         let d = self.compilers_decl(f)?;
@@ -2147,6 +2203,13 @@ pub fn install() {
     watch_fields(&raw_fields::ALWAYS);
     raw_fields::set_watch_recording(|| watch_fields(&raw_fields::RECORDING));
     slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
+    slean_lean::compiler::lcnf::names_here::ask_the_files_by(|env, opts, m, of| {
+        // SAFETY: borrowed objects, which outlive the environment.
+        let env = unsafe { LeanEnv::new(raw(env), raw(opts)) };
+        let name = |m: usize| name_of(env.name_at(m as u32));
+        let had = env.had_by(&name(m));
+        had.is_ok_and(|had| had.is_known_to_have(&name(of)))
+    });
     // spec 015 FR90: evaluations run on a stack of their own, which an error in a user's function that
     // compiled code called leaves for good; what the calls on it changed for their extent is noted
     interp::set_evaluations(interp::Evaluations {
@@ -2223,6 +2286,16 @@ pub unsafe extern "C-unwind" fn slean_ir_note_session_env(env: Obj, opts: Obj) -
     abi::lean_box(0)
 }
 
+/// The function that the file of the environment `env` means where it asks for the one called `f` ([`LeanEnv::the_files`]).
+///
+/// # Safety
+/// `env` and `opts` are valid borrowed objects.
+unsafe fn asked_for(env: Obj, opts: Obj, f: FnId) -> FnId {
+    // SAFETY: the caller's contract.
+    let env = unsafe { LeanEnv::new(env, opts) };
+    intern(&env.the_files(&name_of(f)))
+}
+
 /// `evalConstCore (Î±) (env : @& Environment) (opts : @& Options) (constName : @& Name) :
 /// Except String Î±`.
 ///
@@ -2239,7 +2312,10 @@ pub unsafe extern "C-unwind" fn lean_eval_const(env: Obj, opts: Obj, c: Obj) -> 
         let name = lean_obj::ffi::borrow::<LName>(&cp);
         let f = catch(|| {
             let two = two_of_a_name::imported(lean_obj::ffi::borrow(&(env as RawLean)), name);
-            two.map_or_else(|| Ok(name_id(c)), |two| Err(interp::fail(two.to_string())))
+            two.map_or_else(
+                || Ok(asked_for(env, opts, name_id(c))),
+                |two| Err(interp::fail(two.to_string())),
+            )
         });
         let r =
             f.and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_boxed(i, f, &mut []))));
@@ -2258,12 +2334,11 @@ pub unsafe extern "C-unwind" fn lean_eval_const(env: Obj, opts: Obj, c: Obj) -> 
     }
 }
 
-/// `interpreter::run_main`, with `main`'s arguments as Lean's `List String` (borrowed).
+/// `interpreter::run_main`, with `main`'s arguments as Lean's `List String` (borrowed); `f` is `main`.
 ///
 /// # Safety
 /// `args` is a valid `List String`.
-unsafe fn run_main(i: &Interp, args: Obj) -> interp::IResult<u32> {
-    let f = intern(&Name::from_dotted("main"));
+unsafe fn run_main(i: &Interp, f: FnId, args: Obj) -> interp::IResult<u32> {
     // `get_decl("main")`
     let n = cpp_name("main");
     let code = i.env().code(f);
@@ -2317,8 +2392,9 @@ pub unsafe extern "C-unwind" fn lean_eval_main(env: Obj, opts: Obj, args: Obj) -
         init();
         // `run_main(env, opts, args)` passes `name("main")` to `with_interpreter`.
         let n = cpp_name("main");
-        let main = intern(&Name::from_dotted("main"));
-        let r = with_lean_env(env, opts, main, |i| i.catch(|| run_main(i, args)));
+        let main = catch(|| Ok(asked_for(env, opts, intern(&Name::from_dotted("main")))));
+        let r =
+            main.and_then(|f| with_lean_env(env, opts, f, |i| i.catch(|| run_main(i, f, args))));
         drop(n);
         match r {
             Ok(code) => code,
@@ -2355,7 +2431,8 @@ macro_rules! lean_run_init {
                     lean_obj::ffi::borrow::<LObj>(&dp),
                     lean_obj::ffi::borrow::<LObj>(&ip),
                 );
-                match catch(|| Ok((name_id(d), name_id(i)))) {
+                let mean = |n| asked_for(env, opts, name_id(n));
+                match catch(|| Ok((mean(d), mean(i)))) {
                     Ok((decl, init_decl)) => {
                         with_lean_env(env, opts, decl, |i| interp::run_init(i, decl, init_decl))
                     }

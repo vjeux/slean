@@ -68,7 +68,7 @@ slean-lean	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms (and expr3.
 slean-init	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms, the IR-generated lean_consts included: built once from constants, persistent; every lazy item of the crate is one (Dec 18)
 slean-lake	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms, the IR-generated lean_consts included: built once from constants, persistent; every lazy item of the crate is one (Dec 18)
 slean-lean	*	CELL	once	immutable	closed! closed terms: a OnceLock<Shared<_>> built once from constants (compiler/mod.rs, compiler_ir/mod.rs, meta_match/names.rs, omega/mod.rs)
-slean-lean	compiler::lcnf::phase_ext::find_entry_native	IDLE	once	immutable	registers an idle hook once
+slean-lean	compiler::lcnf::phase_ext::in_cache	IDLE	once	immutable	registers an idle hook once
 slean-lean	compiler_ir::compiler::init_attr	IDLE	lock	process	the idle workers' initializer bookkeeping, the task manager's machinery
 slean-lean	compiler_ir::compiler::init_attr	LOADS	lock	session-scoped	a SessionLocal: the files that say which precompiled libraries each session loads in memory, and which of the process it has of them (spec 015 FR77)
 slean-lean	compiler_ir::compiler::init_attr	OF_IMPORTS	lock	immutable	spec 015 FR77: the number of the libraries that the run which made each import had loaded, by the address of its list of module data: set or removed by every import, which makes the list, and read by an environment of that import alone
@@ -853,6 +853,7 @@ slean-lean	compiler::lcnf::lctx_store	STORES	thread-local	thread	a stack of this
 slean-lean	compiler::lcnf::main_decls	PROFILE_ACTIONS_COMPILER	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the actions of the profileit calls, each taken by its own closure on this thread (spec 003 FR13)
 slean-lean	compiler::lcnf::main_decls::library_start	STARTS	once	immutable	a table of six names and numbers written in the code (spec 023 FR71)
 slean-lean	compiler::lcnf::mono_types	MONO_TYPE_EXT	static	immutable	global! reader of l_Lean_Compiler_LCNF_monoTypeExt: a builtin global its module initializer stores once, in the pristine phase
+slean-lean	compiler::lcnf::names_here	ASK_THE_FILES	once	immutable	a hook that slean-ir-capi sets once at start-up: how an imported module's file is asked which declarations it has (spec 015 FR96)
 slean-lean	compiler::lcnf::mono_types	TRIVIAL_STRUCTURE_INFO_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_MonoTypes_0__Lean_Compiler_LCNF_trivialStructureInfoExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::passes	BUILTIN_PASS_MANAGER_VALUE	static	immutable	global! reader of l_Lean_Compiler_LCNF_builtinPassManager: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::passes	CHECK_TEMPLATE_VISIBILITY	static	immutable	global! reader of l_Lean_Compiler_LCNF_checkTemplateVisibility: a builtin global its module initializer stores once, in the pristine phase

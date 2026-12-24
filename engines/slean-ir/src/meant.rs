@@ -58,9 +58,14 @@ pub struct Part {
 }
 
 impl Had {
-    /// Whether it has the declarations of the module `m`.
+    /// Whether it can have the declarations of the module `m`.
     fn has(&self, m: &Name) -> bool {
-        self.more || self.of.get(m).is_some_and(|part| part.data)
+        self.more || self.is_known_to_have(m)
+    }
+
+    /// Whether it has the declarations of the module `m`, for all that is known of it.
+    pub fn is_known_to_have(&self, m: &Name) -> bool {
+        self.of.get(m).is_some_and(|part| part.data)
     }
 }
 

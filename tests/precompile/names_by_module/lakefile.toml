@@ -1,6 +1,7 @@
 # For `cargo xtask lake-precompile-check`: a name in the code of an imported module is the function that the module means
 # (spec 015 FR78), or an error where nothing says which. Nothing here is precompiled: all of it is interpreted, and
-# compiled once it has run often.
+# compiled once it has run often. (slean inlines nothing that would bring a name of another function's: spec 015 FR96.)
+# stock Lean builds: @dep/In
 name = "names_by_module"
 defaultTargets = ["AThenB", "BThenA", "OwnStrings", "Inlined", "OtherTypes", "CompiledLate"]
 
