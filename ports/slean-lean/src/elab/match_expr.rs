@@ -431,7 +431,7 @@ pub fn generate(
             q.ident("__discr"),
             app(
                 &q,
-                expr_fn(&q, "cleanupAnnotations", false),
+                expr_fn(&q, "cleanupAnnotations", true),
                 vec![discr.clone()],
             ),
             body,
