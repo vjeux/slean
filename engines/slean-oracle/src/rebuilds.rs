@@ -991,13 +991,9 @@ impl Side<'_> {
                 let log = format!("{n}-stock-leanchecker-{module}");
                 // (It crashes on stock Lean's own files too, one run in three of some: only a crash
                 // each time is an answer.)
-                let mut answer = stock.run(&log, &spec)?;
-                for _ in 0..CHECKER_RETRIES {
-                    if !matches!(answer.0, Exit::Signal(_)) {
-                        break;
-                    }
-                    answer = stock.run(&log, &spec)?;
-                }
+                let died = |answer: &(Exit, String)| matches!(answer.0, Exit::Signal(_));
+                let ask = || stock.run(&log, &spec);
+                let (answer, _) = slean_test_env::again_after_a_crash(8, ask, died)?;
                 shown.push((format!("{STOCKS_CHECKER} {of}"), Some(answer.0), answer.1));
             }
             Ok(shown)
@@ -1716,9 +1712,6 @@ fn import_refused(answer: &str) -> bool {
         .iter()
         .any(|e| first.starts_with(e))
 }
-
-/// How often stock Lean's `leanchecker` is asked again after it was killed by a signal.
-const CHECKER_RETRIES: usize = 7;
 
 /// Whether what a view shows is a crash: its command's own, or that of what `lake env` ran.
 fn crashed(view: &str) -> bool {

@@ -680,6 +680,7 @@ fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
     }
     let mut asked = 0;
     let mut differ = Vec::new();
+    let mut crashed = Vec::new();
     for (first, second) in [("First", "Second"), ("Second", "First")] {
         // what the first form's tool says, with its directories named the same
         let said = |with: &Path, forms: [&str; 2], tool: &str, args: &[&str]| {
@@ -698,7 +699,9 @@ fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
             ("leanchecker", &["Solo"]),
             ("leanchecker", &["Solo.More"]),
         ] {
-            let stock_s = said(&stock, ["stock", "stock"], tool, args)?;
+            let what = format!("{tool} {args:?}, {first} before {second}");
+            let ask = || said(&stock, ["stock", "stock"], tool, args);
+            let stock_s = stock_says(&what, &mut crashed, ask)?;
             for a in ["olean", "slean", "package"] {
                 for b in ["olean", "slean", "package"] {
                     let ours = said(lean, [a, b], tool, args)?;
@@ -720,7 +723,8 @@ fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
         ));
     }
     println!(
-        "ok: a package in two directories of the search path: {asked} answers, each stock Lean's"
+        "ok: a package in two directories of the search path: {asked} answers, each stock Lean's{}",
+        asked_again(&crashed)
     );
     Ok(())
 }
@@ -816,6 +820,7 @@ def main : IO Unit := do
             return Err(format!("unchanged: leanchecker {args:?}: {code}\n{out}"));
         }
     }
+    let mut crashed = Vec::new();
     for (case, names) in [
         ("stray-inductive", "bad"),
         ("empty-inductive", "bad"),
@@ -837,7 +842,9 @@ def main : IO Unit := do
                 ));
             }
         }
-        let (stock_code, stock_out) = of(&stock, &["G"])?;
+        let ask = || of(&stock, &["G"]);
+        let (stock_code, stock_out) =
+            stock_says(&format!("leanchecker G, {case}"), &mut crashed, ask)?;
         let as_stock = (code, &out) == (stock_code, &stock_out);
         // (stock's `--fresh` takes a minute, and isn't asked)
         let panics = |out: &str| out.contains("PANIC");
@@ -848,7 +855,8 @@ def main : IO Unit := do
         }
     }
     println!(
-        "ok: leanchecker refuses constants the kernel did not make as stated, and accepts the module unchanged"
+        "ok: leanchecker refuses constants the kernel did not make as stated, and accepts the module unchanged{}",
+        asked_again(&crashed)
     );
     Ok(())
 }
@@ -1044,8 +1052,40 @@ fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(),
     Ok(())
 }
 
-/// The toolchain's `tool` with `args`, run in `dir` with `lib` on its search path: its exit code, and what it
-/// says.
+/// What stock Lean says to `ask`, `what` in words, again after a crash, which `crashed` notes ([`slean_test_env::again_after_a_crash`]):
+/// a code below 0 is a signal ([`ran`]).
+fn stock_says(
+    what: &str,
+    crashed: &mut Vec<String>,
+    ask: impl Fn() -> Result<(i32, String), String>,
+) -> Result<(i32, String), String> {
+    let died = |said: &(i32, String)| said.0 < 0;
+    let (said, times) = slean_test_env::again_after_a_crash(8, ask, died)?;
+    if died(&said) {
+        return Err(format!(
+            "{what}: stock Lean itself dies of signal {} each time",
+            -said.0
+        ));
+    }
+    if times > 0 {
+        crashed.push(format!("{what}, {times}"));
+    }
+    Ok(said)
+}
+
+/// What a check says at its end of the runs of stock Lean's that `crashed` notes.
+fn asked_again(crashed: &[String]) -> String {
+    match crashed {
+        [] => String::new(),
+        _ => format!(
+            " (stock Lean crashed, and was asked again: {})",
+            crashed.join("; ")
+        ),
+    }
+}
+
+/// The toolchain's `tool` with `args`, run in `dir` with `lib` on its search path: its exit code, or the signal that ended it as a
+/// negative number, and what it says.
 fn ran(
     lean: &Path,
     dir: &Path,
@@ -1069,7 +1109,12 @@ fn ran(
         String::from_utf8_lossy(&o.stdout),
         String::from_utf8_lossy(&o.stderr),
     );
-    Ok((o.status.code().unwrap_or(-1), format!("{out}{err}")))
+    #[cfg(unix)]
+    let signal = std::os::unix::process::ExitStatusExt::signal(&o.status);
+    #[cfg(not(unix))]
+    let signal = None;
+    let ended = signal.map_or(-1, |s: i32| -s);
+    Ok((o.status.code().unwrap_or(ended), format!("{out}{err}")))
 }
 
 /// spec 017 FR57: a program compiled against slean's runtime (`lean -c`, then `leanc`; it imports
@@ -1312,4 +1357,50 @@ fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), 
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 004 FR86: stock Lean's own crash is no answer to compare with: the check tells it, or is an error if it comes each time.
+    #[test]
+    fn a_crash_of_stock_leans_is_told() {
+        let mut crashed = Vec::new();
+        let mut after = |died: usize, code: i32| {
+            let asked = std::cell::Cell::new(0);
+            let ask = || {
+                asked.set(asked.get() + 1);
+                Ok((if asked.get() > died { code } else { -11 }, "said".into()))
+            };
+            let said = stock_says("leanchecker Solo", &mut crashed, ask);
+            (said.map(|(code, _)| code), asked_again(&crashed))
+        };
+        assert_eq!(after(0, 1), (Ok(1), String::new()));
+        let told = " (stock Lean crashed, and was asked again: leanchecker Solo, 2)";
+        assert_eq!(after(2, 0), (Ok(0), told.into()));
+        assert!(after(99, 0).0.unwrap_err().contains("signal 11"));
+    }
+
+    /// spec 004 FR86: a signal is told from an exit code.
+    #[cfg(unix)]
+    #[test]
+    fn a_signal_is_no_exit_code() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = std::env::temp_dir().join(format!("slean-format-signal-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name, text, code) in [
+            ("dies", "kill -SEGV $$", -11),
+            ("ends", "echo out; exit 3", 3),
+        ] {
+            let tool = dir.join(name);
+            slean_test_env::script(&tool, &format!("#!/bin/sh\n{text}\n"));
+            std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+            assert_eq!(
+                ran(&dir.join("lean"), &dir, &dir, name, &[]).unwrap().0,
+                code
+            );
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

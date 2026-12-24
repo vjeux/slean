@@ -61,6 +61,29 @@ pub fn need<T>(what: &str, found: Result<T, String>) -> Option<T> {
     None
 }
 
+/// What stock Lean answers to `ask`, which runs it: asked again where its process died of a signal, as `crashed` says of an
+/// answer, `most` times in all; and how many of them died, which whoever compares with the answer has to tell. If that's `most`,
+/// the answer is the last one's, a crash that comes each time.
+///
+/// For stock Lean alone: its `leanchecker` dies now and then of a segmentation fault where it checks more than one module, and it
+/// takes those below the name that it's given, too. Of two where one imports the other that's leanprover/lean4#17082; of two that
+/// don't, 12 of 3,000 runs died with 170 at once (whether of the same fault isn't known), and of one alone none did. A crash of
+/// slean's is always an answer (spec 004 FR86).
+pub fn again_after_a_crash<T, E>(
+    most: usize,
+    mut ask: impl FnMut() -> Result<T, E>,
+    crashed: impl Fn(&T) -> bool,
+) -> Result<(T, usize), E> {
+    let mut died = 0;
+    loop {
+        let answer = ask()?;
+        died += usize::from(crashed(&answer));
+        if !crashed(&answer) || died >= most {
+            return Ok((answer, died));
+        }
+    }
+}
+
 /// Adds `line` to `file` in one write, so that tests running at once do not mix theirs.
 fn record(file: &Path, line: &str) -> std::io::Result<()> {
     use std::io::Write;
@@ -623,5 +646,18 @@ mod tests {
         std::fs::write(dir.join("engines/a/lib.rs"), "2").unwrap();
         assert!(check(&tc).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// spec 004 FR86: a run of stock Lean's that died is made again, and told; one that dies each time is the answer.
+    #[test]
+    fn a_run_of_stock_leans_that_died_is_made_again() {
+        let of = |ends: &[i32]| {
+            let mut ends = ends.iter().copied();
+            let ask = || ends.next().ok_or("asked once too often");
+            super::again_after_a_crash(3, ask, |code| *code < 0)
+        };
+        assert_eq!(of(&[1, 0]), Ok((1, 0)));
+        assert_eq!(of(&[-11, -11, 0]), Ok((0, 2)));
+        assert_eq!(of(&[-11, -6, -11, 0]), Ok((-11, 3)));
+        assert_eq!(of(&[-11]), Err("asked once too often"));
     }
 }

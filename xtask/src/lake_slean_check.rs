@@ -8958,14 +8958,10 @@ fn a_dot_in_a_module_name(
     write(&ws.join("Main.lean"), main)?;
     let mut wrong = Vec::new();
     let mut run = |args: &[&str], env: (&str, &str), wants: &str| -> Result<(), String> {
-        let mut r = run_in(ws, lake, args, &[env])?;
-        // (stock Lean's `leanchecker` crashes now and then on modules of which one imports the other,
-        // leanprover/lean4#17082: it is asked again)
-        for _ in 0..5 {
-            if env == REFERENCE && args.contains(&"leanchecker") && r.code == 128 + 11 {
-                r = run_in(ws, lake, args, &[env])?;
-            }
-        }
+        let stocks_checker = env == REFERENCE && args.contains(&"leanchecker");
+        let died = |r: &Outcome| stocks_checker && r.code == 128 + 11;
+        let ask = || run_in(ws, lake, args, &[env]);
+        let (r, _) = slean_test_env::again_after_a_crash(6, ask, died)?;
         if r.code != 0 || !r.out.trim_end().ends_with(wants) {
             let what = args.join(" ");
             wrong.push(format!(
