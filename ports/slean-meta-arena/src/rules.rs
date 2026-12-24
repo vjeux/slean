@@ -629,15 +629,6 @@ pub(crate) fn negated_numeral<C: ArenaCtx>(
 /// `x = k`: since v4.37.0 (`src/Lean/Meta/Tactic/Simp/Arith/Int/Simp.lean`) after that.
 pub(crate) const NORMAL_EQ_STAYS: bool = false;
 
-/// `reduceShiftLeft`'s `a <<< n` (v4.37.0's `src/Lean/Meta/WHNF.lean`), none where `checkShiftLeft` refuses it.
-pub(crate) fn shift_left<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    a: &Natural,
-    n: &Natural,
-) -> Option<Natural> {
-    C::check_shift_left(chk, a, n).then(|| C::nat_shift_left(a, n))
-}
-
 /// Whether the runtime computes `2 ^ n` and `1 <<< n`, or ends the process: `checkExponent` and `checkShiftLeft`
 /// refuse such an `n` since v4.37.0 (`src/Lean/Util/SafeExponentiation.lean`), whatever their options say.
 pub fn fits_the_runtime(n: &Natural) -> bool {

@@ -561,13 +561,22 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         let ls = chk.st.intern_levels(&[]);
         chk.st.mk_const(n, ls)
     };
-    // `guard (← checkExponent b)`
-    if op == "Nat.pow" && !C::check_exponent(chk, &b, true) {
+    // `guard (← checkExponent b)` and `guard (← checkShiftLeft a b)`
+    let refused = match op {
+        "Nat.pow" => !C::check_exponent(chk, &b, true),
+        "Nat.shiftLeft" => !C::check_shift_left(chk, &a, &b),
+        _ => false,
+    };
+    if refused {
         return Ok(None);
     }
     if !matches!(op, "Nat.beq" | "Nat.ble") {
         trace::line(chk, Class::ReduceBinOp, || {
-            let op = if op == "Nat.pow" { " ^ " } else { " op " };
+            let op = match op {
+                "Nat.pow" => " ^ ",
+                "Nat.shiftLeft" => " <<< ",
+                _ => " op ",
+            };
             let [a, b] = [&a, &b].map(|n| Piece::Given(n.to_string()));
             [a, Piece::Text(op), b]
         });
@@ -585,10 +594,7 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
         "Nat.land" => a & b,
         "Nat.lor" => a | b,
         "Nat.xor" => a ^ b,
-        "Nat.shiftLeft" => match crate::rules::shift_left(chk, &a, &b) {
-            Some(n) => n,
-            None => return Ok(None),
-        },
+        "Nat.shiftLeft" => C::nat_shift_left(&a, &b),
         "Nat.shiftRight" => b.to_usize().map_or(Natural::ZERO, |k| &a >> k),
         _ => return Ok(None),
     };
