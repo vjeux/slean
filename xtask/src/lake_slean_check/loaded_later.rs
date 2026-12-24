@@ -1,6 +1,7 @@
 //! Step 142 (spec 003 FR25): shared libraries that a file loads itself (`Lean.loadDynlib`), of which two have a function of one
 //! name in C. A library's function that calls another module's by its name runs what the definitions say, whichever libraries
 //! are there, and since when. Stock Lean runs the first one that has the name, or ends where none has (DIFFERENCES.md).
+//! And one that slean refuses once it's loaded, which is gone then ([`refused`]).
 
 use super::{REFERENCE, run_in, write};
 use std::path::Path;
@@ -45,6 +46,50 @@ const BEFORE: [(&str, &[&str]); 6] = [
         ],
     ),
 ];
+
+/// C code that has the address of one of Lake's functions in its read-only data, which slean can't change (spec 015 FR18).
+#[cfg(target_os = "linux")]
+const FIXED: &str = "__asm__(\".section .rodata\\n.p2align 3\\n.quad l___private_Lake_Build_Run_0__Lake_Monitor_reportJob_formatTime\\n.text\\n\");
+void *late_fixed(void *n) { return n; }
+";
+
+/// What is wrong where a file goes on after the error of such a library's load: a second load is refused, too, and the library's
+/// functions are nobody's.
+#[cfg(target_os = "linux")]
+fn refused(scratch: &Path, lean: &Path, sysroot: (&str, &str)) -> Result<Option<String>, String> {
+    write(&scratch.join("fixed.c"), FIXED)?;
+    let args = [
+        "-shared",
+        "-fPIC",
+        "-Wl,-z,notext",
+        "-o",
+        "fixed.so",
+        "fixed.c",
+    ];
+    let made = std::process::Command::new("cc")
+        .args(args)
+        .current_dir(scratch)
+        .output();
+    let made = made.map_err(|e| format!("cc: {e}"))?;
+    if !made.status.success() {
+        return Err(String::from_utf8_lossy(&made.stderr).into_owned());
+    }
+    let file = scratch.join("fixed.so").display().to_string();
+    let text = format!(
+        "import Lean\n@[extern \"late_fixed\"] opaque fixed : Nat → Nat\nrun_cmd\n  for _ in [1, 2] do\n    let said ← try Lean.loadDynlib {file:?}; pure \"loaded\" catch e => e.toMessageData.toString\n    Lean.logInfo said\n#eval fixed 5\n"
+    );
+    write(&scratch.join("Fixed.lean"), &text)?;
+    let ran = run_in(scratch, lean, &["Fixed.lean"], &[sysroot])?;
+    let twice = ran.out.matches("can't be led to its definition").count() == 2;
+    let nobodys = "Could not find native implementation of external declaration 'fixed'";
+    let right = twice && ran.out.contains(nobodys);
+    Ok((!right).then(|| {
+        format!(
+            "a library that is refused: exit {}:\n{}{}",
+            ran.code, ran.out, ran.err
+        )
+    }))
+}
 
 /// What is wrong with what slean's `lean` beside `lake` says, whose toolchain `sysroot` names.
 pub(super) fn wrong(
@@ -93,5 +138,7 @@ pub(super) fn wrong(
             ));
         }
     }
+    #[cfg(target_os = "linux")]
+    wrong.extend(refused(scratch, &lean, sysroot)?);
     Ok(wrong)
 }

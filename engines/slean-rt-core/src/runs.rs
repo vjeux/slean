@@ -199,6 +199,18 @@ pub fn too_late(does: &str) -> String {
     }
 }
 
+/// spec 044 FR48: for code that `does` what needs `what` of a process of its own: the error where its run shares one. The run leaves then, to
+/// start over in such a process ([`crate::session::leave`]), or it can't any more ([`too_late`]).
+pub fn own_process(what: &'static str, does: &str) -> Result<(), String> {
+    if !crate::session::shares_process() {
+        return Ok(());
+    }
+    Err(match crate::session::leave(what) {
+        true => "the run of this file is over".into(),
+        false => too_late(does),
+    })
+}
+
 /// spec 044 FR48: whether an earlier run of the module that `lean args` runs said so
 /// ([`note_needs_own_process`]), or was going on when the process it shared broke ([`BROKE`]).
 pub fn needs_own_process(args: &[String]) -> bool {

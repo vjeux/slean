@@ -417,6 +417,17 @@ pub unsafe fn read_only(at: *mut u8, len: usize) -> bool {
     }
 }
 
+/// Makes the `len` bytes from `at` on writable again, which [`read_only`] or the system's loader had made read-only. Whether the system
+/// did.
+///
+/// # Safety
+/// Whole pages of private memory, whose owner lets the caller write there.
+#[cfg(target_os = "linux")]
+pub(crate) unsafe fn writable(at: *mut u8, len: usize) -> bool {
+    // SAFETY: the caller's contract.
+    unsafe { libc::mprotect(at.cast(), len, libc::PROT_READ | libc::PROT_WRITE) == 0 }
+}
+
 /// The size of a page of memory, in bytes.
 pub fn page_size() -> usize {
     #[cfg(unix)]
