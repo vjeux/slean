@@ -452,14 +452,13 @@ pub fn panic_default<T>(s: &mut SymM<'_>, msg: &str) -> Res<T> {
     throw_error(s, crate::m!("<SymM default value>"))
 }
 
-/// `args[i]!` on an array of expressions: the element, or the out-of-bounds panic and
-/// `default` (`.bvar 0`).
+/// `args[i]!` on an array of expressions: the element, or the out-of-bounds panic and `default`.
 pub fn array_get_expr(args: &lean_obj::LArray<Expr>, i: usize) -> Expr {
     match args.get(i) {
         Some(e) => e.clone(),
         None => {
             lean_panic("Error: index out of bounds");
-            Expr::bvar(Nat::small(0))
+            crate::data::vocab::expr_consts::inst_inhabited_expr()
         }
     }
 }

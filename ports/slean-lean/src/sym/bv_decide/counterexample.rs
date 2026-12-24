@@ -67,7 +67,11 @@ fn atom_entry(atoms: &AtomsAssignment, k: &Nat) -> (Nat, Expr, bool) {
             crate::sym::sym_m::lean_panic(
                 "PANIC at Std.DHashMap.Internal.AssocList.get! Std.Data.DHashMap.Internal.AssocList.Basic:163:11: key is not present in hash table",
             );
-            (Nat::small(0), Expr::bvar(Nat::small(0)), false)
+            (
+                Nat::small(0),
+                crate::data::vocab::expr_consts::inst_inhabited_expr(),
+                false,
+            )
         }
     }
 }

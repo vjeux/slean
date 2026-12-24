@@ -238,6 +238,11 @@ pub fn update_proj_bang_impl(e: Expr, new_expr: Expr) -> Expr {
     }
 }
 
+/// `e.getArg! i`: `e.getRevArg! (e.getAppNumArgs - i - 1)`, so an `i` past the arguments gives the last one.
+pub fn get_arg(e: &Expr, i: usize) -> Expr {
+    get_arg_bang(e, &Nat::small(i), &super::expr::get_app_num_args(e))
+}
+
 /// `getArg! e i n`: `getRevArg! e (n - i - 1)`.
 pub fn get_arg_bang(e: &Expr, i: &Nat, n: &Nat) -> Expr {
     super::expr::get_rev_arg_bang(e, n.sub(i).sub(&Nat::small(1)))

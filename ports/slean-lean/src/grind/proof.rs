@@ -347,10 +347,8 @@ fn mk_congr_default_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) 
             h,
         )?))
     }
-    let Some(r) = go(g, lhs, rhs)? else {
-        // `(← loop lhs rhs).get!` on `none`.
-        return panic_m("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
-    };
+    let r = go(g, lhs, rhs)?;
+    let r = crate::data::panic::option_expr(&lean_types::Option::from_option(r));
     if heq {
         crate::meta::app_builder::exports::mk_heq_of_eq(meta(g), r)
     } else {

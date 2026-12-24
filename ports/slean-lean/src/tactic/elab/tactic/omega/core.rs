@@ -460,8 +460,8 @@ fn justification_proof_uncached(
                 run_proof(m, p)
             }),
             None => {
-                calls::lean_panic("index out of bounds");
-                Ok(lean_types::lean::expr::Expr::bvar(Nat::small(0)))
+                calls::lean_panic("Error: index out of bounds");
+                Ok(crate::data::vocab::expr_consts::inst_inhabited_expr())
             }
         },
         J::Tidy { s, c, j } => {
@@ -1136,7 +1136,7 @@ fn fourier_motzkin_select(m: &mut MetaM<'_>, p: &Problem) -> MetaResult<FourierM
     })?;
     let Some(mut best) = data.first() else {
         // `data[0]!` of no data
-        calls::lean_panic("index out of bounds");
+        calls::lean_panic("Error: index out of bounds");
         let none = crate::lean_globals::lean::elab::tactic::omega::core::INST_INHABITED_FOURIER_MOTZKIN_DATA
             .get()
             .default()

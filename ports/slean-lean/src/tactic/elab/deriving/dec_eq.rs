@@ -417,7 +417,7 @@ fn rec_field(m: &mut MetaM<'_>, ctx: &Context, x: &Expr) -> MetaResult<(Option<N
     });
     let rec = idx.map(|k| {
         ctx.aux_fun_names().get(k).cloned().unwrap_or_else(|| {
-            crate::tactic::calls::lean_panic("index out of bounds");
+            crate::tactic::calls::lean_panic("Error: index out of bounds");
             crate::tactic::names::anonymous()
         })
     });
@@ -751,7 +751,7 @@ pub fn mk_aux_function(
         .collect();
     let target = |i: usize| {
         mk_ident(&header.target_names().get(i).cloned().unwrap_or_else(|| {
-            crate::tactic::calls::lean_panic("index out of bounds");
+            crate::tactic::calls::lean_panic("Error: index out of bounds");
             crate::tactic::names::anonymous()
         }))
     };

@@ -707,10 +707,13 @@ pub fn go_type(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat>
     use lean_types::lean::declaration::InductiveValApi;
     let num_params = info.num_params().to_u64().unwrap_or(u64::MAX) as usize;
     let (t_args, d_args) = (app_args(&t), app_args(&d));
-    let default = || crate::data::vocab::expr::mk_sort(lean_types::lean::level::Level::zero());
+    let elem = |args: &[Expr], i| {
+        let default = crate::data::vocab::expr_consts::inst_inhabited_expr;
+        crate::data::panic::elem(args, i, default)
+    };
     for i in 0..num_params {
-        let t_arg = t_args.get(i).cloned().unwrap_or_else(default);
-        let d_arg = d_args.get(i).cloned().unwrap_or_else(default);
+        let t_arg = elem(&t_args, i);
+        let d_arg = elem(&d_args, i);
         if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
             return Ok(match go_type(m, t_arg, d_arg)?.get() {
                 Some(p) => LOption::some(nat_list_cons(i, p.clone())),
@@ -720,7 +723,7 @@ pub fn go_type(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat>
     }
     for i in num_params..t_args.len() {
         let t_arg = t_args[i].clone();
-        let d_arg = d_args.get(i).cloned().unwrap_or_else(default);
+        let d_arg = elem(&d_args, i);
         if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
             return Ok(match go_index(m, t_arg, d_arg)?.get() {
                 Some(p) => LOption::some(nat_list_cons(i, p.clone())),
@@ -752,17 +755,20 @@ pub fn go_index(m: &mut MetaM<'_>, t: Expr, d: Expr) -> Result<LOption<LList<Nat
     use lean_types::lean::declaration::ConstructorValApi;
     let num_params = info.num_params().to_u64().unwrap_or(u64::MAX) as usize;
     let (t_args, d_args) = (app_args(&t), app_args(&d));
-    let default = || crate::data::vocab::expr::mk_sort(lean_types::lean::level::Level::zero());
+    let elem = |args: &[Expr], i| {
+        let default = crate::data::vocab::expr_consts::inst_inhabited_expr;
+        crate::data::panic::elem(args, i, default)
+    };
     for i in 0..num_params {
-        let t_arg = t_args.get(i).cloned().unwrap_or_else(default);
-        let d_arg = d_args.get(i).cloned().unwrap_or_else(default);
+        let t_arg = elem(&t_args, i);
+        let d_arg = elem(&d_args, i);
         if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg, d_arg)? {
             return Ok(LOption::none());
         }
     }
     for i in num_params..t_args.len() {
-        let t_arg = t_args.get(i).cloned().unwrap_or_else(default);
-        let d_arg = d_args.get(i).cloned().unwrap_or_else(default);
+        let t_arg = elem(&t_args, i);
+        let d_arg = elem(&d_args, i);
         if !crate::meta::meta_basic::exports::is_expr_def_eq(m, t_arg.clone(), d_arg.clone())? {
             return Ok(match go_index(m, t_arg, d_arg)?.get() {
                 Some(p) => LOption::some(nat_list_cons(i, p.clone())),

@@ -5,6 +5,7 @@
 //! context's combinators (`withSimpIndexConfig`, `withNewLemmas`, `withFreshCache`, ...).
 
 use crate::core::rt::views::*;
+use crate::data::vocab::expr_odb::get_arg;
 use crate::m;
 use crate::simp::runtime::*;
 use crate::simp::types::{self as st, R};
@@ -21,25 +22,6 @@ names! {
 const STATE_CACHE: usize = 0;
 
 type Cache = SMap<Expr, SimpResult>;
-
-/// `e.getArg! i`: the `i`-th argument of the application spine (`getArg!` defaults `n` to
-/// `e.getAppNumArgs`).
-/// `e.getArg! i`, read in place (an index past the arguments keeps the compiled panic).
-fn get_arg(e: &Expr, i: usize) -> Expr {
-    let n = e.get_app_num_args();
-    if i < n {
-        let mut f = e;
-        for _ in 0..(n - i - 1) {
-            if let ExprView::App { r#fn, .. } = f.view() {
-                f = r#fn;
-            }
-        }
-        if let ExprView::App { arg, .. } = f.view() {
-            return arg.clone();
-        }
-    }
-    crate::data::vocab::expr_odb::more_entries::get_arg_bang(e, &Nat::small(i), &Nat::small(n))
-}
 
 /// `isOfNatNatLit e`.
 pub fn is_of_nat_nat_lit(e: &Expr) -> bool {
