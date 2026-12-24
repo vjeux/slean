@@ -177,10 +177,11 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::{CommandM, TermM};
 
 /// The namespaces open at the module's quotations (`namespace Lean.Elab.ConfigEval`, `open Meta
-/// Term Command`, `open EvalExpr`), as their `hygieneInfo` records them.
+/// Term Command Internal.ErrorUtils`, `open EvalExpr`), as their `hygieneInfo` records them.
 const OPENS: &[&[&str]] = &[
     &["Lean", "Elab", "ConfigEval"],
     &["Lean", "Elab", "ConfigEval", "EvalExpr"],
+    &["Lean", "Internal", "ErrorUtils"],
     &["Lean", "Meta", "Command"],
     &["Lean", "Elab", "Command"],
     &["Lean", "Elab", "Term"],

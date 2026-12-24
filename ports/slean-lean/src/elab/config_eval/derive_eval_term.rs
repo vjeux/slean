@@ -322,6 +322,7 @@ lean_obj::import! {
 const OPENS: &[&[&str]] = &[
     &["Lean", "Elab", "ConfigEval"],
     &["Lean", "Elab", "ConfigEval", "EvalTerm"],
+    &["Lean", "Internal", "ErrorUtils"],
     &["Lean", "Meta", "Command"],
     &["Lean", "Elab", "Command"],
     &["Lean", "Elab", "Term"],
