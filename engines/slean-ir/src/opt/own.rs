@@ -709,6 +709,12 @@ impl<'a> Checker<'a> {
                 };
                 p.result(obj, own)
             }
+            // Whoever applies a closure gives it anything.
+            Expr::Pap(f, _) if self.sig(f)?.held.contains(&true) => {
+                return Err(format!(
+                    "a closure is made of {f}, which takes something held once"
+                ));
+            }
             // One that holds nothing may be made once, and never counted.
             Expr::Pap(_, ys) if ys.is_empty() => p.push(Obj {
                 own: 1,
@@ -1795,6 +1801,15 @@ mod tests {
         // the function goes on with what it gave away
         let kept = given(true, vec![call(3, "T.takes", 1)], 1).unwrap_err();
         assert!(kept.contains("may be held by something else"), "{kept}");
+        // whoever applies a closure gives it what may be anybody's
+        let closed = |f: &str| {
+            let made = Instr::Vdecl(3, TObject, Expr::Pap(Name::from_dotted(f), vec![]));
+            promising(false, false, returning(with(released(), made), 3))
+        };
+        assert_eq!(closed("T.may"), Ok(()));
+        assert_eq!(closed("T.gives"), Ok(()));
+        let said = closed("T.takes").unwrap_err();
+        assert!(said.contains("a closure is made of T.takes"), "{said}");
     }
 
     /// spec 048 FR9, DEC-9: what a function takes held once is changed without asking whether it is shared, once a `case`

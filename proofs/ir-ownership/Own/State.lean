@@ -223,6 +223,8 @@ inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
   | interp {H e f} : Eval P H e (.interp f) (.ok H (P.interp f))
   | pap {H e f ys a} : H a = none →
       Eval P H e (.pap f ys) (.ok (H.set a (some ⟨1, (245, 0), ys.map e.arg, P.lit f⟩)) (.ptr a))
+  /-- Of a function that takes something held once: whoever applies the closure gives it anything. -/
+  | papHeld {H e f ys} : (P.sig f).params.any (·.held) = true → Eval P H e (.pap f ys) .bad
   /-- One that holds nothing may be made once, and never counted. -/
   | papOnce {H e f} : Eval P H e (.pap f []) (.ok H (P.const ("closure " ++ f)))
   /-- As C makes a literal: a new object each time. -/
@@ -272,6 +274,7 @@ inductive Run (P : Prog) : Nat → Conf → Out → Prop where
       From H vs a → H a = none → Run P 0 (call f H vs) .bad
   /-- An object given where the signature says a number. -/
   | misgiven {f H vs} : argsOk (P.sig f).params vs = false → Run P 0 (call f H vs) .confused
+  | miscounted {f H vs} : (P.sig f).params.length ≠ vs.length → Run P 0 (call f H vs) .confused
   | extern {f H vs H' v} : P.fns f = none → argsOk (P.sig f).params vs = true →
       (P.sig f).params.length = vs.length → P.extern f H vs H' v →
       Run P 0 (call f H vs) (.ok H' v)
@@ -319,12 +322,15 @@ inductive Run (P : Prog) : Nat → Conf → Out → Prop where
       Run P N (code fn H e (.setTag x k :: is) t) r
   | setTagBad {fn H e x k is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
       Run P 0 (code fn H e (.setTag x k :: is) t) .bad
+  /-- A number, which has no tag to write. -/
+  | setTagImm {fn H e x k is t n} : e x = .imm n → Run P 0 (code fn H e (.setTag x k :: is) t) .confused
   | sset {fn H e x k y is t a c n r} : e x = .ptr a → H a = some c → c.count = 1 → e y = .imm n →
       Run P N (code fn (H.set a (some { c with nums := upd c.nums k n })) e is t) r →
       Run P N (code fn H e (.sset x k y :: is) t) r
   | ssetBad {fn H e x k y is t a} : e x = .ptr a → (∀ c, H a = some c → c.count ≠ 1) →
       Run P 0 (code fn H e (.sset x k y :: is) t) .bad
   | ssetConfused {fn H e x k y is t a} : e y = .ptr a → Run P 0 (code fn H e (.sset x k y :: is) t) .confused
+  | ssetImm {fn H e x k y is t n} : e x = .imm n → Run P 0 (code fn H e (.sset x k y :: is) t) .confused
   | incImm {fn H e x n is t m r} : e x = .imm m → Run P N (code fn H e is t) r →
       Run P N (code fn H e (.inc x n :: is) t) r
   | incPers {fn H e x n is t a c r} : e x = .ptr a → H a = some c → c.count = 0 →
@@ -354,6 +360,9 @@ inductive Run (P : Prog) : Nat → Conf → Out → Prop where
       b.params.length = ys.length →
       Run P N (code fn H (bindAll e b.params (ys.map (Env.arg e))) b.body.is b.body.tm) r →
       Run P (N + 1) (code fn H e [] (.jmp j ys)) r
+  /-- A join point that is not there, or one with more or fewer parameters. -/
+  | lost {fn H e j ys} : (∀ b, (blocksB fn.body).find? (·.j == j) = some b → b.params.length ≠ ys.length) →
+      Run P 0 (code fn H e [] (.jmp j ys)) .confused
   | caseBad {fn H e x as a} : e x = .ptr a → H a = none → Run P 0 (code fn H e [] (.case x as)) .bad
   | caseCtor {fn H e x as p k b r} : tagOf H (e x) = some (k, p) → pick k.1 as = some (.ctor k p b) →
       Run P N (code fn H e b.is b.tm) r → Run P N (code fn H e [] (.case x as)) r

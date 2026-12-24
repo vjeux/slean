@@ -351,7 +351,7 @@ theorem due_heap {r k due due'} (hd : ∀ a, dueAt α due' a = dueAt α due a + 
       rw [Heap.set_ne _ _ e1]; simp only [raise, this]
 
 /-- A `let` of the old code whose value it has already. -/
-theorem old_known (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {g : Fn} {x o ex q s1 v is t}
+theorem old_known (hr : Rel P s H Hv H' e e' F top W α) {c : Both} (hsig : ∀ f σ, findSig f c.sigs = some σ → P.sig f = σ) {g : Fn} {x o ex q s1 v is t}
     (h1 : step c.sigs findSig s.p (.vdecl x o ex) = .ok q) (h2 : s.after q = .ok s1)
     (hx : Eval P Hv e ex (.ok Hv v)) (hx' : Eval P H e ex (.ok H v)) (ho : isPtr v = true → o = true) :
     RelX P (s1.bindOld x) H H' (upd e x v) e' ∧ Leads P g H e (.vdecl x o ex :: is) t H (upd e x v) is t := by
@@ -360,7 +360,7 @@ theorem old_known (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {g : Fn} {x 
   simp only [step] at h1
   obtain ⟨⟨q1, w⟩, h3, h1⟩ := bind_ok h1
   cases h1
-  obtain ⟨F1, top1, α1, L, s1, _, hw, hg⟩ := (eval_ok (tidy_ok hr.sat).1 (tidy_nodeps _) h3 hx).2 _ _ rfl ho
+  obtain ⟨F1, top1, α1, L, s1, _, hw, hg⟩ := (eval_ok (tidy_ok hr.sat).1 (tidy_nodeps _) hsig h3 hx).2 _ _ rfl ho
   have hg : Grows α s.p α1 q1 := ⟨by simpa using hg.1, fun r hr => hg.2 r (by simpa using hr)⟩
   refine ⟨⟨Hv, F1, top1, ⟨fun a => W.rest a + L a, W.priv⟩, α1, ?_⟩, .of fun m r hrun => ⟨m, Nat.le_refl _, .bind hx' ho hrun⟩⟩
   have hdue : dueAt α1 s.due = dueAt α s.due := dueAt_congr fun r n hm => hg.2 r (hr.dueOk r n hm).1

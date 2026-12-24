@@ -117,6 +117,7 @@ theorem sameCall (hw : SameWorld P Q) (hlocal : Local P.toWorld) (hW : WorldOk P
     | misgiven ha =>
       rw [← hsame] at ha
       exact ⟨h2, rfl, by simp, fun _ => .misgiven ha, by simp⟩
+    | miscounted hl' => rw [← hsame] at hl'; exact absurd hl hl'
     | @extern _ _ _ H1' v _ ha hl' hx =>
       rw [← hsame] at ha
       have hx : P.extern f H' (ys.map e.arg) H1' v := by

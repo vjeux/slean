@@ -181,7 +181,8 @@ theorem elem_else (s2 : Sat P H F top W [] α e p) (hd : NoDeps p) {f : Bool} {v
         rw [hnu] at this; cases this
 
 /-- What evaluating anything but a call or a read of an array's element does, when the checker says yes. -/
-theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDeps p) (hel : ∀ d x i, ex ≠ .elem d x i)
+theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDeps p)
+    (hs : ∀ f σ, find f sigs = some σ → P.sig f = σ) (hel : ∀ d x i, ex ≠ .elem d x i)
     (hq : expr sigs find p obj ex = .ok (q, w)) {r} (hr : Eval P H e ex r) :
     r ≠ .bad ∧ ∀ H' v, r = .ok H' v → (isPtr v = true → obj = true) →
       ∃ F' top' α', Sat P H' F' top' W [] α' e q ∧ Adv W H F H' F' ∧ VRel H' α' q.objs.length w v ∧ Grows α p α' q := by
@@ -485,18 +486,27 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
         | false => rfl
         | true => exact absurd (hobj h2) (by simpa using hno)
       exact same rfl this
+  | @papHeld f ys hb =>
+    simp only [expr] at hq
+    split at hq
+    · cases hq
+    · rename_i σ hσ
+      rw [← hs f σ hσ, hb] at hq; simp at hq
   | @pap f ys a ha =>
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
+    simp only [expr] at hq
+    split at hq
+    · cases hq
+    split at hq
+    · cases hq
     cases ys with
     | nil =>
-      simp only [expr] at hq
       cases hq
       obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (nums := P.lit f) (t := (245, 0)) (vs := []) (Fa := []) (o := { own := 1 }) h ha
         (.refl _) (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl rfl)
       exact ⟨_, _, _, s3, a3, by simp [VRel], .push rfl⟩
     | cons y ys =>
-      simp only [expr] at hq
       obtain ⟨ws, h1, hq⟩ := bind_ok hq
       cases hq
       obtain ⟨F1, top1, α1, s1, a1, h2, g1⟩ := make_ok (nums := P.lit f) h (args_ok h h1) (t := (245, 0)) ha false none
@@ -514,6 +524,10 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     exact ⟨by simp, fun H' v he _ => by cases he; exact same rfl rfl⟩
   | @papOnce f =>
     simp only [expr] at hq
+    split at hq
+    · cases hq
+    split at hq
+    · cases hq
     cases hq
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
@@ -586,12 +600,13 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
 
 /-- What evaluating anything but a call does, when the checker says yes. `L`: references that nobody has any more. -/
 theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDeps p)
+    (hs : ∀ f σ, find f sigs = some σ → P.sig f = σ)
     (hq : expr sigs find p obj ex = .ok (q, w)) {r} (hr : Eval P H e ex r) :
     r ≠ .bad ∧ ∀ H' v, r = .ok H' v → (isPtr v = true → obj = true) →
       ∃ F' top' α', ∃ L : Nat → Nat, Sat P H' F' top' ⟨fun a => W.rest a + L a, W.priv⟩ [] α' e q ∧ Adv W H F H' F' ∧
         VRel H' α' q.objs.length w v ∧ Grows α p α' q := by
   by_cases hel : ∀ d x i, ex ≠ .elem d x i
-  · obtain ⟨h1, h2⟩ := eval_ok' h hd hel hq hr
+  · obtain ⟨h1, h2⟩ := eval_ok' h hd hs hel hq hr
     refine ⟨h1, fun H' v e ho => ?_⟩
     obtain ⟨F', top', α', h3⟩ := h2 H' v e ho
     exact ⟨F', top', α', fun _ => 0, h3⟩

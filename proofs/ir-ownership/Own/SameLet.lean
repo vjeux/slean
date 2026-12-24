@@ -180,6 +180,9 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
     | pap ha =>
       have : Q.lit f = P.lit f := by rw [hw]
       rw [args h, this]; exact ⟨(by simp), (by simp), new ha rfl fun H0 h0 => .pap h0⟩
+    | papHeld hb =>
+      have : Q.sig = P.sig := by rw [hw]
+      rw [this] at hb; exact ⟨(fun _ => .papHeld hb), (by simp), (by simp)⟩
     | papOnce =>
       have : Q.const ("closure " ++ f) = P.const ("closure " ++ f) := by rw [hw]
       have hys : ys = [] := by have := args h; simpa using this.symm
@@ -406,7 +409,7 @@ theorem proj_apart (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {x o i y u'
   · cases h3
 
 /-- One `let` of both that is no call. -/
-theorem sameLet (hw : SameWorld P Q) (hr : RelX P s H H' e e') {c : Both} {x o ex u o' ex' s2 r'}
+theorem sameLet (hw : SameWorld P Q) (hr : RelX P s H H' e e') {c : Both} (hsig : ∀ f σ, findSig f c.sigs = some σ → P.sig f = σ) {x o ex u o' ex' s2 r'}
     (h : sameStep c s (.vdecl x o ex) (.vdecl u o' ex') = .ok s2) (hcall : ∀ f ys, ex ≠ .call f ys) (hx : Eval Q H' e' ex' r') :
     o = o' ∧ r' ≠ .bad ∧ (r' = .confused → Eval P H e ex .confused) ∧
     ∀ H1' v, r' = .ok H1' v → ∃ H1, Eval P H e ex (.ok H1 v) ∧
@@ -431,7 +434,7 @@ theorem sameLet (hw : SameWorld P Q) (hr : RelX P s H H' e e') {c : Both} {x o e
   simp only [step] at h3
   obtain ⟨⟨q1, w1⟩, h7, h3⟩ := bind_ok h3
   cases h3
-  have ev := fun {r} hr' => eval_ok (tidy_ok hr.sat).1 (tidy_nodeps _) h7 (r := r) hr'
+  have ev := fun {r} hr' => eval_ok (tidy_ok hr.sat).1 (tidy_nodeps _) hsig h7 (r := r) hr'
   refine ⟨h2, fun he => (ev (k1 he)).1 rfl, k2, fun H1' v he => ?_⟩
   obtain ⟨Hv1, m, e1, e2⟩ := k3 H1' v he
   refine ⟨_, e2, fun ho => ?_⟩

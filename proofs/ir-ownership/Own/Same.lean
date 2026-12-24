@@ -209,6 +209,17 @@ theorem BlocksOk.find {J l l' j b'} (h : BlocksOk J l l') (hf : l'.find? (·.j =
     | true => rw [he] at hf; cases hf; exact ⟨b1, rfl, h1⟩
     | false => rw [he] at hf; exact ih hf
 
+theorem BlocksOk.find' {J l l' j b} (h : BlocksOk J l l') (hf : l.find? (·.j == j) = some b) :
+    ∃ b', l'.find? (·.j == j) = some b' ∧ BlockOk J b b' := by
+  induction h with
+  | nil => cases hf
+  | @cons b1 b1' l l' h1 _ ih =>
+    simp only [List.find?_cons] at hf ⊢
+    rw [← h1.1]
+    cases he : (b1.j == j) with
+    | true => rw [he] at hf; cases hf; exact ⟨b1', rfl, h1⟩
+    | false => rw [he] at hf; exact ih hf
+
 theorem blocksI_cons {i is} (hs : simple i = true) : blocksI (i :: is) = blocksI is := by
   cases i <;> simp [simple] at hs <;> rw [blocksI]
 
@@ -513,6 +524,7 @@ theorem eval_less {P Q : Prog} (hw : Q.toWorld = P.toWorld) {G H e ex r} (h : Le
   | @leaf s a t ha =>
     have : Q.lit s = P.lit s := by rw [hw]
     rw [this]; exact ⟨_, .leaf (t := t) (h.none ha), ok (h.set _) (still_set (.inr ha))⟩
+  | papHeld => exact absurd rfl hb
   | @papOnce f =>
     have : Q.const ("closure " ++ f) = P.const ("closure " ++ f) := by rw [hw]
     rw [this]; exact ⟨_, .papOnce, ok h .refl⟩
@@ -734,6 +746,7 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {n c r} (hr : R
       exact (h6.lift (· + 1) fun _ _ h => .fn h1 hl (by rw [← hsig]; exact ha) h).mono fun a ⟨x, hx, _⟩ => by cases hx
   | dangling => intro _ _ h; exact absurd rfl h
   | misgiven ha => intro G _ _; exact .inr ⟨_, .misgiven (by rw [← hsig]; exact ha), .inl ⟨rfl, rfl⟩⟩
+  | miscounted hl => intro G _ _; exact .inr ⟨_, .miscounted (by rw [← hsig]; exact hl), .inl ⟨rfl, rfl⟩⟩
   | @extern f H vs H' v hf ha hl hx =>
     intro G hG _
     have h0 : P.fns f = none := by
@@ -904,6 +917,18 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {n c r} (hr : R
     obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
     subst e1
     exact .inr ⟨_, .ssetConfused hy, .inl ⟨rfl, rfl⟩⟩
+  | @setTagImm g' H e x k js u m hx =>
+    intro g J is G pend t h1 h2 hG hp hm _
+    refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
+    obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
+    subst e1
+    exact .inr ⟨_, .setTagImm hx, .inl ⟨rfl, rfl⟩⟩
+  | @ssetImm g' H e x k y js u m hx =>
+    intro g J is G pend t h1 h2 hG hp hm _
+    refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
+    obtain ⟨is', e1, h4⟩ := moved_simple (by rfl) (nodel hd fun _ _ e => by cases e) hm
+    subst e1
+    exact .inr ⟨_, .ssetImm hx, .inl ⟨rfl, rfl⟩⟩
   | @incImm n g' H e x n0 js u m r hx _ ih =>
     intro g J is G pend t h1 h2 hG hp hm hr
     refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
@@ -1040,6 +1065,19 @@ theorem sim {P Q : Prog} (hB : Blind P.toWorld) (hN : Newer P Q) {n c r} (hr : R
       have h9 := ih g J b.body.is G _ b.body.tm h1 h2 hG hp2 (by rw [← movedB_mk]; exact h7) hr
       refine (h9.lift (· + 1) fun _ _ h => .jmp h5 (by rw [h6]; exact hl) (by rw [h6]; exact h)).mono
         fun a h => hc1 a ((hc2 a).1 h)
+    | _ => simp [movedT] at h4
+  | @lost g' H e j ys hb =>
+    intro g J is G pend t h1 h2 hG hp hm _
+    refine lead (fun is G pend t hd hG hp hm => ?_) is G pend t hG hp hm
+    obtain ⟨e1, h4⟩ := moved_nil (nodel hd fun _ _ e => by cases e) hm
+    subst e1
+    cases t with
+    | jmp j1 ys1 =>
+      simp only [movedT, Bool.and_eq_true, decide_eq_true_eq] at h4
+      obtain ⟨⟨e2, e3⟩, _⟩ := h4; subst e2; subst e3
+      refine .inr ⟨_, .lost fun b h5 => ?_, .inl ⟨rfl, rfl⟩⟩
+      obtain ⟨b', h6, h7⟩ := (blocks_movedB h2).find' h5
+      rw [h7.2.1]; exact hb b' h6
     | _ => simp [movedT] at h4
   | caseBad => intro _ _ _ _ _ _ _ _ _ _ _ h; exact absurd rfl h
   | @caseCtor n g' H e x as p k b' r ht hk _ ih =>

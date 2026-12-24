@@ -71,7 +71,8 @@ def entry (ps : List Param) (ws : List String) (us : List Nat) : Option Two := d
   let mut ws := ws; let mut us := us
   for q in ps do
     if q.obj then
-      let (t', r, ws', us') ← shape ws t us (if q.borrow then { outer := true, untouched := q.untouched } else { own := 1 })
+      let (t', r, ws', us') ← shape ws t us (if q.borrow then { outer := true, untouched := q.untouched }
+        else if q.held then { own := 1, opened := true } else { own := 1 })
       t := { t' with p := t'.p.bind q.x (.ref r) }; ws := ws'; us := us'
     else
       let "any" :: ws' := ws | none

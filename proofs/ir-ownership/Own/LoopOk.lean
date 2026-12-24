@@ -265,6 +265,7 @@ theorem call_same (hc : Changed P Q me cs old new loops) {N} (ih : ∀ K, K < N 
         exact ⟨m + 1, Nat.succ_le_succ h4, .fn hc.was hl ha h5⟩
       | dangling ha hl hf hn => rw [hsig] at ha hl; exact ⟨0, Nat.le_refl _, .dangling ha hl hf hn⟩
       | misgiven ha => rw [hsig] at ha; exact ⟨0, Nat.le_refl _, .misgiven ha⟩
+      | miscounted hl => rw [hsig] at hl; exact ⟨0, Nat.le_refl _, .miscounted hl⟩
       | extern hf => rw [hc.now] at hf; cases hf
 
 theorem selfCall_ok {c : Both} {is t b ys} (h : selfCall c is t = some (b, ys)) :
@@ -307,6 +308,7 @@ theorem last_ok (hc : Changed P Q me cs old new loops) {N} (ih : ∀ K, K < N �
         rw [h3] at h8; cases h8
         cases hrun with
         | stop => exact ⟨0, Nat.le_refl _, .stop⟩
+        | lost hb => exact absurd h4.symm (hb b h3)
         | @jmp _ _ _ _ _ _ b' _ hb _ hr1 =>
           have : b' = b := by
             have h3 : (blocksB new.body).find? (·.j == _) = some b := h3

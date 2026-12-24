@@ -416,6 +416,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r 
     obtain ⟨c, hc⟩ := hpre.closed hl ha hf
     rw [hn] at hc; cases hc
   | misgiven => intro F top W _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
+  | miscounted => intro F top W _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | extern hf ha _ hx =>
     intro F top W hl hpre
     refine ⟨by simp, fun H' v e => ?_⟩
@@ -424,14 +425,14 @@ theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r 
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
     obtain ⟨q1, w, h2, _⟩ := letq h1
-    exact absurd rfl (eval_ok (tidy_ok h).1 (tidy_nodeps p) h2 hx).1
+    exact absurd rfl (eval_ok (tidy_ok h).1 (tidy_nodeps p) (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h2 hx).1
   | confused => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | bind hx ho _ ih =>
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
     obtain ⟨q1, w, h2, e1⟩ := letq h1
     subst e1
-    obtain ⟨F1, top1, α1, L, s1, a1, hw, _⟩ := (eval_ok (tidy_ok h).1 (tidy_nodeps p) h2 hx).2 _ _ rfl ho
+    obtain ⟨F1, top1, α1, L, s1, a1, hw, _⟩ := (eval_ok (tidy_ok h).1 (tidy_nodeps p) (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h2 hx).2 _ _ rfl ho
     exact next hg h ih hq h1 (bind_env s1 hw) a1
   | callBad _ ih =>
     intro cert F top W α p hg h hq
@@ -529,7 +530,7 @@ theorem safe {P : Prog} (hP : ProgOk P) {n c r} (hr : Run P n c r) : Safe P c r 
     obtain ⟨q, h1⟩ := first hq
     obtain ⟨F1, s1, a1⟩ := sset_ok h h1 hx hc
     exact next0 hg h ih hq h1 s1 a1
-  | ssetConfused => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
+  | ssetConfused | setTagImm | ssetImm | lost => intro _ _ _ _ _ _ _ _ _; exact ⟨by simp, fun _ _ e => by cases e⟩
   | ssetBad hx hc =>
     intro cert F top W α p hg h hq
     obtain ⟨q, h1⟩ := first hq
@@ -672,8 +673,8 @@ def Counted (H : Heap) (held : Nat → Nat) : Prop :=
 
 /-- **The ownership theorem.** In a program whose functions the checker says yes to, a call that is given
 what the function's signature asks for never touches an object that is not there, never releases one that
-is not there, and never changes one that something else holds; and it leaves every object that something
-else holds with the fields it had. A constant's object is persistent (`hc`), or, in code compiled just in time, one that the
+is not there, and never changes one that something else holds; it leaves every object that something
+else holds with the fields it had; and what it returns is held once where its signature promises that. A constant's object is persistent (`hc`), or, in code compiled just in time, one that the
 interpreter holds (`hi`): the function counts what it takes of it. -/
 theorem never_bad {P : Prog} (hP : ProgOk P) {n f H vs r} {rest : Nat → Nat} (hr : Run P n (.call f H vs) r)
     (hl : (P.sig f).params.length = vs.length)
@@ -682,13 +683,13 @@ theorem never_bad {P : Prog} (hP : ProgOk P) {n f H vs r} {rest : Nat → Nat} (
     (hc : ∀ g a, P.const g = .ptr a → ∃ c, H a = some c ∧ c.count = 0)
     (hi : ∀ g a, P.interp g = .ptr a → 0 < rest a)
     (hh : ∀ a, V.ptr a ∈ heldV (P.sig f).params vs → ∃ c, H a = some c ∧ c.count = 1) :
-    r ≠ .bad ∧ ∀ H' v, r = .ok H' v → ∀ a c, 0 < rest a → H a = some c →
+    r ≠ .bad ∧ ∀ H' v, r = .ok H' v → HeldRet (P.sig f).held H' v ∧ ∀ a c, 0 < rest a → H a = some c →
       ∃ c', H' a = some c' ∧ c'.tag = c.tag ∧ c'.fields = c.fields := by
   obtain ⟨top, hH⟩ := hH
   have := safe hP hr _ top ⟨rest, fun _ => False⟩ hl
     ⟨hH, fun a c hc hne => absurd (by simp [hc]) hne, fun a ha => ⟨a, .inl (hb a ha), .refl a⟩,
       ⟨hc, fun g a h => ⟨hi g a h, id⟩⟩, fun _ h => h.elim, hh⟩
-  refine ⟨this.1, fun H' v e a c h1 h2 => ?_⟩
+  refine ⟨this.1, fun H' v e => ⟨(this.2 H' v e).2, fun a c h1 h2 => ?_⟩⟩
   obtain ⟨F', _, _, _, _, h3, _⟩ := (this.2 H' v e).1
   obtain ⟨_, c', h4, h5, h6, _⟩ := h3.keep a ⟨a, .inl h1, .refl a⟩ c h2
   exact ⟨c', h4, h5, h6⟩

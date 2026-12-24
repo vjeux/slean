@@ -19,6 +19,7 @@ theorem eval_world (hw : SameWorld P Q) {H e ex r} (h : Eval Q H e ex r) : Eval 
   | const => rw [h1]; exact .const
   | interp => rw [show Q.interp = P.interp by rw [hw]]; exact .interp
   | papOnce => rw [h1]; exact .papOnce
+  | papHeld h => exact .papHeld (by rw [show P.sig = Q.sig by rw [hw]]; exact h)
   | leafOnce => rw [h1]; exact .leafOnce
   | pap h => rw [h2]; exact .pap h
   | leaf h => rw [h2]; exact .leaf h
@@ -218,7 +219,7 @@ theorem unchanged_does {of : String → String} (hR : Replaced P Q of) {N} (hcal
     | code => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .stop⟩
   | fn => trivial
   | dangling => trivial
-  | misgiven => trivial
+  | misgiven | miscounted => trivial
   | extern => trivial
   | bad hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .bad (eval_world hR.world hx)⟩
   | confused hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .confused (eval_world hR.world hx)⟩
@@ -229,7 +230,7 @@ theorem unchanged_does {of : String → String} (hR : Replaced P Q of) {N} (hcal
     obtain ⟨q, h1, hq⟩ := chk_step hq
     obtain ⟨q1, w, h2, e1⟩ := chk_let h1
     subst e1
-    obtain ⟨F1, top1, α1, _, s1, _, hw, _⟩ := (eval_ok (tidy_ok h).1 (tidy_nodeps p) h2 hx).2 _ _ rfl ho
+    obtain ⟨F1, top1, α1, _, s1, _, hw, _⟩ := (eval_ok (tidy_ok h).1 (tidy_nodeps p) (fun f σ hσ => hg.callees f σ (findSig_mem hσ)) h2 hx).2 _ _ rfl ho
     obtain ⟨m, h3, h4⟩ := ih hle hnm cert F1 top1 _ α1 _ hg (bind_env s1 hw) hq
     exact ⟨m, h3, .bind hx ho h4⟩
   | @callBad _ _ _ _ _ _ _ _ _ _ hrun _ =>
@@ -316,6 +317,9 @@ theorem unchanged_does {of : String → String} (hR : Replaced P Q of) {N} (hcal
     exact ⟨m, h3, .sset hx hc h0 hy h4⟩
   | ssetBad hx hc => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetBad hx hc⟩
   | ssetConfused hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetConfused hx⟩
+  | setTagImm hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .setTagImm hx⟩
+  | ssetImm hx => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .ssetImm hx⟩
+  | lost hb => intro _ _ _ _ _ _ _ _ _ _ _; exact ⟨0, Nat.le_refl _, .lost hb⟩
   | incImm hx _ ih =>
     intro hle hnm cert F top W α p hg h hq
     obtain ⟨q, h1, hq⟩ := chk_step hq
@@ -424,6 +428,7 @@ theorem calls_ok {of : String → String} (hR : Replaced P Q of) (n : Nat) : ∀
       exact ⟨m + 1, Nat.succ_le_succ h2, .fn hf hl ha' h3⟩
     | dangling ha hl hf hn => rw [hsig] at ha hl; exact ⟨0, Nat.le_refl _, .dangling ha hl hf hn⟩
     | misgiven ha => rw [hsig] at ha; exact ⟨0, Nat.le_refl _, .misgiven ha⟩
+    | miscounted hl => rw [hsig] at hl; exact ⟨0, Nat.le_refl _, .miscounted hl⟩
     | extern hf ha hl hx =>
       rw [hk.fn] at hf
       rw [hsig] at ha hl

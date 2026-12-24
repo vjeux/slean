@@ -273,7 +273,7 @@ theorem oldSet (hr : RelX P s H H' e e') {c : Both} {g : Fn} {js u x i y is t s1
           exact .of fun m r' hrun => ⟨m, Nat.le_refl _, .set hx hH hc1 hi hrun⟩
       · cases h
 
-theorem oldLet (hr : RelX P s H H' e e') {c : Both} {g : Fn} {js u x o ex is t s1 is1 t1}
+theorem oldLet (hr : RelX P s H H' e e') {c : Both} (hsig : ∀ f σ, findSig f c.sigs = some σ → P.sig f = σ) {g : Fn} {js u x o ex is t s1 is1 t1}
     (h : oldOnly c s js u (.vdecl x o ex :: is) t = some (.ok (s1, is1, t1))) :
     ∃ H1 e1, RelX P s1 H1 H' e1 e' ∧ Leads P g H e (.vdecl x o ex :: is) t H1 e1 is1 t1 := by
   obtain ⟨Hv, F, top, W, α, hr⟩ := hr
@@ -288,7 +288,7 @@ theorem oldLet (hr : RelX P s H H' e e') {c : Both} {g : Fn} {js u x o ex is t s
     obtain ⟨q, h5, h1⟩ := bind_ok h1
     obtain ⟨s', h6, h1⟩ := bind_ok h1
     cases h1
-    exact ⟨H, _, old_known hr h5 h6 h2 h3 h4⟩
+    exact ⟨H, _, old_known hr hsig h5 h6 h2 h3 h4⟩
   simp only [oldOnly] at h
   split at h
   · rename_i i y
@@ -420,14 +420,14 @@ theorem oldEnd (hr : RelX P s H H' e e') {c : Both} {g : Fn} (hc : c.olds = bloc
       · cases h
 
 /-- What the old code does alone, it does, and the relation holds again. -/
-theorem oldOnly_ok (hr : RelX P s H H' e e') {c : Both} {g : Fn} (hc : c.olds = blocksB g.body) {js u is t s1 is1 t1}
+theorem oldOnly_ok (hr : RelX P s H H' e e') {c : Both} (hsig : ∀ f σ, findSig f c.sigs = some σ → P.sig f = σ) {g : Fn} (hc : c.olds = blocksB g.body) {js u is t s1 is1 t1}
     (h : oldOnly c s js u is t = some (.ok (s1, is1, t1))) :
     ∃ H1 e1, RelX P s1 H1 H' e1 e' ∧ Leads P g H e is t H1 e1 is1 t1 := by
   cases is with
   | nil => exact oldEnd hr hc h
   | cons i is =>
     cases i with
-    | vdecl x o ex => exact oldLet hr h
+    | vdecl x o ex => exact oldLet hr hsig h
     | jdecl j ps b =>
       simp only [oldOnly] at h; cases h
       exact ⟨H, e, hr, .of fun m r hrun => ⟨m, Nat.le_refl _, .jdecl hrun⟩⟩

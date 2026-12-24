@@ -371,12 +371,18 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
       if (List.range q.objs.length).any fun s => inFrame q s && !(q.get s).opened && !ks.contains s then
         .error "an object of the frame is given with something of its own to one that may keep that"
       .ok (result (reopen q ks) obj (if σ.held then { own := 1, opened := true } else { own := 1 }))
-  -- one that holds nothing may be made once, and never counted
-  | .pap _ [] => .ok (p.push { own := 1 }, .ref p.objs.length)
-  | .pap _ ys => do
-    let vs ← args p ys
-    .ok (p.push { own := 1, opened := true, masked := List.range vs.length, tag := some (245, 0), slots := slotsOf 0 vs },
-      .ref p.objs.length)
+  | .pap f ys => match find f sigs with
+    | none => .error s!"no signature of {f}"
+    | some σ =>
+      -- (whoever applies it gives it anything)
+      if σ.params.any (·.held) then .error s!"a closure is made of {f}, which takes something held once"
+      else match ys with
+        -- one that holds nothing may be made once, and never counted
+        | [] => .ok (p.push { own := 1 }, .ref p.objs.length)
+        | ys => do
+          let vs ← args p ys
+          .ok (p.push { own := 1, opened := true, masked := List.range vs.length, tag := some (245, 0), slots := slotsOf 0 vs },
+            .ref p.objs.length)
   | .ap f ys => do
     let vs ← args p (.var f :: ys)
     let p ← consumeAll (noFlags p) vs

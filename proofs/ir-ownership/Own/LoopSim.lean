@@ -119,7 +119,7 @@ theorem same_step (hc : Changed P Q me cs old new loops) (hr : RelX P s H H' e e
           subst e2
           cases ex' <;> simp only [sameExpr, Bool.false_eq_true] at hs
           exact hcall ⟨_, _, rfl⟩
-        have go := fun {r1} (h1 : Eval Q H' e' ex' r1) => sameLet hc.world hr h hcall' h1
+        have go := fun {r1} (h1 : Eval Q H' e' ex' r1) => sameLet hc.world hr (fun f σ hf => hc.callees f σ (findSig_mem hf)) h hcall' h1
         subst e1
         cases hrun with
         | stop => exact stopped
@@ -178,6 +178,7 @@ theorem same_step (hc : Changed P Q me cs old new loops) (hr : RelX P s H H' e e
         rw [hv] at hx
         obtain ⟨_, _, _, h1, hH', _⟩ := h2 _ hx
         exact (hc' _ hH' h1).elim
+      | setTagImm hx => rw [hv] at hx; exact ⟨0, Nat.le_refl _, .setTagImm hx⟩
     | _ => exact (hbad rfl h).elim
   | sset x k y =>
     cases j with
@@ -197,6 +198,7 @@ theorem same_step (hc : Changed P Q me cs old new loops) (hr : RelX P s H H' e e
         obtain ⟨_, _, _, h1, hH', _⟩ := h2 _ hx
         exact (hc' _ hH' h1).elim
       | ssetConfused hn => rw [hz] at hn; exact ⟨0, Nat.le_refl _, .ssetConfused hn⟩
+      | ssetImm hx => rw [hv] at hx; exact ⟨0, Nat.le_refl _, .ssetImm hx⟩
     | _ => exact (hbad rfl h).elim
   | dec x k =>
     cases j with
@@ -256,7 +258,7 @@ theorem has (hc : Changed P Q me cs old new loops) (N) : OldHas P Q me cs old ne
           rename_i r0 h0
           obtain ⟨⟨s1, is1, t1⟩, e1, h⟩ := bind_ok h
           subst e1
-          obtain ⟨H1, e1, h1, h2⟩ := oldOnly_ok hr (g := old) rfl h0
+          obtain ⟨H1, e1, h1, h2⟩ := oldOnly_ok hr (fun f σ hf => hc.callees f σ (findSig_mem hf)) (g := old) rfl h0
           exact h2 _ _ (ihf n (Nat.lt_succ_self n) _ _ _ _ _ _ _ _ _ _ h h1 hrun)
         · split at h
           · -- the old code calls itself last
