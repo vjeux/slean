@@ -22,6 +22,10 @@ structure Param where
   shared, never puts it anywhere or returns it, and gives it only to parameters that promise the same; so an
   object its caller holds once is held once after the call, too. -/
   untouched : Bool := false
+  /-- Of an object it takes over: it is given the only reference, so the object has a count of 1 and nothing else refers
+  to it; or it is given a tagged scalar. A function with such a parameter is called only by checked code (spec 048: a value
+  held once). -/
+  held : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
 inductive Expr where
@@ -83,6 +87,8 @@ end
 structure Sig where
   params : List Param
   ret : IsObj
+  /-- What it returns, if it is an object, has a count of 1, the caller's. -/
+  held : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
 structure Fn where

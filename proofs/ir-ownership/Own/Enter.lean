@@ -19,22 +19,18 @@ theorem rebind (h : Sat P H F top W gv α e p) {x w} (hv : VRel H α p.objs.leng
 
 /-- More is known of what an object is. -/
 theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
-    (h1 : ∀ a, α s = .ptr a → o'.own = (p.get s).own) (h2 : o'.lenders = (p.get s).lenders)
+    (h1 : o'.own = (p.get s).own) (h2 : o'.lenders = (p.get s).lenders)
     (h3 : o'.outer = (p.get s).outer) (h4 : o'.persistent = (p.get s).persistent)
     (h5 : o'.opened = (p.get s).opened) (h6 : o'.masked = (p.get s).masked) (h7 : o'.slots = (p.get s).slots)
     (h8 : o'.untouched = (p.get s).untouched)
     (himm : o'.immediate = true → ∃ n, α s = .imm n ∧ ∀ t, o'.tag = some t → (n, 0) = t)
-    (htag : o'.immediate = false → ∀ t, o'.tag = some t → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = t) :
+    (htag : o'.immediate = false → ∀ t, o'.tag = some t → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = t)
+    (h9 : o'.asked = (p.get s).asked := by rfl) :
     Sat P H F top W gv α e (p.setObj s o') := by
   have hs := hal.lt
   have hal' : ∀ t, Alive (p.setObj s o') t → Alive p t := fun t =>
     alive_setObj (fun _ => hal) (fun l hl h => .lent (by rw [← h2]; exact hl) h)
-  have hheld : ∀ b, held (p.setObj s o') α b = held p α b := by
-    intro b
-    have := held_setObj (p := p) (α := α) (o := o') (a := b) hs
-    by_cases e : α s = .ptr b
-    · rw [h1 b e] at this; omega
-    · simp only [e, ite_false] at this; omega
+  have hheld : ∀ b, held (p.setObj s o') α b = held p α b := held_setObj_own h1
   refine ⟨h.inv.congr fun b => by rw [hheld b], ?_, by simpa using h.env, ?_, h.const, fun b hb => ?_⟩
   rotate_right
   · obtain ⟨h9, h10, h11, h12, h13⟩ := h.priv b hb
@@ -53,10 +49,8 @@ theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
     by_cases e : t = s
     · subst e; rw [p.get_setObj_same hs]
       refine ⟨himm, by rw [h4]; exact ok.pers, by rw [h3]; exact ok.outer, by rw [h2]; exact hl, ?_,
-        fun _ => htag, ?_⟩
-      · rw [h5, h6]; intro h8
-        obtain ⟨h9, a, c, ha, h10⟩ := ok.opened h8
-        exact ⟨by rw [h1 a ha]; exact h9, a, c, ha, h10⟩
+        fun _ => htag, ?_, by rw [h9]; exact ok.asked⟩
+      · rw [h5, h6, h1]; exact ok.opened
       · rw [h7]; intro _ i w hw; simpa using ok.slot hal i w hw
     · rw [p.get_setObj_ne e]
       exact ok.ghost rfl rfl rfl rfl rfl (hal' t) (by simp) (fun _ h => h) hl ok.opened
@@ -158,7 +152,7 @@ theorem enter_ctor (h : Sat P H F top W [] α e p) {x w names k r o} (hv : VRel 
           simp at hq; subst hq
           exact ⟨_, F, rfl, h, .refl ..⟩
         · simp at hq; subst hq
-          refine ⟨_, F, rfl, relabel_ok h hal (fun _ _ => rfl) rfl rfl rfl rfl rfl rfl rfl
+          refine ⟨_, F, rfl, relabel_ok h hal rfl rfl rfl rfl rfl rfl rfl rfl
             (fun _ => ⟨n, hn, fun t ht => by simpa using ht⟩) (fun h2 => by simp [hi] at h2), .refl ..⟩
       · rename_i hi
         have hi : (p.get s).immediate = false := by simpa using hi
@@ -180,7 +174,7 @@ theorem enter_ctor (h : Sat P H F top W [] α e p) {x w names k r o} (hv : VRel 
               | ptr a =>
                 rw [h2] at ht; simp only [tagOf, Option.map_eq_some_iff] at ht
                 obtain ⟨c, hc, h3⟩ := ht; cases h3; exact ⟨a, c, rfl, hc, rfl⟩
-            exact ⟨_, F, rfl, relabel_ok h hal (fun _ _ => rfl) rfl rfl rfl rfl rfl rfl rfl
+            exact ⟨_, F, rfl, relabel_ok h hal rfl rfl rfl rfl rfl rfl rfl rfl
               (fun h2 => by simp [hi] at h2) (fun _ t h3 => ⟨a, c, ha, hc, by simpa [h1] using h3⟩), .refl ..⟩
           · rename_i hr
             have hr : r = false := by simpa using hr
@@ -195,11 +189,11 @@ theorem enter_ctor (h : Sat P H F top W [] α e p) {x w names k r o} (hv : VRel 
             obtain ⟨hn, hk⟩ := hn
             split at hq
             · rename_i hop
-              obtain ⟨a, _, ha, _⟩ := h.opened_one hop
+              obtain ⟨a, ha⟩ := isObject_ok h hal (by simp only [Bool.and_eq_true] at hop; exact hop.2)
               rw [hn] at ha; cases ha
             · cases hq
-              exact ⟨_, F, rfl, relabel_ok h hal (fun a ha => by rw [hn] at ha; cases ha) rfl rfl rfl rfl rfl rfl rfl
-                (fun _ => ⟨k.1, hn, fun t ht => by rw [← hk]; simpa using ht⟩) (fun h2 => by simp at h2), .refl ..⟩
+              exact ⟨_, F, rfl, scalar_set h hal hn (fun _ h => h) (fun _ t ht => by rw [← hk]; simpa using ht) (by simp)
+                (scalar_slots h hal hn) (by simp) fun h1 => h1, .refl ..⟩
 
 /-- The state the default alternative is entered in: none of `names` is the tag. -/
 theorem enter_default (h : Sat P H F top W [] α e p) {x w names t r o} (hv : VRel H α p.objs.length w (e x))

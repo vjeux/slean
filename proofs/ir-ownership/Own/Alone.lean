@@ -169,10 +169,12 @@ theorem newSet (hr : RelX P s H H' e e') {is v i z js s1 js1} (h : newOnly s is 
     cases h
     have hv : e' v = α r := named_ok hr.names h1
     have hop := hr.opened r i' hm
-    obtain ⟨a, c, ha, hc, h3, _, hown, _⟩ := hr.sat.opened_one hop
     obtain ⟨w, h4, h5⟩ := Option.any_eq_true _ _ |>.1 h2
-    obtain ⟨a', c', x, ha', hc', h6, h7, _⟩ := (hr.sat.objs r (hr.sat.opened_lt hop)).slot (.base (by simp [Obj.base, hown])) i' w h4
-    rw [ha] at ha'; cases ha'; rw [hc] at hc'; cases hc'
+    -- (a field of it is known, so it is an object)
+    obtain ⟨a, c, x, ha, hc, h6, h7, _⟩ := (hr.sat.objs r (hr.sat.opened_lt hop)).slot
+      (.base (by have := hr.sat.opened_own hop; simp [Obj.base, this])) i' w h4
+    obtain ⟨c', hc', h3, _⟩ := hr.sat.opened_one hop ha
+    rw [hc] at hc'; cases hc'
     have h8 : e'.arg z = x := argVal_ok hr.sat hr.names h5 h7
     obtain ⟨fs, h9, h10, h11⟩ := hr.waits.get hc
     have hi : i' < c.fields.length := by
@@ -272,8 +274,7 @@ theorem counted_ok {p : St} {x o} (h : counted p x = .ok o) (hs : Sat P H F top 
 theorem apart_ok (hr : Rel P s H Hv H' e e' F top W α) {r a} (hop : (s.p.get r).opened = true) (ha : α r = .ptr a)
     (h : s.apart r = true) : dueAt α s.due a = 0 := by
   refine dueAt_zero fun r' n hm ha' => ?_
-  obtain ⟨b, c, hb, hc, h1, _⟩ := hr.sat.opened_one hop
-  rw [ha] at hb; cases hb
+  obtain ⟨c, hc, h1, _⟩ := hr.sat.opened_one hop ha
   simp only [Two.apart, List.all_eq_true] at h
   have := h _ hm
   simp only [Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true, bne_iff_ne, ne_eq] at this

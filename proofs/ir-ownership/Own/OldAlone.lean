@@ -188,11 +188,14 @@ theorem oldSet (hr : RelX P s H H' e e') {c : Both} {g : Fn} {js u x i y is t s1
         obtain ⟨s2, h4, h⟩ := bind_ok h
         obtain ⟨e1, ho⟩ := after_ok' h4
         subst e1
-        obtain ⟨hop, a, d, hx, ha, hd, hc1⟩ := own1_ok hr.sat h1
+        obtain ⟨hop, hxr⟩ := own1_opened hr.sat h1
         have hrl := hr.sat.opened_lt hop
-        obtain ⟨_, _, _, _, _, _, hown, _⟩ := hr.sat.opened_one hop
-        obtain ⟨a', d', v, h5, h6, h7, h8, _⟩ := (hr.sat.objs r hrl).slot (.base (by simp [Obj.base, hown])) i was hwas
-        rw [ha] at h5; cases h5; rw [hd] at h6; cases h6
+        -- (a field of it is known, so it is an object)
+        obtain ⟨a, d, v, ha, hd, h7, h8, _⟩ := (hr.sat.objs r hrl).slot
+          (.base (by have := hr.sat.opened_own hop; simp [Obj.base, this])) i was hwas
+        have hx : e x = .ptr a := hxr.trans ha
+        obtain ⟨_, _, d', hd', hc1⟩ := own1_ok hr.sat h1 hx
+        rw [hd] at hd'; cases hd'
         have hi : i < d.fields.length := by
           rcases Nat.lt_or_ge i d.fields.length with h | h
           · exact h
@@ -321,9 +324,11 @@ theorem oldLet (hr : RelX P s H H' e e') {c : Both} {g : Fn} {js u x o ex is t s
       · rename_i hc
         simp only [Option.some.injEq] at h
         simp only [Bool.and_eq_true] at hc
+        obtain ⟨⟨hop, hap⟩, hob⟩ := hc
         obtain ⟨hrl, hy⟩ := hr.sat.env y _ hl
-        obtain ⟨a, d, ha, hd, h1, _⟩ := hr.sat.opened_one hc.1
-        have hz := apart_ok hr hc.1 ha hc.2
+        obtain ⟨a, ha⟩ := isObject_ok hr.sat (.base (by have := hr.sat.opened_own hop; simp [Obj.base, this])) hob
+        obtain ⟨d, hd, h1, _⟩ := hr.sat.opened_one hop ha
+        have hz := apart_ok hr hop ha hap
         have e1 : Eval P Hv e (.isShared y) (.ok Hv (.imm 0)) := by
           have := Eval.isShared (P := P) (e := e) (x := y) (by rw [hy, ha]) hd; rw [ite_eq_left h1] at this; exact this
         refine go rfl h (v := .imm 0) e1 ?_ (by simp [isPtr])

@@ -172,6 +172,8 @@ structure Changed (P Q : Prog) (me : String) (cs : List String) (old new : Fn) (
   sig : P.sig me = old.sig
   callees : ∀ f σ, (f, σ) ∈ old.callees → P.sig f = σ
   outside : ∀ f, f ∈ cs → P.fns f = none ∧ Q.fns f = none
+  /-- Those promise no result held once. -/
+  outsideHeld : ∀ f, f ∈ cs → (P.sig f).held = false
   checked : sameLoops me cs old new loops = .ok ()
 
 theorem loopsOk_mem {c : Both} {old : Fn} : ∀ {loops : List (Nat × Two)}, loopsOk c old loops = .ok () → ∀ {l en}, (l, en) ∈ loops →
@@ -254,7 +256,7 @@ theorem call_same (hc : Changed P Q me cs old new loops) {N} (ih : ∀ K, K < N 
           · obtain ⟨h2, h3, h4, h5, _⟩ := hpre.priv a ha
             exact ⟨h2, h3, h4, h5, fun s hs => by simp at hs⟩
         obtain ⟨α', s1⟩ := start_ok s0 hl ha' hpre.borrowed (fun a c hc hne => (hpre.full a c hc hne).2)
-          fun a ha => (hpre.priv a ha).2.2.2.2
+          (fun a ha => (hpre.priv a ha).2.2.2.2) hpre.held
         have rel : RelX P { p := start {} old.sig.params, names := namesOf old.sig.params (start {} old.sig.params) } H H
             (bindAll (fun _ => .imm 0) old.sig.params vs) (bindAll (fun _ => .imm 0) old.sig.params vs) :=
           ⟨H, F, top, W, α', s1, quiet_sound h2, namesOf_ok (s := { p := start {} old.sig.params }) s1, (raise_zero fun _ _ _ _ => rfl).symm,

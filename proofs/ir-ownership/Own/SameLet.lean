@@ -234,7 +234,7 @@ theorem push_number {p : St} (h : Sat P H F top W [] α e p) {v} (hv : isPtr v =
   refine (push_ok (gv' := []) h (v := v) (o := { own := 1, outer := true }) (h.inv.congr fun a => by simp [hv' a]) (fun _ _ h => h)
     (fun _ _ => rfl) (fun a c h1 h2 => by rw [h1] at h2; cases h2) (fun a ha => ?_) (fun a _ _ _ _ => hv' a) ?_).1
   · obtain ⟨h1, _⟩ := h.priv a ha; exact ⟨by simp, fun e => absurd e (hv' a), h1⟩
-  · refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, fun _ i w hw => by simp [lookup] at hw⟩
+  · refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, fun _ i w hw => by simp [lookup] at hw, by simp⟩
     simp at ha; exact absurd ha (hv' a)
 
 theorem nameNumber_ok {p : St} (h : Sat P H F top W [] α e p) (x) : ∃ α', Sat P H F top W [] α' e (nameNumber p x) ∧

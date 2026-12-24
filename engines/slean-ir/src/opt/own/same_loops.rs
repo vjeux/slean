@@ -59,11 +59,12 @@ pub(in crate::opt) enum Part {
 }
 
 impl State {
-    /// The state where the parameters `params` of a function that promises `untouched` hold what `parts` say, in
-    /// the variables `vars` of the copy.
+    /// The state where the parameters `params` of a function that promises `untouched`, and takes `held` held once,
+    /// hold what `parts` say, in the variables `vars` of the copy.
     pub fn new(
         params: &[Param],
         untouched: &[bool],
+        held: &[bool],
         parts: &[Part],
         vars: &[VarId],
     ) -> Option<State> {
@@ -78,7 +79,7 @@ impl State {
         let (mut parts, mut vars) = (parts.iter(), vars.iter().copied());
         for (k, q) in params.iter().enumerate() {
             let w = if is_obj(&q.ty) {
-                let own = given(k, q, untouched);
+                let own = given(k, q, untouched, held);
                 Val::Ref(s.value(own, &mut parts, &mut vars)?)
             } else {
                 let Part::Any = parts.next()? else {
@@ -106,6 +107,7 @@ impl State {
                 self.p.objs.push(Obj {
                     own: 1,
                     opened: true,
+                    asked: true,
                     tag: *tag,
                     ..Obj::default()
                 });
@@ -306,6 +308,9 @@ struct Both<'a> {
     me: &'a Name,
     /// Which of its parameters it leaves untouched ([`Sig::untouched`]).
     untouched: Vec<bool>,
+    /// Which it takes held once, and whether it returns its result so ([`Sig::held`], [`Sig::held_ret`]).
+    held: Vec<bool>,
+    held_ret: bool,
     old: Checker<'a>,
     new: Checker<'a>,
     /// Whether a function is one of C's that runs no code of Lean's, and that sees and changes only what
@@ -609,7 +614,10 @@ impl<'a> Both<'a> {
                         _ => false,
                     },
                     Expr::IsShared(y) => match s.p.env.get(y) {
-                        Some(Val::Ref(r)) => s.p.objs[*r].opened && s.apart(*r),
+                        Some(Val::Ref(r)) => {
+                            let o = &s.p.objs[*r];
+                            o.opened && s.apart(*r) && o.is_object()
+                        }
                         _ => false,
                     },
                     _ => number(t, e).is_some_and(|k| {
@@ -870,6 +878,8 @@ impl<'a> Both<'a> {
             untouched: self.untouched.clone(),
             c: false,
             ret: self.old.ret.clone(),
+            held: self.held.clone(),
+            held_ret: self.held_ret,
             element: None,
             counted: false,
         };
@@ -1036,13 +1046,15 @@ pub(in crate::opt) fn same_loops(
     let c = Both {
         me: old.name(),
         untouched: sigs(old.name()).map_or(Vec::new(), |s| s.untouched),
+        held: sigs(old.name()).map_or(Vec::new(), |s| s.held),
+        held_ret: sigs(old.name()).is_some_and(|s| s.held_ret),
         old: Checker::new(old, &frame, sigs)?,
         new: Checker::new(new, &frame, sigs)?,
         c_alone,
         loops,
     };
     let code = (&c.old.body.instrs[..], &c.old.body.term);
-    let p = start(params, &c.untouched);
+    let p = start(params, &c.untouched, &c.held);
     let names = params
         .iter()
         .map(|q| match p.env.get(&q.x) {
@@ -1186,6 +1198,8 @@ mod tests {
                 untouched: Vec::new(),
                 c: false,
                 ret: TObject,
+                held: Vec::new(),
+                held_ret: false,
                 element: element.then_some(Element {
                     array: 1,
                     default: None,
@@ -1417,7 +1431,7 @@ mod tests {
             b0
         };
         let of = |old: &FnBody, new: &FnBody| {
-            let state = State::new(&params, &[], &[Part::Any, Part::Any], &[21, 22]).unwrap();
+            let state = State::new(&params, &[], &[], &[Part::Any, Part::Any], &[21, 22]).unwrap();
             check(&params, TObject, old, new, &[(9, state)])
         };
         let not = Err("not in the loop's state".to_string());

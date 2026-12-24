@@ -54,7 +54,7 @@ partial def shape (ws : List String) (t : Two) (us : List Nat) (own : Obj) : Opt
       | _ => none
     let n :: ws := ws | none
     let r := t.p.objs.length
-    let mut t := { t with p := t.p.push { own := 1, opened := true, tag }, names := (.obj r, u) :: t.names }
+    let mut t := { t with p := t.p.push { own := 1, opened := true, asked := true, tag }, names := (.obj r, u) :: t.names }
     let mut ws := ws; let mut us := us; let mut slots := []
     for _ in List.range n.toNat! do
       let i :: w :: rest := ws | none

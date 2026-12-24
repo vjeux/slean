@@ -8,7 +8,7 @@ open Own
 namespace Dump
 def isObj (t : String) : Bool := t == "obj" || t == "tobj"
 def arg : IrOwnership.Arg → Arg | .var x => .var x | .erased => .erased
-def param (p : IrOwnership.Param) : Param := ⟨p.x, p.borrow, isObj p.ty, p.untouched⟩
+def param (p : IrOwnership.Param) : Param := ⟨p.x, p.borrow, isObj p.ty, p.untouched, p.held⟩
 /-- The constructor's index, and its cell's layout: how many objects, `USize`s and other bytes, as one
 number (0 for a tagged scalar). Two cells of as many bytes may hold another number of objects, which their
 header says and a release goes by. -/
@@ -98,16 +98,17 @@ end
 def fn (f : IrOwnership.Fn) : Option Fn := do
   let c g := match f.callees.lookup g with | some (.extern _ _ sym) => sym != "" | _ => false
   let erased g i := match f.callees.lookup g with
-    | some (.code ps _ _) | some (.extern ps _ _) => ps[i]?.any (·.ty == "◾")
+    | some (.code ps ..) | some (.extern ps ..) => ps[i]?.any (·.ty == "◾")
     | _ => false
   let b ← body ⟨c, f.path == "jit", erased⟩ f.stack f.body
   -- (its callers don't say what they give there)
   guard <| (f.params.filter (·.ty == "◾")).all fun p => !(used b).contains p.x
   return {
-    sig := ⟨f.params.map param, isObj f.ret⟩
+    sig := ⟨f.params.map param, isObj f.ret, f.retHeld⟩
     callees := f.callees.filterMap fun (g, c) => match c with
-      | .code ps r _ | .extern ps r _ =>
-        if (IrOwnership.borrowedResult g).isSome || c matches .extern [] _ _ then none else some (g, ⟨ps.map param, isObj r⟩)
+      | .code ps r h _ => if (IrOwnership.borrowedResult g).isSome then none else some (g, ⟨ps.map param, isObj r, h⟩)
+      -- (what C's code returns is held as it may be)
+      | .extern ps r _ => if (IrOwnership.borrowedResult g).isSome || ps.isEmpty then none else some (g, ⟨ps.map param, isObj r, false⟩)
       | .unknown => none
     body := b }
 
@@ -147,7 +148,7 @@ def obj : P Obj := do
   let slots ← list (do return (← nat, ← val))
   let place ← list nat
   return { own, lenders, masked, slots, outer := is.contains 'o', persistent := is.contains 'p', immediate := is.contains 'i',
-           opened := is.contains 'u', untouched := is.contains 'n', tag := tag.head?, place := place.head? }
+           opened := is.contains 'u', untouched := is.contains 'n', asked := is.contains 'a', tag := tag.head?, place := place.head? }
 
 /-- The states slean found a function's blocks to be entered in. -/
 def states : P (List (Nat × St)) := list (do return (← nat, { env := ← list (do return (← nat, ← val)), objs := ← list obj }))

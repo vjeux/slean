@@ -55,8 +55,8 @@ theorem eval_world (hw : SameWorld P Q) {H e ex r} (h : Eval Q H e ex r) : Eval 
 section
 variable {g : Fn} {cert : List (Nat × St)} {H : Heap} {F : Nat → List V} {top : Nat} {W : Outside} {α : Nat → V} {e : Env} {p : St}
 
-theorem chk_step {i is t} (hq : chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert⟩ p (i :: is) t = .ok ()) :
-    ∃ q, step g.callees findSig p i = .ok q ∧ chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert⟩ q is t = .ok () := by
+theorem chk_step {i is t} (hq : chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert, g.sig.held⟩ p (i :: is) t = .ok ()) :
+    ∃ q, step g.callees findSig p i = .ok q ∧ chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert, g.sig.held⟩ q is t = .ok () := by
   simp only [chkI] at hq
   exact bind_ok hq
 
@@ -78,7 +78,7 @@ theorem chk_callee {x o f ys q} (hq : step g.callees findSig p (.vdecl x o (.cal
 theorem chk_call {x o f ys q} (hg : FnOk P g cert) (h : Sat P H F top W [] α e p)
     (hq : step g.callees findSig p (.vdecl x o (.call f ys)) = .ok q) :
     ∃ F1 W1, (P.sig f).params.length = (ys.map e.arg).length ∧ Pre P H F1 top W1 (P.sig f).params (ys.map e.arg) ∧
-      ∀ H' v, Post H F1 W1 H' v → (isPtr v = true → o = true) →
+      ∀ H' v, Post H F1 W1 H' v ∧ HeldRet (P.sig f).held H' v → (isPtr v = true → o = true) →
         ∃ F2 top2 W2 α', Sat P H' F2 top2 W2 [] α' (upd e x v) q := by
   obtain ⟨q1, w, h1, e1⟩ := chk_let hq
   subst e1
@@ -93,16 +93,17 @@ theorem chk_call {x o f ys q} (hg : FnOk P g cert) (h : Sat P H F top W [] α e 
     generalize hks : heldStill (tidy p) p1 (P.sig f) ws = ks at h1
     split at h1
     · cases h1
-    obtain ⟨rfl, rfl⟩ : q1 = (result (reopen p1 ks) o { own := 1 }).1 ∧ w = (result (reopen p1 ks) o { own := 1 }).2 := by
+    obtain ⟨rfl, rfl⟩ : q1 = (result (reopen p1 ks) o (if (P.sig f).held then { own := 1, opened := true } else { own := 1 })).1 ∧
+        w = (result (reopen p1 ks) o (if (P.sig f).held then { own := 1, opened := true } else { own := 1 })).2 := by
       rw [Except.ok.inj h1]; exact ⟨rfl, rfl⟩
     obtain ⟨hl, F1, s1, _, f1, d1, _, hpre, hk, hn⟩ := call_ok (tidy_ok h).1 h2 h3
     rw [hks] at hpre hk hn
-    refine ⟨F1, _, by simpa using hl, hpre, fun H' v hp hv => ?_⟩
+    refine ⟨F1, _, by simpa using hl, hpre, fun H' v ⟨hp, hhr⟩ hv => ?_⟩
     obtain ⟨F2, top2, L, s2, _, hsame⟩ := after_ok s1 f1 d1 (fun t ht => ⟨(hk t ht).1, (hk t ht).2.1⟩) hp
     obtain ⟨F3, s3, _⟩ := reopen_ok s2 hn fun t ht => by
-      obtain ⟨h4, h5, h6, a, c, h7, h8, h9, _⟩ := hk t ht
-      exact ⟨h4, h5, h6, a, c, h7, by rw [hsame t a ht h7]; exact h8, h9⟩
-    obtain ⟨α', s4, hw, _⟩ := result_ok s3 hv
+      obtain ⟨h4, h5, h6, h7⟩ := hk t ht
+      exact ⟨h4, h5, h6, fun a ha => by rw [hsame t a ht ha]; exact (h7 a ha).2⟩
+    obtain ⟨α', s4, hw, _⟩ := result_held_ok s3 hv hhr
     exact ⟨F3, top2, _, α', bind_env s4 hw⟩
 
 /-- A closure applied in checked code. -/
@@ -126,20 +127,21 @@ theorem chk_apply {x o y ys q} (h : Sat P H F top W [] α e p) (hq : step g.call
     fun a => by rw [ownedV_given]; simp
   have hpre := s2.pre (tidy_nodeps p1) (ks := []) (fun a ha => by rw [borrowedV_given] at ha; cases ha)
     (fun a ha => by have := looseV_sub ha; rw [borrowedV_given] at this; cases this) (fun _ hs => by cases hs)
+    (fun v hv => by rw [heldV_given] at hv; cases hv)
   refine ⟨F1, _, hpre, fun H' v hp hv => ?_⟩
   obtain ⟨F2, top2, L, s3, _⟩ := after_ok s2 ((f0.same m1).same m2) (tidy_nodeps p1) (fun _ hs => by cases hs) hp
   obtain ⟨α', s4, hw, _⟩ := result_ok s3 hv
   exact ⟨F2, top2, _, α', bind_env s4 hw⟩
 
 theorem cert_mem {g : Fn} {cert : List (Nat × St)} {j q b} (hc : certified g cert = .ok ()) (hm : (j, q) ∈ cert)
-    (hb : (blocksB g.body).find? (·.j == j) = some b) : chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert⟩ q b.body.is b.body.tm = .ok () := by
+    (hb : (blocksB g.body).find? (·.j == j) = some b) : chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert, g.sig.held⟩ q b.body.is b.body.tm = .ok () := by
   simp only [certified] at hc
   obtain ⟨_, _, hc⟩ := bind_ok hc
   obtain ⟨_, _, hc⟩ := bind_ok hc
   have : ∀ l : List (Nat × St), (l.forM fun (j, q) => match (blocksB g.body).find? (·.j == j) with
       | none => Except.error s!"no block {j}"
-      | some b => chkB ⟨g.callees, g.sig.ret, blocksB g.body, cert⟩ q b.body) = Except.ok () → (j, q) ∈ l →
-      chkB ⟨g.callees, g.sig.ret, blocksB g.body, cert⟩ q b.body = .ok () := by
+      | some b => chkB ⟨g.callees, g.sig.ret, blocksB g.body, cert, g.sig.held⟩ q b.body) = Except.ok () → (j, q) ∈ l →
+      chkB ⟨g.callees, g.sig.ret, blocksB g.body, cert, g.sig.held⟩ q b.body = .ok () := by
     intro l
     induction l with
     | nil => intro _ h; cases h
@@ -157,7 +159,7 @@ theorem cert_mem {g : Fn} {cert : List (Nat × St)} {j q b} (hc : certified g ce
 theorem fn_start {vs} (hc : certified g cert = .ok ()) (hl : g.sig.params.length = vs.length)
     (ha : argsOk g.sig.params vs = true) (hpre : Pre P H F top W g.sig.params vs) :
     ∃ p α, Sat P H F top W [] α (bindAll (fun _ => .imm 0) g.sig.params vs) p ∧
-      chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert⟩ p g.body.is g.body.tm = .ok () := by
+      chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert, g.sig.held⟩ p g.body.is g.body.tm = .ok () := by
   simp only [certified] at hc
   obtain ⟨_, _, hc⟩ := bind_ok hc
   obtain ⟨_, h1, _⟩ := bind_ok hc
@@ -169,7 +171,7 @@ theorem fn_start {vs} (hc : certified g cert = .ok ()) (hl : g.sig.params.length
     · obtain ⟨h2, h3, h4, h5, _⟩ := hpre.priv a ha
       exact ⟨h2, h3, h4, h5, fun s hs => by simp at hs⟩
   obtain ⟨α, s1⟩ := start_ok s0 hl ha hpre.borrowed (fun a c hc hne => (hpre.full a c hc hne).2)
-    fun a ha => (hpre.priv a ha).2.2.2.2
+    (fun a ha => (hpre.priv a ha).2.2.2.2) hpre.held
   rw [chkB_mk] at h1
   exact ⟨_, α, s1, h1⟩
 
@@ -197,7 +199,7 @@ structure Replaced (P Q : Prog) (of : String → String) : Prop where
   world_ok : WorldOk P
   /-- What such a call returns is what the signature promises. -/
   post : ∀ {f n m H vs H' v F top W}, (P.sig f).params.length = vs.length → Pre P H F top W (P.sig f).params vs →
-    Run Q n (.call f H vs) (.ok H' v) → Run P m (.call (of f) H vs) (.ok H' v) → Post H F W H' v
+    Run Q n (.call f H vs) (.ok H' v) → Run P m (.call (of f) H vs) (.ok H' v) → Post H F W H' v ∧ HeldRet (P.sig f).held H' v
   /-- A changed function: a call of it in `n` steps is one of `P`'s, if every call in fewer is. -/
   fns : ∀ f, Unchanged P Q of f ∨ ∀ n, (∀ k, k < n → ∀ h, CallOk P Q of h k) → CallOk P Q of f n
 
@@ -205,7 +207,7 @@ structure Replaced (P Q : Prog) (of : String → String) : Prop where
 def UnchangedDoes (P : Prog) (of : String → String) (N n : Nat) : Conf → Out → Prop
   | .call .., _ => True
   | .code g H e is t, r => n ≤ N → (∀ h σ, (h, σ) ∈ g.callees → of h = h) → ∀ cert F top W α p, FnOk P g cert →
-      Sat P H F top W [] α e p → chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert⟩ p is t = .ok () → Old P n (.code g H e is t) r
+      Sat P H F top W [] α e p → chkI ⟨g.callees, g.sig.ret, blocksB g.body, cert, g.sig.held⟩ p is t = .ok () → Old P n (.code g H e is t) r
 
 /-- Code that is in both programs does in `P` what it does in `Q`, if the calls that it makes do. -/
 theorem unchanged_does {of : String → String} (hR : Replaced P Q of) {N} (hcalls : ∀ k, k ≤ N → ∀ h, CallOk P Q of h k) {n c r}

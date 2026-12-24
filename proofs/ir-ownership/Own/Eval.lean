@@ -38,8 +38,9 @@ theorem make_ok (h : Sat P H F top W [] α e p) {H0 ws vs a} {nums : Nat → Nat
   obtain ⟨s1, a1⟩ := alloc_ok (gv' := []) (t := t) (vs := vs) (Fa := Lent (List.range ws.length) vs)
     (o := { own := 1, opened := true, masked := List.range ws.length, tag := some t, slots := slotsOf 0 ws, untouched := u, place := z })
     (nums := nums) h ha (Lent.masked _ _) (fun b => by rw [hl, Lent.range]; simp) rfl (fun _ => rfl) (by
-      refine ⟨by simp, by simp, by simp, by simp, fun _ => ⟨by simp, a, ⟨1, t, vs, nums⟩, by simp, by simp, rfl, by simp⟩,
-        fun _ _ k hk => ?_, fun _ i w hw => ?_⟩
+      refine ⟨by simp, by simp, by simp, by simp,
+        fun _ => ⟨by simp, fun b hb => by simp at hb; subst hb; exact ⟨⟨1, t, vs, nums⟩, by simp, rfl, by simp⟩⟩,
+        fun _ _ k hk => ?_, fun _ i w hw => ?_, by simp⟩
       · simp only [Option.some.injEq] at hk; subst hk; exact ⟨a, ⟨1, t, vs, nums⟩, by simp, by simp, rfl⟩
       · obtain ⟨_, v, h2, h3, h4⟩ := slotsOf_ok hws 0 hw
         refine ⟨a, ⟨1, t, vs, nums⟩, v, by simp, by simp, by simpa using h2, ?_, h4⟩
@@ -221,11 +222,23 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     split at hq
     · split at hq
       · cases hq; exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h3], by simp, g1⟩
-      · split at hq
+      · rename_i hni
+        split at hq
         · cases hq
         · rename_i hop
-          obtain ⟨b, _, hb, _⟩ := h.opened_one (by simpa using hop)
-          rw [← hw0.2] at hb; cases hb
+          -- (its size is known, so it is an object)
+          split at hq
+          · cases hq
+          split at hq
+          · cases hq
+          · rename_i ht
+            exfalso
+            have hown := h.opened_own (show (p.get _).opened = true by simpa using hop)
+            cases hk : (p.get _).tag with
+            | none => rw [hk] at ht; simp at ht
+            | some k =>
+              obtain ⟨b, _, hb, _⟩ := (h.objs _ hw0.1).tag (.base (by simp [Obj.base, hown])) (by simpa using hni) k hk
+              rw [← hw0.2] at hb; cases hb
     · cases hq; exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h3], by simp, g1⟩
   | @reuse x t ys a c hx hc h0 hz =>
     simp only [expr] at hq
@@ -290,8 +303,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
           split at hq
           · cases hq
           · rename_i ht
-            obtain ⟨b, c, hb, hc', h3, _, hown, _⟩ := h.opened_one (by simpa using hop)
-            rw [hs] at hb; cases hb
+            obtain ⟨c, hc', h3, _, hown, _⟩ := h.opened_one (by simpa using hop) hs
             cases hk : (p.get s).tag with
             | none => rw [hk] at ht; simp at ht
             | some k =>
@@ -447,7 +459,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
         obtain ⟨_, _, ⟨d, hd', h1⟩, _⟩ := h.priv a ha
         rw [hc] at hd'; cases hd'; exact absurd h0 h1
       · obtain ⟨d, hd', h0⟩ := h.const.pers f a e; rw [hc] at hd'; cases hd'; exact hne (h.pers_full hc h0)
-      · refine ⟨by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp, by simp [lookup]⟩
+      · refine ⟨by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp, by simp [lookup], by simp⟩
         simp at ha; exact h.const.pers f a ha
     · rename_i hno
       cases hq
@@ -464,7 +476,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     · cases hq
       refine ⟨F, top, _, push_zero h (v := P.interp f) rfl (fun a ha e => absurd ha (h.const.held f a e).2)
         (fun a c ha _ _ e => absurd ha (h.const.held f a e).2) ?_, .refl .., by simp [VRel], .push rfl⟩
-      refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp [lookup]⟩
+      refine ⟨by simp, by simp, fun _ a ha => ?_, by simp, by simp, by simp, by simp [lookup], by simp⟩
       simp at ha; exact ⟨a, .inl (h.const.held f a ha).1, .refl a⟩
     · rename_i hno
       cases hq
@@ -481,7 +493,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
       simp only [expr] at hq
       cases hq
       obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (nums := P.lit f) (t := (245, 0)) (vs := []) (Fa := []) (o := { own := 1 }) h ha
-        (.refl _) (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl)
+        (.refl _) (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl rfl)
       exact ⟨_, _, _, s3, a3, by simp [VRel], .push rfl⟩
     | cons y ys =>
       simp only [expr] at hq
@@ -495,7 +507,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
     obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (t := t) (vs := []) (Fa := []) (o := { own := 1 }) h ha (.refl _)
-      (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl)
+      (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl rfl)
     exact ⟨_, _, _, s3, a3, by simp [VRel], .push rfl⟩
   | num =>
     simp only [expr] at hq; cases hq
@@ -518,7 +530,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
     obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (t := (0, 0)) (vs := []) (Fa := []) (o := { own := 1 }) h ha (.refl _)
-      (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl)
+      (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl rfl)
     exact ⟨_, _, _, s3, a3, by simp [VRel], .push rfl⟩
   | boxedPtr => exact ⟨by simp, fun _ _ he => by cases he⟩
   | small =>
@@ -540,14 +552,15 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
         · cases hq
         · split at hq
           · cases hq
-          · split at hq
+          · cases hq
+            have len : (p.setObj s { p.get s with asked := true }).objs.length = p.objs.length := by simp
+            refine ⟨F, top, α, asked_ok h hw0.1 hw0.2.symm, .refl .., ?_, .len len⟩
+            rw [len]; split
             · rename_i hop
-              cases hq
-              obtain ⟨b, d, hb, hd', h2, _⟩ := h.opened_one hop
-              rw [← hw0.2] at hb; cases hb; rw [hc] at hd'; cases hd'
-              exact same rfl (by simp [VRel, h2])
-            · cases hq
-              refine same rfl ⟨hw0.1, ?_⟩
+              obtain ⟨d, hd', h2, _⟩ := h.opened_one hop hw0.2.symm
+              rw [hc] at hd'; cases hd'
+              simp [VRel, h2]
+            · refine ⟨hw0.1, ?_⟩
               by_cases h2 : c.count = 1
               · exact .inr ⟨by simp [h2], a, c, hw0.2.symm, hc, h2⟩
               · exact .inl (by simp [h2])

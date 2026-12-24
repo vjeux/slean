@@ -49,6 +49,7 @@ theorem nameNumber_get {p : St} {x w r} (hr : r < p.objs.length) : (nameNumber (
 /-- A call of a C function by both. -/
 theorem sameCall (hw : SameWorld P Q) (hlocal : Local P.toWorld) (hW : WorldOk P) {c : Both}
     (hcs : ∀ f, f ∈ c.cs → P.fns f = none ∧ Q.fns f = none) (hsig : ∀ f σ, findSig f c.sigs = some σ → P.sig f = σ)
+    (hext : ∀ f, f ∈ c.cs → (P.sig f).held = false)
     (hr : RelX P s H H' e e') {x o f ys u o' f' zs s2 m r'}
     (h : sameStep c s (.vdecl x o (.call f ys)) (.vdecl u o' (.call f' zs)) = .ok s2)
     (hrun : Run Q m (.call f' H' (zs.map e'.arg)) r') :
@@ -80,7 +81,8 @@ theorem sameCall (hw : SameWorld P Q) (hlocal : Local P.toWorld) (hW : WorldOk P
     obtain ⟨p1, h12, h11⟩ := bind_ok h11
     obtain ⟨ws, h13, h11⟩ := bind_ok h11
     rw [heldStill_none hun] at h11
-    simp only [reopen, List.foldl_nil] at h11
+    -- (a C function promises no result held once)
+    simp only [reopen, List.foldl_nil, hext f (by simpa using h9), Bool.false_eq_true, ite_false] at h11
     split at h11
     · cases h11
     obtain ⟨rfl, rfl⟩ : q1 = (result p1 o { own := 1 }).1 ∧ w1 = (result p1 o { own := 1 }).2 := by

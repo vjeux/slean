@@ -356,6 +356,9 @@ impl Checker<'_> {
                 Val::Ref(s) if p.objs[s].place != self.frame.get(x).copied() => Err(format!(
                     "x_{x} is freed, and its object is another variable's"
                 )),
+                Val::Ref(s) if p.objs[s].opened && !p.objs[s].is_object() => {
+                    Err(format!("x_{x} is freed as a cell, and it may be a number"))
+                }
                 _ => Ok(()),
             },
             _ => Ok(()),
@@ -367,7 +370,7 @@ impl Checker<'_> {
     pub(super) fn fits_case(&self, p: &St, x: VarId, t: &IrType) -> Res<()> {
         let is = match p.var(x)? {
             Val::Ref(s) if p.objs[s].immediate => Some(&IrType::Tagged),
-            Val::Ref(s) if p.objs[s].opened || p.objs[s].tag.is_some() => Some(&IrType::Object),
+            Val::Ref(s) if p.objs[s].is_object() => Some(&IrType::Object),
             Val::Ref(_) => self.types.get(x),
             _ => Some(&IrType::Tagged),
         };
@@ -389,10 +392,15 @@ fn object(p: &St, x: VarId) -> Res<&Obj> {
     }
 }
 
-/// Whether `x` may be changed: an object of the frame is only read.
+/// Whether `x` may be changed: an object of the frame is only read, and what a promise says is held once may be a number
+/// that no `case` has told apart from an object yet.
 fn written(p: &St, x: VarId) -> Res<()> {
-    match object(p, x)?.in_frame() {
-        true => Err(format!("x_{x} is changed, and it is in the frame")),
+    let o = object(p, x)?;
+    if o.in_frame() {
+        return Err(format!("x_{x} is changed, and it is in the frame"));
+    }
+    match o.opened && !o.is_object() {
+        true => Err(format!("x_{x} is changed, and it may be a number")),
         false => Ok(()),
     }
 }

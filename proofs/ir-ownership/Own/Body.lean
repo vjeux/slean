@@ -35,7 +35,9 @@ def objLe (p : St) (m : List Nat) (s : Nat) (o' : Obj) : Bool :=
   (!o.immediate || o'.immediate || o'.tag.isNone) &&
   (o'.slots.all fun (i, w') => (lookup i o.slots).any fun w => valLe p m w w') &&
   (o'.lenders.all fun l' => (m[l']?).any fun l => lendsTo p (p.objs.length + 1) l s) &&
-  o'.untouched == o.untouched && o'.place == o.place
+  o'.untouched == o.untouched && o'.place == o.place &&
+  -- (one that is there and has a constructor or a field is an object, asked or not)
+  (!o'.asked || o.asked || (o.base && isObject o))
 
 /-- Whether state `p` is one state `q` tells of, whose object `t` is `p`'s object `m[t]`. -/
 def entails (p q : St) (m : List Nat) : Bool :=
@@ -135,8 +137,8 @@ def enter (p : St) (x : Nat) (w : Val) (names : List Nat) : Option (Kind × Bool
         | some n => .ok (if n = k && isRef then some p else none)
         | none =>
           if isRef then .ok (some (p.setObj s { o with tag := some k }))
-          else if o.opened then .ok none
-          else .ok (some (p.setObj s { o with immediate := true, own := 0, tag := some k }))
+          else if o.opened && isObject o then .ok none
+          else .ok (some (p.setObj s { o with immediate := true, own := 0, opened := false, masked := [], tag := some k }))
     | .gone => .error s!"case on x_{x}, given away"
   | none => match w with
     | .imm (some n) => .ok (if names.contains n then none else some p)
@@ -159,14 +161,21 @@ structure Ctx where
   ret : IsObj
   blocks : List Block
   cert : List (Nat × St)
+  /-- The function promises to return its result held once. -/
+  held : Bool
 
 def findSig (f : String) (l : List (String × Sig)) : Option Sig := lookupS l where
   lookupS : List (String × Sig) → Option Sig
     | [] => none
     | (g, σ) :: l => if g = f then some σ else lookupS l
 
-def retOk (_c : Ctx) (p : St) (a : Arg) : R Unit := do
+/-- What a function returns held once, if it promises so. -/
+def heldIf (held : Bool) (p : St) (w : Val) : R Unit :=
+  if held && !heldOnce p w then .error "what is returned held once may be held by something else" else .ok ()
+
+def retOk (c : Ctx) (p : St) (a : Arg) : R Unit := do
   let w ← p.arg a
+  heldIf c.held p w
   let p ← consume (noFlags p) w
   if (List.range p.objs.length).any (inFrame p) then .error "an object of the frame is left when the function returns"
   if (List.range p.objs.length).all fun s => !(p.get s).opened then .ok ()
@@ -209,7 +218,8 @@ def start (p : St) : List Param → St
   | [] => p
   | q :: qs =>
     if q.obj then
-      start ((p.push (if q.borrow then { outer := true, untouched := q.untouched } else { own := 1 })).bind q.x
+      start ((p.push (if q.borrow then { outer := true, untouched := q.untouched }
+          else if q.held then { own := 1, opened := true } else { own := 1 })).bind q.x
         (.ref p.objs.length)) qs
     else start (p.bind q.x (.imm none)) qs
 
@@ -221,7 +231,7 @@ def distinct (bs : List Block) : R Unit :=
 /-- Whether `cert` shows that `fn` counts its references right. -/
 def certified (fn : Fn) (cert : List (Nat × St)) : R Unit := do
   distinct (blocksB fn.body)
-  let c : Ctx := ⟨fn.callees, fn.sig.ret, blocksB fn.body, cert⟩
+  let c : Ctx := ⟨fn.callees, fn.sig.ret, blocksB fn.body, cert, fn.sig.held⟩
   chkB c (start {} fn.sig.params) fn.body
   cert.forM fun (j, q) => match c.blocks.find? (·.j == j) with
     | none => .error s!"no block {j}"

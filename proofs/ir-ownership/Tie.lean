@@ -25,10 +25,13 @@ def Loops.compare (t : Loops) (l mine : String) : IO Loops := do
   return { t with differ := t.differ + 1 }
 
 /-- Reads functions, each followed by what slean's first check says of it, and by what its second says beside the
-function before (`was`) and the cells said to wait at join points (`waits`); compares that with what these say. -/
+function before (`was`) and the cells said to wait at join points (`waits`); compares that with what these say. Of a function
+that slean refuses for a promise put in on purpose, the states come next that hold without it (`with`): this check has to
+refuse it with them. -/
 def main (as : List String) : IO UInt32 := do
   let mut n := 0; let mut yes := 0; let mut no := 0; let mut skip := 0; let mut diff := 0
   let mut sames := 0; let mut same1 := 0; let mut both := 0; let mut diff2 := 0
+  let mut refused := 0; let mut otherwise := 0; let mut said := ""
   let mut loops : Loops := {}; let mut shapes : List String := []; let mut alone : List String := []; let mut copy : Option IrOwnership.Fn := none
   let mut was : Option IrOwnership.Fn := none; let mut J : List (Nat × List Nat) := []; let mut last : Option IrOwnership.Fn := none; let mut lastYes := false
   for f in as do
@@ -51,6 +54,17 @@ def main (as : List String) : IO UInt32 := do
         let some old := was | IO.println "nothing before"; return 1
         let some new := copy | IO.println "no copy"; return 1
         loops ← loops.compare (l.drop 5).toString (loopVerdict old new shapes alone)
+      else if l.startsWith "with " then
+        let some g := last | IO.println "nothing before"; return 1
+        match Dump.fn g, Cert.states.run ((l.drop 5).toString.splitOn " ") with
+        | some fn, .ok (S, []) => match certified fn S with
+          | .error e =>
+            refused := refused + 1
+            if "no " ++ e != said then otherwise := otherwise + 1
+          | .ok () =>
+            diff := diff + 1
+            if diff ≤ 8 then IO.println s!"DIFFERENT {g.name}, promises put in: slean {said.take 400}, Lean yes"
+        | _, _ => IO.println s!"unreadable states: {l.take 80}"; return 1
       else if l.startsWith "waits " then
         let ws := (l.splitOn " ").filterMap (·.toNat?)
         let mut out := []; let mut rest := ws.drop 1
@@ -77,6 +91,7 @@ def main (as : List String) : IO UInt32 := do
         | .ok (g, _) =>
           n := n + 1
           let own := (own.drop 4).toString
+          said := own
           let v := verdict g own
           last := some g; lastYes := v == "yes"
           if v == "yes" then yes := yes + 1 else if v == "no" then no := no + 1 else skip := skip + 1
@@ -84,6 +99,7 @@ def main (as : List String) : IO UInt32 := do
             diff := diff + 1
             if diff ≤ 8 then IO.println s!"DIFFERENT {g.name}\n  slean: {own.take 400}\n  Lean:  {v.take 400}"
   IO.println s!"{n} functions: {yes} yes, {no} no, {skip} not in the proof; {diff} differ"
+  if refused > 0 then IO.println s!"promises: {refused} refused by both, {otherwise} with another reason"
   if sames > 0 then IO.println s!"second check: {sames} asked, {same1} yes, {both} with a yes of both; {diff2} differ"
   if loops.asked > 0 then
     IO.println s!"loop check: {loops.asked} asked, {loops.yes} yes, {loops.beyond} refused by slean alone, {loops.earlier} earlier; {loops.differ} differ"

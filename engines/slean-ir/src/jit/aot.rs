@@ -2445,6 +2445,8 @@ mod tests {
                 untouched: Vec::new(),
                 c: false,
                 ret: IrType::Object,
+                held: Vec::new(),
+                held_ret: false,
                 element: None,
                 counted: false,
             })

@@ -12,6 +12,11 @@ def borrowedV : List Param → List V → List V
   | p :: ps, v :: vs => if p.obj && p.borrow then v :: borrowedV ps vs else borrowedV ps vs
   | _, _ => []
 
+/-- Of those it takes over, the ones it takes held once. -/
+def heldV : List Param → List V → List V
+  | p :: ps, v :: vs => if p.obj && !p.borrow && p.held then v :: heldV ps vs else heldV ps vs
+  | _, _ => []
+
 /-- Of those it borrows, the ones it does not promise to leave untouched. -/
 def looseV : List Param → List V → List V
   | p :: ps, v :: vs => if p.obj && p.borrow && !p.untouched then v :: looseV ps vs else looseV ps vs
@@ -60,6 +65,8 @@ structure Pre (P : Prog) (H : Heap) (F : Nat → List V) (top : Nat) (W : Outsid
   /-- An object private to its callers may be given it only to be left untouched. -/
   priv : ∀ a, W.priv a → refs F top a = 0 ∧ 0 < W.rest a ∧ (∃ c, H a = some c ∧ c.count ≠ 0) ∧ V.ptr a ∉ ownedV ps vs ∧
     V.ptr a ∉ looseV ps vs
+  /-- What it takes held once has a count of 1, where it is an object. -/
+  held : ∀ a, V.ptr a ∈ heldV ps vs → ∃ c, H a = some c ∧ c.count = 1
 
 /-- What it must leave, returning `v`: a heap in which the references counted are those everything else
 holds, that to `v`, and perhaps some that nobody has any more; and everything else's objects as they were. -/
@@ -135,6 +142,17 @@ theorem VRels.loose {n ws vs} (h : VRels H α n ws vs) (ps) : VRels H α n (loos
     | nil => exact .nil
     | cons q ps =>
       simp only [looseArgs, looseV]; split
+      · exact .cons h1 (ih ps)
+      · exact ih ps
+
+theorem VRels.held {n ws vs} (h : VRels H α n ws vs) (ps) : VRels H α n (heldArgs ps ws) (heldV ps vs) := by
+  induction h generalizing ps with
+  | nil => cases ps <;> exact .nil
+  | cons h1 _ ih =>
+    cases ps with
+    | nil => exact .nil
+    | cons q ps =>
+      simp only [heldArgs, heldV]; split
       · exact .cons h1 (ih ps)
       · exact ih ps
 
@@ -248,16 +266,17 @@ theorem Sat.without (h : Sat P H F top W gv α e p) {s a c} (hs : s < p.objs.len
     · exact ih.2 d hd (hr'.trans hr)
     · exact not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) h2.2.1 h2.2.2.1 (hp.reach hr)
 
-/-- What is asked of the objects `ks` a call is given to be left untouched: the function holds each once, and no
-argument of another kind is it. -/
+/-- What is asked of the objects `ks` a call is given to be left untouched: the function holds each once, if it is an object at
+all, and no argument of another kind is it. -/
 def Lends (H : Heap) (α : Nat → V) (q : St) (ks : List Nat) (loose : List V) : Prop :=
   ∀ s, s ∈ ks → s < q.objs.length ∧ 0 < (q.get s).own ∧ (q.get s).opened = false ∧
-    ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.count = 1 ∧ V.ptr a ∉ loose
+    ∀ a, α s = .ptr a → V.ptr a ∉ loose ∧ ∃ c, H a = some c ∧ c.count = 1
 
 theorem Sat.pre (h : Sat P H F top W (ownedV ps vs) α e q) (hd : NoDeps q) {ks}
     (hb : ∀ a, V.ptr a ∈ borrowedV ps vs → ∃ s, Alive q s ∧ α s = .ptr a ∧ (q.get s).opened = false)
     (hu : ∀ a, V.ptr a ∈ looseV ps vs → ∃ s, s < q.objs.length ∧ α s = .ptr a ∧ (q.get s).untouched = false)
-    (hk : Lends H α q ks (looseV ps vs)) :
+    (hk : Lends H α q ks (looseV ps vs))
+    (hh : ∀ a, V.ptr a ∈ heldV ps vs → ∃ c, H a = some c ∧ c.count = 1) :
     Pre P H F top (inner W α q ks) ps vs := by
   have far : ∀ {t a}, (q.get t).opened = true → α t = .ptr a → V.ptr a ∉ borrowedV ps vs := by
     intro t a ht ha hm
@@ -270,13 +289,12 @@ theorem Sat.pre (h : Sat P H F top W (ownedV ps vs) α e q) (hd : NoDeps q) {ks}
     refine ⟨by simp only [inner]; omega, fun hp => ?_⟩
     rcases hp with hp | ⟨t, ht | ht, ha⟩
     · exact h2 hp
-    · obtain ⟨b, _, hb', _, _, _, _, _, hz, _⟩ := h.opened_one ht
-      rw [ha] at hb'; cases hb'; omega
-    · obtain ⟨h3, h4, _, b, c, h5, h6, h7, _⟩ := hk t ht
-      rw [ha] at h5; cases h5
+    · obtain ⟨_, _, _, _, _, _, hz, _⟩ := h.opened_one ht ha; omega
+    · obtain ⟨h3, h4, _, h5⟩ := hk t ht
+      obtain ⟨_, c, h6, h7⟩ := h5 a ha
       obtain ⟨_, _, hz, _⟩ := h.one h3 ha h6 h7 h4
       omega
-  refine ⟨h.inv, fun a c hc hne => ?_, fun a ha => ?_, const, fun a ha => ?_⟩
+  refine ⟨h.inv, fun a c hc hne => ?_, fun a ha => ?_, const, fun a ha => ?_, hh⟩
   · rcases h.full a c hc hne with ⟨h1, h2⟩ | ⟨t, h1, h2⟩
     · refine ⟨.inl h1, fun hm => ?_⟩
       obtain ⟨s, h6, h7, _⟩ := hb a hm; exact h2 s h6.lt h7
@@ -287,12 +305,11 @@ theorem Sat.pre (h : Sat P H F top W (ownedV ps vs) α e q) (hd : NoDeps q) {ks}
       refine ⟨h1, by simp only [inner]; omega, h3, h4, fun hm => ?_⟩
       obtain ⟨s, h6, h7, h8⟩ := hu a hm
       have := h5 s h6 h7; rw [h8] at this; cases this
-    · obtain ⟨b, c, hb', hc, h1, _, hown, hz, _, hh, hg⟩ := h.opened_one ht
-      rw [ha] at hb'; cases hb'
+    · obtain ⟨c, hc, h1, _, hown, hz, _, hh, hg⟩ := h.opened_one ht ha
       refine ⟨hz, by simp only [inner]; omega, ⟨c, hc, by omega⟩, fun hm => ?_, fun hm => far ht ha (looseV_sub hm)⟩
       have := cnt_pos.2 hm; omega
-    · obtain ⟨h1, h2, _, b, c, h4, h5, h6, h7⟩ := hk t ht
-      rw [ha] at h4; cases h4
+    · obtain ⟨h1, h2, _, h4⟩ := hk t ht
+      obtain ⟨h7, c, h5, h6⟩ := h4 a ha
       obtain ⟨_, hz, _, hh, hg⟩ := h.one h1 ha h5 h6 h2
       refine ⟨hz, by simp only [inner]; omega, ⟨c, h5, by omega⟩, fun hm => ?_, h7⟩
       have := cnt_pos.2 hm; omega
@@ -359,8 +376,7 @@ theorem after_ok (h : Sat P H F top W gv α e q) (hflag : NoFlags q) (_ : NoDeps
   refine move_ok h hflag rfl rfl (fun t => ⟨rfl, fun h => .base (by simp [Obj.base, h])⟩)
     (h1.congr fun a => by simp only [inner]; omega) h3.keep (fun t ht => ?_)
     (full_of_keep h (fun _ => rfl) h3.keep fun a c hc hne => ?_) (fun a ha => ?_)
-  · obtain ⟨a, c, ha, _, _, _, hown, _⟩ := h.opened_one ht
-    exact ⟨by omega, fun b hb => h3.priv b (.inr ⟨t, .inl ht, hb⟩)⟩
+  · exact ⟨h.opened_own ht, fun b hb => h3.priv b (.inr ⟨t, .inl ht, hb⟩)⟩
   · rcases h2 a c hc hne with h5 | ⟨t, h5 | h5, h6⟩
     · have := (h.priv a h5).2.1; omega
     · have := held_ge (h.opened_lt h5) h6; have := ((h.objs t (h.opened_lt h5)).opened h5).1; omega
@@ -406,6 +422,19 @@ theorem looseArgs_sub : ∀ {ps vs} {v : Val}, v ∈ looseArgs ps vs → v ∈ b
 theorem call_args {σ : Sig} {ys} (h : call p σ ys = .ok q) : ∃ ws, args p ys = .ok ws := by
   simp only [call] at h; obtain ⟨ws, h, _⟩ := bind_ok h; exact ⟨ws, h⟩
 
+/-- What may go where something held once is asked for has a count of 1, if it is an object. -/
+theorem heldOnce_ok (h : Sat P H F top W gv α e p) {w v} (hr : VRel H α p.objs.length w v) (ho : heldOnce p w = true) {a}
+    (hv : v = .ptr a) : ∃ c, H a = some c ∧ c.count = 1 := by
+  subst hv
+  cases w with
+  | ref s =>
+    simp only [heldOnce, Bool.or_eq_true] at ho
+    rcases ho with ho | ho
+    · obtain ⟨c, hc, h3, _⟩ := h.opened_one ho hr.2.symm; exact ⟨c, hc, h3⟩
+    · obtain ⟨n, hn, _⟩ := (h.objs s hr.1).imm ho; rw [← hr.2] at hn; cases hn
+  | imm k => cases k <;> simp [VRel, isPtr] at hr
+  | flag _ | gone => simp [heldOnce] at ho
+
 /-- A call the checker says yes to gives the callee what it may count on. -/
 theorem call_ok {σ : Sig} {ys ws} (h : Sat P H F top W [] α e p) (hq : call p σ ys = .ok q) (h1 : args p ys = .ok ws) :
     σ.params.length = ys.length ∧ ∃ F', Sat P H F' top W (ownedV σ.params (ys.map e.arg)) α e q ∧ Adv W H F H F' ∧
@@ -420,7 +449,15 @@ theorem call_ok {σ : Sig} {ys ws} (h : Sat P H F top W [] α e p) (hq : call p 
   · cases hq
   split at hq
   · cases hq
-  · rename_i hl hpro
+  split at hq
+  · cases hq
+  · rename_i hl hpro hheld
+    -- what is given held once has a count of 1, here as at the call
+    have hh : ∀ a, V.ptr a ∈ heldV σ.params (ys.map e.arg) → ∃ c, H a = some c ∧ c.count = 1 := by
+      intro a hv
+      obtain ⟨w, hw, hr⟩ := (hws.held σ.params).mem hv
+      have : (heldArgs σ.params ws).all (heldOnce p) = true := by simpa using hheld
+      exact heldOnce_ok h hr (List.all_eq_true.1 this w hw) rfl
     have hl : σ.params.length = ys.length := by simpa using hl
     refine ⟨hl, ?_⟩
     obtain ⟨p1, h2, hq⟩ := bind_ok hq
@@ -442,9 +479,10 @@ theorem call_ok {σ : Sig} {ys ws} (h : Sat P H F top W [] α e p) (hq : call p 
         simp only [heldStill, List.mem_filter, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq,
           List.all_eq_true] at hs
         obtain ⟨_, ⟨⟨h4, h5⟩, h6⟩, h7⟩ := hs
-        obtain ⟨a, c, ha, hc, hn, _⟩ := h.opened_one h4
         have hsl : s < (tidy p2).objs.length := by rw [l3]; exact h.opened_lt h4
-        refine ⟨hsl, h6, h5, a, c, ha, hc, hn, fun hm => ?_⟩
+        refine ⟨hsl, h6, h5, fun a ha => ?_⟩
+        obtain ⟨c, hc, hn, _⟩ := h.opened_one h4 ha
+        refine ⟨fun hm => ?_, c, hc, hn⟩
         obtain ⟨w, hw, hr⟩ := (hws.loose σ.params).mem hm
         have h8 := h7 w hw
         cases w with
@@ -454,7 +492,7 @@ theorem call_ok {σ : Sig} {ys ws} (h : Sat P H F top W [] α e p) (hq : call p 
         | ref t => exact (s3.without hsl ha hc hn h6 (alive_sound h8)).2 a hr.2.symm (.refl a)
       refine ⟨F2, s3, h.trans' a1 a2, (f0.same m1).same (m2.trans m3), tidy_nodeps _, l3, ?_, hk,
         (once_nodup _).filter _⟩
-      refine s3.pre (tidy_nodeps _) (fun a ha => ?_) (fun a ha => ?_) hk
+      refine s3.pre (tidy_nodeps _) (fun a ha => ?_) (fun a ha => ?_) hk hh
       rotate_left
       · obtain ⟨w, hw, hr⟩ := (hws.loose σ.params).mem ha
         have hp : promised p w = false := by

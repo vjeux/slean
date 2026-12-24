@@ -2302,8 +2302,13 @@ impl Jit {
         self.define_as(d, func, how)
     }
 
-    /// spec 048 FR1: `d`, about to be defined, as `SLEAN_LOG=ir-dump` writes it.
-    fn ir_dump(&self, d: &Decl, mut jumps: Vec<VarId>) -> String {
+    /// `d`, about to be defined, as `SLEAN_LOG=ir-dump` writes it (spec 048 FR1), and with promises put in on purpose, as
+    /// `ir-promises` does (FR4).
+    fn log_ir(&self, d: &Decl, mut jumps: Vec<VarId>) {
+        let logs = ["ir-dump", "ir-promises"].map(slean_base::log);
+        if logs.iter().all(Option::is_none) {
+            return;
+        }
         let sorted = |xs: &crate::code::FxSet<VarId>| {
             let mut v: Vec<VarId> = xs.iter().copied().collect();
             v.sort_unstable();
@@ -2324,7 +2329,14 @@ impl Jit {
         } else {
             ir_dump::Path::Library
         };
-        ir_dump::lines(d, path, &notes, &*self.env, &|f| self.called(f))
+        let [dump, promises] = logs;
+        let sigs = |f: &Name| self.called(f);
+        if let Some(log) = dump {
+            log.write(&ir_dump::lines(d, path, &notes, &*self.env, &sigs));
+        }
+        if let Some(log) = promises {
+            log.write(&ir_dump::promised(d, path, &notes, &*self.env, &sigs));
+        }
     }
 
     /// What the ownership checker knows of `f`: its signature, and what it promises.
@@ -2460,9 +2472,7 @@ impl Jit {
             t.function(body, &how)?;
             t.define_incomplete_case()?;
             let Translator { mut b, jumps, .. } = t;
-            if let Some(log) = slean_base::log("ir-dump") {
-                log.write(&self.ir_dump(d, jumps));
-            }
+            self.log_ir(d, jumps);
             b.seal_all_blocks();
             b.finalize(target);
         }

@@ -28,7 +28,8 @@ theorem ObjOk.ghost {H F F' rest α p q t o o'} (ok : ObjOk H F rest α p t o)
     (lend : ∀ l, l ∈ o'.lenders → l < q.objs.length ∧
       (Alive q l → ∀ a, α t = .ptr a → Kept H F' rest α l a))
     (opened : o'.opened = true → 0 < o'.own ∧
-      ∃ a c, α t = .ptr a ∧ H a = some c ∧ c.count = 1 ∧ F' a = Lent o'.masked c.fields) :
+      ∀ a, α t = .ptr a → ∃ c, H a = some c ∧ c.count = 1 ∧ F' a = Lent o'.masked c.fields)
+    (hk : o'.asked = o.asked := by rfl) :
     ObjOk H F' rest α q t o' where
   imm := by rw [hi, ht]; exact ok.imm
   pers := by rw [hp]; exact ok.pers
@@ -40,6 +41,7 @@ theorem ObjOk.ghost {H F F' rest α p q t o o'} (ok : ObjOk H F rest α p t o)
     rw [hs]; intro h i w hw
     obtain ⟨a, c, v, h1, h2, h3, h4, h5⟩ := ok.slot (hal h) i w hw
     exact ⟨a, c, v, h1, h2, h3, h4.mono hlen, h5⟩
+  asked := by rw [hk]; exact ok.asked
 
 theorem Lent.set {m : List Nat} {fs : List V} {i : Nat} {v} (h : fs[i]? = some v) :
     Lent (m.filter (· != i)) fs = (Lent m fs).set i v := by
@@ -177,9 +179,15 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
   · rename_i hop
     have hop : (p.get s).opened = true := by simpa using hop
     have hs := h.opened_lt hop
-    obtain ⟨a, c, ha, hc, h1, hF, hown, one⟩ := h.opened_one hop
     have okS := h.objs s hs
-    have aliveS : Alive p s := .base (by simp [Obj.base, hown])
+    have aliveS : Alive p s := .base (by have := h.opened_own hop; simp [Obj.base, this])
+    -- it has a known field, so it is an object
+    obtain ⟨a, ha⟩ : ∃ a, α s = .ptr a := by
+      split at hg
+      · rename_i hsl; obtain ⟨a, _, _, ha, _⟩ := okS.slot aliveS i _ hsl; exact ⟨a, ha⟩
+      · rename_i hsl; obtain ⟨a, _, _, ha, _⟩ := okS.slot aliveS i _ hsl; exact ⟨a, ha⟩
+      · cases hg
+    obtain ⟨c, hc, h1, hF, hown, one⟩ := h.opened_one hop ha
     -- the object `s` with one field less lent; `q`: the state, in which it is so
     have key : ∀ (q : St) (v : V), c.fields[i]? = some v → q.env = p.env → q.objs.length = p.objs.length →
         q.get s = { p.get s with masked := (p.get s).masked.filter (· != i) } →
@@ -188,13 +196,13 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
           (q.get t).tag = (p.get t).tag ∧ (q.get t).slots = (p.get t).slots ∧
           ((p.get t).opened = true → (q.get t).own = (p.get t).own ∧ (q.get t).masked = (p.get t).masked) ∧ (Alive q t → Alive p t) ∧
           ∀ l, l ∈ (q.get t).lenders → l ∈ (p.get t).lenders ∨ (l = s ∧ α t = v)) →
-        (∀ t, (q.get t).untouched = (p.get t).untouched) →
+        (∀ t, (q.get t).untouched = (p.get t).untouched) → (∀ t, (q.get t).asked = (p.get t).asked) →
         (∀ b, (∃ d, H b = some d ∧ d.count = 0) ∨
           held q α b + (if v = .ptr b then 1 else 0) ≤ held p α b) →
         (∀ b, W.priv b → v ≠ .ptr b) →
         ∃ F', Sat P H F' top W gv α e q ∧ Adv W H F H F' ∧ Same p q ∧ (q.get s).opened = true ∧
           ∀ t, t ≠ s → (q.get t).opened = (p.get t).opened := by
-      intro q v hv henv hlen hqs hqt hun hheld hvt
+      intro q v hv henv hlen hqs hqt hun hask hheld hvt
       have hsub : ∀ b x, V.ptr x ∈ F b →
           V.ptr x ∈ upd F a (Lent ((p.get s).masked.filter (· != i)) c.fields) b := by
         intro b x hx
@@ -238,10 +246,11 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
               obtain ⟨h2, h3⟩ := okS.lend l hl
               refine ⟨by omega, fun h4 b hb => ?_⟩
               exact (h3 (hal l h4) b hb).imp (fun ⟨d, hd, hr⟩ => ⟨d, hd, hr.sub hsub⟩) (hout b)
-            · intro _; exact ⟨by show 0 < (p.get t).own; omega, a, c, ha, hc, h1, by simp⟩
+            · intro _
+              exact ⟨by show 0 < (p.get t).own; omega, fun b hb => by rw [ha] at hb; cases hb; exact ⟨c, hc, h1, by simp⟩⟩
           · have hq := hqt t e
             refine (h.objs t ht).ghost hq.2.1 hq.2.2.1 hq.2.2.2.1 hq.2.2.2.2.1 hq.2.2.2.2.2.1 (hal t) (by omega) hout
-              ?_ ?_
+              ?_ ?_ (hask t)
             · intro l hl
               rcases hq.2.2.2.2.2.2.2.2 l hl with h2 | ⟨h2, h3⟩
               · obtain ⟨h4, h5⟩ := (h.objs t ht).lend l h2
@@ -254,12 +263,13 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
                 intro hm; have := (List.mem_filter.1 hm).2; simp at this
             · intro h2
               rw [hq.1] at h2
-              obtain ⟨h3, b, d, hb, hd, h4, h5⟩ := (h.objs t ht).opened h2
+              obtain ⟨h3, h4⟩ := (h.objs t ht).opened h2
+              refine ⟨by rw [(hq.2.2.2.2.2.2.1 h2).1]; exact h3, fun b hb => ?_⟩
+              obtain ⟨d, hd, h4, h5⟩ := h4 b hb
               have hba : b ≠ a := fun e' => by
                 subst e'
                 have := held_ge2 hs ht (Ne.symm e) ha hb; omega
-              refine ⟨by rw [(hq.2.2.2.2.2.2.1 h2).1]; exact h3, b, d, hb, hd, h4, ?_⟩
-              rw [upd_ne _ _ hba, h5, (hq.2.2.2.2.2.2.1 h2).2])
+              exact ⟨d, hd, h4, by rw [upd_ne _ _ hba, h5, (hq.2.2.2.2.2.2.1 h2).2]⟩)
       exact ⟨_, res.1, res.2, ⟨henv, hlen, fun t ht => by
         by_cases e : t = s
         · subst e; exact hop
@@ -278,7 +288,8 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
         · -- a scalar, or a persistent object
           rename_i hip
           cases hg
-          refine key _ v hv rfl (by simp) (by rw [p.get_setObj_same hs]) ?_ (p.untouched_setObj rfl) ?_ (fun b hb hb' => ?_)
+          refine key _ v hv rfl (by simp) (by rw [p.get_setObj_same hs]) ?_ (p.untouched_setObj rfl) (p.asked_setObj rfl) ?_
+            (fun b hb hb' => ?_)
           · intro t e
             rw [hself _ t e]
             refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun _ => ⟨rfl, rfl⟩, ?_, fun l hl => .inl hl⟩
@@ -322,7 +333,7 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
             have hgs : ∀ o o', ((p.setObj r o).setObj s o').get s = o' := by
               intro o o'; rw [St.get_setObj_same _ (by simpa using hs)]
             have aliveR : Alive p r := .base (by simp [Obj.base]; omega)
-            refine key _ v hv rfl (by simp) (hgs _ _) ?_ (fun t => ?_) ?_ (fun b hb hb' => by
+            refine key _ v hv rfl (by simp) (hgs _ _) ?_ (fun t => ?_) (fun t => ?_) ?_ (fun b hb hb' => by
               have := (h.priv b hb).2.2.2.2 r hrl (by rw [← hvr, hb']); rw [hno.2] at this; cases this)
             · intro t e
               have hal : Alive ((p.setObj r { p.get r with own := (p.get r).own - 1, lenders := s :: (p.get r).lenders
@@ -352,6 +363,7 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
                   by rw [hget t e e2], by rw [hget t e e2], fun _ => by rw [hget t e e2]; exact ⟨rfl, rfl⟩, hal, ?_⟩
                 intro l hl; rw [hget t e e2] at hl; exact .inl hl
             · exact (St.untouched_setObj _ (by rw [p.get_setObj_ne (fun e => hrs e.symm)]) t).trans (p.untouched_setObj (by rfl) t)
+            · exact (St.asked_setObj _ (by rw [p.get_setObj_ne (fun e => hrs e.symm)]) t).trans (p.asked_setObj (by rfl) t)
             · intro b
               right
               have h2 := held_setObj (p := p) (α := α) (s := r) (o := { p.get r with
@@ -373,7 +385,8 @@ theorem giveBack_ok {P : Prog} {H : Heap} {F : Nat → List V} {top : Nat} {W : 
         intro b e; subst e
         cases k <;> simp [VRel, isPtr] at hr
       cases hg
-      refine key _ v hv rfl (by simp) (by rw [p.get_setObj_same hs]) ?_ (p.untouched_setObj rfl) ?_ (fun b _ hb => absurd hb (hnp b))
+      refine key _ v hv rfl (by simp) (by rw [p.get_setObj_same hs]) ?_ (p.untouched_setObj rfl) (p.asked_setObj rfl) ?_
+        (fun b _ hb => absurd hb (hnp b))
       · intro t e
         rw [p.get_setObj_ne e]
         refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun _ => ⟨rfl, rfl⟩, ?_, fun l hl => .inl hl⟩
@@ -448,8 +461,8 @@ theorem unopen_ok {F gv} {p : St} {s} (h : Sat P H F top W gv α e p) (hm : (p.g
     · exact .inl (by simpa using h2)
     · by_cases e : t = s
       · subst e
-        obtain ⟨_, a, c, h5, h6, _, h7⟩ := (h.objs t (h.opened_lt h2)).opened h2
-        rw [h3] at h5; cases h5; rw [hb] at h6; cases h6
+        obtain ⟨c, h6, _, h7⟩ := ((h.objs t (h.opened_lt h2)).opened h2).2 b h3
+        rw [hb] at h6; cases h6
         rw [hm, Lent.nil] at h7; exact absurd h7 hne
       · exact .inr ⟨t, by rw [p.get_setObj_ne e]; exact h2, h3⟩
   · simpa using h.env
@@ -732,6 +745,71 @@ theorem consume_ok {F gv} {p q : St} {w v} (h : Sat P H F top W gv α e p) (hv :
           by_cases e : t = s
           · subst e; rw [hgs] at ht; simp [ho] at ht
           · rwa [hget t e] at ht
+
+/-! ## A tagged scalar that no `case` has told apart from an object -/
+
+/-- No field of a tagged scalar is known. -/
+theorem scalar_slots (h : Sat P H F top W gv α e p) {s n} (hal : Alive p s) (hn : α s = .imm n) : (p.get s).slots = [] := by
+  cases hsl : (p.get s).slots with
+  | nil => rfl
+  | cons k sl =>
+    obtain ⟨i, w⟩ := k
+    obtain ⟨a, _, _, ha, _⟩ := (h.objs s hal.lt).slot hal i w (by rw [hsl]; simp [lookup])
+    rw [hn] at ha; cases ha
+
+/-- What is certain to be an object is one. -/
+theorem isObject_ok (h : Sat P H F top W gv α e p) {s} (hal : Alive p s) (ho : isObject (p.get s) = true) : ∃ a, α s = .ptr a := by
+  cases hn : α s with
+  | ptr a => exact ⟨a, rfl⟩
+  | imm n =>
+    simp only [isObject, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_true, scalar_slots h hal hn, List.isEmpty_nil,
+      Bool.true_eq_false, or_false] at ho
+    rcases ho.2 with ho2 | ho2
+    · obtain ⟨a, ha⟩ := (h.objs s hal.lt).asked ho2
+      rw [hn] at ha; cases ha
+    · obtain ⟨t, ht⟩ := Option.isSome_iff_exists.1 ho2
+      obtain ⟨a, _, ha, _⟩ := (h.objs s hal.lt).tag hal ho.1 t ht
+      rw [hn] at ha; cases ha
+
+/-- What is said of a tagged scalar may be exchanged for anything that says no more than that it is one. -/
+theorem scalar_set (h : Sat P H F top W gv α e p) {s n o'} (hal : Alive p s) (hn : α s = .imm n)
+    (hl : ∀ l, l ∈ o'.lenders → l ∈ (p.get s).lenders) (himm : o'.immediate = true → ∀ t, o'.tag = some t → (n, 0) = t)
+    (htag : o'.immediate = false → o'.tag = none) (hslot : o'.slots = []) (hop : o'.opened = true → 0 < o'.own)
+    (hask : o'.asked = true → (p.get s).asked = true) :
+    Sat P H F top W gv α e (p.setObj s o') := by
+  have hs := hal.lt
+  have hal' : ∀ t, Alive (p.setObj s o') t → Alive p t := by
+    intro t; refine Alive.mono (p := p) ?_ ?_
+    · intro t h1; rw [St.get_setObj] at h1; split at h1
+      · rename_i h2; rw [h2.1]; exact hal
+      · exact .base h1
+    · intro t l h1 _ h3; rw [St.get_setObj] at h1; split at h1
+      · rename_i h2; rw [h2.1]; exact hal
+      · exact .lent h1 h3
+  have no : ∀ {b} {q : Prop}, α s = .ptr b → q := fun ha => by rw [hn] at ha; cases ha
+  have ne : ∀ {t b}, α t = .ptr b → t ≠ s := fun ht e => by subst e; exact no ht
+  have hheld : ∀ b, held (p.setObj s o') α b = held p α b := by
+    intro b
+    have := held_setObj (p := p) (α := α) (o := o') (a := b) hs
+    rw [hn] at this; simpa using this
+  refine ⟨h.inv.congr fun b => by rw [hheld b], fun b d hb hne => ?_, by simpa using h.env, fun t ht => ?_, h.const,
+    fun b hb => ?_⟩
+  · refine (h.full b d hb hne).imp (fun h1 => by simpa using h1) fun ⟨t, h1, h2⟩ => ⟨t, ?_, h2⟩
+    rw [p.get_setObj_ne (ne h2)]; exact h1
+  · simp only [St.len_setObj] at ht
+    have ok := h.objs t ht
+    have hl' : ∀ l, l ∈ (p.get t).lenders → l < (p.setObj s o').objs.length ∧
+        (Alive (p.setObj s o') l → ∀ a, α t = .ptr a → Kept H F W.rest α l a) :=
+      fun l h1 => ⟨by simpa using (ok.lend l h1).1, fun h2 => (ok.lend l h1).2 (hal' l h2)⟩
+    by_cases e : t = s
+    · subst e; rw [p.get_setObj_same hs]
+      exact ⟨fun h1 => ⟨n, hn, himm h1⟩, fun _ _ ha => no ha, fun _ _ ha => no ha, fun l h1 => hl' l (hl l h1),
+        fun h1 => ⟨hop h1, fun _ ha => no ha⟩, fun _ h1 k hk => (by rw [htag h1] at hk; cases hk),
+        fun _ i w hw => (by rw [hslot] at hw; cases hw), fun h1 => ok.asked (hask h1)⟩
+    · rw [p.get_setObj_ne e]
+      exact ok.ghost rfl rfl rfl rfl rfl (hal' t) (by simp) (fun _ h => h) hl' ok.opened
+  · obtain ⟨h1, h2, h3, h4, h5⟩ := h.priv b hb
+    exact ⟨h1, h2, h3, h4, fun t ht e => by rw [p.get_setObj_ne (ne e)]; exact h5 t (by simpa using ht) e⟩
 
 end
 

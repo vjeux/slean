@@ -283,7 +283,7 @@ def oldOnly (c : Both) (s : Two) (js : List Instr) (u : Term) : List Instr → T
         | _ => none
       | _ => none
     | .isShared y => match lookup y s.p.env with
-      | some (.ref r) => if (s.p.get r).opened && s.apart r then some known else none
+      | some (.ref r) => if (s.p.get r).opened && s.apart r && isObject (s.p.get r) then some known else none
       | _ => none
     | .num k => if s.names.any (fun (n, u) => n == .num k && ty u == ty x) then some known else none
     | _ => none

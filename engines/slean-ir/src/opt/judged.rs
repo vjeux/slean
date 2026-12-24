@@ -248,6 +248,8 @@ mod tests {
                 untouched: vec![f == "M.read"],
                 c: false,
                 ret,
+                held: Vec::new(),
+                held_ret: false,
                 element: (f == "M.element").then_some(Element { array, default }),
                 counted: false,
             })
@@ -675,6 +677,8 @@ mod tests {
             Some(own::Sig {
                 params: vec![erased(1), param(2, false)],
                 untouched: vec![],
+                held: vec![],
+                held_ret: false,
                 c: false,
                 ret: IrType::Object,
                 element: None,

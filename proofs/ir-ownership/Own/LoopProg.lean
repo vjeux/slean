@@ -28,7 +28,7 @@ something else holds. -/
 theorem loops_safe (hP : ProgOk P) (hw : SameWorld P Q)
     (hc : ∀ f, Q.fns f = P.fns f ∨ ∃ cs old new loops, Changed P Q f cs old new loops)
     {n f H vs r F top W} (hpre : Pre P H F top W (P.sig f).params vs) (hl : (P.sig f).params.length = vs.length)
-    (hrun : Run Q n (.call f H vs) r) : r ≠ .bad ∧ ∀ H' v, r = .ok H' v → Post H F W H' v := by
+    (hrun : Run Q n (.call f H vs) r) : r ≠ .bad ∧ ∀ H' v, r = .ok H' v → Post H F W H' v ∧ HeldRet (P.sig f).held H' v := by
   obtain ⟨m, _, h⟩ := loops_ok hP hw hc hpre hl hrun
   exact safe hP h F top W hl hpre
 

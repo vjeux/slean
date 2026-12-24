@@ -17,20 +17,24 @@ theorem bind_env (h : Sat P H F top W gv α e p) {x w v} (hv : VRel H α p.objs.
   · rename_i e'; cases hy; subst e'; simpa using hv
   · rename_i e'; rw [upd_ne _ _ e']; exact h.env y w' hy
 
-/-- The object to be changed is the function's alone. -/
-theorem own1_ok (h : Sat P H F top W gv α e p) {x s} (hq : own1 p x = .ok s) :
-    (p.get s).opened = true ∧ ∃ a c, e x = .ptr a ∧ α s = .ptr a ∧ H a = some c ∧ c.count = 1 := by
+/-- What is to be changed is the function's alone. -/
+theorem own1_opened (h : Sat P H F top W gv α e p) {x s} (hq : own1 p x = .ok s) : (p.get s).opened = true ∧ e x = α s := by
   simp only [own1] at hq
   obtain ⟨w, h1, hq⟩ := bind_ok hq
   have hw := var_ok h h1
   split at hq
   · split at hq
-    · rename_i hop
-      cases hq
-      obtain ⟨a, c, ha, hc, h2, _⟩ := h.opened_one hop
-      exact ⟨hop, a, c, by rw [hw.2, ha], ha, hc, h2⟩
+    · rename_i hop; cases hq; exact ⟨hop, hw.2⟩
     · cases hq
   · cases hq
+
+/-- (The run finds an object there, or goes no further.) -/
+theorem own1_ok (h : Sat P H F top W gv α e p) {x s a} (hq : own1 p x = .ok s) (hx : e x = .ptr a) :
+    (p.get s).opened = true ∧ α s = .ptr a ∧ ∃ c, H a = some c ∧ c.count = 1 := by
+  obtain ⟨hop, h1⟩ := own1_opened h hq
+  have ha := h1.symm.trans hx
+  obtain ⟨c, hc, h2, _⟩ := h.opened_one hop ha
+  exact ⟨hop, ha, c, hc, h2⟩
 
 theorem lookup_filter {β} {l : List (Nat × β)} {i j w} (h : lookup j (l.filter (·.1 != i)) = some w) :
     j ≠ i ∧ lookup j l = some w := by
@@ -95,14 +99,14 @@ theorem set_ok (h : Sat P H F top W [] α e p) {x i y a c} (hq : step sigs find 
   obtain ⟨s, h1, hq⟩ := bind_ok hq
   obtain ⟨w, h2, hq⟩ := bind_ok hq
   cases hq
-  obtain ⟨hop, a', c', hx', ha, hc', _⟩ := own1_ok h h1
-  rw [hx] at hx'; cases hx'; rw [hc] at hc'; cases hc'
+  obtain ⟨hop, ha, c', hc', _⟩ := own1_ok h h1 hx
+  rw [hc] at hc'; cases hc'
   obtain ⟨s1, d1, f1, l1, o1⟩ := quiet_ok h
   have hop1 : ((tidy (noFlags p)).get s).opened = true := by rw [o1]; exact hop
   have hs := s1.opened_lt hop1
   have hw := arg_ok h h2
-  obtain ⟨b, d, hb, hd, _, hF, hown, _⟩ := s1.opened_one hop1
-  rw [ha] at hb; cases hb; rw [hc] at hd; cases hd
+  obtain ⟨d, hd, _, hF, hown, _⟩ := s1.opened_one hop1 ha
+  rw [hc] at hd; cases hd
   have aliveS : Alive (tidy (noFlags p)) s := .base (by simp [Obj.base, hown])
   have okS := s1.objs s hs
   generalize tidy (noFlags p) = p1 at *
@@ -133,13 +137,13 @@ theorem setTag_ok (h : Sat P H F top W [] α e p) {x k a c} (hq : step sigs find
   simp only [step] at hq
   obtain ⟨s, h1, hq⟩ := bind_ok hq
   cases hq
-  obtain ⟨hop, a', c', hx', ha, hc', _⟩ := own1_ok h h1
-  rw [hx] at hx'; cases hx'; rw [hc] at hc'; cases hc'
+  obtain ⟨hop, ha, c', hc', _⟩ := own1_ok h h1 hx
+  rw [hc] at hc'; cases hc'
   obtain ⟨s1, d1, f1, l1, o1⟩ := quiet_ok h
   have hop1 : ((tidy (noFlags p)).get s).opened = true := by rw [o1]; exact hop
   have hs := s1.opened_lt hop1
-  obtain ⟨b, d, hb, hd, _, hF, hown, _⟩ := s1.opened_one hop1
-  rw [ha] at hb; cases hb; rw [hc] at hd; cases hd
+  obtain ⟨d, hd, _, hF, hown, _⟩ := s1.opened_one hop1 ha
+  rw [hc] at hd; cases hd
   have aliveS : Alive (tidy (noFlags p)) s := .base (by simp [Obj.base, hown])
   have okS := s1.objs s hs
   generalize tidy (noFlags p) = p1 at *
@@ -215,11 +219,13 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {a c w} (hnp : ¬ W.priv a) (hc 
       · obtain ⟨d', h5, h6, _⟩ := fwd h2; exact .inr ⟨d', h5, h6.trans h4⟩
     refine ⟨ok.imm, fun h1 b hb => ?_, fun h1 b hb => prot b (ok.outer h1 b hb),
       fun l hl => ⟨(ok.lend l hl).1, fun h1 b hb => ((ok.lend l hl).2 h1 b hb).imp_right (prot b)⟩,
-      fun h1 => ?_, fun h1 h2 k hk => ?_, fun h1 i w hi => ?_⟩
+      fun h1 => ?_, fun h1 h2 k hk => ?_, fun h1 i w hi => ?_, ok.asked⟩
     · obtain ⟨d, h2, h3⟩ := ok.pers h1 b hb; obtain ⟨d', h4, h5, _⟩ := fwd h2; exact ⟨d', h4, h5.trans h3⟩
-    · obtain ⟨h2, b, d, h3, h4, h5, h6⟩ := ok.opened h1
+    · obtain ⟨h2, h3⟩ := ok.opened h1
+      refine ⟨h2, fun b hb => ?_⟩
+      obtain ⟨d, h4, h5, h6⟩ := h3 b hb
       obtain ⟨d', h7, h8, _, h9⟩ := fwd h4
-      exact ⟨h2, b, d', h3, h7, h8.trans h5, by rw [h9]; exact h6⟩
+      exact ⟨d', h7, h8.trans h5, by rw [h9]; exact h6⟩
     · obtain ⟨b, d, h3, h4, h5⟩ := ok.tag h1 h2 k hk
       obtain ⟨d', h7, _, h8, _⟩ := fwd h4
       exact ⟨b, d', h3, h7, h8.trans h5⟩
@@ -239,11 +245,10 @@ theorem sset_ok (h : Sat P H F top W [] α e p) {x k y a c n} (hq : step sigs fi
   simp only [step] at hq
   obtain ⟨s, h1, hq⟩ := bind_ok hq
   cases hq
-  obtain ⟨hop, a', _, hx', ha, _⟩ := own1_ok h h1
-  rw [hx] at hx'; cases hx'
+  obtain ⟨hop, ha, _⟩ := own1_ok h h1 hx
   refine ⟨F, nums_ok h (fun hp => ?_) hc⟩
-  obtain ⟨b, _, hb, _, _, _, _, _, hr, _⟩ := h.opened_one hop
-  rw [ha] at hb; cases hb; have := (h.priv a hp).2.1; omega
+  obtain ⟨_, _, _, _, _, _, hr, _⟩ := h.opened_one hop ha
+  have := (h.priv a hp).2.1; omega
 
 /-- What counting does, if the checker says yes. -/
 theorem inc_step (h : Sat P H F top W [] α e p) {x n} (hq : step sigs find p (.inc x n) = .ok q) :
@@ -358,12 +363,14 @@ theorem del_step (h : Sat P H F top W [] α e p) {x} (hq : step sigs find p (.de
     · split at hq
       · rename_i hop
         cases hq
-        obtain ⟨a, c, ha, hc, h2, _⟩ := h.opened_one hop
         obtain ⟨s1, d1, f1, l1, o1⟩ := quiet_ok h
-        obtain ⟨F1, s2, a2⟩ := free_ok s1 d1 f1 (s := s) (a := a) (by rw [o1]; exact hop) ha
-        refine ⟨fun m hm => (by rw [hx, ha] at hm; cases hm), fun b hb => ?_⟩
-        rw [hx, ha] at hb; cases hb
-        exact ⟨⟨c, hc, h2⟩, F1, s2, a2⟩
+        refine ⟨fun m hm => scalar_set s1 (.base ?_) (by rw [← hx, hm]) (fun _ h => by cases h) (by simp) (by simp) rfl (by simp) (by simp),
+          fun a ha => ?_⟩
+        · have := s1.opened_own (show ((tidy (noFlags p)).get s).opened = true by rw [o1]; exact hop)
+          simp [Obj.base, this]
+        · have ha' : α s = .ptr a := by rw [← hx, ha]
+          obtain ⟨c, hc, h2, _⟩ := h.opened_one hop ha'
+          exact ⟨⟨c, hc, h2⟩, free_ok s1 d1 f1 (s := s) (a := a) (by rw [o1]; exact hop) ha'⟩
       · cases hq
 
 end

@@ -88,7 +88,7 @@ theorem same_step (hc : Changed P Q me cs old new loops) (hr : RelX P s H H' e e
         obtain ⟨ys, e3⟩ := sameExpr_call hs
         subst e3
         have go := fun {M r1} (h1 : Run Q M (.call f H' (zs.map e'.arg)) r1) =>
-          sameCall hc.world hc.«local» hc.world_ok (c := bothFor me cs old new loops) hc.outside (fun f σ hf => hc.callees f σ (findSig_mem hf)) hr h h1
+          sameCall hc.world hc.«local» hc.world_ok (c := bothFor me cs old new loops) hc.outside (fun f σ hf => hc.callees f σ (findSig_mem hf)) hc.outsideHeld hr h h1
         subst e1
         cases hrun with
         | stop => exact stopped
@@ -143,43 +143,59 @@ theorem same_step (hc : Changed P Q me cs old new loops) (hr : RelX P s H H' e e
   | set x i y =>
     cases j with
     | set v i' z =>
-      obtain ⟨e1, a, d, fs, hx, hv, hH, h1, hH', hl, h2⟩ := sameSet hr h
+      obtain ⟨e1, hv, h2⟩ := sameSet hr h
       subst e1
       cases hrun with
       | stop => exact stopped
-      | set hv' hc' _ hi hrun =>
-        rw [hv] at hv'; cases hv'; rw [hH'] at hc'; cases hc'
+      | set hx hc' _ hi hrun =>
+        rw [hv] at hx
+        obtain ⟨d, fs, hH, h1, hH', hl, h2⟩ := h2 _ hx
+        rw [hH'] at hc'; cases hc'
         exact via (ih _ _ _ _ (h2 (by simpa [hl] using hi)) hrun) fun m h6 => .set hx hH h1 (by simpa [hl] using hi) h6
-      | setBad hv' hc' => rw [hv] at hv'; cases hv'; exact (hc' _ hH' h1).elim
+      | setBad hx hc' =>
+        rw [hv] at hx
+        obtain ⟨_, _, _, h1, hH', _⟩ := h2 _ hx
+        exact (hc' _ hH' h1).elim
       | setConfused h3 =>
-        have := h3 a _ hv hH'
-        exact ⟨0, Nat.le_refl _, .setConfused fun a' c' hx' hc' => by
-          rw [hx] at hx'; cases hx'; rw [hH] at hc'; cases hc'; simp only at this; omega⟩
+        exact ⟨0, Nat.le_refl _, .setConfused fun a c hx hc' => by
+          obtain ⟨d, fs, hH, _, hH', hl, _⟩ := h2 _ hx
+          have := h3 a _ (by rw [hv, hx]) hH'
+          rw [hH] at hc'; cases hc'; simp only at this; omega⟩
     | _ => exact (hbad rfl h).elim
   | setTag x k =>
     cases j with
     | setTag v k' =>
-      obtain ⟨e1, a, d, fs, hx, hv, hH, h1, hH', h2⟩ := sameTag hr h
+      obtain ⟨e1, hv, h2⟩ := sameTag hr h
       subst e1
       cases hrun with
       | stop => exact stopped
-      | setTag hv' hc' _ hrun =>
-        rw [hv] at hv'; cases hv'; rw [hH'] at hc'; cases hc'
+      | setTag hx hc' _ hrun =>
+        rw [hv] at hx
+        obtain ⟨d, fs, hH, h1, hH', h2⟩ := h2 _ hx
+        rw [hH'] at hc'; cases hc'
         exact via (ih _ _ _ _ h2 hrun) fun m h6 => .setTag hx hH h1 h6
-      | setTagBad hv' hc' => rw [hv] at hv'; cases hv'; exact (hc' _ hH' h1).elim
+      | setTagBad hx hc' =>
+        rw [hv] at hx
+        obtain ⟨_, _, _, h1, hH', _⟩ := h2 _ hx
+        exact (hc' _ hH' h1).elim
     | _ => exact (hbad rfl h).elim
   | sset x k y =>
     cases j with
     | sset v k' z =>
-      obtain ⟨e1, hz, a, d, fs, hx, hv, hH, h1, hH', h2⟩ := sameNum hr h
+      obtain ⟨e1, hz, hv, h2⟩ := sameNum hr h
       subst e1
       cases hrun with
       | stop => exact stopped
-      | sset hv' hc' _ hn hrun =>
-        rw [hv] at hv'; cases hv'; rw [hH'] at hc'; cases hc'
+      | sset hx hc' _ hn hrun =>
+        rw [hv] at hx
+        obtain ⟨d, fs, hH, h1, hH', h2⟩ := h2 _ hx
+        rw [hH'] at hc'; cases hc'
         rw [hz] at hn
         exact via (ih _ _ _ _ (h2 _ hn) hrun) fun m h6 => .sset hx hH h1 hn h6
-      | ssetBad hv' hc' => rw [hv] at hv'; cases hv'; exact (hc' _ hH' h1).elim
+      | ssetBad hx hc' =>
+        rw [hv] at hx
+        obtain ⟨_, _, _, h1, hH', _⟩ := h2 _ hx
+        exact (hc' _ hH' h1).elim
       | ssetConfused hn => rw [hz] at hn; exact ⟨0, Nat.le_refl _, .ssetConfused hn⟩
     | _ => exact (hbad rfl h).elim
   | dec x k =>

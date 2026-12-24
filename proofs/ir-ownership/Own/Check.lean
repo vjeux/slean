@@ -27,8 +27,9 @@ structure Obj where
   persistent : Bool := false
   /-- A tagged scalar after all. -/
   immediate : Bool := false
-  /-- It has one reference, the function's; the fields `masked` are lent to the function, which holds
-  the references in them itself. -/
+  /-- If it is an object, it has one reference, the function's, and the fields `masked` are lent to the function, which holds
+  the references in them itself. (It may be a tagged scalar only where neither its tag nor a field is known: what a function is
+  given, or a call returns, held once.) -/
   opened : Bool := false
   masked : List Nat := []
   tag : Option Kind := none
@@ -38,6 +39,8 @@ structure Obj where
   untouched : Bool := false
   /-- Its place in that frame, if it is there: the variable it was made for. -/
   place : Option Nat := none
+  /-- It has been asked whether it is shared, so it is an object, no tagged scalar. -/
+  asked : Bool := false
   deriving DecidableEq, Repr, Inhabited
 
 structure St where
@@ -140,6 +143,10 @@ def closeV (p : St) : Val → R St
   | .ref s => close (fuel p) p s
   | _ => .ok p
 
+/-- Whether it is certain that it is an object, no tagged scalar: its tag is known, or a field, or it was asked whether it is
+shared. -/
+def isObject (o : Obj) : Bool := !o.immediate && (o.asked || o.tag.isSome || !o.slots.isEmpty)
+
 /-- The fields of `s` known to hold something that is there, each once. -/
 def liveSlots (p : St) (s : Nat) : List (Nat × Val) :=
   let rec go : List Nat → List (Nat × Val) → List (Nat × Val)
@@ -212,6 +219,18 @@ def looseArgs : List Param → List Val → List Val
   | p :: ps, w :: ws => if p.obj && p.borrow && !p.untouched then w :: looseArgs ps ws else looseArgs ps ws
   | _, _ => []
 
+/-- The arguments given to parameters that take them held once. -/
+def heldArgs : List Param → List Val → List Val
+  | p :: ps, w :: ws => if p.obj && !p.borrow && p.held then w :: heldArgs ps ws else heldArgs ps ws
+  | _, _ => []
+
+/-- Whether `w` may go where something held once is asked for: a tagged scalar, or an object whose one reference the function
+holds. -/
+def heldOnce (p : St) : Val → Bool
+  | .imm _ => true
+  | .ref s => (p.get s).opened || (p.get s).immediate
+  | _ => false
+
 /-- Whether the function has promised to leave the object `w` untouched. -/
 def promised (p : St) : Val → Bool
   | .ref s => (p.get s).untouched && !(p.get s).immediate
@@ -227,6 +246,8 @@ def call (p : St) (σ : Sig) (ys : List Arg) : R St := do
   if σ.params.length ≠ ys.length then .error "called with another number of arguments"
   if (looseArgs σ.params vs).any (promised p) then
     .error "what is to be left untouched is given to one that does not promise it"
+  if !(heldArgs σ.params vs).all (heldOnce p) then
+    .error "what is given to be held once may be held by something else"
   let p := noFlags p
   let p ← closeAll p (borrowedArgs σ.params vs)
   let p ← consumeAll p (ownedArgs σ.params vs)
@@ -349,7 +370,7 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
       let ks := heldStill p q σ (← args p ys)
       if (List.range q.objs.length).any fun s => inFrame q s && !(q.get s).opened && !ks.contains s then
         .error "an object of the frame is given with something of its own to one that may keep that"
-      .ok (result (reopen q ks) obj { own := 1 })
+      .ok (result (reopen q ks) obj (if σ.held then { own := 1, opened := true } else { own := 1 }))
   -- one that holds nothing may be made once, and never counted
   | .pap _ [] => .ok (p.push { own := 1 }, .ref p.objs.length)
   | .pap _ ys => do
@@ -369,8 +390,7 @@ def expr (sigs : List (String × Sig)) (find : String → List (String × Sig) �
       if (p.get s).immediate then .error s!"a tagged scalar is asked whether it is shared"
       else if (p.get s).untouched then .error s!"x_{x} is asked whether it is shared, and it is to be left untouched"
       else if !alive p s then .error s!"x_{x} is read after it may have been freed"
-      else if (p.get s).opened then .ok (p, .imm (some 0))
-      else .ok (p, .flag s)
+      else .ok (p.setObj s { p.get s with asked := true }, if (p.get s).opened then .imm (some 0) else .flag s)
     | _ => .error s!"x_{x}, not an object, is asked whether it is shared"
 
 /-- The object `x` holds, which may be changed: the function holds the one reference to it. -/

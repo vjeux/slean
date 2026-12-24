@@ -29,7 +29,9 @@ const EXPECTED: [&str; 3] = [
 /// The IR of known bugs (`proofs/ir-ownership/<name>-before.dump`), the function each is in and what is
 /// wrong with it: refused for another reason, the bug itself may be accepted.
 ///
-/// The first four and `flag` are refused at the fault. `threads` is only refused: what was wrong is a flag of the
+/// The first two are of an analysis that is gone, which took a value for held once that was not: its search over the
+/// calls ended after eight rounds, and what it knew of eight constructors it took for all of them. The first
+/// four and `flag` are refused at the fault. `threads` is only refused: what was wrong is a flag of the
 /// whole module (it had one thread, so the lowering skipped counts), not an instruction, and every
 /// function of it that counts references gets the same answer. A lowering that skips a count again
 /// has to write it down on the instruction. `flag` is written by hand: it asks whether an object is
@@ -39,11 +41,15 @@ const EXPECTED: [&str; 3] = [
 /// is gone (spec 015 FR25). `constant`, by hand too, gives a constant away without counting it, just in time, where that is
 /// an object that the interpreter holds; the same in an object file is right, and stands with the fixed one.
 const BUGS: [(&str, &str, &str); 10] = [
-    ("chain", "a04", "is claimed to be unique, returned"),
+    (
+        "chain",
+        "a04",
+        "is returned to be held once, and something else may hold it",
+    ),
     (
         "many",
         "f._slean_uniq",
-        "is claimed to be unique, given to upd",
+        "is given to upd._slean_uniq to be held once",
     ),
     ("turn", "f", "by a jump that ends the frame"),
     (
@@ -240,6 +246,8 @@ struct Tied {
     /// How often the loops' check was asked, and how often it said yes.
     loops: usize,
     loops_yes: usize,
+    /// Functions that both the first check and the proved one refuse, for a promise put in on purpose.
+    refused: usize,
 }
 
 impl std::iter::Sum for Tied {
@@ -251,6 +259,7 @@ impl std::iter::Sum for Tied {
             both: a.both + b.both,
             loops: a.loops + b.loops,
             loops_yes: a.loops_yes + b.loops_yes,
+            refused: a.refused + b.refused,
         })
     }
 }
@@ -279,6 +288,10 @@ fn tied(out: &str) -> Result<Tied, String> {
     let &[loops, loops_yes, _, _, different3] = third.as_slice() else {
         return Err(format!("no comparison of the loops' check:\n{out}"));
     };
+    let fourth = numbers("promises: ").unwrap_or_else(|| vec![0; 2]);
+    let &[refused, _] = fourth.as_slice() else {
+        return Err(format!("no comparison of the promises:\n{out}"));
+    };
     if different + different2 + different3 > 0 {
         return Err(format!(
             "slean's checks and the proved ones differ on {different} functions, the second on {different2}, \
@@ -293,6 +306,7 @@ fn tied(out: &str) -> Result<Tied, String> {
         both,
         loops,
         loops_yes,
+        refused,
     })
 }
 
@@ -391,6 +405,26 @@ fn passes_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, 
         "{changed} functions reuse a cell and {unpacked} unpack a loop; the two versions of the checks agree on \
          {} and {} damaged copies, {} and {} accepted",
         t.asked, t.loops, t.both, t.loops_yes
+    ))
+}
+
+/// The fewest promises put in on purpose in `Init` that are right, and that are wrong (39,193 and 39,797 when this was
+/// written): that a function takes or returns something held once, or that one it calls does. With fewer, or with none of
+/// one kind, the comparison would say little of the rules they need.
+const PROMISES: [usize; 2] = [20_000, 20_000];
+
+/// The comparison of the checks on functions with promises put in on purpose: each that slean refuses, the proved check
+/// has to refuse too.
+fn promises_as_expected(t: Result<Tied, String>) -> Result<String, String> {
+    let t = t?;
+    if t.yes < PROMISES[0] || t.refused < PROMISES[1] || t.yes + t.refused != t.functions {
+        return Err(format!(
+            "of the promises put in on purpose the wrong number is accepted or refused: {t:?}"
+        ));
+    }
+    Ok(format!(
+        "{} promises that something is held once, put in on purpose: the two versions accept {} and refuse {}",
+        t.functions, t.yes, t.refused
     ))
 }
 
@@ -502,11 +536,13 @@ pub fn run(stock: &Path) -> Result<(), String> {
     for (name, path) in [("lib", "lib"), ("exe", "exe"), ("jit", "jit")] {
         let dump = dir.join(format!("{name}.dump"));
         let damage = dir.join(format!("{name}.damage"));
+        let promises = dir.join(format!("{name}.promises"));
         let mut cmd = Command::new(target.join("release").join("slean-ir"));
         let jit = dir.join(format!("{name}.log"));
         let mut log = format!("ir-dump={},jit={}", dump.display(), jit.display());
         if path == "exe" {
             log += &format!(",ir-damage={}", damage.display());
+            log += &format!(",ir-promises={}", promises.display());
         }
         cmd.args(["lower", path, "Init"])
             .env("LEAN_SYSROOT", stock)
@@ -540,9 +576,15 @@ pub fn run(stock: &Path) -> Result<(), String> {
             Err(e) => red.push(e),
         }
         if path == "exe" {
-            match passes_as_expected(&damage, tie(&checkers, &damage, &dir)) {
-                Ok(told) => println!("ir-ownership: {told}"),
-                Err(e) => red.push(e),
+            let compared = [
+                passes_as_expected(&damage, tie(&checkers, &damage, &dir)),
+                promises_as_expected(tie(&checkers, &promises, &dir)),
+            ];
+            for c in compared {
+                match c {
+                    Ok(told) => println!("ir-ownership: {told}"),
+                    Err(e) => red.push(e),
+                }
             }
         }
     }
@@ -653,6 +695,21 @@ mod tests {
             assert!(expected(REUSES, LOOPS, Ok(accepts)).is_err());
         }
         let _ = std::fs::remove_file(&file);
+
+        // promises put in on purpose: enough right ones and wrong ones, and none that only slean refuses
+        let promises = |yes: usize, refused: usize, no: usize| {
+            promises_as_expected(tied(&format!(
+                "{} functions: {yes} yes, {no} no, 0 not in the proof; 0 differ\n\
+                 promises: {refused} refused by both, 1 with another reason\n",
+                yes + no
+            )))
+        };
+        let [right, wrong] = PROMISES;
+        assert!(promises(right, wrong, wrong).is_ok());
+        assert!(promises(right - 1, wrong, wrong).is_err());
+        assert!(promises(right, wrong - 1, wrong - 1).is_err());
+        assert!(promises(right, wrong, wrong + 1).is_err());
+        assert!(promises_as_expected(tied(&out(0, 0, 0))).is_err());
     }
 
     /// spec 048 FR4: a log is compared whole when it is compared in parts.

@@ -999,10 +999,10 @@ pub struct Shapes {
 
 impl Shapes {
     /// For the check, given the function's parameters and what it promises.
-    fn state(&self, params: &[Param], untouched: &[bool]) -> Option<State> {
+    fn state(&self, params: &[Param], untouched: &[bool], held: &[bool]) -> Option<State> {
         let mut parts = Vec::new();
         self.of.iter().for_each(|h| h.parts(&mut parts));
-        State::new(params, untouched, &parts, &self.vars)
+        State::new(params, untouched, held, &parts, &self.vars)
     }
 
     /// As the comparison with Lean's check reads it.
@@ -1054,7 +1054,8 @@ impl Unpacked {
         c_alone: &dyn Fn(&Name) -> bool,
     ) -> Result<(), String> {
         let untouched = sigs(old.name()).map_or(Vec::new(), |s| s.untouched);
-        let state = (state.state(old.params(), &untouched)).ok_or("other state")?;
+        let held = sigs(old.name()).map_or(Vec::new(), |s| s.held);
+        let state = (state.state(old.params(), &untouched, &held)).ok_or("other state")?;
         own::same_loops(old, new, &[(self.copy, state)], sigs, c_alone)
     }
 }

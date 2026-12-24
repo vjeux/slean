@@ -13,7 +13,7 @@ use slean_base::hash::table::by_key;
 
 use crate::name::Name;
 use crate::opt::loops::{Shapes, Unpacked};
-use crate::opt::own::Sigs;
+use crate::opt::own::{Sig, Sigs};
 use crate::opt::reuse::{Reused, Waiting, join_numbers, second_check};
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, ExternEntry, FnBody, Instr, IrType, LitVal, Param, Terminal,
@@ -109,17 +109,28 @@ impl Out {
         ys.iter().for_each(|y| self.arg(y));
     }
 
-    /// Each parameter: taken (`o`), borrowed (`b`), or left untouched as `untouched` says (`u`).
-    fn params(&mut self, ps: &[Param], untouched: &[bool]) {
+    /// Each parameter, as `sig` promises: taken (`o`), and held once (`h`), borrowed (`b`), and left untouched (`u`).
+    fn params(&mut self, ps: &[Param], sig: Option<&Sig>) {
+        let is =
+            |of: fn(&Sig) -> &Vec<bool>, k: usize| sig.is_some_and(|s| of(s).get(k) == Some(&true));
         self.t(ps.len());
         for (k, p) in ps.iter().enumerate() {
             self.t(p.x);
-            self.t(match (p.borrow, untouched.get(k)) {
-                (true, Some(true)) => "u",
-                (true, _) => "b",
-                (false, _) => "o",
+            self.t(match p.borrow {
+                true if is(|s| &s.untouched, k) => "u",
+                true => "b",
+                false if is(|s| &s.held, k) => "h",
+                false => "o",
             });
             self.ty(&p.ty);
+        }
+    }
+
+    /// The type of a result, and whether `sig` promises it held once.
+    fn ret(&mut self, t: &IrType, sig: Option<&Sig>) {
+        self.ty(t);
+        if sig.is_some_and(|s| s.held_ret) {
+            self.t("held");
         }
     }
 
@@ -222,7 +233,7 @@ impl Out {
                 Instr::Jdecl(j, ps, jb) => {
                     self.t("block");
                     self.t(j);
-                    self.params(ps, &[]);
+                    self.params(ps, None);
                     self.body(jb);
                 }
                 Instr::Set(x, i, y) => {
@@ -337,6 +348,68 @@ pub(super) fn lines(
     let own = verdict(d, notes, sigs).replace('\n', " ");
     format!("{}\nown {own}\n", line(d, path, notes, env, sigs))
 }
+
+/// `d` with promises put in on purpose, and what the ownership checker says of each (spec 048 FR4): that `d` takes what it
+/// takes held once, or returns its result so, and the same of the functions that it calls. Some of them are right. A wrong one
+/// the check in Lean has to refuse too: for that the line after it has the states that hold without the promise.
+pub(super) fn promised(
+    d: &Decl,
+    path: Path,
+    notes: &Notes,
+    env: &dyn super::JitEnv,
+    sigs: &Sigs,
+) -> String {
+    let frame = notes.stack.iter().copied().collect();
+    let Ok(without) = crate::opt::own::certify(d, &frame, sigs) else {
+        return String::new();
+    };
+    // (what C's code takes and returns is held as it may be, and nobody can promise it)
+    let own = |f: &Name| matches!(env.body(f).as_deref(), Some(Decl::Fdecl { .. }));
+    let object = |t: &IrType| matches!(t, IrType::Object | IrType::TObject);
+    let owned = |p: &Param| !p.borrow && object(&p.ty);
+    let me = d.name();
+    let mut called = Vec::new();
+    if let Decl::Fdecl { body, .. } = d {
+        body.callees(&mut called);
+    }
+    called.sort_by_cached_key(|f| f.to_string());
+    called.dedup();
+    called.retain(|f| own(f));
+    let mut out = String::new();
+    let mut with = |takes: &dyn Fn(&Name) -> bool, returns: &dyn Fn(&Name) -> bool| {
+        let sigs = |f: &Name| {
+            let mut s = sigs(f)?;
+            if takes(f) {
+                s.held = s.params.iter().map(owned).collect();
+            }
+            s.held_ret = returns(f) && object(&s.ret);
+            Some(s)
+        };
+        let l = lines(d, path, notes, env, &sigs);
+        out += &l;
+        if l.contains("\nown no ") {
+            out += &format!("with {without}\n");
+        }
+    };
+    let none = |_: &Name| false;
+    let takes = |f: &Name| sigs(f).is_some_and(|s| s.params.iter().any(owned));
+    if takes(me) {
+        with(&|f| f == me, &none);
+    }
+    if sigs(me).is_some_and(|s| object(&s.ret)) {
+        with(&none, &|f| f == me);
+        if !called.is_empty() {
+            with(&none, &|f| f == me || own(f));
+        }
+    }
+    for g in called.iter().filter(|g| takes(g)).take(PROMISES) {
+        with(&|f| f == g, &none);
+    }
+    out
+}
+
+/// Of how many functions that one calls [`promised`] says that they take what they take held once.
+const PROMISES: usize = 3;
 
 /// `old`, and what both checks say of `new`, made of it, and of copies of that damaged on purpose
 /// ([`super::damage`]), for the checks in Lean to say the same of each (spec 048 FR4).
@@ -478,7 +551,6 @@ pub(super) fn damaged_loop(
 /// The line for `d`, compiled on `path` with `notes`; `env` has its callees (a constant's body says what it holds,
 /// unless an initializer sets it), and `sigs` says what each promises.
 fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sigs) -> String {
-    let untouched = |f: &Name| sigs(f).map_or(Vec::new(), |s| s.untouched);
     let Decl::Fdecl {
         name,
         params,
@@ -496,8 +568,9 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sig
         Path::Jit => "jit",
     });
     o.word(&name.to_string());
-    o.params(params, &untouched(name));
-    o.ty(ty);
+    let sig = sigs(name);
+    o.params(params, sig.as_ref());
+    o.ret(ty, sig.as_ref());
     o.t("notes");
     // (whether counts are kept as if the program had one thread: never; the IR of a known bug has 1)
     o.t(0);
@@ -532,10 +605,11 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sig
                     Decl::Fdecl { .. } => "code",
                     Decl::Extern { .. } => "extern",
                 });
-                o.params(g.params(), &untouched(f));
+                let sig = sigs(f);
+                o.params(g.params(), sig.as_ref());
                 match &*g {
                     Decl::Fdecl { ty, .. } => {
-                        o.ty(ty);
+                        o.ret(ty, sig.as_ref());
                         // what a constant is known to be, as register returns take it
                         let c = env
                             .constant(f)
