@@ -568,6 +568,9 @@ mod tests {
         let words = CtorInfo { usize: 1, ..pair() };
         let literal = |n| Expr::Lit(LitVal::Num(Nat::Small(n)), LitObj::default());
         assert_eq!(with(instr(8, UInt8, literal(255)), ret(1)), Ok(()));
+        let small = with(instr(8, Tagged, literal((1 << 63) - 1)), ret(1));
+        assert_eq!(small, Ok(()));
+        let big = Expr::Lit(LitVal::Num(Nat::Big(vec![0, 1])), LitObj::default());
         let closure = |n: usize| Expr::Pap(Name::from_dotted("M.two"), vec![Arg::Erased; n]);
         for (wrong, why) in [
             (set(7, Expr::Proj(0, 1)), "x_7 is bound twice"),
@@ -581,6 +584,8 @@ mod tests {
             (instr(8, Object, Expr::Unbox(1)), "it is none"),
             (instr(8, UInt8, literal(256)), "it is none"),
             (instr(8, UInt32, literal(1 << 32)), "it is none"),
+            (instr(8, Tagged, literal(1 << 63)), "it is none"),
+            (instr(8, Tagged, big), "it is none"),
             (
                 instr(8, USize, Expr::Ctor(words.clone(), vec![])),
                 "it is none",

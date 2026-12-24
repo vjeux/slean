@@ -211,6 +211,8 @@ impl Fit<'_, '_> {
                     IrType::UInt16 => most(16),
                     IrType::UInt32 => most(32),
                     IrType::UInt64 | IrType::USize => n.to_u64().is_some(),
+                    // (a larger one is an object)
+                    IrType::Tagged => most(63),
                     _ => true,
                 }
             }
