@@ -77,17 +77,21 @@ fn restore_and_rethrow(c: &[Obj], e: Obj) -> Obj {
     })
 }
 
-/// `do restoreState s; pure a` over captures `[inst, backtrack, s]`.
-fn restore_then_pure(c: &[Obj], a: Obj) -> Obj {
+/// `do restoreState s; end a` over captures `[inst, backtrack, s]`; `end`: `pure`, or `return` inside of a `try`.
+fn restore_then(c: &[Obj], end: fn(&Dict, Obj) -> Obj, a: Obj) -> Obj {
     let d = Dict::of(&c[0]);
     let x = Backtrack::of(&c[1]).restore_state(c[2].clone());
-    seq(&d, x, vec![c[0].clone(), a], |c| {
-        Dict::of(&c[0]).pure(c[1].clone())
+    seq(&d, x, vec![c[0].clone(), a], move |c| {
+        end(&Dict::of(&c[0]), c[1].clone())
     })
 }
 
+fn none() -> Obj {
+    lean_types::Option::<Obj>::none().into_obj()
+}
+
 /// `Lean.commitWhenSome? x?`: `x?`, restoring the saved state when it answers `none` or throws
-/// (the exception rethrown).
+/// (the exception rethrown). `try match (← x?) with | some a => return some a | none => …; return none catch ex => …; throw ex`.
 #[lean_obj::lean_export("Lean.commitWhenSome?", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn commit_when_some_q(
     inst_monad: Monad<Obj>,
@@ -109,16 +113,27 @@ pub fn commit_when_some_q(
             c[3].take(),
             vec![c[0].clone(), c[1].clone(), s.clone()],
             |c, r| match lean_types::Option::<Obj>::cast_ref(&r).get() {
-                Some(a) => Dict::of(&c[0]).pure(lean_types::Option::some(a.clone()).into_obj()),
-                None => restore_then_pure(c, lean_types::Option::<Obj>::none().into_obj()),
+                Some(_) => Dict::of(&c[0]).returns(r),
+                None => restore_then(c, Dict::returns, none()),
             },
         );
         let caps = vec![c[0].clone(), c[1].clone(), c[2].clone(), s];
-        Except::of(&c[2]).try_catch(body, caps, restore_and_rethrow)
+        let x = Except::of(&c[2]).try_catch(body, caps, |c, e| {
+            let d = Dict::of(&c[0]);
+            let x = Backtrack::of(&c[1]).restore_state(c[3].clone());
+            seq(&d, x, vec![c[0].clone(), c[2].clone(), e], |c| {
+                // (the handler goes on where the monad does, after a `throw`)
+                let thrown = Except::of(&c[1]).throw(c[2].clone());
+                Dict::of(&c[0]).bind_with(thrown, vec![c[0].clone()], |c, r| {
+                    Dict::of(&c[0]).falls_through(r)
+                })
+            })
+        });
+        d.after_try(x)
     })
 }
 
-/// `Lean.commitWhenSomeNoEx? x?`: `commitWhenSome? x?`, an exception answering `none`.
+/// `Lean.commitWhenSomeNoEx? x?`: `try commitWhenSome? x? catch _ => return none`.
 #[lean_obj::lean_export("Lean.commitWhenSomeNoEx?", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn commit_when_some_no_ex_q(
     inst_monad: Monad<Obj>,
@@ -126,12 +141,12 @@ pub fn commit_when_some_no_ex_q(
     inst_except: MonadExcept<Obj>,
     x: Obj,
 ) -> Obj {
+    let d = Dict::new(&inst_monad);
     let ex = Except::of(inst_except.as_obj());
-    let inst = inst_monad.as_obj().clone();
-    let body = commit_when_some_q(inst_monad, inst_backtrack, inst_except, x);
-    ex.try_catch(body, vec![inst], |c, _| {
-        Dict::of(&c[0]).pure(lean_types::Option::<Obj>::none().into_obj())
-    })
+    let x = commit_when_some_q(inst_monad, inst_backtrack, inst_except, x);
+    let body = d.bind_with(x, vec![d.inst()], |c, r| Dict::of(&c[0]).falls_through(r));
+    let x = ex.try_catch(body, vec![d.inst()], |c, _| Dict::of(&c[0]).returns(none()));
+    d.after_try(x)
 }
 
 /// `Lean.commitWhen x`: `x`, restoring the saved state when it answers `false` or throws (the
@@ -160,7 +175,7 @@ pub fn commit_when(
                 if b.unbox() == Some(1) {
                     Dict::of(&c[0]).pure(Obj::boxed(1))
                 } else {
-                    restore_then_pure(c, Obj::boxed(0))
+                    restore_then(c, Dict::pure, Obj::boxed(0))
                 }
             },
         );
@@ -206,7 +221,7 @@ pub fn without_modifying_state(
     let try_finally = inst_finally.try_finally_prime().clone();
     let caps = vec![d.inst(), inst_backtrack.into_obj(), try_finally, x];
     d.bind_with(save, caps, |c, s| {
-        // `tryFinally x f := do let (a, _) ← tryFinally' x (fun _ => f); pure a`.
+        // `tryFinally x f := (·.1) <$> tryFinally' x (fun _ => f)`.
         let f = Closure::from_fn_with(vec![c[1].take(), s], 1, |c, _| {
             Backtrack::of(&c[0]).restore_state(c[1].take())
         });
@@ -216,14 +231,13 @@ pub fn without_modifying_state(
             c[3].take(),
             f.into_obj(),
         );
-        Dict::of(&c[0]).bind_with(r, vec![c[0].clone()], |c, p| {
-            Dict::of(&c[0]).pure(lean_types::Prod::<Obj, Obj>::cast_ref(&p).fst().clone())
-        })
+        let first = |p: Obj| lean_types::Prod::<Obj, Obj>::cast_ref(&p).fst().clone();
+        Dict::of(&c[0]).map(first, r)
     })
 }
 
-/// `Lean.observing? x`: `some <$> x`, restoring the saved state and answering `none` when it
-/// throws.
+/// `Lean.observing? x`: `some (← x)`, restoring the saved state and answering `none` when it
+/// throws: `try x catch _ => restoreState s; return none`.
 #[lean_obj::lean_export("Lean.observing?", erased = [0, 1, 2, 3], red_arg(x4, x5, x6, x7))]
 pub fn observing_q(
     inst_monad: Monad<Obj>,
@@ -241,13 +255,16 @@ pub fn observing_q(
     ];
     d.bind_with(save, caps, |c, s| {
         let d = Dict::of(&c[0]);
-        let body = d.bind_with(c[3].take(), vec![c[0].clone()], |c, a| {
+        let some = d.bind_with(c[3].take(), vec![c[0].clone()], |c, a| {
             Dict::of(&c[0]).pure(lean_types::Option::some(a).into_obj())
         });
+        let body = d.bind_with(some, vec![c[0].clone()], |c, r| {
+            Dict::of(&c[0]).falls_through(r)
+        });
         let caps = vec![c[0].clone(), c[1].take(), s];
-        Except::of(&c[2]).try_catch(body, caps, |c, _| {
-            restore_then_pure(c, lean_types::Option::<Obj>::none().into_obj())
-        })
+        let x =
+            Except::of(&c[2]).try_catch(body, caps, |c, _| restore_then(c, Dict::returns, none()));
+        d.after_try(x)
     })
 }
 
