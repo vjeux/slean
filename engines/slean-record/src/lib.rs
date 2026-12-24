@@ -972,6 +972,13 @@ fn task_enter(token: usize) {
     }
 }
 
+/// The number of the frame that a task carries.
+pub(crate) fn number_of(token: usize) -> Option<u64> {
+    let frames = TASK_FRAMES.lock().unwrap_or_else(|e| e.into_inner());
+    let frame = frames.get(token.checked_sub(1)?)?.as_ref()?;
+    Some(frame.1)
+}
+
 fn task_exit(token: usize) {
     let had = TASK_FRAMES
         .lock()
@@ -1578,6 +1585,23 @@ pub fn wrote(read: Read) {
         let c = c.borrow();
         if let Some(frame) = c.last() {
             frame.0.lock().unwrap().mark_written(read);
+        }
+    });
+}
+
+/// What the current frame [`wrote`] there is undone: a later read is one of its dependencies again.
+pub(crate) fn unwrote(read: Read) {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        if let Some(frame) = c.last() {
+            let mut st = frame.0.lock().unwrap();
+            st.writes.retain(|w| *w != read);
+            if let std::collections::hash_map::Entry::Occupied(mut m) = st.marks.entry(read) {
+                *m.get_mut() &= !WRITTEN;
+                if *m.get() == 0 {
+                    m.remove();
+                }
+            }
         }
     });
 }

@@ -2,6 +2,7 @@
 //! code reads and writes them. A cell that the command being elaborated did not make itself (a cache or
 //! a registry an initializer made, one another command left in an extension's state) holds what
 //! others put there: a read of it is a read of what they did, and whoever reads it later sees a write.
+//! So does every other object with a state of its own ([`Stateful`]).
 //!
 //! Compiled code reaches a cell only through `lean_st_ref_get`, `_take`, `_put` and `_swap`, which
 //! tell of a cell that is persistent or shared between threads: any other is its thread's own work.
@@ -10,7 +11,8 @@
 //! but a write to a persistent cell, and a port that keeps a cell of its own calls the compiled
 //! code's functions in [`crate::task_reads::by_ports`]. Without hooks, each costs one load.
 
-use crate::lean::{b_lean_obj_arg, lean_is_persistent, lean_object};
+use crate::frame::{AsObj as _, Borrowed};
+use crate::lean::{LeanTask, b_lean_obj_arg, lean_is_persistent, lean_object, lean_ptr_tag};
 use crate::object::ref_maybe_mt;
 use slean_base::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -22,8 +24,26 @@ pub struct Hooks {
     /// The cell was written; whether it is one of the builtin initializers' ([`crate::session`]'s
     /// global cells: the registries slean's ports read).
     pub written: fn(usize, bool),
-    /// The cell becomes shared between threads.
+    /// The cell becomes shared between threads, or a [`Stateful`] is made.
     pub shared: fn(usize),
+    /// Which state it's in is about to be asked for; a task's only while it hasn't ended.
+    pub asked: fn(Stateful),
+    /// It's in another state.
+    pub changed: fn(Stateful),
+    /// It's a lock that was taken (`true`) or freed.
+    pub lock: fn(Stateful, bool),
+}
+
+/// An object that commands can keep and change besides cells: a promise, known by its task, which is what those have
+/// who wait for it; a task, which another command may cancel; a lock; a SAT solver.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stateful {
+    pub address: usize,
+    /// Whether it's persistent, as what an initializer makes is.
+    pub persistent: bool,
+    pub task: bool,
+    /// The context it was made in, for a task that hasn't ended ([`crate::task_context`]; 0: none, or not known).
+    pub context: usize,
 }
 
 static HOOKS: OnceLock<Hooks> = OnceLock::new();
@@ -84,6 +104,48 @@ pub(crate) unsafe fn written(r: b_lean_obj_arg, quiet: bool) {
 pub(crate) fn shared(r: *mut lean_object) {
     if let Some(hooks) = HOOKS.get() {
         (hooks.shared)(r as usize);
+    }
+}
+
+/// `o` as the hooks are told of it.
+fn stateful(o: Borrowed<'_>) -> Stateful {
+    let o = o.obj();
+    // SAFETY: a live object, borrowed.
+    let (persistent, task) = unsafe { (lean_is_persistent(o), lean_ptr_tag(o) == LeanTask as u8) };
+    Stateful {
+        address: o as usize,
+        persistent,
+        task,
+        context: match task {
+            true => crate::task_context::of(o as usize),
+            false => 0,
+        },
+    }
+}
+
+/// `o`, which has a state, was made.
+pub fn made(o: Borrowed<'_>) {
+    shared(o.obj());
+}
+
+/// Compiled code is about to ask which state `o` is in.
+pub(crate) fn asked(o: Borrowed<'_>) {
+    if let Some(hooks) = HOOKS.get() {
+        (hooks.asked)(stateful(o));
+    }
+}
+
+/// Compiled code has changed the state of `o`.
+pub fn changed(o: Borrowed<'_>) {
+    if let Some(hooks) = HOOKS.get() {
+        (hooks.changed)(stateful(o));
+    }
+}
+
+/// Compiled code has taken the lock `o`, or freed it.
+pub(crate) fn lock(o: Borrowed<'_>, taken: bool) {
+    if let Some(hooks) = HOOKS.get() {
+        (hooks.lock)(stateful(o), taken);
     }
 }
 

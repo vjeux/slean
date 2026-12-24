@@ -666,7 +666,7 @@ impl Owned {
         // (an entry runs in it).
         unsafe {
             let p = crate::uv::mk_mt_promise();
-            crate::task::lean_io_promise_resolve(v.into_raw(), p);
+            crate::task::resolve_promise(v.into_raw(), p);
             Owned(p)
         }
     }

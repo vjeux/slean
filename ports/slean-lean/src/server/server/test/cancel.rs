@@ -84,7 +84,8 @@ pub fn get_sync_promise(label: LString) -> Promise<Obj> {
 #[lean_obj::lean_export("Lean.Server.Test.Cancel.resolveSyncPromise", world, boxed)]
 pub fn resolve_sync_promise(label: LString) -> Obj {
     let p = get_sync_promise(label);
-    lean_types::externs::init::system::promise::resolve(Obj::boxed(0), &p)
+    lean_types::externs::init::system::promise::resolve(Obj::boxed(0), &p);
+    Obj::boxed(0)
 }
 
 // ---------------------------------------------------------------------------------------------

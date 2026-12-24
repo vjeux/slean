@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 /// (`*` at the end: every name with that prefix).
 const NOT_OUTSIDE: &[(&str, &[&str])] = &[
     (
-        "tasks and promises, and what state they are in",
+        "tasks and promises; what is done to another command's is told as of a cell (slean_rt_core::cell_reads)",
         &[
             "lean_io_as_task",
             "lean_io_map_task",
@@ -26,7 +26,7 @@ const NOT_OUTSIDE: &[(&str, &[&str])] = &[
     ),
     ("references", &["lean_st_*"]),
     (
-        "locks",
+        "locks, told as of a cell",
         &[
             "lean_io_basemutex_*",
             "lean_io_condvar_*",
@@ -57,7 +57,7 @@ const NOT_OUTSIDE: &[(&str, &[&str])] = &[
         &["lean_runtime_*", "lean_compacted_region_free"],
     ),
     (
-        "CaDiCaL's solver, an object; what would print is compiled out",
+        "CaDiCaL's solver, an object, told as of a cell; what would print is compiled out",
         &["lean_cadical_solver_*"],
     ),
     (

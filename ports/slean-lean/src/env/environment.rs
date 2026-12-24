@@ -4392,7 +4392,8 @@ lean_obj::import! {
 )]
 pub fn cce_lam_0(promise: &Obj, v: Obj) -> Obj {
     let p = lean_types::init::system::promise::Promise::<Obj>::cast_ref(promise);
-    lean_types::externs::init::system::promise::resolve(v, p)
+    lean_types::externs::init::system::promise::resolve(v, p);
+    Obj::boxed(0)
 }
 
 /// `commitCheckEnv`'s `_lam_1` (given `checkedEnvPromise`, the environment and `_lam_0`): resolves

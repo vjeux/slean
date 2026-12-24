@@ -2049,6 +2049,7 @@ unsafe fn io_promise_new_raw() -> lean_obj_res {
         lean_set_st_header(p, LeanPromise as u32, 0);
         // the promise owns one task token
         (*lean_to_promise(p)).m_result = t;
+        crate::cell_reads::shared(o);
         p
     }
 }
@@ -2525,6 +2526,7 @@ impl<'a> Borrowed<'a> {
             if !(*t).m_value.load(Ordering::Acquire).is_null() {
                 return;
             }
+            crate::cell_reads::changed(self);
             if let Some(m) = tm() {
                 m.cancel(t);
             }
@@ -2574,6 +2576,25 @@ pub fn lean_task_bind_core(x: Owned, f: Owned, prio: u32, sync: bool, keep_alive
     x.task_bind_core(f, prio, sync, keep_alive)
 }
 
+/// `IO.Promise.resolve` by slean's own code, of which nobody is told ([`crate::cell_reads`]).
+///
+/// # Safety
+/// `promise` is a live promise, borrowed for the call; `value` is owned.
+pub unsafe fn resolve_promise(value: lean_obj_arg, promise: b_lean_obj_arg) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        let promise = <Borrowed<'_> as crate::frame::FromC>::from_c(promise);
+        Owned::from_raw(value).io_promise_resolve(promise);
+    }
+}
+
+/// Lean code is about to ask for the state of the task `t`: that of one that has ended never changes.
+fn asked(t: Borrowed<'_>) {
+    if crate::cell_reads::on() && t.io_get_task_state_core() != LEAN_TASK_STATE_FINISHED {
+        crate::cell_reads::asked(t);
+    }
+}
+
 #[abi(frame)]
 pub fn lean_io_get_task_state_core(t: Borrowed<'_>) -> u8 {
     t.io_get_task_state_core()
@@ -2586,7 +2607,17 @@ pub fn lean_io_wait_any_core(task_list: Borrowed<'_>) -> Borrowed<'_> {
 
 #[abi(frame)]
 pub fn lean_io_promise_resolve(value: Owned, promise: Borrowed<'_>) -> Owned {
-    value.io_promise_resolve(promise)
+    // SAFETY: a live promise (the function's Lean signature), which keeps its task.
+    let task = unsafe {
+        let task = (*lean_to_promise(promise.obj())).m_result as *mut lean_object;
+        <Borrowed<'_> as crate::frame::FromC>::from_c(task)
+    };
+    let first = task.io_get_task_state_core() != LEAN_TASK_STATE_FINISHED;
+    let unit = value.io_promise_resolve(promise);
+    if first {
+        crate::cell_reads::changed(task);
+    }
+    unit
 }
 
 #[abi(frame)]
@@ -2624,6 +2655,7 @@ pub fn lean_io_cancel(t: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_get_task_state(t: Borrowed<'_>) -> u8 {
+    asked(t);
     t.io_get_task_state()
 }
 
@@ -2634,6 +2666,16 @@ pub fn lean_io_wait(t: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_wait_any(task_list: Borrowed<'_>) -> Owned {
+    let mut l = task_list.obj();
+    while !lean_is_scalar(l) {
+        // SAFETY: a list of tasks (the function's Lean signature), borrowed for the call.
+        l = unsafe {
+            asked(<Borrowed<'_> as crate::frame::FromC>::from_c(
+                lean_ctor_get(l, 0),
+            ));
+            lean_ctor_get(l, 1)
+        };
+    }
     task_list.io_wait_any()
 }
 
