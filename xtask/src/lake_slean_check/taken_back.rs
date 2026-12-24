@@ -29,14 +29,9 @@ pub(super) fn wrong(
 ) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(scratch);
     let mut wrong = Vec::new();
-    // (stock Lake finds no module whose code is generated later once it has taken that from its cache)
-    let later = "leanOptions = { compiler.postponeCompile = true }\n";
-    for (side, own, options) in [
-        ("stock", false, ""),
-        ("slean", true, ""),
-        ("slean, code generated later", true, later),
-    ] {
-        let ws = scratch.join(side.replace([',', ' '], "-"));
+    // (Before v4.36.0 no Lake makes the code of a module that has it generated later.)
+    for (side, own) in [("stock", false), ("slean", true)] {
+        let ws = scratch.join(side);
         write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         let cache = ws.join("cache").display().to_string();
         let mut before = None;
@@ -44,7 +39,7 @@ pub(super) fn wrong(
             let (cached, n, text) = build;
             let config = format!(
                 "name = \"e\"\ndefaultTargets = [\"e\"]\nenableArtifactCache = {cached}\n\n\
-                 [[lean_lib]]\nname = \"E\"\nglobs = [\"E.+\"]\n{options}\n\
+                 [[lean_lib]]\nname = \"E\"\nglobs = [\"E.+\"]\n\n\
                  [[lean_exe]]\nname = \"e\"\nroot = \"Main\"\n"
             );
             let module = format!("module\n@[noinline] public def f (n : Nat) : Nat := n + {n}\n");

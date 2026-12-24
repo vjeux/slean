@@ -60,10 +60,13 @@ pub(super) fn wrong(
         (said.0, said.1.iter().filter(its).cloned().collect())
     };
     let stock = said_by("stock", &reference_lake()?, &[super::REFERENCE])?;
-    if !stock
-        .iter()
-        .any(|(_, said)| said.iter().any(|l| l.contains("Ran A:irArts")))
-    {
+    // (Lake has a job for that from v4.36.0 on)
+    let with = match slean_base::lean_release::MINOR < 36 {
+        true => "Replayed A",
+        false => "Ran A:irArts",
+    };
+    let warned = |l: &String| l.starts_with('⚠') && l.contains(with);
+    if !stock.iter().any(|(_, said)| said.iter().any(warned)) {
         return Err(format!("stock Lake warns of nothing: {stock:#?}"));
     }
     let mut wrong = Vec::new();
