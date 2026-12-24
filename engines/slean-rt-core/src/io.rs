@@ -111,6 +111,7 @@ unsafe extern "C" {
     fn _fdopen(fd: c_int, mode: *const c_char) -> *mut libc::FILE;
     fn _ftelli64(f: *mut libc::FILE) -> i64;
     fn _chsize_s(fd: c_int, size: i64) -> c_int;
+    fn _setmode(fd: c_int, mode: c_int) -> c_int;
     fn clearerr(f: *mut libc::FILE);
 }
 
@@ -753,6 +754,12 @@ pub(crate) unsafe fn initialize_io() {
     unsafe {
         IO_HANDLE_CLASS =
             lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
+        // spec 035 FR11: every byte as it is, as in Lean's. The C library opens these three as text: a line's end is
+        // written as two bytes and read as one, and the byte 26 ends what's read. (It fails for one that isn't there.)
+        #[cfg(windows)]
+        for f in [stdio_out(), stdio_err(), stdio_in()] {
+            _setmode(_fileno(f), O_BINARY);
+        }
         STREAM_STDOUT = lean_stream_of_handle(io_wrap_handle(stdio_out()));
         lean_mark_persistent(STREAM_STDOUT);
         STREAM_STDERR = lean_stream_of_handle(io_wrap_handle(stdio_err()));
