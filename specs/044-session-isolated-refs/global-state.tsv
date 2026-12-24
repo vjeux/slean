@@ -38,7 +38,7 @@ slean-base	sync	WAITS	atomic	process	since when each waiting thread waits (spec 
 slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-ir	initialized::ran	R	lock	session-scoped	the initializers that ran for [init] constants without native code, each with what it gave, by session, module and constant (spec 015 FR101, spec 044 FR5): a session reads its own, else those outside any
 slean-ir	interp	JIT	once	immutable	whether the JIT runs, read once from the process environment or configuration, before any session
-slean-ir-capi	name_obj	C	once	immutable	each function id's Lean name, made once from its interned name: the same name whatever ran before
+slean-ir-capi	name_obj	C	static	immutable	each function id's Lean name, made once from its interned name: the same name whatever ran before
 slean-kernel-lean	nbe_bridge::Known::new	NEXT	atomic	process	a counter making stores' ids unique
 slean-lake	build::lake_workers	ENDING	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers	IN_PROCESS	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -267,9 +267,7 @@ slean-os	objects::pe::own_table	TABLE	static	immutable	the executable's symbol t
 slean-ir	abi::registered_symbols	S	lock	process	the symbols the binary and its libraries registered (no session loads native code: FR12)
 slean-ir	abi::stock_names	NAMES	once	immutable	the lines of a list compiled in
 slean-ir	c_types::in_header	FUNCTIONS	once	immutable	the functions of lean.h, part of the binary: the same whatever ran before
-slean-ir	code	REGIONS_GENERATION	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
-slean-ir	code	RELEASED_HERE	atomic	process	how many times the process released regions, which the code caches follow, right for every session
-slean-ir	code::interner	I	lock	immutable	function names interned by content: the same id for the same name whatever ran before
+slean-ir	code	INTERNER	static	immutable	function names interned by content, read without its lock: the same id for the same name whatever ran before
 slean-ir	code::met_worlds	MET	lock	process	spec 015 FR73: the number of each module's world this process met, by the whole key: numbers are only compared, by themselves and by their keys, and two are equal when the keys are
 slean-ir	code::new_number	GIVEN	atomic	process	spec 015 FR75: the numbers given to codes, never one twice: only compared with each other
 slean-ir	decode::persistent_names	C	lock	immutable	decoded names of persistent objects by address, forgotten when their regions are released: the same name whatever ran before
@@ -324,10 +322,8 @@ slean-ir-capi	persistent_codes	C	lock	immutable	code compiled from persistent (i
 slean-ir-capi	decoded_decl	CACHE	lock	immutable	decoded declarations of persistent objects by address, forgotten when their regions are released: the same whatever ran before
 slean-ir-capi	decoded_pack	PACKS	once	immutable	the packs opened for the code of what they declare, by path, each compared with what its import read (spec 015 FR64): the same bytes whatever ran before
 slean-ir-capi	dynlib::classes	CLASSES	once	immutable	an external class, registered once: the same descriptor whatever ran before
-slean-ir-capi	ids_by_lean_hash	C	lock	immutable	function ids by their names' hashes, each compared by name: the same answer whatever ran before
 slean-ir-capi	init	INIT	once	immutable	the C entry points' setup, once
 slean-ir-capi	module_ir_body	DECL_MAP_EXT	once	immutable	a name, interned once
-slean-ir-capi	name_id	C	lock	immutable	function ids of persistent name objects by address, forgotten when their regions are released: the same id whatever ran before
 slean-ir-capi	pack_codes	P	lock	immutable	the code decoded from packs, by the pack's content, the row and the world (spec 015 FR64, FR73): the same code whatever ran before
 slean-ir-capi	seen_versions	IMPORTS	lock	immutable	spec 015 FR73: what a module's data lists as its imports, by the data's address, dropped with its region: the same whatever ran before
 slean-kernel	alloc::trim_system_heap	NEXT_MS	atomic	process	when the kernel next gives the C library's free memory back: the process's memory, which no session observes
@@ -372,6 +368,7 @@ slean-kernel-lean	records	AT_END	static	session-scoped	a SessionLocal that holds
 slean-kernel-lean	records	ENVIRONMENTS	lock	process	what the kernel took into each environment (spec 014 FR98), by the environment's own objects, which are kept alive with it: the same whichever session asks, and an environment does go from one to another (the REPL's)
 slean-kernel-lean	records	SNAPSHOTS	lock	process	where the snapshots lie that this process read (spec 043 FR25): addresses, of regions that stay for its life (spec 003 FR17)
 slean-kernel-lean	stack	NO_OTHER	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (a check that has to do with the stack left here, the system having given no thread for it)
+slean-kernel-lean	unfit::made_of	OTHERS	atomic	process	a counter that tells objects apart which no constant has (spec 014 FR98): it only needs to be unique
 slean-lake	build::common::as_clang	CLANG	lock	process	which C compilers are clang, by path, each asked once: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::common	DATA_KIND_DYNLIB_C	static	immutable	global! reader of l_Lake_instDataKindDynlib: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::common	DATA_KIND_FILE_PATH_C	static	immutable	global! reader of l_Lake_instDataKindFilePath: a builtin global its module initializer stores once, in the pristine phase
@@ -841,7 +838,6 @@ slean-lean	compiler::lcnf::impure::to_impure_type	IMPURE_TRIVIAL_STRUCTURE_INFO_
 slean-lean	compiler::lcnf::infer_type	INST_INHABITED_EXPR	static	immutable	global! reader of l_Lean_instInhabitedExpr: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::lctx_store	STORES	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the LCNF local-context stores of the runs
 slean-lean	compiler::lcnf::main_decls	PROFILE_ACTIONS_COMPILER	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the actions of the profileit calls, each taken by its own closure on this thread (spec 003 FR13)
-slean-lean	compiler::lcnf::main_decls::library_start	STARTS	once	immutable	a table of six names and numbers written in the code (spec 023 FR71)
 slean-lean	compiler::lcnf::mono_types	MONO_TYPE_EXT	static	immutable	global! reader of l_Lean_Compiler_LCNF_monoTypeExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::names_here	ASK_THE_FILES	once	immutable	a hook that slean-ir-capi sets once at start-up: how an imported module's file is asked which declarations it has (spec 015 FR96)
 slean-lean	compiler::lcnf::mono_types	TRIVIAL_STRUCTURE_INFO_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_MonoTypes_0__Lean_Compiler_LCNF_trivialStructureInfoExt: a builtin global its module initializer stores once, in the pristine phase
@@ -876,10 +872,9 @@ slean-lean	compiler::lcnf::phase_ext	DECL_ORDER_EXT	static	immutable	global! rea
 slean-lean	compiler::lcnf::phase_ext	IMPURE_TRANSPARENT_DECLS_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_impureTransparentDeclsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::lcnf::phase_ext	MONO_TRANSPARENT_DECLS_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_monoTransparentDeclsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::main_startup	COMPILE_DECLS_REF	static	session-scoped	a Lean global cell (l_Lean_compileDeclsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
-slean-lean	compiler_ir::compiler::init_attr	INITIALIZED	lock	session-scoped	a SessionLocal: the modules whose initializers each session ran (spec 044 FR5)
 slean-lean	compiler_ir::compiler::init_attr	INITS_RUN	lock	session-scoped	a SessionLocal: the [init] declarations each session ran, by their module (spec 044 FR5, spec 015 FR101)
 slean-lean	compiler_ir::compiler::init_attr	INTERPRETED_MOD_INITS	static	session-scoped	a Lean global cell (l_Lean_interpretedModInits, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
-slean-lean	compiler_ir::compiler::init_attr	RUNTIME_ONLY	lock	session-scoped	a SessionLocal: the modules each session's imports took for their runtime only (spec 044 FR5)
+slean-lean	compiler_ir::compiler::init_attr	RUNTIME_ONLY	static	session-scoped	a SessionLocal: the modules each session's imports took for their runtime only (spec 044 FR5)
 slean-lean	compiler_ir::compiler::init_attr::exempt_scoped_registries	ONCE	once	immutable	exempts the scoped registries once, at start-up
 slean-lean	compiler_ir::compiler::lcnf::public_decls_ext	PUBLIC_DECLS_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_publicDeclsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	core::config_elab	ENGINE	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -1035,12 +1030,12 @@ slean-lean	env::internal_exception_id	INTERNAL_EXCEPTIONS_REF	static	session-sco
 slean-lean	env::keyed_decls_attribute	PENDING	lock	immutable	builtin entries waiting for their table's first read (spec 017 FR24), added by builtin initializers only and flushed before the pristine phase ends (spec 044 FR2)
 slean-lean	env::module_data::unplaced	UNPLACED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the first pass's unplaced entries while finalize_import runs, restored by its guard)
 slean-lean	env::native_slean::proof_index	F	lock	immutable	the proof caches of the packs read, by key (content-addressed): the same entries whatever ran before
+slean-lean	env::pack_read	DEFERRED_EXTS	lazy	immutable	six names that stand in slean's source, kept (spec 017 FR59)
 slean-lean	env::pack_read	ANY_DEFERRED	atomic	process	whether the process deferred any pack entries: until then no reader looks, right for every session
 slean-lean	env::pack_read	OPEN	thread-local	immutable	spec 003 FR22: the packs this thread opened, by spec 017 FR74's key: the same pack whatever ran before
 slean-lean	env::pack_read	NUMBERS	lock	immutable	spec 015 FR73: the packs read, each with a number given once, by spec 017 FR74's key: only whether two numbers are one says anything
 slean-lean	env::pack_read::data_packs	D	lock	immutable	spec 015 FR73: the number of the pack each kept part's data was read from, by the data's address (persistent): the same whatever ran before
 slean-lean	env::pack_read::part_index	HELD	lock	immutable	a pack's part rows by module, held weakly while used, by spec 017 FR74's key: the same rows whatever ran before
-slean-lean	env::pack_read::deferred_ext_names	NAMES	once	immutable	the deferred extensions' names, made once
 slean-lean	env::pack_read::deferred_table	T	lock	immutable	deferred entries by their marker's address, each with its pack's path, the pack and the row: the same entries whatever ran before
 slean-lean	env::pack_read::kept_memos	M	lock	immutable	spec 017 FR54: packs' memos kept by pack (FR74's key) while snapshots may be saved (each row's object built once): the same rows whatever ran before
 slean-lean	env::pack_read::made_markers	M	lock	immutable	spec 017 FR54: the deferred markers snapshot loads made, by pack (FR74's key) and entries row (persistent): the same entries whatever ran before
@@ -2514,9 +2509,15 @@ slean-rt	containers::phash_map::shared_empty	EMPTY	lazy	immutable	LeanLazy close
 slean-rt	containers::regions	AT_FREE	once	process	what the kernel does when a program frees a region (spec 003 FR17): a hook set once at start-up, the same whatever ran before
 slean-rt	containers::smap::SMap::empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-rt-core	alloc	ABANDONED	static	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	BIG	lock	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	BIGS	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	EMPTY_HEAP	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	EMPTY_PAGE	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	HEAP_KEY	atomic	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	MADE	thread-local	thread	`SLEAN_DEBUG=recheck`: where the persistent objects lie that this thread made since it last closed them: the allocator's machinery
+slean-rt-core	alloc	PERSISTENT_HEAP	static	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	REGIONS	static	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	REGIONS_MADE	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	POOL	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SEGMENT_AT	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SEGMENTS	static	process	the allocator's machinery, below sessions: no session observes it
@@ -2545,7 +2546,7 @@ slean-rt-core	init	THREAD_STACK_SIZE	atomic	immutable	the threads' default stack
 slean-rt-core	init	slean_kernel_reset_heartbeat_hook	static	immutable	a constant marker symbol (lean-patches/0060's contract)
 slean-rt-core	init::check_memory	CALLS	thread-local	thread	this thread's calls of `check_memory` since it last asked for the process's memory, as Lean's C++ keeps them thread_local (g_counter in memory.cpp)
 slean-rt-core	init_watch	CELLS	lock	session-scoped	a SessionLocal: the reference cells that initializers made, by address, each with the number of the one that made it, and which had another one write into theirs (spec 015 FR101)
-slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 011 FR32: the registries' cells no watch counts, registered by the pristine phase
+slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 015 FR101: the registries' cells, registered by the pristine phase
 slean-rt-core	init_watch::one_initializer	GIVEN	atomic	process	a counter making those numbers unique
 slean-rt-core	init_watch	WATCHING	atomic	process	how many threads watch their writes now, the machinery's count
 slean-rt-core	io	APP_NAME	once	immutable	the tool the multi-call binary runs as, set once at start-up
@@ -2630,7 +2631,6 @@ slean-rt-core	open_files	OWNERS	lock	process	whose each descriptor is that a ses
 slean-rt-core	stop	*	atomic	process	how a session is stopped without ending the process (spec 044 FR10, FR42): the process's machinery, no value of a session
 slean-rt-core	stop::watch	WATCHES	atomic	process	whether the thread that looks for waits without an end runs (spec 044 FR42), the process's machinery
 slean-rt-core	alloc	LOCKS_HERE	thread-local	thread	how many of the allocator's locks this thread holds (spec 044 FR10): a number
-slean-rt-core	alloc	ABANDONED_PERSISTENT	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SMALL_BINS	static	immutable	a table of block sizes, computed when slean is compiled
 slean-rt-core	ended	ENDED	lock	process	what ended sessions left, waiting to be freed (spec 044 FR47): no session reads it
 slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before any session (spec 044 OQ2): the same whatever ran before
@@ -2710,7 +2710,6 @@ slean-lean	env::raw_fields	RECORDING	static	immutable	a table of fields and func
 slean-lean	env::raw_fields	WATCH_RECORDING	once	immutable	registered once by the interpreter's crate, before any session: the same whatever ran before (spec 043 FR20)
 slean-lean	meta::level_def_eq	LEVEL_OVERLAY	thread-local	immutable	spec 003 FR22: the overlay of names and well-known terms the last level checker interned over the process-wide frozen base (content, not a session's objects): the same answers whatever ran before
 slean-lean	meta::arena	NATIVE_EFFECTS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the side effects of the last promoted native answer, which its caller files)
-slean-lean	meta::arena	NATIVE_NGEN	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the name generator's index after the last promoted question, which its caller advances to)
 slean-lean	meta::arena	NATIVE_READS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the reads the last promoted answer noted, which its caller records)
 slean-lean	meta::arena::meta_tiers	KEPT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (a promoted question's cache entries until the same call's flush_kept files them)
 slean-lean	meta::arena::simp_native::foreign	IN_CLOSURE	thread-local	thread	how many Lean closures the native simp engine runs on this thread

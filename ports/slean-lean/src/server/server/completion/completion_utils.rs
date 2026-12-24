@@ -16,13 +16,6 @@ use lean_types::{List, Option as LOption};
 // ---------------------------------------------------------------------------------------------
 // Identifiers.
 
-fn get_prefix(n: &Name) -> Name {
-    match n.view() {
-        NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
-        _ => Name::anonymous(),
-    }
-}
-
 /// `Lean.Server.Completion.minimizeGlobalIdentifierInContext currNamespace openDecls id`: the
 /// shortest name of `id` in the current namespace and under the open declarations.
 pub fn minimize_global_identifier_in_context(
@@ -84,7 +77,7 @@ pub fn minimize_global_identifier_in_context_shorten_in_current_namespace(
         if maybe_shortened != id {
             return maybe_shortened;
         }
-        current_namespace = get_prefix(&current_namespace);
+        current_namespace = crate::data::data::name::get_prefix(&current_namespace);
     }
 }
 

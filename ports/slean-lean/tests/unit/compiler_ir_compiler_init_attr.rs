@@ -29,22 +29,3 @@ mod load_list_tests {
         assert_eq!(places, [Some(0), None, Some(1), Some(0)]);
     }
 }
-
-mod foreign_inits_tests {
-    /// spec 011 FR32: an import whose modules lack one whose initializers ran in the process is
-    /// told which; the toolchain's own modules are never among them.
-    #[test]
-    fn an_import_lacking_an_initialized_module_is_told_which() {
-        super::note_initialized("Mathlib.Tactic.SetLike".to_string());
-        super::note_initialized("Lean.Elab.Tactic.Omega".to_string());
-        assert_eq!(
-            super::foreign_inits(&|m| m != "Mathlib.Tactic.SetLike"),
-            Some("Mathlib.Tactic.SetLike".to_string())
-        );
-        assert_eq!(
-            super::foreign_inits(&|m| m != "Lean.Elab.Tactic.Omega"),
-            None
-        );
-        assert_eq!(super::foreign_inits(&|_| true), None);
-    }
-}

@@ -18,7 +18,6 @@
 //! initializers.
 
 use slean_base::file::FileId;
-use slean_base::number::Natural;
 use slean_base::part::Part;
 use slean_base::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 use std::collections::VecDeque;
@@ -30,7 +29,8 @@ use crate::code::{Code, FnId, FxMap, FxSet, intern};
 use crate::fileenv::Linked;
 use crate::init_order::{self, Step};
 use crate::interp;
-use crate::name::{Comp, IrPhases, Name};
+use crate::name::{IrPhases, Name};
+use slean_base::names;
 
 /// A module of the libraries a run loads.
 #[derive(Clone, Debug, PartialEq)]
@@ -197,7 +197,7 @@ pub struct LoadList {
 }
 
 /// The first bytes of a load list's file.
-const MAGIC: [u8; 8] = *b"SLNLOAD2";
+const MAGIC: [u8; 8] = *b"SLNLOAD3";
 
 impl LoadList {
     /// The name of the file of `bytes`: their hash, so that whoever is given the name has the list that it is of,
@@ -307,20 +307,20 @@ impl Writer {
     }
 
     fn name(&mut self, n: &Name) {
-        self.number(n.comps().len() as u64);
-        for c in n.comps() {
-            match c {
-                Comp::Num(n) => {
+        self.number(n.parts().len() as u64);
+        for part in n.parts() {
+            match part {
+                names::Part::Num(n) => {
                     self.number(0);
-                    self.number(*n);
+                    self.number(n);
                 }
-                Comp::Str(s) => {
-                    self.number(1);
-                    self.bytes(s.as_bytes());
-                }
-                Comp::Long(n) => {
+                names::Part::Big(digits) => {
                     self.number(2);
-                    self.bytes(&n.to_le_bytes());
+                    self.bytes(digits.as_bytes());
+                }
+                string => {
+                    self.number(1);
+                    self.bytes(string.as_bytes().unwrap_or_default());
                 }
             }
         }
@@ -352,16 +352,16 @@ impl<'a> Reader<'a> {
     }
 
     fn name(&mut self) -> Option<Name> {
-        let mut comps = Vec::new();
+        let mut parts = Vec::new();
         for _ in 0..self.number()? {
-            comps.push(match self.number()? {
-                0 => Comp::Num(self.number()?),
-                1 => Comp::Str(std::str::from_utf8(self.bytes()?).ok()?.into()),
-                2 => Comp::of(Natural::from_le_bytes(self.bytes()?)?),
+            parts.push(match self.number()? {
+                0 => names::Part::Num(self.number()?),
+                1 => names::Part::of_bytes(self.bytes()?),
+                2 => names::Part::Big(std::str::from_utf8(self.bytes()?).ok()?),
                 _ => return None,
             });
         }
-        Some(Name::from_comps(comps))
+        Some(parts.into_iter().collect())
     }
 
     fn steps(&mut self) -> Option<Vec<Step>> {
@@ -873,9 +873,7 @@ mod tests {
     /// spec 015 FR77: a list comes back from its file's bytes; what is cut short is no list.
     #[test]
     fn a_load_list_comes_back_from_its_bytes() {
-        // (spec 014 FR78: a number of 2^64 or more among them)
-        let long = Comp::of(Natural::from_limbs(vec![7, 0, 1]));
-        let made = Name::from_comps(vec![Comp::Str("_private".into()), Comp::Num(7), long]);
+        let made = Name::printed("_private.7.18446744073709551616");
         let steps = [
             vec![
                 Step::Run {

@@ -7,11 +7,12 @@
 use super::compare::{DELETED, NormalizedLog, Side, block_head, lean_result};
 use serde::{Deserialize, Serialize};
 use slean_base::modname;
+use slean_base::names::{self, Name, Part};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-/// The modules held by each package pack of a build (the CDN's `cdn.package.slean`), by the pack's
-/// content hash: the CDN's one pack is linked into every
+/// The modules held by each package pack of a build (the CDN's `cdn.package.slean`), as Lean prints their names
+/// ([`module`]), by the pack's content hash: the CDN's one pack is linked into every
 /// package it serves. A pack that could not be read is left out.
 pub type Packs = BTreeMap<String, Vec<String>>;
 
@@ -26,7 +27,7 @@ pub fn read_packs(tree: &Path, outputs: &BTreeMap<String, String>) -> Packs {
         let names = names.and_then(|p| slean_pack::adapter::module_names(&p).ok());
         match names {
             Some(n) => {
-                packs.insert(outputs[f].clone(), n);
+                packs.insert(outputs[f].clone(), n.iter().map(Name::to_string).collect());
             }
             None => eprintln!("corpus: {f}: a package pack that could not be read"),
         }
@@ -119,10 +120,16 @@ struct Named {
 /// Lake's own job, whose caption reads like a module's.
 const JOB_COMPUTATION: &str = "job computation";
 
-/// Each module's name in a side's log, as its key ([`modname::join`]). A module Lake only checked
-/// the imports of (`Ran`) was not built.
-fn logged(log: &NormalizedLog) -> BTreeMap<String, Named> {
-    let mut l: BTreeMap<String, Named> = BTreeMap::new();
+/// The module whose name is printed so, in a log or a report. (A module's name has no number: none would name a file, and old
+/// reports wrote `ErdosProblems.103` for `ErdosProblems.«103»`.)
+fn module(printed: &str) -> Name {
+    let string = |name: Name, part: Part<'_>| name.with(Part::Str(&part.to_string()));
+    names::printed(printed).fold(Name::ANONYMOUS, string)
+}
+
+/// Each module in a side's log. A module Lake only checked the imports of (`Ran`) was not built.
+fn logged(log: &NormalizedLog) -> BTreeMap<Name, Named> {
+    let mut l: BTreeMap<Name, Named> = BTreeMap::new();
     for b in &log.blocks {
         // Facets (`M:c.o`) and package targets (`pkg/target`) are not modules.
         let Some((mark, verb, target)) = block_head(b).filter(|(m, _, t)| {
@@ -132,7 +139,7 @@ fn logged(log: &NormalizedLog) -> BTreeMap<String, Named> {
         }) else {
             continue;
         };
-        let e = l.entry(modname::join(&modname::split(target))).or_default();
+        let e = l.entry(module(target)).or_default();
         if mark == '✖' {
             e.failed += 1;
         } else if verb != "Ran" {
@@ -147,12 +154,12 @@ fn logged(log: &NormalizedLog) -> BTreeMap<String, Named> {
 
 /// Module names, and under each the paths of such modules' files without their extension: one per
 /// package that has a module of that name.
-type Files = BTreeMap<String, BTreeSet<String>>;
+type Files = BTreeMap<Name, BTreeSet<String>>;
 
 /// The modules a side's files say it built. `known` are the names the logs and packs give, for a
 /// package that puts its library outside `lib/lean`; `other` is the other side's modules, if
 /// they are known already.
-fn written(side: &Side, known: &BTreeSet<String>, other: Option<&Files>) -> Files {
+fn written(side: &Side, known: &BTreeSet<Name>, other: Option<&Files>) -> Files {
     let mut m = Files::new();
     // Each pack's modules, and the directories it is linked into.
     let mut packs: BTreeMap<&String, (&Vec<String>, Vec<&str>)> = BTreeMap::new();
@@ -184,7 +191,8 @@ fn written(side: &Side, known: &BTreeSet<String>, other: Option<&Files>) -> File
     // has it, if it has, and not where this side has a file of its own for that name.
     for (names, dirs) in packs.values() {
         for n in *names {
-            let parts = modname::split(n).join("/");
+            let n = &module(n);
+            let parts = modname::stem(n);
             let at = |d: &&str| match *d {
                 "" => parts.clone(),
                 d => format!("{d}/{parts}"),
@@ -207,15 +215,16 @@ fn written(side: &Side, known: &BTreeSet<String>, other: Option<&Files>) -> File
 /// none is, the whole path for a file that is a module's (`sure`): a `.slean`, or one with its
 /// `.ilean` beside it. Any other is not: Lake's compiled `lakefile`, data a package's own code
 /// saves as `.olean` files (TorchLean, 3,303 of them).
-fn module_name(stem: &str, known: &BTreeSet<String>, sure: bool) -> Option<String> {
+fn module_name(stem: &str, known: &BTreeSet<Name>, sure: bool) -> Option<Name> {
     if let Some((_, m)) = format!("/{stem}").rsplit_once("/lib/lean/") {
-        return Some(modname::join(&m.split('/').collect::<Vec<_>>()));
+        return modname::of_path(Path::new(m));
     }
-    let parts: Vec<&str> = stem.split('/').collect();
+    let whole = modname::of_path(Path::new(stem))?;
+    let parts: Vec<Part<'_>> = whole.parts().collect();
     (0..parts.len())
-        .map(|i| modname::join(&parts[i..]))
+        .map(|i| parts[i..].iter().copied().collect())
         .find(|m| known.contains(m))
-        .or_else(|| sure.then(|| modname::join(&parts)))
+        .or_else(|| sure.then(|| whole.clone()))
 }
 
 /// Takes `min(a, b)` from both and gives it back.
@@ -229,9 +238,9 @@ fn take(a: &mut usize, b: &mut usize) -> usize {
 /// Classes every module either side built or failed.
 pub fn compare(r: &Side, s: &Side) -> Modules {
     let (rl, sl) = (logged(r.log), logged(s.log));
-    let mut known: BTreeSet<String> = rl.keys().chain(sl.keys()).cloned().collect();
+    let mut known: BTreeSet<Name> = rl.keys().chain(sl.keys()).cloned().collect();
     for packs in [r.packs, s.packs].into_iter().flatten() {
-        known.extend(packs.values().flatten().cloned());
+        known.extend(packs.values().flatten().map(|n| module(n)));
     }
     let rf = written(r, &known, None);
     let sf = written(s, &known, Some(&rf));
@@ -239,7 +248,7 @@ pub fn compare(r: &Side, s: &Side) -> Modules {
         .filter(|f| s.packs.is_none_or(|p| !p.contains_key(&s.outputs[*f])))
         .map(|f| f.rsplit_once('/').map_or("", |(d, _)| d))
         .collect();
-    let names: BTreeSet<&String> = rl
+    let names: BTreeSet<&Name> = rl
         .keys()
         .chain(sl.keys())
         .chain(rf.keys())
@@ -285,7 +294,7 @@ pub fn compare(r: &Side, s: &Side) -> Modules {
         m.restored += restored.min(same);
         m.only_slean += b_built;
         m.different
-            .extend(std::iter::repeat_n(name.clone(), different));
+            .extend(std::iter::repeat_n(name.to_string(), different));
         let mut left = af.difference(bf).peekable();
         let in_unread = if left.peek().is_none() {
             !unread.is_empty()
@@ -297,7 +306,7 @@ pub fn compare(r: &Side, s: &Side) -> Modules {
         } else {
             &mut m.not_built
         };
-        list.extend(std::iter::repeat_n(name.clone(), missing));
+        list.extend(std::iter::repeat_n(name.to_string(), missing));
     }
     m
 }
@@ -497,7 +506,7 @@ mod tests {
         let hashes =
             slean_pack::records::part_hashes_record(&[(slean_base::part::Part::Olean, bytes)]);
         let hashes = slean_pack::adapter::part_hashes_section(hashes);
-        slean_pack::adapter::module_pack(key, &image, None, vec![hashes]).unwrap()
+        slean_pack::adapter::module_pack(&module(key), &image, None, vec![hashes]).unwrap()
     }
 
     /// spec 040 FR94: a module without a job line is known by its own pack, or by the package's pack that

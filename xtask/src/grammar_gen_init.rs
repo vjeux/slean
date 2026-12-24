@@ -11,6 +11,7 @@
 //! `initFn` left out.
 
 use crate::grammar_gen::{Arena, Callee, Index, Node, callees, read_init_fns};
+use slean_base::names::{self, Name, Part};
 use slean_term::BinderInfo;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -26,17 +27,10 @@ const STATEMENTS: &[&str] = &[
     "Lean.Doc.DeferredCheck.addBuiltinHandler",
 ];
 
-/// A component of a `Name` literal.
-#[derive(Clone, Debug, PartialEq)]
-enum Part {
-    Str(String),
-    Num(u64),
-}
-
 /// An argument of a registration call.
 #[derive(Clone, Debug)]
 enum Value {
-    Name(Vec<Part>),
+    Name(Name),
     Bool(bool),
     Nat(u64),
     Str(String),
@@ -80,31 +74,26 @@ fn nat_lit(a: &Arena, e: u32) -> Option<u64> {
     }
 }
 
-/// The components of a `Name` literal (`Name.anonymous`, `Name.mkStr`, `Name.mkNum`,
+/// The name that is a `Name` literal (`Name.anonymous`, `Name.mkStr`, `Name.mkNum`,
 /// `Name.mkStr1`…`mkStr8`, `Name.mkSimple`).
-fn name_lit(a: &Arena, e: u32) -> Option<Vec<Part>> {
+fn name_lit(a: &Arena, e: u32) -> Option<Name> {
     let (h, args) = a.spine(e);
     let Node::Const(c) = a.exprs[h as usize] else {
         return None;
     };
     let str_lit = |x: u32| match &a.exprs[x as usize] {
-        Node::Str(s) => Some(s.clone()),
+        Node::Str(s) => Some(s.as_str()),
         _ => None,
     };
     match a.name(c).as_str() {
-        "Lean.Name.anonymous" if args.is_empty() => Some(Vec::new()),
+        "Lean.Name.anonymous" if args.is_empty() => Some(Name::ANONYMOUS),
         "Lean.Name.mkStr" if args.len() == 2 => {
-            let mut p = name_lit(a, args[0])?;
-            p.push(Part::Str(str_lit(args[1])?));
-            Some(p)
+            Some(name_lit(a, args[0])?.with(Part::Str(str_lit(args[1])?)))
         }
         "Lean.Name.mkNum" if args.len() == 2 => {
-            let mut p = name_lit(a, args[0])?;
-            p.push(Part::Num(nat_lit(a, args[1])?));
-            Some(p)
+            Some(name_lit(a, args[0])?.with(Part::Num(nat_lit(a, args[1])?)))
         }
-        "Lean.Name.mkSimple" if args.len() == 1 => Some(vec![Part::Str(str_lit(args[0])?)]),
-        n if n.starts_with("Lean.Name.mkStr") => {
+        n if n.starts_with("Lean.Name.mkStr") || n == "Lean.Name.mkSimple" => {
             args.iter().map(|&x| str_lit(x).map(Part::Str)).collect()
         }
         _ => None,
@@ -129,8 +118,8 @@ fn value(
     calls: &BTreeMap<String, Callee>,
     e: u32,
 ) -> Result<Value, String> {
-    if let Some(parts) = name_lit(a, e) {
-        return Ok(Value::Name(parts));
+    if let Some(name) = name_lit(a, e) {
+        return Ok(Value::Name(name));
     }
     if let Some(n) = nat_lit(a, e) {
         return Ok(Value::Nat(n));
@@ -348,17 +337,9 @@ fn emit_value(
     paps: &BTreeMap<String, String>,
 ) -> String {
     match v {
-        Value::Name(parts) => format!(
-            "name(&[{}])",
-            parts
-                .iter()
-                .map(|p| match p {
-                    Part::Str(s) => format!("P::S({s:?})"),
-                    Part::Num(n) => format!("P::N({n})"),
-                })
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
+        Value::Name(n) if n.is_anonymous() => "Name::anonymous()".into(),
+        // (made at the call: each is used once)
+        Value::Name(n) => format!("names::of(name!({:?}))", in_source(n)),
         Value::Bool(b) => b.to_string(),
         Value::Nat(n) => format!("lean_obj::Nat::small({n})"),
         Value::Str(s) => format!("LString::new({s:?})"),
@@ -395,6 +376,13 @@ fn emit_value(
         ),
         Value::Lam(c, _) => format!("{}().into_obj()", paps[&format!("λ{c}")]),
     }
+}
+
+/// `n` as `slean_base::name!` takes it: each part that is no identifier in quotes.
+fn in_source(n: &Name) -> String {
+    let parts: Vec<Part<'_>> = n.parts().collect();
+    let written = names::joined(&parts, ".", true, &mut |_| false);
+    String::from_utf8(written).expect("a name of Lean's own")
 }
 
 /// The compiled lambda of `initFn` `n` that is `fun x => c x …`: the `<initFn>._lam_<k>` of one
@@ -595,7 +583,7 @@ pub fn emit_init_module(
          use lean_types::containers::OptionApi;\n\
          use lean_types::init::prelude::{{Name, NameApi}};\n\
          use lean_types::lean::parser::extension::{{AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi}};\n\n\
-         use slean_lean::core::rt::names::{{Component as P, name_parts as name}};\n"
+         use lean_types::names;\nuse slean_base::name;\n"
     );
     if !imports.is_empty() {
         out.push_str(&format!("\nlean_obj::import! {{\n{imports}}}\n"));

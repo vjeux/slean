@@ -14,13 +14,9 @@
 //! prefixes, innermost first (`prefixesOf`); a walk starts at the root with `i = path.len()` and
 //! steps to the child keyed `path[i - 1]`.
 
+use super::name::hash_of;
 use lean_obj::{LArray, LString, LThunk, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-
-/// `Name.hash`: the hash a `str`/`num` name stores, 1723 for `anonymous`.
-fn name_hash(n: &Obj) -> u64 {
-    n.ctor().map_or(1723, |c| c.u64(0))
-}
 
 /// `lastPartEq a b`: whether the final components agree (both prefixes known to be equal).
 fn last_part_eq(a: &Obj, b: &Obj) -> bool {
@@ -42,11 +38,11 @@ fn last_part_eq(a: &Obj, b: &Obj) -> bool {
 /// (the first index whose key hash is at least `k`'s, then the run of equal hashes).
 fn find_child_idx(cs: &LArray<Obj>, key_of: fn(&Obj) -> &Obj, k: &Obj) -> Option<usize> {
     let cs = cs.as_slice();
-    let h = name_hash(k);
+    let h = hash_of(k);
     let (mut lo, mut hi) = (0, cs.len());
     while lo < hi {
         let mid = (lo + hi) / 2;
-        if name_hash(key_of(&cs[mid])) < h {
+        if hash_of(key_of(&cs[mid])) < h {
             lo = mid + 1;
         } else {
             hi = mid;
@@ -54,7 +50,7 @@ fn find_child_idx(cs: &LArray<Obj>, key_of: fn(&Obj) -> &Obj, k: &Obj) -> Option
     }
     for j in lo..cs.len() {
         let c = key_of(&cs[j]);
-        if name_hash(c) != h {
+        if hash_of(c) != h {
             return None;
         }
         if last_part_eq(c, k) {
@@ -268,7 +264,7 @@ impl LookupCache {
     }
 
     fn entry_hash(root: &Obj, n: &Name) -> u64 {
-        name_hash(n.obj()) ^ ((root.addr() as u64) >> 4)
+        hash_of(n.obj()) ^ ((root.addr() as u64) >> 4)
     }
 
     /// The cached result for `n` in `root`, if any (shared, multi-threaded).

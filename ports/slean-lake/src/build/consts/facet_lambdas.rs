@@ -212,10 +212,7 @@ fn fetch_art_core(
     use lean_obj::closure::Closure;
     let name =
         lean_types::init::prelude::Name::cast_ref(m.ctor().expect("a Module").field(1)).clone();
-    let caption = format!(
-        "{}:{facet}",
-        slean_init::core_data::init::data::to_string::name::name_to_string(name, true).as_str()
-    );
+    let caption = format!("{}:{facet}", name);
     let module = lean_obj::Shared::new(m.clone());
     let info = crate::build::infos::module_facet_core(src.clone(), m);
     let pkg = lean_types::Option::<Obj>::cast_ref(pkg);
@@ -732,22 +729,13 @@ pub fn lean_lib_static_export_fetch_lam_0(
 // ----- The package's build-archive facets (`mkOptBuildArchiveFacetConfig`,
 // `mkBuildArchiveFacetConfig`).
 
-fn name_str(n: &Obj) -> String {
-    use lean_obj::Value;
-    let n = lean_types::init::prelude::Name::cast_ref(n).clone();
-    slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
-        .as_str()
-        .to_string()
-}
-
 /// `s!"{pkg.baseName}:{Name.eraseHead facet}"`, a build-archive job's caption.
 fn archive_caption(p: &Obj, facet: &Obj) -> LString {
     use lean_obj::Value;
-    let base = p.ctor().expect("a Package").field(1).clone();
-    let head =
-        crate::util::name::erase_head(lean_types::init::prelude::Name::cast_ref(facet).clone())
-            .into_obj();
-    LString::new(&format!("{}:{}", name_str(&base), name_str(&head)))
+    use lean_types::init::prelude::Name;
+    let base = Name::cast_ref(p.ctor().expect("a Package").field(1));
+    let head = crate::util::name::erase_head(Name::cast_ref(facet).clone());
+    LString::new(&format!("{base}:{head}"))
 }
 
 fn state_parts(r: &Obj) -> (u8, Obj, Obj) {

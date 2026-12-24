@@ -19,6 +19,7 @@ use lean_types::lean::setup::{Import, ImportApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
+use slean_base::names;
 use slean_kernel::Failure;
 use slean_olean::ndjson::ExportFile;
 use slean_rt::containers::hash_map::HashMapExt;
@@ -63,13 +64,6 @@ fn path(s: &str) -> FilePath {
 
 fn path_str(p: &FilePath) -> String {
     LString::cast_ref(p.obj()).as_str().to_string()
-}
-
-/// `toString n` for a name (`Name.toString`, escaped).
-pub(super) fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
 }
 
 fn string_inst() -> lean_types::init::data::to_string::basic::ToString<LString> {
@@ -123,7 +117,7 @@ pub fn replay_from_imports(module: Name) -> Result<(), IoError> {
             return Err(user_error(format!(
                 "object file '{}' of module {} does not exist",
                 path_str(&m_file),
-                name_str(&module)
+                module
             )));
         }
         let mut fnames = vec![m_file.clone()];
@@ -306,7 +300,7 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
         }
         Failure::Malformed => {
             // Stock Lean's reader refuses a name declared twice; the rest it doesn't look at.
-            let stocks = slean_kernel_lean::exported_env::read(&file, name_str).err();
+            let stocks = slean_kernel_lean::exported_env::read(&file).err();
             Err(user_error(stocks.unwrap_or_else(|| e.error.to_string())))
         }
         Failure::Decline => {
@@ -340,9 +334,16 @@ fn fast_path(sp: &List<FilePath>, targets: &[Name], fresh: bool) -> Result<(), N
         .map(|p| std::path::PathBuf::from(path_str(p)))
         .collect();
     let threads = slean_base::concurrency::budget();
-    let names = targets.iter().map(mod_name_of).collect::<Option<Vec<_>>>();
-    let names = names.ok_or_else(|| No::from("a module name has a numeric component".to_string()));
-    match names.and_then(|names| fast::check(&search, &names, fresh, threads)) {
+    let names: Vec<names::Name> = targets.iter().map(lean_types::names::kept).collect();
+    // (`modToFilePath` finds no file for a name with a number)
+    let of_texts = |n: &names::Name| !n.parts().any(names::Part::is_number);
+    let checked = match names.iter().all(of_texts) {
+        true => fast::check(&search, &names, fresh, threads),
+        false => Err(No::from(
+            "a module name has a numeric component".to_string(),
+        )),
+    };
+    match checked {
         Ok(c) => {
             if stats {
                 slean_base::logln!(
@@ -395,25 +396,6 @@ fn after_replay(no: No) -> Result<u32, IoError> {
         io_eprintln(&format!("leanchecker found a problem in {m}"))?;
     }
     Err(user_error(e))
-}
-
-/// A module name's components (`None` for a numeric one, which `modToFilePath` rejects).
-fn mod_name_of(n: &Name) -> Option<Vec<String>> {
-    let mut parts = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let pre = match cur.view() {
-            lean_types::init::prelude::NameView::Anonymous => break,
-            lean_types::init::prelude::NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            lean_types::init::prelude::NameView::Num { .. } => return None,
-        };
-        cur = pre;
-    }
-    parts.reverse();
-    Some(parts)
 }
 
 /// `checkOlean args fresh verbose silent`: the modules `args` name (prefixes, unless `fresh`;
@@ -471,13 +453,13 @@ pub fn check_olean(
         if !found {
             return Err(user_error(format!(
                 "Could not find any oleans for: {}",
-                name_str(target)
+                target
             )));
         }
     }
     if fresh {
         if target_modules.len() != 1 {
-            let names: Vec<String> = target_modules.iter().map(name_str).collect();
+            let names: Vec<String> = target_modules.iter().map(Name::to_string).collect();
             return Err(user_error(format!(
                 "--fresh flag is only valid when specifying a single module:\n{}",
                 list_str(&names)
@@ -489,7 +471,7 @@ pub fn check_olean(
         };
         for m in &target_modules {
             if verbose {
-                println(&format!("replaying {} with --fresh", name_str(m)), silent)?;
+                println(&format!("replaying {} with --fresh", m), silent)?;
             }
             if no.is_some() {
                 replay_from_fresh(m.clone())?;
@@ -503,7 +485,7 @@ pub fn check_olean(
             Ok(()) => {
                 for m in &target_modules {
                     if verbose {
-                        println(&format!("replaying {}", name_str(m)), silent)?;
+                        println(&format!("replaying {}", m), silent)?;
                     }
                 }
                 return Ok(0);
@@ -515,10 +497,10 @@ pub fn check_olean(
             .collect();
         for (m, t) in tasks {
             if verbose {
-                println(&format!("replaying {}", name_str(&m)), silent)?;
+                println(&format!("replaying {}", m), silent)?;
             }
             if let ExceptView::Error { a0: e } = t.get().view() {
-                io_eprintln(&format!("leanchecker found a problem in {}", name_str(&m)))?;
+                io_eprintln(&format!("leanchecker found a problem in {}", m))?;
                 return Err(e.clone());
             }
         }

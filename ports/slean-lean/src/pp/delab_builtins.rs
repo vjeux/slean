@@ -1620,11 +1620,7 @@ pub mod entries9 {
 
 /// `mkNode ``Lean.Parser.Term.quotedName #[Syntax.mkNameLit s!"`{n}"]`.
 fn quoted_name(n: &Name) -> Syntax {
-    let s = format!(
-        "`{}",
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-            .as_str()
-    );
+    let s = format!("`{}", n);
     let lit =
         slean_init::core_data::init::meta::defs::syntax_mk_name_lit(LString::new(&s), none_info());
     Syntax::node(
@@ -1677,16 +1673,7 @@ pub fn delab_sorry(m: &mut DelabM<'_>) -> RS {
             || opt(m, crate::pp::delab_options::get_pp_sorry_source)?
         {
             let pos = loc.range().pos();
-            let s = format!(
-                "{}:{}:{}",
-                slean_init::core_data::init::data::to_string::name::name_to_string(
-                    loc.module().clone(),
-                    true
-                )
-                .as_str(),
-                pos.line(),
-                pos.column()
-            );
+            let s = format!("{}:{}:{}", loc.module(), pos.line(), pos.column());
             let pos_name = Name::str(Name::anonymous(), LString::new(&s));
             let src = crate::pp::delab_basic::with_app_arg(m, |m| {
                 crate::pp::delab_basic::annotate_term_info(m, TSyntax::mk(quoted_name(&pos_name)))

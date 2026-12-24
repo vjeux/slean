@@ -28,11 +28,7 @@ fn byte(o: &Obj) -> bool {
 
 /// `toJson` of a `Name`: its escaped string.
 fn json_name(n: &Obj) -> Json {
-    let s = slean_init::core_data::init::data::to_string::name::name_to_string(
-        Name::cast_ref(n).clone(),
-        true,
-    );
-    Json::str(s)
+    Json::str(LString::new(&Name::cast_ref(n).to_string()))
 }
 
 /// Lake's `toJson` of a `FilePath`: `mkRelPathString`.
@@ -395,10 +391,7 @@ fn decode_entry(json: &Obj) -> Decoded<Obj> {
     let name = get_req(&obj, "name", name_of).map_err(|e| format!("package entry: {e}"))?;
     let scope = get_opt(&obj, "scope", str_obj)?.unwrap_or_else(|| LString::new("").into_obj());
     decode_entry_rest(&obj, name.clone(), scope).map_err(|e| {
-        let n = slean_init::core_data::init::data::to_string::name::name_to_string(
-            Name::cast_ref(&name).clone(),
-            true,
-        );
+        let n = LString::new(&Name::cast_ref(&name).to_string());
         format!("package entry '{}': {e}", n.as_str())
     })
 }

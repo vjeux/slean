@@ -12,7 +12,7 @@ use crate::Checker;
 use crate::R;
 use crate::assign::{is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar, process_assignment_prime};
 use crate::form::{Quick, quick_def_eq};
-use crate::funinfo::{default_whnf, fun_info, is_prop_type};
+use crate::funinfo::{default_whnf, fun_info};
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
 use crate::offset::is_def_eq_offset;
 use crate::terms::head_const;
@@ -213,7 +213,7 @@ pub fn is_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
 /// [`is_def_eq`] as a question of its own: a constraint it postpones names no sides
 /// ([`crate::Postponed::ctx`]), the question's own.
 pub fn is_def_eq_question<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    chk.ctx.mctx_mut().def_eq_perm.empty();
+    chk.ctx.mctx_mut().empty_def_eq_caches();
     check_point(chk, |chk| is_expr_def_eq_aux(chk, t, s))
 }
 
@@ -643,7 +643,7 @@ fn is_def_eq_proof_irrel<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
         LB::False => Ok(LB::Undef),
         _ => {
             let tt = crate::infer::infer_type(chk, t)?;
-            if quick == LB::Undef && !is_prop_type(chk, tt)? {
+            if quick == LB::Undef && !crate::infer::is_prop(chk, tt)? {
                 return Ok(LB::Undef);
             }
             let st = crate::infer::infer_type(chk, s)?;
@@ -802,8 +802,8 @@ fn is_def_eq_eta_struct<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: Exp
             let j = i - np;
             // `mkProjFn ctorVal us params j a`: the field's projection function applied.
             let proj = mk_proj_fn(chk, &cv, &us, &bargs[..np], j as u32, a)?;
-            let pt = crate::infer::infer_type(chk, proj)?;
-            if is_prop_type(chk, pt)? && !is_abstracted_unassigned_mvar(chk, bargs[i])? {
+            if crate::infer::is_proof(chk, proj)? && !is_abstracted_unassigned_mvar(chk, bargs[i])?
+            {
                 continue;
             }
             trace::line(chk, Class::EtaStruct, || {
@@ -1364,33 +1364,15 @@ fn try_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: NameId, t: ExprId, s: Expr
             return Ok(false);
         }
     }
-    // `trySynthInstance (← inferType x)`, then `isDefEq x val`: at the current
-    // `synthPendingDepth`, as the elaborator synthesizes ([`ArenaCtx::synth_inst_mvar`]).
+    // `trySynthInstance (← inferType x)`, then `isDefEq x val`
     for (&x, &bi) in xs.iter().zip(bis.iter()) {
         if bi == BinderInfo::InstImplicit {
-            crate::ensure_mvar(chk, x);
-            if chk.ctx.mctx().value(x).is_none() {
-                let ok = C::synth_inst_mvar(chk, x)?;
-                if !ok || chk.ctx.mctx().value(x).is_none() {
-                    return Ok(false);
-                }
-            } else {
-                let ty = crate::infer::infer_type(chk, x)?;
-                let lctx = chk.ctx.mctx().current_lctx();
-                let tmp = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    ty,
-                    MVarKind::Natural,
-                    lctx,
-                    0,
-                );
-                let ok = C::synth_inst_mvar(chk, tmp)?;
-                if !ok || chk.ctx.mctx().value(tmp).is_none() {
-                    return Ok(false);
-                }
-                if !is_expr_def_eq_aux(chk, x, tmp)? {
-                    return Ok(false);
-                }
+            let ty = crate::infer::infer_type(chk, x)?;
+            let Some(val) = C::try_synth_instance(chk, ty)? else {
+                return Ok(false);
+            };
+            if !is_def_eq(chk, x, val)? {
+                return Ok(false);
             }
         }
     }

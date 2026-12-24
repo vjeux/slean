@@ -6,7 +6,7 @@
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::{elab_term, elab_type, try_postpone_if_none_or_mvar};
-use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Value};
+use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
@@ -23,10 +23,6 @@ fn arg(stx: &Syntax, i: u64) -> Syntax {
 
 fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
     slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), k)
-}
-
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
 
 fn throw<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
@@ -181,9 +177,7 @@ pub fn elab_sorry(
 /// `isCDotBinderKind k`: the kinds that delimit a cdot function.
 #[lean_obj::lean_export("Lean.Elab.Term.isCDotBinderKind", boxed)]
 pub fn is_cdot_binder_kind(k: &Name) -> bool {
-    name_beq(k, TERM_PAREN.get())
-        || name_beq(k, TERM_TYPE_ASCRIPTION.get())
-        || name_beq(k, TERM_TUPLE.get())
+    k == TERM_PAREN.get() || k == TERM_TYPE_ASCRIPTION.get() || k == TERM_TUPLE.get()
 }
 
 /// `isCDotForInfo s hygieneInfo?`: whether `s` is a cdot with that hygiene info (any cdot when
@@ -200,10 +194,7 @@ pub fn is_cdot_for_info(s: Syntax, hygiene_info_q: &LOption<Name>) -> bool {
     match hygiene_info_q.get() {
         Some(info) => {
             let h = lean_types::init::prelude::TSyntax::mk(h);
-            name_beq(
-                &slean_init::core_data::init::meta::defs::tsyntax_get_hygiene_info(&h),
-                info,
-            )
+            slean_init::core_data::init::meta::defs::tsyntax_get_hygiene_info(&h) == *info
         }
         None => true,
     }
@@ -247,10 +238,9 @@ pub fn elab_state_ref_t(
 ) -> TermResult<Expr> {
     let sigma = elab_type(m, arg(stx, 1))?;
     let mut m_stx = arg(stx, 2);
-    if name_beq(
-        &slean_init::core_data::init::prelude::syntax_get_kind(m_stx.clone()),
-        TERM_MACRO_DOLLAR_ARG.get(),
-    ) {
+    if slean_init::core_data::init::prelude::syntax_get_kind(m_stx.clone())
+        == *TERM_MACRO_DOLLAR_ARG.get()
+    {
         m_stx = arg(&m_stx, 1);
     }
     let one = || {
@@ -1962,7 +1952,7 @@ fn expand_cdot_go(
     if is_cdot_binder_kind(kind) {
         return Ok(stx.clone());
     }
-    let new_args: Vec<Syntax> = if name_beq(kind, &crate::elab::quot::name(&["choice"])) {
+    let new_args: Vec<Syntax> = if *kind == crate::elab::quot::name(&["choice"]) {
         if args.is_empty() {
             return Ok(stx.clone());
         }
@@ -2744,7 +2734,7 @@ pub fn elab_cdot_function_alias_q_expand_cdot_arg_q(
 #[lean_obj::lean_export("Lean.Elab.Term.elabCDotFunctionAlias?._lam_0", boxed)]
 pub fn elab_cdot_function_alias_q_lam_0(k: &lean_obj::Obj) -> u8 {
     let k = Name::from_obj(k.clone());
-    !name_beq(&k, &name_of(&["Lean", "Parser", "Term", "byTactic"])) as u8
+    (k != name_of(&["Lean", "Parser", "Term", "byTactic"])) as u8
 }
 
 mod cdot_imports {

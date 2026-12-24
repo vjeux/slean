@@ -50,8 +50,7 @@ pub fn init() {
 
 fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
     let (f, args) = app_fn_args(e);
-    args.len() == arity
-        && matches!(f.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
+    args.len() == arity && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 /// `nestedFalseElim mvarId`: a `False.elim h` (with `h` closed) in the target closes the goal.
@@ -173,15 +172,15 @@ fn is_eq_or_heq(e: &Expr) -> bool {
     let (f, args) = app_fn_args(e);
     match f.view() {
         ExprView::Const { decl_name, .. } => {
-            let n = calls::name_to_string(decl_name);
-            (n == "Eq" && args.len() == 3) || (n == "HEq" && args.len() == 4)
+            (*decl_name == lean_name!("Eq") && args.len() == 3)
+                || (*decl_name == lean_name!("HEq") && args.len() == 4)
         }
         _ => false,
     }
 }
 
 fn is_false_const(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if calls::name_to_string(decl_name) == "False")
+    matches!(e.view(), ExprView::Const { decl_name, .. } if *decl_name == lean_name!("False"))
 }
 
 /// `Simp.isEqnThmHypothesis e`.
@@ -316,7 +315,7 @@ pub fn contradiction_core(
                 let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
                 if let Some(lc) = crate::meta::match_util::exports::match_constructor_app_q(m, lhs)?.get().cloned() {
                     if let Some(rc) = crate::meta::match_util::exports::match_constructor_app_q(m, rhs)?.get().cloned() {
-                        if !calls::name_beq(&calls::ctor_val_name(&lc), &calls::ctor_val_name(&rc)) {
+                        if calls::ctor_val_name(&lc) != calls::ctor_val_name(&rc) {
                             let gt = get_type(m, mvar_id)?;
                             let v = calls::mk_no_confusion(m, gt, h.clone())?;
                             calls::assign(m, mvar_id, v);
@@ -335,7 +334,7 @@ pub fn contradiction_core(
                 let rhs = p.snd().snd().snd().clone();
                 if let Some(lc) = crate::meta::match_util::exports::match_constructor_app_q(m, lhs)?.get().cloned() {
                     if let Some(rc) = crate::meta::match_util::exports::match_constructor_app_q(m, rhs)?.get().cloned() {
-                        if !calls::name_beq(&calls::ctor_val_name(&lc), &calls::ctor_val_name(&rc))
+                        if calls::ctor_val_name(&lc) != calls::ctor_val_name(&rc)
                             && m.is_def_eq(alpha, beta)?
                         {
                             let gt = get_type(m, mvar_id)?;
@@ -356,7 +355,7 @@ pub fn contradiction_core(
                         |m| {
                             let d = crate::meta::app_builder::exports::mk_decide(m, ty.clone())?;
                             let r = m.with_transparency(TransparencyMode::Default, |m| m.whnf(d.clone()))?;
-                            if matches!(r.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, NAME_FALSE.get())) {
+                            if matches!(r.view(), ExprView::Const { decl_name, .. } if decl_name == NAME_FALSE.get()) {
                                 let refl = crate::meta::app_builder::exports::mk_eq_refl(m, d.clone())?;
                                 let mut args = app_fn_args(&d).1;
                                 args.push(refl);

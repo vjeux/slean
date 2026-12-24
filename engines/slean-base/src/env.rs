@@ -376,7 +376,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "lake-worker",
-        "How `lean --lake-worker` took each request (spec 031 FR66): `run <module file>` in place, `restart <module file> <module>` (its imports lack that module, whose initializers an earlier run ran: spec 011 FR32's covering rule; `?` when its imports are unknown), or `decline <module file> <why>`.",
+        "How `lake build`'s process and `lean --lake-worker` took each module (spec 031 FR66): `session <module file>` with a count of the sessions so far and the memory held, or `decline <module file> <why>`.",
     ),
     e(
         "own-process",
@@ -759,7 +759,7 @@ pub fn debug(flag: &str) -> bool {
 }
 
 /// Whether what slean knows or answers a quicker way is found again, or looked at once more:
-/// `SLEAN_DEBUG=recheck` (spec 014 FR81, spec 027 FR43 and FR57).
+/// `SLEAN_DEBUG=recheck` (spec 014 FR81, spec 027 FR43 and FR57; spec 003 FR33: what's about to become read-only).
 pub fn rechecking() -> bool {
     static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *ON.get_or_init(|| debug("recheck"))

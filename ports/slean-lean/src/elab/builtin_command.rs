@@ -441,8 +441,8 @@ pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
             );
             crate::elab::info_tree::main::add_completion_info(m, info);
             let scopes_name = name_of_scopes(scopes.clone(), &end_size);
-            if !lean_types::externs::init::prelude::name_beq(&scopes_name, &header) {
-                if lean_types::externs::init::prelude::name_beq(&scopes_name, &Name::anonymous()) {
+            if scopes_name != header {
+                if scopes_name == Name::anonymous() {
                     throw_unnecessary_scope_name(m, header)?;
                 } else {
                     throw_scope_name_mismatch(m, header, scopes.clone(), &end_size)?;
@@ -2038,14 +2038,7 @@ pub fn elab_dump_async_env_state(m: &mut CommandM<'_>, _stx: &Syntax) -> Command
 
 /// `toString` of an array of names (`#[a, b]`, each `Name.toString` with escaping).
 fn names_to_string(names: &[Name]) -> String {
-    let parts: Vec<String> = names
-        .iter()
-        .map(|n| {
-            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-                .as_str()
-                .to_string()
-        })
-        .collect();
+    let parts: Vec<String> = names.iter().map(|n| n.to_string()).collect();
     format!("#[{}]", parts.join(", "))
 }
 
@@ -2068,8 +2061,7 @@ fn deprecated_module_line(
         .collect();
     format!(
         "'{}' deprecates to\n{}\nwith {}\n",
-        slean_init::core_data::init::data::to_string::name::name_to_string(mod_name.clone(), true)
-            .as_str(),
+        mod_name,
         names_to_string(&replacements),
         msg
     )
@@ -2905,9 +2897,6 @@ fn omitted_vars(
     use crate::meta::basic::{LocalDeclExt as _, MetaOps as _};
     use lean_obj::Value as _;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-    let name_eq = |a: &Name, b: &Name| {
-        slean_rt::containers::name::quick_cmp(a, b) == std::cmp::Ordering::Equal
-    };
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(t, false)?;
     // The messages of re-elaborating the section variables were already logged by `variable`.
     crate::env::core_m_ops::reset_message_log(t.inner_mut().inner_mut())?;
@@ -2982,9 +2971,7 @@ fn omitted_vars(
         let mut found = None;
         for (idx, o) in elaborated.iter().enumerate() {
             let hit = match o {
-                OmitTarget::Name(n) => {
-                    name_eq(&crate::data::vocab::local_context::user_name(&ldecl), n)
-                }
+                OmitTarget::Name(n) => crate::data::vocab::local_context::user_name(&ldecl) == *n,
                 OmitTarget::Type(ty) => {
                     let mctx = t.inner().mctx();
                     let r = crate::meta::basic_misc::exports::is_def_eq(

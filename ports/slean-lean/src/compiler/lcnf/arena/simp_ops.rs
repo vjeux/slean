@@ -4,7 +4,7 @@
 
 use super::simp::{
     ASimp, CtorInfo, CtorKey, Decl, ExprKey, FDI_MANY, FDI_MUST, FDI_ONCE, FSubst, JpSet, LeanArg,
-    NameKey, Res, name1, norm_expr_with, refresh_binder_name,
+    Res, name1, norm_expr_with, refresh_binder_name,
 };
 use super::{AltN, ArgN, C, CasesN, CodeN, Kind, Span, Sync, V, Val, Var};
 use crate::compiler::lcnf::compiler_m::mk_fresh_fvar_id;
@@ -795,7 +795,7 @@ impl ASimp {
             .map(|&p| ArgN::Var(p))
             .collect();
         let discr_type = self.a.var(discr).ty.clone();
-        let key = (ExprKey(discr_type), NameKey(ctor_val.induct().clone()));
+        let key = (ExprKey(discr_type), ctor_val.induct().clone());
         let ind = match self.ind_info.get(&key) {
             Some(r) => r.clone(),
             None => {
@@ -840,11 +840,7 @@ impl ASimp {
                 let saved_info = self.discr.discr_ctor_map.insert(discr, info);
                 let saved_discr = self.discr.ctor_discr_map.insert(ekey.clone(), discr);
                 if saved_discr.is_none() {
-                    *self
-                        .discr
-                        .ctor_heads
-                        .entry(NameKey(head.clone()))
-                        .or_insert(0) += 1;
+                    *self.discr.ctor_heads.entry(head.clone()).or_insert(0) += 1;
                 }
                 (discr, saved_info, Some(ekey), saved_discr)
             }
@@ -879,7 +875,7 @@ impl ASimp {
                 }
                 None => {
                     self.discr.ctor_discr_map.remove(&ekey);
-                    let k = NameKey(head);
+                    let k = head;
                     if let Some(n) = self.discr.ctor_heads.get_mut(&k) {
                         *n -= 1;
                         if *n == 0 {
@@ -911,7 +907,7 @@ impl ASimp {
 
     /// Whether some key of the constructor map applies `c`.
     pub fn may_hold(&self, c: &Name) -> bool {
-        !self.discr.ctor_heads.is_empty() && self.discr.ctor_heads.contains_key(&NameKey(c.clone()))
+        !self.discr.ctor_heads.is_empty() && self.discr.ctor_heads.contains_key(c)
     }
 }
 

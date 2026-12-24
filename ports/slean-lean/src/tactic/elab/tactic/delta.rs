@@ -35,7 +35,7 @@ fn delta_expand(m: &mut MetaM<'_>, e: Expr, decl_names: &[Name]) -> TacticResult
     let p = Closure::from_fn_with(vec![names.into_obj()], 1, |c, mut args| {
         let n = Name::from_obj(args.pop().expect("one argument"));
         let names = lean_obj::LArray::<Name>::cast_ref(&c[0]);
-        Obj::boxed(names.iter().any(|x| calls::name_beq(x, &n)) as usize)
+        Obj::boxed(names.iter().any(|x| *x == n) as usize)
     });
     crate::tactic::meta::tactic::delta::exports::delta_expand(m.inner_mut(), e, p.into_obj(), false)
 }

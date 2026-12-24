@@ -3,7 +3,8 @@
 //! `lean_compacted_region_read`, then the maps are built (Lean objects), with the minor page faults
 //! and system time that took.
 
-use slean_olean::closure::{in_library, mod_name, open_closure};
+use slean_base::names;
+use slean_olean::closure::{in_library, open_closure};
 use slean_olean_abi::externs::lean_compacted_region_read;
 use slean_olean_abi::import::build_maps;
 // Lean's Init ports: what the runtime takes from Init.
@@ -72,7 +73,7 @@ fn main() {
     let search = in_library(Path::new(&args[1]));
     // SAFETY: initializes slean-rt for this process.
     unsafe { lean_initialize_runtime_module() };
-    let closure = open_closure(&search, &[mod_name(root)]).unwrap();
+    let closure = open_closure(&search, &[names::printed(root).collect()]).unwrap();
     let t = Instant::now();
     // SAFETY: the regions read stay mapped for the process.
     let data: Vec<*mut lean_object> = closure

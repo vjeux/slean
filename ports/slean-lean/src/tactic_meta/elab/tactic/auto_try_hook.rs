@@ -127,10 +127,7 @@ fn is_unsolved_goals(msg: &Message) -> bool {
     use lean_types::lean::message::BaseMessageApi as _;
     let p = Closure::from_fn_local(1, |mut args| {
         let n = Name::from_obj(args.pop().expect("one argument"));
-        Obj::boxed(usize::from(crate::tactic::calls::name_beq(
-            &n,
-            TACTIC_UNSOLVED_GOALS.get(),
-        )))
+        Obj::boxed(usize::from(n == *TACTIC_UNSOLVED_GOALS.get()))
     });
     crate::data::vocab::message::has_tag(p.into_obj(), msg.data().clone())
 }
@@ -463,10 +460,7 @@ fn collect_trigger_points(
                     msg_range.stop().byte_idx().clone(),
                 );
                 let id = mvar_id.name().clone();
-                if seen
-                    .iter()
-                    .any(|(x, y, n)| *x == a && *y == b && crate::tactic::calls::name_beq(n, &id))
-                {
+                if seen.iter().any(|(x, y, n)| *x == a && *y == b && *n == id) {
                     continue;
                 }
                 seen.push((a, b, id));

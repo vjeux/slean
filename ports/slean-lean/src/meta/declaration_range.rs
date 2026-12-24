@@ -103,10 +103,7 @@ pub fn add_declaration_ranges<M: DeclRangeM>(
     ranges: lean_types::lean::data::declaration_range::DeclarationRanges,
 ) {
     use lean_types::init::prelude::NameApi as _;
-    if lean_types::externs::init::prelude::name_beq(
-        &decl_name,
-        &lean_types::init::prelude::Name::anonymous(),
-    ) {
+    if decl_name == lean_types::init::prelude::Name::anonymous() {
         return;
     }
     let env = m.decl_range_env();
@@ -150,10 +147,7 @@ pub fn add_declaration_ranges_for_builtin<M: DeclRangeM>(
         lean_obj::LString::new("Command"),
         lean_obj::LString::new("example"),
     );
-    if lean_types::externs::init::prelude::name_beq(
-        &slean_init::core_data::init::prelude::syntax_get_kind(decl_stx.clone()),
-        &example,
-    ) {
+    if slean_init::core_data::init::prelude::syntax_get_kind(decl_stx.clone()) == example {
         return;
     }
     let stx = slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::from_vec(vec![

@@ -10,7 +10,9 @@ mod linked;
 use crate::code::FxSet;
 pub(crate) use linked::Linked;
 use slean_base::code_exts::CodeExt;
+use slean_base::modname;
 use slean_base::name;
+use slean_base::names;
 use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::collections::BTreeMap;
@@ -23,9 +25,9 @@ use crate::code::{Code, FnId, FxMap, compile, intern, name_of};
 use crate::decode::{Decoder, View};
 use crate::init_order::{Init, Places, entry_place};
 use crate::interp::{Env, register_env, type_returns_uint32};
-use crate::load::{FileObj, module_file};
+use crate::load::FileObj;
 use crate::meant::Named;
-use crate::name::{Comp, Name};
+use crate::name::Name;
 use crate::packobj::{PackObj, PackSrc};
 use crate::types::{Constructor, Decl};
 use slean_pack::format::Ref;
@@ -58,9 +60,11 @@ struct Place {
 /// Where the module `m` is of those in `dirs`, as an import finds it (`slean_pack::held`).
 fn find(dirs: &[PathBuf], m: &Name) -> Result<Option<Place>, String> {
     let e = |e: slean_pack::held::Unread| e.to_string();
-    let parts = parts_of(m);
-    let root = parts.first().map_or("", String::as_str);
-    match directory(&Now, dirs, root).map_err(e)? {
+    let root = m
+        .parts()
+        .next()
+        .map_or_else(String::new, |part| part.to_string());
+    match directory(&Now, dirs, &root).map_err(e)? {
         Some(dir) => Place::in_dir(dir, m),
         None => Ok(None),
     }
@@ -69,8 +73,8 @@ fn find(dirs: &[PathBuf], m: &Name) -> Result<Option<Place>, String> {
 impl Place {
     /// Where the module `m` is in the directory `dir`, if it's there.
     fn in_dir(dir: &Path, m: &Name) -> Result<Option<Place>, String> {
-        let ir = Some(module_file(dir, m, Part::Ir)).filter(|p| p.is_file());
-        let data = module_in(&Now, dir, &parts_of(m)).map_err(|e| e.to_string())?;
+        let ir = Some(modname::path(dir, m, Part::Ir)).filter(|p| p.is_file());
+        let data = module_in(&Now, dir, m).map_err(|e| e.to_string())?;
         let dir = dir.to_path_buf();
         let there = ir.is_some() || data.is_some();
         Ok(there.then_some(Place { dir, ir, data }))
@@ -144,7 +148,7 @@ impl OnDisk {
     /// The module `m`, of which an import read `file`: as every reader finds it in the directory where it has that file. (Lake's
     /// artifact cache has no such directory: there each file is alone.)
     pub fn beside(m: &Name, file: &Path) -> Result<OnDisk, String> {
-        let own = slean_base::modname::dir_of(file, &parts_of(m));
+        let own = modname::dir_of(file, m);
         // (a pack of several modules is in the directory itself)
         for dir in [own, file.parent()].into_iter().flatten() {
             let Some(place) = Place::in_dir(dir, m)? else {
@@ -229,21 +233,6 @@ fn named(m: &Name, img: &Src, olean: &Olean) -> Result<Named, String> {
     })?;
     let any = false;
     Ok(Named { data, ir, any })
-}
-
-/// The components of the module name `m`, as its files have them.
-pub(crate) fn parts_of(m: &Name) -> Vec<String> {
-    let comp = |c: &Comp| match c {
-        Comp::Str(s) => s.to_string(),
-        Comp::Num(k) => k.to_string(),
-        Comp::Long(k) => k.to_string(),
-    };
-    m.comps().iter().map(comp).collect()
-}
-
-/// The key of module `m` ([`slean_base::modname`]), which names its files.
-pub fn module_key_of(m: &Name) -> String {
-    slean_base::modname::join(&parts_of(m))
 }
 
 struct Module {
@@ -428,16 +417,16 @@ impl View for AnyObj<'_> {
             AnyObj::Pack(o) => o.ctor_u8(offset),
         }
     }
-    fn string(self) -> crate::decode::Result<String> {
+    fn with_str<R>(self, f: impl FnOnce(&str) -> R) -> crate::decode::Result<R> {
         match self {
-            AnyObj::File(o) => o.string(),
-            AnyObj::Pack(o) => o.string(),
+            AnyObj::File(o) => o.with_str(f),
+            AnyObj::Pack(o) => o.with_str(f),
         }
     }
-    fn str_eq(self, s: &str) -> bool {
+    fn with_last_part<R>(self, f: impl FnOnce(names::Part<'_>) -> R) -> crate::decode::Result<R> {
         match self {
-            AnyObj::File(o) => o.str_eq(s),
-            AnyObj::Pack(o) => o.str_eq(s),
+            AnyObj::File(o) => o.with_last_part(f),
+            AnyObj::Pack(o) => o.with_last_part(f),
         }
     }
     fn mpz_limbs(self) -> crate::decode::Result<Vec<u64>> {
@@ -462,7 +451,7 @@ impl AnyObj<'_> {
                 tt,
                 r: Ref::Name(id),
                 ..
-            }) => crate::packobj::name_is(tt, id, n).unwrap_or(false),
+            }) => tt.is_name(id, n).unwrap_or(false),
             o => name_obj_is(o, n),
         }
     }
@@ -585,7 +574,7 @@ impl Md<'_> {
                     let Ref::Name(name) = pair.field(0).map_err(e)?.r else {
                         return Err("entries of an extension without a name".to_string());
                     };
-                    if crate::packobj::name_is(o.tt, name, &want)? {
+                    if o.tt.is_name(name, &want).map_err(|e| e.to_string())? {
                         found.push(pair.field(1).map_err(e)?);
                     }
                 }
@@ -1101,10 +1090,10 @@ pub(crate) fn entries(img: &Image, md: &ModuleData, ext: CodeExt) -> Result<Vec<
 }
 
 /// The hash Lean caches in the name object `name` (`Name.hash`: the scalar field after the two
-/// object fields of `str` and `num`; 1723 for `anonymous`).
+/// object fields of `str` and `num`).
 fn name_obj_hash(name: AnyObj<'_>) -> Result<u64, String> {
     if name.is_scalar() {
-        return Ok(1723);
+        return Ok(slean_base::names::ANONYMOUS_HASH);
     }
     match name {
         AnyObj::File(name) => name
@@ -1119,16 +1108,11 @@ fn name_obj_hash(name: AnyObj<'_>) -> Result<u64, String> {
 /// Whether the name object `o` is `n`, compared component by component from the last, without
 /// decoding it.
 fn name_obj_is<V: View>(mut o: V, n: &Name) -> bool {
-    for c in n.comps().iter().rev() {
+    for part in n.parts().rev() {
         if o.is_scalar() {
             return false;
         }
-        let same = match (o.tag(), c) {
-            (Ok(1), Comp::Str(s)) => o.field(1).is_ok_and(|v| v.str_eq(s)),
-            (Ok(2), Comp::Num(_) | Comp::Long(_)) => o.last_part().is_ok_and(|v| v == *c),
-            _ => false,
-        };
-        if !same {
+        if !o.with_last_part(|last| last == part).unwrap_or(false) {
             return false;
         }
         match o.field(0) {
@@ -1738,7 +1722,9 @@ mod tests {
             std::fs::create_dir_all(d.join(package)).unwrap();
             if let Some(olean) = olean {
                 let img = Image::open_module(&lib.join("Init").join(olean)).unwrap();
-                let pack = slean_pack::adapter::module_pack("Main", &img, None, vec![]).unwrap();
+                let pack =
+                    slean_pack::adapter::module_pack(&name!("Main").into(), &img, None, vec![])
+                        .unwrap();
                 std::fs::write(d.join(package).join("Main.slean"), pack).unwrap();
             }
         }
@@ -1773,7 +1759,7 @@ mod tests {
         // Two versions of `P.M`: what `Init.Coe` holds, then what `Init.Data.Fin.Basic` does.
         let version = |olean: &str| {
             let img = Image::open_module(&lib.join("Init").join(olean)).unwrap();
-            slean_pack::adapter::module_pack("P.M", &img, None, vec![]).unwrap()
+            slean_pack::adapter::module_pack(&name!("P.M").into(), &img, None, vec![]).unwrap()
         };
         let first = slean_pack::raw::Pack::of_bytes(version("Coe.olean")).unwrap();
         let package = slean_pack::merge::packages_of([("p", &first)]).unwrap();
@@ -1804,7 +1790,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&tmp);
         let packed = |m: &str, olean: &str| {
             let img = Image::open_module(&lib.join("Init").join(olean)).unwrap();
-            slean_pack::adapter::module_pack(m, &img, None, vec![]).unwrap()
+            slean_pack::adapter::module_pack(&Name::from_dotted(m), &img, None, vec![]).unwrap()
         };
         let of = |m: &str, dir: &Path| {
             let search = [dir.to_path_buf(), lib.clone()];
@@ -1841,6 +1827,66 @@ mod tests {
             assert_eq!(of("P.N", dir), core, "{dir:?}");
         }
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// spec 014 FR78, spec 017 FR50: code from a pack knows a function by the whole of its name, as code from the `.olean` does:
+    /// `F` with a number that a word of Lean's has no room for (2^63), one that 64 bits have none for (2^64), and the text of it.
+    #[test]
+    fn a_packs_code_names_functions_with_long_numbers() {
+        const TEXT: &str = "
+import Lean
+open Lean Meta
+def fn (body : Expr) : Expr := .lam `n (.const ``Nat []) body .default
+def put (name : Name) (body : Expr) : MetaM Unit := do
+  let type ← mkArrow (.const ``Nat []) (.const ``Nat [])
+  let decl := .defnDecl { name, levelParams := [], type, value := fn body, hints := .opaque, safety := .safe }
+  addDecl decl
+  setInlineAttribute name .noinline
+  compileDecl decl
+def names : List Name := [.num `F (2 ^ 63), .num `F (2 ^ 64), .str `F (toString (2 ^ 64)), .num `F 0]
+run_meta do
+  for (name, i) in names.zipIdx do
+    put name (mkApp2 (.const ``Nat.add []) (.bvar 0) (mkRawNatLit (100 + i)))
+  put `uses (names.foldl (fun n f => .app (.const f []) n) (.bvar 0))
+";
+        let Some(sysroot) = slean_test_env::stock_toolchain().ok() else {
+            return;
+        };
+        let lib = sysroot.join("lib").join("lean");
+        let d = std::env::temp_dir().join(format!("slean-ir-long-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("pack")).unwrap();
+        std::fs::write(d.join("M.lean"), TEXT).unwrap();
+        let mut lean = std::process::Command::new(sysroot.join("bin/lean"));
+        lean.args(["-o", "M.olean", "M.lean"]).current_dir(&d);
+        assert!(lean.status().unwrap().success());
+        let img = Image::open_module(&d.join("M.olean")).unwrap();
+        let m: Name = name!("M").into();
+        let pack = slean_pack::adapter::module_pack(&m, &img, None, vec![]).unwrap();
+        std::fs::write(d.join("pack/M.slean"), pack).unwrap();
+        let env = |dir: PathBuf| {
+            FileEnv::open_modules(std::slice::from_ref(&m), &[dir, lib.clone()]).unwrap()
+        };
+        let (olean, pack) = (env(d.clone()), env(d.join("pack")));
+        let long = ["9223372036854775808", "18446744073709551616"];
+        let functions = [long[0], long[1], &format!("«{}»", long[1]), "0"]
+            .map(|last| Name::printed(&format!("F.{last}")));
+        for f in functions.iter().chain([&name!("uses").into()]) {
+            let decl = |env: &FileEnv| FileEnv::decl(env, f).expect("declared").unwrap();
+            assert_eq!(decl(&pack), decl(&olean), "{f}");
+        }
+        let Decl::Fdecl { body, .. } = FileEnv::decl(&pack, &name!("uses").into())
+            .unwrap()
+            .unwrap()
+        else {
+            panic!("uses");
+        };
+        let called = body.instrs.iter().filter_map(|i| match i {
+            crate::types::Instr::Vdecl(_, _, crate::types::Expr::Fap(f, _)) => Some(f.clone()),
+            _ => None,
+        });
+        assert_eq!(called.collect::<Vec<_>>(), functions);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// spec 035 FR10: environments of one process open at the same time share a module's image
@@ -1903,7 +1949,8 @@ mod tests {
                 std::fs::copy(file(&lib, x), file(&d, x)).unwrap();
             }
             let img = Image::open_chain(&[file(&lib, "ir.sig"), file(&lib, "ir")]).unwrap();
-            let pack = slean_pack::adapter::code_pack(&m.replace('/', "."), &img).unwrap();
+            let module = modname::of_path(Path::new(m)).unwrap();
+            let pack = slean_pack::adapter::code_pack(&module, &img).unwrap();
             std::fs::write(file(&d, "ir"), pack).unwrap();
         }
         let io = Name::from_dotted("Init.System.IO");
@@ -1911,7 +1958,7 @@ mod tests {
         struct Dirs([PathBuf; 1], [PathBuf; 1]);
         impl ModuleDirs for Dirs {
             fn of(&self, m: &Name) -> &[PathBuf] {
-                match module_file(&self.0[0], m, Part::Ir).is_file() {
+                match modname::path(&self.0[0], m, Part::Ir).is_file() {
                     true => &self.0,
                     false => &self.1,
                 }

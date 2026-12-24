@@ -3,6 +3,8 @@
 
 #![allow(unused_imports)]
 
+use slean_base::name;
+use slean_base::names::{Name, NameLit};
 use slean_lean::reuse::fast::*;
 use slean_record::{ConstPart, Fp, Read, Recording};
 use std::collections::{HashMap, HashSet};
@@ -88,17 +90,15 @@ mod tests {
     fn mentions_find_whole_identifiers() {
         let text =
             "protected alias \u{27e8}A.mp, B.mpr\u{27e9} := sortedGE_map_toDual\n#check foo.mp\n";
-        assert!(mentions(text, "List.sortedGE_map_toDual"));
-        assert!(mentions(text, "_private.M.0.foo"));
-        assert!(mentions(text, "foo"));
-        assert!(!mentions(text, "fo"));
-        assert!(!mentions(text, "sortedGE_map"));
-        assert!(!mentions("theorem foo' : True", "foo"));
-        assert!(mentions(
-            "example := \u{ab}my thm\u{bb}",
-            "\u{ab}my thm\u{bb}"
-        ));
-        assert!(!mentions("", "foo"));
+        let mentions = |text: &str, name: NameLit| mentions(text, &name.into());
+        assert!(mentions(text, name!("List.sortedGE_map_toDual")));
+        assert!(mentions(text, name!("_private.M.0.foo")));
+        assert!(mentions(text, name!("foo")));
+        assert!(!mentions(text, name!("fo")));
+        assert!(!mentions(text, name!("sortedGE_map")));
+        assert!(!mentions("theorem foo' : True", name!("foo")));
+        assert!(mentions("example := \u{ab}my thm\u{bb}", name!("«my thm»")));
+        assert!(!mentions("", name!("foo")));
     }
 
     /// spec 031 FR99: a later command conflicts with the edited command's changes exactly when it
@@ -163,8 +163,8 @@ mod tests {
     /// context the edit traded, or its search could run into one (the context below is taken).
     #[test]
     fn quotation_contexts_move_only_through_collisions() {
-        let m = |i| ("M".to_string(), i);
-        let taken: HashSet<(String, u64)> = [m(10), m(20), m(21)].into_iter().collect();
+        let m = |i| (Name::from(name!("M")), i);
+        let taken: HashSet<(Name, u64)> = [m(10), m(20), m(21)].into_iter().collect();
         assert!(quot_contexts_kept(&[m(50), m(70)], &taken, &[10, 20]));
         // A later command whose text hashes to a traded context.
         assert!(!quot_contexts_kept(&[m(50)], &taken, &[50]));

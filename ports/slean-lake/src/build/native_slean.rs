@@ -9,6 +9,7 @@ use crate::config::module as md;
 use crate::slean_files::{self, Held};
 use lean_obj::{LString, Obj};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_base::sync::OnceLock;
 use slean_base::toolchain::Toolchain;
@@ -41,22 +42,20 @@ pub fn own_lean() -> bool {
     *E.get_or_init(|| toolchain().is_some_and(|t| t.is_own()))
 }
 
-/// The module's dotted name, from its `.olean` path under its library directory.
-fn dotted(lib: &Path, olean: &Path) -> Option<String> {
-    // (spec 017 FR45: its path's components, `Fc/Arxiv/2607.27197` the key
-    // `Fc.Arxiv.«2607.27197»`, never split at the `.` of a component)
+/// The module whose `.olean` is `olean`, under its library directory `lib`.
+fn module_at(lib: &Path, olean: &Path) -> Option<Name> {
     slean_base::modname::of_path(&olean.strip_prefix(lib).ok()?.with_extension(""))
 }
 
-/// The pack that module `m` is in, in native mode (`slean_pack::held`), and its dotted name: as `lean` reads it from its
-/// package's library directory, and never from another one's, whose modules may have the same names.
-pub fn held(m: &Obj) -> Option<(Held, String)> {
+/// The pack that module `m` is in, in native mode (`slean_pack::held`), and its name: as `lean` reads it from its package's
+/// library directory, and never from another one's, whose modules may have the same names.
+pub fn held(m: &Obj) -> Option<(Held, Name)> {
     if !enabled() {
         return None;
     }
     let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
     let olean = path(&md::olean_file(m.clone()));
-    let name = dotted(&lib, &olean)?;
+    let name = module_at(&lib, &olean)?;
     Some((slean_pack::held::find(&lib, &name)?, name))
 }
 
@@ -64,7 +63,7 @@ pub fn held(m: &Obj) -> Option<(Held, String)> {
 /// does (`slean_pack::held::hide`).
 pub fn hide(m: &Obj) -> std::io::Result<()> {
     let lib = path(&crate::config::package::lean_lib_dir(md::module_pkg(m)));
-    let hidden = match dotted(&lib, &path(&md::olean_file(m.clone()))) {
+    let hidden = match module_at(&lib, &path(&md::olean_file(m.clone()))) {
         Some(name) => slean_files::hide(&lib, &name),
         None => Ok(()),
     };

@@ -220,12 +220,7 @@ pub fn port_items(
     // (`Lean.Compiler.term◾`, the form the constants' lookup takes, spec 016).
     let by_name: slean_base::hash::table::FxHashMap<String, &Decl> = decls
         .iter()
-        .flat_map(|d| {
-            [
-                (d.name().to_string(), d),
-                (d.name().to_string_escaped(false), d),
-            ]
-        })
+        .flat_map(|d| [(d.name().to_string(), d), (d.name().unquoted(), d)])
         .collect();
     let reds = red_args(decls);
     let c_name = |n: &Name| env.export_name(n).unwrap_or_else(|| env.symbol_stem(n));

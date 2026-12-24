@@ -27,13 +27,6 @@ fn expr_hash(e: &Expr) -> u64 {
 fn expr_beq(a: &Expr, b: &Expr) -> bool {
     <lean_types::lean::expr::kinds::Expr as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
-fn name_hash(n: &Name) -> u64 {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(n.as_obj())
-}
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
 /// `argKinds fn n`: the `ArgKind` of `fn`'s first `n` parameters, from the binders of its type
 /// unfolded at default transparency.
 fn arg_kinds_vec(m: &mut MetaM<'_>, f: Expr, n: Option<usize>) -> R<Vec<ArgKind>> {
@@ -258,8 +251,8 @@ fn visit(
         ExprView::Proj { r#struct, .. } => visit(m, st, f, r#struct.clone(), acc, true),
         ExprView::Const { decl_name, .. } => {
             let c = decl_name.clone();
-            let bucket = st.visited_consts.entry(name_hash(&c)).or_default();
-            if bucket.iter().any(|d| name_beq(d, &c)) {
+            let bucket = st.visited_consts.entry(c.hash()).or_default();
+            if bucket.iter().any(|d| *d == c) {
                 return Ok(acc);
             }
             bucket.push(c.clone());
@@ -569,7 +562,7 @@ pub fn is_denied_premise(
     name: Name,
     allow_private: bool,
 ) -> bool {
-    if name_beq(&name, &lean_name!("sorryAx")) {
+    if name == lean_name!("sorryAx") {
         return true;
     }
     if crate::data::data::name::is_internal_detail(name.clone())

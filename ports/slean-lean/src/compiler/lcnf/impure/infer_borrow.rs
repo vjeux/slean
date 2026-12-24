@@ -238,7 +238,7 @@ enum Reason<'a> {
 /// `PP.run (PP.ppFVar fvarId)`: the binder name, else (`try .. catch _`) the variable's name.
 fn pp_fvar(m: &mut CompilerM<'_>, f: &FVarId) -> Res<String> {
     let n = lean_obj::except::try_catch(m, |m| get_binder_name(m, f), |_, _| Ok(f.name().clone()))?;
-    Ok(crate::compiler_ir::compiler::old::name_to_string(&n))
+    Ok(n.to_string())
 }
 
 impl Reason<'_> {
@@ -255,10 +255,7 @@ impl Reason<'_> {
             FunctionCallArg(f) => format!("owned function argument {}", pp_fvar(m, f)?),
             FvarCall(f) => format!("argument to closure call {}", pp_fvar(m, f)?),
             PartialApplication(f) => format!("argument to pap {}", pp_fvar(m, f)?),
-            TailCallPreservation(n) => format!(
-                "tail call preservation of {}",
-                crate::compiler_ir::compiler::old::name_to_string(n)
-            ),
+            TailCallPreservation(n) => format!("tail call preservation of {}", n),
             JpArgPropagation(f) => format!("backward propagation from JP {}", pp_fvar(m, f)?),
             JpTailCallPreservation(f) => format!("JP tail call preservation {}", pp_fvar(m, f)?),
             OwnedAnnotation => "Annotated as owned".to_string(),

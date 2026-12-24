@@ -473,7 +473,7 @@ fn lower_let(
                             lean_types::init::data::format::basic::Format::text(
                                 lean_obj::LString::new(&format!(
                                     "code generator does not support recursor `{}` yet, consider using 'match ... with' and/or structural recursion",
-                                    crate::compiler_ir::compiler::old::name_to_string(name)
+                                    name
                                 )),
                             ),
                         );
@@ -487,7 +487,7 @@ fn lower_let(
                             lean_types::init::data::format::basic::Format::text(
                                 lean_obj::LString::new(&format!(
                                     "ToImpure: unexpected use of noncomputable declaration `{}`; please report this issue",
-                                    crate::compiler_ir::compiler::old::name_to_string(name)
+                                    name
                                 )),
                             ),
                         );

@@ -75,10 +75,7 @@ pub fn enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
         );
     };
     let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
-    let Some(idx) = ctors
-        .iter()
-        .position(|c| lean_types::externs::init::prelude::name_beq(c, a))
-    else {
+    let Some(idx) = ctors.iter().position(|c| c == a) else {
         return Ok(rfl());
     };
     let bv_size = get_bit_vec_size(&Nat::from_u64(ctors.len() as u64));

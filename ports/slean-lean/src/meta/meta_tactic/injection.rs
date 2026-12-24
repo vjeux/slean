@@ -161,10 +161,7 @@ fn injection_go(
             )
         })?;
     }
-    if !calls::name_beq(
-        a_ctor.to_constant_val().name(),
-        b_ctor.to_constant_val().name(),
-    ) {
+    if a_ctor.to_constant_val().name() != b_ctor.to_constant_val().name() {
         calls::assign(m, mvar_id, val);
         return Ok(InjectionResultCore::solved());
     }

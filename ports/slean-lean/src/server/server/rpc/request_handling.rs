@@ -121,10 +121,7 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
     );
     let not_found_err = RequestError::mk(
         ErrorCode::MethodNotFound,
-        LString::new(&format!(
-            "No RPC method '{}' found",
-            support::name_to_string(p.method()).as_str()
-        )),
+        LString::new(&format!("No RPC method '{}' found", p.method())),
     );
     let nf = Shared::new(not_found_err);
     let throw_not_found = {
@@ -186,7 +183,7 @@ pub fn handle_rpc_call(p: RpcCallParams, rc: &RequestContext) -> Result<Obj, Req
                         ErrorCode::InternalError,
                         LString::new(&format!(
                             "Failed to evaluate RPC constant '{}': {}",
-                            support::name_to_string(&proc_name).as_str(),
+                            proc_name,
                             e.as_str()
                         )),
                     )),
@@ -255,7 +252,7 @@ pub fn wrap_rpc_procedure(
                         ErrorCode::InvalidParams,
                         LString::new(&format!(
                             "Cannot decode params in RPC call '{}({})'\n{}",
-                            support::name_to_string(method.get()).as_str(),
+                            method.get(),
                             c.as_str(),
                             e.as_str()
                         )),
@@ -313,7 +310,7 @@ pub fn register_builtin_rpc_procedure(
 ) -> Result<Obj, IoError> {
     let err_msg = format!(
         "Failed to register builtin RPC call handler for '{}'",
-        support::name_to_string(&method).as_str()
+        method
     );
     if !crate::data::util::importing_flag::initializing() {
         return Err(IoError::user_error(LString::new(&format!(

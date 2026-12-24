@@ -159,11 +159,7 @@ pub fn delab_mvar_as_str(m: &mut MetaM<'_>, mvar: &MVarId) -> R<String> {
     let opts = m.inner().ctx().to_cold().options().clone();
     let pp_mvars = crate::pp::delab_options::get_pp_mvars(&opts);
     let pp_anon = crate::pp::delab_options::get_pp_mvars_anonymous(&opts);
-    let to_s = |n: Name| {
-        slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
-            .as_str()
-            .to_owned()
-    };
+    let to_s = |n: Name| n.to_string();
     Ok(match mvar_name(m, mvar, pp_mvars, pp_anon)? {
         MVarName::Placeholder => "?_".to_owned(),
         MVarName::Named(n) => format!("?{}", to_s(n)),
@@ -266,19 +262,10 @@ fn names_to_string(ns: &[Name]) -> String {
                 &if slean_init::core_data::init::prelude::name_has_macro_scopes(n) {
                     format!(
                         "{} (unreachable)",
-                        slean_init::core_data::init::data::to_string::name::name_to_string(
-                            slean_init::core_data::init::prelude::name_erase_macro_scopes(n),
-                            true
-                        )
-                        .as_str()
+                        slean_init::core_data::init::prelude::name_erase_macro_scopes(n)
                     )
                 } else {
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        n.clone(),
-                        true,
-                    )
-                    .as_str()
-                    .to_owned()
+                    n.to_string()
                 },
             )
         })

@@ -35,12 +35,6 @@ fn used_constants(e: &Obj) -> Vec<Name> {
         .collect()
 }
 
-fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a constructor").field(i)
 }
@@ -128,52 +122,32 @@ fn is_axiom(info: &Obj) -> bool {
 /// required in the solution and, when an axiom, among the legal ones; unchecked ones queued.
 fn axioms_loop(
     solution: &Obj,
-    legal: &std::collections::HashSet<NameKey>,
+    legal: &std::collections::HashSet<Name>,
     worklist: Vec<Name>,
 ) -> Result<(), String> {
     let mut worklist = worklist;
     let mut checked = std::collections::HashSet::new();
     while let Some(target) = worklist.pop() {
-        if checked.contains(&NameKey(target.clone())) {
+        if checked.contains(&target) {
             continue;
         }
         let info = find_const(solution, &target)
-            .ok_or_else(|| format!("Constant not found in solution '{}'", name_str(&target)))?
+            .ok_or_else(|| format!("Constant not found in solution '{}'", target))?
             .clone();
         run_for_used_consts(&info, &mut |n: &Name| -> Result<(), String> {
             let i = find_const(solution, n)
-                .ok_or_else(|| format!("Constant not found in solution '{}'", name_str(n)))?;
-            if is_axiom(i)
-                && !legal.contains(&NameKey(Name::cast_ref(field(const_val(i), 0)).clone()))
-            {
-                return Err(format!("Illegal axiom detected: '{}'", name_str(n)));
+                .ok_or_else(|| format!("Constant not found in solution '{}'", n))?;
+            if is_axiom(i) && !legal.contains(Name::cast_ref(field(const_val(i), 0))) {
+                return Err(format!("Illegal axiom detected: '{}'", n));
             }
-            if !checked.contains(&NameKey(n.clone())) {
+            if !checked.contains(n) {
                 worklist.push(n.clone());
             }
             Ok(())
         })?;
-        checked.insert(NameKey(target));
+        checked.insert(target);
     }
     Ok(())
-}
-
-/// A `Name` keyed by Lean's hash and equality.
-#[derive(Clone)]
-struct NameKey(Name);
-
-impl PartialEq for NameKey {
-    fn eq(&self, other: &Self) -> bool {
-        lean_types::externs::init::prelude::name_beq(&self.0, &other.0)
-    }
-}
-
-impl Eq for NameKey {}
-
-impl std::hash::Hash for NameKey {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        state.write_u64(NameApi::hash(&self.0));
-    }
 }
 
 /// `Lake.Check.usedAxioms env`: each axiom some constant refers to (not itself), with its first
@@ -190,7 +164,7 @@ pub fn used_axioms(env: &Obj) -> LArray<Obj> {
         let _ = run_for_used_consts::<()>(&info, &mut |r: &Name| {
             if !lean_types::externs::init::prelude::name_beq(r, &name)
                 && find_const(env, r).is_some_and(is_axiom)
-                && seen.insert(NameKey(r.clone()))
+                && seen.insert(r.clone())
             {
                 used.push(
                     Obj::new_ctor(0, [r.clone().into_obj(), name.clone().into_obj()], 0).finish(),
@@ -217,28 +191,21 @@ pub fn check_axioms(
         let mut worklist = Vec::new();
         for t in theorems.iter() {
             let c = find_const(&solution, t)
-                .ok_or_else(|| format!("Const not found in solution: '{}'", name_str(t)))?;
+                .ok_or_else(|| format!("Const not found in solution: '{}'", t))?;
             let ConstantInfoView::ThmInfo { .. } = ConstantInfo::cast_ref(c).view() else {
-                return Err(format!(
-                    "Solution constant is not a theorem: '{}'",
-                    name_str(t)
-                ));
+                return Err(format!("Solution constant is not a theorem: '{}'", t));
             };
             worklist.push(Name::cast_ref(field(const_val(c), 0)).clone());
         }
         for t in definitions.iter() {
             let c = find_const(&solution, t)
-                .ok_or_else(|| format!("Const not found in solution: '{}'", name_str(t)))?;
+                .ok_or_else(|| format!("Const not found in solution: '{}'", t))?;
             let ConstantInfoView::DefnInfo { .. } = ConstantInfo::cast_ref(c).view() else {
-                return Err(format!(
-                    "Solution constant is not a definition: '{}'",
-                    name_str(t)
-                ));
+                return Err(format!("Solution constant is not a definition: '{}'", t));
             };
             worklist.push(Name::cast_ref(field(const_val(c), 0)).clone());
         }
-        let legal: std::collections::HashSet<NameKey> =
-            legal.iter().map(|n| NameKey(n.clone())).collect();
+        let legal: std::collections::HashSet<Name> = legal.iter().cloned().collect();
         axioms_loop(&solution, &legal, worklist)
     })();
     lean_types::init::prelude::Except::from_obj(except(r))
@@ -280,9 +247,9 @@ pub fn compare_at(
         let mut worklist: Vec<Name> = primitive.iter().cloned().collect();
         for t in theorems.iter() {
             let c = find_const(&challenge, t)
-                .ok_or_else(|| format!("Const not found in challenge: '{}'", name_str(t)))?;
+                .ok_or_else(|| format!("Const not found in challenge: '{}'", t))?;
             let s = find_const(&solution, t)
-                .ok_or_else(|| format!("Const not found in solution: '{}'", name_str(t)))?;
+                .ok_or_else(|| format!("Const not found in solution: '{}'", t))?;
             let kinds_match = matches!(
                 (
                     ConstantInfo::cast_ref(c).view(),
@@ -299,7 +266,7 @@ pub fn compare_at(
             if !kinds_match {
                 return Err(format!(
                     "Challenge and solution constant kind don't match: '{}'",
-                    name_str(t)
+                    t
                 ));
             }
             let (cc, sc) = (const_val(c), const_val(s));
@@ -311,40 +278,32 @@ pub fn compare_at(
             ) {
                 return Err(format!(
                     "Challenge and solution theorem statement do not match: '{}'",
-                    name_str(t)
+                    t
                 ));
             }
             worklist.extend(used_constants(field(cc, 2)));
         }
         for t in definitions.iter() {
             let c = find_const(&challenge, t)
-                .ok_or_else(|| format!("Const not found in challenge: '{}'", name_str(t)))?;
+                .ok_or_else(|| format!("Const not found in challenge: '{}'", t))?;
             let s = find_const(&solution, t)
-                .ok_or_else(|| format!("Const not found in solution: '{}'", name_str(t)))?;
+                .ok_or_else(|| format!("Const not found in solution: '{}'", t))?;
             let ConstantInfoView::DefnInfo { .. } = ConstantInfo::cast_ref(c).view() else {
-                return Err(format!(
-                    "Challenge constant is not a definition: '{}'",
-                    name_str(t)
-                ));
+                return Err(format!("Challenge constant is not a definition: '{}'", t));
             };
             let ConstantInfoView::DefnInfo { .. } = ConstantInfo::cast_ref(s).view() else {
-                return Err(format!(
-                    "Solution constant is not a definition: '{}'",
-                    name_str(t)
-                ));
+                return Err(format!("Solution constant is not a definition: '{}'", t));
             };
             if !definition_hole_matches(field(c, 0), field(s, 0)) {
                 return Err(format!(
                     "Const does not match between challenge and target '{}'",
-                    name_str(t)
+                    t
                 ));
             }
             worklist.push(Name::cast_ref(field(const_val(s), 0)).clone());
         }
-        let defs: std::collections::HashSet<NameKey> =
-            definitions.iter().map(|n| NameKey(n.clone())).collect();
-        let thms: std::collections::HashSet<NameKey> =
-            theorems.iter().map(|n| NameKey(n.clone())).collect();
+        let defs: std::collections::HashSet<Name> = definitions.iter().cloned().collect();
+        let thms: std::collections::HashSet<Name> = theorems.iter().cloned().collect();
         compare_loop(&challenge, &solution, &defs, &thms, worklist)
     })();
     lean_types::init::prelude::Except::from_obj(except(r))
@@ -356,24 +315,24 @@ pub fn compare_at(
 fn compare_loop(
     challenge: &Obj,
     solution: &Obj,
-    defs: &std::collections::HashSet<NameKey>,
-    thms: &std::collections::HashSet<NameKey>,
+    defs: &std::collections::HashSet<Name>,
+    thms: &std::collections::HashSet<Name>,
     worklist: Vec<Name>,
 ) -> Result<(), String> {
     let mut worklist = worklist;
-    let mut checked: std::collections::HashSet<NameKey> = std::collections::HashSet::new();
+    let mut checked: std::collections::HashSet<Name> = std::collections::HashSet::new();
     while let Some(target) = worklist.pop() {
-        if checked.contains(&NameKey(target.clone())) {
+        if checked.contains(&target) {
             continue;
         }
         let c = find_const(challenge, &target)
-            .ok_or_else(|| format!("Const not found in challenge '{}'", name_str(&target)))?;
+            .ok_or_else(|| format!("Const not found in challenge '{}'", target))?;
         let s = find_const(solution, &target)
-            .ok_or_else(|| format!("Const not found in solution '{}'", name_str(&target)))?;
-        let sname = NameKey(Name::cast_ref(field(const_val(s), 0)).clone());
+            .ok_or_else(|| format!("Const not found in solution '{}'", target))?;
+        let sname = Name::cast_ref(field(const_val(s), 0)).clone();
         if defs.contains(&sname) || thms.contains(&sname) {
             for n in used_constants(field(const_val(s), 2)) {
-                if !checked.contains(&NameKey(n.clone())) {
+                if !checked.contains(&n) {
                     worklist.push(n);
                 }
             }
@@ -384,19 +343,19 @@ fn compare_loop(
             {
                 return Err(format!(
                     "Const does not match between challenge and target '{}'",
-                    name_str(&target)
+                    target
                 ));
             }
             let s = s.clone();
             run_for_used_consts::<()>(&s, &mut |n: &Name| {
-                if !checked.contains(&NameKey(n.clone())) {
+                if !checked.contains(&n) {
                     worklist.push(n.clone());
                 }
                 Ok(())
             })
             .ok();
         }
-        checked.insert(NameKey(target));
+        checked.insert(target);
     }
     Ok(())
 }

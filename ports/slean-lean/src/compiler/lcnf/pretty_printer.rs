@@ -21,6 +21,7 @@ use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::local_context::LocalContext;
 use lean_types::monad::{CompilerM, MetaM};
 use lean_types::prelude::*;
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 type Res<T> = Result<T, Exception>;
 
@@ -40,7 +41,6 @@ fn cat(parts: impl IntoIterator<Item = Format>) -> Format {
 }
 
 lean_obj::import! {
-    fn name_to_string(n: Name, escape: bool) -> LString = "l_Lean_Name_toString";
     fn get_binder_name(m: &mut CompilerM<'_>, f: FVarId) -> Result<Name, Exception> = "l_Lean_Compiler_LCNF_getBinderName"(f, m..4);
     fn lctx_to_local_context(lctx: &lean_types::lean::compiler::lcnf::l_ctx::LCtx, pu: u8) -> LocalContext =
         "l_Lean_Compiler_LCNF_LCtx_toLocalContext";
@@ -221,10 +221,7 @@ impl PP<'_, '_> {
                 cat([fmt_name(p.binder_name()), text(" : "), text(borrow), ty]),
             ))
         } else {
-            let s = format!(
-                "{borrow}{}",
-                name_to_string(p.binder_name().clone(), true).as_str()
-            );
+            let s = format!("{borrow}{}", p.binder_name());
             Ok(text(&s))
         }
     }

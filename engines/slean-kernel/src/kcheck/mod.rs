@@ -242,7 +242,8 @@ fn run() -> Result<i32, String> {
         return Ok(0);
     }
     let named = |n: &String| {
-        let at = crate::find_decl(&export.store, &export.decls, n);
+        let name = slean_base::names::printed(n).collect();
+        let at = crate::find_decl(&export.store, &export.decls, &name);
         at.ok_or_else(|| format!("no declaration named {n} in the export"))
     };
     let only: Vec<_> = only_names.iter().map(named).collect::<Result<_, _>>()?;

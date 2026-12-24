@@ -127,10 +127,6 @@ fn drop_root(n: &Name, root: &Name) -> Name {
     )
 }
 
-fn name_eq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
 /// `HandlerTrie.find? trie key kind`: the handler that applies to `key` and its trie key.
 pub fn handler_trie_find_q(
     trie: &HandlerTrie,
@@ -257,7 +253,7 @@ fn eval_expr_class() -> Name {
 
 /// `addToDerive cls ty`.
 fn add_to_derive(st: &mut DState, cls: &Name, ty: &Expr) {
-    let slot = if name_eq(cls, &eval_term_class()) {
+    let slot = if *cls == eval_term_class() {
         &mut st.eval_term
     } else {
         &mut st.eval_expr
@@ -269,7 +265,7 @@ fn add_to_derive(st: &mut DState, cls: &Name, ty: &Expr) {
 /// `hasToOmit key projFn`: whether `key` is omitted (its reference getting `projFn`'s constant
 /// information, the entry consumed).
 fn has_to_omit(m: &mut TermM<'_>, st: &mut DState, key: &Name, proj_fn: &Name) -> R<bool> {
-    let Some(idx) = st.to_omit.iter().position(|(_, n)| name_eq(n, key)) else {
+    let Some(idx) = st.to_omit.iter().position(|(_, n)| n == key) else {
         return Ok(false);
     };
     let r = st.to_omit[idx].0.clone();
@@ -597,9 +593,7 @@ fn visit_struct_body(
             }
             let field_ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), proj)?;
             let exact_handler_q = handler_trie_find_q(&trie, &key, Kind::Exact);
-            let mut has_exact = exact_handler_q
-                .as_ref()
-                .is_some_and(|(k2, _)| name_eq(&key, k2));
+            let mut has_exact = exact_handler_q.as_ref().is_some_and(|(k2, _)| key == *k2);
             let has_wildcard = handler_trie_find_q(&trie, &key, Kind::Wildcard).is_some();
             {
                 let k = key.clone();

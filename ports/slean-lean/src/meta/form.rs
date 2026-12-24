@@ -487,10 +487,6 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         }
     }
 
-    fn leaves_out_key(&self, _: Term<'a>) -> bool {
-        false
-    }
-
     fn with_simple_reduction<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
         let derive = |ctx: &Context| {
             let cfg = crate::lean_globals::lean::meta::ac_lt::CONFIG.get();

@@ -485,7 +485,7 @@ fn throw_level_name_mismatch<T>(
 
 fn names_eq(a: &LList<Name>, b: &LList<Name>) -> bool {
     let (va, vb): (Vec<&Name>, Vec<&Name>) = (a.iter().collect(), b.iter().collect());
-    va.len() == vb.len() && va.iter().zip(vb.iter()).all(|(x, y)| name_eq(x, y))
+    va.len() == vb.len() && va.iter().zip(vb.iter()).all(|(x, y)| x == y)
 }
 
 /// `InductiveElabStep1.checkLevelNames views`.
@@ -1400,9 +1400,9 @@ pub fn level_m_var_to_param_at_inductives(
             let ids = LArray::<LevelMVarId>::cast_ref(&caps[1]);
             let mvar =
                 LevelMVarId::from_obj(args.into_iter().next().expect("a level metavariable"));
-            let is_r = rm.map(|r| name_eq(r.name(), mvar.name())).unwrap_or(false);
+            let is_r = rm.map(|r| r.name() == mvar.name()).unwrap_or(false);
             let r = if also_type_ids {
-                is_r || !ids.iter().any(|x| name_eq(x.name(), mvar.name()))
+                is_r || !ids.iter().any(|x| x.name() == mvar.name())
             } else {
                 is_r
             };
@@ -1512,7 +1512,7 @@ fn with_ctor_ref<T>(
     use lean_types::lean::elab::mutual_inductive::CtorViewApi;
     for view in views.iter() {
         for ctor in view.ctors().iter() {
-            if name_eq(ctor.decl_name(), ctor_name) {
+            if ctor.decl_name() == ctor_name {
                 let rf = ctor.r#ref().clone();
                 return with_ref(m, &rf, k);
             }
@@ -2027,10 +2027,7 @@ fn with_deprecation_context_from_attrs<T>(
     x: impl FnOnce(&mut TermM<'_>) -> R<T>,
 ) -> R<T> {
     use lean_types::lean::elab::attributes::AttributeApi;
-    if attrs
-        .iter()
-        .any(|a| name_eq(a.name(), DEPRECATED_ATTR.get()))
-    {
+    if attrs.iter().any(|a| a.name() == DEPRECATED_ATTR.get()) {
         crate::elab::term::term_elab_m::without_check_deprecated(m, x)
     } else {
         x(m)
@@ -2961,10 +2958,7 @@ pub fn apply_deriving_handlers(
             });
             let class_name: Name =
                 ::lean_obj::retype(crate::elab::command::lift_core_m(m, k.into_obj())?);
-            if !processed
-                .iter()
-                .any(|n| lean_types::externs::init::prelude::name_beq(n, &class_name))
-            {
+            if !processed.iter().any(|n| *n == class_name) {
                 processed.push(class_name);
                 let mut decl_names = Vec::new();
                 for view2 in views.iter() {
@@ -3158,9 +3152,7 @@ pub fn elab_headers_aux(
     let vs = views.clone();
     let (pred, _scope_pred) = crate::elab::scoped::scoped_fn(1, move |args| {
         let n = Name::from_obj(args.into_iter().next().expect("a name"));
-        let r = vs
-            .iter()
-            .any(|v| lean_types::externs::init::prelude::name_beq(v.short_decl_name(), &n));
+        let r = vs.iter().any(|v| *v.short_decl_name() == n);
         Obj::boxed(r as usize)
     });
     let (k, _scope_k) =
@@ -3940,7 +3932,7 @@ fn level_mvar_id_eq(
     b: &lean_types::lean::level::LevelMVarId,
 ) -> bool {
     use lean_types::lean::level::LevelMVarIdApi;
-    lean_types::externs::init::prelude::name_beq(a.name(), b.name())
+    a.name() == b.name()
 }
 
 /// `accLevelAtCtor ctorParam r rOffset typeLMVarIds` (`StateT AccLevelState TermElabM`): the
@@ -4365,14 +4357,11 @@ pub fn check_no_inductive_name_conflicts(
     let find = |unique: &Vec<(Name, bool, Syntax)>, n: &Name| -> Option<(bool, Syntax)> {
         unique
             .iter()
-            .find(|(k, _, _)| lean_types::externs::init::prelude::name_beq(k, n))
+            .find(|(k, _, _)| k == n)
             .map(|(_, b, s)| (*b, s.clone()))
     };
     let insert = |unique: &mut Vec<(Name, bool, Syntax)>, n: Name, b: bool, s: Syntax| {
-        if let Some(e) = unique
-            .iter_mut()
-            .find(|(k, _, _)| lean_types::externs::init::prelude::name_beq(k, &n))
-        {
+        if let Some(e) = unique.iter_mut().find(|(k, _, _)| *k == n) {
             *e = (n, b, s);
         } else {
             unique.push((n, b, s));

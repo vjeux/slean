@@ -8,12 +8,12 @@
 
 use crate::adapter::{self, Error, PartInfo, part_infos};
 use crate::format::*;
-use crate::index::Last;
 use crate::raw::{Error as PackError, Pack};
 use crate::tables::{DeclTables, ListTable, Most, ValueTable, number};
 use crate::terms::{TermMap, TermTables};
 use crate::write;
-use slean_term::{NameId, NameView, Store, Terms, TermsMut as _};
+use slean_base::code_exts::CodeExt;
+use slean_term::{NameId, Store, Terms, TermsMut as _};
 
 type Result<T> = std::result::Result<T, Error>;
 
@@ -300,14 +300,8 @@ fn merge_in_order<'a, P: std::borrow::Borrow<Pack>>(
                 .collect()
         },
         &|n| {
-            let last = |n: u32| -> std::result::Result<Last<'_>, PackError> {
-                Ok(match frozen.name(NameId(n)).view() {
-                    NameView::Anonymous => Last::Anonymous,
-                    NameView::Str(p, s) => Last::Str(p.0, frozen.str(s)),
-                    NameView::Num(p, _) => Last::Num(p.0),
-                })
-            };
-            crate::index::is_name(n, &crate::index::DECL_MAP_EXT, &last).unwrap_or(false)
+            let functions = CodeExt::Functions.name();
+            frozen.name_parts(NameId(n), |parts| functions.is(parts.iter().copied()))
         },
         &|n| Ok(frozen.name(NameId(n)).hash()),
     )?;

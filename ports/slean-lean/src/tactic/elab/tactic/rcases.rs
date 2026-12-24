@@ -184,7 +184,7 @@ fn default_patt() -> RCasesPatt {
 pub fn patt_name_q(p: &RCasesPatt) -> Option<Name> {
     match p.view() {
         RCasesPattView::One { a1, .. } => {
-            if calls::name_beq(a1, NAME_UNDERSCORE.get()) || calls::name_beq(a1, NAME_RFL.get()) {
+            if a1 == NAME_UNDERSCORE.get() || a1 == NAME_RFL.get() {
                 None
             } else {
                 Some(a1.clone())
@@ -450,7 +450,7 @@ fn rcases_core_body(
     cont: &mut Cont<'_>,
 ) -> MetaResult<Vec<MVarId>> {
     match pat.view() {
-        RCasesPattView::One { r#ref, a1 } if calls::name_beq(a1, NAME_RFL.get()) => {
+        RCasesPattView::One { r#ref, a1 } if a1 == NAME_RFL.get() => {
             synthesize_no_postponing(t)?;
             add_term_info_mdata(t, r#ref, &e)?;
             let h = not_fvar(t.inner_mut(), &e)?;
@@ -652,11 +652,7 @@ fn rcases_split(
         let mut rest = r.into_iter();
         let mut matched = None;
         for (tgt, ps) in rest.by_ref() {
-            if sg
-                .ctor_name
-                .as_ref()
-                .is_some_and(|c| calls::name_beq(c, &tgt))
-            {
+            if sg.ctor_name.as_ref().is_some_and(|c| *c == tgt) {
                 matched = Some(ps);
                 break;
             }
@@ -750,7 +746,7 @@ fn finish(
 /// `RCasesPatt.parse stx`.
 pub fn parse(m: &mut MetaM<'_>, stx: &Syntax) -> MetaResult<RCasesPatt> {
     let k = syntax::kind(stx);
-    let is = |kind: &LeanStatic<Name>| calls::name_beq(&k, kind.get());
+    let is = |kind: &LeanStatic<Name>| k == *kind.get();
     if is(&KIND_PAT_MED) {
         let ps = syntax::sep_args(&syntax::arg(stx, 0))
             .iter()
@@ -974,7 +970,7 @@ fn rintro_core(
     cont: &mut Cont<'_>,
 ) -> MetaResult<Vec<MVarId>> {
     let k = syntax::kind(pat);
-    if calls::name_beq(&k, KIND_RINTRO_ONE.get()) {
+    if k == *KIND_RINTRO_ONE.get() {
         let p = parse(t.inner_mut(), &syntax::arg(pat, 0))?;
         let p = typed_q(r, p, ty.cloned());
         let name = patt_name_q(&p).unwrap_or_else(|| NAME_UNDERSCORE.get().clone());
@@ -982,7 +978,7 @@ fn rintro_core(
         let since = hist.size();
         return rcases_core(t, g, hist, clears, Expr::fvar(v), since, a, &p, cont);
     }
-    if calls::name_beq(&k, KIND_RINTRO_BINDER.get()) {
+    if k == *KIND_RINTRO_BINDER.get() {
         let pats: Vec<Syntax> = syntax::args(&syntax::arg(pat, 1)).iter().cloned().collect();
         let Some(ty2) = syntax::match_optional(&syntax::arg(pat, 2), 2) else {
             return throw_unsupported_syntax();

@@ -27,15 +27,6 @@ lean_obj::global! {
     pub static DATA_KIND_PACKAGE: Obj = "l_Lake_instDataKindPackage";
 }
 
-fn name_str(n: &Obj) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(
-        Name::cast_ref(n).clone(),
-        true,
-    )
-    .as_str()
-    .to_string()
-}
-
 fn is_anonymous(n: &Obj) -> bool {
     n.unbox() == Some(0)
 }
@@ -200,7 +191,7 @@ fn resolve_package(c: &Cx<'_>, default_pkg: &Obj, root: &str, n: &Obj, log: Obj)
             log,
             &format!(
                 "invalid target '{root}': package '{}' not found in workspace",
-                name_str(n)
+                Name::cast_ref(n)
             ),
         ),
     }
@@ -247,7 +238,7 @@ fn fetch_in_core_aux(
                     log,
                     &format!(
                         "invalid target '{root}': module '{}' not found in workspace",
-                        name_str(m)
+                        Name::cast_ref(m)
                     ),
                 ),
             }
@@ -275,7 +266,7 @@ fn fetch_in_core_aux(
                     log,
                     &format!(
                         "invalid target '{root}': module target '{}' not found in package '{}'",
-                        name_str(m),
+                        Name::cast_ref(m),
                         pretty(&p)
                     ),
                 ),
@@ -352,7 +343,7 @@ fn fetch_in_core_aux(
                     log,
                     &format!(
                         "invalid target '{root}': unknown facet '{}'",
-                        name_str(facet.as_obj())
+                        Name::cast_ref(facet.as_obj())
                     ),
                 );
             };
@@ -452,7 +443,7 @@ fn fetch_core(c: &Cx<'_>, root: &str, this: &Obj, log: Obj) -> Res<Obj> {
                 log,
                 &format!(
                     "invalid target '{root}': package '{}' not found in workspace",
-                    name_str(n)
+                    Name::cast_ref(n)
                 ),
             ),
         }
@@ -472,7 +463,7 @@ fn fetch_core(c: &Cx<'_>, root: &str, this: &Obj, log: Obj) -> Res<Obj> {
                     log,
                     &format!(
                         "invalid target '{root}': module '{}' not found in workspace",
-                        name_str(m)
+                        Name::cast_ref(m)
                     ),
                 ),
             }
@@ -496,7 +487,7 @@ fn fetch_core(c: &Cx<'_>, root: &str, this: &Obj, log: Obj) -> Res<Obj> {
                     log,
                     &format!(
                         "invalid target '{root}': module '{}' not found in package '{}'",
-                        name_str(m),
+                        Name::cast_ref(m),
                         pretty(&p)
                     ),
                 ),
@@ -532,7 +523,7 @@ fn fetch_core(c: &Cx<'_>, root: &str, this: &Obj, log: Obj) -> Res<Obj> {
                     log,
                     &format!(
                         "invalid target '{root}': unknown facet '{}'",
-                        name_str(facet)
+                        Name::cast_ref(facet)
                     ),
                 );
             };
@@ -583,13 +574,13 @@ fn target_fetch_in(c: &Cx<'_>, kind: &Obj, default_pkg: &Obj, key: &Obj, log: Ob
     let actual = if is_anonymous(jk) {
         "unknown".to_string()
     } else {
-        format!("'{}'", name_str(jk))
+        format!("'{}'", Name::cast_ref(jk))
     };
     error(
         log,
         &format!(
             "type mismatch in target '{root}': expected '{}', got {actual}",
-            name_str(kind)
+            Name::cast_ref(kind)
         ),
     )
 }

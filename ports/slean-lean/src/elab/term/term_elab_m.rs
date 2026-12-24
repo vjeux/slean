@@ -3,7 +3,7 @@
 //! registry. The rest of the module stays compiled for now.
 
 use lean_obj::closure::Closure;
-use lean_obj::{HashEq, LArray, LString, LeanLazy, Obj, Value};
+use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::elab::term::term_elab_m::{
@@ -674,9 +674,7 @@ pub fn level_mvar_to_param(m: &mut TermM<'_>, e: Expr, except: Obj) -> TermResul
         Closure::from_fn_with(vec![level_names.clone().into_obj()], 1, |caps, args| {
             let names = List::<Name>::cast_ref(&caps[0]);
             let n = Name::cast_ref(&args[0]);
-            let used = names.iter().any(|x| {
-                <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(x.as_obj(), n.as_obj())
-            });
+            let used = names.iter().any(|x| x == n);
             Obj::boxed(used as usize)
         });
     let mctx = m.inner().with_state(|s| s.mctx().clone());
@@ -2384,9 +2382,6 @@ pub fn log_unassigned_using_error_infos(
     if pending_mvar_ids.is_empty() {
         return Ok(false);
     }
-    let name_eq = |a: &MVarId, b: &MVarId| {
-        <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
-    };
     let has_other_errors = m
         .inner()
         .inner()
@@ -2397,7 +2392,7 @@ pub fn log_unassigned_using_error_infos(
     let infos = m.with_state(|s| s.mvar_error_infos().clone());
     for info in infos.iter() {
         let mvar_id = info.mvar_id().clone();
-        if already_visited.iter().any(|v| name_eq(v, &mvar_id)) {
+        if already_visited.iter().any(|v| *v == mvar_id) {
             continue;
         }
         already_visited.push(mvar_id.clone());
@@ -2405,10 +2400,7 @@ pub fn log_unassigned_using_error_infos(
             m.inner_mut(),
             crate::data::vocab::expr::mk_mvar(mvar_id),
         )?;
-        if deps
-            .iter()
-            .any(|d| pending_mvar_ids.iter().any(|p| name_eq(p, d)))
-        {
+        if deps.iter().any(|d| pending_mvar_ids.iter().any(|p| p == d)) {
             if !has_other_errors {
                 errors.push(info.clone());
             }
@@ -2565,10 +2557,8 @@ pub fn is_explicit(stx: Syntax) -> bool {
     boxed
 )]
 pub fn is_explicit_app(stx: Syntax) -> bool {
-    lean_types::externs::init::prelude::name_beq(
-        &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
-        K_APP.get(),
-    ) && is_explicit(stx_arg(&stx, 0))
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) == *K_APP.get()
+        && is_explicit(stx_arg(&stx, 0))
 }
 
 /// `isLambdaWithImplicit stx`: `fun` with a `{}` or `[]` binder (and no type ascription).
@@ -4797,9 +4787,7 @@ pub fn add_auto_bound_implicits_inlay_hint_deferred(
             m,
             crate::data::vocab::expr::fvar_id_bang(a),
         )?;
-        let name = slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
-            .as_str()
-            .to_string();
+        let name = n.to_string();
         let ty = crate::meta::infer_type::exports::infer_type_imp(m, a.clone())?;
         let ty = crate::meta::basic_misc::exports::instantiate_mvars_profiling(m, ty)?;
         let fmt = crate::meta::basic_misc::exports::pp_expr(m, ty)?;
@@ -4846,11 +4834,7 @@ pub fn add_auto_bound_implicits_inlay_hint(
             m.inner_mut(),
             crate::data::vocab::expr::fvar_id_bang(a),
         )?;
-        names.push(
-            slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
-                .as_str()
-                .to_string(),
-        );
+        names.push(n.to_string());
     }
     let formatted = LString::new(&format!(" {{{}}}", names.join(" ")));
     let lctx = m.inner().ctx().lctx().clone();
@@ -6240,7 +6224,7 @@ pub fn get_delayed_mvar_root(m: &mut TermM<'_>, mvar_id: MVarId) -> MVarId {
 pub fn with_decl_name_for_aux_naming(m: &mut TermM<'_>, name: Name, x: &Obj) -> TermResult<Obj> {
     use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _};
     let ngen = m.inner().inner().with_state(|s| s.aux_decl_n_gen().clone());
-    if lean_types::externs::init::prelude::name_beq(ngen.name_prefix(), &name) {
+    if *ngen.name_prefix() == name {
         return run(m, x.clone());
     }
     let fresh = DeclNameGenerator::mk(name, lean_obj::Nat::from_u64(1), List::nil());
@@ -6848,11 +6832,7 @@ pub fn use_trace_synth_msg_lam_2(ctx: &Obj) -> Obj {
     }
     let s = format!(
         "Type class instance resolution failures can be inspected with the `set_option {} true` command.",
-        slean_init::core_data::init::data::to_string::name::name_to_string(
-            trace.name().clone(),
-            true
-        )
-        .as_str()
+        trace.name()
     );
     let msg = crate::data::vocab::message::message_of_format(Format::text(LString::new(&s)));
     crate::data::vocab::message::message_hint_prime(msg).into_obj()

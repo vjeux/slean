@@ -60,8 +60,11 @@ const EXECUTABLE_TIMEOUT: Duration = Duration::from_secs(120);
 fn executable_item(id: String, file: &Path, stem: &str, packages: &Path) -> Result<Item, String> {
     let package = packages.join(stem);
     let source = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
-    let lakefile =
+    let mut lakefile =
         format!("name = \"adversarial\"\n\n[[lean_exe]]\nname = \"{stem}\"\nroot = \"{stem}\"\n");
+    for also in said_first(&String::from_utf8_lossy(&source), "lean_exe") {
+        lakefile += &format!("{also}\n");
+    }
     let module = package.join(format!("{stem}.lean"));
     let manifest = package.join("lakefile.toml");
     std::fs::create_dir_all(&package).map_err(|e| format!("{}: {e}", package.display()))?;
@@ -214,11 +217,17 @@ pub fn version(text: &str) -> Option<(Version, &str)> {
 /// spec 040 FR106: the first Lean version a test runs with and why, from a comment before its first line of
 /// code: `-- min-lean: 4.34.0 (stock Lean v4.33.1 ends with a segmentation fault)`.
 pub fn min_lean(text: &str) -> Option<(Version, &str)> {
-    text.lines()
-        .map(str::trim)
+    said_first(text, "min-lean").next().and_then(version)
+}
+
+/// What a test says of `what` in comments before its first line of code (`-- <what>: …`): from which Lean on it runs
+/// ([`min_lean`]), or what its program's `[[lean_exe]]` has besides its name (`-- lean_exe: supportInterpreter = true`).
+fn said_first<'a>(text: &'a str, what: &'a str) -> impl Iterator<Item = &'a str> {
+    let first = text.lines().map(str::trim);
+    first
         .take_while(|l| l.is_empty() || l.starts_with("--"))
-        .find_map(|l| l.strip_prefix("-- min-lean:"))
-        .and_then(|l| version(l.trim()))
+        .filter_map(move |l| l.strip_prefix("-- ")?.strip_prefix(what)?.strip_prefix(':'))
+        .map(str::trim)
 }
 
 /// The files of `files` that run with the Lean of this branch, and a note on each other one ([`min_lean`]).
@@ -319,15 +328,16 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// spec 040 FR92: an executable item is a Lake package of the file alone, built, then run
-    /// within its time limit; preparing it again leaves the package's files as they are.
+    /// spec 040 FR92: an executable item is a Lake package of the file alone, built as the file's first comments say, then
+    /// run within its time limit; preparing it again leaves the package's files as they are.
     #[test]
     fn an_adversarial_ir_file_is_also_an_executable() {
         let tmp = std::env::temp_dir().join(format!("slean-exe-item-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
         let file = tmp.join("loops.lean");
-        std::fs::write(&file, "def main : IO Unit := pure ()\n").unwrap();
+        let source = "-- lean_exe: supportInterpreter = true\ndef main : IO Unit := pure ()\n-- lean_exe: x\n";
+        std::fs::write(&file, source).unwrap();
         let id = "tests/lean/adversarial/ir/loops.lean (executable)".to_string();
         let item = executable_item(id.clone(), &file, "loops", &tmp.join("packages")).unwrap();
         let Task::Cmd(t) = &item.task else {
@@ -341,7 +351,8 @@ mod tests {
         );
         assert_eq!(t.timeout, EXECUTABLE_TIMEOUT);
         let lakefile = std::fs::read_to_string(t.dir.join("lakefile.toml")).unwrap();
-        assert!(lakefile.contains("[[lean_exe]]\nname = \"loops\"\nroot = \"loops\""));
+        let exe = "[[lean_exe]]\nname = \"loops\"\nroot = \"loops\"\nsupportInterpreter = true\n";
+        assert!(lakefile.ends_with(exe), "{lakefile}");
         assert_eq!(
             std::fs::read(t.dir.join("loops.lean")).unwrap(),
             std::fs::read(&file).unwrap()

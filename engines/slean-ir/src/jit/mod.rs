@@ -3239,7 +3239,7 @@ impl Translator<'_, '_> {
         self.b.set_cold_block(rest);
         self.b.ins().brif(thorough, rest, &[], body, &[]);
         self.b.switch_to_block(rest);
-        let decl = self.jit.env.signature(&name_of(self.self_id));
+        let decl = self.jit.env.signature(name_of(self.self_id));
         match (slot, decl) {
             (Some(slot), Some(decl)) => {
                 let how = self.jit.convention(&decl, false);
@@ -5784,7 +5784,7 @@ mod test_env {
 
     impl Env for Decls {
         fn code(&self, f: FnId) -> Option<Arc<Code>> {
-            let d = self.decls.get(&name_of(f))?;
+            let d = self.decls.get(name_of(f))?;
             let mut codes = self.codes.lock().unwrap();
             Some(
                 codes

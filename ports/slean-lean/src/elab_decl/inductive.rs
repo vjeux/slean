@@ -128,7 +128,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
             // metavariable context (`crate::meta::depends_on`).
             let pf = |id: &lean_types::lean::expr::FVarId| {
                 as_.iter()
-                    .any(|p| name_eq(crate::data::vocab::expr::fvar_id_bang(p).name(), id.name()))
+                    .any(|p| crate::data::vocab::expr::fvar_id_bang(p).name() == id.name())
             };
             if crate::meta::depends_on::find_local_decl_depends_on(m, &local_decl, &pf, true) {
                 break;
@@ -344,7 +344,7 @@ fn elab_ctor_body(
                 args.into_iter().next().expect("a metavariable"),
             );
             let r = cps.iter().any(|p| match p.view() {
-                ExprView::Mvar { mvar_id } => name_eq(mvar_id.name(), id.name()),
+                ExprView::Mvar { mvar_id } => mvar_id.name() == id.name(),
                 _ => false,
             });
             Obj::boxed(r as usize)

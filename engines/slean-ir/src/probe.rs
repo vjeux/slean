@@ -13,7 +13,8 @@
 use slean_base::sync::{Mutex, OnceLock};
 
 use crate::code::FxSet;
-use crate::name::{Comp, Name};
+use crate::name::Name;
+use slean_base::names::Part;
 
 /// The module of a declaration from an imported module: its name, its initializer's symbol, and
 /// whether this process has that initializer, the sign that the module's natives are here (spec
@@ -55,8 +56,8 @@ pub fn native_miss_line(
     via: &str,
 ) -> Option<String> {
     let m = module?;
-    let root = match m.module.comps().first() {
-        Some(Comp::Str(s)) => &**s,
+    let root = match m.module.parts().next() {
+        Some(Part::Str(s)) => s,
         _ => return None,
     };
     if decl.last_str().is_some_and(|s| s.starts_with("_closed")) {

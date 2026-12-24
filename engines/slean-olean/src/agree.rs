@@ -2,19 +2,17 @@
 //! parts) is the same both times, as Lean writes it. Whoever reads a module's constants asks [`listed`];
 //! `leanchecker` asks [`check`] for all of it.
 
-use crate::decode::{ConstantInfo, Decoder, tag};
+use crate::decode::{Decoder, tag};
 use crate::error::{Result, corrupt};
-use crate::image::{Image, NameComponent, Obj, Ptr, check_child};
+use crate::image::{Image, Obj, Ptr, check_child};
 use crate::module::ModuleData;
 use crate::term::TermsSink;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::names::{ANONYMOUS_HASH, BIG_NUMBER_HASH, Name, Part};
 use slean_base::number::Natural;
 use slean_base::term_data::{self, Levels};
 use slean_term::decl::DefinitionSafety;
 use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash};
-
-/// `Name.hash .anonymous`.
-const ANONYMOUS: u64 = 1723;
 
 /// Checks the module in the chain `img`: every part's names, numbers, computed fields and constants, and each
 /// part against the last. The error says what differs.
@@ -34,7 +32,7 @@ fn check_as(img: &Image, minor: usize) -> Result<()> {
     let mut sink = TermsSink(&mut terms);
     let mut dec = Decoder::new(img, &mut sink);
     // The constants of the last part, by the names it has them under.
-    let mut held: Option<FxHashMap<Name<'_>, Ptr>> = None;
+    let mut held: Option<FxHashMap<Name, Ptr>> = None;
     for part in img.parts() {
         let data = ModuleData::read(img, part.root())?;
         listed(img, &data)?;
@@ -63,19 +61,19 @@ fn check_as(img: &Image, minor: usize) -> Result<()> {
             Some(h) => h,
             None => {
                 let named = whole.const_names.iter().zip(&whole.constants);
-                let named = named.map(|(&n, &c)| Ok((img.name_components(n)?, c)));
+                let named = named.map(|(&n, &c)| Ok((img.name(n)?, c)));
                 &*held.insert(named.collect::<Result<_>>()?)
             }
         };
         for (&c, &name) in data.constants.iter().zip(&data.const_names) {
-            let mut name_of = img.name_components(name)?;
+            let name_of = img.name(name)?;
             let same = match held.get(&name_of) {
                 Some(&of) if c == of => true,
                 Some(&of) => {
                     let (part, whole) = (dec.constant(c)?, dec.constant(of)?);
                     // `f._unsafe_rec`'s `f`
-                    let code = name_of.pop() == Some(NameComponent::Str("_unsafe_rec"));
-                    let source = held.get(&name_of).filter(|_| minor == 33 && code);
+                    let code = name_of.last() == Some(Part::Str("_unsafe_rec"));
+                    let source = held.get(&name_of.prefix()).filter(|_| minor == 33 && code);
                     shown(&part, &whole)
                         || match source {
                             Some(&f) => code_of(&part, &whole, &dec.constant(f)?),
@@ -153,10 +151,10 @@ pub fn shown<N: PartialEq, E: PartialEq, C: PartialEq>(
 /// v4.33: whether `part`, an axiom that isn't unsafe, may stand for `whole`, the `partial` definition that is the
 /// code of the module's definition `of`. (Lean's own library is compiled by the Lean before it: v4.33's by one whose
 /// `addDecl` made these so, as v4.33's own doesn't.) It says nothing that `of` doesn't: that its type has a value.
-fn code_of<N: PartialEq, E: PartialEq>(
-    part: &ConstantInfo<N, E>,
-    whole: &ConstantInfo<N, E>,
-    of: &ConstantInfo<N, E>,
+pub fn code_of<N: PartialEq, E: PartialEq, C>(
+    part: &slean_term::decl::ConstantInfo<N, E, C>,
+    whole: &slean_term::decl::ConstantInfo<N, E, C>,
+    of: &slean_term::decl::ConstantInfo<N, E, C>,
 ) -> bool {
     use slean_term::decl::ConstantInfo::{Axiom, Defn, Opaque, Thm};
     let (safe, partial) = (DefinitionSafety::Safe, DefinitionSafety::Partial);
@@ -172,10 +170,8 @@ fn code_of<N: PartialEq, E: PartialEq>(
     axiom && is_partial && checked && part.cval() == w && of_its_type
 }
 
-type Name<'a> = Vec<NameComponent<'a>>;
-
 fn same_name(img: &Image, a: Ptr, b: Ptr) -> Result<bool> {
-    Ok(a == b || img.name_components(a)? == img.name_components(b)?)
+    Ok(a == b || img.name(a)? == img.name(b)?)
 }
 
 /// The `ConstantVal` of the `ConstantInfo` at `c`.
@@ -206,9 +202,9 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
     if p.is_scalar() {
         return Ok(());
     }
-    let mut left: FxHashMap<Name<'_>, Option<Ptr>> = FxHashMap::default();
+    let mut left: FxHashMap<Name, Option<Ptr>> = FxHashMap::default();
     for &(n, c) in &listed {
-        left.insert(img.name_components(n)?, c);
+        left.insert(img.name(n)?, c);
     }
     let bad = |key: Ptr| {
         let key = img.name_string(key)?;
@@ -235,7 +231,7 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
             _ => (Some(node.field(1)?), Some(node.field(2)?)),
         };
         if let Some(v) = value {
-            let of = left.remove(&img.name_components(key)?);
+            let of = left.remove(&img.name(key)?);
             if of.is_none_or(|c| c.is_some_and(|c| c != v)) {
                 return bad(key);
             }
@@ -265,7 +261,7 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
     }
     // (the first as the module lists them: the table's order is nobody's to see, spec 010 FR81)
     for (n, _) in listed {
-        if left.contains_key(&img.name_components(n)?) {
+        if left.contains_key(&img.name(n)?) {
             let what = "is missing from the tree of the module's names";
             return Err(corrupt(format!("{} {what}", img.name_string(n)?)));
         }
@@ -330,7 +326,7 @@ impl<'a> Fields<'a> {
     fn name(&mut self, p: Ptr) -> Result<u64> {
         let hash = |p: Ptr| -> Result<u64> {
             if p.is_scalar() {
-                return Ok(ANONYMOUS);
+                return Ok(ANONYMOUS_HASH);
             }
             self.img.ctor(p, "a Name")?.scalar_u64(0)
         };
@@ -342,8 +338,7 @@ impl<'a> Fields<'a> {
             check_child(q, pre)?;
             let of = match o.tag() {
                 1 => lean_string_hash(self.str(o.field(1)?)?),
-                // (17 is `Name.hash`'s, of a number past 64 bits)
-                _ => self.nat(o.field(1)?)?.to_u64().unwrap_or(17),
+                _ => self.nat(o.field(1)?)?.to_u64().unwrap_or(BIG_NUMBER_HASH),
             };
             self.found("name", q, hash(q)?, mix_hash(hash(pre)?, of))?;
             q = pre;
@@ -501,6 +496,7 @@ fn small(n: Natural) -> Result<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::decode::ConstantInfo;
     use crate::encode::{Encoder, HybridGraph};
     use crate::image::Part;
     use crate::writer::{Child, Compactor};

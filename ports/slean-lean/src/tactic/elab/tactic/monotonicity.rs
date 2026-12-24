@@ -184,11 +184,7 @@ fn apply_const(m: &mut MetaM<'_>, goal: &MVarId, name: &Name) -> MetaResult<List
 fn app_args_of(e: &Expr, n: &Name, arity: usize) -> Option<Vec<Expr>> {
     let args = e.get_app_args();
     match e.get_app_fn().view() {
-        ExprView::Const { decl_name, .. }
-            if calls::name_beq(decl_name, n) && args.len() == arity =>
-        {
-            Some(args)
-        }
+        ExprView::Const { decl_name, .. } if decl_name == n && args.len() == arity => Some(args),
         _ => None,
     }
 }

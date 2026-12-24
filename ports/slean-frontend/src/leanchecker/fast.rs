@@ -18,12 +18,13 @@
 
 use super::pack::Package;
 use lean_obj::LString;
-use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::{List, ListApi as _};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::name;
+use slean_base::names;
 use slean_lean::env::pack_read::find_module;
-use slean_olean::closure::{ClosureModule, ModName, imports_of, mod_name_string};
+use slean_olean::closure::{ClosureModule, imports_of};
 use slean_olean::decls::{
     ClosureInfos, OrderedDecls, closure_infos_lazy_in, lazy_exprs_estimate, order_decls,
 };
@@ -116,7 +117,7 @@ impl From<String> for No {
 /// copies of a theorem several modules declare keep their proofs, for their comparison.
 pub fn check(
     search: &[PathBuf],
-    targets: &[ModName],
+    targets: &[names::Name],
     fresh: bool,
     threads: usize,
 ) -> Result<Checked, No> {
@@ -134,7 +135,7 @@ pub fn check(
         unread,
     } = open_mixed(&sp, targets, fresh)?;
     let closure = Arc::new(closure);
-    let index: FxHashMap<&ModName, u32> = mods
+    let index: FxHashMap<&names::Name, u32> = mods
         .iter()
         .enumerate()
         .map(|(i, m)| (&m.name, i as u32))
@@ -143,7 +144,7 @@ pub fn check(
     for t in targets {
         let &i = index
             .get(t)
-            .ok_or_else(|| format!("{} is not in its closure", mod_name_string(t)))?;
+            .ok_or_else(|| format!("{} is not in its closure", t))?;
         is_target[i as usize] = true;
     }
     // The packs that are checked: with `fresh` all of them, else the targets'.
@@ -156,7 +157,7 @@ pub fn check(
     for (pkg, _) in packs.iter().zip(checked).filter(|(_, c)| *c) {
         pkg.is_what_it_says().map_err(No::Altered)?;
     }
-    let imported: FxHashSet<&ModName> = mods.iter().flat_map(|m| &m.imports).collect();
+    let imported: FxHashSet<&names::Name> = mods.iter().flat_map(|m| &m.imports).collect();
     // The closure is read and decoded on the threads the process's budget lends (spec 010 FR58):
     // a decoding thread holds a few MiB (`leanchecker --fresh Mathlib.Logic.Relation` held 480 MiB
     // more on 174 threads than on 40, spec 014 FR17), which the waves bound.
@@ -199,7 +200,7 @@ pub fn check(
                     index
                         .get(n)
                         .copied()
-                        .ok_or_else(|| format!("{} is not in the closure", mod_name_string(n)))
+                        .ok_or_else(|| format!("{} is not in the closure", n))
                 })
                 .collect()
         })
@@ -207,7 +208,7 @@ pub fn check(
     let reach = Reach::new(&imports)?;
     let prelude = mods
         .iter()
-        .position(|m| m.name == ["Init", "Prelude"])
+        .position(|m| m.name == name!("Init.Prelude").into())
         .map(|p| p as u32);
     // The closure's module of each image, and the image of each module (`u32::MAX`: none, its
     // package pack holds it).
@@ -302,7 +303,7 @@ pub fn check(
         Ok(merge(&mods, images, pack_infos, index))
     })()?;
     let name = |n: NameId| store.name_to_string(n);
-    let module = |m: u32| mod_name_string(&mods[m as usize].name);
+    let module = |m: u32| mods[m as usize].name.to_string();
     let unseen = |decls: &[ExportDecl], module_of: &[u32], k: usize, n: NameId, from: u32| {
         let what = if n == NameId::ANONYMOUS {
             "a literal (whose type is Init.Prelude's)".to_string()
@@ -579,10 +580,10 @@ enum Held {
 
 /// A module of the closure.
 struct Module {
-    name: ModName,
+    name: names::Name,
     held: Held,
     /// The modules it imports, in order.
-    imports: Vec<ModName>,
+    imports: Vec<names::Name>,
 }
 
 /// The closure of the targets, each module after the modules it imports
@@ -608,17 +609,17 @@ pub(super) fn text_of(e: lean_types::init::system::io_error::Error) -> String {
 /// import reads it (spec 017 FR74: [`find_module`]), as many packs as hold modules of it among them (spec 017
 /// FR53, DEC-9 P2, DEC-12). A module that is checked (a target, or any with `fresh`) and cannot be read is an error;
 /// another is left out, [`Mixed::unread`].
-fn open_mixed(sp: &List<FilePath>, targets: &[ModName], fresh: bool) -> Result<Mixed, No> {
+fn open_mixed(sp: &List<FilePath>, targets: &[names::Name], fresh: bool) -> Result<Mixed, No> {
     let mut packages: Vec<Package> = Vec::new();
     // Each pack's place in `packages`.
     let mut opened: FxHashMap<PathBuf, usize> = FxHashMap::default();
     let mut mods: Vec<Module> = Vec::new();
     let mut closure: Vec<ClosureModule> = Vec::new();
     let mut unread = None;
-    let mut seen: FxHashSet<ModName> = FxHashSet::default();
+    let mut seen: FxHashSet<names::Name> = FxHashSet::default();
     // (module, its image when held as `.olean` files, next import index).
     let mut stack: Vec<(Module, Option<ClosureModule>, usize)> = Vec::new();
-    let checked: FxHashSet<&ModName> = targets.iter().collect();
+    let checked: FxHashSet<&names::Name> = targets.iter().collect();
     let mut roots = targets.iter();
     loop {
         let next = if let Some((m, _, i)) = stack.last_mut() {
@@ -664,15 +665,13 @@ fn open_mixed(sp: &List<FilePath>, targets: &[ModName], fresh: bool) -> Result<M
 /// yet).
 fn open_module(
     sp: &List<FilePath>,
-    name: &ModName,
+    name: &names::Name,
     packages: &mut Vec<Package>,
     opened: &mut FxHashMap<PathBuf, usize>,
 ) -> Result<(Module, Option<ClosureModule>), No> {
     let what = |e: &dyn std::fmt::Display| format!("opening the closure: {e}");
-    let component = |p: Name, c: &String| Name::str(p, LString::new(c));
-    let m = name.iter().fold(Name::anonymous(), component);
-    let (olean, found) = find_module(sp, &m)
-        .map_err(|e| what(&format!("{}: {}", mod_name_string(name), text_of(e))))?;
+    let (olean, found) = find_module(sp, &lean_types::names::object(name))
+        .map_err(|e| what(&format!("{}: {}", name, text_of(e))))?;
     let module = |held, imports| Module {
         name: name.clone(),
         held,

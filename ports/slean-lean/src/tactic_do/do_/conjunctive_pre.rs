@@ -5,7 +5,6 @@
 
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic_do::util::name_eq;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
@@ -37,7 +36,7 @@ pub fn match_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
         args.push(a);
         e = crate::data::vocab::expr2::cleanup_annotations(f);
     }
-    if !matches!(e.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, c)) {
+    if !matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == c) {
         return None;
     }
     args.reverse();
@@ -95,7 +94,7 @@ pub fn is_conjunctive_in(qs: &[MVarId], e: &Expr) -> bool {
                         .all(|a| !occurs_mvar(qs, a))
             }
             // `binderNameHint v b e` is definitionally `e` (`e.getArg! 5`).
-            ExprView::Const { decl_name, .. } if name_eq(decl_name, BINDER_NAME_HINT.get()) => {
+            ExprView::Const { decl_name, .. } if decl_name == BINDER_NAME_HINT.get() => {
                 let n = crate::tactic_do::util::get_app_args(e).len();
                 let body =
                     crate::data::vocab::expr_odb::get_arg_bang(e, &Nat::small(5), &Nat::small(n));
@@ -103,7 +102,7 @@ pub fn is_conjunctive_in(qs: &[MVarId], e: &Expr) -> bool {
             }
             // `Prod.fst` is a `⊓`-morphism: its exception-stack argument stays in a `⊓`-context,
             // the rest must be `qs`-free.
-            ExprView::Const { decl_name, .. } if name_eq(decl_name, PROD_FST.get()) => {
+            ExprView::Const { decl_name, .. } if decl_name == PROD_FST.get() => {
                 let args = crate::tactic_do::util::get_app_args(e);
                 match args.get(2) {
                     Some(s) => {

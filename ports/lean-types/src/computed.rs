@@ -27,10 +27,11 @@ fn fits(word: Result<u64, TooBig>) -> u64 {
     }
 }
 
-/// `Name.hash n`: the cached hash at scalar offset 0 (the anonymous name, `box(0)`, hashes to 1723).
+/// `Name.hash n`: the cached hash at scalar offset 0, or that of the anonymous name, `box(0)`.
 #[inline]
-fn name_hash(n: &Obj) -> u64 {
-    n.ctor().map_or(1723, |c| c.u64(0))
+pub(crate) fn name_hash(n: &Obj) -> u64 {
+    n.ctor()
+        .map_or(slean_base::names::ANONYMOUS_HASH, |c| c.u64(0))
 }
 
 /// `Level.data u`: the word at scalar offset 0, or `zero`'s.
@@ -151,10 +152,10 @@ pub fn name_anonymous() -> Name {
     Name::from_obj(Obj::boxed(0))
 }
 
-/// `Name.hash._override` for the boxed constructor (`anonymous`): 1723.
+/// `Name.hash._override` for the boxed constructor (`anonymous`).
 #[inline]
 pub fn name_hash_of_scalar(_n: &Obj) -> u64 {
-    1723
+    slean_base::names::ANONYMOUS_HASH
 }
 
 /// `Name.str pre s`: `hash := mixHash pre.hash s.hash` (Init/Prelude.lean's computed field; `s.hash`

@@ -2,7 +2,8 @@
 //! budget lends as on its own thread, and an import in a process whose sessions take its whole
 //! budget starts or ends no thread: the process's threads are the same before and after.
 
-use slean_olean::closure::{in_library, mod_name, open_closure};
+use slean_base::name;
+use slean_olean::closure::{in_library, open_closure};
 use slean_olean_abi::externs::lean_compacted_region_read;
 use slean_olean_abi::import::build_maps;
 // Lean's Init ports: what the runtime takes from Init.
@@ -88,7 +89,7 @@ fn imports_build_the_same_maps_and_start_no_thread_in_a_taken_budget() {
     // SAFETY: initializes the runtime once for this test process.
     unsafe { lean_initialize_runtime_module() };
     let search = in_library(&lib_lean());
-    let closure = open_closure(&search, &[mod_name("Lean")]).unwrap();
+    let closure = open_closure(&search, &[name!("Lean").into()]).unwrap();
     // SAFETY: the objects come from the regions just read, which stay mapped.
     let data: Vec<*mut lean_object> = closure
         .iter()

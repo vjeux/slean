@@ -156,10 +156,6 @@ fn mcat(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
 }
 
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
 fn is_node_of_null(stx: &Syntax, n: usize) -> bool {
     is_of_kind(stx, NULL_KIND.get()) && num_args(stx) == n
 }
@@ -179,7 +175,7 @@ fn get_args(stx: &Syntax) -> LArray<Syntax> {
 fn is_none_stx(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
-        SyntaxView::Node { kind, args, .. } => name_beq(kind, NULL_KIND.get()) && args.is_empty(),
+        SyntaxView::Node { kind, args, .. } => kind == NULL_KIND.get() && args.is_empty(),
         SyntaxView::Missing => true,
         _ => false,
     }
@@ -846,7 +842,7 @@ fn is_mvar(e: &Expr) -> bool {
 }
 
 fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
-    name_beq(a.name(), b.name())
+    a.name() == b.name()
 }
 
 /// `ToDepElimPattern.throwInvalidPattern e`.
@@ -1941,17 +1937,15 @@ pub fn generalize(
                 crate::data::vocab::expr::fvar_id_bang(y),
             )?;
             let mut y_user_name = crate::data::vocab::local_context::user_name(&y_decl);
-            if ys_user_names.iter().any(|n| name_beq(n, &y_user_name)) {
+            if ys_user_names.iter().any(|n| *n == y_user_name) {
                 y_user_name = crate::env::core_m_ops::mk_fresh_user_name(
                     m.inner_mut().inner_mut(),
                     y_user_name,
                 )?;
-            } else if pattern_vars.iter().any(|x| {
-                name_beq(
-                    &slean_init::core_data::init::prelude::syntax_get_id(x),
-                    &y_user_name,
-                )
-            }) {
+            } else if pattern_vars
+                .iter()
+                .any(|x| slean_init::core_data::init::prelude::syntax_get_id(x) == y_user_name)
+            {
                 y_user_name = crate::env::core_m_ops::mk_fresh_user_name(
                     m.inner_mut().inner_mut(),
                     y_user_name,
@@ -2760,7 +2754,7 @@ pub fn expand_macros_in_patterns(
         for p in alt.patterns().iter() {
             let (filter, _scope_filter) = crate::elab::scoped::scoped_fn(1, |args| {
                 let k = Name::from_obj(args.into_iter().next().expect("a node kind"));
-                Obj::boxed(!name_beq(&k, BY_TACTIC.get()) as usize)
+                Obj::boxed((k != *BY_TACTIC.get()) as usize)
             });
             let r = slean_init::core_data::init::meta::defs::expand_macros(
                 p.clone(),
@@ -3404,7 +3398,7 @@ pub fn is_match_unit_q(
         return Ok(LOption::none());
     };
     match p.view() {
-        PatternView::Ctor { ctor_name, .. } if name_beq(ctor_name, PUNIT_UNIT.get()) => {}
+        PatternView::Ctor { ctor_name, .. } if ctor_name == PUNIT_UNIT.get() => {}
         _ => return Ok(LOption::none()),
     }
     let rhs0 = rhss.get(0).cloned().unwrap_or_else(|| {

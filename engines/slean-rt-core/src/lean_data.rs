@@ -1079,7 +1079,11 @@ pub unsafe fn lean_name_hash_ptr(n: b_lean_obj_arg) -> u64 {
 /// `n` is a live `Name`.
 #[inline(always)]
 pub unsafe fn lean_name_hash(n: b_lean_obj_arg) -> u64 {
-    if lean_is_scalar(n) { 1723 } else { unsafe { lean_name_hash_ptr(n) } }
+    if lean_is_scalar(n) {
+        slean_base::names::ANONYMOUS_HASH
+    } else {
+        unsafe { lean_name_hash_ptr(n) }
+    }
 }
 #[inline(always)]
 pub fn lean_get_max_ctor_num_objs(_unit: lean_obj_arg) -> lean_obj_res {

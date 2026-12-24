@@ -398,12 +398,6 @@ pub mod enumerate_entries {
         out
     }
 
-    fn name_string(n: &Name) -> String {
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-            .as_str()
-            .to_string()
-    }
-
     /// `aliases tac`: the tactics whose canonical form is `tac` (`tacticAlternativeExt`).
     pub fn aliases(
         inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
@@ -438,7 +432,7 @@ pub mod enumerate_entries {
             v.push(k.clone());
             v
         });
-        names.sort_by_cached_key(name_string);
+        names.sort_by_cached_key(Name::to_string);
         names
     }
 
@@ -454,7 +448,7 @@ pub mod enumerate_entries {
                 v.push((k.clone(), x.clone()));
                 v
             });
-            arr.sort_by_cached_key(|(k, _)| name_string(k));
+            arr.sort_by_cached_key(|(k, _)| k.to_string());
             let out: Vec<Prod<Name, lean_obj::Obj>> =
                 arr.into_iter().map(|(k, v)| Prod::new(k, v)).collect();
             lean_types::List::from_vec(out).into_obj()

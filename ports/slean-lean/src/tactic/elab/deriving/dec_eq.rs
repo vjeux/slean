@@ -349,7 +349,7 @@ fn ctor_info(
 fn compatible_ctors(m: &mut MetaM<'_>, c1: &Name, c2: &Name) -> MetaResult<bool> {
     let i1 = ctor_info(m, c1)?;
     let i2 = ctor_info(m, c2)?;
-    if !crate::tactic::calls::name_beq(i1.induct(), i2.induct()) {
+    if i1.induct() != i2.induct() {
         return Ok(false);
     }
     let t1 = crate::meta::meta_telescope::exports::forall_meta_telescope(
@@ -413,7 +413,7 @@ fn rec_field(m: &mut MetaM<'_>, ctx: &Context, x: &Expr) -> MetaResult<(Option<N
     let x_type = m.infer_type(x.clone())?;
     let idx = ctx.type_infos().iter().position(|iv| {
         let n = iv.to_constant_val().name().clone();
-        matches!(x_type.get_app_fn().view(), ExprView::Const { decl_name, .. } if crate::tactic::calls::name_beq(decl_name, &n))
+        matches!(x_type.get_app_fn().view(), ExprView::Const { decl_name, .. } if *decl_name == n)
     });
     let rec = idx.map(|k| {
         ctx.aux_fun_names().get(k).cloned().unwrap_or_else(|| {
@@ -449,7 +449,7 @@ pub fn mk_match_old(
             for _ in 0..num_indices {
                 patterns.push(hole(m));
             }
-            if crate::tactic::calls::name_beq(c1, c2) {
+            if c1 == c2 {
                 let num_fields = nat(ci.num_fields());
                 let ty = ci.to_constant_val().r#type().clone();
                 let alt = m.forall_telescope_reducing(ty, false, false, |m, xs, ty| {

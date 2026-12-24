@@ -29,23 +29,14 @@ fn error<T: Value>(msg: String) -> Except<LString, T> {
     Except::error(LString::new(&msg))
 }
 
-fn name_to_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// `throwParserCategoryAlreadyDefined catName`'s message.
 fn category_already_defined(cat_name: &Name) -> String {
-    format!(
-        "parser category `{}` has already been defined",
-        name_to_string(cat_name)
-    )
+    format!("parser category `{}` has already been defined", cat_name)
 }
 
 /// `throwUnknownParserCategory catName`'s message.
 fn unknown_category(cat_name: &Name) -> String {
-    format!("unknown parser category `{}`", name_to_string(cat_name))
+    format!("unknown parser category `{}`", cat_name)
 }
 
 /// `addParserCategoryCore categories catName initial`.
@@ -563,10 +554,7 @@ pub fn category_parser_fn_impl(
         ),
         None => super::types::mk_unexpected_error(
             s,
-            LString::new(&format!(
-                "unknown parser category '{}'",
-                name_to_string(cat_name_ref)
-            )),
+            LString::new(&format!("unknown parser category '{}'", cat_name_ref)),
             List::nil(),
             true,
         ),
@@ -1227,7 +1215,7 @@ pub fn register_alias_core(map_ref: &Obj, alias_name: Name, value: Obj) -> IoRes
     if r.get().contains(name_cmp, &alias_name) {
         return Err(user_error(format!(
             "alias `{}` has already been declared",
-            name_to_string(&alias_name)
+            alias_name
         )));
     }
     r.modify(|m| m.insert(name_cmp, alias_name, value));
@@ -1251,7 +1239,7 @@ fn alias_value(v: &Obj) -> (u8, Obj) {
 
 /// `getConstAlias mapRef aliasName`.
 pub fn get_const_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
-    let s = name_to_string(&alias_name);
+    let s = alias_name.to_string();
     match get_alias(map_ref, &alias_name)? {
         Some(v) => match alias_value(&v) {
             (0, p) => Ok(p),
@@ -1268,7 +1256,7 @@ pub fn get_const_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
 
 /// `getUnaryAlias mapRef aliasName`.
 pub fn get_unary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
-    let s = name_to_string(&alias_name);
+    let s = alias_name.to_string();
     match get_alias(map_ref, &alias_name)? {
         Some(v) => match alias_value(&v) {
             (1, p) => Ok(p),
@@ -1282,7 +1270,7 @@ pub fn get_unary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
 
 /// `getBinaryAlias mapRef aliasName`.
 pub fn get_binary_alias(map_ref: &Obj, alias_name: Name) -> IoResult<Obj> {
-    let s = name_to_string(&alias_name);
+    let s = alias_name.to_string();
     match get_alias(map_ref, &alias_name)? {
         Some(v) => match alias_value(&v) {
             (2, p) => Ok(p),
@@ -1525,9 +1513,7 @@ pub fn update_builtin_tokens(info: &ParserInfo, decl_name: &Name) -> IoResult<()
         }
         ExceptView::Error { a0 } => Err(user_error(format!(
             "invalid builtin parser `{}`, {}",
-            name_to_string(&crate::core::private_name::private_to_user_name(
-                decl_name.clone()
-            )),
+            crate::core::private_name::private_to_user_name(decl_name.clone()),
             a0.as_str()
         ))),
     }
@@ -2310,11 +2296,7 @@ pub fn mk_parser_of_constant_unsafe(
     use lean_types::lean::expr::ExprView;
     let env = ctx.env();
     let opts = ctx.opts();
-    let shown = || {
-        slean_init::core_data::init::data::to_string::name::name_to_string(const_name.clone(), true)
-            .as_str()
-            .to_string()
-    };
+    let shown = || const_name.to_string();
     let Some(info) = crate::env::environment::find_q(env.clone(), const_name.clone(), false)
         .get()
         .cloned()

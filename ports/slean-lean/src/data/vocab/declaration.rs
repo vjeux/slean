@@ -477,7 +477,7 @@ pub fn value_bang(c: &ConstantInfo, allow_opaque: bool) -> Expr {
             31,
             &format!(
                 "declaration with value expected, but {} has none",
-                crate::data::panic::name_str(&ci_name(c))
+                ci_name(c)
             ),
         ),
     }

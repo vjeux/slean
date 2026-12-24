@@ -332,7 +332,7 @@ pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
 /// The `match` of `ofElem` without its fallback: `None` when no alternative matches.
 fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
     let k = slean_init::core_data::init::prelude::syntax_get_kind(s.clone());
-    let is = |kk: &'static LeanLazy<Name>| crate::elab_decl::dm::name_eq(&k, kk.get());
+    let is = |kk: &'static LeanLazy<Name>| k == *kk.get();
     if is(&K_DO_BREAK) {
         return Ok(Some(info_mk(true, false, false, 0, true)));
     }

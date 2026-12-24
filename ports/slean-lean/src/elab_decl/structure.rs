@@ -561,7 +561,7 @@ pub fn add_parent_instances(
     for p in inst_parents.iter().filter(|p| {
         !res_orders
             .iter()
-            .any(|ro| ro.iter().skip(1).any(|n| name_eq(n, p.struct_name())))
+            .any(|ro| ro.iter().skip(1).any(|n| n == p.struct_name()))
     }) {
         crate::meta::instances::exports::register_instance(
             m,
@@ -933,7 +933,7 @@ pub fn elab_field_type(
         // kept in the context while the field type elaborates: the name is a capture (spec 003 FR13)
         let pred = Closure::from_fn_with(vec![view.name().clone().into_obj()], 1, |caps, args| {
             let n = Name::from_obj(args.into_iter().next().expect("a name"));
-            lean_obj::Obj::boxed(name_eq(Name::cast_ref(&caps[0]), &n) as usize)
+            lean_obj::Obj::boxed((*Name::cast_ref(&caps[0]) == n) as usize)
         });
         let (forbidden, _scope_forbidden) = crate::elab::scoped::scoped_monadic_fn::<
             lean_types::monad::TermFamily,
@@ -1164,11 +1164,7 @@ fn instantiate_lctx_mvars(
                     let Some(full_name) = aux.get(fvar_qc, fvar_id).cloned() else {
                         let text = LString::new(&format!(
                             "Invalid auxiliary declaration found in local context: {} does not have an associated full name.",
-                            slean_init::core_data::init::data::to_string::name::name_to_string(
-                                user_name.clone(),
-                                true
-                            )
-                            .as_str()
+                            user_name
                         ));
                         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                             &LString::new("Lean.MetavarContext"),
@@ -2885,7 +2881,7 @@ pub fn expand_fields(
 ) -> R<LArray<lean_types::lean::elab::structure::StructFieldView>> {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     if is_token(&arg(&arg(&struct_stx, 4), 0), ":=") {
-        let cmd = if name_eq(&kind(&arg(&struct_stx, 0)), PARSER_COMMAND_CLASS_TK.get()) {
+        let cmd = if kind(&arg(&struct_stx, 0)) == *PARSER_COMMAND_CLASS_TK.get() {
             "class"
         } else {
             "structure"
@@ -2943,10 +2939,7 @@ fn expand_field_binder(
     };
     use lean_types::lean::expr::BinderInfo;
     let mut field_binder = field_binder;
-    if name_eq(
-        &kind(&field_binder),
-        PARSER_COMMAND_STRUCT_SIMPLE_BINDER.get(),
-    ) {
+    if kind(&field_binder) == *PARSER_COMMAND_STRUCT_SIMPLE_BINDER.get() {
         let fb = field_binder.clone();
         field_binder = mk_node(
             PARSER_COMMAND_STRUCT_EXPLICIT_BINDER.get(),
@@ -2962,11 +2955,11 @@ fn expand_field_binder(
         );
     }
     let k = kind(&field_binder);
-    let binfo = if name_eq(&k, PARSER_COMMAND_STRUCT_EXPLICIT_BINDER.get()) {
+    let binfo = if k == *PARSER_COMMAND_STRUCT_EXPLICIT_BINDER.get() {
         BinderInfo::Default
-    } else if name_eq(&k, PARSER_COMMAND_STRUCT_IMPLICIT_BINDER.get()) {
+    } else if k == *PARSER_COMMAND_STRUCT_IMPLICIT_BINDER.get() {
         BinderInfo::Implicit
-    } else if name_eq(&k, PARSER_COMMAND_STRUCT_INST_BINDER.get()) {
+    } else if k == *PARSER_COMMAND_STRUCT_INST_BINDER.get() {
         BinderInfo::InstImplicit
     } else {
         let msg = cat(
@@ -3007,7 +3000,7 @@ fn expand_field_binder(
         let opt = arg(&field_binder, 4);
         if is_none(&opt) {
             (binders, type_q, lean_types::Option::none())
-        } else if !name_eq(&kind(&arg(&opt, 0)), PARSER_TERM_BINDER_TACTIC.get()) {
+        } else if kind(&arg(&opt, 0)) != *PARSER_TERM_BINDER_TACTIC.get() {
             let value = arg(&arg(&opt, 0), 1);
             (
                 binders,
@@ -3098,7 +3091,7 @@ pub fn structure_syntax_to_view(
             text("Invalid modifier: Inductive declarations cannot be marked as `partial`"),
         );
     }
-    let is_class = name_eq(&kind(&arg(&stx, 0)), PARSER_COMMAND_CLASS_TK.get());
+    let is_class = kind(&arg(&stx, 0)) == *PARSER_COMMAND_CLASS_TK.get();
     let modifiers = if is_class {
         crate::elab::decl_modifiers::modifiers_add_first_attr(
             modifiers,
@@ -3208,7 +3201,7 @@ pub fn structure_syntax_to_view(
         )?;
         for field in fields.iter() {
             use lean_types::lean::elab::mutual_inductive::CtorViewApi;
-            if lean_types::externs::init::prelude::name_beq(field.decl_name(), ctor.decl_name()) {
+            if field.decl_name() == ctor.decl_name() {
                 let msg = crate::m!(
                     "Invalid field name `",
                     field.name().clone(),
@@ -3643,7 +3636,7 @@ fn with_struct_k(
         .cloned()
     {
         let info = field_at(&s, &idx);
-        if lean_types::externs::init::prelude::name_beq(struct_field_name, info.name()) {
+        if struct_field_name == info.name() {
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.Structure"),
                 &LString::new(
@@ -4212,9 +4205,10 @@ fn with_parents_go(
         };
         let p = struct_parent_view_mk_to_parent_names(&parent_view, &parent_struct_name);
         let (raw_to_parent_name, to_parent_name) = (p.fst().clone(), p.snd().clone());
-        if s.parents().iter().any(|q| {
-            lean_types::externs::init::prelude::name_beq(q.struct_name(), &parent_struct_name)
-        }) {
+        if s.parents()
+            .iter()
+            .any(|q| *q.struct_name() == parent_struct_name)
+        {
             let msg = crate::m!(
                 "Duplicate parent structure `",
                 crate::data::vocab::message_format::of_const_name_port(parent_struct_name, false),
@@ -4223,10 +4217,7 @@ fn with_parents_go(
             crate::core::rt::log::log_warning(m, msg)?;
             return with_parents_go(m, c2.clone(), i + 1, s);
         }
-        if s.parents()
-            .iter()
-            .any(|q| lean_types::externs::init::prelude::name_beq(q.name(), &to_parent_name))
-        {
+        if s.parents().iter().any(|q| *q.name() == to_parent_name) {
             let msg = cat(
                 crate::m!("Field `", to_parent_name, "` has already been declared"),
                 to_parent_hint(),
@@ -4346,11 +4337,7 @@ fn with_fields_step(
             with_fields_go(m, c.clone(), i + 1, s)
         })
     };
-    if let Some(parent) = s
-        .parents()
-        .iter()
-        .find(|p| lean_types::externs::init::prelude::name_beq(p.name(), view.name()))
-    {
+    if let Some(parent) = s.parents().iter().find(|p| p.name() == view.name()) {
         let msg = crate::m!(
             "Field `",
             view.name().clone(),
@@ -4834,7 +4821,7 @@ fn elab_struct_field_default(
 
 fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
     use lean_types::lean::expr::FVarIdApi;
-    lean_types::externs::init::prelude::name_beq(a.name(), b.name())
+    a.name() == b.name()
 }
 
 /// `resolveFieldDefaults structName`: each field's default (its own, else the inherited one of the
@@ -4865,10 +4852,7 @@ pub fn resolve_field_defaults(
     let order: Vec<Name> = res.resolution_order().iter().cloned().collect();
     // `resOrderMap : NameMap Nat` (`insert` keeps the last index of a name).
     let index_of = |n: &Name| -> u64 {
-        match order
-            .iter()
-            .rposition(|x| lean_types::externs::init::prelude::name_beq(x, n))
-        {
+        match order.iter().rposition(|x| x == n) {
             Some(i) => i as u64,
             None => {
                 let msg = LString::new("PANIC: NameMap.get! key not found");

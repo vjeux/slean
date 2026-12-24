@@ -316,15 +316,7 @@ fn elab_array_table(m: &mut CoreM<'_>, st: &mut ElabState, x: &Syntax) -> CoreRe
             }
             Some(ty) => {
                 // `s!"…"`: the key's `toString`, the message one string.
-                let s = format!(
-                    "cannot redefine {} key `{}`",
-                    key_ty_str(ty),
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        k.clone(),
-                        true
-                    )
-                    .as_str()
-                );
+                let s = format!("cannot redefine {} key `{}`", key_ty_str(ty), k);
                 throw_at(m, &tail_key, msg::of_str(&s))
             }
             None => {

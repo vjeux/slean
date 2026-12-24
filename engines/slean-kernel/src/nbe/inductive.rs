@@ -61,10 +61,10 @@ pub(crate) fn append_after<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> 
     match split_macro_scopes(st, n) {
         Some((base, scopes)) => {
             let base = append_after_base(st, base, suffix);
-            scopes.iter().fold(base, |p, part| match part {
-                NamePart::Str(s) => st.mk_name_str(p, s),
-                NamePart::Num(k) => st.mk_name_num(p, *k),
-                NamePart::BigNum(_, digits) => st.mk_name_num_of_digits(p, digits),
+            scopes.into_iter().rev().fold(base, |p, part| match part {
+                NameView::Str(_, s) => st.intern_name(NameView::Str(p, s)),
+                NameView::Num(_, k) => st.intern_name(NameView::Num(p, k)),
+                NameView::Anonymous => p,
             })
         }
         None => append_after_base(st, n, suffix),
@@ -81,59 +81,34 @@ fn append_after_base<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> NameId
     }
 }
 
-/// One component of a name, in the order of Lean's `name::cmp_core` (util/name.cpp).
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
-enum NamePart {
-    Num(u64),
-    /// A number from 2^64 on: how many decimal digits it has, and the digits.
-    BigNum(usize, String),
-    Str(String),
+/// How the names `a` and `b` stand in a `name_map` of Lean's (`quick_cmp`, util/name.h): by the low half of their hashes, then by their
+/// parts.
+fn quick_cmp<T: TermsMut>(st: &T, a: NameId, b: NameId) -> std::cmp::Ordering {
+    let hash = |n| st.name_hash(n) as u32;
+    let by_hash = hash(a).cmp(&hash(b));
+    by_hash.then_with(|| slean_term::form::name_cmp_core(st, a, b))
 }
 
-/// The components of `n`, the last first, and the name before each.
-fn name_parts<T: Terms>(st: &T, n: NameId) -> (Vec<NamePart>, Vec<NameId>) {
-    let (mut parts, mut before) = (Vec::new(), Vec::new());
-    let mut m = n;
+/// `Name.hasMacroScopes` and `extractMacroScopes`, as `Name.modifyBase` uses them: a name whose last string part is `_hyg` splits into its
+/// base, what's before the `_@` nearest that `_hyg`, and the parts from that `_@` on, the last first.
+fn split_macro_scopes<T: TermsMut>(st: &T, mut n: NameId) -> Option<(NameId, Vec<NameView>)> {
+    let (mut scopes, mut hyg) = (Vec::new(), false);
     loop {
-        let (p, part) = match st.name_view(m) {
-            NameView::Anonymous => return (parts, before),
-            NameView::Str(p, s) => (p, NamePart::Str(st.str(s).to_string())),
-            NameView::Num(p, NameNumber::Small(k)) => (p, NamePart::Num(k)),
-            NameView::Num(p, NameNumber::Big(digits)) => {
-                let digits = st.str(digits).to_string();
-                (p, NamePart::BigNum(digits.len(), digits))
-            }
+        let part = st.name_view(n);
+        scopes.push(part);
+        n = match part {
+            NameView::Anonymous => return None,
+            NameView::Num(p, _) => p,
+            NameView::Str(p, s) => match st.str(s) {
+                "_@" if hyg => return Some((p, scopes)),
+                s if hyg || s == "_hyg" => {
+                    hyg = true;
+                    p
+                }
+                _ => return None,
+            },
         };
-        parts.push(part);
-        before.push(p);
-        m = p;
     }
-}
-
-/// What orders the names of a `name_map` of Lean's (`quick_cmp`, util/name.h): the low half of their
-/// hashes, then their components.
-fn quick_key<T: Terms>(st: &T, n: NameId) -> (u32, Vec<NamePart>) {
-    let (mut parts, _) = name_parts(st, n);
-    parts.reverse();
-    (st.name_hash(n) as u32, parts)
-}
-
-/// `Name.hasMacroScopes` and `extractMacroScopes`, as `Name.modifyBase` uses them: a name whose
-/// last string component is `_hyg` splits into its base (the components before the `_@` nearest
-/// that `_hyg`) and the rest, from that `_@` on.
-#[allow(clippy::indexing_slicing)] // positions found in the lists they index
-fn split_macro_scopes<T: TermsMut>(st: &T, n: NameId) -> Option<(NameId, Vec<NamePart>)> {
-    let (mut parts, ids) = name_parts(st, n);
-    let hyg = parts.iter().position(|p| matches!(p, NamePart::Str(_)))?;
-    if !matches!(&parts[hyg], NamePart::Str(s) if s == "_hyg") {
-        return None;
-    }
-    let at =
-        (hyg + 1..parts.len()).find(|&i| matches!(&parts[i], NamePart::Str(s) if s == "_@"))?;
-    let base = ids[at];
-    let mut rest: Vec<NamePart> = parts.drain(..=at).collect();
-    rest.reverse();
-    Some((base, rest))
 }
 
 /// `n.appendIndexAfter i`: `x` and 3 give `x_3`, before the macro scopes of a name that has them.
@@ -498,7 +473,7 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         tc.set_ambient(&res.params);
         // One checker for all of them, in the order of Lean's `name_map` of the auxiliary types.
         let mut nested = res.aux2nested.clone();
-        nested.sort_by_cached_key(|&(n, _)| quick_key(tc.st(), n));
+        nested.sort_by(|&(a, _), &(b, _)| quick_cmp(tc.st(), a, b));
         tc.with_one_checker(|tc| {
             for &(_, nested) in &nested {
                 tc.check(nested, &d.lparams)?;

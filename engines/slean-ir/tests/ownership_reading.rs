@@ -22,7 +22,7 @@ struct Decls(HashMap<Name, Arc<Decl>>);
 
 impl Env for Decls {
     fn code(&self, f: FnId) -> Option<Arc<Code>> {
-        let d = self.0.get(&name_of(f))?;
+        let d = self.0.get(name_of(f))?;
         Some(Arc::new(slean_ir::code::compile(d).unwrap()))
     }
     fn stock_links(&self, _: &Name) -> bool {

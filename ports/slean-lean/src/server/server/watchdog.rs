@@ -23,6 +23,7 @@ use lean_types::lean_std::sync::mutex::Mutex;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 use slean_base::part::Part;
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 use slean_rt::containers::tree_map::TreeMapExt;
 use std::cmp::Ordering;
 
@@ -754,11 +755,8 @@ pub fn match_against_query_q(query: &LeanModuleQuery, decl: Name) -> LOption<Mod
     if crate::core::private_name::is_private_name(&decl) {
         return LOption::none();
     }
-    let mut best = match_against_query_match_decl_q(
-        query,
-        decl.clone(),
-        &crate::server::support::name_to_string(&decl),
-    );
+    let mut best =
+        match_against_query_match_decl_q(query, decl.clone(), &name_to_string(decl.clone(), true));
     for open_namespace in query.open_namespaces().iter() {
         match open_namespace.view() {
             OpenNamespaceView::AllExcept {
@@ -779,7 +777,7 @@ pub fn match_against_query_q(query: &LeanModuleQuery, decl: Name) -> LOption<Mod
                 let m = match_against_query_match_decl_q(
                     query,
                     decl.clone(),
-                    &crate::server::support::name_to_string(&namespaced),
+                    &name_to_string(namespaced.clone(), true),
                 );
                 best = match_against_query_choose_best_match_q(&best, &m);
             }
@@ -790,7 +788,7 @@ pub fn match_against_query_q(query: &LeanModuleQuery, decl: Name) -> LOption<Mod
                 let m = match_against_query_match_decl_q(
                     query,
                     decl.clone(),
-                    &crate::server::support::name_to_string(to),
+                    &name_to_string(to.clone(), true),
                 );
                 best = match_against_query_choose_best_match_q(&best, &m);
             }
@@ -806,7 +804,7 @@ pub fn match_against_query_match_decl_q(
     decl: Name,
     identifier: &LString,
 ) -> LOption<ModuleQueryMatch> {
-    let decl_as_string = crate::server::support::name_to_string(&decl);
+    let decl_as_string = name_to_string(decl.clone(), true);
     if identifier.as_bytes() == query.identifier().as_bytes() {
         return LOption::some(ModuleQueryMatch::mk(
             ModuleQueryMatchScore::mk(true, 1.0),
@@ -990,8 +988,8 @@ pub fn bend_location_links(
                 return ll.clone();
             };
             let ident = RefIdent::r#const(
-                crate::server::support::name_to_string(ident.module()),
-                crate::server::support::name_to_string(ident.decl()),
+                name_to_string(ident.module().clone(), true),
+                name_to_string(ident.decl().clone(), true),
             );
             let Some(info) =
                 crate::server::server::references::references_definition_of_q(refs.clone(), ident)
@@ -1794,7 +1792,7 @@ fn user_label(n: &Name) -> LString {
         .get()
         .cloned()
         .unwrap_or_else(|| n.clone());
-    crate::server::support::name_to_string(&label)
+    name_to_string(label.clone(), true)
 }
 
 /// `Lean.Server.Watchdog.callHierarchyItemOf? refs ident`: the call hierarchy item of the
@@ -1902,7 +1900,7 @@ pub fn handle_prepare_module_hierarchy(
         return Ok(LOption::none());
     };
     Ok(LOption::some(LeanModule::mk(
-        crate::server::support::name_to_string(&module),
+        name_to_string(module.clone(), true),
         uri,
         LOption::none(),
     )))
@@ -1914,8 +1912,8 @@ pub fn sort_module_imports(
 ) -> lean_obj::LArray<ModuleImport> {
     let v: Vec<ModuleImport> = imports.iter().cloned().collect();
     let sorted = slean_base::sort::merge_sort(v, |a, b| {
-        crate::server::support::name_to_string(a.module()).as_bytes()
-            < crate::server::support::name_to_string(b.module()).as_bytes()
+        name_to_string(a.module().clone(), true).as_bytes()
+            < name_to_string(b.module().clone(), true).as_bytes()
     });
     lean_obj::LArray::from_vec(sorted)
 }
@@ -1923,7 +1921,7 @@ pub fn sort_module_imports(
 fn lean_import_of(i: &ModuleImport) -> LeanImport {
     LeanImport::mk(
         LeanModule::mk(
-            crate::server::support::name_to_string(i.module()),
+            name_to_string(i.module().clone(), true),
             i.uri().clone(),
             LOption::none(),
         ),
@@ -2638,7 +2636,7 @@ pub fn handle_workspace_symbol(
             .get()
             .cloned()
             .unwrap_or(ident);
-        let ident = crate::server::support::name_to_string(&ident);
+        let ident = name_to_string(ident.clone(), true);
         match crate::data::data::fuzzy_matching::fuzzy_match_score_with_threshold_q(
             query.get(),
             &ident,
@@ -3739,11 +3737,6 @@ pub mod hashed {
     pub(crate) use lean_types::lean_std::data::tree_map::basic::TreeMap;
     pub(crate) use slean_rt::containers::tree_map::TreeMapExt;
 
-    /// `Name.toString n`.
-    pub(crate) fn wd_name_to_string(n: &Name) -> LString {
-        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-    }
-
     /// `xs.groupByKey key` (compiled), then `grouped.toArray` in its iteration order.
     pub(crate) fn group_by_key_entries<T: Value>(
         xs: LArray<T>,
@@ -3790,8 +3783,8 @@ pub mod hashed {
         };
         let references = ctx.references().clone();
         let ident = RefIdent::r#const(
-            wd_name_to_string(item_data.module()),
-            wd_name_to_string(item_data.name()),
+            name_to_string(item_data.module().clone(), true),
+            name_to_string(item_data.name().clone(), true),
         );
         let ident_refs =
             crate::server::server::references::references_referring_to(references, ident, false);
@@ -3820,7 +3813,7 @@ pub mod hashed {
                     CallHierarchyItemData::mk(r.module().clone(), parent_decl_name),
                 );
             let from = CallHierarchyItem::mk(
-                wd_name_to_string(&label),
+                name_to_string(label.clone(), true),
                 SymbolKind::Constant,
                 LOption::none(),
                 LOption::none(),
@@ -3882,10 +3875,12 @@ pub mod hashed {
                 .filter(
                     |u| match crate::data::data::lsp::ref_location_parent_decl_q(u).get() {
                         None => false,
-                        Some(pd) => lean_types::externs::init::prelude::name_beq(
-                            item_data.name(),
-                            &slean_init::core_data::init::meta::defs::string_to_name(pd.clone()),
-                        ),
+                        Some(pd) => {
+                            *item_data.name()
+                                == slean_init::core_data::init::meta::defs::string_to_name(
+                                    pd.clone(),
+                                )
+                        }
                     },
                 )
                 .map(crate::data::data::lsp::ref_location_range)
@@ -4049,7 +4044,7 @@ pub mod hashed {
             .map(|i| {
                 LeanImport::mk(
                     LeanModule::mk(
-                        wd_name_to_string(i.module()),
+                        name_to_string(i.module().clone(), true),
                         i.uri().clone(),
                         LOption::none(),
                     ),

@@ -74,8 +74,7 @@ pub fn filter_suggestions_and_locals_from_simp_config(cfg: &TSyntax) -> TSyntax 
                             let id = slean_init::core_data::init::prelude::name_erase_macro_scopes(
                                 &syntax::get_id(&ident),
                             );
-                            !crate::tactic::calls::name_beq(&id, SUGGESTIONS.get())
-                                && !crate::tactic::calls::name_beq(&id, LOCALS.get())
+                            id != *SUGGESTIONS.get() && id != *LOCALS.get()
                         }
                         _ => true,
                     }

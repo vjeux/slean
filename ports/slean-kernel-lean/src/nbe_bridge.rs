@@ -55,7 +55,8 @@ use slean_leanobj::form::{Kept, Objects, Term, binder_info_obj};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl, Valued};
 use slean_term::form::{Form as _, View, ViewOf};
 use slean_term::{
-    ExprId, ExprView, FVarId, KVMap, LevelId, MDataId, NameId, NatValue, Store, StrId, TermsMut,
+    ExprId, ExprView, FVarId, KVMap, LevelId, MDataId, NameId, NameView, NatValue, Store, StrId,
+    TermsMut,
 };
 use slean_term::{Frozen, Terms};
 use std::collections::BTreeMap;
@@ -964,10 +965,14 @@ impl Reader<'_> {
 impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
     type Stop = std::convert::Infallible;
 
+    /// (A term that has something which the store can't hold is read no further: none of it is remembered, and there can be
+    /// more ways to a part of it than anyone counts.)
     #[inline]
-    fn known(&mut self, _: &Objects<'o>, _: &mut B, e: Term<'o>) -> Option<ExprId> {
+    fn known(&mut self, _: &Objects<'o>, st: &mut B, e: Term<'o>) -> Option<ExprId> {
         let o = e.0.obj();
-        (!o.is_likely_unshared()).then(|| self.memo_expr(o.addr()))?
+        let known = (!o.is_likely_unshared()).then(|| self.memo_expr(o.addr()));
+        let over = || self.unsupported.map(|_| st.mk_sort(LevelId::ZERO));
+        known.flatten().or_else(over)
     }
 
     #[inline]
@@ -987,7 +992,8 @@ impl<'o, B: TermsMut> Carry<Objects<'o>, B> for Reader<'_> {
     }
 
     fn known_level(&mut self, _: &mut B, l: &'o Level) -> Option<LevelId> {
-        self.memo_level(l.obj().addr())
+        let known = self.memo_level(l.obj().addr());
+        known.or_else(|| self.unsupported.map(|_| LevelId::ZERO))
     }
 
     fn found_level(&mut self, l: &'o Level, id: LevelId) {
@@ -1171,6 +1177,16 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         l.iter().map(|n| self.name(n)).collect()
     }
 
+    /// What `read` makes, and whether it met something that the store can't hold as Lean has it.
+    fn noting<T>(&mut self, read: impl FnOnce(&mut Self) -> T) -> (T, bool) {
+        let before = self.unsupported.take();
+        let r = read(self);
+        (
+            r,
+            std::mem::replace(&mut self.unsupported, before).is_some(),
+        )
+    }
+
     /// The term `root` in the store.
     fn expr(&mut self, root: &Expr) -> ExprId {
         self.r.nested = self.r.nested.max(root.approx_depth());
@@ -1255,14 +1271,15 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         }
     }
 
-    /// The constant `found` under the name `id`; `None` when it isn't what got into the environment (spec 014 FR98).
+    /// The constant `found` under the name `id`; `None` when it isn't what got into the environment (spec 014 FR98), or the
+    /// store can't hold it.
     fn believed(&mut self, id: NameId, found: &Found<'_>) -> Option<ConstantInfo> {
-        let c = self.constant(found.info());
+        let (c, unfit) = self.noting(|dec| dec.constant(found.info()));
         let same = match found {
             Found::Own(r) => fingerprint(self.b, self.kvt, &c).statement == r.fingerprint.statement,
             Found::Imported(_) => c.name() == id,
         };
-        same.then_some(c)
+        (same && !unfit).then_some(c)
     }
 }
 
@@ -1366,7 +1383,7 @@ impl Loader<'_> {
         n: &Name,
         named: bool,
         record: &Option<Arc<Record>>,
-        same: impl Fn(&Fingerprint) -> bool,
+        same: impl FnOnce(&Fingerprint) -> bool,
     ) -> Result<(), String> {
         if named && record.as_ref().is_none_or(|r| same(&r.fingerprint)) {
             return Ok(());
@@ -1374,6 +1391,23 @@ impl Loader<'_> {
         let why = changed(n);
         *self.changed.borrow_mut() = Some(why.clone());
         Err(why)
+    }
+
+    /// Why no check goes by the constant `ci`, `n`, which the store can't hold for `why`: for that where it got in so, else
+    /// because it was changed since.
+    fn not_held<B: TermsMut>(
+        &self,
+        dec: &mut Dec<'_, B>,
+        n: &Name,
+        ci: &LInfo,
+        record: &Option<Arc<Record>>,
+        why: &str,
+    ) -> String {
+        let got_in = |f: &Fingerprint| *f == says(dec, ci).1;
+        match self.believe(n, true, record, got_in) {
+            Ok(()) => why.into(),
+            Err(changed) => changed,
+        }
     }
 
     /// Notes that a Meta checker loaded this file's constant `name` (or its value) from `ci`, at
@@ -1474,9 +1508,10 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let c = dec.constant(&ci);
         let read = record.is_some().then(|| fingerprint(dec.b, dec.kvt, &c));
         let unsupported = dec.unsupported;
+        let unsupported = unsupported.map(|why| self.not_held(&mut dec, &n, &ci, &record, why));
         std::mem::take(&mut dec.m).give_back();
         if let Some(why) = unsupported {
-            return Err(why.into());
+            return Err(why);
         }
         self.believe(&n, c.name() == name, &record, |f| {
             Some(f.statement) == read.map(|r| r.statement)
@@ -1537,9 +1572,10 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             .is_some()
             .then(|| value_fingerprint(dec.b, dec.kvt, e));
         let unsupported = dec.unsupported;
+        let unsupported = unsupported.map(|why| self.not_held(&mut dec, &n, &ci, &record, why));
         std::mem::take(&mut dec.m).give_back();
         if let Some(why) = unsupported {
-            return Err(why.into());
+            return Err(why);
         }
         self.believe(&n, named, &record, |f| f.value == read)?;
         self.values.set(self.values.get() + 1);
@@ -2363,13 +2399,46 @@ fn afresh<T>(env: &Imports, f: impl FnOnce(&mut Dec<'_, slean_term::Local<'_>>) 
     })
 }
 
+/// The constant `c` in the store, as it's read now, `None` where the store can't hold it; and what it says (spec 014 FR98). What
+/// the store can't hold is told by what its objects are made of ([`crate::unfit`]): what stands in its place in the store is
+/// what another constant says.
+fn says<B: TermsMut>(dec: &mut Dec<'_, B>, c: &LInfo) -> (Option<ConstantInfo>, Fingerprint) {
+    use crate::unfit::made_of;
+    let read = |dec: &mut Dec<'_, B>, values| dec.into_store(lift::constant(c), values);
+    let (held, false) = dec.noting(|dec| read(dec, [true; 3])) else {
+        // (Each part by itself: after what the store can't hold, nothing is read.)
+        let statement = match dec.noting(|dec| read(dec, [false; 3])) {
+            (c, false) => fingerprint(dec.b, dec.kvt, &c).statement,
+            (_, true) => made_of(c.obj()),
+        };
+        let value = info_value(c).map(|v| match dec.noting(|dec| dec.expr(v)) {
+            (v, false) => value_fingerprint(dec.b, dec.kvt, v),
+            (_, true) => made_of(v.obj()),
+        });
+        let name = name_says(dec, name_of(c));
+        let says = Fingerprint {
+            name,
+            statement,
+            value,
+        };
+        return (None, says);
+    };
+    let says = fingerprint(dec.b, dec.kvt, &held);
+    (Some(held), says)
+}
+
+/// What stands for Lean's name `n` ([`Fingerprint::name`]).
+fn name_says<B: TermsMut>(dec: &mut Dec<'_, B>, n: &Name) -> slean_base::hash::Digest {
+    match dec.noting(|dec| dec.name(n)) {
+        (id, false) => name_fingerprint(dec.b, id),
+        (_, true) => crate::unfit::made_of(n.obj()),
+    }
+}
+
 /// What each of `constants` says as it is now (spec 014 FR98).
 pub(crate) fn fingerprints(env: &Imports, constants: &[LInfo]) -> Vec<Fingerprint> {
     afresh(env, |dec| {
-        let one = |c: &LInfo| {
-            let c = dec.into_store(lift::constant(c), [true; 3]);
-            fingerprint(dec.b, dec.kvt, &c)
-        };
+        let one = |c| says(dec, c).1;
         constants.iter().map(one).collect()
     })
 }
@@ -2382,10 +2451,7 @@ pub(crate) fn fingerprint_of(env: &Imports, c: &LInfo) -> Fingerprint {
 
 /// What got into `env` under the name `n`, where it's of the environment's own.
 pub(crate) fn got_in(env: &Environment, n: &Name) -> Option<Fingerprint> {
-    let name = afresh(env, |dec| {
-        let n = dec.name(n);
-        name_fingerprint(dec.b, n)
-    });
+    let name = afresh(env, |dec| name_says(dec, n));
     env.own().get(&name).map(|r| r.fingerprint)
 }
 
@@ -2400,17 +2466,23 @@ pub(crate) fn says_what_got_in(env: &Environment, n: &Name, c: Option<&LInfo>) -
 /// otherwise than they got in, and of those that `shown`, some of them as a module shows them to its importers, has
 /// otherwise (spec 014 FR99).
 pub(crate) fn written_otherwise(env: &Environment, whole: &[LInfo], shown: &[LInfo]) -> Vec<Name> {
+    use crate::unfit::constant as made_of;
+    use slean_olean::agree::{code_of, shown as shown_as};
     afresh(env, |dec| {
         let mut otherwise = Vec::new();
         let mut right: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
+        // Those that the store can't hold.
+        let mut unfit: FxHashMap<_, &LInfo> = FxHashMap::default();
         let mut names = FxHashSet::default();
         for c in whole {
-            let now = dec.into_store(lift::constant(c), [true; 3]);
-            let says = fingerprint(dec.b, dec.kvt, &now);
-            match env.own().get(&says.name) {
-                Some(r) if r.fingerprint == says => {
-                    names.insert(says.name);
-                    right.insert(now.name(), now);
+            let (held, now) = says(dec, c);
+            match (env.own().get(&now.name), held) {
+                (Some(r), held) if r.fingerprint == now => {
+                    names.insert(now.name);
+                    match held {
+                        Some(held) => drop(right.insert(held.name(), held)),
+                        None => drop(unfit.insert(now.name, c)),
+                    }
                 }
                 _ => otherwise.push(name_of(c).clone()),
             }
@@ -2421,9 +2493,22 @@ pub(crate) fn written_otherwise(env: &Environment, whole: &[LInfo], shown: &[LIn
             }
         });
         for c in shown {
-            let now = dec.into_store(lift::constant(c), [true; 3]);
-            let whole = right.get(&now.name());
-            if !whole.is_some_and(|w| slean_olean::agree::shown(&now, w)) {
+            let (now, is_unfit) = dec.noting(|dec| dec.into_store(lift::constant(c), [true; 3]));
+            // v4.33: `f._unsafe_rec`'s `f`
+            let source = match Terms::name_view(&*dec.b, now.name()) {
+                NameView::Str(f, s) if dec.b.str(s) == "_unsafe_rec" => right.get(&f),
+                _ => None,
+            };
+            let source = source.filter(|_| slean_base::lean_release::MINOR == 33);
+            let code = |whole| source.is_some_and(|f| code_of(&now, whole, f));
+            let same = match right.get(&now.name()).filter(|_| !is_unfit) {
+                Some(whole) => shown_as(&now, whole) || code(whole),
+                None => {
+                    let whole = unfit.get(&name_says(dec, name_of(c)));
+                    whole.is_some_and(|w| shown_as(&made_of(c), &made_of(w)))
+                }
+            };
+            if !same {
                 otherwise.push(name_of(c).clone());
             }
         }
@@ -2443,12 +2528,9 @@ fn changed_since(env: &Environment, d: &LDecl) -> Option<String> {
     let named = afresh(env, |dec| {
         decode_own(d, dec);
         let names = std::mem::take(&mut dec.pending).into_iter();
-        let own = names.filter_map(|n| {
-            let id = dec.name(&n);
-            match env.find(&n, || name_fingerprint(dec.b, id))? {
-                Found::Own(r) => Some((n, r.clone())),
-                Found::Imported(_) => None,
-            }
+        let own = names.filter_map(|n| match env.find(&n, || name_says(dec, &n))? {
+            Found::Own(r) => Some((n, r.clone())),
+            Found::Imported(_) => None,
         });
         own.collect::<Vec<_>>()
     });
@@ -2628,10 +2710,10 @@ fn bring_base<B: TermsMut>(
         let Some(value) = info_value(info) else {
             continue;
         };
-        let value = dec.expr(value);
+        let (value, unfit) = dec.noting(|dec| dec.expr(value));
         let says =
             |r: Arc<Record>| r.fingerprint.value == Some(value_fingerprint(dec.b, dec.kvt, value));
-        if !named || !local.is_none_or(says) {
+        if !named || unfit || !local.is_none_or(says) {
             continue;
         }
         if imported {

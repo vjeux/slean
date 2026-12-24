@@ -110,10 +110,7 @@ pub fn check_named_args(m: &mut M<'_>, ctx: Context) -> R<lean_obj::Obj> {
         let p = get_next_param(ctx.clone());
         let (name, ctx2) = (p.fst().fst().clone(), p.snd().clone());
         ctx = ctx2.clone();
-        let idx = ctx2
-            .named_args()
-            .iter()
-            .position(|na| name_eq(na.name(), &name));
+        let idx = ctx2.named_args().iter().position(|na| *na.name() == name);
         if let Some(idx) = idx {
             ctx = ctx
                 .update_named_args(|a| erase_idx(a, idx))
@@ -297,10 +294,7 @@ pub fn process_ctor_app_context(m: &mut M<'_>, ctx: Context) -> R<Syntax> {
         let p = get_next_param(ctx);
         let (d, next) = (p.fst().clone(), p.snd().clone());
         ctx = next;
-        let idx = ctx
-            .named_args()
-            .iter()
-            .position(|na| name_eq(na.name(), d.fst()));
+        let idx = ctx.named_args().iter().position(|na| na.name() == d.fst());
         match idx {
             Some(idx) => {
                 let arg = ctx.named_args().get(idx).expect("in bounds").clone();
@@ -598,7 +592,7 @@ pub fn collect(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
 /// The body of `collect`, under its reference and fresh macro scope.
 fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     let k = kind(&stx);
-    let is = |n: &Name| name_eq(&k, n);
+    let is = |n: &Name| k == *n;
     if is(K_IDENT.get()) {
         return process_id(m, stx);
     }
@@ -938,7 +932,7 @@ fn process_ctor_app(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     let (f, rest) = (r.fst().clone(), r.snd().clone());
     let (named_args, rest) = (rest.fst().clone(), rest.snd().clone());
     let (args, ellipsis) = (rest.fst().clone(), rest.snd().get());
-    if !name_eq(&kind(&f), K_DOT_IDENT.get()) {
+    if kind(&f) != *K_DOT_IDENT.get() {
         return process_ctor_app_core(m, f, named_args, args, ellipsis);
     }
     let decl =
@@ -1094,7 +1088,7 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
             return throw_error(m, message());
         };
         let name = slean_init::core_data::init::prelude::syntax_get_id(&id_stx);
-        if lean_types::externs::init::prelude::name_beq(&name, &Name::anonymous()) {
+        if name == Name::anonymous() {
             return throw_error(m, message());
         }
         let env = m.inner().inner().inner().with_state(|s| s.env().clone());

@@ -43,14 +43,9 @@ pub(crate) fn convert_one(
 ) -> Result<(Vec<u8>, u64), String> {
     use slean_olean::image::Image;
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", olean.display());
-    let name = olean
-        .strip_prefix(from)
-        .unwrap_or(olean)
-        .with_extension("")
-        .components()
-        .map(|c| c.as_os_str().to_string_lossy().into_owned())
-        .collect::<Vec<_>>()
-        .join(".");
+    let file = olean.strip_prefix(from).unwrap_or(olean);
+    let name = slean_base::modname::of_path(&file.with_extension(""));
+    let name = name.ok_or_else(|| at(&"no module's file"))?;
     let img = Image::open_module(olean).map_err(|e| at(&e))?;
     let sig = olean.with_extension("ir.sig");
     let ir = if sig.exists() {

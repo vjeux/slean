@@ -25,12 +25,7 @@ pub fn should_beta_reduce(e: &Expr, rec_fn_names: LArray<Name>) -> bool {
     let (p, _scope_p) = crate::elab::scoped::scoped_fn(1, move |args| {
         let e = Expr::cast_ref(&args[0]);
         let hit = match e.view() {
-            ExprView::Const { decl_name, .. } => rec_fn_names.iter().any(|n| {
-                <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(
-                    n.as_obj(),
-                    decl_name.as_obj(),
-                )
-            }),
+            ExprView::Const { decl_name, .. } => rec_fn_names.iter().any(|n| n == decl_name),
             _ => false,
         };
         Obj::boxed(hit as usize)

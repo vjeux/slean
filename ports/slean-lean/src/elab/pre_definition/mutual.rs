@@ -3,7 +3,7 @@
 //! partial fixpoints, and `addPreDefsFromUnary`.
 
 use crate::elab::options::name_of;
-use lean_obj::{HashEq, LArray, LeanLazy, Value};
+use lean_obj::{LArray, LeanLazy};
 use lean_types::init::prelude::Name;
 use lean_types::lean::attributes::AttributeApplicationTime;
 use lean_types::lean::elab::attributes::AttributeApi;
@@ -51,14 +51,11 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
         if pre_def.kind() == DefKind::Theorem {
             continue;
         }
-        let user_set = pre_def.modifiers().attrs().iter().any(|a| {
-            REDUCIBILITY_ATTRS.get().iter().any(|n| {
-                <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
-                    a.name().as_obj(),
-                    n.as_obj(),
-                )
-            })
-        });
+        let user_set = pre_def
+            .modifiers()
+            .attrs()
+            .iter()
+            .any(|a| REDUCIBILITY_ATTRS.get().iter().any(|n| a.name() == n));
         if !user_set {
             // `setIrreducibleAttribute`: `setReducibilityStatus declName .irreducible`
             let n = pre_def.decl_name().clone();
@@ -119,12 +116,7 @@ pub fn add_pre_defs_from_unary(
         let attrs: Vec<_> = modifiers
             .attrs()
             .iter()
-            .filter(|a| {
-                !<lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
-                    a.name().as_obj(),
-                    implemented_by.as_obj(),
-                )
-            })
+            .filter(|a| *a.name() != implemented_by)
             .cloned()
             .collect();
         let pre_def_non_rec = unary_pre_def_non_rec
@@ -152,10 +144,7 @@ pub fn add_pre_defs_from_unary(
             m,
             |opts| crate::data::data::options::set_bool(opts, allow, true),
             |m| {
-                let single = <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
-                    unary_pre_def_non_rec.decl_name().as_obj(),
-                    first_name.as_obj(),
-                );
+                let single = *unary_pre_def_non_rec.decl_name() == first_name;
                 let own_all = |p: &PreDefinition| {
                     lean_types::List::cons(p.decl_name().clone(), lean_types::List::nil())
                 };

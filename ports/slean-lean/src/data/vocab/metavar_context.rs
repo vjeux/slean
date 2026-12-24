@@ -58,10 +58,7 @@ fn get_decl_or_default(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
             "Lean.MetavarContext.getDecl",
             507,
             17,
-            &format!(
-                "unknown metavariable {}",
-                crate::data::panic::name_str(m.name())
-            ),
+            &format!("unknown metavariable {}", m.name()),
         ),
     }
 }
@@ -78,10 +75,7 @@ fn get_level_decl_or_default(mctx: &MetavarContext, m: &LevelMVarId) -> LevelMet
             "Lean.MetavarContext.getLevelDecl",
             494,
             17,
-            &format!(
-                "unknown universe metavariable {}",
-                crate::data::panic::name_str(m.name())
-            ),
+            &format!("unknown universe metavariable {}", m.name()),
         ),
     }
 }
@@ -639,7 +633,7 @@ fn mvar_pred(kind: PredKind, v: &Obj) -> Pred<MVarId> {
             let id = MVarId::from_obj(v.clone());
             std::rc::Rc::new(move |x: &MVarId| {
                 use lean_types::lean::expr::MVarIdApi;
-                lean_types::externs::init::prelude::name_beq(id.name(), x.name())
+                id.name() == x.name()
             })
         }
         _ => never(),
@@ -704,9 +698,7 @@ fn never<T>() -> Pred<T> {
 }
 
 fn fvar_eq(id: FVarId) -> Pred<FVarId> {
-    std::rc::Rc::new(move |x: &FVarId| {
-        lean_types::externs::init::prelude::name_beq(fvar_name(&id), fvar_name(x))
-    })
+    std::rc::Rc::new(move |x: &FVarId| fvar_name(&id) == fvar_name(x))
 }
 
 fn fvar_name(id: &FVarId) -> &lean_types::init::prelude::Name {
@@ -1834,7 +1826,7 @@ pub mod lctx_inst {
                         &lean_obj::LString::new(&format!(
                             "Invalid auxiliary declaration found in local context: {} does not \
                              have an associated full name.",
-                            crate::data::panic::name_str(Name::cast_ref(&user_name))
+                            Name::cast_ref(&user_name)
                         )),
                     );
                     slean_init::core_data::init::prelude::panic(

@@ -62,8 +62,8 @@ pub trait Form {
     fn cmp_name_number(&self, a: Self::NameNumber, b: Self::NameNumber) -> Ordering;
     /// The levels `ls`, in order.
     fn levels(&self, ls: Self::Levels) -> impl Iterator<Item = Self::Level>;
-    /// The text of `s`.
-    fn text(&self, s: Self::Str) -> &str;
+    /// The bytes of `s`, by which strings are compared, as in Lean (spec 010 FR84: they can be no text).
+    fn bytes(&self, s: Self::Str) -> &[u8];
     /// How the numbers `a` and `b` compare.
     fn cmp_nat(&self, a: Self::Nat, b: Self::Nat) -> Ordering;
     /// The number `n`, below 2^64.
@@ -274,7 +274,7 @@ macro_rules! forward_form {
                 fn name_view(&self, n: Self::Name) -> $crate::form::NameView<Self::Name, Self::Str, Self::NameNumber>;
                 fn cmp_name_number(&self, a: Self::NameNumber, b: Self::NameNumber) -> std::cmp::Ordering;
                 fn levels(&self, ls: Self::Levels) -> impl Iterator<Item = Self::Level>;
-                fn text(&self, s: Self::Str) -> &str;
+                fn bytes(&self, s: Self::Str) -> &[u8];
                 fn cmp_nat(&self, a: Self::Nat, b: Self::Nat) -> std::cmp::Ordering;
                 fn small_nat(&self, n: Self::Nat) -> Option<u64>;
                 fn natural(&self, n: Self::Nat) -> $crate::Natural;
@@ -357,8 +357,8 @@ impl<S: TermsMut> Form for S {
         crate::Terms::levels(self, ls).iter().copied()
     }
 
-    fn text(&self, s: StrId) -> &str {
-        self.str(s)
+    fn bytes(&self, s: StrId) -> &[u8] {
+        self.str(s).as_bytes()
     }
 
     fn cmp_nat(&self, a: NatValue, b: NatValue) -> Ordering {
@@ -489,7 +489,7 @@ pub fn name_cmp<F: Form>(f: &F, mut a: F::Name, mut b: F::Name) -> Ordering {
         let part;
         (a, b, part) = match (f.name_view(a), f.name_view(b)) {
             (NameView::Num(p, i), NameView::Num(q, j)) => (p, q, f.cmp_name_number(i, j)),
-            (NameView::Str(p, s), NameView::Str(q, t)) => (p, q, f.text(s).cmp(f.text(t))),
+            (NameView::Str(p, s), NameView::Str(q, t)) => (p, q, f.bytes(s).cmp(f.bytes(t))),
             (NameView::Anonymous, _) | (NameView::Num(..), NameView::Str(..)) => {
                 return Ordering::Less;
             }
@@ -501,13 +501,39 @@ pub fn name_cmp<F: Form>(f: &F, mut a: F::Name, mut b: F::Name) -> Ordering {
     }
 }
 
+/// C++'s `name::cmp_core` (`src/util/name.cpp`), from the first parts to the last: a number is less than a string, and a name less
+/// than one that goes on where it ends.
+pub fn name_cmp_core<F: Form>(f: &F, a: F::Name, b: F::Name) -> Ordering {
+    if a == b {
+        return Ordering::Equal;
+    }
+    let parts = |mut n| {
+        let mut parts = SmallVec::<[_; 8]>::new();
+        while let part @ (NameView::Str(p, _) | NameView::Num(p, _)) = f.name_view(n) {
+            parts.push(part);
+            n = p;
+        }
+        parts
+    };
+    let (a, b) = (parts(a), parts(b));
+    let differ = |(x, y)| match (x, y) {
+        (NameView::Str(_, s), NameView::Str(_, t)) => f.bytes(s).cmp(f.bytes(t)),
+        (NameView::Num(_, i), NameView::Num(_, j)) => f.cmp_name_number(i, j),
+        (NameView::Str(..), _) => Ordering::Greater,
+        _ => Ordering::Less,
+    };
+    let mut both = a.iter().rev().copied().zip(b.iter().rev().copied());
+    let first = both.find_map(|both| Some(differ(both)).filter(|o| o.is_ne()));
+    first.unwrap_or(a.len().cmp(&b.len()))
+}
+
 /// `Literal.lt` (`src/Lean/Expr.lean`): numbers and strings by value, a number before a string; `false`
 /// where one of the terms is no literal.
 pub fn literal_lt<F: Form>(f: &F, a: ViewOf<F>, b: ViewOf<F>) -> bool {
     match (a, b) {
         (View::Nat(m), View::Nat(n)) => f.cmp_nat(m, n).is_lt(),
         (View::Nat(_), View::Str(_)) => true,
-        (View::Str(s), View::Str(t)) => f.text(s) < f.text(t),
+        (View::Str(s), View::Str(t)) => f.bytes(s) < f.bytes(t),
         _ => false,
     }
 }

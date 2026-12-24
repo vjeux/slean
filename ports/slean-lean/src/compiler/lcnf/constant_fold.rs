@@ -7,7 +7,6 @@
 //! `registerFolder` runs as its Lean closure.
 
 use crate::core::rt::names::name;
-use crate::data::names::lean_constant_text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -1018,12 +1017,19 @@ fn n(v: usize) -> Lit {
 /// The builtin folder for `n`, if `builtinFolders` has one (`arithmeticFolders ++
 /// relationFolders ++ conversionFolders ++ higherOrderLiteralFolders ++ stringFolders ++
 /// taskFolders` of `Lean/Compiler/LCNF/Simp/ConstantFold.lean`).
-fn builtin_folder(name_str: &str) -> Option<F> {
+fn builtin_folder(n: &Name) -> Option<F> {
+    lean_types::names::parts(n, |parts| {
+        let texts: Option<Vec<&str>> = parts.iter().map(|part| part.as_str()).collect();
+        folder_of(&texts?)
+    })
+}
+
+fn folder_of(name: &[&str]) -> Option<F> {
     use F::*;
     use Ty::{Bool as B, Nat as N, Str as S, U8, U16, U32, U64};
     macro_rules! uint_arith {
-        ($ops:ident, $ty:expr, $ctor:ident, $shl:expr, $shr:expr) => {
-            match name_str.rsplit('.').next().unwrap() {
+        ($op:expr, $ops:ident, $ty:expr, $ctor:ident, $shl:expr, $shr:expr) => {
+            match $op {
                 "add" => First(vec![
                     Binary($ty, $ty, $ops::add),
                     left_right_neutral($ty, Lit::$ctor(0)),
@@ -1073,61 +1079,61 @@ fn builtin_folder(name_str: &str) -> Option<F> {
             }
         };
     }
-    let f = match name_str {
-        "Nat.succ" => Unary(N, |a| Lit::Nat(nat(a).add(&Nat::small(1)))),
-        "Nat.reprFast" => Unary(N, |a| {
+    let f = match name {
+        ["Nat", "succ"] => Unary(N, |a| Lit::Nat(nat(a).add(&Nat::small(1)))),
+        ["Nat", "reprFast"] => Unary(N, |a| {
             Lit::Str(
                 slean_init::core_data::init::data::repr::nat_repr_fast(nat(a))
                     .as_str()
                     .to_string(),
             )
         }),
-        "Nat.add" => First(vec![Binary(N, N, nat_add), left_right_neutral(N, n(0))]),
-        "Nat.sub" => First(vec![
+        ["Nat", "add"] => First(vec![Binary(N, N, nat_add), left_right_neutral(N, n(0))]),
+        ["Nat", "sub"] => First(vec![
             Binary(N, N, nat_sub),
             LeftAnnihilator(N, n(0), n(0)),
             RightNeutral(N, n(0)),
         ]),
-        "Nat.mul" => First(vec![
+        ["Nat", "mul"] => First(vec![
             Binary(N, N, nat_mul),
             left_right_neutral(N, n(1)),
             left_right_annihilator(N, n(0), n(0)),
         ]),
-        "Nat.div" => First(vec![
+        ["Nat", "div"] => First(vec![
             Binary(N, N, nat_div_l),
             RightNeutral(N, n(1)),
             Shift(&["Nat", "shiftRight"], N, ShiftKind::Div),
         ]),
-        "Nat.shiftLeft" => First(vec![Binary(N, N, nat_shl_l), RightNeutral(N, n(0))]),
-        "Nat.shiftRight" => First(vec![Binary(N, N, nat_shr_l), RightNeutral(N, n(0))]),
-        "Nat.land" => First(vec![
+        ["Nat", "shiftLeft"] => First(vec![Binary(N, N, nat_shl_l), RightNeutral(N, n(0))]),
+        ["Nat", "shiftRight"] => First(vec![Binary(N, N, nat_shr_l), RightNeutral(N, n(0))]),
+        ["Nat", "land"] => First(vec![
             Binary(N, N, nat_land_l),
             left_right_annihilator(N, n(0), n(0)),
         ]),
-        "Nat.lor" => First(vec![Binary(N, N, nat_lor_l), left_right_neutral(N, n(0))]),
-        "Nat.xor" => First(vec![Binary(N, N, nat_xor_l), left_right_neutral(N, n(0))]),
-        "Nat.pow" => NatPow,
-        "Nat.nextPowerOfTwo" => Unary(N, |a| Lit::Nat(nat_next_power_of_two(&nat(a)))),
-        "Nat.decEq" => BinaryDecision(N, N, nat_dec_eq),
-        "Nat.decLt" => BinaryDecision(N, N, nat_dec_lt),
-        "Nat.decLe" => BinaryDecision(N, N, nat_dec_le),
-        "Bool.decEq" => BinaryDecision(B, B, lit_eq),
-        "String.decEq" => BinaryDecision(S, S, lit_eq),
-        "USize.add" => First(vec![
+        ["Nat", "lor"] => First(vec![Binary(N, N, nat_lor_l), left_right_neutral(N, n(0))]),
+        ["Nat", "xor"] => First(vec![Binary(N, N, nat_xor_l), left_right_neutral(N, n(0))]),
+        ["Nat", "pow"] => NatPow,
+        ["Nat", "nextPowerOfTwo"] => Unary(N, |a| Lit::Nat(nat_next_power_of_two(&nat(a)))),
+        ["Nat", "decEq"] => BinaryDecision(N, N, nat_dec_eq),
+        ["Nat", "decLt"] => BinaryDecision(N, N, nat_dec_lt),
+        ["Nat", "decLe"] => BinaryDecision(N, N, nat_dec_le),
+        ["Bool", "decEq"] => BinaryDecision(B, B, lit_eq),
+        ["String", "decEq"] => BinaryDecision(S, S, lit_eq),
+        ["USize", "add"] => First(vec![
             BinaryUSize(u64::wrapping_add, u32::wrapping_add),
             left_right_neutral_usize(0, 0),
         ]),
-        "USize.sub" => First(vec![
+        ["USize", "sub"] => First(vec![
             BinaryUSize(u64::wrapping_sub, u32::wrapping_sub),
             RightNeutralUSize(0, 0),
         ]),
-        "USize.mul" => First(vec![
+        ["USize", "mul"] => First(vec![
             BinaryUSize(u64::wrapping_mul, u32::wrapping_mul),
             left_right_neutral_usize(1, 1),
             left_right_annihilator_usize(0, 0, 0),
             mul_shift_usize(),
         ]),
-        "USize.div" => First(vec![
+        ["USize", "div"] => First(vec![
             BinaryUSize(
                 |x, y| if y == 0 { 0 } else { x / y },
                 |x, y| if y == 0 { 0 } else { x / y },
@@ -1135,57 +1141,57 @@ fn builtin_folder(name_str: &str) -> Option<F> {
             RightNeutralUSize(1, 1),
             DivShiftUSize,
         ]),
-        "USize.shiftLeft" => First(vec![
+        ["USize", "shiftLeft"] => First(vec![
             BinaryUSize(
                 |x, y| x.wrapping_shl((y % 64) as u32),
                 |x, y| x.wrapping_shl(y % 32),
             ),
             RightNeutralUSize(0, 0),
         ]),
-        "USize.shiftRight" => First(vec![
+        ["USize", "shiftRight"] => First(vec![
             BinaryUSize(
                 |x, y| x.wrapping_shr((y % 64) as u32),
                 |x, y| x.wrapping_shr(y % 32),
             ),
             RightNeutralUSize(0, 0),
         ]),
-        "USize.land" => First(vec![
+        ["USize", "land"] => First(vec![
             BinaryUSize(|x, y| x & y, |x, y| x & y),
             left_right_annihilator_usize(0, 0, 0),
         ]),
-        "USize.lor" => First(vec![
+        ["USize", "lor"] => First(vec![
             BinaryUSize(|x, y| x | y, |x, y| x | y),
             left_right_neutral_usize(0, 0),
         ]),
-        "USize.xor" => First(vec![
+        ["USize", "xor"] => First(vec![
             BinaryUSize(|x, y| x ^ y, |x, y| x ^ y),
             left_right_neutral_usize(0, 0),
         ]),
-        "USize.decEq" => BinaryUSizeDecision(|x, y| x == y, |x, y| x == y),
-        "USize.decLt" => BinaryUSizeDecision(|x, y| x < y, |x, y| x < y),
-        "USize.decLe" => BinaryUSizeDecision(|x, y| x <= y, |x, y| x <= y),
-        "USize.ofNat" => OfNat(|v| LitValue::usize(u64ops::of_nat(v))),
-        "USize.toNat" => ToNat,
+        ["USize", "decEq"] => BinaryUSizeDecision(|x, y| x == y, |x, y| x == y),
+        ["USize", "decLt"] => BinaryUSizeDecision(|x, y| x < y, |x, y| x < y),
+        ["USize", "decLe"] => BinaryUSizeDecision(|x, y| x <= y, |x, y| x <= y),
+        ["USize", "ofNat"] => OfNat(|v| LitValue::usize(u64ops::of_nat(v))),
+        ["USize", "toNat"] => ToNat,
         // `Folder.ofNat (fun v => .uint32 (Char.ofNat v).val)`.
-        "Char.ofNat" => OfNat(|v| LitValue::uint32(char_of_nat(v))),
-        "List.toArray" => ArrayLiteral,
-        "String.append" => First(vec![
+        ["Char", "ofNat"] => OfNat(|v| LitValue::uint32(char_of_nat(v))),
+        ["List", "toArray"] => ArrayLiteral,
+        ["String", "append"] => First(vec![
             Binary(S, S, |a, b| Lit::Str(s(a) + &s(b))),
             left_right_neutral(S, Lit::Str(String::new())),
         ]),
-        "String.length" => Unary(S, |a| Lit::Nat(Nat::from_u64(s(a).chars().count() as u64))),
-        "String.push" => Binary(S, Ty::Char, |a, c| {
+        ["String", "length"] => Unary(S, |a| Lit::Nat(Nat::from_u64(s(a).chars().count() as u64))),
+        ["String", "push"] => Binary(S, Ty::Char, |a, c| {
             let mut st = s(a);
             if let Lit::Char(c) = c {
                 st.push(char::from_u32(c).unwrap_or('\0'));
             }
             Lit::Str(st)
         }),
-        "Task.get" => TaskGet,
-        _ => {
-            let (ty_name, _) = name_str.split_once('.')?;
-            return Some(match ty_name {
+        ["Task", "get"] => TaskGet,
+        [ty, op] => {
+            return Some(match *ty {
                 "UInt8" => uint_arith!(
+                    *op,
                     u8ops,
                     U8,
                     U8,
@@ -1193,6 +1199,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                     &["UInt8", "shiftRight"]
                 ),
                 "UInt16" => uint_arith!(
+                    *op,
                     u16ops,
                     U16,
                     U16,
@@ -1200,6 +1207,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                     &["UInt16", "shiftRight"]
                 ),
                 "UInt32" => uint_arith!(
+                    *op,
                     u32ops,
                     U32,
                     U32,
@@ -1207,6 +1215,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                     &["UInt32", "shiftRight"]
                 ),
                 "UInt64" => uint_arith!(
+                    *op,
                     u64ops,
                     U64,
                     U64,
@@ -1216,6 +1225,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                 _ => return None,
             });
         }
+        _ => return None,
     };
     Some(f)
 }
@@ -1266,12 +1276,7 @@ pub(crate) fn folder_kind(decl_name: &Name, folders: &Obj) -> Option<bool> {
     let folder = map.find(decl_name)?;
     let builtins = SMap::<Name, Obj>::from_obj(BUILTIN_FOLDERS.get().clone());
     let is_builtin = builtins.find(decl_name).is_some_and(|b| b.ptr_eq(folder));
-    Some(
-        is_builtin
-            && lean_constant_text(decl_name)
-                .and_then(|s| builtin_folder(&s))
-                .is_some(),
-    )
+    Some(is_builtin && builtin_folder(decl_name).is_some())
 }
 
 pub fn apply_folders(
@@ -1294,7 +1299,7 @@ pub fn apply_folders(
     let builtins = SMap::<Name, Obj>::from_obj(BUILTIN_FOLDERS.get().clone());
     let is_builtin = builtins.find(decl_name).is_some_and(|b| b.ptr_eq(&folder));
     let rust_folder = if is_builtin {
-        lean_constant_text(decl_name).and_then(|s| builtin_folder(&s))
+        builtin_folder(decl_name)
     } else {
         None
     };

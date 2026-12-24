@@ -5,7 +5,6 @@
 //! The helpers append to a Rust `String`; the exported ones take and return Lean strings.
 //! `Json.renderString` and `Json.escape` are [`slean_base::json`]'s.
 
-use crate::server::support;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::data::lsp::basic::{MarkupContent, MarkupKind};
 use lean_types::lean::data::lsp::basic_aux::{Position, Range};
@@ -36,12 +35,12 @@ fn item_data(acc: &mut String, data: &ResolvableCompletionItemData) {
         match id.view() {
             CompletionIdentifierView::Const { decl_name } => {
                 acc.push_str("\"c");
-                escape(support::name_to_string(decl_name).as_str(), acc);
+                escape(&decl_name.to_string(), acc);
                 acc.push('"');
             }
             CompletionIdentifierView::Fvar { id } => {
                 acc.push_str("\"f");
-                escape(support::name_to_string(id.name()).as_str(), acc);
+                escape(&id.name().to_string(), acc);
                 acc.push('"');
             }
             _ => unreachable!(),

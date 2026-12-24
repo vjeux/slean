@@ -233,7 +233,7 @@ fn mk_aux_name(
         ListView::Cons { head, tail } => {
             if use_names_for_explicit_only && !is_explicit {
                 without_given_name(m, names.clone())
-            } else if !calls::name_beq(head, NAME_UNDERSCORE.get()) {
+            } else if head != NAME_UNDERSCORE.get() {
                 Ok((head.clone(), tail.clone()))
             } else {
                 without_given_name(m, tail.clone())

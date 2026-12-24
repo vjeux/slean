@@ -13,7 +13,7 @@ use crate::code::FxMap;
 use std::sync::Arc;
 
 use crate::jit::aot::named_as_closed_term;
-use crate::name::{Comp, Name};
+use crate::name::Name;
 use crate::rename::{Given, Numbers, Rename};
 use crate::types::*;
 
@@ -267,10 +267,7 @@ fn copy_name(g: &Name, i: usize, h: &Name) -> Name {
     let boxed = |n: &Name| n.last_str() == Some("_boxed");
     let of = if boxed(g) { g.prefix() } else { g.clone() };
     let of = of.str(&format!("_slean_spec_{i}"));
-    let copy = h.comps().iter().fold(of, |n, c| match c {
-        Comp::Str(s) => n.str(s),
-        c => n.with(c.clone()),
-    });
+    let copy = h.parts().fold(of, |n, part| n.with(part));
     match (boxed(g), boxed(h)) {
         (true, _) => copy.str("_boxed"),
         (false, true) => copy.str("_copy"),

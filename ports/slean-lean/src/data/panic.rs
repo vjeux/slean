@@ -85,10 +85,3 @@ pub fn elem<T: Clone>(xs: &[T], i: usize, default: impl FnOnce() -> T) -> T {
 pub fn back<T: Clone>(xs: &[T], default: impl FnOnce() -> T) -> T {
     elem(xs, xs.len().wrapping_sub(1), default)
 }
-
-/// `toString n` for a `Name` inside an interpolated panic message (`Name.toString n`, escaped).
-pub fn name_str(n: &lean_types::init::prelude::Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}

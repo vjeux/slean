@@ -36,6 +36,17 @@ def add (name : Name) (type value : Expr) : MetaM Unit := do
   | .ok env => setEnv env
   | .error e => throwError e.toMessageData {}
 
+/-- `def name : type := value`, accepted when this returns, or put in without a check. -/
+def define (name : Name) (type value : Expr) (levelParams : List Name := []) (doCheck := true) : MetaM Unit := do
+  let d := .defnDecl { name, levelParams, type, value, hints := .abbrev, safety := .safe }
+  match (← getEnv).addDeclCore 200000000 10000 d none doCheck with
+  | .ok env => setEnv env
+  | .error e => throwError e.toMessageData {}
+
+/-- A number below zero, which is none. -/
+unsafe def belowZero (n : Nat) : BaseIO Nat :=
+  Runtime.markPersistent (unsafeCast (-(Int.ofNat (2 ^ 64 + n))))
+
 /-- Where Lean's map of the kernel's constants holds the name `n`, and where the constant of that name. -/
 unsafe def slotsIn (n : Name) (at' : PersistentHashMap.Node Name ConstantInfo) : Option (USize × USize) :=
   match at' with
@@ -143,3 +154,87 @@ theorem one_eq : one = 1 := rfl
   let (_, slot) ← slots ``one
   poke slot (word (← info ``one_eq))
 -- ends: (kernel) 'one' was changed after it was added to the environment
+
+-- case: below zero
+/-! The number 0 becomes one below zero, which the kernel's own terms can't hold: something stands in its place there. The
+same in the four cases after this one, with other things that they can't hold. -/
+#eval! show MetaM Unit from do
+  let l := Literal.natVal (← IO.rand 0 0)
+  define `zero (mkConst ``Nat) (.lit l)
+  add `zero_is (eqNat (mkConst `zero) (mkRawNatLit 0)) (reflNat (mkRawNatLit 0))
+  poke (ptrAddrUnsafe l + 8) (word (← belowZero 5))
+  try add `again (eqNat (mkConst `zero) (mkRawNatLit 0)) (reflNat (mkRawNatLit 0))
+  catch e => logInfo m!"again: {e.toMessageData}"
+#print axioms zero_is
+-- says: again: (kernel) 'zero' was changed after it was added to the environment
+-- says: 'zero_is' depends on axioms: [zero]
+-- ends: (kernel) 'zero' was changed after it was added to the environment
+
+-- case: no text
+/-! The empty string becomes one of a byte that is no text. -/
+#eval! show MetaM Unit from do
+  let l := Literal.strVal ("".pushn 'a' (← IO.rand 0 0))
+  define `empty (mkConst ``String) (.lit l)
+  poke (ptrAddrUnsafe l + 8) (word (← Runtime.markPersistent (String.fromUTF8 (ByteArray.mk #[0xff]) lcProof)))
+-- ends: (kernel) 'empty' was changed after it was added to the environment
+
+-- case: a variable
+/-! The innermost variable becomes one that's far outside. -/
+#eval! show MetaM Unit from do
+  let nat := mkConst ``Nat
+  let y := Expr.bvar (← IO.rand 0 0)
+  define `second (← mkArrow nat (← mkArrow nat nat)) (.lam `x nat (.lam `y nat y .default) .default)
+  poke (ptrAddrUnsafe y + 8) (word (← Runtime.markPersistent (2 ^ (64 + (← IO.rand 0 0)))))
+-- ends: (kernel) 'second' was changed after it was added to the environment
+
+-- case: a count
+/-! A constructor without fields gets very many. -/
+inductive Alone | alone
+#eval! show MetaM Unit from do
+  let .ctorInfo c ← info ``Alone.alone | throwError "no constructor"
+  poke (ptrAddrUnsafe c + 40) (word (← Runtime.markPersistent (2 ^ (64 + (← IO.rand 0 0)))))
+-- ends: (kernel) 'Alone.alone' was changed after it was added to the environment
+
+-- case: a name
+/-! What has no name gets one with a number below zero: a binder, and a universe parameter where the type has it. -/
+#eval! show MetaM Unit from do
+  let nat := mkConst ``Nat
+  let none ← Runtime.markPersistent (Name.num .anonymous (← belowZero 5))
+  let id := Expr.lam .anonymous nat (.bvar 0) .default
+  define `same (← mkArrow nat nat) id
+  let u := Level.param (if (← IO.rand 0 0) == 0 then .anonymous else `u)
+  define `kind (.sort (.succ u)) (.sort u) (levelParams := [.anonymous])
+  poke (ptrAddrUnsafe id + 8) (word none)
+  poke (ptrAddrUnsafe u + 8) (word none)
+-- ends: (kernel) 'same' was changed after it was added to the environment
+-- ends: (kernel) 'kind' was changed after it was added to the environment
+
+-- case: another below zero
+/-! A constant that got in without a check has a number below zero, and another one later. In the type of the second one
+stands what the kernel's own terms can't hold, and its value changes. -/
+#eval! show MetaM Unit from do
+  let nat := mkConst ``Nat
+  let l := Literal.natVal (← belowZero 5)
+  define `minus nat (.lit l) (doCheck := false)
+  let seven := Literal.natVal (← IO.rand 7 7)
+  let type := Expr.forallE (.num .anonymous (← belowZero 5)) nat nat .default
+  define `always type (.lam `x nat (.lit seven) .default) (doCheck := false)
+  poke (ptrAddrUnsafe l + 8) (word (← belowZero 6))
+  poke (ptrAddrUnsafe seven + 8) (word 8)
+-- ends: (kernel) 'minus' was changed after it was added to the environment
+-- ends: (kernel) 'always' was changed after it was added to the environment
+
+-- case: names below zero
+/-! Nothing is wrong here: of the constants that got in without a check, two have names that the kernel's own terms can't
+hold, and one a number. Each is itself, and stays what it was. -/
+#eval! show MetaM Unit from do
+  for k in [5, 6] do
+    define (.num `odd (← belowZero k)) (mkConst ``Nat) (mkRawNatLit k) (doCheck := false)
+  define `minus (mkConst ``Nat) (.lit (.natVal (← belowZero 5))) (doCheck := false)
+  try add `reads (eqNat (mkConst `minus) (mkRawNatLit 0)) (reflNat (mkRawNatLit 0))
+  catch e => logInfo e.toMessageData
+theorem fine : True := trivial
+#print axioms fine
+-- says: the value of 'minus' could not be loaded: a natural number literal holding a negative number))
+-- says: 'fine' does not depend on any axioms
+-- ends: well

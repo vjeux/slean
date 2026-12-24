@@ -30,7 +30,7 @@ fn write(cell: usize) {
 
 /// Runs `f` as an initializer of a module: what it gives, and what it did.
 fn initializer<R>(f: impl FnOnce() -> R) -> (R, Did) {
-    watching_writes(|| one_initializer(|| (f(), did()))).0
+    watching_writes(|| one_initializer(|| (f(), did())))
 }
 
 #[test]

@@ -6,7 +6,8 @@
 
 #![forbid(unsafe_code)]
 
-use crate::ndjson::parse::{Arenas, Comp, ERec, FastDecl, FastRec, LRec, NumSpan, Span};
+use crate::ndjson::parse::{Arenas, Comp, ERec, FastDecl, FastRec, LRec, NumSpan, Span, Text};
+use slean_base::names::Part;
 use slean_term::BinderInfo;
 use slean_term::decl::{DefinitionSafety, ReducibilityHints};
 
@@ -473,10 +474,7 @@ pub fn fast_record(buf: &[u8], ar: &mut Arenas) -> Option<(FastRec, usize)> {
     if buf.get(3) == Some(&b'n')
         && let Some((id, pre, comp, nl)) = name_line(buf)
     {
-        let comp = match comp {
-            NameComp::Str(s) => Comp::Str(push_str(ar, s)),
-            NameComp::Num(n) => Comp::Num(n),
-        };
+        let comp = Comp::of(comp, |s| Text::At(push_str(ar, s)));
         return Some((FastRec::Name { id, pre, comp }, nl));
     }
     let mut c = C {
@@ -685,7 +683,7 @@ fn record(c: &mut C<'_>, ar: &mut Arenas) -> Option<FastRec> {
                         let pre = c.num()?;
                         c.lit(b",\"str\":\"")?;
                         let s = c.plain_str()?;
-                        (pre, Comp::Str(push_str(ar, s)))
+                        (pre, Comp::Str(Text::At(push_str(ar, s))))
                     }
                     b'n' => {
                         c.lit(b"num\":{\"i\":")?;
@@ -809,22 +807,13 @@ const APP_WIN: usize = 96;
 /// of up to 25 bytes fits (with the eight bytes [`at`] reads at its end).
 const NAME_WIN: usize = 96;
 
-/// A name record's last component as [`name_line`] reads it: a string (borrowed from the line)
-/// or a number.
-pub enum NameComp<'a> {
-    /// `"str"`
-    Str(&'a str),
-    /// `"num"`
-    Num(u64),
-}
-
 /// The name record at the start of `buf`, `{"in":I,"str":{"pre":P,"str":"S"}}` or
 /// `{"in":I,"num":{"i":N,"pre":P}}` ending at a newline, read in a window of bytes as
-/// applications are: `(I, P, its component, the position of the newline)`, a string borrowed
-/// from `buf`; `None` for anything else (a string with an escape, a longer one), which
+/// applications are: `(I, P, its last part, the position of the newline)`, a string borrowed
+/// from `buf`; `None` for anything else (a string with an escape, a longer one, a long number), which
 /// [`fast_record`] then reads.
 #[inline(always)]
-pub fn name_line(buf: &[u8]) -> Option<(u64, u64, NameComp<'_>, usize)> {
+pub fn name_line(buf: &[u8]) -> Option<(u64, u64, Part<'_>, usize)> {
     let w = buf.first_chunk::<NAME_WIN>()?;
     at(w, 0, lit(b"{\"in\":"))?;
     let mut i = 6;
@@ -844,7 +833,7 @@ pub fn name_line(buf: &[u8]) -> Option<(u64, u64, NameComp<'_>, usize)> {
         };
         i += q + 1;
         at(w, i, lit(b"}}\n"))?;
-        return Some((id, pre, NameComp::Str(s), i + 2));
+        return Some((id, pre, Part::Str(s), i + 2));
     }
     at(w, i, lit(b",\"num\":{"))?;
     at(w, i + 8, lit(b"\"i\":"))?;
@@ -854,7 +843,7 @@ pub fn name_line(buf: &[u8]) -> Option<(u64, u64, NameComp<'_>, usize)> {
     i += 7;
     let pre = window_num(w, &mut i)?;
     at(w, i, lit(b"}}\n"))?;
-    Some((id, pre, NameComp::Num(n), i + 2))
+    Some((id, pre, Part::Num(n), i + 2))
 }
 
 /// The length of the string at `w[i..]` up to its closing quote, when no escape or control
@@ -1178,10 +1167,7 @@ mod name_line_tests {
             padded.resize(b.len() + NAME_WIN, b' ');
             let (mut a1, mut a2) = (Arenas::default(), Arenas::default());
             let window = name_line(&padded).map(|(id, pre, comp, nl)| {
-                let comp = match comp {
-                    NameComp::Str(s) => Comp::Str(push_str(&mut a1, s)),
-                    NameComp::Num(n) => Comp::Num(n),
-                };
+                let comp = Comp::of(comp, |s| Text::At(push_str(&mut a1, s)));
                 (FastRec::Name { id, pre, comp }, nl)
             });
             let mut c = C {

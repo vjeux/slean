@@ -3,7 +3,6 @@
 //! (`hashCode`, `hashAlt`, the derived `Hashable` instances of `DeclValue`, `Signature`, `Decl`).
 
 use lean_obj::{LArray, Nat};
-use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, CasesApi as _, Code, CodeView, FunDeclApi as _, LetDeclApi as _, Param,
     ParamApi as _,
@@ -23,13 +22,6 @@ lean_obj::import! {
 
 fn expr_hash(e: &Expr) -> u64 {
     crate::data::vocab::expr::hash(e)
-}
-
-/// `hash n` for a `Name`: its cached hash (1723 for `.anonymous`).
-fn name_hash(n: &Name) -> u64 {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
-        lean_obj::Value::as_obj(n),
-    )
 }
 
 /// `hash n` for a `Nat`: `UInt64.ofNat n`.
@@ -68,7 +60,7 @@ pub fn hash_alt(pu: u8, alt: &Alt) -> u64 {
             code,
             ..
         } => mix_hash(
-            mix_hash(name_hash(ctor_name), hash_params(params)),
+            mix_hash(ctor_name.hash(), hash_params(params)),
             hash_code(pu, code),
         ),
         AltView::Default { code } => hash_code(pu, code),

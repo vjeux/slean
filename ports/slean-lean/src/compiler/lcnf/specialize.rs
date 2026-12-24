@@ -90,7 +90,7 @@ struct Spec {
     processed_decls: Vec<Decl>,
     working_decls: Vec<Decl>,
     local_spec_param_info: HashMap<Name, LArray<SpecParamInfo>>,
-    parent_masks: FxHashMap<crate::compiler::lcnf::simp::NameKey, LArray<lean_types::Boxed<bool>>>,
+    parent_masks: FxHashMap<Name, LArray<lean_types::Boxed<bool>>>,
     changed: bool,
 }
 
@@ -594,8 +594,7 @@ impl Spec {
             .into_iter()
             .map(lean_types::Boxed::new)
             .collect();
-        self.parent_masks
-            .insert(crate::compiler::lcnf::simp::NameKey(name.clone()), mask);
+        self.parent_masks.insert(name.clone(), mask);
         Ok(Some(LetValue::r#const(name, us_new, args_new)))
     }
 
@@ -747,16 +746,12 @@ impl Spec {
         let mut auto = |name: &Name, spec_args: &lean_types::Option<LArray<Nat>>| {
             spec_args.get().is_some_and(|a| a.is_empty())
                 || masks
-                    .get(&crate::compiler::lcnf::simp::NameKey(name.clone()))
+                    .get(name)
                     .is_some_and(|mask| mask.iter().any(|b| b.get()))
         };
         let already: Vec<bool> = decls
             .iter()
-            .map(|d| {
-                masks.contains_key(&crate::compiler::lcnf::simp::NameKey(
-                    d.to_signature().name().clone(),
-                ))
-            })
+            .map(|d| masks.contains_key(d.to_signature().name()))
             .collect();
         let infos = crate::compiler::lcnf::spec_info::compute_spec_entries_with(
             m,
@@ -765,9 +760,7 @@ impl Spec {
             &|i| already[i],
         )?;
         for entry in infos.iter() {
-            let Some(mask) = self.parent_masks.get(&crate::compiler::lcnf::simp::NameKey(
-                entry.decl_name().clone(),
-            )) else {
+            let Some(mask) = self.parent_masks.get(entry.decl_name()) else {
                 continue;
             };
             // `mask.zipWith info`: as long as the shorter.

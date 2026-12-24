@@ -9,6 +9,7 @@ use crate::RegionView;
 use crate::libs::loaded_libs;
 use crate::validate::{Dep, Policy, Starts, object_starts, validate, validate_file};
 use slean_base::file::FileId;
+use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_base::sync::OnceLock;
 use slean_olean::file::Told;
@@ -319,20 +320,10 @@ pub struct WentBy {
 /// One import of a module, as its `ModuleData` holds it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Imported {
-    /// The imported module's name, its components from the root.
-    pub module: Vec<Component>,
+    pub module: Name,
     pub import_all: bool,
     pub is_exported: bool,
     pub is_meta: bool,
-}
-
-/// A component of a module's name.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Component {
-    Str(String),
-    Num(u64),
-    /// A number from 2^64 on: its 64-bit limbs, the lowest first.
-    BigNum(Vec<u64>),
 }
 
 /// spec 017 FR27: what the file `path` says that an import's walk has read, `made` of the region's root, where the region

@@ -465,10 +465,7 @@ pub fn contains_decl(m: &mut CoreM<'_>, n: Name) -> Res<bool> {
 
 /// `throwError s!"unknown declaration `{n}`"`.
 fn unknown_declaration<T>(m: &mut CoreM<'_>, n: &Name) -> Res<T> {
-    let msg = format!(
-        "unknown declaration `{}`",
-        crate::compiler_ir::compiler::old::name_to_string(n)
-    );
+    let msg = format!("unknown declaration `{}`", n);
     crate::compiler_ir::throw_error(m, crate::core::rt::message::of_str(&msg))
 }
 
@@ -730,7 +727,7 @@ pub fn init_fn_lam_0(env: Obj, _s: &Obj, entries: Obj) -> Obj {
                 if is_boxed_name(&name)
                     && crate::compiler_ir::compiler::extern_attr::is_extern(
                         env.clone(),
-                        get_prefix(&name),
+                        crate::data::data::name::get_prefix(&name),
                     )
                 {
                     return Some(d);
@@ -770,14 +767,6 @@ lean_obj::import! {
     pap fn decl_map_ext_lam_2() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__2_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2____boxed" / 2;
     pap fn decl_map_ext_lam_3() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__3_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2____boxed" / 1;
     pap fn decl_map_ext_lam_4() -> Closure = "l___private_Lean_Compiler_IR_CompilerM_0__Lean_IR_initFn___lam__4_00___x40_Lean_Compiler_IR_CompilerM_3612076334____hygCtx___hyg_2_" / 2;
-}
-
-/// `Name.getPrefix`.
-fn get_prefix(n: &Name) -> Name {
-    match n.view() {
-        NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
-        _ => Name::anonymous(),
-    }
 }
 
 /// `def tracePrefixOptionName := `trace.compiler.ir` (own constant, spec 002 FR16).

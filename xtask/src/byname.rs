@@ -301,20 +301,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 /// The reviewed places that join strings with dots ([`joined_names`]): (file suffix, what the text is for).
 const JOINED: &[(&str, &str)] = &[
-    ("engines/slean-driver/src/export.rs", "an error's text"),
-    (
-        "engines/slean-term/src/terms.rs",
-        "`name_to_string`: a message's text, as Lean prints a name without escaping",
-    ),
-    (
-        "ports/slean-lean/src/data/names.rs",
-        "`lean_constant_text`: `None` for a component that holds a dot",
-    ),
     ("ports/slean-lean/src/elab/app.rs", "a suggestion's `2.2.1`"),
-    (
-        "ports/slean-lean/src/elab/term/term_elab_m.rs",
-        "the raw text of an identifier of a quotation in slean's own code",
-    ),
     (
         "ports/slean-lean/src/server/server/completion/completion_collectors.rs",
         "a completion's text",
@@ -357,7 +344,7 @@ pub fn check(root: &Path) -> Result<(), String> {
     }
     if !joined.is_empty() {
         return Err(format!(
-            "byname-check: strings joined with dots. If they are a name's components, compare the name, or use the one text that escapes them (`Name`'s `Display` in slean-ir, `name_to_string(n, true)`, `lean_constant_text`): `«LT.lt»` is not `LT.lt`. If they are not, review the place in xtask/src/byname.rs's JOINED (spec 040 FR40):\n{}",
+            "byname-check: strings joined with dots. If they are a name's components, compare the name, or ask `slean_base::names::text` for the text: `«LT.lt»` is not `LT.lt`. If they are not, review the place in xtask/src/byname.rs's JOINED (spec 040 FR40):\n{}",
             joined.concat()
         ));
     }
@@ -1311,6 +1298,6 @@ mod joined_names_tests {
     fn components_joined_with_dots_are_found() {
         let text = "fn a() { parts.join(\".\") }\n// parts.join(\".\")\nlet l = format!(\"`{}\", ss.join(\".\"));\nSome(format!(\"{p}.{}\", s))\n";
         assert_eq!(joined_names("engines/slean-ir/src/x.rs", text), [1, 4]);
-        assert!(joined_names("engines/slean-term/src/terms.rs", text).is_empty());
+        assert!(joined_names("ports/slean-lean/src/elab/app.rs", text).is_empty());
     }
 }

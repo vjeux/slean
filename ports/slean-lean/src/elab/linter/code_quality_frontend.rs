@@ -128,14 +128,7 @@ pub fn run_package_checks(
             ExceptView::Ok { a0 } => entries.extend(a0.iter().cloned()),
             ExceptView::Error { a0 } => {
                 // `s!"{declName} has failed: " ++ err.toMessageData`
-                let head = format!(
-                    "{} has failed: ",
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        decl.clone(),
-                        true
-                    )
-                    .as_str()
-                );
+                let head = format!("{} has failed: ", decl);
                 errors.push(MessageData::compose(
                     crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                         &head,
