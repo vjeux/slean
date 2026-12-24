@@ -6,6 +6,7 @@
 use slean_term::decl::*;
 use slean_term::*;
 
+use super::eval::Reads;
 use super::value::*;
 use super::{Stranger, Vk};
 use crate::error::{R, reject};
@@ -239,7 +240,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Under::Term(e, ..) => {
                 let b = self.ex(*e).binder_body();
                 let n = self.ex(b);
-                self.reads_binder(b, &n)
+                // (A local more, that Lean's loop doesn't open, shows in an exception's local context alone.)
+                self.reads_binder_quickly(b, &n) != Reads::No
             }
             Under::Type(p, _) => !V::of_field(self.node(*p).b).is_none(),
         };

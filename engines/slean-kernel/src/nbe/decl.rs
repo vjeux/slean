@@ -1174,6 +1174,90 @@ mod tests {
         }
     }
 
+    /// spec 014 FR10: a proposition's field that is a proof is read unless a later type names an earlier field that is
+    /// none, however many parameters the proposition has. From 63 on, a mask doesn't say what else those types name.
+    #[test]
+    fn a_proof_is_projected_past_any_number_of_parameters() {
+        let sizes = [1, 2, 31, 32, 61, 62, 63, 64, 65, 100, 130];
+        for (params, names_q) in sizes.iter().flat_map(|&n| [(n, false), (n, true)]) {
+            let store = slean_term::Store::new();
+            let (decl, projs) = {
+                let mut b = store.builder();
+                let s = b.mk_name_str(NameId::ANONYMOUS, "S");
+                let mk = b.mk_name_str(s, "mk");
+                let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+                let prop = b.mk_sort(LevelId::ZERO);
+                let ls = b.intern_levels(&[]);
+                let s_c = b.mk_const(s, ls);
+                // S p ..., under `k` more binders.
+                let of_params = |b: &mut Builder<'_>, k| {
+                    let vars: Vec<_> = (k..params + k).rev().map(|i| b.mk_bvar(i)).collect();
+                    b.mk_apps(s_c, &vars)
+                };
+                // S : Prop -> ... -> Prop
+                let bi = BinderInfo::Default;
+                let s_ty = (0..params).fold(prop, |e, _| b.mk_pi(x, prop, e, bi));
+                // S.mk : (p ... : Prop) -> (q : Prop) -> (h : p) -> (k : q, or p) -> S p ...
+                let k_ty = b.mk_bvar(if names_q { 1 } else { params + 1 });
+                let types = [k_ty, b.mk_bvar(params), prop];
+                let types = types.into_iter().chain((0..params).map(|_| prop));
+                let made = of_params(&mut b, 3);
+                let mk_ty = types.fold(made, |e, ty| b.mk_pi(x, ty, e, bi));
+                let cval = |name, ty| ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty,
+                };
+                let decl = ExportDecl::Inductive {
+                    types: vec![InductiveVal {
+                        cval: cval(s, s_ty),
+                        num_params: params,
+                        num_indices: 0,
+                        all: vec![s],
+                        ctors: vec![mk],
+                        num_nested: 0,
+                        is_rec: false,
+                        is_unsafe: false,
+                        is_reflexive: false,
+                    }],
+                    ctors: vec![ConstructorVal {
+                        cval: cval(mk, mk_ty),
+                        induct: s,
+                        cidx: 0,
+                        num_params: params,
+                        num_fields: 3,
+                        is_unsafe: false,
+                    }],
+                    recs: Vec::new(),
+                };
+                // fun (p ... : Prop) (x : S p ...) => x.i
+                let of_x = of_params(&mut b, 0);
+                let projs = [0, 1, 2].map(|i| {
+                    let v = b.mk_bvar(0);
+                    let e = b.mk_proj(s, i, v);
+                    let e = b.mk_lam(x, of_x, e, bi);
+                    (0..params).fold(e, |e, _| b.mk_lam(x, prop, e, bi))
+                });
+                (decl, projs)
+            };
+            let decls = vec![decl];
+            let store = store.freeze();
+            let env = crate::build_env(&store, &decls).expect("the environment");
+            let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+            let mut w: Worker<'_> =
+                Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+            let is_read = projs.map(|e| {
+                w.query(super::super::Query::Check, |_| super::super::QueryTerms {
+                    args: vec![e],
+                    ..Default::default()
+                })
+                .is_ok()
+            });
+            let proofs = !names_q;
+            assert_eq!(is_read, [false, proofs, proofs], "{params} parameters");
+        }
+    }
+
     /// spec 014 FR63, FR85: the native operations' definitions are checked before the worker's first
     /// declaration, in a session of their own: a theorem that computes with them holds as many values
     /// checked first as checked again.

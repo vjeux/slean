@@ -4,6 +4,7 @@
 use slean_term::decl::*;
 use slean_term::*;
 
+use super::eval::Reads;
 use super::value::*;
 use super::{Stranger, Vk};
 use crate::error::{Detail, Kind, R, reject};
@@ -214,10 +215,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             loop {
                 let body = self.ex(t).binder_body();
                 let bn = self.ex(body);
-                let x = if self.reads_binder(body, &bn) {
-                    xs[i]
-                } else {
-                    self.w.unread
+                let x = match self.reads_binder_quickly(body, &bn) {
+                    Reads::No => self.w.unread,
+                    Reads::Yes | Reads::Maybe => xs[i],
                 };
                 tenv = self.push(tenv, x)?;
                 i += 1;

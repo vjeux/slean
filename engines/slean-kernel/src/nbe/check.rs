@@ -8,6 +8,7 @@
 use slean_term::*;
 
 use super::Vk;
+use super::eval::Reads;
 use super::terms::FnType;
 use super::value::*;
 use crate::error::{Detail, Kind, R};
@@ -84,7 +85,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn open_binder_var(&mut self, e: ExprId, d: V) -> V {
         let b = self.ex(e).binder_body();
         let bn = self.ex(b);
-        if !self.holes_off && !self.reads_binder(b, &bn) {
+        if !self.holes_off && self.reads_binder_quickly(b, &bn) == Reads::No {
             return self.w.unread;
         }
         let x = self.open_local(d, V::NONE);
@@ -188,10 +189,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 let body = tn.binder_body();
                 let bn = self.ex(body);
-                let x = if self.reads_binder(body, &bn) {
-                    a
-                } else {
-                    self.w.unread
+                let x = match self.reads_binder_quickly(body, &bn) {
+                    Reads::No => self.w.unread,
+                    Reads::Yes | Reads::Maybe => a,
                 };
                 tenv = self.push(tenv, x)?;
                 i += 1;
