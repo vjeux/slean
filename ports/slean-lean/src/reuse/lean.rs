@@ -351,9 +351,19 @@ pub fn changes(
             continue;
         }
         let find = |env: &LeanEnvironment| crate::env::environment::find(env, n, true);
+        // Where a theorem's proof was never elaborated, as it doesn't parse, Lean has one constant for all of them, which says
+        // nothing (`mkFallbackConstInfo`). What the theorem states is beside it, and that's what the commands below go by.
+        let restated = || {
+            let states = |env| crate::env::environment::find_const_val_info(env, n, true);
+            match (states(oenv), states(nenv)) {
+                (Some(a), Some(b)) => !same(a.as_obj(), b.as_obj()),
+                _ => true,
+            }
+        };
         match (find(oenv), find(nenv)) {
             (Some(a), Some(b)) => {
-                if let Some(part) = changed_part(a.as_obj(), b.as_obj()) {
+                let part = changed_part(a.as_obj(), b.as_obj());
+                if let Some(part) = part.or_else(|| restated().then_some(ConstPart::Interface)) {
                     changed.constant(fp, part);
                     let is_theorem = crate::data::vocab::declaration::is_theorem(&b);
                     if part != ConstPart::Body || !is_theorem {
