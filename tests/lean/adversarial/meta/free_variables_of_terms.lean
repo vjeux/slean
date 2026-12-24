@@ -5,11 +5,15 @@ are other objects, and on states that have met something already (spec 023 FR53)
 -/
 open Lean CollectFVars
 
+/-- The terms that a state has met, by address: a private field. -/
+elab "met_by " s:term:max : term => do
+  Meta.mkAppM (mkPrivateNameCore `Lean.Util.CollectFVars ``Lean.CollectFVars.State |>.str "visited") #[← Elab.Term.elabTerm s none]
+
 def x (i : Nat) : Expr := .fvar ⟨.num `x i⟩
 def f (es : List Expr) : Expr := mkAppN (.const `f []) es.toArray
 /-- `s`, as a program sees it. -/
 def shown (s : State) : String :=
-  s!"ids {s.fvarIds.map (·.name)}, set {s.fvarSet.toList.map (·.name)}, met {s.visitedExpr.size}"
+  s!"ids {s.fvarIds.map (·.name)}, set {s.fvarSet.toList.map (·.name)}, met {(met_by s).size}"
 -- the functions of Lean's library, called by name
 @[noinline, nospecialize] def collected (s : State) (e : Expr) : State := collectFVars s e
 @[noinline, nospecialize] def mainOf (e : Expr) (s : State) : State := CollectFVars.main e s
@@ -32,7 +36,7 @@ def terms : List (String × Expr) := [
     -- a state that has some of them, one that has met the very term, and one with ids alone
     let s := collected {} (f [x 1, x 9])
     IO.println s!"  after: {shown (collected s e)}; again: {shown (visited e (visited e s))}"
-    let odd : State := { fvarIds := #[⟨`z⟩, ⟨.num `x 1⟩] }
+    let odd : State := .ofFVarSet {} #[⟨`z⟩, ⟨.num `x 1⟩]
     IO.println s!"  odd: {shown (mainOf e odd)}; added {shown ((odd.add ⟨.num `x 1⟩).add ⟨`z⟩)}"
 
 /-- `e` with `n` layers over it, each of the one below twice: 2^n ways to a variable. -/

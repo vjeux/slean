@@ -24,8 +24,9 @@ def lean (dir : FilePath) (name text : String) : IO String := do
 /-- The names that `ilean` has references for, each with how many, and the hash of all of it. -/
 def shown (ilean : String) (most : Nat := 1000) : Except String (List String) := do
   let refs ← (← Json.parse ilean).getObjVal? "references"
-  let refs ← refs.getObj?
-  let all ← refs.toArray.toList.mapM fun (id, info) => do
+  let refs ← refs.getArr?
+  let all ← (List.range (refs.size / 2)).mapM fun i => do
+    let (id, info) := (refs[2 * i]!.compress, refs[2 * i + 1]!)
     let uses ← (← info.getObjVal? "usages").getArr?
     let is ← info.getObjVal? "definition"
     return s!"{id} {is.compress} {uses.size} {(uses.toList.take 3).map (·.compress)} {info.compress.hash}"

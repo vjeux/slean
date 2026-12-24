@@ -41,6 +41,6 @@ def symbol (n : Name) : IO String := do
 
 run_meta do
   let mut (count, sum) := (0, (0 : UInt64))
-  for (n, _) in (← getEnv).constants.map₁.toList do
+  for (n, _) in (← getEnv).constants.map₁.toArray do
     (count, sum) := (count + 1, sum + hash (← symbol n))
   logInfo m!"{count} constants: {sum}"

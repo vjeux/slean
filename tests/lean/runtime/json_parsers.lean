@@ -22,8 +22,8 @@ def parsers : List (String × ((s : String) → s.Pos → String)) :=
     ("strCore", shown (strCore "né")), ("str", shown str), ("natCore", shown (natCore 7)), ("natCoreNumDigits", shown (natCoreNumDigits 7 2)),
     ("lookahead", shown (lookahead (fun c => c == 'a' || c == 'é') "a letter")), ("natNonZero", shown natNonZero), ("natNumDigits", shown natNumDigits),
     ("natMaybeZero", shown natMaybeZero), ("numSign", shown numSign), ("nat", shown nat), ("numWithDecimals", shown numWithDecimals),
-    ("exponent", shown (exponent ⟨-12, 1⟩)), ("num", shown num), ("arrayCore", shown (arrayCore #[.null])),
-    ("objectCore", shown ((Json.obj ·) <$> objectCore obj)), ("anyCore", shown anyCore), ("any", shown Json.Parser.any)]
+    ("exponent", shown (exponent ⟨-12, 1⟩)), ("num", shown num), ("arrayCore", shown (arrayCore 0 #[.null])),
+    ("objectCore", shown ((Json.obj ·) <$> objectCore 0 obj)), ("anyCore", shown (anyCore 0)), ("any", shown Json.Parser.any)]
 
 /-- The texts of up to `n` pieces that start with `s`. -/
 partial def eachText (n : Nat) (s : String) (f : String → StateM σ Unit) : StateM σ Unit := do

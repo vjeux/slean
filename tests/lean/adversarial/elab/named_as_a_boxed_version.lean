@@ -36,8 +36,8 @@ example : True := by
 
 -- a version for another type, which has a `void` parameter where `p`'s own has an object
 @[noinline] def p {α : Type} (x : α) (y z : List Nat) : List Nat × List α := ((3 :: y) ++ z, [x])
-@[noinline] def p._redArg._boxed (x : Void IO.RealWorld) (y z : List Nat) :
-    List Nat × List (Void IO.RealWorld) := p x y z
+@[noinline] def p._redArg._boxed (x : ST.Internal.Void IO.RealWorld) (y z : List Nat) :
+    List Nat × List (ST.Internal.Void IO.RealWorld) := p x y z
 def oftenP (n : Nat) : Nat := Id.run do
   let mut s := 0
   for x in [0:n] do

@@ -23,10 +23,10 @@ instance {α β : Type u} : F (H α β) α β := {}
 def first (x : MetaM (Option Expr)) : MetaM Unit := discard <| observing? x
 def names (what : String) (x : MetaM (Option Expr)) : MetaM Unit := do
   let n ← getNGen
-  let k := (← get).cache.synthInstance.toList.length
+  let k := (← get).cache.synthInstance.raw.toList.length
   let r ← try (do let r ← x; pure m!"{r}") catch ex => pure ex.toMessageData
   let n' ← getNGen
-  logInfo m!"{what}: {r}: {n'.idx - n.idx} names, {(← get).cache.synthInstance.toList.length - k} keys"
+  logInfo m!"{what}: {r}: {n'.idx - n.idx} names, {(← get).cache.synthInstance.raw.toList.length - k} keys"
 run_meta do
   let nat := mkConst ``Nat
   let c (t : Expr) := mkApp (mkConst ``C) t

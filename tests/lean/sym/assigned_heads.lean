@@ -84,7 +84,7 @@ run_meta do
         g.ask s!"{w}: canon" do return m!"{← SymM.run (canon e)}"
         g.ask s!"{w}: canon, shared" do return m!"{← SymM.run do canon (← shareCommon e)}"
         g.ask s!"{w}: simpNatRel" do return result e (← SymM.run (Simp.SimpM.run' (Simp.simpNatRel e)))
-        g.ask s!"{w}: simpArith" do return result e (← SymM.run do let e ← shareCommon e; Simp.SimpM.run' (Sym.Simp.simpArith (d := Sym.Simp.dischargeNone) (lhsOnly := false) (distrib := true) e))
+        g.ask s!"{w}: simpArith" do return result e (← SymM.run do let e ← shareCommon e; Simp.SimpM.run' (Sym.Simp.simpArith (d := Sym.Simp.dischargeNone) (lhsOnly := false) (distrib := true) (maxChar? := none) e))
         g.ask s!"{w}: evalGround" do return result e (← SymM.run (Simp.SimpM.run' (Simp.evalGround {} e)))
         g.ask s!"{w}: simp" do return result e (← SymM.run do let e ← shareCommon e; Sym.simp e { pre := Simp.simpControl, post := Simp.evalGround })
         g.print w
@@ -101,7 +101,7 @@ run_meta do
         for (o, op) in [("+", ``HAdd.hAdd), ("*", ``HMul.hMul), ("=", ``Eq), ("≤", ``LE.le), ("<", ``LT.lt), ("∣", ``Dvd.dvd)] do
           for (swap, a, b) in [("", a, b), ("swapped", b, a)] do
             let e ← try bin op a b catch _ => continue
-            g.ask s!"{n}, {form}, {o} {swap}: simpArith" do return result e (← SymM.run do let e ← shareCommon e; Simp.SimpM.run' (Sym.Simp.simpArith (d := Sym.Simp.dischargeNone) (lhsOnly := false) (distrib := true) e))
+            g.ask s!"{n}, {form}, {o} {swap}: simpArith" do return result e (← SymM.run do let e ← shareCommon e; Simp.SimpM.run' (Sym.Simp.simpArith (d := Sym.Simp.dischargeNone) (lhsOnly := false) (distrib := true) (maxChar? := none) e))
             g.ask s!"{n}, {form}, {o} {swap}: canon" do return m!"{← SymM.run do canon (← shareCommon e)}"
         g.print s!"{n}, {form}"
     let pow (ty exp : Expr) := do let e ← mkAppM ``HPow.hPow #[two, mkNatLit 3]; return mkAppN e.getAppFn (e.getAppArgs.set! 0 ty |>.set! 1 exp)

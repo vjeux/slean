@@ -13,7 +13,7 @@ unsafe def object [ToString α] (α' : Name) (n : Name) (value : α → DataValu
 
 unsafe def objects : MetaM Unit := do
   let mut out : Array String := #[]
-  for (n, info) in (← getEnv).constants.map₁.toList do
+  for (n, info) in (← getEnv).constants.map₁.toArray do
     if info.type.isAppOfArity ``Lean.Option 1 && !info.type.hasLooseBVars then
       out := out.push (← match info.type.appArg! with
         | .const ``Bool _ => object (α := Bool) ``Bool n .ofBool

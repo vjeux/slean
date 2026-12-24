@@ -5,11 +5,11 @@ prepared, looked up and answered in one place. Here: what they do where an answe
 and what they leave behind. -/
 
 def report (what : String) (x : MetaM α) (shown : α → MetaM MessageData) : MetaM Unit := do
-  let before := (← get).cache.synthInstance.toList.length
+  let before := (← get).cache.synthInstance.raw.toList.length
   try
     logInfo m!"{what}: {← shown (← x)}"
   catch ex => logInfo m!"{what} throws {ex.toMessageData}"
-  logInfo m!"  {(← get).cache.synthInstance.toList.length - before} new keys"
+  logInfo m!"  {(← get).cache.synthInstance.raw.toList.length - before} new keys"
 
 /-! An answer whose parts need a universe metavariable to be two levels: each part's search assigns it in a context of its
 own, and the check of the whole throws. -/

@@ -1,7 +1,7 @@
 import Lean
 /-!
-The maps that an import makes, of all of `Lean`'s constants: how many buckets, every entry in its place, and each name found by
-Lean's own code, by the library's functions and by the environment (spec 002 FR40).
+Maps of all of `Lean`'s constants, as large as an import made them until 4.37.0 (since then it makes trees: compat/v4_37/trees_of_constants.lean):
+how many buckets, every entry in its place, and each name found by Lean's own code, by the library's functions and by the environment (spec 002 FR40).
 
 The library's functions are asked by their names: a call written out would run a copy that the compiler makes for the types given.
 -/
@@ -33,10 +33,11 @@ def kindOf (c : ConstantInfo) : UInt64 := mixHash (hash c.name) (hash c.levelPar
 
 unsafe def all : CoreM Unit := do
   let env ← getEnv
-  let mods : Map Nat := unsafeCast env.const2ModIdx
-  let consts := env.constants.map₁
+  let entry (m : Map Nat × Map ConstantInfo) (n : Name) : ConstantInfo × Nat → Id (Map Nat × Map ConstantInfo) :=
+    fun (c, i) => pure (m.1.insert n i, m.2.insert n c)
+  let (mods, consts) := Id.run <| env.constants.map₁.foldlEntriesM entry ({}, {})
   let index : Nat → UInt64 := (·.toUInt64)
-  IO.println s!"const2ModIdx {shape mods index}"
+  IO.println s!"modules {shape mods index}"
   IO.println s!"constants {shape consts kindOf}"
   let lib ← library Nat
   let ofConsts ← library ConstantInfo

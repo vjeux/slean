@@ -23,13 +23,14 @@ def relations : List (String × (Nat → Nat → Bool)) := [
 -- the ways to call them
 @[noinline, nospecialize] def qsortOf {α : Type} (lt : α → α → Bool) (xs : List α) : List α := (xs.toArray.qsort lt).toList
 @[noinline, nospecialize] def mergeSortOf {α : Type} (le : α → α → Bool) (xs : List α) : List α := xs.mergeSort le
-/-- The library's two (`Unit` for the type, which is erased). -/
+/-- The library's two (`Unit` for the type, which is erased). `List.mergeSort` itself has no code since 4.37.0, only what the compiler puts for
+it. -/
 structure Library where
   qsort : Unit → Array Nat → (Nat → Nat → Bool) → Nat → Nat → Array Nat
   mergeSort : Unit → List Nat → (Nat → Nat → Bool) → List Nat
 unsafe def library : Lean.CoreM Library := do
   let the {α : Type} (f : Lean.Name) : Lean.CoreM α := do Lean.ofExcept ((← Lean.getEnv).evalConst α {} f)
-  return { qsort := ← the ``Array.qsort, mergeSort := ← the ``List.mergeSort }
+  return { qsort := ← the ``Array.qsort, mergeSort := ← the `List.MergeSort.Internal.mergeSortTR₂ }
 
 -- the same by their definitions, in steps that the kernel can follow
 def swap (as : List Nat) (i j : Nat) : List Nat := (as.set i (as.getD j 0)).set j (as.getD i 0)
