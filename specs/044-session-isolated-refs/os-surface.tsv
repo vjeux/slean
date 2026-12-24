@@ -67,6 +67,15 @@ engines/slean-rt-core/src/io.rs	-	extern "C" fn _fdopen	process	a C stream the r
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _fileno	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _ftelli64	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _setmode	process	the process's own three streams, once, as the runtime starts and before any session (`initialize_io`)
+engines/slean-rt-core/src/io.rs	windows_zones	extern "C" fn u_strFromUTF8	process	the time zones that Windows knows and the one that the machine is in: the same for every session
+engines/slean-rt-core/src/io.rs	windows_zones	extern "C" fn u_strToUTF8	process	the time zones that Windows knows and the one that the machine is in: the same for every session
+engines/slean-rt-core/src/io.rs	windows_zones	extern "C" fn ucal_close	process	the time zones that Windows knows and the one that the machine is in: the same for every session
+engines/slean-rt-core/src/io.rs	windows_zones	extern "C" fn ucal_get	process	the time zones that Windows knows and the one that the machine is in: the same for every session
+engines/slean-rt-core/src/io.rs	windows_zones	extern "C" fn ucal_getTimeZoneDisplayName	process	the time zones that Windows knows and the one that the machine is in: the same for every session
+engines/slean-rt-core/src/io.rs	windows_zones	extern "C" fn ucal_getTimeZoneID	process	the time zones that Windows knows and the one that the machine is in: the same for every session
+engines/slean-rt-core/src/io.rs	windows_zones	extern "C" fn ucal_getTimeZoneTransitionDate	process	the time zones that Windows knows and the one that the machine is in: the same for every session
+engines/slean-rt-core/src/io.rs	windows_zones	extern "C" fn ucal_open	process	the time zones that Windows knows and the one that the machine is in: the same for every session
+engines/slean-rt-core/src/io.rs	windows_zones	extern "C" fn ucal_setMillis	process	the time zones that Windows knows and the one that the machine is in: the same for every session
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _get_osfhandle	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _getc_nolock	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
 engines/slean-rt-core/src/io.rs	-	extern "C" fn _lock_file	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
