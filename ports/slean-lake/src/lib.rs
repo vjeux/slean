@@ -71,6 +71,11 @@ lean_obj::lean_ports! {
     module "Lake.Build.Target";
     module "Lake.Config.LakefileConfig";
     module "Lake.DSL";
+    module "Lake";
+    module "Lake.Build";
+    module "Lake.Config";
+    module "Lake.Toml";
+    module "Lake.Util";
     module "Lake.Toml.Data";
     module "Lake.Toml.Elab";
     module "Lake.Build.Topological";
