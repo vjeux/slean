@@ -71,3 +71,21 @@ fn a_declaration_s_questions_share_a_large_arena() {
         &data.join("one_large_declaration.lean"),
     );
 }
+
+/// spec 027 FR26: `grind` on one large goal, which it splits into cases, takes 150 MiB beside what an empty file takes. Each case copied
+/// all that is known of the goal: 1,100 MiB, where stock Lean takes 140 (GitHub issue #50, whose file this is).
+#[test]
+fn the_cases_of_a_large_goal_share_what_is_known_of_it() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let lean = toolchain.join("bin/lean");
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/memory");
+    let empty = peak_mib(&lean, Path::new("/dev/null"));
+    let goal = peak_mib(&lean, &data.join("one_large_goal.lean"));
+    let more = goal.saturating_sub(empty);
+    assert!(
+        more < 400,
+        "{more} MiB more than the {empty} of an empty file"
+    );
+}

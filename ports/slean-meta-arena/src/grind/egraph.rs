@@ -2,8 +2,9 @@
 //!
 //! Pure Rust (`#![forbid(unsafe_code)]`), zero `lean_obj::Obj`:
 //! - Every internalized term gets a dense [`NodeId`] (`u32`, equal to Lean's `ENode.idx`) indexing
-//!   into contiguous flat `Vec`s (`nodes`, `parents`) instead of 32-way `PersistentHashMap` tries.
-//! - Congruence classification ([`CongrKind`]) and argument spines (`congr_args: Vec<CongrArg>`)
+//!   into flat lists (`nodes`, `parents`) instead of 32-way `PersistentHashMap` tries. A goal that's copied shares
+//!   them, but for the parts that one of the two has changed since ([`crate::grind::shared`]).
+//! - Congruence classification ([`CongrKind`]) and argument spines ([`CongrArg`])
 //!   are recorded ONCE at [`EGraphCore::mk_node`], turning `congrHash` and `isCongruent` from
 //!   repeated `match_app` + `Vec` allocations + `PersistentHashMap` traversals into tight flat
 //!   array loads.
@@ -14,6 +15,7 @@
 //!   goal's Lean fields were filled: filling them again costs what changed since.
 
 use crate::grind::NodeId;
+use crate::grind::shared::{Pages, Runs, Table};
 use slean_base::hash::mix_hash;
 use slean_base::hash::table::FxHashMap;
 use smallvec::SmallVec;
@@ -113,7 +115,7 @@ pub struct ENodeData {
     pub congr_kind: CongrKind,
     /// Number of entries in `EGraphCore::congr_args` for this node.
     pub congr_len: u16,
-    /// Start offset into `EGraphCore::congr_args`.
+    /// Where they begin there.
     pub congr_off: u32,
 }
 
@@ -150,7 +152,7 @@ struct ChangeLog {
     /// The nodes that entered or left the congruence table: the hash each is in it with now.
     congr: FxHashMap<NodeId, Option<u64>>,
     /// The nodes in the Lean field's table, with the hash each entered it with.
-    congr_known: FxHashMap<NodeId, u64>,
+    congr_known: Table<NodeId, u64>,
 }
 
 /// What a fill of the Lean fields has to write ([`EGraphCore::take_changes`]).
@@ -172,19 +174,19 @@ pub struct Changes {
 #[derive(Clone, Debug, Default)]
 pub struct EGraphCore {
     /// Dense node table indexed by `NodeId.0`.
-    nodes: Vec<ENodeData>,
+    nodes: Pages<ENodeData>,
     /// Lookup from `Expr` address to [`NodeId`].
-    by_addr: FxHashMap<usize, NodeId>,
+    by_addr: Table<usize, NodeId>,
     /// The same for the terms without an `ENode` ([`node_flag::ABSENT`]).
-    absent: FxHashMap<usize, NodeId>,
-    /// Flat append-only slab of congruence spine arguments.
-    congr_args: Vec<CongrArg>,
+    absent: Table<usize, NodeId>,
+    /// The congruence spines' arguments.
+    congr_args: Runs<CongrArg>,
     /// Parents per root [`NodeId`], indexed directly by `NodeId.0`.
-    parents: Vec<SmallVec<[NodeId; 4]>>,
+    parents: Pages<SmallVec<[NodeId; 4]>>,
     /// Parents registered for a child address before that child received a [`NodeId`].
-    unint_parents: FxHashMap<usize, SmallVec<[NodeId; 4]>>,
+    unint_parents: Table<usize, SmallVec<[NodeId; 4]>>,
     /// Congruence hash table: `congr_hash(id) ->` congruent-root [`NodeId`]s with that hash.
-    congr_table: FxHashMap<u64, SmallVec<[NodeId; 2]>>,
+    congr_table: Table<u64, SmallVec<[NodeId; 2]>>,
     /// `GoalState.nextIdx`.
     next_idx: u64,
     /// What changed since the Lean fields were filled; `None` until they first are.
@@ -479,8 +481,7 @@ impl EGraphCore {
         congr_args: &[CongrArg],
     ) -> NodeId {
         let id = NodeId(self.nodes.len() as u32);
-        let congr_off = self.congr_args.len() as u32;
-        self.congr_args.extend_from_slice(congr_args);
+        let congr_off = self.congr_args.push(congr_args);
         self.nodes.push(ENodeData {
             addr,
             idx: 0,
@@ -524,23 +525,23 @@ impl EGraphCore {
     /// Puts `id`, the node a term got, wherever `absent` stood for it. The Lean fields name the term, so
     /// nothing changed for them.
     fn rename(&mut self, absent: NodeId, id: NodeId) {
-        for n in &mut self.nodes {
-            for field in [&mut n.next, &mut n.root, &mut n.congr, &mut n.target] {
-                if *field == absent {
-                    *field = id;
-                }
+        let becomes = |x: &mut NodeId| {
+            if *x == absent {
+                *x = id;
             }
-        }
-        let parents = self
-            .parents
-            .iter_mut()
-            .chain(self.unint_parents.values_mut());
-        let table = self.congr_table.values_mut().flatten();
-        for named in parents.flatten().chain(table) {
-            if *named == absent {
-                *named = id;
-            }
-        }
+        };
+        let names = |n: &ENodeData| [n.next, n.root, n.congr, n.target].contains(&absent);
+        self.nodes.change(names, |n| {
+            let named = [&mut n.next, &mut n.root, &mut n.congr, &mut n.target];
+            named.into_iter().for_each(becomes);
+        });
+        let has = |ids: &SmallVec<[NodeId; 4]>| ids.contains(&absent);
+        let all = |ids: &mut SmallVec<[NodeId; 4]>| ids.iter_mut().for_each(becomes);
+        self.parents.change(has, all);
+        self.unint_parents.change(has, all);
+        let has = |ids: &SmallVec<[NodeId; 2]>| ids.contains(&absent);
+        self.congr_table
+            .change(has, |ids| ids.iter_mut().for_each(becomes));
         if let Some(log) = &mut self.log {
             if let Some(hash) = log.congr.remove(&absent) {
                 log.congr.insert(id, hash);
@@ -571,8 +572,7 @@ impl EGraphCore {
     #[inline(always)]
     pub fn congr_slice(&self, id: NodeId) -> &[CongrArg] {
         let n = &self.nodes[id.0 as usize];
-        let start = n.congr_off as usize;
-        &self.congr_args[start..start + n.congr_len as usize]
+        self.congr_args.get(n.congr_off, n.congr_len as usize)
     }
 
     /// Resolves `arg` to its current equivalence-class root address.
@@ -660,7 +660,7 @@ impl EGraphCore {
     /// The entry of the congruence table that is congruent to the node `id`.
     pub fn congr_find_node(&self, id: NodeId) -> Option<NodeId> {
         let (h, at) = self.congr_slot_of(id);
-        at.map(|i| self.congr_table[&h][i])
+        at.and_then(|i| Some(self.congr_table.get(&h)?[i]))
     }
 
     /// The entry of the congruence table that is congruent to the term at `self_addr`, a node or not
@@ -671,13 +671,13 @@ impl EGraphCore {
         self_addr: usize,
     ) -> Option<NodeId> {
         let (h, at) = self.congr_slot(parts, self_addr);
-        at.map(|i| self.congr_table[&h][i])
+        at.and_then(|i| Some(self.congr_table.get(&h)?[i]))
     }
 
     /// `id` into the congruence table, in the place of an entry congruent to it (`PersistentHashMap.insert`).
     pub fn congr_insert(&mut self, id: NodeId) {
         let (h, at) = self.congr_slot_of(id);
-        let bucket = self.congr_table.entry(h).or_default();
+        let bucket = self.congr_table.or_insert_with(h, SmallVec::new);
         match at {
             Some(i) => {
                 let old = std::mem::replace(&mut bucket[i], id);
@@ -704,7 +704,7 @@ impl EGraphCore {
 
     /// The nodes in `congr_table`, the first made first (used by debug `Inv.lean`, which stops at the first that's wrong).
     pub fn congr_table_entries(&self) -> Vec<NodeId> {
-        let mut all: Vec<NodeId> = self.congr_table.values().flatten().copied().collect();
+        let mut all: Vec<NodeId> = self.congr_entries().map(|(_, id)| id).collect();
         all.sort_unstable_by_key(|id| id.0);
         all
     }
@@ -889,7 +889,8 @@ impl EGraphCore {
             let kept = ps.len() - 1;
             self.note_parents(root, kept, true);
         } else {
-            let ps = self.unint_parents.entry(child_addr).or_default();
+            let new = SmallVec::new;
+            let ps = self.unint_parents.or_insert_with(child_addr, new);
             for &existing in ps.iter() {
                 if existing == parent
                     || (self.nodes[existing.0 as usize].expr_hash == ph && eqv(existing, parent))
@@ -932,8 +933,7 @@ impl EGraphCore {
 
     /// Records how `id` is congruent to others, for a node a program gave another `ENode.funCC`.
     pub fn set_congr(&mut self, id: NodeId, kind: CongrKind, args: &[CongrArg]) {
-        let off = self.congr_args.len() as u32;
-        self.congr_args.extend_from_slice(args);
+        let off = self.congr_args.push(args);
         let n = &mut self.nodes[id.0 as usize];
         n.congr_kind = kind;
         n.congr_off = off;
