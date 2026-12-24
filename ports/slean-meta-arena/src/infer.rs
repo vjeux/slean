@@ -489,16 +489,13 @@ fn check_cache_of<C: ArenaCtx>(
 }
 
 /// Meta's `inferType` cache, followed: its entry for `e`, else the type worked out as Meta does on a
-/// miss, taking names, and filed there.
+/// miss, taking names, and filed there. It's asked each time: it finds an entry by the objects that a term
+/// is made of, too (`BudgetedCache`), so it can lose one that the engine knows.
 fn meta_cache<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
 ) -> R<ExprId> {
-    if let Some(k) = chk.facts.find_metas(Asked::Type, FactKey::typing(chk, e)) {
-        chk.take_again(k.took, false, false)?;
-        return Ok(k.value);
-    }
     if let Some(ty) = metas_type(chk, e) {
         return Ok(ty);
     }

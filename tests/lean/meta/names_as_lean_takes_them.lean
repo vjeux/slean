@@ -10,6 +10,12 @@ open Lean Meta Elab Tactic
 set_option Elab.async false
 set_option linter.all false
 
+/-- The map of a cache, which is private. -/
+elab "map_of " c:term:max : term => do
+  let c ← Term.elabTerm c none
+  Term.synthesizeSyntheticMVarsNoPostponing
+  mkAppM (mkPrivateNameCore `Lean.Data.BudgetedCache ``Lean.BudgetedCache |>.str "map") #[← instantiateMVars c]
+
 /-- What Meta's caches have that takes names to work out, for terms without metavariables whose variables are the local context's:
 the types of ∀, fun and let and of what's applied to one, normal forms, and what the arguments of a function that isn't a constant
 are. How many entries of each kind, and a hash of them all. -/
@@ -22,7 +28,7 @@ def cached : MetaM String := do
   let shown (e : Expr) : String := toString (e.replace fun
     | .fvar x => some (.bvar (1000 + names.findIdx (· == x)))
     | _ => none)
-  let types := c.inferType.toList.filter (fun (k, _) => ok k.expr && (k.expr.getAppFn.isBinding || k.expr.getAppFn.isLet)) |>.map fun (k, v) => s!"{k.configKey} {shown k.expr} {shown v}"
+  let types := (map_of c.inferType).toList.filter (fun (k, _) => ok k.expr && (k.expr.getAppFn.isBinding || k.expr.getAppFn.isLet)) |>.map fun (k, v) => s!"{k.configKey} {shown k.expr} {shown v}"
   let whnfs := c.whnf.toList.filter (ok ·.1.expr) |>.map fun (k, v) => s!"{k.configKey} {shown k.expr} {shown v}"
   let infos := c.funInfo.toList.filter (fun (k, _) => ok k.expr && !k.expr.isConst) |>.map fun (k, v) =>
     s!"{k.configKey} {shown k.expr} {k.nargs?} {v.paramInfo.map fun p => (p.binderInfo.isInstImplicit, p.isProp, p.backDeps)}"

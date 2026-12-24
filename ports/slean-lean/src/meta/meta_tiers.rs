@@ -31,9 +31,10 @@ trait MetaCache<K, V>: Value + Clone {
     /// `{}`
     fn empty() -> Self;
     /// Whether the entry of `known`, a key with the hash of `k`, is the one for `k`; undefined where the lookup takes it out.
-    fn answers(k: &K, known: &K) -> LBool;
+    /// `made`: whether `k` is a term that the question doesn't have ([`with_budget`]).
+    fn answers(k: &K, known: &K, made: &dyn Fn() -> bool) -> LBool;
     /// The entry for `k`, and whether the lookup took one out (`BudgetedCache.find?`'s `onEvict`).
-    fn find(&mut self, k: &K) -> (Option<V>, bool);
+    fn find(&mut self, k: &K, made: &dyn Fn() -> bool) -> (Option<V>, bool);
     /// `insert k v`, its comparisons counted by `filing`.
     fn insert(self, filing: &Filing<'_, K>, k: K, v: V) -> Self;
 }
@@ -46,14 +47,14 @@ impl<K: Key, V: Value + Clone> MetaCache<K, V> for PersistentHashMap<K, V> {
         PersistentHashMapExt::empty()
     }
 
-    fn answers(k: &K, known: &K) -> LBool {
+    fn answers(k: &K, known: &K, _: &dyn Fn() -> bool) -> LBool {
         match Static::<K>::OPS.eq(known.as_obj(), k.as_obj()) {
             true => LBool::True,
             false => LBool::False,
         }
     }
 
-    fn find(&mut self, k: &K) -> (Option<V>, bool) {
+    fn find(&mut self, k: &K, _: &dyn Fn() -> bool) -> (Option<V>, bool) {
         (PersistentHashMapExt::find(self, k).cloned(), false)
     }
 
@@ -62,6 +63,27 @@ impl<K: Key, V: Value + Clone> MetaCache<K, V> for PersistentHashMap<K, V> {
         let c = raw::insert_aux(filing, self.into_obj(), h, 1, k.into_obj(), v.into_obj());
         PersistentHashMap::from_obj(c)
     }
+}
+
+/// The steps that a comparison may take of a key that the question doesn't have with the cache's.
+const STEPS_FOR_ONE_MADE: usize = 1024;
+
+/// `compare` with the cache's budget. Where that runs out for a term that the question doesn't have (`made`), it's compared
+/// further: Lean has such a term from a constant's type or value, whose parts are one object in the key and in the cache's, and
+/// take nothing of the budget; the engine's are two. (Nor do they count: Lean doesn't take these steps.)
+fn with_budget<T>(
+    compare: impl Fn(usize) -> T,
+    runs_out: impl Fn(&T) -> bool,
+    made: &dyn Fn() -> bool,
+) -> T {
+    let r = compare(budgeted::DEFAULT_BUDGET);
+    if !runs_out(&r) || !made() {
+        return r;
+    }
+    let counted = heartbeats();
+    let r = compare(STEPS_FOR_ONE_MADE);
+    set_heartbeats(counted);
+    r
 }
 
 impl<K: Key + BudgetedBEq, V: Value + Clone> MetaCache<K, V> for BudgetedCache<K, V> {
@@ -73,12 +95,14 @@ impl<K: Key + BudgetedBEq, V: Value + Clone> MetaCache<K, V> for BudgetedCache<K
         budgeted::empty()
     }
 
-    fn answers(k: &K, known: &K) -> LBool {
-        k.budgeted_beq(known, budgeted::DEFAULT_BUDGET)
+    fn answers(k: &K, known: &K, made: &dyn Fn() -> bool) -> LBool {
+        let compare = |budget| k.budgeted_beq(known, budget);
+        with_budget(compare, |r| *r == LBool::Undef, made)
     }
 
-    fn find(&mut self, k: &K) -> (Option<V>, bool) {
-        match budgeted::find(self, k, budgeted::DEFAULT_BUDGET) {
+    fn find(&mut self, k: &K, made: &dyn Fn() -> bool) -> (Option<V>, bool) {
+        let look = |budget| budgeted::find(self, k, budget);
+        match with_budget(look, |r| matches!(r, Found::Evicted(_)), made) {
             Found::Hit(v) => (Some(v), false),
             Found::Miss => (None, false),
             Found::Evicted(c) => {
@@ -120,8 +144,8 @@ impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
         }
     }
 
-    /// The entry for `k`: one that the question added, else Meta's.
-    fn find(&mut self, k: K) -> Option<V> {
+    /// The entry for `k`: one that the question added, else Meta's. (`made`: [`MetaCache::answers`].)
+    fn find(&mut self, k: K, made: &dyn Fn() -> bool) -> Option<V> {
         let added = match self.places.is_empty() {
             true => None,
             false => self.places.get_mut(&Static::<K>::OPS.hash(k.as_obj())),
@@ -131,7 +155,7 @@ impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
                 let Change::Add(known, v) = &self.changes[i as usize] else {
                     unreachable!("an entry that was added")
                 };
-                match C::answers(&k, known) {
+                match C::answers(&k, known, made) {
                     LBool::True => return Some(v.clone()),
                     LBool::False => {}
                     LBool::Undef => {
@@ -146,7 +170,7 @@ impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
                 return None;
             }
         }
-        let (v, evicts) = self.meta.find(&k);
+        let (v, evicts) = self.meta.find(&k, made);
         if evicts {
             self.changes.push(Change::Evict(k));
         }
@@ -181,7 +205,8 @@ impl<C: MetaCache<K, V>, K: Key, V: Value + Clone> Tier<C, K, V> {
                 }
                 match change {
                     Change::Add(k, v) => c = c.insert(&filing, k, v),
-                    Change::Evict(k) => _ = c.find(&k),
+                    // (It ran out where the question asked, so it does here.)
+                    Change::Evict(k) => _ = c.find(&k, &|| false),
                 }
             }
             self.meta = c.clone();
@@ -378,7 +403,8 @@ fn cached<C: MetaCache<ExprConfigCacheKey, Expr>>(
     let mut t = chk.ctx.meta_tiers.take()?;
     let found = t.key::<C>(chk, e).and_then(|x| {
         let k = ExprConfigCacheKey::mk(x, config_key(&chk.ctx));
-        tier(&mut t).find(k)
+        let made = || !chk.ctx.dec.asked.borrow_mut().may_have(chk, e);
+        tier(&mut t).find(k, &made)
     });
     let found = found.map(|r| super::simp_native::foreign::under_binders(chk, &r));
     chk.ctx.meta_tiers = Some(t);
@@ -456,7 +482,8 @@ pub(super) fn lean_fun_info_cached(
     let mut t = chk.ctx.meta_tiers.take()?;
     let found = arena_codec::encode_key(chk, f, &mut t.keys).and_then(|x| {
         let k = InfoCacheKey::mk(config_key(&chk.ctx), x, nargs(n));
-        Some(Rc::new(dec_fun_info(&t.fun_info.find(k)?)))
+        // (This cache compares by what the terms say, whoever has them.)
+        Some(Rc::new(dec_fun_info(&t.fun_info.find(k, &|| true)?)))
     });
     chk.ctx.meta_tiers = Some(t);
     found

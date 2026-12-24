@@ -549,6 +549,10 @@ struct Known {
 /// earlier question's object for it, though the same one everywhere.
 const PARTS_OF_A_TERM: usize = 128;
 
+/// So many are looked at where it decides whether a type's names are taken again ([`Asked::may_have`]). With as few as for an object
+/// `Std.Time.Format.Basic` has other names from run to run; all of them take the square of a long proof's length.
+const PARTS_FOR_A_NAME: usize = 1024;
+
 /// So many for a term that was met as one object only, once this many of its own parts were looked at.
 const FIRST_PARTS: usize = 32;
 
@@ -725,6 +729,15 @@ impl Asked {
                 }
             }
         }
+    }
+
+    /// Whether the question has `e`, or may have it: past [`PARTS_FOR_A_NAME`] for each of its terms nobody looks.
+    pub(super) fn may_have(
+        &mut self,
+        chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        e: ExprId,
+    ) -> bool {
+        self.own(chk, e, PARTS_FOR_A_NAME).is_some() || self.opened < self.parts.len()
     }
 
     /// The object that the answer has for `e`. `None`: it's to be made of its parts.
