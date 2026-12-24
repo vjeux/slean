@@ -71,8 +71,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// How long one command of a scenario may take.
-const STEP_TIMEOUT: Duration = Duration::from_secs(120);
+/// How long one command of a scenario may take. (`leanchecker` of 64 modules at once with `SLEAN_DEBUG=recheck` takes 10 s, and
+/// over 2 minutes beside the checks of a whole list.)
+const STEP_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// Bump when a run records something else, so that no cached result of the old way is reused.
 const VERSION: u64 = 31;
