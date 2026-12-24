@@ -413,7 +413,8 @@ impl Check {
     }
 
     /// The modules of `modules` that slean's workspace holds otherwise than stock Lean's, each with its
-    /// first difference, but for a listed one that differs as its entry says (spec 040 FR88).
+    /// first difference, but for a listed one that differs as its entry says (spec 040 FR88), and one that stock
+    /// Lean writes as slean did when it compiles it again (FR120).
     fn different(&self, modules: &[Name]) -> Vec<String> {
         let next = AtomicUsize::new(0);
         let list = slean_oracle::deferred::parse(slean_oracle::differences::LIST);
@@ -430,8 +431,33 @@ impl Check {
             slean_oracle::olean_store::equivalent_parts(&theirs, &self.own_parts(m)?)?;
             Ok(())
         };
+        let varies = |m: &Name| -> Result<bool, String> {
+            let lib = self.stock.join(".lake/build/lib/lean");
+            let trace = slean_base::modname::path(&lib, m, Part::Olean).with_extension("trace");
+            let (env, limit) = ([("CI".into(), "1".into())], Duration::from_secs(3600));
+            let task = slean_oracle::modules::task_of_trace(&m.to_string(), &trace, &env, limit)?;
+            let own = self.own_parts(m)?;
+            let same = |outs: &[(String, PathBuf)]| {
+                let part = |p: &Part| {
+                    let out = outs.iter().find(|(name, _)| name == p.ext())?;
+                    out.1.is_file().then(|| (*p, out.1.clone()))
+                };
+                let theirs: Vec<(Part, PathBuf)> = Part::DATA.iter().filter_map(part).collect();
+                let same = slean_oracle::olean_store::equivalent_parts(&theirs, &own);
+                Ok::<_, String>(same.ok().map(drop))
+            };
+            let scratch = self.scratch.join("again");
+            let lean = self.reference.bin("lean");
+            let found = slean_oracle::modules::reference_writes(&lean, &task, &scratch, &same)?;
+            if let Some((times, ())) = found {
+                println!(
+                    "mathlib-edit-check: {m}: stock Lean writes it in more than one way, slean's after {times} more compiles (spec 040 FR120)"
+                );
+            }
+            Ok(found.is_some())
+        };
         let threads = slean_base::concurrency::budget().min(modules.len()).max(1);
-        let mut wrong: Vec<String> = std::thread::scope(|s| {
+        let mut wrong: Vec<(Name, String)> = std::thread::scope(|s| {
             let workers: Vec<_> = (0..threads)
                 .map(|_| {
                     s.spawn(|| {
@@ -440,7 +466,7 @@ impl Check {
                             if let Err(e) = one(m)
                                 && !known(m, &e)
                             {
-                                wrong.push(format!("{m}: {e}"));
+                                wrong.push((m.clone(), e));
                             }
                         }
                         wrong
@@ -449,14 +475,23 @@ impl Check {
                 .collect();
             workers
                 .into_iter()
-                .flat_map(|w| {
-                    w.join()
-                        .unwrap_or_else(|_| vec!["a comparison panicked".into()])
-                })
+                .flat_map(|w| w.join().expect("a comparison panicked"))
                 .collect()
         });
         wrong.sort();
+        // (a few of them only: where many differ, it's by something of slean's)
+        if wrong.len() <= slean_oracle::modules::MODULES {
+            wrong.retain(|(m, _)| {
+                !varies(m).unwrap_or_else(|e| {
+                    println!("mathlib-edit-check: {m}: {e}");
+                    false
+                })
+            });
+        }
         wrong
+            .into_iter()
+            .map(|(m, why)| format!("{m}: {why}"))
+            .collect()
     }
 
     /// The `.olean` parts `module` has in slean's workspace, wherever it is held, as files.

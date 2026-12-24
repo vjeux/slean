@@ -2496,6 +2496,7 @@ slean-olean-abi	reader::shared	S	lock	immutable	the regions this process read, b
 slean-olean-abi	reader::validated	V	lock	immutable	the validated regions by where their bytes are, which stay: the same validation whatever ran before
 slean-olean-abi	validate	LAST	thread-local	thread	a buffer that this thread's walks of files read into, holding nothing between uses
 slean-oracle	corpus::cmd_dir	PRUNED	once	subprocess-only	prunes the oracle's command directory once, in the oracle's own process (a test tool; no session runs there)
+slean-oracle	modules::the_reference_writes_it_too	ASKED	lock	subprocess-only	how many modules this run asked stock Lean again for, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	olean_store	DIR	once	subprocess-only	the oracle's store directory, set once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	HELPER_READY	atomic	subprocess-only	whether the oracle's binary acts as its exec helper, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	RUNNING	lock	subprocess-only	the process groups the oracle runs, in the oracle's own process (a test tool; no session runs there)
