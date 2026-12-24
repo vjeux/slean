@@ -57,7 +57,12 @@ const TOOLS: [(&str, fn() -> i32, &[&str]); 8] = [
         tools::leanexport::main,
         &["Lake", "LakeMain", "LeanChecker"],
     ),
-    ("leanchecker", tools::leanchecker::main, &["LakeMain"]),
+    // (Lake's too, whose modules it initializes: [`tools::leanchecker`])
+    (
+        "leanchecker",
+        tools::leanchecker::main,
+        &["Lake", "LakeMain"],
+    ),
     ("leanir", slean_frontend::leanir::main, LEAN_HIDES),
     ("leantar", tools::leantar::main, LEAN_HIDES),
 ];

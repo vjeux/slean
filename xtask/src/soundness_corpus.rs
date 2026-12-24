@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 pub(crate) struct ToolchainBins {
     pub(crate) lean: PathBuf,
     leanchecker: PathBuf,
-    lib_dir: Option<PathBuf>,
+    pub(crate) lib_dir: Option<PathBuf>,
 }
 
 /// Whether the package `dir` cannot pass with the toolchain `slean`, whose library is a pack for each module

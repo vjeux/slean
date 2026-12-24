@@ -1,0 +1,11 @@
+# Proofs that nothing has checked but `leanchecker`, of what one of Lake's functions computes: before v4.35.0 the kernel has a rule that
+# runs a constant's code (`Lean.reduceBool`). A function's code is what its definition says.
+name = "a_checker"
+defaultTargets = ["Says"]
+
+[[lean_lib]]
+name = "Says"
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckSays", "ReplayRight", "ReplayWrong"]

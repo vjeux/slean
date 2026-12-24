@@ -767,6 +767,29 @@ impl Library {
         intern(&self.env.owned(i, f))
     }
 
+    /// Runs what initializes `m` for `phase` in C, a module that one in memory imports and that's none of the libraries', where nothing did:
+    /// `Init`, `Std` and `Lean` were initialized as the process began, and a package that this tool hides was not, Lake's in `lean`. From
+    /// then on its initializers are found (`runModInit`), as in stock Lean, which has loaded Lake's library with any precompiled one.
+    fn initialize_a_tools(&self, m: &Name, phase: IrPhases) -> Result<(), Failed> {
+        let initializer = crate::name::module_init_fn_name(m, None, phase);
+        let is_a_tools = abi::is_a_tools(&initializer) || abi::is_hidden(&initializer);
+        if !is_a_tools || self.env.core_initializes(m)?.is_none() {
+            return Ok(());
+        }
+        // (in Lake's process it's Lake's own, and was initialized in Lake's session: spec 044 FR45)
+        if let Some(hooks) = abi::session_hooks() {
+            (hooks.own_process)("a module of Lake's", "loads a library that imports Lake")?;
+        }
+        abi::reveal_package_of(m);
+        abi::note_initializers_changed();
+        let f = abi::lookup_initializer(&initializer);
+        if f.is_null() {
+            return Err(format!("the module `{m}` of Lean's library isn't initialized").into());
+        }
+        // SAFETY: a module's initializer, of slean's own program.
+        unsafe { abi::initialize(f) }.map_err(Failed::Io)
+    }
+
     /// The C function that initializes module `i` for `phase` (`EmitC.emitInitFn`,
     /// `emitLegacyInitFn`): what it does, once in a session. One of the module system has three: one
     /// for each phase, and the one that a module outside it, or a plugin's loading, calls, which
@@ -786,9 +809,9 @@ impl Library {
                 _ if *meta != (phase == IrPhases::Comptime) => continue,
                 _ => IrPhases::Runtime,
             };
-            // (Lean's own library is initialized)
-            if let Some(import) = self.env.place(import) {
-                self.initialize(loaded, import, wanted)?;
+            match self.env.place(import) {
+                Some(import) => self.initialize(loaded, import, wanted)?,
+                None => self.initialize_a_tools(import, wanted)?,
             }
         }
         if is_module && phase == IrPhases::All {

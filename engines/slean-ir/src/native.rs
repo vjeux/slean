@@ -147,6 +147,11 @@ pub fn c_function(d: &Signature, names: Option<Owner>) -> Option<(&str, At)> {
         Some(Owner::Library) => of_library(symbol),
         _ => abi::lookup_native(symbol),
     };
+    // spec 002 FR36: a function of a package that this tool hides runs as its definition says, by whatever name it's called
+    let p = match abi::is_a_tools(symbol) && abi::is_own(p) {
+        true => crate::jit::plugin::definition(symbol).unwrap_or(0) as *mut c_void,
+        false => p,
+    };
     (!p.is_null()).then_some((symbol, At::Here(p)))
 }
 

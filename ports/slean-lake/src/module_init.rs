@@ -16,6 +16,9 @@ lean_obj::lean_module_init! {
             "Lake.Version",
         ];
     }
+    "Lake.All" {
+        imports ["Lake", "Lake.CLI", "Lake.Load"];
+    }
     "Lake.Build" {
         imports [
             "Lake.Build.Actions",
@@ -350,6 +353,15 @@ lean_obj::lean_module_init! {
             exported l_Lake_MTime_instLE,
             exported l_Lake_MTime_instNilTrace,
             exported l_Lake_BuildTrace_instNilTrace,
+        ];
+    }
+    "Lake.CLI" {
+        imports [
+            "Lake.CLI.Actions",
+            "Lake.CLI.Build",
+            "Lake.CLI.Help",
+            "Lake.CLI.Init",
+            "Lake.CLI.Main",
         ];
     }
     "Lake.CLI.Actions" {
@@ -1038,6 +1050,16 @@ lean_obj::lean_module_init! {
             exported l_Lake_DSL_instToExprInputVer,
             builtin l___private_Lake_DSL_VerLit_0__Lake_DSL_elabEvalVersion___regBuiltin___private_Lake_DSL_VerLit_0__Lake_DSL_elabEvalVersion__1 "_private.Lake.DSL.VerLit.0.Lake.DSL.elabEvalVersion" Declare,
             builtin l___private_Lake_DSL_VerLit_0__Lake_DSL_expandVerLit___regBuiltin___private_Lake_DSL_VerLit_0__Lake_DSL_expandVerLit__1 "_private.Lake.DSL.VerLit.0.Lake.DSL.expandVerLit" Declare,
+        ];
+    }
+    "Lake.Load" {
+        imports [
+            "Lake.Load.Config",
+            "Lake.Load.Lean",
+            "Lake.Load.Materialize",
+            "Lake.Load.Package",
+            "Lake.Load.Resolve",
+            "Lake.Load.Workspace",
         ];
     }
     "Lake.Load.Config" {
