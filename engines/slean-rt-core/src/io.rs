@@ -1137,7 +1137,7 @@ impl<'a> Stream<'a> {
         }
         #[cfg(windows)]
         {
-            use windows_sys::Win32::Foundation::GetLastError;
+            use windows_sys::Win32::Foundation::{ERROR_NOT_LOCKED, GetLastError};
             use windows_sys::Win32::Storage::FileSystem::UnlockFileEx;
             use windows_sys::Win32::System::IO::OVERLAPPED;
             // SAFETY: an unlock request on the open stream's OS handle, with a zeroed `OVERLAPPED`
@@ -1146,9 +1146,12 @@ impl<'a> Stream<'a> {
                 let raw = _get_osfhandle(self.fd());
                 let mut ov: OVERLAPPED = core::mem::zeroed();
                 if UnlockFileEx(raw as _, 0, u32::MAX, u32::MAX, &mut ov) != 0 {
-                    Ok(())
-                } else {
-                    Err(win32_to_errno(GetLastError()))
+                    return Ok(());
+                }
+                match GetLastError() {
+                    // (as `flock`, which has nothing to say of it)
+                    ERROR_NOT_LOCKED => Ok(()),
+                    e => Err(win32_to_errno(e)),
                 }
             }
         }
@@ -1156,8 +1159,19 @@ impl<'a> Stream<'a> {
 
     /// Whether it is a terminal.
     fn is_tty(self) -> bool {
+        #[cfg(unix)]
         // SAFETY: a query on the open stream's descriptor.
-        unsafe { libc::isatty(self.fd()) != 0 }
+        unsafe {
+            libc::isatty(self.fd()) != 0
+        }
+        // (`isatty` there says so of every device, as of `NUL`: Lean asks whether it's a console)
+        #[cfg(windows)]
+        // SAFETY: a query on the open stream's OS handle, into a number of this frame.
+        unsafe {
+            let mut mode = 0;
+            let console = _get_osfhandle(self.fd());
+            windows_sys::Win32::System::Console::GetConsoleMode(console as _, &mut mode) != 0
+        }
     }
 
     /// Its buffered output written (`fflush`).
@@ -1659,6 +1673,10 @@ pub fn lean_io_app_path() -> Owned {
     match exe {
         Ok(p) => {
             let p = program_path(p);
+            #[cfg(windows)]
+            let p = std::path::PathBuf::from(slean_base::toolchain::as_lean_names(
+                &p.to_string_lossy(),
+            ));
             seen.is(|| Event::AppPath {
                 path: Some(p.as_os_str().as_encoded_bytes()),
             });
@@ -1876,10 +1894,9 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
         Ok(real) => {
             // Windows: without the verbatim prefix `canonicalize` adds
             #[cfg(windows)]
-            let real = {
-                let s = real.to_string_lossy().into_owned();
-                std::path::PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
-            };
+            let real = std::path::PathBuf::from(slean_base::toolchain::as_lean_names(
+                &real.to_string_lossy(),
+            ));
             seen.is(|| Event::RealPath {
                 path: name.str_bytes().unwrap_or_default(),
                 real: Some(real.as_os_str().as_encoded_bytes()),
@@ -1958,6 +1975,47 @@ fn filetime_to_unix(ft_100ns: u64) -> (i64, i64) {
     (sec, nsec)
 }
 
+/// libuv's `uv_fs_unlink` there: the file goes though it's read-only, and so does a link to a directory, but no directory.
+#[cfg(windows)]
+fn remove_as_unlink(path: &std::path::Path) -> std::io::Result<()> {
+    use std::os::windows::fs::{FileTypeExt as _, MetadataExt as _};
+    use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_READONLY;
+    let md = std::fs::symlink_metadata(path)?;
+    if md.file_type().is_symlink_dir() {
+        return std::fs::remove_dir(path);
+    }
+    if md.is_file() && md.file_attributes() & FILE_ATTRIBUTE_READONLY != 0 {
+        let mut may = md.permissions();
+        may.set_readonly(false);
+        std::fs::set_permissions(path, may)?;
+    }
+    std::fs::remove_file(path)
+}
+
+/// `std::fs::metadata` of the file at `path`, and how many names it has: of one opening, by which `std` asks, too.
+#[cfg(windows)]
+fn metadata_and_names(path: &std::path::Path) -> std::io::Result<(std::fs::Metadata, u64)> {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, GetFileInformationByHandle,
+    };
+    // (for its attributes alone, which every user may read, and a directory's too)
+    let mut how = std::fs::OpenOptions::new();
+    let opened = how.access_mode(0).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    let Ok(file) = opened.open(path) else {
+        // (one that nobody else may open: `std` asks its directory)
+        return std::fs::metadata(path).map(|md| (md, 1));
+    };
+    let mut of = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the file is open for the call, which writes the structure that it's given.
+    let names = match unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut of) } {
+        0 => 1,
+        _ => u64::from(of.nNumberOfLinks),
+    };
+    Ok((file.metadata()?, names))
+}
+
 /// `IO.FS.Metadata` of `filename`: accessed, modified, byteSize, (nlink), type; following a symbolic
 /// link (`stat`) or not (`lstat`), as std's `metadata` and `symlink_metadata`.
 fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outside) -> Owned {
@@ -1968,10 +2026,17 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
             return e;
         }
     };
-    let md = if follow {
-        std::fs::metadata(path.as_ref())
-    } else {
-        std::fs::symlink_metadata(path.as_ref())
+    #[cfg(windows)]
+    let mut names = 1;
+    let md = match follow {
+        #[cfg(windows)]
+        true => metadata_and_names(path.as_ref()).map(|(md, its)| {
+            names = its;
+            md
+        }),
+        #[cfg(not(windows))]
+        true => std::fs::metadata(path.as_ref()),
+        false => std::fs::symlink_metadata(path.as_ref()),
     };
     let name = filename.str_bytes().unwrap_or_default();
     let stat = |stamp| Event::Stat {
@@ -2000,7 +2065,7 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
             #[cfg(windows)]
             let (a, nlink) = {
                 use std::os::windows::fs::MetadataExt;
-                (filetime_to_unix(md.last_access_time()), 1u64)
+                (filetime_to_unix(md.last_access_time()), names)
             };
             let (s, ns) = FileId::of(&md).written_at();
             let m = (s, i64::from(ns));
@@ -2383,18 +2448,6 @@ pub fn lean_io_create_tempdir() -> Owned {
     }
 }
 
-/// Removes the file or link `p`. (`DeleteFileW` refuses a link to a directory and a junction, spec 010 FR94.)
-fn unlink(p: &std::path::Path) -> std::io::Result<()> {
-    #[cfg(windows)]
-    {
-        use std::os::windows::fs::FileTypeExt as _;
-        if std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_symlink_dir()) {
-            return std::fs::remove_dir(p);
-        }
-    }
-    std::fs::remove_file(p)
-}
-
 #[abi(frame)]
 pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
@@ -2406,7 +2459,10 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
         Err(e) => return e,
     };
     crate::runs::effect_on(p.as_ref());
-    let r = unlink(p.as_ref());
+    #[cfg(windows)]
+    let r = remove_as_unlink(p.as_ref());
+    #[cfg(not(windows))]
+    let r = std::fs::remove_file(p.as_ref());
     saw_change(seen, "remove", filename, Some(&*p), &r);
     match r {
         Ok(()) => Owned::io_unit(),

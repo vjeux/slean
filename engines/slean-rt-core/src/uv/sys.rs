@@ -842,9 +842,30 @@ mod win_imp {
         -win32_to_errno(e.raw_os_error().unwrap_or(0) as u32)
     }
 
+    /// libuv's `uv_os_getppid` there: what the kernel says of this process, all ones where it says nothing.
     pub fn getppid() -> u64 {
-        // Windows has no direct POSIX `getppid()`; libuv uses `NtQueryInformationProcess` or 0.
-        0
+        use windows_sys::Wdk::System::Threading::{
+            NtQueryInformationProcess, ProcessBasicInformation,
+        };
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, PROCESS_BASIC_INFORMATION};
+        let mut of = PROCESS_BASIC_INFORMATION::default();
+        // fits: a structure of 48 bytes
+        let size = size_of_val(&of) as u32;
+        // SAFETY: the kernel writes at most `size` bytes to `of`, which has them.
+        let status = unsafe {
+            NtQueryInformationProcess(
+                GetCurrentProcess(),
+                ProcessBasicInformation,
+                (&raw mut of).cast(),
+                size,
+                core::ptr::null_mut(),
+            )
+        };
+        match status >= 0 {
+            // (a process's number has 32 bits)
+            true => of.InheritedFromUniqueProcessId as u32 as u64,
+            false => u64::MAX,
+        }
     }
 
     pub fn cwd() -> Result<Vec<u8>, c_int> {

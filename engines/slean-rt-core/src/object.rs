@@ -333,8 +333,9 @@ fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
     if PANIC_MESSAGES.load(Ordering::Relaxed) {
         crate::observe::outside();
         panic_eprintln(msg, force_stderr);
-        let bt = slean_base::env::LEAN_BACKTRACE.get();
-        if bt.as_deref() != Some(std::ffi::OsStr::new("0")) {
+        // (elsewhere, on Windows, object.cpp has a panic print its message alone)
+        #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+        if slean_base::env::LEAN_BACKTRACE.get().as_deref() != Some(std::ffi::OsStr::new("0")) {
             panic_eprintln(b"backtrace:", force_stderr);
             print_backtrace(force_stderr);
         }

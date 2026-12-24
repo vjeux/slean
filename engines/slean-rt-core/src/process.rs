@@ -721,6 +721,24 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
     }
 }
 
+/// A program that Windows couldn't start, as Lean's `spawn` reports it there: the system's number for it, and its words.
+#[cfg(windows)]
+fn not_started(e: &std::io::Error) -> Owned {
+    use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_INVALID_PARAMETER};
+    // (what `Command` itself finds wrong before it asks the system has no number: no such program, or none named)
+    let code = e.raw_os_error().map_or_else(
+        || match e.kind() {
+            std::io::ErrorKind::InvalidInput => ERROR_INVALID_PARAMETER,
+            _ => ERROR_FILE_NOT_FOUND,
+        },
+        |code| code as u32,
+    );
+    let said = std::io::Error::from_raw_os_error(code as i32).to_string();
+    let words = said.strip_suffix(&format!(" (os error {code})"));
+    let words = crate::frame::OwnedString::new(words.unwrap_or(&said).as_bytes());
+    Owned::io_error(crate::io::lean_mk_io_error_other_error(code, words))
+}
+
 #[cfg(windows)]
 fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
     // (no plan is kept on Windows, spec 031 FR106)
@@ -795,11 +813,7 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
         }
         let mut child = match c.spawn() {
             Ok(ch) => ch,
-            Err(e) => {
-                return Err(crate::io::win32_to_errno(
-                    e.raw_os_error().unwrap_or(2) as u32
-                ));
-            }
+            Err(e) => return Ok(not_started(&e)),
         };
         let wrap_pipe = |raw: *mut core::ffi::c_void, mode: &core::ffi::CStr| -> lean_obj_res {
             let fd = _open_osfhandle(raw as isize, O_BINARY);
