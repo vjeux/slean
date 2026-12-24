@@ -12,7 +12,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::core::{ForInStep, ForInStepView, Sum, SumView};
-use lean_types::init::prelude::Monad;
+use lean_types::init::prelude::{Except, ExceptView, Monad};
 use lean_types::prelude::*;
 use slean_init::core_data::init::data::array::basic::array_for_in_prime_unsafe;
 
@@ -115,6 +115,28 @@ impl Dict {
         };
         self.bind
             .apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+    }
+
+    /// `return v` inside of a `try`. Where Lean's `do` has a `return` in a `try` or its handler, both hand on an `Except` (`EarlyReturnT`):
+    /// `.error v` for what's returned, `.ok v` ([`Dict::falls_through`]) where the block ends without. [`Dict::after_try`] takes either.
+    pub fn returns(&self, v: Obj) -> Obj {
+        self.pure(Except::<Obj, Obj>::error(v).into_obj())
+    }
+
+    /// The end of a `try` or its handler with the value `v`, where another way out of them is a `return` ([`Dict::returns`]).
+    pub fn falls_through(&self, v: Obj) -> Obj {
+        self.pure(Except::<Obj, Obj>::ok(v).into_obj())
+    }
+
+    /// What comes after the `try` `x` with a `return` in it, where nothing else does: the value of either way out (`EarlyReturn.runK`).
+    pub fn after_try(&self, x: Obj) -> Obj {
+        self.bind_with(x, vec![self.inst()], |c, e| {
+            let e = Except::<Obj, Obj>::from_obj(e);
+            Dict::of(&c[0]).pure(match e.view() {
+                ExceptView::Error { a0 } | ExceptView::Ok { a0 } => a0.clone(),
+                ExceptView::_Phantom(..) => unreachable!(),
+            })
+        })
     }
 
     /// `step x; step y; …` for `xs` from the `i`th on (there is one): each bound to the next, the last one as it is.
