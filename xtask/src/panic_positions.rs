@@ -522,10 +522,10 @@ fn classify(arg: &[Tok]) -> Arg {
     }
 }
 
-/// A Lean declaration's name as a port writes it.
+/// A Lean declaration's name as a port writes it, or its last part alone, where a helper puts
+/// what's before it.
 fn is_decl_name(s: &str) -> bool {
-    s.contains('.')
-        && !s.ends_with('.')
+    !s.ends_with('.')
         && !s.contains(char::is_whitespace)
         && s.starts_with(|c: char| c.is_alphabetic() || c == '_')
 }
@@ -928,8 +928,7 @@ fn helper_site(h: &Helper, args: &[Vec<Tok>]) -> Option<Site> {
         .iter()
         .map(text)
         .collect::<Option<String>>()
-        // (the helper may put what's before the last part itself)
-        .filter(|d| is_decl_name(&format!("M.{d}")))?;
+        .filter(|d| is_decl_name(d))?;
     let msg = h
         .msg
         .as_ref()
@@ -1492,6 +1491,7 @@ fn f() {
     let b = format!("PANIC at {decl} Lean.CoreM:{line}:{col}: {msg}");
     panic_at(x, "Lean.Compiler.LCNF.collectType", MODULE, 1126, 9, "unreachable");
     core_panic(unit(), "Lean.recordExtGenAccess", 969, 13, &msg);
+    panic_with_pos(default, "Init.GetElem", "outOfBounds", 18, 2, msg);
     mk_panic_message_with_decl(&LString::new("Init.Data.String.Basic"), &LString::new("String.fromUTF8!"), Nat::small(193), Nat::small(46), &m);
 }
 "#;
@@ -1516,6 +1516,7 @@ fn f() {
                     969,
                     13
                 ),
+                ("outOfBounds".into(), "Init.GetElem".into(), 18, 2),
                 (
                     "String.fromUTF8!".into(),
                     "Init.Data.String.Basic".into(),
@@ -1569,8 +1570,8 @@ fn f() {
     /// spec 036 FR10: a helper (its body fixes the module, its callers pass the line and column)
     /// makes its callers' literals positions: a recognized call in its body, a `format!` literal
     /// (named or positional), another helper (fixing the declaration on the way), in its own file
-    /// or another one. A helper's column fixed in its body, a method, and a same-named function
-    /// of the calling file are not followed.
+    /// or another one. A name's last part alone is a declaration there. A helper's column fixed in
+    /// its body, a method, and a same-named function of the calling file are not followed.
     #[test]
     fn helpers_make_their_callers_positions() {
         let lib = r#"
@@ -1607,6 +1608,9 @@ const SIMP: &str = "Lean.Meta.Sym.Simp.App";
 fn unreachable_private(decl: &str, line: u32, col: u32) -> String {
     format!("PANIC at {PRIVATE}{decl} {SIMP}:{line}:{col}: unreachable code has been reached")
 }
+fn out_of_bounds(line: u32, col: u32) -> Code {
+    panic_at(Code::default(), "outOfBounds", "Init.GetElem", line, col, "index out of bounds")
+}
 fn column_fixed(decl: &str, line: usize) -> Expr {
     expr_panic(decl, line, 15, "x")
 }
@@ -1619,6 +1623,9 @@ fn g() {
     unreachable_private("simpAppArgRange.visit", 513, 11);
     column_fixed("Lean.Expr.bindingBody!", 99);
     x.expr_panic("Lean.Expr.foo", 1, 2, "m");
+    unreachable_code("processConstructor", 611, 35);
+    unreachable_code("no name of a declaration", 5, 6);
+    out_of_bounds(18, 2);
 }
 fn twin_helper(decl: &str, line: u32, col: u32) {
     core_assert(decl, line, col)
@@ -1694,6 +1701,14 @@ fn d() {
                     11,
                     "unreachable code has been reached"
                 ),
+                site(
+                    "processConstructor",
+                    "Lean.Compiler.LCNF.ExplicitBoxing",
+                    611,
+                    35,
+                    "unreachable code has been reached"
+                ),
+                site("outOfBounds", "Init.GetElem", 18, 2, "index out of bounds"),
                 site(
                     "Lean.PrettyPrinter.Delaborator.delabAppMatch",
                     "Lean.PrettyPrinter.Delaborator.Builtins",
