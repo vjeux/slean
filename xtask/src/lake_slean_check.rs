@@ -8685,7 +8685,8 @@ def main : IO Unit :=
     const DECLARED: &str = "Lean's compiler made a function of that name for `";
     const NAMED: &str = "cannot tell which function `";
     let programs: &[(&str, &str, &str, &str)] = &[
-        ("beside it", helper, "", NAMED),
+        // (`main` calls `A.f` and names no `A.f._redArg`, spec 015 FR96: the link says it, as stock Lake's)
+        ("beside it", helper, "", ""),
         ("importing it", &format!("import A\n{helper}"), "", DECLARED),
         (
             "importing it from another package",
@@ -8693,7 +8694,7 @@ def main : IO Unit :=
             "A",
             DECLARED,
         ),
-        ("beside it in another package", helper, "B", NAMED),
+        ("beside it in another package", helper, "B", ""),
         (
             "a boxed version",
             "def A.w._boxed (n : UInt8) : UInt8 := 77\n",

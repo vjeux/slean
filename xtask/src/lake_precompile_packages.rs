@@ -4,6 +4,7 @@
 
 use crate::lake_precompile_check::{Outcome, copy_tree, run_in};
 use crate::lake_slean_check::OpenRepl;
+use slean_oracle::corpora::derived::version;
 use std::path::Path;
 
 /// The packages with a file that is elaborated in steps too ([`in_steps`]), and an edit of it. A file that loads a
@@ -28,9 +29,9 @@ const SAVED_STATE: &str = "saved_state";
 /// The variables of a run.
 type Vars<'a> = &'a [(&'a str, &'a Path)];
 
-/// The libraries of the package in `dir` that stock Lake builds, on a line `# stock Lean builds: …` of its `lakefile.toml`:
-/// modules that slean compiles with an error, a function of theirs being one of two of its name (spec 015 FR92), and runs
-/// with one.
+/// The libraries of the package in `dir` that stock Lake builds, on lines `# stock Lean builds: …` of its `lakefile.toml`, or
+/// `# stock Lean builds from 4.36.0: …`: modules that slean compiles with an error, a function of theirs being one of two of
+/// its name (spec 015 FR92), or otherwise, where a body that stock Lean inlines names other functions there (FR96).
 fn built_by_stock(dir: &Path) -> Result<Vec<String>, String> {
     let file = dir.join("lakefile.toml");
     let text = match std::fs::read_to_string(&file) {
@@ -38,9 +39,24 @@ fn built_by_stock(dir: &Path) -> Result<Vec<String>, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         text => text.map_err(|e| format!("{}: {e}", file.display()))?,
     };
-    let named = (text.lines()).filter_map(|l| l.strip_prefix("# stock Lean builds: "));
-    let named = named.flat_map(str::split_whitespace).map(String::from);
-    Ok(named.collect())
+    let mut named = Vec::new();
+    for line in text.lines() {
+        let Some((from, libraries)) = line
+            .strip_prefix("# stock Lean builds")
+            .and_then(|l| l.split_once(": "))
+        else {
+            continue;
+        };
+        let is_on = from.is_empty() || {
+            let (from, _) = (from.strip_prefix(" from ").and_then(version))
+                .ok_or_else(|| format!("{}: `{line}`", file.display()))?;
+            version(slean_base::lean_release::VERSION).is_some_and(|(this, _)| from <= this)
+        };
+        if is_on {
+            named.extend(libraries.split_whitespace().map(String::from));
+        }
+    }
+    Ok(named)
 }
 
 /// Builds each package under `packages` with `lake`, each in a directory of its own under `scratch`, after stock Lake
@@ -86,7 +102,7 @@ pub fn check(
                     in_steps(&dir, lake, &vars, file, edit, package == SAVED_STATE)?;
                 }
             }
-            from_a_lean_on(&dir, lake, &vars)?;
+            from_a_lean_on(&dir, lake, old, &vars)?;
             fails(&dir, lake, old, &vars)?;
             match &*name {
                 "c_among_pure" => gone(&dir, lake, &vars),
@@ -189,8 +205,8 @@ fn gone(_dir: &Path, _lake: &Path, _vars: Vars<'_>) -> Result<(), String> {
 
 /// The modules of the package `dir` that build from some Lean on, which `-- min-lean: X.Y.Z (why)`, their first line, says, and
 /// which are in no default target: they build where slean is for one as new.
-fn from_a_lean_on(dir: &Path, lake: &Path, vars: Vars<'_>) -> Result<(), String> {
-    use slean_oracle::corpora::derived::{min_lean, version};
+fn from_a_lean_on(dir: &Path, lake: &Path, old: &[&str], vars: Vars<'_>) -> Result<(), String> {
+    use slean_oracle::corpora::derived::min_lean;
     let this = slean_base::lean_release::VERSION;
     let (now, _) = version(this).ok_or("no version of Lean")?;
     let files = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -209,7 +225,8 @@ fn from_a_lean_on(dir: &Path, lake: &Path, vars: Vars<'_>) -> Result<(), String>
             println!(" 0. {module:<22} not on Lean {this}");
             continue;
         }
-        let o = run_in(dir, lake, &["build", &module], vars)?;
+        let args: Vec<&str> = [&["build", &*module], old].concat();
+        let o = run_in(dir, lake, &args, vars)?;
         if o.code != 0 {
             return Err(format!("{module}: exit {}:\n{}{}", o.code, o.out, o.err));
         }

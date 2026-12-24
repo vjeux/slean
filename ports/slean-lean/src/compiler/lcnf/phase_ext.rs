@@ -5,6 +5,7 @@
 //! EnvExtension port keys `getState`) and does the extension access itself with recording off, so
 //! the whole-extension access underneath is not recorded.
 
+use super::names_here::Here;
 use crate::compiler_ir::compiler::two_of_a_name;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
@@ -78,7 +79,7 @@ fn decl_name(decl: &Decl) -> &Name {
 }
 
 /// A name as a Rust hash-map key (Lean's `Hashable Name` and `BEq Name`).
-struct NKey(Name);
+pub(super) struct NKey(pub(super) Name);
 
 impl PartialEq for NKey {
     fn eq(&self, other: &Self) -> bool {
@@ -110,6 +111,8 @@ enum Imported {
 #[derive(Default)]
 struct ImportedCache {
     map: slean_base::hash::table::FxHashMap<(usize, usize, NKey), Imported>,
+    /// What was asked of the modules that each header lists.
+    here: slean_base::hash::table::FxHashMap<usize, Here>,
     /// The headers the keys name, kept alive so that no other header reuses an address.
     headers: Vec<Obj>,
 }
@@ -135,17 +138,55 @@ fn release_imported_cache() {
     drop(old);
 }
 
+/// `f` of what was asked of `env`'s modules ([`Here`]), which is kept for the header.
+pub(super) fn with_here<R>(env: &LeanEnvironment, f: impl FnOnce(&mut Here) -> R) -> R {
+    use lean_types::lean::environment::{
+        KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
+    };
+    let header = env.base().private().header().as_obj();
+    // (out of the cache for the call, which reads the environment)
+    let known = IMPORTED.with_fresh(|c| c.borrow_mut().get_mut()?.here.remove(&header.addr()));
+    let mut here = known.unwrap_or_else(|| Here::of(env));
+    let r = f(&mut here);
+    in_cache(header, |c| c.here.insert(header.addr(), here));
+    r
+}
+
+/// `f` of this thread's [`IMPORTED`] cache, which holds `header` from now on.
+fn in_cache<R>(header: &Obj, f: impl FnOnce(&mut ImportedCache) -> R) -> Option<R> {
+    static IDLE: crate::sync::Once = crate::sync::Once::new();
+    IDLE.call_once(|| slean_rt::task::on_worker_idle(release_imported_cache));
+    let (r, stale) = IMPORTED.with_fresh(|c| {
+        let mut c = c.borrow_mut();
+        let stale = c
+            .current()
+            .is_none()
+            .then(|| c.replace(ImportedCache::default()));
+        let r = c.get_mut().map(|c| {
+            if !c.headers.iter().any(|x| x.ptr_eq(header)) {
+                c.headers.push(header.clone());
+            }
+            f(c)
+        });
+        (r, stale)
+    });
+    // an empty or forgotten cache, dropped outside the borrow
+    drop(stale);
+    r
+}
+
 /// `findExtEntry? env ext declName findAtSorted? (·.find?)` (Basic.lean) for a `DeclExt` or
 /// `SigExt`, natively: the imported entry from its module's IR entries, else its module's entries
 /// (sorted by name: `binSearch` with `Name.quickLt`), else the local state's `PersistentHashMap`,
 /// always read. Imported lookups are cached ([`IMPORTED`]). The caller runs it unrecorded and
-/// records the key, as with the original. spec 015 FR92: with `one`, none for a name that two imported functions have
+/// records the key, as with the original. For functions, `body` ([`Here::body`]) leaves their bodies out that don't mean the
+/// same for the file; and spec 015 FR92: none is found for a name that two imported functions have
 /// ([`two_of_a_name::imported`]): neither is inlined, so the code that is made of a call has the name, and is refused.
 fn find_entry_native<T: Value>(
     env: &LeanEnvironment,
     ext: &Obj,
     n: &Name,
-    one: bool,
+    body: Option<fn(&mut Here, &LeanEnvironment, usize, T) -> T>,
     find_sorted: impl Fn(&lean_obj::LArray<T>, Name) -> LOption<T>,
 ) -> LOption<T> {
     use lean_types::lean::environment::{
@@ -165,7 +206,7 @@ fn find_entry_native<T: Value>(
         None => {
             let i = match crate::env::environment::get_module_idx_for_q(env, n).get() {
                 None => Imported::No,
-                Some(_) if one && two_of_a_name::imported(env, n).is_some() => {
+                Some(_) if body.is_some() && two_of_a_name::imported(env, n).is_some() => {
                     Imported::Entry(None)
                 }
                 Some(idx) => {
@@ -182,7 +223,7 @@ fn find_entry_native<T: Value>(
                         env,
                         idx,
                     ));
-                    Imported::Entry(e.or_else(|| {
+                    let e = e.or_else(|| {
                         one(crate::env::environment::imported_module_entries(
                             inst.clone(),
                             pext,
@@ -190,27 +231,18 @@ fn find_entry_native<T: Value>(
                             idx,
                             environment::OLeanLevel::Exported,
                         ))
-                    }))
+                    });
+                    let from = idx.to_u64().map(|i| i as usize);
+                    Imported::Entry(match (e, body, from) {
+                        (Some(e), Some(body), Some(from)) => {
+                            let its = |here: &mut Here| body(here, env, from, T::from_obj(e));
+                            Some(with_here(env, its).into_obj())
+                        }
+                        (e, ..) => e,
+                    })
                 }
             };
-            let stale = IMPORTED.with_fresh(|c| {
-                static IDLE: crate::sync::Once = crate::sync::Once::new();
-                IDLE.call_once(|| slean_rt::task::on_worker_idle(release_imported_cache));
-                let mut c = c.borrow_mut();
-                let stale = c
-                    .current()
-                    .is_none()
-                    .then(|| c.replace(ImportedCache::default()));
-                if let Some(c) = c.get_mut() {
-                    if !c.headers.iter().any(|x| x.ptr_eq(header)) {
-                        c.headers.push(header.clone());
-                    }
-                    c.map.insert(key, i.clone());
-                }
-                stale
-            });
-            // an empty or forgotten cache, dropped outside the borrow
-            drop(stale);
+            in_cache(header, |c| c.map.insert(key, i.clone()));
             i
         }
     };
@@ -238,7 +270,7 @@ pub fn get_decl_core(
 ) -> LOption<Decl> {
     let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
     let found = unrecorded(|| {
-        find_entry_native(&env, ext, &decl_name, true, |xs, k| {
+        find_entry_native(&env, ext, &decl_name, Some(Here::body), |xs, k| {
             find_decl_at_sorted_q(pu, xs, k)
         })
     });
@@ -257,7 +289,7 @@ pub fn get_sig_core(
 ) -> LOption<Signature> {
     let rec = slean_record::active().then(|| (env.clone(), decl_name.clone()));
     let found = unrecorded(|| {
-        find_entry_native(&env, ext, &decl_name, false, |xs, k| {
+        find_entry_native(&env, ext, &decl_name, None, |xs, k| {
             find_sig_at_sorted_q(pu, xs, k)
         })
     });

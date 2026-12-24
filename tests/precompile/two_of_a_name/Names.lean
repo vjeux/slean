@@ -6,9 +6,6 @@ import Both
 
 /-- error: cannot tell which function `Makes.r._redArg` is: the module `Takes` declares one, and Lean's compiler made another one of that name in the module `Makes`, for `Makes.r`. Rename the one that `Takes` declares. -/
 #guard_msgs in
-def callsR (n : Nat) : Nat := Makes.r n 1
-/-- error: cannot tell which function `Makes.r._redArg` is: the module `Takes` declares one, and Lean's compiler made another one of that name in the module `Makes`, for `Makes.r`. Rename the one that `Takes` declares. -/
-#guard_msgs in
 def callsItsName (n : Nat) : Nat := Makes.r._redArg n
 /-- error: cannot tell which function `Makes.b._boxed` is: the module `Takes` declares one, and Lean's compiler made another one of that name in the module `Makes`, for `Makes.b`. Rename the one that `Takes` declares. -/
 #guard_msgs in
@@ -23,11 +20,10 @@ def callsBoth (n : Nat) : Nat := Both.r n 1
 #guard_msgs in
 def closesOverBoth (n : UInt8) : UInt8 := Both.app Both.b n
 
-/-! Nothing is proved of them. -/
-/-- cannot tell which function -/
-#guard_msgs (error, substring := true) in
-example : Makes.r 0 0 = 1 := by native_decide
-/-- cannot tell which function -/
+/-! A call of `Makes.r` names no other one: the module `Makes` says which `Makes.r._redArg` that calls. -/
+def callsR (n : Nat) : Nat := Makes.r n 1
+theorem calls_r : callsR 0 = 1 := by native_decide
+/-- evaluated that the proposition -/
 #guard_msgs (error, substring := true) in
 example : Makes.r 0 0 = 100 := by native_decide
 

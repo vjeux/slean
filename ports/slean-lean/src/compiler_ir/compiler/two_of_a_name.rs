@@ -70,7 +70,7 @@ fn shown(n: &Name) -> String {
 }
 
 /// The places of the modules that `env` imports which have the name `n`, a constant's or one of their code.
-fn places(env: &LeanEnvironment, n: &Name) -> Vec<usize> {
+pub(crate) fn places(env: &LeanEnvironment, n: &Name) -> Vec<usize> {
     let first = env_of::get_module_idx_for_q(env, n);
     let Some(first) = first.get().and_then(|i| i.to_u64()) else {
         return Vec::new();
