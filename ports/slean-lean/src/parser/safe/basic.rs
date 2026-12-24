@@ -2368,17 +2368,6 @@ pub fn any_of_fn(ps: &List<Parser>, c: &ParserContext, s: ParserState) -> Parser
 // ---------------------------------------------------------------------------------------------
 // Positions and forbidden tokens
 
-fn nat_usize(n: &Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
-}
-
-/// `(line, column)` of `c.fileMap.toPosition p`.
-fn to_position(c: &ParserContext, p: &lean_types::init::prelude::PosRaw) -> (usize, usize) {
-    use lean_types::lean::data::position::PositionApi;
-    let position = crate::data::data::position::to_position(input_of(c).file_map().clone(), p);
-    (nat_usize(position.line()), nat_usize(position.column()))
-}
-
 /// The checks of `checkColEqFn`, `checkColGeFn`, `checkColGtFn` and `checkLineEqFn`.
 #[derive(Clone, Copy)]
 enum PosCheck {
@@ -2394,16 +2383,18 @@ fn check_pos_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
+    use lean_types::lean::data::position::PositionApi;
     let Some(saved) = cacheable_of(c).saved_pos_q().get() else {
         return s;
     };
-    let (sl, sc) = to_position(c, saved);
-    let (l, col) = to_position(c, s.pos());
+    // (Compared as numbers of any size: a proof can ask about a position past every text.)
+    let place = |p| crate::data::data::position::to_position(input_of(c).file_map().clone(), p);
+    let (saved, here) = (place(saved), place(s.pos()));
     let ok = match check {
-        PosCheck::ColEq => col == sc,
-        PosCheck::ColGe => col >= sc,
-        PosCheck::ColGt => col > sc,
-        PosCheck::LineEq => l == sl,
+        PosCheck::ColEq => here.column() == saved.column(),
+        PosCheck::ColGe => here.column() >= saved.column(),
+        PosCheck::ColGt => here.column() > saved.column(),
+        PosCheck::LineEq => here.line() == saved.line(),
     };
     if ok {
         s
