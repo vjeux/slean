@@ -439,10 +439,7 @@ pub fn mk_unfold_eq(
                     let mvar_id = crate::simp::main::exports::apply_simp_result_to_target(
                         m, mvar_id, &ty, proof,
                     )?;
-                    let mvar_id = if !lean_types::externs::init::prelude::name_beq(
-                        pre_def.decl_name(),
-                        &unary_pre_def_name,
-                    ) {
+                    let mvar_id = if *pre_def.decl_name() != unary_pre_def_name {
                         crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?
                     } else {
                         mvar_id

@@ -10,11 +10,12 @@ use crate::config::lean_config::{
 };
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::Name;
+use lean_types::names;
 
 /// `Lake.defaultBuildArchive name`: `s!"{name.toString false}-{System.Platform.target}.tar.gz"`.
 #[lean_obj::lean_export("Lake.defaultBuildArchive")]
 pub fn default_build_archive(name: Name) -> LString {
-    let n = slean_init::core_data::init::data::to_string::name::name_to_string(name, false);
+    let n = LString::new(&names::unquoted(&name));
     let target = crate::build::common::PLATFORM_TARGET.get();
     LString::new(&format!("{}-{}.tar.gz", n.as_str(), target.as_str()))
 }

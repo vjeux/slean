@@ -2,38 +2,19 @@
 //! (spec 002 FR29). Init/Meta/Defs.lean's private copy (`Name.Internal.Meta.toString`) computes the
 //! same strings and calls these.
 
-use crate::core_data::init::meta::defs::{name_get_root, name_is_inaccessible_user_name};
-use crate::core_data::init::prelude::name_has_macro_scopes;
 use lean_obj::closure::Closure;
-use lean_obj::{LString, LeanLazy, Nat, Value};
-use lean_types::init::prelude::{Name, NameView};
+use lean_obj::{LString, Nat, Value};
+use lean_types::init::prelude::Name;
 use lean_types::prelude::*;
-use slean_base::chars::{self, is_id_first, is_id_first_ascii, is_id_rest_ascii};
+use slean_base::chars::{self, is_id_rest_ascii};
+use slean_base::names::{self, Part};
 
 type LOption<T> = lean_types::Option<T>;
-
-static ANONYMOUS: LeanLazy<LString> = LeanLazy::new(|| LString::new("[anonymous]"));
 
 /// `Lean.isIdRest`.
 #[lean_obj::lean_export("Lean.isIdRest", boxed)]
 pub fn is_id_rest(c: char) -> bool {
     chars::is_id_rest(c)
-}
-
-/// `needsNoEscape s`: `s` is an identifier as it stands (a non-empty string).
-fn needs_no_escape(s: &str) -> bool {
-    let b = s.as_bytes();
-    if is_id_first_ascii(b[0]) && b[1..].iter().all(|&c| is_id_rest_ascii(c)) {
-        return true;
-    }
-    let mut cs = s.chars();
-    // `s.get 0` and `(s.toRawSubstring.drop 1).all isIdRest`
-    cs.next().is_some_and(is_id_first) && cs.all(is_id_rest)
-}
-
-/// `«s»`.
-fn escape(s: &str) -> LString {
-    LString::new("«").append(s).append("»")
 }
 
 /// `Lean.Name.escapePart s force`: `s` as a round-trippable name component: unchanged when it is
@@ -44,91 +25,32 @@ pub fn escape_part(s: LString, force: bool) -> LOption<LString> {
 }
 
 fn escape_part_opt(s: LString, force: bool) -> Option<LString> {
-    let t = s.as_str();
-    if !t.is_empty() {
-        if !force && needs_no_escape(t) {
-            Some(s)
-        } else if t.contains('»') {
-            None
-        } else {
-            Some(escape(t))
-        }
-    } else {
-        Some(escape(t))
+    use std::borrow::Cow;
+    match names::quoted(s.as_bytes(), force)? {
+        Cow::Borrowed(_) => Some(s),
+        Cow::Owned(quoted) => Some(LString::from_bytes(&quoted)),
     }
 }
 
 /// `toStringWithSep sep escape n isToken`.
-fn to_string_with_sep(
+pub fn to_string_with_sep(
     sep: &str,
     esc: bool,
     n: &Name,
-    is_token: &mut dyn FnMut(&LString) -> bool,
+    is_token: &mut dyn FnMut(&[u8]) -> bool,
 ) -> LString {
-    let maybe_escape = |s: &LString, force: bool| -> LString {
-        if esc {
-            escape_part_opt(s.clone(), force).unwrap_or_else(|| s.clone())
-        } else {
-            s.clone()
-        }
-    };
-    match n.view() {
-        NameView::Str { pre, str } => {
-            if matches!(pre.view(), NameView::Anonymous) {
-                let t = is_token(str);
-                maybe_escape(str, t)
-            } else {
-                let r = to_string_with_sep(sep, esc, pre, is_token);
-                let r2 = r
-                    .clone()
-                    .append(sep)
-                    .append_string(&maybe_escape(str, false));
-                if esc && is_token(&r2) {
-                    r.append(sep).append_string(&maybe_escape(str, true))
-                } else {
-                    r2
-                }
-            }
-        }
-        NameView::Num { pre, i } => {
-            if matches!(pre.view(), NameView::Anonymous) {
-                LString::new(&i.to_string())
-            } else {
-                to_string_with_sep(sep, esc, pre, &mut |_| false)
-                    .append(sep)
-                    .append(&i.to_string())
-            }
-        }
-        _ => ANONYMOUS.get().clone(),
-    }
-}
-
-/// `toStringWithToken.maybePseudoSyntax`: `_`, or a root starting with `#` or `?` (loose bound
-/// variables and universe metavariables the delaborator prints).
-fn maybe_pseudo_syntax(n: &Name) -> bool {
-    if let NameView::Str { pre, str } = n.view()
-        && matches!(pre.view(), NameView::Anonymous)
-        && str.as_str() == "_"
-    {
-        return true;
-    }
-    match name_get_root(n).view() {
-        NameView::Str { str, .. } => str.as_str().starts_with('#') || str.as_str().starts_with('?'),
-        _ => false,
-    }
+    let string = |parts: &[Part<'_>]| names::joined(parts, sep, esc, is_token);
+    LString::from_bytes(&lean_types::names::parts(n, string))
 }
 
 /// `Lean.Name.toStringWithToken` over a Rust token test.
 pub fn to_string_with_token_fn(
     n: &Name,
     esc: bool,
-    is_token: &mut dyn FnMut(&LString) -> bool,
+    is_token: &mut dyn FnMut(&[u8]) -> bool,
 ) -> LString {
-    let esc = esc
-        && !name_is_inaccessible_user_name(n.clone())
-        && !name_has_macro_scopes(n)
-        && !maybe_pseudo_syntax(n);
-    to_string_with_sep(".", esc, n, is_token)
+    let string = |parts: &[Part<'_>]| names::string(parts, esc, is_token);
+    LString::from_bytes(&lean_types::names::parts(n, string))
 }
 
 /// `Lean.Name.toStringWithToken n escape isToken`.
@@ -136,7 +58,7 @@ pub fn to_string_with_token_fn(
 pub fn name_to_string_with_token(n: Name, esc: bool, is_token: lean_obj::Obj) -> LString {
     let f = Closure::cast_ref(&is_token);
     to_string_with_token_fn(&n, esc, &mut |s| {
-        f.apply1(s.clone().into_obj()).unbox() == Some(1)
+        f.apply1(LString::from_bytes(s).into_obj()).unbox() == Some(1)
     })
 }
 
@@ -175,7 +97,7 @@ pub fn name_to_string_with_sep(
 ) -> LString {
     let f = Closure::cast_ref(&is_token);
     to_string_with_sep(sep.as_str(), escape, &n, &mut |s| {
-        f.apply1(s.clone().into_obj()).unbox() == Some(1)
+        f.apply1(LString::from_bytes(s).into_obj()).unbox() == Some(1)
     })
 }
 
@@ -211,7 +133,7 @@ pub fn name_maybe_escape(escape: bool, s: LString, force: bool) -> LString {
     boxed
 )]
 pub fn name_maybe_pseudo_syntax(n: &Name) -> bool {
-    maybe_pseudo_syntax(n)
+    lean_types::names::parts(n, names::is_pseudo_syntax)
 }
 
 /// `Name.toStringWithToken` specialized for `Name.toString` (`_at_.toString.spec_0 n escape`,

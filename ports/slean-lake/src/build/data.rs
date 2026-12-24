@@ -6,7 +6,7 @@
 
 #![forbid(unsafe_code)]
 
-use lean_obj::{Obj, Value};
+use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi, NameView};
 
 /// `Lake.OptDataKind.anonymous`: the anonymous name.
@@ -49,8 +49,7 @@ pub fn inst_coe_out_name() -> Obj {
 #[lean_obj::lean_export("Lake.OptDataKind.instToString", erased = [0])]
 pub fn inst_to_string() -> Obj {
     lean_obj::closure::Closure::from_fn(1, |args| {
-        let n = lean_types::init::prelude::Name::cast_ref(&args[0]).clone();
-        slean_init::core_data::init::data::to_string::name::name_to_string(n, true).into_obj()
+        LString::new(&Name::cast_ref(&args[0]).to_string()).into_obj()
     })
     .into_obj()
 }

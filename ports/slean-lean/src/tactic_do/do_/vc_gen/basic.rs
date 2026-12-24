@@ -136,10 +136,7 @@ pub fn is_duplicable(e: &Expr) -> bool {
 
 /// `isJP n`: whether `n` names a `do` join point.
 pub fn is_jp(n: &Name) -> bool {
-    crate::tactic_do::util::name_eq(
-        &slean_init::core_data::init::prelude::name_erase_macro_scopes(n),
-        DO_JP.get(),
-    )
+    slean_init::core_data::init::prelude::name_erase_macro_scopes(n) == *DO_JP.get()
 }
 
 /// `getNumJoinParams joinTy resTy`: the number of parameters of a join point of type `joinTy`
@@ -215,7 +212,7 @@ fn reduce_proj_beta_go(
             let s = crate::core::proj_fns::get_projection_structure_name_q(env, decl_name.clone());
             match s.get() {
                 // only reduce fst and snd for now
-                Some(n) if crate::tactic_do::util::name_eq(n, PROD.get()) => {
+                Some(n) if n == PROD.get() => {
                     match crate::meta::whnf::unfold_definition_q(m, &mk_app_rev(&f, &rargs), false)?
                     {
                         Some(e2) => {
@@ -405,7 +402,7 @@ pub fn mk_spec_context(
     .iter()
     {
         let kind = slean_init::core_data::init::prelude::syntax_get_kind(a.clone());
-        if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_ERASE.get()) {
+        if kind == *KIND_SIMP_ERASE.get() {
             let erased = t.try_catch_restore(
                 |t| {
                     let id = crate::tactic_do::util::arg(a, 1);
@@ -449,7 +446,7 @@ pub fn mk_spec_context(
                 }
                 None => simp_stuff.push(a.clone()),
             }
-        } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_LEMMA.get()) {
+        } else if kind == *KIND_SIMP_LEMMA.get() {
             if !(slean_init::core_data::init::meta::defs::syntax_is_none(
                 &crate::tactic_do::util::arg(a, 0),
             ) && slean_init::core_data::init::meta::defs::syntax_is_none(
@@ -542,7 +539,7 @@ pub fn mk_spec_context(
                     });
                 }
             }
-        } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_STAR.get()) {
+        } else if kind == *KIND_SIMP_STAR.get() {
             star_arg = true;
             simp_stuff.push(a.clone());
         } else {

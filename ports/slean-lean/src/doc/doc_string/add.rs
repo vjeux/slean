@@ -521,7 +521,7 @@ fn check_not_imported(t: &mut TermM<'_>, decl_name: &lean_types::init::prelude::
     {
         let s = format!(
             "invalid doc string, declaration '{}' is in an imported module",
-            ds::name_to_string(decl_name).as_str()
+            decl_name
         );
         return crate::doc::log::throw_error(t, msg::of_text_string(ls(&s)));
     }

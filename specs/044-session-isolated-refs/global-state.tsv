@@ -897,7 +897,7 @@ slean-lean	compiler::phase_ext_startup	NAME_BEQ	static	immutable	global! reader 
 slean-lean	compiler::phase_ext_startup	NAME_HASHABLE	static	immutable	global! reader of l_Lean_instHashableName: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler_ir::compiler::init_attr	INITS_RUN	lock	session-scoped	a SessionLocal: the [init] declarations each session ran, by their module (spec 044 FR5, spec 015 FR101)
 slean-lean	compiler_ir::compiler::init_attr	INTERPRETED_MOD_INITS	static	session-scoped	a Lean global cell (l_Lean_interpretedModInits, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
-slean-lean	compiler_ir::compiler::init_attr	RUNTIME_ONLY	lock	session-scoped	a SessionLocal: the modules each session's imports took for their runtime only (spec 044 FR5)
+slean-lean	compiler_ir::compiler::init_attr	RUNTIME_ONLY	static	session-scoped	a SessionLocal: the modules each session's imports took for their runtime only (spec 044 FR5)
 slean-lean	compiler_ir::compiler::init_attr::exempt_scoped_registries	ONCE	once	immutable	exempts the scoped registries once, at start-up
 slean-lean	compiler_ir::compiler::lcnf::public_decls_ext	PUBLIC_DECLS_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_publicDeclsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	core::config_elab	ENGINE	once	immutable	registered once at start-up, before any session: the same whatever ran before
@@ -1063,12 +1063,12 @@ slean-lean	env::internal_exception_id	INTERNAL_EXCEPTIONS_REF	static	session-sco
 slean-lean	env::keyed_decls_attribute	PENDING	lock	immutable	builtin entries waiting for their table's first read (spec 017 FR24), added by builtin initializers only and flushed before the pristine phase ends (spec 044 FR2)
 slean-lean	env::module_data::unplaced	UNPLACED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the first pass's unplaced entries while finalize_import runs, restored by its guard)
 slean-lean	env::native_slean::proof_index	F	lock	immutable	the proof caches of the packs read, by key (content-addressed): the same entries whatever ran before
+slean-lean	env::pack_read	DEFERRED_EXTS	lazy	immutable	six names that stand in slean's source, kept (spec 017 FR59)
 slean-lean	env::pack_read	ANY_DEFERRED	atomic	process	whether the process deferred any pack entries: until then no reader looks, right for every session
 slean-lean	env::pack_read	OPEN	thread-local	immutable	spec 003 FR22: the packs this thread opened, by spec 017 FR74's key: the same pack whatever ran before
 slean-lean	env::pack_read	NUMBERS	lock	immutable	spec 015 FR73: the packs read, each with a number given once, by spec 017 FR74's key: only whether two numbers are one says anything
 slean-lean	env::pack_read::data_packs	D	lock	immutable	spec 015 FR73: the number of the pack each kept part's data was read from, by the data's address (persistent): the same whatever ran before
 slean-lean	env::pack_read::part_index	HELD	lock	immutable	a pack's part rows by module, held weakly while used, by spec 017 FR74's key: the same rows whatever ran before
-slean-lean	env::pack_read::deferred_ext_names	NAMES	once	immutable	the deferred extensions' names, made once
 slean-lean	env::pack_read::deferred_table	T	lock	immutable	deferred entries by their marker's address, each with its pack's path, the pack and the row: the same entries whatever ran before
 slean-lean	env::pack_read::kept_memos	M	lock	immutable	spec 017 FR54: packs' memos kept by pack (FR74's key) while snapshots may be saved (each row's object built once): the same rows whatever ran before
 slean-lean	env::pack_read::made_markers	M	lock	immutable	spec 017 FR54: the deferred markers snapshot loads made, by pack (FR74's key) and entries row (persistent): the same entries whatever ran before

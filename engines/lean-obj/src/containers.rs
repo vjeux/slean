@@ -431,10 +431,9 @@ fn char_len(s: &str) -> usize {
     }
 }
 
-/// spec 010 FR84: the text that slean's own code reads where a string's bytes `b` may be none: as long as they are,
-/// each byte that belongs to no character an `A`, which is what `String.get` gives there (`Inhabited Char`), so that a
-/// position in the string is one in the text. Kept for as long as the process runs, once for each such string: nobody
-/// but a false proof, `unsafe` code or C code makes one.
+/// spec 010 FR84: the text that slean's own code reads where a string's bytes `b` may be none ([`slean_base::utf8::read`]).
+/// Kept for as long as the process runs, once for each such string: nobody but a false proof, `unsafe` code or C code makes
+/// one.
 #[cold]
 #[inline(never)]
 fn text_of(b: &[u8]) -> &str {
@@ -446,12 +445,7 @@ fn text_of(b: &[u8]) -> &str {
     if let Some(text) = texts.get(b) {
         return text;
     }
-    let mut text = String::with_capacity(b.len());
-    for part in b.utf8_chunks() {
-        text.push_str(part.valid());
-        text.extend(part.invalid().iter().map(|_| 'A'));
-    }
-    let text: &'static str = Box::leak(text.into_boxed_str());
+    let text: &'static str = Box::leak(slean_base::utf8::read(b).into());
     texts.insert(b.into(), text);
     text
 }

@@ -128,17 +128,7 @@ pub fn name_get_root(n: &Name) -> Name {
 /// `Lean.Name.isInaccessibleUserName`: a component containing `✝`, or `_inaccessible`.
 #[lean_obj::lean_export("Lean.Name.isInaccessibleUserName", boxed)]
 pub fn name_is_inaccessible_user_name(n: Name) -> bool {
-    let mut n = &n;
-    loop {
-        match n.view() {
-            NameView::Str { str, .. } => {
-                let s = str.as_str();
-                return s.contains('✝') || s == "_inaccessible";
-            }
-            NameView::Num { pre, .. } => n = pre,
-            _ => return false,
-        }
-    }
+    lean_types::names::last_text(&n).is_some_and(|s| slean_base::names::is_inaccessible(&s))
 }
 
 /// `String.Internal.capitalize s`: the first character in ASCII upper case (`s.set 0`).

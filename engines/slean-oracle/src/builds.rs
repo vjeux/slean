@@ -5,6 +5,7 @@ use crate::fetch;
 use crate::hash::{self, H};
 use crate::olean_store::ir_same;
 use slean_base::modname;
+use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_olean::equiv::{Equivalence, equivalent_with};
 use slean_olean::image::{self, Image};
@@ -68,9 +69,9 @@ pub fn hold(before: &[PathBuf], after: &[PathBuf]) -> Result<Held, String> {
             });
             continue;
         }
-        let of_module = |m: &str| packs.iter().map(|p| p.get(m).copied()).collect::<Vec<_>>();
-        let modules: BTreeSet<&String> = packs.iter().flat_map(|p| p.keys()).collect();
-        let (same, others): (Vec<&String>, Vec<&String>) =
+        let of_module = |m: &Name| packs.iter().map(|p| p.get(m).copied()).collect::<Vec<_>>();
+        let modules: BTreeSet<&Name> = packs.iter().flat_map(|p| p.keys()).collect();
+        let (same, others): (Vec<&Name>, Vec<&Name>) =
             modules.into_iter().partition(|m| all_same(&of_module(m)));
         held.same += same.len();
         if others.is_empty() {
@@ -80,7 +81,7 @@ pub fn hold(before: &[PathBuf], after: &[PathBuf]) -> Result<Held, String> {
             continue;
         }
         // (the pack is decoded once for all of them)
-        let seen: BTreeSet<&str> = others.iter().take(left).map(|m| m.as_str()).collect();
+        let seen: BTreeSet<&Name> = others.iter().copied().take(left).collect();
         left -= seen.len();
         let files = of_each(&builds, |b| b.modules_files(name, &|m| seen.contains(m)))?;
         for m in others {
@@ -265,13 +266,13 @@ impl Build {
     }
 
     /// The modules of the output `name`, where it's a pack of more than one's, each with the hash of its files.
-    fn modules(&self, name: &str) -> Result<BTreeMap<String, H>, String> {
-        let mut out: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    fn modules(&self, name: &str) -> Result<BTreeMap<Name, H>, String> {
+        let mut out: BTreeMap<Name, Vec<u8>> = BTreeMap::new();
         if let Some(pack) = self.bytes(name)?
             && is_package(&pack)
         {
             each_file(pack, &|_| true, &mut |module, part, bytes| {
-                let of = out.entry(module.to_string()).or_default();
+                let of = out.entry(module.clone()).or_default();
                 of.extend_from_slice(part.ext().as_bytes());
                 of.extend_from_slice(&hash::bytes(&bytes).0.to_le_bytes());
             })
@@ -284,14 +285,12 @@ impl Build {
     fn modules_files(
         &self,
         name: &str,
-        wanted: &dyn Fn(&str) -> bool,
-    ) -> Result<BTreeMap<String, Parts>, String> {
-        let mut out: BTreeMap<String, Parts> = BTreeMap::new();
+        wanted: &dyn Fn(&Name) -> bool,
+    ) -> Result<BTreeMap<Name, Parts>, String> {
+        let mut out: BTreeMap<Name, Parts> = BTreeMap::new();
         if let Some(pack) = self.bytes(name)? {
             each_file(pack, wanted, &mut |module, part, bytes| {
-                out.entry(module.to_string())
-                    .or_default()
-                    .insert(part, bytes);
+                out.entry(module.clone()).or_default().insert(part, bytes);
             })?;
         }
         Ok(out)
@@ -349,9 +348,10 @@ fn directories(at: &Path) -> Result<Vec<PathBuf>, String> {
 /// bytes.
 fn each_file(
     bytes: Vec<u8>,
-    wanted: &dyn Fn(&str) -> bool,
-    f: &mut dyn FnMut(&str, Part, Vec<u8>),
+    wanted: &dyn Fn(&Name) -> bool,
+    f: &mut dyn FnMut(&Name, Part, Vec<u8>),
 ) -> Result<(), String> {
+    let of_package = is_package(&bytes);
     let pack = Pack::of_bytes(bytes).map_err(|e| e.to_string())?;
     let names = adapter::module_names(&pack).map_err(|e| e.to_string())?;
     adapter::for_each_module_file(&pack, |info, b| {
@@ -363,14 +363,21 @@ fn each_file(
         Ok(())
     })
     .map_err(|e| e.to_string())?;
-    // (a package's pack has its `.ilean` files by their paths, a module's by the module)
+    // (a module's own pack has one `.ilean`, a package's or the toolchain's has each by its path: `p/lib/lean/A/B.ilean`,
+    // `A/B.ilean`)
     if let Ok((b, _)) = pack.section(SectionKind::Ilean)
         && let Some(section) = ilean::open(b)
     {
         for key in section.keys() {
-            let stem = Part::split(key).map_or(key, |(stem, _)| stem);
-            if let Some(module) = modname::of_path(Path::new(stem))
-                && wanted(&module)
+            let module = match Part::split(key) {
+                _ if !of_package => names.first().cloned(),
+                Some((path, _)) => {
+                    let of_lib = path.split_once("/lib/lean/").map_or(path, |(_, m)| m);
+                    modname::of_path(Path::new(of_lib))
+                }
+                None => None,
+            };
+            if let Some(module) = module.filter(|m| wanted(m))
                 && let Some(b) = section.get(key)
             {
                 f(&module, Part::Ilean, b);
@@ -432,8 +439,9 @@ fn image(files: &Parts, parts: &[Part]) -> Result<Image, String> {
 
 /// What two modules that are the same but for `e` differ in.
 fn equivalent_but_for(e: &Equivalence) -> String {
-    let few = |what: &str, names: &[String]| {
-        let shown = names.iter().take(4).cloned().collect::<Vec<_>>().join(", ");
+    let few = |what: &str, names: &[Name]| {
+        let shown: Vec<String> = names.iter().take(4).map(Name::to_string).collect();
+        let shown = shown.join(", ");
         let more = names.len().saturating_sub(4);
         match (names.is_empty(), more) {
             (true, _) => None,
@@ -460,6 +468,9 @@ fn equivalent_but_for(e: &Equivalence) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_base::{name, names::NameLit};
+    use slean_pack::cdn::install::{PACK_FILE, with_lake_files};
+    use slean_pack::merge;
 
     /// A directory of its own for `test`, empty.
     fn scratch(test: &str) -> PathBuf {
@@ -538,19 +549,23 @@ mod tests {
         };
         let root = scratch("pack");
         let at = |name: &str| root.join(name);
-        let pack = |module: &str| {
+        let pack = |module: &str, name: NameLit, text: &str| {
             let olean = stock.join("lib/lean").join(module);
             let image = Image::open_module(&olean).unwrap();
-            let ilean = ilean::module_section("A", b"{}");
-            adapter::module_pack("A", &image, None, vec![ilean]).unwrap()
+            let ilean = ilean::module_section(&name.into(), text.as_bytes());
+            adapter::module_pack(&name.into(), &image, None, vec![ilean]).unwrap()
         };
-        let one = pack("Init/Data/Ord.olean");
+        let one = pack("Init/Data/Ord.olean", name!("A"), "{}");
         let file = |name: &str| at(name).join(".lake/build/lib/lean/A.slean");
         for (name, bytes, built) in [
             ("one", &one, 1),
             ("later", &one, 2),
             ("another maker", &one, 1),
-            ("another", &pack("Init/Data/Char.olean"), 1),
+            (
+                "another",
+                &pack("Init/Data/Char.olean", name!("A"), "{}"),
+                1,
+            ),
         ] {
             workspace(&at(name), &[("build/lib/lean/A.slean", bytes)]);
             let trace = lake_traces::Record {
@@ -576,6 +591,24 @@ mod tests {
         let start = ".lake/build/lib/lean/A.slean: ";
         let says = differs.strip_prefix(start).unwrap_or_default();
         assert!(says.contains("the modules differ: "), "{differs}");
+        // (a module of more parts than one has its `.ilean` too, and the packages' modules have theirs)
+        for (name, text) in [("its", "{}"), ("no more its", "{\"a\":1}")] {
+            let own = pack("Init/Data/Ord.olean", name!("A.B"), text);
+            let of_package = merge::package(&[&Pack::of_bytes(own.clone()).unwrap()]).unwrap();
+            let ileans = [("p/lib/lean/A/B.ilean".to_string(), text.as_bytes().to_vec())];
+            let of_package = with_lake_files(&of_package, ileans).unwrap();
+            workspace(
+                &at(name),
+                &[
+                    ("build/lib/lean/A/B.slean", &own),
+                    (&format!("build/lib/lean/{PACK_FILE}"), &of_package),
+                ],
+            );
+        }
+        let held = hold(&[at("its")], &[at("no more its")]).unwrap();
+        let of = |file: String| format!(".lake/build/lib/lean/{file}: its `.ilean`");
+        let differ = [of("A/B.slean".into()), of(format!("{PACK_FILE}: A.B"))];
+        assert_eq!(held.differ, differ);
         let _ = std::fs::remove_dir_all(&root);
     }
 }

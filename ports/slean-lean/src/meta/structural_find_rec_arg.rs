@@ -273,10 +273,7 @@ pub fn get_rec_arg_info(
         return throw(m, msg);
     }
     let ind_all: Vec<Name> = ind_info.all().iter().cloned().collect();
-    let ind_idx = match ind_all
-        .iter()
-        .position(|n| lean_types::externs::init::prelude::name_beq(n, &ind_name))
-    {
+    let ind_idx = match ind_all.iter().position(|n| *n == ind_name) {
         Some(i) => i,
         None => {
             // A plain string literal: `panic!` does not interpolate it.

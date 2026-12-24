@@ -7,9 +7,10 @@
 use super::sig::{Signature, signature};
 use crate::abi::types::{Abi, RustTy, TypeDb, rust_ident, snake};
 use slean_base::hash::table::FxHashSet;
+use slean_base::names::Part;
 use slean_ir::fileenv::FileEnv;
 use slean_ir::interp::Env;
-use slean_ir::name::{Comp, Name};
+use slean_ir::name::Name;
 use slean_ir::types::{Decl, ExternEntry, IrType};
 use slean_term::{ExprView, Local, Terms};
 use std::fmt::Write as _;
@@ -68,8 +69,7 @@ pub fn red_args(decls: &[Decl]) -> Vec<RedArg> {
         decls.iter().map(|d| (d.name(), d)).collect();
     let mut out = Vec::new();
     for r in decls {
-        let comps = r.name().comps();
-        if !matches!(comps.last(), Some(Comp::Str(s)) if &**s == "_redArg") {
+        if r.name().last() != Some(Part::Str("_redArg")) {
             continue;
         }
         let full = r.name().prefix();
@@ -239,18 +239,11 @@ pub(crate) fn fit(rt: RustTy, t: &IrType) -> RustTy {
     }
 }
 
-/// A name's string components before its macro scopes (`initFn._@.Lean.CoreM._hyg.12` has
-/// `initFn`).
+/// A name's texts before its macro scopes (`initFn._@.Lean.CoreM._hyg.12` has `initFn`).
 fn strs_before_macro_scopes(n: &Name) -> Vec<String> {
-    let mut out = Vec::new();
-    for c in n.comps() {
-        match c {
-            Comp::Str(s) if &**s == "_@" => break,
-            Comp::Str(s) => out.push(s.to_string()),
-            Comp::Num(_) | Comp::Long(_) => {}
-        }
-    }
-    out
+    let own = n.parts().take_while(|part| *part != Part::Str("_@"));
+    own.filter_map(|part| part.as_str().map(str::to_string))
+        .collect()
 }
 
 /// A Lean name component as a Rust identifier stem: the `?`, `!` and `'` that Lean uses for
@@ -414,11 +407,7 @@ fn module_render(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl]) ->
     // Names first, so that colliding ones are told apart by their namespace.
     let mut fns: Vec<(&Decl, u32)> = Vec::new();
     for d in decls {
-        if d.name()
-            .comps()
-            .iter()
-            .any(|c| matches!(c, Comp::Str(s) if &**s == "_@"))
-        {
+        if d.name().parts().any(|part| part == Part::Str("_@")) {
             sk.skipped.push((
                 d.name().to_string(),
                 "a hygienic name (macro-generated, run by the initializer or its callers)".into(),
@@ -444,8 +433,7 @@ fn module_render(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl]) ->
             {
                 name = rust_ident(&format!("{}_{}", p, name.trim_start_matches("r#")));
             }
-            let private =
-                matches!(d.name().comps().first(), Some(Comp::Str(s)) if &**s == "_private");
+            let private = d.name().parts().next() == Some(Part::Str("_private"));
             if used.contains(&name) && private {
                 name = rust_ident(&format!("{}_private", name.trim_start_matches("r#")));
             }

@@ -4,7 +4,7 @@
 //! `SimpTheorems` sets. `mkSimpExt`, `getSimpExtension?` and `Simp.unfoldEvenWithEqns` stay
 //! compiled.
 
-use lean_obj::{HashEq, LArray, Nat, Value};
+use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
@@ -70,14 +70,6 @@ pub fn origin_converse(o: &Origin) -> Option<Origin> {
     }
 }
 
-fn name_hash(n: &Name) -> u64 {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_hash(n.obj())
-}
-
-fn name_eq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.obj(), b.obj())
-}
-
 // `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
 use slean_base::hash::mix_hash;
 
@@ -95,9 +87,9 @@ pub fn origin_beq(a: &Origin, b: &Origin) -> bool {
                 inv: i2,
                 ..
             },
-        ) => name_eq(n1, n2) && i1 == i2,
+        ) => n1 == n2 && i1 == i2,
         (OriginView::Decl { .. }, _) | (_, OriginView::Decl { .. }) => false,
-        _ => name_eq(&origin_key(a), &origin_key(b)),
+        _ => origin_key(a) == origin_key(b),
     }
 }
 
@@ -108,13 +100,13 @@ pub fn origin_hash(a: &Origin) -> u64 {
             decl_name,
             inv: true,
             ..
-        } => mix_hash(name_hash(decl_name), 11),
+        } => mix_hash(decl_name.hash(), 11),
         OriginView::Decl {
             decl_name,
             inv: false,
             ..
-        } => mix_hash(name_hash(decl_name), 13),
-        _ => name_hash(&origin_key(a)),
+        } => mix_hash(decl_name.hash(), 13),
+        _ => origin_key(a).hash(),
     }
 }
 

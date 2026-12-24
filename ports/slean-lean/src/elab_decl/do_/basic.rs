@@ -871,7 +871,7 @@ pub fn register_mut_var_alias(m: &mut DoElabM<'_>, x: Name) -> R<()> {
 
 /// `a == b` on free variable ids.
 pub(crate) fn fvar_id_eq(a: &FVarId, b: &FVarId) -> bool {
-    dm::name_eq(a.name(), b.name())
+    a.name() == b.name()
 }
 
 static ERASED: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Erased"]));
@@ -1047,7 +1047,7 @@ pub(crate) fn bind_mut_vars_from_tuple_r(
     let erased_vars: Vec<MutVar> = dm::ctx(m)
         .mut_vars()
         .iter()
-        .filter(|mv| mv.erased() && vars.iter().any(|v| dm::name_eq(v, &mut_var_get_id(mv))))
+        .filter(|mv| mv.erased() && vars.iter().any(|v| *v == mut_var_get_id(mv)))
         .cloned()
         .collect();
     // Like the erased rebindings themselves, the projections contribute only aliases here.
@@ -1853,7 +1853,7 @@ pub fn lift_nested_action_delimiter(k: &Name) -> bool {
         &K_TERM_FOR,
     ]
     .iter()
-    .any(|n| dm::name_eq(k, n.get()))
+    .any(|n| k == n.get())
 }
 
 /// `letDeclArgHasBinders letDeclArg`.
@@ -1863,11 +1863,11 @@ pub fn lift_nested_action_delimiter(k: &Name) -> bool {
 )]
 pub fn let_decl_arg_has_binders(let_decl_arg: Syntax) -> bool {
     let k = kind(&let_decl_arg);
-    if dm::name_eq(&k, K_LET_PAT_DECL.get()) {
+    if k == *K_LET_PAT_DECL.get() {
         false
-    } else if dm::name_eq(&k, K_LET_EQNS_DECL.get()) {
+    } else if k == *K_LET_EQNS_DECL.get() {
         true
-    } else if dm::name_eq(&k, K_LET_ID_DECL.get()) {
+    } else if k == *K_LET_ID_DECL.get() {
         // letIdLhs := letId >> many (ppSpace >> letIdBinder) >> optType
         num_args(&arg(&let_decl_arg, 1)) > 0
     } else {
@@ -1890,10 +1890,10 @@ pub fn nested_action_forbidden_binder(stx: Syntax) -> bool {
     let k = kind(&stx);
     if [&K_FUN, &K_MATCH_ALTS, &K_DO_LET_REC, &K_LETREC]
         .iter()
-        .any(|n| dm::name_eq(&k, n.get()))
+        .any(|n| k == *n.get())
     {
         true
-    } else if dm::name_eq(&k, K_LET_DECL.get()) {
+    } else if k == *K_LET_DECL.get() {
         let_decl_has_binders(&stx)
     } else {
         false
@@ -1911,11 +1911,9 @@ pub fn has_nested_actions_to_lift(stx: &Syntax) -> bool {
         SyntaxView::Node { kind: k, args, .. } => {
             if lift_nested_action_delimiter(k) {
                 false
-            } else if dm::name_eq(k, K_NESTED_ACTION.get()) {
+            } else if k == K_NESTED_ACTION.get() {
                 true
-            } else if dm::name_eq(k, K_TERM_DEP_IF_THEN_ELSE.get())
-                || dm::name_eq(k, K_TERM_IF_THEN_ELSE.get())
-            {
+            } else if k == K_TERM_DEP_IF_THEN_ELSE.get() || k == K_TERM_IF_THEN_ELSE.get() {
                 args.len() >= 2 && has_nested_actions_to_lift(args.get(1).expect("args[1]"))
             } else {
                 args.iter().any(has_nested_actions_to_lift)
@@ -2492,7 +2490,7 @@ fn expand_nested_actions_aux_r(
         SyntaxView::Node { info, kind, args } => (info.clone(), kind.clone(), args.clone()),
         _ => return Ok(stx),
     };
-    if dm::name_eq(&k, K_CHOICE.get()) {
+    if k == *K_CHOICE.get() {
         // choice node: check that lifts are consistent
         let mut alts = Vec::with_capacity(args.len());
         for a in args.iter() {
@@ -2532,9 +2530,7 @@ fn expand_nested_actions_aux_r(
         && !crate::data::vocab::syntax::is_escaped_antiquot(&stx);
     let in_quot2 = in_quot && !in_antiquot || crate::data::vocab::syntax::is_quot(&stx);
     // For `pure` if-then-else, we only lift `(<- ...)` occurring in the condition.
-    if args.len() >= 2
-        && (dm::name_eq(&k, K_TERM_DEP_ITE.get()) || dm::name_eq(&k, K_TERM_ITE.get()))
-    {
+    if args.len() >= 2 && (k == *K_TERM_DEP_ITE.get() || k == *K_TERM_ITE.get()) {
         let a1 = expand_nested_actions_aux_r(
             m,
             base_id,
@@ -2545,7 +2541,7 @@ fn expand_nested_actions_aux_r(
         )?;
         return Ok(Syntax::node(info, k, args.set(1, a1)));
     }
-    if dm::name_eq(&k, K_NESTED_ACTION.get()) && !in_quot {
+    if k == *K_NESTED_ACTION.get() && !in_quot {
         return dm::with_fresh_macro_scope(m, |m| {
             if in_binder {
                 let msg = msg(vec![

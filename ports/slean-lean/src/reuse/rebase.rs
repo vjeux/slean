@@ -42,6 +42,7 @@ use lean_types::lean::language::lean::types::{
     CommandParsedSnapshotApi, CommandResultSnapshot, CommandResultSnapshotApi,
 };
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 use std::collections::HashMap;
 use std::ops::Range;
 
@@ -49,19 +50,19 @@ use std::ops::Range;
 /// asynchronously elaborated body's marker and the body itself, a coercion's expanded declarations,
 /// `simp`'s unused-argument mask, a failed `#guard_msgs`' text): only their syntax moves. Any other
 /// value (an inlay hint's position, a "try this" suggestion's range, a package's own) declines.
-const POSITION_FREE_CUSTOM_INFO: &[&str] = &[
-    "Lean.Elab.LinterInfoGroup",
-    "Lean.Elab.Term.AsyncBodyInfo",
-    "Lean.Elab.Term.BodyInfo",
-    "Lean.Elab.Term.CoeExpansionTrace",
-    "Lean.Elab.Tactic.UnusedSimpArgsInfo",
-    "Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure",
+const POSITION_FREE_CUSTOM_INFO: &[NameLit] = &[
+    name!("Lean.Elab.LinterInfoGroup"),
+    name!("Lean.Elab.Term.AsyncBodyInfo"),
+    name!("Lean.Elab.Term.BodyInfo"),
+    name!("Lean.Elab.Term.CoeExpansionTrace"),
+    name!("Lean.Elab.Tactic.UnusedSimpArgsInfo"),
+    name!("Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure"),
 ];
 
 /// A "try this" suggestion's custom info (`Lean.Meta.Tactic.TryThis.TryThisInfo`): its edit's
 /// range is a language-server range, whose lines move ([`Rebase::try_this`]); the suggestion it
 /// came from is kept (the code action applies the edit).
-const TRY_THIS_INFO: &str = "Lean.Meta.Tactic.TryThis.TryThisInfo";
+const TRY_THIS_INFO: NameLit = name!("Lean.Meta.Tactic.TryThis.TryThisInfo");
 
 /// The move of an earlier version's commands onto the new text.
 pub struct Rebase<'a> {
@@ -343,16 +344,16 @@ impl<'a> Rebase<'a> {
             InfoView::OfCustomInfo { i } => {
                 use lean_types::lean::elab::info_tree::types::CustomInfoApi as _;
                 let ty_name = crate::doc::elab::doc_string::dynamic_type_name(i.value().as_obj());
-                let ty = crate::env::module_data::name_string(ty_name);
+                let is = |lit: &NameLit| lean_types::names::is(ty_name, *lit);
                 let stx = self.syntax(i.stx());
-                if ty == TRY_THIS_INFO {
+                if is(&TRY_THIS_INFO) {
                     let value = self.try_this(i.value(), ty_name)?;
                     Info::of_custom_info(i.clone().with_stx(stx).with_value(value))
-                } else if POSITION_FREE_CUSTOM_INFO.contains(&ty.as_str()) {
+                } else if POSITION_FREE_CUSTOM_INFO.iter().any(is) {
                     Info::of_custom_info(i.clone().with_stx(stx))
                 } else {
                     return Err(format!(
-                        "a later command's info tree holds a custom info node ({ty})"
+                        "a later command's info tree holds a custom info node ({ty_name})"
                     ));
                 }
             }

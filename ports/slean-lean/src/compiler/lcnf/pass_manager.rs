@@ -16,7 +16,6 @@ use lean_types::prelude::*;
 type Res<T> = Result<T, Exception>;
 
 lean_obj::import! {
-    fn name_to_string(n: Name, escape: bool) -> LString = "l_Lean_Name_toString";
     fn get_pass_installer(m: &mut CoreM<'_>, n: Name) -> Result<PassInstaller, Exception> =
         "l___private_Lean_Compiler_LCNF_PassManager_0__Lean_Compiler_LCNF_PassInstaller_getPassInstallerUnsafe"(n, m..2);
 }
@@ -28,10 +27,6 @@ fn phase_str(p: Phase) -> &'static str {
         1 => "mono",
         _ => "impure",
     }
-}
-
-fn name_str(n: &Name) -> String {
-    name_to_string(n.clone(), true).as_str().to_string()
 }
 
 /// `throwError s` with a `String` (coerced: `ofFormat (text s)`).
@@ -48,7 +43,7 @@ fn validate_passes(m: &mut CoreM<'_>, phase: Phase, passes: &LArray<Pass>) -> Re
         if pass.phase() as u8 != phase as u8 {
             let s = format!(
                 "{} has phase {} but should have {}",
-                name_str(pass.name()),
+                pass.name(),
                 phase_str(pass.phase()),
                 phase_str(phase)
             );
@@ -83,10 +78,7 @@ pub fn find_occurrence_bounds(
     }
     match (lowest, highest) {
         (Some(l), Some(h)) => Ok((l, h)),
-        _ => throw_str(
-            m,
-            &format!("Could not find any occurrence of {}", name_str(target)),
-        ),
+        _ => throw_str(m, &format!("Could not find any occurrence of {}", target)),
     }
 }
 

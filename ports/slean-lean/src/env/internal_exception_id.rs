@@ -72,10 +72,7 @@ pub fn register_internal_exception_id(
         }
         return Ok(InternalExceptionId::from_obj(Nat::small(i).into_obj()));
     }
-    if exs
-        .iter()
-        .any(|n| lean_types::externs::init::prelude::name_beq(n, &name))
-    {
+    if exs.iter().any(|n| *n == name) {
         use lean_types::init::system::io_error::{Error, ErrorApi as _};
         let n = slean_init::core_data::init::data::to_string::name::name_to_string(name, true);
         return Err(Error::user_error(lean_obj::LString::new(&format!(

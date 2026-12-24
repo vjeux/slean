@@ -18,24 +18,10 @@ fn lean_ordering(o: Ordering) -> LOrdering {
     }
 }
 
-/// `Name.beq`.
-fn name_eq(a: &Name, b: &Name) -> bool {
-    use slean_rt::containers::key::Key;
-    a.key_eq(b)
-}
-
-/// `Name.hash` (anonymous hashes to 1723).
-fn hash(n: &Name) -> u64 {
-    match n.as_obj().unbox() {
-        Some(_) => 1723,
-        None => n.hash(),
-    }
-}
-
 /// `hashEx n` (`lean_name_hash_exported`): `Name.hash`.
 #[lean_obj::lean_export("Lean.Name.hashEx", symbol = "lean_name_hash_exported", boxed)]
 pub fn hash_ex(n: Name) -> u64 {
-    hash(&n)
+    n.hash()
 }
 /// `getPrefix n`.
 #[lean_obj::lean_export("Lean.Name.getPrefix", boxed)]
@@ -127,7 +113,7 @@ pub fn eq_str(n: &Name, s: &LString) -> bool {
 pub fn is_prefix_of(p: &Name, n: &Name) -> bool {
     let mut cur = n;
     loop {
-        if name_eq(p, cur) {
+        if p == cur {
             return true;
         }
         match cur.view() {

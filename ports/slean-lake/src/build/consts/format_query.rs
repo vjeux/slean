@@ -10,7 +10,8 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePath;
 use lean_types::lean::data::json::basic::{Json, JsonApi as _};
-use slean_lean::data::data::json::{compress, jarr};
+use lean_types::names;
+use slean_lean::data::data::json::{compress, jarr, jstr};
 
 fn closure(f: fn(u8, Obj) -> LString) -> Closure {
     Closure::from_fn_with(vec![], 2, move |_, mut args| {
@@ -22,14 +23,6 @@ fn closure(f: fn(u8, Obj) -> LString) -> Closure {
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
-}
-
-/// `Name.toString n escape`.
-fn name_str(n: &Obj, escape: bool) -> LString {
-    slean_init::core_data::init::data::to_string::name::name_to_string(
-        Name::cast_ref(n).clone(),
-        escape,
-    )
 }
 
 /// `arrayToLines as f`: each line and a newline, the last newline dropped.
@@ -94,11 +87,11 @@ pub(crate) fn hash() -> Closure {
 pub(crate) fn modules() -> Closure {
     closure(|fmt, a| {
         if fmt == 0 {
-            lines(&a, |m| name_str(field(m, 1), true).as_str().to_string())
+            lines(&a, |m| Name::cast_ref(field(m, 1)).to_string())
         } else {
             let xs = LArray::<Obj>::cast_ref(&a)
                 .iter()
-                .map(|m| Json::str(name_str(field(m, 1), true)))
+                .map(|m| jstr(&Name::cast_ref(field(m, 1)).to_string()))
                 .collect();
             compress(jarr(xs))
         }
@@ -109,11 +102,11 @@ pub(crate) fn modules() -> Closure {
 pub(crate) fn deps() -> Closure {
     closure(|fmt, a| {
         if fmt == 0 {
-            lines(&a, |p| name_str(field(p, 1), false).as_str().to_string())
+            lines(&a, |p| names::unquoted(Name::cast_ref(field(p, 1))))
         } else {
             let xs = LArray::<Obj>::cast_ref(&a)
                 .iter()
-                .map(|p| Json::str(name_str(field(p, 2), true)))
+                .map(|p| jstr(&Name::cast_ref(field(p, 2)).to_string()))
                 .collect();
             compress(jarr(xs))
         }

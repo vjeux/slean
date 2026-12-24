@@ -399,9 +399,7 @@ pub fn ensure_no_args(
 ) -> CoreResult<()> {
     use lean_types::init::prelude::SyntaxView;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    let eq = |a: &Name, s: NameLit| {
-        lean_types::externs::init::prelude::name_beq(a, &crate::data::names::of(s))
-    };
+    let eq = |a: &Name, s: NameLit| *a == crate::data::names::of(s);
     let none_at = |i: u64| {
         slean_init::core_data::init::meta::defs::syntax_is_none(
             &slean_init::core_data::init::prelude::syntax_get_arg(
@@ -433,9 +431,7 @@ pub fn get_ident_q(
 ) -> CoreResult<lean_types::Option<lean_types::init::prelude::Syntax>> {
     use lean_types::OptionApi;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    let eq = |a: &Name, s: NameLit| {
-        lean_types::externs::init::prelude::name_beq(a, &crate::data::names::of(s))
-    };
+    let eq = |a: &Name, s: NameLit| *a == crate::data::names::of(s);
     if eq(&k, name!("Lean.Parser.Attr.simple")) {
         let a1 =
             slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1));
@@ -493,7 +489,7 @@ pub fn get_prio(
     stx: lean_types::init::prelude::Syntax,
 ) -> CoreResult<lean_obj::Nat> {
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    if lean_types::externs::init::prelude::name_beq(&k, &lean_name!("Lean.Parser.Attr.simple")) {
+    if k == lean_name!("Lean.Parser.Attr.simple") {
         return get_attr_param_opt_prio(
             m,
             slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1)),
@@ -622,13 +618,6 @@ fn io_user_error<T>(msg: &str) -> Result<T, lean_types::init::system::io_error::
     ))
 }
 
-/// `toString n` for a name (escaped, as `s!` interpolates it).
-fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// `mkAttributeImplOfEntry e`: the registered builder of `e.builderId` applied to the entry.
 pub fn mk_attribute_impl_of_entry(
     e: lean_types::lean::attributes::AttributeExtensionOLeanEntry,
@@ -648,7 +637,7 @@ pub fn mk_attribute_impl_of_entry(
     let Some(builder) = table.get(e.builder_id()).cloned() else {
         return io_user_error(&format!(
             "Unknown attribute implementation builder `{}`",
-            name_str(e.builder_id())
+            e.builder_id()
         ));
     };
     let res = lean_obj::closure::Closure::from_obj(builder)
@@ -688,7 +677,7 @@ pub fn enum_set_value(
         // `toString env.asyncPrefix?`: Option's `ToString`
         let pfx = match crate::env::environment::async_prefix_q(env.clone()).get() {
             None => "none".to_string(),
-            Some(n) => format!("(some {})", name_str(n)),
+            Some(n) => format!("(some {})", n),
         };
         Some(format!(
             "Declaration is not from this async context `{pfx}`"
@@ -713,8 +702,8 @@ pub fn enum_set_value(
     if let Some(why) = refusal {
         let msg = format!(
             "Internal error calling `{}.setValue` for `{}`: {why}",
-            name_str(&lean_types::compat::env_ext_name(&ee)),
-            name_str(&decl)
+            lean_types::compat::env_ext_name(&ee),
+            decl
         );
         return LExcept::error(lean_obj::LString::new(&msg));
     }
@@ -757,8 +746,8 @@ pub fn set_param_from_ext(
         use lean_types::lean::attributes::{AttributeImplApi as _, AttributeImplCoreApi as _};
         let msg = format!(
             "Failed to add parametric attribute `[{}]` to `{}`: {why}",
-            name_str(attr.to_attribute_impl_core().name()),
-            name_str(&decl)
+            attr.to_attribute_impl_core().name(),
+            decl
         );
         return LExcept::error(lean_obj::LString::new(&msg));
     }
@@ -807,7 +796,7 @@ pub fn register_builtin_attribute(
     if m.contains(&name) && !ATTRIBUTE_TAGS.registers_again(&name) {
         return io_user_error(&format!(
             "Invalid builtin attribute declaration: `{}` has already been used",
-            name_str(&name)
+            name
         ));
     }
     if !crate::data::util::importing_flag::initializing() {
@@ -838,7 +827,7 @@ pub fn register_attribute_impl_builder(
     if table.contains(&builder_id) {
         return io_user_error(&format!(
             "Attribute implementation builder `{}` has already been declared",
-            name_str(&builder_id)
+            builder_id
         ));
     }
     r.set(table.insert(builder_id, builder).into_obj());
@@ -1937,8 +1926,7 @@ pub fn register_attribute_of_builder(
         return Err(slean_init::system::init::system::io_error::user_error(
             lean_obj::LString::new(&format!(
                 "Invalid builtin attribute declaration: `{}` has already been used",
-                slean_init::core_data::init::data::to_string::name::name_to_string(name, true)
-                    .as_str()
+                name
             )),
         ));
     }

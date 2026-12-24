@@ -8,6 +8,7 @@ use lean_types::lean::data::json_rpc::{Message, MessageView, RequestID};
 use lean_types::lean::server::logging::{LogConfig, MessageMethod, MessageMethodView};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 use slean_rt::containers::hash_map::raw::find_entry;
 use slean_rt::containers::key::Instances;
 
@@ -48,9 +49,10 @@ pub fn message_method_q(msg: Message) -> LOption<MessageMethod> {
                 .view()
                 {
                     let call = lean_types::lean::data::lsp::extra::RpcCallParams::cast_ref(a0);
-                    return LOption::some(MessageMethod::rpc_request(
-                        crate::server::support::name_to_string(call.method()),
-                    ));
+                    return LOption::some(MessageMethod::rpc_request(name_to_string(
+                        call.method().clone(),
+                        true,
+                    )));
                 }
             }
             LOption::some(MessageMethod::request(method.clone()))

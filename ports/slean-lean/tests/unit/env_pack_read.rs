@@ -26,8 +26,7 @@ static WALKS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// The pack that the module `m` of the directory `dir` is in for an import.
 fn held_in(dir: &Path, m: &str) -> Option<Held> {
-    let parts: Vec<&str> = m.split('.').collect();
-    match module_in(&Import, dir, &parts).expect("packs that are read")? {
+    match module_in(&Import, dir, &module(m)).expect("packs that are read")? {
         Found::Held(held) => Some(held),
         Found::Files(_) | Found::Other(_) => None,
     }
@@ -55,7 +54,12 @@ fn prelude_pack(dir: &Path, with: (&str, &str)) -> Option<PathBuf> {
     core_pack_of(dir, &[("Init.Prelude", "Init/Prelude"), with])
 }
 
-/// [`core_pack`] of the core modules `modules` (dotted name, path).
+/// The module whose name is printed so.
+fn module(printed: &str) -> slean_base::names::Name {
+    slean_base::names::printed(printed).collect()
+}
+
+/// [`core_pack`] of the core modules `modules` (name, path).
 fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
     let lib = slean_test_env::stock_lean()?.join("lib/lean");
     let mut packs = Vec::new();
@@ -67,7 +71,8 @@ fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
             slean_olean::image::Image::open_chain(&[sig.clone(), olean.with_extension("ir")])
                 .expect("its IR parts")
         });
-        let p = slean_pack::adapter::module_pack(m, &img, ir.as_ref(), Vec::new()).unwrap();
+        let p =
+            slean_pack::adapter::module_pack(&module(m), &img, ir.as_ref(), Vec::new()).unwrap();
         packs.push(slean_pack::raw::Pack::of_bytes(p).unwrap());
     }
     let refs: Vec<&slean_pack::raw::Pack> = packs.iter().collect();
@@ -83,7 +88,7 @@ fn own_pack(dir: &Path, m: &str, rel: &str) -> Option<PathBuf> {
     let lib = slean_test_env::stock_lean()?.join("lib/lean");
     let olean = lib.join(format!("{rel}.olean"));
     let img = slean_olean::image::Image::open_module(&olean).unwrap();
-    let bytes = slean_pack::adapter::module_pack(m, &img, None, Vec::new()).unwrap();
+    let bytes = slean_pack::adapter::module_pack(&module(m), &img, None, Vec::new()).unwrap();
     let path = dir.join(format!("{rel}.slean"));
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let tmp = path.with_extension("tmp");
@@ -120,8 +125,8 @@ fn an_own_pack_overrides_the_package_pack() {
         );
         assert_eq!(held_in(&dir, "Init.Prelude"), package_s(0));
         use slean_pack::held::find;
-        assert_eq!(find(&dir, "Init.Coe"), its_own);
-        assert_eq!(find(&dir, "Init.Prelude"), package_s(0));
+        assert_eq!(find(&dir, &module("Init.Coe")), its_own);
+        assert_eq!(find(&dir, &module("Init.Prelude")), package_s(0));
         let _ = std::fs::remove_dir_all(&dir);
     });
 }
@@ -342,7 +347,7 @@ fn a_package_pack_s_modules_are_its_directory_s() {
     assert_eq!(listed(), [at("Init/Coe.olean"), at("Init/Prelude.olean")]);
     // A module whose outputs Lake removed before a build that failed.
     std::fs::create_dir_all(dir.join("Init")).unwrap();
-    slean_pack::held::hide(&dir, "Init.Prelude").unwrap();
+    slean_pack::held::hide(&dir, &module("Init.Prelude")).unwrap();
     assert!(dir.join("Init/Prelude.slean").is_file());
     assert_eq!(listed(), [at("Init/Coe.olean")]);
     std::fs::remove_dir_all(&dir).unwrap();
@@ -839,20 +844,15 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     let whole = slean_lean::env::pack_read::find_deferred(&marker, &name("Nat.add"))
         .is_none()
         .then(|| slean_lean::env::pack_read::built(marker.clone()));
-    let lean_name = |n: &slean_ir::name::Name| {
-        n.comps().iter().fold(Name::anonymous(), |p, c| match c {
-            slean_ir::name::Comp::Str(s) => Name::str(p, LString::new(s)),
-            slean_ir::name::Comp::Num(k) => Name::num(p, lean_obj::Nat::from_u64(*k)),
-            slean_ir::name::Comp::Long(k) => Name::num(p, lean_obj::Nat::from_limbs(k.limbs())),
-        })
-    };
     for (i, row) in decls.iter().enumerate() {
         let f = Decoder::new().name(row.field(0).unwrap()).unwrap();
         let d = match &whole {
             Some(all) => all.get(i).expect("as many declarations").clone(),
-            None => slean_lean::env::pack_read::deferred_entry(&marker, &lean_name(&f))
-                .expect("a deferred marker")
-                .expect("the declaration"),
+            None => {
+                slean_lean::env::pack_read::deferred_entry(&marker, &lean_types::names::object(&f))
+                    .expect("a deferred marker")
+                    .expect("the declaration")
+            }
         };
         let live = LiveObj(lean_obj::ffi::as_raw(&d) as slean_ir::abi::Obj);
         let Ref::Value(r) = row.r else {
@@ -1046,13 +1046,14 @@ fn a_closure_walked_before_is_not_read_again() {
     let walk = || {
         crate::env_fs_view::in_session(|| {
             let find = |m: &Name| {
-                use slean_init::core_data::init::data::to_string::name::name_to_string;
-                let m = name_to_string(m.clone(), false);
-                let parts: Vec<&str> = m.as_str().split('.').collect();
                 let pack = open_pack(&path)?;
-                Ok(row_of(&pack, &parts).map(|row| (path.clone(), row)))
+                let row = row_of(&pack, &lean_types::names::kept(m));
+                Ok(row.map(|row| (path.clone(), row)))
             };
-            let imports = vec![name("Init.Tactics"), name("Init.Coe")];
+            let imports = vec![
+                slean_base::name!("Init.Tactics").into(),
+                slean_base::name!("Init.Coe").into(),
+            ];
             let held = held_by_packs(imports, &find).expect("the pack holds them");
             assert_eq!(held.len(), modules.len());
         });
@@ -1303,7 +1304,7 @@ fn what_two_threads_build_of_a_pack_shares_what_both_need() {
         slean_lean::env::module_data::save_module_data(&fp(&olean), &name(m), &data).unwrap();
         let img = slean_olean::image::Image::open_module(&olean).unwrap();
         std::fs::remove_file(&olean).unwrap();
-        let raw = slean_pack::adapter::module_pack(m, &img, None, Vec::new()).unwrap();
+        let raw = slean_pack::adapter::module_pack(&module(m), &img, None, Vec::new()).unwrap();
         slean_pack::raw::Pack::of_bytes(raw).unwrap()
     };
     let same_data = [pack("A", "a", "k", "c"), pack("B", "b", "k", "d")];
@@ -1392,7 +1393,7 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
             Part::from_vec(PathBuf::from(format!("{dotted}.olean")), bytes).unwrap(),
         ])
         .unwrap();
-        let raw = slean_pack::adapter::module_pack(dotted, &img, None, vec![]).unwrap();
+        let raw = slean_pack::adapter::module_pack(&module(dotted), &img, None, vec![]).unwrap();
         slean_pack::raw::Pack::of_bytes(raw).unwrap()
     };
 

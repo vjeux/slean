@@ -204,14 +204,7 @@ pub(crate) fn run(
         .get()
         .cloned()
     else {
-        return Err(user_error(&format!(
-            "module '{}' not found",
-            slean_init::core_data::init::data::to_string::name::name_to_string(
-                mod_name.clone(),
-                true
-            )
-            .as_str()
-        )));
+        return Err(user_error(&format!("module '{}' not found", mod_name)));
     };
     let env = crate::leanir::exts::add_extern_sigs(env, &mod_idx);
     let env = crate::leanir::exts::fill_decl_map(env, &mod_idx);

@@ -15,6 +15,7 @@ use crate::format::SectionKind;
 use crate::raw::{Error, Pack};
 use crate::tables::{Most, number};
 use crate::write::Section;
+use slean_base::names::{self, Name};
 use slean_term::{
     DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId,
     NameNode, NameNumber, NameView, NatId, NatValue, Natural, Preresolved, SourceInfo, StrId,
@@ -648,6 +649,58 @@ impl<'a> TermTables<'a> {
             }
         }
         Ok(n)
+    }
+
+    /// What `f` makes of the parts of name `id`, the first one first.
+    pub fn name_parts<R>(
+        &self,
+        mut id: u32,
+        f: impl FnOnce(&[names::Part<'_>]) -> R,
+    ) -> Result<R, Error> {
+        let mut parts = Vec::new();
+        // (a name's prefix is an earlier row: this ends)
+        loop {
+            let (prefix, part) = match self.name(id)?.view() {
+                NameView::Anonymous => break,
+                NameView::Str(p, s) => (p, names::Part::Str(self.str(s.0)?)),
+                NameView::Num(p, NameNumber::Small(n)) => (p, names::Part::Num(n)),
+                NameView::Num(p, NameNumber::Big(digits)) => {
+                    (p, names::Part::Big(self.str(digits.0)?))
+                }
+            };
+            parts.push(part);
+            id = prefix.0;
+        }
+        parts.reverse();
+        Ok(f(&parts))
+    }
+
+    /// Name `id`, kept.
+    pub fn kept_name(&self, id: u32) -> Result<Name, Error> {
+        self.name_parts(id, |parts| parts.iter().copied().collect())
+    }
+
+    /// Whether name `id` is `name`: by the hash that the pack has beside it, which tells nearly all others apart, then by their
+    /// parts from the last one on.
+    pub fn is_name(&self, mut id: u32, name: &Name) -> Result<bool, Error> {
+        if self.name(id)?.hash() != name.lean_hash() {
+            return Ok(false);
+        }
+        for want in name.parts().rev() {
+            let (prefix, part) = match self.name(id)?.view() {
+                NameView::Anonymous => return Ok(false),
+                NameView::Str(p, s) => (p, names::Part::Str(self.str(s.0)?)),
+                NameView::Num(p, NameNumber::Small(n)) => (p, names::Part::Num(n)),
+                NameView::Num(p, NameNumber::Big(digits)) => {
+                    (p, names::Part::Big(self.str(digits.0)?))
+                }
+            };
+            if part != want {
+                return Ok(false);
+            }
+            id = prefix.0;
+        }
+        Ok(matches!(self.name(id)?.view(), NameView::Anonymous))
     }
 
     /// The number `n` of a name's component, in decimal.

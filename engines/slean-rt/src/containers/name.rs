@@ -44,13 +44,13 @@ pub fn quick_cmp_aux(a: &Name, b: &Name) -> Ordering {
 }
 
 /// `Name.hash` of a name object: the hash `str` and `num` store as their first scalar (what
-/// the generated `NameApi::hash` reads), 1723 for `anonymous` (`box(0)`). One checked header
+/// the generated `NameApi::hash` reads), or the one of `anonymous` (`box(0)`). One checked header
 /// read, no call.
 #[inline]
 pub fn hash_of(o: &lean_obj::Obj) -> u64 {
     match o.ctor() {
         Some(c) => c.u64(0),
-        None => 1723,
+        None => slean_base::names::ANONYMOUS_HASH,
     }
 }
 

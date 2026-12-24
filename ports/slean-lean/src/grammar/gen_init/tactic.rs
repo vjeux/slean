@@ -13,7 +13,8 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Component as P, name_parts as name};
+use lean_types::names;
+use slean_base::name;
 
 lean_obj::import! {
     /// `Lean.Parser.Tactic.matchRhs.formatter` as a value
@@ -38,69 +39,49 @@ lean_obj::import! {
 )]
 pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("tacticSeq")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Tactic"),
-            P::S("tacticSeq"),
-        ]),
+        names::of(name!("tacticSeq")),
+        names::of(name!("Lean.Parser.Tactic.tacticSeq")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Tactic"),
-            P::S("tacticSeq"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Tactic.tacticSeq"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("tacticSeq")]),
+        names::of(name!("tacticSeq")),
         AliasValue::r#const(lean_parser_tactic_tactic_seq_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("tacticSeq")]),
+        names::of(name!("tacticSeq")),
         AliasValue::r#const(lean_parser_tactic_tactic_seq_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("tacticSeqIndentGt")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Tactic"),
-            P::S("tacticSeqIndentGt"),
-        ]),
+        names::of(name!("tacticSeqIndentGt")),
+        names::of(name!("Lean.Parser.Tactic.tacticSeqIndentGt")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::term::basic::TACTIC_SEQ_INDENT_GT
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Tactic"),
-            P::S("tacticSeqIndentGt"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Tactic.tacticSeqIndentGt"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("tacticSeqIndentGt")]),
+        names::of(name!("tacticSeqIndentGt")),
         AliasValue::r#const(lean_parser_tactic_tactic_seq_indent_gt_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("tacticSeqIndentGt")]),
+        names::of(name!("tacticSeqIndentGt")),
         AliasValue::r#const(
             lean_parser_tactic_tactic_seq_indent_gt_parenthesizer_closure().into_obj(),
         ),
@@ -116,36 +97,26 @@ pub fn init_fn_255552617_2() -> Result<(), lean_types::init::system::io_error::E
 )]
 pub fn init_fn_2276592124_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("matchRhsTacticSeq")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Tactic"),
-            P::S("matchRhs"),
-        ]),
+        names::of(name!("matchRhsTacticSeq")),
+        names::of(name!("Lean.Parser.Tactic.matchRhs")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::tactic::MATCH_RHS
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Tactic"),
-            P::S("matchRhs"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Tactic.matchRhs"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("matchRhsTacticSeq")]),
+        names::of(name!("matchRhsTacticSeq")),
         AliasValue::r#const(lean_parser_tactic_match_rhs_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("matchRhsTacticSeq")]),
+        names::of(name!("matchRhsTacticSeq")),
         AliasValue::r#const(lean_parser_tactic_match_rhs_parenthesizer_closure().into_obj()),
     )?;
     Ok(())

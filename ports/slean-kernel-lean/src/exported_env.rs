@@ -96,8 +96,8 @@ pub fn up_to(file: &ExportFile, last: usize) -> Result<UpTo, String> {
 /// The constants of the export `file`, by name and in the order the file declares them (an
 /// inductive block's types, then its constructors, then its recursors), or why it is no export:
 /// a line the reader refuses, a constant declared twice (`Duplicate declaration: <name>`, as
-/// `parseStream` says, with `Name.toString` for `name_str`), or a term Lean's objects do not hold.
-pub fn read(file: &ExportFile, name_str: impl Fn(&Name) -> String) -> Result<ExportedEnv, String> {
+/// `parseStream` says), or a term Lean's objects do not hold.
+pub fn read(file: &ExportFile) -> Result<ExportedEnv, String> {
     let export = whole(file)?;
     let terms = slean_term::Local::new(&export.store);
     let mut enc = Enc::new(&terms);
@@ -107,7 +107,7 @@ pub fn read(file: &ExportFile, name_str: impl Fn(&Name) -> String) -> Result<Exp
         let info = enc.constant(&c).ok_or_else(unfit)?;
         let name = enc.name(c.cval().name);
         if map.contains(&name) {
-            return Err(format!("Duplicate declaration: {}", name_str(&name)));
+            return Err(format!("Duplicate declaration: {name}"));
         }
         map = std::mem::replace(&mut map, HashMap::empty()).insert(name.clone(), info);
         order.push(name);
@@ -161,10 +161,7 @@ mod tests {
     #[test]
     fn an_exports_constants_are_lean_objects_in_the_files_order() {
         let path = export("ok", "");
-        let env = read(
-            &ExportFile::open(&path).expect("the file"),
-            crate::name::name_to_string,
-        );
+        let env = read(&ExportFile::open(&path).expect("the file"));
         let _ = std::fs::remove_file(&path);
         let env = env.expect("an export");
         let order: Vec<Name> = env.const_order().iter().cloned().collect();
@@ -185,10 +182,7 @@ mod tests {
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":4,"type":3}}
 "#,
         );
-        let env = read(
-            &ExportFile::open(&noted).expect("the file"),
-            crate::name::name_to_string,
-        );
+        let env = read(&ExportFile::open(&noted).expect("the file"));
         let _ = std::fs::remove_file(&noted);
         let env = env.expect("an export");
         let u = env.const_map().get(&name("u")).expect("u is declared");
@@ -206,10 +200,7 @@ mod tests {
             "dup",
             "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n",
         );
-        let r = read(
-            &ExportFile::open(&dup).expect("the file"),
-            crate::name::name_to_string,
-        );
+        let r = read(&ExportFile::open(&dup).expect("the file"));
         let _ = std::fs::remove_file(&dup);
         assert_eq!(r.err().as_deref(), Some("Duplicate declaration: t"));
     }
@@ -231,10 +222,7 @@ mod tests {
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":7,"type":1}}
 "#,
         );
-        let env = read(
-            &ExportFile::open(&path).expect("the file"),
-            crate::name::name_to_string,
-        );
+        let env = read(&ExportFile::open(&path).expect("the file"));
         let _ = std::fs::remove_file(&path);
         let env = env.expect("an export");
         let order: Vec<Name> = env.const_order().iter().skip(3).cloned().collect();
@@ -260,10 +248,7 @@ mod tests {
 {"axiom":{"isUnsafe":false,"levelParams":[5],"name":7,"type":4}}
 "#,
         );
-        let env = read(
-            &ExportFile::open(&path).expect("the file"),
-            crate::name::name_to_string,
-        );
+        let env = read(&ExportFile::open(&path).expect("the file"));
         let _ = std::fs::remove_file(&path);
         let env = env.expect("an export");
         let order: Vec<Name> = env.const_order().iter().skip(2).cloned().collect();

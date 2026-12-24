@@ -771,7 +771,7 @@ pub fn split_match(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult<
 fn is_ite_or_dite(e: &Expr) -> bool {
     e.get_app_num_args() == 5
         && matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. }
-            if calls::name_beq(decl_name, &names::simple("ite")) || calls::name_beq(decl_name, &names::simple("dite")))
+            if *decl_name == names::simple("ite") || *decl_name == names::simple("dite"))
 }
 
 /// `splitTarget? mvarId splitIte useNewSemantics`.

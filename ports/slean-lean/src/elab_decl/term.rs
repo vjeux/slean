@@ -244,7 +244,7 @@ names! {
 pub(crate) fn expand_macros(m: &mut TermM<'_>, stx: Syntax) -> R<Syntax> {
     let (p, _scope_p) = crate::elab::scoped::scoped_fn(1, |args| {
         let k = Name::from_obj(args.into_iter().next().expect("a node kind"));
-        Obj::boxed(!name_eq(&k, BY_TACTIC.get()) as usize)
+        Obj::boxed((k != *BY_TACTIC.get()) as usize)
     });
     let p = p.into_obj();
     let (action, _scope_action) = crate::elab::scoped::scoped_fn(2, move |args| {

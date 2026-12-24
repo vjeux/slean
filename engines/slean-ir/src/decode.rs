@@ -6,13 +6,13 @@
 //! `src/Lean/Compiler/IR/Basic.lean`; `src/library/ir_interpreter.cpp` reads the same layout.
 
 use crate::abi;
-use slean_base::number::Natural;
+use crate::name::Name;
 use slean_base::serial::Serial;
 use slean_base::sync::OnceLock;
 use slean_olean::Ptr;
 
-use crate::name::{Comp, Name};
 use crate::types::*;
+use slean_base::names::Part;
 
 /// A decoding error: the objects do not have the shape of the expected IR value.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -74,23 +74,22 @@ pub trait View: Copy {
     fn field(self, i: usize) -> Result<Self>;
     /// `lean_ctor_get_uint8`: the byte at `offset` from the start of the object fields.
     fn ctor_u8(self, offset: usize) -> Result<u8>;
+    /// What `f` makes of the contents of a `String` object.
+    fn with_str<R>(self, f: impl FnOnce(&str) -> R) -> Result<R>;
     /// The contents of a `String` object.
-    fn string(self) -> Result<String>;
-    /// The contents of a `String` object, shared (a name component).
-    fn arc_str(self) -> Result<std::sync::Arc<str>> {
-        Ok(self.string()?.into())
+    fn string(self) -> Result<String> {
+        self.with_str(str::to_owned)
     }
-    /// Whether this is a `String` object holding `s` (a name lookup's comparison, copying
-    /// nothing where the source allows).
+    /// What `f` makes of the last part of a `Name` object that isn't the anonymous name.
+    fn with_last_part<R>(self, f: impl FnOnce(Part<'_>) -> R) -> Result<R> {
+        last_part_by_fields(self, f)
+    }
+    /// Whether this is a `String` object holding `s`.
     fn str_eq(self, s: &str) -> bool {
-        self.string().is_ok_and(|x| x == s)
+        self.with_str(|x| x == s).unwrap_or(false)
     }
     /// The limbs of a big `Nat` object (`LeanMPZ`).
     fn mpz_limbs(self) -> Result<Vec<u64>>;
-    /// The last part of the `Name` object that this is.
-    fn last_part(self) -> Result<Comp> {
-        last_part_by_fields(self)
-    }
     /// The elements of an `Array` object.
     fn array(self) -> Result<Vec<Self>>;
     /// The address of a heap object of the running process; `None` for scalars and for objects
@@ -100,13 +99,16 @@ pub trait View: Copy {
     }
 }
 
-/// The last part of the `Name` object `o`, `str` or `num`, by its second field.
-pub(crate) fn last_part_by_fields<V: View>(o: V) -> Result<Comp> {
+/// [`View::with_last_part`] of the `Name` object `o`, `str` or `num`, by its second field.
+pub(crate) fn last_part_by_fields<V: View, R>(o: V, f: impl FnOnce(Part<'_>) -> R) -> Result<R> {
     let part = o.field(1)?;
     match o.tag()? {
-        1 => Ok(Comp::Str(part.arc_str()?)),
-        2 if part.is_scalar() => Ok(Comp::Num(part.unbox() as u64)),
-        2 => Ok(Comp::of(Natural::from_limbs(part.mpz_limbs()?))),
+        1 => part.with_str(|s| f(Part::Str(s))),
+        2 if part.is_scalar() => Ok(f(Part::Num(part.unbox() as u64))),
+        2 => match Nat::from_limbs(part.mpz_limbs()?) {
+            Nat::Small(n) => Ok(f(Part::Num(n))),
+            big => Ok(f(Part::Big(&big.to_decimal()))),
+        },
         t => err(format!("invalid Name tag {t}")),
     }
 }
@@ -187,13 +189,16 @@ impl View for LiveObj {
         // SAFETY: the scalar area of a live constructor object; the IR layout puts it there.
         Ok(unsafe { abi::lean_ctor_get_uint8(self.0, offset) })
     }
-    fn string(self) -> Result<String> {
-        self.with_string_bytes(|b| String::from_utf8(b.to_vec()))?
+    fn with_str<R>(self, f: impl FnOnce(&str) -> R) -> Result<R> {
+        self.with_string_bytes(|b| std::str::from_utf8(b).map(f))?
             .map_err(|e| DecodeError(e.to_string()))
     }
-    fn arc_str(self) -> Result<std::sync::Arc<str>> {
-        self.with_string_bytes(|b| std::str::from_utf8(b).map(std::sync::Arc::from))?
-            .map_err(|e| DecodeError(e.to_string()))
+    fn with_last_part<R>(self, f: impl FnOnce(Part<'_>) -> R) -> Result<R> {
+        // (spec 010 FR84: a name that a program made can have a string that is no text)
+        match self.tag()? {
+            1 => self.field(1)?.with_string_bytes(|b| f(Part::of_bytes(b))),
+            _ => last_part_by_fields(self, f),
+        }
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         if self.tag()? != abi::LeanMPZ {
@@ -262,22 +267,14 @@ impl Decoder {
         if cur.is_scalar() && cur.unbox() != 0 {
             return err("invalid Name");
         }
-        // The whole name was known: no components to copy (most calls).
+        // The whole name was known: nothing to make (most calls).
         if chain.is_empty() {
             return Ok(base);
         }
-        let mut comps = Vec::with_capacity(base.comps().len() + chain.len());
-        comps.extend_from_slice(base.comps());
         let mut name = base;
         let mut fresh_persistent = Vec::new();
-        for (i, &c) in chain.iter().enumerate().rev() {
-            comps.push(c.last_part()?);
-            // The whole name (the last) takes the components; each prefix copies them.
-            name = Name::from_comps(if i == 0 {
-                std::mem::take(&mut comps)
-            } else {
-                comps.clone()
-            });
+        for &c in chain.iter().rev() {
+            name = c.with_last_part(|part| name.with(part))?;
             // (what something else keeps isn't this decoder's too, spec 015 FR34: every declaration's
             // decoder grew its own map of the names the process already held)
             match c.keeper() {
@@ -824,9 +821,9 @@ mod decl_info_tests {
         fn ctor_u8(self, _: usize) -> Result<u8> {
             err("unused")
         }
-        fn string(self) -> Result<String> {
+        fn with_str<R>(self, f: impl FnOnce(&str) -> R) -> Result<R> {
             match self.0 {
-                Fake::Str(s) => Ok(s.clone()),
+                Fake::Str(s) => Ok(f(s)),
                 _ => err("not a string"),
             }
         }
@@ -848,10 +845,10 @@ mod decl_info_tests {
         }
     }
 
-    /// spec 014 FR78: a number of 2^64 or more in a name is itself: another name, with the number cut to 64 bits, may be
-    /// a function too.
+    /// spec 014 FR78: a name with a number of 2^64 or more is itself in compiled code too, not the one with the number cut
+    /// to 64 bits, which may be a function as well.
     #[test]
-    fn a_name_with_a_long_number_is_itself() {
+    fn a_name_with_a_long_number_is_read_whole() {
         let numbered = |n: Fake| Fake::Ctor {
             tag: 2,
             fields: vec![fake_name("F"), n],
@@ -865,10 +862,9 @@ mod decl_info_tests {
         let long = numbered(Fake::Big(vec![3, 1]));
         let name = d.name(FakeRef(&long)).unwrap();
         assert_eq!(name.to_string(), "F.18446744073709551619");
-        assert_ne!(
-            name.lean_hash(),
-            d.name(FakeRef(&small)).unwrap().lean_hash()
-        );
+        assert_ne!(name, d.name(FakeRef(&small)).unwrap());
+        assert_eq!(name.mangle("l_"), "l_F_18446744073709551619_");
+        assert_eq!(Name::demangle("F_18446744073709551619_"), Some(name));
     }
 
     /// spec 003 FR29: a constructor is read only where an object's header has room for its tag and its number of fields.

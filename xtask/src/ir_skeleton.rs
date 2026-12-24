@@ -750,7 +750,7 @@ mod tests {
     fn only_closed_terms_compiled_code_reaches_are_kept() {
         use slean_ir::name::Name;
         use slean_ir::types::{Arg, Decl, DeclInfo, Expr, FnBody, Instr, IrType, Terminal};
-        let n = |s: &str| s.split('.').fold(Name::from_comps(vec![]), |n, c| n.str(c));
+        let n = Name::from_dotted;
         let decl = |name: &str, reads: &[&str]| Decl::Fdecl {
             name: n(name),
             params: vec![],

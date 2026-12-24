@@ -237,10 +237,7 @@ fn collect_imports_aux(
                     }
                     r.get().clone()
                 } else {
-                    let name = slean_init::core_data::init::data::to_string::name::name_to_string(
-                        Name::cast_ref(field(imp_s.get(), 1)).clone(),
-                        true,
-                    );
+                    let name = LString::new(&Name::cast_ref(field(imp_s.get(), 1)).to_string());
                     let entry = Obj::new_ctor(
                         0,
                         [
@@ -786,10 +783,7 @@ pub fn fetch_import_info(
                         &format!("{file}: missing `module` header as required by the `requiresModuleSystem` option"),
                     );
                 } else {
-                    let im = slean_init::core_data::init::data::to_string::name::name_to_string(
-                        imp_mod.clone(),
-                        true,
-                    );
+                    let im = LString::new(&imp_mod.to_string());
                     log.push(
                         2,
                         &format!(
@@ -806,10 +800,9 @@ pub fn fetch_import_info(
             continue;
         }
         // spec 031 FR115: the build's modules this one waits on.
-        crate::build::lake_workers::schedule::note_imports(
-            &crate::build::actions::module_key(&mod_name),
-            [crate::build::actions::module_key(&imp_mod)],
-        );
+        let kept = lean_types::names::kept;
+        let module = kept(&mod_name);
+        crate::build::lake_workers::schedule::note_imports(&module, [kept(&imp_mod)]);
         let imp_s = lean_obj::Shared::new(imp.clone());
         if n == 1 {
             let r = module_fetch_export_info(
@@ -863,10 +856,7 @@ pub fn fetch_import_info(
                     let h0 = crate::build::module_misc::disambiguation_hash(infos.get(0).expect("an export info"), non_module, lean_types::lean::setup::Import::cast_ref(imp));
                     let all_equiv = infos.iter().skip(1).all(|e| crate::build::module_misc::disambiguation_hash(e, non_module, lean_types::lean::setup::Import::cast_ref(imp)) == h0);
                     if !all_equiv {
-                        let im = slean_init::core_data::init::data::to_string::name::name_to_string(
-                            Name::cast_ref(field(imp, 0)).clone(),
-                            true,
-                        );
+                        let im = LString::new(&Name::cast_ref(field(imp, 0)).to_string());
                         let mut msg = format!(
                             "{file_s}: could not disambiguate the module `{}`; multiple packages provide distinct definitions:",
                             im.as_str()
@@ -924,12 +914,7 @@ pub fn fetch_import_info(
 // ----- Export information.
 
 pub(crate) fn mod_name_str(m: &Obj) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(
-        Name::cast_ref(field(m, 1)).clone(),
-        true,
-    )
-    .as_str()
-    .to_string()
+    Name::cast_ref(field(m, 1)).to_string()
 }
 
 fn art_path(a: &Obj) -> Obj {
@@ -1264,10 +1249,7 @@ fn string_hash(s: &str) -> u64 {
 /// string and mixed, in name order, into `.nil caption`.
 fn trace_options(opts: &Obj, caption: &str) -> Obj {
     slean_rt::containers::tree_map::raw::foldl(opts, nil_t(caption), |t, n, v| {
-        let n = slean_init::core_data::init::data::to_string::name::name_to_string(
-            Name::cast_ref(n).clone(),
-            true,
-        );
+        let n = LString::new(&Name::cast_ref(n).to_string());
         let opt = format!(
             "-D{}={}",
             n.as_str(),
@@ -1578,10 +1560,7 @@ fn pre_setup_body(
     jm.set_trace(nil_t("<nil>"));
     let extra_trace = crate::build::job_basic::get_trace(extra_job.clone());
     let dep_trace = tmix(tmix(nil_t("deps"), extra_trace), field(info, 1).clone());
-    let name = slean_init::core_data::init::data::to_string::name::name_to_string(
-        Name::cast_ref(field(m, 1)).clone(),
-        true,
-    );
+    let name = LString::new(&Name::cast_ref(field(m, 1)).to_string());
     // `setTraceCaption`.
     let t = with_caption(jm.trace().clone(), name.as_str());
     jm.set_trace(t);
@@ -3576,7 +3555,8 @@ pub fn module_rec_build_elab_arts(
                     }
                     Ok(ElabPlan::Compile(post)) => {
                         let (promise, task) = crate::build::job_monad::promise_task();
-                        let prio = crate::build::lake_workers::schedule::priority(&mod_name);
+                        let module = lean_types::names::kept(Name::cast_ref(field(&m, 1)));
+                        let prio = crate::build::lake_workers::schedule::priority(&module);
                         let lake_session = slean_rt::session::current();
                         let m_s = lean_obj::Shared::new(m);
                         let pre_s = lean_obj::Shared::new(presetup);
@@ -4264,24 +4244,7 @@ fn is_verbose_ctx(ctx: &Obj) -> bool {
 
 /// The module name `n` as slean-ir names it.
 pub(crate) fn ir_name(n: &Name) -> slean_ir::name::Name {
-    use lean_types::init::prelude::NameView;
-    let mut comps = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        match cur.view() {
-            NameView::Str { pre, str } => {
-                comps.push(slean_ir::name::Comp::Str(str.as_str().into()));
-                cur = pre.clone();
-            }
-            NameView::Num { pre, i } => {
-                comps.push(slean_ir::name::Comp::of(i.into()));
-                cur = pre.clone();
-            }
-            _ => break,
-        }
-    }
-    comps.reverse();
-    slean_ir::name::Name::from_comps(comps)
+    lean_types::names::kept(n).into()
 }
 
 /// spec 017 FR64: the library directory of each module an object is compiled from, the module's and its
@@ -5865,7 +5828,7 @@ fn native_artifacts_in(
     is_module: bool,
     skip_ir: bool,
     held: &crate::slean_files::Held,
-    name: &str,
+    name: &slean_base::names::Name,
 ) -> Result<Obj, crate::util::elog::Failed> {
     let trust = jm.trust_hash();
     let parts = match crate::build::native_slean::part_hashes(m, held, trust) {

@@ -99,6 +99,15 @@ def decls : List String := [
 -- Every kind of record; an opaque record without `isUnsafe` is safe.
 #eval readBack "valid" (names ++ levels ++ exprs ++ decls.drop 1)
 
+-- A number of a name of any size (2^64 and what is beside it), and what is no number.
+def numbered (i : String) : List String := names.take 1 ++
+  ["{\"in\":2,\"num\":{\"i\":" ++ i ++ ",\"pre\":1}}", "{\"ie\":0,\"sort\":0}",
+   "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":0}}"]
+#eval for i in ["18446744073709551615", "18446744073709551616", "340282366920938463463374607431768211456"] do
+  readBack i (numbered i)
+#eval for i in ["-1", "1.5", "18446744073709551616.5", "01", "x"] do
+  readBack i (numbered i)
+
 -- The errors for ids.
 #eval readBack "unknown name" ["{\"in\":1,\"str\":{\"pre\":9,\"str\":\"A\"}}"]
 #eval readBack "unknown level" ["{\"il\":1,\"succ\":5}"]

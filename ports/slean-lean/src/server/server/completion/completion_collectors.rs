@@ -20,6 +20,7 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 use slean_rt::containers::TreeSetExt as _;
 use std::cmp::Ordering;
 
@@ -401,11 +402,7 @@ pub fn end_section_completion(
     let mut id_components: Vec<String> = match id {
         Some(id) => crate::data::data::name::components(id.clone())
             .iter()
-            .map(|c| {
-                slean_init::core_data::init::data::to_string::name::name_to_string(c.clone(), true)
-                    .as_str()
-                    .to_string()
-            })
+            .map(|c| c.to_string())
             .collect(),
         None => Vec::new(),
     };
@@ -565,10 +562,6 @@ fn completion_item(
     )
 }
 
-fn name_string(n: &Name) -> LString {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-}
-
 /// `addUnresolvedCompletionItem label id kind tags`.
 pub fn add_unresolved_completion_item(
     m: &mut CompletionM<'_>,
@@ -577,7 +570,7 @@ pub fn add_unresolved_completion_item(
     kind: CompletionItemKind,
     tags: LArray<CompletionItemTag>,
 ) -> CR<Unit> {
-    let item = completion_item(name_string(label), None, kind, Some(tags));
+    let item = completion_item(name_to_string(label.clone(), true), None, kind, Some(tags));
     add_item(m, &item, lean_types::Option::some(id))
 }
 
@@ -616,7 +609,7 @@ pub fn add_keyword_completion_item(m: &mut CompletionM<'_>, keyword: LString) ->
 /// `addNamespaceCompletionItem ns`.
 pub fn add_namespace_completion_item(m: &mut CompletionM<'_>, ns: &Name) -> CR<Unit> {
     let item = completion_item(
-        name_string(ns),
+        name_to_string(ns.clone(), true),
         Some("namespace"),
         CompletionItemKind::Module,
         None,
@@ -764,7 +757,7 @@ pub fn field_id_completion(
     run_m(uri, pos, completion_info_pos, ctx, lctx, tk, move |m| {
         let id_str = id
             .as_ref()
-            .map(name_string)
+            .map(|n| name_to_string(n.clone(), true))
             .unwrap_or_else(|| LString::new(""));
         let env = meta(m).env();
         let field_names =
@@ -1305,7 +1298,7 @@ fn trailing_dot_completion<T>(
     let file_map = ctx.to_command_context_info().file_map().clone();
     let mut items = Vec::new();
     for (name, value) in entries {
-        let name_str = name_string(name);
+        let name_str = name_to_string(name.clone(), true);
         if !crate::data::data::fuzzy_matching::characters_in(&partial_name, &name_str) {
             continue;
         }
@@ -1424,7 +1417,7 @@ pub fn option_completion(
                     let val = LString::from_obj(to_string.clone().into_apply(vec![val.into_obj()]));
                     let detail = format!("({}), {}", val.as_str(), decl.descr().as_str());
                     ResolvableCompletionItem::mk(
-                        name_string(name),
+                        name_to_string(name.clone(), true),
                         lean_types::Option::some(LString::new(&detail)),
                         lean_types::Option::none(),
                         lean_types::Option::some(lean_types::Boxed::new(
@@ -1505,7 +1498,7 @@ pub fn error_name_completion(
                         .get()
                         .map(|_| LArray::from_vec(vec![CompletionItemTag::deprecated()]));
                     ResolvableCompletionItem::mk(
-                        name_string(name),
+                        name_to_string(name.clone(), true),
                         lean_types::Option::some(LString::new("error name")),
                         lean_types::Option::some(doc),
                         lean_types::Option::some(lean_types::Boxed::new(

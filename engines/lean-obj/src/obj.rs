@@ -732,6 +732,17 @@ pub struct Lean<K> {
     _kind: PhantomData<fn() -> K>,
 }
 
+/// A type of Lean's whose values have a text, the one that [`std::fmt::Display`] gives.
+pub trait Shown: Kind {
+    fn show(o: &Obj, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result;
+}
+
+impl<K: Shown> std::fmt::Display for Lean<K> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        K::show(&self.obj, f)
+    }
+}
+
 impl<K: Kind> Lean<K> {
     /// `o` as a `K` (unchecked: the shape is checked at each destructure).
     pub fn from_obj(o: Obj) -> Self {

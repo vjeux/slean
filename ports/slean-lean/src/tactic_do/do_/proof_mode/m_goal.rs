@@ -17,7 +17,7 @@ use crate::tactic::elab::tactic::basic::get_main_goal;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic_do::util::{
     app3_q, beta_rev, binder_ident_ident, const_levels, consume_mdata, first_level, get_app_fn,
-    has_macro_scopes, instantiate1, is_app_of_arity, meta, mk_const1, name_eq, panic_at, succ,
+    has_macro_scopes, instantiate1, is_app_of_arity, meta, mk_const1, panic_at, succ,
 };
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::{Name, NameApi, Syntax};
@@ -72,13 +72,13 @@ pub fn parse_hyp_q(e: &Expr) -> Option<Hyp> {
     }
     let (k1, v1) = a.view();
     let (k2, v2) = b.view();
-    if !name_eq(k1, NAME_ANNOTATION.get()) {
+    if k1 != NAME_ANNOTATION.get() {
         return None;
     }
     let DataValueView::OfName { v: name } = v1.view() else {
         return None;
     };
-    if !name_eq(k2, UNIQ_ANNOTATION.get()) {
+    if k2 != UNIQ_ANNOTATION.get() {
         return None;
     }
     let DataValueView::OfName { v: uniq } = v2.view() else {
@@ -129,7 +129,7 @@ pub fn spred_is_pure_q(e: &Expr) -> Option<(Level, Expr, Expr)> {
     let ExprView::Const { decl_name, us } = c.view() else {
         return None;
     };
-    if !name_eq(decl_name, SPRED_PURE.get()) {
+    if decl_name != SPRED_PURE.get() {
         return None;
     }
     let mut it = us.iter();
@@ -152,14 +152,14 @@ pub fn empty_hyp(u: &Level, σs: &Expr) -> Expr {
 /// `parseEmptyHyp? e`.
 pub fn parse_empty_hyp_q(e: &Expr) -> Option<(Level, Expr)> {
     let h = parse_hyp_q(e)?;
-    if !(name_eq(h.name(), EMPTY_HYP_NAME.get()) || has_macro_scopes(h.name())) {
+    if !(h.name() == EMPTY_HYP_NAME.get() || has_macro_scopes(h.name())) {
         // Interpret empty hyps when they are not named `emptyHyp` or have macro scopes
         // (= introduced inaccessibly). Otherwise we want to treat it as a regular hypothesis.
         return None;
     }
     let (u, σs, p) = spred_is_pure_q(h.p())?;
     match p.view() {
-        ExprView::Const { decl_name, .. } if name_eq(decl_name, TRUE.get()) => Some((u, σs)),
+        ExprView::Const { decl_name, .. } if decl_name == TRUE.get() => Some((u, σs)),
         _ => None,
     }
 }
@@ -315,7 +315,7 @@ pub fn mgoal_find_hyp_q(goal: &MGoal, name: &Name) -> Option<(Nat, Hyp)> {
 /// `MGoal.findHyp?.go`.
 fn find_hyp_go(name: &Name, e: &Expr, p: &Nat) -> Option<(Nat, Hyp)> {
     if let Some(hyp) = parse_hyp_q(e) {
-        if name_eq(hyp.name(), name) {
+        if hyp.name() == name {
             Some((p.clone(), hyp))
         } else {
             None
@@ -501,7 +501,7 @@ fn rename_go(shadowed: &mut Vec<Name>, idents: &mut Vec<Syntax>, h: &Expr) -> Ex
         return h.clone();
     }
     if let Some(hyp) = parse_hyp_q(h) {
-        if has_macro_scopes(hyp.name()) || shadowed.iter().any(|n| name_eq(n, hyp.name())) {
+        if has_macro_scopes(hyp.name()) || shadowed.iter().any(|n| n == hyp.name()) {
             let last = idents.last().cloned().unwrap_or_else(Syntax::missing);
             if let Some(name) = binder_ident_ident(&last) {
                 let hyp = hyp.with_name(crate::tactic::syntax::get_id(&name));
@@ -511,7 +511,7 @@ fn rename_go(shadowed: &mut Vec<Name>, idents: &mut Vec<Syntax>, h: &Expr) -> Ex
             idents.pop();
         }
         let n = hyp.name().clone();
-        if !shadowed.iter().any(|x| name_eq(x, &n)) {
+        if !shadowed.iter().any(|x| *x == n) {
             shadowed.push(n);
         }
         return h.clone();

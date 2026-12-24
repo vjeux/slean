@@ -183,3 +183,41 @@ fn field_updates_take_the_field_out() {
         "the trivial structure's field, given up exclusive"
     );
 }
+
+/// spec 002 FR45: Lean's object of a name and the name that slean keeps have one another's parts, hash and text, whatever size
+/// the numbers are.
+#[test]
+fn an_object_and_a_kept_name_are_one_name() {
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::names;
+    use slean_base::names::{Name as Kept, Part};
+    let big = "340282366920938463463374607431768211456";
+    for parts in [
+        &[][..],
+        &[Part::Str("Nat"), Part::Str("add")],
+        &[Part::Str("a.b"), Part::Num(0), Part::Str("")],
+        &[Part::Num(u64::MAX), Part::Str("x»y"), Part::Num(7)],
+        &[
+            Part::Big("18446744073709551616"),
+            Part::Str("«"),
+            Part::Big(big),
+            Part::Num(1),
+        ],
+        // (spec 010 FR84: a string that is no text, and what it reads like)
+        &[Part::of_bytes(b"\xffnd"), Part::Str("x")],
+        &[Part::Str("And"), Part::Str("x")],
+        &[Part::Str("x"), Part::of_bytes(b"a b\xc3")],
+    ] {
+        let kept: Kept = parts.iter().copied().collect();
+        let object = parts
+            .iter()
+            .fold(Name::anonymous(), |n, p| names::with(n, *p));
+        assert!(names::parts(&object, |found| found == parts), "{kept:?}");
+        assert_eq!(names::kept(&object), kept);
+        assert_eq!(names::kept(&names::object(&kept)), kept);
+        assert_eq!(object.hash(), kept.lean_hash());
+        assert_eq!(object.to_string(), kept.to_string());
+        let last = parts.iter().rev().find_map(|p| p.reading());
+        assert_eq!(names::last_text(&object), last.as_deref());
+    }
+}

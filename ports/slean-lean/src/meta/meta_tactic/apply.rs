@@ -419,8 +419,7 @@ pub fn apply_n(
 /// `type.isAppOfArity c n`.
 fn is_app_of_arity(e: &Expr, c: &Name, n: usize) -> bool {
     let (f, args) = app_fn_args(e);
-    args.len() == n
-        && matches!(f.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, c))
+    args.len() == n && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == c)
 }
 
 /// `mvarId.splitAndCore`: `And.intro` applied as far as possible; the remaining goals, tagged
@@ -505,7 +504,7 @@ pub fn nth_constructor(
             if e.to_small() != Some(ctors.len()) {
                 let msg = calls::string_to_message_data(&format!(
                     "{} tactic works for inductive types with exactly {e} constructors",
-                    calls::name_to_string(name)
+                    name
                 ));
                 return throw_tactic_ex(m, name, goal, Some(&msg));
             }

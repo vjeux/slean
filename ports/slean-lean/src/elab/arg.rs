@@ -3,7 +3,7 @@
 //! instances (built from exported Rust functions).
 
 use crate::core::rt::names::name as name_of;
-use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Value};
+use lean_obj::{LArray, LString, LeanLazy, Nat, Value};
 use lean_types::Boxed;
 use lean_types::Prod;
 use lean_types::init::prelude::{Name, Syntax};
@@ -21,10 +21,6 @@ static NAMED_ARGUMENT: LeanLazy<Name> =
 static ELLIPSIS: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "ellipsis"]));
 
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
 /// `throwErrorAt ref msg` in `MetaM`: the message with its full context, at `ref` (or the
 /// current reference when `ref` has no position).
 fn throw_error_at<T>(m: &mut MetaM<'_>, r#ref: &Syntax, msg: MessageData) -> MetaResult<T> {
@@ -41,10 +37,7 @@ pub fn add_named_arg(
     named_args: LArray<NamedArg>,
     named_arg: NamedArg,
 ) -> MetaResult<LArray<NamedArg>> {
-    if named_args
-        .iter()
-        .any(|a| name_beq(named_arg.name(), a.name()))
-    {
+    if named_args.iter().any(|a| named_arg.name() == a.name()) {
         let msg = MessageData::compose(
             MessageData::compose(
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(
@@ -68,17 +61,14 @@ pub fn expand_args(
     args: LArray<Syntax>,
 ) -> MetaResult<Prod<LArray<NamedArg>, Prod<LArray<Arg>, Boxed<bool>>>> {
     let ellipsis = args.iter().last().is_some_and(|a| {
-        name_beq(
-            &slean_init::core_data::init::prelude::syntax_get_kind(a.clone()),
-            ELLIPSIS.get(),
-        )
+        slean_init::core_data::init::prelude::syntax_get_kind(a.clone()) == *ELLIPSIS.get()
     });
     let n = args.len() - ellipsis as usize;
     let mut named_args = LArray::new();
     let mut positional = LArray::new();
     for stx in args.iter().take(n) {
         let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-        if name_beq(&kind, NAMED_ARGUMENT.get()) {
+        if kind == *NAMED_ARGUMENT.get() {
             let name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
                 &slean_init::core_data::init::prelude::syntax_get_id(
                     &slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(1)),
@@ -87,7 +77,7 @@ pub fn expand_args(
             let val = slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(3));
             let arg = NamedArg::mk(stx.clone(), name, Arg::stx(val), Nat::from_u64(0));
             named_args = add_named_arg(m, named_args, arg)?;
-        } else if name_beq(&kind, ELLIPSIS.get()) {
+        } else if kind == *ELLIPSIS.get() {
             return throw_error_at(
                 m,
                 stx,

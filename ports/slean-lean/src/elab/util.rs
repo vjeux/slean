@@ -3,14 +3,10 @@
 //! `expandOptNamedPrio`, `checkSyntaxNodeKindAtCurrentNamespaces` and `syntaxNodeKindOfAttrParam`. The
 //! rest of the module stays compiled.
 
-use lean_obj::{HashEq, Value};
+use lean_obj::Value;
 use lean_types::init::prelude::{MacroScopesView, MacroScopesViewApi, Name, Syntax};
 use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi};
 use lean_types::{List, ListApi, OptionApi};
-
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
 
 /// `MacroScopesView.equalScope a b`: whether two names come from the same lexical scope (their
 /// scopes, context and imported prefix agree).
@@ -21,8 +17,8 @@ pub fn macro_scopes_view_equal_scope(a: &MacroScopesView, b: &MacroScopesView) -
             .iter()
             .zip(b.scopes().iter())
             .all(|(x, y)| x == y)
-        && name_beq(a.ctx(), b.ctx())
-        && name_beq(a.imported(), b.imported())
+        && a.ctx() == b.ctx()
+        && a.imported() == b.imported()
 }
 
 /// `getBetterRef ref macroStack`: `ref`, or when it has no position the first macro expansion
@@ -95,7 +91,7 @@ pub fn macro_scopes_view_format(view: MacroScopesView, main_module: &Name) -> Fo
         view.name().clone()
     } else {
         let base = append(view.name(), view.imported());
-        let base = if name_beq(view.ctx(), main_module) {
+        let base = if view.ctx() == main_module {
             base
         } else {
             append(&base, view.ctx())

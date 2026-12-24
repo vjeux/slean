@@ -32,11 +32,10 @@
 use lean_obj::obj::Ctor;
 use lean_obj::{LArray, LString, Nat, Obj as Object, Value};
 use slean_base::buckets::Buckets;
+use slean_base::names::{ANONYMOUS_HASH, Name};
 use slean_base::sync::{Arc, OnceLock, RwLock};
+use slean_rt::frame::{Borrowed, FromC as _};
 use slean_rt::lean::*;
-
-/// `Name.hash anonymous`.
-const ANONYMOUS_HASH: u64 = 1723;
 
 type Obj = *mut lean_object;
 
@@ -253,41 +252,8 @@ pub struct Taken {
     pub module: u32,
     /// The index of the module it is found in.
     pub by: u32,
-    /// The name's components, the root first. (A copy: the modules' objects go with their regions.)
-    pub name: Vec<Component>,
-}
-
-pub use crate::reader::Component;
-
-/// The components of the name `n`, the root first.
-///
-/// # Safety
-/// `n` is a scalar or a live object.
-pub unsafe fn components(n: Obj) -> Vec<Component> {
-    let mut all = Vec::new();
-    // SAFETY: the function's contract.
-    let mut n = unsafe { object(&n) };
-    // `Name.str` (tag 1) and `Name.num` have the prefix, then the component.
-    while !n.is_scalar() {
-        let name = ctor(n, "Name");
-        let last = name.field(1);
-        all.push(match name.tag() {
-            1 => {
-                let text = LString::cast_ref(last).as_bytes();
-                Component::Str(String::from_utf8_lossy(text).into_owned())
-            }
-            _ => {
-                let number = Nat::cast_ref(last);
-                match (number.to_u64(), number.limbs()) {
-                    (None, Some(limbs)) => Component::BigNum(limbs.to_vec()),
-                    (small, _) => Component::Num(small.unwrap_or_default()),
-                }
-            }
-        });
-        n = name.field(0);
-    }
-    all.reverse();
-    all
+    /// The name. (A copy: the modules' objects go with their regions.)
+    pub name: Name,
 }
 
 /// The names taken in the maps an import made ([`Taken`]), by the address of `const2ModIdx`: what
@@ -347,7 +313,7 @@ unsafe fn taken(mut dups: Vec<Dup>, names: &[Items], hashes: &[Vec<u64>]) -> Vec
                 (d.ir || !constant_there()).then(|| Taken {
                     module: number(d.pos.0),
                     by: number(by),
-                    name: components(key),
+                    name: Borrowed::from_c(key).name(),
                 })
             }
         })

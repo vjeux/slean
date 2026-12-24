@@ -12,13 +12,7 @@ use lean_obj::{LString, Obj};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name, NameView};
-
-/// `toString` of a name (`Name.toString`, escaping by default).
-fn name_str(n: &Name, escape: bool) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), escape)
-        .as_str()
-        .to_string()
-}
+use lean_types::names;
 
 /// `repr` of a string (`String.quote`).
 fn repr(s: &str) -> String {
@@ -62,10 +56,7 @@ pub fn basic_file_contents() -> LString {
 #[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mainFileName", module = "Lake.CLI.Init")]
 pub fn main_file_name() -> lean_types::init::system::file_path::FilePath {
     use lean_types::init::system::file_path::{FilePath, FilePathApi};
-    FilePath::mk(lstr(format!(
-        "{}.lean",
-        name_str(&default_exe_root(), true)
-    )))
+    FilePath::mk(lstr(format!("{}.lean", default_exe_root())))
 }
 
 /// `Lake.exeFileContents` (private).
@@ -88,13 +79,13 @@ fn lib_root_file(lib_name: &str, lib_root: &str) -> String {
 /// `Lake.libRootFileContents libName libRoot`.
 #[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.libRootFileContents", boxed)]
 pub fn lib_root_file_contents(lib_name: &LString, lib_root: Name) -> LString {
-    lstr(lib_root_file(lib_name.as_str(), &name_str(&lib_root, true)))
+    lstr(lib_root_file(lib_name.as_str(), &lib_root.to_string()))
 }
 
 /// `Lake.mathLibRootFileContents libRoot`.
 #[lean_obj::lean_export("_private.Lake.CLI.Init.0.Lake.mathLibRootFileContents")]
 pub fn math_lib_root_file_contents(lib_root: Name) -> LString {
-    lstr(format!("import {}.Basic\n", name_str(&lib_root, true)))
+    lstr(format!("import {}.Basic\n", lib_root))
 }
 
 /// `Lake.mainFileContents libRoot`.
@@ -102,7 +93,7 @@ pub fn math_lib_root_file_contents(lib_root: Name) -> LString {
 pub fn main_file_contents(lib_root: Name) -> LString {
     lstr(format!(
         "import {}\n\ndef main : IO Unit :=\n  IO.println s!\"Hello, {{hello}}!\"\n",
-        name_str(&lib_root, true)
+        lib_root
     ))
 }
 
@@ -498,7 +489,7 @@ pub fn escape_name_port(n: &Name) -> LString {
 }
 
 fn dotless(n: &Name) -> String {
-    name_str(n, false).replace('.', "-")
+    names::unquoted(n).replace('.', "-")
 }
 
 /// `Lake.dotlessName name`: the unescaped name with `-` for its dots.
@@ -530,7 +521,7 @@ pub fn config_file_contents(
     // `escapeName!` only on the branches that use it: it panics on a numeric name.
     let root = || {
         if toml {
-            name_str(root, true)
+            root.to_string()
         } else {
             escape_name(root)
         }

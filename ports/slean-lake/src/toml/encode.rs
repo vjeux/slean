@@ -66,10 +66,7 @@ pub fn to_toml_file_path(p: Obj) -> Obj {
 /// `Lake.instToTomlName._lam_0`: `toToml ·.toString`.
 #[lean_obj::lean_export("Lake.instToTomlName._lam_0")]
 pub fn to_toml_name(n: Obj) -> Obj {
-    string_value(
-        slean_init::core_data::init::data::to_string::name::name_to_string(Name::from_obj(n), true)
-            .into_obj(),
-    )
+    string_value(LString::new(&Name::from_obj(n).to_string()).into_obj())
 }
 
 /// `Lake.instToTomlInt._lam_0`: `.integer .missing`.

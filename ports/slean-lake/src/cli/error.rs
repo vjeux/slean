@@ -12,17 +12,10 @@ use lean_types::List;
 use lean_types::containers::ListApi;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::names;
 
 fn s(o: &Obj) -> &str {
     LString::cast_ref(o).as_str()
-}
-
-/// `Name.toString (escape := false)`.
-fn name(o: &Obj) -> String {
-    let n = Name::cast_ref(o).clone();
-    slean_init::core_data::init::data::to_string::name::name_to_string(n, false)
-        .as_str()
-        .to_string()
 }
 
 fn path(o: &Obj) -> String {
@@ -61,13 +54,25 @@ fn message(e: &Obj) -> String {
         }
         9 => format!("unknown package template `{}`", s(f(0))),
         10 => format!("unknown configuration language `{}`", s(f(0))),
-        11 => format!("unknown module `{}`", name(f(0))),
+        11 => format!("unknown module `{}`", names::unquoted(Name::cast_ref(f(0)))),
         12 => format!("unknown module source path `{}`", path(f(0))),
         13 => format!("unknown package `{}`", s(f(0))),
-        14 => format!("unknown {} facet `{}`", s(f(0)), name(f(1))),
-        15 => format!("unknown target `{}`", name(f(0))),
-        16 => format!("package '{}' has no module '{}'", name(f(0)), name(f(1))),
-        17 => format!("package '{}' has no target '{}'", name(f(0)), s(f(1))),
+        14 => format!(
+            "unknown {} facet `{}`",
+            s(f(0)),
+            names::unquoted(Name::cast_ref(f(1)))
+        ),
+        15 => format!("unknown target `{}`", names::unquoted(Name::cast_ref(f(0)))),
+        16 => format!(
+            "package '{}' has no module '{}'",
+            names::unquoted(Name::cast_ref(f(0))),
+            names::unquoted(Name::cast_ref(f(1)))
+        ),
+        17 => format!(
+            "package '{}' has no target '{}'",
+            names::unquoted(Name::cast_ref(f(0))),
+            s(f(1))
+        ),
         18 => format!(
             "'{}' is not a build target (perhaps you meant 'lake query'?)",
             s(f(0))
@@ -79,8 +84,8 @@ fn message(e: &Obj) -> String {
         ),
         20 => format!(
             "invalid facet `{}`; target {} has no facets",
-            name(f(1)),
-            name(f(0))
+            names::unquoted(Name::cast_ref(f(1))),
+            names::unquoted(Name::cast_ref(f(0)))
         ),
         21 => format!("unknown executable {}", s(f(0))),
         22 => format!("unknown script {}", s(f(0))),

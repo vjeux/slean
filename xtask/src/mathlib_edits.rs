@@ -12,6 +12,7 @@
 
 use crate::lsp_replay::Lsp;
 use crate::util::{Args, repo_root};
+use slean_base::names::{self, Name};
 use slean_base::part::Part;
 use slean_oracle::process::{self, Exit, Spec, Usage};
 use slean_oracle::toolchain::{Reference, clean_env};
@@ -187,7 +188,7 @@ impl Check {
             for _ in 0..*times {
                 edits += 1;
                 for ws in [&self.own, &self.stock] {
-                    let file = ws.join(path(module)).with_extension("lean");
+                    let file = source(ws, module);
                     let mut text = std::fs::read_to_string(&file).map_err(|e| at(&file, e))?;
                     text.push_str(&format!(
                         "\npublic theorem slean_edit_{edits} : ({edits} : Nat) = {edits} := rfl\n"
@@ -199,7 +200,7 @@ impl Check {
                 let ours = built(&self.build(&name, TARGET, true)?.0);
                 let secs = t.elapsed().as_secs_f64();
                 let theirs = built(&self.build(&format!("stock-{name}"), TARGET, false)?.0);
-                if !theirs.iter().any(|m| m == module) || ours.len() < 2 {
+                if !theirs.contains(&printed(module)) || ours.len() < 2 {
                     return Err(format!(
                         "edit {edits}, of {module}: stock Lean built {} module(s) again and slean {ours:?}: the module and one that imports it were to be",
                         theirs.len()
@@ -292,7 +293,7 @@ impl Check {
             (&self.own, &self.toolchain),
             (&self.stock, &self.reference.dir),
         ] {
-            let file = ws.join(path(TARGET)).with_extension("lean");
+            let file = source(ws, TARGET);
             let text = std::fs::read_to_string(&file).map_err(|e| at(&file, e))?;
             let edited = text.replacen(TYPED, &format!("({TYPED})"), 1);
             if edited == text {
@@ -413,15 +414,17 @@ impl Check {
 
     /// The modules of `modules` that slean's workspace holds otherwise than stock Lean's, each with its
     /// first difference, but for a listed one that differs as its entry says (spec 040 FR88).
-    fn different(&self, modules: &[String]) -> Vec<String> {
+    fn different(&self, modules: &[Name]) -> Vec<String> {
         let next = AtomicUsize::new(0);
         let list = slean_oracle::deferred::parse(slean_oracle::differences::LIST);
-        let known = |m: &str, why: &str| slean_oracle::differences::is_known_module(&list, m, why);
-        let one = |m: &str| -> Result<(), String> {
+        let known = |m: &Name, why: &str| {
+            slean_oracle::differences::is_known_module(&list, &m.to_string(), why)
+        };
+        let one = |m: &Name| -> Result<(), String> {
             let stock = self.stock.join(".lake/build/lib/lean");
             let theirs: Vec<(Part, PathBuf)> = Part::DATA
                 .iter()
-                .map(|p| (*p, p.at(stock.join(path(m)))))
+                .map(|p| (*p, slean_base::modname::path(&stock, m, *p)))
                 .filter(|(_, f)| f.is_file())
                 .collect();
             slean_oracle::olean_store::equivalent_parts(&theirs, &self.own_parts(m)?)?;
@@ -457,7 +460,7 @@ impl Check {
     }
 
     /// The `.olean` parts `module` has in slean's workspace, wherever it is held, as files.
-    fn own_parts(&self, module: &str) -> Result<Vec<(Part, PathBuf)>, String> {
+    fn own_parts(&self, module: &Name) -> Result<Vec<(Part, PathBuf)>, String> {
         let lib = self.own.join(".lake/build/lib/lean");
         let held = slean_pack::held::find(&lib, module)
             .ok_or_else(|| format!("{}: slean built no such module", lib.display()))?;
@@ -466,7 +469,7 @@ impl Check {
             if !Part::DATA.contains(&part) {
                 continue;
             }
-            let f = part.at(self.scratch.join("parts").join(path(module)));
+            let f = slean_base::modname::path(&self.scratch.join("parts"), module, part);
             let dir = f.parent().unwrap_or(&self.scratch);
             std::fs::create_dir_all(dir).map_err(|e| at(dir, e))?;
             std::fs::write(&f, bytes).map_err(|e| at(&f, e))?;
@@ -534,21 +537,27 @@ fn at(p: &Path, e: std::io::Error) -> String {
 }
 
 /// `Mathlib.Order.Basic` as `Mathlib/Order/Basic`, its files' path without a suffix.
-fn path(module: &str) -> String {
-    module.replace('.', "/")
+fn source(ws: &Path, module: &str) -> PathBuf {
+    let file = slean_base::modname::stem(&printed(module));
+    ws.join(file).with_extension("lean")
+}
+
+/// The module whose name is printed so.
+fn printed(module: &str) -> Name {
+    slean_base::names::printed(module).collect()
 }
 
 /// The modules whose `.olean` files the library directory `lib` holds, those of the library `name`.
-fn modules_in(lib: &Path, name: &str) -> Result<Vec<String>, String> {
-    let mut found = vec![name.to_string()];
-    let mut dirs = vec![(lib.join(name), name.to_string())];
+fn modules_in(lib: &Path, name: &str) -> Result<Vec<Name>, String> {
+    let mut found = vec![printed(name)];
+    let mut dirs = vec![(lib.join(name), printed(name))];
     while let Some((dir, prefix)) = dirs.pop() {
         for e in std::fs::read_dir(&dir).map_err(|e| at(&dir, e))? {
             let p = e.map_err(|e| at(&dir, e))?.path();
             let Some(stem) = p.file_stem().and_then(|s| s.to_str()) else {
                 continue;
             };
-            let module = format!("{prefix}.{stem}");
+            let module = prefix.with(names::Part::Str(stem));
             if p.is_dir() {
                 dirs.push((p, module));
             } else if p.extension().is_some_and(|e| e == "olean") {
@@ -561,11 +570,11 @@ fn modules_in(lib: &Path, name: &str) -> Result<Vec<String>, String> {
 }
 
 /// The modules a `lake build` says it built, in the order it did.
-fn built(said: &str) -> Vec<String> {
+fn built(said: &str) -> Vec<Name> {
     said.lines()
         .filter_map(|l| l.split_once("] Built ")?.1.split_whitespace().next())
         .filter(|m| !m.contains(':'))
-        .map(str::to_string)
+        .map(printed)
         .collect()
 }
 
@@ -586,7 +595,7 @@ mod tests {
             "Mathlib.Algebra.Group.Basic",
             "Mathlib.GroupTheory.GroupAction.DomAct.Basic",
         ];
-        assert_eq!(built(said), modules);
+        assert_eq!(built(said), modules.map(printed));
         assert!(built("Build completed successfully (2462 jobs).\n").is_empty());
     }
 
@@ -636,7 +645,8 @@ mod tests {
         ] {
             std::fs::write(lib.join(f), "").unwrap();
         }
-        assert_eq!(modules_in(&lib, "M").unwrap(), ["M", "M.A", "M.A.B"]);
+        let modules = ["M", "M.A", "M.A.B"].map(printed);
+        assert_eq!(modules_in(&lib, "M").unwrap(), modules);
         assert!(modules_in(&lib, "N").is_err());
         let _ = std::fs::remove_dir_all(&lib);
     }

@@ -1,6 +1,8 @@
 //! spec 015 FR92: the names that Lean's compiler gives to the functions it makes for others, and what is said where one
 //! is a declared function's too.
 
+use crate::names::Part;
+
 /// The numbered forms: `f._lam_0`, `f._closed_3`.
 const NUMBERED: [&str; 4] = ["_lam_", "_elam_", "_closed_", "_boxed_const_"];
 
@@ -18,13 +20,12 @@ pub fn may_be_made(last: Option<&str>) -> bool {
 
 /// The function that Lean's compiler makes a function of the name `parts` for, if it makes one of such a name: `f`, by its
 /// parts' places, for `f._redArg`, `f._boxed`, `f._lam_0`, `f._elam_0`, `f._closed_0`, `f._boxed_const_0` and
-/// `g._at_.f.spec_0`, for each of those in the place of `f` too. Each of `parts` is a text or a number (`None`), the root
-/// first. A name with macro scopes (`f._redArg._@.M.12._hygCtx._hyg.3`) has them behind what the compiler adds, but for
-/// `_boxed`.
+/// `g._at_.f.spec_0`, for each of those in the place of `f` too. A name with macro scopes
+/// (`f._redArg._@.M.12._hygCtx._hyg.3`) has them behind what the compiler adds, but for `_boxed`.
 ///
 /// (Whether a name can be one shows its last part: [`may_be_made`].)
-pub fn made_for(parts: &[Option<&str>]) -> Option<Vec<usize>> {
-    let text = |i: usize| parts[i].unwrap_or_default();
+pub fn made_for(parts: &[Part<'_>]) -> Option<Vec<usize>> {
+    let text = |i: usize| parts[i].as_str().unwrap_or_default();
     let is_its = |i: usize| {
         let part = text(i);
         matches!(part, "_redArg" | "_boxed") || NUMBERED.iter().any(|form| is_numbered(form, part))
@@ -55,18 +56,21 @@ pub fn made_for(parts: &[Option<&str>]) -> Option<Vec<usize>> {
 }
 
 /// How many of the parts `of` of the name `parts` are before its macro scopes, if it ends with them.
-fn before_scopes(of: &[usize], parts: &[Option<&str>]) -> usize {
-    let ends = matches!(of, [.., hyg, n] if parts[*hyg] == Some("_hyg") && parts[*n].is_none());
-    let scopes = of.iter().rposition(|&i| ends && parts[i] == Some("_@"));
+fn before_scopes(of: &[usize], parts: &[Part<'_>]) -> usize {
+    let ends =
+        matches!(of, [.., hyg, n] if parts[*hyg] == Part::Str("_hyg") && parts[*n].is_number());
+    let scopes = of
+        .iter()
+        .rposition(|&i| ends && parts[i] == Part::Str("_@"));
     scopes.unwrap_or(of.len())
 }
 
 /// Whether the compiler gives the name `parts` in its first phase: to a function that it specializes
 /// (`g._at_.f.spec_0`), or lifts out of an instance (`f._elam_0`).
-pub fn is_made_first(parts: &[Option<&str>]) -> bool {
+pub fn is_made_first(parts: &[Part<'_>]) -> bool {
     let all: Vec<usize> = (0..parts.len()).collect();
     let last = before_scopes(&all, parts).checked_sub(1);
-    let last = last.and_then(|i| parts[i]).unwrap_or_default();
+    let last = last.and_then(|i| parts[i].as_str()).unwrap_or_default();
     is_numbered("spec_", last) || is_numbered("_elam_", last)
 }
 
@@ -122,27 +126,20 @@ impl std::fmt::Display for Two {
 mod tests {
     use super::*;
 
-    fn parts(dotted: &str) -> Vec<&str> {
-        dotted.split('.').collect()
+    fn parts(dotted: &str) -> Vec<Part<'_>> {
+        dotted.split('.').map(Part::of).collect()
     }
 
-    /// The components of the function that one of the name `dotted` is made for, if the compiler gives such a name.
-    fn of(dotted: &str) -> Option<Vec<&str>> {
+    /// The parts of the function that one of the name `dotted` is made for, if the compiler gives such a name.
+    fn of(dotted: &str) -> Option<Vec<Part<'_>>> {
         let parts = parts(dotted);
-        let text = |p: &&str| p.parse::<u64>().is_err();
-        let texts: Vec<Option<&str>> = parts.iter().map(|p| Some(*p).filter(text)).collect();
-        Some(made_for(&texts)?.iter().map(|&i| parts[i]).collect())
+        Some(made_for(&parts)?.iter().map(|&i| parts[i]).collect())
     }
 
     /// spec 015 FR92: which of them it gives before the others, with macro scopes and without.
     #[test]
     fn specialized_and_lifted_functions_are_made_first() {
-        let is = |dotted: &str| {
-            let parts = parts(dotted);
-            let text = |p: &&str| p.parse::<u64>().is_err();
-            let texts: Vec<Option<&str>> = parts.iter().map(|p| Some(*p).filter(text)).collect();
-            is_made_first(&texts)
-        };
+        let is = |dotted: &str| is_made_first(&parts(dotted));
         assert!(is("g._at_.f.spec_0") && is("f._elam_2") && is("f._elam_0._@.M.1._hygCtx._hyg.2"));
         for name in [
             "",

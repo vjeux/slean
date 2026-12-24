@@ -206,7 +206,7 @@ fn match_app(e: &Expr, f: &ConstName, n: usize) -> Option<Vec<Expr>> {
         e = crate::data::vocab::expr2::cleanup_annotations(fun);
     }
     match e.view() {
-        ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, f.get()) => {
+        ExprView::Const { decl_name, .. } if decl_name == f.get() => {
             args.reverse();
             Some(args)
         }
@@ -246,10 +246,10 @@ pub fn succ_q(e: &Expr) -> Option<Expr> {
     let ExprView::Const { decl_name, .. } = f.view() else {
         return None;
     };
-    if calls::name_beq(decl_name, N_NAT_SUCC.get()) && args.len() == 1 {
+    if decl_name == N_NAT_SUCC.get() && args.len() == 1 {
         return Some(args[0].clone());
     }
-    if calls::name_beq(decl_name, N_HADD.get()) && args.len() == 6 {
+    if decl_name == N_HADD.get() && args.len() == 6 {
         let one = closed!({
             let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_NAT.get();
             Expr::from_obj(
@@ -864,7 +864,7 @@ fn app_parts(e: &Expr) -> (Option<Name>, Vec<Expr>) {
 }
 
 fn is(f: &Option<Name>, n: &ConstName) -> bool {
-    f.as_ref().is_some_and(|f| calls::name_beq(f, n.get()))
+    f.as_ref().is_some_and(|f| f == n.get())
 }
 
 /// `mkEvalRflProof e lc`: `rfl : e = lc.eval atoms`.
@@ -973,7 +973,7 @@ fn unfoldable_atom(e: &Expr) -> bool {
             &N_INT_CAST,
         ]
         .iter()
-        .any(|n| calls::name_beq(decl_name, n.get())),
+        .any(|n| decl_name == n.get()),
         _ => false,
     }
 }
@@ -1429,7 +1429,7 @@ fn prod_mk_parts(p: &Expr) -> Option<(Vec<Level>, Expr, Expr)> {
     let ExprView::Const { decl_name, us } = f4.view() else {
         return None;
     };
-    if !calls::name_beq(decl_name, N_PROD_MK.get()) {
+    if decl_name != N_PROD_MK.get() {
         return None;
     }
     Some((us.iter().cloned().collect(), x.clone(), y.clone()))
@@ -2171,7 +2171,7 @@ pub fn omega_tactic(
         let main = crate::env::environment::main_module(&crate::core::rt::core_m::CoreOps::env(
             t.inner().inner().inner(),
         ));
-        if !lean_types::externs::init::prelude::name_beq(&module, &main) {
+        if module != main {
             let before = crate::core::rt::core_m::CoreOps::env(t.inner().inner().inner());
             crate::env::extra_mod_uses::record_extra_mod_use_core(
                 t,

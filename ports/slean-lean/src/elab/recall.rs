@@ -476,11 +476,7 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
             };
             let recall_name = Name::str(
                 Name::anonymous(),
-                LString::new(&format!(
-                    "_recall_{}",
-                    slean_init::core_data::init::data::to_string::name::name_to_string(fresh, true)
-                        .as_str()
-                )),
+                LString::new(&format!("_recall_{}", fresh)),
             );
             let new_id = Syntax::from_obj(
                 slean_init::core_data::init::meta::defs::mk_ident_from(&id, recall_name, false)

@@ -275,11 +275,11 @@ const LEAN_STRING_TAG: u8 = 249;
 /// scopes, an `initialize`'s, has them after it (`initFn._closed_0._@.M.1._hygCtx._hyg.2`); that of a function made for
 /// one has them before (`each._at_.initFn._@.M.1._hygCtx._hyg.2._spec_1._closed_0`).
 pub(crate) fn named_as_closed_term(f: &Name) -> bool {
-    use crate::name::Comp;
-    let closed = |c: Option<&Comp>| matches!(c, Some(Comp::Str(s)) if s.starts_with("_closed"));
-    let comps = f.comps();
-    let scopes = (comps.iter()).rposition(|c| matches!(c, Comp::Str(s) if &**s == "_@"));
-    closed(comps.last()) || scopes.is_some_and(|at| closed(comps[..at].last()))
+    use slean_base::names::Part;
+    let closed = |part| matches!(part, Some(Part::Str(s)) if s.starts_with("_closed"));
+    let mut before_scopes = f.parts();
+    let scoped = before_scopes.rfind(|part| *part == Part::Str("_@"));
+    closed(f.last()) || scoped.is_some() && closed(before_scopes.next_back())
 }
 
 /// The bytes of a value of type `t` in a variable.

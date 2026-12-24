@@ -9,6 +9,7 @@ use crate::raw::{Error, Pack};
 use crate::tables::number;
 use crate::terms::TermTables;
 use crate::write::Section;
+use slean_base::code_exts::CodeExt;
 use slean_term::NameNode;
 
 /// An index entry: a name's hash (u64), then the row (u32).
@@ -252,32 +253,6 @@ impl<'a> IrIndex<'a> {
     }
 }
 
-/// A name's last component and its prefix, as a name table reads it (for [`is_name`]).
-pub enum Last<'a> {
-    Anonymous,
-    Str(u32, &'a str),
-    Num(u32),
-}
-
-/// Whether name `n` is the name of `comps` (`["Lean", "IR", "declMapExt"]`), `last` reading a
-/// name's last component.
-pub fn is_name<'a>(
-    mut n: u32,
-    comps: &[&str],
-    last: &dyn Fn(u32) -> Result<Last<'a>, Error>,
-) -> Result<bool, Error> {
-    for c in comps.iter().rev() {
-        match last(n)? {
-            Last::Str(p, s) if s == *c => n = p,
-            _ => return Ok(false),
-        }
-    }
-    Ok(matches!(last(n)?, Last::Anonymous))
-}
-
-/// The name of the extension whose entries are IR declarations.
-pub const DECL_MAP_EXT: [&str; 3] = ["Lean", "IR", "declMapExt"];
-
 /// [`ir_index_bytes`] of a pack, read through its own tables.
 pub fn ir_index_of(pack: &Pack) -> Result<Vec<u8>, Error> {
     let tt = crate::terms::TermTables::of(pack)?;
@@ -286,20 +261,14 @@ pub fn ir_index_of(pack: &Pack) -> Result<Vec<u8>, Error> {
         crate::adapter::Error::Pack(p) => p,
         other => Error::Header(other.to_string()),
     })?;
-    let last = |n: u32| -> Result<Last<'_>, Error> {
-        Ok(match tt.name(n)?.view() {
-            slean_term::NameView::Anonymous => Last::Anonymous,
-            slean_term::NameView::Str(p, s) => Last::Str(p.0, tt.str(s.0)?),
-            slean_term::NameView::Num(p, _) => Last::Num(p.0),
-        })
-    };
+    let functions = CodeExt::Functions.name().into();
     ir_index_bytes(
         parts
             .iter()
             .filter(|p| p.level >= Level::Ir as u8 && p.entries != NONE)
             .map(|p| p.entries),
         &|v| values.get(v)?.fields().collect(),
-        &|n| is_name(n, &DECL_MAP_EXT, &last).unwrap_or(false),
+        &|n| tt.is_name(n, &functions).unwrap_or(false),
         &|n| Ok(tt.name(n)?.hash()),
     )
 }

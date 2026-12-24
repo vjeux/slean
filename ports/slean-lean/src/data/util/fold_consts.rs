@@ -35,20 +35,6 @@ impl Summary {
     }
 }
 
-/// A name keyed by its value (`Name.hash`, then `Name.quickCmp`).
-struct NameKey(Name);
-impl std::hash::Hash for NameKey {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        h.write_u64(slean_rt::containers::name::hash_of(self.0.obj()));
-    }
-}
-impl PartialEq for NameKey {
-    fn eq(&self, o: &Self) -> bool {
-        quick_cmp(&self.0, &o.0) == std::cmp::Ordering::Equal
-    }
-}
-impl Eq for NameKey {}
-
 /// The traversal of `foldUnsafe` (each subterm visited once by address, each constant once by name,
 /// depth first) recording a [`Summary`]. A leaf is not remembered as visited (a constant is found
 /// again by name; the other leaves hold none), nor a node with a single reference (it has one parent
@@ -56,16 +42,16 @@ impl Eq for NameKey {}
 fn compute(e: &Expr) -> Summary {
     struct V {
         visited: slean_base::hash::table::FxHashSet<usize>,
-        index: slean_base::hash::table::FxHashMap<NameKey, usize>,
+        index: slean_base::hash::table::FxHashMap<Name, usize>,
         s: Summary,
     }
     impl V {
         fn constant(&mut self, c: &Name, as_const: bool) {
-            if let Some(&i) = self.index.get(&NameKey(c.clone())) {
+            if let Some(&i) = self.index.get(c) {
                 self.s.const_flags[i] |= as_const;
                 return;
             }
-            self.index.insert(NameKey(c.clone()), self.s.used.len());
+            self.index.insert(c.clone(), self.s.used.len());
             self.s.used.push(c.clone());
             self.s.const_flags.push(as_const);
         }

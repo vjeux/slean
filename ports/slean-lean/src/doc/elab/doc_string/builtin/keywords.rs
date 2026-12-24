@@ -17,6 +17,7 @@ use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, ProdApi};
 use slean_base::chars::{is_whitespace, trim_ascii};
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 type R<T> = Result<T, Exception>;
 
@@ -677,8 +678,8 @@ pub fn suggest_kw_r(m: &mut lean_types::monad::DocM<'_>, code: &TSyntax) -> R<LA
     let out = candidates
         .into_iter()
         .map(|(cat, of)| {
-            let args = format!("(of := {})", ds::name_to_string(&of).as_str());
-            let more = format!("(in `{}`)", ds::name_to_string(&cat).as_str());
+            let args = format!("(of := {})", of);
+            let more = format!("(in `{}`)", cat);
             CodeSuggestion::mk(
                 KW.get().clone(),
                 LOption::some(LString::new(&args)),
@@ -824,7 +825,7 @@ pub fn kw_impl_r(
     if anonymous(&of_q) && suggest {
         let k2 =
             crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(t, &k, false)?;
-        let sugg = format!(" (of := {})", ds::name_to_string(&k2).as_str());
+        let sugg = format!(" (of := {})", k2);
         if let Some(h) = kw_impl_make_hint_r(
             t,
             msg::of_str("Specify the syntax kind:"),
@@ -865,7 +866,7 @@ pub fn kw_impl_category_suggestions_r(c: &Name, candidates: &[(Name, Name)]) -> 
     keys.sort_by(|a, b| slean_rt::containers::name::quick_cmp(a, b));
     let mut keyed: Vec<(LString, Name)> = keys
         .into_iter()
-        .map(|n| (ds::name_to_string(&n), n))
+        .map(|n| (name_to_string(n.clone(), true), n))
         .collect();
     slean_base::sort::qsort(&mut keyed, |x, y| x.0.as_str() < y.0.as_str());
     keyed
@@ -886,17 +887,14 @@ pub fn kw_impl_of_suggestions_r(
     }
     let mut keyed: Vec<(LString, Name)> = candidates
         .iter()
-        .map(|(_, k)| (ds::name_to_string(k), k.clone()))
+        .map(|(_, k)| (name_to_string(k.clone(), true), k.clone()))
         .collect();
     slean_base::sort::qsort(&mut keyed, |x, y| x.0.as_str() < y.0.as_str());
     let mut out = Vec::new();
     for (_, k) in keyed {
         let k =
             crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(t, &k, false)?;
-        out.push(LString::new(&format!(
-            " (of := {})",
-            ds::name_to_string(&k).as_str()
-        )));
+        out.push(LString::new(&format!(" (of := {})", k)));
     }
     Ok(out)
 }
@@ -1065,7 +1063,7 @@ pub fn kw_bang_r(
                 let kw_name = super::shortest(m, &KW.get())?;
                 let kw_q_name = super::shortest(m, &KW_Q.get())?;
                 let sugg = |s: &Name, post: &str| {
-                    let base = ds::hint_suggestion(ds::name_to_string(s));
+                    let base = ds::hint_suggestion(name_to_string(s.clone(), true));
                     let tt = base.to_try_this_suggestion().clone();
                     let tt = lean_types::lean::meta::try_this::SuggestionApi::with_post_info_q(
                         tt,

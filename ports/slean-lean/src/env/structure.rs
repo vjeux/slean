@@ -487,10 +487,7 @@ pub fn register_structure(
     );
     if InfoMap::cast_ref(Prod::<Obj, Obj>::cast_ref(&s).snd()).contains(&name) {
         // The source's `panic!` (Lean/Structure.lean:116), whose `default` is `env` itself.
-        let msg = format!(
-            "structure `{}` is already registered",
-            crate::data::panic::name_str(&name)
-        );
+        let msg = format!("structure `{}` is already registered", name);
         return crate::data::panic::panic_with_pos(
             env,
             "Lean.Structure",

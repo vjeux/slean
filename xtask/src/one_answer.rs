@@ -324,6 +324,13 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "name-in-cpp",
+        asks: "what does Lean's C++ code print for this name?",
+        owner: &["engines/slean-base/src/names.rs"],
+        // (only there an empty part is seen where nothing else is quoted)
+        words: &[Is("«»")],
+    },
+    Question {
         name: "symbol",
         asks: "which symbol does this name have in C?",
         owner: &["engines/slean-base/src/symbol.rs"],

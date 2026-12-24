@@ -115,12 +115,6 @@ fn panic_env(
     lean_types::externs::init::prelude::panic_core(&Inhabited::mk(environment), LString::new(&m))
 }
 
-fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// `Name.quickLt` as an ordering test.
 fn quick_lt(a: &Name, b: &Name) -> bool {
     quick_cmp(a, b) == Ordering::Less
@@ -412,11 +406,12 @@ pub fn map_insert(
         let module = m
             .to_small()
             .and_then(|i| names.get(i))
-            .map_or_else(|| "[anonymous]".to_string(), name_str);
+            .unwrap_or(&Name::anonymous())
+            .to_string();
         let msg = format!(
             "cannot insert `{}` into `{}`, it is not defined in the current module but in `{module}`",
-            name_str(&decl),
-            name_str(pext.name())
+            decl,
+            pext.name()
         );
         return panic_env(
             environment,
@@ -438,8 +433,8 @@ pub fn map_insert(
         if TreeMap::<Name, Obj>::cast_ref(&s).contains(quick_cmp, &decl) {
             let msg = format!(
                 "cannot insert `{}` into `{}`, it is already present; declaration-keyed extension entries are write-once (pass `allowOverwrite := true` if this update is intended)",
-                name_str(&decl),
-                name_str(pext.name())
+                decl,
+                pext.name()
             );
             return panic_env(
                 environment,

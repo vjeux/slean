@@ -175,10 +175,7 @@ pub fn expand_decl_id(
         let mut level_names = curr_level_names;
         for id_stx in args.iter().step_by(2) {
             let id = slean_init::core_data::init::prelude::syntax_get_id(id_stx);
-            if level_names
-                .iter()
-                .any(|n| lean_types::externs::init::prelude::name_beq(n, &id))
-            {
+            if level_names.iter().any(|n| *n == id) {
                 let msg = crate::elab::exception::already_declared_universe_level_msg(id);
                 return crate::elab::term::term_elab_m::with_ref(m, id_stx, |m| {
                     crate::core::rt::monad_env::throw_error(m, msg)
@@ -411,10 +408,9 @@ pub fn check_if_shadowing_structure_field_term(
         let fields =
             crate::env::structure::get_structure_fields_flattened(term_env(m), pre.clone(), true);
         for field in fields.iter() {
-            if lean_types::externs::init::prelude::name_beq(
-                &slean_init::core_data::init::prelude::name_append(pre.clone(), field.clone()),
-                decl_name,
-            ) {
+            if slean_init::core_data::init::prelude::name_append(pre.clone(), field.clone())
+                == *decl_name
+            {
                 return crate::core::rt::monad_env::throw_error(
                     m,
                     m!(
@@ -452,7 +448,7 @@ pub fn mk_decl_name_term(
     let name = view.name().clone();
     let root = root_name();
     let is_root_name = crate::data::data::name::is_prefix_of(&root, &name);
-    if lean_types::externs::init::prelude::name_beq(&name, &root) {
+    if name == root {
         return crate::core::rt::monad_env::throw_error(
             m,
             m!(

@@ -1,37 +1,15 @@
 //! Names built from literal components: [`name`] for Lean's closed terms (a call site's literal
 //! components, which compiled Lean allocates once), [`of`] for the same given as one text, a [`NameLit`]
-//! that is checked when slean is compiled, [`name_fresh`] for components known only at run time (what compiled Lean
-//! builds at each call), and [`name_parts`] for names with numeric components (startup
-//! registrations' hygienic names). Every port uses these instead of a local fold (PLAN Phase 1 #5;
+//! that is checked when slean is compiled, and [`name_fresh`] for components known only at run time (what compiled Lean
+//! builds at each call). Every port uses these instead of a local fold (PLAN Phase 1 #5;
 //! the cache was slean-core's `rt::names::name`, perf-rt).
 
 use lean_obj::LString;
-use lean_types::init::prelude::{Name, NameApi as _, NameView};
+use lean_types::init::prelude::{Name, NameApi as _};
 use slean_base::hash::table::{FxHashMap, FxHasher};
 use slean_base::names::{NameLit, Part};
 use std::cell::{Cell, RefCell};
 use std::mem::ManuallyDrop;
-
-/// The text of the name `n` of a constant of Lean's: its components joined by dots. `None` for a name that
-/// is not such a constant's: one with a number, or with a component that holds a `.` itself (`«Nat.add»`,
-/// one component, is another constant than `Nat.add`, and any file can declare it).
-pub fn lean_constant_text(n: &Name) -> Option<String> {
-    let mut parts = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } if !str.as_str().contains('.') => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            _ => return None,
-        };
-        cur = next;
-    }
-    parts.reverse();
-    Some(parts.join("."))
-}
 
 /// The name with these string components (`a.b.c` is `&["a", "b", "c"]`), built once per thread.
 /// Ports use it for Lean's closed terms (syntax kinds, trace classes, options, declarations),
@@ -169,13 +147,7 @@ pub fn of(lit: NameLit) -> Name {
     if let Some(n) = OF_LITERALS.with(|c| c.borrow().get(&addr).cloned()) {
         return n;
     }
-    let strings: Option<Vec<&str>> = lit
-        .parts()
-        .map(|p| match p {
-            Part::Str(s) => Some(s),
-            Part::Num(_) | Part::Big(_) => None,
-        })
-        .collect();
+    let strings: Option<Vec<&str>> = lit.parts().map(Part::as_str).collect();
     let n = match strings {
         Some(parts) => name_by_content(&parts),
         None => off_the_heartbeats(|| lean_types::names::of(lit)),
@@ -183,20 +155,4 @@ pub fn of(lit: NameLit) -> Name {
     release_at_end();
     OF_LITERALS.with(|c| c.borrow_mut().insert(addr, n.clone()));
     n
-}
-
-/// A component of [`name_parts`]: a string or a number.
-#[derive(Clone, Copy, Debug)]
-pub enum Component {
-    S(&'static str),
-    N(u64),
-}
-
-/// The name with these components, strings and numbers, built at each call: the hygienic names
-/// of startup registrations (`_private.M.0.….initFn._@.M.123._hygCtx._hyg.2`), each used once.
-pub fn name_parts(parts: &[Component]) -> Name {
-    parts.iter().fold(Name::anonymous(), |n, p| match p {
-        Component::S(s) => Name::str(n, LString::new(s)),
-        Component::N(k) => Name::num(n, lean_obj::Nat::from_u64(*k)),
-    })
 }

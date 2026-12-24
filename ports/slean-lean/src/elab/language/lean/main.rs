@@ -239,7 +239,7 @@ pub fn set_option(
         )),
         _ => Err(user_error(format!(
             "invalid -D parameter, configuration option '{}' cannot be set in the command line, use set_option command",
-            slean_init::core_data::init::data::to_string::name::name_to_string(name, true).as_str()
+            name
         ))),
     }
 }

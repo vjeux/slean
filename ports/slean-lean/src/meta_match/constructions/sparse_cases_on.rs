@@ -347,8 +347,8 @@ pub fn cache_lam_0(key: Obj, decl_name: Obj, s: Obj) -> Obj {
             if prev != dn {
                 let msg = format!(
                     "sparse `casesOn` for `{}` is already registered as `{}`",
-                    name_to_string(&dn),
-                    name_to_string(&prev)
+                    dn,
+                    prev
                 );
                 return lean_panic(
                     s,

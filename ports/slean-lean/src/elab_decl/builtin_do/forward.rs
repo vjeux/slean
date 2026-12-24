@@ -310,7 +310,7 @@ fn find_mvar(e: &Expr, id: &lean_types::lean::expr::MVarId) -> bool {
         return false;
     }
     match e.view() {
-        ExprView::Mvar { mvar_id } => dm::name_eq(mvar_id.name(), id.name()),
+        ExprView::Mvar { mvar_id } => mvar_id.name() == id.name(),
         ExprView::App { r#fn, arg } => find_mvar(r#fn, id) || find_mvar(arg, id),
         ExprView::Lam {
             binder_type, body, ..

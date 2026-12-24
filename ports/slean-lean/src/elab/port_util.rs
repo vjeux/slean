@@ -147,10 +147,7 @@ pub(crate) fn get_optional(stx: &Syntax) -> Option<Syntax> {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
         SyntaxView::Node { kind, args, .. }
-            if lean_types::externs::init::prelude::name_beq(
-                kind,
-                &crate::elab::options::name_of(&["null"]),
-            ) && args.len() == 1 =>
+            if *kind == crate::elab::options::name_of(&["null"]) && args.len() == 1 =>
         {
             args.get(0).cloned()
         }
@@ -173,10 +170,7 @@ pub(crate) fn is_none(stx: &Syntax) -> bool {
     use lean_types::init::prelude::SyntaxView;
     match stx.view() {
         SyntaxView::Node { kind, args, .. } => {
-            lean_types::externs::init::prelude::name_beq(
-                kind,
-                &crate::elab::options::name_of(&["null"]),
-            ) && args.is_empty()
+            *kind == crate::elab::options::name_of(&["null"]) && args.is_empty()
         }
         SyntaxView::Missing => true,
         _ => false,
@@ -222,10 +216,7 @@ pub(crate) fn with_deprecation_context_from_attrs<T>(
 ) -> T {
     use lean_types::lean::elab::attributes::AttributeApi;
     let deprecated = crate::elab::options::name_of(&["deprecated"]);
-    if attrs
-        .iter()
-        .any(|a| lean_types::externs::init::prelude::name_beq(a.name(), &deprecated))
-    {
+    if attrs.iter().any(|a| *a.name() == deprecated) {
         crate::elab::term::term_elab_m::without_check_deprecated(m, x)
     } else {
         x(m)

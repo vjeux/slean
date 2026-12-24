@@ -20,6 +20,7 @@
 //! `.olean` file has no place for who wrote it, so `lean` alone takes an older one's contents as they are.
 
 use crate::util::{self, Args};
+use slean_base::names::Name;
 use slean_oracle::olean_store::ir_same;
 use std::collections::BTreeMap;
 use std::io::Read as _;
@@ -231,7 +232,7 @@ const PARTS: [&str; 5] = [
 
 /// The modules of `lib` in files of their own, by name: the path of each without its files' suffixes. (A package's
 /// pack is no module's file, whatever its name.)
-fn modules(lib: &Path) -> BTreeMap<String, PathBuf> {
+fn modules(lib: &Path) -> BTreeMap<Name, PathBuf> {
     let mut files = Vec::new();
     util::walk(lib, &mut files);
     let mut out = BTreeMap::new();
@@ -486,13 +487,14 @@ fn but_for_proofs(text: &str) -> String {
 /// imports the other (leanprover/lean4#17082): it is given one at a time, but for those whose name
 /// stands for all below it (with `one_by_one`).
 fn checked(side: &Side, ws: &Path, one_by_one: bool) -> Result<(), String> {
-    let mut names: Vec<String> = Vec::new();
+    let mut names: Vec<Name> = Vec::new();
     for lib in libraries(ws) {
         names.extend(modules(&lib).into_keys());
     }
     let path = lean_path(ws);
-    let says = |names: &[String]| {
-        let r = side.run(ws, "leanchecker", names, Some(&path));
+    let says = |names: &[Name]| {
+        let args: Vec<String> = names.iter().map(Name::to_string).collect();
+        let r = side.run(ws, "leanchecker", &args, Some(&path));
         match r.code {
             Some(0) => Ok(()),
             code => Err(format!(
@@ -505,11 +507,8 @@ fn checked(side: &Side, ws: &Path, one_by_one: bool) -> Result<(), String> {
     if !one_by_one {
         return says(&names);
     }
-    let whole = |n: &String| {
-        let below = format!("{n}.");
-        names.iter().any(|m| m.starts_with(&below))
-    };
-    let alone: Vec<String> = names.iter().filter(|n| !whole(n)).cloned().collect();
+    let whole = |n: &Name| names.iter().any(|m| m != n && n.is_prefix_of(m));
+    let alone: Vec<Name> = names.iter().filter(|n| !whole(n)).cloned().collect();
     let done = util::par_map(&alone, 32, |n| says(std::slice::from_ref(n)));
     let wrong: Vec<String> = done.into_iter().filter_map(Result::err).collect();
     match wrong.len() {
@@ -527,13 +526,13 @@ fn to_edit(ws: &Path) -> Vec<PathBuf> {
     let Some(lib) = libraries(ws).into_iter().next() else {
         return Vec::new();
     };
-    let names: Vec<String> = modules(&lib).into_keys().collect();
+    let names: Vec<Name> = modules(&lib).into_keys().collect();
     let sources: Vec<(String, PathBuf, String)> = names
         .into_iter()
         .filter_map(|n| {
             let f = ws.join(format!("{}.lean", slean_base::modname::stem(&n)));
             let text = std::fs::read_to_string(&f).ok()?;
-            Some((n, f, text))
+            Some((n.to_string(), f, text))
         })
         .collect();
     let imported = |n: &str| {

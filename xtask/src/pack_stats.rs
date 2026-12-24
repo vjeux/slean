@@ -213,7 +213,9 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
                     walk(Ref::Value(pv), &pack, &tt, &mut seen, &mut other)?;
                     continue;
                 };
-                let name = slean_pack::adapter::name_string(&tt, n).unwrap_or_else(|_| "?".into());
+                let name = tt
+                    .kept_name(n)
+                    .map_or_else(|_| "?".into(), |n| n.to_string());
                 let count = match es {
                     Ref::Value(v) => values.get(v).map_or(0, |r| r.len() as u64),
                     _ => 0,

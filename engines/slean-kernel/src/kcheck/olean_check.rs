@@ -11,8 +11,9 @@
 //! reported. Exit codes as for exports: 0 accepted, 1 rejected, 2 declined.
 
 use crate::Failure;
+use slean_base::names::{self, Name};
 use slean_olean::closure::ClosureModule;
-use slean_olean::closure::{mod_name, open_closure};
+use slean_olean::closure::open_closure;
 use slean_olean::decls::{ClosureInfos, OrderedDecls, closure_infos_lazy, order_decls};
 use slean_pack::held::{Now, SearchPath};
 use slean_term::Terms;
@@ -164,13 +165,22 @@ pub fn check_records_loading<L: crate::EnvLoader, F: Fn() -> L + Sync>(
     .errors)
 }
 
+/// The modules that `list` names, with commas between them.
+fn modules(list: &str) -> Result<Vec<Name>, String> {
+    let read = |text: &str| {
+        let parts = names::read(text).ok_or_else(|| format!("no module's name: {text:?}"))?;
+        Ok(parts.into_iter().collect())
+    };
+    list.split(',').map(read).collect()
+}
+
 /// Runs the command; returns the exit code.
 pub fn main(args: &[String]) -> i32 {
     let mut roots = Vec::new();
     let mut dirs = Vec::new();
     let mut threads = slean_base::concurrency::budget();
     let mut stats = false;
-    let mut only: Option<Vec<slean_olean::closure::ModName>> = None;
+    let mut only: Option<Vec<Name>> = None;
     let mut pack_path: Option<PathBuf> = None;
     let mut progress: Option<u64> = None;
     let mut it = args.iter();
@@ -195,15 +205,17 @@ pub fn main(args: &[String]) -> i32 {
                 }
             }
             "--stats" => stats = true,
-            s if s.starts_with("--roots=") => {
-                roots.extend(s["--roots=".len()..].split(',').map(mod_name));
-            }
+            s if s.starts_with("--roots=") => match modules(&s["--roots=".len()..]) {
+                Ok(named) => roots.extend(named),
+                Err(e) => return usage(&e),
+            },
             s if s.starts_with("--pack=") => {
                 pack_path = Some(PathBuf::from(&s["--pack=".len()..]));
             }
-            s if s.starts_with("--modules=") => {
-                only = Some(s["--modules=".len()..].split(',').map(mod_name).collect());
-            }
+            s if s.starts_with("--modules=") => match modules(&s["--modules=".len()..]) {
+                Ok(named) => only = Some(named),
+                Err(e) => return usage(&e),
+            },
             s if s.starts_with('-') => return usage(&format!("unknown option {s}")),
             s => dirs.push(PathBuf::from(s)),
         }
@@ -221,7 +233,7 @@ pub fn main(args: &[String]) -> i32 {
         &slean_term::Frozen,
         &[ExportDecl],
         &[u32],
-        Vec<String>,
+        Vec<Name>,
         usize,
         Option<crate::TheoremSource>,
     );
@@ -270,10 +282,7 @@ pub fn main(args: &[String]) -> i32 {
         store = &input.0;
         decls = &input.1.decls;
         module_of = &input.1.module_of;
-        module_names = closure
-            .iter()
-            .map(|m| slean_olean::closure::mod_name_string(&m.name))
-            .collect();
+        module_names = closure.iter().map(|m| m.name.clone()).collect();
         duplicates = input.1.duplicates.len();
         values = Some(input.2);
     }
@@ -299,10 +308,6 @@ pub fn main(args: &[String]) -> i32 {
     let todo: Vec<usize> = match &only {
         None => (0..decls.len()).collect(),
         Some(ms) => {
-            let ms: Vec<String> = ms
-                .iter()
-                .map(slean_olean::closure::mod_name_string)
-                .collect();
             let wanted: Vec<u32> = module_names
                 .iter()
                 .enumerate()
@@ -351,7 +356,7 @@ pub fn main(args: &[String]) -> i32 {
             .map_or_else(String::new, |d| decl_name(store, d));
         let module = module_of
             .get(*k)
-            .map_or_else(String::new, |&m| module_names[m as usize].clone());
+            .map_or_else(String::new, |&m| module_names[m as usize].to_string());
         let what = if *f == Failure::Decline {
             "declined"
         } else {
@@ -394,7 +399,7 @@ struct PackInput {
     store: slean_term::Frozen,
     decls: Vec<ExportDecl>,
     module_of: Vec<u32>,
-    module_names: Vec<String>,
+    module_names: Vec<Name>,
     duplicates: usize,
 }
 
@@ -514,7 +519,7 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
     } = slean_olean::decls::order_decls(&store, &infos, &|_, _, _| {}).map_err(|x| e(&x))?;
     let module_names = order
         .iter()
-        .map(|&m| store.name_to_string(slean_term::NameId(names[m])))
+        .map(|&m| store.kept_name(slean_term::NameId(names[m])))
         .collect();
     Ok(PackInput {
         store,

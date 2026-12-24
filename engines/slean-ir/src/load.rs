@@ -9,7 +9,7 @@
 
 use slean_base::code_exts::CodeExt;
 use slean_base::part::Part;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use slean_olean::image::check_child;
 use slean_olean::{Image, ModuleData, Ptr};
@@ -102,11 +102,8 @@ impl View for FileObj<'_> {
         }
         o.scalar_u8(offset - objs).map_err(olean_err)
     }
-    fn string(self) -> Result<String> {
-        Ok(self.img.str(self.ptr).map_err(olean_err)?.to_string())
-    }
-    fn str_eq(self, s: &str) -> bool {
-        self.img.str(self.ptr).is_ok_and(|x| x == s)
+    fn with_str<R>(self, f: impl FnOnce(&str) -> R) -> Result<R> {
+        self.img.str(self.ptr).map(f).map_err(olean_err)
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         let n = self.img.nat(self.ptr).map_err(olean_err)?;
@@ -180,11 +177,6 @@ pub fn read_ir_file(ir: &Path) -> Result<ModuleIr> {
 pub fn read_olean(olean: &Path) -> Result<ModuleIr> {
     let img = Image::open_chain(&[olean]).map_err(olean_err)?;
     decode_module(&img)
-}
-
-/// The file `part` of `module` in the search-path directory `dir`.
-pub fn module_file(dir: &Path, module: &Name, part: Part) -> PathBuf {
-    slean_base::modname::path(dir, &crate::fileenv::module_key_of(module), part)
 }
 
 #[cfg(test)]

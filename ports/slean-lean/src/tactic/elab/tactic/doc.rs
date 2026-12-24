@@ -337,7 +337,7 @@ pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> O
     tree::foldl(table, firsts, |firsts, tok, ps| {
         let tok = Name::cast_ref(tok);
         // Skip antiquotes
-        if crate::tactic::calls::name_beq(tok, &dollar) {
+        if *tok == dollar {
             return firsts;
         }
         let ps = lean_types::List::<lean_types::Prod<Parser, lean_obj::Nat>>::cast_ref(ps);
@@ -486,14 +486,7 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
                 if tacs.is_empty() {
                     crate::lean_globals::lean::message::NIL.get().clone()
                 } else {
-                    let key = |n: &Name| {
-                        slean_init::core_data::init::data::to_string::name::name_to_string(
-                            n.clone(),
-                            true,
-                        )
-                        .as_str()
-                        .to_string()
-                    };
+                    let key = |n: &Name| n.to_string();
                     tacs.sort_by_cached_key(key);
                     let mut shown = Vec::with_capacity(tacs.len());
                     for tac in &tacs {

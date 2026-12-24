@@ -26,11 +26,6 @@ crate::builtin_options! {
         "if true, generate warnings when deprecated syntax is used";
 }
 
-/// `a == b` (`Name.beq`).
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
 /// `{}`: the empty `NameMap SyntaxDeprecationEntry` (the tree map's leaf).
 fn empty() -> Obj {
     Obj::boxed(1)
@@ -204,7 +199,7 @@ fn deprecated_syntax_warning_with_kind(
                 slean_init::core_data::init::prelude::syntax_get_kind(macro_stx.clone());
             let caller_kind =
                 slean_init::core_data::init::prelude::syntax_get_kind(caller_stx.clone());
-            let expanded_from = if name_beq(&caller_kind, &macro_kind) {
+            let expanded_from = if caller_kind == macro_kind {
                 m!("")
             } else {
                 m!(" (expanded from '", caller_kind, "')")

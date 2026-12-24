@@ -279,14 +279,7 @@ pub fn name_append_core(n: &Name, m: Name) -> Name {
 /// `Lean.Name.hasMacroScopes`: whether the last string component is `_hyg`.
 #[lean_obj::lean_export("Lean.Name.hasMacroScopes", boxed)]
 pub fn name_has_macro_scopes(n: &Name) -> bool {
-    let mut n = n;
-    loop {
-        match n.view() {
-            NameView::Str { str, .. } => return str.as_str() == "_hyg",
-            NameView::Num { pre, .. } => n = pre,
-            _ => return false,
-        }
-    }
+    lean_types::names::last_text(n).is_some_and(|s| slean_base::names::has_macro_scopes(&s))
 }
 
 /// `eraseMacroScopesAux` (private): the name before the `_@` component.

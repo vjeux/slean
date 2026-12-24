@@ -129,7 +129,7 @@ fn app_fn_args(e: &Expr) -> (Option<Name>, Vec<Expr>) {
 }
 
 fn is(f: &Option<Name>, n: &ConstName) -> bool {
-    f.as_ref().is_some_and(|f| calls::name_beq(f, n.get()))
+    f.as_ref().is_some_and(|f| f == n.get())
 }
 
 fn cnst(n: &ConstName, us: Vec<Level>) -> Expr {
@@ -423,7 +423,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
     let zero = || closed!(int_to_expr(&Int::from_i64(0)));
     if is(&f, &NAME_NAT_CAST) && args.len() == 3 {
         if let ExprView::Const { decl_name, us } = args[0].view() {
-            if calls::name_beq(decl_name, NAME_INT.get()) && us.is_nil() {
+            if decl_name == NAME_INT.get() && us.is_nil() {
                 let e2 = args[2].clone();
                 let mut r = vec![app(&NAME_INT_NAT_CAST_NONNEG, vec![], vec![e2.clone()])];
                 let split_nat_sub = cfg(m).split_nat_sub();
@@ -529,9 +529,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
         }
         if is(&kf, &NAME_NAT_CAST) && kargs.len() == 3 {
             let int_head = match kargs[0].view() {
-                ExprView::Const { decl_name, us } => {
-                    calls::name_beq(decl_name, NAME_INT.get()) && us.is_nil()
-                }
+                ExprView::Const { decl_name, us } => decl_name == NAME_INT.get() && us.is_nil(),
                 _ => false,
             };
             if int_head {
@@ -578,7 +576,7 @@ pub fn analyze_atom(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<Vec<Expr>> {
                 if is(&xf, &NAME_NAT_CAST) && xargs.len() == 3 {
                     let x_int = match xargs[0].view() {
                         ExprView::Const { decl_name, us } => {
-                            calls::name_beq(decl_name, NAME_INT.get()) && us.is_nil()
+                            decl_name == NAME_INT.get() && us.is_nil()
                         }
                         _ => false,
                     };

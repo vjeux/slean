@@ -35,12 +35,9 @@ pub fn projects_rewritable_operand(rhs: &Expr) -> bool {
     match get_app_fn(&eposts).view() {
         ExprView::Const { decl_name, .. } => {
             let n = decl_name;
-            if crate::tactic_do::util::name_eq(n, BOT.get())
-                || crate::tactic_do::util::name_eq(n, TOP.get())
-                || crate::tactic_do::util::name_eq(n, FRAME_OP_PROD.get())
-            {
+            if n == BOT.get() || n == TOP.get() || n == FRAME_OP_PROD.get() {
                 true
-            } else if crate::tactic_do::util::name_eq(n, UPPER_ADJOINT.get()) {
+            } else if n == UPPER_ADJOINT.get() {
                 get_app_args(&eposts)
                     .get(2)
                     .is_some_and(|a| is_app_of(a, FRAME_OP_PROD.get()))
@@ -122,10 +119,7 @@ pub fn mk_lattice_terminals(
         let h = h.clone();
         let entry = (n.clone(), get_app_args(&rhs).len());
         // `HashMap.insert`: a later terminal for the same head replaces the earlier one.
-        if let Some(slot) = out
-            .iter_mut()
-            .find(|(k, _)| crate::tactic_do::util::name_eq(k, &h))
-        {
+        if let Some(slot) = out.iter_mut().find(|(k, _)| *k == h) {
             slot.1 = entry;
         } else {
             out.push((h, entry));
@@ -294,10 +288,7 @@ pub fn mk_lattice_op_rule(
         ExprView::Const { decl_name, .. } => decl_name.clone(),
         _ => Name::anonymous(),
     };
-    let term_proof_q = match terminals
-        .iter()
-        .find(|(k, _)| crate::tactic_do::util::name_eq(k, &red_head))
-    {
+    let term_proof_q = match terminals.iter().find(|(k, _)| *k == red_head) {
         Some((_, (term_lemma, rhs_arg_count))) => {
             let rargs = get_app_args(&reduced);
             let n = (*rhs_arg_count).min(rargs.len());

@@ -104,14 +104,10 @@ pub fn completion_item_resolve(
                     } else if let Some(new_name) = param.new_name_q().get() {
                         format!(
                             "`{}` has been deprecated, use `{}` instead.",
-                            support::name_to_string(decl_name).as_str(),
-                            support::name_to_string(new_name).as_str()
+                            decl_name, new_name
                         )
                     } else {
-                        format!(
-                            "`{}` has been deprecated.",
-                            support::name_to_string(decl_name).as_str()
-                        )
+                        format!("`{}` has been deprecated.", decl_name)
                     }
                 })
             }

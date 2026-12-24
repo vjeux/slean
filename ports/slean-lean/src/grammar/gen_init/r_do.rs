@@ -13,7 +13,8 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Component as P, name_parts as name};
+use lean_types::names;
+use slean_base::name;
 
 lean_obj::import! {
     /// `Lean.Parser.Term.doSeq.formatter` as a value
@@ -34,32 +35,12 @@ lean_obj::import! {
 )]
 pub fn init_fn_3778045372_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
-        name(&[P::S("builtin_doElem_parser")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Category"),
-            P::S("doElem"),
-        ]),
+        names::of(name!("builtin_doElem_parser")),
+        names::of(name!("Lean.Parser.Category.doElem")),
         lean_types::lean::parser::basic::LeadingIdentBehavior::Default,
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Do"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Do"),
-            P::N(3778045372),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!(
+            "_private.Lean.Parser.Do.0.Lean.Parser.initFn.«_@».Lean.Parser.Do.3778045372._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }
@@ -72,64 +53,49 @@ pub fn init_fn_3778045372_2() -> Result<(), lean_types::init::system::io_error::
 )]
 pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("doSeq")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("Term"), P::S("doSeq")]),
+        names::of(name!("doSeq")),
+        names::of(name!("Lean.Parser.Term.doSeq")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::r#do::DO_SEQ
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Term"),
-            P::S("doSeq"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Term.doSeq"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("doSeq")]),
+        names::of(name!("doSeq")),
         AliasValue::r#const(lean_parser_term_do_seq_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("doSeq")]),
+        names::of(name!("doSeq")),
         AliasValue::r#const(lean_parser_term_do_seq_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("termBeforeDo")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Term"),
-            P::S("termBeforeDo"),
-        ]),
+        names::of(name!("termBeforeDo")),
+        names::of(name!("Lean.Parser.Term.termBeforeDo")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::r#do::TERM_BEFORE_DO
                 .get()
                 .clone(),
         ),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Term"),
-            P::S("termBeforeDo"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.Term.termBeforeDo"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("termBeforeDo")]),
+        names::of(name!("termBeforeDo")),
         AliasValue::r#const(lean_parser_term_term_before_do_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("termBeforeDo")]),
+        names::of(name!("termBeforeDo")),
         AliasValue::r#const(lean_parser_term_term_before_do_parenthesizer_closure().into_obj()),
     )?;
     Ok(())
@@ -143,26 +109,11 @@ pub fn init_fn_3210983095_2() -> Result<(), lean_types::init::system::io_error::
 )]
 pub fn init_fn_1779894534_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
-        name(&[P::S("doElem_parser")]),
-        name(&[P::S("doElem")]),
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Do"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Do"),
-            P::N(1779894534),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!("doElem_parser")),
+        names::of(name!("doElem")),
+        names::of(name!(
+            "_private.Lean.Parser.Do.0.Lean.Parser.initFn.«_@».Lean.Parser.Do.1779894534._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }

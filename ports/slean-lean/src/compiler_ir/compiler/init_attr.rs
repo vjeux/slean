@@ -9,8 +9,10 @@ use lean_types::lean::attributes::{ParametricAttribute, ParametricAttributeApi};
 use lean_types::lean::environment::{LeanEnvironment, PersistentEnvExtension};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::setup::IRPhases;
+use lean_types::names::kept;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi};
+use slean_base::names;
 
 /// `n == c` for a name `c` with one string component.
 fn is_name1(n: &Name, c: &str) -> bool {
@@ -20,29 +22,6 @@ fn is_name1(n: &Name, c: &str) -> bool {
         }
         _ => false,
     }
-}
-
-/// `n`'s module key ([`slean_base::modname::join`] of its components): a module name as Lake's
-/// planner writes it.
-fn dotted(n: &Name) -> String {
-    let mut comps = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Str { pre, str } => {
-                comps.push(str.as_str().to_string());
-                pre.clone()
-            }
-            NameView::Num { pre, i } => {
-                comps.push(i.to_string());
-                pre.clone()
-            }
-            NameView::Anonymous => break,
-        };
-        cur = next;
-    }
-    comps.reverse();
-    slean_base::modname::join(&comps)
 }
 
 /// spec 015 FR77: what this run loads as native code: the libraries that stock Lake links and lists
@@ -202,8 +181,9 @@ pub fn whose_modules(
     let packs = crate::env::pack_read::pack_numbers(&data);
     let names = crate::env::environment::all_imported_module_names(env);
     let named: Vec<Whose> = names.iter().map(named_as).collect();
-    let is_prelude =
-        |(n, of): (&Name, &Whose)| *of == Whose::Library && dotted(n) == "Init.Prelude";
+    let is_prelude = |(n, of): (&Name, &Whose)| {
+        *of == Whose::Library && lean_types::names::is(n, name!("Init.Prelude"))
+    };
     let prelude = names.iter().zip(&named).position(is_prelude);
     let toolchain = prelude
         .and_then(|i| *packs.get(i)?)
@@ -789,7 +769,7 @@ pub fn run_init_attr_for_mod(
     // their places in it, which are others in a session that runs the initializers first)
     let now = crate::env::module_data::persistent_env_extensions();
     if acted || !crate::env::environment::only_grown(&extensions, &now) {
-        crate::env::session_base::note_acted(|| format!("an initializer of {}", dotted(&module)));
+        crate::env::session_base::note_acted(|| format!("an initializer of {module}"));
     }
     if let (Ok(Ran::Nothing), Some(key)) = (&r, idle) {
         IDLE.write().unwrap_or_else(|e| e.into_inner()).note(key);
@@ -898,19 +878,14 @@ fn note_module_inits(module: &Name, init_runtime: bool) -> bool {
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
     let inits = lean_obj::monad::LeanRef::<TreeSet<Name>>::new(INTERPRETED_MOD_INITS.get().clone())
         .expect("interpretedModInits: an IO.Ref");
-    fn lock(
-        m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
-    ) -> slean_base::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
-        m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
     // this session's records (spec 044 FR5), or the process's
     let runtime_only = RUNTIME_ONLY.get();
     if crate::data::data::name_map::basic::name_set_contains(&inits.get(), module) {
-        init_runtime && lock(&runtime_only).remove(&dotted(module))
+        init_runtime && lock(&runtime_only).remove(&kept(module))
     } else {
         inits.modify(|s| crate::data::data::name_map::basic::name_set_insert(s, module.clone()));
         if !init_runtime {
-            lock(&runtime_only).insert(dotted(module));
+            lock(&runtime_only).insert(kept(module));
         }
         true
     }
@@ -990,7 +965,7 @@ fn run_init_attr_for_mod_inits(
     let runs_first = |decl: &Name| {
         let inits_run = INITS_RUN.get();
         let mut run = inits_run.lock().unwrap_or_else(|e| e.into_inner());
-        first && run.insert((dotted(&module), dotted(decl)))
+        first && run.insert((kept(&module), kept(decl)))
     };
     let attr = crate::lean_globals::lean::compiler::init_attr::REGULAR_INIT_ATTR.get();
     let all = module_entries(&env, mod_idx, attr);
@@ -1027,18 +1002,24 @@ fn run_init_attr_for_mod_inits(
     })
 }
 
+/// A set of names that threads share.
+type Names = crate::sync::Mutex<std::collections::BTreeSet<names::Name>>;
+
+fn lock<T>(m: &crate::sync::Mutex<T>) -> slean_base::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
 /// The modules of `interpretedModInits` that only imports for their runtime took in this process
 /// ([`run_init_attr_for_mod`]), by their names: their runtime declarations' initializers wait for an
 /// import at compile time.
-static RUNTIME_ONLY: lean_obj::session::SessionLocal<
-    crate::sync::Mutex<std::collections::BTreeSet<String>>,
-> = lean_obj::session::SessionLocal::new();
+static RUNTIME_ONLY: lean_obj::session::SessionLocal<Names> =
+    lean_obj::session::SessionLocal::new();
 
 /// The `[init]` declarations [`run_init_attr_for_mod`] ran in this process, by the names of their modules and
 /// their own (two modules may have one of a name, each its own: spec 015 FR78): an import that took a module for
 /// its runtime only ran some of them, and a later import of the module runs the others.
 static INITS_RUN: lean_obj::session::SessionLocal<
-    crate::sync::Mutex<std::collections::BTreeSet<(String, String)>>,
+    crate::sync::Mutex<std::collections::BTreeSet<(names::Name, names::Name)>>,
 > = lean_obj::session::SessionLocal::new();
 
 /// spec 015 FR101: the error of an import that has the module `module` in another build than the one before, and can't run
@@ -1054,10 +1035,8 @@ fn cannot_run_again(module: &Name, decl: &Name, why: u8) -> IoError {
         _ => ("its first", "what that one registered was replaced since"),
     };
     IoError::user_error(LString::new(&format!(
-        "module '{}' was built again since this process imported it, with {it} initializer for '{}', and {why}: \
-         a new process can import it",
-        dotted(module),
-        dotted(decl)
+        "module '{module}' was built again since this process imported it, with {it} initializer for '{decl}', and {why}: \
+         a new process can import it"
     )))
 }
 
@@ -1144,10 +1123,8 @@ fn module_entries(
         )
         .into_obj(),
     );
-    let same = |a: &Prod<Name, Name>, b: &Prod<Name, Name>| {
-        lean_types::externs::init::prelude::name_beq(a.fst(), b.fst())
-            && lean_types::externs::init::prelude::name_beq(a.snd(), b.snd())
-    };
+    let same =
+        |a: &Prod<Name, Name>, b: &Prod<Name, Name>| a.fst() == b.fst() && a.snd() == b.snd();
     let mut all: Vec<Prod<Name, Name>> = entries.iter().cloned().collect();
     let first = all.len();
     for e in ir.iter() {
@@ -1165,10 +1142,7 @@ pub fn has_init_attr_in(env: &LeanEnvironment, mod_idx: &Nat, decl: &Name) -> bo
     [REGULAR_INIT_ATTR.get(), BUILTIN_INIT_ATTR.get()]
         .into_iter()
         .flat_map(|attr| module_entries(env, mod_idx, attr))
-        .any(|e| {
-            lean_types::externs::init::prelude::name_beq(e.fst(), decl)
-                && !matches!(e.snd().view(), NameView::Anonymous)
-        })
+        .any(|e| e.fst() == decl && !matches!(e.snd().view(), NameView::Anonymous))
 }
 
 /// `runInitAttrsForModules env modIdxs opts` (`--incr-load`): [`run_init_attr_for_mod`] for each

@@ -27,13 +27,13 @@ pub fn init() {
 /// `expandLocation stx`: ` at *`, or the hypotheses and whether `⊢` occurs.
 pub fn expand_location(stx: &Syntax) -> Location {
     let arg = syntax::arg(stx, 1);
-    if crate::tactic::calls::name_beq(&syntax::kind(&arg), KIND_WILDCARD.get()) {
+    if syntax::kind(&arg) == *KIND_WILDCARD.get() {
         return Location::wildcard();
     }
     let hyps = syntax::args(&syntax::arg(&arg, 0));
     let hypotheses: Vec<Syntax> = hyps
         .iter()
-        .filter(|h| !crate::tactic::calls::name_beq(&syntax::kind(h), KIND_TYPE.get()))
+        .filter(|h| syntax::kind(h) != *KIND_TYPE.get())
         .cloned()
         .collect();
     let num_turnstiles = hyps.len() - hypotheses.len();

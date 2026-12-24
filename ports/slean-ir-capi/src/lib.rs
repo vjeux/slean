@@ -12,6 +12,7 @@
 //! contexts and stub declarations) is the few audited blocks left.
 pub mod dynlib;
 
+use slean_base::code_exts::CodeExt;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 
 // spec 004 FR54: the unit tests link Lean's CaDiCaL bindings, which slean-lean calls.
@@ -25,6 +26,7 @@ use lean_types::lean::data::options::Options;
 use lean_types::lean::environment::LeanEnvironment;
 
 use lean_types::prelude::*;
+use slean_base::names::Part;
 use slean_ir::abi::{self, Obj};
 use slean_ir::code::{
     ALONE, ByAddr, ByImports, Code, FnId, FxMap, HERE, Meaning, ReadFrom, SeenModule, World,
@@ -38,12 +40,11 @@ use slean_ir::interp::{
 };
 use slean_ir::library::Library;
 use slean_ir::meant::{self, Had, Meant, Modules, Named, meant};
-use slean_ir::name::{Comp, Name, Owner};
+use slean_ir::name::{Name, Owner};
 use slean_ir::native::Kind;
 use slean_lean::compiler_ir::compiler::init_attr::Whose;
 use slean_lean::compiler_ir::compiler::ir::compiler_m::Which;
 use slean_lean::compiler_ir::compiler::two_of_a_name;
-use slean_olean_abi::import::Component;
 use slean_pack::raw::Key as PackKey;
 
 /// A lean-obj object pointer as the interpreter's (`abi::Obj`, the same layout).
@@ -84,16 +85,11 @@ fn name_obj(f: FnId) -> LName {
     if name.owner().is_some() {
         return name_obj(intern(&name.plain()));
     }
-    let comps = name.comps();
-    let parent = comps
-        .len()
-        .checked_sub(1)
-        .filter(|&k| k > 0)
-        .and_then(|k| slean_ir::code::interned(&Name::from_comps(comps[..k].to_vec())))
-        .and_then(known);
-    let n = match parent {
-        Some(p) => lean_name_from(p, &comps[comps.len() - 1..]),
-        None => lean_name_from(Value::from_obj(LObj::boxed(0)), comps),
+    let prefix = name.prefix();
+    let parent = (!prefix.is_anonymous()).then(|| slean_ir::code::interned(&prefix));
+    let n = match parent.flatten().and_then(known) {
+        Some(p) => lean_name_from(p, name.last().into_iter()),
+        None => lean_name_from(Value::from_obj(LObj::boxed(0)), name.parts()),
     };
     // A scalar (the anonymous name) is persistent too.
     match (c.slot(f), lean_obj::Persistent::of(&n)) {
@@ -102,26 +98,12 @@ fn name_obj(f: FnId) -> LName {
     }
 }
 
-/// A new persistent Lean `Name`: `base` (persistent, or anonymous) extended by `comps`. Lean's C++
+/// A new persistent Lean `Name`: `base` (persistent, or anonymous) with these parts more. Lean's C++
 /// interpreter passes the IR's own name objects to the environment queries, so building these is
 /// not counted in heartbeats.
-fn lean_name_from(base: LName, comps: &[Comp]) -> LName {
+fn lean_name_from<'a>(base: LName, parts: impl Iterator<Item = Part<'a>>) -> LName {
     abi::without_heartbeats(|| {
-        let mut o = base;
-        // Lean's constructors compute the cached hash.
-        for c in comps {
-            o = match c {
-                Comp::Str(s) => {
-                    slean_init::core_data::init::prelude::name_mk_str(o, LString::new(s))
-                }
-                Comp::Num(i) => {
-                    slean_init::core_data::init::prelude::name_mk_num(o, Nat::from_u64(*i))
-                }
-                Comp::Long(i) => {
-                    slean_init::core_data::init::prelude::name_mk_num(o, Nat::from_limbs(i.limbs()))
-                }
-            };
-        }
+        let o = parts.fold(base, lean_types::names::with);
         if !o.as_obj().is_scalar() {
             // SAFETY: an object this function owns, made immortal.
             unsafe { abi::lean_mark_persistent(raw(&o)) };
@@ -473,26 +455,20 @@ fn ids_by_lean_hash() -> &'static RwLock<FxMap<u64, Vec<FnId>>> {
     C.get_or_init(Default::default)
 }
 
-/// The hash Lean caches in the name object `o` (`Name.hash`: the scalar field after the two object
-/// fields of `str` and `num`, at offset 0 of the scalar area; 1723 for `anonymous`).
-fn lean_name_hash(o: &LObj) -> u64 {
-    o.ctor().map_or(1723, |c| c.u64(0))
-}
-
-/// Whether the name object `o` has the components `comps`, compared without allocating: `str`
-/// (tag 1) and `num` (tag 2) have the prefix in field 0 and the component in field 1.
-fn name_obj_eq(o: &LObj, comps: &[Comp]) -> bool {
+/// Whether the name object `o` is `n`, compared without allocating: `str` (tag 1) and `num` (tag 2) have the prefix in
+/// field 0 and the last part in field 1.
+fn name_obj_eq(o: &LObj, n: &Name) -> bool {
     let mut o = o;
-    for c in comps.iter().rev() {
+    for part in n.parts().rev() {
         let Some(ctor) = o.ctor() else {
             return false;
         };
         let v = ctor.field(1);
-        let same = match (ctor.tag(), c) {
+        let same = match (ctor.tag(), part) {
             // (spec 003 FR31: a module's file can have something else there, which no name has)
-            (1, Comp::Str(s)) => v.is_string() && str_bytes(v) == s.as_bytes(),
-            (2, Comp::Num(n)) => Nat::cast_ref(v).to_u64() == Some(*n),
-            (2, Comp::Long(n)) => Nat::cast_ref(v).limbs().is_some_and(|l| l == n.limbs()),
+            (1, part) => v.is_string() && part.as_bytes() == Some(str_bytes(v)),
+            (2, Part::Num(n)) => Nat::cast_ref(v).to_u64() == Some(n),
+            (2, Part::Big(digits)) => Nat::cast_ref(v).to_string() == digits,
             _ => false,
         };
         if !same {
@@ -514,12 +490,12 @@ fn name_id(o: &LObj) -> FnId {
     if persistent && let Some(&f) = c.read().unwrap().get(o.addr()) {
         return f;
     }
-    let h = lean_name_hash(o);
-    let found = ids_by_lean_hash().read().unwrap().get(&h).and_then(|ids| {
-        ids.iter()
-            .copied()
-            .find(|&f| name_obj_eq(o, name_of(f).comps()))
-    });
+    let h = slean_rt::containers::name::hash_of(o);
+    let found = ids_by_lean_hash()
+        .read()
+        .unwrap()
+        .get(&h)
+        .and_then(|ids| ids.iter().copied().find(|&f| name_obj_eq(o, &name_of(f))));
     let f = match found {
         Some(f) => f,
         None => {
@@ -710,7 +686,7 @@ fn module_ir_body(module: FnId, f: FnId) -> Option<Arc<Code>> {
     use lean_types::lean::environment::ModuleDataApi as _;
     use slean_lean::env::pack_read::{built, find_deferred};
     static DECL_MAP_EXT: OnceLock<FnId> = OnceLock::new();
-    let ext = DECL_MAP_EXT.get_or_init(|| intern(&Name::from_dotted("Lean.IR.declMapExt")));
+    let ext = DECL_MAP_EXT.get_or_init(|| intern(&CodeExt::Functions.name().into()));
     let parts = slean_lean::env::module_data::read_ir_parts_of_mod(name_obj(module)).ok()?;
     let decl_name = name_obj(f);
     // the `.ir` last (after the `.ir.sig`)
@@ -1525,14 +1501,7 @@ impl<O: Objects> LeanEnv<O> {
             })
             .collect();
         for t in slean_lean::env::environment::names_taken(env).iter() {
-            let component = |c: &Component| match c {
-                Component::Str(s) => Comp::Str(s.as_str().into()),
-                Component::Num(n) => Comp::Num(*n),
-                Component::BigNum(limbs) => {
-                    Comp::of(slean_base::number::Natural::from_limbs(limbs.clone()))
-                }
-            };
-            let name = intern(&Name::from_comps(t.name.iter().map(component).collect()));
+            let name = intern(&t.name.clone().into());
             let (by, of) = (t.by as usize, t.module as usize);
             if by < modules.len() && of < modules.len() {
                 modules[of].taken.push(slean_ir::code::Taken { name, by });
@@ -2904,18 +2873,22 @@ mod seen_versions_tests {
 
     /// The core modules in `lib`'s directory `Init/Data/Nat`, each from its own `.olean` and `.ir`, in one
     /// pack in `dir`; their names.
-    fn pack(lib: &std::path::Path, dir: &std::path::Path) -> Vec<String> {
+    fn pack(lib: &std::path::Path, dir: &std::path::Path) -> Vec<slean_base::names::Name> {
+        use slean_base::{modname, part};
         use slean_olean::image::Image;
-        let mut names: Vec<String> = std::fs::read_dir(lib.join("Init/Data/Nat"))
+        let below = std::path::Path::new("Init/Data/Nat");
+        let mut names: Vec<_> = std::fs::read_dir(lib.join(below))
             .expect("the core's modules")
-            .filter_map(|e| Some(e.ok()?.file_name().to_str()?.strip_suffix(".olean")?.into()))
-            .map(|m: String| format!("Init.Data.Nat.{m}"))
+            .filter_map(|e| {
+                let file = e.ok()?.file_name();
+                modname::of_path(&below.join(file.to_str()?.strip_suffix(".olean")?))
+            })
             .collect();
         names.sort();
         let packs: Vec<_> = names
             .iter()
             .map(|m| {
-                let olean = lib.join(m.replace('.', "/")).with_extension("olean");
+                let olean = modname::path(lib, m, part::Part::Olean);
                 let img = Image::open_module(&olean).expect("a module");
                 let ir = [olean.with_extension("ir.sig"), olean.with_extension("ir")];
                 let ir = Image::open_chain(&ir).expect("its IR");
@@ -2962,11 +2935,9 @@ mod seen_versions_tests {
         }
         let n = names.len();
         std::thread::spawn(move || {
-            let name = lean_types::names::printed;
-            let ext = name("Lean.IR.declMapExt");
+            let ext = lean_types::names::of(CodeExt::Functions.name());
             for m in names {
-                let parts: Vec<&str> = m.split('.').collect();
-                let Ok(Some(Found::Held(held))) = module_in(&Now, &dir, &parts) else {
+                let Ok(Some(Found::Held(held))) = module_in(&Now, &dir, &m) else {
                     panic!("{m} isn't in the pack");
                 };
                 let parts = |ir| slean_lean::env::pack_read::read(&held, ir, 3).expect("read");
@@ -3003,10 +2974,7 @@ mod names_from_files_tests {
             name.u64(0, 7).finish()
         };
         let known = Name::from_dotted("a");
-        assert!(name_obj_eq(
-            &name(LString::new("a").into_obj()),
-            known.comps()
-        ));
+        assert!(name_obj_eq(&name(LString::new("a").into_obj()), &known));
         let none = [
             LObj::boxed(0),
             LObj::boxed(1),
@@ -3014,7 +2982,7 @@ mod names_from_files_tests {
             name(LObj::boxed(0)),
         ];
         for part in none {
-            assert!(!name_obj_eq(&name(part), known.comps()));
+            assert!(!name_obj_eq(&name(part), &known));
         }
     }
 }

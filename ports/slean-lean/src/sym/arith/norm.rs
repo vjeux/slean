@@ -7,7 +7,6 @@
 //! its C entries are generated (by its
 //! `#[lean_export]` attributes).
 
-use crate::data::names::lean_constant_text;
 use crate::data::vocab::expr::app_arg_bang as v_app_arg;
 use crate::data::vocab::expr::app_fn_bang as app_fn;
 use crate::data::vocab::expr::app_fn_bang as v_app_fn;
@@ -356,19 +355,22 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
     let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
         return None;
     };
-    let n = lean_constant_text(decl_name)?;
-    let k = args.len();
-    match (n.as_str(), k) {
-        ("HAdd.hAdd" | "HSub.hSub" | "HMul.hMul" | "HDiv.hDiv", 6) => Some(args[0].clone()),
-        ("HPow.hPow", 6) => is_const_of(&args[1], NAT.get()).then(|| args[0].clone()),
-        ("HSMul.hSMul", 6) => (is_const_of(&args[0], NAT.get())
-            || is_const_of(&args[0], INT.get()))
-        .then(|| args[1].clone()),
-        ("Neg.neg" | "Inv.inv", 3) => Some(args[0].clone()),
-        ("NatCast.natCast", 3) => get_nat_value(&args[2]).map(|_| args[0].clone()),
-        ("IntCast.intCast", 3) => get_int_value(&args[2]).map(|_| args[0].clone()),
-        _ => None,
-    }
+    lean_types::names::parts(decl_name, |parts| {
+        let texts: Option<Vec<&str>> = parts.iter().map(|part| part.as_str()).collect();
+        match (&texts?[..], args.len()) {
+            (["HAdd", "hAdd"] | ["HSub", "hSub"] | ["HMul", "hMul"] | ["HDiv", "hDiv"], 6) => {
+                Some(args[0].clone())
+            }
+            (["HPow", "hPow"], 6) => is_const_of(&args[1], NAT.get()).then(|| args[0].clone()),
+            (["HSMul", "hSMul"], 6) => (is_const_of(&args[0], NAT.get())
+                || is_const_of(&args[0], INT.get()))
+            .then(|| args[1].clone()),
+            (["Neg", "neg"] | ["Inv", "inv"], 3) => Some(args[0].clone()),
+            (["NatCast", "natCast"], 3) => get_nat_value(&args[2]).map(|_| args[0].clone()),
+            (["IntCast", "intCast"], 3) => get_int_value(&args[2]).map(|_| args[0].clone()),
+            _ => None,
+        }
+    })
 }
 
 /// `isFieldKind kind` (private).

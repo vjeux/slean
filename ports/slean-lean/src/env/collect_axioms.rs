@@ -205,10 +205,7 @@ pub fn collect_and_get(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) 
                 "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collectAndGet",
                 81,
                 41,
-                &format!(
-                    "collectAndGet: '{}' not in seen after collect",
-                    crate::data::panic::name_str(&c)
-                ),
+                &format!("collectAndGet: '{}' not in seen after collect", c),
             );
             Prod::new(axs, s).into_obj()
         }

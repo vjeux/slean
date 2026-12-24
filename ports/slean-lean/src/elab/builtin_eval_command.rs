@@ -857,10 +857,7 @@ pub fn add_and_compile_expr_for_eval(
     if !allow_sorry {
         let axioms = term_collect_axioms(m, priv_name.clone())?;
         let sorry = name(&["sorryAx"]);
-        if axioms
-            .iter()
-            .any(|a| lean_types::externs::init::prelude::name_beq(a, &sorry))
-        {
+        if axioms.iter().any(|a| *a == sorry) {
             return throw_error(
                 m,
                 msg_text(

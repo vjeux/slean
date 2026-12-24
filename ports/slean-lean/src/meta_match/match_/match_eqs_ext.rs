@@ -134,10 +134,7 @@ fn register_state(s: MatchEqnsExtState, n: &Name, me: &MatchEqns) -> MatchEqnsEx
                     .zip(me.eqn_names().iter())
                     .all(|(a, b)| a == b);
             if !same {
-                let msg = format!(
-                    "match equations for `{}` are already registered",
-                    name_to_string(n)
-                );
+                let msg = format!("match equations for `{}` are already registered", n);
                 lean_panic(
                     map,
                     "Lean.Meta.Match.MatchEqsExt",

@@ -13,7 +13,8 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Component as P, name_parts as name};
+use lean_types::names;
+use slean_base::name;
 
 /// `_private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.3431364690._hygCtx._hyg.2`
 #[lean_obj::lean_export(
@@ -23,26 +24,11 @@ use slean_lean::core::rt::names::{Component as P, name_parts as name};
 )]
 pub fn init_fn_3431364690_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
-        name(&[P::S("term_parser")]),
-        name(&[P::S("term")]),
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Extension"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Extension"),
-            P::N(3431364690),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!("term_parser")),
+        names::of(name!("term")),
+        names::of(name!(
+            "_private.Lean.Parser.Extension.0.Lean.Parser.initFn.«_@».Lean.Parser.Extension.3431364690._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }
@@ -115,26 +101,11 @@ pub fn init_fn_3496418232_2() -> Result<(), lean_types::init::system::io_error::
 )]
 pub fn init_fn_3226070615_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
-        name(&[P::S("command_parser")]),
-        name(&[P::S("command")]),
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Extension"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Extension"),
-            P::N(3226070615),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!("command_parser")),
+        names::of(name!("command")),
+        names::of(name!(
+            "_private.Lean.Parser.Extension.0.Lean.Parser.initFn.«_@».Lean.Parser.Extension.3226070615._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }
@@ -147,27 +118,12 @@ pub fn init_fn_3226070615_2() -> Result<(), lean_types::init::system::io_error::
 )]
 pub fn init_fn_346849000_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
-        name(&[P::S("builtin_term_parser")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("Category"), P::S("term")]),
+        names::of(name!("builtin_term_parser")),
+        names::of(name!("Lean.Parser.Category.term")),
         lean_types::lean::parser::basic::LeadingIdentBehavior::Default,
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Extension"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Extension"),
-            P::N(346849000),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!(
+            "_private.Lean.Parser.Extension.0.Lean.Parser.initFn.«_@».Lean.Parser.Extension.346849000._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }
@@ -180,32 +136,12 @@ pub fn init_fn_346849000_2() -> Result<(), lean_types::init::system::io_error::E
 )]
 pub fn init_fn_2342493449_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
-        name(&[P::S("builtin_command_parser")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Category"),
-            P::S("command"),
-        ]),
+        names::of(name!("builtin_command_parser")),
+        names::of(name!("Lean.Parser.Category.command")),
         lean_types::lean::parser::basic::LeadingIdentBehavior::Default,
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Extension"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Extension"),
-            P::N(2342493449),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!(
+            "_private.Lean.Parser.Extension.0.Lean.Parser.initFn.«_@».Lean.Parser.Extension.2342493449._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }

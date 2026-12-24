@@ -6,7 +6,7 @@
 //! are precomputed (objects are made persistent so compiled code can be shared by threads), and
 //! self tail calls are marked as the C++ interpreter detects them.
 
-use slean_base::hash::table::{FxBuildHasher, FxHasher};
+use slean_base::hash::table::FxHasher;
 pub use slean_base::hash::table::{FxHashMap as FxMap, FxHashSet as FxSet};
 use slean_base::sync::{OnceLock, RwLock};
 
@@ -812,17 +812,13 @@ mod interner_tests {
 }
 
 struct Interner {
-    /// The ids by their names' hashes ([`name_hash`]), each entry with its hash: grown from empty,
+    /// The ids by their names' hashes ([`Name::lean_hash`]), each entry with its hash: grown from empty,
     /// the table moves its entries by their kept hashes, no name hashed again. `import Mathlib`
     /// interns between 2^15 and 2^16 names: rehashing every name's components at each growth cost
     /// about 1% of its cycles, and tables sized for that up front held 5.9 MB in every process,
     /// most of them empty for a smaller import.
     ids: hashbrown::HashTable<(u64, FnId)>,
     names: Vec<Name>,
-    /// The ids by [`Name::addr`] of the names in `names`, which keeps them alive: a name passed
-    /// again as the same allocation (the decoder shares one per persistent name object) is found
-    /// without hashing its components.
-    by_addr: FxMap<(usize, Option<Owner>), FnId>,
 }
 
 fn interner() -> &'static RwLock<Interner> {
@@ -832,15 +828,8 @@ fn interner() -> &'static RwLock<Interner> {
         RwLock::new(Interner {
             ids: hashbrown::HashTable::new(),
             names: Vec::new(),
-            by_addr: FxMap::default(),
         })
     })
-}
-
-/// A name's hash in the interner ([`FxHasher`] over its components).
-fn name_hash(n: &Name) -> u64 {
-    use std::hash::BuildHasher;
-    FxBuildHasher.hash_one(n)
 }
 
 /// What the interner holds, in bytes: its tables, and its names' own allocations (shared with the
@@ -850,11 +839,7 @@ fn interner_footprint() -> usize {
     let table = |cap: usize, entry: usize| cap * (entry + 1);
     table(i.ids.capacity(), std::mem::size_of::<(u64, FnId)>())
         + i.names.capacity() * std::mem::size_of::<Name>()
-        + table(
-            i.by_addr.capacity(),
-            std::mem::size_of::<((usize, Option<Owner>), FnId)>(),
-        )
-        + i.names.iter().map(Name::heap_bytes).sum::<usize>()
+        + i.names.iter().map(|n| n.heap_bytes()).sum::<usize>()
 }
 
 /// spec 015 FR34: a slot per number, written by any thread and read without a lock: an index into
@@ -902,24 +887,12 @@ impl<S: Default> Default for FnSlots<S> {
 /// environment gives by the name.
 pub fn intern(n: &Name) -> FnId {
     // One hash for the lookup and the insertion (spec 015 FR34).
-    let hash = {
-        let i = interner().read().unwrap();
-        if let Some(&id) = i.by_addr.get(&n.addr()) {
-            return id;
-        }
-        let hash = name_hash(n);
-        if let Some(id) = i.find(hash, n) {
-            return id;
-        }
-        hash
-    };
+    let hash = n.lean_hash();
+    if let Some(id) = interner().read().unwrap().find(hash, n) {
+        return id;
+    }
     let mut i = interner().write().unwrap();
-    let Interner {
-        ids,
-        names,
-        by_addr,
-        ..
-    } = &mut *i;
+    let Interner { ids, names, .. } = &mut *i;
     let eq = |&(h, id): &(u64, FnId)| h == hash && names[id as usize] == *n;
     match ids.entry(hash, eq, |&(h, _)| h) {
         hashbrown::hash_table::Entry::Occupied(e) => e.get().1,
@@ -927,7 +900,6 @@ pub fn intern(n: &Name) -> FnId {
             let id = names.len() as FnId;
             e.insert((hash, id));
             names.push(n.clone());
-            by_addr.insert(n.addr(), id);
             id
         }
     }
@@ -944,11 +916,7 @@ impl Interner {
 
 /// The id of a function name interned before, without interning it.
 pub fn interned(n: &Name) -> Option<FnId> {
-    let i = interner().read().unwrap();
-    if let Some(&id) = i.by_addr.get(&n.addr()) {
-        return Some(id);
-    }
-    i.find(name_hash(n), n)
+    interner().read().unwrap().find(n.lean_hash(), n)
 }
 
 /// The name of a function id.
@@ -1789,7 +1757,6 @@ mod intern_tests {
         let id = intern(&a);
         assert_eq!(intern(&a.clone()), id);
         let apart = Name::from_dotted("Slean.Test").str("intern").str("a");
-        assert_ne!(apart.addr(), a.addr());
         assert_eq!(intern(&apart), id);
         assert_eq!(name_of(id), a);
         let b = Name::from_dotted("Slean.Test.intern.b");

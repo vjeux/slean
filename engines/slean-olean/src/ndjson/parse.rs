@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 use slean_base::json::{JResult, P};
+use slean_base::names::Part;
 use slean_term::BinderInfo;
 use slean_term::decl::{
     AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,
@@ -24,13 +25,49 @@ pub struct NumSpan {
     pub len: u32,
 }
 
+/// The last part of a name, as its line has it.
 #[derive(Clone, Copy, Debug)]
 pub enum Comp {
-    Str(Span),
-    /// A string component its consumer already interned: the consumer's id for it (the fast
-    /// path of the reader interns the strings of names as it parses them).
-    Sid(u32),
+    Str(Text),
     Num(u64),
+    /// The digits of a number from 2^64 on.
+    Big(Text),
+}
+
+impl Comp {
+    /// `part`, whose text `keep` keeps.
+    #[inline(always)]
+    pub fn of(part: Part<'_>, keep: impl FnOnce(&str) -> Text) -> Comp {
+        match part {
+            Part::Str(s) => Comp::Str(keep(s)),
+            Part::Num(n) => Comp::Num(n),
+            Part::Big(digits) => Comp::Big(keep(digits)),
+            Part::NoText(_) => unreachable!("an export is a text"),
+        }
+    }
+
+    /// The same with the id that `intern` gives its text.
+    pub fn interned(self, ar: &Arenas, intern: impl FnOnce(&str) -> u32) -> Comp {
+        let id = |text| match text {
+            Text::At(span) => Text::Id(intern(ar.str(span))),
+            id => id,
+        };
+        match self {
+            Comp::Str(s) => Comp::Str(id(s)),
+            Comp::Big(digits) => Comp::Big(id(digits)),
+            number => number,
+        }
+    }
+}
+
+/// A text of a [`Comp`].
+#[derive(Clone, Copy, Debug)]
+pub enum Text {
+    /// In the chunk's arena.
+    At(Span),
+    /// Interned by its consumer already, whose id for it this is (the fast path of the reader interns the texts of names as
+    /// it parses them).
+    Id(u32),
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -568,9 +605,12 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
                         "pre" => pre = Some(p.u64()?),
                         "str" if !num => {
                             let s = p.string()?;
-                            comp = Some(Comp::Str(ar.push_str(&s)));
+                            comp = Some(Comp::Str(Text::At(ar.push_str(&s))));
                         }
-                        "i" if num => comp = Some(Comp::Num(p.u64()?)),
+                        "i" if num => {
+                            let n = Part::of(p.digits()?);
+                            comp = Some(Comp::of(n, |digits| Text::At(ar.push_str(digits))));
+                        }
                         _ => return p.err(format!("unknown name field {k2:?}")),
                     }
                 }

@@ -85,21 +85,6 @@ impl Tactic {
 // ---------------------------------------------------------------------------------------------
 // Names and free variables
 
-/// `a == b` for names (`Name.beq`: structural).
-fn name_eq(a: &Name, b: &Name) -> bool {
-    if a.ptr_eq(b) {
-        return true;
-    }
-    match (a.view(), b.view()) {
-        (NameView::Anonymous, NameView::Anonymous) => true,
-        (NameView::Str { pre: p, str: s }, NameView::Str { pre: q, str: t }) => {
-            s.as_bytes() == t.as_bytes() && name_eq(p, q)
-        }
-        (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => i == j && name_eq(p, q),
-        _ => false,
-    }
-}
-
 /// `a == b` for free variables (their derived `BEq`).
 fn fvar_eq(a: &FVarId, b: &FVarId) -> bool {
     a == b
@@ -332,7 +317,7 @@ fn next_name_for_binder_name(
     let Some(n) = next_name(x) else {
         return Ok(None);
     };
-    if !name_eq(&n, UNDERSCORE.get()) {
+    if n != *UNDERSCORE.get() {
         return Ok(Some(n));
     }
     if is_anonymous(&binder_name) {

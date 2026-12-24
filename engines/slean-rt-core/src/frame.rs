@@ -8,6 +8,7 @@
 use crate::lean::*;
 use core::ffi::c_void;
 use core::marker::PhantomData;
+use slean_base::names::{Name, Part};
 
 /// An argument type of a framed entry and the C type it arrives as.
 pub trait FromC: Sized {
@@ -355,6 +356,21 @@ impl<'a> Borrowed<'a> {
                 lean_array_size(self.0),
             )
         }
+    }
+
+    /// A `Name` object's name, kept. Panics where it holds what no name does.
+    pub fn name(self) -> Name {
+        let prefix = |n: &Self| (!lean_is_scalar(n.0)).then(|| n.field(0));
+        let ends = std::iter::successors(Some(self), prefix).filter(|n| !lean_is_scalar(n.0));
+        // (`Name.str` has a string behind its prefix, `Name.num` a number)
+        let parts: Vec<Self> = ends.map(|n| n.field(1)).collect();
+        let digits: Vec<_> = parts.iter().map(|part| part.nat_to_string()).collect();
+        let parts = parts.iter().zip(&digits).rev();
+        let parts = parts.map(|(part, digits)| match digits {
+            Some(n) => n.parse().map_or(Part::Big(n), Part::Num),
+            None => Part::of_bytes(part.str_bytes().expect("a string or a number")),
+        });
+        parts.collect()
     }
 
     /// A `Nat`'s decimal digits (a scalar's or a big one's; `None` for another kind of object).

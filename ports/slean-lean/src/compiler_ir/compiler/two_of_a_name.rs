@@ -14,27 +14,6 @@ use lean_types::lean::environment::{
 };
 use slean_base::compilers_names::{Two, may_be_made};
 
-/// The parts of the name `n`, the root first: the text of each (`None` for a number), and the name up to it.
-fn parts(n: &Name) -> Vec<(Option<&str>, &Name)> {
-    let mut parts = Vec::new();
-    let mut at = n;
-    loop {
-        at = match at.view() {
-            NameView::Str { pre, str } => {
-                parts.push((Some(str.as_str()), at));
-                pre
-            }
-            NameView::Num { pre, .. } => {
-                parts.push((None, at));
-                pre
-            }
-            NameView::Anonymous => break,
-        };
-    }
-    parts.reverse();
-    parts
-}
-
 /// The function that the compiler makes a function of the name `n` for, if it makes one of such a name
 /// ([`slean_base::compilers_names::made_for`]).
 pub fn made_for(n: &Name) -> Option<Name> {
@@ -45,28 +24,25 @@ pub fn made_for(n: &Name) -> Option<Name> {
     if !may_be_made(last) {
         return None;
     }
-    let parts = parts(n);
-    let texts: Vec<Option<&str>> = parts.iter().map(|(text, _)| *text).collect();
-    let of = slean_base::compilers_names::made_for(&texts)?;
-    let add = |f, i: usize| match parts[i].1.view() {
-        NameView::Str { str, .. } => Name::str(f, str.clone()),
-        NameView::Num { i, .. } => Name::num(f, i.clone()),
-        NameView::Anonymous => f,
-    };
-    Some(of.into_iter().fold(Name::anonymous(), add))
+    lean_types::names::parts(n, |parts| {
+        let of = slean_base::compilers_names::made_for(parts)?.into_iter();
+        Some(
+            of.map(|i| parts[i])
+                .fold(Name::anonymous(), lean_types::names::with),
+        )
+    })
 }
 
 /// Whether the compiler gives the name `n` in its first phase, whose code it keeps too
 /// ([`slean_base::compilers_names::is_made_first`]).
 pub fn is_made_first(n: &Name) -> bool {
-    let texts: Vec<Option<&str>> = parts(n).iter().map(|(text, _)| *text).collect();
-    slean_base::compilers_names::is_made_first(&texts)
+    lean_types::names::parts(n, slean_base::compilers_names::is_made_first)
 }
 
 /// The name `n` as the program has it.
 fn shown(n: &Name) -> String {
     let n = crate::core::private_name::private_to_user_name(n.clone());
-    crate::compiler_ir::compiler::old::name_to_string(&n)
+    n.to_string()
 }
 
 /// The places of the modules that `env` imports which have the name `n`, a constant's or one of their code.
@@ -77,8 +53,8 @@ pub(crate) fn places(env: &LeanEnvironment, n: &Name) -> Vec<usize> {
     };
     let taken = env_of::names_taken(env);
     let name = match taken.is_empty() {
-        true => Vec::new(),
-        false => crate::env::module_data::name_components(n),
+        true => slean_base::names::Name::ANONYMOUS,
+        false => lean_types::names::kept(n),
     };
     let others = taken.iter().filter(|t| t.name == name).map(|t| t.module);
     std::iter::once(first as usize)

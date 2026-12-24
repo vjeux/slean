@@ -7,7 +7,6 @@
 //! `registerFolder` runs as its Lean closure.
 
 use crate::core::rt::names::name;
-use crate::data::names::lean_constant_text;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -1187,12 +1186,19 @@ fn bool_to_u64(l: &Lit) -> u64 {
 }
 
 /// The builtin folder for `n`, if `builtinFolders` has one.
-fn builtin_folder(name_str: &str) -> Option<F> {
+fn builtin_folder(n: &Name) -> Option<F> {
+    lean_types::names::parts(n, |parts| {
+        let texts: Option<Vec<&str>> = parts.iter().map(|part| part.as_str()).collect();
+        folder_of(&texts?)
+    })
+}
+
+fn folder_of(name: &[&str]) -> Option<F> {
     use F::*;
     use Ty::{Bool as B, Nat as N, Str as S, U8, U16, U32, U64};
     macro_rules! uint_arith {
-        ($ops:ident, $ty:expr, $ctor:ident, $shl:expr, $shr:expr) => {
-            match name_str.rsplit('.').next().unwrap() {
+        ($op:expr, $ops:ident, $ty:expr, $ctor:ident, $shl:expr, $shr:expr) => {
+            match $op {
                 "add" => First(vec![
                     Binary($ty, $ty, $ops::add),
                     left_right_neutral($ty, Lit::$ctor(0)),
@@ -1261,107 +1267,107 @@ fn builtin_folder(name_str: &str) -> Option<F> {
             }
         };
     }
-    let f = match name_str {
-        "Nat.succ" => Unary(N, |a| Lit::Nat(nat(a).add(&Nat::small(1)))),
-        "Nat.reprFast" => Unary(N, |a| {
+    let f = match name {
+        ["Nat", "succ"] => Unary(N, |a| Lit::Nat(nat(a).add(&Nat::small(1)))),
+        ["Nat", "reprFast"] => Unary(N, |a| {
             Lit::Str(
                 slean_init::core_data::init::data::repr::nat_repr_fast(nat(a))
                     .as_str()
                     .to_string(),
             )
         }),
-        "Nat.add" => First(vec![Binary(N, N, nat_add), left_right_neutral(N, n(0))]),
-        "Nat.sub" => First(vec![
+        ["Nat", "add"] => First(vec![Binary(N, N, nat_add), left_right_neutral(N, n(0))]),
+        ["Nat", "sub"] => First(vec![
             Binary(N, N, nat_sub),
             LeftAnnihilator(N, n(0), n(0)),
             RightNeutral(N, n(0)),
             SameArg(n(0)),
         ]),
-        "Nat.mul" => First(vec![
+        ["Nat", "mul"] => First(vec![
             Binary(N, N, nat_mul),
             left_right_neutral(N, n(1)),
             left_right_annihilator(N, n(0), n(0)),
         ]),
-        "Nat.div" => First(vec![
+        ["Nat", "div"] => First(vec![
             Binary(N, N, nat_div_l),
             RightNeutral(N, n(1)),
             LeftAnnihilator(N, n(0), n(0)),
             Shift(&["Nat", "shiftRight"], N, ShiftKind::Div),
         ]),
-        "Nat.mod" => First(vec![
+        ["Nat", "mod"] => First(vec![
             Binary(N, N, nat_mod_l),
             RightNeutral(N, n(0)),
             LeftAnnihilator(N, n(0), n(0)),
             RightAnnihilator(N, n(1), n(0)),
             SameArg(n(0)),
         ]),
-        "Nat.shiftLeft" => First(vec![
+        ["Nat", "shiftLeft"] => First(vec![
             Binary(N, N, nat_shl_l),
             RightNeutral(N, n(0)),
             LeftAnnihilator(N, n(0), n(0)),
         ]),
-        "Nat.shiftRight" => First(vec![
+        ["Nat", "shiftRight"] => First(vec![
             Binary(N, N, nat_shr_l),
             RightNeutral(N, n(0)),
             LeftAnnihilator(N, n(0), n(0)),
         ]),
-        "Nat.land" => First(vec![
+        ["Nat", "land"] => First(vec![
             Binary(N, N, nat_land_l),
             left_right_annihilator(N, n(0), n(0)),
             Idempotent,
         ]),
-        "Nat.lor" => First(vec![
+        ["Nat", "lor"] => First(vec![
             Binary(N, N, nat_lor_l),
             left_right_neutral(N, n(0)),
             Idempotent,
         ]),
-        "Nat.xor" => First(vec![
+        ["Nat", "xor"] => First(vec![
             Binary(N, N, nat_xor_l),
             left_right_neutral(N, n(0)),
             SameArg(n(0)),
         ]),
-        "Nat.pow" => First(vec![
+        ["Nat", "pow"] => First(vec![
             NatPow,
             RightNeutral(N, n(1)),
             RightAnnihilator(N, n(0), n(1)),
             LeftAnnihilator(N, n(1), n(1)),
         ]),
-        "Nat.nextPowerOfTwo" => Unary(N, |a| Lit::Nat(nat_next_power_of_two(&nat(a)))),
-        "Nat.decEq" => BinaryDecision(N, N, nat_dec_eq),
-        "Nat.decLt" => BinaryDecision(N, N, nat_dec_lt),
-        "Nat.decLe" => BinaryDecision(N, N, nat_dec_le),
-        "Nat.beq" => Binary(N, N, nat_beq),
-        "Nat.ble" => First(vec![
+        ["Nat", "nextPowerOfTwo"] => Unary(N, |a| Lit::Nat(nat_next_power_of_two(&nat(a)))),
+        ["Nat", "decEq"] => BinaryDecision(N, N, nat_dec_eq),
+        ["Nat", "decLt"] => BinaryDecision(N, N, nat_dec_lt),
+        ["Nat", "decLe"] => BinaryDecision(N, N, nat_dec_le),
+        ["Nat", "beq"] => Binary(N, N, nat_beq),
+        ["Nat", "ble"] => First(vec![
             Binary(N, N, nat_ble),
             LeftAnnihilator(N, n(0), Lit::Bool(true)),
         ]),
-        "Nat.blt" => First(vec![
+        ["Nat", "blt"] => First(vec![
             Binary(N, N, nat_blt),
             RightAnnihilator(N, n(0), Lit::Bool(false)),
         ]),
-        "Nat.testBit" => First(vec![
+        ["Nat", "testBit"] => First(vec![
             Binary(N, N, nat_test_bit),
             LeftAnnihilator(N, n(0), Lit::Bool(false)),
         ]),
-        "Nat.ctorIdx" => NatCtorIdx,
-        "Bool.decEq" => BinaryDecision(B, B, lit_eq),
-        "String.decEq" => BinaryDecision(S, S, lit_eq),
-        "USize.add" => First(vec![
+        ["Nat", "ctorIdx"] => NatCtorIdx,
+        ["Bool", "decEq"] => BinaryDecision(B, B, lit_eq),
+        ["String", "decEq"] => BinaryDecision(S, S, lit_eq),
+        ["USize", "add"] => First(vec![
             BinaryUSize(u64::wrapping_add, u32::wrapping_add),
             left_right_neutral_usize(0, 0),
         ]),
-        "USize.sub" => First(vec![
+        ["USize", "sub"] => First(vec![
             BinaryUSize(u64::wrapping_sub, u32::wrapping_sub),
             RightNeutralUSize(0, 0),
             SameArgUSize(0),
         ]),
-        "USize.mul" => First(vec![
+        ["USize", "mul"] => First(vec![
             BinaryUSize(u64::wrapping_mul, u32::wrapping_mul),
             left_right_neutral_usize(1, 1),
             left_right_annihilator_usize(0, 0, 0),
             mul_shift_usize(),
         ]),
-        "USize.div" => First(vec![
+        ["USize", "div"] => First(vec![
             BinaryUSize(
                 |x, y| if y == 0 { 0 } else { x / y },
                 |x, y| if y == 0 { 0 } else { x / y },
@@ -1370,7 +1376,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
             LeftAnnihilatorUSize(0, 0, 0),
             DivShiftUSize,
         ]),
-        "USize.mod" => First(vec![
+        ["USize", "mod"] => First(vec![
             BinaryUSize(
                 |x, y| if y == 0 { x } else { x % y },
                 |x, y| if y == 0 { x } else { x % y },
@@ -1380,7 +1386,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
             RightAnnihilatorUSize(1, 1, 0),
             SameArgUSize(0),
         ]),
-        "USize.shiftLeft" => First(vec![
+        ["USize", "shiftLeft"] => First(vec![
             BinaryUSize(
                 |x, y| x.wrapping_shl((y % 64) as u32),
                 |x, y| x.wrapping_shl(y % 32),
@@ -1388,7 +1394,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
             RightNeutralUSize(0, 0),
             LeftAnnihilatorUSize(0, 0, 0),
         ]),
-        "USize.shiftRight" => First(vec![
+        ["USize", "shiftRight"] => First(vec![
             BinaryUSize(
                 |x, y| x.wrapping_shr((y % 64) as u32),
                 |x, y| x.wrapping_shr(y % 32),
@@ -1396,30 +1402,30 @@ fn builtin_folder(name_str: &str) -> Option<F> {
             RightNeutralUSize(0, 0),
             LeftAnnihilatorUSize(0, 0, 0),
         ]),
-        "USize.land" => First(vec![
+        ["USize", "land"] => First(vec![
             BinaryUSize(|x, y| x & y, |x, y| x & y),
             left_right_annihilator_usize(0, 0, 0),
             left_right_neutral_usize(u64::MAX, u32::MAX),
             Idempotent,
         ]),
-        "USize.lor" => First(vec![
+        ["USize", "lor"] => First(vec![
             BinaryUSize(|x, y| x | y, |x, y| x | y),
             left_right_neutral_usize(0, 0),
             left_right_annihilator_usize(u64::MAX, u32::MAX, u64::MAX),
             Idempotent,
         ]),
-        "USize.xor" => First(vec![
+        ["USize", "xor"] => First(vec![
             BinaryUSize(|x, y| x ^ y, |x, y| x ^ y),
             left_right_neutral_usize(0, 0),
             SameArgUSize(0),
         ]),
-        "USize.neg" => UnaryUSize(u64::wrapping_neg, u32::wrapping_neg),
-        "USize.decEq" => BinaryUSizeDecision(|x, y| x == y, |x, y| x == y),
-        "USize.decLt" => BinaryUSizeDecision(|x, y| x < y, |x, y| x < y),
-        "USize.decLe" => BinaryUSizeDecision(|x, y| x <= y, |x, y| x <= y),
-        "USize.ofNat" => OfNat(|v| LitValue::usize(u64ops::of_nat(v))),
-        "USize.toNat" => ToNat,
-        "USize.ofNatClamp" => UnaryToUSize(
+        ["USize", "neg"] => UnaryUSize(u64::wrapping_neg, u32::wrapping_neg),
+        ["USize", "decEq"] => BinaryUSizeDecision(|x, y| x == y, |x, y| x == y),
+        ["USize", "decLt"] => BinaryUSizeDecision(|x, y| x < y, |x, y| x < y),
+        ["USize", "decLe"] => BinaryUSizeDecision(|x, y| x <= y, |x, y| x <= y),
+        ["USize", "ofNat"] => OfNat(|v| LitValue::usize(u64ops::of_nat(v))),
+        ["USize", "toNat"] => ToNat,
+        ["USize", "ofNatClamp"] => UnaryToUSize(
             N,
             |l| match nat(l.clone()).to_u64() {
                 Some(v) => v,
@@ -1430,79 +1436,79 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                 _ => u32::MAX,
             },
         ),
-        "Char.ofNat" => CharOfNat,
-        "Char.utf8Size" => Unary(Ty::Char, |c| match c {
+        ["Char", "ofNat"] => CharOfNat,
+        ["Char", "utf8Size"] => Unary(Ty::Char, |c| match c {
             Lit::Char(c) => Lit::Nat(slean_init::core_data::init::prelude::char_utf8_size(c)),
             _ => unreachable!(),
         }),
-        "UInt8.toUInt16" => Unary(U8, |a| Lit::U16(u8ops::g(a) as u16)),
-        "UInt8.toUInt32" => Unary(U8, |a| Lit::U32(u8ops::g(a) as u32)),
-        "UInt8.toUInt64" => Unary(U8, |a| Lit::U64(u8ops::g(a) as u64)),
-        "UInt8.toUSize" => UnaryToUSize(
+        ["UInt8", "toUInt16"] => Unary(U8, |a| Lit::U16(u8ops::g(a) as u16)),
+        ["UInt8", "toUInt32"] => Unary(U8, |a| Lit::U32(u8ops::g(a) as u32)),
+        ["UInt8", "toUInt64"] => Unary(U8, |a| Lit::U64(u8ops::g(a) as u64)),
+        ["UInt8", "toUSize"] => UnaryToUSize(
             U8,
             |a| u8ops::g(a.clone()) as u64,
             |a| u8ops::g(a.clone()) as u32,
         ),
-        "UInt16.toUInt8" => Unary(U16, |a| Lit::U8(u16ops::g(a) as u8)),
-        "UInt16.toUInt32" => Unary(U16, |a| Lit::U32(u16ops::g(a) as u32)),
-        "UInt16.toUInt64" => Unary(U16, |a| Lit::U64(u16ops::g(a) as u64)),
-        "UInt16.toUSize" => UnaryToUSize(
+        ["UInt16", "toUInt8"] => Unary(U16, |a| Lit::U8(u16ops::g(a) as u8)),
+        ["UInt16", "toUInt32"] => Unary(U16, |a| Lit::U32(u16ops::g(a) as u32)),
+        ["UInt16", "toUInt64"] => Unary(U16, |a| Lit::U64(u16ops::g(a) as u64)),
+        ["UInt16", "toUSize"] => UnaryToUSize(
             U16,
             |a| u16ops::g(a.clone()) as u64,
             |a| u16ops::g(a.clone()) as u32,
         ),
-        "UInt32.toUInt8" => Unary(U32, |a| Lit::U8(u32ops::g(a) as u8)),
-        "UInt32.toUInt16" => Unary(U32, |a| Lit::U16(u32ops::g(a) as u16)),
-        "UInt32.toUInt64" => Unary(U32, |a| Lit::U64(u32ops::g(a) as u64)),
-        "UInt32.toUSize" => UnaryToUSize(
+        ["UInt32", "toUInt8"] => Unary(U32, |a| Lit::U8(u32ops::g(a) as u8)),
+        ["UInt32", "toUInt16"] => Unary(U32, |a| Lit::U16(u32ops::g(a) as u16)),
+        ["UInt32", "toUInt64"] => Unary(U32, |a| Lit::U64(u32ops::g(a) as u64)),
+        ["UInt32", "toUSize"] => UnaryToUSize(
             U32,
             |a| u32ops::g(a.clone()) as u64,
             |a| u32ops::g(a.clone()),
         ),
-        "UInt64.toUInt8" => Unary(U64, |a| Lit::U8(u64ops::g(a) as u8)),
-        "UInt64.toUInt16" => Unary(U64, |a| Lit::U16(u64ops::g(a) as u16)),
-        "UInt64.toUInt32" => Unary(U64, |a| Lit::U32(u64ops::g(a) as u32)),
-        "UInt64.toUSize" => UnaryToUSize(
+        ["UInt64", "toUInt8"] => Unary(U64, |a| Lit::U8(u64ops::g(a) as u8)),
+        ["UInt64", "toUInt16"] => Unary(U64, |a| Lit::U16(u64ops::g(a) as u16)),
+        ["UInt64", "toUInt32"] => Unary(U64, |a| Lit::U32(u64ops::g(a) as u32)),
+        ["UInt64", "toUSize"] => UnaryToUSize(
             U64,
             |a| u64ops::g(a.clone()),
             |a| u64ops::g(a.clone()) as u32,
         ),
-        "USize.toUInt8" => UnaryOfUSize(|x| Lit::U8(x as u8), |x| Lit::U8(x as u8)),
-        "USize.toUInt16" => UnaryOfUSize(|x| Lit::U16(x as u16), |x| Lit::U16(x as u16)),
-        "USize.toUInt32" => UnaryOfUSize(|x| Lit::U32(x as u32), Lit::U32),
-        "USize.toUInt64" => UnaryOfUSize(Lit::U64, |x| Lit::U64(x as u64)),
-        "Bool.toNat" => Unary(B, |a| Lit::Nat(Nat::small(bool_to_u64(&a) as usize))),
-        "Bool.toUInt8" => Unary(B, |a| Lit::U8(bool_to_u64(&a) as u8)),
-        "Bool.toUInt16" => Unary(B, |a| Lit::U16(bool_to_u64(&a) as u16)),
-        "Bool.toUInt32" => Unary(B, |a| Lit::U32(bool_to_u64(&a) as u32)),
-        "Bool.toUInt64" => Unary(B, |a| Lit::U64(bool_to_u64(&a))),
-        "Bool.toUSize" => UnaryToUSize(B, bool_to_u64, |a| bool_to_u64(a) as u32),
-        "Lean.Compiler.LCNF.getObjTagNat" | "getObjTagNat" => GetObjTagNat,
-        "List.toArray" => ArrayLiteral,
-        "String.append" => First(vec![
+        ["USize", "toUInt8"] => UnaryOfUSize(|x| Lit::U8(x as u8), |x| Lit::U8(x as u8)),
+        ["USize", "toUInt16"] => UnaryOfUSize(|x| Lit::U16(x as u16), |x| Lit::U16(x as u16)),
+        ["USize", "toUInt32"] => UnaryOfUSize(|x| Lit::U32(x as u32), Lit::U32),
+        ["USize", "toUInt64"] => UnaryOfUSize(Lit::U64, |x| Lit::U64(x as u64)),
+        ["Bool", "toNat"] => Unary(B, |a| Lit::Nat(Nat::small(bool_to_u64(&a) as usize))),
+        ["Bool", "toUInt8"] => Unary(B, |a| Lit::U8(bool_to_u64(&a) as u8)),
+        ["Bool", "toUInt16"] => Unary(B, |a| Lit::U16(bool_to_u64(&a) as u16)),
+        ["Bool", "toUInt32"] => Unary(B, |a| Lit::U32(bool_to_u64(&a) as u32)),
+        ["Bool", "toUInt64"] => Unary(B, |a| Lit::U64(bool_to_u64(&a))),
+        ["Bool", "toUSize"] => UnaryToUSize(B, bool_to_u64, |a| bool_to_u64(a) as u32),
+        ["Lean", "Compiler", "LCNF", "getObjTagNat"] | ["getObjTagNat"] => GetObjTagNat,
+        ["List", "toArray"] => ArrayLiteral,
+        ["String", "append"] => First(vec![
             Binary(S, S, |a, b| Lit::Str(s(a) + &s(b))),
             left_right_neutral(S, Lit::Str(String::new())),
         ]),
-        "String.length" => Unary(S, |a| Lit::Nat(Nat::from_u64(s(a).chars().count() as u64))),
-        "String.push" => Binary(S, Ty::Char, |a, c| {
+        ["String", "length"] => Unary(S, |a| Lit::Nat(Nat::from_u64(s(a).chars().count() as u64))),
+        ["String", "push"] => Binary(S, Ty::Char, |a, c| {
             let mut st = s(a);
             if let Lit::Char(c) = c {
                 st.push(char::from_u32(c).unwrap_or('\0'));
             }
             Lit::Str(st)
         }),
-        "String.hash" => Unary(S, |a| {
+        ["String", "hash"] => Unary(S, |a| {
             Lit::U64(slean_rt::string::hash(&LString::new(&s(a))))
         }),
-        "String.utf8ByteSize" => Unary(S, |a| Lit::Nat(Nat::from_u64(s(a).len() as u64))),
-        "mixHash" => Binary(U64, U64, |a, b| {
+        ["String", "utf8ByteSize"] => Unary(S, |a| Lit::Nat(Nat::from_u64(s(a).len() as u64))),
+        ["mixHash"] => Binary(U64, U64, |a, b| {
             Lit::U64(uint64_mix_hash(u64ops::g(a), u64ops::g(b)))
         }),
-        "Task.get" => TaskGet,
-        _ => {
-            let (ty_name, _) = name_str.split_once('.')?;
-            return Some(match ty_name {
+        ["Task", "get"] => TaskGet,
+        [ty, op] => {
+            return Some(match *ty {
                 "UInt8" => uint_arith!(
+                    *op,
                     u8ops,
                     U8,
                     U8,
@@ -1510,6 +1516,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                     &["UInt8", "shiftRight"]
                 ),
                 "UInt16" => uint_arith!(
+                    *op,
                     u16ops,
                     U16,
                     U16,
@@ -1517,6 +1524,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                     &["UInt16", "shiftRight"]
                 ),
                 "UInt32" => uint_arith!(
+                    *op,
                     u32ops,
                     U32,
                     U32,
@@ -1524,6 +1532,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                     &["UInt32", "shiftRight"]
                 ),
                 "UInt64" => uint_arith!(
+                    *op,
                     u64ops,
                     U64,
                     U64,
@@ -1533,6 +1542,7 @@ fn builtin_folder(name_str: &str) -> Option<F> {
                 _ => return None,
             });
         }
+        _ => return None,
     };
     Some(f)
 }
@@ -1583,12 +1593,7 @@ pub(crate) fn folder_kind(decl_name: &Name, folders: &Obj) -> Option<bool> {
     let folder = map.find(decl_name)?;
     let builtins = SMap::<Name, Obj>::from_obj(BUILTIN_FOLDERS.get().clone());
     let is_builtin = builtins.find(decl_name).is_some_and(|b| b.ptr_eq(folder));
-    Some(
-        is_builtin
-            && lean_constant_text(decl_name)
-                .and_then(|s| builtin_folder(&s))
-                .is_some(),
-    )
+    Some(is_builtin && builtin_folder(decl_name).is_some())
 }
 
 pub fn apply_folders(
@@ -1611,7 +1616,7 @@ pub fn apply_folders(
     let builtins = SMap::<Name, Obj>::from_obj(BUILTIN_FOLDERS.get().clone());
     let is_builtin = builtins.find(decl_name).is_some_and(|b| b.ptr_eq(&folder));
     let rust_folder = if is_builtin {
-        lean_constant_text(decl_name).and_then(|s| builtin_folder(&s))
+        builtin_folder(decl_name)
     } else {
         None
     };

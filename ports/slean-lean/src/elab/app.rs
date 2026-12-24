@@ -8,7 +8,7 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
-use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
+use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::arg::{NamedArg, NamedArgApi};
 use lean_types::lean::environment::LeanEnvironment;
@@ -20,10 +20,6 @@ use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
-
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
 
 static PROJ_NON_PROP_FROM_PROP: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["lean", "projNonPropFromProp"]));
@@ -144,7 +140,7 @@ pub fn synthesize_app_inst_mvars(
 /// `findNamedArg? namedArgs binderName`.
 #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.findNamedArg?", boxed)]
 pub fn find_named_arg_q(named_args: &List<NamedArg>, binder_name: &Name) -> LOption<NamedArg> {
-    match named_args.iter().find(|a| name_beq(a.name(), binder_name)) {
+    match named_args.iter().find(|a| a.name() == binder_name) {
         Some(a) => LOption::some(a.clone()),
         None => LOption::none(),
     }
@@ -155,7 +151,7 @@ pub fn find_named_arg_q(named_args: &List<NamedArg>, binder_name: &Name) -> LOpt
 pub fn erase_named_arg(named_args: List<NamedArg>, binder_name: &Name) -> List<NamedArg> {
     let v: Vec<NamedArg> = named_args
         .iter()
-        .filter(|a| !name_beq(a.name(), binder_name))
+        .filter(|a| a.name() != binder_name)
         .cloned()
         .collect();
     List::from_vec(v)
@@ -230,18 +226,14 @@ pub fn find_named_arg_depends_on_q(
             for x in xs.iter().skip(1) {
                 let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(m, fvar_id_of(x))?;
                 let user_name = crate::data::vocab::local_context::user_name(&decl);
-                if let Some(arg) = named
-                    .iter()
-                    .find(|a| name_beq(a.name(), &user_name))
-                    .cloned()
-                {
+                if let Some(arg) = named.iter().find(|a| *a.name() == user_name).cloned() {
                     let ty = crate::data::vocab::expr2::cleanup_annotations(
                         crate::data::vocab::local_context::ty(&decl),
                     );
                     if crate::meta::depends_on::expr_depends_on(m, &ty, &curr_id)? {
                         return Ok(LOption::some(arg).into_obj());
                     }
-                    named.retain(|a| !name_beq(a.name(), &user_name));
+                    named.retain(|a| *a.name() != user_name);
                 }
             }
             Ok(LOption::<NamedArg>::none().into_obj())
@@ -469,9 +461,7 @@ pub fn should_propagate_expected_type_for(next_arg: lean_types::lean::elab::arg:
         ArgView::Expr { .. } => false,
         ArgView::Stx { val } => {
             let k = slean_init::core_data::init::prelude::syntax_get_kind(val.clone());
-            !name_beq(&k, TERM_HOLE.get())
-                && !name_beq(&k, TERM_SYNTHETIC_HOLE.get())
-                && !name_beq(&k, TERM_BY_TACTIC.get())
+            k != *TERM_HOLE.get() && k != *TERM_SYNTHETIC_HOLE.get() && k != *TERM_BY_TACTIC.get()
         }
         _ => unreachable!("Arg has two constructors"),
     }
@@ -610,9 +600,7 @@ pub fn next_arg_hole_q(
     use lean_types::init::prelude::SyntaxView;
     Ok(st(m, |s| match s.args().iter().next().map(|a| a.view()) {
         Some(ArgView::Stx { val }) => match val.view() {
-            SyntaxView::Node { kind, .. } if name_beq(kind, TERM_HOLE.get()) => {
-                LOption::some(val.clone())
-            }
+            SyntaxView::Node { kind, .. } if kind == TERM_HOLE.get() => LOption::some(val.clone()),
             _ => LOption::none(),
         },
         _ => LOption::none(),
@@ -1588,7 +1576,7 @@ pub fn process_explicit_arg(m: &mut ElabAppArgsM<'_>, arg_name: Name) -> Result<
 /// `MVarId`'s `BEq`: the names are equal.
 fn mvar_id_eq(a: &MVarId, b: &MVarId) -> bool {
     use lean_types::lean::expr::MVarIdApi;
-    name_beq(a.name(), b.name())
+    a.name() == b.name()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2868,7 +2856,7 @@ pub fn elab_app_lvals_aux_loop(
                     const_name,
                     levels,
                 } => {
-                    let fb = if !name_beq(base_struct_name, struct_name) {
+                    let fb = if base_struct_name != struct_name {
                         mk_base_projections(m, base_struct_name, struct_name.clone(), f1)?
                     } else {
                         f1
@@ -3333,7 +3321,7 @@ pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> 
         m,
         lean_types::init::meta_types::TransparencyMode::Instances,
         |m| {
-            if lean_types::externs::init::prelude::name_beq(base_name, FUNCTION.get()) {
+            if base_name == FUNCTION.get() {
                 let w = crate::meta::whnf::exports::whnf_imp(m, ty)?;
                 return Ok(crate::data::vocab::expr::is_forall(&w));
             }
@@ -4470,10 +4458,7 @@ pub fn resolve_lval_aux(
                     let Some(decl_full) = aux.get(qc, &fvar_id).cloned() else {
                         continue;
                     };
-                    if name_beq(
-                        &full_name,
-                        &crate::core::private_name::private_to_user_name(decl_full),
-                    ) {
+                    if full_name == crate::core::private_name::private_to_user_name(decl_full) {
                         if levels.iter().next().is_some() {
                             crate::elab::term::term_elab_m::throw_invalid_explicit_universes_for_local(
                                 m,
@@ -5758,7 +5743,6 @@ pub fn add_lval_arg_go(
     use lean_types::lean::elab::arg::{Arg, ArgApi as _};
     use lean_types::lean::expr::BinderInfo;
     use lean_types::lean::metavar_context::{MetavarDeclApi as _, MetavarKind};
-    let name_eq = |a: &Name, b: &Name| lean_types::externs::init::prelude::name_beq(a, b);
     m.with_inc_rec_depth(|m| {
         let (xs, b_infos, f_type_rest) =
             crate::meta::meta_telescope::forall_meta_telescope_reducing_aux(m, f_type, false, None, MetavarKind::Natural)?;
@@ -5768,7 +5752,7 @@ pub fn add_lval_arg_go(
         for (x, b_info) in xs.iter().zip(b_infos.iter()) {
             let x_decl = crate::meta::meta_basic::exports::mvar_id_get_decl(m, mvar_id_of(x))?;
             let user_name = x_decl.user_name().clone();
-            if let Some(idx) = remaining.iter().position(|a| name_eq(a.name(), &user_name)) {
+            if let Some(idx) = remaining.iter().position(|a| *a.name() == user_name) {
                 remaining.remove(idx);
                 continue;
             }
@@ -5781,7 +5765,7 @@ pub fn add_lval_arg_go(
                     v.insert(i, Arg::expr(e));
                     return Ok(lean_types::Prod::new(LArray::from_vec(v), named_args));
                 }
-                if !allow_named || unusable.iter().any(|n| name_eq(n, &user_name)) {
+                if !allow_named || unusable.iter().any(|n| *n == user_name) {
                     add_lval_arg_throw_unusable_parameter(m, &f_pre_coercion_q, &f, allow_named, x_decl)?;
                     unreachable!("throwUnusableParameter throws");
                 }
@@ -6630,10 +6614,7 @@ pub fn elab_app_fn(
     {
         use lean_types::OptionApi as _;
         use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi as _};
-        if lean_types::externs::init::prelude::name_beq(
-            &slean_init::core_data::init::prelude::syntax_get_kind(f.clone()),
-            K_CHOICE.get(),
-        ) {
+        if slean_init::core_data::init::prelude::syntax_get_kind(f.clone()) == *K_CHOICE.get() {
             // Choice nodes elaborate with `errToSorry := false`.
             let ctx = m.ctx().clone().with_err_to_sorry(false);
             return m.with_ctx(&ctx, |m| {
@@ -7254,7 +7235,7 @@ fn deprecated_binder_name_loop(
         let Some(new_arg) = entry.new_arg_q().get().cloned() else {
             continue;
         };
-        if !lean_types::externs::init::prelude::name_beq(&new_arg, binder_name) {
+        if new_arg != *binder_name {
             continue;
         }
         let msg = crate::elab::deprecated_arg::format_deprecated_arg_msg(entry.clone());
@@ -7318,7 +7299,7 @@ pub(crate) fn field_suggestions(
     crate::elab::identifier_suggestion::get_suggestions(env, full_name).foldl(
         Vec::new(),
         |mut v, n| {
-            if name_beq(&crate::data::data::name::get_prefix(n), &prefix) {
+            if crate::data::data::name::get_prefix(n) == prefix {
                 v.push(n.clone());
             }
             v

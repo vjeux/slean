@@ -7,7 +7,7 @@ use crate::elab::options::name_of;
 use crate::elab::port_util::text;
 use crate::elab::term::term_elab_m::{elab_type, register_custom_error_if_mvar};
 use lean_obj::closure::Closure;
-use lean_obj::{HashEq, LArray, LString, LeanLazy, Nat, Obj, Value};
+use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
 use lean_types::lean::elab::binders::{
@@ -23,10 +23,6 @@ type TermResult<T> = Result<T, Exception>;
 
 fn arg(stx: &Syntax, i: u64) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &Nat::from_u64(i))
-}
-
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
 
 fn kind_is(stx: &Syntax, k: &Name) -> bool {
@@ -78,7 +74,7 @@ pub fn get_binder_ids(m: &mut TermM<'_>, ids: &Syntax) -> TermResult<LArray<Synt
     let mut out = Vec::new();
     for id in args.iter() {
         let k = slean_init::core_data::init::prelude::syntax_get_kind(id.clone());
-        if name_beq(&k, IDENT_KIND.get()) || name_beq(&k, TERM_HOLE.get()) {
+        if k == *IDENT_KIND.get() || k == *TERM_HOLE.get() {
             out.push(id.clone());
         } else {
             return throw_at(m, id, text("identifier or `_` expected"));
@@ -406,8 +402,7 @@ pub fn to_binder_views(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LArray<Bind
     let hole = slean_init::core_data::init::meta::defs::mk_hole(&stx, false)
         .raw()
         .clone();
-    if slean_init::core_data::init::prelude::syntax_is_ident(&stx) || name_beq(&k, TERM_HOLE.get())
-    {
+    if slean_init::core_data::init::prelude::syntax_is_ident(&stx) || k == *TERM_HOLE.get() {
         let id = expand_binder_ident(m, stx.clone())?;
         return Ok(LArray::from_vec(vec![BinderView::mk(
             stx,
@@ -436,13 +431,13 @@ pub fn to_binder_views(m: &mut TermM<'_>, stx: Syntax) -> TermResult<LArray<Bind
         }
         Ok(LArray::from_vec(out))
     };
-    if name_beq(&k, TERM_EXPLICIT_BINDER.get()) {
+    if k == *TERM_EXPLICIT_BINDER.get() {
         views(m, BinderInfo::Default, true)
-    } else if name_beq(&k, TERM_IMPLICIT_BINDER.get()) {
+    } else if k == *TERM_IMPLICIT_BINDER.get() {
         views(m, BinderInfo::Implicit, false)
-    } else if name_beq(&k, TERM_STRICT_IMPLICIT_BINDER.get()) {
+    } else if k == *TERM_STRICT_IMPLICIT_BINDER.get() {
         views(m, BinderInfo::StrictImplicit, false)
-    } else if name_beq(&k, TERM_INST_BINDER.get()) {
+    } else if k == *TERM_INST_BINDER.get() {
         let id = expand_opt_ident(m, &arg(&stx, 1))?;
         let r#type = arg(&stx, 2);
         Ok(LArray::from_vec(vec![BinderView::mk(
@@ -2205,7 +2200,7 @@ fn fun_binders_loop(
     };
     let ts = |s: Syntax| TSyntax::from_obj(s.into_obj());
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(binder.clone());
-    let is = |parts: &[&str]| name_beq(&kind, &name(parts));
+    let is = |parts: &[&str]| kind == name(parts);
     if is(&["Lean", "Parser", "Term", "implicitBinder"])
         || is(&["Lean", "Parser", "Term", "strictImplicitBinder"])
         || is(&["Lean", "Parser", "Term", "instBinder"])
@@ -2404,11 +2399,11 @@ pub fn expand_binder_modifier(
         );
         q.node(mt_term_kind("app"), vec![fid, q.null(vec![ty.clone(), a])])
     };
-    if name_beq(&kind, &mt_term_kind("binderDefault")) {
+    if kind == mt_term_kind("binderDefault") {
         let q = crate::elab::syntax::term_quot(m);
         return Ok(app(&q, "optParam", arg(&modifier, 1)));
     }
-    if name_beq(&kind, &mt_term_kind("binderTactic")) {
+    if kind == mt_term_kind("binderTactic") {
         let tac = arg(&modifier, 2);
         let name = crate::elab::binders::declare_tactic_syntax(m, tac.clone(), LOption::none())?;
         let id = Syntax::from_obj(
@@ -2537,7 +2532,7 @@ pub fn elab_let_decl_core(
             crate::elab::term::term_elab_m::elab_term(m, s2, et, true, true)
         })
     };
-    if name_beq(&kind, &mt_term_kind("letIdDecl")) {
+    if kind == mt_term_kind("letIdDecl") {
         let view = mk_let_id_decl_view(&let_decl);
         let id = view.id().clone();
         let id = if slean_init::core_data::init::prelude::syntax_is_ident(&id) {
@@ -2556,7 +2551,7 @@ pub fn elab_let_decl_core(
             config,
         );
     }
-    if name_beq(&kind, &mt_term_kind("letPatDecl")) {
+    if kind == mt_term_kind("letPatDecl") {
         let (pat, opt_type, val) = (arg(&let_decl, 0), arg(&let_decl, 2), arg(&let_decl, 4));
         if is_of_kind(&pat, &mt_term_kind("hole")) {
             // `let _ := …` is a `letIdDecl`.
@@ -2631,7 +2626,7 @@ pub fn elab_let_decl_core(
         );
         return elab_new(m, stx_new);
     }
-    if name_beq(&kind, &mt_term_kind("letEqnsDecl")) {
+    if kind == mt_term_kind("letEqnsDecl") {
         let ld = let_decl.clone();
         let act = Closure::from_fn_local(2, move |a| {
             use lean_types::init::prelude::{Context, State};
@@ -3100,7 +3095,7 @@ fn quote_auto_tactic_args(
     let null_kind = slean_init::lean_globals::init::prelude::NULL_KIND.get();
     let mut acc = init;
     for arg in args.iter() {
-        if name_beq(kind, null_kind)
+        if kind == null_kind
             && (crate::data::vocab::syntax::is_antiquot_suffix_splice(arg)
                 || crate::data::vocab::syntax::is_antiquot_splice(arg))
         {

@@ -942,10 +942,7 @@ pub fn univ_out_params_add(
     ));
     for arg in args.iter() {
         let id = slean_init::core_data::init::prelude::syntax_get_id(arg);
-        if !us
-            .iter()
-            .any(|u| lean_types::externs::init::prelude::name_beq(&id, u))
-        {
+        if !us.iter().any(|u| id == *u) {
             let msg = MessageData::compose(
                 MessageData::compose(
                     MessageData::compose(
@@ -966,10 +963,7 @@ pub fn univ_out_params_add(
     let out_level_params = LArray::from_iter(
         us.iter()
             .enumerate()
-            .filter(|(_, u)| {
-                ids.iter()
-                    .any(|a| lean_types::externs::init::prelude::name_beq(u, a))
-            })
+            .filter(|(_, u)| ids.contains(u))
             .map(|(i, _)| lean_obj::Nat::from_u64(i as u64)),
     );
     let out_params = crate::env::class::get_out_param_positions_q(env, &decl)

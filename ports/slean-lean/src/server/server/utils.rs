@@ -2,7 +2,6 @@
 //! metadata and edits, notification builders and the module/URI mapping. The derived
 //! `Inhabited DocumentMeta` is lean-derive's.
 
-use crate::env::resolve_name::NameKey;
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{Name, NameView, PosRaw};
@@ -212,7 +211,7 @@ pub fn external_name_to_uri_q(name: Name) -> LOption<LString> {
 /// URI of each that it has asked for so far.
 struct SourceLookups {
     sp: List<FilePath>,
-    uris: std::collections::HashMap<NameKey, LOption<LString>>,
+    uris: std::collections::HashMap<Name, LOption<LString>>,
 }
 
 thread_local! {
@@ -238,7 +237,7 @@ pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, Io
     if let Some(uri) = external_name_to_uri_q(mod_name.clone()).get() {
         return Ok(LOption::some(uri.clone()));
     }
-    let key = NameKey(mod_name.clone());
+    let key = mod_name.clone();
     let run = SOURCE_LOOKUPS.with(|s| {
         let s = s.borrow();
         s.as_ref()

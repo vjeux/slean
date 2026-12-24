@@ -41,12 +41,6 @@ lean_obj::import! {
     fn file_stem_t(p: FilePath) -> LOption<LString> = "l_System_FilePath_fileStem";
 }
 
-fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// The `BuildTrace` a `SpawnM` action lifted into `FetchM` reads: the default job state's
 /// (`BuildTrace.nil`).
 fn nil_trace() -> Obj {
@@ -91,7 +85,7 @@ pub fn input_file_rec_fetch(
         FilePath::cast_ref(field(config, 0)).clone(),
     );
     let text = config.ctor().expect("an InputFileConfig").u8(0) != 0;
-    let caption = LString::new(&name_str(name));
+    let caption = LString::new(&name.to_string());
     with_register_job_rs(
         DATA_KIND_FILE_PATH_T.get().clone(),
         caption,
@@ -132,7 +126,7 @@ pub fn extern_lib_rec_build_static(
     log: Obj,
 ) -> Obj {
     let target = crate::config::config_target::static_target_name(lib.clone());
-    let caption = LString::new(&format!("{}:static", name_str(&target)));
+    let caption = LString::new(&format!("{}:static", target));
     let get_path = crate::config::config_target::extern_lib_config(&lib);
     let info = crate::build::infos::target(target, field(&lib, 0).clone());
     with_register_job_rs(
@@ -208,7 +202,7 @@ pub fn extern_lib_rec_build_shared(
     log: Obj,
 ) -> Obj {
     let target = crate::config::config_target::static_target_name(lib.clone());
-    let caption = LString::new(&format!("{}:shared", name_str(&target)));
+    let caption = LString::new(&format!("{}:shared", target));
     let link_args = crate::config::config_target::extern_lib_link_args(&lib);
     let info = crate::build::infos::extern_lib_static(lib);
     with_register_job_rs(
@@ -310,7 +304,7 @@ pub fn extern_lib_rec_compute_dynlib(
     log: Obj,
 ) -> Obj {
     let target = crate::config::config_target::static_target_name(lib.clone());
-    let caption = LString::new(&format!("{}:dynlib", name_str(&target)));
+    let caption = LString::new(&format!("{}:dynlib", target));
     let info = crate::build::infos::extern_lib_shared(lib);
     with_register_job_rs(
         DATA_KIND_DYNLIB_T.get().clone(),
@@ -375,7 +369,7 @@ pub fn lean_exe_rec_build_exe(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    let caption = LString::new(&format!("{}:exe", name_str(Name::cast_ref(field(&exe, 1)))));
+    let caption = LString::new(&format!("{}:exe", Name::cast_ref(field(&exe, 1))));
     let cur = LOption::some(field(&exe, 0).clone());
     let root = crate::config::config_target::root(exe.clone());
     let info = if crate::config::config_target::support_interpreter(&exe) {
@@ -464,7 +458,7 @@ pub fn input_dir_rec_fetch(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    let caption = LString::new(&name_str(Name::cast_ref(field(&t, 1))));
+    let caption = LString::new(&Name::cast_ref(field(&t, 1)).to_string());
     let path = crate::config::config_target::input_dir_path(t.clone());
     let text = crate::config::config_target::input_dir_text(&t);
     let ts = lean_obj::Shared::new(t);

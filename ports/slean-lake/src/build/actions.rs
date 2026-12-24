@@ -66,14 +66,6 @@ fn worker_output(
     ))
 }
 
-/// spec 031 FR115: a module's name as the build's schedule knows it
-/// ([`crate::build::lake_workers::schedule`]).
-pub(crate) fn module_key(name: &lean_types::init::prelude::Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), false)
-        .as_str()
-        .to_string()
-}
-
 fn create_parent_dirs(log: &mut Log, p: &FilePath) -> Result<(), Failed> {
     log.io(crate::util::io::create_parent_dirs(p.clone()))
 }
@@ -474,11 +466,10 @@ pub fn compile_lean_module(
             // as a new process otherwise, or when the worker leaves it.
             // spec 031 FR115: its process slot goes first to the module the longest chain of
             // the build's modules waits on.
-            let priority = crate::build::lake_workers::schedule::priority(&module_key(
-                lean_types::init::prelude::Name::cast_ref(
-                    setup.as_obj().ctor().expect("a ModuleSetup").field(0),
-                ),
+            let module = lean_types::names::kept(lean_types::init::prelude::Name::cast_ref(
+                setup.as_obj().ctor().expect("a ModuleSetup").field(0),
             ));
+            let priority = crate::build::lake_workers::schedule::priority(&module);
             let out =
                 crate::build::lake_workers::schedule::with_priority(
                     priority,

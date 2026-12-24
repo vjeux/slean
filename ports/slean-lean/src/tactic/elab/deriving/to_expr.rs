@@ -367,7 +367,7 @@ pub fn mk_to_expr_body(
             let mk_arg = |m: &mut MetaM<'_>, x: &Expr, a: &Syntax| -> MetaResult<Syntax> {
                 let x_ty = m.infer_type(x.clone())?;
                 let q = mkq(m);
-                if matches!(x_ty.get_app_fn().view(), ExprView::Const { decl_name, .. } if crate::tactic::calls::name_beq(decl_name, &ind_name)) {
+                if matches!(x_ty.get_app_fn().view(), ExprView::Const { decl_name, .. } if *decl_name == ind_name) {
                     let mut args: Vec<Syntax> = level_insts.to_vec();
                     args.push(a.clone());
                     return Ok(app(&q, mk_ident(aux_fun_name), args));
@@ -675,10 +675,7 @@ pub fn mk_instance_cmds(
     let aux_names: Vec<Name> = ctx.aux_fun_names().iter().cloned().collect();
     for (ind_val, aux_fun_name) in infos.iter().zip(aux_names.iter()) {
         let ind_name = ind_val.to_constant_val().name().clone();
-        if !type_names
-            .iter()
-            .any(|n| crate::tactic::calls::name_beq(n, &ind_name))
-        {
+        if !type_names.iter().any(|n| *n == ind_name) {
             continue;
         }
         let m: &mut MetaM<'_> = t.inner_mut();

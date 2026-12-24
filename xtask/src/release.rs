@@ -1822,7 +1822,7 @@ fn identical_modules(
             .strip_prefix(lib)
             .map_err(|e| e.to_string())?
             .with_extension("");
-        let name = stem.to_string_lossy().replace(['/', '\\'], ".");
+        let name = slean_base::modname::of_path(&stem).ok_or("no module")?;
         let ours = slean_pack::held::module_files(&slean_pack::held::Held::Own(m.clone()))?;
         let ok = slean_base::part::Part::LEVELS.iter().all(|part| {
             let theirs = std::fs::read(part.at(reference.join(&stem)));
@@ -1831,7 +1831,7 @@ fn identical_modules(
         if ok {
             same += 1;
         } else {
-            differ.push(name);
+            differ.push(name.to_string());
         }
     }
     Ok((same, differ))
@@ -5675,7 +5675,10 @@ mod tests {
                     rows: 1,
                     bytes: vec![7u8; 10],
                 },
-                slean_pack::ilean::module_section("Init.Core", br#"{"module":"Init.Core"}"#),
+                slean_pack::ilean::module_section(
+                    &slean_base::name!("Init.Core").into(),
+                    br#"{"module":"Init.Core"}"#,
+                ),
                 slean_pack::lake_traces::slot_section(),
             ],
         )

@@ -558,10 +558,7 @@ pub(crate) fn find_olean_own(m: Name) -> Result<FilePath, IoError> {
         } else {
             List::nil()
         };
-        if let Some(e) = cache
-            .iter()
-            .find(|e| lean_types::externs::init::prelude::name_beq(e.fst(), &pkg))
-        {
+        if let Some(e) = cache.iter().find(|e| *e.fst() == pkg) {
             return Ok(mod_to_file_path(e.snd(), m, &ext));
         }
         let root = root_on(&sp, &m)?;

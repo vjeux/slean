@@ -2300,10 +2300,7 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
             })
             .cloned()
             .collect();
-        let name = slean_init::core_data::init::data::to_string::name::name_to_string(
-            Name::cast_ref(field(&pkg, 1)).clone(),
-            true,
-        );
+        let name = LString::new(&Name::cast_ref(field(&pkg, 1)).to_string());
         let rc = Obj::new_ctor(
             0,
             [
@@ -2473,13 +2470,6 @@ fn lake_check_export_cmd(c: &mut Cli) -> R<()> {
 
 // ----- `lake lint`
 
-/// `toString n` of a name (escaped).
-fn name_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// `Lake.lake.runBuiltinLint opts ws specifiedMods` (private): build the modules to lint (and
 /// the checks modules) with the linters' options, then run the builtin linter.
 fn run_builtin_lint(opts: &Obj, ws: &Obj, specified: Vec<Name>) -> R<u32> {
@@ -2513,7 +2503,7 @@ fn run_builtin_lint(opts: &Obj, ws: &Obj, specified: Vec<Name>) -> R<u32> {
         {
             return error(&format!(
                 "unknown checks module `{}`; it must be a module of a package in the workspace",
-                name_string(c)
+                c
             ));
         }
     }
@@ -2534,7 +2524,7 @@ fn run_builtin_lint(opts: &Obj, ws: &Obj, specified: Vec<Name>) -> R<u32> {
     let build_mods: Vec<String> = mods
         .iter()
         .chain(checks.iter().filter(|c| !mods.contains(c)))
-        .map(|m| format!("+{}", name_string(m)))
+        .map(|m| format!("+{}", m))
         .collect();
     let build_mods: Vec<LString> = build_mods.iter().map(|s| LString::new(s)).collect();
     let specs = parse_target_specs(ws, &str_list(&build_mods)).map_err(Halt::Cli)?;
@@ -3651,7 +3641,7 @@ fn lake_query_kind_cmd(c: &mut Cli) -> R<()> {
     ))?;
     let r = LArray::<Obj>::cast_ref(&r).clone();
     for p in r.iter() {
-        println(&name_string(Name::cast_ref(field(p, 0))))?;
+        println(&Name::cast_ref(field(p, 0)).to_string())?;
     }
     for p in r.iter() {
         // `job.wait?`: the task's result, `none` for a failure.

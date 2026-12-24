@@ -106,7 +106,7 @@ impl Numbers {
     fn name<F: Form>(&mut self, f: &mut F, n: F::Name) -> usize {
         let node = match f.name_view(n) {
             NameView::Anonymous => "anonymous".into(),
-            NameView::Str(p, s) => format!("{}.str {:?}", self.name(f, p), f.text(s)),
+            NameView::Str(p, s) => format!("{}.str {:?}", self.name(f, p), f.bytes(s)),
             NameView::Num(p, i) => {
                 let same = |f: &mut F, k| {
                     let k = f.mk_name_number(&name_number(k));
@@ -162,7 +162,7 @@ impl Numbers {
                     known[&c]
                 ),
                 View::Nat(n) => format!("nat {:?}", f.small_nat(n)),
-                View::Str(s) => format!("str {:?}", f.text(s)),
+                View::Str(s) => format!("str {:?}", f.bytes(s)),
                 View::MData(_, a) => format!("mdata {}", known[&a]),
                 View::Proj(n, i, a) => {
                     format!("proj {} {:?} {}", self.name(f, n), index(f, i), known[&a])

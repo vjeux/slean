@@ -1,147 +1,86 @@
-//! Module names as keys and paths (spec 017 FR45, FR54): a module's name is a list of string
-//! components (`Fc.Arxiv.«2607.27197»` is `["Fc", "Arxiv", "2607.27197"]`, `ErdosProblems.«103»`
-//! is `["ErdosProblems", "103"]`), its source and artifacts are the files of those components'
-//! path (`Fc/Arxiv/2607.27197.olean`), and the packs, Lake's builds and `lean` name it by one
-//! dotted key: the components joined by `.`, a component that holds a `.`, a `«` or a `»`, or that is
-//! empty, written between `«` and `»` as Lean writes it, so that [`split`] gives back exactly the
-//! components [`join`] was given (splitting a key at every `.` made `2607.27197` two components,
-//! and its `.olean` `2607.olean`). A component holding `»` has no key, as it has no Lean name.
+//! A module's files (spec 017 FR45, FR54): they lie where its name says, a directory for each of its parts and the last one
+//! the file's own name, as Lean's `modToFilePath` has it. The module `` `Fc.Arxiv.«2607.27197» `` is `Fc/Arxiv/2607.27197.olean`,
+//! and that file is of no other module.
 
+use crate::names::{Name, Part as NamePart};
 use crate::part::Part;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// Whether a component is written between `«` and `»` in a key.
-fn escaped(c: &str) -> bool {
-    c.is_empty() || c.contains(['.', '«', '»'])
+/// The module whose file, relative to its search-path directory and without its extension, is `rel` (`Fc/Arxiv/2607.27197`).
+pub fn of_path(rel: &Path) -> Option<Name> {
+    let parts: Option<Vec<NamePart<'_>>> = rel
+        .iter()
+        .map(|c| Some(NamePart::Str(c.to_str()?)))
+        .collect();
+    let name: Name = parts?.into_iter().collect();
+    (!name.is_anonymous()).then_some(name)
 }
 
-/// The dotted key of the components `parts` ([`split`]'s inverse).
-pub fn join<S: AsRef<str>>(parts: &[S]) -> String {
-    let mut out = String::new();
-    for (i, p) in parts.iter().enumerate() {
-        let p = p.as_ref();
-        if i > 0 {
-            out.push('.');
-        }
-        if escaped(p) {
-            out.push('«');
-            out.push_str(p);
-            out.push('»');
-        } else {
-            out.push_str(p);
-        }
-    }
-    out
+/// The files of `module` relative to their search-path directory, without an extension ([`of_path`]'s inverse, with `/` on every
+/// platform): `Fc/Arxiv/2607.27197`.
+pub fn stem(module: &Name) -> String {
+    let parts: Vec<String> = module.parts().map(|part| part.to_string()).collect();
+    parts.join("/")
 }
 
-/// The components of the dotted key `key` ([`join`]'s inverse): split at each `.` outside `«`…`»`,
-/// the guillemets dropped. A key Lean wrote the same way (`Name.toString` of a module name) gives
-/// the same components.
-pub fn split(key: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut quoted = false;
-    let mut any = false;
-    for ch in key.chars() {
-        match ch {
-            '«' if !quoted => quoted = true,
-            '»' if quoted => quoted = false,
-            '.' if !quoted => {
-                out.push(std::mem::take(&mut cur));
-                any = false;
-                continue;
-            }
-            c => cur.push(c),
-        }
-        any = true;
-    }
-    if any || !out.is_empty() || !cur.is_empty() {
-        out.push(cur);
-    }
-    out
-}
-
-/// The key of the module whose file, relative to its search-path directory and without its
-/// extension, is `rel` (`Fc/Arxiv/2607.27197`): its path components.
-pub fn of_path(rel: &Path) -> Option<String> {
-    let parts: Option<Vec<&str>> = rel.iter().map(|c| c.to_str()).collect();
-    let parts = parts?;
-    (!parts.is_empty()).then(|| join(&parts))
-}
-
-/// The files of the module with key `key` relative to their search-path directory, without an
-/// extension ([`of_path`]'s inverse, with `/` on every platform): `Fc/Arxiv/2607.27197`.
-pub fn stem(key: &str) -> String {
-    split(key).join("/")
-}
-
-/// The file `part` of the module with key `key` under `dir`.
-pub fn path(dir: &Path, key: &str, part: Part) -> PathBuf {
-    file(dir, &split(key), part)
-}
-
-/// The file `part` of the module of the components `parts` under `dir`: its components as the path's, and the ending.
-pub fn file<S: AsRef<str>>(dir: &Path, parts: &[S], part: Part) -> PathBuf {
+/// The file `part` of `module` under `dir`.
+pub fn path(dir: &Path, module: &Name, part: Part) -> PathBuf {
     let mut stem = dir.to_path_buf();
-    stem.extend(parts.iter().map(AsRef::as_ref));
+    stem.extend(module.parts().map(file_name));
     part.at(stem)
 }
 
-/// The directory that the module of the components `parts` was looked for in, when `file` is one of its files there
-/// ([`file`]'s inverse): as many components fewer.
-pub fn dir_of<'a, S>(file: &'a Path, parts: &[S]) -> Option<&'a Path> {
-    file.ancestors().nth(parts.len())
+/// What the file, or the directory, is called that a part of a module's name says.
+fn file_name(part: NamePart<'_>) -> OsString {
+    #[cfg(unix)]
+    if let Some(bytes) = part.as_bytes() {
+        return <std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(bytes).to_owned();
+    }
+    part.to_string().into()
 }
 
-/// `Name.hash` of the name of the components `parts`.
-pub fn hash<S: AsRef<str>>(parts: &[S]) -> u64 {
-    let hash =
-        |h, part: &S| crate::hash::mix_hash(h, crate::hash::string_hash(part.as_ref().as_bytes()));
-    parts.iter().fold(1723, hash)
+/// `module` as its files say it ([`of_path`]): each part a text, a number too, for `A.1` and `A.«1»` have the same files. The
+/// modules of a pack, which stands for files, are called so.
+pub fn of_files(module: &Name) -> Name {
+    if !module.parts().any(NamePart::is_number) {
+        return module.clone();
+    }
+    let text = |part: NamePart<'_>| part.is_number().then(|| part.to_string());
+    let texts: Vec<Option<String>> = module.parts().map(text).collect();
+    let numbers = texts.iter().map(|text| text.as_deref().map(NamePart::Str));
+    let parts = module.parts().zip(numbers);
+    parts.map(|(part, number)| number.unwrap_or(part)).collect()
+}
+
+/// The directory that `module` was looked for in, when `file` is one of its files there ([`path`]'s inverse): as many
+/// directories up as its name has parts.
+pub fn dir_of<'a>(file: &'a Path, module: &Name) -> Option<&'a Path> {
+    file.ancestors().nth(module.parts().len())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::name;
 
-    /// spec 017 FR45: a key gives back the components it was made of, a component with a `.`
-    /// included, and a key Lean prints for a module name reads as its components.
+    /// spec 017 FR45: a module's file is its name's parts as a path with the extension added, a last part with a `.` kept
+    /// whole, and gives the name back.
     #[test]
-    fn a_module_key_keeps_its_components() {
-        for parts in [
-            vec!["Fc", "Arxiv", "2607.27197"],
-            vec!["ErdosProblems", "103"],
-            vec!["Init"],
-            vec!["A", "b c", "c.d.e", ""],
+    fn a_module_s_file_keeps_its_last_part_whole() {
+        let paper = Name::from(name!("Fc.Arxiv")).with(NamePart::Str("2607.27197"));
+        let problem: Name = name!("ErdosProblems.«103»").into();
+        let order: Name = name!("Mathlib.Order.Basic").into();
+        for (module, file) in [
+            (&paper, "Fc/Arxiv/2607.27197"),
+            (&problem, "ErdosProblems/103"),
+            (&order, "Mathlib/Order/Basic"),
         ] {
-            assert_eq!(split(&join(&parts)), parts, "{parts:?}");
+            assert_eq!(stem(module), file);
+            assert_eq!(of_path(Path::new(file)).as_ref(), Some(module));
         }
-        assert_eq!(
-            join(&["Fc", "Arxiv", "2607.27197"]),
-            "Fc.Arxiv.«2607.27197»"
-        );
-        assert_eq!(join(&["ErdosProblems", "103"]), "ErdosProblems.103");
-        assert_eq!(split("ErdosProblems.«103»"), ["ErdosProblems", "103"]);
-        assert_eq!(split("Mathlib.Order.Basic"), ["Mathlib", "Order", "Basic"]);
-    }
-
-    /// spec 017 FR45: a module's file is its components' path with the extension added, a last
-    /// component with a `.` kept whole.
-    #[test]
-    fn a_module_s_file_keeps_its_last_component_whole() {
-        let key = join(&["Fc", "Arxiv", "2607.27197"]);
-        assert_eq!(
-            path(Path::new("lib"), &key, Part::Olean),
-            Path::new("lib/Fc/Arxiv/2607.27197.olean")
-        );
-        assert_eq!(
-            of_path(Path::new("Fc/Arxiv/2607.27197")).as_deref(),
-            Some("Fc.Arxiv.«2607.27197»")
-        );
-        assert_eq!(stem(&key), "Fc/Arxiv/2607.27197");
-        assert_eq!(
-            path(Path::new("lib"), "Mathlib.Order.Basic", Part::Slean),
-            Path::new("lib/Mathlib/Order/Basic.slean")
-        );
+        let olean = path(Path::new("lib"), &paper, Part::Olean);
+        assert_eq!(olean, Path::new("lib/Fc/Arxiv/2607.27197.olean"));
+        assert_eq!(of_path(Path::new("")), None);
     }
 }

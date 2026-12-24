@@ -38,10 +38,11 @@ use lean_types::lean::language::lean::types::{
 };
 use lean_types::lean::message::{BaseMessage, BaseMessageApi as _, MessageData};
 use lean_types::prelude::*;
+use slean_base::names::{self, NameLit};
 use slean_base::sync::Mutex;
 use slean_record::{CollectedCommand, Read, Recording};
 use slean_rt::observe::Effect;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -834,13 +835,10 @@ fn splice(
     let base_gen = oc.state_before(i).env().const_gen().clone();
     let local = |s: &CmdState| crate::env::environment::local_constant_names(s.env());
     let base = local(&oc.state_before(i));
-    let added =
-        |s: &CmdState| -> std::collections::BTreeMap<String, lean_types::init::prelude::Name> {
-            local(s)
-                .into_iter()
-                .filter(|(k, _)| !base.contains_key(k))
-                .collect()
-        };
+    let added = |s: &CmdState| -> BTreeMap<names::Name, Name> {
+        let local = local(s).into_iter();
+        local.filter(|(k, _)| !base.contains_key(k)).collect()
+    };
     let (old_added, new_added) = (added(&oc.state_before(j)), added(new_state));
     if old_added.keys().ne(new_added.keys()) {
         return Err(
@@ -848,8 +846,8 @@ fn splice(
         );
     }
     let mut names = rl::added_after(new_state.env(), &base_gen);
-    for (k, n) in &new_added {
-        if !names.iter().any(|m| name_string(m) == *k) {
+    for n in new_added.values() {
+        if !names.contains(n) {
             names.push(n.clone());
         }
     }
@@ -863,12 +861,14 @@ fn splice(
             .and_then(|i| usize::try_from(i).ok())
             .ok_or("declRangeExt's index")?
     };
-    let module_doc_idx = ext_named("_private.Lean.DocString.Extension.0.Lean.moduleDocExt")
-        .as_ref()
-        .and_then(ext_idx);
+    let module_doc_idx = ext_named(name!(
+        "_private.Lean.DocString.Extension.0.Lean.moduleDocExt"
+    ))
+    .as_ref()
+    .and_then(ext_idx);
     let dedup_idx = if effects.dedup_changed {
         Some(
-            ext_named("_private.Lean.ExtraModUses.0.Lean.extraModUses")
+            ext_named(name!("_private.Lean.ExtraModUses.0.Lean.extraModUses"))
                 .as_ref()
                 .and_then(ext_idx)
                 .ok_or("no extraModUses")?,
@@ -1086,7 +1086,7 @@ fn splice(
         Some(idx) if a.ilean && (delta != 0 || !shift.is_none()) => {
             crate::env::environment::later_keys(old_final.env(), oc.state_before(j).env(), idx)
                 .iter()
-                .map(name_string)
+                .map(Name::to_string)
                 .collect()
         }
         _ => HashSet::new(),
@@ -1198,13 +1198,6 @@ fn strip_positions(s: &str) -> String {
     out
 }
 
-/// A name as text.
-fn name_string(n: &lean_types::init::prelude::Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// Whether a node of the tree `t` (its children included) holds a linter message.
 fn has_linter_message(t: &SnapshotTree) -> bool {
     any_message(t, &|m| {
@@ -1241,7 +1234,7 @@ fn ext_idx(e: &EnvExtension<Obj>) -> Option<usize> {
 }
 
 /// The registered extension named `name`.
-fn ext_named(name: &str) -> Option<EnvExtension<Obj>> {
+fn ext_named(name: NameLit) -> Option<EnvExtension<Obj>> {
     let exts = lean_obj::LArray::<EnvExtension<Obj>>::from_obj(
         lean_obj::monad::LeanRef::<Obj>::new(
             crate::lean_globals::lean::environment::ENV_EXTENSIONS_REF
@@ -1252,11 +1245,7 @@ fn ext_named(name: &str) -> Option<EnvExtension<Obj>> {
         .unwrap_or_else(|| lean_obj::LArray::<Obj>::new().into_obj()),
     );
     exts.iter()
-        .find(|e| {
-            let n = lean_types::compat::env_ext_name(e);
-            slean_init::core_data::init::data::to_string::name::name_to_string(n, true).as_str()
-                == name
-        })
+        .find(|e| lean_types::names::is(&lean_types::compat::env_ext_name(e), name))
         .cloned()
 }
 

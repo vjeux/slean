@@ -13,7 +13,8 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Component as P, name_parts as name};
+use lean_types::names;
+use slean_base::name;
 
 /// `_private.Lean.Parser.Level.0.Lean.Parser.initFn._@.Lean.Parser.Level.2271617841._hygCtx._hyg.2`
 #[lean_obj::lean_export(
@@ -23,32 +24,12 @@ use slean_lean::core::rt::names::{Component as P, name_parts as name};
 )]
 pub fn init_fn_2271617841_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
-        name(&[P::S("builtin_level_parser")]),
-        name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Category"),
-            P::S("level"),
-        ]),
+        names::of(name!("builtin_level_parser")),
+        names::of(name!("Lean.Parser.Category.level")),
         lean_types::lean::parser::basic::LeadingIdentBehavior::Default,
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Level"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Level"),
-            P::N(2271617841),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!(
+            "_private.Lean.Parser.Level.0.Lean.Parser.initFn.«_@».Lean.Parser.Level.2271617841._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }

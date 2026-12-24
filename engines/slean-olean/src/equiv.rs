@@ -6,31 +6,38 @@
 //! except that a theorem's axioms (`exportedAxiomsExt`, computed from its proof) may be fewer.
 
 use crate::error::{Result, corrupt};
-use crate::image::{Image, NameComponent, Ptr};
+use crate::image::{Image, Ptr};
 use crate::module::ModuleData;
+use slean_base::code_exts::CodeExt;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
-use slean_base::number::Natural;
+use slean_base::name;
+use slean_base::names::{Name, NameLit, Part};
 
 /// `ConstantInfo.thmInfo`'s constructor index (src/Lean/Declaration.lean).
 const DEFN_INFO: u8 = 1;
 const THM_INFO: u8 = 2;
 
 /// The name of the extension whose entries are each theorem's axioms.
-const EXPORTED_AXIOMS: &str = "_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt";
+const EXPORTED_AXIOMS: NameLit = name!("_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt");
 
 /// The extension whose entries are the module's IR declarations (a module without the module system
 /// keeps its IR in its `.olean`).
-const IR_DECLS: &str = "Lean.IR.declMapExt";
+const IR_DECLS: NameLit = CodeExt::Functions.name();
 
 /// spec 001 DEC-9: the extensions whose entries are compiled declarations or their signatures, whose
 /// free variables are `_uniq.<N>` names from Lean's name generator (`Core.ngen`): compared entry by
 /// entry up to a consistent renaming of those names, each entry on its own (a declaration's free
 /// variables are its own: the compiler refreshes them when it reads a declaration back).
-const UNIQ_RENAMED: [&str; 4] = [
-    "Lean.Compiler.LCNF.baseExt",
-    "Lean.Compiler.LCNF.monoExt",
-    "Lean.Compiler.LCNF.impureSigExt",
-    "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.specCacheExt",
+const UNIQ_RENAMED: [(NameLit, Renamed); 4] = [
+    (name!("Lean.Compiler.LCNF.baseExt"), Renamed::Lcnf),
+    (name!("Lean.Compiler.LCNF.monoExt"), Renamed::Lcnf),
+    (name!("Lean.Compiler.LCNF.impureSigExt"), Renamed::Plain),
+    (
+        name!(
+            "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.specCacheExt"
+        ),
+        Renamed::Wide,
+    ),
 ];
 
 /// spec 001 DEC-9: the extensions whose entries each carry a whole metavariable context (Mathlib's
@@ -39,9 +46,9 @@ const UNIQ_RENAMED: [&str; 4] = [
 /// with their `PersistentHashMap`s compared as maps (a map's trie follows its keys' hashes, so that
 /// a renaming reshapes it) and a term's or level's cached hash allowed to differ where a renamed
 /// name below it explains it.
-const MCTX_RENAMED: [&str; 2] = [
-    "Mathlib.Meta.FunProp.transitionTheoremsExt",
-    "Mathlib.Meta.FunProp.morTheoremsExt",
+const MCTX_RENAMED: [NameLit; 2] = [
+    name!("Mathlib.Meta.FunProp.transitionTheoremsExt"),
+    name!("Mathlib.Meta.FunProp.morTheoremsExt"),
 ];
 
 /// spec 001 DEC-9: the extensions whose entries are a set (their state is a `PHashSet`): a module
@@ -50,7 +57,7 @@ const MCTX_RENAMED: [&str; 2] = [
 /// `PHashMap` of `Origin`s whose local hypotheses are `_uniq.<N>`), so a renumbering reorders them:
 /// compared as multisets (vjeux, Dec 18: Stage 4a's native simp may take another number of fresh
 /// names, and 8 Mathlib modules exported the same `ExtraModUse`s in another order).
-const UNORDERED: [&str; 1] = ["_private.Lean.ExtraModUses.0.Lean.extraModUses"];
+const UNORDERED: NameLit = name!("_private.Lean.ExtraModUses.0.Lean.extraModUses");
 
 /// How an extension's entries compare up to a renaming of their generated names (spec 001 DEC-9).
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -70,19 +77,19 @@ enum Renamed {
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Equivalence {
     /// The theorems whose proofs differ.
-    pub proofs_differ: Vec<String>,
+    pub proofs_differ: Vec<Name>,
     /// The theorems with fewer axioms in the second file.
-    pub fewer_axioms: Vec<String>,
+    pub fewer_axioms: Vec<Name>,
     /// The auxiliary theorems of a theorem's proof (`<theorem>._proof_N`: part of that proof, DEC-7)
     /// whose statements differ.
-    pub auxiliaries_differ: Vec<String>,
+    pub auxiliaries_differ: Vec<Name>,
     /// spec 001 DEC-9: the extensions ([`UNIQ_RENAMED`], [`MCTX_RENAMED`], and the IR declarations
     /// the caller compares) whose entries are the reference's only up to a consistent renaming of
     /// their `_uniq.<N>` names.
-    pub uniq_renamed: Vec<String>,
+    pub uniq_renamed: Vec<Name>,
     /// spec 001 DEC-9: the extensions ([`UNORDERED`]) whose entries are the reference's in another
     /// order.
-    pub reordered: Vec<String>,
+    pub reordered: Vec<Name>,
 }
 
 /// Whether the first image (the reference's module) and the second (slean's) hold the same
@@ -136,22 +143,21 @@ pub fn equivalent_with(
     let mut theorems = FxHashSet::default();
     for (&c, &name) in a.constants.iter().zip(&a.const_names) {
         if reference.ctor(c, "ConstantInfo")?.tag() == THM_INFO {
-            theorems.insert(reference.name_string(name)?);
+            theorems.insert(reference.name(name)?);
         }
     }
-    let auxiliary = |name: &str| {
-        name.rfind("._proof_")
-            .is_some_and(|i| theorems.contains(&name[..i]))
+    let auxiliary = |name: &Name| {
+        let mut before = name.parts();
+        let its = before.rfind(|part| matches!(part, Part::Str(s) if s.starts_with("_proof_")));
+        its.is_some() && theorems.contains(&before.collect())
     };
     // spec 001 DEC-7: `<theorem>._f`, the functional a theorem's recursion compiles to, a definition
     // whose value holds that theorem's proof (Stage 4a's native simp, Dec 18:
     // Mathlib.Analysis.Real.Pi.Irrational's `cosPoly_natDegree_le._f`).
-    let functional = |name: &str| {
-        name.strip_suffix("._f")
-            .is_some_and(|t| theorems.contains(t))
-    };
+    let functional =
+        |name: &Name| name.last() == Some(Part::Str("_f")) && theorems.contains(&name.prefix());
     for ((&x, &y), &name) in a.constants.iter().zip(&b.constants).zip(&a.const_names) {
-        let name = reference.name_string(name)?;
+        let name = reference.name(name)?;
         let (cx, cy) = (
             reference.ctor(x, "ConstantInfo")?,
             slean.ctor(y, "ConstantInfo")?,
@@ -248,7 +254,7 @@ pub fn equivalent_with(
         if cmp.same(ex, ey)? {
             continue;
         }
-        let ext = reference.name_string(nx)?;
+        let ext = reference.name(nx)?;
         match entries_apart(&mut cmp, &ext, ex, ey, ir, &mut out)? {
             None => {}
             Some(why) if helpers.is_none() => {
@@ -262,7 +268,10 @@ pub fn equivalent_with(
     };
     let entries = match &apart[..] {
         [] => String::new(),
-        apart => format!(", and the entries of {}", apart.join(", ")),
+        apart => {
+            let apart: Vec<String> = apart.iter().map(Name::to_string).collect();
+            format!(", and the entries of {}", apart.join(", "))
+        }
     };
     Err(differ(format!("their auxiliary names{helpers}{entries}")))
 }
@@ -271,21 +280,17 @@ pub fn equivalent_with(
 /// if they don't.
 fn entries_apart(
     cmp: &mut Cmp<'_>,
-    ext: &str,
+    ext: &Name,
     ex: Ptr,
     ey: Ptr,
     ir: &dyn Fn(&Image, &Image) -> bool,
     out: &mut Equivalence,
 ) -> Result<Option<String>> {
     let (reference, slean) = (cmp.a, cmp.b);
-    let renamed = match ext {
-        e if UNIQ_RENAMED[..2].contains(&e) => Some(Renamed::Lcnf),
-        e if e == UNIQ_RENAMED[2] => Some(Renamed::Plain),
-        e if e == UNIQ_RENAMED[3] => Some(Renamed::Wide),
-        e if MCTX_RENAMED.contains(&e) => Some(Renamed::Mctx),
-        _ => None,
-    };
-    if let Some(how) = renamed {
+    let is = |lit: NameLit| lit.is(ext.parts());
+    let renamed = UNIQ_RENAMED.into_iter().find(|&(lit, _)| is(lit));
+    let mctx = MCTX_RENAMED.into_iter().any(is);
+    if let Some(how) = renamed.map_or(mctx.then_some(Renamed::Mctx), |(_, how)| Some(how)) {
         if let Some((i, why)) = uniq_mismatch(reference, slean, ex, ey, how)? {
             let why = if why.is_empty() {
                 why
@@ -295,28 +300,28 @@ fn entries_apart(
             let entry = entry_at(reference, slean, ex, ey, i);
             return Ok(Some(format!("{entry}{why}")));
         }
-        out.uniq_renamed.push(ext.to_string());
+        out.uniq_renamed.push(ext.clone());
         return Ok(None);
     }
-    if UNORDERED.contains(&ext) {
+    if is(UNORDERED) {
         if !same_as_multisets(reference, slean, ex, ey)? {
             return Ok(Some(multisets_apart(reference, slean, ex, ey)));
         }
-        out.reordered.push(ext.to_string());
+        out.reordered.push(ext.clone());
         return Ok(None);
     }
-    if ext == IR_DECLS && ir(reference, slean) {
-        out.uniq_renamed.push(ext.to_string());
+    if is(IR_DECLS) && ir(reference, slean) {
+        out.uniq_renamed.push(ext.clone());
         return Ok(None);
     }
-    if ext == EXPORTED_AXIOMS {
+    if is(EXPORTED_AXIOMS) {
         fewer_axioms(cmp, ex, ey, out)?;
         return Ok(None);
     }
     if !same_up_to_renaming(reference, slean, ex, ey)? {
         return Ok(Some(first_unequal(reference, slean, ex, ey)));
     }
-    out.uniq_renamed.push(ext.to_string());
+    out.uniq_renamed.push(ext.clone());
     Ok(None)
 }
 
@@ -453,7 +458,7 @@ fn first_apart(a: &Image, b: &Image, x: Ptr, y: Ptr) -> String {
             if depth > 400 || self.seen.len() > 100_000 || !self.seen.insert((p, q)) {
                 return None;
             }
-            if let (Ok(np), Ok(nq)) = (self.a.name_string(p), self.b.name_string(q)) {
+            if let (Ok(np), Ok(nq)) = (self.a.name(p), self.b.name(q)) {
                 return (np != nq).then(|| format!("at {path}: name {np} | {nq}"));
             }
             let (op, oq) = (self.a.obj(p).ok()?, self.b.obj(q).ok()?);
@@ -568,16 +573,16 @@ fn same_as_multisets(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
 /// the names each side alone has (five of each at most), or, with the same names, the first
 /// position where their orders part.
 fn names_apart(a: &Image, b: &Image, xs: &[Ptr], ys: &[Ptr]) -> String {
-    let names = |img: &Image, ps: &[Ptr]| -> Vec<String> {
-        ps.iter()
-            .map(|&p| img.name_string(p).unwrap_or_else(|_| "?".into()))
-            .collect()
+    let names = |img: &Image, ps: &[Ptr]| -> Vec<Name> {
+        let name = |&p| img.name(p).unwrap_or_else(|_| name!("_").into());
+        ps.iter().map(name).collect()
     };
     let (nx, ny) = (names(a, xs), names(b, ys));
-    let set = |v: &[String]| -> FxHashSet<String> { v.iter().cloned().collect() };
+    let set = |v: &[Name]| -> FxHashSet<Name> { v.iter().cloned().collect() };
     let (sx, sy) = (set(&nx), set(&ny));
-    let only = |v: &[String], other: &FxHashSet<String>| -> Vec<String> {
-        let mut only: Vec<String> = v.iter().filter(|s| !other.contains(*s)).cloned().collect();
+    let only = |v: &[Name], other: &FxHashSet<Name>| -> Vec<String> {
+        let only = v.iter().filter(|n| !other.contains(*n));
+        let mut only: Vec<String> = only.map(Name::to_string).collect();
         if only.len() > 5 {
             let more = only.split_off(5).len();
             only.push(format!("{more} more"));
@@ -677,15 +682,15 @@ fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> R
         if !cmp.same(px.field(0)?, py.field(0)?)? {
             return Err(differ());
         }
-        let names = |img: &Image, p: Ptr| -> Result<FxHashSet<String>> {
-            img.array(p)?.map(|n| img.name_string(n)).collect()
+        let names = |img: &Image, p: Ptr| -> Result<FxHashSet<Name>> {
+            img.array(p)?.map(|n| img.name(n)).collect()
         };
         let (ax, ay) = (names(a, px.field(1)?)?, names(b, py.field(1)?)?);
         if !ay.is_subset(&ax) {
             return Err(differ());
         }
         if ay.len() < ax.len() {
-            out.fewer_axioms.push(a.name_string(px.field(0)?)?);
+            out.fewer_axioms.push(a.name(px.field(0)?)?);
         }
     }
     Ok(())
@@ -1272,18 +1277,17 @@ impl<'a> Lcnf<'_, 'a> {
 /// (`_y.3`, `_y.4`, `val.5`, …: one counter, its numbers handed out after the order was taken), so a renaming that
 /// swaps two parameters swaps their numbers too (Stage 4a, Dec 18: `_y.15` and `val.16` against `val.15` and `_y.16`
 /// in Mathlib.Tactic.Translate.Reorder): each is a multiset.
-fn parameter_names<'a>(
-    img: &'a Image,
-    ps: &[Ptr],
-) -> Result<(Vec<Vec<NameComponent<'a>>>, Vec<Natural>)> {
+fn parameter_names(img: &Image, ps: &[Ptr]) -> Result<(Vec<Name>, Vec<Name>)> {
     let (mut stems, mut numbers) = (vec![], vec![]);
     for &p in ps {
-        let mut name = img.name_components(img.obj(p)?.field(1)?)?;
-        match name.pop() {
-            Some(NameComponent::Num(k)) => numbers.push(k),
-            last => name.extend(last),
+        let name = img.name(img.obj(p)?.field(1)?)?;
+        match name.last() {
+            Some(number @ (Part::Num(_) | Part::Big(_))) => {
+                numbers.push(Name::ANONYMOUS.with(number));
+                stems.push(name.prefix());
+            }
+            _ => stems.push(name),
         }
-        stems.push(name);
     }
     stems.sort();
     numbers.sort_unstable();
@@ -1377,12 +1381,12 @@ struct MapPair {
 }
 
 /// A map key, as maps are paired: a generated name ([`generated`]) through the renaming, any other
-/// name by its text, a boxed scalar by its value (an Aesop forward rule's `Std.HashSet` of premise
+/// name as it is, a boxed scalar by its value (an Aesop forward rule's `Std.HashSet` of premise
 /// indices, Mathlib.LinearAlgebra.FreeProduct.Basic's `default` rule set under Stage 4a).
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum Key {
     Generated((String, Vec<u64>)),
-    Named(String),
+    Named(Name),
     Scalar(u64),
 }
 
@@ -1393,7 +1397,7 @@ fn key_of(img: &Image, k: Ptr, wide: bool) -> Result<Option<Key>> {
     if let Some(g) = generated(img, k, wide)? {
         return Ok(Some(Key::Generated(g)));
     }
-    Ok(img.name_string(k).ok().map(Key::Named))
+    Ok(img.name(k).ok().map(Key::Named))
 }
 
 /// The entries of the `PersistentHashMap` (or `Std.HashMap`, below) at `p` (src/Lean/Data/PersistentHashMap.lean, Lean
@@ -1844,6 +1848,7 @@ pub fn contains_up_to_ids(haystack: &str, needle: &str) -> bool {
 mod tests {
     use super::*;
     use slean_base::names::{self, Part};
+    use slean_base::sync::atomic::{AtomicUsize, Ordering};
     use std::path::PathBuf;
 
     /// tests/data/equiv: Equiv.lean.txt (lean-bench core/omega's `disj`, its hypotheses named so the
@@ -1863,12 +1868,12 @@ mod tests {
 
     /// The `_uniq.<N>` names reachable from [`UNIQ_RENAMED`]'s entries in `img`: (extension, entry
     /// index, the name object, `N`).
-    fn uniq_names(img: &Image) -> Vec<(String, usize, Ptr, Vec<u64>)> {
+    fn uniq_names(img: &Image) -> Vec<(Name, usize, Ptr, Vec<u64>)> {
         let m = ModuleData::read(img, img.root()).unwrap();
         let mut out = Vec::new();
         for &(n, e) in &m.entries {
-            let ext = img.name_string(n).unwrap();
-            if !UNIQ_RENAMED.contains(&ext.as_str()) {
+            let ext = img.name(n).unwrap();
+            if !is_uniq_renamed(&ext) {
                 continue;
             }
             for (i, entry) in img.array(e).unwrap().enumerate() {
@@ -1886,6 +1891,10 @@ mod tests {
             }
         }
         out
+    }
+
+    fn is_uniq_renamed(ext: &Name) -> bool {
+        UNIQ_RENAMED.iter().any(|(lit, _)| lit.is(ext.parts()))
     }
 
     /// `uniq.olean` with each listed `_uniq` name object's number replaced (its `Nat` field: the
@@ -1919,12 +1928,7 @@ mod tests {
             .collect();
         let e = equivalent(&stock, &renumbered(&stock, &shifted)).unwrap();
         assert!(!e.uniq_renamed.is_empty(), "{e:?}");
-        assert!(
-            e.uniq_renamed
-                .iter()
-                .all(|x| UNIQ_RENAMED.contains(&x.as_str())),
-            "{e:?}"
-        );
+        assert!(e.uniq_renamed.iter().all(is_uniq_renamed), "{e:?}");
         assert_eq!(equivalent(&stock, &stock).unwrap(), Equivalence::default());
         // Two distinct free variables of one entry made one: no renaming maps them.
         let (ext, i, p, _) = names[0].clone();
@@ -2074,10 +2078,8 @@ mod tests {
         let stock = open("uniq.olean");
         for how in [Swap::Roles, Swap::RolesAndNames] {
             let e = equivalent(&stock, &jp_swapped(&stock, how)).unwrap();
-            assert!(
-                e.uniq_renamed.iter().any(|x| x.ends_with("monoExt")),
-                "{e:?}"
-            );
+            let mono = name!("Lean.Compiler.LCNF.monoExt").into();
+            assert!(e.uniq_renamed.contains(&mono), "{e:?}");
         }
         for how in [Swap::JumpsOnly, Swap::Renamed] {
             let err = equivalent(&stock, &jp_swapped(&stock, how))
@@ -2130,7 +2132,7 @@ mod tests {
         let (_, decls) = *m
             .entries
             .iter()
-            .find(|&&(n, _)| stock.name_string(n).unwrap() == IR_DECLS)
+            .find(|&&(n, _)| stock.name_is(n, IR_DECLS).unwrap())
             .expect("IR declarations");
         // A boxed number in an IR declaration (a variable's index) changed.
         let part = &stock.parts()[0];
@@ -2155,7 +2157,7 @@ mod tests {
         let err = equivalent(&stock, &changed).unwrap_err().to_string();
         assert!(err.contains("the entries of Lean.IR.declMapExt"), "{err}");
         let e = equivalent_with(&stock, &changed, &|_, _| true).unwrap();
-        assert_eq!(e.uniq_renamed, vec![IR_DECLS.to_string()]);
+        assert_eq!(e.uniq_renamed, [IR_DECLS.into()]);
     }
 
     /// spec 001 DEC-7: a module whose only difference is a theorem's proof is the reference's
@@ -2164,9 +2166,9 @@ mod tests {
     fn modules_differing_only_in_proofs_are_equivalent() {
         let stock = open("stock.olean");
         let e = equivalent(&stock, &open("slean.olean")).unwrap();
-        assert_eq!(e.auxiliaries_differ, vec!["disj._proof_1_1".to_string()]);
+        assert_eq!(e.auxiliaries_differ, [name!("disj._proof_1_1").into()]);
         assert!(
-            e.proofs_differ.contains(&"disj._proof_1_1".to_string()),
+            e.proofs_differ.contains(&name!("disj._proof_1_1").into()),
             "{e:?}"
         );
         assert_eq!(
@@ -2218,11 +2220,50 @@ mod tests {
     #[test]
     fn a_theorems_functional_is_part_of_its_proof() {
         let e = equivalent(&open("functional.olean"), &open("functional2.olean")).unwrap();
-        assert!(e.proofs_differ.contains(&"cosLe._f".to_string()), "{e:?}");
+        assert!(e.proofs_differ.contains(&name!("cosLe._f").into()), "{e:?}");
         let err = equivalent(&open("recdef.olean"), &open("recdef2.olean"))
             .unwrap_err()
             .to_string();
         assert!(err.contains("declaration dbl"), "{err}");
+    }
+
+    /// The module `M` of this text, as stock Lean compiles it.
+    fn compiled(text: &str) -> Image {
+        static HOW_MANY: AtomicUsize = AtomicUsize::new(0);
+        let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+        let one = HOW_MANY.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("slean-equiv-{}-{one}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("M.lean"), text).unwrap();
+        let mut lean = std::process::Command::new(stock.join("bin/lean"));
+        lean.args(["-o", "M.olean", "M.lean"]).current_dir(&dir);
+        assert!(lean.status().unwrap().success(), "{text}");
+        let image = Image::open_module(&dir.join("M.olean")).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        image
+    }
+
+    /// spec 002 FR45, spec 001 DEC-7: what may differ is a theorem's own by the parts of its name. The definition `«A.B»._f` is
+    /// not the theorem `A.B`'s, and the axiom `«A.x»` is not `A.x`, though each two have one text without quotes.
+    #[test]
+    fn what_a_theorem_may_differ_in_is_its_own() {
+        let module = |axiom: &str, theorem: &str, value: u32| {
+            // (every declaration is at one place in each)
+            compiled(&format!(
+                "axiom A.x : 1 = 1\naxiom «A.x» : 1 = 1\ntheorem t : 1 = 1 := ({axiom:5})\n\
+                 theorem {theorem} : True := trivial\nnoncomputable def «A.B»._f : Nat := {value}\n"
+            ))
+        };
+        let refused = |a: &Image, b: &Image| equivalent(a, b).unwrap_err().to_string();
+        let one = module("A.x", "A.B", 1);
+        let why = refused(&one, &module("«A.x»", "A.B", 1));
+        assert!(why.contains("the entries of exportedAxiomsExt"), "{why}");
+        let why = refused(&one, &module("A.x", "A.B", 2));
+        assert!(why.contains("declaration «A.B»._f"), "{why}");
+        let its = [1, 2].map(|value| module("A.x", "«A.B»", value));
+        let its = equivalent(&its[0], &its[1]).unwrap().proofs_differ;
+        let functional: Name = [Part::Str("A.B"), Part::Str("_f")].into_iter().collect();
+        assert_eq!(its, [functional]);
     }
 
     /// spec 001 DEC-9: a text holds another up to the generated IDs' numbers (`#guard_msgs`'s
@@ -2309,7 +2350,7 @@ mod tests {
                 let (tag, part) = match part {
                     Part::Str(s) => (1, self.add(GNode::Str(s.into()))),
                     Part::Num(n) => (2, Child::Scalar(n << 1 | 1)),
-                    Part::Big(digits) => panic!("{digits}"),
+                    part => panic!("{part}"),
                 };
                 let fields = vec![name, part];
                 name = self.add(GNode::Ctor(tag, fields, hash.to_le_bytes().into()));

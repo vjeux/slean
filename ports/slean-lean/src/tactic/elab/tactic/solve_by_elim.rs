@@ -77,9 +77,9 @@ pub fn parse_args(s: Option<&Syntax>) -> (bool, Vec<Syntax>, Vec<Syntax>) {
         // `arg := star <|> erase <|> term`.
         let inner = syntax::arg(a, 0);
         let k = syntax::kind(&inner);
-        if calls::name_beq(&k, KIND_STAR.get()) {
+        if k == *KIND_STAR.get() {
             star = true;
-        } else if calls::name_beq(&k, KIND_ERASE.get()) {
+        } else if k == *KIND_ERASE.get() {
             remove.push(syntax::arg(&inner, 1));
         } else {
             add.push(inner);
