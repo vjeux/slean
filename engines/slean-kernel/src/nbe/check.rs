@@ -8,9 +8,10 @@
 use slean_term::*;
 
 use super::Vk;
+use super::eval::Reads;
 use super::terms::FnType;
 use super::value::*;
-use crate::error::{R, reject};
+use crate::error::{Detail, Kind, R};
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// The type of the lazy value `v`, which is checked: its constants are declared and safe for
@@ -84,7 +85,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn open_binder_var(&mut self, e: ExprId, d: V) -> V {
         let b = self.ex(e).binder_body();
         let bn = self.ex(b);
-        if !self.holes_off && !self.reads_binder(b, &bn) {
+        if !self.holes_off && self.reads_binder_quickly(b, &bn) == Reads::No {
             return self.w.unread;
         }
         let x = self.open_local(d, V::NONE);
@@ -148,12 +149,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let mut ft = self.check_v(h)?;
         let mut i = 0;
         while i < len {
-            let p = match self.ensure_pi(ft) {
-                Ok(p) => p,
-                Err(err) => {
-                    let app = self.mk_apps(h, &args[..=i]);
-                    return self.fun_expected_value(err, app);
-                }
+            let Some(p) = self.ensure_pi(ft)? else {
+                let app = self.mk_apps(h, &args[..=i]);
+                return self.fun_expected(app);
             };
             let pn = self.node(p);
             if pn.tag != Tag::Pi {
@@ -163,9 +161,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 loop {
                     let pn = self.node(p);
                     let (a, d) = (args[i], self.replace(V::of_field(pn.d), &mut b)?);
-                    if let Err(err) = self.check_arg_v(a, d) {
+                    if !self.check_arg_v(a, d)? {
                         let p = self.replace(p, &mut b)?;
-                        return self.app_mismatch_v(err, h, &args, i, FnType::Value(p));
+                        return self.app_mismatch_v(h, &args, i, FnType::Value(p));
                     }
                     b.bind(V::of_field(pn.b), a);
                     i += 1;
@@ -185,16 +183,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let mut d = V::of_field(pn.d);
             loop {
                 let a = args[i];
-                if let Err(err) = self.check_arg_v(a, d) {
+                if !self.check_arg_v(a, d)? {
                     let fty = FnType::Term(tn_id, tenv, s);
-                    return self.app_mismatch_v(err, h, &args, i, fty);
+                    return self.app_mismatch_v(h, &args, i, fty);
                 }
                 let body = tn.binder_body();
                 let bn = self.ex(body);
-                let x = if self.reads_binder(body, &bn) {
-                    a
-                } else {
-                    self.w.unread
+                let x = match self.reads_binder_quickly(body, &bn) {
+                    Reads::No => self.w.unread,
+                    Reads::Yes | Reads::Maybe => a,
                 };
                 tenv = self.push(tenv, x)?;
                 i += 1;
@@ -238,13 +235,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             None => (0, self.check_v(h)?),
         };
         while i < args.len() {
-            let p = match self.ensure_pi(ft) {
-                Ok(p) => p,
-                Err(err) => return self.fun_expected_value(err, parts[i + 1]),
+            let Some(p) = self.ensure_pi(ft)? else {
+                return self.fun_expected(parts[i + 1]);
             };
             let d = self.dom(p)?;
-            if let Err(err) = self.check_arg_v(args[i], d) {
-                return self.app_mismatch_v(err, h, &args, i, FnType::Value(p));
+            if !self.check_arg_v(args[i], d)? {
+                return self.app_mismatch_v(h, &args, i, FnType::Value(p));
             }
             ft = self.inst(p, args[i])?;
             i += 1;
@@ -256,26 +252,21 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(ft)
     }
 
-    /// Checks the argument value `a` against the domain `d` of its function's type.
+    /// Checks the argument value `a`: whether its type is the domain `d` of its function's type.
     #[inline(always)]
-    fn check_arg_v(&mut self, a: V, d: V) -> R<()> {
+    fn check_arg_v(&mut self, a: V, d: V) -> R<bool> {
         let at = self.check_v(a)?;
         // Equal values need neither the comparison nor its mode.
-        if at != d {
-            if !self.is_eager_reduce_v(a) {
-                if !self.def_eq(at, d)? {
-                    return reject("application type mismatch");
-                }
-            } else {
-                let saved = std::mem::replace(&mut self.eager, true);
-                let r = self.def_eq(at, d);
-                self.eager = saved;
-                if !r? {
-                    return reject("application type mismatch");
-                }
-            }
+        if at == d {
+            return Ok(true);
         }
-        Ok(())
+        if !self.is_eager_reduce_v(a) {
+            return self.def_eq(at, d);
+        }
+        let saved = std::mem::replace(&mut self.eager, true);
+        let r = self.def_eq(at, d);
+        self.eager = saved;
+        r
     }
 
     /// Lean's `is_eager_reduce`: whether `v`'s term is `eagerReduce _ _`, with no metadata around it
@@ -284,26 +275,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         matches!(self.const_head(v), Some((c, _, 2)) if c == self.names.eager_reduce)
     }
 
-    /// `err`, or, for argument `i` of the application of `h` to `args` that does not fit the
-    /// function's type `fty`, Lean's `appTypeMismatch`: the application to it, the function's
-    /// type, the argument's.
+    /// Lean's `appTypeMismatch`, for argument `i` of the application of `h` to `args`, which does not fit
+    /// the function's type `fty`: the application to it, the function's type, the argument's.
     #[cold]
     #[inline(never)]
     #[allow(clippy::indexing_slicing)] // `i` is an argument of the spine the caller walked
-    fn app_mismatch_v<T>(
-        &mut self,
-        err: Box<crate::error::KernelError>,
-        h: V,
-        args: &[V],
-        i: usize,
-        fty: FnType,
-    ) -> R<T> {
-        if !self.plain(&err, "application type mismatch") {
-            return Err(err);
-        }
+    fn app_mismatch_v<T>(&mut self, h: V, args: &[V], i: usize, fty: FnType) -> R<T> {
         let app = self.mk_apps(h, &args[..=i]);
         let a = args[i];
-        self.query_reject("application type mismatch", |k, rb| {
+        self.reject_as(Kind::AppTypeMismatch, |k, rb| {
             let app = k.term_of(app, rb)?;
             let fty = match fty {
                 FnType::Value(v) => k.term_of(v, rb)?,
@@ -311,7 +291,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             };
             let at = k.check_v(a)?;
             let at = k.term_of(at, rb)?;
-            Ok(crate::error::Detail::AppTypeMismatch(app, fty, at))
+            Ok(Detail::AppTypeMismatch(app, fty, at))
         })
     }
 }

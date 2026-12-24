@@ -230,7 +230,7 @@ fn the_loop_answers_and_names_resolve() {
     use slean_rt_core::uv::dns::*;
     use slean_rt_core::uv::event_loop::*;
     init();
-    let s = |t: &str| slean_rt_core::string::mk_string(t);
+    let s = |t: &str| slean_rt_core::lean::mk_string(t);
     // SAFETY: the entries' Lean signatures: owned options (Lean v4.34.1's `configure`, whose result is the
     // plain unit), borrowed strings, owned results.
     unsafe {
@@ -260,7 +260,7 @@ unsafe fn loopback(port: u16) -> *mut lean_object {
     // SAFETY: `pton`'s owned `Option IPv4Addr`, its address moved into a fresh `SocketAddressV4`
     // (one object field and the port), held by a fresh `SocketAddress.v4`.
     unsafe {
-        let text = slean_rt_core::string::mk_string("127.0.0.1");
+        let text = slean_rt_core::lean::mk_string("127.0.0.1");
         let some = slean_rt_core::uv::net_addr::lean_uv_pton_v4(text);
         lean_dec(text);
         let ip = lean_ctor_get(some, 0);

@@ -303,7 +303,7 @@ pub fn preprocess(
     ) {
         return Ok(SimpResult::mk(e, lean_types::Option::none(), true));
     }
-    let e = crate::meta::let_to_have::exports::let_to_have(m, e)?;
+    let e = crate::meta::let_to_have::let_to_have(m, e)?;
     crate::meta::imports::lambda_telescope_imp(
         m,
         e.clone(),

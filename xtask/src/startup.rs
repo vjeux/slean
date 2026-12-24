@@ -1,18 +1,19 @@
 //! `cargo xtask startup [--slean BIN] [--write]`: `lean` on an empty file, its retired
-//! user-space instructions, against main's count in `perf/startup-gate.txt` (spec 004 FR2: the landing
-//! gate fails over +5%, Dec 10: a tenfold startup regression passed every gate, which checks
-//! pass/fail only).
+//! user-space instructions, against main's count in `perf/startup-gate.txt` (spec 004 FR2: over 5% more
+//! fails; Dec 10: a startup ten times as long passed every check, all of which ask only whether
+//! something passes).
 
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
       `lean` on an empty file: the fewest retired user-space instructions of 3 runs after 2
       warm-up runs, against main's count in
-      perf/startup-gate.txt; fails over +5% (the landing gate runs the same check). --write
+      perf/startup-gate.txt; fails over +5% (spec 004 FR2). --write
       records the count there. Then `import Lean` against perf/import-gate.txt,
-      failing over +10%; --write-import records that count alone. The baselines are the gate
-      build's (the no-LTO `gate` profile the gates and the lander build): another build's counts
-      are reported, not judged, and not written. BIN defaults to target/slean-toolchain/bin/lean.
+      failing over +10%; --write-import records that count alone. The baselines are a release
+      build's (`cargo xtask slean --lto`): another build's counts are reported, not judged, and not
+      written. Then how often `import Lean` names a file to the system (`strace`), at most 1,500
+      times. BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
 /// The allowed growth over main's count, in percent.
@@ -116,21 +117,21 @@ pub fn verdict_in(measured: u64, baseline: Option<u64>, name: &str) -> Result<St
     }
 }
 
-/// The landing gate's check: `slean` on an empty file against the baseline under `root`, then
-/// `import Lean` against its own baseline (spec 004 FR2).
+/// The check: `slean` on an empty file against the baseline under `root`, then
+/// `import Lean` against its own baseline, and how often it names a file (spec 004 FR2).
 pub fn check(slean: &Path, root: &Path) -> Result<String, String> {
-    // The baselines are the gate build's: another build's counts are only reported.
-    let gate = gate_build(slean);
+    // The baselines are a release build's: another build's counts are only reported.
+    let released = release_build(slean);
     let read = |name: &str| {
         std::fs::read_to_string(root.join(name))
             .ok()
             .and_then(|t| read_baseline(&t))
-            .filter(|_| gate)
+            .filter(|_| released)
     };
-    let (name, iname) = if gate {
+    let (name, iname) = if released {
         (GATE_BASELINE, IMPORT_GATE_BASELINE)
     } else {
-        ("a gate build's", "a gate build's")
+        ("a release build's", "a release build's")
     };
     let baseline = read(GATE_BASELINE);
     let empty = remeasured(|| measure(slean), |m| verdict_in(m, baseline, name))?;
@@ -139,12 +140,19 @@ pub fn check(slean: &Path, root: &Path) -> Result<String, String> {
         || measure_import(slean),
         |m| import_verdict(m, ibase, iname),
     )?;
-    Ok(format!("{empty}\n{import}"))
+    let files = match count_file_calls(slean) {
+        // (the full check's machine has `strace`, which `lake-plan-check --strace` needs too)
+        Err(e) if !released => {
+            format!("{e}: how often `import Lean` names a file isn't counted here")
+        }
+        calls => file_calls_verdict(calls?)?,
+    };
+    Ok(format!("{empty}\n{import}\n{files}"))
 }
 
 /// spec 004 FR2: a count over its allowance is measured once more, and only a second count over
-/// it fails the gate: one build's counts hold to about 1%, so a lone outlier is the box's, not
-/// the build's (Dec 14: a post-merge cycle's `import Lean` counted 2.150 G, and the
+/// it fails: one build's counts hold to about 1%, so a lone outlier is the box's, not
+/// the build's (Dec 14: an `import Lean` counted 2.150 G, and the
 /// same build counted 0.839 G when measured again at once).
 fn remeasured(
     measure: impl Fn() -> Result<u64, String>,
@@ -166,12 +174,12 @@ fn remeasured(
 /// The allowed growth of `import Lean` over main's count, in percent.
 pub const ALLOWED_IMPORT_PERCENT: f64 = 10.0;
 
-/// The `import Lean` baseline (spec 004 FR2), the gate build's like the empty file's.
+/// The `import Lean` baseline (spec 004 FR2), a release build's like the empty file's.
 pub const IMPORT_GATE_BASELINE: &str = "perf/import-gate.txt";
 
 /// spec 004 FR2: the fewest retired user-space instructions of `lean` on a file holding `import
 /// Lean` over 2 runs after a warm-up: the import path an empty file barely runs (the coordinator, Dec 12: a dladdr in perf-jit's 6113588a took it from 2.5 G to
-/// 25 G while the startup gate stayed green).
+/// 25 G while the empty file's count stayed).
 pub fn measure_import(slean: &Path) -> Result<u64, String> {
     let slean = &runnable(slean)?;
     let dir = std::env::temp_dir().join(format!("slean-import-{}", std::process::id()));
@@ -231,18 +239,66 @@ pub fn import_verdict(measured: u64, baseline: Option<u64>, name: &str) -> Resul
     }
 }
 
-/// The no-LTO `gate` profile's baseline (spec 004 FR18): the gates and the lander build without LTO.
+/// spec 004 FR2: the most calls that may name a file while `lean` imports `Lean`. The 2,420 modules are in one pack, and
+/// one listing of its directory says that none has a file of its own (spec 044 FR22). (Dec 23: each was opened
+/// six times, 15,168 calls in place of 673, a tenth of the import's time, which no count of user-space
+/// instructions shows.)
+pub const MAX_FILE_CALLS: usize = 1_500;
+
+/// How many system calls that name a file `lean` makes on a file holding `import Lean`.
+fn count_file_calls(slean: &Path) -> Result<usize, String> {
+    let slean = &runnable(slean)?;
+    let dir = std::env::temp_dir().join(format!("slean-file-calls-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    std::fs::write(dir.join("import.lean"), "import Lean\n").map_err(|e| e.to_string())?;
+    let (calls, args) = (
+        dir.join("calls.txt"),
+        ["-f", "-qq", "-e", "trace=%file", "-o"],
+    );
+    let o = std::process::Command::new("strace")
+        .args(args)
+        .args([&calls, slean, Path::new("import.lean")])
+        .current_dir(&dir)
+        .output()
+        .map_err(|e| format!("strace (the startup check needs it): {e}"))?;
+    if !o.status.success() {
+        let said = String::from_utf8_lossy(&o.stderr);
+        return Err(format!(
+            "startup: `strace {} import.lean` failed: {said}",
+            slean.display()
+        ));
+    }
+    let calls = std::fs::read_to_string(&calls).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_dir_all(&dir);
+    // (one that another thread's interrupts is on two lines, of which the second has the result)
+    Ok(calls.lines().filter(|l| l.contains(" = ")).count())
+}
+
+/// The verdict on [`count_file_calls`].
+pub fn file_calls_verdict(calls: usize) -> Result<String, String> {
+    let line = format!("startup: `import Lean` names a file to the system {calls} times");
+    match calls <= MAX_FILE_CALLS {
+        true => Ok(line),
+        false => Err(format!(
+            "{line}, more than {MAX_FILE_CALLS}: something looks for each module's own files. `strace -f -k -e trace=%file` shows who"
+        )),
+    }
+}
+
+/// An empty file's baseline, of a release build (spec 004 FR18): what users run.
 pub const GATE_BASELINE: &str = "perf/startup-gate.txt";
 
-/// Whether a toolchain's `lean` is a gate build, by the profile it was built with
-/// (`slean-profile.txt` in the toolchain, written by `cargo xtask slean`): the build the baselines
-/// are recorded with.
-pub fn gate_build(slean: &Path) -> bool {
-    slean
-        .parent()
-        .and_then(|b| b.parent())
-        .and_then(|tc| std::fs::read_to_string(tc.join("slean-profile.txt")).ok())
-        .is_some_and(|p| p.trim() == "gate")
+/// The profile that a toolchain's `lean` was built with (`slean-profile.txt` in the toolchain, written by `cargo xtask
+/// slean`): `release`, which is what users run and what the baselines are of, or `gate`, whose code differs.
+pub fn profile(slean: &Path) -> Option<String> {
+    let toolchain = slean.parent()?.parent()?;
+    let named = std::fs::read_to_string(toolchain.join("slean-profile.txt")).ok()?;
+    Some(named.trim().to_string())
+}
+
+/// Whether a toolchain's `lean` is built as a release is.
+pub fn release_build(slean: &Path) -> bool {
+    profile(slean).as_deref() == Some("release")
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -257,15 +313,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             PathBuf::from,
         );
     let writing = args.iter().any(|a| a == "--write" || a == "--write-import");
-    if writing && !gate_build(&slean) {
+    if writing && !release_build(&slean) {
         return Err(format!(
-            "startup: {} is not a gate build: the baselines are the gate profile's (`cargo xtask slean`'s default build, not --lto)",
+            "startup: {} is not a release build: the baselines are the ones of `cargo xtask slean --lto`",
             slean.display()
         ));
     }
     if args.iter().any(|a| a == "--write-import") {
         // spec 004 FR2: records the `import Lean` count alone (the empty file's
-        // baseline is the gate's cap, re-recorded only by its owners' decision).
+        // is recorded by itself).
         let n = measure_import(&slean)?;
         let head = std::process::Command::new("git")
             .args(["rev-parse", "--short=8", "HEAD"])
@@ -280,7 +336,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::write(
             &path,
             format!(
-                "{n} retired user-space instructions of `lean` on `import Lean` by itself at {head} (cargo xtask startup --write-import; the landing gate allows +{ALLOWED_IMPORT_PERCENT}%)\n"
+                "{n} retired user-space instructions of `lean` on `import Lean` by itself at {head} (cargo xtask startup --write-import; the full check allows +{ALLOWED_IMPORT_PERCENT}%)\n"
             ),
         )
         .map_err(|e| e.to_string())?;
@@ -306,7 +362,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         std::fs::write(
             &path,
             format!(
-                "{n} retired user-space instructions of `lean` on an empty file at {head} (cargo xtask startup --write; the landing gate allows +{ALLOWED_PERCENT}%)\n"
+                "{n} retired user-space instructions of `lean` on an empty file at {head} (cargo xtask startup --write; the full check allows +{ALLOWED_PERCENT}%)\n"
             ),
         )
         .map_err(|e| e.to_string())?;
@@ -344,7 +400,7 @@ mod tests {
         );
     }
 
-    /// spec 004 FR2: the landing gate fails when `lean` on an empty file retires more than 5%
+    /// spec 004 FR2: the check fails when `lean` on an empty file retires more than 5%
     /// over main's recorded count; without a baseline it only reports.
     #[test]
     fn startup_over_five_percent_fails_the_gate() {
@@ -358,7 +414,14 @@ mod tests {
         assert!(verdict(11_330_000_000, None).is_ok());
     }
 
-    /// spec 004 FR2: an `import Lean` more than 10% over main's count fails the gate (the
+    /// spec 004 FR2: an import that asks for each module's own files fails the check.
+    #[test]
+    fn an_import_that_looks_for_each_module_fails_the_check() {
+        assert!(file_calls_verdict(673).is_ok());
+        assert!(file_calls_verdict(15_168).is_err());
+    }
+
+    /// spec 004 FR2: an `import Lean` more than 10% over main's count fails (the
     /// 2.5 G -> 25 G dladdr regression); within it, or without a baseline, it reports.
     #[test]
     fn an_import_regression_fails_the_gate() {

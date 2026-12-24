@@ -1,7 +1,7 @@
 //! Tests of lean-obj's checked core (SAFETY.md section 3), on slean-rt alone.
 
 // The runtime functions on the safe API, whose C entries the inline arithmetic calls.
-use lean_obj::{LArray, LString, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use slean_rt_full as _;
 
 // Init is not linked: the runtime's panic path needs this symbol.
@@ -723,4 +723,45 @@ fn a_number_below_zero_is_no_u64() {
     for n in [0, 1, 1 << 63, u64::MAX] {
         assert_eq!(Nat::from_u64(n).to_u64(), Some(n));
     }
+}
+
+/// spec 016: `Nat.add` promotes past the small range exactly as `lean_nat_add` does (2^63 − 1 + 1 and 2^64 − 1 + 1).
+#[test]
+fn a_sum_past_the_small_range_is_a_big_number() {
+    let one = Nat::from_u64(1);
+    let small = Nat::from_u64((1 << 63) - 1).add(&one);
+    assert_eq!(small.to_u64(), Some(1 << 63));
+    let past = Nat::from_u64(u64::MAX).add(&one);
+    assert_eq!(past.to_u64(), None);
+    assert_eq!(
+        past.add(&Nat::from_u64(0)).to_string(),
+        "18446744073709551616"
+    );
+    assert_eq!(Nat::from_u64(2).add(&Nat::from_u64(3)).to_u64(), Some(5));
+}
+
+/// spec 016: `Nat.mul`, `Nat.shiftRight`, `Nat.div`, `Nat.mod` and `Int.ofNat` past the small range and by zero: a quotient by
+/// zero is zero, a remainder the dividend.
+#[test]
+fn products_shifts_and_quotients_past_the_small_range() {
+    let n = Nat::from_u64;
+    let big = n(1 << 32).mul(&n(1 << 32));
+    assert_eq!(big.to_string(), "18446744073709551616");
+    assert_eq!(big.shiftr(&n(32)).to_u64(), Some(1 << 32));
+    assert_eq!(big.shiftr(&n(200)).to_u64(), Some(0));
+    assert_eq!(n(5).to_int().to_i64(), Some(5));
+    assert_eq!(big.to_int().to_i64(), None);
+    for (a, b, quotient, rest) in [
+        (n(7), n(0), 0, 7),
+        (n(17), n(5), 3, 2),
+        (big.clone(), n(1 << 32), 1 << 32, 0),
+        (big.clone(), n(3), 6_148_914_691_236_517_205, 1),
+        (n(5), big.clone(), 0, 5),
+        (big.clone(), big.clone(), 1, 0),
+    ] {
+        assert_eq!(a.div(&b).to_u64(), Some(quotient), "{a} / {b}");
+        assert_eq!(a.modulo(&b).to_u64(), Some(rest), "{a} % {b}");
+    }
+    assert_eq!(big.div(&n(0)).to_u64(), Some(0));
+    assert_eq!(big.modulo(&n(0)).to_string(), "18446744073709551616");
 }

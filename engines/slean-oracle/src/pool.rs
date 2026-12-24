@@ -1,8 +1,9 @@
 //! Running jobs on all cores: the most expensive first, serial jobs after the parallel ones,
 //! with a progress line on stderr.
 
-use std::sync::Mutex;
+use std::collections::VecDeque;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 pub struct Job<T> {
@@ -11,10 +12,40 @@ pub struct Job<T> {
     pub cost: f64,
     /// Runs alone, after every parallel job.
     pub serial: bool,
+    /// Takes minutes, in which it mostly waits for processes of its own, and holds memory all the while: as many of
+    /// these run beside the others as the memory has room for ([`long_at_once`]).
+    pub long: bool,
 }
 
-/// Runs `f` on every job with `jobs` threads and returns the results in the order of the
-/// input. `label` names the work in the progress lines.
+/// What one [`Job::long`] holds at most, in GiB: a language server, a worker for each file open in it, and the
+/// commands that run beside them ([`crate::rebuilds`]).
+const LONG_GIB: u64 = 7;
+
+/// How many [`Job::long`] run at once: what fits into three quarters of the memory that's free now.
+fn long_at_once() -> usize {
+    let free = slean_base::mem::available() >> 30;
+    (free * 3 / 4 / LONG_GIB).max(1) as usize
+}
+
+/// The jobs that haven't begun, by their places in the input, and how many long ones run.
+struct Waiting {
+    long: VecDeque<usize>,
+    short: VecDeque<usize>,
+    long_running: usize,
+}
+
+/// The place of a long job that runs, given up at its end (one that panics gives it up too: a thread may wait for it).
+struct Place<'a>(&'a Mutex<Waiting>, &'a Condvar);
+
+impl Drop for Place<'_> {
+    fn drop(&mut self) {
+        self.0.lock().unwrap().long_running -= 1;
+        self.1.notify_all();
+    }
+}
+
+/// Runs `f` on every job with `threads` threads, the long ones on threads beside these, and returns the results in the
+/// order of the input. `label` names the work in the progress lines.
 pub fn run<T: Sync, R: Send>(
     label: &str,
     jobs_in: Vec<Job<T>>,
@@ -31,7 +62,6 @@ pub fn run<T: Sync, R: Send>(
     });
     let serial: Vec<usize> = (0..n).filter(|&i| jobs_in[i].serial).collect();
     let results: Mutex<Vec<Option<R>>> = Mutex::new((0..n).map(|_| None).collect());
-    let next = AtomicUsize::new(0);
     let done = AtomicUsize::new(0);
     let start = Instant::now();
     let last_report = Mutex::new(Instant::now());
@@ -46,16 +76,39 @@ pub fn run<T: Sync, R: Send>(
             );
         }
     };
-    let threads = threads.max(1).min(order.len().max(1));
+    let (long, short): (VecDeque<usize>, VecDeque<usize>) =
+        order.iter().partition(|&&i| jobs_in[i].long);
+    let most = long_at_once().min(long.len());
+    let threads = threads.max(1).min(short.len()) + most;
+    let waiting = Mutex::new(Waiting {
+        long,
+        short,
+        long_running: 0,
+    });
+    let ended = Condvar::new();
+    let next = || {
+        let mut w = waiting.lock().unwrap();
+        loop {
+            if w.long_running < most
+                && let Some(i) = w.long.pop_front()
+            {
+                w.long_running += 1;
+                return Some(i);
+            }
+            if let Some(i) = w.short.pop_front() {
+                return Some(i);
+            }
+            if w.long.is_empty() {
+                return None;
+            }
+            w = ended.wait(w).unwrap();
+        }
+    };
     std::thread::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| {
-                loop {
-                    let k = next.fetch_add(1, Ordering::SeqCst);
-                    if k >= order.len() {
-                        break;
-                    }
-                    let i = order[k];
+                while let Some(i) = next() {
+                    let _place = jobs_in[i].long.then(|| Place(&waiting, &ended));
                     let r = f(&jobs_in[i].item);
                     results.lock().unwrap()[i] = Some(r);
                     done.fetch_add(1, Ordering::SeqCst);
@@ -92,6 +145,7 @@ mod tests {
                 item: i,
                 cost: (i % 7) as f64,
                 serial: i % 10 == 0,
+                long: i % 9 == 0,
             })
             .collect();
         let r = run("test", jobs, 8, |&i| i * 2);

@@ -71,7 +71,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-cadical` | CaDiCaL's C++ API (cadical-sys), the C entries of Lean's CaDiCaL bindings on Lean's external objects, and libc's memory streams (bv_decide in process) |
 | `slean-kernel` | the NbE kernel's arenas (`nbe::arena`): the unchecked reads of its value, memo and environment arenas, whose ids only the arenas make |
 | `slean-olean` | files' leases and mappings, and on Windows the call that tells one file from another; the NDJSON reader's SSE4.1 number reads (`digits`) |
-| `slean-os` | what only the operating system can say, as plain numbers, for the crates that hold no `unsafe`: the bounds of the calling thread's stack, whether there is room for one more, and whether a variable is set |
+| `slean-os` | what only the operating system can say, as plain numbers, for the crates that hold no `unsafe`: the bounds of the calling thread's stack, whether there is room for one more, and whether a variable is set; and the objects that the loader has (`objects`): where each lies, what it defines and calls, read in its own tables while it is held, and the loader's own calls |
 | `slean-start` | the tools of a Windows toolchain, which start its `lean.exe` (spec 035 FR38): Win32's process, console and job calls |
 <!-- tier1-crates:end -->
 
@@ -131,12 +131,12 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 - `cargo xtask unsafe-report` on the scoreboard, per crate. A tier-1 count can only grow with review. Legacy ports count as tier 1 until rewritten, with a deadline.
 - An xtask lint checks that FFI glue files contain only macro invocations.
 - Miri and property tests on the core, with slean-rt alone (Miri can't run compiled Lean). Random object graphs check balanced reference counts and no leaks.
-- The runtime's debug mode on every landed batch, being built now:
+- The runtime's debug mode on every landing (`cargo xtask full-check`: one in fifteen of Lean's tests):
   - freed blocks are poisoned and quarantined, which also catches Rust heap bugs, since slean-rt is the allocator
   - every reference-count operation is checked
   - double frees and writes after free are detected
   - known blind spots: JIT-inlined reference counts, and reads of freed fields that touch no count
-- An AddressSanitizer build of slean, nightly, with the debug mode telling ASan about freed blocks.
+- An AddressSanitizer build of slean, with the debug mode telling ASan about freed blocks: all of Lean's tests with it before a release (`cargo xtask full-check --release`).
 
 ## 6. Plan and cost (as planned on Dec 8)
 

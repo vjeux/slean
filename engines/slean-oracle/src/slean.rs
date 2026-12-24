@@ -18,6 +18,7 @@
 //! everything (it prints that it implements nothing and exits with code 2).
 
 use crate::hash::{self, H};
+use crate::toolchain::CRASHES;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug)]
@@ -46,11 +47,12 @@ pub struct Slean {
 pub const DECLINED: i32 = 2;
 
 /// The SLEAN_* variables of the oracle's own environment that configure slean: all of them
-/// but the oracle's own (`SLEAN_ORACLE_DIR`) and the one it sets per process (`SLEAN_INTERNAL_TRACE`).
+/// but the oracle's own (`SLEAN_ORACLE_DIR`), the one it sets per process (`SLEAN_INTERNAL_TRACE`) and [`CRASHES`].
 pub fn inherited_slean_vars() -> Vec<(String, String)> {
     let mut v: Vec<(String, String)> = std::env::vars()
         .filter(|(k, _)| {
-            k.starts_with("SLEAN_") && k != "SLEAN_ORACLE_DIR" && k != "SLEAN_INTERNAL_TRACE"
+            let own = ["SLEAN_ORACLE_DIR", "SLEAN_INTERNAL_TRACE", CRASHES];
+            k.starts_with("SLEAN_") && !own.contains(&&**k)
         })
         .collect();
     v.sort();
@@ -89,8 +91,8 @@ impl Slean {
         if let Some(l) = &lake {
             parts.push(("lake", hash::file(l)?));
         }
-        // Its library too: the same `lean` without one fails every test (Dec 22, a toolchain built with
-        // `--no-core`), and with it those failures were given back.
+        // Its library too: the same `lean` without one fails every test (Dec 22, a toolchain that had none), and with it
+        // those failures were given back.
         let library = bin.ancestors().nth(2).map(|tc| tc.join(CORE_PACK));
         if let Some(l) = library.filter(|p| p.is_file()) {
             parts.push(("library", hash::file(&l)?));

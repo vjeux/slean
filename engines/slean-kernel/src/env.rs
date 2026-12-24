@@ -233,7 +233,7 @@ mod tests {
             panic!("three are not fewer than three");
         };
         assert_eq!((e.decl, e.name.as_str()), (2, "c"));
-        assert_eq!(e.error.failure, crate::error::Failure::Decline);
+        assert_eq!(e.error.failure(), crate::error::Failure::Decline);
         assert_eq!(place(OWNED as usize - 1), OWNED - 1);
         for past in [OWNED as usize, 1 << 32] {
             std::panic::catch_unwind(|| place(past)).expect_err("no place");

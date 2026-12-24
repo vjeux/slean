@@ -2340,7 +2340,7 @@ pub fn eval_rec_call(
                                 });
                                 let remaining =
                                     crate::tactic::elab::tactic::basic::exports::tactic_run(t, goal, tac.into_obj())?;
-                                for _ in remaining.iter() {
+                                if remaining.iter().next().is_some() {
                                     return crate::sym::elab::pre_definition::util::throw(
                                         t.inner_mut(),
                                         of_str("goal not solved"),

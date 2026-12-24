@@ -110,8 +110,6 @@ pub fn init_fn_impure_sig_ext() -> Result<Obj, IoError> {
     )
 }
 
-names! { IMPURE_EXT = "Lean.Compiler.LCNF.impureExt"; }
-
 lean_obj::import! {
     /// `replayFn phase` (its type argument erased): the closure the compiled code builds.
     pap fn replay_fn_pap(t: Obj, phase: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_replayFn___boxed" / 6;

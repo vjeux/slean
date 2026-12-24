@@ -49,8 +49,6 @@ fn default_bv_decide_config() -> BVDecideConfig {
     )
 }
 
-/// `({} : Grind.Config)`: `Grind.mkDefaultParams {}`'s configuration.
-
 fn core<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut CoreM<'b> {
     t.inner_mut().inner_mut().inner_mut()
 }

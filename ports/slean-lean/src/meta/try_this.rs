@@ -15,22 +15,27 @@ use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::try_this::{Suggestion, SuggestionText, SuggestionTextView};
 use lean_types::lean::syntax::Range;
 
-fn usize_of(n: &Nat) -> usize {
-    n.to_u64().unwrap_or(u64::MAX) as usize
-}
-
-/// `getIndentAndColumn map range`: the indentation of the line `range` starts on and the
-/// column it starts at, in bytes.
-pub fn get_indent_and_column(map: &FileMap, range: &Range) -> (usize, usize) {
+/// `getIndentAndColumn map range`: the indentation of the line `range` starts on and the column it starts at, in bytes.
+/// `range` may be of another text than the file's, which a metaprogram has parsed: where it starts at no character of the file,
+/// `pos!` says so and the line is the file's first, but the column is `range`'s own.
+pub fn get_indent_and_column(map: &FileMap, range: &Range) -> (Nat, Nat) {
     use lean_types::init::prelude::PosRawApi as _;
-    let src = map.source().as_str();
-    let rs = usize_of(range.start().byte_idx()).min(src.len());
-    let start = src[..rs].rfind('\n').map(|i| i + 1).unwrap_or(0);
-    let body = src[start..rs]
-        .find(|c: char| c != ' ')
-        .map(|i| start + i)
-        .unwrap_or(rs);
-    (body - start, rs - start)
+    let src = map.source();
+    let at = slean_init::core_data::init::data::string::basic::string_pos_bang(
+        src.clone(),
+        range.start(),
+    );
+    let before = src
+        .as_str()
+        .get(..at.offset().byte_idx().saturating_usize());
+    let before = before.expect("a position that `pos!` gave");
+    let start = before.rfind('\n').map_or(0, |i| i + 1);
+    let line = &before[start..];
+    let indent = line.find(|c: char| c != ' ').unwrap_or(line.len());
+    (
+        Nat::small(indent),
+        range.start().byte_idx().sub(&Nat::small(start)),
+    )
 }
 
 /// `getInputWidth o`.
@@ -70,13 +75,7 @@ pub fn process_edit(m: &mut CoreM<'_>, s: &Suggestion, range: &Range) -> CoreRes
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let map = m.ctx().to_cold().file_map().clone();
     let (indent, column) = get_indent_and_column(&map, range);
-    let new_text = pretty_extra(
-        m,
-        s.suggestion(),
-        None,
-        Nat::small(indent),
-        Nat::small(column),
-    )?;
+    let new_text = pretty_extra(m, s.suggestion(), None, indent, column)?;
     let lsp_range = crate::data::data::lsp_utf16::utf8_range_to_lsp_range(map, range.clone());
     Ok(TextEdit::mk(
         lsp_range,

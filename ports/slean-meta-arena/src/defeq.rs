@@ -91,6 +91,7 @@ pub(crate) fn check_point<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
 ) -> R<bool> {
+    chk.ctx.charge_heartbeats(crate::beats::CHECKPOINT);
     // `checkpointDefEq` empties the transient cache and isolates newly postponed level constraints.
     chk.ctx.mctx_mut().def_eq_trans.empty();
     let saved_postponed = chk.ctx.mctx_mut().take_postponed();
@@ -172,12 +173,16 @@ fn full_reduction(mut cfg: Config) -> Config {
 /// `unfoldDefinition? e`.
 pub fn unfold_definition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     use crate::ctx::Delta;
-    Ok(match C::delta(chk, e)? {
+    let next = match C::delta(chk, e)? {
         // The context's `unfoldDefinition?` (its `deltaBetaDefinition`, smart unfolding): the
         // result as it is, beta-reduced once already (a `fun` an argument brings stays applied).
         Delta::To(next) => Some(next),
         Delta::Stop => None,
-    })
+    };
+    if next.is_some() {
+        chk.ctx.charge_heartbeats(crate::beats::UNFOLD);
+    }
+    Ok(next)
 }
 
 /// `whnfCore e`
@@ -413,9 +418,12 @@ fn eta_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
 }
 
 /// Lean's `==` on terms: structural, metadata included, binder names and infos aside
-/// (`Expr.eqv`). Like C++ `expr_eq_fn`, pairs are recorded only once the comparison is past its
-/// first steps (most comparisons stop at once).
+/// (`Expr.eqv`). Most comparisons are over within a few steps. One that isn't asks for the terms' keys
+/// ([`crate::eqv_key_of`]), which are the same exactly where the terms are equal, and which a term
+/// keeps: two chains `2 * (2 * …)` with another end are told apart without a walk to it, as in Lean,
+/// which asks their hashes first.
 pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
+    /// Whether the first steps show that they're equal.
     fn go<C: ArenaCtx>(
         chk: &Checker<'_, C>,
         a: ExprId,
@@ -429,28 +437,26 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
         if na.kind() != nb.kind()
             || na.flags() != nb.flags()
             || na.loose_bvar_range() != nb.loose_bvar_range()
+            // Without parts it's uniquely hash-consed, with no ignored metadata or binder fields: as `a != b`,
+            // the terms differ.
+            || na.kind().is_leaf()
+            || seen.past_first_parts()
         {
             return false;
         }
+        if !seen.first((a, b)) {
+            return true;
+        }
         match (na.shape(), nb.shape()) {
             (Shape::App(f1, a1), Shape::App(f2, a2)) => {
-                if !seen.first((a, b)) {
-                    return true;
-                }
                 (f1 == f2 || go(chk, f1, f2, seen)) && (a1 == a2 || go(chk, a1, a2, seen))
             }
             (Shape::Lam(t1, b1), Shape::Lam(t2, b2)) | (Shape::Pi(t1, b1), Shape::Pi(t2, b2)) => {
-                if !seen.first((a, b)) {
-                    return true;
-                }
                 (t1 == t2 || go(chk, t1, t2, seen)) && (b1 == b2 || go(chk, b1, b2, seen))
             }
             (Shape::Let(t1, v1), Shape::Let(t2, v2)) => {
                 if chk.st.let_nondep(a) != chk.st.let_nondep(b) {
                     return false;
-                }
-                if !seen.first((a, b)) {
-                    return true;
                 }
                 let (b1, b2) = (chk.st.let_body(a), chk.st.let_body(b));
                 (t1 == t2 || go(chk, t1, t2, seen))
@@ -458,30 +464,23 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
                     && (b1 == b2 || go(chk, b1, b2, seen))
             }
             (Shape::MData(m1, x1), Shape::MData(m2, x2)) => {
-                if !seen.first((a, b)) {
-                    return true;
-                }
                 (x1 == x2 || go(chk, x1, x2, seen)) && (m1 == m2 || C::mdata_eq(chk, m1, m2))
             }
             (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
                 if i1 != i2 || chk.st.proj_struct(a) != chk.st.proj_struct(b) {
                     return false;
                 }
-                if !seen.first((a, b)) {
-                    return true;
-                }
                 x1 == x2 || go(chk, x1, x2, seen)
             }
-            // All remaining kinds (`BVar`, `FVar`, `MVar`, `Sort`, `Const`, `NatSmall`, `NatBig`,
-            // `Str`) are uniquely hash-consed with no ignored metadata/binder fields, so `a != b`
-            // guarantees structural inequality without touching `seen`.
             _ => false,
         }
     }
     if t == s {
         return true;
     }
-    go(chk, t, s, &mut Seen::default())
+    let mut seen = Seen::default();
+    go(chk, t, s, &mut seen)
+        || seen.past_first_parts() && crate::eqv_key_of(chk, t) == crate::eqv_key_of(chk, s)
 }
 
 /// `isDefEqQuick t s`
@@ -845,6 +844,7 @@ fn is_expr_def_eq_expensive<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<bool> {
+    chk.ctx.charge_heartbeats(crate::beats::UNIFY_EXPENSIVE);
     when_undef!(is_def_eq_eta(chk, t, s)?);
     when_undef!(is_def_eq_eta(chk, s, t)?);
     if is_def_eq_proj(chk, t, s)? {
@@ -2148,5 +2148,71 @@ fn unfold_non_proj_fn_def_eq<C: ArenaCtx>(
             |chk, t2| Ok(LB::of(is_expr_def_eq_aux(chk, t2, s)?)),
         ),
         _ => unfold_reducible_def_eq(chk, ti, si, t, s),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_ctx::with_test_checker;
+    use slean_term::{BinderInfo, KVMap, LevelsId};
+
+    /// The terms `f e`, `f (f e)`, … up to `n` times `f`.
+    fn chain(
+        chk: &mut Checker<'_, impl ArenaCtx>,
+        f: ExprId,
+        mut e: ExprId,
+        n: usize,
+    ) -> Vec<ExprId> {
+        let longer = |_| {
+            e = chk.st.mk_app(f, e);
+            e
+        };
+        (0..n).map(longer).collect()
+    }
+
+    /// spec 001 FR5: two chains with another end are told apart by their keys at every length, not by a walk to the
+    /// end; and large terms that are equal but for the names of bound variables are equal.
+    #[test]
+    fn a_comparison_past_its_first_steps_asks_the_keys() {
+        const N: usize = 1000;
+        with_test_checker(|chk| {
+            let ty_name = chk.st.mk_name_from_dotted("T");
+            let ty = chk.st.mk_const(ty_name, LevelsId::EMPTY);
+            let [t, u, f] = ["t", "u", "f"].map(|n| {
+                let n = chk.st.mk_name_from_dotted(n);
+                chk.st.mk_const(n, LevelsId::EMPTY)
+            });
+            let (ts, us) = (chain(chk, f, t, N), chain(chk, f, u, N));
+            for (&a, &b) in ts.iter().zip(&us) {
+                assert!(!eqv(chk, a, b));
+            }
+            // Each term of the two chains got its key once.
+            assert_eq!(chk.st.eqv_memo().len(), 2 * N);
+
+            // A bound variable's name in every kind of term with parts, under a long chain.
+            let m = chk.st.intern_mdata(KVMap(Vec::new()));
+            let d = BinderInfo::Default;
+            let mut long = |kind: usize, x: &str| {
+                let x = chk.st.mk_name_from_dotted(x);
+                let lam = chk.st.mk_lam(x, ty, t, d);
+                let e = match kind {
+                    0 => lam,
+                    1 => chk.st.mk_pi(x, ty, ty, d),
+                    2 => chk.st.mk_let(x, ty, t, t, false),
+                    3 => chk.st.mk_let(x, ty, t, t, true),
+                    4 => chk.st.mk_mdata(m, lam),
+                    _ => chk.st.mk_proj(ty_name, 0, lam),
+                };
+                chain(chk, f, e, N)[N - 1]
+            };
+            let terms: Vec<_> = (0..6).map(|k| (long(k, "x"), long(k, "y"))).collect();
+            for (i, &(x, _)) in terms.iter().enumerate() {
+                for (j, &(_, y)) in terms.iter().enumerate() {
+                    assert_ne!(x, y);
+                    assert_eq!(eqv(chk, x, y), i == j, "kinds {i} and {j}");
+                }
+            }
+        });
     }
 }

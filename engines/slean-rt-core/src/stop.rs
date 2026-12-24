@@ -362,39 +362,16 @@ pub(crate) fn in_system_code(pc: usize) -> bool {
         .any(|[from, to]| from.load(Ordering::Relaxed) <= pc && pc < to.load(Ordering::Relaxed))
 }
 
-/// Notes [`SYSTEM_CODE`].
+/// Notes [`SYSTEM_CODE`]: the code of all but the process's program and the object with this one.
 #[cfg(target_os = "linux")]
 fn note_system_code() {
-    unsafe extern "C" fn note(
-        info: *mut libc::dl_phdr_info,
-        _: usize,
-        n: *mut core::ffi::c_void,
-    ) -> core::ffi::c_int {
-        // SAFETY: the C library's description of a loaded object, valid during the call; `n` is the
-        // count below.
-        unsafe {
-            let (info, n) = (&*info, &mut *(n as *mut usize));
-            // the program itself has no name
-            if info.dlpi_name.is_null() || *info.dlpi_name == 0 {
-                return 0;
-            }
-            for i in 0..usize::from(info.dlpi_phnum) {
-                let part = &*info.dlpi_phdr.add(i);
-                if part.p_type == libc::PT_LOAD && part.p_flags & libc::PF_X != 0 {
-                    let from = info.dlpi_addr as usize + part.p_vaddr as usize;
-                    if let Some(slot) = SYSTEM_CODE.get(*n) {
-                        slot[0].store(from, Ordering::Relaxed);
-                        slot[1].store(from + part.p_memsz as usize, Ordering::Relaxed);
-                        *n += 1;
-                    }
-                }
-            }
-        }
-        0
+    let here = note_system_code as *const () as usize;
+    let others = slean_os::objects::objects().into_iter().skip(1);
+    let code = others.filter(|o| !o.has(here)).flat_map(|o| o.code);
+    for ([from, to], part) in SYSTEM_CODE.iter().zip(code) {
+        from.store(part.start, Ordering::Relaxed);
+        to.store(part.end, Ordering::Relaxed);
     }
-    let mut n = 0usize;
-    // SAFETY: `note` has the callback's signature and `n` outlives the call.
-    unsafe { libc::dl_iterate_phdr(Some(note), (&raw mut n).cast()) };
 }
 
 /// Sets up a process that will run sessions, before it runs one.

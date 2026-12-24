@@ -21,6 +21,25 @@ engines/slean-os/src/lib.rs	stack	libc::pthread_get_stackaddr_np	process	threads
 engines/slean-os/src/lib.rs	stack	libc::pthread_get_stacksize_np	process	threads are the process's: the calling thread's own
 engines/slean-os/src/lib.rs	stack	libc::pthread_getattr_np	process	threads are the process's: the calling thread's own
 engines/slean-os/src/lib.rs	stack	libc::pthread_self	process	threads are the process's: the calling thread's own
+engines/slean-os/src/lib.rs	flush_stdout	extern "C" fn __acrt_iob_func	process	the C library's own `stdout`
+engines/slean-os/src/lib.rs	flush_stdout	extern "C" static stdout	process	the C library's own `stdout`
+engines/slean-os/src/lib.rs	flush_stdout	libc::fflush	session	stdout: the process's stream, before the error that ends a program is said (`lean --run`, no session)
+engines/slean-os/src/objects.rs	all	libc::_dyld_get_image_header	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	all	libc::_dyld_get_image_name	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	all	libc::_dyld_get_image_vmaddr_slide	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	all	libc::_dyld_image_count	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	base_of	libc::dlinfo	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	came_with_this	libc::getauxval	process	where the kernel's own library is
+engines/slean-os/src/objects.rs	changes_so_far	extern "C" fn _dyld_register_func_for_add_image	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	changes_so_far	extern "C" fn _dyld_register_func_for_remove_image	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	close	libc::dlclose	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	elf::each	libc::dl_iterate_phdr	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	find_in	libc::dlsym	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	first	libc::dlsym	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	last_error	libc::dlerror	process	the calling thread's own
+engines/slean-os/src/objects.rs	open	libc::dlopen	process	a library that a program names, loaded where no other session is (FR41)
+engines/slean-os/src/objects.rs	open_named	libc::dlopen	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
+engines/slean-os/src/objects.rs	own_handle	libc::dlopen	process	the libraries of the process, which no session loads (FR12): asked, or held while they are
 engines/slean-rt-core/src/alloc.rs	-	extern "C" fn _aligned_free	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	-	extern "C" fn _aligned_malloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
 engines/slean-rt-core/src/alloc.rs	RustAlloc::alloc_zeroed	libc::calloc	process	the allocator: one heap for every session's objects and Rust's blocks (spec 010)
@@ -110,7 +129,6 @@ engines/slean-rt-core/src/object.rs	symbol_line	libc::free	process	a panic's bac
 engines/slean-rt-core/src/object.rs	raw_stderr	std::io::stderr	session	stderr: the process's, written when no session is bound or it captured none (a session's own otherwise: `session::write_stderr`, FR7)
 engines/slean-rt-core/src/os.rs	-	extern "C" fn _errno	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/os.rs	-	extern "C" fn mkostemp	process	a new file or directory in the temporary directory, by absolute path
-engines/slean-rt-core/src/os.rs	lookup_process_symbol	libc::dlsym	process	the process's symbols, every session's
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::close	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe2	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
@@ -172,7 +190,6 @@ engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::sigaction	process
 engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::write	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::abort	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::write	process	a stack overflow ends the process, as Lean's runtime does
-engines/slean-rt-core/src/startup.rs	consume_io_result	libc::abort	process	the pristine phase: an initializer's uncaught exception aborts the process, as Lean's does
 engines/slean-rt-core/src/string.rs	lean_mk_ascii_string_unchecked	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/string.rs	lean_mk_string	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/uv/dns.rs	translate_eai	std::process::abort	process	a broken invariant of the runtime ends the process, as Lean's does
@@ -338,7 +355,6 @@ engines/slean-rt-core/src/session.rs	Session::last_words	libc::fileno	session	st
 engines/slean-rt-core/src/session.rs	Session::last_words	libc::write	session	stderr: a stopped session's last words, its own stream's (FR10)
 engines/slean-rt-core/src/session.rs	Session::capture	libc::setvbuf	session	stderr: the session's own stream, unbuffered as C's is (FR7)
 engines/slean-rt-core/src/stop.rs	exit	*	process	the process's own exit once a session was stopped, no session bound (FR10)
-engines/slean-rt-core/src/stop.rs	note_system_code	libc::dl_iterate_phdr	process	the pristine phase: where the system's libraries lie, noted once before any session (FR10)
 engines/slean-rt-core/src/stop.rs	stay	*	process	threads are the process's: the calling thread stays where it is for good (FR10)
 engines/slean-rt-core/src/stop.rs	watch	*	process	the process ends when what a stopped session holds is waited for (FR42)
 engines/slean-rt-core/src/open_files.rs	*	*	session	exit: an ended session lets go of what it has open, each descriptor pointed at /dev/null (FR46)

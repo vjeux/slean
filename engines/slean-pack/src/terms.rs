@@ -1171,7 +1171,6 @@ mod tests {
             }
         }
         b.give_back();
-        drop(b);
         store.freeze()
     }
 

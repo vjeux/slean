@@ -119,21 +119,16 @@ pub fn equivalent_with(
             return Err(differ("their imports".into()));
         }
     }
-    for (what, xs, ys) in [
-        ("declaration names", &a.const_names, &b.const_names),
-        (
-            "auxiliary names",
-            &a.extra_const_names,
-            &b.extra_const_names,
-        ),
-    ] {
-        if xs.len() != ys.len() || !cmp.all_same(xs, ys)? {
-            return Err(differ(format!(
-                "their {what}{}",
-                names_apart(reference, slean, xs, ys)
-            )));
-        }
+    let mut names = |xs: &[Ptr], ys: &[Ptr]| -> Result<Option<String>> {
+        let same = xs.len() == ys.len() && cmp.all_same(xs, ys)?;
+        Ok((!same).then(|| names_apart(reference, slean, xs, ys)))
+    };
+    if let Some(why) = names(&a.const_names, &b.const_names)? {
+        return Err(differ(format!("their declaration names{why}")));
     }
+    // (Other helper functions of its compiled code. The rest is compared all the same, and what differs is said: else such a
+    // difference, once it's known, would hide every other of that module.)
+    let helpers = names(&a.extra_const_names, &b.extra_const_names)?;
     if a.constants.len() != b.constants.len() {
         return Err(differ("their declaration counts".into()));
     }
@@ -232,6 +227,7 @@ pub fn equivalent_with(
     if a.entries.len() != b.entries.len() {
         return Err(differ("their extensions".into()));
     }
+    let mut apart = Vec::new();
     for (&(nx, ex), &(ny, ey)) in a.entries.iter().zip(&b.entries) {
         if !cmp.same(nx, ny)? {
             let names = |img: &Image, es: &[(_, _)]| -> Vec<String> {
@@ -253,55 +249,75 @@ pub fn equivalent_with(
             continue;
         }
         let ext = reference.name_string(nx)?;
-        let renamed = match ext.as_str() {
-            e if UNIQ_RENAMED[..2].contains(&e) => Some(Renamed::Lcnf),
-            e if e == UNIQ_RENAMED[2] => Some(Renamed::Plain),
-            e if e == UNIQ_RENAMED[3] => Some(Renamed::Wide),
-            e if MCTX_RENAMED.contains(&e) => Some(Renamed::Mctx),
-            _ => None,
-        };
-        if let Some(how) = renamed {
-            if let Some((i, why)) = uniq_mismatch(reference, slean, ex, ey, how)? {
-                let why = if why.is_empty() {
-                    why
-                } else {
-                    format!("; {why}")
-                };
-                return Err(differ(format!(
-                    "the entries of {ext}{}{why}",
-                    entry_at(reference, slean, ex, ey, i)
-                )));
+        match entries_apart(&mut cmp, &ext, ex, ey, ir, &mut out)? {
+            None => {}
+            Some(why) if helpers.is_none() => {
+                return Err(differ(format!("the entries of {ext}{why}")));
             }
-            out.uniq_renamed.push(ext);
-            continue;
+            Some(_) => apart.push(ext),
         }
-        if UNORDERED.contains(&ext.as_str()) {
-            if !same_as_multisets(reference, slean, ex, ey)? {
-                return Err(differ(format!(
-                    "the entries of {ext}{}",
-                    multisets_apart(reference, slean, ex, ey)
-                )));
-            }
-            out.reordered.push(ext);
-            continue;
-        }
-        if ext == IR_DECLS && ir(reference, slean) {
-            out.uniq_renamed.push(ext);
-            continue;
-        }
-        if ext == EXPORTED_AXIOMS {
-            fewer_axioms(&mut cmp, ex, ey, &mut out)?;
-            continue;
-        }
-        if !same_up_to_renaming(reference, slean, ex, ey)? {
-            return Err(differ(format!(
-                "the entries of {ext}{}",
-                first_unequal(reference, slean, ex, ey)
-            )));
-        }
-        out.uniq_renamed.push(ext);
     }
-    Ok(out)
+    let Some(helpers) = helpers else {
+        return Ok(out);
+    };
+    let entries = match &apart[..] {
+        [] => String::new(),
+        apart => format!(", and the entries of {}", apart.join(", ")),
+    };
+    Err(differ(format!("their auxiliary names{helpers}{entries}")))
+}
+
+/// How the entries `ex` and `ey` of the extension `ext` differ but for what an equivalence allows, which `out` gets: `None`
+/// if they don't.
+fn entries_apart(
+    cmp: &mut Cmp<'_>,
+    ext: &str,
+    ex: Ptr,
+    ey: Ptr,
+    ir: &dyn Fn(&Image, &Image) -> bool,
+    out: &mut Equivalence,
+) -> Result<Option<String>> {
+    let (reference, slean) = (cmp.a, cmp.b);
+    let renamed = match ext {
+        e if UNIQ_RENAMED[..2].contains(&e) => Some(Renamed::Lcnf),
+        e if e == UNIQ_RENAMED[2] => Some(Renamed::Plain),
+        e if e == UNIQ_RENAMED[3] => Some(Renamed::Wide),
+        e if MCTX_RENAMED.contains(&e) => Some(Renamed::Mctx),
+        _ => None,
+    };
+    if let Some(how) = renamed {
+        if let Some((i, why)) = uniq_mismatch(reference, slean, ex, ey, how)? {
+            let why = if why.is_empty() {
+                why
+            } else {
+                format!("; {why}")
+            };
+            let entry = entry_at(reference, slean, ex, ey, i);
+            return Ok(Some(format!("{entry}{why}")));
+        }
+        out.uniq_renamed.push(ext.to_string());
+        return Ok(None);
+    }
+    if UNORDERED.contains(&ext) {
+        if !same_as_multisets(reference, slean, ex, ey)? {
+            return Ok(Some(multisets_apart(reference, slean, ex, ey)));
+        }
+        out.reordered.push(ext.to_string());
+        return Ok(None);
+    }
+    if ext == IR_DECLS && ir(reference, slean) {
+        out.uniq_renamed.push(ext.to_string());
+        return Ok(None);
+    }
+    if ext == EXPORTED_AXIOMS {
+        fewer_axioms(cmp, ex, ey, out)?;
+        return Ok(None);
+    }
+    if !same_up_to_renaming(reference, slean, ex, ey)? {
+        return Ok(Some(first_unequal(reference, slean, ex, ey)));
+    }
+    out.uniq_renamed.push(ext.to_string());
+    Ok(None)
 }
 
 /// What differs in two declarations, for a difference's message: their kinds, or the first of
@@ -561,11 +577,12 @@ fn names_apart(a: &Image, b: &Image, xs: &[Ptr], ys: &[Ptr]) -> String {
     let set = |v: &[String]| -> FxHashSet<String> { v.iter().cloned().collect() };
     let (sx, sy) = (set(&nx), set(&ny));
     let only = |v: &[String], other: &FxHashSet<String>| -> Vec<String> {
-        v.iter()
-            .filter(|s| !other.contains(*s))
-            .take(5)
-            .cloned()
-            .collect()
+        let mut only: Vec<String> = v.iter().filter(|s| !other.contains(*s)).cloned().collect();
+        if only.len() > 5 {
+            let more = only.split_off(5).len();
+            only.push(format!("{more} more"));
+        }
+        only
     };
     let (ox, oy) = (only(&nx, &sy), only(&ny, &sx));
     let mut parts = Vec::new();
@@ -753,6 +770,7 @@ const CODE_FUN: u8 = 1;
 const CODE_JP: u8 = 2;
 const CODE_JMP: u8 = 3;
 const CODE_CASES: u8 = 4;
+#[cfg(test)]
 const CODE_RETURN: u8 = 5;
 
 impl<'a> Lcnf<'_, 'a> {
@@ -761,10 +779,6 @@ impl<'a> Lcnf<'_, 'a> {
         self.why
             .get_or_insert_with(|| format!("the compiled code parts in {at} of equiv.rs"));
         Ok(false)
-    }
-
-    fn img(&self, side: usize) -> &'a Image {
-        if side == 0 { self.cmp.a } else { self.cmp.b }
     }
 
     /// A `Decl`: `toSignature` (its own parameters in their order), `value`, `inlineAttr?`, and its
@@ -1209,7 +1223,9 @@ impl<'a> Lcnf<'_, 'a> {
                 }
             }
             if !plain {
-                met.iter().for_each(|p| drop(self.plain.remove(p)));
+                for p in &met {
+                    self.plain.remove(p);
+                }
                 self.plain.insert(x.0, false);
                 return Ok(false);
             }
@@ -2161,6 +2177,38 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("declaration d"), "{err}");
+    }
+
+    /// spec 040 FR88: other names of helper functions hide no other difference of a module: a declaration that differs too is
+    /// named instead of them, and the extensions whose entries differ are named with them.
+    #[test]
+    fn other_helpers_hide_no_other_difference() {
+        let other_helper = |img: Image| {
+            let mut bytes = img.parts()[0].bytes().to_vec();
+            let at: Vec<usize> = bytes
+                .windows(7)
+                .enumerate()
+                .filter(|(_, w)| w == b"_boxed\0")
+                .map(|(i, _)| i)
+                .collect();
+            assert!(!at.is_empty());
+            for i in at {
+                bytes[i + 5] = b'e';
+            }
+            let part = crate::image::Part::from_vec(PathBuf::from("other.olean"), bytes);
+            Image::from_parts(vec![part.unwrap()]).unwrap()
+        };
+        let said = |name: &str| {
+            let r = equivalent(&open("recdef.olean"), &other_helper(open(name)));
+            r.unwrap_err().to_string()
+        };
+        let names = "their auxiliary names (only in the reference: dbl._boxed; only here: dbl._boxee), and the entries of ";
+        let alone = said("recdef.olean");
+        assert!(
+            alone.contains(names) && alone.contains("Lean.IR.declMapExt"),
+            "{alone}"
+        );
+        assert!(said("recdef2.olean").contains("declaration dbl"));
     }
 
     /// spec 001 DEC-7: a theorem's `_f` (the functional structural recursion compiles it to, a

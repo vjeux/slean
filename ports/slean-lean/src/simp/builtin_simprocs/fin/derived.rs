@@ -144,8 +144,7 @@ static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVA
 static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(9);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_13`, a closed term the lambdas read, built once.
@@ -167,8 +166,7 @@ static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVA
 static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__15: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__14.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_16`, a closed term the lambdas read, built once.
@@ -225,8 +223,7 @@ static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVA
 static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(5);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_8`, a closed term the lambdas read, built once.

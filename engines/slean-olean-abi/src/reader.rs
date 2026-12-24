@@ -14,7 +14,6 @@ use slean_base::sync::OnceLock;
 use slean_olean::file::Told;
 use slean_olean::summary::Summary;
 use slean_rt::lean::*;
-use std::ffi::CStr;
 #[cfg(unix)]
 use std::ffi::CString;
 #[cfg(unix)]

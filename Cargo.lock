@@ -709,6 +709,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj-macros",
  "slean-base",
+ "slean-os",
  "slean-rt",
  "slean-rt-core",
  "slean-test-env",
@@ -1099,7 +1100,6 @@ dependencies = [
  "slean-ir-capi",
  "slean-kernel",
  "slean-kernel-lean",
- "slean-lake",
  "slean-lean",
  "slean-leanobj",
  "slean-olean",
@@ -1158,7 +1158,6 @@ dependencies = [
 name = "slean-ir"
 version = "0.0.0"
 dependencies = [
- "blake3",
  "cranelift-codegen",
  "cranelift-frontend",
  "cranelift-jit",
@@ -1169,6 +1168,7 @@ dependencies = [
  "object",
  "slean-base",
  "slean-olean",
+ "slean-os",
  "slean-pack",
  "slean-rt-core",
  "slean-term",
@@ -1189,6 +1189,7 @@ dependencies = [
  "slean-lean",
  "slean-olean",
  "slean-olean-abi",
+ "slean-os",
  "slean-pack",
  "slean-rt",
  "slean-test-env",
@@ -1311,9 +1312,9 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-base",
- "slean-record",
  "slean-rt",
  "slean-term",
+ "smallvec",
 ]
 
 [[package]]
@@ -1362,6 +1363,7 @@ dependencies = [
  "slean-lean",
  "slean-leanobj",
  "slean-olean",
+ "slean-os",
  "slean-pack",
  "slean-record",
  "slean-rt",

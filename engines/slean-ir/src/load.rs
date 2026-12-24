@@ -7,8 +7,7 @@
 //! by `Name.quickLt`, next to the `[init]` pairs of `Lean.regularInitAttr` and the package of
 //! `Lean.modPkgExt` (see `exportIREntries` in `src/Lean/Compiler/IR/CompilerM.lean`).
 
-use slean_base::name;
-use slean_base::names::{self, NameLit};
+use slean_base::code_exts::CodeExt;
 use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 
@@ -30,34 +29,28 @@ fn olean_err(e: slean_olean::Error) -> DecodeError {
     DecodeError(e.to_string())
 }
 
-/// The entries array of environment extension `ext` in `md`: under its name, or under
-/// the name Lean gives a `private` declaration, `_private.<module>.<n>.<name>`, as in v4.36.0's
-/// `modPkgExt` and `metaExt`.
-pub fn ext_entries(
-    img: &Image,
-    md: &ModuleData,
-    ext: NameLit,
-) -> std::result::Result<Option<Ptr>, slean_olean::Error> {
-    use slean_olean::image::NameComponent;
-    let want: Vec<names::Part<'_>> = ext.parts().collect();
-    let is_ext = |comps: &[NameComponent<'_>]| {
-        comps.len() == want.len() && comps.iter().zip(&want).all(|(c, p)| c.is(*p))
-    };
-    for &(name, arr) in &md.entries {
-        let comps = img.name_components(name)?;
-        if is_ext(&comps) {
-            return Ok(Some(arr));
-        }
-        let private = matches!(comps.first(), Some(NameComponent::Str("_private")));
-        if private && comps.len() > want.len() + 1 {
-            let tail = &comps[comps.len() - want.len()..];
-            let before = &comps[comps.len() - want.len() - 1];
-            if matches!(before, NameComponent::Num(_)) && is_ext(tail) {
-                return Ok(Some(arr));
-            }
+/// The entries array of the environment extension `ext` in `md`.
+pub fn ext_entries(img: &Image, md: &ModuleData, ext: CodeExt) -> Result<Option<Ptr>> {
+    let mut found = Vec::new();
+    for &(name, entries) in &md.entries {
+        if img.name_is(name, ext.name()).map_err(olean_err)? {
+            found.push(entries);
         }
     }
-    Ok(None)
+    only(found.into_iter(), ext)
+}
+
+/// The one of the extensions with `ext`'s name whose entries are `found`. (Lean registers no second one under a name, and
+/// slean writes no module that has one. But a module may put one into Lean's list of all extensions by itself, and nothing in
+/// the file that stock Lean writes says then which is Lean's.)
+pub(crate) fn only<T>(mut found: impl Iterator<Item = T>, ext: CodeExt) -> Result<Option<T>> {
+    match (found.next(), found.next()) {
+        (one, None) => Ok(one),
+        _ => {
+            let ext = Name::from(ext.name());
+            Err(DecodeError(format!("two extensions called `{ext}`")))
+        }
+    }
 }
 
 impl<'a> FileObj<'a> {
@@ -154,20 +147,20 @@ pub fn decode_module(img: &Image) -> Result<ModuleIr> {
         is_module: md.is_module,
         ..ModuleIr::default()
     };
-    let entries = |ext: NameLit| -> Result<Vec<FileObj<'_>>> {
-        match ext_entries(img, &md, ext).map_err(olean_err)? {
+    let entries = |ext: CodeExt| -> Result<Vec<FileObj<'_>>> {
+        match ext_entries(img, &md, ext)? {
             Some(arr) => FileObj { img, ptr: arr }.array(),
             None => Ok(Vec::new()),
         }
     };
-    for e in entries(name!("Lean.IR.declMapExt"))? {
+    for e in entries(CodeExt::Functions)? {
         out.decls.push(d.decl(e, None)?);
     }
-    for e in entries(name!("Lean.regularInitAttr"))? {
+    for e in entries(CodeExt::Init)? {
         out.init_decls
             .push((d.name(e.field(0)?)?, d.name(e.field(1)?)?));
     }
-    if let Some(e) = entries(name!("Lean.modPkgExt"))?.first() {
+    if let Some(e) = entries(CodeExt::Package)?.first() {
         // `Option PkgId`: `none` is `box(0)`, `some s` is tag 1 with field `[s]`.
         if !e.is_scalar() {
             out.package = Some(e.field(0)?.string()?);

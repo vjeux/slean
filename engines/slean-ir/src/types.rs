@@ -4,6 +4,8 @@
 //! Function bodies are stored flattened (`FnBody::flatten` in Lean): a run of non-terminal
 //! instructions followed by one terminal, so long bodies need no deep recursion.
 
+use crate::c_fn::CFn;
+use crate::code::FxSet;
 use crate::name::Name;
 use std::sync::Arc;
 
@@ -147,6 +149,23 @@ impl CtorInfo {
     pub fn is_ref(&self) -> bool {
         self.size > 0 || self.usize > 0 || self.ssize > 0
     }
+
+    /// Whether a constructor's object can have the tag `tag`: the highest say other kinds of objects.
+    pub fn is_tag(tag: u32) -> bool {
+        tag <= crate::abi::LeanMaxCtorTag.into()
+    }
+
+    /// spec 003 FR29: whether an object can be this constructor. Its header has 8 bits for the number of its fields and
+    /// 8 for the tag, and the runtime says below how many bytes its numbers stay. (Lean's compiler refuses any other or
+    /// makes several of it. But the check of Lean v4.33 and v4.34 lets 256 fields pass, and then the header says that
+    /// there are none.)
+    pub fn fits(&self) -> bool {
+        let numbers = 8 * u64::from(self.usize) + u64::from(self.ssize);
+        !self.is_ref()
+            || Self::is_tag(self.cidx)
+                && self.size <= u8::MAX.into()
+                && numbers < crate::abi::LEAN_MAX_CTOR_SCALARS_SIZE.into()
+    }
 }
 
 /// `Expr`.
@@ -183,6 +202,40 @@ pub enum Alt {
     Default(FnBody),
 }
 
+/// A constructor of an inductive type by its declaration: its place among those of its type, and how many those are.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Constructor {
+    pub cidx: u32,
+    pub of: u32,
+}
+
+impl Constructor {
+    /// Those of the type whose constructors are named `names`, in the order of its declaration.
+    pub fn number(names: Vec<Name>) -> Vec<(Name, Constructor)> {
+        let of = names.len() as u32;
+        let numbered = (0..).zip(names);
+        numbered
+            .map(|(cidx, name)| (name, Constructor { cidx, of }))
+            .collect()
+    }
+}
+
+/// What the IR says a `case` is on, and what becomes there of a value that no alternative names.
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CaseOf {
+    /// How the value is held (`UInt8`, `obj`, `tobj`): not its type, which only its constructors name.
+    pub ty: Name,
+    /// spec 015 FR40: it takes the last alternative, as in Lean's C ([`Decl::as_in_c`]). It's an error elsewhere, as in
+    /// Lean's interpreter.
+    pub last: bool,
+}
+
+impl From<Name> for CaseOf {
+    fn from(ty: Name) -> CaseOf {
+        CaseOf { ty, last: false }
+    }
+}
+
 impl Alt {
     pub fn body(&self) -> &FnBody {
         match self {
@@ -190,17 +243,19 @@ impl Alt {
         }
     }
 
-    /// Whether a case's `alts` name every one of its type's `n` constructors.
-    pub fn name_all(alts: &[Alt], n: usize) -> bool {
-        let mut named = vec![false; n];
-        for a in alts {
-            if let Alt::Ctor(c, _) = a
-                && let Some(named) = named.get_mut(c.cidx as usize)
-            {
-                *named = true;
-            }
-        }
-        named.into_iter().all(|named| named)
+    /// Whether a case's `alts` name every constructor of its type, and nothing else, by what `declared` says of each.
+    fn name_all(alts: &[Alt], declared: &dyn Fn(&Name) -> Option<Constructor>) -> bool {
+        let named: Option<Vec<&CtorInfo>> = (alts.iter())
+            .map(|a| match a {
+                Alt::Ctor(c, _) => Some(c),
+                Alt::Default(_) => None,
+            })
+            .collect();
+        named.is_some_and(|named| {
+            let of = alts.len() as u32;
+            let is = |c: &&CtorInfo| declared(&c.name) == Some(Constructor { cidx: c.cidx, of });
+            (0..of).all(|k| named.iter().any(|c| c.cidx == k)) && named.iter().all(is)
+        })
     }
 
     /// The alternative among a case's `alts` that a value of constructor `cidx` takes. None where they
@@ -246,11 +301,56 @@ pub enum Instr {
     Del(VarId),
 }
 
+impl Instr {
+    /// Calls `f` on each argument and variable that this reads, which `f` may change; one that must be a variable stays
+    /// as it is where `f` erases it. (What a join point's body reads isn't among them.)
+    pub(crate) fn each_use(&mut self, f: &mut dyn FnMut(&mut Arg)) {
+        let var = |x: &mut VarId, f: &mut dyn FnMut(&mut Arg)| {
+            let mut a = Arg::Var(*x);
+            f(&mut a);
+            if let Arg::Var(y) = a {
+                *x = y;
+            }
+        };
+        match self {
+            Instr::Vdecl(_, _, e) => match e {
+                Expr::Ctor(_, ys) | Expr::Fap(_, ys) | Expr::Pap(_, ys) => {
+                    ys.iter_mut().for_each(f)
+                }
+                Expr::Reuse(x, _, _, ys) | Expr::Ap(x, ys) => {
+                    var(x, f);
+                    ys.iter_mut().for_each(f);
+                }
+                Expr::Reset(_, x)
+                | Expr::Proj(_, x)
+                | Expr::UProj(_, x)
+                | Expr::SProj(_, _, x)
+                | Expr::Box(_, x)
+                | Expr::Unbox(x)
+                | Expr::IsShared(x) => var(x, f),
+                Expr::Lit(..) => {}
+            },
+            Instr::Jdecl(..) => {}
+            Instr::Set(x, _, y) => {
+                var(x, f);
+                f(y);
+            }
+            Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => {
+                var(x, f);
+                var(y, f);
+            }
+            Instr::SetTag(x, _) | Instr::Inc { x, .. } | Instr::Dec { x, .. } | Instr::Del(x) => {
+                var(x, f);
+            }
+        }
+    }
+}
+
 /// The terminal `FnBody` constructors.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Terminal {
     Case {
-        tid: Name,
+        tid: CaseOf,
         x: VarId,
         x_ty: IrType,
         alts: Vec<Alt>,
@@ -267,9 +367,24 @@ pub struct FnBody {
     pub term: Terminal,
 }
 
+impl Decl {
+    /// Gives it the name `f`.
+    pub fn rename(&mut self, f: Name) {
+        let (Decl::Fdecl { name, .. } | Decl::Extern { name, .. }) = self;
+        *name = f;
+    }
+
+    /// [`FnBody::map_callees`] of its body, if it has one.
+    pub fn map_callees(&mut self, to: &dyn Fn(&Name, bool) -> Name) {
+        if let Decl::Fdecl { body, .. } = self {
+            body.map_callees(to);
+        }
+    }
+}
+
 impl FnBody {
     /// Gives each function that this body calls or, with `true`, partially applies the name `to` says.
-    pub fn map_callees(&mut self, to: &mut dyn FnMut(&Name, bool) -> Name) {
+    pub fn map_callees(&mut self, to: &dyn Fn(&Name, bool) -> Name) {
         for i in &mut self.instrs {
             match i {
                 Instr::Vdecl(_, _, Expr::Fap(f, _)) => *f = to(f, false),
@@ -283,6 +398,21 @@ impl FnBody {
                 b.map_callees(to);
             }
         }
+    }
+
+    /// Whether `is` holds of each function that this body calls or, with `true`, partially applies.
+    pub fn all_callees(&self, is: &dyn Fn(&Name, bool) -> bool) -> bool {
+        let called = self.instrs.iter().all(|i| match i {
+            Instr::Vdecl(_, _, Expr::Fap(f, _)) => is(f, false),
+            Instr::Vdecl(_, _, Expr::Pap(f, _)) => is(f, true),
+            Instr::Jdecl(_, _, b) => b.all_callees(is),
+            _ => true,
+        });
+        called
+            && match &self.term {
+                Terminal::Case { alts, .. } => alts.iter().all(|a| a.body().all_callees(is)),
+                _ => true,
+            }
     }
 
     /// Adds the functions this body calls or partially applies to `out`.
@@ -325,6 +455,25 @@ pub fn is_opaque(ext: &[ExternEntry]) -> bool {
     ext.iter().all(|e| matches!(e, ExternEntry::Opaque))
 }
 
+/// The boxes that a call of a function's boxed version makes for its scalars, each a small object: of 64 bits and
+/// `Float32`s. (A smaller one is its box.)
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Boxes {
+    pub args: u32,
+    pub result: u32,
+}
+
+impl Boxes {
+    pub fn of(params: &[Param], result: &IrType) -> Boxes {
+        use IrType::{Float, Float32, UInt64, USize};
+        let of = |t: &IrType| u32::from(matches!(t, UInt64 | USize | Float | Float32));
+        Boxes {
+            args: params.iter().map(|p| of(&p.ty)).sum(),
+            result: of(result),
+        }
+    }
+}
+
 /// `ExplicitBoxing.requiresBoxedVersion`: whether Lean's compiler makes a boxed version, `f._boxed`, of a function `f` of
 /// these parameters, this result type and these entries, if it is an extern. It takes and returns objects that it owns.
 /// An extern of C code has one, and a function that takes or returns something else, or more than 16 arguments, which a
@@ -359,10 +508,99 @@ pub enum Decl {
 }
 
 impl Decl {
+    /// The function `name` with the signature of `d` that calls the function `f` with what it gets.
+    pub fn calling(name: Name, d: &impl Callable, f: Name) -> Decl {
+        let args = d.params().iter().map(|p| Arg::Var(p.x)).collect();
+        let x = d.params().iter().map(|p| p.x + 1).max().unwrap_or(1);
+        let ty = d.result_type();
+        Decl::Fdecl {
+            name,
+            params: d.params().to_vec(),
+            ty: ty.clone(),
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(x, ty.clone(), Expr::Fap(f, args))],
+                term: Terminal::Ret(Arg::Var(x)),
+            },
+            info: DeclInfo {
+                max_var: x,
+                ..Default::default()
+            },
+        }
+    }
+
+    /// spec 015 FR40: the declaration as Lean's C has it (`EmitC.emitCases`, `ensureHasDefault`): where a `case` names
+    /// every constructor of its type, the last alternative takes any other value too, which only C code can give.
+    /// `declared` says what a constructor is; without that the `case` stays as it is.
+    pub fn as_in_c(mut self, declared: &dyn Fn(&Name) -> Option<Constructor>) -> Decl {
+        fn mark(b: &mut FnBody, declared: &dyn Fn(&Name) -> Option<Constructor>) {
+            for i in &mut b.instrs {
+                if let Instr::Jdecl(_, _, b) = i {
+                    mark(b, declared);
+                }
+            }
+            if let Terminal::Case { tid, alts, .. } = &mut b.term {
+                tid.last = Alt::name_all(alts, declared);
+                for Alt::Ctor(_, b) | Alt::Default(b) in alts {
+                    mark(b, declared);
+                }
+            }
+        }
+        if let Decl::Fdecl { body, .. } = &mut self {
+            mark(body, declared);
+        }
+        self
+    }
+
     pub fn name(&self) -> &Name {
         match self {
             Decl::Fdecl { name, .. } | Decl::Extern { name, .. } => name,
         }
+    }
+
+    /// spec 015 FR97: whether each variable's and each join point's number is bound once, as Lean's compiler makes them
+    /// and its checker asks (`markVar`, `markJP` in Checker.lean). The error says which isn't.
+    pub fn binds_once(&self) -> Result<(), String> {
+        #[derive(Default)]
+        struct Bound {
+            vars: FxSet<VarId>,
+            blocks: FxSet<JoinPointId>,
+        }
+        impl Bound {
+            fn var(&mut self, x: VarId) -> Result<(), String> {
+                match self.vars.insert(x) {
+                    true => Ok(()),
+                    false => Err(format!("x_{x} is bound twice")),
+                }
+            }
+
+            fn body(&mut self, b: &FnBody) -> Result<(), String> {
+                for i in &b.instrs {
+                    match i {
+                        Instr::Vdecl(x, ..) => self.var(*x)?,
+                        Instr::Jdecl(j, ps, b) => {
+                            if !self.blocks.insert(*j) {
+                                return Err(format!("block_{j} is bound twice"));
+                            }
+                            ps.iter().try_for_each(|p| self.var(p.x))?;
+                            self.body(b)?;
+                        }
+                        _ => {}
+                    }
+                }
+                match &b.term {
+                    Terminal::Case { alts, .. } => {
+                        alts.iter().try_for_each(|a| self.body(a.body()))
+                    }
+                    _ => Ok(()),
+                }
+            }
+        }
+        let Decl::Fdecl { params, body, .. } = self else {
+            return Ok(());
+        };
+        let mut bound = Bound::default();
+        params.iter().try_for_each(|p| bound.var(p.x))?;
+        bound.body(body)
     }
 
     pub fn params(&self) -> &[Param] {
@@ -432,12 +670,6 @@ impl Signature {
         Signature { decl: d, is_c }
     }
 
-    /// An extern whose call is the C function that it names.
-    #[cfg(test)]
-    pub(crate) fn of_c(d: Decl) -> Signature {
-        Signature::new(Arc::new(d), |_| true)
-    }
-
     /// spec 015 FR93: the C function that a call of this extern is, by its symbol, where its module's C is part of stock
     /// Lean's process, or slean runs the function in its place ([`crate::interp::Env::stock_links`]). Any other extern is
     /// the wrapper that a library has of it, whatever C function it names: its definition may say something else than
@@ -446,6 +678,11 @@ impl Signature {
     /// declare its own (spec 047 FR1).
     pub fn c_function(&self) -> Option<&str> {
         self.names_in_c().filter(|_| self.is_c)
+    }
+
+    /// spec 015 FR100: [`Signature::c_function`], where slean knows what the function does.
+    pub fn c_fn(&self) -> Option<CFn> {
+        CFn::of(self.c_function()?)
     }
 }
 
@@ -466,7 +703,61 @@ impl Callable for Signature {
 
 #[cfg(test)]
 mod tests {
-    use super::Nat;
+    use super::*;
+
+    /// spec 015 FR97: a variable's or a join point's number bound twice, in one scope, in two, or by a parameter, is an
+    /// error; one number for a variable and a join point is none, as in Lean's checker.
+    #[test]
+    fn a_number_that_is_bound_twice_is_told() {
+        let erased = |x| {
+            Instr::Vdecl(
+                x,
+                IrType::Tagged,
+                Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0)),
+            )
+        };
+        let param = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Tagged,
+        };
+        let ends = |instrs: Vec<Instr>| FnBody {
+            instrs,
+            term: Terminal::Ret(Arg::Erased),
+        };
+        let told = |params: &[VarId], body: FnBody| {
+            let decl = Decl::Fdecl {
+                name: Name::from_dotted("f"),
+                params: params.iter().map(|x| param(*x)).collect(),
+                ty: IrType::Tagged,
+                body,
+                info: DeclInfo::default(),
+            };
+            decl.binds_once().err().unwrap_or_default()
+        };
+        let block = |j, x, b| Instr::Jdecl(j, vec![param(x)], b);
+        let two = |a, b| FnBody {
+            instrs: vec![],
+            term: Terminal::Case {
+                tid: Name::from_dotted("Bool").into(),
+                x: 1,
+                x_ty: IrType::UInt8,
+                alts: vec![Alt::Default(a), Alt::Default(b)],
+            },
+        };
+        let once = [erased(2), block(1, 3, ends(vec![erased(4)])), erased(5)];
+        assert_eq!(told(&[1], ends(once.to_vec())), "");
+        assert_eq!(told(&[1, 2], ends(vec![erased(2)])), "x_2 is bound twice");
+        assert_eq!(told(&[1, 1], ends(vec![])), "x_1 is bound twice");
+        let apart = two(ends(vec![erased(7)]), ends(vec![erased(8)]));
+        assert_eq!(told(&[1], apart), "");
+        let alike = two(ends(vec![erased(7)]), ends(vec![erased(7)]));
+        assert_eq!(told(&[1], alike), "x_7 is bound twice");
+        let blocks = vec![block(1, 3, ends(vec![])), block(1, 4, ends(vec![]))];
+        assert_eq!(told(&[1], ends(blocks)), "block_1 is bound twice");
+        let inside = vec![block(1, 3, ends(vec![erased(3)]))];
+        assert_eq!(told(&[1], ends(inside)), "x_3 is bound twice");
+    }
 
     #[test]
     fn nat_decimal() {
@@ -484,5 +775,80 @@ mod tests {
             "340282366920938463463374607431768211456"
         );
         assert_eq!(Nat::from_limbs(vec![7, 0, 0]), Nat::Small(7));
+    }
+
+    /// spec 015 FR40: in Lean's C the last alternative takes any other value where a `case` names each constructor, in a
+    /// join point's body and in an alternative too; one that leaves a constructor out stays as it is, and so do one
+    /// with a default and one on a type nobody knows. The IR says of each only that its value is a `UInt8`.
+    #[test]
+    fn a_case_that_names_all_has_its_last_alternative_for_the_rest() {
+        let ret = || FnBody {
+            instrs: Vec::new(),
+            term: Terminal::Ret(Arg::Var(1)),
+        };
+        let alt = |ty: &str, cidx: u32, b: FnBody| {
+            let info = CtorInfo {
+                name: Name::from_dotted(ty).str(["a", "b", "c"][cidx as usize]),
+                cidx,
+                size: 0,
+                usize: 0,
+                ssize: 0,
+            };
+            Alt::Ctor(info, b)
+        };
+        let case = |alts: Vec<Alt>| FnBody {
+            instrs: Vec::new(),
+            term: Terminal::Case {
+                tid: Name::from_dotted("UInt8").into(),
+                x: 1,
+                x_ty: IrType::UInt8,
+                alts,
+            },
+        };
+        let two = |ty: &str| case(vec![alt(ty, 0, ret()), alt(ty, 1, ret())]);
+        let mut body = case(vec![alt("Two", 1, two("Two")), alt("Two", 0, two("Three"))]);
+        let joins = [
+            two("Two"),
+            two("Unknown"),
+            case(vec![alt("Two", 0, ret()), Alt::Default(ret())]),
+            case(vec![alt("Three", 0, ret()), alt("Three", 2, ret())]),
+            case(vec![
+                alt("Three", 2, ret()),
+                alt("Three", 1, ret()),
+                alt("Three", 0, ret()),
+            ]),
+        ];
+        let joins = (1..).zip(joins);
+        body.instrs = joins.map(|(j, b)| Instr::Jdecl(j, Vec::new(), b)).collect();
+        let decl = Decl::Fdecl {
+            name: Name::from_dotted("f"),
+            params: Vec::new(),
+            ty: IrType::UInt8,
+            body,
+            info: DeclInfo::default(),
+        };
+        let declared = |c: &Name| {
+            let of = match c.prefix().to_string().as_str() {
+                "Two" => 2,
+                "Three" => 3,
+                _ => return None,
+            };
+            let cidx = "abc".find(c.last_str()?)? as u32;
+            Some(Constructor { cidx, of })
+        };
+        let last = |b: &FnBody| matches!(&b.term, Terminal::Case { tid, .. } if tid.last);
+        let Decl::Fdecl { body, .. } = decl.as_in_c(&declared) else {
+            unreachable!()
+        };
+        let joins = body.instrs.iter().map(|i| match i {
+            Instr::Jdecl(_, _, b) => last(b),
+            _ => unreachable!(),
+        });
+        let joins: Vec<_> = joins.collect();
+        assert_eq!(joins, [true, false, false, false, true]);
+        let Terminal::Case { alts, .. } = &body.term else {
+            unreachable!()
+        };
+        assert!(last(&body) && last(alts[0].body()) && !last(alts[1].body()));
     }
 }

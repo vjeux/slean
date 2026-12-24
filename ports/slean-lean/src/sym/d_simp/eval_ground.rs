@@ -229,8 +229,6 @@ pub(crate) enum Val {
     I64(i64),
 }
 
-/// The low `bits` bits of `n` (`UIntN.ofNat`).
-
 /// `BitVec.ofNatClamp w n`: `n` capped at `2^w - 1` (v4.34+'s compiled function; v4.33 has no
 /// `BitVec.ofNatClamp`, and DSimp is held there, spec 036).
 pub(crate) fn of_nat_clamp_compat(w: &Nat, a: &Nat) -> lean_types::init::prelude::BitVec {

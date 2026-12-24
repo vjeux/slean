@@ -1,5 +1,5 @@
 name = "library_constants"
-defaultTargets = ["Held"]
+defaultTargets = ["Held", "Order"]
 
 # `moreLinkArgs`: a shared library is made of it.
 [[lean_lib]]
@@ -8,5 +8,10 @@ precompileModules = true
 moreLinkArgs = ["-lm"]
 
 [[lean_lib]]
+name = "Order"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
 name = "Checks"
-roots = ["CheckChanged", "CheckHeld", "CheckInterpreted", "CheckOpaque", "CheckOpaqueInterpreted", "CheckOpaqueUnchecked", "CheckWritten"]
+roots = ["CheckChanged", "CheckHeld", "CheckInterpreted", "CheckOpaque", "CheckOpaqueInterpreted", "CheckOpaqueUnchecked", "CheckOrder", "CheckOwn", "CheckWritten"]

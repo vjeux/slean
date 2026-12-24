@@ -95,8 +95,28 @@ pub unsafe extern "C-unwind" fn lean_setup_args(
     argc: i32,
     argv: *mut *mut c_char,
 ) -> *mut *mut c_char {
+    prepare_console();
     // SAFETY: the process's `main` arguments, as the caller's contract states.
     unsafe { crate::uv::sys::setup_args(argc, argv) }
+}
+
+/// spec 035 FR11: what `lean` and each program of stock Lean's do before anything else on Windows (`lean_main`,
+/// `EmitC.emitMainFn`): the console takes what's written for UTF-8 (lean4#4291), and a drive that isn't ready is an error of
+/// whoever asks for a file on it, not a window that waits for an answer.
+pub fn prepare_console() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Globalization::CP_UTF8;
+        use windows_sys::Win32::System::Console::SetConsoleOutputCP;
+        use windows_sys::Win32::System::Diagnostics::Debug::{
+            SEM_FAILCRITICALERRORS, SetErrorMode,
+        };
+        // SAFETY: two settings of the process, each a number. (The second fails where there is no console.)
+        unsafe {
+            SetErrorMode(SEM_FAILCRITICALERRORS);
+            SetConsoleOutputCP(CP_UTF8);
+        }
+    }
 }
 
 /// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).
@@ -372,10 +392,10 @@ pub fn lean_internal_set_max_memory(max: usize) {
 /// (`SIGABRT`).
 fn check_interpreter_memory() {
     if check_memory(1) {
-        crate::object::raw_stderr(
-            b"libc++abi: terminating due to uncaught exception of type lean::memory_exception: excessive memory consumption detected at 'interpreter' (potential solution: increase memory consumption threshold)\n",
-        );
-        slean_base::panic::abort()
+        slean_base::panic::uncaught(
+            "lean::memory_exception",
+            "excessive memory consumption detected at 'interpreter' (potential solution: increase memory consumption threshold)",
+        )
     }
 }
 

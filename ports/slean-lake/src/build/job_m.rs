@@ -224,6 +224,15 @@ impl JobM<'_> {
         let r = crate::build::job_monad::job_await(job, self.log.take());
         self.log.adopt(r)
     }
+
+    /// The value of `job`, which a job that this one follows has awaited, where stock Lake's job doesn't ask for it: what it
+    /// said was said by then, and isn't said again under this one's name.
+    pub(crate) fn known(&mut self, job: Obj) -> Result<Obj, Failed> {
+        let before = self.log.snapshot();
+        let value = self.await_job(job)?;
+        self.log = crate::util::elog::Log::of(before);
+        Ok(value)
+    }
 }
 
 impl JobM<'_> {

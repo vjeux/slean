@@ -717,8 +717,13 @@ fn a_package_in_two_directories(lean: &Path, dir: &Path) -> Result<(), String> {
 
 /// spec 014 FR93: `leanchecker` refuses a module holding a constant the kernel did not make
 /// as the module states it. The test writes each module itself, by changing one constant of a
-/// module slean compiled or adding one to it; the unchanged module passes both ways.
+/// module slean compiled or adding one to it; the unchanged module passes both ways. What stock Lean's
+/// `leanchecker` refuses, slean's refuses in the same words (a panic's of Lean's own among them, where a block
+/// names a definition); what only slean's refuses, it names, and doesn't panic.
 fn constants_the_kernel_did_not_make_are_refused(lean: &Path, dir: &Path) -> Result<(), String> {
+    let stock = slean_test_env::stock_lean()
+        .ok_or("stock Lean: set LEAN_SYSROOT")?
+        .join("bin/lean");
     let own = dir.join("not-as-made");
     let _ = std::fs::remove_dir_all(&own);
     std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
@@ -814,11 +819,24 @@ def main : IO Unit := do
         ("quotient", "bad"),
         ("altered-quotient", "Quot"),
     ] {
-        for args in [&["G"][..], &["--fresh", "G"]] {
-            let (code, out) = ran(lean, &own, &own.join(case), "leanchecker", args)?;
-            if code == 0 || !out.contains(names) || out.contains("PANIC") {
-                return Err(format!("{case}: leanchecker {args:?}: {code}\n{out}"));
+        let of = |lean: &Path, args: &[&str]| ran(lean, &own, &own.join(case), "leanchecker", args);
+        let (code, out) = of(lean, &["G"])?;
+        let (fresh, fresh_out) = of(lean, &["--fresh", "G"])?;
+        for (code, out) in [(code, &out), (fresh, &fresh_out)] {
+            if code == 0 || !out.contains(names) {
+                return Err(format!(
+                    "{case}: leanchecker G, or --fresh G: {code}\n{out}"
+                ));
             }
+        }
+        let (stock_code, stock_out) = of(&stock, &["G"])?;
+        let as_stock = (code, &out) == (stock_code, &stock_out);
+        // (stock's `--fresh` takes a minute, and isn't asked)
+        let panics = |out: &str| out.contains("PANIC");
+        if !(as_stock || stock_code == 0 && !panics(&out)) || panics(&fresh_out) != panics(&out) {
+            return Err(format!(
+                "{case}: leanchecker G: {code}\n{out}\n--fresh G: {fresh}\n{fresh_out}\nstock Lean's: {stock_code}\n{stock_out}"
+            ));
         }
     }
     println!(
@@ -1033,6 +1051,8 @@ fn ran(
         .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
         .env("LEAN_PATH", lib)
         .env("XDG_CACHE_HOME", dir.join("cache-home"))
+        // (a panic says where it was, which is another place in each program)
+        .env("LEAN_BACKTRACE", "0")
         .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_TUNE")
         .output()

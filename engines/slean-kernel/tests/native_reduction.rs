@@ -252,9 +252,9 @@ fn native_reduction_fails_as_the_code_fails_and_declines_without_code() {
         vec![t.rb_bad, t.tt],
     )
     .expect_err("the code fails");
-    assert_eq!(e.failure, Failure::Reject);
-    assert_eq!(e.msg, "unknown declaration 'bad'");
+    assert_eq!(e.failure(), Failure::Reject);
+    assert_eq!(e.to_string(), "unknown declaration 'bad'");
     let e =
         query(&fx, &Loading::new(NoLoader), Query::Whnf, vec![t.rb_g]).expect_err("no code to run");
-    assert_eq!(e.failure, Failure::Decline);
+    assert_eq!(e.failure(), Failure::Decline);
 }

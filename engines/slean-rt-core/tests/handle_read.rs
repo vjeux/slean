@@ -25,7 +25,7 @@ fn reads_grow_their_buffer_as_the_bytes_arrive() {
     // each result is an owned IO result holding a byte array, read within its size and released;
     // the handle's release closes its stream.
     unsafe {
-        let name = slean_rt_core::string::mk_string(&path.to_string_lossy());
+        let name = slean_rt_core::lean::mk_string(&path.to_string_lossy());
         let opened = lean_io_prim_handle_mk(name, 0);
         assert!(lean_io_result_is_ok(opened));
         let h = lean_io_result_get_value(opened);

@@ -1,0 +1,22 @@
+name = "dep"
+
+[[lean_lib]]
+name = "Dep"
+roots = ["Low1", "Low2", "A", "B"]
+
+[[lean_lib]]
+name = "In"
+globs = ["In.+"]
+
+[[lean_lib]]
+name = "By"
+globs = ["By.+"]
+
+[[lean_lib]]
+name = "Late"
+roots = ["Late.Low", "Late.Slow", "Late.Theorem", "Late.Own", "Late.User"]
+
+[[lean_lib]]
+name = "LateBase"
+roots = ["Late.Base"]
+leanOptions = { compiler.postponeCompile = true }

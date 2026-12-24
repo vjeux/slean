@@ -18,6 +18,7 @@ use super::var::to_poly;
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
 use crate::m;
+use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::List;
@@ -307,7 +308,7 @@ fn to_poly_le_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Poly>> {
     let Some([_, inst, a, b]) = app_of(&head, &args, LE.get(), 4) else {
         return Ok(None);
     };
-    if !crate::meta::inst_testers::exports::int_s_is_inst_l_e_int(meta(g), inst.clone())? {
+    if !inst_testers::is_inst(meta(g), &inst_testers::int::LE, inst) {
         return Ok(None);
     }
     let Some(k) = crate::meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?

@@ -595,7 +595,6 @@ pub(super) fn with_store<R>(
     let r = f(&mut entries, s);
     m.set(0, entries);
     m.set(1, store);
-    drop(m);
     (o, r)
 }
 

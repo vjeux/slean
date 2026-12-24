@@ -97,6 +97,6 @@ pub(crate) unsafe fn field(o: Obj, i: u32) -> Obj {
                 tell(o, i);
             }
         }
-        abi::lean_ctor_get(o, i as usize)
+        abi::lean_ctor_get(o, i)
     }
 }

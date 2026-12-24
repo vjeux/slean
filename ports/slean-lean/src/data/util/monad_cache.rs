@@ -42,10 +42,6 @@ fn fst(p: &Obj) -> Obj {
     lean_types::Prod::<Obj, Obj>::cast_ref(p).fst().clone()
 }
 
-fn snd(p: &Obj) -> Obj {
-    lean_types::Prod::<Obj, Obj>::cast_ref(p).snd().clone()
-}
-
 /// Both components of `p`, the pair let go of.
 fn both(p: Obj) -> (Obj, Obj) {
     lean_types::Prod::<Obj, Obj>::from_obj(p).into_pair()

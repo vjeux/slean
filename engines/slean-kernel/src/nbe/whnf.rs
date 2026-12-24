@@ -10,7 +10,7 @@ use std::borrow::Cow;
 
 use super::value::*;
 use super::{RECURSOR_SCAN, Vk};
-use crate::error::R;
+use crate::error::{Detail, Kind, R, decline, reject};
 
 use crate::limits::{nat_bytes, nat_max_size};
 
@@ -219,12 +219,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     #[cold]
     fn get_late(&mut self, c: NameId) -> R<&'a ConstantInfo> {
+        // Where only the loader can have it, `decl` has just noted it as missed, and the loader is asked now. (A
+        // literal's type is a constant that no term names, and so nothing has loaded it.)
+        if L::LOADS && self.decl_any(c).is_none() && !self.loaded_consts.contains_key(&c) {
+            self.missed.borrow_mut().pop();
+        }
         self.ensure_const(c)?;
         if let Some(d) = self.decl(c) {
             return Ok(d);
         }
-        let msg = format!("unknown constant '{}'", self.name_str(c));
-        self.query_reject(&msg, |_, _| Ok(crate::error::Detail::UnknownConstant(c)))
+        self.reject_as(Kind::UnknownConstant, |_, _| Ok(Detail::UnknownConstant(c)))
     }
 
     /// Weak head normal form.
@@ -696,7 +700,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `string_lit_to_constructor`
     pub(super) fn str_to_ctor(&mut self, v: V) -> R<V> {
         if !self.builtins().string_expand {
-            return crate::error::decline(crate::builtins::STRING_EXPANSION);
+            return decline(crate::builtins::STRING_EXPANSION);
         }
         let s = StrId(self.node(v).a);
         let chars: Vec<u32> = self.st.str(s).chars().map(|c| c as u32).collect();
@@ -725,7 +729,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `check_nat_size`: a numeral of `bytes` bytes past `LEAN_NAT_MAX_SIZE` is refused.
     pub(super) fn check_nat_size(&self, bytes: usize) -> R<()> {
         if bytes > nat_max_size() {
-            return crate::error::reject_other(crate::limits::NAT_TOO_BIG);
+            return reject(crate::limits::NAT_TOO_BIG);
         }
         Ok(())
     }
@@ -733,7 +737,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn count_arg(&self, v: &Natural, op: &str) -> R<u32> {
         match v.to_u32() {
             Some(k) => Ok(k),
-            None => crate::error::reject_other(format!(
+            None => reject(format!(
                 "the kernel refused to evaluate `{op}` because its second argument does not fit in a 32-bit unsigned integer"
             )),
         }
@@ -820,7 +824,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             3 => {
                 let k = self.count_arg(y, "Nat.pow")? as usize;
                 if *x > Natural::ONE && k != 0 && nat_bytes(x) > nat_max_size() / k {
-                    return crate::error::reject_other(crate::limits::POW_TOO_BIG);
+                    return reject(crate::limits::POW_TOO_BIG);
                 }
                 x.pow(k)
             }

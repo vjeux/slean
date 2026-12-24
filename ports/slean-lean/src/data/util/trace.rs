@@ -2015,7 +2015,7 @@ macro_rules! builtin_trace_classes {
             let module: &[&str] = &$m;
             let mut name: ::std::vec::Vec<&str> = (&$ns as &[&str]).to_vec();
             name.push("initFn");
-            let r = crate::core::rt::names::hygienic_private_name(module, &name, $ctx, 2);
+            let r = $crate::core::rt::names::hygienic_private_name(module, &name, $ctx, 2);
             $crate::data::util::trace::register_trace_class(
                 ::lean_obj::Shared::new($crate::lean_name!($cls)).into_inner(),
                 $inh,

@@ -26,21 +26,41 @@ use slean_term::*;
 use super::decl::Worker;
 use super::heavy::{self, HeavyGate};
 use crate::env::Env;
-use crate::error::{Failure, KernelError};
+use crate::error::{Failure, KernelError, Limit};
 use crate::loader::{EnvLoader, Loading, NoLoader};
 use crate::{CheckError, CheckOptions, CheckReport};
 
 /// Checks the declarations of an export selected by `opts`, on `opts.threads` threads.
 pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
-    match crate::build_env(store, decls) {
-        Ok(env) => check_nbe_with_env(store, &env, decls, opts),
-        Err(e) => CheckReport {
-            result: Err(e.clone()),
-            slowest: Vec::new(),
-            errors: vec![e],
-            workers: 0,
-        },
+    let env = match crate::constants_env(store, decls) {
+        Ok(env) => env,
+        Err(e) => {
+            return CheckReport {
+                result: Err(e.clone()),
+                slowest: Vec::new(),
+                errors: vec![e],
+                workers: 0,
+            };
+        }
+    };
+    let Some(taken) = crate::quotient_name_taken(store, &env, |k| k != QuotKind::Type) else {
+        return check_nbe_with_env(store, &env, decls, opts);
+    };
+    // It is wrong whatever it says; a declaration before it that is wrong is the first.
+    let all = || (0..decls.len()).collect();
+    let mut before: Vec<usize> = opts.only.clone().unwrap_or_else(all);
+    before.retain(|&k| k < taken.decl);
+    let opts = CheckOptions {
+        only: Some(before),
+        ..opts.clone()
+    };
+    let mut report = check_nbe_with_env(store, &env, decls, &opts);
+    report.errors.push(taken.clone());
+    let found = matches!(&report.result, Err(e) if e.error.failure() != Failure::Decline);
+    if !found {
+        report.result = Err(taken);
     }
+    report
 }
 
 /// [`check_export_nbe`] in an environment already built from `decls` ([`crate::build_env`]).
@@ -117,11 +137,7 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// No verdict, for an error of the run's own.
 fn internal(msg: String) -> KernelError {
-    KernelError {
-        failure: Failure::Decline,
-        msg: format!("internal error: {msg}"),
-        detail: None,
-    }
+    KernelError::Decline(format!("internal error: {msg}"))
 }
 
 /// A thread's note that it checks a declaration, taken back when the check ends, by a panic too.
@@ -193,7 +209,7 @@ impl<'a> Run<'a> {
         if self.after_wrong(k) {
             return;
         }
-        if error.failure != Failure::Decline && !self.opts.keep_going {
+        if error.failure() != Failure::Decline && !self.opts.keep_going {
             self.wrong.fetch_min(k, Relaxed);
         }
         lock(&self.errors).push(CheckError {
@@ -217,7 +233,7 @@ impl<'a> Run<'a> {
         let loading = Loading::new(loader);
         let buffers =
             super::Buffers::for_workers_within(self.checking.len(), self.opts.session_budget);
-        let give_up = || (self.after_wrong(at.load(Relaxed))).then_some(super::CANCELLED);
+        let give_up = || (self.after_wrong(at.load(Relaxed))).then_some(Limit::Cancelled);
         let mut w =
             Worker::<OVERLAY, FLAT, L>::with_loader(self.store, self.env, buffers, &loading);
         w.set_theorem_values(self.opts.theorem_values.clone());
@@ -385,7 +401,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
         });
     }
     let first = (errors.iter())
-        .find(|e| e.error.failure != Failure::Decline)
+        .find(|e| e.error.failure() != Failure::Decline)
         .or(errors.first());
     let result = first.map_or(Ok(()), |e| Err(e.clone()));
     if slean_base::rechecking() {
@@ -427,7 +443,7 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
         Ok(i)
             if errors
                 .get(i)
-                .is_some_and(|e| e.error.failure != Failure::Decline) =>
+                .is_some_and(|e| e.error.failure() != Failure::Decline) =>
         {
             Said::Reject
         }
@@ -448,8 +464,8 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
             w.set_stack_room(crate::limits::STACK_SIZE);
             let (again, why) = match w.check(run.decls, k) {
                 Ok(()) => (Said::Accept, String::new()),
-                Err(e) if e.failure != Failure::Decline => (Said::Reject, format!(" ({})", e.msg)),
-                Err(e) => (Said::Nothing, format!(" ({})", e.msg)),
+                Err(e) if e.failure() != Failure::Decline => (Said::Reject, format!(" ({e})")),
+                Err(e) => (Said::Nothing, format!(" ({e})")),
             };
             let name = run.name(k);
             assert!(

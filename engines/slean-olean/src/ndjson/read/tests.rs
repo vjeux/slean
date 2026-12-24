@@ -1026,6 +1026,33 @@ fn a_reference_to_a_later_chunk_is_refused() {
     }
 }
 
+/// spec 014 FR96: an export is read as often as anyone asks, a pipe's too, which gives its bytes only once.
+#[test]
+fn an_export_from_a_pipe_is_read_twice() {
+    let of = |export: &ExportFile| {
+        [(); 2].map(|()| constants(&export.read(3, ReadOptions::default()).expect("an export")))
+    };
+    let file = std::env::temp_dir().join(format!("slean-export-file-{}", std::process::id()));
+    std::fs::write(&file, EVERY_KIND).expect("the file");
+    let from_file = of(&ExportFile::open(&file).expect("the file"));
+    let _ = std::fs::remove_file(&file);
+    let held = read_bytes(EVERY_KIND.as_bytes(), 1).expect("an export");
+    assert_eq!(from_file[0], constants(&held));
+    assert_eq!(from_file[0], from_file[1]);
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::fd::AsRawFd as _;
+        let (reader, mut writer) = std::io::pipe().expect("a pipe");
+        let write = std::thread::spawn(move || {
+            std::io::Write::write_all(&mut writer, EVERY_KIND.as_bytes()).expect("the pipe")
+        });
+        let path = format!("/proc/self/fd/{}", reader.as_raw_fd());
+        let from_pipe = of(&ExportFile::open(Path::new(&path)).expect("the pipe"));
+        write.join().expect("no panic");
+        assert_eq!(from_pipe, from_file);
+    }
+}
+
 /// spec 014 FR21: what Lean's reader refuses besides (`LeanExport/Parse.lean` and its JSON parser)
 /// is refused: a file whose first line is not the metadata, metadata on another line, a blank
 /// line, a key repeated in an object, a field left out or of another type. What it accepts is

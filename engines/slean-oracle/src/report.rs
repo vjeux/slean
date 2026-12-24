@@ -223,8 +223,8 @@ impl Report {
     }
 
     /// The items that did not pass (failed, declined, timed out or errored): what `--strict`
-    /// refuses (spec 040 FR20), as `id (mode): status`. A standing decline (spec 004 FR2,
-    /// [`crate::gate::STANDING_DECLINES`]: declined by design) is not among them (Dec 16: the
+    /// refuses (spec 040 FR20), as `id (mode): status`. A standing decline (spec 040 FR20,
+    /// [`STANDING_DECLINES`]: declined by design) is not among them (Dec 16: the
     /// proof-cache check's strict run of the Lake tests failed on the two by-design declines), nor
     /// is spec 001 FR5's heartbeat deferral (an item on the tracked list whose difference involves
     /// heartbeats or a timeout, [`crate::deferred`]: Dec 17, a promotion of native engines that
@@ -235,7 +235,7 @@ impl Report {
             .filter(|r| !matches!(r.status, Status::Pass | Status::NotRun))
             .filter(|r| {
                 !(r.status == Status::Declined
-                    && (crate::gate::STANDING_DECLINES.contains(&r.id.as_str())
+                    && (STANDING_DECLINES.contains(&r.id.as_str())
                         || r.decline_reason.as_deref().is_some_and(|w| {
                             w.starts_with(crate::deferred::REASON)
                                 || w.starts_with(crate::differences::REASON)
@@ -285,10 +285,20 @@ impl Report {
     }
 }
 
+/// The items of Lean's tests that slean declines by design (spec 040 FR20): tests/elab/3554.lean, a deferred difference of
+/// heartbeats, and the two of Lake's tests that build a negative number literal's exploit, which slean's kernel refuses as
+/// `slean: unsupported:` (DIFFERENCES.md, "Terms slean's kernel cannot hold"). With any other decline a part of the corpus
+/// did not run (Dec 10: a slean binary without its `lake` declined 31 of Lake's tests as "slean was not run" and passed).
+const STANDING_DECLINES: &[&str] = &[
+    "tests/elab/3554.lean",
+    "tests/lake/tests/challenge-olean-issue",
+    "tests/lake/tests/check-audit-reject",
+];
+
 /// How an item ends that fails every run, whatever was asked for.
 const WRONG: [Status; 3] = [Status::Fail, Status::Timeout, Status::Error];
 
-/// How many instructions more than before make an item slower ([`slower`]): about two seconds.
+/// How many instructions more than before make an item slower ([`is_slower`]): about two seconds.
 const SLOWER_BY: u64 = 6_000_000_000;
 
 /// spec 040 FR101: whether `n` instructions are too many where there were `was`.
@@ -296,26 +306,10 @@ pub fn is_slower(was: u64, n: u64) -> bool {
     n >= was + SLOWER_BY && n >= was + was / 4
 }
 
-/// The fewest user-space instructions slean's side of each item retired in a cycle so far, by mode and id.
+/// The fewest user-space instructions that slean retired for each item so far, by its key.
 pub type Lowest = BTreeMap<String, u64>;
 
-/// spec 040 FR101: the items of `now` whose slean side retired too many user-space instructions
-/// ([`too_many`]).
-pub fn slower(lowest: &mut Lowest, now: &Report) -> Vec<String> {
-    let count = |u: Option<crate::process::Usage>| u.and_then(|u| u.instructions);
-    let items = now.results.iter().map(|r| {
-        let key = format!("{} {}", r.mode.name(), r.id);
-        (
-            key,
-            r.id.clone(),
-            count(r.slean_usage),
-            count(r.reference_usage),
-        )
-    });
-    too_many(lowest, items)
-}
-
-/// spec 040 FR101: of `items`, each with its key, its name, and what slean and the reference took, those
+/// spec 040 FR104: of `items`, each with its key, its name, and what slean and the reference took, those
 /// that took a quarter more user-space instructions than `lowest` has, and [`SLOWER_BY`] more, the worst first:
 /// what each took, and what the reference takes. `lowest` has these counts then: each lower one, a new
 /// item's, and that of an item named here, which is named once. An item left out or not counted keeps
@@ -370,59 +364,42 @@ mod tests {
         .unwrap()
     }
 
-    /// spec 040 FR101: an item is slower when it took a quarter more instructions and two seconds' worth.
+    /// spec 040 FR104: an item is slower when it took a quarter more instructions and two seconds' worth.
     #[test]
     fn an_item_is_slower_by_a_quarter_and_two_seconds() {
-        let report = |took: &[(&str, Option<u64>)]| Report {
-            corpus: "lean-tests".into(),
-            started: 0,
-            wall_s: 0.0,
-            reference: String::new(),
-            slean: None,
-            cache: vec![],
-            shard: None,
-            notes: vec![],
-            results: took
-                .iter()
-                .map(|(id, n)| {
-                    let mut r = item(id, Status::Pass);
-                    let usage = |instructions| crate::process::Usage {
-                        instructions,
-                        ..crate::process::Usage::wall(std::time::Duration::from_secs(1))
-                    };
-                    r.slean_usage = Some(usage(n.map(|g| g * 1_000_000_000)));
-                    r.reference_usage = Some(usage(Some(34_000_000_000)));
-                    r
-                })
-                .collect(),
+        let mut lowest = super::Lowest::new();
+        let mut slower = |took: &[(&str, Option<u64>)]| {
+            let g = |n: u64| n * 1_000_000_000;
+            let of = |(id, n): &(&str, Option<u64>)| {
+                (format!("elab {id}"), id.to_string(), n.map(g), Some(g(34)))
+            };
+            super::too_many(&mut lowest, took.iter().map(of))
         };
-        let first = report(&[
+        let first = [
             ("cbv", Some(23)),
             ("small", Some(4)),
             ("large", Some(100)),
             ("other", Some(20)),
             ("uncounted", None),
-        ]);
-        let mut lowest = super::Lowest::new();
-        assert!(super::slower(&mut lowest, &first).is_empty());
-        let now = report(&[
+        ];
+        assert!(slower(&first).is_empty());
+        let now = [
             ("small", Some(9)),
             ("large", Some(124)),
             ("other", Some(26)),
             ("cbv", Some(56)),
             ("uncounted", Some(99)),
             ("new", Some(99)),
-        ]);
+        ];
         let cbv = "cbv: 23.0 to 56.0 G instructions, the reference 34.0";
         let other = "other: 20.0 to 26.0 G instructions, the reference 34.0";
-        assert_eq!(super::slower(&mut lowest, &now), [cbv, other]);
-        assert!(super::slower(&mut lowest, &now).is_empty(), "named once");
-        // A cycle that leaves an item out, or does not count it, forgets nothing: a fifth more each time
+        assert_eq!(slower(&now), [cbv, other]);
+        assert!(slower(&now).is_empty(), "named once");
+        // A run that leaves an item out, or does not count it, forgets nothing: a fifth more each time
         // is told against the lowest.
-        assert!(super::slower(&mut lowest, &report(&[("other", None)])).is_empty());
-        let later = report(&[("large", Some(148)), ("cbv", Some(50))]);
+        assert!(slower(&[("other", None)]).is_empty());
         let large = "large: 100.0 to 148.0 G instructions, the reference 34.0";
-        assert_eq!(super::slower(&mut lowest, &later), [large]);
+        assert_eq!(slower(&[("large", Some(148)), ("cbv", Some(50))]), [large]);
         let kept: Vec<_> = lowest
             .iter()
             .map(|(k, n)| (&**k, n / 1_000_000_000))
@@ -469,7 +446,7 @@ mod tests {
     }
 
     /// spec 040 FR20: under `--strict`, a single item that does not pass turns the run red (a
-    /// Mathlib run with 22 failing modules was reported "ok" by batch-check).
+    /// Mathlib run with 22 failing modules was reported "ok").
     #[test]
     fn strict_mode_fails_on_any_item_that_does_not_pass() {
         let mut r = Report {
@@ -522,7 +499,7 @@ mod tests {
             r.strict_verdict().is_ok(),
             "a reference-only item is not slean's failure"
         );
-        // spec 004 FR2: a standing decline (by design) is no failure; any other decline is.
+        // spec 040 FR20: a standing decline (by design) is no failure; any other decline is.
         r.results[1] = item("tests/lake/tests/check-audit-reject", Status::Declined);
         assert!(r.strict_verdict().is_ok(), "a standing decline");
         r.results[1] = item("tests/lake/tests/check-audit-reject", Status::Fail);

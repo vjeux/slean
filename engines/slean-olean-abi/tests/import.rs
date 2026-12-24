@@ -370,12 +370,34 @@ fn a_constant_defined_twice_names_the_module_importing_it_second() {
     }
 }
 
+/// spec 015 FR73: two names that differ in a number of 2^64 or more are noted as two.
+#[test]
+fn a_name_is_noted_with_all_of_its_numbers() {
+    use slean_olean_abi::import::{Component, components};
+    init();
+    let name = |last: &str| {
+        // SAFETY: owned objects of Lean's, `Name.num .anonymous last`.
+        unsafe {
+            let n = lean_alloc_ctor(2, 2, 8);
+            lean_ctor_set(n, 0, lean_box(0));
+            let last = std::ffi::CString::new(last).unwrap();
+            lean_ctor_set(n, 1, lean_cstr_to_nat(last.as_ptr()));
+            components(n)
+        }
+    };
+    let two_to_64 = "18446744073709551616";
+    assert_eq!(name("7"), [Component::Num(7)]);
+    assert_eq!(name("18446744073709551615"), [Component::Num(u64::MAX)]);
+    assert_eq!(name(two_to_64), [Component::BigNum(vec![0, 1])]);
+    assert_ne!(name(two_to_64), name("18446744073709551617"));
+}
+
 /// spec 015 FR73: an import notes each name of a module that `const2ModIdx` gives to an earlier one:
 /// a name of its IR that is another module's constant or IR name, a constant that is another's IR
 /// name; not a constant both define alike, nor a name of its IR that is a constant of its own.
 #[test]
 fn the_names_an_earlier_module_took_are_noted() {
-    use slean_olean_abi::import::{Taken, slean_import_const_maps_checked, taken_in};
+    use slean_olean_abi::import::{Taken, components, slean_import_const_maps_checked, taken_in};
     init();
     let prelude = lib_lean().join("Init/Prelude.olean");
     // SAFETY: as in `a_constant_defined_twice_names_the_module_importing_it_second`.
@@ -435,16 +457,15 @@ fn the_names_an_earlier_module_took_are_noted() {
             let const2mod = lean_ctor_get(lean_ctor_get(r, 0), 0);
             taken_in(const2mod as usize).map(|t| t.to_vec())
         };
-        let name = |module, ir, at, by| Taken { module, ir, at, by };
+        let name = |module, i, by| Taken {
+            module,
+            by,
+            name: components(at(i)),
+        };
         let r = maps(extra);
-        assert_eq!(
-            taken(r),
-            Some(vec![
-                name(1, true, 1, 0),
-                name(2, false, 0, 0),
-                name(2, true, 1, 1),
-            ])
-        );
+        let names = [name(1, 0, 0), name(2, 3, 0), name(2, 1, 1)];
+        assert!(names.iter().all(|t| !t.name.is_empty()));
+        assert_eq!(taken(r), Some(names.to_vec()));
         lean_dec(r);
         let r = maps(array(&[empty, array(&[at(1)]), array(&[at(4)])]));
         assert_eq!(taken(r), None);

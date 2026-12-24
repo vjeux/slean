@@ -65,7 +65,10 @@ fn scope_of(env: &LeanEnvironment) -> Option<usize> {
 }
 
 /// The declarations made from its start to [`Recording::finish`].
-pub struct Recording(u64, slean_base::scoped::IfLeft);
+pub struct Recording {
+    id: u64,
+    _if_left: slean_base::scoped::IfLeft,
+}
 
 impl Recording {
     fn open(scope: Option<usize>, kept: bool) -> Recording {
@@ -82,7 +85,10 @@ impl Recording {
                 claims: Vec::new(),
             });
         OPEN.fetch_add(1, Ordering::Release);
-        Recording(id, slean_base::scoped::if_left(move || close(id)))
+        Recording {
+            id,
+            _if_left: slean_base::scoped::if_left(move || close(id)),
+        }
     }
 
     /// Of everything the process elaborates.
@@ -101,7 +107,7 @@ impl Recording {
         let mut records = RECORDS.lock().unwrap_or_else(|e| e.into_inner());
         records
             .iter_mut()
-            .find(|r| r.id == self.0)
+            .find(|r| r.id == self.id)
             .map(|r| std::mem::take(&mut r.claims))
             .unwrap_or_default()
     }
@@ -121,7 +127,7 @@ fn close(id: u64) {
 
 impl Drop for Recording {
     fn drop(&mut self) {
-        close(self.0);
+        close(self.id);
     }
 }
 

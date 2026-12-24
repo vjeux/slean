@@ -190,6 +190,7 @@ vars! {
     SLEAN_INTERNAL_MEMCHECK_CHILD, Process, "Marks the child processes of slean-rt-core's memory-check tests.";
     SLEAN_INTERNAL_TERM_TABLE_PROBE, Process, "Set by slean-term's chunk-table memory test for the child process it measures alone.";
     SLEAN_INTERNAL_TRACE, Process, "A file every slean invocation appends its arguments to: the oracle's record of what ran.";
+    SLEAN_INTERNAL_CRASHES, Process, "A file in which every process of slean's that crashes leaves a line: `cargo xtask full-check`'s (spec 004 FR86).";
     SLEAN_INTERNAL_LINK_ARGS, Process, "The link line `cargo xtask stdlib` gives the build scripts of slean's binaries.";
 }
 
@@ -265,7 +266,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "ir-damage",
-        "Each function of an executable that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4).",
+        "Each function of an executable whose loop keeps its state in variables, or that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4, FR8).",
     ),
     e(
         "jit",
@@ -391,10 +392,6 @@ pub const OFF_FEATURES: &[Entry] = &[];
 /// spec 007 FR6: the keys of `SLEAN_TUNE`.
 pub const TUNE_KEYS: &[Entry] = &[
     e(
-        "reuse-cells",
-        "`1`: in an executable, a function writes a new object into a cell it has just emptied (spec 048 FR5). Unset (the default) while every cycle compares its checks with the proved ones; the change that turns it on removes this key.",
-    ),
-    e(
         "omega-fresh-big-literals",
         "`1`: an omega proof holding a natural number literal past the boxed range is built afresh at each use, as Lean's omega builds it, so that a module's `.olean` holds Lean's copies of its big numbers and is byte-identical to Lean's (spec 017 FR1: the core library built from source keeps the release's bytes); unset (the default): such proofs are shared like any other (spec 001 DEC-8: an equivalent file, much faster on omega proofs over big numbers).",
     ),
@@ -488,7 +485,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "proof-cache-max-gb",
-        "The proof-term cache directory's bound in GiB, a decimal (default 8; 0: none).",
+        "The proof-term cache directory's bound in GiB, a decimal (default: its share, 3; 0: none; spec 007 FR9).",
     ),
     e(
         "proof-cache-min-ms",
@@ -500,15 +497,11 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 4.25), shared as slean-base's `Cache` says (spec 007 FR9).",
+        "The caches' total budget in GiB (default 3.75), shared as slean-base's `Cache` says (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",
         "The CDN cache's budget (default: its share, 0.5 GiB; spec 007 FR9).",
-    ),
-    e(
-        "plugin-shims-max-bytes",
-        "The plugin shims' cache budget (default: its share, 0.5 GiB; spec 007 FR9).",
     ),
     e(
         "module-summaries-max-bytes",
@@ -598,10 +591,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "compact",
         "A native value an `.olean` cannot hold is named by its class's finalizer (spec 017 FR1).",
-    ),
-    e(
-        "stack-sentinel",
-        "The constructors spec 015 FR25 would keep on the stack are heap-allocated and checked exclusive where they die: a retained one aborts (FR24's escape analysis checked).",
     ),
 ];
 

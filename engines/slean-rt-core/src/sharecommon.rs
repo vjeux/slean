@@ -9,7 +9,7 @@ use crate::abi;
 use crate::frame::{AsObj as _, Borrowed, Owned};
 use crate::hash::{hash, hash_str};
 use crate::lean::*;
-use crate::nat::{mpz_is_neg, mpz_limbs};
+use crate::nat::mpz_is_neg;
 use slean_base::hash::table::FxHashMap;
 
 const HEADER: usize = core::mem::size_of::<lean_object>();

@@ -700,6 +700,8 @@ fn audit(ctx: &Ctx) -> Vec<String> {
         .arg(&ctx.slean_lake)
         .arg("build")
         .current_dir(&ctx.s)
+        // (what `cargo xtask` puts there for xtask itself: the system would look for each of Lake's libraries there first)
+        .env_remove("LD_LIBRARY_PATH")
         .env("SLEAN_LOG", format!("lake-plan={}", ctx.log.display()))
         .env("LAKE_ARTIFACT_CACHE", "false")
         .env("CI", "1")
@@ -748,12 +750,18 @@ fn audit(ctx: &Ctx) -> Vec<String> {
         }
     }
     let key = slean_base::key_path();
+    // (where the full check hears of a crash: named to every process, and nothing that Lake does goes by it)
+    let crashes = crate::checks::crashes_noted().map(|(_, file)| PathBuf::from(file));
     let mut missing: Vec<PathBuf> = paths
         .into_iter()
         .map(|p| normal(&abs(p.as_bytes())))
         .filter(|p| !observed.contains(p) && !ancestors.contains(p))
         .filter(|p| !excepted(p, cache.as_deref(), &plan_path, &ctx.log))
-        .filter(|p| key.as_deref() != Some(p.as_path()))
+        .filter(|p| {
+            [&key, &crashes]
+                .iter()
+                .all(|own| own.as_deref() != Some(p.as_path()))
+        })
         .collect();
     missing.sort();
     missing.dedup();

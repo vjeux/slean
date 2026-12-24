@@ -345,9 +345,13 @@ fn a_global_lock_is_each_session_s_own() {
                 // SAFETY: a lock of this kind, alive to the end of the process.
                 let kind: Kind = (
                     $new,
-                    |l| unsafe { drop($lock(l as *mut lean_object)) },
+                    |l| unsafe {
+                        $lock(l as *mut lean_object);
+                    },
                     |l| unsafe { $try(l as *mut lean_object) != 0 },
-                    |l| unsafe { drop($unlock(l as *mut lean_object)) },
+                    |l| unsafe {
+                        $unlock(l as *mut lean_object);
+                    },
                 );
                 kind
             }};
@@ -663,7 +667,7 @@ fn a_global_condvar_is_each_session_s_own() {
         let on = |f: unsafe extern "C-unwind" fn(*mut lean_object) -> *mut lean_object,
                   o: usize| {
             // SAFETY: a lock or a condition variable, never freed.
-            unsafe { drop(f(o as *mut lean_object)) }
+            unsafe { f(o as *mut lean_object) };
         };
         let (condvar, lock) = session::run_pristine_tracking(|| {
             // SAFETY: new objects.
@@ -689,7 +693,7 @@ fn a_global_condvar_is_each_session_s_own() {
                     WAITS.store(true, Ordering::SeqCst);
                     // SAFETY: as above; the lock is held.
                     let (c, m) = (condvar as *mut lean_object, lock as *mut lean_object);
-                    unsafe { drop(lean_io_condvar_wait(c, m)) };
+                    unsafe { lean_io_condvar_wait(c, m) };
                     WOKEN.store(true, Ordering::SeqCst);
                     on(lean_io_basemutex_unlock, lock);
                 }));

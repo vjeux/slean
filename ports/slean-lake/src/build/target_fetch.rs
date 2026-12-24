@@ -179,7 +179,7 @@ pub(crate) fn library_of(key: &Obj, default_pkg: &Obj, ws: &Obj) -> Option<(Obj,
             return lib.get().map(|lib| (lib.clone(), None));
         }
         4 => {
-            use lean_types::init::prelude::{NameApi as _, NameView};
+            use lean_types::init::prelude::NameView;
             let (lib, module) = library_of(k.field(0), default_pkg, ws)?;
             let is_dynlib =
                 matches!(name(1).view(), NameView::Str { str, .. } if str.as_str() == "dynlib");

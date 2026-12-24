@@ -462,7 +462,7 @@ mod tests {
             ssize: 0,
         };
         let case = |alt: FnBody, other: FnBody| Terminal::Case {
-            tid: Name::from_dotted("Bool"),
+            tid: Name::from_dotted("Bool").into(),
             x: 1,
             x_ty: IrType::UInt8,
             alts: vec![Alt::Ctor(ctor.clone(), alt), Alt::Default(other)],

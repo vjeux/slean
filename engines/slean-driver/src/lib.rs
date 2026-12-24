@@ -128,9 +128,6 @@ pub fn library_setup() {
         if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
             // The program's own code.
             slean_base::natives::note_foreign_code();
-            // spec 035 FR33: the rest of `Lean` waits for the program's first use of it.
-            #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
-            deferred_init::defer_for_program();
         }
     });
 }
@@ -209,6 +206,7 @@ fn run() -> i32 {
         let _ = std::io::copy(&mut std::io::stdin(), &mut std::io::sink());
         return 0;
     }
+    slean_rt::init::prepare_console();
     // spec 044 FR41: where the build that started this process has its runs noted
     slean_rt::runs::read_environment();
     // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it

@@ -261,13 +261,13 @@ enum Vals {
 
 /// A run of a map's entries, in import order: a module's names (an `Array Name`), what they map to,
 /// whether its objects are counted (FR8: the map takes a reference on those only), their
-/// `Name.hash`es, and its place (its module's index, in the high half of an entry's position).
+/// `Name.hash`es, and its place (its module's index, by which an entry's position begins).
 struct Source<'a> {
     names: usize,
     vals: Vals,
     counted: bool,
     hashes: &'a [u64],
-    module: u64,
+    module: usize,
     /// The names are the module's IR declarations' (`extraConstNames`), not its constants'.
     ir: bool,
 }
@@ -290,11 +290,15 @@ impl Source<'_> {
     }
 }
 
+/// Where a name of an import's is: its module, by its index, and its place among that module's of its kind. In the order of
+/// the import.
+type Pos = (usize, usize);
+
 /// An entry whose key was already in the map when it came, for the private and public maps'
 /// `subsumesInfo` rule ([`resolve`]) and the names two modules have ([`taken`]): its position, the
 /// cell holding the key, and the entry.
 struct Dup {
-    pos: u64,
+    pos: Pos,
     cell: usize,
     key: usize,
     val: usize,
@@ -303,18 +307,45 @@ struct Dup {
 }
 
 /// spec 015 FR73: a name of a module that `const2ModIdx` gives to an earlier one
-/// (`insertIfNew`), so that the environment finds that module's declaration under it, or none,
-/// wherever this module's code has the name: a name the compiler gave a helper, which nothing
-/// reserves (`P.word._closed_0`), when another module declares it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// (`insertIfNew`), so that the environment finds that module's declaration under it, or none: a name the
+/// compiler gave a helper, which nothing reserves (`P.word._closed_0`), when another module declares it.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Taken {
     /// The module whose name it is, by its index.
     pub module: u32,
-    /// Its place among the module's constants, or (`ir`) among its IR's `extraConstNames`.
-    pub ir: bool,
-    pub at: u32,
     /// The index of the module it is found in.
     pub by: u32,
+    /// The name's components, the root first. (A copy: the modules' objects go with their regions.)
+    pub name: Vec<Component>,
+}
+
+pub use slean_olean::summary::Component;
+
+/// The components of the name `n`, the root first.
+///
+/// # Safety
+/// `n` is a live `Name`.
+pub unsafe fn components(mut n: Obj) -> Vec<Component> {
+    let mut all = Vec::new();
+    while !lean_is_scalar(n) {
+        // SAFETY: `Name.str` (tag 1) and `Name.num` have the prefix, then the component.
+        unsafe {
+            let last = lean_ctor_get(n, 1);
+            all.push(match lean_ptr_tag(n) {
+                1 => Component::Str(String::from_utf8_lossy(string_bytes(last)).into_owned()),
+                _ => {
+                    let number: &lean_obj::Nat = lean_obj::ffi::borrow(&last);
+                    match (number.to_u64(), number.limbs()) {
+                        (None, Some(limbs)) => Component::BigNum(limbs.to_vec()),
+                        (small, _) => Component::Num(small.unwrap_or_default()),
+                    }
+                }
+            });
+            n = lean_ctor_get(n, 0);
+        }
+    }
+    all.reverse();
+    all
 }
 
 /// The names taken in the maps an import made ([`Taken`]), by the address of `const2ModIdx`: what
@@ -343,8 +374,8 @@ pub fn note_taken(const2mod: usize, taken: Vec<Taken>) {
 }
 
 /// spec 015 FR73: the names other modules took in the environment whose `const2ModIdx` is
-/// `const2mod` ([`Taken`]), in the order of the modules that have them. None for an environment read
-/// from a snapshot (spec 043), which no import made: its process has no other.
+/// `const2mod` ([`Taken`]), in the order of the modules that have them. (A snapshot has its environment's with it, and
+/// notes them as it's read: spec 043 FR25.)
 pub fn taken_in(const2mod: usize) -> Option<Arc<[Taken]>> {
     taken_in_maps().read().unwrap().get(&const2mod).cloned()
 }
@@ -369,11 +400,11 @@ unsafe fn taken(mut dups: Vec<Dup>, names: &[usize], hashes: &[Vec<u64>]) -> Vec
                         g == h && name_eq(lean_array_get_core(names[by] as Obj, i), key)
                     })
                 };
-                (d.ir || !constant_there()).then_some(Taken {
-                    module: (d.pos >> 32) as u32,
-                    ir: d.ir,
-                    at: d.pos as u32,
-                    by: by as u32,
+                let number = |i: usize| u32::try_from(i).expect("below 2^32");
+                (d.ir || !constant_there()).then(|| Taken {
+                    module: number(d.pos.0),
+                    by: number(by),
+                    name: components(key),
                 })
             }
         })
@@ -471,7 +502,7 @@ unsafe fn fill(
                 Some(cell) if matches!(s.vals, Vals::Module(m) if lean_unbox(lean_ctor_get(cell, 1)) == m) =>
                     {}
                 Some(cell) => dups.push(Dup {
-                    pos: s.module << 32 | i as u64,
+                    pos: (s.module, i),
                     cell: cell as usize,
                     key: k as usize,
                     val: v as usize,
@@ -535,10 +566,10 @@ unsafe fn fill(
 /// The sources are live; `n` is a live `Name`.
 unsafe fn first_pos(
     sources: &[Source<'_>],
-    memo: &mut slean_base::hash::table::FxHashMap<u64, Vec<(usize, Option<u64>)>>,
+    memo: &mut slean_base::hash::table::FxHashMap<u64, Vec<(usize, Option<Pos>)>>,
     n: Obj,
     h: u64,
-) -> Option<u64> {
+) -> Option<Pos> {
     // SAFETY: the function's contract.
     unsafe {
         if let Some(seen) = memo.get(&h) {
@@ -551,7 +582,7 @@ unsafe fn first_pos(
         let p = sources.iter().find_map(|s| {
             (0..s.hashes.len())
                 .find(|&i| s.hashes[i] == h && name_eq(s.entry(i).0, n))
-                .map(|i| s.module << 32 | i as u64)
+                .map(|i| (s.module, i))
         });
         memo.entry(h).or_default().push((n as usize, p));
         p
@@ -599,7 +630,7 @@ unsafe fn resolve(
                 lean_dec(k0);
                 lean_dec(v0);
             } else if errors && !subsumes(&mut get, &mut eqv, prev, d.val as Obj) {
-                return Err(((d.pos >> 32) as usize, d.key));
+                return Err((d.pos.0, d.key));
             }
         }
         Ok(())
@@ -851,7 +882,7 @@ pub unsafe fn build_maps(
                 vals: Vals::Array(consts(d as Obj) as usize),
                 counted: counted(d),
                 hashes: hs,
-                module: mi as u64,
+                module: mi,
                 ir: false,
             })
             .collect();
@@ -862,7 +893,7 @@ pub unsafe fn build_maps(
                 vals: Vals::Module(mi),
                 counted: counted(d),
                 hashes: hs,
-                module: mi as u64,
+                module: mi,
                 ir: false,
             });
             if let (Some(&x), Some(xs)) = (extra.get(mi), extra_hashes.get(mi))
@@ -873,7 +904,7 @@ pub unsafe fn build_maps(
                     vals: Vals::Module(mi),
                     counted: counted(x),
                     hashes: xs,
-                    module: mi as u64,
+                    module: mi,
                     ir: true,
                 });
             }
@@ -889,7 +920,7 @@ pub unsafe fn build_maps(
                     vals: Vals::Array(consts(d as Obj) as usize),
                     counted: counted(d),
                     hashes: hs,
-                    module: j as u64,
+                    module: j,
                     ir: false,
                 })
                 .collect(),

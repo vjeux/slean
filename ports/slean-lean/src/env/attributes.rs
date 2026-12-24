@@ -1522,7 +1522,6 @@ pub fn register_parametric_attribute(
     // environment holding them can be compacted (`--incr-header-save`), which the Rust closures of
     // this port on v4.33 prevent.
 
-    #[allow(unreachable_code)]
     use lean_types::lean::attributes::{AttributeImplCoreApi, ParametricAttributeImplApi};
     let ext = register_parametric_attribute_ext(
         imp.to_attribute_impl_core().r#ref().clone(),

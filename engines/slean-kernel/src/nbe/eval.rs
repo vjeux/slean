@@ -25,6 +25,17 @@ pub(super) const INST_CACHE: usize = 1 << 13;
 /// (spec 014 FR53).
 pub(super) const WIDE: usize = 64;
 
+/// Whether a binder's body reads its variable, by what is known of the body without a walk
+/// ([`Vk::reads_binder_quickly`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reads {
+    No,
+    Yes,
+    /// It reads variables past those a mask holds, and may read this one. That's enough to know where a value nobody
+    /// reads only takes its room, never where an answer depends on it.
+    Maybe,
+}
+
 #[inline(always)]
 fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
     let h = mix2(u64::from(e.0) | (u64::from(sub.0) << 32), u64::from(env.0));
@@ -279,17 +290,31 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.reads_binder(body, &bn)
     }
 
-    /// Whether `body` (node `bn`), the body of a binder, reads that binder's variable.
-    #[inline]
+    /// Whether `body` (node `bn`), the body of a binder, reads that binder's variable, whatever else it reads.
     pub(super) fn reads_binder(&mut self, body: ExprId, bn: &ExprNode) -> bool {
-        if let Some(m) = bn.support_mask() {
-            return m & 1 != 0;
+        match self.reads_binder_quickly(body, bn) {
+            Reads::No => false,
+            Reads::Yes => true,
+            Reads::Maybe => {
+                let set = self.support_wide(body);
+                let first = self.wide_sets.get(set as usize).and_then(|s| s.first());
+                first.is_some_and(|w| w & 1 != 0)
+            }
         }
-        match bn.loose_bvar_range() {
-            0 => false,
-            1 => true,
-            _ => self.support(body) & 1 != 0,
-        }
+    }
+
+    /// [`Vk::reads_binder`], as far as a mask of 64 variables says it.
+    #[inline]
+    pub(super) fn reads_binder_quickly(&mut self, body: ExprId, bn: &ExprNode) -> Reads {
+        let mask = match (bn.support_mask(), bn.loose_bvar_range()) {
+            (Some(m), _) => u64::from(m),
+            (None, k @ (0 | 1)) => u64::from(k),
+            _ => match self.support(body) {
+                u64::MAX => return Reads::Maybe,
+                m => m,
+            },
+        };
+        if mask & 1 != 0 { Reads::Yes } else { Reads::No }
     }
 
     /// The projection `s.i` of `x`, as it is written (Lean's `mk_proj`): it reduces in weak head normal

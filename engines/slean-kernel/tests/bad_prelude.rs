@@ -70,7 +70,7 @@ fn forged_builtins_are_rejected() {
             match verdict(text.to_vec(), threads) {
                 Ok(()) => panic!("{name} (-j {threads}) is accepted"),
                 Err(e) => assert!(
-                    e.contains("type mismatch") || e.contains("not the built-in type"),
+                    e.contains("TypeMismatch") || e.contains("not the built-in type"),
                     "{name} (-j {threads}) is rejected for another reason: {e}"
                 ),
             }

@@ -673,11 +673,13 @@ fn a_session_stopped_at_any_instruction_leaves_the_others_right() {
             // SAFETY: the calling thread.
             VICTIM.store(unsafe { libc::pthread_self() } as u64, Ordering::SeqCst);
             let mut live: Vec<Vec<u64>> = Vec::new();
-            for k in i.. {
+            let mut k = i;
+            loop {
                 live.push(vec![k; 1 + (k % 90) as usize]);
                 if live.len() > 64 {
                     live.swap_remove((k * 31 % 64) as usize);
                 }
+                k += 1;
             }
         });
         assert_eq!(r.unwrap(), Err(Ended::Stopped(ABORTED)), "{i}");

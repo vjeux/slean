@@ -1,0 +1,17 @@
+# For `cargo xtask lake-precompile-check`: a name in a file's own code is a function of the file's own, or of a module whose
+# declarations it has (spec 015 FR96). What the compiler takes from another module into the file's code brings the names of
+# functions that the file doesn't have, and a `meta` import brings code whose names it doesn't have either.
+name = "names_of_a_file"
+defaultTargets = ["Files"]
+
+[[require]]
+name = "dep"
+path = "dep"
+
+[[lean_lib]]
+name = "Files"
+roots = ["Inlines", "InlinesLate", "Compiled", "Asks", "Declares", "Implements", "ByTheWay"]
+
+[[lean_lib]]
+name = "Fails"
+roots = ["FailsImplements", "FailsDeclares", "FailsRuns", "FailsBoth"]

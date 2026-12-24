@@ -315,8 +315,7 @@ fn a_task_still_running_goes_on_without_effects_and_holds_up_nobody() {
         let (dir, refused) = (dir.clone(), refused.clone());
         spawn(0, o, move || {
             let effects = || {
-                let path =
-                    |f: &str| slean_rt_core::string::mk_string(&dir.join(f).to_string_lossy());
+                let path = |f: &str| slean_rt_core::lean::mk_string(&dir.join(f).to_string_lossy());
                 // SAFETY: borrowed strings, owned results.
                 let ok = |r: *mut lean_object| unsafe {
                     let ok = lean_io_result_is_ok(r);

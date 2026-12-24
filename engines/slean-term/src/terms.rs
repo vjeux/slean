@@ -125,7 +125,8 @@ pub trait Terms {
         self.name(n).hash
     }
 
-    /// The name as Lean prints it without escaping (`Nat.add`, `_private.0.x`).
+    /// The name as the C++ kernel prints it in its messages (`operator<<` of util/name.cpp): no component is escaped,
+    /// but an empty one is `«»` (`Nat.add`, `_private.0.x`).
     fn name_to_string(&self, n: NameId) -> String {
         let mut parts = Vec::new();
         let mut cur = n;
@@ -133,7 +134,8 @@ pub trait Terms {
             match self.name_view(cur) {
                 NameView::Anonymous => break,
                 NameView::Str(p, s) => {
-                    parts.push(self.str(s).to_string());
+                    let s = self.str(s);
+                    parts.push(if s.is_empty() { "«»" } else { s }.to_string());
                     cur = p;
                 }
                 NameView::Num(p, v) => {
@@ -305,18 +307,22 @@ pub trait TermsMut: Terms {
         }
     }
 
+    /// `Name.num prefix n`, for a number of any size.
+    fn mk_name_num_of(&mut self, prefix: NameId, n: &Natural) -> NameId {
+        let n = self.mk_name_number_of(n);
+        self.intern_name(NameView::Num(prefix, n))
+    }
+
     /// `Name.num prefix n`, for the number of any size that `digits` writes in decimal.
     fn mk_name_num_of_digits(&mut self, prefix: NameId, digits: &str) -> NameId {
         let n = Natural::from_decimal(digits.as_bytes());
         let n = n.unwrap_or_else(|| panic!("a number in decimal: {digits:?}"));
-        let n = self.mk_name_number_of(&n);
-        self.intern_name(NameView::Num(prefix, n))
+        self.mk_name_num_of(prefix, &n)
     }
 
     /// `Name.num prefix n`, for the number of any size with these 64-bit limbs, the lowest first.
     fn mk_name_num_of_limbs(&mut self, prefix: NameId, limbs: &[u64]) -> NameId {
-        let n = self.mk_name_number_of(&Natural::from_limbs(limbs.to_vec()));
-        self.intern_name(NameView::Num(prefix, n))
+        self.mk_name_num_of(prefix, &Natural::from_limbs(limbs.to_vec()))
     }
 
     /// The name `lit`.

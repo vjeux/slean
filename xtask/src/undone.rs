@@ -3,7 +3,7 @@
 //! A version branch has text of its own where its Lean release differs from `main`'s. A merge that takes
 //! `main`'s side of such a place gives the branch another release's rule, and nothing says so (Dec 19: the merge
 //! for 1.7.0 undid eight rules of v4.37.0 that way, three of them found from outside: GitHub #33, #39,
-//! #40). [`push_branch`](crate::internal_names::push_branch) pushes no branch with such a place, unless [`LIST`]
+//! #40). [`land`](crate::land) pushes no branch with such a place, unless [`LIST`]
 //! says why it is meant.
 //!
 //! A branch's own change is what it has otherwise than its merge base with `main`, a text of its own or one left
@@ -13,7 +13,7 @@
 //! which ask the branch's own stock Lean, and attributes (`abi-verify`, `byname-check`). A whole file of the
 //! branch's own that is gone is said, a test's too.
 
-use crate::push::git_out;
+use crate::git::out as git_out;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
@@ -22,8 +22,8 @@ use std::path::Path;
 pub const USAGE: &str = "  undone [--before REV] [--head REV] [--main REV] [--write]
       The places where a version branch (HEAD) has main's text in place of its own since --before (default:
       origin's branch of this tree's Lean release), as after a merge of main (origin's). --write lists them, for
-      a reason each, in specs/036-multi-version-compat/merged-away.tsv. `push-branch` asks this first (spec
-      036 FR14).
+      a reason each, in specs/036-multi-version-compat/merged-away.tsv. A version branch's full check asks
+      this (spec 036 FR14).
 ";
 
 /// Why each place of a merge is meant: the branch's commit before it, then a line a place, its path, function
@@ -527,10 +527,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{LIST, check, places};
-    use crate::internal_names::tests::{Repo, git};
+    use crate::commits::tests::{Repo, git};
 
     /// spec 036 FR14: a merge that takes main's side of a place where the branch had text of its own is
-    /// refused, by `push-branch` too, until a line of the list says why; another merge's list counts for
+    /// refused until a line of the list says why; another merge's list counts for
     /// nothing. One that keeps the branch's text, or changes it to a third, is not (positive controls), nor is
     /// one that takes main's newer form of what the branch had from main, or a test's text.
     #[test]
@@ -584,7 +584,7 @@ mod tests {
         git(&w, &["fetch", "-q", "origin"]);
         let merged = |rule: &str| {
             git(&w, &["checkout", "-q", "-B", "version", &before]);
-            let _ = crate::push::git_out(&w, &["merge", "-q", "main"]);
+            let _ = crate::git::out(&w, &["merge", "-q", "main"]);
             r.commit(
                 file,
                 &text(rule, "third_form_which_is_last();"),
@@ -602,7 +602,7 @@ mod tests {
             e.contains("1 place(s)") && e.contains("rule.rs:4 (`rule`)"),
             "{e}"
         );
-        let e = crate::internal_names::push_branch_of(&w, "lean-4.0.0").unwrap_err();
+        let e = crate::land::land(&w, "lean-4.0.0").unwrap_err();
         assert!(
             e.contains("nothing pushed") && e.contains("spec 036 FR14"),
             "{e}"
@@ -619,7 +619,7 @@ mod tests {
         assert!(refused().is_some());
         row(&before, "main's rule is this release's too");
         assert_eq!(refused(), None);
-        crate::internal_names::push_branch_of(&w, "lean-4.0.0").unwrap();
+        crate::land::land(&w, "lean-4.0.0").unwrap();
     }
 
     /// spec 036 FR14: a loss is seen where the text still stands elsewhere, a short one too; so is a line or a file

@@ -916,11 +916,11 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         // spec 016: the crate's ports are its functions' #[lean_export] attributes, each
         // checked here against the IR.
         let src = crate::lean_export::scan(&dir)?;
-        // spec 004 FR20: a table mark one of the crate's attributes contradicts.
+        // spec 016 FR15: a table mark one of the crate's attributes contradicts.
         let stale = crate::lean_export::stale_marks(&src);
         if !stale.is_empty() {
             return Err(format!(
-                "{mode}: {}: {} lean_ports! mark(s) contradict an attribute (spec 004 FR20):\n  {}",
+                "{mode}: {}: {} lean_ports! mark(s) contradict an attribute (spec 016 FR15):\n  {}",
                 dir.display(),
                 stale.len(),
                 stale.join("\n  ")

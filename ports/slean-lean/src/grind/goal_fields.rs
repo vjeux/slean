@@ -111,7 +111,6 @@ fn edit(goal: Goal, f: impl FnOnce(&mut GoalStateMut)) -> Goal {
     let mut gs = GoalStateMut::of(m.take(0));
     f(&mut gs);
     m.set(0, gs.into_obj());
-    drop(m);
     Goal::from_obj(o)
 }
 

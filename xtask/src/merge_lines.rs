@@ -14,7 +14,7 @@ use std::path::Path;
 
 pub const USAGE: &str = "  merge-lines BASE OURS THEIRS PATH | merge-lines --dedupe FILE...
       git's merge driver for the line-keyed lists of .gitattributes (registered
-      by `cargo xtask push`): a three-way merge keyed by declaration (or row); deletions and
+      by `cargo xtask pre-push`): a three-way merge keyed by declaration (or row); deletions and
       edits survive, both sides changing one key conflicts. --dedupe: drop exact duplicate lines
       of a key, list the keys whose duplicates differ.
 ";
@@ -489,7 +489,7 @@ fn switch_off_evidence(file: &str) -> Vec<bool> {
         .collect()
 }
 
-/// Registers the drivers in the repository's git config (`cargo xtask push` and `submit` call it). Where
+/// Registers the drivers in the repository's git config (`cargo xtask pre-push` calls it). Where
 /// this `xtask` is gone when git asks for it, git's own merge stands in: a driver that can't run is a
 /// conflict without markers, and what the other side changed would be lost.
 pub fn register(root: &Path) -> Result<(), String> {

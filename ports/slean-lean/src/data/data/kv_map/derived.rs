@@ -209,8 +209,7 @@ static K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_INSTREPRKVMAP_REPR_SPEC__0
 static K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_INSTREPRKVMAP_REPR_SPEC__0_SPEC__0___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_INSTREPRKVMAP_REPR_SPEC__0_SPEC__0___REDARG___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Prod.repr._at_.List.repr._at_.Lean.instReprKVMap.repr.spec_0.spec_0._redArg._closed_7`, a closed term the lambdas read, built once.

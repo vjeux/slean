@@ -17,7 +17,7 @@ use lean_types::lean::level::LevelMVarId;
 use slean_meta_arena::level::{LevelTraceEvent, is_level_def_eq_traced, new_level_checker};
 use slean_meta_arena::{FxHashMap, LMVarDecl, MCtx, NameGen, Stop, Throw};
 use slean_term::{
-    Frozen, LevelId, LevelView as TLevelView, Local, Store, Terms as _, TermsMut as _,
+    Frozen, LevelId, LevelView as TLevelView, Local, Natural, Store, Terms as _, TermsMut as _,
 };
 
 names! {
@@ -234,7 +234,7 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
             m!("slean: unsupported: a universe level's name with a negative number"),
         );
     };
-    let ngen_start = ngen_before.idx().to_u64().unwrap_or(0);
+    let ngen_start = Natural::from(ngen_before.idx());
     chk.ctx.mctx = MCtx::new(
         depth,
         level_assign_depth,
@@ -245,13 +245,13 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
     );
     chk.ctx.mctx.ngen = NameGen {
         prefix,
-        idx: ngen_start,
+        idx: ngen_start.clone(),
     };
     let mut trace_buf = tracing.then(Vec::new);
     let res = is_level_def_eq_traced(&mut chk, lhs_id, rhs_id, trace_buf.as_mut());
     // Write back newly created LMVar decls, level assignments, postponed constraints, and ngen.
     if chk.ctx.mctx.ngen.idx > ngen_start {
-        let next_idx = lean_obj::Nat::from_u64(chk.ctx.mctx.ngen.idx);
+        let next_idx = Nat::from(&chk.ctx.mctx.ngen.idx);
         m.inner_mut().state().update(|s| {
             let ngen = s.ngen().clone().with_idx(next_idx);
             s.with_ngen(ngen)

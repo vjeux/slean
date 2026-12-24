@@ -442,9 +442,9 @@ impl<'o, 'c: 'o> Carry<Local<'_>, Objects<'o>> for Out<'c, '_, '_> {
                     // A binder the engine opened under the name Meta's `mkFreshFVarId` gives it (noted
                     // in `fvar_ngen`): a term that outlives it (an assignment `elimMVarDeps` made)
                     // names it as Meta's state does.
-                    let &idx = ctx.mctx().fvar_ngen.get(&i)?;
+                    let idx = ctx.mctx().fvar_ngen.get(&i)?;
                     let prefix = ctx.name_obj(st, ctx.arena.ngen.prefix);
-                    Some(Name::num(prefix, Nat::from_u64(idx)))
+                    Some(Name::num(prefix, idx.into()))
                 }),
                 Fresh::None => (i == slean_meta_arena::synth::WILD_FVAR)
                     .then(|| Name::str(Name::anonymous(), LString::new("__wild__"))),

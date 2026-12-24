@@ -315,7 +315,7 @@ pub fn register_builtin_rpc_procedure(
         "Failed to register builtin RPC call handler for '{}'",
         support::name_to_string(&method).as_str()
     );
-    if !lean_types::externs::init::system::io::initializing() {
+    if !crate::data::util::importing_flag::initializing() {
         return Err(IoError::user_error(LString::new(&format!(
             "{err_msg}: only possible during initialization"
         ))));

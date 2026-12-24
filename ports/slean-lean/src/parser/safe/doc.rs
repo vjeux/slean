@@ -71,11 +71,6 @@ fn num_lit_kind() -> Name {
     qn("num")
 }
 
-/// `Lean.isWhitespace`-style `Char.isWhitespace`: space, tab, carriage return, newline.
-fn is_ws(c: u32) -> bool {
-    slean_base::chars::is_whitespace(c)
-}
-
 /// A parser function written in Rust.
 pub trait PFn: Fn(&ParserContext, ParserState) -> ParserState + 'static {}
 impl<F: Fn(&ParserContext, ParserState) -> ParserState + 'static> PFn for F {}
@@ -881,8 +876,12 @@ fn non_empty_line(c: &ParserContext, s: ParserState) -> ParserState {
     atomic_fn(
         |c, s| {
             let s = ch_fn('\n', c, s);
-            let s = ok(s, |s| take_while(|x| is_ws(x) && x != '\n' as u32, c, s));
-            let s = ok(s, |s| satisfy(|x| !is_ws(x), "non-whitespace", c, s));
+            let s = ok(s, |s| {
+                take_while(|x| is_whitespace(x) && x != '\n' as u32, c, s)
+            });
+            let s = ok(s, |s| {
+                satisfy(|x| !is_whitespace(x), "non-whitespace", c, s)
+            });
             ok(s, |s| skip_to_newline(c, s))
         },
         c,
@@ -1366,7 +1365,7 @@ fn no_space_before(x: char, c: &ParserContext, s: ParserState) -> ParserState {
     if p == 0 {
         return s;
     }
-    if is_ws(get(c, input_prev(input(c), p))) {
+    if is_whitespace(get(c, input_prev(input(c), p))) {
         mk_error(s, &format!("'{x}' without preceding space"))
     } else {
         s

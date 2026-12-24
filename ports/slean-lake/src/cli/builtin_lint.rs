@@ -1011,13 +1011,12 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
         // module held natively (its own `.slean`, a store) has no `.olean`: its parts are read as
         // `lean`'s imports read them.
         let mod_file = find_olean(m.clone())?;
-        // The header read stays referenced until the end of the iteration, as before: the import
-        // below maps the module's `.olean` again at its base address, where it is then dropped.
-        let header;
-        let is_module = if !std::path::Path::new(mod_file.to_string().as_str()).exists() {
+        // What was read stays referenced until the end of the iteration: the import below maps the module's `.olean` again
+        // at its base address, where it is then dropped.
+        let (is_module, _read) = if !std::path::Path::new(mod_file.to_string().as_str()).exists() {
             // Held natively: its regions are kept (they may be decoded in memory), not freed.
-            header = slean_lean::env::module_data::read_module_data_parts_of_mod(m.clone())?;
-            let Some(first) = header.iter().next() else {
+            let parts = slean_lean::env::module_data::read_module_data_parts_of_mod(m.clone())?;
+            let Some(first) = parts.iter().next() else {
                 return Err(lean_types::init::system::io_error::ErrorApi::user_error(
                     LString::new(&format!(
                         "{}: no module data",
@@ -1025,13 +1024,12 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                     )),
                 ));
             };
-            get_is_module(first.fst().as_obj())
+            (get_is_module(first.fst().as_obj()), parts)
         } else {
             let data = slean_lean::env::module_data::read_module_data(&mod_file)?;
             let is_module = get_is_module(data.fst().as_obj());
             compacted_region_free(data.snd().as_obj().clone())?;
-            header = LArray::from_vec(vec![data]);
-            is_module
+            (is_module, LArray::from_vec(vec![data]))
         };
         // `OLeanLevel.server` (1) or `.private` (2)
         let level = if is_module { 1 } else { 2 };

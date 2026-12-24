@@ -24,7 +24,7 @@ pub const USAGE: &str = "  grammar-gen [--lib <lib/lean>] (<module>... | --inven
       --emit-pp <module> writes the module's formatters and parenthesizers instead (a formatter
       argument a closure over its own generated code).
       --check: every file that says that it's generated is what the generator makes of Lean's
-      definitions now, and what it can't write is ported by hand (every cycle asks it).
+      definitions now, and what it can't write is ported by hand (`full-check` asks it).
       --again makes them all again, for another version of Lean or after a change here, and says what
       a file had and has no more.
       --lib defaults to the Lean build's (target/lean4/build/release/stage1/lib/lean).";
@@ -2291,8 +2291,8 @@ mod tests {
 }
 
 /// The copyright holder in the header of the Lean source `src/<file>.lean` of the Lean checkout, or
-/// else of the v4.36.0 toolchain (`$LEAN_SYSROOT/src/lean`, the same sources: a box without a Lean
-/// build, the lander's, regenerates the same header) (`Copyright (c) <year> <holder>. All rights
+/// else of the v4.36.0 toolchain (`$LEAN_SYSROOT/src/lean`, the same sources: a machine without a Lean
+/// checkout regenerates the same header) (`Copyright (c) <year> <holder>. All rights
 /// reserved.`, any case); Microsoft Corporation (most of the parsers' files) when neither can be read.
 fn copyright_holder(file: &str) -> String {
     let rel = format!("{file}.lean");
@@ -2321,8 +2321,8 @@ fn copyright_holder(file: &str) -> String {
 
 /// The .olean directory to read: `lib` when it exists, else the v4.36.0 toolchain's own
 /// (`$LEAN_SYSROOT/lib/lean`, the same modules' .olean files), so a checkout without a Lean build
-/// (a box without a Lean build) still writes grammars (spec 004 FR20; Dec 11: a regeneration
-/// failed on stage1's missing Lean/Parser/Attr.olean and bounced IR's enc1 twice).
+/// (a machine without a Lean build) still writes grammars (spec 023 FR62; Dec 11: a regeneration
+/// failed on stage1's missing Lean/Parser/Attr.olean).
 fn lib_or_toolchain(lib: PathBuf, sysroot: Option<PathBuf>) -> PathBuf {
     // A complete build only: a build still running has the directory but not every module's
     // .olean (Dec 11: a half-built stage1 bounced IR's lake2 on Lean/Parser/Attr.olean).
@@ -2337,7 +2337,7 @@ fn lib_or_toolchain(lib: PathBuf, sysroot: Option<PathBuf>) -> PathBuf {
 
 #[cfg(test)]
 mod lib_tests {
-    /// spec 004 FR20: without the Lean build's .olean directory, grammar-gen reads the
+    /// spec 023 FR62: without the Lean build's .olean directory, grammar-gen reads the
     /// toolchain's (positive control: an existing build directory is kept).
     #[test]
     fn grammar_gen_falls_back_to_the_toolchain_oleans() {

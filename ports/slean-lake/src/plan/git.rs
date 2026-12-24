@@ -307,6 +307,8 @@ fn references(git: &Path) -> Result<Vec<PathBuf>, String> {
 /// (one that is not there, one under a condition), and the attributes files it names. An error for a
 /// setting under which the answers depend on more than [`repository`] observes.
 fn configuration(dir: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
+    /// What git takes for a truth value (a number, too: that isn't recorded).
+    const BOOLEANS: [&str; 9] = ["true", "false", "yes", "no", "on", "off", "1", "0", ""];
     let list = asked(dir, &["config", "--list", "--show-origin", "-z"])
         .ok_or("a configuration git does not list")?;
     let home = homes().0;
@@ -353,6 +355,16 @@ fn configuration(dir: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
                 attributes.push(value.and_then(|v| path(v, dir)).ok_or_else(shown)?);
             }
             "core.worktree" => return Err(shown()),
+            // (whether a file differs, or changed at all, a program of the user's says, as with a filter)
+            "diff.external" => return Err(shown()),
+            k if k.starts_with("diff.")
+                && (k.ends_with(".command") || k.ends_with(".textconv")) =>
+            {
+                return Err(shown());
+            }
+            "core.fsmonitor" if value.is_some() && !BOOLEANS.iter().any(|v| value_is(v)) => {
+                return Err(shown());
+            }
             "extensions.partialclone" | "extensions.preciousobjects" => {}
             "extensions.objectformat" if value_is("sha1") => {}
             "extensions.refstorage" if value_is("files") => {}

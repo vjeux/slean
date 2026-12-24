@@ -7,6 +7,7 @@
 
 use crate::grind::handles::get_enode;
 use crate::grind::handles::{Res, meta};
+use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -68,7 +69,7 @@ pub fn propagate_power(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             && n.ptr_eq(n3)
         {
             let (inst, b1, b22) = (inst.clone(), b1.clone(), b22.clone());
-            if crate::meta::inst_testers::exports::nat_s_is_inst_h_add_nat(meta(g), inst)? {
+            if inst_testers::is_inst(meta(g), &inst_testers::nat::HADD, &inst) {
                 // `e.appFn!.appFn!`: `HPow.hPow α Nat α inst` (on `e` itself, not its cleanup).
                 let pw_fn = app_fn(&e)
                     .and_then(app_fn)

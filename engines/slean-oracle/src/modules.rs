@@ -364,6 +364,11 @@ fn differing_outputs(a: &[(String, String)], b: &[(String, String)]) -> Vec<Stri
 /// The end of a difference whose `.olean` parts were not kept on a side.
 const NOT_KEPT: &str = "(no kept copy to compare as a module)";
 
+/// What's said of a module's `.olean` files that aren't the reference's for the reason `why`.
+pub(crate) fn not_the_module(why: &str) -> String {
+    format!("(not the reference's module: {why})")
+}
+
 /// The outputs that differ between two compilations of one module (spec 040 FR58, spec 001
 /// DEC-8): `.olean` parts whose bytes differ are none when `slean_olean::equiv` finds the same
 /// module in the parts kept in `store`, nor an `.ir` or a `.c` whose module's IR differs by the
@@ -403,30 +408,33 @@ fn module_differences_with(
     // the renumbering, for an `.ir` and a `.c` (emitted from that IR) whose bytes differ.
     let ir = std::cell::OnceCell::new();
     let ir_verdict = || ir.get_or_init(|| ir_differences(a, b, store)).clone();
-    differ
-        .into_iter()
-        .filter_map(|n| {
-            if n == "ir" || n == "c" {
-                return match ir_verdict() {
-                    Some(Ok(())) => None,
-                    Some(Err(why)) => Some(format!(
-                        "{n} (the module's IR is not the reference's: {why})"
-                    )),
-                    None => Some(n),
-                };
-            }
-            if !n.starts_with("olean") {
-                return Some(n);
-            }
-            match &verdict {
-                Some(Verdict::Equivalent) => None,
-                Some(Verdict::Different(why)) => {
-                    Some(format!("{n} (not the reference's module: {why})"))
-                }
-                Some(Verdict::Unknown) => Some(format!("{n} {NOT_KEPT}")),
-                None => Some(n),
-            }
-        })
+    let why = |n: &str| {
+        if n == "ir" || n == "c" {
+            return match ir_verdict() {
+                Some(Ok(())) => None,
+                Some(Err(why)) => Some(format!("(the module's IR is not the reference's: {why})")),
+                None => Some(String::new()),
+            };
+        }
+        match &verdict {
+            Some(Verdict::Equivalent) if n.starts_with("olean") => None,
+            Some(Verdict::Different(why)) if n.starts_with("olean") => Some(not_the_module(why)),
+            Some(Verdict::Unknown) if n.starts_with("olean") => Some(NOT_KEPT.into()),
+            _ => Some(String::new()),
+        }
+    };
+    // (the outputs that differ for one reason together, as they come)
+    let mut out: Vec<(Vec<String>, String)> = Vec::new();
+    for n in differ {
+        match (why(&n), out.last_mut()) {
+            (None, _) => {}
+            (Some(why), Some((of, last))) if why == *last && why != NOT_KEPT => of.push(n),
+            (Some(why), _) => out.push((vec![n], why)),
+        }
+    }
+    let line = |(of, why): (Vec<String>, String)| format!("{} {why}", of.join(", "));
+    out.into_iter()
+        .map(|d| line(d).trim_end().to_string())
         .collect()
 }
 
@@ -608,7 +616,7 @@ mod tests {
     /// spec 040 FR58 (spec 001 DEC-8): a module's `.olean` parts whose bytes differ are no
     /// difference when they open as the same module, one naming why when not, and one asking
     /// for another run when a side's parts were not kept; `.ilean` still compares byte for byte
-    /// (positive control: identical outputs differ nowhere).
+    /// (positive control: identical outputs differ nowhere). What differs for one reason is said once.
     #[test]
     fn module_olean_parts_compare_as_modules() {
         let store =
@@ -625,11 +633,12 @@ mod tests {
         let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(());
         let other = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Err("decl x".to_string());
         assert_eq!(module_differences_with(&r, &s, &store, &same), ["ilean"]);
-        let d = module_differences_with(&r, &s, &store, &other);
-        assert_eq!(d.len(), 3, "{d:?}");
-        assert!(
-            d.contains(&"olean (not the reference's module: decl x)".to_string()),
-            "{d:?}"
+        assert_eq!(
+            module_differences_with(&r, &s, &store, &other),
+            [
+                "ilean",
+                "olean, olean.private (not the reference's module: decl x)"
+            ]
         );
         let unkept = outs(&[("olean", "ffff"), ("olean.private", "b03"), ("ilean", "1")]);
         let d = module_differences_with(&r, &unkept, &store, &same);

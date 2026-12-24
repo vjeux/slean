@@ -14,6 +14,8 @@ slean-olean = { path = "../slean-olean" }
 slean-pack = { path = "../slean-pack" }
 # spec 007: SLEAN_DEBUG=compact.
 slean-base = { path = "../slean-base" }
+# The libraries loaded in this process.
+slean-os = { path = "../slean-os" }
 # External objects' replacements when compacted (spec 003 FR15).
 lean-obj = { path = "../lean-obj" }
 # API only: allocation goes through whichever Lean runtime the binary links.

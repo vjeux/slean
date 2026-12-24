@@ -1,12 +1,10 @@
-//! spec 004 FR53: the lander's Lake smoke check. Before a union lands, its toolchain makes, builds
-//! and runs a new package (`lake new smoke`, `lake build`, `lake exe smoke`), a few seconds once
-//! the toolchain is built (vjeux, Dec 19 12:35 PT, relayed by the coordinator: d75afe6c's "pack
-//! Expr row 1 invalid reference" broke every run of the toolchain, which no type-check sees, and
-//! held three lanes for 40 minutes after it landed).
+//! spec 004 FR53: `cargo xtask lake-smoke`: a toolchain makes, builds and runs a new package (`lake new smoke`, `lake build`,
+//! `lake exe smoke`), a few seconds that no type-check stands in for (Dec 19: "pack Expr row 1 invalid reference" broke
+//! every run of the toolchain and held three people for 40 minutes; Dec 21: `lake build` of every new package was broken on
+//! main for half an hour).
 
 use slean_oracle::toolchain::users_command;
 use std::path::Path;
-use std::process::Command;
 use std::time::Instant;
 
 /// What `lake exe smoke` prints in a package `lake new` made (its `Main.lean`'s greeting).
@@ -25,45 +23,27 @@ const OVER_THE_LIBRARY: [(&str, &str); 3] = [
     ),
 ];
 
-pub const USAGE: &str = "  lake-smoke
-      spec 004 FR53: builds the toolchain (`cargo xtask slean`, incremental), then runs `lake new
-      smoke`, `lake build` and `lake exe smoke` with it in target/lake-smoke, with caches of its
-      own; then builds and runs a second package, whose program uses a module of its own and one of
-      Lean's library. Fails when a step fails or a program does not print what it must. The lander
-      runs it on each union before it lands.
+pub const USAGE: &str = "  lake-smoke [--toolchain DIR]
+      spec 004 FR53: runs `lake new smoke`, `lake build` and `lake exe smoke` with the toolchain DIR (default
+      target/slean-toolchain) in target/lake-smoke, with caches of its own; then builds and runs a second package, whose
+      program uses a module of its own and one of Lean's library. Fails when a step fails or a program does not print what
+      it must.
 ";
 
-pub fn cli(_args: impl Iterator<Item = String>) -> Result<(), String> {
-    run(&crate::util::repo_root())
+pub fn cli(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let root = crate::util::repo_root();
+    let args = crate::util::Args::parse(args, &["toolchain"])?;
+    let own = || root.join("target/slean-toolchain");
+    let toolchain = args.value("toolchain").map_or_else(own, Into::into);
+    let toolchain = toolchain
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", toolchain.display()))?;
+    smoke(&root, &toolchain)
 }
 
-/// [`USAGE`]'s check in `root`.
-pub fn run(root: &Path) -> Result<(), String> {
-    // spec 004 FR19: beside the union's type-check (pre-push's longest phase, its critical path one
-    // crate's frontend), the smoke check's builds and runs yield the CPU: this thread, and so every
-    // process it starts, runs at niceness 5 (Linux: a thread's own priority, inherited by children).
-    lower_this_threads_priority();
-    // A core of the same sources stands in for a missing one: rebuilding all 2,591 modules after
-    // each code-generation change or core-layout bump took pre-push past five minutes (Dec 20:
-    // lake-smoke 69–382 s after the type-check); post-merge builds the exact core, and so does a
-    // smoke check failing with a stand-in before it fails.
-    crate::stdlib::build_slean(["--core-of-any-compiler".to_string()].into_iter())?;
-    let toolchain = root.join("target/slean-toolchain");
-    match smoke(root) {
-        Err(e) if crate::dev_core::stood_in(&toolchain).is_some() => {
-            eprintln!(
-                "pre-push: lake-smoke failed with a stand-in core; building the exact core and checking again (spec 004 FR53):\n{e}"
-            );
-            crate::stdlib::build_slean(std::iter::empty())?;
-            smoke(root)
-        }
-        r => r,
-    }
-}
-
-/// `lake new smoke`, `lake build` and `lake exe smoke` with `root`'s toolchain ([`USAGE`]).
-fn smoke(root: &Path) -> Result<(), String> {
-    let bin = root.join("target/slean-toolchain/bin");
+/// [`USAGE`]'s check of `toolchain`, below `root`.
+fn smoke(root: &Path, toolchain: &Path) -> Result<(), String> {
+    let bin = toolchain.join("bin");
     let scratch = root.join("target/lake-smoke");
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
@@ -99,7 +79,7 @@ fn smoke(root: &Path) -> Result<(), String> {
     lake(&pkg, &["build"])?;
     of_the_toolchain(
         &lake(&pkg, &["env", "printenv", "LEAN_SYSROOT"])?,
-        &root.join("target/slean-toolchain"),
+        toolchain,
     )?;
     greeted(&lake(&pkg, &["exe", "smoke"])?, GREETING)?;
     // md-block's (Dec 21): a program over a module of its own package and a module of Lean's library.
@@ -110,36 +90,13 @@ fn smoke(root: &Path) -> Result<(), String> {
     }
     lake(&pkg, &["build"])?;
     greeted(&lake(&pkg, &["exe", "says"])?, "OK x")?;
-    eprintln!(
-        "pre-push: lake-smoke passed in {:.1} s (spec 004 FR53)",
-        started.elapsed().as_secs_f64()
-    );
+    eprintln!("lake-smoke: ok, {:.1} s", started.elapsed().as_secs_f64());
     let _ = std::fs::remove_dir_all(&scratch);
     Ok(())
 }
 
-/// The smoke check's niceness (spec 004 FR19): its builds yield to the type-check beside it.
-const SMOKE_NICENESS: &str = "5";
-
-/// Lowers the calling thread's priority to [`SMOKE_NICENESS`] with `renice` on its thread id (Linux:
-/// `/proc/thread-self` names it), so that the processes it starts inherit it; elsewhere, or when
-/// that fails, it keeps its priority.
-fn lower_this_threads_priority() {
-    let Ok(link) = std::fs::read_link("/proc/thread-self") else {
-        return;
-    };
-    let Some(tid) = link.file_name().map(|t| t.to_string_lossy().to_string()) else {
-        return;
-    };
-    let _ = Command::new("renice")
-        .args(["-n", SMOKE_NICENESS, "-p", &tid])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status();
-}
-
 /// The toolchain whose library Lake gave the package's `lean` (`used`, as `lake env` prints it) is the
-/// one the check is of. Dec 21: the lander's own `LEAN_SYSROOT`, stock Lean's for the tests that
+/// one the check is of. Dec 21: the caller's `LEAN_SYSROOT`, stock Lean's for the tests that
 /// compare with it, reached this check's `lake`, which built the package on stock Lean's library
 /// and passed, while every new package failed with slean's.
 fn of_the_toolchain(used: &str, toolchain: &Path) -> Result<(), String> {
@@ -248,41 +205,5 @@ mod tests {
             }
         }
         assert!(wrong.is_empty(), "{wrong:#?}");
-    }
-
-    /// spec 004 FR19: the smoke check's thread lowers its own priority to niceness 5, which the
-    /// processes it starts inherit, and leaves the other threads' alone (positive control: a
-    /// thread that does not call it keeps the process's niceness). Linux only.
-    #[test]
-    fn the_smoke_checks_thread_yields_to_the_type_check() {
-        let niceness = |pid: String| -> Option<i64> {
-            let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-            stat.rsplit_once(')')?
-                .1
-                .split_whitespace()
-                .nth(16)?
-                .parse()
-                .ok()
-        };
-        let Some(before) = niceness(std::process::id().to_string()) else {
-            return;
-        };
-        let child = std::thread::spawn(move || {
-            lower_this_threads_priority();
-            let tid = std::fs::read_link("/proc/thread-self").ok()?;
-            let tid = tid.file_name()?.to_string_lossy().to_string();
-            let own = niceness(format!("{}/task/{tid}", std::process::id()))?;
-            let out = Command::new("sh")
-                .args(["-c", "cut -d' ' -f19 /proc/self/stat"])
-                .output()
-                .ok()?;
-            let inherited: i64 = String::from_utf8_lossy(&out.stdout).trim().parse().ok()?;
-            Some((own, inherited))
-        });
-        if let Some((own, inherited)) = child.join().unwrap() {
-            assert_eq!(own, before.max(5));
-            assert_eq!(inherited, own);
-        }
-        assert_eq!(niceness(std::process::id().to_string()), Some(before));
     }
 }

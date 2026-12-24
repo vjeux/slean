@@ -268,7 +268,8 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                     return Err(corrupt(format!("constructor tag {tag}")));
                 }
                 let size = 8 + 8 * fields.len() + scalars.len();
-                if size % 8 != 0 || size >= 1 << 16 {
+                // (kept as it is, of no whole words too, as `copy_object` does)
+                if size >= 1 << 16 {
                     return Err(corrupt(format!("constructor size {size}")));
                 }
                 let off = self.alloc(size);

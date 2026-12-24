@@ -332,7 +332,7 @@ pub fn main(args: &[String]) -> i32 {
     let mut failures: Vec<(usize, Failure, String)> = report
         .errors
         .into_iter()
-        .map(|e| (e.decl, e.error.failure, e.error.msg))
+        .map(|e| (e.decl, e.error.failure(), e.error.to_string()))
         .collect();
     let mut slowest: Vec<(Duration, usize)> = report
         .slowest

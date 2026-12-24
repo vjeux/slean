@@ -1395,7 +1395,6 @@ mod give_back_tests {
         let ids: Vec<ExprId> = (0..3).map(|i| b.mk_bvar(i)).collect();
         b.give_back();
         assert_eq!(store.expr_capacity(), 3);
-        drop(b);
         let mut c = store.builder();
         assert_eq!(c.mk_bvar(7), ExprId(3));
         assert_eq!(ids, [ExprId(0), ExprId(1), ExprId(2)]);
@@ -1427,7 +1426,6 @@ mod give_back_tests {
             b.mk_bvar(i);
         }
         b.give_back();
-        drop(b);
         let frozen = store.freeze();
         assert_eq!(frozen.expr_capacity(), 5);
         for i in 0..5 {

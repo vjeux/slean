@@ -65,22 +65,20 @@ pub struct Run {
     pub progress: Option<u64>,
 }
 
-/// The export file `file` read with slean-olean's parallel reader (spec 014 FR48: one reading
-/// thread for each MiB of the file, up to the kernel's threads), or why it is no export.
+/// The export `file` read with slean-olean's parallel reader, or why it is no export.
 pub fn read_export(
-    file: &std::path::Path,
+    file: &slean_olean::ndjson::ExportFile,
     run: &Run,
 ) -> Result<slean_olean::ndjson::Export, String> {
     let t0 = std::time::Instant::now();
-    let mib = std::fs::metadata(file).map_or(usize::MAX, |m| (m.len() >> 20) as usize);
     let read_opts = slean_olean::ndjson::ReadOptions {
         // The expression index is built while the kernel starts ([`check_export`]).
         defer_index: !run.read_only,
         // A checker reads no binder name (spec 014 DEC-20).
         skip_binder_names: true,
     };
-    let read_threads = run.threads.max(1).min(mib.saturating_add(1));
-    let export = slean_olean::ndjson::read_file_with(file, read_threads, read_opts)
+    let export = file
+        .read(run.threads.max(1), read_opts)
         .map_err(|e| e.to_string())?;
     if run.stats {
         eprintln!(
@@ -98,17 +96,17 @@ pub fn read_export(
 }
 
 /// The declarations of `export` checked by the kernel (`only`: just those), as Lean's kernel
-/// checks them in order: how many there are, or the first the kernel rejects or declines. The
-/// export is never dropped: the process ends after the check (freeing Mathlib's 722 K
-/// declarations and the store's blocks one by one took 0.4 G instructions).
+/// checks them in order: how many there are, or the first the kernel rejects or declines. (Who ends
+/// the process after it forgets the export: freeing Mathlib's 722 K declarations and the store's
+/// blocks one by one took 0.4 G instructions.)
 pub fn check_export(
-    export: slean_olean::ndjson::Export,
+    export: &slean_olean::ndjson::Export,
     run: &Run,
     only: Option<Vec<usize>>,
 ) -> Result<usize, crate::CheckError> {
     use slean_term::Terms as _;
     let threads = run.threads.max(1);
-    let slean_olean::ndjson::Export { store, decls, .. } = export;
+    let (store, decls) = (&export.store, &export.decls);
     let t1 = std::time::Instant::now();
     let opts = crate::CheckOptions {
         threads,
@@ -124,7 +122,7 @@ pub fn check_export(
     // budget lends (spec 010 FR58), else first: a lookup before it is done waits for it.
     let ((), report) = slean_base::concurrency::join(
         || store.build_deferred_index(),
-        || crate::nbe::check_export_nbe(&store, &decls, &opts),
+        || crate::nbe::check_export_nbe(store, decls, &opts),
     );
     if run.stats {
         eprintln!(
@@ -145,10 +143,9 @@ pub fn check_export(
             eprintln!("  {secs:9.3} s  #{k} {name}");
         }
     }
-    let n = decls.len();
     let result = report.result.clone();
-    std::mem::forget((decls, store, report));
-    result.map(|()| n)
+    std::mem::forget(report);
+    result.map(|()| decls.len())
 }
 
 /// `slean-kcheck FILE.ndjson ...` (and `--olean`): this package's `slean-kcheck` executable (see
@@ -228,7 +225,9 @@ fn run() -> Result<i32, String> {
         slowest,
         progress,
     };
-    let export = match read_export(std::path::Path::new(&file), &run) {
+    let export = slean_olean::ndjson::ExportFile::open(std::path::Path::new(&file));
+    let export = export.map_err(|e| format!("{file}: {e}"));
+    let export = match export.and_then(|file| read_export(&file, &run)) {
         Ok(e) => e,
         Err(e) => {
             println!("rejected: malformed export: {e}");
@@ -248,24 +247,26 @@ fn run() -> Result<i32, String> {
     };
     let only: Vec<_> = only_names.iter().map(named).collect::<Result<_, _>>()?;
     let only = (!only.is_empty()).then_some(only);
-    match check_export(export, &run, only) {
+    let r = check_export(&export, &run, only);
+    std::mem::forget(export);
+    match r {
         Ok(n) => {
             println!("accepted {n} declarations");
             return Ok(0);
         }
-        Err(e) => match e.error.failure {
+        Err(e) => match e.error.failure() {
             crate::Failure::Reject => {
                 println!("rejected: declaration #{} {e}", e.decl);
                 return Ok(1);
             }
             crate::Failure::Malformed => {
-                println!("rejected: malformed export: {}", e.error.msg);
+                println!("rejected: malformed export: {}", e.error);
                 return Ok(1);
             }
             crate::Failure::Decline => {
                 println!("declined: declaration #{} {e}", e.decl);
                 // spec 040 FR3: a feature slean does not support, marked as such.
-                eprintln!("slean: unsupported: {}", e.error.msg);
+                eprintln!("slean: unsupported: {}", e.error);
                 return Ok(2);
             }
         },

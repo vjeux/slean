@@ -11,14 +11,6 @@ use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
 use slean_base::number::{Integer, Natural};
 
-#[repr(C)]
-pub struct mpz_object {
-    pub m_header: lean_object,
-    pub m_alloc: i32,
-    pub m_size: i32,
-    pub m_digits: *mut u64,
-}
-
 const MPZ_HEADER: usize = core::mem::size_of::<mpz_object>();
 
 /// The length field of the object of a number of `n` 64-bit words (`m_size` and `m_alloc`, `int`s
@@ -37,16 +29,6 @@ pub fn mpz_len(n: usize) -> i32 {
 
 // ---------------------------------------------------------------------------------------------
 // MPZ objects
-
-/// # Safety
-/// `o` is a live big-number object that outlives `'a`.
-#[inline(always)]
-pub unsafe fn mpz_limbs<'a>(o: *mut lean_object) -> &'a [u64] {
-    unsafe {
-        let m = o as *mut mpz_object;
-        core::slice::from_raw_parts((*m).m_digits, (*m).m_size.unsigned_abs() as usize)
-    }
-}
 
 /// # Safety
 /// `o` is a live big-number object.
@@ -162,8 +144,7 @@ fn gmp_memory() -> (GmpAllocate, GmpReallocate) {
         *mut Option<GmpReallocate>,
         *mut Option<unsafe extern "C" fn(*mut c_void, usize)>,
     );
-    // SAFETY: a question about a symbol's address.
-    let get = unsafe { crate::os::lookup_process_symbol(c"__gmp_get_memory_functions") };
+    let get = slean_os::objects::symbol(c"__gmp_get_memory_functions");
     let (mut a, mut r) = (None, None);
     if !get.is_null() {
         // SAFETY: GMP's function of that name, which stores through the pointers that are not null.

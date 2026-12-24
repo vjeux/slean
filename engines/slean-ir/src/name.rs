@@ -7,13 +7,17 @@
 use std::fmt::{self, Write};
 use std::sync::Arc;
 
-use crate::code::FxMap;
+use crate::code::{FnId, FxMap};
 use slean_base::chars::{is_id_first, is_id_first_ascii, is_id_rest, is_id_rest_ascii};
+use slean_base::name;
 use slean_base::names::{self, NameLit, Part};
 use slean_base::number::Natural;
 pub use slean_base::symbol::Phases as IrPhases;
 use slean_base::symbol::{self, Symbol};
 use slean_base::sync::{Mutex, OnceLock};
+
+/// The modules that all of Lean's own library lies below.
+pub const LEANS: [NameLit; 4] = [name!("Init"), name!("Std"), name!("Lean"), name!("Lake")];
 
 /// One component of a hierarchical name.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
@@ -48,16 +52,27 @@ impl Comp {
 
 /// A hierarchical name, root component first. Cloning is cheap.
 ///
-/// spec 015 FR77: the function of that name which one module declares, where it says whose it is
-/// ([`Name::of`]). Two are one name only when both are of the same module, or of none. No name read
-/// from Lean's data says so, whatever its components are.
+/// It can say whose function it is ([`Name::of`]): two are one name only when both are the same one's, or nobody's. A
+/// name read from Lean's data says nothing of it, whatever its components are, and is what the environment that is
+/// asked gives.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub struct Name(Arc<[Comp]>, Option<Owner>);
 
-/// spec 015 FR77: a module of a precompiled library, as one build made it, for the names of what it
-/// declares ([`Name::of`]). Only what reads such a library makes one ([`Owner::of`]).
+/// Whose function a name is ([`Name::of`]). Stock Lean looks up the names in the bodies that it interprets, and runs the
+/// native code of the others, whose calls were bound when it was linked. Nothing reserves a name that the compiler gives
+/// to a helper (`f._closed_4`, `f._lam_0`): another module may declare it.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
-pub struct Owner(u32);
+pub enum Owner {
+    /// spec 015 FR74: Lean's own library's (`Init`, `Std`, `Lean`): what a name in its code means, whoever runs it.
+    Library,
+    /// spec 015 FR73: that of the module of this name which the environment that is asked imports, or is elaborating.
+    Module(FnId),
+    /// spec 015 FR77: that of a module of a precompiled library, as one build made it. Only what reads such a library
+    /// makes one ([`Owner::of`]).
+    Build(u32),
+    /// spec 015 FR78: nobody's: the code of the module of this name can mean several modules' by it, and nothing says which.
+    Unclear(FnId),
+}
 
 impl Owner {
     /// The owner of what the build `version` of the module `m` declares: one for each of a process.
@@ -66,11 +81,8 @@ impl Owner {
         static OWNERS: OnceLock<Owners> = OnceLock::new();
         let mut owners = OWNERS.get_or_init(Default::default).lock().unwrap();
         let next = owners.len() as u32;
-        Owner(*owners.entry((m.clone(), version)).or_insert(next))
+        Owner::Build(*owners.entry((m.clone(), version)).or_insert(next))
     }
-
-    /// The owner of a name that several modules declare, where nothing says whose it is.
-    pub(crate) const UNCLEAR: Owner = Owner(u32::MAX);
 }
 
 impl From<NameLit> for Name {
@@ -112,10 +124,9 @@ impl Name {
         Name(Arc::from(comps), None)
     }
 
-    /// spec 015 FR77: the function of this name that the module `owner` declares. (Its components are its
-    /// own: [`Name::addr`] is one name's.)
+    /// The function of this name that is `owner`'s.
     pub fn of(&self, owner: Owner) -> Name {
-        Name(Arc::from(self.0.to_vec()), Some(owner))
+        Name(self.0.clone(), Some(owner))
     }
 
     /// Whose function it is, where it says so ([`Name::of`]).
@@ -123,12 +134,31 @@ impl Name {
         self.1
     }
 
+    /// spec 015 FR77: whether it's a function of a module of a precompiled library, as one build made it.
+    pub fn is_a_builds(&self) -> bool {
+        matches!(self.1, Some(Owner::Build(_)))
+    }
+
     /// The name alone, whosever function it is.
     pub fn plain(&self) -> Name {
-        match self.1 {
-            Some(_) => Name::from_comps(self.0.to_vec()),
-            None => self.clone(),
-        }
+        Name(self.0.clone(), None)
+    }
+
+    /// What code whose names are `names`' ([`crate::code::Code::names`]) means by this name in its body.
+    pub fn used_by(&self, names: Option<Owner>) -> Name {
+        Name(self.0.clone(), self.1.or(names))
+    }
+
+    /// The function that Lean's compiler makes a function of this name for, if it makes one of such a name
+    /// ([`slean_base::compilers_names::made_for`]).
+    pub fn made_for(&self) -> Option<Name> {
+        let texts = self.0.iter().map(|c| match c {
+            Comp::Str(s) => Some(&**s),
+            Comp::Num(_) | Comp::Long(_) => None,
+        });
+        let texts: Vec<Option<&str>> = texts.collect();
+        let of = slean_base::compilers_names::made_for(&texts)?;
+        Some(self.beside(of.into_iter().map(|i| self.0[i].clone()).collect()))
     }
 
     /// A name with these components, of the module this one is of: of its boxed version, or of the
@@ -162,10 +192,10 @@ impl Name {
         &self.0
     }
 
-    /// The address of the name's components, the same for every clone of it: an identity for
+    /// The address of the name's components, the same for every clone of it, and whose it is: an identity for
     /// caches that keep a clone alive (so the address is not reused).
-    pub fn addr(&self) -> usize {
-        Arc::as_ptr(&self.0) as *const Comp as usize
+    pub fn addr(&self) -> (usize, Option<Owner>) {
+        (Arc::as_ptr(&self.0) as *const Comp as usize, self.1)
     }
 
     pub fn is_anonymous(&self) -> bool {
@@ -376,6 +406,15 @@ fn escape_part(s: &str) -> Option<String> {
 /// `mkModuleInitializationFunctionName`.
 pub fn module_init_fn_name(module: &Name, pkg: Option<&str>, phases: IrPhases) -> String {
     module.mangle(&symbol::initializer_prefix(pkg, phases))
+}
+
+/// The module that the C function `symbol` initializes ([`module_init_fn_name`]), for whichever phase, if that's one of no
+/// package, as Lean's are.
+pub fn initialized_by(symbol: &str) -> Option<Name> {
+    let module = Name::demangle(symbol.split_once("initialize_")?.1)?;
+    let mut phases = [IrPhases::All, IrPhases::Runtime, IrPhases::Comptime].into_iter();
+    let is = |phase| module_init_fn_name(&module, None, phase) == symbol;
+    phases.any(is).then_some(module)
 }
 
 #[cfg(test)]
