@@ -2,6 +2,7 @@
 //! `PersistentHashMap` for the local ones (stage 2). Constructor 0 with the object fields `map₁`,
 //! `map₂` and the byte `stage₁`.
 
+use super::persistent_hash_map;
 use crate::data::monad::Dict;
 use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
@@ -10,6 +11,7 @@ use lean_types::lean::data::s_map::SMap;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_init::core_data::lean_std::data::hash_map::basic::hash_map_fold_m;
 use slean_rt::containers::hash_map::raw as hmap;
 use slean_rt::containers::key::{Instances, KeyOps};
 use slean_rt::containers::phash_map::raw as pmap;
@@ -196,20 +198,21 @@ pub fn fold_m(
     init: Obj,
     map: Map,
 ) -> Obj {
-    let items = crate::data::monad::pair_items(pairs(map.as_obj()));
-    Dict::new(&inst).fold_with(items, 0, init, vec![f], crate::data::monad::step_kv)
+    let (m1, m2, _) = fields(map.as_obj());
+    let x = hash_map_fold_m(inst.clone(), f.clone(), init, HashMap::cast_ref(m1));
+    let caps = vec![inst.as_obj().clone(), f, m2.clone()];
+    Dict::new(&inst).bind_with(x, caps, |c, acc| {
+        let (inst, f, m2) = (c[0].take(), c[1].take(), c[2].take());
+        persistent_hash_map::foldl_m_aux(Monad::from_obj(inst), f, Value::from_obj(m2), acc)
+    })
 }
 /// `forM s f`: `map₁`, then `map₂`.
 #[lean_obj::lean_export("Lean.SMap.forM", erased = [0, 1, 4], boxed, red_arg(x5, x6, x7))]
-pub fn for_m(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, inst: Monad<Obj>, s: Map, f: Obj) -> Obj {
-    let items = crate::data::monad::pair_items(pairs(s.as_obj()));
-    Dict::new(&inst).fold_with(
-        items,
-        0,
-        Obj::boxed(0),
-        vec![f],
-        crate::data::monad::step_kv_unit,
-    )
+pub fn for_m(beq: &BEq<Obj>, hash: &Hashable<Obj>, inst: Monad<Obj>, s: Map, f: Obj) -> Obj {
+    let f = Closure::from_fn_with([f], 3, |c, mut a| {
+        Closure::from_obj(c[0].take()).into_apply2(a[1].take(), a[2].take())
+    });
+    fold_m(beq, hash, inst, f.into_obj(), Obj::boxed(0), s)
 }
 /// `numBuckets m`: `map₁`'s.
 #[lean_obj::lean_export("Lean.SMap.numBuckets", erased = [0, 1], boxed, red_arg(x4 borrowed), red_arg_boxed)]

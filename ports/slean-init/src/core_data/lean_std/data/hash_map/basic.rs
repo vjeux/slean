@@ -7,7 +7,7 @@
 //! A `HashMap`, its `DHashMap` and its `Raw` are one object (trivial structures): the size and
 //! the array of buckets, each an `AssocList`.
 
-use crate::core_data::init::data::array::basic::array_for_m;
+use crate::core_data::init::data::array::basic::array_foldl_m;
 use crate::core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_foldl_m;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -189,8 +189,20 @@ pub fn array_group_by_key(
     HashMap::from_obj(groups)
 }
 
-/// `Std.HashMap.forM f m`: `buckets.forM (AssocList.forM f)`, each of which is a `foldlM` of `fun _
-/// => f`: one `bind` for each bucket and one for each entry, which a `Monad` that keeps no law sees.
+/// `Std.HashMap.foldM f init m`: `buckets.foldlM (AssocList.foldlM f)`, one `bind` for each bucket and one for each entry,
+/// which a `Monad` that keeps no law sees.
+pub fn hash_map_fold_m(inst: Monad<Obj>, f: Obj, init: Obj, m: &HashMap<Obj, Obj>) -> Obj {
+    let bucket = Closure::from_fn_with(vec![inst.clone().into_obj(), f], 2, |c, mut a| {
+        let (inst, f) = (Monad::from_obj(c[0].take()), c[1].take());
+        let (acc, bucket) = (a[0].take(), a[1].take());
+        assoc_list_foldl_m(inst, f, acc, AssocList::from_obj(bucket))
+    });
+    let buckets = raw::bucket_array(m.as_obj()).clone();
+    let n = Nat::small(buckets.len());
+    array_foldl_m(inst, bucket.into_obj(), init, buckets, &Nat::small(0), &n)
+}
+
+/// `Std.HashMap.forM f m`: `foldM (fun _ => f)`.
 #[lean_obj::lean_export("Std.HashMap.forM", erased = [0, 1, 4], boxed, red_arg(x5, x6, x7))]
 pub fn hash_map_for_m(
     _beq: &BEq<Obj>,
@@ -202,17 +214,7 @@ pub fn hash_map_for_m(
     let entry = Closure::from_fn_with(vec![f], 3, |c, a| {
         Closure::from_obj(c[0].take()).into_apply2(a[1].clone(), a[2].clone())
     });
-    let bucket = Closure::from_fn_with(
-        vec![inst.clone().into_obj(), entry.into_obj()],
-        1,
-        |c, mut a| {
-            let (inst, entry) = (Monad::from_obj(c[0].take()), c[1].take());
-            assoc_list_foldl_m(inst, entry, Obj::boxed(0), AssocList::from_obj(a.remove(0)))
-        },
-    );
-    let buckets = raw::bucket_array(m.as_obj()).clone();
-    let n = Nat::small(buckets.len());
-    array_for_m(inst, bucket.into_obj(), buckets, &Nat::small(0), &n)
+    hash_map_fold_m(inst, entry.into_obj(), Obj::boxed(0), &m)
 }
 
 /// `Std.HashMap.toArray`'s step (`_redArg._lam_0 acc k v`, untyped): `acc.push (k, v)`.
