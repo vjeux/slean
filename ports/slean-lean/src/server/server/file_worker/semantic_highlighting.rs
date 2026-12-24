@@ -606,11 +606,8 @@ pub mod verso {
         else {
             return Vec::new();
         };
-        let byte = |p: &PosRaw| p.byte_idx().to_small().unwrap_or(usize::MAX);
         let mut p = r.start().clone();
         let tail = r.stop().clone();
-        let source = text.source().clone();
-        let src = source.as_str();
         let start_line = crate::data::data::position::to_position(text.clone(), &p)
             .line()
             .to_small()
@@ -618,23 +615,18 @@ pub mod verso {
         let positions = text.positions();
         let mut stxs = Vec::new();
         for l in positions.iter().skip(start_line) {
-            if byte(l) > byte(&tail) {
+            if l.byte_idx() > tail.byte_idx() {
                 stxs.push(crate::data::vocab::syntax::of_range(
                     Range::mk(p.clone(), tail.clone()),
                     true,
                 ));
                 break;
             }
-            // `l.prev text.source`: the character before the next line's start, its newline.
-            let mut q = byte(l).min(src.len());
-            if q > 0 {
-                q -= 1;
-                while !src.is_char_boundary(q) {
-                    q -= 1;
-                }
-            }
+            // `l.prev text.source`: the character before the next line's start, its newline. Past the text's end it's the
+            // byte before.
+            let q = slean_rt::string::utf8_prev(text.source(), l.byte_idx());
             stxs.push(crate::data::vocab::syntax::of_range(
-                Range::mk(p.clone(), PosRaw::mk(Nat::small(q))),
+                Range::mk(p.clone(), PosRaw::mk(q)),
                 true,
             ));
             p = l.clone();
