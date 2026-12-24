@@ -1620,13 +1620,6 @@ fn cls() -> Name {
     )
 }
 
-/// `toString n` for a name (`Name.toString`, escaped).
-fn name_to_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 /// `toString (repr (← assignment.toArray |>.mapM fun (x, v) => return (toString (← getBinderName
 /// x), v)))`: `Array.repr` of `(String × Value)` pairs (`Prod`'s `Format.bracket "(" … ")"`,
 /// `String.quote`, `Value.toFormat`), pretty-printed at the default width.
@@ -1650,7 +1643,7 @@ fn assignment_repr(m: &mut CompilerM<'_>, assignment: &Assignment) -> Res<String
         let mut items = Vec::new();
         for (x, v) in entries {
             let name = crate::compiler::lcnf::compiler_m_ports::entries::get_binder_name(m, x)?;
-            let s = LString::new(&name_to_string(&name));
+            let s = LString::new(&name.to_string());
             let quoted = Format::text(slean_init::core_data::init::data::repr::string_quote(s));
             let pair = join(vec![quoted, entries::value_to_format(v)]);
             items.push(slean_init::core_data::init::data::format::basic::bracket(
@@ -1753,11 +1746,7 @@ fn process_alt(
                         m,
                         discr_fvar.clone(),
                     )?;
-                    let msg = format!(
-                        "Threw away cases {} branch {}",
-                        name_to_string(&discr),
-                        name_to_string(ctor_name)
-                    );
+                    let msg = format!("Threw away cases {} branch {}", discr, ctor_name);
                     crate::core::rt::trace::add_trace(
                         &mut CompilerTrace(m),
                         &cls(),
@@ -1817,11 +1806,7 @@ fn elim_dead(m: &mut CompilerM<'_>, assignment: &AssignmentRef<'_>, decl: Decl) 
             }
             AssignmentRef::Lean(a) => assignment_repr(m, a)?,
         };
-        let msg = format!(
-            "Eliminating {} with {}",
-            name_to_string(decl.to_signature().name()),
-            repr
-        );
+        let msg = format!("Eliminating {} with {}", decl.to_signature().name(), repr);
         crate::core::rt::trace::add_trace(
             &mut CompilerTrace(m),
             &cls(),

@@ -31,6 +31,7 @@ use lean_types::lean::widget::tagged_text::TaggedText;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 type CodeWithInfos = TaggedText<SubexprInfo>;
 
@@ -65,7 +66,7 @@ pub fn interactive_goal_core_pretty(
         Some(user_name) => app(text("case "), Format::text(user_name.clone())),
         None => Format::nil(),
     };
-    let anonymous = support::name_to_string(&Name::anonymous());
+    let anonymous = name_to_string(Name::anonymous(), true);
     for hyp in g.hyps().iter() {
         ret = interactive_goal_core_pretty_add_line(ret);
         let names: Vec<&str> = hyp
@@ -354,7 +355,7 @@ pub fn goal_to_interactive(
                     ..
                 } => {
                     // `withGoalCtx` sanitized the names, so `toString` suffices.
-                    let var_name = support::name_to_string(user_name);
+                    let var_name = name_to_string(user_name.clone(), true);
                     let ty = m.instantiate_mvars(r#type.clone());
                     let same = match &prev_type {
                         None => true,
@@ -375,7 +376,7 @@ pub fn goal_to_interactive(
                     value,
                     ..
                 } => {
-                    let var_name = support::name_to_string(user_name);
+                    let var_name = name_to_string(user_name.clone(), true);
                     hyps = push_pending(m, &var_names, &prev_type, hyps)?;
                     let ty = m.instantiate_mvars(r#type.clone());
                     let val = m.instantiate_mvars(value.clone());
@@ -398,10 +399,11 @@ pub fn goal_to_interactive(
         let goal_fmt = pp_expr_tagged(m, goal_tp, default_delab())?;
         let user_name_q = match mvar_decl.user_name().view() {
             NameView::Anonymous => LOption::none(),
-            _ => LOption::some(support::name_to_string(
-                &slean_init::core_data::init::prelude::name_erase_macro_scopes(
+            _ => LOption::some(name_to_string(
+                slean_init::core_data::init::prelude::name_erase_macro_scopes(
                     mvar_decl.user_name(),
                 ),
+                true,
             )),
         };
         let cci = support::save_command_context_info(m);

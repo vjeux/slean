@@ -6,7 +6,6 @@
 //! One line per function, tokens separated by one space, every list with its length first. A
 //! token's own spaces, line ends and `%` are written `%20`, `%0A`, `%25` (an empty one `%`).
 
-use std::collections::BTreeMap;
 use std::collections::hash_map::HashMap;
 use std::fmt::Write;
 
@@ -520,7 +519,10 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sig
     }
     let mut called = Vec::new();
     body.callees(&mut called);
-    let called: BTreeMap<String, Name> = called.into_iter().map(|f| (f.to_string(), f)).collect();
+    // (in the order of their texts, one of two that read alike after the other)
+    let mut called: Vec<(String, Name)> = called.into_iter().map(|f| (f.to_string(), f)).collect();
+    called.sort();
+    called.dedup();
     o.t("calls");
     o.t(called.len());
     for (s, f) in &called {

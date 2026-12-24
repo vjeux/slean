@@ -10,7 +10,7 @@
 
 use crate::util::file_path::join_relative_port;
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::prelude::{Name, NameView};
+use lean_types::init::prelude::{Name, NameApi as _, NameView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use slean_base::part::Part;
 
@@ -561,27 +561,18 @@ pub fn inst_beq_module_lam_0(m: &Obj, n: &Obj) -> u8 {
 /// `Lake.instHashableModule._lam_0`: `hash m.name`.
 #[lean_obj::lean_export("Lake.instHashableModule._lam_0", boxed)]
 pub fn inst_hashable_module_lam_0(m: &Obj) -> u64 {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
-        module_name_of(m).as_obj(),
-    )
+    module_name_of(m).hash()
 }
 
 /// `Lake.instToJsonModule._lam_0`: `toJson m.name` (its string).
 #[lean_obj::lean_export("Lake.instToJsonModule._lam_0")]
 pub fn inst_to_json_module_lam_0(m: Obj) -> Obj {
-    let s = slean_init::core_data::init::data::to_string::name::name_to_string(
-        module_name_of(&m).clone(),
-        true,
-    );
+    let s = LString::new(&module_name_of(&m).to_string());
     Obj::new_ctor(3, [s.into_obj()], 0).finish()
 }
 
 /// `Lake.instToStringModule._lam_0`: `m.name.toString`.
 #[lean_obj::lean_export("Lake.instToStringModule._lam_0")]
 pub fn inst_to_string_module_lam_0(m: Obj) -> Obj {
-    slean_init::core_data::init::data::to_string::name::name_to_string(
-        module_name_of(&m).clone(),
-        true,
-    )
-    .into_obj()
+    LString::new(&module_name_of(&m).to_string()).into_obj()
 }

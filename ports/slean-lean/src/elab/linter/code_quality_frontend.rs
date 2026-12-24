@@ -105,15 +105,7 @@ pub fn run_package_checks(
             ExceptView::Error { a0 } => {
                 let msg = crate::env::exception::to_message_data(a0.clone());
                 let text = crate::data::vocab::message_format::message_to_string(msg);
-                let dname = slean_init::core_data::init::data::to_string::name::name_to_string(
-                    decl.clone(),
-                    true,
-                );
-                let line = format!(
-                    "code quality check `{}` failed: {}",
-                    dname.as_str(),
-                    text.as_str()
-                );
+                let line = format!("code quality check `{}` failed: {}", decl, text.as_str());
                 let _ = slean_init::system::init::system::io::eprintln_aux(LString::new(&line));
             }
             _ => unreachable!(),

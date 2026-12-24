@@ -207,5 +207,8 @@ pub fn import_config_file_core_lake_exts() -> Obj {
         s = name_set_insert(s, name(&["Lake", a]));
     }
     s = name_set_insert(s, name(&["Lean", "docStringExt"]));
-    name_set_insert(s, name(&["Lean", "IR", "declMapExt"]))
+    name_set_insert(
+        s,
+        lean_types::names::of(slean_base::code_exts::CodeExt::Functions.name()).into_obj(),
+    )
 }

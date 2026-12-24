@@ -227,11 +227,7 @@ fn find_declaration_ranges_q(m: &mut GoToM<'_>, decl_name: &Name) -> Option<Decl
         || crate::core::aux_recursor::is_no_confusion(env.clone(), decl_name.clone())
         || crate::env::monad_env::is_rec_core(env.clone(), decl_name.clone())
     {
-        match decl_name.view() {
-            lean_types::init::prelude::NameView::Str { pre, .. }
-            | lean_types::init::prelude::NameView::Num { pre, .. } => pre.clone(),
-            _ => Name::anonymous(),
-        }
+        crate::data::data::name::get_prefix(decl_name)
     } else {
         decl_name.clone()
     };

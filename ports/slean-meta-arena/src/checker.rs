@@ -15,7 +15,7 @@ use slean_term::decl::*;
 use slean_term::*;
 
 use crate::Vars;
-use crate::ctx::{FOREIGN_FVAR, ReduceCtx, UnkeyedReads};
+use crate::ctx::{Effects, FOREIGN_FVAR, ReduceCtx, UnkeyedReads};
 use crate::decline;
 use crate::error::R;
 use crate::facts::{Answer, Asked, FactKey, Facts, Unkeyed};
@@ -661,23 +661,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.st.mk_fvar(x)
     }
 
-    /// The variable of a `let` (`nondep = false`) or a `have` (`nondep = true`) binder. A
-    /// `have`'s is no `let` variable to Meta (`whnfEasyCases` unfolds only a declaration with
-    /// `nondep := false`, and `LocalDecl.value?` hides a `have`'s value): a local without value.
-    pub fn mk_let_or_have_decl(
-        &mut self,
-        name: NameId,
-        ty: ExprId,
-        value: ExprId,
-        nondep: bool,
-    ) -> ExprId {
-        if nondep {
-            self.mk_local_decl(name, ty, BinderInfo::Default)
-        } else {
-            self.mk_let_decl(name, ty, value)
-        }
-    }
-
     /// A fresh `let` variable.
     pub fn mk_let_decl(&mut self, name: NameId, ty: ExprId, value: ExprId) -> ExprId {
         let x = Vars::Own.nth(self.lctx.len());
@@ -935,7 +918,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             _ => {}
         }
         let key = self.keyed(e);
-        if self.counts.is_none()
+        if !self.shows_steps()
             && let Some(key) = key
             && let Some(k) = self.facts.find(Asked::WhnfCore, key)
             && self.fits(k.took.frames())
@@ -955,12 +938,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if let Some(key) = key
             && keeps
             && self.mvar_reads == m.mvar_reads
-            && let Some(names) = self.names_since(&m)
         {
-            let answer = self.answer(&m, r, names, frames, Unkeyed::Options);
+            let again = self.effects_since(&m).1;
+            let answer = self.answer(&m, r, again, frames, Unkeyed::Options);
             self.facts.keep(Asked::WhnfCore, key, answer, false);
         }
         Ok(r)
+    }
+
+    /// Whether what a reduction does can be seen: `diagnostics` counts it, or a trace has the `isDefEq`s inside it. Then what
+    /// Lean works out again is worked out here again, too.
+    #[inline(always)]
+    fn shows_steps(&self) -> bool {
+        self.counts.is_some() || self.ctx.traces_def_eq()
     }
 
     /// Whether an answer about `e` may be kept by `e` alone: always without metavariables;
@@ -1059,7 +1049,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             Easy::Done(e) => return Ok(e),
             Easy::Hard(e) => e,
         };
-        let diag = self.counts.is_some();
+        let diag = self.shows_steps();
         let open = self.st.expr(e).has_fvar();
         let key = match self.keyed(e) {
             // Meta keeps it by its own key (`useWHNFCache`).
@@ -1076,11 +1066,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && (!(open || self.ctx.custom_can_unfold()) || self.fits(k.took.frames()))
         {
             // Meta caches `whnf` only for terms without free variables: it takes the names and
-            // heartbeats of the others again (`useWHNFCache`, spec 001 FR5). A context that does not
-            // follow Meta's caches takes the names again at every hit, its cache's hits and misses
-            // being its own ([`ReduceCtx::replays_every_hit`]).
-            let names = open || !metas && self.ctx.replays_every_hit();
-            self.take_again(k.took, names, open)?;
+            // heartbeats of the others again (`useWHNFCache`, spec 001 FR5).
+            self.take_again(k.took, open, open)?;
             if let Some(key) = key {
                 self.recheck(Asked::Whnf, key, |c| c.whnf(e));
             }
@@ -1145,24 +1132,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         // variables): a `decide` Lean checks in 0.2 s ran out of 200000 heartbeats. The hits inside it of terms
         // Meta does not cache count, as Lean computes them again: a search Lean stops at its limit stops here
         // too (tests/elab/isDefEqProjIssue.lean).
-        let names = self.names_since(&m);
-        let answer = names.map(|names| self.answer(&m, r, names, frames, Unkeyed::Options));
+        let again = self.effects_since(&m).1;
+        // (A hit of one that Meta keeps has none.)
+        let of_a_hit = if closed { Effects::default() } else { again };
+        let answer = self.answer(&m, r, of_a_hit, frames, Unkeyed::Options);
         if closed {
             // A term Meta caches: a computation around it finds its result there.
             self.cached_beats = m.beats.1 + self.ctx.heartbeats().saturating_sub(m.beats.0);
         }
-        match (key, state, answer) {
-            (Some(key), _, Some(answer)) if closed || self.mvar_reads == m.mvar_reads => {
+        match (key, state) {
+            (Some(key), _) if closed || self.mvar_reads == m.mvar_reads => {
                 self.facts.keep(Asked::Whnf, key, answer, metas);
             }
-            // (Its names didn't count, but Meta's cache takes none.)
-            (Some(key), _, None) if metas => {
-                let answer = Answer::of_metas_cache(r);
-                self.facts.keep(Asked::Whnf, key, answer, true);
-            }
-            (_, Some((key, state)), Some(answer))
-                if self.ctx.reduction_generation() == Some(state) =>
-            {
+            (_, Some((key, state))) if self.ctx.reduction_generation() == Some(state) => {
                 self.facts.keep_at(key, state, answer);
             }
             _ => {}
@@ -1170,11 +1152,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         // Meta keeps this result in its own cache (a term without free variables or expression
         // metavariables, `useWHNFCache`): a computation around it that Meta makes again finds it
         // there, taking none of its names.
-        if closed
-            && let Some(names) = names
-            && names != 0
-        {
-            self.ctx.lean_cached_names(names);
+        if closed {
+            self.ctx.meta_keeps(again);
         }
         Ok(r)
     }

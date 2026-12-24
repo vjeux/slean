@@ -2,7 +2,6 @@
 //! over lean-types' views: `stx[i]`, `getArgs`, `getKind`, `isOfKind`, `isNone`, `getId`,
 //! `getOptional?`, `getPos?` and `replaceRef`.
 
-use crate::tactic::calls;
 use lean_obj::{LArray, LString, LeanStatic};
 use lean_types::init::prelude::{Name, NameApi, SourceInfo, Syntax, SyntaxApi, SyntaxView};
 use lean_types::prelude::*;
@@ -67,8 +66,8 @@ pub fn kind(stx: &Syntax) -> Name {
 pub fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
     match stx.view() {
         // The common case without building the pseudo-kind.
-        SyntaxView::Node { kind, .. } => calls::name_beq(kind, k),
-        _ => calls::name_beq(&self::kind(stx), k),
+        SyntaxView::Node { kind, .. } => kind == k,
+        _ => self::kind(stx) == *k,
     }
 }
 
@@ -78,15 +77,13 @@ pub fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
 /// error recovery leaves keeps its kind and lacks arguments, which read as `missing` (spec 023
 /// FR93). Not `Syntax.isNodeOf`, which Lean's elaborators do not call.
 pub fn is_node_of(stx: &Syntax, k: &Name, n: usize) -> bool {
-    is_of_kind(stx, k) && (!calls::name_beq(k, NULL_KIND.get()) || num_args(stx) == n)
+    is_of_kind(stx, k) && (k != NULL_KIND.get() || num_args(stx) == n)
 }
 
 /// `stx.isNone`: an empty null node, or `missing`.
 pub fn is_none(stx: &Syntax) -> bool {
     match stx.view() {
-        SyntaxView::Node { kind, args, .. } => {
-            calls::name_beq(kind, NULL_KIND.get()) && args.is_empty()
-        }
+        SyntaxView::Node { kind, args, .. } => kind == NULL_KIND.get() && args.is_empty(),
         SyntaxView::Missing => true,
         _ => false,
     }
@@ -119,9 +116,7 @@ pub fn matches_null(stx: &Syntax, n: usize) -> bool {
 /// `stx.getOptional?`: the one argument of a null node with one argument.
 pub fn get_optional(stx: &Syntax) -> Option<Syntax> {
     match stx.view() {
-        SyntaxView::Node { kind, args, .. }
-            if calls::name_beq(kind, NULL_KIND.get()) && args.len() == 1 =>
-        {
+        SyntaxView::Node { kind, args, .. } if kind == NULL_KIND.get() && args.len() == 1 => {
             args.get(0).cloned()
         }
         _ => None,

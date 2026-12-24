@@ -53,7 +53,7 @@ pub fn refl(m: &mut MetaM<'_>, mvar_id: &MVarId, check: bool) -> MetaResult<()> 
         let target = get_type_prime(m, mvar_id)?;
         let (f, args) = app_fn_args(&target);
         let is_eq = args.len() == 3
-            && matches!(f.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, NAME_EQ.get()));
+            && matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == NAME_EQ.get());
         if !is_eq {
             let msg = m!("equality expected", indent_expr(&target));
             return throw_tactic_ex(m, NAME_RFL.get(), mvar_id, Some(&msg));

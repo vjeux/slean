@@ -67,7 +67,7 @@ static K_DO_EXPR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", 
 static K_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
 
 fn name_is(k: &Name, n: &'static LeanLazy<Name>) -> bool {
-    dm::name_eq(k, n.get())
+    k == n.get()
 }
 
 fn larray<T: Value>(v: Vec<T>) -> LArray<T> {
@@ -2381,13 +2381,13 @@ pub fn seq_to_term(
                 vec![q.atom(kw), arg(&a2, 1), q.atom(";"), k.clone()],
             )
         };
-        if crate::elab_decl::dm::name_eq(&ak, QK_DO_DBG_TRACE.get()) {
+        if ak == *QK_DO_DBG_TRACE.get() {
             return mres_ok(prefixed(&QK_DBG_TRACE, "dbg_trace"), st);
         }
-        if crate::elab_decl::dm::name_eq(&ak, QK_DO_ASSERT.get()) {
+        if ak == *QK_DO_ASSERT.get() {
             return mres_ok(prefixed(&QK_ASSERT, "assert!"), st);
         }
-        if crate::elab_decl::dm::name_eq(&ak, QK_DO_DEBUG_ASSERT.get()) {
+        if ak == *QK_DO_DEBUG_ASSERT.get() {
             return mres_ok(prefixed(&QK_DEBUG_ASSERT, "debug_assert!"), st);
         }
         // `withRef action ``(($action : $((←read).m) PUnit))`
@@ -2495,7 +2495,7 @@ pub fn decl_to_term(
     let d = decl.clone();
     macro_with_ref_fresh(&decl, ctx, st, move |ctx, st| {
         let kind = slean_init::core_data::init::prelude::syntax_get_kind(d.clone());
-        let is = |kk: &'static LeanLazy<Name>| crate::elab_decl::dm::name_eq(&kind, kk.get());
+        let is = |kk: &'static LeanLazy<Name>| kind == *kk.get();
         let q = crate::elab_decl::quote::Q::of_macro(ctx);
         if is(&QK_DO_LET) {
             // `(let $letConfig:letConfig $letDecl:letDecl; $k)`
@@ -2516,10 +2516,9 @@ pub fn decl_to_term(
         }
         if is(&QK_DO_LET_ARROW) {
             let a = arg(&d, 3);
-            if crate::elab_decl::dm::name_eq(
-                &slean_init::core_data::init::prelude::syntax_get_kind(a.clone()),
-                QK_DO_ID_DECL.get(),
-            ) {
+            if slean_init::core_data::init::prelude::syntax_get_kind(a.clone())
+                == *QK_DO_ID_DECL.get()
+            {
                 let id = arg(&a, 0);
                 let ty = crate::elab::binders_util::expand_opt_type(&id, &arg(&a, 1));
                 // `doElem` must be a `doExpr action`. See `doLetArrowToCode`
@@ -2611,28 +2610,26 @@ pub fn reassign_to_term(reassign: Syntax, k: Syntax, ctx: &MCtx, st: &MSt) -> MR
                 ],
             )
         };
-        if crate::elab_decl::dm::name_eq(
-            &slean_init::core_data::init::prelude::syntax_get_kind(r.clone()),
-            QK_DO_REASSIGN.get(),
-        ) {
+        if slean_init::core_data::init::prelude::syntax_get_kind(r.clone()) == *QK_DO_REASSIGN.get()
+        {
             let d = arg(&r, 0);
             let dk = slean_init::core_data::init::prelude::syntax_get_kind(d.clone());
             // `(doElem| $x:ident := $rhs)`
-            if crate::elab_decl::dm::name_eq(&dk, QK_LET_ID_DECL_NO_BINDERS.get()) {
+            if dk == *QK_LET_ID_DECL_NO_BINDERS.get() {
                 let x = arg(&arg(&d, 0), 0);
-                if crate::elab_decl::dm::name_eq(
-                    &slean_init::core_data::init::prelude::syntax_get_kind(arg(&d, 0)),
-                    QK_LET_ID.get(),
-                ) && crate::elab_decl::dm::name_eq(
-                    &slean_init::core_data::init::prelude::syntax_get_kind(x.clone()),
-                    QK_IDENT.get(),
-                ) && slean_init::core_data::init::prelude::syntax_matches_null(
-                    arg(&d, 1),
-                    &lean_obj::Nat::small(0),
-                ) && slean_init::core_data::init::prelude::syntax_matches_null(
-                    arg(&d, 2),
-                    &lean_obj::Nat::small(0),
-                ) {
+                if slean_init::core_data::init::prelude::syntax_get_kind(arg(&d, 0))
+                    == *QK_LET_ID.get()
+                    && slean_init::core_data::init::prelude::syntax_get_kind(x.clone())
+                        == *QK_IDENT.get()
+                    && slean_init::core_data::init::prelude::syntax_matches_null(
+                        arg(&d, 1),
+                        &lean_obj::Nat::small(0),
+                    )
+                    && slean_init::core_data::init::prelude::syntax_matches_null(
+                        arg(&d, 2),
+                        &lean_obj::Nat::small(0),
+                    )
+                {
                     let rhs = arg(&d, 4);
                     let decl = q.node(
                         QK_LET_ID_DECL.get(),
@@ -2648,7 +2645,7 @@ pub fn reassign_to_term(reassign: Syntax, k: Syntax, ctx: &MCtx, st: &MSt) -> MR
                 }
             }
             // `(doElem| $e:term := $rhs)`
-            if crate::elab_decl::dm::name_eq(&dk, QK_LET_PAT_DECL.get())
+            if dk == *QK_LET_PAT_DECL.get()
                 && slean_init::core_data::init::prelude::syntax_matches_null(
                     arg(&d, 1),
                     &lean_obj::Nat::small(0),
@@ -5069,7 +5066,7 @@ fn expand_nested_action_aux(
         SyntaxView::Node { info, kind, args } => (info.clone(), kind.clone(), args.clone()),
         _ => return Ok(stx),
     };
-    if dm::name_eq(&k, QK_CHOICE.get()) {
+    if k == *QK_CHOICE.get() {
         // choice node: check that lifts are consistent
         let mut alts = Vec::with_capacity(args.len());
         for a in args.iter() {
@@ -5107,7 +5104,7 @@ fn expand_nested_action_aux(
         && !crate::data::vocab::syntax::is_escaped_antiquot(&stx);
     let in_quot2 = in_quot && !in_antiquot || crate::data::vocab::syntax::is_quot(&stx);
     // For `pure` if-then-else, we only lift `(<- ...)` occurring in the condition.
-    if args.len() >= 2 && (dm::name_eq(&k, QK_DITE.get()) || dm::name_eq(&k, QK_ITE.get())) {
+    if args.len() >= 2 && (k == *QK_DITE.get() || k == *QK_ITE.get()) {
         let a1 = expand_nested_action_aux(
             m,
             base_id,
@@ -5118,7 +5115,7 @@ fn expand_nested_action_aux(
         )?;
         return Ok(Syntax::node(info, k, args.set(1, a1)));
     }
-    if dm::name_eq(&k, QK_NESTED_ACTION.get()) && !in_quot {
+    if k == *QK_NESTED_ACTION.get() && !in_quot {
         return tcb_with_fresh_macro_scope(m, |m| {
             if in_binder {
                 return crate::core::rt::monad_env::throw_error_at(
@@ -5144,7 +5141,7 @@ fn expand_nested_action_aux(
                     .map(|c| crate::elab_decl::do_::basic::kinds_contains(c.kinds().as_obj(), &ak))
                     .unwrap_or(false)
             };
-            let term_arg = if crate::elab_decl::dm::name_eq(&kind(&a), QK_DO_EXPR.get()) {
+            let term_arg = if kind(&a) == *QK_DO_EXPR.get() {
                 arg(&a, 0)
             } else if is_do_elem {
                 return crate::core::rt::monad_env::throw_error_at(

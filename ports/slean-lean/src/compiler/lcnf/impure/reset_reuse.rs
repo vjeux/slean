@@ -12,7 +12,7 @@ use crate::compiler::lcnf::impure::propagate_borrow::{
     decl_analyze_propagated_borrows, decl_apply_ownedness,
 };
 use lean_obj::{LArray, Nat, Value};
-use lean_types::init::prelude::{Name, NameView};
+use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     AltView, ArgView, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl, DeclApi, DeclValue,
     DeclValueView, FunDeclApi, LetDecl, LetValue, LetValueView, ParamApi, Purity, SignatureApi,
@@ -48,21 +48,15 @@ fn singleton(x: &FVarId) -> TreeSet<FVarId> {
     TreeSet::<FVarId>::empty().insert(fvar_cmp, x.clone())
 }
 
-/// `Name.getPrefix`.
-fn get_prefix(n: &Name) -> Name {
-    match n.view() {
-        NameView::Str { pre, .. } | NameView::Num { pre, .. } => pre.clone(),
-        _ => Name::anonymous(),
-    }
-}
-
 /// `Lean.Compiler.LCNF.mayReuse`.
 fn may_reuse(ctx: &Ctx<'_>, c1: &CtorInfo, c2: &CtorInfo) -> bool {
     let (a, b) = (c1.view(), c2.view());
     a.size == b.size
         && a.usize == b.usize
         && a.ssize == b.ssize
-        && (ctx.relaxed_reuse || get_prefix(a.name) == get_prefix(b.name))
+        && (ctx.relaxed_reuse
+            || crate::data::data::name::get_prefix(a.name)
+                == crate::data::data::name::get_prefix(b.name))
 }
 
 /// `Lean.Compiler.LCNF.S`: `reset`/`reuse` of `x`'s cell in `c` (where `x` is dead).

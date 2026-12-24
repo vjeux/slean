@@ -121,7 +121,7 @@ pub fn acyclic(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &Expr) -> MetaResult<bool
         // `type.eq?`.
         let args = ty.get_app_args();
         let is_eq = args.len() == 3
-            && matches!(ty.get_app_fn().view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, NAME_EQ.get()));
+            && matches!(ty.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == NAME_EQ.get());
         if !is_eq {
             return Ok(false);
         }

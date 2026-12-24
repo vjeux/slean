@@ -304,9 +304,7 @@ fn dname(s: NameLit) -> Name {
 }
 
 fn is_app_of(e: &Expr, n: NameLit) -> bool {
-    e.get_app_fn()
-        .const_name()
-        .is_some_and(|c| calls::name_beq(c, &dname(n)))
+    e.get_app_fn().const_name().is_some_and(|c| *c == dname(n))
 }
 
 /// `blameDecideReductionFailure inst` (private): the `Decidable` instance, in whnf, that keeps the
@@ -336,10 +334,7 @@ fn blame_decide_reduction_failure(m: &mut MetaM<'_>, inst: Expr) -> MetaResult<E
                         };
                         let ty = m.infer_type(inst1.clone())?;
                         let class = crate::meta::basic_misc::exports::is_class_q(m, ty)?;
-                        if class
-                            .get()
-                            .is_some_and(|c| calls::name_beq(c, &dname(name!("Decidable"))))
-                        {
+                        if class.get().is_some_and(|c| *c == dname(name!("Decidable"))) {
                             let inst2 = m.whnf(inst1)?;
                             if !(is_app_of(&inst2, name!("Decidable.isTrue"))
                                 || is_app_of(&inst2, name!("Decidable.isFalse")))
@@ -422,10 +417,7 @@ fn diagnose(
                     let e = crate::core::rt::monad_env::mk_const_with_level_params(m, &n)?;
                     let ty = m.infer_type(e.clone())?;
                     let class = crate::meta::basic_misc::exports::is_class_q(m, ty)?;
-                    if class
-                        .get()
-                        .is_some_and(|c| calls::name_beq(c, &dname(name!("Decidable"))))
-                    {
+                    if class.get().is_some_and(|c| *c == dname(name!("Decidable"))) {
                         insts.push(m!(
                             "`",
                             crate::pp::pretty_printer::entries5::of_const(e),
@@ -534,7 +526,7 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
     let lemma_levels: Vec<Name> = level_names
         .into_iter()
         .rev()
-        .filter(|l| levels_in_type.iter().any(|p| calls::name_beq(p, l)))
+        .filter(|l| levels_in_type.iter().any(|p| p == l))
         .collect();
     let (levels, ty, value) = (lemma_levels.clone(), expected.clone(), pf.clone());
     let r = t.try_catch_restore(

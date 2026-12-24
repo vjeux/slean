@@ -93,8 +93,6 @@ def report (name : String) (calls : Array (MetaM Expr)) (ts := [TransparencyMode
     let mut (yes, no, names, h) := (0, 0, 0, (7 : UInt64))
     for c in calls do
       let (r, n) ← withTransparency t (ask c)
-      -- (`mkLE` and `mkLT` ask `synthInstance` by name, which takes one less than Lean's of a class at a new universe metavariable.)
-      let n := if name == "mkLE" || name == "mkLT" then 0 else n
       names := names + n
       h := mixHash h (hash n)
       match r with

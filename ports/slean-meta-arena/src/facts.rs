@@ -26,7 +26,7 @@
 use std::rc::Rc;
 
 use crate::checker::Checker;
-use crate::ctx::{ReduceCtx, UnkeyedReads};
+use crate::ctx::{Effects, ReduceCtx, UnkeyedReads};
 use crate::funinfo::FunInfo;
 use crate::{Config, FxHashMap, FxHashSet, R};
 use slean_term::{ExprId, Terms as _};
@@ -107,6 +107,15 @@ impl FactKey {
         }
     }
 
+    /// The key of `e`'s type where Meta infers each anew (`cacheInferType := false`).
+    #[inline]
+    pub(crate) fn typing_anew<C: ReduceCtx>(chk: &Checker<'_, C>, e: ExprId) -> FactKey {
+        FactKey {
+            context: u32::MAX,
+            ..Self::reduction(chk, e).of_metas()
+        }
+    }
+
     /// The same as Meta's caches have it, whatever the settings.
     #[inline]
     pub(crate) fn of_metas(self) -> FactKey {
@@ -131,8 +140,8 @@ impl FactKey {
 }
 
 /// What an answer took: the names of the generator, the heartbeats, and the frames of Meta's recursion inside it
-/// ([`Checker::count_frames`]; the most there is room for stands for any more). And what it read that its key
-/// doesn't say ([`UnkeyedReads::since`]), in the names' two highest bits.
+/// ([`Checker::count_frames`]; the most there is room for stands for any more). And in the names' highest bits
+/// what it read that its key doesn't say ([`UnkeyedReads::since`]), and whether it emptied `isDefEq`'s caches.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Took {
     names: u32,
@@ -143,8 +152,10 @@ pub(crate) struct Took {
 }
 
 impl Took {
-    /// What there is room for below what was read.
-    const MOST_NAMES: u32 = !UnkeyedReads::ANY;
+    /// It emptied `isDefEq`'s caches ([`Effects::emptied`]).
+    const EMPTIED: u32 = 1 << 29;
+    /// What there is room for below that and what was read.
+    const MOST_NAMES: u32 = !(UnkeyedReads::ANY | Self::EMPTIED);
 
     /// Nothing: an answer of Meta's cache, which read who knows what.
     const FROM_META: Took = Took {
@@ -154,10 +165,16 @@ impl Took {
         frames: 0,
     };
 
-    fn new(names: u32, reads: u32, heartbeats: u64, frames: u32) -> Took {
+    fn new(effects: Effects, reads: u32, heartbeats: u64, frames: u32) -> Took {
         let heartbeats = heartbeats.min((1 << 48) - 1);
+        let names = effects.names.min(Self::MOST_NAMES.into()) as u32;
+        let emptied = if effects.emptied == 0 {
+            0
+        } else {
+            Self::EMPTIED
+        };
         Took {
-            names: names | reads,
+            names: names | emptied | reads,
             beats: heartbeats as u32,
             beats_high: (heartbeats >> 32) as u16,
             frames: frames.min(u16::MAX.into()) as u16,
@@ -165,8 +182,11 @@ impl Took {
     }
 
     #[inline(always)]
-    fn names(self) -> u32 {
-        self.names & Self::MOST_NAMES
+    fn effects(self) -> Effects {
+        Effects {
+            names: u64::from(self.names & Self::MOST_NAMES),
+            emptied: u64::from(self.names & Self::EMPTIED != 0),
+        }
     }
 
     #[inline(always)]
@@ -255,7 +275,7 @@ pub(crate) enum Unkeyed {
 /// The counts at the start of a computation whose answer is kept.
 #[derive(Clone, Copy)]
 pub(crate) struct Meter {
-    names: Option<(u64, u64, bool)>,
+    effects: Option<(Effects, Effects)>,
     /// The thread's heartbeats, and [`Checker::cached_beats`].
     pub(crate) beats: (u64, u64),
     /// [`Checker::mvar_reads`]
@@ -266,31 +286,34 @@ pub(crate) struct Meter {
 impl<C: ReduceCtx> Checker<'_, C> {
     pub(crate) fn meter(&self) -> Meter {
         Meter {
-            names: self.ctx.name_counter(),
+            effects: self.ctx.effects(),
             beats: (self.ctx.heartbeats(), self.cached_beats),
             mvar_reads: self.mvar_reads,
             unkeyed: self.ctx.unkeyed_reads(),
         }
     }
 
-    /// `value`, found since `m`: with what it took (`names`, [`Checker::names_since`], and `frames`), and as what
-    /// it rests on, by `unkeyed`.
+    /// `value`, found since `m`: with what it took (`again`, the effects that a hit has again, [`Checker::effects_since`],
+    /// and `frames`), and as what it rests on, by `unkeyed`. Effects that a hit doesn't have were there since Meta's caches
+    /// lacked something, this answer or one inside it. They may lack it again: so that's another read of what the key
+    /// doesn't say.
     pub(crate) fn answer<V>(
         &self,
         m: &Meter,
         value: V,
-        names: u32,
+        again: Effects,
         frames: u32,
         unkeyed: Unkeyed,
     ) -> Answer<V> {
         let reads = self.ctx.unkeyed_reads().since(m.unkeyed);
-        let took = Took::new(names, reads, self.beats_again(m), frames);
+        let took = Took::new(again, reads, self.beats_again(m), frames);
         let rests = match unkeyed {
             Unkeyed::Options => UnkeyedReads::OPTION,
             Unkeyed::All => UnkeyedReads::ANY,
         };
-        match reads & rests {
-            0 => Answer::Fact(Fact(value, took)),
+        let whole = self.effects_since(m).0 == again && again.names <= Took::MOST_NAMES.into();
+        match (reads & rests, whole) {
+            (0, true) => Answer::Fact(Fact(value, took)),
             _ => Answer::Read(Read(value, took)),
         }
     }
@@ -302,37 +325,28 @@ impl<C: ReduceCtx> Checker<'_, C> {
         spent.saturating_sub(self.cached_beats.saturating_sub(m.beats.1))
     }
 
-    /// The names the computation since `m` took that a recomputation takes again: all of them but those taken on
-    /// misses of Meta's caches, whose results hit there next time. `None` when it took names that do not count
-    /// (inside such a miss, or in a computation Meta does not make): its result is not cached.
+    /// What the computation since `m` did besides answering, and what of it a recomputation does again: all but what was for
+    /// Meta's caches, which have it next time.
     ///
-    /// The most there is room for ([`Took::names`]) stands for any more: where every hit takes its names again
-    /// ([`ReduceCtx::replays_every_hit`]), their number doubles at each level of a term that uses what is below twice.
-    /// Without its answer such a term would be reduced as often. (Names are passed over by it, fewer than there were. What
-    /// the generator gives next is new all the same: its own number only goes up.)
-    pub(crate) fn names_since(&self, m: &Meter) -> Option<u32> {
-        let Some((i0, m0, counting)) = m.names else {
-            return Some(0);
+    /// Of the names a [`Took`] has room for so many, which stand for any more: where every hit takes its names again (a term
+    /// with variables, `whnfCore`), their number doubles at each level of a term that uses what is below twice. Without its
+    /// answer such a term would be reduced as often. (Names are passed over by it, fewer than there were. What the generator
+    /// gives next is new all the same: its own number only goes up.)
+    pub(crate) fn effects_since(&self, m: &Meter) -> (Effects, Effects) {
+        let Some(((then, kept_then), (now, kept))) = m.effects.zip(self.ctx.effects()) else {
+            return Default::default();
         };
-        let (i1, m1, _) = self.ctx.name_counter()?;
-        let taken = i1.wrapping_sub(i0);
-        if taken == 0 {
-            return Some(0);
-        }
-        if !counting {
-            return None;
-        }
-        let again = taken.saturating_sub(m1.saturating_sub(m0));
-        Some(again.min(u64::from(Took::MOST_NAMES)) as u32)
+        let all = now.since(then);
+        (all, all.since(kept.since(kept_then)))
     }
 
     /// A kept answer is used that took `took`: what it read is noted, and where Lean works it out again, its
-    /// names (`names`) and heartbeats (`heartbeats`, a step that may end the question) are taken again.
+    /// effects (`effects`) and heartbeats (`heartbeats`, a step that may end the question) are there again.
     #[inline]
-    pub(crate) fn take_again(&mut self, took: Took, names: bool, heartbeats: bool) -> R<()> {
+    pub(crate) fn take_again(&mut self, took: Took, effects: bool, heartbeats: bool) -> R<()> {
         self.ctx.note_unkeyed(took.reads());
-        if names && took.names() != 0 {
-            self.ctx.replay_names(took.names());
+        if effects && took.effects() != Effects::default() {
+            self.ctx.repeat(took.effects());
         }
         if heartbeats && took.heartbeats() != 0 {
             self.ctx.replay_heartbeats(took.heartbeats());
@@ -762,6 +776,39 @@ mod tests {
         assert_eq!(settings, Rules::SETTINGS);
     }
 
+    /// spec 027 FR70: what an answer took is kept with it as it was, each part beside the others, and at the most there's
+    /// room for past that.
+    #[test]
+    fn what_an_answer_took_is_kept_whole() {
+        const NAMES: u64 = Took::MOST_NAMES as u64;
+        const BEATS: u64 = (1 << 48) - 1;
+        let reads = [
+            0,
+            UnkeyedReads::OPTION,
+            UnkeyedReads::UNFOLD,
+            UnkeyedReads::ANY,
+        ];
+        let names = [0, 1, NAMES - 1, NAMES, NAMES + 1, u64::MAX];
+        let beats = [0, 1, u64::from(u32::MAX) + 1, BEATS, BEATS + 1, u64::MAX];
+        let frames = [0, 1, 65_534, 65_535, 65_536, u32::MAX];
+        for reads in reads {
+            for emptied in [0, 1, 2, u64::MAX] {
+                for ((names, beats), frames) in names.into_iter().zip(beats).zip(frames) {
+                    let took = Took::new(Effects { names, emptied }, reads, beats, frames);
+                    let effects = Effects {
+                        names: names.min(NAMES),
+                        // (once or often, the caches are empty)
+                        emptied: emptied.min(1),
+                    };
+                    assert_eq!((took.effects(), took.reads()), (effects, reads));
+                    assert_eq!(took.heartbeats(), beats.min(BEATS));
+                    let most = if frames < 65_535 { frames } else { u32::MAX };
+                    assert_eq!(took.frames(), most);
+                }
+            }
+        }
+    }
+
     /// spec 027 FR43: a question's own answer that read something holds under the settings it was found under; one that
     /// read nothing holds under all of them, and so does what goes by Meta's key.
     #[test]
@@ -771,8 +818,8 @@ mod tests {
             context: 0,
             rules: Rules(settings << 26 | if open { Rules::OPEN } else { 0 }),
         };
-        let read = Took::new(0, UnkeyedReads::OPTION, 0, 0);
-        let fact = Took::new(0, 0, 0, 0);
+        let read = Took::new(Effects::default(), UnkeyedReads::OPTION, 0, 0);
+        let fact = Took::new(Effects::default(), 0, 0, 0);
         // As a question usually starts, inside a search, and under a pending instance too deep to say how deep.
         let places = [0, 1, Config::DEEP << 2];
         for open in [true, false] {
@@ -799,8 +846,13 @@ mod tests {
     /// they are others.
     #[test]
     fn a_read_answers_its_question_alone() {
-        let took = Took::new(3, 0, 7, 2);
-        assert_eq!((took.names(), took.heartbeats(), took.frames()), (3, 7, 2));
+        let effects = Effects {
+            names: 3,
+            emptied: 1,
+        };
+        let took = Took::new(effects, 0, 7, 2);
+        let said = (took.effects(), took.heartbeats(), took.frames());
+        assert_eq!(said, (effects, 7, 2));
         let key = |term, open| FactKey {
             term: ExprId(term),
             context: 0,

@@ -40,7 +40,7 @@ impl OverlayEnv {
 
 impl Env for OverlayEnv {
     fn code(&self, f: FnId) -> Option<Arc<Code>> {
-        if self.extra.contains_key(&name_of(f)) {
+        if self.extra.contains_key(name_of(f)) {
             return None;
         }
         self.base.code(f)

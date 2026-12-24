@@ -13,7 +13,8 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Component as P, name_parts as name};
+use lean_types::names;
+use slean_base::name;
 
 lean_obj::import! {
     /// `Lean.Parser.andthen` as a value
@@ -180,92 +181,84 @@ lean_obj::import! {
 )]
 pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("ws")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("checkWsBefore")]),
+        names::of(name!("ws")),
+        names::of(name!("Lean.Parser.checkWsBefore")),
         AliasValue::r#const(crate::parser::safe::entries::check_ws_before(LString::new(
             "space before",
         ))),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("checkWsBefore")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.checkWsBefore"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(0)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("ws")]),
+        names::of(name!("ws")),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_ws_before_formatter_closure().into_obj(),
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("ws")]),
+        names::of(name!("ws")),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_ws_before_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("noWs")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("checkNoWsBefore")]),
+        names::of(name!("noWs")),
+        names::of(name!("Lean.Parser.checkNoWsBefore")),
         AliasValue::r#const(crate::parser::safe::entries::check_no_ws_before(
             LString::new("no space before"),
         )),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("checkNoWsBefore"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.checkNoWsBefore"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(0)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("noWs")]),
+        names::of(name!("noWs")),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_no_ws_before_formatter_closure().into_obj(),
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("noWs")]),
+        names::of(name!("noWs")),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_no_ws_before_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("linebreak")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("checkLinebreakBefore")]),
+        names::of(name!("linebreak")),
+        names::of(name!("Lean.Parser.checkLinebreakBefore")),
         AliasValue::r#const(crate::parser::safe::entries::check_linebreak_before(
             LString::new("line break"),
         )),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("checkLinebreakBefore"),
-        ])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.checkLinebreakBefore"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(0)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("linebreak")]),
+        names::of(name!("linebreak")),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_linebreak_before_formatter_closure().into_obj(),
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("linebreak")]),
+        names::of(name!("linebreak")),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_linebreak_before_parenthesizer_closure()
                 .into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("num")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("numLit")]),
+        names::of(name!("num")),
+        names::of(name!("Lean.Parser.numLit")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::extra::NUM_LIT
                 .get()
@@ -277,22 +270,22 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .clone(),
         ),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("num")]),
+        names::of(name!("num")),
         AliasValue::r#const(lean_parser_num_lit_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("num")]),
+        names::of(name!("num")),
         AliasValue::r#const(lean_parser_num_lit_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("str")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("strLit")]),
+        names::of(name!("str")),
+        names::of(name!("Lean.Parser.strLit")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::extra::STR_LIT
                 .get()
@@ -304,22 +297,22 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .clone(),
         ),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("str")]),
+        names::of(name!("str")),
         AliasValue::r#const(lean_parser_str_lit_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("str")]),
+        names::of(name!("str")),
         AliasValue::r#const(lean_parser_str_lit_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("char")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("charLit")]),
+        names::of(name!("char")),
+        names::of(name!("Lean.Parser.charLit")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::extra::CHAR_LIT
                 .get()
@@ -331,22 +324,22 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .clone(),
         ),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("char")]),
+        names::of(name!("char")),
         AliasValue::r#const(lean_parser_char_lit_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("char")]),
+        names::of(name!("char")),
         AliasValue::r#const(lean_parser_char_lit_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("name")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("nameLit")]),
+        names::of(name!("name")),
+        names::of(name!("Lean.Parser.nameLit")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::extra::NAME_LIT
                 .get()
@@ -358,22 +351,22 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .clone(),
         ),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("name")]),
+        names::of(name!("name")),
         AliasValue::r#const(lean_parser_name_lit_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("name")]),
+        names::of(name!("name")),
         AliasValue::r#const(lean_parser_name_lit_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("scientific")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("scientificLit")]),
+        names::of(name!("scientific")),
+        names::of(name!("Lean.Parser.scientificLit")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::extra::SCIENTIFIC_LIT
                 .get()
@@ -385,22 +378,22 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .clone(),
         ),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("scientific")]),
+        names::of(name!("scientific")),
         AliasValue::r#const(lean_parser_scientific_lit_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("scientific")]),
+        names::of(name!("scientific")),
         AliasValue::r#const(lean_parser_scientific_lit_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("ident")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("ident")]),
+        names::of(name!("ident")),
+        names::of(name!("Lean.Parser.ident")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::extra::IDENT
                 .get()
@@ -412,22 +405,22 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .clone(),
         ),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("ident")]),
+        names::of(name!("ident")),
         AliasValue::r#const(lean_parser_ident_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("ident")]),
+        names::of(name!("ident")),
         AliasValue::r#const(lean_parser_ident_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("rawIdent")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("rawIdent")]),
+        names::of(name!("rawIdent")),
+        names::of(name!("Lean.Parser.rawIdent")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::extra::RAW_IDENT
                 .get()
@@ -439,22 +432,22 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .clone(),
         ),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("rawIdent")]),
+        names::of(name!("rawIdent")),
         AliasValue::r#const(lean_parser_raw_ident_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("rawIdent")]),
+        names::of(name!("rawIdent")),
         AliasValue::r#const(lean_parser_raw_ident_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("hygieneInfo")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("hygieneInfo")]),
+        names::of(name!("hygieneInfo")),
+        names::of(name!("Lean.Parser.hygieneInfo")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::extra::HYGIENE_INFO
                 .get()
@@ -466,310 +459,302 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .clone(),
         ),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("hygieneInfo")]),
+        names::of(name!("hygieneInfo")),
         AliasValue::r#const(lean_parser_hygiene_info_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("hygieneInfo")]),
+        names::of(name!("hygieneInfo")),
         AliasValue::r#const(lean_parser_hygiene_info_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("colGt")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("checkColGt")]),
+        names::of(name!("colGt")),
+        names::of(name!("Lean.Parser.checkColGt")),
         AliasValue::r#const(crate::parser::safe::entries::check_col_gt(LString::new(
             "checkColGt",
         ))),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("checkColGt")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.checkColGt"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(0)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("colGt")]),
+        names::of(name!("colGt")),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_col_gt_formatter_closure().into_obj(),
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("colGt")]),
+        names::of(name!("colGt")),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_col_gt_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("colGe")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("checkColGe")]),
+        names::of(name!("colGe")),
+        names::of(name!("Lean.Parser.checkColGe")),
         AliasValue::r#const(crate::parser::safe::entries::check_col_ge(LString::new(
             "checkColGe",
         ))),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("checkColGe")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.checkColGe"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(0)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("colGe")]),
+        names::of(name!("colGe")),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_col_ge_formatter_closure().into_obj(),
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("colGe")]),
+        names::of(name!("colGe")),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_col_ge_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("colEq")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("checkColEq")]),
+        names::of(name!("colEq")),
+        names::of(name!("Lean.Parser.checkColEq")),
         AliasValue::r#const(crate::parser::safe::entries::check_col_eq(LString::new(
             "checkColEq",
         ))),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("checkColEq")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.checkColEq"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(0)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("colEq")]),
+        names::of(name!("colEq")),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_col_eq_formatter_closure().into_obj(),
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("colEq")]),
+        names::of(name!("colEq")),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_col_eq_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("lineEq")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("checkLineEq")]),
+        names::of(name!("lineEq")),
+        names::of(name!("Lean.Parser.checkLineEq")),
         AliasValue::r#const(crate::parser::safe::entries::check_line_eq(LString::new(
             "checkLineEq",
         ))),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("checkLineEq")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.checkLineEq"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(0)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("lineEq")]),
+        names::of(name!("lineEq")),
         AliasValue::r#const(
             lean_pretty_printer_formatter_check_line_eq_formatter_closure().into_obj(),
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("lineEq")]),
+        names::of(name!("lineEq")),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_check_line_eq_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("lookahead")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("lookahead")]),
+        names::of(name!("lookahead")),
+        names::of(name!("Lean.Parser.lookahead")),
         AliasValue::unary(lean_parser_lookahead_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("lookahead")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.lookahead"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(0)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("lookahead")]),
+        names::of(name!("lookahead")),
         AliasValue::unary(lean_pretty_printer_formatter_lookahead_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("lookahead")]),
+        names::of(name!("lookahead")),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_lookahead_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("atomic")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("atomic")]),
+        names::of(name!("atomic")),
+        names::of(name!("Lean.Parser.atomic")),
         AliasValue::unary(lean_parser_atomic_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("atomic")])),
-        ParserAliasInfo::mk(name(&[]), lean_types::Option::none(), false),
+        lean_types::Option::some(names::of(name!("Lean.Parser.atomic"))),
+        ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("atomic")]),
+        names::of(name!("atomic")),
         AliasValue::unary(lean_parser_atomic_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("atomic")]),
+        names::of(name!("atomic")),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_atomic_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("many")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("many")]),
+        names::of(name!("many")),
+        names::of(name!("Lean.Parser.many")),
         AliasValue::unary(lean_parser_many_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("many")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.many"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("many")]),
+        names::of(name!("many")),
         AliasValue::unary(lean_parser_many_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("many")]),
+        names::of(name!("many")),
         AliasValue::unary(lean_parser_many_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("many1")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("many1")]),
+        names::of(name!("many1")),
+        names::of(name!("Lean.Parser.many1")),
         AliasValue::unary(lean_parser_many1_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("many1")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.many1"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("many1")]),
+        names::of(name!("many1")),
         AliasValue::unary(lean_parser_many1_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("many1")]),
+        names::of(name!("many1")),
         AliasValue::unary(lean_parser_many1_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("manyIndent")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("manyIndent")]),
+        names::of(name!("manyIndent")),
+        names::of(name!("Lean.Parser.manyIndent")),
         AliasValue::unary(lean_parser_many_indent_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("manyIndent")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.manyIndent"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("manyIndent")]),
+        names::of(name!("manyIndent")),
         AliasValue::unary(lean_parser_many_indent_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("manyIndent")]),
+        names::of(name!("manyIndent")),
         AliasValue::unary(lean_parser_many_indent_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("many1Indent")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("many1Indent")]),
+        names::of(name!("many1Indent")),
+        names::of(name!("Lean.Parser.many1Indent")),
         AliasValue::unary(lean_parser_many1_indent_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("many1Indent")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.many1Indent"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("many1Indent")]),
+        names::of(name!("many1Indent")),
         AliasValue::unary(lean_parser_many1_indent_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("many1Indent")]),
+        names::of(name!("many1Indent")),
         AliasValue::unary(lean_parser_many1_indent_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("optional")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("optional")]),
+        names::of(name!("optional")),
+        names::of(name!("Lean.Parser.optional")),
         AliasValue::unary(lean_parser_optional_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("optional")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.optional"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             false,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("optional")]),
+        names::of(name!("optional")),
         AliasValue::unary(lean_parser_optional_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("optional")]),
+        names::of(name!("optional")),
         AliasValue::unary(lean_parser_optional_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("withPosition")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("withPosition")]),
+        names::of(name!("withPosition")),
+        names::of(name!("Lean.Parser.withPosition")),
         AliasValue::unary(lean_parser_with_position_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("withPosition")])),
-        ParserAliasInfo::mk(name(&[]), lean_types::Option::none(), false),
+        lean_types::Option::some(names::of(name!("Lean.Parser.withPosition"))),
+        ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("withPosition")]),
+        names::of(name!("withPosition")),
         AliasValue::unary(lean_parser_with_position_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("withPosition")]),
+        names::of(name!("withPosition")),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_with_position_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("withoutPosition")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("withoutPosition")]),
+        names::of(name!("withoutPosition")),
+        names::of(name!("Lean.Parser.withoutPosition")),
         AliasValue::unary(lean_parser_without_position_closure().into_obj()),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("withoutPosition"),
-        ])),
-        ParserAliasInfo::mk(name(&[]), lean_types::Option::none(), false),
+        lean_types::Option::some(names::of(name!("Lean.Parser.withoutPosition"))),
+        ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("withoutPosition")]),
+        names::of(name!("withoutPosition")),
         AliasValue::unary(lean_parser_without_position_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("withoutPosition")]),
+        names::of(name!("withoutPosition")),
         AliasValue::unary(lean_parser_without_position_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("withoutForbidden")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("withoutForbidden")]),
+        names::of(name!("withoutForbidden")),
+        names::of(name!("Lean.Parser.withoutForbidden")),
         AliasValue::unary(lean_parser_without_forbidden_closure().into_obj()),
-        lean_types::Option::some(name(&[
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("withoutForbidden"),
-        ])),
-        ParserAliasInfo::mk(name(&[]), lean_types::Option::none(), false),
+        lean_types::Option::some(names::of(name!("Lean.Parser.withoutForbidden"))),
+        ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("withoutForbidden")]),
+        names::of(name!("withoutForbidden")),
         AliasValue::unary(lean_parser_without_forbidden_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("withoutForbidden")]),
+        names::of(name!("withoutForbidden")),
         AliasValue::unary(lean_parser_without_forbidden_parenthesizer_closure().into_obj()),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("interpolatedStr")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("interpolatedStr")]),
+        names::of(name!("interpolatedStr")),
+        names::of(name!("Lean.Parser.interpolatedStr")),
         AliasValue::unary(lean_parser_interpolated_str_closure().into_obj()),
         lean_types::Option::some(
             slean_init::lean_globals::init::prelude::INTERPOLATED_STR_KIND
@@ -777,26 +762,26 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .clone(),
         ),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("interpolatedStr")]),
+        names::of(name!("interpolatedStr")),
         AliasValue::unary(
             lean_pretty_printer_formatter_interpolated_str_formatter_closure().into_obj(),
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("interpolatedStr")]),
+        names::of(name!("interpolatedStr")),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_interpolated_str_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("hexnum")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("hexnum")]),
+        names::of(name!("hexnum")),
+        names::of(name!("Lean.Parser.hexnum")),
         AliasValue::r#const(
             crate::lean_globals::lean::parser::extra::HEXNUM
                 .get()
@@ -808,99 +793,99 @@ pub fn init_fn_1428529586_2() -> Result<(), lean_types::init::system::io_error::
                 .clone(),
         ),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("hexnum")]),
+        names::of(name!("hexnum")),
         AliasValue::r#const(lean_pretty_printer_formatter_hexnum_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("hexnum")]),
+        names::of(name!("hexnum")),
         AliasValue::r#const(
             lean_pretty_printer_parenthesizer_hexnum_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("orelse")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("orelse")]),
+        names::of(name!("orelse")),
+        names::of(name!("Lean.Parser.orelse")),
         AliasValue::binary(lean_parser_orelse_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("orelse")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.orelse"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("orelse")]),
+        names::of(name!("orelse")),
         AliasValue::binary(lean_pretty_printer_formatter_orelse_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("orelse")]),
+        names::of(name!("orelse")),
         AliasValue::binary(
             lean_pretty_printer_parenthesizer_orelse_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("andthen")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("andthen")]),
+        names::of(name!("andthen")),
+        names::of(name!("Lean.Parser.andthen")),
         AliasValue::binary(lean_parser_andthen_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("andthen")])),
-        ParserAliasInfo::mk(name(&[]), lean_types::Option::none(), false),
+        lean_types::Option::some(names::of(name!("Lean.Parser.andthen"))),
+        ParserAliasInfo::mk(Name::anonymous(), lean_types::Option::none(), false),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("andthen")]),
+        names::of(name!("andthen")),
         AliasValue::binary(lean_pretty_printer_formatter_andthen_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("andthen")]),
+        names::of(name!("andthen")),
         AliasValue::binary(
             lean_pretty_printer_parenthesizer_andthen_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("recover")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("recover")]),
+        names::of(name!("recover")),
+        names::of(name!("Lean.Parser.recover")),
         AliasValue::binary(lean_parser_recover_closure().into_obj()),
-        lean_types::Option::some(name(&[P::S("Lean"), P::S("Parser"), P::S("recover")])),
+        lean_types::Option::some(names::of(name!("Lean.Parser.recover"))),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("recover")]),
+        names::of(name!("recover")),
         AliasValue::unary(lean_pretty_printer_formatter_recover_formatter_closure().into_obj()),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("recover")]),
+        names::of(name!("recover")),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_recover_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::parser::safe::extension::alias_entries::register_alias(
-        name(&[P::S("notFollowedBy")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("notFollowedBy")]),
+        names::of(name!("notFollowedBy")),
+        names::of(name!("Lean.Parser.notFollowedBy")),
         AliasValue::unary(init_fn_1428529586_2_lam_5_closure().into_obj()),
         lean_types::Option::none(),
         ParserAliasInfo::mk(
-            name(&[]),
+            Name::anonymous(),
             lean_types::Option::some(lean_obj::Nat::small(1)),
             true,
         ),
     )?;
     crate::pp::parenthesizer::entries6::register_alias(
-        name(&[P::S("notFollowedBy")]),
+        names::of(name!("notFollowedBy")),
         AliasValue::unary(
             lean_pretty_printer_parenthesizer_not_followed_by_parenthesizer_closure().into_obj(),
         ),
     )?;
     crate::pp::formatter::entries7::register_alias(
-        name(&[P::S("notFollowedBy")]),
+        names::of(name!("notFollowedBy")),
         AliasValue::unary(
             lean_pretty_printer_formatter_not_followed_by_formatter_closure().into_obj(),
         ),

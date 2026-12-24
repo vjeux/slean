@@ -211,19 +211,11 @@ pub fn rpc_get_ref(inst: TypeName<Obj>, r: usize, st: &RpcObjectStore) -> Obj {
         None => {
             let msg = format!(
                 "RPC call type mismatch in reference '{r}'\nexpected '{}', got '{}'",
-                name_to_string(&expected),
-                name_to_string(&got)
+                expected, got
             );
             Except::<LString, Obj>::error(LString::new(&msg)).into_obj()
         }
     }
-}
-
-/// `toString n` of a name (`Name.toString n`, escaping as Lean's `ToString Name` does).
-fn name_to_string(n: &lean_types::init::prelude::Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
 }
 
 /// `Lean.Server.rpcReleaseRef r` (StateM RpcObjectStore Bool): drops one copy of `r`, freeing

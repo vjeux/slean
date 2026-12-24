@@ -2,7 +2,7 @@
 //! its parameters, with a constructor application as that argument, goes straight to a new join point for the matching
 //! alternative.
 
-use super::simp::{ASimp, CtorInfo, NameKey, Res, fsubst, name1};
+use super::simp::{ASimp, CtorInfo, Res, fsubst, name1};
 use super::simp_main::alt_code;
 use super::simp_ops::nat;
 use super::{AltN, ArgN, C, CasesN, CodeN, Kind, Span, V, Val};
@@ -44,7 +44,7 @@ struct Parts {
 #[derive(Default)]
 struct JpCases {
     infos: FxHashMap<V, JpCasesInfo>,
-    alts: FxHashMap<V, FxHashMap<NameKey, JpCasesAlt>>,
+    alts: FxHashMap<V, FxHashMap<Name, JpCasesAlt>>,
 }
 
 fn has(names: &[Name], n: &Name) -> bool {
@@ -321,7 +321,7 @@ impl ASimp {
             let jp_alt = self.mk_jp_alt(m, &jp, fields, k, alt.ctor().is_none())?;
             jp_decls.push(jp_alt.decl);
             for n in ctors {
-                jp_alts.insert(NameKey(n.clone()), jp_alt);
+                jp_alts.insert(n.clone(), jp_alt);
             }
             self.a.erase_code(k);
             // `mkJmpArgsAtJp`
@@ -431,7 +431,7 @@ impl ASimp {
         let Some(ctor) = self.find_ctor(m, *x) else {
             return Ok(None);
         };
-        let Some(&alt) = alts.get(&NameKey(ctor.name())) else {
+        let Some(&alt) = alts.get(&ctor.name()) else {
             return Ok(None);
         };
         let mut pred = None;

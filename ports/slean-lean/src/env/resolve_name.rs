@@ -340,7 +340,7 @@ pub fn resolve_global_name(
             opts,
             crate::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC.get(),
         );
-    let key = NameKey(id);
+    let key = id;
     let hit = with_global_name_memo(|m| {
         let i = match m
             .iter()
@@ -373,7 +373,7 @@ pub fn resolve_global_name(
             opts,
             ns.clone(),
             open_decls.clone(),
-            key.0.clone(),
+            key.clone(),
         ),
     };
     with_global_name_memo(|m| {
@@ -412,7 +412,7 @@ struct GlobalNameMemo {
     ns: Name,
     open_decls: List<OpenDecl>,
     private_in_public: bool,
-    answers: FxHashMap<NameKey, List<Prod<Name, List<LString>>>>,
+    answers: FxHashMap<Name, List<Prod<Name, List<LString>>>>,
 }
 
 impl GlobalNameMemo {
@@ -484,20 +484,6 @@ fn release_global_name_memo() {
     // released outside the borrow (`take` forgot a stale memo)
     drop(old);
 }
-
-/// A name as a hash-map key: `Name.hash` and `Name.beq`.
-pub(crate) struct NameKey(pub(crate) Name);
-impl std::hash::Hash for NameKey {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        state.write_u64(slean_rt::containers::name::hash_of(self.0.as_obj()));
-    }
-}
-impl PartialEq for NameKey {
-    fn eq(&self, other: &Self) -> bool {
-        self.0 == other.0
-    }
-}
-impl Eq for NameKey {}
 
 /// `ResolveName.resolveGlobalName env opts ns openDecls id`, computed.
 fn resolve_global_name_uncached(
@@ -644,7 +630,7 @@ pub fn resolve_namespace(
 struct RevAliases {
     /// The stage-1 map that they are of, alive while they are.
     of: Obj,
-    by_target: FxHashMap<NameKey, Vec<Name>>,
+    by_target: FxHashMap<Name, Vec<Name>>,
 }
 
 slean_base::session_cache! {
@@ -671,15 +657,15 @@ pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
     IDLE.call_once(|| slean_rt::task::on_worker_idle(release_rev_aliases));
     let st = alias_state(&env);
     let map1 = st.map1();
-    let key = NameKey(e);
+    let key = e;
     let (imported, old) = REV_ALIASES.with_fresh(|r| {
         let mut r = r.borrow_mut();
         let same = r.get().is_some_and(|r| r.of.ptr_eq(map1.as_obj()));
         let old = (!same).then(|| {
-            let mut by_target: FxHashMap<NameKey, Vec<Name>> = FxHashMap::default();
+            let mut by_target: FxHashMap<Name, Vec<Name>> = FxHashMap::default();
             map1.fold((), |(), a, es| {
                 for x in es.iter() {
-                    let of_x = by_target.entry(NameKey(x.clone())).or_default();
+                    let of_x = by_target.entry(x.clone()).or_default();
                     // (a target that stands there twice)
                     if of_x.last() != Some(a) {
                         of_x.push(a.clone());
@@ -697,7 +683,7 @@ pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
     let cons = |acc, a: &Name| List::cons(a.clone(), acc);
     let imported = imported.iter().fold(List::nil(), cons);
     Map2::cast_ref(st.map2()).foldl(imported, |acc, a, es| {
-        if es.iter().any(|x| *x == key.0) {
+        if es.iter().any(|x| *x == key) {
             cons(acc, a)
         } else {
             acc
@@ -920,12 +906,6 @@ pub mod namespaces {
             lean_types::init::data::format::basic::Format::text(LString::new(&s)),
         )
     }
-    fn name_str(n: Name) -> String {
-        slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
-            .as_str()
-            .to_string()
-    }
-
     /// `resolveNamespaceCore id allowEmpty`.
     #[lean_obj::lean_export("Lean.resolveNamespaceCore", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed)]
     pub fn resolve_namespace_core(
@@ -1054,7 +1034,7 @@ pub mod namespaces {
                 return pure(&p, r.into_obj());
             }
             let k = core_lam_0_pap(p, r.into_obj());
-            let msg = text_msg(format!("unknown namespace `{}`", name_str(id)));
+            let msg = text_msg(format!("unknown namespace `{}`", id));
             let t = crate::env::exception::throw_error(
                 Value::from_obj(inst_monad),
                 Value::from_obj(inst_error),
@@ -1150,10 +1130,10 @@ pub mod namespaces {
             let id = slean_init::core_data::init::meta::defs::tsyntax_get_id(
                 lean_types::init::prelude::TSyntax::cast_ref(stx),
             );
-            let items: Vec<String> = nss.iter().map(|n| name_str(n.clone())).collect();
+            let items: Vec<String> = nss.iter().map(|n| n.to_string()).collect();
             let msg = text_msg(format!(
                 "ambiguous namespace `{}`, possible interpretations: `[{}]`",
-                name_str(id),
+                id,
                 items.join(", ")
             ));
             crate::env::exception::throw_error(

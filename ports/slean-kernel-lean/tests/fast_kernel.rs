@@ -44,6 +44,8 @@ const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
 const SMALL_STACK: &str = "fast_kernel_small_stack.lean";
 const WHAT_GOT_IN: &str = "what_got_in.lean";
 const WHAT_IS_WRITTEN: &str = "what_is_written.lean";
+const WHAT_THE_LIBRARY_SHOWS: &str = "what_the_library_shows.lean";
+const WHAT_IS_SHOWN: &str = "what_is_shown.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -147,7 +149,48 @@ fn what_a_module_says_is_what_got_in() {
         cases += 1;
     }
     let _ = std::fs::remove_dir_all(&dir);
-    assert_eq!(cases, 7);
+    assert_eq!(cases, 14);
+}
+
+/// spec 014 FR98, FR99: a module with a theorem that the kernel's own terms can't hold, and an axiom in its place for whoever
+/// imports it, is written.
+#[test]
+fn a_module_shows_an_unfit_theorem_as_an_axiom() {
+    is_written(WHAT_IS_SHOWN, None);
+}
+
+/// spec 014 FR99: a module of Lean's own library is written, with the code of a function by recursion and what its importers see
+/// of that.
+#[test]
+fn a_module_of_the_library_is_written() {
+    let setup = r#"{"name": "Init.Shown", "isModule": true, "plugins": [], "options": {}, "importArts": {}, "dynlibs": []}"#;
+    is_written(WHAT_THE_LIBRARY_SHOWS, Some(setup));
+}
+
+/// The test's `file`, a `module`, is written, all three parts of it. `setup` is what Lake says of it, if it does.
+fn is_written(file: &str, setup: Option<&str>) {
+    let Some(lean) = lean() else { return };
+    let dir = std::env::temp_dir().join(format!("slean-{file}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a directory");
+    let of = |part: &str| dir.join(format!("Shown.olean{part}"));
+    let mut c = Command::new(&lean);
+    c.env("SLEAN_PROOF_CACHE", "0")
+        .arg(data(file))
+        .arg("-o")
+        .arg(of(""));
+    if let Some(setup) = setup {
+        let at = dir.join("setup.json");
+        std::fs::write(&at, setup).expect("the setup");
+        c.arg("--setup").arg(at);
+    }
+    let o = c.output().expect("run lean");
+    let said = String::from_utf8_lossy(&o.stdout) + String::from_utf8_lossy(&o.stderr);
+    let parts = ["", ".server", ".private"].map(|p| of(p).exists());
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        o.status.success() && parts == [true; 3],
+        "{parts:?}\n{said}"
+    );
 }
 
 /// spec 014 FR98: an environment of the REPL's keeps what got into it from one command to the next, each of which is a

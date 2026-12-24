@@ -13,10 +13,9 @@ use crate::config::lean_config::config_proj_fn;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::core::EmptyCollection;
 use lean_types::init::prelude::Name;
+use lean_types::names;
 
 lean_obj::import! {
-    /// `Lean.Name.toString n escape`
-    fn name_to_string(n: Name, escape: u8) -> LString = "l_Lean_Name_toString";
     pap fn dir_path_get() -> lean_obj::closure::Closure = "l_Lake_InputDirConfig_path___proj___lam__0___boxed" / 1;
     pap fn dir_path_set() -> lean_obj::closure::Closure = "l_Lake_InputDirConfig_path___proj___lam__1" / 2;
     pap fn dir_path_modify() -> lean_obj::closure::Closure = "l_Lake_InputDirConfig_path___proj___lam__2" / 2;
@@ -100,7 +99,7 @@ pub fn file_path_inst_config_field(name: Name) -> Obj {
 /// `filter` its default (`Pattern.star`), `text := false`.
 #[lean_obj::lean_export("Lake.InputDirConfig.instEmptyCollection")]
 pub fn dir_inst_empty_collection(name: Name) -> EmptyCollection<Obj> {
-    let path = name_to_string(name, 0).into_obj();
+    let path = LString::new(&names::unquoted(&name)).into_obj();
     let filter = dir_filter_default_value(&Obj::boxed(0));
     EmptyCollection::from_obj(Obj::new_ctor(0, [path, filter], 1).u8(0, 0).finish())
 }
@@ -109,7 +108,7 @@ pub fn dir_inst_empty_collection(name: Name) -> EmptyCollection<Obj> {
 /// `text := false`.
 #[lean_obj::lean_export("Lake.InputFileConfig.instEmptyCollection")]
 pub fn file_inst_empty_collection(name: Name) -> EmptyCollection<Obj> {
-    let path = name_to_string(name, 0).into_obj();
+    let path = LString::new(&names::unquoted(&name)).into_obj();
     EmptyCollection::from_obj(Obj::new_ctor(0, [path], 1).u8(0, 0).finish())
 }
 
@@ -118,8 +117,9 @@ pub fn file_inst_empty_collection(name: Name) -> EmptyCollection<Obj> {
 /// `text` (byte 0), `InputDirConfig` `path` (object 0), `filter` (object 1) and `text` (byte 0).
 pub mod input_config_lams {
     use crate::config::lean_config::{obj_field_lams, u8_field_lams};
-    use lean_obj::{Obj, Value};
+    use lean_obj::{LString, Obj, Value};
     use lean_types::init::prelude::Name;
+    use lean_types::names;
 
     obj_field_lams!("InputDirConfig.path": #[lean_obj::lean_export("Lake.InputDirConfig.path._proj._lam_0", boxed)] dir_path_get, #[lean_obj::lean_export("Lake.InputDirConfig.path._proj._lam_1")] dir_path_set, #[lean_obj::lean_export("Lake.InputDirConfig.path._proj._lam_2")] dir_path_modify = 0);
     obj_field_lams!("InputDirConfig.filter": #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._lam_0", boxed)] dir_filter_get, #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._lam_1")] dir_filter_set, #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._lam_2")] dir_filter_modify = 1);
@@ -133,7 +133,7 @@ pub mod input_config_lams {
     #[lean_obj::lean_export("Lake.InputDirConfig.path._proj._lam_3", boxed)]
     pub fn path_default(name: Obj, _cfg: &Obj) -> Obj {
         let name = Name::from_obj(name);
-        slean_init::core_data::init::data::to_string::name::name_to_string(name, false).into_obj()
+        LString::new(&names::unquoted(&name)).into_obj()
     }
 
     /// `InputDirConfig.filter`'s default (`Pattern.star`: every path).

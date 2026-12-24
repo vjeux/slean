@@ -5,7 +5,7 @@
 //! `fixLevelParams`, `checkCodomainsLevel` and `shareCommonPreDefs` stay compiled for now.
 
 use crate::elab::options::name_of;
-use lean_obj::{HashEq, LArray, LString, Obj, Value};
+use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{InhabitedApi, Name};
 use lean_types::lean::elab::decl_modifiers::ModifiersApi;
 use lean_types::lean::elab::def_view::DefKind;
@@ -18,10 +18,6 @@ use lean_types::prelude::*;
 use lean_types::{List, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
-
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
 
 /// `PreDefinition.filterAttrs preDef p`.
 #[lean_obj::lean_export("Lean.Elab.PreDefinition.filterAttrs")]
@@ -189,7 +185,7 @@ pub fn should_gen_code_for(pre_def: &PreDefinition) -> bool {
 
 fn is_rec_fn_const(e: &Expr, rec_fn_names: &LArray<Name>) -> bool {
     match e.view() {
-        ExprView::Const { decl_name, .. } => rec_fn_names.iter().any(|n| name_beq(n, decl_name)),
+        ExprView::Const { decl_name, .. } => rec_fn_names.iter().any(|n| n == decl_name),
         _ => false,
     }
 }
@@ -297,7 +293,7 @@ pub(crate) fn with_decl_name_for_aux_naming_meta<T>(
 ) -> Result<T> {
     use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi, StateApi as _};
     let ngen = m.inner().with_state(|s| s.aux_decl_n_gen().clone());
-    if name_beq(ngen.name_prefix(), &name) {
+    if *ngen.name_prefix() == name {
         return x(m);
     }
     let fresh = DeclNameGenerator::mk(name, Nat::from_u64(1), List::nil());
@@ -763,7 +759,7 @@ pub fn add_and_compile_partial_rec(
         let e = Expr::cast_ref(&args[0]);
         let r = match e.view() {
             ExprView::Const { decl_name, us } => {
-                if names_sh.get().iter().any(|n| name_beq(n, decl_name)) {
+                if names_sh.get().iter().any(|n| n == decl_name) {
                     lean_types::Option::some(Expr::r#const(
                         mk_unsafe_rec_name(decl_name.clone()),
                         us.clone(),
@@ -1028,7 +1024,7 @@ pub fn fix_level_params(
                         let e = Expr::cast_ref(&args[0]);
                         let r = match e.view() {
                             ExprView::Const { decl_name, .. }
-                                if names.get().iter().any(|n| name_beq(n, decl_name)) =>
+                                if names.get().iter().any(|n| n == decl_name) =>
                             {
                                 lean_types::Option::some(Expr::r#const(
                                     decl_name.clone(),

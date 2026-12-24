@@ -227,10 +227,6 @@ fn is_boxed_name(n: &Name) -> bool {
     matches!(n.view(), NameView::Str { str, .. } if str.as_str() == "_boxed")
 }
 
-fn name_str(n: &Name) -> String {
-    crate::compiler_ir::compiler::old::name_to_string(n)
-}
-
 fn params_without_void(ps: &LArray<Param>) -> Vec<Param> {
     ps.iter()
         .filter(|p| !expr_is_void(p.r#type()))
@@ -348,7 +344,7 @@ impl Emit {
 
     /// `throwInvalidExportName`.
     fn throw_invalid_export_name<T>(&mut self, m: &mut CompilerM<'_>, n: &Name) -> Res<T> {
-        let msg = format!("invalid export name '{}'", name_str(n));
+        let msg = format!("invalid export name '{}'", n);
         throw_error(
             &mut CompilerTrace(m),
             crate::core::rt::message::of_str(&msg),
@@ -412,7 +408,7 @@ impl Emit {
     fn emit_file_header(&mut self, m: &mut CompilerM<'_>) {
         let env = env_of(m);
         self.emit_ln("// Lean compiler output");
-        let modn = format!("// Module: {}", name_str(&self.mod_name));
+        let modn = format!("// Module: {}", self.mod_name);
         self.emit_ln(&modn);
         self.emit("// Imports:");
         for imp in crate::env::environment::header(&env).imports().iter() {
@@ -421,7 +417,7 @@ impl Emit {
                 if imp.is_exported() { "public " } else { "" },
                 if imp.is_meta() { "meta " } else { "" },
                 if imp.import_all() { "all " } else { "" },
-                name_str(imp.module())
+                imp.module()
             );
             self.emit(&s);
         }
@@ -1267,7 +1263,7 @@ impl Emit {
                 }
             }
             _ => {
-                let msg = format!("failed to emit extern application '{}'", name_str(f));
+                let msg = format!("failed to emit extern application '{}'", f);
                 return throw_error(
                     &mut CompilerTrace(m),
                     crate::core::rt::message::of_str(&msg),

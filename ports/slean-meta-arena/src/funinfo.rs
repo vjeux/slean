@@ -3,12 +3,12 @@
 
 use crate::Checker;
 use crate::R;
-use crate::ctx::UnkeyedReads;
+use crate::ctx::{Effects, UnkeyedReads};
 use crate::facts::{Answer, FactKey, Meter, Unkeyed};
 use crate::synth::{enter_binders, scoped};
 use crate::{ArenaCtx, Transparency};
 use slean_kernel::walk;
-use slean_term::{BinderInfo, ExprId, ExprView, LevelView, Terms as _, TermsMut as _};
+use slean_term::{BinderInfo, ExprId, ExprView, Terms as _, TermsMut as _};
 
 /// The part of Meta's `ParamInfo` definitional equality reads.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,11 +23,6 @@ pub struct ParamInfo {
     pub ho_out: bool,
     /// `dependsOnHigherOrderOutParam`
     pub dep_ho_out: bool,
-}
-
-/// `isProp ty`: `ty`'s type is `Prop`.
-pub(crate) fn is_prop_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<bool> {
-    crate::infer::is_prop(chk, ty)
 }
 
 /// `whnfD e`: `whnf` at default transparency.
@@ -86,50 +81,30 @@ pub(crate) fn full_fun_info<C: ArenaCtx>(
 /// `getFunInfoAux f n`'s analysis, which `checkFunInfoCache` runs where Meta's cache and the
 /// environment's realizations have no answer: every field, its telescopes with the generator's names.
 pub fn analyze<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<FunInfo> {
-    crate::lean_miss(chk, |chk| fun_info_at(chk, f, n, true))
+    crate::lean_miss(chk, f, |chk| fun_info_at(chk, f, n, true), |_, _| true)
 }
 
-/// `checkFunInfoCache f n`: what is known for the configuration ([`crate::Facts`]);
-/// else `realizeValue`'s, for a constant whose information it works out ([`realized`]); else
-/// worked out here. Where the engine follows Meta's caches ([`ArenaCtx::follows_lean_fun_info`])
-/// and Meta's lacks it, the telescopes take the generator's names as Meta's do, and the answer is
-/// filed for Meta's cache; `realizeValue`'s take none. An answer whose computation read what no key
-/// holds ([`UnkeyedReads`]) is Meta's cache's to give (spec 027 FR43).
+/// `checkFunInfoCache f n`: `realizeValue`'s for a constant whose information it works out ([`realized`]), which takes none of
+/// the generator's names; else what Meta's cache has; else worked out here, with the names that Meta's telescopes take, and filed
+/// there. An answer whose computation read what no key holds ([`UnkeyedReads`]) is Meta's cache's to give (spec 027 FR43).
 fn check_cache<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     n: usize,
     full: bool,
 ) -> R<std::rc::Rc<FunInfo>> {
-    let own = f;
-    if chk.ctx.follows_lean_fun_info() && chk.ctx.mctx().silent == 0 && realized(chk, f).is_none() {
-        let key = FactKey::typing(chk, f);
-        if let Some(k) = chk.facts.metas_fun_info(key, n as u32) {
+    let key = FactKey::typing(chk, f);
+    if let Some(c) = realized(chk, f) {
+        if let Some(k) = chk.facts.find_fun_info(key, n as u32)
+            && (k.value.full || !full)
+        {
             chk.take_again(k.took, false, false)?;
+            let full = k.value.full;
+            chk.recheck_fun_info(key, n as u32, |chk| check_cache(chk, f, n, full));
             return Ok(k.value);
         }
-        if let Some(info) = metas_info(chk, f, n) {
-            return Ok(info);
-        }
         let m = chk.meter();
-        let info = std::rc::Rc::new(analyze(chk, f, n)?);
-        let metas = C::lean_fun_info_insert(chk, f, n, &info);
-        keep(chk, &m, f, n, &info, metas);
-        return Ok(info);
-    }
-    let f = level_generic(chk, f);
-    let key = FactKey::typing(chk, f);
-    if let Some(k) = chk.facts.find_fun_info(key, n as u32)
-        && (k.value.full || !full)
-    {
-        chk.take_again(k.took, false, false)?;
-        let full = k.value.full;
-        chk.recheck_fun_info(key, n as u32, |chk| check_cache(chk, f, n, full));
-        return Ok(k.value);
-    }
-    let m = chk.meter();
-    crate::trace(|| format!("  funInfo {} {n}", chk.pp(f)));
-    if let Some(c) = realized(chk, f) {
+        crate::trace(|| format!("  funInfo {} {n}", chk.pp(f)));
         let info = crate::silently(chk, |chk| {
             C::realize_fun_info(chk, c, (f, n as u32), full, |chk| {
                 fun_info_at(chk, f, n, full)
@@ -138,21 +113,19 @@ fn check_cache<C: ArenaCtx>(
         keep(chk, &m, f, n, &info, false);
         return Ok(info);
     }
-    if let Some(info) = metas_info(chk, own, n) {
-        if f != own {
-            let answer = Answer::of_metas_cache(info.clone());
-            chk.facts.keep_fun_info(key, n as u32, answer, false);
-        }
+    if let Some(k) = chk.facts.metas_fun_info(key, n as u32) {
+        chk.take_again(k.took, false, false)?;
+        return Ok(k.value);
+    }
+    if let Some(info) = metas_info(chk, f, n) {
         return Ok(info);
     }
-    let info =
-        chk.noting_depth(|chk| crate::silently(chk, |chk| fun_info_at(chk, own, n, true)))?;
-    let info = std::rc::Rc::new(info);
-    let metas = C::lean_fun_info_insert(chk, own, n, &info);
-    keep(chk, &m, own, n, &info, metas);
-    if f != own {
-        keep(chk, &m, f, n, &info, false);
-    }
+    let m = chk.meter();
+    crate::trace(|| format!("  funInfo {} {n}", chk.pp(f)));
+    let info = std::rc::Rc::new(analyze(chk, f, n)?);
+    // (What's worked out for nobody, without the names, isn't there for Meta.)
+    let metas = chk.ctx.mctx().silent == 0 && C::lean_fun_info_insert(chk, f, n, &info);
+    keep(chk, &m, f, n, &info, metas);
     Ok(info)
 }
 
@@ -179,7 +152,7 @@ fn keep<C: ArenaCtx>(
     info: &std::rc::Rc<FunInfo>,
     metas: bool,
 ) {
-    let answer = chk.answer(m, info.clone(), 0, 0, Unkeyed::All);
+    let answer = chk.answer(m, info.clone(), Effects::default(), 0, Unkeyed::All);
     let key = FactKey::typing(chk, f);
     chk.facts.keep_fun_info(key, n as u32, answer, metas);
 }
@@ -195,43 +168,6 @@ fn realized<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId) -> Option<slean_te
         }
         _ => None,
     }
-}
-
-/// `f` with its universe metavariables as the constant's own parameters, when it is a constant
-/// whose levels are all unassigned universe metavariables (a resolution's candidate, each
-/// instantiated with fresh ones): its information reads its type's binders, which such levels do
-/// not change (a metavariable, like a parameter, makes no binder's type a proposition: neither is
-/// `0`), so it is the parametric constant's, and one entry serves every instantiation.
-fn level_generic<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId) -> ExprId {
-    let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
-        return f;
-    };
-    if !chk.st.expr(f).has_level_mvar() {
-        return f;
-    }
-    let lv = chk.st.levels(ls).to_vec();
-    let unassigned = |chk: &Checker<'_, C>, l| {
-        matches!(chk.st.level_view(l), LevelView::MVar(_))
-            && chk.ctx.mctx().level_value(l).is_none()
-    };
-    if !lv.iter().all(|&l| unassigned(chk, l)) {
-        return f;
-    }
-    let Some(ps) = chk
-        .find_or_load_const(c)
-        .map(|ci| ci.cval().level_params.clone())
-    else {
-        return f;
-    };
-    if ps.len() != lv.len() {
-        return f;
-    }
-    let params: Vec<_> = ps
-        .iter()
-        .map(|&p| chk.st.intern_level(LevelView::Param(p)))
-        .collect();
-    let ls = chk.st.intern_levels(&params);
-    chk.st.mk_const(c, ls)
 }
 
 /// `getFunInfoAux`'s computation, under `withAtLeastTransparency .default`.
@@ -325,7 +261,7 @@ fn fun_info_under<C: ArenaCtx>(
             Vec::new()
         };
         update_has_fwd_deps(&mut infos, &back_deps);
-        let is_prop = is_prop_type(chk, dom)?;
+        let is_prop = crate::infer::is_prop(chk, dom)?;
         // `forallTelescopeReducing decl.type fun _ type => return type.isAppOf ``Decidable`.
         let is_dec_inst = match decidable {
             Some(d) => crate::synth::telescope_reducing(chk, dom, false, |chk, _, body| {

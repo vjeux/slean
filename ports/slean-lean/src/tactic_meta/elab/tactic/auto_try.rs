@@ -42,8 +42,7 @@ fn get_tail_pos_q(stx: &Syntax) -> Option<PosRaw> {
 /// `isSorryTactic stx`: `sorry` or `admit`.
 pub fn is_sorry_tactic(stx: &Syntax) -> bool {
     let k = syntax::kind(stx);
-    crate::tactic::calls::name_beq(&k, TACTIC_SORRY.get())
-        || crate::tactic::calls::name_beq(&k, TACTIC_ADMIT.get())
+    k == *TACTIC_SORRY.get() || k == *TACTIC_ADMIT.get()
 }
 
 /// `computeAppendSep tacticSeq fileMap`: the separator before a tactic appended to `tacticSeq`:
@@ -156,11 +155,11 @@ pub fn find_tactic_seq_body(cmd: &Syntax, range: &Range) -> Option<(Syntax, PosR
 /// `findTacticSeqBody.seqBodyAndInsertPos? stx`.
 fn seq_body_and_insert_pos_q(stx: &Syntax, range: &Range) -> Option<(Syntax, PosRaw)> {
     let k = syntax::kind(stx);
-    if crate::tactic::calls::name_beq(&k, TACTIC_SEQ1_INDENTED.get()) {
+    if k == *TACTIC_SEQ1_INDENTED.get() {
         let body = syntax::arg(stx, 0);
         let pos = get_tail_pos_q(&body).unwrap_or_else(|| range.stop().clone());
         Some((body, pos))
-    } else if crate::tactic::calls::name_beq(&k, TACTIC_SEQ_BRACKETED.get()) {
+    } else if k == *TACTIC_SEQ_BRACKETED.get() {
         let body = syntax::arg(stx, 1);
         let pos = get_tail_pos_q(&body).unwrap_or_else(|| {
             get_pos_q(&syntax::arg(stx, 2)).unwrap_or_else(|| range.stop().clone())

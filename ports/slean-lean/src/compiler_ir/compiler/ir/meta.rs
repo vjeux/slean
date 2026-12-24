@@ -134,7 +134,7 @@ pub fn eval_check_meta(env: LeanEnvironment, decl_name: Name) -> Except<LString,
     if get_ir_phases(env, decl_name.clone()) == IRPhases::Runtime {
         return Except::error(LString::new(&format!(
             "Cannot evaluate constant `{}` as it is neither marked nor imported as `meta`",
-            crate::compiler_ir::compiler::old::name_to_string(&decl_name)
+            decl_name
         )));
     }
     Except::ok(Obj::boxed(0))

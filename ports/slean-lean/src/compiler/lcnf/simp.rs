@@ -19,8 +19,6 @@ use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use slean_rt::containers::key::Key;
 
-pub(crate) use crate::compiler::lcnf::arena::simp::NameKey;
-
 pub(crate) mod fun_decl_info;
 pub(crate) mod lean_api;
 mod main;

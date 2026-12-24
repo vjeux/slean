@@ -5,7 +5,6 @@
 
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic_do::util::name_eq;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::monad::MetaM;
@@ -35,7 +34,7 @@ pub fn match_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
         args.push(a);
         e = crate::data::vocab::expr2::cleanup_annotations(f);
     }
-    if !matches!(e.view(), ExprView::Const { decl_name, .. } if name_eq(decl_name, c)) {
+    if !matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == c) {
         return None;
     }
     args.reverse();
@@ -94,7 +93,7 @@ pub fn is_conjunctive_in(qs: &[MVarId], e: &Expr) -> bool {
             }
             // `EPost.Cons.head` is a `⊓`-morphism (`EPost.Cons.head_meet`): its exception-stack
             // argument stays in a `⊓`-context, the rest must be `qs`-free.
-            ExprView::Const { decl_name, .. } if name_eq(decl_name, EPOST_CONS_HEAD.get()) => {
+            ExprView::Const { decl_name, .. } if decl_name == EPOST_CONS_HEAD.get() => {
                 let args = crate::tactic_do::util::get_app_args(e);
                 match args.get(2) {
                     Some(s) => {

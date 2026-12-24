@@ -15,6 +15,7 @@ use lean_types::monad::{CoreM, DocM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
 use slean_base::chars::trim_ascii;
+use slean_init::core_data::init::data::to_string::name::name_to_string;
 
 type R<T> = Result<T, Exception>;
 
@@ -119,7 +120,7 @@ pub fn elab_extra_term(
 /// `mkIdentFrom' src val`: an identifier for `val` with `src`'s head info.
 pub fn mk_ident_from_prime(src: &Syntax, val: Name) -> TSyntax {
     let info = slean_init::core_data::init::prelude::syntax_get_head_info(src);
-    let s = ds::name_to_string(&val);
+    let s = name_to_string(val.clone(), true);
     let raw = slean_init::core_data::init::prelude::string_to_raw_substring(s);
     TSyntax::mk(Syntax::ident(info, raw, val, List::nil()))
 }
@@ -344,10 +345,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: &Obj) ->
                                     let suggs = ss
                                         .iter()
                                         .map(|q| {
-                                            let s = format!(
-                                                " (full := {})}}",
-                                                ds::name_to_string(q).as_str()
-                                            );
+                                            let s = format!(" (full := {})}}", q);
                                             ds::hint_suggestion(ls(&s))
                                                 .with_preview_span_q(LOption::some(r.clone()))
                                         })
@@ -367,7 +365,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: &Obj) ->
                                 let em = crate::env::exception::to_message_data(err);
                                 ds::log_error_at(m, s.raw(), em)?;
                             }
-                            return Ok(Inl::code(ds::name_to_string(&n_id)));
+                            return Ok(Inl::code(name_to_string(n_id.clone(), true)));
                         }
                     }
                 }
@@ -404,7 +402,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: &Obj) ->
 /// `similarNames x xs`: the names of `xs` closest to `x` in edit distance, within a threshold that
 /// grows with `x`'s length.
 pub fn similar_names_r(x: &Name, xs: &LArray<Name>) -> LArray<Name> {
-    let s = ds::name_to_string(x);
+    let s = name_to_string(x.clone(), true);
     let len = s.as_str().chars().count();
     let mut threshold: usize = if len < 5 {
         1
@@ -415,7 +413,7 @@ pub fn similar_names_r(x: &Name, xs: &LArray<Name>) -> LArray<Name> {
     };
     let mut candidates: Vec<(Name, usize)> = Vec::new();
     for y in xs.iter() {
-        let ys = ds::name_to_string(y);
+        let ys = name_to_string(y.clone(), true);
         let d = crate::data::data::edit_distance::levenshtein(&s, &ys, &Nat::small(threshold));
         if let Some(d) = d.get().and_then(|d| d.to_small()) {
             if d < threshold {
@@ -509,7 +507,7 @@ pub fn module_r(m: &mut DocM<'_>, checked: bool, xs: &Obj) -> R<Inl> {
             };
             let mut suggs: Vec<_> = unchecked.into_iter().collect();
             suggs.extend(ss.iter().map(|y| {
-                ds::hint_suggestion(ds::name_to_string(y))
+                ds::hint_suggestion(name_to_string(y.clone(), true))
                     .with_span_q(LOption::some(n.raw().clone()))
                     .with_preview_span_q(LOption::some(r.clone()))
             }));
@@ -711,7 +709,7 @@ pub fn suggest_module_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
     Ok(
         if lean_types::compat::env_header_module_names(&header)
             .iter()
-            .any(|n| ds::name_to_string(n).as_bytes() == s.as_bytes())
+            .any(|n| name_to_string(n.clone(), true).as_bytes() == s.as_bytes())
         {
             LArray::from_vec(vec![code_suggestion(MODULE_ROLE.get())])
         } else {
@@ -871,7 +869,7 @@ pub fn validate_cat_r(m: &mut DocM<'_>, x: &TSyntax) -> R<bool> {
         return Ok(true);
     }
     let mut all: Vec<LString> = parsers.categories().foldl(Vec::new(), |mut acc, k, _| {
-        acc.push(ds::name_to_string(k));
+        acc.push(name_to_string(k.clone(), true));
         acc
     });
     slean_base::sort::qsort(&mut all, |a, b| a.as_str() < b.as_str());
@@ -909,7 +907,7 @@ pub fn syntax_cat(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
     let p = parser_fn(|c, s| crate::parser::safe::entries::raw_ident_fn(true, c, s));
     let x = parse_str_lit(m, p, &s)?;
     let c_name = slean_init::core_data::init::prelude::syntax_get_id(&x);
-    let text = ds::name_to_string(&c_name);
+    let text = name_to_string(c_name.clone(), true);
     if validate_cat_r(m, &TSyntax::mk(x))? {
         let inst =
             crate::lean_globals::lean::elab::doc_string::builtin::INST_TYPE_NAME_SYNTAX_CAT.get();
@@ -994,7 +992,7 @@ pub fn suggest_syntax_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
             .map(|cat| {
                 CodeSuggestion::mk(
                     SYNTAX_ROLE.get().clone(),
-                    LOption::some(ds::name_to_string(&cat)),
+                    LOption::some(name_to_string(cat.clone(), true)),
                     LOption::none(),
                 )
                 .into_obj()
@@ -1778,12 +1776,12 @@ pub fn attr_validate_attr(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
     if crate::env::attributes::is_attribute(env.clone(), &attr_name) {
         return Ok(());
     }
-    let name_str = ds::name_to_string(&attr_name);
+    let name_str = name_to_string(attr_name.clone(), true);
     let threshold = std::cmp::max(2, name_str.as_str().chars().count() / 3);
     let mut attrs: Vec<(LString, Nat)> = crate::env::attributes::get_attribute_names(env)
         .iter()
         .filter_map(|x| {
-            let x = ds::name_to_string(x);
+            let x = name_to_string(x.clone(), true);
             crate::data::data::edit_distance::levenshtein(&x, &name_str, &Nat::small(threshold))
                 .get()
                 .map(|d| (x, d.clone()))
@@ -1996,9 +1994,10 @@ names! {
 #[lean_obj::lean_export("Lean.Doc.manual", boxed)]
 pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -> R<Inl> {
     let content = LArray::<TSyntax>::from_obj(content);
-    let dom_str = ds::name_to_string(&slean_init::core_data::init::prelude::syntax_get_id(
-        domain.raw(),
-    ));
+    let dom_str = name_to_string(
+        slean_init::core_data::init::prelude::syntax_get_id(domain.raw()),
+        true,
+    );
     let domains = crate::lean_globals::lean::doc_string::links::MANUAL_DOMAINS.get();
     if !domains.iter().any(|d| d.as_bytes() == dom_str.as_bytes()) {
         let suggs = domains.iter().cloned().map(ds::hint_suggestion).collect();
@@ -2750,7 +2749,7 @@ pub fn option(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
                             Prod::new(ls("set_option"), kw),
                             Prod::new(ls(" "), none()),
                             Prod::new(
-                                ds::name_to_string(&option_name),
+                                name_to_string(option_name.clone(), true),
                                 LOption::some(DocHighlight::option(
                                     option_name.clone(),
                                     decl.decl_name().clone(),
@@ -2884,7 +2883,7 @@ pub fn output(
             .map(|k| {
                 HintSuggestion::mk(
                     TryThisSuggestion::mk(
-                        SuggestionText::string(ds::name_to_string(k)),
+                        SuggestionText::string(name_to_string(k.clone(), true)),
                         LOption::none(),
                         LOption::none(),
                         LOption::none(),
@@ -2938,7 +2937,7 @@ pub fn output(
                     }
                     .clone();
                     let sev_name = shortest(m, &sev_name)?;
-                    let suggs = vec![ds::hint_suggestion(ds::name_to_string(&sev_name))];
+                    let suggs = vec![ds::hint_suggestion(name_to_string(sev_name.clone(), true))];
                     let r = s_stx.clone();
                     let h = ds::lift(m, |t| {
                         ds::message_hint(t, msg::of_str("Update severity:"), suggs, Some(r))

@@ -530,6 +530,9 @@ fn decide(
     for k in j..=last {
         // (the last one ends the input: what its linters say is of any command below the edit)
         let from = if k == last { spans[j].0 } else { spans[k].0 };
+        if !rl::parsed_from(&oc.cmds[k], old_text, spans[k]) {
+            return Err("a later command has a parse error of an earlier text".into());
+        }
         let alone = oc.cmds[k].clone().with_next_cmd_snap_q(LOption::none());
         let said = shift.said_by(old_text, (from, spans[k].1));
         moved_diagnostics(&rl::command_tree(&alone), said, &mut later_diags)?;

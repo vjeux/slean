@@ -4,11 +4,13 @@
 //! The maps are read from the toolchain's own `.olean` files through the compacted-region
 //! externs, on slean-rt's runtime.
 
-use slean_olean::closure::{in_library, mod_name, open_closure};
+use slean_base::name;
+use slean_olean::closure::{in_library, open_closure};
 use slean_olean_abi::externs::lean_compacted_region_read;
 use slean_olean_abi::import::build_maps;
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
+use slean_rt::frame::{Borrowed, FromC as _};
 use slean_rt::lean::*;
 use std::ffi::CStr;
 use std::path::{Path, PathBuf};
@@ -122,7 +124,7 @@ fn stock_leans_order() -> Vec<Vec<String>> {
 fn constant_maps_have_leans_layout() {
     init();
     let search = in_library(&lib_lean());
-    let roots = [mod_name("Init")];
+    let roots = [name!("Init").into()];
     let closure = open_closure(&search, &roots).unwrap();
     // SAFETY: the objects come from the regions just read, which stay mapped.
     let maps = unsafe {
@@ -175,7 +177,7 @@ fn constant_maps_have_leans_layout() {
 fn constant_maps_never_read_persistent_constants() {
     init();
     let search = in_library(&lib_lean());
-    let closure = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
+    let closure = open_closure(&search, &[name!("Init.Prelude").into()]).unwrap();
     // SAFETY: the names come from a region just read, which stays mapped; nothing reads the
     // unreadable pages, which is what the test checks (a read faults).
     unsafe {
@@ -230,7 +232,7 @@ fn constant_maps_never_read_persistent_constants() {
 fn constant_maps_count_the_constants_of_counted_module_data() {
     init();
     let search = in_library(&lib_lean());
-    let closure = open_closure(&search, &[mod_name("Init.Prelude")]).unwrap();
+    let closure = open_closure(&search, &[name!("Init.Prelude").into()]).unwrap();
     // SAFETY: the names come from a region just read, which stays mapped; the rest is built here.
     unsafe {
         let prelude = read_module(&parts(&closure.last().unwrap().path));
@@ -283,7 +285,7 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
 fn public_map_of_an_importing_module() {
     init();
     let search = in_library(&lib_lean());
-    let closure = open_closure(&search, &[mod_name("Init")]).unwrap();
+    let closure = open_closure(&search, &[name!("Init").into()]).unwrap();
     // SAFETY: the objects come from the regions just read, which stay mapped.
     unsafe {
         let parts: Vec<Vec<*mut lean_object>> = closure
@@ -373,7 +375,7 @@ fn a_constant_defined_twice_names_the_module_importing_it_second() {
 /// spec 015 FR73: two names that differ in a number of 2^64 or more are noted as two.
 #[test]
 fn a_name_is_noted_with_all_of_its_numbers() {
-    use slean_olean_abi::import::{Component, components};
+    use slean_base::names::{Name, Part};
     init();
     let name = |last: &str| {
         // SAFETY: owned objects of Lean's, `Name.num .anonymous last`.
@@ -382,13 +384,14 @@ fn a_name_is_noted_with_all_of_its_numbers() {
             lean_ctor_set(n, 0, lean_box(0));
             let last = std::ffi::CString::new(last).unwrap();
             lean_ctor_set(n, 1, lean_cstr_to_nat(last.as_ptr()));
-            components(n)
+            Borrowed::from_c(n).name()
         }
     };
+    let of = |part| Name::ANONYMOUS.with(part);
     let two_to_64 = "18446744073709551616";
-    assert_eq!(name("7"), [Component::Num(7)]);
-    assert_eq!(name("18446744073709551615"), [Component::Num(u64::MAX)]);
-    assert_eq!(name(two_to_64), [Component::BigNum(vec![0, 1])]);
+    assert_eq!(name("7"), of(Part::Num(7)));
+    assert_eq!(name("18446744073709551615"), of(Part::Num(u64::MAX)));
+    assert_eq!(name(two_to_64), of(Part::Big(two_to_64)));
     assert_ne!(name(two_to_64), name("18446744073709551617"));
 }
 
@@ -397,7 +400,7 @@ fn a_name_is_noted_with_all_of_its_numbers() {
 /// name; not a constant both define alike, nor a name of its IR that is a constant of its own.
 #[test]
 fn the_names_an_earlier_module_took_are_noted() {
-    use slean_olean_abi::import::{Taken, components, slean_import_const_maps_checked, taken_in};
+    use slean_olean_abi::import::{Taken, slean_import_const_maps_checked, taken_in};
     init();
     let prelude = lib_lean().join("Init/Prelude.olean");
     // SAFETY: as in `a_constant_defined_twice_names_the_module_importing_it_second`.
@@ -460,11 +463,11 @@ fn the_names_an_earlier_module_took_are_noted() {
         let name = |module, i, by| Taken {
             module,
             by,
-            name: components(at(i)),
+            name: Borrowed::from_c(at(i)).name(),
         };
         let r = maps(extra);
         let names = [name(1, 0, 0), name(2, 3, 0), name(2, 1, 1)];
-        assert!(names.iter().all(|t| !t.name.is_empty()));
+        assert!(names.iter().all(|t| !t.name.is_anonymous()));
         assert_eq!(taken(r), Some(names.to_vec()));
         lean_dec(r);
         let r = maps(array(&[empty, array(&[at(1)]), array(&[at(4)])]));
@@ -556,7 +559,10 @@ fn what_a_module_has_in_place_of_something_is_asked() {
     let m = m.expect("no message").expect("no constant twice");
     // The first module's are its own again, by their addresses. Of the second's only the number is the first's.
     assert_eq!(sizes(&m), [7, 11]);
-    let taken = m.taken.iter().map(|t| (t.module, t.by, t.name.len()));
+    let taken = m
+        .taken
+        .iter()
+        .map(|t| (t.module, t.by, t.name.parts().len()));
     assert_eq!(taken.collect::<Vec<_>>(), [(1, 0, 0)]);
 
     // What's no array, or no module's data.

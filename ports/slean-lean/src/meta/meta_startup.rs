@@ -379,10 +379,7 @@ fn eqns_reserved_name_predicate_ref(
     n: &lean_types::init::prelude::Name,
 ) -> bool {
     match crate::meta::eqns::decl_from_eq_like_name(env, n) {
-        Some((decl, suffix)) => lean_types::externs::init::prelude::name_beq(
-            n,
-            &crate::meta::eqns::mk_eq_like_name_for(env, &decl, &suffix),
-        ),
+        Some((decl, suffix)) => *n == crate::meta::eqns::mk_eq_like_name_for(env, &decl, &suffix),
         None => false,
     }
 }
@@ -673,10 +670,7 @@ pub fn init_fn_eqns_reserved_name_action()
                 let env = crate::core::rt::core_m::CoreOps::env(c);
                 if let Some((decl, suffix)) = crate::meta::eqns::decl_from_eq_like_name(&env, &name)
                 {
-                    if lean_types::externs::init::prelude::name_beq(
-                        &name,
-                        &crate::meta::eqns::mk_eq_like_name_for(&env, &decl, &suffix),
-                    ) {
+                    if name == crate::meta::eqns::mk_eq_like_name_for(&env, &decl, &suffix) {
                         if crate::meta::eqns::is_eqn_reserved_name_suffix(&suffix) {
                             return Ok(run_meta(c, |m| {
                                 crate::meta::eqns::get_eqns_for_q(m, &decl)

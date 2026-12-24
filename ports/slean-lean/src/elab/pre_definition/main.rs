@@ -6,7 +6,7 @@
 use crate::core::rt::monad_env::throw_error_at;
 use crate::core::rt::names::name as name_of;
 use crate::elab::port_util::text;
-use lean_obj::{HashEq, LArray, Obj, Value};
+use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::pre_definition::basic::{PreDefinition, PreDefinitionApi};
 use lean_types::lean::elab::pre_definition::termination_hint::{
@@ -21,10 +21,6 @@ use slean_rt::containers::key::Static;
 
 type MetaResult<T> = Result<T, Exception>;
 
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
 /// `isNonRecursive preDef`: the value does not mention the definition, read from its summary
 /// (spec 023 FR9).
 #[lean_obj::lean_export(
@@ -33,7 +29,7 @@ fn name_beq(a: &Name, b: &Name) -> bool {
 )]
 pub fn is_non_recursive(pre_def: PreDefinition) -> bool {
     let n = pre_def.decl_name().clone();
-    !crate::data::util::fold_consts::summary(pre_def.value()).has_const(|c| name_beq(&n, c))
+    !crate::data::util::fold_consts::summary(pre_def.value()).has_const(|c| n == *c)
 }
 
 /// `setLevelMVarsAtPreDef preDef`: lingering universe metavariables set to zero, for error
@@ -57,9 +53,7 @@ pub fn set_level_mvars_at_pre_def(pre_def: PreDefinition) -> PreDefinition {
 
 fn is_rec_fn_const(e: &Expr, pre_defs: &LArray<PreDefinition>) -> bool {
     match e.view() {
-        ExprView::Const { decl_name, .. } => {
-            pre_defs.iter().any(|p| name_beq(p.decl_name(), decl_name))
-        }
+        ExprView::Const { decl_name, .. } => pre_defs.iter().any(|p| p.decl_name() == decl_name),
         _ => false,
     }
 }
@@ -78,7 +72,7 @@ pub fn beta_reduce_let_rec_apps(
     for pre_def in pre_defs.iter() {
         // `preDef.value.find? (·.isConstOf …)` from the value's summary (spec 023 FR9)
         if !crate::data::util::fold_consts::summary(pre_def.value())
-            .has_const(|c| pre_defs.iter().any(|p| name_beq(p.decl_name(), c)))
+            .has_const(|c| pre_defs.iter().any(|p| p.decl_name() == c))
         {
             out.push(pre_def.clone());
             continue;
@@ -498,7 +492,7 @@ pub fn add_and_compile_partial(
 #[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Main.0.Lean.Elab.partitionPreDefs")]
 pub fn partition_pre_defs(pre_defs: LArray<PreDefinition>) -> LArray<LArray<PreDefinition>> {
     let get_pre_def = |n: &Name| -> PreDefinition {
-        match pre_defs.iter().find(|p| name_beq(p.decl_name(), n)) {
+        match pre_defs.iter().find(|p| p.decl_name() == n) {
             Some(p) => p.clone(),
             None => lean_types::externs::init::prelude::panic_core(
                 &lean_types::init::prelude::Inhabited::mk(
@@ -520,7 +514,7 @@ pub fn partition_pre_defs(pre_defs: LArray<PreDefinition>) -> LArray<LArray<PreD
                 .collect();
         used.iter()
             .rev()
-            .filter(|c| pre_defs.iter().any(|p| name_beq(p.decl_name(), c)))
+            .filter(|c| pre_defs.iter().any(|p| p.decl_name() == *c))
             .cloned()
             .collect()
     };

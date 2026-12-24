@@ -17,7 +17,7 @@
 use crate::abi::decls::Decls;
 use rayon::prelude::*;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
-use slean_olean::closure::mod_name;
+use slean_base::names::{self, Name};
 use slean_olean::image::{Image, Ptr};
 use slean_olean::module::ModuleData;
 use slean_pack::format::const_kind as kind;
@@ -401,7 +401,7 @@ fn err(e: impl std::fmt::Display) -> String {
 }
 
 /// Every module under `dir` (its `.olean` files), as dotted names starting with `prefix`.
-fn modules_under(dir: &Path, prefix: &str, out: &mut Vec<String>) {
+fn modules_under(dir: &Path, prefix: &Name, out: &mut Vec<Name>) {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
     };
@@ -409,9 +409,9 @@ fn modules_under(dir: &Path, prefix: &str, out: &mut Vec<String>) {
         let p = e.path();
         let name = e.file_name().to_string_lossy().into_owned();
         if p.is_dir() {
-            modules_under(&p, &format!("{prefix}.{name}"), out);
+            modules_under(&p, &prefix.with(names::Part::Str(&name)), out);
         } else if let Some(stem) = name.strip_suffix(".olean") {
-            out.push(format!("{prefix}.{stem}"));
+            out.push(prefix.with(names::Part::Str(stem)));
         }
     }
 }
@@ -613,22 +613,23 @@ impl TypeDb {
     /// stock toolchain's `.olean` files (spec 036 DEC-4).
     pub fn load(lib: &Path) -> Result<TypeDb, String> {
         const ROOTS: &[&str] = &["Init", "Std", "Lean", "Lake", "LeanExport"];
-        let mut modules: Vec<String> = Vec::new();
+        let mut modules: Vec<Name> = Vec::new();
         for root in ROOTS {
-            modules.push((*root).to_string());
-            modules_under(&lib.join(root), root, &mut modules);
+            let root: Name = [names::Part::Str(root)].into_iter().collect();
+            modules_under(&lib.join(root.to_string()), &root, &mut modules);
+            modules.push(root);
         }
         modules.sort();
         modules.dedup();
         let find = slean_olean::closure::in_library(lib);
-        let mut resolved: Vec<(String, PathBuf)> = Vec::with_capacity(modules.len());
+        let mut resolved: Vec<(Name, PathBuf)> = Vec::with_capacity(modules.len());
         for m in modules {
-            if let Some(p) = find(&mod_name(&m)) {
+            if let Some(p) = find(&m) {
                 resolved.push((m, p));
             }
         }
-        let modules: Vec<String> = resolved.iter().map(|(m, _)| m.clone()).collect();
-        let roots: Vec<_> = modules.iter().map(|m| mod_name(m)).collect();
+        let roots: Vec<Name> = resolved.iter().map(|(m, _)| m.clone()).collect();
+        let modules: Vec<String> = roots.iter().map(Name::to_string).collect();
         let closure = slean_olean::closure::open_closure(&find, &roots).map_err(err)?;
         let db = Decls::decode(&closure)?;
         let per_module: Vec<Result<ModuleLayouts, String>> = resolved

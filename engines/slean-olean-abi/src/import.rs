@@ -32,11 +32,11 @@
 use lean_obj::obj::Ctor;
 use lean_obj::{LArray, LString, Nat, Obj as Object, Value};
 use slean_base::buckets::Buckets;
+use slean_base::names::{ANONYMOUS_HASH, Name};
 use slean_base::sync::{Arc, OnceLock, RwLock};
+use slean_rt::alloc::{Pages, lean_inc_heartbeat};
+use slean_rt::frame::{Borrowed, FromC as _};
 use slean_rt::lean::*;
-
-/// `Name.hash anonymous`.
-const ANONYMOUS_HASH: u64 = 1723;
 
 type Obj = *mut lean_object;
 
@@ -253,41 +253,8 @@ pub struct Taken {
     pub module: u32,
     /// The index of the module it is found in.
     pub by: u32,
-    /// The name's components, the root first. (A copy: the modules' objects go with their regions.)
-    pub name: Vec<Component>,
-}
-
-pub use crate::reader::Component;
-
-/// The components of the name `n`, the root first.
-///
-/// # Safety
-/// `n` is a scalar or a live object.
-pub unsafe fn components(n: Obj) -> Vec<Component> {
-    let mut all = Vec::new();
-    // SAFETY: the function's contract.
-    let mut n = unsafe { object(&n) };
-    // `Name.str` (tag 1) and `Name.num` have the prefix, then the component.
-    while !n.is_scalar() {
-        let name = ctor(n, "Name");
-        let last = name.field(1);
-        all.push(match name.tag() {
-            1 => {
-                let text = LString::cast_ref(last).as_bytes();
-                Component::Str(String::from_utf8_lossy(text).into_owned())
-            }
-            _ => {
-                let number = Nat::cast_ref(last);
-                match (number.to_u64(), number.limbs()) {
-                    (None, Some(limbs)) => Component::BigNum(limbs.to_vec()),
-                    (small, _) => Component::Num(small.unwrap_or_default()),
-                }
-            }
-        });
-        n = name.field(0);
-    }
-    all.reverse();
-    all
+    /// The name. (A copy: the modules' objects go with their regions.)
+    pub name: Name,
 }
 
 /// The names taken in the maps an import made ([`Taken`]), by the address of `const2ModIdx`: what
@@ -347,7 +314,7 @@ unsafe fn taken(mut dups: Vec<Dup>, names: &[Items], hashes: &[Vec<u64>]) -> Vec
                 (d.ir || !constant_there()).then(|| Taken {
                     module: number(d.pos.0),
                     by: number(by),
-                    name: components(key),
+                    name: Borrowed::from_c(key).name(),
                 })
             }
         })
@@ -413,11 +380,42 @@ fn scatter(
     lists
 }
 
+/// The bytes of a map's cell: a constructor of three fields.
+const CELL: usize = 32;
+
+/// Room for the cells that one thread adds to the maps of an environment that is never freed.
+#[derive(Clone, Copy)]
+struct Cells {
+    at: usize,
+    left: usize,
+}
+
+impl Cells {
+    /// The next cell, persistent: its fields are the caller's to set.
+    fn next(&mut self) -> Obj {
+        assert!(self.left > 0, "more cells than entries");
+        let c = self.at as Obj;
+        self.at += CELL;
+        self.left -= 1;
+        // SAFETY: `CELL` bytes that nobody else has ([`Pages::take`]).
+        unsafe {
+            lean_set_st_header(c, 1, 3);
+            // fits: a cell's size
+            (*c).m_cs_sz = CELL as u16;
+            (*c).m_rc = 0;
+        }
+        // (as any small object's)
+        lean_inc_heartbeat();
+        c
+    }
+}
+
 /// Conses entries of `sources` onto their buckets' lists, in import order, after setting
 /// `owned`'s lists empty: every entry when `lists` is `None` (one thread owns every bucket), else
 /// the entries of each run's list for this thread (`lists[run][t]`, [`scatter`]), whose buckets
 /// are in `owned`. An entry whose key is there already goes to `dups` (to [`resolve`], or to
-/// [`taken`]). Returns how many keys it added.
+/// [`taken`]). Returns how many keys it added. The cells of an environment that is never freed go to `cells`, which has room for
+/// one for each entry.
 ///
 /// # Safety
 /// The sources are live, as the objects they reach; no other thread touches `owned`'s buckets.
@@ -428,7 +426,7 @@ unsafe fn fill(
     base: &[usize],
     lists: Option<(&[Vec<Vec<u32>>], usize)>,
     dups: &mut Vec<Dup>,
-    persistent: bool,
+    mut cells: Option<&mut Cells>,
 ) -> usize {
     // SAFETY: the function's contract: the owned lists are this thread's alone.
     unsafe {
@@ -453,15 +451,15 @@ unsafe fn fill(
                     ir: s.ir,
                 }),
                 None => {
-                    let c = lean_alloc_ctor(1, 3, 0);
-                    if persistent {
-                        (*c).m_rc = 0;
-                    }
+                    let c = match &mut cells {
+                        Some(cells) => cells.next(),
+                        None => lean_alloc_ctor(1, 3, 0),
+                    };
                     if s.counted {
                         lean_inc(k);
                         lean_inc(v);
                         // A marking stops at a persistent cell: what it holds is marked here.
-                        if persistent {
+                        if cells.is_some() {
                             lean_mark_persistent(k);
                             lean_mark_persistent(v);
                         }
@@ -859,13 +857,17 @@ pub unsafe fn build_maps(
         };
         // The buckets of a map of `capacity` keys (`Std.HashMap.emptyWithCapacity`), their lists
         // set by their owners ([`fill`]).
+        // (closed with the rest once the maps are right: spec 003 FR33)
         let buckets = |capacity: usize| {
             let buckets = Buckets::for_capacity(capacity).expect("the constants fit in memory");
             let n = buckets.count();
-            Table {
-                arr: mark(lean_alloc_array(n, n)) as usize,
-                buckets,
-            }
+            let array = || lean_alloc_array(n, n) as usize;
+            let arr = match persistent {
+                true => slean_rt::alloc::persistent(array),
+                false => array(),
+            };
+            mark(arr as Obj);
+            Table { arr, buckets }
         };
         let private = buckets(num_private);
         let module = buckets(num_private + num_extra);
@@ -919,8 +921,28 @@ pub unsafe fn build_maps(
             }
             lists
         };
+        // Each thread's room for its cells, in pages that are closed with the rest once the maps are right.
+        let its = |t: usize| {
+            let of = |lists: &[Vec<Vec<u32>>], base: &[usize]| match tbits {
+                0 => base[base.len() - 1],
+                _ => lists.iter().map(|run| run[t].len()).sum(),
+            };
+            of(&private_lists, &private_base)
+                + of(&module_lists, &module_base)
+                + of(&public_lists, &public_base)
+        };
+        let its: Vec<usize> = (0..1usize << tbits).map(its).collect();
+        let mut pages = persistent.then(|| Pages::new(its.iter().sum::<usize>() * CELL));
+        let cells = pages.as_mut().map(|pages| {
+            let of = |&left: &usize| Cells {
+                at: pages.take(left * CELL).addr(),
+                left,
+            };
+            its.iter().map(of).collect::<Vec<_>>()
+        });
         let build = |t: usize| {
             let (mut private_dups, mut module_dups, mut public_dups) = Default::default();
+            let mut cells = cells.as_ref().map(|cells| cells[t]);
             let p = fill(
                 &private,
                 private.owned(t, tbits),
@@ -928,7 +950,7 @@ pub unsafe fn build_maps(
                 &private_base,
                 (tbits > 0).then_some((private_lists.as_slice(), t)),
                 &mut private_dups,
-                persistent,
+                cells.as_mut(),
             );
             let m = fill(
                 &module,
@@ -937,7 +959,7 @@ pub unsafe fn build_maps(
                 &module_base,
                 (tbits > 0).then_some((module_lists.as_slice(), t)),
                 &mut module_dups,
-                persistent,
+                cells.as_mut(),
             );
             let u = fill(
                 &public,
@@ -946,7 +968,7 @@ pub unsafe fn build_maps(
                 &public_base,
                 (tbits > 0).then_some((public_lists.as_slice(), t)),
                 &mut public_dups,
-                persistent,
+                cells.as_mut(),
             );
             (p, m, u, private_dups, module_dups, public_dups)
         };
@@ -969,7 +991,12 @@ pub unsafe fn build_maps(
         let names = Constants::names(&private_of);
         // `Raw`: size, buckets.
         let raw = |b: &Table, n: usize| {
-            let r = mark(lean_alloc_ctor(0, 2, 0));
+            let raw = || lean_alloc_ctor(0, 2, 0) as usize;
+            let r = match persistent {
+                true => slean_rt::alloc::persistent(raw),
+                false => raw(),
+            };
+            let r = mark(r as Obj);
             lean_ctor_set(r, 0, lean_usize_to_nat(n));
             lean_ctor_set(r, 1, b.arr as Obj);
             r
@@ -994,6 +1021,11 @@ pub unsafe fn build_maps(
         }
         // No error from the public map: the private map, its superset, had none.
         let _ = resolve(&public, &public_src, public_dups, false);
+        // spec 003 FR33: which constant a name has is what the kernel goes by.
+        if let Some(pages) = pages {
+            pages.close();
+            slean_rt::alloc::close();
+        }
         Ok(maps)
     }
 }

@@ -128,7 +128,7 @@ pub fn count_internal_coes(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<usize> {
 
 fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
     e.get_app_num_args() == arity
-        && matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
+        && matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 fn coe_fn_note() -> lean_types::lean::message::MessageData {

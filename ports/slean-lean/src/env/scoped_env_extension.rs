@@ -20,6 +20,7 @@ use lean_types::lean::scoped_env_extension::{
 };
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
+use slean_base::names::NameLit;
 use slean_rt::containers::{PersistentArrayExt, SMapExt, TreeSetExt, name::quick_cmp};
 
 type Descr = ScopedEnvExtensionDescr<Obj, Obj, Obj>;
@@ -516,7 +517,7 @@ pub fn add_imported_fn(
 /// the constants of its entry's module. The parser extension's import is most of the extensions'
 /// finalization (51 of 73 ms on `import Lean`, every parser entry evaluated). The base's state
 /// starts from the builtin tables of the process that saved its image, as a hit's states do.
-const CONTINUED: [&str; 1] = ["Lean.Parser.parserExtension"];
+const CONTINUED: NameLit = name!("Lean.Parser.parserExtension");
 
 /// spec 011 FR31: the import of the scoped extension over `ext` continued from `base`, the state stack
 /// its import of a base's modules gave ([`add_imported_fn`]'s), over the later modules' entries
@@ -533,9 +534,7 @@ pub fn add_imported_continued(
     use lean_obj::closure::decode_est_out;
     use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
     type IoError = lean_types::init::system::io_error::Error;
-    if !is_step(ext, Step::Keyed)
-        && !CONTINUED.contains(&crate::env::module_data::name_string(ext.name()).as_str())
-    {
+    if !is_step(ext, Step::Keyed) && !lean_types::names::is(ext.name(), CONTINUED) {
         return None;
     }
     let exts = LArray::<Obj>::from_obj(

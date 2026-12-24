@@ -66,9 +66,7 @@ pub fn builtin_types() -> lean_obj::LArray<Name> {
 
 /// `isBuiltIn n`: `builtinTypes.contains n`.
 fn is_built_in(n: &Name) -> bool {
-    builtin_type_names()
-        .iter()
-        .any(|b| lean_types::externs::init::prelude::name_beq(b, n))
+    builtin_type_names().iter().any(|b| *b == n)
 }
 
 fn env<'a, M: MetaStack<'a>>(m: &mut M) -> lean_types::lean::environment::LeanEnvironment {

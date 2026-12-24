@@ -10,6 +10,7 @@ use crate::util::elog::parts;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
+use lean_types::init::prelude::Name;
 
 fn eresult(tag: u8, a: Obj, s: Obj) -> Obj {
     Obj::new_ctor(tag, [a, s], 0).finish()
@@ -129,15 +130,6 @@ pub fn lean_lib_rec_build_default_facets(
     )
 }
 
-fn name_str(n: &Obj) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(
-        lean_types::init::prelude::Name::cast_ref(n).clone(),
-        true,
-    )
-    .as_str()
-    .to_string()
-}
-
 /// `LeanLib.recBuildExtraDepTargets self`: `Job.nil "<package>/<library>:extraDep"` mixed with the
 /// package's `extraDep` job, the library's extra dependency targets and its `needs` (fetched in
 /// its package). A `LeanLibConfig` holds `needs` at field 5.
@@ -160,8 +152,8 @@ pub fn lean_lib_rec_build_extra_dep_targets(
         let p = lib.ctor().expect("a LeanLib").field(0).clone();
         let caption = format!(
             "{}/{}:extraDep",
-            name_str(p.ctor().expect("a Package").field(1)),
-            name_str(lib.ctor().expect("a LeanLib").field(1))
+            Name::cast_ref(p.ctor().expect("a Package").field(1)),
+            Name::cast_ref(lib.ctor().expect("a LeanLib").field(1))
         );
         let mut job = crate::build::job_basic::nil(LString::new(&caption));
         let info = infos::package_extra_dep(p.clone());
@@ -351,7 +343,7 @@ pub fn lean_lib_rec_collect_local_modules(
                 crate::util::elog::ERROR,
                 &format!(
                     "{}: some modules have bad imports or could not be read",
-                    name_str(&lib_name)
+                    Name::cast_ref(&lib_name)
                 ),
             );
         }
@@ -471,7 +463,7 @@ pub fn lean_lib_rec_build_static(
         (true, false) => " (without exports)",
     };
     let lc = lib.ctor().expect("a LeanLib");
-    let caption = LString::new(&format!("{}:static{suffix}", name_str(lc.field(1))));
+    let caption = LString::new(&format!("{}:static{suffix}", Name::cast_ref(lc.field(1))));
     let p = lc.field(0).clone();
     let cur = LOption::some(p.clone());
     let c = FCx {
@@ -565,7 +557,7 @@ pub fn lean_lib_rec_build_shared(
 ) -> Obj {
     let lc = lib.ctor().expect("a LeanLib");
     let name = lc.field(1).clone();
-    let caption = LString::new(&format!("{}:shared", name_str(&name)));
+    let caption = LString::new(&format!("{}:shared", Name::cast_ref(&name)));
     let p = lc.field(0).clone();
     let cur = LOption::some(p.clone());
     let c = FCx {

@@ -113,9 +113,7 @@ pub fn show(k: &[String]) -> String {
     let n = k
         .iter()
         .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)));
-    slean_init::core_data::init::data::to_string::name::name_to_string(n, true)
-        .as_str()
-        .to_string()
+    n.to_string()
 }
 
 /// The manner in which a key was declared (`KeyTy`).

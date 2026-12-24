@@ -33,8 +33,6 @@ lean_obj::import! {
     fn mk_fix(m: &mut TermM<'_>, pre_def: PreDefinition, prefix_args: LArray<Expr>, args_packer: ArgsPacker, wf_rel: Expr, fun_names: LArray<Name>, decr_tactics: LArray<LOption<DecreasingBy>>) -> R<Expr> = "l_Lean_Elab_WF_mkFix"(pre_def, prefix_args, args_packer, wf_rel, fun_names, decr_tactics, m..6);
     /// `WF.isNatLtWF wfRel`.
     fn is_nat_lt_wf(m: &mut MetaM<'_>, wf_rel: Expr) -> R<LOption<Expr>> = "l_Lean_Elab_WF_isNatLtWF"(wf_rel, m..4);
-    /// `toString (n : Name)` (`Name.toString n (escape := true)`), as compiled code specializes it.
-    fn name_to_string(n: Name, escape: bool) -> LString = "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
 }
 
 fn msg_cat(parts: Vec<MessageData>) -> MessageData {
@@ -318,7 +316,7 @@ pub fn wf_recursion(
         )?;
     }
     for p in pre_defs.iter() {
-        if lean_types::externs::init::prelude::name_beq(p.decl_name(), &non_rec_name) {
+        if *p.decl_name() == non_rec_name {
             continue;
         }
         if p.kind() == DefKind::Theorem {
@@ -366,12 +364,10 @@ fn wf_rel_k(
                 let AttributeView { name, stx, .. } = a.view();
                 let reducible = name_of(&["reducible"]);
                 let semireducible = name_of(&["semireducible"]);
-                if lean_types::externs::init::prelude::name_beq(name, &reducible)
-                    || lean_types::externs::init::prelude::name_beq(name, &semireducible)
-                {
+                if *name == reducible || *name == semireducible {
                     let s = format!(
                         "marking functions defined by well-founded recursion as `{}` is not effective",
-                        name_to_string(name.clone(), true).as_str()
+                        name
                     );
                     let stx: Syntax = stx.clone();
                     crate::core::rt::log::log_warning_at(

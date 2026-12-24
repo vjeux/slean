@@ -8,7 +8,7 @@ pub(crate) use crate::core::rt::monad_env::{
 };
 use crate::core::rt::trace::TraceM;
 pub(crate) use crate::data::names::of as name_of;
-use lean_obj::{HashEq, LArray, LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, SourceInfo, SourceInfoView, Syntax, SyntaxView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
@@ -20,11 +20,6 @@ names! {
     NULL_KIND = "null";
     pub(crate) IDENT_KIND = "ident";
     MISSING_KIND = "missing";
-}
-
-/// `Name` equality (`BEq Name`).
-pub(crate) fn name_eq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
 
 /// A small natural number.
@@ -75,15 +70,15 @@ pub(crate) fn kind(stx: &Syntax) -> Name {
 /// `stx.isOfKind k`.
 pub(crate) fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
     match stx.view() {
-        SyntaxView::Node { kind, .. } => name_eq(kind, k),
-        _ => name_eq(&self::kind(stx), k),
+        SyntaxView::Node { kind, .. } => kind == k,
+        _ => self::kind(stx) == *k,
     }
 }
 
 /// `stx.isNone`: an empty null node, or `missing`.
 pub(crate) fn is_none(stx: &Syntax) -> bool {
     match stx.view() {
-        SyntaxView::Node { kind, args, .. } => name_eq(kind, NULL_KIND.get()) && args.is_empty(),
+        SyntaxView::Node { kind, args, .. } => kind == NULL_KIND.get() && args.is_empty(),
         SyntaxView::Missing => true,
         _ => false,
     }
@@ -92,9 +87,7 @@ pub(crate) fn is_none(stx: &Syntax) -> bool {
 /// `stx.getOptional?`: the one argument of a null node with one argument.
 pub(crate) fn get_optional(stx: &Syntax) -> Option<Syntax> {
     match stx.view() {
-        SyntaxView::Node { kind, args, .. }
-            if name_eq(kind, NULL_KIND.get()) && args.len() == 1 =>
-        {
+        SyntaxView::Node { kind, args, .. } if kind == NULL_KIND.get() && args.len() == 1 => {
             args.get(0).cloned()
         }
         _ => None,

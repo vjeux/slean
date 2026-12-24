@@ -635,7 +635,7 @@ fn induction_cases_on(
             }
         }
         let cases_on = if use_nat_cases_aux_on
-            && calls::name_beq(&ind_name, NAME_NAT.get())
+            && ind_name == *NAME_NAT.get()
             && crate::env::environment::contains(m.env(), NAME_NAT_CASES_AUX_ON.get().clone(), true)
         {
             NAME_NAT_CASES_AUX_ON.get().clone()

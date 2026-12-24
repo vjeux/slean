@@ -10,7 +10,7 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
     add_hyp_info, empty_hyp, parse_and_q, parse_empty_hyp_q, parse_hyp_q, spred_mk_and,
     spred_mk_and_bang, with_hyps,
 };
-use crate::tactic_do::util::{app_c1, name_eq, panic_at};
+use crate::tactic_do::util::{app_c1, panic_at};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::r#do::proof_mode::focus::{FocusResult, FocusResultApi};
 use lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::{MGoal, MGoalApi};
@@ -30,7 +30,7 @@ names! {
 /// the rest, and the proof of `e ⊣⊢ₛ rest ∧ focus`.
 pub fn focus_hyp(u: &Level, σs: &Expr, e: &Expr, name: &Name) -> Option<FocusResult> {
     if let Some(hyp) = parse_hyp_q(e) {
-        if name_eq(hyp.name(), name) {
+        if hyp.name() == name {
             let prf = app_c1(FOCUS_THIS.get(), u, &[σs.clone(), e.clone()]);
             Some(FocusResult::mk(e.clone(), empty_hyp(u, σs), prf))
         } else {

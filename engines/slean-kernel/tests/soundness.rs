@@ -2595,7 +2595,10 @@ fn a_declaration_is_found_by_the_name_lean_writes() {
         }))
     });
     let frozen = store.freeze();
-    let find = |name: &str| slean_kernel::find_decl(&frozen, &decls, name);
+    let find = |name: &str| {
+        let name = slean_base::names::printed(name).collect();
+        slean_kernel::find_decl(&frozen, &decls, &name)
+    };
     assert_eq!(find("«Nat.add»"), Some(0));
     assert_eq!(find("Nat.add"), Some(1));
     assert_eq!(find("_private.M.0.f"), Some(2));

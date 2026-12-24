@@ -19,6 +19,7 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{ListApi, OptionApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use lean_types::names;
 
 lean_obj::import! {
     /// `Lake.stringToLegalOrSimpleName`
@@ -237,10 +238,7 @@ fn config_decl_target(ws: &Obj, pkg: Obj, target: Obj, decl: &Obj, facet: Obj) -
             )))
         }
         None => {
-            let kind = slean_init::core_data::init::data::to_string::name::name_to_string(
-                Name::from_obj(kind),
-                true,
-            );
+            let kind = LString::new(&Name::from_obj(kind).to_string());
             Err(unknown_facet(kind, facet))
         }
     }
@@ -263,10 +261,7 @@ fn target_in_package(ws: &Obj, pkg: Obj, target: Obj, facet: Obj) -> Cli<Obj> {
         return module_target(ws, module.clone(), facet).map(singleton);
     }
     let base = field(&pkg, 1).clone();
-    let target = slean_init::core_data::init::data::to_string::name::name_to_string(
-        Name::from_obj(target),
-        false,
-    );
+    let target = LString::new(&names::unquoted(&Name::from_obj(target)));
     Err(cli_error(17, vec![base, target.into_obj()]))
 }
 

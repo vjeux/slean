@@ -24,9 +24,7 @@ names! {
 /// `stx.isNone`: a missing node or an empty null node.
 fn is_none(stx: &Syntax) -> bool {
     match stx.view() {
-        SyntaxView::Node { kind, args, .. } => {
-            crate::tactic_do::util::name_eq(kind, &null_kind()) && args.is_empty()
-        }
+        SyntaxView::Node { kind, args, .. } => *kind == null_kind() && args.is_empty(),
         SyntaxView::Missing => true,
         _ => false,
     }
@@ -35,7 +33,7 @@ fn is_none(stx: &Syntax) -> bool {
 /// `stx.matchesNull n`: a null node with `n` arguments.
 fn matches_null(stx: &Syntax, n: usize) -> bool {
     matches!(stx.view(), SyntaxView::Node { kind, args, .. }
-        if crate::tactic_do::util::name_eq(kind, &null_kind()) && args.len() == n)
+        if *kind == null_kind() && args.len() == n)
 }
 
 /// `stx.getAtomVal`.
@@ -258,10 +256,8 @@ pub fn extract_spec_section(
                     slean_init::core_data::init::prelude::syntax_get_arg(s, &n(1)),
                 ),
             );
-            crate::tactic_do::util::name_eq(
-                &slean_init::core_data::init::prelude::name_erase_macro_scopes(&id),
-                NAME_SPEC_SECTION.get(),
-            )
+            slean_init::core_data::init::prelude::name_erase_macro_scopes(&id)
+                == *NAME_SPEC_SECTION.get()
         });
     if specs.is_empty() {
         return Ok((None, v));

@@ -6,28 +6,22 @@
 //! reads the extension's state under [`crate::unrecorded`], so that the whole-extension read
 //! underneath is not recorded; a ported write calls [`write`] and adds the entry unrecorded too.
 
-use crate::{Fp, NamePart};
-use lean_types::init::prelude::{Name, NameView};
+use crate::Fp;
+use lean_types::init::prelude::Name;
 
-/// The database's fingerprint of a `Name` ([`crate::name_parts_fp`]), memoized per thread by the
-/// name's cached hash and its structure (a name never changes; with `SLEAN_DEBUG=record-names` each
-/// name is hashed again, so that its text is registered).
+/// The database's fingerprint of a `Name` ([`crate::name_parts_fp`]), memoized per thread (a name never changes; with
+/// `SLEAN_DEBUG=record-names` each name is hashed again, so that its text is registered).
 pub fn name_fp(n: &Name) -> Fp {
-    use lean_obj::Value;
     use slean_base::session_cache::Fresh as _;
     slean_base::session_cache! {
-        static MEMO: std::cell::RefCell<slean_base::hash::table::FxHashMap<u64, Vec<(Name, Fp)>>> =
+        static MEMO: std::cell::RefCell<slean_base::hash::table::FxHashMap<Name, Fp>> =
             std::cell::RefCell::new(slean_base::hash::table::FxHashMap::default());
     }
     if crate::hints_enabled() {
         return name_fp_uncached(n);
     }
-    // `Name.hash`: the hash a name's constructor caches, 1723 for `anonymous`.
-    let h = n.as_obj().ctor().map_or(1723, |c| c.u64(0));
     MEMO.with_fresh(|memo| {
-        if let Some(bucket) = memo.borrow().get(&h)
-            && let Some((_, fp)) = bucket.iter().find(|(m, _)| same_name(m, n))
-        {
+        if let Some(fp) = memo.borrow().get(n) {
             return *fp;
         }
         let fp = name_fp_uncached(n);
@@ -36,32 +30,13 @@ pub fn name_fp(n: &Name) -> Fp {
         if memo.len() > 1 << 16 {
             memo.clear();
         }
-        memo.entry(h).or_default().push((n.clone(), fp));
+        memo.insert(n.clone(), fp);
         fp
     })
 }
 
 fn name_fp_uncached(n: &Name) -> Fp {
-    let mut parts = Vec::new();
-    let mut cur = n;
-    loop {
-        match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(NamePart::Str(str.as_bytes()));
-                cur = pre;
-            }
-            NameView::Num { pre, i } => {
-                parts.push(match (i.to_u64(), i.limbs()) {
-                    (None, Some(limbs)) => NamePart::BigNum(limbs),
-                    (k, _) => NamePart::Num(k.expect("a number without limbs is a small one")),
-                });
-                cur = pre;
-            }
-        }
-    }
-    parts.reverse();
-    crate::name_parts_fp(&parts)
+    lean_types::names::parts(n, crate::name_parts_fp)
 }
 
 /// The recording key of an extension: the fingerprint of its `EnvExtension`'s name, as the
@@ -69,22 +44,6 @@ fn name_fp_uncached(n: &Name) -> Fp {
 /// hashing its parts with blake3 at every keyed read cost about 1% of a recording run).
 pub fn ext_fp(ext_name: &Name) -> Fp {
     name_fp(ext_name)
-}
-
-/// Whether two names are equal: the same object, else the same parts.
-fn same_name(a: &Name, b: &Name) -> bool {
-    use lean_obj::Value;
-    if a.as_obj().ptr_eq(b.as_obj()) {
-        return true;
-    }
-    match (a.view(), b.view()) {
-        (NameView::Anonymous, NameView::Anonymous) => true,
-        (NameView::Str { pre: p, str: s }, NameView::Str { pre: q, str: t }) => {
-            s.as_bytes() == t.as_bytes() && same_name(p, q)
-        }
-        (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => i == j && same_name(p, q),
-        _ => false,
-    }
 }
 
 /// [`read`] with the extension's fingerprint computed only while a frame records (spec 031

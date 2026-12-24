@@ -9,10 +9,11 @@
 //! elaborator component ("bucket": whnf, isDefEq, type classes, simp, ...), and per runtime leaf
 //! class (reference counting, allocation, ...).
 //!
-//! Lean's C symbols are demangled with a port of `Name.demangle`
-//! (Lean v4.36.0 `src/Lean/Compiler/NameMangling.lean`, Apache-2.0).
+//! Lean's C symbols are read back to names by `slean_ir::name`.
 
 use crate::util::{self, Args};
+use slean_base::names::Part;
+use slean_ir::name::Name;
 use slean_oracle::process::{self, Spec};
 use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader, Write};
@@ -271,168 +272,7 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Lean symbol demangling (port of `Name.demangle`, Lean v4.36.0 NameMangling.lean)
-
-#[derive(Clone, Debug, PartialEq)]
-enum Comp {
-    Str(String),
-    Num(u64),
-}
-
-struct Demangler<'a> {
-    s: &'a [u8],
-    res: Vec<Comp>,
-}
-
-impl Demangler<'_> {
-    fn hex(&self, p: usize, k: usize) -> Option<(usize, u32)> {
-        let mut acc = 0u32;
-        for i in 0..k {
-            let c = *self.s.get(p + i)?;
-            let d = match c {
-                b'0'..=b'9' => c - b'0',
-                b'a'..=b'f' => c - b'a' + 10,
-                _ => return None,
-            };
-            acc = (acc << 4) | d as u32;
-        }
-        Some((p + k, acc))
-    }
-
-    fn push_str(&mut self, acc: String) {
-        self.res.push(Comp::Str(acc));
-    }
-
-    fn name_start(&mut self, mut p: usize) {
-        loop {
-            if p == self.s.len() {
-                return;
-            }
-            let ch = self.s[p];
-            p += 1;
-            if ch.is_ascii_digit() {
-                if ch == b'0' && self.s.get(p) == Some(&b'0') {
-                    return self.aux(p + 1, String::new(), 0);
-                }
-                // decodeNum
-                let mut n = (ch - b'0') as u64;
-                loop {
-                    if p == self.s.len() {
-                        self.res.push(Comp::Num(n));
-                        return;
-                    }
-                    let c = self.s[p];
-                    p += 1;
-                    if c.is_ascii_digit() {
-                        n = n.wrapping_mul(10).wrapping_add((c - b'0') as u64);
-                    } else {
-                        self.res.push(Comp::Num(n));
-                        if p == self.s.len() {
-                            return;
-                        }
-                        p += 1;
-                        break;
-                    }
-                }
-                continue; // nameStart again
-            } else if ch == b'_' {
-                return self.aux(p, String::new(), 1);
-            } else {
-                return self.aux(p, (ch as char).to_string(), 0);
-            }
-        }
-    }
-
-    fn aux(&mut self, mut p: usize, mut acc: String, mut ucount: usize) {
-        loop {
-            if p == self.s.len() {
-                acc.push_str(&"_".repeat(ucount / 2));
-                self.push_str(acc);
-                return;
-            }
-            let ch = self.s[p];
-            p += 1;
-            if ch == b'_' {
-                ucount += 1;
-                continue;
-            }
-            if ucount.is_multiple_of(2) {
-                acc.push_str(&"_".repeat(ucount / 2));
-                acc.push(ch as char);
-                ucount = 0;
-                continue;
-            }
-            if ch.is_ascii_digit() {
-                acc.push_str(&"_".repeat(ucount / 2));
-                self.push_str(std::mem::take(&mut acc));
-                if ch == b'0' && self.s.get(p) == Some(&b'0') {
-                    p += 1;
-                    ucount = 0;
-                    continue;
-                }
-                // decodeNum, then nameStart
-                let mut n = (ch - b'0') as u64;
-                loop {
-                    if p == self.s.len() {
-                        self.res.push(Comp::Num(n));
-                        return;
-                    }
-                    let c = self.s[p];
-                    p += 1;
-                    if c.is_ascii_digit() {
-                        n = n.wrapping_mul(10).wrapping_add((c - b'0') as u64);
-                    } else {
-                        self.res.push(Comp::Num(n));
-                        if p == self.s.len() {
-                            return;
-                        }
-                        return self.name_start(p + 1);
-                    }
-                }
-            }
-            let esc = match ch {
-                b'x' => self.hex(p, 2),
-                b'u' => self.hex(p, 4),
-                b'U' => self.hex(p, 8),
-                _ => None,
-            };
-            if let Some((q, v)) = esc {
-                acc.push_str(&"_".repeat(ucount / 2));
-                acc.push(char::from_u32(v).unwrap_or('?'));
-                p = q;
-                ucount = 0;
-                continue;
-            }
-            self.push_str(std::mem::take(&mut acc));
-            acc.push_str(&"_".repeat(ucount / 2));
-            acc.push(ch as char);
-            ucount = 0;
-        }
-    }
-}
-
-fn demangle_comps(mangled: &str) -> Vec<Comp> {
-    let mut d = Demangler {
-        s: mangled.as_bytes(),
-        res: Vec::new(),
-    };
-    d.name_start(0);
-    d.res
-}
-
-fn comps_to_string(c: &[Comp]) -> String {
-    let mut s = String::new();
-    for (i, x) in c.iter().enumerate() {
-        if i > 0 {
-            s.push('.');
-        }
-        match x {
-            Comp::Str(t) => s.push_str(t),
-            Comp::Num(n) => s.push_str(&n.to_string()),
-        }
-    }
-    s
-}
+// The functions behind Lean's symbols
 
 /// A frame's function, demangled: `name` is the full demangled name; `base` drops the private
 /// prefix and the compiler's suffixes (`_redArg`, `_lam_N`, `spec_N`, `_boxed`, ...), and for a
@@ -442,24 +282,19 @@ struct FnName {
     base: String,
 }
 
-fn strip_private(c: &[Comp]) -> &[Comp] {
-    if let Some(Comp::Str(s)) = c.first()
-        && s == "_private"
-        && let Some(i) = c.iter().position(|x| *x == Comp::Num(0))
-    {
-        return &c[i + 1..];
+/// The parts of a private name after its module and number, or all of another's.
+fn strip_private<'a, 'b>(parts: &'b [Part<'a>]) -> &'b [Part<'a>] {
+    match parts.iter().position(|part| *part == Part::Num(0)) {
+        Some(i) if parts[0] == Part::Str("_private") => &parts[i + 1..],
+        _ => parts,
     }
-    c
 }
 
-fn is_suffix_comp(x: &Comp) -> bool {
-    match x {
-        Comp::Num(_) => false,
-        Comp::Str(s) => {
-            s.starts_with('_')
-                || (s.starts_with("spec_") && s[5..].chars().all(|c| c.is_ascii_digit()))
-        }
-    }
+/// Whether the compiler put `part` after the name of the function.
+fn is_suffix(part: &Part<'_>) -> bool {
+    let Part::Str(s) = part else { return false };
+    let spec = s.strip_prefix("spec_");
+    s.starts_with('_') || spec.is_some_and(|n| n.chars().all(|c| c.is_ascii_digit()))
 }
 
 fn demangle_symbol(sym: &str) -> FnName {
@@ -473,14 +308,20 @@ fn demangle_symbol(sym: &str) -> FnName {
         });
     match lean {
         Some(m) if !m.is_empty() && !sym.contains("::") => {
-            let comps = demangle_comps(m);
-            let c = strip_private(&comps);
-            let end = c.iter().position(is_suffix_comp).unwrap_or(c.len());
-            let mut base = comps_to_string(&c[..end.max(1).min(c.len())]);
-            if base.is_empty() {
-                base = comps_to_string(&comps);
+            // (another library's symbol may begin alike, and is no name of Lean's)
+            let Some(name) = Name::demangle(m) else {
+                return FnName { base: sym.into() };
+            };
+            let parts: Vec<Part<'_>> = name.parts().collect();
+            let own = strip_private(&parts);
+            let end = own.iter().position(is_suffix).unwrap_or(own.len());
+            let base: Name = (own.iter().copied()).take(end.max(1)).collect();
+            FnName {
+                base: match base.is_anonymous() {
+                    true => name.unquoted(),
+                    false => base.unquoted(),
+                },
             }
-            FnName { base }
         }
         _ => {
             // C/C++: drop the parameter list and the ABI tags.

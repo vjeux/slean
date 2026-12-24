@@ -15,13 +15,9 @@ closed-term	engines/slean-rt/src/containers/const_map.rs	1
 closed-term	ports/slean-lean/src/compiler_ir/compiler/name_demangling.rs	1
 closed-term	ports/slean-lean/src/reuse/lean.rs	1
 name-of-text	engines/slean-rt-core/src/rc_census.rs	1
-name-of-text	engines/slean-term/src/terms.rs	1
 name-of-text	ports/slean-lake/src/build/module_imports.rs	1
 name-of-text	ports/slean-lake/src/cli/main.rs	1
 name-of-text	ports/slean-lake/src/toml/date_time.rs	1
-name-of-text	ports/slean-lean/src/compiler/lcnf/constant_fold.rs	2
-name-of-text	ports/slean-lean/src/compiler_ir/compiler/init_attr.rs	1
-name-of-text	ports/slean-lean/src/data/names.rs	1
 name-of-text	ports/slean-lean/src/elab/app.rs	1
 name-of-text	ports/slean-lean/src/server/server/completion/completion_collectors.rs	1
 symbol	ports/slean-lean/src/env/load_dynlib.rs	1

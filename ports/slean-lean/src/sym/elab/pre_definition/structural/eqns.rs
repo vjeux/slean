@@ -122,8 +122,7 @@ pub fn delta_rhs_q(m: &mut MetaM<'_>, mvar_id: &MVarId, decl_name: &Name) -> Res
             |caps, mut args| {
                 let n = Name::cast_ref(&caps[0]);
                 let x = Name::from_obj(args[0].take());
-                lean_types::Boxed::new(lean_types::externs::init::prelude::name_beq(&x, n))
-                    .into_obj()
+                lean_types::Boxed::new(x == *n).into_obj()
             },
         );
         let Some(rhs) = crate::meta::meta_tactic::delta::exports::delta_q(

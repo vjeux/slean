@@ -43,18 +43,14 @@ impl<V: Clone> NameMap<V> {
     fn get(&self, k: &Name) -> Option<V> {
         self.entries
             .iter()
-            .find(|(n, _)| calls::name_beq(n, k))
+            .find(|(n, _)| n == k)
             .map(|(_, v)| v.clone())
     }
     fn contains(&self, k: &Name) -> bool {
-        self.entries.iter().any(|(n, _)| calls::name_beq(n, k))
+        self.entries.iter().any(|(n, _)| n == k)
     }
     fn insert(&mut self, k: Name, v: V) {
-        match self
-            .entries
-            .iter_mut()
-            .find(|(n, _)| calls::name_beq(n, &k))
-        {
+        match self.entries.iter_mut().find(|(n, _)| *n == k) {
             Some(e) => e.1 = v,
             None => self.entries.push((k, v)),
         }
@@ -113,9 +109,7 @@ fn get_lctx_with_exposed_names(m: &mut MetaM<'_>) -> MetaResult<LocalContext> {
         let mut base = user_name;
         if calls::has_macro_scopes(&base) {
             base = calls::erase_macro_scopes(&base);
-            if (calls::name_beq(&base, NAME_X.get()) || calls::name_beq(&base, NAME_A.get()))
-                && calls::is_prop(m, ty)?
-            {
+            if (base == *NAME_X.get() || base == *NAME_A.get()) && calls::is_prop(m, ty)? {
                 base = NAME_H.get().clone();
             }
         }

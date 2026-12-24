@@ -28,6 +28,7 @@ use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::names;
 
 lean_obj::import! {
     /// `Lake.GitRepo.dirExists`
@@ -62,8 +63,6 @@ lean_obj::import! {
     fn ver_range_test(range: &Obj, ver: &Obj) -> u8 = "l_Lake_VerRange_test";
     /// `Lake.StdVer.toString`
     fn std_ver_to_string(v: Obj) -> LString = "l_Lake_StdVer_toString";
-    /// `Lean.Name.toString`
-    fn name_to_string(n: Name, escape: u8) -> LString = "l_Lean_Name_toString";
     /// `Lean.NameMap.find?`
     fn name_map_find(e: Obj, m: &Obj, k: &Name) -> Obj = "l_Lean_NameMap_find_x3f";
 }
@@ -128,13 +127,6 @@ fn join_rel(a: &str, b: &str) -> String {
     } else {
         join(a, b)
     }
-}
-
-/// `n.toString (escape := false)`: `prettyName`, `dirName` and `reservoirName`.
-fn name_raw(n: &Obj) -> String {
-    name_to_string(Name::cast_ref(n).clone(), 0)
-        .as_str()
-        .to_string()
 }
 
 /// `lakeEnv.pkgUrlMap.find? name`.
@@ -268,7 +260,7 @@ pub fn name(d: &Obj) -> Obj {
 /// `Lake.MaterializedDep.prettyName`.
 #[lean_obj::lean_export("Lake.MaterializedDep.prettyName")]
 pub fn pretty_name(d: Obj) -> LString {
-    lstr(&name_raw(field(mat_entry(&d), 0)))
+    lstr(&names::unquoted(Name::cast_ref(field(mat_entry(&d), 0))))
 }
 
 /// `Lake.MaterializedDep.scope`.
@@ -444,7 +436,11 @@ impl DepCtx<'_> {
 
 /// `dep.fullName`: `<scope>/<prettyName>`.
 fn dep_full_name(dep: &Obj) -> String {
-    format!("{}/{}", str_of(field(dep, 1)), name_raw(field(dep, 0)))
+    format!(
+        "{}/{}",
+        str_of(field(dep, 1)),
+        names::unquoted(Name::cast_ref(field(dep, 0)))
+    )
 }
 
 /// `Lake.pkgNotIndexed dep`.
@@ -462,7 +458,7 @@ fn pkg_not_indexed(dep: &Obj) -> String {
         _ => (String::new(), String::new()),
     };
     let scope = str_of(field(dep, 1));
-    let name = name_raw(field(dep, 0));
+    let name = names::unquoted(Name::cast_ref(field(dep, 0)));
     format!(
         "{}: package not found on Reservoir.\n\n  If the package is on GitHub, you can add a Git source. For example:\n\n    require ...\n      from git \"https://github.com/{scope}/{name}\"{lean_ver}\n\n  or, if using TOML:\n\n    [[require]]\n    git = \"https://github.com/{scope}/{name}\"{toml_ver}\n    ...\n",
         dep_full_name(dep)
@@ -512,7 +508,7 @@ pub fn dependency_materialize(
     };
     let rel_pkgs_dir = path_str(rel_pkgs_dir.as_obj());
     let rel_parent_dir = path_str(rel_parent_dir.as_obj());
-    let pretty = name_raw(field(&dep, 0));
+    let pretty = names::unquoted(Name::cast_ref(field(&dep, 0)));
     let r = (|| -> Lio<Obj> {
         if let Some(src) = opt(field(&dep, 3)) {
             let s = ctor(src);
@@ -640,7 +636,7 @@ pub fn package_entry_materialize(
     let lg = Logger(logger);
     let ws_dir = path_str(ws_dir.as_obj());
     let rel_pkgs_dir = path_str(rel_pkgs_dir.as_obj());
-    let pretty = name_raw(field(&entry, 0));
+    let pretty = names::unquoted(Name::cast_ref(field(&entry, 0)));
     let mk_dep = |rel_pkg_dir: &str, remote_url: &str| -> Lio<Obj> {
         let pkg_dir = join_rel(&ws_dir, rel_pkg_dir);
         let Some(pkg_dir) = opt(&resolve_path(path(&pkg_dir))).cloned() else {

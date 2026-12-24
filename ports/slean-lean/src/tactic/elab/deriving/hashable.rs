@@ -189,15 +189,14 @@ fn mk_alts(m: &mut MetaM<'_>, ctx: &Context, ind_val: &InductiveVal) -> MetaResu
                 let x_ty = m.infer_type(x)?;
                 let x_ty = m.whnf(x_ty)?;
                 let aux = match x_ty.get_app_fn().view() {
-                    ExprView::Const { decl_name, .. } => all_ind_vals
-                        .iter()
-                        .position(|n| crate::tactic::calls::name_beq(n, decl_name))
-                        .map(|k| {
+                    ExprView::Const { decl_name, .. } => {
+                        all_ind_vals.iter().position(|n| n == decl_name).map(|k| {
                             ctx.aux_fun_names().get(k).cloned().unwrap_or_else(|| {
                                 crate::tactic::calls::lean_panic("Error: index out of bounds");
                                 crate::tactic::names::anonymous()
                             })
-                        }),
+                        })
+                    }
                     _ => None,
                 };
                 rhs = mix_hash(m, rhs, aux.as_ref(), &a);

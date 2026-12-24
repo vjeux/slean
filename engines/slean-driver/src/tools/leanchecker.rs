@@ -57,9 +57,7 @@ mod linked {
     }
 
     pub fn run() -> i32 {
-        std::hint::black_box(slean_frontend::interpreter_entry_points());
-        std::hint::black_box(slean_frontend::lean_entry_points());
-        std::hint::black_box(slean_frontend::kernel_entry_points());
+        slean_frontend::set_up();
         std::hint::black_box(slean_lake::entry_points());
         std::hint::black_box(slean_leanexport::entry_points());
         lean_obj::lean_main::run_lean_main(initialize, main)
@@ -79,6 +77,5 @@ fn run() -> i32 {
 /// FR26).
 pub fn main() -> i32 {
     slean_base::panic::install_hook();
-    slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     run()
 }

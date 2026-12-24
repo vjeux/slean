@@ -165,7 +165,7 @@ extern "C" fn segv_handler(signum: i32, info: *mut libc::siginfo_t, context: *mu
         } else {
             #[cfg(target_os = "linux")]
             if may_not(signum, info) {
-                let msg = b"\nAn access that this memory doesn't allow. (What is read of an .olean file is read-only: unsafe or \
+                let msg = b"\nAn access that this memory doesn't allow. (What is read of a module's file is read-only: unsafe or \
 foreign code may have written into an object that isn't its own.) Aborting.\n";
                 libc::write(2, msg.as_ptr() as *const c_void, msg.len());
             }

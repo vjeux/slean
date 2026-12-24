@@ -22,6 +22,7 @@ impl<'s> Symbol<'s> {
             Part::Str(s) => self.text(s),
             Part::Num(n) => self.number(n),
             Part::Big(digits) => self.digits(digits),
+            Part::NoText(_) => self.text(&part.reading().unwrap_or_default()),
         }
     }
 

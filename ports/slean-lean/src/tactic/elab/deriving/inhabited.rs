@@ -68,7 +68,7 @@ type LocalInst2Index = Vec<(FVarId, usize)>;
 
 fn fvar_eq(a: &FVarId, b: &FVarId) -> bool {
     use lean_types::lean::expr::FVarIdApi;
-    calls::name_beq(a.name(), b.name())
+    a.name() == b.name()
 }
 
 fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {

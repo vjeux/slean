@@ -14,6 +14,7 @@
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
+use lean_types::names;
 use slean_base::chars::{is_id_first, is_id_rest};
 use slean_base::names::NameLit;
 
@@ -658,7 +659,7 @@ fn str_pattern_decode(v: Obj, es: Obj) -> Obj {
                 Err(e) => e,
                 Ok((o, es)) => match option(o) {
                     Some(name) => {
-                        let msg = format!("unknown preset '{}'", name_to_string(name, 1).as_str());
+                        let msg = format!("unknown preset '{}'", Name::cast_ref(&name));
                         throw_at(r, &msg, es)
                     }
                     None => of_descr(str_pattern_descr_decode(v, es)),
@@ -967,8 +968,6 @@ use lean_types::init::system::file_path::FilePath;
 lean_obj::import! {
     /// `IO.FS.readFile`
     fn read_file(p: &FilePath) -> Result<LString, lean_types::init::system::io_error::Error> = "l_IO_FS_readFile";
-    /// `Lean.Name.toString n escape`
-    fn name_to_string(n: Obj, escape: u8) -> LString = "l_Lean_Name_toString";
     /// `Lean.FileMap.toPosition`
     fn file_map_to_position(fm: Obj, pos: &Obj) -> Obj = "l_Lean_FileMap_toPosition";
     /// `Lean.Syntax.getPos? stx canonicalOnly`
@@ -1056,10 +1055,9 @@ fn decode_target_decls(pkg: Obj, pretty_name: LString, t: Obj, es: Obj) -> Obj {
     let mut es = es;
     let mut decls: Vec<Obj> = vec![];
     let mut map = Obj::boxed(1);
-    // `r.map`'s kinds and `r.exeRoots`, by escaped name: only looked up.
-    let mut kinds: std::collections::HashMap<String, String> = Default::default();
-    let mut exe_roots: std::collections::HashMap<String, String> = Default::default();
-    let show = |n: &Obj| name_to_string(n.clone(), 1).as_str().to_string();
+    // `r.map`'s kinds and `r.exeRoots`: only looked up.
+    let mut kinds: std::collections::HashMap<Name, &str> = Default::default();
+    let mut exe_roots: std::collections::HashMap<Name, Name> = Default::default();
     for (kw, decode) in TARGET_KINDS {
         let Some(array) = table_find(&t, &name_lit(kw)) else {
             continue;
@@ -1104,38 +1102,38 @@ fn decode_target_decls(pkg: Obj, pretty_name: LString, t: Obj, es: Obj) -> Obj {
                     continue;
                 }
             };
-            let name_s = show(&name);
-            if let Some(orig) = kinds.get(&name_s) {
+            let name = Name::from_obj(name);
+            if let Some(orig) = kinds.get(&name) {
                 let msg = format!(
-                    "{}: target '{name_s}' was already defined as a '{orig}', but then redefined as a '{kw}'",
+                    "{}: target '{name}' was already defined as a '{orig}', but then redefined as a '{kw}'",
                     pretty_name.as_str()
                 );
                 es = log_decode_error_at(es, value_ref(val), &msg);
                 continue;
             }
-            let (config, e) = decoded(decode(
-                Name::from_obj(name.clone()),
-                tbl,
-                LArray::from_obj(es),
-            ));
+            let (config, e) = decoded(decode(name.clone(), tbl, LArray::from_obj(es)));
             es = e;
             if kw == "lean_exe" {
-                let root_s = show(field(&config, 2));
-                if let Some(orig) = exe_roots.get(&root_s) {
+                let root = Name::cast_ref(field(&config, 2)).clone();
+                if let Some(orig) = exe_roots.get(&root) {
                     let msg = format!(
-                        "{}: executable '{name_s}' has the same root module '{root_s}' as executable '{orig}'",
+                        "{}: executable '{name}' has the same root module '{root}' as executable '{orig}'",
                         pretty_name.as_str()
                     );
                     es = log_decode_error_at(es, value_ref(val), &msg);
                 } else {
-                    exe_roots.insert(root_s, name_s.clone());
+                    exe_roots.insert(root, name.clone());
                 }
             }
-            let decl =
-                Obj::new_ctor(0, [pkg.clone(), name.clone(), name_lit(kw), config], 0).finish();
+            let decl = Obj::new_ctor(
+                0,
+                [pkg.clone(), name.clone().into_obj(), name_lit(kw), config],
+                0,
+            )
+            .finish();
             decls.push(decl.clone());
-            map = crate::build::init_facets::dname_map_insert(name, decl, map);
-            kinds.insert(name_s, kw.to_string());
+            map = crate::build::init_facets::dname_map_insert(name.clone().into_obj(), decl, map);
+            kinds.insert(name, kw);
         }
     }
     ok(
@@ -1195,7 +1193,7 @@ fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
         pkg_name
     };
     let key_name = name_mk_num(base_name.clone(), ws_idx);
-    let pretty_name = name_to_string(base_name.clone(), 0);
+    let pretty_name = LString::new(&names::unquoted(Name::cast_ref(&base_name)));
     // `PackageConfig.decodeToml keyName origName t`, generated (spec 016).
     let (config, es) = decoded(crate::config::encoding::package_config_decode_toml(
         lean_types::init::prelude::Name::cast_ref(&key_name).clone(),
@@ -1815,10 +1813,7 @@ pub fn pattern_decode_toml_red_arg(
                         {
                             Some(p) => ok(p.clone(), es),
                             None => {
-                                let shown = slean_init::core_data::init::data::to_string::name::name_to_string(
-                                    name.clone(),
-                                    true,
-                                );
+                                let shown = LString::new(&name.to_string());
                                 let msg = format!("unknown preset '{}'", shown.as_str());
                                 crate::toml::decode::throw_decode_error_at_red_arg(
                                     r,

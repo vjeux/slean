@@ -5,8 +5,9 @@
 //! flags, and keep their cold fields beside them (spec 014 DEC-20). Use the `*View` enums to
 //! read a node and the `mk_*` methods of [`crate::TermsMut`] to create one.
 
-use crate::hash::{self, ANONYMOUS_NAME_HASH};
+use crate::hash::{self, lean_mix_hash};
 use crate::ids::*;
+use slean_base::names::{ANONYMOUS_HASH, BIG_NUMBER_HASH};
 use slean_base::number::Natural;
 
 // ---------------------------------------------------------------------------------------
@@ -83,7 +84,7 @@ impl NameNode {
         kind: NAME_ANON,
         prefix: 0,
         payload: 0,
-        hash: ANONYMOUS_NAME_HASH,
+        hash: ANONYMOUS_HASH,
     };
 
     /// Lean's `Name.hash` of this name.
@@ -116,7 +117,8 @@ impl NameNode {
 
     /// spec 017 DEC-9: the node of `v` with its derived field (Lean's `Name.hash`) computed from
     /// its prefix's hash (`prefix_hash`) and its string's (`str_hash`): what the store interns,
-    /// and what a pack's unpack writes, from the same structural fields.
+    /// and what a pack's unpack writes, from the same structural fields. (It's `slean_base::names::hash`,
+    /// of a text whose own hash is there.)
     pub fn build(
         v: NameView,
         prefix_hash: impl Fn(NameId) -> u64,
@@ -128,19 +130,19 @@ impl NameNode {
                 kind: NAME_STR,
                 prefix: p.0,
                 payload: u64::from(s.0),
-                hash: hash::name_str_hash(prefix_hash(p), str_hash(s)),
+                hash: lean_mix_hash(prefix_hash(p), str_hash(s)),
             },
             NameView::Num(p, NameNumber::Small(n)) => NameNode {
                 kind: NAME_NUM,
                 prefix: p.0,
                 payload: n,
-                hash: hash::name_num_hash(prefix_hash(p), n),
+                hash: lean_mix_hash(prefix_hash(p), n),
             },
             NameView::Num(p, NameNumber::Big(digits)) => NameNode {
                 kind: NAME_BIG,
                 prefix: p.0,
                 payload: u64::from(digits.0),
-                hash: hash::name_num_hash(prefix_hash(p), hash::BIG_NAME_NUMBER_HASH),
+                hash: lean_mix_hash(prefix_hash(p), BIG_NUMBER_HASH),
             },
         }
     }

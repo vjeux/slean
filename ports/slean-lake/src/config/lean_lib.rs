@@ -13,6 +13,7 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
+use lean_types::names;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -28,9 +29,7 @@ pub(crate) fn pkg_id(pkg: &Obj) -> LOption<LString> {
         LOption::none()
     } else {
         let orig = Name::cast_ref(field(pkg, 3)).clone();
-        LOption::some(
-            slean_init::core_data::init::data::to_string::name::name_to_string(orig, false),
-        )
+        LOption::some(LString::new(&names::unquoted(&orig)))
     }
 }
 

@@ -274,7 +274,7 @@ fn ctor_info(
 }
 
 fn is_app_of(e: &Expr, n: &Name) -> bool {
-    matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if crate::tactic::calls::name_beq(decl_name, n))
+    matches!(e.get_app_fn().view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
 /// `n.eraseMacroScopes.getString!`.

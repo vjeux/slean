@@ -9,7 +9,7 @@ fn names_hash_like_lean() {
     let add = b.mk_name_from_dotted("Nat.add");
     assert_eq!(b.name_view(add), NameView::Str(nat, b.intern_str("add")));
     let expect = hash::lean_mix_hash(
-        hash::lean_mix_hash(hash::ANONYMOUS_NAME_HASH, hash::lean_string_hash("Nat")),
+        hash::lean_mix_hash(1723, hash::lean_string_hash("Nat")),
         hash::lean_string_hash("add"),
     );
     assert_eq!(b.name_hash(add), expect);

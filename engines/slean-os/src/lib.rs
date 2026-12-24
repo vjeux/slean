@@ -397,6 +397,26 @@ impl Drop for SignalStack {
     }
 }
 
+/// Makes the `len` bytes from `at` on read-only. Whether the system did: it refuses where the process has as many mappings
+/// as it may.
+///
+/// # Safety
+/// Whole pages of the caller's own private memory, into which nothing writes any more.
+pub unsafe fn read_only(at: *mut u8, len: usize) -> bool {
+    #[cfg(unix)]
+    // SAFETY: the caller's contract.
+    unsafe {
+        libc::mprotect(at.cast(), len, libc::PROT_READ) == 0
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::System::Memory::{PAGE_READONLY, VirtualProtect};
+        let mut was = 0;
+        // SAFETY: the caller's contract.
+        unsafe { VirtualProtect(at.cast(), len, PAGE_READONLY, &mut was) != 0 }
+    }
+}
+
 /// The size of a page of memory, in bytes.
 pub fn page_size() -> usize {
     #[cfg(unix)]

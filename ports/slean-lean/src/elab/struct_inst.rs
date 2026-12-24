@@ -647,10 +647,7 @@ fn sarg(stx: &Syntax, i: u64) -> Syntax {
 }
 
 pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
-    lean_types::externs::init::prelude::name_beq(
-        &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
-        k,
-    )
+    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()) == *k
 }
 
 /// `mkSourcesWithSyntax sources`: the `s₁, ..., sₙ with` part of structure instance notation.
@@ -933,11 +930,7 @@ pub fn add_source_fields(
     let env = m.inner().with_state(|s| s.env().clone());
     let field_names =
         crate::env::structure::get_structure_fields_flattened(env.clone(), struct_name, false);
-    let contains = |names: &lean_obj::LArray<Name>, n: &Name| {
-        names
-            .iter()
-            .any(|x| lean_types::externs::init::prelude::name_beq(x, n))
-    };
+    let contains = |names: &lean_obj::LArray<Name>, n: &Name| names.iter().any(|x| x == n);
     let mut fields = fields;
     for source in sources.iter() {
         let source_field_names = crate::env::structure::get_structure_fields_flattened(
@@ -3428,16 +3421,7 @@ fn synth_opt_param_fields_handle_stuck_r(
     };
     let missing: Vec<String> = missing_fields
         .iter()
-        .map(|p| {
-            format!(
-                "`{}`",
-                slean_init::core_data::init::data::to_string::name::name_to_string(
-                    p.field_name.clone(),
-                    true
-                )
-                .as_str()
-            )
-        })
+        .map(|p| format!("`{}`", p.field_name))
         .collect();
     let mut values = Vec::new();
     for f in &missing_fields {

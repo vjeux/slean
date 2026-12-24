@@ -5,7 +5,6 @@
 //! module's own pack (`lean -o M.slean` under the pack writer).
 
 use slean_base::name;
-use slean_base::number::Natural;
 use slean_base::serial::Serial;
 use slean_base::sync::OnceLock;
 use std::path::{Path, PathBuf};
@@ -18,10 +17,10 @@ use slean_pack::terms::TermTables;
 use slean_term::{NameNumber, NameView};
 
 use crate::abi;
-use crate::code::Slots;
 use crate::decode::{DecodeError, Keeper, Result, View, last_part_by_fields};
-use crate::name::{Comp, Name};
+use crate::name::Name;
 use crate::types::Constructor;
+use slean_base::names::Part;
 
 /// A pack as the IR reads it, shared by the modules read from it.
 pub struct PackSrc {
@@ -32,13 +31,16 @@ pub struct PackSrc {
     serial: Serial,
     /// The names decoded from it, by their rows: each once for all the declarations read from it (spec 015 FR64), and
     /// gone with it, as a build may open a pack again and again.
-    names: OnceLock<Slots<SixteenNames, 256>>,
+    names: OnceLock<Box<[ManyNames]>>,
     /// What [`PackSrc::views`] gives, once asked for: slices of the bytes that `pack` holds.
     views: OnceLock<std::result::Result<Views<'static>, String>>,
 }
 
 /// The names of sixteen rows of a pack: Lean's has 2.4 million, of which a run reads a few thousand, here and there.
 type SixteenNames = OnceLock<Box<[OnceLock<Name>; 16]>>;
+
+/// Those of 4,096 rows.
+type ManyNames = OnceLock<Box<[SixteenNames; 256]>>;
 
 /// The term tables and the value table of a pack.
 type Views<'a> = (TermTables<'a>, Values<'a>);
@@ -95,17 +97,16 @@ impl PackSrc {
     /// The row of module `m` in this pack: a module pack's one module, or a package pack's
     /// module of that name.
     pub fn module_row(&self, m: &Name) -> Option<u32> {
-        let modules = self.pack.modules().ok()?;
         if self.pack.profile == slean_pack::format::Profile::Module as u8 {
-            return (modules.len() == 1).then_some(0);
+            return (self.module_count() == 1).then_some(0);
         }
-        slean_pack::held::row_of(&self.pack, &crate::fileenv::parts_of(m))
+        slean_pack::held::row_of(&self.pack, m)
     }
 
     /// The name of its module `row`.
     pub fn module_name(&self, row: u32) -> Option<Name> {
         let id = self.pack.modules().ok()?.get(row).ok()?.name;
-        name_at(&self.views().ok()?.0, id).ok()
+        self.views().ok()?.0.kept_name(id).ok().map(Name::from)
     }
 
     /// Whether it's a module's code alone, which `leanir` wrote (spec 017 FR46).
@@ -126,7 +127,7 @@ impl PackSrc {
         let index = slean_pack::index::IrIndex::of(&self.pack).ok()?;
         index.decls(f.lean_hash()).find(|&row| {
             matches!(values.get(row).and_then(|d| d.field(0)),
-                Ok(Ref::Name(n)) if name_is(tt, n, f).unwrap_or(false))
+                Ok(Ref::Name(n)) if tt.is_name(n, f).unwrap_or(false))
         })
     }
 
@@ -139,7 +140,7 @@ impl PackSrc {
         let index = slean_pack::index::Index::of(&self.pack).map_err(|x| e(&x))?;
         for row in index.consts(f.lean_hash()) {
             let c = consts.get(row).map_err(|x| e(&x))?;
-            if name_is(tt, c.name, f)? {
+            if tt.is_name(c.name, f).map_err(|x| e(&x))? {
                 return Ok(Some(c.module));
             }
         }
@@ -186,7 +187,8 @@ impl PackSrc {
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         let (tt, _) = self.views()?;
-        let name = |i| name_at(tt, consts.get(i).map_err(|x| e(&x))?.name).map_err(|x| e(&x));
+        let name = |i| Ok(tt.kept_name(consts.get(i)?.name)?.into());
+        let name = |i| name(i).map_err(|x: slean_pack::raw::Error| e(&x));
         (part.consts.0..part.consts.1).map(name).collect()
     }
 
@@ -205,18 +207,20 @@ impl PackSrc {
         let mut found = Vec::new();
         for row in index.consts(c.lean_hash()) {
             let k = consts.get(row).map_err(|x| e(&x))?;
-            if k.kind != slean_pack::format::const_kind::CTOR || !name_is(tt, k.name, c)? {
+            if k.kind != slean_pack::format::const_kind::CTOR
+                || !tt.is_name(k.name, c).map_err(|x| e(&x))?
+            {
                 continue;
             }
             // (its `extra` row: its type, which the same module declares, …)
             let ty = match values.get(k.extra).and_then(|x| x.field(0)) {
-                Ok(Ref::Name(ty)) => name_at(tt, ty).map_err(|x| e(&x))?,
+                Ok(Ref::Name(ty)) => tt.kept_name(ty).map_err(|x| e(&x))?,
                 Ok(r) => return Err(e(&format!("a constructor's type {r:?}"))),
                 Err(x) => return Err(e(&x)),
             };
             for row in index.consts(ty.lean_hash()) {
                 let t = consts.get(row).map_err(|x| e(&x))?;
-                if t.module == k.module && name_is(tt, t.name, &ty)? {
+                if t.module == k.module && tt.is_name(t.name, &ty).map_err(|x| e(&x))? {
                     let all = self.constructors_of(&t)?;
                     let is = |(name, is)| Some((k.module, is)).filter(|_| name == *c);
                     found.extend(all.into_iter().filter_map(is));
@@ -260,7 +264,7 @@ impl PackSrc {
         };
         let ctors = ctors.map_err(|e| wrong(&e))?;
         let name = |i| match ctors.field(i) {
-            Ok(Ref::Name(c)) => name_at(tt, c).map_err(|e| wrong(&e)),
+            Ok(Ref::Name(c)) => tt.kept_name(c).map(Name::from).map_err(|e| wrong(&e)),
             Ok(r) => Err(wrong(&format!("a constructor {r:?}"))),
             Err(e) => Err(wrong(&e)),
         };
@@ -284,7 +288,7 @@ impl PackSrc {
         let main = Name::from(name!("main"));
         for i in part.consts.0..part.consts.1 {
             let c = consts.get(i).map_err(|x| e(&x))?;
-            if !name_is(tt, c.name, &main)? {
+            if !tt.is_name(c.name, &main).map_err(|x| e(&x))? {
                 continue;
             }
             let mut ty = tt.expr(c.ty).map_err(|x| e(&x))?;
@@ -294,81 +298,13 @@ impl PackSrc {
             if let ExprView::App(_, arg) = ty
                 && let ExprView::Const(n, _) = tt.expr(arg.0).map_err(|x| e(&x))?
             {
-                return name_is(tt, n.0, &Name::from(name!("UInt32"))).map(Some);
+                let returns = tt.is_name(n.0, &name!("UInt32").into());
+                return returns.map(Some).map_err(|x| e(&x));
             }
             return Ok(Some(false));
         }
         Ok(None)
     }
-}
-
-/// The pack's name `id`.
-pub(crate) fn name_at(
-    tt: &TermTables<'_>,
-    mut id: u32,
-) -> std::result::Result<Name, slean_pack::raw::Error> {
-    let mut comps = Vec::new();
-    while let Some((prefix, part)) = last_part(tt, id)? {
-        comps.push(part);
-        id = prefix;
-    }
-    comps.reverse();
-    Ok(Name::from_comps(comps))
-}
-
-/// The last part of the pack's name `id`, and the name before it: none for the empty one.
-fn last_part(
-    tt: &TermTables<'_>,
-    id: u32,
-) -> std::result::Result<Option<(u32, Comp)>, slean_pack::raw::Error> {
-    Ok(match tt.name(id)?.view() {
-        NameView::Anonymous => None,
-        NameView::Str(p, s) => Some((p.0, Comp::Str(tt.str(s.0)?.into()))),
-        NameView::Num(p, NameNumber::Small(n)) => Some((p.0, Comp::Num(n))),
-        NameView::Num(p, NameNumber::Big(digits)) => {
-            Some((p.0, Comp::of(long_number(tt.str(digits.0)?)?)))
-        }
-    })
-}
-
-/// The number with these digits, one of 2^64 or more of a pack's name.
-fn long_number(digits: &str) -> std::result::Result<Natural, slean_pack::raw::Error> {
-    Natural::from_decimal(digits.as_bytes())
-        .ok_or_else(|| slean_pack::raw::Error::Header(format!("a name's number {digits:?}")))
-}
-
-/// Whether the pack's name `id` is `m`, compared component by component from the last.
-pub(crate) fn name_is(
-    tt: &TermTables<'_>,
-    mut id: u32,
-    m: &Name,
-) -> std::result::Result<bool, String> {
-    for c in m.comps().iter().rev() {
-        let n = tt.name(id).map_err(|e| e.to_string())?;
-        let same = match (n.view(), c) {
-            (NameView::Str(p, s), Comp::Str(want)) => {
-                id = p.0;
-                tt.str(s.0).map_err(|e| e.to_string())? == &**want
-            }
-            (NameView::Num(p, NameNumber::Small(k)), Comp::Num(want)) => {
-                id = p.0;
-                k == *want
-            }
-            (NameView::Num(p, NameNumber::Big(digits)), Comp::Long(want)) => {
-                id = p.0;
-                let digits = tt.str(digits.0).map_err(|e| e.to_string())?;
-                long_number(digits).map_err(|e| e.to_string())? == **want
-            }
-            _ => false,
-        };
-        if !same {
-            return Ok(false);
-        }
-    }
-    Ok(matches!(
-        tt.name(id).map_err(|e| e.to_string())?.view(),
-        NameView::Anonymous
-    ))
 }
 
 /// spec 015 FR40: the function `d` as stock Lean runs it: one of its own library's, which `leans` says, as C, any
@@ -399,7 +335,7 @@ pub fn pack_decl_code(
 ) -> std::result::Result<Option<crate::code::Code>, String> {
     let (tt, values) = src.views()?;
     let named = matches!(values.get(d).and_then(|v| v.field(0)),
-        Ok(Ref::Name(n)) if name_is(tt, n, &name)?);
+        Ok(Ref::Name(n)) if tt.is_name(n, &name).map_err(|e| e.to_string())?);
     if !named {
         return Ok(None);
     }
@@ -460,7 +396,7 @@ impl<'a> PackObj<'a> {
         self.values.get(id).map_err(|e| DecodeError(e.to_string()))
     }
 
-    /// `Name.hash` of the name object this is (1723 for `anonymous`).
+    /// `Name.hash` of the name object this is.
     pub fn name_obj_hash(self) -> Result<u64> {
         match self.r {
             Ref::Name(id) => Ok(self
@@ -468,7 +404,7 @@ impl<'a> PackObj<'a> {
                 .name(id)
                 .map_err(|e| DecodeError(e.to_string()))?
                 .hash()),
-            Ref::Scalar(0) => Ok(1723),
+            Ref::Scalar(0) => Ok(slean_base::names::ANONYMOUS_HASH),
             _ => bad("expected a name"),
         }
     }
@@ -495,12 +431,15 @@ impl View for PackObj<'_> {
         let Ref::Name(row) = self.r else {
             return Keeper::Nothing;
         };
-        let rows = self.tt.n_names.div_ceil(16) as usize;
-        let names = self.src.names.get_or_init(|| Slots::below(rows));
-        let Some(sixteen) = names.slot(row / 16) else {
+        let row = row as usize;
+        let all =
+            std::iter::repeat_with(OnceLock::new).take(self.tt.n_names.div_ceil(4096) as usize);
+        let names = self.src.names.get_or_init(|| all.collect());
+        let Some(many) = names.get(row / 4096) else {
             return Keeper::Nothing;
         };
-        Keeper::Place(&sixteen.get_or_init(Default::default)[row as usize % 16])
+        let many = many.get_or_init(|| Box::new([const { OnceLock::new() }; 256]));
+        Keeper::Place(&many[row / 16 % 256].get_or_init(Default::default)[row % 16])
     }
     fn tag(self) -> Result<u8> {
         match self.r {
@@ -555,6 +494,7 @@ impl View for PackObj<'_> {
                 (NameView::Str(p, _) | NameView::Num(p, _), 0) => Ok(self.with(Ref::Name(p.0))),
                 (NameView::Str(_, s), 1) => Ok(self.with(Ref::Str(s.0))),
                 (NameView::Num(_, NameNumber::Small(k)), 1) => Ok(self.with(Ref::Scalar(k))),
+                // (a longer number has no row of its own: [`View::with_last_part`])
                 _ => bad(format!("field {i} of a name")),
             },
             _ => bad("expected a constructor object"),
@@ -574,18 +514,23 @@ impl View for PackObj<'_> {
             .copied()
             .ok_or_else(|| DecodeError("scalar offset past the object".into()))
     }
-    fn string(self) -> Result<String> {
+    fn with_str<R>(self, f: impl FnOnce(&str) -> R) -> Result<R> {
         match self.r {
-            Ref::Str(id) => Ok(self
-                .tt
-                .str(id)
-                .map_err(|e| DecodeError(e.to_string()))?
-                .to_owned()),
+            Ref::Str(id) => (self.tt.str(id).map(f)).map_err(|e| DecodeError(e.to_string())),
             _ => bad("expected a string object"),
         }
     }
-    fn str_eq(self, s: &str) -> bool {
-        matches!(self.r, Ref::Str(id) if self.tt.str(id).is_ok_and(|x| x == s))
+    fn with_last_part<R>(self, f: impl FnOnce(Part<'_>) -> R) -> Result<R> {
+        let Ref::Name(id) = self.r else {
+            return last_part_by_fields(self, f);
+        };
+        let text = |s: slean_term::StrId| self.tt.str(s.0).map_err(|e| DecodeError(e.to_string()));
+        Ok(f(match self.name(id)? {
+            NameView::Str(_, s) => Part::Str(text(s)?),
+            NameView::Num(_, NameNumber::Small(n)) => Part::Num(n),
+            NameView::Num(_, NameNumber::Big(digits)) => Part::Big(text(digits)?),
+            NameView::Anonymous => return bad("the anonymous name has no parts"),
+        }))
     }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         let Ref::Nat(id) = self.r else {
@@ -600,15 +545,6 @@ impl View for PackObj<'_> {
                 u64::from_le_bytes(b)
             })
             .collect())
-    }
-    /// (In the table of the pack's names a number of 2^64 or more is its digits, which are no object.)
-    fn last_part(self) -> Result<Comp> {
-        let Ref::Name(id) = self.r else {
-            return last_part_by_fields(self);
-        };
-        let part = last_part(self.tt, id).map_err(|e| DecodeError(e.to_string()))?;
-        let part = part.map(|(_, part)| part);
-        part.ok_or_else(|| DecodeError("the empty name has no part".into()))
     }
     fn array(self) -> Result<Vec<Self>> {
         let Ref::Value(id) = self.r else {

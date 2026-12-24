@@ -81,14 +81,7 @@ pub fn recursor_info_to_string(
     info: Obj,
 ) -> Obj {
     let c = info.ctor().expect("a RecursorInfo");
-    let name = |i: usize| {
-        slean_init::core_data::init::data::to_string::name::name_to_string(
-            lean_types::init::prelude::Name::cast_ref(c.field(i)).clone(),
-            true,
-        )
-        .as_str()
-        .to_owned()
-    };
+    let name = |i: usize| lean_types::init::prelude::Name::cast_ref(c.field(i)).to_string();
     let nat = |i: usize| lean_obj::Nat::cast_ref(c.field(i)).to_string();
     let len = |i: usize| {
         let mut n = 0usize;

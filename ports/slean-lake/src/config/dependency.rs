@@ -11,6 +11,7 @@ use lean_obj::{LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Except, ExceptApi, ExceptView, Name};
+use lean_types::names;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -43,7 +44,7 @@ pub fn input_ver_to_string_q(v: Obj) -> LOption<LString> {
 
 fn unescaped_name(dep: &Obj) -> LString {
     let name = Name::cast_ref(field(dep, 0)).clone();
-    slean_init::core_data::init::data::to_string::name::name_to_string(name, false)
+    LString::new(&names::unquoted(&name))
 }
 
 /// `Lake.Dependency.dirName`: the name, unescaped.

@@ -84,12 +84,6 @@ fn decl_str(d: &Decl) -> String {
     .to_owned()
 }
 
-fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_owned()
-}
-
 fn handles(vs: &[usize]) -> LArray<lean_types::Boxed<usize>> {
     LArray::from_vec(
         vs.iter()
@@ -250,7 +244,7 @@ impl M {
         .get()
         {
             Some(d) => Ok(d.clone()),
-            None => Err(format!("unknown declaration {}", name_str(n))),
+            None => Err(format!("unknown declaration {}", n)),
         }
     }
 
@@ -716,7 +710,7 @@ impl M {
 
     /// `throwInvalidExportName n`.
     pub fn throw_invalid_export_name<T>(&self, n: &Name) -> R<T> {
-        Err(format!("invalid export name {}", name_str(n)))
+        Err(format!("invalid export name {}", n))
     }
 
     /// `toCName n`: the export name, else `_lean_main` for `main`, else the symbol stem.
@@ -1261,10 +1255,7 @@ impl M {
             Some(ExternEntryView::Opaque) => panic_m(
                 "PANIC at Lean.IR.EmitLLVM.emitExternCall Lean.Compiler.IR.EmitLLVM:685:31: unreachable code has been reached",
             ),
-            _ => Err(format!(
-                "Failed to emit extern application '{}'.",
-                name_str(f)
-            )),
+            _ => Err(format!("Failed to emit extern application '{}'.", f)),
         }
     }
 
@@ -1991,11 +1982,7 @@ impl M {
             ExprView::Fap { ys, .. } => {
                 let ps = &self.main_params;
                 if ps.len() != ys.len() {
-                    return Err(format!(
-                        "Invalid tail call. f:'{}' v:'{}'",
-                        name_str(f),
-                        expr_str(v)
-                    ));
+                    return Err(format!("Invalid tail call. f:'{}' v:'{}'", f, expr_str(v)));
                 }
                 let mut args = Vec::new();
                 for y in ys.iter() {
@@ -2202,7 +2189,7 @@ impl M {
                 AltView::Ctor { info, b } => {
                     let destbb = self.builder_append_basic_block(
                         builder,
-                        &format!("case_{ty}_{}_{}", name_str(info.name()), info.cidx()),
+                        &format!("case_{ty}_{}_{}", info.name(), info.cidx()),
                     );
                     llvm::add_case(
                         c,
@@ -2577,7 +2564,7 @@ impl M {
         let c = self.llvmctx;
         let env = self.get_env();
         let dname = crate::compiler_ir::compiler::ir::basic::decl_name(d);
-        let dn = name_str(&dname);
+        let dn = dname.to_string();
         let result_type = crate::compiler_ir::compiler::ir::basic::decl_result_type(d);
         if crate::compiler_ir::compiler::init_attr::is_io_unit_init_fn(env.clone(), dname.clone()) {
             let world = self.call_lean_io_mk_world(builder);
@@ -3077,7 +3064,7 @@ impl M {
             &pkg,
             self.const_int8(1),
             world,
-            &format!("{}_init_out", name_str(&mod_name)),
+            &format!("{}_init_out", mod_name),
         );
         llvm::build_store(c, builder, resv, res);
         self.call_lean_set_panic_messages(
@@ -3285,7 +3272,7 @@ pub fn emit_llvm(env: LeanEnvironment, mod_name: Name, filepath: LString) -> Res
     use lean_types::init::system::io_error::ErrorApi as _;
     llvm::initialize_target_info();
     let llvmctx = llvm::create_context();
-    let module = llvm::create_module(llvmctx, &LString::new(&name_str(&mod_name)));
+    let module = llvm::create_module(llvmctx, &LString::new(&mod_name.to_string()));
     let mut m = M {
         llvmctx,
         env,

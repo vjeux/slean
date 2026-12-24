@@ -12,10 +12,6 @@ use lean_types::lean::environment::{
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::lean::setup::ImportApi;
 
-fn name_eq(a: &Name, b: &Name) -> bool {
-    lean_types::externs::init::prelude::name_beq(a, b)
-}
-
 /// `Environment.importPath env imported`: the modules between `imported` and the current module
 /// on an import chain (both excluded).
 #[lean_obj::lean_export("Lean.Environment.importPath", boxed)]
@@ -34,7 +30,7 @@ pub fn environment_import_path(env: &LeanEnvironment, imported: Name) -> LArray<
             if mod_data[i]
                 .imports()
                 .iter()
-                .any(|imp| name_eq(imp.module(), &target))
+                .any(|imp| *imp.module() == target)
             {
                 // `modNames[i]!`
                 let n = mod_names
@@ -344,7 +340,7 @@ pub fn elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResul
         let cond = if d.is_decl() {
             crate::env::environment::contains(env.clone(), d.given_name().clone(), true)
         } else {
-            all_mods.iter().any(|n| name_eq(n, d.given_name()))
+            all_mods.iter().any(|n| n == d.given_name())
         };
         let outcome = if cond { check() } else { cross() };
         all_exist = all_exist && cond;

@@ -194,10 +194,7 @@ fn match_loop<M: KeyObjects, V: Value>(
     };
     match discr_trie_view(&c) {
         TrieView::Chain { key, child } => {
-            // (Under a star Lean works the key out all the same, which can take names, throw, and save values.)
-            if is_star(key) && m.leaves_out_key(e) {
-                return match_loop(m, todo, child, result);
-            }
+            // (Under a star, too, though nobody reads it there: that can take names, throw, unfold and save values.)
             let (k, e) = lookup_key(m, e, false, true)?;
             if is_star(key) {
                 match_loop(m, todo, child, result)

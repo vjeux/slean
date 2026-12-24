@@ -13,7 +13,7 @@
 
 use crate::env::pack_read::Parts;
 use lean_types::Prod;
-use lean_types::init::prelude::{Name, NameView};
+use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
@@ -104,12 +104,11 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
 pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
     // spec 035 FR22: a package pack
     if crate::env::pack_read::is_package_pack(slean) {
-        let parts = components(m).unwrap_or_default();
         let pack = crate::env::pack_read::open_pack(slean)?;
-        let row = slean_pack::held::row_of(&pack, &parts).ok_or_else(|| {
-            let name = slean_base::modname::join(&parts);
-            crate::env::module_data::user_error(&format!("{}: no module {name}", slean.display()))
-        })?;
+        let row =
+            slean_pack::held::row_of(&pack, &lean_types::names::kept(m)).ok_or_else(|| {
+                crate::env::module_data::user_error(&format!("{}: no module {m}", slean.display()))
+            })?;
         let held = Held::Package(slean.to_path_buf(), row);
         return crate::env::pack_read::read(&held, ir, limit);
     }
@@ -151,9 +150,9 @@ pub fn save_object(path: &Path, key: &Name, data: lean_obj::Obj) -> Result<(), I
     saved?;
     let files = captured.iter().map(|(p, b)| (p.clone(), b));
     let img = crate::env::module_data::image_of(files).map_err(|e| fail(e.to_string()))?;
-    let pack =
-        slean_pack::adapter::module_pack(&dotted(key).unwrap_or_default(), &img, None, vec![])
-            .map_err(|e| fail(e.to_string()))?;
+    let module = lean_types::names::kept(key);
+    let pack = slean_pack::adapter::module_pack(&module, &img, None, vec![])
+        .map_err(|e| fail(e.to_string()))?;
     slean_base::replace::replace_file(path, &pack).map_err(|e| fail(e.to_string()))
 }
 
@@ -303,32 +302,4 @@ pub fn proof_entry(key: &[u8; 32]) -> Option<Vec<u8>> {
     }
     let at = *ix.keys.get(key)?;
     ix.caches[at as usize].find(key).map(<[u8]>::to_vec)
-}
-
-/// The components of the module name `m`, unescaped (`Foo.«3d»` is `["Foo", "3d"]`): what a
-/// pack's module table records it by (spec 017 FR45; [`dotted`] joins them).
-pub(crate) fn components(m: &Name) -> Option<Vec<String>> {
-    let mut parts = Vec::new();
-    let mut n = m.clone();
-    loop {
-        let next = match n.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_owned());
-                pre.clone()
-            }
-            NameView::Num { pre, i } => {
-                parts.push(i.to_u64()?.to_string());
-                pre.clone()
-            }
-        };
-        n = next;
-    }
-    parts.reverse();
-    Some(parts)
-}
-
-/// A module name's key ([`slean_base::modname::join`] of its components: `Fc.Arxiv.«2607.27197»`).
-pub(crate) fn dotted(m: &Name) -> Option<String> {
-    components(m).map(|p| slean_base::modname::join(&p))
 }

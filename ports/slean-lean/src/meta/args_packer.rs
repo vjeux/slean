@@ -893,12 +893,7 @@ fn with_curried_decl_go<T>(
     let n = if num_funcs == 1 {
         name.clone()
     } else {
-        let s = format!(
-            "{}{}",
-            slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), true)
-                .as_str(),
-            acc.len() + 1
-        );
+        let s = format!("{}{}", name, acc.len() + 1);
         Name::str(Name::anonymous(), lean_obj::LString::new(&s))
     };
     with_local_decl_d(m, n, t.clone(), |m, x| {

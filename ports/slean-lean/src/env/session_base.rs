@@ -76,7 +76,7 @@ pub(crate) struct Start {
 /// Import statements `a` and `b` are the same statement: the module and its flags.
 fn same_import(a: &lean_types::lean::setup::Import, b: &lean_types::lean::setup::Import) -> bool {
     use lean_types::lean::setup::ImportApi as _;
-    lean_types::externs::init::prelude::name_beq(a.module(), b.module())
+    a.module() == b.module()
         && a.import_all() == b.import_all()
         && a.is_exported() == b.is_exported()
         && a.is_meta() == b.is_meta()
@@ -102,10 +102,7 @@ impl Start {
             .iter()
             .find(|n| !crate::env::module_data::same_arts(arts, self.arts.get(), n))
         {
-            return Err(format!(
-                "{}'s artifacts are other files",
-                crate::env::module_data::name_string(n)
-            ));
+            return Err(format!("{}'s artifacts are other files", n));
         }
         Ok(())
     }
@@ -146,7 +143,7 @@ impl Start {
                     if i.is_exported() { "public " } else { "" },
                     if i.is_meta() { "meta " } else { "" },
                     if i.import_all() { "all " } else { "" },
-                    crate::env::module_data::name_string(i.module())
+                    i.module()
                 )
             };
             let list = |l: &LArray<lean_types::lean::setup::Import>| {
@@ -154,7 +151,7 @@ impl Start {
             };
             return Err(format!(
                 "{}'s import statements [{}] are not the stub's [{}]",
-                crate::env::module_data::name_string(&stub),
+                stub,
                 list(have),
                 list(want)
             ));
@@ -497,7 +494,7 @@ pub fn registries() -> Registries {
     Registries {
         names: crate::env::environment::registered_extensions()
             .iter()
-            .map(|e| crate::env::module_data::name_string(&lean_types::compat::env_ext_name(e)))
+            .map(|e| lean_types::compat::env_ext_name(&e).to_string())
             .collect(),
         persistent: crate::env::module_data::persistent_env_extensions()
             .iter()
@@ -795,11 +792,7 @@ pub fn offer(key: Digest, env: LeanEnvironment) -> LeanEnvironment {
             .iter()
             .map(|b| lean_types::compat::env_header_module_names(&header(b.env.get())))
             .filter(|bn| {
-                bn.len() <= names.len()
-                    && bn
-                        .iter()
-                        .zip(names.iter())
-                        .all(|(a, n)| lean_types::externs::init::prelude::name_beq(a, n))
+                bn.len() <= names.len() && bn.iter().zip(names.iter()).all(|(a, n)| a == n)
             })
             .map(|bn| bn.len())
             .max()
@@ -1253,15 +1246,15 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
             .iter()
             .zip(names.iter())
             .enumerate()
-            .find(|(_, (a, n))| !lean_types::externs::init::prelude::name_beq(a, n))
+            .find(|(_, (a, n))| a != n)
         {
             // spec 044 FR26: why a pinned base, made for this module, does not serve it
             if b.pinned.is_some() {
                 slean_base::logln!(
                     "env-loader",
                     "pinned base {nb}: module {k} is {} where the import has {}{}",
-                    crate::env::module_data::name_string(a),
-                    crate::env::module_data::name_string(n),
+                    a.to_string(),
+                    n.to_string(),
                     importer()
                 );
             }
@@ -1306,7 +1299,7 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
                         (fb != fi).then(|| {
                             format!(
                                 "module {j} ({}) as (all, public, meta, data, IR phases) {fb:?} in the base, {fi:?} in the import",
-                                crate::env::module_data::name_string(n)
+                                n
                             )
                         })
                     });

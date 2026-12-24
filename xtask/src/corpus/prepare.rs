@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Bumped when what a prepared tree holds changes.
-pub const PREPARE_VERSION: u64 = 1;
+pub const PREPARE_VERSION: u64 = 2;
 
 /// Copies `src` to `dest` (which must not exist) copy-on-write where the file system can
 /// (`cp --reflink=auto`: btrfs and XFS share the blocks until either side writes).
@@ -279,18 +279,12 @@ pub fn retarget_mathlib(ws: &Path, rev: &str, reference: &Path) -> Result<(), St
     std::fs::write(&path, text + "\n").map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Removes Lake's compiled configurations (`.lake/lakefile.olean` and the files beside it) of
-/// the workspace and its packages, so that each side elaborates them itself. Returns how many.
+/// Removes Lake's compiled configurations (what's in a `.lake/config`) of the workspace and its packages, so that each side
+/// elaborates them itself, and says what they warn of. Returns how many files.
 pub fn remove_compiled_configs(tree: &Path) -> Result<usize, String> {
     let mut n = 0;
     for (rel, _) in compare::listing(tree)? {
-        let p = Path::new(&rel);
-        let in_lake_dir = p
-            .parent()
-            .and_then(|d| d.file_name())
-            .is_some_and(|d| d == ".lake");
-        let name = p.file_name().unwrap_or_default().to_string_lossy();
-        if in_lake_dir && name.starts_with("lakefile.") {
+        if format!("/{rel}").contains("/.lake/config/") {
             std::fs::remove_file(tree.join(&rel)).map_err(|e| format!("{rel}: {e}"))?;
             n += 1;
         }
@@ -1073,6 +1067,41 @@ mod tests {
         assert_eq!(r.program, Path::new("/r/bin/lake"));
     }
 
+    /// spec 040 FR65: after what `prepare` does, stock Lake warns of a `lakefile.lean` as in a build from nothing, the
+    /// workspace's own and a package's: it says so only while it elaborates the file.
+    #[test]
+    fn a_prepared_tree_s_configurations_are_elaborated() {
+        let Some(lean) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let d = std::env::temp_dir().join(format!("slean-corpus-configs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("dep")).unwrap();
+        let package = |name: &str, more: &str| {
+            let open = "import Lake\nopen Lake DSL\n";
+            format!("{open}package {name} where\n  supportInterpreter := true\n{more}")
+        };
+        let ws = package(
+            "p",
+            "require dep from \"dep\"\n@[default_target] lean_lib A\n",
+        );
+        std::fs::write(d.join("lakefile.lean"), ws).unwrap();
+        std::fs::write(d.join("dep/lakefile.lean"), package("dep", "lean_lib D\n")).unwrap();
+        std::fs::write(d.join("dep/D.lean"), "def d := 1\n").unwrap();
+        std::fs::write(d.join("A.lean"), "import D\ndef a := d\n").unwrap();
+        let lake = |args: &[&str]| {
+            let mut c = toolchain::users_command(lean.join("bin/lake"));
+            let out = c.args(args).current_dir(&d).output().expect("stock Lake");
+            let said = String::from_utf8_lossy(&out.stderr) + String::from_utf8_lossy(&out.stdout);
+            assert!(out.status.success(), "{said}");
+            said.matches("supportInterpreter").count()
+        };
+        assert_eq!(lake(&["env", "true"]), 2);
+        assert!(remove_compiled_configs(&d).unwrap() > 0);
+        assert_eq!(lake(&["build"]), 2);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// spec 040 FR65: preparing removes Lake's compiled configurations and a slice's module
     /// outputs, nothing else.
     #[test]
@@ -1085,12 +1114,10 @@ mod tests {
             std::fs::write(lib.join(f), "x").unwrap();
         }
         std::fs::create_dir_all(lib.join("Basic")).unwrap();
-        std::fs::write(d.join(".lake/lakefile.olean"), "x").unwrap();
-        std::fs::write(
-            d.join(".lake/packages/mathlib/.lake/lakefile.olean.trace"),
-            "x",
-        )
-        .unwrap();
+        for at in [".lake/config/0", ".lake/packages/mathlib/.lake/config/3"] {
+            std::fs::create_dir_all(d.join(at)).unwrap();
+            std::fs::write(d.join(at).join("lakefile.olean"), "x").unwrap();
+        }
         std::fs::write(d.join("lakefile.lean"), "x").unwrap();
         assert_eq!(remove_module_outputs(&d, "Mathlib.Order.Basic").unwrap(), 3);
         assert!(lib.join("BasicX.olean").is_file() && lib.join("Basic").is_dir());

@@ -363,7 +363,7 @@ pub fn proj_ctor_proc(
     else {
         return Ok(rfl());
     };
-    if !lean_types::externs::init::prelude::name_beq(sname, info.ctor_name()) {
+    if sname != info.ctor_name() {
         return Ok(rfl());
     }
     let Some(ctor_arity) = ctors.get(sname) else {
@@ -430,9 +430,7 @@ fn unit_arm(ty: &Expr) -> Option<(Expr, Name)> {
     let ExprView::Const { decl_name, us } = dom.view() else {
         return None;
     };
-    if !lean_types::externs::init::prelude::name_beq(decl_name, UNIT.get())
-        || us.iter().next().is_some()
-    {
+    if decl_name != UNIT.get() || us.iter().next().is_some() {
         return None;
     }
     let ExprView::App { r#fn, arg } = body.view() else {
@@ -511,7 +509,7 @@ pub fn is_supported_match(
         if !matches!(u.view(), lean_types::lean::level::LevelView::Param { .. }) {
             return Ok(None);
         }
-        if !lean_types::externs::init::prelude::name_beq(dom_type_name, &discr_type_name) {
+        if *dom_type_name != discr_type_name {
             return Ok(None);
         }
         if !is_motive_app(&a, &motive, &discr) {

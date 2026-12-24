@@ -18,13 +18,6 @@ use std::collections::{HashMap, HashSet};
 
 type R<T> = Result<T, Exception>;
 
-fn name_hash(n: &Name) -> u64 {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(n.as_obj())
-}
-fn name_beq(a: &Name, b: &Name) -> bool {
-    <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
-
 /// `State`: the fold's visited expressions (by pointer, kept alive as `PtrSet` keeps them) and
 /// visited constants.
 #[derive(Default)]
@@ -121,8 +114,8 @@ fn visit(m: &mut MetaM<'_>, st: &mut State, f: &mut Callback<'_>, e: Expr, acc: 
         ExprView::Proj { r#struct, .. } => visit(m, st, f, r#struct.clone(), acc),
         ExprView::Const { decl_name, .. } => {
             let c = decl_name.clone();
-            let bucket = st.visited_consts.entry(name_hash(&c)).or_default();
-            if bucket.iter().any(|d| name_beq(d, &c)) {
+            let bucket = st.visited_consts.entry(c.hash()).or_default();
+            if bucket.iter().any(|d| *d == c) {
                 return Ok(acc);
             }
             bucket.push(c.clone());
@@ -396,7 +389,7 @@ pub fn is_denied_premise(
     name: Name,
     allow_private: bool,
 ) -> bool {
-    if name_beq(&name, &lean_name!("sorryAx")) {
+    if name == lean_name!("sorryAx") {
         return true;
     }
     if crate::data::data::name::is_internal_detail(name.clone())

@@ -13,7 +13,8 @@ use lean_types::lean::parser::extension::{
     AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi,
 };
 
-use slean_lean::core::rt::names::{Component as P, name_parts as name};
+use lean_types::names;
+use slean_base::name;
 
 /// `_private.Lean.Parser.Syntax.0.Lean.Parser.initFn._@.Lean.Parser.Syntax.3213497322._hygCtx._hyg.2`
 #[lean_obj::lean_export(
@@ -23,49 +24,19 @@ use slean_lean::core::rt::names::{Component as P, name_parts as name};
 )]
 pub fn init_fn_3213497322_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
-        name(&[P::S("builtin_syntax_parser")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("Category"), P::S("stx")]),
+        names::of(name!("builtin_syntax_parser")),
+        names::of(name!("Lean.Parser.Category.stx")),
         lean_types::lean::parser::basic::LeadingIdentBehavior::Both,
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Syntax"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Syntax"),
-            P::N(3213497322),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!(
+            "_private.Lean.Parser.Syntax.0.Lean.Parser.initFn.«_@».Lean.Parser.Syntax.3213497322._hygCtx._hyg.2"
+        )),
     )?;
     crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
-        name(&[P::S("stx_parser")]),
-        name(&[P::S("stx")]),
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Syntax"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Syntax"),
-            P::N(3213497322),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!("stx_parser")),
+        names::of(name!("stx")),
+        names::of(name!(
+            "_private.Lean.Parser.Syntax.0.Lean.Parser.initFn.«_@».Lean.Parser.Syntax.3213497322._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }
@@ -78,49 +49,19 @@ pub fn init_fn_3213497322_2() -> Result<(), lean_types::init::system::io_error::
 )]
 pub fn init_fn_1451715088_2() -> Result<(), lean_types::init::system::io_error::Error> {
     crate::parser::safe::extension::register_builtin_parser_attribute(
-        name(&[P::S("builtin_prec_parser")]),
-        name(&[P::S("Lean"), P::S("Parser"), P::S("Category"), P::S("prec")]),
+        names::of(name!("builtin_prec_parser")),
+        names::of(name!("Lean.Parser.Category.prec")),
         lean_types::lean::parser::basic::LeadingIdentBehavior::Both,
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Syntax"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Syntax"),
-            P::N(1451715088),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!(
+            "_private.Lean.Parser.Syntax.0.Lean.Parser.initFn.«_@».Lean.Parser.Syntax.1451715088._hygCtx._hyg.2"
+        )),
     )?;
     crate::parser::safe::extension::register_builtin_dynamic_parser_attribute(
-        name(&[P::S("prec_parser")]),
-        name(&[P::S("prec")]),
-        name(&[
-            P::S("_private"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Syntax"),
-            P::N(0),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("initFn"),
-            P::S("_@"),
-            P::S("Lean"),
-            P::S("Parser"),
-            P::S("Syntax"),
-            P::N(1451715088),
-            P::S("_hygCtx"),
-            P::S("_hyg"),
-            P::N(2),
-        ]),
+        names::of(name!("prec_parser")),
+        names::of(name!("prec")),
+        names::of(name!(
+            "_private.Lean.Parser.Syntax.0.Lean.Parser.initFn.«_@».Lean.Parser.Syntax.1451715088._hygCtx._hyg.2"
+        )),
     )?;
     Ok(())
 }

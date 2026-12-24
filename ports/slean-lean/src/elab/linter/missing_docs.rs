@@ -68,12 +68,6 @@ fn is_none(stx: &Syntax) -> bool {
     }
 }
 
-fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
-}
-
 fn text(s: &str) -> MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     crate::data::vocab::message::message_of_format(Format::text(LString::new(s)))
@@ -142,33 +136,25 @@ pub fn lint_empty(m: &mut CommandM<'_>, stx: Syntax, msg: &str) -> R<()> {
 
 /// `lintNamed stx msg`.
 pub fn lint_named(m: &mut CommandM<'_>, stx: Syntax, msg: &str) -> R<()> {
-    let s = format!("{msg} {}", name_str(&get_id(&stx)));
+    let s = format!("{msg} {}", get_id(&stx));
     lint(m, stx, &s)
 }
 
 /// `lintEmptyNamed stx msg`.
 pub fn lint_empty_named(m: &mut CommandM<'_>, stx: Syntax, msg: &str) -> R<()> {
-    let s = format!("{msg} {}", name_str(&get_id(&stx)));
+    let s = format!("{msg} {}", get_id(&stx));
     lint_empty(m, stx, &s)
 }
 
 /// `lintField parent stx msg` (also `lintStructField`).
 pub fn lint_field(m: &mut CommandM<'_>, parent: &Syntax, stx: Syntax, msg: &str) -> R<()> {
-    let s = format!(
-        "{msg} {}.{}",
-        name_str(&get_id(parent)),
-        name_str(&get_id(&stx))
-    );
+    let s = format!("{msg} {}.{}", get_id(parent), get_id(&stx));
     lint(m, stx, &s)
 }
 
 /// `lintEmptyField parent stx msg`.
 pub fn lint_empty_field(m: &mut CommandM<'_>, parent: &Syntax, stx: Syntax, msg: &str) -> R<()> {
-    let s = format!(
-        "{msg} {}.{}",
-        name_str(&get_id(parent)),
-        name_str(&get_id(&stx))
-    );
+    let s = format!("{msg} {}.{}", get_id(parent), get_id(&stx));
     lint_empty(m, stx, &s)
 }
 

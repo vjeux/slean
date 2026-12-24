@@ -273,7 +273,7 @@ fn what_may_have_broken_the_process_ends_it() {
             (
                 "read-only",
                 "signal: 11",
-                "What is read of an .olean file is read-only",
+                "What is read of a module's file is read-only",
             ),
             ("c-abort", "signal: 6", ""),
             (

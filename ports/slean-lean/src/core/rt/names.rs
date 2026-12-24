@@ -4,7 +4,7 @@
 
 use super::views::*;
 
-pub use crate::data::names::{Component, name, name_fresh, name_parts};
+pub use crate::data::names::{name, name_fresh};
 
 /// The name of a hygienic `initFn` (a `builtin_initialize` block's, or an option's):
 /// `_private.<module>.0.<name>._@.<module>.<ctx>._hygCtx._hyg.<hyg>`, multi-threaded, as the

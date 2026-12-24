@@ -1,7 +1,5 @@
-//! spec 011 FR32: a thread's writes to reference cells, watched while a module's initializers run
-//! ([`watching_writes`]): whether they wrote a cell they did not create, which leaves state in the
-//! process that an import without the module would see. While no thread watches, a write or a
-//! creation costs one relaxed load.
+//! spec 015 FR101: whose reference cells, and other objects with a state, a module's initializers write into, watched on the
+//! thread that runs them ([`watching_writes`]). While no thread watches, a write or a creation costs one relaxed load.
 
 pub use crate::init_did::Did;
 use crate::lean::*;
@@ -28,12 +26,10 @@ pub(crate) fn note_create(r: *mut lean_object) {
     }
 }
 
-/// spec 011 FR32: how many threads watch their writes now ([`watching_writes`]); while none does,
-/// a write or a creation costs one more relaxed load.
+/// How many threads watch their writes now ([`watching_writes`]).
 static WATCHING: AtomicUsize = AtomicUsize::new(0);
 
-/// spec 011 FR32: the cells whose writes no watch counts ([`exempt`]), by address: the registries
-/// slean scopes per import closure.
+/// The registries' cells ([`exempt`]), by address: who writes into one registers something.
 static EXEMPT: RwLock<Option<HashSet<usize>>> = RwLock::new(None);
 
 /// spec 015 FR101: the cells that initializers made ([`one_initializer`]), the bound session's or the process's.
@@ -63,10 +59,6 @@ impl Cells {
 /// A watch on a thread's writes ([`watching_writes`]).
 #[derive(Default)]
 struct Watch {
-    /// The cells the thread created during the watch (not held).
-    created: HashSet<usize>,
-    /// Whether it wrote a cell it did not create, outside [`EXEMPT`].
-    wrote: bool,
     /// What the initializer that runs now did ([`one_initializer`]).
     one: Did,
 }
@@ -87,7 +79,6 @@ fn watch_write(r: *mut lean_object) {
             w.one.registered = true;
             return;
         }
-        w.wrote |= !w.created.contains(&k);
         // (a session has the cells that were there before it, too)
         let by = |cells: &RwLock<Cells>| Cells::read(cells, |c| c.made.get(&k).copied());
         let by = CELLS.with(by).or_else(|| by(CELLS.of_process()));
@@ -106,20 +97,16 @@ fn watch_create(r: *mut lean_object) {
     let k = r as usize;
     WATCH.with(|w| {
         if let Some(w) = w.borrow_mut().as_mut() {
-            w.created.insert(k);
             let by = w.one.number;
             CELLS.with(|cells| Cells::write(cells, |c| c.made.insert(k, by)));
         }
     });
 }
 
-/// spec 011 FR32: runs `f` (a module's initializers) watching the calling thread's writes to
-/// reference cells (`ST.Ref.set`, `swap`, `take`, `modify`'s take and put, from compiled, native or
-/// interpreted code alike): `f`'s result, and whether it wrote a cell it did not create during the
-/// watch that is not [`exempt`]. Such a write leaves state in the process that an import without the
-/// module would see (a package's `IO.Ref` another module declared, Aesop's declared rule sets);
-/// cells `f` created only its own constants reach. Writes from other threads are not seen.
-pub fn watching_writes<R>(f: impl FnOnce() -> R) -> (R, bool) {
+/// spec 015 FR101: runs `f`, a module's initializers, watching which reference cells the calling thread makes and writes
+/// into (`ST.Ref.set`, `swap`, `take`, `modify`'s take and put, from compiled, native or interpreted code alike): what one of
+/// them did, [`did`] tells. Writes from other threads are not seen.
+pub fn watching_writes<R>(f: impl FnOnce() -> R) -> R {
     struct Restore;
     impl Drop for Restore {
         fn drop(&mut self) {
@@ -129,10 +116,8 @@ pub fn watching_writes<R>(f: impl FnOnce() -> R) -> (R, bool) {
     WATCHING.fetch_add(1, Ordering::Relaxed);
     let _watching = Restore;
     let _if_left = slean_base::scoped::if_left(|| drop(Restore));
-    let watch = slean_base::scoped::replace(&WATCH, Some(Watch::default()));
-    let r = f();
-    let wrote = watch.finish().is_some_and(|w| w.wrote);
-    (r, wrote)
+    let _watch = slean_base::scoped::replace(&WATCH, Some(Watch::default()));
+    f()
 }
 
 /// spec 015 FR101: runs `f`, one of the initializers of the module that the thread watches
@@ -161,9 +146,8 @@ pub fn written_by_others(by: u64) -> bool {
     CELLS.with(is) || is(CELLS.of_process())
 }
 
-/// spec 011 FR32: writes to the cell at address `cell` count in no watch ([`watching_writes`]): a
-/// registry slean scopes per import closure, which an import without the writing module does not
-/// see.
+/// spec 015 FR101: the cell at the address `cell` is a registry: an initializer that writes into it registers something
+/// ([`Did::registered`]), and changes nothing that another one made.
 pub fn exempt(cell: usize) {
     EXEMPT
         .write()

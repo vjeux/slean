@@ -272,7 +272,7 @@ impl std::fmt::Display for Import {
             if self.is_exported { "public " } else { "" },
             if self.is_meta { "meta " } else { "" },
             if self.import_all { "all " } else { "" },
-            name_string(&self.module)
+            self.module
         )
     }
 }
@@ -286,13 +286,6 @@ fn imports_string(imps: &[Import]) -> String {
             .collect::<Vec<_>>()
             .join(", ")
     )
-}
-
-/// `toString n`.
-fn name_string(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-        .as_str()
-        .to_string()
 }
 
 /// `Lake.Shake.addTransitiveImps transImps imp j impTransImps` (private): `transImps` with the
@@ -367,30 +360,8 @@ pub fn is_decl_meta_prime(env: &LeanEnvironment, decl: &Name) -> bool {
 
 // ----- The checker's state
 
-/// A name as a Rust map key (`Hashable Name`, `BEq Name`).
-#[derive(Clone)]
-pub struct NameKey(pub Name);
-
-impl PartialEq for NameKey {
-    fn eq(&self, o: &NameKey) -> bool {
-        lean_types::externs::init::prelude::name_beq(&self.0, &o.0)
-    }
-}
-
-impl Eq for NameKey {}
-
-impl std::hash::Hash for NameKey {
-    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
-        h.write_u64(
-            <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
-                self.0.as_obj(),
-            ),
-        );
-    }
-}
-
 /// `Lake.Shake.Edits`: per module, the imports to remove and to add.
-pub type Edits = HashMap<NameKey, (Vec<Import>, Vec<Import>)>;
+pub type Edits = HashMap<Name, (Vec<Import>, Vec<Import>)>;
 
 /// `Lake.Shake.Reasons`: why a dependency was added beyond constant references.
 pub type Reasons = HashMap<(usize, NeedsKind), String>;
@@ -407,7 +378,7 @@ pub struct State {
     pub preserve: Needs,
     pub edits: Edits,
     /// `reservedNames`, memoized per name (a constant of the environment with a reserved name)
-    reserved: std::cell::RefCell<HashMap<NameKey, bool>>,
+    reserved: std::cell::RefCell<HashMap<Name, bool>>,
     /// `indirectModUses`: the extension's `Std.HashMap Name (Array ModuleIdx)`
     indirect_mod_uses: Obj,
     pub mod_names: Vec<Name>,
@@ -445,7 +416,7 @@ impl State {
 
     /// `s.reservedNames.contains c`.
     fn is_reserved(&self, c: &Name) -> bool {
-        let key = NameKey(c.clone());
+        let key = c.clone();
         if let Some(b) = self.reserved.borrow().get(&key) {
             return *b;
         }
@@ -686,7 +657,7 @@ fn explanations_visit_expr(
 fn add_explanation(j: usize, k: NeedsKind, use_: &Name, def: &Name, deps: &mut Explanations) {
     let shorter = match deps.get(&(j, k)) {
         Some(Some((name2, _))) => {
-            name_string(use_).chars().count() < name_string(name2).chars().count()
+            use_.to_string().chars().count() < name2.to_string().chars().count()
         }
         _ => true,
     };
@@ -712,7 +683,7 @@ pub fn init_state_from_env(env: LeanEnvironment, indirect_mod_uses: Obj) -> Stat
 
 /// `Lake.Shake.Edits.remove ed src tgt` (private).
 pub fn edits_remove(ed: &mut Edits, src: &Name, tgt: Import) {
-    ed.entry(NameKey(src.clone()))
+    ed.entry(src.clone())
         .or_insert_with(|| (Vec::new(), Vec::new()))
         .0
         .push(tgt);
@@ -720,7 +691,7 @@ pub fn edits_remove(ed: &mut Edits, src: &Name, tgt: Import) {
 
 /// `Lake.Shake.Edits.add ed src tgt` (private).
 pub fn edits_add(ed: &mut Edits, src: &Name, tgt: Import) {
-    ed.entry(NameKey(src.clone()))
+    ed.entry(src.clone())
         .or_insert_with(|| (Vec::new(), Vec::new()))
         .1
         .push(tgt);
@@ -833,10 +804,7 @@ pub fn parse_header(src_search_path: &Obj, m: &Name) -> Result<ParsedHeader, IoE
         m.clone(),
     )?;
     let Some(path) = found.get().cloned() else {
-        return user_error(&format!(
-            "error: failed to find source file for {}",
-            name_string(m)
-        ));
+        return user_error(&format!("error: failed to find source file for {}", m));
     };
     let text = slean_init::system::init::system::io::read_file(&path)?;
     parse_header_from_string(text, path.to_string().clone())
@@ -1080,7 +1048,7 @@ pub fn visit_module(
         if args.trace {
             eprintln(&format!(
                 "Preserving `{}` because of recorded extra rev use",
-                name_string(&mod_name)
+                mod_name
             ))?;
         }
     }
@@ -1161,10 +1129,7 @@ pub fn visit_module(
                 deps = deps.union(k2, &Bitset::single(j));
                 reasons.insert(
                     (j, k2),
-                    format!(
-                        "`--keep-downstream`/extra rev use in `{}`",
-                        name_string(&s.mod_names[j])
-                    ),
+                    format!("`--keep-downstream`/extra rev use in `{}`", s.mod_names[j]),
                 );
             }
         }
@@ -1299,10 +1264,7 @@ pub fn visit_module(
                                 "* upgrading to `{imp}` because of `--keep-prefix`"
                             ))?;
                         }
-                        reasons.insert(
-                            (j, k),
-                            format!("`--keep-prefix` upgrade from `{}`", name_string(&orig)),
-                        );
+                        reasons.insert((j, k), format!("`--keep-prefix` upgrade from `{}`", orig));
                     }
                 }
                 if !mod_imports.contains(&imp) {
@@ -1401,7 +1363,7 @@ pub fn visit_module(
         .get()
         {
             Some(path) => println(&format!("{}:", path.to_string().as_str()))?,
-            None => println(&format!("{}:", name_string(&s.mod_names[i])))?,
+            None => println(&format!("{}:", s.mod_names[i]))?,
         }
     }
     if !to_remove.is_empty() {
@@ -1459,9 +1421,9 @@ pub fn visit_module(
                     n.clone(),
                     lean_types::lean::hygiene::NameSanitizerState::from_obj(st),
                 );
-                name_string(Name::cast_ref(field(&r, 0)))
+                Name::cast_ref(field(&r, 0)).to_string()
             } else {
-                name_string(n)
+                n.to_string()
             }
         };
         let run = |imp: &Import| -> Result<(), IoError> {
@@ -1722,13 +1684,13 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
     // The edits applied to the files.
     let mut count = 0;
     for (i, header) in headers.iter().enumerate() {
-        let Some((remove, add)) = s.edits.get(&NameKey(s.mod_names[i].clone())).cloned() else {
+        let Some((remove, add)) = s.edits.get(&s.mod_names[i]).cloned() else {
             continue;
         };
         let mut add = add;
         // `add.qsortOrd`, by `(!isExported, module.toString)`: `import M` and `meta import M` are equal
         slean_base::sort::qsort(&mut add, |a, b| {
-            let key = |i: &Import| (!i.is_exported, name_string(&i.module));
+            let key = |i: &Import| (!i.is_exported, i.module.to_string());
             key(a) < key(b)
         });
         let Ok(Some(h)) = header else { continue }; // not a Lean exception: an `IO` error
@@ -2086,10 +2048,7 @@ pub fn needs_kind_meta_pub() -> Obj {
 pub fn import_key_lam(imp: Obj) -> Obj {
     let c = imp.ctor().expect("an Import");
     let exported = c.u8(1) != 0;
-    let module = slean_init::core_data::init::data::to_string::name::name_to_string(
-        lean_types::init::prelude::Name::cast_ref(c.field(0)).clone(),
-        true,
-    );
+    let module = LString::new(&lean_types::init::prelude::Name::cast_ref(c.field(0)).to_string());
     Obj::new_ctor(
         0,
         [Obj::boxed(usize::from(!exported)), module.into_obj()],

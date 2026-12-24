@@ -68,7 +68,7 @@ fn go(m: &mut CoreM<'_>, s: &mut State, names: &[Name]) -> Result<(), Exception>
                 8,
                 &format!(
                     "collectUsedDecls: could not find declaration or signature for '{}'",
-                    crate::compiler_ir::compiler::old::name_to_string(name)
+                    name
                 ),
             );
         }

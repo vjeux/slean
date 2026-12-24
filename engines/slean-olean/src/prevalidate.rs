@@ -19,7 +19,7 @@
 //! walk ends, a module missing included, so do they ([`end`]): what the import leaves of its files is
 //! the program's to change (spec 003 FR17).
 
-use crate::closure::ModName;
+use slean_base::names::Name;
 use slean_base::part::Part;
 use slean_base::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -30,7 +30,7 @@ pub type Validator = fn(&[&str]) -> Result<(), String>;
 
 static VALIDATOR: OnceLock<Validator> = OnceLock::new();
 /// Where an import's walk finds the first of a module's `.olean` files ([`set_finder`]).
-type Finder = dyn Fn(&ModName) -> Option<std::path::PathBuf> + Send + Sync;
+type Finder = dyn Fn(&Name) -> Option<std::path::PathBuf> + Send + Sync;
 static WALKS: AtomicU64 = AtomicU64::new(0);
 
 /// spec 017 FR28: how the import walk under way finds the files of a module (made once a walk, for the first that comes, until
@@ -38,7 +38,7 @@ static WALKS: AtomicU64 = AtomicU64::new(0);
 /// validated ahead of the walk rather than the modules of each module the walk has read.
 pub fn set_finder<F>(finder: impl FnOnce() -> F)
 where
-    F: Fn(&ModName) -> Option<std::path::PathBuf> + Send + Sync + 'static,
+    F: Fn(&Name) -> Option<std::path::PathBuf> + Send + Sync + 'static,
 {
     let mut s = lock(queue());
     if s.finder.is_none() {
@@ -49,7 +49,7 @@ where
 /// The modules that the module of `olean` imports. The file is read with the decoder, whose every access is bounds
 /// checked: one not validated yet gives no imports when malformed, and the walk's own read of it
 /// refuses it (spec 017 FR22).
-fn imported(olean: &str) -> Vec<ModName> {
+fn imported(olean: &str) -> Vec<Name> {
     let names = || {
         let part = crate::image::Part::open(std::path::Path::new(olean)).ok()?;
         let img = crate::image::Image::from_parts(vec![part]).ok()?;
@@ -62,7 +62,7 @@ fn imported(olean: &str) -> Vec<ModName> {
 /// The chains of region files of the modules the module of `olean` imports, as the walk finds
 /// them on the search path (the `.olean`, then its `.server` and `.private` parts that exist; the
 /// `.ir.sig` then the `.ir`), but for those that `known` says are known.
-pub fn imported_chains(olean: &str, known: impl Fn(&ModName) -> bool) -> Vec<Vec<String>> {
+pub fn imported_chains(olean: &str, known: impl Fn(&Name) -> bool) -> Vec<Vec<String>> {
     let Some(find) = lock(queue()).finder.clone() else {
         return Vec::new();
     };
@@ -125,7 +125,7 @@ struct State {
     /// The first file of every chain queued in this process.
     seen: slean_base::hash::table::FxHashSet<String>,
     /// The modules that this walk's modules import, whose files were looked for: most are imported by many.
-    looked_for: slean_base::hash::table::FxHashSet<ModName>,
+    looked_for: slean_base::hash::table::FxHashSet<Name>,
     /// Each file of a chain still queued: its chain's first file.
     queued: slean_base::hash::table::FxHashMap<String, String>,
     /// The first files of the queued chains the import walk took itself ([`before_walk`]), which
@@ -165,7 +165,7 @@ fn lock(q: &Queue) -> slean_base::sync::MutexGuard<'_, State> {
 }
 
 /// Whether the files of the module `m` were looked for, for one that imports it; from now on they are.
-fn looked_for(m: &ModName) -> bool {
+fn looked_for(m: &Name) -> bool {
     !lock(queue()).looked_for.insert(m.clone())
 }
 
