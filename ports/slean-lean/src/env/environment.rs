@@ -1925,18 +1925,22 @@ pub fn contains_on_branch(env: &LeanEnvironment, n: &Name) -> bool {
 }
 /// `env.contains n (skipRealize := true)` where `containsOnBranch env n` answered `false` (the
 /// last test of name resolution's `containsDeclOrReserved`): that answer already covers the
-/// imported constants (`map₁`, and `map₂` once switched; it is empty before) and the current
-/// branch's own constants, so of `findAsync?`'s lookups only the nested constants of the longest
-/// prefix remain. The same answer and the same recorded read as [`contains`], without its
-/// per-name memos: name resolution asks mostly for names that do not exist, and each such miss
-/// inserted an entry, evicting (and atomically releasing) one that a later lookup would hit.
+/// imported constants (`map₁`) and the current branch's own constants, so of `findAsync?`'s lookups
+/// only the nested constants of the longest prefix and `map₂` remain. (In its second stage the map
+/// was asked for `map₂`, too; in the first one it leaves it out, and `findAsync?` doesn't.) The same
+/// answer and the same recorded read as [`contains`], without its per-name memos: name resolution
+/// asks mostly for names that do not exist, and each such miss inserted an entry, evicting (and
+/// atomically releasing) one that a later lookup would hit.
 pub(crate) fn contains_off_branch(env: &LeanEnvironment, n: &Name) -> bool {
-    let found = async_consts_find_rec(async_consts(env), n);
-    record_local(
-        env,
-        n,
-        async_read_part(found.as_ref().map(|c| c.const_info())),
-    );
+    let nested = async_consts_find_rec(async_consts(env), n);
+    let found = match &nested {
+        Some(c) => Some(c.const_info().kind()),
+        None => match find_kernel_map2(env, n) {
+            Some(Found::Kernel(c)) => Some(constant_kind_of(c)),
+            _ => None,
+        },
+    };
+    record_local(env, n, kind_read_part(found));
     found.is_some()
 }
 /// `Environment.realizationEnvContains env forConst c`.
