@@ -453,11 +453,8 @@ impl SimpHost for MetaCtx<'_> {
         let name = chk.ctx.name_obj(&chk.st, n);
         let thm = Name::str(name, lean_obj::LString::new("congr_simp"));
         if !crate::env::environment::contains_on_branch(&chk.ctx.env, &thm) {
-            // `mkCongrSimpForConst?` runs its reserved name's action here. Once run, a theorem it
-            // did not make is `none` (`inferType` throws, caught), as is one whose action threw.
-            if foreign::congr_realized(&thm) {
-                return Ok(None);
-            }
+            // `mkCongrSimpForConst?` runs its reserved name's action here. A theorem it did not make is `none`
+            // (`inferType` throws, caught), as is one whose action threw.
             foreign::realize_here(chk, &foreign::Realize::CongrSimp(thm.clone()))?;
             if !crate::env::environment::contains_on_branch(&chk.ctx.env, &thm) {
                 return Ok(None);
@@ -1259,7 +1256,6 @@ fn promote_at(
     // (the environment may have moved on).
     if !foreign::in_closure() {
         foreign::forget_eqns();
-        foreign::forget_congr_realized();
         // spec 044 FR3: a top-level call starts from nothing an unwound call left untaken
         foreign::forget_thrown();
     }

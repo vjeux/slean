@@ -523,9 +523,21 @@ pub(crate) fn process_postponed<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     may_postpone: bool,
 ) -> R<bool> {
-    if chk.ctx.mctx().num_postponed() == 0 {
+    let begin = chk.ctx.mctx().num_postponed();
+    if begin == 0 {
         return Ok(true);
     }
+    let says = |_: &mut Checker<'_, C>, _: &R<bool>| {
+        let (what, of) = ("processing #", " postponed is-def-eq level constraints");
+        Ok([Piece::Text(what), Piece::Number(begin), Piece::Text(of)])
+    };
+    trace::node_after(chk, Class::Postponed, says, |chk| {
+        process_postponed_loop(chk, may_postpone)
+    })
+}
+
+/// `processPostponed`'s `loop`, while there are some.
+fn process_postponed_loop<C: ArenaCtx>(chk: &mut Checker<'_, C>, may_postpone: bool) -> R<bool> {
     loop {
         let ps = chk.ctx.mctx_mut().take_postponed();
         let n = ps.len();
@@ -548,8 +560,12 @@ pub(crate) fn process_postponed<C: ArenaCtx>(
         let mut cfg = chk.ctx.config();
         if !may_postpone && cfg.config_univ_approx && !cfg.univ_approx.read(&*chk.ctx) {
             cfg.univ_approx = true.into();
-            return C::with_config(chk, cfg, |chk| process_postponed(chk, may_postpone));
+            return C::with_config(chk, cfg, |chk| process_postponed_loop(chk, may_postpone));
         }
+        trace::line(chk, Class::Postponed, || {
+            let none = "no progress solving pending is-def-eq level constraints";
+            [Piece::Text(none)]
+        });
         return Ok(may_postpone);
     }
 }

@@ -96,17 +96,35 @@ enum Step {
     ContextEnd,
 }
 
-/// What was traced, on Lean's terms: each step with how many metavariables the engine had made by then, and these.
+/// Which of the engine's metavariables there are when something is traced.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Then {
+    /// How many it had made.
+    made: usize,
+    /// How many of them were still there: of those made at the same place, the last one is.
+    there: usize,
+}
+
+impl Then {
+    pub(super) fn now(mctx: &slean_meta_arena::MCtx) -> Then {
+        Then {
+            made: mctx.created_mvar_indices().len(),
+            there: mctx.created_mark().mvars,
+        }
+    }
+}
+
+/// What was traced, on Lean's terms, and the metavariables that the engine made.
 #[derive(Default)]
 pub(crate) struct Traced {
-    steps: Vec<(usize, Step)>,
+    steps: Vec<(Then, Step)>,
     mvars: Vec<TraceMVar>,
     lmvars: Vec<(LevelMVarId, u64)>,
 }
 
 impl Traced {
     /// The events of a question, with the metavariables that it made.
-    pub(super) fn of(chk: &mut Checker<'_, MetaCtx<'_>>, events: Vec<(usize, Event)>) -> Traced {
+    pub(super) fn of(chk: &mut Checker<'_, MetaCtx<'_>>, events: Vec<(Then, Event)>) -> Traced {
         if events.is_empty() {
             return Traced::default();
         }
@@ -115,7 +133,7 @@ impl Traced {
             memo: FxHashMap::default(),
         };
         let steps = events.into_iter();
-        let steps = steps.map(|(made, ev)| (made, step(&mut on_lean, ev)));
+        let steps = steps.map(|(then, ev)| (then, step(&mut on_lean, ev)));
         let steps = steps.collect();
         on_lean.chk.ctx.shown_exceptions.clear();
         Traced {
@@ -129,7 +147,9 @@ impl Traced {
     pub(crate) fn of_levels(events: Vec<Event>, mut level: impl FnMut(LevelId) -> Level) -> Traced {
         let steps = events.into_iter();
         Traced {
-            steps: steps.map(|ev| (0, step(&mut level, ev))).collect(),
+            steps: steps
+                .map(|ev| (Then::default(), step(&mut level, ev)))
+                .collect(),
             ..Traced::default()
         }
     }
@@ -275,7 +295,7 @@ fn shown(on: &mut impl Shows, says: Vec<Piece>) -> Vec<Shown> {
     for piece in says {
         let made = match piece {
             Piece::Text("") => continue,
-            Piece::Text(text) => of_str(text),
+            Piece::Text(text) | Piece::Interpolated(text) => of_str(text),
             Piece::Given(text) => message::of_text(&text),
             Piece::Line => message::of_format(crate::core::rt::views::Format::line()),
             Piece::Term(e) => on.term(e).to_message_data(),
@@ -320,21 +340,15 @@ fn shown(on: &mut impl Shows, says: Vec<Piece>) -> Vec<Shown> {
                 shown.push(Shown::Thrown(on.thrown(ex), true));
                 continue;
             }
-            Piece::Several(says) => {
-                shown.extend(self::shown(on, says));
-                continue;
-            }
+            Piece::Several(says) => joined(shown_plainly(on, says)),
             Piece::Goal(vars, ty) => {
                 let vars = on_lean(on, vars);
                 shown.push(Shown::Goal(vars, on.term(ty)));
                 continue;
             }
             Piece::AsTheyAre(says) => {
-                let made = self::shown(on, says).into_iter().map(|piece| match piece {
-                    Shown::Message(made) => made,
-                    _ => unreachable!("what's shown as it is has levels only"),
-                });
-                shown.push(Shown::AsTheyAre(joined(made)));
+                let made = joined(shown_plainly(on, says));
+                shown.push(Shown::AsTheyAre(made));
                 continue;
             }
         };
@@ -346,6 +360,15 @@ fn shown(on: &mut impl Shows, says: Vec<Piece>) -> Vec<Shown> {
         }
     }
     shown
+}
+
+/// `says`, which has only terms, levels, names and text in it, as messages.
+fn shown_plainly(on: &mut impl Shows, says: Vec<Piece>) -> impl Iterator<Item = MessageData> {
+    let made = shown(on, says).into_iter();
+    made.map(|piece| match piece {
+        Shown::Message(made) => made,
+        _ => unreachable!("a piece that's made when the trace is replayed"),
+    })
 }
 
 /// `repr e.toHeadIndex`
@@ -380,7 +403,8 @@ pub(crate) struct Replay {
 }
 
 impl Replay {
-    /// The steps `t`, one by one, each where the engine's metavariables of then are declared, as they aren't afterwards.
+    /// The steps `t`, one by one, each where those of the engine's metavariables are declared that there were then: a name (`?a`)
+    /// is the last one's of these. Afterwards none is.
     pub(crate) fn run(&mut self, m: &mut MetaM<'_>, t: Traced) -> MetaResult<()> {
         let mctx = m.mctx();
         m.with_mctx(mctx, |m| self.steps(m, t))
@@ -388,16 +412,26 @@ impl Replay {
 
     fn steps(&mut self, m: &mut MetaM<'_>, t: Traced) -> MetaResult<()> {
         let question = m.lctx().clone();
+        synth_shadow::declare_lmvars(m, t.lmvars);
         let mut mvars = t.mvars.into_iter();
         let mut declared = 0;
-        synth_shadow::declare_lmvars(m, t.lmvars);
-        for (made, step) in t.steps {
-            for x in mvars.by_ref().take(made.saturating_sub(declared)) {
-                synth_shadow::declare_mvar(m, x);
+        // With none of them, with the first one, with the first two, …
+        let mut with = vec![m.mctx()];
+        for (then, step) in t.steps {
+            for x in mvars.by_ref().take(then.made.saturating_sub(declared)) {
+                with.truncate(x.place + 1);
+                let before = with.last().expect("the question's own").clone();
+                with.push(m.with_mctx(before, |m| {
+                    synth_shadow::declare_mvar(m, x);
+                    m.mctx()
+                }));
             }
-            declared = declared.max(made);
+            declared = declared.max(then.made);
+            let mctx = with[then.there].clone();
             let lctx = self.contexts.last().unwrap_or(&question).clone();
-            m.with_lctx(lctx, |m| self.step(m, &question, step))?;
+            m.with_mctx(mctx, |m| {
+                m.with_lctx(lctx, |m| self.step(m, &question, step))
+            })?;
         }
         Ok(())
     }

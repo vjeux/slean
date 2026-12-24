@@ -288,11 +288,18 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     // (`Lean.Meta.ExprDefEq`: `if numPostponed == (← getNumPostponed)`). A transient key is
     // made again from the terms instantiated now.
     if chk.ctx.mctx().num_postponed() == num_postponed {
-        let new = match r {
-            true => "cache true for ",
-            false => "cache false for ",
-        };
-        trace_pair(chk, Class::Cache, new, t, s);
+        trace::line(chk, Class::Cache, || {
+            let result = Piece::Text(if r { "true" } else { "false" });
+            let [t, is, s] = Piece::pair(t, s);
+            [
+                Piece::Text("cache "),
+                result,
+                Piece::Text(" for "),
+                t,
+                is,
+                s,
+            ]
+        });
         if permanent {
             chk.ctx.mctx_mut().def_eq_perm.insert(k, r);
         } else {
@@ -598,14 +605,19 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     let s_ok = smv && crate::is_assignable(chk, sf)?;
     trace::line(chk, Class::IsDefEq, || {
         let assignable = |yes| match yes {
-            true => Piece::Text(" [assignable]"),
-            false => Piece::Text(" [nonassignable]"),
+            true => Piece::Text("[assignable]"),
+            false => Piece::Text("[nonassignable]"),
         };
+        let space = || Piece::Text(" ");
+        let is = Piece::Text(" =?= ");
+        let (t, s) = (Piece::Term(t), Piece::Term(s));
         [
-            Piece::Term(t),
+            t,
+            space(),
             assignable(t_ok),
-            Piece::Text(" =?= "),
-            Piece::Term(s),
+            is,
+            s,
+            space(),
             assignable(s_ok),
         ]
     });

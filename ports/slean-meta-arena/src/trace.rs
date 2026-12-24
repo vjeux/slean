@@ -47,6 +47,7 @@ classes! {
     Stuck "Meta.isDefEq.stuck",
     StuckMVar "Meta.isDefEq.stuckMVar",
     Transparency "Meta.isDefEq.transparency",
+    ReduceBinOp "Meta.isDefEq.whnf.reduceBinOp",
     Delta "Meta.isDefEq.delta",
     UnfoldLeft "Meta.isDefEq.delta.unfoldLeft",
     UnfoldRight "Meta.isDefEq.delta.unfoldRight",
@@ -64,6 +65,7 @@ classes! {
     IsLevelDefEq "Meta.isLevelDefEq",
     LevelStep "Meta.isLevelDefEq.step",
     LevelStuck "Meta.isLevelDefEq.stuck",
+    Postponed "Meta.isLevelDefEq.postponed",
     Synth "Meta.synthInstance",
     Instances "Meta.synthInstance.instances",
     Apply "Meta.synthInstance.apply",
@@ -125,8 +127,10 @@ pub type Var = (u32, NameId, ExprId);
 /// A piece of what a line or a node says.
 #[derive(Clone, Debug)]
 pub enum Piece {
-    /// The text between two others.
+    /// The text between two others, or nothing where it's empty.
     Text(&'static str),
+    /// A string that's put in: a piece also where it's empty.
+    Interpolated(&'static str),
     /// One that a program gave.
     Given(String),
     /// `Format.line`
@@ -169,7 +173,7 @@ pub enum Piece {
     Thrown(Exception),
     /// The same, on lines of its own (`indentD`).
     ThrownIndented(Exception),
-    /// These, one after the other.
+    /// A message of its own, made of these.
     Several(Vec<Piece>),
     /// These, with the metavariables in them as they are (`pp.instantiateMVars` off).
     AsTheyAre(Vec<Piece>),
@@ -389,6 +393,7 @@ fn shown<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut says: Vec<Piece>) -> Vec<Pie
                 }
             }
             Piece::Text(_)
+            | Piece::Interpolated(_)
             | Piece::Given(_)
             | Piece::Line
             | Piece::Found(None)

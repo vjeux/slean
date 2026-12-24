@@ -104,14 +104,6 @@ impl Class {
                 | Class::FunInfo
         )
     }
-
-    /// What the engine notes for Meta's traces while it answers, beside where it unifies for Meta.
-    fn traced(self) -> bool {
-        matches!(
-            self,
-            Class::Synth | Class::SynthPending | Class::Instances | Class::AppBuilder
-        )
-    }
 }
 
 /// An argument of a native question on a term ([`Want::NativeTerm`]).
@@ -1141,8 +1133,8 @@ pub(super) struct MetaCtx<'a> {
     pub(crate) unfold_axioms: RefCell<Vec<NameId>>,
     /// What the question's options ask to be traced ([`traced::asked`]).
     pub(crate) traced: slean_meta_arena::trace::Asked,
-    /// What was traced in them, each event with how many metavariables the engine had made by then (spec 023 FR36, FR79).
-    pub(crate) trace: Vec<(usize, slean_meta_arena::trace::Event)>,
+    /// What was traced in them, each event with the metavariables that there were (spec 023 FR36, FR79).
+    pub(crate) trace: Vec<(traced::Then, slean_meta_arena::trace::Event)>,
     /// The exceptions that these events show, by [`slean_meta_arena::trace::Exception`]'s number.
     shown_exceptions: Vec<traced::Thrown>,
     /// How often the question panicked at a metavariable that nobody declared.
@@ -1987,8 +1979,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ev: slean_meta_arena::trace::Event,
     ) {
-        let made = chk.ctx.arena.created_mvar_indices().len();
-        chk.ctx.trace.push((made, ev));
+        let then = traced::Then::now(&chk.ctx.arena);
+        chk.ctx.trace.push((then, ev));
     }
 
     fn keep_exception(
@@ -6261,13 +6253,7 @@ fn shadow_at(
         let shared = &*shared;
         let mut ctx = new_meta_ctx(m, dec, spare_mctx, shared);
         ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m));
-        if matches!(
-            want,
-            Want::Native(_) | Want::Aux(_) | Want::Rewrite(..) | Want::KAbstract(..)
-        ) || class.traced()
-        {
-            ctx.traced = traced::asked(m);
-        }
+        ctx.traced = traced::asked(m);
         {
             // The engine's cache keys are Meta's only if its configuration is Meta's.
             use lean_types::lean::meta::basic::ConfigWithKeyApi as _;

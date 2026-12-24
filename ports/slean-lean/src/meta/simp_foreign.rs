@@ -11,10 +11,6 @@ use lean_types::lean::meta::tactic::simp::types::State as SimpState;
 thread_local! {
     /// How many closures the engine is running: their resolutions are Lean's ([`realize_here`]).
     static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
-    /// The `congr_simp` theorems whose reserved name action ran for the native simp's top-level
-    /// call, made or not (`mkCongrSimpForConst?` is `none` where it threw or made nothing),
-    /// forgotten when the next top-level call starts ([`forget_congr_realized`]).
-    static CONGR_REALIZED: std::cell::RefCell<Vec<Name>> = const { std::cell::RefCell::new(Vec::new()) };
     /// The equation theorems of what was realized for the call ([`Realize::Eqns`],
     /// [`Realize::MatchEqns`]), forgotten when the next top-level call starts ([`forget_eqns`]).
     static EQNS: std::cell::RefCell<Vec<(Realize, Option<Eqns>)>> =
@@ -56,17 +52,6 @@ fn with_rfl(
         Ok((eqn, rfl, backward))
     });
     eqns.collect()
-}
-
-/// Whether the reserved name action of `thm` (a `congr_simp` theorem) ran for this top-level
-/// call ([`CONGR_REALIZED`]).
-pub(super) fn congr_realized(thm: &Name) -> bool {
-    CONGR_REALIZED.with(|c| c.borrow().iter().any(|n| n == thm))
-}
-
-/// Forgets [`CONGR_REALIZED`]: a top-level call starts.
-pub(super) fn forget_congr_realized() {
-    CONGR_REALIZED.with(|c| c.borrow_mut().clear());
 }
 
 /// The exception a closure the run called threw ([`THROWN`]), taken: the run's caller throws it.
@@ -153,7 +138,7 @@ pub(crate) enum Realize {
 }
 
 /// Realizes `r` in `sm`, as Lean's call does at the point where the engine met it: an exception
-/// passes on, but `mkCongrSimpForConst?`'s (caught: the theorem is then `none`).
+/// passes on, but `mkCongrSimpForConst?`'s (caught and traced: the theorem is then `none`).
 pub(super) fn realize(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     r: &Realize,
@@ -168,12 +153,16 @@ pub(super) fn realize(
                     crate::meta::reserved_name_action::execute_reserved_name_action(
                         m.inner_mut(),
                         thm.clone(),
-                    )
-                    .map(drop)
+                    )?;
+                    if crate::env::environment::contains_on_branch(&m.env(), thm) {
+                        return Ok(());
+                    }
+                    // `inferType proof`, which throws.
+                    let proof = Expr::r#const(thm.clone(), lean_types::List::nil());
+                    m.infer_type(proof).map(drop)
                 },
-                |_, _| Ok(()),
+                |m, ex| crate::meta::congr_theorems::not_generated(m, thm, ex),
             )?;
-            CONGR_REALIZED.with(|c| c.borrow_mut().push(thm.clone()));
         }
         Realize::MatchEqns(matcher) => {
             use lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsApi as _;
@@ -409,7 +398,7 @@ thread_local! {
 
 slean_base::noted! {
     /// Noted before an evaluation (`slean_base::scoped`).
-    pub(crate) fn note { in_closure: cell(IN_CLOSURE), congr: stack(CONGR_REALIZED), eqns: stack(EQNS), thrown: none(THROWN), caches: stack(NESTED_CACHE) }
+    pub(crate) fn note { in_closure: cell(IN_CLOSURE), eqns: stack(EQNS), thrown: none(THROWN), caches: stack(NESTED_CACHE) }
 }
 
 /// A native call answered in `sm` added `entries` to its `Simp.State`: kept for the native run

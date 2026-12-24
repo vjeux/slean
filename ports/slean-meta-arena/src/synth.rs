@@ -1647,7 +1647,8 @@ impl Synth {
                     let ty = crate::inst_shown(chk, ty);
                     trace::line(chk, Class::Answer, || {
                         [
-                            Piece::Text("❌️ "),
+                            Piece::Text("❌️"),
+                            Piece::Text(" "),
                             Piece::Term(ty),
                             Piece::Line,
                             Piece::Text("(size: "),
@@ -2294,8 +2295,14 @@ fn assign_out_params<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId, r: Expr
     if !eq {
         trace::line(chk, Class::Synth, || {
             let differs = Piece::Text("\nis not definitionally equal to");
-            let what = Piece::Text("❌️ result type");
-            [what, Piece::Indented(rt), differs, Piece::Indented(ty)]
+            let (mark, what) = (Piece::Text("❌️"), Piece::Text(" result type"));
+            [
+                mark,
+                what,
+                Piece::Indented(rt),
+                differs,
+                Piece::Indented(ty),
+            ]
         });
     }
     Ok(eq)

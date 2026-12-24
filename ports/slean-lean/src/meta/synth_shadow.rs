@@ -1336,6 +1336,8 @@ pub(super) struct TraceMVar {
     index: u64,
     ty: Expr,
     user_name: Name,
+    /// Its place among those that there were ([`slean_meta_arena::Made`]).
+    pub(super) place: usize,
 }
 
 impl TraceMVar {
@@ -1352,6 +1354,7 @@ impl TraceMVar {
             index: made.index,
             ty: encode_trace_expr(chk, made.ty, memo),
             user_name: chk.ctx.name_obj(&chk.st, made.user_name),
+            place: made.place,
         }
     }
 }

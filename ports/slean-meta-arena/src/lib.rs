@@ -916,6 +916,8 @@ pub struct Made {
     pub ty: ExprId,
     /// `MetavarDecl.userName`: its telescope's binder's, or none.
     pub user_name: NameId,
+    /// How many of the engine's there were when it was made: the next one with this number takes its place ([`MCtx::created_mark`]).
+    pub place: usize,
 }
 
 /// `PostponedEntry`: a universe level constraint `lhs =?= rhs` the engine postponed.
@@ -1348,7 +1350,8 @@ impl ReservedLevel {
 /// write-back declares only the ones Meta would have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Created {
-    mvars: usize,
+    /// The metavariables.
+    pub mvars: usize,
     levels: usize,
 }
 
@@ -2234,13 +2237,14 @@ impl MCtx {
         let term = st.mk_mvar(n);
         let mvar_index = self.counters.mvars;
         self.counters.mvars += 1;
-        self.created.push(self.mvars.len() as u32);
         self.created_indices.push(Made {
             term,
             index: mvar_index,
             ty,
             user_name: NameId::ANONYMOUS,
+            place: self.created.len(),
         });
+        self.created.push(self.mvars.len() as u32);
         self.by_term.insert(term, self.mvars.len());
         self.mvars.push(MVarDecl {
             term,

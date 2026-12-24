@@ -121,13 +121,13 @@ fn says_origin(s: &Simp, id: ThmId) -> Piece {
     }
 }
 
-/// `ppSimpTheorem thm`
+/// `ppSimpTheorem thm`: `name ++ m!":{s.priority}" ++ perm`
 fn says_theorem(s: &Simp, thm: &SimpThm) -> Piece {
+    let priority = vec![Piece::Text(":"), Piece::Priority(thm.priority.clone())];
     Piece::Several(vec![
         says_origin(s, ThmId::Simp(thm.origin)),
-        Piece::Text(":"),
-        Piece::Priority(thm.priority.clone()),
-        Piece::Text(if thm.perm { ":perm" } else { "" }),
+        Piece::Several(priority),
+        Piece::Interpolated(if thm.perm { ":perm" } else { "" }),
     ])
 }
 
