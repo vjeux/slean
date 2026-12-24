@@ -373,13 +373,13 @@ fn check_fvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, x: ExprI
     Ok(Err(CheckFail::OutOfScope))
 }
 
-/// `findLocalDeclDependsOn` for the free variable `x` of the local context `lctx`: whether its type (or value) mentions one
-/// of `erased`, or an unassigned metavariable whose local context has one.
+/// `findLocalDeclDependsOn` for the free variable `x` of the local context `lctx`: whether its type (or value) depends on
+/// one of `on`.
 pub(crate) fn local_decl_depends_on<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     lctx: &crate::Lctx,
     x: ExprId,
-    erased: &[u32],
+    on: &[u32],
 ) -> bool {
     let Some(d) = C::local_decl_in(chk, lctx, x) else {
         return false;
@@ -388,14 +388,17 @@ pub(crate) fn local_decl_depends_on<C: ArenaCtx>(
     // and `MkBinding.collectForwardDeps`): a nondependent `let`'s value, which its declaration here
     // doesn't have, is ignored, as the binder it becomes is a `fun`/`∀`. A `do` block's join point
     // `__do_jp` is one, whose value (the continuation) mentions the block's earlier variables.
-    let mut walk: Walk = Walk::new(d.ty);
-    if let Some(v) = d.value {
-        walk.also(v);
-    }
+    depends_on(chk, d.ty, on) || d.value.is_some_and(|v| depends_on(chk, v, on))
+}
+
+/// `dependsOn e`: whether `e` mentions one of the variables with the codes `on`, or an unassigned metavariable whose local
+/// context has one.
+pub(crate) fn depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, on: &[u32]) -> bool {
+    let mut walk: Walk = Walk::new(e);
     while let Some(y) = walk.next(&chk.st, |_, n| n.has_expr_mvar() || n.has_fvar()) {
         match chk.st.expr_view(y) {
             ExprView::FVar(_) => {
-                if lctx_code(chk, y).is_some_and(|k| erased.contains(&k)) {
+                if lctx_code(chk, y).is_some_and(|k| on.contains(&k)) {
                     return true;
                 }
             }
@@ -404,7 +407,7 @@ pub(crate) fn local_decl_depends_on<C: ArenaCtx>(
                 let mctx = chk.ctx.mctx();
                 match (mctx.value(y), mctx.decl(y)) {
                     (Some(v), _) => walk.also(v),
-                    (None, Some(d)) if d.lctx.iter().any(|k| erased.contains(k)) => return true,
+                    (None, Some(d)) if d.lctx.iter().any(|k| on.contains(k)) => return true,
                     _ => {}
                 }
             }

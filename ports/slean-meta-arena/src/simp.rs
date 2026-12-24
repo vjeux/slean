@@ -19,6 +19,7 @@ use crate::app_builder::{
     self, arrow_q, eq_q, mk_app_m, mk_congr, mk_congr_arg, mk_congr_fun, mk_eq, mk_eq_nd_rec,
     mk_eq_refl, mk_eq_trans, mk_iff_of_eq, mk_of_eq_true,
 };
+use crate::congr_theorems::{CongrArgKind, CongrTheorem, congr_simp_kinds, mk_congr_simp_core};
 use crate::infer::{get_level, is_proof};
 use crate::mk_binding::{Binding, Var, mk_binding, mk_forall_fvars, mk_lambda_fvars};
 use crate::rewrite::has_binder_name_hint;
@@ -156,9 +157,8 @@ pub enum TracedOrigin {
 pub struct CongrConst {
     /// `n.congr_simp`.
     pub thm: NameId,
-    /// Its recorded argument kinds (`congrKindsExt`, as `CongrArgKind` constructor indices; none
-    /// recorded, none).
-    pub kinds: Vec<u8>,
+    /// Its recorded argument kinds (`congrKindsExt`; none recorded, none).
+    pub kinds: Vec<CongrArgKind>,
 }
 
 /// A Lean exception the engine throws where Lean's simp throws it ([`SimpHost::simp_throw`]).
@@ -375,7 +375,6 @@ pub struct SimpThm {
     pub proof: Option<ExprId>,
 }
 
-mod congr_core;
 mod contextual;
 mod have_telescope;
 pub mod simproc;
@@ -467,10 +466,6 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// environment does not have it yet; `None` where that threw or did not make it
     /// (`mkCongrSimpCore?` answers).
     fn simp_congr_simp_const(chk: &mut Checker<'_, Self>, n: NameId) -> R<Option<CongrConst>>;
-
-    /// `intro1`'s binder name in a tactic's context (`mkFreshBinderNameForTactic`): under
-    /// `tactic.hygienic`, `mkFreshUserName` takes Core's next macro scope.
-    fn simp_take_macro_scope(chk: &mut Checker<'_, Self>);
 
     /// The number of `Simprocs` in the context's array, none when the `simprocs` option is off.
     fn simproc_array_count(chk: &mut Checker<'_, Self>) -> usize;
@@ -599,9 +594,6 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// declines).
     fn simp_reduce_matcher(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<Option<ExprId>>>;
 
-    /// `isSubobjectField? env s field`: whether `field` is a subobject field of the structure `s`.
-    fn simp_is_subobject_field(chk: &mut Checker<'_, Self>, s: NameId, field: NameId) -> bool;
-
     /// `dischargeUsingAssumption? e`, then `dischargeEqnThmHypothesis? e` (Simp/Rewrite.lean), run
     /// by Lean on an equation theorem's hypothesis `e` in the context `ctx`: `Some(Some(proof))`,
     /// `Some(None)` where neither discharges it, `None` where it cannot be handed over (the call
@@ -645,9 +637,6 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
 
     /// `LocalDecl.isImplementationDetail` of the free variable `x`.
     fn is_implementation_detail_fvar(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
-
-    /// Whether `c` is a class's constructor (`getClassSubobjectMask?`).
-    fn is_class_constructor(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
 }
 
 /// `Simp.Result`
@@ -773,7 +762,7 @@ pub struct Simp {
     /// then see `dsimp` mode throughout).
     in_dsimp_ctx: bool,
     /// `congrCache`'s theorems `mkCongrSimpCore?` made, per function.
-    auto_congr: FxHashMap<ExprId, Option<std::rc::Rc<congr_core::AutoCongr>>>,
+    auto_congr: FxHashMap<ExprId, Option<std::rc::Rc<CongrTheorem>>>,
     /// The functions whose constant's `congr_simp` theorem `mkCongrSimp?` has considered, which
     /// it traces once (`congrCache`).
     congr_consts: slean_base::hash::table::FxHashSet<ExprId>,
@@ -1958,32 +1947,6 @@ fn simp_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
     Ok(Res::of(dsimp(chk, s, e)?))
 }
 
-/// `dependsOn e x` (Lean/MetavarContext.lean, on an instantiated `e`): `x` occurs in `e`, or in
-/// the local context of an unassigned metavariable of `e` (a "may dependency").
-fn depends_on<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
-    let Some(code) = crate::assign::lctx_code(chk, x) else {
-        return walk::has_fvar(&chk.st, e, x);
-    };
-    let mut walk: Walk = Walk::new(e);
-    while let Some(y) = walk.next(&chk.st, |_, n| n.has_fvar() || n.has_mvar()) {
-        match chk.st.expr_view(y) {
-            ExprView::FVar(_) if y == x => return true,
-            ExprView::MVar(_) => {
-                if chk
-                    .ctx
-                    .mctx()
-                    .decl(y)
-                    .is_some_and(|m| m.lctx.contains(&code))
-                {
-                    return true;
-                }
-            }
-            _ => {}
-        }
-    }
-    false
-}
-
 /// `simpProj e`: `reduceProj?`; else, when the projection's type is free of the structure
 /// (`withLocalDeclD `s`, `dependsOn`), the structure simplified with the proof through
 /// `Eq.ndrec` at the motive `fun s => e = s.i` (`mkEqNDRec`), if that is type correct
@@ -2005,7 +1968,8 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         let p = chk.st.mk_proj(sn, i, x);
         let pty = crate::infer::infer_type(chk, p)?;
         let pty = inst(chk, pty);
-        if depends_on(chk, pty, x) {
+        let of_x = crate::assign::lctx_code(chk, x).expect("a variable");
+        if crate::assign::depends_on(chk, pty, &[of_x]) {
             return Ok(None);
         }
         let eq = mk_eq(chk, e, p)?;
@@ -2377,115 +2341,28 @@ fn visit_fn<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
     })
 }
 
-/// A congruence theorem's argument kind (`CongrArgKind`), as `getCongrSimpKinds` gives them.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum CongrKind {
-    Fixed,
-    Eq,
-    Cast,
-    SubsingletonInst,
-}
-
-impl CongrKind {
-    /// Its `CongrArgKind` constructor index.
-    fn index(self) -> u8 {
-        match self {
-            CongrKind::Fixed => 0,
-            CongrKind::Eq => 2,
-            CongrKind::Cast => 3,
-            CongrKind::SubsingletonInst => 5,
-        }
-    }
-}
-
-/// `getClassSubobjectMask? c` (Lean/Meta/CongrTheorems.lean) of the class constructor `c`: for
-/// each parameter of its type (`forallTelescopeReducing`, annotations cleaned up) whether it is a
-/// subobject field (`isSubobjectField?` of its binder's name), the type's parameters not.
-fn class_subobject_mask<C: SimpHost>(chk: &mut Checker<'_, C>, c: NameId) -> R<Vec<bool>> {
-    let Some(info) = chk.find_or_load_const(c) else {
-        return decline("simp: a class constructor's congruence");
-    };
-    let slean_term::decl::ConstantInfo::Ctor(ctor) = &*info else {
-        return decline("simp: a class constructor's congruence");
-    };
-    let (np, induct, mut ty) = (ctor.num_params as usize, ctor.induct, ctor.cval.ty);
-    let mut mask = Vec::new();
-    loop {
-        match chk.st.expr_view(ty) {
-            ExprView::MData(_, x) => ty = x,
-            ExprView::Pi(n, _, b, _) => {
-                let field = mask.len() >= np && C::simp_is_subobject_field(chk, induct, n);
-                mask.push(field);
-                ty = b;
-            }
-            _ => return Ok(mask),
-        }
-    }
-}
-
 /// `mkCongrSimp? f`'s argument kinds (`getFunInfo f`, then `getCongrSimpKinds f info`), or
 /// `None` where it gives no theorem: a matcher, or every argument `fixed` or `eq` (the engine
 /// follows `congrCache`'s record of it).
-fn congr_simp_kinds<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<Option<Vec<CongrKind>>> {
+fn kinds_with_casts<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+) -> R<Option<(std::rc::Rc<crate::funinfo::FunInfo>, Vec<CongrArgKind>)>> {
     if let ExprView::Const(c, _) = chk.st.expr_view(f)
         && C::is_matcher(chk, c)
     {
         return Ok(None);
     }
     let info = crate::funinfo::full_fun_info(chk, f, usize::MAX)?;
-    // `getClassSubobjectMask? f`: a class constructor's subobject fields are regular parameters
-    // (lean4#1808), not instances.
-    let mask = match chk.st.expr_view(f) {
-        ExprView::Const(c, _) if C::is_class_constructor(chk, c) => {
-            Some(class_subobject_mask(chk, c)?)
-        }
-        _ => None,
-    };
-    let n = info.params.len();
-    let mut kinds: Vec<CongrKind> = Vec::with_capacity(n);
-    for i in 0..n {
-        let p = &info.params[i];
-        let k = if info.result_deps.contains(&(i as u32)) {
-            CongrKind::Fixed
-        } else if p.info.is_prop {
-            CongrKind::Cast
-        } else if p.info.is_instance && mask.as_ref().is_some_and(|m| m.get(i) == Some(&true)) {
-            CongrKind::Eq
-        } else if p.info.is_instance {
-            // `shouldUseSubsingletonInst info result i`
-            let sub = p.is_dec_inst
-                && p.back_deps
-                    .iter()
-                    .any(|&j| kinds.get(j as usize) == Some(&CongrKind::Eq));
-            if sub {
-                CongrKind::SubsingletonInst
-            } else {
-                CongrKind::Fixed
-            }
-        } else {
-            CongrKind::Eq
-        };
-        kinds.push(k);
-    }
-    // `fixKindsForDependencies info kinds`
-    for i in 0..n {
-        for j in i + 1..n {
-            if info.params[j].back_deps.contains(&(i as u32))
-                && matches!(kinds[j], CongrKind::Eq | CongrKind::Fixed)
-            {
-                kinds[i] = CongrKind::Fixed;
-                break;
-            }
-        }
-    }
+    let kinds = congr_simp_kinds(chk, f, &info)?;
     if kinds
         .iter()
-        .all(|k| matches!(k, CongrKind::Fixed | CongrKind::Eq))
+        .all(|k| matches!(k, CongrArgKind::Fixed | CongrArgKind::Eq))
     {
         C::simp_congr_cache_none(chk, f);
         Ok(None)
     } else {
-        Ok(Some(kinds))
+        Ok(Some((info, kinds)))
     }
 }
 
@@ -2497,7 +2374,7 @@ fn try_auto_congr_theorem<C: SimpHost>(
     e: ExprId,
 ) -> R<Option<Res>> {
     let (f, args) = chk.spine(e);
-    let Some(kinds) = congr_simp_kinds(chk, f)? else {
+    let Some((info, kinds)) = kinds_with_casts(chk, f)? else {
         return Ok(None);
     };
     // `go?`: with `congrConsts`, a constant's `congr_simp` theorem when its kinds are these;
@@ -2507,7 +2384,7 @@ fn try_auto_congr_theorem<C: SimpHost>(
             None => None,
             Some(of_const) => {
                 let first = s.congr_consts.insert(f);
-                if of_const.kinds == kinds.iter().map(|k| k.index()).collect::<Vec<_>>() {
+                if of_const.kinds == kinds {
                     let thm = chk.st.mk_const(of_const.thm, us);
                     if first && s.traces.congr_thm {
                         C::simp_trace(chk, SimpTrace::CongrThmGlobal { thm });
@@ -2529,7 +2406,8 @@ fn try_auto_congr_theorem<C: SimpHost>(
             let thm = match s.auto_congr.get(&f) {
                 Some(t) => t.clone(),
                 None => {
-                    let t = congr_core::mk_congr_simp_core(chk, f, &kinds)?.map(std::rc::Rc::new);
+                    let t = mk_congr_simp_core(chk, f, &info, &kinds, true)?;
+                    let t = t.map(std::rc::Rc::new);
                     s.auto_congr.insert(f, t.clone());
                     t
                 }
@@ -2553,19 +2431,22 @@ fn try_auto_congr_theorem<C: SimpHost>(
             continue;
         }
         match k {
-            CongrKind::Fixed => {
+            CongrArgKind::Fixed => {
                 let a2 = dsimp(chk, s, a)?;
                 if !crate::defeq::eqv(chk, a, a2) {
                     simplified = true;
                 }
                 args_new.push(a2);
             }
-            CongrKind::Cast => {
+            CongrArgKind::Cast => {
                 has_cast = true;
                 args_new.push(a);
             }
-            CongrKind::SubsingletonInst => args_new.push(a),
-            CongrKind::Eq => {
+            CongrArgKind::SubsingletonInst => args_new.push(a),
+            CongrArgKind::HEq | CongrArgKind::FixedNoParam => {
+                unreachable!("no kind of a congruence theorem of simp's")
+            }
+            CongrArgKind::Eq => {
                 let r = simp(chk, s, a)?;
                 if r.proof.is_some() {
                     has_proof = true;
@@ -2597,9 +2478,12 @@ fn try_auto_congr_theorem<C: SimpHost>(
         proof = chk.st.mk_app(proof, a);
         ty = body(chk, ty)?;
         match k {
-            CongrKind::Fixed => subst.push(a_new),
-            CongrKind::Cast => subst.push(a),
-            CongrKind::SubsingletonInst => {
+            CongrArgKind::Fixed => subst.push(a_new),
+            CongrArgKind::HEq | CongrArgKind::FixedNoParam => {
+                unreachable!("no kind of a congruence theorem of simp's")
+            }
+            CongrArgKind::Cast => subst.push(a),
+            CongrArgKind::SubsingletonInst => {
                 subst.push(a);
                 let ExprView::Pi(_, d, _, _) = chk.st.expr_view(ty) else {
                     return decline("simp: a congruence theorem's type");
@@ -2624,7 +2508,7 @@ fn try_auto_congr_theorem<C: SimpHost>(
                 subst.push(inst_new);
                 ty = body(chk, ty)?;
             }
-            CongrKind::Eq => {
+            CongrArgKind::Eq => {
                 subst.push(a);
                 let r = arg_results[j];
                 j += 1;

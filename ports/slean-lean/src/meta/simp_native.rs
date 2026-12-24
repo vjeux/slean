@@ -174,6 +174,15 @@ pub(super) fn throw_max_heartbeats(
     foreign::throw(chk, slean_meta_arena::simp::SimpThrow::MaxHeartbeats(place))
 }
 
+/// `mkFreshBinderNameForTactic`'s macro scope, taken from Core's state where `simp` runs. `false`: another question asks.
+pub(super) fn take_macro_scope(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> bool {
+    let simp = chk.ctx.simp.is_some();
+    if simp {
+        foreign::take_macro_scope(chk);
+    }
+    simp
+}
+
 fn seed<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> &'c mut SimpSeed {
     chk.ctx.simp.as_mut().expect("a simp question's seed")
 }
@@ -454,23 +463,11 @@ impl SimpHost for MetaCtx<'_> {
         );
         // `congrKindsExt.find? (← getEnv) thmName |>.getD #[]`
         let kinds = match kinds.get() {
-            Some(kinds) => {
-                let kinds: &lean_obj::LArray<
-                    lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
-                > = kinds;
-                kinds
-                    .iter()
-                    .map(|k| k.as_obj().unbox().unwrap_or(usize::MAX) as u8)
-                    .collect()
-            }
+            Some(kinds) => super::engine_congr_kinds(kinds),
             None => Vec::new(),
         };
         let thm = chk.ctx.name_id(&mut chk.st, &thm);
         Ok(Some(CongrConst { thm, kinds }))
-    }
-
-    fn simp_take_macro_scope(chk: &mut slean_meta_arena::Checker<'_, Self>) {
-        foreign::take_macro_scope(chk);
     }
 
     fn simp_congr_theorems(
@@ -853,20 +850,6 @@ impl SimpHost for MetaCtx<'_> {
         foreign::ported(chk, what, e)
     }
 
-    fn simp_is_subobject_field(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        s: NameId,
-        field: NameId,
-    ) -> bool {
-        let (s, field) = (
-            chk.ctx.name_obj(&chk.st, s),
-            chk.ctx.name_obj(&chk.st, field),
-        );
-        crate::env::structure::is_subobject_field_q(chk.ctx.env.clone(), s, field)
-            .get()
-            .is_some()
-    }
-
     fn simp_discharge_eqn_thm_hypothesis(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
@@ -986,17 +969,6 @@ impl SimpHost for MetaCtx<'_> {
         crate::data::vocab::local_context::find_q(chk.ctx.lctx.clone(), id)
             .get()
             .is_some_and(|d| crate::data::vocab::local_context::is_implementation_detail(d))
-    }
-
-    fn is_class_constructor(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
-        let Some(info) = chk.find_or_load_const(c) else {
-            return false;
-        };
-        let slean_term::decl::ConstantInfo::Ctor(ctor) = &*info else {
-            return false;
-        };
-        let induct = ctor.induct;
-        <MetaCtx as slean_meta_arena::ArenaCtx>::is_class(chk, induct)
     }
 }
 

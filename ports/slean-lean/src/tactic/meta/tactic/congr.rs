@@ -143,11 +143,8 @@ pub fn hcongr_q(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<List<M
                 return Ok(None);
             }
             let (f, args) = app_fn_args(&lhs);
-            let thm = crate::meta::congr_theorems::exports::mk_hcongr_with_arity(
-                m,
-                f,
-                Nat::small(args.len()),
-            )?;
+            let thm =
+                crate::meta::congr_theorems::mk_hcongr_with_arity(m, f, Nat::small(args.len()))?;
             Ok(Some(apply_congr_thm(m, &g, &thm)?))
         })
     })

@@ -24,6 +24,7 @@ pub mod beats;
 pub use assign::checked_assign;
 pub mod check;
 pub mod checker;
+pub mod congr_theorems;
 pub mod ctor;
 pub mod ctx;
 pub mod defeq;
@@ -1032,6 +1033,8 @@ pub struct MCtx {
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
     pub base_lctx: Lctx,
     pub(crate) open_locals: Vec<u32>,
+    /// How many contexts the recorded events are in ([`crate::synth::trace_context`]).
+    pub(crate) traced_contexts: u32,
     /// The open binders whose types are classes (`withNewLocalInstances`), each class and variable's
     /// code, in order.
     pub(crate) open_insts: Vec<(NameId, u32)>,
@@ -1417,6 +1420,7 @@ impl MCtx {
         }
         self.base_lctx = base_lctx;
         clear_vec!(self.open_locals);
+        self.traced_contexts = 0;
         clear_vec!(self.open_insts);
         *self.current.get_mut() = None;
         clear_map!(self.instance_typed);
@@ -2494,6 +2498,17 @@ pub trait ArenaCtx: ReduceCtx {
     /// `isClass env c` (a structure or inductive registered as a class).
     fn is_class(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
 
+    /// `isSubobjectField? env s field`: whether `field` is a subobject field of the structure `s`.
+    fn is_subobject_field(_chk: &mut Checker<'_, Self>, _s: NameId, _field: NameId) -> bool {
+        false
+    }
+
+    /// `mkFreshBinderNameForTactic n`, `intro1`'s name in a goal's local context: under `tactic.hygienic`, `n` with Core's
+    /// next macro scope, which it takes; else one that the context doesn't use (`getUnusedName`).
+    fn fresh_binder_name(_chk: &mut Checker<'_, Self>, n: NameId) -> R<NameId> {
+        Ok(n)
+    }
+
     /// `getOutParamPositions? env c`
     fn out_param_positions(chk: &mut Checker<'_, Self>, c: NameId) -> Option<Vec<u32>>;
 
@@ -2807,6 +2822,26 @@ pub trait ArenaCtx: ReduceCtx {
     fn app_builder_tracing(_chk: &Checker<'_, Self>) -> bool {
         false
     }
+
+    /// Whether the question records events of any kind: then they get the local context they're in
+    /// ([`crate::synth::trace_context`]).
+    fn records_traces(_chk: &Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Takes the last event back where it's a [`crate::trace::DefEqTraceEvent::BindingEnter`]: nothing was traced in that
+    /// context.
+    fn take_back_empty_context(_chk: &mut Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Whether `trace.Meta.Tactic.subst` is on.
+    fn subst_tracing(_chk: &Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Appends a [`crate::trace::SubstEvent`].
+    fn subst_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::SubstEvent) {}
 
     /// Appends a [`crate::trace::AppBuilderEvent`].
     fn app_builder_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::AppBuilderEvent) {}

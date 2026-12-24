@@ -670,27 +670,8 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         e2 = b2;
     }
     // The variables are in the local context of what is compared under them (`withLCtx'`).
-    let open = chk.ctx.mctx().open_locals.len();
-    for &x in &fvars {
-        let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-        chk.ctx.mctx_mut().open_locals.push(c);
-    }
-    let tracing = C::defeq_tracing(chk);
-    if tracing && !fvars.is_empty() {
-        let binders = fvars
-            .iter()
-            .filter_map(|&x| {
-                let ExprView::FVar(fv) = chk.st.expr_view(x) else {
-                    return None;
-                };
-                let d = chk.local_decl(x)?;
-                Some((fv.0, d.name, crate::inst_shown(chk, d.ty)))
-            })
-            .collect();
-        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingEnter { binders });
-    }
-    let insts = chk.ctx.mctx().open_insts.len();
-    let r = (|| {
+    crate::synth::scoped(chk, |chk| {
+        crate::synth::enter_binders(chk, &fvars);
         // `isDefEqBindingDomain`: each domain against `b`'s, then its `isClass?` (whose telescope
         // takes the generator's names) before the next.
         for (i, &x) in fvars.iter().enumerate() {
@@ -703,13 +684,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         let e1 = chk.instantiate_rev(e1, &fvars);
         let e2 = chk.instantiate_rev(e2, &fvars);
         is_expr_def_eq_aux(chk, e1, e2)
-    })();
-    if tracing && !fvars.is_empty() {
-        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingExit);
-    }
-    chk.ctx.mctx_mut().open_insts.truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    r
+    })
 }
 
 /// `isDefEqEta a b`: `fun x => t =?= b` as `fun x => t =?= fun x => b x`, the binder named and

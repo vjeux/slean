@@ -196,9 +196,10 @@ pub enum DefEqTraceEvent {
         /// Post-body instantiated right-hand term.
         s: ExprId,
     },
-    /// Local binders opened by `isDefEqBinding` (so inner traces print their user names).
+    /// The local context of what comes until the matching [`DefEqTraceEvent::BindingExit`]: the question's, and these
+    /// variables that the engine opened, each with its name and type.
     BindingEnter {
-        /// `(local_fvar_id, binder_name, domain_type)`.
+        /// The variables, all of them.
         binders: Vec<(u32, NameId, ExprId)>,
     },
     /// Matching exit of [`DefEqTraceEvent::BindingEnter`].
@@ -214,6 +215,17 @@ pub enum AppBuilderEvent {
     Exit(Result<ExprId, Box<Stop>>),
 }
 
+/// What `substCore` traces (`Meta.Tactic.subst`).
+#[derive(Clone, Debug)]
+pub enum SubstEvent {
+    /// `substituting a (id: …) with b`
+    Substituting(ExprId, ExprId),
+    /// `reverted variables …`
+    Reverted(Vec<ExprId>),
+    /// A goal and what it's there after: the variables that the engine opened in its local context, and its type.
+    Goal(String, Vec<(u32, NameId, ExprId)>, ExprId),
+}
+
 /// Unified chronological trace event stream for native `SynthInstance` + `isDefEq` + `isLevelDefEq`
 /// so nested unifier and universe traces interleave in exact Lean order inside `tryResolve` /
 /// `apply` / `isDefEq`.
@@ -227,4 +239,6 @@ pub enum ArenaTraceEvent {
     Level(LevelTraceEvent),
     /// An application's event (`trace.Meta.appBuilder*`).
     AppBuilder(AppBuilderEvent),
+    /// An equation's (`trace.Meta.Tactic.subst`).
+    Subst(SubstEvent),
 }

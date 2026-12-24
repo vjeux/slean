@@ -473,23 +473,16 @@ impl Reentry {
         self.core_st.get().ngen().idx().into()
     }
 
-    /// The name generator past `idx` (the names the engine took).
-    /// `mkFreshBinderNameForTactic`'s `mkFreshUserName` (`withFreshMacroScope`) under
-    /// `tactic.hygienic` (default `true`): Core's next macro scope taken.
+    /// Core's next macro scope, taken (`withFreshMacroScope`).
     fn take_macro_scope(&self) {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
-        let opts = self.core_ctx.to_cold().options().clone();
-        if crate::data::data::options::get(
-            &opts,
-            crate::lean_globals::lean::meta::tactic::intro::TACTIC_HYGIENIC.get(),
-        ) {
-            self.core_st.modify(|s| {
-                let n = s.next_macro_scope().add(&lean_obj::Nat::small(1));
-                s.with_next_macro_scope(n)
-            });
-        }
+        use lean_types::lean::core_m::StateApi as _;
+        self.core_st.modify(|s| {
+            let n = s.next_macro_scope().add(&lean_obj::Nat::small(1));
+            s.with_next_macro_scope(n)
+        });
     }
 
+    /// The name generator past `idx` (the names the engine took).
     fn advance_ngen(&self, idx: &slean_term::Natural) {
         use lean_types::init::meta_types::NameGeneratorApi as _;
         use lean_types::lean::core_m::StateApi as _;
@@ -502,7 +495,7 @@ impl Reentry {
     }
 }
 
-/// `intro1`'s fresh binder name in the run's context ([`Reentry::take_macro_scope`]).
+/// Core's next macro scope, taken in the run's context ([`Reentry::take_macro_scope`]).
 pub(super) fn take_macro_scope(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) {
     if let Some(re) = seed(chk).reentry.clone() {
         re.take_macro_scope();

@@ -1657,11 +1657,11 @@ pub fn init_fn_congr_theorems_reserved_name_action()
                         .fold(lean_types::List::nil(), |l, u| lean_types::List::cons(u, l));
                     let f = lean_types::lean::expr::Expr::r#const(p.clone(), us);
                     let thm = if let Some(num_args) = &hcongr {
-                        crate::meta::congr_theorems::mk_hcongr_with_arity(m, &f, num_args)?
+                        crate::meta::congr_theorems::mk_hcongr_with_arity(m, f, num_args.clone())?
                     } else {
                         let info = crate::meta::fun_info::get_fun_info(m, &f, None)?;
                         let kinds =
-                            crate::meta::congr_theorems::get_congr_simp_kinds(m, &f, &info)?;
+                            crate::meta::congr_theorems::get_congr_simp_kinds(m, f.clone(), &info)?;
                         let Some(thm) = crate::meta::congr_theorems::mk_congr_simp_core_q(
                             m, &f, &info, &kinds, true,
                         )?

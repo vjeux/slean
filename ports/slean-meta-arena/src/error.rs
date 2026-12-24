@@ -55,6 +55,8 @@ pub enum Throw<E, N> {
     UnexpectedEquality(E, E),
     /// `realizeValue`'s: an imported constant, in an environment without the imports' realization context.
     NoRealizations,
+    /// `mkHCongrWithArity f n`'s: the function, the number as a literal, and how many arguments `f`'s type has instead.
+    HCongrArity(E, E, usize),
     /// `throwError` with a text that names no term.
     Text(&'static str),
     /// What `MetaM` goes on with after a `panic!`, whose report is written already ([`panics`]).
@@ -102,6 +104,7 @@ impl<E, N> Throw<E, N> {
             Throw::UnexpectedEquality(eq, ty) => Throw::UnexpectedEquality(term(eq)?, term(ty)?),
             Throw::NoRealizations => Throw::NoRealizations,
             Throw::Panicked => Throw::Panicked,
+            Throw::HCongrArity(f, n, k) => Throw::HCongrArity(term(f)?, term(n)?, k),
             Throw::Text(text) => Throw::Text(text),
         })
     }
