@@ -47,6 +47,11 @@ pub fn check_artifacts_exist(m: Obj, is_module: bool) -> bool {
         if of_leanir.iter().any(|f| !exists(&f(m.clone()))) && postponed() {
             return false;
         }
+        // spec 017 FR74: its own file, which was damaged, is built again, as an `.olean` is that doesn't validate.
+        if matches!(&held, slean_pack::held::Held::Own(own) if slean_pack::install::open(own).is_err())
+        {
+            return false;
+        }
         // spec 031 FR118: its `.ilean` a pack may hold.
         let ilean = md::ilean_file(m.clone());
         let ilean_held = || {

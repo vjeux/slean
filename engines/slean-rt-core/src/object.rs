@@ -75,6 +75,20 @@ pub fn internal_panic(msg: &[u8]) -> ! {
     crate::ending::after_streams(1)
 }
 
+/// spec 017 FR74: ends the run where the file `path`, a module's, is found damaged once nobody can be given an error any
+/// more: what an import leaves to be read later was opened and checked, and still says something that can't be. What's wrong
+/// with it, by its name, and exit code 1, as an import ends that finds it at once; no panic, since nothing of slean's is wrong.
+/// In a session it ends the session (spec 044 FR10).
+pub fn damaged(path: &std::path::Path, what: &str) -> ! {
+    let message = format!("error: failed to read '{}': {what}\n", path.display());
+    let exit = crate::stop::Stop::Exit(1);
+    crate::stop::stop(exit, message.as_bytes());
+    if crate::ending::first_to_say() {
+        cerr(message.as_bytes());
+    }
+    crate::ending::after_streams(1)
+}
+
 /// How Lean's process ends after an internal panic.
 pub(crate) fn internal_panic_end() -> crate::stop::Stop {
     if should_abort_on_panic() {

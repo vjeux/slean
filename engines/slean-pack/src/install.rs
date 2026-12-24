@@ -92,6 +92,8 @@ struct Raw {
     at: Place,
     /// What is read.
     raw: Arc<Opened>,
+    /// Whether it's believed without a look at all of it: a raw copy, by its seal, or as this process has just made it.
+    sealed: bool,
 }
 
 impl Raw {
@@ -100,6 +102,7 @@ impl Raw {
         Raw {
             at: file.place(),
             raw: Arc::new(file),
+            sealed: false,
         }
     }
 
@@ -108,18 +111,41 @@ impl Raw {
         Raw {
             at: file.place(),
             raw: Arc::new(copy),
+            sealed: true,
         }
     }
 
-    /// The pack, its header and directory checked: the one that the process has of this version of the file, while
-    /// somebody has it or it's among the [`KEPT`] asked for last.
+    /// The pack, its header and directory checked, and that it holds what its content id names: the one that the process has
+    /// of this version of the file, while somebody has it or it's among the [`KEPT`] asked for last.
     fn pack(&self, path: &Path) -> Result<Arc<Pack>, Arc<Error>> {
         PACKS.get_or_open((self.at, self.raw.number()), (), || {
             let map = self.raw.mapped();
             let map = map.map_err(|e| Error::Io(path.to_path_buf(), e))?;
-            Ok(Pack::of_file(map, self.at).map_err(|e| Error::Pack(path.to_path_buf(), e))?)
+            let bad = |e| Error::Pack(path.to_path_buf(), e);
+            let pack = Pack::of_file(map, self.at).map_err(bad)?;
+            match self.sealed || is_whole(&self.raw, &pack) {
+                true => Ok(pack),
+                false => Err(bad(raw::Error::Altered))?,
+            }
         })
     }
+}
+
+/// spec 017 FR74: whether the pack `pack`, all of the file `file`, holds what its content id names: found out once for each
+/// version of the file, and recorded for this user's other processes as a region found valid is (FR22), by an identity that
+/// tells of later changes. (Reading all of it takes 0.3 s a gigabyte on one thread.)
+fn is_whole(file: &Opened, pack: &Pack) -> bool {
+    use slean_olean::valid_cache::{NO_DIGEST, Policy, known, note};
+    let lasting = file.told() != file::Told::None;
+    let id = file.id();
+    if lasting && known(&id, Policy::WHOLE) {
+        return true;
+    }
+    let whole = pack.is_what_it_says();
+    if whole && lasting {
+        note(&id, Policy::WHOLE, &NO_DIGEST);
+    }
+    whole
 }
 
 /// How many packs stay open that nobody has: whoever reads one again soon, the next module's code or its records, finds
@@ -140,7 +166,7 @@ pub fn let_go(path: &Path) {
 }
 
 /// The pack in the file at `path`: **the one way to it.** It's raw, a compact one unpacked where it is read ([`self`]),
-/// and its header and its directory are checked. As long as the file is the same version ([`file::open`]) and somebody
+/// its header and its directory are checked, and that it holds what its content id names ([`is_whole`]). As long as the file is the same version ([`file::open`]) and somebody
 /// has the pack, whoever opens it gets that one, by this path or by another one that leads there; so what is made of a
 /// pack can be kept by which pack it is ([`Pack::key`]).
 pub fn open(path: &Path) -> Result<Arc<Pack>, Arc<Error>> {
@@ -586,6 +612,63 @@ mod tests {
             &*open(&next).err().unwrap(),
             Error::Pack(_, raw::Error::Truncated(_))
         ));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR74: a pack in a file opens only if it holds what its content id names, whichever byte of it is another; Lake's
+    /// records, which it says nothing of, may be others. Once it was found so it isn't read again, while its file is the same
+    /// version.
+    #[test]
+    fn a_pack_whose_contents_are_others_does_not_open() {
+        let d = scratch("altered");
+        let raw = sample();
+        let (file, next) = (d.join("P.slean"), d.join("next"));
+        let put = |b: &[u8]| {
+            std::fs::write(&next, b).unwrap();
+            std::fs::rename(&next, &file).unwrap();
+        };
+        let altered = |file: &Path| {
+            let e = open(file).err();
+            e.is_some_and(|e| e.of_pack() == Some(&raw::Error::Altered))
+        };
+        put(&raw);
+        assert!(open(&file).is_ok());
+        let sections = Pack::of_bytes(raw.clone()).unwrap().sections;
+        for s in sections.iter().filter(|s| !s.range.is_empty()) {
+            let mut b = raw.clone();
+            b[s.range.end - 1] ^= 1;
+            put(&b);
+            assert!(altered(&file), "{:?}", s.kind);
+        }
+        let mut b = raw.clone();
+        b[48] ^= 1;
+        put(&b);
+        assert!(altered(&file), "another's id");
+        let said = open(&file).err().unwrap().to_string();
+        assert!(
+            said.ends_with("its contents are not those that its content id names"),
+            "{said}"
+        );
+
+        // Lake's records are no part of what it names.
+        crate::lake_traces::write_with_slots(&raw, &file).unwrap();
+        let record = crate::lake_traces::Record {
+            data: vec![b'x'; 9000],
+            mtime: (1_700_000_000, 0),
+        };
+        let records = [("M.trace".to_string(), record)].into_iter().collect();
+        crate::lake_traces::fill_pack(&file, &records).unwrap();
+        assert!(open(&file).is_ok());
+
+        // Found out once: from then on what is recorded of the file answers, for as long as it has its identity. (One that was
+        // just written may still change, and isn't recorded.)
+        std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(100));
+        let opened = file::open(&file).unwrap();
+        let pack = open(&file).unwrap();
+        assert!(is_whole(&opened, &pack));
+        use slean_olean::valid_cache::{Policy, known};
+        assert!(known(&opened.id(), Policy::WHOLE));
+        assert!(!known(&opened.id(), Policy::DATA), "it is no region");
         let _ = std::fs::remove_dir_all(&d);
     }
 

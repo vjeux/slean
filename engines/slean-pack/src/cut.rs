@@ -1,13 +1,13 @@
 //! spec 017 FR71: a pack written before slean checked the numbers it stores, one of whose tables
 //! was too long for them, so that they were cut to their low 32 bits: it is refused. The files are
-//! as long as such tables, but sparse: they take a few kilobytes of disk.
-#![cfg(unix)]
+//! as long as such tables, but sparse: they take a few kilobytes of disk. (So they're opened as [`Pack::open`] does it: what a
+//! file opens as reads all of it first, spec 017 FR74.)
 
-use slean_pack::format::{Codec, Profile, SectionKind};
-use slean_pack::raw::{Error, Pack};
-use slean_pack::tables::Most;
-use slean_pack::terms::TermTables;
-use slean_pack::write;
+use crate::format::{Codec, Profile, SectionKind};
+use crate::raw::{Error, Pack};
+use crate::tables::Most;
+use crate::terms::TermTables;
+use crate::write;
 use slean_term::Store;
 use std::os::unix::fs::FileExt;
 use std::path::Path;
@@ -16,7 +16,7 @@ use std::path::Path;
 type Table = (SectionKind, u64, Vec<u8>, u64);
 
 /// The pack of `tables` written at `path`, opened there.
-fn pack(path: &Path, tables: &[Table]) -> std::sync::Arc<Pack> {
+fn pack(path: &Path, tables: &[Table]) -> Pack {
     let lens: Vec<usize> = tables.iter().map(|t| t.3 as usize).collect();
     let (offsets, len) = write::layout(&lens);
     let entries: Vec<write::Entry> = tables
@@ -45,7 +45,8 @@ fn pack(path: &Path, tables: &[Table]) -> std::sync::Arc<Pack> {
         f.write_all_at(&t.2, off as u64).unwrap();
     }
     f.set_len(len as u64).unwrap();
-    slean_pack::install::open(path).unwrap()
+    let map = slean_olean::archive::map_readonly(path).unwrap();
+    Pack::open(std::sync::Arc::new(map)).unwrap()
 }
 
 /// What reading each table of `p` a reader opens first gives.
@@ -62,7 +63,7 @@ fn a_table_cut_to_32_bits_is_refused() {
     let words = |w: &[u32]| -> Vec<u8> { w.iter().flat_map(|x| x.to_le_bytes()).collect() };
     // An empty pack's tables.
     let store = Store::new().freeze();
-    let empty = slean_pack::terms::sections(&store, store.counts(), &Most::PACK).unwrap();
+    let empty = crate::terms::sections(&store, store.counts(), &Most::PACK).unwrap();
     let mut tables: Vec<Table> = empty
         .into_iter()
         .map(|s| (s.kind, s.rows, s.bytes.clone(), s.bytes.len() as u64))
