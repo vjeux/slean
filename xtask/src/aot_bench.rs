@@ -91,8 +91,18 @@ fn lakefile(programs: &[(Program, Init)]) -> String {
     s
 }
 
-/// Builds `exe` in `b`'s package; for slean's, checks that its module was compiled from its IR, which it isn't where
-/// Cranelift's verifier refuses the code.
+/// Whether `log`, `lake build -v`'s of the executable `exe`, has its module compiled from its IR. One with an extern of its
+/// own is compiled from its C, as it should be: only the C compiler knows that function's types (spec 003 FR26).
+fn is_from_ir(exe: &str, log: &str) -> bool {
+    let has_c = |l: &str| {
+        let said = l.split_once(&format!("{exe}: compiled from its C (the extern "));
+        said.is_some_and(|(_, l)| l.trim_end().ends_with(" is C code)"))
+    };
+    log.contains(&format!("{exe}: compiled from its IR")) || log.lines().any(has_c)
+}
+
+/// Builds `exe` in `b`'s package; for slean's, checks that its module was compiled from its IR ([`is_from_ir`]), which it
+/// isn't where Cranelift's verifier refuses the code.
 pub(crate) fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
     let path = format!(
         "{}:{}",
@@ -120,7 +130,7 @@ pub(crate) fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
             tail.into_iter().rev().collect::<Vec<_>>().join("\n")
         ));
     }
-    if b.from_ir && !log.contains(&format!("{exe}: compiled from its IR")) {
+    if b.from_ir && !is_from_ir(exe, &log) {
         return Err(format!(
             "{}: {exe} was not compiled from its IR (its C instead?)",
             b.name
@@ -421,6 +431,23 @@ mod tests {
             "name = \"deriv\"\nroot = \"deriv\"\nmoreLeanArgs = [\"-DmaxRecDepth=10000\"]\n"
         ));
         assert_eq!(toml.matches("[[lean_exe]]").count(), 2);
+    }
+
+    /// spec 004 FR60: a program is compiled from its IR, or it has an extern of its own; another reason to take its C is a fault.
+    #[test]
+    fn a_program_is_made_by_slean_s_compiler() {
+        let said = |of: &str, why: &str| format!("info\ntrace: {of}: compiled from its {why}\n");
+        assert!(is_from_ir("p", &said("p", "IR to p.o")));
+        assert!(is_from_ir(
+            "p",
+            &said("p", "C (the extern _private.p.0.f is C code)")
+        ));
+        assert!(!is_from_ir(
+            "p",
+            &said("p", "C (Cranelift's verifier refuses f)")
+        ));
+        assert!(!is_from_ir("p", &said("q", "IR to q.o")));
+        assert!(!is_from_ir("p", "nothing"));
     }
 
     /// spec 004 FR60: the programs are the pile's `.lean` files but those left out, those with a
