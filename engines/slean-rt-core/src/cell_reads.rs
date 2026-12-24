@@ -125,6 +125,7 @@ fn stateful(o: Borrowed<'_>) -> Stateful {
 
 /// `o`, which has a state, was made.
 pub fn made(o: Borrowed<'_>) {
+    crate::init_watch::note_create(o.obj());
     shared(o.obj());
 }
 
@@ -137,6 +138,7 @@ pub(crate) fn asked(o: Borrowed<'_>) {
 
 /// Compiled code has changed the state of `o`.
 pub fn changed(o: Borrowed<'_>) {
+    crate::init_watch::note_write(o.obj());
     if let Some(hooks) = HOOKS.get() {
         (hooks.changed)(stateful(o));
     }
@@ -144,6 +146,7 @@ pub fn changed(o: Borrowed<'_>) {
 
 /// Compiled code has taken the lock `o`, or freed it.
 pub(crate) fn lock(o: Borrowed<'_>, taken: bool) {
+    crate::init_watch::note_write(o.obj());
     if let Some(hooks) = HOOKS.get() {
         (hooks.lock)(stateful(o), taken);
     }

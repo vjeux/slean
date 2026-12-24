@@ -39,19 +39,22 @@ const LIMIT: Duration = Duration::from_secs(15);
 /// alone, before the engine, as Lean's own quick cases do. Without one, every answer stays
 /// right and only the time shows it: `unfoldDefinition?` asks 87,491 questions here without its
 /// quick case and `isType` 47,399, and `exact?` over all of Mathlib takes nearly twice as long.
-const QUESTIONS: [(&str, u64); 17] = [
-    ("inferType", 226_633),
-    ("isDefEq(mvars)", 131_968),
-    ("whnf", 75_676),
-    ("getLevel", 66_534),
-    ("synthInstance?", 29_954),
-    ("isDefEq", 27_623),
+/// v4.34.1's own counts: its `isProofQuick` gives up on a type like `motive t`, which v4.36.0's answers, so
+/// `isProof` and `getLevel` are asked more often.
+const QUESTIONS: [(&str, u64); 18] = [
+    ("inferType", 205_662),
+    ("isDefEq(mvars)", 123_873),
+    ("whnf", 46_784),
+    ("getLevel", 41_321),
+    ("synthInstance?", 29_328),
+    ("mkAppM and the like", 28_921),
+    ("isDefEq", 27_193),
     ("typeFormerTypeLevel", 10_441),
     ("isProp", 6_485),
-    ("unfoldDefinition?", 5_353),
-    ("isProof", 4_455),
+    ("unfoldDefinition?", 5_284),
+    ("isProof", 4_450),
     ("isType", 2_165),
-    ("getFunInfo", 1_733),
+    ("getFunInfo", 1_730),
     ("reduceRecMatcher?", 1_504),
     ("checkedAssign", 754),
     ("whnfCore", 358),
@@ -449,7 +452,7 @@ mod tests {
         let rare = log(&[("whnfCore", 900), ("a new kind", 900)]);
         assert_eq!(asked_too_often(&rare), Vec::<String>::new());
         let lost = log(&[
-            ("whnf", 75_234),
+            ("whnf", 45_234),
             ("unfoldDefinition?", 87_491),
             ("isType", 47_399),
             ("a new kind", 5_000),

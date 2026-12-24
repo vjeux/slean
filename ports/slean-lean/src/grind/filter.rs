@@ -12,7 +12,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::meta::tactic::grind::filter::{Filter, FilterView};
 use lean_types::monad::GoalM;
-use std::collections::HashSet;
+use slean_leanobj::for_each::find;
 
 names! { EQ = "Eq"; }
 
@@ -34,49 +34,6 @@ pub fn get_gen(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
     }
 }
 
-/// `(e.find? p).isSome`: some subterm of `e` satisfies `p` (each shared subterm visited once).
-fn any_subterm(e: &Expr, p: impl Fn(&Expr) -> bool) -> bool {
-    let mut seen: HashSet<usize> = HashSet::new();
-    let mut todo = vec![e.clone()];
-    while let Some(t) = todo.pop() {
-        if !seen.insert(t.obj().addr()) {
-            continue;
-        }
-        if p(&t) {
-            return true;
-        }
-        match t.view() {
-            ExprView::App { r#fn, arg } => {
-                todo.push(arg.clone());
-                todo.push(r#fn.clone());
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                todo.push(body.clone());
-                todo.push(binder_type.clone());
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                todo.push(body.clone());
-                todo.push(value.clone());
-                todo.push(r#type.clone());
-            }
-            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
-            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
-            _ => {}
-        }
-    }
-    false
-}
-
 fn is_const_of(e: &Expr, n: &Name) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
@@ -92,8 +49,8 @@ pub fn filter_eval(g: &mut GoalM<'_>, filter: &Filter, e: Expr) -> Res<bool> {
         FilterView::And { a, b } => Ok(filter_eval(g, a, e.clone())? && filter_eval(g, b, e)?),
         FilterView::Or { a, b } => Ok(filter_eval(g, a, e.clone())? || filter_eval(g, b, e)?),
         FilterView::Not { a } => Ok(!filter_eval(g, a, e)?),
-        FilterView::Const { decl_name } => Ok(any_subterm(&e, |t| is_const_of(t, decl_name))),
-        FilterView::Fvar { fvar_id } => Ok(any_subterm(&e, |t| is_fvar_of(t, fvar_id))),
+        FilterView::Const { decl_name } => Ok(find(&e, |t| is_const_of(t, decl_name)).is_some()),
+        FilterView::Fvar { fvar_id } => Ok(find(&e, |t| is_fvar_of(t, fvar_id)).is_some()),
         FilterView::Gen { pred } => {
             let generation = get_gen(g, e)?;
             let r = Closure::cast_ref(pred).apply1(generation.into_obj());

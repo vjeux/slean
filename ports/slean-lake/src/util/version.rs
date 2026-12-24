@@ -482,11 +482,9 @@ pub fn inst_decidable_eq_toolchain_ver(a: Obj, b: Obj) -> bool {
 /// when the file does not exist; other errors are raised.
 #[lean_obj::lean_export("Lake.ToolchainVer.ofDir?", io, boxed)]
 pub fn of_dir_q(dir: FilePath) -> Result<LOption<Obj>, IoError> {
-    // `dir / toolchainFileName` (`mkFilePath [dir, "lean-toolchain"]`).
-    let file = FilePath::mk(LString::new(&format!(
-        "{}/lean-toolchain",
-        dir.to_string().as_str()
-    )));
+    // `dir / toolchainFileName`
+    let file = crate::util::path_ops::join(dir.to_string().as_str(), "lean-toolchain");
+    let file = FilePath::mk(LString::new(&file));
     match slean_init::system::init::system::io::read_file(&file) {
         Ok(text) => {
             let t = trim_ascii(text.as_str());

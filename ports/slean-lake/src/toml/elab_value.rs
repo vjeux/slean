@@ -216,7 +216,7 @@ pub fn decode_hex_digits(s: lean_types::init::prelude::SubstringRaw) -> Nat {
 fn substring_str(s: &lean_types::init::prelude::SubstringRaw) -> String {
     let c = s.as_obj().ctor().expect("a Substring.Raw");
     let text = LString::cast_ref(c.field(0)).as_str();
-    let pos = |i: usize| Nat::cast_ref(c.field(i)).to_u64().unwrap_or(0) as usize;
+    let pos = |i: usize| Nat::cast_ref(c.field(i)).saturating_usize();
     let (start, stop) = (pos(1).min(text.len()), pos(2).min(text.len()));
     text.get(start..stop.max(start)).unwrap_or("").to_string()
 }

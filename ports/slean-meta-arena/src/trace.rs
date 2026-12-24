@@ -2,9 +2,10 @@
 //! (spec 023 FR36, FR79). Zero cost when tracing is disabled: callers guard every push behind a
 //! single predicted `false` check (`ArenaCtx::defeq_tracing` / `SynthHost::tracing`).
 
-use crate::Transparency;
+use crate::app_builder::Of;
 use crate::level::LevelTraceEvent;
 use crate::synth::{SynthTraceEvent, SynthTraceOutcome};
+use crate::{Stop, Transparency};
 use slean_term::{ExprId, NameId};
 
 /// Which side(s) of a `Meta.isDefEq.delta` step unfolded.
@@ -16,6 +17,19 @@ pub enum DeltaUnfoldKind {
     Right,
     /// `Meta.isDefEq.delta.unfoldLeftRight`
     LeftRight,
+}
+
+/// Which line of [`DefEqTraceEvent::Approx`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Approx {
+    /// `processAssignmentFOApprox`'s: `trace[Meta.isDefEq.foApprox] "{mvar} {args} := {val}"`
+    FirstOrder,
+    /// `processConstApprox`'s: `trace[Meta.isDefEq.constApprox] "{mvar} {args} := {val}"`
+    Const,
+    /// Its `go`'s, of the arguments that it still abstracts: `trace[Meta.isDefEq] "processConstApprox.go {mvar} {args} := {val}"`
+    Prefix,
+    /// `assignConst`'s, which names no argument: `trace[Meta.isDefEq.constApprox] "{mvar} := {val}"`
+    Assign,
 }
 
 /// One trace event recorded inside `slean-meta-arena::defeq` / `assign` when `trace.Meta.isDefEq*`
@@ -141,17 +155,10 @@ pub enum DefEqTraceEvent {
         /// Its type.
         ty: ExprId,
     },
-    /// `trace[Meta.isDefEq.foApprox] "{mvar} {args} := {val}"`.
-    FoApprox {
-        /// Head metavariable.
-        mvar: ExprId,
-        /// Spine arguments.
-        args: Vec<ExprId>,
-        /// Target value.
-        val: ExprId,
-    },
-    /// `trace[Meta.isDefEq.constApprox] "{mvar} {args} := {val}"`.
-    ConstApprox {
+    /// A line of `processAssignment`'s approximations, with the terms as they're shown there.
+    Approx {
+        /// Which line.
+        step: Approx,
         /// Head metavariable.
         mvar: ExprId,
         /// Spine arguments.
@@ -189,13 +196,34 @@ pub enum DefEqTraceEvent {
         /// Post-body instantiated right-hand term.
         s: ExprId,
     },
-    /// Local binders opened by `isDefEqBinding` (so inner traces print their user names).
+    /// The local context of what comes until the matching [`DefEqTraceEvent::BindingExit`]: the question's, and these
+    /// variables that the engine opened, each with its name and type.
     BindingEnter {
-        /// `(local_fvar_id, binder_name, domain_type)`.
+        /// The variables, all of them.
         binders: Vec<(u32, NameId, ExprId)>,
     },
     /// Matching exit of [`DefEqTraceEvent::BindingEnter`].
     BindingExit,
+}
+
+/// What `mkAppM` and `mkAppOptM` trace (`withAppBuilderTrace`).
+#[derive(Clone, Debug)]
+pub enum AppBuilderEvent {
+    /// The node `Meta.appBuilder`: what is applied to which arguments, `None` one that's left open.
+    Enter(Of, Vec<Option<ExprId>>),
+    /// Its end: the application, or what was thrown.
+    Exit(Result<ExprId, Box<Stop>>),
+}
+
+/// What `substCore` traces (`Meta.Tactic.subst`).
+#[derive(Clone, Debug)]
+pub enum SubstEvent {
+    /// `substituting a (id: …) with b`
+    Substituting(ExprId, ExprId),
+    /// `reverted variables …`
+    Reverted(Vec<ExprId>),
+    /// A goal and what it's there after: the variables that the engine opened in its local context, and its type.
+    Goal(String, Vec<(u32, NameId, ExprId)>, ExprId),
 }
 
 /// Unified chronological trace event stream for native `SynthInstance` + `isDefEq` + `isLevelDefEq`
@@ -209,4 +237,8 @@ pub enum ArenaTraceEvent {
     DefEq(DefEqTraceEvent),
     /// Universe level unification event (`trace.Meta.isLevelDefEq*`).
     Level(LevelTraceEvent),
+    /// An application's event (`trace.Meta.appBuilder*`).
+    AppBuilder(AppBuilderEvent),
+    /// An equation's (`trace.Meta.Tactic.subst`).
+    Subst(SubstEvent),
 }

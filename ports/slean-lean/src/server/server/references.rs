@@ -118,17 +118,12 @@ pub type ModuleRefs = TreeMap<RefIdent, RefInfo>;
 
 /// `Lean.Server.ModuleRefs.addRef self ref`.
 pub fn module_refs_add_ref(this: ModuleRefs, r: Reference) -> ModuleRefs {
+    use crate::lean_globals::lean::server::references::REF_INFO_EMPTY_;
     let key = r.ident().clone();
-    let info = match this.get(cmp_ref_ident, &key) {
-        Some(info) => ref_info_add_ref(info.clone(), r),
-        None => ref_info_add_ref(
-            crate::lean_globals::lean::server::references::REF_INFO_EMPTY_
-                .get()
-                .clone(),
-            r,
-        ),
-    };
-    this.insert(cmp_ref_ident, key, info)
+    this.insert_with(cmp_ref_ident, key, |info| {
+        let info = info.unwrap_or_else(|| REF_INFO_EMPTY_.get().clone());
+        ref_info_add_ref(info, r)
+    })
 }
 
 /// `Lean.Lsp.ModuleRefs`.
@@ -1098,6 +1093,7 @@ pub fn server_ref_info_empty() -> RefInfo {
 
 pub mod combine {
     //! Identifier merging and reference deduplication in Lean's hash map order.
+    use super::{InfoView, visit_post};
     use crate::server::server::file_worker::request_handling::handlers::*;
 
     // ---------------------------------------------------------------------------------------------
@@ -1211,52 +1207,25 @@ pub mod combine {
                 id_map = insert_id_map(&ops, id_map, &id, &base_id);
             }
         }
-        // `trees.forM (·.visitM' (postNode := …))` in `StateT (HashMap RefIdent RefIdent) Id`.
-        let monad = slean_init::core_data::init::control::state::inst_monad(
-            slean_init::lean_globals::init::control::id::INST_MONAD
-                .get()
-                .clone(),
-        );
-        let pre = crate::server::support::closure_fn(4, |a| {
-            Prod::<Obj, Obj>::new(support::of_bool(true), a[3].clone()).into_obj()
-        });
-        let post = crate::server::support::closure_fn(4, move |a| {
-            let (beq, hash) = ref_ident_ops();
-            let ops = Instances {
-                beq: &beq,
-                hash: &hash,
-            };
-            let ci = ContextInfo::from_obj(a[0].clone());
-            let info = Info::from_obj(a[1].clone());
-            let mut st = a[3].clone();
-            if let lean_types::lean::elab::info_tree::types::InfoView::OfFVarAliasInfo { i: ai } =
-                info.view()
-            {
-                use lean_types::lean::elab::info_tree::types::FVarAliasInfoApi;
+        // `trees.forM (·.visitM' (postNode := …))`
+        for t in trees.iter() {
+            visit_post(LOption::none(), t, &mut |ci, info| {
                 use lean_types::lean::elab::info_tree::types::{
-                    CommandContextInfoApi, ContextInfoApi,
+                    CommandContextInfoApi, ContextInfoApi, FVarAliasInfoApi,
                 };
                 use lean_types::lean::environment::EnvironmentHeaderApi;
-                let m = crate::env::environment::header(ci.to_command_context_info().env())
-                    .main_module()
-                    .clone();
-                let ms = name_to_string(&m);
-                let id = ref_ident_fvar(ms.clone(), name_to_string(ai.id().name())).into_obj();
-                let base = ref_ident_fvar(ms, name_to_string(ai.base_id().name())).into_obj();
-                st = insert_id_map(&ops, st, &id, &base);
-            }
-            Prod::<Obj, Obj>::new(Obj::boxed(0), st).into_obj()
-        });
-        for t in trees.iter() {
-            let act: Obj = info_tree_util::visit_m_prime(
-                monad.clone(),
-                pre.clone().into_obj(),
-                post.clone().into_obj(),
-                LOption::none(),
-                t.clone(),
-            );
-            let out = Closure::from_obj(act).into_apply1(id_map);
-            id_map = Prod::<Obj, Obj>::from_obj(out).snd().clone();
+                let InfoView::OfFVarAliasInfo { i: ai } = info.view() else {
+                    return;
+                };
+                let env = ci.to_command_context_info().env();
+                let m = name_to_string(crate::env::environment::header(env).main_module());
+                let var = |id: &lean_types::lean::expr::FVarId| {
+                    ref_ident_fvar(m.clone(), name_to_string(id.name())).into_obj()
+                };
+                // (taken out, so that nobody else holds it and the entry goes into it, not into a copy)
+                let map = std::mem::replace(&mut id_map, Obj::boxed(0));
+                id_map = insert_id_map(&ops, map, &var(ai.id()), &var(ai.base_id()));
+            });
         }
         id_map
     }
@@ -1438,16 +1407,14 @@ pub mod combine {
                 Prod::new(is_binder.into_obj(), r.range().clone().into_obj()),
             )
             .into_obj();
-            let v = match hm_get(&ops, &m, &key) {
-                Some(prev) => {
-                    let prev = Reference::from_obj(prev);
-                    let mut aliases: Vec<RefIdent> = prev.aliases().iter().cloned().collect();
-                    aliases.extend(r.aliases().iter().cloned());
-                    prev.with_aliases(LArray::from_vec(aliases))
-                }
-                None => r.clone(),
-            };
-            m = hm_insert(&ops, m, key, v.into_obj());
+            m = hm::alter(&ops, m, key, |prev| {
+                let Some(prev) = prev.map(Reference::from_obj) else {
+                    return Some(r.clone().into_obj());
+                };
+                let more = r.aliases();
+                let all = prev.update_aliases(|a| more.iter().fold(a, |a, id| a.push(id.clone())));
+                Some(all.into_obj())
+            });
         }
         let mut deduped: Vec<Reference> = hm_entries(&m)
             .into_iter()

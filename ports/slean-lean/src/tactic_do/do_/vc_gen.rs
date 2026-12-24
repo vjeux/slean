@@ -735,7 +735,7 @@ pub fn on_join_point(
                     false,
                     true,
                     false,
-                    Some(*num_params),
+                    Some(num_params.saturating_usize()),
                     false,
                     |m, alt_params, _| {
                         let mut xs = join_args.to_vec();

@@ -13,7 +13,7 @@ use lean_types::Option as LOption;
 use lean_types::containers::{List, Prod};
 use lean_types::init::core::{Sum, SumView};
 use lean_types::init::prelude::{
-    Name, SourceInfo, SourceInfoApi, SourceInfoView, Syntax, SyntaxApi, SyntaxView,
+    Name, PosRaw, SourceInfo, SourceInfoApi, SourceInfoView, Syntax, SyntaxApi, SyntaxView,
 };
 use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
 use lean_types::lean::doc_string::parser::{
@@ -137,7 +137,7 @@ fn node_fn(
 /// `recoverFn p recover`, `recover` given the recovery context's initial stack size and position.
 fn recover_fn(
     p: impl PFn,
-    recover: impl Fn(usize, usize, &ParserContext, ParserState) -> ParserState + 'static,
+    recover: impl Fn(usize, &PosRaw, &ParserContext, ParserState) -> ParserState + 'static,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
@@ -147,10 +147,10 @@ fn recover_fn(
         let rctx = RecoveryContext::from_obj(args[0].clone());
         let (sz, p0) = (
             rctx.initial_size().to_small().unwrap_or(0),
-            pos_usize(rctx.initial_pos()),
+            rctx.initial_pos().clone(),
         );
         let recover = recover.clone();
-        rs(move |c, s| recover(sz, p0, c, s)).into_obj()
+        rs(move |c, s| recover(sz, &p0, c, s)).into_obj()
     });
     b::recover_fn(&rs(p), &handler, c, s)
 }
@@ -203,16 +203,16 @@ pub fn at_least_aux(n: usize, p: &Closure, c: &ParserContext, s: ParserState) ->
     let mut s = s;
     loop {
         let ini_sz = state_stack_size(&s);
-        let ini_pos = state_pos(&s);
+        let ini_pos = s.pos().clone();
         s = run(p, c, s);
         if has_error(&s) {
-            return if ini_pos == state_pos(&s) && n == 0 {
+            return if is_at(&s, &ini_pos) && n == 0 {
                 restore(s, ini_sz, ini_pos)
             } else {
                 s
             };
         }
-        if ini_pos == state_pos(&s) {
+        if is_at(&s, &ini_pos) {
             return mk_unexpected_error(
                 s,
                 ls(
@@ -279,19 +279,19 @@ fn at_most_aux(n: usize, p: &Closure, msg: &str, c: &ParserContext, s: ParserSta
     let mut s = s;
     loop {
         let ini_sz = state_stack_size(&s);
-        let ini_pos = state_pos(&s);
+        let ini_pos = s.pos().clone();
         if n == 0 {
             return b::not_followed_by_fn(p, &ls(msg), c, s);
         }
         s = run(p, c, s);
         if has_error(&s) {
-            return if ini_pos == state_pos(&s) {
+            return if is_at(&s, &ini_pos) {
                 restore(s, ini_sz, ini_pos)
             } else {
                 s
             };
         }
-        if ini_pos == state_pos(&s) {
+        if is_at(&s, &ini_pos) {
             return mk_unexpected_error(
                 s,
                 ls(
@@ -391,13 +391,13 @@ fn ignore(
 }
 
 /// `SourceInfo.original` with empty whitespace at `start` and `stop`.
-fn original_at(c: &ParserContext, start: usize, stop: usize) -> SourceInfo {
+fn original_at(c: &ParserContext, start: &PosRaw, stop: &PosRaw) -> SourceInfo {
     let ic = input(c);
     SourceInfo::original(
         mk_empty_substring_at(ic, start),
-        pos(start),
+        start.clone(),
         mk_empty_substring_at(ic, stop),
-        pos(stop),
+        stop.clone(),
     )
 }
 
@@ -409,9 +409,9 @@ fn with_info_syntax_fn(
     s: ParserState,
 ) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let start = state_pos(&s);
+    let start = s.pos().clone();
     let s = p(c, s);
-    let info = original_at(c, start, state_pos(&s));
+    let info = original_at(c, &start, s.pos());
     info_p(info, c, shrink_stack(s, ini_sz))
 }
 
@@ -434,19 +434,19 @@ pub fn unescape_str(s: &str) -> String {
 /// `asStringAux quoted startPos transform`.
 fn as_string_aux(
     quoted: bool,
-    start: usize,
+    start: &PosRaw,
     transform: &dyn Fn(String) -> String,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let stop = state_pos(&s);
-    let val = transform(input_extract(input(c), start, stop).as_str().to_string());
+    let stop = s.pos().clone();
+    let val = transform(input_extract(input(c), start, &stop).as_str().to_string());
     let val = if quoted {
         slean_init::core_data::init::data::repr::string_quote(ls(&val))
     } else {
         ls(&val)
     };
-    push_syntax(s, Syntax::atom(original_at(c, start, stop), val))
+    push_syntax(s, Syntax::atom(original_at(c, start, &stop), val))
 }
 
 /// `asStringFn p quoted transform`: the text `p` consumes as one atom.
@@ -457,13 +457,13 @@ pub fn as_string_fn_with(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let start = state_pos(&s);
+    let start = s.pos().clone();
     let ini_sz = state_stack_size(&s);
     let s = p(c, s);
     if has_error(&s) {
         s
     } else {
-        as_string_aux(quoted, start, transform, c, shrink_stack(s, ini_sz))
+        as_string_aux(quoted, &start, transform, c, shrink_stack(s, ini_sz))
     }
 }
 
@@ -485,24 +485,20 @@ fn as_quoted_fn(
     as_string_fn_with(p, true, &|x| x, c, s)
 }
 
-fn to_position(text: &FileMap, p: usize) -> Position {
-    crate::data::data::position::to_position(text.clone(), &pos(p))
+fn to_position(text: &FileMap, p: &PosRaw) -> Position {
+    crate::data::data::position::to_position(text.clone(), p)
 }
 
-fn nat_us(n: &Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
-}
-
-/// `ParserContext.currentColumn c s`.
-pub fn current_column(c: &ParserContext, s: &ParserState) -> usize {
-    nat_us(to_position(input(c).file_map(), state_pos(s)).column())
+/// `ParserContext.currentColumn c s`: a number of any size, since it's the distance to the last line for a position past the
+/// text's lines.
+pub fn current_column(c: &ParserContext, s: &ParserState) -> Nat {
+    to_position(input(c).file_map(), s.pos()).column().clone()
 }
 
 /// `pushColumn`: the current column as a `column` literal with synthetic info here.
 fn push_column(c: &ParserContext, s: ParserState) -> ParserState {
     let col = current_column(c, &s);
-    let p = state_pos(&s);
-    let info = SourceInfo::synthetic(pos(p), pos(p), false);
+    let info = SourceInfo::synthetic(s.pos().clone(), s.pos().clone(), false);
     let lit = Syntax::node(
         SourceInfo::none(),
         qn("column"),
@@ -513,21 +509,21 @@ fn push_column(c: &ParserContext, s: ParserState) -> ParserState {
 
 /// `guardColumn p message`.
 fn guard_column(
-    p: impl Fn(usize) -> bool,
+    p: impl Fn(&Nat) -> bool,
     msg: &str,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    if p(current_column(c, &s)) {
+    if p(&current_column(c, &s)) {
         s
     } else {
-        let at = state_pos(&s);
+        let at = s.pos().clone();
         mk_error_at(s, msg, at, None)
     }
 }
 
 /// `guardMinColumn min`.
-fn guard_min_column(min: usize, c: &ParserContext, s: ParserState) -> ParserState {
+fn guard_min_column(min: &Nat, c: &ParserContext, s: ParserState) -> ParserState {
     guard_column(
         |x| x >= min,
         &format!("expected column at least {min}"),
@@ -541,7 +537,7 @@ fn only_block_openers(c: &ParserContext, s: ParserState) -> ParserState {
     let ic = input(c);
     let fm = ic.file_map();
     let p = state_pos(&s);
-    let line = to_position(fm, p).line().clone();
+    let line = to_position(fm, s.pos()).line().clone();
     let line_start = pos_usize(&crate::data::data::position::line_start(fm, &line));
     let text = ic.input_string().clone();
     let bytes = text.as_str().as_bytes();
@@ -570,10 +566,11 @@ fn only_block_openers(c: &ParserContext, s: ParserState) -> ParserState {
     if ok {
         s
     } else {
+        let at = s.pos().clone();
         mk_error_at(
             s,
             "beginning of line or sequence of nestable block openers",
-            p,
+            at,
             None,
         )
     }
@@ -603,7 +600,7 @@ fn push_missing(s: ParserState) -> ParserState {
 pub fn str_fn(str: &str, c: &ParserContext, s: ParserState) -> ParserState {
     as_string_fn(
         |c, s| {
-            let ini_pos = state_pos(&s);
+            let ini_pos = s.pos().clone();
             let ini_sz = state_stack_size(&s);
             let mut s = s;
             for x in str.chars() {
@@ -749,9 +746,9 @@ pub fn inline_text_char(c: &ParserContext, s: ParserState) -> ParserState {
                 next(s, input(c), i)
             }
         }
-        '\n' => mk_unexpected_error_at(s, "unexpected newline", i),
+        '\n' => mk_unexpected_error(s, ls("unexpected newline"), List::nil(), true),
         '*' | '_' | '[' | ']' | '{' | '}' | '`' => mk_unexpected_error(
-            set_pos(s, i),
+            s,
             ls(&format!("unexpected '{x}' (use '\\{x}' to escape)")),
             List::from_vec(vec![ls("text")]),
             true,
@@ -760,7 +757,7 @@ pub fn inline_text_char(c: &ParserContext, s: ParserState) -> ParserState {
             let s = next(s, input(c), i);
             let j = state_pos(&s);
             if !at_end(c, j) && get(c, j) == '[' as u32 {
-                mk_unexpected_error_at(s, "![", i)
+                mk_unexpected_error_at(s, "![", pos(i))
             } else {
                 s
             }
@@ -771,12 +768,12 @@ pub fn inline_text_char(c: &ParserContext, s: ParserState) -> ParserState {
             if at_end(c, j) {
                 s
             } else if get(c, j) == '`' as u32 {
-                mk_unexpected_error_at(s, "$`", i)
+                mk_unexpected_error_at(s, "$`", pos(i))
             } else if get(c, j) == '$' as u32 {
                 let s = next(s, input(c), j);
                 let k = state_pos(&s);
                 if !at_end(c, k) && get(c, k) == '`' as u32 {
-                    mk_unexpected_error_at(s, "$$`", i)
+                    mk_unexpected_error_at(s, "$$`", pos(i))
                 } else {
                     s
                 }
@@ -842,7 +839,8 @@ pub fn val(c: &ParserContext, s: ParserState) -> ParserState {
     let x = get(c, p);
     let i = state_stack_size(&s);
     if x == '"' as u32 {
-        let s = b::str_lit_fn_aux(p, false, c, next(s, input(c), p));
+        let start = s.pos().clone();
+        let s = b::str_lit_fn_aux(&start, false, c, next(s, input(c), p));
         mk_node(s, syn("arg_str"), i)
     } else if slean_base::chars::is_id_first(x) || b::is_id_begin_escape(x) {
         let s = b::raw_ident_fn(false, c, s);
@@ -1046,7 +1044,11 @@ fn recover_here_with(
 ) -> ParserState {
     recover_fn(
         p,
-        move |sz, p0, _, s| stxs.iter().cloned().fold(restore(s, sz, p0), push_syntax),
+        move |sz, p0, _, s| {
+            stxs.iter()
+                .cloned()
+                .fold(restore(s, sz, p0.clone()), push_syntax)
+        },
         c,
         s,
     )
@@ -1139,7 +1141,7 @@ pub fn arg(c: &ParserContext, s: ParserState) -> ParserState {
 }
 
 /// `nameArgWhitespace multiline`: spaces, or with `some n` spaces and newlines up to column `n`.
-fn name_arg_whitespace(multiline: Option<usize>, c: &ParserContext, s: ParserState) -> ParserState {
+fn name_arg_whitespace(multiline: Option<&Nat>, c: &ParserContext, s: ParserState) -> ParserState {
     match multiline {
         None => eat_spaces(c, s),
         Some(n) => {
@@ -1150,11 +1152,12 @@ fn name_arg_whitespace(multiline: Option<usize>, c: &ParserContext, s: ParserSta
 }
 
 /// `args multiline`: zero or more arguments.
-pub fn args(multiline: Option<usize>, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn args(multiline: Option<&Nat>, c: &ParserContext, s: ParserState) -> ParserState {
+    let multiline = multiline.cloned();
     b::sep_by_fn(
         true,
         &rs(arg),
-        &rs(move |c, s| name_arg_whitespace(multiline, c, s)),
+        &rs(move |c, s| name_arg_whitespace(multiline.as_ref(), c, s)),
         c,
         s,
     )
@@ -1167,9 +1170,9 @@ fn expected_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = p(c, s);
-    if has_error(&s) && state_pos(&s) == ini_pos {
+    if has_error(&s) && is_at(&s, &ini_pos) {
         set_error(s, error_expected(List::from_vec(vec![ls(msg)])))
     } else {
         s
@@ -1177,7 +1180,7 @@ fn expected_fn(
 }
 
 /// `nameAndArgs multiline`: a name and zero or more arguments.
-pub fn name_and_args(multiline: Option<usize>, c: &ParserContext, s: ParserState) -> ParserState {
+pub fn name_and_args(multiline: Option<&Nat>, c: &ParserContext, s: ParserState) -> ParserState {
     let s = name_arg_whitespace(multiline, c, s);
     let s = ok(s, |s| {
         expected_fn("identifier", |c, s| b::raw_ident_fn(false, c, s), c, s)
@@ -1324,10 +1327,11 @@ impl Emph {
             Emph::Bold => "asterisks",
         }
     }
+    /// The most delimiters that an opener may have here: more than a text has are as good as `usize::MAX`.
     fn get(self, ctxt: &InlineCtxt) -> Option<usize> {
         match self {
-            Emph::Emph => ctxt.emph_depth().get().map(nat_us),
-            Emph::Bold => ctxt.bold_depth().get().map(nat_us),
+            Emph::Emph => ctxt.emph_depth().get().map(Nat::saturating_usize),
+            Emph::Bold => ctxt.bold_depth().get().map(Nat::saturating_usize),
         }
     }
     fn set(self, ctxt: &InlineCtxt, depth: usize) -> InlineCtxt {
@@ -1416,7 +1420,8 @@ fn emph_like(e: Emph, ctxt: &InlineCtxt, c: &ParserContext, s: ParserState) -> P
             ok(s, move |s| {
                 recover_skip(
                     move |c, s| {
-                        let count = current_column(c, &s).saturating_sub(col);
+                        // (delimiters that were read: no more than the text has)
+                        let count = current_column(c, &s).sub(&col).saturating_usize();
                         let inner = e.set(&ctxt, count);
                         let s = many_fn(move |c, s| inline(&inner, c, s), c, s);
                         let x = e.char();
@@ -1516,6 +1521,11 @@ fn code_contents_fn(max_count: usize, c: &ParserContext, s: ParserState) -> Pars
     alternatives(vec![run_, other], c, s)
 }
 
+/// The place one byte before `p`.
+fn pos_before(p: &PosRaw) -> PosRaw {
+    PosRaw::mk(p.byte_idx().sub(&Nat::small(1)))
+}
+
 /// `code.normFn`: a quoted code string that begins and ends with a space and is not all spaces
 /// loses one space at each end (its source information shrinks with it).
 fn code_norm_fn(s: ParserState) -> ParserState {
@@ -1538,11 +1548,7 @@ fn code_norm_fn(s: ParserState) -> ParserState {
             pos: start,
             end_pos: stop,
             canonical,
-        } => SourceInfo::synthetic(
-            pos(pos_usize(start) + 1),
-            pos(pos_usize(stop) - 1),
-            canonical,
-        ),
+        } => SourceInfo::synthetic(pos_add(start, 1), pos_before(stop), canonical),
         SourceInfoView::Original {
             leading,
             pos: start,
@@ -1551,16 +1557,11 @@ fn code_norm_fn(s: ParserState) -> ParserState {
         } => {
             let leading = leading
                 .clone()
-                .with_stop_pos(pos(pos_usize(leading.stop_pos()) + 1));
+                .with_stop_pos(pos_add(leading.stop_pos(), 1));
             let trailing = trailing
                 .clone()
-                .with_start_pos(pos(pos_usize(trailing.start_pos()) - 1));
-            SourceInfo::original(
-                leading,
-                pos(pos_usize(start) + 1),
-                trailing,
-                pos(pos_usize(stop) - 1),
-            )
+                .with_start_pos(pos_before(trailing.start_pos()));
+            SourceInfo::original(leading, pos_add(start, 1), trailing, pos_before(stop))
         }
     };
     push_syntax(pop_syntax(s), Syntax::atom(info, ls(&new_val)))
@@ -1605,7 +1606,7 @@ fn recover_code(p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
     recover_fn(
         p,
         |sz, p0, c, s| {
-            let s = restore(s, sz, p0);
+            let s = restore(s, sz, p0.clone());
             atomic_fn(
                 |c, s| {
                     let s = node_fn(
@@ -1666,7 +1667,8 @@ pub fn code(c: &ParserContext, s: ParserState) -> ParserState {
             ok(s, move |s| {
                 atomic_fn(
                     move |c, s| {
-                        let count = current_column(c, &s).saturating_sub(col);
+                        // (delimiters that were read: no more than the text has)
+                        let count = current_column(c, &s).sub(&col).saturating_usize();
                         recover_code(
                             move |c, s| {
                                 let s = node_fn(
@@ -2017,7 +2019,7 @@ fn role_intro(c: &ParserContext, s: ParserState) -> ParserState {
                             } else {
                                 let x = ch(get(c, i));
                                 mk_unexpected_error(
-                                    set_pos(s, i),
+                                    s,
                                     ls(&format!("unexpected '{x}'")),
                                     List::from_vec(vec![ls(ROLE_CLOSE_MSG)]),
                                     true,
@@ -2135,16 +2137,21 @@ fn pos_ge(s: &str, p: usize) -> usize {
     p
 }
 
+/// The place `p` in `src`, its end the last one; `None` past it.
+fn place_in(src: &str, p: &PosRaw) -> Option<usize> {
+    p.byte_idx().to_small().filter(|&p| p <= src.len())
+}
+
 /// `minContentIndent text startPos endPos init`: the least column of a non-empty line after the
 /// first in the range.
-pub fn min_content_indent(text: &FileMap, start: usize, end: usize, init: usize) -> usize {
+pub fn min_content_indent(text: &FileMap, start: &PosRaw, end: &PosRaw, init: Nat) -> Nat {
     let src = text.source().clone();
     let src = src.as_str();
     let mut result = init;
     let mut this_line_col = 0usize;
-    if end <= src.len() {
+    if let Some(end) = place_in(src, end) {
         let end = pos_ge(src, end);
-        if start <= src.len() {
+        if let Some(start) = place_in(src, start) {
             let mut i = pos_ge(src, start);
             let mut after_newline = false;
             while i < src.len() {
@@ -2157,7 +2164,7 @@ pub fn min_content_indent(text: &FileMap, start: usize, end: usize, init: usize)
                     after_newline = true;
                     this_line_col = 0;
                 } else if after_newline && x != ' ' {
-                    result = result.min(this_line_col);
+                    result = result.min(Nat::small(this_line_col));
                     after_newline = false;
                 } else {
                     this_line_col += 1;
@@ -2170,26 +2177,23 @@ pub fn min_content_indent(text: &FileMap, start: usize, end: usize, init: usize)
 
 /// `BlockCtxt.forDocString text startPos endPos`: the opening `/--` or `/-!` is the 3 bytes before
 /// `startPos`.
-pub fn block_ctxt_for_doc_string(text: &FileMap, start: usize, end: usize) -> BlockCtxt {
-    let open_col = nat_us(to_position(text, start.saturating_sub(3)).column());
-    let close_col = nat_us(to_position(text, end).column());
+pub fn block_ctxt_for_doc_string(text: &FileMap, start: &PosRaw, end: &PosRaw) -> BlockCtxt {
+    let open = PosRaw::mk(start.byte_idx().sub(&Nat::small(3)));
+    // (a position past the text's lines has the distance to the last one for its column, however large)
+    let open_col = to_position(text, &open).column().clone();
+    let close_col = to_position(text, end).column().clone();
     let base = min_content_indent(text, start, end, open_col.min(close_col));
     let position = to_position(text, start);
+    let from_the_start = *position.column() <= base;
     let mk = |doc_start: Position| {
-        BlockCtxt::mk(
-            Nat::small(0),
-            LOption::none(),
-            List::nil(),
-            doc_start,
-            Nat::small(base),
-        )
+        BlockCtxt::mk(Nat::small(0), LOption::none(), List::nil(), doc_start, base)
     };
-    if nat_us(position.column()) <= base {
+    if from_the_start {
         mk(Position::mk(Nat::small(1), Nat::small(0)))
     } else {
         let src = text.source().clone();
         let src = src.as_str();
-        let p = if start <= src.len() {
+        let p = if let Some(start) = place_in(src, start) {
             let mut p = pos_ge(src, start);
             while p < src.len() && src.as_bytes()[p] == b' ' {
                 p += 1;
@@ -2198,7 +2202,7 @@ pub fn block_ctxt_for_doc_string(text: &FileMap, start: usize, end: usize) -> Bl
         } else {
             src.len()
         };
-        mk(to_position(text, p))
+        mk(to_position(text, &pos(p)))
     }
 }
 
@@ -2216,23 +2220,23 @@ pub fn block_ctxt_default() -> BlockCtxt {
 /// Whether `p` is at the block's base column or the document's start (`bol`'s check).
 fn position_ok(ctxt: &BlockCtxt, position: &Position) -> bool {
     let start = ctxt.doc_start_position();
-    nat_us(position.column()) <= nat_us(ctxt.base_column())
-        || (position.line() == start.line() && nat_us(position.column()) <= nat_us(start.column()))
+    position.column() <= ctxt.base_column()
+        || (position.line() == start.line() && position.column() <= start.column())
 }
 
 /// `bol ctxt`: fails unless at the base column or the document's start.
 fn bol(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    let p = state_pos(&s);
-    let position = to_position(input(c).file_map(), p);
+    let position = to_position(input(c).file_map(), s.pos());
     if position_ok(ctxt, &position) {
         s
     } else {
         let msg = format!(
             "beginning of line at ⟨{}, {}⟩",
-            nat_us(position.line()),
-            nat_us(position.column())
+            position.line(),
+            position.column()
         );
-        mk_error_at(s, &msg, p, None)
+        let at = s.pos().clone();
+        mk_error_at(s, &msg, at, None)
     }
 }
 
@@ -2244,17 +2248,17 @@ fn bol_then(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let position = to_position(input(c).file_map(), state_pos(&s));
+    let position = to_position(input(c).file_map(), s.pos());
     if position_ok(ctxt, &position) {
         let s = p(c, s);
         if has_error(&s) {
-            let q = state_pos(&s);
+            let q = s.pos().clone();
             mk_error_at(s, description, q, None)
         } else {
             s
         }
     } else {
-        let q = state_pos(&s);
+        let q = s.pos().clone();
         mk_error_at(s, description, q, None)
     }
 }
@@ -2303,7 +2307,7 @@ pub fn metadata_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Pa
 }
 
 /// `onlyBlockOpeners >> takeWhileFn (· == ' ') >> guardMinColumn ctxt.minIndent`.
-fn openers_then_indent(min: usize, c: &ParserContext, s: ParserState) -> ParserState {
+fn openers_then_indent(min: &Nat, c: &ParserContext, s: ParserState) -> ParserState {
     let s = only_block_openers(c, s);
     let s = ok(s, |s| eat_spaces(c, s));
     ok(s, |s| guard_min_column(min, c, s))
@@ -2317,29 +2321,29 @@ pub fn lookahead_ordered_list_indicator(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let ini_sz = state_stack_size(&s);
-    let s = openers_then_indent(nat_us(ctxt.min_indent()), c, s);
+    let s = openers_then_indent(ctxt.min_indent(), c, s);
     if has_error(&s) {
-        return shrink_stack(set_pos(s, ini_pos), ini_sz);
+        return shrink_stack(s.with_pos(ini_pos), ini_sz);
     }
-    let num_pos = state_pos(&s);
+    let num_pos = s.pos().clone();
     let s = ignore(
         |c, s| b::take_while1_fn(CharPred::Rust(b::is_digit), &ls("digits"), c, s),
         c,
         s,
     );
     if has_error(&s) {
-        return shrink_stack(set_pos(s, ini_pos), ini_sz);
+        return shrink_stack(s.with_pos(ini_pos), ini_sz);
     }
-    let digits = input_extract(input(c), num_pos, state_pos(&s));
+    let digits = input_extract(input(c), &num_pos, s.pos());
     let Some(n) = digits_to_nat(digits.as_str()) else {
         let s = mk_error(s, &format!("digits, got '{}'", digits.as_str()));
-        return set_pos(s, ini_pos);
+        return s.with_pos(ini_pos);
     };
-    let i = state_pos(&s);
+    let (i, num_end) = (state_pos(&s), s.pos().clone());
     if at_end(c, i) {
-        return set_pos(mk_eoi_error(s, List::nil()), ini_pos);
+        return mk_eoi_error(s, List::nil()).with_pos(ini_pos);
     }
     let (s, ty) = match ch(get(c, i)) {
         '.' => (next(s, input(c), i), Some(OrderedListType::NumDot)),
@@ -2357,13 +2361,13 @@ pub fn lookahead_ordered_list_indicator(
         ),
     };
     let Some(ty) = ty else {
-        return set_pos(s, ini_pos);
+        return s.with_pos(ini_pos);
     };
     let s = space_or_newline(c, s);
     if has_error(&s) {
-        return set_pos(s, ini_pos);
+        return s.with_pos(ini_pos);
     }
-    let info = original_at(c, num_pos, i);
+    let info = original_at(c, &num_pos, &num_end);
     let num = Syntax::node(
         SourceInfo::none(),
         num_lit_kind(),
@@ -2373,7 +2377,7 @@ pub fn lookahead_ordered_list_indicator(
         ty,
         n,
         c,
-        push_syntax(set_pos(shrink_stack(s, ini_sz), num_pos), num),
+        push_syntax(shrink_stack(s, ini_sz).with_pos(num_pos), num),
     )
 }
 
@@ -2390,20 +2394,20 @@ pub fn lookahead_unordered_list_indicator(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let ini_sz = state_stack_size(&s);
-    let s = openers_then_indent(nat_us(ctxt.min_indent()), c, s);
-    let bullet_pos = state_pos(&s);
+    let s = openers_then_indent(ctxt.min_indent(), c, s);
+    let (at, bullet_pos) = (state_pos(&s), s.pos().clone());
     if has_error(&s) {
-        return shrink_stack(set_pos(s, ini_pos), ini_sz);
+        return shrink_stack(s.with_pos(ini_pos), ini_sz);
     }
-    if at_end(c, bullet_pos) {
-        return shrink_stack(set_pos(mk_eoi_error(s, List::nil()), ini_pos), ini_sz);
+    if at_end(c, at) {
+        return shrink_stack(mk_eoi_error(s, List::nil()).with_pos(ini_pos), ini_sz);
     }
-    let (s, ty) = match ch(get(c, bullet_pos)) {
-        '*' => (next(s, input(c), bullet_pos), UnorderedListType::Asterisk),
-        '-' => (next(s, input(c), bullet_pos), UnorderedListType::Dash),
-        '+' => (next(s, input(c), bullet_pos), UnorderedListType::Plus),
+    let (s, ty) = match ch(get(c, at)) {
+        '*' => (next(s, input(c), at), UnorderedListType::Asterisk),
+        '-' => (next(s, input(c), at), UnorderedListType::Dash),
+        '+' => (next(s, input(c), at), UnorderedListType::Plus),
         other => (
             set_error(
                 s,
@@ -2417,25 +2421,26 @@ pub fn lookahead_unordered_list_indicator(
         ),
     };
     if has_error(&s) {
-        return set_pos(s, ini_pos);
+        return s.with_pos(ini_pos);
     }
     let s = space_or_newline(c, s);
     if has_error(&s) {
-        return set_pos(s, ini_pos);
+        return s.with_pos(ini_pos);
     }
-    p(ty, c, set_pos(shrink_stack(s, ini_sz), bullet_pos))
+    p(ty, c, shrink_stack(s, ini_sz).with_pos(bullet_pos))
 }
 
 /// `skipUntilDedent indent`: the rest of the line and the lines indented at least `indent`.
-fn skip_until_dedent(indent: usize, c: &ParserContext, s: ParserState) -> ParserState {
+fn skip_until_dedent(indent: &Nat, c: &ParserContext, s: ParserState) -> ParserState {
     let s = skip_rest_of_line(c, s);
+    let indent = indent.clone();
     ok(s, |s| {
         many_fn(
             move |c, s| {
                 let s = ch_fn(' ', c, s);
                 let s = ok(s, |s| eat_spaces(c, s));
                 let s = ok(s, |s| {
-                    guard_column(|x| x >= indent, &format!("indentation at {indent}"), c, s)
+                    guard_column(|x| *x >= indent, &format!("indentation at {indent}"), c, s)
                 });
                 ok(s, |s| skip_rest_of_line(c, s))
             },
@@ -2446,10 +2451,10 @@ fn skip_until_dedent(indent: usize, c: &ParserContext, s: ParserState) -> Parser
 }
 
 /// `recoverUnindent indent p`: from an error, skips until the indentation drops below `indent`.
-fn recover_unindent(indent: usize, p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
+fn recover_unindent(indent: Nat, p: impl PFn, c: &ParserContext, s: ParserState) -> ParserState {
     recover_fn(
         p,
-        move |_, _, c, s| ignore(|c, s| skip_until_dedent(indent, c, s), c, s),
+        move |_, _, c, s| ignore(|c, s| skip_until_dedent(&indent, c, s), c, s),
         c,
         s,
     )
@@ -2467,8 +2472,8 @@ fn block_sep(c: &ParserContext, s: ParserState) -> ParserState {
     )
 }
 
-fn with_min_indent(ctxt: &BlockCtxt, n: usize) -> BlockCtxt {
-    ctxt.clone().with_min_indent(Nat::small(n))
+fn with_min_indent(ctxt: &BlockCtxt, n: Nat) -> BlockCtxt {
+    ctxt.clone().with_min_indent(n)
 }
 
 /// `listItem ctxt`: an item of the innermost list of `ctxt.inLists`.
@@ -2480,13 +2485,13 @@ pub fn list_item(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
             let s = match ctxt.in_lists().iter().next() {
                 None => mk_error(s, "not in a list"),
                 Some(l) => {
-                    let col = nat_us(l.indentation());
+                    let col = l.indentation().clone();
                     let ty = l.r#type().clone();
                     atomic_fn(
                         move |c, s| {
                             let s = eat_spaces(c, s);
                             let s = ok(s, |s| {
-                                guard_column(|x| x == col, &format!("indentation at {col}"), c, s)
+                                guard_column(|x| *x == col, &format!("indentation at {col}"), c, s)
                             });
                             let s = ok(s, |s| match ty.view() {
                                 SumView::Inl { val } => ordered_list_indicator(val.get(), c, s),
@@ -2518,12 +2523,12 @@ pub fn desc_item(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
     node_fn(
         syn("desc"),
         move |c, s| {
-            let min = nat_us(ctxt.min_indent());
+            let min = ctxt.min_indent().clone();
             let s = atomic_fn(
                 move |c, s| {
                     let s = eat_spaces(c, s);
                     let s = ok(s, |s| {
-                        guard_column(|x| x == min, &format!("indentation at {min}"), c, s)
+                        guard_column(|x| *x == min, &format!("indentation at {min}"), c, s)
                     });
                     let s = ok(s, |s| as_string_fn(|c, s| ch_fn(':', c, s), c, s));
                     ok(s, |s| {
@@ -2539,12 +2544,12 @@ pub fn desc_item(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
                 let s = ok(s, |s| ignore(|c, s| many_fn(blank_line, c, s), c, s));
                 let s = ok(s, |s| fake_atom("=>", SourceInfo::none(), s));
                 let s = ok(s, |s| eat_spaces(c, s));
-                let inner = with_min_indent(&ctxt, col);
+                let inner = with_min_indent(&ctxt, col.clone());
                 let s = ok(s, |s| {
                     recover_skip(
                         move |c, s| {
                             let s = guard_column(
-                                |x| x >= col,
+                                |x| *x >= col,
                                 &format!("indentation at least {col}"),
                                 c,
                                 s,
@@ -2573,7 +2578,7 @@ pub fn blockquote(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
                 syn("blockquote"),
                 move |c, s| {
                     let s = eat_spaces(c, s);
-                    let s = ok(s, |s| guard_min_column(nat_us(ctxt.min_indent()), c, s));
+                    let s = ok(s, |s| guard_min_column(ctxt.min_indent(), c, s));
                     let s = ok(s, |s| ch_fn('>', c, s));
                     ok(s, |s| {
                         let col = current_column(c, &s);
@@ -2592,15 +2597,16 @@ pub fn blockquote(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
 /// The items of a list at column `col`.
 fn list_items(
     ctxt: &BlockCtxt,
-    col: usize,
+    col: Nat,
     ty: Sum<lean_types::Boxed<OrderedListType>, lean_types::Boxed<UnorderedListType>>,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let in_list = InList::mk(Nat::small(col), ty);
+    let min = col.add(&Nat::small(1));
+    let in_list = InList::mk(col, ty);
     let inner = ctxt
         .clone()
-        .with_min_indent(Nat::small(col + 1))
+        .with_min_indent(min)
         .with_in_lists(List::cons(in_list, ctxt.in_lists().clone()));
     many1_fn(move |c, s| list_item(&inner, c, s), c, s)
 }
@@ -2665,7 +2671,7 @@ pub fn definition_list(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> P
     node_fn(
         syn("dl"),
         move |c, s| {
-            let min = nat_us(ctxt.min_indent());
+            let min = ctxt.min_indent().clone();
             let s = atomic_fn(
                 move |c, s| {
                     let s = only_block_openers(c, s);
@@ -2686,7 +2692,7 @@ pub fn definition_list(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> P
                             s,
                         )
                     });
-                    ok(s, |s| guard_min_column(min, c, s))
+                    ok(s, |s| guard_min_column(&min, c, s))
                 },
                 c,
                 s,
@@ -2706,7 +2712,7 @@ pub fn definition_list(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> P
 
 /// `para ctxt`: a sequence of otherwise-undecorated inlines.
 pub fn para(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    let min = nat_us(ctxt.min_indent());
+    let min = ctxt.min_indent().clone();
     node_fn(
         syn("para"),
         move |c, s| {
@@ -2718,7 +2724,7 @@ pub fn para(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState 
                     });
                     ok(s, |s| {
                         guard_column(
-                            |x| x >= min,
+                            |x| *x >= min,
                             &format!("paragraph indented at least {min}"),
                             c,
                             s,
@@ -2743,7 +2749,7 @@ pub fn header(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserStat
     node_fn(
         syn("header"),
         move |c, s| {
-            let s = guard_min_column(nat_us(ctxt.min_indent()), c, s);
+            let s = guard_min_column(ctxt.min_indent(), c, s);
             let ctxt1 = ctxt.clone();
             let s = ok(s, |s| {
                 atomic_fn(
@@ -2757,15 +2763,12 @@ pub fn header(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserStat
                 )
             });
             let s = ok(s, |s| {
-                let p = state_pos(&s);
-                if position_ok(&ctxt, &to_position(input(c).file_map(), p)) {
+                if position_ok(&ctxt, &to_position(input(c).file_map(), s.pos())) {
                     s
                 } else {
-                    let msg = format!(
-                        "'#' (header) to start at column {}",
-                        nat_us(ctxt.base_column())
-                    );
-                    mk_error_at(s, &msg, p, None)
+                    let msg = format!("'#' (header) to start at column {}", ctxt.base_column());
+                    let at = s.pos().clone();
+                    mk_error_at(s, &msg, at, None)
                 }
             });
             ok(s, |s| {
@@ -2788,7 +2791,7 @@ pub fn header(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserStat
                         )
                     });
                     let s = ok(s, |s| {
-                        let level = col2.saturating_sub(col).saturating_sub(1);
+                        let level = col2.sub(&col).sub(&Nat::small(1));
                         let lit = Syntax::node(
                             SourceInfo::none(),
                             num_lit_kind(),
@@ -2829,17 +2832,17 @@ fn de_indent(n: usize, str: String) -> String {
 /// `codeBlock.codeFrom col width`: a line of code, indented at least `col` and not a closing fence.
 fn code_from(
     ctxt: &BlockCtxt,
-    col: usize,
+    col: &Nat,
     width: usize,
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let ctxt = ctxt.clone();
+    let (ctxt, col) = (ctxt.clone(), col.clone());
     let s = atomic_fn(
         move |c, s| {
             let s = bol(&ctxt, c, s);
             let s = ok(s, |s| eat_spaces(c, s));
-            let s = ok(s, |s| guard_min_column(col, c, s));
+            let s = ok(s, |s| guard_min_column(&col, c, s));
             ok(s, |s| {
                 not_followed_by_fn(
                     move |c, s| at_least_fn(width, |c, s| skip_ch_fn('`', c, s), c, s),
@@ -2865,7 +2868,7 @@ fn code_from(
 /// `codeBlock.closeFence col width`.
 fn code_close_fence(
     ctxt: &BlockCtxt,
-    col: usize,
+    col: &Nat,
     width: usize,
     c: &ParserContext,
     s: ParserState,
@@ -2911,11 +2914,11 @@ pub fn code_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
     node_fn(
         syn("codeblock"),
         move |c, s| {
-            let min = nat_us(ctxt.min_indent());
+            let min = ctxt.min_indent().clone();
             let s = atomic_fn(
                 move |c, s| {
                     let s = eat_spaces(c, s);
-                    let s = ok(s, |s| guard_min_column(min, c, s));
+                    let s = ok(s, |s| guard_min_column(&min, c, s));
                     let s = ok(s, |s| push_column(c, s));
                     ok(s, |s| {
                         as_string_fn(
@@ -2938,7 +2941,7 @@ pub fn code_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
                     {
                         match args.iter().next().expect("one argument").view() {
                             SyntaxView::Atom { val, .. } => {
-                                val.as_str().parse::<usize>().map_err(|_| {
+                                digits_to_nat(val.as_str()).ok_or_else(|| {
                                     format!("Internal error - not a Nat {}", val.as_str())
                                 })
                             }
@@ -2961,9 +2964,10 @@ pub fn code_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
                 let s = push_syntax(pop_syntax(pop_syntax(s)), opener);
                 let ctxt = ctxt.clone();
                 recover_unindent(
-                    col,
+                    col.clone(),
                     move |c, s| {
-                        let width = current_column(c, &s).saturating_sub(col);
+                        // (the backticks that were read: no more than the text has)
+                        let width = current_column(c, &s).sub(&col).saturating_usize();
                         let s = eat_spaces(c, s);
                         let s = ok(s, |s| optional_fn(|c, s| name_and_args(None, c, s), c, s));
                         let s = ok(s, |s| {
@@ -2985,21 +2989,26 @@ pub fn code_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
                                 s,
                             )
                         });
-                        let ctxt1 = ctxt.clone();
+                        let (ctxt1, col1) = (ctxt.clone(), col.clone());
                         let s = ok(s, |s| {
                             node_fn(
                                 str_lit_kind(),
                                 move |c, s| {
+                                    // (no line has more letters than that)
+                                    let dropped = col1.saturating_usize();
                                     as_string_fn_with(
                                         move |c, s| {
                                             many_fn(
                                                 move |c, s| {
-                                                    let ctxt1 = ctxt1.clone();
+                                                    let (ctxt1, col1) =
+                                                        (ctxt1.clone(), col1.clone());
                                                     alternatives(
                                                         vec![
                                                             rs(|c, s| atomic_fn(blank_line, c, s)),
                                                             rs(move |c, s| {
-                                                                code_from(&ctxt1, col, width, c, s)
+                                                                code_from(
+                                                                    &ctxt1, &col1, width, c, s,
+                                                                )
                                                             }),
                                                         ],
                                                         c,
@@ -3011,7 +3020,7 @@ pub fn code_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
                                             )
                                         },
                                         true,
-                                        &|x| de_indent(col, x),
+                                        &|x| de_indent(dropped, x),
                                         c,
                                         s,
                                     )
@@ -3020,7 +3029,7 @@ pub fn code_block(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Parser
                                 s,
                             )
                         });
-                        ok(s, |s| code_close_fence(&ctxt, col, width, c, s))
+                        ok(s, |s| code_close_fence(&ctxt, &col, width, c, s))
                     },
                     c,
                     s,
@@ -3084,10 +3093,10 @@ fn stx_string(stx: &Syntax) -> String {
 }
 
 /// `SourceInfo.getPos?`.
-fn info_pos(info: &SourceInfo) -> Option<usize> {
+fn info_pos(info: &SourceInfo) -> Option<&PosRaw> {
     match info.view() {
         SourceInfoView::Original { pos: p, .. } | SourceInfoView::Synthetic { pos: p, .. } => {
-            Some(pos_usize(p))
+            Some(p)
         }
         _ => None,
     }
@@ -3096,7 +3105,7 @@ fn info_pos(info: &SourceInfo) -> Option<usize> {
 /// `directive.closeFence line width`.
 fn directive_close_fence(
     ctxt: &BlockCtxt,
-    line: usize,
+    line: &Nat,
     width: usize,
     c: &ParserContext,
     s: ParserState,
@@ -3151,7 +3160,7 @@ pub fn directive(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
             let s = atomic_fn(
                 move |c, s| {
                     let s = eat_spaces(c, s);
-                    let s = ok(s, |s| guard_min_column(nat_us(ctxt1.min_indent()), c, s));
+                    let s = ok(s, |s| guard_min_column(ctxt1.min_indent(), c, s));
                     let s = ok(s, |s| {
                         as_string_fn(
                             |c, s| at_least_fn(3, |c, s| skip_ch_fn(':', c, s), c, s),
@@ -3161,11 +3170,13 @@ pub fn directive(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
                     });
                     // `guardOpenerSize`
                     let s = ok(s, |s| {
-                        let max = ctxt1.max_directive().get().map(nat_us);
+                        let max = ctxt1.max_directive().get().cloned();
                         with_fence(
                             0,
                             move |_, str, _, s| match max {
-                                Some(m) if str.len() >= m => mk_error(s, "Too many ':'s here"),
+                                Some(m) if Nat::small(str.len()) >= m => {
+                                    mk_error(s, "Too many ':'s here")
+                                }
                                 _ => s,
                             },
                             c,
@@ -3205,9 +3216,9 @@ pub fn directive(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
                     |info, fence, c, s| {
                         let fm = input(c).file_map();
                         let open = to_position(fm, info_pos(info).expect("a fence position"));
-                        let (line, col) = (nat_us(open.line()), nat_us(open.column()));
+                        let (line, col) = (open.line().clone(), open.column().clone());
                         let width = fence.len();
-                        let inner = with_min_indent(&ctxt, col)
+                        let inner = with_min_indent(&ctxt, col.clone())
                             .with_max_directive(LOption::some(Nat::small(width)));
                         let s = blocks(&inner, c, s);
                         let ctxt = ctxt.clone();
@@ -3215,21 +3226,20 @@ pub fn directive(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
                             recover_here_with(
                                 vec![Syntax::missing()],
                                 move |c, s| {
-                                    let s = directive_close_fence(&ctxt, line, width, c, s);
+                                    let s = directive_close_fence(&ctxt, &line, width, c, s);
                                     ok(s, |s| {
                                         with_fence(
                                             0,
                                             |info, _, c, s| {
                                                 let at = info_pos(info).expect("a fence position");
-                                                let close_col = nat_us(
-                                                    to_position(input(c).file_map(), at).column(),
-                                                );
-                                                if close_col != col {
+                                                let close = to_position(input(c).file_map(), at);
+                                                let close_col = close.column();
+                                                if *close_col != col {
                                                     let msg = format!(
                                                         "closing '{}' from directive on line {line} at column {col}, but it's at column {close_col}",
                                                         ":".repeat(width)
                                                     );
-                                                    mk_error_at(s, &msg, at, None)
+                                                    mk_error_at(s, &msg, at.clone(), None)
                                                 } else {
                                                     s
                                                 }
@@ -3256,11 +3266,11 @@ pub fn directive(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserS
 
 /// `block_command ctxt`: `{name args}` on a line of its own.
 pub fn block_command(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    let ini_pos = state_pos(&s);
+    let ini_pos = s.pos().clone();
     let ini_sz = state_stack_size(&s);
     let restore_pos_on_err = |s: ParserState| {
         if has_error(&s) {
-            set_pos(s, ini_pos)
+            s.with_pos(ini_pos.clone())
         } else {
             s
         }
@@ -3269,7 +3279,7 @@ pub fn block_command(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
     if has_error(&s) {
         return restore_pos_on_err(s);
     }
-    let s = guard_min_column(nat_us(ctxt.min_indent()), c, s);
+    let s = guard_min_column(ctxt.min_indent(), c, s);
     let s = ok(s, |s| atomic_fn(|c, s| ch_fn('{', c, s), c, s));
     let s = ok(s, |s| name_and_args(None, c, s));
     let s = ok(s, |s| name_arg_whitespace(None, c, s));
@@ -3300,12 +3310,11 @@ pub fn block_command(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
 
 /// `ignoreFn (bol c >> eatSpaces >> guardMinColumn c.minIndent)`.
 fn ref_line_start(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserState {
-    let min = nat_us(ctxt.min_indent());
     ignore(
         |c, s| {
             let s = bol(ctxt, c, s);
             let s = ok(s, |s| eat_spaces(c, s));
-            ok(s, |s| guard_min_column(min, c, s))
+            ok(s, |s| guard_min_column(ctxt.min_indent(), c, s))
         },
         c,
         s,
@@ -3436,7 +3445,7 @@ pub fn footnote_ref(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Pars
             let s = ok(s, |s| {
                 not_followed_by_fn(block_opener, "block opener", c, s)
             });
-            let s = ok(s, |s| guard_min_column(nat_us(ctxt.min_indent()), c, s));
+            let s = ok(s, |s| guard_min_column(ctxt.min_indent(), c, s));
             ok(s, |s| text_line(true, c, s))
         },
         c,

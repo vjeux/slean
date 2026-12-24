@@ -25,7 +25,12 @@
 //! taking it anyway reads the header of every `ConstantInfo`, which faults in nearly every page
 //! of every imported `.olean` (`import Mathlib`: peak RSS 7.05 GB with the reads, 4.67 GB
 //! without).
+//!
+//! What a module's file has in place of its names and constants is asked what it is before it's read (spec 003 FR31): the
+//! functions here that read a module take an [`Object`], whose views ask. The maps' own arrays and cells are read as such.
 
+use lean_obj::obj::Ctor;
+use lean_obj::{LArray, LString, Nat, Obj as Object, Value};
 use slean_base::buckets::Buckets;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_rt::lean::*;
@@ -35,113 +40,63 @@ const ANONYMOUS_HASH: u64 = 1723;
 
 type Obj = *mut lean_object;
 
-/// `Name.hash` (stored in the name object).
+/// The object at `o`, which is asked what it is before it's read.
 ///
 /// # Safety
-/// `n` is a `Name`.
-pub unsafe fn name_hash(n: Obj) -> u64 {
-    if lean_is_scalar(n) {
-        return ANONYMOUS_HASH;
-    }
-    // SAFETY: `Name.str`/`Name.num` have two object fields, then the hash.
-    unsafe { (lean_ctor_scalar_cptr(n) as *const u64).read_unaligned() }
+/// `*o` is a scalar or a live object, which stays alive for `'a`.
+unsafe fn object<'a>(o: &'a Obj) -> &'a Object {
+    // SAFETY: the function's contract.
+    unsafe { lean_obj::ffi::borrow(o) }
 }
 
-unsafe fn string_bytes<'a>(s: Obj) -> &'a [u8] {
-    // SAFETY: `s` is a string; its size counts the terminating NUL.
-    unsafe { std::slice::from_raw_parts(lean_string_cstr(s), lean_string_size(s) - 1) }
+/// The constructor's object `o` of the type `what`: the process ends where it's something else.
+fn ctor<'a>(o: &'a Object, what: &'static str) -> Ctor<'a> {
+    o.ctor().unwrap_or_else(|| Object::bad_shape(what, o))
 }
 
-/// `Name.beq` (`lean_name_eq`): pointers, then hashes, then components.
-///
-/// # Safety
-/// `a` and `b` are `Name`s.
-pub unsafe fn name_eq(mut a: Obj, mut b: Obj) -> bool {
-    unsafe {
-        if a == b {
-            return true;
-        }
-        if name_hash(a) != name_hash(b) {
-            return false;
-        }
-        loop {
-            if a == b {
-                return true;
-            }
-            if lean_is_scalar(a) || lean_is_scalar(b) {
-                return false;
-            }
-            if lean_ptr_tag(a) != lean_ptr_tag(b) {
-                return false;
-            }
-            let (x, y) = (lean_ctor_get(a, 1), lean_ctor_get(b, 1));
-            let same = if lean_ptr_tag(a) == 1 {
-                string_bytes(x) == string_bytes(y)
-            } else {
-                lean_nat_eq(x, y)
-            };
-            if !same {
-                return false;
-            }
-            a = lean_ctor_get(a, 0);
-            b = lean_ctor_get(b, 0);
-        }
+/// `Name.hash`, which a name has with it. What's no name gets that of `anonymous`: no name is the same as it
+/// ([`lean_name_eq`]), so nobody finds it, whatever its hash.
+fn name_hash(n: &Object) -> u64 {
+    match n.ctor() {
+        Some(c) if c.scalar_size() >= 8 => c.u64(0),
+        _ => ANONYMOUS_HASH,
     }
+}
+
+lean_obj::import! {
+    /// `Name.beq`: no name is the same as what's none.
+    fn lean_name_eq(a: &Object, b: &Object) -> bool = "lean_name_eq";
 }
 
 /// Deep structural equality of two object graphs (same kinds, tags, scalar bytes, children):
-/// `==` on plain data such as levels, literals and metadata maps.
-///
-/// # Safety
-/// `a` and `b` are scalars or live objects of plain data (constructors, arrays, strings, big
-/// numbers), borrowed.
-unsafe fn obj_eq(a: Obj, b: Obj) -> bool {
-    unsafe {
-        if a == b {
-            return true;
-        }
-        if lean_is_scalar(a) || lean_is_scalar(b) {
-            return false;
-        }
-        let (ta, tb) = (lean_ptr_tag(a), lean_ptr_tag(b));
-        if ta != tb {
-            return false;
-        }
-        match ta {
-            0..=243 => {
-                let n = lean_ctor_num_objs(a);
-                if n != lean_ctor_num_objs(b) || lean_ptr_other(a) != lean_ptr_other(b) {
-                    return false;
-                }
-                let (sa, sb) = (object_byte_size(a), object_byte_size(b));
-                if sa != sb {
-                    return false;
-                }
-                let off = 8 + 8 * n as usize;
-                let ba = std::slice::from_raw_parts(a as *const u8, sa);
-                let bb = std::slice::from_raw_parts(b as *const u8, sb);
-                if ba[off..] != bb[off..] {
-                    return false;
-                }
-                (0..n).all(|i| obj_eq(lean_ctor_get(a, i), lean_ctor_get(b, i)))
-            }
-            246 => {
-                let n = lean_array_size(a);
-                n == lean_array_size(b)
-                    && (0..n).all(|i| obj_eq(lean_array_get_core(a, i), lean_array_get_core(b, i)))
-            }
-            249 => string_bytes(a) == string_bytes(b),
-            250 => lean_nat_eq(a, b),
-            _ => false,
-        }
+/// `==` on plain data such as levels, literals and metadata maps (constructors, arrays, strings, big numbers).
+fn obj_eq(a: &Object, b: &Object) -> bool {
+    if a.ptr_eq(b) {
+        return true;
+    }
+    if let (Some(x), Some(y)) = (a.ctor(), b.ctor()) {
+        return x.tag() == y.tag()
+            && x.scalar_size() == y.scalar_size()
+            && (0..x.scalar_size()).all(|i| x.u8(i) == y.u8(i))
+            && all_eq(x.fields(), y.fields());
+    }
+    if a.tag() != b.tag() {
+        return false;
+    }
+    match a.tag() {
+        Some(LeanArray) => all_eq(
+            LArray::cast_ref(a).as_slice(),
+            LArray::cast_ref(b).as_slice(),
+        ),
+        Some(LeanString) => LString::cast_ref(a).as_bytes() == LString::cast_ref(b).as_bytes(),
+        Some(LeanMPZ) => Nat::cast_ref(a) == Nat::cast_ref(b),
+        _ => false,
     }
 }
 
-/// The byte size of a constructor object: its header's `m_cs_sz` (set for compacted objects
-/// and by `lean_alloc_ctor_memory`).
-unsafe fn object_byte_size(o: Obj) -> usize {
-    // SAFETY: every object starts with the 8-byte header; `m_cs_sz` is at offset 4.
-    unsafe { ((o as *const u8).add(4) as *const u16).read_unaligned() as usize }
+/// Whether these are as many objects, each equal to the other's ([`obj_eq`]).
+fn all_eq(a: &[Object], b: &[Object]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| obj_eq(a, b))
 }
 
 /// `Expr.eqv` (`expr_eq_fn<false>`): structural equality ignoring binder names and binder infos.
@@ -150,57 +105,39 @@ struct Eqv {
 }
 
 impl Eqv {
-    /// # Safety
-    /// `a` and `b` are live `Expr`s (borrowed), alive while `self` caches their addresses.
-    unsafe fn eq(&mut self, a: Obj, b: Obj) -> bool {
-        unsafe {
-            if a == b {
-                return true;
-            }
-            let (ta, tb) = (lean_ptr_tag(a), lean_ptr_tag(b));
-            if ta != tb {
-                return false;
-            }
-            // The low 32 bits of `Expr.data` are the hash, which ignores binder names and infos.
-            let num_objs = lean_ctor_num_objs(a);
-            let data = |e: Obj| (lean_ctor_scalar_cptr(e) as *const u64).read_unaligned();
-            if (data(a) as u32) != (data(b) as u32) {
-                return false;
-            }
-            if !self.seen.insert((a as usize, b as usize)) {
-                return true;
-            }
-            let f = |e: Obj, i: u32| lean_ctor_get(e, i);
-            let r = match ta {
-                // bvar, fvar, mvar, sort, lit
-                0 | 1 | 2 | 3 | 9 => obj_eq(f(a, 0), f(b, 0)),
-                // const: name, levels
-                4 => name_eq(f(a, 0), f(b, 0)) && obj_eq(f(a, 1), f(b, 1)),
-                5 => self.eq(f(a, 0), f(b, 0)) && self.eq(f(a, 1), f(b, 1)),
-                // lam, forallE: binder type, body (names and infos ignored)
-                6 | 7 => self.eq(f(a, 1), f(b, 1)) && self.eq(f(a, 2), f(b, 2)),
-                // letE: type, value, body, nondep
-                8 => {
-                    let nondep = |e: Obj| *lean_ctor_scalar_cptr(e).add(8);
-                    self.eq(f(a, 1), f(b, 1))
-                        && self.eq(f(a, 2), f(b, 2))
-                        && self.eq(f(a, 3), f(b, 3))
-                        && nondep(a) == nondep(b)
-                }
-                10 => obj_eq(f(a, 0), f(b, 0)) && self.eq(f(a, 1), f(b, 1)),
-                11 => {
-                    name_eq(f(a, 0), f(b, 0))
-                        && lean_nat_eq(f(a, 1), f(b, 1))
-                        && self.eq(f(a, 2), f(b, 2))
-                }
-                _ => false,
-            };
-            let _ = num_objs;
-            if !r {
-                self.seen.remove(&(a as usize, b as usize));
-            }
-            r
+    /// Whether two `Expr`s are the same. (They stay alive while `self` keeps their addresses.)
+    fn eq(&mut self, a: &Object, b: &Object) -> bool {
+        if a.ptr_eq(b) {
+            return true;
         }
+        let (x, y) = (ctor(a, "Expr"), ctor(b, "Expr"));
+        // The low 32 bits of `Expr.data` are the hash, which ignores binder names and infos.
+        if x.tag() != y.tag() || x.u64(0) as u32 != y.u64(0) as u32 {
+            return false;
+        }
+        if !self.seen.insert((a.addr(), b.addr())) {
+            return true;
+        }
+        let mut same = |i: usize| self.eq(x.field(i), y.field(i));
+        let alike = |i: usize| obj_eq(x.field(i), y.field(i));
+        let r = match x.tag() {
+            // bvar, fvar, mvar, sort, lit
+            0 | 1 | 2 | 3 | 9 => alike(0),
+            // const: name, levels
+            4 => lean_name_eq(x.field(0), y.field(0)) && alike(1),
+            5 => same(0) && same(1),
+            // lam, forallE: binder type, body (names and infos ignored)
+            6 | 7 => same(1) && same(2),
+            // letE: type, value, body, nondep
+            8 => same(1) && same(2) && same(3) && x.u8(8) == y.u8(8),
+            10 => alike(0) && same(1),
+            11 => lean_name_eq(x.field(0), y.field(0)) && alike(1) && same(2),
+            _ => false,
+        };
+        if !r {
+            self.seen.remove(&(a.addr(), b.addr()));
+        }
+        r
     }
 }
 
@@ -234,14 +171,15 @@ impl Table {
     /// The cell of the key `k` (`Name.hash` `h`) in bucket `b`, if its list has it.
     ///
     /// # Safety
-    /// `b` is set and its keys are live `Name`s; `k` is a live `Name`.
+    /// `b` is set, and its keys and `k` are scalars or live objects.
     unsafe fn cell(&self, b: usize, k: Obj, h: u64) -> Option<Obj> {
         // SAFETY: the function's contract.
         unsafe {
             let mut l = *lean_array_cptr(self.arr as Obj).add(b);
             while !lean_is_scalar(l) {
                 let k2 = lean_ctor_get(l, 0);
-                if k2 == k || (name_hash(k2) == h && name_eq(k2, k)) {
+                if k2 == k || (name_hash(object(&k2)) == h && lean_name_eq(object(&k2), object(&k)))
+                {
                     return Some(l);
                 }
                 l = lean_ctor_get(l, 2);
@@ -319,30 +257,34 @@ pub struct Taken {
     pub name: Vec<Component>,
 }
 
-pub use slean_olean::summary::Component;
+pub use crate::reader::Component;
 
 /// The components of the name `n`, the root first.
 ///
 /// # Safety
-/// `n` is a live `Name`.
-pub unsafe fn components(mut n: Obj) -> Vec<Component> {
+/// `n` is a scalar or a live object.
+pub unsafe fn components(n: Obj) -> Vec<Component> {
     let mut all = Vec::new();
-    while !lean_is_scalar(n) {
-        // SAFETY: `Name.str` (tag 1) and `Name.num` have the prefix, then the component.
-        unsafe {
-            let last = lean_ctor_get(n, 1);
-            all.push(match lean_ptr_tag(n) {
-                1 => Component::Str(String::from_utf8_lossy(string_bytes(last)).into_owned()),
-                _ => {
-                    let number: &lean_obj::Nat = lean_obj::ffi::borrow(&last);
-                    match (number.to_u64(), number.limbs()) {
-                        (None, Some(limbs)) => Component::BigNum(limbs.to_vec()),
-                        (small, _) => Component::Num(small.unwrap_or_default()),
-                    }
+    // SAFETY: the function's contract.
+    let mut n = unsafe { object(&n) };
+    // `Name.str` (tag 1) and `Name.num` have the prefix, then the component.
+    while !n.is_scalar() {
+        let name = ctor(n, "Name");
+        let last = name.field(1);
+        all.push(match name.tag() {
+            1 => {
+                let text = LString::cast_ref(last).as_bytes();
+                Component::Str(String::from_utf8_lossy(text).into_owned())
+            }
+            _ => {
+                let number = Nat::cast_ref(last);
+                match (number.to_u64(), number.limbs()) {
+                    (None, Some(limbs)) => Component::BigNum(limbs.to_vec()),
+                    (small, _) => Component::Num(small.unwrap_or_default()),
                 }
-            });
-            n = lean_ctor_get(n, 0);
-        }
+            }
+        });
+        n = name.field(0);
     }
     all.reverse();
     all
@@ -386,7 +328,7 @@ pub fn taken_in(const2mod: usize) -> Option<Arc<[Taken]>> {
 ///
 /// # Safety
 /// The map's cells and the modules' constants (`names` and their `hashes`) are live.
-unsafe fn taken(mut dups: Vec<Dup>, names: &[usize], hashes: &[Vec<u64>]) -> Vec<Taken> {
+unsafe fn taken(mut dups: Vec<Dup>, names: &[Items], hashes: &[Vec<u64>]) -> Vec<Taken> {
     dups.sort_unstable_by_key(|d| d.pos);
     dups.iter()
         .filter_map(|d| {
@@ -395,9 +337,10 @@ unsafe fn taken(mut dups: Vec<Dup>, names: &[usize], hashes: &[Vec<u64>]) -> Vec
                 let by = lean_unbox(lean_ctor_get(d.cell as Obj, 1));
                 let key = d.key as Obj;
                 let constant_there = || {
-                    let h = name_hash(key);
+                    let h = name_hash(object(&key));
                     hashes[by].iter().enumerate().any(|(i, &g)| {
-                        g == h && name_eq(lean_array_get_core(names[by] as Obj, i), key)
+                        let there = lean_array_get_core(names[by].at as Obj, i);
+                        g == h && lean_name_eq(object(&there), object(&key))
                     })
                 };
                 let number = |i: usize| u32::try_from(i).expect("below 2^32");
@@ -563,28 +506,28 @@ unsafe fn fill(
 /// entered the map. Kept in `memo` (by hash) for the next lookups.
 ///
 /// # Safety
-/// The sources are live; `n` is a live `Name`.
+/// The sources are live, and so is what `memo` has.
 unsafe fn first_pos(
     sources: &[Source<'_>],
     memo: &mut slean_base::hash::table::FxHashMap<u64, Vec<(usize, Option<Pos>)>>,
-    n: Obj,
+    n: &Object,
     h: u64,
 ) -> Option<Pos> {
     // SAFETY: the function's contract.
     unsafe {
         if let Some(seen) = memo.get(&h) {
             for &(k, p) in seen {
-                if name_eq(k as Obj, n) {
+                if lean_name_eq(object(&(k as Obj)), n) {
                     return p;
                 }
             }
         }
         let p = sources.iter().find_map(|s| {
             (0..s.hashes.len())
-                .find(|&i| s.hashes[i] == h && name_eq(s.entry(i).0, n))
+                .find(|&i| s.hashes[i] == h && lean_name_eq(object(&s.entry(i).0), n))
                 .map(|i| (s.module, i))
         });
-        memo.entry(h).or_default().push((n as usize, p));
+        memo.entry(h).or_default().push((n.addr(), p));
         p
     }
 }
@@ -613,12 +556,15 @@ unsafe fn resolve(
         for d in dups {
             let cell = d.cell as Obj;
             let prev = lean_ctor_get(cell, 1);
-            let mut get = |n: Obj| -> Option<Obj> {
+            let mut get = |n: &Object| -> Option<Object> {
                 let h = name_hash(n);
-                let c = b.cell(b.buckets.index(h), n, h)?;
-                (first_pos(sources, &mut memo, n, h)? < d.pos).then(|| lean_ctor_get(c, 1))
+                let c = b.cell(b.buckets.index(h), n.addr() as Obj, h)?;
+                let had = first_pos(sources, &mut memo, n, h)? < d.pos;
+                had.then(|| object(&lean_ctor_get(c, 1)).clone())
             };
-            if subsumes(&mut get, &mut eqv, d.val as Obj, prev) {
+            let val = d.val as Obj;
+            let (new, old) = (object(&val), object(&prev));
+            if subsumes(&mut get, &mut eqv, new, old) {
                 let (k0, v0) = (lean_ctor_get(cell, 0), prev);
                 if d.counted {
                     lean_inc(d.key as Obj);
@@ -629,7 +575,7 @@ unsafe fn resolve(
                 // The references the map held on the copy it drops (none on persistent objects).
                 lean_dec(k0);
                 lean_dec(v0);
-            } else if errors && !subsumes(&mut get, &mut eqv, prev, d.val as Obj) {
+            } else if errors && !subsumes(&mut get, &mut eqv, old, new) {
                 return Err((d.pos.0, d.key));
             }
         }
@@ -637,108 +583,77 @@ unsafe fn resolve(
     }
 }
 
-/// `ConstantInfo` accessors (constructors: axiomInfo 0, defnInfo 1, thmInfo 2, opaqueInfo 3,
-/// quotInfo 4, inductInfo 5, ctorInfo 6, recInfo 7; each holds its `…Val` whose first field is
-/// the `ConstantVal` {name, levelParams, type}).
-///
-/// # Safety
-/// `ci` is a live `ConstantInfo`.
-unsafe fn cinfo_val(ci: Obj) -> Obj {
-    unsafe { lean_ctor_get(ci, 0) }
+/// The `…Val` that a `ConstantInfo` holds (constructors: axiomInfo 0, defnInfo 1, thmInfo 2, opaqueInfo 3,
+/// quotInfo 4, inductInfo 5, ctorInfo 6, recInfo 7), whose first field is the `ConstantVal`.
+fn cinfo_val(ci: &Object) -> Ctor<'_> {
+    ctor(ctor(ci, "ConstantInfo").field(0), "ConstantInfo's value")
 }
 
-/// # Safety
-/// `ci` is a live `ConstantInfo`.
-unsafe fn cinfo_cval(ci: Obj) -> Obj {
-    unsafe { lean_ctor_get(cinfo_val(ci), 0) }
+/// Its `ConstantVal` {name, levelParams, type}.
+fn cinfo_cval(ci: &Object) -> Ctor<'_> {
+    ctor(cinfo_val(ci).field(0), "ConstantVal")
 }
 
-/// # Safety
-/// `ci` is a live `ConstantInfo`.
-unsafe fn cinfo_type(ci: Obj) -> Obj {
-    unsafe { lean_ctor_get(cinfo_cval(ci), 2) }
-}
+/// `constMap[n]?`.
+type Get<'a> = dyn FnMut(&Object) -> Option<Object> + 'a;
 
-/// `subsumesInfo` (lean4 `src/Lean/Environment.lean`).
-///
-/// # Safety
-/// `c1` and `c2` are live `ConstantInfo`s (borrowed), and `get` answers live entries (`constMap[n]?`).
-unsafe fn subsumes(
-    get: &mut dyn FnMut(Obj) -> Option<Obj>,
-    eqv: &mut Eqv,
-    c1: Obj,
-    c2: Obj,
-) -> bool {
-    unsafe {
-        let (v1, v2) = (cinfo_cval(c1), cinfo_cval(c2));
-        if !name_eq(lean_ctor_get(v1, 0), lean_ctor_get(v2, 0))
-            || !eqv.eq(lean_ctor_get(v1, 2), lean_ctor_get(v2, 2))
-            || !obj_eq(lean_ctor_get(v1, 1), lean_ctor_get(v2, 1))
-        {
-            return false;
+/// `subsumesInfo` (lean4 `src/Lean/Environment.lean`) of two `ConstantInfo`s.
+fn subsumes(get: &mut Get<'_>, eqv: &mut Eqv, c1: &Object, c2: &Object) -> bool {
+    let (v1, v2) = (cinfo_cval(c1), cinfo_cval(c2));
+    if !lean_name_eq(v1.field(0), v2.field(0))
+        || !eqv.eq(v1.field(2), v2.field(2))
+        || !obj_eq(v1.field(1), v2.field(1))
+    {
+        return false;
+    }
+    // `TheoremVal` {cval, value, all}; `AxiomVal` {cval} + isUnsafe.
+    let axiom_unsafe = |c| cinfo_val(c).u8(0) != 0;
+    match (c1.tag(), c2.tag()) {
+        (Some(2), Some(2)) => obj_eq(cinfo_val(c1).field(2), cinfo_val(c2).field(2)),
+        (Some(2), Some(0)) => {
+            // `all = [c2.name]`
+            let one =
+                |all: Ctor<'_>| all.field(1).is_scalar() && lean_name_eq(all.field(0), v2.field(0));
+            cinfo_val(c1).field(2).ctor().is_some_and(one) && !axiom_unsafe(c2)
         }
-        let (k1, k2) = (lean_ptr_tag(c1), lean_ptr_tag(c2));
-        // `TheoremVal` {cval, value, all}; `AxiomVal` {cval} + isUnsafe.
-        let axiom_unsafe = |c: Obj| *lean_ctor_scalar_cptr(cinfo_val(c)) != 0;
-        match (k1, k2) {
-            (2, 2) => obj_eq(
-                lean_ctor_get(cinfo_val(c1), 2),
-                lean_ctor_get(cinfo_val(c2), 2),
-            ),
-            (2, 0) => {
-                // `all = [c2.name]`
-                let all = lean_ctor_get(cinfo_val(c1), 2);
-                !lean_is_scalar(all)
-                    && lean_is_scalar(lean_ctor_get(all, 1))
-                    && name_eq(lean_ctor_get(all, 0), lean_ctor_get(v2, 0))
-                    && !axiom_unsafe(c2)
-            }
-            (0, 0) => axiom_unsafe(c1) == axiom_unsafe(c2) && is_prop_cheap(get, cinfo_type(c1)),
-            _ => false,
+        (Some(0), Some(0)) => {
+            axiom_unsafe(c1) == axiom_unsafe(c2) && is_prop_cheap(get, v1.field(2))
         }
+        _ => false,
     }
 }
 
 /// `subsumesInfo.isPropCheap`: `∀ ..., p args` with `p`'s type `∀ (one binder per arg), Prop`.
-///
-/// # Safety
-/// `ty` is a live `Expr` (borrowed), and `get` answers live entries (`constMap[n]?`).
-unsafe fn is_prop_cheap(get: &mut dyn FnMut(Obj) -> Option<Obj>, ty: Obj) -> bool {
-    unsafe {
-        let mut ty = ty;
-        while lean_ptr_tag(ty) == 7 {
-            ty = lean_ctor_get(ty, 2);
-        }
-        let mut nargs = 0;
-        let mut f = ty;
-        while lean_ptr_tag(f) == 5 {
-            f = lean_ctor_get(f, 0);
-            nargs += 1;
-        }
-        if lean_ptr_tag(f) != 4 {
+fn is_prop_cheap(get: &mut Get<'_>, mut ty: &Object) -> bool {
+    fn part(e: &Object, i: usize) -> &Object {
+        ctor(e, "Expr").field(i)
+    }
+    while ty.tag() == Some(7) {
+        ty = part(ty, 2);
+    }
+    let (mut f, mut nargs) = (ty, 0);
+    while f.tag() == Some(5) {
+        f = part(f, 0);
+        nargs += 1;
+    }
+    if f.tag() != Some(4) {
+        return false;
+    }
+    let Some(decl) = get(part(f, 0)) else {
+        return false;
+    };
+    let mut p = cinfo_cval(&decl).field(2);
+    for _ in 0..nargs {
+        if p.tag() != Some(7) {
             return false;
         }
-        let Some(decl) = get(lean_ctor_get(f, 0)) else {
-            return false;
-        };
-        let mut p = cinfo_type(decl);
-        for _ in 0..nargs {
-            if lean_ptr_tag(p) != 7 {
-                return false;
-            }
-            p = lean_ctor_get(p, 2);
-        }
-        // `Sort 0`: a `sort` whose level is `zero`, which is a boxed scalar (`Level.zero` has no
-        // fields) or, when built with its data, constructor 0.
-        if lean_ptr_tag(p) != 3 {
-            return false;
-        }
-        let l = lean_ctor_get(p, 0);
-        if lean_is_scalar(l) {
-            lean_unbox(l) == 0
-        } else {
-            lean_ptr_tag(l) == 0
-        }
+        p = part(p, 2);
+    }
+    // `Sort 0`: a `sort` whose level is `zero`, which is a boxed scalar (`Level.zero` has no
+    // fields) or, when built with its data, constructor 0.
+    p.tag() == Some(3) && {
+        let level = part(p, 0);
+        level.unbox().or(level.tag().map(usize::from)) == Some(0)
     }
 }
 
@@ -779,6 +694,89 @@ impl ConstMaps {
     }
 }
 
+/// An array of a module's data: its address, by which several threads read it, and how many objects it has.
+#[derive(Clone, Copy)]
+struct Items {
+    at: usize,
+    len: usize,
+}
+
+impl Items {
+    /// No array, and none of its objects.
+    const NONE: Items = Items { at: 0, len: 0 };
+
+    /// The array `o`: the process ends where it's something else.
+    fn of(o: &Object) -> Items {
+        Items {
+            at: o.addr(),
+            len: LArray::<Object>::cast_ref(o).len(),
+        }
+    }
+}
+
+/// The constants of a module's data.
+#[derive(Clone, Copy)]
+struct Constants {
+    /// `constNames`
+    names: Items,
+    /// `constants`
+    values: Items,
+    /// Whether its objects are counted (FR8).
+    counted: bool,
+}
+
+impl Constants {
+    /// Those of the `ModuleData` `data`.
+    fn of(data: &Object) -> Constants {
+        let fields = ctor(data, "ModuleData");
+        Constants {
+            names: Items::of(fields.field(1)),
+            values: Items::of(fields.field(2)),
+            counted: data.rc() != 0,
+        }
+    }
+
+    /// Those of each module, in import order; `None` for one without such data.
+    ///
+    /// # Safety
+    /// Each is null or a live object.
+    unsafe fn of_each(data: &[Obj]) -> Vec<Option<Constants>> {
+        // SAFETY: the function's contract.
+        let of = |d: &Obj| (!d.is_null()).then(|| Constants::of(unsafe { object(d) }));
+        data.iter().map(of).collect()
+    }
+
+    /// How many `of` has.
+    fn number(of: &[Option<Constants>]) -> usize {
+        of.iter().flatten().map(|c| c.values.len).sum()
+    }
+
+    /// Their names, as many as there are constants (`constNames` and `constants` agree), module by module.
+    fn names(of: &[Option<Constants>]) -> Vec<Items> {
+        let names = |c: Constants| Items {
+            at: c.names.at,
+            len: c.values.len.min(c.names.len),
+        };
+        of.iter().map(|c| c.map_or(Items::NONE, names)).collect()
+    }
+
+    /// The sources of a map from their names to them. (`hashes`: their names', module by module.)
+    fn sources<'a>(of: &[Option<Constants>], hashes: &'a [Vec<u64>]) -> Vec<Source<'a>> {
+        let each = of.iter().zip(hashes).enumerate();
+        each.filter_map(|(module, (c, hashes))| {
+            c.map(|c| Source {
+                names: c.names.at,
+                vals: Vals::Array(c.values.at),
+                counted: c.counted,
+                hashes,
+                module,
+                ir: false,
+            })
+        })
+        .collect()
+    }
+}
+
 /// Build the maps from the modules' data in import order: `module_data[i]` is module `i`'s
 /// `ModuleData` (its `mainModule?`), `extra_const_names[i]` its IR data's `extraConstNames`
 /// (`Array Name`, or null), and `public_data[i]`, for an importing `module`, the exported part of
@@ -793,7 +791,7 @@ impl ConstMaps {
 /// persistent (built in memory) is counted: the map's references are then taken on one thread.
 ///
 /// # Safety
-/// The objects are what the parameters say, and stay alive while the maps are used; Lean's
+/// The objects are live, and stay so while the maps are used (whether they are what the parameters say is asked); Lean's
 /// runtime is initialized.
 pub unsafe fn build_maps(
     module_data: &[Obj],
@@ -805,127 +803,52 @@ pub unsafe fn build_maps(
     // write only the buckets each owns and the cells it allocates, and reference counts are taken
     // only when one thread builds the maps (counted module data).
     unsafe {
-        let names = |d: Obj| lean_ctor_get(d, 1);
-        let consts = |d: Obj| lean_ctor_get(d, 2);
-        // Objects travel to the worker threads as their addresses.
-        let addrs = |v: &[Obj]| -> Vec<usize> { v.iter().map(|&o| o as usize).collect() };
-        let data = addrs(module_data);
-        let extra = addrs(extra_const_names);
-        let public_addrs = public_data.map(addrs);
-        let num_private: usize = data
-            .iter()
-            .map(|&d| lean_array_size(consts(d as Obj)))
-            .sum();
-        let num_extra: usize = extra
-            .iter()
-            .filter(|&&p| p != 0)
-            .map(|&a| lean_array_size(a as Obj))
-            .sum();
-        let num_public: usize = public_addrs.as_ref().map_or(0, |ps| {
-            ps.iter()
-                .filter(|&&p| p != 0)
-                .map(|&d| lean_array_size(consts(d as Obj)))
-                .sum()
-        });
+        let private_of = Constants::of_each(module_data);
+        let public_of = Constants::of_each(public_data.unwrap_or_default());
+        let of = |x: &Obj| (!x.is_null()).then(|| Items::of(object(x)));
+        let extra_of: Vec<Option<Items>> = extra_const_names.iter().map(of).collect();
+        let num_private = Constants::number(&private_of);
+        let num_public = Constants::number(&public_of);
+        let num_extra: usize = extra_of.iter().flatten().map(|x| x.len).sum();
         // spec 010 FR58: the process's thread budget (the work's own size bounds the split below).
         let threads = slean_base::concurrency::budget();
         // The hashes of an array of names, stored in each name (reading it touches the name: page
-        // faults on mapped regions), for each array in parallel: a module's constants (the
-        // constants' count: `constNames` and `constants` agree), or its extra names.
+        // faults on mapped regions), for each array in parallel: a module's constants, or its extra names.
         // One item each (spec 010 FR58: the work says how much it has, the budget how many threads
         // take it; parts cut by the budget's threads had every lent helper start for an import of
         // a few hundred names).
-        let all_hashes = |arrays: Vec<(usize, usize)>| -> Vec<Vec<u64>> {
+        let all_hashes = |arrays: Vec<Items>| -> Vec<Vec<u64>> {
             slean_base::concurrency::par_map(arrays.len(), |a| {
-                let (ns, n) = arrays[a];
-                (0..n)
-                    .map(|i| name_hash(lean_array_get_core(ns as Obj, i)))
+                let names = arrays[a].at as Obj;
+                (0..arrays[a].len)
+                    .map(|i| name_hash(object(&lean_array_get_core(names, i))))
                     .collect()
             })
         };
-        let module_names = |ds: &[usize]| -> Vec<(usize, usize)> {
-            ds.iter()
-                .map(|&d| {
-                    if d == 0 {
-                        return (0, 0);
-                    }
-                    let (ns, cs) = (names(d as Obj), consts(d as Obj));
-                    (ns as usize, lean_array_size(cs).min(lean_array_size(ns)))
-                })
-                .collect()
-        };
-        let private_hashes = all_hashes(module_names(&data));
-        let extra_hashes = all_hashes(
-            extra
-                .iter()
-                .map(|&x| {
-                    if x == 0 {
-                        (0, 0)
-                    } else {
-                        (x, lean_array_size(x as Obj))
-                    }
-                })
-                .collect(),
-        );
-        let public_hashes = public_addrs
-            .as_deref()
-            .map(|ps| all_hashes(module_names(ps)));
-        let counted = |o: usize| o != 0 && !lean_is_persistent(o as Obj);
+        let private_hashes = all_hashes(Constants::names(&private_of));
+        let extra_names = extra_of.iter().map(|x| x.unwrap_or(Items::NONE)).collect();
+        let extra_hashes = all_hashes(extra_names);
+        let public_hashes = all_hashes(Constants::names(&public_of));
         // The maps' sources in import order: the private map's constants, the module map's names
         // (each module's constants, then its IR's extra names), the public map's constants.
-        let private_src: Vec<Source<'_>> = data
-            .iter()
-            .zip(&private_hashes)
-            .enumerate()
-            .map(|(mi, (&d, hs))| Source {
-                names: names(d as Obj) as usize,
-                vals: Vals::Array(consts(d as Obj) as usize),
-                counted: counted(d),
-                hashes: hs,
-                module: mi,
-                ir: false,
-            })
-            .collect();
-        let mut module_src = Vec::with_capacity(2 * data.len());
-        for (mi, (&d, hs)) in data.iter().zip(&private_hashes).enumerate() {
-            module_src.push(Source {
-                names: names(d as Obj) as usize,
-                vals: Vals::Module(mi),
-                counted: counted(d),
-                hashes: hs,
-                module: mi,
-                ir: false,
-            });
-            if let (Some(&x), Some(xs)) = (extra.get(mi), extra_hashes.get(mi))
-                && x != 0
-            {
+        let private_src = Constants::sources(&private_of, &private_hashes);
+        let public_src = Constants::sources(&public_of, &public_hashes);
+        let mut module_src = Vec::with_capacity(2 * private_src.len());
+        for s in &private_src {
+            let module = s.module;
+            let vals = Vals::Module(module);
+            module_src.push(Source { vals, ..*s });
+            if let Some(&Some(names)) = extra_of.get(module) {
                 module_src.push(Source {
-                    names: x,
-                    vals: Vals::Module(mi),
-                    counted: counted(x),
-                    hashes: xs,
-                    module: mi,
+                    names: names.at,
+                    vals,
+                    counted: object(&extra_const_names[module]).rc() != 0,
+                    hashes: &extra_hashes[module],
+                    module,
                     ir: true,
                 });
             }
         }
-        let public_src: Vec<Source<'_>> = match (&public_addrs, &public_hashes) {
-            (Some(ps), Some(phs)) => ps
-                .iter()
-                .zip(phs)
-                .enumerate()
-                .filter(|(_, (d, _))| **d != 0)
-                .map(|(j, (&d, hs))| Source {
-                    names: names(d as Obj) as usize,
-                    vals: Vals::Array(consts(d as Obj) as usize),
-                    counted: counted(d),
-                    hashes: hs,
-                    module: j,
-                    ir: false,
-                })
-                .collect(),
-            _ => Vec::new(),
-        };
         // Objects of a leaked environment are allocated persistent (reference count 0), as
         // `Runtime.markPersistent` would make them, so that it does not walk them again.
         let mark = |o: Obj| {
@@ -1043,7 +966,7 @@ pub unsafe fn build_maps(
             module_dups.extend(md);
             public_dups.extend(ud);
         }
-        let constants: Vec<usize> = data.iter().map(|&d| names(d as Obj) as usize).collect();
+        let names = Constants::names(&private_of);
         // `Raw`: size, buckets.
         let raw = |b: &Table, n: usize| {
             let r = mark(lean_alloc_ctor(0, 2, 0));
@@ -1055,7 +978,7 @@ pub unsafe fn build_maps(
             private: raw(&private, sizes[0]),
             const2mod: raw(&module, sizes[1]),
             public: raw(&public, sizes[2]),
-            taken: taken(module_dups, &constants, &private_hashes),
+            taken: taken(module_dups, &names, &private_hashes),
         };
         if let Err((module_index, constant)) = resolve(&private, &private_src, private_dups, true) {
             // A leaked environment's maps are persistent: nothing releases them.

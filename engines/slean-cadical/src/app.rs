@@ -276,7 +276,8 @@ pub fn run(args: &[String]) -> Result<(i32, String), String> {
         }
     }
     let cstr = |s: &str| CString::new(s).map_err(|_| format!("'{s}': a NUL in the path"));
-    let mode_w = cstr("w")?;
+    // (`File::write`'s: a binary proof on Windows, where "w" writes each byte 10 as 13 10)
+    let mode_w = cstr("wb")?;
     let mode_r = cstr("r")?;
     // `trace_proof (proof_path)`.
     let mut proof_file: *mut CFile = std::ptr::null_mut();
@@ -429,6 +430,51 @@ mod tests {
             "{verdicts:?}"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 028 DEC-3, spec 035 FR11: a binary proof stands in the file byte for byte as the solver gives it in memory, whatever system
+    /// it is: on Windows each byte 10 in it was two, and `bv_decide` refused the proof.
+    #[test]
+    fn a_binary_proof_is_in_the_file_as_the_solver_gives_it() {
+        let dir = std::env::temp_dir().join(format!("slean-cadical-proof-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // (no way to put 6 pigeons into 5 holes)
+        let (pigeons, holes) = (6, 5);
+        let at = |pigeon: i32, hole: i32| pigeon * holes + hole + 1;
+        let mut clauses: Vec<Vec<i32>> = (0..pigeons)
+            .map(|p| (0..holes).map(|h| at(p, h)).collect())
+            .collect();
+        for h in 0..holes {
+            for p in 0..pigeons {
+                clauses.extend((0..p).map(|q| vec![-at(p, h), -at(q, h)]));
+            }
+        }
+        let mut problem = format!("p cnf {} {}\n", pigeons * holes, clauses.len());
+        for clause in &clauses {
+            let literals = clause.iter().map(|l| format!("{l} ")).collect::<String>();
+            problem.push_str(&format!("{literals}0\n"));
+        }
+        let (cnf, proof) = (dir.join("p.dimacs"), dir.join("p.lrat"));
+        std::fs::write(&cnf, &problem).unwrap();
+        let options = ["--unsat", "--lrat", "--quiet", "--shrink=0", "--binary=1"];
+        let files = [&cnf, &proof].map(|f| f.to_string_lossy().into_owned());
+        let args: Vec<String> = files.into_iter().chain(options.map(String::from)).collect();
+        assert_eq!(super::main(&args), 20);
+        let mut solver = crate::Solver::new();
+        assert!(solver.configure("unsat"));
+        assert!(options[1..].iter().all(|o| solver.set_long_option(o)));
+        assert!(solver.trace_proof_to_memory());
+        solver.read_dimacs(problem.as_bytes(), 1).unwrap();
+        assert_eq!(solver.solving().solve(), crate::UNSATISFIABLE);
+        let given = solver.take_proof();
+        assert!(
+            given.contains(&b'\n'),
+            "no byte 10 in {} bytes",
+            given.len()
+        );
+        assert!(std::fs::read(&proof).unwrap() == given);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// spec 028 DEC-3: `cadical <problem> <proof> <options>` as `bv_decide` runs it: the verdicts,

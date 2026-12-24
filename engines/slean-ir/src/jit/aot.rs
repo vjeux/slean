@@ -48,7 +48,7 @@ pub struct Unit {
     /// Unwind information of the functions defined.
     #[allow(dead_code)]
     pub(super) unwind: Vec<(FuncId, cranelift_codegen::isa::unwind::systemv::UnwindInfo)>,
-    #[cfg(windows)]
+    /// The same of an object for Windows.
     pub(super) win_unwind: Vec<(
         FuncId,
         usize,
@@ -883,7 +883,6 @@ fn compile_module(
             lit_values: Vec::new(),
             lits_once: None,
             unwind: Vec::new(),
-            #[cfg(windows)]
             win_unwind: Vec::new(),
         })),
         fctx: FunctionBuilderContext::new(),
@@ -1219,7 +1218,6 @@ fn compile_module(
     let unit = *unit;
     let cie = unit.module.isa().create_systemv_cie();
     let unwind = unit.unwind;
-    #[cfg(windows)]
     let win_unwind = unit.win_unwind;
     let mut product = unit.module.finish();
     // spec 015 FR2: the runtime's `lean_add_heartbeats`, which Lean's runtime lacks, weakly:
@@ -1237,7 +1235,6 @@ fn compile_module(
     if let Some(cie) = cie {
         write_eh_frame(&mut product, cie, &unwind).map_err(|e| format!("{}: {e}", info.name))?;
     }
-    #[cfg(windows)]
     write_win_unwind(&mut product, &win_unwind).map_err(|e| format!("{}: {e}", info.name))?;
     let bytes = product.emit().map_err(|e| format!("{}: {e}", info.name))?;
     slean_base::replace::replace_file(out, &bytes)
@@ -1247,7 +1244,6 @@ fn compile_module(
 
 /// Emits COFF `.xdata` (`UNWIND_INFO`) and `.pdata` (`RUNTIME_FUNCTION`) sections for Windows x64
 /// AOT objects (spec 035 FR11), using `IMAGE_REL_AMD64_ADDR32NB` image-relative relocations.
-#[cfg(windows)]
 fn write_win_unwind(
     product: &mut cranelift_object::ObjectProduct,
     funcs: &[(
@@ -1586,6 +1582,7 @@ pub(super) fn define_with(
             hb: 0,
             in_cell: false,
             versioned: 0,
+            slow_counts: Vec::new(),
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
@@ -1843,6 +1840,7 @@ fn init_fn(
             hb: 0,
             in_cell: false,
             versioned: 0,
+            slow_counts: Vec::new(),
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
@@ -1981,6 +1979,7 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             hb: 0,
             in_cell: false,
             versioned: 0,
+            slow_counts: Vec::new(),
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
@@ -2058,6 +2057,7 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             hb: 0,
             in_cell: false,
             versioned: 0,
+            slow_counts: Vec::new(),
             virt: Default::default(),
             multi: FxMap::default(),
             jumps: Vec::new(),
@@ -2190,21 +2190,20 @@ pub fn compile_modules(
 /// own references are bound to its own definitions. The library is linked next to `out` and renamed
 /// into place: a process may have the old one mapped.
 pub fn link_shared(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<(), String> {
+    let linked = slean_base::replace::replace_with(out, |part| {
+        link_as(objs, part, extra).map_err(std::io::Error::other)
+    });
+    linked.map_err(|e| format!("{}: {e}", out.display()))
+}
+
+/// [`link_shared`] straight into the file `out`, whose name lld writes into a DLL: for a directory of this link's alone.
+pub(crate) fn link_as(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<(), String> {
     // The link's own files, named for this link alone: processes (Lake's jobs) and threads may link
     // the same library at once, and each removes its files when its link is done.
     let tag = unique_tag();
     // A response file: a shim can have thousands of modules.
     let rsp = out.with_extension(format!("{tag}.rsp"));
-    let mut args = String::new();
-    for o in objs {
-        // Clang parses `\` in `@response` files as an escape character; normalize to `/` on Windows.
-        let p = if cfg!(windows) {
-            o.display().to_string().replace('\\', "/")
-        } else {
-            o.display().to_string()
-        };
-        args.push_str(&format!("\"{p}\"\n"));
-    }
+    let args = slean_base::response::text(objs.iter().map(|o| o.display().to_string()));
     std::fs::write(&rsp, args).map_err(|e| format!("{}: {e}", rsp.display()))?;
     let mut cc = std::process::Command::new(if cfg!(windows) { "clang" } else { "cc" });
     if cfg!(target_vendor = "apple") {
@@ -2220,19 +2219,13 @@ pub fn link_shared(objs: &[PathBuf], out: &Path, extra: &[String]) -> Result<(),
         cc.args(["-shared", "-Wl,-Bsymbolic"]);
     }
     cc.args(extra);
-    use std::io::Error;
-    let linked = slean_base::replace::replace_with(out, |part| {
-        let link = cc.arg("-o").arg(part).arg(format!("@{}", rsp.display()));
-        let status = link
-            .status()
-            .map_err(|e| Error::other(format!("cc: {e}")))?;
-        match status.success() {
-            true => Ok(()),
-            false => Err(Error::other(format!("cc -shared failed: {status}"))),
-        }
-    });
+    let link = cc.arg("-o").arg(out).arg(format!("@{}", rsp.display()));
+    let status = link.status().map_err(|e| format!("cc: {e}"));
     let _ = std::fs::remove_file(&rsp);
-    linked.map_err(|e| format!("{}: {e}", out.display()))
+    match status? {
+        status if status.success() => Ok(()),
+        status => Err(format!("cc -shared failed: {status}")),
+    }
 }
 
 /// A tag no other link or seal of this process or of another running one uses: the process id and

@@ -3,7 +3,7 @@
 
 use crate::Obj;
 
-pub use slean_rt::init_watch::watching_writes;
+pub use slean_rt::init_watch::{one_initializer, watching_writes};
 
 /// spec 011 FR32: writes to the reference cell `cell` count in no watch
 /// (`slean_rt::init_watch::exempt`): a registry slean scopes per import closure.

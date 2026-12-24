@@ -80,12 +80,10 @@ fn check(root: &Path) -> Result<String, String> {
 /// unstored and the warm pass with nothing to hit).
 const STORE_ALL: &str = "SLEAN_TUNE=proof-cache-min-ms=0";
 
-/// The verdict on a cold and a warm pass's proof-cache logs (`proof-cache <event> <decl> <µs>us`
-/// lines; `pend` is a body stored once the linters pass): the warm pass must hit at least once.
-/// Per theorem name (names repeat across the tests' projects), a warm miss beyond the cold pass's
-/// unstored ones (its misses less its stores) is a stored proof that wasn't reused: reported by
-/// name, as a cache-effectiveness finding, not a parity failure (Dec 14: `ex1`, `ex2`, stored with
-/// `ext-changed`/`mod-uses` events, missed and were stored again when warm).
+/// The verdict on a cold and a warm pass's proof-cache logs (`proof-cache <event> <decl> <µs>us` lines), by a theorem's name
+/// and how often it's there, since names repeat across the tests' projects: every proof that the cold pass stored is hit when
+/// warm. Where a `#guard_msgs` or an `#eval` below the theorem ran by the time that its body was elaborated, on
+/// another thread, the cache isn't asked (`skip-full-info`, spec 017 FR48): that goes by how busy the machine is.
 fn verdict(cold: &str, warm: &str) -> Result<String, String> {
     use std::collections::BTreeMap;
     let counts = |log: &str, event: &str| -> BTreeMap<String, usize> {
@@ -101,71 +99,36 @@ fn verdict(cold: &str, warm: &str) -> Result<String, String> {
         }
         m
     };
-    // With the store's decisions logged (`stored`), the check is exact: each theorem the cold pass
-    // stored hits when warm, per name and as often (perf-meta, Dec 14: "stored cold, missed warm"
-    // shouldn't happen; the reverse can).
-    let cold_stored = counts(cold, "stored");
-    if !cold_stored.is_empty() {
-        let warm_hits = counts(warm, "hit");
-        let missed: Vec<&str> = cold_stored
-            .iter()
-            .filter(|(d, n)| warm_hits.get(*d).copied().unwrap_or(0) < **n)
-            .map(|(d, _)| d.as_str())
-            .collect();
-        let (stored, hits): (usize, usize) = (cold_stored.values().sum(), warm_hits.values().sum());
-        if !missed.is_empty() {
-            return Err(format!(
-                "proof-cache check: {} theorem(s) the cold pass stored missed when warm: {}",
-                missed.len(),
-                missed
-                    .iter()
-                    .take(10)
-                    .copied()
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ));
-        }
-        return Ok(format!(
-            "proof-cache check: Lake's and pkg's tests pass cold and warm, {stored} stored, {hits} hit, every stored theorem hit"
-        ));
-    }
-    let (cold_miss, cold_pend) = (counts(cold, "miss"), counts(cold, "pend"));
-    let warm_miss = counts(warm, "miss");
-    let hits: usize = counts(warm, "hit").values().sum();
-    let stored: usize = cold_pend.values().sum();
+    let (stored, hit) = (counts(cold, "stored"), counts(warm, "hit"));
+    let not_asked = counts(warm, "skip-full-info");
+    let of = |m: &BTreeMap<String, usize>, d: &str| m.get(d).copied().unwrap_or(0);
+    let without = |found: &dyn Fn(&str) -> usize| -> Vec<&str> {
+        let all = stored.iter().filter(|(d, n)| found(d) < **n);
+        all.map(|(d, _)| d.as_str()).collect()
+    };
+    let (all, hits): (usize, usize) = (stored.values().sum(), hit.values().sum());
     if hits == 0 {
         return Err(format!(
-            "proof-cache check: the warm pass hit no stored proof ({stored} stored cold)"
+            "proof-cache check: the warm pass hit no stored proof ({all} stored cold)"
         ));
     }
-    let unreused: Vec<&str> = warm_miss
-        .iter()
-        .filter(|(d, n)| {
-            let unstored = cold_miss
-                .get(*d)
-                .copied()
-                .unwrap_or(0)
-                .saturating_sub(cold_pend.get(*d).copied().unwrap_or(0));
-            **n > unstored
-        })
-        .map(|(d, _)| d.as_str())
-        .collect();
-    let mut line = format!(
-        "proof-cache check: Lake's and pkg's tests pass cold and warm, {stored} stored, {hits} hit"
+    let missed = without(&|d| of(&hit, d) + of(&not_asked, d));
+    if !missed.is_empty() {
+        return Err(format!(
+            "proof-cache check: {} theorem(s) the cold pass stored missed when warm: {}",
+            missed.len(),
+            missed[..missed.len().min(10)].join(", ")
+        ));
+    }
+    let mut said = format!(
+        "proof-cache check: Lake's and pkg's tests pass cold and warm, {all} stored, {hits} hit, every stored theorem hit"
     );
-    if !unreused.is_empty() {
-        line.push_str(&format!(
-            "; {} stored theorem(s) missed when warm: {}",
-            unreused.len(),
-            unreused
-                .iter()
-                .take(10)
-                .copied()
-                .collect::<Vec<_>>()
-                .join(", ")
-        ));
+    let beside = without(&|d| of(&hit, d));
+    if !beside.is_empty() {
+        let these = beside.join(", ");
+        said.push_str(&format!(" but {these}, beside a command below"));
     }
-    Ok(line)
+    Ok(said)
 }
 
 #[cfg(test)]
@@ -192,24 +155,16 @@ mod tests {
         );
     }
 
-    /// spec 004 FR6: the warm pass must hit; a theorem name missing when warm more often than the
-    /// cold pass left it unstored is named (positive control: a name whose warm misses are the
-    /// cold pass's unstored ones, as with repeated names, is not; other lines are ignored).
+    /// spec 004 FR6: a theorem that the warm pass didn't ask for is no miss, and is named; and a warm pass that hits nothing
+    /// fails.
     #[test]
-    fn a_warm_pass_must_hit_what_the_cold_pass_stored() {
+    fn a_theorem_beside_a_command_that_reads_info_trees_is_no_miss() {
         assert_eq!(super::STORE_ALL, "SLEAN_TUNE=proof-cache-min-ms=0");
-        let cold = "proof-cache miss A 1us\nproof-cache pend A 10us\nproof-cache miss B 1us\nproof-cache pend B 12us\nproof-cache miss C 1us\nproof-cache skip-mvar-sorry C 1us\n";
-        let ok = super::verdict(
-            cold,
-            "noise\nproof-cache hit A 3us\nproof-cache hit B 2us\nproof-cache miss C 1us\n",
-        )
-        .unwrap();
-        assert!(
-            ok.contains("2 stored, 2 hit") && !ok.contains("missed"),
-            "{ok}"
-        );
-        let r = super::verdict(cold, "proof-cache hit A 3us\nproof-cache miss B 5us\n").unwrap();
-        assert!(r.contains("1 stored theorem(s) missed when warm: B"), "{r}");
-        assert!(super::verdict(cold, "proof-cache miss C 1us\n").is_err());
+        let cold = "noise\nproof-cache stored A 0us\nproof-cache stored B 0us\n";
+        let hit = "proof-cache hit A 3us\n";
+        let ok = super::verdict(cold, &format!("{hit}proof-cache skip-full-info B 0us\n"));
+        assert!(ok.unwrap().ends_with(" but B, beside a command below"));
+        assert!(super::verdict(cold, &format!("{hit}proof-cache miss B 5us\n")).is_err());
+        assert!(super::verdict(cold, "proof-cache skip-full-info A 0us\n").is_err());
     }
 }

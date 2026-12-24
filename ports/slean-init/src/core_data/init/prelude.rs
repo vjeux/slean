@@ -120,8 +120,7 @@ pub fn char_of_nat(n: &Nat) -> char {
 
 /// `Char.utf8Size c`: the length of `c`'s UTF-8 encoding.
 #[lean_obj::lean_export("Char.utf8Size", boxed)]
-pub fn char_utf8_size(c: char) -> Nat {
-    let v = c as u32;
+pub fn char_utf8_size(v: u32) -> Nat {
     Nat::small(if v <= 0x7F {
         1
     } else if v <= 0x7FF {
@@ -516,16 +515,21 @@ pub fn name_append(a: Name, b: Name) -> Name {
 
 // ----- Source positions -----
 
+/// Where `info` starts, if it says so and is canonical where only such count.
+fn info_pos(info: &SourceInfo, canonical_only: bool) -> Option<&PosRaw> {
+    match info.view() {
+        SourceInfoView::Original { pos, .. } => Some(pos),
+        SourceInfoView::Synthetic { pos, canonical, .. } if canonical || !canonical_only => {
+            Some(pos)
+        }
+        _ => None,
+    }
+}
+
 /// `Lean.SourceInfo.getPos? info canonicalOnly`.
 #[lean_obj::lean_export("Lean.SourceInfo.getPos?", boxed)]
 pub fn source_info_get_pos_q(info: &SourceInfo, canonical_only: bool) -> LOption<PosRaw> {
-    match info.view() {
-        SourceInfoView::Original { pos, .. } => LOption::some(pos.clone()),
-        SourceInfoView::Synthetic { pos, canonical, .. } if canonical || !canonical_only => {
-            LOption::some(pos.clone())
-        }
-        _ => LOption::none(),
-    }
+    LOption::from_option(info_pos(info, canonical_only).cloned())
 }
 
 /// `Lean.SourceInfo.getTailPos? info canonicalOnly`.
@@ -742,44 +746,42 @@ pub fn syntax_get_info_q(stx: &Syntax) -> LOption<SourceInfo> {
     }
 }
 
-/// `Lean.Syntax.getHeadInfo?`: the source information of the first token, or of the first node
-/// that has some.
-#[lean_obj::lean_export("Lean.Syntax.getHeadInfo?", boxed)]
-pub fn syntax_get_head_info_q(stx: &Syntax) -> LOption<SourceInfo> {
+/// The source information of the first token, or of the first node that has some.
+fn head_info(stx: &Syntax) -> Option<&SourceInfo> {
     match stx.view() {
-        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => {
-            LOption::some(info.clone())
-        }
+        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => Some(info),
         SyntaxView::Node { info, args, .. } => {
             if matches!(info.view(), SourceInfoView::None) {
-                for a in args.iter() {
-                    let r = syntax_get_head_info_q(a);
-                    if r.get().is_some() {
-                        return r;
-                    }
-                }
-                LOption::none()
+                args.iter().find_map(head_info)
             } else {
-                LOption::some(info.clone())
+                Some(info)
             }
         }
-        _ => LOption::none(),
+        _ => None,
     }
+}
+
+/// `Lean.Syntax.getHeadInfo?`.
+#[lean_obj::lean_export("Lean.Syntax.getHeadInfo?", boxed)]
+pub fn syntax_get_head_info_q(stx: &Syntax) -> LOption<SourceInfo> {
+    LOption::from_option(head_info(stx).cloned())
 }
 
 /// `Lean.Syntax.getHeadInfo`.
 #[lean_obj::lean_export("Lean.Syntax.getHeadInfo", boxed)]
 pub fn syntax_get_head_info(stx: &Syntax) -> SourceInfo {
-    syntax_get_head_info_q(stx)
-        .get()
-        .cloned()
-        .unwrap_or_else(SourceInfo::none)
+    head_info(stx).cloned().unwrap_or_else(SourceInfo::none)
+}
+
+/// Where the first token of `stx` starts.
+pub fn syntax_pos(stx: &Syntax, canonical_only: bool) -> Option<&PosRaw> {
+    head_info(stx).and_then(|info| info_pos(info, canonical_only))
 }
 
 /// `Lean.Syntax.getPos? stx canonicalOnly`.
 #[lean_obj::lean_export("Lean.Syntax.getPos?", boxed)]
 pub fn syntax_get_pos_q(stx: &Syntax, canonical_only: bool) -> LOption<PosRaw> {
-    source_info_get_pos_q(&syntax_get_head_info(stx), canonical_only)
+    LOption::from_option(syntax_pos(stx, canonical_only).cloned())
 }
 
 /// `Lean.Syntax.getTailPos? stx canonicalOnly`: the end of the last token, or of the last node
@@ -1215,13 +1217,13 @@ pub fn with_the_reader(
 #[lean_obj::lean_export("_private.Init.Prelude.0.Lean.Syntax.getHeadInfo?.loop", boxed)]
 pub fn syntax_get_head_info_q_loop(args: &LArray<Syntax>, i: Nat) -> LOption<SourceInfo> {
     let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
-    for a in args.as_slice().iter().skip(start) {
-        let r = syntax_get_head_info_q(a);
-        if r.get().is_some() {
-            return r;
-        }
-    }
-    LOption::none()
+    LOption::from_option(
+        args.as_slice()
+            .iter()
+            .skip(start)
+            .find_map(head_info)
+            .cloned(),
+    )
 }
 
 /// `getTailPos?.loop canonicalOnly args i` (private): the first tail position of `args`, read

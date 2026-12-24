@@ -3,7 +3,8 @@
 //! slean-rt had them (engines/slean-rt/src/string.rs). Lean strings are UTF-8 with a cached
 //! character count; positions are byte offsets (`String.Pos.Raw`, represented as its `Nat`), and a
 //! position that is past the end, inside a character or too big for a `usize` is handled exactly
-//! as Lean's runtime handles it.
+//! as Lean's runtime handles it. So is a string whose bytes are no UTF-8, and a `Char` that is none (spec
+//! 010 FR84): a false proof, `unsafe` code or C code makes them, and everything here goes by the bytes.
 
 use lean_obj::{LByteArray, LString, Nat};
 use slean_base::utf8;
@@ -11,19 +12,14 @@ use slean_base::utf8;
 /// `lean_char_default_value`: `'A'`, the character an invalid position reads as.
 pub const CHAR_DEFAULT: u32 = 'A' as u32;
 
-/// The string of bytes Lean has proved valid (`String.fromUTF8`, extraction at valid positions).
-fn from_valid(bytes: &[u8]) -> LString {
-    LString::new(std::str::from_utf8(bytes).expect("Lean string bytes are valid UTF-8"))
-}
-
 /// `String.validateUTF8 a` (`lean_string_validate_utf8`).
 pub fn validate_utf8_array(a: &LByteArray) -> bool {
     std::str::from_utf8(a.as_slice()).is_ok()
 }
 
-/// `String.fromUTF8 a h` (`lean_string_from_utf8_unchecked`).
+/// `String.fromUTF8 a h` (`lean_string_from_utf8_unchecked`): the bytes as they are, whatever `h` says of them.
 pub fn from_utf8_unchecked(a: LByteArray) -> LString {
-    from_valid(a.as_slice())
+    LString::from_bytes(a.as_slice())
 }
 
 /// `lean_decode_lossy_utf8` (v4.35.0 `Lean.Shell.lean` / `runtime/object.cpp`, spec 036 FR3):
@@ -61,19 +57,28 @@ pub fn to_utf8_borrowed(s: &LString) -> LByteArray {
     LByteArray::from_slice(s.as_bytes())
 }
 
-/// `String.data s` (`lean_string_data`, <= v4.35; spec 036 FR3): owned `String` to `List Char`.
+/// `String.data s` (`lean_string_data`, <= v4.35; spec 036 FR3): owned `String` to `List Char`. A byte that no character
+/// starts with is one of its own there (`utf8_decode` of `utf8.cpp`, spec 010 FR84).
 pub fn data(s: LString) -> lean_types::List<lean_types::Boxed<u32>> {
     use lean_types::prelude::*;
-    let mut list = lean_types::List::nil();
-    for c in s.as_str().chars().rev() {
-        list = lean_types::List::cons(lean_types::Boxed::new(c as u32), list);
+    let (bytes, mut chars, mut i) = (s.as_bytes(), Vec::new(), 0);
+    while i < bytes.len() {
+        let (c, n) = utf8::decode(bytes, i).unwrap_or((u32::from(bytes[i]), 1));
+        chars.push(lean_types::Boxed::new(c));
+        i += n;
     }
-    list
+    lean_types::List::from_vec(chars)
 }
 
-/// `String.push s c` (`lean_string_push`).
+/// `String.push s c` (`lean_string_push`), where `c` may be a number that is no character.
 pub fn push(s: LString, c: u32) -> LString {
-    s.push(char::from_u32(c).expect("a Lean `Char` is a Unicode scalar value"))
+    match char::from_u32(c) {
+        Some(c) => s.push(c),
+        None => {
+            let (bytes, n) = utf8::encode(c);
+            s.push_bytes(&bytes[..n], false)
+        }
+    }
 }
 
 /// `String.append s t` (`lean_string_append`).
@@ -158,13 +163,13 @@ pub fn of_usize(n: usize) -> LString {
     LString::from_ascii(&buf[i..])
 }
 
-/// `String.mk cs` (`lean_string_mk`).
+/// `String.mk cs` (`lean_string_mk`), where some may be numbers that are no characters.
 pub fn mk(cs: impl IntoIterator<Item = u32>) -> LString {
-    let s: String = cs
-        .into_iter()
-        .map(|c| char::from_u32(c).expect("a Lean `Char` is a Unicode scalar value"))
-        .collect();
-    LString::new(&s)
+    let mut s = Vec::new();
+    for c in cs {
+        slean_rt_core::string::push_unicode_scalar(&mut s, c);
+    }
+    LString::from_bytes(&s)
 }
 
 /// The position `i` as a `usize`, if it is one.
@@ -255,6 +260,10 @@ fn prev_wide(b: &[u8], i: Nat) -> Nat {
     }
     i -= 1;
     while !utf8::starts(b[i]) {
+        if i == 0 {
+            // No character starts before it: Lean's runtime steps in front of the string, to -1, and boxes that.
+            return Nat::small(usize::MAX >> 1);
+        }
         i -= 1;
     }
     Nat::small(i)
@@ -273,8 +282,7 @@ pub fn is_valid_pos(s: &LString, i: &Nat) -> bool {
 
 /// `String.Pos.Raw.extract s b e` (`lean_string_utf8_extract`): empty unless `b` starts a
 /// character before `e` and the end; an `e` inside a character or past the end extracts to the
-/// end. Also `String.extract`'s (`lean_string_utf8_extract_fast`), whose positions are valid: they
-/// pass these checks, and the bytes between them are the result.
+/// end.
 pub fn utf8_extract(s: &LString, b: &Nat, e: &Nat) -> LString {
     match extracted(s, b, e) {
         Some((b, e)) => s.part(b, e),
@@ -282,29 +290,37 @@ pub fn utf8_extract(s: &LString, b: &Nat, e: &Nat) -> LString {
     }
 }
 
+/// `String.extract s b e` (`lean_string_utf8_extract_fast`): the bytes between two positions, which a proof says are
+/// valid. Where they are inside a character the cut goes through it, as in Lean's runtime; what is past the end, which
+/// that one reads too, isn't there.
+pub fn utf8_extract_fast(s: &LString, b: &Nat, e: &Nat) -> LString {
+    let n = s.as_bytes().len();
+    let at = |p: &Nat| small(p).unwrap_or(usize::MAX).min(n);
+    let (b, e) = (at(b), at(e));
+    if b < e {
+        s.part(b, e)
+    } else {
+        LString::new("")
+    }
+}
+
 /// The text [`utf8_extract`] copies.
 pub fn utf8_extract_str<'a>(s: &'a LString, b: &Nat, e: &Nat) -> &'a str {
-    extracted(s, b, e).map_or("", |(b, e)| &s.as_str()[b..e])
+    extracted(s, b, e).map_or("", |(b, e)| s.text_between(b, e))
 }
 
 /// The bounds of the text [`utf8_extract`] copies, `None` for none.
 #[inline(always)]
 fn extracted(s: &LString, b: &Nat, e: &Nat) -> Option<(usize, usize)> {
-    let text = s.as_str();
+    let text = s.as_bytes();
     // (a position too big for a `usize` is past the end)
     let b = small(b)?;
     let e = small(e).unwrap_or(usize::MAX);
-    if b >= e || b >= text.len() || !text.is_char_boundary(b) {
+    if b >= e || b >= text.len() || !utf8::starts(text[b]) {
         return None;
     }
-    Some((
-        b,
-        if text.is_char_boundary(e) {
-            e
-        } else {
-            text.len()
-        },
-    ))
+    let cut = |e: usize| text.get(e).is_some_and(|&c| utf8::starts(c));
+    Some((b, if cut(e) { e } else { text.len() }))
 }
 
 /// `String.Pos.Raw.set s i c` (`lean_string_utf8_set`): unchanged at an invalid position.
@@ -324,23 +340,25 @@ pub fn utf8_set(s: LString, i: &Nat, c: u32) -> LString {
 /// [`utf8_set`] of a character at `i` when the new one or the old one is not ASCII.
 #[inline(never)]
 fn set_wide(s: LString, i: usize, c: u32) -> LString {
-    let c = char::from_u32(c).expect("a Lean `Char` is a Unicode scalar value");
-    s.set_char(i, c)
+    let (bytes, n) = utf8::encode(c);
+    s.set_char(i, &bytes[..n], char::from_u32(c).is_some())
+}
+
+/// The `len` bytes at `start` in `s`, or those there are: a proof says that they are there (Lean's runtime reads on).
+fn bytes_at<'a>(s: &'a LString, start: &Nat, len: &Nat) -> &'a [u8] {
+    let rest = small(start).and_then(|at| s.as_bytes().get(at..));
+    let rest = rest.unwrap_or_default();
+    &rest[..small(len).unwrap_or(usize::MAX).min(rest.len())]
 }
 
 /// `String.memcmp`-style comparison of `len` bytes at `lstart` in `s1` and `rstart` in `s2`
-/// (`lean_string_memcmp`; the positions are valid, so small).
+/// (`lean_string_memcmp`).
 pub fn memcmp(s1: &LString, s2: &LString, lstart: &Nat, rstart: &Nat, len: &Nat) -> bool {
-    let (l, r, n) = (
-        small(lstart).expect("a valid position"),
-        small(rstart).expect("a valid position"),
-        small(len).expect("a valid length"),
-    );
-    s1.as_bytes()[l..l + n] == s2.as_bytes()[r..r + n]
+    bytes_at(s1, lstart, len) == bytes_at(s2, rstart, len)
 }
 
 /// The order of `len` bytes at `lstart` in `s1` and `rstart` in `s2`, as `memcmp` (object.cpp's
-/// `string_memcmp_core`; the positions are valid, so small).
+/// `string_memcmp_core`).
 fn memcmp_order(
     s1: &LString,
     s2: &LString,
@@ -348,12 +366,7 @@ fn memcmp_order(
     rstart: &Nat,
     len: &Nat,
 ) -> std::cmp::Ordering {
-    let (l, r, n) = (
-        small(lstart).expect("a valid position"),
-        small(rstart).expect("a valid position"),
-        small(len).expect("a valid length"),
-    );
-    s1.as_bytes()[l..l + n].cmp(&s2.as_bytes()[r..r + n])
+    bytes_at(s1, lstart, len).cmp(bytes_at(s2, rstart, len))
 }
 
 /// Whether those bytes of `s1` come before those of `s2` (`lean_string_memcmp_lt`, Lean v4.37).
@@ -388,21 +401,17 @@ pub fn mk_list(cs: lean_types::List<lean_types::Boxed<u32>>) -> LString {
     mk(cs.iter().map(|c| c.get()))
 }
 
-/// A position of a string in memory, which is always a scalar.
-fn in_memory(n: &Nat) -> usize {
-    n.to_small()
-        .expect("a position inside a string fits a scalar")
-}
-
-/// The bytes of a `String.Slice` (`str` between `startInclusive` and `endExclusive`).
+/// The bytes of a `String.Slice` (`str` between `startInclusive` and `endExclusive`), or those there are.
 fn slice_bytes(s: &lean_types::init::data::string::defs::Slice) -> &[u8] {
     use lean_types::init::data::string::defs::{SliceApi, StringPosApi};
     use lean_types::init::prelude::PosRawApi;
-    let (start, end) = (
-        in_memory(s.start_inclusive().offset().byte_idx()),
-        in_memory(s.end_exclusive().offset().byte_idx()),
-    );
-    &s.str().as_bytes()[start..end]
+    let bytes = s.str().as_bytes();
+    let at = |p: &lean_types::init::data::string::defs::StringPos| {
+        let at = small(p.offset().byte_idx()).unwrap_or(usize::MAX);
+        at.min(bytes.len())
+    };
+    let (start, end) = (at(s.start_inclusive()), at(s.end_exclusive()));
+    bytes.get(start..end).unwrap_or_default()
 }
 
 /// `hash` of a `String.Slice` (`lean_slice_hash`): its bytes hashed as a string's.

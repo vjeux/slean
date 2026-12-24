@@ -638,7 +638,7 @@ fn preresolved_eq(a: &List<Preresolved>, b: &List<Preresolved>) -> bool {
                             && g1
                                 .iter()
                                 .zip(g2.iter())
-                                .all(|(s, t)| s.as_str() == t.as_str())
+                                .all(|(s, t)| s.as_bytes() == t.as_bytes())
                     }
                 }
                 _ => false,
@@ -673,7 +673,7 @@ fn struct_range_eq_u(a: &Syntax, b: &Syntax) -> bool {
                     .all(|(x, y)| struct_range_eq_u(x, y))
         }
         (SyntaxView::Atom { info: i1, val: v1 }, SyntaxView::Atom { info: i2, val: v2 }) => {
-            same_range(i1, i2) && v1.as_str() == v2.as_str()
+            same_range(i1, i2) && v1.as_bytes() == v2.as_bytes()
         }
         (
             SyntaxView::Ident {
@@ -720,7 +720,7 @@ fn eq_with_info_u(a: &Syntax, b: &Syntax) -> bool {
                 && a1.iter().zip(a2.iter()).all(|(x, y)| eq_with_info_u(x, y))
         }
         (SyntaxView::Atom { info: i1, val: v1 }, SyntaxView::Atom { info: i2, val: v2 }) => {
-            source_info_eq(i1, i2) && v1.as_str() == v2.as_str()
+            source_info_eq(i1, i2) && v1.as_bytes() == v2.as_bytes()
         }
         (
             SyntaxView::Ident {

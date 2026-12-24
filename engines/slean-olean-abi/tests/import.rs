@@ -472,3 +472,132 @@ fn the_names_an_earlier_module_took_are_noted() {
         lean_dec(r);
     }
 }
+
+/// spec 003 FR31: what a module's file has in place of its arrays, a name or a constant is asked what it is before it's
+/// read. What's no name is found by none and is the same as none, and the import goes on; a module without its arrays, or
+/// a constant that has to be compared and is none, ends it, with a message. (Red first: each was read all the same, which ends the process.)
+#[test]
+fn what_a_module_has_in_place_of_something_is_asked() {
+    use slean_olean_abi::import::ConstMaps;
+    type Object = *mut lean_object;
+    init();
+    let prelude = lib_lean().join("Init/Prelude.olean");
+    // SAFETY: as in `a_constant_defined_twice_names_the_module_importing_it_second`, but for what stands in place of
+    // something else: scalars and live objects.
+    let md = unsafe { read_module(&parts(&prelude)) };
+    let of = |i, k| unsafe { lean_array_get_core(lean_ctor_get(md, i), k) };
+    let (name, constant) = (|k| of(1, k), |k| of(2, k));
+    let array = |of: &[Object]| unsafe {
+        let a = lean_alloc_array(of.len(), of.len());
+        for (i, &o) in of.iter().enumerate() {
+            lean_inc(o);
+            *lean_array_cptr(a).add(i) = o;
+        }
+        a
+    };
+    // `ModuleData`: imports, constNames, constants, extraConstNames, entries; isModule.
+    let module = |names: Object, constants: Object| unsafe {
+        let m = lean_alloc_ctor(0, 5, 1);
+        for (i, field) in [array(&[]), names, constants, array(&[]), array(&[])]
+            .into_iter()
+            .enumerate()
+        {
+            lean_ctor_set(m, i as u32, field);
+        }
+        lean_ctor_set_uint8(m, 5 * size_of::<Object>() as u32, 0);
+        m
+    };
+    // `Name.str .anonymous text`, whose hash is 7 whatever it says.
+    let with_text = |text| unsafe {
+        let n = lean_alloc_ctor(1, 2, 8);
+        lean_ctor_set(n, 0, lean_box(0));
+        lean_ctor_set(n, 1, text);
+        lean_ctor_set_uint64(n, 16, 7);
+        n
+    };
+    let maps = |modules: &[Object], extra: &[Object]| {
+        let (modules, extra) = (modules.to_vec(), extra.to_vec());
+        let build = std::panic::AssertUnwindSafe(move || {
+            // SAFETY: scalars and live objects.
+            let made = unsafe { build_maps(&modules, &extra, None, false) };
+            made.map_err(|e| e.module_index)
+        });
+        std::panic::catch_unwind(build).map_err(|said| match said.downcast::<String>() {
+            Ok(said) => *said,
+            Err(said) => said.downcast_ref::<&str>().unwrap().to_string(),
+        })
+    };
+    let sizes = |m: &ConstMaps| {
+        [m.private, m.const2mod].map(|m| unsafe { lean_unbox(lean_ctor_get(m, 0)) })
+    };
+
+    // What's no name: a number, a text, a cell without a hash, and two names whose texts are none.
+    let none = |first: usize| {
+        // SAFETY: a new object, which is filled.
+        let cell = unsafe {
+            let cell = lean_alloc_ctor(1, 2, 0);
+            lean_ctor_set(cell, 0, lean_box(0));
+            lean_ctor_set(cell, 1, lean_box(0));
+            cell
+        };
+        [
+            lean_box(5),
+            mk_string("text"),
+            cell,
+            with_text(lean_box(first)),
+            with_text(lean_box(first + 1)),
+        ]
+    };
+    let own = none(0);
+    let names = array(&[own.as_slice(), &[name(0)]].concat());
+    let first = module(names, array(&[constant(0); 6]));
+    let second = module(array(&[name(1)]), array(&[constant(1)]));
+    let m = maps(&[first, second], &[array(&own), array(&none(2))]);
+    let m = m.expect("no message").expect("no constant twice");
+    // The first module's are its own again, by their addresses. Of the second's only the number is the first's.
+    assert_eq!(sizes(&m), [7, 11]);
+    let taken = m.taken.iter().map(|t| (t.module, t.by, t.name.len()));
+    assert_eq!(taken.collect::<Vec<_>>(), [(1, 0, 0)]);
+
+    // What's no array, or no module's data.
+    let (names, constants) = (|| array(&[name(0)]), || array(&[constant(0)]));
+    let right = || module(names(), constants());
+    for (what, modules, extra) in [
+        (
+            "extraConstNames",
+            vec![right()],
+            vec![lean_box(usize::MAX >> 1)],
+        ),
+        (
+            "extraConstNames, a text",
+            vec![right()],
+            vec![mk_string("text")],
+        ),
+        ("constNames", vec![module(lean_box(0), constants())], vec![]),
+        ("constants", vec![module(names(), lean_box(7))], vec![]),
+        ("the data, a number", vec![lean_box(3)], vec![]),
+        ("the data, another object", vec![own[2]], vec![]),
+    ] {
+        let said = maps(&modules, &extra).map(|_| ()).expect_err(what);
+        assert!(
+            ["not an array", "not a ModuleData object", "field"]
+                .iter()
+                .any(|w| said.contains(w)),
+            "{what}: {said}"
+        );
+    }
+
+    // Two modules' constant of one name is compared: here with a number, and with a value that has no fields.
+    let value = unsafe {
+        let ci = lean_alloc_ctor(2, 1, 0);
+        lean_ctor_set(ci, 0, lean_box(0));
+        ci
+    };
+    for other in [lean_box(3), value] {
+        let second = module(names(), array(&[other]));
+        let said = maps(&[right(), second], &[])
+            .map(|_| ())
+            .expect_err("a message");
+        assert!(said.contains("ConstantInfo"), "{said}");
+    }
+}

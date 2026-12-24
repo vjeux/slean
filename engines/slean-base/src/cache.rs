@@ -15,8 +15,6 @@ pub enum Cache {
     Cdn,
     /// Raw copies of packs that can't be unpacked where they lie, as a toolchain's that nobody can write to.
     Packs,
-    /// What an import reads of each module file, a log for each library.
-    ModuleSummaries,
     /// Which versions of `.olean` files were found well-formed.
     CheckedOleans,
     /// Which modules a run loads in memory, and where they are.
@@ -30,7 +28,7 @@ pub enum Cache {
 /// How much a cache may be.
 #[derive(Clone, Copy)]
 enum Room {
-    /// So many 15ths of what all of them may be together ([`total`]), unless this key of `SLEAN_TUNE` says how much.
+    /// So many 14ths of what all of them may be together ([`total`]), unless this key of `SLEAN_TUNE` says how much.
     Share(u64, &'static str),
     /// So many bytes.
     Bytes(u64),
@@ -59,16 +57,15 @@ struct About {
     believed: Believed,
 }
 
-/// The parts of [`Room::Share`]. They're what all caches together may be: 3.75 GiB, unless `SLEAN_TUNE=cache-max-gb` says
+/// The parts of [`Room::Share`]. They're what all caches together may be: 3.5 GiB, unless `SLEAN_TUNE=cache-max-gb` says
 /// another number.
-const PARTS: u64 = 15;
+const PARTS: u64 = 14;
 
 impl Cache {
-    pub const ALL: [Cache; 8] = [
+    pub const ALL: [Cache; 7] = [
         Cache::Proofs,
         Cache::Cdn,
         Cache::Packs,
-        Cache::ModuleSummaries,
         Cache::CheckedOleans,
         Cache::LoadLists,
         Cache::Lanes,
@@ -91,11 +88,6 @@ impl Cache {
                 "packs",
                 Bytes(3 << 30),
                 BySeal("slean 2026-12-23 raw copy of a pack"),
-            ),
-            Cache::ModuleSummaries => (
-                "module-summaries",
-                Share(1, "module-summaries-max-bytes"),
-                BySeal("slean 2026-12-15 module summaries"),
             ),
             // (one slean's has at most 64 MiB)
             Cache::CheckedOleans => (
@@ -283,6 +275,8 @@ const GONE: &[&str] = &[
     "durations/",
     // a download as `.olean` files, up to 1.10
     "cdn/hydrated/",
+    // what each module file imports, up to 1.12
+    "module-summaries/",
 ];
 
 const SEARCH_TREES: &str = "exact-index/";
@@ -366,7 +360,7 @@ mod tests {
     use crate::lru::tests::aged;
 
     /// spec 007 FR9: each cache has a place of its own, and what `slean gc` removes is none of theirs. Those with a share are
-    /// together what all may be, 3.75 GiB: proofs 3, downloads half a GiB, and summaries the rest.
+    /// together what all may be, 3.5 GiB: proofs 3, downloads the rest.
     #[test]
     fn each_cache_is_said_once_and_its_share_with_it() {
         let mut names: Vec<_> = Cache::ALL.iter().map(|c| c.name()).collect();
@@ -387,7 +381,6 @@ mod tests {
         assert_eq!(shares.filter_map(|c| most(*c)).sum::<u64>(), total);
         assert_eq!(most(Cache::Proofs), Some(3 << 30));
         assert_eq!(most(Cache::Cdn), Some(1 << 29));
-        assert_eq!(most(Cache::ModuleSummaries), Some(1 << 28));
         assert_eq!(most(Cache::Lanes), None);
         let zero = |key: &str| (key == "cdn-max-bytes").then_some(0);
         assert_eq!(Cache::Cdn.most_of(total, zero), None);

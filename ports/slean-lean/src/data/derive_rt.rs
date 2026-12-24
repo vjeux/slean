@@ -219,6 +219,6 @@ impl slean_rt::containers::key::KeyOps for StrOps {
         lean_types::derive::Hashable::hash(LString::cast_ref(k))
     }
     fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
+        LString::cast_ref(a).as_bytes() == LString::cast_ref(b).as_bytes()
     }
 }

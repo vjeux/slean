@@ -16,6 +16,7 @@ lean-obj-macros = { path = "../lean-obj-macros" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
+    "Wdk_System_Threading",
     "Win32_Foundation",
     "Win32_Globalization",
     "Win32_Networking_WinSock",

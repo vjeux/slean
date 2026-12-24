@@ -1,6 +1,7 @@
 //! Fetching and preparing packages, and building one side (spec 040 FR65).
 
 use super::compare::{self, NormalizedLog, Stamp};
+use super::local::Local;
 use super::manifest::Package;
 use serde::{Deserialize, Serialize};
 use slean_oracle::process::{self, Exit, Spec, Usage};
@@ -104,8 +105,13 @@ fn source_lock(key: &str) -> std::sync::Arc<std::sync::Mutex<()>> {
 }
 
 /// The checkout of `pkg` at its commit under `<cache>/src` (fetched alone, without history;
-/// submodules too), made once.
-pub fn fetch(pkg: &Package, cache: &Path, logs: &Path) -> Result<PathBuf, String> {
+/// submodules too), made once. FR113: from this machine's repositories, if `local` has some: without its submodules then.
+pub fn fetch(
+    pkg: &Package,
+    cache: &Path,
+    logs: &Path,
+    local: Option<&Local>,
+) -> Result<PathBuf, String> {
     let key = format!(
         "{}@{}",
         super::manifest::sanitize(&pkg.name),
@@ -123,6 +129,14 @@ pub fn fetch(pkg: &Package, cache: &Path, logs: &Path) -> Result<PathBuf, String
     let tmp = cache.join("src").join(format!("{key}.tmp"));
     remove(&tmp)?;
     remove(&dest)?;
+    let put = || {
+        std::fs::rename(&tmp, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+        std::fs::write(&marker, &pkg.rev).map_err(|e| e.to_string())
+    };
+    if let Some(local) = local {
+        local.checkout(&pkg.url, &pkg.rev, &tmp)?;
+        return put().map(|()| dest.clone());
+    }
     std::fs::create_dir_all(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
     std::fs::create_dir_all(logs).map_err(|e| e.to_string())?;
     let log = logs.join("fetch.log");
@@ -158,9 +172,7 @@ pub fn fetch(pkg: &Package, cache: &Path, logs: &Path) -> Result<PathBuf, String
             "1",
         ])?;
     }
-    std::fs::rename(&tmp, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
-    std::fs::write(&marker, &pkg.rev).map_err(|e| e.to_string())?;
-    Ok(dest)
+    put().map(|()| dest.clone())
 }
 
 /// A package ready to build: its prepared tree and what it holds.
@@ -232,11 +244,11 @@ pub fn mathlib_pin(ws: &Path) -> Option<String> {
         .map(str::to_string)
 }
 
-/// Moves a workspace to Mathlib v4.36.0 (FR12): every entry of its `lake-manifest.json` that
-/// Mathlib v4.36.0's manifest (`reference`) also lists, Mathlib's own included, takes that
+/// Moves a workspace to Mathlib's commit `rev` (FR12, v4.36.0's): every entry of its `lake-manifest.json` that
+/// that Mathlib's manifest (`reference`) also lists, Mathlib's own included, takes that
 /// manifest's revision, and the dependencies it lists that the workspace's lacks are added as
 /// inherited entries. The workspace's own sources are untouched.
-pub fn retarget_mathlib(ws: &Path, reference: &Path) -> Result<(), String> {
+pub fn retarget_mathlib(ws: &Path, rev: &str, reference: &Path) -> Result<(), String> {
     let path = ws.join("lake-manifest.json");
     let read = |p: &Path| -> Result<serde_json::Value, String> {
         let t = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
@@ -251,7 +263,7 @@ pub fn retarget_mathlib(ws: &Path, reference: &Path) -> Result<(), String> {
     for p in pkgs.iter_mut() {
         let name = p["name"].as_str().unwrap_or("").to_string();
         if name == "mathlib" {
-            p["rev"] = serde_json::Value::String(MATHLIB_REV.into());
+            p["rev"] = serde_json::Value::String(rev.into());
         } else if let Some(t) = theirs.iter().find(|t| t["name"].as_str() == Some(&name)) {
             p["rev"] = t["rev"].clone();
         }
@@ -368,21 +380,26 @@ pub fn build_spec(
 
 /// Prepares `pkg` once (FR2) with the reference's Lake: a copy of the checkout, dependencies
 /// resolved (`lake env true`), Mathlib's cache fetched when Mathlib is a dependency, the slice's
-/// module outputs removed, and Lake's compiled configurations removed.
+/// module outputs removed, and Lake's compiled configurations removed. FR113: with `local`, all of it from this machine.
 pub fn prepare(
     pkg: &Package,
     cache: &Path,
     reference: &Reference,
     logs: &Path,
+    local: Option<&Local>,
 ) -> Result<Prepared, String> {
-    let src = fetch(pkg, cache, logs)?;
+    let src = fetch(pkg, cache, logs, local)?;
     let key = pkg.key();
     // A workspace on another Mathlib is moved to Mathlib v4.36.0 (FR12): its cache matches the
     // toolchain both sides build with, where another revision's would rebuild Mathlib. A run with
     // another reference version (FR20) keeps the workspace's own Mathlib.
     let toolchain = reference.name();
+    // (FR113: on a Mathlib that is built here, whatever the version)
+    let built = local.and_then(Local::mathlib);
+    let mathlib_rev = built.map_or(MATHLIB_REV, |(_, commit)| commit);
+    let moves = built.is_some() || toolchain == super::manifest::TOOLCHAIN;
     let retarget = mathlib_pin(&src.join(pkg.subdir.as_deref().unwrap_or("")))
-        .filter(|r| r != MATHLIB_REV && toolchain == super::manifest::TOOLCHAIN);
+        .filter(|r| r != mathlib_rev && moves);
     let base = cache.join("base").join(&key);
     let marker = cache.join("base").join(format!("{key}.prepared.json"));
     let mut k = slean_oracle::hash::KeyBuilder::new("corpus-prepare");
@@ -394,7 +411,10 @@ pub fn prepare(
         .str(&pkg.rebuild.join("\n"))
         .str(&pkg.env.join("\n"));
     if let Some(r) = &retarget {
-        k.str("retarget-mathlib").str(r).str(MATHLIB_REV);
+        k.str("retarget-mathlib").str(r).str(mathlib_rev);
+    }
+    if let Some((ws, _)) = built {
+        k.str("built-mathlib").str(&ws.to_string_lossy());
     }
     let want = k.finish().hex();
     if base.is_dir()
@@ -423,8 +443,14 @@ pub fn prepare(
             rev: MATHLIB_REV.into(),
             ..Default::default()
         };
-        let reference_manifest = fetch(&mathlib, cache, logs)?.join("lake-manifest.json");
-        retarget_mathlib(&ws, &reference_manifest)?;
+        let theirs = match built {
+            Some((ws, _)) => ws.clone(),
+            None => fetch(&mathlib, cache, logs, local)?,
+        };
+        retarget_mathlib(&ws, mathlib_rev, &theirs.join("lake-manifest.json"))?;
+    }
+    if let Some(local) = local {
+        local.lay_packages(&ws)?;
     }
     let env = pkg.env_pairs()?;
     let run = |args: &[&str], log: &str, extra: &[(&str, String)], secs: u64| {
@@ -441,11 +467,12 @@ pub fn prepare(
         process::run_checked(&spec, &logs.join(log), &format!("lake {}", args.join(" ")))
     };
     run(&["env", "true"], "prepare-deps.log", &[], 3600)?;
-    let mathlib_cache = needs_mathlib_cache(&ws);
+    let on_mathlib = needs_mathlib_cache(&ws);
+    let mathlib_cache = on_mathlib && built.is_none();
     let lean_toolchain = std::fs::read_to_string(ws.join("lean-toolchain"))
         .map(|s| s.trim().to_string())
         .unwrap_or_default();
-    if mathlib_cache {
+    if on_mathlib {
         // Mathlib's cache tool refuses a workspace whose lean-toolchain is not Mathlib's; both
         // sides build with the reference's version whatever the file says, so it says so (FR12,
         // FR20).
@@ -453,6 +480,8 @@ pub fn prepare(
             std::fs::write(ws.join("lean-toolchain"), format!("{toolchain}\n"))
                 .map_err(|e| e.to_string())?;
         }
+    }
+    if mathlib_cache {
         let dir = cache.join("mathlib-cache");
         run(
             &["exe", "cache", "get"],
@@ -1099,7 +1128,7 @@ mod retarget_tests {
         )
         .unwrap();
         assert_eq!(mathlib_pin(&d).as_deref(), Some("old"));
-        retarget_mathlib(&d, &d.join("ref.json")).unwrap();
+        retarget_mathlib(&d, MATHLIB_REV, &d.join("ref.json")).unwrap();
         assert_eq!(mathlib_pin(&d).as_deref(), Some(MATHLIB_REV));
         let v: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(d.join("lake-manifest.json")).unwrap())
@@ -1298,6 +1327,7 @@ mod reuse_tests {
                 instructions,
                 cycles: None,
                 load1: None,
+                others: None,
                 pss_anon_kb: None,
             },
             log: NormalizedLog::default(),

@@ -26,6 +26,14 @@ pub fn held() -> slean_os::Held {
     slean_os::held(None).unwrap_or(unknown)
 }
 
+/// spec 010 FR93: whether this process's threads have half of the mappings that the system allows it. A thread has two and
+/// about one more in its heap (`SLEAN_TUNE=mappings-allowed`, for tests: another number than the system's).
+pub fn half_of_the_mappings() -> bool {
+    slean_os::threads_and_most_mappings().is_some_and(|(threads, most)| {
+        threads.saturating_mul(3) > crate::tune("mappings-allowed").unwrap_or(most) / 2
+    })
+}
+
 /// What the process `pid` holds, `None` once it is gone.
 pub fn held_by(pid: u32) -> Option<slean_os::Held> {
     slean_os::held(Some(pid))

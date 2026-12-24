@@ -188,7 +188,7 @@ fn run_exe(
 }
 
 /// Whether this machine counts instructions (many virtual ones do not).
-fn counts_instructions(dir: &Path) -> bool {
+pub(crate) fn counts_instructions(dir: &Path) -> bool {
     let to = dir.join("counts.txt");
     let mut cmd = Command::new("perf");
     cmd.args(["stat", "-x,", "-e", "instructions:u", "-o"]);
@@ -198,7 +198,7 @@ fn counts_instructions(dir: &Path) -> bool {
 }
 
 /// The count in what `perf stat -x, -e instructions:u` writes.
-fn instructions(text: &str) -> Option<f64> {
+pub(crate) fn instructions(text: &str) -> Option<f64> {
     let line = text.lines().find(|l| l.contains("instructions"))?;
     line.split(',').next()?.parse().ok()
 }

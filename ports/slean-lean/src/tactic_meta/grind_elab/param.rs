@@ -205,8 +205,7 @@ fn list_append<T: Value + Clone>(
     xs: lean_types::List<T>,
     ys: &lean_types::List<T>,
 ) -> lean_types::List<T> {
-    let v: Vec<T> = xs.iter().cloned().chain(ys.iter().cloned()).collect();
-    lean_types::List::from_vec(v)
+    lean_types::List::from_vec_onto(xs.iter().cloned().collect(), ys.clone())
 }
 
 /// `ExtensionStateArray.getKindsFor s origin`: the kinds every extension gives `origin`.

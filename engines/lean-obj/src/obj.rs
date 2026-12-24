@@ -101,6 +101,36 @@ impl Obj {
         })
     }
 
+    /// The constructor number `tag` with `num_objs` object fields and at least `scalar_size` bytes of scalars, `None` for
+    /// anything else: what a structure's getter reads through. The two numbers stand side by side in the header, and one
+    /// comparison asks for both (spec 016 FR17).
+    #[inline(always)]
+    pub fn ctor_of(&self, tag: u8, num_objs: u8, scalar_size: usize) -> Option<Ctor<'_>> {
+        const KIND: usize = std::mem::offset_of!(lean_object, m_other);
+        const { assert!(std::mem::offset_of!(lean_object, m_tag) == KIND + 1) };
+        if self.is_scalar() || tag > LeanMaxCtorTag {
+            return None;
+        }
+        // SAFETY: the header of an object that isn't a scalar: `m_other`, which is a constructor's number of object fields,
+        // `m_tag` right behind it, and the object's size, as for `ctor`.
+        let (kind, size) = unsafe {
+            (
+                self.ptr.cast::<u8>().add(KIND).cast::<[u8; 2]>().read(),
+                (*self.ptr).m_cs_sz as usize,
+            )
+        };
+        let num = num_objs as usize;
+        let has = size.saturating_sub(8 + 8 * num);
+        (u16::from_ne_bytes(kind) == u16::from_ne_bytes([num_objs, tag])
+            && (scalar_size == 0 || has >= scalar_size))
+            .then_some(Ctor {
+                obj: self,
+                tag,
+                num_objs: num,
+                scalar_size: has,
+            })
+    }
+
     /// Whether `self` and `other` are the same object (or equal scalars).
     #[inline]
     pub fn ptr_eq(&self, other: &Obj) -> bool {

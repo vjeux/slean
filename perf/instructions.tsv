@@ -1,7 +1,8 @@
 # G user-space instructions that slean retires for each of eleven programs of lean-bench (`cargo xtask perf --write-costs`), and
 # for each of Lean's tests and of Mathlib's modules that takes more than 20 (`cargo xtask oracle lean-tests --write-costs`, and
-# mathlib-modules): spec 040 FR101. The full check fails when one takes too many more; a commit that means it raises the line and
-# says why. A lower count needs no new line.
+# mathlib-modules); and the instructions of a call of each of op-bench's operations (`cargo xtask op-bench --write-costs`): spec
+# 040 FR101. The full check fails when one takes too many more; a commit that means it raises the line and says why. A lower count
+# needs no new line.
 lean-bench	core/bv-decide	70.8
 lean-bench	core/compiled	117.3
 lean-bench	core/deriving	71.3
@@ -697,3 +698,130 @@ mathlib-modules	Mathlib.Topology.Sets.VietorisTopology	33.3
 mathlib-modules	Mathlib.Topology.VectorBundle.Basic	22.1
 mathlib-modules	Mathlib.Topology.VectorBundle.Hom	27.2
 mathlib-modules	Mathlib.Topology.VectorBundle.Riemannian	27.4
+op-bench	array: ++	4811
+op-bench	array: binary search	615
+op-bench	array: contains	1683
+op-bench	array: extract	2543
+op-bench	array: filter	4466
+op-bench	array: foldl	1456
+op-bench	array: for x in a	1431
+op-bench	array: for, a[i]!	3462
+op-bench	array: insertIdx, eraseIdx	5014
+op-bench	array: map	4725
+op-bench	array: of floats, sum	894
+op-bench	array: push 100	5300
+op-bench	array: qsort	37128
+op-bench	array: reverse	2944
+op-bench	array: set in a loop	5273
+op-bench	array: toString	51921
+op-bench	array: zip	13448
+op-bench	ascii: <	265
+op-bench	ascii: ==	207
+op-bench	ascii: any	2792
+op-bench	ascii: contains	3928
+op-bench	ascii: drop/take	1754
+op-bench	ascii: endsWith	267
+op-bench	ascii: find	13615
+op-bench	ascii: foldl	2334
+op-bench	ascii: get/next by position	2560
+op-bench	ascii: get/next by raw position	6575
+op-bench	ascii: hash	1126
+op-bench	ascii: interpolation	1423
+op-bench	ascii: isPrefixOf	245
+op-bench	ascii: map toUpper	5922
+op-bench	ascii: prev/get by raw position	5552
+op-bench	ascii: push 72, append	5677
+op-bench	ascii: replace	59591
+op-bench	ascii: split	1968
+op-bench	ascii: splitOn	12232
+op-bench	ascii: startsWith	245
+op-bench	ascii: toList foldl	14775
+op-bench	ascii: toList, ofList	19312
+op-bench	ascii: trimAscii	1098
+op-bench	closures: compose 10	1592
+op-bench	except chain	119
+op-bench	exceptions in StateT	1247
+op-bench	hash map: 100 inserts	60924
+op-bench	hash map: 100 lookups	10957
+op-bench	hash map: fold	11617
+op-bench	hash map: insert, erase	5258
+op-bench	hash map: modify, own	9262
+op-bench	hash map: strings, 100 inserts	106512
+op-bench	hash map: strings, lookup	529
+op-bench	hash map: toList	32537
+op-bench	hash set: 100 inserts	51368
+op-bench	intercalate	2953
+op-bench	list: ==	1312
+op-bench	list: all, any	4193
+op-bench	list: contains	1674
+op-bench	list: eraseDups	606713
+op-bench	list: filter	10570
+op-bench	list: find?	1959
+op-bench	list: flatMap	46948
+op-bench	list: foldl	1729
+op-bench	list: foldr	8312
+op-bench	list: groupBy	23582
+op-bench	list: l[i]?	1116
+op-bench	list: length	1454
+op-bench	list: map	15418
+op-bench	list: map, own cells	21414
+op-bench	list: mergeSort	156612
+op-bench	list: partition	16651
+op-bench	list: range	10757
+op-bench	list: take, drop	10146
+op-bench	list: toArray, toList	15581
+op-bench	list: toString	46050
+op-bench	list: x :: xs, reverse	13094
+op-bench	list: xs ++ [x]	15010
+op-bench	list: zip	27581
+op-bench	numbers: 2 ^ 100 products	1967
+op-bench	numbers: Float sums	17653
+op-bench	numbers: Int sums	6717
+op-bench	numbers: UInt64 mixing	2691
+op-bench	numbers: decide, min, max	3868
+op-bench	numbers: fib 15	89779
+op-bench	numbers: gcd, mod, div	7636
+op-bench	numbers: sum of squares	3761
+op-bench	numbers: toString, toNat	2067
+op-bench	option chain	234
+op-bench	state monad	1315
+op-bench	string builder	45865
+op-bench	structure: ==, hash	568
+op-bench	structure: compare	237
+op-bench	structure: repr	42377
+op-bench	structure: update	177
+op-bench	terms: eval	2220
+op-bench	terms: repr	1023336
+op-bench	terms: simp	4893
+op-bench	toNat?	1285
+op-bench	toString Nat	366
+op-bench	tree map: 100 inserts	85224
+op-bench	tree map: 100 lookups	18551
+op-bench	tree map: foldl	6787
+op-bench	tree map: insert, erase	3570
+op-bench	tree map: min, max	491
+op-bench	utf8: <	259
+op-bench	utf8: ==	207
+op-bench	utf8: any	5221
+op-bench	utf8: contains	4797
+op-bench	utf8: drop/take	1970
+op-bench	utf8: endsWith	258
+op-bench	utf8: find	15959
+op-bench	utf8: foldl	3160
+op-bench	utf8: get/next by position	3264
+op-bench	utf8: get/next by raw position	7215
+op-bench	utf8: hash	668
+op-bench	utf8: interpolation	1424
+op-bench	utf8: isPrefixOf	254
+op-bench	utf8: map toUpper	7714
+op-bench	utf8: prev/get by raw position	6514
+op-bench	utf8: push 72, append	5848
+op-bench	utf8: replace	62465
+op-bench	utf8: split	2803
+op-bench	utf8: splitOn	14756
+op-bench	utf8: startsWith	254
+op-bench	utf8: toList foldl	17137
+op-bench	utf8: toList, ofList	22704
+op-bench	utf8: trimAscii	1329
+op-bench	word counts	236274
+op-bench	words of a text	149581

@@ -213,7 +213,8 @@ mod tests {
         assert_eq!(rel_path_from(b"/a", b"/a/b/c"), Some(b"b/c".as_slice()));
         assert_eq!(rel_path_from(b"/a", b"/a"), Some(b"".as_slice()));
         assert_eq!(rel_path_from(b"/x", b"/a/b"), None);
-        assert_eq!(join_relative(b"a", b"b"), Some(b"a/b".to_vec()));
+        assert_eq!(join_relative_for(b"a", b"b", false), Some(b"a/b".to_vec()));
+        assert_eq!(join_relative_for(b"a", b"b", true), Some(br"a\b".to_vec()));
         assert_eq!(join_relative(b".", b"b"), None);
         assert_eq!(join_relative(b"a", b"/b"), None);
         // spec 035 FR11: Windows drive-letter paths are absolute in `joinRelative`, `mkRelPathString`

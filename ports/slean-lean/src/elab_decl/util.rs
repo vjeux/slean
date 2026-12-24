@@ -132,26 +132,6 @@ pub(crate) fn sep_args(stx: &Syntax) -> LArray<Syntax> {
     LArray::from_vec(args(stx).iter().step_by(2).cloned().collect())
 }
 
-/// `stx.getHeadInfo?`.
-pub(crate) fn head_info_q(stx: &Syntax) -> Option<SourceInfo> {
-    match stx.view() {
-        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => Some(info.clone()),
-        SyntaxView::Node { info, args, .. } => {
-            if matches!(info.view(), SourceInfoView::None) {
-                args.iter().find_map(head_info_q)
-            } else {
-                Some(info.clone())
-            }
-        }
-        _ => None,
-    }
-}
-
-/// `stx.getHeadInfo`.
-pub(crate) fn head_info(stx: &Syntax) -> SourceInfo {
-    head_info_q(stx).unwrap_or_else(SourceInfo::none)
-}
-
 /// Whether the source info is `.original ..`.
 pub(crate) fn is_original(info: &SourceInfo) -> bool {
     matches!(info.view(), SourceInfoView::Original { .. })

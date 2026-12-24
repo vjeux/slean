@@ -991,10 +991,12 @@ fn a_file_that_says_two_things_is_refused(lean: &Path, dir: &Path) -> Result<(),
         change(&mut files[*file][*offset..]);
         put(&files)?;
         refused(what, says)?;
-        let (code, out) = imported()?;
-        let refused_too = code != 0 && import_says.is_some_and(|says| out.contains(says));
-        if !refused_too && (code != 0 || import_says.is_some()) {
-            return Err(format!("{what}: lean: {code}\n{out}"));
+        // (twice: what an import finds right it records)
+        for (code, out) in [imported()?, imported()?] {
+            let refused_too = code != 0 && import_says.is_some_and(|says| out.contains(says));
+            if !refused_too && (code != 0 || import_says.is_some()) {
+                return Err(format!("{what}: lean: {code}\n{out}"));
+            }
         }
         // The same parts in a pack, which keeps no list of names and no hash.
         if says.contains("part") {

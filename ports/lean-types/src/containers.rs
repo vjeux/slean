@@ -33,8 +33,7 @@ impl<T: Value> Kind for kinds::List<T> {
             return ListView::Nil;
         }
         let c = o
-            .ctor()
-            .filter(|c| c.tag() == 1 && c.has_shape(2, 0))
+            .ctor_of(1, 2, 0)
             .unwrap_or_else(|| panic!("List: not a list: {o:?}"));
         ListView::Cons {
             head: T::cast_ref(c.field(0)),
@@ -42,7 +41,7 @@ impl<T: Value> Kind for kinds::List<T> {
         }
     }
     fn matches(o: &Obj) -> bool {
-        o.unbox() == Some(0) || o.ctor().is_some_and(|c| c.tag() == 1 && c.has_shape(2, 0))
+        o.unbox() == Some(0) || o.ctor_of(1, 2, 0).is_some()
     }
     const CARRIES: bool = T::CARRIES;
     fn for_lean(o: Obj) -> Obj {
@@ -59,7 +58,11 @@ pub trait ListApi<T: Value>: Sized {
     fn is_nil(&self) -> bool;
     fn iter(&self) -> ListIter<'_, T>;
     fn len(&self) -> usize;
-    fn from_vec(v: Vec<T>) -> Self;
+    fn from_vec(v: Vec<T>) -> Self {
+        Self::from_vec_onto(v, Self::nil())
+    }
+    /// `v ++ tail`: `tail` stays the list that it is, as in Lean, so this takes as long as `v` is.
+    fn from_vec_onto(v: Vec<T>, tail: Self) -> Self;
     /// The head and the tail, the list let go of: as in compiled code, what runs next holds the
     /// element alone when nothing else holds the list.
     fn uncons(self) -> std::option::Option<(T, Self)>;
@@ -97,10 +100,8 @@ impl<T: Value> ListApi<T> for List<T> {
     fn len(&self) -> usize {
         self.iter().count()
     }
-    fn from_vec(v: Vec<T>) -> Self {
-        v.into_iter()
-            .rev()
-            .fold(Self::nil(), |l, x| Self::cons(x, l))
+    fn from_vec_onto(v: Vec<T>, tail: Self) -> Self {
+        v.into_iter().rev().fold(tail, |l, x| Self::cons(x, l))
     }
     fn uncons(self) -> std::option::Option<(T, Self)> {
         match self.view() {
@@ -184,13 +185,12 @@ impl<T: Value> Kind for kinds::Option<T> {
             return None;
         }
         let c = o
-            .ctor()
-            .filter(|c| c.tag() == 1 && c.has_shape(1, 0))
+            .ctor_of(1, 1, 0)
             .unwrap_or_else(|| panic!("Option: not an option: {o:?}"));
         Some(T::cast_ref(c.field(0)))
     }
     fn matches(o: &Obj) -> bool {
-        o.unbox() == Some(0) || o.ctor().is_some_and(|c| c.tag() == 1 && c.has_shape(1, 0))
+        o.unbox() == Some(0) || o.ctor_of(1, 1, 0).is_some()
     }
     const CARRIES: bool = T::CARRIES;
     fn for_lean(o: Obj) -> Obj {
@@ -239,13 +239,12 @@ impl<A: Value, B: Value> Kind for kinds::Prod<A, B> {
     type View<'a> = (&'a A, &'a B);
     fn view(o: &Obj) -> (&A, &B) {
         let c = o
-            .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(2, 0))
+            .ctor_of(0, 2, 0)
             .unwrap_or_else(|| panic!("Prod: not a pair: {o:?}"));
         (A::cast_ref(c.field(0)), B::cast_ref(c.field(1)))
     }
     fn matches(o: &Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(2, 0))
+        o.ctor_of(0, 2, 0).is_some()
     }
     const CARRIES: bool = A::CARRIES || B::CARRIES;
     fn for_lean(o: Obj) -> Obj {

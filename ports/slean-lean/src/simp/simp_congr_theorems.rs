@@ -65,70 +65,15 @@ fn contains(set: &[MVarId], id: &MVarId) -> bool {
     set.iter().any(|x| x.name() == id.name())
 }
 
-/// `e.collectMVars`'s metavariables, added to `set`.
-fn collect_mvars(e: &Expr, set: &mut Vec<MVarId>) {
-    if !e.has_mvar() {
-        return;
-    }
-    match e.view() {
-        ExprView::Proj { r#struct, .. } => collect_mvars(r#struct, set),
-        ExprView::ForallE {
-            binder_type, body, ..
-        }
-        | ExprView::Lam {
-            binder_type, body, ..
-        } => {
-            collect_mvars(binder_type, set);
-            collect_mvars(body, set);
-        }
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => {
-            collect_mvars(r#type, set);
-            collect_mvars(value, set);
-            collect_mvars(body, set);
-        }
-        ExprView::App { r#fn, arg } => {
-            collect_mvars(r#fn, set);
-            collect_mvars(arg, set);
-        }
-        ExprView::Mdata { expr, .. } => collect_mvars(expr, set),
-        ExprView::Mvar { mvar_id } => {
-            if !contains(set, mvar_id) {
-                set.push(mvar_id.clone());
-            }
-        }
-        _ => {}
-    }
-}
-
-/// `mkSimpCongrTheorem.onlyMVarsAt t mvarSet`: no metavariable of `t` outside `mvarSet`.
+/// `mkSimpCongrTheorem.onlyMVarsAt t mvarSet`: no metavariable of `t` outside `mvarSet` (`t.find?`, which goes through a
+/// shared subterm once).
 fn only_mvars_at(t: &Expr, set: &[MVarId]) -> bool {
-    if !t.has_mvar() {
-        return true;
-    }
-    match t.view() {
-        ExprView::Mvar { mvar_id } => contains(set, mvar_id),
-        ExprView::Proj { r#struct, .. } => only_mvars_at(r#struct, set),
-        ExprView::ForallE {
-            binder_type, body, ..
-        }
-        | ExprView::Lam {
-            binder_type, body, ..
-        } => only_mvars_at(binder_type, set) && only_mvars_at(body, set),
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => only_mvars_at(r#type, set) && only_mvars_at(value, set) && only_mvars_at(body, set),
-        ExprView::App { r#fn, arg } => only_mvars_at(r#fn, set) && only_mvars_at(arg, set),
-        ExprView::Mdata { expr, .. } => only_mvars_at(expr, set),
-        _ => true,
-    }
+    !t.has_mvar()
+        || slean_leanobj::for_each::find(t, |e| match e.view() {
+            ExprView::Mvar { mvar_id } => !contains(set, mvar_id),
+            _ => false,
+        })
+        .is_none()
 }
 
 fn throw_error<T>(m: &mut MetaM<'_>, msg: MessageData) -> MetaResult<T> {
@@ -184,7 +129,14 @@ pub fn mk_simp_congr_theorem(
         let fun_name = lhs_fn.const_name().cloned().expect("a constant");
         let mut found: Vec<MVarId> = Vec::new();
         for a in lhs_args.iter() {
-            collect_mvars(a, &mut found);
+            use lean_types::lean::util::collect_m_vars::{State, StateApi as _};
+            let none = State::from_obj(crate::data::util::collect_mvars::inst_inhabited_state());
+            let of_a = crate::data::util::collect_mvars::collect_mvars(none, a.clone());
+            for id in of_a.result().iter() {
+                if !contains(&found, id) {
+                    found.push(id.clone());
+                }
+            }
         }
         let mut hypotheses_pos: Vec<Nat> = Vec::new();
         for (i, (x, bi)) in xs.iter().zip(bis.iter()).enumerate() {

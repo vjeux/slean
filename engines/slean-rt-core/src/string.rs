@@ -57,27 +57,32 @@ pub fn utf8_strlen(s: &[u8]) -> usize {
 // ---------------------------------------------------------------------------------------------
 // Construction
 
+/// The string of `sz` bytes, which has `len` characters, as its caller says: compiled code and C code. Where they are
+/// no text it is marked so (spec 010 FR84).
+///
 /// # Safety
-/// `s` points to `sz` readable bytes of valid UTF-8 text with `len` scalars, and the runtime's
-/// allocator is set up.
+/// `s` points to `sz` readable bytes, and the runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mk_string_unchecked(
     s: *const c_char,
     sz: usize,
     len: usize,
 ) -> lean_obj_res {
-    // SAFETY: the function's contract.
+    // SAFETY: the function's contract; the fresh string is this call's alone.
     unsafe {
         let rsz = sz + 1;
         let r = lean_alloc_string(rsz, rsz, len);
         core::ptr::copy_nonoverlapping(s as *const u8, lean_string_wcstr(r), sz);
         *lean_string_wcstr(r).add(sz) = 0;
+        if core::str::from_utf8(lean_string_bytes(r)).is_err() {
+            string_mark_no_text(r);
+        }
         r
     }
 }
 
 /// # Safety
-/// `s` is valid UTF-8 text with `len` scalars, and the runtime's allocator is set up.
+/// `s` has `len` characters, and the runtime's allocator is set up.
 pub unsafe fn mk_string_unchecked(s: &[u8], len: usize) -> lean_obj_res {
     unsafe { lean_mk_string_unchecked(s.as_ptr() as *const c_char, s.len(), len) }
 }
@@ -98,7 +103,7 @@ pub unsafe extern "C-unwind" fn lean_mk_string_from_bytes(
 }
 
 /// # Safety
-/// `s` points to `sz` readable bytes of valid UTF-8 text, and the runtime's allocator is set up.
+/// `s` points to `sz` readable bytes, and the runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mk_string_from_bytes_unchecked(
     s: *const c_char,
@@ -115,7 +120,7 @@ pub unsafe extern "C-unwind" fn lean_mk_string(s: *const c_char) -> lean_obj_res
 }
 
 /// # Safety
-/// `s` is a NUL-terminated ASCII string, and the runtime's allocator is set up.
+/// `s` is a NUL-terminated string, and the runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_mk_ascii_string_unchecked(s: *const c_char) -> lean_obj_res {
     unsafe {
@@ -250,6 +255,9 @@ impl Owned {
                 let r = lean_alloc_string(sz, cap, lean_string_len(s));
                 if lean_string_is_marked_linear(s) {
                     lean_string_mark_linear_core(r);
+                }
+                if string_may_be_no_text(s) {
+                    string_mark_no_text(r);
                 }
                 core::ptr::copy_nonoverlapping(lean_string_cstr(s), lean_string_wcstr(r), sz);
                 lean_dec_ref(s);

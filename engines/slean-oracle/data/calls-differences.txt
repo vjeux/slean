@@ -428,6 +428,7 @@ Lean.Meta.Match.forallAltVarsTelescope
 Lean.Meta.PProdN.packLambdas
 Lean.Meta.Simp.mkDefaultMethodsCore
 Lean.Meta.Simp.mkMethods
+Lean.Meta.SynthInstance.tryAnswer
 Lean.Meta.forallBoundedTelescope
 Lean.Meta.forallTelescopeCompatible
 Lean.Meta.forallTelescopeReducing
@@ -894,15 +895,6 @@ _private.Lean.AddDecl.0.Lean.addDeclCore.doAdd
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.addAndFinalizeInductiveDecl
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.mkFlatInductive
 
-= a question the native `Meta` declines
-Lean.MVarId.checkedAssign
-Lean.Meta.Simp.tryTheorem?
-Lean.Meta.SynthInstance.tryAnswer
-Lean.Meta.checkedAssignImpl
-_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignGeneralizedPatternProof
-_private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.simpMatchTargetCore
-_private.Lean.Meta.Tactic.Unfold.0.Lean.Meta.unfold.pre
-
 = the flags a C compiler gets: slean links its own library
 Lean.Compiler.FFI.getInternalLinkerFlags
 Lean.Compiler.FFI.getLinkerFlags
@@ -949,9 +941,6 @@ Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assertImpl
 = slean ends the process where stock Lean prints a panic, or answers; slean gives no answer in time; slean has not made the call: it gave the function up after others that ended the process
 Lean.Parser.checkNoWsBeforeFn
 Lean.Parser.checkWsBeforeFn
-
-= a question the native `Meta` declines; a term with a variable the context does not have, where stock Lean throws
-Lean.Elab.Command.elabEvalCore
 
 = a failed assertion or a panic, after which stock Lean goes on with the default value; slean ends the process where stock Lean prints a panic, or answers; slean has not made the call: it gave the function up after others that ended the process
 Lean.Elab.WF.packMutual

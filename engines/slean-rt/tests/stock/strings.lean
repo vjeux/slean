@@ -1,6 +1,8 @@
 /-! What stock Lean's string functions give, for slean-rt's tests/string_as_stock.rs: at every position, inside
 characters, past the end and at one too big for a word, and on every slice between characters. -/
 
+axiom no (p : Prop) : p
+
 def strings : List String := ["", "a", "hello", "héllo", "λx, x", "a😀b", "日本語", "\x7f\u0080\u07ff\u0800\uffff𐀀"]
 def chars : List Char := ['z', 'é', '😀']
 
@@ -50,6 +52,32 @@ def main : IO Unit := do
     IO.println s!"of_usize {n}: {shown (toString (USize.ofNat n))}"
   for bad in [[0xff], [0xc0, 0x80], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80], [97, 0xe2, 0x82]] do
     IO.println s!"validate {list (bad.map toString)}: {ByteArray.validateUTF8 ⟨bad.toArray.map (·.toUInt8)⟩}"
+  -- strings whose bytes are no text, and numbers that are no characters, which a false proof makes: by their bytes
+  let raw : List String := [[0xff], [97, 0xff, 98], [0xc3], [0xe2, 0x82], [97, 0xf0, 0x90], [0x80, 0x81, 98], [97, 0xe2, 98, 99],
+    [0xf8, 1, 2, 3, 4, 5, 6], [0xfc, 1, 2, 3, 4, 5, 6], [0xed, 0xa0, 0x80, 122]].map fun l => ⟨⟨(l.map UInt8.ofNat).toArray⟩, no _⟩
+  let show' (s : String) : String := s!"{list (s.toUTF8.data.toList.map toString)}/{s.length}"
+  let some' (c : Option Char) : String := match c with | some c => s!"Some({c.val})" | none => "None"
+  let wide : List Char := [⟨122, by decide⟩, ⟨233, by decide⟩, ⟨0xd800, no _⟩, ⟨0x110000, no _⟩, ⟨0xffffffff, no _⟩]
+  for s in raw do
+    let name := show' s
+    let at_ := List.range (s.utf8ByteSize + 2)
+    IO.println s!"{name}: hash {hash s} valid {s.toUTF8.validateUTF8}"
+    for i in at_ do
+      let p : String.Pos.Raw := ⟨i⟩
+      IO.println s!"{name} @{i}: get {(p.get s).val} get? {some' (p.get? s)} next {(p.next s).byteIdx} prev {(p.prev s).byteIdx} valid {p.isValid s}"
+      for j in at_ do
+        IO.println s!"{name} extract {i}..{j}: {show' (p.extract s ⟨j⟩)}"
+        if h : i ≤ j ∧ j ≤ s.utf8ByteSize then
+          let e := String.extract (s := s) ⟨⟨i⟩, no _⟩ ⟨⟨j⟩, no _⟩
+          IO.println s!"{name} extract_fast {i}..{j}: {show' e}"
+      for c in wide do
+        IO.println s!"{name} set @{i} {c.val}: {show' (p.set s c)}"
+    for t in "héllo" :: raw do
+      let order := match compare s t with | .lt => 0 | .eq => 1 | .gt => 2
+      IO.println s!"{name} {show' t}: eq {s == t} lt {decide (s < t)} compare {order} append {show' (s ++ t)} {show' (t ++ s)}"
+  for c in wide do
+    IO.println s!"push {c.val}: {show' ("héllo".push c)} {show' (("".push c).push 'x')} mk {show' (String.ofList [c, 'x', c])}"
+    for s in raw do IO.println s!"{show' s} push {c.val}: {show' (s.push c)}"
   -- every character's bytes, and the character that they are
   let mut sum : UInt64 := 0
   for n in [0:0x110000] do

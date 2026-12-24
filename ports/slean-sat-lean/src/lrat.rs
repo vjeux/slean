@@ -149,7 +149,7 @@ pub fn check(proof: &LArray<IntAction>, cnf: CNF<LNat>) -> bool {
 /// LRAT.check p cnf | .error _ => false`.
 #[lean_obj::lean_export("Std.Tactic.BVDecide.Reflect.verifyCert", boxed)]
 pub fn verify_cert(cnf: CNF<LNat>, cert: &LString) -> bool {
-    let bytes = cert.as_str().as_bytes();
+    let bytes = cert.as_bytes();
     // The text certificate takes about 3 bytes per word.
     let mut p = Problem::with_capacity(4 * cnf.clauses().len() + bytes.len() / 3);
     // Lean parses the certificate first: one its parser rejects is false whatever the formula is.

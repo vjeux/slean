@@ -37,7 +37,7 @@ pub(crate) type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;
 /// The last version whose report ended: its text (and its file map: the spliced commands' info
 /// trees move off its text object, spec 043 FR12), its snapshot and its commands' recordings, by the
 /// byte position where each starts.
-struct Kept {
+pub(crate) struct Kept {
     /// The document version kept: a report of an earlier version ending later keeps nothing.
     version: u64,
     text: String,
@@ -53,6 +53,10 @@ struct Kept {
 /// [`Kept`]'s references, filled in after the version was kept ([`keep_refs`]).
 type KeptRefs = Arc<Mutex<Option<Shared<IleanInfo>>>>;
 
+/// The version that a new one is compared with, and the edit that made the one of the other. A reporter may keep another
+/// version at any moment, and this edit isn't one of that: whoever goes by the edit takes the version from here.
+pub(crate) type Against = (Arc<Kept>, fast::Edit);
+
 /// A version's references, as the reporter sends them (`$/lean/ileanInfoFinal`).
 pub(crate) type IleanInfo = lean_types::lean::data::lsp::internal::LeanIleanInfoParams;
 
@@ -66,7 +70,7 @@ struct Fast {
     enabled: AtomicBool,
     /// Why the fast path was turned off for the rest of the worker's life.
     off: Mutex<Option<String>>,
-    kept: Mutex<Option<Kept>>,
+    kept: Mutex<Option<Arc<Kept>>>,
     /// The latest version the worker started, and its text.
     latest: std::sync::atomic::AtomicU64,
     text: Mutex<String>,
@@ -221,14 +225,14 @@ pub(crate) fn keep(
         cmds.cmds.len(),
         recs.len()
     ));
-    *kept = Some(Kept {
+    *kept = Some(Arc::new(Kept {
         version,
         text: text.to_string(),
         file_map: Shared::new(file_map.clone()),
         snap: Shared::new(snap.clone()),
         recs: Arc::new(recs),
         refs: Arc::new(Mutex::new(None)),
-    });
+    }));
 }
 
 /// The references the reporter computed for the version it just kept (`snap`'s), for the fast
@@ -246,12 +250,12 @@ pub(crate) fn keep_refs(snap: &HeaderParsedSnapshot, refs: &IleanInfo) {
 /// spec 043 FR12: arms the cut-off of the new version whose text `new_file_map` holds against the
 /// kept version, before the processor elaborates it, when the fast path is on and a version is
 /// kept: when the later commands read nothing the edited ones changed, the processor takes them
-/// from the kept version, moved onto the new text, instead of elaborating them again. The edit
-/// that it goes by, which the fast decision ([`start`]) does too.
+/// from the kept version, moved onto the new text, instead of elaborating them again. What it
+/// goes by, which the fast decision ([`start`]) does too.
 pub(crate) fn arm_splice(
     new_file_map: &lean_types::lean::data::position::FileMap,
     version: u64,
-) -> Option<fast::Edit> {
+) -> Option<Against> {
     use lean_types::lean::data::position::FileMapApi as _;
     if !on() {
         return None;
@@ -260,8 +264,7 @@ pub(crate) fn arm_splice(
     f.latest.store(version, Ordering::Relaxed);
     let text = new_file_map.source().as_str();
     let before = std::mem::replace(&mut *lock(&f.text), text.to_string());
-    let kept = lock(&f.kept);
-    let k = kept.as_ref()?;
+    let k = lock(&f.kept).clone()?;
     // The kept version's text again: the version in between, which ended too early to be kept, had another one where it
     // differs from this one. There the processor elaborates anew, since it goes on from that version.
     let undone = || {
@@ -282,7 +285,7 @@ pub(crate) fn arm_splice(
         edit,
         version,
     );
-    Some(edit)
+    Some((k, edit))
 }
 
 /// A fast decision's result.
@@ -326,39 +329,30 @@ impl Pending {
     }
 }
 
-/// Starts the fast decision for a new version (`new_snap` processing `new_text`) against the
-/// kept version, if the fast path is on and a version was kept that `edit` ([`arm_splice`]) turned into this one.
+/// Starts the fast decision for a new version (`new_snap` processing `new_text`), if the fast path is on and there is a
+/// version to compare it with ([`arm_splice`]).
 pub(crate) fn start(
     new_text: &str,
     new_snap: &HeaderParsedSnapshot,
     opts: &Options,
-    edit: Option<fast::Edit>,
+    against: Option<Against>,
 ) -> Option<Pending> {
     if !on() {
         return None;
     }
-    let (old_text, old_snap, old_recs, old_refs) = {
-        let f = FAST.get();
-        let kept = lock(&f.kept);
-        let Some(k) = kept.as_ref() else {
-            dlog("no version kept yet");
-            return None;
-        };
-        // Versions that never report to the end leave their frames in the stash: keep the latest.
-        let cap = (4 * k.recs.len()).max(2000);
-        crate::reuse::batch::with_stash(|stash| {
-            if stash.len() > cap {
-                let extra = stash.len() - cap;
-                stash.drain(..extra);
-            }
-        });
-        (
-            k.text.clone(),
-            k.snap.clone(),
-            k.recs.clone(),
-            k.refs.clone(),
-        )
+    let Some((kept, edit)) = against else {
+        dlog("no version to compare with");
+        return None;
     };
+    // Versions that never report to the end leave their frames in the stash: keep the latest.
+    let cap = (4 * kept.recs.len()).max(2000);
+    crate::reuse::batch::with_stash(|stash| {
+        if stash.len() > cap {
+            let extra = stash.len() - cap;
+            stash.drain(..extra);
+        }
+    });
+    let refs = kept.refs.clone();
     let slot = Arc::new(Mutex::new(None));
     let out = slot.clone();
     let generation = FAST.get().generation.fetch_add(1, Ordering::Relaxed) + 1;
@@ -370,14 +364,11 @@ pub(crate) fn start(
     let opts = Shared::new(opts.clone());
     let act = crate::server::support::closure_fn(1, move |_| {
         let outcome = decide(
-            &old_text,
-            old_snap.get(),
-            &old_recs,
+            (&kept, edit),
             &new_text,
             new_snap.get(),
             opts.get(),
             generation,
-            edit,
         )
         .unwrap_or_else(Outcome::Declined);
         *decided_out.lock().unwrap_or_else(|e| e.into_inner()) = Some(started.elapsed());
@@ -388,7 +379,7 @@ pub(crate) fn start(
     Some(Pending {
         slot,
         _task: Shared::new(task),
-        refs: old_refs,
+        refs,
         started,
         decided_in,
     })
@@ -397,17 +388,14 @@ pub(crate) fn start(
 /// The decision (spec 031 FR99's, on the worker's two versions): `Splice` when the edit's later
 /// commands may keep the kept version's diagnostics, else why not.
 fn decide(
-    old_text: &str,
-    old_snap: &HeaderParsedSnapshot,
-    old_recs: &Recordings,
+    (old, e): (&Kept, fast::Edit),
     new_text: &str,
     new_snap: &HeaderParsedSnapshot,
     opts: &Options,
     generation: u64,
-    edit: Option<fast::Edit>,
 ) -> Result<Outcome, String> {
-    let e = edit.ok_or("unchanged text")?;
-    let oc = rl::commands(old_snap).ok_or("no commands")?;
+    let old_text = old.text.as_str();
+    let oc = rl::commands(old.snap.get()).ok_or("no commands")?;
     let spans = oc.spans(old_text.len());
     let (edited, j) = fast::edited_commands(&spans, &e).ok_or("no command after the edit")?;
     let last = oc.cmds.len() - 1;
@@ -418,7 +406,7 @@ fn decide(
         range
             .iter()
             .map(|s| {
-                old_recs
+                old.recs
                     .get(&(s.0 as u64))
                     .cloned()
                     .ok_or_else(|| format!("{what} was not recorded"))

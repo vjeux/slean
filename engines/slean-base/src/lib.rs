@@ -58,6 +58,8 @@ pub mod quote;
 pub mod random;
 pub mod regions;
 pub mod replace;
+/// spec 035 FR10: the response files of the C compiler's driver.
+pub mod response;
 pub mod scoped;
 /// spec 003 FR28: a number that nothing else of the process has.
 pub mod serial;

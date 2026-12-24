@@ -4,7 +4,7 @@
 //! first attempt's `legacy/elab_rec_app_syntax.rs` once its exports come from IR's `export!`.
 
 use lean_obj::{LString, LeanLazy};
-use lean_types::init::prelude::{Name, PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::kv_map::{DataValue, DataValueView, KVMap};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
@@ -16,33 +16,6 @@ static REC_APP_KEY: LeanLazy<Name> =
 /// `recAppPosKey := `_recAppPos` (private in Lean).
 static REC_APP_POS_KEY: LeanLazy<Name> =
     LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("_recAppPos")));
-
-/// `SourceInfo.getPos? (canonicalOnly := false)`.
-fn source_info_pos(info: &SourceInfo) -> Option<PosRaw> {
-    match info.view() {
-        SourceInfoView::Original { pos, .. } | SourceInfoView::Synthetic { pos, .. } => {
-            Some(pos.clone())
-        }
-        SourceInfoView::None => None,
-    }
-}
-
-/// `Syntax.getHeadInfo?`: the left-most token's info, or a node's own when it has one.
-fn head_info(stx: &Syntax) -> Option<SourceInfo> {
-    match stx.view() {
-        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => Some(info.clone()),
-        SyntaxView::Node { info, args, .. } => match info.view() {
-            SourceInfoView::None => args.iter().find_map(head_info),
-            _ => Some(info.clone()),
-        },
-        SyntaxView::Missing => None,
-    }
-}
-
-/// `Syntax.getPos? (canonicalOnly := false)`: `stx.getHeadInfo.getPos?`.
-fn syntax_pos(stx: &Syntax) -> Option<PosRaw> {
-    head_info(stx).as_ref().and_then(source_info_pos)
-}
 
 /// `KVMap.insertCore`: replaces the value of an existing key in place, else appends.
 fn kv_insert_core(
@@ -81,7 +54,7 @@ fn kv_find<'a>(m: &'a KVMap, k: &Name) -> Option<&'a DataValue> {
 /// position (so that structurally equal calls from different places stay distinct).
 #[lean_obj::lean_export("Lean.mkRecAppWithSyntax")]
 pub fn mk_rec_app_with_syntax(e: Expr, stx: Syntax) -> Expr {
-    let pos = syntax_pos(&stx);
+    let pos = slean_init::core_data::init::prelude::syntax_pos(&stx, false).cloned();
     let m = kv_insert(
         &KVMap::mk(List::nil()),
         REC_APP_KEY.get(),

@@ -313,55 +313,91 @@ impl Linked {
             }
             objects.extend(self.object(i).filter(|o| !objects.contains(o)));
         }
-        // What one library calls of another is the first function of that name that the process has, whoever brought it.
-        // (`leanc` links with `-Bsymbolic`: what a library has itself, it calls.)
+        // What one library calls of another is the first function of that name that the process has, whoever brought it. What a
+        // library has itself, it calls: `leanc` links with `-Bsymbolic`.
         let libraries = abi::Object::libraries();
+        let is_one = |c: &str| {
+            let is_users = c.starts_with(slean_base::symbol::OF_A_PACKAGE) || exports.contains(c);
+            is_users || abi::may_be_leans(c)
+        };
         let mut names: Vec<(usize, FxMap<String, Name>)> = Vec::new();
         for library in &libraries {
-            let calls = library.takes();
-            let calls = calls.ok_or_else(|| {
+            let gets = library.gets(is_one).ok_or_else(|| {
                 format!("{}: nothing says what it calls", library.file().display())
             })?;
-            for c in calls {
-                if !c.starts_with(slean_base::symbol::OF_A_PACKAGE) && !exports.contains(c.as_str())
-                {
-                    continue;
-                }
-                // (most often one of them has it, and it is that one's)
-                let got = abi::lookup_symbol(&c);
+            let is_in = |j: &usize| self.own[*j].shared.iter().any(|of| library.is_of(of));
+            let modules: Vec<usize> = shared.iter().copied().filter(is_in).collect();
+            for (c, got) in gets {
+                // (most often one of them has it, and it is that one's: a package's. Without a package it may be one of Lean's)
                 let its: Vec<_> = objects
                     .iter()
                     .map(|o| o.symbol(&c))
                     .filter(|p| !p.is_null())
                     .collect();
-                if its.len() < 2 && its.iter().all(|p| *p == got) {
+                let may_be_leans = abi::may_be_leans(&c) && !modules.is_empty();
+                if its.len() < 2 && its.iter().all(|p| Some(*p) == got) && !may_be_leans {
                     continue;
                 }
                 if names.is_empty() {
                     let of = |&i: &usize| Ok::<_, String>((i, self.c_names(i)?));
                     names = shared.iter().map(of).collect::<Result<_, _>>()?;
                 }
+                let mut is_theirs = false;
                 for (i, f) in names.iter().filter_map(|(i, of)| Some((*i, of.get(&c)?))) {
+                    is_theirs = true;
                     // (an extern's function, and what C code calls, is whichever the process has)
                     let m = &self.files.mods[i].name;
-                    let has = |j: &&usize| self.own[**j].shared.iter().any(|of| library.is_of(of));
                     let mut means = false;
-                    for &j in shared.iter().filter(has) {
+                    for &j in &modules {
                         let by = &self.files.mods[j].name;
                         means = means || meant::can_mean(self, by, m, f)?;
                     }
-                    if means && self.object(i).is_some_and(|o| o.symbol(&c) != got) {
+                    if means && self.object(i).is_some_and(|o| Some(o.symbol(&c)) != got) {
                         return Ok(Some(format!(
                             "{} calls `{f}` of the module `{m}` by its name in C, `{c}`, and gets the function that {} \
                              has under that name: give one of them another name",
                             library.file().display(),
-                            file_of(got)
+                            file_that_has(got)
                         )));
                     }
+                }
+                // (Lean's is slean's program's, or was given its name: `crate::jit::plugin`)
+                if !is_theirs
+                    && may_be_leans
+                    && got.is_none_or(|got| !got.is_null() && !abi::is_leans(got))
+                    && let Some(f) = crate::jit::plugin::leans(&c)?
+                    && self.any_names(&modules, &f)?
+                {
+                    return Ok(Some(format!(
+                        "{} gets what {} has under the name `{c}` where it means Lean's `{f}`, which has that name in C: give \
+                         that another name",
+                        library.file().display(),
+                        file_that_has(got)
+                    )));
                 }
             }
         }
         Ok(None)
+    }
+
+    /// Whether a function or constant of one of these modules has `f` in its body, or what `f` is the boxed version of.
+    fn any_names(&self, modules: &[usize], f: &Name) -> Result<bool, String> {
+        let boxed = (f.last_str() == Some("_boxed")).then(|| f.prefix());
+        let is_it = |g: Name| g == *f || boxed.as_ref() == Some(&g);
+        let mut named = Vec::new();
+        for m in modules.iter().map(|&i| &self.files.mods[i]) {
+            let mut dec = Decoder::new();
+            for &p in &m.decls {
+                let d = m.img.with(p, |o| dec.decl(o, None))?;
+                if let Decl::Fdecl { body, .. } = d.map_err(|e| format!("{}: {e}", m.name))? {
+                    body.callees(&mut named);
+                }
+                if named.drain(..).any(is_it) {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     /// The C function that initializes module `i` for `phase`.
@@ -429,10 +465,37 @@ impl Linked {
         let Some(row) = src.module_of(f)? else {
             return Ok(&self.no_attrs);
         };
+        self.core_attrs_at(src, row)
+    }
+
+    /// The attributes of the module at `row` of the pack `src` that holds Lean's own library whole.
+    fn core_attrs_at(&self, src: &Arc<PackSrc>, row: u32) -> Result<&Attrs, String> {
         let of = self.core_attrs.get(row as usize);
         let of = of.ok_or("a module's row past the last")?;
         let attrs = of.get_or_init(|| core_attrs_of(src, row));
         attrs.as_ref().map_err(Clone::clone)
+    }
+
+    /// The definition of Lean's own library that is exported under the name `c`. (It reads the attributes of all its modules.)
+    pub fn exported_as(&self, c: &str) -> Result<Option<Name>, String> {
+        let of = |attrs: &Attrs| {
+            let its = attrs.exports.iter().find(|(_, name)| *name == c);
+            its.map(|(f, _)| f.clone())
+        };
+        for m in &self.files.mods[self.own.len()..] {
+            let found = match &m.olean {
+                Olean::Pack(src, WHOLE) => {
+                    let mut rows = (0..self.core_attrs.len()).map(|row| row as u32);
+                    let its = rows.find_map(|row| self.core_attrs_at(src, row).map(of).transpose());
+                    its.transpose()?
+                }
+                _ => of(m.attrs()?),
+            };
+            if found.is_some() {
+                return Ok(found);
+            }
+        }
+        Ok(None)
     }
 
     /// Whether the module `m` of Lean's own library initializes something but what it imports; `None` where it has no such
@@ -1083,6 +1146,17 @@ fn two(f: &Name, of: &Name, declares: &Name, made: &Name) -> String {
         made: made.to_string(),
     };
     two.to_string()
+}
+
+/// The file that a library's code gets something from by a name in C, to be shown ([`abi::Object::gets`]).
+fn file_that_has(got: abi::Got) -> String {
+    got.map_or_else(
+        || {
+            "another library, for all that is known (C code has opened that one before `lean`),"
+                .into()
+        },
+        |got| file_of(got),
+    )
 }
 
 /// Its modules, by their places: the libraries', and Lean's own library as the one after them.

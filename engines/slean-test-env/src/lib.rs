@@ -178,6 +178,31 @@ pub fn stock_program(program: &Path) -> Result<PathBuf, String> {
     is_stock(dir).map(|()| program)
 }
 
+/// The `leanc` of stock Lean's toolchain at `sysroot`, to link object files of slean's with stock Lean's runtime, which gets the
+/// function that this version's lacks beside them ([`small_objects`], made in `dir`).
+pub fn stock_linker(sysroot: &Path, dir: &Path) -> Command {
+    let mut leanc = Command::new(sysroot.join("bin").join("leanc"));
+    leanc.arg(small_objects(sysroot, dir, "-c", "small_objects.o"));
+    leanc
+}
+
+/// `lean_alloc_small_object_core` for a program or a process that has stock Lean's runtime and not slean's: slean's machine code
+/// calls it, and Lean's runtime has it from v4.35.0 on. Before that, `lean.h` has all of it inline, as here. Stock Lean's `leanc`
+/// makes it as `dir/file`, an object file (`how`: `-c`) or a library (`-shared`).
+pub fn small_objects(sysroot: &Path, dir: &Path, how: &str, file: &str) -> PathBuf {
+    let (c, made) = (dir.join("small_objects.c"), dir.join(file));
+    let text = "#include <lean/lean.h>\n\
+        LEAN_EXPORT lean_object * lean_alloc_small_object_core(unsigned sz) { return lean_alloc_small_object(sz); }\n";
+    std::fs::write(&c, text).unwrap_or_else(|e| panic!("{}: {e}", c.display()));
+    let mut leanc = Command::new(sysroot.join("bin").join("leanc"));
+    leanc.args([how, "-fPIC", "-O2", "-DLEAN_EXPORTING", "-o"]);
+    leanc.arg(&made).arg(&c);
+    let ended = leanc.output().unwrap_or_else(|e| panic!("{leanc:?}: {e}"));
+    let said = String::from_utf8_lossy(&ended.stderr);
+    assert!(ended.status.success(), "{leanc:?}: {said}");
+    made
+}
+
 /// Where elan keeps the toolchain `name` (`leanprover/lean4:v4.33.1` in `leanprover--lean4---v4.33.1`).
 fn elans(name: &str) -> Result<PathBuf, String> {
     let elan = match std::env::var_os("ELAN_HOME") {

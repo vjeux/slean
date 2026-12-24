@@ -33,7 +33,7 @@ fn shown(j: &Json) -> String {
         .to_owned()
 }
 fn str_cmp(a: &LString, b: &LString) -> std::cmp::Ordering {
-    a.as_str().cmp(b.as_str())
+    a.as_bytes().cmp(b.as_bytes())
 }
 /// `fromJson? j` by the instance's method.
 fn from_json(inst: &Closure, j: Json) -> Result<Obj, Obj> {
@@ -367,7 +367,7 @@ pub fn parse_tagged(
     if n_fields.is_zero() {
         return match get_str_q(json).view() {
             ExceptView::Ok { a0 } => {
-                if a0.as_str() == tag.as_str() {
+                if a0.as_bytes() == tag.as_bytes() {
                     Except::ok(LArray::from_vec(Vec::new()))
                 } else {
                     err(format!("incorrect tag: {} ≟ {}", a0.as_str(), tag.as_str()))

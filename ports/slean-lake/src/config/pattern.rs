@@ -325,7 +325,7 @@ pub fn str_pat_mem(xs: LArray<LString>) -> Obj {
 /// `Lake.StrPat.beq._lam_0 s x`: the pattern's filter, `x == s`.
 #[lean_obj::lean_export("Lake.StrPat.beq._lam_0", boxed)]
 pub fn str_pat_beq_lam_0(s: &Obj, x: &Obj) -> u8 {
-    (LString::cast_ref(x).as_str() == LString::cast_ref(s).as_str()) as u8
+    (LString::cast_ref(x).as_bytes() == LString::cast_ref(s).as_bytes()) as u8
 }
 
 /// `Lake.StrPat.beq s`: the pattern `beq` matching `s` (described as `StrPatDescr.beq s`).

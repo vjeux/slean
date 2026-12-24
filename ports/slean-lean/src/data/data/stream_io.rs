@@ -333,7 +333,7 @@ fn read_request_as_u(
             method,
             params_q,
         } => {
-            if method.as_str() != expected_method.as_str() {
+            if method.as_bytes() != expected_method.as_bytes() {
                 return Err(user_error(format!(
                     "Expected method '{}', got method '{}'",
                     expected_method.as_str(),
@@ -376,7 +376,7 @@ fn read_notification_as_u(
     let m = read_message_u(h, n_bytes)?;
     match m.view() {
         MessageView::Notification { method, params_q } => {
-            if method.as_str() != expected_method.as_str() {
+            if method.as_bytes() != expected_method.as_bytes() {
                 return Err(user_error(format!(
                     "Expected method '{}', got method '{}'",
                     expected_method.as_str(),

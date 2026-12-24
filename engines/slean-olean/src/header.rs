@@ -18,6 +18,10 @@
 //!                   u32 num_closure_offsets, that many u64 offsets, then the library table
 //! ```
 
+use crate::file::read_whole_at;
+use std::convert::Infallible;
+use std::fs::File;
+use std::io;
 use std::ops::Range;
 
 /// Size of the fixed header in bytes.
@@ -99,6 +103,14 @@ impl Header {
         })
     }
 
+    /// [`Header::parse`] of the open file `file` of `size` bytes.
+    pub fn of(file: &File, size: u64) -> io::Result<Result<Header, Wrong>> {
+        let mut bytes = [0; HEADER_SIZE];
+        let bytes = &mut bytes[..size.min(HEADER_SIZE as u64) as usize];
+        read_whole_at(file, bytes, 0)?;
+        Ok(Header::parse(bytes))
+    }
+
     /// Whether the region holds references to a pack's objects ([`FLAG_PACK_REFS`]).
     pub fn pack_refs(&self) -> bool {
         self.flags & FLAG_PACK_REFS != 0
@@ -108,34 +120,69 @@ impl Header {
     /// inside the file. `head`: the 16 bytes after the header, where they were read already; `bytes` isn't touched
     /// for them then.
     pub fn sections(&self, bytes: &[u8], head: Option<[u8; 16]>) -> Result<Sections, &'static str> {
-        let all = bytes.len();
+        let read = |at: usize, to: &mut [u8]| {
+            let from = match &head {
+                Some(head) if at == HEADER_SIZE => &head[..],
+                _ => &bytes[at..],
+            };
+            to.copy_from_slice(&from[..to.len()]);
+            Ok::<_, Infallible>(())
+        };
+        let Ok(sections) = self.sections_by(bytes.len(), read);
+        sections
+    }
+
+    /// [`Header::sections`] of the open file `file` of `size` bytes, which begins with this header.
+    pub fn sections_of(
+        &self,
+        file: &File,
+        size: u64,
+    ) -> io::Result<Result<Sections, &'static str>> {
+        // fits: a file of a module or a snapshot
+        self.sections_by(size as usize, |at, to| read_whole_at(file, to, at as u64))
+    }
+
+    /// Where the sections of a region file of `all` bytes are, which begins with this header: `read` reads those at a place
+    /// that it has.
+    fn sections_by<E>(
+        &self,
+        all: usize,
+        read: impl Fn(usize, &mut [u8]) -> Result<(), E>,
+    ) -> Result<Result<Sections, &'static str>, E> {
         let start = HEADER_SIZE + if self.version == 2 { 0 } else { 8 };
         if all < start {
-            return Err("a file cut short");
+            return Ok(Err("a file cut short"));
         }
         if self.version == 2 {
-            return Ok(Sections {
+            return Ok(Ok(Sections {
                 data: start..all,
                 closures: all..all,
                 code: false,
-            });
+            }));
         }
-        let size = head.as_ref().map_or(&bytes[HEADER_SIZE..], |h| &h[..]);
-        let size = u64::from_le_bytes(size[..8].try_into().expect("8 bytes"));
+        let mut size = [0; 8];
+        read(HEADER_SIZE, &mut size)?;
         let inside = |from: usize, len: u64| {
             let end = usize::try_from(len).ok().and_then(|n| from.checked_add(n));
             end.filter(|&end| end <= all)
         };
-        let end = inside(start, size).ok_or("data section out of bounds")?;
-        let count = bytes[end..].first_chunk().map(|n| u32::from_le_bytes(*n));
-        let count = count.ok_or("truncated closure table")?;
-        let closures =
-            inside(end + 4, 8 * u64::from(count)).ok_or("a closure table longer than its file")?;
-        Ok(Sections {
+        let Some(end) = inside(start, u64::from_le_bytes(size)) else {
+            return Ok(Err("data section out of bounds"));
+        };
+        if inside(end, 4).is_none() {
+            return Ok(Err("truncated closure table"));
+        }
+        let mut count = [0; 4];
+        read(end, &mut count)?;
+        let count = u32::from_le_bytes(count);
+        let Some(closures) = inside(end + 4, 8 * u64::from(count)) else {
+            return Ok(Err("a closure table longer than its file"));
+        };
+        Ok(Ok(Sections {
             data: start..end,
             closures: end + 4..closures,
             code: self.version == 3 || count > 0,
-        })
+        }))
     }
 
     /// Serialize, for writing .olean files.

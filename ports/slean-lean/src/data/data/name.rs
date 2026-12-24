@@ -116,7 +116,9 @@ pub fn components(n: Name) -> List<Name> {
 #[lean_obj::lean_export("Lean.Name.eqStr", boxed)]
 pub fn eq_str(n: &Name, s: &LString) -> bool {
     match n.view() {
-        NameView::Str { pre, str } => pre.as_obj().unbox().is_some() && str.as_str() == s.as_str(),
+        NameView::Str { pre, str } => {
+            pre.as_obj().unbox().is_some() && str.as_bytes() == s.as_bytes()
+        }
         _ => false,
     }
 }
@@ -140,7 +142,7 @@ pub fn is_suffix_of(a: &Name, b: &Name) -> bool {
     match (a.view(), b.view()) {
         (NameView::Anonymous, _) => true,
         (NameView::Str { pre: p1, str: s1 }, NameView::Str { pre: p2, str: s2 }) => {
-            s1.as_str() == s2.as_str() && is_suffix_of(p1, p2)
+            s1.as_bytes() == s2.as_bytes() && is_suffix_of(p1, p2)
         }
         (NameView::Num { pre: p1, i: i1 }, NameView::Num { pre: p2, i: i2 }) => {
             i1 == i2 && is_suffix_of(p1, p2)

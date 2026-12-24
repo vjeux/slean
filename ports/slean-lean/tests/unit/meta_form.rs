@@ -1,7 +1,7 @@
 //! spec 027 FR66: the two forms of a term, read and built through one trait (`slean_term::form`).
 
 use lean_obj::Nat;
-use lean_types::init::prelude::{Name, NameView as LName};
+use lean_types::init::prelude::{Name, NameApi as _, NameView as LName};
 use lean_types::lean::data::kv_map::KVMap;
 use lean_types::lean::data::kv_map::KVMapApi as _;
 use lean_types::{List, ListApi as _};
@@ -12,7 +12,7 @@ use slean_term::form::{
     Form, LevelView, NameView, View, ctor_weight, level_norm_lt, level_norm_lt_aux, literal_lt,
     name_cmp,
 };
-use slean_term::{FVarId, KVMap as Map, Natural, Store, TermsMut as _};
+use slean_term::{FVarId, KVMap as Map, Natural, Store, Terms as _, TermsMut as _};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
@@ -180,6 +180,11 @@ impl Numbers {
 fn facts<F: Form>(f: &F, m: &Made<F>) -> Vec<String> {
     let mut out = Vec::new();
     for &e in &m.terms {
+        let (h, args) = f.spine(e);
+        assert!(
+            f.head(e) == (h, args.len()),
+            "the head, and how many arguments"
+        );
         out.push(format!(
             "{} {} {} {} {} {} {}",
             f.loose_bvar_range(e),
@@ -256,6 +261,10 @@ fn both_forms_have_the_same_terms() {
         let a = numbers.terms(&mut st, &in_store, &ids);
         assert_eq!(a, numbers.terms(&mut objects, &made, &[x, y]));
         assert_eq!(facts(&st, &in_store), facts(&objects, &made));
+        // (By a name's hash a constant's key is looked for in Lean's trees.)
+        for (&n, &o) in in_store.names.iter().zip(&made.names) {
+            assert_eq!(st.name_hash(n), o.hash(), "{o:?}");
+        }
         for a in &made.names {
             for b in &made.names {
                 assert_eq!(

@@ -25,7 +25,7 @@ lean_exe wide where root := `WideProgram
 lean_exe fits where root := `FitsProgram
 
 lean_lib Checks where
-  roots := #[`CheckWidth, `CheckResult, `CheckBoxed, `CheckFloats, `CheckFits, `CheckFitsProgram]
+  roots := #[`CheckWidth, `CheckResult, `CheckBoxed, `CheckFloats, `CheckFits, `CheckFitsProgram, `CheckTaggedUnchecked]
 lean_lib ProgramChecks where
   roots := #[`CheckWideProgram]
   needs := #[wide]

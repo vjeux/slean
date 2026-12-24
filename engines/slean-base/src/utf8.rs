@@ -28,11 +28,11 @@ pub fn width(c: u8) -> usize {
     }
 }
 
-/// The character at `i < s.len()` and its bytes, `None` where none starts or it is cut short
+/// The character at `i` and its bytes, `None` where none starts, or it is cut short, or `s` has ended
 /// (`lean_string_utf8_get_core`). Whether the bytes after the first belong to it isn't asked, as Lean's doesn't.
 #[inline(always)]
 pub fn decode(s: &[u8], i: usize) -> Option<(u32, usize)> {
-    let c = u32::from(s[i]);
+    let c = u32::from(*s.get(i)?);
     if c & 0x80 == 0 {
         return Some((c, 1));
     }

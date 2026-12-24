@@ -1,6 +1,6 @@
 //! What only the operating system can say, as plain numbers. slean-base, slean-ir and the runtime all ask, and the
 //! first two hold no such call: so this crate is below them, and one of SAFETY.md's tier 1. What slean makes of the
-//! numbers is above it, in one place each: `slean_base::stack` calls [`stack`] and [`has_room_for`],
+//! numbers is above it, in one place each: `slean_base::stack` calls [`stack`], [`has_room_for`] and [`address_space_left`],
 //! `slean_base::concurrency` [`processors_online`], and `slean_base::mem` the rest.
 //!
 //! Every function has an arm for Linux, macOS and Windows. On a system without one it does not compile.
@@ -93,6 +93,28 @@ pub fn has_room_for(size: usize) -> bool {
         let at = VirtualAlloc(core::ptr::null(), size, MEM_RESERVE, PAGE_NOACCESS);
         !at.is_null() && VirtualFree(at, 0, MEM_RELEASE) != 0
     }
+}
+
+/// How much more address space this process may take, where that has a limit (`ulimit -v`). `None` where it has none, or the
+/// system doesn't say.
+pub fn address_space_left() -> Option<usize> {
+    #[cfg(target_os = "linux")]
+    {
+        // SAFETY: `getrlimit` fills in the plain C struct that it's given.
+        let limit = unsafe {
+            let mut limit: libc::rlimit = core::mem::zeroed();
+            (libc::getrlimit(libc::RLIMIT_AS, &mut limit) == 0).then_some(limit.rlim_cur)?
+        };
+        if limit == libc::RLIM_INFINITY {
+            return None;
+        }
+        let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
+        let pages: usize = statm.split_whitespace().next()?.parse().ok()?;
+        let taken = pages.checked_mul(page_size())?;
+        Some(usize::try_from(limit).ok()?.saturating_sub(taken))
+    }
+    #[cfg(not(target_os = "linux"))]
+    None
 }
 
 /// The machine's processors that are online, whichever of them this process may use. `None` where the system fails to
@@ -295,6 +317,84 @@ fn kib(text: &str, name: &str) -> Option<u64> {
         .find_map(|l| l.strip_prefix(name)?.strip_prefix(':'))?;
     let kib: u64 = line.split_whitespace().next()?.parse().ok()?;
     kib.checked_mul(1024)
+}
+
+/// How many threads this process has, and how many mappings the system allows it to have (`vm.max_map_count`). `None` on a
+/// system without such a limit, or one that doesn't say.
+pub fn threads_and_most_mappings() -> Option<(usize, usize)> {
+    #[cfg(target_os = "linux")]
+    {
+        let most = std::fs::read_to_string("/proc/sys/vm/max_map_count").ok()?;
+        let status = std::fs::read_to_string("/proc/self/status").ok()?;
+        let threads = status.lines().find_map(|l| l.strip_prefix("Threads:"))?;
+        Some((threads.trim().parse().ok()?, most.trim().parse().ok()?))
+    }
+    #[cfg(not(target_os = "linux"))]
+    None
+}
+
+/// Room for a signal handler where the calling thread's own stack has run over: a signal stack of 64 KB on Unix, where the
+/// handler says so, and what Windows leaves free for that at the end of the stack. It's the thread's until this is dropped.
+pub struct SignalStack {
+    #[cfg(unix)]
+    stack: *mut core::ffi::c_void,
+}
+
+impl SignalStack {
+    #[cfg(unix)]
+    pub fn new() -> SignalStack {
+        // SAFETY: `sigaltstack` gets a block of `size` bytes from `malloc` for the calling thread;
+        // the block lives until `drop` disables the signal stack, then frees it.
+        unsafe {
+            let size = libc::SIGSTKSZ.max(64 * 1024);
+            let stack = libc::malloc(size);
+            if !stack.is_null() {
+                let ss = libc::stack_t {
+                    ss_sp: stack,
+                    ss_size: size,
+                    ss_flags: 0,
+                };
+                libc::sigaltstack(&ss, core::ptr::null_mut());
+            }
+            SignalStack { stack }
+        }
+    }
+
+    #[cfg(windows)]
+    pub fn new() -> SignalStack {
+        let mut reserve: u32 = 64 * 1024;
+        // SAFETY: `SetThreadStackGuarantee` reserves room for the vectored handler on this thread.
+        unsafe {
+            windows_sys::Win32::System::Threading::SetThreadStackGuarantee(&mut reserve);
+        }
+        SignalStack {}
+    }
+}
+
+impl Default for SignalStack {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(unix)]
+impl Drop for SignalStack {
+    fn drop(&mut self) {
+        if self.stack.is_null() {
+            return;
+        }
+        // SAFETY: the thread's signal stack is disabled before the block `new` gave
+        // `sigaltstack` (and nothing else) is freed.
+        unsafe {
+            let ss = libc::stack_t {
+                ss_sp: core::ptr::null_mut(),
+                ss_size: 0,
+                ss_flags: libc::SS_DISABLE,
+            };
+            libc::sigaltstack(&ss, core::ptr::null_mut());
+            libc::free(self.stack);
+        }
+    }
 }
 
 /// The size of a page of memory, in bytes.

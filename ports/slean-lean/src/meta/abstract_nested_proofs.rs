@@ -11,10 +11,9 @@ use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
 use lean_obj::LArray;
 use lean_types::lean::expr::BinderInfo;
-use slean_base::hash::table::{FxHashMap, FxHashSet};
+use slean_base::hash::table::FxHashMap;
 
 names! {
-    N_SORRY_AX = "sorryAx";
     N_GRIND_NESTED_PROOF = "Lean.Grind.nestedProof";
 }
 
@@ -45,35 +44,6 @@ pub fn without_exporting<T>(
     r
 }
 
-/// `e.hasSorry`: some subterm is the constant `sorryAx`.
-pub fn has_sorry(e: &Expr) -> bool {
-    fn go(e: &Expr, seen: &mut FxHashSet<usize>) -> bool {
-        if !seen.insert(e.as_obj().addr()) {
-            return false;
-        }
-        match e.view() {
-            ExprView::Const { decl_name, .. } => decl_name == N_SORRY_AX.get(),
-            ExprView::App { r#fn, arg } => go(r#fn, seen) || go(arg, seen),
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => go(binder_type, seen) || go(body, seen),
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => go(r#type, seen) || go(value, seen) || go(body, seen),
-            ExprView::Mdata { expr, .. } => go(expr, seen),
-            ExprView::Proj { r#struct, .. } => go(r#struct, seen),
-            _ => false,
-        }
-    }
-    go(e, &mut FxHashSet::default())
-}
-
 /// `abstractProof proof cache postprocessType` in `MetaM`.
 pub fn abstract_proof(
     m: &mut MetaM<'_>,
@@ -85,7 +55,7 @@ pub fn abstract_proof(
     let ty = crate::meta::transform::beta_reduce(m.inner_mut(), &ty)?;
     let ty = crate::meta::transform::zeta_reduce(m, &ty, true, true, true)?;
     let ty = postprocess_type(m, ty)?;
-    let cache = cache && !has_sorry(proof);
+    let cache = cache && !crate::data::util::sorry::has_sorry(proof);
     crate::meta::closure::mk_aux_theorem(m, &ty, proof, true, lean_types::Option::none(), cache)
 }
 
@@ -278,7 +248,7 @@ impl Visitor {
         if let Some(r) = self.cache.get(&key) {
             return Ok(r.clone());
         }
-        let r = if is_non_trivial_proof(m, e)? && !has_sorry(e) {
+        let r = if is_non_trivial_proof(m, e)? && !crate::data::util::sorry::has_sorry(e) {
             let flag = self.cache_flag;
             abstract_proof(m, e, flag, &mut |m, t| self.visit(m, &t))?
         } else {

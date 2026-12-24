@@ -290,7 +290,7 @@ pub fn lean_src_path(ws: &Obj) -> List<FilePath> {
 }
 
 fn append(a: List<FilePath>, b: List<FilePath>) -> List<FilePath> {
-    List::from_vec(a.iter().cloned().chain(b.iter().cloned()).collect())
+    List::from_vec_onto(a.iter().cloned().collect(), b)
 }
 
 /// `Lake.Workspace.augmentedPath`: the packages' binary directories, on Windows those of their shared libraries, then the

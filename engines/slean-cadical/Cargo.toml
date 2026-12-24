@@ -24,9 +24,9 @@ cadical-sys = "=0.4.1"
 # Win32 `CreateFileW` temporary delete-on-close handles in place of `fmemopen`/`open_memstream`.
 windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
 
-[target.'cfg(windows)'.build-dependencies]
-# spec 028 DEC-3 / spec 035 FR11: compile CaDiCaL 2.1.2 directly on Windows (skipping POSIX-only
-# `mobical.cpp` and adding `<cstdlib>` to the cxx bridge header).
+[build-dependencies]
+# spec 028 DEC-3 / spec 035 FR11: compile CaDiCaL 2.1.2 directly for Windows (skipping POSIX-only
+# `mobical.cpp` and adding `<cstdlib>` to the cxx bridge header), on whatever machine (spec 035 FR42).
 cxx-build = "1"
 sha2 = { workspace = true }
 

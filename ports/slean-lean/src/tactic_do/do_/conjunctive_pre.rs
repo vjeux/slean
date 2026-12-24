@@ -61,33 +61,15 @@ pub fn spec_components_q(concl: &Expr) -> Option<(Expr, Expr, Expr, Expr)> {
     None
 }
 
-/// `occursMVar mvarIds e`: whether a metavariable of `mvarIds` occurs in `e`.
+/// `occursMVar mvarIds e`: whether a metavariable of `mvarIds` occurs in `e` (`e.find?`, which goes through a shared subterm
+/// once).
 pub fn occurs_mvar(mvar_ids: &[MVarId], e: &Expr) -> bool {
-    fn go(ids: &[MVarId], e: &Expr) -> bool {
-        if !e.has_expr_mvar() {
-            return false;
-        }
-        match e.view() {
-            ExprView::Mvar { mvar_id } => ids.iter().any(|m| m == mvar_id),
-            ExprView::App { r#fn, arg } => go(ids, r#fn) || go(ids, arg),
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => go(ids, binder_type) || go(ids, body),
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => go(ids, r#type) || go(ids, value) || go(ids, body),
-            ExprView::Mdata { expr, .. } => go(ids, expr),
-            ExprView::Proj { r#struct, .. } => go(ids, r#struct),
+    e.has_expr_mvar()
+        && slean_leanobj::for_each::find(e, |e| match e.view() {
+            ExprView::Mvar { mvar_id } => mvar_ids.contains(mvar_id),
             _ => false,
-        }
-    }
-    go(mvar_ids, e)
+        })
+        .is_some()
 }
 
 /// `isConjunctiveIn qs e`: whether `e` is conjunctive in the metavariables `qs`, as a

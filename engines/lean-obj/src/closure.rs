@@ -10,10 +10,10 @@
 //! function gets a handle that the trampoline builds from the arguments Lean applies it to.
 
 use crate::monad::{AbiArgs, FromArgs, MonadHandle};
-use crate::obj::{Obj, Value};
+use crate::obj::{Obj, Value, not_a};
 use slean_base::sync::OnceLock;
 use slean_rt::lean::{
-    lean_alloc_closure, lean_alloc_external, lean_apply_1, lean_apply_2, lean_apply_3,
+    LeanClosure, lean_alloc_closure, lean_alloc_external, lean_apply_1, lean_apply_2, lean_apply_3,
     lean_apply_4, lean_apply_m, lean_box, lean_closure_set, lean_ctor_get, lean_ctor_set,
     lean_ctor_set_tag, lean_external_class, lean_get_external_data, lean_inc, lean_object,
     lean_register_external_class, lean_unbox,
@@ -78,6 +78,17 @@ pub fn is_function_box(o: &Obj) -> bool {
     // SAFETY: `o` is a live external object (its tag): its class is the word after its header.
     let cls = unsafe { (*(o.addr() as *const slean_rt::lean::lean_external_object)).m_class };
     cls == class()
+}
+
+/// Whether `o` is the external object that holds what a Rust closure of either kind is made of ([`is_function_box`] and
+/// [`Closure::from_fn_local`]'s).
+pub fn is_rust_closure_box(o: &Obj) -> bool {
+    if o.tag() != Some(slean_rt::lean::LeanExternal) {
+        return false;
+    }
+    // SAFETY: `o` is a live external object (its tag): its class is the word after its header.
+    let cls = unsafe { (*(o.addr() as *const slean_rt::lean::lean_external_object)).m_class };
+    cls == class() || cls == local_class()
 }
 
 /// The external class of a thread-local closure ([`Closure::from_fn_local`]): its boxed function
@@ -587,6 +598,17 @@ impl Closure {
         })
     }
 
+    /// The function, to be applied: Lean's runtime reads its arity, its code's address and what it has of its arguments. (A
+    /// scalar is an erased proof, whose application is itself.) Where a module's file has another object in place of one, the
+    /// process ends (spec 003 FR31).
+    #[inline(always)]
+    fn into_function(self) -> *mut lean_object {
+        if self.0.tag().is_some_and(|tag| tag != LeanClosure) {
+            not_a("function", &self.0);
+        }
+        self.0.into_raw()
+    }
+
     /// `f args` in a monad: the closure applied to the owned `args`, the handle's context
     /// arguments and the world; the `EST.Out` decoded (`Err` is the monad's exception).
     pub fn call<M: MonadHandle>(&self, m: &mut M, args: Vec<Obj>) -> Result<Obj, Obj> {
@@ -633,7 +655,7 @@ impl Closure {
         // an `EST.Out`.
         let r = unsafe {
             Obj::from_raw(lean_apply_m(
-                self.0.into_raw(),
+                self.into_function(),
                 // fits: the arguments of one application
                 total as u32,
                 buf.as_mut_ptr(),
@@ -692,7 +714,7 @@ impl Closure {
         // arguments.
         unsafe {
             Obj::from_raw(lean_apply_m(
-                self.0.into_raw(),
+                self.into_function(),
                 // fits: the arguments of one application
                 total as u32,
                 buf.as_mut_ptr(),
@@ -705,7 +727,7 @@ impl Closure {
     pub fn into_apply1(self, a: Obj) -> Obj {
         // SAFETY: `lean_apply_1` consumes the closure reference (this handle's, given up) and the
         // argument.
-        unsafe { Obj::from_raw(lean_apply_1(self.0.into_raw(), a.into_raw())) }
+        unsafe { Obj::from_raw(lean_apply_1(self.into_function(), a.into_raw())) }
     }
 
     /// `f a b` (`lean_apply_2`), this reference to the closure consumed ([`Closure::into_apply`]).
@@ -713,7 +735,13 @@ impl Closure {
     pub fn into_apply2(self, a: Obj, b: Obj) -> Obj {
         // SAFETY: `lean_apply_2` consumes the closure reference (this handle's, given up) and the
         // arguments.
-        unsafe { Obj::from_raw(lean_apply_2(self.0.into_raw(), a.into_raw(), b.into_raw())) }
+        unsafe {
+            Obj::from_raw(lean_apply_2(
+                self.into_function(),
+                a.into_raw(),
+                b.into_raw(),
+            ))
+        }
     }
 
     /// `f a b c` (`lean_apply_3`), this reference to the closure consumed ([`Closure::into_apply`]).
@@ -723,7 +751,7 @@ impl Closure {
         // arguments.
         unsafe {
             Obj::from_raw(lean_apply_3(
-                self.0.into_raw(),
+                self.into_function(),
                 a.into_raw(),
                 b.into_raw(),
                 c.into_raw(),
@@ -739,7 +767,7 @@ impl Closure {
         // arguments.
         unsafe {
             Obj::from_raw(lean_apply_4(
-                self.0.into_raw(),
+                self.into_function(),
                 a.into_raw(),
                 b.into_raw(),
                 c.into_raw(),

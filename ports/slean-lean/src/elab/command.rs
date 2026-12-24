@@ -2648,7 +2648,6 @@ fn contains_kind(stx: &Syntax, kind: &Name) -> bool {
 /// `elabCommandTopLevel`'s quotation-context hint: `hash` of the command's source text without
 /// its leading and trailing whitespace (`Char.isWhitespace`).
 fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64>> {
-    use lean_types::init::prelude::{PosRawApi as _, SubstringRawApi as _};
     use lean_types::{BoxedApi as _, OptionApi as _};
     let Some(ss) =
         slean_init::core_data::init::meta::defs::syntax_get_substring_q(stx, false, false)
@@ -2657,12 +2656,8 @@ fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64
     else {
         return lean_types::Option::none();
     };
-    let s = ss.str().as_str();
-    let (start, stop) = (
-        ss.start_pos().byte_idx().to_u64().unwrap_or(0) as usize,
-        ss.stop_pos().byte_idx().to_u64().unwrap_or(0) as usize,
-    );
-    let text = s.get(start..stop).unwrap_or("");
+    // (of two texts, where the command starts in one and stops in another)
+    let text = slean_init::core_data::init::data::string::substring::text(&ss);
     let trimmed = slean_base::chars::trim_ascii(text);
     let h = slean_rt::string::hash(&lean_obj::LString::new(trimmed));
     lean_types::Option::some(lean_types::Boxed::new(h))

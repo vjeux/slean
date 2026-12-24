@@ -390,6 +390,7 @@ fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u6
     let pid = w.pid;
     let before = times(pid);
     let load1 = crate::machine::load_average();
+    let machine = crate::machine::Moment::now();
     let start = Instant::now();
     let (done_tx, done_rx) = mpsc::channel::<()>();
     let (fired_tx, fired_rx) = mpsc::channel::<()>();
@@ -448,6 +449,8 @@ fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u6
         )) if !fired => {
             let after = times(pid);
             let tps = ticks_per_second();
+            let user_s = after.user_ticks.saturating_sub(before.user_ticks) as f64 / tps;
+            let sys_s = after.sys_ticks.saturating_sub(before.sys_ticks) as f64 / tps;
             // The run child's peak, else (a worker before it was reported) the worker's resident set.
             let rss = peak_kb.unwrap_or_else(|| {
                 std::fs::read_to_string(format!("/proc/{pid}/status"))
@@ -458,13 +461,14 @@ fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u6
             });
             let usage = Usage {
                 wall_s: wall.as_secs_f64(),
-                user_s: after.user_ticks.saturating_sub(before.user_ticks) as f64 / tps,
-                sys_s: after.sys_ticks.saturating_sub(before.sys_ticks) as f64 / tps,
+                user_s,
+                sys_s,
                 max_rss_kb: rss,
                 major_faults: after.major_faults.saturating_sub(before.major_faults),
                 instructions: None,
                 cycles: None,
                 load1,
+                others: machine.others(crate::machine::Moment::now(), user_s + sys_s),
                 pss_anon_kb: None,
             };
             Done::Ran {

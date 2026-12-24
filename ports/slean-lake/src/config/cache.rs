@@ -1867,7 +1867,7 @@ fn handle_failure_in(
             if let Ok(size) = obj_get(out, "size_download", json_nat) {
                 if size > Nat::from_u64(0) {
                     if let Ok(ty) = obj_get(out, "content_type", json_get_str) {
-                        if ty.as_str() != artifact_content_type().as_str() {
+                        if ty.as_bytes() != artifact_content_type().as_bytes() {
                             if let Ok(resp) = slean_init::system::init::system::io::read_file(&tmp)
                             {
                                 msg = format!("{msg}\nunexpected response:\n{}", resp.as_str());

@@ -111,21 +111,21 @@ pub fn read(ext: Fp, key: &Name) {
 }
 
 thread_local! {
-    /// The walk of this thread's entry and state digests (closures by contents, thunks forced,
-    /// XXH3: the options every digest here takes), reused so that a digest allocates nothing once
-    /// its tables have room.
+    /// The walk of this thread's entry and state digests (closures and thunks by contents, XXH3:
+    /// the options every digest here takes), reused so that a digest allocates nothing once its
+    /// tables have room.
     static WALK: std::cell::RefCell<Option<lean_obj::graph::Walk>> =
         const { std::cell::RefCell::new(None) };
 }
 
-/// Runs `f` with this thread's walk, reset to `budget`; a digest run by a digest (a forced thunk's
-/// code writing an entry) gets a walk of its own.
+/// Runs `f` with this thread's walk, reset to `budget`; a digest run by a digest (the
+/// code of a thunk that's asked for, writing an entry) gets a walk of its own.
 fn with_walk<R>(budget: usize, f: impl FnOnce(&mut lean_obj::graph::Walk) -> R) -> R {
     let fresh = || {
         lean_obj::graph::Walk::new(budget)
             .in_memory()
             .closures()
-            .force_thunks()
+            .thunks()
     };
     WALK.with(|w| match w.try_borrow_mut() {
         Ok(mut slot) => {
@@ -237,14 +237,19 @@ pub fn write_state(ext: Fp, idx: usize, before: lean_obj::Obj) {
 /// each kept state is compared with the extension's state in `env`, the command's final
 /// environment (`lean_obj::graph`'s diff). Unchanged drops the write, a fingerprinted change counts
 /// like an added entry. Returns the number of net no-ops.
-pub fn drop_noop_states(rec: &mut crate::Recording, depth: usize, env: &lean_obj::Obj) -> usize {
+/// Without `rec`, where nobody reads what this would say of it, the states are only let go.
+pub fn drop_noop_states(
+    rec: Option<&mut crate::Recording>,
+    depth: usize,
+    env: &lean_obj::Obj,
+) -> usize {
     let kept: Vec<(usize, Fp, usize, lean_obj::Obj)> = STATES_BEFORE.with(|s| {
         let mut s = s.borrow_mut();
         let (mine, rest): (Vec<_>, Vec<_>) = s.drain(..).partition(|e| e.0 >= depth);
         *s = rest;
         mine
     });
-    let Some(state_at) = STATE_FN.get() else {
+    let (Some(rec), Some(state_at)) = (rec, STATE_FN.get()) else {
         return 0;
     };
     let mut noop = Vec::new();

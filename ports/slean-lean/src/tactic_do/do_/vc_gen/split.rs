@@ -54,10 +54,11 @@ pub fn res_ty(info: &SplitInfo) -> Option<Expr> {
 }
 
 /// `SplitInfo.altInfos info`: the number of parameters and the alternative of each branch.
-pub fn alt_infos(info: &SplitInfo) -> Vec<(usize, Expr)> {
+pub fn alt_infos(info: &SplitInfo) -> Vec<(Nat, Expr)> {
+    let two = |n, a, b| vec![(Nat::small(n), a), (Nat::small(n), b)];
     match info.view() {
-        SplitInfoView::Ite { e } => vec![(0, arg(e, 3)), (0, arg(e, 4))],
-        SplitInfoView::Dite { e } => vec![(1, arg(e, 3)), (1, arg(e, 4))],
+        SplitInfoView::Ite { e } => two(0, arg(e, 3), arg(e, 4)),
+        SplitInfoView::Dite { e } => two(1, arg(e, 3), arg(e, 4)),
         SplitInfoView::Matcher { matcher_app } => {
             let nums = crate::meta_match::match_::matcher_app::basic::exports::alt_num_params(
                 matcher_app.clone(),
@@ -67,7 +68,7 @@ pub fn alt_infos(info: &SplitInfo) -> Vec<(usize, Expr)> {
                 .enumerate()
                 .map(|(idx, n)| {
                     (
-                        n.to_small().unwrap_or(usize::MAX),
+                        n.clone(),
                         alts.get(idx)
                             .cloned()
                             .unwrap_or_else(crate::tactic::calls::default_expr),
@@ -174,7 +175,7 @@ pub mod exports {
         LArray::from_vec(
             super::alt_infos(&info)
                 .into_iter()
-                .map(|(n, e)| Prod::new(Nat::small(n), e))
+                .map(|(n, e)| Prod::new(n, e))
                 .collect(),
         )
     }

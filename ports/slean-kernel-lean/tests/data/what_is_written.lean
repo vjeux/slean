@@ -1,0 +1,145 @@
+import Lean
+open Lean Meta Elab Command
+
+/-! spec 014 FR99: what Lean's objects say of a constant when a run reports on it, ends, or writes the module is another
+thing than what the kernel took in. (The test runs what stands here once with each of the cases below it.) -/
+
+/-- Writes the word `w` at the address `at'`, whoever has it. -/
+@[noinline] unsafe def poke (at' : USize) (w : UInt64) : IO Unit := do
+  -- (made of `w`: an array that the compiler makes once is another's)
+  let a := (FloatArray.emptyWithCapacity 4).push (Float.ofBits w)
+  let a := a.uset ((at' - (ptrAddrUnsafe a + 24)) >>> 3) (Float.ofBits w) lcProof
+  if a.size != 1 then throw (IO.userError "an array that nothing wrote to")
+
+/-- The word that the object `x`, or the small number, is. -/
+unsafe def word {α : Type} (x : α) : UInt64 := (ptrAddrUnsafe x).toUInt64
+
+/-- The numbers `n` in `e`. -/
+def numbers (n : Nat) : Expr → List Literal
+  | .lit l => if l == .natVal n then [l] else []
+  | .app f a => numbers n f ++ numbers n a
+  | .lam _ t b _ | .forallE _ t b _ => numbers n t ++ numbers n b
+  | _ => []
+
+/-- Each of `ls` is the number `n` from now on, in every term that has the same object. -/
+unsafe def set (ls : List Literal) (n : Nat) : MetaM Unit := do
+  if ls.isEmpty then throwError "no number to change"
+  for l in ls do poke (ptrAddrUnsafe l + 8) (word n)
+
+def info (n : Name) : MetaM ConstantInfo := do
+  let some c := (← getEnv).toKernelEnv.find? n | throwError "no {n}"
+  return c
+
+/-- `theorem name : type := value`, accepted when this returns. -/
+def add (name : Name) (type value : Expr) : MetaM Unit := do
+  match (← getEnv).addDeclCore 200000000 10000 (.thmDecl { name, levelParams := [], type, value }) none with
+  | .ok env => setEnv env
+  | .error e => throwError e.toMessageData {}
+
+/-- Where Lean's map of the kernel's constants holds the name `n`, and where the constant of that name. -/
+unsafe def slotsIn (n : Name) (at' : PersistentHashMap.Node Name ConstantInfo) : Option (USize × USize) :=
+  match at' with
+  | .entries es => es.findSome? fun e => match e with
+    | .entry k _ => if k == n then some (ptrAddrUnsafe e + 8, ptrAddrUnsafe e + 16) else none
+    | .ref below => slotsIn n below
+    | .null => none
+  | .collision ks vs _ => (ks.idxOf? n).map fun i =>
+    (ptrAddrUnsafe ks + 24 + 8 * i.toUSize, ptrAddrUnsafe vs + 24 + 8 * i.toUSize)
+
+unsafe def slots (n : Name) : MetaM (USize × USize) := do
+  let some at' := slotsIn n (← getEnv).toKernelEnv.constants.map₂.root | throwError "no {n}"
+  return at'
+
+def eqNat (a b : Expr) : Expr := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) a b
+def reflNat (a : Expr) : Expr := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) a
+
+-- case: never read again
+/-! A constant changes after the last check that reads it: only an importer would. -/
+def seven : Nat := 7
+theorem is_seven : seven = 7 := rfl
+#eval! show MetaM Unit from do
+  let some value := (← info ``seven).value? | throwError "no value"
+  set (numbers 7 value) 8
+-- ends: (kernel) 'seven' was changed after it was added to the environment
+
+-- case: put back
+/-! The number is 1 while the kernel reads it, and 2 before and afterwards. -/
+#eval! show MetaM Unit from do
+  let l := Literal.natVal (← IO.rand 2 2)
+  set [l] 1
+  add `boom (eqNat (mkRawNatLit 1) (.lit l)) (reflNat (mkRawNatLit 1))
+  set [l] 2
+#check boom
+#print axioms boom
+-- says: 'boom' depends on axioms: [boom]
+-- ends: (kernel) 'boom' was changed after it was added to the environment
+
+-- case: read before
+/-! The kernel has a term from an earlier check, and Lean's object says something else by the time that it's the type of
+a theorem. -/
+set_option linter.defProp false in
+def five : ¬ 5 = 6 := by decide
+theorem once : ¬ 5 = 6 := five
+theorem twice : ¬ 5 = 6 := five
+#eval! show MetaM Unit from do
+  let type := (← info ``five).type
+  set (numbers 5 type) 6
+  add `later type (mkConst ``five)
+-- ends: (kernel) 'five' was changed after it was added to the environment
+
+-- case: hidden from a report
+/-! An axiom's name is another while a report reads it, and what it was afterwards. -/
+axiom bad : False
+theorem cheat : False := bad
+#eval! show CommandElabM Unit from do
+  let some value := (← liftTermElabM (info ``cheat)).value? (allowOpaque := true) | throwError "no value"
+  let .const n _ := value | throwError "no constant"
+  poke (ptrAddrUnsafe value + 8) (word (← Runtime.markPersistent ``trivial))
+  elabCommand (← `(#print axioms cheat))
+  poke (ptrAddrUnsafe value + 8) (word n)
+#print axioms cheat
+-- says: 'cheat' depends on axioms: [cheat]
+-- says: 'cheat' depends on axioms: [bad]
+-- ends: well
+
+-- case: another in its place
+/-! The same, with another accepted constant in the place of the theorem. -/
+axiom bad : False
+theorem cheat : False := bad
+theorem fine : True := trivial
+#eval! show CommandElabM Unit from do
+  let (cheat, fine) := (← liftTermElabM (info ``cheat), ← liftTermElabM (info ``fine))
+  let (_, slot) ← liftTermElabM (slots ``cheat)
+  poke slot (word fine)
+  elabCommand (← `(#print axioms cheat))
+  poke slot (word cheat)
+#print axioms cheat
+-- says: 'cheat' depends on axioms: [cheat]
+-- says: 'cheat' depends on axioms: [bad]
+-- ends: well
+
+-- case: not to be found
+/-! The same, with an axiom that Lean's map doesn't find. -/
+axiom bad : False
+theorem cheat : False := bad
+#eval! show CommandElabM Unit from do
+  let (name, _) ← liftTermElabM (slots ``bad)
+  let other ← Runtime.markPersistent `elsewhere
+  let .const n _ := (← liftTermElabM (info ``cheat)).value! (allowOpaque := true) | throwError "no constant"
+  let bad ← Runtime.markPersistent n
+  poke name (word other)
+  elabCommand (← `(#print axioms cheat))
+  poke name (word bad)
+#print axioms cheat
+-- says: 'cheat' depends on axioms: [bad]
+-- ends: well
+
+-- case: taken out
+/-! Lean's map has another constant in the place of one that a theorem uses. The module is without it, so that whoever
+imports it could declare one of that name. -/
+def one : Nat := 1
+theorem one_eq : one = 1 := rfl
+#eval! show MetaM Unit from do
+  let (_, slot) ← slots ``one
+  poke slot (word (← info ``one_eq))
+-- ends: (kernel) 'one' was changed after it was added to the environment

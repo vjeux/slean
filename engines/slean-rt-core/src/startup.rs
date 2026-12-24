@@ -658,16 +658,12 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             // itself as the shell's own thread did at its end: a thread started for each module
             // paid its stack's mapping and unmapping (which interrupts every core the process runs
             // on) and an allocator heap swept, purged and abandoned at its end
-            let _guard = crate::stack_overflow::StackGuard::new();
             let rc = run();
             crate::init::run_thread_finalizers();
             rc
         } else {
-            let h = crate::init::spawn_lean_thread(None, move || {
-                let _guard = crate::stack_overflow::StackGuard::new();
-                run()
-            })
-            .expect("failed to create thread");
+            let h =
+                crate::init::spawn_main_thread(run).unwrap_or_else(|e| crate::stop::no_thread(&e));
             match h.join() {
                 Ok(rc) => rc,
                 Err(e) => std::panic::resume_unwind(e),

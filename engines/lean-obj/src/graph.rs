@@ -11,14 +11,13 @@
 //! walks themselves are safe code over its [`Node`]s.
 
 use crate::obj::Obj;
-use slean_base::hash::table::FxHashMap;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_rt::lean::{
     LeanArray, LeanClosure, LeanMaxCtorTag, LeanRef, LeanScalarArray, LeanString, LeanThunk,
     lean_array_object, lean_closure_object, lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_object,
     lean_ref_object, lean_sarray_elem_size, lean_sarray_object, lean_string_object, lean_thunk_get,
     lean_thunk_object,
 };
-use std::collections::HashSet;
 use std::sync::atomic::Ordering;
 
 /// What an object is made of, borrowed from it ([`node`]): the safe reader of every object kind
@@ -67,6 +66,19 @@ pub fn thunk_closure(o: &Obj) -> Option<&Obj> {
     }
 }
 
+/// [`thunk_closure`] beside threads that may ask for the thunk's value, a reference of its own: whoever asks meanwhile
+/// waits a moment. None as well where a thread is running it, and it has no value yet ([`node`]).
+pub fn thunk_closure_shared(o: &Obj) -> Option<Obj> {
+    if o.tag() != Some(LeanThunk) {
+        return None;
+    }
+    // SAFETY: `o` is a live thunk (its tag), borrowed for the call, which returns null or a reference of its own.
+    unsafe {
+        let c = slean_rt::object::thunk_closure(o.as_raw());
+        (!c.is_null()).then(|| Obj::from_raw(c))
+    }
+}
+
 /// spec 044 FR2: whether `o` is a global cell (a reference cell made during the pristine phase,
 /// which every session reads and writes through its own copy), not a cell a session made.
 pub fn is_global_cell(o: &Obj) -> bool {
@@ -94,7 +106,7 @@ pub fn node(o: &Obj) -> Node<'_> {
     node_in(o, false)
 }
 
-/// [`node`]; with `force`, a thunk not computed yet is computed first ([`Walk::force_thunks`]).
+/// [`node`]; with `force`, a thunk not computed yet is computed first ([`Walk::thunks`]).
 #[allow(non_upper_case_globals)]
 fn node_in(o: &Obj, force: bool) -> Node<'_> {
     let Some(tag) = o.tag() else {
@@ -223,7 +235,9 @@ pub struct Walk {
     budget: usize,
     contents: bool,
     closures: bool,
-    force_thunks: bool,
+    thunks: bool,
+    /// The closures of thunks that the walk read, kept so that their addresses stay theirs.
+    read: Vec<Obj>,
     /// The node digest: BLAKE3 ([`digest`]), or XXH3 for [`Walk::in_memory`].
     hash: fn(&[u8]) -> u128,
     /// The nodes of a diff's `before` met along the diffed paths (each node walked and its
@@ -246,7 +260,8 @@ impl Walk {
             budget,
             contents: false,
             closures: false,
-            force_thunks: false,
+            thunks: false,
+            read: Vec::new(),
             hash: digest,
             before_paths: FxHashMap::default(),
             paths: Vec::new(),
@@ -294,6 +309,7 @@ impl Walk {
             self.scalars = FxHashMap::default();
         }
         self.scratch.clear();
+        self.read.clear();
         self.budget = budget;
     }
 
@@ -305,13 +321,32 @@ impl Walk {
         self
     }
 
-    /// Computes the thunks not computed yet (the runtime's own forcing: the value any reader gets)
-    /// and digests every thunk by its value, a diff comparing thunks by their values: an extension
-    /// state built lazily (a `Thunk (NameMap α)` changed by `Thunk.map`) versions by content.
-    /// For recording only: forcing runs the thunk's code earlier than a reader would.
-    pub fn force_thunks(mut self) -> Walk {
-        self.force_thunks = true;
+    /// Digests a thunk by its value, or where nobody has asked for that by the closure that it would run: the walk
+    /// doesn't run it, since it may take long or never end, nor does it wait for a thread that is running it: such a
+    /// thunk has no digest. An extension state built lazily (a `Thunk (NameMap α)` changed by `Thunk.map`) versions by
+    /// content that way. In a diff, where one of two thunks has been asked and the other hasn't, that one is asked
+    /// too: its counterpart's run has ended.
+    pub fn thunks(mut self) -> Walk {
+        self.thunks = true;
         self
+    }
+
+    /// Two objects at one place of a diff ([`Walk::thunks`]).
+    fn pair<'a>(&self, a: &'a Obj, b: &'a Obj) -> (Node<'a>, Node<'a>) {
+        let ask = |o| node_in(o, thunk_closure_shared(o).is_some());
+        match (node(a), node(b)) {
+            (Node::Thunk(x), Node::Thunk(y)) if self.thunks && x.is_some() != y.is_some() => {
+                (ask(a), ask(b))
+            }
+            pair => pair,
+        }
+    }
+
+    /// The closure of the thunk `o`, which nobody has asked, kept until the walk is over.
+    fn closure_of(&mut self, o: &Obj) -> Option<Obj> {
+        let c = thunk_closure_shared(o)?;
+        self.read.push(c.clone());
+        Some(c)
     }
 
     /// `o`'s structural digest; `None` past the budget, or for an object with an identity only.
@@ -322,7 +357,7 @@ impl Walk {
     /// [`Walk::fingerprint`], or with `by_ref` a digest in which every node of the current diff's
     /// `before` met so far ([`Walk::before_paths`]) is the reference to its path.
     fn fingerprint_in(&mut self, o: &Obj, by_ref: bool) -> Option<u128> {
-        let n = node_in(o, self.force_thunks);
+        let n = node(o);
         if let Node::Scalar(raw) = n {
             let hash = self.hash;
             return Some(
@@ -348,7 +383,7 @@ impl Walk {
         self.budget -= 1;
         let start = self.scratch.len();
         let f = self
-            .node_bytes(n, by_ref)
+            .node_bytes(o, n, by_ref)
             .map(|()| (self.hash)(&self.scratch[start..]));
         self.scratch.truncate(start);
         let f = f?;
@@ -363,7 +398,7 @@ impl Walk {
     /// Pushes a node's bytes on the scratch stack: its tag and scalars and its fields' digests
     /// (each field digested first, its own bytes popped by then); `None` for a node digested by
     /// identity only, or past the budget.
-    fn node_bytes(&mut self, n: Node<'_>, by_ref: bool) -> Option<()> {
+    fn node_bytes(&mut self, o: &Obj, n: Node<'_>, by_ref: bool) -> Option<()> {
         match n {
             Node::Scalar(_) => unreachable!("scalars are digested by their word"),
             Node::Ctor {
@@ -412,9 +447,21 @@ impl Walk {
                 self.scratch.extend_from_slice(&arity.to_le_bytes());
                 self.field_digests(fixed, by_ref)?;
             }
-            Node::Thunk(Some(v)) if self.contents || self.force_thunks => {
+            Node::Thunk(Some(v)) if self.contents || self.thunks => {
                 self.scratch.push(LeanThunk);
                 self.field_digests(std::slice::from_ref(v), by_ref)?;
+            }
+            Node::Thunk(None) if self.thunks => {
+                let Some(c) = self.closure_of(o) else {
+                    return match node(o) {
+                        // (asked for in between)
+                        now @ Node::Thunk(Some(_)) => self.node_bytes(o, now, by_ref),
+                        _ => None,
+                    };
+                };
+                // (told from one whose value is that function)
+                self.scratch.extend_from_slice(&[LeanThunk, 1]);
+                self.field_digests(&[c], by_ref)?;
             }
             Node::Ref(v) if self.contents => {
                 self.scratch.push(LeanRef);
@@ -434,6 +481,82 @@ impl Walk {
             self.scratch.extend_from_slice(&d.to_le_bytes());
         }
         Some(())
+    }
+
+    /// Whether `a` and `b` have the same content, within the budget: compared pair by pair, up to the first that differs.
+    /// Which parts of either are one object at several places is no part of that, though [`Walk::diff`] can take it for a
+    /// change.
+    pub fn same(&mut self, a: &Obj, b: &Obj) -> bool {
+        self.same_but(a, b, &mut FxHashSet::default())
+    }
+
+    /// [`Walk::same`]; `seen`: the pairs compared so far.
+    fn same_but(&mut self, a: &Obj, b: &Obj, seen: &mut FxHashSet<(usize, usize)>) -> bool {
+        let mut pairs = vec![(a, b)];
+        while let Some((a, b)) = pairs.pop() {
+            if a.ptr_eq(b) || !seen.insert((a.addr(), b.addr())) {
+                continue;
+            }
+            if a.is_scalar() || b.is_scalar() || self.budget == 0 {
+                return false;
+            }
+            self.budget -= 1;
+            let (x, y): (&[Obj], &[Obj]) = match self.pair(a, b) {
+                (
+                    Node::Ctor {
+                        tag: ta,
+                        fields: fa,
+                        scalars: sa,
+                    },
+                    Node::Ctor {
+                        tag: tb,
+                        fields: fb,
+                        scalars: sb,
+                    },
+                ) if ta == tb && sa == sb => (fa, fb),
+                (Node::Array(fa), Node::Array(fb)) => (fa, fb),
+                (
+                    Node::Closure {
+                        fun: ga,
+                        arity: na,
+                        fixed: fa,
+                    },
+                    Node::Closure {
+                        fun: gb,
+                        arity: nb,
+                        fixed: fb,
+                    },
+                ) if self.closures && ga == gb && na == nb => (fa, fb),
+                (Node::Thunk(Some(va)), Node::Thunk(Some(vb))) if self.thunks => {
+                    (std::slice::from_ref(va), std::slice::from_ref(vb))
+                }
+                (Node::Thunk(None), Node::Thunk(None)) if self.thunks => {
+                    match (self.closure_of(a), self.closure_of(b)) {
+                        (Some(ca), Some(cb)) if self.same_but(&ca, &cb, seen) => continue,
+                        (Some(_), Some(_)) => return false,
+                        _ => {}
+                    }
+                    if matches!((node(a), node(b)), (Node::Thunk(None), Node::Thunk(None))) {
+                        return false;
+                    }
+                    // (asked for in between)
+                    seen.remove(&(a.addr(), b.addr()));
+                    pairs.push((a, b));
+                    continue;
+                }
+                (
+                    Node::ScalarArray { elem: ea, data: da },
+                    Node::ScalarArray { elem: eb, data: db },
+                ) if ea == eb && da == db => continue,
+                (Node::String(sa), Node::String(sb)) if sa == sb => continue,
+                _ => return false,
+            };
+            if x.len() != y.len() {
+                return false;
+            }
+            pairs.extend(x.iter().zip(y));
+        }
+        true
     }
 
     /// A digest of how `after` differs from `before` (an extension's state after and before a
@@ -480,7 +603,6 @@ impl Walk {
         let mut level: Vec<(&Obj, &Obj, u32, u32)> = vec![(after, before, 0, 0)];
         let mut level_paths: Vec<u32> = Vec::new();
         let mut path: Vec<u32> = Vec::new();
-        let force = self.force_thunks;
         while !level.is_empty() {
             // The whole level's `before` nodes first: a node moved to one path is found there even
             // when its old place is on a path later in the level.
@@ -506,8 +628,8 @@ impl Walk {
                     return None;
                 }
                 self.budget -= 1;
-                let (fa, fb): (&[Obj], &[Obj]) = match (node_in(a, force), node_in(b, force)) {
-                    (Node::Thunk(Some(va)), Node::Thunk(Some(vb))) if force => {
+                let (fa, fb): (&[Obj], &[Obj]) = match self.pair(a, b) {
+                    (Node::Thunk(Some(va)), Node::Thunk(Some(vb))) if self.thunks => {
                         (std::slice::from_ref(va), std::slice::from_ref(vb))
                     }
                     (
@@ -556,9 +678,9 @@ impl Walk {
         if depth == 0 {
             return Some(());
         }
-        let (fields, depth): (&[Obj], u8) = match node_in(o, self.force_thunks) {
+        let (fields, depth): (&[Obj], u8) = match node(o) {
             Node::Ctor { fields, .. } => (fields, depth - 1),
-            Node::Thunk(Some(v)) if self.force_thunks => (std::slice::from_ref(v), depth - 1),
+            Node::Thunk(Some(v)) if self.thunks => (std::slice::from_ref(v), depth - 1),
             Node::Array(fields) => (fields, 0),
             _ => return Some(()),
         };
@@ -611,34 +733,54 @@ impl Walk {
             return None;
         }
         self.budget -= 1;
-        let force = self.force_thunks;
-        let (fields_a, fields_b, tag, scalars) =
-            match (node_in(after, force), node_in(before, force)) {
-                (Node::Thunk(Some(va)), Node::Thunk(Some(vb))) if force => (
-                    std::slice::from_ref(va),
-                    std::slice::from_ref(vb),
-                    LeanThunk,
-                    None,
-                ),
-                (
-                    Node::Ctor {
-                        tag: ta,
-                        fields: fa,
-                        scalars: sa,
+        let (fields_a, fields_b, tag, scalars) = match self.pair(after, before) {
+            (Node::Thunk(Some(va)), Node::Thunk(Some(vb))) if self.thunks => (
+                std::slice::from_ref(va),
+                std::slice::from_ref(vb),
+                LeanThunk,
+                None,
+            ),
+            (Node::Thunk(None), Node::Thunk(None)) if self.thunks => {
+                return match (self.closure_of(after), self.closure_of(before)) {
+                    (Some(ca), Some(cb)) => self.diff_at(&ca, &cb),
+                    _ => match (node(after), node(before)) {
+                        (Node::Thunk(None), Node::Thunk(None)) => None,
+                        // (asked for in between)
+                        _ => self.diff_at(after, before),
                     },
-                    Node::Ctor {
-                        tag: tb,
-                        fields: fb,
-                        scalars: sb,
-                    },
-                ) if ta == tb && fa.len() == fb.len() && sa.len() == sb.len() => {
-                    (fa, fb, ta, Some((sa, sb)))
-                }
-                (Node::Array(fa), Node::Array(fb)) if fa.len() == fb.len() => {
-                    (fa, fb, LeanArray, None)
-                }
-                _ => return whole(self),
-            };
+                };
+            }
+            (
+                Node::Closure {
+                    fun: ga,
+                    arity: na,
+                    fixed: fa,
+                },
+                Node::Closure {
+                    fun: gb,
+                    arity: nb,
+                    fixed: fb,
+                },
+            ) if self.closures && ga == gb && na == nb && fa.len() == fb.len() => {
+                (fa, fb, LeanClosure, None)
+            }
+            (
+                Node::Ctor {
+                    tag: ta,
+                    fields: fa,
+                    scalars: sa,
+                },
+                Node::Ctor {
+                    tag: tb,
+                    fields: fb,
+                    scalars: sb,
+                },
+            ) if ta == tb && fa.len() == fb.len() && sa.len() == sb.len() => {
+                (fa, fb, ta, Some((sa, sb)))
+            }
+            (Node::Array(fa), Node::Array(fb)) if fa.len() == fb.len() => (fa, fb, LeanArray, None),
+            _ => return whole(self),
+        };
         // The node's bytes on the scratch stack, after its parent's: 3, its tag, then each field's
         // mark (0 unchanged, 1 and its diff), then its scalars.
         let start = self.scratch.len();
@@ -670,101 +812,6 @@ impl Walk {
     }
 }
 
-/// Whether `a` and `b` are structurally equal (as [`Walk::fingerprint`] sees them), within
-/// `budget` distinct pairs; objects with an identity only are equal only to themselves. Pairs
-/// already found equal are not compared again.
-pub fn eq(a: &Obj, b: &Obj, budget: &mut usize) -> bool {
-    fn go(a: &Obj, b: &Obj, budget: &mut usize, seen: &mut HashSet<(usize, usize)>) -> bool {
-        if a.ptr_eq(b) {
-            return true;
-        }
-        if a.is_scalar() || b.is_scalar() {
-            return false;
-        }
-        if seen.contains(&(a.addr(), b.addr())) {
-            return true;
-        }
-        if *budget == 0 {
-            return false;
-        }
-        *budget -= 1;
-        let all = |fa: &[Obj], fb: &[Obj], budget: &mut usize, seen: &mut HashSet<_>| {
-            fa.len() == fb.len() && fa.iter().zip(fb).all(|(x, y)| go(x, y, budget, seen))
-        };
-        let equal = match (node(a), node(b)) {
-            (
-                Node::Ctor {
-                    tag: ta,
-                    fields: fa,
-                    scalars: sa,
-                },
-                Node::Ctor {
-                    tag: tb,
-                    fields: fb,
-                    scalars: sb,
-                },
-            ) => ta == tb && sa == sb && all(fa, fb, budget, seen),
-            (Node::Array(fa), Node::Array(fb)) => all(fa, fb, budget, seen),
-            (
-                Node::ScalarArray { elem: ea, data: da },
-                Node::ScalarArray { elem: eb, data: db },
-            ) => ea == eb && da == db,
-            (Node::String(sa), Node::String(sb)) => sa == sb,
-            _ => false,
-        };
-        if equal {
-            seen.insert((a.addr(), b.addr()));
-        }
-        equal
-    }
-    go(a, b, budget, &mut HashSet::new())
-}
-
-/// Where `a` and `b` first differ, for debugging [`eq`]: the path of field indices from the
-/// roots and what is found there; `None` when they are equal.
-pub fn diff_path(a: &Obj, b: &Obj, depth: usize) -> Option<String> {
-    let mut budget = 100_000;
-    if eq(a, b, &mut budget) {
-        return None;
-    }
-    let desc = |o: &Obj| match node(o) {
-        Node::Scalar(raw) => format!("scalar {}", raw >> 1),
-        Node::Ctor {
-            tag,
-            fields,
-            scalars,
-        } => format!("tag {tag} objs {} scalars {}", fields.len(), scalars.len()),
-        Node::Array(f) => format!("array of {}", f.len()),
-        Node::ScalarArray { elem, data } => format!("scalar array {elem} x {}", data.len()),
-        Node::String(s) => format!("string of {} bytes", s.len()),
-        Node::Closure { arity, .. } => format!("closure of arity {arity}"),
-        Node::Thunk(_) => "thunk".into(),
-        Node::Ref(_) => "reference".into(),
-        Node::Opaque(t) => format!("object of kind {t}"),
-    };
-    let (fa, fb, tag) = match (node(a), node(b)) {
-        (
-            Node::Ctor {
-                tag: ta,
-                fields: fa,
-                ..
-            },
-            Node::Ctor {
-                tag: tb,
-                fields: fb,
-                ..
-            },
-        ) if ta == tb && depth > 0 => (fa, fb, ta),
-        _ => return Some(format!("[{}] vs [{}]", desc(a), desc(b))),
-    };
-    for (i, (x, y)) in fa.iter().zip(fb).enumerate() {
-        if let Some(p) = diff_path(x, y, depth - 1) {
-            return Some(format!("{tag}.{i} {p}"));
-        }
-    }
-    Some(format!("scalars of [{}] vs [{}]", desc(a), desc(b)))
-}
-
 /// A fixed point of this binary's code, from which [`Walk::closures`] measures closures'
 /// functions (absolute addresses move between runs of a position-independent binary).
 fn code_anchor() -> usize {
@@ -794,6 +841,10 @@ mod tests {
         Obj::new_ctor(1, [a, b], 0).finish()
     }
 
+    fn same(a: &Obj, b: &Obj) -> bool {
+        Walk::new(1000).closures().thunks().same(a, b)
+    }
+
     /// spec 031 FR90: digests are structural: equal structures digest equally wherever they
     /// live, and any difference in a tag, a field or a scalar shows.
     #[test]
@@ -815,13 +866,11 @@ mod tests {
         let arr = |n: usize| LArray::from_vec(vec![s("a"), Obj::boxed(n)]).into_obj();
         assert_eq!(w(&arr(1)), w(&arr(1)));
         assert_ne!(w(&arr(1)), w(&arr(2)));
-        assert!(eq(&a, &b, &mut 100));
-        assert!(!eq(&a, &pair(s("y"), Obj::boxed(3)), &mut 100));
-        assert_eq!(diff_path(&a, &b, 4), None);
-        assert_eq!(
-            diff_path(&a, &pair(s("x"), Obj::boxed(4)), 4).as_deref(),
-            Some("1.1 [scalar 3] vs [scalar 4]")
-        );
+        assert!(same(&a, &b));
+        assert!(!same(&a, &pair(s("y"), Obj::boxed(3))));
+        assert!(!same(&a, &pair(s("x"), Obj::boxed(4))));
+        assert!(!same(&with_scalar(7), &with_scalar(8)));
+        assert!(!same(&arr(1), &arr(2)));
     }
 
     /// spec 031 FR90: a digest is BLAKE3 over the node's tag, field count, fields' digests and
@@ -902,7 +951,7 @@ mod tests {
             assert_eq!(data.len(), std::mem::size_of_val(elems));
             let digest = |o: &Obj| Walk::new(10).fingerprint(o).unwrap();
             assert_eq!(digest(&m), digest(&plain));
-            assert!(eq(&m, &plain, &mut 10));
+            assert!(same(&m, &plain));
             assert_eq!(
                 digest(&pair(marked(), m)),
                 digest(&pair(plain.clone(), plain))
@@ -927,10 +976,27 @@ mod tests {
         for _ in 0..60 {
             copy = pair(copy.clone(), copy);
         }
-        assert!(eq(&o, &copy, &mut 1000));
+        assert!(Walk::new(61).same(&o, &copy));
         assert_eq!(
             Walk::new(100).fingerprint(&o),
             Walk::new(100).fingerprint(&copy)
+        );
+    }
+
+    /// spec 043 FR1: which equal parts are one object is no part of what an object is. In the first of these the last two
+    /// parts are one, in the second the first two, and they have both objects in common: to a diff that's a change,
+    /// whichever comes first.
+    #[test]
+    fn what_is_one_object_does_not_count() {
+        let (n, m) = (s("n"), s("n"));
+        let a = pair(n.clone(), pair(m.clone(), m.clone()));
+        let b = pair(n.clone(), pair(n, m));
+        let changed = |a: &Obj, b: &Obj| Walk::new(100).diff(a, b) != Some(None);
+        assert!(changed(&a, &b) && changed(&b, &a));
+        assert!(same(&a, &b));
+        assert_eq!(
+            Walk::new(100).fingerprint(&a),
+            Walk::new(100).fingerprint(&b)
         );
     }
 
@@ -959,9 +1025,9 @@ mod tests {
                 .fingerprint(&pair(f.clone(), s("x")))
                 .is_none()
         );
-        assert!(eq(&f, &f, &mut 10));
+        assert!(same(&f, &f));
         let g = crate::closure::Closure::from_fn(1, move |mut a| a.remove(k)).into_obj();
-        assert!(!eq(&f, &g, &mut 10));
+        assert!(!same(&f, &g));
     }
 
     /// spec 031 FR90: a Rust closure without data digests, under `closures()`, by its entry (an
@@ -982,6 +1048,8 @@ mod tests {
         assert_eq!(fp(&a), fp(&first(s("x"))));
         assert_ne!(fp(&a), fp(&arg(s("x"))));
         assert_ne!(fp(&a), fp(&first(s("y"))));
+        assert!(same(&a, &first(s("x"))));
+        assert!(!same(&a, &arg(s("x"))) && !same(&a, &first(s("y"))));
     }
 
     /// spec 031 FR90: a state's diff is empty when nothing changed and digests what changed
@@ -1080,5 +1148,103 @@ mod tests {
             let (a, b) = (pair(s("x"), Obj::boxed(4)), pair(s("x"), Obj::boxed(3)));
             assert_eq!(w.diff(&a, &b), Walk::new(1000).in_memory().diff(&a, &b));
         }
+    }
+
+    /// spec 043 FR28: a thunk that nobody has asked is told by the function that it would run, and stays unasked; one is
+    /// asked where its counterpart has been, and only that.
+    #[test]
+    fn a_thunk_is_not_asked() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static ASKED: AtomicUsize = AtomicUsize::new(0);
+        let thunk = |what: &str| {
+            let run = crate::closure::Closure::from_fn_with(vec![s(what)], 1, |held, _| {
+                ASKED.fetch_add(1, Ordering::Relaxed);
+                held[0].clone()
+            });
+            // SAFETY: the closure takes the unit that a thunk's is given.
+            unsafe { Obj::from_raw(slean_rt::lean::lean_mk_thunk(run.into_obj().into_raw())) }
+        };
+        let walk = || Walk::new(1000).in_memory().closures().thunks();
+        let (a, b, other) = (thunk("a"), thunk("a"), thunk("other"));
+        assert_eq!(walk().fingerprint(&a), walk().fingerprint(&b));
+        assert_ne!(walk().fingerprint(&a), walk().fingerprint(&other));
+        assert_eq!(walk().diff(&a, &b), Some(None));
+        assert!(matches!(walk().diff(&a, &other), Some(Some(_))));
+        assert!(same(&a, &b) && !same(&a, &other));
+        assert_eq!(ASKED.load(Ordering::Relaxed), 0);
+        let get = |t: &Obj| {
+            crate::LThunk::<LString>::cast_ref(t)
+                .get()
+                .as_str()
+                .to_string()
+        };
+        assert_eq!(get(&a), "a");
+        assert_eq!(walk().diff(&a, &b), Some(None));
+        assert_eq!(ASKED.load(Ordering::Relaxed), 2);
+        assert_eq!(walk().fingerprint(&a), walk().fingerprint(&b));
+        assert!(matches!(walk().diff(&a, &other), Some(Some(_))));
+        assert_eq!(ASKED.load(Ordering::Relaxed), 3);
+        assert!(thunk_closure_shared(&a).is_none() && thunk_closure_shared(&thunk("c")).is_some());
+        // one whose value is a function, and one that would run that function
+        let run = thunk_closure_shared(&b).is_none().then(|| thunk("f"));
+        let f = thunk_closure_shared(run.as_ref().expect("b was asked")).expect("its closure");
+        // SAFETY: the thunk owns the reference it's given: its value, or the closure that it would run.
+        let (of, would_run) = unsafe {
+            let own = || f.clone().into_raw();
+            (
+                Obj::from_raw(slean_rt::lean::lean_thunk_pure(own())),
+                Obj::from_raw(slean_rt::lean::lean_mk_thunk(own())),
+            )
+        };
+        assert_ne!(walk().fingerprint(&of), walk().fingerprint(&would_run));
+    }
+
+    /// spec 043 FR28: nor does a walk wait for a thunk that another thread is running: it has no digest until that ends.
+    #[test]
+    fn a_thunk_that_runs_is_not_waited_for() {
+        use std::sync::{Arc, Barrier};
+        let (starts, ends) = (Arc::new(Barrier::new(2)), Arc::new(Barrier::new(2)));
+        let (s1, e1) = (starts.clone(), ends.clone());
+        let run = crate::closure::Closure::from_fn(1, move |_| {
+            s1.wait();
+            e1.wait();
+            s("its value")
+        });
+        // SAFETY: the closure takes the unit that a thunk's is given.
+        let thunk =
+            |run: Obj| unsafe { Obj::from_raw(slean_rt::lean::lean_mk_thunk(run.into_raw())) };
+        let runs = crate::Shared::new(thunk(run.into_obj()));
+        let other = thunk(crate::closure::Closure::from_fn(1, |_| s("its value")).into_obj());
+        let walk = || Walk::new(1000).in_memory().closures().thunks();
+        let get = |t: &Obj| {
+            crate::LThunk::<LString>::cast_ref(t)
+                .get()
+                .as_str()
+                .to_string()
+        };
+        let (closure, digest, unasked, asked, from) = slean_base::sync::scope(|scope| {
+            scope.spawn(|| get(runs.get()));
+            starts.wait();
+            let closure = thunk_closure_shared(runs.get());
+            let digest = walk().fingerprint(runs.get());
+            let unasked = walk().diff(runs.get(), &other);
+            let value = get(&other);
+            assert_eq!(value, "its value");
+            let (asked, from) = (
+                walk().diff(runs.get(), &other),
+                walk().diff(&other, runs.get()),
+            );
+            assert!(!same(runs.get(), &other) && !same(&other, runs.get()));
+            ends.wait();
+            (closure.is_none(), digest, unasked, asked, from)
+        });
+        assert_eq!((closure, digest, unasked, asked), (true, None, None, None));
+        assert!(same(runs.get(), &other), "it has ended by now");
+        assert!(
+            matches!(from, Some(Some(_))),
+            "it isn't known to be the same"
+        );
+        assert_eq!(walk().fingerprint(runs.get()), walk().fingerprint(&other));
+        assert_eq!(walk().diff(runs.get(), &other), Some(None));
     }
 }

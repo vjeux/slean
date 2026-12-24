@@ -1,0 +1,115 @@
+//! spec 043 FR28: what a command keeps for the ones below it that knows the file as it was, or changes by itself.
+//!
+//! A command that isn't elaborated again after an edit gives back what it left, with the edited constants as they are now
+//! wherever slean knows that an environment holds them (FR3). In an extension's state a program can keep more than the
+//! command's recording tells of: an environment, as it is or in a function that asks it later, whose constants are those
+//! from before the edit; or an object that time, the server or the command's own work brings into another state, where
+//! stock Lean makes a new one after every edit: a task, which may give a constant as it was as well, a promise, the
+//! command's token, an open file, a reference that's filled afterwards. A command that leaves one of these counts as one
+//! whose reads nobody knows: it's elaborated again below every edit. (What another command does to such an object is told
+//! of where it does it, `slean_record::cells`.)
+//!
+//! What a command puts into a state is what the function that it changes the state with holds, or the entry that it adds;
+//! so that's looked through, as it's given ([`look`]).
+
+use lean_obj::Obj;
+use lean_obj::graph::{Node, node};
+use lean_types::lean::environment::kinds;
+use slean_base::hash::table::FxHashSet;
+use slean_record::Read;
+use slean_rt::lean::{LeanExternal, LeanPromise, LeanTask};
+
+/// How many objects of one that's given are looked through; what is larger may hold anything.
+const BUDGET: usize = 1_000_000;
+
+/// The command being elaborated gives `given` to an extension, an entry or the function that changes its state, whose
+/// state is `before` now, or `given` to the linters of the next command.
+pub fn look(given: &Obj, before: impl FnOnce() -> Option<Obj>) {
+    if slean_record::active()
+        && let Some(what) = kept_in(given, before)
+    {
+        super::batch::log(&format!("a command keeps {what}"));
+        slean_record::record(Read::Volatile, 0);
+    }
+}
+
+/// What `given` holds of the kind and the state before it, which some of it can be taken from, doesn't.
+fn kept_in(given: &Obj, before: impl FnOnce() -> Option<Obj>) -> Option<&'static str> {
+    // (what's persistent was imported, or made by an initializer)
+    let nothing = |o: &Obj| o.rc() == 0 || lean_obj::closure::is_rust_closure_box(o);
+    let parts_of = match node(given) {
+        Node::Closure { .. } => parts(given),
+        _ => std::slice::from_ref(given),
+    };
+    if parts_of.iter().all(nothing) {
+        return None;
+    }
+    let before = before();
+    let (mut seen, mut known) = (FxHashSet::default(), FxHashSet::default());
+    // (each keeps its address while the others are looked through)
+    let mut all: Vec<Obj> = Vec::new();
+    let mut todo: Vec<(Obj, Option<Obj>)> = parts_of
+        .iter()
+        .map(|o| (o.clone(), before.clone()))
+        .collect();
+    while let Some((new, old)) = todo.pop() {
+        if nothing(&new) || old.as_ref().is_some_and(|old| old.ptr_eq(&new)) {
+            continue;
+        }
+        if let Some(old) = &old {
+            known.insert(old.addr());
+        }
+        if known.contains(&new.addr()) || !seen.insert(new.addr()) {
+            continue;
+        }
+        if is_environment(&new) {
+            return Some("an environment");
+        }
+        if seen.len() > BUDGET {
+            return Some("more than is looked through");
+        }
+        match node(&new) {
+            Node::Thunk(Some(value)) => todo.push((value.clone(), None)),
+            Node::Thunk(None) => match lean_obj::graph::thunk_closure_shared(&new) {
+                Some(run) => todo.push((run, None)),
+                None => match node(&new) {
+                    // (asked for in between)
+                    Node::Thunk(Some(value)) => todo.push((value.clone(), None)),
+                    _ => return Some("a thunk that still runs"),
+                },
+            },
+            // (one that's there from the start, or its session's: what's in it is told of, FR19)
+            Node::Ref(_) if lean_obj::graph::is_global_cell(&new) => {}
+            Node::Ref(_) => return Some("a reference of its own"),
+            // (one that has ended may give a constant as it was then, `AsyncConstantInfo`'s)
+            Node::Opaque(LEAN_TASK) => return Some("a task"),
+            Node::Opaque(LEAN_PROMISE) => return Some("a promise"),
+            Node::Opaque(LEAN_EXTERNAL) => return Some("an object of the runtime's"),
+            _ => {
+                let was = old.as_ref().map_or(&[][..], parts);
+                let pairs = parts(&new).iter().enumerate();
+                todo.extend(pairs.map(|(i, new)| (new.clone(), was.get(i).cloned())));
+            }
+        }
+        all.push(new);
+    }
+    None
+}
+
+const LEAN_TASK: u8 = LeanTask as u8;
+const LEAN_PROMISE: u8 = LeanPromise as u8;
+const LEAN_EXTERNAL: u8 = LeanExternal as u8;
+
+fn is_environment(o: &Obj) -> bool {
+    o.downcast::<kinds::LeanEnvironment>().is_some() || crate::env::environment::is_kernel_env(o)
+}
+
+/// The objects that `o`, a constructor, an array or a function, is made of; of a function that the interpreter runs those
+/// that its code is given, not the environment that it's looked up in.
+fn parts(o: &Obj) -> &[Obj] {
+    match node(o) {
+        Node::Ctor { fields, .. } | Node::Array(fields) => fields,
+        Node::Closure { fun, fixed, .. } => crate::env::session_base::received(fun, fixed),
+        _ => &[],
+    }
+}

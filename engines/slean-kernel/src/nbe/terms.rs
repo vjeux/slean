@@ -69,8 +69,8 @@ pub struct QueryTerms {
     /// The free variable terms that stand for what has no type: free variables of no declaration and
     /// metavariables.
     pub outside: Vec<(ExprId, Stranger)>,
-    /// The free variable terms that stand for the variables of no binder, `#0`'s first.
-    pub loose: Vec<ExprId>,
+    /// The free variable terms that stand for the variables of no binder, each with its variable's index.
+    pub loose: Vec<(ExprId, u32)>,
     /// The terms the query is about.
     pub args: Vec<ExprId>,
 }
@@ -199,15 +199,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// environment's values read back, its universe parameters substituted.
     #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn closure_term(&mut self, e: ExprId, env: EnvId, sub: Sub, rb: &mut ReadBack) -> R<ExprId> {
-        let k = self.st.expr(e).loose_bvar_range();
+        let n = self.ex(e);
+        let k = n.loose_bvar_range();
+        let read = self.vars_read(e, &n);
         let mut subst: Vec<ExprId> = Vec::with_capacity(k as usize);
         // `instantiate_rev`: bound variable `i` is `subst[k - 1 - i]`.
         for i in (0..k).rev() {
-            let x = self.env_get(env, i)?;
-            subst.push(match self.tag(x) {
+            subst.push(if self.is_read(&read, i) {
+                let x = self.env_get(env, i)?;
+                self.term_of(x, rb)?
+            } else {
                 // In the place of a variable `e` does not read: no term, and none is asked for.
-                Tag::Unread => ExprId::NONE,
-                _ => self.term_of(x, rb)?,
+                ExprId::NONE
             });
         }
         // The substitution is the body's alone: the environment's terms name universe parameters of
@@ -537,9 +540,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.close(x);
         }
         self.strangers.clear();
+        if terms.loose.is_empty() {
+            return r;
+        }
         // The variables of no binder, back in their places.
-        let loose: Vec<ExprId> = terms.loose.iter().rev().copied().collect();
-        let mut back = |e: ExprId| crate::expr::abstract_fvars(&mut self.st, e, &loose);
+        let loose: FxHashMap<ExprId, u32> = terms.loose.iter().copied().collect();
+        let index = |x| loose.get(&x).copied();
+        let mut back = |e| crate::expr::loose_bvars_of_fvars(&mut self.st, e, index);
         match r {
             Ok(QueryAnswer::Term(e)) => Ok(QueryAnswer::Term(back(e))),
             Err(mut e) => {
@@ -555,31 +562,31 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// [`Vk::query_terms`], the locals it opens in `opened`.
     fn query_open(&mut self, q: Query, terms: &QueryTerms, opened: &mut Vec<V>) -> R<QueryAnswer> {
         let mut env = EnvId::EMPTY;
-        let mut fvars: Vec<ExprId> = Vec::with_capacity(terms.locals.len());
+        // Each variable's place among those opened, the first the outermost.
+        let mut places: FxHashMap<ExprId, u32> = FxHashMap::default();
         let mut locals: FxHashMap<u32, ExprId> = FxHashMap::default();
-        // What has no type first, the variables of no binder outermost.
-        let loose = terms.loose.iter().rev();
-        let loose = loose.map(|&fv| (fv, Stranger::LooseVar));
+        // What has no type first.
+        let loose = terms.loose.iter();
+        let loose = loose.map(|&(fv, _)| (fv, Stranger::LooseVar));
         for (fv, kind) in loose.chain(terms.outside.iter().copied()) {
             let x = self.open_variable(V::NONE, V::NONE, kind.is_fvar());
             opened.push(x);
             self.strangers.push((x, kind));
             locals.insert(self.node(x).a, fv);
             env = self.push(env, x)?;
-            fvars.push(fv);
+            places.insert(fv, places.len() as u32);
         }
-        // A term of the query over the variables opened by then, those of no binder past the others.
-        let over = |k: &mut Self, e: ExprId, fvars: &[ExprId]| {
-            let past = fvars.len() - terms.loose.len();
-            let e = crate::expr::lift_loose_bvars(&mut k.st, e, 0, past as u32);
-            crate::expr::abstract_fvars(&mut k.st, e, fvars)
+        // A term of the query over the variables opened by then.
+        let over = |k: &mut Self, e: ExprId, places: &FxHashMap<ExprId, u32>| {
+            let place = |_: &_, x| places.get(&x).copied();
+            crate::expr::abstract_fvars_with(&mut k.st, e, places.len() as u32, place)
         };
         for &(fv, ty, val) in &terms.locals {
-            let ty = over(self, ty, &fvars);
+            let ty = over(self, ty, &places);
             let ty = self.eval(ty, env, Sub::ID)?;
             let val = match val {
                 Some(v) => {
-                    let v = over(self, v, &fvars);
+                    let v = over(self, v, &places);
                     self.eval(v, env, Sub::ID)?
                 }
                 None => V::NONE,
@@ -588,9 +595,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             opened.push(x);
             locals.insert(self.node(x).a, fv);
             env = self.push(env, x)?;
-            fvars.push(fv);
+            places.insert(fv, places.len() as u32);
         }
-        let args: Vec<ExprId> = terms.args.iter().map(|&a| over(self, a, &fvars)).collect();
+        let args: Vec<ExprId> = terms.args.iter().map(|&a| over(self, a, &places)).collect();
         self.answer(q, &args, env, locals)
     }
 
