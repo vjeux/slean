@@ -1363,15 +1363,7 @@ fn eval_term_body(
             .collect();
         let fvar_msg =
             crate::data::vocab::message::message_and_list(lean_types::List::from_vec(items));
-        // `fvarIds.size.plural` (`""`, or `m!"s"`).
-        let plural = if fvar_ids.len() == 1 {
-            crate::lean_globals::lean::message::NIL.get().clone()
-        } else {
-            lean_types::lean::message::MessageData::compose(
-                crate::lean_globals::lean::message::NIL.get().clone(),
-                msg_text("s"),
-            )
-        };
+        let plural = super::error_utils::plural_in_message(fvar_ids.len() == 1);
         let msg = lean_types::lean::message::MessageData::compose(
             lean_types::lean::message::MessageData::compose(
                 lean_types::lean::message::MessageData::compose(
