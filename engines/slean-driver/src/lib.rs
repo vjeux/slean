@@ -246,8 +246,6 @@ fn run() -> i32 {
     // port calls through this registration rather than depending on CaDiCaL's C++ build.
     slean_lean::sym::bv_decide::external_in_process::set_search(cadical_search::run);
     record_invocation();
-    // Lean's end of a stack overflow, not Rust's
-    slean_rt::stack_overflow::replace_rust_handler();
     if let Some(code) = run_as_tool() {
         return code;
     }

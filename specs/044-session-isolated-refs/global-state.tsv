@@ -2690,6 +2690,7 @@ slean-rt-core	runs::imp*	*	*	process	what a build's runs changed outside, and ho
 slean-rt-core	runs::imp	DOES	thread-local	thread	what this thread does for the build, for the extent of calls (spec 044 FR51): no session reads it
 slean-rt-core	runs::imp	ENDER	thread-local	thread	whether this thread is the one that ends the build (spec 044 FR40)
 slean-rt-core	stop	HERE	thread-local	thread	the session bound to this thread, as a signal handler reads it: the binding itself (spec 044 FR10)
+slean-rt-core	stack_overflow	BEFORE_MAIN	static	immutable	a function that the system calls before `main`: it installs the handler of a stack overflow (spec 010 FR93)
 slean-rt-core	stack_overflow	STACK	thread-local	thread	where the stack is that this thread runs on, for the handler of its overflow (spec 010 FR65; spec 015 FR90: the second one while an evaluation runs on it)
 slean-rt-core	second_stack::switching::reservations_count	COUNT	once	immutable	whether the system counts memory that is only reserved, asked once
 slean-rt-core	second_stack::switching	FREE	thread-local	thread	the second stacks this thread has and uses for no evaluation now (spec 015 FR90): memory, no value

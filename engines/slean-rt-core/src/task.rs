@@ -756,20 +756,22 @@ impl TaskManager {
         // SAFETY: T3: this thread's task, whose priority never changes; T1: the state is used with the lock held.
         unsafe {
             let prio = (*imp_of(t)).m_prio;
-            if prio == LEAN_SYNC_PRIO {
-                if crate::session::enabled() && crate::uv::event_loop::here() {
-                    let _lock = Lock::new(&self.mutex);
-                    self.run_beside_the_loop(session.map_or(0, |s| s.id()), t);
-                } else {
-                    self.run_task(t, session);
-                }
-                return;
+            let at_the_loop = crate::session::enabled() && crate::uv::event_loop::here();
+            if prio == LEAN_SYNC_PRIO && !at_the_loop {
+                return self.run_task(t, session);
             }
             let _lock = Lock::new(&self.mutex);
-            if prio > LEAN_MAX_PRIO {
-                self.spawn_dedicated_worker(t);
+            // (spec 010 FR91: where the system refuses that thread, the task takes its turn before the others)
+            let has_a_thread = match prio {
+                LEAN_SYNC_PRIO => {
+                    self.run_beside_the_loop(session.as_ref().map_or(0, |s| s.id()), t)
+                }
+                _ => prio > LEAN_MAX_PRIO && self.spawn_dedicated_worker(t),
+            };
+            if has_a_thread {
                 return;
             }
+            let prio = prio.min(LEAN_MAX_PRIO);
             // (its end takes what is queued out of the queues, with the lock held)
             if session.as_ref().is_some_and(|s| s.has_ended()) {
                 self.leave_over(t);
@@ -810,17 +812,16 @@ impl TaskManager {
 
     /// spec 044 FR44: `t`, a `sync` task that the event loop's thread would run here and now, of the
     /// session `id` or, for 0, of the process's own code (a lakefile's): that thread is every session's,
-    /// so another one runs what the loop has for `id`, one after the other.
-    unsafe fn run_beside_the_loop(&'static self, id: u64, t: *mut lean_task_object) {
+    /// so another one runs what the loop has for `id`, one after the other. Whether the system gave that thread.
+    unsafe fn run_beside_the_loop(&'static self, id: u64, t: *mut lean_task_object) -> bool {
         // SAFETY: T1: called with the lock held.
         let st = unsafe { self.st() };
         if let Some((_, tasks)) = st.beside_the_loop.iter_mut().find(|(of, _)| *of == id) {
             tasks.push_back(t);
-            return;
+            return true;
         }
         st.beside_the_loop.push((id, VecDeque::from([t])));
         let run = move || {
-            let _guard = crate::stack_overflow::StackGuard::new();
             let mut lock = Lock::new(&self.mutex);
             loop {
                 let its = &mut self.locked(&mut lock).beside_the_loop;
@@ -842,7 +843,11 @@ impl TaskManager {
             lock.unlock();
             crate::init::lean_finalize_thread();
         };
-        crate::init::spawn_lean_thread_in(None, None, run).expect("failed to create thread");
+        let started = crate::init::spawn_or_wait(None, None, run, false).is_ok();
+        if !started {
+            st.beside_the_loop.retain(|(of, _)| *of != id);
+        }
+        started
     }
 
     /// The unfinished task `t`, whose lock `its` holds, is dead: it gives up its closure and its dependents, and is marked
@@ -974,12 +979,22 @@ impl TaskManager {
         // SAFETY: T1: called with the lock held.
         let st = unsafe { self.st() };
         let me = st.running.len();
+        let alone = st.seats_taken + st.long + st.starting_std_workers == 0;
         st.running.push(None);
         st.starting_std_workers += 1;
-        let h = crate::init::spawn_lean_thread_in(None, None, move || self.worker_main(me))
-            .expect("failed to create thread");
-        // SAFETY: as above.
-        unsafe { self.st() }.std_workers.push(h);
+        // spec 010 FR91: when the system refuses a thread, the queued task has to wait for a worker that computes. With none
+        // of those it's waited for, and if there's none in the end, that's an error, as in stock Lean.
+        let run = move || self.worker_main(me);
+        match crate::init::spawn_or_wait(None, None, run, alone) {
+            Ok(h) => st.std_workers.push(h),
+            Err(e) => {
+                st.running.truncate(me);
+                st.starting_std_workers -= 1;
+                if alone {
+                    crate::stop::no_thread(&e);
+                }
+            }
+        }
     }
 
     /// A standard worker looks at the queue: an idle one, else a new one.
@@ -1047,7 +1062,6 @@ impl TaskManager {
 
     fn worker_main(&'static self, me: usize) {
         WORKER.with(|w| w.set(me));
-        let _guard = crate::stack_overflow::StackGuard::new();
         let mut lock = Lock::new(&self.mutex);
         // (a rank that no other worker has, below all: it has run no task)
         let ranks = &mut self.locked(&mut lock).idle_ranks;
@@ -1221,9 +1235,8 @@ impl TaskManager {
                 self.run_task(t, crate::session::of_task(t as usize));
                 lock.lock();
                 self.st().ends(me);
-                if crate::init::on_a_small_stack()
-                    && !self.shutting_down.load(Ordering::Relaxed)
-                    && slean_base::stack::has_room_for(crate::init::thread_stack_size())
+                if !self.shutting_down.load(Ordering::Relaxed)
+                    && crate::init::would_get_more_stack()
                 {
                     // (spec 010 FR21: there is room now for the stack that a task expects: it ends, and the next task
                     // gets a worker that has one)
@@ -1242,23 +1255,27 @@ impl TaskManager {
         }
     }
 
-    unsafe fn spawn_dedicated_worker(&'static self, t: *mut lean_task_object) {
+    /// Runs `t` on a thread of its own. Whether the system gave one.
+    unsafe fn spawn_dedicated_worker(&'static self, t: *mut lean_task_object) -> bool {
         // SAFETY: T1: called with the lock held; the thread takes it before it touches the state again. T3: the task is
         // that thread's.
         unsafe {
             self.st().num_dedicated_workers += 1;
             let tp = TaskPtr(t);
-            crate::init::spawn_lean_thread_in(None, None, move || {
+            let run = move || {
                 let tp = tp;
-                let _guard = crate::stack_overflow::StackGuard::new();
                 self.run_task(tp.0, crate::session::of_task(tp.0 as usize));
                 // The thread's end (`thread_main` in thread.cpp), before shutdown may go on.
                 crate::init::lean_finalize_thread();
                 let _lock = Lock::new(&self.mutex);
                 self.st().num_dedicated_workers -= 1;
                 self.dedicated_finished_cv.notify_all();
-            })
-            .expect("failed to create thread");
+            };
+            let started = crate::init::spawn_or_wait(None, None, run, false).is_ok();
+            if !started {
+                self.st().num_dedicated_workers -= 1;
+            }
+            started
         }
     }
 
@@ -1357,21 +1374,22 @@ impl TaskManager {
 
     /// spec 044 FR39: `t`, a task that can run of a session that has ended, runs on a thread for such
     /// tasks: nobody waits for it, it may never end, and the standard workers are the other
-    /// sessions'.
+    /// sessions'. (Where the system refuses that thread, it runs beside the next one that is left over.)
     unsafe fn leave_over(&'static self, t: *mut lean_task_object) {
         // SAFETY: T1: called with the lock held.
         let st = unsafe { self.st() };
         st.leftovers.push_back(t);
         if st.leftover_threads < LEFT_OVER_AT_ONCE && !self.shutting_down() {
             st.leftover_threads += 1;
-            crate::init::spawn_lean_thread_in(None, None, move || self.leftover_main())
-                .expect("failed to create thread");
+            let run = move || self.leftover_main();
+            if crate::init::spawn_or_wait(None, None, run, false).is_err() {
+                st.leftover_threads -= 1;
+            }
         }
     }
 
     /// A thread of [`TaskManager::leave_over`]: runs the tasks left over while there are any.
     fn leftover_main(&'static self) {
-        let _guard = crate::stack_overflow::StackGuard::new();
         let mut lock = Lock::new(&self.mutex);
         loop {
             let st = self.locked(&mut lock);

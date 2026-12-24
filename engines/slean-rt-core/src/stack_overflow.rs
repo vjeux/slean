@@ -187,90 +187,31 @@ unsafe extern "system" fn veh_handler(
     EXCEPTION_CONTINUE_SEARCH
 }
 
-/// An alternate signal stack (Unix) or guaranteed stack space (Windows) for the current thread, so
-/// the handler can run on stack overflow.
-pub struct StackGuard {
-    #[cfg(unix)]
-    stack: *mut c_void,
-}
-
-impl StackGuard {
-    #[cfg(unix)]
-    pub fn new() -> StackGuard {
-        note_stack();
-        // SAFETY: `sigaltstack` gets a block of `size` bytes from `malloc` for the calling thread;
-        // the block lives until `drop` disables the alternate stack, then frees it.
-        unsafe {
-            let size = libc::SIGSTKSZ.max(64 * 1024);
-            let stack = libc::malloc(size);
-            if !stack.is_null() {
-                let ss = libc::stack_t {
-                    ss_sp: stack,
-                    ss_size: size,
-                    ss_flags: 0,
-                };
-                libc::sigaltstack(&ss, core::ptr::null_mut());
-            }
-            StackGuard { stack }
-        }
-    }
-
-    #[cfg(windows)]
-    pub fn new() -> StackGuard {
-        let mut reserve: u32 = 64 * 1024;
-        // SAFETY: `SetThreadStackGuarantee` reserves room for the vectored handler on this thread.
-        unsafe {
-            windows_sys::Win32::System::Threading::SetThreadStackGuarantee(&mut reserve);
-        }
-        StackGuard {}
-    }
-}
-
-impl Default for StackGuard {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
+/// The handler is there before a program's `main`. Rust's standard library looks for one as a Rust program starts, and with
+/// none there it installs its own, whose message is another ("thread ... has overflowed its stack") and which ends the
+/// process where only a session should end (spec 044 FR10). It also gives each thread a signal stack for it then: two of
+/// the mappings of which a system may allow a process 65,530 (spec 010 FR93).
 #[cfg(unix)]
-impl Drop for StackGuard {
-    fn drop(&mut self) {
-        if self.stack.is_null() {
-            return;
-        }
-        // SAFETY: the thread's alternate stack is disabled before the block `new` gave
-        // `sigaltstack` (and nothing else) is freed.
-        unsafe {
-            let ss = libc::stack_t {
-                ss_sp: core::ptr::null_mut(),
-                ss_size: 0,
-                ss_flags: libc::SS_DISABLE,
-            };
-            libc::sigaltstack(&ss, core::ptr::null_mut());
-            libc::free(self.stack);
-        }
+#[used]
+#[cfg_attr(target_os = "linux", unsafe(link_section = ".init_array"))]
+#[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,__mod_init_func"))]
+static BEFORE_MAIN: extern "C" fn() = {
+    extern "C" fn before_main() {
+        install();
     }
-}
+    before_main
+};
 
-/// Lean's handler in place of the one Rust's standard library installs as a Rust program starts,
-/// whose message is another ("thread ... has overflowed its stack") and which ends the process
-/// where only a session should end (spec 044 FR10): slean's own binaries call this first thing in
-/// `main`, before anything else could install one.
-pub fn replace_rust_handler() {
-    #[cfg(unix)]
-    install(true);
-}
-
-/// Installs the handler, over one there already when `replace`.
+/// Installs the handler, unless there's one already.
 #[cfg(unix)]
-fn install(replace: bool) {
+fn install() {
     for signum in [libc::SIGSEGV, libc::SIGBUS] {
         // SAFETY: `sigaction` reads the current action into a zeroed (valid) struct, then installs
         // `segv_handler`, an `extern "C"` function of the SA_SIGINFO handler's signature.
         unsafe {
             let mut action: libc::sigaction = core::mem::zeroed();
             libc::sigaction(signum, core::ptr::null(), &mut action);
-            if replace || action.sa_sigaction == libc::SIG_DFL {
+            if action.sa_sigaction == libc::SIG_DFL {
                 action.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK;
                 action.sa_sigaction = segv_handler as *const () as usize;
                 libc::sigaction(signum, &action, core::ptr::null_mut());
@@ -279,12 +220,15 @@ fn install(replace: bool) {
     }
 }
 
-/// Installs the handler (unless one is already set) and a stack guard for the main thread.
+/// Installs the handler (unless one is already set), with room for it on the main thread.
 pub fn initialize_stack_overflow() {
-    // The main thread's guard lives for the whole process.
-    core::mem::forget(StackGuard::new());
+    // The main thread's signal stack lives for the whole process.
+    core::mem::forget(slean_os::SignalStack::new());
     #[cfg(unix)]
-    install(false);
+    {
+        note_stack();
+        install();
+    }
     #[cfg(windows)]
     // SAFETY: registers `veh_handler` as a process-wide vectored exception handler (last in chain,
     // `first = 0`, matching Lean's `stack_overflow.cpp`).

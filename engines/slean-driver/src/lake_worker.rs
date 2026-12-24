@@ -481,6 +481,13 @@ pub fn run_in_process(
         .find(|a| a.ends_with(".lean"))
         .map(String::as_str)
         .unwrap_or("");
+    if slean_base::mem::half_of_the_mappings() {
+        slean_base::logln!(
+            "lake-worker",
+            "in-process decline {file}: too many threads for one process"
+        );
+        return None;
+    }
     if let Some(name) = slean_base::env::settled_otherwise(env) {
         slean_base::logln!(
             "lake-worker",

@@ -335,18 +335,34 @@ pub(crate) fn watch() {
         while !any() || slean_base::sync::seconds_waited() < STALL {
             std::thread::sleep(Duration::from_secs(1));
         }
-        fatal();
-        // (not through a stream: the stopped thread may hold its lock)
-        let why = b"slean: a thread has waited 10 seconds for what a stopped session holds: the process ends\n";
-        // SAFETY: writes the bytes of a constant.
-        unsafe { libc::write(2, why.as_ptr().cast(), why.len() as _) };
-        // SIGABRT, as `abort` raises it
-        crate::runs::fatal(6, false);
-        std::process::abort()
+        end_process(
+            "slean: a thread has waited 10 seconds for what a stopped session holds: the process ends",
+        )
     };
-    let _ = std::thread::Builder::new()
-        .name("stall-watch".into())
-        .spawn(watch);
+    let thread = std::thread::Builder::new().name("stall-watch".into());
+    // (nobody would notice, and all could wait for good)
+    thread.spawn(watch).unwrap_or_else(|e| no_thread(&e));
+}
+
+/// spec 010 FR91: the end of the process where the system refuses a thread that nothing goes on without, in stock Lean's
+/// words, which ends so for any that's refused. A panic would end one session, and leave the others waiting for what its thread holds:
+/// the task manager's lock.
+pub(crate) fn no_thread(e: &std::io::Error) -> ! {
+    // (the system's words, without the number that Rust adds)
+    let e = e.to_string();
+    let e = e.split(" (os error ").next().unwrap_or(&e);
+    let what = format!("failed to create thread: {e}");
+    end_process(&slean_base::panic::uncaught_says("lean::exception", &what))
+}
+
+fn end_process(why: &str) -> ! {
+    fatal();
+    let why = format!("{why}\n");
+    // SAFETY: writes the bytes of a live string. (Not through a stream: a stopped thread may hold its lock.)
+    unsafe { libc::write(2, why.as_ptr().cast(), why.len() as _) };
+    // SIGABRT, as `abort` raises it
+    crate::runs::fatal(6, false);
+    std::process::abort()
 }
 
 /// The code of the libraries the process started with, the C library's first of all: where each part

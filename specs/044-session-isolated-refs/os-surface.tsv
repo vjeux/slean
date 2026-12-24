@@ -2,6 +2,8 @@
 # file<TAB>function<TAB>path<TAB>class<TAB>note (xtask/src/global_state.rs says what a use is).
 # class: session (the note starts with the session field the use will read: stdin, stdout, stderr, cwd, env, heartbeats, cancel, interrupt, exit, panic, rng), subprocess-only, or process (no state a session has its own of: the process's memory, threads, signals, clocks and event loop, which every session shares by design; an object the run holds, a handle or a socket; or the pristine phase; the note says which).
 # TODO lines are still to class.
+engines/slean-os/src/lib.rs	address_space_left	libc::getrlimit	process	the address space is the process's: its limit, and how much is in use
+engines/slean-os/src/lib.rs	address_space_left	std::fs::read_to_string	process	the address space is the process's: its limit, and how much is in use
 engines/slean-os/src/lib.rs	has_room_for	libc::mmap	process	the address space is the process's: a reservation given back at once
 engines/slean-os/src/lib.rs	has_room_for	libc::munmap	process	the address space is the process's: a reservation given back at once
 engines/slean-os/src/lib.rs	has_variable	libc::getenv	process	whether the process has a variable set, asked when it has no memory left (`LEAN_ABORT_ON_PANIC`): the process's own, whatever a run was given
@@ -15,12 +17,17 @@ engines/slean-os/src/lib.rs	memory	libc::sysinfo	process	how much memory the mac
 engines/slean-os/src/lib.rs	memory	std::fs::read_to_string	process	how much memory the machine or a process has: numbers that no module changes
 engines/slean-os/src/lib.rs	page_size	libc::sysconf	process	the size of a page: the machine's
 engines/slean-os/src/lib.rs	processors_online	libc::sysconf	process	the machine's processors, a number that no module changes
+engines/slean-os/src/lib.rs	SignalStack::drop	libc::free	process	threads are the process's: each one's signal stack (spec 010 FR93)
+engines/slean-os/src/lib.rs	SignalStack::new	libc::malloc	process	threads are the process's: each one's signal stack (spec 010 FR93)
+engines/slean-os/src/lib.rs	SignalStack::new	libc::sigaltstack	process	threads are the process's: each one's signal stack (spec 010 FR93)
+engines/slean-os/src/lib.rs	SignalStack::drop	libc::sigaltstack	process	threads are the process's: each one's signal stack (spec 010 FR93)
 engines/slean-os/src/lib.rs	stack	libc::pthread_attr_destroy	process	threads are the process's: the calling thread's own
 engines/slean-os/src/lib.rs	stack	libc::pthread_attr_getstack	process	threads are the process's: the calling thread's own
 engines/slean-os/src/lib.rs	stack	libc::pthread_get_stackaddr_np	process	threads are the process's: the calling thread's own
 engines/slean-os/src/lib.rs	stack	libc::pthread_get_stacksize_np	process	threads are the process's: the calling thread's own
 engines/slean-os/src/lib.rs	stack	libc::pthread_getattr_np	process	threads are the process's: the calling thread's own
 engines/slean-os/src/lib.rs	stack	libc::pthread_self	process	threads are the process's: the calling thread's own
+engines/slean-os/src/lib.rs	threads_and_most_mappings	std::fs::read_to_string	process	the process's threads and the machine's limit of mappings: numbers that no module changes (spec 010 FR93)
 engines/slean-os/src/lib.rs	flush_stdout	extern "C" fn __acrt_iob_func	process	the C library's own `stdout`
 engines/slean-os/src/lib.rs	flush_stdout	extern "C" static stdout	process	the C library's own `stdout`
 engines/slean-os/src/lib.rs	flush_stdout	libc::fflush	session	stdout: the process's stream, before the error that ends a program is said (`lean --run`, no session)
@@ -189,10 +196,6 @@ engines/slean-rt-core/src/second_stack.rs	switching::Stack::new	libc::munmap	pro
 engines/slean-rt-core/src/second_stack.rs	switching::page	libc::sysconf	process	the size of a page: a constant
 engines/slean-rt-core/src/second_stack.rs	switching::reservations_count	libc::getrlimit	process	whether address space is limited: the process's
 engines/slean-rt-core/src/second_stack.rs	switching::reservations_count	std::fs::read	process	whether the system promises more memory than it has: the system's
-engines/slean-rt-core/src/stack_overflow.rs	StackGuard::drop	libc::free	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
-engines/slean-rt-core/src/stack_overflow.rs	StackGuard::drop	libc::sigaltstack	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
-engines/slean-rt-core/src/stack_overflow.rs	StackGuard::new	libc::malloc	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
-engines/slean-rt-core/src/stack_overflow.rs	StackGuard::new	libc::sigaltstack	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	is_within_stack_guard	libc::sysconf	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::abort	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/stack_overflow.rs	give_back_stack	libc::madvise	process	threads are the process's: the calling thread's own stack (FR10)
@@ -369,7 +372,7 @@ engines/slean-rt-core/src/session.rs	Session::last_words	libc::write	session	std
 engines/slean-rt-core/src/session.rs	Session::capture	libc::setvbuf	session	stderr: the session's own stream, unbuffered as C's is (FR7)
 engines/slean-rt-core/src/stop.rs	exit	*	process	the process's own exit once a session was stopped, no session bound (FR10)
 engines/slean-rt-core/src/stop.rs	stay	*	process	threads are the process's: the calling thread stays where it is for good (FR10)
-engines/slean-rt-core/src/stop.rs	watch	*	process	the process ends when what a stopped session holds is waited for (FR42)
+engines/slean-rt-core/src/stop.rs	end_process	*	process	the process ends when what a stopped session holds is waited for (FR42), or a thread that nothing goes on without is refused (spec 010 FR91)
 engines/slean-rt-core/src/open_files.rs	*	*	session	exit: an ended session lets go of what it has open, each descriptor pointed at /dev/null (FR46)
 engines/slean-rt-core/src/runs.rs	writes_outputs_of	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8, FR41)
 engines/slean-rt-core/src/runs.rs	note_needs_own_process	std::fs::write	process	a note beside the file that the run writes, by the path that its caller gave (FR48)

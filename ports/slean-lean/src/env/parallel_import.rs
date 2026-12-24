@@ -283,14 +283,17 @@ pub fn start(
         // cells and its `[init]` values)
         let import = lean_obj::session::carry(move || run(f.get(), es.into_inner()));
         const STACK: usize = 256 << 20;
-        let h = std::thread::Builder::new()
+        let started = std::thread::Builder::new()
             .name("slean-import-ext".into())
             .stack_size(STACK)
             .spawn(move || {
-                slean_base::stack::started_with(STACK);
+                let _signals = slean_base::stack::started_with(STACK);
                 import()
-            })
-            .expect("a worker thread");
+            });
+        // (with no room for the thread's stack, the importing thread does it, as it does all others)
+        let Ok(h) = started else {
+            break;
+        };
         jobs.insert(d.as_obj().addr(), (Shared::new(d.clone()), h));
     }
     Some(Prefetch {
