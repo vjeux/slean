@@ -1519,6 +1519,13 @@ fn module_names_memo(header: &EnvironmentHeader) -> LArray<Name> {
         names
     })
 }
+/// `EnvironmentHeader.moduleNames header`, for compiled code that asks for it once for each constant it looks at
+/// (`getModuleIdxFor?` and then `moduleNames[idx]?`, as v4.36 reads a field; spec 036 FR4): lean-openssl's `SpecChecks`
+/// spent four fifths of its time making this array. The header comes owned, as Lean's own code takes it.
+#[lean_obj::lean_export("Lean.EnvironmentHeader.moduleNames")]
+pub fn header_module_names(header: EnvironmentHeader) -> LArray<Name> {
+    module_names_memo(&header)
+}
 /// `Environment.toKernelEnv env` (`lean_elab_environment_to_kernel_env`): `checked.get`, for
 /// compiled code: a read of every constant, whole, since the code's own lookups in it are not
 /// recorded (spec 043 FR5). A Rust caller reads `env.checked().get()` and records what it looks at
