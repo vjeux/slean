@@ -645,17 +645,18 @@ pub fn adapt_cacheable_context_fn(
 }
 
 /// `{ s with stxStack.drop := d }`.
-fn with_drop(s: ParserState, d: usize) -> ParserState {
-    modify_stack(s, |st| st.with_drop(Nat::small(d)))
+fn with_drop(s: ParserState, d: Nat) -> ParserState {
+    modify_stack(s, |st| st.with_drop(d))
 }
 
 /// `withStackDrop drop p c s`, `p` applied to `c` by the caller's closure.
 pub fn with_stack_drop(
-    drop: usize,
+    drop: Nat,
     p: impl FnOnce(ParserState) -> ParserState,
     s: ParserState,
 ) -> ParserState {
-    let init_drop = drop_of(s.stx_stack());
+    // (the number itself, which any program can put there, and not `drop_of`: it is put back)
+    let init_drop = s.stx_stack().drop().clone();
     let s = p(with_drop(s, drop));
     with_drop(s, init_drop)
 }
@@ -667,7 +668,7 @@ pub fn with_reset_cache_fn(
     s: ParserState,
 ) -> ParserState {
     with_stack_drop(
-        0,
+        Nat::small(0),
         |s| {
             let mut saved = None;
             let s = modify_cache(s, |cm| {
@@ -738,7 +739,7 @@ pub fn with_cache_fn(
     });
     // (Lean panics where the stack didn't grow by one and goes on: nothing uses the panic's value, so its compiled code leaves
     // the panic out)
-    let s = with_stack_drop(init_stack_sz, |s| run_owned(p, c, s), s);
+    let s = with_stack_drop(Nat::small(init_stack_sz), |s| run_owned(p, c, s), s);
     let entry = ParserCacheEntry::mk(
         stack_back(s.stx_stack()),
         s.lhs_prec().clone(),
