@@ -164,7 +164,8 @@ slean-base	panic	SINK	thread-local	thread	the buffer a test's panic report is ca
 slean-cadical	binding	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-cadical	open_win_temp_stream	SEQ	atomic	process	a counter naming temporary files, which only needs to be unique
 slean-cli	main	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
-slean-cli	main	C_LIBRARY_MATH	static	immutable	a reference that has the linker take the C library's math functions (spec 010 FR67): nothing reads it
+slean-cli	main::process	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
+slean-cli	main::process	C_LIBRARY_MATH	static	immutable	a reference that has the linker take the C library's math functions (spec 010 FR67): nothing reads it
 slean-driver	library_setup	ONCE	once	immutable	the library's setup, run once at start-up
 slean-driver	repl::command	IMPORTS	lock	subprocess-only	serializes the REPL's header imports, in the REPL's own process
 slean-driver	repl::ext	ABANDONED	atomic	subprocess-only	the REPL's abandoned computations, deciding how its own process exits

@@ -1,0 +1,25 @@
+[package]
+name = "slean-shared"
+description = "slean's libleanshared where the binary's own objects can't be linked into it (spec 035 FR10): the driver as a shared library, for the programs and plugins that need Lean's"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+# Nothing here is anything by itself: `cargo xtask slean` builds and links it, and the checks of a toolchain test it.
+test = false
+doctest = false
+bench = false
+
+[dependencies]
+slean-driver = { path = "../slean-driver" }
+# `#[c_entry]`: C entries from a crate that forbids unsafe code.
+lean-obj-macros = { path = "../lean-obj-macros" }
+slean-rt = { path = "../slean-rt" }
+
+[features]
+# slean-cli's: `cargo xtask slean` builds both with it.
+default = ["slean-runtime"]
+slean-runtime = ["slean-driver/slean-runtime", "slean-rt/lean-lib"]

@@ -1,12 +1,15 @@
 //! spec 035 FR10: slean's own `libleanshared`, the shared library that plugins and the executables
 //! importing Lean or Lake link against. It is the multi-call binary's own link done a second time as
 //! a shared library, from the same objects (one compile, one LTO, the same code), by a wrapper that
-//! rustc runs as the linker of the binary alone (`-C linker`, through `cargo rustc`).
+//! rustc runs as the linker of the binary alone (`-C linker`, through `cargo rustc`). Where the binary's
+//! objects cannot be linked so, a release's on Linux, it is a link of its own, of the package `slean-shared`,
+//! compiled as the binary is but position-independent; the wrapper is that one's linker then.
 //!
 //! `bin/lean` stays the static multi-call binary: run from the shared library behind a launcher, the
 //! lean-bench core programs took 1.1-4.4% more instructions (general-dynamic TLS and GOT accesses
 //! in a shared object; perf-elab-kernel, Dec 14), so the library is a second artifact, not the tool.
 
+use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -92,8 +95,8 @@ pub fn invoked_as_wrapper() -> bool {
 }
 
 /// The wrapper: the link as rustc asked for it, then, with [`OUT_ENV`] set and that link an
-/// executable's (`-pie`), the same inputs linked again as the shared library. Exits with the first
-/// failing link's status.
+/// executable's (`-pie`), the same inputs linked again as the shared library; or the library's own link
+/// ([`own_link`]). Exits with the first failing link's status.
 pub fn wrapper_main() -> ! {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     let cc = std::env::var_os(CC_ENV).unwrap_or_else(|| "cc".into());
@@ -107,19 +110,39 @@ pub fn wrapper_main() -> ! {
             }
         }
     };
-    let code = run(&args);
-    if code != 0 {
-        std::process::exit(code);
-    }
-    let Some(out) = std::env::var_os(OUT_ENV) else {
-        std::process::exit(0);
-    };
     let expanded = match expand_response_files(&args) {
         Ok(a) => a,
         Err(e) => {
             eprintln!("{WRAPPER_NAME}: {e}");
             std::process::exit(1);
         }
+    };
+    // spec 035 FR10: the library's own link, of the package `slean-shared`.
+    match own_link(&expanded) {
+        Ok(None) => {}
+        Ok(Some((own, out))) => {
+            let own: Vec<OsString> = own.into_iter().map(OsString::from).collect();
+            let code = run(&own);
+            if code == 0
+                && let Err(e) = refuse_tls(&out)
+            {
+                let _ = std::fs::remove_file(&out);
+                eprintln!("{WRAPPER_NAME}: {e}");
+                std::process::exit(1);
+            }
+            std::process::exit(code);
+        }
+        Err(e) => {
+            eprintln!("{WRAPPER_NAME}: {e}");
+            std::process::exit(1);
+        }
+    }
+    let code = run(&args);
+    if code != 0 {
+        std::process::exit(code);
+    }
+    let Some(out) = std::env::var_os(OUT_ENV) else {
+        std::process::exit(0);
     };
     let out = PathBuf::from(out);
     // spec 035 FR10 on Windows: the main DLL and its thin DLLs, with their import libraries
@@ -154,54 +177,80 @@ pub fn wrapper_main() -> ! {
         eprintln!("{WRAPPER_NAME}: linking {} failed", out.display());
         std::process::exit(code);
     }
-    if cfg!(target_os = "linux") {
-        match uses_tls_descriptors(&tmp) {
-            Ok(false) => {}
-            Ok(true) => {
-                let _ = std::fs::remove_file(&tmp);
-                eprintln!(
-                    "{WRAPPER_NAME}: {} reaches its thread-locals through TLS descriptors \
-                     (R_X86_64_TLSDESC: code compiled with -enable-tlsdesc), which clobber vector \
-                     registers in a process that loads it late under glibc before 2.40 (spec 035 FR12)",
-                    out.display()
-                );
-                std::process::exit(1);
-            }
-            Err(e) => {
-                let _ = std::fs::remove_file(&tmp);
-                eprintln!("{WRAPPER_NAME}: {e}");
-                std::process::exit(1);
-            }
-        }
-    }
-    // spec 035 FR12: a library that needs static TLS is refused by `dlopen` in a process whose
-    // static TLS surplus is smaller than its thread-local block (every process that loads it after
-    // start-up: Python, a test harness, a plugin host).
-    if cfg!(target_os = "linux") {
-        match needs_static_tls(&tmp) {
-            Ok(false) => {}
-            Ok(true) => {
-                let _ = std::fs::remove_file(&tmp);
-                eprintln!(
-                    "{WRAPPER_NAME}: {} needs static TLS (DF_STATIC_TLS: an initial-exec access to \
-                     a thread-local in the binary's objects), which dlopen refuses (spec 035 FR12): \
-                     `readelf -r` names the thread-local of its R_X86_64_TPOFF64 relocation",
-                    out.display()
-                );
-                std::process::exit(1);
-            }
-            Err(e) => {
-                let _ = std::fs::remove_file(&tmp);
-                eprintln!("{WRAPPER_NAME}: {e}");
-                std::process::exit(1);
-            }
-        }
+    if let Err(e) = refuse_tls(&tmp) {
+        let _ = std::fs::remove_file(&tmp);
+        eprintln!("{WRAPPER_NAME}: {e}");
+        std::process::exit(1);
     }
     if let Err(e) = std::fs::rename(&tmp, &out) {
         eprintln!("{WRAPPER_NAME}: {}: {e}", out.display());
         std::process::exit(1);
     }
     std::process::exit(0)
+}
+
+/// spec 035 FR12: an error if the shared library `lib` can't be loaded into any process: it reaches its thread-locals through
+/// TLS descriptors, or needs static TLS, which `dlopen` refuses in a process whose static TLS surplus is smaller than its
+/// thread-local block (every process that loads it after start-up: Python, a test harness, a plugin host).
+fn refuse_tls(lib: &Path) -> Result<(), String> {
+    if !cfg!(target_os = "linux") {
+        return Ok(());
+    }
+    if uses_tls_descriptors(lib)? {
+        return Err(format!(
+            "{} reaches its thread-locals through TLS descriptors (R_X86_64_TLSDESC: code compiled with \
+             -enable-tlsdesc), which clobber vector registers in a process that loads it late under glibc before 2.40 \
+             (spec 035 FR12)",
+            lib.display()
+        ));
+    }
+    if needs_static_tls(lib)? {
+        return Err(format!(
+            "{} needs static TLS (DF_STATIC_TLS: an initial-exec access to a thread-local in its objects), which dlopen \
+             refuses (spec 035 FR12): `readelf -r` names the thread-local of its R_X86_64_TPOFF64 relocation",
+            lib.display()
+        ));
+    }
+    Ok(())
+}
+
+/// spec 035 FR10: the arguments of the library's own link and where it writes the library, if `args`, rustc's for a shared
+/// library with a version script, are one: with its SONAME, every reference between its own symbols bound within it
+/// ([`shared_args`]), and exported, beside the names of Rust's that rustc's version script lists, the initializers that the
+/// linker script defines (spec 002 FR29). A program that calls one the library lacks would have its whole module compiled
+/// beside it.
+fn own_link(args: &[String]) -> Result<Option<(Vec<String>, PathBuf)>, String> {
+    const SCRIPT: &str = "-Wl,--version-script=";
+    let (Some(script), Some(out)) = (
+        args.iter().position(|a| a.starts_with(SCRIPT)),
+        args.iter().position(|a| a == "-o"),
+    ) else {
+        return Ok(None);
+    };
+    let out = PathBuf::from(args.get(out + 1).ok_or("a link with nothing after -o")?);
+    let rusts = Path::new(&args[script][SCRIPT.len()..]);
+    let failed = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    let text = std::fs::read_to_string(rusts).map_err(|e| failed(rusts, e))?;
+    let ours = out.with_extension("exports");
+    std::fs::write(
+        &ours,
+        exporting(&text, &crate::abi_gen::noop_initializers()?)?,
+    )
+    .map_err(|e| failed(&ours, e))?;
+    let mut v = args.to_vec();
+    v[script] = format!("{SCRIPT}{}", ours.display());
+    v.push(format!("-Wl,-soname,{SONAME}"));
+    v.push("-Wl,-Bsymbolic".into());
+    Ok(Some((v, out)))
+}
+
+/// rustc's version script `text`, exporting `more` as well.
+fn exporting(text: &str, more: &[String]) -> Result<String, String> {
+    let (before, after) = text
+        .split_once("global:\n")
+        .ok_or_else(|| format!("rustc's version script has no `global:` line: {text:.200}"))?;
+    let more: String = more.iter().map(|n| format!("    {n};\n")).collect();
+    Ok(format!("{before}global:\n{more}{after}"))
 }
 
 /// The executable's link arguments `args` turned into the shared library's, written to `out`.
@@ -417,6 +466,36 @@ pub fn uses_tls_descriptors(path: &Path) -> Result<bool, String> {
                 matches!(r.flags(), object::RelocationFlags::Elf { r_type } if r_type == object::elf::R_X86_64_TLSDESC)
             })
         }))
+}
+
+/// spec 035 FR10: the names of Lean's and slean's that the binary `bin` exports, its functions, constants and initializers,
+/// and the library `lib` does not: a program could not call it, or would have code of its own for it beside the library's.
+pub fn lacks(lib: &Path, bin: &Path) -> Result<Vec<String>, String> {
+    use object::read::{Object, ObjectSymbol};
+    // (the rest are Rust's, C++'s and the C libraries' in the binary: nobody's to call)
+    const OURS: [&str; 8] = [
+        "l_",
+        "lean_",
+        "slean_",
+        "initialize_",
+        "runtime_initialize_",
+        "meta_initialize_",
+        "lake_",
+        "llvm_",
+    ];
+    let exported = |path: &Path| -> Result<BTreeSet<String>, String> {
+        let failed = |e: String| format!("{}: {e}", path.display());
+        let file = std::fs::File::open(path).map_err(|e| failed(e.to_string()))?;
+        let cache = object::read::ReadCache::new(file);
+        let f = object::File::parse(&cache).map_err(|e| failed(e.to_string()))?;
+        let names = f.dynamic_symbols().filter(|s| s.is_definition());
+        let names = names.filter_map(|s| s.name().ok().map(str::to_string));
+        Ok(names
+            .filter(|n| OURS.iter().any(|of| n.starts_with(of)))
+            .collect())
+    };
+    let library = exported(lib)?;
+    Ok(exported(bin)?.difference(&library).cloned().collect())
 }
 
 /// Whether the shared library `path` is slean's (it exports the binary's entry point, [`ENTRY`]),
@@ -706,6 +785,38 @@ mod tests {
                 None
             );
         }
+    }
+
+    /// spec 035 FR10: the library's own link has the library's name, binds its references within it, and exports the
+    /// initializers that only the linker script defines, beside what rustc's version script lists; a link without one is not
+    /// the library's.
+    #[test]
+    fn the_librarys_own_link_exports_what_no_rust_code_defines() {
+        let dir = std::env::temp_dir().join(format!("slean-own-link-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (script, out) = (dir.join("list"), dir.join("libslean_shared.so"));
+        std::fs::write(&script, "{\n  global:\n    lean_x;\n\n  local:\n    *;\n};").unwrap();
+        let rusts = format!("-Wl,--version-script={}", script.display());
+        let link = strs(&["-m64", &rusts, "-o", out.to_str().unwrap(), "-shared"]);
+        let (args, to) = own_link(&link).unwrap().expect("the library's link");
+        assert_eq!(to, out);
+        let ours = args[1].strip_prefix("-Wl,--version-script=").unwrap();
+        let text = std::fs::read_to_string(ours).unwrap();
+        let noop = &crate::abi_gen::noop_initializers().unwrap()[0];
+        let global = text.split("local:").next().unwrap();
+        for name in ["lean_x", noop] {
+            assert!(global.contains(&format!("    {name};\n")), "{text}");
+        }
+        assert!(text.ends_with("local:\n    *;\n};"), "{text}");
+        assert_eq!(args[2..5], link[2..]);
+        assert_eq!(
+            args[5..],
+            strs(&["-Wl,-soname,libleanshared.so", "-Wl,-Bsymbolic"])
+        );
+        assert_eq!(own_link(&strs(&["a.o", "-o", "x", "-pie"])), Ok(None));
+        std::fs::write(&script, "V1 { };").unwrap();
+        assert!(own_link(&link).is_err());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 035 FR10 on Windows: a set's DLLs go to the toolchain's `bin`, its import libraries to

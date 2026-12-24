@@ -111,15 +111,14 @@ pub const USAGE: &str =
       earlier core layout: a layout bump changes what a core holds, not whether it reads),
       instead of building the library; the smoke check builds the exact core when it fails with
       one.
-      --shared-only links slean's libleanshared into --out DIR and assembles no toolchain: what a
-      non-PIC build (thin LTO, PGO) takes that library from, built beside it (spec 035 FR10). --library-from
-      TOOLCHAIN installs the library another toolchain of the same sources built from source (its
+      --library-from TOOLCHAIN installs the library another toolchain of the same sources built from source (its
       modules' `.slean` and `.ilean`, the static archives): --pgo's optimized build takes its
       instrumented build's that way, in place of building it again.
       No `.ir` and no C (spec 002 FR28-FR30, DEC-15): every symbol the binary calls is Rust's.
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
       the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT (x86-64
-      Linux only: Mach-O executables on Apple Silicon are position-independent).
+      Linux only: Mach-O executables on Apple Silicon are position-independent). On Linux their
+      libleanshared is a build of its own beside, the package slean-shared with the same profile (spec 035 FR10).
       Profile-guided optimization (thin LTO): --pgo-generate builds target/slean-pgo-gen-toolchain
       instrumented (its lean only; raw profiles where LLVM_PROFILE_FILE says); --pgo-use FILE
       builds target/slean-pgo-toolchain with a merged profile, one that was trained on these sources
@@ -188,21 +187,15 @@ const SLEAN_SWITCHES: &[&str] = &[
     "debuginfo",
     "library-from-source",
     "core-of-any-compiler",
-    "shared-only",
 ];
 
 /// `cargo xtask slean`'s arguments, checked.
 fn slean_args(raw: &[String]) -> Result<Args, String> {
     let args = Args::parse(raw.iter().cloned(), SLEAN_FLAGS)?;
     args.check(&[SLEAN_FLAGS, SLEAN_SWITCHES].concat())?;
-    let cores = [
-        args.has("shared-only"),
-        args.has("library-from-source"),
-        args.value("library-from").is_some(),
-    ];
-    if cores.iter().filter(|c| **c).count() > 1 {
+    if args.has("library-from-source") && args.value("library-from").is_some() {
         return Err(
-            "--library-from-source and --library-from each say where the core comes from, and --shared-only makes none: one at most"
+            "--library-from-source and --library-from each say where the core comes from: one at most"
                 .into(),
         );
     }
@@ -263,8 +256,8 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 035 FR10: a non-PIC build (spec 004 FR22: thin LTO and PGO on x86-64 Linux) — and any
     // Linux thin-LTO/PGO executable build (e.g. aarch64 Linux, where LLVM relaxes executable
     // `thread_local!` to `R_AARCH64_TLSLE_*` local-exec TLS) — cannot link its objects into a
-    // shared library, so its libleanshared is the gate build's of the same sources (PIC), built
-    // beside it; PGO's instrumented toolchain, which only trains, keeps the stock libraries.
+    // shared library, so its libleanshared is a build of its own ([`OwnShared`]); PGO's
+    // instrumented toolchain, which only trains, has none.
     let nonpic = binary_rustflags(
         toolchain_profile(
             args.has("lto") || pgo != Pgo::Off,
@@ -284,15 +277,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         pgo == Pgo::Generate,
         memcheck || asan,
     );
-    let pic_shared = (shared_mode == SharedFrom::PicGate)
-        .then(|| PicShared::start(&args, &root, &cargo))
-        .transpose()?;
     let toolchain_dir = root.join(tc_name);
-    let shared_only = args.has("shared-only");
+    let _ = std::fs::remove_file(toolchain_dir.join(util::BUILD_STAMP));
     // The previous toolchain goes first: a build that fails below leaves none behind, so the
     // oracle cannot run an old binary as if it were this tree's.
-    if !shared_only && toolchain_dir.exists() {
-        let _ = std::fs::remove_file(toolchain_dir.join(util::BUILD_STAMP));
+    if toolchain_dir.exists() {
         std::fs::remove_dir_all(&toolchain_dir)
             .map_err(|e| format!("{}: {e}", toolchain_dir.display()))?;
     }
@@ -470,6 +459,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     // rustc` gives the binary alone that linker (one package: slean-version's features named
     // through slean-cli).
     let shared_out = (shared_mode == SharedFrom::Link).then(|| out.join(crate::shared_lib::SONAME));
+    let own_shared = shared_mode == SharedFrom::Own;
     let linker_wrapper = out.join(crate::shared_lib::wrapper_file());
     // spec 035 FR10 on Windows: the wrapper links with the C compiler driver rustc would have run
     // (llvm-mingw's clang: `CARGO_TARGET_..._LINKER`, else `--cc`, `CC`, `clang`).
@@ -486,7 +476,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 )
             })
     });
-    if shared_out.is_some() {
+    if shared_out.is_some() || own_shared {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let _ = std::fs::remove_file(&linker_wrapper);
         crate::util::symlink_any(&exe, &linker_wrapper)
@@ -533,6 +523,17 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             (bin.to_string(), a, bin_args)
         })
         .collect();
+    let own_shared = own_shared
+        .then(|| {
+            let mut c = own_shared_command(&cargo, &target, (profile, &features), &pgo);
+            c.current_dir(&root)
+                .arg(format!("linker={}", linker_wrapper.display()))
+                .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
+                .env("SLEAN_INTERNAL_LINK_ARGS", &link_file);
+            let dir = own_shared_target(&target);
+            OwnShared::start(c, &self::bin_dir(&dir, profile, &features), &root, &cargo)
+        })
+        .transpose()?;
     for (name, a, b) in &steps {
         let (ok, err) = build(a, b)?;
         if !ok {
@@ -582,20 +583,14 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
-    if shared_only {
-        return match &shared_out {
-            Some(s) if s.is_file() => Ok(()),
-            _ => Err("--shared-only: this build links no libleanshared".into()),
-        };
-    }
     // spec 035 DEC-9: nothing of a stock release (its headers, sources and `lean.mk` are the
     // vendored sources').
     let toolchain = assemble_standalone_toolchain(&built, &toolchain_dir)?;
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): its
-    // libleanshared for every Lean version (this link's, or a non-PIC build's PIC one), its static
+    // libleanshared for every Lean version (this link's, or a build's of its own), its static
     // runtime in place of the stock static libraries for the default one.
     let mut runtime = None;
-    let shared = match (&shared_out, pic_shared) {
+    let shared = match (&shared_out, own_shared) {
         (Some(s), _) => {
             if !s.is_file() {
                 return Err(format!(
@@ -607,6 +602,13 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         (None, Some(p)) => {
             let (library, made) = p.finish()?;
+            let lacks = crate::shared_lib::lacks(&library, &toolchain.join("bin/lean"))?;
+            if let [first, ..] = &lacks[..] {
+                return Err(format!(
+                    "spec 035 FR10: slean's libleanshared lacks {} name(s) that the binary exports: {first}, ...",
+                    lacks.len()
+                ));
+            }
             runtime = made;
             Some(library)
         }
@@ -1047,9 +1049,9 @@ fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
 enum SharedFrom {
     /// The binary's own link, done again as a shared library by the wrapper (a PIC build).
     Link,
-    /// The gate build's of the same sources: a non-PIC build's objects (spec 004 FR22) cannot be
-    /// linked into a shared library.
-    PicGate,
+    /// A build of its own ([`OwnShared`]): the binary's objects, of a non-PIC build (spec 004 FR22) or
+    /// compiled for an executable, cannot be linked into a shared library.
+    Own,
     /// None: the toolchain has no libleanshared (another platform, or PGO's instrumented build,
     /// which only trains).
     Stock,
@@ -1058,7 +1060,7 @@ enum SharedFrom {
 /// Whether a build's executable objects cannot be re-linked into `libleanshared.so` (`nonpic`:
 /// static relocation model on x86-64 Linux; `linux_lto`: thin LTO/PGO on Linux, including
 /// aarch64 where LLVM relaxes executable `thread_local!` to `R_AARCH64_TLSLE_*`).
-fn needs_pic_gate_shared(nonpic: bool, linux_lto: bool) -> bool {
+fn needs_own_shared(nonpic: bool, linux_lto: bool) -> bool {
     nonpic || linux_lto
 }
 
@@ -1079,7 +1081,7 @@ fn bin_dir(target: &Path, profile: &str, features: &[&str]) -> PathBuf {
 /// build).
 fn shared_mode(nonpic: bool, lto_or_pgo: bool, pgo_generate: bool, checked: bool) -> SharedFrom {
     shared_from(
-        needs_pic_gate_shared(nonpic, cfg!(target_os = "linux") && lto_or_pgo),
+        needs_own_shared(nonpic, cfg!(target_os = "linux") && lto_or_pgo),
         pgo_generate || checked,
     )
 }
@@ -1093,16 +1095,47 @@ fn shared_from(nonpic: bool, instrumented: bool) -> SharedFrom {
     if !cfg!(any(target_os = "linux", target_os = "macos", windows)) || instrumented {
         SharedFrom::Stock
     } else if nonpic {
-        SharedFrom::PicGate
+        SharedFrom::Own
     } else {
         SharedFrom::Link
     }
 }
 
-/// spec 035 FR10: what a non-PIC build (spec 004 FR22) needs besides its binary: libleanshared, which the gate build of the same
-/// sources links (`cargo xtask slean --shared-only` at the same Lean version, PIC) into `target/slean-pic/`, and the static
-/// runtime ([`build_rt_static`]).
-struct PicShared {
+/// spec 035 FR10: the build of the libleanshared of a build whose binary's objects can't be linked into one
+/// ([`SharedFrom::Own`]): the package `slean-shared`, compiled as the binary is, by the same optimizer with the same profile
+/// (`profile`, `features`, `pgo`), but position-independent, in a target directory of its own below the binary's, `target`.
+/// Its linker, the wrapper ([`crate::shared_lib`]), is the last argument, and the caller's to add.
+///
+/// (Until Dec 23 the library was the gate build's, whose crates are optimized each for itself: a program that imports Lean,
+/// whose own code is little, ran slean's a quarter slower than `lean` does.)
+fn own_shared_command(
+    cargo: &str,
+    target: &Path,
+    (profile, features): (&str, &[&str]),
+    pgo: &Pgo,
+) -> Command {
+    let mut args = toolchain_cargo_args(profile, features, &["slean-shared"]);
+    args[0] = "rustc".to_string();
+    args.extend(["--lib", "--", "-C"].map(String::from));
+    let flags = format!(
+        "{} {}",
+        crate::util::base_rustflags(),
+        library_rustflags(pgo).join(" ")
+    );
+    let mut c = Command::new(cargo);
+    c.args(&args)
+        .env("CARGO_TARGET_DIR", own_shared_target(target))
+        .env("RUSTFLAGS", flags.trim());
+    c
+}
+
+fn own_shared_target(target: &Path) -> PathBuf {
+    target.join("shared")
+}
+
+/// spec 035 FR10: what such a build needs besides its binary: libleanshared ([`own_shared_command`]) and the static runtime
+/// ([`build_rt_static`]).
+struct OwnShared {
     build: std::process::Child,
     library: PathBuf,
     /// The static runtime's build, where it runs beside too.
@@ -1118,39 +1151,34 @@ fn group(build: &std::process::Child) -> i32 {
 /// What the two builds hold at most while they run beside one another: each one's link takes about 23 GB.
 const TWO_BUILDS: u64 = 64 << 30;
 
-impl PicShared {
-    /// Starts it: beside the build that wants it where the machine has the memory and the processors for both, whose longest
-    /// part is one crate each, and before it elsewhere (GitHub's runners). (Cargo locks the directory of a profile, not
-    /// `target` itself, so the `gate` and the `release` build don't wait for one another; the runtime's has a target
-    /// directory of its own.)
-    fn start(args: &Args, root: &Path, cargo: &str) -> Result<PicShared, String> {
-        let out = root.join("target/slean-pic");
-        let library = out.join(crate::shared_lib::SONAME);
-        let exe = std::env::current_exe().map_err(|e| format!("current executable: {e}"))?;
-        let mut c = Command::new(&exe);
-        c.current_dir(root).args(pic_gate_args(
-            args.value("lean-version"),
-            args.value("jobs"),
-            &out,
-        ));
+impl OwnShared {
+    /// Starts it, whose library `build` leaves in `dir`: beside the binary's build where the machine has the memory and the
+    /// processors for both, whose longest part is one crate each, and before it elsewhere (GitHub's runners). (Each of the
+    /// three has a target directory of its own, so that none waits for Cargo's lock of another's.)
+    fn start(
+        mut build: Command,
+        dir: &Path,
+        root: &Path,
+        cargo: &str,
+    ) -> Result<OwnShared, String> {
         let processors = std::thread::available_parallelism().map_or(1, usize::from);
         let beside = processors >= 32 && slean_base::mem::available() >= TWO_BUILDS;
         eprintln!(
-            "slean: a non-PIC build's libleanshared is the gate build's (spec 035 FR10): building it {}",
-            if beside { "beside this one" } else { "first" }
+            "slean: its libleanshared is a build of its own (spec 035 FR10): building it {}",
+            if beside { "beside the binary" } else { "first" }
         );
         // (with what it starts, it ends with this process)
         process::install_signal_handlers();
-        let build = util::own_process_group(&mut c).spawn();
-        let build = build.map_err(|e| format!("{}: {e}", exe.display()))?;
+        let build = util::own_process_group(&mut build).spawn();
+        let build = build.map_err(|e| format!("{cargo}: {e}"))?;
         process::track_group(group(&build));
         let runtime = beside.then(|| {
             let (cargo, root) = (cargo.to_string(), root.to_path_buf());
             std::thread::spawn(move || build_rt_static(&cargo, &root, false))
         });
-        let mut this = PicShared {
+        let mut this = OwnShared {
             build,
-            library,
+            library: dir.join("libslean_shared.so"),
             runtime,
         };
         if !beside {
@@ -1163,7 +1191,7 @@ impl PicShared {
         let ended = self.build.wait().map_err(|e| e.to_string())?;
         process::untrack_group(group(&self.build));
         ended.success().then_some(()).ok_or(format!(
-            "spec 035 FR10: the gate build of the non-PIC build's libleanshared failed ({ended})"
+            "spec 035 FR10: the build of slean's libleanshared failed ({ended})"
         ))
     }
 
@@ -1171,43 +1199,19 @@ impl PicShared {
     fn finish(mut self) -> Result<(PathBuf, Option<PathBuf>), String> {
         self.wait()?;
         let runtime = self.runtime.take().map(|t| t.join().unwrap());
-        if !crate::shared_lib::is_sleans(&self.library)? {
-            return Err(format!(
-                "spec 035 FR10: {} is not slean's libleanshared",
-                self.library.display()
-            ));
-        }
+        eprintln!("libleanshared: {}", self.library.display());
         Ok((self.library.clone(), runtime.transpose()?))
     }
 }
 
 /// A build that ends early leaves none running.
-impl Drop for PicShared {
+impl Drop for OwnShared {
     fn drop(&mut self) {
         if let Ok(None) = self.build.try_wait() {
             util::kill_process_group(&mut self.build);
             let _ = self.wait();
         }
     }
-}
-
-/// spec 035 FR10: the arguments of the gate build a non-PIC build takes its libleanshared from:
-/// the same Lean version and jobs, a directory of its own, and no toolchain, which nobody would run.
-fn pic_gate_args(lean_version: Option<&str>, jobs: Option<&str>, out: &Path) -> Vec<String> {
-    let mut a = vec!["slean".to_string()];
-    let out = out.to_string_lossy();
-    for (opt, v) in [
-        ("lean-version", lean_version),
-        ("jobs", jobs),
-        ("out", Some(&*out)),
-    ] {
-        if let Some(v) = v {
-            a.push(format!("--{opt}"));
-            a.push(v.to_string());
-        }
-    }
-    a.push("--shared-only".into());
-    a
 }
 
 /// spec 035 FR10: slean's static runtime for the toolchain's `lib/lean`, `cargo build --release -p
@@ -1329,12 +1333,7 @@ fn write_pure_rust_link_args(
     lines.extend(pure_rust_link_flags(Linker::host()));
     // spec 002 FR29: the initializers of the modules pure Rust needs none of, which slean-init's
     // noop_chains.rs defines and nothing may call, kept ([`noop_initializer_args`]).
-    let list = crate::util::repo_root().join(crate::abi_gen::NOOP_INITIALIZERS);
-    let text = std::fs::read_to_string(&list).unwrap_or_default();
-    let syms: Vec<&str> = text
-        .lines()
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .collect();
+    let syms = crate::abi_gen::noop_initializers()?;
     lines.extend(noop_initializer_args(Linker::host(), &syms, out)?);
     let link_file = out.join("link-args.txt");
     write_if_changed(&link_file, &(lines.join("\n") + "\n"))?;
@@ -1348,7 +1347,11 @@ fn write_pure_rust_link_args(
 /// written beside the link arguments in `out`; `-u` on Windows (lld's MinGW driver has no linker
 /// scripts) and on macOS (Mach-O names: a leading underscore — never ld64's `-alias`, which
 /// collides with `noop_chains.rs`'s real definitions as duplicate symbols).
-fn noop_initializer_args(linker: Linker, syms: &[&str], out: &Path) -> Result<Vec<String>, String> {
+fn noop_initializer_args(
+    linker: Linker,
+    syms: &[String],
+    out: &Path,
+) -> Result<Vec<String>, String> {
     match linker {
         Linker::Gnu => {
             let script: String = syms.iter().map(|s| format!("EXTERN({s})\n")).collect();
@@ -1480,6 +1483,17 @@ enum Pgo {
     Use(PathBuf),
 }
 
+impl Pgo {
+    /// Its rustc flag, for every crate of a build.
+    fn rustflag(&self) -> Option<String> {
+        match self {
+            Pgo::Off => None,
+            Pgo::Generate => Some("-Cprofile-generate".to_string()),
+            Pgo::Use(p) => Some(format!("-Cprofile-use={}", p.display())),
+        }
+    }
+}
+
 fn pgo_mode(args: &Args) -> Result<Pgo, String> {
     match (args.has("pgo-generate"), args.value("pgo-use")) {
         (true, Some(_)) => Err("--pgo-generate and --pgo-use are separate builds".into()),
@@ -1588,11 +1602,7 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
     if profile.starts_with("release") && !instrumented && STATIC_RELOCATION {
         flags.push("-Crelocation-model=static".to_string());
     }
-    match pgo {
-        Pgo::Off => {}
-        Pgo::Generate => flags.push("-Cprofile-generate".to_string()),
-        Pgo::Use(p) => flags.push(format!("-Cprofile-use={}", p.display())),
-    }
+    flags.extend(pgo.rustflag());
     // spec 004: `--cfg slean_no_crosscheck` on every build but the PGO ones. A no-op since
     // check mode went (Phase 1B step 4), it keeps the gate builds' codegen flags, and so their
     // target directory (target/<triple>/gate), as they were: drop it only with a change that
@@ -1602,6 +1612,14 @@ fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) ->
         flags.push("slean_no_crosscheck".to_string());
     }
     flags
+}
+
+/// spec 035 FR10: the Rust codegen flags of [`own_shared_command`]: the binary's but for the position-independent code that
+/// a shared library has to be. There x86-64's calls between crates go through the GOT (spec 004 FR22); marked as relaxable,
+/// the linker makes those of the library's own functions direct.
+fn library_rustflags(pgo: &Pgo) -> Vec<String> {
+    let relax = STATIC_RELOCATION.then(|| "-Zrelax-elf-relocations=yes".to_string());
+    relax.into_iter().chain(pgo.rustflag()).collect()
 }
 
 /// Whether the symbol scan builds the toolchain's libraries under the binaries' own target and
@@ -2268,7 +2286,7 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("slean-noop-inits-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
-        let syms = ["initialize_Init_RCases", "meta_initialize_Init_RCases"];
+        let syms = ["initialize_Init_RCases", "meta_initialize_Init_RCases"].map(String::from);
         let gnu = noop_initializer_args(Linker::Gnu, &syms, &tmp).unwrap();
         assert_eq!(gnu.len(), 1);
         assert_eq!(
@@ -2421,7 +2439,7 @@ mod tests {
     /// missing watched file re-runs the script, recompiling the binary, on every build).
     #[test]
     fn build_scripts_watch_only_paths() {
-        for c in ["slean-cli"] {
+        for c in ["slean-cli", "slean-shared"] {
             let path = crate::util::crate_dir(&crate::util::repo_root(), c).join("build.rs");
             let text = std::fs::read_to_string(&path).unwrap();
             for line in text.lines().filter(|l| l.contains("ends_with(\".a\")")) {
@@ -2566,43 +2584,43 @@ mod tests {
         assert!(two.is_err_and(|e| e.contains("one at most")));
     }
 
-    /// spec 035 FR10: the gate build a non-PIC build takes its libleanshared from links that library and no more: nobody runs its
-    /// toolchain, whose core was 24 min of every Linux release job (v4.36.0-slean.1.7.0's run, Dec 20).
+    /// spec 035 FR10: a PIC build's libleanshared is its own link's; one whose binary's objects are not
+    /// position-independent (thin LTO, PGO's optimized build on x86-64 Linux, spec 004 FR22) or are an executable's (the same
+    /// on any Linux) has a build of its own; PGO's instrumented build has none.
     #[test]
-    fn the_gate_build_for_a_non_pic_libleanshared_makes_that_alone() {
-        let s = |v: &[&str]| -> Vec<String> { v.iter().map(|x| x.to_string()).collect() };
-        let of = |version, jobs| {
-            super::pic_gate_args(version, jobs, std::path::Path::new("/t/slean-pic"))
-        };
-        let out = ["--out", "/t/slean-pic", "--shared-only"];
-        let some = [
-            &["slean", "--lean-version", "4.36.0", "--jobs", "3"][..],
-            &out,
-        ];
-        assert_eq!(of(Some("4.36.0"), Some("3")), s(&some.concat()));
-        assert_eq!(of(None, None), s(&[&["slean"][..], &out].concat()));
-        assert!(super::slean_args(&of(None, None)[1..]).is_ok());
-        let both = super::slean_args(&s(&["--shared-only", "--library-from-source"]));
-        assert!(both.is_err_and(|e| e.contains("--shared-only")));
-    }
-
-    /// spec 035 FR10: a PIC build's libleanshared is its own link's; a non-PIC one's (thin LTO,
-    /// PGO's optimized build on x86-64 Linux, spec 004 FR22) the gate build's; PGO's instrumented
-    /// build keeps the stock libraries.
-    #[test]
-    fn a_non_pic_builds_library_is_the_gate_builds() {
+    fn a_build_whose_objects_are_an_executables_builds_its_library_apart() {
         use super::{SharedFrom, shared_from};
         if !cfg!(any(target_os = "linux", target_os = "macos")) {
             return;
         }
         assert_eq!(shared_from(false, false), SharedFrom::Link);
-        assert_eq!(shared_from(true, false), SharedFrom::PicGate);
+        assert_eq!(shared_from(true, false), SharedFrom::Own);
         assert_eq!(
-            shared_from(super::needs_pic_gate_shared(false, true), false),
-            SharedFrom::PicGate
+            shared_from(super::needs_own_shared(false, true), false),
+            SharedFrom::Own
         );
         assert_eq!(shared_from(true, true), SharedFrom::Stock);
         assert_eq!(shared_from(false, true), SharedFrom::Stock);
+    }
+
+    /// spec 035 FR10: the library built apart is compiled as the binary is, with its profile where there is one, but
+    /// position-independent.
+    #[test]
+    fn a_library_built_apart_has_the_binarys_flags_but_for_its_position() {
+        use super::{Pgo, binary_rustflags, library_rustflags};
+        let of_position = |f: &String| f == "-Crelocation-model=static";
+        for pgo in [Pgo::Off, Pgo::Use("/p.profdata".into())] {
+            let mut binary = binary_rustflags("release", false, &pgo, false);
+            assert_eq!(binary.iter().any(of_position), super::STATIC_RELOCATION);
+            binary.retain(|f| f.contains("profile-use"));
+            let library = library_rustflags(&pgo);
+            assert!(!library.iter().any(of_position));
+            assert_eq!(
+                library[super::STATIC_RELOCATION as usize..],
+                binary[..],
+                "{pgo:?}"
+            );
+        }
     }
 
     /// spec 004 FR22: thin-LTO builds (`--lto`, PGO) compile the binaries non-PIC; the gate

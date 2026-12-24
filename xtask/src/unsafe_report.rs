@@ -255,6 +255,8 @@ pub(crate) const FORBID: &[&str] = &[
     // The `slean` binary (Dec 15, vjeux's unsafe cleanup): its global allocator is slean-rt's, its
     // library setup entry a lean-obj-macros `#[c_entry]`.
     "slean-cli",
+    // The same as a shared library, where that is a build of its own (spec 035 FR10).
+    "slean-shared",
     // perf-jit: environment variables, cache directories and the per-user secret (spec 007).
     "slean-base",
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.

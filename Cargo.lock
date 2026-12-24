@@ -1483,6 +1483,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-shared"
+version = "0.0.0"
+dependencies = [
+ "lean-obj-macros",
+ "slean-driver",
+ "slean-rt",
+]
+
+[[package]]
 name = "slean-snapshot"
 version = "0.0.0"
 dependencies = [
