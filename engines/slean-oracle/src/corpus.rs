@@ -608,7 +608,7 @@ fn run_kernel_cmd(
         output: read_tail(&log, 4000),
     };
     // A timeout depends on the machine's load; it is not cached.
-    if !r.exit.limit() {
+    if o.may_be_kept() {
         ctx.cache.put(ns, key, &r)?;
     }
     Ok(r)
@@ -1910,11 +1910,12 @@ fn run_script_once(
     };
     // spec 040 FR34: a crashed slean run (a signal: segfault, abort, panic) is a failure, never a
     // flake: it goes to the crash log and is not cached, so every rerun collects another sample.
+    // (`o.crashed`: a process of it said so, whatever the test made of that.)
     let crashed = side.is_slean && crashed(&r);
     if crashed {
         log_crash(ctx, &item.id, side, &r);
     }
-    if !crashed && cacheable(side.is_slean, &r, cpus()) {
+    if !crashed && !o.crashed && cacheable(side.is_slean, &r, cpus()) {
         ctx.cache.put(ns, &key, &r)?;
     }
     Ok(r)
@@ -2251,7 +2252,7 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
         }
     };
     let _ = std::fs::remove_file(&out);
-    if run.status != Status::Timeout {
+    if o.may_be_kept() {
         ctx.cache.put("slean-decls", &key, &run)?;
     }
     res.status = run.status;
@@ -2575,10 +2576,11 @@ fn run_cmd_side_with(
     let exercised = |_: ()| {
         !slean_side || direct || !traced || std::fs::metadata(&trace).is_ok_and(|m| m.len() > 0)
     };
-    let mut run = None;
+    let (mut run, mut kept) = (None, true);
     for (i, s) in t.setup.iter().enumerate() {
         let slog = log.with_extension(format!("setup{i}.log"));
         let o = process::run(&mk(s)?, &slog)?;
+        kept &= o.may_be_kept();
         if o.exit != Exit::Code(0) {
             let output = read(&slog);
             run = Some(CmdRun {
@@ -2604,6 +2606,7 @@ fn run_cmd_side_with(
             let builds = t.copy && matches!(t.step.program, Program::Tool(_));
             let before = builds.then(|| written(&dir, ""));
             let o = process::run(&mk(&t.step)?, &log)?;
+            kept &= o.may_be_kept();
             let raw = read(&log);
             CmdRun {
                 setup_error: None,
@@ -2622,7 +2625,7 @@ fn run_cmd_side_with(
         }
     };
     let _ = std::fs::remove_file(&trace);
-    if !run.exit.limit() {
+    if kept {
         ctx.cache.put(ns, &key, &run)?;
     }
     Ok((run, false))
@@ -2779,7 +2782,7 @@ fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, St
     let bin = ctx.slean_toolchain()?.join("bin");
     let out = ctx.work.join("tmp").join(format!("{key}.oleans.ndjson"));
     std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
-    let start = std::time::Instant::now();
+    let (start, crashed) = (std::time::Instant::now(), process::crashed_runs());
     let built = (t.build)(ctx, &bin, &out);
     let usage = Usage {
         wall_s: start.elapsed().as_secs_f64(),
@@ -2841,7 +2844,9 @@ fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, St
         }
     };
     let _ = std::fs::remove_file(&out);
-    ctx.cache.put("slean-oleans", &key, &run)?;
+    if process::crashed_runs() == crashed {
+        ctx.cache.put("slean-oleans", &key, &run)?;
+    }
     res.status = run.status;
     res.detail = run.detail;
     res.decline_reason = run.decline_reason;

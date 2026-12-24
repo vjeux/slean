@@ -8,6 +8,7 @@
 //! Adapted from lean-bench's `runner/src/measure.rs` (https://github.com/vjeux/lean-bench,
 //! Apache-2.0, Copyright 2026 Christopher Chedeau).
 
+use crate::toolchain::CRASHES;
 #[cfg(unix)]
 use nix::sys::signal::{Signal, killpg};
 #[cfg(unix)]
@@ -22,6 +23,7 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -486,6 +488,69 @@ impl Usage {
 pub struct Outcome {
     pub exit: Exit,
     pub usage: Usage,
+    /// Whether a process of slean's left a line in the run's [`Crashes`].
+    pub crashed: bool,
+}
+
+impl Outcome {
+    /// Whether what the run shows may be kept, and shown again in the place of another run: not where a limit cut it short, nor where a
+    /// process of it crashed (spec 040 FR34), whatever the run made of that.
+    pub fn may_be_kept(&self) -> bool {
+        !self.exit.limit() && !self.crashed
+    }
+}
+
+/// spec 004 FR86, FR88: the file in which slean's processes of one run say that they crashed, or ran on another toolchain. Whoever
+/// asked this process for such lines gets them at the run's end.
+struct Crashes(PathBuf);
+
+static CRASHED: AtomicUsize = AtomicUsize::new(0);
+
+/// In how many runs of this process's a process has crashed so far: whoever keeps what several runs showed together asks before the first
+/// and after the last. (A crash of a run beside them counts, too: then nothing is kept that could be.)
+pub(crate) fn crashed_runs() -> usize {
+    CRASHED.load(Relaxed)
+}
+
+/// The [`Crashes`] of each program that [`spawn_piped`] started, by its process.
+static PIPED: Mutex<Vec<(i32, Crashes)>> = Mutex::new(Vec::new());
+
+impl Crashes {
+    /// The file at `path`, without what an earlier run left there.
+    fn at(path: PathBuf) -> Crashes {
+        let _ = std::fs::remove_file(&path);
+        Crashes(path)
+    }
+
+    /// Tells the program `cmd` of it.
+    fn tell(&self, cmd: &mut Command) {
+        cmd.env(CRASHES, &self.0);
+    }
+
+    /// Whether there are any, once the processes have ended.
+    fn end(self) -> bool {
+        let any = self.end_for(std::env::var_os(CRASHES).as_deref().map(Path::new));
+        CRASHED.fetch_add(usize::from(any), Relaxed);
+        any
+    }
+
+    /// [`Crashes::end`], where `asked` is the file of whoever asked this process.
+    fn end_for(self, asked: Option<&Path>) -> bool {
+        let lines = std::fs::read(&self.0).unwrap_or_default();
+        let _ = std::fs::remove_file(&self.0);
+        if lines.is_empty() {
+            return false;
+        }
+        if let Some(asked) = asked {
+            use std::io::Write as _;
+            let to = File::options().create(true).append(true).open(asked);
+            // (who asks for crashes hears of one, this way or the other)
+            if let Err(e) = to.and_then(|mut to| to.write_all(&lines)) {
+                panic!("{}: {e}", asked.display());
+            }
+        }
+        true
+    }
 }
 
 /// How to run a program.
@@ -594,10 +659,17 @@ pub fn spawn_piped(spec: &Spec) -> Result<std::process::Child, String> {
             None => cmd.env_remove(k),
         };
     }
+    static STARTED: AtomicUsize = AtomicUsize::new(0);
+    let (own, n) = (std::process::id(), STARTED.fetch_add(1, Relaxed));
+    let file = std::env::temp_dir().join(format!("slean-oracle-crashes-{own}-{n}"));
+    let crashes = Crashes::at(file);
+    crashes.tell(&mut cmd);
     let child = cmd
         .spawn()
         .map_err(|e| format!("cannot start {}: {e}", spec.display()))?;
-    RUNNING.lock().unwrap().push(child.id() as i32);
+    let pid = child.id() as i32;
+    RUNNING.lock().unwrap().push(pid);
+    PIPED.lock().unwrap().push((pid, crashes));
     Ok(child)
 }
 
@@ -614,6 +686,10 @@ pub fn end_piped(child: &mut std::process::Child, grace: Duration) {
         let _ = child.wait();
     }
     RUNNING.lock().unwrap().retain(|p| *p != pid);
+    let mut piped = PIPED.lock().unwrap();
+    if let Some(i) = piped.iter().position(|(p, _)| *p == pid) {
+        piped.swap_remove(i).1.end();
+    }
 }
 
 /// Runs `spec` with stdin closed and stdout and stderr both written to `log` (like
@@ -734,6 +810,8 @@ fn run_with(
             None => cmd.env_remove(k),
         };
     }
+    let crashes = Crashes::at(perf_file.with_extension("crashes"));
+    crashes.tell(&mut cmd);
     let load1 = crate::machine::load_average();
     let machine = crate::machine::Moment::now();
     let start = Instant::now();
@@ -912,6 +990,7 @@ fn run_with(
     }
     Ok(Outcome {
         exit,
+        crashed: crashes.end(),
         usage: Usage {
             wall_s: wall.as_secs_f64(),
             user_s,
@@ -1240,6 +1319,46 @@ mod tests {
             o.usage,
             warm.usage
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 040 FR34: a run in which a process of slean's said that it crashed isn't kept, whatever the run made of that; the line goes on to
+    /// whoever asked for such, and the next run doesn't meet it. (Shell scripts in slean's place.)
+    #[cfg(unix)]
+    #[test]
+    fn a_run_in_which_a_process_crashed_is_not_kept() {
+        let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("slean-oracle-crash-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let sh = |script: &str| {
+            let spec = Spec::new("sh", &dir).arg("-c").arg(script);
+            spec.timeout(Duration::from_secs(60))
+        };
+        let crash = "(echo 'a test of the oracle: ended' >> $SLEAN_INTERNAL_CRASHES); exit 0";
+        let before = crashed_runs();
+        let o = run(&sh(crash), &dir.join("log")).unwrap();
+        assert_eq!(
+            (o.exit, o.crashed, o.may_be_kept()),
+            (Exit::Code(0), true, false)
+        );
+        assert!(crashed_runs() > before);
+        let o = run(&sh("exit 1"), &dir.join("log")).unwrap();
+        assert_eq!((o.crashed, o.may_be_kept()), (false, true));
+        let mut child = spawn_piped(&sh(crash)).unwrap();
+        let before = crashed_runs();
+        end_piped(&mut child, Duration::from_secs(30));
+        assert!(crashed_runs() > before, "a server's too");
+        let (own, asked) = (dir.join("own"), dir.join("asked"));
+        std::fs::write(&asked, "another\n").unwrap();
+        for (line, left) in [("one\n", true), ("", false)] {
+            let crashes = Crashes::at(own.clone());
+            std::fs::write(&own, line).unwrap();
+            assert_eq!(crashes.end_for(Some(&asked)), left);
+        }
+        assert_eq!(std::fs::read_to_string(&asked).unwrap(), "another\none\n");
+        let left: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
+        assert_eq!(left.len(), 2, "the log and what was asked for: {left:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

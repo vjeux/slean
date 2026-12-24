@@ -443,6 +443,8 @@ pub(crate) fn compares(task: &str) -> bool {
 const ASKED_FOR: &[(&str, &str)] = &[
     // A test that starts its own program again, for the one test that is to end.
     ("crate-tests", " --exact "),
+    // The lines that the oracle's own test writes, which go on to whoever asks for such (spec 040 FR34).
+    ("crate-tests", "a test of the oracle: ended"),
     // Lean's own tests of `Array.markLinear` and the like.
     ("oracle lean-tests", " was used non-linearly"),
     (

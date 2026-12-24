@@ -305,7 +305,7 @@ fn compile_with(
         usage: o.usage,
     };
     crate::fetch::remove_tree(&dir)?;
-    if cacheable(slean_side, &c.exit) {
+    if !o.crashed && cacheable(slean_side, &c.exit) {
         ctx.cache.put(ns, &key, &c)?;
     }
     Ok(c)
