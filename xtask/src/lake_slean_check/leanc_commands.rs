@@ -7,6 +7,9 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+/// The C program that reads a constant of `Init`'s.
+const READS: &str = "reads.c";
+
 /// The commands, each in a directory of its own with the files of [`directory`].
 const COMMANDS: &[&str] = &[
     // The program's name, and the sources': two of one name, in another language, one that isn't there or is wrong.
@@ -49,6 +52,11 @@ const COMMANDS: &[&str] = &[
     "five.c -lm -o p",
     "five.c missing.o -o p",
     "-leanshared five.c -o p",
+    // (a constant of `Init`'s that slean's library doesn't have, in a program that calls no `lean_initialize`: spec 035 FR10. On
+    // macOS nobody computes it there: it isn't asked.)
+    "-leanshared -lleanshared -Wl,-rpath,{lib} reads.c -o p",
+    // (whose sources stay in the link's own command, with a language in force to its end)
+    "-leanshared -lleanshared -Wl,-rpath,{lib} -MMD -MF d -x c reads.c -o p",
 ];
 
 fn directory(d: &Path) -> Result<(), String> {
@@ -85,6 +93,13 @@ fn directory(d: &Path) -> Result<(), String> {
         (
             "calls.c",
             "int eleven(void);\nint main(void) { return eleven(); }\n".into(),
+        ),
+        (
+            READS,
+            "#include <lean/lean.h>\nvoid lean_initialize_runtime_module(void);\nlean_object* initialize_Init(uint8_t);\n\
+             extern lean_object* l_Lean_Grind_instCommRingUInt8;\nint main(void) {\n  lean_initialize_runtime_module();\n  \
+             lean_dec(initialize_Init(1));\n  return l_Lean_Grind_instCommRingUInt8 ? 12 : 13;\n}\n"
+                .into(),
         ),
         ("script", "INPUT(eleven.o)\n".into()),
         ("args", "\"five.c\" -O1\n".into()),
@@ -170,7 +185,8 @@ pub(super) fn wrong(
 ) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(scratch);
     let stocks = super::reference_lake()?;
-    let commands = COMMANDS.iter().map(|c| ("leanc", *c));
+    let asked = |c: &&&str| cfg!(target_os = "linux") || !c.contains(READS);
+    let commands = COMMANDS.iter().filter(asked).map(|c| ("leanc", *c));
     let mut wrong = Vec::new();
     for (i, (tool, args)) in commands.chain([("lake", "build")]).enumerate() {
         let run = |lake: &Path, sysroot: &[(&str, &str)], whose: &str| {
@@ -179,7 +195,10 @@ pub(super) fn wrong(
                 "lake" => package(&d).map(|()| ".lake/build/bin"),
                 _ => directory(&d).map(|()| ""),
             }?;
-            does(&lake.with_file_name(tool), sysroot, args, &d, at)
+            let tool = lake.with_file_name(tool);
+            let toolchain = tool.parent().and_then(Path::parent).unwrap_or(&tool);
+            let lib = toolchain.join("lib/lean").display().to_string();
+            does(&tool, sysroot, &args.replace("{lib}", &lib), &d, at)
         };
         let (stock, _) = run(&stocks, &[], "stock")?;
         let (slean, says) = run(lake, &[sysroot], "slean")?;
