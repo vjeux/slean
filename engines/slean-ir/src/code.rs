@@ -204,9 +204,9 @@ pub const HERE: World = 1;
 pub struct SeenModule {
     pub name: FnId,
     /// What tells this version of the module from every other: where the environment read its data
-    /// and its IR declarations from, by the content of a pack or by the address of a persistent
-    /// object. `None` when either is neither (an address could then be another object's later).
-    pub version: Option<(usize, usize)>,
+    /// and its IR declarations from. `None` when either isn't known (an address could then be another
+    /// object's later).
+    pub version: Option<(ReadFrom, ReadFrom)>,
     /// The modules it imports, as its own data lists them.
     pub imports: std::sync::Arc<[FnId]>,
     /// Its names that are another module's in the environment ([`Taken`]).
@@ -219,13 +219,36 @@ pub struct SeenModule {
     pub shown: bool,
 }
 
+/// Where an environment read a part of a module from: what no other part has, now or later (spec 003 FR28).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ReadFrom {
+    /// A pack, by the number given to its content.
+    Pack(u64),
+    /// The persistent object at this address, which stays there.
+    Object(usize),
+    /// The module has none of it.
+    Nowhere,
+}
+
+impl ReadFrom {
+    /// Its two words in a world's key: which of these it is, and by what.
+    fn words(self) -> [u64; 2] {
+        match self {
+            ReadFrom::Nowhere => [0, 0],
+            ReadFrom::Pack(number) => [1, number],
+            ReadFrom::Object(addr) => [2, addr as u64],
+        }
+    }
+}
+
 /// spec 015 FR73: a name of an imported module that the environment gives to another one, imported
 /// before it, so that code naming it runs that module's declaration.
 #[derive(Clone, Copy, Debug)]
 pub struct Taken {
     /// Which of the module's names it is, the same in every environment that has the module in this
-    /// version (below 2^63).
-    pub name: u64,
+    /// version: one of its IR declarations' or of its constants', and its place among them.
+    pub ir: bool,
+    pub at: u32,
     /// The other module, by its place among those the environment imports.
     pub by: usize,
 }
@@ -248,8 +271,16 @@ struct MetWorlds {
 /// See [`MetWorlds::known`].
 const KNOWN_MAX: usize = 1 << 16;
 
+/// How many words a world's key begins with that say of the module what it is: its name, the library it is of, whether
+/// it's shown, and its version. Its imports come next, each a word, a world or one that is [`ABSENT`]; then its names
+/// that are [`TAKEN`], each with a world.
+const HEAD: usize = 7;
+
 /// In a world's key, an import that the environment does not have, with the import's name.
 const ABSENT: u64 = 1 << 32;
+
+/// In a world's key, a name that is another module's there ([`Taken`]).
+const TAKEN: u64 = 1 << 63;
 
 /// The hash of a world's key.
 fn key_hash(key: &[u64]) -> u64 {
@@ -303,8 +334,8 @@ impl MetWorlds {
             let (now, before) = (self.key(here)[i], self.key(then)[i]);
             let worlds = now < ABSENT && before < ABSENT;
             all = now == before
-                || i > 2 && now < ABSENT && before >> 32 == ABSENT >> 32
-                || i > 2 && worlds && self.has_all_of(now as World, before as World);
+                || i >= HEAD && now < ABSENT && before >> 32 == ABSENT >> 32
+                || i >= HEAD && worlds && self.has_all_of(now as World, before as World);
         }
         self.known.insert((here, then), all);
         all
@@ -380,10 +411,11 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
             let m = &modules[k];
             key.clear();
             let mut shared = m.version.is_some();
-            if let Some((a, b)) = m.version {
-                let runs = u64::from(m.library) << 32 | u64::from(m.shown) << 63;
-                let name = u64::from(m.name) | runs;
-                key.extend([name, a as u64, b as u64]);
+            if let Some((data, ir)) = m.version {
+                let runs = [m.name, m.library, m.shown.into()].map(u64::from);
+                let head: [[u64; 2]; 2] = [data.words(), ir.words()];
+                key.extend(runs.into_iter().chain(head.into_iter().flatten()));
+                debug_assert_eq!(key.len(), HEAD);
             }
             // An import listed after this module, whose world comes first.
             let mut before = None;
@@ -405,7 +437,8 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
                 match given[t.by] {
                     Some((w, of_all)) => {
                         shared &= of_all;
-                        key.extend([1 << 63 | t.name, u64::from(w)]);
+                        let name = u64::from(t.ir) << 32 | u64::from(t.at);
+                        key.extend([TAKEN | name, u64::from(w)]);
                     }
                     None if on_path[t.by] => shared = false,
                     None => before = Some(t.by),
@@ -456,7 +489,7 @@ mod worlds_tests {
     fn module(name: &str, version: usize, imports: &[&str]) -> SeenModule {
         SeenModule {
             name: id(name),
-            version: Some((version, version + 1)),
+            version: Some([version, version + 1].map(ReadFrom::Object).into()),
             imports: imports.iter().map(|i| id(i)).collect(),
             taken: Vec::new(),
             library: 0,
@@ -470,9 +503,14 @@ mod worlds_tests {
     #[test]
     fn a_module_whose_name_another_one_took_has_another_world() {
         let _regions = regions_test_lock();
-        let at = |x: usize, taken: &[u64]| {
+        let at = |x: usize, taken: &[u32]| {
             let mut p = module("TP", 20, &[]);
-            p.taken = taken.iter().map(|&name| Taken { name, by: 0 }).collect();
+            let name = |&at: &u32| Taken {
+                ir: false,
+                at,
+                by: 0,
+            };
+            p.taken = taken.iter().map(name).collect();
             worlds(&[
                 module("TX", x, &[]),
                 p,
@@ -490,6 +528,31 @@ mod worlds_tests {
             assert_ne!(other[1], taken[1], "another version, name, or one more");
             assert_ne!(other[2], taken[2]);
         }
+    }
+
+    /// spec 003 FR28: versions that a word of 64 bits had no room for are different ones: a pack's number and an address of
+    /// the same bits, and two numbers that differ in the highest bit; so are a library's number of 2^31 and more and a module
+    /// that is shown.
+    #[test]
+    fn what_a_world_is_of_has_a_word_of_its_own() {
+        let _regions = regions_test_lock();
+        let of = |from: ReadFrom, library, shown| {
+            let mut m = module("Word.A", 1, &[]);
+            m.version = Some((from, ReadFrom::Nowhere));
+            (m.library, m.shown) = (library, shown);
+            worlds(&[m])[0]
+        };
+        let high = 1 << 63;
+        let all = [
+            of(ReadFrom::Pack(5), 0, false),
+            of(ReadFrom::Pack(5 | high), 0, false),
+            of(ReadFrom::Object(5), 0, false),
+            of(ReadFrom::Object(11), 0, false),
+            of(ReadFrom::Pack(5), 1 << 31, false),
+            of(ReadFrom::Pack(5), 0, true),
+        ];
+        let distinct: std::collections::HashSet<World> = all.into_iter().collect();
+        assert_eq!(distinct.len(), all.len(), "{all:?}");
     }
 
     /// spec 015 FR77, spec 044 FR45: a module of a loaded library, or one run as the process's own native
@@ -646,7 +709,12 @@ mod worlds_tests {
         let [first, second] = [32, 40].map(|p| at(8, 16, Some(p), &as_they_are));
         assert!(!has_all_of(first[1], second[1]), "two versions of HP");
         let loaded = |all: &mut Vec<SeenModule>| all[1].library = 1;
-        let taken = |all: &mut Vec<SeenModule>| all[1].taken = vec![Taken { name: 7, by: 0 }];
+        let name = Taken {
+            ir: false,
+            at: 7,
+            by: 0,
+        };
+        let taken = |all: &mut Vec<SeenModule>| all[1].taken = vec![name];
         for other in [
             at(10, 16, Some(32), &as_they_are),
             at(8, 18, Some(32), &as_they_are),

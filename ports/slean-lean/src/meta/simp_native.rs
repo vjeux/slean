@@ -203,7 +203,7 @@ thread_local! {
 struct LeanTree<'a> {
     d: Obj,
     memo: &'a mut TreeMemo,
-    unknown_fvars: u32,
+    unknown_fvars: usize,
 }
 
 impl TrieSource<MetaCtx<'_>> for LeanTree<'_> {

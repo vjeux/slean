@@ -1314,7 +1314,7 @@ impl TableKey {
                 } else {
                     let i = self.next_idx;
                     self.next_idx += 1;
-                    let v = chk.st.mk_fvar(FVarId(TC_FVAR | i as u32));
+                    let v = chk.st.mk_fvar(crate::Vars::Key.nth(i as usize));
                     self.emap.insert(e, v);
                     v
                 }

@@ -29,7 +29,7 @@ use slean_kernel::walk::{self, Walk};
 use slean_leanobj::form::{Kept, Term, binder_info_obj};
 use slean_meta_arena::ctx::{FOREIGN_FVAR, ReduceCtx};
 use slean_meta_arena::form::{self, Quick};
-use slean_meta_arena::{Counted, Counts, Throw};
+use slean_meta_arena::{Counted, Counts, Throw, Vars};
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::Terms as _;
 use slean_term::{
@@ -1780,7 +1780,7 @@ fn decode_hint_key(
             Key::Const(n, a1.to_u64().unwrap_or(u64::MAX) as u32)
         }
         KeyView::Fvar { a1, .. } => {
-            let x = chk.st.mk_fvar(FVarId(1 << 29));
+            let x = chk.st.mk_fvar(Vars::Unknown.nth(0));
             Key::FVar(x, a1.to_u64().unwrap_or(u64::MAX) as u32)
         }
         KeyView::Lit { a0 } => match a0.view() {
@@ -3377,7 +3377,7 @@ pub(crate) struct ImportedMemo {
     /// of arguments before the alternatives and of these, the placeholder variables made so far, and
     /// their declaration.
     matcher_bodies: FxHashMap<(ExprId, usize, usize), std::rc::Rc<MatcherBody>>,
-    placeholders: u32,
+    placeholders: usize,
     placeholder_decl: Option<LocalDecl>,
     facts: FxHashMap<(NameId, bool), std::rc::Rc<ConstFacts>>,
     /// What the last questions left in Meta's `isDefEq` caches.
@@ -3943,14 +3943,14 @@ fn reduce_matcher_core(
             return Ok(Matched::Not);
         };
         let dom = chk.instantiate_rev(dom, &hs);
-        let k = chk.ctx.matcher_fvars.len() as u32;
+        let x = Vars::Alternative.nth(chk.ctx.matcher_fvars.len());
         chk.ctx.matcher_fvars.push(LocalDecl {
             name: n,
             ty: dom,
             value: None,
             bi,
         });
-        hs.push(chk.st.mk_fvar(FVarId(FOREIGN_FVAR | MATCHER_ALT_FVAR | k)));
+        hs.push(chk.st.mk_fvar(x));
         rest = body;
     }
     let app = chk.st.mk_apps(aux, &hs);
@@ -4194,11 +4194,11 @@ pub(crate) struct MatcherBody {
 
 /// First index of `reduce_matcher` alternative variables (disjoint from `Dec::fvar_objs` and
 /// [`PLACEHOLDER_FVAR`]).
-const MATCHER_ALT_FVAR: u32 = 1 << 28;
+const MATCHER_ALT_FVAR: u32 = Vars::Alternative.first() & !FOREIGN_FVAR;
 
 /// The first index of the placeholder variables ([`MatcherBody`]) among the foreign ones: far
 /// past any question's own.
-const PLACEHOLDER_FVAR: u32 = 1 << 29;
+const PLACEHOLDER_FVAR: u32 = Vars::Placeholder.first() & !FOREIGN_FVAR;
 
 /// [`MatcherBody`] of the matcher value `cval` (memoized by it for the overlay); `None` when the
 /// value is not a `fun` of `prefix + num_alts` binders.
@@ -4237,14 +4237,11 @@ fn matcher_body(
     let first = {
         let mut im = chk.ctx.imported.borrow_mut();
         let first = im.placeholders;
-        im.placeholders += num_alts as u32;
+        im.placeholders += num_alts;
         first
     };
-    let alts: Vec<ExprId> = (0..num_alts as u32)
-        .map(|i| {
-            chk.st
-                .mk_fvar(FVarId(FOREIGN_FVAR | PLACEHOLDER_FVAR | (first + i)))
-        })
+    let alts: Vec<ExprId> = (first..first + num_alts)
+        .map(|i| chk.st.mk_fvar(Vars::Placeholder.nth(i)))
         .collect();
     let mut lam = chk.instantiate_rev(e, &alts);
     for &(n, t, bi) in binders.iter().rev() {
@@ -7311,6 +7308,8 @@ struct Dec {
     /// The last number given to `lctx_epoch`.
     last_lctx_epoch: u32,
     /// How often a variable's declaration was read from another object than the one before.
+    ///
+    /// Also how many times those counters began again, whose numbers don't say then what they said.
     decl_changes: u64,
     /// The closures computed so far ([`FVarClosure::version`]).
     closure_versions: u64,
@@ -7380,15 +7379,19 @@ pub(crate) struct CollectedFVars {
 }
 
 impl CollectedFVars {
+    /// A number for the next question, and whether the numbers began again with it, every mark gone.
     #[inline]
-    pub(crate) fn next_question(&mut self) {
-        self.last = self.last.wrapping_add(1);
-        if self.last == 0 || self.last >= (u32::MAX >> 1) {
+    pub(crate) fn next_question(&mut self) -> bool {
+        self.last += 1;
+        // (a mark has one bit less for it)
+        let again = self.last > u32::MAX >> 1;
+        if again {
             self.marks.fill(0);
             self.decl_marks.fill(0);
             self.last = 1;
         }
         self.epoch = self.last;
+        again
     }
     #[inline]
     pub(crate) fn contains(&self, k: u32) -> bool {
@@ -7677,8 +7680,16 @@ impl Dec {
         if self.last_lctx_epoch == 0 {
             self.closure_checked.fill(0);
             self.last_lctx_epoch = 1;
+            self.decl_changes += 1;
         }
         self.lctx_epoch = self.last_lctx_epoch;
+    }
+
+    /// None of the variables' declarations is collected any more.
+    fn collect_anew(&mut self) {
+        if self.collected_fvars.next_question() {
+            self.decl_changes += 1;
+        }
     }
 
     /// What was found of the declarations of the local context they are read in, to come back to.
@@ -7704,7 +7715,7 @@ impl Dec {
                 self.lctx_epoch = m.checked;
             }
             _ => {
-                self.collected_fvars.next_question();
+                self.collect_anew();
                 self.next_lctx_epoch();
             }
         }
@@ -7760,7 +7771,7 @@ impl Dec {
         self.lassigned.clear();
         self.seen.next_question();
         self.seen_levels.next_question();
-        self.collected_fvars.next_question();
+        self.collect_anew();
         self.delayed.clear();
         self.delayed_assigns.clear();
     }
@@ -8440,7 +8451,7 @@ impl Dec {
         let k = match self.fvar_names.get(&n) {
             Some(&k) => k,
             None => {
-                let k = self.fvar_objs.len() as u32;
+                let k = Vars::Foreign.nth(self.fvar_objs.len()).0 & !FOREIGN_FVAR;
                 self.fvar_objs.push(fv.clone());
                 self.fvar_names.insert(n, k);
                 k

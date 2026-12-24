@@ -116,7 +116,7 @@ pub(crate) struct InstTree {
     /// Lean's tree: the root map is searched with the key encoded (Lean's hash map), decoded
     /// whole only for a star query.
     d: DiscrTree<lean_types::lean::meta::instances::InstanceEntry>,
-    unknown_fvars: u32,
+    unknown_fvars: usize,
     /// What earlier questions on this arena decoded of the same tree.
     memo: SynthMemo,
 }
@@ -164,7 +164,7 @@ slean_base::session_cache! {
 pub(super) fn decode_key(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     k: &ObjKey,
-    unknown_fvars: &mut u32,
+    unknown_fvars: &mut usize,
 ) -> Key {
     match k.view() {
         KeyView::Const { a0, a1 } => {
@@ -184,7 +184,8 @@ pub(super) fn decode_key(
                 None => {
                     // A free variable the question does not have: a key no term of it gives.
                     *unknown_fvars += 1;
-                    chk.st.mk_fvar(FVarId((1 << 29) | *unknown_fvars))
+                    chk.st
+                        .mk_fvar(slean_meta_arena::Vars::Unknown.nth(*unknown_fvars))
                 }
             };
             Key::FVar(id, arity)

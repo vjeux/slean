@@ -27,8 +27,8 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
 use slean_ir::abi::{self, Obj};
 use slean_ir::code::{
-    ALONE, ByAddr, ByImports, Code, FnId, FxMap, HERE, Scope, SeenModule, World, intern, intern_in,
-    name_of, scoped,
+    ALONE, ByAddr, ByImports, Code, FnId, FxMap, HERE, ReadFrom, Scope, SeenModule, World, intern,
+    intern_in, name_of, scoped,
 };
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::interp::{
@@ -290,14 +290,15 @@ type ReadModule<'a> = (
 );
 
 /// spec 015 FR73: for each module (`None`: one the environment lacks a part of), its version and the
-/// modules it imports. Its version is where its data and its IR declarations were read from: the
-/// number given to the content of a pack ([`slean_lean::env::pack_read::pack_numbers`]: odd here, as
-/// no address is), else the address of the persistent object itself. `None`, and no imports, when
-/// either is not known.
+/// modules it imports. Its version is where its data and its IR declarations were read from: a pack, by
+/// the number given to its content ([`slean_lean::env::pack_read::pack_numbers`]), else the persistent
+/// object itself. `None`, and no imports, when either is not known.
 ///
 /// Every thread's first lookups in the environment of a new import come here, beside imports that
 /// add to the tables read: no lock is held while another is taken.
-fn seen_versions(modules: &[Option<ReadModule<'_>>]) -> Vec<(Option<(usize, usize)>, Arc<[FnId]>)> {
+fn seen_versions(
+    modules: &[Option<ReadModule<'_>>],
+) -> Vec<(Option<(ReadFrom, ReadFrom)>, Arc<[FnId]>)> {
     use lean_types::lean::environment::ModuleDataApi as _;
     use lean_types::lean::setup::ImportApi as _;
     // What a module's data lists as its imports, by the data's address.
@@ -310,16 +311,17 @@ fn seen_versions(modules: &[Option<ReadModule<'_>>]) -> Vec<(Option<(usize, usiz
         .collect();
     let packs = slean_lean::env::pack_read::pack_numbers(&objects);
     let mut read_from = objects.iter().zip(packs).map(|(o, pack)| match pack {
-        Some(n) => Some((n as usize) << 1 | 1),
-        None => is_persistent(o).then(|| o.addr()),
+        Some(n) => Some(ReadFrom::Pack(n)),
+        None => is_persistent(o).then(|| ReadFrom::Object(o.addr())),
     });
-    let versions: Vec<Option<(usize, usize)>> = modules
+    let versions: Vec<Option<(ReadFrom, ReadFrom)>> = modules
         .iter()
         .map(|m| {
             let (_, decls) = m.as_ref()?;
             let (data, ir) = (read_from.next()?, read_from.next()?);
             // (an array of no declarations made by the import)
-            Some((data?, ir.or_else(|| decls.is_empty().then_some(0))?))
+            let none = || decls.is_empty().then_some(ReadFrom::Nowhere);
+            Some((data?, ir.or_else(none)?))
         })
         .collect();
     let known: Vec<Option<Arc<[FnId]>>> = {
@@ -1160,13 +1162,11 @@ impl<O: Objects> LeanEnv<O> {
             })
             .collect();
         for t in slean_lean::env::environment::names_taken(env).iter() {
-            // (one of the module's names, by its place in the data or the IR this version of it is)
-            let name = u64::from(t.ir) << 32 | u64::from(t.at);
-            let by = t.by as usize;
+            let (ir, at, by) = (t.ir, t.at, t.by as usize);
             if by < modules.len()
                 && let Some(m) = modules.get_mut(t.module as usize)
             {
-                m.taken.push(slean_ir::code::Taken { name, by });
+                m.taken.push(slean_ir::code::Taken { ir, at, by });
             }
         }
         modules

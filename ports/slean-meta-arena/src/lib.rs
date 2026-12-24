@@ -475,8 +475,69 @@ impl NatHeads {
     }
 }
 
-/// The bit of a checker's own free variable's code in a local context ([`MVarDecl::lctx`]).
+/// The bit of a checker's own free variable's code in a local context ([`MVarDecl::lctx`]). ([`Vars::Key`]'s numbers have
+/// it too, but no local context declares one of those.)
 pub const LOCAL_FVAR: u32 = 1 << 30;
+
+/// spec 003 FR28: the kinds of free variables that the engine's terms have. Each has numbers of its own, and one more
+/// variable than those is an end, not a variable of another kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Vars {
+    /// The checker's own, by their place in its context.
+    Own,
+    /// A variable that a key of Lean's has and no term of the question's.
+    Unknown,
+    /// The `_tc.<i>` of a type class query's key.
+    Key,
+    /// Those that a local context of Lean's declares, by the host's numbers ([`ReduceCtx::FOREIGN_FVARS`]).
+    Foreign,
+    /// Those that stand for a matcher's alternatives while it is reduced.
+    Alternative,
+    /// The same, in a matcher's value that is kept with them.
+    Placeholder,
+}
+
+impl Vars {
+    /// The first number of this kind.
+    pub const fn first(self) -> u32 {
+        match self {
+            Vars::Own => 0,
+            Vars::Unknown => synth::WILD_FVAR + 1,
+            Vars::Key => synth::TC_FVAR,
+            Vars::Foreign => ctx::FOREIGN_FVAR,
+            Vars::Alternative => ctx::FOREIGN_FVAR | 1 << 28,
+            Vars::Placeholder => ctx::FOREIGN_FVAR | 1 << 29,
+        }
+    }
+
+    /// How many there are of it.
+    const fn room(self) -> u32 {
+        match self {
+            // (the number after them is `synth::WILD_FVAR`)
+            Vars::Own => synth::WILD_FVAR,
+            Vars::Unknown | Vars::Placeholder => 1 << 29,
+            Vars::Key => 1 << 30,
+            Vars::Foreign | Vars::Alternative => 1 << 28,
+        }
+    }
+
+    /// The variable `n` of this kind.
+    #[inline]
+    pub fn nth(self, n: usize) -> slean_term::FVarId {
+        match slean_term::number(n, self.room()) {
+            Some(n) => slean_term::FVarId(self.first() | n),
+            None => self.none_left(),
+        }
+    }
+
+    #[cold]
+    fn none_left(self) -> ! {
+        panic!(
+            "more than {} free variables of one kind ({self:?})",
+            self.room()
+        )
+    }
+}
 
 /// `Meta.throwIsDefEqStuck` ([`Stop::Stuck`]).
 pub fn throw_stuck<T>() -> R<T> {
@@ -2908,6 +2969,30 @@ pub fn default_synth_pending<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 003 FR28: no two kinds of variables have a number in common, nor has any the wildcard's, and one more than there
+    /// are numbers for is refused; a code of a local context tells the checker's own from the others.
+    #[test]
+    fn each_kind_of_variable_has_numbers_of_its_own() {
+        use Vars::*;
+        let mut last = None;
+        for kind in [Own, Unknown, Key, Foreign, Alternative, Placeholder] {
+            let (first, room) = (kind.first(), kind.room());
+            assert!(last.is_none_or(|l| l < first), "{kind:?}");
+            assert_eq!(kind.nth(0).0, first);
+            last = Some(kind.nth(room as usize - 1).0);
+            assert_eq!(last, Some(first + (room - 1)), "{kind:?}");
+            for n in [room as usize, 1 << 32, usize::MAX] {
+                assert!(
+                    std::panic::catch_unwind(|| kind.nth(n)).is_err(),
+                    "{kind:?} {n}"
+                );
+            }
+        }
+        let own = Own.nth(Own.room() as usize - 1).0;
+        assert_eq!((own + 1, own + 2), (synth::WILD_FVAR, Unknown.first()));
+        assert!(own < LOCAL_FVAR && last.is_some_and(|l| l & !ctx::FOREIGN_FVAR < LOCAL_FVAR));
+    }
 
     /// spec 023 FR83: a global candidate's universe metavariables take their names when
     /// `getInstances` finds it, in v4.36's order, and are made under those names, at that depth,

@@ -261,13 +261,13 @@ enum Vals {
 
 /// A run of a map's entries, in import order: a module's names (an `Array Name`), what they map to,
 /// whether its objects are counted (FR8: the map takes a reference on those only), their
-/// `Name.hash`es, and its place (its module's index, in the high half of an entry's position).
+/// `Name.hash`es, and its place (its module's index, by which an entry's position begins).
 struct Source<'a> {
     names: usize,
     vals: Vals,
     counted: bool,
     hashes: &'a [u64],
-    module: u64,
+    module: usize,
     /// The names are the module's IR declarations' (`extraConstNames`), not its constants'.
     ir: bool,
 }
@@ -290,11 +290,15 @@ impl Source<'_> {
     }
 }
 
+/// Where a name of an import's is: its module, by its index, and its place among that module's of its kind. In the order of
+/// the import.
+type Pos = (usize, usize);
+
 /// An entry whose key was already in the map when it came, for the private and public maps'
 /// `subsumesInfo` rule ([`resolve`]) and the names two modules have ([`taken`]): its position, the
 /// cell holding the key, and the entry.
 struct Dup {
-    pos: u64,
+    pos: Pos,
     cell: usize,
     key: usize,
     val: usize,
@@ -369,11 +373,12 @@ unsafe fn taken(mut dups: Vec<Dup>, names: &[usize], hashes: &[Vec<u64>]) -> Vec
                         g == h && name_eq(lean_array_get_core(names[by] as Obj, i), key)
                     })
                 };
-                (d.ir || !constant_there()).then_some(Taken {
-                    module: (d.pos >> 32) as u32,
+                let number = |i: usize| u32::try_from(i).expect("below 2^32");
+                (d.ir || !constant_there()).then(|| Taken {
+                    module: number(d.pos.0),
                     ir: d.ir,
-                    at: d.pos as u32,
-                    by: by as u32,
+                    at: number(d.pos.1),
+                    by: number(by),
                 })
             }
         })
@@ -471,7 +476,7 @@ unsafe fn fill(
                 Some(cell) if matches!(s.vals, Vals::Module(m) if lean_unbox(lean_ctor_get(cell, 1)) == m) =>
                     {}
                 Some(cell) => dups.push(Dup {
-                    pos: s.module << 32 | i as u64,
+                    pos: (s.module, i),
                     cell: cell as usize,
                     key: k as usize,
                     val: v as usize,
@@ -535,10 +540,10 @@ unsafe fn fill(
 /// The sources are live; `n` is a live `Name`.
 unsafe fn first_pos(
     sources: &[Source<'_>],
-    memo: &mut slean_base::hash::table::FxHashMap<u64, Vec<(usize, Option<u64>)>>,
+    memo: &mut slean_base::hash::table::FxHashMap<u64, Vec<(usize, Option<Pos>)>>,
     n: Obj,
     h: u64,
-) -> Option<u64> {
+) -> Option<Pos> {
     // SAFETY: the function's contract.
     unsafe {
         if let Some(seen) = memo.get(&h) {
@@ -551,7 +556,7 @@ unsafe fn first_pos(
         let p = sources.iter().find_map(|s| {
             (0..s.hashes.len())
                 .find(|&i| s.hashes[i] == h && name_eq(s.entry(i).0, n))
-                .map(|i| s.module << 32 | i as u64)
+                .map(|i| (s.module, i))
         });
         memo.entry(h).or_default().push((n as usize, p));
         p
@@ -599,7 +604,7 @@ unsafe fn resolve(
                 lean_dec(k0);
                 lean_dec(v0);
             } else if errors && !subsumes(&mut get, &mut eqv, prev, d.val as Obj) {
-                return Err(((d.pos >> 32) as usize, d.key));
+                return Err((d.pos.0, d.key));
             }
         }
         Ok(())
@@ -851,7 +856,7 @@ pub unsafe fn build_maps(
                 vals: Vals::Array(consts(d as Obj) as usize),
                 counted: counted(d),
                 hashes: hs,
-                module: mi as u64,
+                module: mi,
                 ir: false,
             })
             .collect();
@@ -862,7 +867,7 @@ pub unsafe fn build_maps(
                 vals: Vals::Module(mi),
                 counted: counted(d),
                 hashes: hs,
-                module: mi as u64,
+                module: mi,
                 ir: false,
             });
             if let (Some(&x), Some(xs)) = (extra.get(mi), extra_hashes.get(mi))
@@ -873,7 +878,7 @@ pub unsafe fn build_maps(
                     vals: Vals::Module(mi),
                     counted: counted(x),
                     hashes: xs,
-                    module: mi as u64,
+                    module: mi,
                     ir: true,
                 });
             }
@@ -889,7 +894,7 @@ pub unsafe fn build_maps(
                     vals: Vals::Array(consts(d as Obj) as usize),
                     counted: counted(d),
                     hashes: hs,
-                    module: j as u64,
+                    module: j,
                     ir: false,
                 })
                 .collect(),
