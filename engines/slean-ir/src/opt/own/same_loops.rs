@@ -354,8 +354,7 @@ impl<'a> Both<'a> {
         ys.len() == zs.len() && ys.iter().zip(zs).all(|(y, z)| self.arg_is(s, y, z))
     }
 
-    /// Whether both compute the same. Compared besides what the proof's version does: which element of an array
-    /// is read, a constructor's name, the types.
+    /// Whether both compute the same. Compared besides what the proof's version does: a constructor's name, the types.
     fn same_expr(&self, s: &Two, e: &Expr, f: &Expr) -> bool {
         match (e, f) {
             (Expr::Ctor(c, ys), Expr::Ctor(d, zs)) => c == d && self.args_are(s, ys, zs),

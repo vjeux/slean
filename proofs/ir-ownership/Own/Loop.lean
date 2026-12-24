@@ -172,7 +172,7 @@ def sameExpr (c : Both) (s : Two) : Expr → Expr → Bool
     | some (.ref r) => !s.wait.contains (r, i)
     | _ => false)
   -- (what stands for an element is never counted: what waits for the object could not be told from that)
-  | .elem d x, .elem d' x' => s.argIs d d' && s.isIt x x' && neverCounted s.p d
+  | .elem d x i, .elem d' x' i' => s.argIs d d' && s.isIt x x' && s.argIs i i' && neverCounted s.p d
   | .scalar k x, .scalar k' u => k == k' && s.isIt x u
   | .const f, .const f' => f == f'
   | .interp f, .interp f' => f == f'

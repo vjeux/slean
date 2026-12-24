@@ -39,8 +39,8 @@ def expr (r : Around) (t : String) : IrOwnership.Expr → Option Expr
   -- a read of an array's element, which it does not count, or of what stands for one the array has not: Lean's, a C
   -- function, and none of the user's of that name
   | .fap f ys => match (if r.c f then f else ""), ys with
-    | "Array.getInternalBorrowed", [_, .var x, _, _] | "Array.ugetBorrowed", [_, .var x, _, _] => some (.elem .erased x)
-    | "Array.get!InternalBorrowed", [_, d, .var x, _] => some (.elem (arg d) x)
+    | "Array.getInternalBorrowed", [_, .var x, i, _] | "Array.ugetBorrowed", [_, .var x, i, _] => some (.elem .erased x (arg i))
+    | "Array.get!InternalBorrowed", [_, d, .var x, i] => some (.elem (arg d) x (arg i))
     | _, _ => some (.call f (ys.map arg))
   | .pap f ys => some (.pap f (ys.map arg))
   | .ap f ys => some (.ap f (ys.map arg))

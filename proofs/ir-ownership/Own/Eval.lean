@@ -55,8 +55,8 @@ theorem no_ptr {obj : IsObj} {v} (h : obj = false) (hobj : isPtr v = true → ob
 
 /-- What the checker says yes to of an array's element read: the array is there, with all its fields; and what stands for an
 element it has not is a number or persistent, or an object that may be counted. -/
-theorem elem_read (h : Sat P H F top W [] α e p) {sigs find obj d x a w} (hx : e x = .ptr a)
-    (hq : expr sigs find p obj (.elem d x) = .ok (q, w)) :
+theorem elem_read (h : Sat P H F top W [] α e p) {sigs find obj d x i a w} (hx : e x = .ptr a)
+    (hq : expr sigs find p obj (.elem d x i) = .ok (q, w)) :
     ∃ s p2 F1 wd, p.arg d = .ok wd ∧ Sat P H F1 top W [] α e p2 ∧ Adv W H F H F1 ∧ NoDeps p2 ∧ Alive p2 s ∧ α s = .ptr a ∧
       p2.objs.length = p.objs.length ∧ (p2.get s).opened = false ∧
       (fixed p wd = true → ∀ b, e.arg d = .ptr b → ∃ c, H b = some c ∧ c.count = 0) ∧
@@ -180,7 +180,7 @@ theorem elem_else (s2 : Sat P H F top W [] α e p) (hd : NoDeps p) {f : Bool} {v
         rw [hnu] at this; cases this
 
 /-- What evaluating anything but a call or a read of an array's element does, when the checker says yes. -/
-theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDeps p) (hel : ∀ d x, ex ≠ .elem d x)
+theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDeps p) (hel : ∀ d x i, ex ≠ .elem d x i)
     (hq : expr sigs find p obj ex = .ok (q, w)) {r} (hr : Eval P H e ex r) :
     r ≠ .bad ∧ ∀ H' v, r = .ok H' v → (isPtr v = true → obj = true) →
       ∃ F' top' α', Sat P H' F' top' W [] α' e q ∧ Adv W H F H' F' ∧ VRel H' α' q.objs.length w v ∧ Grows α p α' q := by
@@ -401,7 +401,7 @@ theorem eval_ok' {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDe
     · cases hq
   | projNone => exact ⟨by simp, fun _ _ he => by cases he⟩
   | projImm => exact ⟨by simp, fun _ _ he => by cases he⟩
-  | elem | elemElse | elemElseDead | elemDead | elemImm => exact absurd rfl (hel _ _)
+  | elem | elemElse | elemElseDead | elemDead | elemImm => exact absurd rfl (hel _ _ _)
   | scalar hx hc =>
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
@@ -577,25 +577,25 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     r ≠ .bad ∧ ∀ H' v, r = .ok H' v → (isPtr v = true → obj = true) →
       ∃ F' top' α', ∃ L : Nat → Nat, Sat P H' F' top' ⟨fun a => W.rest a + L a, W.priv⟩ [] α' e q ∧ Adv W H F H' F' ∧
         VRel H' α' q.objs.length w v ∧ Grows α p α' q := by
-  by_cases hel : ∀ d x, ex ≠ .elem d x
+  by_cases hel : ∀ d x i, ex ≠ .elem d x i
   · obtain ⟨h1, h2⟩ := eval_ok' h hd hel hq hr
     refine ⟨h1, fun H' v e ho => ?_⟩
     obtain ⟨F', top', α', h3⟩ := h2 H' v e ho
     exact ⟨F', top', α', fun _ => 0, h3⟩
-  obtain ⟨d, x, rfl⟩ : ∃ d x, ex = .elem d x := by
+  obtain ⟨d, x, i, rfl⟩ : ∃ d x i, ex = .elem d x i := by
     cases ex with
-    | elem d x => exact ⟨d, x, rfl⟩
-    | _ => exact absurd (by intro _ _ h; cases h) hel
+    | elem d x i => exact ⟨d, x, i, rfl⟩
+    | _ => exact absurd (by intro _ _ _ h; cases h) hel
   cases hr with
-  | @elem _ _ a c v hx hc hv =>
+  | @elem _ _ _ a c n v hx hc hi hv =>
     refine ⟨by simp, fun H' v' he hobj => ?_⟩
     cases he
     obtain ⟨s, p2, F1, wd, _, s2, a1, hd2, hal, hs, hlen, _, _, _, h3⟩ := elem_read h hx hq
     rcases h3 with ⟨h3, h4, h5⟩ | ⟨o, h4, h5, ho⟩ <;> subst h4 <;> subst h5
     · exact ⟨F1, top, α, fun _ => 0, s2, a1, no_ptr h3 hobj, .len hlen⟩
-    · exact ⟨F1, top, _, fun _ => 0, elem_ok s2 hd2 hal hs hc hv (ho.imp_left (·.imp_right (·.imp_left (·.2)))), a1,
+    · exact ⟨F1, top, _, fun _ => 0, elem_ok s2 hd2 hal hs hc (List.mem_of_getElem? hv) (ho.imp_left (·.imp_right (·.imp_left (·.2)))), a1,
         by simp [VRel], .push hlen⟩
-  | @elemElse _ _ a c H1 hx hc hv =>
+  | @elemElse _ _ _ a c H1 hx hc hi hv =>
     refine ⟨by simp, fun H' v' he hobj => ?_⟩
     cases he
     obtain ⟨s, p2, F1, wd, _, s2, a1, hd2, hal, hs, hlen, _, hfix, hnot, h3⟩ := elem_read h hx hq
@@ -613,12 +613,12 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
       · exact .inr (.inl h6)
       · exact .inr (.inl h6)
       · exact .inr (.inr h6)
-  | @elemElseDead _ _ a c hx hc hv =>
+  | @elemElseDead _ _ _ a c hx hc hi hv =>
     exfalso
     obtain ⟨s, p2, F1, wd, _, s2, _, hd2, _, _, _, _, hfix, hnot, _⟩ := elem_read h hx hq
     obtain ⟨H2, L, h4, _⟩ := elem_else s2 hd2 hfix hnot
     rw [hv] at h4; cases h4
-  | @elemDead _ _ a hx hc =>
+  | @elemDead _ _ _ a hx hc =>
     exfalso
     obtain ⟨s, p2, F1, wd, _, s2, _, _, hal, hs, _⟩ := elem_read h hx hq
     obtain ⟨c, hc'⟩ := s2.live hal hs

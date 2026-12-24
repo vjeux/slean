@@ -33,9 +33,9 @@ inductive Expr where
   is a tagged scalar. -/
   | reuse (x : Nat) (tag : Kind) (ys : List Arg)
   | proj (i x : Nat)
-  /-- Some field of `x`, not said which: an array's element; or `d`, which stands for one it has not. Neither is counted
-  for the function. -/
-  | elem (d : Arg) (x : Nat)
+  /-- The element of the array `x` whose index is `i`; or `d`, which stands for one it has not, where `i` is past its end.
+  Neither is counted for the function. -/
+  | elem (d : Arg) (x : Nat) (i : Arg)
   /-- The number at place `k` of `x` (`uproj`, `sproj`); of a boxed number, or of a small one, itself (`unbox`,
   `k = 0`). -/
   | scalar (k x : Nat)
@@ -199,13 +199,16 @@ inductive Eval (P : Prog) : Heap → Env → Expr → Out → Prop where
   | projNone {H e i x a c} : e x = .ptr a → H a = some c → c.fields[i]? = none →
       Eval P H e (.proj i x) .confused
   | projImm {H e i x n} : e x = .imm n → Eval P H e (.proj i x) .confused
-  | elem {H e d x a c v} : e x = .ptr a → H a = some c → v ∈ c.fields → Eval P H e (.elem d x) (.ok H v)
-  /-- `lean_array_get_borrowed` counts what it gives instead, for nobody. -/
-  | elemElse {H e d x a c H'} : e x = .ptr a → H a = some c → oneMore H (e.arg d) = some H' →
-      Eval P H e (.elem d x) (.ok H' (e.arg d))
-  | elemElseDead {H e d x a c} : e x = .ptr a → H a = some c → oneMore H (e.arg d) = none → Eval P H e (.elem d x) .bad
-  | elemDead {H e d x a} : e x = .ptr a → H a = none → Eval P H e (.elem d x) .bad
-  | elemImm {H e d x n} : e x = .imm n → Eval P H e (.elem d x) .confused
+  | elem {H e d x i a c n v} : e x = .ptr a → H a = some c → e.arg i = .imm n → c.fields[n]? = some v →
+      Eval P H e (.elem d x i) (.ok H v)
+  /-- Past the end (an index too big for a tagged number is past every array's), `lean_array_get_borrowed` gives what
+  stands for an element, and counts it, for nobody. -/
+  | elemElse {H e d x i a c H'} : e x = .ptr a → H a = some c → (∀ n, e.arg i = .imm n → c.fields[n]? = none) →
+      oneMore H (e.arg d) = some H' → Eval P H e (.elem d x i) (.ok H' (e.arg d))
+  | elemElseDead {H e d x i a c} : e x = .ptr a → H a = some c → (∀ n, e.arg i = .imm n → c.fields[n]? = none) →
+      oneMore H (e.arg d) = none → Eval P H e (.elem d x i) .bad
+  | elemDead {H e d x i a} : e x = .ptr a → H a = none → Eval P H e (.elem d x i) .bad
+  | elemImm {H e d x i n} : e x = .imm n → Eval P H e (.elem d x i) .confused
   | scalar {H e k x a c} : e x = .ptr a → H a = some c → Eval P H e (.scalar k x) (.ok H (.imm (c.nums k)))
   | scalarImm {H e x n} : e x = .imm n → Eval P H e (.scalar 0 x) (.ok H (.imm n))
   | scalarNone {H e k x n} : e x = .imm n → Eval P H e (.scalar (k + 1) x) .confused

@@ -26,7 +26,7 @@ theorem Made.waits {Hv Hv1 H' H1' : Heap} {wait} (h : Made Hv Hv1 H' H1') (hw : 
 
 theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {ex ex' r'}
     (h : sameExpr c s ex ex' = true) (hcall : ∀ f ys, ex ≠ .call f ys)
-    (hel : ∀ d x a, ex = .elem d x → e x = .ptr a → (∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a) ∧
+    (hel : ∀ d x i a, ex = .elem d x i → e x = .ptr a → (∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a) ∧
       ∀ b, e.arg d = .ptr b → ∃ k, Hv b = some k ∧ k.count = 0)
     (hpr : ∀ i x a, ex = .proj i x → e x = .ptr a → ∀ r, (r, i) ∈ s.wait → α r ≠ .ptr a)
     (hx : Eval Q H' e' ex' r') :
@@ -92,27 +92,35 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
         rw [List.getElem?_eq_none_iff] at hv ⊢; omega
       exact ⟨(by simp), fun _ => .projNone hx h2 h5, (by simp)⟩
     | projImm hx => rw [hu] at hx; exact ⟨(by simp), fun _ => .projImm hx, (by simp)⟩
-  | elem d x =>
+  | elem d x i =>
     cases ex' <;> simp only [sameExpr, Bool.and_eq_true, Bool.false_eq_true] at h
-    have hu := it h.1.2
-    have hd := argIs_ok hr.sat hr.names h.1.1
+    have hu := it h.1.1.2
+    have hd := argIs_ok hr.sat hr.names h.1.1.1
+    -- (both read the element at one index)
+    have hix := argIs_ok hr.sat hr.names h.1.2
     cases hx with
-    | @elem _ _ a c' v hx hc hv =>
+    | @elem _ _ _ a c' n v hx hc hi hv =>
       rw [hu] at hx
-      have h1 := hr.waits.same (hel d x a rfl hx).1
+      rw [hix] at hi
+      have h1 := hr.waits.same (hel d x i a rfl hx).1
       rw [hc] at h1
-      exact ⟨(by simp), (by simp), same (.elem hx h1.symm hv) (.elem (c := { c' with count := if c'.count = 0 then 0 else c'.count + dueAt α s.due a }) hx
-        (by rw [hH]; exact raise_some h1.symm) hv)⟩
-    | @elemElse _ _ a c' H1 hx hc hv =>
+      exact ⟨(by simp), (by simp), same (.elem hx h1.symm hi hv) (.elem (c := { c' with count := if c'.count = 0 then 0 else c'.count + dueAt α s.due a }) hx
+        (by rw [hH]; exact raise_some h1.symm) hi hv)⟩
+    | @elemElse _ _ _ a c' H1 hx hc hi hv =>
       rw [hu] at hx
       rw [hd] at hv ⊢
-      obtain ⟨c, h2, h3, _⟩ := hsome hc
+      rw [hix] at hi
+      obtain ⟨c, h2, h3, _, hlen, _⟩ := hsome hc
+      -- (past the end of the one is past the other's: they have as many fields)
+      have hi' : ∀ n, e.arg i = .imm n → c.fields[n]? = none := fun n hn => by
+        have := hi n hn
+        rw [List.getElem?_eq_none_iff] at this ⊢; omega
       -- (what stands for an element is never counted)
       have h4 : H1 = H' ∧ oneMore Hv (e.arg d) = some Hv ∧ oneMore H (e.arg d) = some H := by
         cases h5 : e.arg d with
         | imm n => rw [h5] at hv; cases hv; exact ⟨rfl, rfl, rfl⟩
         | ptr b =>
-          obtain ⟨k, hk, h0⟩ := (hel d x a rfl hx).2 b h5
+          obtain ⟨k, hk, h0⟩ := (hel d x i a rfl hx).2 b h5
           rw [h5] at hv; simp only [oneMore, Option.map_eq_some_iff] at hv
           obtain ⟨k', hk', hv⟩ := hv
           obtain ⟨k1, h6, h7, h8, _⟩ := hsome hk'
@@ -121,12 +129,16 @@ theorem eval_same (hw : SameWorld P Q) (hr : Rel P s H Hv H' e e' F top W α) {c
           rw [ite_eq_left h9] at hv
           exact ⟨hv.symm, by simp [oneMore, hk, h0], by simp [oneMore, h7, h0]⟩
       obtain ⟨rfl, h5, h6⟩ := h4
-      exact ⟨(by simp), (by simp), same (.elemElse hx h2 h5) (.elemElse hx h3 h6)⟩
-    | @elemElseDead _ _ a c' hx hc hv =>
+      exact ⟨(by simp), (by simp), same (.elemElse hx h2 hi' h5) (.elemElse hx h3 hi' h6)⟩
+    | @elemElseDead _ _ _ a c' hx hc hi hv =>
       rw [hu] at hx
       rw [hd] at hv
-      obtain ⟨c, h2, _⟩ := hsome hc
-      refine ⟨fun _ => .elemElseDead hx h2 ?_, (by simp), (by simp)⟩
+      rw [hix] at hi
+      obtain ⟨c, h2, _, _, hlen, _⟩ := hsome hc
+      have hi' : ∀ n, e.arg i = .imm n → c.fields[n]? = none := fun n hn => by
+        have := hi n hn
+        rw [List.getElem?_eq_none_iff] at this ⊢; omega
+      refine ⟨fun _ => .elemElseDead hx h2 hi' ?_, (by simp), (by simp)⟩
       cases h5 : e.arg d with
       | imm n => rw [h5] at hv; cases hv
       | ptr b =>
@@ -333,7 +345,7 @@ theorem neverCounted_tidy {p : St} {d w} (h : neverCounted p d = true) (hw : (ti
 
 /-- What an array's element is read of, no store into waits; and what stands for one it has not is never counted. -/
 theorem elem_apart (hr : Rel P s H Hv H' e e' F top W α) {c : Both} {x o d y q s1} (h0 : neverCounted s.p d = true)
-    (h1 : step c.sigs findSig s.p (.vdecl x o (.elem d y)) = .ok q) (h2 : s.settled.after (nameNumber q x) = .ok s1)
+    {i} (h1 : step c.sigs findSig s.p (.vdecl x o (.elem d y i)) = .ok q) (h2 : s.settled.after (nameNumber q x) = .ok s1)
     {a} (ha : e y = .ptr a) : (∀ r i, (r, i) ∈ s.wait → α r ≠ .ptr a) ∧
       ∀ b, e.arg d = .ptr b → ∃ k, Hv b = some k ∧ k.count = 0 := by
   simp only [step] at h1
@@ -403,7 +415,7 @@ theorem sameLet (hw : SameWorld P Q) (hr : RelX P s H H' e e') {c : Both} {x o e
   obtain ⟨q, w, s1, h1, h2, h3, h4, h5, h6⟩ := sameStep_let h
   have hr2 := settled_ok hr
   obtain ⟨k1, k2, k3⟩ := eval_same hw hr2 (settled_expr h1) hcall
-    (fun d y a he ha => by
+    (fun d y i a he ha => by
       subst he
       cases ex' <;> simp only [sameExpr, Bool.and_eq_true, Bool.false_eq_true] at h1
       rw [settled_wait]

@@ -449,19 +449,18 @@ pub(super) fn damaged_loop(
     };
     from(&mut out, old, new.state());
     say(&mut out, "nothing", old, new.decl(), new.state());
-    let is_element = |f: &Name| sigs(f).is_some_and(|s| s.element.is_some());
     // (which of them, so that no more than `some` are left)
     let step = |copies: usize, some: usize| copies.div_ceil(some).max(1);
     // (of a long function some)
     let mut room = DAMAGE;
-    let copies = super::damage::loop_copies(now, &is_element);
+    let copies = super::damage::loop_copies(now);
     let some = (room / written(new.decl()).len()).max(8);
     for (what, b) in copies.iter().step_by(step(copies.len(), some)) {
         say(&mut out, what, old, &with(new.decl(), b), new.state());
     }
     room /= 2;
     let some = (room / (written(new.decl()).len() + written(old).len())).max(4);
-    let copies = super::damage::loop_copies(was, &is_element);
+    let copies = super::damage::loop_copies(was);
     for (what, b) in copies.iter().step_by(step(copies.len(), some)) {
         let old = with(old, b);
         from(&mut out, &old, new.state());

@@ -131,18 +131,16 @@ fn last_use(i: &mut Instr) -> Option<&mut VarId> {
 }
 
 /// What stands for a part of a function in its damaged copies.
-struct Others<'a> {
+struct Others {
     /// Its variables, in order.
     vars: Vec<(VarId, IrType)>,
     /// Its constants.
     constants: Vec<VarId>,
     /// The functions it calls, and with how many arguments.
     called: Vec<(Name, usize)>,
-    /// Whether a function reads an element of an array without counting it.
-    is_element: &'a dyn Fn(&Name) -> bool,
 }
 
-impl Others<'_> {
+impl Others {
     fn body(&mut self, b: &FnBody) {
         for i in &b.instrs {
             match i {
@@ -208,13 +206,12 @@ fn another_type(t: &IrType) -> IrType {
     }
 }
 
-/// `b` with one thing changed, everywhere there is one, and what it was; `is_element` as in [`Others`].
-pub(super) fn loop_copies(b: &FnBody, is_element: &dyn Fn(&Name) -> bool) -> Vec<(String, FnBody)> {
+/// `b` with one thing changed, everywhere there is one, and what it was.
+pub(super) fn loop_copies(b: &FnBody) -> Vec<(String, FnBody)> {
     let mut others = Others {
         vars: Vec::new(),
         constants: Vec::new(),
         called: Vec::new(),
-        is_element,
     };
     others.body(b);
     let mut out = Vec::new();
@@ -274,8 +271,6 @@ fn called_too(b: &FnBody, x: VarId, y: VarId) -> FnBody {
 
 fn in_loop(b: &FnBody, others: &Others, say: &mut dyn FnMut(String, FnBody)) {
     for (k, i) in b.instrs.iter().enumerate() {
-        // (the proof does not see which element of an array is read)
-        let element = matches!(i, Instr::Vdecl(_, _, Expr::Fap(f, _)) if (others.is_element)(f));
         let name = called(i);
         if let Instr::Jdecl(j, ps, jb) = i {
             in_loop(jb, others, &mut |what, jb| {
@@ -287,8 +282,7 @@ fn in_loop(b: &FnBody, others: &Others, say: &mut dyn FnMut(String, FnBody)) {
         let mut put = |what: &str, new: Vec<Instr>| {
             let mut b = b.clone();
             b.instrs.splice(k..=k, new);
-            let beyond = if element { " (beyond the proof)" } else { "" };
-            say(format!("{name} {what}{beyond}"), b);
+            say(format!("{name} {what}"), b);
         };
         if let Instr::Jdecl(j, ps, jb) = i {
             for n in 1..ps.len() {
