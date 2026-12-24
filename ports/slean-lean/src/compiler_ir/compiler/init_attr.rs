@@ -775,11 +775,9 @@ pub fn run_init_attr_for_mod(
         note_module_inits(&module, init_runtime);
         return Ok(());
     }
-    // spec 011 FR32: a module whose initializers write a reference cell they did not create, outside
-    // the registries slean scopes, left process-wide state behind (the covering rule's record)
     exempt_scoped_registries();
     let extensions = crate::env::module_data::persistent_env_extensions();
-    let ((r, wrote), acted) = crate::env::session_base::acting(|| {
+    let (r, acted) = crate::env::session_base::acting(|| {
         lean_obj::init_watch::watching_writes(|| {
             crate::env::environment::running_inits_of(&module, &env, || {
                 run_init_attr_for_mod_inits(env.clone(), opts, m, mod_idx)
@@ -792,9 +790,6 @@ pub fn run_init_attr_for_mod(
     let now = crate::env::module_data::persistent_env_extensions();
     if acted || !crate::env::environment::only_grown(&extensions, &now) {
         crate::env::session_base::note_acted(|| format!("an initializer of {}", dotted(&module)));
-    }
-    if wrote {
-        note_initialized(dotted(&module));
     }
     if let (Ok(Ran::Nothing), Some(key)) = (&r, idle) {
         IDLE.write().unwrap_or_else(|e| e.into_inner()).note(key);
@@ -921,13 +916,10 @@ fn note_module_inits(module: &Name, init_runtime: bool) -> bool {
     }
 }
 
-/// spec 011 FR32: the registries slean scopes per import closure, whose writes leave nothing an
-/// import without the writing module sees: attributes and the maps keyed by an attribute's name
-/// (simp, simproc, label and `sym` simp sets: `attribute_of_env`), options, linters, derivable
-/// classes, equation getters, parser aliases (and the formatter and parenthesizer aliases
-/// registered with them, read only for syntax the aliases parse), the environment extensions
-/// (FR30: another closure's are at their initial state in an import, scoped ones included), and
-/// `interpretedModInits`, the record of the modules whose initializers ran.
+/// spec 015 FR101: the registries, into which an initializer writes what it registers by a name: attributes and the maps
+/// keyed by an attribute's name (simp, simproc, label and `sym` simp sets), options, linters, derivable classes, equation
+/// getters, parser aliases (and the formatter and parenthesizer aliases registered with them), the environment extensions,
+/// and `interpretedModInits`, the record of the modules whose initializers ran.
 fn exempt_scoped_registries() {
     static ONCE: crate::sync::Once = crate::sync::Once::new();
     ONCE.call_once(|| {
@@ -1033,72 +1025,6 @@ fn run_init_attr_for_mod_inits(
     } else {
         Ran::Something
     })
-}
-
-/// spec 011 FR32: the modules whose initializers left process-wide state in this process, by their
-/// names (`A.B`): those whose initializers (interpreted or native, [`run_init_attr_for_mod`]) wrote
-/// a reference cell they did not create, outside the registries slean scopes per import closure
-/// ([`exempt_scoped_registries`]), and outside the toolchain's own libraries
-/// ([`TOOLCHAIN_LIBRARIES`]). What they did stays: a package's `IO.Ref`s (Aesop's declared rule
-/// sets, written by Mathlib's `declare_aesop_rule_sets`), which no environment scopes.
-/// Per session (spec 044 FR5): a session's import runs its modules' initializers itself.
-static INITIALIZED: lean_obj::session::SessionLocal<
-    crate::sync::Mutex<std::collections::BTreeSet<String>>,
-> = lean_obj::session::SessionLocal::new();
-
-/// The toolchain's own libraries: their modules' initializers are taken as every process's (their
-/// native initializers run at an executable's start, and what the others write only their own code
-/// reads, through the registries slean scopes).
-const TOOLCHAIN_LIBRARIES: [&str; 9] = [
-    "Init",
-    "Std",
-    "Lean",
-    "Lake",
-    "LakeMain",
-    "LeanChecker",
-    "LeanExport",
-    "LeanIR",
-    "Leanc",
-];
-
-/// Notes the module `key` (`A.B`), whose initializers ran, among [`INITIALIZED`] unless it is one of
-/// the toolchain's libraries'.
-pub fn note_initialized(key: String) {
-    let root = key.split('.').next().unwrap_or_default();
-    if !TOOLCHAIN_LIBRARIES.contains(&root) {
-        INITIALIZED
-            .get()
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(key);
-    }
-}
-
-/// spec 011 FR32: a module whose initializers ran in this process ([`INITIALIZED`]) that an import of
-/// the modules `closure` holds (by their names, as `A.B`) lacks. Such an import must not run in this
-/// process: it would see what those initializers did, which a process importing only `closure` does
-/// not (a later module of a `lean --lake-worker` that does not import Mathlib's
-/// `declare_aesop_rule_sets [SetLike]` found `SetLike` among Aesop's default rule sets). `None` when
-/// the import covers every one of them.
-pub fn foreign_inits(closure: &dyn Fn(&str) -> bool) -> Option<String> {
-    INITIALIZED
-        .get()
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
-        .iter()
-        .find(|m| !closure(m))
-        .cloned()
-}
-
-/// [`foreign_inits`] of the imported environment `env`'s modules.
-pub fn foreign_inits_of(env: &LeanEnvironment) -> Option<String> {
-    let header = crate::env::environment::header(env);
-    let modules: std::collections::HashSet<String> =
-        lean_types::compat::env_header_module_names(&header)
-            .iter()
-            .map(dotted)
-            .collect();
-    foreign_inits(&|m| modules.contains(m))
 }
 
 /// The modules of `interpretedModInits` that only imports for their runtime took in this process

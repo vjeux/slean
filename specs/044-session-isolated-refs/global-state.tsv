@@ -895,7 +895,6 @@ slean-lean	compiler::lcnf::phase_ext	MONO_TRANSPARENT_DECLS_EXT	static	immutable
 slean-lean	compiler::main_startup	COMPILE_DECLS_REF	static	session-scoped	a Lean global cell (l_Lean_compileDeclsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	compiler::phase_ext_startup	NAME_BEQ	static	immutable	global! reader of l_Lean_Name_instBEq: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::phase_ext_startup	NAME_HASHABLE	static	immutable	global! reader of l_Lean_instHashableName: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	compiler_ir::compiler::init_attr	INITIALIZED	lock	session-scoped	a SessionLocal: the modules whose initializers each session ran (spec 044 FR5)
 slean-lean	compiler_ir::compiler::init_attr	INITS_RUN	lock	session-scoped	a SessionLocal: the [init] declarations each session ran, by their module (spec 044 FR5, spec 015 FR101)
 slean-lean	compiler_ir::compiler::init_attr	INTERPRETED_MOD_INITS	static	session-scoped	a Lean global cell (l_Lean_interpretedModInits, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	compiler_ir::compiler::init_attr	RUNTIME_ONLY	lock	session-scoped	a SessionLocal: the modules each session's imports took for their runtime only (spec 044 FR5)
@@ -2587,7 +2586,7 @@ slean-rt-core	init	THREAD_STACK_SIZE	atomic	immutable	the threads' default stack
 slean-rt-core	init	slean_kernel_reset_heartbeat_hook	static	immutable	a constant marker symbol (lean-patches/0060's contract)
 slean-rt-core	init::check_memory	CALLS	thread-local	thread	this thread's calls of `check_memory` since it last asked for the process's memory, as Lean's C++ keeps them thread_local (g_counter in memory.cpp)
 slean-rt-core	init_watch	CELLS	lock	session-scoped	a SessionLocal: the reference cells that initializers made, by address, each with the number of the one that made it, and which had another one write into theirs (spec 015 FR101)
-slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 011 FR32: the registries' cells no watch counts, registered by the pristine phase
+slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 015 FR101: the registries' cells, registered by the pristine phase
 slean-rt-core	init_watch::one_initializer	GIVEN	atomic	process	a counter making those numbers unique
 slean-rt-core	init_watch	WATCHING	atomic	process	how many threads watch their writes now, the machinery's count
 slean-rt-core	io	APP_NAME	once	immutable	the tool the multi-call binary runs as, set once at start-up
