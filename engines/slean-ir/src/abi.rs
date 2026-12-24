@@ -407,6 +407,20 @@ pub fn is_hidden(name: &str) -> bool {
             .is_some_and(|(h, in_a_run)| in_a_run() && h.hides(name))
 }
 
+/// spec 002 FR36: whether `symbol` is of a package that this tool hides ([`hide_symbols`]), revealed or not: an initializer,
+/// a function or a constant of it, or what the compiler made for one of these of another package's function
+/// (`Array.map._at_.Lake.f.spec_0`).
+pub fn is_a_tools(symbol: &str) -> bool {
+    const MADE_FOR: &str = "___at___00";
+    HIDDEN.get().is_some_and(|hidden| {
+        let made_for = |(at, _): (usize, &str)| {
+            let whom = &symbol[at + MADE_FOR.len()..];
+            hidden.hides(&format!("l_{whom}"))
+        };
+        hidden.hides(symbol) || symbol.match_indices(MADE_FOR).any(made_for)
+    })
+}
+
 /// Whether `name` is of a package that [`reveal_package`] revealed.
 fn is_revealed(name: &str) -> bool {
     let revealed = REVEALED.read().unwrap_or_else(|e| e.into_inner());
