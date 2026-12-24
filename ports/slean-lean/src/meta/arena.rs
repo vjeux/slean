@@ -5337,7 +5337,7 @@ pub(crate) fn rewrite(
     let cfg = rewrite_config(config);
     let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
     let want = Want::Rewrite(e, &cfg, symm);
-    let (out, left) = asking(|| shadow_at(m, Class::DefEqMVars, heq, want, mctx, ngen));
+    let (out, mut left) = asking(|| shadow_at(m, Class::DefEqMVars, heq, want, mctx, ngen));
     let r = match out {
         Promotion::Rewritten(r) => r,
         Promotion::Stuck => return stuck(m, left),
@@ -5351,6 +5351,12 @@ pub(crate) fn rewrite(
     let (wb, r) = *r;
     // The traces, diagnostics and zeta-delta variables of the rewrite's `isDefEq`s and searches, or
     // the exception that stopped one.
+    if let Some(eff) = left.eff.as_mut() {
+        // Meta's `check` runs again only for a reason the engine can't say (`motive_check_error`).
+        if let RewriteOutcome::MotiveNotTypeCorrect(_, None) = &r.result {
+            eff.trace.drop_failed_check();
+        }
+    }
     settle(m, left)?;
     apply_write_back(m, None, wb);
     Ok(Ok(r))

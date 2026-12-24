@@ -428,7 +428,7 @@ pub fn rewrite<C: SynthHost>(
         binder_infos: bis.clone(),
         outcome,
     };
-    if let Err(err) = crate::check::check(chk, motive, crate::Transparency::All) {
+    if let Err(err) = crate::check::check_traced(chk, motive, crate::Transparency::All) {
         let why = match &*err {
             crate::Stop::Throws(t) => Some(t.clone()),
             _ => None,
