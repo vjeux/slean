@@ -622,23 +622,17 @@ fn reduce_ctor_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// equation of two different constructors is `False`. The variable takes a name; `mkNoConfusion`
 /// runs at the simproc's transparency, `mkEqFalse'` (`mkAppM ``eq_false'`) at `default`.
 fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = chk.ctx.mctx().open_insts.len();
-    let r = (|| {
+    let r = crate::synth::scoped(chk, |chk| {
         let hn = name(chk, name!("h"));
         let h = super::fresh_local(chk, hn, e, slean_term::BinderInfo::Default, None);
-        let c = crate::assign::lctx_code(chk, h).expect("a binder's variable");
-        chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[h])?;
+        crate::synth::open_binders(chk, &[h])?;
         let f = mk_const(chk, name!("False"), &[]);
         let nc = mk_no_confusion(chk, f, h)?;
         let lam = super::mk_lambda_fvars(chk, &[h], nc, false)?;
         let mut cfg = chk.ctx.config();
         cfg.transparency = Transparency::Default;
         with_cfg(chk, cfg, |chk| step_app_m(chk, name!("eq_false'"), &[lam]))
-    })();
-    chk.ctx.mctx_mut().open_insts.truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    });
     let proof = r?;
     let f = mk_const(chk, name!("False"), &[]);
     Ok(Step::Done(Res {
@@ -1874,19 +1868,12 @@ fn level_under<C: SimpHost>(
     alpha: ExprId,
     beta: ExprId,
 ) -> R<LevelId> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = chk.ctx.mctx().open_insts.len();
-    let r = (|| {
+    crate::synth::scoped(chk, |chk| {
         let x = super::fresh_local(chk, n, alpha, slean_term::BinderInfo::Default, None);
-        let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-        chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[x])?;
+        crate::synth::open_binders(chk, &[x])?;
         let b = chk.instantiate_body(beta, x);
         get_level(chk, b)
-    })();
-    chk.ctx.mctx_mut().open_insts.truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    r
+    })
 }
 
 /// `forallImpAnd?`'s `isCandidate e`: a telescope ending in a conjunction with a dependent binder.

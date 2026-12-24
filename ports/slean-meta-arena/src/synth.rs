@@ -509,13 +509,16 @@ fn is_class_imp<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<N
 
 /// `withNewLocalInstancesImp fvars`: each of `fvars` whose type is a class becomes a local
 /// instance, until the scope around ends ([`scoped`]).
-pub fn with_new_local_instances<C: ArenaCtx>(chk: &mut Checker<'_, C>, fvars: &[ExprId]) -> R<()> {
+pub(crate) fn with_new_local_instances<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    fvars: &[ExprId],
+) -> R<()> {
     for &x in fvars {
         let ty = chk.local_decl(x).expect("a telescope's variable").ty;
         if let Some(c) = is_class_imp(chk, ty)? {
             // `isImplementationDetail` names (`_`-prefixed internal ones) are never a binder's.
             let k = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-            chk.ctx.mctx_mut().open_insts.push((c, k));
+            chk.ctx.mctx_mut().open.insts.push((c, k));
         }
     }
     Ok(())
@@ -531,19 +534,53 @@ pub fn local_instances<C: SynthHost>(chk: &mut Checker<'_, C>) -> Vec<(NameId, E
         let has = |x| crate::assign::lctx_code(chk, x).is_some_and(|k| base.contains(&k));
         insts.extend(home.iter().filter(|(_, x)| !base.partial() || has(*x)));
     }
-    for (c, k) in chk.ctx.mctx().open_insts.clone() {
+    for (c, k) in chk.ctx.mctx().open.insts.clone() {
         insts.push((c, crate::assign::of_lctx_code(chk, k)));
     }
     insts
 }
 
+/// The binders that the engine is under, in order: their variables' codes of a local context, and those of them that are
+/// local instances, each with its class. Only here is one added ([`open_binders`]), by whoever opens it, and it ends with
+/// the scope that it was opened in ([`scoped`]).
+#[derive(Clone, Debug, Default)]
+pub struct Open {
+    locals: Vec<u32>,
+    insts: Vec<(NameId, u32)>,
+}
+
+impl Open {
+    /// Those of a local context ([`crate::MCtx::enter`]).
+    pub(crate) fn of(locals: Vec<u32>, insts: Vec<(NameId, u32)>) -> Open {
+        Open { locals, insts }
+    }
+
+    /// The variables' codes.
+    pub fn locals(&self) -> &[u32] {
+        &self.locals
+    }
+
+    /// The local instances' classes and variables' codes.
+    pub fn insts(&self) -> &[(NameId, u32)] {
+        &self.insts
+    }
+
+    /// None, at a question's start (the room for `most` stays).
+    pub(crate) fn clear(&mut self, most: usize) {
+        self.locals.clear();
+        self.locals.shrink_to(most);
+        self.insts.clear();
+        self.insts.shrink_to(most);
+    }
+}
+
 /// Runs `k`, which may open binders ([`open_binders`]): they and their local instances end with it.
-pub(crate) fn scoped<C: ArenaCtx, T>(
-    chk: &mut Checker<'_, C>,
-    k: impl FnOnce(&mut Checker<'_, C>) -> T,
+pub(crate) fn scoped<'a, C: ArenaCtx, T>(
+    chk: &mut Checker<'a, C>,
+    k: impl FnOnce(&mut Checker<'a, C>) -> T,
 ) -> T {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = chk.ctx.mctx().open_insts.len();
+    let open = &chk.ctx.mctx().open;
+    let (locals, insts) = (open.locals.len(), open.insts.len());
     let contexts = chk.ctx.mctx().traced_contexts;
     let r = k(chk);
     while chk.ctx.mctx().traced_contexts > contexts {
@@ -552,8 +589,9 @@ pub(crate) fn scoped<C: ArenaCtx, T>(
             C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingExit);
         }
     }
-    chk.ctx.mctx_mut().open_insts.truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    let open = &mut chk.ctx.mctx_mut().open;
+    open.locals.truncate(locals);
+    open.insts.truncate(insts);
     r
 }
 
@@ -562,10 +600,12 @@ pub(crate) fn scoped<C: ArenaCtx, T>(
 pub(crate) fn enter_binders<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId]) {
     for &x in xs {
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-        chk.ctx.mctx_mut().open_locals.push(c);
+        let open = &mut chk.ctx.mctx_mut().open;
+        debug_assert!(!open.locals.contains(&c), "a variable opened twice");
+        open.locals.push(c);
     }
     if !xs.is_empty() && C::records_traces(chk) {
-        let open = chk.ctx.mctx().open_locals.clone();
+        let open = chk.ctx.mctx().open.locals.clone();
         let vars: Vec<_> = (open
             .into_iter()
             .map(|c| crate::assign::of_lctx_code(chk, c)))

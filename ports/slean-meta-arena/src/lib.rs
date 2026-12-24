@@ -825,8 +825,7 @@ impl std::ops::Deref for Lctx {
 /// Where the engine stood ([`MCtx::enter`]): a local context and the binders opened in it.
 pub struct Position {
     base: Lctx,
-    open: Vec<u32>,
-    insts: Vec<(NameId, u32)>,
+    open: synth::Open,
     current: Option<(Vec<u32>, Lctx)>,
 }
 
@@ -1032,12 +1031,10 @@ pub struct MCtx {
     /// The question's local context (codes, [`MVarDecl::lctx`]): with the binders the engine
     /// opened since ([`MCtx::current_lctx`]), a new metavariable's at the current position.
     pub base_lctx: Lctx,
-    pub(crate) open_locals: Vec<u32>,
+    /// The binders the engine opened: the metavariables made under them are declared there.
+    pub(crate) open: synth::Open,
     /// How many contexts the recorded events are in ([`crate::synth::trace_context`]).
     pub(crate) traced_contexts: u32,
-    /// The open binders whose types are classes (`withNewLocalInstances`), each class and variable's
-    /// code, in order.
-    pub(crate) open_insts: Vec<(NameId, u32)>,
     /// [`MCtx::current_lctx`] for the binders open when it was made.
     current: std::cell::RefCell<Option<(Vec<u32>, Lctx)>>,
     instance_typed: FxHashSet<ExprId>,
@@ -1419,9 +1416,8 @@ impl MCtx {
             cache.changed = false;
         }
         self.base_lctx = base_lctx;
-        clear_vec!(self.open_locals);
+        self.open.clear(CAP);
         self.traced_contexts = 0;
-        clear_vec!(self.open_insts);
         *self.current.get_mut() = None;
         clear_map!(self.instance_typed);
         clear_vec!(self.itrail);
@@ -1595,32 +1591,33 @@ impl MCtx {
 
     /// The open binders' local instances, in order: each class and variable's code.
     pub fn open_insts(&self) -> &[(NameId, u32)] {
-        &self.open_insts
+        self.open.insts()
     }
 
     /// The binders the engine opened, in order (their variables' local-context codes): what a
     /// host hands to Lean with a term under them.
     pub fn open_locals(&self) -> &[u32] {
-        &self.open_locals
+        self.open.locals()
     }
 
     /// The local context at the current position: the question's, then the binders the engine
     /// opened (`isDefEqBinding`).
     pub fn current_lctx(&self) -> Lctx {
-        if self.open_locals.is_empty() {
+        let (locals, insts) = (self.open.locals(), self.open.insts());
+        if locals.is_empty() {
             return self.base_lctx.clone();
         }
         let mut current = self.current.borrow_mut();
         if let Some((open, l)) = &*current
-            && *open == self.open_locals
+            && open == locals
         {
-            if *l.insts() != *self.open_insts {
-                return l.clone().with_insts(&self.open_insts);
+            if *l.insts() != *insts {
+                return l.clone().with_insts(insts);
             }
             return l.clone();
         }
-        let l = self.base_lctx.extended(&self.open_locals, &self.open_insts);
-        *current = Some((self.open_locals.clone(), l.clone()));
+        let l = self.base_lctx.extended(locals, insts);
+        *current = Some((locals.to_vec(), l.clone()));
         l
     }
 
@@ -1629,10 +1626,10 @@ impl MCtx {
         let (base, open) = lctx.split_own();
         let open = open.to_vec();
         let current = (!open.is_empty()).then(|| (open.clone(), lctx.clone()));
+        let open = synth::Open::of(open, lctx.insts().to_vec());
         Position {
             base: std::mem::replace(&mut self.base_lctx, base),
-            open: std::mem::replace(&mut self.open_locals, open),
-            insts: std::mem::replace(&mut self.open_insts, lctx.insts().to_vec()),
+            open: std::mem::replace(&mut self.open, open),
             current: std::mem::replace(self.current.get_mut(), current),
         }
     }
@@ -1640,8 +1637,7 @@ impl MCtx {
     /// Goes back to where [`MCtx::enter`] was called.
     pub fn leave(&mut self, outer: Position) {
         self.base_lctx = outer.base;
-        self.open_locals = outer.open;
-        self.open_insts = outer.insts;
+        self.open = outer.open;
         *self.current.get_mut() = outer.current;
     }
 

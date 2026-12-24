@@ -688,7 +688,7 @@ fn context_with<C: ArenaCtx>(chk: &Checker<'_, C>, vars: &[ExprId]) -> crate::Lc
     let code = |&x: &ExprId| crate::assign::lctx_code(chk, x).expect("a variable");
     let codes: Vec<u32> = vars.iter().map(code).collect();
     let mctx = chk.ctx.mctx();
-    let insts = mctx.open_insts.iter().filter(|(_, k)| codes.contains(k));
+    let insts = mctx.open_insts().iter().filter(|(_, k)| codes.contains(k));
     let insts: Vec<_> = insts.copied().collect();
     mctx.base_lctx.extended(&codes, &insts)
 }

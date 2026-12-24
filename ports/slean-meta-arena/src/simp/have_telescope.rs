@@ -165,15 +165,10 @@ fn entered<C: SimpHost, T>(
     x: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
 ) -> R<T> {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = chk.ctx.mctx().open_insts.len();
-    let c = crate::assign::lctx_code(chk, x).expect("a have's variable");
-    chk.ctx.mctx_mut().open_locals.push(c);
-    let r = crate::synth::with_new_local_instances(chk, &[x])
-        .and_then(|_| with_new_lemmas(chk, s, &[x], k));
-    chk.ctx.mctx_mut().open_insts.truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    r
+    crate::synth::scoped(chk, |chk| {
+        crate::synth::open_binders(chk, &[x])?;
+        with_new_lemmas(chk, s, &[x], k)
+    })
 }
 
 /// `mkLambda n .default t b`

@@ -617,14 +617,10 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
             binders.push(Bound { ty, value });
             body = self.instantiate_body(b, x);
         }
-        let (open, insts) = (
-            self.ctx.mctx().open_locals.len(),
-            self.ctx.mctx().open_insts.len(),
-        );
-        let r = crate::synth::open_binders(self, &xs).and_then(|()| k(self, &binders, body));
-        self.ctx.mctx_mut().open_insts.truncate(insts);
-        self.ctx.mctx_mut().open_locals.truncate(open);
-        r
+        crate::synth::scoped(self, |chk| {
+            crate::synth::open_binders(chk, &xs)?;
+            k(chk, &binders, body)
+        })
     }
 
     fn throw(&mut self, what: Throw<ExprId, NameId>) -> Self::Error {
