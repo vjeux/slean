@@ -1650,6 +1650,13 @@ fn reusable(is_slean: bool, r: &ScriptRun) -> bool {
     !transient(is_slean, r) && !(is_slean && r.exit != Exit::Code(0))
 }
 
+/// spec 040 FR48: whether the reference failed or didn't end where slean ended well: it runs once more then, since it can lack time as
+/// slean can (Dec 24: two of Lean's `bv_decide` tests, whose solver gets 10 s, on a machine with 640 processes at once). What the
+/// second run shows is kept in the first one's place; one that fails again is asked again by the next run, too.
+fn the_reference_alone_failed(reference: &Exit, slean: &Exit) -> bool {
+    *reference != Exit::Code(0) && *slean == Exit::Code(0)
+}
+
 fn run_script(
     ctx: &Ctx,
     side: &ScriptSide,
@@ -1928,7 +1935,21 @@ fn check_script(
     reference: &ScriptSide,
     slean_side: Option<&ScriptSide>,
 ) -> Result<ItemResult, String> {
-    let r = run_script(ctx, reference, item, t, src_tree)?;
+    let mut r = run_script(ctx, reference, item, t, src_tree)?;
+    // spec 040 FR61: slean's run is bounded by the reference's time, not only by the test's.
+    let ts = &ScriptTask {
+        timeout: bounded_timeout(t.timeout, r.usage.wall_s),
+        ..t.clone()
+    };
+    let s = match slean_side {
+        Some(side) => Some(run_script(ctx, side, item, ts, src_tree)?),
+        None => None,
+    };
+    if let Some(s) = &s
+        && the_reference_alone_failed(&r.exit, &s.exit)
+    {
+        r = run_script_once(ctx, reference, item, t, src_tree, true)?;
+    }
     let mut res = ItemResult {
         reference_ok: Some(r.exit == Exit::Code(0)),
         reference_usage: Some(r.usage),
@@ -1941,15 +1962,9 @@ fn check_script(
             slean::truncate(r.log.trim(), 1500)
         );
     }
-    let Some(side) = slean_side else {
+    let (Some(side), Some(s)) = (slean_side, s) else {
         return Ok(res);
     };
-    // spec 040 FR61: slean's run is bounded by the reference's time, not only by the test's.
-    let ts = &ScriptTask {
-        timeout: bounded_timeout(t.timeout, r.usage.wall_s),
-        ..t.clone()
-    };
-    let s = run_script(ctx, side, item, ts, src_tree)?;
     res.slean_usage = Some(s.usage);
     res.status = if s.exit.limit() {
         Status::Timeout
@@ -2586,7 +2601,13 @@ fn whole(run: &CmdRun) -> Option<Usage> {
 }
 
 fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> {
-    let r = run_cmd_side(ctx, item, t, false)?;
+    let mut r = run_cmd_side(ctx, item, t, false)?;
+    if ctx.slean.is_some()
+        && r.exit != Exit::Code(0)
+        && the_reference_alone_failed(&r.exit, &run_cmd_side(ctx, item, t, true)?.exit)
+    {
+        r = run_cmd_side_with(ctx, item, t, false, true)?.0;
+    }
     let missing: Vec<&str> = t
         .expect
         .iter()
@@ -3031,6 +3052,14 @@ mod tests {
         assert!(!cacheable(true, &run(Exit::Code(1), 66.0), 40));
         assert!(cacheable(true, &run(Exit::Code(1), 9.0), 40));
         assert!(cacheable(true, &run(Exit::Code(0), 66.0), 40));
+    }
+
+    /// spec 040 FR48: the reference runs again where it alone failed.
+    #[test]
+    fn the_reference_runs_again_where_it_alone_failed() {
+        let again = |r, s| the_reference_alone_failed(&r, &s);
+        assert!(again(Exit::Code(1), Exit::Code(0)) && again(Exit::Timeout, Exit::Code(0)));
+        assert!(!again(Exit::Code(1), Exit::Code(1)) && !again(Exit::Code(0), Exit::Code(1)));
     }
 
     #[test]
