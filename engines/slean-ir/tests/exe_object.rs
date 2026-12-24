@@ -2393,6 +2393,40 @@ def main : IO Unit := do
     assert_eq!(got, want);
 }
 
+/// spec 047 FR17: the counts behind an operation on numbers are left out only where the numbers are small: big ones made to
+/// be added, compared or used as an index are gone afterwards.
+#[cfg(target_os = "linux")]
+#[test]
+fn big_numbers_counted_behind_an_operation_leave_no_memory_behind() {
+    let src = r#"
+@[noinline] def sum (x y : Nat) : Nat := (x * x + y * y) % 7
+@[noinline] def below (x y : Nat) : Nat := if x * x < y * y then x % 5 else if x + y = y * 3 then 1 else 2
+@[noinline] def after (x : Nat) : Nat → Nat
+  | 0 => x % 9
+  | k + 1 => if x * 2 ≤ x + k then after (x + 1) k else after (x - 1) k
+@[noinline] def at' (a : Array Nat) (x : Nat) : Nat := (a.set! (x % 3) (x * x)).size + a[x * x % 4]!
+@[noinline] def signed (x : Int) : Int := if x * x < x + 1 then x * 3 else (x * x - x) % 11
+def pages : IO Nat := return ((← IO.FS.readFile "/proc/self/statm").splitOn " ")[1]!.toNat!
+def main : IO Unit := do
+  for x in [5, 2 ^ 64 + 3] do
+    let turn (n : Nat) := Id.run do
+      let mut s := 0
+      for i in [0:n] do
+        s := (s + sum x (x + i % 2) + below x (x + i % 3) + after x 4 + at' #[1, 2, 3, 4] x + (signed (x + i % 2)).toNat) % 1000003
+      return s
+    let warm := turn 100000
+    let before ← pages
+    let s := turn 400000
+    IO.println s!"{x} {warm} {s}"
+    let more := (← pages) - before
+    IO.println (if more < 1000 then "no more memory" else s!"{more} pages more")
+"#;
+    let [want, got] = reference_and_ir_outcomes("counted", src);
+    assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+    assert_eq!(want.1.matches("no more memory\n").count(), 2, "{want:?}");
+    assert_eq!(got, want);
+}
+
 /// spec 015 FR40: a program ends with an error where a case doesn't name the value it gets. Lean's compiler
 /// leaves out an alternative that a proof rules out, and one that a constant can't be as it's declared,
 /// whatever its initializer sets it to: here an object among scalars, a scalar among objects, and one among

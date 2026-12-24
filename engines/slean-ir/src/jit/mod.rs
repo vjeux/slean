@@ -51,6 +51,7 @@ pub(crate) mod ops;
 mod perf_map;
 pub mod plugin;
 pub mod shim;
+mod small;
 mod stack_alloc;
 pub(crate) use stack_alloc::fits_frame;
 
@@ -2396,6 +2397,7 @@ impl Jit {
                 hb: 0,
                 in_cell: false,
                 versioned: 0,
+                slow_counts: Vec::new(),
                 virt,
                 multi: FxMap::default(),
                 jumps: Vec::new(),
@@ -2715,6 +2717,9 @@ struct Translator<'a, 'b> {
     /// The instructions versioning duplicated in the function so far (spec 015 FR46), at most
     /// [`MAX_VERSIONED`].
     versioned: usize,
+    /// spec 047 FR17: the counts behind the operation on numbers that is emitted next, of its operands, for its slow path
+    /// to take: in its fast path they are small.
+    slow_counts: Vec<Instr>,
     /// spec 046 FR3: the constructors this function returns in registers (an internal entry's),
     /// never allocated.
     virt: crate::code::FxSet<VarId>,
@@ -3292,7 +3297,12 @@ impl Translator<'_, '_> {
         work: &mut Vec<(ir::Block, &'f FnBody, JpScope, Facts)>,
     ) -> Result<(), String> {
         self.facts = facts;
+        // spec 047 FR17: the counts that an operation before them has emitted
+        let mut emitted = 0;
         for (k, instr) in b.instrs.iter().enumerate() {
+            if k < emitted {
+                continue;
+            }
             match instr {
                 Instr::Vdecl(x, t, e) => {
                     if let Expr::Fap(c, ys) = e
@@ -3378,7 +3388,12 @@ impl Translator<'_, '_> {
                         continue;
                     }
                     self.in_cell = self.jit.cells.contains(x);
+                    let behind = &b.instrs[k + 1..][..self.counts_behind(b, k, e)];
+                    self.slow_counts = behind.to_vec();
                     let v = self.expr(e, t)?;
+                    if std::mem::take(&mut self.slow_counts).is_empty() {
+                        emitted = k + 1 + behind.len();
+                    }
                     self.set(*x, v);
                     self.note_boxed(*x, v);
                     if let Expr::Ctor(i, _) | Expr::Reuse(_, i, _, _) = e
@@ -3416,46 +3431,14 @@ impl Translator<'_, '_> {
                     let v = self.get(*y);
                     self.b.ins().store(NOTRAP, v, o, (8 + 8 * i + off) as i32);
                 }
-                // spec 015 FR46: a small number has no reference count.
-                // spec 046 FR3: a value held in registers is exclusive: its `dec` releases its
-                // fields, its `del` has no object to free.
-                Instr::Dec { x, n, .. } if self.multi.contains_key(x) => {
-                    let leaves = self.multi[x].1.clone();
-                    for _ in 0..*n {
-                        for &l in &leaves {
-                            self.dec(l, true);
-                        }
-                    }
-                }
-                Instr::Del(x) if self.multi.contains_key(x) => {}
-                // (an object of the frame goes with the frame)
-                Instr::Del(x) if self.jit.stack_ctors.contains(x) => {}
                 Instr::Inc { x, .. } if self.multi.contains_key(x) => {
                     return Err(format!("inc of x_{x} held in registers"));
                 }
-                Instr::Inc { x, .. } if self.facts.small.contains_key(x) => {}
-                Instr::Inc { x, n, check, .. } => {
-                    let o = self.get(*x);
-                    self.inc(o, *n, *check);
-                }
-                Instr::Dec { x, n, check, .. } => {
-                    match self.facts.ctors.get(x) {
-                        // spec 015 FR46: a small number has no reference count.
-                        _ if self.facts.small.contains_key(x) => {}
-                        // (Just in time a case has only told the constructor, not that the value
-                        // is an object.)
-                        Some(&(objs, _)) if *n == 1 && self.jit.inline_rc => {
-                            let o = self.get(*x);
-                            self.dec_ref_known(o, objs, *check && !self.jit.is_aot());
-                        }
-                        _ => {
-                            for _ in 0..*n {
-                                let o = self.get(*x);
-                                self.dec(o, *check);
-                            }
-                        }
-                    }
-                }
+                Instr::Inc { .. } | Instr::Dec { .. } => self.count(instr),
+                // spec 046 FR3: a value held in registers has no object to free.
+                Instr::Del(x) if self.multi.contains_key(x) => {}
+                // (an object of the frame goes with the frame)
+                Instr::Del(x) if self.jit.stack_ctors.contains(x) => {}
                 Instr::Del(x) => {
                     // `lean_del_object`: the variable may hold a tagged scalar.
                     let o = self.get(*x);
@@ -3653,6 +3636,51 @@ impl Translator<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// Emits `counts`, each an `inc` or a `dec`.
+    fn count_all(&mut self, counts: &[Instr]) {
+        for i in counts {
+            self.count(i);
+        }
+    }
+
+    /// Emits the count `i`, an `inc` or a `dec`.
+    fn count(&mut self, i: &Instr) {
+        match i {
+            // spec 046 FR3: a value held in registers is exclusive: its `dec` releases its fields.
+            Instr::Dec { x, n, .. } if self.multi.contains_key(x) => {
+                let leaves = self.multi[x].1.clone();
+                for _ in 0..*n {
+                    for &l in &leaves {
+                        self.dec(l, true);
+                    }
+                }
+            }
+            // spec 015 FR46: a small number has no reference count.
+            Instr::Inc { x, .. } | Instr::Dec { x, .. } if self.facts.small.contains_key(x) => {}
+            Instr::Inc { x, n, check, .. } => {
+                let o = self.get(*x);
+                self.inc(o, *n, *check);
+            }
+            Instr::Dec { x, n, check, .. } => {
+                match self.facts.ctors.get(x) {
+                    // (Just in time a case has only told the constructor, not that the value
+                    // is an object.)
+                    Some(&(objs, _)) if *n == 1 && self.jit.inline_rc => {
+                        let o = self.get(*x);
+                        self.dec_ref_known(o, objs, *check && !self.jit.is_aot());
+                    }
+                    _ => {
+                        for _ in 0..*n {
+                            let o = self.get(*x);
+                            self.dec(o, *check);
+                        }
+                    }
+                }
+            }
+            _ => unreachable!("a count"),
+        }
     }
 
     /// spec 046 FR12: a branch on `tag` to the blocks of `entries` (each a tag and its block),

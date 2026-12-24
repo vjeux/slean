@@ -60,6 +60,18 @@ pub(crate) fn has_machine_code(f: CFn) -> bool {
     code(f).is_some()
 }
 
+/// Which arguments of `f` its machine code tests to be small numbers, for its fast path.
+pub(super) fn tested(f: CFn) -> &'static [usize] {
+    match f {
+        CFn::Nat(_) if has_machine_code(f) => &[0, 1],
+        CFn::Int(IntOp::Add | IntOp::Sub | IntOp::Mul) => &[0, 1],
+        CFn::Int(IntOp::DecEq | IntOp::DecLt | IntOp::DecLe) => &[0, 1],
+        CFn::Array(ArrayOp::Get | ArrayOp::GetBorrowed) => &[2],
+        CFn::Array(ArrayOp::Set) => &[1],
+        _ => &[],
+    }
+}
+
 /// The machine code for `f`, if there is any.
 pub(super) fn code(f: CFn) -> Option<Code> {
     Some(Code::Other(match f {
@@ -558,6 +570,7 @@ impl Translator<'_, '_> {
         slow_name: &str,
         fast: impl FnOnce(&mut Self, ir::Value, ir::Value) -> ir::Value,
     ) -> ir::Value {
+        let counts = std::mem::take(&mut self.slow_counts);
         if scalars || self.boxed_here(a) && self.boxed_here(b) {
             return fast(self, a, b);
         }
@@ -574,6 +587,7 @@ impl Translator<'_, '_> {
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(slow);
         let v = self.call_c(slow_name, &[a, b], &[types::I64, types::I64], ty);
+        self.cold_code(|t| t.count_all(&counts));
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         if ty == types::I8 {
@@ -591,6 +605,7 @@ impl Translator<'_, '_> {
     fn nat_add(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
         // spec 047 FR14: the tag test, then the carry branched on as the `add` sets it (a carry
         // combined with the tag test into one condition is materialized: `setb`, `movzx`, `cmp`).
+        let counts = std::mem::take(&mut self.slow_counts);
         let both = self.b.ins().band(a, b);
         let scalar = self.b.ins().band_imm_u(both, 1);
         let add = self.b.create_block();
@@ -618,6 +633,7 @@ impl Translator<'_, '_> {
             &[types::I64, types::I64],
             types::I64,
         );
+        self.cold_code(|t| t.count_all(&counts));
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
         r
@@ -947,6 +963,7 @@ impl Translator<'_, '_> {
         let join = self.b.create_block();
         let r = self.b.append_block_param(join, types::I64);
         self.b.set_cold_block(panic);
+        let counts = std::mem::take(&mut self.slow_counts);
         if small {
             self.b.ins().jump(check, &[]);
         } else {
@@ -968,7 +985,9 @@ impl Translator<'_, '_> {
                 ArrayDefault::Var(x) => t.get(x),
             };
             t.inc(def, 1, true);
-            t.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64)
+            let v = t.call_c("lean_array_get_panic", &[def], &[types::I64], types::I64);
+            t.count_all(&counts);
+            v
         });
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
@@ -1103,6 +1122,7 @@ impl Translator<'_, '_> {
         let join = self.b.create_block();
         let r = self.b.append_block_param(join, types::I64);
         self.b.set_cold_block(panic);
+        let counts = std::mem::take(&mut self.slow_counts);
         if small {
             self.b.ins().jump(check, &[]);
         } else {
@@ -1124,6 +1144,7 @@ impl Translator<'_, '_> {
             &[types::I64, types::I64],
             types::I64,
         );
+        self.cold_code(|t| t.count_all(&counts));
         self.b.ins().jump(join, &[res.into()]);
         self.b.switch_to_block(join);
         r
