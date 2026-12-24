@@ -23,6 +23,7 @@ mod git_answers;
 mod gone_directory;
 mod imports_again;
 mod left_tasks;
+mod loaded_later;
 #[cfg(unix)]
 mod long_names;
 mod many_waits;
@@ -7623,6 +7624,20 @@ fn step_141(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 142 of [`run`].
+fn step_142(check: &Check) -> Result<(), String> {
+    // 142. Libraries that a file loads itself, two of them with a function of one name in C: see [`loaded_later`].
+    let dir = check.scratch.join("loaded-later");
+    let wrong = loaded_later::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        142,
+        "a library's function calls what its definition says, whichever libraries are loaded, and since when (spec 003 FR25)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8136,6 +8151,7 @@ const STEPS: &[Step] = &[
     (137, step_137),
     (140, step_140),
     (141, step_141),
+    (142, step_142),
     (131, step_131),
     (139, step_139),
     (98, step_98),
