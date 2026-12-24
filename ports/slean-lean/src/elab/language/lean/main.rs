@@ -564,6 +564,12 @@ fn do_elab(
 ) -> lean_types::lean::elab::command::State {
     use lean_types::lean::elab::command::State as CommandState;
     let ictx = ctx.to_processing_context().to_input_context().clone();
+    // spec 011 FR30: a program that an earlier command ran may have imported modules that register extensions.
+    let mut cmd_state = cmd_state;
+    if !crate::env::environment::has_every_extension(cmd_state.env()) {
+        let env = cmd_state.env().clone();
+        cmd_state = cmd_state.with_env(crate::env::environment::states_for_next_command(env));
+    }
     let scope = scope_head(&cmd_state);
     let stx = record_imports::slean_record_command_begin(begin_pos.byte_idx(), stx);
     let given = given.map(|g| {

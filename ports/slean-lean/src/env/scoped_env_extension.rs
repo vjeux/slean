@@ -465,8 +465,13 @@ pub(crate) fn state_ref(
     ));
     match s.state_stack().view() {
         ListView::Cons { head, .. } => head.state().clone(),
-        // `unreachable!`: Lean panics and returns the default.
-        ListView::Nil => inst.default().clone(),
+        ListView::Nil => crate::data::panic::unreachable_at(
+            inst.default().clone(),
+            "Lean.ScopedEnvExtension",
+            "Lean.ScopedEnvExtension.getState",
+            285,
+            16,
+        ),
     }
 }
 
