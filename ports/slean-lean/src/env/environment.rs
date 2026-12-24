@@ -2766,32 +2766,10 @@ pub fn register_env_extension(
             "generation-tracked environment extensions must use `AsyncMode.local` or `.mainOnly`; generations are branch-local (see `PersistentEnvExtensionDescrCore.trackGen`)",
         ));
     }
-    // a new slot: plain extensions' names are not unique (`decl_name%` of a helper that registers
-    // several, such as the compiler's cache extensions)
-    register_env_extension_at(
-        None, mk_initial, replay_q, async_mode, name, track_gen, log_writes,
-    )
-}
-
-/// [`register_env_extension`] in the slot `slot` when a persistent extension is registered again
-/// under its name (spec 011 FR30: its index, the index every environment holds its state at, and
-/// its generation index stay; its entry in the registry is the new one), else in a new slot.
-fn register_env_extension_at(
-    slot: Option<usize>,
-    mk_initial: Obj,
-    replay_q: lean_types::Option<Obj>,
-    async_mode: lean_types::lean::environment::AsyncMode,
-    name: Name,
-    track_gen: bool,
-    log_writes: bool,
-) -> Result<EnvExtension<Obj>, ExtIoError> {
-    let exts = LArray::<Obj>::from_obj(env_extensions_ref().get());
-    let again = slot.and_then(|i| exts.get(i).map(|e| (i, EnvExtension::<Obj>::cast_ref(e))));
-    let idx = Nat::small(again.as_ref().map_or(exts.len(), |(i, _)| *i));
-    let _ = track_gen;
-    let gen_idx_q = if let Some((_, old)) = &again {
-        old.gen_idx_q().clone()
-    } else if track_gen {
+    // (plain extensions' names are not unique: `decl_name%` of a helper that registers several, such as the
+    // compiler's cache extensions)
+    let idx = env_extension_count();
+    let gen_idx_q = if track_gen {
         // `numTrackedExtsRef.modifyGet fun n => (n, n + 1)`
         let r = num_tracked_exts_ref();
         let n = Nat::from_obj(r.get());
@@ -2800,42 +2778,92 @@ fn register_env_extension_at(
     } else {
         lean_types::Option::none()
     };
-    let again = again.map(|(i, _)| i);
     let ext = lean_types::compat::env_ext_mk(
-        idx, mk_initial, async_mode, replay_q, name, gen_idx_q, log_writes,
+        Nat::small(idx),
+        mk_initial,
+        async_mode,
+        replay_q,
+        name,
+        gen_idx_q,
+        log_writes,
     );
     // safety: `EnvExtensionState` is opaque, so we can upcast to it
     // `envExtensionsRef.modify`: taken out of the reference, the array grows in place even when
-    // multi-threaded (spec 010 FR53: a session's registry), once this read's reference is gone
-    drop(exts);
+    // multi-threaded (spec 010 FR53: a session's registry)
     env_extensions_ref().modify(|exts| {
         let exts = LArray::<Obj>::from_obj(exts);
-        match again {
-            Some(i) => exts.set(i, ext.clone().into_obj()),
-            None => exts.push(ext.clone().into_obj()),
-        }
-        .into_obj()
+        exts.push(ext.clone().into_obj()).into_obj()
     });
+    note_registrant(idx);
     Ok(ext)
 }
 
-// ---- spec 011 FR30: the module whose initializers registered each persistent extension ----
+// ---- spec 011 FR30, FR32: who registered each environment extension ----
 
 thread_local! {
-    /// The hash of the name of the module whose `[init]` declarations this thread runs
-    /// ([`running_inits_of`]).
-    static INIT_MODULE: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+    /// The module whose `[init]` declarations this thread runs, by its name's number ([`name_number`]), and the
+    /// environment of the import they run for ([`running_inits_of`]).
+    static INITIALIZING: std::cell::RefCell<Option<(u64, LeanEnvironment)>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 slean_base::noted! {
     /// Noted before an evaluation (`slean_base::scoped`).
-    pub(crate) fn note { init_module: cell(INIT_MODULE), entry_write: cell(ENTRY_WRITE) }
+    pub(crate) fn note { entry_write: cell(ENTRY_WRITE) }
 }
 
-/// By position among the persistent extensions, the number ([`name_number`]) of the module whose
-/// initializers registered each one; `None` for one registered outside a module's initializers
-/// (while the binary initialized: a builtin, part of every import closure).
-static DEFINED_BY: crate::sync::Mutex<Vec<Option<u64>>> = crate::sync::Mutex::new(Vec::new());
+/// Who registered an environment extension.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Registrant {
+    /// The binary as it started, in this module's `lean_module_init!` body if in one's, or a program outside any
+    /// module's initializers: it is part of every import.
+    Builtin(Option<&'static str>),
+    /// The initializers of a module, by its name's number ([`name_number`]).
+    Module(u64),
+}
+
+/// Who registered each environment extension, by its index (`EnvExtension.idx`). It's the extension's own wherever a
+/// program moves it in `persistentEnvExtensionsRef`, a reference that any initializer may write into.
+static REGISTRANTS: crate::sync::Mutex<Vec<Registrant>> = crate::sync::Mutex::new(Vec::new());
+
+/// Notes who registers the extension with the index `idx`.
+fn note_registrant(idx: usize) {
+    // spec 044 FR3: a session's registry is its own; what is noted by its indices would be another
+    // session's
+    if lean_obj::session::bound() {
+        return;
+    }
+    let mut by = REGISTRANTS.lock().unwrap_or_else(|e| e.into_inner());
+    by.resize(idx, Registrant::Builtin(None));
+    by.push(match initializing_module() {
+        Some(module) => Registrant::Module(module),
+        None => Registrant::Builtin(slean_leanobj::port::current_init_module()),
+    });
+}
+
+/// spec 011 FR30, spec 044 FR3: who registered an environment extension, as the registries' scope sees it: in process
+/// scope every one is every import's. (A session's registry, a global cell, holds its own imports' extensions,
+/// registered in its own order, every one of them its own. A module noted at an index while no session was bound is
+/// another closure's: it hid the session's own extension with that index, left at its initial state by
+/// [`defined_outside`], its entries left out of the module's `.olean` by [`persistent_extensions_visible`].)
+fn registrants() -> impl Fn(&PersistentEnvExtension<Obj, Obj, Obj>) -> Registrant + use<> {
+    let by = if process_scope() {
+        Vec::new()
+    } else {
+        let by = REGISTRANTS.lock().unwrap_or_else(|e| e.into_inner());
+        by.clone()
+    };
+    move |ext| {
+        let noted = extension_index(ext).and_then(|i| by.get(i));
+        noted.copied().unwrap_or(Registrant::Builtin(None))
+    }
+}
+
+/// `ext.idx`.
+fn extension_index(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> Option<usize> {
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    ext.to_env_extension().idx().to_small()
+}
 
 /// spec 011 FR32: the number by which the process's registries know the name `n`: the same for equal names, and
 /// no other name's. (Not its hash: a package chooses its modules' names, and two can have one `Name.hash`; the
@@ -2890,14 +2918,13 @@ pub fn name_number(n: &Name) -> u64 {
     number
 }
 
-/// spec 011 FR30: `f`, run as the `[init]` declarations of the module `module`: the persistent
+/// spec 011 FR30: `f`, run as the `[init]` declarations of `env`'s module `module`: the persistent
 /// extensions they register are that module's ([`defined_outside`]), and so is what they add to
 /// another registry ([`initializing_module`]).
-pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
-    let prev = INIT_MODULE.with(|m| m.replace(Some(name_number(module))));
-    let r = f();
-    INIT_MODULE.with(|m| m.set(prev));
-    r
+pub fn running_inits_of<R>(module: &Name, env: &LeanEnvironment, f: impl FnOnce() -> R) -> R {
+    let _back =
+        slean_base::scoped::replace(&INITIALIZING, Some((name_number(module), env.clone())));
+    f()
 }
 
 /// spec 011 FR32: the module whose `[init]` declarations this thread runs, by its name's number
@@ -2906,7 +2933,7 @@ pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
 /// with it, so that each environment sees the entries of its own imports ([`closure_rank`]), as a
 /// fresh process importing them would have registered them.
 pub fn initializing_module() -> Option<u64> {
-    INIT_MODULE.with(std::cell::Cell::get)
+    INITIALIZING.with_borrow(|i| i.as_ref().map(|(module, _)| *module))
 }
 
 /// spec 011 FR32: the rank of a registry entry tagged with [`initializing_module`] in the view of
@@ -3125,130 +3152,101 @@ impl KeyedTags {
     }
 }
 
-/// spec 011 FR30, spec 044 FR3: [`DEFINED_BY`] as the registries' scope sees it: empty in process
-/// scope. A session's registry (a global cell) holds its own imports' extensions, registered in
-/// its own order, every one of them its own; a module recorded at a position while no session was
-/// bound is another closure's, and its tag hid the session's own extension at that position (left
-/// at its initial state by [`defined_outside`], its entries left out of the module's `.olean` by
-/// [`persistent_extensions_visible`]).
-fn position_tags() -> Vec<Option<u64>> {
-    if process_scope() {
-        Vec::new()
-    } else {
-        DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone()
-    }
-}
-
-/// spec 011 FR30: a function telling, by position among the persistent extensions, those an
-/// initializer of a module outside `modules` (an import closure's) registered: another closure's,
-/// which this closure's import leaves at their initial state.
+/// spec 011 FR30: a function telling the persistent extensions that an initializer of a module outside
+/// `modules` (an import closure's) registered: another closure's, which this closure's import leaves at
+/// their initial state.
 pub fn defined_outside(
     modules: &LArray<lean_types::lean::environment::EffectiveImport>,
-) -> impl Fn(usize) -> bool + use<> {
+) -> impl Fn(&PersistentEnvExtension<Obj, Obj, Obj>) -> bool + use<> {
     use lean_types::lean::environment::EffectiveImportApi as _;
     use lean_types::lean::setup::ImportApi as _;
-    let defined = position_tags();
-    let closure: std::collections::HashSet<u64> = if defined.iter().any(Option::is_some) {
-        modules
-            .iter()
-            .map(|m| name_number(m.to_import().module()))
-            .collect()
-    } else {
-        Default::default()
-    };
-    move |i| {
-        defined
-            .get(i)
-            .copied()
-            .flatten()
-            .is_some_and(|h| !closure.contains(&h))
+    let by = registrants();
+    let modules = modules.clone();
+    // (made when the first one is asked for that a module registered: most imports have none)
+    let closure = std::cell::OnceCell::new();
+    move |ext| match by(ext) {
+        Registrant::Builtin(_) => false,
+        Registrant::Module(module) => {
+            let numbers = || modules.iter().map(|m| name_number(m.to_import().module()));
+            let closure: &std::collections::HashSet<u64> =
+                closure.get_or_init(|| numbers().collect());
+            !closure.contains(&module)
+        }
     }
 }
-
-/// spec 011 FR32: the builtin module whose `lean_module_init!` body registered each persistent
-/// extension (when `DEFINED_BY[i]` is `None`), so `persistent_extensions_visible` orders builtin
-/// extensions by `initialize_Lean`'s canonical DFS order even when a driver defers frontend
-/// initializers (`begin_deferral`, spec 031 FR85).
-static BUILTIN_MODULE: crate::sync::Mutex<Vec<Option<&'static str>>> =
-    crate::sync::Mutex::new(Vec::new());
 
 /// spec 011 FR32: a builtin module's rank in `initialize_Lean`'s canonical DFS init order.
 pub fn builtin_init_rank(module: &str) -> Option<usize> {
     crate::module_init::builtin_init_rank(module)
 }
 
-/// Orders `len` persistent extensions: builtin ones (`tags[i] == None`) first by their defining
-/// builtin module's `builtin_rank`, then imported `[init]` ones (`tags[i] == Some(h)`) by
-/// `imported_rank` (leaving out entries outside `env`'s closure). Returns `None` when every
-/// extension is visible and already in order.
+/// The positions of the persistent extensions that an environment sees, in the order in which a fresh process has
+/// them once it made the same import; `exts` has the index of each and who registered it. The builtin ones come first,
+/// by their module's `builtin_rank` (one without a rank last). Those of the imported modules follow by `imported_rank`,
+/// which knows no module of another import; where they were registered in that order they stay where they are in the
+/// list, as in a process that made this import alone, since an initializer may have moved one. `None` when that is
+/// every one in the list's order.
 pub fn visible_persistent_order(
-    tags: &[Option<u64>],
-    builtins: &[Option<&'static str>],
-    len: usize,
+    exts: &[(usize, Registrant)],
     builtin_rank: impl Fn(&str) -> Option<usize>,
     imported_rank: impl Fn(u64) -> Option<usize>,
 ) -> Option<Vec<usize>> {
-    let ranked: Vec<(usize, Option<(u8, usize)>)> = (0..len)
-        .map(|i| {
-            let key = match tags.get(i).copied().flatten() {
-                None => {
-                    let r = builtins
-                        .get(i)
-                        .copied()
-                        .flatten()
-                        .and_then(&builtin_rank)
-                        .unwrap_or(usize::MAX);
-                    Some((0u8, r))
-                }
-                Some(h) => imported_rank(h).map(|r| (1u8, r)),
-            };
-            (i, key)
-        })
-        .collect();
-    let in_order =
-        ranked.iter().all(|(_, r)| r.is_some()) && ranked.windows(2).all(|w| w[0].1 <= w[1].1);
-    if in_order {
+    use Registrant::{Builtin, Module};
+    let mut registered: Vec<(usize, usize)> = Vec::new();
+    let mut builtins: Vec<usize> = Vec::new();
+    let mut seen: Vec<(usize, (bool, usize))> = Vec::with_capacity(exts.len());
+    for (at, (idx, by)) in exts.iter().enumerate() {
+        match by {
+            Builtin(module) => {
+                let rank = module.and_then(&builtin_rank).unwrap_or(usize::MAX);
+                builtins.push(rank);
+                seen.push((at, (false, rank)));
+            }
+            Module(module) => {
+                let Some(rank) = imported_rank(*module) else {
+                    continue;
+                };
+                registered.push((*idx, rank));
+                seen.push((at, (true, rank)));
+            }
+        }
+    }
+    registered.sort_unstable();
+    let as_registered = builtins.is_sorted() && registered.is_sorted_by_key(|(_, rank)| *rank);
+    if !as_registered {
+        seen.sort_by_key(|&(at, rank)| (rank, at));
+    } else if seen.len() == exts.len() {
         return None;
     }
-    let mut kept: Vec<((u8, usize), usize)> = ranked
-        .into_iter()
-        .filter_map(|(i, r)| r.map(|r| (r, i)))
-        .collect();
-    kept.sort_by_key(|&(r, i)| (r, i));
-    Some(kept.into_iter().map(|(_, i)| i).collect())
+    Some(seen.into_iter().map(|(at, _)| at).collect())
 }
 
 /// spec 044 FR45: puts Lean's own persistent extensions in the order `lean` registers them, in a program
 /// that initialized some of its modules late (`lake`, spec 031 FR85) and before any session
 /// copies the registry: a module finds them there as in a process of its own.
 pub fn put_extensions_in_lean_s_order() {
-    use lean_types::lean::environment::PersistentEnvExtension;
-    let registry = lean_obj::monad::LeanRef::new(
-        crate::lean_globals::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
-            .get()
-            .clone(),
-    )
-    .expect("persistentEnvExtensionsRef: an IO.Ref");
-    let all = LArray::<PersistentEnvExtension<Obj, Obj, Obj>>::from_obj(registry.get());
-    let mut of = BUILTIN_MODULE.lock().unwrap_or_else(|e| e.into_inner());
-    let rank = crate::module_init::builtin_init_rank;
-    if let Some(order) = visible_persistent_order(&[], &of, all.len(), rank, |_| None) {
+    let registry = persistent_env_extensions_ref();
+    let all = registry.get();
+    let by = registrants();
+    let exts: Vec<_> = all.iter().map(|e| (0, by(e))).collect();
+    if let Some(order) = visible_persistent_order(&exts, builtin_init_rank, |_| None) {
         let ordered: Vec<_> = order.iter().filter_map(|&i| all.get(i).cloned()).collect();
-        registry.set(LArray::from_vec(ordered).into_obj());
-        *of = order
-            .iter()
-            .map(|&i| of.get(i).copied().flatten())
-            .collect();
+        registry.set(LArray::from_vec(ordered));
     }
 }
 
-/// spec 011 FR30, FR32: the positions of the persistent extensions `env` sees (`len` of them
-/// registered), in the order a fresh process running full `lean_initialize()` and importing `env`'s
-/// modules registers them: the builtin ones in `initialize_Lean` DFS order, then each imported
-/// module's in `env`'s order, each module's in its order; another closure's are left out. `None`
-/// when that is every one in registration order.
-pub fn persistent_extensions_visible(env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
-    let defined = position_tags();
+/// spec 011 FR30, FR32: the positions of the persistent extensions `env` sees, of `exts`, in the order a fresh
+/// process running full `lean_initialize()` and importing `env`'s modules registers them: the builtin ones in
+/// `initialize_Lean` DFS order, then each imported module's in `env`'s order, each module's in its order; another
+/// closure's are left out. `None` when that is every one in the list's order, which it is in process scope.
+pub fn persistent_extensions_visible(
+    env: &LeanEnvironment,
+    exts: &LArray<PersistentEnvExtension<Obj, Obj, Obj>>,
+) -> Option<Vec<usize>> {
+    if process_scope() {
+        return None;
+    }
+    let by = registrants();
     // Builtin extensions are put in `initialize_Lean`'s DFS order only in a process that deferred
     // initializers (`begin_deferral`, spec 031 FR85), whose registrations that order restores.
     // Elsewhere their registration order is the program's own, which is the order stock writes:
@@ -3256,29 +3254,95 @@ pub fn persistent_extensions_visible(env: &LeanEnvironment, len: usize) -> Optio
     // `leanir` step lists `LCNF.baseExt` before `deprecatedModuleExt` in its `.ir.sig`, which
     // `Lean`'s DFS ranks the other way round: lean-tests' tests/lake/tests/moduleCodegen on
     // lean-4.37.0).
-    let builtins = if slean_leanobj::port::deferred_count() > 0 {
-        BUILTIN_MODULE
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
-    } else {
-        Vec::new()
+    let deferred = slean_leanobj::port::deferred_count() > 0;
+    let builtin_rank = |module: &str| match deferred {
+        true => builtin_init_rank(module),
+        false => None,
     };
-    if defined.iter().all(Option::is_none) && builtins.iter().all(Option::is_none) {
-        return None;
-    }
-    let ranks = if defined.iter().any(Option::is_some) {
-        Some(module_ranks(env))
-    } else {
-        None
-    };
-    visible_persistent_order(
-        &defined,
-        &builtins,
-        len,
-        crate::module_init::builtin_init_rank,
-        |h| ranks.as_ref().and_then(|r| r.get(&h).copied()),
+    let exts: Vec<_> = exts
+        .iter()
+        .map(|e| (extension_index(e).unwrap_or(usize::MAX), by(e)))
+        .collect();
+    // (the ranks of a large import's modules, only where a module registered one)
+    let any = |(_, by): &(usize, Registrant)| matches!(by, Registrant::Module(_));
+    let ranks = exts.iter().any(any).then(|| module_ranks(env));
+    let imported_rank = |module| ranks.as_ref().and_then(|r| r.get(&module).copied());
+    visible_persistent_order(&exts, builtin_rank, imported_rank)
+}
+
+/// `persistentEnvExtensionsRef`.
+pub(crate) fn persistent_env_extensions_ref()
+-> lean_obj::monad::LeanRef<LArray<PersistentEnvExtension<Obj, Obj, Obj>>> {
+    lean_obj::monad::LeanRef::new(
+        crate::lean_globals::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
+            .get()
+            .clone(),
     )
+    .expect("persistentEnvExtensionsRef: an IO.Ref")
+}
+
+/// spec 011 FR30: whether the persistent extensions `now` are `before`, and behind them those registered since, in
+/// their order: all that registering does to the list. An initializer can do anything else with it by itself.
+pub fn only_grown(
+    before: &LArray<PersistentEnvExtension<Obj, Obj, Obj>>,
+    now: &LArray<PersistentEnvExtension<Obj, Obj, Obj>>,
+) -> bool {
+    let known = before.iter().map(extension_index).max().unwrap_or_default();
+    let since = now.iter().skip(before.len()).map(extension_index);
+    before.len() <= now.len()
+        && before.iter().zip(now.iter()).all(|(b, n)| b.ptr_eq(n))
+        && std::iter::once(known)
+            .chain(since)
+            .is_sorted_by(|a, b| a < b)
+}
+
+/// `invalid environment extension, '…' has already been used`.
+fn name_already_used(name: &Name) -> ExtIoError {
+    let name =
+        slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), true);
+    ext_io_user_error(&format!(
+        "invalid environment extension, '{}' has already been used",
+        name.as_str()
+    ))
+}
+
+/// spec 011 FR30: whether a module that isn't in the import whose initializers this thread runs registered `ext`:
+/// a process that makes this import alone has no such extension. (Outside a module's initializers, and in process
+/// scope, every extension is one the caller sees.)
+fn of_another_import(ext: &PersistentEnvExtension<Obj, Obj, Obj>) -> bool {
+    let Registrant::Module(module) = registrants()(ext) else {
+        return false;
+    };
+    INITIALIZING.with_borrow(|i| match i {
+        Some((_, env)) => !module_ranks(env).contains_key(&module),
+        None => false,
+    })
+}
+
+/// spec 011 FR30: an import whose modules registered two extensions of one name, in earlier imports that each had one
+/// of the two, fails as it does in a process of its own, where the later module's registration is refused.
+pub fn refuse_names_used_twice(env: &LeanEnvironment) -> Result<(), ExtIoError> {
+    let exts = persistent_env_extensions_ref().get();
+    let by = registrants();
+    let of_modules =
+        |e: &&PersistentEnvExtension<Obj, Obj, Obj>| matches!(by(e), Registrant::Module(_));
+    let mut ours: Vec<_> = exts.iter().filter(of_modules).collect();
+    if ours.len() < 2 {
+        return Ok(());
+    }
+    let outside = defined_outside(header(env).modules());
+    ours.retain(|e| !outside(e));
+    // (one that an initializer put into the list a second time, by hand, has its index twice)
+    let twice = ours.iter().enumerate().find(|(i, e)| {
+        ours[..*i].iter().any(|o| {
+            lean_types::externs::init::prelude::name_beq(o.name(), e.name())
+                && extension_index(o) != extension_index(e)
+        })
+    });
+    match twice {
+        Some((_, e)) => Err(name_already_used(e.name())),
+        None => Ok(()),
+    }
 }
 
 /// `registerPersistentEnvExtensionUnsafe descr`: a persistent extension over a new environment
@@ -3294,28 +3358,19 @@ pub fn register_persistent_env_extension_unsafe(
         PersistentEnvExtensionDescrCoreApi,
     };
     let core = descr.to_persistent_env_extension_descr_core().clone();
-    let p_exts_ref = lean_obj::monad::LeanRef::new(
-        crate::lean_globals::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
-            .get()
-            .clone(),
-    )
-    .expect("persistentEnvExtensionsRef: an IO.Ref");
-    let p_exts = LArray::<PersistentEnvExtension<Obj, Obj, Obj>>::from_obj(p_exts_ref.get());
-    // spec 011 FR30: an extension registered again under its name (stock Lean: "invalid
-    // environment extension, '…' has already been used") keeps its place and its environment
-    // extension's slot, its entries the new ones
-    let again = p_exts
+    // `if pExts.any (fun ext => ext.name == descr.name) then throw …`, of the extensions this import sees (spec 011
+    // FR30)
+    let p_exts = persistent_env_extensions_ref();
+    let same = |ext: &PersistentEnvExtension<Obj, Obj, Obj>| {
+        lean_types::externs::init::prelude::name_beq(ext.name(), core.name())
+    };
+    if p_exts
+        .get()
         .iter()
-        .position(|ext| lean_types::externs::init::prelude::name_beq(ext.name(), core.name()));
-    let slot = again.and_then(|i| {
-        use lean_types::lean::environment::EnvExtensionApi;
-        p_exts
-            .get(i)?
-            .to_env_extension()
-            .idx()
-            .to_u64()
-            .map(|x| x as usize)
-    });
+        .any(|ext| same(ext) && !of_another_import(ext))
+    {
+        return Err(name_already_used(core.name()));
+    }
     // `descr.replay?.map fun replay => fun oldState newState newConsts s =>
     //   { s with state := replay oldState.state newState.state newConsts s.state }`
     let replay_q = match core.replay_q().get() {
@@ -3331,15 +3386,13 @@ pub fn register_persistent_env_extension_unsafe(
         core.mk_initial().clone(),
         rpeu_mk_initial_lam_pap().into_obj(),
     );
-    let (track_gen, log_writes) = (core.track_gen(), core.log_writes());
-    let ext = register_env_extension_at(
-        slot,
+    let ext = register_env_extension(
         mk_initial.into_obj(),
         replay_q,
         core.async_mode().clone(),
         core.name().clone(),
-        track_gen,
-        log_writes,
+        core.track_gen(),
+        core.log_writes(),
     )?;
     let p_ext = PersistentEnvExtension::<Obj, Obj, Obj>::mk(
         EnvExtension::from_obj(ext.into_obj()),
@@ -3351,43 +3404,8 @@ pub fn register_persistent_env_extension_unsafe(
     );
     // `persistentEnvExtensionsRef.modify`: taken out of the reference, the array grows in place
     // even when multi-threaded (spec 010 FR53: a session's registry was copied whole, then marked
-    // element by element, at each of its modules' registrations), once the reads' references are
-    // gone
-    drop(p_exts);
-    let mut pos = 0;
-    p_exts_ref.modify(|p_exts| {
-        let p_exts = LArray::<Obj>::from_obj(p_exts);
-        pos = again.unwrap_or(p_exts.len());
-        match again {
-            Some(i) => p_exts.set(i, p_ext.clone().into_obj()),
-            None => p_exts.push(p_ext.clone().into_obj()),
-        }
-        .into_obj()
-    });
-    // spec 011 FR30: the module whose initializers registered it (kept when registered again
-    // outside a module's)
-    // spec 044 FR3: a session's registry is its own; its positions' modules would be another
-    // session's
-    if lean_obj::session::bound() {
-        return Ok(p_ext);
-    }
-    let module = INIT_MODULE.with(std::cell::Cell::get);
-    let mut defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner());
-    if defined.len() <= pos {
-        defined.resize(pos + 1, None);
-    }
-    if module.is_some() || again.is_none() {
-        defined[pos] = module;
-    }
-    if module.is_none() {
-        let mut builtins = BUILTIN_MODULE.lock().unwrap_or_else(|e| e.into_inner());
-        if builtins.len() <= pos {
-            builtins.resize(pos + 1, None);
-        }
-        if again.is_none() || builtins[pos].is_none() {
-            builtins[pos] = slean_leanobj::port::current_init_module();
-        }
-    }
+    // element by element, at each of its modules' registrations)
+    p_exts.modify(|p_exts| p_exts.push(p_ext.clone()));
     Ok(p_ext)
 }
 

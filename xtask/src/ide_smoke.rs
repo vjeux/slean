@@ -1183,6 +1183,70 @@ unsafe def main (args : List String) : IO Unit := do
   IO.println s!\"{env1.header.moduleNames.size} {data.constNames.size} {env3.header.moduleNames.size} {decide (env2.header.moduleNames.size > 1)}\"
 ";
 
+/// spec 011 FR30: two modules that register a persistent extension of one name, with entries and states of their own,
+/// and one importer of each, which gives it entries: its name and text.
+const ONE_NAME: [(&str, &str); 4] = [
+    (
+        "SmokeOneA",
+        "import Lean
+open Lean Elab Command
+initialize smokeOneA : SimplePersistentEnvExtension Name (List Name) ←
+  registerSimplePersistentEnvExtension {
+    name := `smokeShared
+    addEntryFn := fun s n => n :: s
+    addImportedFn := fun ess => ess.toList.flatMap (·.toList)
+  }
+elab \"#keepA \" n:ident : command => modifyEnv (smokeOneA.addEntry · n.getId)
+elab \"#seenA\" : command => do logInfo m!\"{smokeOneA.getState (← getEnv)}\"
+",
+    ),
+    (
+        "SmokeOneB",
+        "import Lean
+open Lean Elab Command
+initialize smokeOneB : SimplePersistentEnvExtension Name (Nat × Name) ←
+  registerSimplePersistentEnvExtension {
+    name := `smokeShared
+    addEntryFn := fun (k, _) n => (k + 1, n)
+    addImportedFn := fun ess => (ess.foldl (· + ·.size) 0, `imported)
+  }
+elab \"#keepB \" n:ident : command => modifyEnv (smokeOneB.addEntry · n.getId)
+elab \"#seenB\" : command => do logInfo m!\"{smokeOneB.getState (← getEnv)}\"
+",
+    ),
+    ("SmokeKeepA", "import SmokeOneA\n#keepA a1\n#keepA a2\n"),
+    ("SmokeKeepB", "import SmokeOneB\n#keepB b1\n"),
+];
+
+/// spec 011 FR30: a program importing the two importers of [`ONE_NAME`] by turns and together, in one process.
+const ONE_NAME_MAIN: &str = "import Lean.Elab.Frontend
+open Lean Elab
+unsafe def says (modules : List Name) (commands : String) : IO Unit := do
+  enableInitializersExecution
+  try
+    let env ← importModules (modules.toArray.map ({ module := · })) {} (loadExts := true) (leakEnv := true)
+    let (_, msgs) ← Lean.Elab.process commands env {}
+    IO.println s!\"{modules}: {← msgs.toList.mapM (·.data.toString)}\"
+  catch e => IO.println s!\"{modules}: {e}\"
+unsafe def main (args : List String) : IO Unit := do
+  initSearchPath (args.headD \"\") [args.getD 1 \"\"]
+  let a := says [`SmokeKeepA] \"#seenA #keepA c #seenA\"
+  let b := says [`SmokeKeepB] \"#seenB #keepB c #seenB\"
+  a; b; a
+  says [`SmokeKeepA, `SmokeKeepB] \"#seenA #seenB\"
+  b
+";
+
+/// What each import of [`ONE_NAME_MAIN`] says in a process of its own, stock Lean's too: an extension has its own
+/// module's entries, whatever another import registered under its name, and the two names meet in the one import that
+/// has both modules.
+const ONE_NAME_SAID: &str = "[SmokeKeepA]: [[a1, a2], [c, a1, a2]]
+[SmokeKeepB]: [(1, imported), (2, c)]
+[SmokeKeepA]: [[a1, a2], [c, a1, a2]]
+[SmokeKeepA, SmokeKeepB]: invalid environment extension, 'smokeShared' has already been used
+[SmokeKeepB]: [(1, imported), (2, c)]
+";
+
 /// spec 011 FR32: a module whose initializers register an equation getter for `Nat.pred`, an
 /// attribute and a simp set (process-wide registries).
 const EQNS_MODULE: &str = "import Lean.Meta.Eqns
@@ -1489,6 +1553,33 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
         }
         Ok("an environment made before an extension was registered reads its initial state".into())
     });
+    // spec 011 FR30: one name, two extensions, in imports of one process. Red before: the second import read the first
+    // one's state as its own, and the process broke.
+    step(
+        &mut steps,
+        "env: a name another closure's extension has",
+        || {
+            for (module, text) in ONE_NAME {
+                let source = format!("{module}.lean");
+                std::fs::write(dir.join(&source), text).map_err(|e| e.to_string())?;
+                lean(&["-o", &format!("out/{module}.olean"), &source])?;
+            }
+            std::fs::write(dir.join("OneName.lean"), ONE_NAME_MAIN).map_err(|e| e.to_string())?;
+            let text = lean(&[
+                "--run",
+                "OneName.lean",
+                &sysroot.to_string_lossy(),
+                &out.to_string_lossy(),
+            ])?;
+            if text != ONE_NAME_SAID {
+                return Err(format!("expected:\n{ONE_NAME_SAID}got:\n{text}"));
+            }
+            Ok(
+                "each import's extension has its own entries, and both in one import are refused"
+                    .into(),
+            )
+        },
+    );
     // spec 011 FR32: a registry an initializer fills (the equation getters) as each environment's
     // imports registered it
     step(&mut steps, "env: a registry of another closure", || {

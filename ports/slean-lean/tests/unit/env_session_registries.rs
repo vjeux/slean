@@ -1,6 +1,6 @@
 //! spec 044 FR3: a session's registries are its own. The registries that tag each entry with the
-//! module whose initializers registered it (`ListTags`, `KeyedTags`, the persistent extensions'
-//! positions in `DEFINED_BY`, the linter registries) record nothing while a session is bound, and
+//! module whose initializers registered it (`ListTags`, `KeyedTags`, the environment extensions'
+//! indices in `REGISTRANTS`, the linter registries) record nothing while a session is bound, and
 //! a session reads none of their tags: what an earlier session or an import outside any session tagged at an index is
 //! another closure's there, and made a later session's own entry at that index "outside its
 //! closure" (Dec 20: the lean-4.33.1, 4.34.1 and 4.35.0 branches had lost these guards in a merge
@@ -38,8 +38,8 @@ fn at(hay: &str, needle: &str, what: &str) -> usize {
 }
 
 /// spec 044 FR3: process scope holds in a session; `ListTags` and `KeyedTags` note nothing there
-/// and `ListTags::visible` sees the registry whole; `DEFINED_BY` is written only outside sessions
-/// and read only through `position_tags`, which is empty in process scope. Positive control: the
+/// and `ListTags::visible` sees the registry whole; `REGISTRANTS` is written only outside sessions
+/// and read only through `registrants`, which knows no module in process scope. Positive control: the
 /// lean-4.34.1 branch's environment.rs (v4.34.1-slean.1.7.0) fails each check.
 #[test]
 fn sessions_neither_tag_nor_read_the_registries_tags() {
@@ -63,33 +63,19 @@ fn sessions_neither_tag_nor_read_the_registries_tags() {
         "if process_scope() {",
         "ListTags::visible",
     );
-    let register = body(src, "pub fn register_persistent_env_extension_unsafe(");
-    let guard = at(
-        register,
-        "if lean_obj::session::bound() {",
-        "the registration",
+    let note = body(src, "fn note_registrant(idx: usize)");
+    let guard = at(note, "if lean_obj::session::bound() {", "note_registrant");
+    let write = at(note, "REGISTRANTS.lock()", "note_registrant");
+    assert!(guard < write, "a registration is noted in a session");
+    let read = body(src, "fn registrants() -> impl Fn(");
+    let guard = at(read, "if process_scope() {", "registrants");
+    let lock = at(read, "REGISTRANTS.lock()", "registrants");
+    assert!(guard < lock, "registrants reads in process scope");
+    assert_eq!(
+        src.matches("REGISTRANTS.lock()").count(),
+        2,
+        "nothing else writes or reads REGISTRANTS"
     );
-    let write = at(register, "DEFINED_BY.lock()", "the registration");
-    assert!(
-        guard < write,
-        "the registration tags DEFINED_BY in a session"
-    );
-    at(
-        body(src, "fn position_tags() -> Vec<Option<u64>>"),
-        "if process_scope() {",
-        "position_tags",
-    );
-    for sig in [
-        "pub fn defined_outside(",
-        "pub fn persistent_extensions_visible(",
-    ] {
-        let b = body(src, sig);
-        assert!(
-            !b.contains("DEFINED_BY.lock()"),
-            "{sig} reads DEFINED_BY in every scope"
-        );
-        at(b, "position_tags()", sig);
-    }
 }
 
 /// spec 044 FR3: a linter registry (`Registry`) tags nothing in a session, and a session sees its

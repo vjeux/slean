@@ -78,7 +78,6 @@ slean-lean	elab::proof_cache::binary_fp	FP	once	immutable	spec 017 FR48: this le
 slean-lean	elab::proof_cache::imports_fp	MEMO	lock	session-scoped	a SessionLocal: each session's imports' contents and file identities, once (spec 017 FR48)
 slean-lean	elab::term::term_elab_m	DIRECT_TERM_ELABS	lock	immutable	the direct entries of builtin term elaborators by their persistent closures' addresses, registered at start-up
 slean-lean	elab::term::term_elab_m	DIRECT_TERM_ELABS_GEN	atomic	process	the registry's generation, which the threads' copies follow
-slean-lean	env::environment	BUILTIN_MODULE	lock	immutable	the builtin module of each builtin extension, recorded by the pristine phase's initialization
 slean-lean	env::fs_view	DIRS	static	immutable	directories' names by path, each with the import clock it was asked at: an import takes none asked before it began
 slean-lean	env::fs_view	DIR_READS	atomic	process	a count of directories listed, for the tests
 slean-lean	env::fs_view	FILE_IDS	static	immutable	region files' identities by path, each with the import clock it was asked at: an import takes none asked before it began
@@ -91,7 +90,7 @@ slean-lean	env::pack_read::in_flight	F	lock	process	pack parts being built, by p
 slean-lean	env::pack_read::shared_memos	M	lock	immutable	memos by pack (spec 017 FR74's key), held weakly while used: the same memo whatever ran before
 slean-lean	env::pack_read::single_table	T	lock	immutable	IR declarations built alone from a pack's deferred entries, by marker and position (spec 017 FR59), persistent: the same declaration whatever ran before
 slean-lean	env::pack_read::walked	W	lock	immutable	the modules earlier walks found in packs, by name, each with its pack's key (FR74), checked at each use (spec 017 FR58): what is built ahead, never what an import gives
-slean-lean	env::parallel_import	SESSION_PURE	lock	session-scoped	a SessionLocal: the pure extensions each session registered (FR3)
+slean-lean	env::parallel_import	SESSION_STEPS	lock	session-scoped	a SessionLocal: what is known of the import steps of the extensions each session registered (FR3)
 slean-lean	env::resolve_name::get_rev_aliases	IDLE	once	immutable	registers an idle hook once
 slean-lean	env::resolve_name::with_global_name_memo	IDLE	once	immutable	registers an idle hook once
 slean-lean	env::session_base	DEFAULT_BASES	atomic	process	how many import bases a server keeps (spec 044 FR17), set by the server before its sessions
@@ -1036,13 +1035,13 @@ slean-lean	env::collect_axioms::generic	EXPORTED_AXIOMS_EXT	static	immutable	glo
 slean-lean	env::collect_axioms::generic	INST_INHABITED_STATE	static	immutable	global! reader of l___private_Lean_Util_CollectAxioms_0__Lean_instInhabitedExportedAxiomsState: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::environment	ASYNC_CONSTS_TYPE_NAME	static	immutable	global! reader of l___private_Lean_Environment_0__Lean_instTypeNameAsyncConsts: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::environment	ASYNC_FIND_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
-slean-lean	env::environment	DEFINED_BY	lock	immutable	spec 011 FR32: the module whose initializers registered each persistent extension; an environment sees only its imports'
+slean-lean	env::environment	REGISTRANTS	lock	immutable	spec 011 FR30: who registered each environment extension, a module of an import or the binary; an environment sees only its imports'
 slean-lean	env::environment::name_number	NUMBERED	lock	immutable	spec 011 FR32: the number of each name the registries were asked for, the same for the process's life
 slean-lean	env::environment	ENTRY_WRITE	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the extension whose addEntry recorded its entry, cleared by the thread's next write)
 slean-lean	env::environment	ENV_ASYNC_FIND_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-lean	env::environment	ENV_MAP1_FIND_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-lean	env::environment	ENV_STAGE_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
-slean-lean	env::environment	INIT_MODULE	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the module whose [init] declarations the thread runs, running_inits_of)
+slean-lean	env::environment	INITIALIZING	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the module whose [init] declarations the thread runs, and the environment they run for, running_inits_of)
 slean-lean	env::environment	INST_BEQ_REALIZE_CONST_KEY	static	immutable	global! reader of l___private_Lean_Environment_0__Lean_Environment_instBEqRealizeConstKey: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::environment	INST_HASHABLE_REALIZE_CONST_KEY	static	immutable	global! reader of l___private_Lean_Environment_0__Lean_Environment_instHashableRealizeConstKey: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::environment	MAP1_FIND_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
@@ -1056,7 +1055,6 @@ slean-lean	env::environment::realize_class	CLASS	lazy	immutable	an external clas
 slean-lean	env::environment::realize_parts_of	IDLE	once	immutable	registers an idle hook once
 slean-lean	env::extra_mod_uses	INST_BEQ_EXTRA_MOD_USE	static	immutable	global! reader of l_Lean_instBEqExtraModUse: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	env::internal_exception_id	INTERNAL_EXCEPTIONS_REF	static	session-scoped	a Lean global cell (l_Lean_internalExceptionsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
-slean-lean	env::keyed_decls_attribute	KEYED	lock	immutable	the scoped extensions the builtin initialization registered (spec 011 FR31), the pristine phase's
 slean-lean	env::keyed_decls_attribute	PENDING	lock	immutable	builtin entries waiting for their table's first read (spec 017 FR24), added by builtin initializers only and flushed before the pristine phase ends (spec 044 FR2)
 slean-lean	env::module_data::ir_decl_hashes	CACHE	lock	immutable	IR declarations' hashes by the array's address and its file's identity (another file mapped there misses): the same hashes whatever ran before
 slean-lean	env::module_data::unplaced	UNPLACED	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the first pass's unplaced entries while finalize_import runs, restored by its guard)
@@ -1074,7 +1072,7 @@ slean-lean	env::pack_read	KEEP_MEMOS	atomic	process	spec 017 FR54: whether the p
 slean-lean	env::pack_read	SNAPSHOT	thread-local	thread	spec 017 FR54: the packs of the snapshot this thread saves or loads (and the save's references), set by its guard around the one save or read and restored when it drops: nothing past the call
 slean-lean	env::pack_read::preloaded	P	lock	immutable	parts preloaded from packs, by the pack (spec 017 FR74's key) and module row: the same parts whatever ran before
 slean-lean	env::parallel_import::mode	M	once	immutable	a mode read once from the process environment or configuration, before any session
-slean-lean	env::parallel_import::pure_exts	P	lock	immutable	the extension indices whose import is pure, a property of the extensions
+slean-lean	env::parallel_import::steps	P	lock	immutable	what is known of the extensions' import steps, by the extension's index, a property of the extensions
 slean-lean	env::reducibility_attrs::get_reducibility_status_core	STATUS_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
 slean-lean	env::resolve_name	BUILTIN_PREDICATES	lock	immutable	the functions of the builtin reserved-name predicates, registered once at start-up
 slean-lean	env::resolve_name::global	INST_VALUE_BOOL	static	immutable	global! reader of l_Lean_KVMap_instValueBool: a builtin global its module initializer stores once, in the pristine phase

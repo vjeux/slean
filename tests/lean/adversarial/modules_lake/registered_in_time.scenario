@@ -1,0 +1,141 @@
+Every function of Lean's that registers something, each with a free name, then with the same name again and with one that
+Lean has taken: by an initializer, which every import runs, and by a command, when it is too late. Then two modules that
+register one name, alone and imported together.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Tells.lean
+import Lean
+open Lean Meta Elab
+
+initialize told : IO.Ref (Array String) ← IO.mkRef #[]
+/-- Notes what `x` says: `ok`, or its error. -/
+def tell (what : String) (x : IO α) : IO Unit := do
+  match ← x.toBaseIO with
+  | .ok _ => told.modify (·.push s!"{what}: ok")
+  | .error e => told.modify (·.push s!"{what}: {e}")
+
+structure St where
+  n : Nat
+  deriving TypeName
+
+abbrev Ext := SimplePersistentEnvExtension Name (List Name)
+def reg (n : Name) : IO Ext := registerSimplePersistentEnvExtension
+  { name := n, addEntryFn := fun s n => n :: s, addImportedFn := fun _ => [] }
+
+/-- Every function that registers something, each once with a name of `pre`'s, once more with the same name, and with
+one of Lean's own. -/
+def all (pre : String) : IO Unit := do
+  let n (s : String) : Name := .mkStr (.mkSimple pre) s
+  for k in ["first", "again"] do
+    let t s := s!"{k} {s}"
+    tell (t "registerEnvExtension") (registerEnvExtension (pure 0) (name := n "ext"))
+    tell (t "registerEnvExtension trackGen") (registerEnvExtension (pure 0) (name := n "ext") (trackGen := true) (asyncMode := .sync))
+    tell (t "registerSimplePersistentEnvExtension") (reg (n "simple"))
+    tell (t "registerPersistentEnvExtension trackGen") (registerPersistentEnvExtension (α := Name) (β := Name) (σ := List Name) { name := n "tracked", mkInitial := pure [], addImportedFn := fun _ => pure [], addEntryFn := fun s n => n :: s, exportEntriesFn := fun _ => #[], asyncMode := .sync, trackGen := true })
+    tell (t "registerSimpleScopedEnvExtension") (registerSimpleScopedEnvExtension (α := Name) (σ := List Name) { name := n "scoped", initial := [], addEntry := fun s n => n :: s })
+    tell (t "mkTagDeclarationExtension") (mkTagDeclarationExtension (name := n "tag"))
+    tell (t "mkMapDeclarationExtension") (mkMapDeclarationExtension (α := Nat) (name := n "map"))
+    tell (t "registerBuiltinAttribute") (registerBuiltinAttribute { ref := n "attr", name := n "attr", descr := "d", add := fun _ _ _ => pure () })
+    tell (t "registerTagAttribute") (registerTagAttribute (n "tagAttr") "d" (ref := n "tagAttrRef"))
+    tell (t "registerParametricAttribute") (registerParametricAttribute (α := Nat) { ref := n "paramRef", name := n "param", descr := "d", getParam := fun _ _ => pure 0 })
+    tell (t "registerEnumAttributes") (registerEnumAttributes [(n "enumA", "d", 0), (n "enumB", "d", 1)] (ref := n "enumRef"))
+    tell (t "registerSimpAttr") (registerSimpAttr (n "simpAttr") "d" (ref := n "simpAttrRef"))
+    tell (t "registerLabelAttr") (registerLabelAttr (n "label") "d" (ref := n "labelRef"))
+    tell (t "Simp.registerSimprocAttr") (Simp.registerSimprocAttr (n "simprocAttr") "d" none (name := n "simprocAttrRef"))
+    tell (t "registerOption") (registerOption (n "opt") { name := n "opt", defValue := .ofBool false, descr := "d" })
+    tell (t "Option.register") (Option.register (n "opt2") { defValue := (0 : Nat), descr := "d" } (ref := n "opt2Ref"))
+    tell (t "registerTraceClass") (registerTraceClass (n "trace") (ref := n "traceRef"))
+    tell (t "registerStatefulLinter") (Command.registerStatefulLinter (σ := Nat) (τ := Nat) 0 (post := fun _ s _ _ _ => pure s))
+    tell (t "registerDerivingHandler") (registerDerivingHandler (n "Cls") fun _ => pure false)
+    tell (t "Term.registerDerivableClass") (Term.registerDerivableClass (n "Cls"))
+    tell (t "registerGetEqnsFn") (registerGetEqnsFn fun _ => pure none)
+    tell (t "registerGetUnfoldEqnFn") (registerGetUnfoldEqnFn fun _ => pure none)
+    tell (t "Sym.registerSymExtension") (Sym.registerSymExtension (pure 0))
+    tell (t "registerBuiltinCbvSimproc") (Tactic.Cbv.registerBuiltinCbvSimproc (n "cbvproc") #[] fun _ => pure .rfl)
+    tell (t "Grind.registerBuiltinUpwardPropagator") (Grind.registerBuiltinUpwardPropagator (n "up") fun _ => pure ())
+    tell (t "Grind.registerBuiltinDownwardPropagator") (Grind.registerBuiltinDownwardPropagator (n "down") fun _ => pure ())
+    tell (t "Grind.registerSolverExtension") (Grind.registerSolverExtension (pure 0))
+    tell (t "Simp.registerBuiltinSimproc") (Simp.registerBuiltinSimproc (n "proc") #[] fun _ => pure .continue)
+    tell (t "Simp.registerBuiltinDSimproc") (Simp.registerBuiltinDSimproc (n "dproc") #[] fun _ => pure .continue)
+    tell (t "Parser.registerAliasCore") (do Parser.registerAliasCore (← IO.mkRef (α := Parser.AliasTable Nat) {}) (n "alias") (.const 0))
+    tell (t "Parser.registerAlias") (Parser.registerAlias (n "alias") (n "aliasDecl") Parser.ident)
+    tell (t "registerReservedNameAction") (registerReservedNameAction fun _ => pure false)
+    tell (t "registerReservedNamePredicate") (registerReservedNamePredicate fun _ _ => false)
+    tell (t "registerLspRequestHandler") (Server.registerLspRequestHandler s!"$/{pre}" Lsp.PlainGoalParams Nat fun _ => return .pure 0)
+    tell (t "chainLspRequestHandler") (Server.chainLspRequestHandler s!"$/{pre}" Lsp.PlainGoalParams Nat fun _ t => return t)
+    tell (t "registerPartialStatefulLspRequestHandler") (Server.registerPartialStatefulLspRequestHandler s!"$/{pre}/s" "r" 1 Lsp.PlainGoalParams Nat St ⟨0⟩ (fun _ s => pure ({ response := 0, isComplete := true }, s)) (fun _ => pure ()))
+    tell (t "registerCompleteStatefulLspRequestHandler") (Server.registerCompleteStatefulLspRequestHandler s!"$/{pre}/c" Lsp.PlainGoalParams Nat St ⟨0⟩ (fun _ s => pure (0, s)) (fun _ => pure ()))
+    tell (t "chainStatefulLspRequestHandler") (Server.chainStatefulLspRequestHandler s!"$/{pre}/s" Lsp.PlainGoalParams Nat St (fun _ r s => pure (r, s)) (fun _ => pure ()))
+    tell (t "registerBuiltinRpcProcedure") (Server.registerBuiltinRpcProcedure (n "rpc") Lsp.PlainGoalParams Nat fun _ => return .pure 0)
+    tell (t "registerInternalExceptionId") (registerInternalExceptionId (n "exc"))
+    tell (t "Parser.registerBuiltinParserAttribute") (Parser.registerBuiltinParserAttribute (n "builtin_x_parser") (`Lean.Parser.Category ++ .mkSimple s!"{pre}X") (ref := n "bxp"))
+    tell (t "Parser.registerBuiltinDynamicParserAttribute") (Parser.registerBuiltinDynamicParserAttribute (n "x_parser") (n "x") (ref := n "dxp"))
+    tell (t "Parser.registerParserAttributeHook") (Parser.registerParserAttributeHook { postAdd := fun _ _ _ => pure () })
+    tell (t "Parser.registerBuiltinNodeKind") (Parser.registerBuiltinNodeKind (n "kind"))
+    tell (t "Parser.addBuiltinParserCategory") (Parser.builtinParserCategoriesRef.modify id)
+    tell (t "Command.addLinter") (Command.addLinter { run := fun _ => pure (), name := n "linter" })
+    tell (t "Compiler.registerCombinator") (Lean.ParserCompiler.registerCombinatorAttribute (n "comb") "d" (ref := n "combRef"))
+  tell "Lean's registerSimplePersistentEnvExtension" (reg ``classExtension)
+  tell "Lean's registerSimpleScopedEnvExtension" (registerSimpleScopedEnvExtension (α := Name) (σ := List Name) { name := ``instanceExtension, initial := [], addEntry := fun s n => n :: s })
+  tell "Lean's registerBuiltinAttribute" (registerBuiltinAttribute { ref := n "attr", name := `simp, descr := "d", add := fun _ _ _ => pure () })
+  tell "Lean's registerOption" (registerOption `maxRecDepth { name := `maxRecDepth, defValue := .ofBool false, descr := "d" })
+  tell "Lean's registerTraceClass" (registerTraceClass `Meta (ref := n "traceRef"))
+  tell "Lean's registerInternalExceptionId" (registerInternalExceptionId `postpone)
+  tell "Lean's Simp.registerBuiltinSimproc" (Simp.registerBuiltinSimproc ``Nat.reduceAdd #[] fun _ => pure .continue)
+  tell "Lean's Parser.registerAlias" (Parser.registerAlias `ident (n "aliasDecl") Parser.ident)
+  tell "Lean's registerLspRequestHandler" (Server.registerLspRequestHandler "textDocument/hover" Lsp.PlainGoalParams Nat fun _ => return .pure 0)
+  tell "Lean's registerBuiltinRpcProcedure" (Server.registerBuiltinRpcProcedure `Lean.Widget.getInteractiveGoals Lsp.PlainGoalParams Nat fun _ => return .pure 0)
+
+/-- By a function that has the instances as parameters: `Server.registerLspRequestHandler` itself runs, and no version of it
+that was compiled for them. -/
+@[noinline, nospecialize] def viaParameters {α β : Type} [FromJson α] [Lsp.FileSource α] [ToJson β] (method : String)
+    (handler : α → Server.RequestM (Server.RequestTask β)) : IO Unit :=
+  Server.registerLspRequestHandler method α β handler
+@[noinline, nospecialize] def rpcViaParameters {α β : Type} [Server.RpcEncodable α] [Server.RpcEncodable β] (method : Name)
+    (handler : α → Server.RequestM (Server.RequestTask β)) : IO Unit :=
+  Server.registerBuiltinRpcProcedure method α β handler
+@[noinline, nospecialize] def statefulViaParameters {α β γ : Type} [FromJson α] [Lsp.FileSource α] [ToJson β] [TypeName γ]
+    (method : String) (init : γ) (handler : α → γ → Server.RequestM (Server.LspResponse β × γ)) : IO Unit :=
+  Server.registerPartialStatefulLspRequestHandler method "r" 1 α β γ init handler fun _ => pure ()
+def viaAll (pre : String) : IO Unit := do
+  tell "by parameters: registerLspRequestHandler" (viaParameters (α := Lsp.PlainGoalParams) s!"$/{pre}/p" fun _ => return .pure 0)
+  tell "by parameters: registerBuiltinRpcProcedure" (rpcViaParameters (α := Lsp.PlainGoalParams) (.mkStr (.mkSimple pre) "rpcp") fun _ => return .pure 0)
+  tell "by parameters: registerPartialStatefulLspRequestHandler"
+    (statefulViaParameters (α := Lsp.PlainGoalParams) s!"$/{pre}/sp" (St.mk 0) fun _ s => pure ({ response := 0, isComplete := true }, s))
+--! file Adv/Init.lean
+import Adv.Tells
+initialize do
+  all "I"
+  viaAll "I"
+--! file Adv/Late.lean
+import Adv.Init
+def late : IO Unit := do
+  told.modify (·.push "too late:")
+  all "C"
+  viaAll "C"
+  for line in ← told.get do IO.println line
+#eval late
+--! file Adv/One.lean
+import Lean
+open Lean
+initialize oneExt : SimplePersistentEnvExtension Name (List Name) ←
+  registerSimplePersistentEnvExtension { name := `shared, addEntryFn := fun s n => n :: s, addImportedFn := fun _ => [] }
+--! file Adv/Two.lean
+import Lean
+open Lean
+initialize twoExt : SimplePersistentEnvExtension Name Nat ←
+  registerSimplePersistentEnvExtension { name := `shared2, addEntryFn := fun s _ => s + 1, addImportedFn := fun _ => 0 }
+--! file Adv/Both.lean
+import Adv.One
+import Adv.Two
+--! probe
+#eval do IO.println (← Lean.persistentEnvExtensionsRef.get).size
+--! step the second of two modules takes the name that the first one's extension has
+--! fails
+--! edit Adv/Two.lean: `shared2 ==> `shared

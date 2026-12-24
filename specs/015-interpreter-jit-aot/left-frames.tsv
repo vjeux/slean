@@ -136,7 +136,7 @@ slean-lean	elab::scoped	SLOTS	thread-local	noted	put back
 slean-lean	elab::scoped	THREAD_TAG	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-lean	elab::term::term_elab_m	EXPOSED_LEVEL_MVARS_CACHES	thread-local	noted	put back
 slean-lean	env::environment	ENTRY_WRITE	thread-local	noted	put back
-slean-lean	env::environment	INIT_MODULE	thread-local	noted	put back
+slean-lean	env::environment	INITIALIZING	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-lean	env::fs_view	NO_IMPORT	thread-local	noted	put back
 slean-lean	env::module_data::unplaced	UNPLACED	thread-local	undone	replaced for the extent of a call (`slean_base::scoped::replace`)
 slean-lean	env::pack_read	READING	thread-local	noted	put back
