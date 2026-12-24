@@ -4948,9 +4948,9 @@ fn encode_rewritten(
         } => {
             let e_abst = encode_made_of(chk, asked, false, e_abst, memo)?;
             // (The rule's side has the objects that it has in the rule, before those that the goal has.)
-            let was = chk.ctx.dec.asked.borrow_mut().put_first_one_last();
-            let rhs = encode(chk, rhs, memo);
-            chk.ctx.dec.asked.replace(was);
+            let rhs = arena_codec::Asked::with_first_one_last(&chk.ctx.dec.asked, || {
+                encode(chk, rhs, memo)
+            });
             Some(slean_leanobj::instantiate::instantiate1(&e_abst, &rhs?))
         }
         O::Done { e_new, .. } => encode_made_of(chk, asked, false, e_new, memo),
@@ -7429,12 +7429,12 @@ struct Dec {
     /// The object each term was last met as: what an answer hands back for it. Two equal terms can be
     /// two objects, and Lean hands back the one its question holds, whose address `Sym` and `grind`
     /// compare. Only the outermost known object of a term is met again, not the ones inside it: for a term that was met as
-    /// two ([`Dec::twice`]) the question's own is looked for ([`Dec::own`]).
+    /// two ([`Dec::twice`]) the question's own is looked for (`arena_codec::Asked`).
     /// Local overlay ids (`LOCAL_BIT`) live in the dense `rev_local` vec to avoid per-node hashing.
     rev: FxHashMap<ExprId, Obj>,
     rev_local: Vec<Option<Obj>>,
     /// The terms that were met as more than one object.
-    twice: FxHashSet<ExprId>,
+    twice: IdSet,
     /// What the question is about.
     asked: RefCell<arena_codec::Asked>,
     /// The terms [`Dec::collect`] visited for the question ([`Seen`]).
@@ -7515,7 +7515,7 @@ impl Dec {
             + self.roots.capacity() * 8
             + self.rev.capacity() * 17
             + self.rev_local.capacity() * 8
-            + self.twice.capacity() * 5
+            + self.twice.bytes()
     }
 }
 
@@ -7668,6 +7668,40 @@ impl<I: SeenId> Seen<I> {
     }
 }
 
+/// Some terms, for as long as the arena lasts: the overlay's as bits, the store's in a set.
+#[derive(Default)]
+struct IdSet {
+    local: Vec<u64>,
+    store: FxHashSet<ExprId>,
+}
+
+impl IdSet {
+    fn insert(&mut self, e: ExprId) {
+        if !e.is_local() {
+            self.store.insert(e);
+            return;
+        }
+        let i = e.index();
+        if i / 64 >= self.local.len() {
+            self.local.resize(i / 64 + 1, 0);
+        }
+        self.local[i / 64] |= 1 << (i % 64);
+    }
+
+    #[inline]
+    fn contains(&self, e: ExprId) -> bool {
+        if !e.is_local() {
+            return self.store.contains(&e);
+        }
+        let i = e.index();
+        (self.local.get(i / 64)).is_some_and(|bits| bits & (1 << (i % 64)) != 0)
+    }
+
+    fn bytes(&self) -> usize {
+        self.local.capacity() * 8 + self.store.capacity() * 5
+    }
+}
+
 /// A free variable's declaration's metavariables and universe levels with metavariables, through
 /// the declarations of the variables it names ([`Dec::fvar_closure`]).
 struct FVarClosure {
@@ -7753,7 +7787,7 @@ impl Dec {
             lassigned: FxHashMap::default(),
             rev: FxHashMap::default(),
             rev_local: Vec::new(),
-            twice: FxHashSet::default(),
+            twice: IdSet::default(),
             asked: Default::default(),
             seen: Seen::default(),
             collected_fvars: CollectedFVars::default(),
@@ -7869,7 +7903,7 @@ impl Dec {
         mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     ) {
         self.fresh = 0;
-        *self.asked.get_mut() = Default::default();
+        self.asked.get_mut().next_question();
         if !lctx.as_obj().ptr_eq(self.lctx.as_obj()) {
             self.next_lctx_epoch();
         }
@@ -8535,15 +8569,19 @@ impl Dec {
             let slot = &mut self.rev_local[idx];
             if !slot.as_ref().is_some_and(|p| p.ptr_eq(o)) {
                 let before = slot.replace(o.clone());
-                if before.is_some() {
-                    self.twice.insert(id);
-                }
+                self.is_another(id, before);
             }
         } else {
             let before = self.rev.insert(id, o.clone());
-            if before.is_some_and(|p| !p.ptr_eq(o)) {
-                self.twice.insert(id);
-            }
+            self.is_another(id, before.filter(|p| !p.ptr_eq(o)));
+        }
+    }
+
+    /// The term `id` was the object `before` until now, and is another one.
+    fn is_another(&mut self, id: ExprId, before: Option<Obj>) {
+        if let Some(before) = before {
+            self.twice.insert(id);
+            self.asked.get_mut().is_last_no_more(id, &before);
         }
     }
 
@@ -8699,7 +8737,9 @@ impl Dec {
 
 #[path = "arena_codec.rs"]
 mod arena_codec;
-use arena_codec::{decode_with, encode, encode_level, encode_made_of, encode_trace_expr};
+use arena_codec::{
+    decode_with, encode, encode_key, encode_level, encode_made_of, encode_trace_expr,
+};
 
 #[path = "synth_shadow.rs"]
 pub(crate) mod synth_shadow;
