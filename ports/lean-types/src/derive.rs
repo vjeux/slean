@@ -791,12 +791,11 @@ pub fn bracket(l: &str, f: Format, r: &str) -> Format {
 /// shown as a structure field is (lean-derive's), the precedence unread.
 pub fn repr_field1<R: ReprRt, T: Repr>(field: &str, v: &T) -> Format {
     let indent = (field.chars().count() + 4) as i64;
+    // (`deriving Repr` starts every structure's fields from `Format.nil`)
+    let named = app(app(Format::nil(), text(field)), text(" := "));
     bracket(
         "{ ",
-        app(
-            app(text(field), text(" := ")),
-            group(nest(indent, v.repr_prec::<R>(0))),
-        ),
+        app(named, group(nest(indent, v.repr_prec::<R>(0)))),
         " }",
     )
 }
