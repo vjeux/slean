@@ -449,6 +449,11 @@ const ASKED_FOR: &[(&str, &str)] = &[
         "oracle soundness-corpus",
         "issue_06_meta_shiftleft_refusal.lean: INTERNAL PANIC: Nat.shiftl exponent is too big",
     ),
+    // 2^64 names are more than memory holds: stock Lean ends there, too.
+    (
+        "oracle soundness-corpus",
+        " names_past_every_array.lean: INTERNAL PANIC: out of memory",
+    ),
     // The recursion without an end that issue_44_frames_past_a_page.lean has its own `lean` run.
     ("oracle soundness-corpus", "/Boom.lean: stack overflow: "),
     // How the programs end that these tests write and start: by a limit of memory, a number too big for its operation, each way
