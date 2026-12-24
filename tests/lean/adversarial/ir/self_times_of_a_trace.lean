@@ -17,4 +17,5 @@ def main : IO Unit := do
     let u := node a b #[node 0 1, node b a]
     IO.println s!"{a} to {b}: {t.elapsed.toBits} {t.selfElapsed.toBits} {(max 0 t.elapsed).toBits}, with children {u.selfElapsed.toBits}"
     unless t.selfElapsed.toBits == (max 0 (t.elapsed - 0)).toBits do IO.println "  not the maximum"
+
 #eval main
