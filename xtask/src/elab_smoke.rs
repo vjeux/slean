@@ -36,20 +36,21 @@ const LIMIT: Duration = Duration::from_secs(15);
 /// head alone, before the engine, as Lean's own quick cases do. Without one, every answer stays
 /// right and only the time shows it: `unfoldDefinition?` asks 87,491 questions here without its
 /// quick case and `isType` 47,399, and `exact?` over all of Mathlib takes nearly twice as long.
-const QUESTIONS: [(&str, u64); 16] = [
-    ("inferType", 213_091),
-    ("isDefEq(mvars)", 143_272),
-    ("whnf", 77_687),
-    ("getLevel", 48_953),
-    ("synthInstance?", 30_547),
-    ("isDefEq", 27_867),
+const QUESTIONS: [(&str, u64); 17] = [
+    ("inferType", 189_591),
+    ("isDefEq(mvars)", 125_345),
+    ("whnf", 44_485),
+    ("mkAppM and the like", 30_201),
+    ("synthInstance?", 29_876),
+    ("isDefEq", 26_508),
+    ("getLevel", 25_518),
     ("typeFormerTypeLevel", 9_677),
-    ("isProp", 6_341),
-    ("unfoldDefinition?", 5_472),
+    ("isProp", 6_319),
+    ("unfoldDefinition?", 5_406),
     ("isType", 2_172),
     ("getFunInfo", 1_738),
     ("reduceRecMatcher?", 1_216),
-    ("isProof", 1_005),
+    ("isProof", 1_006),
     ("checkedAssign", 815),
     ("whnfCore", 348),
     ("reduceMatcher?", 20),
@@ -445,7 +446,7 @@ mod tests {
         let rare = log(&[("whnfCore", 900), ("a new kind", 900)]);
         assert_eq!(asked_too_often(&rare), Vec::<String>::new());
         let lost = log(&[
-            ("whnf", 75_234),
+            ("whnf", 45_234),
             ("unfoldDefinition?", 87_491),
             ("isType", 47_399),
             ("a new kind", 5_000),

@@ -52,6 +52,7 @@ fn write_key<A: Value, B: Value, S: Value>(
     entry: &Obj,
 ) {
     if slean_record::recording_enabled() {
+        crate::reuse::kept::look(entry, || None);
         slean_record::keyed::write(ext_fp(ext), decl, entry);
     }
 }
@@ -684,9 +685,8 @@ pub fn rspe_replay_lam(replay: Obj, old: &Obj, new: Obj, _consts: &Obj, s: Obj) 
         new.snd().clone(),
         s.snd().clone(),
     ));
-    let mut all: Vec<Obj> = r.fst().iter().cloned().collect();
-    all.extend(s.fst().iter().cloned());
-    Prod::new(List::from_vec(all), r.snd().clone()).into_obj()
+    let all = List::from_vec_onto(r.fst().iter().cloned().collect(), s.fst().clone());
+    Prod::new(all, r.snd().clone()).into_obj()
 }
 
 static RSPE_EMPTY_IMPORTS: lean_obj::LeanLazy<Obj> =

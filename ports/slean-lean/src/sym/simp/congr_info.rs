@@ -65,11 +65,8 @@ pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
     }
     let info =
         crate::meta::fun_info::exports::get_fun_info(s.inner_mut(), f.clone(), LOption::none())?;
-    let arg_kinds = crate::meta::congr_theorems::exports::get_congr_simp_kinds(
-        s.inner_mut(),
-        f.clone(),
-        &info,
-    )?;
+    let arg_kinds =
+        crate::meta::congr_theorems::get_congr_simp_kinds(s.inner_mut(), f.clone(), &info)?;
     let kinds: Vec<usize> = arg_kinds.iter().map(kind).collect();
     if kinds.iter().all(|&k| k == FIXED || k == EQ) {
         if kinds.iter().all(|&k| k == FIXED) {
@@ -101,16 +98,13 @@ pub fn mk_congr_info(s: &mut SymM<'_>, f: &Expr) -> Res<CongrInfo> {
             }
         }
     }
-    match crate::meta::congr_theorems::exports::mk_congr_simp_core_q(
+    match crate::meta::congr_theorems::mk_congr_simp_core_q(
         s.inner_mut(),
-        f.clone(),
-        info,
-        arg_kinds,
+        f,
+        &info,
+        &arg_kinds,
         true,
-    )?
-    .get()
-    .cloned()
-    {
+    )? {
         Some(thm) => Ok(CongrInfo::congr_theorem(thm)),
         None => Ok(CongrInfo::none()),
     }

@@ -941,7 +941,7 @@ pub fn abstract_proof(
         lift_meta(&lift, infer),
         true,
     );
-    let cache = cache && !crate::meta::abstract_nested_proofs::has_sorry(&proof);
+    let cache = cache && !crate::data::util::sorry::has_sorry(&proof);
     let cont1 = Closure::from_fn_with(
         vec![
             monad.clone().into_obj(),

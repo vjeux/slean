@@ -9,6 +9,7 @@
 
 use crate::data::names::{name, name_fresh};
 use crate::elab::port_util::text;
+use crate::parser::safe::types as t;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumView};
@@ -45,32 +46,21 @@ lean_obj::global! {
 
 // ## Positions and characters
 
-fn idx(p: &PosRaw) -> usize {
-    Nat::cast_ref(p.as_obj())
-        .to_u64()
-        .map_or(usize::MAX, |n| n as usize)
+/// `i.atEnd s`.
+fn at_end(s: &LString, i: &PosRaw) -> bool {
+    *i.byte_idx() >= Nat::small(s.as_bytes().len())
 }
-fn pos(n: usize) -> PosRaw {
-    PosRaw::from_obj(Nat::from_u64(n as u64).into_obj())
+/// `i.get s`.
+fn get(s: &LString, i: &PosRaw) -> char {
+    char::from_u32(slean_rt::string::utf8_get(s, i.byte_idx())).unwrap_or('A')
 }
-/// `String.Pos.Raw.get s p`: the character starting at byte `p`, else the default `'A'`.
-fn raw_get(s: &str, p: usize) -> char {
-    if p < s.len() && s.is_char_boundary(p) {
-        s[p..].chars().next().unwrap()
-    } else {
-        'A'
-    }
+/// `i.next s`.
+fn next(s: &LString, i: &PosRaw) -> PosRaw {
+    PosRaw::mk(slean_rt::string::utf8_next(s, i.byte_idx()))
 }
-/// `String.Pos.Raw.next s p`.
-fn raw_next(s: &str, p: usize) -> usize {
-    p + raw_get(s, p).len_utf8()
-}
-fn input_string(c: &ParserContext) -> &LString {
-    c.to_parser_context_core().to_input_context().input_string()
-}
-/// `InputContext.atEnd c i`: `i ≥ c.endPos`.
-fn at_end(c: &ParserContext, i: usize) -> bool {
-    i >= idx(c.to_parser_context_core().to_input_context().end_pos())
+/// `b.extract s e`.
+fn extract(s: &LString, b: &PosRaw, e: &PosRaw) -> LString {
+    slean_rt::string::utf8_extract(s, b.byte_idx(), e.byte_idx())
 }
 fn str_list(xs: &[&str]) -> lean_types::List<LString> {
     lean_types::List::from_vec(xs.iter().map(|s| LString::new(s)).collect())
@@ -136,22 +126,17 @@ pub fn satisfy_char_fn(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let i = idx(s.pos());
-    if at_end(c, i) {
-        return crate::parser::safe::entries::parser_state_mk_eoi_error(s, expected);
+    let (input, i) = (t::input_of(c), t::state_pos(&s));
+    let text = t::input_text(input);
+    if text.at_end(i) {
+        return t::mk_eoi_error(s, expected);
     }
-    let input = input_string(c).as_str();
-    let ch = raw_get(input, i);
+    let ch = text.get(i);
     if apply_pred(Closure::cast_ref(&p), ch) {
-        let next = raw_next(input, i);
-        s.with_pos(pos(next))
+        t::next(s, input, i)
     } else {
-        crate::parser::safe::entries::parser_state_mk_unexpected_error(
-            s,
-            LString::new(&format!("unexpected character '{ch}'")),
-            expected,
-            true,
-        )
+        let what = LString::new(&format!("unexpected character '{ch}'"));
+        t::mk_unexpected_error(s, what, expected, true)
     }
 }
 
@@ -179,17 +164,11 @@ pub fn subsyntax_node_atom(s: &Syntax, b: &PosRaw, e: &PosRaw) -> Syntax {
     if let SyntaxView::Node { args, .. } = s.view()
         && args.len() == 1
         && let SyntaxView::Atom { info, val } = args.get(0).unwrap().view()
-        && let SourceInfoView::Original { pos: p, .. } = info.view()
+        && let SourceInfoView::Original { pos, .. } = info.view()
     {
-        let p = idx(p);
-        return Syntax::atom(
-            SourceInfo::synthetic(pos(p + idx(b)), pos(p + idx(e)), true),
-            slean_rt::string::utf8_extract(
-                val,
-                ::lean_obj::retype_ref(b),
-                ::lean_obj::retype_ref(e),
-            ),
-        );
+        let at = |p: &PosRaw| PosRaw::mk(pos.byte_idx().add(p.byte_idx()));
+        let info = SourceInfo::synthetic(at(b), at(e), true);
+        return Syntax::atom(info, extract(val, b, e));
     }
     s.clone()
 }
@@ -217,12 +196,11 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResu
     boxed
 )]
 pub fn skip_alphanum(s: &LString, i: PosRaw) -> PosRaw {
-    let st = s.as_str();
-    let mut i = idx(&i);
-    while i < st.len() && raw_get(st, i).is_ascii_alphanumeric() {
-        i = raw_next(st, i);
+    let mut i = i;
+    while !at_end(s, &i) && get(s, &i).is_ascii_alphanumeric() {
+        i = next(s, &i);
     }
-    pos(i)
+    i
 }
 
 /// `Lean.Html.Syntax.decodeCharacterReferenceAt s i refAt`: the character reference at the `&` at
@@ -235,25 +213,17 @@ pub fn decode_character_reference_at(
     ref_at: Obj,
 ) -> CoreResult<lean_types::Prod<LString, PosRaw>> {
     let ref_at = Closure::from_obj(ref_at);
-    let st = s.as_str();
-    let ref_at_ =
-        |a: usize, b: usize| Syntax::from_obj(ref_at.apply2(pos(a).into_obj(), pos(b).into_obj()));
-    let extract = |a: usize, b: usize| {
-        slean_rt::string::utf8_extract(
-            s,
-            ::lean_obj::retype_ref(&pos(a)),
-            ::lean_obj::retype_ref(&pos(b)),
-        )
+    let ref_at = |a: &PosRaw, b: &PosRaw| {
+        Syntax::from_obj(ref_at.apply2(a.clone().into_obj(), b.clone().into_obj()))
     };
-    let i = idx(&i);
-    let j = raw_next(st, i);
-    let k = if raw_get(st, j) == '#' {
-        raw_next(st, j)
+    let j = next(s, &i);
+    let k = if get(s, &j) == '#' {
+        next(s, &j)
     } else {
-        j
+        j.clone()
     };
-    let body_end = idx(&skip_alphanum(s, pos(k)));
-    if raw_get(st, body_end) != ';' {
+    let body_end = skip_alphanum(s, k);
+    if get(s, &body_end) != ';' {
         use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi as _};
         use lean_types::lean::meta::try_this::{
             Suggestion as TryThisSuggestion, SuggestionApi as _, SuggestionText,
@@ -276,7 +246,7 @@ pub fn decode_character_reference_at(
             m,
             text("Escape the ampersand"),
             &LArray::from_vec(vec![suggestion]),
-            lean_types::Option::some(ref_at_(i, j)),
+            lean_types::Option::some(ref_at(&i, &j)),
             lean_types::Option::none(),
             false,
         )?;
@@ -285,20 +255,20 @@ pub fn decode_character_reference_at(
                 MessageData::compose(
                     text("Unterminated HTML character reference '"),
                     crate::data::vocab::message_format::string_to_message_data_port(extract(
-                        i, body_end,
+                        s, &i, &body_end,
                     )),
                 ),
                 text("'"),
             ),
             hint,
         );
-        return throw_error_at(m, ref_at_(i, body_end), msg);
+        return throw_error_at(m, ref_at(&i, &body_end), msg);
     }
-    let ref_end = raw_next(st, body_end);
-    match crate::data::data::html::character_reference_q(extract(j, body_end)).get() {
-        Some(val) => Ok(lean_types::Prod::new(val.clone(), pos(ref_end))),
+    let ref_end = next(s, &body_end);
+    match crate::data::data::html::character_reference_q(extract(s, &j, &body_end)).get() {
+        Some(val) => Ok(lean_types::Prod::new(val.clone(), ref_end)),
         None => {
-            let kind = if raw_get(st, j) == '#' {
+            let kind = if get(s, &j) == '#' {
                 "numeric"
             } else {
                 "named"
@@ -315,12 +285,12 @@ pub fn decode_character_reference_at(
                         text(" character reference `"),
                     ),
                     crate::data::vocab::message_format::string_to_message_data_port(extract(
-                        i, ref_end,
+                        s, &i, &ref_end,
                     )),
                 ),
                 text("`"),
             );
-            throw_error_at(m, ref_at_(i, ref_end), msg)
+            throw_error_at(m, ref_at(&i, &ref_end), msg)
         }
     }
 }
@@ -330,7 +300,7 @@ pub fn decode_character_reference_at(
 #[lean_obj::lean_export("Lean.Html.Syntax.decodeCharacterReferences", boxed)]
 pub fn decode_character_references(m: &mut CoreM<'_>, r: TSyntax) -> CoreResult<LString> {
     let s = slean_init::core_data::init::meta::defs::tsyntax_get_string(&r);
-    decode_character_references_go(m, r, &s, pos(0), LString::new(""))
+    decode_character_references_go(m, r, &s, t::pos(0), LString::new(""))
 }
 
 /// `decodeCharacterReferences.go ref s i out` (private).
@@ -345,25 +315,24 @@ pub fn decode_character_references_go(
     i: PosRaw,
     out: LString,
 ) -> CoreResult<LString> {
-    let st = s.as_str();
-    let mut i = idx(&i);
+    let mut i = i;
     let mut out = out.as_str().to_string();
-    while i < st.len() {
-        let c = raw_get(st, i);
+    while !at_end(s, &i) {
+        let c = get(s, &i);
         if c == '&' {
             // The syntax is the closure's capture (spec 003 FR13).
             let ref_at = Closure::from_fn_with(vec![r.clone().into_obj()], 2, |caps, mut args| {
                 let r0 = Syntax::cast_ref(&caps[0]);
                 let e = PosRaw::from_obj(args.pop().expect("the end"));
                 let b = PosRaw::from_obj(args.pop().expect("the start"));
-                subsyntax_node_atom(r0, &pos(idx(&b) + 1), &pos(idx(&e) + 1)).into_obj()
+                subsyntax_node_atom(r0, &t::pos_add(&b, 1), &t::pos_add(&e, 1)).into_obj()
             });
-            let p = decode_character_reference_at(m, s, pos(i), ref_at.into_obj())?;
+            let p = decode_character_reference_at(m, s, i, ref_at.into_obj())?;
             out.push_str(p.fst().as_str());
-            i = idx(p.snd());
+            i = p.snd().clone();
         } else {
             out.push(c);
-            i = raw_next(st, i);
+            i = next(s, &i);
         }
     }
     Ok(LString::new(&out))
@@ -387,30 +356,19 @@ fn raw_symbol_body(
     c: &ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let i = idx(s.pos());
-    let input = input_string(c);
-    let j = i + sym.as_str().len();
-    if j <= idx(c.to_parser_context_core().to_input_context().end_pos())
-        && slean_rt::string::utf8_extract(
-            input,
-            ::lean_obj::retype_ref(&pos(i)),
-            ::lean_obj::retype_ref(&pos(j)),
-        )
-        .as_str()
-            == sym.as_str()
+    let (input, i) = (t::input_of(c), t::state_pos(&s));
+    let end = t::pos_add(s.pos(), sym.as_bytes().len());
+    if end.byte_idx() <= input.end_pos().byte_idx()
+        && t::input_extract(input, s.pos(), &end).as_str() == sym.as_str()
     {
-        return crate::parser::safe::entries::parser_state_set_pos(s, pos(j));
+        return s.with_pos(end);
     }
-    if at_end(c, i) {
-        crate::parser::safe::entries::parser_state_mk_eoi_error(s, expected)
+    let text = t::input_text(input);
+    if text.at_end(i) {
+        t::mk_eoi_error(s, expected)
     } else {
-        let ch = raw_get(input.as_str(), i);
-        crate::parser::safe::entries::parser_state_mk_unexpected_error(
-            s,
-            LString::new(&format!("unexpected character '{ch}'")),
-            expected,
-            true,
-        )
+        let what = LString::new(&format!("unexpected character '{}'", text.get(i)));
+        t::mk_unexpected_error(s, what, expected, true)
     }
 }
 
@@ -474,15 +432,22 @@ pub fn is_text_char(c: char) -> bool {
 /// at the start.
 #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.flushWs")]
 pub fn flush_ws(acc: TextAcc) -> TextAcc {
-    let keep = acc.pending_ws() && !(acc.out().as_str().is_empty() && acc.pending_newline());
-    let out = if keep {
-        LString::new(&format!("{} ", acc.out().as_str()))
+    let (out, white, newline) = apart(acc);
+    TextAcc::mk(flushed(out, white, newline), false, false)
+}
+
+/// `acc`'s text, which then grows in place, and what's pending behind it: white space, a newline in it.
+fn apart(acc: TextAcc) -> (LString, bool, bool) {
+    (acc.out().clone(), acc.pending_ws(), acc.pending_newline())
+}
+
+/// The text `out` with the space for what's pending.
+fn flushed(out: LString, white: bool, newline: bool) -> LString {
+    if white && !(out.as_str().is_empty() && newline) {
+        out.push(' ')
     } else {
-        acc.out().clone()
-    };
-    acc.with_out(out)
-        .with_pending_ws(false)
-        .with_pending_newline(false)
+        out
+    }
 }
 
 /// `TextAcc.finish acc` (private): the text, trailing whitespace dropped if it holds a newline,
@@ -521,7 +486,7 @@ fn text_atom(m: &mut CoreM<'_>, t: &TSyntax) -> CoreResult<LString> {
 )]
 pub fn push(m: &mut CoreM<'_>, acc: TextAcc, t: TSyntax) -> CoreResult<TextAcc> {
     let s = text_atom(m, &t)?;
-    push_go(m, t, &s, pos(0), acc)
+    push_go(m, t, &s, t::pos(0), acc)
 }
 
 /// `TextAcc.push.go t s i acc` (private).
@@ -536,20 +501,20 @@ pub fn push_go(
     i: PosRaw,
     acc: TextAcc,
 ) -> CoreResult<TextAcc> {
-    let st = s.as_str();
-    let mut i = idx(&i);
-    let mut acc = acc;
-    while i < st.len() {
-        let c = raw_get(st, i);
-        let j = raw_next(st, i);
+    let mut i = i;
+    let (mut out, mut white, mut newline) = apart(acc);
+    while !at_end(s, &i) {
+        let c = get(s, &i);
+        let j = next(s, &i);
         if c == '\n' || c == '\r' {
-            acc = acc.with_pending_ws(true).with_pending_newline(true);
+            (white, newline) = (true, true);
             i = j;
         } else if crate::data::data::html::is_ascii_whitespace(c) {
-            acc = acc.with_pending_ws(true);
+            white = true;
             i = j;
         } else {
-            acc = flush_ws(acc);
+            out = flushed(out, white, newline);
+            (white, newline) = (false, false);
             if c == '&' {
                 // The syntax is the closure's capture (spec 003 FR13).
                 let ref_at =
@@ -559,18 +524,16 @@ pub fn push_go(
                         let b = PosRaw::from_obj(args.pop().expect("the start"));
                         subsyntax_node_atom(t0, &b, &e).into_obj()
                     });
-                let p = decode_character_reference_at(m, s, pos(i), ref_at.into_obj())?;
-                let out = LString::new(&format!("{}{}", acc.out().as_str(), p.fst().as_str()));
-                acc = acc.with_out(out);
-                i = idx(p.snd());
+                let p = decode_character_reference_at(m, s, i, ref_at.into_obj())?;
+                out = out.append(p.fst().as_str());
+                i = p.snd().clone();
             } else {
-                let out = LString::new(&format!("{}{c}", acc.out().as_str()));
-                acc = acc.with_out(out);
+                out = out.push(c);
                 i = j;
             }
         }
     }
-    Ok(acc)
+    Ok(TextAcc::mk(out, white, newline))
 }
 
 // ## Comments
@@ -581,54 +544,40 @@ pub fn push_go(
     boxed
 )]
 pub fn comment_contents_fn(c: &ParserContext, s: ParserState) -> ParserState {
-    let input = input_string(c).as_str();
+    let input = t::input_of(c);
+    let text = t::input_text(input);
     let mut s = s;
     loop {
-        let i = idx(s.pos());
-        if at_end(c, i) {
-            return crate::parser::safe::entries::parser_state_mk_eoi_error(
-                s,
-                str_list(&["'-->' (end of HTML comment)"]),
-            );
+        let i = t::state_pos(&s);
+        if text.at_end(i) {
+            return t::mk_eoi_error(s, str_list(&["'-->' (end of HTML comment)"]));
         }
-        let at = |k: usize| raw_get(input, i + k);
-        if raw_get(input, i) == '-' && at(1) == '-' {
+        let wrong = |s: ParserState, what: &str| {
+            t::mk_unexpected_error(s, LString::new(what), lean_types::List::nil(), true)
+        };
+        let at = |k: usize| text.get(i + k);
+        if at(0) == '-' && at(1) == '-' {
             if at(2) == '>' {
-                return crate::parser::safe::entries::parser_state_set_pos(s, pos(i + 3));
+                return t::set_pos(s, i + 3);
             } else if at(2) == '!' && at(3) == '>' {
-                return crate::parser::safe::entries::parser_state_mk_unexpected_error(
-                    s,
-                    LString::new("HTML comment may not contain '--!>'"),
-                    lean_types::List::nil(),
-                    true,
-                );
+                return wrong(s, "HTML comment may not contain '--!>'");
             }
-        } else if raw_get(input, i) == '<' && at(1) == '!' && at(2) == '-' && at(3) == '-' {
-            return crate::parser::safe::entries::parser_state_mk_unexpected_error(
-                s,
-                LString::new("HTML comment may not contain '<!--'"),
-                lean_types::List::nil(),
-                true,
-            );
+        } else if at(0) == '<' && at(1) == '!' && at(2) == '-' && at(3) == '-' {
+            return wrong(s, "HTML comment may not contain '<!--'");
         }
-        let next = raw_next(input, i);
-        s = crate::parser::safe::entries::parser_state_set_pos(s, pos(next));
+        s = t::next(s, input, i);
     }
 }
 
 /// `commentFn` (private): `<!--`, then the contents.
 #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.commentFn", boxed)]
 pub fn comment_fn(c: &ParserContext, s: ParserState) -> ParserState {
-    let input = input_string(c).as_str();
-    let i = idx(s.pos());
-    let at = |k: usize| raw_get(input, i + k);
+    let i = t::state_pos(&s);
+    let at = |k: usize| t::input_text(t::input_of(c)).get(i + k);
     if at(0) != '<' || at(1) != '!' || at(2) != '-' || at(3) != '-' {
-        return crate::parser::safe::entries::parser_state_mk_error(s, LString::new("<!--"));
+        return t::mk_error(s, "<!--");
     }
-    comment_contents_fn(
-        c,
-        crate::parser::safe::entries::parser_state_set_pos(s, pos(i + 4)),
-    )
+    comment_contents_fn(c, t::set_pos(s, i + 4))
 }
 
 // ## Tag and attribute names
@@ -775,14 +724,12 @@ pub fn content_with(item_fn: Obj) -> Parser {
 /// `contentItemFn` (private): one content item, chosen by the next character.
 #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.contentItemFn")]
 pub fn content_item_fn(c: ParserContext, s: ParserState) -> ParserState {
-    let input = input_string(&c).as_str().to_string();
-    let i = idx(s.pos());
-    match raw_get(&input, i) {
-        '<' => match raw_get(&input, i + 1) {
+    let i = t::state_pos(&s);
+    let at = |k: usize| t::input_text(t::input_of(&c)).get(i + k);
+    match at(0) {
+        '<' => match at(1) {
             '!' => run(&COMMENT.get().clone(), c, s),
-            '/' => {
-                crate::parser::safe::entries::parser_state_mk_error(s, LString::new("HTML content"))
-            }
+            '/' => t::mk_error(s, "HTML content"),
             _ => run(
                 &element_with(content_with(content_item_fn_pap().into_obj())),
                 c,

@@ -402,7 +402,7 @@ pub fn unsafe_eval_const_check(
     inst: lean_types::init::dynamic::TypeName<Obj>,
     name: Name,
 ) -> lean_types::init::prelude::Except<LString, Obj> {
-    use lean_types::init::prelude::ExceptApi;
+    use lean_types::init::prelude::{ExceptApi, ExceptView};
     use lean_types::lean::expr::ExprView;
     let ty_name = Name::cast_ref(inst.as_obj()).clone();
     let Some(info) = slean_lean::env::environment::find_q(env.clone(), name.clone(), false)
@@ -418,10 +418,45 @@ pub fn unsafe_eval_const_check(
     let ty = slean_lean::data::vocab::declaration::ci_type(&info);
     match ty.view() {
         ExprView::Const { decl_name, .. } if name_beq(decl_name, &ty_name) != 0 => {
-            slean_lean::env::environment::eval_const(&env, opts, &name, true)
+            let value = slean_lean::env::environment::eval_const(&env, opts, &name, true);
+            if let ExceptView::Ok { a0 } = value.view()
+                && has_no_text(a0)
+            {
+                return lean_types::init::prelude::Except::error(LString::new(&format!(
+                    "'{}' holds a string whose bytes are no UTF-8",
+                    name_to_string(name, 1).as_str()
+                )));
+            }
+            value
         }
         _ => throw_unexpected_type(inst, name),
     }
+}
+
+/// spec 010 FR84: whether a string in the configuration `value` is no text, which only `unsafe` code makes. Lake's paths and
+/// names are texts: it would build in another directory, named by the text that stands for that string. (Stock Lean's
+/// compiler finds no file by such a name.) What a function or a task of it gives later isn't asked.
+fn has_no_text(value: &Obj) -> bool {
+    use lean_obj::graph::{Node, node};
+    let mut met = std::collections::HashSet::new();
+    let mut todo = vec![value];
+    while let Some(o) = todo.pop() {
+        if o.is_string() {
+            if !LString::cast_ref(o).is_text() {
+                return true;
+            }
+            continue;
+        }
+        let parts = match node(o) {
+            Node::Ctor { fields, .. } | Node::Array(fields) => fields,
+            Node::Thunk(Some(value)) | Node::Ref(value) => std::slice::from_ref(value),
+            _ => continue,
+        };
+        if met.insert(o.addr()) {
+            todo.extend(parts);
+        }
+    }
+    false
 }
 
 /// `Lake.unsafeEvalConstCheck.throwUnexpectedType` (private): "unexpected type at …".
@@ -465,5 +500,22 @@ pub fn package_decl_load_from_env(
         _ => lean_types::init::prelude::Except::error(LString::new(
             "configuration file has multiple `package` declarations",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 010 FR84: a configuration with a string that is no text, wherever it is in it, is told from one without.
+    #[test]
+    fn a_string_that_is_no_text_is_found_in_a_configuration() {
+        let config = |dir: LString| {
+            let array = LArray::from_vec(vec![LString::new("a").into_obj(), dir.into_obj()]);
+            let inner = Obj::new_ctor(1, [Obj::boxed(3), array.into_obj()], 0).finish();
+            Obj::new_ctor(0, [inner.clone(), inner], 8).finish()
+        };
+        assert!(!has_no_text(&config(LString::new("ä"))));
+        assert!(has_no_text(&config(LString::from_bytes(b"src/\xff"))));
     }
 }

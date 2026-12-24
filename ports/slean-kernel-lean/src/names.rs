@@ -26,6 +26,8 @@ pub enum Unfit {
     LongString,
     /// A number below zero, an `Int` cast to `Nat`: another number to Lean than the one its digits say.
     NegativeNumber,
+    /// A string whose bytes are no UTF-8, made with a false proof, by `unsafe` code or by C code (spec 010 FR84).
+    NoText,
 }
 
 impl Unfit {
@@ -34,8 +36,17 @@ impl Unfit {
         match self {
             Unfit::LongString => "a string of 4 GiB or more",
             Unfit::NegativeNumber => "a name with a negative number",
+            Unfit::NoText => "a string that is no UTF-8",
         }
     }
+}
+
+/// The text of `s`, as a store holds one.
+pub fn text(s: &LString) -> Result<&str, Unfit> {
+    s.is_text().then_some(()).ok_or(Unfit::NoText)?;
+    let s = s.as_str();
+    slean_term::number(s.len(), u32::MAX).ok_or(Unfit::LongString)?;
+    Ok(s)
 }
 
 /// What remembers the ids of name objects, by their addresses.
@@ -122,11 +133,7 @@ fn new_name_id<T: TermsMut>(st: &mut T, n: &Name, ids: &mut impl NameIds) -> Res
     }
     for c in chain.into_iter().rev() {
         id = match c.view() {
-            LName::Str { str, .. } => {
-                let s = str.as_str();
-                slean_term::number(s.len(), u32::MAX).ok_or(Unfit::LongString)?;
-                st.mk_name_str(id, s)
-            }
+            LName::Str { str, .. } => st.mk_name_str(id, text(str)?),
             LName::Num { i, .. } => match i.as_obj().unbox() {
                 Some(k) => st.mk_name_num(id, k as u64),
                 None => match Int::cast_ref(i.as_obj()).parts() {
@@ -296,5 +303,21 @@ mod tests {
         assert_eq!(name_id(&mut b, &minus, &mut ()), Err(Unfit::NegativeNumber));
         let below = Name::str(minus, LString::new("y"));
         assert_eq!(name_id(&mut b, &below, &mut ()), Err(Unfit::NegativeNumber));
+    }
+
+    /// spec 010 FR84: a name with a string that is no UTF-8 is refused, so that it can't have the id of the name that it
+    /// reads like.
+    #[test]
+    fn a_name_that_is_no_text_is_refused() {
+        let store = slean_term::Store::new();
+        let mut b = store.builder();
+        let bad = LString::from_bytes(b"x\xff");
+        let read_alike = of(&[Ok(bad.as_str())]);
+        assert!(name_id(&mut b, &read_alike, &mut ()).is_ok());
+        let name = Name::str(Name::anonymous(), bad.clone());
+        assert_eq!(name_id(&mut b, &name, &mut ()), Err(Unfit::NoText));
+        let below = Name::str(name, LString::new("y"));
+        assert_eq!(name_id(&mut b, &below, &mut ()), Err(Unfit::NoText));
+        assert_eq!(text(&bad), Err(Unfit::NoText));
     }
 }

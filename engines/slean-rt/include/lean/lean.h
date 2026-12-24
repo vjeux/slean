@@ -251,6 +251,10 @@ typedef struct {
    arrays and strings. */
 #define LEAN_LINEAR_MARK_MASK 0x80u
 
+/* slean (spec 010 FR84): the bit of a string's `m_other` that says that its bytes may be no UTF-8. Lean's own functions
+   take them as they are; slean's code asks for text, and looks at the bytes of a string that has it. */
+#define SLEAN_STRING_UNREAD 0x40u
+
 typedef struct {
     lean_object   m_header;
     void *        m_fun;
@@ -1458,7 +1462,8 @@ static inline lean_obj_res lean_float_array_set(lean_obj_arg a, b_lean_obj_arg i
 
 static inline lean_obj_res lean_alloc_string(size_t size, size_t capacity, size_t len) {
     lean_string_object * o = (lean_string_object*)lean_alloc_object(lean_usize_add_checked(sizeof(lean_string_object), capacity));
-    lean_set_st_header((lean_object*)o, LeanString, 0);
+    /* slean (spec 010 FR84): its caller writes the bytes, which nobody has looked at. */
+    lean_set_st_header((lean_object*)o, LeanString, SLEAN_STRING_UNREAD);
     o->m_size = size;
     o->m_capacity = capacity;
     o->m_length = len;
@@ -1522,6 +1527,9 @@ static inline lean_obj_res lean_string_push(lean_obj_arg s, uint32_t c) {
             if (c < 0x80) {
                 d[0] = (unsigned char)c;
                 n = 1;
+            } else if (LEAN_UNLIKELY((c >= 0xd800 && c < 0xe000) || c > 0x10ffff)) {
+                /* slean (spec 010 FR84): no character, which the runtime notes in the string. */
+                return lean_string_push_cold(s, c);
             } else if (c < 0x800) {
                 d[0] = (unsigned char)(0xc0 | (c >> 6));
                 d[1] = (unsigned char)(0x80 | (c & 0x3f));

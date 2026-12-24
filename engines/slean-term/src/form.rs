@@ -110,6 +110,15 @@ pub trait Form {
         self.loose_bvar_range(e) > 0
     }
 
+    /// `e.getAppFn` and `e.getAppNumArgs`.
+    fn head(&self, mut e: Self::Expr) -> (Self::Expr, usize) {
+        let mut n = 0;
+        while let Some((f, _)) = self.app(e) {
+            (e, n) = (f, n + 1);
+        }
+        (e, n)
+    }
+
     /// `e.getAppFn` and `e.getAppArgs`.
     fn spine(&self, e: Self::Expr) -> (Self::Expr, SmallVec<[Self::Expr; 8]>) {
         let (mut f, mut args) = (e, SmallVec::new());
@@ -119,6 +128,22 @@ pub trait Form {
         }
         args.reverse();
         (f, args)
+    }
+
+    /// `e.approxDepth ≤ d`
+    fn depth_at_most(&self, e: Self::Expr, d: u32) -> bool {
+        let mut parts = self.view(e).subterms().into_iter().flatten().peekable();
+        parts.peek().is_none() || d > 0 && parts.all(|e| self.depth_at_most(e, d - 1))
+    }
+
+    /// The node `v`, which is `e`'s but for its subterms: `e` itself where they are its own, so that what's
+    /// shared stays so (`Expr.updateApp!` and the like).
+    fn update(&mut self, e: Self::Expr, v: ViewOf<Self>) -> Self::Expr {
+        if self.view(e).subterms() == v.subterms() {
+            e
+        } else {
+            self.mk(v)
+        }
     }
 
     /// `f args…`
@@ -169,6 +194,20 @@ pub enum View<E, L, Ls, N, X, J, I, S, M> {
     MData(M, E),
     /// The field of a structure: its type's name, the field's index, the structure.
     Proj(N, J, E),
+}
+
+impl<E, L, Ls, N, X, J, I, S, M> View<E, L, Ls, N, X, J, I, S, M> {
+    /// The subterms, in order.
+    pub fn subterms(self) -> [Option<E>; 3] {
+        match self {
+            View::App(a, b) | View::Lam(_, a, b, _) | View::Pi(_, a, b, _) => {
+                [Some(a), Some(b), None]
+            }
+            View::Let(_, a, b, c, _) => [Some(a), Some(b), Some(c)],
+            View::MData(_, a) | View::Proj(_, _, a) => [Some(a), None, None],
+            _ => [None, None, None],
+        }
+    }
 }
 
 /// The nodes of `F`'s terms.
@@ -246,6 +285,7 @@ macro_rules! forward_form {
                 fn has_level_param(&self, e: Self::Expr) -> bool;
                 fn has_mvar(&self, e: Self::Expr) -> bool;
                 fn level_has_mvar(&self, l: Self::Level) -> bool;
+                fn depth_at_most(&self, e: Self::Expr, d: u32) -> bool;
             );
             $crate::forward_form!(@mut $field, $of;
                 fn mk(&mut self, v: $crate::form::ViewOf<Self>) -> Self::Expr;

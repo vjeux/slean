@@ -715,10 +715,10 @@ pub fn eq_unfold_reserved_name_action(
     let NameView::Str { pre, str } = name.view() else {
         return Ok(Obj::boxed(0));
     };
-    if str.as_str()
+    if str.as_bytes()
         != crate::lean_globals::lean::meta::eqns::EQ_UNFOLD_THM_SUFFIX
             .get()
-            .as_str()
+            .as_bytes()
     {
         return Ok(Obj::boxed(0));
     }

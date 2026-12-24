@@ -8,8 +8,7 @@ use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::quote::{Q, decl, mk_c_ident, mk_ident, with_fresh_macro_scope};
-use lean_obj::closure::Closure;
-use lean_obj::{LArray, LeanStatic, Nat, Obj, Value};
+use lean_obj::{LArray, LeanStatic, Nat, Value};
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax};
 use lean_types::lean::declaration::{
     ConstantInfoView, ConstantValApi, ConstructorValApi, InductiveVal, InductiveValApi,
@@ -324,36 +323,6 @@ fn mk_same_ctor_rhs(m: &mut MetaM<'_>, todo: &[Todo]) -> MetaResult<Syntax> {
     })
 }
 
-/// `occursOrInType lctx e t` (Lean/Meta/SameCtorUtils.lean).
-fn occurs_or_in_type(m: &MetaM<'_>, e: &Expr, t: &Expr) -> bool {
-    let caps = vec![m.lctx().clone().into_obj(), e.clone().into_obj()];
-    let pred = Closure::from_fn_with(caps, 1, |c, mut args| {
-        let lctx = lean_types::lean::local_context::LocalContext::cast_ref(&c[0]);
-        let e = Expr::cast_ref(&c[1]);
-        let s = Expr::from_obj(args.pop().unwrap());
-        let r = match s.view() {
-            ExprView::Fvar { fvar_id } => {
-                match crate::data::vocab::local_context::find_q(lctx.clone(), fvar_id.clone()).get()
-                {
-                    Some(decl) => {
-                        crate::tactic::calls::expr_eqv(&s, e)
-                            || crate::data::util::find_expr::occurs(
-                                e.clone(),
-                                &crate::data::vocab::local_context::ty(decl),
-                            )
-                    }
-                    None => crate::tactic::calls::expr_eqv(&s, e),
-                }
-            }
-            _ => crate::tactic::calls::expr_eqv(&s, e),
-        };
-        Obj::boxed(r as usize)
-    });
-    crate::data::util::find_expr::find_q(&pred.into_obj(), t)
-        .get()
-        .is_some()
-}
-
 fn ctor_info(
     m: &mut MetaM<'_>,
     ctor_name: &Name,
@@ -492,7 +461,7 @@ pub fn mk_match_old(
                     let mut todo = Vec::new();
                     for i in 0..num_fields {
                         let x = xs[num_params + i].clone();
-                        if occurs_or_in_type(m, &x, &ty) {
+                        if crate::meta::small_utils::occurs_or_in_type(m.lctx(), &x, &ty) {
                             let a = fresh(m, N_A.get())?;
                             args1.push(a.clone());
                             let q = mkq(m);

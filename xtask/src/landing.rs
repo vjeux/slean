@@ -51,6 +51,7 @@ const FILES: &[(&str, &[Part])] = &[
     ),
     ("ports/slean-lean/", &[Elaborator, Editor]),
     ("ports/slean-frontend/", &[Elaborator, Kernel, Editor]),
+    ("ports/slean-leanobj/", &[Elaborator, Kernel]),
     ("engines/slean-ir/", &[Compiler]),
     ("ports/slean-ir-capi/", &[Compiler]),
     ("proofs/", &[Compiler]),
@@ -82,12 +83,26 @@ const FILES: &[(&str, &[Part])] = &[
     ("specs/", &[]),
     ("engines/slean-fuzz/", &[]),
     ("engines/slean-start/", &[]),
+    ("engines/slean-test-env/", &[]),
     ("fuzz/", &[]),
     ("perf/", &[]),
     ("corpus/", &[]),
     ("assets/", &[]),
     (".github/", &[]),
+    ("NOTICE", &[]),
 ];
+
+/// Whether `lock`, a change of `Cargo.lock` as `git diff` prints it, takes another release of any crate, which can break
+/// anything. One that says only which of our own crates uses which has nothing that their `Cargo.toml`s haven't.
+pub(crate) fn takes_another_release(lock: &str) -> bool {
+    let line = |l: &str| l.strip_prefix(['+', '-']).map(str::to_string);
+    let says = |l: String| {
+        ["version = ", "source = ", "checksum = "]
+            .iter()
+            .any(|what| l.starts_with(what))
+    };
+    lock.lines().filter_map(line).any(says)
+}
 
 fn parts(file: &str) -> &'static [Part] {
     let of = FILES.iter().find(|(start, _)| file.starts_with(start));
@@ -224,6 +239,23 @@ mod tests {
             }
         }
         assert_eq!(rows(&["notes.md", "specs/001-a/spec.md"]), [""; 0]);
+        // What's placed at no part waits for what every landing does.
+        let none = rows(&["NOTICE"]);
+        assert_eq!(none, rows(&["assets/a.svg"]));
+        assert!(none.len() < lake.len() && lake.len() < all.len());
+        let objects = rows(&["ports/slean-leanobj/src/form.rs"]);
+        assert!(objects.iter().any(|r| r == "kernel-exports"));
+        assert!(!objects.iter().any(|r| r == "lake-slean-check"));
+    }
+
+    /// spec 004 FR79: another release of a crate waits for everything, a line about who uses one for nothing.
+    #[test]
+    fn a_lock_file_that_takes_another_release_counts() {
+        let head = "--- a/Cargo.lock\n+++ b/Cargo.lock\n@@ -1 +2 @@ name = \"slean-ir\"\n";
+        let uses = format!("{head}+ \"slean-os\",\n- \"nix\",\n");
+        assert!(!takes_another_release(&uses));
+        let other = format!("{head}-version = \"0.9.1\"\n+version = \"0.9.2\"\n");
+        assert!(takes_another_release(&other));
     }
 
     /// spec 004 FR79: a landing that changes a check waits for that check, though it runs on `main` alone else; none waits

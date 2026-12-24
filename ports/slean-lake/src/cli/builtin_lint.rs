@@ -1046,7 +1046,7 @@ impl lean_obj::HashEq for StrKey {
         slean_rt::string::hash(LString::cast_ref(o))
     }
     fn lean_beq(a: &Obj, b: &Obj) -> bool {
-        LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
+        LString::cast_ref(a).as_bytes() == LString::cast_ref(b).as_bytes()
     }
 }
 

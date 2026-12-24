@@ -1,7 +1,8 @@
 //! How a question ends without an answer (spec 027 FR41).
 
-use crate::{ArenaCtx, Checker, Lctx, Transparency};
-use slean_term::{ExprId, NameId};
+use crate::{ArenaCtx, Checker, DelayedAssign, FxHashSet, Lctx, Transparency};
+use slean_kernel::walk::Walk;
+use slean_term::{ExprId, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
 use std::borrow::Cow;
 
 /// An exception that `Meta` itself throws, with the terms `E` and the names `N` that its message shows: the arena's,
@@ -30,24 +31,38 @@ pub enum Throw<E, N> {
     UndeclaredMVar(E),
     /// `LMVarId.getLevel`'s "unknown universe metavariable": the metavariable's name.
     UndeclaredLevel(N),
-    /// `throwAppBuilderException op "invalid motive"` (`mkEqNDRec`, `mkEqRec`): the constant to
-    /// apply and the motive.
-    InvalidMotive(&'static str, E),
+    /// `throwAppBuilderException op`: what's wrong with which term, and maybe a second text with a second term.
+    AppBuilder(&'static str, (&'static str, E), Option<(&'static str, E)>),
+    /// `mkAppM`'s or `mkAppOptM`'s, whose name it is: too many arguments. The function applied to all that were given,
+    /// and how many these are.
+    TooManyArgs(&'static str, E, usize),
+    /// `throwFailedToSynthesize ty`.
+    NoInstance(E),
+    /// `decLevel`'s "invalid universe level, … is not greater than 0": the level, as its sort.
+    LevelNotPositive(E),
     /// `throwAppTypeMismatch f a`: the function and the argument.
     AppTypeMismatch(E, E),
     /// `throwLetTypeMismatchMessage`: the value, the type it hasn't got, and whether the binding is
     /// a `have`.
     LetTypeMismatch(E, E, bool),
-    /// `throwAppBuilderException op "result contains metavariables"`: the builder and the result.
-    ResultHasMVars(&'static str, E),
+    /// `letToHave`'s "invalid let declaration": the value, its type and the declared one.
+    InvalidLet(E, E, E),
+    /// `mkNoConfusion`'s: the constant of this name is missing, or `noConfusion_of_Nat` where that would do too.
+    MissingNoConfusion(N, bool),
+    /// `mkNoConfusion`'s: the sides of an equation aren't both constructors' applications.
+    NoConstructors(E, E),
+    /// `mkNoConfusion`'s "unexpected equality": what it is, and the type of what it's an argument of.
+    UnexpectedEquality(E, E),
     /// `realizeValue`'s: an imported constant, in an environment without the imports' realization context.
     NoRealizations,
     /// `Expr.toCtorIfLit`'s internal exception: a `String` literal under `Config.stringLitToCtor := false`
     /// ([`crate::Config::string_lit_to_ctor`]).
     StringLitToCtor,
+    /// `mkHCongrWithArity f n`'s: the function, the number as a literal, and how many arguments `f`'s type has instead.
+    HCongrArity(E, E, usize),
     /// `throwError` with a text that names no term.
     Text(&'static str),
-    /// The one with which Lean's code goes on after a `panic!`, which is reported already.
+    /// What `MetaM` goes on with after a `panic!`, whose report is written already ([`panics`]).
     Panicked,
 }
 
@@ -73,14 +88,28 @@ impl<E, N> Throw<E, N> {
             Throw::UnknownMVar(m) => Throw::UnknownMVar(term(m)?),
             Throw::UndeclaredMVar(m) => Throw::UndeclaredMVar(term(m)?),
             Throw::UndeclaredLevel(n) => Throw::UndeclaredLevel(name(cx, n)),
-            Throw::InvalidMotive(op, e) => Throw::InvalidMotive(op, term(e)?),
+            Throw::AppBuilder(op, (wrong, e), more) => {
+                let e = term(e)?;
+                let more = match more {
+                    Some((text, e)) => Some((text, term(e)?)),
+                    None => None,
+                };
+                Throw::AppBuilder(op, (wrong, e), more)
+            }
+            Throw::TooManyArgs(op, app, n) => Throw::TooManyArgs(op, term(app)?, n),
+            Throw::NoInstance(ty) => Throw::NoInstance(term(ty)?),
+            Throw::LevelNotPositive(sort) => Throw::LevelNotPositive(term(sort)?),
             Throw::AppTypeMismatch(f, a) => Throw::AppTypeMismatch(term(f)?, term(a)?),
             Throw::LetTypeMismatch(v, t, have) => Throw::LetTypeMismatch(term(v)?, term(t)?, have),
-            Throw::ResultHasMVars(op, e) => Throw::ResultHasMVars(op, term(e)?),
+            Throw::InvalidLet(v, vt, t) => Throw::InvalidLet(term(v)?, term(vt)?, term(t)?),
+            Throw::MissingNoConfusion(c, two) => Throw::MissingNoConfusion(name(cx, c), two),
+            Throw::NoConstructors(a, b) => Throw::NoConstructors(term(a)?, term(b)?),
+            Throw::UnexpectedEquality(eq, ty) => Throw::UnexpectedEquality(term(eq)?, term(ty)?),
             Throw::NoRealizations => Throw::NoRealizations,
             Throw::StringLitToCtor => Throw::StringLitToCtor,
-            Throw::Text(text) => Throw::Text(text),
             Throw::Panicked => Throw::Panicked,
+            Throw::HCongrArity(f, n, k) => Throw::HCongrArity(term(f)?, term(n)?, k),
+            Throw::Text(text) => Throw::Text(text),
         })
     }
 }
@@ -88,12 +117,77 @@ impl<E, N> Throw<E, N> {
 /// An exception of `Meta`'s and where the engine throws it.
 #[derive(Clone, Debug)]
 pub struct Thrown {
-    /// The exception, the metavariables' values in its terms: a depth that ends with it takes them back.
+    /// The exception, its terms as they stand: its message asks `Meta` about them (their types, whether two are equal).
     pub what: Throw<ExprId, NameId>,
+    /// What is known there of the metavariables in it: a depth that ends with the exception takes that back.
+    pub known: Known,
     /// The local context there, the message's: with every binder that the engine has open.
     pub lctx: Lctx,
     /// The transparency there: [`Throw::AppTypeMismatch`]'s message asks `Meta` for the two types.
     pub transparency: Transparency,
+    /// The depth there, of metavariables and of the levels' that may be assigned: that message asks whether the types
+    /// are equal, too.
+    pub depth: (u32, u32),
+}
+
+/// What metavariables stand for at some place.
+#[derive(Clone, Debug, Default)]
+pub struct Known {
+    /// The metavariables that have a value, and it, as it stands.
+    pub exprs: Vec<(ExprId, ExprId)>,
+    /// Those with a delayed assignment.
+    pub delayed: Vec<(ExprId, DelayedAssign)>,
+    /// The universe metavariables that have a value, and it.
+    pub levels: Vec<(LevelId, LevelId)>,
+}
+
+impl Known {
+    /// Of the metavariables in `terms`, in the types of these, and in all that they stand for.
+    fn of<C: ArenaCtx>(chk: &mut Checker<'_, C>, terms: &[ExprId]) -> Known {
+        let mut known = Known::default();
+        let (mut walk, mut levels): (Walk, _) = (Walk::over(terms), Vec::new());
+        while let Some(e) = walk.next(&chk.st, |_, n| n.has_mvar()) {
+            match chk.st.expr_view(e) {
+                ExprView::MVar(_) => {
+                    crate::ensure_mvar(chk, e);
+                    let m = chk.ctx.mctx();
+                    if let Some(d) = m.decl(e) {
+                        walk.also(d.ty);
+                    }
+                    if let Some(v) = m.value(e) {
+                        walk.also(v);
+                        known.exprs.push((e, v));
+                    }
+                    if let Some(d) = m.delayed(e) {
+                        walk.also(d.pending);
+                        known.delayed.push((e, d.clone()));
+                    }
+                }
+                ExprView::Sort(l) => levels.push(l),
+                ExprView::Const(_, ls) => levels.extend_from_slice(chk.st.levels(ls)),
+                _ => {}
+            }
+        }
+        let mut seen = FxHashSet::default();
+        while let Some(l) = levels.pop() {
+            if !chk.st.level(l).has_mvar() || !seen.insert(l) {
+                continue;
+            }
+            match chk.st.level_view(l) {
+                LevelView::Succ(a) => levels.push(a),
+                LevelView::Max(a, b) | LevelView::IMax(a, b) => levels.extend([a, b]),
+                LevelView::MVar(_) => {
+                    crate::ensure_level_mvar(chk, l);
+                    if let Some(v) = chk.ctx.mctx().level_value(l) {
+                        levels.push(v);
+                        known.levels.push((l, v));
+                    }
+                }
+                LevelView::Zero | LevelView::Param(_) => {}
+            }
+        }
+        known
+    }
 }
 
 /// Why a question has no answer.
@@ -118,16 +212,38 @@ pub enum Stop {
 /// Result of a question.
 pub type R<T> = Result<T, Box<Stop>>;
 
+/// A `panic!` of Lean's code: its report, and the end of a question with the exception that `MetaM` goes on with.
+pub fn panics<C: ArenaCtx, T>(chk: &mut Checker<'_, C>, report: &'static str) -> R<T> {
+    C::report_panic(report);
+    throw(chk, Throw::Panicked)
+}
+
 /// `Meta` throws `what` here.
 pub fn throw<C: ArenaCtx, T>(chk: &mut Checker<'_, C>, what: Throw<ExprId, NameId>) -> R<T> {
     crate::trace(|| format!("THROW {what:?}"));
-    let shown = |chk: &mut Checker<'_, C>, e| Some(crate::inst_shown(chk, e));
+    let mctx = chk.ctx.mctx();
+    let (depth, lctx) = ((mctx.depth, mctx.level_assign_depth), mctx.current_lctx());
+    // Its terms, and what is declared of the binders that the engine has open.
+    let mut terms = Vec::new();
+    let mut note = |_: &mut (), e| {
+        terms.push(e);
+        Some(e)
+    };
+    let what = what.map(&mut (), &mut note, |_, n| n);
+    let what = what.expect("the same terms");
+    for k in lctx.split_own().1 {
+        let x = chk.st.mk_fvar(FVarId(k & !crate::LOCAL_FVAR));
+        if let Some(d) = chk.local_decl(x) {
+            terms.push(d.ty);
+            terms.extend(d.value);
+        }
+    }
     Err(Box::new(Stop::Throws(Thrown {
-        what: what
-            .map(chk, shown, |_, n| n)
-            .expect("every term with its values"),
-        lctx: chk.ctx.mctx().current_lctx(),
+        what,
+        known: Known::of(chk, &terms),
+        lctx,
         transparency: chk.ctx.config().transparency,
+        depth,
     })))
 }
 

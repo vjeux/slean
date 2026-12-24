@@ -48,8 +48,7 @@ pub(crate) fn is_leaf(t: &Obj) -> bool {
 /// An inner node's fields, borrowed.
 fn node(t: &Obj) -> (&Nat, &Obj, &Obj, &Obj, &Obj) {
     let c = t
-        .ctor()
-        .filter(|c| c.tag() == 0 && c.has_shape(5, 0))
+        .ctor_of(0, 5, 0)
         .unwrap_or_else(|| panic!("Std.TreeMap: not a tree node: {t:?}"));
     let size = Nat::cast_ref(c.field(0));
     (size, c.field(1), c.field(2), c.field(3), c.field(4))
@@ -235,10 +234,16 @@ fn balance_r(cell: &mut Option<Obj>, k: Obj, v: Obj, l: Obj, r: Obj) -> Obj {
     }
 }
 
-/// `insert! k v t`: an equal key gets the new key and value.
-fn insert_aux<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, k: Obj, v: Obj, t: Obj) -> Obj {
+/// `alter! k f t` where `f` always gives a value: `v` is asked for it once, with the one that an equal key has, taken out
+/// of the tree. The key becomes `k`.
+fn insert_aux<K: Value>(
+    cmp: &impl Fn(&K, &K) -> Ordering,
+    k: Obj,
+    v: impl FnOnce(Option<Obj>) -> Obj,
+    t: Obj,
+) -> Obj {
     if is_leaf(&t) {
-        return singleton(k, v);
+        return singleton(k, v(None));
     }
     let ord = cmp(K::cast_ref(&k), K::cast_ref(node(&t).1));
     let mut t = take(t);
@@ -251,7 +256,7 @@ fn insert_aux<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, k: Obj, v: Obj, t: Ob
             let r = insert_aux(cmp, k, v, t.r);
             balance_r(&mut t.cell, t.k, t.v, t.l, r)
         }
-        Ordering::Equal => mk(&mut t.cell, t.size, k, v, t.l, t.r),
+        Ordering::Equal => mk(&mut t.cell, t.size, k, v(Some(t.v)), t.l, t.r),
     }
 }
 
@@ -470,7 +475,7 @@ pub(crate) fn size_obj(t: &Obj) -> usize {
 }
 
 pub(crate) fn insert_obj<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, t: Obj, k: K, v: Obj) -> Obj {
-    insert_aux(cmp, k.into_obj(), v, t)
+    insert_aux(cmp, k.into_obj(), |_| v, t)
 }
 
 pub(crate) fn erase_obj<K: Value>(cmp: &impl Fn(&K, &K) -> Ordering, t: Obj, k: &K) -> Obj {
@@ -494,6 +499,13 @@ pub trait TreeMapExt<K: Value, V: Value>: Sized {
     fn contains(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> bool;
     /// `m.insert k v`: an equal key gets the new key and value.
     fn insert(self, cmp: impl Fn(&K, &K) -> Ordering, k: K, v: V) -> Self;
+    /// `m.alter k f` where `f` always gives a value: `v` gets the one that `k` has, which the map no longer holds.
+    fn insert_with(
+        self,
+        cmp: impl Fn(&K, &K) -> Ordering,
+        k: K,
+        v: impl FnOnce(Option<V>) -> V,
+    ) -> Self;
     /// `m.erase k`.
     fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self;
     /// `m.foldl f init`, in key order.
@@ -521,6 +533,15 @@ impl<K: Value, V: Value> TreeMapExt<K, V> for TreeMap<K, V> {
     }
     fn insert(self, cmp: impl Fn(&K, &K) -> Ordering, k: K, v: V) -> Self {
         Self::from_obj(insert_obj(&cmp, self.into_obj(), k, v.into_obj()))
+    }
+    fn insert_with(
+        self,
+        cmp: impl Fn(&K, &K) -> Ordering,
+        k: K,
+        v: impl FnOnce(Option<V>) -> V,
+    ) -> Self {
+        let v = |old: Option<Obj>| v(old.map(V::from_obj)).into_obj();
+        Self::from_obj(insert_aux(&cmp, k.into_obj(), v, self.into_obj()))
     }
     fn erase(self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> Self {
         Self::from_obj(erase_obj(&cmp, self.into_obj(), k))

@@ -46,49 +46,8 @@ pub fn is_non_synthetic_sorry(e: &Expr) -> bool {
     is_sorry_with(e, &closed::BOOL_FALSE)
 }
 
-/// Whether some subterm satisfies `p` (`e.find? p |>.isSome`), in `lean_find_expr`'s preorder
-/// (src/kernel/for_each_fn.cpp): constants, bound variables and sorts are tested without the
-/// visited set, and only subterms that may be shared go into it (`is_likely_unshared`: a node
-/// with one reference has one parent in the tree, so it is never reached twice).
-fn any_subterm(e: &Expr, p: &impl Fn(&Expr) -> bool) -> bool {
-    fn go(e: &Expr, p: &impl Fn(&Expr) -> bool, seen: &mut HashSet<usize>) -> bool {
-        let v = e.view();
-        if matches!(
-            v,
-            ExprView::Const { .. } | ExprView::Bvar { .. } | ExprView::Sort { .. }
-        ) {
-            return p(e);
-        }
-        if !e.as_obj().is_likely_unshared() && !seen.insert(e.as_obj().addr()) {
-            return false;
-        }
-        if p(e) {
-            return true;
-        }
-        match v {
-            ExprView::ForallE {
-                binder_type, body, ..
-            }
-            | ExprView::Lam {
-                binder_type, body, ..
-            } => go(binder_type, p, seen) || go(body, p, seen),
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => go(r#type, p, seen) || go(value, p, seen) || go(body, p, seen),
-            ExprView::App { r#fn, arg } => go(r#fn, p, seen) || go(arg, p, seen),
-            ExprView::Mdata { expr, .. } => go(expr, p, seen),
-            ExprView::Proj { r#struct, .. } => go(r#struct, p, seen),
-            _ => false,
-        }
-    }
-    go(e, p, &mut HashSet::default())
-}
-
 /// Whether some subterm is a `sorryAx _ b ..` application whose `b` is `c`
-/// (`e.find? (isSorryWith c) |>.isSome`): [`any_subterm`] with the spine's head read once per
+/// (`e.find? (isSorryWith c) |>.isSome`): that walk with the spine's head read once per
 /// application spine. Only an application whose head is `sorryAx` can match, and every prefix of
 /// a spine has the same head, so a spine with another head is not tested node by node (the test
 /// walked the spine at each of its nodes: quadratic in its length). The answer is the same: the
@@ -151,7 +110,7 @@ pub fn has_sorry(e: &Expr) -> bool {
     if let Some(s) = crate::data::util::fold_consts::summary_if_known(e) {
         return s.has_const(|n| n == c);
     }
-    any_subterm(e, &|x| is_const_of(x, c))
+    slean_leanobj::for_each::find(e, |x| is_const_of(x, c)).is_some()
 }
 /// `Expr.hasSyntheticSorry e`.
 #[lean_obj::lean_export("Lean.Expr.hasSyntheticSorry", boxed)]

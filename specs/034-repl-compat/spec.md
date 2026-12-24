@@ -53,7 +53,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `repl_get_lines_reads_queries_as_the_reference`; `xtask repl diff --candidate "<slean>/bin/lean repl"` | unit, integration |
+| FR1 | `repl_get_lines_reads_queries_as_the_reference`; `a_tactic_s_constants_are_looked_for_in_each_part_once`; `xtask repl diff --candidate "<slean>/bin/lean repl"` | unit, integration |
 | FR2 | `xtask repl diff` (every reference test and generated session chains ids) | integration |
 | FR3 | `a_session_goes_on_from_what_another_saved`; `xtask repl diff --suites pickles` (each side reads both sides' .olean pickles; the candidate pickles to paths not ending in .olean, checks that they are .slean files, reads them back and answers as the reference does on its own .olean pickles) | integration |
 | FR4 | `xtask repl diff` (no reference input carries slean; the extension requests in --suites extensions) | integration |

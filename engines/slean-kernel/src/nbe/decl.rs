@@ -612,7 +612,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// come from the worker's loader, [`Worker::with_loader`]).
     #[allow(clippy::indexing_slicing)] // `k` is a declaration of `decls` (the caller's contract)
     pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
-        crate::decline_if_too_deep(&self.vk.st, &decls[k])?;
         if handled(&decls[k]) {
             self.vk.begin_session();
             self.vk.limit = k as u32;
@@ -845,7 +844,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         port: &mut Option<(Vec<ExportDecl>, u64)>,
         decode: &mut impl FnMut(&mut slean_term::Local<'a>) -> Vec<ExportDecl>,
     ) -> R<()> {
-        crate::decline_if_too_deep(&self.vk.st, &decls[k])?;
         if handled(&decls[k]) {
             // No definition of a block is visible to its types.
             self.vk.limit = if part == Part::Type { 1 } else { k as u32 };
@@ -1031,28 +1029,6 @@ fn load_missed_into<const O: bool, const F: bool, L: crate::loader::EnvLoader>(
         loaded |= vk.decl_any(id).is_some();
     }
     Ok(loaded)
-}
-
-/// The terms of a declaration: types, values and recursor rules.
-#[allow(clippy::indexing_slicing)] // a block's lists, as the export reader built them
-pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
-    let mut v = smallvec::SmallVec::new();
-    match d {
-        ExportDecl::Constant(c) => {
-            v.push(c.cval().ty);
-            // A theorem value left out of the store is checked when it is loaded.
-            v.extend(c.value().filter(|&v| v != ExprId::NONE));
-        }
-        ExportDecl::Inductive { types, ctors, recs } => {
-            v.extend(types.iter().map(|t| t.cval.ty));
-            v.extend(ctors.iter().map(|c| c.cval.ty));
-            for r in recs {
-                v.push(r.cval.ty);
-                v.extend(r.rules.iter().map(|x| x.rhs));
-            }
-        }
-    }
-    v
 }
 
 #[cfg(test)]

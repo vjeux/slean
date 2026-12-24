@@ -124,8 +124,7 @@ pub fn set_leading_start(stx: Syntax, start_pos: PosRaw) -> (Syntax, bool) {
 
 /// `mkEOI inputCtx pos`.
 fn mk_eoi(c: &InputContext, p: &PosRaw) -> Syntax {
-    let i = pos_usize(p);
-    let empty_at = input_substring(c, i, i);
+    let empty_at = mk_empty_substring_at(c, p);
     let atom = Syntax::atom(
         SourceInfo::original(empty_at.clone(), p.clone(), empty_at, p.clone()),
         LString::new(""),
@@ -175,7 +174,7 @@ fn consume_input(c: &InputContext, pmctx: &ParserModuleContext, p: &PosRaw) -> P
     let ctx = run_context(c, pmctx, tokens);
     let s = b::token_fn(&List::nil(), &ctx, initial_state(c, p.clone()));
     match s.error_msg().get() {
-        Some(_) => pos(pos_usize(p) + 1),
+        Some(_) => PosRaw::mk(p.byte_idx().add(&Nat::small(1))),
         None => s.pos().clone(),
     }
 }

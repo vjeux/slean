@@ -154,16 +154,9 @@ fn mk_congr_thm(
 ) -> MetaResult<CongrThmResult> {
     let fun_info =
         crate::meta::fun_info::exports::get_fun_info_n_args(m, f.clone(), Nat::small(args.len()))?;
-    let kinds =
-        crate::meta::congr_theorems::exports::get_congr_simp_kinds(m, f.clone(), &fun_info)?;
-    let thm = crate::meta::congr_theorems::exports::mk_congr_simp_core_q(
-        m,
-        f.clone(),
-        fun_info.clone(),
-        kinds,
-        false,
-    )?;
-    let Some(thm) = thm.get().cloned() else {
+    let kinds = crate::meta::congr_theorems::get_congr_simp_kinds(m, f.clone(), &fun_info)?;
+    let thm = crate::meta::congr_theorems::mk_congr_simp_core_q(m, &f, &fun_info, &kinds, false)?;
+    let Some(thm) = thm else {
         return throw_error(
             m,
             calls::string_to_message_data(
@@ -369,16 +362,9 @@ fn mk_congr_arg_zero_thm(
 ) -> MetaResult<(Expr, MVarId, Vec<MVarId>)> {
     let fun_info =
         crate::meta::fun_info::exports::get_fun_info_n_args(m, f.clone(), Nat::small(args.len()))?;
-    let kinds =
-        crate::meta::congr_theorems::exports::get_congr_simp_kinds_for_arg_zero(m, &fun_info)?;
-    let thm = crate::meta::congr_theorems::exports::mk_congr_simp_core_q(
-        m,
-        f.clone(),
-        fun_info.clone(),
-        kinds,
-        false,
-    )?;
-    let Some(thm) = thm.get().cloned() else {
+    let kinds = crate::meta::congr_theorems::get_congr_simp_kinds_for_arg_zero(&fun_info);
+    let thm = crate::meta::congr_theorems::mk_congr_simp_core_q(m, &f, &fun_info, &kinds, false)?;
+    let Some(thm) = thm else {
         let msg = m!(
             "`",
             tactic_name,

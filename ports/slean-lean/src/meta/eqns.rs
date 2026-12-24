@@ -171,7 +171,7 @@ fn do_realize(m: &mut MetaM<'_>, name: &Name, info: &DefinitionVal) -> R<()> {
                 true,
                 BinderInfo::Implicit,
             )?;
-            let ty = crate::meta::let_to_have::let_to_have(m, &ty)?;
+            let ty = crate::meta::let_to_have::let_to_have(m, ty)?;
             let refl = crate::meta::app_builder::mk_eq_refl(m, lhs)?;
             let value = crate::meta::imports::mk_lambda_fvars(
                 m,

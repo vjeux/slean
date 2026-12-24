@@ -809,6 +809,17 @@ pub fn run(args: &Args) -> Result<(), String> {
         let are = in_c::BESIDE_A_CHANGED_LIBRARY;
         failures.push(format!("a changed library: {mine:?}, not {are:?}"));
     }
+    // spec 003 FR25: functions of the user's under names of Lean's, as their definitions say. (Stock Lean runs its own.)
+    if cfg!(target_os = "linux") {
+        let seen = in_c::leans_names(&scratch.join("leans-names"), &lake);
+        let shown = if seen.is_ok() {
+            "each its own function"
+        } else {
+            "WRONG"
+        };
+        println!(" 0. names of Lean's        {shown}");
+        failures.extend(seen.err().map(|e| format!("names of Lean's: {e}")));
+    }
     // spec 015 FR77: the packages whose files say what they must find.
     failures.extend(crate::lake_precompile_packages::check(
         &repo_root().join("tests/precompile"),

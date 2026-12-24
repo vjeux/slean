@@ -1062,18 +1062,8 @@ pub fn kw_bang_r(
         {
             Some(InlineViewView::Role { view_ }) => {
                 let name = view_.name().clone();
-                let kw_name =
-                    crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(
-                        crate::doc::elab::doc_string::term(m),
-                        &KW.get(),
-                        false,
-                    )?;
-                let kw_q_name =
-                    crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(
-                        crate::doc::elab::doc_string::term(m),
-                        &KW_Q.get(),
-                        false,
-                    )?;
+                let kw_name = super::shortest(m, &KW.get())?;
+                let kw_q_name = super::shortest(m, &KW_Q.get())?;
                 let sugg = |s: &Name, post: &str| {
                     let base = ds::hint_suggestion(ds::name_to_string(s));
                     let tt = base.to_try_this_suggestion().clone();

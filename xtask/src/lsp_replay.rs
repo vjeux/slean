@@ -291,8 +291,7 @@ impl Lsp {
         }
     }
 
-    /// Waits until the file worker reports `uri` at `version` processed; the time it took and
-    /// the last diagnostics published for that version.
+    /// Waits until the file worker has reported `uri` at `version` to the end ([`reported`]).
     pub(crate) fn processed(
         &mut self,
         uri: &str,
@@ -301,46 +300,11 @@ impl Lsp {
         timeout: Duration,
     ) -> Result<(Duration, Value), String> {
         let deadline = Instant::now() + timeout;
-        let mut diagnostics = json!([]);
-        let done = loop {
-            let v = self.next(deadline)?;
-            let p = &v["params"];
-            match v["method"].as_str() {
-                Some("textDocument/publishDiagnostics") if p["uri"] == uri => {
-                    if p["version"].as_u64().is_none_or(|w| w == version) {
-                        diagnostics = p["diagnostics"].clone();
-                    }
-                }
-                Some("$/lean/fileProgress")
-                    if p["textDocument"]["uri"] == uri
-                        && p["processing"]
-                            .as_array()
-                            .is_some_and(|a| a.iter().any(|r| r["kind"] == FATAL)) =>
-                {
-                    return Err(format!("{uri}: its worker crashed, or its header failed"));
-                }
-                Some("$/lean/fileProgress")
-                    if p["textDocument"]["uri"] == uri
-                        && p["textDocument"]["version"].as_u64() == Some(version)
-                        && p["processing"].as_array().is_some_and(|a| a.is_empty()) =>
-                {
-                    break since.elapsed();
-                }
-                _ => {}
-            }
-        };
-        // The last diagnostics can follow the progress report closely.
-        let grace = Instant::now() + Duration::from_millis(100);
-        while let Ok(v) = self.next(grace) {
-            let p = &v["params"];
-            if v["method"] == "textDocument/publishDiagnostics"
-                && p["uri"] == uri
-                && p["version"].as_u64().is_none_or(|w| w == version)
-            {
-                diagnostics = p["diagnostics"].clone();
-            }
-        }
-        Ok((done, diagnostics))
+        let all = self.request(
+            "textDocument/waitForDiagnostics",
+            json!({"uri": uri, "version": version}),
+        )?;
+        reported(|| self.next(deadline), (uri, version, all), since)
     }
 
     /// The workers' resident, peak resident and anonymous resident memory in KiB: the server's
@@ -459,6 +423,52 @@ impl Lsp {
         }
         let _ = self.child.kill();
         let _ = self.child.wait();
+    }
+}
+
+/// What a server says of `uri` at `version`, message by message (`next`), up to its answer to `all`, the request
+/// `textDocument/waitForDiagnostics`: the time since `since` until it said that nothing is left to process, and the
+/// diagnostics that it published last.
+///
+/// They aren't there yet where nothing is left. What a command does beside its text (a proof's body, the kernel's check)
+/// has no place in the file for the progress report to name, and what it finds comes after that report.
+fn reported(
+    mut next: impl FnMut() -> Result<Value, String>,
+    (uri, version, all): (&str, u64, u64),
+    since: Instant,
+) -> Result<(Duration, Value), String> {
+    let mut diagnostics = json!([]);
+    let (mut done, mut answered) = (None, false);
+    loop {
+        if let (Some(took), true) = (done, answered) {
+            return Ok((took, diagnostics));
+        }
+        let v = next()?;
+        let p = &v["params"];
+        match v["method"].as_str() {
+            Some("textDocument/publishDiagnostics") if p["uri"] == uri => {
+                if p["version"].as_u64().is_none_or(|w| w == version) {
+                    diagnostics = p["diagnostics"].clone();
+                }
+            }
+            Some("$/lean/fileProgress") if p["textDocument"]["uri"] == uri => {
+                let left = p["processing"].as_array();
+                // (A header that fails is reported in the same words after the file is done, and the answer comes as ever: the
+                // diagnostics say what's wrong with it. Where the worker is gone by then, the answer is an error.)
+                if done.is_none() && left.is_some_and(|a| a.iter().any(|r| r["kind"] == FATAL)) {
+                    return Err(format!("{uri}: its worker crashed"));
+                }
+                let mine = p["textDocument"]["version"].as_u64() == Some(version);
+                if mine && left.is_some_and(|a| a.is_empty()) {
+                    done.get_or_insert_with(|| since.elapsed());
+                }
+            }
+            None if v["id"] == all => match v.get("error") {
+                Some(e) => return Err(format!("{uri}: waitForDiagnostics: {e}")),
+                None => answered = true,
+            },
+            _ => {}
+        }
     }
 }
 
@@ -1213,6 +1223,55 @@ mod tests {
         let named = "file:///c%3A/my%20package%20%C3%A9/A.lean";
         assert_eq!(uri_of(r"C:\my package é\A.lean", true), named);
         assert_eq!(uri_of(r"\\?\C:\my package é\A.lean", true), named);
+    }
+
+    /// spec 031 FR98: a version's diagnostics are the last ones, also where the file was reported as processed before
+    /// them, and none of the version before or of another file.
+    #[test]
+    fn a_version_is_waited_for_to_its_last_diagnostics() {
+        let says = |version: u64, said: &[&str]| {
+            json!({"method": "textDocument/publishDiagnostics",
+                   "params": {"uri": "a", "version": version, "diagnostics": said}})
+        };
+        let progress = |version: u64, left: Value| {
+            json!({"method": "$/lean/fileProgress",
+                   "params": {"textDocument": {"uri": "a", "version": version}, "processing": left}})
+        };
+        let mut other = says(2, &["another file's"]);
+        other["params"]["uri"] = json!("b");
+        let said = [
+            says(1, &["the version before's"]),
+            progress(1, json!([])),
+            progress(2, json!([{"kind": 1}])),
+            says(2, &[]),
+            progress(2, json!([])),
+            other,
+            says(2, &["the proof's body is wrong"]),
+            json!({"id": 7, "result": {}}),
+            says(2, &["never read"]),
+        ];
+        let read = |said: &[Value]| {
+            let mut said = said.iter().cloned();
+            let next = || said.next().ok_or("nothing more".to_string());
+            reported(next, ("a", 2, 7), Instant::now()).map(|(_, diagnostics)| diagnostics)
+        };
+        assert_eq!(read(&said), Ok(json!(["the proof's body is wrong"])));
+        // (the answer alone isn't enough: a worker answers for a version that has no commands yet)
+        assert_eq!(read(&said[5..]), Err("nothing more".to_string()));
+        let fails = json!({"id": 7, "error": "the worker is gone"});
+        let fatal = progress(2, json!([{"kind": FATAL}]));
+        assert!(read(&[fails.clone()]).is_err_and(|e| e.contains("is gone")));
+        assert!(read(&[fatal.clone()]).is_err_and(|e| e.contains("crashed")));
+        // a header that fails, as stock Lean's server reports it (an import that `lake setup-file` can't build)
+        let done = [
+            says(2, &["`lake setup-file` failed"]),
+            progress(2, json!([])),
+            fatal,
+        ];
+        let answer = json!({"id": 7, "result": {}});
+        let header = [&done[..], &[answer]].concat();
+        assert_eq!(read(&header), Ok(json!(["`lake setup-file` failed"])));
+        assert!(read(&[&done[..], &[fails]].concat()).is_err_and(|e| e.contains("is gone")));
     }
 
     /// spec 031 FR98, spec 043 FR12: a definition is the same place whether the server had read its module's

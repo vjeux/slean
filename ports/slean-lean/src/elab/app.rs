@@ -3194,8 +3194,7 @@ pub fn elab_app_fn_resolutions(
                     f_ref.clone(),
                 ));
             }
-            lvals2.extend(lvals.iter().cloned());
-            let all_lvals = List::from_vec(lvals2);
+            let all_lvals = List::from_vec_onto(lvals2, lvals.clone());
             let (na, aa, et) = (named_args.clone(), args.clone(), expected_type_q.clone());
             let s = crate::elab::term::term_elab_m::observing_r(m, move |m| {
                 if is_dot_ident {

@@ -2582,7 +2582,7 @@ fn string_internal_impls_match_lean() {
         ('A', 'é')
     );
     assert_eq!(
-        st(defs::string_pushn_impl(s("a"), 'é', Nat::small(3))),
+        st(defs::string_pushn_impl(s("a"), 'é' as u32, Nat::small(3))),
         "aééé"
     );
     assert!(defs::string_is_empty_impl(s("")));
@@ -4596,7 +4596,7 @@ fn pushing_more_than_memory_holds_is_out_of_memory() {
         let n = Nat::small(2).pow(&Nat::small(e.parse().unwrap()));
         let s = slean_init::core_data::init::data::string::defs::string_pushn_impl(
             LString::new("x"),
-            'a',
+            'a' as u32,
             n,
         );
         unreachable!("a string of {} bytes", s.as_bytes().len());

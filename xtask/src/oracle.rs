@@ -54,7 +54,8 @@ struct OracleArgs {
     /// names its shard.
     #[arg(long)]
     shard: Option<String>,
-    /// Also items that need large downloads or long builds (the arena's real-world projects).
+    /// Also items that need large downloads or long builds (the arena's real-world projects), or long runs (`heartbeats`:
+    /// every file of Lean's tests/elab, spec 040 FR115).
     #[arg(long)]
     full: bool,
     /// Parallel jobs (default: the number of CPUs; half of them for `heartbeats`, whose
@@ -199,6 +200,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
     (
         "calls",
         "The core library's functions called on edge values: every answer must be stock Lean's",
+    ),
+    (
+        "depths",
+        "The `maxRecDepth` that each command of Lean's tests needs: no more than in stock Lean",
     ),
     (
         "soundness-corpus",
@@ -567,6 +572,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!(
             "{}",
             slean_oracle::calls::check(&reference, &slean, &work, &opts)?
+        );
+        return Ok(());
+    }
+    // spec 040 FR114.
+    if a.corpus == "depths" {
+        let bin = match &a.slean {
+            Some(p) => {
+                check_slean_toolchain(p)?;
+                p.clone()
+            }
+            None => build_slean(&[])?,
+        };
+        let opts = slean_oracle::depths::Options {
+            filter: a.filter.first().cloned().unwrap_or_default(),
+            jobs: a.jobs.unwrap_or_else(slean_oracle::depths::jobs),
+            rerun: a.rerun,
+        };
+        let slean = Slean::with_env(&bin, env)?;
+        println!(
+            "{}",
+            slean_oracle::depths::check(&reference, &slean, &work, &opts)?
         );
         return Ok(());
     }

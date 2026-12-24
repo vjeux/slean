@@ -65,7 +65,7 @@ impl crate::derive::FromJson for HashJson {
         let err = |m: &str| Err(lean_obj::LString::new(m));
         match j.view() {
             JsonView::Str { s } => {
-                let b = s.as_str().as_bytes();
+                let b = s.as_bytes();
                 if !is_hex(b) {
                     return err("invalid hash: expected hexadecimal string");
                 }

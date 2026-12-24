@@ -6,8 +6,9 @@ use crate::ctx::ReduceCtx;
 use crate::defeq::eqv;
 use crate::inst_testers::LibInst;
 use crate::offset::NatHead;
-use crate::{ArenaCtx, Checker, Stop, Throw, Transparency};
+use crate::{ArenaCtx, Checker, Lctx, Stop, Throw, Transparency};
 use slean_base::names::NameLit;
+use slean_term::decl::ConstantInfo;
 use slean_term::form::{Form, View};
 use slean_term::{
     BinderInfo, ExprId, ExprView, FOREIGN_FVAR, FVarId, LevelId, Local, MDataId, NameId, Natural,
@@ -93,6 +94,8 @@ pub fn easy_cases<F: Values>(f: &mut F, mut e: F::Expr) -> Result<Easy<F::Expr>,
 pub trait MetaForm: Values {
     /// A term in a table where Lean's has an `ExprStructEq`: equal where the terms are, binders' names included.
     type Structural: Eq + Hash;
+    /// The local instances of a context.
+    type Instances;
 
     /// `a == b` (`Expr.eqv`): the same but for binders' names and infos.
     fn eqv(&mut self, a: Self::Expr, b: Self::Expr) -> bool;
@@ -168,6 +171,55 @@ pub trait MetaForm: Values {
     ) -> Result<T, Self::Error>;
     /// `Meta`'s exception `what`, thrown here.
     fn throw(&mut self, what: Throw<Self::Expr, Self::Name>) -> Self::Error;
+    /// `(collectFVars {} e).fvarIds`: the free variables of `e`, each once, in the order that Lean meets them.
+    fn free_vars(&mut self, e: Self::Expr) -> Vec<Self::FVar>;
+    /// `getLocalInstances`
+    fn local_instances(&mut self) -> Self::Instances;
+    /// `withLCtx lctx insts f`, from the local context as it is: what `f` declares goes with it. `None`: `f` has no
+    /// local instances.
+    fn with_instances<T>(
+        &mut self,
+        insts: Option<&Self::Instances>,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T;
+    /// `mkFreshFVarId`, declared last in the local context: `lctx.mkLocalDecl`, or `lctx.mkLetDecl` with a value and
+    /// whether it is a `have`. It's no local instance.
+    fn declare(
+        &mut self,
+        n: Self::Name,
+        ty: Self::Expr,
+        value: Option<(Self::Expr, bool)>,
+        info: BinderInfo,
+    ) -> Self::FVar;
+    /// `x.isLetVar`: a `let`'s, not a `have`'s.
+    fn is_let_var(&mut self, x: Self::FVar) -> Result<bool, Self::Error>;
+    /// Which of `xs`, variables of the local context of the metavariable `m`, are `let`s there.
+    fn lets_among(&mut self, m: Self::Expr, xs: &[Self::Expr]) -> Result<Vec<bool>, Self::Error>;
+    /// `getDelayedMVarAssignment? m`: its variables and the pending metavariable.
+    fn delayed_assignment(&mut self, m: Self::Expr) -> Option<(Vec<Self::Expr>, Self::Expr)>;
+    /// `(← getZetaDeltaFVarIds).contains x`
+    fn zeta_delta(&mut self, x: Self::FVar) -> bool;
+    /// `addZetaDeltaFVarId x`
+    fn add_zeta_delta(&mut self, x: Self::FVar);
+    /// What `matchConstStructure` gives for the constant `c`: `None` where it isn't an inductive type with one
+    /// constructor.
+    fn structure(&mut self, c: Self::Name) -> Result<Option<Structure<Self::Name>>, Self::Error>;
+    /// `mkLevelIMax' a b`
+    fn mk_level_imax(&mut self, a: Self::Level, b: Self::Level) -> Self::Level;
+
+    /// `withTraceNode` with `what`, around `f`. (The engine's own steps aren't traced: DIFFERENCES.md, "Native simp's
+    /// nested traces".)
+    fn trace_node<T>(
+        &mut self,
+        _what: Traced<'_, Self::Expr>,
+        f: impl FnOnce(&mut Self) -> Result<T, Self::Error>,
+    ) -> Result<T, Self::Error> {
+        f(self)
+    }
+    /// `trace[…]` of `what`
+    fn trace(&mut self, _what: Traced<'_, Self::Expr>) -> Result<(), Self::Error> {
+        Ok(())
+    }
 
     /// `unfoldDefinition? e`
     fn unfold_definition(&mut self, e: Self::Expr) -> Result<Option<Self::Expr>, Self::Error>;
@@ -257,6 +309,36 @@ pub fn match_expr<F: MetaForm>(
     Some((e, args))
 }
 
+/// An inductive type with one constructor.
+pub struct Structure<N> {
+    /// How many parameters it has.
+    pub params: usize,
+    /// How many indices.
+    pub indices: usize,
+    /// Its constructor.
+    pub ctor: N,
+}
+
+/// What a trace shows of an algorithm's step, `E` its terms.
+pub enum Traced<'a, E> {
+    /// `letToHave` visits `e`, and type-checks it (`check`).
+    LetToHaveVisit {
+        /// Whether it's type-checked.
+        check: bool,
+        /// The term.
+        e: E,
+    },
+    /// `letToHave` puts a telescope together again.
+    LetToHaveFinalize {
+        /// Its variables.
+        vars: &'a [E],
+        /// The body.
+        body: E,
+        /// The body's type, if it has been worked out.
+        ty: Option<E>,
+    },
+}
+
 slean_term::forward_form! {
     impl['a, C: ReduceCtx] for Checker<'a, C> => st: Local<'a>;
 
@@ -297,6 +379,8 @@ impl<C: ReduceCtx> Values for Checker<'_, C> {
 
 impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
     type Structural = ExprId;
+    /// (The context that they are of.)
+    type Instances = Lctx;
 
     fn eqv(&mut self, a: ExprId, b: ExprId) -> bool {
         eqv(self, a, b)
@@ -352,6 +436,9 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
 
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T {
         let mut cfg = self.ctx.config();
+        if cfg.transparency == t {
+            return f(self);
+        }
         cfg.transparency = t;
         C::with_config(self, cfg, f)
     }
@@ -421,6 +508,79 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         crate::infer::get_level(self, e)
     }
 
+    fn free_vars(&mut self, e: ExprId) -> Vec<FVarId> {
+        let id = |x: ExprId| match self.view(x) {
+            View::FVar(x) => x,
+            _ => unreachable!("a variable"),
+        };
+        slean_kernel::walk::fvars(&self.st, e)
+            .into_iter()
+            .map(id)
+            .collect()
+    }
+
+    fn local_instances(&mut self) -> Lctx {
+        self.ctx.mctx().current_lctx()
+    }
+
+    fn with_instances<T>(&mut self, insts: Option<&Lctx>, f: impl FnOnce(&mut Self) -> T) -> T {
+        let lctx = self.ctx.mctx().current_lctx();
+        let lctx = match insts {
+            None => lctx.without_insts(),
+            Some(of) => lctx.with_insts_of(of),
+        };
+        C::with_lctx(self, &lctx, f)
+    }
+
+    /// (A `have`'s variable has no value here.)
+    fn declare(
+        &mut self,
+        n: NameId,
+        ty: ExprId,
+        value: Option<(ExprId, bool)>,
+        info: BinderInfo,
+    ) -> FVarId {
+        let value = value.and_then(|(v, have)| (!have).then_some(v));
+        let x = crate::fresh_local(self, n, ty, info, value);
+        crate::synth::enter_binders(self, &[x]);
+        match self.view(x) {
+            View::FVar(x) => x,
+            _ => unreachable!("a variable"),
+        }
+    }
+
+    fn is_let_var(&mut self, x: FVarId) -> Result<bool, Self::Error> {
+        let x = self.mk(View::FVar(x));
+        Ok(crate::infer::fvar_decl(self, x)?.value.is_some())
+    }
+
+    fn lets_among(&mut self, m: ExprId, xs: &[ExprId]) -> Result<Vec<bool>, Self::Error> {
+        crate::ensure_mvar(self, m);
+        let Some(lctx) = self.ctx.mctx().decl(m).map(|d| d.lctx.clone()) else {
+            return Err(self.throw(Throw::UndeclaredMVar(m)));
+        };
+        let decls = xs.iter().map(|&x| C::local_decl_in(self, &lctx, x));
+        Ok(decls
+            .map(|d| d.is_some_and(|d| d.value.is_some()))
+            .collect())
+    }
+
+    fn delayed_assignment(&mut self, m: ExprId) -> Option<(Vec<ExprId>, ExprId)> {
+        crate::ensure_mvar(self, m);
+        let d = self.ctx.mctx().delayed(m)?;
+        Some((d.fvars.to_vec(), d.pending))
+    }
+
+    fn zeta_delta(&mut self, x: FVarId) -> bool {
+        self.zeta_track.as_ref().is_some_and(|z| z.contains(x))
+    }
+
+    fn add_zeta_delta(&mut self, x: FVarId) {
+        if let Some(z) = &mut self.zeta_track {
+            z.insert(x);
+        }
+    }
+
     fn is_prop(&mut self, e: ExprId) -> Result<bool, Self::Error> {
         crate::infer::is_prop(self, e)
     }
@@ -457,20 +617,39 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
             binders.push(Bound { ty, value });
             body = self.instantiate_body(b, x);
         }
-        let (open, insts) = (
-            self.ctx.mctx().open_locals.len(),
-            self.ctx.mctx().open_insts.len(),
-        );
-        let r = crate::synth::open_binders(self, &xs).and_then(|()| k(self, &binders, body));
-        self.ctx.mctx_mut().open_insts.truncate(insts);
-        self.ctx.mctx_mut().open_locals.truncate(open);
-        r
+        crate::synth::scoped(self, |chk| {
+            crate::synth::open_binders(chk, &xs)?;
+            k(chk, &binders, body)
+        })
     }
 
     fn throw(&mut self, what: Throw<ExprId, NameId>) -> Self::Error {
         match crate::error::throw::<C, std::convert::Infallible>(self, what) {
             Err(e) => e,
         }
+    }
+
+    fn structure(&mut self, c: NameId) -> Result<Option<Structure<NameId>>, Self::Error> {
+        let Some(ConstantInfo::Induct(ind)) = self.find_or_load_const(c).as_deref().cloned() else {
+            return Ok(None);
+        };
+        let [ctor] = ind.ctors[..] else {
+            return Ok(None);
+        };
+        match self.find_or_load_const(ctor).as_deref() {
+            Some(ConstantInfo::Ctor(_)) => Ok(Some(Structure {
+                params: ind.num_params as usize,
+                indices: ind.num_indices as usize,
+                ctor,
+            })),
+            Some(_) => Ok(None),
+            None => Err(self.throw(Throw::UnknownConstant(ctor))),
+        }
+    }
+
+    fn mk_level_imax(&mut self, a: LevelId, b: LevelId) -> LevelId {
+        use slean_kernel::level::LevelOps as _;
+        self.st.mk_level_imax_prime(a, b)
     }
 
     fn unfold_definition(&mut self, e: ExprId) -> Result<Option<ExprId>, Self::Error> {
@@ -512,7 +691,7 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
     }
 
     fn is_read_only_or_synthetic_opaque(&mut self, m: ExprId) -> Result<bool, Self::Error> {
-        Ok(!crate::is_assignable(self, m))
+        Ok(!crate::is_assignable(self, m)?)
     }
 
     fn is_def_eq_stuck_ex(&self) -> bool {

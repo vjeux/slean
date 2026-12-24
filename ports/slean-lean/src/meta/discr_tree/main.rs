@@ -20,6 +20,10 @@ impl<'a> KeyObjects for MetaObjects<'a, '_, '_> {
         n.clone()
     }
 
+    fn name_hash(&self, n: &'a Name) -> u64 {
+        n.hash()
+    }
+
     fn fvar_obj(&mut self, x: &'a Name) -> FVarId {
         FVarId::mk(x.clone())
     }

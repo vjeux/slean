@@ -197,7 +197,7 @@ pub fn normalize_publish_diagnostics_params(
     let mut ds: Vec<DiagnosticWith<LString>> = p.diagnostics().iter().cloned().collect();
     ds.sort_by(|a, b| {
         cmp_range(&full_range(a), &full_range(b))
-            .then_with(|| a.message().as_str().cmp(b.message().as_str()))
+            .then_with(|| a.message().as_bytes().cmp(b.message().as_bytes()))
     });
     p.with_diagnostics(LArray::from_vec(ds))
 }
@@ -985,8 +985,8 @@ pub mod ilean_json {
     }
     fn str_cmp(a: &Obj, b: &Obj) -> Ordering {
         LString::cast_ref(a)
-            .as_str()
-            .cmp(LString::cast_ref(b).as_str())
+            .as_bytes()
+            .cmp(LString::cast_ref(b).as_bytes())
     }
     fn entries(kvs: Vec<(LString, Json)>) -> Json {
         crate::data::data::json::mk_obj(&lean_types::List::from_vec(
@@ -1136,8 +1136,8 @@ pub mod ilean_json {
         let (ka, ma, na) = key(a);
         let (kb, mb, nb) = key(b);
         ka.cmp(&kb)
-            .then_with(|| ma.as_str().cmp(mb.as_str()))
-            .then_with(|| na.as_str().cmp(nb.as_str()))
+            .then_with(|| ma.as_bytes().cmp(mb.as_bytes()))
+            .then_with(|| na.as_bytes().cmp(nb.as_bytes()))
     }
 
     /// `ToJson ModuleRefs`: the array `[ident₀, info₀, ident₁, info₁, …]` of the map in order.
@@ -1379,8 +1379,8 @@ fn tree_merge_with(
     use slean_rt::containers::tree_map::raw;
     let cmp = |a: &lean_obj::Obj, b: &lean_obj::Obj| {
         LString::cast_ref(a)
-            .as_str()
-            .cmp(LString::cast_ref(b).as_str())
+            .as_bytes()
+            .cmp(LString::cast_ref(b).as_bytes())
     };
     raw::foldl(t2, t1, |t, k, v2| {
         let v = match raw::get_entry(&cmp, &t, k) {

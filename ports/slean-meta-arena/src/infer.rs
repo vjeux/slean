@@ -280,7 +280,7 @@ pub fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId
     let tt = crate::funinfo::default_whnf(chk, tt)?;
     match chk.st.expr_view(tt) {
         ExprView::Sort(l) => Ok(l),
-        ExprView::MVar(_) if crate::is_assignable(chk, tt) => {
+        ExprView::MVar(_) if crate::is_assignable(chk, tt)? => {
             let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
             let sort_u = chk.st.mk_sort(u);
             chk.ctx.mctx_mut().assign(tt, sort_u);
@@ -533,7 +533,8 @@ fn meta_cache<C: ArenaCtx>(
     let m = chk.meter();
     let r = chk.noting_depth(|chk| crate::lean_miss(chk, k))?;
     if !chk.st.expr(r).has_mvar() {
-        let metas = C::lean_infer_insert(chk, e, r);
+        // (Lean's cache has it from here on also where the term names a variable of the engine's own.)
+        let metas = C::lean_infer_insert(chk, e, r) || chk.st.expr(e).has_own_fvar();
         keep_type(chk, &m, e, r, metas);
     }
     Ok(r)
@@ -593,13 +594,20 @@ pub fn matcher_alternatives<C: ArenaCtx>(
 
 /// The generator's names `reduceMatcher?` takes before it reduces `aux` (the matcher's value
 /// applied to its prefix): `inferType auxApp`, then `forallBoundedTelescope auxAppType numAlts`
-/// (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`), where the engine follows Meta's caches.
+/// (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`), where the engine follows Meta's caches. How deep that goes counts towards
+/// `maxRecDepth`, as in Lean, but where it's for the names alone ([`ArenaCtx::infers_for_names`]).
 pub fn matcher_names<C: ArenaCtx>(chk: &mut Checker<'_, C>, aux: ExprId, num_alts: usize) -> R<()> {
     if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
         return Ok(());
     }
-    let ty = infer_type(chk, aux)?;
-    crate::assign::forall_bounded_telescope(chk, ty, num_alts, |_, _, _| Ok(()))
+    let names = |chk: &mut Checker<'_, C>| {
+        let ty = infer_type(chk, aux)?;
+        crate::assign::forall_bounded_telescope(chk, ty, num_alts, |_, _, _| Ok(()))
+    };
+    match chk.ctx.infers_for_names() {
+        true => chk.with_own_depth(chk.max_rec_depth, names),
+        false => names(chk),
+    }
 }
 
 /// The engine's own `inferType` cache, in front of Meta's, which is asked before a type is worked out
@@ -694,7 +702,7 @@ pub(crate) fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) ->
             is_arrow_prop(chk, t, 0)
         }
         ExprView::App(..) => {
-            let (f, nargs) = crate::app_head_arity(&chk.st, e);
+            let (f, nargs) = slean_term::form::Form::head(&chk.st, e);
             return is_prop_quick_app(chk, f, nargs);
         }
     })
@@ -866,7 +874,7 @@ fn is_type_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
             Ok(is_arrow_type(chk, t, 0))
         }
         ExprView::App(..) => {
-            let (f, n) = crate::app_head_arity(&chk.st, e);
+            let (f, n) = slean_term::form::Form::head(&chk.st, e);
             is_type_quick_app(chk, f, n)
         }
     }

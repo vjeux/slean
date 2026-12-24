@@ -209,21 +209,22 @@ pub fn call(p: &lean_obj::closure::Closure, e: &Expr) -> usize {
 // The C entries' functions (slean-frontend's `native fn` lines name them, and Rust callers call
 // them directly).
 
-/// `Expr.findImpl? p e`: the first subterm (partial applications included) satisfying `p`.
-pub fn find_expr(p: &Closure, e: &Expr) -> lean_types::Option<Expr> {
+/// `e.find? p`: the first subterm (partial applications included) satisfying `p`.
+pub fn find(e: &Expr, mut p: impl FnMut(&Expr) -> bool) -> Option<Expr> {
     let mut found: Option<Expr> = None;
     ForEach::<_, true>::new(|e: &Expr| {
-        if found.is_some() {
-            return false;
-        }
-        if call(p, e) != 0 {
+        if found.is_none() && p(e) {
             found = Some(e.clone());
-            return false;
         }
-        true
+        found.is_none()
     })
     .apply(e);
-    mk_option(found.as_ref())
+    found
+}
+
+/// `Expr.findImpl? p e`: [`find`], by a Lean closure.
+pub fn find_expr(p: &Closure, e: &Expr) -> lean_types::Option<Expr> {
+    mk_option(find(e, |e| call(p, e) != 0).as_ref())
 }
 
 /// `Expr.findExtImpl? p e`: like [`find_expr`] with a `FindStep` (`found`, `visit`, `done`).

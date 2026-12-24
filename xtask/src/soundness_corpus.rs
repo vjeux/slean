@@ -295,8 +295,11 @@ fn run_lean(
     };
     let copy = work.join("files");
     crate::util::copy_tree(dir, &copy)?;
+    // (a panic's backtrace is the native stack, which no comparison reads. A file with 1,400 panics took stock Lean up to ten
+    // minutes, most of it to find the names of those functions, and a second without them.)
     let mut spec = tool(lean, &copy)
         .arg(name)
+        .env("LEAN_BACKTRACE", "0")
         .env("XDG_CACHE_HOME", work.join("cache"));
     for (k, v) in extra_env {
         spec = spec.env(k, v);

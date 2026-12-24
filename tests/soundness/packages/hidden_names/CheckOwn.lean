@@ -1,4 +1,3 @@
--- slean-refuses-from: 4.37.0 (DIFFERENCES.md, "A function's name does not choose its code")
 module
 public import Lib.M
 

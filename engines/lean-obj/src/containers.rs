@@ -3,12 +3,12 @@
 use crate::Persistent;
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
-    lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_pop,
-    lean_array_push, lean_array_size, lean_box, lean_dec, lean_ensure_exclusive_array, lean_inc,
-    lean_is_exclusive, lean_is_marked_linear_core, lean_is_persistent, lean_mark_linear_core,
-    lean_object, lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear,
-    lean_string_len, lean_string_mark_linear_core, lean_string_size, lean_string_wcstr,
-    lean_to_array, lean_to_string,
+    lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_push,
+    lean_array_size, lean_box, lean_dec, lean_ensure_exclusive_array, lean_inc, lean_is_exclusive,
+    lean_is_marked_linear_core, lean_is_persistent, lean_mark_linear_core, lean_object,
+    lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear, lean_string_len,
+    lean_string_mark_linear_core, lean_string_size, lean_string_wcstr, lean_to_array,
+    lean_to_string, string_is_text, string_mark_no_text, string_may_be_no_text,
 };
 use std::marker::PhantomData;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -170,6 +170,21 @@ impl<T: Value> LArray<T> {
             let slots = lean_array_cptr(a);
             for (i, x) in v.into_iter().enumerate() {
                 *slots.add(i) = x.into_obj().into_raw();
+            }
+            Obj::from_raw(a)
+        })
+    }
+
+    /// The array of `s`'s elements, each retained, allocated once at its exact size (`Array.extract`'s).
+    pub fn from_slice(s: &[T]) -> Self {
+        let n = s.len();
+        // SAFETY: a fresh array object of size and capacity `n`, each of whose slots takes one reference of its own to
+        // `s`'s element there.
+        Self::from_obj(unsafe {
+            let a = lean_alloc_array(n, n);
+            let slots = lean_array_cptr(a);
+            for (i, x) in s.iter().enumerate() {
+                *slots.add(i) = x.clone().into_obj().into_raw();
             }
             Obj::from_raw(a)
         })
@@ -357,18 +372,18 @@ impl<T: Value> ArrayMut<'_, T> {
         *self.arr = std::mem::take(&mut *self.arr).push(v);
     }
 
-    /// Removes and returns the last element, `None` when empty.
+    /// Removes and returns the last element, `None` when empty (`lean_array_pop` of an array that is held once).
+    #[inline]
     pub fn pop(&mut self) -> Option<T> {
-        let n = self.len();
-        if n == 0 {
-            return None;
-        }
-        let last = self.take(n - 1);
-        let a = std::mem::replace(&mut self.arr.obj, Obj::boxed(0));
-        // SAFETY: lean_array_pop consumes the exclusive array, releases its last slot (box(0)
-        // after `take`) and shrinks it in place.
-        self.arr.obj = unsafe { Obj::from_raw(lean_array_pop(a.into_raw())) };
-        Some(last)
+        let last = self.len().checked_sub(1)?;
+        let a = self.arr.obj.as_raw();
+        // SAFETY: an array object with an element `last` (`len` checks both), exclusive (make_mut): the element's
+        // reference moves out of its slot, which the size says is none from here on, before anyone reads either.
+        Some(T::from_obj(unsafe {
+            let v = *lean_array_cptr(a).add(last);
+            (*lean_to_array(a)).m_size = last;
+            Obj::from_raw(v)
+        }))
     }
 }
 
@@ -416,37 +431,93 @@ fn char_len(s: &str) -> usize {
     }
 }
 
+/// spec 010 FR84: the text that slean's own code reads where a string's bytes `b` may be none: as long as they are,
+/// each byte that belongs to no character an `A`, which is what `String.get` gives there (`Inhabited Char`), so that a
+/// position in the string is one in the text. Kept for as long as the process runs, once for each such string: nobody
+/// but a false proof, `unsafe` code or C code makes one.
+#[cold]
+#[inline(never)]
+fn text_of(b: &[u8]) -> &str {
+    use std::collections::HashMap;
+    static TEXTS: slean_base::sync::Mutex<Option<HashMap<Box<[u8]>, &'static str>>> =
+        slean_base::sync::Mutex::new(None);
+    let mut texts = TEXTS.lock().unwrap_or_else(|e| e.into_inner());
+    let texts = texts.get_or_insert_default();
+    if let Some(text) = texts.get(b) {
+        return text;
+    }
+    let mut text = String::with_capacity(b.len());
+    for part in b.utf8_chunks() {
+        text.push_str(part.valid());
+        text.extend(part.invalid().iter().map(|_| 'A'));
+    }
+    let text: &'static str = Box::leak(text.into_boxed_str());
+    texts.insert(b.into(), text);
+    text
+}
+
 impl LString {
     pub fn new(s: &str) -> LString {
-        Self::with_len(s, char_len(s))
+        // (its bytes are UTF-8)
+        Self::with_len(s.as_bytes(), char_len(s), true)
     }
 
-    /// The string of `s`, which has `chars` characters.
+    /// The string of the bytes `s`, whatever they are (`lean_mk_string_from_bytes_unchecked`): bytes
+    /// that a proof says are UTF-8, which may be a false one, or cut out of a string. As in Lean's
+    /// runtime it holds them as they are, and has the characters that one counts there.
+    pub fn from_bytes(s: &[u8]) -> LString {
+        match std::str::from_utf8(s) {
+            Ok(text) => Self::new(text),
+            Err(_) => Self::with_len(s, slean_rt::string::utf8_strlen(s), false),
+        }
+    }
+
+    /// The string of the bytes `s`, which has `chars` characters, `text` if they are UTF-8 (spec 010 FR84).
     #[inline]
-    fn with_len(s: &str, chars: usize) -> LString {
+    fn with_len(s: &[u8], chars: usize, text: bool) -> LString {
         let n = s.len();
         // SAFETY: a fresh string object (lean_alloc_string, the layout primitive) with room for
-        // the bytes and the NUL; the bytes are valid UTF-8 (from `&str`), and size (bytes + NUL),
-        // capacity and length (characters) are set to match.
+        // the bytes and the NUL; size (bytes + NUL), capacity and length (characters) are set to
+        // match, and the string is marked where the bytes are no UTF-8.
         unsafe {
             let o = lean_alloc_string(n + 1, n + 1, chars);
             let d = lean_string_wcstr(o);
             std::ptr::copy_nonoverlapping(s.as_ptr(), d, n);
             *d.add(n) = 0;
+            if !text {
+                string_mark_no_text(o);
+            }
             LString {
                 obj: Obj::from_raw(o),
             }
         }
     }
 
-    /// The part of the string from byte `b` to byte `e`, between characters (as slicing a `str`
-    /// asks for). Where every character is a byte, as the string's own length says, those of the
-    /// part need no counting.
+    /// The part of the string from byte `b` to byte `e`. Where every character is a byte, as the
+    /// string's own length says, those of the part need no counting.
     pub fn part(&self, b: usize, e: usize) -> LString {
-        let s = self.as_str();
-        let t = &s[b..e];
-        let ascii = self.utf8_len() == s.len();
-        Self::with_len(t, if ascii { t.len() } else { char_len(t) })
+        let whole = self.as_bytes();
+        match self.text_part(b, e) {
+            Some(t) if self.utf8_len() == whole.len() => {
+                Self::with_len(t.as_bytes(), t.len(), true)
+            }
+            Some(t) => Self::new(t),
+            None => Self::from_bytes(&whole[b..e]),
+        }
+    }
+
+    /// The text of the part of the string from byte `b` to byte `e` (as [`LString::as_str`]).
+    pub fn text_between(&self, b: usize, e: usize) -> &str {
+        self.text_part(b, e).unwrap_or_else(|| {
+            let part = &self.as_bytes()[b..e];
+            std::str::from_utf8(part).unwrap_or_else(|_| text_of(part))
+        })
+    }
+
+    /// That part, where the string is a text and characters start at both ends.
+    #[inline]
+    fn text_part(&self, b: usize, e: usize) -> Option<&str> {
+        self.is_text().then(|| self.as_str().get(b..e))?
     }
 
     /// The string of the ASCII bytes `bytes`, as Lean's runtime makes one
@@ -486,10 +557,40 @@ impl LString {
         assert!(self.obj.is_string(), "not a string");
     }
 
+    /// The string as a text. (Whoever needs the string's own bytes, where they are none, asks for those: what goes
+    /// into a file, what is compared or hashed, a name or a literal that the kernel gets, which refuses them.)
     #[inline]
     pub fn as_str(&self) -> &str {
-        // SAFETY: a string object holds valid UTF-8 (Lean's invariant).
-        unsafe { std::str::from_utf8_unchecked(self.as_bytes()) }
+        let b = self.as_bytes();
+        if self.may_be_no_text() && !self.is_text() {
+            return text_of(b);
+        }
+        debug_assert!(
+            std::str::from_utf8(b).is_ok(),
+            "spec 010 FR84: a string that is no text isn't marked: {b:x?}"
+        );
+        // SAFETY: spec 010 FR84: a string that isn't marked holds UTF-8: whoever made it had a text, or looked.
+        unsafe { std::str::from_utf8_unchecked(b) }
+    }
+
+    /// spec 010 FR84: whether the string is marked as one whose bytes may be no UTF-8.
+    #[inline]
+    fn may_be_no_text(&self) -> bool {
+        self.check();
+        // SAFETY: a string object's header.
+        unsafe { string_may_be_no_text(self.obj.as_raw()) }
+    }
+
+    /// Whether the string's bytes are a text: every string that was made without a false proof, `unsafe` code or C.
+    /// (One that C code wrote is looked at the first time that somebody asks.)
+    #[inline]
+    pub fn is_text(&self) -> bool {
+        let text = !self.may_be_no_text() || std::str::from_utf8(self.as_bytes()).is_ok();
+        if text && self.may_be_no_text() {
+            // SAFETY: a live string that has the mark, and holds UTF-8.
+            unsafe { string_is_text(self.obj.as_raw()) }
+        }
+        text
     }
 
     /// The UTF-8 bytes (without the NUL). Inline, as the array accessors are: `String` equality
@@ -579,13 +680,16 @@ impl LString {
     /// `copy_nonlinear` without the linearity check (an exclusive string's reallocation).
     fn copy_nonlinear_unchecked(&self, cap: usize) -> LString {
         let p = self.obj.as_raw();
-        // SAFETY: a fresh string object with the source's size (bytes and NUL) and length and a
-        // capacity of at least that size; the bytes copied are valid UTF-8 with their NUL.
+        // SAFETY: a fresh string object with the source's size (bytes and NUL), length and marks and a
+        // capacity of at least that size.
         unsafe {
             let size = lean_string_size(p);
             let o = lean_alloc_string(size, cap.max(size), lean_string_len(p));
             if lean_string_is_marked_linear(p) {
                 lean_string_mark_linear_core(o);
+            }
+            if string_may_be_no_text(p) {
+                string_mark_no_text(o);
             }
             std::ptr::copy_nonoverlapping(lean_string_cstr(p), lean_string_wcstr(o), size);
             LString {
@@ -594,13 +698,13 @@ impl LString {
         }
     }
 
-    /// Appends bytes known to have room in an exclusive string (after `reserve`).
+    /// Appends bytes known to have room in an exclusive string (after `reserve`), `text` if they are UTF-8.
     #[inline]
-    fn append_in_place(self, t: &str, chars: usize) -> LString {
+    fn append_in_place(self, t: &[u8], chars: usize, text: bool) -> LString {
         let p = self.obj.as_raw();
         // SAFETY: the only reference (checked), with room for the new bytes and the NUL after
-        // the old bytes (`size - 1` of them); size and length are updated to match, keeping
-        // UTF-8.
+        // the old bytes (`size - 1` of them); size and length are updated to match, and the string
+        // is marked where the bytes are no UTF-8.
         unsafe {
             let size = lean_string_size(p);
             assert!(self.obj.is_exclusive() && size + t.len() <= lean_string_capacity(p));
@@ -610,6 +714,9 @@ impl LString {
             let s = lean_to_string(p);
             (*s).m_size = size + t.len();
             (*s).m_length += chars;
+            if !text {
+                string_mark_no_text(p);
+            }
         }
         self
     }
@@ -618,55 +725,65 @@ impl LString {
     /// else `reserve(5)` first.
     #[inline]
     pub fn push(self, c: char) -> LString {
+        self.push_bytes(c.encode_utf8(&mut [0; 4]).as_bytes(), true)
+    }
+
+    /// The string with one more character of the bytes `t`, `text` if they are UTF-8: a number that is no character
+    /// gives Lean's runtime bytes that are none (spec 010 FR84).
+    #[inline]
+    pub fn push_bytes(self, t: &[u8], text: bool) -> LString {
         self.check();
-        let mut buf = [0u8; 4];
-        let t = c.encode_utf8(&mut buf);
         let (size, cap) = self.size_cap();
         let s = if self.obj.is_exclusive() && size + 4 <= cap {
             self
         } else {
             self.reserve(5)
         };
-        s.append_in_place(t, 1)
+        s.append_in_place(t, 1, text)
     }
 
     /// `s ++ t`: `reserve` for the new bytes, then in place.
     #[inline]
     pub fn append(self, t: &str) -> LString {
-        self.append_counted(t, char_len(t))
+        self.append_counted(t.as_bytes(), char_len(t), true)
     }
 
     /// `s ++ t` (`lean_string_append`), whose characters `t` has counted.
     #[inline]
     pub fn append_string(self, t: &LString) -> LString {
-        self.append_counted(t.as_str(), t.utf8_len())
+        self.append_counted(t.as_bytes(), t.utf8_len(), !t.may_be_no_text())
     }
 
     #[inline]
-    fn append_counted(self, t: &str, chars: usize) -> LString {
+    fn append_counted(self, t: &[u8], chars: usize, text: bool) -> LString {
         self.check();
         let (size, cap) = self.size_cap();
         if self.obj.is_exclusive() && size + t.len() <= cap {
-            self.append_in_place(t, chars)
+            self.append_in_place(t, chars, text)
         } else {
-            self.reserve(t.len()).append_in_place(t, chars)
+            self.reserve(t.len()).append_in_place(t, chars, text)
         }
     }
 
-    /// `String.set` of `c` over the character that starts at byte `i`: in place when the string is
+    /// `String.set` of a character of the bytes `new`, `text` if they are UTF-8, over the one that starts at byte `i` (as
+    /// many bytes as its first says, or all there are: `lean_string_utf8_set`): in place when the string is
     /// exclusive and both take as many bytes, else in a new string, which keeps the linear mark (and
-    /// refuses to be one of a shared marked string as [`LString::reserve`] does). Panics when no
-    /// character starts there.
-    pub fn set_char(self, i: usize, c: char) -> LString {
-        let (before, rest) = self.as_str().split_at(i);
-        let old = rest.chars().next().expect("a character").len_utf8();
-        let mut buf = [0u8; 4];
-        let new = c.encode_utf8(&mut buf);
+    /// refuses to be one of a shared marked string as [`LString::reserve`] does). Panics past the end.
+    pub fn set_char(self, i: usize, new: &[u8], text: bool) -> LString {
+        let (before, rest) = self.as_bytes().split_at(i);
+        let first = *rest.first().expect("a character");
+        let old = slean_base::utf8::width(first).min(rest.len());
         let p = self.obj.as_raw();
+        let text = text && !self.may_be_no_text();
         if self.obj.is_exclusive() && new.len() == old {
-            // SAFETY: the only reference; a character replaces one of as many bytes, so the bytes
-            // stay UTF-8 and size and length are unchanged.
-            unsafe { std::ptr::copy_nonoverlapping(new.as_ptr(), lean_string_wcstr(p).add(i), old) }
+            // SAFETY: the only reference; a character replaces one of as many bytes, so size and length are
+            // unchanged, and the string is marked where the bytes are no UTF-8.
+            unsafe {
+                std::ptr::copy_nonoverlapping(new.as_ptr(), lean_string_wcstr(p).add(i), old);
+                if !text {
+                    string_mark_no_text(p);
+                }
+            }
             return self;
         }
         if !self.obj.is_exclusive() {
@@ -676,8 +793,9 @@ impl LString {
         let n = before.len() + new.len() + after.len();
         // the same number of characters
         let r = Self::with_capacity(n);
-        let r = r.append_in_place(before, 0).append_in_place(new, 0);
-        let r = r.append_in_place(after, self.utf8_len());
+        let r = r.append_in_place(before, 0, text);
+        let r = r.append_in_place(new, 0, text);
+        let r = r.append_in_place(after, self.utf8_len(), text);
         if self.is_marked_linear() {
             mark_linear_exclusive(&r.obj);
         }
@@ -898,18 +1016,28 @@ impl<T: Value> LTask<T> {
             self.obj
         );
         // SAFETY: a task object (checked); `task_value` returns once its value is set, and
-        // `lean_io_get_task_state` reads its state (2: finished, its value set); a finished task's
+        // `lean_io_get_task_state_core` reads its state (2: finished, its value set); a finished task's
         // `m_value` slot is never written again while the task lives, which `&self` ensures.
         // `AtomicPtr<lean_object>` has the layout of the pointer, which `T` is `repr(transparent)`
         // over.
         unsafe {
             if wait {
                 slean_rt::task::task_value(p);
-            } else if slean_rt::lean::lean_io_get_task_state(p) != 2 {
+            } else if slean_rt::lean::lean_io_get_task_state_core(p) != 2 {
                 return None;
             }
             let slot = std::ptr::addr_of!((*slean_rt::lean::lean_to_task(p)).m_value);
             Some(T::cast_ref(&*(slot as *const Obj)))
         }
     }
+}
+
+/// Resolves the promise with `value`, unless it's resolved; nobody is told of it ([`slean_rt::cell_reads`]).
+pub fn resolve_promise(promise: &Obj, value: Obj) {
+    assert!(
+        promise.tag() == Some(slean_rt::lean::LeanPromise as u8),
+        "not a promise: {promise:?}"
+    );
+    // SAFETY: a promise (checked), borrowed for the call, which takes the value.
+    unsafe { slean_rt::task::resolve_promise(value.into_raw(), promise.as_raw()) }
 }

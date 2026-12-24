@@ -1,7 +1,8 @@
 //! Per-command heartbeat parity: exact per-command heartbeats are the default-mode
 //! compatibility contract (they decide every `maxHeartbeats` error). On a fixed sample (every
 //! 20th file of Lean's tests/elab plus four kernel-heavy ones, lean-bench's core programs, the
-//! Rust ports' own test files in `corpora/ports`, and the runtime track's probe), each side
+//! Rust ports' own test files in `corpora/ports`, and the runtime track's probe; with `--full`
+//! every file of tests/elab, spec 040 FR115), each side
 //! runs `data/heartbeat-driver.lean` with `lean --run` (slean as `lean`): it
 //! elaborates the file command by command (`Lean.Elab.Frontend.processCommand`, `Elab.async`
 //! off) and prints `<line> <command kind> <heartbeats>` per command, then the command's
@@ -39,6 +40,10 @@ const PROBE: &str = include_str!("../../data/heartbeat-probe.lean");
 /// Runs of each file on each side.
 pub const RUNS: usize = 5;
 
+/// Files of tests/elab that wait for a proof that is elaborated beside them. The driver elaborates with `Elab.async` off,
+/// so that stock Lean and slean wait there for ever.
+const WAITS_FOR_A_PROOF_BESIDE: &[&str] = &["asyncThmExportedInfo.lean"];
+
 /// Kernel-heavy tests of tests/elab added to the sample.
 const KERNEL_FILES: &[&str] = &[
     "decideTacticKernel.lean",
@@ -54,6 +59,8 @@ pub struct HeartbeatsTask {
     pub args: Vec<String>,
     pub inputs: Vec<PathBuf>,
     pub timeout: Duration,
+    /// spec 040 FR115: a file that only `--full` takes, which runs once on each side unless that names a command.
+    pub beyond_the_sample: bool,
 }
 
 /// One run's output.
@@ -286,11 +293,14 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
             .iter()
             .fold((i64::MAX, i64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
         let ref_values: Vec<i64> = column.iter().map(|x| x.heartbeats).collect();
-        let stable = hi == lo;
+        let stable = column.len() > 1 && hi == lo;
         let gap = (lo - shi).max(slo - hi).max(0);
         // Stable in the reference: slean may charge less, never more (spec 040 FR8, spec 001
-        // FR5); varying: compared with the observed range and reported.
-        let (agree, over) = if stable {
+        // FR5); varying: compared with the observed range and reported. (One run of the reference, of a file beyond the
+        // sample, says nothing of what is stable: spec 040 FR115 goes by the counts alone.)
+        let (agree, over) = if column.len() < 2 {
+            (true, false)
+        } else if stable {
             (shi <= lo, shi > lo)
         } else {
             (gap <= (hi - lo).max(shi - slo), false)
@@ -369,25 +379,26 @@ fn compare(reference: &[Run], slean: &[Run]) -> Comparison {
     }
 }
 
-/// Runs the file [`RUNS`] times on each side and compares.
+/// Runs the file [`RUNS`] times on each side and compares; one beyond the sample once, if that names no command
+/// ([`runs_again`]).
 pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, String> {
+    let mut runs = RUNS;
+    if t.beyond_the_sample {
+        let first = run(ctx, item, t, false, 0)?;
+        let names = |s: &Run| !s.exit.limit() && s.declined.is_none() && runs_again(&first, s);
+        let again =
+            !first.exit.limit() && ctx.slean.is_some() && names(&run(ctx, item, t, true, 0)?);
+        runs = if again { RUNS } else { 1 };
+    }
     let mut reference = vec![];
-    for n in 0..RUNS {
+    for n in 0..runs {
         reference.push(run(ctx, item, t, false, n)?);
     }
     let exits: Vec<Exit> = reference.iter().map(|r| r.exit).collect();
     let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Elab,
-        status: Status::NotRun,
-        detail: String::new(),
-        explained: None,
-        decline_reason: None,
         reference_ok: Some(exits.iter().all(|e| *e == exits[0]) && !exits[0].limit()),
-        reference_detail: String::new(),
-        reference_verdict: None,
         reference_usage: Some(reference[0].usage),
-        slean_usage: None,
+        ..ItemResult::new(&item.id, Mode::Elab)
     };
     let (_, rcmds) = parse(&reference[0].output);
     if rcmds.is_empty() {
@@ -404,7 +415,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
         return Ok(res);
     };
     let mut slean = vec![];
-    for n in 0..RUNS {
+    for n in 0..runs {
         let s = run(ctx, item, t, true, n)?;
         if let Some(reason) = &s.declined {
             res.status = Status::Declined;
@@ -438,14 +449,16 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
             ),
         );
     }
-    let variation = if varying > 0 {
+    let variation = if runs == 1 {
+        "one run on each side, which has no command that charges over 1.2 times Lean's".to_string()
+    } else if varying > 0 {
         format!(
-            "{varying} of {} commands vary from run to run over {RUNS} runs per side (by up to {spread})",
+            "{varying} of {} commands vary from run to run over {runs} runs per side (by up to {spread})",
             rcmds.len()
         )
     } else {
         format!(
-            "all {} commands are stable in the reference over {RUNS} runs",
+            "all {} commands are stable in the reference over {runs} runs",
             rcmds.len()
         )
     };
@@ -455,6 +468,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
     // twice Lean's heartbeats fails the file.
     let ratios = Ratios::of(&reference, &slean);
     let over = over_twice(&reference, &slean);
+    let more = over_a_fifth(&reference, &slean);
     res.status = if over.is_empty() {
         Status::Pass
     } else {
@@ -482,11 +496,18 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
     if n > 4 {
         lines.push(format!("… {} more", n - 4));
     }
+    // spec 040 FR115: the commands of some size that charge more than 1.2 times Lean's, which
+    // the aggregate lists with the file's name (reported, not failing).
+    if !more.is_empty() {
+        lines.push(format!("{MORE_PREFIX}{}", more.join("; ")));
+    }
     // Charging less than Lean on a stable command is allowed, and reported (the aggregate sums
     // this line).
-    lines.push(format!(
-        "{UNDER_PREFIX}{under} (by up to {under_max}, {under_total} in total)"
-    ));
+    if runs > 1 {
+        lines.push(format!(
+            "{UNDER_PREFIX}{under} (by up to {under_max}, {under_total} in total)"
+        ));
+    }
     if !notes.is_empty() {
         lines.push(format!(
             "{} command(s) varying in the reference with slean's range apart from it (reported, not failing): {}",
@@ -507,39 +528,99 @@ pub const OVER_TWICE_FLOOR: i64 = 1000;
 /// (×X)` (vjeux, Dec 20 16:45 PT, relayed by the coordinator: a 97× repeated instance search on
 /// a tiny file would have hit 200000 on a user's larger one).
 fn over_twice(reference: &[Run], slean: &[Run]) -> Vec<String> {
-    let median = |mut v: Vec<i64>| {
-        v.sort();
-        v[v.len() / 2]
-    };
-    let refs: Vec<Vec<Command>> = reference.iter().map(|r| parse(&r.output).1).collect();
-    let sls: Vec<Vec<Command>> = slean.iter().map(|r| parse(&r.output).1).collect();
-    let mut out = vec![];
-    for (i, c) in refs[0].iter().enumerate() {
-        let r: Vec<i64> = refs
-            .iter()
-            .filter_map(|x| x.get(i))
-            .map(|x| x.heartbeats)
-            .collect();
-        let s: Vec<i64> = sls
-            .iter()
-            .filter_map(|x| x.get(i))
-            .filter(|x| (&x.line, &x.kind) == (&c.line, &c.kind))
-            .map(|x| x.heartbeats)
-            .collect();
-        if s.is_empty() {
-            continue;
-        }
-        let (r, s) = (median(r), median(s));
-        if s > 2 * r.max(OVER_TWICE_FLOOR) {
-            out.push(format!(
+    let over = medians(reference, slean).into_iter();
+    over.filter(|(_, r, s)| *s > 2 * (*r).max(OVER_TWICE_FLOOR))
+        .map(|(c, r, s)| {
+            format!(
                 "line {} `{}`: slean {s}, Lean {r} (×{:.1})",
                 c.line,
                 c.kind,
                 s as f64 / r.max(1) as f64
-            ));
+            )
+        })
+        .collect()
+}
+
+/// The commands that slean's runs have where Lean's first run has them, each with the medians of its heartbeats over
+/// Lean's runs and over slean's.
+fn medians(reference: &[Run], slean: &[Run]) -> Vec<(Command, i64, i64)> {
+    let median = |mut v: Vec<i64>| {
+        v.sort();
+        v[v.len() / 2]
+    };
+    let commands =
+        |runs: &[Run]| -> Vec<Vec<Command>> { runs.iter().map(|r| parse(&r.output).1).collect() };
+    let (refs, sls) = (commands(reference), commands(slean));
+    let mut out = vec![];
+    for (i, c) in refs[0].iter().enumerate() {
+        let r = refs.iter().filter_map(|x| x.get(i));
+        let s = sls
+            .iter()
+            .filter_map(|x| x.get(i))
+            .filter(|x| (&x.line, &x.kind) == (&c.line, &c.kind));
+        let s: Vec<i64> = s.map(|x| x.heartbeats).collect();
+        if !s.is_empty() {
+            let r = median(r.map(|x| x.heartbeats).collect());
+            out.push((c.clone(), r, median(s)));
         }
     }
     out
+}
+
+/// spec 040 FR115: the heartbeats of slean's median from which a command counts as one of some size: a thousand of
+/// `maxHeartbeats`' units, which count thousands (half a percent of the default limit).
+pub const OVER_A_FIFTH_FLOOR: i64 = 1_000_000;
+
+/// spec 040 FR115: what an item's detail line of the commands charging over 1.2 times Lean's starts with.
+const MORE_PREFIX: &str =
+    "commands of a million heartbeats or more that charge over 1.2 times Lean's: ";
+
+/// spec 040 FR115: the commands of one file whose median heartbeats over slean's runs are at least [`OVER_A_FIFTH_FLOOR`]
+/// and more than 1.2 times the median over Lean's, each `line L `kind`: slean S, Lean R (×X)` (the coordinator, Dec 24
+/// 2026: two of the 925 commands of that size in tests/elab did, one of them refusing under `maxHeartbeats` 4600 to 7000
+/// a proof that stock Lean accepts).
+fn over_a_fifth(reference: &[Run], slean: &[Run]) -> Vec<String> {
+    let over = medians(reference, slean).into_iter();
+    // (`s > 1.2 r`, in integers)
+    over.filter(|(_, r, s)| *s >= OVER_A_FIFTH_FLOOR && 5 * s > 6 * r)
+        .map(|(c, r, s)| {
+            format!(
+                "line {} `{}`: slean {s}, Lean {r} (×{:.2})",
+                c.line,
+                c.kind,
+                s as f64 / r.max(1) as f64
+            )
+        })
+        .collect()
+}
+
+/// spec 040 FR115: whether a file that ran once on each side has a command to name, so that it runs as often as the
+/// sample's files, whose medians a run beside others' work doesn't move.
+fn runs_again(reference: &Run, slean: &Run) -> bool {
+    let (r, s) = (std::slice::from_ref(reference), std::slice::from_ref(slean));
+    !over_twice(r, s).is_empty() || !over_a_fifth(r, s).is_empty()
+}
+
+/// spec 040 FR115: the commands of every item that charge over 1.2 times Lean's (from the items' detail lines), each
+/// `×X file: line L `kind`: slean S, Lean R`, the largest quotient first.
+fn more_than_a_fifth(results: &[ItemResult]) -> Vec<String> {
+    let mut all: Vec<(f64, String)> = vec![];
+    for r in results {
+        let Some(rest) = r.detail.lines().find_map(|l| l.strip_prefix(MORE_PREFIX)) else {
+            continue;
+        };
+        for entry in rest.split("; ") {
+            let Some((what, ratio)) = entry.rsplit_once(" (×") else {
+                continue;
+            };
+            let Ok(x) = ratio.trim_end_matches(')').parse::<f64>() else {
+                continue;
+            };
+            all.push((x, format!("×{x:.2} {}: {what}", r.id)));
+        }
+    }
+    all.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    all.into_iter().map(|(_, l)| l).collect()
 }
 
 /// Per-command heartbeat ratios of slean to Lean in one file (medians over each side's runs).
@@ -557,29 +638,8 @@ pub struct Ratios {
 
 impl Ratios {
     fn of(reference: &[Run], slean: &[Run]) -> Ratios {
-        let median = |v: &mut Vec<i64>| {
-            v.sort();
-            v[v.len() / 2]
-        };
-        let refs: Vec<Vec<Command>> = reference.iter().map(|r| parse(&r.output).1).collect();
-        let sls: Vec<Vec<Command>> = slean.iter().map(|r| parse(&r.output).1).collect();
         let mut out = Ratios::default();
-        for (i, c) in refs[0].iter().enumerate() {
-            let mut r: Vec<i64> = refs
-                .iter()
-                .filter_map(|x| x.get(i))
-                .map(|x| x.heartbeats)
-                .collect();
-            let mut s: Vec<i64> = sls
-                .iter()
-                .filter_map(|x| x.get(i))
-                .filter(|x| (&x.line, &x.kind) == (&c.line, &c.kind))
-                .map(|x| x.heartbeats)
-                .collect();
-            if s.is_empty() {
-                continue;
-            }
-            let (r, s) = (median(&mut r), median(&mut s));
+        for (c, r, s) in medians(reference, slean) {
             out.commands += 1;
             out.lean_total += r;
             out.slean_total += s;
@@ -692,8 +752,20 @@ pub fn aggregate(results: &[ItemResult]) -> String {
             100.0 * k as f64 / t.commands as f64
         }
     };
+    let more = more_than_a_fifth(results);
+    let more = if more.is_empty() {
+        format!(
+            "\nno command of {OVER_A_FIFTH_FLOOR} heartbeats or more charges over 1.2 times Lean's (spec 040 FR115)"
+        )
+    } else {
+        format!(
+            "\n{} command(s) of {OVER_A_FIFTH_FLOOR} heartbeats or more charge over 1.2 times Lean's (spec 040 FR115):\n  {}",
+            more.len(),
+            more.join("\n  ")
+        )
+    };
     format!(
-        "heartbeats against Lean over {items} files: {} commands; exact {} ({:.1}%), within ±1% {} ({:.1}%), within ±5% {} ({:.1}%); total slean/Lean ×{:.4}; stable commands charged less (allowed): {under} in {under_files} files, by up to {under_max}, {under_total} in total",
+        "heartbeats against Lean over {items} files: {} commands; exact {} ({:.1}%), within ±1% {} ({:.1}%), within ±5% {} ({:.1}%); total slean/Lean ×{:.4}; stable commands charged less (allowed): {under} in {under_files} files, by up to {under_max}, {under_total} in total{more}",
         t.commands,
         t.exact,
         pct(t.exact),
@@ -709,7 +781,13 @@ pub fn aggregate(results: &[ItemResult]) -> String {
     )
 }
 
-fn item(id: String, dir: &Path, args: Vec<String>, inputs: Vec<PathBuf>) -> Item {
+fn item(
+    id: String,
+    dir: &Path,
+    args: Vec<String>,
+    inputs: Vec<PathBuf>,
+    beyond_the_sample: bool,
+) -> Item {
     Item {
         id,
         task: Task::Heartbeats(HeartbeatsTask {
@@ -717,6 +795,7 @@ fn item(id: String, dir: &Path, args: Vec<String>, inputs: Vec<PathBuf>) -> Item
             args,
             inputs,
             timeout: Duration::from_secs(1200),
+            beyond_the_sample,
         }),
         cost: 10.0,
         serial: false,
@@ -767,10 +846,12 @@ impl Corpus for Heartbeats {
             &dir,
             vec!["heartbeat-probe.lean".into()],
             vec![probe.clone()],
+            false,
         )];
         // The sample: every 20th file of tests/elab (run in its directory: some read files next
-        // to them), and lean-bench's core programs.
-        let mut files: Vec<(String, PathBuf)> = vec![];
+        // to them), every one with `--full` (spec 040 FR115), and lean-bench's core programs.
+        // Each with its name and whether it's beyond the sample.
+        let mut files: Vec<(String, PathBuf, bool)> = vec![];
         let mut elab: Vec<PathBuf> = std::fs::read_dir(lean4.join("tests").join("elab"))
             .map_err(|e| e.to_string())?
             .flatten()
@@ -778,15 +859,19 @@ impl Corpus for Heartbeats {
             .filter(|p| p.extension().is_some_and(|e| e == "lean"))
             .collect();
         elab.sort();
-        for p in elab.iter().step_by(20) {
+        for (k, p) in elab.iter().enumerate() {
             let name = p.file_name().unwrap().to_string_lossy().to_string();
-            files.push((format!("tests/elab/{name}"), p.clone()));
+            let sampled = k % 20 == 0 || KERNEL_FILES.contains(&name.as_str());
+            let waits = WAITS_FOR_A_PROOF_BESIDE.contains(&name.as_str());
+            if (sampled || opts.full) && !waits {
+                files.push((format!("tests/elab/{name}"), p.clone(), !sampled));
+            }
         }
         // Kernel-heavy tests (the kernel track's choice), unless the sample has them already.
         for name in KERNEL_FILES {
             let id = format!("tests/elab/{name}");
-            if !files.iter().any(|(i, _)| *i == id) {
-                files.push((id, lean4.join("tests").join("elab").join(name)));
+            if !files.iter().any(|(i, ..)| *i == id) {
+                files.push((id, lean4.join("tests").join("elab").join(name), false));
             }
         }
         let mut core: Vec<PathBuf> = std::fs::read_dir(lb.join("core"))
@@ -798,7 +883,7 @@ impl Corpus for Heartbeats {
         core.sort();
         for p in core {
             let name = p.file_name().unwrap().to_string_lossy().to_string();
-            files.push((format!("lean-bench/core/{name}"), p));
+            files.push((format!("lean-bench/core/{name}"), p, false));
         }
         // The ports' own test files (`corpora/ports`): each exercises a ported module's code.
         let ports_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -813,10 +898,10 @@ impl Corpus for Heartbeats {
         ports.sort();
         for p in ports {
             let name = p.file_name().unwrap().to_string_lossy().to_string();
-            files.push((format!("ports/{name}"), p));
+            files.push((format!("ports/{name}"), p, false));
         }
         let mut prelude = vec![];
-        for (id, file) in files {
+        for (id, file, beyond) in files {
             if !opts.selects(&id) {
                 continue;
             }
@@ -835,12 +920,13 @@ impl Corpus for Heartbeats {
                     file.file_name().unwrap().to_string_lossy().to_string(),
                 ],
                 vec![driver.clone(), file.clone()],
+                beyond,
             ));
         }
         items.retain(|i| opts.selects(&i.id));
         let mut notes = vec![
             format!(
-                "every file runs {RUNS} times on each side: report-only (heartbeat parity is deferred until after the port; spec 040 FR8): overcharges on commands whose heartbeats are the same in every reference run, undercharges, and commands varying in the reference whose slean range lies apart from it are reported, and no file fails"
+                "every file runs {RUNS} times on each side: report-only (heartbeat parity is deferred until after the port; spec 040 FR8): overcharges on commands whose heartbeats are the same in every reference run, undercharges, and commands varying in the reference whose slean range lies apart from it are reported, and a file fails only where a command charges more than twice Lean's (spec 040 FR90)"
             ),
             match load {
                 Some(l) => format!(
@@ -854,6 +940,12 @@ impl Corpus for Heartbeats {
                 None => "load average unknown (no /proc/loadavg)".to_string(),
             },
         ];
+        if opts.full {
+            notes.push(format!(
+                "with --full (spec 040 FR115), a file of tests/elab beyond the sample runs once on each side, and {RUNS} times where that names a command; left out, as stock Lean and slean wait there for ever with `Elab.async` off: {}",
+                WAITS_FOR_A_PROOF_BESIDE.join(", ")
+            ));
+        }
         if !prelude.is_empty() {
             notes.push(format!(
                 "left out, `prelude` files (they do not import Init): {}",
@@ -885,6 +977,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                others: None,
                 pss_anon_kb: None,
             },
             declined: None,
@@ -1001,6 +1094,83 @@ mod tests {
         let mut once = runs("1 decl 50000\n2 instance 300\n3 eval 9000\n");
         once[2] = run_of("1 decl 900000\n2 instance 300\n3 eval 9000\n");
         assert!(over_twice(&reference, &once).is_empty());
+    }
+
+    /// spec 040 FR115: a command that charges a million heartbeats or more and over 1.2 times Lean's is listed, with its
+    /// file, the largest quotient first; exactly 1.2 times, one under the million, and one charging less are not (positive
+    /// controls).
+    #[test]
+    fn commands_charging_over_a_fifth_more_are_listed() {
+        let runs = |text: &str| -> Vec<Run> { (0..5).map(|_| run_of(text)).collect() };
+        let reference = runs(
+            "618 in 4511000\n76 decl 790000\n46 guard 1000000\n36 in 1732000\n9 decl 700000\n",
+        );
+        let slean = runs(
+            "618 in 7386000\n76 decl 1038000\n46 guard 1200000\n36 in 1700000\n9 decl 999999\n",
+        );
+        let more = over_a_fifth(&reference, &slean);
+        assert_eq!(
+            more,
+            vec![
+                "line 618 `in`: slean 7386000, Lean 4511000 (×1.64)".to_string(),
+                "line 76 `decl`: slean 1038000, Lean 790000 (×1.31)".to_string(),
+            ]
+        );
+        let other = over_a_fifth(
+            &runs("1 decl 2000000\n2 eval 3000\n"),
+            &runs("1 decl 2800000\n2 eval 9000\n"),
+        );
+        assert_eq!(
+            other,
+            vec!["line 1 `decl`: slean 2800000, Lean 2000000 (×1.40)".to_string()]
+        );
+        let item = |id: &str, more: &[String]| ItemResult {
+            status: Status::Pass,
+            detail: format!(
+                "heartbeats against Lean: …\n{MORE_PREFIX}{}",
+                more.join("; ")
+            ),
+            reference_ok: Some(true),
+            ..ItemResult::new(id, Mode::Elab)
+        };
+        let have = item("tests/elab/simpHave.lean", &more);
+        let listed = more_than_a_fifth(&[item("tests/elab/b.lean", &other), have.clone()]);
+        assert_eq!(
+            listed,
+            [
+                "×1.64 tests/elab/simpHave.lean: line 618 `in`: slean 7386000, Lean 4511000",
+                "×1.40 tests/elab/b.lean: line 1 `decl`: slean 2800000, Lean 2000000",
+                "×1.31 tests/elab/simpHave.lean: line 76 `decl`: slean 1038000, Lean 790000",
+            ]
+        );
+        assert!(aggregate(&[have]).contains(
+            "\n2 command(s) of 1000000 heartbeats or more charge over 1.2 times Lean's (spec 040 FR115):\n  ×1.64 tests/elab/simpHave.lean"
+        ));
+        assert!(
+            aggregate(&[item("tests/elab/c.lean", &[])])
+                .contains("\nno command of 1000000 heartbeats or more")
+        );
+    }
+
+    /// spec 040 FR115: a file beyond the sample, which ran once on each side, runs as often as the sample's files where that
+    /// run has a command over 1.2 times Lean's and of a million heartbeats, or over twice Lean's; and one run of stock
+    /// Lean's says nothing of which commands are stable.
+    #[test]
+    fn a_file_beyond_the_sample_runs_again_where_it_names_a_command() {
+        let once = run_of("1 decl 2000000\n2 eval 3000\n");
+        assert!(!runs_again(&once, &once));
+        assert!(!runs_again(&once, &run_of("1 decl 2400000\n2 eval 6000\n")));
+        assert!(runs_again(&once, &run_of("1 decl 2400001\n2 eval 3000\n")));
+        assert!(runs_again(&once, &run_of("1 decl 2000000\n2 eval 6001\n")));
+        let more = run_of("1 decl 2000001\n2 eval 2999\n");
+        let c = compare(std::slice::from_ref(&once), std::slice::from_ref(&more));
+        assert!(
+            c.problems.is_empty() && c.notes.is_empty() && c.under == 0,
+            "{c:?}"
+        );
+        let said = run_of("1 decl 2000000\nanother message\n2 eval 3000\n");
+        let c = compare(&[once], &[said]);
+        assert_eq!(c.problems.len(), 1, "{c:?}");
     }
 
     /// spec 040 FR8, the controls: one heartbeat more on a command that is stable over

@@ -3,7 +3,7 @@
 //! v4.37.0), replacing the C++ originals; export!'s native form makes their C entries over safe
 //! functions (spec 003 DEC-4).
 
-use crate::environment::Environment;
+use crate::environment::{Environment, Imports};
 use crate::exception::{R, except_ok};
 use crate::interrupt::Scopes;
 use crate::nbe_bridge::Query;
@@ -48,15 +48,15 @@ fn cancel_tk(opt: &Obj) -> Option<&Obj> {
 
 /// `elab_environment::to_kernel_env` (`env.checked.get`): what a check or a query reads of it is
 /// recorded constant by constant ([`crate::nbe_bridge`]'s loader).
-fn to_kernel_env(elab_env: &Obj) -> Environment {
+fn to_kernel_env(elab_env: &Obj) -> R<Environment> {
     use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
     let kenv = LeanEnvironment::cast_ref(elab_env).checked().get().clone();
-    Environment::from_obj(kenv.into_obj())
+    Environment::of(kenv.into_obj())
 }
 
 /// `elab_environment::add`: slean-kernel's checked addition (spec 014 FR15), or one without a check.
 fn elab_add(elab_env: &Obj, d: &Obj, check: bool) -> R<Obj> {
-    let k = to_kernel_env(elab_env);
+    let k = to_kernel_env(elab_env)?;
     let d = Declaration::cast_ref(d);
     let kenv = if check {
         crate::nbe_bridge::add_checked(&k, d)?
@@ -80,7 +80,7 @@ fn add_decl(
 ) -> Obj {
     let scopes = check.then(|| Scopes::new(max_heartbeat, max_rec_depth, cancel_tk(opt_cancel_tk)));
     let r = enough_for(&[&env, decl], |of| {
-        let e = Environment::from_obj(of[0].clone());
+        let e = Environment::of(of[0].clone())?;
         let d = Declaration::cast_ref(of[1]);
         if check {
             crate::nbe_bridge::add_checked(&e, d)
@@ -152,7 +152,7 @@ pub(crate) fn elab_add_decl_without_checking(env: Obj, decl: &Obj) -> Obj {
 fn answer(elab_env: &Obj, lctx: &Obj, q: Query, args: &[&Obj]) -> Obj {
     let of: Vec<&Obj> = [elab_env, lctx].iter().chain(args).copied().collect();
     enough_for(&of, |of| {
-        let kenv = to_kernel_env(of[0]);
+        let kenv = to_kernel_env(of[0])?;
         let args: Vec<&Expr> = of[2..].iter().map(|&a| Expr::cast_ref(a)).collect();
         // spec 014 FR31: its rejection is Lean's exception, as Lean's kernel raises it.
         crate::nbe_bridge::kernel_query(&kenv, of[1], q, &args).unwrap_or_else(|why| {
@@ -193,9 +193,9 @@ pub(crate) fn kernel_check(obj_env: Obj, lctx: Obj, a: Obj) -> Obj {
 /// Declaration` (`library/constructions/cases_on.cpp`).
 pub(crate) fn mk_cases_on(env: Obj, n: &Obj) -> Obj {
     crate::initialize();
-    let env = Environment::from_obj(env);
     // `name(n, true)`.
     let n = lean_types::init::prelude::Name::cast_ref(n).clone();
+    let env = Imports::from_obj(env);
     catch(crate::cases_on::mk_cases_on(&env, &n).map(Declaration::into_obj))
 }
 

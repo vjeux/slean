@@ -59,22 +59,13 @@ pub fn toolchain2_dir(toolchain: &LString) -> FilePath {
 #[lean_obj::lean_export("Lake.ElanInstall.toolchainDir", boxed)]
 pub fn toolchain_dir(toolchain: &LString, elan: Obj) -> FilePath {
     let dir = FilePath::cast_ref(elan.ctor().expect("an ElanInstall is a structure").field(3));
-    path(&format!(
-        "{}/{}",
-        dir.to_string().as_str(),
-        toolchain_dir_name(toolchain.as_str())
-    ))
+    join_fp(dir, &toolchain_dir_name(toolchain.as_str()))
 }
 
 /// `sysroot / "bin" / name |>.addExtension FilePath.exeExtension`.
 fn tool(sysroot: &FilePath, name: &str) -> FilePath {
-    let ext = EXE_EXTENSION;
-    let file = if ext.is_empty() {
-        name.to_string()
-    } else {
-        format!("{name}.{ext}")
-    };
-    path(&format!("{}/bin/{file}", sysroot.to_string().as_str()))
+    let file = crate::config::module::add_extension(name, EXE_EXTENSION);
+    below(sysroot, &["bin", &file])
 }
 
 /// `Lake.leanExe`.
@@ -116,8 +107,11 @@ pub fn lean_cc_exe(sysroot: FilePath) -> FilePath {
 /// `Lake.leanSharedLibDir`: `bin` on Windows, else `lib/lean`.
 #[lean_obj::lean_export("Lake.leanSharedLibDir")]
 pub fn lean_shared_lib_dir(sysroot: FilePath) -> FilePath {
-    let sub = if cfg!(windows) { "bin" } else { "lib/lean" };
-    path(&format!("{}/{sub}", sysroot.to_string().as_str()))
+    let sub: &[&str] = match cfg!(windows) {
+        true => &["bin"],
+        false => &["lib", "lean"],
+    };
+    below(&sysroot, sub)
 }
 
 /// A `Dynlib` that is not a plugin and has no runtime-only dependencies.
@@ -136,19 +130,22 @@ fn dynlib(p: FilePath, name: &str, deps: Vec<Obj>) -> Obj {
     .finish()
 }
 
+/// `leanSharedDynlibs`' library `name`, on Windows and elsewhere.
+fn windows_dynlib(sysroot: &FilePath, name: &str, deps: Vec<Obj>) -> Obj {
+    let file = below(sysroot, &["bin", &format!("lib{name}.dll")]);
+    dynlib(file, name, deps)
+}
+
+/// See [`windows_dynlib`].
+fn unix_dynlib(sysroot: &FilePath, name: &str) -> Obj {
+    let file = format!("lib{name}.{DLL_EXTENSION}");
+    dynlib(below(sysroot, &["lib", "lean", &file]), name, vec![])
+}
+
 fn shared_dynlibs(sysroot: &FilePath) -> Vec<Obj> {
-    let root = sysroot.to_string().as_str();
-    let lib = |name: &str, deps: Vec<Obj>| {
-        if cfg!(windows) {
-            dynlib(path(&format!("{root}/bin/lib{name}.dll")), name, deps)
-        } else {
-            let ext = DLL_EXTENSION;
-            dynlib(
-                path(&format!("{root}/lib/lean/lib{name}.{ext}")),
-                name,
-                vec![],
-            )
-        }
+    let lib = |name: &str, deps: Vec<Obj>| match cfg!(windows) {
+        true => windows_dynlib(sysroot, name, deps),
+        false => unix_dynlib(sysroot, name),
     };
     let init = lib("Init_shared", vec![]);
     let lean1 = lib("leanshared_1", vec![init.clone()]);
@@ -187,7 +184,15 @@ fn fp(o: &Obj) -> &FilePath {
 
 /// `p / sub` (`FilePath.join`: an absolute `sub` wins).
 fn join_fp(p: &FilePath, sub: &str) -> FilePath {
-    path(&crate::config::module::join(p.to_string().as_str(), sub))
+    below(p, &[sub])
+}
+
+/// `p / a / b / …`.
+fn below(p: &FilePath, subs: &[&str]) -> FilePath {
+    path(&crate::config::module::join_all(
+        p.to_string().as_str(),
+        subs,
+    ))
 }
 
 /// `Lake.lakeExe`: `lake` with the executable extension.
@@ -392,10 +397,22 @@ fn strings(a: LArray<LString>) -> Obj {
     a.into_obj()
 }
 
+/// A `LeanInstall`'s directories: `srcDir`, `leanLibDir`, `includeDir`, `systemLibDir`, `binDir`.
+fn lean_dirs(sysroot: &FilePath) -> [FilePath; 5] {
+    let dirs: [&[&str]; 5] = [
+        &["src", "lean"],
+        &["lib", "lean"],
+        &["include"],
+        &["lib"],
+        &["bin"],
+    ];
+    dirs.map(|dir| below(sysroot, dir))
+}
+
 /// `{sysroot, githash, ar : LeanInstall}`: the other fields at their defaults (`cc`, custom,
 /// and Lean's C and linker flags).
 fn lean_install_default(sysroot: &FilePath, githash: LString, ar: FilePath) -> [Obj; 21] {
-    let sub = |p: &str| join_fp(sysroot, p).into_obj();
+    let [src, lean_lib, include, lib, bin] = lean_dirs(sysroot).map(FilePath::into_obj);
     let c_flags = slean_lean::lean_globals::lean::compiler::ffi::GET_C_FLAGS_PRIME
         .get()
         .clone()
@@ -405,11 +422,11 @@ fn lean_install_default(sysroot: &FilePath, githash: LString, ar: FilePath) -> [
     [
         sysroot.clone().into_obj(),
         githash.into_obj(),
-        sub("src/lean"),
-        sub("lib/lean"),
-        sub("include"),
-        sub("lib"),
-        sub("bin"),
+        src,
+        lean_lib,
+        include,
+        lib,
+        bin,
         lean_exe(sysroot.clone()).into_obj(),
         leanir_exe(sysroot.clone()).into_obj(),
         leanc_exe(sysroot.clone()).into_obj(),
@@ -624,6 +641,49 @@ mod tests {
             "leanprover--lean4---v4.37.0"
         );
     }
+
+    /// spec 035 FR11: each path of an installation has the system's separator alone, as Lean's `/` on paths gives it: what
+    /// `lake env` prints and what the C compiler is given. (On Windows a `/` stood in six of `lake env`'s variables.)
+    #[test]
+    fn an_installation_s_paths_have_one_separator() {
+        let sep = std::path::MAIN_SEPARATOR;
+        let at = |parts: &[&str]| format!("{sep}t{sep}{}", parts.join(&sep.to_string()));
+        let root = path(&at(&[""]).trim_end_matches(sep).to_owned());
+        assert_eq!(s(&root), format!("{sep}t"));
+        let exe = |name: &str| at(&["bin", &format!("{name}{}", std::env::consts::EXE_SUFFIX)]);
+        assert_eq!(s(&lean_exe(root.clone())), exe("lean"));
+        assert_eq!(s(&lean_ar_exe(root.clone())), exe("llvm-ar"));
+
+        let lib = at(&["lib", "lean"]);
+        let want = [
+            at(&["src", "lean"]),
+            lib.clone(),
+            at(&["include"]),
+            at(&["lib"]),
+            at(&["bin"]),
+        ];
+        assert_eq!(lean_dirs(&root).map(|dir| s(&dir)), want);
+        let shared = if cfg!(windows) { at(&["bin"]) } else { lib };
+        assert_eq!(s(&lean_shared_lib_dir(root.clone())), shared);
+        for library in shared_dynlibs(&root) {
+            let file = s(fp(field(&library, 0)));
+            assert!(file.starts_with(&format!("{shared}{sep}lib")), "{file}");
+        }
+        // (both forms on every system, as the two functions of Lean's that make them have it)
+        let library = |made: Obj| s(fp(field(&made, 0)));
+        let init = library(windows_dynlib(&root, "Init_shared", vec![]));
+        assert_eq!(init, at(&["bin", "libInit_shared.dll"]));
+        let init = library(unix_dynlib(&root, "Init_shared"));
+        assert_eq!(
+            init,
+            at(&["lib", "lean", &format!("libInit_shared.{DLL_EXTENSION}")])
+        );
+        // (elan's toolchains, where Lake's cache is)
+        let elan = ["e", "elan", "e/bin", "/e/toolchains"].map(|f| path(f).into_obj());
+        let elan = Obj::new_ctor(0, elan, 0).finish();
+        let toolchain = toolchain_dir(&LString::new("a/b:c"), elan);
+        assert_eq!(s(&toolchain), format!("/e/toolchains{sep}a--b---c"));
+    }
 }
 
 // ----- The file-name constants and the private steps of `toolchain2Dir`, `leanSharedDynlibs`
@@ -682,26 +742,13 @@ pub fn toolchain2_dir_go(
     red_arg(x0, x1)
 )]
 pub fn shared_unix_lib(sysroot: FilePath, name: LString, _deps: &LArray<Obj>) -> Obj {
-    let root = sysroot.to_string();
-    let name = name.as_str();
-    let ext = DLL_EXTENSION;
-    dynlib(
-        path(&format!("{}/lib/lean/lib{name}.{ext}", root.as_str())),
-        name,
-        vec![],
-    )
+    unix_dynlib(&sysroot, name.as_str())
 }
 
 /// `leanSharedDynlibs.winLib sysroot name deps`: in `bin`, linked to its dependencies.
 #[lean_obj::lean_export("_private.Lake.Config.InstallPath.0.Lake.leanSharedDynlibs.winLib")]
 pub fn shared_win_lib(sysroot: FilePath, name: LString, deps: LArray<Obj>) -> Obj {
-    let root = sysroot.to_string();
-    let name = name.as_str();
-    dynlib(
-        path(&format!("{}/bin/lib{name}.dll", root.as_str())),
-        name,
-        deps.iter().cloned().collect(),
-    )
+    windows_dynlib(&sysroot, name.as_str(), deps.iter().cloned().collect())
 }
 
 /// `leanSharedDynlibs.libs f`: `leanshared`, `leanshared_3` (new in v4.37), `leanshared_2`,

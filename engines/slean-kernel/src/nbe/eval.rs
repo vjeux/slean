@@ -6,8 +6,8 @@ use slean_term::*;
 
 use smallvec::SmallVec;
 
-use super::Vk;
 use super::value::*;
+use super::{TRIM_MAX, Vk};
 use crate::error::{R, reject};
 
 /// Entries of the direct-mapped memo of open evaluations. Lossy: a value is recomputed
@@ -185,20 +185,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.mk_apps(fv, &vs[..k])
             }
             Shape::Lam(..) => {
-                let env = self.trim_node(env, e, n)?;
-                let open = self.env_open(env);
+                let (env, open) = self.closure_env(env, e, n)?;
                 self.intern(Node::new(Tag::Lam, open, e.0, env.0, sub.0, 0))
             }
             Shape::Pi(t, _) => {
                 let d = self.eval(t, env, sub)?;
-                let env = self.trim_node(env, e, n)?;
-                let open = self.open(d) || self.env_open(env);
+                let (env, open) = self.closure_env(env, e, n)?;
                 self.intern(Node::new(Tag::Pi, open, e.0, env.0, sub.0, d.0))
             }
             Shape::Let(..) => {
                 // spec 014 DEC-21: a `let` stays one, reduced in weak head normal form.
-                let env = self.trim_node(env, e, n)?;
-                let open = self.env_open(env);
+                let (env, open) = self.closure_env(env, e, n)?;
                 self.intern(Node::new(Tag::Let, open, e.0, env.0, sub.0, 0))
             }
             Shape::NatSmall(v) => self.mk_nat_small(v),
@@ -295,12 +292,27 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         match self.reads_binder_quickly(body, bn) {
             Reads::No => false,
             Reads::Yes => true,
+            Reads::Maybe if bn.loose_bvar_range() > TRIM_MAX => self.reads_binder_far_in(body),
             Reads::Maybe => {
-                let set = self.support_wide(body);
-                let first = self.wide_sets.get(set as usize).and_then(|s| s.first());
-                first.is_some_and(|w| w & 1 != 0)
+                let read = self.vars_read(body, bn);
+                self.is_read(&read, 0)
             }
         }
+    }
+
+    /// [`Vk::reads_binder`] of a body with too many variables around it for a set. Whoever goes down a telescope asks
+    /// it of each binder: it's found for all that follow at once.
+    #[cold]
+    #[inline(never)]
+    fn reads_binder_far_in(&mut self, body: ExprId) -> bool {
+        if let Some(&reads) = self.bodies_far_in.get(&body.0) {
+            return reads;
+        }
+        let bodies = crate::expr::bodies_that_read(&self.st, body);
+        let first = bodies.first().is_some_and(|&(_, reads)| reads);
+        let known = bodies.into_iter().map(|(e, reads)| (e.0, reads));
+        self.bodies_far_in.extend(known);
+        first
     }
 
     /// [`Vk::reads_binder`], as far as a mask of 64 variables says it.
@@ -310,8 +322,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             (Some(m), _) => u64::from(m),
             (None, k @ (0 | 1)) => u64::from(k),
             _ => match self.support(body) {
-                u64::MAX => return Reads::Maybe,
-                m => m,
+                Some(m) => m,
+                None => return Reads::Maybe,
             },
         };
         if mask & 1 != 0 { Reads::Yes } else { Reads::No }

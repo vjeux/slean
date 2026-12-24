@@ -7,7 +7,8 @@ computes cutsat's `toExpr k` once in `mkDivEqProof`/`mkModEqProof` (the `var_eq`
 occurrence separately. The `.olean` writer merges equal terms, but not equal big numbers held by
 distinct objects, so the two copies of `2^64` (`USize.size`) in Batteries' `Array.scanlMFast` bound
 (this `grind only` call) wrote a different `.olean.private`. This file counts, per proof, the
-distinct big-number objects its literals hold and the literal nodes over them.
+distinct big-number objects its literals hold and the literal nodes over them. (The hypotheses have the number itself, not
+`2 ^ 64`: `simp` makes the same number of that once more, and whether that one is the hypothesis's object isn't cutsat's doing.)
 -/
 open Lean
 
@@ -15,11 +16,11 @@ theorem scanl_stop_bound (as : Array Nat) (stop : Nat) :
     (USize.ofNat (min stop as.size)).toNat ≤ as.size := by
   grind only [USize.size_eq, USize.ofNat_eq_iff_mod_eq_toNat, = Nat.min_def]
 
-theorem mod_bound (x : Nat) (h : x < 2 ^ 64) (y : Nat) (hy : y = x % 18446744073709551616) :
+theorem mod_bound (x : Nat) (h : x < 18446744073709551616) (y : Nat) (hy : y = x % 18446744073709551616) :
     y = x := by
   grind only
 
-theorem div_bound (x : Nat) (h : x < 2 ^ 64) (y : Nat) (hy : y = x / 18446744073709551616) :
+theorem div_bound (x : Nat) (h : x < 18446744073709551616) (y : Nat) (hy : y = x / 18446744073709551616) :
     y = 0 := by
   grind only
 

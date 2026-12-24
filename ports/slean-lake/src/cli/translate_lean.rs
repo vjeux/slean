@@ -505,7 +505,7 @@ pub fn dependency_mk_require(cfg: Obj) -> TSyntax {
                 let sc = src.ctor().expect("a DependencySrc");
                 sc.tag() == 1
                     && opt(sc.field(1)).is_some_and(|g| {
-                        LString::cast_ref(&g).as_str() == LString::cast_ref(rev).as_str()
+                        LString::cast_ref(&g).as_bytes() == LString::cast_ref(rev).as_bytes()
                     })
             });
             if derived { None } else { Some(git_ver(rev)) }
@@ -1238,7 +1238,7 @@ pub fn beq_file_path(a: Obj, b: Obj) -> u8 {
         slean_init::system::init::system::file_path::normalize(FilePath::from_obj(p)).into_obj()
     };
     let (a, b) = (normal(a), normal(b));
-    (LString::cast_ref(&a).as_str() == LString::cast_ref(&b).as_str()) as u8
+    (LString::cast_ref(&a).as_bytes() == LString::cast_ref(&b).as_bytes()) as u8
 }
 
 /// `instToLean?OfToLeanMkStr1`'s `toLean? a`: `some (toLean a)`.

@@ -914,7 +914,7 @@ fn unexpected(s: ParserState, msg: &str) -> ParserState {
 pub fn parser_of_stack_fn(offset: usize, ctx: &ParserContext, s: ParserState) -> ParserState {
     use lean_types::lean::parser::extension::{AliasValueView, ParserResolutionView};
     let size = super::types::state_stack_size(&s);
-    if size < offset + 1 {
+    if size <= offset {
         return unexpected(
             s,
             "failed to determine parser using syntax stack, stack is too small",

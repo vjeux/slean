@@ -75,10 +75,8 @@ pub fn with_synthesize<R>(
         )?;
         Ok(a)
     });
-    let now: Vec<MVarId> = t.inner_mut().pending_mvars().iter().cloned().collect();
-    let mut all = now;
-    all.extend(saved.iter().cloned());
-    t.inner_mut().set_pending_mvars(List::from_vec(all));
+    let now = t.inner_mut().pending_mvars().iter().cloned().collect();
+    (t.inner_mut()).set_pending_mvars(List::from_vec_onto(now, saved));
     r
 }
 

@@ -34,7 +34,7 @@ pub(crate) fn error_text(e: &Error) -> String {
     boxed
 )]
 pub fn skip_ws(s: &LString, it: StringPos) -> StringPos {
-    let bytes = s.as_str().as_bytes();
+    let bytes = s.as_bytes();
     let start = offset(it.as_obj());
     let mut i = start;
     while i < bytes.len() && matches!(bytes[i], b'\t' | b'\n' | b'\r' | b' ') {
@@ -67,13 +67,13 @@ pub fn pstring(
     it: Sigma<LString, StringPos>,
 ) -> ParseResult<LString, Sigma<LString, StringPos>> {
     let at = offset(it.snd().as_obj());
-    let rest = it.fst().as_str().as_bytes().get(at..).unwrap_or(&[]);
-    if rest.starts_with(s.as_str().as_bytes()) {
+    let rest = it.fst().as_bytes().get(at..).unwrap_or(&[]);
+    if rest.starts_with(s.as_bytes()) {
         let next = Sigma::mk(it.fst().clone(), position(at + s.as_str().len()));
         ParseResult::success(next, s)
     } else {
-        let msg = format!("expected: {}", s.as_str());
-        ParseResult::error(it, Error::other(LString::new(&msg)))
+        let msg = LString::new("expected: ").append_string(&s);
+        ParseResult::error(it, Error::other(msg))
     }
 }
 

@@ -100,6 +100,11 @@ impl<'a> Objects<'a> {
         T::cast_ref(at.get_or_init(|| v.into_obj()))
     }
 
+    /// The name `n`, kept, as [`Objects::term`] does.
+    pub fn name(&mut self, n: Name) -> &'a Name {
+        self.keep(n)
+    }
+
     /// The term `e`, kept: a result of code that isn't written over [`Form`].
     pub fn term(&mut self, e: Expr) -> Term<'a> {
         Term(self.keep(e))
@@ -310,6 +315,11 @@ impl<'a> Form for Objects<'a> {
     #[inline(always)]
     fn has_expr_mvar(&self, e: Term<'a>) -> bool {
         ExprExt::has_expr_mvar(e.0)
+    }
+
+    #[inline(always)]
+    fn depth_at_most(&self, e: Term<'a>, d: u32) -> bool {
+        u32::from(e.0.approx_depth()) <= d
     }
 
     #[inline(always)]

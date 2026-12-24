@@ -65,18 +65,29 @@ pub fn get(store: &Path, hash: &str) -> Option<PathBuf> {
     f.is_file().then_some(f)
 }
 
+/// What two compilations of one module differ in that are the same module.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Same {
+    /// Its theorems with another proof (spec 001 DEC-7).
+    pub proofs: Vec<String>,
+    /// What explains its other differences, if there are any (spec 028 DEC-9).
+    pub explained: Option<String>,
+}
+
 /// What comparing one module's differing parts found.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Verdict {
-    /// The same module (`slean_olean::equiv`).
-    Equivalent,
-    /// The same module but for explained differences (spec 028 DEC-9): what explains them.
-    Explained(String),
+    /// The same module (`slean_olean::equiv`), but for what's named.
+    Equivalent(Same),
     /// Not the same module: the first difference.
     Different(String),
     /// A side's part is not in the store (a run collected before it, or a store elsewhere).
     Unknown,
 }
+
+/// How two modules are compared, opened from their parts, the reference's first: what they differ in where
+/// they're the same module, else the first difference. [`equivalent_parts`], but for tests.
+pub type Compare<'a> = &'a dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> Result<Same, String>;
 
 /// The modules one of whose `.olean` parts differs between the two sides' outputs (both sides
 /// wrote every part the other did), each with its verdict (`open` opens a module from its
@@ -85,7 +96,7 @@ pub fn compare_modules(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: &Path,
-    open: &dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> ModuleVerdict,
+    open: Compare<'_>,
 ) -> BTreeMap<String, Verdict> {
     let mut modules = BTreeSet::new();
     for (path, hash) in slean {
@@ -113,8 +124,7 @@ pub fn compare_modules(
         }
         let verdict = match (parts(reference), parts(slean)) {
             (Some(r), Some(s)) => match open(&r, &s) {
-                Ok(None) => Verdict::Equivalent,
-                Ok(Some(why)) => Verdict::Explained(why),
+                Ok(same) => Verdict::Equivalent(same),
                 Err(e) => Verdict::Different(e),
             },
             _ => Verdict::Unknown,
@@ -137,12 +147,11 @@ pub fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> 
     }
 }
 
-/// How two modules compare: the same (`Ok(None)`), the same but for explained differences
-/// (`Ok(Some(why))`, spec 028 DEC-9), or not (`Err`, the first difference).
-pub type ModuleVerdict = Result<Option<String>, String>;
-
 /// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`.
-pub fn equivalent_parts(reference: &[(Part, PathBuf)], slean: &[(Part, PathBuf)]) -> ModuleVerdict {
+pub fn equivalent_parts(
+    reference: &[(Part, PathBuf)],
+    slean: &[(Part, PathBuf)],
+) -> Result<Same, String> {
     let tmp = std::env::temp_dir().join(format!(
         "slean-oracle-equiv-{}-{:?}",
         std::process::id(),
@@ -163,7 +172,10 @@ pub fn equivalent_parts(reference: &[(Part, PathBuf)], slean: &[(Part, PathBuf)]
     let verdict = open("reference", reference).and_then(|a| {
         let b = open("slean", slean)?;
         slean_olean::equiv::equivalent_with(&a, &b, &ir_same)
-            .map(|e| e.explained())
+            .map(|e| Same {
+                explained: e.explained(),
+                proofs: e.proofs_differ,
+            })
             .map_err(|e| e.to_string())
     });
     let _ = std::fs::remove_dir_all(&tmp);
@@ -208,14 +220,18 @@ mod tests {
             ("lib/A.olean.server", "aa04"),
             ("lib/A.ilean", "i2"),
         ]);
-        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(None);
+        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(Same::default());
         let other = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Err("decl x's type".to_string());
         let d =
             crate::corpus::artifact_differences_with(&reference, &slean, Some(&st), &same).differ;
         assert_eq!(d, ["lib/A.ilean: bytes differ"]);
         // spec 028 DEC-9: an explained module is no difference, and its explanation is kept.
-        let explained =
-            |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(Some("certificates".to_string()));
+        let explained = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| {
+            Ok(Same {
+                explained: Some("certificates".into()),
+                ..Same::default()
+            })
+        };
         let e = crate::corpus::artifact_differences_with(&reference, &slean, Some(&st), &explained);
         assert_eq!(e.differ, ["lib/A.ilean: bytes differ"]);
         assert_eq!(e.explained, ["lib/A: certificates"]);
@@ -268,12 +284,12 @@ mod tests {
         let part = |name: &str| vec![(Part::Olean, data.join(name))];
         let v = equivalent_parts(&part("cert_a.olean"), &part("cert_b.olean"));
         assert!(
-            matches!(&v, Ok(Some(why)) if why.contains("t._cert_def_1_2") && why.contains("DEC-9")),
+            matches!(&v, Ok(Same { explained: Some(why), .. }) if why.contains("t._cert_def_1_2") && why.contains("DEC-9")),
             "{v:?}"
         );
         assert_eq!(
             equivalent_parts(&part("cert_a.olean"), &part("cert_a.olean")),
-            Ok(None)
+            Ok(Same::default())
         );
         for other in ["cert_other.olean", "cert_both.olean", "cert_type.olean"] {
             let v = equivalent_parts(&part("cert_a.olean"), &part(other));
@@ -295,6 +311,6 @@ mod tests {
             .filter(|(_, p)| p.is_file())
             .collect();
         assert!(parts.len() > 1, "{parts:?}");
-        assert_eq!(equivalent_parts(&parts, &parts), Ok(None));
+        assert_eq!(equivalent_parts(&parts, &parts), Ok(Same::default()));
     }
 }

@@ -1258,7 +1258,7 @@ pub fn input_dir(
                 })
                 .cloned()
                 .collect();
-            ps.sort_by(|a, b| a.to_string().as_str().cmp(b.to_string().as_str()));
+            ps.sort_by(|a, b| a.to_string().as_bytes().cmp(b.to_string().as_bytes()));
             Ok(LArray::from_vec(ps).into_obj())
         })();
         m.finish(r)

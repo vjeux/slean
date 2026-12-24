@@ -71,14 +71,14 @@ pub fn to_nat_lit<F: Form>(m: &mut F, mut e: F::Expr) -> Option<KeyOf<F>> {
         if let View::Nat(n) = m.view(e) {
             return Some(Key::Nat(Some(n), more));
         }
-        let (f, args) = m.spine(e);
+        let (f, n) = m.head(e);
         let View::Const(c, _) = m.view(f) else {
             return None;
         };
-        match args.len() {
-            0 if c == m.known(name!("Nat.zero")) => return Some(Key::Nat(None, more)),
-            1 if c == m.known(name!("Nat.succ")) => (e, more) = (args[0], more + 1),
-            3 if c == m.known(name!("OfNat.ofNat")) => e = args[1],
+        match (n, m.app(e)) {
+            (0, _) if c == m.known(name!("Nat.zero")) => return Some(Key::Nat(None, more)),
+            (1, Some((_, a))) if c == m.known(name!("Nat.succ")) => (e, more) = (a, more + 1),
+            (3, Some((f, _))) if c == m.known(name!("OfNat.ofNat")) => e = m.app(f)?.1,
             _ => return None,
         }
     }
@@ -139,7 +139,7 @@ pub fn reduce_dt<M: MetaForm>(m: &mut M, mut e: M::Expr, root: bool) -> Result<M
     loop {
         e = m.whnf_core(e)?;
         if let Some(next) = m.unfold_definition(e)?
-            && !(root && is_bad_key(m, m.spine(next).0))
+            && !(root && is_bad_key(m, m.head(next).0))
         {
             e = next;
             continue;
@@ -268,8 +268,7 @@ pub fn lookup_key<M: MetaForm>(
     if !root && let Some(k) = to_nat_lit(m, e) {
         return Ok((k, e));
     }
-    let (f, args) = m.spine(e);
-    let n = args.len();
+    let (f, n) = m.head(e);
     let key = match m.view(f) {
         View::Const(c, _) => {
             // `isDefEqStuckEx`: a reducible head, a matcher with a metavariable in a discriminant or a recursor may reduce
@@ -278,7 +277,7 @@ pub fn lookup_key<M: MetaForm>(
                 let stuck = if m.is_reducible(c) {
                     true
                 } else if let Some(d) = m.matcher_discrs(c, n) {
-                    args[d].iter().any(|&a| m.has_expr_mvar(a))
+                    m.spine(e).1[d].iter().any(|&a| m.has_expr_mvar(a))
                 } else {
                     m.is_rec(c)
                 };
@@ -301,8 +300,8 @@ pub fn lookup_key<M: MetaForm>(
 /// `getMatchKeyRootFor e`: `e`'s key at the root, and its number of arguments once reduced.
 pub fn root_key<M: MetaForm>(m: &mut M, e: M::Expr) -> Result<(KeyOf<M>, usize), M::Error> {
     let e = reduce_dt(m, e, true)?;
-    let (f, args) = m.spine(e);
-    Ok((plain_key(m, f, args.len()), args.len()))
+    let (f, n) = m.head(e);
+    Ok((plain_key(m, f, n), n))
 }
 
 /// The key of a term with the head `f` and `n` arguments, which the head alone decides.
@@ -320,13 +319,15 @@ fn plain_key<M: MetaForm>(m: &M, f: M::Expr, n: usize) -> KeyOf<M> {
 
 /// What `getKeyArgs` returns with the key `k` of the reduced term `e`, in that order: the arguments from the last to the
 /// first, before them the structure of a projection; of an arrow, what it is from.
-pub fn key_args<M: MetaForm>(m: &M, k: &KeyOf<M>, e: M::Expr, mut f: impl FnMut(M::Expr)) {
-    let (head, args) = m.spine(e);
-    match (k, m.view(head)) {
+pub fn key_args<M: MetaForm>(m: &M, k: &KeyOf<M>, mut e: M::Expr, mut f: impl FnMut(M::Expr)) {
+    match (k, m.view(m.head(e).0)) {
         (Key::Arrow, View::Pi(_, d, ..)) => return f(d),
         (Key::Proj(..), View::Proj(_, _, s)) => f(s),
         (Key::Const(..) | Key::FVar(..), _) => {}
         _ => return,
     }
-    args.iter().rev().for_each(|&a| f(a));
+    while let Some((g, a)) = m.app(e) {
+        f(a);
+        e = g;
+    }
 }

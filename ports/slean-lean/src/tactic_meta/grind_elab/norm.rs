@@ -92,7 +92,7 @@ fn same_pp(m: &mut MetaM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
         lean_obj::Nat::small(0),
         lean_obj::Nat::small(0),
     );
-    Ok(p1.as_str() == p2.as_str())
+    Ok(p1.as_bytes() == p2.as_bytes())
 }
 
 /// The `grind_norm` discrepancy error (`report hidden`).

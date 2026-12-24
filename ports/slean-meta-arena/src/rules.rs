@@ -44,7 +44,7 @@ pub(crate) fn arrow_result_var<C: ArenaCtx>(
     chk: &Checker<'_, C>,
     e: ExprId,
 ) -> Option<(u32, usize)> {
-    let (f, nargs) = crate::app_head_arity(&chk.st, e);
+    let (f, nargs) = slean_term::form::Form::head(&chk.st, e);
     match chk.st.expr_view(f) {
         ExprView::BVar(i) => Some((i, nargs)),
         _ => None,
@@ -408,7 +408,7 @@ impl MatchDiscrs {
         while let ExprView::Pi(_, _, b, _) = chk.st.expr_view(ty) {
             ty = b;
         }
-        let Some((_, lhs, _)) = simp::eq_q(chk, ty) else {
+        let Some((_, lhs, _)) = crate::app_builder::eq_q(chk, ty) else {
             return Ok(false);
         };
         let (_, args) = crate::app_spine_small(&chk.st, lhs);
@@ -426,10 +426,6 @@ impl MatchDiscrs {
         Ok(false)
     }
 }
-
-/// Whether an offset by 0 (`0 + 0`) is no constructor application to `isConstructorApp'?` and `constructorApp'?`:
-/// since v4.37.0 (`src/Lean/Meta/CtorRecognizer.lean`) they go on to look at the term, and at its `whnf`.
-pub(crate) const ZERO_OFFSET_IS_NO_CTOR: bool = false;
 
 /// The universe metavariables of a global instance (v4.37.0's `src/Lean/Meta/SynthInstance.lean`, `Instance.getVal`):
 /// made each time the resolution tries the instance, none before.
@@ -487,19 +483,16 @@ pub(crate) fn with_all_ctor_args<C: ArenaCtx>(
     }
     // The constructor's type is written `As → fields → I As`: `forallTelescope` finds every missing one.
     let ty = crate::infer::infer_type(chk, b)?;
-    crate::synth::telescope(chk, ty, false, false, |chk, xs, _| {
+    let how = crate::synth::Telescope {
+        reducing: false,
+        ..crate::synth::Telescope::ALL
+    };
+    crate::synth::telescope(chk, ty, how, |chk, xs, _| {
         if n + xs.len() != all {
             return crate::decline("isDefEqEtaStruct: other binders than the constructor's");
         }
-        let open = chk.ctx.mctx().open_locals.len();
-        for &x in xs {
-            let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-            chk.ctx.mctx_mut().open_locals.push(c);
-        }
         let (a, b) = (chk.st.mk_apps(a, xs), chk.st.mk_apps(b, xs));
-        let r = k(chk, a, b);
-        chk.ctx.mctx_mut().open_locals.truncate(open);
-        r
+        k(chk, a, b)
     })
 }
 

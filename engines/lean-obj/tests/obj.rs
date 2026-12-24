@@ -30,6 +30,72 @@ fn ctor_fields_and_scalars_are_checked() {
     assert!(Obj::boxed(1).ctor().is_none());
 }
 
+/// spec 016 FR17: `ctor_of` gives the constructor that is asked for and nothing else, as the constructor's tag, its number of
+/// fields and its size say one after the other.
+#[test]
+fn one_comparison_tells_a_constructor_from_all_others() {
+    let made = |tag, fields, scalars| {
+        Obj::new_ctor_from(tag, vec![Obj::boxed(1); fields], &vec![7; scalars])
+    };
+    let mut all: Vec<Obj> = vec![
+        Obj::boxed(0),
+        LString::new("abcdefgh").into_obj(),
+        LArray::<Obj>::replicate(2, Obj::boxed(3)).into_obj(),
+        Nat::from_u64(u64::MAX).into_obj(),
+    ];
+    // (the tags above the last constructor's are the other objects')
+    const LAST: u8 = slean_rt::lean::LeanMaxCtorTag;
+    for tag in [0, 1, 2, LAST] {
+        for fields in [0, 1, 2, 255] {
+            all.extend([0, 1, 8, 20].map(|scalars| made(tag, fields, scalars)));
+        }
+    }
+    let mut found = 0;
+    for o in &all {
+        for (tag, fields) in [
+            (0, 0),
+            (0, 2),
+            (1, 2),
+            (2, 1),
+            (LAST, 255),
+            (LAST + 1, 0),
+            (u8::MAX, 0),
+        ] {
+            for scalars in [0, 1, 8, 9, 24, 25] {
+                let want = o
+                    .ctor()
+                    .filter(|c| c.tag() == tag && c.has_shape(fields as usize, scalars));
+                let got = o.ctor_of(tag, fields, scalars);
+                let seen = |c: &lean_obj::obj::Ctor<'_>| (c.tag(), c.num_objs(), c.scalar_size());
+                assert_eq!(got.as_ref().map(seen), want.as_ref().map(seen), "{o:?}");
+                found += got.is_some() as usize;
+            }
+        }
+    }
+    assert!(found > 20, "{found}");
+}
+
+/// spec 016 FR17: an array's last element comes out in place, and a part of an array is one of its own.
+#[test]
+fn arrays_give_their_last_element_and_a_part() {
+    let word = |i: usize| LString::new(&format!("word {i}"));
+    let mut a: LArray<LString> = (0..5).map(word).collect();
+    let part = LArray::from_slice(&a.as_slice()[1..4]);
+    let none = LArray::<LString>::from_slice(&[]);
+    let at = a.as_objs().as_obj().addr();
+    for i in (0..5).rev() {
+        let last = a.make_mut().pop().expect("an element");
+        assert_eq!(last.as_str(), format!("word {i}"));
+        // (nobody else has it: the array let go of it)
+        assert_eq!(last.as_obj().is_exclusive(), !(1..4).contains(&i));
+        assert_eq!((a.len(), a.as_objs().as_obj().addr()), (i, at));
+    }
+    assert!(a.make_mut().pop().is_none() && none.is_empty());
+    let words: Vec<&str> = part.iter().map(|x| x.as_str()).collect();
+    assert_eq!(words, ["word 1", "word 2", "word 3"]);
+    assert!(part.iter().all(|x| x.as_obj().is_exclusive()));
+}
+
 #[test]
 #[should_panic(expected = "field 2 of a constructor with 2 fields")]
 fn out_of_range_fields_panic() {
@@ -158,7 +224,7 @@ fn a_character_is_set_and_a_part_taken() {
                 let s = if linear { s.mark_linear() } else { s };
                 let held = shared.then(|| s.clone());
                 let at = s.as_obj().addr();
-                let r = s.set_char(i, c);
+                let r = s.set_char(i, c.encode_utf8(&mut [0; 4]).as_bytes(), true);
                 assert_eq!((r.as_str(), r.utf8_len()), (want.as_str(), 5));
                 assert_eq!(r.is_marked_linear(), linear);
                 if !shared && c.len_utf8() == old.len_utf8() {
@@ -203,7 +269,79 @@ fn a_character_is_set_and_a_part_taken() {
 #[test]
 #[should_panic(expected = "a character")]
 fn no_character_starts_at_the_end() {
-    let _ = LString::new("ab").set_char(2, 'c');
+    let _ = LString::new("ab").set_char(2, b"c", true);
+}
+
+/// spec 010 FR84: a string whose bytes are no text keeps them, whatever is done with it, and is read as a text of the same
+/// length, with an `A` for each byte that belongs to no character. One that is a text again isn't marked for ever, nor
+/// is one of a text's parts.
+#[test]
+fn a_string_that_is_no_text_keeps_its_bytes() {
+    let bad = LString::from_bytes(b"a\xff\xe2\x82b");
+    let is = |s: &LString, bytes: &[u8], text: &str, len: usize| {
+        assert_eq!((s.as_bytes(), s.as_str(), s.utf8_len()), (bytes, text, len));
+        assert_eq!(s.is_text(), bytes == text.as_bytes());
+        // (the same text each time, not one more for each look)
+        assert_eq!(s.as_str().as_ptr(), s.clone().as_str().as_ptr());
+    };
+    // (counted as Lean does, by what each first byte says of its character: the third takes the `b` along)
+    is(&bad, b"a\xff\xe2\x82b", "aAAAb", 3);
+    is(
+        &LString::from_bytes("aé".as_bytes()),
+        "aé".as_bytes(),
+        "aé",
+        2,
+    );
+    // in place, and as a copy
+    let shared = bad.clone();
+    is(
+        &shared.clone().push('é'),
+        b"a\xff\xe2\x82b\xc3\xa9",
+        "aAAAbé",
+        4,
+    );
+    is(&shared.append("é"), b"a\xff\xe2\x82b\xc3\xa9", "aAAAbé", 4);
+    is(
+        &LString::new("x").append_string(&bad),
+        b"xa\xff\xe2\x82b",
+        "xaAAAb",
+        4,
+    );
+    is(
+        &LString::new("x").push_bytes(b"\xed\xa0\x80", false),
+        b"x\xed\xa0\x80",
+        "xAAA",
+        2,
+    );
+    is(
+        &bad.clone().set_char(0, b"z", true),
+        b"z\xff\xe2\x82b",
+        "zAAAb",
+        3,
+    );
+    is(&bad.clone().mark_linear(), b"a\xff\xe2\x82b", "aAAAb", 3);
+    is(
+        &LString::new("xyz").set_char(1, b"\x80", false),
+        b"x\x80z",
+        "xAz",
+        3,
+    );
+    is(&bad.part(0, 1), b"a", "a", 1);
+    is(&bad.part(4, 5), b"b", "b", 1);
+    is(&bad.part(1, 4), b"\xff\xe2\x82", "AAA", 2);
+    // two halves of a character make one
+    let whole = LString::from_bytes(b"\xc3").append_string(&LString::from_bytes(b"\xa9"));
+    assert_eq!(
+        (whole.as_bytes(), whole.as_str(), whole.is_text()),
+        ("é".as_bytes(), "é", true)
+    );
+    // it's another string than the text that it's read as
+    let text = LString::new(bad.as_str());
+    assert_ne!(
+        slean_rt_full::string::hash(&bad),
+        slean_rt_full::string::hash(&text)
+    );
+    assert!(!slean_rt_full::string::eq(&bad, &text));
 }
 
 #[test]

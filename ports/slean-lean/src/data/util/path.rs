@@ -339,9 +339,7 @@ pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, Io
     let Some(v) = lean_path.get() else {
         return Ok(sp);
     };
-    let mut all = parse_search_path(v.as_str());
-    all.extend(sp.iter().cloned());
-    Ok(List::from_vec(all))
+    Ok(List::from_vec_onto(parse_search_path(v.as_str()), sp))
 }
 /// `getSrcSearchPath`: `LEAN_SRC_PATH`, then `<appDir>/../src/lean/lake` and `<appDir>/../src/lean`.
 #[lean_obj::lean_export("Lean.getSrcSearchPath", io, boxed)]
@@ -507,9 +505,8 @@ pub fn get_builtin_search_path(sysroot: FilePath) -> Result<List<FilePath>, IoEr
 #[lean_obj::lean_export("Lean.initSearchPath", io, boxed, types(ret = "()"))]
 pub fn init_search_path(sysroot: FilePath, sp: List<FilePath>) -> Result<lean_obj::Obj, IoError> {
     let rest = add_search_path_from_env(get_builtin_search_path(sysroot)?)?;
-    let mut all: Vec<FilePath> = sp.iter().cloned().collect();
-    all.extend(rest.iter().cloned());
-    search_path_ref().set(List::from_vec(all).into_obj());
+    let all = List::from_vec_onto(sp.iter().cloned().collect(), rest);
+    search_path_ref().set(all.into_obj());
     Ok(lean_obj::Obj::boxed(0))
 }
 
@@ -531,7 +528,7 @@ fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
     loop {
         match (a.next(), b.next()) {
             (None, None) => return true,
-            (Some(x), Some(y)) if x.to_string().as_str() == y.to_string().as_str() => {}
+            (Some(x), Some(y)) if x.to_string().as_bytes() == y.to_string().as_bytes() => {}
             _ => return false,
         }
     }

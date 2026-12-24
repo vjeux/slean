@@ -19,6 +19,7 @@ pub mod calls;
 pub mod corpora;
 pub mod corpus;
 pub mod deferred;
+pub mod depths;
 pub mod diff_shim;
 pub mod differences;
 pub mod edits;

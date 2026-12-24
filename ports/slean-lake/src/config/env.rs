@@ -4,6 +4,8 @@
 
 #![forbid(unsafe_code)]
 
+use crate::config::module::{join, join_all};
+use crate::util::native_lib::{path_vars, search_path_string};
 use lean_obj::LString;
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
@@ -17,11 +19,6 @@ fn get_env(var: &str) -> std::option::Option<String> {
 
 fn path(s: &str) -> FilePath {
     FilePath::mk(LString::new(s))
-}
-
-/// `p / sub` (`mkFilePath [p, sub]`).
-fn join(p: &str, sub: &str) -> String {
-    format!("{p}/{sub}")
 }
 
 fn user_home() -> std::option::Option<String> {
@@ -137,7 +134,7 @@ pub fn cache_of_system_q(home: LOption<FilePath>) -> LOption<Obj> {
 
 fn toolchain_cache(elan: Obj, toolchain: &LString) -> Obj {
     let dir = crate::config::install_path::toolchain_dir(toolchain, elan);
-    let d = join(&join(dir.to_string().as_str(), "lake"), "cache");
+    let d = join_all(dir.to_string().as_str(), &["lake", "cache"]);
     path(&d).into_obj()
 }
 
@@ -298,7 +295,7 @@ pub fn compute(
         Some(c) => Some(c),
         None => user_home
             .as_ref()
-            .map(|h| join(&join(h, slean_base::layout::LAKE_DIR), "config.toml")),
+            .map(|h| join_all(h, &[slean_base::layout::LAKE_DIR, "config.toml"])),
     };
     let trimmed = |var: &str| get_env(var).map(|v| slean_base::chars::trim_ascii(&v).to_string());
     let opt_str = |v: std::option::Option<String>| {
@@ -531,13 +528,6 @@ pub fn base_vars(env: Obj) -> Vars {
     LArray::from_vec(base_vars_of(&env))
 }
 
-fn search_path_string(p: &List<FilePath>) -> String {
-    p.iter()
-        .map(|f| f.to_string().as_str().to_string())
-        .collect::<Vec<_>>()
-        .join(":")
-}
-
 /// `Lake.Env.vars`: the base variables, the cache settings and the search paths `lake env` sets.
 #[lean_obj::lean_export("Lake.Env.vars")]
 pub fn vars(env: Obj) -> Vars {
@@ -562,11 +552,8 @@ pub fn vars(env: Obj) -> Vars {
         some_str(search_path_string(&lean_src_path(&env))),
     ));
     v.push(var("LEAN_GITHASH", LOption::some(githash(&env))));
-    v.push(var("PATH", some_str(search_path_string(&bin_path(&env)))));
-    v.push(var(
-        SHARED_LIB_PATH_ENV_VAR.get().as_str(),
-        some_str(search_path_string(&shared_lib_path_of(&env))),
-    ));
+    let paths = path_vars(&bin_path(&env), &shared_lib_path_of(&env));
+    v.extend(paths.into_iter().map(|(k, dirs)| var(&k, some_str(dirs))));
     LArray::from_vec(v)
 }
 

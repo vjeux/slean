@@ -26,6 +26,7 @@ pub mod depth;
 pub mod env;
 pub mod error;
 pub mod expr;
+pub mod fingerprint;
 pub mod kcheck;
 pub mod level;
 pub mod limits;
@@ -36,7 +37,7 @@ pub mod walk;
 
 pub use env::Env;
 pub use error::{Exception, Failure, KernelError, Kind, Limit, R};
-pub use expr::{expr_eqv, instantiate_rev, lift_loose_bvars, lower_loose_bvars};
+pub use expr::{expr_eqv, fill_loose_bvars, instantiate_rev, lift_loose_bvars, lower_loose_bvars};
 pub use loader::{EnvLoader, Loading, NoLoader};
 
 use slean_term::decl::*;
@@ -303,21 +304,4 @@ pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usi
             .chain(recs.iter().map(|r| r.cval.name))
             .any(named),
     })
-}
-
-/// Declines a declaration with a term nested under 65,535 binders or more: the store keeps
-/// loose bound variable ranges up to 65,534 and saturates beyond (`ExprNode`), so the
-/// closedness of such a term cannot be read off its nodes (spec 014 FR6). Lean itself keeps
-/// ranges below 2^20.
-/// Why a declaration with a term nested too deep is declined.
-pub const TOO_DEEP: &str = "a term of the declaration is nested under 65,535 binders or more, more than the store's loose bound variable ranges keep";
-
-pub(crate) fn decline_if_too_deep<T: slean_term::Terms>(st: &T, d: &ExportDecl) -> R<()> {
-    if nbe::decl_terms(d)
-        .iter()
-        .any(|&e| e != slean_term::ExprId::NONE && st.expr(e).loose_bvar_range() == u32::MAX)
-    {
-        return error::decline(TOO_DEEP);
-    }
-    Ok(())
 }

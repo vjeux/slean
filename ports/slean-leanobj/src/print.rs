@@ -10,6 +10,7 @@ use crate::level::is_explicit;
 use crate::loose_bvars::{has_loose_bvar, lower_loose_bvars};
 use crate::obj::*;
 use lean_obj::{LString, LeanLazy, Nat, Value};
+use slean_base::number::Integer;
 
 lean_obj::import! {
     // `src/Lean/Expr.lean`, `src/Init/Meta.lean` and `src/Lean/Data/KVMap.lean` exports;
@@ -68,30 +69,20 @@ fn string_bytes(s: &ObjRef) -> &[u8] {
     LString::cast_ref(s).as_bytes()
 }
 
+/// The number that a `Nat` holds, which `unsafe` code can make one below zero (C++ `nat::to_mpz`).
+fn number(n: &ObjRef) -> Integer {
+    let n = Nat::cast_ref(n);
+    Integer::new(n.is_below_zero(), n.into())
+}
+
 /// The decimal digits of a `Nat` (C++ `nat::to_std_string`, `mpz` output).
 fn write_nat(out: &mut Vec<u8>, n: &ObjRef) {
-    out.extend(Nat::cast_ref(n).to_string().bytes());
+    out.extend(number(n).to_string().bytes());
 }
 
 /// `Nat` + 1, in decimal (C++ `proj_idx(a).to_mpz() + 1`).
 fn write_nat_succ(out: &mut Vec<u8>, n: &ObjRef) {
-    // In decimal, so that no Lean number is allocated (the C++ adds on an `mpz` temporary).
-    let mut digits = Nat::cast_ref(n).to_string().into_bytes();
-    let mut i = digits.len();
-    loop {
-        if i == 0 {
-            digits.insert(0, b'1');
-            break;
-        }
-        i -= 1;
-        if digits[i] == b'9' {
-            digits[i] = b'0';
-        } else {
-            digits[i] += 1;
-            break;
-        }
-    }
-    out.extend(digits);
+    out.extend((number(n) + Integer::ONE).to_string().bytes());
 }
 
 /// C++ `display_name` (`operator<<(ostream, name)`).

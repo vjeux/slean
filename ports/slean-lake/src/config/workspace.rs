@@ -9,6 +9,7 @@
 
 use crate::config::defaults::default_lake_dir;
 use crate::util::file_path::join_relative_port;
+use crate::util::native_lib::{path_vars, program_path, search_path_string};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 
@@ -295,13 +296,15 @@ pub fn lean_src_path(ws: &Obj) -> List<FilePath> {
 }
 
 fn append(a: List<FilePath>, b: List<FilePath>) -> List<FilePath> {
-    List::from_vec(a.iter().cloned().chain(b.iter().cloned()).collect())
+    List::from_vec_onto(a.iter().cloned().collect(), b)
 }
 
-/// `Lake.Workspace.augmentedPath`: the packages' binary directories, then the environment's.
+/// `Lake.Workspace.augmentedPath`: the packages' binary directories, on Windows those of their shared libraries, then the
+/// environment's.
 #[lean_obj::lean_export("Lake.Workspace.augmentedPath", boxed)]
 pub fn augmented_path(ws: &Obj) -> List<FilePath> {
-    append(bin_path(ws), crate::config::env::env_path(lake_env(ws)))
+    let env = crate::config::env::env_path(lake_env(ws));
+    program_path(bin_path(ws), || shared_lib_path(ws), env)
 }
 
 /// `Lake.Workspace.augmentedLeanPath`.
@@ -330,13 +333,6 @@ fn augmented_shared(ws: &Obj) -> List<FilePath> {
 #[lean_obj::lean_export("Lake.Workspace.augmentedSharedLibPath")]
 pub fn augmented_shared_lib_path(ws: Obj) -> List<FilePath> {
     augmented_shared(&ws)
-}
-
-fn search_path_string(p: &List<FilePath>) -> String {
-    p.iter()
-        .map(|f| f.to_string().as_str().to_string())
-        .collect::<Vec<_>>()
-        .join(":")
 }
 
 /// `Lake.Workspace.augmentedEnvVars`: the variables `lake env` sets for the workspace.
@@ -380,11 +376,8 @@ pub fn augmented_env_vars(ws: Obj) -> LArray<Prod<LString, LOption<LString>>> {
         LOption::some(crate::config::env::lean_githash(&env))
     };
     v.push(var("LEAN_GITHASH", githash));
-    v.push(var("PATH", some(search_path_string(&augmented_path(&ws)))));
-    v.push(var(
-        crate::config::env::SHARED_LIB_PATH_ENV_VAR.get().as_str(),
-        some(search_path_string(&augmented_shared(&ws))),
-    ));
+    let paths = path_vars(&augmented_path(&ws), &augmented_shared(&ws));
+    v.extend(paths.into_iter().map(|(k, dirs)| var(&k, some(dirs))));
     LArray::from_vec(v)
 }
 

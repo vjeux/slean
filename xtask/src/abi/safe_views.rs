@@ -856,11 +856,14 @@ impl TypeDb {
             return s;
         }
         let mut s = String::new();
-        // the shape check of the views and accessors
-        let shape = if RUNTIME_EXTENDED.contains(&ind.name.as_str()) {
-            format!("c.num_objs() >= {}", c.num_objs)
+        // how the views and accessors get at the constructor, if the object is one of this shape
+        let ctor = if RUNTIME_EXTENDED.contains(&ind.name.as_str()) {
+            format!(
+                "ctor().filter(|c| c.tag() == {} && c.num_objs() >= {})",
+                c.cidx, c.num_objs
+            )
         } else {
-            format!("c.has_shape({}, {})", c.num_objs, c.scalar_sz)
+            format!("ctor_of({}, {}, {})", c.cidx, c.num_objs, c.scalar_sz)
         };
         let gd = generic_decl(g);
         let gb = gen_bounds(g);
@@ -928,14 +931,13 @@ impl TypeDb {
             )
         } else {
             format!(
-                "let c = o.ctor().filter(|c| c.tag() == {} && {shape}).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{o:?}}\"));",
-                c.cidx
+                "let c = o.{ctor}.unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{o:?}}\"));"
             )
         };
         let matches = if boxed {
             format!("o.unbox() == Some({})", c.cidx)
         } else {
-            format!("o.ctor().is_some_and(|c| c.tag() == {} && {shape})", c.cidx)
+            format!("o.{ctor}.is_some()")
         };
         let _ = writeln!(
             s,
@@ -971,8 +973,8 @@ impl TypeDb {
             );
             let _ = writeln!(
                 impls,
-                "    fn {}(&self) -> {ret} {{\n        let c = self.obj().ctor().filter(|c| c.tag() == {} && {shape}).unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{:?}}\", self.obj()));\n        {r}\n    }}",
-                f.ident, c.cidx
+                "    fn {}(&self) -> {ret} {{\n        let c = self.obj().{ctor}.unwrap_or_else(|| panic!(\"{rust_name}: not a {rust_name}: {{:?}}\", self.obj()));\n        {r}\n    }}",
+                f.ident
             );
             // spec 016: a functional update the workspace never calls is left out (but for the
             // types lean-derive derives, whose expansions are not in the sources).

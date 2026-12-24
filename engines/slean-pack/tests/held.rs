@@ -113,6 +113,67 @@ fn a_module_is_another_in_the_package_s_pack() {
     let _ = std::fs::remove_dir_all(lib.ancestors().nth(5).unwrap());
 }
 
+/// spec 017 FR79: a search path that many modules are looked for on asks once in which directory a package lies.
+#[test]
+fn a_search_path_asks_once_where_a_package_lies() {
+    use slean_base::sync::Arc;
+    use slean_pack::held::{Found, Is, Now, SearchPath, Unread, View};
+    struct Counted(AtomicU64);
+    impl Counted {
+        fn one(&self) -> Now {
+            self.0.fetch_add(1, Ordering::Relaxed);
+            Now
+        }
+    }
+    impl View for Counted {
+        fn exists(&self, path: &Path) -> bool {
+            self.one().exists(path)
+        }
+        fn is_dir(&self, path: &Path) -> bool {
+            self.one().is_dir(path)
+        }
+        fn is(&self, path: &Path) -> Is {
+            self.one().is(path)
+        }
+        fn pack(&self, path: &Path) -> Result<Arc<Pack>, Unread> {
+            self.one().pack(path)
+        }
+        fn real(&self, path: &Path) -> Option<PathBuf> {
+            self.one().real(path)
+        }
+        fn start(&self, path: &Path) -> Option<Vec<u8>> {
+            self.one().start(path)
+        }
+    }
+    let libs = ["first", "second", "third"].map(library);
+    std::fs::create_dir_all(libs[2].join("P/Q")).unwrap();
+    let olean = |m: &str| libs[2].join("P").join(format!("{m}.olean"));
+    for m in ["A", "B", "Q/C"] {
+        std::fs::write(olean(m), "").unwrap();
+    }
+    let asked = Counted(AtomicU64::new(0));
+    let path = SearchPath::new(&asked, libs.to_vec());
+    let module = |parts: &[&str]| {
+        (
+            path.module(parts).unwrap(),
+            asked.0.swap(0, Ordering::Relaxed),
+        )
+    };
+    let files = |m: &str| Some(Found::Files(olean(m)));
+    let (a, first) = module(&["P", "A"]);
+    assert_eq!(a, files("A"));
+    assert!(first > 3, "three directories: {first}");
+    assert_eq!(module(&["P", "B"]), (files("B"), 1));
+    assert_eq!(module(&["P", "Q", "C"]), (files("Q/C"), 1));
+    // no such package: asked once too
+    assert_eq!(module(&["R", "A"]).0, None);
+    assert_eq!(module(&["R", "B"]), (None, 0));
+    assert_eq!(module(&[]), (None, 0));
+    for lib in &libs {
+        let _ = std::fs::remove_dir_all(lib.ancestors().nth(5).unwrap());
+    }
+}
+
 /// spec 017 FR79, spec 035 FR22: a pack that an install brought holds the modules of several packages, and lies in the
 /// directory of each: there it stands for that one's modules, and for no other's. One that doesn't say whose its modules are
 /// is refused, and so is one in a directory that's no package's. Lean's own library is all of its directory.

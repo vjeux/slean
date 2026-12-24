@@ -164,6 +164,9 @@ fn realize_value_unreachable<T>(line: u32, col: u32) -> MetaResult<T> {
     )
 }
 
+/// How deep a realization may go, whatever `maxRecDepth` says: `Core.Context.maxRecDepth`'s default.
+pub(super) const MAX_REC_DEPTH: u32 = 1000;
+
 /// The Core context `realizeValue` and `realizeConst` hand to their realization:
 /// `{ fileName, fileMap, initHeartbeats }`, every other field at `Core.Context`'s default.
 fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context {
@@ -182,7 +185,7 @@ fn realization_core_context(m: &MetaM<'_>) -> lean_types::lean::core_m::Context 
         file_name,
         file_map,
         opts.clone(),
-        Nat::small(1000),
+        Nat::small(MAX_REC_DEPTH as usize),
         lean_types::init::prelude::Name::anonymous(),
         lean_types::List::nil(),
         init_heartbeats,
@@ -479,60 +482,6 @@ fn realization_context(
     ctx.with_option_flags(crate::env::core_m::option_flags_of_options(opts))
 }
 
-/// `IO.FS.withIsolatedStreams x isolateStderr` at MetaM: stdin from a fresh buffer, stdout (and
-/// stderr when isolated) into another, restored afterwards (in reverse order) whatever `x` does;
-/// the output buffer read as UTF-8.
-fn with_isolated_streams<T>(
-    m: &mut MetaM<'_>,
-    isolate_stderr: bool,
-    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
-) -> MetaResult<(lean_obj::LString, T)> {
-    let buffer = || {
-        lean_obj::Obj::new_ctor(
-            0,
-            [
-                lean_obj::LByteArray::from_slice(&[]).into_obj(),
-                Nat::small(0).into_obj(),
-            ],
-            0,
-        )
-        .finish()
-    };
-    let b_in = slean_init::system::init::system::io::mk_ref(buffer());
-    let b_out = slean_init::system::init::system::io::mk_ref(buffer());
-    let old_in = lean_types::externs::init::system::io::set_stdin(
-        slean_init::system::init::system::io::of_buffer(b_in),
-    );
-    let old_out = lean_types::externs::init::system::io::set_stdout(
-        slean_init::system::init::system::io::of_buffer(b_out.clone()),
-    );
-    let old_err = isolate_stderr.then(|| {
-        lean_types::externs::init::system::io::set_stderr(
-            slean_init::system::init::system::io::of_buffer(b_out.clone()),
-        )
-    });
-    let r = x(m);
-    if let Some(e) = old_err {
-        lean_types::externs::init::system::io::set_stderr(e);
-    }
-    lean_types::externs::init::system::io::set_stdout(old_out);
-    lean_types::externs::init::system::io::set_stdin(old_in);
-    let r = r?;
-    let buf: lean_obj::Obj =
-        lean_types::externs::init::system::st::r_ref_get_(lean_types::init::system::st::Ref::<
-            lean_obj::Obj,
-            lean_obj::Obj,
-        >::cast_ref(&b_out));
-    let data = buf
-        .ctor()
-        .map(|c| c.field(0).clone())
-        .unwrap_or_else(|| unreachable!());
-    let out = slean_init::core_data::init::data::string::basic::string_from_utf8_bang(
-        lean_obj::Value::from_obj(data),
-    );
-    Ok((out, r))
-}
-
 /// `addTraceAsMessages` (at CoreM: it only reads and writes the Core state).
 fn add_trace_as_messages(m: &mut MetaM<'_>) -> MetaResult<()> {
     let act = crate::data::util::trace::add_trace_as_messages(
@@ -625,7 +574,7 @@ pub mod exports {
     /// `realizeValue.realizeAndReport`'s MetaM body: `realize` with isolated streams, caught,
     /// outside the exported view, then `addTraceAsMessages`; the output and the caught result.
     fn realize_value_act(m: &mut MetaM<'_>, realize: Obj, isolate: bool) -> MetaResult<Obj> {
-        let (out, r) = super::with_isolated_streams(m, isolate, |m| {
+        let (out, r) = crate::env::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
             let r = crate::meta::imports::without_exporting(m, |m| {
                 Closure::from_obj(realize)
                     .into_call(m, vec![])
@@ -740,7 +689,7 @@ pub mod exports {
         env0: &lean_types::lean::environment::LeanEnvironment,
         isolate: bool,
     ) -> MetaResult<Obj> {
-        let (out, r) = super::with_isolated_streams(m, isolate, |m| {
+        let (out, r) = crate::env::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
             let r = (|| -> MetaResult<Obj> {
                 let private = crate::core::private_name::is_private_name(const_name);
                 let name_prefix = if private {

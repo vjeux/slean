@@ -851,7 +851,8 @@ fn platform_version_and_io_error_entries_answer() {
             lean_get_windows_local_timezone_id_at(0),
             lean_windows_get_next_transition(name, 0, 0),
         ] {
-            assert!(!lean_io_result_is_ok(r));
+            // (Windows alone has them)
+            assert_eq!(lean_io_result_is_ok(r), cfg!(windows));
             lean_dec(r);
         }
         for o in [name, c, r1, r2] {

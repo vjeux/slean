@@ -150,7 +150,7 @@ pub fn handler_trie_find_q(
         let child = trie
             .children()
             .iter()
-            .find(|p| p.fst().as_str() == s.as_str())?
+            .find(|p| p.fst().as_bytes() == s.as_bytes())?
             .snd()
             .clone();
         let (key2, h) = handler_trie_find_q(&child, &drop_root(key, &root), kind)?;
@@ -199,7 +199,10 @@ pub fn handler_trie_insert(trie: HandlerTrie, h: EvalConfigItemHandler, key: Nam
     let key2 = drop_root(&key, &root);
     let mut children: Vec<lean_types::Prod<LString, HandlerTrie>> =
         trie.children().iter().cloned().collect();
-    if let Some(idx) = children.iter().position(|p| p.fst().as_str() == s.as_str()) {
+    if let Some(idx) = children
+        .iter()
+        .position(|p| p.fst().as_bytes() == s.as_bytes())
+    {
         let (s0, child) = (children[idx].fst().clone(), children[idx].snd().clone());
         children[idx] = lean_types::Prod::new(s0, handler_trie_insert(child, h, key2));
         trie.with_children(LArray::from_vec(children))
@@ -221,7 +224,10 @@ pub fn handler_trie_insert_struct(trie: HandlerTrie, key: Name, st: Name) -> Han
     let key2 = drop_root(&key, &root);
     let mut children: Vec<lean_types::Prod<LString, HandlerTrie>> =
         trie.children().iter().cloned().collect();
-    if let Some(idx) = children.iter().position(|p| p.fst().as_str() == s.as_str()) {
+    if let Some(idx) = children
+        .iter()
+        .position(|p| p.fst().as_bytes() == s.as_bytes())
+    {
         let (s0, child) = (children[idx].fst().clone(), children[idx].snd().clone());
         children[idx] = lean_types::Prod::new(s0, handler_trie_insert_struct(child, key2, st));
         trie.with_children(LArray::from_vec(children))

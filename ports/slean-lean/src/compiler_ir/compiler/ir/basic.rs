@@ -154,7 +154,7 @@ pub fn arg_beq(a: &Arg, b: &Arg) -> bool {
 pub fn lit_val_beq(a: &LitVal, b: &LitVal) -> bool {
     match (a.view(), b.view()) {
         (LitValView::Num { v: x }, LitValView::Num { v: y }) => x == y,
-        (LitValView::Str { v: x }, LitValView::Str { v: y }) => x.as_str() == y.as_str(),
+        (LitValView::Str { v: x }, LitValView::Str { v: y }) => x.as_bytes() == y.as_bytes(),
         _ => false,
     }
 }

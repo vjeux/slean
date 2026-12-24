@@ -5,6 +5,8 @@ use super::compare::Verdict;
 use super::modules::Modules;
 use super::prepare::{LakeProbes, Prepared, ProbeRun, SideRun};
 use serde::{Deserialize, Serialize};
+use slean_oracle::machine::{busy_beside, cpus};
+use slean_oracle::process::Usage;
 
 /// A run with more major page faults than this is not selected for timing (spec 004 DEC-9).
 pub const MAJOR_FAULTS_LIMIT: u64 = 100;
@@ -60,17 +62,21 @@ pub const RSS_OUTLIER: f64 = 1.25;
 const TIMES: f64 = 2.0;
 const TIMES_FROM: f64 = 2.0;
 
-/// The run of `runs` that counts for timing (FR6, spec 004 FR38–FR39): the fastest without
-/// major faults, else the fastest.
+/// The run of `runs` that counts for timing (FR6, spec 004 FR7, FR38–FR39): the fastest without major faults and with nothing
+/// else that kept the machine busy, else the fastest without major faults, else the fastest.
 pub fn best(runs: &[SideRun]) -> Option<&SideRun> {
-    let clean = runs
-        .iter()
-        .filter(|r| r.usage.major_faults <= MAJOR_FAULTS_LIMIT)
-        .min_by(|a, b| a.usage.wall_s.total_cmp(&b.usage.wall_s));
-    clean.or_else(|| {
-        runs.iter()
-            .min_by(|a, b| a.usage.wall_s.total_cmp(&b.usage.wall_s))
-    })
+    let fastest = |of: fn(&Usage) -> bool| {
+        let runs = runs.iter().filter(|r| of(&r.usage));
+        runs.min_by(|a, b| a.usage.wall_s.total_cmp(&b.usage.wall_s))
+    };
+    fastest(|u| u.major_faults <= MAJOR_FAULTS_LIMIT && quiet(u))
+        .or_else(|| fastest(|u| u.major_faults <= MAJOR_FAULTS_LIMIT))
+        .or_else(|| fastest(|_| true))
+}
+
+/// Whether nothing else kept the machine busy beside a run (spec 004 FR7).
+fn quiet(u: &Usage) -> bool {
+    busy_beside(u.others).is_none()
 }
 
 impl PackageResult {
@@ -111,14 +117,35 @@ impl PackageResult {
             .collect()
     }
 
+    /// The builds of either side beside which something else kept the machine busy (spec 004 FR7).
+    pub fn beside(&self) -> Vec<String> {
+        let of = |side: &str, runs: &[SideRun]| {
+            let said = runs.iter().enumerate().filter_map(|(i, r)| {
+                let said = busy_beside(r.usage.others)?;
+                Some(format!(
+                    "{}, {side}'s build {}: {said}",
+                    self.label(),
+                    i + 1
+                ))
+            });
+            said.collect::<Vec<_>>()
+        };
+        [
+            of("the reference", &self.reference),
+            of("slean", &self.slean),
+        ]
+        .concat()
+    }
+
     /// The reference's best wall time over slean's (above 1: slean is faster), only for a
-    /// package whose builds agree (FR6).
+    /// package whose builds agree (FR6), and where both ran on a machine that did nothing else (spec 004 FR7).
     pub fn speedup(&self) -> Option<f64> {
         if !self.verdict.agrees() {
             return None;
         }
         let (r, s) = (best(&self.reference)?, best(&self.slean)?);
-        (s.usage.wall_s > 0.0).then(|| r.usage.wall_s / s.usage.wall_s)
+        let measured = quiet(&r.usage) && quiet(&s.usage);
+        (measured && s.usage.wall_s > 0.0).then(|| r.usage.wall_s / s.usage.wall_s)
     }
 
     /// The reference's fastest no-op rebuild over slean's (FR9), for an agreeing package.
@@ -129,7 +156,7 @@ impl PackageResult {
         let fastest = |runs: &[SideRun]| {
             runs.iter()
                 .filter_map(|r| r.noop.as_ref())
-                .filter(|n| n.exit == slean_oracle::process::Exit::Code(0))
+                .filter(|n| n.exit == slean_oracle::process::Exit::Code(0) && quiet(&n.usage))
                 .map(|n| n.usage.wall_s)
                 .min_by(|a, b| a.total_cmp(b))
         };
@@ -147,7 +174,7 @@ impl PackageResult {
             runs.iter()
                 .filter_map(|r| r.probes.as_ref())
                 .map(probe)
-                .filter(|p| p.exit == slean_oracle::process::Exit::Code(0))
+                .filter(|p| p.exit == slean_oracle::process::Exit::Code(0) && quiet(&p.usage))
                 .map(|p| p.usage.wall_s)
                 .min_by(|a, b| a.total_cmp(b))
         };
@@ -278,7 +305,7 @@ impl Report {
         if self.out_of_the_box {
             s.push_str("Out of the box (spec 040 FR78): slean ran with its own defaults (no SLEAN_* settings: native `.slean` files, the CDN and the proof-term cache as shipped), so its outputs are its own; each verdict says whether **Lean's results match** (exit status, failing targets, every module's messages, and every module the reference built was built on slean).\n\n");
         }
-        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | modules same/different/not built | ref wall | slean wall | speedup | ref CPU÷wall | slean CPU÷wall | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | setup-file ref/slean | edit ref/slean |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | modules same/different/not built | ref wall | slean wall | other CPUs busy ref/slean | speedup | ref CPU÷wall | slean CPU÷wall | ref RSS GB | slean RSS GB | ref no-op | slean no-op | no-op speedup | ref Ginstr | slean Ginstr | setup-file ref/slean | edit ref/slean |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
         let mut speedups = vec![];
         let mut pars: Vec<(f64, f64)> = vec![];
@@ -358,7 +385,7 @@ impl Report {
                 edit_speedups.push(x);
             }
             s.push_str(&format!(
-                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 p.label(),
                 p.category,
                 p.verdict.as_str(),
@@ -373,6 +400,12 @@ impl Report {
                     .unwrap_or_else(|| "-".into()),
                 sl.map(|r| secs(r.usage.wall_s))
                     .unwrap_or_else(|| "-".into()),
+                [r, sl]
+                    .map(|r| match r.and_then(|r| r.usage.others) {
+                        Some(others) => format!("{:.1}", others.busy),
+                        None => "-".into(),
+                    })
+                    .join(" / "),
                 speedup
                     .map(|x| format!("{x:.2}x"))
                     .unwrap_or_else(|| "-".into()),
@@ -402,6 +435,13 @@ impl Report {
             s.push_str(&format!(
                 "\nMore than twice stock Lean's time (spec 040 FR104) in {label}: {}\n",
                 slow.join("; ")
+            ));
+        }
+        let beside: Vec<String> = self.packages.iter().flat_map(|p| p.beside()).collect();
+        if !beside.is_empty() {
+            s.push_str(&format!(
+                "\n**These times are no measurement** (spec 004 FR7), and no speedup below that has them in it: {}\n",
+                beside.join("; ")
             ));
         }
         s.push_str("\nVerdicts: ");
@@ -471,7 +511,11 @@ impl Report {
             .collect();
         if outliers.is_empty() {
             if !rss.is_empty() || !speedups.is_empty() {
-                s.push_str(&format!("\nPerformance outliers: none (every agreeing package is at least as fast as the reference and within {RSS_OUTLIER}x its peak RSS).\n"));
+                let of = match beside.is_empty() {
+                    true => "every agreeing package",
+                    false => "every agreeing package whose times are a measurement",
+                };
+                s.push_str(&format!("\nPerformance outliers: none ({of} is at least as fast as the reference and within {RSS_OUTLIER}x its peak RSS).\n"));
             }
         } else {
             s.push_str(&format!(
@@ -609,16 +653,14 @@ pub fn machine() -> String {
         })
         .unwrap_or_else(|| "unknown CPU".into());
     let mem_gb = slean_base::mem::total() >> 30;
-    format!(
-        "{model}, {} logical CPUs, {mem_gb} GB",
-        slean_oracle::machine::cpus()
-    )
+    format!("{model}, {} logical CPUs, {mem_gb} GB", cpus())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::corpus::compare::NormalizedLog;
+    use slean_oracle::machine::Others;
     use slean_oracle::process::{Exit, Usage};
 
     fn run(wall: f64, faults: u64) -> SideRun {
@@ -633,6 +675,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                others: None,
                 pss_anon_kb: None,
             },
             log: NormalizedLog::default(),
@@ -677,6 +720,43 @@ mod tests {
             "the package: 17.0s against stock Lean's 8.0s",
         ];
         assert_eq!(p.too_slow(), want);
+    }
+
+    /// spec 004 FR7: a report says of each build beside which something else kept the machine busy, and says nothing where nothing did.
+    #[test]
+    fn a_build_beside_other_work_says_so() {
+        let beside = |busy: Option<f64>| {
+            let mut r = run(8.0, 0);
+            r.usage.others = busy.map(|busy| Others { busy, of: 176 });
+            r
+        };
+        let mut p: PackageResult = serde_json::from_value(serde_json::json!({
+            "name": "a/b", "rev": "0", "verdict": "lean-match",
+        }))
+        .unwrap();
+        (p.reference, p.slean) = (vec![beside(Some(0.3))], vec![beside(None)]);
+        assert!(p.beside().is_empty(), "{:?}", p.beside());
+        assert_eq!(p.speedup(), Some(1.0));
+        // A second build, faster and beside other work: it's named, and the first one counts.
+        let mut second = beside(Some(170.0));
+        second.usage.wall_s = 2.0;
+        p.slean.push(second.clone());
+        let said = p.beside();
+        assert_eq!(said.len(), 1);
+        assert_eq!(p.speedup(), Some(1.0));
+        // Where there's no other build, its time is still what `too_slow` goes by, and no speedup is made of it.
+        p.slean = vec![second];
+        assert_eq!(best(&p.slean).unwrap().usage.wall_s, 2.0);
+        assert_eq!(p.speedup(), None);
+        p.slean[0].usage.wall_s = 17.0;
+        assert_eq!(
+            p.too_slow(),
+            ["the package: 17.0s against stock Lean's 8.0s"]
+        );
+        assert!(
+            said[0].contains("slean's build 2: something else kept"),
+            "{said:?}"
+        );
     }
 
     /// spec 040 FR69: the fastest run without major faults counts, and a speedup is reported only
@@ -1037,6 +1117,7 @@ mod noop_tests {
             instructions: None,
             cycles: None,
             load1: None,
+            others: None,
             pss_anon_kb: None,
         }
     }

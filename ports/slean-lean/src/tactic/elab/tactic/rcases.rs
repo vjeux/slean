@@ -137,9 +137,8 @@ fn with_synthesize_term<R>(
         )?;
         Ok(a)
     });
-    let mut all: Vec<MVarId> = t.pending_mvars().iter().cloned().collect();
-    all.extend(saved.iter().cloned());
-    t.set_pending_mvars(List::from_vec(all));
+    let now = t.pending_mvars().iter().cloned().collect();
+    t.set_pending_mvars(List::from_vec_onto(now, saved));
     r
 }
 

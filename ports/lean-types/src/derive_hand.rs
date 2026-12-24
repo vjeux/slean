@@ -375,7 +375,7 @@ fn struct_eq(a: &Syntax, b: &Syntax) -> bool {
                 && a1.iter().zip(a2.iter()).all(|(x, y)| struct_eq(x, y))
         }
         (SyntaxView::Atom { val: v1, .. }, SyntaxView::Atom { val: v2, .. }) => {
-            v1.as_str() == v2.as_str()
+            v1.as_bytes() == v2.as_bytes()
         }
         (
             SyntaxView::Ident {
@@ -891,7 +891,7 @@ impl BEq for Json {
             (JsonView::Null, JsonView::Null) => true,
             (JsonView::Bool { b: x }, JsonView::Bool { b: y }) => x == y,
             (JsonView::Num { n: x }, JsonView::Num { n: y }) => BEq::beq(x, y),
-            (JsonView::Str { s: x }, JsonView::Str { s: y }) => x.as_str() == y.as_str(),
+            (JsonView::Str { s: x }, JsonView::Str { s: y }) => x.as_bytes() == y.as_bytes(),
             (JsonView::Arr { elems: x }, JsonView::Arr { elems: y }) => {
                 x.len() == y.len() && x.iter().zip(y.iter()).all(|(p, q)| BEq::beq(p, q))
             }
@@ -1202,15 +1202,19 @@ impl Hashable for crate::lean::expr::Literal {
     }
 }
 
+/// `Key.hash (.const n arity)` (Lean/Meta/DiscrTree/Types.lean), by `n`'s hash.
+pub fn const_key_hash(n: u64, arity: u64) -> u64 {
+    use crate::hash_eq::mix_hash;
+    mix_hash(5237, mix_hash(n, arity))
+}
+
 /// `instance : Hashable Key := ⟨Key.hash⟩` (Lean/Meta/DiscrTree/Types.lean).
 impl Hashable for crate::lean::meta::discr_tree::types::Key {
     fn hash(&self) -> u64 {
         use crate::hash_eq::mix_hash;
         use crate::lean::meta::discr_tree::types::KeyView;
         match self.view() {
-            KeyView::Const { a0, a1 } => {
-                mix_hash(5237, mix_hash(Hashable::hash(a0), Hashable::hash(a1)))
-            }
+            KeyView::Const { a0, a1 } => const_key_hash(Hashable::hash(a0), Hashable::hash(a1)),
             KeyView::Fvar { a0, a1 } => {
                 mix_hash(3541, mix_hash(Hashable::hash(a0), Hashable::hash(a1)))
             }

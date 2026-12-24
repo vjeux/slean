@@ -1127,14 +1127,9 @@ fn name_obj_is<V: View>(mut o: V, n: &Name) -> bool {
         if o.is_scalar() {
             return false;
         }
-        let (Ok(tag), Ok(v)) = (o.tag(), o.field(1)) else {
-            return false;
-        };
-        let same = match (tag, c) {
-            (1, Comp::Str(s)) => v.str_eq(s),
-            (2, Comp::Num(k)) if v.is_scalar() => v.unbox() as u64 == *k,
-            (2, Comp::Num(k)) => v.mpz_limbs().is_ok_and(|l| l == [*k]),
-            (2, Comp::Long(k)) => !v.is_scalar() && v.mpz_limbs().is_ok_and(|l| l == k.limbs()),
+        let same = match (o.tag(), c) {
+            (Ok(1), Comp::Str(s)) => o.field(1).is_ok_and(|v| v.str_eq(s)),
+            (Ok(2), Comp::Num(_) | Comp::Long(_)) => o.last_part().is_ok_and(|v| v == *c),
             _ => false,
         };
         if !same {

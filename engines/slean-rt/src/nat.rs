@@ -8,7 +8,7 @@
 use lean_obj::{Int, Nat, Value};
 use slean_base::mag::{
     add_mag_into, and_mag, bit_length, cmp_mag, divrem_mag, gcd_mag, gcd_words, mul_mag_into,
-    or_mag, pow_mag, shl_mag, shr_mag, sub_mag_into, xor_mag,
+    or_mag, pow_mag, shl_mag, shr_mag, sub_mag, sub_mag_into, xor_mag,
 };
 use slean_base::number::{Integer, Natural};
 use slean_rt_core::nat::mpz_len;
@@ -67,6 +67,69 @@ fn of(m: &[u64]) -> Nat {
     Nat::from_limbs(m)
 }
 
+/// spec 010 FR87: `n` with its sign. (`unsafe` code can cast an `Int` to `Nat`, or `@[extern]` name a function that gives one.)
+fn signed(n: &Nat) -> Integer {
+    Integer::new(n.is_below_zero(), Natural::from(n))
+}
+
+/// spec 010 FR87: what `f` makes of two numbers of which one is below zero, by their signs, as GMP does in Lean's runtime.
+/// `None` for two that aren't, which each function below computes by their digits.
+fn by_signs(a: &Nat, b: &Nat, f: impl FnOnce(&Integer, &Integer) -> Integer) -> Option<Nat> {
+    let below = a.is_below_zero() || b.is_below_zero();
+    below.then(|| Nat::with_sign(&f(&signed(a), &signed(b))))
+}
+
+/// `n` as an object, a small one too, where Lean's runtime doesn't look how large the result is (`mpz_to_nat_core`): a sum
+/// with an object is one, and so is a product of two. Compiled code takes a sum for a small number only if what was added up
+/// is (spec 015 FR46). (An `Int` from 2^31 on is an object, which `unsafe` code can cast to `Nat`.)
+fn object(n: Nat) -> Nat {
+    if boxed(&n) {
+        return Nat::object_of(&signed(&n));
+    }
+    n
+}
+
+/// The number with the magnitude `m` and the sign of `a`, or none if `odd` is false (an even power's).
+fn as_signed(a: &Nat, m: Vec<u64>, odd: bool) -> Nat {
+    if odd && a.is_below_zero() {
+        return Nat::with_sign(&Integer::new(true, Natural::from_limbs(m)));
+    }
+    of(&m)
+}
+
+/// `f` of the bits of `a` and `b` in two's complement, endless to the left, as GMP has numbers below zero (`mpz_and` and
+/// the like).
+fn bitwise(a: &Integer, b: &Integer, f: impl Fn(u64, u64) -> u64) -> Integer {
+    let words = |i: &Integer| {
+        let limbs = i.magnitude().limbs();
+        match i.is_below_zero() {
+            // (`!(|i| - 1)`)
+            true => sub_mag(limbs, &[1]),
+            false => limbs.to_vec(),
+        }
+    };
+    let ((x, y), n) = ((words(a), words(b)), a.magnitude().limbs().len());
+    let word = |w: &[u64], below: bool, i: usize| {
+        let w = w.get(i).copied().unwrap_or(0);
+        if below { !w } else { w }
+    };
+    let n = n.max(b.magnitude().limbs().len());
+    let at = |i| {
+        f(
+            word(&x, a.is_below_zero(), i),
+            word(&y, b.is_below_zero(), i),
+        )
+    };
+    // (past all words each of the two has one bit for ever)
+    let below = at(n) != 0;
+    let words = (0..n).map(|i| if below { !at(i) } else { at(i) });
+    let m = Natural::from_limbs(words.collect());
+    match below {
+        true => Integer::new(true, m + Natural::from(1u64)),
+        false => m.into(),
+    }
+}
+
 /// Stops the process when a result of at least `bits` bits has more words than a number may have
 /// ([`mpz_len`]), before computing it: GMP refuses the room such a result asks for, where computing
 /// it first could take days, and more memory than the machine has.
@@ -76,14 +139,22 @@ fn check_bits(bits: usize) {
 
 /// `n + 1` for a big `n` (`lean_nat_big_succ`).
 pub fn big_succ(a: &Nat) -> Nat {
+    if a.is_below_zero() {
+        return big_add(a, &Nat::small(1));
+    }
     let x = mag(a);
-    build(x.len() + 1, |o| add_mag_into(&x, &[1], o))
+    object(build(x.len() + 1, |o| add_mag_into(&x, &[1], o)))
 }
 
 /// `a + b` (`lean_nat_big_add`).
 pub fn big_add(a: &Nat, b: &Nat) -> Nat {
     let (x, y) = (mag(a), mag(b));
-    build(x.len().max(y.len()) + 1, |o| add_mag_into(&x, &y, o))
+    let sum = by_signs(a, b, |a, b| a + b)
+        .unwrap_or_else(|| build(x.len().max(y.len()) + 1, |o| add_mag_into(&x, &y, o)));
+    match boxed(a) && boxed(b) {
+        true => sum,
+        false => object(sum),
+    }
 }
 
 /// `a - b`, truncated at 0 (`lean_nat_big_sub`). As Lean, a boxed number is below any big one;
@@ -93,21 +164,36 @@ pub fn big_sub(a: &Nat, b: &Nat) -> Nat {
         return Nat::small(0);
     }
     let (x, y) = (mag(a), mag(b));
-    if cmp_mag(&x, &y) == Ordering::Less {
-        Nat::small(0)
-    } else {
-        build(x.len(), |o| sub_mag_into(&x, &y, o))
+    if !a.is_below_zero() && !b.is_below_zero() {
+        if cmp_mag(&x, &y) != Ordering::Less {
+            return build(x.len(), |o| sub_mag_into(&x, &y, o));
+        }
+        if !boxed(b) {
+            return Nat::small(0);
+        }
+    }
+    let (i, j) = (signed(a), signed(b));
+    match !boxed(b) && i < j {
+        true => Nat::small(0),
+        false => Nat::with_sign(&(i - j)),
     }
 }
 
 /// `a * b` (`lean_nat_big_mul`).
 pub fn big_mul(a: &Nat, b: &Nat) -> Nat {
     let (x, y) = (mag(a), mag(b));
-    if x.is_empty() || y.is_empty() {
-        return Nat::small(0);
+    let product = || {
+        if x.is_empty() || y.is_empty() {
+            return Nat::small(0);
+        }
+        check_bits(bit_length(&x) + bit_length(&y) - 1);
+        by_signs(a, b, |a, b| a * b)
+            .unwrap_or_else(|| build(x.len() + y.len(), |o| mul_mag_into(&x, &y, o)))
+    };
+    match boxed(a) || boxed(b) {
+        true => product(),
+        false => object(product()),
     }
-    check_bits(bit_length(&x) + bit_length(&y) - 1);
-    build(x.len() + y.len(), |o| mul_mag_into(&x, &y, o))
 }
 
 /// `a * b` for two `usize`s whose product overflows a boxed number (`lean_nat_overflow_mul`).
@@ -116,10 +202,13 @@ pub fn overflow_mul(a: usize, b: usize) -> Nat {
     of(&[p as u64, (p >> 64) as u64])
 }
 
-/// `a / b`, 0 for `b = 0` (`lean_nat_big_div`).
+/// `a / b`, 0 for `b = 0` (`lean_nat_big_div`). As Lean, a boxed number is below any big one.
 pub fn big_div(a: &Nat, b: &Nat) -> Nat {
-    if b.to_small() == Some(0) {
+    if boxed(a) && !boxed(b) || mag(b).is_empty() {
         return Nat::small(0);
+    }
+    if let Some(n) = by_signs(a, b, |a, b| a.tdiv_tmod(b).0) {
+        return n;
     }
     let (x, y) = (mag(a), mag(b));
     if cmp_mag(&x, &y) == Ordering::Less {
@@ -130,8 +219,11 @@ pub fn big_div(a: &Nat, b: &Nat) -> Nat {
 
 /// `a % b`, `a` for `b = 0` (`lean_nat_big_mod`).
 pub fn big_mod(a: &Nat, b: &Nat) -> Nat {
-    if boxed(a) || b.to_small() == Some(0) {
+    if boxed(a) || mag(b).is_empty() {
         return a.clone();
+    }
+    if let Some(n) = by_signs(a, b, |a, b| a.tdiv_tmod(b).1) {
+        return n;
     }
     let (x, y) = (mag(a), mag(b));
     if cmp_mag(&x, &y) == Ordering::Less {
@@ -181,17 +273,20 @@ fn cmp_big(a: &Nat, b: &Nat) -> Ordering {
 
 /// `a &&& b` (`lean_nat_big_land`).
 pub fn big_land(a: &Nat, b: &Nat) -> Nat {
-    of(&and_mag(&mag(a), &mag(b)))
+    by_signs(a, b, |a, b| bitwise(a, b, |x, y| x & y))
+        .unwrap_or_else(|| of(&and_mag(&mag(a), &mag(b))))
 }
 
 /// `a ||| b` (`lean_nat_big_lor`).
 pub fn big_lor(a: &Nat, b: &Nat) -> Nat {
-    of(&or_mag(&mag(a), &mag(b)))
+    by_signs(a, b, |a, b| bitwise(a, b, |x, y| x | y))
+        .unwrap_or_else(|| of(&or_mag(&mag(a), &mag(b))))
 }
 
 /// `a ^^^ b` (`lean_nat_big_xor`).
 pub fn big_xor(a: &Nat, b: &Nat) -> Nat {
-    of(&xor_mag(&mag(a), &mag(b)))
+    by_signs(a, b, |a, b| bitwise(a, b, |x, y| x ^ y))
+        .unwrap_or_else(|| of(&xor_mag(&mag(a), &mag(b))))
 }
 
 /// `a <<< b` (`lean_nat_shiftl`): an exponent above `u32::MAX` aborts, as in Lean.
@@ -203,7 +298,7 @@ pub fn shiftl(a: &Nat, b: &Nat) -> Nat {
         Some(s) if s <= u32::MAX as usize => {
             let m = mag(a);
             check_bits(bit_length(&m) + s);
-            of(&shl_mag(&m, s))
+            as_signed(a, shl_mag(&m, s), true)
         }
         _ => slean_rt_core::object::internal_panic(b"Nat.shiftl exponent is too big"),
     }
@@ -216,12 +311,12 @@ pub fn big_shiftr(a: &Nat, b: &Nat) -> Nat {
     };
     let m = mag(a);
     if s > u32::MAX as usize {
-        if bit_length(&m).saturating_sub(1) >= s {
+        if !a.is_below_zero() && bit_length(&m).saturating_sub(1) >= s {
             slean_rt_core::object::internal_panic(b"Nat.shiftr exponent is too big");
         }
         return Nat::small(0);
     }
-    of(&shr_mag(&m, s))
+    as_signed(a, shr_mag(&m, s), true)
 }
 
 /// `a ^ b` (`lean_nat_pow`): an exponent above `u32::MAX` aborts unless `a` is 0 or 1.
@@ -252,7 +347,7 @@ pub fn pow(a: &Nat, b: &Nat) -> Nat {
     }
     // `m` is at least 2^(bits - 1), so its power at least 2^((bits - 1) · e)
     check_bits((bit_length(&m) - 1).saturating_mul(e).saturating_add(1));
-    of(&pow_mag(&m, e))
+    as_signed(a, pow_mag(&m, e), e % 2 == 1)
 }
 
 /// `Nat.powMod b e m` (`lean_nat_powmod`): `b ^ e` for `m = 0`.
@@ -260,8 +355,13 @@ pub fn powmod(b: &Nat, e: &Nat, m: &Nat) -> Nat {
     if m.to_small() == Some(0) {
         return pow(b, e);
     }
+    let below = b.is_below_zero();
     let [b, e, m] = [b, e, m].map(Natural::from);
-    Nat::from(&b.pow_mod(&e, &m))
+    let r = b.pow_mod(&e, &m);
+    match below && e.bit(0) && !r.is_zero() {
+        true => Nat::from(&Natural::from_limbs(sub_mag(m.limbs(), r.limbs()))),
+        false => Nat::from(&r),
+    }
 }
 
 /// `Nat.gcd a b` (`lean_nat_gcd`).
@@ -277,7 +377,9 @@ pub fn log2(a: &Nat) -> Nat {
     match a.to_small() {
         Some(0) => Nat::small(0),
         Some(n) => Nat::small((usize::BITS - 1 - n.leading_zeros()) as usize),
-        None => Nat::small(bit_length(&mag(a)) - 1),
+        // (GMP's of a number below zero, which has none)
+        None if a.is_below_zero() => Nat::small(0),
+        None => Nat::small(bit_length(&mag(a)).saturating_sub(1)),
     }
 }
 

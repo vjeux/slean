@@ -284,6 +284,9 @@ impl Item {
     }
 }
 
+/// What is said of a test that ended with an error of its own, where nothing that it printed is compared.
+pub const TEST_FAILS: &str = "the test fails";
+
 /// Why a test that never ran slean is declined: what it says shows nothing of slean.
 pub const NOT_RUN: &str = "slean was not run by this test";
 
@@ -339,6 +342,30 @@ pub struct ItemResult {
     pub reference_usage: Option<Usage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slean_usage: Option<Usage>,
+    /// Of an item that is a module, the theorems with another proof than the reference's: no difference (spec 001
+    /// DEC-7), but said (spec 040 FR58).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub other_proofs: Vec<String>,
+}
+
+impl ItemResult {
+    /// The result of `item` in `mode` before anything has run.
+    pub fn new(id: &str, mode: Mode) -> ItemResult {
+        ItemResult {
+            id: id.into(),
+            mode,
+            status: Status::NotRun,
+            detail: String::new(),
+            explained: None,
+            decline_reason: None,
+            reference_ok: None,
+            reference_detail: String::new(),
+            reference_verdict: None,
+            reference_usage: None,
+            slean_usage: None,
+            other_proofs: vec![],
+        }
+    }
 }
 
 /// What every check needs.
@@ -628,19 +655,7 @@ fn leanchecker_outcomes_match(
 }
 
 fn check_olean_kernel(ctx: &Ctx, item: &Item, t: &OleanCheckTask) -> Result<ItemResult, String> {
-    let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Kernel,
-        status: Status::NotRun,
-        detail: String::new(),
-        explained: None,
-        decline_reason: None,
-        reference_ok: None,
-        reference_detail: String::new(),
-        reference_verdict: None,
-        reference_usage: None,
-        slean_usage: None,
-    };
+    let mut res = ItemResult::new(&item.id, Mode::Kernel);
     let mut k = KeyBuilder::new("olean-check");
     k.str(&t.root).str(&t.version).u64(t.timeout.as_secs());
     for p in &t.search {
@@ -724,19 +739,7 @@ pub fn slean_from_export(ctx: &Ctx, sl: &Slean, export: &Path) -> Spec {
 
 fn check_kernel(ctx: &Ctx, item: &Item, t: &KernelTask) -> Result<ItemResult, String> {
     let export_hash = ctx.file_hash(&t.export)?;
-    let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Kernel,
-        status: Status::NotRun,
-        detail: String::new(),
-        explained: None,
-        decline_reason: None,
-        reference_ok: None,
-        reference_detail: String::new(),
-        reference_verdict: None,
-        reference_usage: None,
-        slean_usage: None,
-    };
+    let mut res = ItemResult::new(&item.id, Mode::Kernel);
     if ctx.reference_kernel {
         let key = KeyBuilder::new("leanchecker")
             .hash(ctx.reference_id)
@@ -1088,7 +1091,7 @@ pub fn artifact_differences_with(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: Option<&Path>,
-    open: &dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> crate::olean_store::ModuleVerdict,
+    open: crate::olean_store::Compare<'_>,
 ) -> Differences {
     use crate::olean_store::Verdict;
     let verdicts = store
@@ -1102,7 +1105,7 @@ pub fn artifact_differences_with(
     let mut explained: Vec<String> = verdicts
         .iter()
         .filter_map(|(m, v)| match v {
-            Verdict::Explained(why) => Some(format!("{m}: {why}")),
+            Verdict::Equivalent(same) => Some(format!("{m}: {}", same.explained.as_ref()?)),
             _ => None,
         })
         .collect();
@@ -1127,7 +1130,7 @@ pub fn artifact_differences_with(
             None => out.push(format!("{p}: written by the reference only")),
             Some(s) if s != h => {
                 match crate::olean_store::module_of(p).and_then(|m| verdicts.get(m)) {
-                    Some(Verdict::Equivalent | Verdict::Explained(_)) => {}
+                    Some(Verdict::Equivalent(_)) => {}
                     Some(Verdict::Different(why)) => out.push(format!(
                         "{p}: bytes differ, and the module is not the reference's: {why}"
                     )),
@@ -1174,8 +1177,8 @@ fn renamed_parts(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: &Path,
-    open: &dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> crate::olean_store::ModuleVerdict,
-) -> Vec<(String, String, crate::olean_store::ModuleVerdict)> {
+    open: crate::olean_store::Compare<'_>,
+) -> Vec<(String, String, Result<Option<String>, String>)> {
     const OLEAN: &[Part] = &Part::DATA;
     const IR: &[Part] = &Part::CODE;
     // The kind of a part: its chain, and its place there.
@@ -1210,7 +1213,7 @@ fn renamed_parts(
             continue;
         };
         let verdict = if chain == OLEAN {
-            open(&rc, &sc)
+            open(&rc, &sc).map(|same| same.explained)
         } else {
             let read = |files: &[(Part, PathBuf)]| -> Result<slean_ir::load::ModuleIr, String> {
                 let paths: Vec<&PathBuf> = files.iter().map(|(_, f)| f).collect();
@@ -2026,17 +2029,9 @@ fn check_script(
 ) -> Result<ItemResult, String> {
     let r = run_script(ctx, reference, item, t, src_tree)?;
     let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Elab,
-        status: Status::NotRun,
-        detail: String::new(),
-        explained: None,
-        decline_reason: None,
         reference_ok: Some(r.exit == Exit::Code(0)),
-        reference_detail: String::new(),
-        reference_verdict: None,
         reference_usage: Some(r.usage),
-        slean_usage: None,
+        ..ItemResult::new(&item.id, Mode::Elab)
     };
     if r.exit != Exit::Code(0) {
         res.reference_detail = format!(
@@ -2163,7 +2158,7 @@ fn check_script(
                         "output differs from the reference's (- reference, + slean):\n{diff}"
                     ),
                     _ => format!(
-                        "the test fails ({}): {}",
+                        "{TEST_FAILS} ({}): {}",
                         s.exit,
                         slean::truncate(s.log.trim(), 1500)
                     ),
@@ -2189,17 +2184,8 @@ struct DeclsRun {
 
 fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, String> {
     let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Decls,
-        status: Status::NotRun,
-        detail: String::new(),
-        explained: None,
-        decline_reason: None,
         reference_ok: Some(true),
-        reference_detail: String::new(),
-        reference_verdict: None,
-        reference_usage: None,
-        slean_usage: None,
+        ..ItemResult::new(&item.id, Mode::Decls)
     };
     let Some(sl) = &ctx.slean else {
         return Ok(res);
@@ -2708,17 +2694,9 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
         .collect();
     let ref_ok = r.setup_error.is_none() && r.exit == Exit::Code(0) && missing.is_empty();
     let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Elab,
-        status: Status::NotRun,
-        detail: String::new(),
-        explained: None,
-        decline_reason: None,
         reference_ok: Some(ref_ok),
-        reference_detail: String::new(),
-        reference_verdict: None,
         reference_usage: Some(r.usage),
-        slean_usage: None,
+        ..ItemResult::new(&item.id, Mode::Elab)
     };
     if !ref_ok {
         res.reference_detail = match &r.setup_error {
@@ -2840,17 +2818,8 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
 
 fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, String> {
     let mut res = ItemResult {
-        id: item.id.clone(),
-        mode: Mode::Oleans,
-        status: Status::NotRun,
-        detail: String::new(),
-        explained: None,
-        decline_reason: None,
         reference_ok: Some(true),
-        reference_detail: String::new(),
-        reference_verdict: None,
-        reference_usage: None,
-        slean_usage: None,
+        ..ItemResult::new(&item.id, Mode::Oleans)
     };
     let Some(sl) = &ctx.slean else {
         return Ok(res);
@@ -2886,6 +2855,7 @@ fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, St
         instructions: None,
         cycles: None,
         load1: None,
+        others: None,
         pss_anon_kb: None,
     };
     let run = match built {
@@ -2974,17 +2944,9 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
         Task::Heartbeats(t) => crate::corpora::heartbeats::check(ctx, item, t),
     };
     r.unwrap_or_else(|e| ItemResult {
-        id: item.id.clone(),
-        mode: item.mode(),
         status: Status::Error,
         detail: format!("oracle error: {e}"),
-        explained: None,
-        decline_reason: None,
-        reference_ok: None,
-        reference_detail: String::new(),
-        reference_verdict: None,
-        reference_usage: None,
-        slean_usage: None,
+        ..ItemResult::new(&item.id, item.mode())
     })
 }
 
@@ -3184,6 +3146,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: Some(load1),
+                others: None,
                 pss_anon_kb: None,
             },
             produced: Some("error: The SAT solver timed out".into()),
@@ -3210,6 +3173,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                others: None,
                 pss_anon_kb: None,
             },
             produced: produced.map(String::from),
@@ -3298,7 +3262,7 @@ mod tests {
         assert_eq!(got["lib/lean/A/B.olean"], crate::hash::bytes(b"o").hex());
         assert!(got["lib/lean/A/C.slean"].starts_with(UNREADABLE));
         let parts = [("lib/lean/A/C.olean".to_string(), "a hash".to_string())].into();
-        let said = artifact_differences_with(&parts, &got, None, &|_, _| Ok(None));
+        let said = artifact_differences_with(&parts, &got, None, &|_, _| Ok(Default::default()));
         assert!(
             said.differ[0].starts_with("lib/lean/A/C.slean: unreadable"),
             "{said:?}"
@@ -3353,6 +3317,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                others: None,
                 pss_anon_kb: None,
             },
             produced: Some("out".to_string()),
@@ -3398,6 +3363,7 @@ mod tests {
                 instructions: None,
                 cycles: None,
                 load1: None,
+                others: None,
                 pss_anon_kb: None,
             },
             produced: Some(String::new()),
@@ -3614,7 +3580,7 @@ mod tests {
             seen.lock()
                 .unwrap()
                 .push((a.iter().map(|p| p.0).collect::<Vec<_>>(), b.len()));
-            Ok(None)
+            Ok(Default::default())
         };
         assert!(
             artifact_differences_with(&r, &s, Some(&store), &same)

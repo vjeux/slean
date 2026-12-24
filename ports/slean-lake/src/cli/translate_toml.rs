@@ -230,7 +230,7 @@ pub fn dependency_to_toml(dep: Obj, t: Obj) -> Obj {
             });
             match git_rev {
                 Some(g) if src.is_some() => {
-                    if LString::cast_ref(&g).as_str() != rev.as_str() {
+                    if LString::cast_ref(&g).as_bytes() != rev.as_bytes() {
                         t = insert(
                             t,
                             name!("version"),

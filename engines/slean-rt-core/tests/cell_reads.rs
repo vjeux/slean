@@ -1,12 +1,12 @@
 //! spec 043 FR19: compiled code's reads and writes of a reference cell that several threads share, or that
-//! is persistent, are told to the hooks, and a cell that a task gives back as whoever's work the task is.
-//! Its own process: the hooks are set once.
+//! is persistent, are told to the hooks, and a cell that a task gives back as whoever's work the task is. So
+//! is what it asks of and does to a promise, a task or a lock. Its own process: the hooks are set once.
 #![cfg(feature = "abi")]
 
 use slean_rt_core::cell_reads::{Hooks, set_hooks};
 use slean_rt_core::lean::*;
+use slean_rt_core::mutex::*;
 use slean_rt_core::object::{cell_get, cell_put, cell_take};
-use slean_rt_core::task::lean_init_task_manager_using;
 use slean_rt_core::task_context::{TaskContextHooks, set_task_context_hooks};
 use slean_rt_core::task_reads::by_ports;
 use std::cell::Cell;
@@ -29,7 +29,16 @@ unsafe extern "C-unwind" fn new_cell(_: *mut lean_object) -> *mut lean_object {
     unsafe { lean_st_mk_ref(lean_box(0)) }
 }
 
-/// What was told, in order: `r`, `w` or `s` (read, written, shared; `S`: shared in a context) and the cell.
+/// Runs until it's canceled.
+unsafe extern "C-unwind" fn until_canceled(_: *mut lean_object) -> *mut lean_object {
+    while !lean_io_check_canceled_core() {
+        std::thread::yield_now();
+    }
+    lean_box(0)
+}
+
+/// What was told, in order, and of what: `r`, `w` or `s` (read, written, shared; `S`: shared in a context); `a`, `c`, `t` or
+/// `f` (asked for its state, changed, taken, freed; the letter in capitals: of a task made in a context).
 static TOLD: Mutex<Vec<(char, usize)>> = Mutex::new(Vec::new());
 
 fn tell(what: char, cell: usize) {
@@ -71,6 +80,9 @@ fn shared_cells_are_told_of() {
             tell('w', c);
         },
         shared: |c| tell(if CONTEXT.get() == 0 { 's' } else { 'S' }, c),
+        asked: |o| tell(if o.context == 0 { 'a' } else { 'A' }, o.address),
+        changed: |o| tell(if o.context == 0 { 'c' } else { 'C' }, o.address),
+        lock: |o, taken| tell(if taken { 't' } else { 'f' }, o.address),
     });
     // SAFETY: fresh cells, each marked as its line says and kept for the process's life.
     let [own, shared, persistent] = [0, 1, 2].map(|n| unsafe { lean_st_mk_ref(lean_box(n)) });
@@ -127,5 +139,85 @@ fn shared_cells_are_told_of() {
             lean_task_get(lean_task_spawn_core(act, 0, false))
         };
         assert_eq!(told(), [(what, id(cell))]);
+    }
+
+    // A promise, known by its task: it's asked for its state while it has none for good, and changes once.
+    // SAFETY: a fresh promise and its task, kept for the process's life; the values are scalars.
+    unsafe {
+        let p = lean_io_promise_new();
+        let t = lean_io_promise_result_opt(p);
+        assert_eq!(told(), [('s', id(t))]);
+        lean_io_get_task_state(t);
+        lean_dec(lean_io_promise_resolve(lean_box(1), p));
+        assert_eq!(told(), [('a', id(t)), ('c', id(t))]);
+        lean_io_get_task_state(t);
+        lean_dec(lean_io_promise_resolve(lean_box(2), p));
+        assert_eq!(told(), []);
+        // slean's own code tells nobody
+        let p = lean_io_promise_new();
+        told();
+        resolve_promise(lean_box(1), p);
+        assert_eq!(told(), []);
+    }
+
+    // A task that another one's work cancels: whose it is, while it runs.
+    // SAFETY: a closure over `until_canceled`, of its arity, moved into a task that is kept.
+    unsafe {
+        CONTEXT.set(7);
+        let act = lean_alloc_closure(until_canceled as *mut core::ffi::c_void, 1, 0);
+        let t = lean_task_spawn_core(act, 0, true);
+        CONTEXT.set(0);
+        let state = lean_io_get_task_state(t);
+        assert_ne!(state, 2, "it runs until it's canceled");
+        lean_dec(lean_io_cancel(t));
+        assert_eq!(told(), [('A', id(t)), ('C', id(t))]);
+        lean_task_get(t);
+        lean_dec(lean_io_cancel(t));
+        assert_eq!(told(), [], "it has ended");
+        // `IO.waitAny` asks for the state of each
+        let p = lean_io_promise_new();
+        let q = lean_io_promise_result_opt(p);
+        told();
+        let list = |head, tail| {
+            let l = lean_alloc_ctor(1, 2, 0);
+            lean_ctor_set(l, 0, head);
+            lean_ctor_set(l, 1, tail);
+            l
+        };
+        let tasks = list(q, list(t, lean_box(0)));
+        lean_io_wait_any(tasks);
+        assert_eq!(told(), [('a', id(q))]);
+    }
+
+    // Locks and a condition variable.
+    // SAFETY: fresh objects of the runtime's, each lock taken and freed by this thread.
+    unsafe {
+        let (base, own, both) = (
+            lean_io_basemutex_new(),
+            lean_io_baserecmutex_new(),
+            lean_io_basesharedmutex_new(),
+        );
+        assert_eq!(told(), [base, own, both].map(|m| ('s', id(m))));
+        lean_io_basemutex_lock(base);
+        assert_eq!(lean_io_basemutex_try_lock(base), 0);
+        lean_io_basemutex_unlock(base);
+        assert_eq!(lean_io_basemutex_try_lock(base), 1);
+        assert_eq!(told(), ['t', 'a', 'f', 'a', 't'].map(|w| (w, id(base))));
+        lean_io_baserecmutex_lock(own);
+        assert_eq!(lean_io_baserecmutex_try_lock(own), 1);
+        lean_io_baserecmutex_unlock(own);
+        assert_eq!(told(), ['t', 'a', 't', 'f'].map(|w| (w, id(own))));
+        lean_io_basesharedmutex_read(both);
+        assert_eq!(lean_io_basesharedmutex_try_write(both), 0);
+        lean_io_basesharedmutex_unlock_read(both);
+        lean_io_basesharedmutex_write(both);
+        assert_eq!(lean_io_basesharedmutex_try_read(both), 0);
+        lean_io_basesharedmutex_unlock_write(both);
+        let all = ['t', 'a', 'f', 't', 'a', 'f'].map(|w| (w, id(both)));
+        assert_eq!(told(), all);
+        let c = lean_io_condvar_new();
+        lean_io_condvar_notify_one(c);
+        lean_io_condvar_notify_all(c);
+        assert_eq!(told(), ['s', 'c', 'c'].map(|w| (w, id(c))));
     }
 }

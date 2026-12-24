@@ -626,13 +626,10 @@ fn collect_syntax_based(text: &FileMap, stx: &Syntax, toks: &mut Vec<LeanSemanti
                     let (open_pos, rest) = r.view();
                     let (start_pos, end_pos) = rest.view();
                     crate::parser::safe::doc::doc_string_base_column(
-                        text,
-                        pos_usize(open_pos),
-                        pos_usize(start_pos),
-                        pos_usize(end_pos),
+                        text, open_pos, start_pos, end_pos,
                     )
                 }
-                _ => 0,
+                _ => Nat::small(0),
             };
             let mut verso = VersoTokens {
                 toks,
@@ -651,12 +648,9 @@ fn collect_syntax_based(text: &FileMap, stx: &Syntax, toks: &mut Vec<LeanSemanti
             };
             // The indentation is the least indentation of the non-blank lines after the first,
             // which `String.removeLeadingSpaces` strips while saving the docstring.
-            let indent = crate::parser::safe::doc::min_content_indent(
-                text,
-                pos_usize(range.start()),
-                pos_usize(range.stop()),
-            )
-            .unwrap_or(0);
+            let indent =
+                crate::parser::safe::doc::min_content_indent(text, range.start(), range.stop())
+                    .unwrap_or(0);
             toks.extend(markdown_tokens(
                 text,
                 range.start().clone(),
@@ -682,7 +676,7 @@ fn collect_syntax_based(text: &FileMap, stx: &Syntax, toks: &mut Vec<LeanSemanti
                 toks,
                 get_tokens: &get_tokens,
                 base_modifiers: no_modifiers(),
-                base_column: 0,
+                base_column: Nat::small(0),
             };
             verso.go(MarkupAttrs::default(), stx);
             return;
@@ -824,7 +818,7 @@ pub fn keyword_semantic_token_map() -> lean_types::lean_std::data::tree_map::bas
     lean_obj::LString,
     lean_types::Boxed<SemanticTokenType>,
 > {
-    let cmp = |a: &lean_obj::LString, b: &lean_obj::LString| a.as_str().cmp(b.as_str());
+    let cmp = |a: &lean_obj::LString, b: &lean_obj::LString| a.as_bytes().cmp(b.as_bytes());
     ["sorry", "admit", "stop", "#exit"].iter().fold(
         lean_types::lean_std::data::tree_map::basic::TreeMap::empty(),
         |m, k| {
@@ -1290,7 +1284,7 @@ struct VersoTokens<'a> {
     toks: &'a mut Vec<LeanSemanticToken>,
     get_tokens: &'a dyn Fn(&Syntax) -> Vec<LeanSemanticToken>,
     base_modifiers: SemanticTokenModifiers,
-    base_column: usize,
+    base_column: Nat,
 }
 
 /// The syntax of a `TSyntaxArray`.
@@ -1336,7 +1330,7 @@ impl VersoTokens<'_> {
             let mut from = line_start;
             line_start += line.len() + 1;
             if i > 0 {
-                for _ in 0..self.base_column {
+                for _ in 0..self.base_column.saturating_usize().min(line.len()) {
                     if val.as_bytes().get(from) == Some(&b' ') && from < line_start - 1 {
                         from += 1;
                     }

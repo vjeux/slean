@@ -49,7 +49,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// processed, then each command's recording by the byte where the command starts.
 const MAGIC: &[u8; 8] = b"SLINCR02";
 
-fn log(what: &str) {
+pub(super) fn log(what: &str) {
     slean_base::logln!("incr", "slean incr: {what}");
 }
 
@@ -65,6 +65,9 @@ pub fn install_read_hooks() {
             read: slean_record::cells::read,
             written: slean_record::cells::written,
             shared: slean_record::cells::shared,
+            asked: slean_record::cells::asked,
+            changed: slean_record::cells::changed,
+            lock: slean_record::cells::lock,
         });
         crate::env::environment::record_task_reads();
         crate::env::raw_fields::watch_recording();
@@ -949,7 +952,7 @@ fn splice(
                 before_j.env(),
                 new_state.env(),
                 idx,
-                &rl::same_obj,
+                &rl::same,
             )?;
         }
         Ok(env)

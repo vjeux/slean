@@ -2102,7 +2102,7 @@ fn pretty(f: Obj) -> String {
 fn verify_lean_version(lean_install: &Obj) -> R<()> {
     let gh = LString::cast_ref(field(lean_install, 1));
     let lean_gh = LEAN_GITHASH.get();
-    if gh.as_str() != lean_gh.as_str() {
+    if gh.as_bytes() != lean_gh.as_bytes() {
         return Err(Halt::Cli(
             Obj::new_ctor(28, [lean_gh.clone().into_obj(), gh.clone().into_obj()], 0).finish(),
         ));

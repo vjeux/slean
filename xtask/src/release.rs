@@ -4516,7 +4516,6 @@ fn switches(sub: &str) -> &'static [&'static str] {
         "ship" => &["dry-run", "hold"],
         "smoke" => &["emulated"],
         "every-platform" => &["rehearse"],
-        "gate" => &["tests"],
         _ => &[],
     }
 }

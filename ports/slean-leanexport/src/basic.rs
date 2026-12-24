@@ -306,7 +306,7 @@ fn print_line(line: Line, namespaced: &str, idx: &Nat) -> Result<(), IoError> {
         Line::StrLit(s) => print_with(|o| w::expr_str(o, id, s.as_str())),
         Line::MData(d, e) => {
             let d = slean_lean::data::data::json::compress(d);
-            print_with(|o| w::expr_mdata(o, id, d.as_str().as_bytes(), e))
+            print_with(|o| w::expr_mdata(o, id, d.as_bytes(), e))
         }
     }
 }

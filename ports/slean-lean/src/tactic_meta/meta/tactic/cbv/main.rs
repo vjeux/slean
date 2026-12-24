@@ -512,10 +512,8 @@ pub fn handle_proj(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                             if !crate::sym::sym_m::is_def_eq_i(sym(d), strct.clone(), e2.clone())? {
                                 return Ok(SResult::rfl(true, cd));
                             }
-                            let hcongr = crate::meta::congr_theorems::exports::mk_hcongr(
-                                meta(d),
-                                congr_fun,
-                            )?;
+                            let hcongr =
+                                crate::meta::congr_theorems::mk_hcongr(meta(d), congr_fun)?;
                             use lean_types::lean::meta::congr_theorems::CongrTheoremApi;
                             let new_proof = Expr::app(
                                 Expr::app(

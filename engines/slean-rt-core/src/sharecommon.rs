@@ -89,6 +89,9 @@ unsafe fn copy_string(a: *mut lean_object) -> *mut lean_object {
         let sz = lean_string_size(a);
         let r = lean_alloc_string(sz, sz, lean_string_len(a));
         core::ptr::copy_nonoverlapping(lean_string_cstr(a), lean_string_cstr(r) as *mut u8, sz);
+        if string_may_be_no_text(a) {
+            string_mark_no_text(r);
+        }
         r
     }
 }

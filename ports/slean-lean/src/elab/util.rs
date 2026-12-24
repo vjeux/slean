@@ -1797,10 +1797,10 @@ fn lift_macro_m_run(c: &[lean_obj::Obj]) -> lean_obj::Obj {
     match res.view() {
         ResultView::Error { a0: ex, .. } => match ex.view() {
             ExceptionView::Error { a0: r#ref, a1: msg } => {
-                if msg.as_str()
+                if msg.as_bytes()
                     == slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
                         .get()
-                        .as_str()
+                        .as_bytes()
                 {
                     crate::env::exception::throw_max_rec_depth_at(error.clone(), r#ref.clone())
                 } else {
@@ -1971,7 +1971,7 @@ pub fn lift_macro_m_with<H: MacroLiftM>(
     match r.view() {
         ResultView::Error { a0: ex, .. } => Err(match ex.view() {
             ExceptionView::Error { a0: r#ref, a1: msg } => {
-                if msg.as_str() == slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().as_str() {
+                if msg.as_bytes() == slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE.get().as_bytes() {
                     crate::core::rt::core_m::max_rec_depth_error(r#ref.clone())
                 } else {
                     h.macro_error_at(r#ref.clone(), text(msg))

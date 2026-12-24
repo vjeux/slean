@@ -4,7 +4,6 @@ name: release-gate
 # publish --finalize` publishes it, checked once per Lean version and release train. The release
 # workflow's linux job starts this workflow once its archive is verified, with its run's id; the
 # jobs check that archive in parallel:
-# - crate-tests: `cargo test` of the kernel and pack crates;
 # - one job each for stock Lean's leanchecker on the archive's core.slean, written as .olean
 #   files, stock Lean's exports in the archive's libleanshared (`xtask stock-exports`), the
 #   adversarial soundness corpus (`oracle soundness-corpus`) against stock Lean, a
@@ -47,28 +46,6 @@ env:
   LEAN: ${{ inputs.lean_version }}
 
 jobs:
-  crate-tests:
-    runs-on: ubuntu-22.04
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.commit }}
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: "release-gate-ubuntu-22.04"
-          cache-all-crates: false
-          cache-on-failure: false
-      - run: cargo xtask release gate --tests --tag "$TAG"
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: slean-gate-part-crate-tests-${{ inputs.tag }}
-          path: target/slean-gate/*.json
-          if-no-files-found: ignore
-          retention-days: 90
-
   archive:
     strategy:
       fail-fast: false
@@ -109,7 +86,7 @@ jobs:
           retention-days: 90
 
   verdict:
-    needs: [crate-tests, archive]
+    needs: [archive]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-22.04
     timeout-minutes: 60

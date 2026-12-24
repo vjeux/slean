@@ -512,7 +512,7 @@ pub fn elab_print_tac_tags(c: &mut CommandM<'_>, _stx: &Syntax) -> MetaResult<()
         };
         let name_s =
             slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), true);
-        let user_part = if name_s.as_str() != user.as_str() {
+        let user_part = if name_s.as_bytes() != user.as_bytes() {
             m!(" — \"", text(user.as_str()), "\"")
         } else {
             crate::lean_globals::lean::message::NIL.get().clone()

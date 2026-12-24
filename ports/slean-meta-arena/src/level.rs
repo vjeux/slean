@@ -162,22 +162,24 @@ fn dec_level_aux<C: ArenaCtx>(
 }
 
 /// `decLevel? v` (Lean/Meta/DecLevel.lean): rolls back `mctx` when `decAux?` returns `none`.
-fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
+pub(crate) fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
     dec_level_traced(chk, v, None)
 }
 
-/// `getDecLevel? ty` (Lean/Meta/DecLevel.lean): the level of `ty`'s sort, normalized
-/// (`normalizeLevel`: its metavariables instantiated first), minus one (`decLevel?`: through a
-/// `max` or `imax` whose sides both decrement, and an unassigned metavariable `?u` assigned
-/// `?v + 1`); none at `0` or a parameter.
+/// `getDecLevel? ty` (Lean/Meta/DecLevel.lean): [`dec_level`] of the level of `ty`'s sort, normalized.
 pub(crate) fn get_dec_level<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
 ) -> R<Option<LevelId>> {
     let l = crate::infer::get_level(chk, ty)?;
-    let l = inst_level(chk, l);
-    let l = normalize(chk, l);
+    let l = normalize_level(chk, l);
     dec_level(chk, l)
+}
+
+/// `normalizeLevel l`: its metavariables' values in it, and normalized.
+pub(crate) fn normalize_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId {
+    let l = inst_level(chk, l);
+    normalize(chk, l)
 }
 
 fn dec_level_traced<C: ArenaCtx>(

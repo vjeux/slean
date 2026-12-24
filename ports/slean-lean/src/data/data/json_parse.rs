@@ -102,7 +102,7 @@ fn object(entries: Map) -> Json {
 }
 
 fn cmp(a: &LString, b: &LString) -> std::cmp::Ordering {
-    a.as_str().cmp(b.as_str())
+    a.as_bytes().cmp(b.as_bytes())
 }
 /// The value of a run of decimal digits, 0 without one.
 fn decimal(ds: &str) -> Nat {

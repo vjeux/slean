@@ -1084,6 +1084,11 @@ pub(crate) fn run_frontend_with_c(
         return Ok(LOption::none());
     };
     let mut env = cmd_state.env().clone();
+    let snapshot = incr_save_file_name_q.get().is_some();
+    if has_errors || snapshot || olean_file_name_q.get().is_none() {
+        // (else the module's writer asks; the next run believes a snapshot)
+        crate::env::module_data::check_declared(&env)?;
+    }
     let final_opts = crate::elab::language::lean::main::scope_head(&cmd_state)
         .opts()
         .clone();
@@ -1258,7 +1263,7 @@ pub(crate) fn run_frontend_with_c(
     if let Some(stem) = &slean_stem {
         use crate::env::native_slean::{ModuleText, put_text};
         if let Some((_, text)) = &ilean_json {
-            put_text(stem, ModuleText::Ilean, text.as_str().as_bytes().to_vec());
+            put_text(stem, ModuleText::Ilean, text.as_bytes().to_vec());
         }
         if keep_c {
             match crate::meta_match::shell::c_of(
@@ -1267,7 +1272,7 @@ pub(crate) fn run_frontend_with_c(
                 file_name.clone(),
                 &opts,
             ) {
-                Ok(text) => put_text(stem, ModuleText::C, text.as_str().as_bytes().to_vec()),
+                Ok(text) => put_text(stem, ModuleText::C, text.as_bytes().to_vec()),
                 Err(e) => c_error = Some(e),
             }
         }

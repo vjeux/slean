@@ -121,10 +121,8 @@ fn with_synthesize<R>(
     crate::tactic_meta::grind_elab::runtime::term(t)
         .state()
         .update(|s| {
-            let mut v: Vec<lean_types::lean::expr::MVarId> =
-                s.pending_m_vars().iter().cloned().collect();
-            v.extend(saved.iter().cloned());
-            s.with_pending_m_vars(List::from_vec(v))
+            let now = s.pending_m_vars().iter().cloned().collect();
+            s.with_pending_m_vars(List::from_vec_onto(now, saved))
         });
     r
 }

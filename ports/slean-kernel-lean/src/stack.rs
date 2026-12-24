@@ -102,7 +102,7 @@ fn on_a_thread_of_its_own(
                 .name("slean-kernel-deep".into())
                 .stack_size(size)
                 .spawn_scoped(s, move || {
-                    slean_base::stack::started_with(size);
+                    let _signals = slean_base::stack::started_with(size);
                     run()
                 });
             thread.ok().map(|h| h.join())

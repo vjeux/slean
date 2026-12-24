@@ -145,7 +145,9 @@ pub unsafe fn lean_is_shared(o: *mut lean_object) -> bool {
 }
 #[inline(always)]
 pub unsafe fn lean_is_marked_linear_core(o: b_lean_obj_arg) -> bool {
-    unsafe { ((*o).m_other & LEAN_LINEAR_MARK_MASK) != 0 }
+    // (another thread may take a string's other mark away meanwhile, `string_is_text`)
+    let marks = unsafe { core::sync::atomic::AtomicU8::from_ptr(&raw mut (*o).m_other) };
+    marks.load(Ordering::Relaxed) & LEAN_LINEAR_MARK_MASK != 0
 }
 /// # Safety
 /// `o` is an exclusive heap object.

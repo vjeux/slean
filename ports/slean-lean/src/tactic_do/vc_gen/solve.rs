@@ -297,17 +297,17 @@ pub fn lifted_hyp_bare_q(
 
 /// `setAppArg e i n v`: the `i`-th argument of the application `e` (with `n` arguments)
 /// replaced.
-pub fn set_app_arg(e: &Expr, i: usize, n: usize, v: &Expr) -> Expr {
+pub fn set_app_arg(e: &Expr, i: &Nat, n: &Nat, v: &Expr) -> Expr {
     match e.view() {
         ExprView::App { r#fn, arg } => {
-            if n == i + 1 {
+            if *n == i.add(&Nat::small(1)) {
                 crate::data::vocab::expr_odb::app_spine_entries::update_app_bang_impl(
                     e,
                     r#fn.clone(),
                     v.clone(),
                 )
             } else {
-                let f2 = set_app_arg(r#fn, i, n.saturating_sub(1), v);
+                let f2 = set_app_arg(r#fn, i, &n.sub(&Nat::small(1)), v);
                 crate::data::vocab::expr_odb::app_spine_entries::update_app_bang_impl(
                     e,
                     f2,
@@ -337,7 +337,7 @@ pub fn instantiate_wp_prog_q(v: &mut VCGenM<'_>, rhs: &Expr) -> MetaResult<Optio
     }
     Ok(Some(share_common(
         sym_v(v),
-        set_app_arg(rhs, 7, n, &prog2),
+        set_app_arg(rhs, &Nat::small(7), &Nat::small(n), &prog2),
     )?))
 }
 
@@ -2144,12 +2144,7 @@ pub mod exports {
         boxed
     )]
     pub fn set_app_arg(e: Expr, i: &Nat, n: &Nat, v: Expr) -> Expr {
-        super::set_app_arg(
-            &e,
-            i.to_small().unwrap_or(usize::MAX),
-            n.to_small().unwrap_or(usize::MAX),
-            &v,
-        )
+        super::set_app_arg(&e, i, n, &v)
     }
 
     #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.instantiateWPProg?", boxed, red_arg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]

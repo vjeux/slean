@@ -972,6 +972,13 @@ fn task_enter(token: usize) {
     }
 }
 
+/// The number of the frame that a task carries.
+pub(crate) fn number_of(token: usize) -> Option<u64> {
+    let frames = TASK_FRAMES.lock().unwrap_or_else(|e| e.into_inner());
+    let frame = frames.get(token.checked_sub(1)?)?.as_ref()?;
+    Some(frame.1)
+}
+
 fn task_exit(token: usize) {
     let had = TASK_FRAMES
         .lock()
@@ -1012,7 +1019,7 @@ pub fn push_frame() {
 /// The end-of-command check of the typed states (`keyed::drop_noop_states`), registered by
 /// `keyed::set_state_fn`.
 #[cfg(feature = "keyed")]
-type TypedNoopCheck = fn(&mut Recording, usize, &lean_obj::Obj) -> usize;
+type TypedNoopCheck = fn(Option<&mut Recording>, usize, &lean_obj::Obj) -> usize;
 
 #[cfg(feature = "keyed")]
 static TYPED_NOOP_CHECK: slean_base::sync::OnceLock<TypedNoopCheck> =
@@ -1582,6 +1589,23 @@ pub fn wrote(read: Read) {
     });
 }
 
+/// What the current frame [`wrote`] there is undone: a later read is one of its dependencies again.
+pub(crate) fn unwrote(read: Read) {
+    CURRENT.with(|c| {
+        let c = c.borrow();
+        if let Some(frame) = c.last() {
+            let mut st = frame.0.lock().unwrap();
+            st.writes.retain(|w| *w != read);
+            if let std::collections::hash_map::Entry::Occupied(mut m) = st.marks.entry(read) {
+                *m.get_mut() &= !WRITTEN;
+                if *m.get() == 0 {
+                    m.remove();
+                }
+            }
+        }
+    });
+}
+
 /// One cached result: what its query read, and the fingerprint of its output.
 #[derive(Clone, Debug)]
 pub struct Entry<O> {
@@ -1890,9 +1914,9 @@ pub unsafe extern "C" fn slean_record_command_end(
         return s;
     };
     let (syntax, stx) = COMMANDS.with(|c| c.borrow_mut().pop()).unwrap_or_default();
-    // Mutated by the keyed build's state check.
+    // Mutated by the keyed build's state check. (What's collected is the frame, which the command's tasks still write.)
     #[cfg_attr(not(feature = "keyed"), allow(unused_mut))]
-    let mut rec = frame.clone().into_recording();
+    let mut rec = log.is_some().then(|| frame.clone().into_recording());
     // The popped frame's depth, for the typed states it kept (`keyed::write_state`).
     #[cfg(feature = "keyed")]
     let depth = frame_depth() + 1;
@@ -1904,7 +1928,7 @@ pub unsafe extern "C" fn slean_record_command_end(
         let env = unsafe { *((s as *const u8).add(8) as *const *mut lean_obj::ffi::lean_object) };
         TYPED_NOOP_CHECK.get().map_or(0, |check| {
             // SAFETY: as above: `env` stays alive for the check.
-            check(&mut rec, depth, unsafe {
+            check(rec.as_mut(), depth, unsafe {
                 lean_obj::ffi::borrow::<lean_obj::Obj>(&env)
             })
         })
@@ -1914,7 +1938,7 @@ pub unsafe extern "C" fn slean_record_command_end(
     if collecting() {
         collected(unbox_nat(pos) as u64, syntax, frame, stx);
     }
-    if let Some(log) = log {
+    if let (Some(log), Some(rec)) = (log, rec) {
         let input = finish(syntax, &rec);
         log.write(&log_line(unbox_nat(pos), syntax, input, noop, &rec));
     }

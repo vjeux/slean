@@ -201,6 +201,18 @@ pub fn replace_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
     new.put()
 }
 
+/// The file `made` put at `path` ([`replace_file`]), unless one with the same bytes stands there, which stays: Windows lets nobody replace
+/// a library that a program runs with.
+pub fn replace_other(made: &Path, path: &Path) -> io::Result<()> {
+    let bytes = std::fs::read(made)?;
+    let is_there = || std::fs::read(path).is_ok_and(|there| there == bytes);
+    match is_there() {
+        true => Ok(()),
+        // (somebody else may have put it there since, and a program may run with it already)
+        false => replace_file(path, &bytes).or_else(|e| is_there().then_some(()).ok_or(e)),
+    }
+}
+
 /// The file that `write` makes under the name it's given, put at `path` as a [`New`] one is, its directory made when it's
 /// missing: a copy, or what another program writes.
 pub fn replace_with(path: &Path, write: impl FnOnce(&Path) -> io::Result<()>) -> io::Result<()> {
@@ -212,6 +224,25 @@ pub fn replace_with(path: &Path, write: impl FnOnce(&Path) -> io::Result<()>) ->
 
 #[cfg(test)]
 mod tests {
+    /// spec 035 FR10: a file stays the one that it is where one with the same bytes is to take its place, and goes where another is.
+    #[test]
+    fn a_file_with_the_same_bytes_stays() {
+        let d = std::env::temp_dir().join(format!("slean-same-bytes-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let (made, path) = (d.join("made"), d.join("there"));
+        let id = || crate::file::FileId::of(&std::fs::metadata(&path).unwrap());
+        std::fs::write(&made, "one").unwrap();
+        super::replace_other(&made, &path).unwrap();
+        let first = id();
+        super::replace_other(&made, &path).unwrap();
+        assert!(id() == first);
+        std::fs::write(&made, "two").unwrap();
+        super::replace_other(&made, &path).unwrap();
+        assert!(id() != first);
+        assert_eq!(std::fs::read(&path).unwrap(), b"two");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
     /// spec 031 FR131: a file whose name is as long as a disk takes is replaced, one with letters of several
     /// bytes too, and each write's name is its own.
     #[test]

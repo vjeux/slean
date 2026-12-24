@@ -2,17 +2,18 @@
 //! and `kernel/quot.cpp`'s `add_quot` of Lean v4.37.0).
 
 use crate::exception::{KernelError, R, exception, other};
+use crate::records::{self, Record, Records};
 use lean_obj::{Obj, Value as _};
-use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::{
-    ConstantInfo, Declaration, DeclarationView, DefinitionSafety, DefinitionVal,
-};
+use lean_types::lean::declaration::{ConstantInfo, Declaration, DeclarationView, DefinitionSafety};
 use lean_types::lean::environment::{KernelEnvironment, KernelEnvironmentApi as _};
 use lean_types::prelude::*;
+use slean_base::hash::Digest;
+use slean_kernel::fingerprint::Fingerprint;
+use slean_rt::containers::const_map::ConstMapExt as _;
+use std::sync::Arc;
 
 lean_obj::import! {
-    fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
     fn lean_environment_mark_quot_init(env: Obj) -> Obj = "lean_environment_mark_quot_init";
     fn lean_kernel_record_unfold(d: Obj, n: Obj) -> Obj = "lean_kernel_record_unfold";
     fn lean_kernel_get_diag(env: Obj) -> Obj = "lean_kernel_get_diag";
@@ -35,29 +36,26 @@ impl Diagnostics {
     }
 }
 
-/// `environment`.
+/// A `Kernel.Environment` object, for its imported constants and whatever else it has beside constants: what the
+/// constants of its own file are, [`Environment`] says.
 #[derive(Clone)]
-pub struct Environment(Obj);
+pub struct Imports(Obj);
 
-impl Environment {
+impl Imports {
     /// Wraps a `Kernel.Environment` object (owned).
-    pub fn from_obj(o: Obj) -> Environment {
-        Environment(o)
+    pub fn from_obj(o: Obj) -> Imports {
+        Imports(o)
     }
     pub(crate) fn obj(&self) -> &Obj {
         &self.0
     }
-    pub(crate) fn into_obj(self) -> Obj {
-        self.0
+    pub(crate) fn object(&self) -> &KernelEnvironment {
+        KernelEnvironment::cast_ref(&self.0)
     }
 
     /// `get_diag`.
     pub(crate) fn get_diag(&self) -> Diagnostics {
         Diagnostics(lean_kernel_get_diag(self.0.clone()))
-    }
-    /// `set_diag`.
-    pub(crate) fn set_diag(&self, d: &Diagnostics) -> Environment {
-        Environment(lean_kernel_set_diag(self.0.clone(), d.0.clone()))
     }
 
     /// The environment's immutable imported-constants map (`constants.map₁`), made once by the
@@ -65,21 +63,22 @@ impl Environment {
     /// environment made from it by adding declarations: an identity of its imported constants
     /// (spec 014 FR15).
     pub(crate) fn imports_identity(&self) -> Obj {
-        use slean_rt::containers::const_map::ConstMapExt as _;
-        KernelEnvironment::cast_ref(&self.0)
-            .constants_unrecorded()
-            .imported_obj()
-            .clone()
+        let constants = self.object().constants_unrecorded();
+        constants.imported_obj().clone()
     }
 
-    /// Whether `ci` is literally the immutable imported constant for `n` in `constants.map₁`
-    /// (not a local `map₂` declaration, even if `Runtime.markPersistent` set `rc() == 0`).
-    pub(crate) fn is_imported_const(&self, n: &Name, ci: &ConstantInfo) -> bool {
-        use slean_rt::containers::const_map::ConstMapExt as _;
-        KernelEnvironment::cast_ref(&self.0)
-            .constants_unrecorded()
-            .imported_get(n)
-            .is_some_and(|imp| imp.obj().ptr_eq(ci.obj()))
+    /// The constant that Lean's maps have for `n`, one of the environment's own as it is now: for what the kernel checks
+    /// after it was made of it.
+    pub(crate) fn as_lean_has(&self, n: &Name) -> R<ConstantInfo> {
+        let found = self.object().constants_unrecorded().find_prime(n);
+        found
+            .cloned()
+            .ok_or_else(|| KernelError::unknown_constant(self, n.obj()))
+    }
+
+    /// The imported constant `n`, from `constants.map₁`.
+    pub(crate) fn imported(&self, n: &Name) -> Option<&ConstantInfo> {
+        self.object().constants_unrecorded().imported_get(n)
     }
 
     /// `is_quot_initialized`: the environment's `quotInit` field, read in place. Through
@@ -87,77 +86,206 @@ impl Environment {
     /// environment, two atomic updates, at every recursor reduction (`reduce_recursor` asks it
     /// first): 0.6% of lean-bench core/grind's instructions.
     pub(crate) fn is_quot_initialized(&self) -> bool {
-        KernelEnvironment::cast_ref(&self.0).quot_init()
+        self.object().quot_init()
     }
-    fn mark_quot_initialized(&mut self) {
-        let old = std::mem::replace(&mut self.0, Obj::boxed(0));
-        self.0 = lean_environment_mark_quot_init(old);
+}
+
+/// `environment`: its imported constants as Lean's object has them, and the constants of its own as they got in (spec
+/// 014 FR98), whatever Lean's object says of those by now.
+#[derive(Clone)]
+pub struct Environment {
+    imports: Imports,
+    own: Records,
+}
+
+impl std::ops::Deref for Environment {
+    type Target = Imports;
+    fn deref(&self) -> &Imports {
+        &self.imports
+    }
+}
+
+/// A constant of an environment.
+pub(crate) enum Found<'a> {
+    Imported(&'a ConstantInfo),
+    Own(&'a Arc<Record>),
+}
+
+impl<'a> Found<'a> {
+    pub(crate) fn info(&self) -> &'a ConstantInfo {
+        match self {
+            Found::Imported(c) => c,
+            Found::Own(r) => r.info(),
+        }
+    }
+}
+
+impl Environment {
+    /// What the kernel knows as the `Kernel.Environment` object `o` (owned): an error where that has a constant which
+    /// never got in through [`Environment::with`], a pointer that something else wrote into Lean's map, say.
+    pub(crate) fn of(o: Obj) -> R<Environment> {
+        let imports = Imports(o);
+        let own = records::of(&imports).map_err(|n| exception(&records::never_got_in(&n)))?;
+        Ok(Environment { imports, own })
+    }
+    pub(crate) fn into_obj(self) -> Obj {
+        self.imports.0
+    }
+    pub(crate) fn own(&self) -> &Records {
+        &self.own
     }
 
-    /// `get`.
-    pub(crate) fn get(&self, n: &Name) -> R<ConstantInfo> {
-        self.find(n)
-            .ok_or_else(|| KernelError::unknown_constant(self, n.obj()))
+    /// `set_diag`.
+    pub(crate) fn set_diag(&self, d: &Diagnostics) -> Environment {
+        self.but(lean_kernel_set_diag(self.obj().clone(), d.0.clone()))
+    }
+
+    /// This environment as the object `o`, whose constants are the same.
+    fn but(&self, o: Obj) -> Environment {
+        Environment {
+            imports: Imports(o),
+            own: self.own.clone(),
+        }
+    }
+
+    pub(crate) fn mark_quot_initialized(&self) -> Environment {
+        self.but(lean_environment_mark_quot_init(self.obj().clone()))
     }
 
     /// `find`: `Kernel.Environment.find?` (`lean_environment_find`), which records nothing here:
     /// what of the constant a check reads, its statement or its value, is the check's to record
-    /// ([`crate::nbe_bridge`]'s loader).
-    pub fn find(&self, n: &Name) -> Option<ConstantInfo> {
-        use slean_rt::containers::const_map::ConstMapExt as _;
-        KernelEnvironment::cast_ref(&self.0)
-            .constants_unrecorded()
-            .find_prime(n)
-            .cloned()
+    /// ([`crate::nbe_bridge`]'s loader). `name` is the fingerprint of the name `n`, taken of the kernel's own terms:
+    /// Lean's object `n` finds imported constants alone.
+    pub(crate) fn find(&self, n: &Name, name: impl FnOnce() -> Digest) -> Option<Found<'_>> {
+        let imported = self.imported(n).map(Found::Imported);
+        imported.or_else(|| self.own.get(&name()).map(Found::Own))
     }
 
-    /// `add_core`.
-    pub(crate) fn add_core(&mut self, info: &ConstantInfo) {
-        let old = std::mem::replace(&mut self.0, Obj::boxed(0));
-        self.0 = lean_environment_add(old, info.obj().clone());
-    }
-
-    /// `add(constant_info)`.
-    pub(crate) fn add_info(&self, info: &ConstantInfo) -> Environment {
-        Environment(lean_environment_add(self.0.clone(), info.obj().clone()))
-    }
-
-    /// `add(declaration, false)`: `d` added without checking, as Lean's kernel's `add_axiom` ...
-    /// `add_mutual` add it with `check` false (a mutual block's own shape is checked all the same).
-    /// An inductive block and the quotient package, which Lean's kernel checks and generates the
-    /// constants of either way, are slean-kernel's ([`crate::nbe_bridge::add_unchecked`]).
-    pub(crate) fn add_unchecked(&self, d: &Declaration) -> R<Environment> {
-        match d.view() {
-            DeclarationView::MutualDefnDecl { defns } => self.add_mutual_unchecked(defns),
-            DeclarationView::QuotDecl | DeclarationView::InductDecl { .. } => Err(exception(
-                "an inductive block or the quotient package is added by slean-kernel",
-            )),
-            // `constant_info(declaration)`: an axiom's, definition's, theorem's or opaque
-            // constant's declaration is its constant info (the constructor tags agree).
-            _ => Ok(self.add_info(lean_obj::retype_ref(d))),
+    /// `add(constant_info)` for each of `constants`, with what was read of it. The one way for a constant into an
+    /// environment.
+    pub(crate) fn with(&self, constants: Vec<(ConstantInfo, Fingerprint)>) -> Environment {
+        let mut own = self.own.clone();
+        let mut o = KernelEnvironment::from_obj(self.obj().clone());
+        for (info, fingerprint) in constants {
+            o = insert(o, info.clone());
+            own = own.with(Record::new(info, fingerprint));
+        }
+        records::note(&o, own.clone());
+        Environment {
+            imports: Imports(o.into_obj()),
+            own,
         }
     }
 
-    /// `add_mutual(d, false)`: the block's members added, after the checks of its shape Lean's
-    /// kernel makes either way.
-    fn add_mutual_unchecked(&self, defns: &List<DefinitionVal>) -> R<Environment> {
-        let Some(first) = defns.iter().next() else {
-            return Err(other(self, "invalid empty mutual definition"));
-        };
-        if first.safety() == DefinitionSafety::Safe {
-            return Err(other(
-                self,
-                "invalid mutual definition, declaration is not tagged as unsafe/partial",
-            ));
+    /// This environment and `constants`, for an exception to show: the kernel takes in none of them.
+    pub(crate) fn shown_with(&self, constants: Vec<ConstantInfo>) -> Imports {
+        let o = KernelEnvironment::from_obj(self.obj().clone());
+        Imports(constants.into_iter().fold(o, insert).into_obj())
+    }
+}
+
+/// `env` with the constant `info` in Lean's map.
+fn insert(env: KernelEnvironment, info: ConstantInfo) -> KernelEnvironment {
+    let n = records::name_of(&info).clone();
+    env.update_constants_unrecorded(|cs| cs.insert(n, info))
+}
+
+/// The constants that the declaration `d` declares, as `add(d, false)` adds them: as Lean's kernel's `add_axiom` ...
+/// `add_mutual` do with `check` false (a mutual block's own shape is checked all the same). What an inductive block
+/// and the quotient package declare is slean-kernel's to say ([`crate::nbe_bridge::add_unchecked`]).
+pub(crate) fn constants_of(env: &Environment, d: &Declaration) -> R<Vec<ConstantInfo>> {
+    match d.view() {
+        DeclarationView::MutualDefnDecl { defns } => {
+            let shape = |m| Err(other(env, m));
+            match defns.iter().next() {
+                None => return shape("invalid empty mutual definition"),
+                Some(v) if v.safety() == DefinitionSafety::Safe => {
+                    return shape(
+                        "invalid mutual definition, declaration is not tagged as unsafe/partial",
+                    );
+                }
+                Some(_) => {}
+            }
+            Ok(defns
+                .iter()
+                .map(|v| ConstantInfo::defn_info(v.clone()))
+                .collect())
         }
-        let mut new_env = self.clone();
-        for v in defns.iter() {
-            new_env.add_core(&ConstantInfo::defn_info(v.clone()));
-        }
-        Ok(new_env)
+        DeclarationView::QuotDecl | DeclarationView::InductDecl { .. } => Err(exception(
+            "an inductive block or the quotient package is added by slean-kernel",
+        )),
+        // `constant_info(declaration)`: an axiom's, definition's, theorem's or opaque
+        // constant's declaration is its constant info (the constructor tags agree).
+        _ => Ok(vec![lean_obj::retype_ref::<_, ConstantInfo>(d).clone()]),
+    }
+}
+
+/// What the kernel took into an environment, for whoever writes or answers from Lean's objects (spec 014 FR99).
+pub struct TakenIn(Result<Environment, String>);
+
+impl TakenIn {
+    pub fn of(env: &KernelEnvironment) -> TakenIn {
+        crate::initialize();
+        let imports = Imports(env.obj().clone());
+        TakenIn(match records::of(&imports) {
+            Ok(own) => Ok(Environment { imports, own }),
+            Err(n) => Err(records::never_got_in(&n)),
+        })
     }
 
-    pub(crate) fn mark_quot_initialized_pub(&mut self) {
-        self.mark_quot_initialized()
+    /// Whether `info`, what Lean's map has for `n`, is the import's constant of that name or says now what got in under it;
+    /// where it has none, whether none got in.
+    pub fn has(&self, n: &Name, info: Option<&ConstantInfo>) -> bool {
+        let Ok(env) = &self.0 else { return false };
+        match (env.imported(n), info) {
+            (Some(c), Some(info)) => c.obj().ptr_eq(info.obj()) && records::name_of(c) == n,
+            (Some(_), None) => false,
+            (None, info) => crate::nbe_bridge::says_what_got_in(env, n, info),
+        }
+    }
+
+    /// Unless `whole` are the environment's own constants, all of them, and say now what got in, and `shown` say it of some
+    /// of them as a module shows them to its importers (a theorem, or a definition whose body it keeps to itself, is an
+    /// axiom there): what the kernel has to say of each that doesn't.
+    pub fn check(&self, whole: &[ConstantInfo], shown: &[ConstantInfo]) -> Result<(), Vec<String>> {
+        let env = self.0.as_ref().map_err(|why| vec![why.clone()])?;
+        let otherwise = crate::nbe_bridge::written_otherwise(env, whole, shown);
+        let mut said: Vec<String> = otherwise.iter().map(records::changed).collect();
+        said.sort();
+        said.dedup();
+        match said.is_empty() {
+            true => Ok(()),
+            false => Err(said),
+        }
+    }
+}
+
+/// A snapshot of `--incr-load`, sealed by whoever saved it, lies `at` (spec 043 FR25): the constants of its environments
+/// got in in the run that saved it.
+pub fn note_snapshot(at: std::ops::Range<usize>) {
+    records::note_snapshot(at);
+}
+
+/// `Kernel.Environment.add env info` (Lean's private function): the constant put in without a check, as Lean's own code
+/// does with an unsafe one it realized, and `--incr-load` with one that a command declared again. Where it comes `from`
+/// another environment, by its name there, what got in there gets in here, whatever the object says by now.
+pub fn add_constant(
+    env: KernelEnvironment,
+    info: ConstantInfo,
+    from: Option<(&KernelEnvironment, &Name)>,
+) -> KernelEnvironment {
+    crate::initialize();
+    match Environment::of(env.clone().into_obj()) {
+        Ok(e) => {
+            let there = from.and_then(|(from, n)| {
+                let imports = Imports(from.obj().clone());
+                let own = records::of(&imports).ok()?;
+                crate::nbe_bridge::got_in(&Environment { imports, own }, n)
+            });
+            let read = there.unwrap_or_else(|| crate::nbe_bridge::fingerprint_of(&e, &info));
+            KernelEnvironment::from_obj(e.with(vec![(info, read)]).into_obj())
+        }
+        // (the kernel says so when it is asked about that environment)
+        Err(_) => insert(env, info),
     }
 }

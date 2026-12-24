@@ -93,17 +93,10 @@ mod tests {
 
     fn result(id: &str, status: Status, detail: &str) -> ItemResult {
         ItemResult {
-            id: id.into(),
-            mode: Mode::Elab,
             status,
             detail: detail.into(),
-            explained: None,
-            decline_reason: None,
             reference_ok: Some(true),
-            reference_detail: String::new(),
-            reference_verdict: None,
-            reference_usage: None,
-            slean_usage: None,
+            ..ItemResult::new(id, Mode::Elab)
         }
     }
 

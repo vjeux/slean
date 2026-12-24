@@ -13,7 +13,6 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
 use lean_types::lean::meta::recursor_info::{RecursorInfo, RecursorUnivLevelPos};
-use slean_base::hash::table::FxHashSet;
 
 type R<T> = MetaResult<T>;
 
@@ -279,49 +278,6 @@ fn get_univ_level_pos(
     Ok(out)
 }
 
-/// `(e.find? fun e => e == motive).isSome`.
-fn contains_expr(e: &Expr, target: &Expr) -> bool {
-    let mut seen: FxHashSet<usize> = FxHashSet::default();
-    let mut todo = vec![e.clone()];
-    while let Some(s) = todo.pop() {
-        if !seen.insert(s.as_obj().addr()) {
-            continue;
-        }
-        if s == *target {
-            return true;
-        }
-        match s.view() {
-            ExprView::App { r#fn, arg } => {
-                todo.push(arg.clone());
-                todo.push(r#fn.clone());
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                todo.push(body.clone());
-                todo.push(binder_type.clone());
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                todo.push(body.clone());
-                todo.push(value.clone());
-                todo.push(r#type.clone());
-            }
-            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
-            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
-            _ => {}
-        }
-    }
-    false
-}
-
 /// `getProduceMotiveAndRecursive xs numParams numIndices majorPos motive`.
 fn get_produce_motive_and_recursive(
     m: &mut MetaM<'_>,
@@ -355,7 +311,7 @@ fn get_produce_motive_and_recursive(
                     let mut any = false;
                     for a in minor_args {
                         let t = m.infer_type(a.clone())?;
-                        if contains_expr(&t, motive) {
+                        if slean_leanobj::for_each::find(&t, |e| e == motive).is_some() {
                             any = true;
                             break;
                         }

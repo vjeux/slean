@@ -139,6 +139,35 @@ impl Name {
         matches!(self.1, Some(Owner::Build(_)))
     }
 
+    /// spec 015 FR2: whether Lean v4.37.0's interpreter works a call of the C function of this name out by itself, with its
+    /// scalars as they are, where it boxes them for any other (`g_prims` in `src/library/ir_interpreter.cpp`).
+    pub fn is_worked_out(&self) -> bool {
+        const BOTH: [&str; 13] = [
+            "add",
+            "sub",
+            "mul",
+            "div",
+            "mod",
+            "land",
+            "lor",
+            "xor",
+            "shiftLeft",
+            "shiftRight",
+            "decEq",
+            "decLt",
+            "decLe",
+        ];
+        let [Comp::Str(of), Comp::Str(f)] = &*self.0 else {
+            return false;
+        };
+        match &**of {
+            "USize" => BOTH.contains(&&**f) || matches!(&**f, "ofNat" | "toNat" | "toUInt64"),
+            "UInt64" => BOTH.contains(&&**f) || &**f == "toUSize",
+            "Array" => matches!(&**f, "uget" | "ugetBorrowed" | "uset" | "usize"),
+            _ => false,
+        }
+    }
+
     /// The name alone, whosever function it is.
     pub fn plain(&self) -> Name {
         Name(self.0.clone(), None)

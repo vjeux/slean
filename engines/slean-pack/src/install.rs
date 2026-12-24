@@ -135,6 +135,12 @@ pub fn open(path: &Path) -> Result<Arc<Pack>, Arc<Error>> {
     open_with(path, &[&cache, &temporary])
 }
 
+/// The file that [`open`] reads for `path`: the one there, or the raw copy of the compact pack there, wherever that is. For
+/// what a pack has besides its modules ([`crate::lake_traces`]).
+pub(crate) fn raw_file(path: &Path) -> Result<Arc<Opened>, Error> {
+    Ok(raw_of(path, &[&cache, &temporary])?.raw)
+}
+
 /// [`open`] with `homes` in the place of the cache and the temporary files.
 fn open_with(path: &Path, homes: Homes<'_>) -> Result<Arc<Pack>, Arc<Error>> {
     let mut again = false;

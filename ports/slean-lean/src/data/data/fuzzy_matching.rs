@@ -534,36 +534,14 @@ pub fn fuzzy_match_core_entry(
     )
 }
 
-/// `String.charactersIn a b`: `a`'s characters occur in `b` in order, compared by
-/// `Char.toLower`.
+/// `String.charactersIn a b`: `a`'s characters occur in `b` in order, compared by `Char.toLower`.
+#[lean_obj::lean_export("Lean.String.charactersIn", boxed)]
 pub fn characters_in(a: &LString, b: &LString) -> bool {
-    let (a, b) = (a.as_str(), b.as_str());
-    // An ASCII pattern: no byte of a multi-byte character equals an ASCII one, and `Char.toLower`
-    // maps only ASCII letters, so comparing bytes is comparing characters.
-    if a.is_ascii() {
-        let mut a = a.bytes().peekable();
-        for bc in b.bytes() {
-            match a.peek() {
-                None => return true,
-                Some(&ac) if ac.to_ascii_lowercase() == bc.to_ascii_lowercase() => {
-                    a.next();
-                }
-                Some(_) => {}
-            }
-        }
-        return a.peek().is_none();
-    }
-    let mut a = a.chars().peekable();
-    for bc in b.chars() {
-        match a.peek() {
-            None => return true,
-            Some(&ac) if to_lower(ac) == to_lower(bc) => {
-                a.next();
-            }
-            Some(_) => {}
-        }
-    }
-    a.peek().is_none()
+    let mut left = b.as_str().chars().map(to_lower);
+    a.as_str()
+        .chars()
+        .map(to_lower)
+        .all(|c| left.any(|d| d == c))
 }
 
 /// `fuzzyMatchScore? pattern word`, on Rust values.

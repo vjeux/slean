@@ -298,7 +298,7 @@ pub struct Taken {
     pub name: Vec<Component>,
 }
 
-pub use slean_olean::summary::Component;
+pub use slean_olean_abi::reader::Component;
 
 /// A module's node for one name prefix in [`taken_names`]' walk: of its constants' tree, or (`ir`)
 /// of its IR's extra names'.

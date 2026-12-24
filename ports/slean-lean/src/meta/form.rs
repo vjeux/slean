@@ -1,20 +1,24 @@
 //! Lean's own terms, about which Lean's `Meta` is asked (spec 027 FR66): the object side of an algorithm
 //! written once for both of slean's forms of a term, over [`MetaForm`].
 
+use crate::core::rt::trace::{TraceM, TraceResultKind, add_trace, with_trace_node};
 use crate::core::rt::views::*;
+use crate::m;
 use crate::meta::basic::{MetaM, MetaOps as _, TransparencyMode};
 use crate::meta::derived_ctx;
 use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
 use lean_types::lean::meta::basic::Context;
+use lean_types::lean::metavar_context::LocalInstance;
+use lean_types::monad::CoreM;
 use slean_base::names::NameLit;
 use slean_leanobj::form::{Kept, Objects, Once, Term, once};
-use slean_meta_arena::form::{Bound, MetaForm, Param, Telescope, Values};
+use slean_meta_arena::form::{Bound, MetaForm, Param, Structure, Telescope, Traced, Values};
 use slean_meta_arena::inst_testers::LibInst;
 use slean_meta_arena::offset::{NAT_HEADS, NatHead};
 use slean_meta_arena::{Throw, Transparency};
-use slean_term::Natural;
 use slean_term::form::{Form as _, View};
+use slean_term::{BinderInfo, Natural};
 use std::ops::Range;
 
 /// Lean's terms, as a `MetaM` sees them.
@@ -50,6 +54,25 @@ impl<'a, 'm, 'c> MetaObjects<'a, 'm, 'c> {
             None => f(self.m),
             Some(ctx) => self.m.with_meta_ctx(ctx, f),
         }
+    }
+
+    /// The context that questions are asked in.
+    fn ctx(&mut self) -> Context {
+        self.ask(|m| m.ctx().clone())
+    }
+
+    /// `f` with `ctx` as the algorithm's context; then the one before again.
+    fn within<T>(&mut self, ctx: Context, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = self.ctx.replace(ctx);
+        let r = f(self);
+        self.ctx = before;
+        r
+    }
+
+    /// The declaration of the free variable `x`; an unknown one is Lean's exception.
+    fn decl(&mut self, x: &Name) -> MetaResult<LocalDecl> {
+        let x = FVarId::mk(x.clone());
+        self.ask(|m| crate::meta::meta_basic::fvar_id_get_decl(m, &x))
     }
 
     /// A question whose answer is a term.
@@ -107,6 +130,7 @@ impl<'a> Values for MetaObjects<'a, '_, '_> {
 
 impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     type Structural = ExprStructEq;
+    type Instances = LArray<LocalInstance>;
 
     fn eqv(&mut self, a: Term<'a>, b: Term<'a>) -> bool {
         slean_leanobj::expr_eq::expr_eqv(a.0, b.0)
@@ -172,10 +196,7 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T {
         let mode = crate::meta::arena::of_arena_transparency(t);
         let ctx = self.ask(|m| m.with_transparency(mode, |m| m.ctx().clone()));
-        let before = self.ctx.replace(ctx);
-        let r = f(self);
-        self.ctx = before;
-        r
+        self.within(ctx, f)
     }
 
     fn charge(&mut self, _heartbeats: u64) {}
@@ -259,6 +280,89 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     fn get_level(&mut self, e: Term<'a>) -> MetaResult<&'a Level> {
         let l = self.ask(|m| crate::meta::infer_type::get_level(m, e.0))?;
         Ok(self.terms.level(l))
+    }
+
+    fn free_vars(&mut self, e: Term<'a>) -> Vec<&'a Name> {
+        let ids = crate::data::util::collect_fvars::fvar_ids(e.0);
+        ids.into_iter()
+            .map(|x| self.terms.name(x.name().clone()))
+            .collect()
+    }
+
+    fn local_instances(&mut self) -> LArray<LocalInstance> {
+        self.ask(|m| m.local_instances().clone())
+    }
+
+    fn with_instances<T>(
+        &mut self,
+        insts: Option<&LArray<LocalInstance>>,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let insts = insts.cloned().unwrap_or_default();
+        let ctx = crate::core::rt::core_m::copy_of(&self.ctx()).with_local_instances(insts);
+        self.within(ctx, f)
+    }
+
+    fn declare(
+        &mut self,
+        n: &'a Name,
+        ty: Term<'a>,
+        value: Option<(Term<'a>, bool)>,
+        info: BinderInfo,
+    ) -> &'a Name {
+        use crate::data::vocab::local_context::{mk_let_decl, mk_local_decl};
+        let id = self.ask(|m| m.mk_fresh_fvar_id());
+        let ctx = self.ctx();
+        let (lctx, n, ty) = (ctx.lctx().clone(), n.clone(), ty.0.clone());
+        let kind = lean_types::lean::local_context::LocalDeclKind::Default;
+        let lctx = match value {
+            Some((v, have)) => mk_let_decl(lctx, id.clone(), n, ty, v.0.clone(), have, kind),
+            None => {
+                let info = slean_leanobj::form::binder_info_obj(info);
+                mk_local_decl(lctx, id.clone(), n, ty, info, kind)
+            }
+        };
+        self.ctx = Some(crate::core::rt::core_m::copy_of(&ctx).with_lctx(lctx));
+        self.terms.name(id.name().clone())
+    }
+
+    fn is_let_var(&mut self, x: &'a Name) -> MetaResult<bool> {
+        Ok(crate::data::vocab::local_context::is_let(
+            &self.decl(x)?,
+            false,
+        ))
+    }
+
+    fn lets_among(&mut self, m: Term<'a>, xs: &[Term<'a>]) -> MetaResult<Vec<bool>> {
+        use crate::data::vocab::local_context::{get_fvar_bang, is_let};
+        use lean_types::lean::metavar_context::MetavarDeclApi as _;
+        let d = self.ask(|q| q.get_mvar_decl(m.0.mvar_id()))?;
+        let is_let_there = |x: &Term<'_>| is_let(&get_fvar_bang(d.lctx().clone(), x.0), false);
+        Ok(xs.iter().map(is_let_there).collect())
+    }
+
+    fn delayed_assignment(&mut self, m: Term<'a>) -> Option<(Vec<Term<'a>>, Term<'a>)> {
+        use crate::meta::meta_basic::mctx_delayed_assignment;
+        use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi as _;
+        let of = |q: &mut MetaM<'_>| {
+            q.with_mctx_ref(|mctx| mctx_delayed_assignment(mctx, m.0.mvar_id()).cloned())
+        };
+        let d = self.ask(of)?;
+        let vars = d.fvars().iter().map(|x| self.terms.term(x.clone()));
+        let vars = vars.collect();
+        let pending = self.terms.term(Expr::mvar(d.mvar_id_pending().clone()));
+        Some((vars, pending))
+    }
+
+    fn zeta_delta(&mut self, x: &'a Name) -> bool {
+        let x = FVarId::mk(x.clone());
+        let unfolded = self.ask(|m| crate::meta::basic_misc::get_zeta_delta_fvar_ids(m));
+        crate::meta::imports::fvar_id_set_contains(&unfolded, &x)
+    }
+
+    fn add_zeta_delta(&mut self, x: &'a Name) {
+        let x = FVarId::mk(x.clone());
+        self.ask(|m| crate::meta::basic_misc::add_zeta_delta_fvar_id(m, x));
     }
 
     fn is_prop(&mut self, e: Term<'a>) -> MetaResult<bool> {
@@ -401,5 +505,106 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         let r = f(self);
         self.ctx = before;
         r
+    }
+
+    fn structure(&mut self, c: &'a Name) -> MetaResult<Option<Structure<&'a Name>>> {
+        use crate::meta::imports::environment_find_q;
+        use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
+        let env = self.ask(|m| m.env());
+        let Some(info) = environment_find_q(&env, c) else {
+            return Ok(None);
+        };
+        let ConstantInfoView::InductInfo { val } = info.view() else {
+            return Ok(None);
+        };
+        let mut ctors = val.ctors().iter();
+        let (Some(ctor), None) = (ctors.next(), ctors.next()) else {
+            return Ok(None);
+        };
+        let ctor = self.terms.name(ctor.clone());
+        let Some(ctor_info) = environment_find_q(&env, ctor) else {
+            return Err(self.throw(Throw::UnknownConstant(ctor)));
+        };
+        let ConstantInfoView::CtorInfo { .. } = ctor_info.view() else {
+            return Ok(None);
+        };
+        let count = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
+        Ok(Some(Structure {
+            params: count(val.num_params()),
+            indices: count(val.num_indices()),
+            ctor,
+        }))
+    }
+
+    fn mk_level_imax(&mut self, a: &'a Level, b: &'a Level) -> &'a Level {
+        let u = crate::data::vocab::level::mk_level_imax_prime(a.clone(), b.clone());
+        self.terms.level(u)
+    }
+
+    fn trace_node<T>(
+        &mut self,
+        what: Traced<'_, Term<'a>>,
+        f: impl FnOnce(&mut Self) -> MetaResult<T>,
+    ) -> MetaResult<T> {
+        let cls = trace_class(&what);
+        let msg = |_: &mut Self, _: &MetaResult<T>| Ok(trace_message(&what));
+        let kind = |r: &MetaResult<T>| match r {
+            Ok(_) => TraceResultKind::Success,
+            Err(_) => TraceResultKind::Error, // not a Lean exception: classifying, not catching
+        };
+        with_trace_node(self, cls, kind, msg, f, true, "")
+    }
+
+    fn trace(&mut self, what: Traced<'_, Term<'a>>) -> MetaResult<()> {
+        let cls = trace_class(&what);
+        if !crate::core::rt::trace::is_tracing_enabled_for(self.trace_core(), cls) {
+            return Ok(());
+        }
+        add_trace(self, cls, trace_message(&what))
+    }
+}
+
+names! {
+    TR_LET_TO_HAVE_DEBUG = "Meta.letToHave.debug";
+}
+
+fn trace_class(what: &Traced<'_, Term<'_>>) -> &'static Name {
+    match what {
+        Traced::LetToHaveVisit { .. } | Traced::LetToHaveFinalize { .. } => {
+            TR_LET_TO_HAVE_DEBUG.get()
+        }
+    }
+}
+
+fn trace_message(what: &Traced<'_, Term<'_>>) -> MessageData {
+    use crate::core::rt::message::{indent_d, indent_expr, of_list};
+    match *what {
+        Traced::LetToHaveVisit { check, e } => {
+            m!("visit (check := ", check.to_string(), ")", indent_expr(e.0))
+        }
+        Traced::LetToHaveFinalize { vars, body, ty } => {
+            let vars = vars.iter().map(|x| m!(x.0.clone())).collect();
+            let ty = ty.map_or_else(|| m!("<not-available>"), |ty| m!(ty.0.clone()));
+            m!(
+                "finalize ",
+                of_list(List::from_vec(vars)),
+                ",",
+                indent_d(m!(body.0.clone(), " : ", ty))
+            )
+        }
+    }
+}
+
+impl<'c> TraceM<'c> for MetaObjects<'_, '_, 'c> {
+    fn trace_core(&self) -> &CoreM<'c> {
+        self.m.inner()
+    }
+
+    fn trace_core_mut(&mut self) -> &mut CoreM<'c> {
+        self.m.inner_mut()
+    }
+
+    fn add_message_context(&mut self, msg: MessageData) -> MetaResult<MessageData> {
+        self.ask(|m| m.add_message_context(msg))
     }
 }

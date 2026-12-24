@@ -34,7 +34,6 @@ pub mod module;
 pub mod ndjson;
 pub mod prevalidate;
 pub mod seal;
-pub mod summary;
 pub mod term;
 mod text;
 pub mod valid_cache;

@@ -239,7 +239,7 @@ fn take_while1(
 /// `atomOf s`'s scanner: the characters of `s` one at a time, a failure reported as the whole
 /// atom expected where it would have begun.
 fn atom_of_scan(lit: &LString, c: &ParserContext, st: ParserState) -> ParserState {
-    let start = state_pos(&st);
+    let start = st.pos().clone();
     // `s.foldl (init := fun _ st => st) fun p ch => p >> satisfyFn (· == ch) ch.toString`.
     let mut st2 = st;
     for ch in lit.as_str().chars() {
@@ -268,7 +268,7 @@ pub fn atom_of(lit: LString) -> Parser {
 
 /// `charRun ch`'s scanner.
 fn char_run_scan(ch: u32, c: &ParserContext, st: ParserState) -> ParserState {
-    let start = state_pos(&st);
+    let start = st.pos().clone();
     let ch_s = char::from_u32(ch).map(String::from).unwrap_or_default();
     let st2 = take_while1(|x| x == ch, &format!("'{ch_s}'"), c, st);
     if has_error(&st2) {
@@ -300,13 +300,14 @@ fn bullet_scan(c: &ParserContext, st: ParserState) -> ParserState {
     if ch == '*' as u32 || ch == '-' as u32 || ch == '+' as u32 {
         set_pos(st, input_next(x, i))
     } else {
-        mk_error_at(st, "'*', '-', or '+'", i, None)
+        let p = st.pos().clone();
+        mk_error_at(st, "'*', '-', or '+'", p, None)
     }
 }
 
 /// `numberAtom`'s scanner: digits, then `.` or `)`.
 fn number_scan(c: &ParserContext, st: ParserState) -> ParserState {
-    let start = state_pos(&st);
+    let start = st.pos().clone();
     let st2 = take_while1(|x| ('0' as u32..='9' as u32).contains(&x), "'0'-'9'", c, st);
     let st2 = if has_error(&st2) {
         st2
@@ -600,7 +601,7 @@ pub fn matching_delimiter_lengths(
     if has_error(&st) {
         return st;
     }
-    let closer_pos = state_pos(&st);
+    let closer_pos = st.pos().clone();
     let st = run(delim, c, st);
     if has_error(&st) {
         return st;
@@ -609,7 +610,7 @@ pub fn matching_delimiter_lengths(
     match (run_length(&opener), run_length(&closer)) {
         (Some(o), Some(cl)) if o != cl => {
             let ch_s = char::from_u32(ch).map(String::from).unwrap_or_default();
-            let run: String = ch_s.repeat(o.to_u64().unwrap_or(0) as usize);
+            let run: String = ch_s.repeat(o.saturating_usize());
             mk_error_at(
                 st,
                 &format!("'{run}' to close what '{run}' opened"),

@@ -306,6 +306,62 @@ fn repl_session(
     Ok((cap, br, status.success()))
 }
 
+/// Candidates that run programs, for tests/snapshot/programs.lean: one prints, one reads its input, and two add constants,
+/// under the theorem's name and under another.
+const PROGRAMS: [&str; 4] = [
+    "run_tac IO.println \"said\"\ntrivial",
+    "run_tac do IO.println s!\"read {(← (← IO.getStdin).getLine).length} letters\"\ntrivial",
+    "run_tac addDecl (.defnDecl { name := `hole.its, levelParams := [], type := .const ``Nat [], \
+     value := .lit (.natVal 5), hints := .abbrev, safety := .safe })\ntrivial",
+    "run_tac addDecl (.defnDecl { name := `other, levelParams := [], type := .const ``Nat [], \
+     value := .lit (.natVal 5), hints := .abbrev, safety := .safe })\ntrivial",
+];
+
+/// spec 032 FR3, FR8: each of [`PROGRAMS`] alone, against the reference Lean's verdict and what it says of the file with the
+/// candidate in the hole. (Until Dec 23, 2026 a candidate had the server's own input and output: a word that one printed
+/// ended the session. And one that added a constant under any name was closed, where the file has an error.)
+fn programs(c: &mut Checks, slean: &Path, reference: &Path, dir: &Path) -> Result<(), String> {
+    let src = crate::util::repo_root().join("tests/snapshot/programs.lean");
+    let text = std::fs::read_to_string(&src).map_err(|e| format!("{}: {e}", src.display()))?;
+    let file = dir.join("Programs.lean");
+    std::fs::write(&file, &text).map_err(|e| e.to_string())?;
+    let hole = *find_sorries(&text).first().ok_or("no hole")?;
+    for (i, candidate) in PROGRAMS.iter().enumerate() {
+        let mut s = SnapshotSession::open(slean, &file, &[], None)?;
+        let ours = s
+            .capture(hole.line, hole.character, Some(600_000))
+            .and_then(|snap| {
+                let id = snap["snapshotId"].as_str().unwrap_or_default().to_string();
+                s.branch(&id, &[candidate.to_string()], &BranchArgs::default())
+            })
+            .map(|b| {
+                let messages = &result_of(&b, candidate)["messages"];
+                let said = messages.as_array().into_iter().flatten();
+                let said = said.filter(|m| m["severity"] == "information");
+                let said = said.filter_map(|m| m["text"].as_str());
+                (closed(&b, candidate), said.collect::<String>())
+            })
+            .map_err(|e| e.to_string());
+        drop(s);
+        let spliced = dir.join(format!("Programs_{i}.lean"));
+        std::fs::write(&spliced, splice(&text, &hole, &hole_text(candidate, false)))
+            .map_err(|e| e.to_string())?;
+        let (out, _) = run_lean(reference, &spliced, None, &spliced.with_extension("out"))?;
+        let name = spliced.file_name().unwrap_or_default().to_string_lossy();
+        // (what a program prints, `lean` prints as it is)
+        let failed = parse_lean_output(&out, &name)
+            .iter()
+            .any(|m| m.severity == "error");
+        let theirs = (!failed, if failed { String::new() } else { out });
+        c.check(
+            &format!("program {i}: closed and said as in the file"),
+            ours.as_ref() == Ok(&theirs),
+            || format!("`{candidate}`: snapshot {ours:?}, reference {theirs:?}"),
+        );
+    }
+    Ok(())
+}
+
 fn e2e_candidates() -> Vec<Vec<&'static str>> {
     vec![
         vec![
@@ -553,8 +609,8 @@ fn run_test(
         None => c.check("the mid-proof tactic is in the file", false, String::new),
     }
     // FR9: a candidate that adds a declaration the kernel never checked (`addDecl` under
-    // `debug.skipKernelTC` from `run_tac`) and proves `False` with it is not closed; the
-    // reference Lean accepts the same proof in a file.
+    // `debug.skipKernelTC` from `run_tac`, under the theorem's name) and proves `False` with it is
+    // not closed; the reference Lean accepts the same proof in a file.
     let rsrc = crate::util::repo_root().join("tests/snapshot/replay.lean");
     let rfile = dir.join("Replay.lean");
     std::fs::copy(&rsrc, &rfile).map_err(|e| format!("{}: {e}", rsrc.display()))?;
@@ -571,8 +627,8 @@ fn run_test(
         .capture(rholes[0].line, rholes[0].character, Some(600_000))
         .map_err(|e| format!("capture (replay): {e}"))?;
     let rid = rcap["snapshotId"].as_str().unwrap_or_default().to_string();
-    let exploit = "run_tac do\n  Lean.withOptions (fun o => o.setBool `debug.skipKernelTC true) <| Lean.addDecl <| .thmDecl {\n    name := `bad2, levelParams := [], type := Lean.mkConst ``False, value := Lean.mkConst ``True.intro }\nexact bad2";
-    let hidden = "run_tac do\n  Lean.addDecl <| .thmDecl {\n    name := `aux2, levelParams := [], type := Lean.mkConst ``False,\n    value := Lean.mkApp2 (Lean.mkConst ``sorryAx [Lean.levelZero]) (Lean.mkConst ``False) (Lean.mkConst ``Bool.false) }\nexact aux2";
+    let exploit = "run_tac do\n  Lean.withOptions (fun o => o.setBool `debug.skipKernelTC true) <| Lean.addDecl <| .thmDecl {\n    name := `replay_target.bad2, levelParams := [], type := Lean.mkConst ``False, value := Lean.mkConst ``True.intro }\nexact replay_target.bad2";
+    let hidden = "run_tac do\n  Lean.addDecl <| .thmDecl {\n    name := `replay_target.aux2, levelParams := [], type := Lean.mkConst ``False,\n    value := Lean.mkApp2 (Lean.mkConst ``sorryAx [Lean.levelZero]) (Lean.mkConst ``False) (Lean.mkConst ``Bool.false) }\nexact replay_target.aux2";
     // The goal itself assigned a proof of another type: only the kernel looks at it.
     let assigned = "run_tac do (← Lean.Elab.Tactic.getMainGoal).assign (Lean.mkConst ``True.intro)";
     let rb = rs
@@ -606,7 +662,10 @@ fn run_test(
     );
     c.check(
         "a proof using `sorry` through a declaration the candidate added is not closed",
-        not_closed_with(&rb["results"][1], "uses `sorry` through `aux2`"),
+        not_closed_with(
+            &rb["results"][1],
+            "uses `sorry` through `replay_target.aux2`",
+        ),
         || rb.to_string(),
     );
     c.check(
@@ -1167,6 +1226,8 @@ fn run_test(
         disagreements.is_empty(),
         || disagreements.join("; "),
     );
+
+    programs(&mut c, &slean, &reference, &dir)?;
 
     let verdict = format!(
         "snapshot test: {} passed, {} failed",

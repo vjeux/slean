@@ -320,7 +320,7 @@ pub fn instantiate_mvars_resolving_delayed(m: &mut MetaM<'_>, e: Expr) -> Res<Ex
         return Ok(e);
     }
     let mctx = m.mctx();
-    for mvar_id in crate::grind::main_hyps::collect_mvars_of(&e) {
+    for mvar_id in crate::data::util::collect_mvars::collect_mvars_of(&e) {
         let Some(decl) = crate::data::vocab::metavar_context::find_decl_q(&mctx, &mvar_id)
             .get()
             .cloned()

@@ -80,8 +80,7 @@ pub fn match_decl_q(
     {
         if p1 == p2 {
             return Ok(
-                if crate::server::server::completion::completion_utils::string_characters_in(s1, s2)
-                {
+                if crate::data::data::fuzzy_matching::characters_in(s1, s2) {
                     Some(mk_simple(s2))
                 } else {
                     None
@@ -89,8 +88,7 @@ pub fn match_decl_q(
             );
         } else if matches!(p1.view(), NameView::Anonymous) {
             return Ok(
-                if crate::server::server::completion::completion_utils::string_characters_in(s1, s2)
-                {
+                if crate::data::data::fuzzy_matching::characters_in(s1, s2) {
                     Some(decl_name.clone())
                 } else {
                     None
@@ -111,7 +109,7 @@ pub fn match_atomic(id: &Name, decl_name: &Name, dangling_dot: bool) -> bool {
             if matches!(p1.view(), NameView::Anonymous)
                 && matches!(p2.view(), NameView::Anonymous) =>
         {
-            crate::server::server::completion::completion_utils::string_characters_in(s1, s2)
+            crate::data::data::fuzzy_matching::characters_in(s1, s2)
         }
         _ => false,
     }
@@ -367,7 +365,7 @@ pub fn find_end_section_completion_candidates(
         let Some(partial_scope) = scope_names.get(i + n - 1) else {
             continue;
         };
-        if !crate::server::server::completion::completion_utils::string_characters_in(
+        if !crate::data::data::fuzzy_matching::characters_in(
             &LString::new(partial_id),
             &LString::new(partial_scope),
         ) {
@@ -775,9 +773,7 @@ pub fn field_id_completion(
             let NameView::Str { str: field, .. } = field_name.view() else {
                 continue;
             };
-            if !crate::server::server::completion::completion_utils::string_characters_in(
-                &id_str, field,
-            ) {
+            if !crate::data::data::fuzzy_matching::characters_in(&id_str, field) {
                 continue;
             }
             let item = completion_item(
@@ -1309,10 +1305,7 @@ fn trailing_dot_completion<T>(
     let mut items = Vec::new();
     for (name, value) in entries {
         let name_str = name_string(name);
-        if !crate::server::server::completion::completion_utils::string_characters_in(
-            &partial_name,
-            &name_str,
-        ) {
+        if !crate::data::data::fuzzy_matching::characters_in(&partial_name, &name_str) {
             continue;
         }
         let text_edit = if !supports {

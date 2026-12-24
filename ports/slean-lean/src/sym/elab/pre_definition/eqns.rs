@@ -274,7 +274,7 @@ names! {
 /// `simpEqnType.collect e`: the equation proofs bound by `namedPattern`s in `e`.
 fn simp_eqn_type_collect(e: &Expr) -> Vec<FVarId> {
     let mut out: Vec<FVarId> = Vec::new();
-    let _ = crate::sym::sym_m::exists_subterm(e, &mut |s: &Expr| {
+    let _ = slean_leanobj::for_each::find(e, |s| {
         if crate::data::vocab::expr::is_app_of_arity(
             s,
             NAMED_PATTERN.get(),
@@ -394,11 +394,11 @@ type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
 /// equation with a side that is a free variable outside it.
 pub fn save_eqn_is_irrelevant(set: &FVarIdSet, ty: &Expr) -> bool {
     use slean_rt::containers::tree_set::TreeSetExt;
-    let mentions = crate::sym::sym_m::exists_subterm(ty, &mut |e: &Expr| match e.view() {
+    let mentioned = slean_leanobj::for_each::find(ty, |e| match e.view() {
         ExprView::Fvar { fvar_id } => set.contains(fvar_cmp, fvar_id),
         _ => false,
     });
-    if !mentions {
+    if mentioned.is_none() {
         return true;
     }
     match crate::data::util::recognizers::eq_q(ty).get() {
@@ -1242,12 +1242,13 @@ fn find_match_to_split_visit(
         let eligible = cx.decl_names.is_empty()
             || cx.deep
             || app.alts().iter().any(|alt| {
-                crate::sym::sym_m::exists_subterm(alt, &mut |s: &Expr| {
+                let of_these = |s: &Expr| {
                     cx.decl_names
                         .iter()
                         .any(|d| crate::data::vocab::expr::is_app_of(s, d))
                         && crate::data::vocab::expr::has_loose_bvars(s)
-                })
+                };
+                slean_leanobj::for_each::find(alt, of_these).is_some()
             });
         if eligible {
             let mut has_var = false;
@@ -1644,7 +1645,7 @@ pub fn simp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<Step> {
         if eqv(r.expr(), &e) {
             return Ok(Step::done(r));
         }
-        let h = crate::meta::let_to_have::let_to_have(s.meta_m(), r.expr())?;
+        let h = crate::meta::let_to_have::let_to_have(s.meta_m(), r.expr().clone())?;
         return Ok(Step::visit(r.with_expr(h)));
     }
     if is_matcher_app_simp(s, &e) {
@@ -1674,7 +1675,7 @@ pub fn dsimp_eqn(s: &mut SimpM<'_>, e: Expr) -> Res<TransformStep> {
         }
         return Ok(TransformStep::visit(crate::meta::let_to_have::let_to_have(
             s.meta_m(),
-            &r,
+            r,
         )?));
     }
     if is_matcher_app_simp(s, &e) {

@@ -82,9 +82,9 @@ fn to_string_with_sep(
                 let r2 = r
                     .clone()
                     .append(sep)
-                    .append(maybe_escape(str, false).as_str());
+                    .append_string(&maybe_escape(str, false));
                 if esc && is_token(&r2) {
-                    r.append(sep).append(maybe_escape(str, true).as_str())
+                    r.append(sep).append_string(&maybe_escape(str, true))
                 } else {
                     r2
                 }

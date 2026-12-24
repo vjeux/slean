@@ -95,11 +95,13 @@ pub fn core_as_task(m: &mut CoreM<'_>, t: Obj) -> R<Prod<Obj, Task<Obj>>> {
     Ok(Prod::new(set.into_obj(), task_map(f, task, 0, true)))
 }
 
-/// `cancelToken.set` as a `BaseIO Unit` action. A `BaseIO` closure returns its value directly,
-/// as compiled `IO.CancelToken.set` does (`BaseIO` cannot fail).
+/// `cancelToken.set` as a `BaseIO Unit` action, for the program that has the task: it sets it as Lean code does (spec
+/// 043 FR19). A `BaseIO` closure returns its value directly, as compiled `IO.CancelToken.set` does (`BaseIO` cannot fail).
 fn set_hook(tk: &CancelToken) -> Closure {
     Closure::from_fn_with(vec![tk.clone().into_obj()], 1, |caps, _| {
-        slean_init::system::init::system::cancel_token::set(CancelToken::cast_ref(&caps[0]));
+        slean_init::system::init::system::cancel_token::set_by_lean(CancelToken::cast_ref(
+            &caps[0],
+        ));
         Obj::boxed(0)
     })
 }

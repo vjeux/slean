@@ -160,7 +160,8 @@ impl Builder<'_> {
                         if self.types.iter().any(|(n, _, _)| n == decl_name) {
                             return Some(t.clone());
                         }
-                        match self.env.find(decl_name)?.view() {
+                        // (what's made of it is compared with the checker's terms: `keep_if_checked`)
+                        match self.env.as_lean_has(decl_name).ok()?.view() {
                             ConstantInfoView::InductInfo { .. }
                             | ConstantInfoView::CtorInfo { .. }
                             | ConstantInfoView::AxiomInfo { .. } => Some(t.clone()),

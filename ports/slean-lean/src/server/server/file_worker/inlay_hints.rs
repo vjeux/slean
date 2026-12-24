@@ -480,7 +480,7 @@ pub mod hints {
                 ihi.text_edits().iter().any(|e| {
                     e.range().start().byte_idx() == change_range.start().byte_idx()
                         && e.range().stop().byte_idx() == change_range.stop().byte_idx()
-                        && e.new_text().as_str() == new_text.as_str()
+                        && e.new_text().as_bytes() == new_text.as_bytes()
                 })
             })
         });

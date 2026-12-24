@@ -1,6 +1,6 @@
--- spec 014 FR15, FR29: a projection index from 2^32 - 1 on (past what Lean v4.36's kernel takes,
--- and past any structure's fields) is an invalid projection, in a query and in a declaration,
--- as the reference reports it.
+-- spec 014 FR15, FR29, FR78: a projection index past any structure's fields, past 32 bits too, is an
+-- invalid projection, in a query and in a declaration, and one that a reduction makes is given back,
+-- all as the reference has it.
 import Lean
 open Lean Meta
 

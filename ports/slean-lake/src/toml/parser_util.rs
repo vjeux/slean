@@ -142,9 +142,9 @@ pub fn use_pos_fn(f: Obj, c: ParserContext, s: ParserState) -> ParserState {
 #[lean_obj::lean_export("Lake.Toml.optFn")]
 pub fn opt_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = t::state_stack_size(&s);
-    let ini_pos = t::state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = run_fn(&p, &c, s);
-    if t::has_error(&s) && t::state_pos(&s) == ini_pos {
+    if t::has_error(&s) && t::is_at(&s, &ini_pos) {
         t::restore(s, ini_sz, ini_pos)
     } else {
         s
@@ -320,10 +320,10 @@ pub fn str_fn(
     c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let ini_pos = t::state_pos(&s);
+    let ini_pos = s.pos().clone();
     let s = str_aux(&str, &expected, 0, &c, s);
     if t::has_error(&s) {
-        t::set_pos(s, ini_pos)
+        s.with_pos(ini_pos)
     } else {
         s
     }
@@ -396,20 +396,20 @@ pub fn sep_by_char1_fn(
     sep_by_char1(&|x| lean_pred(&p, x), sep, &expected, c, s, true)
 }
 
-/// `SourceInfo.original leading pos trailing endPos` of byte positions.
+/// `SourceInfo.original leading pos trailing endPos`.
 fn original(
     c: &ParserContext,
-    start: usize,
-    stop: usize,
-    ws_stop: usize,
-    end: usize,
+    start: &PosRaw,
+    stop: &PosRaw,
+    ws_stop: &PosRaw,
+    end: PosRaw,
 ) -> SourceInfo {
     let inp = input(c);
     SourceInfo::original(
         t::mk_empty_substring_at(inp, start),
-        t::pos(start),
+        start.clone(),
         t::input_substring(inp, stop, ws_stop),
-        t::pos(end),
+        end,
     )
 }
 
@@ -422,13 +422,11 @@ pub fn push_atom(
     c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let start = t::pos_usize(&start_pos);
-    let stop = t::state_pos(&s);
-    let val = t::input_extract(input(&c), start, stop);
+    let stop = s.pos().clone();
+    let val = t::input_extract(input(&c), &start_pos, &stop);
     let s = run_fn(&trailing_fn, &c, s);
-    let ws_stop = t::state_pos(&s);
-    let end = start + val.as_bytes().len();
-    let info = original(&c, start, stop, ws_stop, end);
+    let end = t::pos_add(&start_pos, val.as_bytes().len());
+    let info = original(&c, &start_pos, &stop, s.pos(), end);
     t::push_syntax(s, Syntax::atom(info, val))
 }
 
@@ -571,12 +569,10 @@ pub fn push_lit(
     c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let start = t::pos_usize(&start_pos);
-    let stop = t::state_pos(&s);
-    let val = t::input_extract(input(&c), start, stop);
+    let stop = s.pos().clone();
+    let val = t::input_extract(input(&c), &start_pos, &stop);
     let s = run_fn(&trailing_fn, &c, s);
-    let ws_stop = t::state_pos(&s);
-    let info = original(&c, start, stop, ws_stop, stop);
+    let info = original(&c, &start_pos, &stop, s.pos(), stop.clone());
     t::push_syntax(s, mk_lit(kind, val, info))
 }
 

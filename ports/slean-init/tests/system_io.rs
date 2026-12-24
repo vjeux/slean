@@ -111,6 +111,82 @@ fn directory_trees_are_made_and_removed() {
     std::fs::remove_dir_all(&outside).unwrap();
 }
 
+/// Each kind of link that this system has, with what makes one: at its first path, to its second.
+type MakesLink = fn(&std::path::Path, &std::path::Path);
+#[cfg(unix)]
+const LINKS: &[(&str, MakesLink)] = &[("a link", |at, to| {
+    std::os::unix::fs::symlink(to, at).unwrap()
+})];
+#[cfg(windows)]
+const LINKS: &[(&str, MakesLink)] = &[
+    ("a link to a directory", |at, to| {
+        std::os::windows::fs::symlink_dir(to, at).unwrap()
+    }),
+    ("a link to a file", |at, to| {
+        std::os::windows::fs::symlink_file(to, at).unwrap()
+    }),
+    ("a junction", |at, to| {
+        let mut cmd = std::process::Command::new("cmd");
+        let made = cmd.args(["/c", "mklink", "/J"]).arg(at).arg(to).output();
+        assert!(made.unwrap().status.success(), "mklink /J {at:?} {to:?}");
+    }),
+];
+
+/// spec 010 FR94: `IO.FS.removeDirAll` removes a link and leaves what it leads to, whether it's what is to be removed (with
+/// separators at its end too) or in a directory that is: one to a directory, to a file, to another link, to a directory
+/// above it, and one that leads nowhere. Red first: what a link led to was emptied, and on Windows a link in a directory was an
+/// error.
+#[test]
+fn a_directory_is_removed_without_going_through_a_link() {
+    let top = scratch("links");
+    let (there, nowhere) = (top.join("there"), top.join("nowhere"));
+    let file = there.join("sub").join("file");
+    std::fs::create_dir_all(there.join("sub")).unwrap();
+    std::fs::write(&file, "kept").unwrap();
+    let is_there = || std::fs::read_to_string(&file).is_ok_and(|text| text == "kept");
+    let is_gone = |p: &std::path::Path| p.symlink_metadata().is_err();
+    for (kind, link) in LINKS {
+        let another = top.join("another");
+        link(&another, &there.join("sub"));
+        let above = top.join("above");
+        let places = [
+            ("a directory", there.join("sub")),
+            ("a file", file.clone()),
+            ("a link", another.clone()),
+            ("nowhere", nowhere.clone()),
+            ("a directory above it", above.clone()),
+        ];
+        for (what, to) in &places {
+            for end in ["", "/", "///"] {
+                std::fs::create_dir_all(above.join("in")).unwrap();
+                let at = above.join("in").join("link");
+                link(&at, to);
+                io::remove_dir_all(&path(format!("{}{end}", at.display()).as_ref()))
+                    .unwrap_or_else(|e| {
+                        panic!(
+                            "{kind} to {what}, {end:?}: {}",
+                            io_error::to_string(e).as_str()
+                        )
+                    });
+                assert!(is_gone(&at) && is_there(), "{kind} to {what}, {end:?}");
+                link(&at, to);
+                std::fs::write(above.join("file"), "gone").unwrap();
+                io::remove_dir_all(&path(format!("{}{end}", above.display()).as_ref()))
+                    .unwrap_or_else(|e| {
+                        panic!(
+                            "{kind} to {what} inside: {}",
+                            io_error::to_string(e).as_str()
+                        )
+                    });
+                assert!(is_gone(&above) && is_there(), "{kind} to {what} inside");
+            }
+        }
+        assert!(!is_gone(&another), "{kind} that a link led to");
+        io::remove_dir_all(&path(&another)).unwrap();
+    }
+    std::fs::remove_dir_all(&top).unwrap();
+}
+
 /// spec 002 FR29: the path functions on Lean objects (`System.FilePath.parent`, `fileName`,
 /// `withExtension`, `join`).
 #[test]

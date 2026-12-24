@@ -1,6 +1,6 @@
 //! spec 040 FR101: what long items cost: `perf/instructions.tsv` says how many user-space instructions slean retires for each
-//! of lean-bench's programs and for every long one of Lean's tests and of Mathlib's modules, which depends on no machine's
-//! load, and an item that takes too many more fails its check. (Dec 22: a kernel fix took one of Lean's tests from 23 to 57 G
+//! of lean-bench's programs, for every long one of Lean's tests and of Mathlib's modules, and for a call of each of op-bench's
+//! operations, which depends on no machine's load, and an item that takes too many more fails its check. (Dec 22: a kernel fix took one of Lean's tests from 23 to 57 G
 //! instructions, where stock Lean takes 34, and nothing said so: every output was right.)
 
 use std::collections::BTreeMap;
@@ -14,14 +14,31 @@ const LONG: f64 = 20.0;
 /// lean-bench's programs run in one thread and without the JIT, the same work each time.
 const PROGRAMS: &str = "lean-bench";
 
-/// An item, and the G instructions of slean's side and of the reference's, where they were counted.
+/// op-bench's operations, compiled: the instructions of a call, where the others' lines are in G instructions.
+pub(crate) const OPERATIONS: &str = "op-bench";
+
+/// Whether each item of `corpus` has a line, however short it is.
+fn all_have_lines(corpus: &str) -> bool {
+    [PROGRAMS, OPERATIONS].contains(&corpus)
+}
+
+/// `cost` as a line of `corpus` has it.
+fn number(corpus: &str, cost: f64) -> String {
+    match corpus {
+        OPERATIONS => format!("{cost:.0}"),
+        _ => format!("{cost:.1}"),
+    }
+}
+
+/// An item, and what slean's side and the reference's took, where they were counted.
 pub(crate) type Cost = (String, Option<f64>, Option<f64>);
 
-/// Whether `now` G instructions are too many where there were `was`: a twentieth more for a program of lean-bench; for
-/// another item, whose threads take one path or the other, a quarter more and 6 G.
+/// Whether `now` instructions are too many where there were `was`: a twentieth more for a program of lean-bench, and for an
+/// operation ten; for another item, whose threads take one path or the other, a quarter more and 6 G.
 fn too_many(corpus: &str, was: f64, now: f64) -> bool {
     match corpus {
         PROGRAMS => now > was * 1.05,
+        OPERATIONS => now > was * 1.05 && now > was + 10.0,
         _ => now > was * 1.25 && now > was + 6.0,
     }
 }
@@ -40,20 +57,24 @@ fn lines<'a>(list: &'a str, corpus: &str) -> BTreeMap<&'a str, f64> {
 /// The items of `now` that take too many more than their line in `list`, or that are long and have none, the worst first.
 fn slower(list: &str, corpus: &str, now: &[Cost]) -> Vec<String> {
     let lines = lines(list, corpus);
+    let unit = match corpus {
+        OPERATIONS => "instructions a call",
+        _ => "G instructions",
+    };
     let mut worse: Vec<(f64, String)> = vec![];
     for (item, cost, reference) in now {
         let Some(cost) = *cost else { continue };
-        let of = reference.map_or(String::new(), |r| format!(", the reference {r:.1}"));
+        let number = |c| number(corpus, c);
+        let of = reference.map_or(String::new(), |r| format!(", the reference {}", number(r)));
         match lines.get(&**item) {
             Some(&was) if too_many(corpus, was, cost) => {
-                let said = format!("{item}: {was:.1} to {cost:.1} G instructions{of}");
+                let (was_, now) = (number(was), number(cost));
+                let said = format!("{item}: {was_} to {now} {unit}{of}");
                 worse.push((cost / was, said));
             }
-            None if cost > LONG * 1.25 => {
-                worse.push((
-                    1.0,
-                    format!("{item}: no line, {cost:.1} G instructions{of}"),
-                ));
+            None if all_have_lines(corpus) || cost > LONG * 1.25 => {
+                let said = format!("{item}: no line, {} {unit}{of}", number(cost));
+                worse.push((1.0, said));
             }
             _ => {}
         }
@@ -66,14 +87,18 @@ fn slower(list: &str, corpus: &str, now: &[Cost]) -> Vec<String> {
 fn written(list: &str, corpus: &str, now: &[Cost]) -> String {
     let other = |l: &&str| l.starts_with('#') || !l.starts_with(&format!("{corpus}\t"));
     let mut lines: Vec<String> = list.lines().filter(other).map(str::to_string).collect();
-    let long = |c: f64| corpus == PROGRAMS || c > LONG;
+    let long = |c: f64| all_have_lines(corpus) || c > LONG;
     for (item, cost, _) in now {
         if let Some(cost) = cost.filter(|c| long(*c)) {
-            lines.push(format!("{corpus}\t{item}\t{cost:.1}"));
+            lines.push(format!("{corpus}\t{item}\t{}", number(corpus, cost)));
         }
     }
-    lines.sort_by_key(|l| (!l.starts_with('#'), l.clone()));
-    lines.join("\n") + "\n"
+    // (the head comment first, its lines in their order)
+    let (mut all, mut items): (Vec<_>, Vec<_>) =
+        lines.into_iter().partition(|l| l.starts_with('#'));
+    items.sort();
+    all.extend(items);
+    all.join("\n") + "\n"
 }
 
 /// Compares what the items of `corpus` took with their lines, or writes these.
@@ -146,6 +171,33 @@ mod tests {
         assert_eq!(of(PROGRAMS, &[cost("core/simp", 42.1)]).len(), 1);
     }
 
+    /// spec 040 FR101: an operation of op-bench is slower with a twentieth and ten instructions more a call; each has a line.
+    #[test]
+    fn an_operation_that_takes_more_instructions_is_named() {
+        let list = "op-bench\tarray: set\t4000\nop-bench\tstring: ==\t100\n";
+        let count = |op: &str, n: f64| (op.to_string(), Some(n), None);
+        let of = |now: &[Cost]| slower(list, OPERATIONS, now);
+        assert!(of(&[count("array: set", 4190.0), count("string: ==", 109.0)]).is_empty());
+        let now = [
+            count("array: set", 6085.0),
+            count("string: ==", 111.0),
+            count("new", 12.0),
+        ];
+        assert_eq!(
+            of(&now),
+            [
+                "array: set: 4000 to 6085 instructions a call",
+                "string: ==: 100 to 111 instructions a call",
+                "new: no line, 12 instructions a call",
+            ]
+        );
+        let text = written(list, OPERATIONS, &now);
+        assert_eq!(
+            text,
+            "op-bench\tarray: set\t6085\nop-bench\tnew\t12\nop-bench\tstring: ==\t111\n"
+        );
+    }
+
     /// spec 040 FR101: `--write` gives a corpus the lines of its long items, and leaves the others'.
     #[test]
     fn a_corpus_has_its_lines_written() {
@@ -156,6 +208,9 @@ mod tests {
             "# what this is\nlean-bench\tcore/simp\t40.0\nlean-tests\tb.lean\t30.0\n"
         );
         assert!(slower(&text, "lean-tests", &now).is_empty());
+        let head = "# what this is:\n# a list\n";
+        let text = written(&format!("{head}{text}"), PROGRAMS, &[]);
+        assert!(text.starts_with(head));
         let programs = written(&text, PROGRAMS, &[cost("core/omega", 3.0)]);
         assert!(programs.contains("lean-bench\tcore/omega\t3.0\nlean-tests\tb.lean"));
     }
@@ -165,7 +220,8 @@ mod tests {
     fn the_lists_lines_are_read() {
         let text = std::fs::read_to_string(crate::util::repo_root().join(LIST)).unwrap();
         let all = text.lines().filter(|l| !l.starts_with('#')).count();
-        let read = [PROGRAMS, "lean-tests", "mathlib-modules"].map(|c| lines(&text, c).len());
+        let of = [PROGRAMS, OPERATIONS, "lean-tests", "mathlib-modules"];
+        let read = of.map(|c| lines(&text, c).len());
         assert!(read.iter().all(|n| *n > 5), "{read:?}");
         assert_eq!(read.iter().sum::<usize>(), all);
     }

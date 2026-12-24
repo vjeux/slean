@@ -296,7 +296,7 @@ pub fn normalize_interactive_diagnostics(
             Some(1) => std::cmp::Ordering::Equal,
             _ => std::cmp::Ordering::Greater,
         };
-        o.then_with(|| a.2.as_str().cmp(b.2.as_str()))
+        o.then_with(|| a.2.as_bytes().cmp(b.2.as_bytes()))
     });
     LArray::from_vec(keyed.into_iter().map(|k| k.0).collect())
 }
@@ -405,7 +405,11 @@ pub fn patch_uris(j: Json) -> Result<Json, IoError> {
             let mut acc: TreeMap<LString, Json> = TreeMap::empty();
             for (k, v) in entries {
                 let v = patch_uris(v)?;
-                acc = acc.insert(|a: &LString, b: &LString| a.as_str().cmp(b.as_str()), k, v);
+                acc = acc.insert(
+                    |a: &LString, b: &LString| a.as_bytes().cmp(b.as_bytes()),
+                    k,
+                    v,
+                );
             }
             Ok(Json::obj_(lean_obj::Value::from_obj(
                 lean_obj::Value::into_obj(acc),
@@ -1047,7 +1051,7 @@ pub fn wait_for_message(msg: LString, child: &Child) -> R<()> {
                         if a0
                             .diagnostics()
                             .iter()
-                            .any(|d| d.message().as_str() == msg.as_str())
+                            .any(|d| d.message().as_bytes() == msg.as_bytes())
                         {
                             return Ok(());
                         }

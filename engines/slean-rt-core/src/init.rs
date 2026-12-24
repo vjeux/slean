@@ -98,8 +98,28 @@ pub unsafe extern "C-unwind" fn lean_setup_args(
     argc: i32,
     argv: *mut *mut c_char,
 ) -> *mut *mut c_char {
+    prepare_console();
     // SAFETY: the process's `main` arguments, as the caller's contract states.
     unsafe { crate::uv::sys::setup_args(argc, argv) }
+}
+
+/// spec 035 FR11: what `lean` and each program of stock Lean's do before anything else on Windows (`lean_main`,
+/// `EmitC.emitMainFn`): the console takes what's written for UTF-8 (lean4#4291), and a drive that isn't ready is an error of
+/// whoever asks for a file on it, not a window that waits for an answer.
+pub fn prepare_console() {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Globalization::CP_UTF8;
+        use windows_sys::Win32::System::Console::SetConsoleOutputCP;
+        use windows_sys::Win32::System::Diagnostics::Debug::{
+            SEM_FAILCRITICALERRORS, SetErrorMode,
+        };
+        // SAFETY: two settings of the process, each a number. (The second fails where there is no console.)
+        unsafe {
+            SetErrorMode(SEM_FAILCRITICALERRORS);
+            SetConsoleOutputCP(CP_UTF8);
+        }
+    }
 }
 
 /// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).
@@ -123,39 +143,48 @@ pub(crate) fn on_lean_stack() -> bool {
 }
 
 /// spec 010 FR21: whether the calling thread is one of Lean's with less stack than Lean's threads get, as there was no
-/// room for more when it started.
-pub(crate) fn on_a_small_stack() -> bool {
-    let size = LEAN_STACK.get();
-    size != 0 && size < thread_stack_size()
+/// room for more when it started, and another would get twice as much now.
+pub(crate) fn would_get_more_stack() -> bool {
+    let (size, full) = (LEAN_STACK.get(), thread_stack_size());
+    if size == 0 || size >= full {
+        return false;
+    }
+    let now = slean_base::stack::share_of(full, PARTS);
+    now / 2 >= size && slean_base::stack::has_room_for(now)
 }
 
 /// The smallest stack [`spawn_lean_thread`] falls back to.
 const MIN_FALLBACK_STACK_SIZE: usize = 8 * 1024 * 1024;
 
+/// spec 010 FR21: which part of the address space that's left the stack of a thread takes at most, where that is limited;
+/// and that of the thread that a program's `main` runs on.
+const PARTS: usize = 8;
+const PARTS_FOR_MAIN: usize = 2;
+
 /// spec 010 FR21: how long a thread that the system refuses is waited for, between one try and the next.
 const WAITS_MS: [u64; 7] = [1, 3, 10, 30, 100, 300, 1000];
 
-/// spec 010 FR21: `start` a thread with the stack of `full` bytes that its code expects, or with as much of it as
+/// spec 010 FR21: `start` a thread with the stack that its code expects, or its `share` of what there is, or as much of it as
 /// there is room for. The system gives one error for a stack that it has no room for and for a thread that it can't
 /// start now (a container's limit, a machine short of memory). Where there is `room`, only a moment is missing: a
 /// thread that got a smaller stack for that would keep it for as long as it runs.
 fn with_stack<T>(
-    full: usize,
+    share: impl Fn() -> usize,
     mut start: impl FnMut(usize) -> std::io::Result<T>,
     room: impl Fn(usize) -> bool,
-    wait: impl Fn(std::time::Duration),
+    waits_for: impl Fn(std::time::Duration) -> bool,
 ) -> std::io::Result<T> {
     let mut waits = WAITS_MS.into_iter();
-    let mut size = full;
+    let mut size = share();
     loop {
         match start(size) {
             Err(_) if size > MIN_FALLBACK_STACK_SIZE && !room(size) => {
                 size = (size / 2).max(MIN_FALLBACK_STACK_SIZE);
             }
-            Err(e) => {
-                wait(std::time::Duration::from_millis(waits.next().ok_or(e)?));
-                size = full;
-            }
+            Err(e) => match waits.next().map(std::time::Duration::from_millis) {
+                Some(d) if waits_for(d) => size = share(),
+                _ => return Err(e),
+            },
             started => return started,
         }
     }
@@ -204,6 +233,43 @@ where
     F: FnOnce() -> T + Send + 'static,
     T: Send + 'static,
 {
+    spawn_or_wait(name, session, f, true)
+}
+
+/// [`spawn_lean_thread`] for the thread that a program's `main` runs on.
+pub(crate) fn spawn_main_thread<T, F>(f: F) -> std::io::Result<std::thread::JoinHandle<T>>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    spawn(PARTS_FOR_MAIN, None, crate::session::current(), f, true)
+}
+
+/// [`spawn_lean_thread_in`], which waits for a thread that the system refuses now only if `waits`.
+pub(crate) fn spawn_or_wait<T, F>(
+    name: Option<&str>,
+    session: Option<std::sync::Arc<crate::session::Session>>,
+    f: F,
+    waits: bool,
+) -> std::io::Result<std::thread::JoinHandle<T>>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    spawn(PARTS, name, session, f, waits)
+}
+
+fn spawn<T, F>(
+    parts: usize,
+    name: Option<&str>,
+    session: Option<std::sync::Arc<crate::session::Session>>,
+    f: F,
+    waits: bool,
+) -> std::io::Result<std::thread::JoinHandle<T>>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
     // a refused spawn drops the closure it was given: the function waits here for the one that
     // succeeds
     let slot = std::sync::Arc::new(slean_base::sync::Mutex::new(Some(f)));
@@ -215,7 +281,8 @@ where
             builder = builder.name(name.to_owned());
         }
         builder.spawn(move || {
-            slean_base::stack::started_with(size);
+            // (to the thread's very end: what runs last on it may run over its stack, too)
+            let _signals = slean_base::stack::started_with(size);
             #[cfg(unix)]
             crate::stack_overflow::note_stack();
             LEAN_STACK.set(size);
@@ -230,8 +297,17 @@ where
             r
         })
     };
+    let share = || {
+        let full = thread_stack_size();
+        slean_base::stack::share_of(full, parts).max(full.min(MIN_FALLBACK_STACK_SIZE))
+    };
     let room = slean_base::stack::has_room_for;
-    with_stack(thread_stack_size(), start, room, std::thread::sleep)
+    with_stack(share, start, room, |d| {
+        if waits {
+            std::thread::sleep(d);
+        }
+        waits
+    })
 }
 
 fn set_thread_stack_size(sz: usize) {
@@ -280,13 +356,12 @@ pub unsafe extern "C-unwind" fn lean_run_main(
         return unsafe { main_fn(argc, argv) };
     }
     let args = SendPtr((main_fn, argv));
-    let h = spawn_lean_thread(None, move || {
+    let h = spawn_main_thread(move || {
         let a = args;
-        let _guard = crate::stack_overflow::StackGuard::new();
         // SAFETY: as above, on the main thread's stand-in.
         SendPtr(unsafe { (a.0.0)(argc, a.0.1) })
     })
-    .expect("failed to create thread");
+    .unwrap_or_else(|e| crate::stop::no_thread(&e));
     match h.join() {
         Ok(r) => r.0,
         Err(e) => std::panic::resume_unwind(e),
@@ -612,8 +687,12 @@ mod stack_tests {
                     false => Ok(()),
                 }
             };
-            let wait = |d: std::time::Duration| seen.borrow_mut().push(-(d.as_millis() as i64));
-            let got = super::with_stack(GIB, start, |size| size < no_room_from, wait).is_ok();
+            let wait = |d: std::time::Duration| {
+                seen.borrow_mut().push(-(d.as_millis() as i64));
+                true
+            };
+            let room = |size| size < no_room_from;
+            let got = super::with_stack(|| GIB, start, room, wait).is_ok();
             (seen.into_inner(), got)
         }
         let nowhere = usize::MAX;

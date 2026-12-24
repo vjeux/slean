@@ -230,8 +230,8 @@ pub(crate) fn made_temporary(path: &[u8]) {
 
 /// spec 044 FR41: the calling thread is about to change the file or directory `path`: an [`effect`],
 /// unless it is one of the run's own.
-pub(crate) fn effect_on(path: &str) {
-    if !own_files(|own| own.has(path.as_bytes())) {
+pub(crate) fn effect_on(path: &std::path::Path) {
+    if !own_files(|own| own.has(path.as_os_str().as_encoded_bytes())) {
         effect()
     }
 }

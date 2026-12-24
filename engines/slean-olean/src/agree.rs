@@ -136,9 +136,9 @@ pub fn no_constants(code: &Image) -> Result<()> {
 /// Whether `part`, a constant of a part that shows less of its module, is the module's constant `whole`: the
 /// same, or the axiom that stands for a theorem, a definition or an opaque constant whose value isn't shown
 /// (`addDecl`): of its name, universe parameters and type, and unsafe unless that is safe.
-pub fn shown<N: PartialEq, E: PartialEq>(
-    part: &ConstantInfo<N, E>,
-    whole: &ConstantInfo<N, E>,
+pub fn shown<N: PartialEq, E: PartialEq, C: PartialEq>(
+    part: &slean_term::decl::ConstantInfo<N, E, C>,
+    whole: &slean_term::decl::ConstantInfo<N, E, C>,
 ) -> bool {
     use slean_term::decl::ConstantInfo::{Axiom, Defn, Opaque, Thm};
     let is_unsafe = match (part, whole) {

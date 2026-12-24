@@ -16,10 +16,12 @@ pub const REASON: &str = "difference";
 
 /// Whether a failure is the listed difference alone: the run ended as the reference's did, and only what it printed differs,
 /// or the files that it wrote do, and exactly as the entry says of them (`what`): whatever else differs in a module is new.
+/// Or it's a package's test that failed, with the words of the entry in its log.
 fn is_listed(detail: &str, what: &str) -> bool {
     match detail.strip_prefix("outputs differ: ") {
         Some(files) => files == what,
-        None => detail.starts_with("output differs") && what.is_empty(),
+        None if what.is_empty() => detail.starts_with("output differs"),
+        None => detail.starts_with(crate::corpus::TEST_FAILS) && detail.contains(what),
     }
 }
 
@@ -69,17 +71,10 @@ mod tests {
 
     fn result(id: &str, status: Status, detail: &str) -> ItemResult {
         ItemResult {
-            id: id.into(),
-            mode: Mode::Elab,
             status,
             detail: detail.into(),
-            decline_reason: None,
             reference_ok: Some(true),
-            reference_detail: String::new(),
-            reference_verdict: None,
-            reference_usage: None,
-            slean_usage: None,
-            explained: None,
+            ..ItemResult::new(id, Mode::Elab)
         }
     }
 
@@ -128,6 +123,31 @@ mod tests {
         let why = |r: &ItemResult| r.decline_reason.clone().unwrap();
         assert_eq!(why(&rs[5]), "difference: No tool (DIFFERENCES.md)");
         assert_eq!(why(&rs[6]), crate::corpus::NOT_RUN);
+    }
+
+    /// spec 040 FR88: a listed test of a package is declined while its log has the entry's words, and fails with another log, or
+    /// when the entry has none.
+    #[test]
+    fn a_package_s_test_fails_as_its_entry_says() {
+        let list = crate::deferred::parse(
+            "lean-tests tests/pkg/a  # Section | 'c' isn't there\nlean-tests tests/pkg/b  # Section\n",
+        );
+        let fails = |why: &str| {
+            format!(
+                "{} (exit code 1): info: x\nerror: {why}",
+                crate::corpus::TEST_FAILS
+            )
+        };
+        let mut rs = vec![
+            result("tests/pkg/a", Status::Fail, &fails("'c' isn't there")),
+            result("tests/pkg/a", Status::Fail, &fails("'d' isn't there")),
+            result("tests/pkg/b", Status::Fail, &fails("'c' isn't there")),
+        ];
+        apply(&list, "lean-tests", &mut rs);
+        let statuses: Vec<Status> = rs.iter().map(|r| r.status).collect();
+        assert_eq!(statuses, [Status::Declined, Status::Fail, Status::Fail]);
+        let why = "difference: Section (DIFFERENCES.md)";
+        assert_eq!(rs[0].decline_reason.as_deref(), Some(why));
     }
 
     /// spec 040 FR88: a listed module of Mathlib's is declined while its files differ as its entry says, and fails when they

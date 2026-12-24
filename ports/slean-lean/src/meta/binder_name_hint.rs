@@ -7,7 +7,6 @@
 use crate::core::rt::core_m::{CoreM, CoreResult};
 use crate::core::rt::views::*;
 use lean_obj::{LArray, Nat};
-use slean_base::hash::table::FxHashSet;
 
 names! {
     N_BINDER_NAME_HINT = "binderNameHint";
@@ -15,47 +14,8 @@ names! {
 
 /// `e.hasBinderNameHint`: whether the constant `binderNameHint` occurs in `e`.
 pub fn has_binder_name_hint(e: &Expr) -> bool {
-    let mut seen: FxHashSet<usize> = FxHashSet::default();
-    let mut todo: Vec<Expr> = vec![e.clone()];
-    while let Some(e) = todo.pop() {
-        if !seen.insert(e.as_obj().addr()) {
-            continue;
-        }
-        match e.view() {
-            ExprView::Const { decl_name, .. } => {
-                if decl_name == N_BINDER_NAME_HINT.get() {
-                    return true;
-                }
-            }
-            ExprView::App { r#fn, arg } => {
-                todo.push(arg.clone());
-                todo.push(r#fn.clone());
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                todo.push(body.clone());
-                todo.push(binder_type.clone());
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                todo.push(body.clone());
-                todo.push(value.clone());
-                todo.push(r#type.clone());
-            }
-            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
-            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
-            _ => {}
-        }
-    }
-    false
+    let is_hint = |e: &Expr| crate::data::vocab::expr::is_const_of(e, N_BINDER_NAME_HINT.get());
+    slean_leanobj::for_each::find(e, is_hint).is_some()
 }
 
 /// `assert! c` in a pure helper: Lean's panic message (the value stays as it was).

@@ -240,8 +240,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Under::Term(e, ..) => {
                 let b = self.ex(*e).binder_body();
                 let n = self.ex(b);
-                // (A local more, that Lean's loop doesn't open, shows in an exception's local context alone.)
-                self.reads_binder_quickly(b, &n) != Reads::No
+                match self.reads_binder_quickly(b, &n) {
+                    Reads::Maybe if self.holes_off => self.reads_binder(b, &n),
+                    reads => reads != Reads::No,
+                }
             }
             Under::Type(p, _) => !V::of_field(self.node(*p).b).is_none(),
         };

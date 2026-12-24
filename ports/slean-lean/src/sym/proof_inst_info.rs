@@ -73,7 +73,7 @@ fn zeta_reduce_except_domain_haves_go(
                     binder_type,
                     &LArray::from_vec(subst.clone()),
                 );
-                let d = crate::meta::let_to_have::let_to_have(m, &d)?;
+                let d = crate::meta::let_to_have::let_to_have(m, d)?;
                 let d =
                     crate::meta::transform::exports::zeta_reduce(m, d, zeta_delta, false, true)?;
                 let (body, bi) = (body.clone(), binder_info);

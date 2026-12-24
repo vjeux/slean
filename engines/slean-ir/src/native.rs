@@ -161,7 +161,9 @@ pub fn of(env: &dyn Env, code: &Code, caller: Option<FnId>, via: &str) -> Native
     *code.native.get_or_init(|| {
         let (mut found, missed) = look_for(env, code);
         if code.is_extern && found.entered(code).is_none() && env.stock_links(&code.name) {
-            let wrapper = env.extern_boxed(code).unwrap_or_default();
+            // (spec 015 FR2: Lean compiles nothing here)
+            let wrapper =
+                crate::abi::without_heartbeats(|| env.extern_boxed(code)).unwrap_or_default();
             found.boxed = wrapper as *mut c_void;
         }
         if found.entered(code).is_none() && crate::probe::enabled() {

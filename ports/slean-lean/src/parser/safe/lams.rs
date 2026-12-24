@@ -198,7 +198,10 @@ pub fn with_forbidden_lam_0(tk: Obj, c: Obj) -> Obj {
     let tk = LString::from_obj(tk);
 
     {
-        if c.forbidden_tks().iter().any(|t| t.as_str() == tk.as_str()) {
+        if c.forbidden_tks()
+            .iter()
+            .any(|t| t.as_bytes() == tk.as_bytes())
+        {
             return c.into_obj();
         }
         c.update_forbidden_tks(|tks| tks.push(tk)).into_obj()
@@ -211,7 +214,7 @@ fn merge_forbidden_tks(init: LArray<LString>, tks: &LArray<LString>) -> LArray<L
     for tk in tks.iter() {
         let present = (0..size).any(|i| {
             ts.get(i)
-                .map(|t| t.as_str() == tk.as_str())
+                .map(|t| t.as_bytes() == tk.as_bytes())
                 .unwrap_or(false)
         });
         if !present {

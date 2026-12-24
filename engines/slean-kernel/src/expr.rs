@@ -5,7 +5,7 @@
 //! skips subterms whose cached loose bound variable range or flags show that nothing
 //! changes.
 
-use crate::walk::{Memo, Seen};
+use crate::walk::{Memo, Seen, Walk};
 use slean_base::hash::table::FxHashMap;
 use slean_term::*;
 
@@ -253,6 +253,96 @@ pub(crate) fn abstract_fvars_with<T: TermsMut>(
         }
         None
     })
+}
+
+/// `e` with what `var` gives for its loose bound variable `i` in the place of each.
+pub fn fill_loose_bvars<T: TermsMut>(
+    st: &mut T,
+    e: ExprId,
+    var: &mut impl FnMut(&mut T, u32) -> ExprId,
+) -> ExprId {
+    replace(st, e, 0, &mut |st, m, off| {
+        let n = st.expr(m);
+        if off >= n.loose_bvar_range() {
+            return Some(m);
+        }
+        match n.shape() {
+            Shape::BVar(i) if i >= off => Some(var(st, i - off)),
+            _ => None,
+        }
+    })
+}
+
+/// [`fill_loose_bvars`] undone: `e` with the loose bound variable whose index `of` gives in the place of each free
+/// variable that has one.
+pub(crate) fn loose_bvars_of_fvars<T: TermsMut>(
+    st: &mut T,
+    e: ExprId,
+    of: impl Fn(ExprId) -> Option<u32>,
+) -> ExprId {
+    replace(st, e, 0, &mut |st, m, off| {
+        let n = st.expr(m);
+        if !n.has_fvar() {
+            return Some(m);
+        }
+        (n.kind() == ExprKind::FVar).then(|| match of(m) {
+            Some(i) => st.mk_bvar(i.checked_add(off).expect("a variable's index in 32 bits")),
+            None => m,
+        })
+    })
+}
+
+/// The loose bound variables of `e`: bit `i % 64` of word `i / 64` for variable `i`.
+pub(crate) fn loose_bvars<T: Terms>(st: &T, e: ExprId) -> Vec<u64> {
+    let mut found = vec![0; st.expr(e).loose_bvar_range().div_ceil(64) as usize];
+    let mut walk: Walk<(ExprId, u32)> = Walk::new(e);
+    while let Some((x, under)) = walk.next(st, |(_, under), n| under < n.loose_bvar_range()) {
+        if let Shape::BVar(i) = st.expr(x).shape() {
+            let i = i - under;
+            if let Some(w) = found.get_mut((i / 64) as usize) {
+                *w |= 1 << (i % 64);
+            }
+        }
+    }
+    found
+}
+
+/// For `e`, a binder's body, and each body of a binder that follows from there on (`λ y, λ z, …`): whether it reads its
+/// binder's variable. One walk for all of them.
+pub(crate) fn bodies_that_read<T: Terms>(st: &T, e: ExprId) -> Vec<(ExprId, bool)> {
+    let mut bodies = vec![(e, false)];
+    // Notes what `part` reads, which has all of the binders so far around it.
+    let note = |part: ExprId, bodies: &mut Vec<(ExprId, bool)>| {
+        let mut walk: Walk<(ExprId, u32)> = Walk::new(part);
+        while let Some((x, under)) = walk.next(st, |(_, under), n| under < n.loose_bvar_range()) {
+            if let Shape::BVar(i) = st.expr(x).shape() {
+                let from_the_last = (i - under) as usize + 1;
+                let binder = bodies.len().checked_sub(from_the_last);
+                if let Some((_, read)) = binder.and_then(|k| bodies.get_mut(k)) {
+                    *read = true;
+                }
+            }
+        }
+    };
+    let mut x = e;
+    loop {
+        x = match st.expr(x).shape() {
+            Shape::Lam(t, b) | Shape::Pi(t, b) => {
+                note(t, &mut bodies);
+                b
+            }
+            Shape::Let(t, v) => {
+                note(t, &mut bodies);
+                note(v, &mut bodies);
+                st.let_body(x)
+            }
+            _ => {
+                note(x, &mut bodies);
+                return bodies;
+            }
+        };
+        bodies.push((x, false));
+    }
 }
 
 /// Whether bound variable `i` occurs loose in `e`.

@@ -651,7 +651,7 @@ fn mk_unfold_eq_do_realize(
                 let ty = crate::sym::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(
                     m, xs, ty,
                 )?;
-                let ty = crate::meta::let_to_have::exports::let_to_have(m, ty)?;
+                let ty = crate::meta::let_to_have::let_to_have(m, ty)?;
                 let value = mk_lambda_fvars(m, xs, value)?;
                 let decl = Declaration::thm_decl(TheoremVal::mk(
                     ConstantVal::mk(name.clone(), info.level_params().clone(), ty),

@@ -50,6 +50,12 @@ pub(crate) fn join(p: &str, sub: &str) -> String {
     }
 }
 
+/// `p / a / b / …`: [`join`] with each of `subs`. (A `/` written between two of them by hand is Lean's on every system but
+/// Windows.)
+pub(crate) fn join_all(p: &str, subs: &[&str]) -> String {
+    subs.iter().fold(p.to_string(), |p, sub| join(&p, sub))
+}
+
 fn last_sep(p: &str) -> Option<usize> {
     p.char_indices()
         .rev()
@@ -102,5 +108,59 @@ pub(crate) fn add_extension(p: &str, ext: &str) -> String {
                 Some(q) => join(&q, &f),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lean_types::containers::OptionApi as _;
+    use slean_init::system::init::system::file_path as lean;
+
+    /// spec 035 FR11: these are `System.FilePath`'s functions on a path's string. They're asked beside the ports of Lean's own
+    /// (slean-init), and what's joined has the system's separator between its parts.
+    #[test]
+    fn paths_are_joined_and_taken_apart_as_lean_does() {
+        let file = |s: &str| FilePath::mk(LString::new(s));
+        let text = |p: FilePath| p.to_string().as_str().to_owned();
+        let paths = [
+            "",
+            "a",
+            "a/b",
+            "a\\b",
+            "/",
+            "/a",
+            "/a/",
+            "C:\\",
+            "C:\\a",
+            "c:/a/b.c",
+            "C:a",
+            ".",
+            "..",
+            "a/..",
+            "\\\\h\\s\\x",
+            "数/é",
+        ];
+        for p in paths {
+            assert_eq!(
+                parent(p),
+                lean::parent(file(p)).get().cloned().map(text),
+                "{p}"
+            );
+            assert_eq!(normalize_str(p), text(lean::normalize(file(p))), "{p}");
+            for sub in paths {
+                assert_eq!(
+                    join(p, sub),
+                    text(lean::join(file(p), file(sub))),
+                    "{p}, {sub}"
+                );
+            }
+        }
+        let sep = std::path::MAIN_SEPARATOR;
+        assert_eq!(
+            join_all("t", &["lib", "lean"]),
+            format!("t{sep}lib{sep}lean")
+        );
+        assert_eq!(join_all("t", &[]), "t");
     }
 }

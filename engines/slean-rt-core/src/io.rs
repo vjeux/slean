@@ -111,6 +111,7 @@ unsafe extern "C" {
     fn _fdopen(fd: c_int, mode: *const core::ffi::c_char) -> *mut libc::FILE;
     fn _ftelli64(f: *mut libc::FILE) -> i64;
     fn _chsize_s(fd: c_int, size: i64) -> c_int;
+    fn _setmode(fd: c_int, mode: c_int) -> c_int;
     fn clearerr(f: *mut libc::FILE);
 }
 
@@ -196,7 +197,7 @@ pub extern "C-unwind" fn slean_io_set_initializing(on: u8) {
 /// libuv 1.48.0 `uv_strerror` messages, by (negated) errno.
 fn uv_strerror(code: c_int) -> String {
     use libc::*;
-    let msg = match -code {
+    let msg = match code.wrapping_neg() {
         E2BIG => "argument list too long",
         EACCES => "permission denied",
         EADDRINUSE => "address already in use",
@@ -310,7 +311,12 @@ fn uv_strerror(code: c_int) -> String {
             -4095 => "end of file",
             -4094 => "unknown error",
             -4080 => "invalid Unicode character",
-            _ => return format!("Unknown system error {code}"),
+            _ => {
+                // (libuv writes it into 32 bytes, the last one a zero)
+                let mut s = format!("Unknown system error {code}");
+                s.truncate(31);
+                return s;
+            }
         },
     };
     msg.to_string()
@@ -767,6 +773,12 @@ pub(crate) unsafe fn initialize_io() {
         }
         IO_HANDLE_CLASS =
             lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
+        // spec 035 FR11: every byte as it is, as in Lean's. The C library opens these three as text: a line's end is
+        // written as two bytes and read as one, and the byte 26 ends what's read. (It fails for one that isn't there.)
+        #[cfg(windows)]
+        for f in [stdio_out(), stdio_err(), stdio_in()] {
+            _setmode(_fileno(f), O_BINARY);
+        }
         STREAM_STDOUT = lean_stream_of_handle(io_wrap_handle(stdio_out()));
         lean_mark_persistent(STREAM_STDOUT);
         STREAM_STDERR = lean_stream_of_handle(io_wrap_handle(stdio_err()));
@@ -873,8 +885,8 @@ fn saw_open(
         }
         // (nothing where the file would be made)
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            let path = std::str::from_utf8(name).ok();
-            saw_nothing_at(seen, path.and_then(parent_of));
+            let path = os_str(name);
+            saw_nothing_at(seen, parent_of(std::path::Path::new(&*path)));
         }
         Err(_) => {}
     }
@@ -1123,7 +1135,7 @@ impl<'a> Stream<'a> {
         }
         #[cfg(windows)]
         {
-            use windows_sys::Win32::Foundation::GetLastError;
+            use windows_sys::Win32::Foundation::{ERROR_NOT_LOCKED, GetLastError};
             use windows_sys::Win32::Storage::FileSystem::UnlockFileEx;
             use windows_sys::Win32::System::IO::OVERLAPPED;
             // SAFETY: an unlock request on the open stream's OS handle, with a zeroed `OVERLAPPED`
@@ -1132,9 +1144,12 @@ impl<'a> Stream<'a> {
                 let raw = _get_osfhandle(self.fd());
                 let mut ov: OVERLAPPED = core::mem::zeroed();
                 if UnlockFileEx(raw as _, 0, u32::MAX, u32::MAX, &mut ov) != 0 {
-                    Ok(())
-                } else {
-                    Err(win32_to_errno(GetLastError()))
+                    return Ok(());
+                }
+                match GetLastError() {
+                    // (as `flock`, which has nothing to say of it)
+                    ERROR_NOT_LOCKED => Ok(()),
+                    e => Err(win32_to_errno(e)),
                 }
             }
         }
@@ -1142,8 +1157,19 @@ impl<'a> Stream<'a> {
 
     /// Whether it is a terminal.
     fn is_tty(self) -> bool {
+        #[cfg(unix)]
         // SAFETY: a query on the open stream's descriptor.
-        unsafe { libc::isatty(self.fd()) != 0 }
+        unsafe {
+            libc::isatty(self.fd()) != 0
+        }
+        // (`isatty` there says so of every device, as of `NUL`: Lean asks whether it's a console)
+        #[cfg(windows)]
+        // SAFETY: a query on the open stream's OS handle, into a number of this frame.
+        unsafe {
+            let mut mode = 0;
+            let console = _get_osfhandle(self.fd());
+            windows_sys::Win32::System::Console::GetConsoleMode(console as _, &mut mode) != 0
+        }
     }
 
     /// Its buffered output written (`fflush`).
@@ -1518,7 +1544,7 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
         seen.known();
         return Owned::none();
     }
-    let found = slean_base::env::any(path_str(name).as_ref().as_ref());
+    let found = slean_base::env::any(&os_str(name));
     seen.is(|| Event::Env {
         name,
         value: found.as_ref().map(|v| v.as_encoded_bytes()),
@@ -1646,6 +1672,10 @@ pub fn lean_io_app_path() -> Owned {
     match exe {
         Ok(p) => {
             let p = program_path(p);
+            #[cfg(windows)]
+            let p = std::path::PathBuf::from(slean_base::toolchain::as_lean_names(
+                &p.to_string_lossy(),
+            ));
             seen.is(|| Event::AppPath {
                 path: Some(p.as_os_str().as_encoded_bytes()),
             });
@@ -1685,7 +1715,7 @@ fn saw_change<T>(
     seen: crate::observe::Outside,
     what: &'static str,
     path: Borrowed<'_>,
-    needs: Option<&str>,
+    needs: Option<&std::path::Path>,
     r: &std::io::Result<T>,
 ) {
     match r {
@@ -1700,13 +1730,13 @@ fn saw_change<T>(
 }
 
 /// spec 031 FR106: `seen` is that there is nothing at `needs`, if that is so.
-fn saw_nothing_at(seen: crate::observe::Outside, needs: Option<&str>) {
-    let absent = |p: &str| {
+fn saw_nothing_at(seen: crate::observe::Outside, needs: Option<&std::path::Path>) {
+    let absent = |p: &std::path::Path| {
         std::fs::symlink_metadata(p).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
     };
     if let Some(path) = needs.filter(|p| !slean_base::observe::on() || absent(p)) {
         seen.is(|| Event::Stat {
-            path: path.as_bytes(),
+            path: path.as_os_str().as_encoded_bytes(),
             follow: false,
             stamp: None,
         });
@@ -1714,11 +1744,8 @@ fn saw_nothing_at(seen: crate::observe::Outside, needs: Option<&str>) {
 }
 
 /// The directory `path` lies in, as `path` names it (none for a name alone).
-fn parent_of(path: &str) -> Option<&str> {
-    std::path::Path::new(path)
-        .parent()
-        .and_then(std::path::Path::to_str)
-        .filter(|p| !p.is_empty())
+fn parent_of(path: &std::path::Path) -> Option<&std::path::Path> {
+    path.parent().filter(|p| !p.as_os_str().is_empty())
 }
 
 /// spec 017 FR45: a file the file system lacks that slean serves (a store-only release's Lean core:
@@ -1812,7 +1839,7 @@ fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
     }
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(path);
-    let md = std::fs::metadata(in_session_dir(path_str(path)).as_ref());
+    let md = std::fs::metadata(in_session_dir(path));
     seen.is(|| Event::Stat {
         path,
         follow: true,
@@ -1858,7 +1885,7 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
     let real = std::fs::canonicalize(path.as_ref()).or_else(|e| {
         // spec 017 FR45: a file slean serves, the file system lacking it.
         (e.kind() == std::io::ErrorKind::NotFound)
-            .then(|| virtual_realpath(path.as_bytes()))
+            .then(|| virtual_realpath(path.as_os_str().as_encoded_bytes()))
             .flatten()
             .ok_or(e)
     });
@@ -1866,10 +1893,9 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
         Ok(real) => {
             // Windows: without the verbatim prefix `canonicalize` adds
             #[cfg(windows)]
-            let real = {
-                let s = real.to_string_lossy().into_owned();
-                std::path::PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
-            };
+            let real = std::path::PathBuf::from(slean_base::toolchain::as_lean_names(
+                &real.to_string_lossy(),
+            ));
             seen.is(|| Event::RealPath {
                 path: name.str_bytes().unwrap_or_default(),
                 real: Some(real.as_os_str().as_encoded_bytes()),
@@ -1948,6 +1974,47 @@ fn filetime_to_unix(ft_100ns: u64) -> (i64, i64) {
     (sec, nsec)
 }
 
+/// libuv's `uv_fs_unlink` there: the file goes though it's read-only, and so does a link to a directory, but no directory.
+#[cfg(windows)]
+fn remove_as_unlink(path: &std::path::Path) -> std::io::Result<()> {
+    use std::os::windows::fs::{FileTypeExt as _, MetadataExt as _};
+    use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_READONLY;
+    let md = std::fs::symlink_metadata(path)?;
+    if md.file_type().is_symlink_dir() {
+        return std::fs::remove_dir(path);
+    }
+    if md.is_file() && md.file_attributes() & FILE_ATTRIBUTE_READONLY != 0 {
+        let mut may = md.permissions();
+        may.set_readonly(false);
+        std::fs::set_permissions(path, may)?;
+    }
+    std::fs::remove_file(path)
+}
+
+/// `std::fs::metadata` of the file at `path`, and how many names it has: of one opening, by which `std` asks, too.
+#[cfg(windows)]
+fn metadata_and_names(path: &std::path::Path) -> std::io::Result<(std::fs::Metadata, u64)> {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    use std::os::windows::io::AsRawHandle as _;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_FLAG_BACKUP_SEMANTICS, GetFileInformationByHandle,
+    };
+    // (for its attributes alone, which every user may read, and a directory's too)
+    let mut how = std::fs::OpenOptions::new();
+    let opened = how.access_mode(0).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    let Ok(file) = opened.open(path) else {
+        // (one that nobody else may open: `std` asks its directory)
+        return std::fs::metadata(path).map(|md| (md, 1));
+    };
+    let mut of = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the file is open for the call, which writes the structure that it's given.
+    let names = match unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut of) } {
+        0 => 1,
+        _ => u64::from(of.nNumberOfLinks),
+    };
+    Ok((file.metadata()?, names))
+}
+
 /// `IO.FS.Metadata` of `filename`: accessed, modified, byteSize, (nlink), type; following a symbolic
 /// link (`stat`) or not (`lstat`), as std's `metadata` and `symlink_metadata`.
 fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outside) -> Owned {
@@ -1958,10 +2025,17 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
             return e;
         }
     };
-    let md = if follow {
-        std::fs::metadata(path.as_ref())
-    } else {
-        std::fs::symlink_metadata(path.as_ref())
+    #[cfg(windows)]
+    let mut names = 1;
+    let md = match follow {
+        #[cfg(windows)]
+        true => metadata_and_names(path.as_ref()).map(|(md, its)| {
+            names = its;
+            md
+        }),
+        #[cfg(not(windows))]
+        true => std::fs::metadata(path.as_ref()),
+        false => std::fs::symlink_metadata(path.as_ref()),
     };
     let name = filename.str_bytes().unwrap_or_default();
     let stat = |stamp| Event::Stat {
@@ -1990,7 +2064,7 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
             #[cfg(windows)]
             let (a, nlink) = {
                 use std::os::windows::fs::MetadataExt;
-                (filetime_to_unix(md.last_access_time()), 1u64)
+                (filetime_to_unix(md.last_access_time()), names)
             };
             let (s, ns) = FileId::of(&md).written_at();
             let m = (s, i64::from(ns));
@@ -2135,7 +2209,9 @@ pub fn lean_io_rename_if_new(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
     crate::runs::effect_on(t.as_ref());
     #[cfg(unix)]
     let ok = {
-        let c = |p: &str| std::ffi::CString::new(p).expect("no NUL (`fs_path`)");
+        let c = |p: &std::path::Path| {
+            std::ffi::CString::new(p.as_os_str().as_encoded_bytes()).expect("no NUL (`fs_path`)")
+        };
         let (f, t) = (c(&f), c(&t));
         // SAFETY: two C strings, read only.
         unsafe {
@@ -2163,7 +2239,7 @@ pub fn lean_io_rename_if_new(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
     #[cfg(windows)]
     let ok = {
         use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
-        let c = |p: &str| utf16_path(p.as_bytes());
+        let c = |p: &std::path::Path| utf16_path(p.as_os_str().as_encoded_bytes());
         // SAFETY: two strings of UTF-16 that end with a NUL, read only.
         unsafe { MoveFileExW(c(&f).as_ptr(), c(&t).as_ptr(), 0) != 0 }
     };
@@ -2178,7 +2254,9 @@ pub fn lean_io_rename_if_new(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
         // io.cpp: a user error naming both paths and Windows' error code
         #[cfg(windows)]
         Err(e) => {
-            let name = |p: Borrowed<'_>| path_str(p.str_bytes().unwrap_or_default()).into_owned();
+            let name = |p: Borrowed<'_>| {
+                String::from_utf8_lossy(p.str_bytes().unwrap_or_default()).into_owned()
+            };
             Owned::io_user_error(&format!(
                 "failed to rename '{}' to '{}': {}",
                 name(from),
@@ -2208,7 +2286,9 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
     // `link`, which follows a symbolic link on Darwin; std's `linkat` does not
     #[cfg(target_vendor = "apple")]
     let r = {
-        let c = |p: &str| std::ffi::CString::new(p).expect("no NUL (`fs_path`)");
+        let c = |p: &std::path::Path| {
+            std::ffi::CString::new(p.as_os_str().as_encoded_bytes()).expect("no NUL (`fs_path`)")
+        };
         let (o, l) = (c(&o), c(&l));
         // SAFETY: two C strings, read only.
         match unsafe { libc::link(o.as_ptr(), l.as_ptr()) } {
@@ -2399,6 +2479,9 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
         Err(e) => return e,
     };
     crate::runs::effect_on(p.as_ref());
+    #[cfg(windows)]
+    let r = remove_as_unlink(p.as_ref());
+    #[cfg(not(windows))]
     let r = std::fs::remove_file(p.as_ref());
     saw_change(seen, "remove", filename, Some(&*p), &r);
     match r {
@@ -2470,7 +2553,7 @@ pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
             Err(errno) => Owned::io_os_error(errno, Some(&path)),
         };
     }
-    match std::env::set_current_dir(path_str(bytes).as_ref()) {
+    match std::env::set_current_dir(&*os_str(bytes)) {
         Ok(()) => Owned::io_unit(),
         Err(e) => Owned::io_os_error(errno_of(&e), Some(&path)),
     }
@@ -2513,18 +2596,264 @@ pub fn thread_id() -> u64 {
 // ---------------------------------------------------------------------------------------------
 // Windows time zone database (not available elsewhere, as in Lean)
 
-/// `Std.Time.Database.Windows.getNextTransition`
+/// `Std.Time.Database.Windows.getNextTransition : @&String → Int64 → Bool → IO (Option (Int64 × TimeZone))`
 #[abi(frame)]
-pub fn lean_windows_get_next_transition(_tz: Borrowed<'_>, _tm: u64, _default_time: u8) -> Owned {
+pub fn lean_windows_get_next_transition(tz: Borrowed<'_>, tm: u64, default_time: u8) -> Owned {
     crate::observe::outside();
-    Owned::io_invalid_argument("failed to get timezone, its windows only.")
+    #[cfg(windows)]
+    let next = windows_zones::next_transition(
+        tz.str_bytes().expect("a String"),
+        tm as i64,
+        default_time != 0,
+    );
+    #[cfg(not(windows))]
+    let next: Result<Owned, &str> = {
+        let _ = (tz, tm, default_time);
+        Err("failed to get timezone, its windows only.")
+    };
+    next.map_or_else(Owned::io_invalid_argument, Owned::io_ok)
 }
 
-/// `Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt`
+/// `Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt : Int64 → IO String`
 #[abi(frame)]
-pub fn lean_get_windows_local_timezone_id_at(_tm: u64) -> Owned {
+pub fn lean_get_windows_local_timezone_id_at(tm: u64) -> Owned {
     crate::observe::outside();
-    Owned::io_invalid_argument("timezone retrieval is Windows-only")
+    #[cfg(windows)]
+    let id = windows_zones::local_id_at(tm as i64);
+    #[cfg(not(windows))]
+    let id: Result<Owned, &str> = {
+        let _ = tm;
+        Err("timezone retrieval is Windows-only")
+    };
+    id.map_or_else(Owned::io_invalid_argument, Owned::io_ok)
+}
+
+/// spec 035 FR11: Windows' time zones, by the ICU that Windows brings, as in Lean's `src/runtime/io.cpp` line by line, its errors'
+/// words and the lengths of its buffers included: a zone whose name is longer than 32 letters is an error there too.
+#[cfg(windows)]
+mod windows_zones {
+    use super::Owned;
+    use core::ffi::{c_char, c_void};
+    use windows_sys::Win32::Globalization::{
+        UCAL_DST, UCAL_DST_OFFSET, UCAL_GREGORIAN, UCAL_SHORT_DST, UCAL_SHORT_STANDARD,
+        UCAL_STANDARD, UCAL_TZ_TRANSITION_NEXT, UCAL_ZONE_OFFSET, UErrorCode,
+    };
+
+    // From `icu.dll`, as Lean's. `windows-sys` takes them from the two libraries before it, which a program may only use
+    // once it has called `CoInitializeEx` (Microsoft's page on ICU).
+    #[link(name = "icu", kind = "raw-dylib")]
+    unsafe extern "C" {
+        fn ucal_open(
+            zone: *const u16,
+            len: i32,
+            locale: *const c_char,
+            kind: i32,
+            status: *mut UErrorCode,
+        ) -> *mut c_void;
+        fn ucal_close(cal: *mut c_void);
+        fn ucal_setMillis(cal: *mut c_void, millis: f64, status: *mut UErrorCode);
+        fn ucal_get(cal: *const c_void, field: i32, status: *mut UErrorCode) -> i32;
+        fn ucal_getTimeZoneTransitionDate(
+            cal: *const c_void,
+            which: i32,
+            millis: *mut f64,
+            status: *mut UErrorCode,
+        ) -> i8;
+        fn ucal_getTimeZoneDisplayName(
+            cal: *const c_void,
+            kind: i32,
+            locale: *const c_char,
+            to: *mut u16,
+            room: i32,
+            status: *mut UErrorCode,
+        ) -> i32;
+        fn ucal_getTimeZoneID(
+            cal: *const c_void,
+            to: *mut u16,
+            room: i32,
+            status: *mut UErrorCode,
+        ) -> i32;
+        fn u_strFromUTF8(
+            to: *mut u16,
+            room: i32,
+            written: *mut i32,
+            from: *const c_char,
+            len: i32,
+            status: *mut UErrorCode,
+        ) -> *mut u16;
+        fn u_strToUTF8(
+            to: *mut c_char,
+            room: i32,
+            written: *mut i32,
+            from: *const u16,
+            len: i32,
+            status: *mut UErrorCode,
+        ) -> *mut c_char;
+    }
+
+    /// A calendar, closed with the last use of it.
+    struct Calendar(*mut c_void);
+
+    impl Drop for Calendar {
+        fn drop(&mut self) {
+            // SAFETY: a calendar that `ucal_open` gave and nothing else has, or null, for which this does nothing.
+            unsafe { ucal_close(self.0) };
+        }
+    }
+
+    /// A number below 0 is a warning.
+    fn right(status: UErrorCode, or: &'static str) -> Result<(), &'static str> {
+        if status > 0 { Err(or) } else { Ok(()) }
+    }
+
+    impl Calendar {
+        /// Of the zone `id`, which a 0 ends, or where there's none of the one that this machine is in.
+        fn open(id: Option<&[u16]>) -> Result<Calendar, &'static str> {
+            let id = id.map_or(core::ptr::null(), |id| {
+                assert!(id.contains(&0));
+                id.as_ptr()
+            });
+            let mut status = 0;
+            // SAFETY: letters that end with a 0 (checked above), or null for the machine's own zone; null for the default locale.
+            let cal = Calendar(unsafe {
+                ucal_open(id, -1, core::ptr::null(), UCAL_GREGORIAN, &mut status)
+            });
+            right(status, "failed to open calendar")?;
+            Ok(cal)
+        }
+
+        fn set(&mut self, seconds: i64) -> Result<(), &'static str> {
+            let mut status = 0;
+            // SAFETY: an open calendar.
+            unsafe { ucal_setMillis(self.0, seconds.wrapping_mul(1000) as f64, &mut status) };
+            right(status, "failed to set calendar time")
+        }
+
+        fn get(&self, field: i32, or: &'static str) -> Result<i32, &'static str> {
+            let mut status = 0;
+            // SAFETY: an open calendar.
+            let value = unsafe { ucal_get(self.0, field, &mut status) };
+            right(status, or)?;
+            Ok(value)
+        }
+
+        /// The name of `kind` that the calendar's zone has in English, in UTF-8.
+        fn name(&self, kind: i32, or: [&'static str; 2]) -> Result<Vec<u8>, &'static str> {
+            let mut status = 0;
+            let mut name = [0; 32];
+            // SAFETY: an open calendar; room for as many letters as it's told.
+            let len = unsafe {
+                let cal = self.0;
+                let en = c"en_US".as_ptr();
+                ucal_getTimeZoneDisplayName(cal, kind, en, name.as_mut_ptr(), 32, &mut status)
+            };
+            right(status, or[0])?;
+            utf8(&name, len, or[1])
+        }
+    }
+
+    /// The first `len` of `letters` in UTF-8.
+    fn utf8(letters: &[u16], len: i32, or: &'static str) -> Result<Vec<u8>, &'static str> {
+        assert!(usize::try_from(len).is_ok_and(|n| n <= letters.len()));
+        let (mut status, mut out, mut n) = (0, [0u8; 256], 0);
+        // SAFETY: `len` letters are there (checked above), and room for as many bytes as it's told.
+        unsafe {
+            let to = out.as_mut_ptr().cast();
+            u_strToUTF8(to, 256, &mut n, letters.as_ptr(), len, &mut status);
+        }
+        right(status, or)?;
+        // fits: no more than the 256 that there is room for, else it's an error
+        Ok(out[..n as usize].to_vec())
+    }
+
+    /// The first change of the zone `id` after `tm`, in seconds since 1970, and what holds at `tm`: `(time, zone)`, or none if
+    /// nothing changes any more. By `default_time` what holds now, with a 0.
+    pub(super) fn next_transition(
+        id: &[u8],
+        tm: i64,
+        default_time: bool,
+    ) -> Result<Owned, &'static str> {
+        let mut status = 0;
+        // (one letter more than it's told of, which stays 0)
+        let mut zone = [0u16; 257];
+        // SAFETY: the string's bytes, and room for as many letters as it's told.
+        unsafe {
+            // fits: a string's length here; a longer one than 2 GiB is an error either way
+            let len = i32::try_from(id.len()).unwrap_or(i32::MAX);
+            let to = zone.as_mut_ptr();
+            u_strFromUTF8(
+                to,
+                256,
+                core::ptr::null_mut(),
+                id.as_ptr().cast(),
+                len,
+                &mut status,
+            );
+        }
+        right(status, "failed to read identifier")?;
+        let mut cal = Calendar::open(Some(&zone))?;
+        let mut time = 0;
+        if !default_time {
+            cal.set(tm)?;
+            let (mut status, mut next) = (0, 0f64);
+            // SAFETY: an open calendar.
+            let there_is = unsafe {
+                let cal = cal.0;
+                ucal_getTimeZoneTransitionDate(cal, UCAL_TZ_TRANSITION_NEXT, &mut next, &mut status)
+            };
+            if there_is == 0 {
+                return Ok(Owned::none());
+            }
+            right(status, "failed to get next transition")?;
+            // Round up to whole seconds: Windows models midnight transitions as 23:59:59.999 on the preceding day, and
+            // truncation would move such transitions a full second early.
+            time = (next / 1000.0).ceil() as i64;
+        }
+        let dst = cal.get(UCAL_DST_OFFSET, "failed to get dst_offset")?;
+        let is_dst = dst != 0;
+        let (long, short) = match is_dst {
+            true => (UCAL_DST, UCAL_SHORT_DST),
+            false => (UCAL_STANDARD, UCAL_SHORT_STANDARD),
+        };
+        let name = cal.name(
+            long,
+            [
+                "failed to timezone identifier",
+                "failed to convert DST name to UTF-8",
+            ],
+        )?;
+        let abbreviation = cal.name(
+            short,
+            [
+                "failed to read abbreaviation",
+                "failed to get abbreviation to cstr",
+            ],
+        )?;
+        let offset = cal.get(UCAL_ZONE_OFFSET, "failed to get zone_offset")? + dst;
+        let zone = vec![
+            Owned::int(i64::from(offset / 1000)),
+            Owned::string(&name),
+            Owned::string(&abbreviation),
+        ];
+        let zone = Owned::ctor(0, zone, &[u8::from(is_dst)]);
+        let pair = Owned::ctor(0, vec![Owned::uint64(time as u64), zone], &[]);
+        Ok(Owned::some(pair))
+    }
+
+    /// The name of the zone that this machine is in.
+    pub(super) fn local_id_at(tm: i64) -> Result<Owned, &'static str> {
+        let mut cal = Calendar::open(None)?;
+        cal.set(tm)?;
+        let (mut status, mut id) = (0, [0u16; 256]);
+        // SAFETY: an open calendar; room for as many letters as it's told.
+        let len = unsafe {
+            let cal = cal.0;
+            ucal_getTimeZoneID(cal, id.as_mut_ptr(), 256, &mut status)
+        };
+        right(status, "failed to get timezone ID")?;
+        let id = utf8(&id, len, "failed to convert timezone ID to UTF-8")?;
+        Ok(Owned::string(&id))
+    }
 }
 
 /// Unit tests link without Lean's `Init`: with the `abi` feature every exported function is kept,
@@ -2689,6 +3018,9 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
                             lean_string_cstr(n) as *mut u8,
                             sz,
                         );
+                        if string_may_be_no_text(src) {
+                            string_mark_no_text(n);
+                        }
                         n
                     }
                     LeanMPZ => crate::nat::alloc_mpz(crate::nat::mpz_is_neg(src), mpz_limbs(src)),
@@ -2837,6 +3169,7 @@ mod uv_strerror_tests {
         assert_eq!(m(-4080), "invalid Unicode character");
         assert_eq!(m(-(libc::ENOENT)), "no such file or directory");
         assert_eq!(m(-99999), "Unknown system error -99999");
+        assert_eq!(m(i32::MIN), "Unknown system error -214748364");
     }
 }
 
@@ -2880,28 +3213,40 @@ mod app_path_tests {
     }
 }
 
-/// A Lean string's bytes as a path or variable name (valid UTF-8, as every Lean string; any other
-/// byte replaced).
-fn path_str(bytes: &[u8]) -> std::borrow::Cow<'_, str> {
-    String::from_utf8_lossy(bytes)
+/// A Lean string's bytes as a path or a variable's name: on Unix as they are, text or not (spec 010 FR84); on Windows, whose
+/// own are UTF-16, with what is no text replaced.
+#[cfg(unix)]
+pub(crate) fn os_str(bytes: &[u8]) -> std::borrow::Cow<'_, std::ffi::OsStr> {
+    std::borrow::Cow::Borrowed(std::os::unix::ffi::OsStrExt::from_bytes(bytes))
+}
+/// A Lean string's bytes as a path or a variable's name: on Unix as they are, text or not (spec 010 FR84); on Windows, whose
+/// own are UTF-16, with what is no text replaced.
+#[cfg(windows)]
+pub(crate) fn os_str(bytes: &[u8]) -> std::borrow::Cow<'_, std::ffi::OsStr> {
+    std::borrow::Cow::Owned(String::from_utf8_lossy(bytes).into_owned().into())
 }
 
 /// The path a borrowed `FilePath` string names, or the `IO` error of one holding a NUL byte.
-fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, str>, Owned> {
+fn fs_path(p: Borrowed<'_>) -> Result<std::borrow::Cow<'_, std::path::Path>, Owned> {
     let bytes = p.str_bytes().expect("a String");
     if bytes.contains(&0) {
         return Err(Owned::io_embedded_nul(p));
     }
     // spec 035 FR21: a file under a build directory being installed waits for it.
     slean_base::fsgate::wait_bytes(bytes);
-    Ok(in_session_dir(path_str(bytes)))
+    Ok(in_session_dir(bytes))
 }
 
-/// spec 044 FR8: a relative path in the bound session's own current directory, once the session
-/// set one (the process's directory is every session's); any other path as it is.
-fn in_session_dir(p: std::borrow::Cow<'_, str>) -> std::borrow::Cow<'_, str> {
-    match crate::session::resolve(std::path::Path::new(p.as_ref())) {
-        Some(r) => std::borrow::Cow::Owned(r.to_string_lossy().into_owned()),
-        None => p,
+/// The path that `bytes` name. spec 044 FR8: a relative one is in the bound session's own current directory, once the session
+/// set one (the process's directory is every session's).
+fn in_session_dir(bytes: &[u8]) -> std::borrow::Cow<'_, std::path::Path> {
+    use std::borrow::Cow;
+    let p = os_str(bytes);
+    if let Some(r) = crate::session::resolve(std::path::Path::new(&*p)) {
+        return Cow::Owned(r);
+    }
+    match p {
+        Cow::Borrowed(p) => Cow::Borrowed(std::path::Path::new(p)),
+        Cow::Owned(p) => Cow::Owned(p.into()),
     }
 }

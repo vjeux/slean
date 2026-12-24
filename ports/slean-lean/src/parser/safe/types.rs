@@ -23,13 +23,23 @@ use slean_base::lean_text::Text;
 /// read as this.
 const PAST_EVERY_END: usize = usize::MAX >> 1;
 
-/// A byte position.
+/// From here on a place may have been counted on or back from [`PAST_EVERY_END`].
+const MAY_BE_CUT: usize = PAST_EVERY_END - (1 << 32);
+
+/// A byte position, to read a text there.
+#[inline]
 pub fn pos_usize(p: &PosRaw) -> usize {
     pos_usize_of(p.byte_idx())
 }
 
-/// The position `n`.
+/// The position `n`, a place that was found in a text. One that isn't in any was cut by [`pos_usize`] and stands for another
+/// number (spec 002 FR35): what a parser goes back to, or gives as a place, it keeps as the state has it.
+#[inline]
 pub fn pos(n: usize) -> PosRaw {
+    assert!(
+        n < MAY_BE_CUT,
+        "a parser gives back a place past every text that it doesn't have"
+    );
     PosRaw::mk(Nat::small(n))
 }
 
@@ -76,14 +86,21 @@ pub fn input_prev(c: &InputContext, p: usize) -> usize {
     ))
 }
 
+#[inline]
 fn pos_usize_of(n: &Nat) -> usize {
     n.to_small()
         .map_or(PAST_EVERY_END, |n| n.min(PAST_EVERY_END))
 }
 
 /// `c.extract b e`.
-pub fn input_extract(c: &InputContext, b: usize, e: usize) -> LString {
-    slean_rt::string::utf8_extract(c.input_string(), &Nat::small(b), &Nat::small(e))
+pub fn input_extract(c: &InputContext, b: &PosRaw, e: &PosRaw) -> LString {
+    slean_rt::string::utf8_extract(c.input_string(), b.byte_idx(), e.byte_idx())
+}
+
+/// `p + n`: the place `n` bytes on.
+#[inline]
+pub fn pos_add(p: &PosRaw, n: usize) -> PosRaw {
+    PosRaw::mk(p.byte_idx().add(&Nat::small(n)))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -226,6 +243,7 @@ pub fn stack_get(st: &SyntaxStack, i: usize) -> Syntax {
 }
 
 /// `panic! "SyntaxStack.{what}: element is inaccessible"`.
+#[cold]
 fn inaccessible(what: &str, line: u64) -> Syntax {
     crate::data::panic::panic_with_pos(
         Syntax::missing(),
@@ -244,18 +262,14 @@ pub fn stack_extract(st: &SyntaxStack, start: usize, stop: usize) -> LArray<Synt
         d.saturating_add(start).min(st.raw().len()),
         d.saturating_add(stop).min(st.raw().len()),
     );
-    // `Array.extract`: one allocation at the exact size
-    let mut a = LArray::with_capacity(e.max(b) - b);
-    for i in b..e.max(b) {
-        a = a.push(st.raw().get(i).cloned().expect("in bounds"));
-    }
-    a
+    LArray::from_slice(&st.raw().as_slice()[b..e.max(b)])
 }
 
 // ---------------------------------------------------------------------------------------------
 // ParserState
 
 /// `s.hasError`.
+#[inline]
 pub fn has_error(s: &ParserState) -> bool {
     s.error_msg().get().is_some()
 }
@@ -265,9 +279,16 @@ pub fn state_stack_size(s: &ParserState) -> usize {
     stack_size(s.stx_stack())
 }
 
-/// `s.pos` as a byte index.
+/// `s.pos` as a byte index, to read the text there.
+#[inline]
 pub fn state_pos(s: &ParserState) -> usize {
     pos_usize(s.pos())
+}
+
+/// `s.pos == p`.
+#[inline]
+pub fn is_at(s: &ParserState, p: &PosRaw) -> bool {
+    s.pos().byte_idx() == p.byte_idx()
 }
 
 /// `ParserState`'s object fields, in its constructor's order, and `SyntaxStack.raw`'s and
@@ -328,18 +349,27 @@ fn modify_raw(st: SyntaxStack, f: impl FnOnce(LArray<Syntax>) -> LArray<Syntax>)
 }
 
 /// `s.restore iniStackSz iniPos`.
-pub fn restore(s: ParserState, ini_stack_sz: usize, ini_pos: usize) -> ParserState {
+#[inline]
+pub fn restore(s: ParserState, ini_stack_sz: usize, ini_pos: PosRaw) -> ParserState {
     update(s, |m| {
         let st = take_stack(m);
         m.set(STX_STACK_FIELD, stack_shrink(st, ini_stack_sz).into_obj());
         m.set(ERROR_MSG_FIELD, LOption::<Error>::none().into_obj());
-        m.set(POS_FIELD, pos(ini_pos).into_obj());
+        m.set(POS_FIELD, ini_pos.into_obj());
     })
 }
 
-/// `s.setPos p`.
+/// `s.setPos p`, for a place in the text ([`pos`]).
+#[inline]
 pub fn set_pos(s: ParserState, p: usize) -> ParserState {
     s.with_pos(pos(p))
+}
+
+/// `s.setPos p` for the place `p` that a parser came to from the state's own, which stays the number that it is where the parser
+/// went nowhere: a state past the text is at its end.
+#[inline]
+pub fn come_to(s: ParserState, p: usize) -> ParserState {
+    if p == state_pos(&s) { s } else { set_pos(s, p) }
 }
 
 /// `s.pushSyntax n`.
@@ -428,10 +458,10 @@ pub fn mk_eoi_error(s: ParserState, expected: List<LString>) -> ParserState {
 pub fn mk_errors_at(
     s: ParserState,
     ex: List<LString>,
-    p: usize,
+    p: PosRaw,
     init_stack_sz: Option<usize>,
 ) -> ParserState {
-    let mut s = set_pos(s, p);
+    let mut s = s.with_pos(p);
     if let Some(sz) = init_stack_sz {
         s = shrink_stack(s, sz);
     }
@@ -443,72 +473,56 @@ pub fn mk_errors_at(
 pub fn mk_error_at(
     s: ParserState,
     msg: &str,
-    p: usize,
+    p: PosRaw,
     init_stack_sz: Option<usize>,
 ) -> ParserState {
     mk_errors_at(s, List::from_vec(vec![LString::new(msg)]), p, init_stack_sz)
 }
 
-/// The position of a syntax tree's first token (`Syntax.getPos?`, original or synthetic info).
-fn syntax_pos(stx: &Syntax) -> Option<usize> {
-    use lean_types::init::prelude::{SourceInfoView, SyntaxView};
-    fn info_pos(i: &SourceInfo) -> Option<usize> {
-        match i.view() {
-            SourceInfoView::Original { pos: p, .. } => Some(pos_usize(p)),
-            SourceInfoView::Synthetic { pos: p, .. } => Some(pos_usize(p)),
-            _ => None,
-        }
-    }
-    match stx.view() {
-        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => info_pos(info),
-        SyntaxView::Node { info, args, .. } => {
-            info_pos(info).or_else(|| args.iter().find_map(syntax_pos))
-        }
-        SyntaxView::Missing => None,
-    }
-}
-
-/// `s.mkUnexpectedTokenErrors ex iniPos`.
+/// `s.mkUnexpectedTokenErrors ex iniPos`: where the token is, unless the caller knows (`iniPos > 0`).
 pub fn mk_unexpected_token_errors(
     s: ParserState,
     ex: List<LString>,
-    ini_pos: usize,
+    ini_pos: Option<PosRaw>,
 ) -> ParserState {
     let tk = stack_back(s.stx_stack());
-    let p = if ini_pos > 0 {
-        ini_pos
-    } else {
-        // `tk.getPos?.get!`
-        syntax_pos(&tk)
-            .unwrap_or_else(|| pos_usize(&crate::data::panic::option_get_bang_none(pos(0))))
-    };
-    let s = set_pos(s, p);
+    let p = ini_pos
+        .filter(|p| !p.byte_idx().is_zero())
+        .unwrap_or_else(|| {
+            // `tk.getPos?.get!`
+            slean_init::core_data::init::prelude::syntax_pos(&tk, false)
+                .cloned()
+                .unwrap_or_else(|| crate::data::panic::option_get_bang_none(pos(0)))
+        });
+    let s = s.with_pos(p);
     let s = set_error(s, Error::mk(tk, LString::new(""), ex));
     push_syntax(pop_syntax(s), Syntax::missing())
 }
 
 /// `s.mkUnexpectedTokenError msg iniPos`.
-pub fn mk_unexpected_token_error(s: ParserState, msg: &str, ini_pos: usize) -> ParserState {
+pub fn mk_unexpected_token_error(
+    s: ParserState,
+    msg: &str,
+    ini_pos: Option<PosRaw>,
+) -> ParserState {
     mk_unexpected_token_errors(s, List::from_vec(vec![LString::new(msg)]), ini_pos)
 }
 
 /// `s.mkUnexpectedErrorAt msg pos`.
-pub fn mk_unexpected_error_at(s: ParserState, msg: &str, p: usize) -> ParserState {
-    mk_unexpected_error(set_pos(s, p), LString::new(msg), List::nil(), true)
+pub fn mk_unexpected_error_at(s: ParserState, msg: &str, p: PosRaw) -> ParserState {
+    mk_unexpected_error(s.with_pos(p), LString::new(msg), List::nil(), true)
 }
 
 /// The recovered errors then the current one, as `(position, error)` (`allErrors`, without the
 /// stacks the message does not use).
-pub fn all_errors(s: &ParserState) -> Vec<(usize, Error)> {
-    let mut v: Vec<(usize, Error)> = s
+pub fn all_errors(s: &ParserState) -> Vec<(PosRaw, Error)> {
+    let mut v: Vec<(PosRaw, Error)> = s
         .recovered_errors()
         .iter()
-        .map(|e: &Prod<PosRaw, Prod<SyntaxStack, Error>>| {
-            (pos_usize(e.fst()), e.snd().snd().clone())
-        })
+        .map(|e: &Prod<PosRaw, Prod<SyntaxStack, Error>>| (e.fst().clone(), e.snd().snd().clone()))
         .collect();
     if let Some(e) = s.error_msg().get() {
-        v.push((state_pos(s), e.clone()));
+        v.push((s.pos().clone(), e.clone()));
     }
     v
 }
@@ -750,7 +764,7 @@ pub fn to_error_msg(ctx: &InputContext, s: &ParserState) -> LString {
         if !out.is_empty() {
             out.push('\n');
         }
-        let position = crate::data::data::position::to_position(ctx.file_map().clone(), &pos(p));
+        let position = crate::data::data::position::to_position(ctx.file_map().clone(), &p);
         let msg = crate::data::vocab::message_format::mk_error_string_with_pos(
             ctx.file_name().clone(),
             position,
@@ -774,23 +788,25 @@ pub fn init_cache_for_input(input: &LString) -> ParserCache {
 }
 
 /// `c.substring b e`: `{ str := c.inputString, startPos := b, stopPos := min e c.endPos }`.
+#[inline]
 pub fn input_substring(
     c: &InputContext,
-    b: usize,
-    e: usize,
+    b: &PosRaw,
+    e: &PosRaw,
 ) -> lean_types::init::prelude::SubstringRaw {
-    use lean_types::init::prelude::{SubstringRaw, SubstringRawApi};
-    SubstringRaw::mk(
+    let stop = e.byte_idx().min(c.end_pos().byte_idx()).clone();
+    lean_types::init::prelude::SubstringRaw::mk(
         c.input_string().clone(),
-        pos(b),
-        pos(e.min(pos_usize(c.end_pos()))),
+        b.clone(),
+        PosRaw::mk(stop),
     )
 }
 
-/// `c.mkEmptySubstringAt p`.
+/// `c.mkEmptySubstringAt p`: `c.substring p p`.
+#[inline]
 pub fn mk_empty_substring_at(
     c: &InputContext,
-    p: usize,
+    p: &PosRaw,
 ) -> lean_types::init::prelude::SubstringRaw {
     input_substring(c, p, p)
 }

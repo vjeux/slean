@@ -9,9 +9,13 @@
 //! on from one version of the file to the next, as in Lean's own server. A command that writes
 //! another's cell is never given back: Lean would write it again. Nor is the one that made the cell:
 //! Lean would make a new one, without that write.
+//!
+//! Every other object that has a state is a cell here ([`Stateful`]): a promise that another command resolves, a task
+//! that it cancels, a lock that it takes, a SAT solver. Its state is the cell's value.
 
-use crate::{CURRENT, Fp, PerSession, Read, Recording, record_with, wrote};
-use slean_base::hash::table::{FxHashMap, FxHashSet};
+use crate::{CURRENT, Fp, PerSession, Read, Recording, record, record_with, unwrote, wrote};
+use slean_base::hash::table::FxHashMap;
+use slean_rt_core::cell_reads::Stateful;
 
 /// The mark of a cell the frame's command made ([`shared`]).
 pub(crate) const OWN: u8 = 4;
@@ -24,12 +28,14 @@ struct Cells {
     /// The number of the last frame made when a builtin registry (which slean's ports read,
     /// telling no one) was last written.
     registries: u64,
-    /// Whether a command being recorded wrote any.
-    by_command: bool,
+    /// How many of these writes commands being recorded made.
+    by_commands: u64,
     /// Whose each cell is: the number of the frame it became shared in ([`shared`]).
     made: FxHashMap<u64, u64>,
-    /// The frames whose cells another one has written.
-    written_by_others: FxHashSet<u64>,
+    /// How often others wrote the cells of a frame.
+    written_by_others: FxHashMap<u64, u64>,
+    /// How often each frame (0: none) has taken a lock more than it freed it, where that isn't 0 ([`lock`]).
+    taken: FxHashMap<(u64, u64), i64>,
 }
 
 static CELLS: PerSession<Cells> = PerSession::new();
@@ -41,7 +47,7 @@ fn key(cell: usize) -> Read {
 }
 
 /// The cell becomes shared between threads: the command being recorded made it, since another's
-/// was shared (or persistent) before this command could reach it.
+/// was shared (or persistent) before this command could reach it. Or it's made now.
 pub fn shared(cell: usize) {
     let maker = CURRENT.with(|c| c.try_borrow().ok()?.last().map(|f| f.1));
     CELLS.with(|c| match maker {
@@ -87,30 +93,100 @@ fn its_commands(cell: usize) -> bool {
 
 /// The cell was written; `registry` when it is one of the builtin initializers'.
 pub fn written(cell: usize, registry: bool) {
+    let by_command = write(cell, false);
+    if registry && by_command.is_some() {
+        CELLS.with(|c| c.registries = crate::frames_made());
+    }
+}
+
+/// The cell was written, or what was written there last is undone. Whether a command did it, `None` where that's one that
+/// made the cell.
+fn write(cell: usize, undone: bool) -> Option<bool> {
     let read = key(cell);
     // Whether the command being recorded, if any, made the cell.
     let own = CURRENT.with(|c| {
         c.borrow().last().map(|f| {
             let st = f.0.lock().unwrap_or_else(|e| e.into_inner());
-            st.marks.get(&read).is_some_and(|m| m & OWN != 0)
+            st.marks.get(&read).is_some_and(|m| m & OWN != 0) || made_in(cell, f.1)
         })
     });
     if own == Some(true) || its_commands(cell) {
-        return;
+        return None;
     }
+    let count = |n: &mut u64| *n = n.wrapping_add_signed(if undone { -1 } else { 1 });
     let by_command = own.is_some();
     CELLS.with(|c| {
-        *c.written.entry(cell as u64).or_insert(0) += 1;
+        count(c.written.entry(cell as u64).or_insert(0));
         if let Some(maker) = c.made.get(&(cell as u64)) {
-            c.written_by_others.insert(*maker);
+            count(c.written_by_others.entry(*maker).or_insert(0));
         }
-        if registry {
-            c.registries = crate::frames_made();
+        if by_command {
+            count(&mut c.by_commands);
         }
-        c.by_command |= by_command;
     });
-    if by_command {
-        wrote(read);
+    match by_command {
+        true if undone => unwrote(read),
+        true => wrote(read),
+        false => {}
+    }
+    Some(by_command)
+}
+
+/// Whether the frame of that number made the cell.
+fn made_in(cell: usize, frame: u64) -> bool {
+    CELLS.with(|c| c.made.get(&(cell as u64)) == Some(&frame))
+}
+
+/// Whether others than who works now can have the object: a command made it, or an initializer. Any other is the driver's or
+/// the server's, which a command reports with (its snapshots' promises), and no state of the file.
+fn others_have(o: &Stateful) -> bool {
+    // (a task's maker is known only while it runs)
+    let maker = crate::number_of(o.context);
+    CELLS.with(|c| {
+        if let Some(maker) = maker {
+            c.made.insert(o.address as u64, maker);
+        }
+        o.persistent || c.made.contains_key(&(o.address as u64))
+    })
+}
+
+/// Lean code asks which state the object is in: a read of its cell. A task that hasn't ended does so by itself, once what
+/// it waits for has: no write of its cell would tell.
+pub fn asked(o: Stateful) {
+    if others_have(&o)
+        && !CURRENT.with(|c| c.borrow().last().is_some_and(|f| made_in(o.address, f.1)))
+    {
+        match o.task {
+            true => record(Read::Volatile, 0),
+            false => read(o.address),
+        }
+    }
+}
+
+/// Lean code changed the object's state: its cell was written.
+pub fn changed(o: Stateful) {
+    if others_have(&o) {
+        write(o.address, false);
+    }
+}
+
+/// Lean code took the lock, or freed it. A command that frees what it took leaves it as it was, and has written nothing.
+pub fn lock(o: Stateful, taken: bool) {
+    if !others_have(&o) {
+        return;
+    }
+    let who = CURRENT.with(|c| c.borrow().last().map_or(0, |f| f.1));
+    let (before, now) = CELLS.with(|c| {
+        let n = c.taken.entry((who, o.address as u64)).or_insert(0);
+        let before = std::mem::replace(n, *n + if taken { 1 } else { -1 });
+        let now = *n;
+        if now == 0 {
+            c.taken.remove(&(who, o.address as u64));
+        }
+        (before, now)
+    });
+    if (before == 0) != (now == 0) {
+        write(o.address, now == 0);
     }
 }
 
@@ -150,13 +226,13 @@ pub fn moved(rec: &Recording, loaded: bool) -> Option<&'static str> {
         if reads().any(|(_, times)| times != 0) {
             return Some("read a global reference written before");
         }
-        return (CELLS.with(|c| c.by_command) && reads().next().is_some())
+        return (CELLS.with(|c| c.by_commands) > 0 && reads().next().is_some())
             .then_some("read a global reference, and an edited command wrote one");
     }
     if CELLS.with(|c| c.registries) >= rec.frame {
         return Some("ran before a registry was written");
     }
-    if CELLS.with(|c| c.written_by_others.contains(&rec.frame)) {
+    if CELLS.with(|c| c.written_by_others.get(&rec.frame).is_some_and(|n| *n > 0)) {
         return Some("made a global reference that another command wrote");
     }
     reads()
@@ -240,5 +316,59 @@ mod tests {
         assert!(moved(&before, false).is_some());
         let ((), after) = crate::recording(|| {});
         assert_eq!(moved(&after, false), None);
+    }
+
+    /// spec 043 FR19: what has a state is a cell. A command that another's was changed under, or whose own a later one
+    /// changed, stands no more; what a command does to its own is its own work, and a lock that it frees again was never
+    /// taken. Whoever asked whether another's task has ended, which hadn't, is asked again. What nobody made that is
+    /// told of, the driver's promise for a command's snapshot, is no state of the file.
+    #[test]
+    fn what_has_a_state_is_a_cell() {
+        let of = |address, task| Stateful {
+            address,
+            persistent: false,
+            task,
+            context: 0,
+        };
+        let (promise, lock_, drivers) = (of(0x9000, true), of(0xa000, false), of(0xb000, true));
+        let ((), maker) = crate::recording(|| {
+            shared(promise.address);
+            shared(lock_.address);
+            asked(promise);
+            changed(promise);
+            lock(lock_, true);
+            lock(lock_, false);
+            changed(drivers);
+        });
+        assert!(maker.reads.is_empty() && !maker.wrote_a_cell());
+        assert_eq!(moved(&maker, false), None);
+        let ((), asks) = crate::recording(|| {
+            asked(drivers);
+            asked(lock_);
+            lock(lock_, true);
+            lock(lock_, true);
+            lock(lock_, false);
+            lock(lock_, false);
+        });
+        assert_eq!(asks.reads, [(key(lock_.address), 0)]);
+        assert!(!asks.wrote_a_cell(), "it freed what it took");
+        assert_eq!((moved(&asks, false), moved(&maker, false)), (None, None));
+        // it holds the lock on
+        let ((), takes) = crate::recording(|| lock(lock_, true));
+        assert!(takes.wrote_a_cell() && moved(&asks, false).is_some());
+        assert!(moved(&maker, false).is_some());
+        let ((), asks) = crate::recording(|| asked(promise));
+        assert!(asks.is_volatile());
+        let ((), resolves) = crate::recording(|| changed(promise));
+        assert!(resolves.wrote_a_cell());
+        // an initializer's, which nobody is told of while it's made
+        let initial = Stateful {
+            persistent: true,
+            ..of(0xc000, false)
+        };
+        let ((), asks) = crate::recording(|| asked(initial));
+        assert_eq!(moved(&asks, false), None);
+        crate::recording(|| changed(initial));
+        assert!(moved(&asks, false).is_some());
     }
 }

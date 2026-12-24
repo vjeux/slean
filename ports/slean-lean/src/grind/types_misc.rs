@@ -242,7 +242,7 @@ pub fn mk_hcongr_with_arity(
         }
         match r {
             Some(r) => r,
-            None => crate::meta::congr_theorems::exports::mk_hcongr_with_arity(
+            None => crate::meta::congr_theorems::mk_hcongr_with_arity(
                 &mut mm,
                 f.clone(),
                 num_args.clone(),

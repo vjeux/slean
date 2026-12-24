@@ -1,7 +1,7 @@
 //! Kernel exceptions (`kernel/kernel_exception.h` of Lean v4.37.0) and their conversion to
 //! `Except Kernel.Exception α` values (`catch_kernel_exceptions`).
 
-use crate::environment::Environment;
+use crate::environment::Imports;
 use crate::local_ctx::LocalCtx;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptApi as _};
@@ -87,7 +87,7 @@ pub(crate) enum KernelError {
 pub(crate) type R<T> = Result<T, Box<KernelError>>;
 
 /// `kernel_exception(env, msg)`: reported as `Kernel.Exception.other msg`.
-pub(crate) fn other(_env: &Environment, msg: &str) -> Box<KernelError> {
+pub(crate) fn other(_env: &Imports, msg: &str) -> Box<KernelError> {
     Box::new(KernelError::Other(msg.to_string()))
 }
 
@@ -97,20 +97,20 @@ pub(crate) fn exception(msg: &str) -> Box<KernelError> {
 }
 
 impl KernelError {
-    pub(crate) fn unknown_constant(env: &Environment, n: &Obj) -> Box<KernelError> {
+    pub(crate) fn unknown_constant(env: &Imports, n: &Obj) -> Box<KernelError> {
         Box::new(KernelError::UnknownConstant {
             env: env.obj().clone(),
             name: n.clone(),
         })
     }
-    pub(crate) fn already_declared(env: &Environment, n: &Obj) -> Box<KernelError> {
+    pub(crate) fn already_declared(env: &Imports, n: &Obj) -> Box<KernelError> {
         Box::new(KernelError::AlreadyDeclared {
             env: env.obj().clone(),
             name: n.clone(),
         })
     }
     pub(crate) fn definition_type_mismatch(
-        env: &Environment,
+        env: &Imports,
         decl: &Obj,
         given_type: &Obj,
     ) -> Box<KernelError> {
@@ -120,40 +120,28 @@ impl KernelError {
             given_type: given_type.clone(),
         })
     }
-    pub(crate) fn declaration_has_metavars(
-        env: &Environment,
-        n: &Obj,
-        e: &Obj,
-    ) -> Box<KernelError> {
+    pub(crate) fn declaration_has_metavars(env: &Imports, n: &Obj, e: &Obj) -> Box<KernelError> {
         Box::new(KernelError::DeclHasMVars {
             env: env.obj().clone(),
             name: n.clone(),
             expr: e.clone(),
         })
     }
-    pub(crate) fn declaration_has_free_vars(
-        env: &Environment,
-        n: &Obj,
-        e: &Obj,
-    ) -> Box<KernelError> {
+    pub(crate) fn declaration_has_free_vars(env: &Imports, n: &Obj, e: &Obj) -> Box<KernelError> {
         Box::new(KernelError::DeclHasFVars {
             env: env.obj().clone(),
             name: n.clone(),
             expr: e.clone(),
         })
     }
-    pub(crate) fn function_expected(
-        env: &Environment,
-        lctx: &LocalCtx,
-        e: &Obj,
-    ) -> Box<KernelError> {
+    pub(crate) fn function_expected(env: &Imports, lctx: &LocalCtx, e: &Obj) -> Box<KernelError> {
         Box::new(KernelError::FunExpected {
             env: env.obj().clone(),
             lctx: lctx.obj().clone(),
             expr: e.clone(),
         })
     }
-    pub(crate) fn type_expected(env: &Environment, lctx: &LocalCtx, e: &Obj) -> Box<KernelError> {
+    pub(crate) fn type_expected(env: &Imports, lctx: &LocalCtx, e: &Obj) -> Box<KernelError> {
         Box::new(KernelError::TypeExpected {
             env: env.obj().clone(),
             lctx: lctx.obj().clone(),
@@ -161,7 +149,7 @@ impl KernelError {
         })
     }
     pub(crate) fn def_type_mismatch(
-        env: &Environment,
+        env: &Imports,
         lctx: &LocalCtx,
         n: &Obj,
         given: &Obj,
@@ -176,7 +164,7 @@ impl KernelError {
         })
     }
     pub(crate) fn expr_type_mismatch(
-        env: &Environment,
+        env: &Imports,
         lctx: &LocalCtx,
         e: &Obj,
         expected: &Obj,
@@ -189,7 +177,7 @@ impl KernelError {
         })
     }
     pub(crate) fn app_type_mismatch(
-        env: &Environment,
+        env: &Imports,
         lctx: &LocalCtx,
         app: &Obj,
         fun_type: &Obj,
@@ -203,18 +191,14 @@ impl KernelError {
             arg_type: arg_type.clone(),
         })
     }
-    pub(crate) fn invalid_proj(env: &Environment, lctx: &LocalCtx, proj: &Obj) -> Box<KernelError> {
+    pub(crate) fn invalid_proj(env: &Imports, lctx: &LocalCtx, proj: &Obj) -> Box<KernelError> {
         Box::new(KernelError::InvalidProj {
             env: env.obj().clone(),
             lctx: lctx.obj().clone(),
             proj: proj.clone(),
         })
     }
-    pub(crate) fn theorem_type_is_not_prop(
-        env: &Environment,
-        n: &Obj,
-        ty: &Obj,
-    ) -> Box<KernelError> {
+    pub(crate) fn theorem_type_is_not_prop(env: &Imports, n: &Obj, ty: &Obj) -> Box<KernelError> {
         Box::new(KernelError::ThmTypeIsNotProp {
             env: env.obj().clone(),
             name: n.clone(),

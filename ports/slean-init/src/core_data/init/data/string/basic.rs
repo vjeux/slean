@@ -38,11 +38,11 @@ pub fn string_from_utf8_bang(a: ByteArray) -> LString {
     }
 }
 
-/// `String.Slice.copy s`: the slice's text.
+/// `String.Slice.copy s`: the slice's text (`String.extract`).
 #[lean_obj::lean_export("String.Slice.toString", boxed)]
 #[lean_obj::lean_export("String.Slice.copy", boxed)]
 pub fn string_slice_copy(s: &Slice) -> LString {
-    rt_string::utf8_extract(
+    rt_string::utf8_extract_fast(
         s.str(),
         s.start_inclusive().offset().byte_idx(),
         s.end_exclusive().offset().byte_idx(),
@@ -55,7 +55,7 @@ pub fn string_slice_copy(s: &Slice) -> LString {
 pub fn string_pos_bang(s: LString, off: &PosRaw) -> StringPos {
     let b = s.as_bytes();
     let valid = match off.byte_idx().to_small() {
-        Some(i) if i < b.len() => b[i] & 0xc0 != 0x80,
+        Some(i) if i < b.len() => slean_base::utf8::starts(b[i]),
         Some(i) => i == b.len(),
         None => false,
     };

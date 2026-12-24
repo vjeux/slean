@@ -30,21 +30,11 @@ fn detach_source_info(info: &SourceInfo) -> SourceInfo {
     }
 }
 
-/// `Substring.Raw.toString`: the bytes between the two positions (`String.Pos.Raw.extract`, empty
-/// when the start is not before the stop).
+/// `Substring.Raw.toString`.
 fn substring_to_string(s: &SubstringRaw) -> LString {
-    let v = s.view();
-    let (b, e) = (
-        v.start_pos.byte_idx().to_u64(),
-        v.stop_pos.byte_idx().to_u64(),
-    );
-    let text = v.str.as_str();
-    match (b, e) {
-        (Some(b), Some(e)) if b < e && (e as usize) <= text.len() => {
-            LString::new(text.get(b as usize..e as usize).unwrap_or_default())
-        }
-        _ => LString::new(""),
-    }
+    LString::new(slean_init::core_data::init::data::string::substring::text(
+        s,
+    ))
 }
 
 /// `String.toRawSubstring`: the whole string.
@@ -75,33 +65,6 @@ fn detach_syntax(stx: &Syntax) -> Syntax {
         ),
         SyntaxView::Missing => stx.clone(),
     }
-}
-
-/// `SourceInfo.getPos? (canonicalOnly := false)`.
-fn source_info_pos(info: &SourceInfo) -> Option<PosRaw> {
-    match info.view() {
-        SourceInfoView::Original { pos, .. } | SourceInfoView::Synthetic { pos, .. } => {
-            Some(pos.clone())
-        }
-        SourceInfoView::None => None,
-    }
-}
-
-/// `Syntax.getHeadInfo?`: the left-most token's info, or a node's own when it has one.
-fn head_info(stx: &Syntax) -> Option<SourceInfo> {
-    match stx.view() {
-        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => Some(info.clone()),
-        SyntaxView::Node { info, args, .. } => match info.view() {
-            SourceInfoView::None => args.iter().find_map(head_info),
-            _ => Some(info.clone()),
-        },
-        SyntaxView::Missing => None,
-    }
-}
-
-/// `Syntax.getPos? (canonicalOnly := false)`: `stx.getHeadInfo.getPos?`.
-fn syntax_pos(stx: &Syntax) -> Option<PosRaw> {
-    head_info(stx).as_ref().and_then(source_info_pos)
 }
 
 /// `KVMap.insertCore`: replaces the value of an existing key in place, else appends.
@@ -143,7 +106,7 @@ fn kv_find<'a>(m: &'a KVMap, k: &Name) -> Option<&'a DataValue> {
 pub fn mk_rec_app_with_syntax(e: Expr, stx: Syntax) -> Expr {
     // The syntax is stored detached from the input string.
     let stx = detach_syntax(&stx);
-    let pos = syntax_pos(&stx);
+    let pos = slean_init::core_data::init::prelude::syntax_pos(&stx, false).cloned();
     let m = kv_insert(
         &KVMap::mk(List::nil()),
         REC_APP_KEY.get(),

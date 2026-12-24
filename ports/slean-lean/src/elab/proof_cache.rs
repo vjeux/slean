@@ -469,7 +469,7 @@ impl Enc {
                 let p = self.name(pre);
                 self.out.push(T_NAME_STR);
                 self.var(p as u64);
-                self.bytes(str.as_str().as_bytes());
+                self.bytes(str.as_bytes());
             }
             NameView::Num { pre, i } => {
                 let p = self.name(pre);
@@ -516,7 +516,7 @@ impl Enc {
         match v.view() {
             DataValueView::OfString { v } => {
                 self.var(0);
-                self.bytes(v.as_str().as_bytes());
+                self.bytes(v.as_bytes());
             }
             DataValueView::OfBool { v } => {
                 self.var(1);
@@ -674,7 +674,7 @@ impl Enc {
                     }
                     LiteralView::StrVal { val } => {
                         self.out.push(T_LIT_STR);
-                        self.bytes(val.as_str().as_bytes());
+                        self.bytes(val.as_bytes());
                     }
                     _ => return Err(Unsupported),
                 },
@@ -1418,8 +1418,7 @@ fn hash_name(h: &mut blake3::Hasher, n: &Name) {
         NameView::Str { pre, str } => {
             hash_name(h, pre);
             h.update(&[1]);
-            h.update(&(str.as_str().len() as u64).to_le_bytes());
-            h.update(str.as_str().as_bytes());
+            hash_str(h, str.as_bytes());
         }
         NameView::Num { pre, i } => {
             hash_name(h, pre);
@@ -1433,9 +1432,9 @@ fn hash_name(h: &mut blake3::Hasher, n: &Name) {
     }
 }
 
-fn hash_str(h: &mut blake3::Hasher, s: &str) {
+fn hash_str(h: &mut blake3::Hasher, s: &[u8]) {
     h.update(&(s.len() as u64).to_le_bytes());
-    h.update(s.as_bytes());
+    h.update(s);
 }
 
 /// The proof's syntax: kinds, atoms and identifiers (with their macro scopes and pre-resolved
@@ -1455,7 +1454,7 @@ fn hash_syntax(h: &mut blake3::Hasher, root: &Syntax) {
             }
             SyntaxView::Atom { val, .. } => {
                 h.update(&[2]);
-                hash_str(h, val.as_str());
+                hash_str(h, val.as_bytes());
             }
             SyntaxView::Ident {
                 val, preresolved, ..
@@ -1473,7 +1472,7 @@ fn hash_syntax(h: &mut blake3::Hasher, root: &Syntax) {
                             h.update(&[5]);
                             hash_name(h, n);
                             for f in fields.iter() {
-                                hash_str(h, f.as_str());
+                                hash_str(h, f.as_bytes());
                             }
                         }
                         _ => {}
@@ -1581,7 +1580,7 @@ fn structural_digest(e: &Expr) -> Option<[u8; 32]> {
                 }
                 LiteralView::StrVal { val } => {
                     h.update(&[T_LIT_STR]);
-                    hash_str(&mut h, val.as_str());
+                    hash_str(&mut h, val.as_bytes());
                 }
                 _ => return None,
             },
@@ -1595,7 +1594,7 @@ fn structural_digest(e: &Expr) -> Option<[u8; 32]> {
                     match kv.snd().view() {
                         DataValueView::OfString { v } => {
                             h.update(&[0]);
-                            hash_str(&mut h, v.as_str());
+                            hash_str(&mut h, v.as_bytes());
                         }
                         DataValueView::OfBool { v } => {
                             h.update(&[1, v as u8]);
@@ -1610,7 +1609,7 @@ fn structural_digest(e: &Expr) -> Option<[u8; 32]> {
                         }
                         DataValueView::OfInt { v } => {
                             h.update(&[4]);
-                            hash_str(&mut h, &v.to_string());
+                            hash_str(&mut h, v.to_string().as_bytes());
                         }
                         _ => return None,
                     }
@@ -1677,7 +1676,7 @@ fn hash_nat(h: &mut blake3::Hasher, n: &Nat) {
         }
         None => {
             h.update(&[1]);
-            hash_str(h, &n.to_string());
+            hash_str(h, n.to_string().as_bytes());
         }
     }
 }
@@ -2048,11 +2047,16 @@ fn probe_or_miss(
     {
         use crate::core::rt::CoreOps as _;
         let opts = m.inner_mut().inner_mut().options().clone();
+        let full_info = crate::elab::info_tree::batch::in_full_info();
+        if full_info {
+            // (A `#guard_msgs` below this theorem may run by now, on another thread: that goes by how busy the machine is.)
+            log("skip-full-info", decl, 0);
+        }
         if NO_HITS.with(std::cell::Cell::get) > 0
             || !hits_allowed(
                 read_only(),
                 crate::elab::info_tree::batch::is_batch(),
-                crate::elab::info_tree::batch::in_full_info(),
+                full_info,
             )
             || crate::data::data::options::is_on(
                 &opts,
@@ -2150,7 +2154,7 @@ fn probe_or_miss(
         use lean_types::lean::data::position::FileMapApi as _;
         let cold = m.inner().inner().ctx().to_cold();
         let (_, s, e) = stx_key(decl_stx)?;
-        let src = cold.file_map().source().as_str().as_bytes();
+        let src = cold.file_map().source().as_bytes();
         let text = src.get(usize::try_from(s).ok()?..usize::try_from(e).ok()?)?;
         let mut scope = scope;
         scope.extend_from_slice(&(text.len() as u64).to_le_bytes());
@@ -4248,7 +4252,7 @@ fn options_digest(opts: &lean_types::lean::data::options::Options) -> Option<[u8
         match DataValue::from_obj(v.clone()).view() {
             DataValueView::OfString { v } => {
                 h.update(&[0]);
-                hash_str(&mut h, v.as_str());
+                hash_str(&mut h, v.as_bytes());
             }
             DataValueView::OfBool { v } => {
                 h.update(&[1, v as u8]);
@@ -4263,7 +4267,7 @@ fn options_digest(opts: &lean_types::lean::data::options::Options) -> Option<[u8
             }
             DataValueView::OfInt { v } => {
                 h.update(&[4]);
-                hash_str(&mut h, &v.to_string());
+                hash_str(&mut h, v.to_string().as_bytes());
             }
             DataValueView::OfSyntax { v } => {
                 h.update(&[5]);

@@ -1,46 +1,21 @@
-//! Port of Lean v4.37.0's `src/Lean/Meta/DiscrTree/Types.lean` (Copyright Microsoft Corporation,
-//! Apache 2.0) on SAFETY.md's safe API: `Key.hash`, which every lookup in a tree runs. The
-//! derived instances (`BEq`, `Repr`, `Inhabited`) are never ported by hand: they
-//! stay Lean's until lean-derive generates them, like the module's eliminators.
+//! `src/Lean/Meta/DiscrTree/Types.lean` (Lean v4.37.0, Copyright Microsoft Corporation, Apache 2.0): `Key.hash`, by its Lean
+//! name. (It's lean-types' `Hashable` of a key, which every lookup in a tree runs.)
 
 #![forbid(unsafe_code)]
 
-use lean_obj::{HashEq, Lean, Nat, Value};
-use lean_types::init::prelude::NameApi;
-use lean_types::lean::meta::discr_tree::types::{Key, KeyView};
-
-// `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
-use slean_base::hash::mix_hash;
-
-/// `Key.hash`.
-pub fn key_hash(k: &Key) -> u64 {
-    match k.view() {
-        KeyView::Const { a0, a1 } => mix_hash(5237, mix_hash(a0.hash(), a1.low_u64())),
-        KeyView::Fvar { a0, a1 } => mix_hash(3541, mix_hash(lean_hash(a0), a1.low_u64())),
-        KeyView::Lit { a0 } => mix_hash(1879, lean_hash(a0)),
-        KeyView::Star => 7883,
-        KeyView::Other => 2411,
-        KeyView::Arrow => 17,
-        KeyView::Proj { a0, a1, a2 } => mix_hash(a2.low_u64(), mix_hash(a0.hash(), a1.low_u64())),
-        _ => unreachable!("Key: a constructor"),
-    }
-}
-
-/// `hash x` by the type's own `Hashable` instance (lean-types' HashEq).
-fn lean_hash<K: HashEq>(x: &Lean<K>) -> u64 {
-    K::lean_hash(x.as_obj())
-}
+use lean_obj::{Nat, Value};
+use lean_types::lean::meta::discr_tree::types::Key;
 
 /// The ported declarations with the signatures of their compiled code, for the generated exports
 /// (by its `#[lean_export]` attributes).
 pub mod exports {
 
-    use super::*;
+    use lean_types::lean::meta::discr_tree::types::Key;
 
     /// `Key.hash k`.
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.hash", boxed)]
     pub fn hash(k: &Key) -> u64 {
-        key_hash(k)
+        slean_rt::containers::Key::key_hash(k)
     }
 }
 
@@ -116,14 +91,6 @@ pub fn discr_trie_force<T0: Value>(
         TrieCase::Chain { .. } | TrieCase::Node { .. } => std::borrow::Cow::Borrowed(t),
         _ => std::borrow::Cow::Owned(discr_trie_force_slow(t)),
     }
-}
-
-/// Whether `t` is a `suffix` as it stands, which `getMatchLoop` asks before it forces a node.
-#[inline]
-pub fn discr_trie_is_suffix<T0: Value>(
-    t: &lean_types::lean::meta::discr_tree::types::Trie<T0>,
-) -> bool {
-    matches!(discr_trie_view(t), TrieCase::Suffix { .. })
 }
 
 /// `Trie.unfoldSuffix ks i v` (private, Lean/Meta/DiscrTree/Basic.lean): `chain ks[i]

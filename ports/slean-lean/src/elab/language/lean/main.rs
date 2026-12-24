@@ -529,47 +529,6 @@ pub(crate) fn parse(
     )
 }
 
-/// `IO.FS.withIsolatedStreams x isolateStderr` at `BaseIO`: `x` with stdin an empty buffer and
-/// stdout (and stderr, when isolated) a buffer, whose contents are returned with `x`'s result.
-fn with_isolated_streams<R>(isolate_stderr: bool, x: impl FnOnce() -> R) -> (LString, R) {
-    use lean_types::init::system::io::Buffer;
-    let empty = || {
-        Buffer::mk(
-            slean_init::lean_globals::init::prelude::BYTE_ARRAY_EMPTY
-                .get()
-                .clone(),
-            Nat::small(0),
-        )
-    };
-    let b_in = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
-    let b_out = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
-    // `withStdin`, `withStdout` and (when isolated) `withStderr`, each restoring the previous
-    // stream after `x`, innermost first.
-    let prev_in = lean_types::externs::init::system::io::set_stdin(
-        slean_init::system::init::system::io::of_buffer(b_in),
-    );
-    let prev_out = lean_types::externs::init::system::io::set_stdout(
-        slean_init::system::init::system::io::of_buffer(b_out.clone()),
-    );
-    let prev_err = isolate_stderr.then(|| {
-        lean_types::externs::init::system::io::set_stderr(
-            slean_init::system::init::system::io::of_buffer(b_out.clone()),
-        )
-    });
-    let r = x();
-    if let Some(p) = prev_err {
-        lean_types::externs::init::system::io::set_stderr(p);
-    }
-    lean_types::externs::init::system::io::set_stdout(prev_out);
-    lean_types::externs::init::system::io::set_stdin(prev_in);
-    let buf = lean_obj::monad::LeanRef::<Buffer>::new(b_out)
-        .expect("an IO.Ref")
-        .get();
-    let out =
-        slean_init::core_data::init::data::string::basic::string_from_utf8_bang(buf.data().clone());
-    (out, r)
-}
-
 /// `process.doElab stx revCmds cmdState beginPos snap cancelTk` (private): the command `stx`
 /// elaborated on `cmdState` (its per-command state reset), its exceptions logged and its
 /// captured output a message; the elaboration snapshot resolved. The full resulting state.
@@ -651,7 +610,7 @@ fn do_elab(
         scope.opts(),
         crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get(),
     );
-    let (output, ((), cmd_state)) = with_isolated_streams(isolate_stderr, || {
+    let (output, ((), cmd_state)) = crate::env::isolated_streams::isolated(isolate_stderr, || {
         lean_obj::monad::Layer::run_io(&cmd_ctx, init, |m| {
             // `withLoggingExceptions act`
             let r: Result<(), lean_types::lean::exception::Exception> = (|| {

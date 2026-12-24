@@ -39,6 +39,7 @@ pub mod frame;
 pub mod hash;
 #[cfg(feature = "runtime")]
 pub mod init;
+pub mod init_did;
 #[cfg(feature = "runtime")]
 pub mod init_watch;
 #[cfg(feature = "runtime")]

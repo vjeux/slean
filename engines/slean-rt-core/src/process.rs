@@ -877,12 +877,12 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
     // in it), once the session set one
     let cwd_c = match &a.cwd {
         None => crate::session::current_dir().map(|d| cstring_of_path(&d)),
-        Some(given) => match crate::session::resolve(std::path::Path::new(
-            String::from_utf8_lossy(given).as_ref(),
-        )) {
-            Some(d) => Some(cstring_of_path(&d)),
-            None => Some(cstring(given)),
-        },
+        Some(given) => {
+            match crate::session::resolve(std::path::Path::new(&*crate::io::os_str(given))) {
+                Some(d) => Some(cstring_of_path(&d)),
+                None => Some(cstring(given)),
+            }
+        }
     };
     // SAFETY: every C string and argv pointer is built (above) before `posix_spawnp` or `fork`, and
     // outlives them; the C stream flushed is this process's or its session's.

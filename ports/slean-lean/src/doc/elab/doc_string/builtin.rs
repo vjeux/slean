@@ -106,15 +106,16 @@ pub fn get_qualified(m: &mut DocM<'_>, x: &Name) -> R<LArray<Name>> {
     }
     let mut res = Vec::with_capacity(out.len());
     for y in out {
-        res.push(
-            crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(
-                crate::doc::elab::doc_string::term(m),
-                &y,
-                false,
-            )?,
-        );
+        res.push(shortest(m, &y)?);
     }
     Ok(LArray::from_vec(res))
+}
+
+/// `unresolveNameGlobalAvoidingLocals n` at `DocM`: the shortest name for `n` where the docstring stands, after its own `open`s.
+pub(crate) fn shortest(m: &mut DocM<'_>, n: &Name) -> R<Name> {
+    ds::lift(m, |t| {
+        crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(t, n, false)
+    })
 }
 
 /// `name full scope xs`: the role's code element as a reference to a local variable or a constant
@@ -636,7 +637,7 @@ pub fn suggest_tactic_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
     let found = all
         .iter()
         .filter(|tac| {
-            tac.user_name().as_str() == as_string.as_str() || *tac.internal_name() == as_name
+            tac.user_name().as_bytes() == as_string.as_bytes() || *tac.internal_name() == as_name
         })
         .count();
     if found == 1 {
@@ -679,7 +680,7 @@ pub fn suggest_module_r(m: &mut DocM<'_>, code: TSyntax) -> R<LArray<Obj>> {
         if lean_types::lean::environment::EnvironmentHeaderApi::module_names(&header)
             .clone()
             .iter()
-            .any(|n| ds::name_to_string(n).as_str() == s.as_str())
+            .any(|n| ds::name_to_string(n).as_bytes() == s.as_bytes())
         {
             LArray::from_vec(vec![code_suggestion(MODULE_ROLE.get())])
         } else {
@@ -1853,10 +1854,10 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
     use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclApi};
     use lean_types::lean::elab::doc_string::StateApi;
     let scoped = scoped != 0;
-    let nss = crate::env::resolve_name::direct::resolve_namespace(
-        crate::doc::elab::doc_string::term(m),
-        n.raw(),
-    )?;
+    // (a namespace that an `open` before this one brought into scope is found through it)
+    let nss = ds::lift(m, |t| {
+        crate::env::resolve_name::direct::resolve_namespace(t, n.raw())
+    })?;
     if only.is_empty() {
         for ns in nss.iter() {
             if !scoped {
@@ -1876,11 +1877,13 @@ pub fn open(m: &mut DocM<'_>, n: TSyntax, scoped: u8, only: &Obj) -> R<Blk> {
             );
         }
         for id_stx in only.iter() {
-            let decl_name = crate::doc::term_ops::resolve_name_using_namespaces_core(
-                crate::doc::elab::doc_string::term(m),
-                nss.clone(),
-                id_stx.raw().clone(),
-            )?;
+            let decl_name = ds::lift(m, |t| {
+                crate::doc::term_ops::resolve_name_using_namespaces_core(
+                    t,
+                    nss.clone(),
+                    id_stx.raw().clone(),
+                )
+            })?;
             let d = OpenDecl::explicit(
                 slean_init::core_data::init::prelude::syntax_get_id(id_stx.raw()),
                 decl_name.clone(),
@@ -1970,7 +1973,7 @@ pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -
         domain.raw(),
     ));
     let domains = crate::lean_globals::lean::doc_string::links::MANUAL_DOMAINS.get();
-    if !domains.iter().any(|d| d.as_str() == dom_str.as_str()) {
+    if !domains.iter().any(|d| d.as_bytes() == dom_str.as_bytes()) {
         let suggs = domains.iter().cloned().map(ds::hint_suggestion).collect();
         let r = domain.raw().clone();
         let h = ds::lift(m, |t| {
@@ -2164,7 +2167,8 @@ pub fn tactic(m: &mut DocM<'_>, checked: u8, xs: Obj) -> R<Inl> {
         let found: Vec<TacticDoc> = all
             .iter()
             .filter(|tac| {
-                tac.user_name().as_str() == as_string.as_str() || *tac.internal_name() == as_name
+                tac.user_name().as_bytes() == as_string.as_bytes()
+                    || *tac.internal_name() == as_name
             })
             .cloned()
             .collect();
@@ -2912,12 +2916,7 @@ pub fn output(
                         _ => SEV_INFORMATION.get(),
                     }
                     .clone();
-                    let sev_name =
-                        crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(
-                            crate::doc::elab::doc_string::term(m),
-                            &sev_name,
-                            false,
-                        )?;
+                    let sev_name = shortest(m, &sev_name)?;
                     let suggs = vec![ds::hint_suggestion(ds::name_to_string(&sev_name))];
                     let r = s_stx.clone();
                     let h = ds::lift(m, |t| {
@@ -3327,7 +3326,7 @@ pub fn lean_run_command(
     // `cmdState` (its `StateRefT` cell), its exception kept as a value.
     let (output, (r, st)) = {
         let io = ds::io(m);
-        with_isolated_streams(true, || {
+        crate::env::isolated_streams::isolated(true, || {
             lean_obj::monad::Layer::run(&cctx, cmd_state.clone(), io, |cm| {
                 use lean_obj::monad::MonadHandle as _;
                 let mut cm = cm.reborrow();
@@ -3722,46 +3721,6 @@ fn cmd_log_info(
     lean_obj::closure::Closure::from_obj(action)
         .into_call(cm, vec![])
         .map_err(Exception::from_obj)
-}
-
-/// `IO.FS.withIsolatedStreams x isolateStderr` (at `IO`, `x` unable to fail): `x` with stdin an
-/// empty buffer and stdout (and stderr, when isolated) a buffer, whose contents (`String.fromUTF8!`)
-/// are returned with `x`'s result; the previous streams restored, innermost first.
-fn with_isolated_streams<T>(isolate_stderr: bool, x: impl FnOnce() -> T) -> (LString, T) {
-    use lean_types::init::system::io::{Buffer, BufferApi as _};
-    let empty = || {
-        Buffer::mk(
-            slean_init::lean_globals::init::prelude::BYTE_ARRAY_EMPTY
-                .get()
-                .clone(),
-            lean_obj::Nat::small(0),
-        )
-    };
-    let b_in = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
-    let b_out = slean_init::system::init::system::io::mk_ref(::lean_obj::retype(empty()));
-    let prev_in = lean_types::externs::init::system::io::set_stdin(
-        slean_init::system::init::system::io::of_buffer(b_in),
-    );
-    let prev_out = lean_types::externs::init::system::io::set_stdout(
-        slean_init::system::init::system::io::of_buffer(b_out.clone()),
-    );
-    let prev_err = isolate_stderr.then(|| {
-        lean_types::externs::init::system::io::set_stderr(
-            slean_init::system::init::system::io::of_buffer(b_out.clone()),
-        )
-    });
-    let r = x();
-    if let Some(p) = prev_err {
-        lean_types::externs::init::system::io::set_stderr(p);
-    }
-    lean_types::externs::init::system::io::set_stdout(prev_out);
-    lean_types::externs::init::system::io::set_stdin(prev_in);
-    let buf = lean_obj::monad::LeanRef::<Buffer>::new(b_out)
-        .expect("an IO.Ref")
-        .get();
-    let out =
-        slean_init::core_data::init::data::string::basic::string_from_utf8_bang(buf.data().clone());
-    (out, r)
 }
 
 /// `ctorType?` (Lean/Elab/SetOption.lean): the type of a `DataValue` that `set_option` can

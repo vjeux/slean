@@ -5,6 +5,13 @@
 //! Those are counted, and the runs that end with a panic's message instead of an error.)
 //!
 //! Every group runs to its end; the last lines are the list of what is wrong.
+//!
+//! The group `single` changes one place of a module's file at a time (a bit, a byte, or a word of eight: a pointer to the
+//! next word, all ones), at places spread over the whole file, and every signal, panic or hang is wrong there, whatever stock
+//! Lean does with the same file: DIFFERENCES.md and SECURITY.md say that slean refuses a malformed file with an error. Half
+//! of the changes of a `.slean` file are sealed again (its sections' and its content ids made right), so that what reads a pack
+//! past the check of its id is asked too; the files of a module of the module system get 300 changes each, before each kind
+//! of import of it.
 
 use crate::util::{self, Args};
 use slean_base::random::Random;
@@ -15,8 +22,15 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str = "  damage-check --toolchain DIR --stock DIR [--out DIR] [--seed N] [--jobs N] [--only GROUP]
       Module files (.slean, and .olean with its parts), the core's pack, Lake's own files and snapshots,
       each damaged, cut and swapped; and a toolchain in a directory that can't be written, without a home.
-      Groups: slean, olean, parts (the files of modules in the module system), core, lake, snapshot, read-only.
+      Groups: slean, olean, parts (the files of modules in the module system), core, lake, snapshot, read-only,
+      single (a module's .slean and .olean files, one bit, byte or word changed at each of 1,000 places, half of the
+      .slean ones sealed again, and a module system's files at 300 places each, where any signal, panic or hang is wrong).
 ";
+
+/// How many single changes the group `single` makes to each file of a plain module, and to each of a module of the module
+/// system, which has five files and four kinds of import.
+const SINGLE_CHANGES: usize = 1000;
+const SINGLE_PART_CHANGES: usize = 300;
 
 /// How long one command may take: more is a hang.
 const LIMIT: Duration = Duration::from_secs(60);
@@ -157,6 +171,21 @@ enum Harm {
     Zeros(usize, usize),
     /// Bytes added at its end.
     More(usize),
+    /// The byte at a place made this one.
+    Set(usize, u8),
+    /// The byte at a place one more or one less.
+    Add(usize, i8),
+    /// The eight bytes from a place on (a multiple of 8), taken as a little-endian word: a pointer to the next word, or
+    /// all ones.
+    Word(usize, Word),
+}
+
+/// What a [`Harm::Word`] makes of a word.
+#[derive(Clone, Copy, Debug)]
+enum Word {
+    /// Eight more: a pointer to the next word.
+    Next,
+    Ones,
 }
 
 impl Harm {
@@ -170,9 +199,80 @@ impl Harm {
                 b[at..end].fill(0);
             }
             Harm::More(n) => b.extend(std::iter::repeat_n(0xa5, n)),
+            Harm::Set(at, v) => b[at] = v,
+            Harm::Add(at, d) => b[at] = b[at].wrapping_add_signed(d),
+            Harm::Word(at, w) => {
+                if let Some(word) = b.get_mut(at..at + 8) {
+                    let mut v = [0u8; 8];
+                    v.copy_from_slice(word);
+                    let new = match w {
+                        Word::Next => u64::from_le_bytes(v).wrapping_add(8),
+                        Word::Ones => u64::MAX,
+                    };
+                    word.copy_from_slice(&new.to_le_bytes());
+                }
+            }
         }
         b
     }
+}
+
+/// A raw pack's ids made right again after a change: each section's in the directory, then the content id, as slean-pack
+/// computes them. A pack whose header or directory no longer reads is left as it is: it is refused at the door either way.
+fn sealed_again(bytes: Vec<u8>) -> Vec<u8> {
+    use slean_pack::format::{DIR_ENTRY_LEN, HEADER_LEN};
+    let Ok(pack) = slean_pack::raw::Pack::of_bytes(bytes.clone()) else {
+        return bytes;
+    };
+    let mut b = bytes;
+    let hashes: Vec<[u8; 32]> = pack
+        .sections
+        .iter()
+        .map(|s| slean_base::hash::digest(&b[s.range.clone()]))
+        .collect();
+    for (i, h) in hashes.iter().enumerate() {
+        // (a directory entry's id is its section's digest's first 16 bytes, at its byte 40)
+        let at = HEADER_LEN + i * DIR_ENTRY_LEN + 40;
+        b[at..at + 16].copy_from_slice(&h[..16]);
+    }
+    let mut toolchain = [0u8; 32];
+    toolchain.copy_from_slice(&b[16..48]);
+    let sections = pack.sections.iter().zip(&hashes);
+    let id = slean_pack::write::content_id_of(
+        b[12],
+        &toolchain,
+        sections.map(|(s, h)| (s.kind, s.level, s.rows, s.logical, h)),
+    );
+    b[48..80].copy_from_slice(&id);
+    b
+}
+
+/// The group `single`'s changes to a file of `len` bytes: `n` of them, one place each, the places of every other one spread
+/// evenly over the file and of the others where the numbers say. One that leaves the file as it was is none: the caller
+/// drops it.
+fn single_changes(len: usize, n: usize, numbers: &mut Random) -> Vec<Harm> {
+    let half = (n / 2).max(1);
+    (0..n)
+        .filter(|_| len > 0)
+        .map(|k| {
+            let at = if k % 2 == 0 {
+                (k / 2) * len / half
+            } else {
+                numbers.below(len)
+            };
+            let at = at.min(len - 1);
+            let word = (at / 8 * 8).min(len.saturating_sub(8));
+            match k % 7 {
+                0 => Harm::Byte(at, 1 << numbers.below(8u8)),
+                1 => Harm::Set(at, 0),
+                2 => Harm::Set(at, 0xff),
+                3 => Harm::Add(at, 1),
+                4 => Harm::Add(at, -1),
+                5 => Harm::Word(word, Word::Next),
+                _ => Harm::Word(word, Word::Ones),
+            }
+        })
+        .collect()
 }
 
 /// The harms done to a file of `len` bytes whose first `head` say what the others are.
@@ -215,12 +315,19 @@ impl Report {
     /// The ends of a group's commands, each with what was done before it.
     fn group(&mut self, group: &str, right: &str, ends: Vec<(String, End)>) {
         let ends = ends.into_iter().map(|(what, end)| (what, end, None));
-        self.beside_stock(group, right, ends.collect());
+        self.beside_stock(group, right, ends.collect(), false);
     }
 
     /// The ends of a group's commands, each with what was done before it, and how stock Lean ends with the
     /// same file, where it reads such files.
-    fn beside_stock(&mut self, group: &str, right: &str, ends: Vec<(String, End, Option<End>)>) {
+    /// `strict` (the group `single`): a signal, a panic or a hang is wrong whatever stock Lean does.
+    fn beside_stock(
+        &mut self,
+        group: &str,
+        right: &str,
+        ends: Vec<(String, End, Option<End>)>,
+        strict: bool,
+    ) {
         let (mut refused, mut same, mut crashed) = (0, 0, 0);
         let mut untold: Vec<String> = Vec::new();
         let mut gave_up: std::collections::BTreeMap<String, usize> = Default::default();
@@ -231,6 +338,10 @@ impl Report {
                 End::Signal(s, _) => -s,
                 End::Hang => -1000,
             };
+            if strict && let Some(why) = end.bad().or_else(|| end.gave_up()) {
+                self.wrong.push(format!("{group}: {what}: {why}"));
+                continue;
+            }
             if let Some(why) = end.bad() {
                 match &stock {
                     // (a file that holds an import of itself, one cut off after its header)
@@ -353,11 +464,15 @@ impl Check {
 
     /// The files of the module `A` of `of` damaged in every way, and `B`'s put in their place, before each of the files that
     /// import `A`.
+    ///
+    /// `single`: each file changed in one place at a time, so many times ([`single_changes`]), half of the changes of a
+    /// `.slean` sealed again ([`sealed_again`]), and every signal, panic or hang is wrong.
     fn module(
         &self,
         group: &str,
         olean: bool,
         of: &Modules,
+        single: Option<usize>,
         report: &mut Report,
     ) -> Result<(), String> {
         let base = self.out.join(group);
@@ -388,11 +503,25 @@ impl Check {
                 .to_string_lossy()
                 .into_owned();
             let some = 500 / of.uses.len();
-            for h in harms(bytes.len(), head, some, &mut numbers) {
-                jobs.push((f.clone(), format!("{name} {h:?}"), h.to(&bytes)));
+            let changes = match single {
+                Some(n) => single_changes(bytes.len(), n, &mut numbers),
+                None => harms(bytes.len(), head, some, &mut numbers),
+            };
+            for (k, h) in changes.into_iter().enumerate() {
+                let mut changed = h.to(&bytes);
+                let mut what = format!("{name} {h:?}");
+                // (the place goes by whether `k` is even, and the kind of change by `k % 7`: both kinds of place and every
+                // kind of change are sealed again as often as not)
+                if single.is_some() && name.ends_with(".slean") && k % 4 >= 2 {
+                    changed = sealed_again(changed);
+                    what.push_str(", sealed again");
+                }
+                if changed != bytes {
+                    jobs.push((f.clone(), what, changed));
+                }
             }
             let other = f.with_file_name(name.replacen('A', "B", 1));
-            if let Ok(b) = std::fs::read(&other) {
+            if let (None, Ok(b)) = (single, std::fs::read(&other)) {
                 jobs.push((f.clone(), format!("{name} is another module's"), b));
             }
         }
@@ -434,7 +563,7 @@ impl Check {
                 1 => group.to_string(),
                 _ => format!("{group}, {}", how.unwrap_or_default()),
             };
-            report.beside_stock(&what, right, of_it);
+            report.beside_stock(&what, right, of_it, single.is_some());
         }
         Ok(())
     }
@@ -768,6 +897,14 @@ impl Check {
             End::Exit(0, t) => t,
             r => return Err(format!("read-only: the toolchain itself fails: {r:?}")),
         };
+        // (what the language server finds of Lean's own library, whose modules aren't open)
+        let symbols = |lean: &Path, env: &[(&str, &str)]| {
+            crate::ide_smoke::symbols(lean, "Nat.add_comm", &base, env, LIMIT)
+        };
+        let known = symbols(&self.stock.join("bin/lean"), &[])?;
+        if known.is_empty() {
+            return Err("read-only: stock Lean's server finds no Nat.add_comm".to_string());
+        }
         let home = base.join("home").display().to_string();
         let closed = base.join("closed").display().to_string();
         let none = "/nonexistent/home".to_string();
@@ -792,6 +929,12 @@ impl Check {
                     run(&lean, &["Use.lean"], &base, &env),
                 ));
             }
+            let found = symbols(&tc.join("bin/lean"), &env);
+            if found.as_ref() != Ok(&known) {
+                report.wrong.push(format!(
+                    "read-only: workspace/symbol, {what}: {found:?}, not {known:?}"
+                ));
+            }
             let ws = base.join("ws");
             let _ = std::fs::remove_dir_all(&ws);
             write(&ws.join("lakefile.toml"), b"name = \"w\"\ndefaultTargets = [\"main\"]\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n")?;
@@ -807,6 +950,14 @@ impl Check {
                     .wrong
                     .push(format!("read-only: lake exe, {what}: {r:?}"));
             }
+        }
+        // (where it can be written, the server the first program to read the pack)
+        let _ = mode("u+w", &tc);
+        let found = symbols(&tc.join("bin/lean"), &[("HOME", none.as_str())]);
+        if found.as_ref() != Ok(&known) {
+            report.wrong.push(format!(
+                "read-only: workspace/symbol, writable again: {found:?}, not {known:?}"
+            ));
         }
         for (what, end) in &ends {
             if *end != End::Exit(0, right.clone()) {
@@ -847,10 +998,23 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     };
     let mut report = Report { wrong: Vec::new() };
     type Group = fn(&Check, &mut Report) -> Result<(), String>;
-    let groups: [(&str, Group); 7] = [
-        ("slean", |c, r| c.module("slean", false, &PLAIN, r)),
-        ("olean", |c, r| c.module("olean", true, &PLAIN, r)),
-        ("parts", |c, r| c.module("parts", true, &PARTS, r)),
+    let groups: [(&str, Group); 8] = [
+        ("slean", |c, r| c.module("slean", false, &PLAIN, None, r)),
+        ("olean", |c, r| c.module("olean", true, &PLAIN, None, r)),
+        ("parts", |c, r| c.module("parts", true, &PARTS, None, r)),
+        ("single", |c, r| {
+            let (n, parts) = (Some(SINGLE_CHANGES), Some(SINGLE_PART_CHANGES));
+            c.module("single .slean", false, &PLAIN, n, r)?;
+            c.module("single .olean", true, &PLAIN, n, r)?;
+            c.module(
+                "single, the module system's .slean",
+                false,
+                &PARTS,
+                parts,
+                r,
+            )?;
+            c.module("single, the module system's parts", true, &PARTS, parts, r)
+        }),
         ("core", Check::core),
         ("lake", Check::lake),
         ("snapshot", Check::snapshot),
@@ -888,7 +1052,7 @@ mod tests {
     fn a_crash_counts_unless_stock_lean_crashes_too() {
         let wrong = |end: End, stock: Option<End>| {
             let mut r = Report { wrong: Vec::new() };
-            r.beside_stock("test", "right", vec![("a file".into(), end, stock)]);
+            r.beside_stock("test", "right", vec![("a file".into(), end, stock)], false);
             r.wrong.len()
         };
         let exit = |code, text: &str| End::Exit(code, text.to_string());
@@ -901,6 +1065,81 @@ mod tests {
         assert_eq!(wrong(exit(0, "other"), Some(exit(0, "other"))), 0);
         assert_eq!(wrong(exit(0, "other"), Some(exit(1, "error"))), 1);
         assert_eq!(wrong(exit(0, "right"), Some(exit(1, "error"))), 1);
+    }
+
+    /// spec 040 FR107, the group `single`: a signal, a panic's message or a hang is wrong even where stock Lean crashes too;
+    /// an error, and the right answer, are not.
+    #[test]
+    fn in_the_single_group_any_crash_is_wrong() {
+        let wrong = |end: End, stock: Option<End>| {
+            let mut r = Report { wrong: Vec::new() };
+            r.beside_stock("single", "right", vec![("a file".into(), end, stock)], true);
+            r.wrong.len()
+        };
+        let exit = |code, text: &str| End::Exit(code, text.to_string());
+        let crash = || End::Signal(11, String::new());
+        let panic = End::Signal(
+            6,
+            "slean: Rust panic in thread '<unnamed>': panicked at a.rs:1:1:\nwhy".into(),
+        );
+        assert_eq!(wrong(crash(), Some(crash())), 1);
+        assert_eq!(wrong(panic, None), 1);
+        assert_eq!(wrong(End::Hang, Some(End::Hang)), 1);
+        assert_eq!(wrong(exit(1, "error: refused"), None), 0);
+        assert_eq!(wrong(exit(0, "right"), None), 0);
+    }
+
+    /// spec 040 FR107, the group `single`: each change is of one place (one byte, or one aligned word of eight), the places
+    /// spread over the whole file, and the same changes for a seed.
+    #[test]
+    fn each_single_change_is_of_one_place() {
+        let file: Vec<u8> = (0..9000u32).map(|i| (i % 251) as u8 + 1).collect();
+        let made = |seed| single_changes(file.len(), 1000, &mut Random::new(seed));
+        let all = made(1);
+        assert_eq!(all.len(), 1000);
+        let mut last_half = false;
+        for h in &all {
+            let changed = h.to(&file);
+            assert_eq!(changed.len(), file.len(), "{h:?}");
+            let at: Vec<usize> = (0..file.len()).filter(|&i| changed[i] != file[i]).collect();
+            assert!(!at.is_empty(), "{h:?}");
+            assert!(
+                at[at.len() - 1] - at[0] < 8
+                    && (at[0] / 8 == at[at.len() - 1] / 8 || at.len() == 1),
+                "{h:?}"
+            );
+            last_half |= at[0] >= file.len() * 3 / 4;
+        }
+        assert!(last_half, "no change in the file's last quarter");
+        let text = |seed| format!("{:?}", made(seed));
+        assert_eq!(text(1), text(1));
+        assert_ne!(text(1), text(2));
+    }
+
+    /// spec 040 FR107, the group `single`: a pack changed in a section and sealed again is what it says again (its content id
+    /// is its sections'), and one whose header no longer reads is left as it is.
+    #[test]
+    fn a_changed_pack_sealed_again_is_what_it_says() {
+        use slean_pack::format::SectionKind;
+        let sections =
+            [SectionKind::Str, SectionKind::Name].map(|kind| slean_pack::write::Section {
+                kind,
+                level: 0,
+                rows: 0,
+                bytes: (0..300u32).map(|i| (i % 7) as u8).collect(),
+            });
+        let (pack, _) =
+            slean_pack::write::to_bytes(slean_pack::format::Profile::Module, "test", &sections);
+        let whole = |b: &[u8]| {
+            slean_pack::raw::Pack::of_bytes(b.to_vec()).is_ok_and(|p| p.is_what_it_says())
+        };
+        assert!(whole(&pack));
+        let at = pack.len() - 100;
+        let changed = Harm::Set(at, pack[at] ^ 0xff).to(&pack);
+        assert!(!whole(&changed));
+        assert!(whole(&sealed_again(changed.clone())));
+        let broken = Harm::Set(0, b'X').to(&changed);
+        assert_eq!(sealed_again(broken.clone()), broken);
     }
 
     /// spec 040 FR107: every harm but a cut at the file's end makes another file, the same one for a seed.

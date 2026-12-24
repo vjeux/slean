@@ -133,7 +133,7 @@ fn multibyte(all: &[u8], i: usize) -> char {
 pub fn pos_raw_is_valid_for_slice(s: &Slice, p: &lean_types::init::prelude::PosRaw) -> bool {
     let b = bytes(s);
     match offset(p.as_obj()) {
-        i if i < b.len() => (b[i] & 0xC0) != 0x80,
+        i if i < b.len() => utf8::starts(b[i]),
         i => i == b.len(),
     }
 }
@@ -344,7 +344,7 @@ pub fn slice_beq(a: &Slice, b: &Slice) -> bool {
 #[lean_obj::lean_export("String.Slice.instHAppend._lam_0", boxed)]
 pub fn slice_inst_happend_lam(s: lean_obj::Obj, t: &lean_obj::Obj) -> lean_obj::Obj {
     let text = crate::core_data::init::data::string::basic::string_slice_copy(Slice::cast_ref(t));
-    LString::from_obj(s).append(text.as_str()).into_obj()
+    LString::from_obj(s).append_string(&text).into_obj()
 }
 
 /// `String.Slice.instToFormat`'s `format s` (`_lam_0`): `Format.text s.copy`.

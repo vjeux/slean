@@ -18,7 +18,7 @@ fn count(n: &Nat) -> usize {
 pub fn string_drop_impl(s: LString, n: Nat) -> LString {
     let t = s.as_str();
     let start = t.char_indices().nth(count(&n)).map_or(t.len(), |(i, _)| i);
-    LString::new(&t[start..])
+    s.part(start, t.len())
 }
 
 /// `String.Internal.dropRightImpl s n` (`lean_string_dropright`): without its last `n`.
@@ -27,7 +27,7 @@ pub fn string_drop_right_impl(s: LString, n: Nat) -> LString {
     let t = s.as_str();
     let keep = t.chars().count().saturating_sub(count(&n));
     let end = t.char_indices().nth(keep).map_or(t.len(), |(i, _)| i);
-    LString::new(&t[..end])
+    s.part(0, end)
 }
 
 /// `String.Internal.isPrefixOfImpl p s` (`lean_string_isprefixof`).
@@ -44,7 +44,9 @@ pub fn string_is_prefix_of_impl(p: LString, s: LString) -> bool {
 /// tab, line feed, carriage return) at both ends removed.
 #[lean_obj::lean_export("String.Internal.trimImpl", symbol = "lean_string_trim")]
 pub fn string_trim_impl(s: LString) -> LString {
-    LString::new(slean_base::chars::trim_ascii(s.as_str()))
+    let t = s.as_str();
+    let from = t.len() - slean_base::chars::trim_ascii_start(t).len();
+    s.part(from, from + slean_base::chars::trim_ascii(t).len())
 }
 
 /// `String.Internal.nextWhileImpl s p i` (`lean_string_nextwhile`): the first position from `i`

@@ -1,65 +1,37 @@
-before	c82264cbc3e108e994620d44e90a80cec901fdb2
-.github/workflows/ci.yml	-	3f14b9baeac2	`main` deleted it: GitHub runs a release's workflows and nothing else (spec 035 FR37); what it checked is `cargo xtask full-check`'s
-engines/slean-ir/src/facts.rs	-	382178b58cd8	`main` deleted it, and this version's was the same: numbers' ranges are no longer worked out (spec 047 DEC-4)
-engines/slean-ir/tests/nat_ranges.rs	-	6442ff612020	`main` deleted it, and this version's was the same: what is left of it is tests/nat_arithmetic.rs
-engines/slean-ir/tests/plugin_shim.rs	-	b77868bd9986	`main` deleted it: no shim is made for a plugin any more (spec 015 DEC-6)
-engines/slean-oracle/data/lean-tests-costs.tsv	-	4d764b2412d0	`main` deleted it: what a long test may cost is said once, in perf/instructions.tsv, and this version's counts were of Dec 17
-tests/soundness/packages/names_taken/CheckTaken.lean	-	ddb699f1d924	`main` moved it: `Takes` before `Word` is an error in both (spec 015 FR92), in tests/precompile/names_by_module
-tests/soundness/packages/names_taken/RunsTaken.lean	-	364fe7063d5d	`main` moved it: `Takes` before `Word` is an error in both (spec 015 FR92), in tests/precompile/names_by_module
-tests/soundness/packages/precompiled_names/CheckMeant.lean	-	6e7bc79c2c10	it's CheckLoadedMeant.lean now, for v4.37.0 too
-engines/slean-ir/src/interp.rs	throw	db162b177484	the words of a process that ends so are slean-base's (`panic::uncaught`), the same ones
-engines/slean-ir/src/jit/shim.rs	LEAN_SONAMES	39f0064d4dd6	the libraries are named without what a system's end with (`LEANS_LIBRARIES`), v4.37.0's `libleanshared_3` among them
-engines/slean-ir/src/jit/shim.rs	LEAN_SONAMES	7ab9492eabdf	the libraries are named without what a system's end with (`LEANS_LIBRARIES`), v4.37.0's `libleanshared_3` among them
-engines/slean-olean/src/equiv.rs	equivalent_with	28f65263ea9c	the same call, with this version's certificates, in `entries_apart`
-engines/slean-oracle/src/modules.rs	module_differences_with	daba8c355c96	the same text, below what `main` says of outputs that differ for one reason
-engines/slean-rt-core/src/startup.rs	consume_io_result	fb023978fd06	the words of a process that ends so are slean-base's (`panic::uncaught`), the same ones
-ports/slean-frontend/src/leanir/import.rs	core_run	89000775b92e	a `use` that nothing needs
-ports/slean-ir-capi/src/lib.rs	lean_eval_main	595accb373f1	v4.37.0's function without a world, with what `main` asks for a name of the caller's environment (`asked_for`)
-ports/slean-lake/src/build/fetch.rs	fetch_or_create	1e943b1ae993	`created_as` says it, for the job on top of a fetch's stack too
-ports/slean-lean/src/compiler_ir/compiler/init_attr.rs	lock	f7d97d1187ef	the same line, whose lock `main` takes for a shorter time
-ports/slean-lean/src/compiler_ir/compiler/init_attr.rs	run_init_entry	901edd9c5ba4	it ran the `[init]` declarations of a module one by one for `run_init_attr_for_mod`; `main` runs them by the module and the name (`asked_for`, spec 015 FR78)
-ports/slean-lean/src/env/module_data.rs	finalize_import	272136216679	the state is borrowed where the import begins
-ports/slean-lean/src/meta/arena.rs	view	f3ca61fcbc17	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/arena.rs	view	37fb0ac158c2	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/arena.rs	view	423876156e8c	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/arena.rs	view	4fda6fcdd8a5	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/arena.rs	view	05785e68ed85	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/discr_tree/main.rs	-	3692d0d51751	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/discr_tree/main.rs	get_match_loop	2f75dc8ba931	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/discr_tree/main.rs	get_match_loop	fa76c5abfea7	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/inst_testers.rs	-	de35041c80e2	the testers of `Nat`'s and `Int`'s instances are one table, slean-meta-arena's `inst_testers`, which has `instLENat` (`nat::LE`)
-ports/slean-lean/src/meta/inst_testers.rs	is_inst_h_pow_nat	5e43fd91c1f0	the testers of `Nat`'s and `Int`'s instances are one table, slean-meta-arena's `inst_testers`, which has `instLENat` (`nat::LE`)
-ports/slean-lean/src/meta/inst_testers.rs	nat_s_is_inst_l_e_nat	fd4dd55092c1	the testers of `Nat`'s and `Int`'s instances are one table, slean-meta-arena's `inst_testers`, which has `instLENat` (`nat::LE`)
-ports/slean-lean/src/meta/simp_native.rs	view	0bd0494260a3	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/simp_native.rs	view	1728e360c722	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/simp_native.rs	view	6a29e3798a5a	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/simp_native.rs	view	5c1674075a9f	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/simp_native.rs	view	6bcf8b401117	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/simp_native.rs	view	fd6a8a392624	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/synth_shadow.rs	-	f363a3a15cf0	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/meta/synth_shadow.rs	view	c31d01565fd5	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-lean/src/simp/arith.rs	visit	63f8ebd897a1	a negated numeral is a number in the engine's `toLinearExpr` alone now (`rules::negated_numeral`), which the port calls
-ports/slean-lean/src/simp/builtin_simprocs/nat.rs	pow_mod	47fcf3a6988f	the simproc is the engine's alone, which has v4.37.0's lemma for two equal offsets (`rules::same_offsets`)
-ports/slean-lean/src/simp/builtin_simprocs/nat.rs	pow_mod	44f7a2248e13	the simproc is the engine's alone, which has v4.37.0's lemma for two equal offsets (`rules::same_offsets`)
-ports/slean-lean/src/simp/builtin_simprocs/nat.rs	pow_mod	559fdb66ee17	the simproc is the engine's alone, which has v4.37.0's lemma for two equal offsets (`rules::same_offsets`)
-ports/slean-lean/src/simp/builtin_simprocs/nat.rs	pow_mod	a9342dc0635e	the simproc is the engine's alone, which has v4.37.0's lemma for two equal offsets (`rules::same_offsets`)
-ports/slean-lean/src/simp/builtin_simprocs/nat.rs	reduce_nat_eq_expr	01297708ab28	the simproc is the engine's alone, which has v4.37.0's lemma for two equal offsets (`rules::same_offsets`)
-ports/slean-lean/src/simp/builtin_simprocs/nat.rs	reduce_lt_le	f0aa0e7d2fe4	the simproc is the engine's alone, which has v4.37.0's lemma for two equal offsets (`rules::same_offsets`)
-ports/slean-lean/src/simp/builtin_simprocs/nat.rs	reduce_sub_diff	e95198e67f17	the simproc is the engine's alone, which has v4.37.0's lemma for two equal offsets (`rules::same_offsets`)
-ports/slean-lean/src/simp/builtin_simprocs/nat.rs	reduce_sub_diff	fd3643bd130c	the simproc is the engine's alone, which has v4.37.0's lemma for two equal offsets (`rules::same_offsets`)
-ports/slean-meta-arena/src/discr.rs	TrieView	e756bdf8bdae	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/discr.rs	find_child	48d679038bd4	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/discr.rs	insert	b089ae90b250	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/discr.rs	view	46f31f7fdf12	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/discr.rs	view	17329fcd6533	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/discr.rs	process	6ebbe2ba8559	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/discr.rs	process	426320f31ec0	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/discr.rs	process	6ebbe2ba8559	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/discr.rs	all_values	ffe9a6b2847e	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/discr.rs	match_loop	7728b68ff210	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/discr.rs	match_loop	e3a51b55ec2a	`main` looks a term up in Lean's own tree, for the engine too, and in one place (`discr_tree::lookup`), which has v4.37.0's rules for a `suffix` here: no copy of a tree is left that this could be in
-ports/slean-meta-arena/src/offset.rs	is_inst	0dc933b0ce03	how many instances one has inside of it says `LibInst::depth`
-ports/slean-meta-arena/src/offset.rs	eval_nat	830e54ad1133	`evalNat` counts what it looks at, and charges it once at its end (`beats::EVAL_NAT`)
-ports/slean-meta-arena/src/offset.rs	eval_nat	ee71e869820b	`evalNat` counts what it looks at, and charges it once at its end (`beats::EVAL_NAT`)
-ports/slean-meta-arena/src/simp/have_telescope.rs	detect_simp_have_lemma	cf4337e6d90e	nothing called it
-ports/slean-lean/src/grammar/extra.rs	str_lit	2da80c4948c9	`main` deleted these constants of compiled code, which nothing asks for, and its generator (`grammar-gen`), which made this file again, makes none
+before	6fa29626c773cc0543b2a235c5dffb8b82459ea4
+engines/slean-oracle/src/corpora/heartbeats.rs	check	08ff08347821	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/corpus.rs	check_olean_kernel	25f697ba421c	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/corpus.rs	check_kernel	059628010252	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/corpus.rs	artifact_differences_with	7359e2da46c3	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/corpus.rs	artifact_differences_with	aabf451e2af3	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/corpus.rs	check_script	2beac2acba38	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/corpus.rs	check_decls	0ebaea7cb6da	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/corpus.rs	check_cmd	7cbe7c233ff3	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/corpus.rs	check_oleans	92c5f1a87cd4	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/corpus.rs	check	2f43ff71b17b	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/edits.rs	check	c0e98121fb09	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/modules.rs	module_differences	161b23e2162b	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/modules.rs	module_differences_with	219f5ea05c82	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/modules.rs	module_differences_with	e3ed0d87fa77	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/modules.rs	check	1fc9488d58a8	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/modules.rs	check	8fb48bdf68d0	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/modules.rs	check	35facb3ff760	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/modules.rs	check	0295f8d27752	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/modules.rs	module_olean_parts_compare_as_modules	00b511f8f793	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/olean_store.rs	compare_modules	6fa3d86081d2	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/olean_store.rs	ir_same	a140ab30c1cb	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/rebuilds.rs	check	cec1dce87eca	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-oracle/src/run.rs	not_run	92ed4d7cc4b2	the oracle's own: `main` gives a verdict with what differs (`Verdict::Equivalent(…)`, `outputs`) where there was a field of its own for the explanation
+engines/slean-rt-core/src/task.rs	run_beside_the_loop	dfe75949e917	the same call; the comment on its safety stands above the block
+ports/slean-ir-capi/src/lib.rs	lean_eval_main	41b353dfb6b0	the same call with `main`'s hooks as an argument more
+ports/slean-lean/src/compiler_ir/compiler/init_attr.rs	run_init_attr_for_mod_inits	eba52b643103	`main`'s newer form (an initializer runs again when its module was built again), with this version's `non_native_imp` and its pair at the end; read beside `main`'s by perf-db
+ports/slean-lean/src/compiler_ir/compiler/init_attr.rs	lock	e55c5b1c52ee	`main`'s newer form (an initializer runs again when its module was built again), with this version's `non_native_imp` and its pair at the end; read beside `main`'s by perf-db
+ports/slean-lean/src/grind/main_hyps.rs	collect_mvars_of	8a51dcce8255	the function moved to data/util/collect_mvars.rs, and both of its callers use it there
+ports/slean-lean/src/grind/main_hyps.rs	collect_mvars_of	fa809886deaa	the function moved to data/util/collect_mvars.rs, and both of its callers use it there
+ports/slean-lean/src/grind/main_hyps.rs	collect_mvars_of	a20b3bf5e976	the function moved to data/util/collect_mvars.rs, and both of its callers use it there
+ports/slean-lean/src/meta/binder_name_hint.rs	-	1133461bcd07	an import that nothing needs
+ports/slean-lean/src/meta/discr_tree/types.rs	hash	65f48984a2e8	nothing called `discr_trie_is_suffix`
+ports/slean-meta-arena/src/defeq.rs	is_def_eq_eta_struct	d0bffd54838a	`is_abstracted_unassigned_mvar` can fail since `main`'s change, and the failure is handed on
+ports/slean-meta-arena/src/simp.rs	eq_q	60cc90cc7367	the function moved to app_builder.rs, where this version's rules ask it
+ports/slean-meta-arena/src/simp.rs	proj_motive	e6d8a5d2a0c3	the same value, handed back by the closure
+ports/slean-meta-arena/src/simp/simproc.rs	constructor_app_name	6ef06f5bd94f	the engine has the function in one place, ctor.rs, and there with this version's rule: a term with an offset of 0 is looked at like any other

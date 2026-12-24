@@ -837,10 +837,8 @@ fn lean_include_dir_of(pkg: &Obj) -> Obj {
     let dir = crate::config::package::bootstrap_include_dir(pkg.clone());
     let mut trace = crate::build::trace::build_trace_nil(LString::new("Lean includes"));
     for header in ["lean.h", "config.h", "version.h", "mimalloc.h"] {
-        let path = lean_types::init::system::file_path::FilePath::mk(LString::new(&format!(
-            "{}/lean/{header}",
-            dir.to_string().as_str()
-        )));
+        let path = crate::config::module::join_all(dir.to_string().as_str(), &["lean", header]);
+        let path = lean_types::init::system::file_path::FilePath::mk(LString::new(&path));
         let r = crate::build::trace::compute_text_file_hash(&path)
             .and_then(|h| crate::build::trace::get_file_m_time(&path).map(|t| (h, t)));
         match r {

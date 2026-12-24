@@ -273,35 +273,28 @@ pub fn format_replacement(
         cat.clone(),
         lean_types::init::prelude::TSyntax::from_obj(new_stx.clone().into_obj()),
     );
-    let mut text = crate::meta::try_this::pretty_extra(
-        c,
-        &suggestion,
-        None,
-        Nat::small(indent),
-        Nat::small(column),
-    )?
-    .as_str()
-    .to_owned();
+    let mut text = crate::meta::try_this::pretty_extra(c, &suggestion, None, indent, column)?
+        .as_str()
+        .to_owned();
     let source = {
         use lean_types::lean::data::position::FileMapApi as _;
-        map.source().as_str().to_owned()
+        map.source().clone()
     };
-    // `map.source.pos!` of the range's ends
-    let byte = |p: &lean_types::init::prelude::PosRaw| {
-        p.byte_idx()
-            .to_small()
-            .unwrap_or(usize::MAX)
-            .min(source.len())
+    // `map.source.pos!` of a range's end
+    let at = |p: &lean_types::init::prelude::PosRaw| {
+        let p =
+            slean_init::core_data::init::data::string::basic::string_pos_bang(source.clone(), p);
+        p.offset().byte_idx().saturating_usize()
     };
-    let (start, stop) = (byte(range.start()), byte(range.stop()));
-    if needs_space_between(c, &source[..start], &text)? {
+    let start = at(range.start());
+    if needs_space_between(c, &source.as_str()[..start], &text)? {
         text = format!(" {text}");
     }
     // The trailing trivia of `stx` stays in place and separates the replacement from the next token
     if !slean_init::core_data::init::meta::defs::syntax_get_trailing_size(stx).is_zero() {
         return Ok(LString::new(&text));
     }
-    let suffix = &source[stop..];
+    let suffix = &source.as_str()[at(range.stop())..];
     // Qualified identifiers also represent field notation, which requires adjacency to `.`.
     if !(cat == CAT_TERM.get()
         && crate::tactic::syntax::is_ident(&new_stx)

@@ -168,9 +168,6 @@ pub enum SynthTraceEvent {
     },
     /// `withTraceNode `Meta.synthInstance.tryResolve` (`{mvar_ty} ≟ {inst_ty}`).
     TryResolveEnter {
-        /// Telescope local binders `(fvar_id, user_name, binder_type)` opened by
-        /// `forall_telescope_reducing`.
-        binders: Vec<(u32, NameId, ExprId)>,
         /// Goal type body (instantiated post-`is_def_eq`).
         mvar_ty: ExprId,
         /// Instance target type body (instantiated post-`is_def_eq`).
@@ -550,13 +547,16 @@ fn is_class_imp<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<N
 
 /// `withNewLocalInstancesImp fvars`: each of `fvars` whose type is a class becomes a local
 /// instance, until the scope around ends ([`scoped`]).
-pub fn with_new_local_instances<C: ArenaCtx>(chk: &mut Checker<'_, C>, fvars: &[ExprId]) -> R<()> {
+pub(crate) fn with_new_local_instances<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    fvars: &[ExprId],
+) -> R<()> {
     for &x in fvars {
         let ty = chk.local_decl(x).expect("a telescope's variable").ty;
         if let Some(c) = is_class_imp(chk, ty)? {
             // `isImplementationDetail` names (`_`-prefixed internal ones) are never a binder's.
             let k = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-            chk.ctx.mctx_mut().open_insts.push((c, k));
+            chk.ctx.mctx_mut().open.insts.push((c, k));
         }
     }
     Ok(())
@@ -572,22 +572,64 @@ pub fn local_instances<C: SynthHost>(chk: &mut Checker<'_, C>) -> Vec<(NameId, E
         let has = |x| crate::assign::lctx_code(chk, x).is_some_and(|k| base.contains(&k));
         insts.extend(home.iter().filter(|(_, x)| !base.partial() || has(*x)));
     }
-    for (c, k) in chk.ctx.mctx().open_insts.clone() {
+    for (c, k) in chk.ctx.mctx().open.insts.clone() {
         insts.push((c, crate::assign::of_lctx_code(chk, k)));
     }
     insts
 }
 
+/// The binders that the engine is under, in order: their variables' codes of a local context, and those of them that are
+/// local instances, each with its class. Only here is one added ([`open_binders`]), by whoever opens it, and it ends with
+/// the scope that it was opened in ([`scoped`]).
+#[derive(Clone, Debug, Default)]
+pub struct Open {
+    locals: Vec<u32>,
+    insts: Vec<(NameId, u32)>,
+}
+
+impl Open {
+    /// Those of a local context ([`crate::MCtx::enter`]).
+    pub(crate) fn of(locals: Vec<u32>, insts: Vec<(NameId, u32)>) -> Open {
+        Open { locals, insts }
+    }
+
+    /// The variables' codes.
+    pub fn locals(&self) -> &[u32] {
+        &self.locals
+    }
+
+    /// The local instances' classes and variables' codes.
+    pub fn insts(&self) -> &[(NameId, u32)] {
+        &self.insts
+    }
+
+    /// None, at a question's start (the room for `most` stays).
+    pub(crate) fn clear(&mut self, most: usize) {
+        self.locals.clear();
+        self.locals.shrink_to(most);
+        self.insts.clear();
+        self.insts.shrink_to(most);
+    }
+}
+
 /// Runs `k`, which may open binders ([`open_binders`]): they and their local instances end with it.
-pub(crate) fn scoped<C: ArenaCtx, T>(
-    chk: &mut Checker<'_, C>,
-    k: impl FnOnce(&mut Checker<'_, C>) -> T,
+pub(crate) fn scoped<'a, C: ArenaCtx, T>(
+    chk: &mut Checker<'a, C>,
+    k: impl FnOnce(&mut Checker<'a, C>) -> T,
 ) -> T {
-    let open = chk.ctx.mctx().open_locals.len();
-    let insts = chk.ctx.mctx().open_insts.len();
+    let open = &chk.ctx.mctx().open;
+    let (locals, insts) = (open.locals.len(), open.insts.len());
+    let contexts = chk.ctx.mctx().traced_contexts;
     let r = k(chk);
-    chk.ctx.mctx_mut().open_insts.truncate(insts);
-    chk.ctx.mctx_mut().open_locals.truncate(open);
+    while chk.ctx.mctx().traced_contexts > contexts {
+        chk.ctx.mctx_mut().traced_contexts -= 1;
+        if !C::take_back_empty_context(chk) {
+            C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingExit);
+        }
+    }
+    let open = &mut chk.ctx.mctx_mut().open;
+    open.locals.truncate(locals);
+    open.insts.truncate(insts);
     r
 }
 
@@ -596,8 +638,40 @@ pub(crate) fn scoped<C: ArenaCtx, T>(
 pub(crate) fn enter_binders<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId]) {
     for &x in xs {
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-        chk.ctx.mctx_mut().open_locals.push(c);
+        let open = &mut chk.ctx.mctx_mut().open;
+        debug_assert!(!open.locals.contains(&c), "a variable opened twice");
+        open.locals.push(c);
     }
+    if !xs.is_empty() && C::records_traces(chk) {
+        let open = chk.ctx.mctx().open.locals.clone();
+        let vars: Vec<_> = (open
+            .into_iter()
+            .map(|c| crate::assign::of_lctx_code(chk, c)))
+        .collect();
+        trace_context(chk, &vars);
+    }
+}
+
+/// What's traced until the scope around ends ([`scoped`]) is in the question's local context with the variables `vars`.
+pub(crate) fn trace_context<C: ArenaCtx>(chk: &mut Checker<'_, C>, vars: &[ExprId]) {
+    let binders = traced_vars(chk, vars);
+    C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::BindingEnter { binders });
+    chk.ctx.mctx_mut().traced_contexts += 1;
+}
+
+/// The variables `vars`, as a message shows them: their numbers, names and types.
+pub(crate) fn traced_vars<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    vars: &[ExprId],
+) -> Vec<(u32, NameId, ExprId)> {
+    let shown = |&x: &ExprId| {
+        let ExprView::FVar(slean_term::FVarId(id)) = chk.st.expr_view(x) else {
+            return None;
+        };
+        let d = chk.local_decl(x)?;
+        Some((id, d.name, crate::inst_shown(chk, d.ty)))
+    };
+    vars.iter().filter_map(shown).collect()
 }
 
 /// [`enter_binders`], and those whose types are classes among the local instances
@@ -630,7 +704,15 @@ pub(crate) fn telescope_reducing<C: ArenaCtx, T>(
     if !matches!(chk.st.expr_view(t), ExprView::Pi(..)) {
         return k(chk, &[], if whnf_type { t } else { ty });
     }
-    telescope(chk, t, true, whnf_type, k)
+    telescope(
+        chk,
+        t,
+        Telescope {
+            whnf_type,
+            ..Telescope::ALL
+        },
+        k,
+    )
 }
 
 /// `forallTelescope type k`.
@@ -639,46 +721,87 @@ pub fn forall_telescope<C: SynthHost, T>(
     ty: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
 ) -> R<T> {
-    telescope(chk, ty, false, false, k)
+    let how = Telescope {
+        reducing: false,
+        ..Telescope::ALL
+    };
+    telescope(chk, ty, how, k)
 }
 
-/// `forallTelescopeReducingAuxAux reducing none type k (cleanupAnnotations := false)
-/// whnfTypeIfReducing`.
+/// How `forallTelescopeReducingAuxAux` opens a type.
+#[derive(Clone, Copy)]
+pub(crate) struct Telescope {
+    /// `reducing`: after its last `∀` the type is reduced, to find more.
+    pub reducing: bool,
+    /// `maxFVars?` (`usize::MAX`: all).
+    pub max: usize,
+    /// `cleanupAnnotations`: the variables' types without `optParam` and the like.
+    pub cleanup: bool,
+    /// `whnfTypeIfReducing`: what comes after the variables is handed on reduced.
+    pub whnf_type: bool,
+}
+
+impl Telescope {
+    /// `forallTelescopeReducing`'s.
+    pub const ALL: Telescope = Telescope {
+        reducing: true,
+        max: usize::MAX,
+        cleanup: false,
+        whnf_type: false,
+    };
+}
+
+/// [`open_telescope`], whose variables end with `k`.
 pub(crate) fn telescope<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
-    reducing: bool,
-    whnf_type: bool,
+    how: Telescope,
     k: impl FnOnce(&mut Checker<'_, C>, &[ExprId], ExprId) -> R<T>,
 ) -> R<T> {
     scoped(chk, |chk| {
-        let mut fvars: Vec<ExprId> = Vec::new();
-        let mut j = 0;
-        let mut t = ty;
-        loop {
-            if let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
-                let d = chk.instantiate_rev(d, &fvars[j..]);
-                // `mkFreshFVarId`, its name's index noted (a local hypothesis's origin: `simp`'s
-                // congruence hypotheses).
-                let x = crate::fresh_local(chk, n, d, bi, None);
-                fvars.push(x);
-                t = b;
+        let (xs, ty) = open_telescope(chk, ty, how)?;
+        k(chk, &xs, ty)
+    })
+}
+
+/// `forallTelescopeReducingAuxAux`: the variables of `ty`, open until the scope around ends ([`scoped`]), and what comes after
+/// them.
+pub(crate) fn open_telescope<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    how: Telescope,
+) -> R<(Vec<ExprId>, ExprId)> {
+    let mut fvars: Vec<ExprId> = Vec::new();
+    let mut j = 0;
+    let mut t = ty;
+    loop {
+        if fvars.len() < how.max
+            && let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t)
+        {
+            let mut d = chk.instantiate_rev(d, &fvars[j..]);
+            if how.cleanup {
+                d = chk.cleanup_annotations(d);
+            }
+            // `mkFreshFVarId`, its name's index noted (a local hypothesis's origin: `simp`'s
+            // congruence hypotheses).
+            let x = crate::fresh_local(chk, n, d, bi, None);
+            fvars.push(x);
+            t = b;
+            continue;
+        }
+        let body = chk.instantiate_rev(t, &fvars[j..]);
+        open_binders(chk, &fvars[j..])?;
+        if how.reducing && fvars.len() < how.max {
+            let w = chk.whnf(body)?;
+            if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
+                j = fvars.len();
+                t = w;
                 continue;
             }
-            let body = chk.instantiate_rev(t, &fvars[j..]);
-            open_binders(chk, &fvars[j..])?;
-            if reducing {
-                let w = chk.whnf(body)?;
-                if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
-                    j = fvars.len();
-                    t = w;
-                    continue;
-                }
-                break k(chk, &fvars, if whnf_type { w } else { body });
-            }
-            break k(chk, &fvars, body);
+            return Ok((fvars, if how.whnf_type { w } else { body }));
         }
-    })
+        return Ok((fvars, body));
+    }
 }
 
 /// `withLocalDecl name .default type k`.
@@ -1428,20 +1551,9 @@ fn try_resolve<C: SynthHost>(
             mctx(chk).mark_instance_typed(g);
         }
         let tr_pos = if C::tracing(chk) {
-            let binders: Vec<(u32, NameId, ExprId)> = xs
-                .iter()
-                .filter_map(|&x| {
-                    let ExprView::FVar(slean_term::FVarId(id)) = chk.st.expr_view(x) else {
-                        return None;
-                    };
-                    let d = chk.local_decl(x)?;
-                    Some((id, d.name, d.ty))
-                })
-                .collect();
             Some(C::trace_push(
                 chk,
                 SynthTraceEvent::TryResolveEnter {
-                    binders,
                     mvar_ty: mvar_type_body,
                     inst_ty: inst_type_body,
                 },
@@ -1466,10 +1578,7 @@ fn try_resolve<C: SynthHost>(
             let a = inst(chk, mvar_type_body);
             let b = inst(chk, inst_type_body);
             C::trace_patch(chk, pos, |ev| {
-                if let SynthTraceEvent::TryResolveEnter {
-                    mvar_ty, inst_ty, ..
-                } = ev
-                {
+                if let SynthTraceEvent::TryResolveEnter { mvar_ty, inst_ty } = ev {
                     *mvar_ty = a;
                     *inst_ty = b;
                 }
@@ -1565,6 +1674,15 @@ fn with_mctx<C: ArenaCtx, T>(
 ) -> R<T> {
     chk.ctx.mctx_mut().switch_to(mctx);
     k(chk)
+}
+
+/// `generate`'s message, "apply {inst} to {ty}", as it's shown now: Lean makes it when the step is done, in the metavariable
+/// context that the step left.
+fn apply_event<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> SynthTraceEvent {
+    SynthTraceEvent::ApplyEnter {
+        inst: crate::inst_shown(chk, e),
+        ty: crate::inst(chk, ty),
+    }
 }
 
 impl Synth {
@@ -1982,13 +2100,10 @@ impl Synth {
         let g_mctx = self.generator_stack[top].mctx.clone();
         let tr_pos = if C::tracing(chk) {
             with_mctx(chk, &g_mctx, |chk| {
-                let inst_e = inst.traced(chk);
-                let t = crate::infer::infer_type(chk, mvar)?;
-                let ty = crate::inst(chk, t);
-                Ok(Some(C::trace_push(
-                    chk,
-                    SynthTraceEvent::ApplyEnter { inst: inst_e, ty },
-                )))
+                let inst = inst.traced(chk);
+                let ty = crate::infer::infer_type(chk, mvar)?;
+                let ev = apply_event(chk, inst, ty);
+                Ok(Some((C::trace_push(chk, ev), inst)))
             })?
         } else {
             None
@@ -2005,16 +2120,12 @@ impl Synth {
             });
             if let Some((mctx, subgoals)) = resolved {
                 applied_ok = true;
-                if let Some(pos) = tr_pos {
-                    let ty = with_mctx(chk, &mctx, |chk| {
-                        let t = crate::infer::infer_type(chk, mvar)?;
-                        Ok(crate::inst(chk, t))
+                if let Some((pos, inst)) = tr_pos {
+                    let ev = with_mctx(chk, &mctx, |chk| {
+                        let ty = crate::infer::infer_type(chk, mvar)?;
+                        Ok(apply_event(chk, inst, ty))
                     })?;
-                    C::trace_patch(chk, pos, |ev| {
-                        if let SynthTraceEvent::ApplyEnter { ty: old_ty, .. } = ev {
-                            *old_ty = ty;
-                        }
-                    });
+                    C::trace_patch(chk, pos, |old| *old = ev);
                 }
                 self.consume(
                     chk,
@@ -2673,12 +2784,8 @@ fn with_context<C: SynthHost, T>(
 /// [`synth_inst_mvar`].
 fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) -> R<bool> {
     crate::trace(|| format!("synthPending {}", chk.pp(m)));
-    if chk.ctx.mctx().decl(m).is_none() {
-        C::decode_mvar(chk, m);
-    }
-    let Some(d) = chk.ctx.mctx().decl(m) else {
-        return crate::error::throw(chk, crate::Throw::UndeclaredMVar(m));
-    };
+    let idx = crate::decl_index(chk, m)?;
+    let d = &chk.ctx.mctx().decls()[idx];
     if d.kind == MVarKind::SyntheticOpaque {
         return Ok(false);
     }
@@ -2798,7 +2905,7 @@ pub(crate) fn mentions_checker_fvar<C: ArenaCtx>(
         return true;
     }
     let own = |x| matches!(chk.st.expr_view(x), ExprView::FVar(FVarId(i)) if checker(i));
-    walk::find(&chk.st, e, |_, n| n.has_fvar(), own)
+    walk::find(&chk.st, e, |_, n| n.has_own_fvar(), own)
 }
 
 /// `SynthNorm.Context` on the arena: the free-variable normalization of a `.noMVars` query's type and of the local

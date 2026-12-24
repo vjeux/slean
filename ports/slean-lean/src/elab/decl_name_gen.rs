@@ -177,33 +177,15 @@ pub fn module_to_suffix(n: Name) -> LString {
     LString::new(&out)
 }
 
-/// Whether `e` mentions a constant whose name has macro scopes.
+/// Whether `e` mentions a constant whose name has macro scopes (`type.find?`, which goes through a shared subterm once).
 fn has_macro_scoped_const(e: &Expr) -> bool {
-    match e.view() {
+    slean_leanobj::for_each::find(e, |e| match e.view() {
         ExprView::Const { decl_name, .. } => {
             slean_init::core_data::init::prelude::name_has_macro_scopes(decl_name)
         }
-        ExprView::App { r#fn, arg } => has_macro_scoped_const(r#fn) || has_macro_scoped_const(arg),
-        ExprView::Lam {
-            binder_type, body, ..
-        }
-        | ExprView::ForallE {
-            binder_type, body, ..
-        } => has_macro_scoped_const(binder_type) || has_macro_scoped_const(body),
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => {
-            has_macro_scoped_const(r#type)
-                || has_macro_scoped_const(value)
-                || has_macro_scoped_const(body)
-        }
-        ExprView::Mdata { expr, .. } => has_macro_scoped_const(expr),
-        ExprView::Proj { r#struct, .. } => has_macro_scoped_const(r#struct),
         _ => false,
-    }
+    })
+    .is_some()
 }
 
 /// `NameGen.mkBaseNameWithSuffix pre type`: an informative base name for a term of type `type`,

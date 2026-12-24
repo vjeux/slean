@@ -725,7 +725,7 @@ pub fn write_file_hash(file: FilePath, hash: u64) -> Result<(), IoError> {
     // spec 031 FR117: a module whose own pack holds its records (spec 017 FR60) writes them there.
     if slean_pack::lake_traces::put(
         std::path::Path::new(hf.to_string().as_str()),
-        text.as_str().as_bytes(),
+        text.as_bytes(),
     ) {
         return Ok(());
     }
@@ -3286,7 +3286,7 @@ mod tests {
         if a.is_string() || b.is_string() {
             return a.is_string()
                 && b.is_string()
-                && LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str();
+                && LString::cast_ref(a).as_bytes() == LString::cast_ref(b).as_bytes();
         }
         if a.is_array() || b.is_array() {
             let (x, y) = (LArray::<Obj>::cast_ref(a), LArray::<Obj>::cast_ref(b));

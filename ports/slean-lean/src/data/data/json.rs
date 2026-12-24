@@ -25,7 +25,7 @@ fn pow10(k: &Nat) -> Nat {
 }
 /// `String`'s `compare` (by code points, the order of their UTF-8 bytes).
 fn cmp(a: &LString, b: &LString) -> Ordering {
-    a.as_str().cmp(b.as_str())
+    a.as_bytes().cmp(b.as_bytes())
 }
 pub fn map(kvs: &Obj_) -> &Map {
     Map::cast_ref(kvs.as_obj())
@@ -602,7 +602,7 @@ pub fn beq_prime(a: &Json, b: &Json) -> bool {
         (JsonView::Null, JsonView::Null) => true,
         (JsonView::Bool { b: x }, JsonView::Bool { b: y }) => x == y,
         (JsonView::Num { n: x }, JsonView::Num { n: y }) => dec_eq_json_number(x, y),
-        (JsonView::Str { s: x }, JsonView::Str { s: y }) => x.as_str() == y.as_str(),
+        (JsonView::Str { s: x }, JsonView::Str { s: y }) => x.as_bytes() == y.as_bytes(),
         (JsonView::Arr { elems: x }, JsonView::Arr { elems: y }) => {
             x.len() == y.len() && x.iter().zip(y.iter()).all(|(x, y)| beq_prime(x, y))
         }
@@ -1145,7 +1145,7 @@ pub fn need_escape(s: &LString) -> bool {
 /// `needEscape.go s i`: a byte at or after `i` that needs escaping.
 #[lean_obj::lean_export("_private.Lean.Data.Json.Printer.0.Lean.Json.needEscape.go", boxed)]
 pub fn need_escape_go(s: &LString, i: Nat) -> bool {
-    let bytes = s.as_str().as_bytes();
+    let bytes = s.as_bytes();
     let start = i
         .to_u64()
         .map_or(bytes.len(), |i| (i as usize).min(bytes.len()));

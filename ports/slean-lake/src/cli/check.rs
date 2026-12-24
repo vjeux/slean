@@ -829,7 +829,7 @@ type KernelMap = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, O
 type ReportMap = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, StepReport>;
 
 fn str_cmp(a: &LString, b: &LString) -> std::cmp::Ordering {
-    a.as_str().as_bytes().cmp(b.as_str().as_bytes())
+    a.as_bytes().cmp(b.as_bytes())
 }
 
 fn names(ctx: &Obj, i: usize) -> LArray<Name> {

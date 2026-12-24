@@ -615,7 +615,7 @@ pub fn mk_node_token(
     x3: ParserContext,
     x4: ParserState,
 ) -> ParserState {
-    b::mk_node_token(&x0, p(&x1), x2, &x3, x4)
+    b::mk_node_token(&x0, &x1, x2, &x3, x4)
 }
 
 /// `Lean.Parser.nameLitFn`.
