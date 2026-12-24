@@ -339,9 +339,6 @@ const FRAME_PART: usize = 256;
 /// The most variables of a context a closure's environment is trimmed in ([`Vk::trim_wide`]).
 const TRIM_MAX: u32 = 1 << 14;
 
-/// The most variables that a closure's term may read for that: what a sparse frame counts.
-const MOST_READ: u32 = u8::MAX as u32;
-
 /// The words of a set of variables ([`Vk::wide_sets`]): one bit for each of [`TRIM_MAX`].
 const WIDE_WORDS: usize = TRIM_MAX as usize / 64;
 
@@ -460,11 +457,6 @@ fn wide_union(to: &mut WideSet, part: &[u64], bound: Option<u32>, by: u32) {
 fn has_bit(set: &[u64], i: u32) -> bool {
     set.get((i / 64) as usize)
         .is_some_and(|w| w >> (i % 64) & 1 == 1)
-}
-
-/// How many are in the set.
-fn set_len(set: &[u64]) -> u32 {
-    set.iter().map(|w| w.count_ones()).sum()
 }
 
 /// The bits set in `set`, in order.
@@ -3037,8 +3029,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let s = self.support_wide(e);
         let set = WideSet::from_slice(&self.wide_sets[s as usize]);
-        let read = set_len(&set);
-        if read > MOST_READ || read == k && self.envs[env.0 as usize].len == k {
+        let read: u32 = set.iter().map(|w| w.count_ones()).sum();
+        if read > u32::from(u8::MAX) || read == k && self.envs[env.0 as usize].len == k {
             return Ok(env);
         }
         // A key no 64-bit mask has (theirs leave bit 63 clear: their terms read under 64 slots). (`k` has 15
@@ -3090,41 +3082,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 i < *k && set.is_some_and(|set| has_bit(set, k - 1 - i))
             }
         }
-    }
-
-    /// Whether a closure of `e` keeps what `e` reads of its environment and nothing else ([`Vk::trim_node`]), so that all of
-    /// them over the same values are one value.
-    fn is_trimmed(&mut self, e: ExprId) -> bool {
-        let n = self.ex(e);
-        n.loose_bvar_range() <= TRIM_MAX
-            && match self.vars_read(e, &n) {
-                VarsRead::Wide(set, _) => {
-                    let set = self.wide_sets.get(set as usize);
-                    set.is_some_and(|set| set_len(set) <= MOST_READ)
-                }
-                VarsRead::Few(_) | VarsRead::Many(_) => true,
-            }
-    }
-
-    /// Whether the term `e` names one of the `d` innermost binders around it.
-    fn names_first(&mut self, e: ExprId, d: u32) -> bool {
-        let n = self.ex(e);
-        if d == 0 || n.is_closed() {
-            return false;
-        }
-        // (By the one that it names of the innermost binder: a look at each binder would cost their square, where many stand
-        // around many parts.)
-        let innermost = match self.vars_read(e, &n) {
-            VarsRead::Few(m) => Some(m.trailing_zeros()),
-            VarsRead::Many(set) => bits_of(&set).next(),
-            // (This set counts from the outermost variable, and its last word isn't 0.)
-            VarsRead::Wide(set, k) => {
-                let set = self.wide_sets.get(set as usize);
-                let last = set.and_then(|set| Some((set.len() - 1, set.last()?.leading_zeros())));
-                last.map(|(whole, over)| k - 1 - (64 * whole as u32 + 63 - over))
-            }
-        };
-        innermost.is_none_or(|i| i < d)
     }
 
     /// The set of the loose bound variables of `e`, interned for the session ([`Vk::wide_sets`]): for the
