@@ -14,6 +14,8 @@ pub mod adapter;
 pub mod c_text;
 pub mod cdn;
 pub mod compact;
+#[cfg(all(test, unix))]
+mod cut;
 pub mod format;
 pub mod held;
 pub mod ilean;
