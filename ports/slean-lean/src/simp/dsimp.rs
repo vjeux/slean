@@ -26,7 +26,13 @@ impl KeyOps for ExprStructEqOps {
     }
 }
 
-/// `cache.insert e r` on a `dsimp` cache (`Simp.State.dsimpCache`, an `ExprStructMap Expr`).
+/// `cache[e]?` on a `dsimp` cache (`Simp.State.dsimpCache`, an `ExprStructMap Expr`).
+pub(crate) fn dsimp_cache_find<'a>(cache: &'a Obj, e: &Expr) -> Option<&'a Expr> {
+    let r = slean_rt::containers::hash_map::raw::find_entry(&ExprStructEqOps, cache, e.as_obj());
+    r.map(|(_, r)| Expr::cast_ref(r))
+}
+
+/// `cache.insert e r` on a `dsimp` cache.
 pub(crate) fn dsimp_cache_insert(cache: Obj, e: &Expr, r: &Expr) -> Obj {
     slean_rt::containers::hash_map::raw::insert(
         &ExprStructEqOps,

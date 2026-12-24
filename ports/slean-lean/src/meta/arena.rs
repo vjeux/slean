@@ -2041,6 +2041,21 @@ impl MetaCtx<'_> {
         self.dec.sync_fvar_decls_len();
     }
 
+    /// Declares to the engine what the term `x` of Lean's names, as `mctx` has it: Lean's context now, where code of Lean's
+    /// may have assigned a metavariable since the question began.
+    pub(super) fn declare_as_in(
+        &mut self,
+        st: &mut Local<'_>,
+        mctx: lean_types::lean::metavar_context::MetavarContext,
+        x: ExprId,
+    ) {
+        let begun = self.dec.mctx.clone();
+        self.dec.read_mctx(Some(mctx));
+        self.dec.collect(st, &[x]);
+        self.dec.read_mctx(begun);
+        self.declare_collected(st);
+    }
+
     /// Lean's local context and local instances of a metavariable the engine made in `lctx`; `None`
     /// where it is under a binder of the engine's.
     fn lean_lctx(
@@ -7205,10 +7220,6 @@ struct Dec {
     /// (a `do` block's every `let` makes a new local context whose earlier declarations are the
     /// same objects).
     fvar_closures: Vec<Option<std::rc::Rc<FVarClosure>>>,
-    /// Whether every free variable of a term (a simp cache entry's key, result or proof) is in a
-    /// call's local context, by term, with that context's key (`simp_native::scope_key`): the
-    /// entries a call's cache shares with the previous call's are checked once.
-    pub(crate) scope_verdicts: FxHashMap<ExprId, (slean_base::hash::Digest, bool)>,
     /// The local context ([`Dec::lctx_epoch`]) under which each closure was last computed or
     /// checked: the same context object has the same declarations.
     closure_checked: Vec<u32>,
@@ -7265,7 +7276,6 @@ impl Dec {
             + self.roots.capacity() * 8
             + self.rev.capacity() * 17
             + self.rev_local.capacity() * 8
-            + self.scope_verdicts.capacity() * 41
     }
 }
 
@@ -7532,7 +7542,6 @@ impl Dec {
             level_stack: Vec::new(),
             collect_stack: Vec::new(),
             fvar_closures: Vec::new(),
-            scope_verdicts: FxHashMap::default(),
             closure_checked: Vec::new(),
             lctx_epoch: 1,
             last_lctx_epoch: 1,
@@ -7643,6 +7652,20 @@ impl Dec {
             self.next_lctx_epoch();
         }
         self.lctx = lctx;
+        self.read_mctx(mctx);
+        self.mvars.clear();
+        self.lmvars.clear();
+        self.eassigned.clear();
+        self.lassigned.clear();
+        self.seen.next_question();
+        self.seen_levels.next_question();
+        self.collect_anew();
+        self.delayed.clear();
+        self.delayed_assigns.clear();
+    }
+
+    /// `mctx` is the metavariable context to read from here on.
+    fn read_mctx(&mut self, mctx: Option<lean_types::lean::metavar_context::MetavarContext>) {
         let same_mctx = match (&self.mctx, &mctx) {
             (Some(prev), Some(cur)) => prev.as_obj().ptr_eq(cur.as_obj()),
             (None, None) => true,
@@ -7676,15 +7699,6 @@ impl Dec {
         if !same_mctx {
             self.mctx = mctx;
         }
-        self.mvars.clear();
-        self.lmvars.clear();
-        self.eassigned.clear();
-        self.lassigned.clear();
-        self.seen.next_question();
-        self.seen_levels.next_question();
-        self.collect_anew();
-        self.delayed.clear();
-        self.delayed_assigns.clear();
     }
 
     /// Registers for the question what the decoded terms `roots` mention, reading the question's

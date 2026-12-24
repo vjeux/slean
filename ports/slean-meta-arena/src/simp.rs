@@ -516,6 +516,19 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `rfl`/`backwardRfl` by `isRflTheorem`/`isBackwardRflTheorem`.
     fn simp_match_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> R<Vec<SimpThm>>;
 
+    /// The result that the cache of Lean's `Simp.State` has for `e` (`(← get).cache.find? e`), from the calls before this
+    /// one that had that state, or from code of Lean's.
+    fn simp_cached(chk: &mut Checker<'_, Self>, e: ExprId) -> Option<Res>;
+
+    /// `withInDSimpWithCache f` on Lean's `Simp.State`: its `dsimpCache` is `f`'s to ask ([`SimpHost::dsimp_cached`]).
+    fn with_dsimp_cache<T>(
+        chk: &mut Checker<'_, Self>,
+        f: impl FnOnce(&mut Checker<'_, Self>) -> R<T>,
+    ) -> R<T>;
+
+    /// The result that this `dsimpCache` has for `e`.
+    fn dsimp_cached(chk: &mut Checker<'_, Self>, e: ExprId) -> Option<ExprId>;
+
     /// What Lean's code the closures ran wrote into the call's `Simp.State` since the last call
     /// ([`Imported`]), if anything.
     fn simp_imported(chk: &mut Checker<'_, Self>) -> Option<Imported>;
@@ -712,7 +725,8 @@ pub struct Simp {
     pub meta_cfg: Config,
     /// `ctx.indexConfig` (`withSimpIndexConfig`).
     pub index_cfg: Config,
-    /// `Simp.State.cache`, keyed by [`eqv_key`] (an `SExprMap`: `BEq Expr` is `Expr.eqv`).
+    /// What this run added to `Simp.State.cache`, keyed by [`eqv_key`] (an `SExprMap`: `BEq Expr` is `Expr.eqv`). What was
+    /// there before is asked for ([`SimpHost::simp_cached`]).
     pub cache: FxHashMap<ExprId, Res>,
     /// The cache's keys in insertion order.
     pub cache_order: Vec<ExprId>,
@@ -1738,7 +1752,7 @@ fn dsimp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Ex
     // nested in this one starts from an empty one), and the state gets its final cache back.
     let work = std::mem::take(&mut s.dsimp_cache);
     s.dsimp_work.push(work);
-    let r = dsimp_visit(chk, s, e);
+    let r = C::with_dsimp_cache(chk, |chk| dsimp_visit(chk, s, e));
     s.dsimp_cache = s.dsimp_work.pop().unwrap_or_default();
     r
 }
@@ -1747,6 +1761,9 @@ fn dsimp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Ex
 /// `checkSystem`, `pre`, the term's parts (`skipInstances := !cfg.instances`), `post`.
 fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
     if let Some(&r) = s.dsimp_work.last().and_then(|c| c.get(&e)) {
+        return Ok(r);
+    }
+    if let Some(r) = C::dsimp_cached(chk, e) {
         return Ok(r);
     }
     let r = chk.with_inc_rec_depth(|chk| {
@@ -2031,6 +2048,9 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         if s.cfg.memoize {
             let k = crate::eqv_key_of(chk, e);
             if let Some(&r) = s.cache.get(&k) {
+                return Ok(r);
+            }
+            if let Some(r) = C::simp_cached(chk, e) {
                 return Ok(r);
             }
         }

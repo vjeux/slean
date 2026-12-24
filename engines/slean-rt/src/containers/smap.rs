@@ -35,6 +35,8 @@ pub trait SMapExt<K: Key, V: Value>: Sized {
     fn find_prime(&self, k: &K) -> Option<&V>;
     /// `m.contains k`.
     fn contains(&self, k: &K) -> bool;
+    /// Whether `m` has no entry.
+    fn is_empty(&self) -> bool;
     /// `m.switch`: stage 2.
     fn switch(self) -> Self;
     /// `m.fold f init`: `map₁` in `Std.HashMap.fold` order, then `map₂` in
@@ -99,6 +101,10 @@ impl<K: Key, V: Value> SMapExt<K, V> for SMap<K, V> {
         let (m1, m2, _) = fields(self.obj());
         let acc = raw_ops::fold_obj(m1, init, &mut f);
         phash_map::foldl_obj(m2, acc, f)
+    }
+    fn is_empty(&self) -> bool {
+        let (m1, m2, _) = fields(self.obj());
+        hash_map::size_obj(m1) == 0 && phash_map::is_empty_obj(m2)
     }
     fn switch(self) -> Self {
         if !self.stage1() {

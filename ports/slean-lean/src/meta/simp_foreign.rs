@@ -772,6 +772,138 @@ pub(super) fn set_lean_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>
     }
 }
 
+/// What the engine keeps of its questions to the caches of Lean's `Simp.State`, which are asked for one term at a time:
+/// `grind` hands one state from call to call, with what thousands of them found.
+#[derive(Default)]
+pub(super) struct Asked {
+    /// The terms found to have no variable of the engine's binders.
+    pub(super) clean: slean_base::hash::table::FxHashSet<ExprId>,
+    /// Lean's terms for them.
+    pub(super) terms: FxHashMap<ExprId, Expr>,
+    /// The parts of the results found to have the question's variables only.
+    within: slean_base::hash::table::FxHashSet<ExprId>,
+}
+
+impl Asked {
+    /// Lean's term for `e`. `None` for one with a variable of a binder that the engine opened, which no other call has.
+    fn term(
+        &mut self,
+        chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        e: ExprId,
+    ) -> Option<Expr> {
+        match super::has_local_fvar(chk, e, &mut self.clean) {
+            true => None,
+            false => encode(chk, e, &mut self.terms),
+        }
+    }
+
+    /// The result `x` of an entry as it stands, with the metavariables it names as Lean has them now.
+    fn result(
+        &mut self,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+        re: &Reentry,
+        x: &Expr,
+    ) -> ExprId {
+        let mut id = chk.ctx.dec.expr(&mut chk.st, x.as_obj());
+        let open = chk.ctx.arena.open_locals().to_vec();
+        if !open.is_empty() && !within_question(chk, id, &mut self.within) {
+            // An entry that code of Lean's wrote under a binder of the engine's, whose variable it has by its name.
+            use slean_meta_arena::simp_arith::ArithHost as _;
+            let open = open.into_iter().filter_map(|k| {
+                let i = FVarId(k & !slean_meta_arena::LOCAL_FVAR);
+                Some((MetaCtx::fvar_name(chk, i)?, chk.st.mk_fvar(i)))
+            });
+            let names = open.collect();
+            id = with_locals(chk, &names, x);
+        }
+        if chk.st.expr(id).has_mvar() {
+            let mctx = re.meta_st.get().mctx().clone();
+            chk.ctx.declare_as_in(&mut chk.st, mctx, id);
+        }
+        id
+    }
+}
+
+/// Whether each free variable of `e`, a term of Lean's, is one of the question's local context. `within` holds the parts
+/// for which it's so.
+fn within_question(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+    within: &mut slean_base::hash::table::FxHashSet<ExprId>,
+) -> bool {
+    let base = &chk.ctx.arena.base_lctx;
+    let outside = |_, FVarId(i)| !base.contains(&(i & !FOREIGN_FVAR));
+    !super::has_fvar_that(chk, e, within, outside)
+}
+
+/// Lean's `cache.find? e` on the cache of the state that Lean's code runs in.
+pub(super) fn lean_cached(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> Option<slean_meta_arena::simp::Res> {
+    use lean_types::lean::meta::tactic::simp::types::{ResultApi as _, StateApi as _};
+    use slean_rt::containers::smap::SMapExt as _;
+    let re = seed(chk).reentry.clone()?;
+    let st = re.simp_st.get();
+    let cache =
+        <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache());
+    if cache.is_empty() {
+        return None;
+    }
+    let mut asked = std::mem::take(&mut seed(chk).asked);
+    let r = asked.term(chk, e).and_then(|x| cache.find(&x));
+    let r = r.map(|r| slean_meta_arena::simp::Res {
+        expr: asked.result(chk, &re, r.expr()),
+        proof: r.proof_q().get().map(|p| asked.result(chk, &re, p)),
+        cache: r.cache(),
+    });
+    seed(chk).asked = asked;
+    r
+}
+
+/// Lean's `cache[e]?` on the `dsimpCache` that the running `dsimp` has taken ([`with_lean_dsimp_cache`]).
+pub(super) fn lean_dsimp_cached(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+) -> Option<ExprId> {
+    let cache = seed(chk).dsimp_caches.last()?;
+    if slean_rt::containers::hash_map::raw::size(cache) == 0 {
+        return None;
+    }
+    let (cache, re) = (cache.clone(), seed(chk).reentry.clone()?);
+    let mut asked = std::mem::take(&mut seed(chk).asked);
+    let r = asked.term(chk, e);
+    let r = r.and_then(|x| crate::simp::dsimp::dsimp_cache_find(&cache, &x));
+    let r = r.map(|r| asked.result(chk, &re, r));
+    seed(chk).asked = asked;
+    r
+}
+
+/// `withInDSimpWithCache f`: the state's `dsimpCache` is `f`'s to ask, and the code of Lean's that `f` runs finds an empty
+/// one. It's put back after `f`, without what that code added, but not past an exception, as in Lean.
+pub(super) fn with_lean_dsimp_cache<'m, T>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'m>>,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'m>>) -> slean_meta_arena::R<T>,
+) -> slean_meta_arena::R<T> {
+    use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+    let Some(re) = seed(chk).reentry.clone() else {
+        return f(chk);
+    };
+    use slean_rt::containers::hash_map::raw;
+    let cache = re.simp_st.get().dsimp_cache().clone();
+    let put = |cache| re.simp_st.modify(|s| s.with_dsimp_cache(cache));
+    if raw::size(&cache) != 0 {
+        put(raw::empty(8));
+    }
+    seed(chk).dsimp_caches.push(cache);
+    let r = f(chk);
+    let cache = seed(chk).dsimp_caches.pop().expect("pushed above");
+    if r.is_ok() {
+        put(cache);
+    }
+    r
+}
+
 /// Puts back `used` ([`lean_used`]).
 pub(super) fn set_lean_used(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
