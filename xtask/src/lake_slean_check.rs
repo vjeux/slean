@@ -8214,7 +8214,11 @@ pub fn run(args: &Args) -> Result<(), String> {
             failures.extend(wrong);
             continue;
         }
-        println!(" step {} was wrong beside the others; alone:", step.1.0);
+        let said = wrong.join("\n\n");
+        println!(
+            " step {} was wrong beside the others:\n{said}\n alone:",
+            step.1.0
+        );
         failures.extend(one(step));
     }
     failures.extend(timed.iter().flat_map(one));

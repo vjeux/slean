@@ -645,8 +645,13 @@ fn all_right(commit: &str, what: &str, missing: &[String]) -> Result<(), String>
 
 /// The files in which `commit` is another than `base`, a line each.
 fn changed(root: &Path, base: &str, commit: &str) -> Result<String, String> {
+    let git = |args: &[&str]| crate::git::out(root, args);
     // (of a file that moved, the place where it was, too)
-    crate::git::out(root, &["diff", "--name-only", "--no-renames", base, commit])
+    let files = git(&["diff", "--name-only", "--no-renames", base, commit])?;
+    let lock = git(&["diff", "-U0", base, commit, "--", "Cargo.lock"])?;
+    let another = crate::landing::takes_another_release(&lock);
+    let counts = |f: &&str| another || *f != "Cargo.lock";
+    Ok(files.lines().filter(counts).collect::<Vec<_>>().join("\n"))
 }
 
 /// Where the checks find what they compare ([`TABLE`]).
