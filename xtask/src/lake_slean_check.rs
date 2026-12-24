@@ -12,6 +12,8 @@ mod another_lean;
 mod another_slean;
 mod archives;
 mod boxed_names;
+#[cfg(target_os = "linux")]
+mod by_lld;
 mod c_by_symbol;
 mod c_library_names;
 mod cache_of_stock;
@@ -7718,6 +7720,21 @@ fn step_145(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 146 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_146(check: &Check) -> Result<(), String> {
+    // 146. Which linker links a program (spec 035 FR43): see [`by_lld`].
+    let dir = check.scratch.join("by-lld");
+    let wrong = by_lld::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        146,
+        "`lld` links a program where the host has one, as stock Lean's does (spec 035 FR43)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8243,6 +8260,8 @@ const STEPS: &[Step] = &[
     #[cfg(unix)]
     (143, step_143),
     (145, step_145),
+    #[cfg(target_os = "linux")]
+    (146, step_146),
     (131, step_131),
     (139, step_139),
     (98, step_98),
