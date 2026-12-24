@@ -1908,14 +1908,8 @@ pub fn check_ws_before(error_msg: LString) -> Parser {
 
 /// `checkTailLinebreak prev`.
 pub fn check_tail_linebreak(prev: &Syntax) -> bool {
-    tail_trailing(prev).is_some_and(|t| {
-        let s = t.str().as_bytes();
-        let (a, b) = (
-            pos_usize(t.start_pos()).min(s.len()),
-            pos_usize(t.stop_pos()).min(s.len()),
-        );
-        a < b && s[a..b].contains(&b'\n')
-    })
+    use slean_init::core_data::init::data::string::substring::slice_text;
+    tail_trailing(prev).is_some_and(|t| slice_text(&t).contains('\n'))
 }
 
 /// `checkLinebreakBeforeFn errorMsg c s`.

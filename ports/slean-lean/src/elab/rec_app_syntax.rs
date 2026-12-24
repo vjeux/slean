@@ -30,21 +30,11 @@ fn detach_source_info(info: &SourceInfo) -> SourceInfo {
     }
 }
 
-/// `Substring.Raw.toString`: the bytes between the two positions (`String.Pos.Raw.extract`, empty
-/// when the start is not before the stop).
+/// `Substring.Raw.toString`.
 fn substring_to_string(s: &SubstringRaw) -> LString {
-    let v = s.view();
-    let (b, e) = (
-        v.start_pos.byte_idx().to_u64(),
-        v.stop_pos.byte_idx().to_u64(),
-    );
-    let text = v.str.as_str();
-    match (b, e) {
-        (Some(b), Some(e)) if b < e && (e as usize) <= text.len() => {
-            LString::new(text.get(b as usize..e as usize).unwrap_or_default())
-        }
-        _ => LString::new(""),
-    }
+    LString::new(slean_init::core_data::init::data::string::substring::text(
+        s,
+    ))
 }
 
 /// `String.toRawSubstring`: the whole string.

@@ -24,6 +24,7 @@ use lean_types::lean::syntax::{Traverser, TraverserApi};
 use lean_types::monad::FormatterM;
 use lean_types::prelude::*;
 use slean_base::chars::{is_whitespace, trim_ascii_end, trim_ascii_start};
+use slean_init::core_data::init::data::string::substring;
 
 /// A formatter's result: Lean's `()`, or the exception it throws.
 pub type FResult<T> = Result<T, Exception>;
@@ -651,23 +652,21 @@ pub fn interpolated_str_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj
 // ---------------------------------------------------------------------------------------------
 // Tokens
 
-/// `Substring.Raw.trim`: without leading and trailing whitespace (`Char.isWhitespace`).
-fn trim(ss: &SubstringRaw) -> (LString, usize, usize) {
-    let s = ss.str().clone();
-    let (b, e) = (
-        ss.start_pos().byte_idx().to_small().unwrap_or(usize::MAX),
-        ss.stop_pos().byte_idx().to_small().unwrap_or(usize::MAX),
-    );
-    let text = s.as_str();
-    let sub = text.get(b..e).unwrap_or("");
-    let start = b + (sub.len() - trim_ascii_start(sub).len());
-    let stop = b + trim_ascii_end(sub).len();
-    (s, start, stop.max(start))
-}
-
-/// Whether `s[b..e]` contains a newline (`Substring.Raw.contains _ '\n'`).
-fn has_newline(s: &LString, b: usize, e: usize) -> bool {
-    s.as_str().get(b..e).is_some_and(|t| t.contains('\n'))
+/// The comments in `ss`, what stands before or after a token, if there are any: their text (`ss.trim`), and whether a line ends
+/// before it and after it.
+fn comments(ss: &SubstringRaw) -> Option<(String, bool, bool)> {
+    let kept = substring::trim(ss);
+    let (start, stop) = (kept.start_pos(), kept.stop_pos());
+    if stop.byte_idx() <= start.byte_idx() {
+        return None;
+    }
+    let ends = |b: &PosRaw, e: &PosRaw| {
+        let part = SubstringRaw::mk(ss.str().clone(), b.clone(), e.clone());
+        substring::slice_text(&part).contains('\n')
+    };
+    let before = ends(ss.start_pos(), start);
+    let after = ends(stop, ss.stop_pos());
+    Some((substring::text(&kept).to_owned(), before, after))
 }
 
 /// `pushToken info tk ident`.
@@ -679,28 +678,13 @@ pub fn push_token(
 ) -> FResult<Obj> {
     // trailing whitespace and comments of the token
     if let SourceInfoView::Original { trailing, .. } = info.view() {
-        let (s, start, stop) = trim(trailing);
-        if start < stop {
-            let (b, e) = (
-                trailing
-                    .start_pos()
-                    .byte_idx()
-                    .to_small()
-                    .unwrap_or(usize::MAX),
-                trailing
-                    .stop_pos()
-                    .byte_idx()
-                    .to_small()
-                    .unwrap_or(usize::MAX),
-            );
-            let pre_nl = has_newline(&s, b, start);
-            let post_nl = has_newline(&s, stop, e);
+        if let Some((text, pre_nl, post_nl)) = comments(trailing) {
             if post_nl {
                 push_whitespace(m, Format::text(LString::new("\n")))?;
             } else if m.with_state(|st| !st.lead_word().as_str().is_empty()) {
                 push_line(m)?;
             }
-            push_text(m, LString::new(&s.as_str()[start..stop]));
+            push_text(m, LString::new(&text));
             if pre_nl {
                 push_whitespace(m, Format::text(LString::new("\n")))?;
             } else {
@@ -768,27 +752,11 @@ pub fn push_token(
     }
     // leading whitespace and comments of the token
     if let SourceInfoView::Original { leading, .. } = info.view() {
-        let (s, start, stop) = trim(leading);
-        if start < stop {
-            let (b, e) = (
-                leading
-                    .start_pos()
-                    .byte_idx()
-                    .to_small()
-                    .unwrap_or(usize::MAX),
-                leading
-                    .stop_pos()
-                    .byte_idx()
-                    .to_small()
-                    .unwrap_or(usize::MAX),
-            );
-            let pre_nl = has_newline(&s, b, start);
-            let post_nl = has_newline(&s, stop, e);
+        if let Some((text, pre_nl, post_nl)) = comments(leading) {
             let opts_indent = Int::of_nat(&crate::data::data::options::format_get_indent(
                 m.inner().ctx().to_cold().options(),
             ));
             let neg = opts_indent.neg();
-            let text = s.as_str()[start..stop].to_owned();
             indent_with(
                 m,
                 |m| {
@@ -1569,13 +1537,7 @@ pub fn comment_body_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
             return Err(Exception::error(r, msg));
         };
         let ws = match info.view() {
-            SourceInfoView::Original { trailing, .. } => {
-                let (b, e) = (
-                    trailing.start_pos().byte_idx().to_small().unwrap_or(0),
-                    trailing.stop_pos().byte_idx().to_small().unwrap_or(0),
-                );
-                trailing.str().as_str().get(b..e).unwrap_or("").to_string()
-            }
+            SourceInfoView::Original { trailing, .. } => substring::text(trailing).to_string(),
             _ => " ".to_string(),
         };
         let tk = LString::new(&format!("{}{ws}", val.as_str()));

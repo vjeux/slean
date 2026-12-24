@@ -658,15 +658,8 @@ impl Printer {
                 .get()
                 {
                     Some(source) => {
-                        let (b, e) = (
-                            super::types::pos_usize(source.start_pos()),
-                            super::types::pos_usize(source.stop_pos()),
-                        );
-                        let text = if b >= e {
-                            ""
-                        } else {
-                            source.str().as_str().get(b..e).unwrap_or("")
-                        };
+                        let text =
+                            slean_init::core_data::init::data::string::substring::text(source);
                         self.out(&reindented(i, text));
                     }
                     None => {

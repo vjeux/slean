@@ -156,8 +156,8 @@ pub mod doc_comment_open_entries {
     use super::*;
     use crate::parser::safe::basic::{CharPred, symbol_fn, take_while_fn};
     use crate::parser::safe::types::{
-        has_error, input_substring, mk_empty_substring_at, pop_syntax, pos_usize, push_syntax,
-        set_pos, stack_back, state_pos,
+        has_error, input_substring, mk_empty_substring_at, pop_syntax, push_syntax, set_pos,
+        stack_back, state_pos,
     };
     use lean_obj::{Obj, Value};
     use lean_types::init::prelude::{SourceInfoView, SyntaxView};
@@ -185,17 +185,8 @@ pub mod doc_comment_open_entries {
         let all_ws = match back.view() {
             SyntaxView::Atom { info, .. } => match info.view() {
                 SourceInfoView::Original { trailing, .. } => {
-                    let (b, e) = (
-                        pos_usize(trailing.start_pos()),
-                        pos_usize(trailing.stop_pos()),
-                    );
-                    trailing
-                        .str()
-                        .as_str()
-                        .get(b..e)
-                        .unwrap_or("")
-                        .chars()
-                        .all(is_whitespace)
+                    use slean_init::core_data::init::data::string::substring::slice_text;
+                    slice_text(trailing).chars().all(is_whitespace)
                 }
                 _ => return s.into_obj(),
             },

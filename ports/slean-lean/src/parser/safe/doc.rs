@@ -19,6 +19,7 @@ use lean_types::lean::parser::types::{
 };
 use lean_types::prelude::*;
 use slean_base::chars::is_whitespace;
+use slean_init::core_data::init::data::string::substring::slice_text;
 
 fn ls(s: &str) -> LString {
     LString::new(s)
@@ -414,11 +415,8 @@ pub fn consumed_line_end(s: &ParserState) -> bool {
         i -= 1;
         let info = slean_init::core_data::init::meta::defs::syntax_get_tail_info(&stack_get(st, i));
         if let SourceInfoView::Original { trailing, .. } = info.view() {
-            let stop = pos_usize(trailing.stop_pos());
-            let text = trailing.str().as_str();
-            let (b0, e0) = (pos_usize(trailing.start_pos()), stop);
-            let has_nl = text.get(b0..e0).is_some_and(|t| t.contains('\n'));
-            return stop == state_pos(s) && has_nl;
+            return trailing.stop_pos().byte_idx() == s.pos().byte_idx()
+                && slice_text(trailing).contains('\n');
         }
     }
     false
@@ -454,9 +452,8 @@ pub fn opt_nl_ws(blanks: &Closure, c: &ParserContext, s: ParserState) -> ParserS
 pub fn doc_end_ws(c: &ParserContext, s: ParserState) -> ParserState {
     let p = state_pos(&s);
     let end = pos_usize(input(c).end_pos());
-    let text = input_str(c);
-    let rest = text.as_str().get(p..end).unwrap_or("");
-    if p < end && rest.chars().all(is_whitespace) {
+    let rest = SubstringRaw::mk(input_str(c), s.pos().clone(), input(c).end_pos().clone());
+    if p < end && slice_text(&rest).chars().all(is_whitespace) {
         set_pos(s, end)
     } else {
         s
@@ -3063,13 +3060,9 @@ pub fn at_doc_start(ctxt: &BlockCtxt, c: &ParserContext, p: usize) -> bool {
 pub fn at_bol_at(ctxt: &BlockCtxt, c: &ParserContext, p: usize) -> bool {
     let fm = input(c).file_map();
     let line = to_position(fm, p).line().clone();
-    let line_start = pos_usize(&crate::data::data::position::line_start(fm, &line));
-    let text = input_str(c);
-    let only_spaces = text
-        .as_str()
-        .get(line_start.min(p)..p)
-        .is_some_and(|t| t.chars().all(|ch| ch == ' '));
-    only_spaces || at_doc_start(ctxt, c, p)
+    let line_start = crate::data::data::position::line_start(fm, &line);
+    let before = SubstringRaw::mk(input_str(c), line_start, pos(p));
+    slice_text(&before).chars().all(|ch| ch == ' ') || at_doc_start(ctxt, c, p)
 }
 
 /// `atBol ctxt c s`.
@@ -3572,13 +3565,7 @@ pub fn definition_list_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -
 /// `paraFn.blankInline stx`.
 fn blank_inline(stx: &Syntax) -> bool {
     match slean_init::core_data::init::meta::defs::syntax_get_substring_q(stx, false, false).get() {
-        Some(sub) => {
-            let (b0, e0) = (pos_usize(sub.start_pos()), pos_usize(sub.stop_pos()));
-            sub.str()
-                .as_str()
-                .get(b0..e0)
-                .is_some_and(|t| t.chars().all(is_whitespace))
-        }
+        Some(sub) => slice_text(sub).chars().all(is_whitespace),
         None => false,
     }
 }
