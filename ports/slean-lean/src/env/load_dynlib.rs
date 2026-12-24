@@ -39,7 +39,7 @@ fn default_init_fn(path: &FilePath) -> Result<LString, IoError> {
 
 /// spec 035 FR10: whether `path` (a real path) is this toolchain's own `libleanshared`, which Lake
 /// names as a plugin under a stock name (`lib/lean/libLake_shared.so`, a link to it): Lean and
-/// Lake are this process, already loaded, their modules initialized as they are imported.
+/// Lake are this process, already loaded.
 fn is_own_library(path: &FilePath) -> bool {
     let own = slean_base::toolchain::Toolchain::own().map(|own| own.library("leanshared"));
     own.and_then(|own| std::fs::canonicalize(own).ok())
@@ -50,20 +50,18 @@ fn is_own_library(path: &FilePath) -> bool {
 /// (`initFn?`, else [`default_init_fn`]), the handle marked persistent first so that what the
 /// initializer stores is never collected with it. This toolchain's own library is this process
 /// (spec 035 FR10): loaded under the name given (which reveals the package it stands for, the
-/// `Dynlib.load` of slean-frontend), its initializer not run: the package's modules are
-/// initialized as they are imported.
+/// `Dynlib.load` of slean-frontend) and asked for that name's initializer, `initialize_Lake` for
+/// `libLake_shared`, which runs as any plugin's does.
 #[lean_obj::lean_export("Lean.loadPlugin", symbol = "lean_load_plugin", io, boxed)]
 pub fn load_plugin(path: FilePath, init_fn: lean_types::Option<LString>) -> Result<(), IoError> {
     let (real, own) = real_library(&path)?;
-    let name = match (own, init_fn.get()) {
-        (true, _) => None,
-        (false, Some(n)) => Some(n.clone()),
-        (false, None) => Some(default_init_fn(&real)?),
+    // (its real path is one for all the names it has)
+    let path = if own { path } else { real };
+    let name = match init_fn.get() {
+        Some(n) => n.clone(),
+        None => default_init_fn(&path)?,
     };
-    let dynlib = open(if own { &path } else { &real })?;
-    let Some(name) = name else {
-        return Ok(());
-    };
+    let dynlib = open(&path)?;
     let Some(sym) = lean_types::externs::lean::load_dynlib::get_q(&dynlib, &name)
         .get()
         .cloned()

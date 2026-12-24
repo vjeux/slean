@@ -471,7 +471,10 @@ fn libraries_in_memory(
                 lists.push(p.as_str().to_string());
             }
             of_plugins.extend(plugin.cloned());
-        } else if !crate::env::load_dynlib::real_library(path)?.1 {
+        } else if crate::env::load_dynlib::real_library(path)?.1 {
+            // (Lean's own: what its initializers set isn't in the region)
+            of_plugins.extend(plugin.cloned());
+        } else {
             let p = p.as_str();
             slean_base::logln!(
                 "incr",
@@ -491,7 +494,7 @@ fn load_snapshot_libraries(
     plugins: Vec<lean_types::lean::setup::Plugin>,
 ) -> Result<(), IoError> {
     use crate::compiler_ir::compiler::init_attr;
-    if lists.is_empty() {
+    if lists.is_empty() && plugins.is_empty() {
         return Ok(());
     }
     for p in lists {
