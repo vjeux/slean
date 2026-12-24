@@ -632,6 +632,7 @@ fn shown_of(
     known: &slean_meta_arena::error::Known,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Shown {
+    use crate::meta::meta_basic::mctx_find_decl;
     let mut shown = Shown::default();
     let mvar_id = |chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, m| {
         let TExprView::MVar(n) = chk.st.expr_view(m) else {
@@ -663,8 +664,11 @@ fn shown_of(
     while let Some(e) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(e) {
             TExprView::MVar(n) => {
+                let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
+                let mctx = chk.ctx.dec.mctx.as_ref();
+                let found = mctx.is_some_and(|m| mctx_find_decl(m, &id).is_some());
                 let a = &chk.ctx.arena;
-                if chk.ctx.dec.mvar_ids.contains_key(&n) || a.created_mvars().any(|d| d.term == e) {
+                if found || a.created_mvars().any(|d| d.term == e) {
                     continue;
                 }
                 let made = a.created_mvar_indices().iter().find(|m| m.term == e);
@@ -675,7 +679,6 @@ fn shown_of(
                 let Some(ty) = encode(chk, ty, memo) else {
                     continue;
                 };
-                let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
                 let name = chk.ctx.name_obj(&chk.st, made.user_name);
                 shown.mvars.push((id, made.index, name, ty));
             }
