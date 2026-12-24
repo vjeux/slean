@@ -384,7 +384,7 @@ pub fn mk_hashable_instance_cmds(
     Ok(cmds)
 }
 
-/// Exported entry points (Lean's ABI shapes; generated exports call these).
+// Exported entry points (Lean's ABI shapes; generated exports call these).
 
 /// `mkHashableHandler declNames`.
 pub fn mk_hashable_handler(c: &mut CommandM<'_>, decl_names: &[Name]) -> MetaResult<bool> {

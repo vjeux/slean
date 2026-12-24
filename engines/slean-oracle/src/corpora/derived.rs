@@ -228,6 +228,8 @@ impl Corpus for SleanTests {
         let (scenarios, also) = of_this_lean(scenarios, &root)?;
         left_out.extend(also);
         for f in scenarios {
+            let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+            let steps = text.lines().filter(|l| l.starts_with("--! step")).count();
             for form in [Form::Pack, Form::Olean, Form::Eager] {
                 let id = format!(
                     "{} ({})",
@@ -241,7 +243,10 @@ impl Corpus for SleanTests {
                             file: f.clone(),
                             form,
                         }),
-                        cost: 40.0,
+                        // (Every scenario in the first form before any in the others, which would wait for the same run
+                        // of stock Lean's; and those with the most builds first.)
+                        cost: 10.0 * (steps + 1) as f64
+                            + if form == Form::Pack { 1000.0 } else { 0.0 },
                         serial: false,
                     });
                 }
@@ -456,7 +461,8 @@ mod tests {
         for f in files {
             let text = std::fs::read_to_string(&f).unwrap();
             assert!(
-                text.lines().any(|l| l.starts_with("def main")),
+                text.lines()
+                    .any(|l| l.trim_start_matches("unsafe ").starts_with("def main")),
                 "{}: no `def main`",
                 f.display()
             );

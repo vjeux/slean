@@ -234,14 +234,17 @@ fn try_name(
     r
 }
 
-/// Whether `o` has an `Expr` constructor's shape: its tag, object field count and scalar area.
+/// Whether `o` has an `Expr` constructor's shape: its tag, object field count and scalar area. (A binder's ends with its
+/// flag, the ninth byte, where the Lean that made it has no small allocator, and at a whole word else.)
 fn expr_shaped(o: &slean_olean::image::Obj<'_>) -> bool {
     const FIELDS: [usize; 12] = [1, 1, 1, 1, 2, 2, 3, 3, 4, 1, 2, 3];
-    let t = o.tag() as usize;
-    o.is_ctor()
-        && t < 12
-        && o.num_objs() == FIELDS[t]
-        && o.scalars().len() == if matches!(t, 6..=8) { 16 } else { 8 }
+    let (t, scalars) = (o.tag() as usize, o.scalars().len());
+    let whole = if matches!(t, 6..=8) {
+        matches!(scalars, 9 | 16)
+    } else {
+        scalars == 8
+    };
+    o.is_ctor() && t < 12 && o.num_objs() == FIELDS[t] && whole
 }
 
 /// The objects reached from `roots` (stopping at names and at objects that decode as
@@ -292,7 +295,7 @@ fn expr_candidates(
     Ok(out)
 }
 
-/// The candidates whose decoded expression re-encodes to their exact scalar bytes.
+/// The candidates whose decoded expression re-encodes to their exact scalar bytes, as many as they have ([`expr_shaped`]).
 fn verify_exprs(
     img: &Image,
     b: &Builder<'_>,
@@ -313,7 +316,7 @@ fn verify_exprs(
             continue;
         };
         let o = img.obj(Ptr(addr))?;
-        if *tag == o.tag() && scalars.as_slice() == o.scalars() {
+        if *tag == o.tag() && scalars.starts_with(o.scalars()) {
             ok.insert(addr, e);
         }
     }
@@ -378,10 +381,13 @@ fn value(
         }
         let refs: Vec<Ref> = kids.iter().map(|&c| ref_of(memo, c)).collect();
         let r = if o.is_ctor() {
-            Ref::Value(
-                enc.values
-                    .intern(value_kind::CTOR, tag, &refs, o.scalars())?,
-            )
+            // (in whole words, as the small allocator's objects are: a Lean without it ends one with its last scalar)
+            let mut scalars = std::borrow::Cow::Borrowed(o.scalars());
+            let whole = scalars.len().next_multiple_of(8);
+            if scalars.len() != whole {
+                scalars.to_mut().resize(whole, 0);
+            }
+            Ref::Value(enc.values.intern(value_kind::CTOR, tag, &refs, &scalars)?)
         } else if tag == TAG_ARRAY {
             Ref::Value(enc.values.intern(value_kind::ARRAY, 0, &refs, &[])?)
         } else if tag == TAG_SCALAR_ARRAY {
@@ -742,7 +748,6 @@ fn pack_of(
     // The unused tail of each kind's last block of ids goes back, so that the counts are the
     // ids in use (one builder: no hole below them).
     b.give_back();
-    drop(b);
     let frozen = store.freeze();
     let mut sections = crate::terms::sections(&frozen, frozen.counts(), &Most::PACK)?;
     sections.extend(write::value_sections(&enc.values)?);

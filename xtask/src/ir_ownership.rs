@@ -4,10 +4,12 @@
 //! lowers for `Init`, as a library, as an executable and just in time, and the IR of known bugs, which
 //! it must refuse. It is not proved: its "yes" is evidence. A "no" is one instruction to look at.
 //!
-//! The second one and its companion are proved (`proofs/ir-ownership/Own/`), and slean has them in
-//! Rust: here the two versions must say the same, down to the certificate, of every function of
-//! `Init` and of copies damaged on purpose of those whose cells it reuses.
+//! The other three are proved (`proofs/ir-ownership/Own/`), and slean has them in Rust. Here every yes of
+//! slean's first check, for each function of `Init` as it's lowered, comes with a certificate that the proved
+//! one must accept; the other two must say the same in both versions. So it is for copies damaged on purpose,
+//! too, of the functions whose cells slean reuses and of those whose loops it unpacks.
 
+use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -32,8 +34,10 @@ const EXPECTED: [&str; 3] = [
 /// has to write it down on the instruction. `flag` is written by hand: it asks whether an object is
 /// shared, counts it once more and then changes it, which the checker once accepted. The two `cell`s are
 /// what the reuse of cells (spec 048 FR5) must not do: write into a cell of another layout but the same
-/// size, and into one nobody asked whether it is shared.
-const BUGS: [(&str, &str, &str); 8] = [
+/// size, and into one nobody asked whether it is shared. `frame` reads an object of the function's frame that
+/// is gone (spec 015 FR25). `constant`, by hand too, gives a constant away without counting it, just in time, where that is
+/// an object that the interpreter holds; the same in an object file is right, and stands with the fixed one.
+const BUGS: [(&str, &str, &str); 10] = [
     ("chain", "a04", "is claimed to be unique, returned"),
     (
         "many",
@@ -58,6 +62,22 @@ const BUGS: [(&str, &str, &str); 8] = [
         "f",
         "is changed, and something else may hold it",
     ),
+    (
+        "frame",
+        "String.Pos.get!",
+        "is read after it may have been freed",
+    ),
+    ("constant", "f", "is returned, but it is only borrowed"),
+];
+
+/// What the proved check refuses of what the passes make of `Init`, on each path: functions with an object in
+/// their frame, other functions, loops with their state in variables, functions that write into a freed cell
+/// (spec 048 FR9). Each is compiled as it was, which is right and slower, and nothing else says so: these
+/// numbers may only fall. (Lean v4.37.0's `Init` has a loop more of the kind than v4.36.0's, `Substring.Raw.splitOn`'s.)
+const REFUSED: [(&str, [usize; 4]); 3] = [
+    ("lib", [0, 0, 0, 0]),
+    ("exe", [0, 0, 11, 0]),
+    ("jit", [0, 0, 0, 0]),
 ];
 
 /// How long each step may take.
@@ -150,7 +170,7 @@ struct Checkers {
 }
 
 /// How many theorems the proofs end in, each printed with the axioms it rests on.
-const THEOREMS: usize = 3;
+const THEOREMS: usize = 6;
 
 /// Copies the project's sources from `from` to `to`, refusing a proof that is none.
 fn copy_sources(from: &Path, to: &Path) -> Result<(), String> {
@@ -202,7 +222,7 @@ fn build_checkers(root: &Path, stock: &Path, dir: &Path) -> Result<Checkers, Str
 }
 
 /// What `tie` counted.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq, Eq)]
 struct Tied {
     functions: usize,
     /// Those slean's first check, and the proved one, say yes to.
@@ -210,6 +230,22 @@ struct Tied {
     /// How often the second check was asked, and how often both checks said yes.
     asked: usize,
     both: usize,
+    /// How often the loops' check was asked, and how often it said yes.
+    loops: usize,
+    loops_yes: usize,
+}
+
+impl std::iter::Sum for Tied {
+    fn sum<I: Iterator<Item = Tied>>(each: I) -> Tied {
+        each.fold(Tied::default(), |a, b| Tied {
+            functions: a.functions + b.functions,
+            yes: a.yes + b.yes,
+            asked: a.asked + b.asked,
+            both: a.both + b.both,
+            loops: a.loops + b.loops,
+            loops_yes: a.loops_yes + b.loops_yes,
+        })
+    }
 }
 
 /// Reads `tie`'s output: an error when the two versions differ on anything, or nothing was compared.
@@ -232,52 +268,111 @@ fn tied(out: &str) -> Result<Tied, String> {
     let &[asked, _, both, different2] = second.as_slice() else {
         return Err(format!("no comparison of the second check:\n{out}"));
     };
-    if different + different2 > 0 {
+    let third = numbers("loop check: ").unwrap_or_else(|| vec![0; 5]);
+    let &[loops, loops_yes, _, _, different3] = third.as_slice() else {
+        return Err(format!("no comparison of the loops' check:\n{out}"));
+    };
+    if different + different2 + different3 > 0 {
         return Err(format!(
-            "slean's checks and the proved ones differ on {different} functions, the second on {different2}: {}",
+            "slean's checks and the proved ones differ on {different} functions, the second on {different2}, \
+             the loops' on {different3}: {}",
             differ()
         ));
-    }
-    if yes == 0 {
-        return Err("no function was accepted: nothing was compared".into());
     }
     Ok(Tied {
         functions,
         yes,
         asked,
         both,
+        loops,
+        loops_yes,
     })
 }
 
-/// Compares what slean's checks say in `file` with what the proved ones do.
+/// Compares what slean's checks say in `file` with what the proved ones do, a part of the file on each of
+/// [`PARTS`] processes.
 fn tie(checkers: &Checkers, file: &Path, dir: &Path) -> Result<Tied, String> {
-    let mut cmd = Command::new(&checkers.tie);
-    cmd.arg(file);
-    let (code, out) = run_capture(cmd, &dir.join("tie.log"), LIMIT, true)?;
-    let t = tied(&out).map_err(|e| format!("{}: {e}", file.display()))?;
-    if code != 0 {
-        return Err(format!(
-            "{}: the comparison ended with {code}",
-            file.display()
-        ));
+    let failed = |e: String| format!("{}: {e}", file.display());
+    let text = std::fs::read_to_string(file).map_err(|e| failed(e.to_string()))?;
+    let one = |(k, part): (usize, &str)| -> Result<Tied, String> {
+        let at = dir.join(format!("tie-{k}"));
+        std::fs::write(&at, part).map_err(|e| e.to_string())?;
+        let mut cmd = Command::new(&checkers.tie);
+        cmd.arg(&at);
+        let (code, out) = run_capture(cmd, &at.with_extension("log"), LIMIT, true)?;
+        let t = tied(&out)?;
+        match code {
+            0 => Ok(t),
+            _ => Err(format!("the comparison ended with {code}")),
+        }
+    };
+    let each = parts(&text).into_par_iter().enumerate().map(one);
+    let all = each.collect::<Result<Vec<Tied>, String>>();
+    compared(all.map_err(failed)?).map_err(failed)
+}
+
+/// The parts of a file together: an error when no function of any was accepted.
+fn compared(parts: Vec<Tied>) -> Result<Tied, String> {
+    let all: Tied = parts.into_iter().sum();
+    match all.yes {
+        0 => Err("no function was accepted: nothing was compared".into()),
+        _ => Ok(all),
     }
-    Ok(t)
+}
+
+/// How many parts a file is compared in.
+const PARTS: usize = 12;
+
+/// `text`, slean's log of functions and damaged copies, in at most [`PARTS`] parts of about one size. One starts
+/// at a function that says nothing of those before it: `was` in a log of damaged copies.
+fn parts(text: &str) -> Vec<&str> {
+    let start = if text.starts_with("was ") {
+        "\nwas "
+    } else {
+        "\nfn "
+    };
+    let size = text.len() / PARTS + 1;
+    let mut parts = Vec::new();
+    let mut rest = text;
+    while rest.len() > size {
+        let near = rest.floor_char_boundary(size);
+        let Some(at) = rest[near..].find(start) else {
+            break;
+        };
+        let (part, others) = rest.split_at(near + at + 1);
+        parts.push(part);
+        rest = others;
+    }
+    parts.push(rest);
+    parts
 }
 
 /// The fewest functions of `Init` in which a new object is written into a cell it frees (17 when this was
 /// written): below it, the pass no longer applies where it did.
 const REUSES: usize = 12;
 
-/// Whether slean reused cells in enough functions of `Init` (`damage` begins with `was ` for each), and the
-/// comparison of the checks on the damaged copies of those, which must refuse most.
-fn reuse_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, String> {
+/// The fewest functions of `Init` whose loop is unpacked (15 when this was written).
+const LOOPS: usize = 12;
+
+/// Whether slean changed enough functions of `Init` (`damage` has a `waits ` for the damaged copies of each that
+/// reuses a cell, and `says nothing: yes` for each whose loop is unpacked), and the comparison of the checks on
+/// the damaged copies of those, which must refuse most.
+fn passes_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, String> {
     let text = std::fs::read_to_string(damage)
-        .map_err(|e| format!("no function reuses a cell: {}: {e}", damage.display()))?;
-    let changed = text.lines().filter(|l| l.starts_with("was ")).count();
+        .map_err(|e| format!("no function was changed: {}: {e}", damage.display()))?;
+    let count = |start: &str| text.lines().filter(|l| l.starts_with(start)).count();
+    let unpacked = count("says nothing: yes");
+    // (each `was ` of a loop is followed by what its copy is for)
+    let changed = count("was ") - count("shapes ");
     let t = t?;
-    if changed < REUSES {
+    if changed < REUSES || unpacked < LOOPS {
         return Err(format!(
-            "{changed} functions reuse a cell, {REUSES} at least expected"
+            "{changed} functions reuse a cell and {unpacked} unpack a loop, {REUSES} and {LOOPS} at least expected"
+        ));
+    }
+    if t.loops_yes < unpacked || t.loops_yes * 4 > t.loops {
+        return Err(format!(
+            "{unpacked} functions unpack a loop, and of {t:?} damaged copies the wrong number is accepted"
         ));
     }
     if t.asked != t.functions || t.both < changed || t.both * 4 > t.asked {
@@ -286,8 +381,51 @@ fn reuse_as_expected(damage: &Path, t: Result<Tied, String>) -> Result<String, S
         ));
     }
     Ok(format!(
-        "{changed} functions reuse a cell; both versions of both checks agree on {} damaged copies, {} accepted",
-        t.asked, t.both
+        "{changed} functions reuse a cell and {unpacked} unpack a loop; the two versions of the checks agree on \
+         {} and {} damaged copies, {} and {} accepted",
+        t.asked, t.loops, t.both, t.loops_yes
+    ))
+}
+
+/// What slean's log `jit` tells of functions that the check refused, on `path`; an error unless they are as many
+/// as [`REFUSED`] has.
+fn refused(path: &str, log: &str) -> Result<String, String> {
+    const KINDS: [&str; 4] = [
+        "with an object in the frame",
+        "other functions",
+        "loops",
+        "writes into a freed cell",
+    ];
+    let kind = |l: &str| {
+        let made = |what: &str| l.starts_with(what) && l.contains(" refused: ");
+        let is = [
+            l.starts_with("as it was (frame): "),
+            l.starts_with("as it was: "),
+            made("loop: "),
+            made("reuse: "),
+        ];
+        is.iter().position(|is| *is)
+    };
+    let mut now = [0; 4];
+    for k in log.lines().filter_map(kind) {
+        now[k] += 1;
+    }
+    let (_, most) = (REFUSED.iter().find(|r| r.0 == path)).ok_or("no such path")?;
+    let told = KINDS.iter().zip(now).map(|(k, n)| format!("{n} {k}"));
+    let told = told.collect::<Vec<_>>().join(", ");
+    if now == *most {
+        return Ok(told);
+    }
+    let worse = now.iter().zip(most).any(|(n, m)| n > m);
+    let which = log.lines().filter(|l| kind(l).is_some());
+    Err(format!(
+        "{path}: the check refused {told}, {} {most:?}: {}",
+        if worse {
+            "more than"
+        } else {
+            "fewer than the test says, write the new number down there instead of"
+        },
+        which.collect::<Vec<_>>().join("; ")
     ))
 }
 
@@ -353,19 +491,14 @@ pub fn run(stock: &Path) -> Result<(), String> {
     let target = std::env::var_os("CARGO_TARGET_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|| root.join("target"));
-    // (the last with the reuse of cells, spec 048 FR6)
-    for (name, path) in [
-        ("lib", "lib"),
-        ("exe", "exe"),
-        ("jit", "jit"),
-        ("reuse", "exe"),
-    ] {
+    // (the passes that the proved checks watch are an executable's, spec 048 FR6)
+    for (name, path) in [("lib", "lib"), ("exe", "exe"), ("jit", "jit")] {
         let dump = dir.join(format!("{name}.dump"));
         let damage = dir.join(format!("{name}.damage"));
         let mut cmd = Command::new(target.join("release").join("slean-ir"));
-        let mut log = format!("ir-dump={}", dump.display());
-        if name == "reuse" {
-            cmd.env("SLEAN_TUNE", "reuse-cells=1");
+        let jit = dir.join(format!("{name}.log"));
+        let mut log = format!("ir-dump={},jit={}", dump.display(), jit.display());
+        if path == "exe" {
             log += &format!(",ir-damage={}", damage.display());
         }
         cmd.args(["lower", path, "Init"])
@@ -378,6 +511,11 @@ pub fn run(stock: &Path) -> Result<(), String> {
         if !dump.is_file() {
             return Err(format!("{name}: no IR was written (SLEAN_LOG=ir-dump)"));
         }
+        // (no file: nothing to say)
+        match refused(path, &std::fs::read_to_string(&jit).unwrap_or_default()) {
+            Ok(told) => println!("ir-ownership: {name}: compiled as they were: {told}"),
+            Err(e) => red.push(e),
+        }
         let said = check(&checker, &dump, &dir)?;
         println!(
             "ir-ownership: {name}: {} functions read, {} refused as expected",
@@ -389,13 +527,13 @@ pub fn run(stock: &Path) -> Result<(), String> {
         }
         match tie(&checkers, &dump, &dir) {
             Ok(t) => println!(
-                "ir-ownership: {name}: slean's checker says what the proved one does of {} functions, yes to {}",
-                t.functions, t.yes
+                "ir-ownership: {name}: slean's checker says yes to {} functions of {}, and the proved one to each",
+                t.yes, t.functions
             ),
             Err(e) => red.push(e),
         }
-        if name == "reuse" {
-            match reuse_as_expected(&damage, tie(&checkers, &damage, &dir)) {
+        if path == "exe" {
+            match passes_as_expected(&damage, tie(&checkers, &damage, &dir)) {
                 Ok(told) => println!("ir-ownership: {told}"),
                 Err(e) => red.push(e),
             }
@@ -424,6 +562,31 @@ mod tests {
         parse(out)
     }
 
+    /// spec 048 FR9: a function refused that wasn't fails, and so does one refused no more until the number says
+    /// so; other lines of the log count for nothing.
+    #[test]
+    fn a_refusal_more_or_less_than_the_number_fails() {
+        let (_, [frame, other, loops, cells]) = REFUSED[1];
+        let log = |frame: usize, other: usize, loops: usize, cells: usize| {
+            "as it was (frame): M.f: why\n".repeat(frame)
+                + &"as it was: M.f: why\n".repeat(other)
+                + &"loop: M.f refused: why\nloop: M.g: shapes 1 2 any\n".repeat(loops)
+                + &"reuse: M.f refused: why\nreuse: M.g: 2 cells\n".repeat(cells)
+        };
+        assert!(refused("exe", &log(frame, other, loops, cells)).is_ok());
+        for more in [
+            log(frame + 1, other, loops, cells),
+            log(frame, other + 1, loops, cells),
+            log(frame, other, loops + 1, cells),
+            log(frame, other, loops, cells + 1),
+        ] {
+            assert!(refused("exe", &more).unwrap_err().contains("more than"));
+        }
+        let fewer = refused("exe", &log(frame, other, loops - 1, cells));
+        assert!(fewer.unwrap_err().contains("fewer than"));
+        assert!(refused("other", "").is_err());
+    }
+
     /// spec 048 FR3: a run that read nothing, or could not read a line, is an error, not a pass.
     #[test]
     fn a_run_that_checked_nothing_fails() {
@@ -439,39 +602,67 @@ mod tests {
     /// is in, and so does a comparison of nothing, or a pass that stopped applying.
     #[test]
     fn a_difference_from_the_proved_checks_fails() {
-        let out = |differ: usize, differ2: usize| {
+        let out = |differ: usize, differ2: usize, differ3: usize| {
             format!(
                 "90 functions: 60 yes, 20 no, 10 not in the proof; {differ} differ\n\
-                 second check: 90 asked, 16 yes, 15 with a yes of both; {differ2} differ\n"
+                 second check: 90 asked, 16 yes, 15 with a yes of both; {differ2} differ\n\
+                 loop check: 80 asked, 14 yes, 3 refused by slean alone, 2 earlier; {differ3} differ\n"
             )
         };
-        let all = tied(&out(0, 0)).unwrap();
+        let all = tied(&out(0, 0, 0)).unwrap();
         assert_eq!(
             (all.functions, all.yes, all.asked, all.both),
             (90, 60, 90, 15)
         );
-        assert!(tied(&out(1, 0)).unwrap_err().contains("on 1 functions"));
-        assert!(tied(&out(0, 2)).unwrap_err().contains("the second on 2"));
+        assert_eq!((all.loops, all.loops_yes), (80, 14));
+        assert!(tied(&out(1, 0, 0)).unwrap_err().contains("on 1 functions"));
+        assert!(tied(&out(0, 2, 0)).unwrap_err().contains("the second on 2"));
+        assert!(tied(&out(0, 0, 3)).unwrap_err().contains("the loops' on 3"));
         assert!(tied("").is_err());
         let nothing = "0 functions: 0 yes, 0 no, 0 not in the proof; 0 differ\n";
-        assert!(tied(nothing).unwrap_err().contains("nothing was compared"));
+        let parts = |some: &str| compared(vec![tied(nothing).unwrap(), tied(some).unwrap()]);
+        assert!(parts(nothing).unwrap_err().contains("nothing was compared"));
+        assert_eq!(parts(&out(0, 0, 0)).unwrap(), all);
 
         let file = std::env::temp_dir().join(format!("slean-iro-damage-{}", std::process::id()));
-        let expected = |changed: usize, t: Result<Tied, String>| {
-            std::fs::write(&file, "was fn f\nfn f\n".repeat(changed)).unwrap();
-            reuse_as_expected(&file, t)
+        let expected = |changed: usize, unpacked: usize, t: Result<Tied, String>| {
+            let text = "was fn f\nfn f\n".repeat(changed)
+                + &"was fn g\nshapes 0\nalone\nloop fn g\nsays nothing: yes\n".repeat(unpacked);
+            std::fs::write(&file, text).unwrap();
+            passes_as_expected(&file, t)
         };
-        assert!(expected(REUSES, tied(&out(0, 0))).is_ok());
-        assert!(expected(REUSES - 1, tied(&out(0, 0))).is_err());
-        assert!(expected(REUSES, tied(&out(1, 0))).is_err());
+        let agree = || tied(&out(0, 0, 0));
+        assert!(expected(REUSES, LOOPS, agree()).is_ok());
+        assert!(expected(REUSES - 1, LOOPS, agree()).is_err());
+        assert!(expected(REUSES, LOOPS - 1, agree()).is_err());
+        assert!(expected(REUSES, LOOPS, tied(&out(1, 0, 0))).is_err());
         // a check that accepts everything, or not even what the pass made
-        let accepts = |both: usize| Tied {
-            both,
-            ..tied(&out(0, 0)).unwrap()
-        };
-        assert!(expected(REUSES, Ok(accepts(90))).is_err());
-        assert!(expected(REUSES, Ok(accepts(3))).is_err());
+        for (both, loops_yes) in [(90, 14), (3, 14), (15, 80), (15, 3)] {
+            let accepts = Tied {
+                both,
+                loops_yes,
+                ..agree().unwrap()
+            };
+            assert!(expected(REUSES, LOOPS, Ok(accepts)).is_err());
+        }
         let _ = std::fs::remove_file(&file);
+    }
+
+    /// spec 048 FR4: a log is compared whole when it is compared in parts.
+    #[test]
+    fn a_log_in_parts_is_the_whole_log() {
+        for (one, start) in [
+            ("fn f of é\nown yes\n", "fn "),
+            ("was fn f\nshapes 0\nfn g\nown yes\nsame yes\n", "was "),
+        ] {
+            for n in [1, 5, 1000] {
+                let text = one.repeat(n);
+                let parts = super::parts(&text);
+                assert_eq!(parts.concat(), text);
+                assert!(parts.iter().all(|p| p.starts_with(start)));
+                assert!(parts.len() <= super::PARTS && (n < 1000 || parts.len() > 6));
+            }
+        }
     }
 
     /// spec 048 FR3: the functions refused must be the expected ones: one more fails, and so does

@@ -8,7 +8,7 @@
 //! symbol, and one with a library that is linked against `libleanshared` itself. Lean's
 //! compiler lets user code call compiled-only functions of Lean's modules (specializations, private
 //! helpers) that slean's Rust ports never define: those come from the program's shim, compiled from
-//! the toolchain's IR as a plugin's is (spec 015 FR18), which the executable needs beside it.
+//! the toolchain's IR for this link ([`crate::jit::shim`]), which the executable needs beside it.
 
 use crate::code::{FxMap, FxSet};
 use slean_base::sync::{Arc, Mutex};
@@ -227,22 +227,17 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         } else {
             vec![]
         };
-        let built = crate::jit::shim::in_cache(|cache, key| {
-            crate::jit::shim::build_exe_shim(&needed, &what, search, cache, &has, key, &link)
-        })?;
-        if let Some((shim, name)) = built {
-            let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
-            let dst = place_shim(&shim, &exe_dir)?;
+        let shim = crate::jit::shim::build_exe_shim(&needed, &what, search, &exe_dir, &has, &link)?;
+        if let Some(shim) = shim {
             if cfg!(target_vendor = "apple") {
                 // ld64 names a library by its install name (`@rpath/<file>`), found beside the
                 // executable (spec 035 FR7).
                 out.extend([
-                    dst.display().to_string(),
+                    shim.display().to_string(),
                     "-Wl,-rpath,@loader_path".to_string(),
                 ]);
             } else if cfg!(windows) {
-                // the shim's import library, written beside the cached shim; Windows finds the
-                // DLL beside the executable
+                // (Windows finds the DLL beside the executable)
                 out.push(
                     crate::jit::shim::import_library(&shim)
                         .display()
@@ -254,24 +249,13 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
                     "-Wl,--no-as-needed".to_string(),
                     "-L".to_string(),
                     exe_dir.display().to_string(),
-                    format!("-l:{file}"),
+                    format!("-l:{}", shim.file_name().unwrap_or_default().display()),
                     "-Wl,-rpath,$ORIGIN".to_string(),
                 ]);
             }
         }
     }
     Ok(out)
-}
-
-/// Puts the shim `shim` in `dir`, for the programs there that need it beside them: whole or not at
-/// all, as another link may be putting the same one there.
-fn place_shim(shim: &Path, dir: &Path) -> Result<PathBuf, String> {
-    let dst = dir.join(shim.file_name().unwrap_or_default());
-    slean_base::observe::mutate("write", &dst);
-    let copy = |part: &Path| std::fs::copy(shim, part).map(|_| ());
-    slean_base::replace::replace_with(&dst, copy)
-        .map_err(|e| format!("{} -> {}: {e}", shim.display(), dst.display()))?;
-    Ok(dst)
 }
 
 /// What the system's loader reads of `program`: the file names of the libraries it needs, and the
@@ -342,13 +326,16 @@ pub fn lacks(program: &Path) -> Option<PathBuf> {
 }
 
 /// spec 031 FR126: puts the shims `program` needs, which are beside it, in `dir` too, where a copy
-/// of the program is.
+/// of the program is: whole or not at all, as another copy may be putting the same one there.
 pub fn copy_shims(program: &Path, dir: &Path) -> Result<(), String> {
     for lib in loads(program).0 {
-        if lib.starts_with(crate::jit::shim::EXE_SHIM)
-            && !slean_base::observe::is_file(dir.join(&lib))
-        {
-            place_shim(&program.with_file_name(&lib), dir)?;
+        let to = dir.join(&lib);
+        if lib.starts_with(crate::jit::shim::EXE_SHIM) && !slean_base::observe::is_file(&to) {
+            let from = program.with_file_name(&lib);
+            slean_base::observe::mutate("write", &to);
+            let copy = |part: &Path| std::fs::copy(&from, part).map(|_| ());
+            slean_base::replace::replace_with(&to, copy)
+                .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))?;
         }
     }
     Ok(())
@@ -698,9 +685,11 @@ fn link_inputs(args: &[String], lib_dir: &Path) -> Link {
 
 /// Whether the shared library `path` is linked against one of Lean's.
 fn linked_on_lean(path: &Path) -> bool {
-    let needs = loads(path).0;
-    let leans = crate::jit::shim::LEAN_SONAMES;
-    needs.iter().any(|l| leans.contains(&l.as_str()))
+    let is_leans = |l: &String| {
+        let l = l.strip_suffix(std::env::consts::DLL_SUFFIX);
+        l.is_some_and(|l| crate::jit::shim::LEANS_LIBRARIES.contains(&l))
+    };
+    loads(path).0.iter().any(is_leans)
 }
 
 /// The output `-o` names.

@@ -47,6 +47,7 @@ type SharedObj = lean_obj::Shared<Obj>;
 use crate::codec::{self, Carry};
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::sync::{Mutex, OnceLock};
+use slean_kernel::{KernelError, Limit};
 use slean_leanobj::decl::{self as lift, Constant};
 use slean_leanobj::form::{Kept, Objects, Term, binder_info_obj};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl, Valued};
@@ -61,12 +62,15 @@ use std::time::Instant;
 #[derive(Clone, Debug)]
 pub(crate) enum Verdict {
     Accept,
-    /// Rejected by the kernel's check, with its message.
+    /// Rejected by the kernel's check, which says so in its own words, or whose exception is in
+    /// [`REJECTION`].
     Reject(String),
     /// Rejected by the bridge's own checks of the declaration before the kernel's (its names, a
     /// mutual block's own checks), with Lean's kernel's message.
     Refused(String),
-    /// A resource limit or a value left out: no verdict.
+    /// Stopped at a limit: no verdict.
+    Stopped(Limit),
+    /// slean-kernel cannot decide, and why.
     Decline(String),
     /// A declaration the bridge does not hand to the fast kernel.
     Unsupported(&'static str),
@@ -78,6 +82,7 @@ impl Verdict {
             Verdict::Accept => "accept".into(),
             Verdict::Reject(m) => format!("reject ({})", one_line(m)),
             Verdict::Refused(m) => format!("refuse ({})", one_line(m)),
+            Verdict::Stopped(l) => format!("stopped ({l:?})"),
             Verdict::Decline(m) => format!("decline ({})", one_line(m)),
             Verdict::Unsupported(w) => format!("unsupported ({w})"),
         }
@@ -295,8 +300,8 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
     let diag = env.get_diag().is_enabled();
     // A cancelled check, or one in a process past its memory limit, stops as Lean's kernel stops one
     // (spec 014 FR15, FR31).
-    if let Some(ex) = crate::interrupt::stop_at_start().and_then(limit_exception) {
-        return (Err(ex), Decided::Undecided);
+    if let Some(l) = crate::interrupt::stop_at_start() {
+        return (Err(limit_exception(l)), Decided::Undecided);
     }
     if matches!(kind, DeclKind::Inductive | DeclKind::Quot) {
         return match nbe_inductive_caught(env, d, diag) {
@@ -330,15 +335,10 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
         ),
         Verdict::Refused(m) => (Err(crate::exception::other(env, &m)), Decided::Rejected),
         // Lean's kernel's limits, where the evaluation-based kernel reaches its own (spec 001
-        // DEC-6); otherwise out of its reach, which no declaration of Lean's tests or library
-        // meets (spec 014 FR15): no second checker takes it.
-        Verdict::Decline(why) => match limit_exception(&why) {
-            Some(ex) => (Err(ex), Decided::Undecided),
-            None => (
-                declined(env, d, &Verdict::Decline(why).label()),
-                Decided::Undecided,
-            ),
-        },
+        // DEC-6).
+        Verdict::Stopped(l) => (Err(limit_exception(l)), Decided::Undecided),
+        // Out of its reach, which no declaration of Lean's tests or library meets (spec 014 FR15): no
+        // second checker takes it.
         other => (declined(env, d, &other.label()), Decided::Undecided),
     }
 }
@@ -1141,12 +1141,6 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         Dec { b, r }
     }
 
-    /// A block's parameter count (a natural number object): past 2^32, not one the store's terms hold
-    /// ([`Reader::unsupported`]).
-    fn index(&mut self, o: &lean_obj::Nat) -> u32 {
-        self.r.index(o)
-    }
-
     /// A count of a constant's record (parameters, indices, fields, ...): past 2^32, not one
     /// the store's records hold ([`Reader::unsupported`]).
     fn count(&mut self, o: &lean_obj::Nat) -> u32 {
@@ -1895,7 +1889,7 @@ fn check_with<P: cache_access::CachePolicy>(
     kind: DeclKind,
 ) -> Verdict {
     let Some(room) = room_to_check() else {
-        return Verdict::Decline(slean_kernel::nbe::OUT_OF_STACK.into());
+        return Verdict::Stopped(Limit::Stack);
     };
     let t0 = Instant::now();
     let decoded = prepare(known, env, d);
@@ -1994,12 +1988,10 @@ fn check_with<P: cache_access::CachePolicy>(
                     // terms encoded now: a program can match on its kind (Lean v4.37's
                     // tests/elab/12520_1).
                     if let Err(e) = &r
-                        && e.failure == slean_kernel::Failure::Reject
-                        && let Some(rej) = e.detail.as_deref()
+                        && let Some(rej) = e.held()
                     {
                         let parts = (FxHashMap::default(), &known.kvt, &own_kvs);
-                        let lean =
-                            encode_rejection(env, Some(d), w.terms(), &e.msg, rej, parts, None, &fvars);
+                        let lean = encode_rejection(env, Some(d), w.terms(), rej, parts, None, &fvars);
                         REJECTION.with(|r| *r.borrow_mut() = lean);
                     }
                     (r, Some(w.into_buffers()), None)
@@ -2040,17 +2032,20 @@ fn check_with<P: cache_access::CachePolicy>(
         Err(p) => std::panic::resume_unwind(p),
     };
     if too_deep.get() {
-        return Verdict::Decline(slean_kernel::nbe::PAST_REC_DEPTH.into());
+        return Verdict::Stopped(Limit::RecDepth);
     }
     if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
         return Verdict::Unsupported(why);
     }
     match r {
         Ok(()) => Verdict::Accept,
-        Err(e) => match e.failure {
-            slean_kernel::Failure::Decline => Verdict::Decline(e.msg.clone()),
+        Err(e) => match *e {
+            KernelError::Stopped(l) => Verdict::Stopped(l),
+            KernelError::Decline(why) => Verdict::Decline(why),
             // (No declaration of the elaborator's is an export's block, which alone is malformed.)
-            _ => Verdict::Reject(e.msg.clone()),
+            e @ (KernelError::Reject(_) | KernelError::Malformed(_)) => {
+                Verdict::Reject(e.to_string())
+            }
         },
     }
 }
@@ -3026,19 +3021,19 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
                 }
                 // spec 014 FR31: Lean's exception, its kind and terms from this check; else its
                 // message.
-                Err(e) if e.failure == slean_kernel::Failure::Reject => {
-                    let lean = e.detail.as_deref().and_then(|rej| {
-                        let parts = (FxHashMap::default(), &known.kvt, &own_kvs);
-                        encode_rejection(env, Some(d), st, &e.msg, rej, parts, None, &fvars)
-                    });
-                    IndOutcome::Rejected(
-                        lean.unwrap_or_else(|| crate::exception::other(env, &e.msg)),
-                    )
-                }
-                // spec 014 FR31: past one of the checkers' limits, Lean's kernel's exception.
-                Err(e) => match stopped_at_limit(&e) {
-                    Some(ex) => IndOutcome::Stopped(ex),
-                    None => IndOutcome::Declined(one_line(&e.msg)),
+                Err(e) => match *e {
+                    // spec 014 FR31: past one of the checkers' limits, Lean's kernel's exception.
+                    KernelError::Stopped(l) => IndOutcome::Stopped(limit_exception(l)),
+                    KernelError::Reject(_) => {
+                        let lean = e.held().and_then(|rej| {
+                            let parts = (FxHashMap::default(), &known.kvt, &own_kvs);
+                            encode_rejection(env, Some(d), st, rej, parts, None, &fvars)
+                        });
+                        IndOutcome::Rejected(
+                            lean.unwrap_or_else(|| crate::exception::other(env, &e.to_string())),
+                        )
+                    }
+                    e => IndOutcome::Declined(one_line(&e.to_string())),
                 },
             };
             (outcome, w.into_buffers())
@@ -3229,18 +3224,18 @@ pub(crate) fn kernel_query(
                     // spec 014 FR31: the evaluation-based kernel's rejection, as Lean's exception
                     // where it reported one (in the query's local context with the binders
                     // opened after it), else with its message.
-                    Err(e) if e.failure == slean_kernel::Failure::Reject => match e.detail.as_deref() {
-                        Some(rej) => {
-                            let base = Some((lctx, fvars));
-                            encode_rejection(env, None, w.terms(), &e.msg, rej, (by_id, kvt, &own_kvs), base, &[])
-                                .map(Err)
-                                .ok_or_else(|| "a term not given back".into())
-                        }
-                        None => Ok(Err(crate::exception::other(env, &e.msg))),
-                    },
-                    Err(e) => match stopped_at_limit(&e) {
-                        Some(ex) => Ok(Err(ex)),
-                        None => Err(format!("declined: {}", e.msg)),
+                    Err(e) => match *e {
+                        KernelError::Stopped(l) => Ok(Err(limit_exception(l))),
+                        KernelError::Reject(_) => match e.held() {
+                            Some(rej) => {
+                                let base = Some((lctx, fvars));
+                                encode_rejection(env, None, w.terms(), rej, (by_id, kvt, &own_kvs), base, &[])
+                                    .map(Err)
+                                    .ok_or_else(|| "a term not given back".into())
+                            }
+                            None => Ok(Err(crate::exception::other(env, &e.to_string()))),
+                        },
+                        e => Err(format!("declined: {e}")),
                     },
                 }
             };
@@ -3337,45 +3332,27 @@ fn decode_query(
     r
 }
 
-/// Lean's kernel's exception where slean-kernel's checkers stop at one of their limits, declining
-/// with `why` (spec 014 FR31, spec 001 DEC-6): past the scope's heartbeats (their step budgets,
+/// Lean's kernel's exception where slean-kernel's checkers stop at the limit `l` (spec 014 FR31, spec 001
+/// DEC-6): past the scope's heartbeats (their step budgets,
 /// [`slean_kernel::nbe::Worker::set_limits`]), a deterministic timeout, the thread's count left past
 /// the limit as Lean's kernel leaves it, where the next check (the declaration `addDecl` then adds
 /// as an axiom) stops at its first step; cancelled, an interruption; a declaration's own term nested
 /// past the scope's recursion depth, `deepRecursion`; out of stack, that too, once a large one has run
 /// out ([`crate::exception::KernelError::OutOfStack`]).
-fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
+fn limit_exception(l: Limit) -> Box<crate::exception::KernelError> {
     use crate::exception::KernelError as K;
-    use slean_kernel::nbe::{
-        CANCELLED, OUT_OF_MEMORY, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS, PAST_REC_DEPTH,
-    };
-    if why == OUT_OF_STEPS {
-        if let Some(max) = crate::interrupt::heartbeat_budget() {
-            crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
+    Box::new(match l {
+        Limit::Steps => {
+            if let Some(max) = crate::interrupt::heartbeat_budget() {
+                crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
+            }
+            K::DeterministicTimeout
         }
-        Some(Box::new(K::DeterministicTimeout))
-    } else if why == CANCELLED {
-        Some(Box::new(K::Interrupted))
-    } else if why == OUT_OF_MEMORY {
-        Some(Box::new(K::ExcessiveMemory))
-    } else if why == OUT_OF_STACK {
-        Some(Box::new(K::OutOfStack))
-    } else if why == PAST_REC_DEPTH {
-        Some(Box::new(K::DeepRecursion))
-    } else if why == OUT_OF_NUMBERS {
-        Some(Box::new(K::ExcessiveMemory))
-    } else {
-        None
-    }
-}
-
-/// [`limit_exception`] of a checker's error: of a decline only.
-fn stopped_at_limit(
-    e: &slean_kernel::error::KernelError,
-) -> Option<Box<crate::exception::KernelError>> {
-    (e.failure == slean_kernel::Failure::Decline)
-        .then(|| limit_exception(&e.msg))
-        .flatten()
+        Limit::Cancelled => K::Interrupted,
+        Limit::Memory | Limit::Numbers => K::ExcessiveMemory,
+        Limit::Stack => K::OutOfStack,
+        Limit::RecDepth => K::DeepRecursion,
+    })
 }
 
 /// Lean's exception for slean-kernel's rejection `rej` of `d` (its terms in `t`, the objects they
@@ -3387,7 +3364,6 @@ fn encode_rejection<T: TermsMut>(
     env: &Environment,
     d: Option<&LDecl>,
     t: &T,
-    msg: &str,
     rej: &slean_kernel::error::Rejection,
     (by_id, kvt, own_kvs): (FxHashMap<ExprId, Expr>, &SharedKvTable, &OwnKvTable),
     base: Option<(&Obj, FxHashMap<u32, Expr>)>,
@@ -3492,7 +3468,6 @@ fn encode_rejection<T: TermsMut>(
         D::ThmTypeIsNotProp(n, ty) => {
             K::theorem_type_is_not_prop(&ex_env, enc.name(n).obj(), &o(enc.expr(ty)?))
         }
-        D::Other | D::NotAsMade(_) => crate::exception::other(&ex_env, msg),
     })
 }
 
@@ -3775,39 +3750,19 @@ mod tests {
         assert_eq!(m.collected, 1);
     }
 
-    /// spec 014 FR31: the checkers' declines at their limits are Lean's kernel's exceptions (out of
-    /// steps a deterministic timeout, cancelled an interruption, too deep `deepRecursion`, out of stack
-    /// a check to make again), and no other decline or rejection is.
+    /// spec 014 FR31: where the checkers stop at a limit, Lean's kernel throws its exception: out of steps a
+    /// deterministic timeout, cancelled an interruption, too deep `deepRecursion`, out of stack a check to
+    /// make again.
     #[test]
     fn the_checkers_limits_are_lean_s_exceptions() {
         use crate::exception::KernelError as K;
-        use slean_kernel::nbe::{
-            CANCELLED, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS, PAST_REC_DEPTH,
-        };
-        let e = |r: slean_kernel::R<()>| r.expect_err("an error");
-        let stop = |r| stopped_at_limit(&e(r)).map(|b| *b);
-        assert!(matches!(
-            stop(slean_kernel::error::decline(OUT_OF_STEPS)),
-            Some(K::DeterministicTimeout)
-        ));
-        assert!(matches!(
-            stop(slean_kernel::error::decline(CANCELLED)),
-            Some(K::Interrupted)
-        ));
-        assert!(matches!(
-            stop(slean_kernel::error::decline(OUT_OF_STACK)),
-            Some(K::OutOfStack)
-        ));
-        assert!(matches!(
-            stop(slean_kernel::error::decline(PAST_REC_DEPTH)),
-            Some(K::DeepRecursion)
-        ));
-        assert!(matches!(
-            stop(slean_kernel::error::decline(OUT_OF_NUMBERS)),
-            Some(K::ExcessiveMemory)
-        ));
-        assert!(stop(slean_kernel::error::decline("unsupported")).is_none());
-        assert!(stop(slean_kernel::error::reject(OUT_OF_STACK)).is_none());
+        let at = |l| *limit_exception(l);
+        assert!(matches!(at(Limit::Steps), K::DeterministicTimeout));
+        assert!(matches!(at(Limit::Cancelled), K::Interrupted));
+        assert!(matches!(at(Limit::Memory), K::ExcessiveMemory));
+        assert!(matches!(at(Limit::Stack), K::OutOfStack));
+        assert!(matches!(at(Limit::RecDepth), K::DeepRecursion));
+        assert!(matches!(at(Limit::Numbers), K::ExcessiveMemory));
     }
 
     /// spec 014 FR78: Lean's numbers are decoded without loss. A name with a number of any size is

@@ -41,7 +41,7 @@ theorem sumTo_list (f : Nat → Nat) : ∀ (n : Nat) (m : List Nat), m.length = 
 
 theorem lendsTo_ok (h : ∀ s, s < p.objs.length → ObjOk H F W.rest α p s (p.get s)) {n l s}
     (hl : lendsTo p n l s = true) :
-    l < p.objs.length ∧ (Alive p l → Alive p s ∧ ∀ a, α s = .ptr a → ∃ b, α l = .ptr b ∧ Reach F b a) := by
+    l < p.objs.length ∧ (Alive p l → Alive p s ∧ ∀ a, α s = .ptr a → Kept H F W.rest α l a) := by
   induction n generalizing s with
   | zero => simp [lendsTo] at hl
   | succ n ih =>
@@ -58,9 +58,9 @@ theorem lendsTo_ok (h : ∀ s, s < p.objs.length → ObjOk H F W.rest α p s (p.
       refine ⟨h3, fun hal => ?_⟩
       obtain ⟨h5, h6⟩ := h4 hal
       refine ⟨.lent hk h5, fun a ha => ?_⟩
-      obtain ⟨b, hb, hr⟩ := h2 h5 a ha
-      obtain ⟨d, hd, hr'⟩ := h6 b hb
-      exact ⟨d, hd, hr'.trans hr⟩
+      rcases h2 h5 a ha with ⟨b, hb, hr⟩ | hp
+      · exact (h6 b hb).imp (fun ⟨d, hd, hr'⟩ => ⟨d, hd, hr'.trans hr⟩) fun hp => hp.reach hr
+      · exact .inr hp
 
 theorem valLe_ok (hm : m.length = q.objs.length) {w w' v} (h : valLe p m w w' = true)
     (himm : ∀ s, (p.get s).immediate = true → s < p.objs.length → ∃ n, α s = .imm n)
@@ -123,6 +123,7 @@ theorem entails_ok (h : Sat P H F top W [] α e p) (hq : entails p q m = true) :
     have := hobj t ht
     simp only [objLe, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq, beq_iff_eq,
       List.all_eq_true, Option.isNone_iff_eq_none] at this
+    replace this := this.1
     exact this
   have himm : ∀ s, (p.get s).immediate = true → s < p.objs.length → ∃ n, α s = .imm n := fun s h1 h2 => by
     obtain ⟨n, hn, _⟩ := (h.objs s h2).imm h1; exact ⟨n, hn⟩
@@ -132,7 +133,7 @@ theorem entails_ok (h : Sat P H F top W [] α e p) (hq : entails p q m = true) :
     induction ht with
     | @base t hb =>
       have htl := (Alive.base hb).lt
-      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := objs t htl
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, _⟩ := objs t htl
       refine .base ?_
       simp only [Obj.base, Bool.or_eq_true, decide_eq_true_eq] at hb ⊢
       rcases hb with ((hb | hb) | hb) | hb
@@ -149,7 +150,7 @@ theorem entails_ok (h : Sat P H F top W [] α e p) (hq : entails p q m = true) :
         · exact .inr h4
     | @lent t l hl hal ih =>
       have htl := (Alive.lent hl hal).lt
-      obtain ⟨_, h11⟩ := objs t htl
+      obtain ⟨⟨_, h11⟩, _⟩ := objs t htl
       have := h11 l hl
       rw [mt l hal.lt] at this
       exact ((lendsTo_ok h.objs (by simpa using this)).2 ih).1
@@ -158,24 +159,24 @@ theorem entails_ok (h : Sat P H F top W [] α e p) (hq : entails p q m = true) :
     have h1 := sum_le_sumTo (f := fun s => if α s = .ptr a then (p.get s).own else 0) hnd hlt
     rw [← sumTo_list _ _ _ hm] at h1
     refine Nat.le_trans (sumTo_le fun t ht => ?_) h1
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := objs t ht
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := objs t ht
     simp only; split
     · exact h1
     · exact Nat.le_refl _
-  refine ⟨fun a => held p α a - held q (fun t => α (m.getD t 0)) a, ?_, ?_, ?_, ?_, h.const, ?_⟩
+  refine ⟨fun a => held p α a - held q (fun t => α (m.getD t 0)) a, ?_, ?_, ?_, ?_, h.const.more _, ?_⟩
   · refine h.inv.congr fun a => ?_
     have := hheld a; dsimp only; omega
   · intro a c hc hne
-    refine (h.full a c hc hne).imp_right fun ⟨s, h1, h2⟩ => ?_
+    refine (h.full a c hc hne).imp (fun ⟨h1, h2⟩ => ⟨h1, fun t ht => h2 _ (mlt t ht)⟩) fun ⟨s, h1, h2⟩ => ?_
     rcases hopen s (h.opened_lt h1) with h3 | h3
-    · rw [h1] at h3; cases h3
+    · rw [h1] at h3; simp at h3
     · obtain ⟨t, ht⟩ := List.mem_iff_getElem?.1 h3
       have htl : t < q.objs.length := by
         rcases Nat.lt_or_ge t m.length with h4 | h4
         · omega
         · rw [List.getElem?_eq_none h4] at ht; cases ht
       have e : m.getD t 0 = s := by have := mt t htl; rw [ht] at this; exact (Option.some.inj this).symm
-      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, _⟩, h5⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := objs t htl
+      obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨_, _⟩, _⟩, _⟩, h5⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩, _⟩ := objs t htl
       exact ⟨t, by rw [h5, e]; exact h1, by rw [e]; exact h2⟩
   · intro x w' hx
     have := henv (x, w') (lookup_mem hx)
@@ -184,7 +185,7 @@ theorem entails_ok (h : Sat P H F top W [] α e p) (hq : entails p q m = true) :
     exact valLe_ok hm h2 himm (h.env x w h1)
   · intro t ht
     have ok := h.objs _ (mlt t ht)
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := objs t ht
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩, _⟩ := objs t ht
     have tagle : ∀ k, (q.get t).tag = some k → (p.get (m.getD t 0)).tag = some k := by
       intro k hk; rcases h8 with h8 | h8
       · rw [hk] at h8; cases h8
@@ -212,10 +213,10 @@ theorem entails_ok (h : Sat P H F top W [] α e p) (hq : entails p q m = true) :
         · omega
         · rw [List.getElem?_eq_none h14] at h12; cases h12
       rw [mt l hlq] at h12; cases h12
-      exact ⟨hlq, fun h14 => ((lendsTo_ok h.objs h13).2 (hal l h14)).2⟩
+      exact ⟨hlq, fun h14 a ha => (((lendsTo_ok h.objs h13).2 (hal l h14)).2 a ha).imp_right (·.mono fun b => Nat.le_add_right _ _)⟩
     · rw [h5] at h12
       rcases h6 with h6 | h6
-      · rw [h5, h12] at h6; cases h6
+      · rw [h5, h12] at h6; simp at h6
       · exact ⟨h6, by rw [h7]; exact (ok.opened h12).2⟩
     · refine ok.tag (hal t h12) ?_ k (tagle k hk)
       rcases h9 with (h9 | h9) | h9
@@ -235,7 +236,8 @@ theorem entails_ok (h : Sat P H F top W [] α e p) (hq : entails p q m = true) :
       | gone => simp [valLe] at h14
   · intro a ha
     obtain ⟨h1, h2, h3, h4, h5⟩ := h.priv a ha
-    exact ⟨h1, by show 0 < W.rest a + _; omega, h3, h4, fun t ht => h5 _ (mlt t ht)⟩
+    refine ⟨h1, by show 0 < W.rest a + _; omega, h3, h4, fun t ht e => ?_⟩
+    rw [(objs t ht).2]; exact h5 _ (mlt t ht) e
 
 theorem bindParams_ok {ps ws vs} (h : Sat P H F top W gv α e p) (hv : VRels H α p.objs.length ws vs) :
     Sat P H F top W gv α (bindAll e ps vs) (bindParams p ps ws) := by

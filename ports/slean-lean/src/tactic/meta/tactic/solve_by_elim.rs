@@ -616,7 +616,7 @@ pub fn apply_rules(
     solve_by_elim(m, cfg, lemmas, ctx.into_obj(), List::cons(g, List::nil()))
 }
 
-/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 // ---------------------------------------------------------------------------------------------
 // `mkAssumptionSet` (tactic-meta track, from tactics).
 

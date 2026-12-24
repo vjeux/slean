@@ -263,7 +263,6 @@ fn expose_attr_instance() -> TSyntax {
 /// `applyDerivingHandlers className typeNames setExpose`: the class's handlers in order until one
 /// applies, in a scope with `expose` added to its attributes when `setExpose`,
 /// `warn.exposeOnPrivate` off, and private instances when any type is private.
-
 pub fn apply_deriving_handlers(
     m: &mut lean_types::monad::CommandM<'_>,
     class_name: &Name,
@@ -392,7 +391,6 @@ pub fn apply_deriving_handlers(
 
 /// `view.applyHandlers declNames`: in a meta scope when every declaration is marked meta, at the
 /// view's reference, the handlers of the class the view names (`setExpose` from the view).
-
 pub fn apply_handlers(
     m: &mut lean_types::monad::CommandM<'_>,
     view: &DerivingClassView,

@@ -5,6 +5,7 @@
 use super::ConstName;
 use crate::core::rt::views::ExprExt;
 use crate::meta::imports::MetaResult;
+use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use crate::tactic::calls;
 use lean_obj::closure::Closure;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
@@ -141,18 +142,6 @@ fn nat_q(e: &Expr) -> Option<Nat> {
 
 fn int_q(e: &Expr) -> Option<Int> {
     crate::data::vocab::expr2::int_q(e.clone()).get().cloned()
-}
-
-/// `toExpr (i : Int)`.
-fn int_to_expr(i: &Int) -> Expr {
-    let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
-    Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).into_apply1(i.clone().into_obj()))
-}
-
-/// `toExpr (n : Nat)`.
-fn nat_to_expr(n: &Nat) -> Expr {
-    let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_NAT.get();
-    Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).into_apply1(n.clone().into_obj()))
 }
 
 /// `natCast? n`: `Expr.nat?`, also through `Nat.cast`.

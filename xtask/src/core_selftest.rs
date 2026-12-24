@@ -1,15 +1,30 @@
 //! The selftests of what only slean has, or only slean can check of itself: each `.lean` file of
-//! [`GATE_SELFTEST_DIRS`] is run with the slean toolchain's `lean --run` and must exit 0.
+//! [`DIRS`] is run with the slean toolchain's `lean --run` and must exit 0.
 
 use std::path::Path;
 use std::process::Command;
 
-/// The test directories the landing gate runs (spec 004 FR2), relative to the repository root.
-pub const GATE_SELFTEST_DIRS: &[&str] = &["ports/slean-lean/tests/elab/lean"];
+pub const USAGE: &str = "  selftests
+      What only slean has, or only slean can check of itself (spec 004 FR2): each file of ports/slean-lean/tests/elab/lean
+      run by the toolchain in target/ with `lean --run` ends well.
+";
 
-/// spec 004 FR2: every selftest with the gated toolchain's `lean`; the failures of
+/// `cargo xtask selftests`.
+pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    if let Some(a) = args.next() {
+        return Err(format!("unknown argument {a}\n{USAGE}"));
+    }
+    selftests(Path::new("target/slean-toolchain/bin/lean"))?;
+    println!("selftests: ok");
+    Ok(())
+}
+
+/// The directories of the tests that read one of slean's own files (spec 004 FR2), relative to the repository root.
+pub const DIRS: &[&str] = &["ports/slean-lean/tests/elab/lean"];
+
+/// spec 004 FR2: every selftest with the toolchain's `lean`; the failures of
 /// all directories together.
-pub fn gate_selftests(lean: &Path) -> Result<(), String> {
+fn selftests(lean: &Path) -> Result<(), String> {
     let root = crate::util::repo_root();
     let lean = if lean.is_absolute() {
         lean.to_path_buf()
@@ -23,10 +38,9 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
     }
     let sysroot = crate::util::lean_sysroot()?;
     let lean = lean.canonicalize().map_err(|e| e.to_string())?;
-    // Every directory's runs (file and environment), at once: each is its own process (spec 004
-    // FR2: the gate within 5 minutes; one after another they took 114 s).
+    // Every directory's runs (file and environment), at once: each is its own process (one after another they took 114 s).
     let mut jobs: Vec<(std::path::PathBuf, std::path::PathBuf)> = vec![];
-    for d in GATE_SELFTEST_DIRS {
+    for d in DIRS {
         let dir = root.join(d);
         if !dir.is_dir() {
             continue;
@@ -99,9 +113,9 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
     }
     if failed.is_empty() {
         println!(
-            "landing gate: selftests passed ({} runs; {})",
+            "selftests passed ({} runs; {})",
             jobs.len(),
-            GATE_SELFTEST_DIRS.join(", ")
+            DIRS.join(", ")
         );
         Ok(())
     } else {
@@ -110,15 +124,15 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod gate_tests {
-    /// spec 004 FR2: the landing gate's selftest directories exist in the checkout (positive
+mod tests {
+    /// spec 004 FR2: the selftests' directories exist in the checkout (positive
     /// control: a missing toolchain fails instead of passing).
     #[test]
-    fn the_gate_runs_every_selftest_directory() {
+    fn every_selftest_directory_is_there() {
         let root = crate::util::repo_root();
-        for d in super::GATE_SELFTEST_DIRS {
+        for d in super::DIRS {
             assert!(root.join(d).is_dir(), "{d}");
         }
-        assert!(super::gate_selftests(std::path::Path::new("/nonexistent/lean")).is_err());
+        assert!(super::selftests(std::path::Path::new("/nonexistent/lean")).is_err());
     }
 }

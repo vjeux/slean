@@ -4,9 +4,10 @@
 use slean_term::decl::*;
 use slean_term::*;
 
+use super::eval::Reads;
 use super::value::*;
 use super::{Stranger, Vk};
-use crate::error::{R, reject};
+use crate::error::{Detail, Kind, R, reject};
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// A use of constant `c` at levels `ls` in a term: declared before the declaration, with
@@ -96,32 +97,26 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(t)
     }
 
-    /// `ensure_sort_core`: the level of a type.
-    pub(super) fn ensure_sort(&mut self, t: V) -> R<LevelId> {
+    /// `ensure_sort_core`: the level of a type; `None` for what is not one, which the caller names in its
+    /// exception ([`Vk::type_expected`]).
+    pub(super) fn ensure_sort(&mut self, t: V) -> R<Option<LevelId>> {
         let n = self.node(t);
         if n.tag == Tag::Sort {
-            return Ok(LevelId(n.a));
+            return Ok(Some(LevelId(n.a)));
         }
         let w = self.whnf(t)?;
         let n = self.node(w);
-        if n.tag == Tag::Sort {
-            Ok(LevelId(n.a))
-        } else {
-            reject("type expected")
-        }
+        Ok((n.tag == Tag::Sort).then_some(LevelId(n.a)))
     }
 
-    /// `ensure_pi_core`: a `Pi` value.
-    pub(super) fn ensure_pi(&mut self, t: V) -> R<V> {
+    /// `ensure_pi_core`: a `Pi` value; `None` for the type of what is not a function, whose application the
+    /// caller names in its exception ([`Vk::fun_expected`]).
+    pub(super) fn ensure_pi(&mut self, t: V) -> R<Option<V>> {
         if matches!(self.tag(t), Tag::Pi | Tag::PiTyped) {
-            return Ok(t);
+            return Ok(Some(t));
         }
         let w = self.whnf(t)?;
-        if matches!(self.tag(w), Tag::Pi | Tag::PiTyped) {
-            Ok(w)
-        } else {
-            reject("function expected")
-        }
+        Ok(matches!(self.tag(w), Tag::Pi | Tag::PiTyped).then_some(w))
     }
 
     /// Whether the type `t` is a proposition. Its type must reduce to a sort (lean4 PR
@@ -129,9 +124,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn is_prop(&mut self, t: V) -> R<bool> {
         let s = self.type_of(t)?;
         // `ensure_sort(infer_type(e))`: Lean's `typeExpected` names the inferred type.
-        let l = match self.ensure_sort(s) {
-            Ok(l) => l,
-            Err(err) => return self.type_expected_value(err, s),
+        let Some(l) = self.ensure_sort(s)? else {
+            return self.type_expected(s);
         };
         Ok(crate::level::LevelOps::normalizes_to_zero(&self.st, l))
     }
@@ -177,9 +171,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let t = self.type_of(V::of_field(n.a))?;
                 let args = self.args(v);
                 // `infer_app` (inferring only): Lean's `funExpected` names the application.
-                match self.inst_args(t, &args) {
-                    Ok(t) => t,
-                    Err(err) => return self.fun_expected_value(err, v),
+                match self.inst_args(t, &args)? {
+                    Some(t) => t,
+                    None => return self.fun_expected(v),
                 }
             }
         };
@@ -190,12 +184,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// The function type `ft` instantiated with the values `xs`, one after another (the type
     /// of an application from the type of its head). Pi closures are walked as chains of Pi
     /// terms, as in `infer_app`: only the type after the last argument is made a value, and
-    /// no domain is evaluated.
+    /// no domain is evaluated. `None` when one of them is given to what is not a function.
     #[allow(clippy::indexing_slicing)] // `i` runs below the arguments' length
-    fn inst_args(&mut self, mut ft: V, xs: &[V]) -> R<V> {
+    fn inst_args(&mut self, mut ft: V, xs: &[V]) -> R<Option<V>> {
         let mut i = 0;
         while i < xs.len() {
-            let p = self.ensure_pi(ft)?;
+            let Some(p) = self.ensure_pi(ft)? else {
+                return Ok(None);
+            };
             let pn = self.node(p);
             if pn.tag != Tag::Pi {
                 // The type of a lambda: the arguments in its variables' places.
@@ -219,10 +215,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             loop {
                 let body = self.ex(t).binder_body();
                 let bn = self.ex(body);
-                let x = if self.reads_binder(body, &bn) {
-                    xs[i]
-                } else {
-                    self.w.unread
+                let x = match self.reads_binder_quickly(body, &bn) {
+                    Reads::No => self.w.unread,
+                    Reads::Yes | Reads::Maybe => xs[i],
                 };
                 tenv = self.push(tenv, x)?;
                 i += 1;
@@ -234,7 +229,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 break;
             }
         }
-        Ok(ft)
+        Ok(Some(ft))
     }
 
     /// The type of the projection `v`, whose structure has type `xt` (Lean's `infer_proj`).
@@ -343,8 +338,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Lean's `invalidProj` of the projection `v`.
     #[cold]
     fn invalid_proj<T>(&mut self, v: V) -> R<T> {
-        self.query_reject("invalid projection", |k, rb| {
-            Ok(crate::error::Detail::InvalidProj(k.term_of(v, rb)?))
+        self.reject_as(Kind::InvalidProj, |k, rb| {
+            Ok(Detail::InvalidProj(k.term_of(v, rb)?))
         })
     }
 }

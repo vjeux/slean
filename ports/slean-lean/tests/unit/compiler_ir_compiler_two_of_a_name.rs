@@ -56,8 +56,9 @@ fn every_function_that_the_compiler_made_has_a_name_of_its_own() {
         assert!(constants.contains(&of.key_hash()), "{f:?} is for {of:?}");
         functions += 1;
     }
+    // (A module's data lists the functions that it exports, from Lean v4.37.0 on, and no longer all.)
     assert!(
-        constants.len() > 200_000 && functions > 300_000,
+        constants.len() > 200_000 && functions > 60_000,
         "{} {functions}",
         constants.len()
     );

@@ -223,7 +223,10 @@ pub(crate) fn with_test_checker<R>(f: impl FnOnce(&mut Checker<'_, TestCtx>) -> 
     let mut st = ex.store.local();
     let prefix = st.mk_name_from_dotted("_uniq");
     let mut mctx = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
-    mctx.ngen = NameGen { prefix, idx: 1 };
+    mctx.ngen = NameGen {
+        prefix,
+        idx: 1u64.into(),
+    };
     let ctx = TestCtx {
         mctx,
         cfg: Config {

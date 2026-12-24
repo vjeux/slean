@@ -2,8 +2,7 @@
 //! per area, as Lean's source tree is one package. Each module names the Lean files it ports.
 
 #![forbid(unsafe_code)]
-// The ports keep Lean's Greek binder names (`α`, `σs`: `Std.Do`'s in `tactic_do`); these lints
-// are crate-level only.
+// (variables named as Lean names them, in Greek)
 #![allow(mixed_script_confusables, confusable_idents, uncommon_codepoints)]
 
 // `name!("Nat.add")` (spec 002 FR44), without an import.

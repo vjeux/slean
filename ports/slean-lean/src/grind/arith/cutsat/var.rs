@@ -14,6 +14,7 @@ use crate::grind::handles::{Res, instantiate_mvars, meta, report_issue, trace};
 use crate::grind::meta_calls::infer_type;
 use crate::grind::meta_calls::is_def_eq;
 use crate::m;
+use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
@@ -57,18 +58,16 @@ fn is_nonlinear_term(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     let e = inst_if_mvar_app(m, e);
     let (head, args) = spine(&e);
     if let Some([_, _, _, i, _, _]) = app_of(&head, &args, HMUL.get(), 6) {
-        return crate::meta::inst_testers::exports::int_s_is_inst_h_mul_int(m, i.clone());
+        return Ok(inst_testers::is_inst(m, &inst_testers::int::HMUL, i));
     }
     if let Some([_, _, _, i, _, b]) = app_of(&head, &args, HDIV.get(), 6) {
-        return Ok(!is_int_value(m, b)?
-            && crate::meta::inst_testers::exports::int_s_is_inst_h_div_int(m, i.clone())?);
+        return Ok(!is_int_value(m, b)? && inst_testers::is_inst(m, &inst_testers::int::HDIV, i));
     }
     if let Some([_, _, _, i, _, b]) = app_of(&head, &args, HMOD.get(), 6) {
-        return Ok(!is_int_value(m, b)?
-            && crate::meta::inst_testers::exports::int_s_is_inst_h_mod_int(m, i.clone())?);
+        return Ok(!is_int_value(m, b)? && inst_testers::is_inst(m, &inst_testers::int::HMOD, i));
     }
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HPOW.get(), 6) {
-        if !crate::meta::inst_testers::exports::int_s_is_inst_h_pow_int(m, i.clone())? {
+        if !inst_testers::is_inst(m, &inst_testers::int::HPOW, i) {
             return Ok(false);
         }
         return Ok(!is_int_value(m, a)? || !is_int_value(m, b)?);
@@ -140,7 +139,7 @@ fn register_go(g: &mut GoalM<'_>, e: &Expr, x: &Nat) -> Res<()> {
     let ei = inst_if_mvar_app(meta(g), e);
     let (head, args) = spine(&ei);
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HMUL.get(), 6) {
-        if crate::meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(g), i.clone())? {
+        if inst_testers::is_inst(meta(g), &inst_testers::int::HMUL, i) {
             register_go(g, a, x)?;
             return register_go(g, b, x);
         }
@@ -243,7 +242,7 @@ fn add(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Expr, Expr)>> {
     let Some([_, _, _, inst, a, b]) = app_of(&head, &args, HADD.get(), 6) else {
         return Ok(None);
     };
-    if !crate::meta::inst_testers::exports::int_s_is_inst_h_add_int(meta(g), inst.clone())? {
+    if !inst_testers::is_inst(meta(g), &inst_testers::int::HADD, inst) {
         if report {
             report_issue(g, non_standard(e))?;
         }
@@ -272,7 +271,7 @@ fn mul(g: &mut GoalM<'_>, e: &Expr, report: bool) -> Res<Option<(Int, Expr)>> {
     let Some([_, _, _, inst, a, b]) = app_of(&head, &args, HMUL.get(), 6) else {
         return Ok(None);
     };
-    if !crate::meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(g), inst.clone())? {
+    if !inst_testers::is_inst(meta(g), &inst_testers::int::HMUL, inst) {
         if report {
             report_issue(g, non_standard(e))?;
         }
@@ -342,23 +341,22 @@ pub fn to_poly(g: &mut GoalM<'_>, e: Expr) -> Res<Poly> {
 /// `isLinearArith e` (private): `toLinearExpr` decomposes `e` (a numeral, `-a`, `a + b`, `a - b`,
 /// or `k * a` / `a * k` for a numeral `k`).
 fn is_linear_arith(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-    use crate::meta::inst_testers::exports as t;
     let ei = inst_if_mvar_app(meta(g), e);
     let (head, args) = spine(&ei);
     if app_of(&head, &args, OF_NAT.get(), 3).is_some() {
         return is_int_value(meta(g), e);
     }
     if let Some([_, i, _]) = app_of(&head, &args, NEG.get(), 3) {
-        return t::int_s_is_inst_neg_int(meta(g), i.clone());
+        return Ok(inst_testers::is_inst(meta(g), &inst_testers::int::NEG, i));
     }
     if let Some([_, _, _, i, _, _]) = app_of(&head, &args, HADD.get(), 6) {
-        return t::int_s_is_inst_h_add_int(meta(g), i.clone());
+        return Ok(inst_testers::is_inst(meta(g), &inst_testers::int::HADD, i));
     }
     if let Some([_, _, _, i, _, _]) = app_of(&head, &args, HSUB.get(), 6) {
-        return t::int_s_is_inst_h_sub_int(meta(g), i.clone());
+        return Ok(inst_testers::is_inst(meta(g), &inst_testers::int::HSUB, i));
     }
     if let Some([_, _, _, i, a, b]) = app_of(&head, &args, HMUL.get(), 6) {
-        if !t::int_s_is_inst_h_mul_int(meta(g), i.clone())? {
+        if !inst_testers::is_inst(meta(g), &inst_testers::int::HMUL, i) {
             return Ok(false);
         }
         return Ok(is_int_value(meta(g), a)? || is_int_value(meta(g), b)?);

@@ -1,7 +1,5 @@
-//! spec 031 FR85, FR124, spec 035 FR33: processes that start with part of the `Lean` package's module
-//! initializers deferred until first needed: the language server's watchdog (`lean --server`), and
-//! programs linked against slean's `libleanshared` (spec 035 FR10), whose own imports' initializers
-//! run as Lean's generated `main` runs them while the rest of `Lean` waits.
+//! spec 031 FR85, FR124: the language server's watchdog (`lean --server`) starts with part of the `Lean`
+//! package's module initializers deferred until first needed.
 //!
 //! The watchdog answers `initialize`, takes `initialized`, and on `shutdown` and `exit` ends,
 //! with nothing of the frontend (the parsers, elaborators, tactics, simprocs and linters, whose
@@ -65,20 +63,6 @@ fn independent(module: &str) -> bool {
 
 /// Whether initializers were deferred at start-up, which [`ensure_frontend`] then runs.
 static DEFERRED: AtomicBool = AtomicBool::new(false);
-
-/// spec 035 FR33: a program linked against slean's `libleanshared` (from its library setup, which
-/// `lean_initialize` runs first): `lean_initialize` initializes the runtime, `Init`, `Std` and the
-/// core the runtime calls, and the program's own initializer then its imports, as stock Lean's
-/// generated `main` does; the rest of `Lean` (the builtin parsers, elaborators, tactics and
-/// attributes of modules the program does not import) initializes when the program first makes an
-/// environment, reads the options' declarations, or reads a global one of those modules sets.
-pub fn defer_for_program() {
-    DEFERRED.store(true, Ordering::SeqCst);
-    slean_rt::startup::defer_lean_package();
-    slean_leanobj::port::set_frontend_hook(ensure_frontend);
-    lean_obj::ffi::set_unset_hook(ensure_frontend);
-    slean_leanobj::port::set_environment_hook(ensure_frontend);
-}
 
 /// The packages initialized for the watchdog (`slean_rt::startup::set_initializer`): the runtime,
 /// `Init`, `Std` and the core the runtime calls, [`ROOTS`], the shell's and the watchdog's own

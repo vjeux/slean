@@ -93,7 +93,7 @@ struct Memo {
     deferred_names: HashMap<u32, bool>,
     /// Keeps the process-wide [`SharedMemo`] alive in [`SHARED_MEMOS`] while this memo is open;
     /// dropped automatically on [`release_open`].
-    shared_owner: Option<Arc<SharedMemo>>,
+    _shared_owner: Option<Arc<SharedMemo>>,
 }
 
 impl Memo {
@@ -836,7 +836,7 @@ impl SharedMemo {
             exprs: Table::Shared(self.exprs.clone()),
             values: Table::Shared(self.values.clone()),
             consts: Table::Shared(self.consts.clone()),
-            shared_owner: Some(self.clone()),
+            _shared_owner: Some(self.clone()),
             ..Memo::default()
         }
     }
@@ -1251,10 +1251,11 @@ pub fn is_package_pack(path: &Path) -> bool {
 /// spec 017 FR54: the modules that the search-path directory `dir` has in packages' packs, each as the path of its
 /// `.olean` under `dir` without the extension (what `findAllWithExt` lists them as).
 pub fn package_modules(dir: &Path) -> Result<Vec<String>, IoError> {
+    let view = &crate::env::fs_view::Import;
     let mut out = Vec::new();
-    for here in packages(&crate::env::fs_view::Import, dir) {
+    for here in packages(view, dir) {
         let here = here.map_err(unread_package)?;
-        let modules = here.modules().map_err(|e| fail(&here.path, &e))?;
+        let modules = here.modules(view).map_err(|e| fail(&here.path, &e))?;
         out.extend(modules.iter().map(|m| slean_base::modname::stem(m)));
     }
     Ok(out)

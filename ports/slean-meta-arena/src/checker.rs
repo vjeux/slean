@@ -14,6 +14,7 @@ use slean_base::number::Natural;
 use slean_term::decl::*;
 use slean_term::*;
 
+use crate::Vars;
 use crate::ctx::{FOREIGN_FVAR, ReduceCtx, UnkeyedReads};
 use crate::decline;
 use crate::error::R;
@@ -658,14 +659,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// A fresh free variable.
     pub fn mk_local_decl(&mut self, name: NameId, ty: ExprId, bi: BinderInfo) -> ExprId {
-        let id = self.lctx.len() as u32;
+        let x = Vars::Own.nth(self.lctx.len());
         self.lctx.push(LocalDecl {
             name,
             ty,
             value: None,
             bi,
         });
-        self.st.mk_fvar(FVarId(id))
+        self.st.mk_fvar(x)
     }
 
     /// The variable of a `let` (`nondep = false`) or a `have` (`nondep = true`) binder. A
@@ -687,14 +688,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// A fresh `let` variable.
     pub fn mk_let_decl(&mut self, name: NameId, ty: ExprId, value: ExprId) -> ExprId {
-        let id = self.lctx.len() as u32;
+        let x = Vars::Own.nth(self.lctx.len());
         self.lctx.push(LocalDecl {
             name,
             ty,
             value: Some(value),
             bi: BinderInfo::Default,
         });
-        self.st.mk_fvar(FVarId(id))
+        self.st.mk_fvar(x)
     }
 
     /// `e` with the free variables `fvars` replaced by loose bound variables, the last one

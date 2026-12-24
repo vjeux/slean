@@ -5,6 +5,7 @@
 //! ([`runs_nothing`]).
 
 use crate::abi;
+use crate::c_fn::CFn;
 use crate::code::{Code, FnId, name_of};
 use crate::interp::Env;
 use crate::jit::ops;
@@ -130,8 +131,8 @@ fn of_library(name: &str) -> *mut c_void {
 /// Where a C function is ([`c_function`]).
 #[derive(Clone, Copy, Debug)]
 pub enum At {
-    /// An inline one of `lean.h`, which slean's compiler writes itself ([`ops::has_inline`]).
-    Inline,
+    /// An inline one of `lean.h`, for which slean's compiler has machine code.
+    Inline(CFn),
     Here(*mut c_void),
 }
 
@@ -139,8 +140,8 @@ pub enum At {
 /// ([`Signature::c_function`]), and for one that this process has none of that name of.
 pub fn c_function(d: &Signature, names: Option<Owner>) -> Option<(&str, At)> {
     let symbol = d.c_function()?;
-    if ops::has_inline(symbol) {
-        return Some((symbol, At::Inline));
+    if let Some(f) = d.c_fn().filter(|f| ops::has_machine_code(*f)) {
+        return Some((symbol, At::Inline(f)));
     }
     let p = match names {
         Some(Owner::Library) => of_library(symbol),
@@ -242,7 +243,7 @@ fn look_for(env: &dyn Env, code: &Code) -> (Native, String) {
         // one of a loaded library is `code`'s by that name alone only where the library has its boxed version too, or
         // its definition is not here to run instead.
         Some(object) => {
-            let symbol = |sym: &str| object.as_ref().map_or(none, |o| o.symbol(sym));
+            let symbol = |sym: &str| object.as_ref().map_or(none, |o| o.code(sym));
             let (stem, boxed) = env.native_names(&code.name, code.has_boxed);
             let boxed = boxed.as_deref().map_or(none, symbol);
             let is_program = || object.as_ref().is_some_and(|o| o.is_program());

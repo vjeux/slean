@@ -12,7 +12,7 @@ name: release-gate
 #   file that slean leaves (`own-files`). They shared a job until
 #   Dec 23, when that job lost its runner 55 minutes in and its log with it, so nobody could say
 #   which check it was in;
-# - 1/4 .. 4/4: Lean's tests (`oracle lean-tests --landing-gate --full-corpus`, a quarter each:
+# - 1/4 .. 4/4: Lean's tests (`oracle lean-tests --strict`, a quarter each:
 #   about 7.4 CPU-hours in all, over 2.5 hours on one runner), each passing or declining for a
 #   standing or documented reason.
 # The verdict job joins their verdicts into slean-gate-<tag>.json, the artifact `release publish

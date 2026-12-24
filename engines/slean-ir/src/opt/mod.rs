@@ -5,11 +5,14 @@
 //! - [`rc_opt`]: `isShared` constant folding after an `inc`, and reference counts that cancel within
 //!   a function.
 
+pub mod judged;
+pub mod loops;
 pub mod own;
 pub mod rc_opt;
 pub mod reuse;
 
 use crate::code::{FxMap, FxSet};
+use judged::Judged;
 use std::sync::Arc;
 
 use crate::code::{Code, FnId, name_of};
@@ -26,11 +29,11 @@ use crate::types::{
 /// `<f>._slean_spec_<i>.<closure>`, spec 046 FR7) in front of `base`'s.
 pub struct OverlayEnv {
     base: Arc<dyn JitEnv>,
-    extra: FxMap<Name, Arc<Decl>>,
+    extra: FxMap<Name, Judged>,
 }
 
 impl OverlayEnv {
-    pub fn new(base: Arc<dyn JitEnv>, extra: FxMap<Name, Arc<Decl>>) -> Self {
+    pub fn new(base: Arc<dyn JitEnv>, extra: FxMap<Name, Judged>) -> Self {
         Self { base, extra }
     }
 }
@@ -99,20 +102,16 @@ impl JitEnv for OverlayEnv {
 
     fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         if let Some(d) = self.extra.get(f) {
-            return Some(d.clone());
+            return Some(d.decl().clone());
         }
         self.base.body(f)
     }
 
     fn signature(&self, f: &Name) -> Option<Signature> {
         if let Some(d) = self.extra.get(f) {
-            return Some(Signature::new(d.clone(), |_| false));
+            return Some(Signature::new(d.decl().clone(), |_| false));
         }
         self.base.signature(f)
-    }
-
-    fn constructors(&self, t: &Name) -> Option<usize> {
-        self.base.constructors(t)
     }
 }
 

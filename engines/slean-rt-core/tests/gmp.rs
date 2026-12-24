@@ -3,8 +3,9 @@
 #![cfg(feature = "abi")]
 
 use core::ffi::{c_int, c_void};
+use slean_rt_core::lean::mpz_limbs;
 use slean_rt_core::lean::*;
-use slean_rt_core::nat::{lean_alloc_mpz, lean_extract_mpz_value, mpz_is_neg, mpz_limbs};
+use slean_rt_core::nat::{lean_alloc_mpz, lean_extract_mpz_value, mpz_is_neg};
 
 /// GMP's `__mpz_struct`.
 #[repr(C)]

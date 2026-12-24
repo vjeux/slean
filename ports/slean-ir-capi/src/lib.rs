@@ -27,7 +27,8 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::prelude::*;
 use slean_ir::abi::{self, Obj};
 use slean_ir::code::{
-    ALONE, ByAddr, ByImports, Code, FnId, FxMap, HERE, Meaning, SeenModule, World, intern, name_of,
+    ALONE, ByAddr, ByImports, Code, FnId, FxMap, HERE, Meaning, ReadFrom, SeenModule, World,
+    intern, name_of,
 };
 use slean_ir::decode::{Decoder, LiveObj};
 use slean_ir::fileenv::OnDisk;
@@ -330,14 +331,15 @@ type ReadModule<'a> = (
 );
 
 /// spec 015 FR73: for each module (`None`: one the environment lacks a part of), its version and the
-/// modules it imports. Its version is where its data and its IR declarations were read from: the
-/// number given to the content of a pack ([`slean_lean::env::pack_read::pack_numbers`]: odd here, as
-/// no address is), else the address of the persistent object itself. `None`, and no imports, when
-/// either is not known.
+/// modules it imports. Its version is where its data and its IR declarations were read from: a pack, by
+/// the number given to its content ([`slean_lean::env::pack_read::pack_numbers`]), else the persistent
+/// object itself. `None`, and no imports, when either is not known.
 ///
 /// Every thread's first lookups in the environment of a new import come here, beside imports that
 /// add to the tables read: no lock is held while another is taken.
-fn seen_versions(modules: &[Option<ReadModule<'_>>]) -> Vec<(Option<(usize, usize)>, Arc<[FnId]>)> {
+fn seen_versions(
+    modules: &[Option<ReadModule<'_>>],
+) -> Vec<(Option<(ReadFrom, ReadFrom)>, Arc<[FnId]>)> {
     use lean_types::lean::environment::ModuleDataApi as _;
     use lean_types::lean::setup::ImportApi as _;
     // What a module's data lists as its imports, by the data's address.
@@ -350,16 +352,17 @@ fn seen_versions(modules: &[Option<ReadModule<'_>>]) -> Vec<(Option<(usize, usiz
         .collect();
     let packs = slean_lean::env::pack_read::pack_numbers(&objects);
     let mut read_from = objects.iter().zip(packs).map(|(o, pack)| match pack {
-        Some(n) => Some((n as usize) << 1 | 1),
-        None => is_persistent(o).then(|| o.addr()),
+        Some(n) => Some(ReadFrom::Pack(n)),
+        None => is_persistent(o).then(|| ReadFrom::Object(o.addr())),
     });
-    let versions: Vec<Option<(usize, usize)>> = modules
+    let versions: Vec<Option<(ReadFrom, ReadFrom)>> = modules
         .iter()
         .map(|m| {
             let (_, decls) = m.as_ref()?;
             let (data, ir) = (read_from.next()?, read_from.next()?);
             // (an array of no declarations made by the import)
-            Some((data?, ir.or_else(|| decls.is_empty().then_some(0))?))
+            let none = || decls.is_empty().then_some(ReadFrom::Nowhere);
+            Some((data?, ir.or_else(none)?))
         })
         .collect();
     let known: Vec<Option<Arc<[FnId]>>> = {
@@ -795,7 +798,8 @@ impl<O: Objects> Modules for LeanEnv<O> {
     fn has_boxed(&self, m: u32, f: &Name) -> Result<bool, String> {
         use slean_ir::types::{Callable as _, has_boxed_version};
         let d = self.find_decl_at(intern(f), false, Some(u64::from(m)));
-        let d = d.and_then(|d| decoded_decl(d.as_obj()));
+        let leans = self.imports().leans[m as usize];
+        let d = d.and_then(|d| decoded_decl(d.as_obj(), leans));
         Ok(d.is_some_and(|d| has_boxed_version(d.params(), d.result_type(), d.ext())))
     }
 
@@ -1039,17 +1043,16 @@ impl<O: Objects> LeanEnv<O> {
 
     fn names_misbound(&self) -> Option<slean_ir::code::FxSet<String>> {
         let mut misbound = slean_ir::code::FxSet::default();
-        let files = abi::native_files();
-        for file in &files {
-            let calls = match slean_ir::jit::shim::undefined_symbols(file) {
-                Ok(calls) => calls,
-                Err(e) => {
-                    slean_base::logln!(
-                        "native-names",
-                        "{e}: nothing says what that library calls, so every function runs by its definition"
-                    );
-                    return None;
-                }
+        let libraries = abi::Object::libraries();
+        for library in &libraries {
+            let file = library.file();
+            let Some(calls) = library.takes() else {
+                slean_base::logln!(
+                    "native-names",
+                    "{}: nothing says what that library calls, so every function runs by its definition",
+                    file.display()
+                );
+                return None;
             };
             for c in calls {
                 let is_exported = || self.exports().all.contains_key(&c);
@@ -1057,11 +1060,9 @@ impl<O: Objects> LeanEnv<O> {
                     continue;
                 }
                 let got = abi::lookup_symbol(&c);
-                let is_other = |other: &std::path::PathBuf| {
-                    abi::Object::library(other, &c).is_some_and(|o| {
-                        let its = o.symbol(&c);
-                        !its.is_null() && its != got
-                    })
+                let is_other = |other: &abi::Object| {
+                    let its = other.symbol(&c);
+                    !its.is_null() && its != got
                 };
                 let is_its = |m: ImportedModule| {
                     let object = self.objects_of(&m).first;
@@ -1069,7 +1070,7 @@ impl<O: Objects> LeanEnv<O> {
                 };
                 let is_right = !got.is_null()
                     && self.declares_symbol(&c).is_none_or(is_its)
-                    && !files.iter().any(is_other);
+                    && !libraries.iter().any(is_other);
                 if !is_right {
                     slean_base::logln!(
                         "native-names",
@@ -1150,7 +1151,9 @@ impl<O: Objects> LeanEnv<O> {
             match &*d {
                 Decl::Fdecl { body, .. } => body.callees(&mut used),
                 // (C code of its own, or a function of a module read without its definitions)
-                Decl::Extern { .. } if d.names_in_c().is_none() => return true,
+                Decl::Extern { .. } if d.names_in_c().is_none() || !self.is_extern(&g) => {
+                    return true;
+                }
                 Decl::Extern { .. } => {}
             }
             // (`g._boxed` is `g`'s boxed version, or a function that has that name of its own)
@@ -1191,9 +1194,22 @@ impl<O: Objects> LeanEnv<O> {
         [c, boxed].iter().any(is_shared) || self.has_two(f)
     }
 
+    /// Whether `f` is an `@[extern]`, by that attribute. Its declaration doesn't say: a module of the module system has
+    /// `.extern` in its `.olean` for a definition too, whose body is in its `.ir`, with the name that it's exported
+    /// under where an extern has that of its C function (`declMapExt`'s `exportEntriesFnEx?`). Anyone chooses that name.
+    fn is_extern(&self, f: &Name) -> bool {
+        slean_lean::compiler_ir::compiler::extern_attr::is_extern(
+            self.env().clone(),
+            name_obj(intern(f)),
+        )
+    }
+
     /// The declaration of `f`, decoded.
     fn decoded(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
-        decoded_decl(self.find_decl(intern(f), false)?.as_obj())
+        decoded_decl(
+            self.find_decl(intern(f), false)?.as_obj(),
+            self.gives(Owner::Library, f),
+        )
     }
 
     /// This environment holding its own references, for this thread ([`Owned`]).
@@ -1863,9 +1879,10 @@ impl<O: Objects> Env for LeanEnv<O> {
         };
         // An extern's wrapper, as Lean finds it: a file may declare one of the library's again.
         let wrapped = || {
-            use slean_ir::types::Callable as _;
+            use slean_ir::{jit::c_extern_entry, types::Callable as _};
             let d = self.decoded(f);
-            d.is_some_and(|d| d.ext().and_then(slean_ir::jit::c_extern_entry).is_some())
+            let names_c = d.is_some_and(|d| d.ext().and_then(c_extern_entry).is_some());
+            names_c && self.is_extern(f)
         };
         let is_signature = matches!(kind, Kind::Signature | Kind::Variable);
         if object.is_none() && is_signature && wrapped() {
@@ -2098,6 +2115,8 @@ impl<O: Objects> Env for LeanEnv<O> {
         self.gives(Owner::Library, f)
     }
 
+    // (an `Arc` because `Env` has it: the environments that threads share are others)
+    #[allow(clippy::arc_with_non_send_sync)]
     fn owned(&self) -> Option<Arc<dyn Env>> {
         Some(Arc::new(self.owned_copy()))
     }
@@ -2132,12 +2151,13 @@ impl LeanEnv<SharedObjs> {
         if self.imported_module(f).is_none() && !self.is_checked() {
             return None;
         }
-        let d = self.find_decl(intern(f), false).or_else(|| {
-            // (the boxed version of a function, which has no name of its own among the imports)
-            let m = self.module_with(f, None)?;
-            self.find_decl_at(intern(f), false, Some(m.idx))
-        })?;
-        decoded_decl(d.as_obj())
+        if let Some(d) = self.find_decl(intern(f), false) {
+            return decoded_decl(d.as_obj(), self.gives(Owner::Library, f));
+        }
+        // (the boxed version of a function, which has no name of its own among the imports)
+        let m = self.module_with(f, None)?;
+        let d = self.find_decl_at(intern(f), false, Some(m.idx))?;
+        decoded_decl(d.as_obj(), self.is_leans(&m))
     }
 }
 
@@ -2202,21 +2222,23 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
 }
 
 /// The IR declaration of a `Decl` object, decoded (cached for persistent, imported objects, until
-/// their regions are released: [`ByAddr`]).
-fn decoded_decl(d: &LObj) -> Option<Arc<slean_ir::types::Decl>> {
+/// their regions are released: [`ByAddr`]), as stock Lean runs it, whose own library's `leans` says that it is.
+fn decoded_decl(d: &LObj, leans: bool) -> Option<Arc<slean_ir::types::Decl>> {
     static CACHE: OnceLock<RwLock<ByAddr<Arc<slean_ir::types::Decl>>>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let persistent = is_persistent(d);
     if persistent && let Some(x) = cache.read().unwrap().get(d.addr()) {
         return Some(x.clone());
     }
-    let decl = Arc::new(Decoder::new().decl(LiveObj(raw(d)), None).ok()?);
+    let decl = Decoder::new().decl(LiveObj(raw(d)), None).ok()?;
+    let decl = Arc::new(slean_ir::packobj::as_run(decl, leans));
     if persistent {
         cache.write().unwrap().insert(d.addr(), decl.clone());
     }
     Some(decl)
 }
 
+#[allow(clippy::arc_with_non_send_sync)] // (as [`Env::owned`])
 fn make_lean_env(env: Obj, opts: Obj) -> Arc<dyn Env> {
     // SAFETY: objects of a stub closure's invocation or of a C entry point's arguments, which
     // outlive the interpreter using this environment.
@@ -2239,12 +2261,6 @@ fn init() {
 /// or a native object's (spec 015 FR65), surely lacks a symbol (lean-obj's `dynsym`).
 pub fn install() {
     interp::set_lean_env_factory_init(init);
-    abi::set_own_symbols_lack(|name| {
-        lean_obj::dynsym::has_table() && lean_obj::dynsym::lookup(name.as_bytes()).is_none()
-    });
-    abi::set_native_symbols_lack(|object, name| {
-        lean_obj::dynsym::object_lacks(object, name.as_bytes()) == Some(true)
-    });
     slean_ir::code::set_regions_generation(slean_rt::containers::regions::generation);
     // spec 010 FR24: an idle worker releases its cached interpreter and the environment it holds
     slean_rt::task::on_worker_idle(slean_ir::interp::release_thread_interpreter);
@@ -2651,7 +2667,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 11] {
+pub fn entry_points() -> [*const (); 10] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
@@ -2663,7 +2679,6 @@ pub fn entry_points() -> [*const (); 11] {
         slean_library_has as *const (),
         // Called by object code only.
         slean_ir::interp::slean_ir_throw as *const (),
-        slean_ir::interp::slean_ir_rt_stack_escape as *const (),
         slean_ir::interp::slean_ir_add_heartbeats as *const (),
     ]
 }

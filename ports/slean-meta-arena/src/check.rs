@@ -83,15 +83,6 @@ pub fn check_proj<M: MetaForm>(m: &mut M, proj: M::Expr, inner: M::Expr) -> Resu
     Ok(())
 }
 
-/// Heartbeats charged per term visited (spec 001 FR5): Lean's `checkCache` allocates for each,
-/// this walk doesn't. Lean's check of a tower of `Nat.succ` uses 30 a node, and its search for
-/// `Inhabited (Fin (succⁿ ?x))`, which checks its answer, 52: with these 31, without them 15.
-const HEARTBEATS_PER_TERM: u64 = 16;
-
-/// Heartbeats charged per binder of a telescope (spec 001 FR5), for which this walk makes no Lean
-/// object either: Lean's check uses 23 a nested `fun`, 43 a `let`.
-const HEARTBEATS_PER_BINDER: u64 = 10;
-
 /// One call of `check` (`checkAux`).
 struct Check<'m, M: MetaForm> {
     m: &'m mut M,
@@ -104,7 +95,7 @@ impl<M: MetaForm> Check<'_, M> {
         if !self.seen.insert(self.m.structural(e)) {
             return Ok(());
         }
-        self.m.charge(HEARTBEATS_PER_TERM);
+        self.m.charge(crate::beats::CHECK_TERM);
         match self.m.view(e) {
             View::Pi(..) => self.under(Telescope::Pi, e),
             View::Lam(..) | View::Let(..) => self.under(Telescope::LambdaLet, e),
@@ -156,7 +147,8 @@ impl<M: MetaForm> Check<'_, M> {
         binders: &[Bound<M::Expr>],
         body: M::Expr,
     ) -> Result<(), M::Error> {
-        self.m.charge(HEARTBEATS_PER_BINDER * binders.len() as u64);
+        self.m
+            .charge(crate::beats::CHECK_BINDER * binders.len() as u64);
         for b in binders {
             // `ensureType`
             self.m.get_level(b.ty)?;

@@ -476,7 +476,7 @@ impl crate::derive::Repr for Empty {
         &self,
         _: u64,
     ) -> crate::init::data::format::basic::Format {
-        match self.view() {}
+        unreachable!("`Empty` has no value")
     }
 }
 /// `FloatArray` (opaque for now).

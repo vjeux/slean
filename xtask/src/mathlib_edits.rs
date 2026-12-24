@@ -412,9 +412,11 @@ impl Check {
     }
 
     /// The modules of `modules` that slean's workspace holds otherwise than stock Lean's, each with its
-    /// first difference.
+    /// first difference, but for a listed one that differs as its entry says (spec 040 FR88).
     fn different(&self, modules: &[String]) -> Vec<String> {
         let next = AtomicUsize::new(0);
+        let list = slean_oracle::deferred::parse(slean_oracle::differences::LIST);
+        let known = |m: &str, why: &str| slean_oracle::differences::is_known_module(&list, m, why);
         let one = |m: &str| -> Result<(), String> {
             let stock = self.stock.join(".lake/build/lib/lean");
             let theirs: Vec<(Part, PathBuf)> = Part::DATA
@@ -431,7 +433,9 @@ impl Check {
                     s.spawn(|| {
                         let mut wrong = vec![];
                         while let Some(m) = modules.get(next.fetch_add(1, Ordering::Relaxed)) {
-                            if let Err(e) = one(m) {
+                            if let Err(e) = one(m)
+                                && !known(m, &e)
+                            {
                                 wrong.push(format!("{m}: {e}"));
                             }
                         }

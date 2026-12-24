@@ -186,8 +186,7 @@ pub(crate) fn add_quot<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc.set_safety(DefinitionSafety::Safe);
     check_eq_type(tc)?;
     let n = tc.names().clone();
-    let u = tc.st().mk_name_str(NameId::ANONYMOUS, "u");
-    let v = tc.st().mk_name_str(NameId::ANONYMOUS, "v");
+    let (u, v) = (n.u_, n.v_);
     let mut out = Vec::with_capacity(4);
     for (kind, name, params) in [
         (QuotKind::Type, n.quot, vec![u]),
@@ -226,11 +225,12 @@ pub(crate) fn check_quot<const FLAT: bool, L: crate::loader::EnvLoader>(
     if q.cval.name != want_name {
         return reject("unexpected quotient declaration name");
     }
-    if q.cval.level_params.len() != nparams {
+    // Lean compares the constant with its own, by the names of its parameters too.
+    let own = [n.u_, n.v_];
+    if own.get(..nparams) != Some(&q.cval.level_params) {
         return reject("unexpected universe parameters of a quotient declaration");
     }
     check_name(tc, q.cval.name)?;
-    super::inductive::check_duplicated_univ_params(tc, &q.cval.level_params)?;
     // The package's constants come after its `Quot` (their types name it), `Quot.ind` after
     // `Quot.mk` too (its type names it); `Quot.lift` may come before `Quot.mk`, as a
     // references-first order of the records puts it (slean-olean's, for leanchecker), since Lean

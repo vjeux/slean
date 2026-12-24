@@ -4,11 +4,11 @@
 //! Targets Lean v4.37.0. Ported Lean code names its source file in each module.
 
 pub mod abi;
+pub mod c_fn;
 pub mod c_types;
 pub mod code;
 pub mod conv;
 pub mod decode;
-pub mod facts;
 pub mod field_reads;
 pub mod fileenv;
 pub mod format;
@@ -18,6 +18,8 @@ pub mod jit;
 pub mod library;
 pub mod load;
 pub mod meant;
+#[cfg(feature = "memcheck")]
+pub(crate) use slean_rt_core::memcheck;
 pub mod name;
 pub mod native;
 pub mod opt;

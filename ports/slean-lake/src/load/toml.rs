@@ -15,7 +15,6 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use slean_base::chars::{is_id_first, is_id_rest};
-use slean_base::names::NameLit;
 
 lean_obj::import! {
     /// `Lean.Syntax.decodeNatLitVal?`

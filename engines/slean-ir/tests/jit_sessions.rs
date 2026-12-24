@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Once};
 
 use slean_ir::abi::{self, Obj};
-use slean_ir::code::{Code, FnId, HERE, SeenModule, World, intern, name_of, worlds};
+use slean_ir::code::{Code, FnId, HERE, ReadFrom, SeenModule, World, intern, name_of, worlds};
 use slean_ir::interp::{Env, SharedEnv};
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
@@ -587,7 +587,7 @@ fn module(name: &str, version: usize, imports: &[&str]) -> SeenModule {
     let id = |m: &str| intern(&Name::from_dotted(m));
     SeenModule {
         name: id(name),
-        version: Some((version, version)),
+        version: Some([version; 2].map(ReadFrom::Object).into()),
         imports: imports.iter().map(|m| id(m)).collect(),
         taken: Vec::new(),
         also: Vec::new(),

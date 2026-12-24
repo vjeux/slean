@@ -10,7 +10,6 @@
 //! The AIG's cache map hashes and compares nodes through `Decl`'s derived instances, ported over
 //! the atoms' instances (lean-types' `derive_hand`, spec 002 FR17).
 
-use lean_obj::ffi::IntoBoxed as _;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::sat::aig::basic::{
@@ -92,7 +91,7 @@ fn program(rng: &mut Random) -> String {
     let mut ops: Vec<String> = (0..atoms).map(|v| format!("a {v}")).collect();
     let mut entries = atoms + 1;
     for _ in 0..rng.below(24) {
-        let mut pick = |rng: &mut Random| format!("{}:{}", rng.below(entries), rng.below(2));
+        let pick = |rng: &mut Random| format!("{}:{}", rng.below(entries), rng.below(2));
         let (op, added) = match rng.below(13) {
             0 => (format!("a {}", rng.below(6)), 1),
             1 => (format!("c {}", rng.below(2)), 1),
@@ -140,7 +139,6 @@ fn show_decls(aig: &AIG<Obj>) -> String {
         .join(" ")
 }
 
-/// The program run with slean-init's ports, printed as the driver prints Lean's.
 /// The atoms' instances, `instHashableNat` (`hash n = UInt64.ofNat n`) and `instDecidableEqNat`,
 /// as the closures compiled code passes: the cache map hashes and compares atoms through them.
 fn nat_instances() -> (Hashable<Obj>, Obj) {

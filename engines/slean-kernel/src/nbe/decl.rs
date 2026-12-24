@@ -10,7 +10,9 @@ use slean_term::*;
 use super::Vk;
 use super::value::*;
 use crate::env::Env;
-use crate::error::{Detail, Failure, R, reject, reject_as, reject_other};
+use crate::error::{
+    Detail, Exception, Failure, KernelError, Kind, R, Rejection, reject, reject_as,
+};
 
 /// Whether `SLEAN_LOG=nbe-stats-decl` asks for the operation counts of each declaration.
 fn per_decl_stats() -> bool {
@@ -55,14 +57,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_header(&mut self, cv: &ConstantVal) -> R<LevelId> {
         self.ensure_const(cv.name)?;
         if self.own_taken.contains(&cv.name) || self.decl(cv.name).is_some() {
-            return reject_as(
-                format!(
-                    "constant has already been declared '{}'",
-                    self.name_str(cv.name)
-                ),
-                Detail::AlreadyDeclared(cv.name),
-                false,
-            );
+            return reject_as(Rejection::closed(Detail::AlreadyDeclared(cv.name)));
         }
         for (i, p) in cv.level_params.iter().enumerate() {
             if cv.level_params[..i].contains(p) {
@@ -78,9 +73,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // type)`: Lean's `typeExpected` names the type.
         let tv = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
         let s = self.check_v(tv)?;
-        match self.ensure_sort(s) {
-            Ok(l) => Ok(l),
-            Err(err) => self.type_expected_value(err, tv),
+        match self.ensure_sort(s)? {
+            Some(l) => Ok(l),
+            None => self.type_expected(tv),
         }
     }
 
@@ -93,22 +88,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let node = self.ex(e);
         if node.has_mvar() {
-            return reject_as(
-                format!("declaration has metavariables '{}'", self.name_str(n)),
-                Detail::DeclHasMVars(n, e),
-                false,
-            );
+            return reject_as(Rejection::closed(Detail::DeclHasMVars(n, e)));
         }
         if node.has_fvar() {
-            return reject_as(
-                format!("declaration has free variables '{}'", self.name_str(n)),
-                Detail::DeclHasFVars(n, e),
-                false,
-            );
+            return reject_as(Rejection::closed(Detail::DeclHasFVars(n, e)));
         }
         // The first thing `infer_type_core` asks of it.
         if node.loose_bvar_range() > 0 {
-            return reject_other(super::terms::LOOSE_BVARS);
+            return reject(super::terms::LOOSE_BVARS);
         }
         Ok(())
     }
@@ -121,28 +108,28 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // The value's whole type first, then the comparison, as Lean's kernel (spec 014 FR86).
         let vt = super::dbg_scope!(self, "infer-value", self.check_v(v))?;
         if vt != t && !super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))? {
-            return self.decl_type_mismatch(cv.name, vt);
+            return self.decl_type_mismatch(vt);
         }
         Ok(())
     }
 
-    /// spec 014 FR31: Lean's `declTypeMismatch`, with the value's type `vt` read back (a failure there
-    /// leaves the message alone).
+    /// spec 014 FR31: Lean's `declTypeMismatch`, with the value's type `vt` read back.
     #[cold]
     #[inline(never)]
-    fn decl_type_mismatch(&mut self, n: NameId, vt: V) -> R<()> {
-        let msg = format!("declaration type mismatch, '{}'", self.name_str(n));
+    fn decl_type_mismatch(&mut self, vt: V) -> R<()> {
         let mut rb = super::terms::ReadBack::new(Default::default());
         let given = self
             .term_of(vt, &mut rb)
             .and_then(|g| self.with_lets(g, &mut rb));
         match given {
-            Ok(g) => reject_as(
-                msg,
-                Detail::DeclTypeMismatch(g),
-                !self.block_defs.is_empty(),
-            ),
-            Err(_) => reject(msg),
+            Ok(g) => reject_as(Rejection {
+                in_value: !self.block_defs.is_empty(),
+                ..Rejection::closed(Detail::DeclTypeMismatch(g))
+            }),
+            Err(e) if matches!(*e, KernelError::Stopped(_)) => Err(e),
+            Err(_) => Err(Box::new(KernelError::Reject(Exception::Bare(
+                Kind::DeclTypeMismatch,
+            )))),
         }
     }
 
@@ -206,8 +193,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// What `check` gives, a check from nothing of the declaration `n` (or of a query's terms).
     ///
-    /// spec 014 FR31: a check that rejected and built an exception is made again for the exception
-    /// ([`Vk::holes_off`]), and takes the steps of Lean's kernel that decide nothing but show there: it opens
+    /// spec 014 FR31: a check that rejected is made again for the exception ([`Vk::holes_off`]), and takes the steps of Lean's kernel that decide nothing but show there: it opens
     /// a local for every binder (one whose body does not read it still shadows another of its name: `x✝`), and
     /// checks an application argument by argument. A rejection is rare. From nothing, as the first time (spec
     /// 014 FR85): what the check found by the time it failed could settle the comparison that failed. Its
@@ -220,19 +206,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let mut r = check(self);
         #[cfg(test)]
         if self.first_rejects {
-            r = reject_as("rejected for the test", Detail::Other, false);
+            r = reject("rejected for the test");
         }
         if let Err(first) = &r
-            && first.failure == Failure::Reject
-            && first.detail.is_some()
+            && first.failure() == Failure::Reject
         {
-            let first = first.msg.clone();
+            let first = first.to_string();
             self.forget_values();
             self.holes_off = true;
             r = check(self);
             self.holes_off = false;
             // A rejection after a lookup the loader had not answered was no verdict (spec 014 FR15).
-            if r.is_ok() && !self.missed.get() {
+            if r.is_ok() && !self.has_missed() {
                 self.note_reversed(n, &first);
             }
         }
@@ -338,7 +323,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 // `add_mutual` checks the value with the block added: the environment of its
                 // exceptions (spec 014 FR31).
                 r.map_err(|mut e| {
-                    if let Some(rej) = e.detail.as_mut() {
+                    if let Some(rej) = e.held_mut() {
                         rej.in_value = true;
                     }
                     e
@@ -353,14 +338,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.safety = DefinitionSafety::Safe;
                 let l = self.check_header(&t.cval)?;
                 if !crate::level::LevelOps::normalizes_to_zero(&self.st, l) {
-                    return reject_as(
-                        format!(
-                            "type of theorem '{}' is not a proposition",
-                            self.name_str(t.cval.name)
-                        ),
-                        Detail::ThmTypeIsNotProp(t.cval.name, t.cval.ty),
-                        false,
-                    );
+                    let detail = Detail::ThmTypeIsNotProp(t.cval.name, t.cval.ty);
+                    return reject_as(Rejection::closed(detail));
                 }
                 let v = self.theorem_value(t.cval.name, t.value)?;
                 self.check_value(&t.cval, v)
@@ -390,17 +369,17 @@ enum Part {
 fn check_member<T: Terms>(st: &T, before: &[&DefinitionVal], d: &DefinitionVal) -> R<()> {
     let first = before.first().unwrap_or(&d);
     if d.safety != first.safety {
-        return reject_other(
+        return reject(
             "invalid mutual definition, declarations must have the same safety annotation",
         );
     }
     if d.cval.level_params != first.cval.level_params {
-        return reject_other(
+        return reject(
             "invalid mutual definition, declarations must have the same universe level parameters",
         );
     }
     if before.iter().any(|b| b.cval.name == d.cval.name) {
-        return reject_other(format!(
+        return reject(format!(
             "invalid mutual definition, duplicate declaration name '{}'",
             st.name_to_string(d.cval.name)
         ));
@@ -553,7 +532,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut tc = super::block::BlockTc::new(b, loading, k as u32);
         let r = tc.check_generated(&decls[k]);
         let r = tc.finish(r);
-        if matches!(&r, Err(e) if e.failure == Failure::Decline) {
+        if matches!(&r, Err(e) if e.failure() == Failure::Decline) {
             self.blk().reset_session();
         }
         r
@@ -652,16 +631,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
             }
             if L::LOADS {
-                self.vk.missed.set(false);
+                self.vk.missed.borrow_mut().clear();
             }
             let r = self.vk.check_constant(c);
             // With a loader, a rejection that followed a lookup the loader did not answer is no
             // verdict (spec 014 FR15).
             let r = match r {
-                Err(mut e) if L::LOADS && e.failure != Failure::Decline && self.vk.missed.get() => {
-                    e.failure = Failure::Decline;
-                    Err(e)
-                }
+                Err(e) if L::LOADS && self.vk.has_missed() => Err(Box::new(e.undecided())),
                 r => r,
             };
             match r {
@@ -669,7 +645,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 // cancelled, [`Worker::set_limits`]): no verdict, and no second checker (vjeux,
                 // Dec 17, 2026). The worker's state may be mid-way through an operation, so it
                 // starts a new session.
-                Err(e) if e.failure == Failure::Decline => {
+                Err(e) if e.failure() == Failure::Decline => {
                     self.vk.reset_session();
                     Err(e)
                 }
@@ -755,7 +731,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `r`, the block checker's session ended after a decline (it may be mid-way through an
     /// operation).
     fn blk_settle<T>(&mut self, r: R<T>) -> R<T> {
-        if matches!(&r, Err(e) if e.failure == Failure::Decline) {
+        if matches!(&r, Err(e) if e.failure() == Failure::Decline) {
             self.blk().reset_session();
         }
         r
@@ -826,7 +802,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     retries += 1;
                     continue;
                 }
-                if matches!(&r, Err(e) if e.failure == Failure::Decline) {
+                if matches!(&r, Err(e) if e.failure() == Failure::Decline) {
                     self.vk.reset_session();
                 }
                 break;
@@ -883,17 +859,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     decls[1..k].iter().filter_map(definition).collect();
                 check_member(&self.vk.st, &before, d)?;
             }
-            self.vk.missed.set(false);
-            self.vk.missed_names.borrow_mut().clear();
+            self.vk.missed.borrow_mut().clear();
             let r = match self.vk.check_constant_part(c, part) {
-                Err(mut e) if e.failure != Failure::Decline && self.vk.missed.get() => {
-                    e.failure = Failure::Decline;
-                    Err(e)
-                }
+                Err(e) if self.vk.has_missed() => Err(Box::new(e.undecided())),
                 r => r,
             };
             // Leave `self.vk`'s overlay intact until `load_missed` captures any overlay-local
-            // `missed_names` before calling `reset_session()`.
+            // `missed` names before calling `reset_session()`.
             return r;
         }
         let loading = self.vk.loading.expect("check_decoded needs a loader");
@@ -1036,7 +1008,7 @@ fn load_missed_into<const O: bool, const F: bool, L: crate::loader::EnvLoader>(
     vk: &mut Vk<'_, O, F, L>,
     pinned: &mut Vec<SavedName>,
 ) -> R<bool> {
-    let names = std::mem::take(&mut *vk.missed_names.borrow_mut());
+    let names = std::mem::take(&mut *vk.missed.borrow_mut());
     if names.is_empty() {
         return Ok(false);
     }
@@ -1199,6 +1171,90 @@ mod tests {
             let r = tc.whnf(e);
             let r = tc.finish(r).expect("a weak head normal form");
             assert_eq!(r, if i == 0 { field } else { e }, "field {i}");
+        }
+    }
+
+    /// spec 014 FR10: a proposition's field that is a proof is read unless a later type names an earlier field that is
+    /// none, however many parameters the proposition has. From 63 on, a mask doesn't say what else those types name.
+    #[test]
+    fn a_proof_is_projected_past_any_number_of_parameters() {
+        let sizes = [1, 2, 31, 32, 61, 62, 63, 64, 65, 100, 130];
+        for (params, names_q) in sizes.iter().flat_map(|&n| [(n, false), (n, true)]) {
+            let store = slean_term::Store::new();
+            let (decl, projs) = {
+                let mut b = store.builder();
+                let s = b.mk_name_str(NameId::ANONYMOUS, "S");
+                let mk = b.mk_name_str(s, "mk");
+                let x = b.mk_name_str(NameId::ANONYMOUS, "x");
+                let prop = b.mk_sort(LevelId::ZERO);
+                let ls = b.intern_levels(&[]);
+                let s_c = b.mk_const(s, ls);
+                // S p ..., under `k` more binders.
+                let of_params = |b: &mut Builder<'_>, k| {
+                    let vars: Vec<_> = (k..params + k).rev().map(|i| b.mk_bvar(i)).collect();
+                    b.mk_apps(s_c, &vars)
+                };
+                // S : Prop -> ... -> Prop
+                let bi = BinderInfo::Default;
+                let s_ty = (0..params).fold(prop, |e, _| b.mk_pi(x, prop, e, bi));
+                // S.mk : (p ... : Prop) -> (q : Prop) -> (h : p) -> (k : q, or p) -> S p ...
+                let k_ty = b.mk_bvar(if names_q { 1 } else { params + 1 });
+                let types = [k_ty, b.mk_bvar(params), prop];
+                let types = types.into_iter().chain((0..params).map(|_| prop));
+                let made = of_params(&mut b, 3);
+                let mk_ty = types.fold(made, |e, ty| b.mk_pi(x, ty, e, bi));
+                let cval = |name, ty| ConstantVal {
+                    name,
+                    level_params: Vec::new(),
+                    ty,
+                };
+                let decl = ExportDecl::Inductive {
+                    types: vec![InductiveVal {
+                        cval: cval(s, s_ty),
+                        num_params: params,
+                        num_indices: 0,
+                        all: vec![s],
+                        ctors: vec![mk],
+                        num_nested: 0,
+                        is_rec: false,
+                        is_unsafe: false,
+                        is_reflexive: false,
+                    }],
+                    ctors: vec![ConstructorVal {
+                        cval: cval(mk, mk_ty),
+                        induct: s,
+                        cidx: 0,
+                        num_params: params,
+                        num_fields: 3,
+                        is_unsafe: false,
+                    }],
+                    recs: Vec::new(),
+                };
+                // fun (p ... : Prop) (x : S p ...) => x.i
+                let of_x = of_params(&mut b, 0);
+                let projs = [0, 1, 2].map(|i| {
+                    let v = b.mk_bvar(0);
+                    let e = b.mk_proj(s, i, v);
+                    let e = b.mk_lam(x, of_x, e, bi);
+                    (0..params).fold(e, |e, _| b.mk_lam(x, prop, e, bi))
+                });
+                (decl, projs)
+            };
+            let decls = vec![decl];
+            let store = store.freeze();
+            let env = crate::build_env(&store, &decls).expect("the environment");
+            let loading = crate::loader::Loading::new(crate::loader::NoLoader);
+            let mut w: Worker<'_> =
+                Worker::with_loader(&store, &env, super::super::Buffers::small(), &loading);
+            let is_read = projs.map(|e| {
+                w.query(super::super::Query::Check, |_| super::super::QueryTerms {
+                    args: vec![e],
+                    ..Default::default()
+                })
+                .is_ok()
+            });
+            let proofs = !names_q;
+            assert_eq!(is_read, [false, proofs, proofs], "{params} parameters");
         }
     }
 
@@ -1420,8 +1476,11 @@ mod tests {
         let e = w
             .add_inductive_decoded(|_| block(bad))
             .expect_err("a parameter of another type does not match");
-        assert_eq!(e.failure, Failure::Reject);
-        assert_eq!(e.msg, "parameters of all inductive datatypes must match");
+        assert_eq!(e.failure(), Failure::Reject);
+        assert_eq!(
+            e.to_string(),
+            "parameters of all inductive datatypes must match"
+        );
     }
 
     /// spec 014 FR83: the `casesOn` of an enumeration of 20 constructors, as Lean makes it, on a
@@ -2077,13 +2136,13 @@ mod tests {
         for (decl, want) in cases {
             let mut w: Vk<'_> = Vk::new(&store, &env);
             let e = w.check_constant(&decl).expect_err("a type mismatch");
-            let Some(rej) = e.detail.as_deref() else {
-                panic!("no exception of Lean's: {}", e.msg);
+            let Some(rej) = e.held() else {
+                panic!("no exception of Lean's: {e}");
             };
             let Detail::DeclTypeMismatch(given) = rej.detail else {
-                panic!("{}: {:?}", e.msg, rej.detail);
+                panic!("{e}: {:?}", rej.detail);
             };
-            assert!(crate::expr::expr_eqv(&w.st, given, want), "{}", e.msg);
+            assert!(crate::expr::expr_eqv(&w.st, given, want), "{e}");
         }
     }
 
@@ -2187,8 +2246,8 @@ mod tests {
         for (decl, kind, want) in cases {
             let mut w: Vk<'_> = Vk::new(&store, &env);
             let e = w.check_constant(&decl).expect_err("a rejection");
-            let Some(rej) = e.detail.as_deref() else {
-                panic!("{kind}: no exception of Lean's: {}", e.msg);
+            let Some(rej) = e.held() else {
+                panic!("{kind}: no exception of Lean's: {e}");
             };
             match (kind, rej.detail) {
                 ("app", Detail::AppTypeMismatch(app, fty, aty)) => {
@@ -2218,7 +2277,7 @@ mod tests {
                 ("fun", Detail::FunExpected(app)) | ("type", Detail::TypeExpected(app)) => {
                     assert!(crate::expr::expr_eqv(&w.st, app, want), "{kind}");
                 }
-                (k, d) => panic!("{k}: {}: {d:?}", e.msg),
+                (k, d) => panic!("{k}: {e}: {d:?}"),
             }
         }
     }

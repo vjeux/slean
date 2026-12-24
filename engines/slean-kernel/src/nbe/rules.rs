@@ -10,7 +10,7 @@ use smallvec::SmallVec;
 use super::Vk;
 use super::block::BlockTc;
 use super::value::{Tag, V};
-use crate::error::{R, reject_other};
+use crate::error::{R, reject};
 use crate::loader::EnvLoader;
 
 impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
@@ -151,7 +151,7 @@ pub(super) fn check_block_type<const FLAT: bool, L: EnvLoader>(
     ty: ExprId,
 ) -> R<()> {
     if tc.st().expr(ty).loose_bvar_range() > 0 {
-        return reject_other(super::terms::LOOSE_BVARS);
+        return reject(super::terms::LOOSE_BVARS);
     }
     Ok(())
 }
@@ -163,7 +163,7 @@ pub(super) fn check_block_type<const FLAT: bool, L: EnvLoader>(
 /// (DIFFERENCES.md). The width itself is [`super::inductive::IndDecl::nparams`]'s.
 pub(super) fn check_parameter_count(nparams: u64) -> R<()> {
     if nparams >= 1 << 63 {
-        return reject_other("invalid inductive datatype, number of parameters is too big");
+        return reject("invalid inductive datatype, number of parameters is too big");
     }
     Ok(())
 }

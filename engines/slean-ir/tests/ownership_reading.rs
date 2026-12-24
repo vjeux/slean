@@ -145,33 +145,43 @@ fn decl(f: &str, borrow: [bool; 2], body: FnBody) -> (Name, Arc<Decl>) {
     (name(f), Arc::new(d))
 }
 
-/// `Array.getInternalBorrowed α a i h`, `lean.h`'s inline read of an element.
-fn element_read() -> (Name, Arc<Decl>) {
-    let f = name("Array.getInternalBorrowed");
-    let param = |x: u32, ty: IrType| Param {
-        x,
-        borrow: true,
-        ty,
+/// `lean.h`'s inline reads of an element: `Array.getInternalBorrowed α a i h`, and `Array.get!InternalBorrowed α d a i`,
+/// which gives `d` for one that is not there.
+fn element_reads() -> [(Name, Arc<Decl>); 2] {
+    let read = |f: &str, types: [IrType; 4], c: &str| {
+        let params = types.into_iter().zip(1..);
+        let d = Decl::Extern {
+            name: name(f),
+            params: params
+                .map(|(ty, x)| Param {
+                    x,
+                    borrow: true,
+                    ty,
+                })
+                .collect(),
+            ty: TObject,
+            ext: vec![ExternEntry::Standard(name("c"), c.into())],
+        };
+        (name(f), Arc::new(d))
     };
-    let d = Decl::Extern {
-        name: f.clone(),
-        params: vec![
-            param(1, IrType::Erased),
-            param(2, IrType::Object),
-            param(3, TObject),
-            param(4, IrType::Erased),
-        ],
-        ty: TObject,
-        ext: vec![ExternEntry::Standard(
-            name("c"),
-            "lean_array_fget_borrowed".into(),
-        )],
-    };
-    (f, Arc::new(d))
+    let (none, array) = (IrType::Erased, IrType::Object);
+    [
+        read(
+            "Array.getInternalBorrowed",
+            [none.clone(), array.clone(), TObject, none.clone()],
+            "lean_array_fget_borrowed",
+        ),
+        read(
+            "Array.get!InternalBorrowed",
+            [none, TObject, array, TObject],
+            "lean_array_get_borrowed",
+        ),
+    ]
 }
 
 /// Runs `body`, a function of two objects (`borrow`: lent, or given), on `args`; beside it are
-/// `T.eats x y := dec x; dec y; ret 7`, `T.looks (@& x) (@& y) := ret 7`, and `T.keeps x y := (x, y)`.
+/// `T.eats x y := dec x; dec y; ret 7`, `T.looks (@& x) (@& y) := ret 7`, `T.keeps x y := (x, y)`, and the constant
+/// `T.k := (◾, ◾)`.
 fn run(borrow: [bool; 2], body: FnBody, args: [Obj; 2]) -> Obj {
     compile(borrow, body)(args[0], args[1])
 }
@@ -185,8 +195,22 @@ fn compile(borrow: [bool; 2], body: FnBody) -> extern "C" fn(Obj, Obj) -> Obj {
             Expr::Lit(LitVal::Num(Nat::Small(7)), LitObj::default()),
         )
     };
+    let [read, read_or] = element_reads();
+    let pair = Expr::Ctor(info(0, 2, 0, 0), vec![Arg::Erased; 2]);
+    let constant = Decl::Fdecl {
+        name: name("T.k"),
+        params: Vec::new(),
+        ty: TObject,
+        body: ret(vec![set(1, TObject, pair)], v(1)),
+        info: DeclInfo {
+            max_var: 1,
+            ..DeclInfo::default()
+        },
+    };
     let env = Arc::new(Decls(HashMap::from([
-        element_read(),
+        read,
+        read_or,
+        (name("T.k"), Arc::new(constant)),
         decl(
             "T.eats",
             [false; 2],
@@ -206,7 +230,9 @@ fn compile(borrow: [bool; 2], body: FnBody) -> extern "C" fn(Obj, Obj) -> Obj {
     // (`T.keeps` too, so that a closure of it is one of its machine code, not of the interpreter)
     let f = name("T.f");
     let both = [f.clone(), name("T.keeps")];
-    both.iter().for_each(|f| drop(intern(f)));
+    for f in &both {
+        intern(f);
+    }
     let mut jit = Jit::new(env.clone(), env).expect("a JIT");
     let compiled = jit.compile_unregistered(&both).expect("compiled");
     let addr = compiled
@@ -232,7 +258,7 @@ fn cell(tag: u32, fields: &[Obj], numbers: u32, count: i32) -> Obj {
     // SAFETY: a new object, its fields written before anything reads it.
     unsafe {
         let o = abi::lean_alloc_ctor(tag, fields.len() as u32, numbers);
-        for (i, &x) in fields.iter().enumerate() {
+        for (i, &x) in (0..).zip(fields) {
             abi::lean_ctor_set(o, i, x);
         }
         for i in 0..numbers as usize {
@@ -248,7 +274,7 @@ fn leaf(count: i32) -> Obj {
     cell(5, &[], 8, count)
 }
 
-fn field(o: Obj, i: usize) -> Obj {
+fn field(o: Obj, i: u32) -> Obj {
     // SAFETY: a field of a live object of the test's.
     unsafe { abi::lean_ctor_get(o, i) }
 }
@@ -307,8 +333,9 @@ fn a_reuse_writes_the_cell_and_releases_nothing() {
     );
 }
 
-/// `Eval.proj`, `Eval.elem`: a field read, or an array's element, is the object's still: no count
-/// changes (the one reference more is the `inc`'s).
+/// `Eval.proj`, `Eval.elem`, `Eval.elemElse`: a field read, or an array's element, is the object's still: no count
+/// changes (the one reference more is the `inc`'s). What stands for an element that is not there is counted once
+/// more, for nobody, unless it is persistent.
 #[test]
 fn a_field_read_is_not_counted() {
     let (a, b) = (leaf(1), leaf(2));
@@ -330,6 +357,25 @@ fn a_field_read_is_not_counted() {
     let body = vec![set(3, TObject, read), inc(3, 1)];
     let y = run([true; 2], ret(body, v(3)), [xs, lean_box(0)]);
     assert_eq!((y, rc(a), rc(b), rc(xs)), (a, 2, 3, 1));
+    let read = |i: u64, d: Obj| {
+        let read = vec![Arg::Erased, v(2), v(1), v(4)];
+        let at = Expr::Lit(LitVal::Num(Nat::Small(i)), LitObj::default());
+        let body = vec![
+            set(4, IrType::Tagged, at),
+            set(
+                3,
+                TObject,
+                Expr::Fap(name("Array.get!InternalBorrowed"), read),
+            ),
+        ];
+        run([true; 2], ret(body, v(3)), [xs, d])
+    };
+    let (d, forever) = (leaf(1), leaf(1));
+    assert_eq!((read(1, d), rc(b), rc(d)), (b, 3, 1));
+    assert_eq!((read(2, d), rc(b), rc(d)), (d, 3, 2));
+    // SAFETY: an object of this test's own.
+    unsafe { abi::lean_mark_persistent(forever) };
+    assert_eq!((read(2, forever), rc(forever), rc(xs)), (forever, 0, 1));
 }
 
 /// `Eval.scalar`, `Run.sset`, `Eval.boxed`, `Eval.small`: a number is read where it was last written, and
@@ -410,7 +456,7 @@ fn a_closure_holds_its_arguments_and_an_application_uses_it_up() {
     // SAFETY: the closure's last argument (those before it, just in time, are the interpreter's); one
     // more reference to the closure is the test's.
     unsafe {
-        let n = (*(f as *mut abi::lean_closure_object)).m_num_fixed as usize;
+        let n = u32::from((*(f as *mut abi::lean_closure_object)).m_num_fixed);
         assert_eq!(abi::lean_closure_get(f, n - 1), a);
         abi::lean_inc_n(f, 1);
     }
@@ -428,6 +474,18 @@ fn a_closure_holds_its_arguments_and_an_application_uses_it_up() {
         (a, 3, 5),
         "the last use gives it away"
     );
+}
+
+/// `Eval.const`: just in time, a constant is one object of the interpreter's, counted like any other, and by any
+/// thread. (In an object file it is persistent.)
+#[test]
+fn a_constant_just_in_time_is_a_counted_object() {
+    let read = set(3, TObject, Expr::Fap(name("T.k"), vec![]));
+    let f = compile([true; 2], ret(vec![read, inc(3, 1)], v(3)));
+    let y = f(lean_box(0), lean_box(0));
+    let held = rc(y);
+    assert!(held < 0, "{held}");
+    assert_eq!((f(lean_box(0), lean_box(0)), rc(y)), (y, held - 1));
 }
 
 /// `Eval.papOnce`: a closure that holds nothing is made once, and nobody counts it.
@@ -473,21 +531,17 @@ fn is_shared_is_whether_there_is_another_reference() {
     let body = |alts: Vec<Alt>| FnBody {
         instrs: vec![set(3, UInt8, Expr::IsShared(1))],
         term: Terminal::Case {
-            tid: name("Bool"),
+            tid: name("Bool").into(),
             x: 3,
             x_ty: UInt8,
             alts,
         },
     };
-    let gives = |n: u64| {
-        ret(
-            vec![set(
-                4,
-                IrType::Tagged,
-                Expr::Lit(LitVal::Num(Nat::Small(n)), LitObj::default()),
-            )],
-            v(4),
-        )
+    // (each number a variable of its own: spec 015 FR97)
+    let gives = |n: u32| {
+        let number = LitVal::Num(Nat::Small(u64::from(n)));
+        let number = Expr::Lit(number, LitObj::default());
+        ret(vec![set(n, IrType::Tagged, number)], v(n))
     };
     let both = || {
         vec![
@@ -518,20 +572,16 @@ fn is_shared_is_whether_there_is_another_reference() {
 /// `Run.caseCtor`: on an object or a tagged scalar, the alternative of its tag; nothing is counted.
 #[test]
 fn a_case_goes_by_the_tag() {
-    let gives = |n: u64| {
-        ret(
-            vec![set(
-                4,
-                IrType::Tagged,
-                Expr::Lit(LitVal::Num(Nat::Small(n)), LitObj::default()),
-            )],
-            v(4),
-        )
+    // (each number a variable of its own: spec 015 FR97)
+    let gives = |n: u32| {
+        let number = LitVal::Num(Nat::Small(u64::from(n)));
+        let number = Expr::Lit(number, LitObj::default());
+        ret(vec![set(n, IrType::Tagged, number)], v(n))
     };
     let body = || FnBody {
         instrs: vec![],
         term: Terminal::Case {
-            tid: name("T"),
+            tid: name("T").into(),
             x: 1,
             x_ty: TObject,
             alts: vec![

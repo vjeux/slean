@@ -43,9 +43,11 @@ pub mod init;
 pub mod init_watch;
 #[cfg(feature = "runtime")]
 pub mod io;
+pub mod layout;
 #[cfg(feature = "runtime")]
 pub mod lean;
 // spec 010 FR25: lean.h's inline functions compiled Init/Std code calls, as symbols.
+pub mod heap_sites;
 #[cfg(feature = "abi")]
 pub mod lean_h_exports;
 #[cfg(feature = "lean-lib")]
@@ -64,9 +66,6 @@ pub mod observe;
 pub(crate) mod open_files;
 #[cfg(feature = "runtime")]
 pub(crate) mod os;
-#[cfg(feature = "runtime")]
-pub use os::lookup_process_symbol;
-pub mod heap_sites;
 #[cfg(feature = "runtime")]
 pub mod own_pid;
 #[cfg(feature = "runtime")]

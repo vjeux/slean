@@ -19,8 +19,8 @@ use crate::init_order::{self, Init};
 use crate::jit::JitEnv;
 use crate::library::{Failed, ModuleAt, Steps, Version, closure_object, closure_of};
 use crate::meant::{self, Had, Meant, Modules, Named, RENAME, with_unboxed};
-use crate::name::{IrPhases, Owner};
-use crate::types::{Arg, Callable as _, DeclInfo, Expr, FnBody, Instr, Signature, Terminal};
+use crate::name::{IrPhases, LEANS, Owner};
+use crate::types::{Callable as _, DeclInfo, FnBody, Signature, Terminal};
 use slean_base::name;
 use slean_pack::held::Held;
 
@@ -115,8 +115,12 @@ fn core_attrs_of(src: &Arc<PackSrc>, row: u32) -> Result<Attrs, String> {
     Module::attrs_in(&Md::Pack(PackObj { src, tt, values, r }, part))
 }
 
-/// The row that stands for all the modules of a pack ([`Linked::add_core`]).
-const WHOLE: u32 = u32::MAX;
+/// Whether the module whose files are `root` with an ending has one that says its code, or there may be one of a module
+/// below it.
+fn has_files(root: &Path) -> bool {
+    let mut parts = [Part::Olean, Part::Ir, Part::Slean].into_iter();
+    root.is_dir() || parts.any(|part| part.at(root).is_file())
+}
 
 impl Linked {
     /// The environment of the libraries `number`: the modules `modules`, each in the shared libraries that
@@ -174,14 +178,27 @@ impl Linked {
 
     /// Lean's own library, for the code of a library: the pack of a toolchain that holds it whole, as
     /// one module, whose declarations are found by their names (nothing read of the others); else the
-    /// modules the library's import. Every import is one of them, or in the library.
+    /// modules the library's import, or all of them where there is no library. Every import is one of them, or in the
+    /// library. (A toolchain whose library somebody changed has files beside the pack, which stand for the pack's modules
+    /// of those names, as wherever modules are read.)
     fn add_core(&mut self, dirs: &[PathBuf], dec: &mut Decoder) -> Result<(), String> {
         let prelude = Name::from(name!("Init.Prelude"));
+        let changed = || {
+            dirs.iter()
+                .any(|dir| LEANS.iter().any(|root| has_files(&dir.join(root.text()))))
+        };
         let whole = match find(dirs, &prelude)?.and_then(|place| place.data) {
-            Some(Found::Held(Held::Package(pack, _))) => Some(PackSrc::open(&pack)?),
+            Some(Found::Held(Held::Package(pack, _))) if !changed() => Some(PackSrc::open(&pack)?),
             _ => None,
         };
         let mut seen: FxSet<Name> = self.places.keys().cloned().collect();
+        if self.own.is_empty() && whole.is_none() {
+            for root in LEANS.map(Name::from) {
+                if FileEnv::has_module(dirs, &root) {
+                    self.files.load_module(&root, dirs, &mut seen, dec)?;
+                }
+            }
+        }
         for i in 0..self.own.len() {
             for (import, _) in self.files.mods[i].imports.clone() {
                 match &whole {
@@ -200,7 +217,7 @@ impl Linked {
         if let Some(src) = whole {
             let rows = 0..src.module_count();
             self.core_attrs = rows.map(|_| OnceLock::new()).collect();
-            self.files.mods.push(Module {
+            self.files.hold(Module {
                 name: Name::from(name!("Init")),
                 library: true,
                 img: Src::Pack(src.clone(), WHOLE),
@@ -239,11 +256,10 @@ impl Linked {
     pub fn object(&self, i: usize) -> Option<abi::Object> {
         let object = self.own[i].object.get_or_init(|| {
             let init = self.initializer(i, IrPhases::All);
-            let of = |file: &PathBuf| {
-                let file = std::fs::canonicalize(file).ok()?;
-                abi::Object::library(&file, &init).filter(|o| o.runs(&init))
+            let is = |o: &abi::Object| {
+                o.runs(&init) && self.own[i].shared.iter().any(|file| o.is_of(file))
             };
-            self.own[i].shared.iter().find_map(of)
+            abi::Object::libraries().into_iter().find(is)
         });
         object.clone()
     }
@@ -299,10 +315,14 @@ impl Linked {
         }
         // What one library calls of another is the first function of that name that the process has, whoever brought it.
         // (`leanc` links with `-Bsymbolic`: what a library has itself, it calls.)
-        let files = abi::native_files();
+        let libraries = abi::Object::libraries();
         let mut names: Vec<(usize, FxMap<String, Name>)> = Vec::new();
-        for file in &files {
-            for c in crate::jit::shim::undefined_symbols(file)? {
+        for library in &libraries {
+            let calls = library.takes();
+            let calls = calls.ok_or_else(|| {
+                format!("{}: nothing says what it calls", library.file().display())
+            })?;
+            for c in calls {
                 if !c.starts_with(slean_base::symbol::OF_A_PACKAGE) && !exports.contains(c.as_str())
                 {
                     continue;
@@ -324,10 +344,7 @@ impl Linked {
                 for (i, f) in names.iter().filter_map(|(i, of)| Some((*i, of.get(&c)?))) {
                     // (an extern's function, and what C code calls, is whichever the process has)
                     let m = &self.files.mods[i].name;
-                    let has = |j: &&usize| {
-                        let mut of = self.own[**j].shared.iter();
-                        of.any(|of| std::fs::canonicalize(of).is_ok_and(|of| of == *file))
-                    };
+                    let has = |j: &&usize| self.own[**j].shared.iter().any(|of| library.is_of(of));
                     let mut means = false;
                     for &j in shared.iter().filter(has) {
                         let by = &self.files.mods[j].name;
@@ -337,7 +354,7 @@ impl Linked {
                         return Ok(Some(format!(
                             "{} calls `{f}` of the module `{m}` by its name in C, `{c}`, and gets the function that {} \
                              has under that name: give one of them another name",
-                            file.display(),
+                            library.file().display(),
                             file_of(got)
                         )));
                     }
@@ -358,7 +375,7 @@ impl Linked {
         let init = self.initializer(i, phase);
         let f = self
             .object(i)
-            .map_or(std::ptr::null_mut(), |o| o.symbol(&init));
+            .map_or(std::ptr::null_mut(), |o| o.code(&init));
         if f.is_null() {
             let m = &self.files.mods[i].name;
             return Err(format!("the shared library of the module `{m}` is not loaded").into());
@@ -418,6 +435,27 @@ impl Linked {
         attrs.as_ref().map_err(Clone::clone)
     }
 
+    /// Whether the module `m` of Lean's own library initializes something but what it imports; `None` where it has no such
+    /// module.
+    pub fn core_initializes(&self, m: &Name) -> Result<Option<bool>, String> {
+        let core = &self.files.mods[self.own.len()..];
+        let initializes =
+            |m: &Module| Ok(!m.inits.is_empty() || !m.attrs()?.builtin_inits.is_empty());
+        let Some(Olean::Pack(src, WHOLE)) = core.first().map(|m| &m.olean) else {
+            return core
+                .iter()
+                .find(|c| c.name == *m)
+                .map(initializes)
+                .transpose();
+        };
+        let Some(row) = src.module_row(m) else {
+            return Ok(None);
+        };
+        let (img, olean) = (Src::Pack(src.clone(), row), Olean::Pack(src.clone(), row));
+        let (module, _) = Module::read(m.clone(), img, olean, &mut Decoder::new())?;
+        initializes(&module).map(Some)
+    }
+
     /// The function `f` of Lean's own library.
     fn find_core(&self, f: &Name) -> Option<(usize, At)> {
         let own = self.own.len();
@@ -475,7 +513,7 @@ impl Linked {
                 (Src::Pack(src, WHOLE), At::Row(Ref::Value(row))) => {
                     let has = |m: u32| {
                         let decls = Src::Pack(src.clone(), m)
-                            .with_md(|md| md.entries(name!("Lean.IR.declMapExt")))?;
+                            .with_md(|md| md.entries(CodeExt::Functions))?;
                         let is = |at: &At| matches!(at, At::Row(Ref::Value(r)) if *r == row);
                         Ok::<_, String>(decls.iter().any(is))
                     };
@@ -588,6 +626,9 @@ impl Linked {
         let (m, p) = self.find(f)?;
         let d = self.written_at(m, p, f);
         let mut d = d.unwrap_or_else(|e| crate::interp::throw(e));
+        if body {
+            d = d.as_in_c(&|c| self.files.constructor(c));
+        }
         if !body || !f.is_a_builds() {
             return Some(d);
         }
@@ -617,22 +658,7 @@ impl Linked {
 
     /// `d`, of module `i`, as a function that only says why it cannot run.
     fn refused(&self, i: usize, d: &Decl, why: String) -> Decl {
-        let args = d.params().iter().map(|p| Arg::Var(p.x)).collect();
-        let x = d.params().iter().map(|p| p.x + 1).max().unwrap_or(1);
-        let call = Expr::Fap(self.no_function(i, d.name(), why), args);
-        Decl::Fdecl {
-            name: d.name().clone(),
-            params: d.params().to_vec(),
-            ty: d.result_type().clone(),
-            body: FnBody {
-                instrs: vec![Instr::Vdecl(x, d.result_type().clone(), call)],
-                term: Terminal::Ret(Arg::Var(x)),
-            },
-            info: DeclInfo {
-                max_var: x,
-                ..Default::default()
-            },
-        }
+        Decl::calling(d.name().clone(), d, self.no_function(i, d.name(), why))
     }
 
     /// The name of no function, for `f` in the code of module `i`: a call of it is the error `why`.

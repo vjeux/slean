@@ -3069,7 +3069,7 @@ fn instance_builders_match_lean() {
     let id_pure = Closure::from_fn(2, |a| a[1].clone()).into_obj();
     let id_bind = Closure::from_fn(4, |a| Closure::cast_ref(&a[3]).apply1(a[2].clone())).into_obj();
     let functor = Obj::new_ctor(0, [id_map.clone(), id_map], 0).finish();
-    let seq = Closure::from_fn(4, |a| Obj::boxed(0)).into_obj();
+    let seq = Closure::from_fn(4, |_| Obj::boxed(0)).into_obj();
     let app = Obj::new_ctor(0, [functor, id_pure, seq.clone(), seq.clone(), seq], 0).finish();
     let id_monad = Obj::new_ctor(0, [app, id_bind], 0).finish();
     let rm = p::reader_t_inst_monad_red_arg(id_monad);

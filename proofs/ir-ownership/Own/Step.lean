@@ -155,8 +155,7 @@ theorem setTag_ok (h : Sat P H F top W [] α e p) {x k a c} (hq : step sigs find
     exact ⟨v, h5, h6, h7⟩
 
 /-- The numbers in a cell of the function's own change: nothing said of the heap depends on them. -/
-theorem nums_ok (h : Sat P H F top W gv α e p) {s a c w} (hs : s < p.objs.length) (ha : α s = .ptr a)
-    (hc : H a = some c) : Sat P (H.set a (some { c with nums := w })) F top W gv α e p ∧
+theorem nums_ok (h : Sat P H F top W gv α e p) {a c w} (hnp : ¬ W.priv a) (hc : H a = some c) : Sat P (H.set a (some { c with nums := w })) F top W gv α e p ∧
       Adv W H F (H.set a (some { c with nums := w })) F := by
   have fwd : ∀ {b d}, H b = some d → ∃ d', (H.set a (some { c with nums := w })) b = some d' ∧
       d'.count = d.count ∧ d'.tag = d.tag ∧ d'.fields = d.fields := by
@@ -181,9 +180,7 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {s a c w} (hs : s < p.objs.lengt
     | none => rfl
     | some d => obtain ⟨d', h2, _⟩ := fwd h1; rw [hb] at h2; cases h2
   have priv' : ∀ b, W.priv b → (H.set a (some { c with nums := w })) b = H b := by
-    intro b hb
-    have := (h.priv b hb).2.2.2.2 s hs
-    exact Heap.set_ne _ _ fun e => this (by rw [e]; exact ha)
+    intro b hb; exact Heap.set_ne _ _ fun e => hnp (by rw [← e]; exact hb)
   generalize H.set a (some { c with nums := w }) = H' at *
   have rel : ∀ {n w v}, VRel H α n w v → VRel H' α n w v := by
     intro n w v h1
@@ -198,7 +195,7 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {s a c w} (hs : s < p.objs.lengt
       exact ⟨h1, .inr ⟨h2, b, d', h3, h6, h7.trans h5⟩⟩
   refine ⟨⟨⟨fun b hb => non (h.inv.bound b hb), fun b hb => h.inv.dead b (non' hb), fun b d hb => ?_, fun b d hb hne => ?_,
     fun b hb => ?_, fun b d hb h0 x hx => ?_⟩, fun b d hb hne => ?_, fun x w hx => rel (h.env x w hx), fun t ht => ?_,
-    fun f b hb => ?_, fun b hb => ?_⟩, ⟨fun b _ d hb => ?_, priv'⟩⟩
+    ⟨fun f b hb => ?_, h.const.held⟩, fun b hb => ?_⟩, ⟨fun b _ d hb => ?_, priv'⟩⟩
   · obtain ⟨d1, h1, _, h3⟩ := bwd hb; rw [h3]; exact h.inv.mask b d1 h1
   · obtain ⟨d1, h1, h2, h3⟩ := bwd hb; rw [h3] at hne; rw [h2]; exact h.inv.full b d1 h1 hne
   · obtain ⟨d1, h1, h2⟩ := h.inv.acc b hb
@@ -211,13 +208,15 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {s a c w} (hs : s < p.objs.lengt
     exact ⟨d', h6, h7.trans h5⟩
   · obtain ⟨d1, h1, _, h3⟩ := bwd hb; rw [h3] at hne; exact h.full b d1 h1 hne
   · have ok := h.objs t ht
-    refine ⟨ok.imm, fun h1 b hb => ?_, fun h1 b hb => ?_, ok.lend, fun h1 => ?_, fun h1 h2 k hk => ?_, fun h1 i w hi => ?_⟩
-    · obtain ⟨d, h2, h3⟩ := ok.pers h1 b hb; obtain ⟨d', h4, h5, _⟩ := fwd h2; exact ⟨d', h4, h5.trans h3⟩
-    · obtain ⟨r, h2, h3⟩ := ok.outer h1 b hb
+    have prot : ∀ b, Prot H F W.rest b → Prot H' F W.rest b := fun b ⟨r, h2, h3⟩ => by
       refine ⟨r, ?_, h3⟩
       rcases h2 with h2 | ⟨d, h2, h4⟩
       · exact .inl h2
       · obtain ⟨d', h5, h6, _⟩ := fwd h2; exact .inr ⟨d', h5, h6.trans h4⟩
+    refine ⟨ok.imm, fun h1 b hb => ?_, fun h1 b hb => prot b (ok.outer h1 b hb),
+      fun l hl => ⟨(ok.lend l hl).1, fun h1 b hb => ((ok.lend l hl).2 h1 b hb).imp_right (prot b)⟩,
+      fun h1 => ?_, fun h1 h2 k hk => ?_, fun h1 i w hi => ?_⟩
+    · obtain ⟨d, h2, h3⟩ := ok.pers h1 b hb; obtain ⟨d', h4, h5, _⟩ := fwd h2; exact ⟨d', h4, h5.trans h3⟩
     · obtain ⟨h2, b, d, h3, h4, h5, h6⟩ := ok.opened h1
       obtain ⟨d', h7, h8, _, h9⟩ := fwd h4
       exact ⟨h2, b, d', h3, h7, h8.trans h5, by rw [h9]; exact h6⟩
@@ -227,7 +226,7 @@ theorem nums_ok (h : Sat P H F top W gv α e p) {s a c w} (hs : s < p.objs.lengt
     · obtain ⟨b, d, v, h3, h4, h5, h6, h7⟩ := ok.slot h1 i w hi
       obtain ⟨d', h8, _, _, h9⟩ := fwd h4
       exact ⟨b, d', v, h3, h8, by rw [h9]; exact h5, rel h6, h7⟩
-  · obtain ⟨d, h1, h2⟩ := h.const f b hb; obtain ⟨d', h3, h4, _⟩ := fwd h1; exact ⟨d', h3, h4.trans h2⟩
+  · obtain ⟨d, h1, h2⟩ := h.const.pers f b hb; obtain ⟨d', h3, h4, _⟩ := fwd h1; exact ⟨d', h3, h4.trans h2⟩
   · obtain ⟨h1, h2, ⟨d, h3, h4⟩, h5⟩ := h.priv b hb
     obtain ⟨d', h6, h7, _⟩ := fwd h3
     exact ⟨h1, h2, ⟨d', h6, by rw [h7]; exact h4⟩, h5⟩
@@ -242,7 +241,9 @@ theorem sset_ok (h : Sat P H F top W [] α e p) {x k y a c n} (hq : step sigs fi
   cases hq
   obtain ⟨hop, a', _, hx', ha, _⟩ := own1_ok h h1
   rw [hx] at hx'; cases hx'
-  exact ⟨F, nums_ok h (h.opened_lt hop) ha hc⟩
+  refine ⟨F, nums_ok h (fun hp => ?_) hc⟩
+  obtain ⟨b, _, hb, _, _, _, _, _, hr, _⟩ := h.opened_one hop
+  rw [ha] at hb; cases hb; have := (h.priv a hp).2.1; omega
 
 /-- What counting does, if the checker says yes. -/
 theorem inc_step (h : Sat P H F top W [] α e p) {x n} (hq : step sigs find p (.inc x n) = .ok q) :
@@ -279,7 +280,10 @@ theorem inc_step (h : Sat P H F top W [] α e p) {x n} (hq : step sigs find p (.
       · obtain ⟨m, hm, _⟩ := (h.objs s hs).imm hip; rw [← hx, ha] at hm; cases hm
       · obtain ⟨c, hc, h0⟩ := (h.objs s hs).pers hip a (by rw [← hx, ha])
         exact ⟨c, hc, fun _ => ⟨F, h, .refl ..⟩, fun h2 => absurd h0 h2⟩
-    · obtain ⟨p1, h2, hq⟩ := bind_ok hq
+    split at hq
+    · cases hq
+    · rename_i hnu
+      obtain ⟨p1, h2, hq⟩ := bind_ok hq
       split at hq
       · rename_i hal
         cases hq
@@ -288,7 +292,9 @@ theorem inc_step (h : Sat P H F top W [] α e p) {x n} (hq : step sigs find p (.
         obtain ⟨s2, m2⟩ := tidy_ok s1
         have hal := alive_sound hal
         have hno : ((tidy p1).get s).opened = false := by rw [tidy_get]; exact ho1
-        obtain ⟨i1, i2, i3⟩ := inc_ok (n := n) s2 (tidy_nodeps _) ((f0.same m1).same m2) hal hno
+        have hnu : ((tidy p1).get s).untouched = false := by
+          rw [m2.untouched, m1.untouched]; simpa [St.get, o0] using hnu
+        obtain ⟨i1, i2, i3⟩ := inc_ok (n := n) s2 (tidy_nodeps _) ((f0.same m1).same m2) hal hno hnu
         refine ⟨fun m hm => ⟨F1, i1 m (by rw [← hx, hm]), a1⟩, fun a ha => ?_⟩
         have ha' : α s = .ptr a := by rw [← hx, ha]
         obtain ⟨c, hc⟩ := s2.live hal ha'

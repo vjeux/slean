@@ -163,28 +163,7 @@ mod to_expr {
         crate::data::vocab::expr::mk_app(c(name!("Array"), 1), a)
     }
 
-    /// `instToExprInt.toExpr i`.
-    fn int_to_expr(i: &Int) -> Expr {
-        let mk_nat = |n: Nat| {
-            let r = crate::data::vocab::expr::mk_raw_nat_lit(n);
-            crate::data::vocab::expr::mk_app3(
-                c(name!("OfNat.ofNat"), 1),
-                c(name!("Int"), 0),
-                r.clone(),
-                crate::data::vocab::expr::mk_app(c(name!("instOfNat"), 0), r),
-            )
-        };
-        if *i >= Int::from_i64(0) {
-            mk_nat(i.to_nat())
-        } else {
-            crate::data::vocab::expr::mk_app3(
-                c(name!("Neg.neg"), 1),
-                c(name!("Int"), 0),
-                c(name!("Int.instNegInt"), 0),
-                mk_nat(i.nat_abs()),
-            )
-        }
-    }
+    use crate::sym::arith::to_expr::int_to_expr;
 
     /// `instToExprBool.toExpr b`.
     fn bool_to_expr(b: bool) -> Expr {

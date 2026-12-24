@@ -51,8 +51,8 @@ fn verdict(decls: &[String]) -> Option<String> {
     match check_export_nbe(&ex.store, &ex.decls, &opts).result {
         Ok(()) => None,
         Err(e) => {
-            assert_eq!(e.error.failure, Failure::Reject, "{e}");
-            Some(e.error.msg)
+            assert_eq!(e.error.failure(), Failure::Reject, "{e}");
+            Some(e.error.to_string())
         }
     }
 }
@@ -92,7 +92,7 @@ fn unsafe_and_partial_constants_are_checked_in_lean_s_safety_modes() {
         ),
         (
             vec![def(2, 1, 3, &[2], "unsafe"), def(3, 1, 2, &[3], "unsafe")],
-            Some("unknown constant 'b'"),
+            Some("unknownConstant"),
         ),
     ];
     for (decls, want) in &cases {

@@ -758,10 +758,7 @@ pub fn register_simple_persistent_env_extension(
     );
     let ext = crate::env::environment::register_persistent_env_extension_unsafe(inst, d)?;
     // Pure by construction: parallel import may compute its imported state on a worker.
-    {
-        use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
-        crate::env::parallel_import::note_pure(ext.to_env_extension().idx().to_u64());
-    }
+    crate::env::parallel_import::note_step(&ext, crate::env::parallel_import::Step::Pure);
     Ok(ext)
 }
 

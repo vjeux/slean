@@ -29,10 +29,7 @@ pub fn new() -> CancelToken {
 /// `isSet = true` implies that the callbacks chained synchronously on it have run.
 #[lean_obj::lean_export("IO.CancelToken.set", world, boxed)]
 pub fn set(tk: &CancelToken) {
-    drop(lean_types::externs::init::system::promise::resolve(
-        Obj::boxed(0),
-        tk.promise(),
-    ));
+    lean_types::externs::init::system::promise::resolve(Obj::boxed(0), tk.promise());
     drop(flag(|| {
         lean_types::externs::init::system::st::r_ref_swap(set_ref(tk), Obj::boxed(1))
     }));

@@ -58,7 +58,8 @@ const CALLS: &[(&str, usize)] = &[
     ("dlopen", 0),
     ("dlsym_addr", 0),
     ("dynsym::lookup", 0),
-    ("dynsym::find", 0),
+    ("objects::symbol", 0),
+    ("objects::symbol_of_others", 0),
     ("lookup_symbol", 0),
     ("lookup_native", 0),
     ("lookup_declared", 0),
@@ -71,9 +72,9 @@ const CALLS: &[(&str, usize)] = &[
 /// file and API; `--check` fails on any other computed-name site.
 pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
-        "engines/slean-rt-core/src/os.rs",
-        "dlsym",
-        "spec 035 FR11: slean-rt-core's cross-platform process symbol lookup wrapper (`dlsym(RTLD_DEFAULT, …)` on Unix; `slean_win_symtab_lookup` / `GetProcAddress` on Windows); names come from its callers",
+        "engines/slean-os/src/objects.rs",
+        "*",
+        "the loader's own lookups and loads (`dlsym`, `dlopen` on Unix; on Windows `slean_win_symtab_lookup`, `GetProcAddress`, `LoadLibraryW`, spec 035 FR11): names come from their callers",
     ),
     (
         "engines/slean-rt-core/src/startup.rs",
@@ -94,11 +95,6 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "engines/slean-ir/src/abi.rs",
         "*",
         "slean-ir's lookup_symbol/dlopen wrappers: names from its callers (interpreter, JIT, object code)",
-    ),
-    (
-        "ports/slean-ir-capi/src/lib.rs",
-        "dynsym::lookup",
-        "spec 004 FR36: the executable-symbol check slean-ir-capi registers into slean-ir (`abi::set_own_symbols_lack`), a wrapper: the name is its caller's (slean-ir's `surely_not_native`, a native declaration's symbol)",
     ),
     (
         "engines/slean-ir/src/interp.rs",
@@ -151,19 +147,19 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "slean-ir's spec 015 FR15 test: each name of JIT_RUNTIME_IMPORTS (listed as jit-import rows)",
     ),
     (
-        "engines/slean-ir/src/jit/shim.rs",
-        "lookup_symbol",
-        "the plugin shim (spec 015 FR18): the symbols a library Dynlib.load opens imports (its ELF dynamic symbols), checked against this process",
+        "engines/slean-ir/tests/libraries.rs",
+        "*",
+        "slean-ir's spec 003 FR25 test: the functions of the C libraries that it makes, and names that nobody has",
     ),
     (
-        "engines/slean-ir/tests/plugin_shim.rs",
+        "engines/slean-ir/src/jit/plugin/names.rs",
         "lookup_symbol",
-        "slean-ir's spec 015 FR18 test: the symbols Lean's prebuilt Beam plugin imports",
+        "slean-ir's spec 015 FR18 test: names that it made and gave addresses itself",
     ),
     (
-        "engines/slean-ir/tests/plugin_shim.rs",
+        "engines/slean-ir/src/jit/plugin/names.rs",
         "lookup_native",
-        "slean-ir's spec 003 FR14 test: a function the loaded shim defines (one of its dynamic symbols)",
+        "slean-ir's spec 015 FR18 test: the same names, none of which implements a declaration",
     ),
     (
         "ports/slean-ir-capi/src/dynlib.rs",
@@ -184,6 +180,16 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "engines/lean-obj/tests/dynsym.rs",
         "dlsym_addr",
         "lean-obj's dynsym test: symbols of its own test binary",
+    ),
+    (
+        "engines/slean-ir/src/facts.rs",
+        "lookup_symbol",
+        "a test of the comparisons: the stock library's `Nat` comparison functions, named in the test",
+    ),
+    (
+        "engines/slean-ir/tests/c_functions.rs",
+        "lookup_symbol",
+        "spec 015 FR100's test: the stock library's functions that Lean declares for the C functions of the table",
     ),
 ];
 

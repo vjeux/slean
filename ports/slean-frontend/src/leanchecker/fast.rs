@@ -27,7 +27,7 @@ use slean_olean::closure::{ClosureModule, ModName, imports_of, mod_name_string};
 use slean_olean::decls::{
     ClosureInfos, OrderedDecls, closure_infos_lazy_in, lazy_exprs_estimate, order_decls,
 };
-use slean_olean::image::{Image, Part};
+use slean_olean::image::Image;
 use slean_olean::module::ModuleData;
 use slean_pack::held::Found;
 use slean_term::decl::{ConstantInfo, ExportDecl};
@@ -445,7 +445,7 @@ pub fn check(
             };
             // (`Replay` passes over what is unsafe or partial)
             let refused = |e: &&slean_kernel::CheckError| {
-                e.error.failure != slean_kernel::Failure::Decline
+                e.error.failure() != slean_kernel::Failure::Decline
                     && decls.get(e.decl).is_some_and(replayed)
             };
             match (errors.iter().find(refused), errors.first()) {
@@ -453,7 +453,7 @@ pub fn check(
                     module: Some(module(e)),
                     why: format!(
                         "while checking declaration '{}':\n(kernel) {}",
-                        e.name, e.error.msg
+                        e.name, e.error
                     ),
                 }),
                 (None, Some(e)) => Err(No::Unknown(
@@ -461,7 +461,7 @@ pub fn check(
                         "the fast kernel does not accept {} (in {}): {}",
                         e.name,
                         module(e),
-                        e.error.msg
+                        e.error
                     )
                     .replace('\n', " "),
                 )),
@@ -1451,7 +1451,6 @@ mod tests {
             bld.intern_expr(ExprView::Pi(x, a.1, a.1, slean_term::BinderInfo::Default)),
             bld.intern_expr(ExprView::Pi(y, a.1, a.1, slean_term::BinderInfo::Implicit)),
         );
-        drop(bld);
         Terms3 {
             store: store.freeze(),
             prop,
@@ -1569,7 +1568,6 @@ mod tests {
         let prop = bld.intern_expr(ExprView::Sort(zero));
         let lit = bld.intern_expr(ExprView::Nat(NatValue::Small(5)));
         let t = bld.mk_name_from_dotted("t");
-        drop(bld);
         let store = store.freeze();
         // Module 0 stands for Init.Prelude; module 1 imports it, module 2 does not.
         let reach = Reach::new(&[vec![], vec![0], vec![]]).unwrap();
@@ -1640,7 +1638,6 @@ mod tests {
                 st.intern_expr(ExprView::Lam(x, c, e, slean_term::BinderInfo::Default))
             });
             let t = st.mk_name_from_dotted("t");
-            drop(st);
             let store = store.freeze();
             // Module 0 declares them all, module 1, which imports nothing, a theorem that names them.
             let infos = vec![

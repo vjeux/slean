@@ -5,6 +5,7 @@ use super::ConstName;
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
+use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use lean_obj::closure::Closure;
@@ -792,22 +793,6 @@ fn lc_to_expr(lc: &Lc) -> Expr {
 /// `toExpr (c : Coeffs)`.
 fn coeffs_to_expr(c: &List<Int>) -> Expr {
     super::core::coeffs_to_expr(c)
-}
-
-fn int_to_expr(i: &Int) -> Expr {
-    let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
-    Expr::from_obj(
-        Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
-            .into_apply1(i.clone().into_obj()),
-    )
-}
-
-fn nat_to_expr(n: &Nat) -> Expr {
-    let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_NAT.get();
-    Expr::from_obj(
-        Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
-            .into_apply1(n.clone().into_obj()),
-    )
 }
 
 /// An `OmegaM Expr` closure running `f` over the Lean values `caps` (the closure's own fixed

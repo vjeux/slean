@@ -77,9 +77,8 @@ pub fn commands_to(snap: &HeaderParsedSnapshot, until: usize) -> Option<Commands
     let header_state = hps.cmd_state().clone();
     let mut cmd = hps.first_cmd_snap().task().get().clone();
     let mut cmds = Vec::new();
-    let mut start = header_end;
     loop {
-        start = byte_pos(cmd.parser_state().pos());
+        let start = byte_pos(cmd.parser_state().pos());
         let next = if start < until {
             cmd.next_cmd_snap_q().get().map(|n| n.task().get().clone())
         } else {
@@ -99,6 +98,18 @@ pub fn commands_to(snap: &HeaderParsedSnapshot, until: usize) -> Option<Commands
 }
 
 impl Commands {
+    /// How many of these commands begin a version whose commands' syntax is `stxs`, the file's first one first: the very
+    /// objects, so nothing was elaborated between the two versions. (The same text isn't enough: a command above an edit is
+    /// elaborated again where the version in between had another there, and may say or add something else.)
+    pub fn begin<'a>(
+        &self,
+        stxs: impl Iterator<Item = &'a lean_types::init::prelude::Syntax>,
+    ) -> usize {
+        let both = self.cmds.iter().map(|c| c.stx()).zip(stxs);
+        both.take_while(|(c, stx)| c.as_obj().ptr_eq(stx.as_obj()))
+            .count()
+    }
+
     /// Each command's byte range in a text of `len` bytes: from where the previous command ended
     /// to its parser position after it (its trailing whitespace and comments included); the last
     /// command runs to the end.
@@ -304,6 +315,10 @@ pub fn changes(
     if flags(old) != flags(new) {
         return Err("whether info trees are kept, or what is exported, changed".into());
     }
+    let module = |s: &CmdState| crate::env::environment::main_module(s.env());
+    if module(old) != module(new) {
+        return Err("the module's name changed".into());
+    }
     // The generators of fresh ids, macro scopes and auxiliary declaration names (an async
     // declaration takes a child generator, so a new or removed theorem moves the later ones'
     // `_proof_` indices).
@@ -371,8 +386,18 @@ pub fn changes(
         let checked = env.checked().get();
         checked.constants_unrecorded().local().clone()
     };
-    let (own_before, own_old) = (own(before.env()), own(oenv));
-    own(nenv).foldl((), |(), n, now| {
+    let (own_before, own_old, own_new) = (own(before.env()), own(oenv), own(nenv));
+    // (one that's there no more, or only now)
+    for (here, there) in [(&own_old, &own_new), (&own_new, &own_old)] {
+        here.foldl((), |(), n, _| {
+            let fp = keyed::name_fp(n);
+            if there.find(n).is_none() && !old_set.contains(&fp) && !new_set.contains(&fp) {
+                changed.names.insert(fp, name_str(n));
+                changed.constant(fp, ConstPart::Exists);
+            }
+        });
+    }
+    own_new.foldl((), |(), n, now| {
         if own_before.contains(n) {
             return;
         }

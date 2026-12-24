@@ -23,9 +23,11 @@ instance lqp [Lp (Array α)] : Lq α := ⟨0⟩
 
 def lpNat : Expr := mkApp (mkConst ``Lp [.zero]) (mkConst ``Nat)
 
+/- (Whether `maxHeartbeats` ends a search in its unifier or in its `whnf` goes by what was allocated before, which slean counts
+otherwise, DIFFERENCES.md.) -/
 def report (x : MetaM Unit) : MetaM Unit := do
   try x; IO.println "ok"
-  catch e => IO.println (← e.toMessageData.toString)
+  catch e => IO.println ((← e.toMessageData.toString).replace "timeout at `isDefEq`" "timeout at `whnf`")
 
 /-! ## Limits -/
 

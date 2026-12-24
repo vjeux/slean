@@ -134,7 +134,7 @@ fn an_installed_pack_stands_for_the_modules_of_its_directory_s_package() {
         std::fs::write(lib(package).join(PACK_FILE), &raw).unwrap();
     }
     let modules = |dir: &Path| -> Vec<String> {
-        let here = packages(&Now, dir).map(|here| here.unwrap().modules().unwrap());
+        let here = packages(&Now, dir).map(|here| here.unwrap().modules(&Now).unwrap());
         here.flatten().collect()
     };
     for (dir, has) in [
@@ -420,84 +420,154 @@ fn a_package_of_another_number_is_out_of_date() {
     let _ = std::fs::remove_dir_all(&build);
 }
 
-/// spec 017 DEC-12: a build of stock Lake's that failed on a module a pack holds is told by the
-/// setup file it wrote, newer than the pack, until a build finds the pack's version up to date. An
-/// installed setup file, as old as the publisher's build, tells nothing.
+/// spec 017 FR81: a module that stock Lake took over since a pack of it was written, and left without `.olean` files, is no
+/// pack's, for every reader. What says so are the files that stock Lake writes, its setup file and its trace, whatever their
+/// times: slean's Lake signs its own.
 #[test]
-fn a_build_stock_lake_failed_is_told_by_its_setup_file() {
-    use slean_pack::held::{settle, tried_since};
-    let build = tmp_dir("tried");
-    let (olean, pack) = (
-        build.join("lib/lean/P/M.olean"),
-        build.join("lib/lean/P/M.slean"),
+fn a_module_that_stock_lake_took_over_is_no_pack_s() {
+    use slean_pack::held::{Found, Held, Now, Observed, find, module_in, setup_at};
+    let (signed, stocks) = (
+        slean_base::made::signed("{\"name\": \"P.M\"}"),
+        "{\"name\": \"P.M\"}",
     );
-    let setup = build.join("ir/P/M.setup.json");
-    for f in [&pack, &setup] {
-        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-    }
-    std::fs::write(&pack, module_pack("P.M", 1)).unwrap();
-    assert!(!tried_since(&olean, &pack), "no setup file");
-    std::fs::write(&setup, "{}").unwrap();
-    let written = std::fs::metadata(&pack).unwrap().modified().unwrap();
-    let wrote_setup = |at| {
-        let f = std::fs::File::options().append(true).open(&setup).unwrap();
-        f.set_modified(at).unwrap();
+    let put = |file: &Path, text: &str| {
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+        // (as an unpacked archive may leave it, older than all else)
+        let f = std::fs::File::options().append(true).open(file).unwrap();
+        f.set_modified(std::time::UNIX_EPOCH).unwrap();
     };
-    let day = std::time::Duration::from_secs(86400);
-    wrote_setup(written - day);
-    assert!(!tried_since(&olean, &pack), "an install's");
-    wrote_setup(written + day);
-    assert!(tried_since(&olean, &pack));
-    settle(&olean, &pack).unwrap();
-    assert!(!tried_since(&olean, &pack), "settled");
-    assert_eq!(std::fs::read(&setup).unwrap(), b"{}");
-    let _ = std::fs::remove_dir_all(&build);
+    for package in [false, true] {
+        let lib = library("taken-over");
+        let build = lib.ancestors().nth(2).unwrap();
+        let (olean, own) = (lib.join("P/M.olean"), lib.join("P/M.slean"));
+        std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+        std::fs::write(&own, module_pack("P.M", 1)).unwrap();
+        let there = match package {
+            true => Held::Package(gathered(&lib, &["P/M.slean"]), 0),
+            false => Held::Own(own.clone()),
+        };
+        let found = |want: Option<Found>, why: &str| {
+            assert_eq!(module_in(&Now, &lib, &["P", "M"]).unwrap(), want, "{why}");
+            assert_eq!(
+                module_in(&Observed, &lib, &["P", "M"]).unwrap(),
+                want,
+                "{why}"
+            );
+            let held = match want {
+                Some(Found::Held(held)) => Some(held),
+                _ => None,
+            };
+            let part = adapter::held_part_pack(&olean);
+            assert_eq!(part.as_deref(), held.as_ref().map(|h| h.path()), "{why}");
+            assert_eq!(find(&lib, "P.M"), held, "{why}");
+        };
+        let is = |its: bool, why: &str| found(its.then(|| Found::Held(there.clone())), why);
+        let (trace, setup) = (lib.join("P/M.trace"), build.join("ir/P/M.setup.json"));
+        for file in [&trace, &setup] {
+            is(true, "neither file");
+            put(file, &signed);
+            is(true, "slean's Lake's");
+            for text in [stocks, "", "{\"slean\""] {
+                put(file, text);
+                is(false, "stock Lake's");
+            }
+            // (who can read every file, root, finds out whose it is)
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                put(file, &signed);
+                let closed = std::fs::Permissions::from_mode(0o0);
+                std::fs::set_permissions(file, closed).unwrap();
+                is(std::fs::read(file).is_ok(), "one that can't be read");
+                std::fs::remove_file(file).unwrap();
+                std::fs::create_dir(file).unwrap();
+                is(true, "a directory of that name");
+                std::fs::remove_dir(file).unwrap();
+                put(file, stocks);
+            }
+            std::fs::write(&olean, b"stock Lean's").unwrap();
+            found(Some(Found::Files(olean.clone())), "with its files");
+            for file in [file, &olean] {
+                std::fs::remove_file(file).unwrap();
+            }
+        }
+        // The library's directory by a link with another name.
+        #[cfg(unix)]
+        {
+            let link = build.join("link");
+            std::os::unix::fs::symlink(&lib, &link).unwrap();
+            assert!(find(&link, "P.M").is_some());
+            put(&setup, stocks);
+            assert_eq!(find(&link, "P.M"), None);
+            std::fs::remove_file(&setup).unwrap();
+        }
+        // Where the package keeps its setup files elsewhere, one that says where.
+        let elsewhere = build.join("c \"d\"/P/M.setup.json");
+        assert_eq!(setup_at(&olean, &setup), None);
+        let (file, says) = setup_at(&olean, &elsewhere).unwrap();
+        assert_eq!(file, setup);
+        put(&file, &says);
+        is(true, "none there");
+        put(&elsewhere, &signed);
+        is(true, "slean's Lake's there");
+        put(&elsewhere, stocks);
+        is(false, "stock Lake's there");
+        let _ = std::fs::remove_dir_all(lib.ancestors().nth(5).unwrap());
+    }
+    // In a library directory that isn't called as Lake calls it, readers look beside the module.
+    let lib = tmp_dir("taken-over-modules");
+    let (olean, own) = (lib.join("P/M.olean"), lib.join("P/M.slean"));
+    let elsewhere = lib.join("ir/P/M.setup.json");
+    std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+    std::fs::write(&own, module_pack("P.M", 1)).unwrap();
+    let (file, says) = setup_at(&olean, &elsewhere).unwrap();
+    assert_eq!(file, lib.join("P/M.setup.json"));
+    put(&file, &says);
+    assert_eq!(find(&lib, "P.M"), Some(Held::Own(own)));
+    put(&elsewhere, stocks);
+    assert_eq!(find(&lib, "P.M"), None);
+    let _ = std::fs::remove_dir_all(&lib);
 }
 
-/// spec 031 FR106: a `lake build` that asks about a module's setup file says so, and that it changed its time. (The record of
-/// an earlier build held after stock Lake had failed on the module, so nothing was settled: `lake build` said it was done,
-/// and `lean` that the module had no object file.)
+/// spec 031 FR106, spec 017 FR81: a `lake build` that looks for a module says which of stock Lake's files it asked about, those
+/// that aren't there too. (The record of an earlier build held after stock Lake had failed on the module: `lake build` said it
+/// was done, and `lean` that the module had no object file.)
 #[test]
-fn what_a_setup_file_says_is_observed() {
+fn what_says_that_stock_lake_was_there_is_observed() {
     use slean_base::observe::{self, Event};
     use std::sync::Mutex;
     static SEEN: Mutex<Vec<(&str, PathBuf)>> = Mutex::new(Vec::new());
     fn see(e: &Event<'_>) {
         let (what, path) = match e {
             Event::Stat { path, .. } => ("asked", path),
-            Event::Mutate { what, path, .. } => (*what, path),
+            Event::Read { path, .. } => ("read", path),
             _ => return,
         };
         let path = PathBuf::from(String::from_utf8_lossy(path).into_owned());
         SEEN.lock().unwrap().push((what, path));
     }
     let build = tmp_dir("observed");
-    let (olean, pack) = (
-        build.join("lib/lean/P/M.olean"),
-        build.join("lib/lean/P/M.slean"),
-    );
-    let setup = build.join("ir/P/M.setup.json");
-    for f in [&pack, &setup] {
+    let (lib, setup) = (build.join("lib/lean"), build.join("ir/P/M.setup.json"));
+    let (own, trace) = (lib.join("P/M.slean"), lib.join("P/M.trace"));
+    for f in [&own, &setup] {
         std::fs::create_dir_all(f.parent().unwrap()).unwrap();
-        std::fs::write(f, "{}").unwrap();
     }
-    let day = std::time::Duration::from_secs(86400);
-    let later = std::time::SystemTime::now() + day;
-    // (Written a moment after the pack, it's no newer than the pack only if no tick of the clock lay between them.)
-    let f = std::fs::File::options().append(true).open(&setup).unwrap();
-    f.set_modified(later - 2 * day).unwrap();
-    let of_setup = || {
+    std::fs::write(&own, module_pack("P.M", 1)).unwrap();
+    let seen = |file: &PathBuf| {
         let mut seen = std::mem::take(&mut *SEEN.lock().unwrap());
-        seen.retain(|(_, p)| *p == setup);
+        seen.retain(|(_, p)| p == file);
         seen.into_iter().map(|(what, _)| what).collect::<Vec<_>>()
     };
     observe::set_hook(see);
     observe::set_on(true);
-    slean_pack::held::settle(&olean, &pack).unwrap();
-    assert_eq!(of_setup(), ["asked"]);
-    f.set_modified(later).unwrap();
-    slean_pack::held::settle(&olean, &pack).unwrap();
+    assert!(held::find(&lib, "P.M").is_some());
+    assert_eq!(seen(&setup), ["read"], "none there");
+    assert!(held::find(&lib, "P.M").is_some());
+    assert_eq!(seen(&trace), ["asked"], "none there");
+    std::fs::write(&trace, "{}").unwrap();
+    assert!(held::find(&lib, "P.M").is_none());
     observe::set_on(false);
-    assert_eq!(of_setup(), ["asked", "touch"]);
+    assert_eq!(seen(&trace), ["asked", "read"]);
     let _ = std::fs::remove_dir_all(&build);
 }

@@ -17,6 +17,7 @@ use super::util::{
 };
 use crate::grind::handles::{Res, config, meta, trace, with_inc_rec_depth};
 use crate::m;
+use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::List;
@@ -313,7 +314,7 @@ pub fn propagate_int_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
         return Ok(());
     };
     let (inst, a, b) = (inst.clone(), a.clone(), b.clone());
-    if !crate::meta::inst_testers::exports::int_s_is_inst_l_e_int(meta(g), inst)? {
+    if !inst_testers::is_inst(meta(g), &inst_testers::int::LE, &inst) {
         return Ok(());
     }
     let b_zero = matches!(

@@ -2,15 +2,20 @@
 //! written once for both of slean's forms of a term, over [`MetaForm`].
 
 use crate::core::rt::views::*;
-use crate::meta::basic::{MetaM, MetaOps as _};
+use crate::meta::basic::{MetaM, MetaOps as _, TransparencyMode};
 use crate::meta::derived_ctx;
 use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
-use lean_types::lean::meta::basic::{Context, ContextApi as _};
+use lean_types::lean::meta::basic::Context;
 use slean_base::names::NameLit;
-use slean_leanobj::form::{Kept, Objects, Term};
-use slean_meta_arena::form::{Bound, MetaForm, Telescope, Values};
+use slean_leanobj::form::{Kept, Objects, Once, Term, once};
+use slean_meta_arena::form::{Bound, MetaForm, Param, Telescope, Values};
+use slean_meta_arena::inst_testers::LibInst;
+use slean_meta_arena::offset::{NAT_HEADS, NatHead};
 use slean_meta_arena::{Throw, Transparency};
+use slean_term::Natural;
+use slean_term::form::{Form as _, View};
+use std::ops::Range;
 
 /// Lean's terms, as a `MetaM` sees them.
 pub struct MetaObjects<'a, 'm, 'c> {
@@ -153,6 +158,17 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         self.terms.term(r)
     }
 
+    fn instantiate_if_mvar_app(&mut self, e: Term<'a>) -> Term<'a> {
+        match self.view(self.spine(e).0) {
+            View::MVar(_) => self.instantiate_mvars(e),
+            _ => e,
+        }
+    }
+
+    fn cleanup_annotations(&mut self, e: Term<'a>) -> Term<'a> {
+        Term(crate::data::vocab::expr2::cleanup_annotations_ref(e.0))
+    }
+
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T {
         let mode = crate::meta::arena::of_arena_transparency(t);
         let ctx = self.ask(|m| m.with_transparency(mode, |m| m.ctx().clone()));
@@ -169,13 +185,51 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         self.ask(|m| m.check_system(place))
     }
 
-    fn instance_params(&mut self, f: Term<'a>, n: usize) -> MetaResult<Vec<bool>> {
+    /// (A closed term in Lean's compiled code, `Nat.mkInstAdd` for one: made once.)
+    fn lib_inst(&mut self, inst: &'static LibInst) -> Term<'a> {
+        static INSTS: Once<&LibInst, Expr> = Once::new();
+        Term(once(&INSTS, inst, |inst| {
+            inst.term(&mut Objects::new(&mut Kept::default())).0.clone()
+        }))
+    }
+
+    fn matches_instance(&mut self, i: Term<'a>, inst: Term<'a>) -> MetaResult<bool> {
+        self.ask(|m| {
+            m.with_new_mctx_depth(false, |m| {
+                m.with_transparency(TransparencyMode::Instances, |m| {
+                    m.is_def_eq(i.0.clone(), inst.0.clone())
+                })
+            })
+        })
+    }
+
+    fn check_exponent(&mut self, n: &Natural) -> MetaResult<bool> {
+        use crate::env::safe_exponentiation::check_exponent;
+        self.ask(|m| check_exponent(m.inner_mut(), n.into(), true))
+    }
+
+    fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural {
+        (&slean_rt::nat::pow(&b.into(), &n.into())).into()
+    }
+
+    fn nat_head(&mut self, c: &'a Name) -> Option<&'static NatHead> {
+        let lean_types::init::prelude::NameView::Str { str: last, .. } = c.view() else {
+            return None;
+        };
+        let mut like = NAT_HEADS
+            .iter()
+            .filter(|h| h.name.text().ends_with(last.as_str()));
+        like.find(|h| self.terms.known(h.name) == c)
+    }
+
+    fn params(&mut self, f: Term<'a>, n: usize) -> MetaResult<Vec<Param>> {
         use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfoApi as _};
-        let n = Nat::from_u64(n as u64);
-        let info =
-            self.ask(|m| crate::meta::fun_info::exports::get_fun_info_n_args(m, f.0.clone(), n))?;
-        let params = info.param_info().iter();
-        Ok(params.map(|p| p.is_instance()).collect())
+        let info = self.ask(|m| crate::meta::fun_info::get_fun_info_n_args(m, f.0, n))?;
+        let params = info.param_info().iter().map(|p| Param {
+            info: slean_leanobj::form::binder_info(p.binder_info()),
+            is_instance: p.is_instance(),
+        });
+        Ok(params.collect())
     }
 
     fn declared_before(&mut self, x: &'a Name, y: &'a Name) -> bool {
@@ -267,17 +321,85 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
         }
     }
 
-    fn discr_reduce(&mut self, e: Term<'a>, simple_only: bool) -> MetaResult<Term<'a>> {
-        let reduce = |m: &mut MetaM<'_>| crate::meta::discr_tree::main::reduce(m, e.0.clone());
-        self.term(|m| {
-            if !simple_only {
-                return reduce(m);
-            }
-            let derive = |ctx: &Context| {
-                let cfg = crate::lean_globals::lean::meta::ac_lt::CONFIG.get();
-                crate::core::rt::core_m::copy_of(ctx).with_keyed_config(cfg.clone())
-            };
-            derived_ctx::with_derived_ctx(m, derived_ctx::Site::AcLtConfig, derive, reduce)
-        })
+    fn unfold_definition(&mut self, e: Term<'a>) -> MetaResult<Option<Term<'a>>> {
+        let r = self.ask(|m| crate::meta::whnf::unfold_definition_q(m, e.0, false))?;
+        Ok(r.map(|e| self.terms.term(e)))
+    }
+
+    fn is_type(&mut self, e: Term<'a>) -> MetaResult<bool> {
+        self.ask(|m| crate::meta::infer_type::is_type(m, e.0))
+    }
+
+    fn is_proof(&mut self, e: Term<'a>) -> MetaResult<bool> {
+        self.ask(|m| crate::meta::infer_type::is_proof(m, e.0))
+    }
+
+    fn is_class(&mut self, c: &'a Name) -> bool {
+        crate::meta::imports::is_class(&self.m.env(), c)
+    }
+
+    fn is_reducible(&mut self, c: &'a Name) -> bool {
+        use lean_types::lean::reducibility_attrs::ReducibilityStatus;
+        let status = crate::env::reducibility_attrs::get_reducibility_status_core(&self.m.env(), c);
+        status == ReducibilityStatus::Reducible
+    }
+
+    fn is_rec(&mut self, c: &'a Name) -> bool {
+        crate::env::monad_env::is_rec_core(self.m.env(), c.clone())
+    }
+
+    fn matcher_discrs(&mut self, c: &'a Name, n: usize) -> Option<Range<usize>> {
+        use crate::meta_match::match_::matcher_info as info;
+        use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
+        let i = info::get_matcher_info_core_q(&self.m.env(), c)?;
+        let first = info::get_first_discr_pos(&i);
+        (info::arity(&i) <= n)
+            .then(|| first..first + i.num_discrs().to_small().expect("fewer than its arguments"))
+    }
+
+    fn is_annotation(&mut self, d: &'a KVMap, kind: NameLit) -> bool {
+        let kind = slean_term::form::Form::known(self, kind);
+        crate::data::vocab::expr3::is_annotation(d, kind)
+    }
+
+    fn is_read_only_or_synthetic_opaque(&mut self, m: Term<'a>) -> MetaResult<bool> {
+        let ExprView::Mvar { mvar_id } = m.0.view() else {
+            unreachable!("a metavariable")
+        };
+        self.ask(|m| crate::meta::meta_basic::mvar_id_is_read_only_or_synthetic_opaque(m, mvar_id))
+    }
+
+    fn is_def_eq_stuck_ex(&self) -> bool {
+        // (the configuration of the context asked in)
+        match &self.ctx {
+            Some(ctx) => ctx.keyed_config().config().is_def_eq_stuck_ex(),
+            None => self.m.config_ref().is_def_eq_stuck_ex(),
+        }
+    }
+
+    fn throw_stuck(&mut self) -> Exception {
+        match crate::meta::basic_misc::throw_is_def_eq_stuck::<std::convert::Infallible>() {
+            Err(e) => e,
+        }
+    }
+
+    fn leaves_out_key(&self, _: Term<'a>) -> bool {
+        false
+    }
+
+    fn with_simple_reduction<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let derive = |ctx: &Context| {
+            let cfg = crate::lean_globals::lean::meta::ac_lt::CONFIG.get();
+            crate::core::rt::core_m::copy_of(ctx).with_keyed_config(cfg.clone())
+        };
+        let ctx = self.ask(|m| {
+            derived_ctx::with_derived_ctx(m, derived_ctx::Site::AcLtConfig, derive, |m| {
+                m.ctx().clone()
+            })
+        });
+        let before = self.ctx.replace(ctx);
+        let r = f(self);
+        self.ctx = before;
+        r
     }
 }

@@ -5,11 +5,11 @@ mod abi_gen;
 mod alloc_stress;
 mod any_cpu;
 mod aot_bench;
-mod batch_check;
 mod border_check;
 mod builtin_attr_check;
 mod builtin_attrs;
 mod byname;
+mod c_calls;
 mod c_functions;
 mod c_math;
 mod c_scan;
@@ -18,7 +18,7 @@ mod catch_check;
 mod cdn;
 mod cdn_consumer_check;
 mod checks;
-mod ci_watch;
+mod commits;
 mod compiler_diff;
 mod concurrency_check;
 mod const_check;
@@ -26,9 +26,11 @@ mod const_emit;
 mod core_modules;
 mod core_selftest;
 mod corpus;
+mod costs;
 mod coverage;
 mod damage_check;
 mod dead_code;
+mod determinism;
 mod dev_core;
 mod edit_replay;
 mod elab_prof;
@@ -38,7 +40,7 @@ mod errors_alone;
 mod export_diff;
 mod export_fuzz;
 mod externs;
-mod fast_gate;
+mod git;
 mod global_state;
 mod glue_symbols;
 mod grammar_gen;
@@ -48,7 +50,6 @@ mod handed_on;
 mod ide_smoke;
 mod incr_check;
 mod incr_lake;
-mod internal_names;
 mod ir;
 mod ir_fuzz;
 mod ir_ownership;
@@ -62,7 +63,10 @@ mod lake_cdn_check;
 mod lake_custom_check;
 mod lake_plan_check;
 mod lake_plan_fuzz;
+mod lake_precompile_c;
 mod lake_precompile_check;
+#[cfg(target_os = "linux")]
+mod lake_precompile_libraries;
 mod lake_precompile_packages;
 mod lake_precompile_turns;
 mod lake_ram_check;
@@ -71,13 +75,15 @@ mod lake_slean_check;
 mod lake_smoke;
 mod lake_tests;
 mod lake_upgrade;
-mod lander;
+mod land;
+mod landing;
 mod lean_export;
 mod lean_scan;
 mod lean_src;
 mod lean_types_check;
 mod lean_types_derives;
 mod library_src;
+mod lints;
 mod lossy_check;
 mod lowering_diff;
 mod lsp_replay;
@@ -86,10 +92,10 @@ mod mbe;
 mod merge_lines;
 mod module_ab;
 mod module_init;
-mod nightly;
 mod one_answer;
 mod op_bench;
 mod oracle;
+mod other_systems;
 mod own_files;
 mod owners;
 mod pack;
@@ -103,10 +109,9 @@ mod pap_check;
 mod perf;
 mod perf_tests;
 mod port_drift;
-mod post_merge;
 mod prepush;
+mod proof_cache_check;
 mod proof_check;
-mod push;
 mod rebuilds;
 mod record_report;
 mod relay;
@@ -171,11 +176,15 @@ fn usage() -> String {
         perf::USAGE,
         lean_export::VERIFY_USAGE,
         prepush::USAGE,
+        checks::USAGE,
+        land::USAGE,
+        tcb::USAGE,
+        core_selftest::USAGE,
+        proof_cache_check::USAGE,
+        determinism::USAGE,
+        other_systems::USAGE,
         stage5_ratchet::USAGE,
-        push::USAGE,
-        internal_names::USAGE,
         undone::USAGE,
-        lander::USAGE,
         merge_lines::USAGE,
         release::USAGE,
         release_cut::USAGE,
@@ -196,15 +205,12 @@ fn usage() -> String {
         byname::USAGE,
         one_answer::USAGE,
         core_modules::USAGE,
-        fast_gate::USAGE,
-        post_merge::USAGE,
         perf_tests::USAGE,
         global_state::USAGE,
+        lints::USAGE,
         sessions_shuffled::USAGE,
         lake_archive_check::USAGE,
         grammar_gen::USAGE,
-        batch_check::USAGE,
-        ci_watch::USAGE,
         lake_custom_check::USAGE,
         lowering_diff::USAGE,
         lsp_replay::USAGE,
@@ -236,7 +242,6 @@ fn usage() -> String {
         alloc_stress::USAGE,
         proof_check::USAGE,
         elab_smoke::USAGE,
-        nightly::USAGE,
         specs::USAGE,
         sync_engines::USAGE,
         snapshot::USAGE,
@@ -269,22 +274,17 @@ const ACTING: &[&str] = &[
     "op-bench",
     "core-modules",
     "coverage",
-    "fast-gate",
+    "full-check",
     "incr-check",
     "lake-smoke",
-    "lander",
+    "land",
     "mathlib-edit-check",
     "module-ab",
-    "nightly",
-    "post-merge",
     "pre-push",
-    "push",
-    "push-branch",
     "undone",
     "session-stress",
     "sessions-shuffled",
     "stage5-ratchet",
-    "submit",
 ];
 
 /// The tasks whose parser (clap's) answers `--help` and refuses an unknown flag itself.
@@ -374,6 +374,7 @@ fn main() {
     // The oracle's exec helper (a child applying a stack limit or a private /etc/hosts before
     // running its program): first, while this process has one thread.
     slean_oracle::process::exec_helper_if_requested();
+    checks::no_cores();
     // spec 016: the generators read an attributed crate's port list from its attributes.
     let mut args = std::env::args().skip(1);
     let task = args.next();
@@ -409,8 +410,14 @@ fn main() {
         Some("perf") => perf::run(args),
         Some("canary") => canary::run(args),
         Some("pre-push") => prepush::run(args),
-        Some("push") => push::run(args),
-        Some("push-branch") => internal_names::push_branch(args),
+        Some("full-check") => checks::run(args),
+        Some("land") => land::run(args),
+        Some("crate-tests") => tcb::crate_tests(args),
+        Some("kernel-exports") => tcb::exports_cmd(args),
+        Some("selftests") => core_selftest::run(args),
+        Some("proof-cache-check") => proof_cache_check::run_cmd(args),
+        Some("determinism") => determinism::run(args),
+        Some("other-systems") => other_systems::run(args),
         Some("undone") => undone::run(args),
         Some("merge-lines") => merge_lines::run(args),
         Some("upstream-audit") => upstream_audit::run(args),
@@ -421,14 +428,11 @@ fn main() {
         Some("byname-check") => byname::run(args),
         Some("stock-names") => stock_names::run(args),
         Some("c-functions") => c_functions::run(args),
-        Some("submit") => lander::submit(args),
-        Some("lander") => lander::lander(args),
-        Some("fast-gate") => fast_gate::run(args),
-        Some("post-merge") => post_merge::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("env-check") => env_check::run(args),
         Some("errors-alone") => errors_alone::run(args),
         Some("concurrency-check") => concurrency_check::run(args),
+        Some("lints") => lints::run(args),
         Some("lossy-check") => lossy_check::run(args),
         Some("one-answer") => one_answer::run(args),
         Some("lowering-diff") => lowering_diff::run(args),
@@ -437,8 +441,6 @@ fn main() {
         Some("core-modules") => core_modules::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
-        Some("batch-check") => batch_check::run(args),
-        Some("ci-watch") => ci_watch::run(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
         Some("incr-check") => incr_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
@@ -468,7 +470,6 @@ fn main() {
         Some("alloc-stress") => alloc_stress::run_cmd(args),
         Some("proof-check") => proof_check::run_cmd(args),
         Some("elab-smoke") => elab_smoke::run_cmd(args),
-        Some("nightly") => nightly::run(args),
         Some("spec-check") => specs::run(args),
         Some("sync-engines") => sync_engines::run(args),
         Some("snapshot") => snapshot::run_cmd(args),
@@ -543,25 +544,11 @@ mod tests {
                 .is_err()
         );
         for (task, known) in [
-            (
-                "pre-push",
-                &["--no-fetch", "--base", "x", "--retry-incoming", "a..b"][..],
-            ),
-            ("push", &["--tries", "3"]),
-            ("submit", &["--no-check"]),
+            ("pre-push", &["--no-fetch", "--base", "x", "--tests"][..]),
+            ("full-check", &["--release", "--only", "a", "--again"]),
+            ("full-check", &["--landing", "--since", "a"]),
+            ("land", &["--branch", "lean-4.0.0", "--checked", "a"]),
             ("session-stress", &["--tsan"]),
-            (
-                "post-merge",
-                &[
-                    "-j",
-                    "64",
-                    "--mathlib-hours",
-                    "1",
-                    "--mathlib-jobs",
-                    "64",
-                    "--bisect-async",
-                ],
-            ),
         ] {
             assert_eq!(before(task, &args(known), &usage), None, "{task}");
         }
@@ -630,7 +617,7 @@ mod tests {
             super::wrong_stock("oracle", &any, Some(other.clone())),
             None
         );
-        assert_eq!(super::wrong_stock("lander", &[], Some(other)), None);
+        assert_eq!(super::wrong_stock("land", &[], Some(other)), None);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

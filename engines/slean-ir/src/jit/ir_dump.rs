@@ -13,6 +13,8 @@ use std::fmt::Write;
 use slean_base::hash::table::by_key;
 
 use crate::name::Name;
+use crate::opt::loops::{Shapes, Unpacked};
+use crate::opt::own::Sigs;
 use crate::opt::reuse::{Reused, Waiting, join_numbers, second_check};
 use crate::types::{
     Alt, Arg, CtorInfo, Decl, Expr, ExternEntry, FnBody, Instr, IrType, LitVal, Param, Terminal,
@@ -108,11 +110,16 @@ impl Out {
         ys.iter().for_each(|y| self.arg(y));
     }
 
-    fn params(&mut self, ps: &[Param]) {
+    /// Each parameter: taken (`o`), borrowed (`b`), or left untouched as `untouched` says (`u`).
+    fn params(&mut self, ps: &[Param], untouched: &[bool]) {
         self.t(ps.len());
-        for p in ps {
+        for (k, p) in ps.iter().enumerate() {
             self.t(p.x);
-            self.t(if p.borrow { "b" } else { "o" });
+            self.t(match (p.borrow, untouched.get(k)) {
+                (true, Some(true)) => "u",
+                (true, _) => "b",
+                (false, _) => "o",
+            });
             self.ty(&p.ty);
         }
     }
@@ -216,7 +223,7 @@ impl Out {
                 Instr::Jdecl(j, ps, jb) => {
                     self.t("block");
                     self.t(j);
-                    self.params(ps);
+                    self.params(ps, &[]);
                     self.body(jb);
                 }
                 Instr::Set(x, i, y) => {
@@ -307,20 +314,15 @@ impl Out {
 }
 
 /// What the ownership checker (`opt::own`) says of `d`: `yes` and the certificate, `no` and why, or
-/// `skip` for a function outside its proof, with an object in its frame or a result in registers.
+/// `skip` for a function outside its proof.
 fn verdict(d: &Decl, notes: &Notes, sigs: &Sigs) -> String {
-    if !notes.stack.is_empty() || notes.returned.is_some() {
-        return "skip".into();
-    }
-    match crate::opt::own::certify(d, sigs) {
+    let frame = notes.stack.iter().copied().collect();
+    match crate::opt::own::certify(d, &frame, sigs) {
         Ok(c) => format!("yes {c}"),
         Err(e) if ["reset", "reuse that keeps a tag"].contains(&&*e) => "skip".into(),
         Err(e) => format!("no {e}"),
     }
 }
-
-/// What the ownership checker knows of the functions called.
-type Sigs<'a> = dyn Fn(&Name) -> Option<crate::opt::own::Sig> + 'a;
 
 /// The lines for `d`: the function, and what the ownership checker says of it, given `sigs`; `env` as in [`line`].
 pub(super) fn lines(
@@ -334,7 +336,7 @@ pub(super) fn lines(
         return String::new();
     }
     let own = verdict(d, notes, sigs).replace('\n', " ");
-    format!("{}\nown {own}\n", line(d, path, notes, env))
+    format!("{}\nown {own}\n", line(d, path, notes, env, sigs))
 }
 
 /// `old`, and what both checks say of `new`, made of it, and of copies of that damaged on purpose
@@ -361,7 +363,7 @@ pub(super) fn damaged(old: &Decl, new: &Reused, env: &dyn super::JitEnv, sigs: &
         body,
         info: info.clone(),
     };
-    let mut out = format!("was {}\n", line(old, Path::Executable, &notes, env));
+    let mut out = format!("was {}\n", line(old, Path::Executable, &notes, env, sigs));
     let mut say = |waiting: &Waiting, body: FnBody| {
         let mut w = Out("waits".into());
         let sorted = by_key(waiting);
@@ -405,9 +407,80 @@ pub(super) fn damaged(old: &Decl, new: &Reused, env: &dyn super::JitEnv, sigs: &
     out
 }
 
+/// How many bytes [`damaged_loop`] writes of one function's damaged copies, about.
+const DAMAGE: usize = 6 << 20;
+
+/// `old`, the state the copy of its loop is for, and what the check says of `new`, made of it, and of copies damaged on
+/// purpose: of the new code, of the old, and of the state, each with what was done to it (spec 048 FR8).
+pub(super) fn damaged_loop(
+    old: &Decl,
+    new: &Unpacked,
+    env: &dyn super::JitEnv,
+    sigs: &Sigs,
+    c_alone: &dyn Fn(&Name) -> bool,
+) -> String {
+    let (Decl::Fdecl { body: was, .. }, Decl::Fdecl { body: now, .. }) = (old, new.decl()) else {
+        return String::new();
+    };
+    let with = |d: &Decl, body: &FnBody| {
+        let mut d = d.clone();
+        if let Decl::Fdecl { body: b, .. } = &mut d {
+            *b = body.clone();
+        }
+        d
+    };
+    let notes = Notes::default();
+    let written = |d: &Decl| line(d, Path::Executable, &notes, env, sigs);
+    let mut alone = Out("alone".into());
+    let mut called = Vec::new();
+    was.callees(&mut called);
+    for f in called.iter().filter(|f| c_alone(f)) {
+        alone.word(&f.to_string());
+    }
+    let mut out = String::new();
+    let from = |out: &mut String, old: &Decl, state: &Shapes| {
+        *out += &format!("was {}\n{}\n{}\n", written(old), state.text(), alone.0);
+    };
+    let say = |out: &mut String, what: &str, old: &Decl, d: &Decl, state: &Shapes| {
+        let verdict = match new.verdict(old, d, state, sigs, c_alone) {
+            Ok(()) => "yes".to_string(),
+            Err(e) => format!("no {e}"),
+        };
+        *out += &format!("loop {}\nsays {what}: {verdict}\n", written(d));
+    };
+    from(&mut out, old, new.state());
+    say(&mut out, "nothing", old, new.decl(), new.state());
+    let is_element = |f: &Name| sigs(f).is_some_and(|s| s.element.is_some());
+    // (which of them, so that no more than `some` are left)
+    let step = |copies: usize, some: usize| copies.div_ceil(some).max(1);
+    // (of a long function some)
+    let mut room = DAMAGE;
+    let copies = super::damage::loop_copies(now, &is_element);
+    let some = (room / written(new.decl()).len()).max(8);
+    for (what, b) in copies.iter().step_by(step(copies.len(), some)) {
+        say(&mut out, what, old, &with(new.decl(), b), new.state());
+    }
+    room /= 2;
+    let some = (room / (written(new.decl()).len() + written(old).len())).max(4);
+    let copies = super::damage::loop_copies(was, &is_element);
+    for (what, b) in copies.iter().step_by(step(copies.len(), some)) {
+        let old = with(old, b);
+        from(&mut out, &old, new.state());
+        let what = format!("in the old code, {what}");
+        say(&mut out, &what, &old, new.decl(), new.state());
+    }
+    let states = new.state().damaged();
+    for (what, state) in states.iter().step_by(step(states.len(), some)) {
+        from(&mut out, old, state);
+        say(&mut out, what, old, new.decl(), state);
+    }
+    out
+}
+
 /// The line for `d`, compiled on `path` with `notes`; `env` has its callees (a constant's body says what it holds,
-/// unless an initializer sets it).
-fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv) -> String {
+/// unless an initializer sets it), and `sigs` says what each promises.
+fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv, sigs: &Sigs) -> String {
+    let untouched = |f: &Name| sigs(f).map_or(Vec::new(), |s| s.untouched);
     let Decl::Fdecl {
         name,
         params,
@@ -425,7 +498,7 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv) -> String 
         Path::Jit => "jit",
     });
     o.word(&name.to_string());
-    o.params(params);
+    o.params(params, &untouched(name));
     o.ty(ty);
     o.t("notes");
     // (whether counts are kept as if the program had one thread: never; the IR of a known bug has 1)
@@ -458,7 +531,7 @@ fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv) -> String 
                     Decl::Fdecl { .. } => "code",
                     Decl::Extern { .. } => "extern",
                 });
-                o.params(g.params());
+                o.params(g.params(), &untouched(f));
                 match &*g {
                     Decl::Fdecl { ty, .. } => {
                         o.ty(ty);

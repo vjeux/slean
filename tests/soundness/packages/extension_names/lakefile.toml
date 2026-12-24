@@ -1,0 +1,19 @@
+# A module registers an extension whose name ends as that of the compiler's does, with functions for its entries, and puts it
+# before the compiler's (`persistentEnvExtensionsRef` is public). A module's code is what the compiler's own extension says,
+# for a program that's made of it and for a precompiled library.
+name = "extension_names"
+defaultTargets = ["Taken", "Main"]
+
+[[lean_lib]]
+name = "Registers"
+
+[[lean_lib]]
+name = "Taken"
+precompileModules = true
+
+[[lean_exe]]
+name = "Main"
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckFalse", "CheckProgram", "CheckTrue"]

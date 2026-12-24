@@ -115,7 +115,7 @@ pub fn inst_for_in_of_for_in2(
     for_in2: ForIn_<Obj, Obj>,
 ) -> ForIn<Obj, Obj> {
     let for_in2 = for_in2.into_obj();
-    ForIn::from_obj({ pap(p_for_in_lam_1(), vec![for_in2]) })
+    ForIn::from_obj(pap(p_for_in_lam_1(), vec![for_in2]))
 }
 
 /// `fun a _ => f a` (its `_redArg._lam_0`).
@@ -191,7 +191,7 @@ pub fn inst_monad_control_t_lam_4(outer: Obj, inner: Obj, x: Obj) -> Obj {
 #[lean_obj::lean_export("instOrElseOfAlternative", erased = [0, 1], red_arg(x2))]
 pub fn inst_or_else_of_alternative(alternative: Alternative<Obj>) -> OrElse<Obj> {
     let alternative = alternative.into_obj();
-    OrElse::from_obj({ Closure::from_obj(proj(&alternative, 2)).into_apply1(erased()) })
+    OrElse::from_obj(Closure::from_obj(proj(&alternative, 2)).into_apply1(erased()))
 }
 
 /// `instance : ToBool Bool := ⟨id⟩` (its `_lam_0`).

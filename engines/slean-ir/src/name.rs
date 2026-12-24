@@ -9,11 +9,15 @@ use std::sync::Arc;
 
 use crate::code::{FnId, FxMap};
 use slean_base::chars::{is_id_first, is_id_first_ascii, is_id_rest, is_id_rest_ascii};
+use slean_base::name;
 use slean_base::names::{self, NameLit, Part};
 use slean_base::number::Natural;
 pub use slean_base::symbol::Phases as IrPhases;
 use slean_base::symbol::{self, Symbol};
 use slean_base::sync::{Mutex, OnceLock};
+
+/// The modules that all of Lean's own library lies below.
+pub const LEANS: [NameLit; 4] = [name!("Init"), name!("Std"), name!("Lean"), name!("Lake")];
 
 /// One component of a hierarchical name.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
@@ -402,6 +406,15 @@ fn escape_part(s: &str) -> Option<String> {
 /// `mkModuleInitializationFunctionName`.
 pub fn module_init_fn_name(module: &Name, pkg: Option<&str>, phases: IrPhases) -> String {
     module.mangle(&symbol::initializer_prefix(pkg, phases))
+}
+
+/// The module that the C function `symbol` initializes ([`module_init_fn_name`]), for whichever phase, if that's one of no
+/// package, as Lean's are.
+pub fn initialized_by(symbol: &str) -> Option<Name> {
+    let module = Name::demangle(symbol.split_once("initialize_")?.1)?;
+    let mut phases = [IrPhases::All, IrPhases::Runtime, IrPhases::Comptime].into_iter();
+    let is = |phase| module_init_fn_name(&module, None, phase) == symbol;
+    phases.any(is).then_some(module)
 }
 
 #[cfg(test)]

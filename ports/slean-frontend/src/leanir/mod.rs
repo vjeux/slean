@@ -14,7 +14,6 @@ mod leanir;
 // crate.
 
 /// With slean-rt as the runtime, Rust allocations go to its heap (as `slean`'s and `lake`'s).
-
 #[cfg(slean_linked)]
 mod linked {
     use lean_obj::Obj;

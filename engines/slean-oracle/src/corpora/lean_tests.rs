@@ -672,6 +672,10 @@ pub fn test_vars(tree: &Path, src: &Path, toolchain_dir: &Path) -> Vec<(String, 
             "MAKEFLAGS".into(),
             format!("LEAN_AR={}", s(&toolchain_dir.join("bin").join("llvm-ar"))),
         ),
+        // tests/lake/tests/noRelease asks GitHub for a release that isn't there. On a machine that GitHub doesn't answer, each try
+        // waited longer than a test may take; at this port nobody answers, at once, on every machine.
+        ("https_proxy".into(), "http://127.0.0.1:9".into()),
+        ("HTTPS_PROXY".into(), "http://127.0.0.1:9".into()),
     ]
 }
 

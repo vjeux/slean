@@ -367,9 +367,14 @@ lean_obj::import! {
 pub(crate) fn write_setup(
     file: &FilePath,
     setup: &Obj,
+    for_a_pack: bool,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     let json = module_setup_to_json(setup.clone());
     let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
+    let text = match for_a_pack {
+        true => LString::new(&slean_base::made::signed(text.as_str())),
+        false => text,
+    };
     slean_init::system::init::system::io::write_file(file, &text).map(|_| ())
 }
 
@@ -414,7 +419,11 @@ pub fn compile_lean_module(
         let native = matches!(art(1), Some(_) if crate::build::native_slean::enabled());
         match art(1) {
             Some(o) if native => {
-                for f in crate::build::native_slean::olean_files(&o) {
+                for f in crate::build::native_slean::left_of_before(
+                    &o,
+                    &setup_file,
+                    &slean_base::part::Part::LEVELS,
+                ) {
                     // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60)
                     // is cleared there.
                     if slean_pack::lake_traces::clear(&f) {
@@ -448,7 +457,7 @@ pub fn compile_lean_module(
         }
         out_arg(log, &mut args, 8, "-b")?;
         create_parent_dirs(log, &setup_file)?;
-        log.io(write_setup(&setup_file, setup.as_obj()))?;
+        log.io(write_setup(&setup_file, setup.as_obj(), native))?;
         args.push("--setup".to_string());
         args.push(s(&setup_file));
         args.push("--json".to_string());

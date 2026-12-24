@@ -4,13 +4,18 @@
 
 use crate::ctx::ReduceCtx;
 use crate::defeq::eqv;
+use crate::inst_testers::LibInst;
+use crate::offset::NatHead;
 use crate::{ArenaCtx, Checker, Stop, Throw, Transparency};
 use slean_base::names::NameLit;
 use slean_term::form::{Form, View};
 use slean_term::{
-    BinderInfo, ExprId, ExprView, FOREIGN_FVAR, FVarId, LevelId, Local, NameId, Terms as _,
+    BinderInfo, ExprId, ExprView, FOREIGN_FVAR, FVarId, LevelId, Local, MDataId, NameId, Natural,
+    Terms as _,
 };
+use smallvec::SmallVec;
 use std::hash::Hash;
+use std::ops::Range;
 
 /// A form in which a metavariable and a `let` variable can stand for a term, here and now.
 pub trait Values: Form {
@@ -111,6 +116,10 @@ pub trait MetaForm: Values {
     fn is_def_eq(&mut self, a: Self::Expr, b: Self::Expr) -> Result<bool, Self::Error>;
     /// `instantiateMVars e`
     fn instantiate_mvars(&mut self, e: Self::Expr) -> Self::Expr;
+    /// `instantiateMVarsIfMVarApp e`
+    fn instantiate_if_mvar_app(&mut self, e: Self::Expr) -> Self::Expr;
+    /// `e.cleanupAnnotations`
+    fn cleanup_annotations(&mut self, e: Self::Expr) -> Self::Expr;
     /// `withTransparency t f`
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T;
     /// Charges `heartbeats` for what Lean allocates where the engine doesn't (spec 001 FR5); nothing on
@@ -119,8 +128,25 @@ pub trait MetaForm: Values {
     /// `checkSystem place`, after `heartbeats` that Lean spends where the engine doesn't (spec 001 FR5).
     fn check_system(&mut self, heartbeats: u64, place: &'static str) -> Result<(), Self::Error>;
 
-    /// Which of `f`'s parameters are instances (`ParamInfo.isInstance` in `getFunInfoNArgs f n`).
-    fn instance_params(&mut self, f: Self::Expr, n: usize) -> Result<Vec<bool>, Self::Error>;
+    /// The instance `inst` as a term.
+    fn lib_inst(&mut self, inst: &'static LibInst) -> Self::Expr;
+    /// `matchesInstance i inst`
+    fn matches_instance(&mut self, i: Self::Expr, inst: Self::Expr) -> Result<bool, Self::Error>;
+    /// `checkExponent n`
+    fn check_exponent(&mut self, n: &Natural) -> Result<bool, Self::Error>;
+    /// `Nat.pow b n`, as Lean's runtime computes it.
+    fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural;
+    /// `evalNat e`, where the form has it from before, with how many terms and instances that looked at; never on objects.
+    fn nat_value(&self, _e: Self::Expr) -> Option<(Natural, u64)> {
+        None
+    }
+    /// Keeps `evalNat e`, if the form does.
+    fn keep_nat_value(&mut self, _e: Self::Expr, _v: &Natural, _looked_at: u64) {}
+    /// The function of `Nat`'s that `c` is, where the offsets know it.
+    fn nat_head(&mut self, c: Self::Name) -> Option<&'static NatHead>;
+
+    /// `getFunInfoNArgs f n`
+    fn params(&mut self, f: Self::Expr, n: usize) -> Result<Vec<Param>, Self::Error>;
     /// Whether the declaration of `x` comes before that of `y` (`LocalDecl.index`); a variable without
     /// one is Lean's panic (`(← x.findDecl?).get!`).
     fn declared_before(&mut self, x: Self::FVar, y: Self::FVar) -> bool;
@@ -143,9 +169,44 @@ pub trait MetaForm: Values {
     /// `Meta`'s exception `what`, thrown here.
     fn throw(&mut self, what: Throw<Self::Expr, Self::Name>) -> Self::Error;
 
-    /// `DiscrTree.reduce e`, with `simple_only` at `{ transparency := .reducible, iota := false, proj := .no }`.
-    fn discr_reduce(&mut self, e: Self::Expr, simple_only: bool)
-    -> Result<Self::Expr, Self::Error>;
+    /// `unfoldDefinition? e`
+    fn unfold_definition(&mut self, e: Self::Expr) -> Result<Option<Self::Expr>, Self::Error>;
+    /// `isType e`
+    fn is_type(&mut self, e: Self::Expr) -> Result<bool, Self::Error>;
+    /// `isProof e`
+    fn is_proof(&mut self, e: Self::Expr) -> Result<bool, Self::Error>;
+    /// `isClass env c`
+    fn is_class(&mut self, c: Self::Name) -> bool;
+    /// `isReducible c`
+    fn is_reducible(&mut self, c: Self::Name) -> bool;
+    /// `isRec c`
+    fn is_rec(&mut self, c: Self::Name) -> bool;
+    /// Which arguments are the discriminants, where `c` with `n` arguments is a matcher's application
+    /// (`isMatcherAppCore?`).
+    fn matcher_discrs(&mut self, c: Self::Name, n: usize) -> Option<Range<usize>>;
+    /// `annotation?`'s test of a term's metadata: `kind := true` and nothing else.
+    fn is_annotation(&mut self, d: Self::MData, kind: NameLit) -> bool;
+    /// `isReadOnlyOrSyntheticOpaque` of the metavariable `m`, a term.
+    fn is_read_only_or_synthetic_opaque(&mut self, m: Self::Expr) -> Result<bool, Self::Error>;
+    /// `(← getConfig).isDefEqStuckEx`
+    fn is_def_eq_stuck_ex(&self) -> bool;
+    /// `throwIsDefEqStuck`
+    fn throw_stuck(&mut self) -> Self::Error;
+    /// Whether nobody can tell that a key of `e` that no one reads wasn't worked out. Lean works it out, and so do
+    /// objects; the engine leaves it out where nothing is counted, no unfolded `let` variable of `e`'s is noted, and `e` has no
+    /// metavariable, whose value it might save.
+    fn leaves_out_key(&self, e: Self::Expr) -> bool;
+    /// `f` at `{ transparency := .reducible, iota := false, proj := .no }` (`ACLt.config`).
+    fn with_simple_reduction<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T;
+}
+
+/// What an algorithm reads of a `ParamInfo`.
+#[derive(Clone, Copy, Debug)]
+pub struct Param {
+    /// `binderInfo`
+    pub info: BinderInfo,
+    /// `isInstance`
+    pub is_instance: bool,
 }
 
 /// Which binders a telescope opens.
@@ -161,8 +222,39 @@ pub enum Telescope {
 /// `have`, both with the variables before it.
 #[derive(Clone, Copy, Debug)]
 pub struct Bound<E> {
+    /// Its type.
     pub ty: E,
+    /// The value of a `let` or a `have`, and whether it's a `have`.
     pub value: Option<(E, bool)>,
+}
+
+/// `match_expr e with | f@c a₁ … aₙ => …`, as Lean compiles it: `f`, the constant `c`, and the arguments, where `e` is
+/// `c` applied to exactly `n`. Annotations are left out, around `e` and around each function part (`appFnCleanup`).
+/// `meta`: in `MetaM`, where an `e` that is a metavariable's application is instantiated first.
+pub fn match_expr<F: MetaForm>(
+    f: &mut F,
+    e: F::Expr,
+    c: NameLit,
+    n: usize,
+    meta: bool,
+) -> Option<(F::Expr, SmallVec<[F::Expr; 8]>)> {
+    let e = match meta {
+        true => f.instantiate_if_mvar_app(e),
+        false => e,
+    };
+    let mut e = f.cleanup_annotations(e);
+    let mut args = SmallVec::new();
+    for _ in 0..n {
+        let (g, a) = f.app(e)?;
+        args.push(a);
+        e = f.cleanup_annotations(g);
+    }
+    let c = f.known(c);
+    if !matches!(f.view(e), View::Const(k, _) if k == c) {
+        return None;
+    }
+    args.reverse();
+    Some((e, args))
 }
 
 slean_term::forward_form! {
@@ -250,6 +342,14 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         crate::inst(self, e)
     }
 
+    fn instantiate_if_mvar_app(&mut self, e: ExprId) -> ExprId {
+        crate::inst_if_mvar_app(self, e)
+    }
+
+    fn cleanup_annotations(&mut self, e: ExprId) -> ExprId {
+        Checker::cleanup_annotations(self, e)
+    }
+
     fn with_transparency<T>(&mut self, t: Transparency, f: impl FnOnce(&mut Self) -> T) -> T {
         let mut cfg = self.ctx.config();
         cfg.transparency = t;
@@ -264,9 +364,44 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         C::check_system_at(self, heartbeats, place)
     }
 
-    fn instance_params(&mut self, f: ExprId, n: usize) -> Result<Vec<bool>, Self::Error> {
+    fn lib_inst(&mut self, inst: &'static LibInst) -> ExprId {
+        inst.term(self)
+    }
+
+    fn matches_instance(&mut self, i: ExprId, inst: ExprId) -> Result<bool, Self::Error> {
+        crate::offset::matches_instance(self, i, inst)
+    }
+
+    fn check_exponent(&mut self, n: &Natural) -> Result<bool, Self::Error> {
+        Ok(C::check_exponent(self, n, true))
+    }
+
+    fn nat_pow(&self, b: &Natural, n: &Natural) -> Natural {
+        C::nat_pow(b, n)
+    }
+
+    fn nat_value(&self, e: ExprId) -> Option<(Natural, u64)> {
+        self.ctx.mctx().nat_values.get(e).cloned()
+    }
+
+    fn keep_nat_value(&mut self, e: ExprId, v: &Natural, looked_at: u64) {
+        if !self.st.expr(e).has_expr_mvar() {
+            let mctx = self.ctx.mctx_mut();
+            mctx.nat_values.keep(e, v, looked_at);
+        }
+    }
+
+    fn nat_head(&mut self, c: NameId) -> Option<&'static NatHead> {
+        crate::offset::nat_head(self, c)
+    }
+
+    fn params(&mut self, f: ExprId, n: usize) -> Result<Vec<Param>, Self::Error> {
         let info = crate::funinfo::full_fun_info(self, f, n)?;
-        Ok(info.params.iter().map(|p| p.info.is_instance).collect())
+        let params = info.params.iter().map(|p| Param {
+            info: p.info.bi,
+            is_instance: p.info.is_instance,
+        });
+        Ok(params.collect())
     }
 
     /// The binders the engine opened come after the question's variables, in the order it opened them.
@@ -338,14 +473,70 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
         }
     }
 
-    fn discr_reduce(&mut self, e: ExprId, simple_only: bool) -> Result<ExprId, Self::Error> {
-        let mut cfg = self.ctx.config();
-        if simple_only {
-            cfg = cfg.with_meta_defaults();
-            cfg.transparency = Transparency::Reducible;
-            cfg.iota = false;
-            cfg.proj = crate::ProjMode::No;
+    fn unfold_definition(&mut self, e: ExprId) -> Result<Option<ExprId>, Self::Error> {
+        crate::defeq::unfold_definition(self, e)
+    }
+
+    fn is_type(&mut self, e: ExprId) -> Result<bool, Self::Error> {
+        crate::infer::is_type(self, e)
+    }
+
+    fn is_proof(&mut self, e: ExprId) -> Result<bool, Self::Error> {
+        crate::infer::is_proof(self, e)
+    }
+
+    fn is_class(&mut self, c: NameId) -> bool {
+        C::is_class(self, c)
+    }
+
+    fn is_reducible(&mut self, c: NameId) -> bool {
+        C::is_reducible(self, c)
+    }
+
+    fn is_rec(&mut self, c: NameId) -> bool {
+        let info = self.find_or_load_const(c);
+        matches!(
+            info.as_deref(),
+            Some(slean_term::decl::ConstantInfo::Rec(_))
+        )
+    }
+
+    fn matcher_discrs(&mut self, c: NameId, n: usize) -> Option<Range<usize>> {
+        let arity = C::matcher_arity(self, c)? as usize;
+        let (first, k) = C::matcher_discrs(self, c)?;
+        (arity <= n).then_some(first as usize..(first + k) as usize)
+    }
+
+    fn is_annotation(&mut self, d: MDataId, kind: NameLit) -> bool {
+        C::is_annotation(self, d, kind)
+    }
+
+    fn is_read_only_or_synthetic_opaque(&mut self, m: ExprId) -> Result<bool, Self::Error> {
+        Ok(!crate::is_assignable(self, m))
+    }
+
+    fn is_def_eq_stuck_ex(&self) -> bool {
+        self.ctx.config().is_def_eq_stuck_ex
+    }
+
+    fn throw_stuck(&mut self) -> Self::Error {
+        match crate::throw_stuck::<std::convert::Infallible>() {
+            Err(e) => e,
         }
-        C::with_config(self, cfg, |chk| crate::discr::reduce_dt(chk, e, false))
+    }
+
+    fn leaves_out_key(&self, e: ExprId) -> bool {
+        let n = self.st.expr(e);
+        // (`trackZetaDelta`: which `let` variables were unfolded, of which `simp?` names each)
+        let notes = self.zeta_track.is_some() && n.has_fvar();
+        self.counts.is_none() && !n.has_mvar() && !notes
+    }
+
+    fn with_simple_reduction<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let mut cfg = self.ctx.config().with_meta_defaults();
+        cfg.transparency = Transparency::Reducible;
+        cfg.iota = false;
+        cfg.proj = crate::ProjMode::No;
+        C::with_config(self, cfg, f)
     }
 }

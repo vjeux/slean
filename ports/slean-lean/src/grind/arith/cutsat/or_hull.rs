@@ -13,6 +13,7 @@ use super::norm::to_linear_expr;
 use super::types::le_cnstr as mk_le_cnstr;
 use super::util::inconsistent;
 use crate::grind::handles::{Res, config, meta};
+use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, LArray, Nat};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
@@ -125,9 +126,9 @@ fn push_entries(
         let (alpha, inst, a, b) = (alpha.clone(), inst.clone(), a.clone(), b.clone());
         let is_nat = is_const_of(&alpha, NAT.get());
         let ok = if is_nat {
-            crate::meta::inst_testers::exports::nat_s_is_inst_l_e_nat(meta(g), inst)?
+            inst_testers::is_inst(meta(g), &inst_testers::nat::LE, &inst)
         } else {
-            crate::meta::inst_testers::exports::int_s_is_inst_l_e_int(meta(g), inst)?
+            inst_testers::is_inst(meta(g), &inst_testers::int::LE, &inst)
         };
         if !ok {
             return Ok(());

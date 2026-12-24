@@ -428,13 +428,6 @@ fn detect_simp_have_lemma<C: SimpHost>(
     lemma.then_some((lhs, rhs, proof2))
 }
 
-/// `MonadSimp.simp e` is `.rfl` (Lean/Meta/Tactic/Simp/Main.lean: `r.expr == e`, `Expr.eqv`): the
-/// telescope then keeps `e` itself, its binder names included, where `r.expr` may be another term
-/// `==` to it (one the cache answered with).
-fn unchanged<C: SimpHost>(chk: &mut Checker<'_, C>, r: &Res, e: ExprId) -> bool {
-    crate::defeq::eqv(chk, r.expr, e)
-}
-
 /// `Meta.simpHaveTelescope e zetaUnusedMode` through Simp's adapter (`zetaUnusedMode` is
 /// `.singlePass` under `cfg.zetaUnused`, `.no` otherwise, so `toResult` keeps the unused `have`s
 /// the single pass left): the simplified telescope, and the proof under its two type hints

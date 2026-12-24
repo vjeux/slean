@@ -101,6 +101,46 @@ fn a_module_that_declares_a_name_twice_is_compiled_from_its_c() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// spec 015 FR97: nor from the IR of a module with a function in which one number stands for two variables, which only a
+/// metaprogram can add. Red first: an object was written, in which `scaled 20 300` was 5120, for 5800.
+#[test]
+fn a_function_with_one_number_for_two_variables_is_not_compiled() {
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-numbers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // `if x < 10 then x * 256 else x * (y - 10)`, where x_7 is the number 256 in the one alternative and `y - 10` in the other
+    let text = r#"import Lean
+open Lean IR
+noncomputable def scaled (x y : Nat) : Nat := if x < 10 then x * 256 else x * (y - 10)
+def call (f : Name) (xs : Array Nat) : IR.Expr := .fap f (xs.map fun i => .var ⟨i⟩)
+def code (large : Nat) : Decl :=
+  let n := IRType.tobject
+  let alt (c : Name) (i : Nat) := Alt.ctor { name := c, cidx := i, size := 0, usize := 0, ssize := 0 }
+  let gives (x a b : Nat) : FnBody := .vdecl ⟨x⟩ n (call ``Nat.mul #[a, b]) (.ret (.var ⟨x⟩))
+  .fdecl ``scaled #[{ x := ⟨1⟩, borrow := false, ty := n }, { x := ⟨2⟩, borrow := false, ty := n }] n
+    (.vdecl ⟨3⟩ .tagged (.lit (.num 10)) <| .vdecl ⟨4⟩ .uint8 (call ``Nat.decLt #[1, 3]) <| .case ``Bool ⟨4⟩ .uint8 #[
+      alt ``Bool.false 0 (.vdecl ⟨large⟩ n (call ``Nat.sub #[2, 3]) (gives 8 1 large)),
+      alt ``Bool.true 1 (.vdecl ⟨7⟩ .tagged (.lit (.num 256)) (gives 9 1 7))]) { maxJp := 0, maxVar := 9 }
+"#;
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
+    let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    let object = |m: &str, large: u32| {
+        let text = format!("{text}run_meta modifyEnv (declMapExt.addEntry · (code {large}))\n");
+        std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
+        run(Command::new(sysroot.join("bin").join("lean"))
+            .args(["-o", &format!("{m}.olean"), &format!("{m}.lean")])
+            .current_dir(&dir));
+        let name = slean_ir::name::Name::from_dotted(m);
+        slean_ir::exe_object::module_object(&name, &search, &dir.join(format!("{m}.o")), None)
+            .map(|_| ())
+    };
+    assert_eq!(object("Apart", 6), Ok(()));
+    let refused = object("Alike", 7);
+    assert_eq!(refused, Err("scaled: x_7 is bound twice".to_string()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// spec 015 FR82: a constant that the source declares under a closed term's name is the module's as any other: its
 /// object has the symbol, and another module's object reads it. Red first: `Reads` had no object, and the one from its C
 /// found no symbol to link with. A closed term, which the compiler took out of a function, stays its module's own.
@@ -341,12 +381,18 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
          @[noinline] def tick (k : Nat) : StateM (Nat × Nat) Nat := do\n  \
            let (a, b) ← get\n  set (b, (a + b + k) % 1000003)\n  return a\n\
          @[noinline] def rot (p : Nat × String × Nat) : String × Nat × Nat := (p.2.1, p.2.2, p.1)\n\
+         structure S7 where\n  (a b c d e f g : Nat)\n\
+         structure S8 where\n  (a b c d e f g h : Nat)\n\
+         @[noinline] def seven (k : Nat) : S7 := ⟨k, k + 1, k + 2, k + 3, k + 4, k + 5, k + 6⟩\n\
+         @[noinline] def eight (k : Nat) : S8 := ⟨k, k + 1, k + 2, k + 3, k + 4, k + 5, k + 6, k + 7⟩\n\
          def run (n : Nat) : Nat × Nat × Nat × String := Id.run do\n  \
            let mut acc := 0\n  let mut errs := 0\n  let mut st : Nat × Nat := (1, 1)\n  \
            for i in [0:n] do\n    \
              match next i 5 with\n    | some y => acc := acc + y % 1000\n    | none => acc := acc + 1\n    \
              match check i 3 with\n    | .ok y => acc := acc + y % 997\n    | .error e => errs := errs + e.length\n    \
-             let (r, st') := (tick i).run st\n    st := st'\n    acc := acc + r % 13\n  \
+             let (r, st') := (tick i).run st\n    st := st'\n    acc := acc + r % 13\n    \
+             let ⟨a, _, c, _, _, _, g⟩ := seven i\n    acc := acc + (a * c + g) % 11\n    \
+             let ⟨a, _, c, _, _, _, _, h⟩ := eight i\n    acc := acc + (a * c + h) % 7\n  \
            let (s, b, c) := rot (n, toString errs, acc)\n  \
            return (acc, errs, b + c + st.1 + st.2, s)\n\
          def main (args : List String) : IO Unit := do\n  \
@@ -373,10 +419,18 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
         None,
     )
     .unwrap();
+    // (seven fields come back in registers, eight don't: with one more than there is room for, the module would be compiled
+    // from its C)
     #[cfg(target_arch = "x86_64")]
-    for f in ["lp_mvpkg_next", "lp_mvpkg_check"] {
-        assert!(
+    for (f, in_registers) in [
+        ("lp_mvpkg_next", true),
+        ("lp_mvpkg_check", true),
+        ("lp_mvpkg_seven", true),
+        ("lp_mvpkg_eight", false),
+    ] {
+        assert_eq!(
             names_symbol(&object, &format!("{f}$mv")),
+            in_registers,
             "{f}'s internal entry returning in registers"
         );
     }
@@ -1763,7 +1817,7 @@ fn an_array_reads_panic_path_is_cold() {
 fn a_masked_index_is_small_and_compared_with_a_size_as_numbers() {
     let src = "@[noinline] def Tpkg.slot (es : Array Nat) (h : USize) : Nat :=\n\
                \x20 let j := (h &&& 31).toNat\n\
-               \x20 if j < es.size then j + 1 else 0\n";
+               \x20 if j < es.size then j else 0\n";
     let (dir, exe) = module_object_of("natfacts", src);
     let f = "lp_tpkg_Tpkg_slot";
     for slow in ["lean_big_usize_to_nat", "lean_nat_big_lt"] {
@@ -2303,39 +2357,84 @@ fn an_object_that_outlives_its_call_is_not_on_the_stack() {
     assert_eq!(got, want);
 }
 
+/// spec 015 FR25: an object made only for another function to read is gone when that has read it, wherever
+/// the code that makes it is copied to: here `step`'s match, whose cell is used again unless `keep` holds
+/// it too. (The copy for a shared cell left its object on the heap for good, 32 bytes a call.)
+#[cfg(target_os = "linux")]
+#[test]
+fn an_object_made_to_be_read_leaves_no_memory_behind() {
+    let src = r#"
+structure P where (a b c : Nat)
+inductive R | ok (n : Nat) (s : String) | err (n : Nat)
+def look (p : P) : Nat → Nat
+  | 0 => (p.a + p.b + p.c) % 1000003
+  | k + 1 => look p k % 1000003 + 1
+@[noinline] def step : R → R
+  | .ok n s => .ok (look ⟨n, n + 1, n + 2⟩ 2) s
+  | .err n => .err n
+def turns (keep : Bool) (k : Nat) (r : R) : R := Id.run do
+  let mut r := r
+  for _ in [0:k] do
+    let q := step r
+    r := if keep then (match r, q with | .err n, _ => .err n | _, q => q) else q
+  return r
+def pages : IO Nat := return ((← IO.FS.readFile "/proc/self/statm").splitOn " ")[1]!.toNat!
+def main : IO Unit := do
+  for keep in [false, true] do
+    let r := turns keep 100000 (.ok 1 "x")
+    let before ← pages
+    if let .ok n s := turns keep 1000000 r then IO.println s!"{keep} {n} {s}"
+    let more := (← pages) - before
+    IO.println (if more < 1000 then "no more memory" else s!"{more} pages more")
+"#;
+    let [want, got] = reference_and_ir_outcomes("read_only", src);
+    assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+    assert_eq!(want.1.matches("no more memory\n").count(), 2, "{want:?}");
+    assert_eq!(got, want);
+}
+
 /// spec 015 FR40: a program ends with an error where a case doesn't name the value it gets. Lean's compiler
 /// leaves out an alternative that a proof rules out, and one that a constant can't be as it's declared,
 /// whatever its initializer sets it to: here an object among scalars, a scalar among objects, and one among
-/// more of its own kind, the last alternative a scalar or an object. (Lean's C goes on with the last one,
-/// even where that reads fields that aren't there; ours went on with the last of the value's kind.)
+/// more of its own kind, the last alternative a scalar or an object; and a number of an enumeration. (Lean's C
+/// goes on with the last one, even where that reads fields that aren't there; ours went on with the last of the
+/// value's kind, and in an enumeration until Dec 23 2026.)
 #[test]
 fn a_value_that_no_alternative_names_ends_the_program() {
-    let of = |declared: &str, set: &str, other: &str, more: &str| {
+    let fields = "| a (n : Nat) | b (m n : Nat) | c | d (n : Nat) | e";
+    let arms = "| .a n => n | .b m n => m + n | .c => 100 | .d n => 200 + n | .e => 300";
+    let mixed = [
+        (".e", "(.a 1)", ".c", ".e"),
+        ("(.d 1)", ".c", "(.b 2 3)", "(.d 4)"),
+        ("(.d 1)", "(.b 2 3)", "(.a 4)", "(.d 5)"),
+        (".e", "(.a 1)", "(.b 2 3)", ".e"),
+        ("(.d 1)", ".e", ".c", "(.d 2)"),
+    ];
+    let enumeration = "| a | b | c | d | e";
+    let numbers = "| .a => 1 + n | .b => 2 + n | .c => 100 + n | .d => 200 + n | .e => 300 + n";
+    let numbered = [
+        (".a", ".c", ".b", ".e"),
+        (".a", ".e", ".b", ".b"),
+        (".c", ".a", ".b", ".d"),
+    ];
+    let programs = (mixed.map(|p| (fields, arms, p)).into_iter())
+        .chain(numbered.map(|p| (enumeration, numbers, p)));
+    let of = |ctors: &str, arms: &str, declared: &str, set: &str, other: &str, more: &str| {
         format!(
-            "inductive K where\n  | a (n : Nat) | b (m n : Nat) | c | d (n : Nat) | e\n\
+            "inductive K where\n  {ctors}\n\
              @[noinline] opaque k : K := {declared}\n\
              def given : IO K := return {set}\n\
              attribute [init given] k\n\
              @[noinline] def give (n : Nat) : K := match n with | 0 => k | 1 => {other} | _ => {more}\n\
-             @[noinline] def use (n : Nat) : Nat := match give n with\n  \
-               | .a n => n | .b m n => m + n | .c => 100 | .d n => 200 + n | .e => 300\n\
+             @[noinline] def use (n : Nat) : Nat := match give n with\n  {arms}\n\
              def main (args : List String) : IO Unit := do\n  \
                IO.println s!\"{{use (args.length + 1)}} {{use (args.length + 2)}}\"\n  \
                (← IO.getStdout).flush\n  \
                IO.println s!\"{{use args.length}}\"\n"
         )
     };
-    for (i, (declared, set, other, more)) in [
-        (".e", "(.a 1)", ".c", ".e"),
-        ("(.d 1)", ".c", "(.b 2 3)", "(.d 4)"),
-        ("(.d 1)", "(.b 2 3)", "(.a 4)", "(.d 5)"),
-        (".e", "(.a 1)", "(.b 2 3)", ".e"),
-        ("(.d 1)", ".e", ".c", "(.d 2)"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let src = of(declared, set, other, more);
+    for (i, (ctors, arms, (declared, set, other, more))) in programs.enumerate() {
+        let src = of(ctors, arms, declared, set, other, more);
         let [want, got] = reference_and_ir_outcomes(&format!("left-out-{i}"), &src);
         let first = want.1.lines().next().expect("the values that are named");
         assert_ne!(got.0, Some(0), "{src}");
@@ -2958,13 +3057,11 @@ def main (args : List String) : IO Unit := do
   count "shared items" fun _ => (total (walk xs) + total xs).toNat
   count "a loop" fun _ => let s := loop (1000000 + n) ⟨n + 1, 2, 3⟩; s.a + s.b + s.n.toNat
 "#;
-    const ON: &str = "reuse-cells=1";
-    // (a process of its own, where the pass is on)
-    if std::env::var("SLEAN_TUNE").as_deref() != Ok(ON) {
+    // (a process of its own, whose log is read)
+    if std::env::var_os("SLEAN_LOG").is_none() {
         let out = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "--nocapture", "--test-threads=1"])
             .arg("objects_written_into_freed_cells_run_as_the_c_built_ones")
-            .env("SLEAN_TUNE", ON)
             .env("SLEAN_LOG", "jit")
             .output()
             .unwrap();
@@ -3070,6 +3167,56 @@ def main (args : List String) : IO Unit := do
 "#;
     let [want, got] = two_module_outcomes("copynames", other, main);
     assert!(want.is_some());
+    assert_eq!(got, want);
+}
+
+/// spec 046 FR7: the copies made for known closures are the object's own: another module's function that is exported as a
+/// copy's symbol is called where it is meant. (A call of `other` ran the copy, and a program printed something else than
+/// stock Lean's.) A copy has parameters: `only`, which takes the closure alone, has none, and its module's object is
+/// written all the same.
+#[test]
+fn a_copy_is_not_another_modules_function() {
+    let other = r#"@[noinline] def times3 (n : Nat) : Nat := n * 3
+@[export l_twice___slean__spec__0_times3, noinline] def other (n : Nat) : Nat := n + 7
+@[export l_twice___slean__spec__0_times3___boxed___copy, noinline] def another (n : Nat) : Nat := n + 8
+"#;
+    let main = r#"import Other
+set_option compiler.extract_closed false
+@[noinline] def twice (f : Nat → Nat) (n : Nat) : Nat := f (f n)
+@[noinline] def nine (n : Nat) : Nat := twice times3 n
+@[noinline] def only (f : Nat → Nat) : Nat := f 3 + f 4
+@[noinline] def usesOnly (n : Nat) : Nat := only times3 + n
+def main (args : List String) : IO Unit := do
+  let k := args.length + 3
+  IO.println s!"{nine k} {other k} {another k} {usesOnly k}"
+"#;
+    let [want, got] = two_module_outcomes("copysymbols", other, main);
+    assert!(want.is_some());
+    assert_eq!(got, want);
+}
+
+/// spec 046 FR7: a call that hands on a known closure and whose result is returned at once stays a jump: 60 million of
+/// them run on Lean's stack of 1 GiB, which holds half as many frames of the smallest kind. (The closure was released
+/// behind the call, and the process ended with a stack overflow.) `pong` is too long to be put into `ping`.
+#[test]
+fn a_tail_call_that_hands_on_a_closure_is_a_jump() {
+    let src = r#"set_option compiler.extract_closed false
+@[noinline] def h3 (n : UInt64) : UInt64 := n * 3 % 1000
+@[noinline] def mix (a b : UInt64) : UInt64 := a * 31 + b
+mutual
+@[noinline] partial def ping (n acc : UInt64) : UInt64 := if n == 0 then acc else pong h3 n acc
+@[noinline] partial def pong (f : UInt64 → UInt64) (n acc : UInt64) : UInt64 :=
+  if n == 77777777777 then
+    let a := mix acc (f n); let a := mix a (f (n + 1)); let a := mix a (f (n + 2)); let a := mix a (f (n + 3))
+    let a := mix a (f (n + 4)); let a := mix a (f (n + 5)); let a := mix a (f (n + 6)); let a := mix a (f (n + 7))
+    a
+  else ping (n - 1) (mix acc (f n))
+end
+def main (args : List String) : IO Unit :=
+  IO.println s!"{ping (60000000 + args.length.toUInt64) 0}"
+"#;
+    let [want, got] = reference_and_ir_outcomes("handson", src);
+    assert_eq!(want.0, Some(0), "{want:?}");
     assert_eq!(got, want);
 }
 

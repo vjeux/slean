@@ -888,7 +888,6 @@ pub mod entries {
 
 /// The `Coe` instances of `Lean.DocString.View` (spec 002 FR16): each an `import!` pap of its
 /// ported method, the constructor. Added in v4.36 (spec 036 FR4).
-
 pub mod coe_constants {
     use lean_obj::{Obj, Value};
     use lean_types::lean::doc_string::view::*;

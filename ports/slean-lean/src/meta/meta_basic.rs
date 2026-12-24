@@ -980,7 +980,7 @@ pub mod exports {
     /// <= v4.35 (spec 036 FR5).
     #[lean_obj::lean_export("Lean.Meta.isDefEqI", boxed)]
     pub fn is_def_eq_i(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
-        m.with_transparency(crate::meta::inst_testers::is_def_eq_i_transparency(), |m| {
+        m.with_transparency(TransparencyMode::Implicit, |m| {
             super::is_expr_def_eq(m, t, s)
         })
     }

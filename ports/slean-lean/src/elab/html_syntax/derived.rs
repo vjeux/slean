@@ -852,8 +852,7 @@ static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___C
 static K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L_ARRAY_REPR___AT___00LEAN_HTML_SYNTAX_INSTREPRTAGVIEW_REPR_SPEC__0___CLOSED__3.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Array.repr._at_.Lean.Html.Syntax.instReprTagView.repr.spec_0._closed_5`, a closed term the lambdas read, built once.
@@ -981,16 +980,14 @@ static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__2: lean_obj::Lean
 static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(2);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Html.Syntax.instReprAttrValView.repr._closed_4`, a closed term the lambdas read, built once.
 static K_L_LEAN_HTML_SYNTAX_INSTREPRATTRVALVIEW_REPR___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Html.Syntax.instReprAttrValView.repr._closed_5`, a closed term the lambdas read, built once.
@@ -1181,8 +1178,7 @@ static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__0: lean_o
 static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(8);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_16`, a closed term the lambdas read, built once.
@@ -1204,8 +1200,7 @@ static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__17: lean_
 static K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__18: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L_LEAN_HTML_SYNTAX_INSTREPRINTERPVIEW_REPR___REDARG___CLOSED__17.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Html.Syntax.instReprInterpView.repr._redArg._closed_19`, a closed term the lambdas read, built once.
@@ -1323,8 +1318,7 @@ static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__5: lean_
 static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(6);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Html.Syntax.instReprValAttrView.repr._redArg._closed_7`, a closed term the lambdas read, built once.
@@ -1344,8 +1338,7 @@ static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__8: lean_
 static K_L_LEAN_HTML_SYNTAX_INSTREPRVALATTRVIEW_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(7);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_0`, a closed term the lambdas read, built once.
@@ -1364,8 +1357,7 @@ static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__1: lean_obj::Lean
 static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__9.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_11`, a closed term the lambdas read, built once.
@@ -1422,8 +1414,7 @@ static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__6: lean_obj::Lean
 static K_L_LEAN_SYNTAX_INSTREPRTSYNTAX_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(7);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lean.Syntax.instReprTSyntax.repr._redArg._closed_8`, a closed term the lambdas read, built once.

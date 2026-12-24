@@ -15,8 +15,6 @@ pub enum Cache {
     Cdn,
     /// Raw copies of packs that can't be unpacked where they lie, as a toolchain's that nobody can write to.
     Packs,
-    /// The libraries that give a user's plugin what it needs of Lean's binary and slean's library lacks.
-    PluginShims,
     /// What an import reads of each module file, a log for each library.
     ModuleSummaries,
     /// Which versions of `.olean` files were found well-formed.
@@ -32,7 +30,7 @@ pub enum Cache {
 /// How much a cache may be.
 #[derive(Clone, Copy)]
 enum Room {
-    /// So many 17ths of what all of them may be together ([`total`]), unless this key of `SLEAN_TUNE` says how much.
+    /// So many 15ths of what all of them may be together ([`total`]), unless this key of `SLEAN_TUNE` says how much.
     Share(u64, &'static str),
     /// So many bytes.
     Bytes(u64),
@@ -61,16 +59,15 @@ struct About {
     believed: Believed,
 }
 
-/// The parts of [`Room::Share`]. They're what all caches together may be: 4.25 GiB, unless `SLEAN_TUNE=cache-max-gb` says
+/// The parts of [`Room::Share`]. They're what all caches together may be: 3.75 GiB, unless `SLEAN_TUNE=cache-max-gb` says
 /// another number.
-const PARTS: u64 = 17;
+const PARTS: u64 = 15;
 
 impl Cache {
-    pub const ALL: [Cache; 9] = [
+    pub const ALL: [Cache; 8] = [
         Cache::Proofs,
         Cache::Cdn,
         Cache::Packs,
-        Cache::PluginShims,
         Cache::ModuleSummaries,
         Cache::CheckedOleans,
         Cache::LoadLists,
@@ -94,11 +91,6 @@ impl Cache {
                 "packs",
                 Bytes(3 << 30),
                 BySeal("slean 2026-12-23 raw copy of a pack"),
-            ),
-            Cache::PluginShims => (
-                "plugin-shims",
-                Share(2, "plugin-shims-max-bytes"),
-                BySeal("slean 2026-12-23 library for a plugin or a program"),
             ),
             Cache::ModuleSummaries => (
                 "module-summaries",
@@ -284,6 +276,8 @@ const GONE: &[&str] = &[
     "lean-version*",
     // which `.olean` files were checked, up to 1.10
     "olean-validated-v*",
+    // machine code for the libraries and programs of users that call Lean's own library, up to 1.10
+    "plugin-shims/",
     // what a corpus run handed on, and how long it took, up to 1.3
     "delegated/",
     "durations/",
@@ -372,7 +366,7 @@ mod tests {
     use crate::lru::tests::aged;
 
     /// spec 007 FR9: each cache has a place of its own, and what `slean gc` removes is none of theirs. Those with a share are
-    /// together what all may be, 4.25 GiB: proofs 3, downloads and shims half a GiB each, and summaries the rest.
+    /// together what all may be, 3.75 GiB: proofs 3, downloads half a GiB, and summaries the rest.
     #[test]
     fn each_cache_is_said_once_and_its_share_with_it() {
         let mut names: Vec<_> = Cache::ALL.iter().map(|c| c.name()).collect();
@@ -393,7 +387,6 @@ mod tests {
         assert_eq!(shares.filter_map(|c| most(*c)).sum::<u64>(), total);
         assert_eq!(most(Cache::Proofs), Some(3 << 30));
         assert_eq!(most(Cache::Cdn), Some(1 << 29));
-        assert_eq!(most(Cache::PluginShims), Some(1 << 29));
         assert_eq!(most(Cache::ModuleSummaries), Some(1 << 28));
         assert_eq!(most(Cache::Lanes), None);
         let zero = |key: &str| (key == "cdn-max-bytes").then_some(0);

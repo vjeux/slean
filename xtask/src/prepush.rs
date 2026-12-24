@@ -6,25 +6,21 @@
 use crate::util::{Args, repo_root};
 use std::process::Command;
 
-pub const USAGE: &str =
-    "  pre-push [--tests] [--no-fetch] [--check-only] [--retry-incoming OLD..NEW] [--batch-sides R,...] [--base REF]
-      The checks before every push to main, on the committed tree: fetches origin, requires
-      HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
-      untracked Rust files, then `cargo fmt --all --check`, `cargo check --workspace
-      --all-targets` (CI and post-merge build and link every target), `cargo xtask spec-check`,
-      `cargo xtask unsafe-report --check` (what CI runs), byname-check, env-check, lossy-check,
-      one-answer and abi-verify.
-      --tests also runs the tests of every crate the unpushed commits touch. --retry-incoming
-      (`cargo xtask push`'s retry after a clean rebase, holding the lock): nothing but
-      unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise the
-      same type-check, and no tests. --check-only (the lander's union) adds the Lake smoke check
-      beside the type-check (spec 004 FR53). --batch-sides R1,R2,... (the merge queue:
-      ranges of commits that each passed the full pre-push): as --retry-incoming over every pair.
+pub const USAGE: &str = "  pre-push [--base REF] [--tests] [--no-fetch]
+      What the commits since REF (origin/main, fetched first) must pass before anybody else sees them: they lie on
+      REF, nothing is uncommitted, and no untracked Rust file is built with them; then their messages, names and files
+      (a `Sweep:` line in a bug's fix, spec 006 FR14; `Soundness-Fix:` in the kernel's, spec 035 FR35; who approved a
+      difference; no internal name), `cargo fmt`, spec-check, stage5-ratchet, what is built again, `cargo check
+      --workspace --all-targets`, unsafe-report, byname-check, env-check, concurrency-check, lossy-check, one-answer,
+      global-state, abi-verify, and where the commits touch them the elaborator's smoke check, the proofs' and the
+      kernel's. Last it names what it left out. --tests: the tests of every crate that the commits touch, too.
+      Then push `ready/<name>`: `full-check --landing` runs what its files can have broken, and `land` puts it on main
+      (spec 004 FR79).
 ";
 
 fn git(args: &[&str]) -> Result<String, String> {
     let o = Command::new("git")
-        .args(crate::push::both_names(args))
+        .args(crate::git::both_names(args))
         .current_dir(repo_root())
         .output()
         .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
@@ -38,105 +34,58 @@ fn git(args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&o.stdout).trim().to_string())
 }
 
-fn cargo(args: &[&str]) -> Result<(), String> {
+/// `cargo` with `args` and `env`, in a target directory of its own under `target/` where one is named.
+fn cargo_in(args: &[&str], target: Option<&str>) -> Result<(), String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
     eprintln!("pre-push: cargo {}", args.join(" "));
-    let t = std::time::Instant::now();
-    // spec 004 FR19: the current phase's budget bounds the command (its process group killed).
-    let budget =
-        std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
-    let status = crate::lander::wait_with_budget(
-        Command::new(&cargo)
-            .args(args)
-            .current_dir(repo_root())
-            // spec 004 FR71: a test that lacks what it needs fails.
-            .env_remove(slean_test_env::MAY_SKIP),
-        budget,
-    )
-    .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
-    if !status.success() {
-        return Err(format!(
-            "`cargo {}` failed: fix it before pushing",
-            args.join(" ")
-        ));
+    let mut c = Command::new(&cargo);
+    c.args(args)
+        .current_dir(repo_root())
+        // spec 004 FR71: a test that lacks what it needs fails.
+        .env_remove(slean_test_env::MAY_SKIP);
+    if let Some(dir) = target {
+        c.env("CARGO_TARGET_DIR", repo_root().join("target").join(dir))
+            .env_remove("RUSTFLAGS")
+            .env_remove("CARGO_ENCODED_RUSTFLAGS");
     }
-    eprintln!("pre-push: ok in {:.0} s", t.elapsed().as_secs_f64());
+    let status = c
+        .status()
+        .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
+    if !status.success() {
+        return Err(format!("`cargo {}` failed", args.join(" ")));
+    }
     Ok(())
+}
+
+fn cargo(args: &[&str]) -> Result<(), String> {
+    cargo_in(args, None)
 }
 
 /// spec 004 FR1: the toolchain's runtime archive type-checked with its own features: `xtask slean`
 /// builds `slean-rt-static --features abi` on its own, where the workspace's feature unification
 /// turns its crates' other features on (Dec 18: ccc072c4 type-checked in the workspace and broke every
-/// toolchain build, calling a module only slean-rt-core's `lean-lib` has). In a target directory of
-/// its own, so that it runs beside the workspace's build without waiting on its lock.
+/// toolchain build, calling a module only slean-rt-core's `lean-lib` has).
 fn rt_static_check() -> Result<(), String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    let root = repo_root();
-    let (build, _) = crate::stdlib::rt_static_command(&cargo, &root);
+    let (build, _) = crate::stdlib::rt_static_command(&cargo, &repo_root(), false);
     let args = check_args(build.get_args().map(|a| a.to_string_lossy().into_owned()));
-    eprintln!("pre-push: cargo {}", args.join(" "));
-    let budget =
-        std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
-    let status = crate::lander::wait_with_budget(
-        Command::new(&cargo)
-            .args(&args)
-            .current_dir(&root)
-            .env(
-                "CARGO_TARGET_DIR",
-                root.join("target").join("prepush-rt-static"),
-            )
-            .env_remove("RUSTFLAGS")
-            .env_remove("CARGO_ENCODED_RUSTFLAGS"),
-        budget,
-    )
-    .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
-    if !status.success() {
-        return Err(format!(
-            "`cargo {}` failed (the toolchain's runtime archive, built with these features alone): fix it before pushing",
-            args.join(" ")
-        ));
-    }
-    Ok(())
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    cargo_in(&args, Some("prepush-rt-static"))
 }
 
 /// spec 010 FR51: slean-rt-core's heap alone (`--no-default-features`, slean-kcheck's allocator)
 /// type-checked when the commits change slean-rt-core: the workspace's build turns its `runtime`
-/// feature on, and a heap-only build broke unseen (Dec 19: c6ff2806c). In a target directory of
-/// its own, beside the workspace's build; seconds.
-fn rt_heap_only_check(changed: &[String]) -> Result<(), String> {
+/// feature on, and a heap-only build broke unseen (Dec 19: c6ff2806c).
+fn rt_heap_only_check(changed: &[&str]) -> Result<(), String> {
     if !touches_rt_core(changed) {
         return Ok(());
     }
-    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-    let root = repo_root();
     let args = ["check", "-p", "slean-rt-core", "--no-default-features"];
-    eprintln!("pre-push: cargo {}", args.join(" "));
-    let budget =
-        std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
-    let status = crate::lander::wait_with_budget(
-        Command::new(&cargo)
-            .args(args)
-            .current_dir(&root)
-            .env(
-                "CARGO_TARGET_DIR",
-                root.join("target").join("prepush-rt-heap"),
-            )
-            .env_remove("RUSTFLAGS")
-            .env_remove("CARGO_ENCODED_RUSTFLAGS"),
-        budget,
-    )
-    .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
-    if !status.success() {
-        return Err(format!(
-            "`cargo {}` failed (slean-rt-core's heap alone, spec 010 FR51): fix it before pushing",
-            args.join(" ")
-        ));
-    }
-    Ok(())
+    cargo_in(&args, Some("prepush-rt-heap"))
 }
 
 /// Whether any of the changed files is slean-rt-core's.
-fn touches_rt_core(changed: &[String]) -> bool {
+fn touches_rt_core(changed: &[&str]) -> bool {
     changed
         .iter()
         .any(|f| f.starts_with("engines/slean-rt-core/"))
@@ -148,60 +97,6 @@ fn check_args(build: impl Iterator<Item = String>) -> Vec<String> {
         .filter(|a| a != "--release")
         .map(|a| if a == "build" { "check".to_string() } else { a })
         .collect()
-}
-
-/// The workspace packages whose directory holds one of `files` (paths relative to the root).
-/// The workspace's crates, each with the workspace crates it depends on directly (`cargo
-/// metadata --no-deps`), keyed by the directory under the root (`ports/slean-lake`, `xtask`).
-pub fn crate_graph() -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
-    let root = repo_root();
-    let o = std::process::Command::new("cargo")
-        .args([
-            "metadata",
-            "--format-version",
-            "1",
-            "--no-deps",
-            "--offline",
-        ])
-        .current_dir(&root)
-        .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
-    if !o.status.success() {
-        return Err(format!(
-            "cargo metadata: {}",
-            String::from_utf8_lossy(&o.stderr)
-        ));
-    }
-    let v: serde_json::Value = serde_json::from_slice(&o.stdout).map_err(|e| e.to_string())?;
-    let rel = |p: &str| -> String {
-        let dir = std::path::Path::new(p)
-            .parent()
-            .unwrap_or(std::path::Path::new(""));
-        dir.strip_prefix(&root)
-            .unwrap_or(dir)
-            .to_string_lossy()
-            .to_string()
-    };
-    let pkgs = v["packages"].as_array().cloned().unwrap_or_default();
-    let mut by_name = std::collections::BTreeMap::new();
-    for p in &pkgs {
-        by_name.insert(
-            p["name"].as_str().unwrap_or_default().to_string(),
-            rel(p["manifest_path"].as_str().unwrap_or_default()),
-        );
-    }
-    let mut graph = std::collections::BTreeMap::new();
-    for p in &pkgs {
-        let deps: Vec<String> = p["dependencies"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default()
-            .iter()
-            .filter_map(|d| by_name.get(d["name"].as_str().unwrap_or_default()).cloned())
-            .collect();
-        graph.insert(rel(p["manifest_path"].as_str().unwrap_or_default()), deps);
-    }
-    Ok(graph)
 }
 
 /// The Lean modules two crates swap (an entry for the same module in two crates'
@@ -247,107 +142,6 @@ pub fn module_swaps(root: &std::path::Path) -> std::collections::BTreeMap<String
     out
 }
 
-/// Why a retry after a clean rebase must build (spec 004 FR13), or `None`: when a global file
-/// changed (a manifest, the lock file, the toolchain, lean-patches), a generator's input or output
-/// changed on either side, or a crate the incoming commits change and a crate the pushed commits
-/// change are the same or one depends (transitively) on the other.
-/// The external dependencies a Cargo.lock pins: (name, version) of each package with a `source`.
-pub fn lock_deps(lock: &str) -> std::collections::BTreeSet<(String, String)> {
-    let mut out = std::collections::BTreeSet::new();
-    for pkg in lock.split("[[package]]").skip(1) {
-        let field = |k: &str| {
-            pkg.lines()
-                .find_map(|l| l.strip_prefix(k))
-                .map(|v| v.trim().trim_matches('"').to_string())
-        };
-        if field("source = ").is_some()
-            && let (Some(n), Some(v)) = (field("name = "), field("version = "))
-        {
-            out.insert((n, v));
-        }
-    }
-    out
-}
-
-/// `files` without Cargo.lock when the lock's external dependencies are the same at `old` and
-/// at HEAD: a change of workspace members' entries only (a crate added or depending on another),
-/// which needs no rebuild of the world (the coordinator, Dec 10: Cargo.lock was the main slow-retry
-/// trigger, 5 of 8 landings in an hour).
-pub fn without_workspace_lock<'a>(
-    dir: &std::path::Path,
-    old: &str,
-    files: Vec<&'a str>,
-) -> Vec<&'a str> {
-    if !files.contains(&"Cargo.lock") {
-        return files;
-    }
-    let show = |rev: &str| {
-        std::process::Command::new("git")
-            .args(["show", &format!("{rev}:Cargo.lock")])
-            .current_dir(dir)
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-    };
-    match (show(old), show("HEAD")) {
-        (Some(a), Some(b)) if lock_deps(&a) == lock_deps(&b) => {
-            files.into_iter().filter(|f| *f != "Cargo.lock").collect()
-        }
-        _ => files,
-    }
-}
-
-pub fn retry_build_reason(
-    incoming: &[&str],
-    pushed: &[&str],
-    graph: &std::collections::BTreeMap<String, Vec<String>>,
-) -> Option<String> {
-    let global = |f: &&&str| {
-        f.ends_with("Cargo.toml")
-            || *f == &"Cargo.lock"
-            || f.starts_with("rust-toolchain")
-            || f.starts_with(".cargo/")
-    };
-    if let Some(f) = incoming.iter().chain(pushed).find(global) {
-        return Some(format!("{f} changed"));
-    }
-    let crate_of = |f: &str| {
-        graph
-            .keys()
-            .filter(|dir| f.starts_with(&format!("{dir}/")))
-            .max_by_key(|dir| dir.len())
-            .cloned()
-    };
-    let crates = |files: &[&str]| -> Vec<String> {
-        let mut v: Vec<String> = files.iter().filter_map(|f| crate_of(f)).collect();
-        v.sort();
-        v.dedup();
-        v
-    };
-    let deps_of = |c: &str| -> std::collections::BTreeSet<String> {
-        let mut seen = std::collections::BTreeSet::new();
-        let mut todo = vec![c.to_string()];
-        while let Some(x) = todo.pop() {
-            for d in graph.get(&x).into_iter().flatten() {
-                if seen.insert(d.clone()) {
-                    todo.push(d.clone());
-                }
-            }
-        }
-        seen
-    };
-    let (inc, pus) = (crates(incoming), crates(pushed));
-    for i in &inc {
-        for p in &pus {
-            if i == p || deps_of(p).contains(i) || deps_of(i).contains(p) {
-                return Some(format!("{i} (incoming) and {p} (pushed) are related"));
-            }
-        }
-    }
-    None
-}
-
 fn touched_packages(files: &[&str]) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     for f in files {
@@ -367,7 +161,7 @@ fn touched_packages(files: &[&str]) -> Vec<String> {
     out
 }
 
-/// spec 004 FR66 (DEC-7's one exception): the trusted kernel's directories. A push that touches
+/// spec 004 FR66: the trusted kernel's directories. A push that touches
 /// one runs the kernel's tests before it lands.
 const TCB_DIRS: &[&str] = &["engines/slean-kernel/", "ports/slean-kernel-lean/"];
 
@@ -378,199 +172,133 @@ fn touches_tcb(files: &[&str]) -> bool {
         .any(|f| TCB_DIRS.iter().any(|d| f.starts_with(d)))
 }
 
-/// spec 004 FR66: the kernel's checks (`crate::tcb`): clippy on slean-kernel, whose denied lints (spec
-/// 014 FR82: an index read from the input is checked) fail the push; then, against a toolchain of
-/// the pushed sources, its tests, its adversarial soundness suites among them (`builtins`,
-/// `soundness`, `bad_prelude`, … and slean-kernel-lean's `spec` and `nbe_bridge`: a superset of
-/// fast-gate's `SOUNDNESS_SUITES`), the adversarial corpus, random declarations and exports (spec 040 FR100, FR103), and stock
-/// Lean's `Init` and `Std`.
+/// spec 004 FR66: what a change of the kernel runs before anybody builds on it: clippy on slean-kernel, whose denied lints
+/// (spec 014 FR82: an index read from the input is checked) fail it; then, against a toolchain of these sources, its
+/// tests, its adversarial soundness suites among them, the soundness corpus, random declarations and exports (spec 040
+/// FR100, FR103: the same ones every time), and stock Lean's `Init` and `Std`.
 fn tcb_checks() -> Result<(), String> {
     let root = repo_root();
-    eprintln!("pre-push: the push touches the trusted kernel (spec 004 FR66)");
+    eprintln!("pre-push: the commits touch the trusted kernel (spec 004 FR66)");
     cargo(&["clippy", "-q", "-p", "slean-kernel", "--lib", "--tests"])?;
-    let stopped = |e: String| format!("pre-push: the kernel's checks: {e}");
     // The kernel's checks read verdicts, not what a module's build makes: another compiler's library
     // will do (spec 004 FR81), four minutes saved each time a source of the compiler moved.
-    crate::tcb::toolchain(&root, true).map_err(stopped)?;
-    let budget =
-        std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
-    let tests = crate::tcb::tests(&root, crate::tcb::KERNEL_CRATES, budget).map_err(stopped)?;
+    crate::tcb::toolchain(&root, true)?;
+    let limit = std::time::Duration::from_secs(3600);
+    let tests = crate::tcb::tests(&root, crate::tcb::KERNEL_CRATES, limit)?;
     if tests == 0 {
-        return Err(stopped("no test ran".into()));
+        return Err("the kernel's checks: no test ran".into());
     }
-    cargo(&["xtask", "oracle", "soundness-corpus"])?;
-    // The same cases every time: a landing meets none that the one before it did not (spec 040 FR100,
-    // FR103).
-    cargo(&["xtask", "oracle", "kernel-fuzz"])?;
-    cargo(&["xtask", "oracle", "export-fuzz"])?;
-    let exports = crate::tcb::exports(&root, false).map_err(stopped)?;
+    for corpus in ["soundness-corpus", "kernel-fuzz", "export-fuzz"] {
+        cargo(&["xtask", "oracle", corpus])?;
+    }
+    let exports = crate::tcb::exports(&root, false)?;
     eprintln!(
         "pre-push: the kernel's checks: {tests} tests passed; the soundness corpus; kernel-fuzz; export-fuzz; {exports}"
     );
     Ok(())
 }
 
-/// What the last whole `pre-push` left out, when it left out something.
-pub(crate) const NOT_RUN: &str = "target/prepush-not-run.txt";
-
-/// The seconds each pre-push phase took, written to `target/prepush-timings.txt` when the run
-/// ends (a failed run too: `failed=<phase>`), for push's summary line in the push-log (spec 004
-/// FR13; the coordinator, Dec 10: the share of gen-check, build and tests in a landing).
-struct Phases {
-    cur: Option<(&'static str, std::time::Instant)>,
-    done: Vec<(&'static str, f64)>,
-    ok: bool,
-    /// Where the phase and timings files go (`target/`).
-    dir: std::path::PathBuf,
-}
-
-/// spec 004 FR19: the running phase's time budget in seconds, bounding each command it runs.
-static PHASE_BUDGET: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(3600);
-
-/// A phase's budget in seconds: `SLEAN_PHASE_BUDGETS=build=3600,tests=1800` overrides the
-/// defaults (fmt and spec 5 min, build 45, tests 30).
-pub fn phase_budget(name: &str) -> u64 {
-    let default = match name {
-        "fmt" | "spec" | "setup" => 300,
-        "build" => 2700,
-        "tests" => 1800,
-        _ => 3600,
-    };
-    std::env::var("SLEAN_PHASE_BUDGETS")
-        .ok()
-        .and_then(|v| {
-            v.split(',').find_map(|kv| {
-                kv.split_once('=')
-                    .filter(|(k, _)| k.trim() == name)
-                    .and_then(|(_, s)| s.trim().parse().ok())
-            })
-        })
-        .unwrap_or(default)
-}
-
-impl Phases {
-    /// A run's phases, from its setup on, its files in `dir`.
-    fn new(dir: std::path::PathBuf) -> Self {
-        Phases {
-            cur: Some(("setup", std::time::Instant::now())),
-            done: vec![],
-            ok: false,
-            dir,
-        }
-    }
-
-    /// The run ended well: its timings name no failed phase (spec 004 FR13; Dec 18, a retry
-    /// that needed no build landed with `setup=2 failed=setup` in push's summary).
-    fn finish(&mut self) {
-        self.ok = true;
-    }
-
-    fn start(&mut self, name: &'static str) {
-        if let Some((n, t)) = self.cur.take() {
-            self.done.push((n, t.elapsed().as_secs_f64()));
-        }
-        self.cur = Some((name, std::time::Instant::now()));
-        let budget = phase_budget(name);
-        PHASE_BUDGET.store(budget, std::sync::atomic::Ordering::Relaxed);
-        // For the lander's status file: the phase, its start and its budget.
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs());
-        let _ = std::fs::write(
-            self.dir.join("prepush-phase.txt"),
-            format!("{name} {now} {budget}\n"),
-        );
-    }
-}
-
-impl Drop for Phases {
-    fn drop(&mut self) {
-        let failed = self.cur.map(|(n, _)| n).filter(|_| !self.ok);
-        self.start("end");
-        let mut line: Vec<String> = self
-            .done
-            .iter()
-            .map(|(n, s)| format!("{n}={s:.0}"))
-            .collect();
-        if let Some(f) = failed {
-            line.push(format!("failed={f}"));
-        }
-        let _ = std::fs::write(self.dir.join("prepush-timings.txt"), line.join(" "));
-    }
+/// The checks of the sources, which take seconds each: every push, and once more in the full check (each has a row of
+/// its own in `checks.rs`).
+fn sources(since: &str, changed: &[&str]) -> Result<(), String> {
+    let root = repo_root();
+    let say = |what: &str| eprintln!("pre-push: {what}");
+    // spec 003 FR1: the crates that forbid unsafe code, the budgets of those that may not, the glue's lint.
+    say("unsafe-report --check");
+    crate::unsafe_report::run(&["--check".to_string()])?;
+    // spec 040 FR40: no lookup by name whose names cannot be enumerated.
+    say("byname-check --check");
+    crate::byname::check(&root)?;
+    // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
+    say("env-check");
+    crate::env_check::check(&root)?;
+    // spec 010 FR58: every thread count from slean-base's budget.
+    say("concurrency-check");
+    crate::concurrency_check::check(&root)?;
+    // spec 036 FR10: the panic positions ports write are the branch's stdlib's.
+    say("panic-positions");
+    crate::panic_positions::check(&root, false)?;
+    // spec 002 FR19: what the ports' builtin attributes register is the release's.
+    say("builtin-attrs");
+    crate::builtin_attr_check::run(std::iter::empty())?;
+    // spec 014 FR78: the trusted core reads no Lean number with a default.
+    say("lossy-check");
+    crate::lossy_check::check(&root)?;
+    // spec 006 FR18: nothing answers a question that has an answer, or does what another function does.
+    say("one-answer");
+    crate::one_answer::pre_push(&root, since)?;
+    // spec 044 FR13, FR14, spec 003 FR22: every global and every use of the system has a line that says why no
+    // session sees another's.
+    say("global-state");
+    crate::global_state::check(&root)?.verdict()?;
+    rt_static_check()?;
+    rt_heap_only_check(changed)?;
+    // spec 016: every #[lean_export] and every import!'s ownership against the IR, and
+    // every lean_ports! table's marks against the attributes (spec 016 FR15).
+    say("abi-verify");
+    crate::lean_export::verify_cmd(std::iter::empty())?;
+    // spec 036 FR5: every lean_const! that stands for a Lean constant builds what the branch's IR builds (a
+    // transcription from an older release keeps its old layout).
+    say("const-check");
+    crate::const_check::run(["--strict".to_string(), "--quiet".to_string()].into_iter())
 }
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["retry-incoming", "batch-sides", "base"])?;
-    let mut phases = Phases::new(repo_root().join("target"));
-    // The main the checks compare with (`--base REF`, default origin/main: the merge queue's
-    // merger names its remote's).
-    let base_ref = args.value("base").unwrap_or("origin/main").to_string();
-    // `cargo xtask push`'s retry after a clean rebase: the full checks passed on the previous
-    // base; rerun only what the incoming commits (RANGE) can affect.
-    let incoming = args.value("retry-incoming").map(String::from);
-    if incoming.is_none() && !args.has("batch-sides") {
-        let _ = std::fs::remove_file(repo_root().join(NOT_RUN));
-    }
-    // The merge queue's check of a batch (spec 004 FR13): its sides (the commits landed since the
-    // oldest pusher's check, then each queued push, as ranges) each passed the full pre-push;
-    // rerun only what two sides can affect together.
-    let sides: Option<Vec<String>> = args
-        .value("batch-sides")
-        .map(|s| s.split(',').map(String::from).collect());
+    let args = Args::parse(args, &["base"])?;
+    let root = repo_root();
+    crate::merge_lines::register(&root)?;
+    let base = args.value("base").unwrap_or("origin/main");
     if !args.has("no-fetch") {
         git(&["fetch", "-q", "origin", "main"])?;
     }
-    let head = git(&["rev-parse", "--short=12", "HEAD"])?;
-    let main = git(&["rev-parse", "--short=12", &base_ref])?;
-    if git(&["merge-base", "--is-ancestor", &base_ref, "HEAD"]).is_err() {
+    let short = |rev: &str| git(&["rev-parse", "--short=12", rev]);
+    let (head, at) = (short("HEAD")?, short(base)?);
+    if git(&["merge-base", "--is-ancestor", base, "HEAD"]).is_err() {
         return Err(format!(
-            "HEAD ({head}) does not contain origin/main ({main}): rebase first (`git pull --rebase origin main`), then rerun"
+            "HEAD ({head}) does not contain {base} ({at}): rebase on it, then run this again"
         ));
     }
     clean_index(&git(&["status", "--porcelain", "--untracked-files=no"])?)?;
     // spec 004: a Lean module swapped by two crates defines its exports twice (a link error
-    // in any binary holding both); checked in milliseconds, in retries too (Dec 10: 6343478a's
-    // slean-data block for Lean.Meta.Tactic.Grind.Extension, which slean-grind swaps, broke every
-    // push's workspace build).
-    check_unique_swaps(&repo_root())?;
+    // in any binary holding both; Dec 10: 6343478a's slean-data block for Lean.Meta.Tactic.Grind.Extension,
+    // which slean-grind swaps, broke every push's workspace build).
+    check_unique_swaps(&root)?;
     // spec 006 FR15: refuse pushing when target/slean/gate-unresolved.txt holds any unresolved
     // symbol so missing Rust exports never silently ship as gate traps.
-    crate::stdlib::check_gate_unresolved(&repo_root().join("target/slean"))?;
+    crate::stdlib::check_gate_unresolved(&root.join("target/slean"))?;
     // spec 004 FR24: a file the pushed commits add back after main deleted it (a modify/delete
     // conflict resolved as "keep") is refused unless a pushed commit says it restores it (the
     // coordinator, Dec 12: runtime's b46 resurrected slean-elab-do's orig.rs, which 65e80d3ca had
     // deleted, and its five delegations to compiled originals came back silently).
-    let added = git(&[
-        "diff",
-        "--name-only",
-        "--diff-filter=A",
-        &format!("{base_ref}..HEAD"),
-    ])?;
-    let messages = git(&["log", "--format=%B", &format!("{base_ref}..HEAD")])?;
+    let range = format!("{base}..HEAD");
+    let added = git(&["diff", "--name-only", "--diff-filter=A", &range])?;
+    let messages = git(&["log", "--format=%B", &range])?;
     let resurrected = resurrected_files(added.lines(), &messages, |f| {
-        git(&[
+        let deleted = [
             "log",
             "-1",
             "--since=3.days",
             "--diff-filter=D",
             "--format=%h %s",
-            &base_ref,
+            base,
             "--",
             f,
-        ])
-        .ok()
-        .and_then(|d| d.lines().next().map(str::to_string))
-        .filter(|d| !d.trim().is_empty())
+        ];
+        let by = git(&deleted).ok()?;
+        by.lines()
+            .next()
+            .map(str::to_string)
+            .filter(|d| !d.trim().is_empty())
     });
     if !resurrected.is_empty() {
         return Err(format!(
-            "the pushed commits add back files main deleted (a modify/delete conflict kept?): {}; drop them, or say `restores <path>` in a commit message if bringing one back is intended",
+            "the commits add back files that {base} deleted (a modify/delete conflict kept?): {}; drop them, or say `restores <path>` in a commit message if bringing one back is meant (spec 004 FR24)",
             resurrected.join("; ")
         ));
     }
-    let untracked = git(&["status", "--porcelain", "--untracked-files=all"])?;
     // spec 004 FR12: an untracked Rust file is built when a module names it, but not pushed: a
     // clean checkout of the push would not build.
+    let untracked = git(&["status", "--porcelain", "--untracked-files=all"])?;
     let stray = untracked_sources(&untracked);
     if !stray.is_empty() {
         return Err(format!(
@@ -578,250 +306,67 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             stray.join(", ")
         ));
     }
-    let ahead = git(&["rev-list", "--count", &format!("{base_ref}..HEAD")])?;
-    eprintln!("pre-push: HEAD {head}, {ahead} commit(s) on origin/main {main}");
-    // spec 004 FR13: a retry whose incoming and pushed commits change unrelated crates (neither
-    // side's crates a dependency of the other's) and nothing global needs no build: the clean
-    // rebase changed no file the pushed commits' checks saw.
-    if let Some(range) = &incoming {
-        let incoming_files = git(&["diff", "--name-only", range])?;
-        let pushed_files = git(&["diff", "--name-only", &format!("{main}..HEAD")])?;
-
-        let graph = crate_graph()?;
-        let old = range.split("..").next().unwrap_or(range);
-        let inc: Vec<&str> =
-            without_workspace_lock(&repo_root(), old, incoming_files.lines().collect());
-        let pushed: Vec<&str> =
-            without_workspace_lock(&repo_root(), old, pushed_files.lines().collect());
-        match retry_build_reason(&inc, &pushed, &graph) {
-            None => {
-                eprintln!(
-                    "pre-push: the incoming and the pushed commits change unrelated crates: no build"
-                );
-                if inc.iter().chain(&pushed).any(|f| f.starts_with("specs/")) {
-                    eprintln!("pre-push: spec-check");
-                    crate::specs::run(std::iter::empty())?;
-                }
-                crate::unsafe_report::run(&["--check".to_string()])?;
-                println!(
-                    "pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}"
-                );
-                phases.finish();
-                return Ok(());
-            }
-            Some(why) => eprintln!("pre-push: the retry builds: {why}"),
-        }
-    }
-    if let Some(ranges) = &sides {
-        let files: Vec<String> = ranges
-            .iter()
-            .map(|r| git(&["diff", "--name-only", r]))
-            .collect::<Result<_, _>>()?;
-        let lists: Vec<Vec<&str>> = files.iter().map(|f| f.lines().collect()).collect();
-        let graph = crate_graph()?;
-        let why = (0..lists.len()).find_map(|i| {
-            (i + 1..lists.len()).find_map(|j| retry_build_reason(&lists[i], &lists[j], &graph))
-        });
-        match why {
-            None => {
-                eprintln!(
-                    "pre-push: the batch's {} sides change unrelated crates: no build",
-                    lists.len()
-                );
-                if lists.iter().flatten().any(|f| f.starts_with("specs/")) {
-                    eprintln!("pre-push: spec-check");
-                    crate::specs::run(std::iter::empty())?;
-                }
-                crate::unsafe_report::run(&["--check".to_string()])?;
-                println!(
-                    "pre-push: OK, the batch ({head}) is ready to land onto origin/main {main}"
-                );
-                phases.finish();
-                return Ok(());
-            }
-            Some(why) => eprintln!("pre-push: the batch builds: {why}"),
-        }
-    }
-    // spec 004 FR19: a change to documentation only (specs, Markdown, porting/ and perf/ notes;
-    // no Rust, Cargo, ports, calls, handles, lean-patches or .cargo file) skips fmt and the
-    // build: spec-check alone when a spec changed (vjeux, Dec 11: a Markdown commit
-    // took a 17-minute build).
-    let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")]).unwrap_or_default();
-    if incoming.is_none()
-        && sides.is_none()
-        && !changed.trim().is_empty()
-        && changed.lines().all(crate::lander::is_doc_path)
-    {
-        phases.start("spec");
-        if changed.lines().any(|f| f.starts_with("specs/")) {
-            eprintln!("pre-push: documentation only: spec-check");
-            crate::specs::run(std::iter::empty())?;
-            eprintln!("pre-push: global-state");
-            crate::global_state::check(&crate::util::repo_root())?.verdict()?;
-        } else {
-            eprintln!("pre-push: documentation only (no spec changed): nothing to check");
-        }
-        // spec 004 FR65: the ratchet's table is under perf/, which the documentation lane takes;
-        // a change to it still may not raise or drop a ceiling.
-        if changed.lines().any(|f| f == crate::stage5_ratchet::TSV) {
-            crate::stage5_ratchet::pre_push(&base_ref)?;
-        }
-        phases.finish();
+    let ahead = git(&["rev-list", "--count", &range])?;
+    eprintln!("pre-push: HEAD {head}, {ahead} commit(s) on {base} {at}");
+    crate::commits::check(&root, &git(&["rev-parse", base])?, "HEAD")?;
+    let changed = git(&["diff", "--name-only", &range])?;
+    let changed: Vec<&str> = changed.lines().collect();
+    let ok = || println!("pre-push: OK, {ahead} commit(s) ({head}) on {base} {at}");
+    // Documentation alone needs no build (vjeux, Dec 11: a Markdown commit took a 17-minute build).
+    if changed.iter().all(|f| crate::commits::is_doc_path(f)) {
+        eprintln!("pre-push: documentation only");
+        crate::specs::run(std::iter::empty())?;
+        ok();
         return Ok(());
     }
-    phases.start("fmt");
-    // spec 004 DEC-7 (vjeux, Dec 16: every land in under two minutes): the Rust files the pushed
-    // commits change, each with its crate's edition, not all of the workspace's (15 s a land).
-    fmt_changed(&base_ref)?;
-    // The two checks that refuse most pushes take a second together, so they come first: a refused
-    // push costs no build (Dec 21: a union learnt of the ratchet's refusal after its build). specs/
-    // README.md "The check" (a citation that doesn't resolve, an Active spec with an open
-    // requirement), which CI runs too, and Stage 4-5's line ratchet (spec 004 FR65).
-    phases.start("spec");
+    // The checks that refuse most pushes take a second together, so they come first: a refused push costs no build.
+    fmt_changed(base)?;
     eprintln!("pre-push: spec-check");
     crate::specs::run(std::iter::empty())?;
-    crate::stage5_ratchet::pre_push(&base_ref)?;
-    crate::rebuilds::pre_push(&base_ref)?;
-    // The other checks that take seconds run beside the build (spec 004 DEC-7: their 15 s off every
-    // land's wall time), and the push fails on either.
-    let touched: Vec<String> = changed.lines().map(str::to_string).collect();
-    let since = base_ref.clone();
-    let checks = std::thread::spawn(move || -> Result<(), String> {
-        // spec 003 FR1 (tier-3 forbid, unsafe budgets, the glue lint): CI runs it too.
-        eprintln!("pre-push: unsafe-report --check");
-        crate::unsafe_report::run(&["--check".to_string()])?;
-        // spec 040 FR40: no by-name lookup whose names cannot be enumerated (seconds).
-        eprintln!("pre-push: byname-check --check");
-        crate::byname::check(&crate::util::repo_root())?;
-        // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
-        eprintln!("pre-push: env-check");
-        crate::env_check::check(&crate::util::repo_root())?;
-        // spec 010 FR58: every thread count from slean-base's budget.
-        eprintln!("pre-push: concurrency-check");
-        crate::concurrency_check::check(&crate::util::repo_root())?;
-        // spec 036 FR10: the panic positions ports write are the branch's stdlib's.
-        eprintln!("pre-push: panic-positions");
-        crate::panic_positions::check(&crate::util::repo_root(), false)?;
-        // spec 002 FR19: what the ports' builtin attributes register is the release's (seconds).
-        eprintln!("pre-push: builtin-attrs");
-        crate::builtin_attr_check::run(std::iter::empty())?;
-        // spec 014 FR78: the trusted core reads no Lean number with a default.
-        eprintln!("pre-push: lossy-check");
-        crate::lossy_check::check(&crate::util::repo_root())?;
-        // spec 006 FR18: nothing answers a question that has an answer, or does what another function does.
-        eprintln!("pre-push: one-answer");
-        crate::one_answer::pre_push(&crate::util::repo_root(), &since)?;
-        // spec 044 FR13, FR14, spec 003 FR22: every global and every use of the system has a line that says why no
-        // session sees another's.
-        eprintln!("pre-push: global-state");
-        crate::global_state::check(&crate::util::repo_root())?.verdict()?;
-        // spec 004 FR1: the toolchain's runtime archive with its own features.
-        rt_static_check()?;
-        // spec 010 FR51: slean-rt-core's heap alone, when the commits change slean-rt-core.
-        rt_heap_only_check(&touched)?;
-        // spec 016: every #[lean_export] and every import!'s ownership against the IR, and
-        // every lean_ports! table's marks against the attributes (spec 004 FR20).
-        eprintln!("pre-push: abi-verify");
-        crate::lean_export::verify_cmd(std::iter::empty())?;
-        // spec 036 FR5: every lean_const! that stands for a Lean constant builds what the
-        // branch's IR builds (a transcription from an older release keeps its old layout).
-        eprintln!("pre-push: const-check");
-        crate::const_check::run(["--strict".to_string(), "--quiet".to_string()].into_iter())?;
-        Ok(())
-    });
-    // spec 004 FR19: every pre-push type-checks (`cargo check`, no code generation or linking);
-    // CI and post-merge build main and link every target.
-    phases.start("build");
-    // The lander's union (SLEAN_CHECK_ONLY, spec 004 FR19) also builds its toolchain for the Lake
-    // smoke check (spec 004 FR53); an agent's submission runs the elaborator's smoke check after.
-    let check_only = args.has("check-only") || std::env::var_os("SLEAN_CHECK_ONLY").is_some();
-    // spec 004 FR53: the lander's union builds its toolchain and runs a new package through Lake
-    // before it lands (a break no type-check sees stops there), beside the type-check: the gate
-    // profile builds in its own target directory, so neither waits on the other and the check
-    // takes no longer (Dec 19: the type-check 245 s, the toolchain after a slean-lean change 126 s).
-    // spec 004 FR56: then, when the union touches the elaborator, the elaborator's smoke check
-    // (DEC-12, fifteen seconds at most) with that toolchain, still beside the type-check (Dec 19: four
-    // stdlib and elab breaks reached main through the lander, which never ran it).
-    let smoke = (check_only && incoming.is_none() && sides.is_none()).then(|| {
-        let root = repo_root();
-        let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")]);
-        std::thread::spawn(move || {
-            crate::lake_smoke::run(&root)?;
-            let changed = changed?;
-            let files: Vec<&str> = changed.lines().collect();
-            // (With that toolchain both always run.)
-            crate::elab_smoke::pre_push(&root, &files)?.map_or(Ok(()), Err)?;
-            crate::proof_check::pre_push(&root, &files)?.map_or(Ok(()), Err)
-        })
-    });
-    // Agents' submissions type-check too (vjeux, Dec 20 15:10 PT: "I thought I said to have less
-    // than 5min prepush"; linking every test binary took most of it): `--tests` builds what the
-    // touched crates' tests need, and CI and post-merge build and link every target (FR54, FR6).
-    let built = cargo(&["check", "--workspace", "--all-targets"]);
-    let checked = checks
-        .join()
-        .map_err(|_| "pre-push: the checks beside the build panicked".to_string())
-        .and_then(|r| r);
-    built?;
-    // The phase a failed push names: these checks, not the build they ran beside.
-    if checked.is_err() {
-        phases.start("checks");
-    }
-    checked?;
-    // spec 004 DEC-12: the elaborator's fifteen-second smoke check when the commits touch its
-    // sources (the lander's ran beside its type-check, FR56), not on a retry.
-    phases.start("lake-smoke");
-    if let Some(s) = smoke {
-        s.join()
-            .map_err(|_| "pre-push: the Lake smoke check panicked".to_string())??;
-    }
-    phases.start("elab-smoke");
+    crate::stage5_ratchet::pre_push(base)?;
+    crate::rebuilds::pre_push(base)?;
+    std::thread::scope(|s| {
+        let sources = s.spawn(|| sources(base, &changed));
+        let built = cargo(&["check", "--workspace", "--all-targets"]);
+        let sources = sources
+            .join()
+            .map_err(|_| "a check beside the build panicked".to_string());
+        sources.and_then(|r| r).and(built)
+    })?;
+    // spec 004 DEC-12: the elaborator's fifteen-second smoke check when the commits touch its sources.
     let mut not_run: Vec<String> = Vec::new();
-    if !check_only && incoming.is_none() && sides.is_none() {
-        let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")])?;
-        let files: Vec<&str> = changed.lines().collect();
-        not_run.extend(crate::elab_smoke::pre_push(&repo_root(), &files)?);
-        not_run.extend(crate::proof_check::pre_push(&repo_root(), &files)?);
+    not_run.extend(crate::elab_smoke::pre_push(&root, &changed)?);
+    not_run.extend(crate::proof_check::pre_push(&root, &changed)?);
+    // spec 004 FR57: what a line behind a `cfg` or of the system's own makes of the other systems' builds.
+    let lines = git(&["diff", "-U0", &range, "--", "*.rs", "*Cargo.toml"])?;
+    let lines = lines.lines().filter(|l| l.starts_with(['+', '-']));
+    let mut systems = lines.filter(|l| crate::other_systems::depends_on_the_system(l));
+    if systems.next().is_some() || changed.iter().any(|f| f.ends_with("Cargo.toml")) {
+        eprintln!("pre-push: other-systems (spec 004 FR57)");
+        crate::other_systems::check(&root)?;
     }
-    // spec 004 FR66 (DEC-7's one exception): a push touching the trusted kernel runs the kernel's
-    // tests before it lands, the lander's union included; every other push runs none.
-    phases.start("tcb");
-    if incoming.is_none() && sides.is_none() {
-        let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")])?;
-        let files: Vec<&str> = changed.lines().collect();
-        if touches_tcb(&files) {
-            tcb_checks()?;
+    if touches_tcb(&changed) {
+        tcb_checks()?;
+    }
+    if args.has("tests") {
+        let packages = touched_packages(&changed);
+        let mut test = vec!["test"];
+        for p in &packages {
+            test.extend(["-p", p]);
+        }
+        if !packages.is_empty() {
+            cargo(&test)?;
         }
     }
-    phases.start("tests");
-    if args.has("tests") && incoming.is_none() && sides.is_none() {
-        let changed = git(&["diff", "--name-only", "origin/main..HEAD"])?;
-        let files: Vec<&str> = changed.lines().collect();
-        let pkgs = touched_packages(&files);
-        if pkgs.is_empty() {
-            eprintln!("pre-push: no crate touched, no tests to run");
-        } else {
-            let mut a = vec!["test".to_string()];
-            for p in &pkgs {
-                a.push("-p".into());
-                a.push(p.clone());
-            }
-            cargo(&a.iter().map(|s| s.as_str()).collect::<Vec<_>>())?;
-        }
-    }
-    phases.finish();
-    println!("pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}");
+    ok();
     // Last, where it is read: twice on Dec 22 "all checks passed" was said of a run that had left one out.
-    // (A push's later runs, after a rebase, check less: `push` says it again at its end.)
     if !not_run.is_empty() {
-        let left = not_run.join("; ");
-        std::fs::write(repo_root().join(NOT_RUN), &left).map_err(|e| format!("{NOT_RUN}: {e}"))?;
-        println!("pre-push: NOT RUN: {left}");
+        println!("pre-push: NOT RUN: {}", not_run.join("; "));
     }
     Ok(())
 }
 
-/// spec 004 DEC-7: `cargo fmt --check` on the packages whose Rust files the commits since `base`
+/// spec 004 FR1: `cargo fmt --check` on the packages whose Rust files the commits since `base`
 /// add, modify, rename or copy (those still present): cargo fmt's own reading of them, not the
 /// workspace's 11,500 files (15 s a land); a file in no package checks the whole workspace.
 /// (Dec 16: rustfmt run on the changed files themselves formats some modules differently from
@@ -878,7 +423,7 @@ fn fmt_changed(base: &str) -> Result<(), String> {
     cargo(&args.iter().map(String::as_str).collect::<Vec<_>>())
 }
 
-/// spec 004 DEC-7: the packages holding `files` (by `package_of`), sorted, each once; `None` when
+/// spec 004 FR1: the packages holding `files` (by `package_of`), sorted, each once; `None` when
 /// one of them is in no package.
 pub fn packages_of(
     files: &[&str],
@@ -932,7 +477,7 @@ fn package_name(file: &str) -> Option<String> {
 
 /// The untracked Rust sources and manifests in `git status --porcelain --untracked-files=all`
 /// output: built when a module or the workspace names them, but not part of the push.
-fn untracked_sources(porcelain: &str) -> Vec<&str> {
+pub(crate) fn untracked_sources(porcelain: &str) -> Vec<&str> {
     porcelain
         .lines()
         .filter_map(|l| l.strip_prefix("?? "))
@@ -981,8 +526,8 @@ fn resurrected_files<'a>(
 #[cfg(test)]
 mod tests {
     use super::{
-        Phases, check_args, check_unique_swaps, clean_index, resurrected_files, retry_build_reason,
-        touched_packages, touches_tcb, untracked_sources,
+        check_args, check_unique_swaps, clean_index, resurrected_files, touched_packages,
+        touches_tcb, untracked_sources,
     };
 
     /// spec 004 FR66: a push touching the trusted kernel (slean-kernel, slean-kernel-lean) runs its
@@ -1011,34 +556,13 @@ mod tests {
         );
     }
 
-    /// spec 004 FR13: a run's timings name the phase it failed in, and a run that ended well (a
-    /// retry or batch that needed no build included) names none (Dec 18: a landed retry read
-    /// `setup=2 failed=setup`). Positive control: a run dropped in its fmt phase names it.
-    #[test]
-    fn a_run_that_ends_well_names_no_failed_phase() {
-        let dir = std::env::temp_dir().join(format!("slean-phases-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let timings = || std::fs::read_to_string(dir.join("prepush-timings.txt")).unwrap();
-        {
-            let mut p = Phases::new(dir.clone());
-            p.start("fmt");
-        }
-        assert!(timings().contains("failed=fmt"), "{}", timings());
-        {
-            let mut p = Phases::new(dir.clone());
-            p.finish();
-        }
-        assert!(timings().starts_with("setup="), "{}", timings());
-        assert!(!timings().contains("failed"), "{}", timings());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
     /// spec 004 FR1: the toolchain's runtime archive is type-checked as `xtask slean` builds it:
     /// the same package and features, without code generation (positive control: a command line
     /// without `--release` keeps its other arguments).
     #[test]
     fn the_runtime_archive_is_checked_with_its_own_features() {
-        let (build, _) = crate::stdlib::rt_static_command("cargo", std::path::Path::new("/r"));
+        let (build, _) =
+            crate::stdlib::rt_static_command("cargo", std::path::Path::new("/r"), false);
         let a = check_args(build.get_args().map(|a| a.to_string_lossy().into_owned()));
         assert_eq!(
             a[..5],
@@ -1113,66 +637,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// spec 004 FR13: a retry inside the push lock skips the build when the incoming and the
-    /// pushed commits change unrelated crates and nothing global; it builds when a crate is
-    /// shared or one side's crate depends (transitively) on the other's, or when a manifest or the
-    /// lock file changed.
-    #[test]
-    fn a_retry_builds_only_when_the_two_sides_are_related() {
-        let graph: std::collections::BTreeMap<String, Vec<String>> = [
-            ("crates/a", vec!["crates/b"]),
-            ("crates/b", vec!["crates/c"]),
-            ("crates/c", vec![]),
-            ("crates/d", vec![]),
-            ("ports/slean-lean", vec![]),
-            ("ports/slean-lake", vec![]),
-            ("engines/lean-obj", vec![]),
-            ("xtask", vec!["engines/lean-obj"]),
-        ]
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v.into_iter().map(String::from).collect()))
-        .collect();
-        let why = |inc: &[&str], pushed: &[&str]| retry_build_reason(inc, pushed, &graph);
-        assert_eq!(why(&["crates/d/src/x.rs"], &["crates/a/src/y.rs"]), None);
-        assert_eq!(
-            why(
-                &["specs/004-gates-and-benchmarks/spec.md", "README.md"],
-                &["crates/a/src/y.rs"]
-            ),
-            None
-        );
-        assert!(
-            why(&["crates/c/src/x.rs"], &["crates/a/src/y.rs"]).is_some(),
-            "a uses c"
-        );
-        assert!(
-            why(&["crates/a/src/x.rs"], &["crates/c/src/y.rs"]).is_some(),
-            "the other way"
-        );
-        assert!(
-            why(&["crates/b/src/x.rs"], &["crates/b/src/y.rs"]).is_some(),
-            "same crate"
-        );
-        assert!(why(&["Cargo.lock"], &["crates/a/src/y.rs"]).is_some());
-        assert!(why(&["crates/d/Cargo.toml"], &["crates/a/src/y.rs"]).is_some());
-        // Two porters' batches: their own sources and tables, unrelated crates.
-        assert_eq!(
-            why(
-                &[
-                    "ports/slean-lean/src/meta/x.rs",
-                    "ports/slean-lean/src/module_init.rs"
-                ],
-                &[
-                    "ports/slean-lake/src/build/y.rs",
-                    "ports/slean-lake/src/module_init.rs"
-                ]
-            ),
-            None
-        );
-        assert!(why(&["engines/lean-obj/src/lib.rs"], &["xtask/src/push.rs"]).is_some());
-    }
-
-    /// spec 004 DEC-7: a land format-checks the packages holding the Rust files it changes, each
+    /// spec 004 FR1: `pre-push` format-checks the packages holding the Rust files it changes, each
     /// once; a file in no package falls back to the whole workspace (positive control: two
     /// files of one package name it once).
     #[test]
@@ -1201,7 +666,7 @@ mod tests {
         assert_eq!(super::packages_of(&[], package), Some(vec![]));
     }
 
-    /// spec 004 DEC-7: a file of a package that is a workspace of its own (`fuzz/`) is checked
+    /// spec 004 FR1: a file of a package that is a workspace of its own (`fuzz/`) is checked
     /// through that manifest, not by `-p` (which names the root workspace's members only, and
     /// bounced a land that added a cargo-fuzz target); a member's file is not.
     #[test]
@@ -1298,19 +763,13 @@ mod tests {
     /// spec 010 FR51: a push that changes slean-rt-core gets the heap-only check; others pay nothing.
     #[test]
     fn rt_core_changes_get_the_heap_only_check() {
-        let v = |fs: &[&str]| fs.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert!(super::touches_rt_core(&v(&[
-            "engines/slean-rt-core/src/alloc.rs"
-        ])));
-        assert!(super::touches_rt_core(&v(&[
+        use super::touches_rt_core;
+        assert!(touches_rt_core(&["engines/slean-rt-core/src/alloc.rs"]));
+        assert!(touches_rt_core(&[
             "specs/010-runtime/spec.md",
             "engines/slean-rt-core/Cargo.toml"
-        ])));
-        assert!(!super::touches_rt_core(&v(&[
-            "engines/slean-rt/src/lib.rs"
-        ])));
-        assert!(!super::touches_rt_core(&v(&[
-            "ports/slean-lean/src/meta/whnf.rs"
-        ])));
+        ]));
+        assert!(!touches_rt_core(&["engines/slean-rt/src/lib.rs"]));
+        assert!(!touches_rt_core(&["ports/slean-lean/src/meta/whnf.rs"]));
     }
 }

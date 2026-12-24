@@ -101,7 +101,6 @@ pub fn insert(cmp: Obj, self_: Obj, a: Obj, b: Obj) -> Obj {
     let arr = LArray::<Obj>::from_obj(m.take(1));
     m.set(0, tree::insert(&ord, t, a, b.clone()));
     m.set(1, arr.push(b).into_obj());
-    drop(m);
     s
 }
 

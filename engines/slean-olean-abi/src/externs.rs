@@ -132,8 +132,9 @@ pub unsafe fn save_part(st: &mut SaveState, data: b_lean_obj_arg) -> Result<Vec<
         replacements: &st.replacements,
         pack_refs: &st.pack_refs,
     };
-    c.compact_root(&graph, graph.root(data))
-        .map_err(|e| e.to_string())?;
+    // SAFETY: `data` is a borrowed object, as this function's contract says.
+    let root = unsafe { graph.root(data) };
+    c.compact_root(&graph, root).map_err(|e| e.to_string())?;
     // spec 017 FR54: a part referring to pack-built objects says so: only a reader given the
     // packs reads it, and never at its base address untouched.
     let refs = st.pack_refs.get() > before;

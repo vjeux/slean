@@ -180,7 +180,7 @@ fn uint32_mix_hash_is_v4_37_s() {
 fn deep_copy_keeps_sharing_and_refuses_refs() {
     use slean_rt_core::lean::*;
     unsafe {
-        let s = slean_rt_core::string::mk_string("shared");
+        let s = slean_rt_core::lean::mk_string("shared");
         let arr = lean_alloc_array(0, 4);
         let pair = lean_alloc_ctor(0, 2, 8);
         lean_inc(s);
@@ -221,7 +221,7 @@ fn rename_if_new_refuses_an_existing_target() {
     let (a, b, c) = (dir.join("a"), dir.join("b"), dir.join("c"));
     std::fs::write(&a, b"a").unwrap();
     std::fs::write(&c, b"c").unwrap();
-    let s = |p: &std::path::Path| slean_rt_core::string::mk_string(p.to_str().unwrap());
+    let s = |p: &std::path::Path| slean_rt_core::lean::mk_string(p.to_str().unwrap());
     unsafe {
         let (sa, sb, sc) = (s(&a), s(&b), s(&c));
         let r = lean_io_rename_if_new(sa, sb);
@@ -291,7 +291,7 @@ fn env_var_names() {
     unsafe {
         std::env::set_var("SLEAN_V437_A", "B=c");
         for name in ["SLEAN_V437_A=B", ""] {
-            let n = slean_rt_core::string::mk_string(name);
+            let n = slean_rt_core::lean::mk_string(name);
             let r = slean_rt_core::io::lean_io_getenv(n);
             assert_eq!(r, slean_rt_core::lean::lean_box(0), "{name:?}");
             slean_rt_core::lean::lean_dec(n);
@@ -305,8 +305,8 @@ unsafe fn spawn_args(
     args: &[&str],
     cwd: Option<&str>,
 ) -> *mut slean_rt_core::lean::lean_object {
+    use slean_rt_core::lean::mk_string;
     use slean_rt_core::lean::*;
-    use slean_rt_core::string::mk_string;
     unsafe {
         let stdio = lean_alloc_ctor(0, 0, 3);
         for i in 0..3 {
@@ -406,7 +406,7 @@ unsafe extern "C" fn allocating_thunk_fn(
             lean_ctor_set(o, 0, lean_box(0));
             lean_dec(o);
         }
-        slean_rt_core::string::mk_string("forced")
+        slean_rt_core::lean::mk_string("forced")
     }
 }
 

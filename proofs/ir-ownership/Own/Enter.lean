@@ -22,6 +22,7 @@ theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
     (h1 : ∀ a, α s = .ptr a → o'.own = (p.get s).own) (h2 : o'.lenders = (p.get s).lenders)
     (h3 : o'.outer = (p.get s).outer) (h4 : o'.persistent = (p.get s).persistent)
     (h5 : o'.opened = (p.get s).opened) (h6 : o'.masked = (p.get s).masked) (h7 : o'.slots = (p.get s).slots)
+    (h8 : o'.untouched = (p.get s).untouched)
     (himm : o'.immediate = true → ∃ n, α s = .imm n ∧ ∀ t, o'.tag = some t → (n, 0) = t)
     (htag : o'.immediate = false → ∀ t, o'.tag = some t → ∃ a c, α s = .ptr a ∧ H a = some c ∧ c.tag = t) :
     Sat P H F top W gv α e (p.setObj s o') := by
@@ -34,9 +35,12 @@ theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
     by_cases e : α s = .ptr b
     · rw [h1 b e] at this; omega
     · simp only [e, ite_false] at this; omega
-  refine ⟨h.inv.congr fun b => by rw [hheld b], ?_, by simpa using h.env, ?_, h.const, by simpa using h.priv⟩
+  refine ⟨h.inv.congr fun b => by rw [hheld b], ?_, by simpa using h.env, ?_, h.const, fun b hb => ?_⟩
+  rotate_right
+  · obtain ⟨h9, h10, h11, h12, h13⟩ := h.priv b hb
+    exact ⟨h9, h10, h11, h12, fun t ht e => (p.untouched_setObj h8 t).trans (h13 t (by simpa using ht) e)⟩
   · intro b d hb hne
-    refine (h.full b d hb hne).imp_right fun ⟨t, h8, h9⟩ => ⟨t, ?_, h9⟩
+    refine (h.full b d hb hne).imp (fun h1 => by simpa using h1) fun ⟨t, h8, h9⟩ => ⟨t, ?_, h9⟩
     rw [St.get_setObj]; split
     · rename_i h10; rw [h5, ← h10.1]; exact h8
     · exact h8
@@ -44,7 +48,7 @@ theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
     simp only [St.len_setObj] at ht
     have ok := h.objs t ht
     have hl : ∀ l, l ∈ (p.get t).lenders → l < (p.setObj s o').objs.length ∧
-        (Alive (p.setObj s o') l → ∀ a, α t = .ptr a → ∃ b, α l = .ptr b ∧ Reach F b a) := fun l hl => by
+        (Alive (p.setObj s o') l → ∀ a, α t = .ptr a → Kept H F W.rest α l a) := fun l hl => by
       obtain ⟨h8, h9⟩ := ok.lend l hl; exact ⟨by simpa using h8, fun h10 => h9 (hal' l h10)⟩
     by_cases e : t = s
     · subst e; rw [p.get_setObj_same hs]
@@ -60,62 +64,16 @@ theorem relabel_ok (h : Sat P H F top W gv α e p) {s o'} (hal : Alive p s)
 /-- Something else that keeps `s` alive holds a second reference to it. -/
 theorem not_alone (h : Sat P H F top W gv α e p) {s a c} (ha : α s = .ptr a) (hs : s < p.objs.length)
     (hc : H a = some c) (h1 : c.count = 1) (ho : 0 < (p.get s).own) : alone p s = true := by
-  have one := h.one hs ha hc h1 ho
-  have key : ∀ t, Alive (p.setObj s { p.get s with own := 0, lenders := [] }) t → ∀ b, α t = .ptr b → ¬ Reach F b a := by
-    intro t ht
-    induction ht with
-    | @base t hb =>
-      intro b hb' hr
-      have e := h.reach_zero one.2.1 hr
-      subst e
-      have hb : t ≠ s ∧ 0 < (p.get t).own ∨ (p.get t).persistent = true ∨ (p.get t).outer = true ∨
-          (p.get t).immediate = true := by
-        rw [St.get_setObj] at hb
-        split at hb
-        · rename_i h2; rw [h2.1]; simp only [Obj.base, Bool.or_eq_true, decide_eq_true_eq] at hb
-          rcases hb with ((hb | hb) | hb) | hb
-          · exact absurd hb (Nat.lt_irrefl 0)
-          · exact .inr (.inl hb)
-          · exact .inr (.inr (.inl hb))
-          · exact .inr (.inr (.inr hb))
-        · rename_i h2
-          simp only [Obj.base, Bool.or_eq_true, decide_eq_true_eq] at hb
-          rcases hb with ((hb | hb) | hb) | hb
-          · exact .inl ⟨fun e => h2 ⟨e, hs⟩, hb⟩
-          · exact .inr (.inl hb)
-          · exact .inr (.inr (.inl hb))
-          · exact .inr (.inr (.inr hb))
-      have htl : t < p.objs.length := by
-        rcases Nat.lt_or_ge t p.objs.length with h2 | h2
-        · exact h2
-        · rw [p.get_ge h2] at hb; simp at hb
-      have ok := h.objs t htl
-      rcases hb with ⟨h2, hb⟩ | hb | hb | hb
-      · have := held_ge2 hs htl (Ne.symm h2) ha hb'; omega
-      · obtain ⟨d, hd, h0⟩ := ok.pers hb b hb'; rw [hc] at hd; cases hd; omega
-      · exact not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) one.2.1 one.2.2.1 (ok.outer hb b hb')
-      · obtain ⟨n, hn, _⟩ := ok.imm hb; rw [hn] at hb'; cases hb'
-    | @lent t l hl hal ih =>
-      intro b hb' hr
-      rw [St.get_setObj] at hl
-      split at hl
-      · cases hl
-      · have htl : t < p.objs.length := by
-          rcases Nat.lt_or_ge t p.objs.length with h2 | h2
-          · exact h2
-          · rw [p.get_ge h2] at hl; cases hl
-        have hal' : Alive p l := alive_setObj (o := { p.get s with own := 0, lenders := [] })
-          (fun _ => .base (by simp [Obj.base, ho])) (fun l hl => by cases hl) hal
-        obtain ⟨d, hd, hr'⟩ := ((h.objs t htl).lend l hl).2 hal' b hb'
-        exact ih d hd (hr'.trans hr)
   unfold alone
   simp only [Bool.not_eq_true', List.any_eq_false]
   intro l hl hal
   have hal := alive_sound hal
   have hal' : Alive p l := alive_setObj (o := { p.get s with own := 0, lenders := [] })
     (fun _ => .base (by simp [Obj.base, ho])) (fun l hl => by cases hl) hal
-  obtain ⟨d, hd, hr⟩ := ((h.objs s hs).lend l hl).2 hal' a ha
-  exact key l hal d hd hr
+  rcases ((h.objs s hs).lend l hl).2 hal' a ha with ⟨d, hd, hr⟩ | hp
+  · exact (h.without hs ha hc h1 ho hal).2 d hd hr
+  · have h2 := h.one hs ha hc h1 ho
+    exact not_prot h.inv (rest := W.rest) h.rest_le hc (by omega) h2.2.1 h2.2.2.1 hp
 
 /-- The state an alternative naming tag `k` is entered in. -/
 theorem enter_ctor (h : Sat P H F top W [] α e p) {x w names k r o} (hv : VRel H α p.objs.length w (e x))
@@ -200,7 +158,7 @@ theorem enter_ctor (h : Sat P H F top W [] α e p) {x w names k r o} (hv : VRel 
           simp at hq; subst hq
           exact ⟨_, F, rfl, h, .refl ..⟩
         · simp at hq; subst hq
-          refine ⟨_, F, rfl, relabel_ok h hal (fun _ _ => rfl) rfl rfl rfl rfl rfl rfl
+          refine ⟨_, F, rfl, relabel_ok h hal (fun _ _ => rfl) rfl rfl rfl rfl rfl rfl rfl
             (fun _ => ⟨n, hn, fun t ht => by simpa using ht⟩) (fun h2 => by simp [hi] at h2), .refl ..⟩
       · rename_i hi
         have hi : (p.get s).immediate = false := by simpa using hi
@@ -222,7 +180,7 @@ theorem enter_ctor (h : Sat P H F top W [] α e p) {x w names k r o} (hv : VRel 
               | ptr a =>
                 rw [h2] at ht; simp only [tagOf, Option.map_eq_some_iff] at ht
                 obtain ⟨c, hc, h3⟩ := ht; cases h3; exact ⟨a, c, rfl, hc, rfl⟩
-            exact ⟨_, F, rfl, relabel_ok h hal (fun _ _ => rfl) rfl rfl rfl rfl rfl rfl
+            exact ⟨_, F, rfl, relabel_ok h hal (fun _ _ => rfl) rfl rfl rfl rfl rfl rfl rfl
               (fun h2 => by simp [hi] at h2) (fun _ t h3 => ⟨a, c, ha, hc, by simpa [h1] using h3⟩), .refl ..⟩
           · rename_i hr
             have hr : r = false := by simpa using hr
@@ -240,7 +198,7 @@ theorem enter_ctor (h : Sat P H F top W [] α e p) {x w names k r o} (hv : VRel 
               obtain ⟨a, _, ha, _⟩ := h.opened_one hop
               rw [hn] at ha; cases ha
             · cases hq
-              exact ⟨_, F, rfl, relabel_ok h hal (fun a ha => by rw [hn] at ha; cases ha) rfl rfl rfl rfl rfl rfl
+              exact ⟨_, F, rfl, relabel_ok h hal (fun a ha => by rw [hn] at ha; cases ha) rfl rfl rfl rfl rfl rfl rfl
                 (fun _ => ⟨k.1, hn, fun t ht => by rw [← hk]; simpa using ht⟩) (fun h2 => by simp at h2), .refl ..⟩
 
 /-- The state the default alternative is entered in: none of `names` is the tag. -/

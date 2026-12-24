@@ -758,7 +758,7 @@ pub mod exports {
                     ),
                 )))
             }
-            _ => unreachable!("Trie: a constructor"),
+            _ => unreachable!("a forced trie is a chain or a node"),
         }
     }
     /// `DiscrTree.format d`: each root entry `(k => t)`, in the root map's order, on its own

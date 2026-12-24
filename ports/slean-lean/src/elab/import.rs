@@ -125,6 +125,7 @@ fn import_modules_kept_core(
     // spec 044 FR17: a session takes the base an earlier session's same import left, running its
     // modules' initializers itself (FR5); else it imports cold
     let in_session = lean_obj::session::bound();
+    let began = crate::env::module_data::persistent_env_extensions();
     // (held while the import is made, so that the sessions making it meanwhile wait for it)
     let _making = if in_session {
         match crate::env::session_base::take(key, &opts, &arts)? {
@@ -249,6 +250,7 @@ fn import_modules_kept_core(
                                 true,
                                 lean_types::lean::environment::OLeanLevel::from_repr(level),
                                 level != 2,
+                                &began,
                             )?;
                             Some(match &session_prefix {
                                 Some(p) => {
@@ -293,7 +295,7 @@ fn import_modules_kept_core(
             };
             // why the import is finalized cold, and its time (`SLEAN_LOG=env-loader`)
             crate::env::keyed_decls_attribute::flush_all_pending();
-            let env = crate::env::module_data::finalize_import(
+            let env = crate::env::module_data::finalize_import_begun(
                 &s,
                 imports.clone(),
                 opts.clone(),
@@ -303,6 +305,7 @@ fn import_modules_kept_core(
                 lean_types::lean::environment::OLeanLevel::from_repr(level),
                 level != 2,
                 false,
+                Some(&began),
             );
             crate::env::keyed_decls_attribute::flush_all_pending();
             let env = env?;

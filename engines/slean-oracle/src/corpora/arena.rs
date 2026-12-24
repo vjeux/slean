@@ -173,6 +173,7 @@ impl Corpus for Arena {
                     item: (k, ts),
                     cost,
                     serial: false,
+                    long: false,
                 }
             })
             .collect();

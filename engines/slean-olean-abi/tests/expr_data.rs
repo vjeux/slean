@@ -30,7 +30,7 @@ fn lib_lean() -> PathBuf {
 }
 
 unsafe fn mk_str(s: &str) -> *mut lean_object {
-    unsafe { mk_string(s) }
+    mk_string(s)
 }
 
 unsafe fn mk_array(items: &[*mut lean_object]) -> *mut lean_object {

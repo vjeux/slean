@@ -228,8 +228,7 @@ static K_L_LIST_REPR___AT___00LAKE_INSTREPRBUILDTRACE_REPR_SPEC__0___REDARG___CL
 static K_L_LIST_REPR___AT___00LAKE_INSTREPRBUILDTRACE_REPR_SPEC__0___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64("[".chars().count() as u64));
-    lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1)))
+    lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1).to_int())
 });
 /// `List.repr._at_.Lake.instReprBuildTrace.repr.spec_0._redArg._closed_9`: `text "["`.
 static K_L_LIST_REPR___AT___00LAKE_INSTREPRBUILDTRACE_REPR_SPEC__0___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
@@ -260,8 +259,7 @@ static K_L_LAKE_INSTREPRBUILDTRACE_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy
 static K_L_LAKE_INSTREPRBUILDTRACE_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(8);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lake.instReprBuildTrace.repr._redArg._closed_11`, a closed term the lambdas read, built once.
@@ -281,8 +279,7 @@ static K_L_LAKE_INSTREPRBUILDTRACE_REPR___REDARG___CLOSED__12: lean_obj::LeanLaz
 static K_L_LAKE_INSTREPRBUILDTRACE_REPR___REDARG___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(9);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lake.instReprBuildTrace.repr._redArg._closed_2`, a closed term the lambdas read, built once.
@@ -305,8 +302,7 @@ static K_L_LAKE_INSTREPRBUILDTRACE_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy
 static K_L_LAKE_INSTREPRBUILDTRACE_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(11);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lake.instReprBuildTrace.repr._redArg._closed_5`, a closed term the lambdas read, built once.
@@ -326,8 +322,7 @@ static K_L_LAKE_INSTREPRBUILDTRACE_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy
 static K_L_LAKE_INSTREPRBUILDTRACE_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(10);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lake.instReprBuildTrace.repr._redArg._closed_8`, a closed term the lambdas read, built once.
@@ -361,8 +356,7 @@ static K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_
 /// `Lake.instReprHash.repr._redArg._closed_10`, a closed term the lambdas read, built once.
 static K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__9.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lake.instReprHash.repr._redArg._closed_11`, a closed term the lambdas read, built once.
@@ -411,8 +405,7 @@ static K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_
 /// `Lake.instReprHash.repr._redArg._closed_7`, a closed term the lambdas read, built once.
 static K_L_LAKE_INSTREPRHASH_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = lean_obj::Obj::boxed(7);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).to_int());
     x_2
 });
 /// `Lake.instReprHash.repr._redArg._closed_8`, a closed term the lambdas read, built once.

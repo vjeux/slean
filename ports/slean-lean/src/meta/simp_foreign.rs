@@ -213,7 +213,7 @@ fn in_lean<T>(
         }
         lean.as_mut().map_or(Ok(()), |l| l.file(sm.meta_m()))
     });
-    re.advance_ngen(chk.ctx.arena.ngen.idx);
+    re.advance_ngen(&chk.ctx.arena.ngen.idx);
     // Its Meta questions start sessions of their own, `Meta.check` and the elaborator the ported
     // code (`DEPTH`). spec 044 FR3: both counts are lowered when it returns or unwinds; left raised,
     // they made every later call on the thread, another session's included, take that path.
@@ -467,10 +467,10 @@ impl Reentry {
     }
 
     /// The name generator's index.
-    fn ngen(&self) -> u64 {
+    fn ngen(&self) -> slean_term::Natural {
         use lean_types::init::meta_types::NameGeneratorApi as _;
         use lean_types::lean::core_m::StateApi as _;
-        self.core_st.get().ngen().idx().to_u64().unwrap_or(u64::MAX)
+        self.core_st.get().ngen().idx().into()
     }
 
     /// The name generator past `idx` (the names the engine took).
@@ -490,12 +490,12 @@ impl Reentry {
         }
     }
 
-    fn advance_ngen(&self, idx: u64) {
+    fn advance_ngen(&self, idx: &slean_term::Natural) {
         use lean_types::init::meta_types::NameGeneratorApi as _;
         use lean_types::lean::core_m::StateApi as _;
-        if idx > self.ngen() {
+        if *idx > self.ngen() {
             self.core_st.modify(|s| {
-                let g = s.ngen().clone().with_idx(lean_obj::Nat::from_u64(idx));
+                let g = s.ngen().clone().with_idx(idx.into());
                 s.with_ngen(g)
             });
         }
@@ -637,6 +637,51 @@ pub(super) fn discharge_eqn_thm_hypothesis(
         match <lean_types::Option<Expr> as Value>::cast_ref(o).get() {
             None => Some(None),
             Some(p) => decode_term(chk, mctx, names, p).map(Some),
+        }
+    })
+}
+
+/// `what` on `e`, by [`call_with`] in the call's own context.
+pub(super) fn ported(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    what: slean_meta_arena::simp::simproc::Ported,
+    e: ExprId,
+) -> slean_meta_arena::R<Option<Option<(ExprId, ExprId)>>> {
+    use lean_types::Prod;
+    use slean_meta_arena::simp::simproc::Ported;
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
+        use crate::simp::runtime::SimpOps as _;
+        let m = sm.meta_m();
+        let r: Option<Prod<Expr, Expr>> = match what {
+            Ported::NormFieldExpr => {
+                // `@Inv.inv α _ a`
+                let f = crate::meta::expr_match::safe::spine(&eo).1;
+                let r =
+                    crate::grind::arith::field_norm_num::norm_field_expr_q(m, eo, f[0].clone())?;
+                if let Some(p) = r.get() {
+                    crate::meta::check::exports::check_with_kernel(m, p.snd().clone())?;
+                }
+                r.get().cloned()
+            }
+            Ported::ForallImpAnd => {
+                let r = crate::grind::forall_and::forall_imp_and_q(m, eo)?;
+                // `(lhs, rhs, h)`, for `h : e = (lhs ∧ rhs)`
+                r.get().map(|r| {
+                    let e =
+                        crate::data::vocab::expr3::mk_and(r.fst().clone(), r.snd().fst().clone());
+                    Prod::new(e, r.snd().snd().clone())
+                })
+            }
+        };
+        Ok(lean_types::Option::from_option(r).into_obj())
+    };
+    call_with(chk, e, None, run, |chk, mctx, names, o| {
+        match <lean_types::Option<Prod<Expr, Expr>> as Value>::cast_ref(o).get() {
+            None => Some(None),
+            Some(p) => {
+                let e = decode_term(chk, mctx, names, p.fst())?;
+                Some(Some((e, decode_term(chk, mctx, names, p.snd())?)))
+            }
         }
     })
 }
@@ -1091,8 +1136,8 @@ struct HandedOver {
 }
 
 impl HandedOver {
-    /// The binders' declarations are taken as they stand or `filled` ([`super::super::lean_context`]). `None` where `e`,
-    /// `parent` or one of those can't go over like that.
+    /// The binders' declarations and the metavariables' are taken as they stand or `filled`
+    /// ([`super::super::lean_context`]). `None` where `e`, `parent` or one of those can't go over like that.
     fn of(
         chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         re: &Reentry,
@@ -1105,11 +1150,11 @@ impl HandedOver {
         let mut locals = Locals::of(chk, re, filled)?;
         let mut context = std::mem::take(&mut locals.handed);
         context.extend(parent);
-        let news = News::of(chk, mctx, e, &context);
+        let news = News::of(chk, mctx, e, &context, filled);
         context.extend(new_lemmas);
         context.extend(news.terms(chk));
-        let exports = exports_of(chk, &mut locals, e, &context)?;
-        let level_exports = level_exports_of(chk, mctx, e, &context, &exports)?;
+        let exports = exports_of(chk, &mut locals, e, &context, filled)?;
+        let level_exports = level_exports_of(chk, mctx, e, &context, &exports, filled)?;
         let told = news.told(chk, &mut locals, mctx, &exports, &level_exports)?;
         let memo = &mut locals.memo;
         let new_lemmas = new_lemmas.iter().map(|&x| encode(chk, x, memo));
@@ -1131,9 +1176,9 @@ impl HandedOver {
 /// What the engine knows and Lean's state doesn't, beside the terms that a call hands over: code of Lean's finds it there in
 /// Lean's own run.
 struct News {
-    /// The values of metavariables, and whether the call's terms name it. Lean's context declares the others, the question's
-    /// and those handed over in an earlier call: that code meets them by way of a type it keeps, of another metavariable's
-    /// or a hypothesis's.
+    /// The values of metavariables, and whether the call's terms lead to it, by a type or a value. The others are Lean's own,
+    /// the question's and those handed over in an earlier call, and what their values lead to: that code meets them by way
+    /// of a type it keeps, of another metavariable's or a hypothesis's.
     exprs: Vec<(lean_types::lean::expr::MVarId, ExprId, bool)>,
     levels: Vec<(lean_types::lean::level::LevelMVarId, LevelId, bool)>,
     /// The universe constraints that wait at this depth. The end of a tactic, a discharger's for one, solves what waits, or
@@ -1147,26 +1192,69 @@ impl News {
         mctx: &lean_types::lean::metavar_context::MetavarContext,
         e: ExprId,
         context: &[ExprId],
+        filled: bool,
     ) -> News {
         use lean_types::lean::metavar_context::MetavarContextApi as _;
-        use slean_meta_arena::inst_shown;
+        use slean_meta_arena::{ArenaCtx as _, inst_shown};
         let assigned = chk.ctx.arena.engine_assigned().to_vec();
         let assigned_levels = chk.ctx.arena.engine_assigned_levels().to_vec();
-        let any = !(assigned.is_empty() && assigned_levels.is_empty());
-        let (mut named, mut named_levels) = (Vec::new(), Vec::new());
-        for &x in [e].iter().chain(context).filter(|_| any) {
+        let waiting = chk.ctx.arena.engine_postponed().to_vec().into_iter();
+        let waiting: Vec<_> = waiting
+            .map(|p| {
+                let sides = p.ctx.map(|(l, r)| (inst_shown(chk, l), inst_shown(chk, r)));
+                (p.lhs, p.rhs, sides)
+            })
+            .collect();
+        let lean_has = |chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, m: ExprId| {
+            let TExprView::MVar(n) = chk.st.expr_view(m) else {
+                return false;
+            };
+            let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
+            crate::meta::meta_basic::mctx_find_decl(mctx, &id).is_some()
+        };
+        // All that goes over, and whether the call's terms (`e` and `context`) lead there: they, what waits, the values told,
+        // and the types of the metavariables that all this names ([`type_told`]).
+        let mut todo: Vec<(ExprId, bool)> = Vec::new();
+        if !(assigned.is_empty() && assigned_levels.is_empty()) {
+            let mine = assigned.iter().filter(|&&m| lean_has(chk, m));
+            todo.extend(mine.map(|&m| (m, false)));
+            for &(l, r, sides) in &waiting {
+                todo.extend([l, r].map(|l| (chk.st.mk_sort(l), false)));
+                todo.extend(sides.iter().flat_map(|&(l, r)| [(l, false), (r, false)]));
+            }
+            todo.extend([e].iter().chain(context).map(|&x| (x, true)));
+        }
+        let mut named: FxHashMap<ExprId, bool> = FxHashMap::default();
+        let mut named_levels: FxHashMap<NameId, bool> = FxHashMap::default();
+        while let Some((x, of_call)) = todo.pop() {
+            let mut new = Vec::new();
             mvars_all(
                 chk,
                 x,
                 |_, m| {
-                    named.push(m);
+                    if named.get(&m).is_none_or(|&was| of_call && !was) {
+                        named.insert(m, of_call);
+                        new.push(m);
+                    }
                     true
                 },
                 |_, n| {
-                    named_levels.push(n);
+                    *named_levels.entry(n).or_default() |= of_call;
                     true
                 },
             );
+            for m in new {
+                if assigned.contains(&m)
+                    && let Some(v) = chk.ctx.arena.value(m)
+                {
+                    todo.push((inst_shown(chk, v), of_call));
+                }
+                if !chk.ctx.mvar_ids.iter().any(|(t, _)| *t == m)
+                    && let Some(ty) = chk.ctx.mctx().decl(m).map(|d| d.ty)
+                {
+                    todo.push((type_told(chk, ty, filled), of_call));
+                }
+            }
         }
         let (mut exprs, mut levels) = (Vec::new(), Vec::new());
         for m in assigned {
@@ -1175,13 +1263,14 @@ impl News {
                 continue;
             };
             let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
-            let is_named = named.contains(&m);
-            let lacks = (is_named || crate::meta::meta_basic::mctx_find_decl(mctx, &id).is_some())
-                && crate::meta::imports::metavar_context_get_expr_assignment_core_q(mctx, &id)
-                    .get()
-                    .is_none();
+            let Some(&of_call) = named.get(&m) else {
+                continue;
+            };
+            let lacks = crate::meta::imports::metavar_context_get_expr_assignment_core_q(mctx, &id)
+                .get()
+                .is_none();
             if lacks && !exprs.iter().any(|x: &(_, _, bool)| x.0 == id) {
-                exprs.push((id, inst_shown(chk, v), is_named));
+                exprs.push((id, inst_shown(chk, v), of_call));
             }
         }
         for l in assigned_levels {
@@ -1191,20 +1280,16 @@ impl News {
                 continue;
             };
             let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
-            let is_named = named_levels.contains(&n);
-            if (is_named || mctx.l_decls().find(&id).is_some())
+            let of_call = named_levels.get(&n).copied();
+            if (of_call.is_some() || mctx.l_decls().find(&id).is_some())
                 && mctx.l_assignment().find(&id).is_none()
             {
-                levels.push((id, slean_meta_arena::inst_level(chk, v), is_named));
+                let v = slean_meta_arena::inst_level(chk, v);
+                levels.push((id, v, of_call.unwrap_or(false)));
             }
         }
-        let waiting = chk.ctx.arena.engine_postponed().to_vec().into_iter();
-        let waiting = waiting.map(|p| {
-            let sides = p.ctx.map(|(l, r)| (inst_shown(chk, l), inst_shown(chk, r)));
-            (p.lhs, p.rhs, sides)
-        });
         News {
-            waiting: waiting.collect(),
+            waiting,
             exprs,
             levels,
         }
@@ -1484,6 +1569,20 @@ struct Export {
     of_term: bool,
 }
 
+/// The type `ty` of a metavariable that is declared to Lean with a call: as it stands, as in Lean's own run, where
+/// `inferType ?a` is the `?α` it was made with, whatever that is by now. (`norm_num` writes a number otherwise there than
+/// at the type `Nat`.) Or `filled` in, as the call's terms are.
+fn type_told(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    ty: ExprId,
+    filled: bool,
+) -> ExprId {
+    if filled {
+        return slean_meta_arena::inst_shown(chk, ty);
+    }
+    ty
+}
+
 /// The metavariables of `e` and of `context` (what else the call hands over: the binders' types and values, `parent?`)
 /// that the engine made, and those their types name, in the order the engine made them (each type names only earlier
 /// ones), as Lean would have them had Meta's run made them ([`export`]). `None` where one that `e` names cannot be. One
@@ -1494,6 +1593,7 @@ fn exports_of(
     locals: &mut Locals,
     e: ExprId,
     context: &[ExprId],
+    filled: bool,
 ) -> Option<Vec<Export>> {
     use lean_types::lean::expr::ExprView as V;
     use slean_meta_arena::ArenaCtx as _;
@@ -1527,7 +1627,7 @@ fn exports_of(
                     }
                     continue;
                 };
-                let ty = slean_meta_arena::inst_shown(chk, d.ty);
+                let ty = type_told(chk, d.ty, filled);
                 todo.push(ty);
                 found.push((m, d, ty, of_term));
             }
@@ -1588,7 +1688,7 @@ fn exports_of(
     Some(out)
 }
 
-/// The metavariable `m`, declared `d`, its type `ty` instantiated: at its local context (the call's, `fvars`, less the
+/// The metavariable `m`, declared `d`, its type `ty` ([`type_told`]): at its local context (the call's, `fvars`, less the
 /// variables it lacks) and its depth (an outer theorem's is read-only to the call), its type encoded, its name the
 /// engine's (Meta's generator's), and with its delayed assignment. `None` where it was made under a binder the call is no
 /// longer under, or waits for a goal that Lean does not have.
@@ -1687,6 +1787,7 @@ fn level_exports_of(
     e: ExprId,
     context: &[ExprId],
     exports: &[Export],
+    filled: bool,
 ) -> Option<Vec<(lean_types::lean::level::LevelMVarId, u32)>> {
     use lean_types::lean::metavar_context::MetavarContextApi as _;
     use slean_meta_arena::ArenaCtx as _;
@@ -1694,7 +1795,7 @@ fn level_exports_of(
     terms.extend(context.iter().map(|&x| (x, false)));
     for x in exports {
         let ty = chk.ctx.mctx().decl(x.term)?.ty;
-        terms.push((slean_meta_arena::inst_shown(chk, ty), x.of_term));
+        terms.push((type_told(chk, ty, filled), x.of_term));
     }
     let mut lacking: FxHashMap<NameId, bool> = FxHashMap::default();
     for (t, of_term) in terms {

@@ -177,7 +177,9 @@ fn verdicts(
                 let holding = Loading::new(slean_kernel::NoLoader);
                 let mut w = Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
                 w.set_stack_room(64 << 20);
-                let want = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+                let want = w
+                    .check(&ex.decls, k)
+                    .map_err(|e| (e.failure(), e.to_string()));
                 let mut env = Env::new();
                 for c in own {
                     env.add(c, k as u32);
@@ -197,7 +199,9 @@ fn verdicts(
                     &loading,
                 );
                 w.set_stack_room(64 << 20);
-                let got = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+                let got = w
+                    .check(&ex.decls, k)
+                    .map_err(|e| (e.failure(), e.to_string()));
                 let asked = loading.loader().asked.borrow().clone();
                 let values = loading.loader().values.borrow().clone();
                 out.push((want, got, asked, values));
@@ -239,7 +243,7 @@ fn a_constant_the_loader_lacks_is_unknown_and_one_it_cannot_load_declines() {
         assert_eq!(want, Ok(()));
         let (failure, msg) = got.expect_err("And is unknown");
         assert_eq!(failure, Failure::Reject, "{msg}");
-        assert!(msg.contains("unknown constant"), "{msg}");
+        assert_eq!(msg, "unknownConstant");
     }
     for (want, got, _, _) in verdicts(AND, None, Some("And"), false, false) {
         assert_eq!(want, Ok(()));
@@ -285,7 +289,9 @@ fn unsafe_check(lazy: bool) -> (Verdict, Verdict, usize) {
             let holding = Loading::new(slean_kernel::NoLoader);
             let mut w = Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
             w.set_stack_room(64 << 20);
-            let want = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+            let want = w
+                .check(&ex.decls, k)
+                .map_err(|e| (e.failure(), e.to_string()));
             let ExportDecl::Constant(c) = &ex.decls[k] else {
                 unreachable!()
             };
@@ -306,7 +312,9 @@ fn unsafe_check(lazy: bool) -> (Verdict, Verdict, usize) {
                 &loading,
             );
             w.set_stack_room(64 << 20);
-            let got = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+            let got = w
+                .check(&ex.decls, k)
+                .map_err(|e| (e.failure(), e.to_string()));
             (want, got, loading.loader().values.borrow().len())
         })
         .expect("spawn")
@@ -333,7 +341,10 @@ fn a_held_inductive_brings_its_constructors_from_the_loader() {
             let holding = Loading::new(slean_kernel::NoLoader);
             let mut w = Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
             w.set_stack_room(64 << 20);
-            let want = w.add_quot().map(|_| ()).map_err(|e| (e.failure, e.msg));
+            let want = w
+                .add_quot()
+                .map(|_| ())
+                .map_err(|e| (e.failure(), e.to_string()));
             let mut env = Env::new();
             env.add(eq, 0);
             let loading = Loading::new(Copying {
@@ -351,7 +362,10 @@ fn a_held_inductive_brings_its_constructors_from_the_loader() {
                 &loading,
             );
             w.set_stack_room(64 << 20);
-            let got = w.add_quot().map(|_| ()).map_err(|e| (e.failure, e.msg));
+            let got = w
+                .add_quot()
+                .map(|_| ())
+                .map_err(|e| (e.failure(), e.to_string()));
             (want, got)
         })
         .expect("spawn")
@@ -454,7 +468,7 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
                     }
                     out
                 })
-                .map_err(|e| (e.failure, e.msg));
+                .map_err(|e| (e.failure(), e.to_string()));
             (r, calls)
         })
         .expect("spawn")
@@ -569,7 +583,8 @@ fn a_value_the_loader_cannot_serve_declines() {
                 &loading,
             );
             w.set_stack_room(64 << 20);
-            w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg))
+            w.check(&ex.decls, k)
+                .map_err(|e| (e.failure(), e.to_string()))
         })
         .expect("spawn")
         .join()
@@ -606,7 +621,9 @@ fn a_worker_loads_values_when_it_unfolds() {
                     let mut w =
                         Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
                     w.set_stack_room(64 << 20);
-                    let want = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+                    let want = w
+                        .check(&ex.decls, k)
+                        .map_err(|e| (e.failure(), e.to_string()));
                     let mut env = Env::new();
                     env.add(c.clone(), k as u32);
                     let loading = Loading::new(Copying {
@@ -624,7 +641,9 @@ fn a_worker_loads_values_when_it_unfolds() {
                         &loading,
                     );
                     w.set_stack_room(64 << 20);
-                    let got = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
+                    let got = w
+                        .check(&ex.decls, k)
+                        .map_err(|e| (e.failure(), e.to_string()));
                     values += loading.loader().values.borrow().len();
                     out.push((want, got));
                 }
@@ -749,8 +768,8 @@ fn a_worker_adds_an_inductive_block_its_evaluation_based_checker_decides() {
                 let got = w.add_inductive_decoded(|l| and_block(l, &ex, k, break_ctor));
                 if break_ctor {
                     let got = got.expect_err("rejected");
-                    assert_eq!(got.failure, Failure::Reject);
-                    assert!(got.detail.is_some(), "Lean's exception: {}", got.msg);
+                    assert_eq!(got.failure(), Failure::Reject);
+                    assert!(got.held().is_some(), "Lean's exception: {got}");
                 } else {
                     let got = got.expect("accepted");
                     let st = w.block_terms();
@@ -874,7 +893,6 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                         all: vec![n_idx_ty],
                     }),
                 ];
-                drop(b);
                 let frozen = store.freeze();
                 let mut env = Env::new();
                 for c in base_decls {
@@ -1041,7 +1059,6 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                         is_unsafe: false,
                     }),
                 ];
-                drop(bb);
                 let frozen_box = store_box.freeze();
                 let mut env_box = Env::new();
                 for c in box_env_decls {
@@ -1397,7 +1414,6 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
             (label, decl)
         })
         .collect();
-    drop(b);
     let frozen = store.freeze();
     let env = Env::new();
     let loading = Loading::new(MapLoader(map));

@@ -26,6 +26,7 @@ use crate::grind::handles::{
 };
 use crate::grind::meta_calls::mk_eq_refl;
 use crate::m;
+use crate::meta::inst_testers;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::{Expr as LinExpr, Poly, PolyView};
@@ -581,7 +582,7 @@ fn mul_go(g: &mut GoalM<'_>, e: &Expr, st: &mut MulState) -> Res<()> {
     let Some([_, _, _, i, a, b]) = app_of(&head, &args, HMUL.get(), 6) else {
         return mul_go_var(g, e, st);
     };
-    if crate::meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(g), i.clone())? {
+    if inst_testers::is_inst(meta(g), &inst_testers::int::HMUL, i) {
         mul_go(g, a, st)?;
         mul_go(g, b, st)
     } else {
@@ -599,9 +600,9 @@ fn propagate_nonlinear_div_mod(g: &mut GoalM<'_>, x: &Nat, div: bool) -> Res<boo
         return Ok(false);
     };
     let ok = if div {
-        crate::meta::inst_testers::exports::int_s_is_inst_h_div_int(meta(g), i.clone())?
+        inst_testers::is_inst(meta(g), &inst_testers::int::HDIV, i)
     } else {
-        crate::meta::inst_testers::exports::int_s_is_inst_h_mod_int(meta(g), i.clone())?
+        inst_testers::is_inst(meta(g), &inst_testers::int::HMOD, i)
     };
     if !ok {
         return Ok(false);
@@ -678,7 +679,7 @@ fn propagate_nonlinear_pow(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
     let Some([_, _, _, i, a, b]) = app_of(&head, &args, HPOW.get(), 6) else {
         return Ok(false);
     };
-    if !crate::meta::inst_testers::exports::int_s_is_inst_h_pow_int(meta(g), i.clone())? {
+    if !inst_testers::is_inst(meta(g), &inst_testers::int::HPOW, i) {
         return Ok(false);
     }
     let (ka, ca) = if let Some(ka) =
@@ -1506,9 +1507,9 @@ fn propagate_div_mod(g: &mut GoalM<'_>, e: &Expr, div: bool) -> Res<()> {
         return Ok(());
     };
     let ok = if div {
-        crate::meta::inst_testers::exports::int_s_is_inst_h_div_int(meta(g), inst.clone())?
+        inst_testers::is_inst(meta(g), &inst_testers::int::HDIV, inst)
     } else {
-        crate::meta::inst_testers::exports::int_s_is_inst_h_mod_int(meta(g), inst.clone())?
+        inst_testers::is_inst(meta(g), &inst_testers::int::HMOD, inst)
     };
     if ok {
         match crate::meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?
@@ -1551,7 +1552,7 @@ fn propagate_nat_sub(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     let Some([_, _, _, inst, a, b]) = app_of(&head, &args, HSUB.get(), 6) else {
         return Ok(());
     };
-    if !crate::meta::inst_testers::exports::nat_s_is_inst_h_sub_nat(meta(g), inst.clone())? {
+    if !inst_testers::is_inst(meta(g), &inst_testers::nat::HSUB, inst) {
         return Ok(());
     }
     mk_nat_var(g, a.clone())?;

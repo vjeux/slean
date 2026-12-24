@@ -278,14 +278,27 @@ mod unix_imp {
 
     /// `uv_os_tmpdir`: `$TMPDIR`, `$TMP`, `$TEMP`, `$TEMPDIR`, else `/tmp`, without a trailing slash.
     pub fn tmpdir() -> Vec<u8> {
-        let mut v = [c"TMPDIR", c"TMP", c"TEMP", c"TEMPDIR"]
-            .iter()
-            .find_map(|n| getenv(n).ok())
-            .unwrap_or_else(|| b"/tmp".to_vec());
+        let mut v = tmpdir_variable();
         if v.len() > 1 && v.last() == Some(&b'/') {
             v.pop();
         }
         v
+    }
+
+    /// [`tmpdir`] as its variable has it.
+    fn tmpdir_variable() -> Vec<u8> {
+        [c"TMPDIR", c"TMP", c"TEMP", c"TEMPDIR"]
+            .iter()
+            .find_map(|n| getenv(n).ok())
+            .unwrap_or_else(|| b"/tmp".to_vec())
+    }
+
+    /// [`tmpdir`] into a buffer of `size` bytes, which is too small for its variable and the NUL after it, or isn't.
+    pub fn tmpdir_within(size: usize) -> Result<Vec<u8>, c_int> {
+        match tmpdir_variable().len() < size {
+            true => Ok(tmpdir()),
+            false => Err(crate::uv::UV_ENOBUFS),
+        }
     }
 
     pub fn gethostname() -> Result<Vec<u8>, c_int> {

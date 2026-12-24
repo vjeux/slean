@@ -63,6 +63,13 @@ def bothN (h : Both) : Nat := Both.rec (motive := fun _ => Nat) (fun _ _ => 5) h
 def conjN (h : PN 0 ∧ PN 1) : Nat := And.rec (motive := fun _ => Nat) (fun _ _ => 5) h
 def sN (s : S) : Nat := S.rec (motive := fun _ => Nat) (fun _ b => b) s
 def trueN (h : True) : Nat := True.rec (motive := fun _ => Nat) 5 h
+axiom pick : ∀ n, PN n → PN 7
+/-- Of any Boolean, for a proof whose type is not reduced yet. -/
+axiom holdsOf : ∀ b : Bool, b = true
+/-- `x`, `n` steps away; a definition made of it; and one that a projection leads to. -/
+def long (n x : Nat) : Nat := Nat.rec (motive := fun _ => Nat → Nat) (fun x => x) (fun _ ih x => ih x) n x
+def longer (n : Nat) : Nat := long n 0
+def longs (n : Nat) : S := ⟨long n 0, 1⟩
 
 /-! Universe levels. -/
 def pax'.{u} (n : Nat) : (fun (_ : Type u) => Nat) PUnit.{u+1} := n
@@ -121,7 +128,7 @@ def proof : M Expr := choose [pv, pv, mkConst ``Q, mkConst ``Q, mkConst ``ax]
 /-- What a case asks: whether a declaration is accepted, what the kernel says of two terms, or whether
 declarations are, one after the other, in an environment that holds nothing else. -/
 inductive Asked where
-  | decl : Declaration → Asked
+  | decl (d : Declaration) (within : Option Nat := none) : Asked
   | terms : Expr → Expr → Asked
   | alone : List Declaration → Asked
 
@@ -228,6 +235,48 @@ def majors : M Asked := do
     | 6 => pure (c1 ``trueN (← choose [mkConst ``True.intro, mkApp3 (mkConst ``And.left) (mkConst ``True) (pn 0) (mkConst `trueAnd)]), lit 5)
     | _ => pure (c1 ``conjN (← choose [mkConst ``conj, two, mkConst ``conj']), c1 ``bothN (← choose [mkConst ``both, bothI, mkConst ``both']))
   return forEvery [(eqn l r, mkApp2 (mkConst ``Eq.refl [1]) nat (← choose [l, l, r]))]
+
+/-- What proofs reduce to, which only the reduced term says, since two proofs of one proposition are equal before either
+is reduced: a recursor that makes proofs alone stays as it is on a proof that is no constructor, and a theorem unfolds. -/
+def reducedProofs : M Asked := do
+  let mot := mkLambda `h .default (mkApp2 (mkConst ``Exists [1]) nat (mkConst ``PN)) (c1 ``PN (lit 7))
+  let one : M Expr := do
+    let made := mkApp4 (mkConst ``Exists.intro [1]) nat (mkConst ``PN) (lit 2) (c1 ``hp (lit 2))
+    if ← oneIn 3 then return mkConst (← choose [``conj', ``both'])
+    return mkApp5 (mkConst ``Exists.rec [1]) nat (mkConst ``PN) mot (mkConst ``pick) (← choose [mkConst ``some', mkConst ``some', made])
+  return .terms (← one) (← one)
+
+/-- Two terms that the kernel's order of comparing them finds equal at once, or never: any other order counts down from
+2^40. Under a variable that no value needs. -/
+def orders : M Asked := do
+  let a ← choose [2 ^ 40, 3 * 2 ^ 40, 2 ^ 50 + 6]
+  let b ← choose [2 ^ 39, 2 ^ 41, 3 * 2 ^ 38 + 2]
+  let slip := if ← oneIn 6 then 1 else 0
+  let under (n : Nat) := c2 ``second (c1 ``g1 pv) (lit n)
+  let refl (t x : Expr) := mkApp2 (mkConst ``Eq.refl [1]) t x
+  let isTrue (b : Expr) := mkApp3 (mkConst ``Eq [1]) (mkConst ``Bool) b (mkConst ``Bool.true)
+  let ops : List (Name × (Nat → Nat → Nat)) := [(``Nat.sub, (· - ·)), (``Nat.add, (· + ·)), (``Nat.mul, (· * ·)), (``Nat.gcd, Nat.gcd), (``Nat.div, (· / ·)), (``Nat.mod, (· % ·))]
+  let (op, f) := ops[← rnd ops.length]!
+  let second := if ← oneIn 2 then under b else lit b
+  let numbers := c2 op (under a) second
+  let v := lit (f a b + slip)
+  let eager (domain type value : Expr) := (domain, mkApp2 (mkConst ``eagerReduce [0]) type value)
+  let plain (x y : Expr) := (eqn x y, refl nat x)
+  let long (n x : Expr) := c2 ``long n x
+  let e ← match ← rnd 9 with
+    -- An argument `eagerReduce _ _`: numbers are computed whatever variables are there, and a Boolean too.
+    | 0 | 1 => pure (eager (eqn v numbers) (eqn v v) (refl nat v))
+    | 2 | 3 => let test := c2 (← choose [``Nat.ble, ``Nat.beq]) (under a) (lit (a + slip)); pure (eager (isTrue (mkConst ``Bool.true)) (isTrue test) (c1 ``holdsOf test))
+    -- Any other argument: with a variable there, they are not. (No `gcd`: Lean 4.36 never comes back from one.)
+    | 4 => if op == ``Nat.gcd then pure (plain (lit (a % b + slip)) (c2 ``Nat.mod (under a) second)) else pure (plain v numbers)
+    -- One definition on equal arguments; the definition that is made of the other one; a projection.
+    | 5 => pure (plain (long (lit a) (under 3)) (long (lit a) (lit (3 + slip))))
+    | 6 => let (x, y) := (c1 ``longer (lit a), long (lit a) (lit slip)); pure (if ← oneIn 2 then plain x y else plain y x)
+    | _ => let (x, y) := (.proj ``S 0 (c1 ``longs (lit a)), long (lit a) (lit slip)); pure (if ← oneIn 2 then plain x y else plain y x)
+  -- (In few heartbeats, for whatever never ends.)
+  match forEvery [e, (mkConst ``True, mkConst ``True.intro)] with
+  | .decl d _ => return .decl d (some 200000)
+  | asked => return asked
 
 /-- A field of every kind of value, by the name of every kind of type. -/
 def fields : M Asked := do
@@ -421,7 +470,7 @@ def natives : M Asked := do
     return forEvery [(mkApp3 (mkConst ``Eq [1]) t x y, refl t (← choose [x, y]))]
 
 def make : M (Nat × Asked) := do
-  let k ← rnd 26
+  let k ← rnd 29
   let c ← match k with
     | 0 | 1 | 2 | 3 | 4 | 5 | 6 => history
     | 7 | 8 => heads
@@ -433,6 +482,8 @@ def make : M (Nat × Asked) := do
     | 17 => expanded
     | 18 => quotients
     | 19 => natives
+    | 20 => reducedProofs
+    | 21 | 22 => orders
     | _ => inductives
   return (k, c)
 
@@ -504,8 +555,10 @@ run_meta do
     let (kind, asked) := (make.run { s := UInt64.ofNat (i * 2654435761 + 88172645463325252) }).1
     let t0 ← IO.monoMsNow
     match asked with
-    | .decl d =>
-      match env.addDeclCore 200000000 10000 d none with
+    | .decl d within =>
+      -- (The kernel counts from what the thread has used.)
+      let used ← IO.getNumHeartbeats
+      match env.addDeclCore ((within.map (used + ·)).getD 200000000).toUSize 10000 d none with
       | .error x => IO.println s!"{i}: {match x with | .deterministicTimeout | .deepRecursion => "limit" | _ => s!"reject {holds x}"}"
       | .ok e =>
         let names := match d with
@@ -540,13 +593,13 @@ run_meta do
           if let .inductDecl us np [t] _ := d then
             IO.println s!"  universes {us}, {np} parameters\n  {t.name} : {t.type}"
             for c in t.ctors do IO.println s!"    | {c.name} : {c.type}"
-      | .decl (.inductDecl us np ts uns) =>
+      | .decl (.inductDecl us np ts uns) _ =>
         IO.println s!"  universes {us}, {np} parameters, unsafe {uns}"
         for t in ts do
           IO.println s!"  {t.name} : {t.type}"
           for c in t.ctors do IO.println s!"    | {c.name} : {c.type}"
-      | .decl (.thmDecl v) => IO.println s!"  theorem : {v.type}\n    := {v.value}"
-      | .decl (.defnDecl v) => IO.println s!"  def : {v.type}\n    := {v.value}"
-      | .decl (.opaqueDecl v) => IO.println s!"  opaque : {v.type}\n    := {v.value}"
-      | .decl (.axiomDecl v) => IO.println s!"  axiom : {v.type}"
-      | .decl _ => pure ()
+      | .decl (.thmDecl v) _ => IO.println s!"  theorem : {v.type}\n    := {v.value}"
+      | .decl (.defnDecl v) _ => IO.println s!"  def : {v.type}\n    := {v.value}"
+      | .decl (.opaqueDecl v) _ => IO.println s!"  opaque : {v.type}\n    := {v.value}"
+      | .decl (.axiomDecl v) _ => IO.println s!"  axiom : {v.type}"
+      | .decl .. => pure ()

@@ -127,9 +127,12 @@ pub extern "C" fn lean_cadical_solver_add(s: Obj, lit: u32) -> Obj {
 }
 
 /// `Solver.clause (s : @& Solver) (lits : @& Array Int32) : BaseIO Unit`.
+///
+/// # Safety
+/// `lits` is a borrowed Lean `Array Int32`: its elements are boxed `UInt32`s.
 #[unsafe(no_mangle)]
-pub extern "C" fn lean_cadical_solver_clause(s: Obj, lits: Obj) -> Obj {
-    // SAFETY: a borrowed `Array Int32`: its elements are boxed `UInt32`s.
+pub unsafe extern "C" fn lean_cadical_solver_clause(s: Obj, lits: Obj) -> Obj {
+    // SAFETY: the caller's.
     let buf: Vec<i32> = unsafe { array_lits(lits) };
     with_solver(s, |p| ffi::clause6(p, &buf));
     unit()

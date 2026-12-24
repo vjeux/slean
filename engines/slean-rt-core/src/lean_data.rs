@@ -5,26 +5,6 @@
 // Arrays
 
 /// # Safety
-/// The runtime's allocator is set up. Returns a fresh array object of `capacity` slots, whose first
-/// `size` slots (`size <= capacity`) the caller fills before the array is read or released.
-#[inline(always)]
-pub unsafe fn lean_alloc_array(size: usize, capacity: usize) -> lean_obj_res {
-    unsafe {
-        let o = lean_alloc_object(lean_usize_add_checked(24, lean_usize_mul_checked(8, capacity)));
-        lean_set_st_header(o, LeanArray as u32, 0);
-        let a = lean_to_array(o);
-        (*a).m_size = size;
-        (*a).m_capacity = capacity;
-        o
-    }
-}
-/// # Safety
-/// `o` is a live array object.
-#[inline(always)]
-pub unsafe fn lean_array_size(o: b_lean_obj_arg) -> usize {
-    unsafe { (*lean_to_array(o)).m_size }
-}
-/// # Safety
 /// `o` is a live array object.
 #[inline(always)]
 pub unsafe fn lean_array_capacity(o: b_lean_obj_arg) -> usize {
@@ -41,13 +21,6 @@ pub unsafe fn lean_array_byte_size(o: *mut lean_object) -> usize {
 #[inline(always)]
 pub unsafe fn lean_array_data_byte_size(o: *mut lean_object) -> usize {
     unsafe { 24 + 8 * lean_array_size(o) }
-}
-/// # Safety
-/// `o` is a live array object; the pointer is valid while it lives (for writes, while it is
-/// exclusive).
-#[inline(always)]
-pub unsafe fn lean_array_cptr(o: *mut lean_object) -> *mut *mut lean_object {
-    unsafe { (&raw mut (*lean_to_array(o)).m_data) as *mut *mut lean_object }
 }
 /// # Safety
 /// `o` is a live array object and `i` is below its size; the result is borrowed from it.
@@ -458,22 +431,10 @@ pub fn lean_char_default_value() -> u32 {
     'A' as u32
 }
 /// # Safety
-/// `o` is a live string object; the pointer (`size` bytes, the last a NUL) is valid while it lives.
-#[inline(always)]
-pub unsafe fn lean_string_cstr(o: b_lean_obj_arg) -> *const u8 {
-    unsafe { (&raw const (*lean_to_string(o)).m_data) as *const u8 }
-}
-/// # Safety
 /// `o` is a live string object; writes need it exclusive and stay within its capacity.
 #[inline(always)]
 pub unsafe fn lean_string_wcstr(o: b_lean_obj_arg) -> *mut u8 {
     unsafe { (&raw mut (*lean_to_string(o)).m_data) as *mut u8 }
-}
-/// # Safety
-/// `o` is a live string object.
-#[inline(always)]
-pub unsafe fn lean_string_size(o: b_lean_obj_arg) -> usize {
-    unsafe { (*lean_to_string(o)).m_size }
 }
 /// # Safety
 /// `o` is a live string object.
@@ -486,14 +447,6 @@ pub unsafe fn lean_string_len(o: b_lean_obj_arg) -> usize {
 #[inline(always)]
 pub unsafe fn lean_string_data_byte_size(o: *mut lean_object) -> usize {
     unsafe { 32 + lean_string_size(o) }
-}
-/// The bytes of a string, without the terminating NUL.
-///
-/// # Safety
-/// `o` is a live string object that outlives `'a` and is not modified meanwhile.
-#[inline(always)]
-pub unsafe fn lean_string_bytes<'a>(o: b_lean_obj_arg) -> &'a [u8] {
-    unsafe { core::slice::from_raw_parts(lean_string_cstr(o), lean_string_size(o) - 1) }
 }
 /// # Safety
 /// `o` is a live string object.
@@ -736,18 +689,8 @@ pub unsafe fn lean_get_external_data(o: *mut lean_object) -> *mut c_void {
 // Natural numbers
 
 #[inline(always)]
-pub fn lean_usize_to_nat(n: usize) -> lean_obj_res {
-    // SAFETY: a fresh big number from a plain value (an allocation, no precondition).
-    if n <= LEAN_MAX_SMALL_NAT { lean_box(n) } else { unsafe { lean_big_usize_to_nat(n) } }
-}
-#[inline(always)]
 pub fn lean_unsigned_to_nat(n: u32) -> lean_obj_res {
     lean_usize_to_nat(n as usize)
-}
-#[inline(always)]
-pub fn lean_uint64_to_nat(n: u64) -> lean_obj_res {
-    // SAFETY: a fresh big number from a plain value (an allocation, no precondition).
-    if n <= LEAN_MAX_SMALL_NAT as u64 { lean_box(n as usize) } else { unsafe { lean_big_uint64_to_nat(n) } }
 }
 /// # Safety
 /// `a` is a live `Nat` (borrowed).
@@ -1069,16 +1012,6 @@ pub unsafe fn lean_int_dec_lt(a1: b_lean_obj_arg, a2: b_lean_obj_arg) -> u8 {
 // ---------------------------------------------------------------------------------------------
 // IO results, ST, names, misc
 
-#[inline(always)]
-pub fn lean_io_mk_world() -> lean_obj_res {
-    lean_box(0)
-}
-/// # Safety
-/// `r` is a live `IO` result object.
-#[inline(always)]
-pub unsafe fn lean_io_result_is_ok(r: b_lean_obj_arg) -> bool {
-    unsafe { lean_ptr_tag(r) == 0 }
-}
 /// # Safety
 /// `r` is a live `IO` result object.
 #[inline(always)]
@@ -1086,36 +1019,10 @@ pub unsafe fn lean_io_result_is_error(r: b_lean_obj_arg) -> bool {
     unsafe { lean_ptr_tag(r) == 1 }
 }
 /// # Safety
-/// `r` is a live `ok` `IO` result; the value is borrowed from it.
-#[inline(always)]
-pub unsafe fn lean_io_result_get_value(r: b_lean_obj_arg) -> b_lean_obj_res {
-    unsafe { lean_ctor_get(r, 0) }
-}
-/// # Safety
 /// `r` is a live `error` `IO` result; the error is borrowed from it.
 #[inline(always)]
 pub unsafe fn lean_io_result_get_error(r: b_lean_obj_arg) -> b_lean_obj_res {
     unsafe { lean_ctor_get(r, 0) }
-}
-/// # Safety
-/// The runtime's allocator is set up; `a` is owned, and the result takes it over.
-#[inline(always)]
-pub unsafe fn lean_io_result_mk_ok(a: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let r = lean_alloc_ctor(0, 1, 0);
-        lean_ctor_set(r, 0, a);
-        r
-    }
-}
-/// # Safety
-/// The runtime's allocator is set up; `e` is owned, and the result takes it over.
-#[inline(always)]
-pub unsafe fn lean_io_result_mk_error(e: lean_obj_arg) -> lean_obj_res {
-    unsafe {
-        let r = lean_alloc_ctor(1, 1, 0);
-        lean_ctor_set(r, 0, e);
-        r
-    }
 }
 /// # Safety
 /// `n` is a live `Name.str` or `Name.num` (two object fields, then the cached hash).
@@ -1222,11 +1129,11 @@ pub fn lean_version_get_is_release(_unit: lean_obj_arg) -> u8 {
 }
 #[inline(always)]
 pub fn lean_version_get_special_desc(_unit: lean_obj_arg) -> lean_obj_res {
-    crate::string::mk_string(LEAN_SPECIAL_VERSION_DESC)
+    mk_string(LEAN_SPECIAL_VERSION_DESC)
 }
 #[inline(always)]
 pub fn lean_system_platform_target(_unit: lean_obj_arg) -> lean_obj_res {
-    crate::string::mk_string(LEAN_PLATFORM_TARGET)
+    mk_string(LEAN_PLATFORM_TARGET)
 }
 #[inline(always)]
 pub fn lean_internal_is_stage0(_unit: lean_obj_arg) -> u8 {
@@ -1234,7 +1141,7 @@ pub fn lean_internal_is_stage0(_unit: lean_obj_arg) -> u8 {
 }
 #[inline(always)]
 pub fn lean_manual_get_root(_unit: lean_obj_arg) -> lean_obj_res {
-    crate::string::mk_string(LEAN_MANUAL_ROOT)
+    mk_string(LEAN_MANUAL_ROOT)
 }
 
 macro_rules! once_fn {

@@ -28,7 +28,7 @@ use slean_term::*;
 use super::Vk;
 use super::value::*;
 use crate::builtins::Builtins;
-use crate::error::R;
+use crate::error::{KernelError, Limit, R};
 
 /// Steps the check of one operation may take.
 const BUDGET: u64 = 1 << 18;
@@ -194,7 +194,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.eager = eager;
         match r {
             Ok(Some(ok)) => Some(ok),
-            Err(e) if [super::CANCELLED, super::OUT_OF_MEMORY].contains(&&*e.msg) => None,
+            Err(e) if matches!(*e, KernelError::Stopped(Limit::Cancelled | Limit::Memory)) => None,
             Err(_) if self.stopped().is_some() || self.heavy_put_off.is_some() => None,
             Ok(None) | Err(_) => Some(false),
         }

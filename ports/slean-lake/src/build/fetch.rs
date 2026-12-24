@@ -18,6 +18,7 @@ use crate::build::job_m::Store;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
+use lean_types::containers::ListApi as _;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Name, NameApi};
 use std::cmp::Ordering;
@@ -59,7 +60,6 @@ pub fn build_info_key_port(info: Obj) -> Obj {
 #[lean_obj::lean_export("Lake.buildCycleError")]
 pub fn build_cycle_error(cycle: Obj) -> LString {
     let cycle = lean_types::List::<Obj>::from_obj(cycle);
-    use lean_types::containers::ListApi;
     let lines: Vec<String> = cycle
         .iter()
         .map(|k| {
@@ -164,6 +164,16 @@ fn key_cmp(a: &Obj, b: &Obj) -> Ordering {
     crate::build::key::quick_cmp_ord(a, b)
 }
 
+/// The keys on the call stack `stack`, the last one first.
+fn keys_of(stack: &Obj) -> &lean_types::List<Obj> {
+    lean_types::List::<Obj>::cast_ref(stack)
+}
+
+/// What [`CREATING`] knows the job of `key` in `store` by.
+fn created_as(store: &Store, key: &Obj) -> (usize, u64) {
+    (store.as_obj().addr(), crate::build::key::hash_port(key))
+}
+
 /// The keys whose jobs fetches are creating, by the address of their build store and the key's
 /// hash (spec 031 FR121: no key written out for each fetch; keys of one hash wait for each other's
 /// creations, each still finding its own job).
@@ -176,15 +186,25 @@ static CREATING: crate::build::creating::Creating<(usize, u64)> =
 /// (`BuildStoreRef.storeAndReturn`). A fetch of a key another fetch is creating waits for that
 /// job, then takes it from the store (spec 031 FR103): Lake looks the key up, then creates and
 /// stores the job, and two fetches between the two built the target twice, at once (Arklib's
-/// plugin's shared library, linked three times over itself while a module loaded it).
-fn fetch_or_create(key: Obj, create: impl FnOnce(Obj) -> Obj, store: &Store, log: Obj) -> Obj {
+/// plugin's shared library, linked three times over itself while a module loaded it). `stack` is the call stack with the
+/// key on it: a fetch that the job being created waits for doesn't wait, but creates the job too, as Lake does, which
+/// finds the cycle.
+fn fetch_or_create(
+    key: Obj,
+    create: impl FnOnce(Obj) -> Obj,
+    stack: &Obj,
+    store: &Store,
+    log: Obj,
+) -> Obj {
     use crate::build::creating::Got;
-    let me = (store.as_obj().addr(), crate::build::key::hash_port(&key));
+    let me = created_as(store, &key);
+    let by = keys_of(stack).iter().nth(1).map(|k| created_as(store, k));
     let log = std::cell::Cell::new(Some(log));
     // The job `storeAndReturn` returned: the created one, or a racing create's.
     let stored = std::cell::Cell::new(None);
     let got = CREATING.find_or_create(
         me,
+        by.as_ref(),
         || crate::build::store::fetch_q(&key, store),
         || create(log.take().expect("the log")),
         |res| {
@@ -235,7 +255,7 @@ pub fn fetch_or_create_prime(
             Obj::boxed(0),
         ])
     };
-    fetch_or_create(key, run, store, log)
+    fetch_or_create(key, run, stack, store, log)
 }
 
 /// `recBuildWithIndex info`: a target's declaration (an opaque target's fetch function,
@@ -289,6 +309,7 @@ pub fn rec_build_with_index(
                     let act = Closure::from_obj(fetch_fn).into_apply1(p.clone());
                     run(&act, log)
                 },
+                stack,
                 store,
                 log,
             )
@@ -331,7 +352,7 @@ pub fn rec_build_with_index(
         let memoize = config.ctor().expect("a FacetConfig").u8(1) != 0;
         if memoize {
             let key = Obj::new_ctor(4, [target, facet.into_obj()], 0).finish();
-            fetch_or_create(key, |log| run(&act, log), store, log)
+            fetch_or_create(key, |log| run(&act, log), stack, store, log)
         } else {
             run(&act, log)
         }
@@ -353,7 +374,7 @@ pub fn rec_fetch_with_index(
     log: Obj,
 ) -> Obj {
     let key = build_info_key(&info);
-    fetch_acyclic(key, stack, log, |recurse, stack, log| {
+    fetch_acyclic(key, stack, store, log, |recurse, stack, log| {
         rec_build_with_index(info, recurse, pkg, stack, store, ctx, log)
     })
 }
@@ -381,8 +402,8 @@ pub(crate) fn fetch_beside(
             Name::str(n, LString::new(s))
         });
     let key = Obj::new_ctor(4, [c.field(0).clone(), facet.into_obj()], 0).finish();
-    fetch_acyclic(key.clone(), stack, log, |recurse, stack, log| {
-        fetch_or_create(key, |log| create(recurse, stack, log), store, log)
+    fetch_acyclic(key.clone(), stack, store, log, |recurse, stack, log| {
+        fetch_or_create(key, |log| create(recurse, stack, log), stack, store, log)
     })
 }
 
@@ -402,15 +423,19 @@ fn shown(key: Obj) -> Obj {
     key
 }
 
-/// `recFetchAcyclic`: `build` run with `key` on the call stack, unless it is there already.
+/// `recFetchAcyclic`: `build` run with `key` on the call stack, unless it is there already. The target whose making
+/// asks, the last on the stack, is noted to need this one ([`fetch_or_create`]).
 fn fetch_acyclic(
     key: Obj,
     stack: &Obj,
+    store: &Store,
     log: Obj,
     build: impl FnOnce(Obj, &Obj, Obj) -> Obj,
 ) -> Obj {
-    use lean_types::containers::ListApi;
-    let parents = lean_types::List::<Obj>::cast_ref(stack);
+    let parents = keys_of(stack);
+    if let Some(by) = parents.iter().next() {
+        CREATING.asks(created_as(store, by), created_as(store, &key));
+    }
     let on_stack = parents.iter().any(|k| key_cmp(k, &key) == Ordering::Equal);
     if on_stack {
         let mut cycle = vec![key.clone()];

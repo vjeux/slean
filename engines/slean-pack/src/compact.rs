@@ -2562,7 +2562,6 @@ mod tests {
         let l2 = b.mk_let(x, s, big, inner, true);
         let proj = b.mk_proj(c, 1, l2);
         b.give_back();
-        drop(b);
         let f = store.freeze();
         let mut sections =
             crate::terms::sections(&f, f.counts(), &crate::tables::Most::PACK).unwrap();
@@ -2687,7 +2686,6 @@ mod tests {
         let k = b.mk_nat_small(7);
         let lit = b.mk_str_lit("world");
         b.give_back();
-        drop(b);
         let f = store.freeze();
         let sections = crate::terms::sections(&f, f.counts(), &crate::tables::Most::PACK).unwrap();
         let raw = write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;

@@ -54,8 +54,8 @@ fn check(text: &str, threads: usize) -> Result<(), slean_kernel::CheckError> {
 fn nbe_rejects_a_constructor_type_naming_its_own_constructor() {
     for threads in [1, 2, 4] {
         let err = check(NAMES_OWN_CTOR, threads).expect_err("the block must be rejected");
-        assert_eq!(err.error.failure, Failure::Reject, "{err}");
-        assert!(err.error.msg.contains("T.a"), "{err}");
+        assert_eq!(err.error.failure(), Failure::Reject, "{err}");
+        assert_eq!(err.to_string(), "T: unknownConstant");
         check(NAMES_A_FIELD, threads).expect("the valid block must be accepted");
     }
 }
@@ -71,7 +71,9 @@ fn a_nested_block_is_accepted_over_the_deferred_index() {
             defer_index: true,
             ..Default::default()
         };
-        let ex = slean_olean::ndjson::read_file_with(std::path::Path::new(NESTED), threads, opts)
+        let ex = slean_olean::ndjson::ExportFile::open(std::path::Path::new(NESTED))
+            .expect("the export's file")
+            .read(threads, opts)
             .expect("read the export");
         let check = CheckOptions {
             threads,
@@ -127,19 +129,39 @@ fn an_export_s_block_is_what_its_constructors_make() {
             block = block.replace(from, to);
         }
         let e = [1, 4].map(|n| check(&format!("{before}\n{block}\n"), n).expect_err("refused"));
-        assert_eq!(e[0].error.msg, e[1].error.msg);
-        (e[0].error.failure, e[0].error.msg.clone())
+        assert_eq!(e[0].error.to_string(), e[1].error.to_string());
+        (e[0].error.failure(), e[0].error.to_string())
     };
     let ctor = ("\"numFields\":2", "\"numFields\":1");
     let ctors = [("\"cidx\":0", "\"cidx\":2"), ("\"cidx\":1", "\"cidx\":3")];
     let rec = ("\"numMinors\":2", "\"numMinors\":3");
     let is_rec = ("\"isRec\":true", "\"isRec\":false");
     for (before, changes, msg) in [
-        (before, &[ctor][..], "Invalid constructor T.b"),
-        (before, &[rec, is_rec], "Invalid recursor T.rec"),
-        (before, &[rec, ctor], "Invalid constructor T.b"),
-        (before, &ctors, "Invalid constructor T.a"),
-        (&mk, &ctors, "Invalid constructor T.mk"),
+        (
+            before,
+            &[ctor][..],
+            "the export's constructor 'T.b' is not the one the kernel makes",
+        ),
+        (
+            before,
+            &[rec, is_rec],
+            "the export's recursor 'T.rec' is not the one the kernel makes",
+        ),
+        (
+            before,
+            &[rec, ctor],
+            "the export's constructor 'T.b' is not the one the kernel makes",
+        ),
+        (
+            before,
+            &ctors,
+            "the export's constructor 'T.a' is not the one the kernel makes",
+        ),
+        (
+            &mk,
+            &ctors,
+            "the export's constructor 'T.mk' is not the one the kernel makes",
+        ),
     ] {
         assert_eq!(says(before, changes), (Failure::Reject, msg.into()));
     }

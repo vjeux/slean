@@ -378,7 +378,6 @@ pub fn build_trace_mix(t1: Obj, t2: Obj) -> Obj {
     m.set(1, Obj::new_ctor(1, [t2, inputs], 0).finish());
     m.set(2, mtime);
     m.set_u64(0, hash);
-    drop(m);
     t
 }
 

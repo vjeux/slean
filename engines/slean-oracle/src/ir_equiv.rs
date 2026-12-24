@@ -23,8 +23,8 @@ use slean_ir::types::{
 };
 use std::collections::HashMap;
 
-/// `Ok` when the two modules' IR are the same up to DEC-9's renumbering; `Err` names the first
-/// difference.
+/// `Ok` when the two modules' IR are the same up to DEC-9's renumbering; `Err` says how they differ: the declarations that one
+/// has alone, and the others whose code differs.
 pub fn equivalent(reference: &ModuleIr, slean: &ModuleIr) -> Result<(), String> {
     if reference.is_module != slean.is_module
         || reference.init_decls != slean.init_decls
@@ -32,22 +32,54 @@ pub fn equivalent(reference: &ModuleIr, slean: &ModuleIr) -> Result<(), String> 
     {
         return Err("their headers differ".into());
     }
-    if reference.decls.len() != slean.decls.len() {
-        return Err(format!(
-            "{} declarations against {}",
-            reference.decls.len(),
-            slean.decls.len()
-        ));
+    let (xs, ys) = (&reference.decls, &slean.decls);
+    let is = |(a, b): (&Decl, &Decl)| a.name() == b.name() && (a == b || same(a, b));
+    if xs.len() == ys.len() && xs.iter().zip(ys).all(is) {
+        return Ok(());
     }
-    for (a, b) in reference.decls.iter().zip(&slean.decls) {
-        if a.name() != b.name() {
-            return Err(format!("declaration {} against {}", a.name(), b.name()));
+    Err(apart(xs, ys))
+}
+
+/// How the declarations `ys` differ from the reference's, `xs`, by name: those that one has alone, and the others whose code
+/// differs, eight of each at most.
+fn apart(xs: &[Decl], ys: &[Decl]) -> String {
+    let theirs: HashMap<_, &Decl> = xs.iter().map(|d| (d.name(), d)).collect();
+    let ours: HashMap<_, &Decl> = ys.iter().map(|d| (d.name(), d)).collect();
+    let names = |of: &[Decl], with: &dyn Fn(&&Decl) -> bool| {
+        let of = of.iter().filter(with).map(|d| d.name().to_string());
+        let mut names: Vec<String> = of.collect();
+        if names.len() > 8 {
+            let more = names.split_off(8).len();
+            names.push(format!("{more} more"));
         }
-        if a != b && !same(a, b) {
-            return Err(format!("declaration {}", a.name()));
-        }
+        names.join(", ")
+    };
+    let other = |d: &&Decl| {
+        theirs
+            .get(d.name())
+            .is_some_and(|x| *x != *d && !same(x, d))
+    };
+    let parts = [
+        (
+            "only in the reference",
+            names(xs, &|d| !ours.contains_key(d.name())),
+        ),
+        ("only here", names(ys, &|d| !theirs.contains_key(d.name()))),
+        ("other code", names(ys, &other)),
+    ];
+    let parts = parts.iter().filter(|(_, names)| !names.is_empty());
+    let mut why: Vec<String> = parts
+        .map(|(what, names)| format!("{what}: {names}"))
+        .collect();
+    if why.is_empty() {
+        why.push("the same ones in another order".into());
     }
-    Ok(())
+    format!(
+        "{} declarations against {}; {}",
+        xs.len(),
+        ys.len(),
+        why.join("; ")
+    )
 }
 
 /// Whether two declarations are the same (see the module doc).
@@ -604,6 +636,38 @@ mod tests {
         assert!(same(&a, &c));
     }
 
+    /// spec 040 FR88: how two modules' code differs is said whole: the functions that one has alone and those with other code.
+    #[test]
+    fn every_function_that_differs_is_named() {
+        let module = |decls: Vec<Decl>| ModuleIr {
+            decls,
+            ..ModuleIr::default()
+        };
+        let [one, two] = [1, 2].map(|x| f("f", vec![p(1), p(2)], ret(x)));
+        let [g, h] = ["g", "h"].map(|n| f(n, vec![p(1)], ret(1)));
+        let theirs = module(vec![one.clone(), g.clone(), h.clone()]);
+        assert_eq!(
+            equivalent(&theirs, &module(vec![one.clone(), g.clone(), h.clone()])),
+            Ok(())
+        );
+        for (ours, why) in [
+            (
+                vec![two, h.clone()],
+                "3 declarations against 2; only in the reference: g; other code: f",
+            ),
+            (
+                vec![one.clone(), g.clone(), h.clone(), f("i", vec![], ret(1))],
+                "3 declarations against 4; only here: i",
+            ),
+            (
+                vec![g, one, h],
+                "3 declarations against 3; the same ones in another order",
+            ),
+        ] {
+            assert_eq!(equivalent(&theirs, &module(ours)), Err(why.to_string()));
+        }
+    }
+
     /// A join point whose body only `dec`s its two object parameters, in one run (or `dec`s the
     /// first and runs `second` on the other), and never reads its `UInt8` parameter, declared as
     /// `declared`, its jump passing `jump`; the declaration's own parameters are x1, x2 (objects) and
@@ -857,7 +921,7 @@ mod tests {
                 )
             };
             let term = Terminal::Case {
-                tid: Name::from_dotted("Bool"),
+                tid: Name::from_dotted("Bool").into(),
                 x: 1,
                 x_ty: IrType::UInt8,
                 alts: vec![alt(0, yes), alt(1, no)],

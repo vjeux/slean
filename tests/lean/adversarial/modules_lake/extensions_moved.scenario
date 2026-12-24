@@ -1,0 +1,110 @@
+An environment extension's place in Lean's list of them says what it gets of the imported modules' entries, and an
+initializer can change the list: it puts its own before all others, or has it change places with the simp lemmas' or
+with that of the module before. Their importers still have what Lean's own extensions keep. Several modules import the
+same, or that and some more, one after the other in one build.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/One.lean
+import Lean
+open Lean
+/-- An extension that keeps names, the last one first. -/
+def names (name : Name) : IO (SimplePersistentEnvExtension Name (List Name)) :=
+  registerSimplePersistentEnvExtension {
+    name, addEntryFn := fun s n => n :: s, addImportedFn := fun ess => (ess.flatMap id).toList.reverse }
+initialize oneExt : SimplePersistentEnvExtension Name (List Name) ← names `one
+elab "put_one " n:ident : command => modifyEnv (oneExt.addEntry · n.getId)
+elab "show_one" : command => do logInfo m!"{oneExt.getState (← getEnv)}"
+--! files 2 Adv/Own#.lean
+import Adv.One
+put_one own#
+show_one
+--! file Adv/Swaps.lean
+import Adv.One
+open Lean
+initialize lateExt : SimplePersistentEnvExtension Name (List Name) ← do
+  let e ← names `late
+  persistentEnvExtensionsRef.modify fun all => all.swapIfInBounds (all.findIdx (·.name == `one)) (all.size - 1)
+  return e
+elab "put_late " n:ident : command => modifyEnv (lateExt.addEntry · n.getId)
+elab "show_late" : command => do logInfo m!"{lateExt.getState (← getEnv)}"
+--! files 2 Adv/Mixed#.lean
+import Adv.Own00
+import Adv.Own01
+import Adv.Swaps
+put_one mixed#
+put_late late#
+show_one
+show_late
+--! file Adv/Last.lean
+import Adv.Mixed00
+import Adv.Mixed01
+show_one
+show_late
+--! file Adv/Moves.lean
+import Adv.One
+open Lean
+def listed (n : Name) (put : Array (PersistentEnvExtension EnvExtensionEntry EnvExtensionEntry EnvExtensionState) →
+    Array (PersistentEnvExtension EnvExtensionEntry EnvExtensionEntry EnvExtensionState)) :
+    IO (SimplePersistentEnvExtension Name (List Name)) := do
+  let e ← names n
+  persistentEnvExtensionsRef.modify put
+  return e
+initialize movedExt : SimplePersistentEnvExtension Name (List Name) ←
+  listed `moved fun all => #[all.back!] ++ all.pop
+initialize swappedExt : SimplePersistentEnvExtension Name (List Name) ←
+  listed `swapped fun all => all.swapIfInBounds (all.findIdx (·.name == `Lean.Meta.simpExtension)) (all.size - 1)
+elab "show_moved" : command => do
+  logInfo m!"{movedExt.getState (← getEnv)} {swappedExt.getState (← getEnv)}"
+elab "put_moved " n:ident : command =>
+  modifyEnv fun env => swappedExt.addEntry (movedExt.addEntry env n.getId) n.getId
+/-- The extensions in their order, those at the ends with how many entries they have of the imported modules, and what
+the module's file will have. -/
+elab "show_order" : command => do
+  let env ← getEnv
+  let all ← persistentEnvExtensionsRef.get
+  let shown := fun (e : PersistentEnvExtension EnvExtensionEntry EnvExtensionEntry EnvExtensionState) =>
+    (e.name, (e.toEnvExtension.getState env).importedEntries.foldl (· + ·.size) 0)
+  logInfo m!"{all.size} extensions: {(all.take 2).map shown} … {(all.drop (all.size - 3)).map shown}, all: \
+    {hash (all.map shown)}; the file: {(← mkModuleData env).entries.map fun (n, es) => (n, es.size)}"
+--! file Adv/Moved.lean
+import Adv.Moves
+put_one one
+put_moved a
+put_moved b
+show_moved
+@[simp] theorem movedSimp (n : Nat) : n + 0 = n := rfl
+class HasIt (α : Type) where it : Nat
+instance : HasIt Nat := ⟨7⟩
+show_order
+--! files 3 Adv/First#.lean
+import Adv.Moved
+put_moved first#
+show_moved
+show_one
+example (n : Nat) : n + 0 = n := by simp only [movedSimp]
+example (n : Nat) : 0 + n = n ∧ (n + 0) * 1 = n := by simp
+run_cmd Lean.logInfo m!"{HasIt.it Nat}"
+show_order
+--! files 2 Adv/Second#.lean
+import Adv.First00
+import Adv.First01
+import Adv.First02
+put_moved second#
+show_moved
+example (n : Nat) : 0 + n = n ∧ (n + 0) * 1 = n := by simp
+show_order
+--! probe
+show_one
+show_late
+show_moved
+show_order
+--! step the first module puts its own before all others too
+--! edit Adv/One.lean: ← names `one ==> ← do\n  let e ← names `one\n  persistentEnvExtensionsRef.modify fun all => #[all.back!] ++ all.pop\n  return e
+--! step the second one only adds its own
+--! edit Adv/Moves.lean: listed `moved fun all => #[all.back!] ++ all.pop ==> listed `moved id

@@ -9,7 +9,6 @@ use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem, S
 use lean_types::lean::meta::tactic::simp::types::{
     Context as SimpContext, Methods, Result as SimpResult, SimprocEntry, Simprocs,
 };
-use slean_meta_arena::discr::{Key, TrieSource, TrieView};
 use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm, ThmRef};
 
 #[path = "simp_foreign.rs"]
@@ -91,6 +90,9 @@ pub(crate) struct SimpSeed {
     /// A step's own theorem tree and erased set (`rewrite? e s erased`), past `trees`
     /// ([`slean_meta_arena::simp::rewrite_extra`]).
     extra_tree: Option<(Obj, Obj)>,
+    /// The first set's `post` tree after each hypothesis that `simp +contextual` added to it, whose value there is a
+    /// number ([`SimpCand::Local`]).
+    with_hyps: Vec<DiscrTree<Obj>>,
     simprocs: lean_obj::LArray<Simprocs>,
     simprocs_on: bool,
     congr: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
@@ -128,8 +130,6 @@ pub(crate) struct SimpSeed {
     dsimp_proofs: bool,
     /// `debug.simp.check.have`
     check_have: bool,
-    /// This call's number ([`TreeMemo::call`]).
-    call: u64,
     /// The `SimpM` the call answers for, which the closures the engine hands terms to run in.
     reentry: Option<std::rc::Rc<foreign::Reentry>>,
     /// The `proc`s of the simprocs the candidate searches found.
@@ -178,140 +178,6 @@ impl SimpSeed {
     }
 }
 
-/// A discrimination tree's decoded nodes and root lookups, kept in the session from call to call
-/// (`MetaCtx::simp_trees`, by the tree's object) but for those naming a free variable: the
-/// question's variables are numbered call by call, so those are the call's.
-#[derive(Default)]
-pub(super) struct TreeMemo {
-    nodes: FxHashMap<usize, (Obj, std::rc::Rc<TrieView<Obj, Obj>>)>,
-    roots: FxHashMap<Key, Option<Obj>>,
-    /// The call the entries below are for ([`SimpSeed::call`]).
-    call: u64,
-    call_nodes: FxHashMap<usize, (Obj, std::rc::Rc<TrieView<Obj, Obj>>)>,
-    call_roots: FxHashMap<Key, Option<Obj>>,
-}
-
-/// The most trees the session keeps decoded nodes of (a theorem set changed is another tree).
-const SIMP_TREES: usize = 32;
-
-thread_local! {
-    /// The calls numbered so far ([`SimpSeed::call`]).
-    static SIMP_CALLS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
-}
-
-/// One of Lean's discrimination trees (`DiscrTree α`), its values as objects.
-struct LeanTree<'a> {
-    d: Obj,
-    memo: &'a mut TreeMemo,
-    unknown_fvars: u32,
-}
-
-impl TrieSource<MetaCtx<'_>> for LeanTree<'_> {
-    type Node = Obj;
-    type Value = Obj;
-
-    fn root_find(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        k: &Key,
-    ) -> Option<Obj> {
-        let roots = if matches!(k, Key::FVar(..)) {
-            &mut self.memo.call_roots
-        } else {
-            &mut self.memo.roots
-        };
-        if let Some(r) = roots.get(k) {
-            return r.clone();
-        }
-        let d = <DiscrTree<Obj> as Value>::cast_ref(&self.d);
-        let r = synth_shadow::encode_key(chk, k).and_then(|ok| {
-            use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
-            use slean_rt::containers::PersistentHashMapExt as _;
-            d.root().find(&ok).map(|c| c.as_obj().clone())
-        });
-        roots.insert(k.clone(), r.clone());
-        r
-    }
-
-    fn root_all(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    ) -> Vec<(Key, Obj)> {
-        use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
-        use slean_rt::containers::PersistentHashMapExt as _;
-        let d = <DiscrTree<Obj> as Value>::cast_ref(&self.d);
-        let mut entries: Vec<(lean_types::lean::meta::discr_tree::types::Key, Obj)> = Vec::new();
-        d.root()
-            .foldl((), |(), k, c| entries.push((k.clone(), c.as_obj().clone())));
-        entries
-            .into_iter()
-            .map(|(k, c)| {
-                (
-                    synth_shadow::decode_key(chk, &k, &mut self.unknown_fvars),
-                    c,
-                )
-            })
-            .collect()
-    }
-
-    fn view(
-        &mut self,
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        n: &Obj,
-    ) -> std::rc::Rc<TrieView<Obj, Obj>> {
-        use crate::meta::discr_tree::types::{
-            TrieCase, discr_trie_force, discr_trie_is_suffix, discr_trie_view,
-        };
-        type T = lean_types::lean::meta::discr_tree::types::Trie<Obj>;
-        if let Some((_, v)) = self
-            .memo
-            .nodes
-            .get(&n.addr())
-            .or_else(|| self.memo.call_nodes.get(&n.addr()))
-        {
-            return v.clone();
-        }
-        let n_trie = <T as Value>::cast_ref(n);
-        let chain = match discr_trie_is_suffix(n_trie) {
-            true => TrieView::Suffix,
-            false => TrieView::Chain,
-        };
-        let t = discr_trie_force(n_trie);
-        let v = match discr_trie_view(&t) {
-            TrieCase::Chain { key, child } => chain(
-                synth_shadow::decode_key(chk, key, &mut self.unknown_fvars),
-                child.as_obj().clone(),
-            ),
-            TrieCase::Node { vs, children } => {
-                let vs = vs.iter().map(|v| v.clone()).collect();
-                let cs = children
-                    .iter()
-                    .map(|kc| {
-                        (
-                            synth_shadow::decode_key(chk, kc.fst(), &mut self.unknown_fvars),
-                            kc.snd().as_obj().clone(),
-                        )
-                    })
-                    .collect();
-                TrieView::Node(vs, cs)
-            }
-            _ => unreachable!("discr_trie_force returns Chain or Node"),
-        };
-        let names_fvar = match &v {
-            TrieView::Chain(k, _) | TrieView::Suffix(k, _) => matches!(k, Key::FVar(..)),
-            TrieView::Node(_, cs) => cs.iter().any(|(k, _)| matches!(k, Key::FVar(..))),
-        };
-        let v = std::rc::Rc::new(v);
-        let nodes = if names_fvar {
-            &mut self.memo.call_nodes
-        } else {
-            &mut self.memo.nodes
-        };
-        nodes.insert(n.addr(), (n.clone(), v.clone()));
-        v
-    }
-}
-
 /// `checkSystem place`'s exception, past the elaboration's heartbeat limit.
 pub(super) fn throw_max_heartbeats(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
@@ -324,55 +190,28 @@ fn seed<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> &'c mut 
     chk.ctx.simp.as_mut().expect("a simp question's seed")
 }
 
-/// Runs `f` on the tree `d`, with what the session decoded of it before.
-/// The tree the engine's `i`th theorem set gives (`post`'s side, else `pre`'s), or a step's own
-/// tree past them ([`SimpSeed::extra_tree`]).
-fn tree_at(s: &SimpSeed, i: usize, post: bool) -> Obj {
-    match s.trees.get(i) {
-        Some(t) => if post { t.post() } else { t.pre() }.as_obj().clone(),
-        None => s
-            .extra_tree
-            .as_ref()
-            .expect("the step's own tree")
-            .0
-            .clone(),
-    }
+/// The tree of the engine's `i`th theorem set (`post`'s side, else `pre`'s), the hypotheses it added among the first one's, or
+/// a step's own tree past them ([`SimpSeed::extra_tree`]).
+fn tree_at(s: &SimpSeed, i: usize, post: bool) -> DiscrTree<Obj> {
+    let tree = match (s.trees.get(i), s.with_hyps.last()) {
+        (Some(_), Some(tree)) if i == 0 && post => return tree.clone(),
+        (Some(t), _) => if post { t.post() } else { t.pre() }.as_obj(),
+        (None, _) => &s.extra_tree.as_ref().expect("the step's own tree").0,
+    };
+    Value::from_obj(tree.clone())
 }
 
-fn with_tree<T>(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    d: Obj,
-    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, &mut LeanTree<'_>) -> T,
-) -> T {
-    let call = seed(chk).call;
-    let addr = d.addr();
-    let mut memo = chk
-        .ctx
-        .tables()
-        .simp_trees
-        .borrow_mut()
-        .remove(&addr)
-        .map(|(_, m)| m)
-        .unwrap_or_default();
-    if memo.call != call {
-        memo.call = call;
-        memo.call_nodes.clear();
-        memo.call_roots.clear();
+/// The candidate that the value `v` of a theorem set's tree is ([`tree_at`]).
+fn candidate(s: &mut SimpSeed, v: Obj) -> SimpCand {
+    if let Some(j) = v.unbox() {
+        return SimpCand::Local(j as u32);
     }
-    let r = {
-        let mut t = LeanTree {
-            d: d.clone(),
-            memo: &mut memo,
-            unknown_fvars: 0,
-        };
-        f(chk, &mut t)
-    };
-    let mut trees = chk.ctx.tables().simp_trees.borrow_mut();
-    if trees.len() >= SIMP_TREES {
-        trees.clear();
-    }
-    trees.insert(addr, (d, memo));
-    r
+    let n = s.thms.len() as u32;
+    let id = *s.thm_index.entry(v.addr()).or_insert_with(|| {
+        s.thms.push(<SimpTheorem as Value>::from_obj(v.clone()));
+        n
+    });
+    SimpCand::Thm(ThmRef(id))
 }
 
 /// `Expr.lt` orders free variables by their names (`simpArith`'s atoms): a foreign one's, from
@@ -393,9 +232,9 @@ impl slean_meta_arena::simp_arith::ArithHost for MetaCtx<'_> {
         if i & FOREIGN_FVAR == 0 {
             // A variable the engine opened for a binder: the name Meta's `mkFreshFVarId` gives it.
             use slean_meta_arena::ArenaCtx as _;
-            let idx = *chk.ctx.mctx().fvar_ngen.get(&i)?;
+            let idx = chk.ctx.mctx().fvar_ngen.get(&i)?;
             let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
-            let n = Name::num(prefix, lean_obj::Nat::from_u64(idx));
+            let n = Name::num(prefix, idx.into());
             return Some(chk.ctx.name_id(&mut chk.st, &n));
         }
         let o = chk
@@ -421,36 +260,12 @@ impl SimpHost for MetaCtx<'_> {
         i: usize,
         post: bool,
         e: ExprId,
-        overlay: Option<&slean_meta_arena::discr::Overlay>,
     ) -> slean_meta_arena::R<Vec<(SimpCand, u32)>> {
-        use slean_meta_arena::discr::MergedValue;
         let d = tree_at(seed(chk), i, post);
-        let cands = with_tree(chk, d, |chk, t| match overlay {
-            Some(overlay) => {
-                let mut m = slean_meta_arena::discr::Merged { base: t, overlay };
-                slean_meta_arena::discr::get_match_with_extra(chk, &mut m, e)
-            }
-            None => slean_meta_arena::discr::get_match_with_extra(chk, t, e).map(|cs| {
-                cs.into_iter()
-                    .map(|(v, k)| (MergedValue::Base(v), k))
-                    .collect()
-            }),
-        })?;
+        let found = lookup::matches_with_extra(chk, &d, e)?;
         let s = seed(chk);
-        Ok(cands
-            .into_iter()
-            .map(|(v, k)| match v {
-                MergedValue::Base(o) => {
-                    let n = s.thms.len() as u32;
-                    let id = *s.thm_index.entry(o.addr()).or_insert_with(|| {
-                        s.thms.push(<SimpTheorem as Value>::from_obj(o.clone()));
-                        n
-                    });
-                    (SimpCand::Thm(ThmRef(id)), k)
-                }
-                MergedValue::Overlay(j) => (SimpCand::Local(j), k),
-            })
-            .collect())
+        let found = found.into_iter().map(|(v, k)| (candidate(s, v), k as u32));
+        Ok(found.collect())
     }
 
     fn simp_candidates_liberal(
@@ -458,34 +273,35 @@ impl SimpHost for MetaCtx<'_> {
         i: usize,
         post: bool,
         e: ExprId,
-        overlay: Option<&slean_meta_arena::discr::Overlay>,
     ) -> slean_meta_arena::R<(Vec<SimpCand>, u32)> {
-        use slean_meta_arena::discr::MergedValue;
         let d = tree_at(seed(chk), i, post);
-        let (cands, n) = with_tree(chk, d, |chk, t| match overlay {
-            Some(overlay) => {
-                let mut m = slean_meta_arena::discr::Merged { base: t, overlay };
-                slean_meta_arena::discr::get_match_liberal(chk, &mut m, e)
-            }
-            None => slean_meta_arena::discr::get_match_liberal(chk, t, e)
-                .map(|(cs, n)| (cs.into_iter().map(MergedValue::Base).collect(), n)),
-        })?;
+        let (found, n) = lookup::matches_liberal(chk, &d, e)?;
         let s = seed(chk);
-        let cands = cands
-            .into_iter()
-            .map(|v| match v {
-                MergedValue::Base(o) => {
-                    let k = s.thms.len() as u32;
-                    let id = *s.thm_index.entry(o.addr()).or_insert_with(|| {
-                        s.thms.push(<SimpTheorem as Value>::from_obj(o.clone()));
-                        k
-                    });
-                    SimpCand::Thm(ThmRef(id))
-                }
-                MergedValue::Overlay(j) => SimpCand::Local(j),
-            })
-            .collect();
-        Ok((cands, n))
+        let found = found.into_iter().map(|v| candidate(s, v)).collect();
+        Ok((found, n as u32))
+    }
+
+    fn simp_add_hyp(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        keys: &[slean_meta_arena::discr::ArenaKey],
+    ) {
+        // (Each variable that `simp` opens has its name from the start, so a key says the same now and when it's looked up.)
+        let keys = keys.iter().map(|k| lookup::key_obj(chk, k)).collect();
+        let s = seed(chk);
+        let v = Obj::boxed(s.with_hyps.len());
+        // (`BEq SimpTheorem` compares the proofs: a new variable's is no other's.)
+        let new = |_: &Obj, _: &Obj| false;
+        let tree = crate::meta::discr_tree::basic::insert_key_value_with(
+            &new,
+            tree_at(s, 0, true),
+            &LArray::from_vec(keys),
+            v,
+        );
+        s.with_hyps.push(tree);
+    }
+
+    fn simp_keep_hyps(chk: &mut slean_meta_arena::Checker<'_, Self>, n: usize) {
+        seed(chk).with_hyps.truncate(n);
     }
 
     fn simp_record_bad_keys(chk: &mut slean_meta_arena::Checker<'_, Self>, t: ThmRef) {
@@ -711,9 +527,8 @@ impl SimpHost for MetaCtx<'_> {
             return Ok(Vec::new());
         };
         let d = if pre { s.pre() } else { s.post() };
-        let cands = with_tree(chk, d.as_obj().clone(), |chk, t| {
-            slean_meta_arena::discr::get_match_with_extra(chk, t, e)
-        })?;
+        let d: DiscrTree<Obj> = Value::from_obj(d.as_obj().clone());
+        let cands = lookup::matches_with_extra(chk, &d, e)?;
         use slean_rt::containers::PersistentHashSetExt as _;
         let erased =
             lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Name>::cast_ref(
@@ -731,7 +546,7 @@ impl SimpHost for MetaCtx<'_> {
                 name,
                 proc: seed(chk).procs.number(entry.proc().as_obj()),
                 own: crate::simp::simproc::own_simproc(entry.proc()),
-                extra,
+                extra: extra as u32,
                 erased: is_erased,
                 dsimproc,
             });
@@ -1024,6 +839,14 @@ impl SimpHost for MetaCtx<'_> {
         foreign::simproc(chk, proc, e, ctx)
     }
 
+    fn simp_ported(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        what: slean_meta_arena::simp::simproc::Ported,
+        e: ExprId,
+    ) -> slean_meta_arena::R<Option<Option<(ExprId, ExprId)>>> {
+        foreign::ported(chk, what, e)
+    }
+
     fn simp_is_subobject_field(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         s: NameId,
@@ -1273,6 +1096,10 @@ pub(crate) enum Op {
     },
     /// `Simp.dischargeRfl e`
     DischargeRfl,
+    /// One of Lean's built-in simprocs that the engine has, called by its name.
+    Simproc(slean_meta_arena::simp::simproc::OwnSimproc),
+    /// Such a `DSimproc`.
+    DSimproc(slean_meta_arena::simp::simproc::OwnSimproc),
     /// `Simp.rewrite? e s erased tag rflOnly`: the tree `s`, the erased set `erased` (`tag` names
     /// only debug traces).
     Rewrite {
@@ -1316,7 +1143,7 @@ pub(crate) struct Promoted {
     /// The `let` variables of the call's local context its reductions unfolded under
     /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
-    /// The exponents and shifts the call met where `checkExponent` and `checkShiftLeft` warn (a
+    /// The first exponent and shifts the call met where `checkExponent` and `checkShiftLeft` warn (a
     /// reduction's, a `reducePow` simproc's under `warnExponents`).
     refused: Vec<super::Refused>,
 }
@@ -1451,6 +1278,8 @@ fn run_op(
             engine::simp_match_discrs(chk, s, id, *prefix, *ndiscrs, *arity).map(Answer::OptResult)
         }
         Op::DischargeRfl => engine::discharge_rfl(chk, s, id).map(Answer::OptExpr),
+        Op::Simproc(own) => engine::simproc_step(chk, s, id, *own).map(Answer::Step),
+        Op::DSimproc(own) => engine::dsimproc_step(chk, s, id, *own).map(Answer::DStep),
         Op::Rewrite {
             tree,
             erased,
@@ -1785,6 +1614,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         trees,
         own_trees,
         extra_tree: None,
+        with_hyps: Vec::new(),
         simprocs,
         simprocs_on,
         congr: ctx.congr_theorems().clone(),
@@ -1806,10 +1636,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         check_def_eq_attr,
         dsimp_proofs,
         check_have,
-        call: SIMP_CALLS.with(|c| {
-            c.set(c.get() + 1);
-            c.get()
-        }),
         reentry: Some(reentry.clone()),
         procs: Procs::default(),
         imported: None,
@@ -1951,7 +1777,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     let prefix = chk.ctx.name_id(&mut chk.st, before.ngen.name_prefix());
                     chk.ctx.arena.ngen = slean_meta_arena::NameGen {
                         prefix,
-                        idx: before.ngen.idx().to_u64().unwrap_or(0),
+                        idx: before.ngen.idx().into(),
                     };
                 }
                 let mut s =
@@ -2054,6 +1880,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             Entry::Op(Op::SimpMatchCore(_)) => " (a step: simpMatchCore)",
             Entry::Op(Op::SimpMatchDiscrs { .. }) => " (a step: simpMatchDiscrs?)",
             Entry::Op(Op::DischargeRfl) => " (a step: dischargeRfl)",
+            Entry::Op(Op::Simproc(_) | Op::DSimproc(_)) => " (a step: a built-in simproc)",
             Entry::Op(Op::Rewrite { .. }) => " (a step: rewrite?)",
             Entry::Simp | Entry::Dsimp => "",
         };
@@ -2348,7 +2175,7 @@ fn origins_of(
             let Some(idx) = s.local_origin_name(o) else {
                 return Err("promotion: a local hypothesis's theorem of an unnamed variable");
             };
-            let n = Name::num(prefix.clone(), lean_obj::Nat::from_u64(idx));
+            let n = Name::num(prefix.clone(), idx.into());
             out.push(Origin::fvar(lean_types::lean::expr::FVarId::mk(n)));
         } else {
             out.push(seed(chk).origins[o.0 as usize].clone());

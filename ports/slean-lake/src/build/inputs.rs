@@ -917,7 +917,7 @@ impl Inputs for ModuleCode {
             .io(crate::util::io::create_parent_dirs(setup_file.clone()))?;
         let setup = w.setup(m, presetup)?;
         let log = w.log();
-        log.io(actions::write_setup(&setup_file, &setup))?;
+        log.io(actions::write_setup(&setup_file, &setup, false))?;
         // (since v4.37 `clearIROutputArtifacts` clears the IR's hashes, too)
         log.io(misc::clear_ir_output_artifacts(m.clone()))?;
         let (leanir, path) = (self.leanir.get().clone(), self.lean_path.get().clone());

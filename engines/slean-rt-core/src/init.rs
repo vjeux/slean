@@ -375,10 +375,10 @@ pub fn lean_internal_set_max_memory(max: usize) {
 /// (`SIGABRT`).
 fn check_interpreter_memory() {
     if check_memory(1) {
-        crate::object::raw_stderr(
-            b"libc++abi: terminating due to uncaught exception of type lean::memory_exception: excessive memory consumption detected at 'interpreter' (potential solution: increase memory consumption threshold)\n",
-        );
-        slean_base::panic::abort()
+        slean_base::panic::uncaught(
+            "lean::memory_exception",
+            "excessive memory consumption detected at 'interpreter' (potential solution: increase memory consumption threshold)",
+        )
     }
 }
 

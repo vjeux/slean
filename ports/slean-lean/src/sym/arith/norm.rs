@@ -646,7 +646,7 @@ pub fn mk_zpow_step(d: &mut NormM<'_>, e: &Expr, a: &Expr, k: &Int) -> Res<(Expr
 /// the cast instance is not the structure's or the operator instance of `a` is not the canonical
 /// `Nat`/`Int` one (`e` is then an atom).
 pub fn mk_cast_step_q(d: &mut NormM<'_>, kind: &Kind, e: &Expr) -> Res<Option<(Expr, Expr)>> {
-    use crate::meta::inst_testers::{int_structural as is_int, nat_structural as is_nat_inst};
+    use crate::meta::inst_testers::{int, is_inst, nat};
     let (f, args) = spine(e);
     let (is_nat, a) = if let Some([_, _, a]) = app_of(&f, &args, NAT_CAST.get(), 3) {
         (true, a.clone())
@@ -704,9 +704,9 @@ pub fn mk_cast_step_q(d: &mut NormM<'_>, kind: &Kind, e: &Expr) -> Res<Option<(E
     let r: Option<(Expr, Expr)> = if let Some([_, _, _, i, x, y]) = app_of(&fa, &aa, HADD.get(), 6)
     {
         let ok = if is_nat {
-            is_nat_inst::is_inst_h_add_nat(nsym(d).inner_mut(), i)?
+            is_inst(nsym(d).inner_mut(), &nat::HADD, i)
         } else {
-            is_int::is_inst_h_add_int(nsym(d).inner_mut(), i)?
+            is_inst(nsym(d).inner_mut(), &int::HADD, i)
         };
         if !ok {
             return Ok(None);
@@ -722,9 +722,9 @@ pub fn mk_cast_step_q(d: &mut NormM<'_>, kind: &Kind, e: &Expr) -> Res<Option<(E
         ))
     } else if let Some([_, _, _, i, x, y]) = app_of(&fa, &aa, HMUL.get(), 6) {
         let ok = if is_nat {
-            is_nat_inst::is_inst_h_mul_nat(nsym(d).inner_mut(), i)?
+            is_inst(nsym(d).inner_mut(), &nat::HMUL, i)
         } else {
-            is_int::is_inst_h_mul_int(nsym(d).inner_mut(), i)?
+            is_inst(nsym(d).inner_mut(), &int::HMUL, i)
         };
         if !ok {
             return Ok(None);
@@ -740,9 +740,9 @@ pub fn mk_cast_step_q(d: &mut NormM<'_>, kind: &Kind, e: &Expr) -> Res<Option<(E
         ))
     } else if let Some([_, _, _, i, x, k]) = app_of(&fa, &aa, HPOW.get(), 6) {
         let ok = if is_nat {
-            is_nat_inst::is_inst_h_pow_nat(nsym(d).inner_mut(), i)?
+            is_inst(nsym(d).inner_mut(), &nat::HPOW, i)
         } else {
-            is_int::is_inst_h_pow_int(nsym(d).inner_mut(), i)?
+            is_inst(nsym(d).inner_mut(), &int::HPOW, i)
         };
         if !ok {
             return Ok(None);
@@ -757,7 +757,7 @@ pub fn mk_cast_step_q(d: &mut NormM<'_>, kind: &Kind, e: &Expr) -> Res<Option<(E
             app(pow, &[&cast(x), k]),
         ))
     } else if let Some([_, _, _, i, x, y]) = app_of(&fa, &aa, HSUB.get(), 6) {
-        if !(!is_nat && is_int::is_inst_h_sub_int(nsym(d).inner_mut(), i)?) {
+        if !(!is_nat && is_inst(nsym(d).inner_mut(), &int::HSUB, i)) {
             return Ok(None);
         }
         let sub = crate::sym::arith::functions::get_sub_fn(d)?;
@@ -766,7 +766,7 @@ pub fn mk_cast_step_q(d: &mut NormM<'_>, kind: &Kind, e: &Expr) -> Res<Option<(E
             app(sub, &[&cast(x), &cast(y)]),
         ))
     } else if let Some([_, i, x]) = app_of(&fa, &aa, NEG.get(), 3) {
-        if !(!is_nat && is_int::is_inst_neg_int(nsym(d).inner_mut(), i)?) {
+        if !(!is_nat && is_inst(nsym(d).inner_mut(), &int::NEG, i)) {
             return Ok(None);
         }
         let neg = get_neg_fn(d)?;
@@ -6764,10 +6764,11 @@ pub fn cancel_nat_sub_q(d: &mut SimpM<'_>, e: &Expr, distrib: bool) -> Res<SResu
     {
         return Ok(rfl0());
     }
-    let ok = crate::meta::inst_testers::nat_structural::is_inst_h_sub_nat(
+    let ok = crate::meta::inst_testers::is_inst(
         crate::sym::simp::simp_m::sym(d).inner_mut(),
+        &crate::meta::inst_testers::nat::HSUB,
         &inst,
-    )?;
+    );
     if !ok {
         return Ok(rfl0());
     }

@@ -16,10 +16,14 @@ use slean_base::number::{Integer, Natural};
 pub(crate) mod int;
 use crate::Checker;
 use crate::R;
-use crate::offset::mk_nat_lit;
+use crate::inst_testers::{is_inst, is_inst_up_to, nat};
+use crate::offset::{self, mk_nat_lit};
 use crate::rules::{arith_theorem, relation_is_of};
 use crate::terms::{is_raw_nat_lit, mk_const, name};
 use slean_base::hash::table::FxHashMap;
+use slean_term::form::linear::{
+    INT_LINEAR, Linear, NAT_LINEAR, int_poly, linear_expr, nat_linear_cnstr,
+};
 use slean_term::{
     ExprId, ExprView, FVarId, LevelId, LevelView, NameId, NameView, NatValue, Terms as _,
     TermsMut as _,
@@ -53,42 +57,20 @@ fn level_one<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> LevelId {
 }
 
 // ---------------------------------------------------------------------------------------------
-// `match_expr` as Lean compiles it: `Expr.cleanupAnnotations` of the discriminant, then of each
-// function part (`appFnCleanup`), the constant compared with the pattern's at the pattern's arity.
+// `match_expr` ([`crate::form::match_expr`]) on the engine's terms.
 
-/// `match_expr e with | c a₁ … aₙ => …`: the arguments when `e` (cleaned up, each function part
-/// too) is `c` applied to exactly `n` of them. `instantiate` is `match_expr`'s `meta := true`
-/// (in `MetaM`): a discriminant headed by an assigned metavariable is instantiated first.
 fn match_app<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     dotted: NameLit,
     n: usize,
-    instantiate: bool,
+    meta: bool,
 ) -> Option<Vec<ExprId>> {
-    let e = if instantiate {
-        crate::inst_if_mvar_app(chk, e)
-    } else {
-        e
-    };
-    let mut e = chk.cleanup_annotations(e);
-    let mut args = Vec::with_capacity(n);
-    for _ in 0..n {
-        let ExprView::App(f, a) = chk.st.expr_view(e) else {
-            return None;
-        };
-        args.push(a);
-        e = chk.cleanup_annotations(f);
-    }
-    let c = name(chk, dotted);
-    if !matches!(chk.st.expr_view(e), ExprView::Const(k, _) if k == c) {
-        return None;
-    }
-    args.reverse();
-    Some(args)
+    let (_, args) = crate::form::match_expr(chk, e, dotted, n, meta)?;
+    Some(args.into_vec())
 }
 
-/// `let_expr c a₁ … aₙ ← e` in `MetaM`: the arguments (see [`match_app`]).
+/// `let_expr c a₁ … aₙ ← e` in `MetaM`: the arguments.
 pub(crate) fn match_app_meta<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -98,7 +80,7 @@ pub(crate) fn match_app_meta<C: ArenaCtx>(
     match_app(chk, e, dotted, n, true)
 }
 
-/// `let_expr c a₁ … aₙ := e` (pure: annotations cleaned up, nothing instantiated).
+/// `let_expr c a₁ … aₙ := e` (pure: nothing instantiated).
 pub(crate) fn match_app_pure<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -106,45 +88,6 @@ pub(crate) fn match_app_pure<C: ArenaCtx>(
     n: usize,
 ) -> Option<Vec<ExprId>> {
     match_app(chk, e, dotted, n, false)
-}
-
-/// `let_expr f@c a₁ … aₙ := e` (pure): the function and the arguments.
-pub(crate) fn match_app_head_pure<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    dotted: NameLit,
-    n: usize,
-) -> Option<(ExprId, Vec<ExprId>)> {
-    let args = match_app(chk, e, dotted, n, false)?;
-    let mut f = chk.cleanup_annotations(e);
-    for _ in 0..n {
-        let ExprView::App(g, _) = chk.st.expr_view(f) else {
-            return None;
-        };
-        f = chk.cleanup_annotations(g);
-    }
-    Some((f, args))
-}
-
-/// `let_expr f@c a₁ … aₙ ← e` in `MetaM`: the function (the constant, with its universe levels)
-/// and the arguments.
-pub(crate) fn match_app_head<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    dotted: NameLit,
-    n: usize,
-) -> Option<(ExprId, Vec<ExprId>)> {
-    let args = match_app(chk, e, dotted, n, true)?;
-    // The head as `match_expr` binds it: the function part after `n` arguments, cleaned up.
-    let e = crate::inst_if_mvar_app(chk, e);
-    let mut f = chk.cleanup_annotations(e);
-    for _ in 0..n {
-        let ExprView::App(g, _) = chk.st.expr_view(f) else {
-            return None;
-        };
-        f = chk.cleanup_annotations(g);
-    }
-    Some((f, args))
 }
 
 /// `match_expr e with | c => …` for a constant (no argument).
@@ -648,39 +591,6 @@ pub(crate) fn int_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: &Integer) ->
     chk.st.mk_apps(neg, &[int, ni, n])
 }
 
-/// `Structural.isInst*Nat` then `isDefEqI` with Lean's instance (`DefEq.isInst*Nat`).
-fn is_inst_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &'static str, i: ExprId) -> R<bool> {
-    let structural = match which {
-        // `Structural.isInstLENat`/`isInstLTNat`: `let_expr instLENat ← e`.
-        "LE" => is_const_of(chk, i, name!("instLENat"), true),
-        "LT" => is_const_of(chk, i, name!("instLTNat"), true),
-        _ => crate::offset::is_inst(chk, which, i),
-    };
-    if structural {
-        return Ok(true);
-    }
-    let inst = match which {
-        "Add" => mk_const(chk, name!("instAddNat"), &[]),
-        "Mul" => mk_const(chk, name!("instMulNat"), &[]),
-        "LT" => mk_const(chk, name!("instLTNat"), &[]),
-        "LE" => mk_const(chk, name!("instLENat"), &[]),
-        "HAdd" => {
-            let f = mk_const(chk, name!("instHAdd"), &[LevelId::ZERO]);
-            let nat = mk_const(chk, name!("Nat"), &[]);
-            let a = mk_const(chk, name!("instAddNat"), &[]);
-            chk.st.mk_apps(f, &[nat, a])
-        }
-        "HMul" => {
-            let f = mk_const(chk, name!("instHMul"), &[LevelId::ZERO]);
-            let nat = mk_const(chk, name!("Nat"), &[]);
-            let a = mk_const(chk, name!("instMulNat"), &[]);
-            chk.st.mk_apps(f, &[nat, a])
-        }
-        _ => return Ok(false),
-    };
-    crate::rules::is_def_eq_i(chk, i, inst)
-}
-
 /// `ToLinear.toLinearExpr e`
 fn to_linear_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: ExprId) -> R<LExpr> {
     match chk.st.expr_view(e) {
@@ -697,7 +607,7 @@ fn to_linear_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: Expr
 fn to_linear_visit<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: ExprId) -> R<LExpr> {
     if let Some(a) = match_app(chk, e, name!("OfNat.ofNat"), 3, true) {
         let (n, i) = (a[1], a[2]);
-        if crate::offset::is_inst(chk, "OfNat", i) {
+        if is_inst(chk, &nat::OF_NAT, i) {
             return to_linear_expr(chk, st, n);
         }
         let f = mk_const(chk, name!("instOfNatNat"), &[]);
@@ -716,7 +626,7 @@ fn to_linear_visit<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: Exp
         return Ok(LExpr::Add(Box::new(l), Box::new(r)));
     }
     if let Some(a) = match_app(chk, e, name!("Add.add"), 4, true) {
-        if is_inst_nat(chk, "Add", a[1])? {
+        if is_inst_up_to(chk, &nat::ADD, a[1])? {
             let l = to_linear_expr(chk, st, a[2])?;
             let r = to_linear_expr(chk, st, a[3])?;
             return Ok(LExpr::Add(Box::new(l), Box::new(r)));
@@ -724,7 +634,7 @@ fn to_linear_visit<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: Exp
         return add_as_var(chk, st, e);
     }
     if let Some(a) = match_app(chk, e, name!("HAdd.hAdd"), 6, true) {
-        if is_inst_nat(chk, "HAdd", a[3])? {
+        if is_inst_up_to(chk, &nat::HADD, a[3])? {
             let l = to_linear_expr(chk, st, a[4])?;
             let r = to_linear_expr(chk, st, a[5])?;
             return Ok(LExpr::Add(Box::new(l), Box::new(r)));
@@ -735,13 +645,13 @@ fn to_linear_visit<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: Exp
         return to_linear_mul(chk, st, e, a[0], a[1]);
     }
     if let Some(a) = match_app(chk, e, name!("Mul.mul"), 4, true) {
-        if is_inst_nat(chk, "Mul", a[1])? {
+        if is_inst_up_to(chk, &nat::MUL, a[1])? {
             return to_linear_mul(chk, st, e, a[2], a[3]);
         }
         return add_as_var(chk, st, e);
     }
     if let Some(a) = match_app(chk, e, name!("HMul.hMul"), 6, true) {
-        if is_inst_nat(chk, "HMul", a[3])? {
+        if is_inst_up_to(chk, &nat::HMUL, a[3])? {
             return to_linear_mul(chk, st, e, a[4], a[5]);
         }
         return add_as_var(chk, st, e);
@@ -757,10 +667,10 @@ fn to_linear_mul<C: ArenaCtx>(
     a: ExprId,
     b: ExprId,
 ) -> R<LExpr> {
-    if let Some(k) = crate::offset::eval_nat(chk, a) {
+    if let Some(k) = offset::eval_nat(chk, a)? {
         return Ok(LExpr::MulL(k, Box::new(to_linear_expr(chk, st, b)?)));
     }
-    if let Some(k) = crate::offset::eval_nat(chk, b) {
+    if let Some(k) = offset::eval_nat(chk, b)? {
         return Ok(LExpr::MulR(Box::new(to_linear_expr(chk, st, a)?), k));
     }
     add_as_var(chk, st, e)
@@ -802,7 +712,7 @@ fn to_linear_cnstr<C: ArenaCtx>(
         }));
     }
     if let Some(a) = match_app(chk, e, name!("LE.le"), 4, true) {
-        if !relation_is_of(chk, a[0], name!("Nat")) || !is_inst_nat(chk, "LE", a[1])? {
+        if !relation_is_of(chk, a[0], name!("Nat")) || !is_inst_up_to(chk, &nat::LE, a[1])? {
             return Ok(None);
         }
         let (lhs, rhs) = both(chk, st, a[2], a[3])?;
@@ -813,7 +723,7 @@ fn to_linear_cnstr<C: ArenaCtx>(
         }));
     }
     if let Some(a) = match_app(chk, e, name!("LT.lt"), 4, true) {
-        if !relation_is_of(chk, a[0], name!("Nat")) || !is_inst_nat(chk, "LT", a[1])? {
+        if !relation_is_of(chk, a[0], name!("Nat")) || !is_inst_up_to(chk, &nat::LT, a[1])? {
             return Ok(None);
         }
         let (lhs, rhs) = both(chk, st, a[2], a[3])?;
@@ -824,7 +734,7 @@ fn to_linear_cnstr<C: ArenaCtx>(
         }));
     }
     if let Some(a) = match_app(chk, e, name!("GE.ge"), 4, true) {
-        if !relation_is_of(chk, a[0], name!("Nat")) || !is_inst_nat(chk, "LE", a[1])? {
+        if !relation_is_of(chk, a[0], name!("Nat")) || !is_inst_up_to(chk, &nat::LE, a[1])? {
             return Ok(None);
         }
         // `lhs := (← toLinearExpr b), rhs := (← toLinearExpr a)`: `b` first.
@@ -836,7 +746,7 @@ fn to_linear_cnstr<C: ArenaCtx>(
         }));
     }
     if let Some(a) = match_app(chk, e, name!("GT.gt"), 4, true) {
-        if !relation_is_of(chk, a[0], name!("Nat")) || !is_inst_nat(chk, "LT", a[1])? {
+        if !relation_is_of(chk, a[0], name!("Nat")) || !is_inst_up_to(chk, &nat::LT, a[1])? {
             return Ok(None);
         }
         // `lhs := (← toLinearExpr b).inc, rhs := (← toLinearExpr a)`: `b` first.
@@ -1112,17 +1022,15 @@ fn nat<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> ExprId {
 
 /// `mkNatAdd a b` / `mkNatMul a b`: `HAdd.hAdd Nat Nat Nat (instHAdd Nat instAddNat) a b`.
 fn mk_nat_bin<C: ArenaCtx>(chk: &mut Checker<'_, C>, mul: bool, a: ExprId, b: ExprId) -> ExprId {
-    let (op, inst, base) = if mul {
-        (name!("HMul.hMul"), name!("instHMul"), name!("instMulNat"))
+    let (op, inst) = if mul {
+        (name!("HMul.hMul"), &nat::HMUL)
     } else {
-        (name!("HAdd.hAdd"), name!("instHAdd"), name!("instAddNat"))
+        (name!("HAdd.hAdd"), &nat::HADD)
     };
     let z = LevelId::ZERO;
     let f = mk_const(chk, op, &[z, z, z]);
     let n = nat(chk);
-    let i = mk_const(chk, inst, &[z]);
-    let b0 = mk_const(chk, base, &[]);
-    let inst = chk.st.mk_apps(i, &[n, b0]);
+    let inst = inst.term(chk);
     chk.st.mk_apps(f, &[n, n, n, inst, a, b])
 }
 
@@ -1171,53 +1079,19 @@ pub(crate) fn eager_refl_bool_true<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> Exp
 
 /// `LinearExpr.toExpr e`
 fn lexpr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &LExpr) -> ExprId {
-    match e {
-        LExpr::Num(v) => {
-            let f = mk_const(chk, name!("Nat.Internal.Linear.Expr.num"), &[]);
-            let l = mk_nat_lit(chk, v);
-            chk.st.mk_app(f, l)
-        }
-        LExpr::Var(i) => {
-            let f = mk_const(chk, name!("Nat.Internal.Linear.Expr.var"), &[]);
-            let l = mk_nat_lit(chk, &Natural::from(*i));
-            chk.st.mk_app(f, l)
-        }
-        LExpr::Add(a, b) => {
-            let f = mk_const(chk, name!("Nat.Internal.Linear.Expr.add"), &[]);
-            let a = lexpr_to_expr(chk, a);
-            let b = lexpr_to_expr(chk, b);
-            chk.st.mk_apps(f, &[a, b])
-        }
-        LExpr::MulL(k, a) => {
-            let f = mk_const(chk, name!("Nat.Internal.Linear.Expr.mulL"), &[]);
-            let k = mk_nat_lit(chk, k);
-            let a = lexpr_to_expr(chk, a);
-            chk.st.mk_apps(f, &[k, a])
-        }
-        LExpr::MulR(a, k) => {
-            let f = mk_const(chk, name!("Nat.Internal.Linear.Expr.mulR"), &[]);
-            let a = lexpr_to_expr(chk, a);
-            let k = mk_nat_lit(chk, k);
-            chk.st.mk_apps(f, &[a, k])
-        }
-    }
+    linear_expr(chk, &NAT_LINEAR, e, &|chk, e: &LExpr| match e {
+        LExpr::Num(v) => Linear::Num(mk_nat_lit(chk, v)),
+        LExpr::Var(i) => Linear::Var(mk_nat_lit(chk, &Natural::from(*i))),
+        LExpr::Add(a, b) => Linear::Add(a, b),
+        LExpr::MulL(k, a) => Linear::MulL(mk_nat_lit(chk, k), a),
+        LExpr::MulR(a, k) => Linear::MulR(a, mk_nat_lit(chk, k)),
+    })
 }
 
 /// `LinearCnstr.toExpr c`
 fn lcnstr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: &LCnstr) -> ExprId {
-    let f = mk_const(chk, name!("Nat.Internal.Linear.ExprCnstr.mk"), &[]);
-    let eq = mk_const(
-        chk,
-        if c.eq {
-            name!("Bool.true")
-        } else {
-            name!("Bool.false")
-        },
-        &[],
-    );
-    let l = lexpr_to_expr(chk, &c.lhs);
-    let r = lexpr_to_expr(chk, &c.rhs);
-    chk.st.mk_apps(f, &[eq, l, r])
+    let (l, r) = (lexpr_to_expr(chk, &c.lhs), lexpr_to_expr(chk, &c.rhs));
+    nat_linear_cnstr(chk, c.eq, l, r)
 }
 
 /// `LinearExpr.toArith ctx e`

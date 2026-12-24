@@ -13,7 +13,7 @@ use slean_term::decl::*;
 use slean_term::*;
 
 use super::block::BlockTc;
-use crate::error::{Detail, R, malformed, reject, reject_as};
+use crate::error::{Detail, R, malformed, reject};
 use crate::expr::*;
 use crate::level::LevelOps;
 use crate::walk::{self, Walk};
@@ -213,11 +213,7 @@ pub(crate) fn check_name<const FLAT: bool, L: crate::loader::EnvLoader>(
     n: NameId,
 ) -> R<()> {
     if tc.declared_anywhere(n)? {
-        let msg = format!(
-            "constant has already been declared '{}'",
-            tc.st().name_to_string(n)
-        );
-        return Err(tc.rejection(msg, Detail::AlreadyDeclared(n)));
+        return tc.reject_as(Detail::AlreadyDeclared(n));
     }
     Ok(())
 }
@@ -229,25 +225,17 @@ pub(crate) fn check_no_mvar_no_fvar<const FLAT: bool, L: crate::loader::EnvLoade
     e: ExprId,
 ) -> R<()> {
     if e == ExprId::NONE {
-        return crate::error::reject(format!(
+        return reject(format!(
             "declaration '{}' is missing a required expression",
             tc.st().name_to_string(n)
         ));
     }
     let node = *tc.st().expr(e);
     if node.has_mvar() {
-        let msg = format!(
-            "declaration has metavariables '{}'",
-            tc.st().name_to_string(n)
-        );
-        return Err(tc.rejection(msg, Detail::DeclHasMVars(n, e)));
+        return tc.reject_as(Detail::DeclHasMVars(n, e));
     }
     if node.has_fvar() {
-        let msg = format!(
-            "declaration has free variables '{}'",
-            tc.st().name_to_string(n)
-        );
-        return Err(tc.rejection(msg, Detail::DeclHasFVars(n, e)));
+        return tc.reject_as(Detail::DeclHasFVars(n, e));
     }
     Ok(())
 }
@@ -260,7 +248,7 @@ pub(crate) fn check_duplicated_univ_params<const FLAT: bool, L: crate::loader::E
 ) -> R<()> {
     for (i, p) in ls.iter().enumerate() {
         if ls[i + 1..].contains(p) {
-            return crate::error::reject_other(format!(
+            return reject(format!(
                 "failed to add declaration to environment, duplicate universe level parameter: '{}'",
                 tc.st().name_to_string(*p)
             ));
@@ -288,7 +276,7 @@ fn check_no_nested_aux<const FLAT: bool, L: crate::loader::EnvLoader>(
         _ => false,
     };
     if walk::find(st, e, |_, _| true, names_nested) {
-        return crate::error::reject_other(format!(
+        return reject(format!(
             "invalid declaration '{}', it uses the reserved prefix '_nested'",
             st.name_to_string(n)
         ));
@@ -327,7 +315,7 @@ fn check_uniform_ind_occs<const FLAT: bool, L: crate::loader::EnvLoader>(
                         ok = st.expr_view(a) == ExprView::BVar(offset - 1 - i as u32);
                     }
                     if !ok {
-                        return crate::error::reject_other(format!(
+                        return reject(format!(
                             "invalid occurrence of datatype '{}' being declared: it must be applied to the parameters and universe levels of the mutual declaration",
                             st.name_to_string(fc)
                         ));
@@ -711,9 +699,7 @@ impl<'d> AddInductive<'d> {
                     } else {
                         let pt = self.param_type(tc, i);
                         if !tc.is_def_eq(dom, pt)? {
-                            return crate::error::reject_other(
-                                "parameters of all inductive datatypes must match",
-                            );
+                            return reject("parameters of all inductive datatypes must match");
                         }
                         ty = instantiate1(tc.st(), body, self.params[i]);
                     }
@@ -726,9 +712,7 @@ impl<'d> AddInductive<'d> {
                 ty = tc.whnf(ty)?;
             }
             if i != self.nparams {
-                return crate::error::reject_other(
-                    "number of parameters mismatch in inductive datatype declaration",
-                );
+                return reject("number of parameters mismatch in inductive datatype declaration");
             }
             let s = tc.ensure_sort_for(ty, ty)?;
             let ExprView::Sort(l) = tc.st().expr_view(s) else {
@@ -739,9 +723,7 @@ impl<'d> AddInductive<'d> {
                 self.is_not_zero = tc.st().is_not_zero(l);
             } else {
                 if !tc.st().level_equiv(l, self.result_level) {
-                    return crate::error::reject_other(
-                        "mutually inductive types must live in the same universe",
-                    );
+                    return reject("mutually inductive types must live in the same universe");
                 }
             }
             let c = tc.st().mk_const(it.name, self.levels_id);
@@ -900,7 +882,7 @@ impl<'d> AddInductive<'d> {
             Ok(())
         } else if let Some((d, b)) = Self::pi_parts(tc, t) {
             if self.has_ind_occ(tc, d) {
-                return crate::error::reject_other(format!(
+                return reject(format!(
                     "arg #{} of '{}' has a non positive occurrence of the datatypes being declared",
                     arg_idx + 1,
                     tc.st().name_to_string(cname)
@@ -912,7 +894,7 @@ impl<'d> AddInductive<'d> {
         } else if self.is_valid_ind_app(tc, t).is_some() {
             Ok(())
         } else {
-            crate::error::reject_other(format!(
+            reject(format!(
                 "arg #{} of '{}' contains a non valid occurrence of the datatypes being declared",
                 arg_idx + 1,
                 tc.st().name_to_string(cname)
@@ -929,7 +911,7 @@ impl<'d> AddInductive<'d> {
             let mut found: Vec<NameId> = Vec::new();
             for c in it.ctors.iter() {
                 if found.contains(&c.name) {
-                    return crate::error::reject_other(format!(
+                    return reject(format!(
                         "duplicate constructor name '{}'",
                         tc.st().name_to_string(c.name)
                     ));
@@ -950,7 +932,7 @@ impl<'d> AddInductive<'d> {
                     if i < self.nparams {
                         let pt = self.param_type(tc, i);
                         if !tc.is_def_eq(d, pt)? {
-                            return crate::error::reject_other(format!(
+                            return reject(format!(
                                 "arg #{} of '{}' does not match inductive datatypes parameters'",
                                 i + 1,
                                 tc.st().name_to_string(c.name)
@@ -965,7 +947,7 @@ impl<'d> AddInductive<'d> {
                         // A field may be larger than the type only in `Prop`.
                         let impredicative = tc.st().normalizes_to_zero(self.result_level);
                         if !(tc.st().level_geq(self.result_level, sl) || impredicative) {
-                            return crate::error::reject_other(format!(
+                            return reject(format!(
                                 "universe level of type_of(arg #{}) of '{}' is too big for the corresponding inductive datatype",
                                 i + 1,
                                 tc.st().name_to_string(c.name)
@@ -982,7 +964,7 @@ impl<'d> AddInductive<'d> {
                 }
                 let t = instantiate_rev(tc.st(), t, &crossed);
                 if !self.is_valid_ind_app_idx(tc, t, idx) {
-                    return crate::error::reject_other(format!(
+                    return reject(format!(
                         "invalid return type for '{}'",
                         tc.st().name_to_string(c.name)
                     ));
@@ -1431,7 +1413,7 @@ impl<'d> AddInductive<'d> {
                 let lhs = tc.st().mk_apps(rec_pre, &it_indices);
                 let lhs = tc.st().mk_app(lhs, intro);
                 if !tc.rule_preserves_type(lhs)? {
-                    return crate::error::reject_other(format!(
+                    return reject(format!(
                         "generated recursor computation rule for '{}' is not type-preserving",
                         tc.st().name_to_string(c.name)
                     ));
@@ -1479,7 +1461,7 @@ impl ElimNested {
             next_idx: 1,
         };
         if s.new_types.is_empty() {
-            return crate::error::reject_other(
+            return reject(
                 "invalid empty (mutual) inductive datatype declaration, it must contain at least one inductive type.",
             );
         }
@@ -1566,7 +1548,7 @@ impl ElimNested {
             let (n, d, b, bi) = match tc.st().expr_view(e) {
                 ExprView::Pi(n, d, b, bi) | ExprView::Lam(n, d, b, bi) => (n, d, b, bi),
                 _ => {
-                    return crate::error::reject_other(
+                    return reject(
                         "failed to restore nested inductive types, fewer binders than parameters",
                     );
                 }
@@ -1594,11 +1576,7 @@ impl ElimNested {
             };
             if let Some(nested) = self.nested_of(fc) {
                 if args.len() < np {
-                    err = Some(Box::new(crate::error::KernelError {
-                            failure: crate::error::Failure::Reject,
-                            msg: "failed to restore nested inductive types, auxiliary type is not applied to all parameters".into(),
-                            detail: None,
-                        }));
+                    err = reject::<()>("failed to restore nested inductive types, auxiliary type is not applied to all parameters").err();
                     return Some(t);
                 }
                 let ab = abstract_fvars(st, nested, &params);
@@ -1607,11 +1585,7 @@ impl ElimNested {
             }
             if let Some((nested, aux_i)) = self.get_nested_if_aux_constructor(aux_env, fc) {
                 if args.len() < np {
-                    err = Some(Box::new(crate::error::KernelError {
-                            failure: crate::error::Failure::Reject,
-                            msg: "failed to restore nested inductive types, auxiliary constructor is not applied to all parameters".into(),
-                            detail: None,
-                        }));
+                    err = reject::<()>("failed to restore nested inductive types, auxiliary constructor is not applied to all parameters").err();
                     return Some(t);
                 }
                 let ab = abstract_fvars(st, nested, &params);
@@ -1619,11 +1593,7 @@ impl ElimNested {
                 let mut i_args = Vec::new();
                 let i = st.app_spine(new_nested, &mut i_args);
                 let ExprView::Const(i_name, i_ls) = st.expr_view(i) else {
-                    err = Some(Box::new(crate::error::KernelError {
-                            failure: crate::error::Failure::Reject,
-                            msg: "failed to restore nested inductive types, nested occurrence is not an inductive type application".into(),
-                            detail: None,
-                        }));
+                    err = reject::<()>("failed to restore nested inductive types, nested occurrence is not an inductive type application").err();
                     return Some(t);
                 };
                 let new_fn_name = replace_prefix(st, fc, aux_i, i_name);
@@ -1653,7 +1623,7 @@ impl ElimState<'_> {
     ) -> R<ExprId> {
         for _ in 0..self.d.nparams {
             let ExprView::Pi(n, d, b, bi) = tc.st().expr_view(ty) else {
-                return crate::error::reject_other(
+                return reject(
                     "invalid inductive datatype declaration, incorrect number of parameters",
                 );
             };
@@ -1699,9 +1669,7 @@ impl ElimState<'_> {
             match tc.st().expr_view(e) {
                 ExprView::Pi(_, _, b, _) => e = b,
                 _ => {
-                    return crate::error::reject_other(
-                        "invalid nested inductive datatype, ill-formed declaration",
-                    );
+                    return reject("invalid nested inductive datatype, ill-formed declaration");
                 }
             }
         }
@@ -1745,7 +1713,7 @@ impl ElimState<'_> {
             return Ok(None);
         }
         if loose {
-            return crate::error::reject_other(format!(
+            return reject(format!(
                 "invalid nested inductive datatype '{}', nested inductive datatypes parameters cannot contain local variables.",
                 tc.st().name_to_string(fc)
             ));
@@ -2012,9 +1980,11 @@ fn same_block<T: Terms>(st: &T, made: &[ConstantInfo], exported: &[ConstantInfo]
             }
         };
         let is_made = made.iter().any(|g| g.name() == e.name());
-        let why = if is_made { "Invalid" } else { "No such" };
-        let detail = Detail::NotAsMade(e.name());
-        return reject_as(format!("{why} {what} {}", name(e)), detail, false);
+        let why = match is_made {
+            true => "is not the one the kernel makes",
+            false => "is none the kernel makes",
+        };
+        return reject(format!("the export's {what} '{}' {why}", name(e)));
     }
     match (made.iter()).find(|g| !exported.iter().any(|e| e.name() == g.name())) {
         Some(g) => malformed(format!("'{}' is missing from its inductive type", name(g))),

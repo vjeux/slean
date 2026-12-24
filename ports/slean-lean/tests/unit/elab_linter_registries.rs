@@ -48,6 +48,7 @@ mod tests {
     /// module's canonical DFS rank, before any non-builtin imported extensions.
     #[test]
     fn builtin_persistent_extensions_follow_canonical_init_order() {
+        use slean_lean::env::environment::Registrant::{Builtin, Module};
         use slean_lean::env::environment::{builtin_init_rank, visible_persistent_order};
 
         let namespace =
@@ -58,34 +59,52 @@ mod tests {
             namespace < decl_range,
             "Lean.Namespace ({namespace}) must precede Lean.DeclarationRange ({decl_range}) in v4.36 initialize_Lean DFS"
         );
+        let order = |exts: &[_]| {
+            visible_persistent_order(exts, builtin_init_rank, |m| (m == 10).then_some(0))
+        };
 
         // Builtins registered out of order under deferral: DeclarationRange (0), Lake builtin (1),
         // Namespace (2), plus imported module 10 (3).
-        let tags = [None, None, None, Some(10)];
-        let builtins = [
-            Some("Lean.DeclarationRange"),
-            Some("Lake.DSL.AttributesCore"),
-            Some("Lean.Namespace"),
-            None,
+        let late = [
+            (0, Builtin(Some("Lean.DeclarationRange"))),
+            (1, Builtin(Some("Lake.DSL.AttributesCore"))),
+            (2, Builtin(Some("Lean.Namespace"))),
+            (3, Module(10)),
         ];
-        assert_eq!(
-            visible_persistent_order(&tags, &builtins, 4, builtin_init_rank, |h| (h == 10)
-                .then_some(0)),
-            Some(vec![2, 0, 1, 3])
-        );
+        assert_eq!(order(&late), Some(vec![2, 0, 1, 3]));
         // Already in canonical order -> fast-path `None`.
-        let ordered_builtins = [
-            Some("Lean.Namespace"),
-            Some("Lean.DeclarationRange"),
-            Some("Lake.DSL.AttributesCore"),
-            None,
+        let in_order = [
+            (0, Builtin(Some("Lean.Namespace"))),
+            (1, Builtin(Some("Lean.DeclarationRange"))),
+            (2, Builtin(Some("Lake.DSL.AttributesCore"))),
+            (3, Module(10)),
         ];
-        assert_eq!(
-            visible_persistent_order(&tags, &ordered_builtins, 4, builtin_init_rank, |h| (h
-                == 10)
-                .then_some(0)),
-            None
-        );
+        assert_eq!(order(&in_order), None);
+    }
+
+    /// spec 011 FR30, FR32: the imported modules' persistent extensions come in the modules' order, however the
+    /// process's imports registered them, and another import's are left out. One that an initializer moved in the
+    /// list stays where it put it, as in a process that made this import alone: only the registrations' order says
+    /// whether another import came first.
+    #[test]
+    fn a_moved_extension_stays_where_it_was_put() {
+        use slean_lean::env::environment::Registrant::{Builtin, Module};
+        use slean_lean::env::environment::visible_persistent_order;
+        // The import's modules: 10, then 20.
+        let order = |exts: &[_]| {
+            let rank = |m| [10, 20].iter().position(|n| *n == m);
+            visible_persistent_order(exts, |_| None, rank)
+        };
+        let lean = (0, Builtin(None));
+        assert_eq!(order(&[lean, (1, Module(10)), (2, Module(20))]), None);
+        // The initializers of 20 put its extension first.
+        assert_eq!(order(&[(2, Module(20)), lean, (1, Module(10))]), None);
+        // An earlier import had 20 without 10.
+        let earlier = [lean, (1, Module(20)), (2, Module(10))];
+        assert_eq!(order(&earlier), Some(vec![0, 2, 1]));
+        // Another one had 30, which put its extension first.
+        let other = [(1, Module(30)), lean, (2, Module(10)), (3, Module(20))];
+        assert_eq!(order(&other), Some(vec![1, 2, 3]));
     }
 }
 

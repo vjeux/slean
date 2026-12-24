@@ -149,6 +149,93 @@ def main (args : List String) : IO Unit := do
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A module's data as a Lean without the small allocator makes it: its constructors end with their last scalar, and not at a
+/// whole word. Its entries are one object twice and one that says the same in whole words.
+struct Unrounded;
+
+impl slean_olean::writer::ObjGraph for Unrounded {
+    type Id = usize;
+    fn node(&self, id: usize) -> slean_olean::Result<slean_olean::writer::Node<'_, usize>> {
+        use slean_olean::writer::{Child, Node};
+        let binder = |scalars| Node::Ctor {
+            tag: 0,
+            fields: vec![Child::Scalar(1); 4],
+            scalars,
+        };
+        Ok(match id {
+            0 => Node::Ctor {
+                tag: 0,
+                fields: [1, 1, 1, 1, 2].map(Child::Obj).to_vec(),
+                scalars: &[0],
+            },
+            1 => Node::Array(vec![]),
+            2 => Node::Array([3, 4, 5].map(Child::Obj).to_vec()),
+            3 | 4 => binder(&[1]),
+            _ => binder(&[1, 0, 0, 0, 0, 0, 0, 0]),
+        })
+    }
+}
+
+/// spec 017 FR2: a constructor of 41 bytes is written with that size, room for 48 and none shared with an equal one of 48.
+/// Stock Lean, which is given the file, writes the same bytes again.
+#[test]
+fn a_constructor_keeps_a_size_of_no_whole_words() {
+    use slean_base::lean_release::{GITHASH, VERSION};
+    use slean_olean::header::{FLAG_GMP, FORMATS};
+    use slean_olean::writer::{Child, Compactor, base_address};
+    let name =
+        slean_term::hash::name_str_hash(1723, slean_term::hash::lean_string_hash("Unrounded"));
+    let mut to = Compactor::new(base_address(name));
+    let layout = if FORMATS[0] == 2 { 2 } else { 4 };
+    let ours = to.write_part(
+        &Unrounded,
+        Child::Obj(0),
+        VERSION,
+        GITHASH,
+        FLAG_GMP,
+        layout,
+    );
+    let ours = ours.unwrap();
+
+    let dir = std::env::temp_dir().join(format!("slean-unrounded-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let [given, again, ask] = ["Given.olean", "Again.olean", "Ask.lean"].map(|f| dir.join(f));
+    std::fs::write(&given, &ours).unwrap();
+    let text = "import Lean
+def main (args : List String) : IO Unit := do
+  let (data, _) ← Lean.readModuleData args[0]!
+  Lean.saveModuleData args[1]! `Unrounded data
+";
+    std::fs::write(&ask, text).unwrap();
+    let said = std::process::Command::new(lib_lean().join("../../bin/lean"))
+        .arg("--run")
+        .args([&ask, &given, &again])
+        .output()
+        .expect("stock Lean");
+    assert!(
+        said.status.success(),
+        "{}",
+        String::from_utf8_lossy(&said.stderr)
+    );
+    assert!(
+        ours == std::fs::read(&again).unwrap(),
+        "stock Lean writes it otherwise"
+    );
+
+    let img = Image::open_module(&again).unwrap();
+    let range = img.parts()[0].object_range();
+    let (mut at, mut sizes) = (range.start, Vec::new());
+    while at < range.end {
+        let o = img.obj(Ptr(at)).unwrap();
+        if o.is_ctor() {
+            sizes.push(o.cs_sz());
+        }
+        at += o.aligned_size() as u64;
+    }
+    assert_eq!(sizes, [41, 48, 49]);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// Walk every object of a module chain in address order: sizes add up to each part's end and
 /// every pointer goes backwards to an object start.
 #[test]

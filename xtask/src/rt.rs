@@ -247,6 +247,13 @@ struct Ctx {
     update_expected: bool,
 }
 
+/// The machine's C compiler: clang, which Lean's own programs are built by, or `cc`, which is wherever Rust links anything. (Dec 23:
+/// 89 of these tests failed on a machine without clang, and nothing of slean's was wrong.)
+fn c_compiler() -> &'static str {
+    let there = |c: &str| Command::new(c).arg("--version").output().is_ok();
+    if there("clang") { "clang" } else { "cc" }
+}
+
 fn run_tool(cmd: &mut Command, what: &str) -> Result<(), String> {
     let out = cmd.output().map_err(|e| format!("{what}: {e}"))?;
     if !out.status.success() {
@@ -315,15 +322,15 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     let lib = ctx.toolchain.join("lib").join("lean");
     if ctx.runtime_slean {
         let obj = work.join("test.o");
-        let mut cc = Command::new("clang");
+        let mut cc = Command::new(c_compiler());
         cc.args(["-c", "-O3", "-DNDEBUG", "-fPIC"])
             .arg("-I")
             .arg(&ctx.include)
             .arg(&c_file)
             .arg("-o")
             .arg(&obj);
-        run_tool(&mut cc, "clang -c")?;
-        let mut ld = Command::new("clang");
+        run_tool(&mut cc, "the C compiler")?;
+        let mut ld = Command::new(c_compiler());
         ld.arg("-o")
             .arg(&exe)
             .arg(&obj)
@@ -430,7 +437,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 010 FR30: the archive the toolchain ships (initial-exec thread-local storage on Linux)
     if runtime_slean {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-        crate::stdlib::build_rt_static(&cargo, &root)?;
+        crate::stdlib::build_rt_static(&cargo, &root, false)?;
     }
     let tmp = match args.value("keep") {
         Some(d) => PathBuf::from(d),
@@ -442,7 +449,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .unwrap_or_else(|| lean_src.join("tests").join(&pile)),
         toolchain: toolchain_dir()?,
         runtime_slean,
-        rt_lib: crate::stdlib::rt_static_archive(&root),
+        rt_lib: crate::stdlib::rt_static_archive(&root, false),
         include: root.join("engines/slean-rt/include"),
         tmp: tmp.clone(),
         bench: args.has("bench"),
@@ -564,7 +571,7 @@ fn build_variant(ctx: &Ctx, c_file: &Path, work: &Path, slean: bool) -> Result<P
     } else {
         ctx.toolchain.join("include")
     };
-    let mut cc = Command::new("clang");
+    let mut cc = Command::new(c_compiler());
     cc.arg("-c")
         .args(LEANC_CFLAGS)
         .arg("-I")
@@ -572,10 +579,10 @@ fn build_variant(ctx: &Ctx, c_file: &Path, work: &Path, slean: bool) -> Result<P
         .arg(c_file)
         .arg("-o")
         .arg(&obj);
-    run_tool(&mut cc, "clang -c")?;
+    run_tool(&mut cc, "the C compiler")?;
     let t = &ctx.toolchain;
     let lib = t.join("lib").join("lean");
-    let mut ld = Command::new("clang");
+    let mut ld = Command::new(c_compiler());
     ld.arg("-o")
         .arg(&exe)
         .arg(&obj)
@@ -639,7 +646,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = repo_root();
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     // spec 010 FR30: the archive the toolchain ships, as rt-tests
-    let rt_lib = crate::stdlib::build_rt_static(&cargo, &root)?;
+    let rt_lib = crate::stdlib::build_rt_static(&cargo, &root, false)?;
     let keep = args.value("keep").map(PathBuf::from);
     let tmp = keep.clone().unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-rt-bench-{}", std::process::id()))

@@ -1324,20 +1324,19 @@ fn compile_decls_impl(m: &mut CoreM<'_>, decls: Obj) -> Result<Obj, Exception> {
 /// (rethrown when `logErrors`).
 pub fn do_compile_lam_0(m: &mut CoreM<'_>, decls: Obj, log_errors: u8) -> Result<Obj, Exception> {
     let state = save_state(m)?;
-    lean_obj::except::try_catch(
-        m,
-        |m| compile_decls_impl(m, decls.clone()),
-        |m, e| {
-            saved_state_restore(m, &state)?;
-            for d in LArray::<Name>::cast_ref(&decls).iter() {
-                let d = d.clone();
-                m.modify_env(move |env| {
-                    crate::compiler_ir::compiler::noncomputable_attr::add_noncomputable(env, d)
-                });
-            }
-            if log_errors != 0 { Err(e) } else { Ok(unit()) }
-        },
-    )
+    let r = compile_decls_impl(m, decls.clone());
+    // A `maxRecDepth`'s error or a timeout, too: Lean declares `compileDecls` above the instance with which `try` in `CoreM`
+    // lets them through (`Core.tryCatch`), so Lean catches every exception here.
+    r.or_else(|e| {
+        saved_state_restore(m, &state)?;
+        for d in LArray::<Name>::cast_ref(&decls).iter() {
+            let d = d.clone();
+            m.modify_env(move |env| {
+                crate::compiler_ir::compiler::noncomputable_attr::add_noncomputable(env, d)
+            });
+        }
+        if log_errors != 0 { Err(e) } else { Ok(unit()) }
+    })
 }
 
 /// `compileDecls.doCompile decls logErrors` (private): nothing when the kernel rejected one of the

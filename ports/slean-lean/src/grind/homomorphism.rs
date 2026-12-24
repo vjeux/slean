@@ -10,6 +10,7 @@
 
 use crate::data::vocab::expr3::{mk_nat_div, mk_nat_mod};
 use crate::grind::handles::Res;
+use crate::meta::inst_testers;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -193,8 +194,7 @@ pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         return Ok(rfl());
     };
     let (inst_mul, a, b) = (&pargs[3], &pargs[4], &pargs[5]);
-    if !crate::meta::inst_testers::exports::nat_s_is_inst_h_mul_nat(simp_meta(d), inst_mul.clone())?
-    {
+    if !inst_testers::is_inst(simp_meta(d), &inst_testers::nat::HMUL, inst_mul) {
         return Ok(rfl());
     }
     let (x, c_e, c, flipped) = if let Some(c) = crate::sym::lit_values::get_nat_value(a) {

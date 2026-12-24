@@ -19,6 +19,7 @@ use super::util::{
 use crate::data::vocab::expr3::mk_int_lit;
 use crate::grind::handles::{Res, meta, panic_m, throw_error, trace};
 use crate::grind::meta_calls::mk_eq_refl;
+use crate::meta::inst_testers;
 use lean_obj::{Int, LArray, LString, Nat, Value};
 use lean_types::init::core::NonScalar;
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -792,7 +793,7 @@ fn mul_go(
         return mul_go_var(m, a, cs, e);
     };
     let (inst, x, y) = (inst.clone(), x.clone(), y.clone());
-    if !crate::meta::inst_testers::exports::int_s_is_inst_h_mul_int(meta(goal(m)), inst)? {
+    if !inst_testers::is_inst(meta(goal(m)), &inst_testers::int::HMUL, &inst) {
         return mul_go_var(m, a, cs, e);
     }
     let zero = Int::from_i64(0);

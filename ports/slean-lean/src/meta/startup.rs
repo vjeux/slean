@@ -11,7 +11,6 @@ pub type CoreR<T> = Result<T, lean_types::lean::exception::Exception>;
 /// `registerEnvExtension (pure initial) (asyncMode := mode) (logWrites := log_writes)` with
 /// `name := decl_name%` and no replay: the `IO` action returning `initial`, as the `initFn`'s
 /// `_lam_0` pap is.
-
 pub fn register_pure_env_extension(
     initial: lean_obj::Obj,
     name: lean_types::init::prelude::Name,
@@ -34,7 +33,6 @@ pub fn register_pure_env_extension(
 }
 
 /// `mkTagDeclarationExtension name (asyncMode := mode)` (no `logWrites`).
-
 pub fn mk_tag_declaration_extension(
     name: lean_types::init::prelude::Name,
     mode: lean_types::lean::environment::AsyncMode,
@@ -48,7 +46,6 @@ pub fn mk_tag_declaration_extension(
 
 /// `mkMapDeclarationExtension name` (`asyncMode := .async .mainEnv`, no `logWrites`) with this
 /// `exportEntriesFn : Environment → NameMap α → OLeanEntries (Array (Name × α))`.
-
 pub fn mk_map_declaration_extension(
     name: lean_types::init::prelude::Name,
     export_entries: impl Fn(lean_obj::Obj, &lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
@@ -70,7 +67,6 @@ pub fn mk_map_declaration_extension(
 }
 
 /// `_private.<module>.0.<name>`: a private declaration's name, multi-threaded.
-
 pub fn private_name(module: &[&str], name: &[&str]) -> lean_types::init::prelude::Name {
     use lean_types::init::prelude::{Name, NameApi as _};
     let mut n = Name::str(Name::anonymous(), lean_obj::LString::new("_private"));
@@ -85,7 +81,6 @@ pub fn private_name(module: &[&str], name: &[&str]) -> lean_types::init::prelude
 }
 
 /// The empty `PHashMap` (`{}`: an entries root of 32 nulls).
-
 pub fn empty_phash_map() -> lean_obj::Obj {
     use slean_rt::containers::PersistentHashMapExt as _;
     lean_obj::Value::into_obj(
@@ -99,7 +94,6 @@ pub fn empty_phash_map() -> lean_obj::Obj {
 /// `registerSimpleScopedEnvExtension { name, addEntry, initial, finalizeImport, exportEntry? }`
 /// (`trackGen`/`logWrites` false, no `entryDecl?`). The closures are Rust: the extension object
 /// holds them (global, so the descriptor is `Shared`); the environment holds only states.
-
 pub fn register_simple_scoped_env_extension(
     name: lean_types::init::prelude::Name,
     add_entry: impl Fn(lean_obj::Obj, lean_obj::Obj) -> lean_obj::Obj + Send + Sync + 'static,
@@ -166,7 +160,6 @@ pub fn register_simple_scoped_env_extension_ex(
 }
 
 /// `exportEntry?`'s default, `fun _ a => .uniform (some a)`.
-
 pub fn export_uniform(_env: lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let some = <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::some(a)

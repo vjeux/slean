@@ -93,15 +93,16 @@ macro_rules! module_init {
             // The body's names (lean.h's functions) as the compiled initializer's.
             #[allow(unused_imports)]
             use $crate::__lean::*;
+            let (module, run) = ($module, $runtime);
             // SAFETY: called by Lean's module initialization with the `builtin` flag, as the
             // compiled initializer it replaces; the imports' initializers have its C signature.
             unsafe {
                 $crate::port::run_runtime(
                     &__module_init::STATE,
-                    $module,
+                    module,
                     builtin,
                     &[$(__module_init::rt::$rimp),*],
-                    $runtime,
+                    run,
                 )
             }
         }
@@ -110,25 +111,27 @@ macro_rules! module_init {
         pub unsafe extern "C" fn $meta(builtin: u8) -> *mut $crate::__lean::lean_object {
             #[allow(unused_imports)]
             use $crate::__lean::*;
+            let (module, run) = ($module, $meta_body);
             // SAFETY: as the runtime initializer's.
             unsafe {
                 $crate::port::run_meta(
                     &__module_init::STATE,
-                    $module,
+                    module,
                     builtin,
                     &[$(__module_init::meta::$mimp),*],
-                    $meta_body,
+                    run,
                 )
             }
         }
 
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $init(builtin: u8) -> *mut $crate::__lean::lean_object {
+            let module = $module;
             // SAFETY: as the runtime initializer's; `$rt` and `$meta` are this module's.
             unsafe {
                 $crate::port::run_init(
                     &__module_init::STATE,
-                    $module,
+                    module,
                     builtin,
                     &[$(__module_init::$imp_init),*],
                     [$rt, $meta],
@@ -529,25 +532,6 @@ static FRONTEND_HOOK: OnceLock<fn()> = OnceLock::new();
 /// `ensure_frontend`).
 pub fn set_frontend_hook(hook: fn()) {
     let _ = FRONTEND_HOOK.set(hook);
-}
-
-/// What a program that defers the `Lean` package ([`set_environment_hook`]) runs before it makes an
-/// environment of its own or reads every option's declaration.
-static ENVIRONMENT_HOOK: OnceLock<fn()> = OnceLock::new();
-
-/// spec 035 FR33: registers what initializes the rest of `Lean` before a program makes an empty
-/// environment or reads the options' declarations (which every module's registrations fill); `lake`
-/// registers none: its TOML configuration's empty environment needs none of its frontend.
-pub fn set_environment_hook(hook: fn()) {
-    let _ = ENVIRONMENT_HOOK.set(hook);
-}
-
-/// spec 035 FR33: a program is about to make an environment of its own or to read every option's
-/// declaration: runs the hook a program that deferred the `Lean` package registered, if any.
-pub fn environment_needed() {
-    if let Some(hook) = ENVIRONMENT_HOOK.get() {
-        hook();
-    }
 }
 
 /// spec 031 FR85: whether this program deferred Lean's frontend at startup ([`set_frontend_hook`]):

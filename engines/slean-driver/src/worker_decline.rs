@@ -1,9 +1,7 @@
-//! spec 031 FR66: which requests `lean --lake-worker` declines, and the package modules a request
-//! imports (lake_worker.rs runs it restarted when they lack one whose initializers ran in the
-//! worker), on std and slean-base only, so its test includes it on its own.
+//! spec 031 FR66: which requests `lean --lake-worker` declines, on std and slean-base only, so its test includes it on its
+//! own.
 
 use slean_base::json::Tree;
-use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 /// Options that change the process rather than one run: such a request is declined.
@@ -72,14 +70,4 @@ fn setup_path(argv: &[String], cwd: &Path) -> Option<PathBuf> {
         .map(String::as_str)
         .or_else(|| argv.iter().find_map(|a| a.strip_prefix("--setup=")))?;
     Some(cwd.join(setup))
-}
-
-/// The package modules the command line `argv` (run in `cwd`) imports: its setup file's
-/// `importArts`, the artifacts of every module it imports, directly or not, outside the
-/// toolchain's own; `None` when it has no setup file or the file cannot be read.
-pub fn import_closure(argv: &[String], cwd: &Path) -> Option<BTreeSet<String>> {
-    let text = std::fs::read_to_string(setup_path(argv, cwd)?).ok()?;
-    let json = Tree::of(&text).ok()?;
-    let modules = json.get("importArts")?.as_object()?.iter();
-    Some(modules.map(|(m, _)| m.to_string()).collect())
 }

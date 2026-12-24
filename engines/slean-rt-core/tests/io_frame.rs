@@ -9,7 +9,7 @@ mod frame_stubs;
 
 /// A fresh Lean string of `s`.
 fn s(s: &str) -> *mut lean_object {
-    slean_rt_core::string::mk_string(s)
+    slean_rt_core::lean::mk_string(s)
 }
 
 /// Whether the `IO` result `r` is a success (and releases it).
@@ -320,7 +320,7 @@ fn debugging_helpers_return_their_continuations_value() {
         assert!(lean_is_persistent(p));
         assert_eq!(
             lean_closure_max_args(lean_box(0)),
-            lean_box(LEAN_CLOSURE_MAX_ARGS as usize)
+            lean_box(LEAN_CLOSURE_MAX_ARGS)
         );
         assert_eq!(
             lean_max_small_nat(lean_box(0)),

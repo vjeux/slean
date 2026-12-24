@@ -274,7 +274,7 @@ pub trait ReduceCtx: Sized {
     where
         Self: Sized,
     {
-        crate::decline(slean_kernel::nbe::OUT_OF_STACK)
+        crate::decline("maximum recursion depth has been reached")
     }
 
     /// The names a reduction takes as it goes (Meta's name generator; `None`: a context whose

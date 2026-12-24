@@ -729,17 +729,6 @@ pub(crate) enum ArrowProp {
     BVar(u32, usize),
 }
 
-/// `Level.isNeverZero`
-pub(crate) fn is_never_zero<C: ArenaCtx>(chk: &Checker<'_, C>, u: LevelId) -> bool {
-    use slean_term::LevelView as L;
-    match chk.st.level_view(u) {
-        L::Succ(_) => true,
-        L::Max(a, b) => is_never_zero(chk, a) || is_never_zero(chk, b),
-        L::IMax(_, b) => is_never_zero(chk, b),
-        _ => false,
-    }
-}
-
 /// `isArrowProposition' type n`
 fn is_arrow_proposition_aux<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,

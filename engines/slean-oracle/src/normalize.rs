@@ -424,7 +424,7 @@ fn kernel_continuation(line: &str) -> bool {
 }
 
 /// spec 040 FR45: how the detail of a test of Lean's suite that passes on the kernel's error
-/// wording alone starts (spec 001 DEC-6), which post-merge counts each cycle.
+/// wording alone starts (spec 001 DEC-6).
 pub const KERNEL_WORDING: &str =
     "the kernel's error wording differs, rejecting at the same positions";
 
@@ -451,7 +451,7 @@ pub enum KernelComparison {
 /// spec 040 FR45: the comparison of two outputs of a test of Lean's suite, insensitive to the
 /// kernel's `diagnostics` counters, to its error wording at the same rejection positions (in a
 /// `#guard_msgs` docstring too; spec 001 DEC-6) and to its deterministic timeouts; the counters
-/// alone are told apart from the wording, which post-merge counts (spec 040 FR45).
+/// alone are told apart from the wording (spec 040 FR45).
 pub fn kernel_comparison(reference: &str, slean: &str) -> KernelComparison {
     if same_output(reference, slean) {
         return KernelComparison::Same;
@@ -1035,8 +1035,8 @@ mod kernel_tests {
     /// spec 040 FR45, spec 001 DEC-6: the kernel's `diagnostics` counters (`[kernel] unfolded
     /// declarations …`, the evaluation-based kernel's unfoldings) are set aside: a message of
     /// nothing else on one side only, other counts, or a section of them inside a message with
-    /// other counters compares as the kernel's counters alone (told apart from its wording, which
-    /// post-merge counts), in the output and in a `#guard_msgs` docstring.
+    /// other counters compares as the kernel's counters alone (told apart from its wording), in the
+    /// output and in a `#guard_msgs` docstring.
     /// Positive controls: another counter's count, and another message, still differ.
     #[test]
     fn the_kernel_s_diagnostics_counters_are_set_aside() {

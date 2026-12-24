@@ -42,7 +42,7 @@ fn check(text: &str, threads: usize) -> Result<(), slean_kernel::CheckError> {
 fn a_declaration_nested_under_65536_binders_is_declined() {
     for threads in [1, 4] {
         let err = check(&export(65_536), threads).expect_err("a decline");
-        assert_eq!(err.error.failure, Failure::Decline, "{err}");
+        assert_eq!(err.error.failure(), Failure::Decline, "{err}");
         check(&export(1_000), threads).expect("the shallower declaration is accepted");
     }
 }

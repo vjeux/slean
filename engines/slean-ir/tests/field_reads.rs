@@ -84,7 +84,7 @@ fn decls() -> Arc<Decls> {
     let matched = FnBody {
         instrs: vec![],
         term: Terminal::Case {
-            tid: Name::from_dotted("Test.T"),
+            tid: Name::from_dotted("Test.T").into(),
             x: 1,
             x_ty: IrType::Object,
             alts: vec![alt(0), alt(1)],
@@ -131,8 +131,8 @@ fn object(tag: u32, fields: u32, scalars: u32) -> Obj {
     // SAFETY: a fresh object, each of its fields set.
     unsafe {
         let o = abi::lean_alloc_ctor(tag, fields, scalars);
-        for i in 0..fields as usize {
-            abi::lean_ctor_set(o, i, abi::lean_box(100 + i));
+        for i in 0..fields {
+            abi::lean_ctor_set(o, i, abi::lean_box(100 + i as usize));
         }
         o
     }

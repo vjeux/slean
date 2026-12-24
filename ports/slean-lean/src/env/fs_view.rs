@@ -51,7 +51,7 @@ pub(crate) struct Epoch {
 }
 
 /// A session's (or the process's) imports: the [`IMPORT_CLOCK`] value of its current import, and
-/// that import's search-path directories.
+/// that import's search-path directories, each with that of its modules' setup files.
 #[derive(Default)]
 struct Imports {
     since: AtomicU64,
@@ -81,10 +81,19 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
     if crate::elab::proof_cache::dir().is_some() {
         slean_olean_abi::reader::ask_each_file();
     }
+    // (with the directory of each one's setup files, which are asked about for each module but Lean's own:
+    // `slean_pack::held::own_by`)
+    let setups = |r: &PathBuf| {
+        let lake_s = !slean_base::toolchain::is_in_own_library(r);
+        let ir = lake_s.then(|| slean_base::layout::ir_beside(r)).flatten();
+        ir.map(|(ir, _)| ir)
+    };
     let roots = roots
         .into_iter()
         .filter(|r| !r.as_os_str().is_empty())
         .map(|r| resolve_path(&r).into_owned())
+        .flat_map(|r| [setups(&r), Some(r)])
+        .flatten()
         .collect();
     IMPORTS.with(|i| {
         let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
@@ -289,8 +298,7 @@ pub fn is_dir(path: &Path) -> bool {
     dir(&path, e).there
 }
 
-/// Whether the file system has `path` (following symbolic links): from its directory's names within
-/// an import.
+/// Whether the file system has `path` (following symbolic links): from its directory's names within an import.
 pub fn exists(path: &Path) -> bool {
     let path = resolve_path(path);
     let Some(e) = epoch() else {
@@ -410,13 +418,18 @@ impl slean_pack::held::View for Import {
     fn real(&self, path: &Path) -> Option<PathBuf> {
         real(path)
     }
+    fn start(&self, path: &Path) -> Option<Vec<u8>> {
+        let there = exists(path);
+        there.then(|| slean_pack::held::Now.start(&resolve_path(path)))?
+    }
 }
 
-/// What the file at `path` is (`slean_pack::held::is`), as that import sees it.
+/// What the file at `path` is (`slean_pack::held::is`), as that import sees it: a module of a package's pack has none.
 pub fn is(path: &Path) -> Is {
-    match pack(path) {
-        Ok(pack) => Is::of(pack.bytes()),
+    match exists(path).then(|| pack(path)) {
+        None => Is::None,
+        Some(Ok(pack)) => Is::of(pack.bytes()),
         // (no pack, another slean's or a damaged one: its header says which)
-        Err(_) => slean_pack::held::is(&resolve_path(path)),
+        Some(Err(_)) => slean_pack::held::is(&resolve_path(path)),
     }
 }

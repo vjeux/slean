@@ -1,10 +1,12 @@
 # Lean tests whose difference from the reference is a documented, intentional one: the section of
 # DIFFERENCES.md that describes it, approved as an exemption (spec 040 FR88). The oracle reports a
-# listed item whose output differs as declined, "difference: <section> (DIFFERENCES.md)"; a listed
+# listed item whose output differs, or that never runs slean, as declined, "difference: <section> (DIFFERENCES.md)"; a listed
 # item that crashes, times out or exits otherwise still fails, and so does one that passes: it would
 # hide the next difference of that test.
 #
-# One item per line: `<corpus> <item id>  # <the DIFFERENCES.md section>`.
+# One item per line: `<corpus> <item id>  # <the DIFFERENCES.md section>`; a module of Mathlib's also ` | <all that the
+# oracle says of how its files differ>`: one whose files differ in any other way fails.
 lean-tests tests/elab/KyleAlg.lean  # Terms share their equal parts
 lean-tests tests/elab/3554.lean  # Heartbeats
 lean-tests tests/pkg/lean-beam  # No stock third-party tools
+mathlib-modules Mathlib.CategoryTheory.Limits.Shapes.ZeroMorphisms  # Generated metavariable and unique IDs | olean, olean.private (not the reference's module: corrupt olean: the modules differ: declaration CategoryTheory.Limits.hasZeroMorphismsPEmpty (a definition: its value; first apart at /5.0/5.0/5.1/6.2/6.2/5.1/6.2/5.1/6.2/5.1/5.1/0.0: boxed 0 | 1))

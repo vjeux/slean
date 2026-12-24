@@ -616,7 +616,6 @@ pub(super) fn with_store<R>(
     let r = f(&mut entries, s);
     m.set(0, entries);
     m.set(1, store);
-    drop(m);
     (o, r)
 }
 
@@ -815,7 +814,6 @@ impl EGraphSlot {
 #[derive(Clone, Copy)]
 pub(crate) struct NodeMeta {
     pub(crate) id: NodeId,
-    pub(crate) congr: NodeId,
     pub(crate) size: u32,
     pub(crate) interpreted: bool,
     pub(crate) ctor: bool,
@@ -827,7 +825,6 @@ impl NodeMeta {
     pub(crate) fn from_data(id: NodeId, d: &ENodeData) -> Self {
         Self {
             id,
-            congr: d.congr,
             size: d.size,
             interpreted: d.has_flag(node_flag::INTERPRETED),
             ctor: d.has_flag(node_flag::CTOR),

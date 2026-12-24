@@ -14,9 +14,13 @@ impl Toolchain {
     /// The one this program is of: the directory above its own (`IO.appDir`), which `lean --print-prefix` prints.
     /// Looked for once: a process stays the program it was started from, and Lake asks for each module.
     pub fn own() -> Option<Toolchain> {
+        Toolchain::own_kept().cloned()
+    }
+
+    fn own_kept() -> Option<&'static Toolchain> {
         static OWN: crate::sync::OnceLock<Option<Toolchain>> = crate::sync::OnceLock::new();
         OWN.get_or_init(|| Toolchain::of_program(&std::env::current_exe().ok()?))
-            .clone()
+            .as_ref()
     }
 
     fn of_program(exe: &Path) -> Option<Toolchain> {
@@ -82,6 +86,12 @@ impl Toolchain {
         }
     }
 
+    /// Whether `path` lies in its library, as it's written.
+    fn holds(&self, path: &Path) -> bool {
+        path.strip_prefix(&self.0)
+            .is_ok_and(|below| below.starts_with("lib/lean"))
+    }
+
     /// Whether there is one: a package's `.lake/build` has a `bin` and a `lib/lean` too, and no `lean`.
     fn is_there(&self) -> bool {
         self.program("lean").is_file() && self.lib_dir().is_dir()
@@ -97,6 +107,11 @@ impl Toolchain {
         let real = |p: &Path| crate::observe::canonicalize(p).ok();
         real(lean).is_some_and(|lean| real(&self.program("lean")) == Some(lean))
     }
+}
+
+/// Whether `path` is this program's toolchain's library or a file of it: Lean's own modules, which no Lake builds.
+pub fn is_in_own_library(path: &Path) -> bool {
+    Toolchain::own_kept().is_some_and(|own| own.holds(path))
 }
 
 /// Whether `lean` is the one beside this program ([`Toolchain::is_own`]).
@@ -145,6 +160,15 @@ mod tests {
         ] {
             assert_eq!(real.has_lean(&d.join(lean)), its, "{lean}");
         }
+        for (path, its) in [
+            ("lib/lean", true),
+            ("lib/lean/Init/Prelude.olean", true),
+            ("lib/leanx/A.olean", false),
+            ("lib/A.olean", false),
+        ] {
+            assert_eq!(real.holds(&real.root().join(path)), its, "{path}");
+        }
+        assert!(!real.holds(&two.join("lib/lean")));
         assert!(!real.is_there());
         std::fs::create_dir_all(real.lib_dir()).unwrap();
         assert!(real.is_there());

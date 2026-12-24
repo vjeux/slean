@@ -404,21 +404,19 @@ static ARMED: SessionLocal<Mutex<Option<Armed>>> = SessionLocal::new();
 
 /// spec 043 FR12: arms the language server's cut-off of a new version, `new_text` (its file map
 /// `new_file_map`), against the version the file worker kept: `old_snap` processing `old_text`
-/// (its file map `old_file_map`), with its commands' recordings `recs` by position.
+/// (its file map `old_file_map`), with its commands' recordings `recs` by position, and `e` the edit between them.
 pub fn arm_kept(
     old_snap: &HeaderParsedSnapshot,
     old_file_map: &lean_types::lean::data::position::FileMap,
     recs: Arc<Recordings>,
     new_file_map: &lean_types::lean::data::position::FileMap,
+    e: fast::Edit,
     version: u64,
 ) {
     use lean_types::lean::data::position::FileMapApi as _;
     let old_text = old_file_map.source().as_str().to_string();
     let new_text = new_file_map.source().as_str().to_string();
     *ARMED.get().lock().unwrap_or_else(|e| e.into_inner()) = None;
-    let Some(e) = fast::edit(&old_text, &new_text) else {
-        return;
-    };
     let Some(oc) = rl::commands(old_snap) else {
         log("the kept version has no commands");
         return;
@@ -670,7 +668,10 @@ fn splice(
     let old_snap = a.old_snap.get();
     let oc = rl::commands(old_snap).ok_or("the snapshot has no commands")?;
     let spans = oc.spans(a.old_len);
-    let (i, j) = (a.first, a.after);
+    // `edited` holds the commands before the cut, the latest first.
+    let above: Vec<&lean_types::init::prelude::Syntax> = edited.iter().collect();
+    let i = oc.begin(above.into_iter().rev()).min(a.first);
+    let j = a.after;
     let last = oc.cmds.len() - 1;
     if j > last {
         return Err("no command after the edit".into());
@@ -686,10 +687,9 @@ fn splice(
     // collected for their syntax (a version the language server cancelled may have left frames of
     // its own commands at the same positions), all of them.
     let _ = new_state.env().checked().get();
-    // `edited` holds the commands before the cut, the latest first: those starting at or after the
-    // first edited command's start are the edited ones, each matched to the frame of its own
-    // elaboration by its syntax (a version cancelled midway may have left a frame for the same text
-    // at the same position, missing the reads it never made).
+    // Those of them that start at or after the first edited command's start are the edited ones, each matched to the frame
+    // of its own elaboration by its syntax (a version cancelled midway may have left a frame for the same text at the same
+    // position, missing the reads it never made).
     let mut wanted: Vec<lean_obj::Obj> = Vec::new();
     for stx in edited.iter() {
         let Some(p) = slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
@@ -918,12 +918,16 @@ fn splice(
         }
         Ok(env)
     };
-    let patch_env = |env: &lean_types::lean::environment::LeanEnvironment|
-     -> Result<lean_types::lean::environment::LeanEnvironment, String> {
+    let lists = Default::default();
+    let patch_all_but_contexts = |env: &lean_types::lean::environment::LeanEnvironment| -> Result<
+        lean_types::lean::environment::LeanEnvironment,
+        String,
+    > {
         let mut env = crate::env::environment::replace_local_constants(
             env.clone(),
             new_state.env(),
             &names,
+            &lists,
         )?;
         env = ranges(env)?;
         // The later commands' module documentation, moved by the edit's lines.
@@ -931,12 +935,9 @@ fn splice(
             && let Some(idx) = module_doc_idx
         {
             env = moved_entries(|lost| {
-                crate::env::environment::map_later_list_entries(
-                    env,
-                    before_j.env(),
-                    idx,
-                    &|d| shift.module_doc(d).unwrap_or_else(|| lost(d)),
-                )
+                crate::env::environment::map_later_list_entries(env, before_j.env(), idx, &|d| {
+                    shift.module_doc(d).unwrap_or_else(|| lost(d))
+                })
             })?;
         }
         // The modules the edited commands now use beyond the imports' own (`extraModUses`), in
@@ -952,6 +953,14 @@ fn splice(
             )?;
         }
         Ok(env)
+    };
+    let contexts = crate::env::environment::LaterContexts::new(
+        before_j.env(),
+        new_state.env(),
+        &patch_all_but_contexts,
+    )?;
+    let patch_env = |env: &lean_types::lean::environment::LeanEnvironment| {
+        patch_all_but_contexts(env).and_then(|env| contexts.of(env))
     };
     let patch = |old: &CmdState| -> Result<CmdState, String> {
         let quot_ctxts = patched_quot_ctxts(&before_j, new_state, old);

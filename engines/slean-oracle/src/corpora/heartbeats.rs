@@ -709,8 +709,6 @@ pub fn aggregate(results: &[ItemResult]) -> String {
     )
 }
 
-/// The 1-minute load average (`/proc/loadavg`).
-
 fn item(id: String, dir: &Path, args: Vec<String>, inputs: Vec<PathBuf>) -> Item {
     Item {
         id,

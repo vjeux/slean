@@ -2,6 +2,7 @@
 //! the AC-compatible order that `simp` checks a permutation theorem's result against, for both forms of a
 //! term (spec 027 FR66).
 
+use crate::discr::reduce_dt;
 use crate::form::MetaForm;
 use slean_base::hash::table::FxHashMap;
 use slean_term::form::{View, ctor_weight, level_norm_lt, literal_lt, name_cmp};
@@ -65,8 +66,12 @@ impl<M: MetaForm> Ac<'_, M> {
         if let Some(&r) = self.reduced.get(&e) {
             return Ok(r);
         }
-        let simple_only = self.mode == ReduceMode::ReduceSimpleOnly;
-        let r = self.m.discr_reduce(e, simple_only)?;
+        let r = match self.mode {
+            ReduceMode::ReduceSimpleOnly => {
+                self.m.with_simple_reduction(|m| reduce_dt(m, e, false))?
+            }
+            _ => reduce_dt(self.m, e, false)?,
+        };
         self.reduced.insert(e, r);
         Ok(r)
     }
@@ -110,7 +115,8 @@ impl<M: MetaForm> Ac<'_, M> {
         if let Some((.., r)) = self.params.iter().find(|(g, k, _)| (*g, *k) == (f, n)) {
             return Ok(r.clone());
         }
-        let r: Rc<[bool]> = self.m.instance_params(f, n)?.into();
+        let params = self.m.params(f, n)?;
+        let r: Rc<[bool]> = params.iter().map(|p| p.is_instance).collect();
         self.params.push((f, n, r.clone()));
         Ok(r)
     }

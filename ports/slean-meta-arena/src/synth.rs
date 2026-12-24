@@ -77,7 +77,7 @@ pub struct Instance {
 }
 
 /// A candidate of `getInstances`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum InstanceVal {
     /// A local instance's free variable.
     Local(ExprId),
@@ -939,12 +939,6 @@ fn telescope_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, num: usize) -> 
     answer_nodes(chk, &parts, visited, &mut |_, _| true)
 }
 
-/// Charges `n` heartbeats for a walk over an answer as a tree, capped well past every limit:
-/// the counter itself wraps, so a term of 2^64 nodes would otherwise take heartbeats off it.
-fn charge_tree<C: ArenaCtx>(chk: &Checker<'_, C>, n: u64) {
-    chk.ctx.charge_heartbeats(n.min(1 << 40));
-}
-
 struct Abst {
     /// Whether universe metavariables are abstracted too.
     levels: bool,
@@ -1113,10 +1107,12 @@ fn open_abstract_mvars_result_fresh<C: SynthHost>(
     // heartbeat a node on stock Lean ([`answer_nodes`]).
     if !a.param_names.is_empty() {
         let params: Vec<LevelId> = a.param_names.iter().map(|&n| chk.st.mk_param(n)).collect();
-        charge_tree(chk, level_param_nodes(chk, a, &params));
+        chk.ctx
+            .charge_heartbeats(level_param_nodes(chk, a, &params));
     }
     let mut e = chk.instantiate_level_params(a.expr, &a.param_names, &us);
-    charge_tree(chk, telescope_nodes(chk, e, a.num_mvars));
+    chk.ctx
+        .charge_heartbeats(telescope_nodes(chk, e, a.num_mvars));
     let lctx = chk.ctx.mctx().current_lctx();
     let mut mvars: Vec<ExprId> = Vec::new();
     while mvars.len() < a.num_mvars {
@@ -1339,7 +1335,7 @@ impl TableKey {
                 } else {
                     let i = self.next_idx;
                     self.next_idx += 1;
-                    let v = chk.st.mk_fvar(FVarId(TC_FVAR | i as u32));
+                    let v = chk.st.mk_fvar(crate::Vars::Key.nth(i as usize));
                     self.emap.insert(e, v);
                     v
                 }
@@ -1682,16 +1678,14 @@ impl Synth {
             // This is where a search whose answers grow spends most of a round, and where Lean
             // crosses its limit; charged only for making the answer, the engine went on to one
             // enormous answer Lean never makes.
-            charge_tree(
-                chk,
-                assignment_nodes(chk, val, &fresh_mvars, &fresh_levels)
-                    .saturating_mul(4)
-                    .saturating_add(telescope_nodes(
-                        chk,
-                        answer.result_type,
-                        answer.result.num_mvars,
-                    )),
-            );
+            let nodes = assignment_nodes(chk, val, &fresh_mvars, &fresh_levels)
+                .saturating_mul(4)
+                .saturating_add(telescope_nodes(
+                    chk,
+                    answer.result_type,
+                    answer.result.num_mvars,
+                ));
+            chk.ctx.charge_heartbeats(nodes);
             if crate::defeq::is_def_eq(chk, mvar, val)? {
                 Ok(Some(snapshot(chk)))
             } else {
@@ -1732,9 +1726,10 @@ impl Synth {
             C::trace_push(chk, SynthTraceEvent::NewAnswer { size: c.size, val });
         }
         let (result, heartbeats) = abstract_mvars(chk, val, true)?;
-        charge_tree(chk, heartbeats);
+        chk.ctx.charge_heartbeats(heartbeats);
         // Inferring the answer's type opens its telescope ([`answer_nodes`]).
-        charge_tree(chk, telescope_nodes(chk, result.expr, result.num_mvars));
+        chk.ctx
+            .charge_heartbeats(telescope_nodes(chk, result.expr, result.num_mvars));
         let result_type = crate::infer::infer_type(chk, result.expr)?;
         Ok(Answer {
             result,
@@ -2047,6 +2042,7 @@ impl Synth {
 
     /// `resume`: the answer on top of the resume stack solves its consumer's next subgoal.
     fn resume<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>) -> R<()> {
+        chk.ctx.charge_heartbeats(crate::beats::RESUME);
         let (c, answer) = self.resume_stack.pop().expect("resume stack");
         let Some(&mvar) = c.subgoals.first() else {
             panic!("resume found no remaining subgoals");

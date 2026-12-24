@@ -2,10 +2,11 @@
 //! metadata and edits, notification builders and the module/URI mapping. The derived
 //! `Inhabited DocumentMeta` is lean-derive's.
 
+use crate::env::resolve_name::NameKey;
 use lean_obj::closure::{Closure, decode_est_out, est_out};
 use lean_obj::{Int, LArray, LString, LeanLazy, Nat, Obj, Shared, Value};
 use lean_types::init::prelude::{Name, NameView, PosRaw};
-use lean_types::init::system::file_path::FilePathApi;
+use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::Stream;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::json_rpc::Notification;
@@ -23,7 +24,7 @@ use lean_types::lean::parser::types::InputContext;
 use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::lean::syntax::Range as SyntaxRange;
 use lean_types::prelude::*;
-use lean_types::{Boxed, Option as LOption};
+use lean_types::{Boxed, List, Option as LOption};
 
 /// The world token an `IO` action is applied to.
 fn world() -> Obj {
@@ -211,34 +212,63 @@ pub fn external_name_to_uri_q(name: Name) -> LOption<LString> {
     }
 }
 
+/// spec 042 FR5: a run of lookups of modules' sources in the source search path `sp` ([`with_source_lookups`]), and the
+/// URI of each that it has asked for so far.
+struct SourceLookups {
+    sp: List<FilePath>,
+    uris: std::collections::HashMap<NameKey, LOption<LString>>,
+}
+
+thread_local! {
+    static SOURCE_LOOKUPS: std::cell::RefCell<Option<SourceLookups>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// spec 042 FR5: runs `f` with each module's source looked up once ([`document_uri_from_module_q`]), in the source search
+/// path `sp`: loading the search path's `.ilean` files asks for each one's module and for its imports, about 100,000 times
+/// for Mathlib's 9,117, and each time every package's directory is asked for the module.
+pub fn with_source_lookups<T>(sp: List<FilePath>, f: impl FnOnce() -> T) -> T {
+    let run = SourceLookups {
+        sp,
+        uris: Default::default(),
+    };
+    let _run = slean_base::scoped::replace(&SOURCE_LOOKUPS, Some(run));
+    f()
+}
+
 /// `Lean.Server.documentUriFromModule? modName`: the URI of the module's source in the source
 /// search path, symlinks resolved; `none` when the file is gone.
 pub fn document_uri_from_module_q(mod_name: Name) -> Result<LOption<LString>, IoError> {
     if let Some(uri) = external_name_to_uri_q(mod_name.clone()).get() {
         return Ok(LOption::some(uri.clone()));
     }
-    // spec 042 FR5: inside a run of lookups, through what the run found.
-    if let Some(found) = crate::data::util::path::source_of(&mod_name) {
-        return Ok(LOption::from_option(found?.map(|real| {
-            slean_init::system::init::system::uri::path_to_uri(
-                lean_types::init::system::file_path::FilePath::mk(LString::new(&real)),
-            )
-        })));
-    }
-    let sp = crate::data::util::path::get_src_search_path()?;
-    static LEAN: LeanLazy<LString> = LeanLazy::new(|| LString::new("lean"));
-    let Some(path) = crate::data::util::path::find_module_with_ext(sp, LEAN.get(), mod_name)?
-        .get()
-        .cloned()
-    else {
-        return Ok(LOption::none());
+    let key = NameKey(mod_name.clone());
+    let run = SOURCE_LOOKUPS.with(|s| {
+        let s = s.borrow();
+        s.as_ref()
+            .map(|run| (run.sp.clone(), run.uris.get(&key).cloned()))
+    });
+    let sp = match run {
+        Some((_, Some(uri))) => return Ok(uri),
+        Some((sp, None)) => sp,
+        None => crate::data::util::path::get_src_search_path()?,
     };
+    static LEAN: LeanLazy<LString> = LeanLazy::new(|| LString::new("lean"));
+    let path = crate::data::util::path::find_module_with_ext(sp, LEAN.get(), mod_name)?;
     // Resolve symlinks (such as `src` in the build dir) so that files are opened in the right
     // folder.
-    let path = lean_types::externs::init::system::io::real_path(path)?;
-    Ok(LOption::some(
-        slean_init::system::init::system::uri::path_to_uri(path),
-    ))
+    let path = path.get().cloned();
+    let path = path.map(lean_types::externs::init::system::io::real_path);
+    let uri = LOption::from_option(
+        path.transpose()?
+            .map(slean_init::system::init::system::uri::path_to_uri),
+    );
+    SOURCE_LOOKUPS.with(|s| {
+        if let Some(run) = s.borrow_mut().as_mut() {
+            run.uris.insert(key, uri.clone());
+        }
+    });
+    Ok(uri)
 }
 
 /// `Lean.Server.moduleFromDocumentUri uri`: the module the URI's file is in the source search

@@ -528,8 +528,6 @@ const EXPORTS_APART: &[(&str, &str)] = &[
     // accepted by slean, where stock Lean comes to the theorem before the quotient package
     ("quot_lift_reduction_ok", "Checking exports"),
     ("quot_lift_overapplied_ok", "Checking exports"),
-    // refused by slean's kernel, by stock Lean's reader
-    ("dup_decl_name_reject", "Checking exports"),
 ];
 
 /// What judges the corpus's exports.
