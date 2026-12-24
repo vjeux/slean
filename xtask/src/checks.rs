@@ -263,6 +263,10 @@ pub(crate) const TABLE: Table = &[
         Full(Lake, 8, OnMain),
     ),
     ("lake-repeats --lean-src {lean4}", Full(Lake, 7, OnMain)),
+    (
+        "import-plans --toolchain {toolchain} --stock {stock} --seed {seed}",
+        Full(Lake, 3, Of(&[Packs])),
+    ),
     ("slean-format-check", Full(Lake, 4, Of(&[Packs]))),
     ("export-diff", Full(Lake, 3, OnMain)),
     (

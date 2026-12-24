@@ -47,6 +47,7 @@ mod grammar_gen_init;
 mod grammar_gen_pp;
 mod handed_on;
 mod ide_smoke;
+mod import_plans;
 mod incr_check;
 mod incr_lake;
 mod ir;
@@ -236,6 +237,7 @@ fn usage() -> String {
         lake_precompile_check::USAGE,
         lake_repeats::USAGE,
         lake_upgrade::USAGE,
+        import_plans::USAGE,
         lake_ram_check::USAGE,
         coverage::USAGE,
         dead_code::USAGE,
@@ -459,6 +461,7 @@ fn main() {
         Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("lake-repeats") => lake_repeats::run_cmd(args),
+        Some("import-plans") => import_plans::run_cmd(args),
         Some("lake-upgrade") => lake_upgrade::run_cmd(args),
         Some("lake-ram-check") => lake_ram_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
