@@ -867,20 +867,13 @@ impl Flat {
         }
         if self.tracing {
             let f = &self.vars[v as usize];
-            let msg = if blocked {
-                format!(
-                    "user annotation blocked owning {}: {}",
-                    pp_fvar(m, f)?,
-                    self.reason(r).to_string(m)?
-                )
-            } else {
-                format!("own {}: {}", pp_fvar(m, f)?, self.reason(r).to_string(m)?)
+            let what = match blocked {
+                true => "user annotation blocked owning ",
+                false => "own ",
             };
-            crate::core::rt::trace::add_trace(
-                &mut CompilerTrace(m),
-                COMPILER_INFER_BORROW.get(),
-                crate::core::rt::message::of_str(&msg),
-            )?;
+            let msg = crate::m!(what, pp_fvar(m, f)?, ": ", self.reason(r).to_string(m)?);
+            let class = COMPILER_INFER_BORROW.get();
+            crate::core::rt::trace::add_trace(&mut CompilerTrace(m), class, msg)?;
         }
         if !blocked {
             self.owned[v as usize] = true;

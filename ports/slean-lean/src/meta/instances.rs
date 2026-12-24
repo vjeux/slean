@@ -316,12 +316,8 @@ pub fn check_impossible_instance(
             return Ok(());
         }
         let n = msgs.len();
-        // `.joinSep msgs.toList .nil`.
-        let joined = msgs.into_iter().fold(None, |acc: Option<MessageData>, x| match acc {
-            None => Some(x),
-            Some(a) => Some(m!(a, "", x)),
-        });
-        let joined = joined.unwrap_or_else(|| m!(""));
+        let nil = crate::lean_globals::lean::message::NIL.get().clone();
+        let joined = crate::data::vocab::message::message_join_sep(lean_types::List::from_vec(msgs), nil);
         let msg = m!(
             "This instance has ",
             n.to_string(),

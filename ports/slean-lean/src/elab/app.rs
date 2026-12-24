@@ -4403,14 +4403,13 @@ pub fn resolve_lval_aux(
                 text("which has only "),
                 nat(&num_fields),
                 text(" field"),
-                text(if nf == 1 { "" } else { "s" }),
+                crate::elab::error_utils::plural_in_message(nf == 1),
             ]);
             let msg = cat(vec![
                 text("Invalid projection: Index `"),
                 nat(idx),
                 text("` is invalid for this structure; "),
                 text(&valid),
-                text(""),
             ]);
             let msg = MessageData::compose(
                 MessageData::compose(msg, crate::data::vocab::message::message_note(note)),

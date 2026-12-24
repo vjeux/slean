@@ -809,7 +809,7 @@ pub fn interpreted_as_parameters(ids: List<Name>) -> MessageData {
     let one = ids.len() == 1;
     crate::m!(
         "The identifier",
-        text(if one { "" } else { "s" }),
+        super::error_utils::plural_in_message(one),
         " ",
         ids_str,
         " ",
