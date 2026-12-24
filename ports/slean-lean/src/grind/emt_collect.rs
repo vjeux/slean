@@ -920,7 +920,7 @@ pub fn mk_ematch_theorem_with_kind_q(
                     }
                     _ => {
                         return crate::grind::handles::panic_m(
-                            "PANIC at Lean.Meta.Grind.mkEMatchTheoremWithKind? Lean.Meta.Tactic.Grind.EMatchTheorem:1388:13: unreachable code has been reached",
+                            "PANIC at Lean.Meta.Grind.mkEMatchTheoremWithKind? Lean.Meta.Tactic.Grind.EMatchTheorem:1376:13: unreachable code has been reached",
                         );
                     }
                 };
@@ -1001,12 +1001,7 @@ pub fn get_pattern_arg_kinds(
                     None => PatternArgKind::TypeFormer,
                 }
             } else {
-                let ExprView::Fvar { fvar_id } = x.view() else {
-                    return crate::grind::handles::panic_m(
-                        "PANIC at Lean.Expr.fvarId! Lean.Expr:1990:16: fvar expected",
-                    );
-                };
-                let decl = m.get_fvar_decl(fvar_id)?;
+                let decl = m.get_fvar_decl(&crate::data::vocab::expr::fvar_id_bang(x))?;
                 if (crate::data::vocab::local_context::binder_info(&decl) as u8) == 3 {
                     PatternArgKind::InstImplicit
                 } else {

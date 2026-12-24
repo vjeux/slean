@@ -271,7 +271,7 @@ fn mk_branching_messages(m: &mut MetaM<'_>, g: &Graph, costs: &[f64]) -> Res<Opt
                 let clctx = match g.index(&c) {
                     Some(ci) => g.infos[ci].lctx.clone(),
                     None => crate::grind::handles::panic_m(
-                        "PANIC at Std.HashMap.get! Std.Data.HashMap.Basic: key is not present in hash table",
+                        "PANIC at Std.DHashMap.Internal.AssocList.get! Std.Data.DHashMap.Internal.AssocList.Basic:163:11: key is not present in hash table",
                     )?,
                 };
                 let cm = in_lctx(m, &clctx, |m| {

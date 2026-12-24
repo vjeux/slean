@@ -223,7 +223,7 @@ pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
-            "Lean.mkNoConfusionType",
+            "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionType",
             "Lean.Meta.Constructions.NoConfusion",
             74,
             60,
@@ -514,7 +514,7 @@ pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
-            "Lean.mkNoConfusionCoreImp",
+            "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionCoreImp",
             "Lean.Meta.Constructions.NoConfusion",
             213,
             60,
@@ -841,7 +841,7 @@ fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
-            "Lean.mkNoConfusionEnum.mkNoConfusionType",
+            "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum.mkNoConfusionType",
             "Lean.Meta.Constructions.NoConfusion",
             375,
             63,
@@ -896,7 +896,7 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
     let ConstantInfoView::InductInfo { val: info } = c.view() else {
         return crate::meta::imports::unreachable_meta(
             m,
-            "Lean.mkNoConfusionEnum.mkNoConfusion",
+            "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkNoConfusionEnum.mkNoConfusion",
             "Lean.Meta.Constructions.NoConfusion",
             402,
             63,

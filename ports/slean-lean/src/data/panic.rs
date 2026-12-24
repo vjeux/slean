@@ -45,7 +45,7 @@ pub fn head<T: Value>(xs: &lean_types::List<T>, default: impl FnOnce() -> T) -> 
             "Init.Data.List.BasicAux",
             "List.head!",
             80,
-            11,
+            12,
             "empty list",
         ),
     }

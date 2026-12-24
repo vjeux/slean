@@ -62,7 +62,7 @@ fn go(m: &mut CoreM<'_>, s: &mut State, names: &[Name]) -> Result<(), Exception>
         } else {
             crate::compiler_ir::panic_at(
                 Obj::boxed(0),
-                "Lean.Compiler.LCNF.collectUsedDecls.go",
+                "_private.Lean.Compiler.LCNF.EmitUtil.0.Lean.Compiler.LCNF.collectUsedDecls.go",
                 "Lean.Compiler.LCNF.EmitUtil",
                 42,
                 8,

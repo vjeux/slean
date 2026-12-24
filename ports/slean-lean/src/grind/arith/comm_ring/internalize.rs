@@ -328,7 +328,7 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
         let x = vars.get(i).cloned().unwrap_or_else(|| {
             // not a Lean exception: `panic_m`'s default, after its message.
             let _ = crate::grind::handles::panic_m::<()>(
-                "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
+                "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
             );
             crate::data::vocab::expr_consts::inst_inhabited_expr()
         });

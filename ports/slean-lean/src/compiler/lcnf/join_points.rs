@@ -1355,16 +1355,7 @@ pub mod extender_entries {
     /// `fvarMap[jp]!` (an empty map past it, after Lean's panic).
     fn translator(e: &JpExtendM<'_>, jp: &FVarId) -> Translator {
         e.with_state(|s| s.fvar_map().get(jp).cloned())
-            .unwrap_or_else(|| {
-                crate::compiler::panic_at(
-                    HashMapExt::empty(),
-                    "Lean.Compiler.LCNF.JoinPointContextExtender",
-                    "Lean.Compiler.LCNF.JoinPoints",
-                    0,
-                    0,
-                    "key is not in the map",
-                )
-            })
+            .unwrap_or_else(|| crate::compiler_ir::hash_map_get_bang_missing(HashMapExt::empty()))
     }
 
     fn scope_contains(e: &JpExtendM<'_>, f: &FVarId) -> bool {
@@ -1731,15 +1722,10 @@ pub mod common_args_entries {
         let scopes = Scopes::cast_ref(a.ctx().jp_scopes());
         Ok(match scopes.get(fcmp, jp) {
             Some(s) => s.contains(fcmp, var),
-            None => crate::compiler::panic_at(
-                TreeSet::<FVarId>::empty(),
-                "Lean.Compiler.LCNF.JoinPointCommonArgs.isInJpScope",
-                "Lean.Compiler.LCNF.JoinPoints",
-                0,
-                0,
-                "key is not in the map",
-            )
-            .contains(fcmp, var),
+            None => {
+                let none = TreeSet::<FVarId>::empty();
+                crate::compiler_ir::tree_map_get_bang_missing(none).contains(fcmp, var)
+            }
         })
     }
 

@@ -152,7 +152,7 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
         let found = crate::env::environment::find_q(env.clone(), ctor_name, false);
         let Some(ConstantInfoView::CtorInfo { val: ctor_info }) = found.get().map(|ci| ci.view())
         else {
-            // `unreachable!` at ToImpureType.lean 93:61: the panic, then `CoreM`'s `default`
+            // `unreachable!` at ToImpureType.lean 93:58: the panic, then `CoreM`'s `default`
             // (throwing the default exception).
             let e = crate::compiler_ir::panic_at(
                 crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
@@ -162,7 +162,7 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
                 "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType",
                 "Lean.Compiler.LCNF.ToImpureType",
                 93,
-                61,
+                58,
                 "unreachable code has been reached",
             );
             return Err(e);
@@ -323,7 +323,7 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
                     let args = crate::data::vocab::expr::get_app_args(t.clone());
                     to_impure_type_visit_app(m, &decl_name.clone(), &args)
                 }
-                _ => unreachable_at("Lean.Compiler.LCNF.toImpureType", 139, 43),
+                _ => unreachable_at("Lean.Compiler.LCNF.toImpureType", 139, 41),
             }
         }
         ExprView::ForallE { body, .. } => {

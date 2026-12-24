@@ -33,6 +33,8 @@ use slean_rt::containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt}
 use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDecls;
 
 use crate::core::rt::message::indent_expr;
+use crate::data::panic::elem;
+use crate::data::vocab::expr_consts::inst_inhabited_expr;
 use crate::m;
 use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr};
 use crate::sym::expr_match::safe::{app_of, spine};
@@ -91,15 +93,11 @@ fn goal<'b, 'a>(m: &'b mut PM<'a>) -> &'b mut GoalM<'a> {
 /// `getContext` (private): the variable context of the current epoch.
 fn get_context(m: &mut PM<'_>) -> Res<Expr> {
     let ctx = m.ctx();
-
-    match idx_opt(ctx.epoch()).and_then(|e| ctx.ctxs().get(e)) {
-        Some(c) => Ok(c.clone()),
-        None => panic_m("PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds"),
-    }
-}
-
-fn idx_opt(n: &Nat) -> Option<usize> {
-    n.to_small()
+    Ok(elem(
+        ctx.ctxs().as_slice(),
+        idx(ctx.epoch()),
+        inst_inhabited_expr,
+    ))
 }
 
 /// `withPrevEpoch k` (private): `k` in the epoch before the current one.
@@ -189,6 +187,16 @@ fn fresh_fvar(m: &mut PM<'_>) -> Expr {
     Expr::fvar(id)
 }
 
+/// An epoch without a declaration, which is `EpochDecls`'s default too.
+fn empty_decls() -> EpochDecls {
+    let none = || slean_rt::containers::hash_map::raw::empty(8);
+    EpochDecls::mk(
+        HashMap::from_obj(none()),
+        HashMap::from_obj(none()),
+        HashMap::from_obj(none()),
+    )
+}
+
 /// The epoch's declarations, the decl map projected by `proj` holding `a` (by `ops`), or a fresh
 /// free variable declared for it (`declareInEpoch proj upd a`).
 fn declare_in_epoch(
@@ -199,10 +207,9 @@ fn declare_in_epoch(
 ) -> Res<Expr> {
     {
         let epoch = idx(m.ctx().epoch());
-        let ds = m.inner_mut().with_state(|s| s.decls().get(epoch).cloned());
-        let Some(ds) = ds else {
-            return panic_m("PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds");
-        };
+        let ds = m
+            .inner_mut()
+            .with_state(|s| elem(s.decls().as_slice(), epoch, empty_decls));
         if let Some(x) = find(&ds) {
             return Ok(x);
         }
@@ -2106,7 +2113,6 @@ pub fn with_proof_context(
     let e8 = || slean_rt::containers::hash_map::raw::empty(8);
 
     {
-        use lean_types::lean::meta::tactic::grind::arith::cutsat::proof::EpochDeclsApi;
         let num_epochs = PersistentArrayExt::size(PersistentArray::<Prod<Vars, VarMap>>::cast_ref(
             get(g)?.vars_history(),
         )) + 1;
@@ -2118,13 +2124,6 @@ pub fn with_proof_context(
         }
         let ring_ctx = Expr::fvar(crate::meta::basic::MetaOps::mk_fresh_fvar_id(meta(g)));
         let pctx = PCtx::mk(LArray::from_vec(ctxs), Nat::small(num_epochs - 1), ring_ctx);
-        let empty_decls = || {
-            EpochDecls::mk(
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-                HashMap::from_obj(e8()),
-            )
-        };
         let init = PState::mk(
             HashMap::from_obj(e8()),
             LArray::from_vec((0..num_epochs).map(|_| empty_decls()).collect()),
@@ -2142,17 +2141,9 @@ pub fn with_proof_context(
                     .clone();
             let n = PersistentArrayExt::size(&history);
             for i in 0..n {
-                let Some(c) = ctxs.get(i).cloned() else {
-                    return panic_m(
-                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                    );
-                };
+                let c = elem(ctxs.as_slice(), i, inst_inhabited_expr);
                 let vars = at(&history, i).fst().clone();
-                let Some(ds) = proof_st(m).decls().get(i).cloned() else {
-                    return panic_m(
-                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                    );
-                };
+                let ds = elem(proof_st(m).decls().as_slice(), i, empty_decls);
                 h = mk_context(m, &c, Some(i), &vars, &ds, h)?;
             }
             let back = ctxs

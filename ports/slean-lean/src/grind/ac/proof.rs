@@ -980,7 +980,7 @@ fn mk_context(m: &mut ACProofM<'_>, h: Expr) -> Res<Expr> {
             Some(v) => vars.push(Expr::app(up.clone(), v.clone())),
             None => {
                 return crate::grind::handles::panic_m(
-                    "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
+                    "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
                 );
             }
         }

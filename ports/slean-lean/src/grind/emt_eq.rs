@@ -456,7 +456,7 @@ fn explain_failure(k: &EMatchTheoremKind) -> Res<&'static str> {
         V::Default { .. } => "failed to find patterns",
         _ => {
             return crate::grind::handles::panic_m(
-                "PANIC at Lean.Meta.Grind.EMatchTheoremKind.explainFailure Lean.Meta.Tactic.Grind.EMatchTheorem:333:16: unreachable code has been reached",
+                "PANIC at _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.EMatchTheoremKind.explainFailure Lean.Meta.Tactic.Grind.EMatchTheorem:336:18: unreachable code has been reached",
             );
         }
     })

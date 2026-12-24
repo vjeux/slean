@@ -308,9 +308,9 @@ pub fn lower_result_type(
             _ => {
                 t = crate::compiler_ir::panic_at(
                     crate::data::vocab::expr_consts::inst_inhabited_expr(),
-                    "Lean.Compiler.LCNF.lowerResultType.resultTypeForArity",
+                    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerResultType.resultTypeForArity",
                     "Lean.Compiler.LCNF.ToImpure",
-                    113,
+                    115,
                     11,
                     "invalid arity",
                 );
@@ -412,9 +412,9 @@ fn lower_let(
                     let Some(ctor_name) = ctor_name else {
                         crate::compiler_ir::panic_at(
                             Obj::boxed(0),
-                            "Lean.Compiler.LCNF.lowerLet",
+                            "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerLet",
                             "Lean.Compiler.LCNF.ToImpure",
-                            145,
+                            148,
                             12,
                             "projection of non-structure type",
                         );
@@ -591,9 +591,9 @@ fn lower_let(
                 None => {
                     crate::compiler_ir::panic_at(
                         Obj::boxed(0),
-                        "Lean.Compiler.LCNF.lowerLet",
+                        "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerLet",
                         "Lean.Compiler.LCNF.ToImpure",
-                        220,
+                        219,
                         14,
                         "reference to unbound name",
                     );
@@ -793,17 +793,8 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
                         alts.push(alt_to_impure(m, b, &discr, alt)?);
                     }
                     let t = name_to_impure_type(m.inner_mut(), cv.type_name)?;
-                    let type_name = match crate::data::vocab::expr::get_app_fn(&t).view() {
-                        ExprView::Const { decl_name, .. } => decl_name.clone(),
-                        _ => crate::compiler_ir::panic_at(
-                            Name::anonymous(),
-                            "Lean.Expr.constName!",
-                            "Lean.Expr",
-                            0,
-                            0,
-                            "constant expected",
-                        ),
-                    };
+                    let type_name = crate::data::vocab::expr::get_app_fn(&t);
+                    let type_name = crate::data::vocab::expr::const_name_bang(&type_name);
                     Ok(Code::cases(Cases::mk(
                         type_name,
                         result_type,
@@ -823,10 +814,10 @@ fn code_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, c: &Code) -> Res<Code>
             _ => {
                 crate::compiler_ir::panic_at(
                     Obj::boxed(0),
-                    "Lean.Compiler.LCNF.Code.toImpure",
+                    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Code.toImpure",
                     "Lean.Compiler.LCNF.ToImpure",
-                    302,
-                    14,
+                    306,
+                    15,
                     "all local functions should be λ-lifted",
                 );
                 break Code::unreach(ty(TOBJ_N.get()));
@@ -890,10 +881,10 @@ fn alt_to_impure(m: &mut CompilerM<'_>, b: &mut Builder, discr: &FVarId, alt: &A
                 ok = false;
                 crate::compiler_ir::panic_at(
                     Obj::boxed(0),
-                    "Lean.Compiler.LCNF.Alt.toImpure",
+                    "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Alt.toImpure.loop",
                     "Lean.Compiler.LCNF.ToImpure",
-                    324,
-                    23,
+                    328,
+                    18,
                     "mismatched fields and params",
                 );
                 Code::unreach(ty(TOBJ_N.get()))

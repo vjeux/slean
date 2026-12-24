@@ -39,23 +39,23 @@ fn node(info: &SourceInfo, kind: Name, args: Vec<Syntax>) -> Syntax {
 
 /// `panic!` in a delaborator: Lean prints the message and runs the default action (`throw default`).
 fn delab_panic(m: &mut DelabM<'_>, decl: &str, line: u64, col: u64) -> Result<TSyntax, Exception> {
-    delab_panic_t(m, decl, line, col)
+    delab_panic_t(m, decl, line, col, "unreachable code has been reached")
 }
 
-/// `panic! "unreachable code has been reached"` at any result type (`instInhabitedDelabM`: one
-/// instance for every result type).
+/// `panic! msg` at any result type (`instInhabitedDelabM`: one instance for every result type).
 fn delab_panic_t<T: lean_obj::Value>(
     m: &mut DelabM<'_>,
     decl: &str,
     line: u64,
     col: u64,
+    msg: &str,
 ) -> Result<T, Exception> {
     let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.PrettyPrinter.Delaborator.Builtins"),
         &LString::new(decl),
         Nat::from_u64(line),
         Nat::from_u64(col),
-        &LString::new("unreachable code has been reached"),
+        &LString::new(msg),
     );
     let inst = ::lean_obj::retype(crate::pp::delab_consts::inst_inhabited_delab_m());
     let act: Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
@@ -4795,6 +4795,7 @@ fn delab_params_aux<T: lean_obj::Value>(
             "_private.Lean.PrettyPrinter.Delaborator.Builtins.0.Lean.PrettyPrinter.Delaborator.delabForallParamsWithSignature.delabParamsAux",
             1592,
             42,
+            "unreachable code has been reached",
         );
     };
     let (n, d, e2, i) = (
@@ -5336,8 +5337,9 @@ fn delab_app_match_core(
             let sub = m.ctx().sub_expr().clone();
             st.alts.push((sub.expr().clone(), sub.pos().clone()));
         } else {
-            return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabAppMatch", 790, 10)
-                .map(|_| st);
+            let decl = "Lean.PrettyPrinter.Delaborator.delabAppMatch";
+            let why = "impossible, number of arguments does not match arity";
+            return delab_panic_t::<Obj>(m, decl, 799, 10, why).map(|_| st);
         }
         Ok(st)
     };
@@ -5482,9 +5484,11 @@ fn delab_app_match_core(
             ),
         })
         .collect();
-    let Some((pi_stx, lam_motive)) = st.motive.clone() else {
-        return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabAppMatch", 838, 33);
-    };
+    let (pi_stx, lam_motive) = st.motive.clone().unwrap_or_else(|| {
+        let none = crate::data::vocab::expr_consts::inst_inhabited_expr();
+        let none = crate::data::panic::option_get_bang_none(none);
+        (TSyntax::mk(Syntax::missing()), none)
+    });
     let opts = {
         use lean_types::lean::core_m::ColdApi as _;
         m.inner().inner().ctx().to_cold().options().clone()

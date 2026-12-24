@@ -167,7 +167,7 @@ fn ring_var(m: &mut RingM<'_>, x: &Nat) -> Res<lean_types::lean::expr::Expr> {
     match slean_rt::containers::PersistentArrayExt::get(&vars, i) {
         Some(e) => Ok(e.clone()),
         None => crate::grind::handles::panic_m(
-            "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:170:4: index out of bounds",
+            "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
         ),
     }
 }

@@ -1504,8 +1504,8 @@ pub fn delab_core<T>(
                                 m,
                                 "Lean.PrettyPrinter.delabCore",
                                 "Lean.PrettyPrinter.Delaborator.Basic",
-                                534,
-                                19,
+                                536,
+                                18,
                                 "unreachable code has been reached",
                             )
                         },

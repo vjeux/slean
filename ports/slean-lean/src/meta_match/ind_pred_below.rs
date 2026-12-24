@@ -121,7 +121,7 @@ fn ih_type_to_below_type(e: &Expr, cx: &Ctx) -> Expr {
             "Lean.Meta.IndPredBelow",
             "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.ihTypeToBelowType",
             75,
-            10,
+            11,
         ),
     }
 }
