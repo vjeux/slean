@@ -188,12 +188,13 @@ fn tcb_checks() -> Result<(), String> {
     if tests == 0 {
         return Err("the kernel's checks: no test ran".into());
     }
-    for corpus in ["soundness-corpus", "kernel-fuzz", "export-fuzz"] {
+    // (this version's stock Lean ships no `leanexport`: no `export-fuzz`)
+    for corpus in ["soundness-corpus", "kernel-fuzz"] {
         cargo(&["xtask", "oracle", corpus])?;
     }
     let exports = crate::tcb::exports(&root, false)?;
     eprintln!(
-        "pre-push: the kernel's checks: {tests} tests passed; the soundness corpus; kernel-fuzz; export-fuzz; {exports}"
+        "pre-push: the kernel's checks: {tests} tests passed; the soundness corpus; kernel-fuzz; {exports}"
     );
     Ok(())
 }

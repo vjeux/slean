@@ -90,10 +90,6 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 4, Of(&[Kernel])),
     ),
     (
-        "oracle export-fuzz --seed {seed} --cases 1500",
-        Full(Lean, 4, Of(&[Kernel])),
-    ),
-    (
         "oracle elab-fuzz --strict --no-latest --slean {lean} --seed {seed}",
         Full(Lean, 1, Of(&[Elaborator])),
     ),
@@ -373,6 +369,12 @@ pub(crate) const TABLE: Table = &[
         ),
     ),
     (
+        "oracle export-fuzz",
+        No(
+            "this version's stock Lean ships no `leanexport`, and its `leanchecker` reads no export",
+        ),
+    ),
+    (
         "oracle mathlib",
         No(
             "stock's kernel alone takes over an hour: `kernel-exports` has slean's read stock's export",
@@ -416,7 +418,6 @@ pub(crate) const TABLE: Table = &[
     ("rt-bench", Tool),
     ("slean", In("checks.rs")),
     ("slean-pack-toolchain", Tool),
-    ("sync-builtin-docs", Tool),
     ("sync-engines", Tool),
     ("tactic-prof", Tool),
     ("upstream-audit", Tool),

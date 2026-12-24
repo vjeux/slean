@@ -348,7 +348,7 @@ pub(super) fn wrong(
     if !theirs[2]
         .1
         .iter()
-        .any(|l| l.contains("b: repository has local changes"))
+        .any(|l| l.starts_with("warning: b: repository ") && l.contains("has local changes"))
     {
         return Err(format!("stock Lake finds no local changes: {theirs:#?}"));
     }

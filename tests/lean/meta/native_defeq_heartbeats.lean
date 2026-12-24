@@ -4,7 +4,7 @@ that stock Lean finishes within it does not. The native engine makes few of the 
 counts, so its steps charge for them: when each step charged one, `example : (0.1 : Float) = 0.10 := by
 rfl` ran for 113 seconds before it gave up, where Lean takes 10.
 
-Each question is asked twice: under a tenth more than the allocations stock Lean v4.36.0 makes for it
+Each question is asked twice: under a tenth more than the allocations stock Lean v4.34.1 makes for it
 (the number after its name), where it is answered, and under a tenth of them, where it is not. -/
 open Lean Meta Elab Command Term
 
@@ -45,29 +45,29 @@ def P.swap (p : P) : P := ⟨p.b, p.c, p.a⟩
 def ite3 (p q : Bool) (a b : Nat) : Nat := if p then (if q then a else b) else b
 def shl : Nat → Nat → Nat | n, 0 => n | n, m + 1 => shl (2 * n) m
 
-#ask "d1" 2128 fun (a b : Nat) => d1 a = d1 b
-#ask "d2" 7000 fun (a b : Nat) => d2 a = d2 b
-#ask "d3" 49369 fun (a b : Nat) => d3 a = d3 b
-#ask "d4" 1516342 fun (a b : Nat) => d4 a = d4 b
-#ask "d4-lits" 11495 d4 3 = d4 4
-#ask "up4" 72584 fun (a b : Nat) => up 4 a b = up 4 (a + 1) b
-#ask "up6" 290786 fun (a b : Nat) => up 6 a b = up 6 (a + 1) b
-#ask "ups4" 73899 fun (a b : Nat) => ups 4 a b = ups 4 (a + 1) b
-#ask "ups5" 148061 fun (a b : Nat) => ups 5 a b = ups 5 (a + 1) b
-#ask "op" 30054 fun (a b : Nat) => Op.op (Op.op a b) (Op.op b a) = Op.op (Op.op a b) (Op.op a a)
-#ask "op-deep" 13454 fun (a b : Nat) => Op.op (Op.op (Op.op (Op.op a b) b) b) b = Op.op (Op.op (Op.op (Op.op b b) b) b) b
-#ask "swap" 2814 fun (p : P) => p.swap.swap.swap = p
-#ask "swap-no" 983 fun (p : P) => p.swap.swap = p
-#ask "ite" 2887 fun (a b : Nat) => ite3 true false a b = ite3 true false b a
-#ask "add-vars" 2624 fun (a b c : Nat) => a + b + c = a + c + b
-#ask "add-inst" 7481 fun (a b c : Int) => a + b + c = a + c + b
-#ask "lam" 13969 fun (g : (Nat → Nat) → Nat) => g (fun x => d2 x) = g (fun x => d2 (x + 1))
-#ask "decide" 848 (Nat.decLt 3 5).decide = (Nat.decLt 5 3).decide
-#ask "list" 4178 ([1, 2, 3, 4, 5].map (· + 1)) = [2, 3, 4, 5, 7]
-#ask "list-ok" 4192 ([1, 2, 3, 4, 5].map (· + 1)) = [2, 3, 4, 5, 6]
-#ask "foldl" 4138 ([1, 2, 3, 4, 5].foldl (· + ·) 0) = 16
-#ask "exact22" 3414 (if _h : 1 < 2 ^ 53 ∧ 1 ≤ 22 then 1 else 2) = (if _h : 10 < 2 ^ 53 ∧ 2 ≤ 22 then 1 else 2)
-#ask "uint" 1547 (Nat.toUInt64 1) = (Nat.toUInt64 10)
+#ask "d1" 2190 fun (a b : Nat) => d1 a = d1 b
+#ask "d2" 7137 fun (a b : Nat) => d2 a = d2 b
+#ask "d3" 49893 fun (a b : Nat) => d3 a = d3 b
+#ask "d4" 1525232 fun (a b : Nat) => d4 a = d4 b
+#ask "d4-lits" 11466 d4 3 = d4 4
+#ask "up4" 73246 fun (a b : Nat) => up 4 a b = up 4 (a + 1) b
+#ask "up6" 292502 fun (a b : Nat) => up 6 a b = up 6 (a + 1) b
+#ask "ups4" 74564 fun (a b : Nat) => ups 4 a b = ups 4 (a + 1) b
+#ask "ups5" 149259 fun (a b : Nat) => ups 5 a b = ups 5 (a + 1) b
+#ask "op" 30662 fun (a b : Nat) => Op.op (Op.op a b) (Op.op b a) = Op.op (Op.op a b) (Op.op a a)
+#ask "op-deep" 13851 fun (a b : Nat) => Op.op (Op.op (Op.op (Op.op a b) b) b) b = Op.op (Op.op (Op.op (Op.op b b) b) b) b
+#ask "swap" 2761 fun (p : P) => p.swap.swap.swap = p
+#ask "swap-no" 961 fun (p : P) => p.swap.swap = p
+#ask "ite" 2179 fun (a b : Nat) => ite3 true false a b = ite3 true false b a
+#ask "add-vars" 2799 fun (a b c : Nat) => a + b + c = a + c + b
+#ask "add-inst" 7807 fun (a b c : Int) => a + b + c = a + c + b
+#ask "lam" 14184 fun (g : (Nat → Nat) → Nat) => g (fun x => d2 x) = g (fun x => d2 (x + 1))
+#ask "decide" 3225 (Nat.decLt 3 5).decide = (Nat.decLt 5 3).decide
+#ask "list" 4439 ([1, 2, 3, 4, 5].map (· + 1)) = [2, 3, 4, 5, 7]
+#ask "list-ok" 4263 ([1, 2, 3, 4, 5].map (· + 1)) = [2, 3, 4, 5, 6]
+#ask "foldl" 4200 ([1, 2, 3, 4, 5].foldl (· + ·) 0) = 16
+#ask "exact22" 6591 (if _h : 1 < 2 ^ 53 ∧ 1 ≤ 22 then 1 else 2) = (if _h : 10 < 2 ^ 53 ∧ 2 ≤ 22 then 1 else 2)
+#ask "uint" 1671 (Nat.toUInt64 1) = (Nat.toUInt64 10)
 -- A number that is worked out again at each step, one step longer each time.
 set_option maxRecDepth 20000 in
-#ask "doubled" 1538502 shl 1 400 = shl 2 400
+#ask "doubled" 1699310 shl 1 400 = shl 2 400

@@ -4,7 +4,7 @@ at a limit goes on for long. Each step of the engine charges for what Lean's mak
 (`slean_meta_arena::beats`). When every step charged the same, a call whose rules apply nowhere counted up to
 three times stock's number, and a proof with many of them ran out of `maxHeartbeats` in slean alone.
 
-Each question is asked twice: under a tenth more than the allocations stock Lean v4.36.0 makes for it (the
+Each question is asked twice: under a tenth more than the allocations stock Lean v4.34.1 makes for it (the
 number after its name), where it ends as without a limit, and under a tenth of them, where it runs out. -/
 open Lean Meta Elab Command Term
 
@@ -42,16 +42,16 @@ elab "#ask " name:str count:num n:num t:term " with " tac:tactic : command => li
 set_option maxHeartbeats 0
 set_option maxRecDepth 10000
 set_option linter.unusedSimpArgs false
-#ask "a sum, no rule applies" 22583 60 fun (x : Nat) => x + x with simp only [Nat.mul_zero]
-#ask "a sum to the right, no rule applies" 22426 60 fun (y x : Nat) => x + y with simp only [Nat.mul_zero]
-#ask "functions, no rule applies" 27983 60 fun (y x : Nat) => g x (f y) with simp only [Nat.mul_zero]
-#ask "projections" 12889 60 fun (y x : Nat) => (y, x).1 with simp only [Nat.mul_zero]
-#ask "projections, dsimp" 27810 60 fun (y x : Nat) => (y, x).1 with dsimp only
-#ask "add_zero" 30047 40 fun (y : Nat) => y + 0 with simp only [Nat.add_zero]
-#ask "and_true" 26905 40 fun (p : Prop) => p ∧ True with simp only [and_true]
-#ask "exists" 79090 30 fun (p : Prop) => ∃ _ : Nat, p with simp
-#ask "a sum, the default rules" 39764 30 fun (y x : Nat) => y + x * 1 with simp
-#ask "a permutation" 488556 6 fun (y x z : Nat) => (y + x) + z with simp only [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]
-#ask "a hypothesis that isn't found" 8974 25 fun (y : Nat) => f y with simp only [f_pos]
-#ask "a list" 274614 20 fun (l : List Nat) => (l ++ [1]).map id with simp
-#ask "ite" 10603 30 fun (y x : Nat) => if x = x then y else x with simp
+#ask "a sum, no rule applies" 20768 60 fun (x : Nat) => x + x with simp only [Nat.mul_zero]
+#ask "a sum to the right, no rule applies" 22943 60 fun (y x : Nat) => x + y with simp only [Nat.mul_zero]
+#ask "functions, no rule applies" 27991 60 fun (y x : Nat) => g x (f y) with simp only [Nat.mul_zero]
+#ask "projections" 13289 60 fun (y x : Nat) => (y, x).1 with simp only [Nat.mul_zero]
+#ask "projections, dsimp" 29209 60 fun (y x : Nat) => (y, x).1 with dsimp only
+#ask "add_zero" 30885 40 fun (y : Nat) => y + 0 with simp only [Nat.add_zero]
+#ask "and_true" 27949 40 fun (p : Prop) => p ∧ True with simp only [and_true]
+#ask "exists" 84207 30 fun (p : Prop) => ∃ _ : Nat, p with simp
+#ask "a sum, the default rules" 44374 30 fun (y x : Nat) => y + x * 1 with simp
+#ask "a permutation" 492838 6 fun (y x z : Nat) => (y + x) + z with simp only [Nat.add_comm, Nat.add_left_comm, Nat.add_assoc]
+#ask "a hypothesis that isn't found" 9045 25 fun (y : Nat) => f y with simp only [f_pos]
+#ask "a list" 290197 20 fun (l : List Nat) => (l ++ [1]).map id with simp
+#ask "ite" 11724 30 fun (y x : Nat) => if x = x then y else x with simp

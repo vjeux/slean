@@ -601,8 +601,9 @@ fn matrix(ctx: &Ctx) -> Vec<String> {
     fails
 }
 
-/// A workspace with a job of each kind that `lake build` runs: a program, a module whose code is made at once and one
-/// whose code comes later (`leanir`), C of the package's own, and a dependency.
+/// A workspace with a job of each kind that `lake build` runs: a program, a module whose code is made at once, C of the
+/// package's own, and a dependency. (None whose code is generated later: before v4.36.0
+/// no program with one links, since `leanir` writes C without the package's name in it.)
 const EACH_KIND: &[(&str, &str)] = &[
     (
         "lakefile.lean",
@@ -627,9 +628,6 @@ extern_lib own pkg := do
 
 @[default_target] lean_lib Pre where
   precompileModules := true
-
-@[default_target] lean_lib Post where
-  leanOptions := #[⟨`compiler.postponeCompile, true⟩]
 "#,
     ),
     ("own.c", "int own_one(void) { return 1; }\n"),
@@ -639,10 +637,9 @@ extern_lib own pkg := do
     ),
     ("A/B.lean", "def b := 1\n"),
     ("Pre.lean", "def p := 5\n"),
-    ("Post.lean", "module\npublic def post (n : Nat) := n * 3\n"),
     (
         "Main.lean",
-        "import A\nimport Pre\nimport Post\ndef main : IO Unit := IO.println s!\"{a} {p} {post 2}\"\n",
+        "import A\nimport Pre\ndef main : IO Unit := IO.println s!\"{a} {p}\"\n",
     ),
     (
         "dep/lakefile.toml",

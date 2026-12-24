@@ -215,9 +215,10 @@ mod tests {
         }
         assert!(!lake.iter().any(|r| r.contains("kernel-fuzz")), "{lake:?}");
         let both = rows(&["engines/slean-kernel/src/a.rs", "engines/slean-ir/src/b.rs"]);
-        for row in ["crate-tests", "oracle ir-ownership", "kernel-exports"] {
+        for row in ["crate-tests", "oracle ir-ownership"] {
             assert!(both.iter().any(|r| r == row), "{row}: {both:?}");
         }
+        assert!(both.iter().any(|r| r.contains("kernel-fuzz")), "{both:?}");
         let test = rows(&["tests/lean/a.lean"]);
         for row in always {
             assert!(test.iter().any(|r| r == row), "{row}: {test:?}");
@@ -244,7 +245,7 @@ mod tests {
         assert_eq!(none, rows(&["assets/a.svg"]));
         assert!(none.len() < lake.len() && lake.len() < all.len());
         let objects = rows(&["ports/slean-leanobj/src/form.rs"]);
-        assert!(objects.iter().any(|r| r == "kernel-exports"));
+        assert!(objects.iter().any(|r| r.contains("kernel-fuzz")));
         assert!(!objects.iter().any(|r| r == "lake-slean-check"));
     }
 
