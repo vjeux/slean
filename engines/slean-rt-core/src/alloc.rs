@@ -3129,15 +3129,22 @@ fn malloc_use() -> Option<MallocUse> {
     None
 }
 
-/// `lean_alloc_memory` (Lean v4.37's object.cpp): `sz` bytes as `lean_alloc_object` takes them (this
-/// heap up to `MEDIUM_MAX`, the C library past it; 8-byte aligned), so `lean_dealloc` frees
-/// either; out of memory aborts.
+/// `lean_alloc_memory` (Lean v4.37's object.cpp, `mi_malloc` there): `sz` bytes for C code, aligned as the C library's
+/// `malloc` aligns them, to 16 bytes from 16 bytes up: a block of the thread's heap up to `MEDIUM_MAX`, the C library's past
+/// it, so that `lean_dealloc` frees either. Never a block of a persistent region, inside [`persistent`] too: C code writes
+/// into it and frees it, which a closed region refuses (spec 003 FR33). Out of memory aborts.
 ///
 /// # Safety
 /// None beyond allocator initialization.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_memory(sz: usize) -> *mut libc::c_void {
-    raw_alloc(sz) as *mut libc::c_void
+    // (asked before the size is rounded, which would wrap for the last 15 sizes)
+    if sz > MEDIUM_MAX {
+        return raw_alloc(sz) as *mut libc::c_void;
+    }
+    let size = heap_size(sz.max(1), if sz >= 16 { 16 } else { 8 });
+    // SAFETY: as `alloc_block_now`, for a size of this heap's (`MEDIUM_MAX` is a multiple of 16).
+    unsafe { alloc_block(size, For::Rust) as *mut libc::c_void }
 }
 
 /// `lean_dealloc` (Lean v4.37): frees `sz` bytes from `lean_alloc_memory` or `lean_alloc_object`.

@@ -148,6 +148,58 @@ fn what_is_closed_is_read_only() {
     .unwrap();
 }
 
+/// spec 003 FR33 (Lean v4.37): memory that C code gets from `lean_alloc_memory` in `persistent` is the thread's, not the
+/// region's: still writable once the region is closed, and `lean_dealloc` frees it; and it's aligned as the C library's
+/// `malloc` aligns it, to 16 bytes from 16 bytes up. The positive control: an object made beside it is closed.
+#[test]
+#[cfg(target_os = "linux")]
+fn memory_for_c_code_is_never_closed() {
+    use slean_rt_core::alloc::{close_persistent, lean_alloc_memory, lean_dealloc};
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    std::thread::spawn(|| {
+        let sizes = [
+            1,
+            8,
+            15,
+            16,
+            24,
+            24,
+            40,
+            100,
+            1000,
+            1500,
+            4096,
+            20_000,
+            32 << 10,
+            (32 << 10) + 1,
+            100_000,
+        ];
+        let (blocks, beside) = persistent(|| {
+            // SAFETY: fresh blocks of these sizes.
+            let blocks: Vec<(usize, usize)> = sizes
+                .iter()
+                .map(|&s| (s, unsafe { lean_alloc_memory(s) } as usize))
+                .collect();
+            (blocks, object(1000))
+        });
+        close_persistent();
+        assert!(!writable(beside));
+        for &(s, p) in &blocks {
+            assert_eq!(p % if s >= 16 { 16 } else { 8 }, 0, "{s} bytes at {p:#x}");
+        }
+        for (s, p) in blocks {
+            assert!(writable(p), "{s} bytes at {p:#x}");
+            // SAFETY: the block of `s` bytes, written in full and freed once.
+            unsafe {
+                (p as *mut u8).write_bytes(7, s);
+                lean_dealloc(p as *mut core::ffi::c_void, s);
+            }
+        }
+    })
+    .join()
+    .unwrap();
+}
+
 /// spec 010 FR64: a thread that makes little costs little, though it closes it at once, and one that ends leaves the rest of its
 /// segment to the next: a process that imports again and again, each time on a thread of its own, takes a page or two for
 /// each, no segment. No object of one lies on a page that another closed.
