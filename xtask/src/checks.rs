@@ -793,6 +793,10 @@ fn check(
         logs.join(format!("{name}.crashes")),
     );
     let _ = std::fs::remove_file(&ends);
+    // (one that was wrong beside the others: what it said then stays, whatever it says alone)
+    if was.is_some_and(|f| !f.right) && log.is_file() {
+        let _ = std::fs::rename(&log, logs.join(format!("{name}.wrong.log")));
+    }
     let run = || -> Result<String, String> {
         if row.contains("{repl}") {
             community_repl(&places.repl, &places.stock, logs)?;

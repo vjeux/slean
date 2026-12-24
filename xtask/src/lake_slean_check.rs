@@ -9405,7 +9405,9 @@ fn toolchain_at(from: &Path, to: &Path) -> std::io::Result<()> {
         let program = to.join("bin").join(e.file_name());
         if e.file_type()?.is_symlink() {
             crate::util::symlink_any(&std::fs::read_link(e.path())?, &program)?;
-        } else if std::fs::hard_link(e.path(), &program).is_err() {
+        } else {
+            // (No hard link: that changes when `from`'s program was last changed, by which slean tells whether it's still the
+            // same one, and what an earlier run of it kept is another program's for the steps beside.)
             std::fs::copy(e.path(), &program)?;
         }
     }
