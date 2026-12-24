@@ -228,20 +228,19 @@ fn look(path: &Path) -> Result<(Opened, Option<Claims>), Error> {
 }
 
 fn claims(file: &Opened) -> io::Result<Option<Claims>> {
-    use std::io::Read as _;
-    let mut from = file.file();
     let mut head = vec![0u8; HEADER_LEN];
-    match from.read_exact(&mut head) {
+    match file.read_whole_at(&mut head, 0) {
         Ok(()) if compact::is_compact(&head) => {}
         // Shorter than a header: not a pack, which its reader reports.
         Err(e) if e.kind() != io::ErrorKind::UnexpectedEof => return Err(e),
         _ => return Ok(None),
     }
     let sections = u32::from_le_bytes(head[84..88].try_into().expect("4 bytes"));
-    // (no pack has as many: one that says so doesn't open)
-    let sections = u64::from(sections.min(1 << 10));
-    from.take(sections * DIR_ENTRY_LEN as u64)
-        .read_to_end(&mut head)?;
+    // (no pack has as many, or a directory that its file ends in: one that says so doesn't open)
+    let end = file.id().size().min(1 << 30) as usize;
+    let end = end.min(HEADER_LEN + sections.min(1 << 10) as usize * DIR_ENTRY_LEN);
+    head.resize(end.max(HEADER_LEN), 0);
+    file.read_whole_at(&mut head[HEADER_LEN..], HEADER_LEN as u64)?;
     Ok(Some(Claims(head)))
 }
 

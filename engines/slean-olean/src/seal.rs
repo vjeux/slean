@@ -33,7 +33,7 @@ fn version(file: &Opened) -> String {
 /// and they're on the disk. (What a linker writes through a mapping has its size and its times there first: once the
 /// power failed in between, it holds zeros under the same identity.)
 fn lasting(file: &Opened) -> Option<String> {
-    let told = file.told() == Told::All && file.file().sync_data().is_ok();
+    let told = file.told() == Told::All && file.is_on_disk();
     told.then(|| version(file))
 }
 

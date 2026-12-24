@@ -24,9 +24,9 @@ use crate::held::{Now, Own, own_by};
 use slean_base::file::{FileId, time_of};
 use slean_base::part::Part;
 use slean_base::sync::{Arc, Mutex};
-use slean_olean::file::Version;
+use slean_olean::file::{Version, read_whole_at};
 use std::collections::{BTreeMap, HashMap};
-use std::io::{Read, Seek, SeekFrom, Write};
+use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 /// The section's first bytes (its layout's version in the last).
@@ -233,12 +233,20 @@ fn u64_at(b: &[u8], at: usize) -> u64 {
 /// The slot of `kind` in the raw pack `f` (`None`: not a raw pack, no such section, one not where
 /// the sections before it end, a directory past the file's end or a section longer than the file;
 /// an empty trailing section may lie past its end, where [`fill_slot`] places the next one).
-fn slot(mut f: &std::fs::File, kind: SectionKind) -> Option<Slot> {
-    let me = TRAILING.iter().position(|k| *k == kind)?;
+fn slot(f: &std::fs::File, kind: SectionKind) -> Option<Slot> {
     let len = f.metadata().ok()?.len();
+    slot_of(len, |to, at| read_whole_at(f, to, at), kind)
+}
+
+/// [`slot`] of a file of `len` bytes, which `read` reads from a place on.
+fn slot_of(
+    len: u64,
+    read: impl Fn(&mut [u8], u64) -> std::io::Result<()>,
+    kind: SectionKind,
+) -> Option<Slot> {
+    let me = TRAILING.iter().position(|k| *k == kind)?;
     let mut head = [0u8; HEADER_LEN];
-    f.seek(SeekFrom::Start(0)).ok()?;
-    f.read_exact(&mut head).ok()?;
+    read(&mut head, 0).ok()?;
     if head[..8] != PACK_MAGIC
         || u32_at(&head, 8) != REVISION
         || !crate::raw::is_ours(&head)
@@ -255,7 +263,7 @@ fn slot(mut f: &std::fs::File, kind: SectionKind) -> Option<Slot> {
         return None;
     }
     let mut dir = vec![0u8; dir_len];
-    f.read_exact(&mut dir).ok()?;
+    read(&mut dir, HEADER_LEN as u64).ok()?;
     let mut found = None;
     let mut later = Vec::new();
     let mut before_end = 0u64;
@@ -376,7 +384,7 @@ pub fn map_slot(
     std::ops::Range<usize>,
 )> {
     let f = slean_olean::file::open(path).ok()?;
-    let s = slot(f.file(), kind)?;
+    let s = slot_of(f.id().size(), |to, at| f.read_whole_at(to, at), kind)?;
     let map = f.mapped().ok()?;
     let start = usize::try_from(s.offset).ok()?;
     let end = start.checked_add(usize::try_from(s.stored).ok()?)?;
@@ -393,11 +401,10 @@ pub fn slot_id(path: &Path, kind: SectionKind) -> Option<[u8; 16]> {
 /// The bytes of the section of [`TRAILING`] kind `kind` of the raw pack at `path` (observed as a
 /// read: spec 031 FR106); `None` when it is not a raw pack or has no such section.
 pub fn read_slot(path: &Path, kind: SectionKind) -> Option<Vec<u8>> {
-    let mut f = slean_base::observe::open(path).ok()?;
+    let f = slean_base::observe::open(path).ok()?;
     let s = slot(&f, kind)?;
     let mut bytes = vec![0u8; usize::try_from(s.stored).ok()?];
-    f.seek(SeekFrom::Start(s.offset)).ok()?;
-    f.read_exact(&mut bytes).ok()?;
+    read_whole_at(&f, &mut bytes, s.offset).ok()?;
     Some(bytes)
 }
 

@@ -24,7 +24,9 @@ pub struct Version(u64);
 /// A file as it was when it was opened.
 ///
 /// It keeps the file open for as long as it lives, and nothing else does: a process that reads thousands of files has
-/// no descriptor for each.
+/// no descriptor for each. It's read by position alone: where the open file's cursor stands, no system says the same
+/// ([`read_at`]). (On Windows a pack's header was read by the cursor, behind the first 4 KiB that [`open`] had read by then:
+/// a release's packed core was taken for a raw pack, and nothing could be imported.)
 pub struct Opened {
     file: std::fs::File,
     held: Arc<Held>,
@@ -122,17 +124,45 @@ fn start_of(file: &std::fs::File) -> io::Result<slean_base::hash::Digest> {
     Ok(slean_base::hash::digest(&start[..n]))
 }
 
-fn read_at(file: &std::fs::File, to: &mut [u8], at: u64) -> io::Result<usize> {
-    #[cfg(unix)]
-    return std::os::unix::fs::FileExt::read_at(file, to, at);
+/// Reads `file` from `at` on, wherever its cursor stands. Windows moves that behind what was read, Linux leaves it; in a debug
+/// build it's moved everywhere, so that Linux's tests see who goes by it.
+pub(crate) fn read_at(file: &std::fs::File, to: &mut [u8], at: u64) -> io::Result<usize> {
     #[cfg(windows)]
     return std::os::windows::fs::FileExt::seek_read(file, to, at);
+    #[cfg(unix)]
+    {
+        let n = std::os::unix::fs::FileExt::read_at(file, to, at)?;
+        if cfg!(debug_assertions) {
+            io::Seek::seek(&mut &*file, io::SeekFrom::Start(at + n as u64))?;
+        }
+        Ok(n)
+    }
+}
+
+/// Fills `to` with what `file` holds from `at` on, wherever its cursor stands; an error (`UnexpectedEof`) where it ends
+/// before.
+pub fn read_whole_at(file: &std::fs::File, to: &mut [u8], at: u64) -> io::Result<()> {
+    let mut n = 0;
+    while n < to.len() {
+        match read_at(file, &mut to[n..], at + n as u64) {
+            Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
+            Ok(k) => n += k,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
 }
 
 impl Opened {
-    /// The open file.
-    pub fn file(&self) -> &std::fs::File {
-        &self.file
+    /// Fills `to` with what it holds from `at` on: [`read_whole_at`].
+    pub fn read_whole_at(&self, to: &mut [u8], at: u64) -> io::Result<()> {
+        read_whole_at(&self.file, to, at)
+    }
+
+    /// Whether all that it holds is on the disk by now.
+    pub fn is_on_disk(&self) -> bool {
+        self.file.sync_data().is_ok()
     }
 
     /// What it was when it was opened.
@@ -385,7 +415,7 @@ mod tests {
         assert_eq!((again.number(), again.id()), (one.number(), one.id()));
         let map = one.mapped().unwrap();
         assert!(Arc::ptr_eq(&map, &again.mapped().unwrap()));
-        let written = slean_base::file::written(&one.file().metadata().unwrap()).unwrap();
+        let written = slean_base::file::written(&std::fs::metadata(&path).unwrap()).unwrap();
         std::fs::write(&path, "two").unwrap();
         let f = std::fs::File::options().write(true).open(&path).unwrap();
         f.set_modified(written).unwrap();
@@ -407,6 +437,27 @@ mod tests {
         assert!(open(&path).is_err());
         std::fs::write(&path, "").unwrap();
         assert!(open(&path).unwrap().mapped().is_err(), "nothing to map");
+        std::fs::remove_file(&path).unwrap();
+    }
+
+    /// spec 017 FR52: what an open file holds is read by its place, whatever was read of it before, by whoever opened it
+    /// too: Windows leaves the cursor behind each such read, and so does a debug build elsewhere.
+    #[test]
+    fn an_open_file_is_read_by_place() {
+        let path = file("place");
+        let bytes: Vec<u8> = (0..2 * START).map(|i| (i % 251) as u8).collect();
+        std::fs::write(&path, &bytes).unwrap();
+        let file = open(&path).unwrap();
+        for (at, n) in [(0, 128), (START, START), (5, 0), (0, 2 * START), (7, 9)] {
+            let mut to = vec![0; n];
+            file.read_whole_at(&mut to, at as u64).unwrap();
+            assert_eq!(to, bytes[at..at + n]);
+        }
+        let past = file.read_whole_at(&mut [0; 2], 2 * START as u64 - 1);
+        assert_eq!(past.unwrap_err().kind(), io::ErrorKind::UnexpectedEof);
+        use std::io::Seek as _;
+        let stands = (&file.file).stream_position().unwrap();
+        assert!(stands > 0 || !cfg!(debug_assertions), "left at the start");
         std::fs::remove_file(&path).unwrap();
     }
 

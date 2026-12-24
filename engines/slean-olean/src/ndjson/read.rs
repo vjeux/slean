@@ -154,14 +154,7 @@ struct FileSource(File);
 
 impl Source for FileSource {
     fn read_at(&self, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::FileExt::read_at(&self.0, buf, offset)
-        }
-        #[cfg(windows)]
-        {
-            std::os::windows::fs::FileExt::seek_read(&self.0, buf, offset)
-        }
+        crate::file::read_at(&self.0, buf, offset)
     }
 }
 
