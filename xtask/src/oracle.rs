@@ -54,7 +54,8 @@ struct OracleArgs {
     /// names its shard.
     #[arg(long)]
     shard: Option<String>,
-    /// Also items that need large downloads or long builds (the arena's real-world projects).
+    /// Also items that need large downloads or long builds (the arena's real-world projects), or long runs (`heartbeats`:
+    /// every file of Lean's tests/elab, spec 040 FR115).
     #[arg(long)]
     full: bool,
     /// Parallel jobs (default: the number of CPUs; half of them for `heartbeats`, whose

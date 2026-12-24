@@ -144,8 +144,8 @@ pub(crate) const TABLE: Table = &[
         Full(Lean, 23, OnMain),
     ),
     (
-        "oracle heartbeats --no-latest --busy-ok --slean {lean}",
-        Full(Lean, 2, OnMain),
+        "oracle heartbeats --full --no-latest --busy-ok --slean {lean}",
+        Full(Lean, 15, OnMain),
     ),
     // The files, and the workspaces that are built, edited and built again: these are one in nine, and take four times as long
     // as all the files. Each is run three times over: with modules as slean keeps them, as `.olean` files, and with all that
