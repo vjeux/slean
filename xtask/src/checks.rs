@@ -214,7 +214,7 @@ pub(crate) const TABLE: Table = &[
     ),
     // Lake, the editor, and what modules and packs hold.
     ("lake-smoke --toolchain {toolchain}", Full(Lake, 1, OnMain)),
-    ("lake-slean-check", Full(Lake, 30, Of(&[LakeItself]))),
+    ("lake-slean-check", Full(Lake, 8, Of(&[LakeItself]))),
     // (Lean's test files as modules of one `lake build`, which run in one process.)
     (
         "lake-tests-check",
@@ -457,8 +457,8 @@ const ASKED_FOR: &[(&str, &str)] = &[
     ),
     // The modules that end in the middle (its `one_ends`) and by their own `unsafe` code, and two that evaluate what Lake's own
     // session alone has set (its `names_of_lake`).
-    ("lake-slean-check", "/lake-slean-check/one-ends/"),
-    ("lake-slean-check", "/lake-slean-check/unsafe-code/"),
+    ("lake-slean-check", "/one-ends/"),
+    ("lake-slean-check", "/unsafe-code/"),
     ("lake-slean-check", "cannot evaluate 'Lake.targetAttr'"),
     ("lake-slean-check", ".Lake.importEnvCache'"),
     // The package with the modules that end in the middle, and the files that call a function nobody wrote.

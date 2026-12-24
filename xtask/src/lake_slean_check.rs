@@ -67,8 +67,9 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN] [--step N]
       lakefile.lean needs it (spec 031 FR85), and `lean --lake-worker`'s runs (FR66): the
       initializers an earlier import skipped, and no earlier run's package state. A step that
       can't go on is wrong, and the others run all the same; `--step N` runs one alone, by its number (or
-      by the first one's of those that go on from one another). BIN is a slean toolchain's lake
-      (default target/slean-toolchain/bin/lake).
+      by the first one's of those that go on from one another). Each has a directory of its own and begins with nothing,
+      so several run at once, on a machine with 160 processors ten; one that's wrong beside the others runs once more,
+      alone, and the line says so. BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake).
 ";
 
 #[derive(Debug)]
@@ -7938,7 +7939,7 @@ fn step_96(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
-/// What the steps of [`run`] share.
+/// What the steps at one place of [`STEPS`] have: a directory of their own, with two workspaces that nothing has built yet.
 struct Check {
     lake: PathBuf,
     sysroot: String,
@@ -7949,6 +7950,22 @@ struct Check {
 }
 
 impl Check {
+    /// In the directory `scratch`, whatever is there.
+    fn new(lake: &Path, sysroot: &str, scratch: PathBuf) -> Result<Check, String> {
+        let _ = std::fs::remove_dir_all(&scratch);
+        let check = Check {
+            lake: lake.into(),
+            sysroot: sysroot.into(),
+            native_ws: fixture(&scratch.join("native"))?,
+            olean_ws: fixture(&scratch.join("olean"))?,
+            scratch,
+            failures: Default::default(),
+        };
+        check.update(&check.native_ws)?;
+        check.update(&check.olean_ws)?;
+        Ok(check)
+    }
+
     /// Native mode is the default (spec 017 FR45, DEC-6).
     fn native_env(&self) -> [(&str, &str); 1] {
         [("LEAN_SYSROOT", self.sysroot.as_str())]
@@ -7996,23 +8013,37 @@ fn setup_args(m: &str) -> Vec<String> {
     ]
 }
 
+/// The steps that go on from the first build of the two workspaces.
+fn steps_from_1(check: &Check) -> Result<(), String> {
+    [step_1, step_3, step_4, step_5, step_10]
+        .iter()
+        .try_for_each(|step| step(check))
+}
+
+/// Step 22 goes on in the workspace of step 20.
+fn steps_from_20(check: &Check) -> Result<(), String> {
+    step_20(check)?;
+    step_22(check)
+}
+
+/// The steps at one place of the list, by the first one's number.
+type Step = (usize, fn(&Check) -> Result<(), String>);
+
+/// The steps that go by how long something takes, which nothing else may run beside.
+const TIMED: [usize; 1] = [139];
+
 /// The steps, each with its number (of several that go on from one another, the first's).
-const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
-    (1, step_1),
-    (3, step_3),
-    (4, step_4),
-    (5, step_5),
+const STEPS: &[Step] = &[
+    (1, steps_from_1),
     (6, step_6),
     (7, steps_from_7),
-    (10, step_10),
     (11, step_11),
     (12, step_12),
     (13, step_13),
     (15, step_15),
     (16, steps_from_16),
     (19, step_19),
-    (20, step_20),
-    (22, step_22),
+    (20, steps_from_20),
     (24, step_24),
     (25, step_25),
     (33, step_33),
@@ -8135,16 +8166,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         .into_owned();
     let scratch = repo_root().join("target/lake-slean-check");
     let _ = std::fs::remove_dir_all(&scratch);
-    let check = Check {
-        lake,
-        sysroot,
-        native_ws: fixture(&scratch.join("native"))?,
-        olean_ws: fixture(&scratch.join("olean"))?,
-        scratch,
-        failures: Default::default(),
-    };
-    check.update(&check.native_ws)?;
-    check.update(&check.olean_ws)?;
     let only: Option<usize> = match args.value("step") {
         Some(k) => Some(k.parse().map_err(|e| format!("--step {k}: {e}"))?),
         None => None,
@@ -8154,13 +8175,35 @@ pub fn run(args: &Args) -> Result<(), String> {
             "--step {k}: no step, and none that others go on from"
         ));
     }
-    // (a step that can't go on is wrong, and the others run all the same)
-    for (k, steps) in STEPS.iter().filter(|(k, _)| only.is_none_or(|o| o == *k)) {
-        if let Err(e) = steps(&check) {
-            check.step(*k, "the step ended early", false, e);
+    // What is wrong in the steps at one place of the list. (One that can't go on is wrong, and the others run all the same.)
+    let one = |(at, (k, steps)): &(usize, Step)| -> Vec<String> {
+        let own = scratch.join(at.to_string());
+        match Check::new(&lake, &sysroot, own) {
+            Err(e) => vec![format!("step {k}: {e}")],
+            Ok(check) => {
+                if let Err(e) = steps(&check) {
+                    check.step(*k, "the step ended early", false, e);
+                }
+                check.failures.into_inner()
+            }
         }
+    };
+    let asked = STEPS.iter().copied().enumerate();
+    let asked = asked.filter(|(_, (k, _))| only.is_none_or(|o| o == *k));
+    let (timed, beside): (Vec<_>, Vec<_>) = asked.partition(|(_, (k, _))| TIMED.contains(k));
+    // (Each step's Lake has threads for every processor, and few of them have much to do.)
+    let at_once = (std::thread::available_parallelism().map_or(16, |n| n.get()) / 16).clamp(1, 12);
+    let found = crate::util::par_map(&beside, at_once, one);
+    let mut failures = Vec::new();
+    for (step, wrong) in beside.iter().zip(found) {
+        if at_once == 1 || wrong.is_empty() {
+            failures.extend(wrong);
+            continue;
+        }
+        println!(" step {} was wrong beside the others; alone:", step.1.0);
+        failures.extend(one(step));
     }
-    let failures = check.failures.into_inner();
+    failures.extend(timed.iter().flat_map(one));
     if failures.is_empty() {
         Ok(())
     } else {
