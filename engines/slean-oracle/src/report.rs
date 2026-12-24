@@ -221,6 +221,17 @@ impl Report {
                 let _ = writeln!(s, "  … and {} more", others.len() - details);
             }
         }
+        let varies: Vec<String> = (self.results.iter())
+            .filter_map(|r| Some(format!("- {}: {}", r.id, r.reference_varies?)))
+            .collect();
+        if !varies.is_empty() {
+            let _ = writeln!(
+                s,
+                "\nNo difference (spec 040 FR120): the reference writes {} item(s) in more than one way, slean's after it had compiled each again so often:\n{}",
+                varies.len(),
+                varies.join("\n")
+            );
+        }
         for st in [Status::Fail, Status::Error, Status::Timeout] {
             let bad: Vec<&ItemResult> = self.results.iter().filter(|r| r.status == st).collect();
             if bad.is_empty() {
@@ -429,6 +440,13 @@ mod tests {
         );
         assert!(s.contains("\n- B: t, u\n"), "{s}");
         assert!(r.summary(0).contains("… and 1 more"));
+        // spec 040 FR120: nor a module that the reference writes in more than one way, slean's among them
+        assert!(!s.contains("more than one way"));
+        r.results[0].reference_varies = Some(7);
+        let s = r.summary(20);
+        assert!(s.contains("1 item(s) in more than one way"), "{s}");
+        assert!(s.contains("\n- A: 7\n"), "{s}");
+        assert!(r.strict_verdict().is_ok());
         assert!(!s.contains("with status"), "{s}");
     }
 

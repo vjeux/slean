@@ -13,6 +13,7 @@ use crate::toolchain;
 use serde::{Deserialize, Serialize};
 use slean_base::part::Part;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::time::Duration;
 
 /// One module and the command that compiled it.
@@ -67,30 +68,62 @@ pub fn modules_of_build(build: &Path) -> Result<Vec<(String, String, Vec<String>
             continue;
         }
         let module = f.with_extension("").to_string_lossy().replace('/', ".");
-        let text = std::fs::read_to_string(lib.join(&f)).map_err(|e| e.to_string())?;
-        let v: serde_json::Value =
-            serde_json::from_str(&text).map_err(|e| format!("{}: {e}", f.display()))?;
-        let Some(cmd) = v["log"]
-            .as_array()
-            .and_then(|l| l.first())
-            .and_then(|m| m["message"].as_str())
-            .and_then(|m| m.strip_prefix(".> "))
-        else {
-            continue;
-        };
-        let mut words = cmd.split(' ');
-        let Some(lean_path) = words.next().and_then(|w| w.strip_prefix("LEAN_PATH=")) else {
-            continue;
-        };
-        let Some(lean) = words.next() else { continue };
-        if !lean.ends_with("/lean") {
-            continue;
+        if let Some((lean_path, args)) = traced(&lib.join(&f))? {
+            out.push((module, lean_path, args));
         }
-        let args: Vec<String> = words.map(|w| w.to_string()).collect();
-        out.push((module, lean_path.to_string(), args));
     }
     out.sort();
     Ok(out)
+}
+
+/// The command line of Lake's trace `file`, of a module: its `LEAN_PATH` and the arguments after `lean`, where it has one.
+fn traced(file: &Path) -> Result<Option<(String, Vec<String>)>, String> {
+    let at = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
+    let text = std::fs::read_to_string(file).map_err(|e| at(&e))?;
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| at(&e))?;
+    let first = v["log"].as_array().and_then(|l| l.first());
+    let command = || {
+        let mut words = first?["message"].as_str()?.strip_prefix(".> ")?.split(' ');
+        let lean_path = words.next()?.strip_prefix("LEAN_PATH=")?;
+        let is_lean = words.next()?.ends_with("/lean");
+        is_lean.then(|| (lean_path.to_string(), words.map(str::to_string).collect()))
+    };
+    Ok(command())
+}
+
+/// How Lake compiled the module `module`, whose trace is the file `trace`, with the variables `env`.
+pub fn task_of_trace(
+    module: &str,
+    trace: &Path,
+    env: &[(String, String)],
+    timeout: Duration,
+) -> Result<ModuleTask, String> {
+    let none = || format!("{}: no command of Lean's", trace.display());
+    let (lean_path, args) = traced(trace)?.ok_or_else(none)?;
+    Ok(task(module.into(), lean_path, args, env, timeout))
+}
+
+fn task(
+    module: String,
+    lean_path: String,
+    args: Vec<String>,
+    env: &[(String, String)],
+    timeout: Duration,
+) -> ModuleTask {
+    let inputs = args
+        .iter()
+        .enumerate()
+        .filter(|(i, a)| a.ends_with(".lean") || (*i > 0 && args[i - 1] == "--setup"))
+        .map(|(_, a)| PathBuf::from(a))
+        .collect();
+    ModuleTask {
+        module,
+        lean_path,
+        args,
+        env: env.to_vec(),
+        inputs,
+        timeout,
+    }
 }
 
 /// Items for every module of `build` (see [`modules_of_build`]).
@@ -101,22 +134,9 @@ pub fn module_items(
 ) -> Result<Vec<Item>, String> {
     let mut items = vec![];
     for (module, lean_path, args) in modules_of_build(build)? {
-        let inputs: Vec<PathBuf> = args
-            .iter()
-            .enumerate()
-            .filter(|(i, a)| a.ends_with(".lean") || (*i > 0 && args[i - 1] == "--setup"))
-            .map(|(_, a)| PathBuf::from(a))
-            .collect();
         items.push(Item {
             id: module.clone(),
-            task: Task::Module(ModuleTask {
-                module,
-                lean_path,
-                args,
-                env: env.to_vec(),
-                inputs,
-                timeout,
-            }),
+            task: Task::Module(task(module, lean_path, args, env, timeout)),
             cost: 10.0,
             serial: false,
         });
@@ -148,7 +168,19 @@ pub fn compile_spec(
         (Some(_), true) => ctx.slean_toolchain()?.join("bin").join("lean"),
         _ => ctx.reference.bin("lean"),
     };
-    // The arguments with every output redirected into `dir`.
+    let (mut spec, outs) = command(&lean, &ctx.work, t, dir);
+    if let (Some(sl), true) = (&ctx.slean, slean_side) {
+        spec = sl.apply(spec);
+    } else {
+        for (k, v) in crate::corpus::reference_padding(ctx, false) {
+            spec = spec.env(k, v);
+        }
+    }
+    Ok((spec, outs))
+}
+
+/// The command that compiles `t` with the toolchain of `lean`, started in `at`, and the outputs it writes, all under `dir`.
+fn command(lean: &Path, at: &Path, t: &ModuleTask, dir: &Path) -> (Spec, Vec<(String, PathBuf)>) {
     let mut args = t.args.clone();
     let mut outs: Vec<(String, PathBuf)> = vec![];
     for (i, name) in outputs_of(&t.args) {
@@ -161,7 +193,7 @@ pub fn compile_spec(
         path.push(":");
         path.push(p);
     }
-    let mut spec = toolchain::clean_env(Spec::new(&lean, &ctx.work))
+    let mut spec = toolchain::clean_env(Spec::new(lean, at))
         .args(&args)
         .env("LEAN_PATH", &t.lean_path)
         .env("PATH", path)
@@ -169,14 +201,7 @@ pub fn compile_spec(
     for (k, v) in &t.env {
         spec = spec.env(k, v);
     }
-    if let (Some(sl), true) = (&ctx.slean, slean_side) {
-        spec = sl.apply(spec);
-    } else {
-        for (k, v) in crate::corpus::reference_padding(ctx, false) {
-            spec = spec.env(k, v);
-        }
-    }
-    Ok((spec, outs))
+    (spec, outs)
 }
 
 fn compile(ctx: &Ctx, t: &ModuleTask, slean_side: bool) -> Result<Compiled, String> {
@@ -264,22 +289,7 @@ fn compile_with(
     } else {
         None
     };
-    let mut outputs = vec![];
-    for (name, p) in &outs {
-        if !p.is_file() {
-            continue;
-        }
-        // spec 040 FR58: an `.olean` part is kept under its hash, to be opened as a module; spec 001
-        // DEC-9: the `.ir` and `.ir.sig` too, to compare the IR.
-        if name.starts_with("olean") || name.starts_with("ir") {
-            let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
-            let hex = crate::hash::bytes(&bytes).hex();
-            crate::olean_store::put(&hex, &bytes);
-            outputs.push((name.clone(), hex));
-        } else {
-            outputs.push((name.clone(), crate::hash::file(p)?.hex()));
-        }
-    }
+    let outputs = hashes_of(&outs)?;
     if let Some(keep) = &ctx.keep_outputs {
         keep_outputs(keep, &t.module, slean_side, &outs)?;
     }
@@ -299,6 +309,27 @@ fn compile_with(
         ctx.cache.put(ns, &key, &c)?;
     }
     Ok(c)
+}
+
+/// The hashes of the outputs `outs` that are there, by name.
+fn hashes_of(outs: &[(String, PathBuf)]) -> Result<Vec<(String, String)>, String> {
+    let mut outputs = vec![];
+    for (name, p) in outs {
+        if !p.is_file() {
+            continue;
+        }
+        // spec 040 FR58: an `.olean` part is kept under its hash, to be opened as a module; spec 001
+        // DEC-9: the `.ir` and `.ir.sig` too, to compare the IR.
+        if name.starts_with("olean") || name.starts_with("ir") {
+            let bytes = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            let hex = crate::hash::bytes(&bytes).hex();
+            crate::olean_store::put(&hex, &bytes);
+            outputs.push((name.clone(), hex));
+        } else {
+            outputs.push((name.clone(), crate::hash::file(p)?.hex()));
+        }
+    }
+    Ok(outputs)
 }
 
 /// spec 040 FR47: whether a compile's result is kept (and reused): not a timeout, and on the
@@ -512,6 +543,115 @@ pub fn ir_renumbered(
     crate::ir_equiv::equivalent(&x, &y)
 }
 
+/// spec 040 FR120: how often the reference compiles a module again before it's said that it never comes out so. (`Walk.Operations`
+/// of Mathlib's comes out in five ways with stock Lean 4.35.0: `-DElab.async=false` and one thread have one each, two threads most often
+/// a third, and all of them the two others: the rarest was there 12 times in 112 with its own number of threads.)
+const TIMES: usize = 200;
+
+/// How many of these compiles run at once: beside one another, a module's threads go another way each time.
+const AT_ONCE: usize = 16;
+
+/// How many modules one run asks for. Where more differ, it's by something of slean's.
+pub const MODULES: usize = 12;
+
+/// spec 040 FR120: whether `lean`, the reference's, writes the module `t` in a way that `is` what's asked for, of the outputs by name:
+/// compiled again and again, [`TIMES`] times at most, and after how many it was. Some of Lean's modules come out in more than one way,
+/// as one thread or another comes first. It all happens in `scratch`, which is gone at the end.
+pub fn reference_writes<T: Send>(
+    lean: &Path,
+    t: &ModuleTask,
+    scratch: &Path,
+    is: &(dyn Fn(&[(String, PathBuf)]) -> Result<Option<T>, String> + Sync),
+) -> Result<Option<(usize, T)>, String> {
+    let once = |i: usize| -> Result<Option<T>, String> {
+        let mut t = t.clone();
+        t.args.splice(0..0, turns(i));
+        let dir = scratch.join(i.to_string());
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let (spec, outs) = command(lean, scratch, &t, &dir);
+        let ran = process::run(&spec, &dir.join("log.txt"))?;
+        let found = match ran.exit {
+            Exit::Code(0) => is(&outs),
+            exit => Err(format!(
+                "{}, compiled again by the reference: {exit}",
+                t.module
+            )),
+        };
+        crate::fetch::remove_tree(&dir)?;
+        found
+    };
+    crate::fetch::remove_tree(scratch)?;
+    let found = first_of(TIMES, AT_ONCE, &once);
+    crate::fetch::remove_tree(scratch)?;
+    found
+}
+
+/// The options of the `i`th compile: each command waiting for the one before it, or few threads or many, by turns.
+fn turns(i: usize) -> Option<String> {
+    let threads = |n: usize| Some(format!("-j{n}"));
+    match i {
+        0 => Some("-DElab.async=false".into()),
+        1 => threads(1),
+        i => [None, threads(2), threads(4), threads(16)][i % 4].clone(),
+    }
+}
+
+/// What `once` first finds of `times` numbers, `at_once` at a time, and how many it took: `None` if it finds nothing of any.
+fn first_of<T: Send>(
+    times: usize,
+    at_once: usize,
+    once: &(dyn Fn(usize) -> Result<Option<T>, String> + Sync),
+) -> Result<Option<(usize, T)>, String> {
+    let (next, done) = (AtomicUsize::new(0), AtomicBool::new(false));
+    let look = || -> Result<Option<(usize, T)>, String> {
+        while !done.load(Relaxed) {
+            let i = next.fetch_add(1, Relaxed);
+            if i >= times {
+                return Ok(None);
+            }
+            match once(i) {
+                Ok(None) => {}
+                found => {
+                    done.store(true, Relaxed);
+                    return found.map(|f| f.map(|f| (i + 1, f)));
+                }
+            }
+        }
+        Ok(None)
+    };
+    let found: Vec<_> = std::thread::scope(|s| {
+        let all: Vec<_> = (0..at_once).map(|_| s.spawn(look)).collect();
+        all.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    let found: Result<Vec<_>, String> = found.into_iter().collect();
+    Ok(found?.into_iter().flatten().min_by_key(|(times, _)| *times))
+}
+
+/// [`reference_writes`] of slean's module, whose outputs are `own`: after how often, and what's another there all the same (a theorem's
+/// proof). One module at a time, so that the run holds little more than it did.
+fn the_reference_writes_it_too(
+    ctx: &Ctx,
+    t: &ModuleTask,
+    own: &[(String, String)],
+    store: &Path,
+) -> Result<Option<(usize, Differences)>, String> {
+    static ASKED: slean_base::sync::Mutex<usize> = slean_base::sync::Mutex::new(0);
+    let mut asked = ASKED.lock().unwrap_or_else(|e| e.into_inner());
+    // (a listed module's difference is known, and isn't of this kind)
+    let list = crate::deferred::parse(crate::differences::LIST);
+    if *asked == MODULES || list.keys().any(|(_, module)| *module == t.module) {
+        return Ok(None);
+    }
+    *asked += 1;
+    let same = |outs: &[(String, PathBuf)]| {
+        let differ = module_differences(&hashes_of(outs)?, own, store);
+        Ok(differ.outputs.is_empty().then_some(differ))
+    };
+    let name = format!("{}-again", crate::corpus::item_key(&t.module));
+    let scratch = ctx.work.join("tmp").join("modules").join(name);
+    reference_writes(&ctx.reference.bin("lean"), t, &scratch, &same)
+}
+
 /// Compiles the module on both sides and compares.
 pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, String> {
     let r = compile(ctx, t, false)?;
@@ -554,12 +694,20 @@ pub fn check(ctx: &Ctx, item: &Item, t: &ModuleTask) -> Result<ItemResult, Strin
         ));
     }
     let store = ctx.work.join("olean-store");
-    let mut differ = module_differences(&r.outputs, &s.outputs, &store);
+    let mut own = s.outputs;
+    let mut differ = module_differences(&r.outputs, &own, &store);
     if differ.outputs.iter().any(|d| d.ends_with(NOT_KEPT)) {
         // spec 040 FR58: a side ran before its parts were kept: both run again, once.
         let r2 = compile_with(ctx, t, false, true)?;
-        let s2 = compile_with(ctx, t, true, true)?;
-        differ = module_differences(&r2.outputs, &s2.outputs, &store);
+        own = compile_with(ctx, t, true, true)?.outputs;
+        differ = module_differences(&r2.outputs, &own, &store);
+    }
+    if problems.is_empty()
+        && !differ.outputs.is_empty()
+        && let Some((times, same)) = the_reference_writes_it_too(ctx, t, &own, &store)?
+    {
+        res.reference_varies = Some(times);
+        differ = same;
     }
     if !differ.outputs.is_empty() {
         let outputs = differ.outputs.join(", ");
@@ -778,5 +926,62 @@ mod tests {
         assert_eq!(m[0].2[0], "/p/A/B.lean");
         assert_eq!(m[0].2.last().unwrap(), "--json");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 040 FR120: what's found first is said with how many times it took; nothing found of any is nothing, after every number was
+    /// asked once; and an error is one.
+    #[test]
+    fn the_first_that_is_found_ends_the_search() {
+        let asked = AtomicUsize::new(0);
+        let count = |found: Result<Option<&'static str>, String>| {
+            asked.fetch_add(1, Relaxed);
+            found
+        };
+        let seventh = |i| count(Ok((i == 6).then_some("so")));
+        assert_eq!(first_of(200, 1, &seventh), Ok(Some((7, "so"))));
+        assert_eq!(asked.swap(0, Relaxed), 7);
+        assert_eq!(first_of(200, 16, &|_| count(Ok(None))), Ok(None));
+        assert_eq!(asked.swap(0, Relaxed), 200);
+        let wrong = |i| count(if i == 3 { Err("no".into()) } else { Ok(None) });
+        assert_eq!(first_of(200, 1, &wrong), Err("no".into()));
+        assert_eq!(asked.load(Relaxed), 4);
+    }
+
+    /// spec 040 FR120: the reference compiles a module again until it writes it so, with threads enough and with few; where it never does,
+    /// that's said, and nothing is left. (A script in the place of `lean`: a file comes out in another way with two threads.)
+    #[cfg(unix)]
+    #[test]
+    fn a_module_that_the_reference_writes_in_two_ways_is_found() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let base = std::env::temp_dir().join(format!("slean-oracle-ways-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let lean = base.join("lean");
+        let script = "#!/bin/sh\ncase \"$1\" in -j2) w=two; shift;; -*=*|-j*) w=one; shift;; *) w=one;; esac\necho $w > \"$3\"\n";
+        std::fs::write(&lean, script).unwrap();
+        std::fs::set_permissions(&lean, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let t = ModuleTask {
+            module: "A".into(),
+            lean_path: String::new(),
+            args: ["A.lean", "-o", "/nowhere/A.olean"]
+                .map(String::from)
+                .into(),
+            env: vec![],
+            inputs: vec![],
+            timeout: Duration::from_secs(60),
+        };
+        let writes = |what: &str| {
+            let is = |outs: &[(String, PathBuf)]| -> Result<Option<()>, String> {
+                let olean = outs.iter().find(|(name, _)| name == "olean").unwrap();
+                let text = std::fs::read_to_string(&olean.1).map_err(|e| e.to_string())?;
+                Ok((text.trim() == what).then_some(()))
+            };
+            reference_writes(&lean, &t, &base.join("again"), &is)
+        };
+        assert!(writes("one").unwrap().unwrap().0 <= AT_ONCE);
+        assert!((5..=5 + AT_ONCE).contains(&writes("two").unwrap().unwrap().0));
+        assert_eq!(writes("three"), Ok(None));
+        assert!(!base.join("again").exists());
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

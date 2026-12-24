@@ -346,6 +346,9 @@ pub struct ItemResult {
     /// DEC-7), but said (spec 040 FR58).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub other_proofs: Vec<String>,
+    /// Of an item that is a module, how often the reference compiled it again until it wrote slean's (spec 040 FR120).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reference_varies: Option<usize>,
 }
 
 impl ItemResult {
@@ -364,6 +367,7 @@ impl ItemResult {
             reference_usage: None,
             slean_usage: None,
             other_proofs: vec![],
+            reference_varies: None,
         }
     }
 }
