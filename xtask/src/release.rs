@@ -3300,12 +3300,16 @@ pub(crate) fn forget_verdict(file: &Path) -> Result<(), String> {
     }
 }
 
+/// The archive that `release verify` is given, by its whole path: the installer beside it is started by its own, and one that's a name alone,
+/// as release-check.yml gives the archive's, would be looked for in `PATH`.
+fn named_archive(args: &Args) -> Result<PathBuf, String> {
+    let named = args.positional.first();
+    let named = named.ok_or("release verify: name the archive")?;
+    std::path::absolute(named).map_err(|e| format!("{named}: {e}"))
+}
+
 fn verify(args: &Args) -> Result<(), String> {
-    let archive = PathBuf::from(
-        args.positional
-            .first()
-            .ok_or("release verify: name the archive")?,
-    );
+    let archive = named_archive(args)?;
     let name = archive
         .file_name()
         .and_then(|n| n.to_str())
@@ -4646,6 +4650,18 @@ mod tests {
         assert!(said("bin/lean").is_err());
         assert_eq!(said("share/lean/lean.mk"), Ok(()));
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 035 FR42: an archive named without a directory, as the check on GitHub's machines names it, is known by its whole path, and so is
+    /// the installer beside it, which that check starts.
+    #[test]
+    fn an_archive_named_alone_has_its_installer_beside_it() {
+        let named = "slean-4.36.0-slean.1.13.0-darwin.tar.zst";
+        let args = Args::parse([named.to_string()].into_iter(), &FLAGS).unwrap();
+        let archive = named_archive(&args).unwrap();
+        assert_eq!(archive, std::env::current_dir().unwrap().join(named));
+        let installer = archive.with_file_name(bootstrapper_name(Platform::Darwin));
+        assert!(installer.is_absolute(), "{}", installer.display());
     }
 
     /// spec 035 FR5: an archive's verdict comes from a machine of its platform; an emulator's word is none. What an earlier check said
