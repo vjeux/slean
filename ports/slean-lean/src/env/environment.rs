@@ -1722,11 +1722,11 @@ pub fn contains_on_branch(env: &LeanEnvironment, n: &Name) -> bool {
 }
 /// `env.contains n (skipRealize := true)` where `containsOnBranch env n` answered `false` (the
 /// last test of name resolution's `containsDeclOrReserved`): that answer already covers the
-/// imported constants (`map₁`, and `map₂` once switched; it is empty before) and the current
-/// branch's own constants, so of `findAsync?`'s lookups only the nested constants of the longest
-/// prefix remain. The same answer and the same recorded read as [`contains`], without its
-/// per-name memos: name resolution asks mostly for names that do not exist, and each such miss
-/// inserted an entry, evicting (and atomically releasing) one that a later lookup would hit.
+/// imported constants (`map₁`) and the current branch's own constants, and `findAsync?` doesn't ask
+/// for `map₂` in this version, so of its lookups only the nested constants of the longest prefix
+/// remain. The same answer and the same recorded read as [`contains`], without its per-name memos:
+/// name resolution asks mostly for names that do not exist, and each such miss inserted an entry,
+/// evicting (and atomically releasing) one that a later lookup would hit.
 pub(crate) fn contains_off_branch(env: &LeanEnvironment, n: &Name) -> bool {
     let found = async_consts_find_rec(async_consts(env), n);
     record_local(
