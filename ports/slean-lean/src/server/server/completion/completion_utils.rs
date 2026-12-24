@@ -1,12 +1,10 @@
-//! Port of `Lean.Server.Completion.CompletionUtils`
-//! (`src/Lean/Server/Completion/CompletionUtils.lean`): fuzzy character matching, identifier
-//! minimization and the type names dot completion resolves against. The two `visit` helpers
-//! (in `StateRefT (Array Name) MetaM`) are ported inside their callers and stay compiled as
-//! symbols.
+//! Port of `Lean.Server.Completion.CompletionUtils` (`src/Lean/Server/Completion/CompletionUtils.lean`): identifier
+//! minimization and the type names dot completion resolves against. The two `visit` helpers (in
+//! `StateRefT (Array Name) MetaM`) are ported inside their callers and stay compiled as symbols.
 
 use crate::meta::basic::MetaOps;
+use lean_obj::LArray;
 use lean_obj::except::try_catch;
-use lean_obj::{LArray, LString};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::data::open_decl::{OpenDecl, OpenDeclView};
 use lean_types::lean::exception::Exception;
@@ -14,87 +12,6 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
-
-// ---------------------------------------------------------------------------------------------
-// `Lean.String.charactersIn`.
-
-/// `UInt8.toAsciiLower`.
-fn ascii_lower(b: u8) -> u8 {
-    if b.is_ascii_uppercase() { b + 32 } else { b }
-}
-
-/// `UInt8.toAsciiUpper`.
-fn ascii_upper(b: u8) -> u8 {
-    if b.is_ascii_lowercase() { b - 32 } else { b }
-}
-
-/// `Char.toLower` (ASCII letters only).
-fn char_lower(c: char) -> char {
-    if c.is_ascii_uppercase() {
-        char::from(c as u8 + 32)
-    } else {
-        c
-    }
-}
-
-/// `Lean.String.charactersIn a b`: whether the characters of `a` occur in `b` in order,
-/// compared case-insensitively (`Char.toLower`).
-#[lean_obj::lean_export("Lean.String.charactersIn", boxed)]
-pub fn string_characters_in(a: &LString, b: &LString) -> bool {
-    go_fast_scalar_(a.as_bytes(), b.as_bytes(), 0, 0)
-}
-
-fn go_fast_scalar_(a: &[u8], b: &[u8], a_pos: usize, b_pos: usize) -> bool {
-    if a_pos < a.len() {
-        let a_byte = a[a_pos];
-        // A non-ASCII byte of `a` gives up on the fast path.
-        if a_byte & 0x80 != 0 {
-            go_(a, b, a_pos, b_pos)
-        } else {
-            scan_(a, b, ascii_lower(a_byte), ascii_upper(a_byte), a_pos, b_pos)
-        }
-    } else {
-        true
-    }
-}
-
-fn scan_(a: &[u8], b: &[u8], lower: u8, upper: u8, a_pos: usize, mut b_pos: usize) -> bool {
-    while b_pos < b.len() {
-        let b_byte = b[b_pos];
-        if b_byte == lower || b_byte == upper {
-            return go_fast_scalar_(a, b, a_pos + 1, b_pos + 1);
-        } else if b_byte & 0x80 != 0 {
-            // A non-ASCII byte of `b` gives up on the fast path.
-            return go_(a, b, a_pos, b_pos);
-        }
-        b_pos += 1;
-    }
-    false
-}
-
-/// The character at byte `pos` of `s` and the byte position after it (`get'`, `next'`).
-fn char_at(s: &[u8], pos: usize) -> (char, usize) {
-    let rest = std::str::from_utf8(&s[pos..]).expect("a character boundary of a string");
-    let c = rest.chars().next().expect("not at the end");
-    (c, pos + c.len_utf8())
-}
-
-fn go_(a: &[u8], b: &[u8], mut a_pos: usize, mut b_pos: usize) -> bool {
-    loop {
-        if a_pos >= a.len() {
-            return true;
-        }
-        if b_pos >= b.len() {
-            return false;
-        }
-        let (ac, a_next) = char_at(a, a_pos);
-        let (bc, b_next) = char_at(b, b_pos);
-        b_pos = b_next;
-        if char_lower(ac) == char_lower(bc) {
-            a_pos = a_next;
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------------------------
 // Identifiers.
